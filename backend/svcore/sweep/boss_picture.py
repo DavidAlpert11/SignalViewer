@@ -121,6 +121,9 @@ def _ticks(v: np.ndarray, labels: Optional[List[str]] = None) -> List[Tuple[floa
     return [(x, plain(x)) for x in nice_ticks(float(u[0]), float(u[-1]), 8)]
 
 
+BOUNDS_SAID = 6                 # more of them: marked, and not written one by one
+
+
 def open_star(c: Dict[str, Any]) -> bool:
     """No best may be called the best yet (runs missing, a round running): its mark is ○ everywhere on the page."""
     head = c.get("head") or {}
@@ -131,9 +134,12 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
     """The picture of an answer's conclusion; None: there is none to draw (no goal, no input). judge: how the goal was judged,
     in words ("" - a combination is one run); label: the goal's name."""
     d = a["data"]
-    if "#goal" not in d or not (q.get("goal") or {}).get("column") or not c.get("places") and c.get("state") != "none_holds":
+    if "#goal" not in d or not (q.get("goal") or {}).get("column") or not c.get("places") and c.get("state") not in ("none_holds", "unranked"):
         return None
-    y = np.asarray(d["#goal"], dtype=float)
+    y = np.array(d["#goal"], dtype=float)
+    under = {int(x["set"]): x for x in c.get("only_known") or []}          # (known only as "< 0.05": drawn there, and written so)
+    for i, k in under.items():
+        y[i] = k["x"]
     ok = np.asarray(d["#holds"], dtype=float) if q.get("conditions") else np.full(len(y), -1.0)
     none = c["state"] == "none_holds"
     open_ = none or open_star(c)
@@ -196,6 +202,7 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
         marks.append(Mark("check", float(x[mine["set"]]), float(y[mine["set"]]), number(float(y[mine["set"]]))))
     if none and c.get("closest"):
         marks.append(star(float(x[c["closest"]["set"]]), float(y[c["closest"]["set"]])))
+    marks += [Mark("bound", float(x[i]), float(y[i]), k["text"] if len(under) <= BOUNDS_SAID else "") for i, k in under.items()]
     # a value that was asked and has no result at all: "did not come back", not a gap nobody sees
     has = np.unique(x[np.isfinite(y)])
     lost = [float(v) for v in np.unique(x[np.isfinite(x)]) if v not in has]
@@ -233,6 +240,8 @@ class _Pen:
             self.out.append(f'<path data-mark="star" d="{"".join(pts)}z" fill="{INK["muted" if m.grey else "ok"]}" stroke="{INK["panel"]}" stroke-width="2.5" paint-order="stroke"/>')
         elif m.kind == "open":
             self.out.append(f'<circle data-mark="open" cx="{n1(x)}" cy="{n1(y)}" r="{n1(9 * k)}" fill="none" stroke="{INK["ink-strong"]}" stroke-width="2"/>')
+        elif m.kind == "bound":
+            self.out.append(f'<circle data-mark="bound" cx="{n1(x)}" cy="{n1(y)}" r="{n1(6 * k)}" fill="{INK["panel"]}" stroke="{INK["muted"]}" stroke-width="1.5" stroke-dasharray="3 2"/>')
         else:
             r = 10.5 * k
             c = r * 0.45

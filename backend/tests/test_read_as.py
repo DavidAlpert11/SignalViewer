@@ -63,11 +63,12 @@ def test_a_point_between_thousands_where_the_comma_is_the_decimal_mark(tmp_path)
     want = {(p, t): min(r[3] for r in PRESS if r[:2] == (p, t)) for p, t, *_ in PRESS}
     assert n["holding"] == sum(v >= 1100 for v in want.values()) > 0 and c["best"]["goal"] == max(want.values())
     q = questions(df.attrs)
-    assert len(q) == 1 and [o["read"] for o in q[0]["options"]] == [{"decimal": ","}, {"decimal": "."}] and q[0]["now"] == 0
+    assert len(q) == 1 and [o["read"] for o in q[0]["options"]] == [{"marks": {"Haltekraft": ","}}, {"marks": {"Haltekraft": "."}}] and q[0]["now"] == 0
     assert "Haltekraft" in q[0]["ask"]["text"] and "1157" not in q[0]["options"][1]["say"]["text"], q
     assert "decimal comma" in _line(df) and "1 question" in _line(df)
     # answered: nothing is asked any more, and the other way is really the other way
-    assert not questions(_read(tmp_path, _press(), decimal=",").attrs)
+    assert not questions(_read(tmp_path, _press(), decimal=",").attrs) and not questions(_read(tmp_path, _press(), marks={"Haltekraft": ","}).attrs)
+    assert _read(tmp_path, _press(), marks={"Haltekraft": "."})["Leckrate"].equals(df["Leckrate"]) and _read(tmp_path, _press(), marks={"Haltekraft": "."})["Haltekraft"].max() < 1000
     other = _read(tmp_path, _press(), decimal=".")
     assert other["Haltekraft"].max() < 1000 and not questions(other.attrs)
 
@@ -233,7 +234,8 @@ def test_a_bound_that_is_sure_to_meet_the_limit_meets_it(tmp_path):
     assert of("cycles", ("leak", ">=", .3))[1]["counts"]["holding"] == 2                       # it is sure to break this one
     _, a, _, c = of("cycles", ("leak", "<=", .01))                                          # 0.05 is over it, and less may be under: not known
     assert a["counts"]["unknown"] == 3 and c["best"] is None and not any("bounds" in x["text"] for x in c["noticed"])
-    assert of("leak", ("leak", "<=", .3), way="min")[1]["counts"]["unknown"] == 3               # as a goal it is no number
+    _, a, _, c = of("leak", ("leak", "<=", .3), way="min")                                  # as a goal it is no number: it meets the limit, and has no rank
+    assert a["counts"]["unknown"] == 1 and a["counts"]["holding"] == 3 and c["best"]["goal"] == .2 and "2 that meet the limit" in c["head"]["notes"][0]["text"], c["head"]
     two = sweep.combine([df, df], ["a.csv", "b.csv"], source="_source")
     assert [i for i, *_ in two.attrs["bounds"]["leak"]] == [1, 2, 7, 8]
 
@@ -408,3 +410,74 @@ def test_an_answer_does_not_depend_on_what_was_asked_before(tmp_path):
         q = rng.choice(asks)
         got, fresh = sweep.answer(r._prepared(tid, q), q), sweep.answer(sweep.prepare(df, q), q)
         assert got["counts"] == fresh["counts"], q["conditions"]
+
+
+def test_an_answer_about_one_column_changes_that_column(tmp_path):
+    """1,000 is a thousand in one column and 2,909 two and more in another: the answer about the speed made 2909 of every deflection, and nothing said so."""
+    rows = [(1000, 1, 4313, 2.909), (1000, 2, 4417, 1.974), (2000, 1, 4031, 2.834), (2000, 2, 4042, 2.918), (3000, 1, 4471, 2.815), (3000, 2, 4595, 1.605)]
+    text = "velocity;height;load;deflection\n" + "".join(f"{v:,};{h};{f:,};{d:.3f}\n".replace(".", ",") for v, h, f, d in rows)
+    df = _read(tmp_path, text.encode())
+    q = questions(df.attrs)
+    assert len(q) == 1 and all(c in q[0]["ask"]["text"] for c in ("velocity", "load", "deflection")), q       # (every column the answer is about is named)
+    whole = _read(tmp_path, text.encode(), **q[0]["options"][0]["read"])
+    assert whole["velocity"].tolist()[0] == 1000 and whole["deflection"].tolist()[0] == 2909
+    # each its own
+    each = questions(_read(tmp_path, text.encode(), **q[0]["options"][2]["read"]).attrs)
+    assert [x["ask"]["args"]["column"] for x in each] == ["velocity", "load", "deflection"]
+    read = {"marks": {}}
+    for x, k in zip(each, (0, 0, 1)):
+        read["marks"].update(x["options"][k]["read"]["marks"])
+        now = _read(tmp_path, text.encode(), each=True, **read)
+        assert all(now[c].equals(df[c]) for c in df.columns if c not in read["marks"]), read
+    assert [tuple(r) for r in now.itertuples(index=False, name=None)] == rows and not questions(now.attrs)
+    assert "1,000 in velocity, load is 1000" in _line(now) and "2,909 in deflection is 2.909" in _line(now), _line(now)
+
+
+def test_numbers_with_a_decimal_point_are_not_the_question_about_the_comma(tmp_path):
+    """1,000 is asked about; 4.313 beside it, with a point, is what it is whichever way that is answered - or is asked about itself."""
+    text = "v;h;f\n" + "".join(f"{v};{h};{4.313 + .137 * h + k * .211:.3f}\n" for k, v in enumerate(("1,000", "2,000", "3,000")) for h in (1, 2))
+    df = _read(tmp_path, text.encode())
+    for o in questions(df.attrs)[0]["options"]:
+        assert _read(tmp_path, text.encode(), **o["read"])["f"].tolist() == df["f"].tolist() and df["f"].max() < 10, o
+
+
+def test_answers_are_kept_beside_one_another(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    c = TestClient(app)
+    (tmp_path / "t.csv").write_text("v;h;f\n1,000;1;4,313\n1,000;2;4,417\n2,000;1;4,031\n2,000;2;4,042\n")
+    r = c.post("/api/sweep/open", json={"path": str(tmp_path / "t.csv")}).json()
+    for want, k in ((2, 2), (1, 0), (0, 1)):               # one by one; v: thousands; f: a decimal comma
+        r = c.post("/api/sweep/read-as", json={"id": r["id"], "read": r["summary"]["asks"][0]["options"][k]["read"], "add": True}).json()
+        assert len(r["summary"].get("asks") or []) == want
+    from app.routes import sweep as routes
+    assert routes._get(r["id"])["df"].iloc[0].tolist() == [1000, 1, 4.313]
+
+
+def test_a_remark_beside_a_few_runs_is_no_condition(tmp_path):
+    """"strong wind" beside one run and "measured twice" beside another: the column became one that the answer must hold in every value of."""
+    rows = [(a, m, round(8 - a / 9 + m / 60, 3)) for a in (10, 20, 30, 40) for m in (80, 100, 120)]
+    for name, said in (("remark", {2: "strong wind", 7: "measured twice"}), ("notes", {2: "strong wind", 7: "measured twice", 9: "sensor drift"}), ("\u05d4\u05e2\u05e8\u05d5\u05ea", {1: "x"}),
+                       ("comments (operator)", {2: "Dana", 7: "Avi", 8: "Dana"}), ("who", {2: "Dana", 7: "Avi"})):
+        df = _read(tmp_path, ("angle,mass,miss," + name + "\n" + "".join(f"{a},{m},{y},{said.get(i, '')}\n" for i, (a, m, y) in enumerate(rows))).encode())
+        assert _roles(df)[name] == "ignore" and _roles(df)["miss"] == "output", (name, _roles(df))
+    # words that are a condition stay one: every run has its, or most do
+    for vals in (lambda i: ("calm", "gusty")[i % 2], lambda i: "" if i % 6 == 0 else ("calm", "gusty")[i % 2]):
+        df = _read(tmp_path, ("angle,mass,miss,air\n" + "".join(f"{a},{m},{y},{vals(i)}\n" for i, (a, m, y) in enumerate(rows))).encode())
+        assert _roles(df)["air"] == "hold"
+
+
+def test_every_column_that_reads_two_ways_is_asked_about(tmp_path):
+    """519 beside 1.498 in one column and 6,296 in another: only the first was asked, and the other became 6296 without a word."""
+    rows = [(1, 1, "519", "6,296"), (1, 2, "1.498", "3,995"), (2, 1, "1.450", "8,762"), (2, 2, "563", "4,675"), (3, 1, "1.104", "2,149"), (3, 2, "1.798", "7,362")]
+    text = ("a;b;p;leak\n" + "".join(";".join(map(str, r)) + "\n" for r in rows)).encode()
+    df = _read(tmp_path, text)
+    q = questions(df.attrs)
+    assert [x["ask"]["args"]["columns"] for x in q] == [["p"], ["leak"]]
+    assert df["p"].max() == 1798 and df["leak"].max() == 8.762 and [x["now"] for x in q] == [0, 1]      # (one reading of the file: the comma its decimal mark)
+    for x in q:                                            # one answered: the other is still asked, and reads as it did
+        for o in x["options"]:
+            now = _read(tmp_path, text, **o["read"])
+            other = "leak" if x["ask"]["args"]["columns"] == ["p"] else "p"
+            assert now[other].equals(df[other]) and [y["ask"]["args"]["columns"] for y in questions(now.attrs)] == [[other]]

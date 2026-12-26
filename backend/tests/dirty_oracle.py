@@ -133,13 +133,8 @@ def runs_of(path, inputs, results):
     return d
 
 
-BOUND = {"not": set()}
-
-
 def bounds(cells, column, conds):
-    """The numbers of the cells like "<0.5" whose bound alone decides every limit on this column (never a goal)."""
-    if column in BOUND["not"]:
-        return []
+    """The numbers of the cells like "<0.5" whose bound alone decides every limit on this column."""
     out = []
     for w in cells:
         m = re.fullmatch(r"([<>])(\d+(?:\.\d+)?)", str(w))
@@ -149,14 +144,25 @@ def bounds(cells, column, conds):
     return out
 
 
+def _goal(cells, found, up):
+    """The goal's worst over a combination's runs; None: a bound among them may lie beyond every number ("<0.5" is not the largest beside 0.7)."""
+    y = [x for x in found if x is not None]
+    worst = (min(y) if up else max(y)) if y else None
+    for w in cells:
+        if m := re.fullmatch(r"([<>])(\d+(?:\.\d+)?)", str(w)):
+            x = float(m[2])
+            if worst is None or not (m[1] == "<" and not up and x <= worst or m[1] == ">" and up and x >= worst):
+                return None
+    return worst
+
+
 def answer(files, q, only=None):
     """{(table, *the inputs' values, by the names' order): (state, the goal's worst, [each limit's worst], [each limit broken])}, over the runs with only's values. state: "fails" - a number
     breaks a limit; "open" - none does, and a result the question needs is not a number; "holds"."""
     goal, conds = q["goal"]["column"], q["conditions"]
     inputs = sorted(c for c, r in q["roles"].items() if r == "param" and c != "_source")
     needed = list(dict.fromkeys([goal, *(c["column"] for c in conds), *(o["column"] for o in q.get("objectives") or [])]))
-    out, cols_ = {}, {c["column"] for c in conds}
-    BOUND["not"] = {goal, *(o["column"] for o in q.get("objectives") or [])}
+    out = {}
     for name, path in files.items():
         d = runs_of(path, [*inputs, *(only or {})], [*needed, *(c for c, r in q["roles"].items() if r == "output" and c not in needed)])
         for c, v in (only or {}).items():
@@ -168,16 +174,15 @@ def answer(files, q, only=None):
                 w = (min(v) if c["op"] == ">=" else max(v)) if v else None
                 worst.append(w)
                 broken.append(w is not None and (w < c["value"] if c["op"] == ">=" else w > c["value"]))
-            y = [x for x in g[goal] if x is not None]
-            unknown = any(x is None and (c not in cols_ or not bounds([w], c, conds)) for c in needed for x, w in zip(g[c], g[c + "#"]))
-            out[(name, *key)] = ("fails" if any(broken) else "open" if unknown else "holds", (max(y) if q["goal"]["direction"] == "min" else min(y)) if y else None, worst, broken)
+            unknown = any(x is None and not bounds([w], c, conds) for c in needed for x, w in zip(g[c], g[c + "#"]))
+            out[(name, *key)] = ("fails" if any(broken) else "open" if unknown else "holds", _goal(g[goal + "#"], g[goal], q["goal"]["direction"] != "min"), worst, broken)
     return out
 
 
 def summary(want, direction):
     """(how many hold, how many fail, how many are not known, the best goal of those that hold)"""
     state = [w[0] for w in want.values()]
-    best = [w[1] for w in want.values() if w[0] == "holds"]
+    best = [w[1] for w in want.values() if w[0] == "holds" and w[1] is not None]
     return state.count("holds"), state.count("fails"), state.count("open"), (min(best) if direction == "min" else max(best)) if best else None
 
 

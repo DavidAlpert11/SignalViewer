@@ -441,7 +441,7 @@ export interface Answer {
 export interface Concluded { code: string; args: Record<string, string | number | string[] | { input: string; side: string; value: number }[] | { table: string; n: number }[] | Concluded[]>; text: string }
 /** What was found one step away from a combination (`all`: the steps there are; `run`: those that were run). */
 export interface Beside { how: "steps" | "nearest" | "none"; hold: number; run: number; all: number; /** came back without a value: not known */ blank?: number; worst: number | null }
-export type Stands = "solid" | "edge" | "single" | "unknown" | "nearest";
+export type Stands = "solid" | "edge" | "single" | "unknown" | "nearest" | /** it breaks a limit itself (a choice may) */ "fails";
 type Values = Record<string, string | number>;
 /** run false: not run there - the line is broken; holds null: there is no limit */
 export interface LinePoint { x: number; run: boolean; goal: number | null; holds: boolean | null }
@@ -492,7 +492,8 @@ export interface ConclusionHead {
 export interface Conclusion {
   /** the counts the headline is made of: every line and button beside it takes them from here (table: of this table of several) */
   counted?: { sent: number | null; back: number | null; have: number | null; table: string | null; missing: import("./stripApi").StripWarning | null } | null;
-  state: "ok" | "luck" | "none_holds" | "missing" | "incomplete" | "by_scenario" | "no_goal";
+  state: "ok" | "luck" | "none_holds" | "missing" | "incomplete" | "by_scenario" | "no_goal" | "unranked";
+  /** the combinations whose goal is no number, only below (or above) one - "<0.05" */ only_known?: { set: number; holds: boolean | null; below: boolean; x: number; text: string; values: Values; table: string | null }[];
   /** W9: what the screen opens with - decided by the server once (svcore/sweep/headline.py) */
   head: ConclusionHead | null;
   /** per combination that has no result in every scenario: where it has ("only wind 0"), by its number */

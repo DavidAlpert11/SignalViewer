@@ -10,7 +10,7 @@ import pandas as pd
 
 from svcore import counted, ready_tables
 from svcore import study as studies
-from svcore.sweep.conclude import exact, said
+from svcore.sweep.conclude import exact, known, said
 from svcore.sweep.evaluate import Prepared, _py
 
 WHICH = ("best", "top", "holding")
@@ -165,7 +165,7 @@ def _chosen_said(c: Any, goals: List[Dict]) -> str:
     if not isinstance(c, dict) or not isinstance(c.get("set"), dict):
         return ""
     then = c.get("goal")
-    return ", ".join(f"{k} {exact(v)}" for k, v in c["set"].items()) + (f": {goals[0]['column']} {exact(then)}" if goals and isinstance(then, (int, float)) else "") \
+    return ", ".join(f"{k} {exact(v)}" for k, v in c["set"].items() if known(v)) + (f": {goals[0]['column']} {exact(then)}" if goals and isinstance(then, (int, float)) else "") \
         + (f" - {c['why']}" if c.get("why") else "")
 
 

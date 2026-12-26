@@ -149,7 +149,7 @@ def open_table(path: str, progress=None) -> Dict:
     if progress:
         progress(0.6, "columns")
     skipped = df.attrs.get("skipped") or {}
-    not_numbers = df.attrs.get("not_numbers") or []
+    not_numbers = [{k: v for k, v in x.items() if k not in ("bounds", "rest")} for x in df.attrs.get("not_numbers") or []]
     out = _register(df, path, os.path.basename(path.rstrip("/\\")), t0)
     if not_numbers:
         out["notNumbers"] = not_numbers  # RB-1: text cells in a column of numbers, read as empty - the page says which
@@ -197,7 +197,7 @@ def sweep_summary(req: SummaryReq):
     unread = words_left(df.attrs, req.judged or {})[0]
     df = bounded(df, req.judged or {})
     # cells that were read as empty: said for as long as the column is used and nobody answered it, not once at the opening
-    bad_cells = [x for x in unread if req.roles.get(x["column"]) not in (None, "ignore", "id")]
+    bad_cells = [{k: v for k, v in x.items() if k not in ("bounds", "rest")} for x in unread if req.roles.get(x["column"]) not in (None, "ignore", "id")]
     if req.cells or req.rowFilter:                       # S2: the table as the study edits it ("812 of 840")
         try:
             df = sweep.kept_runs(df, {"cells": req.cells, "rowFilter": req.rowFilter, "derived": req.derived})

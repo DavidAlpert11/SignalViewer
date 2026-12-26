@@ -146,7 +146,8 @@ def slowed(t: np.ndarray, c: np.ndarray, y: np.ndarray) -> Optional[Dict[str, fl
     held = (v >= 0.93 * cap) & (v <= 1.02 * cap) & behind & (np.arange(len(v)) >= parts[i][0])
     run = np.flatnonzero(np.convolve(held.astype(int), np.ones(3, int), "valid") == 3)
     t0 = float(t[run[0]]) if len(run) else float(t[parts[i][0]])               # the first time it was held back by it
-    return {"t0": t0, "t1": float(t[-1]), "rate": cap, "before": float(np.sort(v[: parts[i][0]])[-3])}
+    after = float(np.max(v[t[1:] > t0]))                 # what is said is the largest of the samples (the third was to find it); one glitch is no speed it moves at
+    return {"t0": t0, "t1": float(t[-1]), "rate": after if after <= 1.15 * cap else cap, "before": float(np.max(v[t[1:] <= t0]))}
 
 
 def by_rule(t: np.ndarray, c: np.ndarray, y: np.ndarray) -> Optional[np.ndarray]:

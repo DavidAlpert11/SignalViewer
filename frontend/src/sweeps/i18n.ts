@@ -996,6 +996,7 @@ export const swEn = {
   swAcHolding: "Within every limit",
   swAcBest: "Best {goal}",
   swAcBestSet: "The best combination",
+  rvMeetNoRank: "Meet the limits, not ranked", rvNoRankList: "Not ranked",
   swBackAsLeft: "{name} is as you left it.",
   swClosedKept: "{name} is closed. Open the file again and it is as you left it.",
   swCloseLosesTitle: "Close {name}?", swCloseLosesOk: "Close it",
