@@ -1002,6 +1002,8 @@ export async function refreshLoop(): Promise<void> {
       const now = await studyApi.loopProgressNow(get().path, get().study!).catch(() => p);
       if (isDoc(my) && !get().loopProgress?.running) set({ loopProgress: now });
     } else set({ loopProgress: p });
+    // whoever asked: results still on their way are asked for again till they are in - "still looking (4 s)" stood there for good after a crash
+    if (!p.running && p.arriving) pollLoop(LATE_MS);
   } catch { /* a study never run: nothing to show */ }
 }
 /** MS-1: the study was edited (or an edit undone) while it has rounds - the loop's progress for the study as it is

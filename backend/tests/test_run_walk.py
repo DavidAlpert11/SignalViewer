@@ -23,7 +23,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from svcore import launcher as L
-from svcore import loop, recorded, study_edit, study_lock, sweeps_common, whole
+from svcore import loop, night, recorded, study_edit, study_lock, sweeps_common, whole
 from svcore import study as S
 
 web = TestClient(app)
@@ -354,9 +354,21 @@ class Walk:
             if p["computed_on"]:
                 need((p["computed_on"]["sent"], p["computed_on"]["back"]) == (want["sent"], want["back"]), "vi: Run's counts", p["computed_on"], want)
             pool = run_pool.summary(s)
-            need(pool["not_run_runs"] == want["not_run"], "vi: Columns: not run yet", pool["not_run_runs"], want)
+            self.unseen = self.not_seen(want.pop("no_result"))
+            need(want["not_run"] <= pool["not_run_runs"] <= want["not_run"] + self.unseen, "vi: Columns: not run yet", pool["not_run_runs"], self.unseen, want)
             for where, text in self.sentences(counted.said(got)).items():
                 self.read_counts(where, text, want, need)
+
+    def not_seen(self, runs):
+        """How many of these the app did not see end: no exit code, or that of a stop."""
+        s, n = self.study(), 0
+        for k, number in runs:
+            r = next(x for x in s.history if x.round == int(k))
+            run = next(p.run_id for p in r.proposals if str(S.run_index(p)) == number)
+            rdir = L.round_dir(s, r)
+            code = {**{i: x["code"] for i, x in night.read(rdir)["runs"].items()}, **(L._read_record(rdir).get("exit_codes") or {})}.get(run)
+            n += code in (None, L.STOPPED)
+        return n
 
     def sentences(self, cli):
         out = {"the command line": " ".join(cli)}
@@ -388,9 +400,9 @@ class Walk:
         for n in re.findall(r"[Aa]ll (\d+) runs came back", text):
             need(int(n) == want["back"] == want["sent"], f"vi: {where} says all {n} came back", want)
         for n in re.findall(r"(\d+) combinations were tried", text) + re.findall(r"(\d+) combinations tried:", text):
-            need(int(n) == want["tried"], f"vi: {where} says {n} combinations tried", want)
+            need(want["tried"] - self.unseen <= int(n) <= want["tried"], f"vi: {where} says {n} combinations tried", want)
         for n, of in re.findall(r"(\d+) of (\d+) combinations tried", text):
-            need(int(n) == want["tried"] or int(of) * 2 != want["typed"], f"vi: {where} says {n} of {of} combinations tried", want)
+            need(want["tried"] - self.unseen <= int(n) <= want["tried"] or int(of) * 2 != want["typed"], f"vi: {where} says {n} of {of} combinations tried", want)
 
     def go(self):
         for _ in range(STEPS):

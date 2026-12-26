@@ -8,7 +8,7 @@
 
    A line that cannot be read is said by its number; the rest is taken. Pure functions. */
 import { baseOf } from "./columnRoles";
-import { mcOf, parseValues, planRole, readSeeds, setAsked, setEnvelope, setMonteCarlo, setPlanRole, setSource, type PlanRole } from "./setup";
+import { mcOf, parseValues, planRole, readSeeds, setAsked, setEnvelope, setMonteCarlo, setPlanRole, setSource, wordsOnly, type PlanRole } from "./setup";
 import type { Study } from "./studyTypes";
 
 interface PastedRow { line: number; name: string; values: string; role: PlanRole | null; file: string }
@@ -64,7 +64,8 @@ export function pasteColumns(s: Study, text: string): { study: Study; taken: num
   const { rows, bad } = parsePaste(text);
   let taken = 0;
   for (const { line, name, values, role: said, file } of rows) {
-    const role = said ?? (mcOf(s)?.column === name ? "mc_seed" : planRole(s, name) ?? "param"), base = baseOf(role);
+    const asked = said ?? (mcOf(s)?.column === name ? "mc_seed" : planRole(s, name) ?? "param");
+    const role = asked === "param" && said && values && wordsOnly(values) ? "option" : asked, base = baseOf(role);
     if (values && ((role === "param" && !numbers(values)) || (role === "mc_seed" && !readSeeds(values)?.length)
       || (!said && (base === "output" || base === "ignore")))) { bad.push(line); continue; }        // an output has no values to run
     if (role === "mc_seed") s = setMonteCarlo(setPlanRole(s, name, role), values ? { seeds: values, count: readSeeds(values)!.length } : {});

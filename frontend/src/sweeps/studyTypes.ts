@@ -280,7 +280,7 @@ export interface LauncherStatusResult {
     /** RB-1: why a run failed when its exit code does not say (its result file is no result, its time limit) - the server's sentence */
     reason?: string;
     /** C3: the same as a code */
-    why?: { code: "exit" | "stopped" | "not_started" | "marker" | "no_file" | "not_back" | "far" | "unmatched"; exit?: number; said?: string; column?: string; sent?: number | string | null; back?: number | string | null } }[];
+    why?: { code: "exit" | "stopped" | "not_started" | "marker" | "no_file" | "not_back" | "far" | "bad_file" | "time_limit" | "unmatched"; limit_s?: number; exit?: number; said?: string; column?: string; sent?: number | string | null; back?: number | string | null } }[];
   duplicates: number; timed_out: boolean; finished: boolean;
   /** EV3: rows in the results folder that match no run (kept in the table, matched = 0) */
   unmatched?: number;
@@ -301,7 +301,7 @@ export interface LoopProgress {
   /** U4: the round that runs now - waiting is not running. known false: a farm's or a wrapper's runs, only `running` is told */
   now?: { round: number; sent: number; done: number; failed: number; running: number; waiting: number; known: boolean;
     /** U6: five first failures alike - it waits for *Go on anyway* (loop action go_on) or Stop */
-    paused: { why: "same_failure"; runs: number; said: string; exit: number; at: number } | null;
+    paused: { why: "same_failure"; runs: number; said: string; exit: number; at: number; /** alike but for the numbers in the message */ differ?: boolean } | null;
     slow: { run_index: number | null; run_id: string; seconds: number; median_s: number }[]; estimate: Estimate | null } | null;
   /** U5: the best while the round runs - no star */
   so_far?: { round: number; back: number; sent: number; best: BestSoFar | null; held: number; of: number; at: number } | null;

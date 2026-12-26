@@ -19,9 +19,12 @@ export default function WhyRuns({ rounds, onClose }: { rounds: number[]; onClose
     let live = true;
     void Promise.all(key.split(",").map(Number).map(async (k) => {
       const st = await studyApi.status(path, false, k), all = history?.find((r) => r.round === k)?.proposals ?? [];
+      // (sent again since, and came back or failed anew: that round says it - a run is one, however often it was sent)
+      const same = (v?: Record<string, unknown>) => JSON.stringify(Object.entries(v ?? {}).filter(([, x]) => x !== null).sort());
+      const later = (n: number, v?: Record<string, unknown>) => !!history?.some((h) => h.proposals.some((x) => same(x.values) === same(v) && (x.state === "done" || h.round > n && x.state !== "pending")));
       type Sent = { state?: string; values?: Record<string, unknown>; run_index?: number };
       const of = (id: string) => all.find((x) => x.run_id === id) as Sent | undefined, back = (p?: Sent) => p?.state === "done" || p?.state === "partly done";
-      return st.runs.map((r, i) => ({ r, i })).filter(({ r }) => (r.state === "failed" || r.state === "missing") && !back(of(r.run_id))).map(({ r, i }) => {
+      return st.runs.map((r, i) => ({ r, i })).filter(({ r }) => (r.state === "failed" || r.state === "missing") && !back(of(r.run_id)) && !later(k, of(r.run_id)?.values)).map(({ r, i }) => {
         const p = of(r.run_id);
         return { round: k, no: p?.run_index ?? i + 1, values: p?.values ?? {}, why: why(r) };
       });

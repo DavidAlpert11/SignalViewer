@@ -205,6 +205,16 @@ describe("a round that is over before the page asked (rule G)", () => {
   });
 });
 
+describe("results still on their way (4)", () => {
+  it("are asked for again whoever asked first: a study opened after a crash too", async () => {
+    server.answers["/api/sweeps/loop/progress"] = () => ({ points: [], running: false, runner: null, round: 1, arriving: true, last: { round: 1, sent: 2, back: 0, stopped: false } });
+    await S.refreshLoop();
+    server.asked = [];
+    server.answers["/api/sweeps/loop/progress"] = () => ({ points: [], running: false, runner: null, round: 1, arriving: false });
+    await vi.waitFor(() => expect(now().loopProgress?.arriving).toBe(false), { timeout: 5000 });
+  }, 8000);
+});
+
 describe("a round gone on with (U7)", () => {
   it("has no new point and new results all the same: they are brought in", async () => {
     server.file = study({ history: [run(1)] });

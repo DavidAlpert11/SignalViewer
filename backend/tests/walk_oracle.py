@@ -88,7 +88,9 @@ def counts(study, written):
                                                                           for g in range(lqr[0], lqr[2] + 1, lqr[1]) for w in (0, 4)}
     did = {same(k) for k in ran | back}
     return {"sent": len(set(key.values())), "back": len(back), "missing": len(set(key.values())) - len(back), "sets": len({bare(k) for k in key.values()}),
-            "tried": len({bare(k) for k in ran | back}), "not_run": len(typed - did), "typed": len(typed)}
+            "tried": len({bare(k) for k in ran | back}), "not_run": len(typed - did), "typed": len(typed),
+            # (runs that ended with no result: one the app was not there to see end - it was stopped or killed in that moment - it cannot tell from one cut off)
+            "no_result": [k.split("/") for k in key if not want[k] and ends.get(k.split("/")[1])]}
 
 
 if __name__ == "__main__":

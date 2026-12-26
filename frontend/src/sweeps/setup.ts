@@ -931,8 +931,17 @@ export function setAsked(s: Study, name: string, on: boolean): Study {
   if (left.length) s.unanswered = left; else delete s.unanswered;
   return s;
 }
-/** What a column is, said by the user: the question about it is answered, also when it stays what it was. */
-export const answerKind = (s: Study, name: string, role: PlanRole): Study => setAsked(setPlanRole(s, name, role), name, false);
+/** Words alone, one after another (`soft, hard`): no range to look along - a choice among them (svcore/values_reader `choice`). */
+export function wordsOnly(text: string): boolean {
+  const parts = text.split(",").map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 && parts.every((x) => /^(\p{L}|_)/u.test(x) && !/^(log|range)\s+[-+.\d]/i.test(x));
+}
+/** What a column is, said by the user: the question about it is answered, also when it stays what it was. An input the user chooses, of words, is a design
+ *  choice: "you choose it" left `soft, hard` refused as no number. */
+export function answerKind(s: Study, name: string, role: PlanRole): Study {
+  const text = role === "param" ? planColumns(s).find((c) => c.name === name)?.text ?? "" : "";
+  return setAsked(setPlanRole(s, name, wordsOnly(text) ? "option" : role), name, false);
+}
 /** A new input typed by its name alone: its kind is still to be asked. */
 export const addInput = (s: Study, name: string): Study => setAsked(setPlanRole(s, name, "param"), name, true);
 

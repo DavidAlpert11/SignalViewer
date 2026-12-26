@@ -17,6 +17,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
 from svcore import launcher as L
+from svcore import night
 from svcore import study as studies
 
 KEY = "complete"
@@ -161,7 +162,7 @@ def _reason(x: Dict[str, Any]) -> str:
 def _alike(x: Dict[str, Any]) -> str:
     """Two failures are one reason when they say the same but for the numbers in it."""
     why = x.get("why") or {}
-    return f"{why.get('code')}|{re.sub(r'[-+]?[0-9]+(?:[.][0-9]+)?', '#', _reason(x))[:200]}"
+    return f"{why.get('code')}|{night.alike(_reason(x))}"
 
 
 def _stamp(s: studies.Study) -> Dict[str, Any]:

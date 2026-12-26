@@ -23,12 +23,15 @@ export default function SweepsStatus() {
   const table = s && part !== "together" ? s : null;
   // (a table or a round is not counted, runs left out: of how many are in the answer)
   const used = table?.answer && !table.evaluating ? table.answer.counts.rows : table?.rows ?? 0;
+  // (a study's: runs, one sent again being one - the rows of the table have each send)
+  const c = table?.answer && !table.evaluating ? table.answer.computed_on : undefined;
+  const all = c?.sent !== undefined ? c.sent + (c.tables ?? []).reduce((n, x) => n + x.rows, 0) : table?.rows ?? 0, inIt = c?.sent !== undefined ? c.runs : used;
   if (!st && !s) return <footer className="status" role="status"><span>{t("swStatusNone")}</span></footer>;
   return (
     <footer className="status" role="status">
       {table && <span>{on && st?.name ? <bdi>{mine ? t("csTitle", { name: t(`csT_${mine}` as TKey) }) : st.name}</bdi>
         : <>{table.savedAs && table.savedAs !== table.name.replace(/\.[^.]+$/, "") ? `${table.savedAs} · ` : ""}<bdi dir="ltr">{table.name}</bdi></>}</span>}
-      {table && <span>{t(table.recordings ? "swStRawRec" : used < table.rows ? "swStRawOf" : "swStRaw", { k: fmtInt(used, lang), rows: fmtInt(table.rows, lang), cols: fmtInt(table.columns.length, lang) })}</span>}
+      {table && <span>{t(table.recordings ? "swStRawRec" : inIt < all ? "swStRawOf" : "swStRaw", { k: fmtInt(inIt, lang), rows: fmtInt(all, lang), cols: fmtInt(table.columns.length, lang) })}</span>}
       {rounds > 0 && <span>{t(rounds === 1 ? "flRounds" : "frRounds", { k: fmtInt(rounds, lang) })}</span>}
       {st && !table && !rounds && <span>{there ? t("flRunsReady", { n: fmtInt(there, lang), t: res!.tables.length }) : t("flNoRunsShort")}</span>}
       {(st?.tables.length ?? 0) > 1 && <span>{t("swStatusTables", { n: st!.tables.length })}</span>}

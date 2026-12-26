@@ -72,7 +72,7 @@ export function Paused({ now, onGoOn, onStop }: { now: RoundNow; onGoOn: () => v
   const x = now.paused!;
   return (
     <div className="rl warning lp-paused" role="alert">
-      <b>{t("rvPaused", { n: x.runs })}</b> {t("rxWhy_exit", { exit: x.exit, said: iso(x.said) })}
+      <b>{t(x.differ ? "rvPausedAlike" : "rvPaused", { n: x.runs })}</b> {t("rxWhy_exit", { exit: x.exit, said: iso(x.said) })}
       <p><button className="btn outline sm lp-go-anyway" onClick={onGoOn}>{t("rvGoAnyway")}</button>{" "}
         <button className="btn outline sm lp-pause-stop" onClick={onStop}>{t("rvStop")}</button></p>
     </div>

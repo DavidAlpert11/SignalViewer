@@ -8,10 +8,10 @@ import { helpApi, type ReadValues } from "../../sweeps/helpApi";
 import { saidText } from "../../sweeps/helpText";
 import { afterPress } from "../../sweeps/afterPress";
 import { inCommand, roundsText, typed } from "../../sweeps/midStudy";
-import { answerKind, isOwnValues, planColumns, setEnvelope, setFill } from "../../sweeps/setup";
+import { isOwnValues, planColumns, setEnvelope, setFill } from "../../sweeps/setup";
 import type { MidStudy } from "../../sweeps/studyTypes";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { editBy } from "../../sweeps/useHelp";
+import { editBy, sayKind } from "../../sweeps/useHelp";
 import { notify, notifyError } from "../../sweeps/notify";
 import { Field } from "./Field";
 import { ReadLine } from "./FieldHelp";
@@ -116,7 +116,7 @@ export function KindAsk({ name }: { name: string }) {
   return (
     <span className="rl warning ec-kind" role="group" data-ask="kind">{t("ecKindAsk")}{" "}
       {(["param", "hold"] as const).map((r) => <button key={r} type="button" className="btn outline sm" data-kind={r}
-        onClick={() => editStudy((s) => answerKind(s, name, r))}>{t(r === "param" ? "ecKindParam" : "ecKindHold")}</button>)}</span>
+        onClick={() => sayKind(t, name, r)}>{t(r === "param" ? "ecKindParam" : "ecKindHold")}</button>)}</span>
   );
 }
 

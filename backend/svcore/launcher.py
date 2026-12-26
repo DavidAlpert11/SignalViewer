@@ -3517,7 +3517,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         if p.run_id in far_runs and state == "missing":
             runs[-1]["live"] = far_runs[p.run_id]
         if p.run_id in bad_runs and state == "failed":
-            runs[-1].update(reason=bad_runs[p.run_id], why={"code": "bad_file"})
+            runs[-1].update(reason=bad_runs[p.run_id], why={"code": "bad_file", "said": bad_runs[p.run_id]})
         elif state == "failed" and code == TIMED_OUT and run_limit:
             runs[-1]["reason"] = (f"ran longer than {run_limit:g} s (the run's time limit) and was stopped. Raise the limit in "
                                   "Run > Advanced, or see the run's log for where it hung.")
@@ -3553,7 +3553,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                 q = next(p for p, g in items if g == f)
                 q.state = "failed"
                 entry = next(x for x in runs if x["run_id"] == q.run_id)
-                entry.update(state="failed", live="failed", result=None, reason=f"{os.path.basename(f)} {why}", why={"code": "bad_file"})
+                entry.update(state="failed", live="failed", result=None, reason=f"{os.path.basename(f)} {why}", why={"code": "bad_file", "said": f"{os.path.basename(f)} {why}"})
             if not df.empty:
                 df["__run"] = df["__file"].map(owner)
                 rows = pd.concat([rows, df], ignore_index=True, sort=False)
@@ -3583,7 +3583,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         LATE[path].pop(r.round)
     if path and ended is not None:
         if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in runs):
-            LATE.setdefault(path, {}).setdefault(r.round, time.time())
+            LATE.setdefault(path, {}).setdefault(r.round, time.time() - (LOOK_S if ended.get("reason") == "stopped" else 0))      # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
         elif collect and path in LATE:               # (a look alone says nothing of what the study has)
             LATE[path].pop(r.round, None)
             if not LATE[path]:
@@ -3660,6 +3660,10 @@ def _where_kept(s: studies.Study, r: studies.Round) -> str:
     """The `old_<date-time>` folders beside the round's results folder that hold files moved aside, from the study's folder; "": none."""
     top = {os.path.dirname(os.path.abspath(read_dir(s, t.id, r.round))) for t in s.tables}
     return ", ".join(_rel(s, d) for x in sorted(top) for d in sorted(glob.glob(os.path.join(glob.escape(x), "old_*"))) if os.path.isdir(d) and any(fs for _d, _s, fs in os.walk(d)))
+
+
+# why a run has no result: every code the page has words for (frontend i18n rxWhy_*)
+RUN_WHY = ("bad_file", "exit", "far", "marker", "no_file", "not_back", "not_started", "stopped", "time_limit", "unmatched")
 
 
 def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studies.Proposal], far: pd.DataFrame, rdir: str, halted: bool = False) -> None:

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { inCommand } from "./midStudy";
 import { emptyQuestion, newGoal, type GoalVariant, type Question } from "./model";
-import { addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setAssumedValue, setEnvelope, setPlanLimit, setPlanRole, setPrefer, setSource, setLink, planGoal } from "./setup";
+import { wordsOnly, addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setAssumedValue, setEnvelope, setPlanLimit, setPlanRole, setPrefer, setSource, setLink, planGoal } from "./setup";
 import type { Study } from "./studyTypes";
 import type { TFn } from "../i18n";
 import { en as words } from "../i18n/sweepsColumns";
@@ -115,5 +115,11 @@ describe("W5: what a column carries survives every change of its kind", () => {
     const out = renameColumn(setPlanRole(made("param", "1:1:4"), "c", "output"), "c", "d");
     expect(Object.keys(out.set_aside ?? {})).toEqual(["d"]);
     expect("set_aside" in dropColumn(out, "d")).toBe(false);
+  });
+  it("words the user chooses are a design choice, whichever is said first (fifth signer)", () => {
+    let s = setEnvelope(addInput(newSetupStudy("s"), "mode"), "mode", "soft, mid, hard");
+    s = answerKind(s, "mode", "param");
+    expect(planColumns(s).find((c) => c.name === "mode")).toMatchObject({ role: "option", text: "soft, mid, hard", count: 3 });
+    expect([wordsOnly("log 1:10"), wordsOnly("1, 2"), wordsOnly("soft"), wordsOnly("רך, קשה")]).toEqual([false, false, false, true]);
   });
 });

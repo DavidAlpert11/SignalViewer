@@ -419,6 +419,8 @@ def add_column(d: Study, name: str, role: Optional[str] = None, values: str = ""
     elif r == "mc_seed":
         _seed(d, name, text)
     else:
+        if text and role and r == "param" and values_reader.read(text).get("choice"):
+            r = "option"
         if text:
             text = _read_values(name, text, words=r != "param" or role is None)
         _write_values(d, name, r, text)
@@ -547,6 +549,8 @@ def _aside(d: Study, n: str, own: Dict[str, Any]) -> None:
 def set_role(d: Study, name: str, role: str) -> Study:
     """What a column is; its values go with it between an input's kinds, its place stays. Saying it answers D5."""
     was, r = column(d, name), role_of(role)
+    if r == "param" and was["text"] and values_reader.read(was["text"]).get("choice"):        # words the user chooses are a choice among them (as set_values)
+        r = "option"
     d = copy.deepcopy(d)
     _answered(d, name)
     if was["role"] == r:
