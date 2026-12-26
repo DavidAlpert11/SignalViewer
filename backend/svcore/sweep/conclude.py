@@ -203,6 +203,17 @@ TEXTS = {
     "h_table_best": "{name}: best {goal} {then} at {set}, {k} of {of} runs came back",
     "h_table_none": "{name}: no best yet, {k} of {of} runs came back",
     "h_why": "{items}",
+    "r_exit_1": "1 exited with an error",
+    "r_exit_said_1": "1 exited with an error: \"{reason}\"",
+    "r_no_file_1": "1 ended and wrote no result file",
+    "r_bad_file_1": "1 wrote a file that could not be read",
+    "r_time_limit_1": "1 ran over the time limit",
+    "r_marker_1": "1 wrote the failure file",
+    "r_not_back_1": "1 gave no result",
+    "r_not_started_1": "1 never started: the round was stopped",
+    "r_far_1": "1 came back with other inputs",
+    "r_unmatched_1": "1 came back with other inputs",
+    "r_more_1": "1 for another reason",
     "h_all_at_why": "All {k} at {column} {among}: {items}",
     "h_missing_of": "{k} of {of} runs of {name} did not come back",
     "h_missing1_of": "1 of {of} runs of {name} did not come back",
@@ -481,7 +492,7 @@ class Space:
 
 
 # the count that has words of its own when it is one: <code>_1
-ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "r_stopped r_runs r_words r_asks prefer_none_open change_unrun_beside prefer_none combinations tried"),
+ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "r_stopped r_exit r_exit_said r_no_file r_bad_file r_time_limit r_marker r_not_back r_not_started r_far r_unmatched r_more r_runs r_words r_asks prefer_none_open change_unrun_beside prefer_none combinations tried"),
                             ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing n_bound edge_bad h_bad r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
 ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"

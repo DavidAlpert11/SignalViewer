@@ -211,6 +211,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Going on after a stop sends what the button says:** runs that never started, not again those that had failed.
 - **The parameters file is proper JSON** for any value and any column name, words, quotes and Hebrew included.
 - **"N of M runs" means one thing everywhere:** a run is one combination in one scenario, and sent again it is the same run - in Results, Run, Columns, the page for the boss, the report and the command line. A combination whose program failed or wrote nothing was tried; *not run yet* is only what never ran.
+- **Each reason stands with how many runs it is true of:** "3 exited with an error (e.g. "..."; the numbers differ), 1 wrote a file that could not be read, 1 ended and wrote no result file" - on Run, in Results and on the page for the boss.
+- **A study of several tables:** a screen of one table counts, lists and re-runs that table alone and says which; the page for the boss names the others with their best.
+- **Nothing is left to run** is said only when Columns says so too; when near the best has nothing new, the values typed that never ran are offered. An error of a round is gone when some of it came back, and *Go on with the missing* asks for no goal.
 - **Five first failures alike pause the round** also when their messages differ in their numbers, and the notice says so.
 - **A notice of a round that ended says how many of its runs came back,** and nothing when none did.
 - **A combination of a design choice can be chosen, and asked about at another wind,** with an input that choice has not.
