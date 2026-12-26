@@ -904,6 +904,7 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
 def _tried_of(study: Any, r: Dict[str, Any]) -> np.ndarray:
     """Per row of a study's ranking: run, whatever came of it (as evaluate.tried_sets)."""
     from svcore import run_pool
+    from svcore import study as studies
     ran = run_pool.taken_sets(study, r["shared"], sorted(studies.round_choice(study, "not_counted")), ran=True)
     return np.array([any(t["covered"] for t in x["tables"]) or tuple(run_pool._k(x["values"].get(c)) for c in r["shared"]) in ran for x in r["rows"]], bool)
 

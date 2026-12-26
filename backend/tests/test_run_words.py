@@ -43,3 +43,17 @@ def test_words_are_a_choice_whichever_is_said_first():
     for one in (study_edit.set_role(d, "mode", "parameter"), study_edit.apply(study_edit.new_study(), [{"do": "add", "name": "mode", "role": "parameter", "values": "soft, mid, hard"}])):
         c = next(c for c in study_edit.columns(one) if c["name"] == "mode")
         assert (c["role"], c["text"], c["count"]) == ("option", "soft, mid, hard", 3) and set(one["options"]["values"]) == {"soft", "mid", "hard"}
+
+
+def test_a_study_of_several_tables_counts_what_failed_as_tried(tmp_path):
+    """The ranking over the tables (conclude.of_rank) by the same rule: 17 of 20 "tried" when all 20 were."""
+    from test_buttons_send import _study
+
+    from svcore import loop, sweeps_common
+    from svcore import study as S
+    from svcore.sweep.conclude import of_rank
+    path = _study(tmp_path, "1, 3, 5, 6")                                                # 5 and 6 fail
+    loop.run_round(S.load(path))
+    s = S.load(path)
+    r = sweeps_common.rank(s)
+    assert of_rank(s, r)["facts"][0]["args"]["n"] == 4 and r["computed_on"]["sent"] == 8 and r["computed_on"]["back"] == 4
