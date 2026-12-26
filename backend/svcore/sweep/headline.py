@@ -124,7 +124,8 @@ class _Head:
         if not self.goal:
             return []
         if not self.many:
-            return [said("h_val", goal=self.goal, then=_py(self.y[i]))]
+            only = next((x["text"] for x in self.c.get("only_known") or [] if x["set"] == i), None)
+            return [said("h_val", goal=self.goal, then=only or _py(self.y[i]))]
         d = self.a["data"]
         return [said("h_val", goal=str(o["column"]), then=_py((self.y if not k else d[f"#obj{k}"])[i])) for k, o in enumerate(self.q["objectives"]) if not k or f"#obj{k}" in d]
 
@@ -140,9 +141,9 @@ class _Head:
 
     def beside(self, x: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         b = x["beside"]
-        if x["stands"] not in ("solid", "edge", "single", "unknown") or not b["all"]:
+        if x["stands"] not in ("solid", "edge", "single", "unknown", "fails") or not b["all"]:
             return None
-        if x["stands"] == "unknown":
+        if x["stands"] == "unknown" or x["stands"] == "fails" and not b["run"]:
             if b.get("blank"):
                 return said("h_unknown_blank", k=b["blank"], all=b["all"])
             if b["run"] == 1:

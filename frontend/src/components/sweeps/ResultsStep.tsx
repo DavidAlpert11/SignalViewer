@@ -58,7 +58,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   useRunsOnScreen(study);                    // the charts of a line per run
   const strip = useStrip(study), { c, busy, error } = useConclusion(study);
   const failed = useStudyPanel((x) => (fileOf(study) ? x.loopProgress?.failed_round ?? null : null));
-  const { panel, line, along = "", page } = useScreen(study.tableId);
+  const { panel, line, along = "", page, choosing } = useScreen(study.tableId);
   // *What if…?*: of this answer only - its combinations are numbers of one answer
   const [what, setWhat] = useState<{ at: unknown; w: WhatIf } | null>(null);
   const asked = what && what.at === a?.sets ? what.w : null, setAsked = (w: WhatIf | null) => setWhat(w && { at: a?.sets, w });
@@ -136,6 +136,8 @@ export default function ResultsCenter({ study }: { study: Study }) {
       : decided ? <>{runs ? act("record", record(chosen.set as SetValues), t("rvRecordAgain")) : act("boss", () => setBoss(true), t("tpBoss"), { className: "tp-boss", title: t("tpBossTip") })}{closer}</>
       : state === "luck" && runs ? <>{leftBtn}{act("again", again, t("rvAgainBeside"))}{pick()}</>
       : state === "wait" ? null : <>{leftBtn}{pick()}{closer}</>}
+    {/* asked for by its own button (*Choose this* of a ticked or an open one) where nothing is offered to choose from: a person may choose one that fails, with a reason */}
+    {choosing && !decided && ["missing", "unmatched", "incomplete", "so_far", "no_goal", "none_holds", ...(best ? [] : ["never_sent"])].includes(state) && <ChooseOne study={study} c={c} primary={false} bare />}
     <ExportBest study={study} c={c} onBoss={() => setBoss(true)} />
   </>;
 

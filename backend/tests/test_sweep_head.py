@@ -1326,3 +1326,36 @@ def test_a_bound_counts_for_the_limit_also_where_it_is_the_goal(tmp_path):
                 seen["none ranked"] += 1
                 assert head["state"] == "unranked" and str(len(meet)) in head["title"]["text"], (said_, about)
     assert min(seen.values()) >= 5, seen
+
+
+def _sentences(x):
+    if isinstance(x, dict):
+        return ([x] if "code" in x and isinstance(x.get("text"), str) else []) + [y for v in x.values() for y in _sentences(v)]
+    return [y for v in x for y in _sentences(v)] if isinstance(x, list) else []
+
+
+def test_a_choice_that_breaks_the_limit_is_never_called_good():
+    """"The chosen one does not meet the limit now", and under it "✓ is good only at Druck = 3": every sentence about a choice, over random tables and random choices."""
+    from app.boss_file import words
+    from svcore.sweep import boss_page
+    failed = 0
+    for seed in range(60):
+        g = random.Random(seed)
+        rows = [{"a": a, "b": b, "y": round(g.uniform(0, 10), 2)} for a in range(g.choice([2, 3, 4])) for b in range(g.choice([1, 2, 3]))]
+        df = pd.DataFrame(rows)
+        pick, lim = g.choice(rows), g.choice([-1, 3, 6])
+        q = {"roles": {"a": "param", "b": "param", "y": "output"}, "conditions": [{"column": "y", "op": "<=", "value": lim, "mode": "all"}], "goal": {"column": "y", "direction": g.choice(["min", "max"])},
+             "chosen": {"set": {"a": pick["a"], "b": pick["b"]}, "why": "it is cheap"}}
+        p = prepare(df, q)
+        an = answer(p, q)
+        c = conclusion(p, an, q)
+        now = c["chosen"]["now"]
+        assert now["holds"] == (pick["y"] <= lim)
+        if now["holds"]:
+            continue
+        failed += 1
+        said_ = [x["text"] for x in _sentences({"chosen": c["chosen"], "head": c["head"], "picture": c["picture"]})] + [boss_page.page(p, an, q, c, words("en"), "en").html()]
+        for x in said_:
+            assert not re.search(r"✓ (is good|stays good)|(^|\W)Solid: all|On a single value: |Sensitive: ", x) or "★" in x[:3], (seed, x[:300])
+        assert now["stands"] == "fails" and c["chosen"]["state"] == "counted" and c["head"]["mark"] == "chosen", (seed, now)
+    assert failed > 20

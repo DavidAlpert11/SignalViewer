@@ -181,6 +181,14 @@ class _Read:
         return find_set(self.p, self.a, values)
 
     def stands(self, i: int) -> Dict[str, Any]:
+        """`_stands` - and of one that breaks a limit itself (a choice may) only that, and how many beside it meet it: nothing about it is solid, sensitive or good."""
+        x = self._stands(i)
+        if not self.limits or self.holds[i] or not self.a["data"]["#judged"][i] == 1:
+            return x
+        b = x["beside"]
+        return {**x, "stands": "fails", "said": said("fails_beside", hold=b["hold"], run=b["run"]) if b["run"] else said("fails_alone")}
+
+    def _stands(self, i: int) -> Dict[str, Any]:
         """{stands, beside {how, hold, run, all, worst}, unrun, ends, text...}: what was found around set i."""
         by = self.near
         none: Dict[str, Any] = {"stands": None, "beside": {"how": "none", "hold": 0, "run": 0, "all": 0, "worst": None}, "unrun": [], "ends": []}
@@ -656,6 +664,8 @@ def _picture(r: _Read, shown: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 def _titled(r: _Read, x: Dict[str, Any], c: str) -> Optional[Dict[str, Any]]:
     by = r.by
     assert by is not None
+    if x["holds"] is False:                               # (a choice that breaks the limit is good nowhere)
+        return None
     value = x["values"][c]
     near = [s["set"] for s in by.around(x["set"]) if s["input"] == c]
     pts = [q for q in r.line(x["set"], by.g.params.index(c)) if q["x"] != value]
@@ -757,7 +767,7 @@ def _changes(r: _Read, x: Dict[str, Any], assumptions: List[Dict[str, Any]]) -> 
     if b["how"] == "steps" and b["all"] and r.near is not None:
         bad = [f"{s['input']} = {exact(s['value'])}" for s in r.near.around(x["set"]) if s["set"] is not None and not r.holds[s["set"]]]
         if bad:
-            breaks.append(said("change_beside", at=", ".join(bad)))
+            breaks.append(said("change_beside", items=[said("at_or" if k else "at_one", at=x) for k, x in enumerate(bad)]))
         away = b.get("blank", 0)
         if away:
             open_.append(said("change_blank_beside", k=away, all=b["all"]))
@@ -993,7 +1003,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
         out["picture"] = _picture(r, shown)
     elif out["state"] == "none_holds":
         out["closest"] = _nearly(r)
-    out["only_known"] = [{"set": i, "holds": bool(r.holds[i]) if r.limits else None, "text": f"{'<' if x['below'] else '>'}{exact(x['x'])}", **x} for i, x in r.known.items()][:told.MOST_SETS]
+    out["only_known"] = [{"set": i, "holds": bool(r.holds[i]) if r.limits else None, "values": r.set(i), "table": r.table(i), "text": f"{'<' if x['below'] else '>'}{exact(x['x'])}", **x} for i, x in r.known.items()][:told.MOST_SETS]
     out["beside_column"] = _beside_column(r)
     pic = (out["picture"] or {}).get("input")
     j = r.by.g.params.index(pic) if pic and r.by is not None and r.by.stepped else None
