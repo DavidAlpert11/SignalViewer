@@ -47,3 +47,18 @@ def test_no_place_no_sea_no_terrain_no_credits():
 
 def test_a_placed_one_is_on_its_map():
     assert _sd(_Store(ref=32.0))["base"] == "offline" and _sd(_Store(run="r"))["base"] == "offline"
+
+
+def test_a_target_is_no_missile():
+    from app.sites import is_target
+    assert all(is_target(n) for n in ("Target", "tgt", "Target.ned", "simTarget", "מטרה"))
+    assert not any(is_target(n) for n in ("Physics", "Targeted pod", "SIM", ""))
+
+
+def test_the_miss_is_marked_where_the_vehicle_was():
+    from app.departure_marks import MISSED, place
+    tr = {"t": np.array([0.0, 10.0]), "lat": np.array([0.0, 1.0]), "lon": np.array([0.0, 2.0]), "alt": np.array([0.0, 100.0])}
+    m = place({"id": "target:Target", "n": 1, "kind": "aim", "at": 5.0, "what": "Target missed", "head": "Target was missed by 86.8 m"}, tr)
+    assert m["target"] and not m["aim"] and m["color"] == MISSED and (m["lat"], m["lon"], m["alt"]) == (0.5, 1.0, 50.0)
+    w = place({"id": "wp:3", "n": 1, "kind": "aim", "at": 5.0, "what": "", "head": "", "lat": 7.0, "lon": 8.0, "alt": None}, tr)
+    assert w["aim"] and not w["target"] and (w["lat"], w["lon"]) == (7.0, 8.0)

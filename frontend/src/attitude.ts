@@ -9,6 +9,11 @@ const ring = (cx: number, cy: number, r: number, n = 8): V3[] => Array.from({ le
 /** Each kind's model in body axes (x forward, y right, z down), about 2.5 long - the attitude view draws the object's
  *  own kind (owner, 2026-12-09: "I changed the icon and it stayed the same one"), as the maps do. */
 export const BODIES: Record<ObjectKind, Body> = {
+  // a ball: two rings of it, and where its front is
+  target: {
+    lines: [[[0.9, 0, 0], [1.35, 0, 0]]],
+    faces: [0, 1].map((k) => Array.from({ length: 16 }, (_, i): V3 => { const q = (i * Math.PI) / 8; return k ? [0.9 * Math.cos(q), 0.9 * Math.sin(q), 0] : [0.9 * Math.cos(q), 0, 0.9 * Math.sin(q)]; })),
+  },
   aircraft: {
     // fuselage, wings, the tail plane, the fin
     lines: [[[1.3, 0, 0], [-1.1, 0, 0]], [[-1.0, 0, 0], [-1.05, 0, -0.5]]],

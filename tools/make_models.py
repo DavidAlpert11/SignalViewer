@@ -320,9 +320,20 @@ def missile():
     return m
 
 
+def target():
+    """What is flown at, whatever it is: a ball two metres across, ringed as a target is - it says "the target", and claims no aircraft's
+    shape. A stub at the back keeps its direction."""
+    m = Model(.6)
+    a = np.linspace(0, PI, 41)
+    prof = [(math.cos(q), max(.001, math.sin(q))) for q in a]
+    m.add(revolve(prof, (0, 0, 0), X, 48, lambda i, j: "accent" if (i // 5) % 2 == 0 else "white"), angle=60)
+    m.add(revolve([(-.96, .1), (-1.35, .1), (-1.38, .07), (-1.38, .001)], (0, 0, 0), X, 20, "dark"), angle=30)
+    return m
+
+
 from make_models_ground import ship, vehicle  # noqa: E402
 
-KINDS = {"aircraft": aircraft, "uav": uav, "drone": drone, "missile": missile, "ship": ship, "vehicle": vehicle}
+KINDS = {"aircraft": aircraft, "uav": uav, "drone": drone, "missile": missile, "ship": ship, "vehicle": vehicle, "target": target}
 
 
 def main():

@@ -421,6 +421,11 @@ turns the whole track. See also the [limitations](limitations.md).
   HTML pages start on it and have the same row under their own time slider.
 - **Several files.** *Objects of all N files* beside *+ Object* adds every open file's objects at once, each named with
   its file.
+- **Not to scale.** A vehicle is drawn large enough to be seen. Where another object, or a point aimed at, is nearer to it on the screen than
+  that, it shrinks towards its true size, so that the gap is what is seen (two sources of one vehicle - its truth and a navigation - do not
+  count as two). While anything is larger than it is, the line at the bottom says *Vehicles not to scale*; the report's 3D page does the same.
+- **A target.** An object named *target* / *tgt* is drawn as a target (choose another kind in its window). A recording whose first finding is
+  a missed target opens on the closest approach; *Fit* shows the whole track.
 - **Points aimed at.** A target, an impact point, a waypoint or a commanded position (by name - see
   [Name your signals](naming.md)) whose values hold between steps is drawn as points: each point it held (waypoints
   numbered), the one in force marked (⊕ ⊗ ◆ ◎) with a dashed line from the primary and the distance. One that moves stays

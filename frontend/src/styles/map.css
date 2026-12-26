@@ -44,7 +44,7 @@
 .map-dock-end { inset-inline-end: var(--sp-2); align-items: flex-end; }
 .map-dock:empty { display: none; }
 /* what the ground is, on the picture itself: also in a clean one */
-.ground-note { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); z-index: 2; max-width: 70%; padding: 0 var(--sp-1_5); border-radius: var(--r-s);
+.ground-note { position: absolute; bottom: 3px; left: 50%; transform: translateX(-50%); z-index: 2; width: max-content; max-width: 84%; padding: 0 var(--sp-1_5); border-radius: var(--r-s);
   background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-xs); text-align: center; pointer-events: none; }
 .globe3d.own-time .map-dock { bottom: calc(var(--sp-6) * 2); }     /* above the own-time bar */
 /* what used to be placed one by one now flows in its dock */

@@ -118,7 +118,7 @@ export interface Plot {
   /** P9: the error surface between the pair when they are one vehicle - false hides it; absent = shown */
   errorSurface?: boolean;
 }
-export type ObjectKind = "aircraft" | "missile" | "ship" | "uav" | "drone" | "vehicle";
+export type ObjectKind = "aircraft" | "missile" | "ship" | "uav" | "drone" | "vehicle" | "target";
 /** Something that moves on the map: where it is (and how it points) comes from signals - which may
  *  be in different files - read at the timeline's time. */
 export interface MapObject {

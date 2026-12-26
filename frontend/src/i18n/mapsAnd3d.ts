@@ -279,6 +279,7 @@ export const en = {
   obj_uav: "UAV",
   obj_drone: "Drone",
   obj_missile: "Missile",
+  obj_target: "Target",
   obj_ship: "Ship",
   obj_vehicle: "Vehicle",
   objName: "Name",

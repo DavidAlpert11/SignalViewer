@@ -21,7 +21,7 @@ MODELS = os.path.join(HERE, "..", "frontend", "public", "models")
 OUT = os.path.join(HERE, "..", "frontend", "src", "components", "mapIconPaths.ts")
 N = 800                                                   # the drawing board, for a box of 112
 # kind: the least width of a part, in the icon's units
-KINDS = {"aircraft": 5.0, "uav": 7.5, "drone": 7.5, "missile": 10.0, "ship": 6.0, "vehicle": 6.0}
+KINDS = {"aircraft": 5.0, "uav": 7.5, "drone": 7.5, "missile": 10.0, "ship": 6.0, "vehicle": 6.0, "target": 6.0}
 WIDER = {"missile": 1.45, "ship": 1.35}        # a needle is not seen at 16 pixels: drawn wider than it is
 
 

@@ -318,7 +318,7 @@ def main():
     must += [("app", "backend", "app", "basemap.py"), ("runtime", "Lib", "site-packages", "PIL")]
     # the 3D view: CesiumJS's workers / data (copied into the UI build) and the object models
     must += [("app", "frontend", "dist", "cesium", "Workers"), ("app", "frontend", "dist", "cesium", "Assets", "approximateTerrainHeights.json")]
-    must += [("app", "frontend", "dist", "models", f"{k}.glb") for k in ("aircraft", "uav", "drone", "missile", "ship", "vehicle")]
+    must += [("app", "frontend", "dist", "models", f"{k}.glb") for k in ("aircraft", "uav", "drone", "missile", "ship", "vehicle", "target")]
     must += [("app", "backend", "app", "basemap_data", f) for f in ("dem_world.npz", "dem_region.npz", "dem_israel.npz",
                                                                     "vectors_world.json.gz", "vectors_israel.json.gz",
                                                                     "dem_fine.bin", "cover.webp", "cover_red.webp", "vectors_cover.json.gz")]

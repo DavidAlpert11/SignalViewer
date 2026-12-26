@@ -281,6 +281,7 @@ export const he: typeof en = {
   obj_uav: "כטב\"ם",
   obj_drone: "רחפן",
   obj_missile: "טיל",
+  obj_target: "מטרה",
   obj_ship: "ספינה",
   obj_vehicle: "רכב",
   objName: "שם",

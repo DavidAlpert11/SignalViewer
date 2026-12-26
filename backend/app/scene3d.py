@@ -43,7 +43,7 @@ _FRONT = os.path.join(os.path.dirname(__file__), "..", "..", "frontend")
 # the app's models: where the app serves them from (SV_DIST in the packaged app), else the source tree
 MODEL_DIRS = [d for d in (os.path.join(os.environ["SV_DIST"], "models") if os.environ.get("SV_DIST") else "",
                           os.path.join(_FRONT, "dist", "models"), os.path.join(_FRONT, "public", "models")) if d]
-KINDS = ("aircraft", "drone", "uav", "ship", "vehicle", "missile")
+KINDS = ("aircraft", "drone", "uav", "ship", "vehicle", "missile", "target")
 
 
 # ---- the scene ----------------------------------------------------------------------------------
@@ -337,7 +337,7 @@ def _as_drawn(store, o: Dict) -> Dict:
         return o
     from app.sites import vehicle_drawn
     try:
-        d = vehicle_drawn(store, rid, str(o.get("lat") or ""))
+        d = vehicle_drawn(store, rid, str(o.get("lat") or ""), str(o.get("name") or ""))
     except (KeyError, AttributeError):                    # a made signal's object, a store of a test
         return o
     return {**o, "kind": d["kind"], "run": rid, **({"model": d["model"]} if d.get("model") and not o.get("model") else {}),

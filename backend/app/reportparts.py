@@ -433,7 +433,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
             if len(rids) == 1:                           # WA-9: one recording - every object of it, its attitude, its states
                 _scene3d(p, rid, objs, c, tr, False)
                 return
-            tracks[-1].update(vehicle_drawn(st, rid, c["picks"]["lat"]["id"]))
+            tracks[-1].update(vehicle_drawn(st, rid, c["picks"]["lat"]["id"], c["name"]))
             continue
         p.say(S_["tr_intro"].format(o=c["name"], f=_name(st, rid), t0=secs(f["t0"]), t1=secs(f["t1"])))
         rows = [[S_["tr_dur"], secs(f["t1"] - f["t0"]) + (" s" if p.lang == "en" else " ש'"), ""],
@@ -460,7 +460,7 @@ def trajectory(p: Part, rids: List[str], arg: str, o: Dict):
         pk = c["picks"]
         tracks.append({"name": name, "color": run_color(st, rid, len(tracks)) if len(rids) > 1 else PALETTE[len(tracks) % len(PALETTE)], "lat": pk["lat"]["id"], "lon": pk["lon"]["id"],
                        "alt": pk["alt"]["id"] if "alt" in pk else None, "track": None})
-        tracks[-1].update(vehicle_drawn(st, rid, pk["lat"]["id"]))
+        tracks[-1].update(vehicle_drawn(st, rid, pk["lat"]["id"], c["name"]))
         if (o.get("3d") or len(rids) == 1) and not o.get("table"):
             _scene3d(p, rid, objs, c, tr, len(rids) > 1)
     if not tracks:
@@ -498,7 +498,7 @@ def _scene3d(p: Part, rid: str, objs: List[dict], ref: dict, tr: Optional[dict],
         if col in used:                                  # two navigation solutions: two colours
             col = next((x for x in _CLS_MORE if x not in used), col)
         used.add(col)
-        ob: Dict[str, Any] = {"name": ("%s: %s" % (_name(st, rid), c["name"])) if prefix else c["name"], "color": col, **vehicle_drawn(st, rid, pk["lat"]["id"]),
+        ob: Dict[str, Any] = {"name": ("%s: %s" % (_name(st, rid), c["name"])) if prefix else c["name"], "color": col, **vehicle_drawn(st, rid, pk["lat"]["id"], c["name"]),
                               "lat": pk["lat"]["id"], "lon": pk["lon"]["id"], "alt": pk["alt"]["id"] if "alt" in pk else None,
                               # seen from where the whole track is seen: the vehicle small, what follows it smaller - they stand on one spot
                               "size": 16 if c is ref else 9, "cls": c.get("cls") or "", "track": "points" if c.get("cls") == "receiver" else None}
