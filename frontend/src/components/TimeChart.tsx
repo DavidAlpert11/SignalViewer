@@ -381,7 +381,11 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       const x = Math.round(u.valToPos(c.t1, "x", true));
       if (x < left || x > left + width) return;
       ctx.save();
+      // only what this plot was built with: a signal just added (or moved to the right axis) has its value at the cursor
+      // before its samples - its scale is not there yet, and asking for a place on it took the whole plot down
+      const built = new Set(builtWith.current?.sigs.map((x) => `${x.axis === "right"}|${x.sig}`));
       signals.forEach((s) => {
+        if (!built.has(`${s.axis === "right"}|${s.sig}`)) return;
         const raw = cv[s.sig]?.[0];
         if (raw === null || raw === undefined) return;
         if (s.state) return;                     // a lane already shows its state at every time
