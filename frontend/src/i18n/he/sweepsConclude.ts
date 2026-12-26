@@ -128,6 +128,8 @@ export const he: typeof en = {
   cc_lim_one: "הגבול",
   cc_lim_many: "הגבולות",
   cc_same_place: "הטוב ביותר ב-{table} הוא אותו צירוף כמו {n}.",
+  cc_same_place_own: "הטוב ביותר ב-{table} הוא באותם ערכים כמו {n}, עם {columns} משלו.",
+  cc_same_place_both: "הטוב ביותר ב-{table} הוא באותם ערכים כמו {n}, עד כמה שידוע: לא כתוב שם מה היה {columns}, ויש שם {more} משלו.",
   cc_same_place_known: "הטוב ביותר ב-{table} הוא אותו צירוף כמו {n}, עד כמה שידוע: לא כתוב שם מה היה {columns}.",
   cc_res_assumed: "ההנחה שם: {column} = {value}.",
   cc_res_differs: "{column} שונה בעד {pct} % ב-{count} מתוך {of} הריצות המשותפות.",

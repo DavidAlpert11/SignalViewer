@@ -360,11 +360,12 @@ export function showMask(s: Study): Uint8Array | null {
  *  "only those that hold"; sorted by the chosen column, else best first (rank, holds, the goal). `ranking`: Results'
  *  table - what is looked at in Data changes nothing there, only its own Show does. */
 /** The first few of the ranking, for the list beside the picture: only those that are ranked (U5: the list was filled up with ones over
- *  a limit, numbered as if they were next) - with nothing ranked, or `closest` asked for, the first there are. */
-export function firstFew(s: Study, closest: boolean, n: number): number[] {
+ *  a limit, numbered as if they were next) - with nothing ranked, the first there are. Where nothing
+ *  meets the limits, which are the closest is the server's (conclusion.closest.order), the headline's own first. */
+export function firstFew(s: Study, n: number): number[] {
   const rows = tableRows({ ...s, view: { ...s.view, show: "all", tableSort: null } }, true), rank = setColumns(s).get("#rank")?.values;
   const ranked = rank ? rows.filter((i) => Number.isFinite(rank[i])) : [];
-  return (closest || !ranked.length ? rows : ranked).slice(0, n);
+  return (!ranked.length ? rows : ranked).slice(0, n);
 }
 
 /** The combinations measured only in part (`partly`: where each was, the server's words), for the end of a list of ranked ones: they ran, and

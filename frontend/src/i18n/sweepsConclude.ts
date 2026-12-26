@@ -128,6 +128,8 @@ export const en = {
   cc_lim_one: "the limit",
   cc_lim_many: "the limits",
   cc_same_place: "The best of {table} is the same combination as {n}.",
+  cc_same_place_own: "The best of {table} is at the same values as {n}, with a {columns} of its own.",
+  cc_same_place_both: "The best of {table} is at the same values as {n}, as far as is known: it does not say {columns}, and has a {more} of its own.",
   cc_same_place_known: "The best of {table} is the same combination as {n}, as far as is known: it does not say {columns}.",
   cc_res_assumed: "{column} = {value} is assumed there.",
   cc_res_differs: "{column} differs by up to {pct} % in {count} of {of} shared runs.",

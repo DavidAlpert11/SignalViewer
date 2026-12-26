@@ -152,6 +152,8 @@ TEXTS = {
     "lim_one": "the limit",
     "lim_many": "the limits",
     "same_place": "The best of {table} is the same combination as {n}.",
+    "same_place_own": "The best of {table} is at the same values as {n}, with a {columns} of its own.",
+    "same_place_both": "The best of {table} is at the same values as {n}, as far as is known: it does not say {columns}, and has a {more} of its own.",
     "same_place_known": "The best of {table} is the same combination as {n}, as far as is known: it does not say {columns}.",
     "res_assumed": "{column} = {value} is assumed there.",
     "res_differs": "{column} differs by up to {pct} % in {count} of {of} shared runs.",

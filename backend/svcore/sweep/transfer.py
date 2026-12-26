@@ -47,6 +47,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore.sweep.nearest import nearest, shortfall
 from svcore.sweep.evaluate import QuestionError, _condition, _enough, _py, answer, is_ready, lacks_at, not_known, prepare, weighed
 from svcore.sweep.missed import Together, same_value, several_goals
 from svcore.sweep.numbers import in_order
@@ -515,14 +516,12 @@ def closest_index(V: "_Value") -> Optional[int]:
     shown when no set holds (TR21's options, SX3's branches). None: no condition, or no margin known."""
     if not V.conds:
         return None
-    worst = np.full(V.p.n_sets, np.inf)
-    for c, lim in zip(V.conds, V.limits):
-        scale = abs(lim) if lim not in (None, 0.0) else 1.0
-        m = np.asarray(c["margin"], float) / scale
-        worst = np.minimum(worst, np.where(np.isfinite(m), m, -np.inf))
-    if not np.isfinite(worst).any():
-        return None
-    return int(np.argmax(np.where(np.isfinite(worst), worst, -np.inf)))
+    order = nearest(short_of(V), V.goal, (V.asked.get("goal") or {}).get("direction", "max") != "min")
+    return order[0] if order else None
+
+
+def short_of(V: "_Value") -> np.ndarray:
+    return shortfall(V.p, V.asked, [c["margin"] for c in V.conds], V.complete, V.a["data"]["#judged"] == 1)
 
 
 def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any, unused: Sequence[str] = (), tog: Any = None) -> Dict[str, Any]:

@@ -1184,3 +1184,68 @@ def test_how_solid_it_is_is_one_answer_on_every_screen():
             html = BARE(re.sub(r"<[^>]+>", " ", boss_page.page(p, ans, q, c, words("en"), "en").html()))
             assert ("not known whether it is solid" in html.lower()) == (c["places"][0]["stands"] == "unknown"), (n, html[:1500])
     assert seen >= {("solid", False), ("edge", True), ("edge", False), ("unknown", True)}, seen
+
+
+def _how_far(rows, limits):
+    """Of one combination's rows: the largest share of its limit by which one is broken - None: a result it needs is not there."""
+    far = 0.0
+    for c, op, lim in limits:
+        v = [r[c] for r in rows]
+        if any(x != x for x in v):
+            return None
+        off = max(v) - lim if op == "<=" else lim - min(v)
+        far = max(far, off / (abs(lim) or 1.0))
+    return far
+
+
+def test_the_closest_is_the_first_of_the_closest_everywhere():
+    """A checker's limit nothing met: the headline named the combination of overshoot 7, "The closest 5" beside it began with the cheapest, of 17. The headline, the list,
+    the design choices and the report have one order (svcore/sweep/nearest.py), held here against one worked out from the rows."""
+    from test_report_sweep_part import _expand
+
+    from app.routes import sweep as routes
+    from svcore.sweep.options import answer_tree
+    g = random.Random(11)
+    seen = 0
+    for n in range(60):
+        winds = g.choice(([0], [0, 5]))
+        rows = [[m, a, w, float(g.randint(20, 60)), round(g.uniform(.1, 5), 2), float(g.randint(20, 60)) if g.random() > .06 else float("nan")]
+                for m in ("soft", "hard") for a in (1, 2, 3) for w in winds]
+        df = pd.DataFrame(rows, columns=["mode", "a", "wind", "over", "cost", "peak"])
+        limits = [("over", "<=", g.choice((5, 10, 18))), *([("peak", g.choice(("<=", ">=")), 0)] if g.random() < .5 else [])]
+        limits = [(c, op, 70 if op == ">=" else lim or 12) for c, op, lim in limits]
+        way = g.choice(("min", "max"))
+        q = {"roles": {"mode": "param", "a": "param", "wind": "hold", "over": "output", "cost": "output", "peak": "output"}, "goal": {"column": "cost", "direction": way},
+             "conditions": [{"column": c, "op": op, "value": lim} for c, op, lim in limits]}
+        p = prepare(df, q)
+        a = answer(p, q)
+        c = conclusion(p, a, q)
+        far = {}
+        for k, x in df.groupby(["mode", "a"]):
+            d = _how_far([r for _, r in x.iterrows()], limits)
+            if d is not None:
+                y = x.cost.max() if way == "min" else -x.cost.min()
+                far[k] = (round(d, 9), y)
+        if not far or c["state"] != "none_holds" and c["head"]["state"] != "none_holds":
+            continue
+        want = [k for k, _ in sorted(far.items(), key=lambda x: x[1])]
+        got = [(a["data"]["mode"][i], int(a["data"]["a"][i])) for i in c["closest"]["order"]]
+        assert got == want and got[0] == (c["closest"]["values"]["mode"], c["closest"]["values"]["a"]), (n, got, want)
+        said_ = next(x["text"] for x in lines_text(c) if "closest" in x["text"])
+        assert f"mode = {want[0][0]}, a = {want[0][1]}" in said_, (n, said_)
+        t = answer_tree(df, q, {"column": "mode", "values": {"soft": {"params": []}, "hard": {"params": []}}})
+        for x in t["children"]:
+            its = [k for k in want if k[0] == x["value"]]
+            assert (x["closest"] or {"params": {"a": None}})["params"]["a"] == (its[0][1] if its else None), (n, x["value"], x["closest"])
+        if n % 6 == 0:
+            tid = routes._register(df, "", "t", 0.0)["id"]
+            out = _expand({"table": {"id": tid, "question": q, "title": "t", "sections": [], "summary": [], "ready": True, "labels": {}, "columns": ["#rank", "mode", "a", "#goal"], "axes": ["a"], "decision": {},
+                                     "include": {"plot": False, "map": False, "points": False, "contour": False, "table": True, "provenance": False}}}, ["top 3"])[0]
+            first = re.search(r"^\| 1 \| ([^|]+) \| ([^|]+) \|", out, re.M)
+            assert first and first[1].strip() == want[0][0] and first[2].strip() == str(want[0][1]), (n, want[0], out[:3000])
+        seen += 1
+    assert seen > 30
+
+
+def lines_text(c):
+    return [y for x in c["head"]["lines"] for y in x["parts"]]

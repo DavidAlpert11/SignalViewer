@@ -24,7 +24,8 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   const params = a.sets.filter((x) => x.group === "param"), wide = params.length > WIDE;
   // places say something only where a limit judges them; else the first few
   const places = placesListed(c) ? c!.places : null;
-  const rows = places ? places.map((p) => p.set) : firstFew(study, c?.state === "none_holds", FEW);
+  const near = c?.state === "none_holds" ? c.closest?.order : undefined;                   // (in the headline's own order: its closest is the first)
+  const rows = places ? places.map((p) => p.set) : near ? near.slice(0, FEW) : firstFew(study, FEW);
   const part = places || c?.state === "none_holds" ? [] : inPart(study, c?.partly, rows, FIRST);      // measured in some scenarios only: after the ranked, never numbered
   const mine = c && !rows.includes(chosenApart(c)?.set ?? -1) ? chosenApart(c) : null;           // chosen, and none of these: its own row, first
   const [all, setAll] = useState(false), cut = places && places.length > FIRST && !all ? places.length - FIRST : 0;
@@ -32,7 +33,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   const open = (i: number) => useSweeps.getState().setView({ pinned: i });
   const cells = (i: number) => (wide ? <td><bdi>{inOrder(params.filter((p) => labelOf(p, p.values[i]) !== "–").map((p) => nameValue(p.name, labelOf(p, p.values[i]))).join(", "))}</bdi></td> : params.map((p) => <td key={p.name} className="num">{p.name === src ? tableOf(study, i) : labelOf(p, p.values[i])}</td>));
   const span = (wide ? 1 : params.length) + (goal ? 1 : 0) + more.length + (score ? 1 : 0), one = places?.[0];
-  const title = places ? placesSaid(t, places) : t(c?.state === "none_holds" ? (rows.length === 1 ? "rvClosest1" : "rvClosest") : rows.length === 1 ? "rvFirst1" : "rvFirst", { n: fmtInt(rows.length, lang) });
+  const title = places ? placesSaid(t, places) : t(near ? (rows.length === 1 ? "rvClosest1" : "rvClosest") : rows.length === 1 ? "rvFirst1" : "rvFirst", { n: fmtInt(rows.length, lang) });
   return (
     <div className="fr-card pl-card" data-testid="sw-places">
       <h2 title={places?.some((p) => p.separate === "unknown") ? t("rvJoinUnknown") : undefined}>{title}</h2>

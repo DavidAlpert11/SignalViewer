@@ -32,6 +32,7 @@ import pandas as pd
 
 from svcore.whole import no_star
 from svcore.sweep import conclude as told
+from svcore.sweep.nearest import nearest, shortfall
 from svcore.sweep.conclude import Space, exact, known, said, show
 from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, is_ready, measured_at, prepare, same_value, source_of
 from svcore.sweep.grid import Grid
@@ -878,26 +879,24 @@ def _unequal(r: _Read) -> Optional[Dict[str, Any]]:
     return said("unequal_list", list=", ".join(f"{x['table']} {x['n']}" for x in counts), counts=counts)
 
 
+CLOSEST = 10                                              # the list beside the picture shows the first of them
+
+
 def _nearly(r: _Read) -> Optional[Dict[str, Any]]:
-    """None holds: the set that misses its limits by the least (the worst of its misses, each over its own limit)."""
-    miss = np.zeros(r.p.n_sets)
+    """None holds: the set that misses its limits by the least, and `order` - the first of all, from it on (svcore/sweep/nearest.py)."""
     conds = r.q.get("conditions") or []
-    parts = []
-    for i, c in enumerate(conds):
-        m = np.asarray(r.a["data"][f"#c{i}.margin"], float)
-        lim = c.get("value")
-        scale = abs(float(lim)) if isinstance(lim, (int, float)) and lim else 1.0
-        parts.append(m)
-        miss = np.maximum(miss, np.where(np.isfinite(m), -m / scale, np.inf))
-    miss[r.a["data"]["#judged"] != 1] = np.inf
-    if not len(parts) or not np.isfinite(miss).any() or (r.q.get("combine") or "and") == "or":
+    if not conds or (r.q.get("combine") or "and") == "or":
         return None
-    i = int(np.argmin(miss))
+    parts = [np.asarray(r.a["data"][f"#c{i}.margin"], float) for i in range(len(conds))]
+    order = nearest(shortfall(r.p, r.q, parts, r.a["data"]["#complete"] == 1, r.a["data"]["#judged"] == 1), r.a["data"].get("#goal"), r.sign < 0)
+    if not order:
+        return None
+    i = order[0]
     broken = [{"label": r.a["conditions"][k]["label"], "column": conds[k].get("column"), "k": k, "value": _py(r.a["data"][f"#c{k}.worst"][i]), "by": float(-parts[k][i])}
               for k in range(len(conds)) if parts[k][i] < 0]
     if not broken:
         return None
-    return {"set": i, "values": r.set(i), "breaks": broken,
+    return {"set": i, "values": r.set(i), "breaks": broken, "order": order[:CLOSEST],
             "said": said("closest", set=r.named(i, _set(r.set(i))), limits=", ".join(f"{b['label']} ({show(b['value'], told.enough([b['value'], conds[b['k']].get('value')]))})" for b in broken))}
 
 

@@ -33,7 +33,8 @@ import pandas as pd
 from svcore.sweep.evaluate import QuestionError, _py, source_of
 from svcore.sweep.missed import Together, several_goals
 from svcore.sweep.shape import left_at, unused_of
-from svcore.sweep.transfer import SEP, _f, _fmt_v, _key, _match, _Value, closest_index
+from svcore.sweep.nearest import nearest
+from svcore.sweep.transfer import SEP, _f, _fmt_v, _key, _match, _Value, closest_index, short_of
 
 MAX_VALUES = 12          # an option column has 2..MAX_VALUES values (more: a parameter, not a choice)
 MAX_LEAVES = 64          # the branches answered at once
@@ -278,7 +279,7 @@ def _leaf(table: pd.DataFrame, q: Dict, tree: Dict, path: List[Tuple[str, str]],
     return {**base, "runs": int(len(V.p.df)), "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "open": int(V.open.sum()),
             "best": tops[0] if tops else None, "top": tops, "each": _each(V, tog), "whole": is_whole(V),
             "score": V.score.get(V.ranked[0]) if V.ranked else None,
-            "closest": None if ci is None else _set_of(V, ci, unused), "params": list(V.params)}
+            "closest": None if ci is None else {**_set_of(V, ci, unused), "short": float(short_of(V)[ci])}, "params": list(V.params)}
 
 
 def _each(V: _Value, tog: Any = None) -> Optional[List[Dict[str, Any]]]:
@@ -380,7 +381,7 @@ def answer_tree(table: pd.DataFrame, q: Dict, tree: Optional[Dict] = None, top: 
             node["best"] = children[win]["best"] if win is not None else None
             node["score"] = children[win].get("score") if win is not None else None
             node["bestChild"] = children[win]["value"] if win is not None else None
-            node["closest"] = None if win is not None else _closest_child(children)
+            node["closest"] = None if win is not None else _closest_child(children, sign)
             if any(c.get("each") for c in children):
                 node["each"] = _under(children, sign)
             kids.append(node)
@@ -467,15 +468,11 @@ def _prices(kids: List[Dict], sign: Any) -> None:
         k["isBest"] = w is not None and k is kids[w]
 
 
-def _closest_child(kids: List[Dict]) -> Optional[Dict[str, Any]]:
+def _closest_child(kids: List[Dict], sign: Any) -> Optional[Dict[str, Any]]:
     """None holds under any child: the closest set of all (the least missed limit)."""
-    best, at = None, -np.inf
-    for k in kids:
-        c = k.get("closest")
-        if not c:
-            continue
-        norms = [x["norm"] for x in c.get("conditions") or [] if x.get("norm") is not None]
-        w = min(norms) if norms else -np.inf
-        if best is None or w > at:
-            best, at = {**c, "branch": k["label"]}, w
-    return best
+    of = [(k, c) for k in kids if (c := k.get("closest"))]
+    if not of:
+        return None
+    first = nearest(np.array([c["short"] for _, c in of]), [np.nan if c.get("goal") is None else -sign(c["goal"]) for _, c in of])[0]
+    k, c = of[first]
+    return {**c, "branch": k["label"]}

@@ -507,7 +507,7 @@ export interface Conclusion {
   picture: { kind: "one" | "two" | "many"; goals: string[]; input: string | null; lines: Record<string, { n: number; points: LinePoint[] }[]>; title: Concluded[];
     /** the chosen one's own line along every input, the input along which it is narrowest, what is said of it */
     chosen: Record<string, LinePoint[]> | null; chosen_input: string | null; chosen_title: Concluded | null; inputs?: Record<string, InputPicture>; limits: { column: string; op: string; value: number }[] } | null;
-  closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; said: Concluded } | null;
+  closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; /** the first of all, from the closest on */ order: number[]; said: Concluded } | null;
   chosen: (Chosen & { /** where it is now: anything but "counted" - `now` is null, `said` says it, `out` which rounds or tables */
     state?: "counted" | "round_off" | "table_off" | "left_out" | "no_result" | "inputs" | "not_in_table" | "not_run"; out?: { rounds?: number[]; tables?: string[]; columns?: string[] } | null; now: (Omit<ConclusionPlace, "n" | "star" | "chosen"> & { is: number | null; judged: Concluded }) | null;
     assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes; /** why ★ was passed over, by the numbers; null: they show no reason */ why_not?: { reasons: Concluded[]; said: Concluded } | null; next?: LookCloser | null;

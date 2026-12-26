@@ -4,13 +4,14 @@ sentence (`computed_on`, svcore/counted.py). And what is only looked at (`shown`
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
 from svcore import counted, ready_tables
 from svcore import study as studies
+from svcore.sweep.bounds import bounded
 from svcore.sweep.derived import DerivedError
 from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, answer, filtered_rounds, goals_of, prepare, said_of_tables, source_of
 
@@ -165,29 +166,41 @@ def rounds_said(s: studies.Study, tid: str, points: List[Dict[str, Any]]) -> Dic
     return out
 
 
+def _own_inputs(df: pd.DataFrame, known: Sequence[str]) -> List[str]:
+    """The inputs of an added table that the study does not have (a Kd): by them its rows are combinations of their own, not repeats of one another."""
+    from svcore.sweep.columns import describe
+    d = df.drop(columns=[c for c in ("round", "state", "run_id", ready_tables.SOURCE) if c in df.columns])
+    return [c["name"] for c in describe(d) if c["role"] == "param" and c["name"] not in known]
+
+
 def beside(s: studies.Study, t: studies.TableSpec, r: ready_tables.Ready, p: Prepared, q: Dict) -> Dict[str, Any]:
     """N1, a table only compared: its best beside the study's, on the scenarios both have - with other scenarios on one side,
     a row per scenario too. {sets, holding, best, beside: {scenarios, of, best (the study's there), each: [{at, best, study}]},
-    not_checked: the limits' columns it lacks}. No number of the study depends on it."""
+    not_checked: the limits' columns it lacks}. No number of the study depends on it.
+    Each side's best is a combination of its own inputs, all of them: one that only the other has makes no two of its combinations one - the worst of an
+    unmatched mode was "the study's best", beside its chip with another. The study's obeys its every limit, the table's those it has a column of."""
     from svcore import table_match
-    df = ready_tables.rows_of(r, s.folder, list(table_match._needs(s, t)))
+    df = bounded(ready_tables.rows_of(r, s.folder, list(table_match._needs(s, t))), q)
+    df.attrs = {}                                         # (what was noticed is by the rows of the whole table)
     lack = [c for c in _judged_columns(q) if c not in df.columns]
     goal = (q.get("goal") or {}).get("column")
-    q2 = {k: v for k, v in q.items() if k in ("goal", "combine", "objectives", "outputAgg")}
-    q2.update({"_also": True, "roles": {c: x for c, x in (q.get("roles") or {}).items() if c in df.columns and c in p.df.columns},
-               "conditions": [c for c in q.get("conditions") or [] if c.get("column") not in lack]})
+    roles = {c: x for c, x in (q.get("roles") or {}).items() if c in p.df.columns}
+    same = {k: v for k, v in q.items() if k in ("goal", "combine", "objectives", "outputAgg")}
+    ours_q = {**same, "_also": True, "roles": roles, "conditions": q.get("conditions") or [], "strict": True, **({"options": q["options"]} if q.get("options") else {})}
+    its_q = {**same, "_also": True, "strict": False, "conditions": [c for c in q.get("conditions") or [] if c.get("column") not in lack],
+             "roles": {**{c: x for c, x in roles.items() if c in df.columns}, **{c: "param" for c in _own_inputs(df, list(q.get("roles") or {}))}}}
     out: Dict[str, Any] = {"sets": 0, "holding": 0, "best": None, "beside": None, "not_checked": [c for c in lack if c != goal]}
-    if goal in lack or any(o.get("column") in lack for o in q.get("objectives") or []) or not {"param"} <= set(q2["roles"].values()):
+    if goal in lack or any(o.get("column") in lack for o in q.get("objectives") or []) or "param" not in its_q["roles"].values():
         return out
     ours = p.df if p.back is None else p.df.loc[p.back]
     holds = [c for c in p.holds if c in df.columns]
 
-    def best(d: pd.DataFrame, study: bool = False) -> Tuple[int, int, Optional[Dict[str, Any]]]:
+    def best(d: pd.DataFrame, by: Dict[str, Any]) -> Tuple[int, int, Optional[Dict[str, Any]]]:
         if not len(d):
             return 0, 0, None
         try:
-            p2 = prepare(d.reset_index(drop=True).drop(columns=["round", "run_id"], errors="ignore"), {**q2, "strict": study})
-            a = answer(p2, q2)["data"]
+            p2 = prepare(d.reset_index(drop=True).drop(columns=["round", "run_id"], errors="ignore"), dict(by))
+            a = answer(p2, dict(by))["data"]
         except (QuestionError, DerivedError):
             return 0, 0, None
         i = first_whole(a)
@@ -198,10 +211,10 @@ def beside(s: studies.Study, t: studies.TableSpec, r: ready_tables.Ready, p: Pre
     a, b = at(df), at(ours)
     mine, theirs = list(dict.fromkeys(a)), list(dict.fromkeys(b))
     both = [x for x in theirs if x in set(mine)]
-    out["sets"], out["holding"], out["best"] = best(df.loc[a.isin(both)])
-    out["beside"] = {"scenarios": len(both), "of": len(set(mine) | set(theirs)), "best": best(ours.loc[b.isin(both)], True)[2]}
+    out["sets"], out["holding"], out["best"] = best(df.loc[a.isin(both)], its_q)
+    out["beside"] = {"scenarios": len(both), "of": len(set(mine) | set(theirs)), "best": best(ours.loc[b.isin(both)], ours_q)[2]}
     if len(both) < len(set(mine) | set(theirs)):
-        out["beside"]["each"] = [{"at": dict(zip(holds, x)), "best": best(df.loc[a == x])[2], "study": best(ours.loc[b == x], True)[2]}
+        out["beside"]["each"] = [{"at": dict(zip(holds, x)), "best": best(df.loc[a == x], its_q)[2], "study": best(ours.loc[b == x], ours_q)[2]}
                                  for x in [*theirs, *(y for y in mine if y not in set(theirs))][:SCENARIOS]]
     return out
 
@@ -227,8 +240,9 @@ def same_place(ready: List[ready_tables.Ready], bests: Dict[str, Any], c: Dict[s
             have = [k for k in values if k in best["values"]]
             name = "open" if n == "*" and c["head"] and c["head"]["state"] in NOT_FINAL else n
             if have and all(same_value(pd.Series([values[k]]), best["values"][k])[0] for k in have):
-                lack = [k for k in values if k not in have]
-                row.update(same_as=n, said=said("same_place_known", table=r.name, n=name, columns=lack) if lack else said("same_place", table=r.name, n=name))
+                lack, more = [k for k in values if k not in have], [k for k in best["values"] if k not in values]          # (an input either does not have)
+                code = "same_place" + ("_both" if lack and more else "_known" if lack else "_own" if more else "")
+                row.update(same_as=n, said=said(code, table=r.name, n=name, **({"columns": lack or more} if lack or more else {}), **({"more": more} if lack and more else {})))
                 break
     return out
 
