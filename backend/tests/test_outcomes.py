@@ -1,0 +1,85 @@
+"""PT-1: the points a track was sent to and how it ended - and what must never be called a crash."""
+import numpy as np
+import pytest
+
+from svcore import chain, outcomes
+
+M = 1 / 110540.0
+
+
+def flight(speed=20.0, height=100.0, down=2.0, rest=10.0, cut=None):
+    """climbs at 5 m/s, flies north, comes down at `down` m/s and stands; `cut`: the recording stops there"""
+    dt, up, over = 0.1, height / 5.0, 60.0
+    t = np.arange(0, up + over + height / down + rest, dt)
+    h = np.interp(t, [0, up, up + over, up + over + height / down], [0, height, height, 0])
+    v = np.where(h > 0.01, speed, 0.0)
+    n = np.cumsum(v) * dt
+    keep = t <= (cut if cut is not None else t[-1])
+    return t[keep], 32.0 + n[keep] * M, np.full(keep.sum(), 35.0), 500.0 + h[keep]
+
+
+def test_a_landing_is_a_landing_and_a_hit_is_an_impact():
+    assert outcomes.the_end(*flight(down=2.0))["kind"] == "landed"
+    hit = outcomes.the_end(*flight(down=40.0))
+    assert hit["kind"] == "impact" and hit["by"] == "sink" and hit["sink"] == pytest.approx(40.0, rel=0.1) and abs(hit["up"]) < 3
+    # it ends at the hit itself, with nothing after it: as much of an impact
+    t, la, lo, al = flight(down=40.0, rest=0.0)
+    assert outcomes.the_end(t, la, lo, al)["kind"] == "impact"
+
+
+@pytest.mark.parametrize("down", [2.0, 40.0])
+def test_a_recording_cut_in_the_air_is_never_a_crash(down):
+    end = outcomes.the_end(*flight(down=down, cut=80.0 + 40.0 / down))
+    assert end["kind"] == "air" and end["up"] == pytest.approx(60.0, abs=5)
+
+
+def test_the_log_says_it_crashed():
+    said = [{"t": 30.0, "text": "Mode AUTO"}, {"t": 50.0, "text": "Crash: Disarming"}]
+    end = outcomes.the_end(*flight(), events=said)
+    assert (end["kind"], end["by"], end["t"], end["text"]) == ("impact", "message", 50.0, "Crash: Disarming")
+    for text in ("Crash dump data detected", "crash check disabled", "SIM Hit ground at 0.61 m/s", "Crashing is not a word of it"):
+        assert outcomes.the_end(*flight(), events=[{"t": 50.0, "text": text}])["kind"] == "landed", text
+    assert outcomes.the_end(*flight(), events=[{"t": 50.0, "text": "SIM Hit ground at 11.3 m/s"}])["kind"] == "impact"
+
+
+def test_what_never_left_the_ground_has_no_end():
+    t = np.arange(0, 60, 0.1)
+    assert outcomes.the_end(t, 32 + t * 10 * M, np.full(len(t), 35.0), 100 + np.sin(t)) is None
+    assert outcomes.the_end(t, 32 + t * 10 * M, np.full(len(t), 35.0), None) is None
+
+
+def test_the_ground_under_it_is_the_terrains():
+    t, la, lo, al = flight(down=40.0)
+    # over a valley 60 m deep: it "ended" at the height it started from, 60 m in the air
+    end = outcomes.the_end(t, la, lo, al, ground=np.interp(t, [0, 80], [500, 440]), events=())
+    assert end is None or end["kind"] == "air"
+    # two frames that do not meet (a simulation at the sea level, over mountains): level with its own start
+    assert outcomes.the_end(t, la, lo, al, ground=np.full(len(t), 2000.0))["kind"] == "impact"
+
+
+def held(t, pts):
+    k = np.minimum((np.arange(len(t)) * len(pts)) // len(t), len(pts) - 1)
+    return (t, np.array([p[0] for p in pts])[k]), (t, np.array([p[1] for p in pts])[k])
+
+
+def test_each_waypoint_reached_missed_or_on_the_way():
+    t, la, lo, al = flight()
+    o = chain.options({})
+    third = len(t) // 3
+    near, far = (la[third - 5], 35.0), (la[2 * third - 5], 35.0 + 300 / 94000)
+    a, b = held(t, [near, far, (la[-1] + 0.05, 35.0)])
+    got = outcomes.points([(t, la), (t, lo), (t, al)], [{"id": "w", "role": "waypoint", "lat": a, "lon": b}], o)
+    assert [g["state"] for g in got][:2] == ["reached", "missed"] and got[-1].get("last") and [g["k"] for g in got] == [1, 2, 3]
+    assert got[1]["pass"] == pytest.approx(300, rel=0.03)
+    # the same rule as the Checks' own path
+    legs = chain.path_check([(t, la), (t, lo), (t, al)], chain.held_points(a, b), [], o)["legs"]
+    assert [x["reached"] for x in legs] == [g["state"] == "reached" for g in got]
+    # a command that follows the vehicle is no point to reach
+    assert outcomes.points([(t, la), (t, lo)], [{"id": "c", "role": "command", "lat": (t, la), "lon": (t, lo)}], o) == []
+
+
+def test_a_target_has_its_miss():
+    t, la, lo, al = flight()
+    tg = {"id": "g", "role": "target", "lat": (t, np.full(len(t), la[400])), "lon": (t, np.full(len(t), 35.0 + 40 / 94370))}
+    got = outcomes.points([(t, la), (t, lo), (t, al)], [tg], chain.options({}))
+    assert len(got) == 1 and got[0]["pass"] == pytest.approx(40, rel=0.05) and got[0]["t"] == pytest.approx(t[400], abs=0.3)

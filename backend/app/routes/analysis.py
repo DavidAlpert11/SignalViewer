@@ -543,6 +543,24 @@ def object_track(req: ObjectTrackRequest):
     return track_of(store, req)
 
 
+class OutcomesRequest(BaseModel):
+    lat: str
+    lon: str
+    alt: Optional[str] = None
+    aims: List[Dict[str, Optional[str]]] = []
+    opts: Optional[Dict[str, float]] = None
+
+
+@router.post("/api/outcomes")
+def outcomes_ep(req: OutcomesRequest):
+    """PT-1: what became of the points this object was sent to, and how its recording ended (svcore/outcomes.py)."""
+    from app.outcomes import of_track
+    try:
+        return of_track(store, req.lat, req.lon, req.alt, req.aims, req.opts)
+    except KeyError:
+        fail(404, "A position signal of this object is no longer open.")
+
+
 def no_position_as_gap(lat: np.ndarray, lon: np.ndarray):
     """P2: latitude / longitude with every sample that is not a position (0, 0 together, out of range,
     not finite) set to NaN in both (see track_of)."""
