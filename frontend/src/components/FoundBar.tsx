@@ -93,7 +93,7 @@ export default function FoundBar() {
             </span>
             <button className="linklike obj-suggest-add" onClick={() => void addFoundObjects(cands).then((r) => { if (r.left) markFound(run.id, "objects"); })}>{cands.length === 1 ? t("objAddOne") : t("objAddAll", { n: cands.length })}</button>
             {allFresh.length > cands.length && <button className="linklike obj-suggest-all-files"
-              onClick={() => void addFoundObjects(allFresh, mapOf()?.id)}>{t("objAddAllFiles", { n: allFresh.length, f: new Set(allFresh.map((c) => c.runId)).size })}</button>}
+              onClick={() => void addFoundObjects(allFresh, mapOf()?.id)}>{((f) => t(f < runs.filter((r) => r.format !== "derived").length ? "objAddManyFiles" : "objAddAllFiles", { n: allFresh.length, f }))(new Set(allFresh.map((c) => c.runId)).size)}</button>}
             <button className="linklike obj-suggest-choose" onClick={() => openObjects(false)}>{t("objSuggestChoose")}</button>
           </span>
         )}

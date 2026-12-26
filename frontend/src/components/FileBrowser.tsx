@@ -551,7 +551,7 @@ function NameBox({ value, label, placeholder, onDone, onCancel }: {
   const [v, setV] = useState(value);
   const done = useRef(false);
   const finish = (ok: boolean) => { if (done.current) return; done.current = true; if (ok) onDone(v); else onCancel(); };
-  return <input className="fs-name-in" autoFocus value={v} aria-label={label} placeholder={placeholder} spellCheck={false}
+  return <input className="fs-name-in" dir="ltr" autoFocus value={v} aria-label={label} placeholder={placeholder} spellCheck={false}
     onChange={(e) => setV(e.target.value)}
     onFocus={(e) => { const dot = value.lastIndexOf("."); e.target.setSelectionRange(0, dot > 0 ? dot : value.length); }}
     onKeyDown={(e) => {

@@ -13,7 +13,7 @@ export const he: typeof en = {
   liveStartHint: "חי: רענון כל הקבצים, ואז מעקב אחרי הקבצים שממשיכים לגדול",
   liveStopHint: "עצירת המצב החי",
   liveStarting: "מרענן…",
-  liveSettings: "קווים חיים והגדרות",
+  liveSettings: "חיבורים חיים והגדרות",
   liveExplain: "הפעלת המצב החי מרעננת את כל הקבצים, ואז קוראת פעם בשנייה רק את מה שנוסף לכל קובץ. גם קבצים שנפתחים בזמן המצב החי נכנסים למעקב.",
   liveAutoStop: "עצירה אחרי שאין נתונים חדשים",
   liveNewFiles: "קבצים חדשים באותן תיקיות",
@@ -125,7 +125,7 @@ export const he: typeof en = {
   rpReadyAuto: "דוח אוטומטי - כל מה שנמצא", rpReadyAutoHint: "מה חרג הכי הרבה, בשלושה משפטים ותמונה אחת; כל חריגה ומה בא איתה; פקודה מול ביצוע; המספרים שמאחורי הכול מקופלים בסוף - רק החלקים שמצאו משהו",
   
   
-  rpCatReq: "דרישות (קובץ בדיקות)", rpFoundChecks: "{n} קבצים עם קובץ בדיקות", rpNoChecks: "אין קובץ בדיקות לקבצים הפתוחים - <name>.checks.json ליד הקלטה, או checks.json בתיקייה שלה.",
+  rpCatReq: "דרישות (קובץ בדיקות)", rpFoundChecks: "{n} קבצים עם קובץ בדיקות", rpNoChecks: "אין קובץ בדיקות לקבצים הפתוחים: קובץ ליד ההקלטה, באותו שם ובסיומת .checks.json, או קובץ בשם checks.json בתיקייה שלה.",
   rpReqAll: "דרישות - ההכרעה, הטבלה, כל כישלון", rpReqHint: "כל ריצה מול קובץ הבדיקות שלה: הכרעה, שורה לכל דרישה (עמודה לכל ריצה), גרף של המקום שבו כל דרישה נכשלה", rpReqTable: "דרישות - הטבלה בלבד",
   
   rpHReq: "דרישות", rpHReproduce: "איך לשחזר",
@@ -209,7 +209,7 @@ export const he: typeof en = {
   msgFName: "שדה", msgFAt: "בית", msgFIndex: "מקום", msgFType: "סוג", msgFEndian: "סדר", msgFScale: "× קנה מידה", msgFAdd: "+ תוספת", msgFUnit: "יחידה",
   msgLe: "LSB קודם", msgBe: "MSB קודם", msgFooter: "סיומת (hex)", msgEnd: "מסתיים ב-", msgEndLine: "סוף שורה", msgDirOf: "כיוון", msgStructFile: "מבנה הודעות",
   msgPanel: "הודעות", railMessages: "הודעות",
-  msgpRunning: "פועל עכשיו", msgpRunningHint: "מתחילים ועוצרים בקובץ ▾ ▸ קווים חיים והגדרות….", msgpMavStats: "{n} הודעות MAVLink, {kb} kB",
+  msgpRunning: "פועל עכשיו", msgpRunningHint: "מתחילים ועוצרים בקובץ ▾ ▸ חיבורים חיים והגדרות….", msgpMavStats: "{n} הודעות MAVLink, {kb} kB",
   msgpStreams: "זרמי בתים", msgpStreamsHint: "הבתים שבקבצים הפתוחים וההודעות שנמצאו בהם. פתחו אחד כדי לומר מה הוא מכיל, לתאר את ההודעות שלו וליצור הקלטה.",
   msgpNoStreams: "האפליקציה לא מצאה בעצמה זרם בתים בקבצים הפתוחים (סיגנל של בתים 0..255, עמודות byte_0..byte_N, הקלטת קו .svraw). ציינו למטה אילו סיגנלים נושאים את הבתים.",
   chAfterStep2: "נפתח כששלב 2 מצא את ההודעות", chTitle: "הערוץ", chHint: "כל הודעה נבדקת: מה ששובר את התבניות של הקו, של מי זה כנראה, ומתי. לחיצה על סימן או שורה מובילה לשם בגרפים.",
@@ -269,7 +269,7 @@ export const he: typeof en = {
   msgpOpen: "פתיחה",
   msgpLogs: "לוגים עם הודעות (MAVLink, ArduPilot, PX4 ועוד)", msgpLogsHint: "כל סוג הודעה בלוגים ובהקלטות הפתוחים: השדות שלו, כמה, באיזה קצב. לחיצה מציגה את השדות שלו בגרף.",
   msgpType: "הודעה", msgpFields: "שדות", msgpCount: "כמות", msgpRate: "Hz",
-  msgpLib: "ספריית מבנים", msgpLibHint: "NMEA מובנה, המבנים שלכם (‎.svmsg.json בתיקייה שלמטה - אפשר להעתיק לעמית) ופריסות ה-ICD של תיקיית הקוראים. מוצעים כאן ובקובץ ▾ ▸ קווים חיים והגדרות… ▸ האזנה לקו.",
+  msgpLib: "ספריית מבנים", msgpLibHint: "NMEA מובנה, המבנים שלכם (‎.svmsg.json בתיקייה שלמטה - אפשר להעתיק לעמית) ופריסות ה-ICD של תיקיית הקוראים. מוצעים כאן ובקובץ ▾ ▸ חיבורים חיים והגדרות… ▸ האזנה לקו.",
   msgpOpenFolder: "פתיחת התיקייה", msgpBuiltin: "מובנה", msgpYours: "שלכם", msgpLab: "מעבדה", msgpIcd: "פריסת ICD", msgpLibMsgs: "{n} הודעות",
   msgpFromLib: "מהספרייה…", msgpFile: "קובץ מבנה…", msgpSaveLib: "שמירה בספרייה", msgpSaved: "בספריית המבנים: {path}",
   msgpReplace: "\"{name}\" כבר בספריית המבנים. להחליף?",

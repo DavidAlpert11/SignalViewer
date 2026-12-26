@@ -594,7 +594,7 @@ export const en = {
   mapTailSec: "seconds of trail",
   mapTailGhost: "The rest faint",
   mapTailGhostHint: "The whole track drawn faint behind the trail, for context",
-  objAddAllFiles: "Objects of all {f} files ({n})",
+  objAddAllFiles: "Objects of all {f} files ({n})", objAddManyFiles: "Objects of {f} of the files ({n})",
   objWhyFrameGuess: "The names do not say the frame (posx / posy / posz): taken as NED - x north, y east, z down (metres). ENU (z up)? Choose it in Advanced….",
   objFrameAssumed: "{frame} (assumed)",
   objFrameByValues: "{frame} (by its values)",

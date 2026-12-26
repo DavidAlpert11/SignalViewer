@@ -137,3 +137,20 @@ def test_the_page_knows_every_place_a_sentence_with_direction_marks_comes_in(tmp
     finally:
         client.delete("/api/runs/%s" % rid)
     assert found and not set(found) - known, {k: v for k, v in found.items() if k not in known}
+
+
+def test_what_is_written_in_a_hebrew_page_keeps_its_names_numbers_and_ranges():
+    from app.report import names_ltr, page_ltr
+    held = lambda s: names_ltr(s, True).replace("\u2066", "<").replace("\u2069", ">")                  # noqa: E731
+    assert held("נתונים: טיסה_7.csv – CSV, 230.7 ש'") == "נתונים: <טיסה_7.csv> – <CSV>, 230.7 ש'"       # (was read 230.7_טיסה)
+    assert held("שגיאת RMS 1.152. 11 מדרגות") == "שגיאת <RMS 1.152>. 11 מדרגות"
+    assert held("נשאר (50.8 – 55.8)") == "נשאר (<50.8 – 55.8>)" and held("5 – 6") == "<5 – 6>"
+    assert names_ltr("5 – 6 GPS") == "5 – 6 GPS"                                                          # an English line: as it is
+    page = page_ltr("<p title='a > b GPS'>ש&#x27; GPS &lt;x&gt;</p><code>ב GPS</code><script>'ב GPS'</script>")
+    assert page == "<p title='a > b GPS'>ש' \u2066GPS\u2069 &lt;\u2066x\u2069&gt;</p><code>ב GPS</code><script>'ב GPS'</script>"
+
+
+def test_a_hebrew_reports_headings_stand_on_one_side():
+    from app.reportdoc import _hebrew_dirs
+    assert _hebrew_dirs('<h2 dir="auto" id="x">logger.h5</h2>') == '<h2 dir="rtl" id="x"><bdi>logger.h5</bdi></h2>'
+    assert _hebrew_dirs('<p dir="auto">An English line.</p>') == '<p dir="auto">An English line.</p>'

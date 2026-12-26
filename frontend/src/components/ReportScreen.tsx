@@ -3,7 +3,7 @@
    panel (one way to make a report): an old session's report opens as the document its form made (reportDoc.ts).
    The top row's Report (TR5: beside the areas, for all of them) and Ctrl+K show it in place of the plots; the same
    button goes back. */
-import { joined, marked } from "../i18n/drawn";
+import { joined, marked, undrawn } from "../i18n/drawn";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { activeTab, pickPath, rangeKey, useApp, type ReportMeta } from "../store";
 import { keyOf } from "../keys";
@@ -306,7 +306,7 @@ export default function ReportScreen() {
   const onPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     if (plainPaste.current) { plainPaste.current = false; return; }      // Ctrl+Shift+V: as plain text
     const files = Array.from(e.clipboardData.files ?? []).filter((f) => f.type.startsWith("image/"));
-    const html = e.clipboardData.getData("text/html"), plain = e.clipboardData.getData("text/plain");
+    const html = undrawn(e.clipboardData.getData("text/html")), plain = undrawn(e.clipboardData.getData("text/plain"));
     if (files.length && !plain.trim()) { e.preventDefault(); void addPictures(files); return; }
     // 1.40: a slide or a shape from PowerPoint comes with its picture and its words - the picture is what was meant
     if (files.length && pastedFromPowerPoint(html)) { e.preventDefault(); void addPictures(files); return; }

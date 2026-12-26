@@ -985,7 +985,7 @@ function AllFilesObjects({ plot }: { plot: Plot }) {
   return (
     <button className="btn sm obj-add-all-files" disabled={busy} title={fresh.map((c) => c.name).join(", ")}
       onClick={() => { setBusy(true); void addFoundObjects(fresh, plot.id).finally(() => setBusy(false)); }}>
-      + {t("objAddAllFiles", { n: fresh.length, f: files })}</button>
+      + {t(files < runs.filter((r) => r.format !== "derived").length ? "objAddManyFiles" : "objAddAllFiles", { n: fresh.length, f: files })}</button>
   );
 }
 

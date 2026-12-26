@@ -1021,7 +1021,7 @@ def _note(m: _Maker, chain: Optional[Dict]) -> str:
     if h and h["ref"] in ("home", "ground") and not h.get("chosen"):
         out.append(m.w["high_corner" if h.get("corner") and h["ref"] == "home" else "high_" + h["ref"]].format(c="%.0f" % (h.get("corner") or 0.0)))
         if (h.get("step") or 0) > basemap.COARSE_M:
-            out.append(m.w["high_coarse"].format(g=basemap.step_words(h["step"])))
+            out.append(m.w["high_coarse"].format(g=basemap.step_words(h["step"], m.lang)))
     elif h and h.get("corner"):
         out.append(m.w["corner"].format(c="%.0f" % h["corner"]))
     if end and not ((chain or {}).get("plan") or {}).get("objects", {}).get("targets"):          # (one sent to a target ends at it: `end` and the miss say how)

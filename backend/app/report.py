@@ -788,6 +788,8 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
     title = html.escape(names_ltr(req.get("title") or "Signal Viewer report"))
+    if lang == "he":
+        intro, nav, panes, summary = page_ltr(intro), page_ltr(nav), page_ltr(panes), page_ltr(summary)
     data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
     b = None if clip else report_brand.brand(req)
@@ -1047,6 +1049,15 @@ TEMPLATE = """<!doctype html>
 # STATIC FIGURES (PDF / Word / PNG / SVG) with matplotlib
 # =============================================================================
 
+def word_ltr(doc) -> None:
+    """The same in a Hebrew Word document (page_ltr): every text of it but the code's, once, when it is whole."""
+    from docx.oxml.ns import qn
+    for el in doc.element.body.iter(qn("w:t")):
+        fonts = el.getparent().find("%s/%s" % (qn("w:rPr"), qn("w:rFonts")))
+        if el.text and not (fonts is not None and fonts.get(qn("w:ascii")) == "Consolas"):
+            el.text = names_ltr(el.text, True)
+
+
 _NATIVE_BIDI: Optional[bool] = None
 
 
@@ -1072,9 +1083,51 @@ _ISOLATES_BUT_LTR = {0x2067: None}
 _HEB_FILE = re.compile(r"(?:^|(?<=[\s,;:()\"\u2067-\u2069<>]))[^\s,;:()\"\u2066-\u2069<>]*[\u0590-\u05FF][^\s,;:()\"\u2066-\u2069<>]*\.[A-Za-z][A-Za-z0-9]{1,7}\b")
 
 
-def names_ltr(text: str) -> str:
-    """A file's Hebrew name with its ending where it belongs: "ניסוי_3.csv" read "csv.3_ניסוי" in a line of either direction."""
-    return _HEB_FILE.sub(lambda m: "\u2066%s\u2069" % m[0], text)
+_HELD = re.compile(r"([\u2066-\u2068][^\u2066-\u2069]*(?:[\u2066-\u2068][^\u2066-\u2069]*\u2069[^\u2066-\u2069]*)*\u2069)")
+_UNIT = "m/s²|m/s2|m/s|km/h|km|mm|cm|µm|m|ms|s|rad/s|rad|deg/s|deg|kHz|MHz|Hz|kg|g|kN|N|kW|W|mV|V|mA|A|bar|kPa|Pa|l/min|rpm|kB|MB|ft|kt|NM"
+_WORD = r"[\w./\\@#%°²³µΩ\[\]-]"
+# a run of Latin words with the numbers and signs inside it (a sentence that ends is not inside it: "RMS 1.152. 11"), a number with
+# its Latin unit - the page's own rule (frontend/src/i18n/drawn.ts RUN)
+_LATIN_RUN = re.compile(rf"(?<![\w.)\]])[-\u2212]?\d[\d.,]*[ \u00a0]?(?:{_UNIT})(?![\w/])|(?<![\w.)\]])-?(?:\.{{0,2}}[/\\])?(?:\d[\d_.]*)?[A-Za-z](?:(?![\u0590-\u05FF]){_WORD})*"
+                        rf"(?:(?<![.])[ _:·×]+[A-Za-z0-9](?:(?![\u0590-\u05FF]){_WORD})*)*|(?<=[\u0590-\u05FF]-)[A-Za-z](?:(?![\u0590-\u05FF]){_WORD})*")
+_RUN_END = re.compile(r"[.:·,\s-]+$")
+_NUM1 = r"(?:\d{4}-\d\d-\d\d )?[-\u2212]?\d(?:[\d.,:]*\d)?"
+_END1 = rf"(?:[\u2066\u2068]{_NUM1}\u2069|{_NUM1})"
+_RANGE = re.compile(rf"(?<![\w.\u2066–-]){_END1}[ \u00a0]?–[ \u00a0]?{_END1}(?![\w–]|\u2069)")
+
+
+def ranges_ltr(text: str) -> str:
+    """"from – to" is one piece, read from left to right, in every place of a Hebrew page: "50.8 – 55.8" never "55.8 – 50.8"."""
+    return _RANGE.sub(lambda m: "\u2066%s\u2069" % m[0], text) if "–" in text else text
+
+
+def names_ltr(text: str, page: bool = False) -> str:
+    """A file's Hebrew name with its ending where it belongs ("ניסוי_3.csv" read "csv.3_ניסוי" in a line of either direction); in a
+    Hebrew line (`page`: any line of a Hebrew page) also each run of Latin words, a number with its unit, and a range."""
+    text = _HEB_FILE.sub(lambda m: "\u2066%s\u2069" % m[0], text)
+    hebrew = bool(_HEB.search(_HELD.sub("", text)))
+    if hebrew:
+        def hold(m):
+            tail = _RUN_END.search(m[0])
+            body = m[0][:tail.start()] if tail else m[0]
+            return "\u2066%s\u2069%s" % (body, m[0][len(body):])
+        text = "".join(x if k % 2 else _LATIN_RUN.sub(hold, x) for k, x in enumerate(_HELD.split(text)))
+    return ranges_ltr(text) if hebrew or page else text
+
+
+_NOT_SAID = re.compile(r"(<(script|style|title|code|pre|textarea|svg|math)\b[\s\S]*?</\2>|<(?:\"[^\"]*\"|'[^']*'|[^'\">])*>)", re.I)
+
+
+def page_ltr(body: str) -> str:
+    """Every text of a Hebrew page's HTML with its names, numbers and ranges held (names_ltr) - one place for all that is written in it."""
+    parts = _NOT_SAID.split(body)                       # (text, tag, the tag's name, text, ...)
+    for k in range(0, len(parts), 3):
+        if re.search(r"[A-Za-z\u0590-\u05FF–]", parts[k]):
+            t = html.unescape(parts[k])
+            held = names_ltr(t, True)
+            if held != t:
+                parts[k] = html.escape(held, quote=False)
+    return "".join(x for k, x in enumerate(parts) if k % 3 != 2)
 
 
 def plt_fonts() -> List[str]:

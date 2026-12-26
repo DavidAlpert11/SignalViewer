@@ -321,7 +321,7 @@ function Params({ info, lang, others }: { info: LogInfo; lang: "en" | "he"; othe
                   {fmtParam(p.first)}
                   {p.changes.map(([ct, v], i) => (
                     <button key={i} className="pchange" onClick={() => actions.goToTime(ct + off)} title={t("logGoTo")}>
-                      → {fmtParam(v)} <span className="at">@ {fmtTime(ct + off, lang)}</span>
+                      → {fmtParam(v)} <span className="at">{t("atMoment", { t: fmtTime(ct + off, lang) })}</span>
                     </button>
                   ))}
                 </span>

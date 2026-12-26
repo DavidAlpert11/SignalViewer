@@ -773,11 +773,13 @@ def ground_spread(lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
     return out
 
 
-def step_words(step: Optional[float]) -> str:
-    """A spacing in words: '139 m', '3.7 km', '11 km'."""
+def step_words(step: Optional[float], lang: str = "en") -> str:
+    """A spacing in words: '139 m', '3.7 km', '11 km' - in Hebrew with Hebrew units."""
     if not step or not math.isfinite(step):
         return ""
-    return f"{step:.0f} m" if step < 1000 else f"{step / 1000:.1f} km" if step < 9500 else f"{step / 1000:.0f} km"
+    from svcore.story import UNITS_HE
+    m, km = (UNITS_HE["m"], UNITS_HE["km"]) if lang == "he" else ("m", "km")
+    return f"{step:.0f} {m}" if step < 1000 else f"{step / 1000:.1f} {km}" if step < 9500 else f"{step / 1000:.0f} {km}"
 
 
 # ------------------------------------------------------------------ P5: elevation beyond the bundled grids

@@ -37,6 +37,7 @@ export const en = {
   evPrev: "Previous event",
   hEvents: "Next / previous event (modes, log events, findings, conditions, limits)",
   logImportant: "Warnings & errors",
+  atMoment: "@ {t}",
   logGoTo: "Show this moment on the plots (cursor)",
   logNoMatch: "Nothing matches.",
   logOnPlots: "On the time plots",

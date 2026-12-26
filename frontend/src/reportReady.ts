@@ -331,7 +331,7 @@ export async function openAutoReport(id = "auto"): Promise<void> {
 /** A report's file name from its title: no character a file system refuses, no "…", and never cut inside a word or an
  *  open bracket ("Verification report - 6 runs (s01_cohen.csv … s06_friedman.c.pdf" - lecturer's review 3.5). */
 export function fileBase(title: string, max = 60): string {
-  let b = title.replace(/[\\/:*?"<>|]+/g, "_").replace(/\s*…\s*/g, " - ").replace(/\s+/g, " ").trim();
+  let b = title.replace(/\.(?:csv|tsv|txt|tab|dat|log|bin|tlog|ulg|mat|h5|hdf5|parquet|mcap|nmea|xlsx?|json)(?=[\s,;)]|$)/gi, "").replace(/[\\/:*?"<>|]+/g, "_").replace(/\s*…\s*/g, " - ").replace(/\s+/g, " ").trim();
   if (b.length > max) {
     const cut = b.slice(0, max);
     const open = cut.lastIndexOf("(");

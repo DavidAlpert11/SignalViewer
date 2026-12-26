@@ -2,7 +2,7 @@ import said from "./hebrewSaid.fixture.json";
 // RTL2 (a Hebrew-speaking engineer, 2026-12-25): "ניסוי_3.csv" beside "230 ש׳" was read 230.3; "לINS1" had no hyphen
 import { beforeAll, expect, test } from "vitest";
 import { dictionaries, loadLang, translate, type TKey } from "./index";
-import { drawInHebrew, drawn, drawnAs, drawnProps, joined, latinHeld, marked, nameIn, plainWords } from "./drawn";
+import { drawInHebrew, drawn, drawnAs, drawnProps, joined, latinHeld, marked, nameIn, plainWords, undrawn } from "./drawn";
 import { held, quantity, unheld } from "./held";
 import { fmtDistance, fmtHud } from "../mapDefaults";
 
@@ -96,4 +96,25 @@ test("the rule on every sentence the server says of four recordings (backend/tes
   }
   expect(said.length).toBeGreaterThan(150);
   expect(bad).toEqual([]);
+});
+test("a sentence that ends is not one piece with the next number; a number and its unit are; a range reads from the left", () => {
+  drawInHebrew(true);
+  expect(drawn("שגיאת RMS 1.152. 11 מדרגות")).toBe("שגיאת \u2068RMS 1.152\u2069. 11 מדרגות");
+  expect(drawn("עד -2.65 m/s² בשיא")).toBe("עד \u2066-2.65 m/s²\u2069 בשיא");
+  expect(drawn("שגיאת 3D error כאן")).toBe("שגיאת \u20683D error\u2069 כאן");
+  expect(drawn("נשאר (50.8 – 55.8) כך")).toBe("נשאר (\u206650.8 – 55.8\u2069) כך");
+  expect(drawn("09:36:40 – 09:44:59.5")).toBe("\u206609:36:40 – 09:44:59.5\u2069");
+  expect(drawnProps("td", { children: [1.5, "–", 3] }).children).toEqual(["\u20661.5–3\u2069", "", ""]);
+  drawInHebrew(false);
+  expect(drawn("1 – 2")).toBe("1 – 2");
+});
+test("what is copied off the page and pasted into what is kept: the app's own marks come off, a person's stay", () => {
+  drawInHebrew(true);
+  const line = drawn(translate("he", "relTabCompare", { frame: "NED", p: "INS7" })), plain = translate("he", "relTabCompare", { frame: "NED", p: "INS7" });
+  expect(line).toMatch(MARKS); expect(undrawn(line)).toBe(plain);
+  expect(undrawn(line.slice(0, line.indexOf("INS7") + 3))).toBe(plain.slice(0, plain.indexOf("INS7") + 3));         // half of a pair
+  expect(undrawn("x \u2068nobody drew this\u2069")).toBe("x \u2068nobody drew this\u2069");
+  const own = "a\u2068b\u2069.csv", said = drawn(translate("he", "csFiles", { files: nameIn(own) }));
+  expect(undrawn(said)).toContain(own); expect(undrawn(own)).toBe(own);
+  drawInHebrew(false);
 });
