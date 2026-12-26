@@ -779,8 +779,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           outlineWidth: 4, style: cz.LabelStyle.FILL_AND_OUTLINE, horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY });
       if (o.aim === "waypoint" || o.aim === "target") {      // N10: the points it held, numbered in their order (a path with hundreds is no list)
         const held = pos.filter((p, i) => !i || !cz.Cartesian3.equalsEpsilon(p, pos[i - 1], 0, 0.01));
-        if (held.length > 1 && held.length <= 60) held.forEach((p, i) => S.labels!.add({ position: p, text: String(i + 1), font: `600 11px ${getComputedStyle(document.body).fontFamily}`,
-          fillColor: cz.Color.WHITE, showBackground: true, outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 2, style: cz.LabelStyle.FILL_AND_OUTLINE, backgroundColor: col.withAlpha(0.95), backgroundPadding: new cz.Cartesian2(4, 2),
+        if (held.length > 1 && held.length <= 60) held.forEach((p, i) => S.labels!.add({ position: p, text: String(i + 1), font: `600 12px ${getComputedStyle(document.body).fontFamily}`,
+          fillColor: cz.Color.WHITE, showBackground: true, backgroundColor: col.withAlpha(0.95), backgroundPadding: new cz.Cartesian2(4, 2),
           pixelOffset: new cz.Cartesian2(0, 16), horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY }));
       }
       // by its shape, as in the report (mapimage.AIM_MARK): a ring is what is chosen, nothing else
