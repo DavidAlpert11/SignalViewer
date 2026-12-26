@@ -36,6 +36,8 @@ W: Dict[str, Dict[str, str]] = {
         "end_closing": "**The recording ends {d} m from the target**, still closing.", "end_passed": "**The nearest to the target was {d} m**, at {t} s.",
         "none": "Nothing stands out.", "unchecked": "Its navigation was not checked: nothing to compare it with", "each": "There is no true path: the solutions were compared only with each other", "not": "a slow drift with nothing to compare it with; a wrong scale; a slowly changing signal that froze",
         "stopped": "{s} stopped moving and stood at {v}", "stopped_more": "its command went up to {d} away from there", "stopped_what": "{s} not moving",
+        "ran": "{s} ran to {v} against its command at {t} s", "ran_end": "and stayed there to the end", "ran_for": "and stayed there for {d} s", "ran_what": "{s} against its command",
+        "against": "{s} went the other way than its command at {t} s", "against_more": "from {a} to {b}, while its command went to {c}",
         "lost": "{s} gave nothing", "lost_more": "while {c} was commanded", "lost_what": "{s} at 0",
         "left_up": "The height of {s} went from {a} to {b} off {r}", "left_north": "The place of {s} went from {a} to {b} off {r}, north or south", "left_east": "The place of {s} went from {a} to {b} off {r}, east or west",
         "left_loop": "{s} went from {a} to {b} off its command", "left_when": "between {t0} and {t1} s, and stayed there", "left_still": "from {t0} s on, and was still growing at the end", "left_what": "{s} off since {t} s",
@@ -67,7 +69,9 @@ W: Dict[str, Dict[str, str]] = {
         "at": "בשנייה {t}", "for": "במשך {d} שניות", "over": "מעל {l}", "span": "{a} – {b}", "to_end": "עד הסוף", "from_end": "משנייה {t} ועד הסוף", "until": "משנייה {t} ועד סוף ההקלטה ({d} שניות)", "whole": "לאורך כל ההקלטה", "with": "באותו זמן: {list}.", "in": ", בזמן {p}",
         "end_closing": "**ההקלטה נגמרת {d} מ׳ מהמטרה**, עדיין מתקרב.", "end_passed": "**הקרוב ביותר למטרה היה {d} מ׳**, בשנייה {t}.",
         "none": "שום דבר לא בולט.", "unchecked": "הניווט לא נבדק: אין למה להשוות אותו", "each": "אין מסלול אמת; הושוו רק הפתרונות זה לזה", "not": "סחיפה איטית בלי משהו להשוות אליו; קנה מידה שגוי; סיגנל שמשתנה לאט וקפא",
-        "stopped": "{s} הפסיק לזוז ונשאר על {v}", "stopped_more": "הפקודה שלו התרחקה משם עד {d}", "stopped_what": "{s} לא זז",
+        "stopped": "{s} הפסיק לזוז ונשאר על {v}", "stopped_more": "הפקודה שלו הייתה בהפרש של עד {d} משם", "stopped_what": "{s} לא זז",
+        "ran": "{s} זז עד {v} נגד הפקודה שלו, בשנייה {t}", "ran_end": "ונשאר שם עד הסוף", "ran_for": "ונשאר שם במשך {d} שניות", "ran_what": "{s} נגד הפקודה שלו",
+        "against": "{s} זז הפוך מהפקודה שלו, בשנייה {t}", "against_more": "מ־{a} עד {b}, בזמן שהפקודה שלו הלכה עד {c}",
         "lost": "{s} ירד לאפס", "lost_more": "בזמן ש־{c} קיבל פקודה", "lost_what": "{s} על 0",
         "left_up": "הגובה של {s} עבר מ־{a} ל־{b} מ־{r}", "left_north": "המיקום של {s} עבר מ־{a} ל־{b} מ־{r}, צפונה או דרומה", "left_east": "המיקום של {s} עבר מ־{a} ל־{b} מ־{r}, מזרחה או מערבה",
         "left_loop": "{s} עבר מ־{a} ל־{b} מהפקודה שלו", "left_when": "בין שנייה {t0} לשנייה {t1}, ונשאר שם", "left_still": "משנייה {t0}, ועדיין גדל בסוף", "left_what": "{s} סוטה משנייה {t}",
@@ -134,6 +138,7 @@ class _Maker:
         self.items: List[Dict[str, Any]] = []
         self.phases = store.overview(rid)["phases"]
         self.swept: List[Tuple[str, float, float]] = []  # (a command, from, to): a frequency sweep
+        self.against: Dict[str, Dict[str, Any]] = {}     # a response that went the other way than its command, by its name
         self.layer: Dict[str, str] = {}                  # a loop's stage, by the name of its response
 
     def mode(self, at: Optional[float]) -> str:
@@ -280,6 +285,9 @@ def _stops(m: _Maker) -> None:
         u = unit_in(m.store, m.rid, name)
         s = iso(_bare(name))
         got = sp.stopped(t, on, y) if rule or moved(yid) else None
+        back = None if rule else sp.against(t, on, y)
+        if back:
+            m.against[name] = {**back, "cmd": cname, "u": u, "stage": m.layer.get(name, "control")}
         stage = m.layer.get(name, "actuators")
         if got and not rule and stage != "actuators" and got["away"] < max(1.0, 0.01 * m.long):
             got = None                                   # a state that is flown stands still for a moment where it turns back
@@ -289,6 +297,10 @@ def _stops(m: _Maker) -> None:
                 when = w["from_end"].format(t=_secs(got["t0"]))
             if got["nothing"] and rule:
                 m.add("lost:" + name, "lost", w["lost"].format(s=s), [when, w["lost_more"].format(c=iso(_bare(cname)))], w["lost_what"].format(s=s), CAP, got["t0"], got["t1"], got["t0"], "0", [cname, name], stage=stage)
+            elif back and -1.0 <= got["t0"] - back["t0"] <= max(1.0, 0.1 * m.long) and abs(got["v"] - back["y0"]) > 0.5 * back["far"]:      # it did not freeze in its place: it went there by itself
+                m.add("stopped:" + name, "stopped", w["ran"].format(s=s, v=_with(num(got["v"]), u), t=_secs(back["t0"])),
+                      [w["ran_end"] if got["end"] else w["ran_for"].format(d=_dur(got["t1"] - got["t0"])), w["stopped_more"].format(d=_with(num(got["err"]), u))], w["ran_what"].format(s=s), CAP,
+                      back["t0"], got["t1"], back["t0"], _with(num(got["err"]), u), [cname, name], stage=stage)
             else:
                 m.add("stopped:" + name, "stopped", w["stopped"].format(s=s, v=_with(num(got["v"]), u)), [when, w["stopped_more"].format(d=_with(num(got["err"]), u))], w["stopped_what"].format(s=s), CAP,
                       got["t0"], got["t1"], got["t0"], _with(num(got["err"]), u), [cname, name], stage=stage)
@@ -362,7 +374,7 @@ def _gaps(m: _Maker) -> None:
                   [m.when(q["t0"], q["t1"], None if stood else q["at"]), w["loop_usual"].format(u=_with(num(usual), u)) if usual > 0 else "",
                    # the largest error of all may be the one a step of the command makes by itself: said, or the table under it contradicts
                    w["loop_step"].format(m=_with(num(c["most"]), u)) if c.get("most") and c["most"] > 1.01 * q["peak"] and not stood else ""], w["loop_what"].format(m=iso(_bare(sig))),
-                  q.get("times") or q["peak"] / (usual or c["level"] or 1.0), q["t0"], q["t1"], q["t0"] if stood else q["at"], size, c["signals"], stage=m.layer.get(sig, "control"), came=came, channel=c)
+                  q.get("times") or q["peak"] / (usual or c["level"] or 1.0), q["t0"], q["t1"], q["t0"] if stood else q["at"], size, c["signals"], stage=m.layer.get(sig, "control"), came=came, channel=c, stood=stood)
         else:
             name = c["words"]["o"].strip("\u2068\u2069")
             n = next((x for x in nav.get("nav") or [] if x["name"] == name), None)
@@ -383,6 +395,17 @@ def _gaps(m: _Maker) -> None:
                                                                                   + (" …" if len(others) > 4 else "")).rstrip(".")) if others else ""
             m.add(q["id"], "nav", head, [m.when(ep["t0"], ep["t1"], n["t"], _metres(m, ep["level"])), use, rest_[:1].lower() + rest_[1:]], w["nav_what"].format(o=iso(name), r=iso(nav["ref"])), n["times"] or q["peak"] / (c["level"] or 1.0),
                   ep["t0"], ep["t1"], n["t"], "%s %s" % (num(n["max"]), mm), c["signals"], stage="navigation", came=came, channel=c, against=nav["said"]["against"], object=name)
+
+
+def _against(m: _Maker) -> None:
+    """A response that went the other way than its command, where no sentence of its loop says it already (svcore/stopped.py `against`)."""
+    said = {n for it in m.items for n in it["signals"][-1:]}
+    for name, q in m.against.items():
+        if name in said or any(q["cmd"] == s and a - 1.0 <= q["at"] <= b + 2.0 for s, a, b in m.swept):
+            continue
+        s, of = iso(_bare(name)), lambda v: _with(num(v), q["u"])                                            # noqa: B023,E731
+        m.add("against:" + name, "against", m.w["against"].format(s=s, t=_secs(q["t0"])), [m.w["against_more"].format(a=of(q["y0"]), b=of(q["v"]), c=of(q["c"]))], m.w["ran_what"].format(s=s),
+              min(CAP, 10.0 * q["err"] / q["span"]), q["t0"], q["t1"], q["t0"], of(q["err"]), [q["cmd"], name], stage=q["stage"])
 
 
 def _left(m: _Maker) -> None:
@@ -590,7 +613,7 @@ def _elements(m: _Maker, chain: Dict) -> None:
             label = iso(str(el.get("label") or el["element"]))
             if c == "posLate":
                 m.add("late:" + el["element"], "late", w["late"].format(s=label, v=num(v["v"])), [w["late_more"].format(d=num(v["d"])), w["late_rest"].format(r=num(v["rest"]))], w["late_what"].format(s=label), v["d"] / max(v["rest"], 0.1 * v["d"]), m.t0, m.t1, None,
-                      _with(num(v["v"]), "s" if m.lang == "en" else "ש׳"), ids, stage=stage, share=1.0, usual=w["late_rest"].format(r=num(v["rest"])))
+                      _with(num(v["v"]), "s" if m.lang == "en" else "ש׳"), ids, stage=stage, share=1.0, usual=w["late_rest"].format(r=num(v["rest"])), lag=float(v["v"]), ref=[i.split("/", 1)[1] for i in el.get("ref") or [] if "/" in i])
                 continue
             if c == "bias":
                 u = v.get("u") or ""
@@ -932,7 +955,7 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
         m.swept = [(el["ids"][0].split("/", 1)[1], el["numbers"]["t0"], el["numbers"]["t1"]) for st in chain["stages"].values() for el in st.get("elements") or []
                    if el.get("kind") == "sweep" and el.get("ids") and (el.get("numbers") or {}).get("t0") is not None]
         m.layer = {lp["measured"].split("/", 1)[1]: lp["layer"] for lp in (chain.get("plan") or {}).get("loops") or []}
-    steps: List[Tuple[Any, Any]] = ([(_aims, chain), (_targets, chain), (_held, chain)] if chain else []) + [(_stops, None), (_kinds, None), (_gaps, None), (_left, None), (_apart, None)] + ([(_heights, chain)] if chain else []) + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
+    steps: List[Tuple[Any, Any]] = ([(_aims, chain), (_targets, chain), (_held, chain)] if chain else []) + [(_stops, None), (_kinds, None), (_gaps, None), (_against, None), (_left, None), (_apart, None)] + ([(_heights, chain)] if chain else []) + ([(_standing, chain)] if chain else []) + [(_holes, None)] + ([(_elements, chain)] if chain else []) + [(_flags, None), (_checks, None)]
     for step, arg in steps:
         try:
             step(m, arg) if arg is not None else step(m)    
@@ -1089,7 +1112,8 @@ def listed(store, rid: str, d: Dict[str, Any], lang: str = "en", tied: Optional[
     def said(f: Dict[str, Any]) -> bool:
         return any((f["signal"] in sigs or (f["kind"] == "gap" and kind in ("gap", "missing"))) and (not spans or any(a <= f["b"] + 0.5 and b >= f["a"] - 0.5 for a, b in spans))
                    for sigs, kind, spans in every)
-    return {"n": len(items), "items": items, "flags": [i for i, f in enumerate(store.overview(rid)["flags"]) if said(f)]}
+    return {"n": len(items), "items": items, "flags": [i for i, f in enumerate(store.overview(rid)["flags"]) if said(f)],
+            "named": sorted({n for q in d["items"] for x in [q, *q["with"]] for n in x["signals"]})}
 
 
 def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Dict[str, Any]:

@@ -305,3 +305,17 @@ def test_a_position_against_its_own_velocity_says_the_most_between_them(matrix):
     r = np.sqrt(sum((_mean(np.gradient(a, t), k) - _mean(c["model_vel_" + b], k)) ** 2 for a, b in ((n, "n"), (e, "e"), (-c["model_altitude"], "d"))))
     w = (t >= q["t0"]) & (t <= q["t1"])
     assert d == pytest.approx(r[w].max(), rel=0.05), (said, r[w].max())
+
+
+def test_a_fin_that_ran_away_and_the_acceleration_that_went_the_other_way(matrix):
+    """ "Stopped moving ... from 12.5 s" was read as frozen in its place: the fin had gone from 0.1 to 4.01 deg against its command first."""
+    q, said = _finding(matrix["05"], "stopped")
+    c = {re.sub(r" \[.*", "", k): v for k, v in _cols(matrix["05"]).items()}
+    v, t = _numbers(said, r"fin2 ran to # deg against its command at # s, and stayed there to the end")
+    e = c["Fins.fin2"] - c["Fins.fin2_cmd"]
+    off = c["Time"][np.argmax(np.abs(e) > 0.2)]
+    assert v == pytest.approx(c["Fins.fin2"][-1], abs=0.006) and t == pytest.approx(off, abs=0.06), (said, off)
+    q, said = _finding(matrix["05"], "against")
+    a, b, d = _numbers(said, r"acc_z went the other way than its command at [\d.]+ s, from # m/s\^2 to # m/s\^2, while its command went to # m/s\^2")
+    w = (c["Time"] >= q["t0"]) & (c["Time"] <= q["t1"])
+    assert b > a and d < a and d == pytest.approx(c["Guidance.acc_z_cmd"][w].min(), rel=0.01) and b <= c["Guidance.acc_z"][w].max() * 1.01, said
