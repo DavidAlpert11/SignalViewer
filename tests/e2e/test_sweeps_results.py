@@ -448,7 +448,7 @@ def test_the_pictures_tick_is_on_the_one_that_was_chosen(pg, tmp_path):
         seen = pg.evaluate("""() => { const t = [...document.querySelectorAll('[data-testid=sw-picture] svg text')], m = [...document.querySelectorAll('[data-testid=sw-picture] [data-mark=check]')];
             return { ticks: t.map((x) => [x.textContent, +x.getAttribute('x')]), marks: m.map((x) => +x.getAttribute('cx')) }; }""")
         of = [(s.replace("✓ ", ""), x) for s, x in seen["ticks"] if s.startswith("✓ ")] or [(said_, x) for x in seen["marks"]]
-        at = next(x for s, x in seen["ticks"] if s == str(pick[0]))
+        at = [x for s, x in seen["ticks"] if s == str(pick[0])][-1]          # (the last: a number of the axis beside it may be the same)
         assert len(of) == 1 and of[0][0] == said_ and abs(of[0][1] - at) < 1.5, (seed, pick, rows, limit, seen)
     (tmp_path / "bound.csv").write_text("a,b,noise\n1,1,5.1\n1,2,2.0\n1,3,<1\n2,1,4.8\n2,2,4.2\n2,3,3.3\n")
     _open_table(pg, tmp_path, "bound.csv")
