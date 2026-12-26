@@ -57,7 +57,9 @@ def counts(study, written):
     want, key = expected(study), {}
     for r in s.get("history") or []:
         for p in r["proposals"]:
-            if r["round"] not in written:
+            # (a run of a round that was only written, which he never ran himself: nobody sent it)
+            nobody = not r.get("sent") and p["state"] == "pending" and not want[f"{r['round']}/{p['run_index']}"]
+            if r["round"] not in written and not nobody:
                 key[f"{r['round']}/{p['run_index']}"] = tuple(sorted((c, str(v)) for c, v in p["values"].items() if v is not None))
     back = {key[k] for k in key if want[k]}
     ends = {}

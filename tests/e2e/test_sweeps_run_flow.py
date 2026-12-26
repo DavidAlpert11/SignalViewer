@@ -290,3 +290,26 @@ def test_a_round_over_before_the_page_asked_opens_results(pg, tmp_path):
     pg.unroute("**/api/sweeps/loop/progress*")
     pg.wait_for_function("window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.counts.sets === 3")
     assert seen and seen[0]
+
+
+@pytest.mark.parametrize("way", ["list", "button"])
+def test_words_said_to_be_chosen_are_a_design_choice(pg, tmp_path, way):
+    """Values typed first, "you choose it" after: "'soft' is not a number", and the round could not run."""
+    from test_results_kept import _study
+
+    path = _study(tmp_path, "{{round_dir}}/results", "never")
+    _to_sweeps(pg)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    pg.wait_for_function("window.__svStudy.state().study")
+    pg.evaluate("""() => window.__svStudy.edit((s) => ({ ...s, shared: [...s.shared, { name: "mode" }], search: { ...s.search, params: { ...s.search.params, mode: { text: "soft, mid, hard" } } }, unanswered: ["mode"] }))""")
+    _step(pg, "columns")
+    row = pg.locator("tr[data-col='mode']")
+    if way == "list":
+        row.locator("select.sw-role").select_option("param")
+    else:
+        row.get_by_role("button", name="I choose it").click()
+    pg.wait_for_function("window.__svStudy.state().study.options?.column === 'mode'")
+    assert row.locator("select.sw-role").get_attribute("data-role") == "option" and "Option now" in _plain(pg.locator(".toast").first.inner_text())
+    _step(pg, "next")
+    pg.wait_for_selector(".rn-go .rc-run:not([disabled])")
+    assert "is not a number" not in pg.locator(".sw-study-wrap").inner_text()

@@ -109,6 +109,7 @@ class Run:
     run_id: str
     state: str                                          # done | failed | not_run | waiting
     key: Any = None                                     # which run it is, in whatever round: one combination in one scenario (and seed)
+    sent: bool = True                                   # False: of a round nobody sent, and nothing of it came
     ran: bool = True                                    # its program was started and ended by itself
 
 
@@ -163,6 +164,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
     for r in s.history:
         over = (r.round < last or _ended(s, r)) and r.round not in only and r.round not in look
         ran = launcher.ran_to_its_end(s, r)
+        own_way = not r.extra.get("sent") and not launcher.was_sent(s, r)          # (a written round some runs of which the user ran himself)
         for p in r.proposals:
             if p.table != t.id:
                 continue
@@ -170,7 +172,7 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
                 sent[name(c)] = None
             of = p if all(c in p.values for c in fill) else studies.Proposal(run_id=p.run_id, table=p.table, values={**fill, **p.values})
             st = p.state if p.state in ("done", "failed") else "done" if p.state == "partly done" else "not_run" if over else "waiting"
-            runs.append(Run(r.round, p.run_id, st, studies.same_run(of), p.run_id in ran))
+            runs.append(Run(r.round, p.run_id, st, studies.same_run(of), not (p.state == "pending" and own_way), p.run_id in ran))
     mc = montecarlo.settings(s)
     start = s.start_plan()
     declared = [c for v in (start.scenarios if start else {}).values() for c in v]
@@ -599,7 +601,7 @@ def last_states(raw: pd.DataFrame, c: Counting, rows: Rows, among: Iterable[int]
     of = set(among)
     out: Dict[Any, Tuple[str, int]] = {}
     for x, word in run_states(raw, c):
-        if x.round not in of:
+        if x.round not in of or not x.sent:
             continue
         key = x.key if x.key is not None else rows.keys.get((x.round, x.run_id), (x.round, x.run_id))
         had = out.get(key)

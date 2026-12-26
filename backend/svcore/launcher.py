@@ -146,6 +146,14 @@ def _theirs(s: studies.Study, r: studies.Round) -> int:
         return 0
 
 
+def was_sent(s: studies.Study, r: studies.Round) -> bool:
+    """The app sent this round: its record is there."""
+    try:
+        return bool(_read_record(round_dir(s, r)).get("started"))
+    except LauncherError:
+        return False
+
+
 def ran_to_its_end(s: studies.Study, r: studies.Round) -> Set[str]:
     """The runs of a round whose program was started and ended by itself, whatever came of it - failed and wrote nothing included. Not those Stop, or the
     end of the app, cut off or never let start: those are "not run yet"."""
@@ -370,7 +378,9 @@ def run_placeholders(s: studies.Study, r: studies.Round, p: studies.Proposal, rd
     held = {k: v for k, v in (table_only(t) if t else {}).items() if k not in p.values}
     # K2: a renamed input is given by the program's own name - and by the study's, for a command written after the rename
     called = {t.rename[c]: v for c, v in p.values.items() if t.rename.get(c, c) not in {**p.values, **held}} if t else {}
-    vals = ph.run_values({**fixed, **{k: v for k, v in {**called, **held, **p.values}.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
+    # an input of another design choice: this run has none, and is written so (null) - whether its values say it or leave it out
+    none = {n: None for x in s.shared for n in (x.name, next((o for o, c in (t.rename if t else {}).items() if c == x.name), x.name))} if s.options else {}
+    vals = ph.run_values({**fixed, **{k: v for k, v in {**none, **called, **held, **p.values}.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
     return vals, {"study_cli": study_cli(), "param_pairs": pairs}
 
 

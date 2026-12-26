@@ -1,6 +1,7 @@
 """The owner's own way of working (rule T; a third signer, 2026-12-25: "my way of working failed at the set-up"): tests/own_way.py."""
 import json
 import os
+import subprocess
 
 import pandas as pd
 import pytest
@@ -9,7 +10,7 @@ from own_way import results, study
 
 from app.main import app
 from svcore import launcher as L
-from svcore import loop, recorded, whole
+from svcore import loop, recorded, sweeps_common, whole
 from svcore import study as S
 
 web = TestClient(app)
@@ -180,3 +181,16 @@ def test_a_written_round_does_not_take_the_result_of_a_sent_one(tmp_path):
     web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": 2})
     s = S.load(path)
     assert [p.state for p in s.history[1].proposals] == ["pending"] * 4 and L.written_now(s)["there"] == 0
+
+
+def test_the_rest_of_a_written_round_did_not_fail_to_come_back(tmp_path):
+    """The walk: he ran some of a written round himself; the others, which nobody sent, were "did not come back"."""
+    path = study(tmp_path, values="1, 2, 3, 4", pick={"how": "first", "n": 2}, clean="never")
+    loop.write_next(S.load(path))
+    s = S.load(path)
+    r = L.written(s)
+    for x in L.commands_of(s, r, r.proposals[:2])["runs"]:
+        subprocess.run(x["command"], cwd=x["cwd"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": 1})
+    got = sweeps_common.computed_on(sweeps_common.load_tables(S.load(path)))
+    assert (got["computed_on"]["sent"], got["computed_on"]["back"]) == (2, 2) and "runs_missing" not in {w["code"] for w in got["warnings"]}

@@ -178,3 +178,16 @@ def test_the_old_quoted_template_runs(tmp_path):
         json.dump(d, f)
     loop.run_round(S.load(path), manual={"sets": [{"mode": "soft", "gain": 3}]})
     assert sorted(starts(tmp_path)) == ["soft 3.0 0.0", "soft 3.0 10.0"] and S.load(path).launcher.params_template == d["launcher"]["params_template"]
+
+
+def test_the_missing_of_a_choice_are_sent_through_a_parameters_file(tmp_path):
+    """The walk (seed 510): "Run the 6 that are missing" started none - a run of PID has no q, and the file's {{q}} was "unknown"."""
+    path = study(tmp_path, file=True)
+    for sets in ([{"controller": "PID", "gain": 5}], [{"controller": "LQR", "q": 5}]):
+        with pytest.raises(L.LauncherError):
+            loop.run_round(S.load(path), manual={"sets": sets}, clean=False)
+    (tmp_path / "mended").write_text("")
+    w = next(x for x in sweeps_common.computed_on(sweeps_common.load_tables(S.load(path)))["warnings"] if x["code"] == "runs_missing")
+    n = len(starts(tmp_path))
+    loop.run_round(S.load(path), manual={"failed": {"rounds": w["rounds"]}})
+    assert len(starts(tmp_path)) - n == w["again"] == 4 and {p.state for p in S.load(path).history[-1].proposals} == {"done"}
