@@ -1,3 +1,4 @@
+import { kept } from "./i18n/drawn";
 import type { ClockInfo, CounterInfo, TimingShape } from "./msgTiming";
 import type { Structure } from "./store/model";
 import { translate } from "./i18n";
@@ -553,7 +554,7 @@ async function sendNow(url: string, body: unknown, method: string, signal?: Abor
     res = await fetch(url, {
       method,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : JSON.stringify(kept(body)),      // (what is sent is kept there: without the marks a Hebrew line is drawn with)
       signal,
     });
   } catch (e) {

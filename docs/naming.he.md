@@ -34,7 +34,7 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 הדיוק ששניהם הקליטו (`hacc`, `eph`) או לפי רעש קטן פי שלושה; אם אין - ה־GNSS של הכלי עצמו (`gps`, `gnss`...), ונאמר שהוא לא האמת: ההשהיה
 שלו מנוכה, ונאמר רק פער שמעבר למה שרגיל בין השניים; ואם אין כלום - האפליקציה אומרת שהשגיאה לא נבדקה. השורה מעל המפה והדוח אומרים למה
 הושווה. אפשר לבחור אחר ברשימה שליד השורה, והבחירה נשמרת בקובץ השמות של ההקלטה (`"reference": "gps"`). **כמה פתרונות של כלי אחד**
-(`ekf1` / `ekf2` / `ins`, ‏`nav_a` / `nav_b`, ‏`ekf[0]` / `ekf[1]`) - כל אחד מושווה; בלי ייחוס ועם שלושה ומעלה, נאמר מי מהם התרחק מהאחרים.
+(`ekf1` / `ekf2` / `ins`, `nav_a` / `nav_b`, `ekf[0]` / `ekf[1]`) - כל אחד מושווה; בלי ייחוס ועם שלושה ומעלה, נאמר מי מהם התרחק מהאחרים.
 
 <!-- names-guide: written by the app (frontend/src/namingGuide.ts, SV_WRITE_NAMING=1 npx vitest run src/namingGuide.test.ts) - do not edit by hand -->
 ## איך לבנות את הלוג
@@ -55,7 +55,7 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 - `gdn.*` - הנחיה: החוגים שלה, כל פקודה ליד התגובה שלה (`gdn.acc_y_cmd` / `gdn.acc_y`, `gdn.alt_cmd` / `gdn.alt`, `gdn.speed_cmd` / `gdn.speed`, `gdn.course_cmd` / `gdn.course`), משקל המהירות `gdn.spd_weight`, נקודת הציון והמרחק אליה; `wp.*` / `target.*` הנקודות שאליהן היא טסה
 - `ctrl.*` - בקרה: חוגי זווית וקצב, כל פקודה ליד התגובה שלה (`ctrl.roll_cmd` / `ctrl.roll`, `ctrl.p_cmd` / `ctrl.p`)
 - `act.*` - מפעילים: הפקודה של כל סרוו ליד המשוב שלו (`act.aileron_l_cmd` / `act.aileron_l`), מנועים, מצערת (הרוויה וגבול הקצב שלהם נראים); `mix.*` - הכניסות של המיקסר (roll, pitch, yaw, thrust)
-- `nav.*` (או `ins.*`, `ekf.*`) - פתרון הניווט: lat / lon / alt, ‏`vel.n` / `vel.e` / `vel.d`, ‏`att.roll` / `pitch` / `yaw` (או קווטרניון)
+- `nav.*` (או `ins.*`, `ekf.*`) - פתרון הניווט: lat / lon / alt, `vel.n` / `vel.e` / `vel.d`, `att.roll` / `pitch` / `yaw` (או קווטרניון)
 - `6dof.*` (או `truth.*`, `sim.*`) - בסימולציה, האמת עם אותם שדות: שגיאת הניווט נמדדת מולה
 - `imu.*` - ה־IMU בגוף: `acc_x` / `acc_y` / `acc_z` (מ׳/שנ׳²) ו־`gyro_x` / `gyro_y` / `gyro_z` (ראד׳/שנ׳): הניווט נבדק מולו
 
@@ -200,7 +200,7 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 
 ### האם הניווט תקין? (IMU)
 
-פתרון ניווט עם lat / lon / alt, ‏vel.n / vel.e / vel.d והכיוון שלו, ו־IMU בגוף: מדי־תאוצה (acc_x / AccX / xacc / ax, מ׳/שנ׳² או [g]) וג׳ירו (gyro_x / GyrX / xgyro / gx, ראד׳/שנ׳ או [deg/s]) - המיקום נבדק מול המהירות, המהירות מול מדי־התאוצה, הכיוון מול הג׳ירו
+פתרון ניווט עם lat / lon / alt, vel.n / vel.e / vel.d והכיוון שלו, ו־IMU בגוף: מדי־תאוצה (acc_x / AccX / xacc / ax, מ׳/שנ׳² או [g]) וג׳ירו (gyro_x / GyrX / xgyro / gx, ראד׳/שנ׳ או [deg/s]) - המיקום נבדק מול המהירות, המהירות מול מדי־התאוצה, הכיוון מול הג׳ירו
 
 ### הנחיה (מקצה לקצה)
 

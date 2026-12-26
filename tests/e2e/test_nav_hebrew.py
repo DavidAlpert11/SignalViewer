@@ -96,3 +96,30 @@ def test_a_buttons_menu_opens_under_it(drawn):
     menu.wait_for()
     b, m = btn.bounding_box(), menu.bounding_box()
     assert m["y"] >= b["y"] + b["height"], (b, m)
+
+
+def test_what_is_saved_in_hebrew_holds_no_direction_mark_and_what_is_drawn_does(drawn):
+    pg = drawn
+    marks = re.compile("[\u200e\u200f\u2066-\u2069]")
+    sent = []
+    pg.on("request", lambda r: sent.append((r.url, r.post_data)) if r.method in ("POST", "PUT") and r.post_data and "/api/" in r.url else None)
+    open_files(pg, LEFT, clear=False)
+    _answered(pg, LEFT)
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'navigation')", timeout=60000)
+    pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs.find(t => t.check === 'navigation').id } }); })()")
+    pg.wait_for_selector("button.plot-title")
+    made = S(pg, "s.runs.find(r => r.format === 'derived').signals.map(x => [x.name, x.params])")
+    assert made and not marks.search(str(made)), made
+    titles = S(pg, "s.ws.tabs.flatMap(t => [t.name, ...t.plots.map(p => p.title)])")
+    assert any("ins2" in t for t in titles) and not any(marks.search(t) for t in titles), titles
+    assert "\u2068ins2\u2069" in pg.locator("button.plot-title").first.text_content()              # on the screen the name is held
+    pg.locator(".areas button[data-area=report]").click()
+    pg.locator("button.rd-auto, .rd-start button, .rd-empty button").first.click()
+    pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[')", timeout=60000)
+    text = S(pg, "s.ws.report.doc.text")
+    assert not marks.search(text), text
+    pg.wait_for_timeout(4000)                                                                     # (the session is kept by itself)
+    assert any("/autosave" in u for u, _b in sent)
+    import json
+    for url, body in sent:
+        assert not marks.search(json.dumps(json.loads(body), ensure_ascii=False)) if body.startswith("{") else True, url

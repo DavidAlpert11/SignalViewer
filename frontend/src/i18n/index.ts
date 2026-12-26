@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext } from "react";
 import { CLOCK_TEXT, SECONDS_UNIT } from "../clock";
 import { useApp } from "../store";
+import { drawn, drawnAs } from "./drawn";
 import { held } from "./held";
 import { swEn } from "../sweeps/i18n";
 import * as templates from "./templates";
@@ -108,24 +109,30 @@ export function translate(lang: Lang, key: TKey, vars?: Record<string, string | 
   // a menu path in Hebrew reads right to left: its step points left (◂), as the submenus open (WC; "▸" is not
   // mirrored by the bidi algorithm). Before the {vars}: a signal's or file's own name keeps its characters.
   if (lang === "he") s = s.replaceAll("▸", "◂");
+  let look = s;                                          // as it is drawn in Hebrew: with the names and values in it held apart
+  if (lang === "he") s = s.replace(/[\u200e\u200f\u2066-\u2069]/g, "");
   const tpl = s;                                         // (the arrows' neighbours are looked for before any {var} is filled)
   if (vars) for (const [k, v] of Object.entries(vars)) {
-    if (lang === "en" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\}((?: (?:[a-z]+|/)){1,5})(?![\\w-])`, "g"), (m, tail: string) => singularTail(k, tail) ?? m);
-    if (lang === "he" && (v === 1 || v === "1")) s = s.replace(new RegExp(`\\{${k}\\} ([\\u05d0-\\u05ea]+)(?![\\u05d0-\\u05ea\\u05f3\\u05f4'"])`, "g"), (m, w: string) => HE_ONE[w] ?? m);
-    // C1: a path or folder in a Hebrew line kept left to right ("/tmp/a.html" showed as "tmp/a.html/")
+    const both = (f: (x: string) => string) => { s = f(s); look = f(look); };
+    if (lang === "en" && (v === 1 || v === "1")) both((x) => x.replace(new RegExp(`\\{${k}\\}((?: (?:[a-z]+|/)){1,5})(?![\\w-])`, "g"), (m, tail: string) => singularTail(k, tail) ?? m));
+    if (lang === "he" && (v === 1 || v === "1")) both((x) => x.replace(new RegExp(`\\{${k}\\} ([\\u05d0-\\u05ea]+)(?![\\u05d0-\\u05ea\\u05f3\\u05f4'"])`, "g"), (m, w: string) => HE_ONE[w] ?? m));
+    // a one-letter word joined to a name or a number takes a hyphen ("ל־INS1"), to a Hebrew name none ("לניווט")
+    if (lang === "he" && !HE_FIRST.test(String(v))) both((x) => x.replace(new RegExp(`(^|[\\s("'׳״])([ובלמהכש]{1,2})\\{${k}\\}`, "g"), (_m, a: string, w: string) => `${a}${w}־{${k}}`));
+    // a clock's time ("09:31:29.5", moment.ts) takes no unit: the "s" written for seconds after it goes
+    if (typeof v === "string" && CLOCK_TEXT.test(v)) both((x) => x.replace(new RegExp(`\\{${k}\\}${SECONDS_UNIT}`, "g"), () => `{${k}}`));
     // B3 (lecturer's review): every occurrence - a placeholder used twice showed the raw "{folder}" the second time;
     // a function, so a "$&" in a file name is not read as a pattern
-    // WC: two names on the two sides of an arrow in a Hebrew line are isolated - two Latin names around "←" made one
-    // left-to-right run, so "Roll ← Pitch" read backwards (a frequency response's input and output swapped)
-    // RTL2: and every name and value in a Hebrew sentence (held.ts); a line with no Hebrew of its own ("{a} − {b}") stays as it is
-    const text = lang !== "he" || v === "" ? String(v) : k === "path" || k === "folder" ? `\u2066${v}\u2069` : HE_LETTER.test(tpl) ? held(String(v)) : String(v);
-    // a one-letter word joined to a name or a number takes a hyphen ("ל־INS1"), to a Hebrew name none ("לניווט")
-    if (lang === "he" && !HE_FIRST.test(String(v))) s = s.replace(new RegExp(`(^|[\\s("'׳״])([ובלמהכש]{1,2})\\{${k}\\}`, "g"), (_m, a: string, w: string) => `${a}${w}־{${k}}`);
-    // a clock's time ("09:31:29.5", moment.ts) takes no unit: the "s" written for seconds after it goes
-    if (typeof v === "string" && CLOCK_TEXT.test(v)) s = s.replace(new RegExp(`\\{${k}\\}${SECONDS_UNIT}`, "g"), () => text);
+    // Drawn, a path ("/tmp/a.html" showed as "tmp/a.html/"), two names around an arrow ("Roll ← Pitch" read backwards) and any name in
+    // a Hebrew sentence are held in their own direction (held.ts) - in the drawn form alone: what is returned is also kept, in names and files
+    const text = String(v);
+    if (lang === "he" && text) {
+      const arrow = new RegExp(`\\{${k}\\}\\s*[←→]\\s*\\{|\\}\\s*[←→]\\s*\\{${k}\\}`).test(tpl);   // (a name and a Hebrew word read right as they are)
+      const shown = k === "path" || k === "folder" ? `\u2066${text}\u2069` : arrow ? `\u2068${text}\u2069` : HE_LETTER.test(tpl) ? held(drawn(text)) : drawn(text);
+      look = look.replaceAll(`{${k}}`, () => shown);
+    }
     s = s.replaceAll(`{${k}}`, () => text);
   }
-  return s;
+  return lang === "he" ? drawnAs(s, look) : s;
 }
 
 /** What useT() returns: a key (and its {vars}) to text in the current language. */

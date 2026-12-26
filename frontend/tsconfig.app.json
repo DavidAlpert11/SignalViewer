@@ -16,6 +16,8 @@
     "moduleDetection": "force",
     "noEmit": true,
     "jsx": "react-jsx",
+    "jsxImportSource": "@jsx",
+    "paths": { "@jsx/*": ["./src/jsx/*"] },
 
     /* Linting */
     "noUnusedLocals": true,

@@ -1,5 +1,6 @@
 // T38: errors the UI meets go to the app's local log (backend /api/client-error), so
 // Help > "Copy error details" can include them. Nothing leaves the computer.
+import { kept } from "./i18n/drawn";
 import { api } from "./api";
 
 const MAX_PER_SESSION = 20;           // a loop of errors must not flood the log (the backend limits too)
@@ -21,6 +22,7 @@ export function installErrorReporting(): void {
 
 /** Copy text: the Clipboard API, else the old way (a webview may refuse the API). */
 export async function copyText(text: string): Promise<boolean> {
+  text = kept(text);
   try { await navigator.clipboard.writeText(text); return true; } catch { /* fall through */ }
   const ta = document.createElement("textarea");
   ta.value = text;
