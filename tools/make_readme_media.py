@@ -935,8 +935,9 @@ def _table_runs(pg):
     """The tuning table on *Data*, a line per run (1.63: a table opens on its answer, Results)."""
     _example(pg, "sweepTable", ".sw-step-btn[data-flow=data]", 1500)
     pg.locator(".sw-step-btn[data-flow=data]").click()
-    pg.locator(".sw-line-per [data-tab=runs]").click()
     pg.wait_for_selector(".pp canvas", timeout=60000)
+    if pg.locator(".sw-line-per [data-tab=runs]").count():           # (a table of combinations opens with a line for each of them)
+        pg.locator(".sw-line-per [data-tab=runs]").click()
     pg.wait_for_function("window.__svSweeps.idle()", timeout=60000); pg.wait_for_timeout(1500)
 
 
@@ -1552,7 +1553,8 @@ def img_65_fall_shadow(b, app):
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact')))", timeout=60000)
     pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact')));
       window.__sv.setState({ ws: { ...s.ws, activeTab: t.id } }); }""")
-    pg.wait_for_timeout(5000)
+    pg.evaluate("window.__sv.setState({ soloPlot: true })")          # the map alone: the falls are small beside three plots
+    pg.wait_for_timeout(1500); pg.keyboard.press("Space"); pg.wait_for_timeout(3500)
     shot(pg, "65_fall_shadow"); ctx.close()
 
 
@@ -1649,6 +1651,8 @@ def img_71_join_files(b, app):
     toast.locator("button", has_text="Each one recording").first.click()
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format === 'group').length === 2", timeout=30000)
     pg.wait_for_timeout(1000)
+    # (1.63: files open drawn - the scene's own plots start on an empty tab)
+    pg.evaluate("window.__sv.state().commit((ws) => ({ ...ws, tabs: [{ ...ws.tabs[0], plots: ws.tabs[0].plots.map((p) => ({ ...p, title: '', signals: [] })) }], activeTab: ws.tabs[0].id }))")
     layout(pg, 3, 1)
     gid = S(pg, "s.runs.find(r => r.format === 'group' && r.name === 'nominal').id")
     search = pg.locator("input[aria-label='Search signals']").first
