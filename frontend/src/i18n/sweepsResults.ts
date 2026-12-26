@@ -97,6 +97,7 @@ export const en = {
   rvBestEachOf: "The best at each {h}, {list} together", rvNoOneBest: "no one best for all",
   rvTickedWhere: "Ticked ({n}): it waits in the list of all the combinations, to run again or to export.", rvTickedShow: "Show the list",
   rvWho_chosen: "Chosen", rvWho_best: "The best", rvWhoSoFar: "The best so far", rvWho_solid: "The solid one", rvWho_third: "The third", rvWho_second: "The second", rvAssumedAt: "assumed", rvByTableTogether: "Each table at each {h}, {list} together", rvByTable: "Each table at each {h}", rvByTableBest: "best {v}", rvByTableOf: "{k} of {n} ({p} %)", rvByTableAll: "{n} combinations",
+  bpTables: "The tables of the study",
   bpMind: "Worth knowing", bpHowAsk: "With how it was done", bpNoChange: "Nothing that was tried changes the decision.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} recordings",

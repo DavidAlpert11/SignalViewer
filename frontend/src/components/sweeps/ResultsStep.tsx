@@ -82,11 +82,11 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const cls = (on: boolean) => `btn ${on && black ? "primary sw-main-act" : "outline"}`;
   const go = (f: () => Promise<unknown>) => () => { void f().catch(notifyError); };
   const record = (set: SetValues) => go(() => recordRuns(t, study, [set], "worst", () => saveStudyDialog(t)));
-  const lost = (strip.s?.warnings.find((w) => w.code === "runs_missing"));
+  const lost = c?.counted ? c.counted.missing ?? undefined : strip.s?.warnings.find((w) => w.code === "runs_missing");
   const lostN = lost ? (lost.sent ?? 0) - (lost.back ?? 0) : 0;
   // (as many as are sent: each combination once, whatever rounds it failed in)
   const sendN = lost?.again ?? lostN;
-  const runAgain = go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; await runLost(lost?.rounds ?? []); goFlow("next"); });
+  const runAgain = go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; await runLost(lost?.rounds ?? [], study.studyTable); goFlow("next"); });
   const again = go(async () => {
     if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveStudyDialog(t))) return;
     const clean = await askClean(t, true);
@@ -157,7 +157,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const [one, two] = head.lines, worth = [...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (
     <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
-      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
+      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns table={study.studyTable} key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
       <ReadAsks study={study} />
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
         {whole ? <section className="rv-whole"><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>

@@ -39,7 +39,7 @@ function lookedFor(t: TFn, s: Study, c: Conclusion | null): string {
   return [...(goals.length ? [goals.join(", ") + how, ...again] : [t("rvNoGoal")]), ...(fixed ? [t("bpWith", { list: `\u2068${fixed}\u2069` })] : []), ...shown].join(", ");
 }
 function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip: StripAnswer | null): string {
-  const on = strip?.computed_on, n = (v: number) => fmtInt(v, lang);
+  const on = c?.counted?.sent != null ? { sent: c.counted.sent, back: c.counted.back ?? 0, have: c.counted.have ?? undefined } : strip?.computed_on, n = (v: number) => fmtInt(v, lang);
   // (the count the headline has: a run whose combination has its result from another round is not missing)
   const have = on?.have ?? on?.back;
   if (on?.sent !== undefined && have !== undefined && have < on.sent) return t("rvBackOf", { n: n(have), of: n(on.sent) });
@@ -61,7 +61,7 @@ const stateOf = ({ study, strip }: On, chosen: "all" | "strip" | "closed" | unde
 export function CheckedLine(on: On) {
   const { study, c, strip } = on, a = study.answer;
   const t = useT(), lang = useApp((x) => x.lang), { all } = stateOf(on, useScreen(study.tableId).checked);
-  const line = a ? `${lookedFor(t, study, c)} · ${tried(t, lang, study, c, strip.s)}` : t("rvRead", { n: fmtInt(study.rows, lang) });
+  const line = a ? `${c?.counted?.table ? `\u2068${c.counted.table}\u2069 · ` : ""}${lookedFor(t, study, c)} · ${tried(t, lang, study, c, strip.s)}` : t("rvRead", { n: fmtInt(study.rows, lang) });
   return <button className="ck-line" data-testid="sw-checked" aria-expanded={all} title={`${t("rvCheckedTip")}\n${line}`} onClick={() => setScreen(study.tableId, { checked: all ? "closed" : "all" })}><span>{line}</span> {all ? "▴" : "▾"}</button>;
 }
 

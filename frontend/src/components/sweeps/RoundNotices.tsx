@@ -99,10 +99,10 @@ function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all:
     <button className="btn outline sm rx-again" onClick={() => { void loopAct(t, "next", undefined, { failed: { rounds: [f.round] } }); }}>{f.offer === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(f.offer, lang) })}</button>);
   return (
     <p className="rl warning rx-missing rx-failed" role="status" data-n={f.n} data-round={f.round}>
-      {twice && twice.n === f.n ? dot(t("rvTwice", { reason: said(twice.reason) }))
-        : <>{dot(at ? t(at.n === 2 ? "rvFailedBoth" : "rvFailedAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), reason: said(at.reason) })
-          : f.looked && f.reasons.length < 2 ? t(f.n === f.sent ? "rvNoFileAll" : "rvNoFile", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang) }) : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
-          {twice && dot(t("rvTwice", { reason: said(twice.reason) }))}</>}
+      {twice && twice.n === f.n && twice.one !== false ? dot(t("rvTwice", { reason: said(twice.reason) }))
+        : <>{dot(at && f.said && !f.one ? t("rvLostAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), why: f.said.map((x) => concludedSaid(t, x)).join(", ") }) : at ? t(at.n === 2 ? "rvFailedBoth" : "rvFailedAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), reason: said(at.reason) })
+          : f.said && !f.one && !(f.looked && f.reasons.length < 2) ? t("rvLostOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), why: f.said.map((x) => concludedSaid(t, x)).join(", ") }) : f.looked && f.reasons.length < 2 ? t(f.n === f.sent ? "rvNoFileAll" : "rvNoFile", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang) }) : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
+          {twice && dot(twice.one !== false ? t("rvTwice", { reason: said(twice.reason) }) : t("rvTwiceN", { n: fmtInt(twice.n, lang) }))}</>}
       {f.outside && !f.looked && `${t("rvOutside")} `}
       {f.looked && dot(t("rvLooked", { d: iso(f.looked) }))}
       {f.elsewhere && dot(t("rvElsewhere", { n: fmtInt(f.elsewhere.n, lang), d: iso(f.elsewhere.folder) }))}

@@ -555,6 +555,10 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     # a promise only of what is solid and meets the limits; else the same lines are what is known
     sure = its is not None and its.get("stands") == "solid" and its.get("holds") is not False
     sections = [(t("bpTrust" if sure else "bpKnown"), trust, False), (t("bpMind"), [t.said(x) for x in c.get("facts") or [] if x["code"].startswith("unequal")], False), (t("bpChange"), change, breaks), (t("bpNext"), nxt, False)]
+    if study is not None and table is not None and len(study.tables) > 1:       # a page of one table of several says so, and what the others gave
+        from svcore import whole
+        from svcore.sweep.conclude import said as one
+        sections.insert(0, (t("bpTables"), [t.said(x) + "." for x in [one("h_table_of", name=str(table.name or table.id), n=len(study.tables)), *whole.other_tables(study, table)]], False))
     cards = [(x, [z for z in y if z], w) for x, y, w in sections]
     left = [*longer, *(z for _, y, _ in cards for z in y[LINES:])]
     shown = None if part else picture(a, q, c, t, _judge(t, c), label)

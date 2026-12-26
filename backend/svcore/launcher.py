@@ -3707,8 +3707,9 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
         elif code not in (None, 0):
             said = _last_said(run_log(rdir, p.run_id)) if logs < NO_RESULT_SHOWN else ""
             logs += 1
+            unread = logs > NO_RESULT_SHOWN          # (its log is not read: what it said is not known, which is not "nothing")
             x["why"] = {"code": "exit", "exit": code, "said": said}
-            x["reason"] = said or f"the program ended with exit code {code} and printed nothing."
+            x["reason"] = said or f"the program ended with exit code {code}{'' if unread else ' and printed nothing'}."
         elif x["state"] == "failed":
             x["why"], x["reason"] = {"code": "marker"}, "the run's failure file is there."
         elif code == 0:

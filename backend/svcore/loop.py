@@ -1060,10 +1060,10 @@ def _some_runs(s: studies.Study) -> Any:
     return s, r, pick
 
 
-def run_again(s: studies.Study, rounds: Sequence[int]) -> Dict[str, Any]:
+def run_again(s: studies.Study, rounds: Sequence[int], table: Optional[str] = None) -> Dict[str, Any]:
     """*Run the N that are missing*: the runs of these rounds that have no result (whole.lost_runs), each once, in the background - of one round
     in that round, of several as a round of their own. {again: how many}."""
-    todo = whole.lost_runs(s, rounds)
+    todo = whole.lost_runs(s, rounds, table)
     if not todo:
         raise L.LauncherError("Every run of these rounds has its result: there is nothing to send again.")
     r = next((x for x in s.history if x.round == rounds[0]), None)
@@ -1071,11 +1071,11 @@ def run_again(s: studies.Study, rounds: Sequence[int]) -> Dict[str, Any]:
         want = {studies.same_run(studies.Proposal(table=t, values=v)) for t, v in todo}
         ids = {p.run_id for p in r.proposals if studies.same_run(p) in want}
         return {**send(s, lambda: L.rerun_failed(s, r.round, only=ids)), "again": len(ids)}
-    start_background(s, "next", None, manual={"failed": {"rounds": list(rounds)}})
+    start_background(s, "next", None, manual={"failed": {"rounds": list(rounds), **({"table": table} if table else {})}})
     return {"round": None, "again": len(todo)}
 
 
-def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]] = None, again: bool = False, rounds: Optional[Sequence[int]] = None) -> Dict[str, Any]:
+def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]] = None, again: bool = False, rounds: Optional[Sequence[int]] = None, table: Optional[str] = None) -> Dict[str, Any]:
     """SC: run the missing scenarios - every set that ran some scenarios and not others gets the rest (only: just these
     sets), one round, reason "missing". again: *Run them again* - the runs that were sent and gave no result instead (a
     crash is not a scenario nobody asked for); rounds: of these rounds alone, each combination once."""
@@ -1084,7 +1084,7 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
         if again and rounds:
             f = whole.failures(s, round_=rounds[0]) if len(rounds) == 1 else None
             spent = {json.dumps(x, sort_keys=True, default=str) for x in ((f or {}).get("twice") or {}).get("combinations") or []}
-            todo = [(t, v) for t, v in whole.lost_runs(s, rounds)
+            todo = [(t, v) for t, v in whole.lost_runs(s, rounds, table)
                     if json.dumps(whole._common(s, studies.Proposal(table=t, values=v)), sort_keys=True, default=str) not in spent]
         else:
             todo = scenarios.failed_runs(s, only=only) if again else scenarios.missing_runs(s, only=only)
@@ -1321,7 +1321,7 @@ def _chosen_round(s: studies.Study, strategy: Optional[str] = None, manual: Opti
     if manual and manual.get("failed"):            # ... or those that failed, again
         k = max((r.round for r in s.history), default=0) + 1
         of = manual["failed"]
-        return missing_round(s, k, of if isinstance(of, list) else None, again=True, rounds=of.get("rounds") if isinstance(of, dict) else None)
+        return missing_round(s, k, of if isinstance(of, list) else None, again=True, rounds=of.get("rounds") if isinstance(of, dict) else None, table=of.get("table") if isinstance(of, dict) else None)
     if manual and manual.get("samples"):           # MC: more samples for the leaders (or the sets given)
         k = max((r.round for r in s.history), default=0) + 1
         given = manual.get("samples") if isinstance(manual.get("samples"), list) else None

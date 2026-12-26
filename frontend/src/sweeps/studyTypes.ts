@@ -358,12 +358,15 @@ export interface NeverSent { code: "never_sent"; values: Record<string, (number 
 export interface Completing { kind: "never_sent"; n: number; runs: number; ticked: boolean; round: number; values: Record<string, (number | string)[]>; left: number; numbers: number[] }
 /** V2, V5: at - every run at one value failed and no other did; outside - one reason on different values; twice - failed for the
  *  same reason again; offer - how many *Run them again* sends */
+/** A run with no result, by its newest send (svcore/whole.no_result). */
+export type NoResult = Pick<RoundRun, "why" | "reason"> & { round: number; run_index: number; table: string; values: Record<string, unknown> };
 export interface FailedRound { round: number; n: number; sent: number; reason: string; reasons: { reason: string; n: number }[];
+  /** each reason with how many it is true of; one: they all said the same, word for word */ said?: Concluded[]; one?: boolean;
   at: { column: string; value: number | string; n: number; reason: string;
     fix: { code: "leave_out"; args: { column: string; value: number | string }; edits: Record<string, unknown>[]; gone_on_without: number } | null } | null;
   /** every run at these values failed, and none elsewhere; again: they would fail again the same way */
   at_values?: { column: string; values: (number | string)[]; n: number } | null; again?: Concluded | null;
-  outside: boolean; twice: { n: number; reason: string; combinations: Values[] } | null; offer: number;
+  outside: boolean; twice: { n: number; reason: string; /** all of them the same words */ one?: boolean; combinations: Values[] } | null; offer: number;
   /** no result file was found: where it was looked for, and where the program wrote files all the same (launcher.written_elsewhere) */
   looked?: string | null; elsewhere?: Elsewhere | null }
 export interface Elsewhere { folder: string; /** as the study says a folder */ dir: string; n: number; file: string }

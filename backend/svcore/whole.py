@@ -13,6 +13,7 @@ import json
 import os
 import re
 import time
+from dataclasses import replace
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
@@ -165,6 +166,52 @@ def _alike(x: Dict[str, Any]) -> str:
     return f"{why.get('code')}|{night.alike(_reason(x))}"
 
 
+KINDS = ("no_file", "bad_file", "time_limit", "marker", "not_back", "not_started", "stopped", "far", "unmatched")
+SHOWN_REASONS = 3
+
+
+def reasons_of(runs: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Why these runs (of a round's status) have no result, the most first: [{code, n, reason, same}] - a program's own words are one reason when they differ
+    only in their numbers (`same` false: `reason` is one of them, an example)."""
+    by: Dict[str, List[Dict[str, Any]]] = {}
+    for x in runs:
+        code = str((x.get("why") or {}).get("code") or "not_back")
+        by.setdefault(code if code in KINDS else _alike(x), []).append(x)
+    out = [{"code": str((g[0].get("why") or {}).get("code") or "not_back"), "n": len(g), "reason": str((g[0].get("why") or {}).get("said") or "").strip(),
+            "same": len({_reason(x) for x in g}) == 1} for g in by.values()]
+    return sorted(out, key=lambda g: -g["n"])
+
+
+def reasons_said(groups: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """THE sentence of why runs have no result: each reason with how many it is true of - never one after a total."""
+    from svcore.sweep.conclude import said as sentence
+    out = []
+    for g in groups[:SHOWN_REASONS]:
+        code = g["code"] if g["code"] in KINDS else "exit" if not g["reason"] else "exit_said" if g["same"] else "exit_like"
+        out.append(sentence(f"r_{code}", n=g["n"], **({"reason": str(g["reason"]).strip().rstrip(".")} if code in ("exit_said", "exit_like") else {})))
+    more = sum(g["n"] for g in groups[SHOWN_REASONS:])
+    return out + ([sentence("r_more", n=more)] if more else [])
+
+
+def why_missing(s: studies.Study, runs: Sequence[Any]) -> List[Dict[str, Any]]:
+    """For counted.missing's runs: {round, run_index, table, values, why} of each, as the status of its round has it."""
+    want: Dict[int, set] = {}
+    for x in runs:
+        want.setdefault(x.round, set()).add(x.run_id)
+    out: List[Dict[str, Any]] = []
+    for k, ids in sorted(want.items()):
+        r = next((r for r in s.history if r.round == k), None)
+        if r is None:
+            continue
+        try:
+            st = {y["run_id"]: y for y in L.status(s, k, collect=False, save=False)["runs"]}
+        except (L.LauncherError, OSError, ValueError):
+            st = {}
+        out += [{"round": k, "run_index": studies.run_index(p), "table": p.table, "values": p.values, **{a: b for a, b in (st.get(p.run_id) or {}).items() if a in ("why", "reason", "state", "live")}}
+                for p in r.proposals if p.run_id in ids]
+    return out
+
+
 def _stamp(s: studies.Study) -> Dict[str, Any]:
     """Which program and command a run failed with: another one now, and what failed twice is offered again."""
     ran = L.program_identity(s) or {}
@@ -183,12 +230,12 @@ def remember(s: studies.Study, r: studies.Round, st: Dict[str, Any], to: Optiona
             p.extra["failed_before"] = {"why": said, **stamp}
 
 
-def lost_runs(s: studies.Study, rounds: Sequence[int]) -> List[Tuple[str, Dict[str, Any]]]:
+def lost_runs(s: studies.Study, rounds: Sequence[int], table: Optional[str] = None) -> List[Tuple[str, Dict[str, Any]]]:
     """(table, the run's values) of every run of these rounds that has no result, nor had in another round - each combination once: what
-    *Run the N again* and *Run the N that are missing* send, and the N they say."""
+    *Run the N again* and *Run the N that are missing* send, and the N they say. table: of this one (a screen of one table counts its own)."""
     from svcore import scenarios
     mine = {studies.same_run(p) for r in s.history if r.round in rounds for p in r.proposals}
-    return [(t, v) for t, v in scenarios.failed_runs(s) if studies.same_run(studies.Proposal(table=t, values=v)) in mine]
+    return [(t, v) for t, v in scenarios.failed_runs(s) if (table is None or t == table) and studies.same_run(studies.Proposal(table=t, values=v)) in mine]
 
 
 def offered_again(s: studies.Study, r: studies.Round, twice: Sequence[studies.Proposal]) -> List[Tuple[str, Dict[str, Any]]]:
@@ -239,7 +286,9 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
         at["reason"] = reason
     tied = {"column": at["column"], "values": [at["value"]], "n": at["n"]} if at is not None else _at_values(s, lost, good, reason)
     vary = {c for p in lost for c, v in p.values.items() if not _same(v, lost[0].values.get(c))}
-    out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": reason,
+    why = reasons_of(bad)
+    out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": reason, "said": reasons_said(why),
+                           "one": len(why) == 1 and why[0]["same"] and why[0]["code"] == "exit",        # all said the same, word for word: it may stand after the total
                            "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
                            "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason) and _elsewhere(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
     # no file of theirs was found: where it was looked for, and where the program did write (it is never said to have written none while they are there)
@@ -257,7 +306,7 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
         from svcore.sweep.conclude import said as sentence
         out["again"] = sentence("fail_again", column=tied["column"], among=tied["values"])
     if again:
-        out["twice"] = {"n": len(again), "reason": _reason(again[0]), "combinations": [_common(s, of[x["run_id"]]) for x in again[:50]]}
+        out["twice"] = {"n": len(again), "reason": _reason(again[0]), "one": len({_reason(x) for x in again}) == 1, "combinations": [_common(s, of[x["run_id"]]) for x in again[:50]]}
     return out
 
 
@@ -404,3 +453,46 @@ def failed_said(f: Dict[str, Any]) -> List[str]:
     return out
 
 
+
+
+def no_result(s: studies.Study, table: Optional[str] = None, rounds: Optional[Sequence[int]] = None) -> List[Dict[str, Any]]:
+    """What *Why?* lists: the runs with no result (of this table; of these rounds), each once, by its newest send, with its reason - as many as the sentence it
+    stands beside counts. A round taken out of the calculation has its own: every run of it that gave none."""
+    from svcore import counted
+    from svcore.sweeps_common import StudyError, load_tables
+    off = studies.round_choice(s, "not_counted") | studies.round_choice(s, "left_out")
+    of = replace(s, tables=[x for x in s.tables if table is None or x.id == table])
+    if rounds is not None and set(rounds) <= off:
+        return why_missing(s, [counted.Run(r.round, p.run_id, p.state) for r in s.history if r.round in rounds for p in r.proposals
+                               if p.state not in ("done", "partly done") and (table is None or p.table == table)])
+    try:
+        tds = load_tables(of)
+    except StudyError:                                # (nothing came back at all: no table yet)
+        last: Dict[Any, counted.Run] = {}
+        for r in s.history:
+            if r.round not in off and not L.only_written(s, r):
+                last.update({studies.same_run(p): counted.Run(r.round, p.run_id, p.state) for p in r.proposals if table is None or p.table == table})
+        runs = [x for x in last.values() if x.state != "done"]
+    else:
+        runs = [x for td in tds if td.raw is not None and td.rows is not None and td.counting is not None for _, x in counted.missing(td.raw, td.counting, td.rows, every=True)]
+    return why_missing(s, [x for x in runs if rounds is None or x.round in rounds])
+
+
+def other_tables(s: studies.Study, t: studies.TableSpec) -> List[Dict[str, Any]]:
+    """Each other table of the study: its own best and how many of its runs came back - a page about one of them says that they are there."""
+    from svcore.sweep.conclude import said as sentence
+    from svcore.sweep.headline import _set
+    from svcore.sweeps_common import StudyError, rank
+    out = []
+    for x in s.tables:
+        if x.id == t.id:
+            continue
+        name = str(x.name or x.id)
+        try:
+            r = rank(replace(s, tables=[x]))
+        except (StudyError, ValueError, OSError):
+            continue
+        on, top = r.get("computed_on") or {}, next((y for y in r["rows"] if y["feasible"] and y["score"] is not None), None)
+        k = {"name": name, "k": on.get("back", 0), "of": on.get("sent", 0)}
+        out.append(sentence("h_table_best", goal=x.objective.expr, then=top["score"], set=_set(top["values"]), **k) if top is not None and x.objective.expr.strip() else sentence("h_table_none", **k))
+    return out

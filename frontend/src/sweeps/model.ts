@@ -490,6 +490,8 @@ export interface ConclusionHead {
 }
 /** Rules T - T3: the whole conclusion (backend/svcore/sweep/conclusion.py), POST /api/sweep/conclusion. */
 export interface Conclusion {
+  /** the counts the headline is made of: every line and button beside it takes them from here (table: of this table of several) */
+  counted?: { sent: number | null; back: number | null; have: number | null; table: string | null; missing: import("./stripApi").StripWarning | null } | null;
   state: "ok" | "luck" | "none_holds" | "missing" | "incomplete" | "by_scenario" | "no_goal";
   /** W9: what the screen opens with - decided by the server once (svcore/sweep/headline.py) */
   head: ConclusionHead | null;

@@ -82,6 +82,7 @@ export const he: typeof en = {
   rvBestEachOf: "הטוב ביותר לכל {h}, {list} יחד", rvNoOneBest: "אין אחד שטוב לכולם",
   rvTickedWhere: "מסומן ({n}): הוא מחכה ברשימת כל הצירופים, להרצה חוזרת או לייצוא.", rvTickedShow: "להציג את הרשימה",
   rvWho_chosen: "נבחר", rvWho_best: "הטוב ביותר", rvWhoSoFar: "הטוב ביותר עד כה", rvWho_solid: "היציב", rvWho_third: "השלישי", rvWho_second: "השני", rvAssumedAt: "ההנחה", rvByTableTogether: "כל טבלה בכל {h}, {list} יחד", rvByTable: "כל טבלה בכל {h}", rvByTableBest: "הטוב ביותר {v}", rvByTableOf: "{k} מתוך {n} ({p}%)", rvByTableAll: "{n} צירופים",
+  bpTables: "הטבלאות של המחקר",
   bpMind: "כדאי לדעת", bpHowAsk: "עם איך זה נעשה", bpNoChange: "שום דבר שנוסה לא משנה את ההחלטה.",
   // a table of recordings says recordings (RECORDING_WORDS)
   rcAllIn: "{n} הקלטות",

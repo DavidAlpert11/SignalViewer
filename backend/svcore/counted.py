@@ -111,6 +111,7 @@ class Run:
     key: Any = None                                     # which run it is, in whatever round: one combination in one scenario (and seed)
     sent: bool = True                                   # False: of a round nobody sent, and nothing of it came
     ran: bool = True                                    # its program was started and ended by itself
+    table: str = ""
 
 
 @dataclass
@@ -137,6 +138,7 @@ class Counting:
     asked: List[Dict[str, Any]] = field(default_factory=list)              # rule V: the scenario combinations asked of every set now
     found: bool = False                                 # W10: read from a study's own file; else the table's columns are all there is
     newest: bool = True                                 # a set run again counts by its newest round (a table alone with no run_id: every row does)
+    name: str = ""                                      # the table's, when the study has several: its counts are of it alone
     version: str = ""                                   # what this was read from (an answer's key)
 
     @property
@@ -172,12 +174,12 @@ def of_study(s: studies.Study, t: studies.TableSpec, own_names: bool = False) ->
                 sent[name(c)] = None
             of = p if all(c in p.values for c in fill) else studies.Proposal(run_id=p.run_id, table=p.table, values={**fill, **p.values})
             st = p.state if p.state in ("done", "failed") else "done" if p.state == "partly done" else "not_run" if over else "waiting"
-            runs.append(Run(r.round, p.run_id, st, studies.same_run(of), not (p.state == "pending" and own_way), p.run_id in ran))
+            runs.append(Run(r.round, p.run_id, st, studies.same_run(of), not (p.state == "pending" and own_way), p.run_id in ran, t.id))
     mc = montecarlo.settings(s)
     start = s.start_plan()
     declared = [c for v in (start.scenarios if start else {}).values() for c in v]
     return Counting(
-        found=True, sent=list(sent), per_run=mc.per_run if mc is not None else None, not_counted=round_choice(s, "not_counted"),
+        found=True, name=str(t.name or t.id) if len(s.tables) > 1 else "", sent=list(sent), per_run=mc.per_run if mc is not None else None, not_counted=round_choice(s, "not_counted"),
         left_out=round_choice(s, "left_out"), gone_on_without=round_choice(s, "gone_on_without"), written=only,
         runs=runs if s.history else None, fill={name(c): v for c, v in table_fill(t).items()},
         only={name(c): v for c, v in table_only(t).items()}, twins=dict(t.rename) if own_names else {},
@@ -595,19 +597,32 @@ def run_counts(raw: pd.DataFrame, c: Counting) -> Dict[int, Dict[str, int]]:
     return out
 
 
-def last_states(raw: pd.DataFrame, c: Counting, rows: Rows, among: Iterable[int]) -> Dict[Any, Tuple[str, int]]:
-    """{run: (what became of it, the round that says so)} over these rounds. THE meaning of "N of M runs": a run is one combination in one scenario (and
+def last_states(raw: pd.DataFrame, c: Counting, rows: Rows, among: Iterable[int]) -> Dict[Any, Tuple[str, Run]]:
+    """{run: (what became of it, the send that says so)} over these rounds. THE meaning of "N of M runs": a run is one combination in one scenario (and
     seed); sent again it is the same run - it came back when any of its sends did, else it is as its newest send left it."""
     of = set(among)
-    out: Dict[Any, Tuple[str, int]] = {}
+    out: Dict[Any, Tuple[str, Run]] = {}
     for x, word in run_states(raw, c):
         if x.round not in of or not x.sent:
             continue
         key = x.key if x.key is not None else rows.keys.get((x.round, x.run_id), (x.round, x.run_id))
         had = out.get(key)
-        if had is None or (word == "back", x.round) >= (had[0] == "back", had[1]):
-            out[key] = (word, x.round)
+        if had is None or (word == "back", x.round) >= (had[0] == "back", had[1].round):
+            out[key] = (word, x)
     return out
+
+
+def rounds_counted(per: Dict[int, Dict[str, int]], c: Counting) -> Dict[int, Dict[str, int]]:
+    """The rounds the counts are over: sent, and not taken out."""
+    return {k: n for k, n in sorted(per.items()) if k not in c.skipped and not n.get("written")}
+
+
+def missing(raw: pd.DataFrame, c: Counting, rows: Rows, every: bool = False) -> List[Tuple[str, Run]]:
+    """The runs of one table that did not come back - each by its newest send, with what became of it: what "N of M runs did not come back" counts, *Why?*
+    lists and *Run the N that are missing* sends. Not of a round gone on without, nor of one that matched nothing (said by itself) - every: of those too."""
+    on = rounds_counted(run_counts(raw, c), c)
+    apart = set() if every else {k for k, n in on.items() if n["unmatched"] and not n["back"]} | c.gone_on_without
+    return [(w, x) for w, x in last_states(raw, c, rows, on).values() if w in ("failed", "not_run", "unmatched") and x.round not in apart]
 
 
 CUTS = ("older", "double", "again", "excluded", "where", "values", "only", "other")
@@ -693,7 +708,7 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         for k, which in rows.lost.items():
             lost_of.setdefault(k, set()).update((i, x) for x in which)
     skip = c0.skipped
-    on = {k: n for k, n in sorted(per.items()) if k not in skip and not n.get("written")}
+    on = rounds_counted(per, c0)
     only = {k: n["written"] for k, n in sorted(per.items()) if k not in skip and n.get("written")}
     # every count over the rounds is of runs, a run sent again being one (last_states)
     last = [x for i, part in enumerate(tables) for x in last_states(part.raw, part.counting, part.rows, on).values()]
@@ -709,13 +724,13 @@ def computed_on(tables: Sequence[Part], goal: str, limits: Sequence[str]) -> Dic
         **({"written": {"rounds": list(only), "runs": sum(only.values())}} if only else {}),
         **_ready_said(tables), "repeated_differently": differently,
         "repeated": examples[:SHOWN],
-        "goal": goal, "limits": list(limits)}
+        "goal": goal, "limits": list(limits), **({"table": c0.name} if len(tables) == 1 and c0.name else {})}
     warn: List[Dict[str, Any]] = [{"code": r.changed["code"], "table": r.id, "name": r.name, "path": r.path, "text": r.changed["text"]}
                                   for part in tables for r in part.counting.ready if r.changed]
     lost = [k for k, n in on.items() if n["unmatched"] and not n["back"]]
     warn += [{"code": "round_not_matched", "round": k, "sent": on[k]["sent"]} for k in lost if k not in c0.gone_on_without]
     # did not come back, and nobody went on without it
-    short = [(w, k) for w, k in last if w in ("failed", "not_run", "unmatched") and k not in lost and k not in c0.gone_on_without]
+    short = [(w, x.round) for w, x in last if w in ("failed", "not_run", "unmatched") and x.round not in lost and x.round not in c0.gone_on_without]
     if short:
         of = sorted({k for _, k in short})
         warn.append({"code": "runs_missing", "rounds": of, "of": out["sent"], "sent": out["sent"], "back": out["sent"] - len(short),
@@ -826,7 +841,7 @@ def said(answer: Dict[str, Any]) -> List[str]:
     more = ([rounds(on["not_counted"])] if on.get("not_counted") else []) + away
     n, of = len(on["rounds"]), len(on["rounds"]) + len(on["not_counted"])
     which = f"{n} of {of} rounds ({rounds_reader.said(on['rounds'])})" if of > MANY and n else rounds(on["rounds"])         # M7
-    out = [f"Computed on {' and '.join([which] * bool(on['rounds']) + names)}: {on['back']} of {on['sent']} runs came back"
+    out = [f"{on['table'] + ': c' if on.get('table') else 'C'}omputed on {' and '.join([which] * bool(on['rounds']) + names)}: {on['back']} of {on['sent']} runs came back"
            + (f" ({', '.join(lost)})" if lost else "") + "."
            + (f" Round {rounds_reader.said(on['written']['rounds'])} is written, not sent (runs: {on['written']['runs']})." if on.get("written") else "")
            + (f" Not counted: {', '.join(more)}." if more else "")

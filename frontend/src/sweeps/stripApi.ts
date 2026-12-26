@@ -36,6 +36,7 @@ export interface Cut { code: "older" | "double" | "again" | "excluded" | "where"
 export interface SaidTable { id: string; name: string; rows: number; no_result?: number; why?: string; missing?: string[] }
 export interface Doubles { both: number; same: number; other: number; repeats: number; inside?: { name: string; rows: number }[]; keep: string | string[]; choices: string[]; said: Said[] }
 export interface ComputedOn {
+  /** one table of a study of several: every count is of it alone */ table?: string;
   rounds: number[]; not_counted: number[]; cut: Cut[]; runs: number; fixed?: number;
   sent?: number; /** of all that were sent: their result is there (also from another round), gone on without the others or not */ have?: number; back?: number; failed?: number; not_run?: number; unmatched?: number; waiting?: number; /** its files are there, nobody sent it */ written?: { rounds: number[]; runs: number };
   per_round?: { round: number; sent: number; back: number; failed: number; not_run: number; unmatched: number; waiting: number; /** its files are there, nobody sent it */ written?: number; counted: boolean }[];

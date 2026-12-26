@@ -377,13 +377,13 @@ def check(c, r):
             full = {s for s in r.at if all(w in r.back[s] for w in rest)}
             fit = {s for s in full if all(r.meets(r.back[s][w]) for w in rest)}
             assert (not fit and len(full) == a["k"] == len(r.at)) if code == "h_without_none" else near(a["then"], r.best(fit, rest)) and near(r.worst(_parse(a["set"]), rest), a["then"])
-        elif code.startswith("h_reason"):
-            assert r.lost
-        elif code in ("h_all_at", "h_some_at"):          # every run at these values failed, and none at another
+        elif code == "h_why":                            # each reason with how many it is true of: together, all that did not come back
+            assert sum(x["args"]["n"] for x in a["items"]) == r.lost
+        elif code in ("h_all_at", "h_all_at_why"):          # every run at these values failed, and none at another
             at = [(s, w, v is None) for s, x_ in r.at.items() for w, v in x_.items()]
             on = [(w if a["column"] == "wind" else s[names.index(a["column"])], bad) for s, w, bad in at]
             vals = [_n(v) for v in a["among"]]
-            assert all(bad for v, bad in on if v in vals) and (code != "h_all_at" or not any(bad for v, bad in on if v not in vals)) and (a["k"] == sum(v in vals for v, _ in on) if code == "h_all_at" and "k" in a and a["k"] > 1 else a.get("k", 1) <= sum(v in vals for v, _ in on))
+            assert all(bad for v, bad in on if v in vals) and (not any(bad for v, bad in on if v not in vals)) and (a["k"] == sum(v in vals for v, _ in on) if code == "h_all_at" and "k" in a and a["k"] > 1 else a.get("k", 1) <= sum(v in vals for v, _ in on))
         elif code == "h_again":
             assert r.lost
         elif code.startswith(("h_each", "h_range")):
