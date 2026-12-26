@@ -5,6 +5,7 @@ import { ltr, useT, type TKey } from "../i18n";
 import { iconSvg, OBJECT_KINDS } from "./mapIcons";
 import { recordingOf, guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
 import { useEscape } from "./Overlays";
+import { isCoarse, stepWords } from "./globe3dParts";
 import SignalField from "./SignalField";
 import { VehicleModelFields } from "./ModelFields";
 import { candidateWithQuat } from "../quatDefs";
@@ -251,6 +252,18 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
   });
   // 26.A5: what "Automatic" takes the angles to be, and why - shown in the choice, so it can be checked
   const [guess, setGuess] = useState<{ unit: "deg" | "rad"; why: string } | null>(null);
+  // heights counted from the ground (or from where it began) need the ground's own height: said where that is known only coarsely
+  const onGround = !!o.alt && (o.altRef === "agl" || o.altRef === "home"), [groundAt, setGroundAt] = useState<{ of: string; step: number | null } | null>(null);
+  const place = `${o.lat}|${o.lon}`;
+  useEffect(() => {
+    if (!onGround) return;
+    const [lat, lon] = place.split("|");
+    if (!lat || !lon) return;
+    let live = true;
+    void api.objectTrack({ lat, lon }).then((r) => { if (live) setGroundAt({ of: place, step: r.groundStep }); }).catch(() => { /* a signal that is no position yet */ });
+    return () => { live = false; };
+  }, [onGround, place]);
+  const groundStep = onGround && groundAt?.of === place && isCoarse(groundAt.step) ? groundAt.step : null;
   useEffect(() => {
     if (!o.yaw && !o.pitch && !o.roll) { setGuess(null); return; }
     let gone = false;
@@ -505,6 +518,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
               <select value={o.altRef ?? "msl"} onChange={(e) => setO({ ...o, altRef: e.target.value as MapObject["altRef"] })}>
                 <option value="msl">{t("objAltMsl")}</option><option value="home">{t("objAltHome")}</option><option value="agl">{t("objAltAgl")}</option>
               </select></label>}
+            {groundStep !== null && <p className="hint obj-alt-coarse" role="note">{t("objAltCoarse", { d: stepWords(groundStep) })}</p>}
             <label className="check"><input type="checkbox" checked={o.trail !== false} onChange={(e) => setO({ ...o, trail: e.target.checked })} />{t("objTrail")}</label>
             {keepRun && <label className="check" title={t("objKeepInFileHint")}><input type="checkbox" data-testid="obj-keep-file" checked={keepInFile}
               onChange={(e) => setKeepInFile(e.target.checked)} />{t("objKeepInFile")}</label>}

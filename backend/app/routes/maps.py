@@ -88,7 +88,7 @@ async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0, hd: int = 
     landscape lit from the east."""
     from fastapi.responses import Response
 
-    from app.tiles import tile
+    from app.tiles import drawing, tile
     if src == "photo":                                    # a real photo already on this computer (app/photo.py): soft edges, never fetched
         from app import photo
         got = await asyncio.to_thread(photo.png, z, x, y, bool(dark))
@@ -100,7 +100,10 @@ async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0, hd: int = 
             return Response(status_code=404)
         media = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         return Response(content=data, media_type=media, headers={"Cache-Control": "no-store"})
-    r = await asyncio.to_thread(tile, src, z, x, y, False, 512 if hd else 256, sun == "e")
+    if src.startswith("offline_"):
+        r = await asyncio.get_running_loop().run_in_executor(drawing, tile, src, z, x, y, False, 512 if hd else 256, sun == "e")
+    else:
+        r = await asyncio.to_thread(tile, src, z, x, y)
     if r is None:
         from app.tiles import addressable
         return Response(status_code=204 if addressable(src, z, x, y) else 404)

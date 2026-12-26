@@ -18,7 +18,7 @@ import { sunInEast, sunMoment } from "../sun";
 import { horizonOf, withSky } from "../sky";
 import { useMapPhoto } from "../mapPhoto";
 import { isPhotoBase, useMapBase, isOwnBase, tileSrc } from "../mapBase";
-import { globeImage, mapSeen, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget, mapTool } from "../globeBridge";
+import { globeImage, globeShot, mapSeen, mapCameraNow, mapFly, mapLook, mapObjectAt, type FlyTarget, mapTool } from "../globeBridge";
 import { nearestPlace, placeIconSvg, placesBounds, shownPlaces } from "../places";
 import { fmtCoord, fmtHud } from "../mapDefaults";
 import { fmtNum, useT } from "../i18n";
@@ -47,7 +47,7 @@ import { poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
 import { camHintSeen } from "../hints";
 import { gridProvider, stepOf } from "./mapGrid";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
-import { bodyTint, cesiumLoaded, fitRange, FLY_MS, heightAt, isCoarse, loadCesium, LOWEST_GROUND, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, stepWords, terrainAt, TERRAIN_SIZE, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { bodyTint, cesiumLoaded, fitRange, FLY_MS, HALO, heightAt, isCoarse, loadCesium, LOWEST_GROUND, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, stepWords, terrainAt, TERRAIN_SIZE, trackMaterial, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -86,7 +86,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const layerDown = useLayerDown(base, !isOwnBase(base));
   const ownBorders = !plain && (borders && (isOwnBase(base) || isPhotoBase(base))) || layerDown;
   const onPhoto = isPhotoBase(base) && !layerDown;
-  const bordersInMap = ownBorders && !onPhoto;              // drawn into the offline map's tiles (globeBorders.ts)
+  const landLines = useApp((s) => s.geoLandLines);
+  const bordersInMap = ownBorders && !onPhoto && (base !== "land" || landLines);              // drawn into the offline map's tiles (globeBorders.ts)
   const [countries, setCountries] = useState<Country[] | null>(null);
   const [mapPlaces, setMapPlaces] = useState<Place[] | null>(null);
   useEffect(() => {
@@ -396,7 +397,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(tileSrc(base, dark))}/{z}/{x}/{y}`,
         maximumLevel: layerMaxZoom(base), tilingScheme: merc, ...(isMyMap(base) ? { credit: myMapAttribution(base) } : {}) }));
     // a real photo of this place that is on this computer already lies over the drawn ground, by itself (app/photo.py)
-    if (photo && isOwnBase(base)) add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/photo/{z}/{x}/{y}?dark=${dark ? 1 : 0}`,
+    if (photo && base === "land") add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/photo/{z}/{x}/{y}?dark=${dark ? 1 : 0}`,
       minimumLevel: 0, maximumLevel: 19, tilingScheme: merc, credit: photo.startsWith("my:") ? myMapAttribution(photo) : "Tiles © Esri — Esri, Maxar, Earthstar Geographics, GIS User Community" }));
     // while the first tiles come, the globe enlarges the whole world's: one pixel of a road or a border filled the screen in
     // orange or lilac. The map is shown once they are here (or when none came for 20 s; on a slow computer they come for longer - never past a minute)
@@ -699,11 +700,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             url: own?.url ?? `/models/${shownKind(o, useApp.getState().runs)}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * MODEL_PX), maximumScale: 50000,
             forwardAxis: cz.Axis.X,
             shadows: cz.ShadowMode.ENABLED,                 // P9
-            // N5: an attitude not its own (from motion, borrowed) - see-through, with an outline in its colour
+            // N5: an attitude not its own (from motion, borrowed) - see-through
             // (a car or a ship goes where it points: its course is its heading, nothing to doubt)
             ...(derivedAttitude(o, allObjs) && !["vehicle", "ship"].includes(shownKind(o, useApp.getState().runs))
-              ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.5), colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75, silhouetteColor: cz.Color.fromCssColorString(o.color), silhouetteSize: 2 }
-              : { customShader: bodyTint(cz, o.color) }),
+              ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.5), colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75, silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }
+              : { customShader: bodyTint(cz, o.color),
+                // a light edge, as the track's; not on a solution that flies inside the truth: two edges there were one white blot
+                ...(o.track === "dash" ? {} : { silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }) }),
           });
           if (!alive || w.isDestroyed()) return;
           m.show = false;
@@ -750,18 +753,17 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         for (const r of colorRuns(at, 0, at.length)) if (r.b - r.a > 0) {
           const c = cz.Color.fromCssColorString(r.color), seg = pos.slice(r.a, Math.min(pos.length, r.b + 1));
           d.runs.push({ a: r.a, b: Math.min(pos.length, r.b + 1),
-            faint: S.lines.add({ positions: seg, width: tw + 0.5, show: false, material: cz.Material.fromType("Color", { color: c.withAlpha(0.3) }) }),
-            line: S.parts.add({ positions: seg, width: tw + 0.5, material: cz.Material.fromType("Color", { color: c }) }) });
+            faint: S.lines.add({ positions: seg, width: tw + 0.5 + 2 * HALO, show: false, material: trackMaterial(cz, c.withAlpha(0.3), tw + 0.5) }),
+            line: S.parts.add({ positions: seg, width: tw + 0.5 + 2 * HALO, material: trackMaterial(cz, c, tw + 0.5) }) });
         }
       } else if (o.trail !== false && pos.length > 1) {
         // N5: a navigation solution dashed, a receiver as points (short dashes: one per fix at most zooms)
-        const mat = () => (o.track === "dash" ? cz.Material.fromType("PolylineDash", { color: col, dashLength: 18 })
-          : o.track === "points" ? cz.Material.fromType("PolylineDash", { color: col, dashLength: 8, dashPattern: 0x000f })
-          : cz.Material.fromType("Color", { color: col }));
         const wd = o.track === "points" ? tw * 1.6 : tw;
+        const solid = objects.some((x) => x !== o && !x.aim && !x.track && x.trail !== false && tracks[x.id]);
+        const mat = () => trackMaterial(cz, col, wd, o.track === "dash" ? [10, 18] : o.track === "points" ? [4, 10] : undefined, solid);
         d.fullMat = mat();
-        d.full = S.lines.add({ positions: pos, width: wd, material: d.fullMat });
-        d.part = S.parts.add({ positions: pos, width: wd, material: mat(), show: false });
+        d.full = S.lines.add({ positions: pos, width: wd + 2 * HALO, material: d.fullMat });
+        d.part = S.parts.add({ positions: pos, width: wd + 2 * HALO, material: mat(), show: false });
       }
       if (!lightMode && S.recent && S.drops && S.discs && pos.length > 1) {
         // P9: the last 10 s brighter and wider over the whole track (a glow that fades to its sides), the drop
@@ -777,8 +779,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           outlineWidth: 4, style: cz.LabelStyle.FILL_AND_OUTLINE, horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY });
       if (o.aim === "waypoint" || o.aim === "target") {      // N10: the points it held, numbered in their order (a path with hundreds is no list)
         const held = pos.filter((p, i) => !i || !cz.Cartesian3.equalsEpsilon(p, pos[i - 1], 0, 0.01));
-        if (held.length > 1 && held.length <= 60) held.forEach((p, i) => S.labels!.add({ position: p, text: String(i + 1), font: `600 11px ${getComputedStyle(document.body).fontFamily}`,
-          fillColor: cz.Color.WHITE, showBackground: true, backgroundColor: col.withAlpha(0.75), backgroundPadding: new cz.Cartesian2(4, 2),
+        if (held.length > 1 && held.length <= 60) held.forEach((p, i) => S.labels!.add({ position: p, text: String(i + 1), font: `600 12px ${getComputedStyle(document.body).fontFamily}`,
+          fillColor: cz.Color.WHITE, showBackground: true, backgroundColor: col.withAlpha(0.95), backgroundPadding: new cz.Cartesian2(4, 2),
           pixelOffset: new cz.Cartesian2(0, 16), horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY }));
       }
       // by its shape, as in the report (mapimage.AIM_MARK): a ring is what is chosen, nothing else
@@ -1124,7 +1126,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     return () => window.removeEventListener("keydown", k);
   }, [measuring]);
 
-  /* the view as a PNG (drawn here and read back at once - the drawing buffer is not kept) */
+  /* the view as a picture (drawn here and read back at once - the drawing buffer is not kept) */
+  const shot = () => {
+    const w = widgetRef.current;
+    if (!w || w.isDestroyed()) return null;
+    w.scene.requestRender();
+    w.render();
+    return withSky(w.scene.canvas, horizonOf(w.camera, w.scene.canvas.clientHeight), theme === "dark", drawnGround ? t("drawnGround") : "");
+  };
   // scale 2: drawn at twice the pixels for a report, then back to the screen's
   const saveImage = async (scale = 1) => {
     const w = widgetRef.current;
@@ -1133,9 +1142,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     if (!path) return;
     const was = w.resolutionScale;
     if (scale > 1) { w.resolutionScale = was * scale; w.resize(); }
-    w.scene.requestRender();
-    w.render();
-    const url = withSky(w.scene.canvas, horizonOf(w.camera, w.scene.canvas.clientHeight), theme === "dark", drawnGround ? t("drawnGround") : "").toDataURL("image/png");
+    const url = shot()!.toDataURL("image/png");
     if (scale > 1) { w.resolutionScale = was; w.resize(); w.scene.requestRender(); }
     try {
       const r = await api.saveImage(path, url);
@@ -1145,7 +1152,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   // 26.U3: the picture and removing the view are in the plot's ⋯ menu (PlotView), not two more buttons here
   useEffect(() => {
     globeImage.set(plot.id, (scale) => { void saveImage(scale); });
-    return () => { globeImage.delete(plot.id); };
+    globeShot.set(plot.id, shot);
+    return () => { globeImage.delete(plot.id); globeShot.delete(plot.id); };
   });
 
   /* P9: the error, drawn - when the relation box is shown and its pair is one vehicle (median distance under

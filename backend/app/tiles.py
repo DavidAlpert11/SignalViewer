@@ -26,6 +26,7 @@ import os
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Optional
 
 from app.prefs import APP_DIR
@@ -166,7 +167,9 @@ def addressable(src: str, z: int, x: int, y: int) -> bool:
 DRAWN_MAX = 300_000_000                 # bytes on the disk of the tiles drawn here: past it the ones drawn longest ago go
 _drawn = {"n": 0}
 # drawing is this computer's own work: never on all its cores at once, so the app still answers while a map fills
-_pens = threading.BoundedSemaphore(max(1, (os.cpu_count() or 2) - 1))
+PENS = max(1, min(4, (os.cpu_count() or 2) // 2))              # (150 MB each while it draws; the browser needs the other cores)
+_pens = threading.BoundedSemaphore(PENS)
+drawing = ThreadPoolExecutor(PENS, thread_name_prefix="tile")     # the app's own: dozens of tiles waiting in the common pool left no thread for anything else
 
 
 def _tidy_drawn() -> None:

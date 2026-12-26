@@ -63,7 +63,7 @@ def test_a_track_that_leaves_the_fine_heights_is_as_coarse_as_its_worst_part():
 def test_the_drawn_ground_says_so_on_the_picture_itself():
     for lang in ("en", "he"):
         page = scene3d.build_html(_sd(HILLS, base="land"), lang=lang, fallback_png=b"x")
-        assert '"drawn":true' in page and {"en": "Illustrated ground: houses, fields and trees are not real", "he": json.dumps("קרקע מאוירת")[1:-1]}[lang] in page
+        assert '"drawn":true' in page and {"en": "Illustrated ground: houses, streets, fields, trees are not real", "he": json.dumps("קרקע מאוירת")[1:-1]}[lang] in page
     svg = scene3d.render(_sd(HILLS, base="land"), "svg").decode()
     assert '"drawn":false' in scene3d.build_html(_sd(HILLS), fallback_png=b"x")
     assert svg.count("<path") > 0 and len(svg) != len(scene3d.render(_sd(HILLS), "svg").decode())
@@ -92,3 +92,15 @@ def test_the_profile_says_the_source_and_the_place_says_its_step():
     c = TestClient(app)
     assert c.get("/api/ground", params={"lat": ALPS[0], "lon": ALPS[1]}).json()["step"] == 3711
     assert c.get("/api/ground", params={"lat": HILLS[0], "lon": HILLS[1]}).json()["step"] == 139
+
+
+def test_an_export_says_what_its_heights_were_added_to():
+    from app.routes.export import acmi_objects
+    from svcore.acmi import write_acmi
+    from svcore.kml import write_kml
+    base = {"name": "A", "kind": "uav", "color": "#1F6FC5", "lat": "r/lat", "lon": "r/lon", "alt": "r/alt"}
+    for ref, at, said in (("agl", ALPS, "terrain known every 3.7 km, approximate"), ("home", ALPS, "its height above where it began"), ("agl", HILLS, "terrain known every 139 m)"), ("msl", ALPS, "")):
+        objs = acmi_objects([{**base, "altRef": ref}], _Store(at))
+        assert said in objs[0]["note"] and bool(objs[0]["note"]) == (ref != "msl")
+        assert ("<description>" in write_kml(objs)) == (ref != "msl") and said in write_kml(objs)
+        assert ("Comments=" in write_acmi(objs, comments=objs[0]["note"])) == (ref != "msl")

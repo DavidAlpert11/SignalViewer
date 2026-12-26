@@ -14,6 +14,10 @@ export const loadCesium = () => (cesiumP ??= (async () => {
   (window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = "/cesium/";
   const m = await import("cesium");
   m.Ion.defaultAccessToken = "";
+  // the browser has six connections to the app: with the ground's tiles on all of them, whatever else was asked waited behind them
+  // (and a closed map leaves these few to finish, not dozens)
+  const at = new URL(window.location.href);
+  m.RequestScheduler.requestsByServer[`${at.hostname}:${at.port || (at.protocol === "https:" ? 443 : 80)}`] = 4;
   cesiumNow = m;
   return m;
 })());
@@ -193,4 +197,37 @@ export function turnParts(cz: C, model: import("cesium").Model, parts: { node: s
     if (!own) { own = cz.Matrix4.clone(node.matrix); ownMatrix.set(node, own); }
     node.matrix = cz.Matrix4.multiplyByMatrix3(own, cz.Matrix3.fromQuaternion(q), new cz.Matrix4());
   }
+}
+
+/** A track's line with a light edge round it - on asphalt, a dark sea or a pale roof it is read the same. `dash`: [drawn, of] pixels - a
+ *  receiver's points, a navigation solution dashed: these lie on one thin light line, with no edge round each (a chain of rings hid the
+ *  vehicle and read as data points). `over`: beside a solid track - no light line, the track under it is seen between the dashes. */
+export const HALO = 1.5;
+const TRACK = "SvTrack", tracked = new WeakSet<object>();
+export function trackMaterial(cz: C, color: import("cesium").Color, width: number, dash?: [number, number], over = false): import("cesium").Material {
+  const uniforms = { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: dash ? 0 : HALO, thin: over ? 0 : 0.9,
+    dash: new cz.Cartesian2(...(dash ?? [1, 0])) };
+  // (one type by name: without one Cesium keeps a new type for every line there ever was)
+  if (tracked.has(cz)) return cz.Material.fromType(TRACK, uniforms);
+  tracked.add(cz);
+  return new cz.Material({ translucent: true, fabric: { type: TRACK, uniforms,
+    source: `
+in float v_polylineAngle;
+in float v_width;
+czm_material czm_getMaterial(czm_materialInput materialInput) {
+  czm_material m = czm_getDefaultMaterial(materialInput);
+  float from = abs(materialInput.st.t - 0.5) * v_width / czm_pixelRatio;      // pixels from the line's middle
+  bool drawn = true;
+  if (dash.y > 0.0) {
+    float c = cos(v_polylineAngle), s = sin(v_polylineAngle);
+    drawn = mod((c * gl_FragCoord.x - s * gl_FragCoord.y) / czm_pixelRatio, dash.y) <= dash.x;
+  }
+  bool body = drawn && from <= core;
+  if (!body && from > (dash.y > 0.0 ? thin : core + edge)) discard;
+  vec4 q = body ? color : vec4(mix(color.rgb, halo.rgb, dash.y > 0.0 ? 1.0 : clamp((from - core) * 2.0, 0.0, 1.0)), halo.a * color.a);
+  m.diffuse = vec3(0.0);
+  m.emission = czm_gammaCorrect(q.rgb);
+  m.alpha = q.a;
+  return m;
+}` } });
 }

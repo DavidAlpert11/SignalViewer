@@ -84,7 +84,8 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         assert after["widgets"] == 0 and after["gl"] == 0, after    # no context left alive once the map is closed
         # ... nor kept, though lost, by a cache or a timer (a grid's index buffers, the 20 s wait for the ground): the last
         # one or two only - Cesium's own scratch objects, the browser
-        end = time.time() + 10
+        # (the landscape's tiles that were on their way are drawn to the end by the server: what waits for them goes with the last)
+        end = time.time() + 90
         while pg.evaluate("window.__svProbe()")["glHeld"] > 2 and time.time() < end:
             pg.wait_for_timeout(500)
             _heap_mb(cdp)

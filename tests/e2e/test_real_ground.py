@@ -82,8 +82,11 @@ def test_a_photo_already_on_this_computer_is_used_by_itself(flown, tmp_path):
     _mbtiles(p, 32.755, 35.255)
     pg.evaluate("(p) => fetch('/api/mymaps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'mbtiles', path: p }) })", p)
     pg.wait_for_timeout(5200)                                                        # (what there is, is read again every few seconds)
-    pg.evaluate("window.__sv.setState({ geoBase: 'auto' })")
-    pg.evaluate("window.__sv.setState({ geoBase: 'land' })")
+    pg.locator(".map-layers-btn").click()
+    pg.locator(".ml-kinds .ml-card[data-base=auto] .ml-pick").click()                 # Map: the drawing, no photo over it, no caption
+    pg.wait_for_function("window.__sv.state().geoBase === 'offline' && !document.querySelector('.ground-note')")
+    pg.locator(".ml-kinds .ml-card[data-base=land] .ml-pick").click()                 # Realistic
+    pg.keyboard.press("Escape")
     pg.wait_for_function(f"{layers} === 2", timeout=20000)
     pg.locator(".g3-cam-above").click()
     pg.wait_for_timeout(1500)
@@ -99,7 +102,7 @@ def test_the_drawn_ground_says_so_on_every_picture_of_it(flown, tmp_path):
     saved one, in Hebrew; not over the drawing."""
     pg = flown
     note = pg.locator(".ground-note")
-    assert note.inner_text() == "Illustrated ground: houses, fields and trees are not real"
+    assert note.inner_text() == "Illustrated ground: houses, streets, fields, trees are not real"
     pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].clean = true; return ws; })")
     assert note.is_visible()
     _pixels(pg)
@@ -151,3 +154,33 @@ def test_over_coarse_heights_no_bare_height_above_the_ground(pg):
     print("the globe's own height there:", own)
     pg.mouse.move(box["x"] + box["width"] * .5, box["y"] + box["height"] * .5)
     pg.wait_for_function("/ground (≈ )?0(\\.0)? m/.test(document.querySelector('.g3-readout')?.innerText || '')", timeout=30000)
+
+
+def test_a_plot_dragged_out_of_the_window_takes_the_maps_picture_with_its_words(flown):
+    """The picture another program gets by a drag was the canvas's own pixels, gone by then: an empty one, and nothing on it said that
+    the houses are drawn."""
+    pg = flown
+    _pixels(pg)
+    html = pg.evaluate("""() => { const el = [...document.querySelectorAll('.plot [draggable=true]')].find((x) => x.textContent.includes('⠿')), d = new DataTransfer();
+      el.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: d })); return d.getData('text/html'); }""")
+    import base64
+    import re
+    im = Image.open(io.BytesIO(base64.b64decode(re.search(r"base64,([^\"]+)", html).group(1)))).convert("L")
+    w, h = im.size
+    row = list(im.crop((int(w * .42), h - 17, int(w * .58), h - 9)).getdata())
+    assert min(row) < 110 and sum(v > 200 for v in row) > 0.5 * len(row)                         # the band and its words
+    assert im.resize((40, 30)).getextrema()[1] - im.resize((40, 30)).getextrema()[0] > 60          # and a map under them
+
+
+def test_heights_above_coarse_ground_say_so_where_they_are_set(pg):
+    with open(os.path.join(pg.env["data"], "f.csv"), "w") as f:
+        f.write("t,A.lat,A.lon,A.alt\n" + "".join(f"{k},{46.6 + k * 5e-5:.6f},{8.0 + k * 5e-5:.6f},{100 + k * .2:.1f}\n" for k in range(200)))
+    open_files(pg, "f.csv")
+    pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs[0].id, ws = structuredClone(s.ws), p = ws.tabs[0].plots[0];
+      Object.assign(p, { mode: '3d', signals: [], objects: [{ id: 'A', name: 'A', kind: 'uav', color: '#1F6FC5', trail: true, lat: r + '/A.lat', lon: r + '/A.lon', alt: r + '/A.alt' }] });
+      window.__sv.setState({ ws, objectDialog: { plotId: p.id, objectId: 'A' } }); })()""")
+    pick = pg.locator("select:has(option[value=agl])")
+    pick.wait_for()
+    assert pg.locator(".obj-alt-coarse").count() == 0
+    pick.select_option("agl")
+    pg.wait_for_function("document.querySelector('.obj-alt-coarse')?.innerText.includes('only every 3.7 km')", timeout=30000)

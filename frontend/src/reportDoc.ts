@@ -1,7 +1,7 @@
 /* RE1 (owner, 2026-11-18): the report as a document the user writes - Markdown, with the session's plots, tabs
    and values in it:
      [[Attitude.Roll]]          a plot (tab name or tab2, then plot title or plot1); [[Attitude]] the whole tab
-     [[Roll | 10..60, no table]] options after |: a time window, "no table", "table only"
+     [[Roll | 10..60, no table]] options after |: a time window, "no table", "table only"; a map: "landscape" (else the drawing)
      [[notes]] [[findings]] [[investigation]] [[process]] [[verdict]]
      {{ max(Roll) }}  {{ rms(Roll - RollDes, when="Auto") :.2f }}  {{ peak = max(Roll) }} then {{ peak * 2 }}
    Signals are written by name, as in formulas (formulaRefs.ts) - so the text reads well and the same report
@@ -20,7 +20,7 @@ import { processSection } from "./reportProcess";
 import { investigationSections } from "./investigation";
 import { replayInfo } from "./replay";
 import { usedAssets } from "./reportPaste";
-import { effectiveBase, withPhoto } from "./mapBase";
+import { reportBase } from "./mapBase";
 import { isMapPlot, recordingOf as runOfId } from "./mapObjects";
 
 type Lang = "en" | "he";
@@ -233,6 +233,11 @@ function sweepItem(rest: string, lang: Lang): { sweep: Record<string, unknown> |
   return { sweep: sweepSource?.data(lang, r.name || undefined) ?? null, arg: r.arg };
 }
 
+/** A map in a report stands on the report's ground (mapBase.reportBase), not on the one the app shows. */
+function onReportGround(spec: ReturnType<typeof plotSpec>, landscape: boolean): ReturnType<typeof plotSpec> {
+  return "geo" in spec && spec.geo ? { ...spec, geo: { ...spec.geo, base: reportBase(landscape) } } as ReturnType<typeof plotSpec> : spec;
+}
+
 /** [[...]] -> what to draw. Exported for the tests. */
 interface Special { kind: "special"; special: string; opts: string[] }
 export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Special {
@@ -249,13 +254,12 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
     const sw = head === "sweep" ? sweepRef(name.slice(head.length)).name : "";
     if (sw && !sweepSource?.has(sw)) return { kind: "error", error: t("rdSweepNotOpen", { name: sw }), src: raw };
     // the options keep their case (a reference object's or a file's name)
-    const raw2 = rest.join("|").split(",").map((x) => x.trim()).filter(Boolean);
+    const raw2 = rest.join("|").split(",").map((x) => x.trim()).filter((x) => x && x.toLowerCase() !== "landscape");
     const st = useApp.getState();
     const runs = reportRuns(ws, st.runs).runs.map((r) => r.id);
-    // the map layer the app shows: a part's map is drawn on it (from the tiles kept), as a plot's map is
     return { kind: "part", part: head, arg: name.slice(head.length).trim(), opts: raw2, runs, src: raw,
-      mapBase: withPhoto(effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced), st.geoPhoto),
-      ...(head === "trajectory" ? { appMaps: mapsShown(ws, runs, lang) } : {}),
+      mapBase: reportBase(opts.includes("landscape")),
+      ...(head === "trajectory" ? { appMaps: mapsShown(ws, runs, lang, opts.includes("landscape")) } : {}),
       ...(head === "messages" && ws.messageStreams?.length ? { streams: ws.messageStreams } : {}),
       ...(head === "sweep" ? sweepItem(name.slice(head.length).trim(), lang) : {}) };
   }
@@ -273,19 +277,20 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
   }
   if (!tab) return { kind: "error", error: t("rdNoTab", { name }), src: raw };
   let range: [number, number] | null | undefined;
-  let table: "only" | "none" | undefined;
+  let table: "only" | "none" | undefined, landscape = false;
   for (const o of opts) {
     const m = /^(-?[\d.]+)\s*(?:\.\.|–|-|to)\s*(-?[\d.]+)\s*s?$/.exec(o);
     if (m && isFinite(+m[1]) && isFinite(+m[2]) && +m[2] > +m[1]) range = [+m[1], +m[2]];
     else if (o === "all") range = null;
     else if (o === "no table" || o === "notable") table = "none";
     else if (o === "table" || o === "table only") table = "only";
+    else if (o === "landscape") landscape = true;
     else return { kind: "error", error: t("rdBadOption", { opt: o }), src: raw };
   }
   const chosen = pi === null ? pagePlots(tab).filter((x) => x.include && !x.p.excludeFromReport) : [{ p: tab.plots[pi], pi, ...pagePlot(tab.plots[pi]) }];
   if (pi !== null && !chosen[0].include) return { kind: "error", error: `${chosen[0].p.title || plotLabel.replace("{n}", String(pi + 1))}: ${t(chosen[0].why!)}`, src: raw };
   if (!chosen.length) return { kind: "error", error: t("rdEmptyTab", { name }), src: raw };
-  const plots = chosen.map(({ p, pi: i }) => ({ ...plotSpec(tab!, p, i, plotLabel, lang), ...(range !== undefined ? { range } : {}) }));
+  const plots = chosen.map(({ p, pi: i }) => ({ ...onReportGround(plotSpec(tab!, p, i, plotLabel, lang), landscape), ...(range !== undefined ? { range } : {}) }));
   // RP5 (owner, 2026-12-10: "the plots as in the tab itself, 2 by 2 or 2 by 3"): a whole tab keeps its grid
   // LY4: a plot that spans cells takes them on the page too (its row, column and spans, per cell)
   const gc = gridCells(tab).cells;
@@ -397,7 +402,7 @@ const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PRO
 
 /** The app's own map of each recording a part is about - what the person sees and chose there (its layer, camera, Tools, the
  *  objects and their models): the part draws that one, and its own only where the app has none. The active tab's first. */
-function mapsShown(ws: Workspace, runs: string[], lang: Lang): Record<string, ReturnType<typeof plotSpec>> {
+function mapsShown(ws: Workspace, runs: string[], lang: Lang, landscape: boolean): Record<string, ReturnType<typeof plotSpec>> {
   const out: Record<string, ReturnType<typeof plotSpec>> = {};
   const all = useApp.getState().runs, tabs = [...ws.tabs].sort((a, b) => Number(b.id === ws.activeTab) - Number(a.id === ws.activeTab));
   for (const tab of tabs) tab.plots.forEach((p, i) => {
@@ -405,7 +410,7 @@ function mapsShown(ws: Workspace, runs: string[], lang: Lang): Record<string, Re
     const of = new Set(p.objects.map((o) => runOfId(o.lat, all)).filter(Boolean));
     if (of.size !== 1) return;                           // several recordings on one map: not the map of one of them
     const rid = [...of][0]!;
-    if (runs.includes(rid) && !out[rid]) out[rid] = plotSpec(tab, p, i, translate(lang, "plotTitle", { n: "{n}" }), lang);
+    if (runs.includes(rid) && !out[rid]) out[rid] = onReportGround(plotSpec(tab, p, i, translate(lang, "plotTitle", { n: "{n}" }), lang), landscape);
   });
   return out;
 }

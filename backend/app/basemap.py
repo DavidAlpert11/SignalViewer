@@ -284,7 +284,7 @@ _RIFT = (29.6, 35.15, 33.2, 35.85)                               # s, w, n, e
 # contrast, water a cool tint of the same, roads muted in their order (main ones warm). The tracks and objects,
 # drawn by the map on top, carry the colour. LOOK is in the tile cache's path: a new look draws new tiles.
 LOOK = "m5"
-LOOK_LAND = "r5"                                    # the landscape's own (app/natural.py)
+LOOK_LAND = "t4"                                    # the landscape's own (app/natural.py)
 _STOPS_LIGHT = [(-500, (214, 224, 210)), (0, (222, 230, 216)), (200, (230, 234, 220)), (500, (236, 233, 218)),
                 (900, (232, 224, 206)), (1400, (224, 212, 194)), (2000, (214, 204, 192)), (3000, (206, 202, 198)),
                 (4500, (236, 236, 236)), (6500, (250, 250, 250))]
@@ -336,7 +336,7 @@ def _visible(name, b, pad, keep=None):
     return [(xy[off[i]:off[i + 1]].astype(np.float64), int(L["k"][i]), int(L["r"][i])) for i in np.flatnonzero(m)]
 
 
-_ROADS_LAND = {1: (104, 102, 100), 2: (112, 109, 104), 3: (122, 118, 110), 4: (134, 129, 118)}      # on the landscape: asphalt
+_ROADS_LAND = {1: (88, 87, 87), 2: (96, 95, 93), 3: (108, 105, 100), 4: (120, 116, 108)}      # on the landscape: asphalt
 
 
 def _streets(b, z: int, x: int, y: int, S: int, P: int) -> Optional[np.ndarray]:
@@ -503,13 +503,13 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
     tone = (lambda c: tuple(int(v * q) for v, q in zip(c, (.34, .42, .55)))) if dark else (lambda c: c)
 
     def lines(items, colour, wide, edge=None):
-        w = 2 * wide / m
+        w = max(2 * wide / m, 2.6 if edge and m < 60 else 0)         # (a real road is seen among made-up roofs)
         a = int(255 * min(1.0, 0.25 + 0.75 * w / 2.2))
         for xy, *_r in items:
             p = [tuple(v) for v in _to_px(xy, z, x, y, S * 2) + 2 * P]
             if len(p) > 1:
-                if edge and w > 4:
-                    d.line(p, fill=tone(edge) + (a,), width=int(round(w * 1.35)), joint="curve")
+                if edge and m < 60:
+                    d.line(p, fill=tone(edge) + (a,), width=int(round(max(w * 1.35, w + 2.4))), joint="curve")
                 d.line(p, fill=tone(colour) + (a,), width=max(1, int(round(w))), joint="curve")
     pad = (b[3] - b[1]) * 0.2
     streams = Image.new("L", (big, big), 0)                        # the rivers: water, where there is land for them to run in
@@ -530,7 +530,8 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
     roads = _visible("osm_roads", b, pad) + _visible("ne_roads", b, pad, outside)
     for cls in (4, 3, 2, 1):
         if z >= {1: 7, 2: 9, 3: 11, 4: 12}[cls]:
-            lines([it for it in roads if it[1] == cls], _ROADS_LAND[cls], _WIDE[cls], (150, 142, 122) if cls < 4 else None)
+            # (at night a road is the lighter of the two: dark on dark it was lost)
+            lines([it for it in roads if it[1] == cls], _ROADS_LAND[cls] if not dark else (212, 204, 186), _WIDE[cls], ((182, 174, 154) if not dark else (70, 70, 70)) if cls < 4 else None)
     if z >= 11:
         lines(_visible("osm_runways", b, pad), (96, 98, 102), 45.0)
     line_px = layer.resize((full, full), Image.Resampling.BOX) if layer.getbbox() else None
@@ -548,7 +549,7 @@ def render_land(z: int, x: int, y: int, dark: bool, size: int, east: bool = Fals
         rgb = rgb * w + wet * (1 - w)
     if stream is not None:
         w = stream[cut][..., None]
-        rgb = rgb * (1 - w) + np.array(tone((44, 76, 88)), dtype=np.float32) * w
+        rgb = rgb * (1 - w) + np.array(tone((58, 98, 114)), dtype=np.float32) * w
     img = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8), "RGB")
     if line_px is not None:
         img = Image.alpha_composite(img.convert("RGBA"), line_px.crop((P, P, P + S, P + S))).convert("RGB")

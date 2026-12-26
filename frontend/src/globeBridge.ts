@@ -15,3 +15,6 @@ export const mapLook = new Map<string, () => { lat: number; lon: number } | null
 export const mapObjectAt = new Map<string, (objectId: string) => { lat: number; lon: number; alt: number | null } | null>();
 /** The map's tools that live in the view alone: a clock of its own, measuring (Ctrl+K). */
 export const mapTool = new Map<string, { ownTime: () => void; measure: () => void }>();
+
+/** A map's view as it is now, with its sky and what must be said on it (a saved picture, a plot dragged out of the window). */
+export const globeShot = new Map<string, () => HTMLCanvasElement | null>();
