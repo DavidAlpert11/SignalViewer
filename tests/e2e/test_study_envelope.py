@@ -67,7 +67,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
-    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Paste a header line").click()
+    pg.locator(".ec-more").click(); pg.locator(".menu.ctx [data-cmd=sw-all-tools]").click(); pg.locator(".menu.ctx button", has_text="Paste a header line").click()
     dlg = pg.locator(".dialog.small", has_text="header line")
     dlg.locator("input").fill(HEADER)
     dlg.locator(".btn.primary").click()

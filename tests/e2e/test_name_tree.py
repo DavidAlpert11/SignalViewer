@@ -158,4 +158,4 @@ def test_made_signal_renamed_deleted_and_grouped_from_the_list(pg):
     assert S(pg, "s.ws.tabs[0].plots[0].signals.length") == 0
     pg.locator(".toast button:has-text('Undo')").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
-    assert S(pg, "s.runs.find((r) => r.format === 'derived').signals.map((x) => x.name).join()") == "doubled,plus"
+    pg.wait_for_function("window.__sv.state().runs.find((r) => r.format === 'derived')?.signals.map((x) => x.name).join() === 'doubled,plus'")

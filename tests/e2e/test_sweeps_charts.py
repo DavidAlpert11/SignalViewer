@@ -94,7 +94,8 @@ def test_histogram_brush_filters_everything(pg):
 def test_every_pane_kind_and_a_group_per_pane(pg):
     _charts(pg)
     pane = pg.locator(".sw-pane").nth(0)
-    for kind in ("lines", "map", "history", "pareto", "compare", "bubble", "histogram", "box", "matrix", "broken", "scatter"):
+    assert pane.locator("select[aria-label='Chart'] option[value=pareto]").count() == 0      # one goal: no trade-off to show
+    for kind in ("lines", "map", "history", "compare", "bubble", "histogram", "box", "matrix", "broken", "scatter"):
         pane.locator("select[aria-label='Chart']").select_option(kind)
         pg.wait_for_selector(f".sw-pane[data-kind='{kind}']")
         # some kinds ask the server first (map, history): wait for the drawing, not for the pane

@@ -264,7 +264,8 @@ def test_open_an_ardupilot_log(page, server):
     page.locator(".findings-btn").click()
     card = page.locator(".start-card")
     page.wait_for_selector(".start-card .hrow")
-    assert "warning" in card.locator(".hrow").first.get_attribute("class")
+    # what the one list has already said first, with no mark of its own; what it has not, as a warning
+    assert "Vibration" in card.locator(".hrow.calm").first.inner_text() and card.locator(".hrow.warning").count() >= 1
     assert card.locator(".start-tpl").count() == 0
     # a finding's mark on the timeline = its "Plot": its signals in a new tab
     card.locator("button.iconbtn").first.click()                      # folded back into the dock

@@ -35,7 +35,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
-    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Paste a header line").click()
+    pg.locator(".ec-more").click(); pg.locator(".menu.ctx [data-cmd=sw-all-tools]").click(); pg.locator(".menu.ctx button", has_text="Paste a header line").click()
     dlg = pg.locator(".dialog.small", has_text="header line")
     dlg.locator("input").fill("Kp,Kd,wind,err")
     dlg.locator(".btn.primary").click()

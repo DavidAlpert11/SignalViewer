@@ -104,9 +104,12 @@ def test_time_and_fft_zoom_the_values_too(tmp_path):
         pg.wait_for_timeout(150)
         x = pg.evaluate(sc, 0)
         assert x[1] - x[0] < 0.5 * (full[1] - full[0]) and x[2:4] == pytest.approx(z[2:4])
-        # the wheel over the value axis: the values only
+        # the wheel goes on down the page, over an axis too; with Ctrl, over the value axis: the values only
         pg.mouse.move(box["x"] - 20, box["y"] + box["height"] * 0.5)
-        pg.mouse.wheel(0, 100)
+        pg.mouse.wheel(0, 1)
+        pg.wait_for_timeout(150)
+        assert pg.evaluate(sc, 0) == pytest.approx(x)
+        pg.keyboard.down("Control"); pg.mouse.wheel(0, 100); pg.keyboard.up("Control")
         pg.wait_for_timeout(150)
         w = pg.evaluate(sc, 0)
         assert w[3] - w[2] > x[3] - x[2] and w[0:2] == pytest.approx(x[0:2])

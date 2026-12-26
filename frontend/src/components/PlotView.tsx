@@ -494,6 +494,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     // UAT: a short plot (five in a column) whose chips take a second row kept 49 px - no curve at all: beside it then
     const rows = need > secSize.w - 200 ? 2 : 1;
     const tooShort = secSize.h - 34 - rows * 26 < 90;
+    // (three plots at 1024 x 700: above it nothing at all was left to draw in - a narrow curve is better than none)
+    if (rows > 1 && secSize.h - 34 - rows * 26 < 40 && secSize.w - sideW >= 140) return "side";
     return (need > room && (secSize.w > 380 || secSize.h < 260) || tooShort && rows > 1) && secSize.w - sideW >= 200 ? "side" : "top";
   })();
   const startResize = (e: React.MouseEvent) => {

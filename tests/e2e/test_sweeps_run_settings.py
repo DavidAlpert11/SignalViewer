@@ -253,7 +253,7 @@ def test_look_closer_around_the_best(pg):
     pg.wait_for_function("n => +document.querySelector('.rc-run').dataset.runs < n", arg=int(n))
     pg.locator(".rn-around [data-col=distance] input").uncheck()
     pg.locator(".rt-exhausted", has_text="Every input is unticked").wait_for()
-    assert pg.locator(".rc-run").is_disabled()
+    assert pg.locator(".rc-run").count() == 0                                       # nothing to run: no button for it
     assert pg.evaluate(f"{st}.study.next.around") == {"of": "best", "not": ["azimuth", "distance"]}
 
 
@@ -356,7 +356,7 @@ def test_a_round_not_counted_is_not_run_again_in_silence(pg):
     assert not row.locator(".rt-tick input").is_checked()
     row.locator(".rt-tick input").check()                                        # possible to run again: one tick
     pg.wait_for_selector(f".rc-run[data-runs='{runs + 2}']")
-    assert int(held.get_attribute("data-n")) == n - 2
+    pg.wait_for_function("n => +document.querySelector('.rn-held').dataset.n === n", arg=n - 2)
     pg.locator(".rt-count-it").first.click()
     held.wait_for(state="detached")
     assert pg.evaluate(f"{st}.study.not_counted ?? null") is None and pg.locator(".rt-count-it").count() == 0

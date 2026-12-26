@@ -99,6 +99,8 @@ def test_fx_three_joined_recordings_read_a_b_c_in_three_colours(pg):
     pg.wait_for_function(f"(() => {{ const s = window.__sv.state(); return {recs}.map(x => x[0]).join() === 'A,B,C'; }})()", timeout=20000)
     marks = S(pg, recs)
     assert [c.upper() for _, c in marks] == [c.upper() for c in TRACE_COLORS[:3]]
+    for name in ("nominal", "gusty"):                                    # (only the rows in sight are drawn: fold the long ones)
+        pg.locator(".tree .run-head", has_text=name).locator(".chev").click()
     pg.wait_for_function("document.querySelectorAll('.tree .run-head:not(.ugroups-head) .file-tag').length >= 3", timeout=20000)
     shown = pg.evaluate("[...document.querySelectorAll('.tree .run-head:not(.ugroups-head) .file-tag')].map(e => e.textContent.trim())")
     assert shown[:3] == ["A", "B", "C"]
