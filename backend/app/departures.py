@@ -110,6 +110,11 @@ def _secs(v: float) -> str:
     return secs(v)
 
 
+def _whole_value(v: str, lang: str) -> str:
+    """A value with its unit inside a Hebrew sentence reads from left to right: "-200 m/s^2" was drawn "m/s^2 200-"."""
+    return "\u2066%s\u2069" % v if lang == "he" and re.search("[A-Za-z]|^-", v) else v
+
+
 def _dur(d: float) -> str:
     return "%.0f" % d if d >= 10 else ("%.1f" % d).rstrip("0").rstrip(".")
 
@@ -300,7 +305,7 @@ def _stops(m: _Maker) -> None:
             if got["nothing"] and rule:
                 m.add("lost:" + name, "lost", w["lost"].format(s=s), [when, w["lost_more"].format(c=iso(_bare(cname)))], w["lost_what"].format(s=s), CAP, got["t0"], got["t1"], got["t0"], "0", [cname, name], stage=stage)
             elif back and -1.0 <= got["t0"] - back["t0"] <= max(1.0, 0.1 * m.long) and abs(got["v"] - back["y0"]) > 0.5 * back["far"]:      # it did not freeze in its place: it went there by itself
-                m.add("stopped:" + name, "stopped", w["ran"].format(s=s, v=_with(num(got["v"]), u), t=_secs(back["t0"])),
+                m.add("stopped:" + name, "stopped", w["ran"].format(s=s, v=_whole_value(_with(num(got["v"]), u), m.lang), t=_secs(back["t0"])),
                       [w["ran_end"] if got["end"] else w["ran_for"].format(d=_dur(got["t1"] - got["t0"])), w["stopped_more"].format(d=_with(num(got["err"]), u))], w["ran_what"].format(s=s), CAP,
                       back["t0"], got["t1"], back["t0"], _with(num(got["err"]), u), [cname, name], stage=stage)
             else:
@@ -405,7 +410,7 @@ def _against(m: _Maker) -> None:
     for name, q in m.against.items():
         if name in said or any(q["cmd"] == s and a - 1.0 <= q["at"] <= b + 2.0 for s, a, b in m.swept):
             continue
-        s, of = iso(_bare(name)), lambda v: _with(num(v), q["u"])                                            # noqa: B023,E731
+        s, of = iso(_bare(name)), lambda v: _whole_value(_with(num(v), q["u"]), m.lang)                                            # noqa: B023,E731
         m.add("against:" + name, "against", m.w["against"].format(s=s, t=_secs(q["t0"])), [m.w["against_held" if q["held"] is not None else "against_more"].format(a=of(q["y0"]), b=of(q["v"]), c=of(q["c"]))], m.w["ran_what"].format(s=s),
               min(CAP, 10.0 * q["err"] / q["span"]), q["t0"], q["t1"], q["t0"], of(q["err"]), [q["cmd"], name], stage=q["stage"], limit=None if q["held"] is None else (q["held"], of(q["c"])))
 

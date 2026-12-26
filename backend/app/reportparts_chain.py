@@ -958,10 +958,11 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
                 continue
             if siblings and row["stage"] == "navigation" and row["status"] == "doubt" and rid not in siblings["marked"]:
                 continue
-            if row["status"] in ("error", "limit", "doubt") and not row.get("listed"):      # (the list of what stands out says it, once)
+            first = bool({"answer", "bottomline"} & set(p.doc_parts))      # its first page says the list of what stands out; a report written before is as it was
+            if row["status"] in ("error", "limit", "doubt") and not (row.get("listed") and first):      # (the list on its first page says it, once)
                 # an observation (spec ★ A2): ⚠, never ✖ - an element off its bound still ranks first
                 wv = next((v for _, v in row.get("why") or [] if isinstance(v, dict) and v.get("t0") is not None), None)
-                calm = row["status"] == "limit"          # the list of what stands out leaves it out: worth knowing, no warning beside "nothing stands out"
+                calm = first and row["status"] == "limit"          # the list of what stands out leaves it out: worth knowing, no warning beside "nothing stands out"
                 p.hl("info" if calm else "warn", 20 if row["status"] == "error" else 0.4 if calm else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
                      t=(float(wv["t0"]), float(wv.get("t1") or wv["t0"])) if wv else None, run=rid)
                 p.highlights[-1]["stage"] = row["stage"]         # RP-1: the opening ranks what flew before what describes the model
