@@ -168,13 +168,13 @@ def accel_achieved(cmd: Series, achieved: Series, t0: float, t1: float) -> Optio
 def target_geometry(t: np.ndarray, n: np.ndarray, e: np.ndarray, d: np.ndarray, tn: np.ndarray, te: np.ndarray,
                     td: np.ndarray) -> Dict[str, Any]:
     """a vehicle against a moving target on one clock (local metres): range, closing speed (the range's fall, m/s),
-    line-of-sight rate (the bearing's turn, deg/s), the miss distance and when"""
+    line-of-sight rate (the bearing's turn, deg/s), the miss distance and when, and how far above the target it was then (`up`)"""
     rn, re_, rd = tn - n, te - e, td - d
     rng = np.sqrt(rn ** 2 + re_ ** 2 + rd ** 2)
     close = -np.gradient(rng, t)
     los = np.degrees(np.gradient(np.unwrap(np.arctan2(re_, rn)), t))
     k = int(np.nanargmin(rng))
     before = slice(0, max(k, 1))
-    return {"miss": float(rng[k]), "t": float(t[k]), "range0": float(rng[0]),
+    return {"miss": float(rng[k]), "t": float(t[k]), "up": float(rd[k]), "range0": float(rng[0]),
             "closing": float(np.nanmedian(close[before])), "losMax": float(np.nanmax(np.abs(los[before]))),
             "losMean": float(np.nanmean(np.abs(los[before])))}

@@ -66,6 +66,23 @@ describe("denseShapes (MRi: the dense-line fast path at the line's width)", () =
   });
 });
 
+describe("a dashed line where it is steep", () => {
+  it("a step and a ramp of a dashed command are never blank for longer than the pattern's own gap", () => {
+    const pattern = [8, 5], xs = Array.from({ length: 300 }, (_, i) => i);
+    const shapes = { ramp: xs.map((x) => (x < 100 ? 0 : x < 110 ? (x - 100) * 40 : 400)), step: xs.map((x) => (x < 104 ? 0 : 400)), down: xs.map((x) => (x < 100 ? 400 : Math.max(0, 400 - (x - 100) * 25))) };
+    for (const [name, ys] of Object.entries(shapes)) {
+      const rs = rectsOf(denseShapes(xs, ys, 0, xs.length - 1, id, id, { w: 2, pattern }).rects).filter((r) => r[0] >= 97 && r[0] <= 120);
+      const inked = rs.map((r) => [r[1], r[1] + r[3]]).sort((a, b) => a[0] - b[0]);
+      let end = inked[0][0], blank = 0;
+      for (const [a, b] of inked) { blank = Math.max(blank, a - end); end = Math.max(end, b); }
+      expect(blank, name).toBeLessThanOrEqual(6);
+      expect(end - inked[0][0], name).toBeGreaterThan(380);
+      const ink = inked.reduce((s, [a, b]) => s + b - a, 0);
+      expect(ink, `${name}: still dashed`).toBeLessThan(400 * 0.85);
+    }
+  });
+});
+
 describe("two signals with clocks of their own on one plot", () => {
   it("a line is drawn whole across the other one's times, and broken only where its own data is", async () => {
     const { joinTables } = await import("../joinTables");

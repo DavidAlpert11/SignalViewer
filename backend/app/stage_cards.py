@@ -7,8 +7,9 @@ A number is beside what is usual for it in this recording: a delay or an oversho
 from typing import Any, Dict, List, Optional, Sequence
 
 from app.reportparts_base import over_text
-from app.departures import _bare, _secs, _with, iso, num, short_of, unit_in, unit_off
+from app.departures import _bare, _secs, _with, iso, num, short_of, text_of, unit_in, unit_off
 from svcore.chain import fastest
+from svcore.reportparts import wraps
 
 W = {
     "en": {"wp": "Waypoint {k}", "aim": "To", "near": "Nearest", "at": "At (s)", "how": "Reached", "yes": "yes", "no": "missed", "skip": "skipped", "ahead": "not before the recording ended", "within": "Reached: within {r} m.",
@@ -16,14 +17,14 @@ W = {
            "act": "Actuator", "rate": "Fastest, sample to sample", "found": "What stands out", "sensor": "Sensor", "sol": "Solution", "most": "Farthest from {r}", "judged": "Judged", "doubt": "in doubt: more than {d} m", "doubt_": "in doubt", "doubt_sigma": "in doubt: {k} × its own uncertainty", "fine": "nothing off", "unjudged": "not judged: nothing to measure it by",
            "ok_guidance": "Every waypoint was reached ({n}), the farthest pass at {d} m.", "ok_guidance1": "The waypoint was reached, passed at {d} m.", "ok_ahead": "Every waypoint it got to was reached ({n}), the farthest pass at {d} m.", "ok_target": "{s} was reached: {d} m, at {t} s.",
            "ok_loops": "Every loop followed its command ({n}).", "ok_loops1": "{s} followed its command.",
-           "ok_sensors": "Nothing is off in the sensors ({n}).", "ok_sensors1": "Nothing is off in {s}.", "ok_actuators": "Every actuator moved as it was told ({n}).", "ok_actuators1": "{s} moved as it was told.", "ok_sixdof": "The physics model holds together: no jumps, nothing out of bounds, its speed fits its position.",
+           "ok_sensors": "Nothing is off in the sensors ({n}).", "ok_sensors1": "Nothing is off in {s}.", "ok_actuators": "Every actuator moved as it was told ({n}).", "ok_actuators1": "{s} moved as it was told.", "ok_sixdof": "The physics model holds together: no jumps, nothing out of bounds, its speed fits its position.", "north": " The step of {s} is the heading passing north.",
            "well": "Nothing off in: {list}.", "share": "% of the time"},
     "he": {"wp": "נקודת ציון {k}", "aim": "אל", "near": "הכי קרוב", "at": "בשנייה", "how": "הושג", "yes": "כן", "no": "הוחטא", "skip": "דולג", "ahead": "לא לפני שההקלטה נגמרה", "within": "הושג: עד {r} מ׳.",
            "loop": "חוג", "delay": "השהיה", "over": "חריגת יתר", "steady": "שגיאה מתמדת", "limit": "בגבול שלו", "usual": "{v}, רוב הזמן {u}",
            "act": "מפעיל", "rate": "הכי מהר, מדגימה לדגימה", "found": "מה בולט", "sensor": "חיישן", "sol": "פתרון", "most": "הכי רחוק מ־{r}", "judged": "נשפט", "doubt": "בספק: יותר מ־{d} מ׳", "doubt_": "בספק", "doubt_sigma": "בספק: פי {k} מאי הוודאות שלו", "fine": "שום דבר לא חריג", "unjudged": "לא נשפט: אין לפי מה למדוד",
            "ok_guidance": "כל נקודות הציון הושגו ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_guidance1": "נקודת הציון הושגה, מעבר ב־{d} מ׳.", "ok_ahead": "כל נקודת ציון שהגיע אליה הושגה ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_target": "{s} הושגה: {d} מ׳, בשנייה {t}.",
            "ok_loops": "כל חוג עקב אחרי הפקודה שלו ({n}).", "ok_loops1": "{s} עקב אחרי הפקודה שלו.",
-           "ok_sensors": "שום דבר לא חריג בחיישנים ({n}).", "ok_sensors1": "שום דבר לא חריג ב־{s}.", "ok_actuators": "כל המפעילים ביצעו את הפקודות שלהם ({n}).", "ok_actuators1": "{s}: התנועה עקבה אחרי הפקודה.", "ok_sixdof": "המודל הפיזיקלי עקבי: בלי קפיצות, שום דבר מחוץ לתחום, והמהירות שלו מתאימה למיקום.",
+           "ok_sensors": "שום דבר לא חריג בחיישנים ({n}).", "ok_sensors1": "שום דבר לא חריג ב־{s}.", "ok_actuators": "כל המפעילים ביצעו את הפקודות שלהם ({n}).", "ok_actuators1": "{s}: התנועה עקבה אחרי הפקודה.", "ok_sixdof": "המודל הפיזיקלי עקבי: בלי קפיצות, שום דבר מחוץ לתחום, והמהירות שלו מתאימה למיקום.", "north": " הקפיצה של {s} היא הכיוון שעובר דרך הצפון.",
            "well": "שום דבר לא חריג ב: {list}.", "share": "% מהזמן"},
 }
 RANK = {"error": 3, "limit": 2, "doubt": 1}
@@ -35,6 +36,46 @@ def _judged(e: Dict) -> bool:
 
 def _loops(els: Sequence[Dict]) -> List[Dict]:
     return [e for e in els if len(e.get("ids") or []) == 2 and isinstance((e.get("numbers") or {}).get("rms"), (int, float)) and _judged(e) and e.get("kind") != "sweep"]
+
+
+GONE = ("stopped", "lost", "against")                    # it did not answer: it has no delay and no overshoot of its own
+OFF = (*GONE, "slowed", "loop", "left")                  # off its command by the one list: never "limited", never "sound"
+
+
+def agree(r: Dict[str, Any], d: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
+    """The chain's answer with what the one list accuses said in the list's own words: an element of it reads its sentence and its mark
+    everywhere - the stage's table, the table of all of them, the plots' captions, the tabs - and never the check's own "behind its command's steps for a
+    moment, delay 0.33 s" under a first page that says it ran away. `r` is not changed."""
+    from svcore.chain import worst
+    plain = lambda s: unit_off(s.replace("**", ""))                                          # noqa: E731
+    every = [x for q in d["items"] for x in [q, *q["with"]]]
+    of: Dict[str, Dict] = {}
+    for q in every:
+        for k in ([q["signals"][-1]] if q["signals"] and q["kind"] in OFF else []) + ([q["id"]] if q["id"].startswith("target:") else []):
+            of.setdefault(k, q)
+    if not of:
+        return r
+
+    def said(e: Dict) -> Optional[Dict]:
+        if e.get("kind") == "target":
+            return of.get("target:%s" % e["element"])
+        ids = e.get("ids") or []
+        return of.get(ids[1].split("/", 1)[-1]) if len(ids) == 2 and e.get("kind") not in ("units", "sweep", "pid") and "(achieved)" not in str(e["element"]) else None
+    out, rows = {**r, "stages": {}}, {}
+    for stage, st in r["stages"].items():
+        els = []
+        for e in st.get("elements") or []:
+            q = said(e)
+            if q:
+                text = plain(text_of({**q, "with": []}, lang)).rstrip(".")
+                name = plain(iso(_bare(q["signals"][-1]))) + " " if q["signals"] else ""
+                n = {**(e.get("numbers") or {}), **({k: None for k in ("delay", "overshoot", "overshootUsual", "rise", "settling")} if q["kind"] in GONE else {})}
+                e = {**e, "status": "error", "text": text[len(name):] if name and text.startswith(name) else text, "numbers": n, "listed": True}
+                rows[(stage, e["element"])] = e
+            els.append(e)
+        out["stages"][stage] = {**st, "elements": els, **({"status": worst([x["status"] for x in els])} if any(x.get("listed") for x in els) else {})} if els else st
+    out["table"] = [{**x, **{k: rows[(x["stage"], x["element"])][k] for k in ("status", "text", "listed")}} if (x["stage"], x["element"]) in rows else x for x in r["table"]]
+    return out
 
 
 def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en") -> Dict[str, Dict[str, Any]]:
@@ -74,8 +115,9 @@ def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en
         rows = []
         for e in worst(es):
             n, u = e["numbers"], unit_in(store, rid, sig(e["ids"][1]))
-            st = n.get("steady") or {}
-            rows.append({"cells": [name(e), "—" if n.get("delay") is None else num(n["delay"]) + sec,
+            q = found(e) or {}                           # one that stands off its command: the distance the headline says, not one more measure of it
+            st = {"v": abs(q["stood"])} if q.get("stood") else n.get("steady") or {}
+            rows.append({"cells": [name(e), "—" if n.get("delay") is None or (found(e) or {}).get("kind") in GONE else num(n["delay"]) + sec,
                                    over_text(n, lg),
                                    usual(st.get("v"), st.get("usual"), lambda x: _with(num(x), u)), share(n.get("atEnd"))],
                          "off": found(e) is not None, "ids": list(e["ids"]), "t": (found(e) or {}).get("t0")})
@@ -149,6 +191,9 @@ def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en
             card["foot"] = " ".join(x for x in (said.get("lead"), said.get("against")) if x)
         elif stage == "sixdof":
             card["ok"] = w["ok_sixdof"] if els and els[0]["status"] == "ok" else ""
+            turns = [i for i in (els[0].get("ids") or [] if card["ok"] else []) if "|" not in i and wraps(sig(i), store.signal(i)[1])]
+            if turns:                                    # "no jumps" over a trace that goes from 0 to 360
+                card["ok"] += w["north"].format(s=iso(_bare(sig(turns[0]))))
         if card["rows"] and card["cols"][-1] == w["found"] and all(x["cells"][-1] == "—" for x in card["rows"]):      # a column of dashes says nothing
             card["cols"] = card["cols"][:-1]
             for x in card["rows"]:

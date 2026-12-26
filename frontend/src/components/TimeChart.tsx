@@ -13,7 +13,7 @@ import { timeUnitOf } from "../timeAxis";
 import { DASH, fade, lineLook, setpointPairs, setpointsIn } from "../desired";
 import { spanFallback } from "../spanActions";
 import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type StateMarks } from "./timeChartDraw";
-import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom, turnSeen, valueAt } from "./chartUtil";
+import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom, turnSeen, valueAt, zeroWith } from "./chartUtil";
 import { PRESENTER_LINE, shownScale } from "../presenter";
 import { denseShapes } from "./denseLine";
 import { countInfinite, lonePoints, padFlat, type Cell } from "./lonePoints";
@@ -313,6 +313,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     const axis = axisStyle(theme);
     const sigs = aligned.sigs;
     const setpoints = setpointsIn(sigs);
+    let left: [number, number] = [0, 1];                 // the left axis' range, as last worked out: the right one's zero stands at its zero
 
     /* State signals: one lane each, a coloured block per state with its text (or value) inside.
        Shared with ordinary lines: thin lanes along the bottom (the value axis makes room for them).
@@ -510,17 +511,17 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
           auto: () => !yZoomRef.current && !yFixed,
           range: (_u, mn, mx): uPlot.Range.MinMax => {
             const z = yZoomRef.current;
-            if (z) return [z[0], z[1]];
+            if (z) return (left = [z[0], z[1]]);
             if (yFixed) {
               const pad = (yFixed[1] - yFixed[0]) * (plot.ylim ? 0 : 0.04);
-              return [yFixed[0] - pad, yFixed[1] + pad];
+              return (left = [yFixed[0] - pad, yFixed[1] + pad]);
             }
             if (!Number.isFinite(mn) || !Number.isFinite(mx)) return [0, 1];
             if (axisLabels && axisCodes.length) { mn = Math.min(mn, axisCodes[0]); mx = Math.max(mx, axisCodes[axisCodes.length - 1]); }
             const r = uPlot.rangeNum(mn, mx, 0.1, true) as [number, number];
             const f = laneFrac();
             if (f > 0) r[0] -= ((r[1] - r[0]) * f) / (1 - f);      // room for the state lanes at the bottom
-            return r;
+            return (left = r);
           },
         },
         ...(hasRight ? {
@@ -531,7 +532,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
               const r = uPlot.rangeNum(mn, mx, 0.1, true) as [number, number];
               const f = laneFrac();
               if (f > 0) r[0] -= ((r[1] - r[0]) * f) / (1 - f);
-              return r;
+              return zeroWith(left, r);
             },
           },
         } : {}),

@@ -79,12 +79,12 @@ def test_the_automatic_report_is_everything_found():
         assert p not in bare
     assert "### What the automatic checks found\n\n[[health | quiet]]\n\n[[verdicts | observations]]" in autoreport.ready_text("auto", ONE, "en")
     allx = autoreport.ready_text("auto", dict(ONE, checks=1, chain=["bench.csv"], states=SCAN["states"], pairs=SCAN["pairs"], tracks=1), "en")
-    # REP (2026-12-25): the answer first - the opening, the scene, the results, the departures, the time line, the loops;
-    # then *Reference*, folded: the chain, the checks, the scenario with its states, the statistics, what was judged and how
-    _order(allx, ["[[bottomline]]", "[[trajectory | map]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[quality | quiet]]", "[[gaps | quiet]]", "[[moments | run, quiet]]", "[[tracking]]",
-                  "## Conclusion", "## Reference", "[[chain table | recorded]]", "[[health | quiet]]", "[[trajectory | table]]", "[[states | times]]",
+    # REP (2026-12-25): the answer first - the opening, the scene, the results, the departures and their plots;
+    # then *Details*, folded (the time line and the loops too: three people found it too long): the chain, the checks, the scenario with its states, the statistics, what was judged and how
+    _order(allx, ["[[bottomline]]", "[[trajectory | map]]", "[[verdicts]]", "[[requirements | failures, plots]]", "[[quality | quiet]]", "[[gaps | quiet]]",
+                  "## Conclusion", "## Details", "[[moments | run, quiet]]", "[[tracking]]", "[[chain table | recorded]]", "[[health | quiet]]", "[[trajectory | table]]", "[[states | times]]",
                   "[[overview | table]]", "### Coverage", "[[coverage]]", "signalviewer-cli check bench.csv", "### How it was checked", "[[method]]"])
-    assert allx.count("\n## ") == 7 and "\n## " not in allx.split("## Reference")[1]      # one fold holds all that is looked up
+    assert allx.count("\n## ") == 5 and "\n## " not in allx.split("## Details")[1]      # one fold holds all that is looked up
     assert allx.rstrip().endswith("[[method]]") and "[[chain sixdof]]" not in allx
     assert "[[verdicts | observations]]" not in allx                   # with criteria the Results table has them
     # what Verification had: how to judge the same files again outside the app
@@ -128,7 +128,7 @@ def test_rp1_each_section_only_when_it_has_something_to_say():
     assert autoreport.two_in_one(SCAN)                                  # a scan with no file on its objects: as before
     # two files: what changed comes first; one map, no states table per file
     two = autoreport.ready_text("auto", SCAN, "en")
-    _order(two, ["[[bottomline]]", "[[trajectory | map]]", "[[differences]]", "[[comparison]]", "[[gaps | quiet]]", "[[tracking]]", "## Reference", "[[health | quiet]]", "[[trajectory | table]]", "[[overview | table]]", "[[method]]"])
+    _order(two, ["[[bottomline]]", "[[trajectory | map]]", "[[differences]]", "[[comparison]]", "[[gaps | quiet]]", "## Details", "[[tracking]]", "[[health | quiet]]", "[[trajectory | table]]", "[[overview | table]]", "[[method]]"])
     assert "[[states]]" not in two and "[[states | times]]" in autoreport.ready_text("auto", dict(ONE, states=SCAN["states"]), "en")
     # three files or more: nothing per file
     for n in (3, 10, 40):

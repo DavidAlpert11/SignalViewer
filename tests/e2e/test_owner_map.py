@@ -143,11 +143,11 @@ def test_every_stage_has_a_mark_and_the_next_step_stands_at_one_place(pg):
     titles = S(pg, "s.ws.tabs.flatMap(t => t.plots.map(p => p.title + '|' + p.signals.length))")
     assert not [x for x in titles if "(achieved)" in x and x.endswith("|1")], titles
     seen, at = [], []
-    while pg.locator(".ra-next").count():
-        r = pg.locator(".ra-next").bounding_box()
+    while pg.locator(".ra-next:not(.ra-report)").count():
+        r = pg.locator(".ra-next:not(.ra-report)").bounding_box()
         at.append((round(r["x"] + r["width"]), round(r["y"])))
         seen.append(S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).check"))
-        pg.locator(".ra-next").click()
+        pg.locator(".ra-next:not(.ra-report)").click()
         pg.wait_for_function("(was) => { const s = window.__sv.state(); return s.ws.tabs.find(t => t.id === s.ws.activeTab).check !== was; }", arg=seen[-1])
         pg.locator(".run-answer").wait_for()
     assert seen == ["map", "navigation", "sensors", "guidance", "control", "actuators", "mixer"], seen

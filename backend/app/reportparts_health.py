@@ -79,7 +79,7 @@ def findings(store, run_id: str) -> Dict[str, Any]:
 def checked(store, run_id: str) -> Dict[str, Any]:
     """`findings` beside the one list of what stands out (app/departures.py), as Checks, the report and the command line say them: never "fine" of a
     stretch the list accuses - a loop follows its command, except there - and a warning about a signal the list does not name is worth knowing, no
-    more (`calm`). `found`: how many things stand out. Kept in the rig's history (OR-N5)."""
+    more (`calm`); one of a signal the list names is a detail of what stands out (`said`), not one more. `found`: how many things stand out. Kept in the rig's history (OR-N5)."""
     from app import history as ah
     from app.departures import _bare, kept
     got = findings(store, run_id)
@@ -102,6 +102,8 @@ def checked(store, run_id: str) -> Dict[str, Any]:
             pass                                         # (a message of the log names no signal: it is of an item when it came with it)
         elif f["level"] == "warning" and f["code"] != "rule" and not mine and not any(_bare(s) in {_bare(x) for q in every for x in q["signals"]} for s in sigs):
             f = {**f, "calm": True}
+        if f["level"] == "warning" and f["code"] != "rule" and not f.get("calm") and sigs:
+            f = {**f, "said": True}                      # a detail of what stands out, which is counted there: one count, no second alarm
         out.append(f)
     rank = {"error": 0, "warning": 1, "ok": 3}
     out.sort(key=lambda f: 2 if f.get("calm") else rank[f["level"]])
@@ -202,7 +204,7 @@ def health(p: Part, rids: List[str], arg: str, o: Dict):
         for line in got["thresholdsWords"].get(p.lang, got["thresholdsWords"]["en"]) if found and not (one_table and rid != rids[0]) else ():
             p.say("*%s*" % line)
         if found and not one_table:
-            p.say(table(["", S_["hp_finding"], S_["hp_when"]], [["·" if f.get("calm") else _MARK[f["level"]], sentence(f, p.lang), _when(f)] for f in found]))
+            p.say(table(["", S_["hp_finding"], S_["hp_when"]], [["·" if f.get("calm") or f.get("said") else _MARK[f["level"]], sentence(f, p.lang), _when(f)] for f in found]))
         if got.get("setAside"):                          # OR-N2: what was set aside is counted, never hidden
             p.say(("*%s: %%s*" % name if one_table else "*%s*") % S_["hp_aside1" if len(got["setAside"]) == 1 else "hp_aside"].format(
                 n=len(got["setAside"]), list="; ".join(sentence(f, p.lang) for f in got["setAside"][:6])

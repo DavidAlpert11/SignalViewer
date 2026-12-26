@@ -81,6 +81,7 @@ export const en = {
   usedRemembered: "{name}: opened with the import settings remembered for this folder",
   forget: "Forget",
   notFound: "not found",
+  cursorValueHint: "The values beside the names are at the cursor (T1), not under the pointer",
   hoverValue: "Value under the pointer (from the drawn points)",
   deltaHint: "Between the cursors: the value at cursor 2 minus the value at cursor 1",
   baseTag: "Baseline",

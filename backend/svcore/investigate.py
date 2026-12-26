@@ -327,6 +327,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     saturated signals, gaps in the recording, spikes. `r` is the file's Run; files with more than
     `wide` signals are scanned on their first `wide` only (said in the result)."""
     from svcore import overview as ov, units, worth_knowing as wk
+    from svcore.reportparts import wraps
     names = list(r.signals)
     run_end = float(r.end_time + (r.time_offset or 0))
     # the first candidate that reads as phases: one changing at every message is passed over (MAX_PHASES)
@@ -373,7 +374,10 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         if not discrete:
             ok = np.isfinite(y) & np.isfinite(t)
             tt, yy = np.asarray(t, float)[ok], np.asarray(y, float)[ok]
-            lv = wk.level_change(tt, yy)
+            per = wraps(n, yy)                           # a heading that passes north did not change its level
+            lv = wk.level_change(tt, np.unwrap(yy, period=per) if per else yy)
+            if lv and per and yy.min() >= 0:
+                lv.update(before=lv["before"] % per, after=lv["after"] % per)
             if lv:
                 notes.append({"kind": "level", "signal": n, "a": lv["t"], "b": lv["t"], "before": lv["before"], "after": lv["after"], "score": lv["score"]})
             # a log or a protocol writes its own units by definition (rad/s in one message, deg/s in the next): no news there

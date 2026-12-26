@@ -49,7 +49,7 @@ def test_the_end_to_end_report_folds_by_stage(browser, page_file):
     pg.locator("details.more > summary").click()                               # and N more - unfolds in place
     more = pg.locator("details.more li")
     assert more.count() > 5
-    pg.locator("main li", has_text="ctrl.q: off its command").first.locator("a", has_text="details").click()
+    pg.locator("main li", has_text="ctrl.q: was up to").first.locator("a", has_text="details").click()
     pg.wait_for_function("document.getElementById('h-control').closest('details.sec3').open")   # the stage it was found in
     pg.emulate_media(media="print")
     pg.evaluate("window.dispatchEvent(new Event('beforeprint'))")

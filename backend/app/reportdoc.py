@@ -755,7 +755,8 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
     def render(bs):
         return blocks_html(bs, items, S, req.get("theme", "light"), plots, req.get("base") or "", req.get("words") or {})
     # RP2: the page being written shows every section open; the delivered page folds them under their status line
-    body = render(blocks) if req.get("preview") else _folded(blocks, render, S)
+    # (but what is only looked up: closed in both)
+    body = _details_closed(blocks, render) if req.get("preview") else _folded(blocks, render, S)
     body = _hebrew_dirs(body) if lang == "he" else _latin_dirs(body)
     body = _status_dots(body)
     for p in plots:
@@ -777,6 +778,78 @@ _SENTENCE = re.compile(r"^(.{20,}?[.!?])(\s|$)")
 _CODE = re.compile(r"<(script|style)\b[\s\S]*?</\1>", re.I)    # a live page's script is no gist, no status
 
 
+# the headings of what a reader looks up and is not told: closed in the page - also in the preview -, an appendix in PDF / Word. By their text, so
+# a report saved before (its *Reference*) opens the same way, and one that a person wrote with other headings is as it was
+DETAILS = {"Details - the numbers behind these pages", "פרטים - המספרים שמאחורי הדפים האלה", "Reference - the numbers behind these pages",
+           "לעיון - המספרים שמאחורי הדפים האלה", "Every check of this stage", "כל הבדיקות של השלב הזה"}
+APPENDIX = {"en": "Appendix - details", "he": "נספח - פרטים"}
+
+
+def _is_details(b: dict) -> bool:
+    return b["t"] == "heading" and b["level"] >= 2 and b["text"].strip() in DETAILS
+
+
+def _end_of(blocks: List[dict], i: int) -> int:
+    """Where the section that heading `i` opens ends. A stage's tables end at its first plot too: the plot of what is off is not looked up, it is shown."""
+    if blocks[i]["level"] > 2 and _is_details(blocks[i]):
+        plot = next((j for j in range(i + 1, len(blocks)) if blocks[j]["t"] == "para" and MARK.fullmatch(blocks[j]["text"].strip())), len(blocks))
+        return min(plot, next((j for j in range(i + 1, len(blocks)) if blocks[j]["t"] == "heading" and blocks[j]["level"] <= blocks[i]["level"]), len(blocks)))
+    return next((j for j in range(i + 1, len(blocks)) if blocks[j]["t"] == "heading" and blocks[j]["level"] <= blocks[i]["level"]), len(blocks))
+
+
+def _details_closed(blocks: List[dict], render) -> str:
+    """The blocks with their DETAILS closed under their heading; the rest as `render` writes it."""
+    out, i = [], 0
+    while i < len(blocks):
+        j = next((k for k in range(i, len(blocks)) if _is_details(blocks[k])), len(blocks))
+        if j > i:
+            out.append(render(blocks[i:j]))
+        if j == len(blocks):
+            break
+        end = _end_of(blocks, j)
+        out.append('<details class="sec sec%d sec-more"><summary>%s</summary><div class="sec-body">%s</div></details>' % (min(blocks[j]["level"], 3), render([blocks[j]]), _details_closed(blocks[j + 1:end], render)))
+        i = end
+    return "".join(out)
+
+
+def appendix(blocks: List[dict], lang: str = "en") -> List[dict]:
+    """A printed report: the DETAILS after everything else, from a page of their own - each under the heading of the section it was taken from."""
+    keep: List[dict] = []
+    back: List[dict] = []
+    i, over = 0, ""
+    while i < len(blocks):
+        b = blocks[i]
+        if _is_details(b):
+            end = _end_of(blocks, i)
+            part = blocks[i + 1:end]
+            if b["level"] > 2 and part:                  # a stage's tables: under the stage's name
+                back.append({**b, "level": 3, "text": over or b["text"]})
+            back += part
+            i = end
+            continue
+        if b["t"] == "heading" and b["level"] in (2, 3):
+            over = b["text"]
+        keep.append(b)
+        i += 1
+    if not back:
+        return blocks
+    head = {"t": "heading", "level": 2, "text": APPENDIX["he" if lang == "he" else "en"]}
+    return keep + [{"t": "pagebreak"}, head] + back
+
+
+def details_as_sections(blocks: List[dict]) -> List[dict]:
+    """A deck has no fold and no appendix: what stands under *Details* are sections of their own, as its slides count and name them."""
+    out: List[dict] = []
+    inside = False
+    for b in blocks:
+        if b["t"] == "heading" and b["level"] <= 2:
+            inside = b["level"] == 2 and _is_details(b)
+            if inside:
+                continue
+        out.append({**b, "level": b["level"] - 1} if inside and b["t"] == "heading" else b)
+    return out
+
+
 def _folded(blocks: List[dict], render, S: Dict) -> str:
     """RP2 (owner, 2026-12-10: "an HTML that can expand or collapse ... each with an optional expansion"): the text
     before the first `##` is the answer and stays open; every `##` section - and inside it every `###` - is a <details>
@@ -793,12 +866,12 @@ def _folded(blocks: List[dict], render, S: Dict) -> str:
 def _fold(blocks: List[dict], level: int, render) -> str:
     starts = [i for i, b in enumerate(blocks) if b["t"] == "heading" and b["level"] == level]
     if not starts:
-        return render(blocks)
-    out = [render(blocks[:starts[0]])]
+        return _details_closed(blocks, render)
+    out = [_details_closed(blocks[:starts[0]], render)]
     for k, i in enumerate(starts):
         part = blocks[i + 1: starts[k + 1] if k + 1 < len(starts) else len(blocks)]
         head = render([blocks[i]])
-        inner = _fold(part, level + 1, render) if level < 3 else render(part)
+        inner = _fold(part, level + 1, render) if level < 3 else _details_closed(part, render)
         text = _TAG.sub("", _CODE.sub("", inner))
         for b in part:                                    # what the marks mean is no mark: a passed report's *How it was checked* was red
             if b["t"] == "para" and b.get("text", "").startswith(("**Verdicts.**", "**הכרעות.**")):
@@ -822,8 +895,8 @@ def _fold(blocks: List[dict], level: int, render) -> str:
             gist = one[:180] + ("…" if len(one) > 180 else "")
             break
         # a live page in it (the Sweeps decision page) is the answer itself: open (RP2 closed it - e2e sweeps_decision)
-        # ... and so is a recording's own opening in a report of several (reportparts_verdicts.ANSWER)
-        live = ' open' if 'class="pic-live"' in inner or any(b["t"] == "para" and b.get("text", "").startswith("\u2064") for b in lead) else ''
+        # ... so is the plot of each finding (the row's name is there), and a recording's own opening in a report of several (reportparts_verdicts.ANSWER)
+        live = ' open' if 'class="pic-live"' in inner or any(b["t"] == "para" and b.get("text", "").startswith("\u2064") for b in lead) or ' id="dep-' in inner else ''
         out.append('<details class="sec sec%d"%s><summary>%s%s%s</summary><div class="sec-body">%s</div></details>'
                    % (level, live, head, '<span class="sec-st">%s</span>' % st if st else "",
                       # a Hebrew line that opens with a file or signal name is still right to left (para_rtl); the gist is
@@ -904,6 +977,7 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
     lang = req.get("lang", "en")
     S = R.STRINGS.get(lang, R.STRINGS["en"])
     blocks, items = resolve(store, req, progress, for_html=False)
+    blocks = appendix(blocks, req.get("lang", "en"))
     title = req.get("title") or next((b["text"] for b in blocks if b["t"] == "heading" and b["level"] == 1), "") or "Signal Viewer report"
     ink, muted = "#0f1822", "#5a6979"
     PT = 1 / (11.69 * 72)                       # one point in figure height
@@ -1232,6 +1306,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
     S = R.STRINGS.get(lang, R.STRINGS["en"])
     words = req.get("words") or {}
     blocks, items = resolve(store, req, progress, for_html=False)
+    blocks = appendix(blocks, req.get("lang", "en"))
     base = req.get("base") or ""
     doc = Document()
 

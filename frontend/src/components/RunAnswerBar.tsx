@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { api, type Compared, type RunLine, type RunMark, type StageCard } from "../api";
+import { api, type Compared, type RunInfo, type RunLine, type RunMark, type StageCard } from "../api";
 import { chainOpts } from "../autoSettings";
 import { useT, type TKey } from "../i18n";
 import { mapFly } from "../globeBridge";
@@ -42,7 +42,9 @@ export default function RunAnswerBar() {
   const steps = stepsOf(tabs, runs, run.id), have = [...steps.keys()];
   const a = answerOf(got.res, step, have, lang);
   // a run whose end and navigation cannot be told (a flight log with one GNSS): what stands out in it, as any recording's
-  const to = (s: CheckStep | null) => { const go = s && steps.get(s);
+  const to = (s: CheckStep | "report" | null) => {
+    if (s === "report") return <button className="btn primary ra-next ra-report" onClick={() => { void toReport(run); }}>{t("raNext", { step: t("raStep_report") })}</button>;
+    const go = s && steps.get(s);
     return go ? <button className="btn primary ra-next" onClick={() => actions.switchTab(go.id)}>{t("raNext", { step: t(`raStep_${s}` as TKey) })}</button> : undefined; };
   if (!a) return step === "map" ? <LookLine key={run.id} tab={tab} runId={run.id} go={to(stepAfter("map", have))} /> : null;
   return (
@@ -51,6 +53,14 @@ export default function RunAnswerBar() {
       absent={a.absent} meanwhile={a.meanwhile} own={step === have[0] && (run.siteOrigin && got.res.answer?.heights?.corner !== undefined ? <PlacedBy runId={run.id} at={run.siteOrigin} file={run.name} /> : !!got.res.plan?.unplacedLocal?.length && !run.siteOrigin && <StartPlace runId={run.id} />)}
       go={to(a.next)} card={step !== "map" && a.card?.rows.length ? <StageTable card={a.card} /> : null} />
   );
+}
+
+/** After the last step: the report as it is, or - nothing written yet - the automatic one of this recording. */
+async function toReport(run: RunInfo) {
+  if (useApp.getState().ws.report?.doc?.text.trim()) { actions.openReport(); return; }
+  const { writeReady } = await import("../reportReady");
+  actions.openReport();
+  await writeReady("auto", [run]).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
 }
 
 /** (the short line has no full stop: that alone is nothing more to read) */
@@ -79,8 +89,8 @@ function Line({ tab, step, run, mark, before = "", short, head, lead, next, go, 
   const end = <span className="ra-end">{go}<button className="iconbtn sm ra-close" aria-label={t("raClose")} title={t("raCloseHint")} onClick={() => actions.setRunLine(tab.id, "hidden")}>×</button></span>;
   if (!whole) return (
     <section className="run-answer ra-short" aria-label={t("raLabel")} data-step={step}>
-      {file}{badge}<p className="ra-one">{short || head}</p>
-      {(!!lead || !!next || !!short && bare(short) !== bare(head)) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}{end}
+      {file}{badge}<div className="ra-row"><p className="ra-one">{short || head}</p>
+      {(!!lead || !!next || !!short && bare(short) !== bare(head)) && <button className="linkbtn ra-more" aria-expanded={false} onClick={() => setOpen(true)}>{more > 0 ? t("raMoreN", { n: more }) : t("raMore")}</button>}</div>{end}
       {meanwhile && <p className="ra-meanwhile">{meanwhile}</p>}
       {(absent || own) && <div className="ra-under">{absent && <p className="ra-absent">{absent}</p>}{own}</div>}{card}
     </section>

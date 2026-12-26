@@ -25,7 +25,7 @@ export default function FoundBar() {
   const [why, setWhy] = useState(false);
   const [pick, setPick] = useState<{ id: string; over: string | null } | null>(null);
   // it speaks of the recording on the screen; another one is chosen here, until the screen turns to another
-  const front = useApp((s) => tabRun(activeTab(s.ws), s.runs));
+  const front = useApp((s) => tabRun(activeTab(s.ws), s.runs) ?? s.stripRun);      // (a new tab is of none: the strip over it names one)
   // RW-1.12: more than two chips are one line ("Found in <file>: 5 ▸") until opened - five chips took 210 px from the
   // signal list (the objects' offer, a sentence with its own actions, stays). null: by the number of chips; the
   // user's own fold / unfold stays for this view

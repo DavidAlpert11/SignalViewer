@@ -252,7 +252,7 @@ def test_the_automatic_report_of_a_general_recording(pg):
     h = S(pg, "s.reportPreviewHtml")
     # RP-1: the evidence, where each requirement failed, the phase - not a plot per signal (the statistics are a table;
     # [[overview]] written by hand still plots them)
-    assert 3 <= h.count('class="plot') <= 6 and "Each signal's mean in each state" not in h and "| RPM" not in h and "Reference - the numbers behind these pages" in h
+    assert 3 <= h.count('class="plot') <= 6 and "Each signal's mean in each state" not in h and "| RPM" not in h and "Details - the numbers behind these pages" in h
     shot(pg, "auto_general.png")
     if SHOT:
         with open(os.path.join(SHOT, "auto_general.html"), "w", encoding="utf-8") as fh:
@@ -294,7 +294,7 @@ def test_several_runs_what_sets_the_different_ones_apart(pg):
     preview_has(pg, "Across the runs", "10 runs, 6 checks", "The runs side by side", "10 runs, ", "stands apart from the other runs", "What sets the different runs apart",
                 "splits the runs most clearly", "by luck", "3 of 10 runs</strong> have something outside", "The tracks together", timeout=120000)
     h = S(pg, "s.reportPreviewHtml")                 # the first page and ONE table of what is outside in the ten runs, nothing per file
-    assert 1 <= h.count("Vibration very high") <= 2 and "GPS kept its 3D fix" not in h and "Reference - the numbers" not in h
+    assert 1 <= h.count("Vibration very high") <= 2 and "GPS kept its 3D fix" not in h and "Details - the numbers" not in h
     pg.evaluate("() => window.__sv.state().commit(w => { w.report.doc.text = '# T\\n\\n[[summary]]\\n\\n[[runs mean VIBE[0].VibeZ > 20 | pattern {vehicle}_{date}]]\\n'; return w; })")
     preview_has(pg, "The different ones are where mean VIBE[0].VibeZ [m/s/s] &gt; 20", "3 of the 10 runs", "X8-A_2026-10-07.bin",
                 "The different runs", "VIBE[0].VibeX [m/s/s] · mean", "● different", "is different in 3 of 10 runs")

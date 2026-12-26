@@ -251,6 +251,10 @@ def suggest(files: Sequence[Dict], overlap: float = 0.8, shared_max: float = 0.3
             stem = stem_of([a["name"], b["name"]])
             sa, sb = set(a.get("stages") or ()), set(b.get("stages") or ())
             completes = bool(sa ^ sb) and bool(sa or sb)
+            # each whole by itself (both with a model, a navigation, a guidance), or told apart by a number alone and recorded over the same time
+            # (shot_17, shot_18): two runs, whatever their names share
+            if len(sa & sb) >= 2 or stem and all(x.isdigit() for x in part_labels([a["name"], b["name"]])):
+                continue
             if not stem and not completes:
                 continue
             # neither a name in common nor a signal both have, or one of them much longer: nothing says they are one recording

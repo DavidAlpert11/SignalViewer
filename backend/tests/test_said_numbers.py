@@ -155,3 +155,183 @@ def test_the_navigation_says_what_the_distance_reads(matrix, k):
     assert float(m.group(2)) == pytest.approx(x[i], abs=0.051), (said, x[i])
     if a["kind"] == "truth" and not a["nav"][0]["beyond"]:
         assert "stayed within" in said                   # a healthy navigation is not "off"
+
+
+# ------------------------------------------------------------------ the kinds with a place, a clock or a motion in them
+
+def _cols(path):
+    """The file's own columns by a plain reading, and their names."""
+    if path.endswith(".h5"):
+        import h5py
+        with h5py.File(path, "r") as f:
+            out = {}
+            f.visititems(lambda n, x: out.update({n: np.asarray(x, float)}) if isinstance(x, h5py.Dataset) and x.ndim == 1 and x.dtype.kind in "fi" else None)
+        return out
+    with open(path, encoding="utf-8") as f:
+        skip = 0
+        while f.readline().startswith("#"):
+            skip += 1
+    df = pd.read_csv(path, skiprows=skip)
+    return {c: pd.to_numeric(df[c], errors="coerce").to_numpy(float) for c in df.columns}
+
+
+def _metres(lat, lon, lat0, lon0):
+    f = np.radians(lat0)
+    k = 1 - 0.00669438 * np.sin(f) ** 2
+    return np.radians(lat - lat0) * 6335439.327 / k ** 1.5, np.radians(lon - lon0) * 6378137 / np.sqrt(k) * np.cos(f)
+
+
+def _finding(path, start):
+    s = Store()
+    rid = s.open_file(path).id
+    every = [x for it in departures(s, rid)["items"] for x in [it, *it["with"]]]
+    q = next(x for x in every if x["id"].startswith(start))
+    return q, re.sub("[\u2066-\u2069*]", "", text_of({**q, "with": []}))
+
+
+def _numbers(said, pattern):
+    m = re.search(pattern.replace("#", N), said)
+    assert m, (said, pattern)
+    return [float(x) for x in m.groups()]
+
+
+def test_a_lost_gnss_says_when_and_how_far_the_navigation_went(matrix):
+    c = _cols(matrix["01"])
+    _q, said = _finding(matrix["01"], "missing")
+    dur, a, b, far = _numbers(said, r"no samples, for # s \(# – # s\).*horizontal error of nav reached # m")
+    t = c["time"][np.isfinite(c["gnss.lat"])]
+    k = int(np.argmax(np.diff(t)))
+    assert (a, b) == (pytest.approx(t[k], abs=0.051), pytest.approx(t[k + 1], abs=0.051)) and dur == pytest.approx(t[k + 1] - t[k], abs=0.51), said
+    n, e = (x - y for x, y in zip(*(_metres(c[o + ".lat"], c[o + ".lon"], c["phys.lat"][0], c["phys.lon"][0]) for o in ("nav", "phys"))))
+    w = (c["time"] >= t[k]) & (c["time"] <= t[k + 1] + 1)
+    assert far == pytest.approx(np.nanmax(np.hypot(n, e)[w]), rel=0.012), said
+
+
+def test_a_late_gnss_says_its_delay_and_what_is_left_without_it(matrix):
+    c = _cols(matrix["13"])
+    _q, said = _finding(matrix["13"], "late")
+    lag, d, rest = _numbers(said, r"is # s late.*the place # m back.*it is # m off")
+    of = lambda o, x: next(v for n, v in c.items() if n.startswith(o) and n.endswith(x))              # noqa: E731
+    (t, la, lo), (u, ra, ro) = ((of(o, "time"), of(o, "lat"), of(o, "lon")) for o in ("truth", "gnss"))
+    north, east = _metres(la, lo, la[0], lo[0])
+    gn, ge = _metres(ra, ro, la[0], lo[0])
+
+    def off(x):
+        w = u - x >= t[0]
+        return float(np.median(np.hypot(gn - np.interp(u - x, t, north), ge - np.interp(u - x, t, east))[w]))
+    best = min(np.arange(0, 3, 0.01), key=off)
+    assert lag == pytest.approx(best, abs=0.05) and d == pytest.approx(off(0), rel=0.02) and rest == pytest.approx(off(best), rel=0.05), (said, best, off(0), off(best))
+
+
+def test_a_missed_target_says_the_nearest_it_came_and_when(matrix):
+    c = {re.sub(r" \[.*", "", k): v for k, v in _cols(matrix["05"]).items()}
+    _q, said = _finding(matrix["05"], "target")
+    d, up, t = _numbers(said, r"missed by # m, # m too high, at # s")
+    far = np.sqrt(sum((c["Physics.ned." + k] - c["Target.ned." + k]) ** 2 for k in "xyz"))
+    k = int(np.nanargmin(far))
+    assert up == pytest.approx(c["Target.ned.z"][k] - c["Physics.ned.z"][k], rel=0.006), said          # (down is positive)
+    assert d == pytest.approx(far[k], rel=0.006) and t == pytest.approx(c["Time"][k], abs=0.051), (said, far[k], c["Time"][k])
+
+
+def test_a_way_off_its_line_says_the_widest(matrix):
+    c = _cols(matrix["09"])
+    q, said = _finding(matrix["09"], "way")
+    k, d, t = _numbers(said, r"waypoint # went # m off its line, at # s")
+    lat0, lon0 = c["sixdof.lat"][0], c["sixdof.lon"][0]
+    n, e = _metres(c["sixdof.lat"], c["sixdof.lon"], lat0, lon0)
+    wn, we = _metres(c["gdn.wp.lat"], c["gdn.wp.lon"], lat0, lon0)
+    new = np.flatnonzero(np.r_[True, (np.diff(wn) != 0) | (np.diff(we) != 0)])
+    i = int(np.argmin(np.abs(c["time"] - t)))
+    j = int(np.searchsorted(new, i, "right")) - 1
+    a = (wn[new[j - 1]], we[new[j - 1]]) if j else (n[0], e[0])
+    b = (wn[i], we[i])
+    side = np.abs((b[0] - a[0]) * (e - a[1]) - (b[1] - a[1]) * (n - a[0])) / np.hypot(b[0] - a[0], b[1] - a[1])
+    w = (c["time"] >= q["t0"]) & (c["time"] <= q["t1"])
+    assert d == pytest.approx(side[w].max(), rel=0.012) and t == pytest.approx(c["time"][w][np.argmax(side[w])], abs=0.051), (said, side[w].max())
+
+
+def test_a_height_that_left_says_from_what_to_what(matrix):
+    c = _cols(matrix["14"])
+    _q, said = _finding(matrix["14"], "left")
+    a, b, t0, t1 = _numbers(said, r"went from # m to # m off true, between # and # s")
+    t = next(iter(c.values()))
+    of = lambda o: next(v for n, v in c.items() if n.startswith(o + "_pos_u"))                        # noqa: E731
+    e = of("est") - of("true")
+    before, after = np.median(e[t < t0]), np.median(e[t > t1])
+    assert abs(a) == pytest.approx(abs(before), abs=0.15) and abs(b) == pytest.approx(abs(after), rel=0.05), (said, before, after)
+    go = np.abs(e - before) / abs(after - before)
+    assert np.median(go[(t > t0 - 5) & (t < t0)]) < 0.3 and np.median(go[(t > t1) & (t < t1 + 5)]) > 0.75, said
+
+
+def test_a_solution_that_left_the_others_says_how_far_and_when(matrix):
+    c = _cols(matrix["11"])
+    _q, said = _finding(matrix["11"], "nav")
+    d, t, rest = _numbers(said, r"INS2 left the other solutions, up to # m from the middle of them horizontally, at # s.*within # m of each other")
+    P = {k: _metres(c[k + ".lat"], c[k + ".lon"], c["INS1.lat"][0], c["INS1.lon"][0]) for k in ("INS1", "INS2", "INS3")}
+    far = np.hypot(*(P["INS2"][i] - (P["INS1"][i] + P["INS3"][i]) / 2 for i in (0, 1)))
+    k = int(np.nanargmax(far))
+    assert d == pytest.approx(far[k], rel=0.012) and t == pytest.approx(c["time"][k], abs=0.051), (said, far[k])
+    assert rest == pytest.approx(np.nanmax(np.hypot(*(P["INS1"][i] - P["INS3"][i] for i in (0, 1)))), rel=0.012), said
+
+
+def _mean(y, n):
+    return np.convolve(y, np.ones(n) / n, "same")
+
+
+def test_a_velocity_against_its_imu_says_the_most_between_them(matrix):
+    """A rate of change is read over a second (the plot of the navigation page): the sentence says so."""
+    c = _cols(matrix["01"])
+    q, said = _finding(matrix["01"], "el:")
+    n, t0, d = _numbers(said, r"accelerations: # times, from # s, by up to # m/s² \(averaged over 1 s\)")
+    t = c["time"]
+    r, p, y = (np.radians(c["nav.att." + k]) for k in ("roll", "pitch", "yaw"))
+    f = [c["imu.acc_" + k] for k in "xyz"]
+    f = [np.interp(t, t[np.isfinite(x)], x[np.isfinite(x)]) for x in f]
+    x1, y1, z1 = f[0], np.cos(r) * f[1] - np.sin(r) * f[2], np.sin(r) * f[1] + np.cos(r) * f[2]
+    x2, z2 = np.cos(p) * x1 + np.sin(p) * z1, -np.sin(p) * x1 + np.cos(p) * z1
+    imu = (np.cos(y) * x2 - np.sin(y) * y1, np.sin(y) * x2 + np.cos(y) * y1, z2 + 9.80665)
+    k = int(round(1 / np.median(np.diff(t))))
+    e = np.sqrt(sum((_mean(np.gradient(c["nav.vel." + a], t), k) - _mean(b, k)) ** 2 for a, b in zip("ned", imu)))
+    e[:k] = e[-k:] = 0
+    assert d == pytest.approx(e.max(), rel=0.02) and e[(t >= t0 - 0.1) & (t < t0 + 3)].max() > 0.3 * d, (said, e.max())
+
+
+def test_a_position_against_its_own_velocity_says_the_most_between_them(matrix):
+    c = _cols(matrix["10"])
+    q, said = _finding(matrix["10"], "posvel")
+    d, = _numbers(said, r"up to # m/s between them \(averaged over 1 s\)")
+    t = c["time"]
+    n, e = _metres(c["model_latitude"], c["model_longitude"], c["model_latitude"][0], c["model_longitude"][0])
+    k = int(round(1 / np.median(np.diff(t))))
+    r = np.sqrt(sum((_mean(np.gradient(a, t), k) - _mean(c["model_vel_" + b], k)) ** 2 for a, b in ((n, "n"), (e, "e"), (-c["model_altitude"], "d"))))
+    w = (t >= q["t0"]) & (t <= q["t1"])
+    assert d == pytest.approx(r[w].max(), rel=0.05), (said, r[w].max())
+
+
+def test_a_fin_that_ran_away_and_the_acceleration_that_went_the_other_way(matrix):
+    """ "Stopped moving ... from 12.5 s" was read as frozen in its place: the fin had gone from 0.1 to 4.01 deg against its command first."""
+    q, said = _finding(matrix["05"], "stopped")
+    c = {re.sub(r" \[.*", "", k): v for k, v in _cols(matrix["05"]).items()}
+    v, t = _numbers(said, r"fin2 ran to # deg against its command at # s, and stayed there to the end")
+    e = c["Fins.fin2"] - c["Fins.fin2_cmd"]
+    off = c["Time"][np.argmax(np.abs(e) > 0.2)]
+    assert v == pytest.approx(c["Fins.fin2"][-1], abs=0.006) and t == pytest.approx(off, abs=0.06), (said, off)
+    q, said = _finding(matrix["05"], "against")
+    a, b, d = _numbers(said, r"acc_z went the other way than its command at [\d.]+ s, from # m/s\^2 to # m/s\^2, while its command stood at its limit, # m/s\^2")
+    w = (c["Time"] >= q["t0"]) & (c["Time"] <= q["t1"])
+    assert b > a and d < a and d == pytest.approx(c["Guidance.acc_z_cmd"][w].min(), rel=0.01) and b <= c["Guidance.acc_z"][w].max() * 1.01, said
+
+
+def test_linked_moments_are_said_in_the_order_they_came(matrix):
+    """One sentence under the headline, by the clock and with no cause: what ran away, whose command met its limit, how the target was missed."""
+    s = Store()
+    d = departures(s, s.open_file(matrix["05"]).id)
+    said = re.sub("[\u2066-\u2069]", "", d["meanwhile"])
+    assert said.startswith("In time order: at 12.4 s Fins.fin2 against its command, Guidance.acc_z against its command; at 12.8 s the command of Guidance.acc_z at its limit, -200"), said
+    assert "Target missed, 81.8 m too high" in said and not re.search("because|caused|led to|due to", said)
+    times = [float(x) for x in re.findall(r"at ([\d.]+) s", said)]
+    assert times == sorted(times) and len(times) == 3
+    c = {re.sub(r" \[.*", "", k): v for k, v in _cols(matrix["05"]).items()}
+    assert times[1] == pytest.approx(c["Time"][np.argmax(c["Guidance.acc_z_cmd"] <= -200)], abs=0.06)
+    for k in ("07", "14", "16"):                         # one finding alone has no order
+        assert "In time order" not in departures(s, s.open_file(matrix[k]).id)["meanwhile"]

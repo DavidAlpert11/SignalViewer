@@ -6,6 +6,15 @@ import { gridCells, useApp, type Tab } from "../store";
 
 /* Plot colors per theme. Read from this table (not from CSS) because React runs
    chart effects before App sets <html data-theme>. Keep in sync with index.css. */
+/** The right axis' range with its zero at the height of the left one's: a difference put there read "20" on the left axis where it is 0. Only where both
+ *  hold a zero, and while its lines keep a third of the height or more. */
+export function zeroWith(left: [number, number], right: [number, number]): [number, number] {
+  const at = -left[0] / (left[1] - left[0]), [a, b] = right;
+  if (!(at > 0.02 && at < 0.98) || !(a <= 0 && b >= 0) || b <= a) return right;
+  const hi = Math.max(b, (-a * (1 - at)) / at), lo = (-hi * at) / (1 - at);
+  return hi - lo <= 3 * (b - a) ? [lo, hi] : right;
+}
+
 export const PLOT_THEME = {
   dark: { axis: "#8796a8", grid: "#1a2330", amber: "#f2a93b", amberInk: "#1b1305", label: "#d9e1ea", bg: "#0b1016", text: "#d9e1ea", danger: "#ef6b73" },
   light: { axis: "#5a6979", grid: "#edf1f5", amber: "#945d0b", amberInk: "#ffffff", label: "#1f2a36", bg: "#ffffff", text: "#1f2a36", danger: "#b9343e" },

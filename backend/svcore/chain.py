@@ -827,7 +827,7 @@ def path_check(track: Sequence[Series], wps: Sequence[Dict], targets: Sequence[D
         if t_.get("alt") is not None:
             d = np.sqrt(d ** 2 + (al - t_["alt"]) ** 2)
         i = int(np.nanargmin(d))
-        tg.append({"name": t_.get("name", ""), "miss": float(d[i]), "t": float(tt[i]),
+        tg.append({"name": t_.get("name", ""), "miss": float(d[i]), "t": float(tt[i]), "up": float(al[i] - t_["alt"]) if t_.get("alt") is not None and np.isfinite(al[i]) else None,
                    "status": "ok" if d[i] <= o["miss"] else "error"})
     return {"legs": legs, "targets": tg, "shape": shape, "frame": frame, "sanity": found,
             "other": (mission or {}).get("other", []), "edits": (mission or {}).get("edits", []),
@@ -3161,7 +3161,7 @@ def check(p: Dict, read: Reader, is_state: Callable[[str], bool], modes=None, op
                 if geo:
                     tg["geometry"] = geo
                     # where it was at that moment - not its last recorded place
-                    tg.update(miss=geo["miss"], t=geo["t"], status="ok" if geo["miss"] <= o["miss"] else "error")
+                    tg.update(miss=geo["miss"], t=geo["t"], up=geo["up"], status="ok" if geo["miss"] <= o["miss"] else "error")
                     why_t = [("miss", {"d": tg["miss"], "t": tg["t"], "lim": o["miss"]})]
                     why_t.append(("targetGeo", {"r0": geo["range0"], "v": geo["closing"], "los": geo["losMax"], "miss": geo["miss"], "t": geo["t"]}))
                 g.append({"element": tg["name"] or "target", "kind": "target", "status": tg["status"], "numbers": tg,

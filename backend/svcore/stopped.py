@@ -238,3 +238,49 @@ def held(t: np.ndarray, c: np.ndarray, aim: np.ndarray) -> Optional[Dict[str, An
     if moved < 0.5 or c[i] in (float(c.min()), float(c.max())) and long[k] < 0.05 * (t[-1] - t[0]):      # (deg) nothing it had to follow
         return None
     return {"t0": float(t[i]), "t1": float(t[j]), "v": float(c[i]), "usual": max(rest, dt), "moved": moved}
+
+
+def _flat(t: np.ndarray, c: np.ndarray, side: float) -> Optional[float]:
+    """From when a command stood flat at the farthest it went to that `side` (its limit, whatever set it); None: it only touched it."""
+    top = float(np.max(c * side))
+    at = np.flatnonzero(c * side >= top - 1e-6 * max(1.0, abs(top)))
+    run = np.split(at, np.flatnonzero(np.diff(at) > 1) + 1)[0]
+    return float(t[run[0]]) if len(run) >= 10 and t[run[-1]] - t[run[0]] >= 0.1 * (t[-1] - t[0]) else None
+
+
+def against(t: np.ndarray, c: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any]]:
+    """From one moment `y` went the other way than its command, far, and not for as long only as it takes it to answer: {t0, t1, y0, far (the
+    farthest it went from where it was then), v (where that is), at, err (the farthest from its command), c (how far that went the other way), held (from when it stood flat there: a limit), span}. The longest of them; None where it does so again and again (that is how it
+    answers: a height that first dips)."""
+    ok = np.isfinite(t) & np.isfinite(c) & np.isfinite(y)
+    t, c, y = t[ok], c[ok], y[ok]
+    if len(t) < 100 or not t[-1] > t[0]:
+        return None
+    sc, dt = _span(c), float(np.median(np.diff(t)))
+    if not sc > 0 or not dt > 0:
+        return None
+    e = y - c
+    least = max(0.3, 10 * dt, 4.0 * _answers(t, c, y, sc))
+    near = np.flatnonzero(np.abs(e) <= max(0.05 * sc, 3.0 * _noise(y)))
+    away = np.abs(e) > 0.25 * sc
+    edge = np.flatnonzero(np.diff(np.r_[0, away.astype(np.int8), 0]))
+    rows: List[Dict[str, Any]] = []
+    for i, j in zip(edge[::2].tolist(), edge[1::2].tolist()):
+        k = int(np.searchsorted(near, i)) - 1
+        if k < 0 or t[j - 1] - t[i] < least:
+            continue
+        o = int(near[k])
+        if t[i] - t[o] > 5.0 * least:                    # it drifted off, it did not run
+            continue
+        dy, dc = y[i:j] - y[o], c[i:j] - c[o]
+        opp = (dy * dc < 0) & (np.abs(dy) >= 0.15 * sc) & (np.abs(dc) >= 0.15 * sc)
+        lasted = float(opp.sum()) * dt
+        if lasted < least or opp.mean() < 0.5:
+            continue
+        side = float(np.sign(np.sum(dy[opp])))
+        p = i + int(np.argmax(np.where(opp, dy * side, -np.inf)))
+        rows.append({"t0": float(t[o]), "t1": float(t[j - 1]), "y0": float(y[o]), "v": float(y[p]), "at": float(t[p]), "far": float(abs(y[p] - y[o])), "err": float(np.max(np.abs(e[i:j]))), "span": sc,
+                     "c": float(c[i + int(np.argmax(np.where(opp, -dc * side, -np.inf)))]), "long": lasted, "end": j >= len(t) - 1, "held": _flat(t[i:j], c[i:j], -side)})
+    if not rows or len(rows) > 2:
+        return None
+    return max(rows, key=lambda q: q["long"])
