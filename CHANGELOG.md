@@ -2,7 +2,11 @@
 
 ## Next – unreleased
 
-Sweeps is made anew around what you do: run your program, read one answer, decide, and show it.
+## 1.63.0 – 2026-12-26
+
+**Highlights:** **A recording opens on its answer.** A file opens drawn, on the map or on a tab for each stage it has, with one line that says what stands out, when, and by how much - for a bench or a vehicle, also when parts are missing. **Every map is 3D**, with *From above*, *From the side* and a landscape drawn without internet, new vehicle models whose parts move by the recording's own signals, and your own 3D file. **Sweeps is made anew** around what you do: paste the command that works, run it, read one answer, decide, and hand over a page for the boss. **The automatic report is short:** the first page, the scene and the findings' plots; the rest is under *Details*. **Nothing is drawn or read where nothing was measured.** Fewer controls on the first screens; nothing was removed.
+
+**Good to know when you update:** a flat map saved before opens as the 3D map seen from above. On the command line `map` now writes the 3D map (`--above` for one from straight above). *Refresh*, *Clear* and *Live* are in *File ▾*.
 
 ### Added
 
@@ -91,7 +95,6 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A small site looks like one on the 3D map, and in the report:** a vehicle is drawn at the size its site file gives, else never larger than a twentieth of the scene; the poles of the points are a tenth of it; and there is ground under the camera from a few metres away, where it was a hole.
 - **Your own 3D file on the map, easier to place:** the dialog says how large the model comes out at the scale you gave, and that a file cannot be read before it is saved; in a map of local metres it starts at the recording's origin and takes metres east, north and up of it; the map then flies to it. Also from the search (Ctrl+K, *A 3D model on the map*).
 - **More names for the truth:** `ground_truth`, `gt` and `reference` are a truth like `6dof`, `physics` or `true`; `rtk` is a receiver.
-- **An inspection in local metres:** a recording whose position is east / north / up (or north / east / down) in metres is placed by the `"origin"` of the site file beside it and judged like one in latitude / longitude - the path, the distance from each body, the points. A simulator's `location_error_*.csv` is known by its whole header; a bare x / y / z elsewhere is still never guessed. Without a recorded attitude the coverage is said as an upper bound, never as measured. A small synthetic example: `examples/inspection_local`.
 - **Vehicles that look real:** new 3D models of the airliner, the UAV, the quadrotor, the missile, the ship and the car, at their real size, on the 3D map and in the report. An object's colour is on parts made for it - the tail and the engines, a drone's lid and arms, the hull, a car's paint - and the rest keeps its own. Ailerons, elevators and rudders turn about their own slanted hinges. The small icons are the same vehicles seen from above.
 - **The vehicle moves as it did:** new models of the aircraft, UAV, multirotor, missile and car, whose ailerons, elevator, rudder, rotors, propeller, steering and wheels are turned by the recording's own signals, found by their names - on the 3D map and in the report. A wheel that locks is seen to stop. A car or a multirotor is drawn as one without being told. Angles are drawn as recorded (positive: the trailing edge down); rotors turn slower than they really do.
 - **Report: Debrief** - a ready report of its own (and a section of the automatic one, `[[gaps]]`): every command left behind and every navigation gap on one clock, how far off, what came and went with each, and the largest drawn. *Flight end to end* now follows the order of the work: the trajectory, the navigation and its sensors, guidance, control, and the 6-DOF model last.
@@ -271,6 +274,16 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **A recording with an empty position cell opens.** One empty latitude or longitude in a recording with waypoints was enough for the app to stop answering and fill the computer's memory; the path is judged where the position is known.
+- **Another program's `site.json` beside a recording** no longer keeps the recordings near it from opening.
+- **A first line of names stays the names:** also when a name or a text in quotes holds a comma, and when the first rows are nearly empty.
+- **What stands out is said anew** when a site, model or checks file is set beside the recording, when you choose another kind of vehicle, and when a limit changes.
+- **A signal made in an older version from several signals keeps its numbers** where one of them has a time without samples. One made now has no value there.
+- **Ctrl+Z after *Align*** takes the file back together with its lines; closing a file and Undo brings back the unit conversions of the signals made from it.
+- **A report takes in every part of a recording that was split into parts;** with two parts of one file it read only the first.
+- **The map keeps its borders over a satellite picture**, keeps its ground during a long flight, and the still map of a computer with no 3D follows every choice. A session opens with its own map switches, and a template keeps *Clean picture*, the names and the rings.
+- **A long study goes on as fast as before:** the tables of its earlier rounds are not read again at every step.
+- The origin written above a table (`# origin 47.3921 N 9.6512 E 412`) is read with its height also without the *m*.
 - **Nothing is drawn, or read, where nothing was measured.** A receiver without a fix for 32 s was drawn as a straight line across the gap on the report's page, and on the screen beside a faster signal, and a click there read a value nobody measured. A gap is now a gap in every plot, on the map and in the 3D view (no track, no vehicle and no error surface there) and between two signals set against each other; the cursor says *—*. The check says it once, *"gnss.alt: no samples for 32.2 s"*, not also *"1 sample is not a number"*. A sample alone inside a gap is a dot, in every view. What is slow, irregular, sent in bursts or only when it changes has no gaps for it. A script that reads `check --auto` still finds it as `auto: nonFinite` (`--json` adds `"code": "noSamples"`), and the height profile stops there too.
 - **The automatic report is short:** the first page, the map and the plot of each finding. The time line, the loops, the statistics and the tables of every stage are under *Details* - closed in the page (one press opens them), an appendix in PDF and Word. Nothing is left out, and a report you saved reads as it did.
 - **The wheel over a plot of a report goes on down the page** also in a report with a map and a time bar; Ctrl + wheel zooms - also the plot of a finding, which stayed at its own stretch.
