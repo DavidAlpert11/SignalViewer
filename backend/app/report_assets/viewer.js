@@ -11,6 +11,7 @@
   var SEC = T.sec || "s";            // A3: the time's unit in the report's language
   // R1: a replay page has one time for the whole page (report.py's _replay); a report keeps a cursor per plot
   var RP = R.replay || null;
+  var SCREEN = !!RP && !document.querySelector(".tabpane.doc");      // a replay by itself, not a written report that has one in it
   // one zoom and one cursor for the time plots of a tab (the 🔗 button; a replay page: RP.link)
   var LINK = { on: !RP && R.link !== false };
   function linked() { return RP ? RP.link !== false : LINK.on; }
@@ -282,11 +283,11 @@
       .map(function (s) { return s.unit ? s.label + " [" + s.unit + "]" : s.label; }).join(", "); };
     var rightColor = hasRight ? spec.signals.filter(function (s) { return s.axis === "right"; })[0].color : null;
     if (spec.mode === "time") {
-      var r0 = spec.range;
+      var r0 = spec.range;                             // a plot of one stretch (a finding's) opens on it, and is zoomed as any other
       data = this.timeData(r0 ? r0[0] : null, r0 ? r0[1] : null);
       opts = { width: w, height: h + lanes.length * (LANE + 2), padding: [8 + lanes.length * (LANE + 2), 12, 0, 4], legend: { show: false },
         cursor: { y: false, drag: box, bind: { dblclick: function () { return null; } } },
-        scales: Object.assign({ x: { time: false, auto: !r0, range: r0 ? function () { return [r0[0], r0[1]]; } : undefined },
+        scales: Object.assign({ x: { time: false, auto: !r0, range: r0 ? function () { return self.xZoom || [r0[0], r0[1]]; } : undefined },
           y: { auto: true, range: function (u, mn, mx) { return self.yZoom || uPlot.rangeNum(mn, mx, 0.1, true); } } },   // Z1: the values
           hasRight ? { y2: { auto: true } } : {}),
         axes: [Object.assign({}, axis, { size: 34, values: xTicks, space: function (u) { return isClock(u.scales.x.min) ? 76 : 50; } }), Object.assign({}, axis, { size: 56, values: ticks },
@@ -351,12 +352,12 @@
       var onY = !inside && e.clientX < rc.left && e.clientY >= rc.top && e.clientY <= rc.bottom;
       var onX = !inside && e.clientY > rc.bottom && e.clientX >= rc.left && e.clientX <= rc.right;
       if (!inside && !onY && !onX) return;
-      // a report is a page to read: the wheel over a plot goes on down the page, with Ctrl (or Shift, Alt) it zooms; a replay is one screen
-      if (!RP && inside && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
+      // a report is a page to read (also one with a scene and a time bar in it): the wheel over a plot, its axes too, goes on down the page, with Ctrl (or Shift, Alt) it zooms; a replay is one screen
+      if (!SCREEN && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
       e.preventDefault();
       var both = spec.mode === "xy";
-      var doY = onY || (inside && (e.shiftKey || (RP && e.ctrlKey) || (both && !e.altKey)));
-      var doX = onX || (inside && (e.altKey || (RP && e.ctrlKey) || (!e.shiftKey && !doY) || (both && !e.shiftKey)));
+      var doY = onY || (inside && (e.shiftKey || (SCREEN && e.ctrlKey) || (both && !e.altKey)));
+      var doX = onX || (inside && (e.altKey || (SCREEN && e.ctrlKey) || (!e.shiftKey && !doY) || (both && !e.shiftKey)));
       var cx = Math.min(Math.max(e.clientX - rc.left, 0), rc.width), cy = Math.min(Math.max(e.clientY - rc.top, 0), rc.height);
       var sx = u.scales.x, sy = u.scales.y, xv = u.posToVal(cx, "x"), yv = u.posToVal(cy, "y");
       var nx = doX ? [xv - (xv - sx.min) * f, xv + (sx.max - xv) * f] : [sx.min, sx.max];
@@ -397,8 +398,12 @@
   };
   Plot.prototype.zoom = function (a, b, solo) {
     if (linked() && !solo) { plots.forEach(function (p) { if (p.spec.mode === "time" && p.u) p.zoom(a, b, true); }); return; }   // one zoom (R1; a live report: each its own)
-    var u = this.u;
-    if (a === null) {
+    var u = this.u, r0 = this.spec.range;
+    this.xZoom = a === null ? null : [a, b];
+    if (a === null && r0) {
+      u.setData(this.timeData(r0[0], r0[1]), false);
+      u.setScale("x", { min: r0[0], max: r0[1] });
+    } else if (a === null) {
       u.setData(this.timeData(null, null), true);
     } else {
       u.setData(this.timeData(a, b), false);

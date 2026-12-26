@@ -63,9 +63,10 @@ const PROOF = 2;
  *  how many are drawn at once - the others below them (one that would be left alone is drawn as well). */
 export function proof(ch: ChainResult, stage: string, plots: ChainPlot[]): { plots: ChainPlot[]; fold?: number } {
   const f = ch.answer?.front, mine = (f?.list?.items ?? []).flatMap((q) => (q.stage === stage ? [...q.signals].reverse() : []));
+  const beside = f?.list?.named ?? [];                    // one that is off beside another is off as well: before what is sound
   const table = (f?.cards?.[stage]?.rows ?? []).flatMap((r) => r.ids.map((i) => i.slice(i.indexOf("/") + 1)));
   const at = (xs: string[], p: ChainPlot) => { const k = p.ids.map((i) => xs.indexOf(i.slice(i.indexOf("/") + 1))).filter((x) => x >= 0); return k.length ? Math.min(...k) : Infinity; };
-  const by = plots.slice(0, 12).map((p, i) => ({ p, i, a: at(mine, p), b: at(table, p) }));
+  const by = plots.slice(0, 12).map((p, i) => ({ p, i, a: Math.min(at(mine, p), at(beside, p) + 1000), b: at(table, p) }));
   by.sort((x, y) => (x.a === y.a ? 0 : x.a - y.a) || (x.b === y.b ? 0 : x.b - y.b) || x.i - y.i);
   const off = by.filter((x) => x.a !== Infinity).length, fold = off ? Math.min(off, PROOF) : PROOF;
   return { plots: by.map((x) => x.p), ...(f?.cards && by.length > fold + 1 ? { fold } : {}) };

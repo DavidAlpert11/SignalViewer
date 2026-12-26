@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadLang } from "./i18n";
-import { answerOf, navFirst, runLineOn } from "./runAnswer";
+import { answerOf, navFirst, runLineOn, stepAfter } from "./runAnswer";
 import type { ChainElement, ChainResult, RunAnswer } from "./api";
 import type { CheckStep } from "./store/model";
 
@@ -51,25 +51,26 @@ describe("WA-6: the bottom line of a run", () => {
     const stages = { control: { status: "ok", elements: [el("ctrl.p", "ok")] }, actuators: { status: "error", elements: [el("act.fin2", "error", "off")] } } as ChainResult["stages"];
     const c = ch({ ref: null, kind: "none", front }, stages), have: CheckStep[] = ["control", "actuators"];
     expect(answerOf(c, "control", have, "en")).toMatchObject({ head: s.head, lead: "", absent: "Not in the recording: a navigation solution, guidance.", short: s.short, next: "actuators" });
-    expect(answerOf(c, "actuators", have, "en")).toEqual({ head: s.head, lead: "One more is off: act.fin3 not moving.", short: s.short, next: null });
+    expect(answerOf(c, "actuators", have, "en")).toMatchObject({ head: s.head, lead: "One more is off: act.fin3 not moving.", short: s.short, next: "report" });
     expect(answerOf(c, "map", ["map", "guidance", "control", "actuators"], "en")!.next).toBe("actuators");
   });
-  it("a navigation within its GNSS's usual error: on to guidance; no GNSS known: against what is usual in the run", () => {
+  it("a navigation within its GNSS's usual error does not stand out, and is not passed over; no GNSS known: against what is usual in the run", () => {
     const near = ch({ nav: [nav({ max: 1.5, times: 0.5, seconds: 0.08 })] });
     expect(navFirst(near)).toBe(false);
-    expect(map(near).next).toBe("guidance");
+    expect(map(near).next).toBe("navigation");
     expect(navFirst(ch({ gnss: null, nav: [nav({ times: null, max: 26, usual: 0.8 })] }))).toBe(true);
     expect(navFirst(ch({ gnss: null, nav: [nav({ times: null, max: 26, usual: 12 })] }))).toBe(false);
   });
-  it("a real flight is compared with its GNSS: only a gap beyond what is usual between them sends to the navigation", () => {
-    const c = (stands: boolean) => ch({ ref: "gps", kind: "gnss", gnss: null, nav: [nav({ stands })] });
+  it("a real flight is compared with its GNSS: only a gap beyond what is usual between them stands before the largest finding", () => {
+    const front = { end: "", lines: ["Waypoint 3 was passed 150 m away."], more: 0, short: "", against: "", stage: "guidance" };
+    const c = (stands: boolean) => ch({ ref: "gps", kind: "gnss", gnss: null, nav: [nav({ stands })], front });
     expect([map(c(true)).next, map(c(false)).next]).toEqual(["navigation", "guidance"]);
   });
   it("nothing to compare with: said in the largest text, also after how it ended", () => {
     const none = { head: "Nothing to compare the navigation with: its error was not checked.", lead: "", against: "The recording has no truth and no GNSS receiver.", leads: false, short: "" };
     const a = map(ch({ ref: null, kind: "none", nav: [], said: none, end: { d: 12, t: 240, closing: true, rate: -19 } }));
     expect(a.head).toBe("The recording ends 12 m from the target, still closing. Nothing to compare the navigation with: its error was not checked.");
-    expect([a.lead, a.next]).toEqual(["The recording has no truth and no GNSS receiver.", "guidance"]);
+    expect([a.lead, a.next]).toEqual(["The recording has no truth and no GNSS receiver.", "navigation"]);
   });
   it("nothing known: no line; the step's tab is not there: the one after it", () => {
     expect(answerOf(ch({}), "map", HAVE, "en")).toBeNull();
@@ -80,7 +81,18 @@ describe("WA-6: the bottom line of a run", () => {
       sixdof: { status: "ok", elements: [el("6dof", "ok"), el("x", "none")] } });
     const a = answerOf(c, "control", HAVE, "en")!;
     expect([plain(a.head), plain(a.lead), a.next]).toEqual(["ctrl.q: off its command for 9.8 s", "largest 8 at 161 s. One more is off: ctrl.roll.", "sixdof"]);
-    expect(answerOf(c, "sixdof", HAVE, "en")).toEqual({ head: "Nothing is off in this step (1 check).", lead: "", short: "", next: null });
+    expect(answerOf(c, "sixdof", HAVE, "en")).toEqual({ head: "Nothing is off in this step (1 check).", lead: "", short: "", next: "report" });
+  });
+  it("Next goes through every step once, the largest finding's first, and ends at the report", () => {
+    const walk = (stage: string, have = HAVE) => {
+      const front = { end: "", lines: stage ? ["x"] : [], more: 0, short: "", against: "", none: "", stage };
+      const c = ch({ nav: [nav({ max: 1.5, times: 0.5 })], front }), out: string[] = [have[0]];
+      for (let s: ReturnType<typeof stepAfter> = have[0]; s && s !== "report" && out.length < 20;) { s = stepAfter(s, have, c); out.push(String(s)); }
+      return out;
+    };
+    expect(walk("guidance")).toEqual(["map", "guidance", "navigation", "sensors", "control", "sixdof", "report"]);
+    expect(walk("")).toEqual([...HAVE, "report"]);
+    expect(walk("actuators", ["control", "actuators"])).toEqual(["control", "actuators", "report"]);
   });
   it("GEN 8: a stage opens with its one answer, also where nothing departs, and the table that proves it", () => {
     const card = (ok: string) => ({ ok, cols: ["To", "Nearest"], rows: [{ cells: ["Waypoint 1", "7.4 m"], off: false, ids: [], t: 3 }], foot: "Reached: within 50 m." });

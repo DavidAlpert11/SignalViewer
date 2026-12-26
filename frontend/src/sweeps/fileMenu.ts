@@ -6,7 +6,7 @@ import { runMore, runStepOf } from "./goFlow";
 import { pickPath, pickPaths, useApp, type MenuItem } from "../store";
 import { translate, type TFn } from "../i18n";
 import { sweepApi } from "./api";
-import { recipeFiles, useSweeps, type SavedStudy } from "./state";
+import { recipeFiles, samePath, useSweeps, type SavedStudy } from "./state";
 import { emptyView, materialize, newGoal } from "./model";
 import { notify, say } from "./notify";
 import { joinAll } from "./readyTables";
@@ -29,12 +29,22 @@ async function openedOne(path: string, study: boolean): Promise<boolean> {
   if (study) return haveResults(path);
   const were = new Set(useSweeps.getState().studies.map((s) => s.tableId));
   await useSweeps.getState().open(path);
-  return useSweeps.getState().studies.some((s) => !were.has(s.tableId));
+  return useSweeps.getState().studies.some((s) => !were.has(s.tableId) || samePath(s.path, path));
 }
 /** Several tables picked at once are one study's: the first opens, the rest join it on the strip.
  *  `study`: the first also fills a study's definition. One that cannot be read is said; the others stay. */
 export async function openTables(paths: string[], study = false, quiet = false): Promise<boolean> {
   const [first, ...rest] = paths;
+  // one of them is open already, with its own goal and choice: each in a tab of its own, nothing is put into it - and none is left out in silence
+  const open = (p: string) => useSweeps.getState().studies.some((s) => !s.studyTable && samePath(s.path, p));
+  const all = rest.length ? useSweeps.getState().studies.find((s) => !s.studyTable && paths.every((p) => s.tables.some((x) => recipeFiles(x.recipe).some((f) => samePath(f, p))))) : undefined;
+  if (!study && all) return openedOne(all.path, false);                                  // (they are together in one already)
+  if (!study && rest.length && paths.some(open)) {
+    let any = false;
+    for (const p of [...paths.filter(open), ...paths.filter((p) => !open(p))]) any = (await openedOne(p, false)) || any;
+    if (!quiet) notify(translate(useApp.getState().lang, "ssTablesApart", { n: paths.length }));
+    return any;
+  }
   if (!first || !(await openedOne(first, study))) return false;                          // the first was not opened: said already
   if (!rest.length) return true;
   const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);

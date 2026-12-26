@@ -1,6 +1,6 @@
 /* Axis scales for the parallel plot: a value to 0..1 (bottom..top) and back, and the ticks.
    Linear and log for numbers; category and ordinal put each distinct value at its own place. */
-import { pieceAs } from "../i18n/drawn";
+import { inOneWay, pieceAs } from "../i18n/drawn";
 import type { Col, Filter, Scale } from "./model";
 import { FLAG_COLS } from "./colors";
 
@@ -42,6 +42,9 @@ export function roundOutward(v: number, op: string): number {
 /** a yes / no column of the answer (holds, Pareto...): its axis reads ✓ / ✗ (FT9) */
 export const labelOf = (col: Col, v: number) => (col.kind === "cat" ? (col.labels?.[v] ?? "–")
   : FLAG_COLS.has(col.name) && (v === 0 || v === 1) ? (v ? "✓" : "✗") : fmtValue(v));
+
+/** A combination's value in a column of the answer: as `labelOf`, and "<0.05" where it is only as sure as that. */
+export const cellOf = (col: Col, i: number): string => (col.bounds?.[i] ? inOneWay(col.bounds[i], false) : labelOf(col, col.values[i]));
 
 /** What a filter keeps, as text: its ranges, or its values by their labels. */
 export function filterText(f: Filter, c?: Col): string {

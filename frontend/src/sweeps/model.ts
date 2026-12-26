@@ -377,6 +377,7 @@ export interface Col {
   values: Float32Array;
   labels?: string[];
   /** "#apart": what each group was measured at (no combination in every scenario: a front for each group, none over them) */ at?: Record<string, (string | number)[]>[];
+  /** where a value is no number, only a bound of the file: {set: "<0.05"} */ bounds?: Record<string, string>;
   /** "#at:wind": the scenario column whose value it says */
   column?: string;
   group: "param" | "hold" | "scenario" | "output" | "derived" | "condition" | "goal" | "result" | "run";
@@ -493,7 +494,7 @@ export interface Conclusion {
   /** the counts the headline is made of: every line and button beside it takes them from here (table: of this table of several) */
   counted?: { sent: number | null; back: number | null; have: number | null; table: string | null; missing: import("./stripApi").StripWarning | null } | null;
   state: "ok" | "luck" | "none_holds" | "missing" | "incomplete" | "by_scenario" | "no_goal" | "unranked";
-  /** the combinations whose goal is no number, only below (or above) one - "<0.05" */ only_known?: { set: number; holds: boolean | null; below: boolean; x: number; text: string; values: Values; table: string | null }[];
+  /** the combinations whose goal is no number, only below (or above) one - "<0.05" */ only_known?: { set: number; column: string; holds: boolean | null; below: boolean; x: number; text: string; values: Values; table: string | null }[];
   /** W9: what the screen opens with - decided by the server once (svcore/sweep/headline.py) */
   head: ConclusionHead | null;
   /** per combination that has no result in every scenario: where it has ("only wind 0"), by its number */

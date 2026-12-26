@@ -35,6 +35,7 @@ from svcore.sweep import conclude as told
 from svcore.sweep.nearest import nearest, shortfall
 from svcore.sweep.conclude import Space, exact, known, said, show
 from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, hanging, is_ready, measured_at, prepare, with_bounds, same_value, source_of, tried_sets
+from svcore.sweep.bounds import shown as bound_text
 from svcore.sweep.grid import Grid
 from svcore.sweep.numbers import in_order
 
@@ -220,6 +221,9 @@ class _Read:
             return {**out, "stands": None, "said": said("alone")}
         if blank and not self.limits:
             return {**out, "stands": None, "said": said("beside_blank", k=blank, all=k["all"])}
+        only = [j for j in run if self.known.get(j, {}).get("column") == self.goal]
+        if not self.limits and only:                      # (they were run, and are no number: never "not run")
+            return {**out, "stands": None, "said": said("beside_open", k=len(only), run=k["run"], all=k["all"], then=self.known[only[0]]["text"])}
         if not self.limits:
             return {**out, "stands": None, "said": said("beside_worst" if k["all"] > 1 else "beside_worst_only", **k, worst=b["worst"]) if b["worst"] is not None else said("beside_none", all=k["all"])}
         if k["run"] == k["all"]:
@@ -238,11 +242,32 @@ class _Read:
         return {**out, "stands": how, "said": said("beside_none", all=k["all"]) if how == "unknown" and not k["run"] else said(code, **k, worst=b["worst"])}
 
     def _worst(self, sets: Sequence[int]) -> Optional[float]:
-        if any(int(j) in self.known for j in sets):
-            return None
         v = self.y[list(sets)] * self.sign if len(sets) else np.zeros(0)
         v = v[np.isfinite(v)]
+        for j in sets:                                    # (of 5.1 and "<1" the largest is 5.1; of 5.1 and ">9" nobody knows)
+            if (b := self.known.get(int(j))) and b["column"] == self.goal and not (len(v) and b["below"] == (self.sign > 0) and b["x"] * self.sign <= v.max()):
+                return None
         return float(v.max() * self.sign) if len(v) else None
+
+    def rivals(self, i: int) -> Tuple[List[int], List[int]]:
+        """(the combinations known only by a bound that are surely better than set i, those that may be): "<1" beside a 2 that is the smallest."""
+        sure: List[int] = []
+        maybe: List[int] = []
+        if len(self.q.get("objectives") or []) < 2 and np.isfinite(self.y[i]):
+            for j, b in self.known.items():
+                if j == i or not self.measured[j] or self.limits and not self.holds[j]:
+                    continue
+                if b["below"] == (self.sign > 0):          # (its bound is the worst it may be)
+                    (sure if b["x"] * self.sign < self.y[i] * self.sign else maybe).append(j)
+                elif b["x"] * self.sign < self.y[i] * self.sign:          # (... the best it may be)
+                    maybe.append(j)
+        return sure, maybe
+
+    def rival(self, i: int, n: str) -> Optional[Dict[str, Any]]:
+        """That, in words: n - what set i is called in them ("*", "chosen")."""
+        sure, maybe = self.rivals(i)
+        of = sure or maybe
+        return said("rival_sure" if sure else "rival_maybe", k=len(of), then=self.known[of[0]]["text"], n=n) if of else None
 
     def line(self, i: int, j: int) -> List[Dict[str, Any]]:
         """Set i with only input j moved: every value there is, those not run too (the line is broken there)."""
@@ -258,18 +283,19 @@ class _Read:
 
 
 def only_known(p: Prepared, q: Dict[str, Any]) -> Dict[int, Dict[str, Any]]:
-    """{set: {below, x}} of the combinations whose goal is no number, only below (or above) one."""
+    """{set: {column, below, x, text}} of the combinations one of whose goals is no number, only below (or above) one: they have no rank."""
+    out: Dict[int, Dict[str, Any]] = {}
     goal = q.get("goal") or {}
-    col, up = goal.get("column"), goal.get("direction", "max") != "min"
-    at = hanging(p, col, up, goal.get("judge")) if col else None
-    if at is None:
-        return {}
-    v, sign = with_bounds(p, str(col), up, goal.get("judge")), p.open[str(col)]
-    out = {}
-    for i in np.flatnonzero(at).tolist():
-        own = sign[p.set_id == i]
-        if np.isfinite(v[i]):
-            out[i] = {"below": bool((own <= 0).all()), "x": float(v[i])}
+    for o in [goal, *(q.get("objectives") or [])[1:]]:
+        col, up, judge = o.get("column"), o.get("direction", "max") != "min", o.get("judge") or goal.get("judge")
+        at = hanging(p, col, up, judge) if col else None
+        if at is None:
+            continue
+        v, sign = with_bounds(p, str(col), up, judge), p.open[str(col)]
+        for i in np.flatnonzero(at).tolist():
+            own = sign[p.set_id == i]
+            if i not in out and np.isfinite(v[i]):
+                out[i] = {"column": str(col), "below": bool((own <= 0).all()), "x": float(v[i]), "text": bound_text(max(own.tolist(), key=abs), float(v[i]))}
     return out
 
 
@@ -377,6 +403,7 @@ def _measured(r: _Read, i: int) -> Dict[str, Any]:
 def _limits(r: Any, i: int) -> List[Dict[str, Any]]:
     """(r: what has the answer `a` of a question `q`.) Each limit with the set's own value and what is left to it; `near`: at most 5 % of the limit is left."""
     out = []
+    bounds = {m["condition"]: m.get("bounds") or {} for m in r.a["columns"] if m.get("part") == "worst"}
     for k, c in enumerate(r.q.get("conditions") or []):
         v, m, lim = r.a["data"][f"#c{k}.worst"][i], r.a["data"][f"#c{k}.margin"][i], c.get("value")
         if c.get("in") is not None or not np.isfinite(v) or not np.isfinite(m) or not isinstance(lim, (int, float)):
@@ -384,8 +411,8 @@ def _limits(r: Any, i: int) -> List[Dict[str, Any]]:
         least, left = c.get("op") in (">=", ">"), float(m)
         near = 0 <= left <= NEAR * abs(float(lim))
         code = ("limit_broken" + ("_least" if least else "")) if left < 0 else f"limit_{'near' if near else 'at'}_{'least' if least else 'most'}"
-        out.append({"label": r.a["conditions"][k]["label"], "column": c.get("column"), "op": c.get("op"), "limit": lim, "value": _py(v), "left": left,
-                    "pct": 100.0 * left / abs(float(lim)) if lim else None, "near": near, "said": said(code, column=c.get("column"), then=_py(v), limit=lim, left=abs(left))})
+        out.append({"label": r.a["conditions"][k]["label"], "column": c.get("column"), "op": c.get("op"), "limit": lim, "value": _py(v), **({"shown": only} if (only := bounds[k].get(str(i))) else {}), "left": left,
+                    "pct": 100.0 * left / abs(float(lim)) if lim else None, "near": near, "said": said(code, column=c.get("column"), then=only or _py(v), limit=lim, left=abs(left))})
     return out
 
 
@@ -743,6 +770,8 @@ def _chosen(r: _Read, best: Optional[int], c: Any, places: List[Dict[str, Any]],
         return {**out, "said": said("chosen_fails")}, x
     if out["beaten_by"] and best is not None:
         return {**out, "said": said("chosen_beaten", set=r.named(int(best), _set(out["beaten_by"]["values"])), goal=r.goal, then=out["beaten_by"]["goal"], now=_py(r.y[i]))}, x
+    if rival := r.rival(i, "chosen"):
+        return {**out, "said": rival}, x
     return {**out, "said": said("chosen_stands")}, x
 
 
@@ -998,6 +1027,9 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     places = out["places"] = _places(r, best) if best is not None and r.goal else []
     out["chosen"], mine = _chosen(r, best, x.decision, places, out["judged_on"])
     out["lead"] = _lead(r, places) if places else None
+    places.sort(key=lambda y: (not y["star"], y["rank"] or 0))          # (the solid one, told last, has its place in the ranking)
+    for k, y in enumerate(places, 1):
+        y["n"] = k
     if mine is not None and mine["n"] == "chosen" and any(y["set"] == mine["set"] for y in places):     # (the solid one, just told)
         out["chosen"], mine = _chosen(r, best, x.decision, places, out["judged_on"])
     shown = [*places, *([mine] if mine is not None and mine["n"] == "chosen" else [])]
@@ -1006,7 +1038,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
         out["picture"] = _picture(r, shown)
     elif out["state"] == "none_holds":
         out["closest"] = _nearly(r)
-    out["only_known"] = [{"set": i, "holds": bool(r.holds[i]) if r.limits else None, "values": r.set(i), "table": r.table(i), "text": f"{'<' if x['below'] else '>'}{exact(x['x'])}", **x} for i, x in r.known.items()][:told.MOST_SETS]
+    out["only_known"] = [{"set": i, "holds": bool(r.holds[i]) if r.limits else None, "values": r.set(i), "table": r.table(i), **x} for i, x in r.known.items()][:told.MOST_SETS]
     out["beside_column"] = _beside_column(r)
     pic = (out["picture"] or {}).get("input")
     j = r.by.g.params.index(pic) if pic and r.by is not None and r.by.stepped else None
@@ -1029,6 +1061,8 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
             if y["place"]:
                 y["place"]["assume"] = [z["said"] for z in _rows_of(x, y["place"])]
     told.with_limits(out, len(q.get("conditions") or []))
+    ours = [(best, "*") if best is not None else None, (mine["set"], "chosen") if mine is not None else None]
+    out["rivals"] = {x: said_ for x in ours if x and (said_ := r.rival(*x))}
     from svcore.sweep.headline import head_of, partly
     from svcore.sweep.shape import left_of
     from svcore.sweep.noticed import noticed, read_as
@@ -1039,6 +1073,7 @@ def conclusion(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], study: Any = N
     apart = own["set"] if own and own["is"] != 1 else None
     out["left"] = {"items": left_of(p, a["data"], apart), "chosen": apart is not None}
     out["head"] = head_of(p, a, q, out, study, table)     # (last: it is read from all the rest)
+    del out["rivals"]                                     # (told there)
     if r.source:                                          # which table each combination its lines name is of: every printer says it (the title's is title_set)
         for x in out["head"]["lines"]:
             x["parts"] = [said(y["code"], **{**y["args"], "set": r.named(x["set"], y["args"]["set"])}) if x["set"] is not None and "set" in y["args"] and y["code"] != "h_same" else y for y in x["parts"]]

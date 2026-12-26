@@ -4,8 +4,8 @@ svcore/reference.py's; the words are here, once: the line over the map, the line
 from typing import Any, Dict, List, Optional
 
 W: Dict[str, Dict[str, Any]] = {
-    "en": {"off": "{name} was off by up to {d} m horizontally{less}, at {t}.", "from": "{name} was up to {d} m from {ref} horizontally, at {t}.",
-           "kept": "{name} stayed within {d} m of {ref} horizontally{less}, the farthest at {t}.", "less": " (its delay of {s} s taken out)",
+    "en": {"off": "{name} was off by up to {d} m horizontally{less}, at {t}.", "from": "{name} was up to {d} m from {ref} horizontally{less}, at {t}.",
+           "kept": "{name} stayed within {d} m of {ref} horizontally{less}, the farthest at {t}.", "less": " (its delay of {s} s taken out)", "scatter": " (about ±{n} m of it is {ref} itself)",
            "stayed": "The navigation stayed with {ref}: no gap beyond what is usual between them ({n} m).",
            "small": "An error smaller than that cannot be seen against {ref}.",
            "is": "The gap of {name}: {as_}.", "s": "as far as it flies in {s} s", "gnss": "{k} times what {ref} itself is usually off by", "gnss_in": "no more than {ref} itself is usually off by", "usual": "{k} × what is usual between them ({n} m)",
@@ -27,8 +27,8 @@ W: Dict[str, Dict[str, Any]] = {
            "meanwhile": "meanwhile the horizontal error of {o} reached {g} m{back}", "grp_lost": "The GNSS was lost in {n} of {m} runs; the horizontal error reached {a} – {b} m{back}.", "grp_back": " and came back in every one", "grp_not": ", and did not come back in {k}: {list}",
            "grp_doubt": "The navigation is in doubt in {n} of {m} runs - what they share, not what sets one apart.", "grp_few": "In doubt, unlike the others: {list}.", "grp_far": "Farther out than the others: {list}.",
            "grp_same": "None is unlike the others.", "grp_num": "The horizontal error reached {a} – {b} m over {m} runs.", "at": "{t} s", "and": " and "},
-    "he": {"off": "{name} סטה אופקית עד {d} מ׳{less}, ב{t}.", "from": "{name} התרחק אופקית עד {d} מ׳ מ־{ref}, ב{t}.",
-           "kept": "{name} נשאר במרחק אופקי של עד {d} מ׳ מ־{ref}{less}, הכי רחוק ב{t}.", "less": " (אחרי הורדת האיחור שלו, {s} שניות)",
+    "he": {"off": "{name} סטה אופקית עד {d} מ׳{less}, ב{t}.", "from": "{name} התרחק אופקית עד {d} מ׳ מ־{ref}{less}, ב{t}.",
+           "kept": "{name} נשאר במרחק אופקי של עד {d} מ׳ מ־{ref}{less}, הכי רחוק ב{t}.", "less": " (אחרי הורדת האיחור שלו, {s} שניות)", "scatter": " (בערך ±{n} מ׳ מזה הם של {ref} עצמו)",
            "stayed": "הניווט נשאר עם {ref}: אין פער מעבר למה שרגיל ביניהם ({n} מ׳).",
            "small": "שגיאה קטנה מזה אי אפשר לראות מול {ref}.",
            "is": "הפער של {name}: {as_}.", "s": "המרחק שהוא טס ב־{s} שניות", "gnss": "פי {k} ממה ש־{ref} עצמו סוטה בדרך כלל", "gnss_in": "לא יותר ממה ש־{ref} עצמו סוטה בדרך כלל", "usual": "פי {k} ממה שרגיל ביניהם ({n} מ׳)",
@@ -72,9 +72,12 @@ def _at(t: float, lang: str) -> str:
     return _time(t, LW[lang]) if CLOCK[0] <= t < CLOCK[1] else W[lang]["at"].format(t=_secs(t))
 
 
-def less(n: Dict[str, Any], lang: str) -> str:
-    """Judged without its own delay: said, or the distance on the plot is another number."""
+def less(n: Dict[str, Any], lang: str, a: Dict[str, Any]) -> str:
+    """What the distance has in it that is not the solution's: its own delay, taken out - said, or the plot shows another number; the
+    scatter (and delay) of the receiver it is measured from, where that is a real share of it (a tenth and more)."""
     from app.departures import num
+    if n.get("scatter") and n["scatter"] >= 0.1 * n["max"]:
+        return W[lang]["scatter"].format(ref=_iso(a["ref"]), n=num(n["scatter"]))
     return W[lang]["less"].format(s=num(n["lag"])) if n.get("lag") else ""
 
 
@@ -119,7 +122,7 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         return {"short": short, "head": " ".join(head), "lead": " ".join(lead), "against": w["each_why" if g else "none_why"], "leads": leads(a), "checked": False, "each": bool(g)}
     n = a["nav"][0]
     if a["kind"] == "truth" or n["stands"]:
-        head.append(w["from" if a["kind"] != "truth" else "off" if n["beyond"] else "kept"].format(less=less(n, lang), name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=ref))
+        head.append(w["from" if a["kind"] != "truth" else "off" if n["beyond"] else "kept"].format(less=less(n, lang, a), name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=ref))
         as_ = [w["s"].format(s="%.2g" % n["seconds"])] if n["seconds"] is not None and n["seconds"] >= 0.05 else []
         by = (n.get("judge") or {}).get("by")
         if by == "own":

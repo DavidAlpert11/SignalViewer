@@ -72,6 +72,7 @@ TEXTS = {
     "nearest_worst": "The {run} nearest: the worst of them gives {worst}.",
     "nearest": "The {run} nearest: {hold} meet {lim}.",
     "beside_worst": "{run} of the {all} one step away were run, the worst of them gives {worst}.",
+    "beside_open": "{run} of the {all} one step away were run; {k} of them known only by a bound, such as {then}.",
     "beside_none": "None of the {all} one step away was run.",
     "alone": "Nothing is beside it: no other combination differs from it in one input only.",
     "assume_breaks": "If {column} is {value}, {n} breaks {lim}: {goal} is {then}.",
@@ -101,6 +102,8 @@ TEXTS = {
     "prefer_unrun": "No combination with {column} = {value} was run.",
     "prefer_not_input": "{column} is not an input that is chosen here.",
     "closest": "The closest is {set}: it breaks {limits}.",
+    "rival_sure": "{k} combinations known only by a bound, such as {then}, are better than {n}",
+    "rival_maybe": "{k} combinations known only by a bound, such as {then}, may be better than {n}",
     "chosen_stands": "Nothing found since is better than the chosen one.",
     "chosen_beaten": "{set} is better now: {goal} is {then}, the chosen one gives {now}.",
     "chosen_fails": "The chosen one does not meet {lim} now.",
@@ -304,6 +307,7 @@ TEXTS = {
     "n_total_1": "Row {row} of the file{where}, \"{first}\", sums up the others and is not a run",
     "n_filled": "{k} blank cells of {columns}{where} are read as the value above them",
     "n_filled_1": "A blank cell of {columns}{where} is read as the value above it",
+    "n_words_mark": "{column}{where} is not used: its numbers are written with other marks than the rest of the file, such as {cell}, so they are read as words",
     "n_words": "{column}{where} is read as words: only {n} of its {of} cells are numbers, so it can have no limit and no goal",
     "n_sheets": "The file{where} has {n} sheets: \"{name}\" is read, the others are not. Another can be chosen in How the file is read",
     "n_second": "Another table begins at row {row} of the file{where}: only the one above it is read",
@@ -393,6 +397,7 @@ TEXTS = {
     "n_bound_goal_1": "A cell of {column} is a bound, \"{cell}\" in row {row} of the file: how much it is nobody knows, so nothing is ranked by it",
     "n_bound_1": "A cell of {column} is a bound, \"{cell}\" in row {row} of the file: whatever it is, it is sure whether it meets the limit, so it is judged by its bound",
     "n_yesno": "{column}{where} is read as 1 for yes and 0 for no, as chosen",
+    "n_run_names": "{column} has another value in every row, as the name of a run has. As an input it leaves no combination beside another; as an identifier, in Columns and goal, it would not count",
     "n_twice": "{k} rows of the file repeat an earlier one: the first is row {row}, the same as row {of}",
     "n_twice_1": "Row {row} of the file is the same as row {of}",
     "n_twice_in": "{k} rows of {table} repeat an earlier one: the first is row {row}, the same as row {of}",
@@ -428,6 +433,9 @@ TEXTS = {
     "solid_plain_1": "Solid: the only one a step away meets {lim}.",
     "single_1": "On a single value: the only one a step away does not meet {lim}.",
     "beside_worst_1": "1 of the {all} one step away was run, and gives {worst}.",
+    "beside_open_1": "{run} of the {all} one step away were run; one of them is known only as {then}.",
+    "rival_sure_1": "a combination known only as {then} is better than {n}",
+    "rival_maybe_1": "a combination known only as {then} may be better than {n}",
     "beside_none_1": "The only one a step away was not run.",
     "change_unrun_beside_1": "1 of the {all} one step away from ✓ was not run.",
     "prefer_none_1": "The only combination that was run with {column} = {value} does not meet {lim}.",
@@ -520,7 +528,7 @@ class Space:
 
 # the count that has words of its own when it is one: <code>_1
 ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid solid_plain single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "r_stopped r_exit r_exit_said r_no_file r_bad_file r_time_limit r_marker r_not_back r_not_started r_far r_unmatched r_more r_runs r_words r_asks prefer_none_open change_unrun_beside prefer_none combinations tried"),
-                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing n_bound n_bound_goal edge_bad h_bad r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing n_bound n_bound_goal beside_open rival_sure rival_maybe edge_bad h_bad r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where h_only_below h_only_above h_left_out_below h_left_out_above h_only_below_free h_only_above_free h_left_out_below_free h_left_out_above_free")) for c in codes.split()}
 ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole

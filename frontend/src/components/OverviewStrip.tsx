@@ -152,6 +152,7 @@ export default function OverviewStrip() {
   const ofTab = tab.check ? tabRun(tab, runs) : null;
   const rid = (ofTab && files.some((f) => f.id === ofTab) ? ofTab : null) ?? (chosen && files.some((f) => f.id === chosen) ? chosen : null) ?? fromPlot ?? files[0]?.id;
   const run = files.find((f) => f.id === rid);
+  useEffect(() => { useApp.setState({ stripRun: rid ?? null }); }, [rid]);
   const [ov, setOv] = useState<RunOverview | null>(null);
   const conds = ws.conditions ?? [];
   const rows: StripRow[] = ws.overviewRows ?? (ov?.phaseSignal ? [{ kind: "state", name: ov.phaseSignal }] : []);

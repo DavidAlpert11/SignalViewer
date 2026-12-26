@@ -2,6 +2,8 @@
 the units and the totals that are no runs, by the rows of the file as a spreadsheet counts them. Said by Results (at the side) and by the report, each once."""
 from typing import Any, Dict, List, Optional
 
+import pandas as pd
+
 from svcore.sweep.bounds import words_left
 from svcore.sweep.by_values import said_of
 from svcore.sweep.conclude import said
@@ -33,7 +35,7 @@ def layout_said(at: Any, off: Any = (), roles: Optional[Dict[str, Any]] = None) 
         out += [said("n_as_words", column=c, **w) for c in x.get("as_words") or [] if _used(roles, c)]
         out += [said("n_missing", k=y["n"], column=y["column"], code_=f"{y['value']:.12g}", row=y["row"], **w) for y in x.get("missing") or [] if _used(roles, y["column"])]
         out += [said("n_joined", n=y["n"], column=y["column"], to=y["to"], was=y["was"], **w) for y in x.get("joined") or [] if _used(roles, y["column"])]
-        out += [said("n_unit_cells", column=y["column"], cell=y["cell"], **w) if y.get("cell") else said("n_words_all", column=y["column"], of=y["of"], **w) if not y["n"] else said("n_words", column=y["column"], n=y["n"], of=y["of"], **w) for y in x.get("words") or []]
+        out += [said("n_words_mark", column=y["column"], cell=y["mark"], **w) if y.get("mark") else said("n_unit_cells", column=y["column"], cell=y["cell"], **w) if y.get("cell") else said("n_words_all", column=y["column"], of=y["of"], **w) if not y["n"] else said("n_words", column=y["column"], n=y["n"], of=y["of"], **w) for y in x.get("words") or []]
         out += [said("n_filled", k=x["filled"]["cells"], columns=x["filled"]["columns"], **w)] if x.get("filled") else []
         out += [said("n_asked", reasons=[q["ask"]], items=[q["options"][q["now"]]["say"]]) for q in questions({"layout": x}, roles)]
     return out
@@ -135,6 +137,8 @@ def noticed(p: Prepared, q: Dict[str, Any]) -> List[Dict[str, Any]]:
     for x in twice:
         if x.get("table") not in off or not x.get("table"):
             out.append(said("n_twice_in", k=x["n"], row=x["row"], of=x["of"], table=stem(x["table"])) if x.get("table") else said("n_twice", k=x["n"], row=x["row"], of=x["of"]))
+    names = [c for c in p.params if len(p.df) >= 4 and not pd.api.types.is_numeric_dtype(p.df[c]) and p.df[c].notna().all() and p.df[c].nunique() == len(p.df)]
+    out += [said("n_run_names", column=c) for c in names[:1] if len(p.params) > 1]
     if p.asked:                                       # edits of single runs, kept by a row that may have moved
         out += [said(code, **args) for code, args in said_of(*p.asked)]
     return out

@@ -104,3 +104,25 @@ def test_the_one_of_a_kind_that_left_the_others():
         wrong += sp.odd_one(T, Y) is not None
         wrong += sp.odd_one(T, np.array([np.cumsum(r.normal(0, 0.1, len(T))) for _ in range(4)])) is not None
     assert wrong == 0 and hits >= 15, (wrong, hits)         # (0.12 is four times what they differ by all along: not said)
+
+
+def test_against_its_command_is_found_and_a_healthy_loop_never_goes_there():
+    """What ran away the other way (a fin that broke loose, a loop whose sign turned) - not a late answer, a dip before a climb, noise."""
+    r = np.random.default_rng(0)
+    found = 0
+    for k in range(20):
+        c = 10 * np.sin(T * r.uniform(0.2, 0.6) + r.uniform(0, 6)) + 5 * np.sin(T * r.uniform(0.7, 1.5))
+        y = _servo(c)
+        assert sp.against(T, c, y) is None, k
+        assert sp.against(T, c, y + r.normal(0, 0.3, len(T))) is None, k
+        i = int(r.integers(len(T) // 3, 2 * len(T) // 3))
+        i += int(np.argmax(np.abs(np.gradient(c)[i:i + 2000])))      # its sign turns where the command moves
+        z = y.copy()
+        z[i:i + 200] = 2 * y[i] - y[i:i + 200]            # for four seconds
+        got = sp.against(T, c, z)
+        found += got is not None and abs(got["t0"] - T[i]) < 1.5
+    assert found >= 18, found
+    step = np.where((T // 10) % 2 > 0, 10.0, 0.0)
+    assert sp.against(T, step, _servo(step)) is None
+    dip = _servo(step) - 0.25 * np.convolve(np.abs(np.diff(step, prepend=0)), np.exp(-np.arange(0, 3, T[1] - T[0]) / 0.3), "full")[:len(T)] * np.sign(step - 5)
+    assert sp.against(T, step, dip) is None              # it first goes the other way, every time: how it answers

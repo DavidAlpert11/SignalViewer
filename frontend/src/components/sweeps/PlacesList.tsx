@@ -9,7 +9,7 @@ import { chosenApart, markOf, placesListed, placesSaid, said, standsSaid, val, t
 import type { ConclusionPlace } from "../../sweeps/conclusion";
 import { inOrder, nameValue } from "../../sweeps/naming";
 import { tableOf, togetherOf } from "../../sweeps/readyTables";
-import { labelOf } from "../../sweeps/scales";
+import { cellOf, labelOf } from "../../sweeps/scales";
 import { resultsTools } from "../../sweeps/resultsMore";
 import { setScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
@@ -32,7 +32,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   // places say something only where a limit judges them; else the first few
   const places = placesListed(c) ? c!.places : null;
   const near = c?.state === "none_holds" ? c.closest?.order : undefined;                   // (in the headline's own order: its closest is the first)
-  const bounds = new Map((c?.only_known ?? []).map((x) => [x.set, x.text])), meet = c?.state === "unranked" ? c.only_known!.filter((x) => x.holds !== false).map((x) => x.set) : null;
+  const meet = c?.state === "unranked" ? c.only_known!.filter((x) => x.holds !== false).map((x) => x.set) : null;
   const rows = meet ? meet.slice(0, FEW) : places ? places.map((p) => p.set) : near ? near.slice(0, FEW) : firstFew(study, FEW);
   const part = places || c?.state === "none_holds" ? [] : inPart(study, c?.partly, rows, FIRST);      // measured in some scenarios only: after the ranked, never numbered
   const mine = c && !rows.includes(chosenApart(c)?.set ?? -1) ? chosenApart(c) : null;           // chosen, and none of these: its own row, first
@@ -52,14 +52,14 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
           <tr className="pl-say"><td /><td colSpan={span}>{[t("rvChosenMark"), mine.stands ? standsSaid(t, mine as unknown as ConclusionPlace) : ""].filter(Boolean).join(" · ")}</td></tr></tbody>}
         {(cut ? rows.filter((_, k) => k < FIRST || places![k].n === c?.lead?.solid.n || c?.chosen?.now?.set === rows[k]) : rows).map((i) => { const k = rows.indexOf(i); return (
           <tbody key={i} data-place={k + 1} data-chosen={c?.chosen?.now?.set === i ? 1 : undefined} onClick={() => open(i)}>
-            <tr className={k === 0 && c?.state === "ok" && !noStar(study) ? "best" : ""}><td>{markOf(c, i, k === 0 && c?.state === "ok" && !noStar(study) ? 1 : k === 0 ? 0 : k + 1).replace(/^0$/, "1")}</td>{cells(i)}{goal && <td className="num">{bounds.has(i) ? <bdi dir="ltr">{bounds.get(i)}</bdi> : val(goal.values[i])}</td>}{more.map((x) => <td key={x.name} className="num">{val(x.col.values[i])}</td>)}{score && <td className="num">{val(score.values[i])}</td>}</tr>
+            <tr className={k === 0 && c?.state === "ok" && !noStar(study) ? "best" : ""}><td>{markOf(c, i, k === 0 && c?.state === "ok" && !noStar(study) ? 1 : k === 0 ? 0 : k + 1).replace(/^0$/, "1")}</td>{cells(i)}{goal && <td className="num">{cellOf(goal, i)}</td>}{more.map((x) => <td key={x.name} className="num">{cellOf(x.col, i)}</td>)}{score && <td className="num">{val(score.values[i])}</td>}</tr>
             {places && <tr className="pl-say"><td /><td colSpan={span}>{standsSaid(t, places[k])}{k === 0 && closer && <> · {closer}</>}</td></tr>}
             {!places && c?.partly?.[i] && <tr className="pl-say"><td /><td colSpan={span}>{said(t, c.partly[i])}</td></tr>}
           </tbody>
         ); })}
         {part.map(({ set: i, over }) => (
           <tbody key={i} data-place="part" onClick={() => open(i)}>
-            <tr className="muted"><td title={t("rvNoRank")}>–</td>{cells(i)}{goal && <td className="num">{val(goal.values[i])}</td>}{more.map((x) => <td key={x.name} className="num">{val(x.col.values[i])}</td>)}{score && <td className="num">{val(score.values[i])}</td>}</tr>
+            <tr className="muted"><td title={t("rvNoRank")}>–</td>{cells(i)}{goal && <td className="num">{val(goal.values[i])}</td>}{more.map((x) => <td key={x.name} className="num">{cellOf(x.col, i)}</td>)}{score && <td className="num">{val(score.values[i])}</td>}</tr>
             <tr className="pl-say"><td /><td colSpan={span}>{t(over ? "rvPartOver" : "rvPartOpen", { at: said(t, c!.partly![i]) })}</td></tr>
           </tbody>))}
       </table>

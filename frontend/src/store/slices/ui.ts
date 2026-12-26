@@ -186,6 +186,8 @@ export interface UiSlice {
   journal: JournalStep[];
   /** A selection made on the overview strip: per row the picked values (or "in" for a condition) -
    *  "or" within a row, "and" across rows - and its stretches in the strip's run (shaded on the plots). */
+  /** whose the strip over the plots is (UI only): what else speaks of one recording follows it on a tab that is of none */
+  stripRun: string | null;
   stripSel: { rid: string; picks: Record<string, string[]>; iv: [number, number][] } | null;                  // investigation step 6: saved with the session (files.ts), no undo steps
   compareTable: { rows: import("../../api").CompareAllRow[]; baseline: string; fileCount: number; tol: boolean;
     segment?: import("../../segments").SegmentChoice } | null;
@@ -431,6 +433,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   matrixOpen: false,
   matrixFolder: null,
   journal: [],
+  stripRun: null,
   stripSel: null,
   compareTable: null,
   compareTol: { default: {}, signals: {} },

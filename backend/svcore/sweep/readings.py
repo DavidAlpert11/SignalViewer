@@ -99,7 +99,7 @@ def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Seque
                         "options": [*({"marks": {called(c): m for c in group}} for m in ways), *([{"each": True}] if len(group) > 1 else [])], "now": now})
         return out
 
-    both = {c: x for c, x in commas.items() if not sure_comma or whole.get(c)}      # (1,357 beside 6,40 and 0,125: every comma of the file is a decimal mark)
+    both = commas                                         # (also where 0,5 says that the comma is the file's decimal mark: "1,000" rpm beside it may still be a thousand)
     if point and (sure_comma or any(whole[c] for c in point)):
         # (a comma that is surely the decimal mark is the whole file's; else only what jumps is read otherwise, and no other column)
         group = {c: x for c, x in point.items() if sure_comma or whole[c]}
@@ -118,7 +118,10 @@ def with_mark(col: pd.Series, mark: str) -> pd.Series:
     """The cells of a column as they are written, their numbers with this decimal mark: 1,000 is 1000 or 1.0000 - written so that nothing takes it for the other
     (four decimals are never thousands)."""
     def one(m: "re.Match[str]") -> str:
-        x = m[0].replace("." if mark == "," else ",", "").replace(",", ".")
+        x, other = m[0], "." if mark == "," else ","
+        if other in x and mark not in x and not re.fullmatch(rf"\d{{1,3}}(?:{re.escape(other)}\d{{3}})+", x):
+            return x.replace(other, ".") if x.count(other) == 1 else x          # ("<0.5" among 1,357: no thousands stand so)
+        x = x.replace(other, "").replace(",", ".")
         return x + "0" * max(0, 4 - len(x.split(".")[1])) if x.count(".") == 1 else x
     return col.map(lambda x: _NUM.sub(one, x) if isinstance(x, str) else x).astype(object)
 
