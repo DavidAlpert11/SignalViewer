@@ -5,6 +5,7 @@ import { translate } from "./i18n";
 import { actions, useApp, type MapObject, type Plot } from "./store";
 import { attitudeOf, hasOwnAttitude, trackRequest } from "./mapObjects";
 import { createFrameGroup, freeGroup } from "./frames";
+import { putRuns, runsNow, together } from "./madeTogether";
 
 /* N7 (Tacview-like): a primary and a secondary object and what is between them - at the cursor (the
    panel on the map, computed here from the tracks) and over time (derived signals: svcore/relate.py,
@@ -113,22 +114,22 @@ async function layout(o: MapObject, all: MapObject[], withVel = false) {
  *  L8: the same items of the same pair made before are reused (their group's name aside) - no duplicates. */
 async function makeGroup(P: MapObject, S: MapObject, all: MapObject[], suffix: string, items: { label: string; params: Record<string, unknown> }[], vel = false) {
   const [p, s] = await Promise.all([layout(P, all, vel), layout(S, all, vel)]);
-  const runs = useApp.getState().runs;
+  const runs = runsNow();
   const have = items.map((it) => findDerived(runs, "relate", { ...it.params, p: p.lay, s: s.lay }, [...p.src, ...s.src], ["group"]));
   if (have.every(Boolean)) return { ids: have as string[], att: p.lay.att && s.lay.att };
   const g = freeGroup(`${safe(S.name)}_vs_${safe(P.name)}.${suffix}`, runs, items.map((i) => i.label));
   const made: string[] = [];
-  try {
+  await together(async () => { try {
     for (const it of items) {
       const r = await api.createDerived("relate", [...p.src, ...s.src], { ...it.params, p: p.lay, s: s.lay, group: g }, `${g}.${it.label}`);
-      useApp.setState({ runs: r.runs });
+      putRuns(r.runs);
       made.push(r.id);
     }
   } catch (e) {
     for (const id of made) await api.deleteDerived(id.slice("derived/".length)).catch(() => {});
-    if (made.length) useApp.setState({ runs: await api.listRuns() });
+    if (made.length) putRuns(await api.listRuns());
     throw e;
-  }
+  } });
   return { ids: made, att: p.lay.att && s.lay.att };
 }
 const fail = (e: unknown) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
@@ -200,6 +201,7 @@ export async function overlayObjects(primary: MapObject, objects: MapObject[], f
   const order = [primary, ...objects.filter((o) => o.id !== primary.id)];
   const per: string[][] = [[], [], []];
   try {
+    await together(async () => {
     for (const o of order) {
       if (frame === "lla") { [o.lat, o.lon, o.alt].forEach((id, k) => { if (id) per[k].push(id); }); continue; }
       if (!o.alt) continue;
@@ -208,6 +210,7 @@ export async function overlayObjects(primary: MapObject, objects: MapObject[], f
       const ids = await frameOnce(src, { qty: "position", src: "lla", dst: frame, ...ref }, `${safe(o.name)}_${frame}_from_${safe(primary.name)}`);
       ids.forEach((id, k) => per[k].push(id));
     }
+    });
     const lbl = frame === "lla" ? ["lat", "lon", "alt"] : AXES[frame];
     actions.plotsInNewTab(lbl.map((l, k) => ({ title: `${l} (${frame.toUpperCase()})`, ids: per[k] })), tr("relTabOverlay", { frame: frame.toUpperCase(), p: primary.name }));
   } catch (e) { fail(e); }
@@ -215,16 +218,16 @@ export async function overlayObjects(primary: MapObject, objects: MapObject[], f
 
 /** A frame conversion's three signals - the ones made before for the same sources and choice, else new. */
 async function frameOnce(src: string[], params: Record<string, unknown>, group: string): Promise<string[]> {
-  const runs = useApp.getState().runs;
+  const runs = runsNow();
   const have = [0, 1, 2].map((axis) => findDerived(runs, "frame", { ...params, axis }, src, ["group"]));
   return have.every(Boolean) ? (have as string[]) : createFrameGroup(src, params, group);
 }
 /** One formula of one signal (an angle in degrees, wrapped) - reused when it exists. */
 async function exprOnce(expr: string, id: string, name: string): Promise<string> {
-  const have = findDerived(useApp.getState().runs, "expr", { expr }, [id]);
+  const have = findDerived(runsNow(), "expr", { expr }, [id]);
   if (have) return have;
   const r = await api.createDerived("expr", [id], { expr, text: expr.replace(/v0/g, "x") }, name);
-  useApp.setState({ runs: r.runs });
+  putRuns(r.runs);
   return r.id;
 }
 
@@ -284,6 +287,8 @@ export async function makeComparison(c: CompareChoice, all: MapObject[]): Promis
     look[id] = { label: what ? `${o.name} · ${what}` : o.name, color: o.color, ...(dash ? { lineStyle: "dash" as const } : {}) };
   };
   const errLbl = AXES[frame];
+  // the signals first, all of them, then the plots (madeTogether.ts)
+  await together(async () => {
   for (const q of c.qty) {
     const cq = can[q];
     if (cq.reason) continue;
@@ -362,6 +367,7 @@ export async function makeComparison(c: CompareChoice, all: MapObject[]): Promis
     const lay = cmpLayout(c.show, values, errors, q === "attitude" ? [] : extra);
     tabs.push({ name: tr(`cmpTab_${q}`, { frame: q === "attitude" ? "" : F, p: ref.name }), ...lay });
   }
+  });
   if (c.show !== "values" && stats.length) {
     try {
       const st = (await api.stats(stats.map((x) => x.id), null, null)).stats;

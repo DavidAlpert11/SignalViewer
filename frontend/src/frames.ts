@@ -1,5 +1,5 @@
+import { putRuns, runsNow, together } from "./madeTogether";
 import { api, type RunInfo } from "./api";
-import { useApp } from "./store";
 import { guessRoles } from "./mapObjects";
 import { definedQuat } from "./quatDefs";
 import { NED_VEL, NED_XYZ_GROUPS } from "./objectDetect";
@@ -36,19 +36,19 @@ export async function createFrameGroup(sources: string[], params: Record<string,
 /** One derived signal per output axis (params.axis), as one group; all or nothing. */
 async function createAxesGroup(op: string, sources: string[], params: Record<string, unknown>, group: string, axes: string[]): Promise<string[]> {
   // "/" separates run id and name in signal ids (the backend does the same to names)
-  const g = freeGroup(group.trim().replace(/\//g, "∕"), useApp.getState().runs, axes);
+  const g = freeGroup(group.trim().replace(/\//g, "∕"), runsNow(), axes);
   const made: string[] = [];
-  try {
+  await together(async () => { try {
     for (const [axis, lbl] of axes.entries()) {
       const r = await api.createDerived(op, sources, { ...params, axis, group: g }, `${g}.${lbl}`);
-      useApp.setState({ runs: r.runs });
+      putRuns(r.runs);
       made.push(r.id);
     }
   } catch (e) {
     for (const id of made) await api.deleteDerived(id.slice("derived/".length)).catch(() => {});
-    if (made.length) useApp.setState({ runs: await api.listRuns() });
+    if (made.length) putRuns(await api.listRuns());
     throw e;
-  }
+  } });
   return made;
 }
 
