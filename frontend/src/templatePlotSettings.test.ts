@@ -25,7 +25,7 @@ test("a plot's bins, bands, spectrogram top, limits, legend and order marks go i
 test("what a map's Tools draw on it, a line's style and the line over the tab go into the template - only those set", () => {
   reset([run("a", ["lat", "lon", "vib"])]);
   const tab = useApp.getState().ws.tabs[0], id = tab.plots[0].id;
-  const look = { curtain: true, attitudeTrack: true, partsStill: true, relLines: "all" as const, relHidden: true, errorSurface: false, showProfile: true, showReadout: false, showEvents: true, mapUp: "track" as const };
+  const look = { curtain: true, attitudeTrack: true, partsStill: true, relLines: "all" as const, relHidden: true, errorSurface: false, showProfile: true, showReadout: false, showEvents: true, mapUp: "track" as const, clean: true as const, showNames: false, showRings: false as const };
   actions.updatePlot(id, { mode: "3d", ...look, objects: [{ id: "o", name: "A", kind: "aircraft", kindSet: true, color: "#000000", lat: "a/lat", lon: "a/lon" }],
     signals: [{ sig: "a/vib", color: "#000000", width: 1, scale: 1, offset: 0, lineStyle: "dot" }] });
   actions.setRunLine(tab.id, "shown");

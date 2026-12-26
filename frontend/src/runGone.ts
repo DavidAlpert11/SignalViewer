@@ -30,6 +30,7 @@ export function forgetRuns(gone: string[]) {
     compareTable: null,
     compareJudge: s.compareJudge && (ids.has(s.compareJudge.baseline) || s.compareJudge.runs.some((r) => ids.has(r))) ? null : s.compareJudge,
     decimation: {},
+    statsSplit: s.runs.some((r) => r.format !== "derived" && !ids.has(r.id)) ? s.statsSplit : null,      // before / after a moment of what is closed
     // IV5: the runs compared in *where they parted* - one of them closed: the mode closes with it
     parted: s.parted && [...s.parted.settings.a, ...s.parted.settings.b].some((x) => ids.has(x)) ? null : s.parted,
   });
@@ -39,6 +40,6 @@ export function forgetRuns(gone: string[]) {
 export function forgetAllRunState() {
   forgetRuns(useApp.getState().runs.map((r) => r.id));
   useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, condEdit: null, whatChanged: null, parted: null, caseOpen: null, caseFresh: null, caseDiff: {},
-    changeMarks: null, compareTable: null, compareJudge: null, eventAt: null, listSel: [], analysisSeed: null, analysisPairSeed: null, startCard: null,
+    changeMarks: null, statsSplit: null, compareTable: null, compareJudge: null, eventAt: null, listSel: [], analysisSeed: null, analysisPairSeed: null, startCard: null,
     msgFocus: null, compareOffer: null, quality: {}, logs: {}, findingMarks: {}, chainOf: {}, runModes: {}, decimation: {}, hiddenRecs: [] });
 }

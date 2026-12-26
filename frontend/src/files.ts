@@ -364,7 +364,8 @@ export async function closeRun(id: string) {
   const run = st.runs.find((r) => r.id === id);
   const before: Workspace = structuredClone(st.ws);
   const { lines, plots } = linesOfRun(st.ws, id);
-  const made = madeFrom(st.runs, id).map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
+  const own = madeFrom(st.runs, id), made = own.map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
+  const steps = Object.fromEntries(own.filter((s) => s.transform).map((s) => [s.id, s.transform!]));       // (a unit conversion made on one of them)
   const checks = new Set(st.ws.tabs.filter((x) => x.check && tabRun(x, st.runs) === id).map((x) => x.id));
   await removeRun(id);
   dropEmptyChecks(checks);
@@ -382,7 +383,9 @@ export async function closeRun(id: string) {
     try {
       await api.patchRun(nid, { name: run.name, tag: run.tag, color: run.color, ...(run.timeOffset ? { timeOffset: run.timeOffset } : {}), byHand: false });
     } catch { /* the plots come back all the same */ }
-    if (made.length) await api.restoreDerived(JSON.parse(JSON.stringify(made).replaceAll(`"${id}/`, `"${nid}/`))).catch(() => null);
+    const onNew = <T,>(x: T): T => JSON.parse(JSON.stringify(x).replaceAll(`"${id}/`, `"${nid}/`).replaceAll(`{@${id}:`, `{@${nid}:`)) as T;
+    if (made.length) await api.restoreDerived(onNew(made)).catch(() => null);
+    if (Object.keys(steps).length) await api.setTransformSpecs(onNew(steps)).catch(() => null);
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
     useApp.getState().commit(() => retargetRun(before, id, nid));
   };
@@ -545,8 +548,8 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     if (["ask", "auto", "ignore"].includes(state.ui?.liveNewFiles) && !hasSetting("liveNewFiles")) useApp.setState({ liveNewFiles: state.ui.liveNewFiles });
     // (a session from before the realistic ground, or with no choice in it, keeps the drawing it was made on)
     useApp.setState({ geoBase: knownBase(state.ui?.geoBase) ? state.ui.geoBase : "auto" });
-    if (typeof state.ui?.geoLandLines === "boolean") useApp.setState({ geoLandLines: state.ui.geoLandLines });
-    if (typeof state.ui?.geoPhoto === "boolean") useApp.setState({ geoPhoto: state.ui.geoPhoto });
+    // (saved only when not the default: a session without them has the default, not what the last one had)
+    useApp.setState({ geoLandLines: state.ui?.geoLandLines === true, geoPhoto: state.ui?.geoPhoto !== false });
     if (typeof state.ui?.geoBorders === "boolean") useApp.setState({ geoBorders: state.ui.geoBorders });
     const res = state.runs?.length ? await api.restore(state.runs) : { restored: [], missing: [] };
     const keep = new Set<string>(res.restored.map((r) => r.id));

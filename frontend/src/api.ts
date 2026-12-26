@@ -400,7 +400,7 @@ export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }
   /** its style, chosen by hand */ lineStyle?: import("./store/model").LineStyle }
 /** what a map's Tools (and a plain 3D plot's bar) draw on it - kept as they are */
 export type TplMapLook = Pick<import("./store/model").Plot, "relief" | "curtain" | "attitudeTrack" | "partsStill" | "relLines" | "relHidden" | "relFolded" | "errorSurface" | "showProfile" | "showReadout"
-  | "showEvents" | "display" | "mapUp" | "xyzEqual" | "xyzFlipZ" | "ownBand">;
+  | "showEvents" | "display" | "mapUp" | "xyzEqual" | "xyzFlipZ" | "ownBand" | "clean" | "showNames" | "showRings">;
 export interface TplPlot extends TplMapLook { title: string; mode?: string; xSignal?: string | null; xSlot?: string; /** the X signal when it is a made one: its recipe */ xMade?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
   fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[];
   /** MT1 / N5: the map's own trail; N11: the attitude view's camera */

@@ -84,6 +84,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const photoOn = useApp((s) => s.geoPhoto), [where, setWhere] = useState<{ lat: number; lon: number } | null>(null), photoAt = useMapPhoto(photoOn && !plain ? where : null);
   const [east, setEast] = useState(false);                // the sun is in the east: the landscape is lit from there too
   const photo = photoOn && !plain ? photoAt : null;
+  // (only the landscape has them: another ground is not laid again for a sunrise or a photo - it lost its borders)
+  const landEast = base === "land" && east, landPhoto = base === "land" ? photo : null;
   const drawnGround = base === "land" && !plain;            // said on the picture itself, whatever else is taken off it
   const layerDown = useLayerDown(base, !isOwnBase(base));
   const ownBorders = !plain && (borders && (isOwnBase(base) || isPhotoBase(base))) || layerDown;
@@ -113,11 +115,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const creditRef = useRef<HTMLDivElement>(null);
   const [cz, setCz] = useState<C | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  // Cesium writes its credits' link in English ("Data attribution") - in the screen's language, like every other word
-  useEffect(() => {
-    const a = creditRef.current?.querySelector(".cesium-credit-expand-link");
-    if (a) a.textContent = t("mapDataCredit");
-  }, [cz, t]);
   const [lightMode, setLightMode] = useState(false);
   const widgetRef = useRef<import("cesium").CesiumWidget | null>(null);
   const handlerRef = useRef<import("cesium").ScreenSpaceEventHandler | null>(null);
@@ -395,14 +392,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const own = (src: string, last: number, credit: string, q: string, onDark: boolean) => add(bordersInMap && countries
       ? mapWithBorders(cz, (z, x, y) => `/api/tiles/${src}/${z}/${x}/${y}?hd=1${q}`, last, credit, countries, mapInk(onDark), lightMode ? 0.7 : 0.85, linesFrom)
       : new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${src}/{z}/{x}/{y}?hd=1${q}`, maximumLevel: last, tilingScheme: merc, credit }));
-    if (base === "land") own(tileSrc(base, dark), layerMaxZoom(base), t("mlLandCredit"), east ? "&sun=e" : "", true);
+    if (base === "land") own(tileSrc(base, dark), layerMaxZoom(base), t("mlLandCredit"), landEast ? "&sun=e" : "", true);
     else own(off, 14, offCredit, "", false);
     if (!isOwnBase(base))                                       // O1: an online layer chosen by hand; M4: My maps too ("my:<id>", their own last zoom and credit)
       add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/${encodeURIComponent(tileSrc(base, dark))}/{z}/{x}/{y}`,
         maximumLevel: layerMaxZoom(base), tilingScheme: merc, ...(isMyMap(base) ? { credit: myMapAttribution(base) } : {}) }));
     // a real photo of this place that is on this computer already lies over the drawn ground, by itself (app/photo.py)
-    if (photo && base === "land") add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/photo/{z}/{x}/{y}?dark=${dark ? 1 : 0}`,
-      minimumLevel: 0, maximumLevel: 19, tilingScheme: merc, credit: photo.startsWith("my:") ? myMapAttribution(photo) : "Tiles © Esri — Esri, Maxar, Earthstar Geographics, GIS User Community" }));
+    if (landPhoto) add(new cz.UrlTemplateImageryProvider({ url: `/api/tiles/photo/{z}/{x}/{y}?dark=${dark ? 1 : 0}`,
+      minimumLevel: 0, maximumLevel: 19, tilingScheme: merc, credit: landPhoto.startsWith("my:") ? myMapAttribution(landPhoto) : "Tiles © Esri — Esri, Maxar, Earthstar Geographics, GIS User Community" }));
     // while the first tiles come, the globe enlarges the whole world's: one pixel of a road or a border filled the screen in
     // orange or lilac. The map is shown once they are here (or when none came for 20 s; on a slow computer they come for longer - never past a minute)
     const show = () => { for (let i = 0; i < w.imageryLayers.length; i++) w.imageryLayers.get(i).alpha = 1; mapIn.current = true; w.scene.requestRender(); };
@@ -417,7 +414,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     }
     w.scene.requestRender();
     return () => { off2(); window.clearTimeout(late); };
-  }, [cz, base, theme, bordersInMap, countries, lightMode, t, photo, east, linesFrom, plain, gridStep]);
+  }, [cz, base, theme, bordersInMap, countries, lightMode, t, landPhoto, landEast, linesFrom, plain, gridStep]);
   const mapIn = useRef(false);                          // the map's own tiles have been here once
   const tracksRead = useRef(false), framed = useRef(false);  // the tracks were read; the camera stands where it begins (on them, or there is nothing to fit)
   /* until then the camera saw the whole earth from far: a white pane with the names of countries on nothing. The canvas is
@@ -718,8 +715,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     (async () => {
       for (const o of objects) {
         if (o.aim) continue;                              // N10: a point aimed at has no model - a mark (update)
+        let ownUrl = "";                                   // given back when the model is read, or when it will not be
         try {
           const own = o.model ? await ownGlb(o) : null;      // a person's own file; it cannot be read: said once, the kind's model
+          ownUrl = own?.url ?? "";
           if (!alive || w.isDestroyed()) return;
           const m = await cz.Model.fromGltfAsync({
             id: o.id,                                       // N7: a click on it picks it (scene.pick)
@@ -737,10 +736,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           if (!alive || w.isDestroyed()) return;
           m.show = false;
           m.readyEvent.addEventListener(() => updateRef.current());       // its own size is known only now
-          if (own) { ownModels.current.set(m, own.parts); m.readyEvent.addEventListener(() => URL.revokeObjectURL(own.url)); }
+          if (own) { ownModels.current.set(m, own.parts); ownUrl = ""; m.readyEvent.addEventListener(() => URL.revokeObjectURL(own.url)); }
           w.scene.primitives.add(m);
           S.models.set(o.id, m);
-        } catch { /* model file missing: the object shows as its track and name */ }
+        } catch { /* model file missing: the object shows as its track and name */ } finally { if (ownUrl) URL.revokeObjectURL(ownUrl); }
       }
       if (alive) update();
     })();

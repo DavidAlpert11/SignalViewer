@@ -3,6 +3,7 @@ import { api, type SyncCandidate } from "./api";
 import { isClockTime } from "./moment";
 import { newPlotSignal, TRACE_COLORS, uid, useApp, type Plot, type Tab } from "./store";
 import { translate } from "./i18n";
+import { commitWithMade } from "./madeHistory";
 import { LOG_FORMATS } from "./values";
 
 /* Aligning the time of two recordings of the same flight (autopilot log .bin / .ulg and ground
@@ -38,11 +39,13 @@ export async function moveFile(other: string, offset: number): Promise<(() => Pr
   const twice = linedUpAlready(st.ws.tabs, other, offset - before);
   const was = new Map(st.ws.tabs.flatMap((x) => x.plots).flatMap((p) => p.signals.map((s) => [`${p.id}|${s.sig}`, s.tOffset] as const)));
   const shifts = (back: boolean) => {
-    if (twice.length) useApp.getState().commit((w) => {
+    // the history step carries the file's own move: Ctrl+Z gave the lines their shift back and left the file moved - shifted twice
+    const at = (v: number) => async () => { await api.patchRun(other, { timeOffset: v }); await bump(); };
+    if (twice.length) commitWithMade((w) => {
       for (const { plot, sig } of twice) for (const p of w.tabs.flatMap((x) => x.plots)) if (p.id === plot)
         for (const s of p.signals) if (s.sig === sig) s.tOffset = back ? was.get(`${plot}|${sig}`) : undefined;
       return w;
-    });
+    }, back ? { back: at(offset), again: at(before) } : { back: at(before), again: at(offset) });
   };
   shifts(false);
   await bump();

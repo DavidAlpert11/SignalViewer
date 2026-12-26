@@ -25,7 +25,8 @@ export default function MapStill({ plot, index, why, emptyText }: { plot: Plot; 
   const box = useRef<HTMLDivElement>(null), size = useSize(box);
   const aspect = size.h > 50 ? Math.round((size.w / size.h) * 10) / 10 : 0;            // (the picture made for the pane)
   const any = (plot.objects ?? []).some((o) => !o.hidden);
-  const key = useMemo(() => JSON.stringify([plot.objects, plot.tail, plot.tailGhost, plot.primaryObject, plot.relatedObjects, plot.showEvents]), [plot]);
+  // (everything of the plot the picture is made from - all but its words)
+  const key = useMemo(() => JSON.stringify({ ...plot, title: "", caption: "" }), [plot]);
   useEffect(() => {
     if (!any) { setPic(null); return; }
     if (!aspect) return;

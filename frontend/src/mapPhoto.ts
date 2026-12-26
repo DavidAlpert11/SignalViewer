@@ -24,5 +24,5 @@ export function useMapPhoto(at: { lat: number; lon: number } | null): string | n
     }).catch(() => { /* the drawn ground stays */ });
     return () => { gone = true; };
   }, [key, mine, base]);
-  return key && found?.key === key ? found.src : null;
+  return key && found ? found.src : null;                 // (until the new place's answer: the last one - the ground went blank every few km)
 }

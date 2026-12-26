@@ -100,7 +100,7 @@ const READS: Record<string, string[]> = {
   add: ["alignment"], sub: ["alignment"], mul: ["alignment"], div: ["alignment"], absdiff: ["alignment"],
   sum: ["alignment"], mean: ["alignment"], min: ["alignment"], max: ["alignment"], norm: ["alignment"], rmsof: ["alignment"],
 };
-const DEFAULTS: Record<string, unknown> = { hold: true, nan: "propagate", sampling: "time", alignment: "linear" };
+const DEFAULTS: Record<string, unknown> = { hold: true, nan: "propagate", sampling: "time", holes: true, alignment: "linear" };
 export function recipeParams(op: string | undefined, p: Record<string, unknown>): Record<string, unknown> {
   const reads = op ? READS[op] : undefined;
   return Object.fromEntries(Object.entries(p).filter(([k, v]) => DEFAULTS[k] !== v && (!reads || !FORM.includes(k) || reads.includes(k))));

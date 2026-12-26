@@ -25,6 +25,12 @@ describe("WA-4: a report stays about the recordings it was written about", () =>
     const r = reportRuns(ws([{ path: "C:\\x\\a.csv", name: "a.csv" }, { path: "C:\\x\\z.csv", name: "z.csv" }]), [a, b]);
     expect([ids(r.runs), ids(r.others), r.missing]).toEqual([["1"], ["2"], ["z.csv"]]);
   });
+  it("the parts of one split file are each taken by their own name", () => {
+    const p = [run("1", "x (1/2)", "/d/x.csv"), run("2", "x (2/2)", "/d/x.csv")];
+    expect(ids(reportRuns(ws(p.map((r) => ({ path: r.path, name: r.name }))), p).runs)).toEqual(["1", "2"]);
+    expect(ids(reportRuns(ws([{ path: "/d/x.csv", name: "x (2/2)" }]), p).runs)).toEqual(["2"]);
+    expect(ids(reportRuns(ws([{ path: "/d/x.csv", name: "old name" }, { path: "/d/x.csv", name: "x (1/2)" }]), p).runs)).toEqual(["1", "2"]);
+  });
   it("a report from before, or none of its recordings open: every open one", () => {
     expect(ids(reportRuns(ws(undefined), [a, b, c]).runs)).toEqual(["1", "2", "3"]);
     expect(reportRuns(ws([{ path: "/d/q", name: "q" }]), [a, b])).toEqual({ runs: [a, b], others: [], missing: [] });

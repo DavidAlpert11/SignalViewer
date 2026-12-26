@@ -27,7 +27,7 @@ const OBJ_ROLES: TplObjectRole[] = ["lat", "lon", "alt", "yaw", "pitch", "roll",
 /** FI 3: a plot's settings a template keeps as they are (a histogram's bins, the contours' bands, a spectrogram's top,
  *  the axes' limits, the legend's place; what a map's Tools draw on it) - only those set, so an older template and its plots stay as they were. */
 const OWN = ["byRecording", "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "rowSpan", "colSpan",   // LY4: spans
-  "relief", "curtain", "attitudeTrack", "partsStill", "relLines", "relHidden", "relFolded", "errorSurface", "showProfile", "showReadout", "showEvents", "display", "mapUp", "xyzEqual", "xyzFlipZ", "ownBand"] as const;
+  "relief", "curtain", "attitudeTrack", "partsStill", "relLines", "relHidden", "relFolded", "errorSurface", "showProfile", "showReadout", "showEvents", "display", "mapUp", "xyzEqual", "xyzFlipZ", "ownBand", "clean", "showNames", "showRings"] as const;
 type Own = Pick<Plot, (typeof OWN)[number]>;
 function ownSettings(p: Partial<Record<(typeof OWN)[number], unknown>>): Own {
   return Object.fromEntries(OWN.filter((k) => p[k] !== undefined && p[k] !== null).map((k) => [k, p[k]])) as Own;

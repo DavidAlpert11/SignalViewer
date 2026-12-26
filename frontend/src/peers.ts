@@ -18,12 +18,13 @@ const derivedRun = (runs: RunInfo[]) => runs.find((r) => r.format === DERIVED);
 const sigOf = (runs: RunInfo[], id: string): SignalInfo | undefined => runs.find((r) => r.id === runOf(id))?.signals.find((s) => s.id === id);
 
 // The parameters the backend writes into every NEW recipe when they are not given (app/store.py
-// add_derived): C3 `nan`, C2b `hold`, 26.A3 `sampling`. A request without them and the stored recipe
+// add_derived): C3 `nan`, C2b `hold`, 26.A3 `sampling`, `holes`. A request without them and the stored recipe
 // with them are the same signal (Link operations, "the same again" reusing a signal).
 const NAN_OPS = new Set(["sum", "mean", "min", "max", "norm", "rmsof", "integral", "expr"]);
 const HOLD_OPS = new Set(["add", "sub", "mul", "div", "absdiff", "mean", "sum", "min", "max", "norm", "rmsof", "expr"]);
 const SAMPLING_OPS = new Set(["lowpass", "highpass", "smooth", "rms"]);
 const withDefaults = (op: string | undefined, p: Record<string, unknown>): Record<string, unknown> => ({
+  holes: true,
   ...(op && NAN_OPS.has(op) ? { nan: "propagate" } : {}),
   ...(op && HOLD_OPS.has(op) ? { hold: true } : {}),
   ...(op && SAMPLING_OPS.has(op) ? { sampling: "time" } : {}),

@@ -154,11 +154,18 @@ export const madeAs = (ws: Workspace): string | null => { const d = ws.report?.d
 export function reportRuns(ws: Workspace, all: RunInfo[]): { runs: RunInfo[]; others: RunInfo[]; missing: string[] } {
   const open = all.filter((r) => r.format !== "derived"), about = ws.report?.doc?.about;
   if (!about?.length) return { runs: open, others: [], missing: [] };
-  const of = (a: { path: string; name: string }) => open.find((r) => r.path === a.path) ?? open.find((r) => r.name === a.name);
-  const ids = new Set(about.map((a) => of(a)?.id));
+  // the parts of one split file share a path, so path and name together come first; a recording answers for one line only
+  const left = new Set(open), got = new Map<(typeof about)[number], RunInfo>();
+  for (const same of [(a: RunInfo, b: { path: string; name: string }) => a.path === b.path && a.name === b.name,
+    (a: RunInfo, b: { path: string; name: string }) => a.path === b.path, (a: RunInfo, b: { path: string; name: string }) => a.name === b.name])
+    for (const a of about) {
+      const r = got.has(a) ? undefined : open.find((x) => left.has(x) && same(x, a));
+      if (r) { got.set(a, r); left.delete(r); }
+    }
+  const ids = new Set([...got.values()].map((r) => r.id));
   const runs = open.filter((r) => ids.has(r.id));
   if (!runs.length) return { runs: open, others: [], missing: [] };
-  return { runs, others: open.filter((r) => !ids.has(r.id)), missing: about.filter((a) => !of(a)).map((a) => a.name) };
+  return { runs, others: open.filter((r) => !ids.has(r.id)), missing: about.filter((a) => !got.has(a)).map((a) => a.name) };
 }
 export const aboutOf = (runs: RunInfo[]) => runs.filter((r) => r.format !== "derived").map((r) => ({ path: r.path, name: r.name }));
 
