@@ -466,3 +466,18 @@ def test_a_remark_beside_a_few_runs_is_no_condition(tmp_path):
     for vals in (lambda i: ("calm", "gusty")[i % 2], lambda i: "" if i % 6 == 0 else ("calm", "gusty")[i % 2]):
         df = _read(tmp_path, ("angle,mass,miss,air\n" + "".join(f"{a},{m},{y},{vals(i)}\n" for i, (a, m, y) in enumerate(rows))).encode())
         assert _roles(df)["air"] == "hold"
+
+
+def test_every_column_that_reads_two_ways_is_asked_about(tmp_path):
+    """519 beside 1.498 in one column and 6,296 in another: only the first was asked, and the other became 6296 without a word."""
+    rows = [(1, 1, "519", "6,296"), (1, 2, "1.498", "3,995"), (2, 1, "1.450", "8,762"), (2, 2, "563", "4,675"), (3, 1, "1.104", "2,149"), (3, 2, "1.798", "7,362")]
+    text = ("a;b;p;leak\n" + "".join(";".join(map(str, r)) + "\n" for r in rows)).encode()
+    df = _read(tmp_path, text)
+    q = questions(df.attrs)
+    assert [x["ask"]["args"]["columns"] for x in q] == [["p"], ["leak"]]
+    assert df["p"].max() == 1798 and df["leak"].max() == 8.762 and [x["now"] for x in q] == [0, 1]      # (one reading of the file: the comma its decimal mark)
+    for x in q:                                            # one answered: the other is still asked, and reads as it did
+        for o in x["options"]:
+            now = _read(tmp_path, text, **o["read"])
+            other = "leak" if x["ask"]["args"]["columns"] == ["p"] else "p"
+            assert now[other].equals(df[other]) and [y["ask"]["args"]["columns"] for y in questions(now.attrs)] == [[other]]

@@ -368,8 +368,9 @@ class Walk:
                 r["out"] = {n: None if y is None else float(f"{y * self.g.uniform(.5, 1.6):.4g}") for n, y in r["out"].items()}
                 r["out"] = {n: y + 1 if y is not None and set(f"{abs(y):.10g}") == {"9"} else y for n, y in r["out"].items()}
             self.files[t.name] = t.write(self.folder)
-        if self.do("read again", sweep_reload, OpenReq(path=self.id)) is None:
-            return
+        r = self.do("read again", sweep_reload, OpenReq(path=self.id))
+        if r is None or any(x["ask"]["code"] == "q_mark" for x in r["summary"].get("asks") or []):
+            return                                        # (other numbers: a column nobody was asked about can now be read in two ways, and it is asked - an answer is of its own columns)
         a = self.do("evaluate the new file", sweep_evaluate, QuestionReq(id=self.id, question=q))
         if a is None:
             return

@@ -99,11 +99,12 @@ def marks(df: pd.DataFrame, comma: bool, quoted: bool, asked: bool, names: Seque
                         "options": [*({"marks": {called(c): m for c in group}} for m in ways), *([{"each": True}] if len(group) > 1 else [])], "now": now})
         return out
 
+    both = {c: x for c, x in commas.items() if not sure_comma or whole.get(c)}      # (1,357 beside 6,40 and 0,125: every comma of the file is a decimal mark)
     if point and (sure_comma or any(whole[c] for c in point)):
         # (a comma that is surely the decimal mark is the whole file's; else only what jumps is read otherwise, and no other column)
         group = {c: x for c, x in point.items() if sure_comma or whole[c]}
-        return "," if sure_comma and not comma else None, {**({} if sure_comma else {c: "," for c in group}), **own}, ask(group, ".", 0)
-    group = {c: x for c, x in commas.items() if not sure_comma or whole.get(c)}      # (1,357 beside 6,40 and 0,125: every comma of the file is a decimal mark)
+        return "," if sure_comma and not comma else None, {**({} if sure_comma else {c: "," for c in [*group, *both]}), **own}, [*ask(group, ".", 0), *ask(both, ",", 1)]
+    group = both
     if group:
         tho = not sure_comma and (quoted or sure_point or any(whole[c] for c in group))
         return ("." if tho else ",") if comma is tho else None, own, ask(group, ",", 0 if tho else 1)
