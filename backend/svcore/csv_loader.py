@@ -226,7 +226,7 @@ def lead_lines(filepath: str, encoding: str = DEFAULT_ENCODING) -> Tuple[int, Li
         if last and len(_cells(last, d)) == len(_cells(lines[k], d)):
             k = max(i for i in range(k) if lines[i] == last)
             above = lines[:k]
-        elif last and not last.lstrip().startswith(_COMMENT) and (len(_cells(last, d)) > 2 or lines[k].rstrip().endswith(d)):
+        elif last and not last.lstrip().startswith(_COMMENT) and (len(_cells(last, d)) > 2 or lines[k].rstrip().endswith(d or ",")):
             return 0, []                                 # names that do not fit the rows: said as it always was, never a row taken for the names
     return k, [x.strip() for x in above if x.strip()]
 

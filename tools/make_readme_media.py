@@ -202,11 +202,30 @@ def no_toasts(pg):
 SHOT_HIDE = ".globe3d-light, .g3-cam-hint { display: none !important; }"
 
 
+MAP_THERE = """() => { const h = [...document.querySelectorAll('.globe3d-host')].filter((x) => x.getClientRects().length);
+  if (!h.length) return true;
+  const w = window.__svGlobe && window.__svGlobe.widget; if (!w || w.isDestroyed() || h.some((x) => x.classList.contains('arriving'))) return false;
+  w.scene.requestRender();
+  for (let i = 0; i < w.imageryLayers.length; i++) if (w.imageryLayers.get(i).alpha < 1) return false;
+  return w.scene.globe.tilesLoaded; }"""
+
+
+def map_there(pg):
+    """The owner (2026-12-09, 2026-12-26): a map is photographed only when it is all there - its ground seen, every tile of this view drawn, and
+    still so a moment later (a tile that comes asks for finer ones). No picture at all is better than an empty map: this raises. No map: nothing to wait for."""
+    left = time.time() + 300
+    for _ in range(4):                                             # four looks in a row, half a second apart
+        pg.wait_for_function(MAP_THERE, timeout=max(1.0, left - time.time()) * 1000, polling=250)
+        pg.wait_for_timeout(500)
+    pg.wait_for_function(MAP_THERE, timeout=60000, polling=250)
+
+
 def shot(pg, name):
     no_toasts(pg)
     pg.add_style_tag(content=SHOT_HIDE)
     pg.mouse.move(W - 5, H - 5)
     pg.wait_for_timeout(300)
+    map_there(pg)
     path = os.path.join(IMAGES, name + ".png")
     pg.screenshot(path=path)
     print("image", os.path.relpath(path, ROOT))
@@ -742,7 +761,7 @@ def film(frames, name, fps=10, width=1200):
 
 def frame(pg, d, frames):
     path = os.path.join(d, f"raw{len(frames):04d}.png")
-    pg.screenshot(path=path); frames.append(path)
+    map_there(pg); pg.screenshot(path=path); frames.append(path)
 
 
 def img_46_satellite_replay(b, app):
@@ -1750,7 +1769,7 @@ def img_74_selection_bar(b, app):
     pg.wait_for_timeout(400)
     pg.add_style_tag(content=SHOT_HIDE)
     path = os.path.join(IMAGES, "74_selection_bar.png")           # the mouse stays: moving it may close a submenu
-    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    map_there(pg); pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
     ctx.close()
 
 
@@ -1836,7 +1855,7 @@ def img_77_ctrl_k_commands(b, app):
     pg.wait_for_timeout(500)
     pg.add_style_tag(content=SHOT_HIDE)
     path = os.path.join(IMAGES, "77_ctrl_k_commands.png")
-    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    map_there(pg); pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
     ctx.close()
 
 
@@ -1871,7 +1890,7 @@ def img_79_chip_menu(b, app):
     pg.wait_for_timeout(500)
     pg.add_style_tag(content=SHOT_HIDE)
     path = os.path.join(IMAGES, "79_chip_menu.png")              # the mouse stays on the submenu's row
-    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    map_there(pg); pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
     ctx.close()
 
 
@@ -1935,7 +1954,7 @@ def img_83_cases(b, app):
     pg.wait_for_timeout(500)
     pg.add_style_tag(content=SHOT_HIDE)
     path = os.path.join(IMAGES, "83_cases.png")                  # the mouse stays on the menu's row
-    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    map_there(pg); pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
     ctx.close()
 
 
@@ -1954,7 +1973,7 @@ def img_84_join_question(b, app):
     pg.wait_for_timeout(1000)
     pg.add_style_tag(content=SHOT_HIDE); pg.mouse.move(W - 5, H - 5); pg.wait_for_timeout(300)
     path = os.path.join(IMAGES, "84_join_question.png")
-    pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
+    map_there(pg); pg.screenshot(path=path); print("image", os.path.relpath(path, ROOT))
     ctx.close()
 
 
