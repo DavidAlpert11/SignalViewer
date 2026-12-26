@@ -122,3 +122,10 @@ def test_the_film_says_the_lists_number(tmp_path):
     tab["plots"][0]["scene"].update(objects=[obj("ins1"), obj("ins3")], secondary="ins3")
     m = next(m for m in story_of(s, tab, {"events": []}, "en") if m["kind"] == "largest_error")
     assert "over the ground" in m["text"] and m["text"].startswith("ins3 is ")
+
+
+def test_a_hands_breadth_is_no_moment(tabor):
+    """0.4 m between a solution and the truth on a flight of kilometres was the story's first card, of a shot that missed by 87 m."""
+    close = dict(tabor[0], name="nav", lat=tabor[0]["lat"] + 0.4 / 111320)
+    ms = moments([tabor[0], close], [], {"primary": "truth", "secondary": "nav"})
+    assert "largest_error" not in [m["kind"] for m in ms]

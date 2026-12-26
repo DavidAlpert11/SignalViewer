@@ -34,6 +34,7 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "highest": ("Highest", "{a} reaches {alt} above sea level ({agl} above the ground)."),
         "highest_coarse": ("Highest", "{a} reaches {alt} above sea level (above coarse terrain, a height every {step}: about {agl})."),
         "highest_noagl": ("Highest", "{a} reaches {alt} above sea level."),
+        "highest_plain": ("Highest", "{a} reaches {alt} above the level its heights are counted from."),
         "fastest": ("Fastest", "{a} at {v} over the ground."),
         "steepest": ("Steepest bank", "{a} banks {roll}° to the {side}."),
         "largest_error": ("Largest error", "{b} is {d} {dir} of {a}, over the ground."),
@@ -49,6 +50,7 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "highest": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים ({agl} מעל הקרקע)."),
         "highest_coarse": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים (מעל קרקע גסה, גובה כל {step}: בערך {agl})."),
         "highest_noagl": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים."),
+        "highest_plain": ("הכי גבוה", "{a} מגיע ל־{alt} מעל הרמה שממנה נספרים הגבהים שלו."),
         "fastest": ("הכי מהיר", "{a} במהירות {v} מעל הקרקע."),
         "steepest": ("הטיה הכי חדה", "{a} מוטה {roll}° {side}."),
         "largest_error": ("השגיאה הכי גדולה", "{b} נמצא {d} {dir} ל־{a}, במרחק אופקי."),
@@ -241,7 +243,7 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
                     add(tc, kind, kind, pname, a=pname, t=fmt_clock(tc, t0))
             if alt is not None and np.isfinite(alt).any():
                 with_agl = agl is not None and bool(np.isfinite(agl).any())
-                add_peak(alt, "highest", ("highest_coarse" if coarse else "highest") if with_agl else "highest_noagl", pname,
+                add_peak(alt, "highest", ("highest_coarse" if coarse else "highest") if with_agl else "highest_plain" if P.get("plain") else "highest_noagl", pname,
                          lambda k: {"a": pname, "alt": fmt_dist(float(alt[k]), units, lang), "agl": fmt_dist(float(agl[k]), units, lang) if agl is not None else "",
                                     "step": fmt_dist(float(P.get("step") or 0), units, lang)})
             v = _speed(t, e, n)
@@ -277,9 +279,11 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
                     if float(np.nanmedian(d)) < 20:                 # one vehicle: the solution against the truth
                         d = np.hypot(se - e, sn - n)             # over the ground, as its direction is and as the navigation's answer
                         k = int(np.nanargmax(d))
-                        b = (math.degrees(math.atan2(se[k] - e[k], sn[k] - n[k])) + 360) % 360
-                        add(t[k], "largest_error", "largest_error", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang),
-                            dir=W["dirs"][int((b + 22.5) // 45) % 8])
+                        # (under a metre on a flight of kilometres is no moment of it: 0.4 m was told of a shot that missed by 87)
+                        if d[k] >= min(1.0, 1e-4 * float(np.nansum(np.hypot(np.diff(e), np.diff(n))))):
+                            b = (math.degrees(math.atan2(se[k] - e[k], sn[k] - n[k])) + 360) % 360
+                            add(t[k], "largest_error", "largest_error", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang),
+                                dir=W["dirs"][int((b + 22.5) // 45) % 8])
                     else:
                         k = int(np.nanargmin(d))
                         add(t[k], "closest", "closest", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang))

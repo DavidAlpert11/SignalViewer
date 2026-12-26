@@ -297,7 +297,7 @@ export interface ChainResult {
 export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
 /** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
 /** where the first item of a recording's list is on a map, by its number there (backend/app/departure_marks.py) */
-export interface RunMark { /** the place itself, not where the vehicle was */ aim?: boolean; n: number; t: number | null; lat: number; lon: number; alt: number | null; color: string; what: string }
+export interface RunMark { /** the place itself, not where the vehicle was */ aim?: boolean; /** it is how the run met its target */ target?: boolean; /** the finding in a sentence, its size with it */ head?: string; n: number; t: number | null; lat: number; lon: number; alt: number | null; color: string; what: string }
 /** What a stage of a run came to (backend/app/stage_cards.py): `ok` its answer where nothing departs, a small table that proves it */
 export interface StageCard { ok: string; cols: string[]; rows: { cells: string[]; off: boolean; ids: string[]; t: number | null }[]; foot: string }
 /** The one list of what stands out in a recording (backend/app/departures.py `listed`); `flags`: the recording's own flags

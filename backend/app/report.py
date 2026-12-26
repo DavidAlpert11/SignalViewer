@@ -895,7 +895,7 @@ def story_of(store, tab: Dict, replay: Dict, lang: str) -> List[Dict]:
             if np.isfinite(gg).any():
                 step = float(np.nanmax(steps))
                 g = np.interp(np.arange(len(lat)), idx, np.where(np.isfinite(gg), gg, np.nanmedian(gg)))
-        objs.append({"name": o["name"], "t": o["t"], "lat": lat, "lon": lon, "alt": o["alt"], "ground": g if np.isfinite(g).any() else None, "step": step,
+        objs.append({"name": o["name"], "t": o["t"], "lat": lat, "lon": lon, "alt": o["alt"], "ground": g if np.isfinite(g).any() else None, "step": step, "plain": grid,
                      "roll": o["roll"]})
     places = [p for p in (geo.get("places") or []) if isinstance(p, dict) and (p.get("kind") or "point") == "point"]
     sc = mp.get("scene") or {}
