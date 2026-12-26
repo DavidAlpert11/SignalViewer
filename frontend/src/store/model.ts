@@ -78,6 +78,7 @@ export interface Plot {
   relFolded?: boolean;
   relHidden?: boolean;             // 1.26: the relation box hidden (its Relation button in the map's / 3D view's bar brings it back)
   showProfile?: boolean;           // F5: the height profile under the map (the primary object's height and the ground)
+  flightData?: boolean;            // 3D: the data box opened on the flight's numbers (FD-1; absent: closed)
   showReadout?: boolean;           // 3D: the box with the primary object's current values (default shown)
   ownTime?: number | null;         // 3D: a time of its own (not the timeline's) - null / absent: the shared time
   /** T15 video mode: a local video file played with the timeline. data time = video time + offset (s). */

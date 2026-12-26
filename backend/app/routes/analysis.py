@@ -543,6 +543,19 @@ def object_track(req: ObjectTrackRequest):
     return track_of(store, req)
 
 
+class FlightDataRequest(ObjectTrackRequest):
+    kind: str = "aircraft"
+    wind: Optional[List[float]] = None           # where the air goes: north, east, m/s
+
+
+@router.post("/api/flightdata")
+async def flightdata_ep(req: FlightDataRequest):
+    """FD-1: angle of attack, Mach, load factor... of an object on the map: the recording's own, else worked out (svcore/flightdata.py)."""
+    from app.flightdata import of_object
+    w = (float(req.wind[0]), float(req.wind[1])) if req.wind and len(req.wind) == 2 else (0.0, 0.0)
+    return await heavy(of_object, store, req, req.kind, w)
+
+
 class OutcomesRequest(BaseModel):
     lat: str
     lon: str

@@ -49,6 +49,7 @@ import { hasWebGL } from "../webgl";
 import { reportError } from "../errorReport";
 import { markNoPosition } from "../noPosition";
 import FlightDisplay from "./FlightDisplay";
+import FlightNumbers from "./FlightNumbers";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
 import { loadRunModes } from "../runModes";
@@ -1607,6 +1608,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     display: !!dispState, mini: close && miniTracks.length > 0, errorSurface: errInfo } };
   const centred = !!plot.followObject;
   const showBox = plot.showReadout !== false;
+  const primaryObj = readout ? objects.find((x) => x.id === readout.primary.id) : undefined;
   const secondaryName = plot.relHidden ? null : objects.find((o) => o.id === pairOf(plot).secondary)?.name;
   const reFit = () => { scene3.current.fitted = false; setTracks((x) => ({ ...x })); };
   /** Fit everything (the bar's button, a double-click): the camera Free again, every track in view */
@@ -1769,6 +1771,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
                 {r.aspect !== null && <>{" "}· <span className="mi-k">{t("relAspect")}</span> <bdi dir="ltr" className="num">{fmtNum(r.aspect, lang, 4)}°{r.side ? ` ${r.side}` : ""}</bdi></>}
               </span>
             ))}
+            <FlightNumbers plot={plot} object={primaryObj} kind={primaryObj ? kindOf(primaryObj) : ""} t={ownRef.current ?? (useApp.getState().cursor.on ? useApp.getState().cursor.t1 : null)} />
           </div>
         </DockCard>)}
         {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={(down, flat) => { setAbove(down); setLevel(flat); }} />}

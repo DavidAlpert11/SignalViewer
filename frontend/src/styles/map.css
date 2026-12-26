@@ -76,6 +76,14 @@
 .globe3d-readout .num { color: var(--overlay-ink); font-size: var(--fs-s); }
 /* R48-E4: the object's colour is a dot, the name is the overlay's ink (a colour of any lightness cannot be text on the glass);
    the quality note takes the theme's amber pair (white on the dark amber of the light theme, dark on the bright one) */
+/* FD-1: the flight's numbers under the box, two in a row, by their groups */
+.fd-more { display: flex; flex-direction: column; gap: var(--sp-1); pointer-events: auto; max-width: 290px; }
+.fd-more .fd-toggle { align-self: flex-start; color: color-mix(in srgb, var(--overlay-ink) 78%, transparent); font-size: var(--fs-xs); }
+.fd-more .hint { color: color-mix(in srgb, var(--overlay-ink) 62%, transparent); }
+.fd-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 1px var(--sp-3); margin: 0; }
+.fd-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); }
+.fd-rows dt { color: color-mix(in srgb, var(--overlay-ink) 62%, transparent); font-size: var(--fs-xs); white-space: nowrap; }
+.fd-rows dd { margin: 0; min-width: 6ch; text-align: end; white-space: nowrap; }
 .globe3d-readout > b { color: var(--overlay-ink); display: inline-flex; align-items: center; gap: var(--sp-1_5); }
 .hud-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
 

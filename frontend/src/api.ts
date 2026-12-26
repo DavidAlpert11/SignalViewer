@@ -273,6 +273,10 @@ export interface CompareFileStats { run: string; mean: number | null; std: numbe
 export interface CompareDiff { run: string; noise?: NoiseVerdict | null; rmsDiff: number; rmsPct: number; maxAbsDiff: number; meanDiff: number; stdDiff: number; correlation: number; withinPct?: number | null; pass?: boolean | null; outsidePct?: number | null }
 /** RE2: what the report's ready-made parts would find in the open files (backend/app/reportparts.py scan) */
 /** N16: one element of the chain (svcore/chain.py): a loop, a sensor, a model datum, a solution, a mixer output */
+export interface FlightData {
+  t: Float64Array; window: number | null; why: Record<string, "alt" | "attitude" | "wing" | "noise" | "short">;
+  rows: { key: string; unit: string; group: "path" | "air" | "load"; from: string | null; v: Float32Array }[];
+}
 export interface Outcomes {
   points: { id: string; k: number; lat: number; lon: number; state: "reached" | "missed" | "open"; pass: number | null; t: number | null; target?: boolean; last?: boolean }[];
   end: { kind: "impact" | "air" | "landed"; t: number; lat: number; lon: number; by: "message" | "sink" | "end"; up?: number; sink?: number; speed?: number; text?: string } | null;
@@ -967,6 +971,11 @@ export const api = {
   importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number; site?: boolean }>("/api/places/import", { path }),
   exportPlaces: (path: string, places: import("./store").Place[], title = "") => call<{ path: string; places: number }>("/api/places/export", { path, places, title }),
   parsePlace: (q: string) => call<{ ok: boolean; lat?: number; lon?: number }>(`/api/places/parse?q=${encodeURIComponent(q)}`),
+  /** FD-1: the angle of attack, Mach, the load factor... of an object: the recording's own, else worked out (svcore/flightdata.py) */
+  flightData: async (o: Record<string, unknown>): Promise<FlightData> => {
+    const r = await call<Omit<FlightData, "t" | "rows"> & { t: string; rows: (Omit<FlightData["rows"][number], "v"> & { v: string })[] }>("/api/flightdata", o);
+    return { ...r, t: decode(r.t, Float64Array), rows: r.rows.map((x) => ({ ...x, v: decode(x.v, Float32Array) })) };
+  },
   /** PT-1: what became of the points an object was sent to, and how its recording ended (svcore/outcomes.py) */
   outcomes: (body: { lat: string; lon: string; alt: string | null; aims: { id: string; role: string; lat: string; lon: string; alt: string | null }[] }) => call<Outcomes>("/api/outcomes", body),
   groundAt: (lat: number, lon: number) => call<{ ground: number | null; step: number | null }>(`/api/ground?lat=${lat}&lon=${lon}`),

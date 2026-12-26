@@ -62,6 +62,10 @@ export const he: typeof en = {
   g3Data: "נתונים",
   endCrash: "הלוג אומר: {x}",
   endAir: "ההקלטה נגמרת כאן, בגובה {h}", endImpact: "פגיעה בקרקע במהירות {v} מ׳/שנ׳",
+  fdMore: "נתוני טיסה", fdMoreHint: "זווית התקפה, מאך, עומס ועוד: מהאות המוקלט אם יש, אחרת מחושב (≈) מהמיקום ומהזוויות",
+  fd_fpa: "זווית מסלול", fd_turn: "פנייה", fd_radius: "רדיוס", fd_alpha: "ז׳ התקפה", fd_beta: "החלקה", fd_mach: "מאך", fd_qbar: "לחץ דינמי", fd_nz: "עומס", fd_energy: "גובה אנרגיה",
+  fdFrom: "מוקלט: {name}", fdWorked: "מחושב מהמסלול{how}, על פני {s} שנ׳. כמו באוויר עומד: הרוח אינה ידועה", fdWorkedHow: " ומהזוויות",
+  fdNone: "אי אפשר לחשב כאן: המסלול קצר מדי או רועש מדי", fdNoisy: "לא מוצג, המסלול רועש מדי: {list}",
   g3DataHint: "תיבת הנתונים: המיקום, הגובה, המהירות והזוויות של האובייקט בזמן הסמן",
   g3Hdg: "כיוון",
   // conversions a person can trust: what was assumed, asked once and said (2026-12-25)
