@@ -1074,7 +1074,9 @@ function pollLoop(pause = 0): void {
       // one answer missed is not the end of the round: asked again, and said only when it goes on
       if (!isDoc(my)) return;
       if (++missed >= MISSES_SAID) set({ error: (missedSaid = (e as Error).message), away: true });
+      // (its end not seen yet, or its results still looked for: asked again)
       if (get().loopProgress?.running !== false) pollLoop();
+      else if (get().loopProgress?.arriving) pollLoop(LATE_MS);
     }
   }, pause || (missed ? Math.min(600 * 2 ** missed, 10000) : 600));
 }
