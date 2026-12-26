@@ -64,7 +64,7 @@ def _number(v: Any) -> bool:
 
 
 def _same_key(table: str, values: Dict[str, Any]) -> Any:
-    return table, tuple(sorted((n, repr(round(float(v), 9)) if _number(v) else repr(v)) for n, v in values.items() if v is not None))
+    return table, studies.same_values(values)
 
 
 def fingerprint(k: int, runs: Sequence[studies.Proposal], total: int) -> str:

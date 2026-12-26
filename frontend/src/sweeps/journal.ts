@@ -7,6 +7,7 @@
 import type { TFn, TKey } from "../i18n";
 import type { Iteration, LogEntry, LogKind } from "./model";
 import type { Study } from "./state";
+import { called } from "./naming";
 import { roleList } from "./columnRoles";
 import type { GoalVariant } from "./model";
 
@@ -33,6 +34,10 @@ function goalText(g: GoalVariant): string {
   return [conds, opt].filter(Boolean).join(" · ");
 }
 
+/** The decision as a line: what was chosen and why; "-": taken back. */
+export const chosenEntry = (c: { set: Record<string, unknown>; table?: string | null; why?: string } | null | undefined): LogEntry =>
+  entry("choose", { key: "choose", list: c ? called(c.set, c.table) : "-", why: c?.why ?? "" });
+
 /** What changed between two states of a study, as journal lines. */
 export function changes(a: Study, b: Study): LogEntry[] {
   const out: LogEntry[] = [];
@@ -55,6 +60,7 @@ export function changes(a: Study, b: Study): LogEntry[] {
       const g = qb.goals[qb.active];
       if (g) out.push(entry("goal", { key: `goal:${qb.active}`, name: g.name, goal: qb.active + 1, text: goalText(g) || "-" }));
     }
+    if (JSON.stringify([qa.chosen?.set, qa.chosen?.table]) !== JSON.stringify([qb.chosen?.set, qb.chosen?.table]) || qa.chosen?.why !== qb.chosen?.why) out.push(chosenEntry(qb.chosen));
     if (qa.robust !== qb.robust) {
       const list = Object.entries(qb.robust ?? {}).map(([c, t]) => `${c} ± ${t.value}${t.mode === "pct" ? "%" : t.mode === "steps" ? " steps" : ""}`).join(", ");
       out.push(entry("robust", { key: "robust", list: list || "-" }));
@@ -86,7 +92,7 @@ const KEY: Record<LogKind, TKey> = {
   open: "swLogOpen", merge: "swLogMerge", unmerge: "swLogUnmerge", template: "swLogTemplate", reset: "swLogReset",
   roles: "swLogRoles", clean: "swLogClean", scenarios: "swLogScenarios", derived: "swLogDerived", goalAdd: "swLogGoalAdd",
   goalRemove: "swLogGoalRemove", goal: "swLogGoal", robust: "swLogRobust", excludeRuns: "swLogExcludeRuns", keep: "swLogKeep",
-  exclude: "swLogExclude", scopeBack: "swLogScopeBack", suggest: "swLogSuggest", export: "swLogExport", report: "swLogReport",
+  exclude: "swLogExclude", scopeBack: "swLogScopeBack", suggest: "swLogSuggest", export: "swLogExport", report: "swLogReport", choose: "swLogChoose",
 };
 const two = (n: number) => String(n).padStart(2, "0");
 
@@ -99,9 +105,13 @@ export function whenText(at: string): string {
 /** A role as the page names it, never by its code ("ignore", "hold"). */
 const roleSaid = (t: TFn, r: string): string => { const x = roleList("table").find((y) => y.r === (r === "id" || r === "recording" ? "ident" : r)); return x ? t(x.one) : r; };
 
+/** ... for a report, which goes to others: a file by its name - its folder says who, and where. */
+export const withoutFolder = (e: LogEntry): LogEntry => (typeof e.args.path === "string" ? { ...e, args: { ...e.args, path: e.args.path.split(/[\\/]/).pop() || e.args.path } } : e);
+
 /** A journal line as read: its local time and what was done. */
 export function journalLine(t: TFn, e: LogEntry): string {
   const when = whenText(e.at);
+  if (e.kind === "choose" && e.args.list === "-") return `${when} · ${t("swLogUnchoose")}`;
   const args = { ...e.args };
   if (args.goal !== undefined) {                               // as the goals' tabs name it (goalName)
     const n = String(args.name ?? "");

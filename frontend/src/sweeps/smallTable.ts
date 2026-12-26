@@ -4,6 +4,7 @@
 import { marked } from "../i18n/drawn";
 import type { TFn, TKey } from "../i18n";
 import { chosenApart, markOf, starOf, val, type Conclusion } from "./conclusion";
+import { goalsText } from "./coverage";
 import type { ConclusionAssumption } from "./model";
 
 export interface SmallCell { text: string; /** the best of its column (★) */ star?: boolean; note?: string; ok: boolean | null; set?: number }
@@ -31,13 +32,14 @@ export function whoTable(t: TFn, c: Conclusion, goal: string, a?: ConclusionAssu
 }
 
 /** Each table at each scenario: how many hold of those measured there, and its best. */
-export function tablesTable(t: TFn, c: Conclusion, best: (number | null | undefined)[] = []): Small | null {
+export function tablesTable(t: TFn, c: Conclusion): Small | null {
   const x = c.by_table;
   if (!x || x.rows.length < 2) return null;             // one table: nothing to compare
   const h = x.columns.join(" + "), stem = (v: string | null) => (v ?? "–").replace(/\.[a-z0-9]{2,8}$/i, "");
-  return { title: t("rvByTable", { h: marked`\u2068${h}\u2069` }), corner: h, head: x.values.map((v) => ({ text: Object.values(v).map(val).join(", ") })),
-    rows: x.rows.map((r) => ({ mark: "", name: stem(r.table), cells: r.cells.map((q, i): SmallCell => (!q.n ? { text: "–", ok: null } : {
-      text: q.holding === null ? t("rvByTableAll", { n: q.n }) : t("rvByTableOf", { k: q.holding, n: q.n, p: Math.round(q.pct ?? 0) }), ok: null, ...(q.best ? { note: t("rvByTableBest", { v: val(q.best.goal) }), set: q.best.set, star: typeof best[i] === "number" && q.best.goal === best[i] } : {}) })) })) };
+  const goals = x.rows.flatMap((r) => r.cells).find((q) => q.best?.goals)?.best?.goals;      // (several: the best is of them all together, each with its number)
+  return { title: goals ? t("rvByTableTogether", { h: marked`\u2068${h}\u2069`, list: marked`\u2068${goals.map((g) => g.column).join(" + ")}\u2069` }) : t("rvByTable", { h: marked`\u2068${h}\u2069` }), corner: h, head: x.values.map((v) => ({ text: Object.values(v).map(val).join(", ") })),
+    rows: x.rows.map((r) => ({ mark: "", name: stem(r.table), cells: r.cells.map((q): SmallCell => (!q.n ? { text: "–", ok: null } : {
+      text: q.holding === null ? t("rvByTableAll", { n: q.n }) : t("rvByTableOf", { k: q.holding, n: q.n, p: Math.round(q.pct ?? 0) }), ok: null, ...(q.best ? { note: t("rvByTableBest", { v: q.best.goals ? marked`\u2066${goalsText(q.best)}\u2069` : val(q.best.goal) }), set: q.best.set, star: !!q.star } : {}) })) })) };
 }
 
 /** One combination's own row: what it gives at each value of an assumption (the open combination, T7). */

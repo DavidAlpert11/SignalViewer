@@ -1,5 +1,6 @@
 /* Axis scales for the parallel plot: a value to 0..1 (bottom..top) and back, and the ticks.
    Linear and log for numbers; category and ordinal put each distinct value at its own place. */
+import { pieceAs } from "../i18n/drawn";
 import type { Col, Filter, Scale } from "./model";
 import { FLAG_COLS } from "./colors";
 
@@ -14,11 +15,16 @@ export interface AxisScale {
   places?: number[];
 }
 
+/** In a right-to-left page a minus alone before a number is drawn after it ("20-"): a left-to-right mark keeps it in front. */
+export const signed = (s: string): string => (s.startsWith("-") && typeof document !== "undefined" && document.documentElement.dir === "rtl" ? pieceAs(s, `\u200e${s}`) : s);
+/** 4.22e-6 is one number: in a Hebrew line its "e-6" would carry the next name and number off to the left with it, and it may not break after the minus. */
+const whole = (s: string): string => (typeof document !== "undefined" && document.documentElement.dir === "rtl" ? s.includes("e-") ? pieceAs(s, `\u2066${s.replace("e-", "e-\u2060")}\u2069`) : s : s);
+/** 4 significant digits, and never fewer than its whole part (28583, not 28580) - as the server writes it: svcore/sweep/numbers.py. */
 export function fmtValue(v: number, digits = 4): string {
   if (!Number.isFinite(v)) return "–";
   const a = Math.abs(v);
-  if (a !== 0 && (a >= 1e6 || a < 1e-3)) return v.toExponential(2);
-  return String(+v.toPrecision(digits));
+  if (a !== 0 && (a >= 1e9 || a < 1e-3)) return whole(v.toExponential(2));
+  return signed(String(+v.toPrecision(Math.max(digits, Math.floor(Math.log10(a || 1)) + 1))));
 }
 
 /** R48-A3: a limit's value to offer, short (4 significant digits) and rounded the way that loosens it - up for "at

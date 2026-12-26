@@ -78,7 +78,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".sw-step-btn[data-flow=results]").click()
     _settled(pg)
     # 1. what did I check, and look for? one closed line; opened: the values, the assumption, the rounds
-    assert "Smallest miss in the worst wind, with payload 100, at most 25" in plain(pg.locator(".ck-line").inner_text())
+    assert "Smallest miss in the worst wind, with payload 100, miss at most 25" in plain(pg.locator(".ck-line").inner_text())
     assert pg.locator(".tp-strip").count() == 0
     _checked(pg)
     text = pg.locator(".ck-values").inner_text()
@@ -360,3 +360,39 @@ def test_the_lowest_is_sensitive_and_another_is_solid(pg, tmp_path):
         pg.wait_for_function("(a) => document.querySelector('.fr-figbar h2').innerText.includes(a)", arg=a)
         assert pg.locator(".op [data-mark=star]").count() == 1 and pg.locator(".op [data-mark=check]").count() == 1
         assert a in pg.locator(".op-draw svg").text_content()
+
+
+def test_the_closest_the_repeats_and_the_one_that_fails_beside_it_are_said_as_they_are(pg, tmp_path):
+    """Three a checker found: "The closest 5" began with the cheapest and left out the one the headline calls the closest; "the worst of its 3 runs" of a best that
+    was run once; "not known if solid" with a neighbour that breaks the limit."""
+    from test_sweeps_flow import _idle, _to_sweeps
+    from test_sweeps_ready_tables import _close_studies, _open_table, _step
+
+    def seen(sel):
+        return "".join(c for c in pg.locator(sel).first.inner_text() if c not in "\u2066\u2067\u2068\u2069\u200e")
+
+    def ask(limit, goal, way):
+        pg.evaluate("""([c, op, v, goal, way]) => window.__svSweeps.state().updateGoal({ conditions: [{ column: c, op, value: v, mode: 'all' }], optimize: [{ column: goal, direction: way, weight: 1 }] })""", [*limit, goal, way])
+        _idle(pg)
+        _step(pg, "results")
+    rows = [(1, .5, 9, 2.5), (1, 1, 7, 2.7), (2, .5, 18, .9), (2, 1, 17, 1.1), (3, .5, 28, .5), (3, 1, 27, .7)]
+    (tmp_path / "far.csv").write_text("Kp,Ki,over,cost\n" + "".join(",".join(map(str, r)) + "\n" for r in rows))
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "far.csv")
+    ask(("over", "<=", 5), "cost", "min")
+    pg.wait_for_selector("[data-testid=sw-places] tbody[data-place='1']")
+    assert "Kp = 1, Ki = 1: it breaks over <= 5 (7)" in seen(".sw-flow[data-flow=results]")
+    order = pg.evaluate("[...document.querySelectorAll('[data-testid=sw-places] tbody[data-place]')].map((x) => x.innerText.trim().split(/\\s+/).slice(1, 3).join(' '))")
+    assert order == ["1 1", "1 0.5", "2 1", "2 0.5", "3 1"], order
+    assert "over" in seen("[data-testid=sw-places] thead")                    # (what the list is ordered by)
+    life = [(1, 3.1, 40.5), (2, 6.2, 80.5), (2, 7.2, 82.5), (2, 8.1, 79.5), (3, 2.2, 60.5), (4, "FAIL", 70.5)]
+    (tmp_path / "life.csv").write_text("run,gain,pressure,life\n" + "".join(f"{i}," + ",".join(map(str, r)) + "\n" for i, r in enumerate(life, 1)))
+    _open_table(pg, tmp_path, "life.csv")
+    pg.wait_for_function("() => { const s = window.__svSweeps.state(); return s.studies[s.active].name === 'life.csv'; }")
+    _idle(pg)
+    ask(("pressure", "<=", 5), "life", "max")
+    pg.wait_for_function("() => document.querySelector('.sw-flow[data-flow=results]').innerText.includes('up to 3')")
+    said = seen(".sw-flow[data-flow=results]")
+    assert "the worst of its runs there (up to 3)" in said and "Sensitive: 1 of the 2 one step away does not meet the limit" in said and "not known" not in said.lower(), said[:900]
+    _close_studies(pg)

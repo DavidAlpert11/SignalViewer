@@ -1,10 +1,12 @@
 /* SF-2: the server's readers beside a field while one types - asked a moment after the last key, and an answer that comes
    after newer typing is dropped. A fix taken is one edit of the study (one Undo). */
+import { marked } from "../i18n/drawn";
 import { useEffect, useState } from "react";
 import { helpApi, type Check, type Checked, type ReadValues } from "./helpApi";
 import { editStudy, useStudyPanel } from "./studyStore";
-import { fixOnePlace } from "./setup";
-import { notifyError } from "./notify";
+import { answerKind, fixOnePlace, planColumns, type PlanRole } from "./setup";
+import { notify, notifyError } from "./notify";
+import type { TFn } from "../i18n";
 import type { Study } from "./studyTypes";
 
 const WAIT = 250;
@@ -69,4 +71,11 @@ export async function editBy(edits: Record<string, unknown>[], also?: (s: Study)
     editStudy(() => (also ? also(got.study) : got.study));
     return true;
   } catch (e) { notifyError(e); return false; }
+}
+
+/** What a column is, as the user says it. "You choose it" of words makes it a design choice: said, as the kind on the screen is not the one pressed. */
+export function sayKind(t: TFn, name: string, role: PlanRole): void {
+  editStudy((s) => answerKind(s, name, role));
+  const now = useStudyPanel.getState().study;
+  if (role === "param" && now && planColumns(now).find((c) => c.name === name)?.role === "option") notify(t("ecWordsOption", { c: marked`\u2068${name}\u2069` }));
 }

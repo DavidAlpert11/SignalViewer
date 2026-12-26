@@ -135,3 +135,34 @@ def test_an_evaluate_job_is_stopped():
     q2 = {**q, "conditions": [{"column": "o1", "op": "<=", "value": 0.5}]}           # the newer question answers
     e = c.post("/api/sweep/evaluate", json={"id": tid, "question": q2}).json()
     assert e["counts"]["sets"] == 1600
+
+
+def test_a_table_read_again_while_a_question_is_worked_out(tmp_path, monkeypatch):
+    """A round's last rows came while the page asked of the rows before them: the older answer was kept as the new table's, and Results showed 45 of 48 runs."""
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.routes import sweep as route
+    f = tmp_path / "t.csv"
+    f.write_text("a,y\n" + "".join(f"{i},{i * 2}\n" for i in range(1, 5)))
+    web = TestClient(app)
+    tid = web.post("/api/sweep/open", json={"path": str(f)}).json()["id"]
+    q = {"roles": {"a": "param", "y": "output"}, "goal": {"column": "y", "direction": "min"}}
+    real, inside, on = route.sweep.prepare, threading.Event(), threading.Event()
+
+    def slow(df, qq):
+        if not inside.is_set():
+            inside.set()
+            on.wait(10)
+        return real(df, qq)
+    monkeypatch.setattr(route.sweep, "prepare", slow)
+    th = threading.Thread(target=lambda: web.post("/api/sweep/evaluate", json={"id": tid, "question": q}))
+    th.start()
+    assert inside.wait(10)
+    f.write_text("a,y\n" + "".join(f"{i},{i * 2}\n" for i in range(1, 8)))
+    assert web.post("/api/sweep/reload", json={"path": tid}).json()["rows"] == 7
+    on.set()
+    th.join(10)
+    assert web.post("/api/sweep/evaluate", json={"id": tid, "question": q}).json()["counts"]["sets"] == 7

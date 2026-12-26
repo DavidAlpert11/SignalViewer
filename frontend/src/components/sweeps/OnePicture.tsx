@@ -7,7 +7,7 @@ import { drawPicture, nearest, scalesOf, type Picture } from "../../sweeps/pictu
 
 const ink = (name: string) => `var(--${name})`;
 
-export default function OnePicture({ picture, label, height, tip, onPick }: { picture: Picture; label: string; height?: number; tip?: (i: number) => string; onPick?: (i: number) => void }) {
+export default function OnePicture({ picture, label, height, tip, onPick, waiting }: { /** runs are still to come: a value with none has no result yet - not "did not come back" */ waiting?: boolean; picture: Picture; label: string; height?: number; tip?: (i: number) => string; onPick?: (i: number) => void }) {
   const t = useT();
   const theme = useApp((s) => s.theme);
   const box = useRef<HTMLDivElement>(null);
@@ -21,7 +21,7 @@ export default function OnePicture({ picture, label, height, tip, onPick }: { pi
     o.observe(el); read();
     return () => o.disconnect();
   }, [height]);
-  const svg = useMemo(() => (size.w > 40 && size.h > 40 ? drawPicture(picture, { ...size, ink, words: { limit: t("rvLimitLine"), lost: t("rvLost") } }) : ""), [picture, size, t]);
+  const svg = useMemo(() => (size.w > 40 && size.h > 40 ? drawPicture(picture, { ...size, ink, words: { limit: t("rvLimitLine"), lost: t(waiting || picture.kind === "xy" && picture.blank ? "rvBlank" : "rvLost") } }) : ""), [picture, waiting, size, t]);
   const find = (e: React.MouseEvent) => {
     if (picture.kind !== "xy" || !box.current) return -1;
     const r = box.current.getBoundingClientRect();

@@ -10,6 +10,7 @@ import { useT, type TFn } from "../../i18n";
 import { saveStudy } from "../../sweeps/fileMenu";
 import { saveTemplate } from "../../sweeps/setups";
 import { useSweeps } from "../../sweeps/state";
+import { loadTemplateFile, saveTemplateFile } from "../../sweeps/templateFile";
 import { isUnsaved, studyFileName, studyNeedsFile } from "../../sweeps/studyStore";
 
 /** "Saved at 12:40 in my_study.svstudy.json - changed since". */
@@ -67,6 +68,8 @@ function SaveBox({ at, table, whole, onClose }: { at: DOMRect; table: boolean; w
       {row("template", t("ssSaveTpl"), t(whole ? "ssSaveTplWhat" : "ssSaveTplTableWhat"), () => { void saveTemplate(t); })}
       {row("export", t("ssSaveExport"), t(table ? "ssSaveExportWhat" : "ssSaveExportNone"), () => useSweeps.setState({ exportOpen: true }))}
       <div className="menu-sep" />
+      {table && !whole && row("tplfile", t("ssTplFile"), t("ssTplFileWhat"), () => { void saveTemplateFile(t, useSweeps.getState().studies[useSweeps.getState().active]); })}
+      {table && !whole && row("tplload", t("ssTplLoad"), t("ssTplLoadWhat"), () => { void loadTemplateFile(t); })}
       {row("from", t("ssSetup"), t("ssSetupTip"), () => useSweeps.setState({ templatesOpen: true }))}
     </div>, document.body);
 }

@@ -86,13 +86,16 @@ def test_changed_unticked_and_added_runs_are_what_runs_and_the_next_round_learns
     extra = {**t["rows"][3]["values"], "azimuth": 77}
     s = _with(s, t, set={str(a): {"azimuth": 42}}, off=[b], add=[{"values": extra}])
     e = loop.round_table(S.load(s.path))
-    assert e["proposal"] == t["proposal"] and e["counts"] == {"runs": t["total"], "sets": t["counts"]["sets"], "changed": 1, "added": 1, "off": 1}
+    assert e["proposal"] == t["proposal"] and e["counts"] == {"runs": t["total"], "sets": 5, "changed": 1, "added": 1, "off": 1}
+    # 5 different combinations go, of 4 before: the changed run and the added one are one each, and of 90 / 1250 nothing is left (its other wind is unticked)
+    assert t["counts"]["sets"] == 4
     assert e["rows"][0]["changed"] == ["azimuth"] and e["rows"][1]["off"] and e["rows"][-1]["added"] and e["rows"][-1]["n"] == t["total"] + 1
     assert " azimuth 42 " in loop.command_preview(S.load(s.path), 1, "next", a)["runs"][0]["command_text"].replace("scen.xml:azimuth", "azimuth") + " "
     env = S.load(s.path).search
     out = loop.run_round(S.load(s.path), shown=t["proposal"])
     now = S.load(s.path)
     assert _sent(s, 1) == _values(e["rows"]) and out["status"]["counts"]["done"] == t["total"]
+    assert {(p.values["azimuth"], p.values["distance"]) for p in now.history[0].proposals} == {(42, 1250), (40, 2250), (140, 750), (20, 1500), (77, 2250)}
     assert {p.values["azimuth"] for p in now.history[0].proposals} >= {42, 77} and c in [x["n"] for x in _sent(s, 1)]
     assert now.history[0].extra["edited"] == {"changed": 1, "added": 1, "off": 1}
     d = json.loads(open(s.path).read())

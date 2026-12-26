@@ -819,9 +819,10 @@ def test_a_big_table_is_described_the_same_on_several_cores(monkeypatch):
 
 def test_a_text_column_after_the_outputs_is_not_an_output():
     df = pd.DataFrame({"kp": [1, 1, 2, 2, 3, 3], "wind": [0, 5] * 3, "err": [3.1, 8.7, 3.4, 9.1, 2.2, 7.5],
-                       "energy": [1.8, 1.2, 2.4, 1.9, 3.3, 2.7], "note": ["bad", "ok"] * 3})
+                       "energy": [1.8, 1.2, 2.4, 1.9, 3.3, 2.7], "note": ["cold", "hot"] * 3, "passed": ["no", "yes"] * 3})
     roles = {c["name"]: c["role"] for c in sweep.describe(df)}
     assert roles["err"] == "output" and roles["energy"] == "output" and roles["note"] == "hold"
+    assert roles["passed"] == "ignore"                     # (yes and no after the results: what came out, not a condition it must hold in)
 
 
 def test_folder_kind_tells_runs_from_recordings(tmp_path):

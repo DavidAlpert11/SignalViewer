@@ -139,18 +139,21 @@ def slice_mask(p: Prepared, base: int, free: List[str]) -> np.ndarray:
     return np.all(g.idx[:, fixed] == g.idx[base, fixed], axis=1)
 
 
-def pair_map(p: Prepared, x: str, y: str, value: np.ndarray, holds: np.ndarray, only: Optional[np.ndarray] = None) -> Dict:
+def pair_map(p: Prepared, x: str, y: str, value: np.ndarray, holds: np.ndarray, only: Optional[np.ndarray] = None, unknown: Optional[np.ndarray] = None) -> Dict:
     """Two parameters against each other: per pair of values, the share of sets that hold and the
     best `value` among those that hold (over every value of the other parameters, or only the sets
-    in `only` - a slice)."""
+    in `only` - a slice). `unknown`: sets nobody can say of whether they hold - counted apart, never as "none holds"."""
     g = grid_of(p)
     jx, jy = p.params.index(x), p.params.index(y)
     nx, ny = len(g.levels[jx]), len(g.levels[jy])
-    share = np.full((ny, nx), np.nan); best = np.full((ny, nx), np.nan); count = np.zeros((ny, nx), int)
+    share = np.full((ny, nx), np.nan); best = np.full((ny, nx), np.nan); count = np.zeros((ny, nx), int); open_ = np.zeros((ny, nx), int)
     for s in range(p.n_sets):
         if only is not None and not only[s]:
             continue
         a, b = g.idx[s, jx], g.idx[s, jy]
+        if unknown is not None and unknown[s]:
+            open_[b, a] += 1
+            continue
         count[b, a] += 1
         share[b, a] = (0 if np.isnan(share[b, a]) else share[b, a]) + holds[s]
         if holds[s] and np.isfinite(value[s]):
@@ -159,7 +162,8 @@ def pair_map(p: Prepared, x: str, y: str, value: np.ndarray, holds: np.ndarray, 
         share = share / np.where(count > 0, count, np.nan)
     tolist = lambda a: [[None if not np.isfinite(v) else float(v) for v in r] for r in a]
     lv = lambda j: [v.item() if hasattr(v, "item") else v for v in g.levels[j]]
-    return {"x": x, "y": y, "xs": lv(jx), "ys": lv(jy), "share": tolist(share), "best": tolist(best), "count": count.tolist()}
+    return {"x": x, "y": y, "xs": lv(jx), "ys": lv(jy), "share": tolist(share), "best": tolist(best), "count": count.tolist(),
+            **({"unknown": open_.tolist()} if open_.any() else {})}
 
 
 def map_for(p: Prepared, a: Dict, q: Dict, x: str, y: str, rest: str = "all") -> Dict:
@@ -177,7 +181,7 @@ def map_for(p: Prepared, a: Dict, q: Dict, x: str, y: str, rest: str = "all") ->
             from svcore.sweep.evaluate import _py
             only = slice_mask(p, b, [x, y])
             fixed = {c: _py(d[c][b]) for c in p.params if c not in (x, y)}
-    m = pair_map(p, x, y, -v if mini else v, d["#holds"], only)       # pair_map keeps the largest
+    m = pair_map(p, x, y, -v if mini else v, d["#holds"], only, np.asarray(d["#unknown"]) == 1 if "#unknown" in d else None)       # pair_map keeps the largest
     if "#goal" not in d:
         m["best"] = [[None for _ in r] for r in m["best"]]                 # no goal: no number (it was the share, 1)
     elif mini:

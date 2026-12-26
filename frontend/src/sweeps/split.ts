@@ -1,8 +1,9 @@
 /* Split by (owner's spec 2026-11-02): a condition studied value by value. The values shown, and
    each value's answer in short - how many sets hold, the best value and set, and which sets hold
    (their ids, for a group of each value). Shared by the results' bar, the groups and the report. */
+import { called } from "./naming";
 import { sweepApi } from "./api";
-import { goalsText, withTable } from "./coverage";
+import { goalsText } from "./coverage";
 import { decodeCol } from "./decode";
 import { setIds } from "./groups";
 import type { Answer } from "./model";
@@ -39,7 +40,7 @@ export async function splitRows(s: Study): Promise<SplitRow[]> {
     const goals = s.question.objectives.flatMap((o, k) => { const c = a.sets.find((x) => x.name === (k ? `#obj${k}` : "#goal")); return c && at >= 0 ? [{ column: o.column, value: c.values[at] }] : []; });
     return { value: v, holding: w.counts.holding, sets: w.counts.sets, none: !!a.counts.where && at < 0 && w.counts.holding > 0,
       best: at >= 0 && goal ? goalsText({ params: {}, goal: Number.isFinite(goal[at]) ? goal[at] : null, goals }) : "–",
-      set: at >= 0 ? withTable(params, s) : "", holds: hold ? ids.filter((_, i) => hold[i] === 1) : [] };
+      set: at >= 0 ? called(params) : "", holds: hold ? ids.filter((_, i) => hold[i] === 1) : [] };
   }));
 }
 

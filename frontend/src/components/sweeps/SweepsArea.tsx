@@ -33,10 +33,10 @@ import { keyOf } from "../../keys";
 import { sweepsKey } from "../../sweeps/keys";
 import Toasts from "../Toasts";
 import { normCenter, normStep } from "../../sweeps/model";
-import { stepsNow } from "../../sweeps/goFlow";
+import { goFlowAfter, stepsNow } from "../../sweeps/goFlow";
 import FlowNav, { flowTitle, goFlow, useFlowStep } from "./FlowNav";
 import { Icon } from "../../icons";
-import { lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, type Study } from "../../sweeps/state";
+import { lastRun, useCanRedo, useCanUndo, useSweeps, useStudy, type ColumnsPart, type Study } from "../../sweeps/state";
 import { notify, notifyError } from "../../sweeps/notify";
 import { activeParams } from "../../sweeps/view";
 import { exportAnswer, putInReport } from "../../sweeps/reportPart";
@@ -64,7 +64,12 @@ import { onStudy } from "../../sweeps/keptStudies";
 import { readiness } from "../../sweeps/setup";
 import BestRun from "./BestRun";
 import { chooseNewStudy, closeStudy, openStudyFile, redoStudy, noRunsYet, showReadyTable, showStudyTab, showStudyTable, undoStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { onPlaceRequest, onStudyRequest, placeAsked, takePlace, takeStudy } from "../../sweeps/studyOpen";
+import { openPart } from "../../sweeps/columnsPage";
+import { pasteHeader } from "../../sweeps/pasteHeader";
+import { canChoose } from "../../sweeps/fileRead";
+import FileReadDialog from "./FileRead";
+import { resultsTools } from "../../sweeps/resultsMore";
+import { onPlaceRequest, onStudyRequest, placeAsked, requestPlace, takePlace, takeStudy } from "../../sweeps/studyOpen";
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
 import { fromRecordings } from "../../sweeps/strip";
@@ -85,7 +90,8 @@ registerArea("sweeps", {
     const k = keyOf(e);
     const undo = k === "z" && !e.shiftKey, redo = k === "y" || (k === "z" && e.shiftKey);
     // one Undo for the area (C4): the newest step, in a table or in the study file
-    if (!st.studies[st.active] && !useStudyPanel.getState().open) return false;
+    // (a table closed can be brought back from the start page too)
+    if (!st.studies[st.active] && !useStudyPanel.getState().open && !(undo ? st.undoOrder : st.redoOrder).length) return false;
     if (undo) { st.undo(); return true; }
     if (redo) { st.redo(); return true; }
     return false;
@@ -113,9 +119,17 @@ registerArea("sweeps", {
       ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy }] : []),
       ...(on ? [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
-    if (!study) return both;
+    // *All tools…* of each step, and what Results' *More* has, by name
+    const tool = (id: string, label: string, run: () => void) => ({ id: `sw-tool-${id}`, label, group: g, run });
+    const part = (id: ColumnsPart) => () => { goFlow("columns"); openPart(id); };
+    const plan = on || (!!study && !study.recordings) ? [tool("mc", t("mcTitle"), part("mc")), ...(study ? [tool("table", t("swTableTools"), part("tools")), tool("scenario-values", t("ecScenarioValues"), part("scenarios"))] : []),
+      ...(on ? [tool("study-name", t("suName"), part("name")), tool("paste-header", `${t("plPaste")}…`, () => { goFlow("columns"); void pasteHeader(t); })] : []),
+      ...(study && canChoose(study) ? [tool("file-read", t("frdTitle"), () => useSweeps.setState({ readAsOpen: true }))] : [])] : [];
+    const map = on ? [tool("map", t("nrTabMap"), () => { requestPlace("map"); goFlow("next"); })] : [];
+    if (!study) return [...both, ...plan, ...map];
+    const res = resultsTools(t, study);
     return [
-      ...both,
+      ...both, ...[...res.front, ...res.all].map((x) => tool(x.id, x.item.label, () => { goFlow("results"); x.item.run(); })), ...plan, ...map,
       ...(on ? [] : [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } },
         { id: "sw-export-answer", label: t("swExportAnswer"), group: g, run: () => { void exportAnswer(); } }]),
       { id: "sw-export", label: t("swExportMenu"), group: g, run: () => useSweeps.setState({ exportOpen: true }) },
@@ -223,7 +237,8 @@ function StudyFlow() {
 function NoRuns({ step }: { step: "data" | "results" }) {
   const t = useT();
   const cs = useStudyPanel((s) => s.study);
-  const rounds = cs?.history?.length ?? 0;
+  const demo = useStudyPanel((s) => (s.demo ? s.demoProgress?.points.length ?? 0 : 0));                 // (the demo's rounds are followed by its progress)
+  const rounds = Math.max(cs?.history?.length ?? 0, demo);
   const ready = cs ? readiness(cs).missing.length === 0 : false;
   // a study made of tables that are there (the three drones): their runs, each table to open
   const there = cs && !rounds && !noRunsYet(cs) ? cs.tables : [];
@@ -235,9 +250,9 @@ function NoRuns({ step }: { step: "data" | "results" }) {
       <p className="hint">{t(there.length ? "flReadyHint" : rounds ? "flNoneOpenHint" : ready ? "flNoRunsReady" : "flNoRunsHint")}</p>
       <div className="card-next">
         {rounds > 0 && cs?.tables[0] && <button className="btn primary sw-open-whole" onClick={() => {
-          void showStudyTable(cs.tables[0].id).then(() => goFlow(step)).catch(notifyError); }}>{t("brOpenAll")}</button>}
+          void showStudyTable(cs.tables[0].id).then(goFlowAfter(step)).catch(notifyError); }}>{t("brOpenAll")}</button>}
         {there.map((x, i) => <button key={x.id} className={`btn ${i ? "outline" : "primary"} sw-open-ready`} data-table={x.id} onClick={() => {
-          void showReadyTable(x.id).then(() => goFlow(step)).catch(notifyError); }}>{x.name || x.id}</button>)}
+          void showReadyTable(x.id).then(goFlowAfter(step)).catch(notifyError); }}>{x.name || x.id}</button>)}
         {!rounds && !ready && !there.length && <button className="btn primary sw-to-columns" onClick={() => goFlow("columns")}>{t("swStepColumns")}</button>}
         <button className={`btn ${!rounds && ready && !there.length ? "primary" : "outline"} sw-to-next`} onClick={() => goFlow("next")}>{t("swCenterNext")}</button>
         {step === "data" && !rounds && <button className="btn ghost sw-nav-add" onClick={() => openTable(t("swAddTable"))}>{t("swAddTable")}</button>}
@@ -253,7 +268,7 @@ export function SweepsUndo() {
   const t = useT();
   const study = useSweeps((s) => !!s.studies[s.active]);
   const common = useStudyPanel((s) => s.open);
-  if (!study && !common) return null;
+  if (!study && !common && !canUndo && !canRedo) return null;
   return <>
     <button className="iconbtn" disabled={!canUndo} onClick={() => useSweeps.getState().undo()} title={`${t("undo")} (Ctrl+Z)`} aria-label={t("undo")}><Icon.Undo /></button>
     <button className="iconbtn" disabled={!canRedo} onClick={() => useSweeps.getState().redo()} title={`${t("redo")} (Ctrl+Y)`} aria-label={t("redo")}><Icon.Redo /></button>
@@ -266,7 +281,7 @@ function SweepsDialogs() {
   const active = useSweeps((s) => s.active);
   const study = studies[active];
   useEffect(() => { useSweeps.getState().loadTemplates(); }, []);
-  const templatesOpen = useSweeps((s) => s.templatesOpen);
+  const templatesOpen = useSweeps((s) => s.templatesOpen), readAsOpen = useSweeps((s) => s.readAsOpen);
   const exportOpen = useSweeps((s) => s.exportOpen);
   const pasteOpen = useSweeps((s) => s.pasteOpen);
   const whole = useSweeps((s) => onStudy(s) && !!s.common.study && !s.common.demo);
@@ -274,6 +289,7 @@ function SweepsDialogs() {
     {/* a study run from the app takes a set-up by its parts; a table opened alone, its own kind of templates */}
     {templatesOpen && whole && <SetupDialog onClose={() => useSweeps.setState({ templatesOpen: false })} />}
     {pasteOpen && whole && <PasteCommand onClose={() => useSweeps.setState({ pasteOpen: false })} />}
+    {readAsOpen && study && <FileReadDialog study={study} onClose={() => useSweeps.setState({ readAsOpen: false })} />}
     {templatesOpen && study && !whole && <TemplatesDialog study={study} onClose={() => useSweeps.setState({ templatesOpen: false })} />}
     {exportOpen && (study || whole) && <ExportDialog study={study} onClose={() => useSweeps.setState({ exportOpen: false })} />}
   </>;

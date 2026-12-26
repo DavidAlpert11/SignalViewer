@@ -1,7 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // the backend is never reached here: every call waits forever (the answers are not what is tested)
-vi.mock("../api", () => ({ call: () => new Promise(() => { /* never */ }) }));
+const reads: unknown[] = [];
+let broken = false;
+vi.mock("../api", () => ({ call: (url: string, body: { id: string; path: string; read: object }) => {
+  if (!url.endsWith("/read-as")) return new Promise(() => { /* never */ });
+  reads.push(body.read);
+  if (broken) return Promise.reject(new Error("gone"));
+  return Promise.resolve({ id: body.id, path: body.path, rows: 40, head: [], seconds: 0, summary: {}, columns: [
+    { name: "kp", kind: "number", role: "param", scale: "linear", distinct: 4, missing: 0 }, { name: "err", kind: "number", role: "output", scale: "linear", distinct: 40, missing: 0 }],
+    recipe: { path: body.path, ...(Object.keys(body.read).length ? { read: body.read } : {}) } });
+} }));
 
 const { emptyQuestion, emptyView } = await import("./model");
 const { emptyCommon, useSweeps } = await import("./state");
@@ -81,10 +90,10 @@ describe("one Undo for the area (C4)", () => {
   it("the study file's state is a view on the one store (old tests read __svStudy)", () => {
     editStudy((s) => ({ ...s, name: "s1" }));
     expect(useSweeps.getState().common.study?.name).toBe("s1");
-    useStudyPanel.setState({ pinned: 3 });
-    expect(useSweeps.getState().common.pinned).toBe(3);
-    const view = (window as unknown as { __svStudy: { state: () => { pinned: number } } }).__svStudy;
-    expect(view.state().pinned).toBe(3);
+    useStudyPanel.setState({ pinned: "3" });
+    expect(useSweeps.getState().common.pinned).toBe("3");
+    const view = (window as unknown as { __svStudy: { state: () => { pinned: string } } }).__svStudy;
+    expect(view.state().pinned).toBe("3");
   });
 });
 
@@ -104,5 +113,53 @@ describe("a study table's file opened in the area is that table (C11)", () => {
     expect(st()).toEqual(spec);                                                           // both back, as written
     redoStudy();
     expect(st().objective).toEqual({ expr: "err", sense: "max" });
+  });
+
+  it("what is changed in the study's own Columns is a line of its table's journal, and so is a choice (U8)", () => {
+    const spec = { id: "T1", name: "A", paths: ["/x/A.csv"], roles: { err: "output" as const }, constraints: ["err < 5"], objective: { expr: "err", sense: "min" as const }, aggregate: "worst" as const };
+    useSweeps.setState({ common: { ...emptyCommon(), open: true, study: { version: 1, name: "s0", tables: [spec] } } });
+    applyStudyTable(0, "T1");
+    const log = () => useSweeps.getState().studies[0].log;
+    expect(log()).toEqual([]);                                                             // opened: nothing was done yet
+    editStudy((s) => { s.tables[0].constraints = ["err < 4"]; return s; });
+    expect(log().map((e) => e.kind)).toEqual(["goal"]);
+    expect(log()[0].args.text).toBe("err < 4 · ↓err");
+    editStudy((s) => ({ ...s, chosen: { set: { kp: 2 }, why: "calmer" } }) as never);
+    expect(log().at(-1)).toMatchObject({ kind: "choose", args: { list: "kp 2", why: "calmer" } });
+    undoStudy();
+    expect(log().at(-1)?.args.list).toBe("-");
+  });
+});
+
+describe("a reading changed by hand is a step of its own", () => {
+  const readNow = () => (useSweeps.getState().studies[0].tables[0].recipe as { read?: object }).read;
+  const limit = () => useSweeps.getState().studies[0].question.goal?.column ?? null;
+  const settled = () => new Promise((r) => setTimeout(r, 5));
+  beforeEach(() => {
+    broken = false; reads.length = 0;
+    const s = table("A");
+    s.tables = [{ id: "A", name: "A", recipe: { path: "/x/A.csv" }, opened: { id: "A" } as never, merged: false }];
+    useSweeps.setState({ studies: [s], active: 0, undoOrder: [], redoOrder: [] });
+  });
+  it("Undo right after it takes the reading back, and leaves the goal set before it", async () => {
+    useSweeps.getState().updateGoal({ optimize: [{ column: "err", direction: "min", weight: 1 }] });
+    await useSweeps.getState().readAs("/x/A.csv", { decimal: "," });
+    expect(readNow()).toEqual({ decimal: "," });
+    useSweeps.getState().undo();
+    useSweeps.getState().undo();                           // pressed twice: the second waits for the file
+    expect(limit()).toBe("err");
+    await settled();
+    expect([readNow(), limit(), reads]).toEqual([undefined, null, [{ decimal: "," }, {}]]);
+    useSweeps.getState().redo();
+    useSweeps.getState().redo();
+    await settled();
+    expect([readNow(), limit()]).toEqual([{ decimal: "," }, "err"]);
+  });
+  it("a file that cannot be read again changes nothing, and Undo is still there", async () => {
+    await useSweeps.getState().readAs("/x/A.csv", { decimal: "," });
+    broken = true;
+    useSweeps.getState().undo();
+    await settled();
+    expect([readNow(), useSweeps.getState().undoOrder.length, useSweeps.getState().redoOrder.length, useSweeps.getState().studies[0].history.past.length]).toEqual([{ decimal: "," }, 1, 0, 1]);
   });
 });

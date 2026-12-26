@@ -36,7 +36,7 @@ export function ShowSets({ study }: { study: Study }) {
         <option value="all">{t("swShowAllSets", { n: a.counts.sets.toLocaleString() })}</option>
         {/* review C1: with no limit nothing holds or fails - "–", not "Holds (45)" */}
         <option value="holds" disabled={unjudged}>{t("swShowHolds", { n: unjudged ? "–" : n.toLocaleString() })}</option>
-        <option value="fail" disabled={unjudged}>{t("swShowFail", { n: unjudged ? "–" : (a.counts.sets - n).toLocaleString() })}</option>
+        <option value="fail" disabled={unjudged}>{t("swShowFail", { n: unjudged ? "–" : ((a.counts.judged ?? a.counts.sets) - n).toLocaleString() })}</option>
         {(study.view.groups ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
       </select></label>
   );

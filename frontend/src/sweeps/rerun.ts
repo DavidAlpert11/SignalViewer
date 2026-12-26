@@ -1,12 +1,12 @@
 /* The combinations (sets) ticked to run again: written out as a run list, or run from the app. */
 import { pickPath, type MenuItem } from "../store";
 import type { TFn } from "../i18n";
-import { sweepApi } from "./api";
 import { askClean } from "./askClean";
 import { goFlow, runMore } from "./goFlow";
 import { runsFromApp } from "./missing";
 import { notify, notifyError, say } from "./notify";
-import { useSweeps, wireQuestion, type Study } from "./state";
+import { setsExact } from "./exactSets";
+import { useSweeps, type Study } from "./state";
 import { isUnsaved, loopAction, useStudyPanel } from "./studyStore";
 
 async function exportTicked(t: TFn, onlyMissing: boolean): Promise<void> {
@@ -29,7 +29,7 @@ export async function runTicked(t: TFn, study: Study, saveFirst: () => Promise<b
   try {
     const clean = await askClean(t, true);
     if (clean === null) return;
-    const sets = await Promise.all(study.view.rerun.map((i) => sweepApi.set(study.tableId, wireQuestion(study), i).then((d) => d.params)));
+    const sets = await setsExact(study, study.view.rerun);
     await loopAction("next", clean ?? undefined, { manual: { sets } });
     if (useStudyPanel.getState().error) return;
     notify(t("swNextSent", { n: sets.length }));

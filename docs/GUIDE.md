@@ -852,7 +852,7 @@ While it runs, one line says how many are done and when it ends. *Stop* is safe,
 
 One line says how many and why, in your program's own words. *Why?* lists each run with its values. Then choose:
 
-- **Run the 4 again**, after you fixed the cause.
+- **Run the 4 again** (in Results: *Run the 4 that are missing*), after you fixed the cause.
 - **Continue: the best of those that came back.** Until you press it, there is no ★.
 - **Leave azimuth 180 out from now on**, on *Run*, when all the failures are at one value.
 
@@ -921,6 +921,36 @@ For several, or before you chose, tick them in *All 84* and press *Run 2 with a 
 
 Before you press, it says how many combinations are new and how far the shared ones differ. "Differs by up to 12 %" is a reason to only compare.
 
+### Which tables can it read? { #tables-it-reads }
+
+A results table is one row of names and one row for each run. Tables from a lab or a supplier are rarely so clean. Whatever is not read simply as it stands is said
+with its row in the file, in *Columns and goal*, in *Results* and in the report. One line is always there - *Read as: 18 runs = 6 combinations × 3 values of wind · decimal comma ·
+row 20 left out (a sum)* - with *How the file is read…* beside it, where every one of these readings can be changed. The file is never changed.
+
+What can be read in two ways is **asked**, with a button for each; the one taken until you answer says *now*, and the report says that it is not answered yet.
+
+| The file has | What the app does |
+|---|---|
+| Commas, semicolons or tabs; Excel; Windows or Mac line ends; Hebrew names | Read by itself |
+| A title or blank lines above the names; a line of units under them; two lines of names (`Pressure` over `inlet`) | Read by itself, and said. Another row can be chosen as the names |
+| Two columns with one name | Told apart by their place: `force (column 4)`, `force (column 7)` |
+| A row that is a sum, a mean or a limit, with or without a word; headings above blocks of rows; a signature; the names once more | Not counted as runs, and said with their rows. Any of them can be put back |
+| Blocks of the same combinations, each under a heading | Asked: is the heading a column of its own, or do the blocks repeat each other? |
+| Blank cells that mean "the same as above" | Filled when the pattern is clear, and said; else asked |
+| `PID`, `PID ` with a space, `pid` | One label, and said. `a` and `A` that were each tested with everything are asked about; so are `P-10` and `P10` |
+| `54.6%`, `1,234.5`, `3,5`, `(0.4)` for a minus | Numbers. `1.357` beside `978`, or `4,623` where commas may be either: asked, with both readings |
+| `11.62 ± 0.2`, `3.2 bar` | The number alone, and said; the unit goes to the column |
+| `-999` or `9999` among the results | Asked: was nothing measured there? Until you answer it is read as empty |
+| `n/a`, `FAIL` among numbers | Not known: that combination is never the best and never "meets the limits". The row is said |
+| `<0.05`, `>900` | A bound. Where it is sure to meet the limit, or to break it, it is judged so, and said; else, and for a goal, not known |
+| `yes` / `no`, `ja` / `nein` after the results | Not used. *Read as 1 for yes and 0 for no*, in the dialog, lets you set a limit on it |
+| `12 mm`, `14 mm` as the few values of an input | Stay labels, and that is said; *Read as numbers* is in the dialog |
+| A column that is mostly words | Stays words: no limit and no goal on it, and that is said |
+| No line of names | The columns are called column 1, column 2 …, no run is lost, and that is said |
+| Another table lower in the file | Only the first is read, and that is said. Put the other in a file of its own |
+| More sheets in Excel | The first is read, and that is said. Choose another in the dialog |
+| More values than names in a line; no rows; a chosen row past the end; a letter, a web page or a PDF with a table's name | Refused: the message says what it is, or which line, and what to do |
+
 ### How do I compare several tables?
 
 *I have results ▸ Open files or a folder…*: tick several, or take a folder. Each table gets a tick and its own best. *Details ▾* says how they go together: compared, as one table, or side by side on key columns. A folder with one file for each run becomes one table.
@@ -944,7 +974,7 @@ changed. How to connect it: [AI agents](agents.md). By hand: [Command line](comm
 
 ### More, when you need it
 
-**The steps** are *Columns and goal*, *Run*, *Data* and *Results* (Alt+1 to Alt+4). What is rarely needed is under *More* in each.
+**The steps** are *Columns and goal*, *Run*, *Data* and *Results* (Alt+1 to Alt+4). What is needed less often is under *More* in each, and what is rarely needed under *More ▸ All tools…*: a plain list. Ctrl+K finds each of them by its name.
 
 **Data** says what separates the combinations that meet the limit ("azimuth 60 always meets the limit: 12 of 12"), and draws a line for each one. Drag along an axis to keep a range. This is only for looking: the answer does not change. *More* has the plot's tools and groups. Every run is in the picture, also in a very big table.
 

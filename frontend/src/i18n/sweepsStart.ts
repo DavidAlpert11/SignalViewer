@@ -62,6 +62,7 @@ export const en = {
   ssSave: "Save", ssSaveTip: "The study, a template, or files for others - and when it was last saved",
   ssSaveStudy: "The study", ssSaveStudyWhat: "Everything, with the rounds: go on with it tomorrow.",
   ssSaveTpl: "A template", ssSaveTplWhat: "The columns, the goal and how it runs, with no results: start another study from it.",
+  ssTplFile: "The template to a file…", ssTplFileWhat: "One file to send to others; it is kept in the templates too.", ssTplLoad: "A template from a file…", ssTplLoadWhat: "Its columns, goal and limits, put to this table.",
   ssSaveTplTableWhat: "What each column is, the goal and the plots, with no results: for the next table like this one.",
   ssSaveExport: "Export…", ssSaveExportWhat: "Files for others: the table, the best, the charts.",
   ssSaveExportNone: "The columns and the goal, for Excel. The table, the best and the charts: once there are results.",

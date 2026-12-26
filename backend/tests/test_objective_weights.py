@@ -107,5 +107,5 @@ def test_the_report_of_one_table_says_the_score_its_weights_and_how_it_ran(s):
     assert "| # | azimuth | distance | score (1 = best) |" in out
     assert "the score, by weight (each output from its best to its worst value): ↓ miss_m 75 % (" in out and "↑ flight_s 25 % (" in out
     assert "| azimuth | param | 0:10:180 |" in out and "| wind | scenario | 0, 5 |" in out
-    assert "Each run: `" in out and "-perdata {{param_count}} {{param_pairs}}`" in out
+    assert "Each run: `" in out and "-o <the round's results folder> -per <the run's number> -perdata <the number of inputs> <each input and its value>`" in out and "{{" not in out
     assert "fail a limit, most often: `miss_m <= 9`" in out

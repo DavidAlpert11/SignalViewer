@@ -44,6 +44,8 @@ def part(pg, name):
     """A rarer part on the page (*More* ▸ its name)."""
     if not pg.locator(f".ec-part[data-part={name}]").count():
         pg.locator(".ec-more").click()
+        if not pg.locator(".menu.ctx button", has_text=PARTS[name]).count():      # (rarely needed: under *All tools…*)
+            pg.locator(".menu.ctx [data-cmd=sw-all-tools]").click()
         pg.locator(".menu.ctx button", has_text=PARTS[name]).first.click()
         pg.wait_for_selector(f".ec-part[data-part={name}]")
     return pg.locator(f".ec-part[data-part={name}]")

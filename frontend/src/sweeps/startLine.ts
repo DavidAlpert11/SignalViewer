@@ -32,3 +32,12 @@ export interface LineState { fixes: Record<number, Correction>; folder: string; 
   /** an input of the open study the line does not send: out of the study, or kept */
   lost?: Record<string, "out" | "keep"> }
 export const EMPTY_LINE: LineState = { fixes: {}, folder: "", later: false, answers: {} };
+
+/** A row corrected. An input that gets a name takes with it what was said of it under the name it had (L3: its values were typed, then it was
+ *  named, and they were gone); one said of the new name already stays. */
+export function corrected(s: LineState, i: number, was: string, c: Omit<Correction, "i">): LineState {
+  const fixes = { ...s.fixes, [i]: { ...s.fixes[i], i, ...c } }, name = "name" in c ? c.name : undefined;
+  if (!name || !was || name === was || !s.answers[was]) return { ...s, fixes };
+  const { [was]: mine, ...rest } = s.answers;
+  return { ...s, fixes, answers: { [name]: mine, ...rest } };
+}

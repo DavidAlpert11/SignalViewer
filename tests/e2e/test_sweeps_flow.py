@@ -108,6 +108,13 @@ def _step(pg, name):
         _tools(pg)
 
 
+def menu_item(pg, item):
+    """A line of the open *More*, or of its *All tools…*."""
+    if not pg.locator(".menu.ctx button", has_text=item).count():
+        pg.locator(".menu.ctx [data-cmd=sw-all-tools]").click()
+    pg.locator(".menu.ctx button", has_text=item).first.click()
+
+
 def _panel(pg, item):
     """T: what is not Results' answer itself is in its *More* - two presses."""
     pg.wait_for_selector(".fr-answer")
@@ -115,7 +122,7 @@ def _panel(pg, item):
     if pg.locator(".rv-body").count():
         pg.wait_for_selector(".rv-body[data-busy='0']")
     pg.locator(".fr-acts [data-act=more]").click()
-    pg.locator(".menu.ctx button", has_text=item).first.click()
+    menu_item(pg, item)
 
 
 def _ranking(pg):
@@ -141,7 +148,13 @@ def _tools(pg, what="sw-tools", shows=".sw-plotbar"):
     pg.wait_for_selector(".fr-answer")
     _idle(pg)
     if pg.evaluate("!!window.__svSweeps.col('#holds')") and not pg.locator(shows).count():
-        pg.locator(".fr-acts [data-act=more]").click()
+        for _ in range(3):                                   # (a study just opened is asked again: a menu opened in that moment has no plot's items)
+            pg.locator(".fr-acts [data-act=more]").click()
+            if pg.locator(f".menu.ctx [data-cmd={what}]").count():
+                break
+            pg.keyboard.press("Escape")
+            pg.wait_for_function("!!window.__svSweeps.col('#holds')")
+            _idle(pg)
         pg.locator(f".menu.ctx [data-cmd={what}]").click()
         pg.wait_for_selector(shows)
     if what == "sw-tools" and pg.locator(".sw-every").count():
@@ -1246,7 +1259,11 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     pg.wait_for_selector(".sw-best-line:has-text('best energy_wh')")
     _step(pg, "results")
     pg.locator("[data-act=more]").click()                                        # TR7: no Report (the top row's)
-    assert {"Charts and maps", "Decide, in full", "Journal"} <= {x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()} and pg.locator(".menu.ctx button").count() <= 12
+    front = {x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()}
+    assert {"Charts and maps", "Decide, in full"} <= front and "Journal" not in front and len(front) <= 12, front
+    pg.locator(".menu.ctx [data-cmd=sw-all-tools]").click()                      # what is rarely needed: one press further, a plain list
+    assert {"Journal", "Self-organising map", "Principal components / clusters"} == {x.strip() for x in pg.locator(".menu.ctx.sub button").all_inner_texts()}
+    pg.keyboard.press("Escape")
     pg.keyboard.press("Escape")
     _step(pg, "raw")
     # the two kinds of lines say how many they draw (owner, 2026-11-03: the tabs looked the same)

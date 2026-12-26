@@ -9,10 +9,11 @@ import { helpApi, type ReadValues } from "../../sweeps/helpApi";
 import { saidText } from "../../sweeps/helpText";
 import { afterPress } from "../../sweeps/afterPress";
 import { inCommand, roundsText, typed } from "../../sweeps/midStudy";
-import { answerKind, isOwnValues, planColumns, setEnvelope, setFill } from "../../sweeps/setup";
+import { isOwnValues, planColumns, setEnvelope, setFill } from "../../sweeps/setup";
 import type { MidStudy } from "../../sweeps/studyTypes";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { notifyError } from "../../sweeps/notify";
+import { editBy, sayKind } from "../../sweeps/useHelp";
+import { notify, notifyError } from "../../sweeps/notify";
 import { Field } from "./Field";
 import { ReadLine } from "./FieldHelp";
 import { Example } from "./Example";
@@ -85,6 +86,10 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
       const col = now && planColumns(now).find((c) => c.name === name);
       if (mine !== turn.current || col?.text !== was) return;          // typed again, or changed (an Undo): this is late
       if (r.text !== null) write(r.text);
+      else if (r.choice) {                                             // words: a choice among them, said - the column's kind changes under the person's eyes
+        setLive(null);
+        void editBy([{ do: "values", name, values: r.choice }]).then((ok) => { if (ok) notify(t("ecWordsOption", { c: marked`\u2068${name}\u2069` })); });
+      }
       else if (!held) write(x);                                        // kept as typed: no round goes until it is answered
       else { drafts.set(draftKey(name), x); setLive(null); redraw(); }
     }).catch(notifyError);
@@ -98,7 +103,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
         onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter(); } }} />
       {seen ? <Example say="seen" text={seen} /> : choices ? <Example say="option" text="A, B" /> : <Example say={held ? "scenario" : "values"} field="values" column={name} />}
       {/* a choice is pressed with the caret still in the field: leaving it would write the text the choice replaces */}
-      {!!text.trim() && reading && !plain && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
+      {!!text.trim() && reading && !reading.choice && !plain && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
       {/* (while something is typed, what was understood is said - not that there is nothing) */}
       {none && !text.trim() && <span className="sw-warn pl-no-values">{none}</span>}
       {draft !== null && value && <span className="sw-warn pl-not-taken">{t("ecNotTaken", { v: marked`\u2068${value}\u2069` })}</span>}
@@ -112,7 +117,7 @@ export function KindAsk({ name }: { name: string }) {
   return (
     <span className="rl warning ec-kind" role="group" data-ask="kind">{t("ecKindAsk")}{" "}
       {(["param", "hold"] as const).map((r) => <button key={r} type="button" className="btn outline sm" data-kind={r}
-        onClick={() => editStudy((s) => answerKind(s, name, r))}>{t(r === "param" ? "ecKindParam" : "ecKindHold")}</button>)}</span>
+        onClick={() => sayKind(t, name, r)}>{t(r === "param" ? "ecKindParam" : "ecKindHold")}</button>)}</span>
   );
 }
 

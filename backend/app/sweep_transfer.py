@@ -29,6 +29,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from app import live_figure
 from app.report import _bidi as _visual_bidi, _pyplot
+from svcore.sweep.numbers import number
 
 
 def _bidi(text: str) -> str:
@@ -46,6 +47,8 @@ OPTION_PARTS = ("options", "level", "values")
 
 def parts_of(r: Dict) -> Tuple[str, ...]:
     """The parts that mean something for this answer: an options study's own, else every other one."""
+    if len(r.get("goals") or []) > 1:                     # ranked by several goals together: no part that weighs the first of them alone (its level, its loss)
+        return OPTION_PARTS[:1] if r.get("apart") else ("options",) if r.get("kind") == "options" else ("values",)
     return OPTION_PARTS[:1] if r.get("apart") else OPTION_PARTS if r.get("kind") == "options" else tuple(k for k in PARTS if k != "options")
 
 # the sets drawn, in the order the answer chose them (owner, 2026-12-07: "the legend has more than two entries, the
@@ -60,13 +63,15 @@ INK, INK2, GRID, FAILC, ROBUSTC = "#191919", "#666666", "#e3e6ea", "#c62828", "#
 S: Dict[str, Dict[str, str]] = {
     "en": {
         "title": "Which setting to choose when {c} is not known for sure",
+        "manyIntro": "For each value of **{c}** ({vals}): the best combination of its own runs.",
+        "optManyIntro": "**{c}** is a choice: each option ({vals}) was studied on its own runs, with the best combination of the other parameters ({others}).",
         "intro": "Each value of **{c}** was studied on its own runs ({vals}). For each value the best combination that "
                  "meets the limits was chosen by its goal (**{dir} {goal}**, worst case over the scenarios); then that combination was looked "
                  "up in every other value's answer. *Robust* is the combination that meets the limits in every value with the best worst case.",
         "conds": "Conditions: {c}.",
         "runsHere": "{n} runs here",
         "order": "From the most likely to the least: {c} - the values in that order, the most likely combination first.",
-        "noConds": "No limit is set.", "allGoals": "Several goals ({list}): what is best is by all of them together.", "severalGoals": "Several goals ({list}): what is best is by all of them together; the number shown is {goal}.",
+        "optOpen": "{k} not known", "optNoneKnown": "none is known to meet the limits", "optElsewhere": "not told: measured elsewhere", "noConds": "No limit is set.", "allGoals": "Several goals ({list}): what is best is by all of them together.",
         "summary": "Summary",
         "level": "{goal} at every value",
         "levelNote": "What {goal} gets at each value of {c}: the grey band - from the worst to the best combination that meets the limits "
@@ -106,6 +111,7 @@ S: Dict[str, Dict[str, str]] = {
         "noneKnown": "{c} = {v}: nothing to choose yet - {k} lack results, so it is not known whether they meet the limits.",
         "noRobustKnown": "None is known to meet the limits in every value of {c}: some lack results.",
         "lossLine": "the largest loss of {goal}: {loss} ({pct})",
+        "noLossRun": "the best where it was run",
         "noLoss": "the best at every value it meets the limits in",
         "limits": "closest to its limit: {list}",
         "noneHold": "{c} = {v}: no combination meets the limits - nothing to choose for this value.",
@@ -165,13 +171,15 @@ S: Dict[str, Dict[str, str]] = {
     },
     "he": {
         "title": "איזה כיוונון לבחור כש-{c} לא ידוע בוודאות",
+        "manyIntro": "לכל ערך של **{c}** ({vals}): הצירוף הטוב ביותר מהריצות שלו.",
+        "optManyIntro": "**{c}** היא בחירה: כל אפשרות ({vals}) נבחנה על הריצות שלה, עם הצירוף הטוב ביותר של שאר הפרמטרים ({others}).",
         "intro": "כל ערך של **{c}** נבחן על הריצות שלו ({vals}). לכל ערך נבחר הצירוף הטוב ביותר שבתוך הגבולות, לפי "
                  "המטרה (**{dir} {goal}**, המקרה הגרוע על פני המצבים); ואז אותו צירוף נבדק בתשובה של כל ערך אחר. "
                  "*רובסטי* הוא הצירוף שבתוך הגבולות בכל הערכים עם המקרה הגרוע הטוב ביותר.",
         "conds": "תנאים: {c}.",
         "runsHere": "{n} ריצות כאן",
         "order": "מהסביר ביותר לפחות סביר: {c} - הערכים בסדר הזה, הצירוף הסביר ביותר ראשון.",
-        "noConds": "לא נקבעה מגבלה.", "allGoals": "כמה מטרות ({list}): הטוב ביותר הוא לפי כולן יחד.", "severalGoals": "כמה מטרות ({list}): הטוב ביותר הוא לפי כולן יחד; המספר המוצג הוא {goal}.",
+        "optOpen": "{k} לא ידועים", "optNoneKnown": "לא ידוע על צירוף בתוך הגבולות", "optElsewhere": "לא ידוע: נמדד במצב אחר", "noConds": "לא נקבעה מגבלה.", "allGoals": "כמה מטרות ({list}): הטוב ביותר הוא לפי כולן יחד.",
         "summary": "סיכום",
         "level": "{goal} בכל ערך",
         "levelNote": "מה {goal} מקבל בכל ערך של {c}: הפס האפור - מהצירוף הגרוע ועד הטוב ביותר שבתוך הגבולות שם, הקו המקווקו - "
@@ -207,6 +215,7 @@ S: Dict[str, Dict[str, str]] = {
         "noneKnown": "{c} = {v}: עוד אין מה לבחור - ל-{k} חסרות תוצאות, ולכן לא ידוע אם הם בתוך הגבולות.",
         "noRobustKnown": "לא ידוע על אף צירוף שהוא בתוך הגבולות בכל הערכים של {c}: לחלקם חסרות תוצאות.",
         "lossLine": "ההפסד הגדול ביותר ב-{goal}: {loss} ({pct})",
+        "noLossRun": "הטוב ביותר היכן שהורץ",
         "noLoss": "הטוב ביותר בכל ערך שהוא בתוך הגבולות בו",
         "limits": "הכי קרוב לגבול: {list}",
         "noneHold": "{c} = {v}: אף צירוף לא בתוך הגבולות - אין מה לבחור לערך הזה.",
@@ -280,7 +289,7 @@ def called(r: Dict, lang: str) -> Dict:
     src = (r.get("verdict") or {}).get("source")
     if not src or src != r.get("column") and src not in r.get("params", []):
         return r
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
 
     from app.sweep_decision import TABLE
     word = TABLE.get(lang, "table")
@@ -333,10 +342,7 @@ def texts_of(lang: str, opts: Optional[Dict] = None, r: Optional[Dict] = None) -
 def _fmt(v: Any) -> str:
     if v is None:
         return "–"
-    if isinstance(v, float):
-        a = abs(v)
-        return f"{v:.3g}" if a and (a >= 1e6 or a < 1e-3) else f"{v:.4g}"
-    return str(v)
+    return number(v) if isinstance(v, float) else str(v)
 
 
 def _pct(v: Optional[float]) -> str:
@@ -589,10 +595,10 @@ def fig_matrix(r: Dict, T: Dict[str, str]) -> bytes:
 def fig_margins(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
     """One small chart per chosen set (first place): each condition's margin (% of its limit) at each value."""
     conds = r["conditions"]
-    if not conds:
+    drawn = _drawn(r, T)
+    if not conds or not drawn:                            # (nothing is known to meet the limits at any value: none was chosen)
         return None
     plt = _pyplot()
-    drawn = _drawn(r, T)
     rows = [c for c, _ in drawn]
     vals = r["values"]
     n = len(rows)
@@ -1283,7 +1289,7 @@ def _verdict(r: Dict, c: Dict, T: Dict[str, str]) -> str:
         bits.append(T["lossLine"].format(goal=r["goal"]["column"], loss=_fmt(worst["loss"]), pct=_pct(worst.get("lossPct"))) +
                     " " + T["at"].format(c=col, v=_fmt(worst["value"])))
     else:
-        bits.append(T["noLoss"])
+        bits.append(T["noLossRun" if not_run and not r["conditions"] else "noLoss"])
     lim: Dict[str, List[str]] = {}
     for a in c["at"]:
         if a.get("ran") and a["holds"] and a.get("binding") is not None and r["conditions"]:
@@ -1334,7 +1340,7 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
             lines.append(f"- **{who}** ({_params(c['params'])}): {_verdict(r, c, T)}.")
         if not any(c["anchor"] == "*" for c in r["chosen"]) and any(a == "*" for a in r.get("anchorsAsked", ["*"])):
             n, of = r.get("everywhere"), r.get("sets")              # (known only of those that were run at every value)
-            lines.append("- " + (T["notEverywhere"].format(c=col) if n == 0 else T["noRobustKnown"].format(c=col) if any(pv.get("open") for pv in r["perValue"])
+            lines.append("- " + (T["notEverywhere"].format(c=col) if n == 0 else T["noRobustKnown"].format(c=col) if any(pv.get("open") for pv in r["perValue"]) and all(pv["best"] is not None or pv.get("open") for pv in r["perValue"])
                                  else T["notEverywhereSome"].format(c=col, n=n, k=of - n) if n is not None and n < of else T["noRobust"].format(c=col)))
         return "\n".join(lines)
     if key == "sensitivity":
@@ -1385,13 +1391,22 @@ def _piece(r: Dict, key: str, T: Dict[str, str], colour: Optional[str] = None, f
         from app import sweep_decision
         return sweep_decision.part(r, T.get("@lang", "en"), figures=figures)
     if key == "values":
-        head = [T["value"], T["sets_"], *([T["holding"]] if r["conditions"] else []), T["best"].format(goal=goal), T["bestSet"]]
+        head = [T["value"], T["sets_"], *([T["holding"]] if r["conditions"] else []), T["best"].format(goal=_goal_names(r)), T["bestSet"]]
         from app.reportparts_base import fmt_column
         vv, bb = fmt_column([pv["value"] for pv in r["perValue"]]), fmt_column([pv["best"] for pv in r["perValue"]])
-        body = [[vv[i], str(pv["sets"]), *([str(pv["holding"])] if r["conditions"] else []), bb[i],
+        body = [[vv[i], str(pv["sets"]), *([str(pv["holding"]) + (f" · {T['optOpen'].format(k=pv['open'])}" if pv.get("open") else "")] if r["conditions"] else []), _goals_text(pv.get("goals")) or bb[i],
                  _params(pv["bestParams"]) if pv["bestParams"] else "–"] for i, pv in enumerate(r["perValue"])]
         return _table(head, body)
     raise ValueError(f"No part named {key!r} - {', '.join(PARTS)}")
+
+
+def _goal_names(r: Dict) -> str:
+    return " + ".join(r["goals"]) if len(r.get("goals") or []) > 1 else r["goal"]["column"]
+
+
+def _goals_text(goals: Optional[List[Dict[str, Any]]]) -> str:
+    """Several goals: each one's number, by its name; "" - one goal."""
+    return " · ".join(f"{g['column']} {_fmt(g['value'])}" for g in goals or [])
 
 
 def _limiting(r: Dict, a: Dict[str, Any]) -> str:
@@ -1428,12 +1443,12 @@ def _options_part(r: Dict, T: Dict[str, str], figures: bool) -> str:
     """TR21: the best option said, what else changes with it, the figure, and a row per option (and its next best
     sets with `top`): its best goal, its price, how many sets hold, the set, the limiting condition - or, where none
     holds, the closest set and what it breaks."""
-    col, goal = r["column"], r["goal"]["column"]
+    col, goal, one = r["column"], r["goal"]["column"], len(r.get("goals") or []) < 2
     if r.get("apart"):
         return _options_apart(r, T)
     out = []
     best = next((o for o in r["options"] if o["value"] == r.get("bestOption") and o["best"] is not None), None)
-    out.append(T["optBestIs"].format(c=col, v=_fmt(best["value"]), goal=goal, g=_fmt(best["best"])) if best else T["optNoBest"])
+    out.append(T["optBestIs"].format(c=col, v=_fmt(best["value"]), goal=goal if one else "", g=_fmt(best["best"]) if one else _goals_text(best["top"][0].get("goals"))).replace("( ", "(") if best else T["optNoBest"])
     if r.get("differs"):
         ch = []
         for p in r["differs"]:
@@ -1442,24 +1457,25 @@ def _options_part(r: Dict, T: Dict[str, str], figures: bool) -> str:
         out.append(T["optChanges"].format(list="; ".join(ch)))
     elif sum(1 for o in r["options"] if o["top"]) > 1:
         out.append(T["optSame"].format(c=col))
-    if figures:
+    if figures and one:                                   # (several goals: a chart of the first alone would say another best)
         png = fig_options(r, T)
         if png:
             out.append(_pic(T["options"], png, lambda: fig_options(r, T)))
-    head = [T["optOption"], *([T["place"]] if r["top"] > 1 else []), T["best"].format(goal=goal), T["optPrice"],
+    head = [T["optOption"], *([T["place"]] if r["top"] > 1 else []), T["best"].format(goal=_goal_names(r)), *([T["optPrice"]] if one else []),
             T["optHolding" if r["conditions"] else "sets_"], T["optBestSet"], T["optLimiting"]]
-    count = lambda o: f"{o['holding']} / {o['sets']}" if r["conditions"] else str(o["sets"])                        # noqa: E731  (no limit: nothing meets one)
+    lacks = lambda o: f" · {T['optOpen'].format(k=o['open'])}" if o.get("open") else ""                                 # noqa: E731  (some run gave no result: neither meets nor fails)
+    count = lambda o: f"{o['holding']} / {o['sets']}{lacks(o)}" if r["conditions"] else str(o["sets"])                        # noqa: E731  (no limit: nothing meets one)
     body = []
     for o in r["options"]:
         name = f"{col} = {_fmt(o['value'])}"
         if not o["top"]:
             c = o.get("closest")
             what = T["optClosest"].format(p=_params(c["params"]), x=_limiting(r, c)) if c else "–"
-            body.append([name, *(["–"] if r["top"] > 1 else []), "✗ " + T["optNone"], "–", f"0 / {o['sets']}", what, "–"])
+            body.append([name, *(["–"] if r["top"] > 1 else []), ("? " + T["optNoneKnown"]) if o.get("open") else "✗ " + T["optNone"], *(["–"] if one else []), count(o), what, "–"])
             continue
         for s in o["top"]:
-            price = T["optBestCell"] if s["place"] == 1 and o["value"] == r.get("bestOption") else _pct(s.get("pricePct"))
-            body.append([name if s["place"] == 1 else "", *([str(s["place"])] if r["top"] > 1 else []), _fmt(s["goal"]), price,
+            price = T["optBestCell"] if s["place"] == 1 and o["value"] == r.get("bestOption") else T["optElsewhere"] if o.get("elsewhere") else _pct(s.get("pricePct"))
+            body.append([name if s["place"] == 1 else "", *([str(s["place"])] if r["top"] > 1 else []), (_fmt(s["goal"]) if one else ("★ " if o["value"] == r.get("bestOption") and s["place"] == 1 else "") + _goals_text(s.get("goals"))), *([price] if one else []),
                          count(o) if s["place"] == 1 else "", _params(s["params"]) + (f" ({T['optAt'].format(at=at)})" if (at := _left(s)) else ""), _limiting(r, s)])
     out.append(_table(head, body))
     return "\n\n".join(out)
@@ -1486,7 +1502,7 @@ def fig_options(r: Dict, T: Dict[str, str]) -> Optional[bytes]:
             if g is not None:
                 ax.plot([x - 0.3, x + 0.3], [g, g], color=INK, lw=1.8, zorder=5)
                 top.append((x, max([g, *ys]) if ys else g,
-                            T["optBestCell"] if o["value"] == r.get("bestOption") else _pct(o["pricePct"])))
+                            T["optBestCell"] if o["value"] == r.get("bestOption") else "" if o["pricePct"] is None else _pct(o["pricePct"])))
         else:
             c = o.get("closest")
             if c and c.get("goal") is not None:
@@ -1583,11 +1599,12 @@ def _head(r: Dict, T: Dict[str, str], level: int, title: bool) -> List[str]:
     col, goal = r["column"], r["goal"]["column"]
     opt = r.get("kind") == "options"
     out = [f"{'#' * max(1, level - 1)} {T['optTitle' if opt else 'title'].format(c=col)}"] if title else []
-    out.append(T["optApartIntro" if r.get("apart") else "optIntro" if opt else "intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=T["dir_" + r["goal"]["direction"]],
+    many = len(r.get("goals") or []) > 1
+    out.append(T["optManyIntro" if opt and many else "manyIntro" if many else "optApartIntro" if r.get("apart") else "optIntro" if opt else "intro"].format(c=col, vals=", ".join(_fmt(v) for v in r["values"]), dir=T["dir_" + r["goal"]["direction"]],
                                                      goal=goal, others=", ".join(r["params"])))
     out.append(T["conds"].format(c=", ".join(f"`{x['label']}`" for x in r["conditions"])) if r["conditions"] else T["noConds"])
     if len(r.get("goals") or []) > 1:
-        out.append(T["allGoals" if r.get("apart") else "severalGoals"].format(list=", ".join(r["goals"]), goal=r["goal"]["column"]))
+        out.append(T["allGoals"].format(list=", ".join(r["goals"])))
     out += [T["leftOut"].format(c=c) for c in r.get("unused") or []]
     if r.get("inside"):
         out.append(T["insideNote"].format(c=col))
@@ -1611,7 +1628,7 @@ def markdown(r: Dict, lang: str = "en", include: Optional[Dict[str, bool]] = Non
         body = piece(r, key, T, colour, figures)
         if not body:
             continue
-        note = _note(r, T, key, colour)
+        note = "" if key == "options" and len(r.get("goals") or []) > 1 and not r.get("apart") else _note(r, T, key, colour)
         out.append(f"{h} {_title(r, T, key)}\n\n" + (note + "\n\n" if note else "") + body)
     return "\n\n".join(out) + "\n"
 

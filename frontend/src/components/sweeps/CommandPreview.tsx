@@ -13,12 +13,13 @@ import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useSweeps } from "../../sweeps/state";
 import { useCommands } from "../../sweeps/commands";
 import { restText, setRest, wholeCommand } from "../../sweeps/program";
-import { runWhere, setSource, setSources } from "../../sweeps/setup";
+import { runWhere, setResults, setSource, setSources } from "../../sweeps/setup";
 import { newOutputs } from "../../sweeps/tried";
 import { editBy, useCheck } from "../../sweeps/useHelp";
 import { fixCheck } from "../../sweeps/fixCheck";
 import type { View } from "../../sweeps/roundTable";
 import { goFlow } from "../../sweeps/goFlow";
+import { onlyWritten } from "../../sweeps/writtenRound";
 import { Field } from "./Field";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { CommandField } from "./CommandField";
@@ -57,6 +58,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
   const [wanted, setWanted] = useState(false);
   const editing = wanted || !typed;                    // nothing after the program yet: the field is what is needed
   const run = p?.runs[0];
+  const written = !!study.history?.some((r) => r.round === k && onlyWritten(r));
   const copy = async (text: string) => { if (await copyText(text)) notify(t("suCmdCopied")); };
   const word = (x: Part) => (x.column && x.name !== "seed" ? t("suPart_column", { n: x.name }) : WORDS.has(x.name) ? t(`suPart_${x.name}` as TKey) : "");
   const table = (list: Part[]) => (
@@ -69,7 +71,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
   return (
     <div className="rn-row rn-command su-cmds" data-runs={p?.runs.length ?? 0} data-run={run?.run_index ?? ""} data-view={view} role="group" aria-label={t("rnCmdTitle")}>
       <span className="rn-label">{label} <FieldHelp field="command" onPut={(v) => { editStudy((x) => wholeCommand(x, v)); setWanted(true); }} />
-        {there && (view === "sent" || off) && <span className="card-meta">{t(view === "sent" ? "rxWasSent" : "rxNotTicked")}</span>}</span>
+        {there && (view === "sent" || off) && <span className="card-meta">{t(view === "sent" ? (written ? "rxWasWritten" : "rxWasSent") : "rxNotTicked")}</span>}</span>
       <div className="rn-value">
         {!hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")} <button className="btn outline sm su-paste" onClick={() => useSweeps.setState({ pasteOpen: true })}>{t("rxPasteLine")}</button></p>
           : say ? <p className="card-meta su-cmd-none">{say}</p>
@@ -160,7 +162,10 @@ export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: 
         <button className="btn primary sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
       {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: marked`\u2068${added}\u2069` })}</p>}
       {r.warnings?.filter((w) => w.code === "program_changed" && w.was_round).map((w) => <p key={w.code} className="rl warning su-tried-program" role="note">{t("tpProgramTry", { was_round: w.was_round! })}</p>)}
-      {!r.matched && <p className="sw-error su-tried-none">{t("suTryNone", { p: marked`\u2068${r.pattern}\u2069`, d: marked`\u2068${r.results_dir}\u2069` })}</p>}
+      {!r.matched && (r.elsewhere
+        ? <p className="rl warning su-tried-elsewhere">{t("rvWroteTo", { d: marked`\u2068${r.elsewhere.folder}\u2069` })}{" "}
+          <button className="btn primary sm rx-read-there" onClick={() => { editStudy((s) => setResults(s, { dir: r.elsewhere!.dir })); onClose(); notify(t("rvReadThereDone")); }}>{t("rvReadThere")}</button></p>
+        : <p className="sw-error su-tried-none">{t("suTryNone", { p: marked`\u2068${r.pattern}\u2069`, d: marked`\u2068${r.results_dir}\u2069` })}</p>)}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
       <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>
         {!!r.rows && <div className="su-tried-rows" dir="ltr"><table><thead><tr>{r.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>

@@ -4,6 +4,7 @@
    folder of its own; its checklist (CaseChecklist.tsx) says what to press, what to see, what it shows, and where the
    user's own program goes. UI only: the checklist is not saved. */
 import { api } from "../api";
+import { translate } from "../i18n";
 import { useApp } from "../store";
 import { requestStudy } from "./studyOpen";
 import { studyOpened } from "../templateExample";
@@ -55,4 +56,8 @@ export async function openCase(id: CaseId): Promise<void> {
   if (!await studyOpened()) throw new Error("not opened");
   useApp.setState({ sweepCase: { id, path: r.path, program: r.program, source: r.source } });
   goFlow("next");
+  // the rounds run in it before are in a copy of their own (an example never replaces work): said, with the way to them
+  const before = r.kept;
+  if (before) useApp.getState().toast({ kind: "info", ms: 20000, key: "sv-case-kept", text: translate(useApp.getState().lang, before.rounds === 1 ? "csKept1" : "csKept", { n: before.rounds }),
+    action: { label: translate(useApp.getState().lang, "csKeptOpen"), run: () => requestStudy(before.path) } });
 }

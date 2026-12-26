@@ -2,7 +2,7 @@
    otherwise, a value preferred for other reasons, or, when each combination ran in one scenario only, the runs by scenario
    (T3.8). It puts the server's conclusion and the answer's columns in their places; nothing is worked out. */
 import type { TFn } from "../i18n";
-import { judgeSaid, pictureSaid, starOf, val, type Conclusion, type WhatIf } from "./conclusion";
+import { judgeSaid, numbered, pictureSaid, starOf, val, type Conclusion, type WhatIf } from "./conclusion";
 import type { Col, Concluded, ConclusionAssumption, ConclusionPreferred, LinePoint } from "./model";
 import { EACH_DOT, xTicks, type Dots, type Limit, type Line, type Mark, type Picture, type PictureXY } from "./picture";
 import { labelOf } from "./scales";
@@ -44,7 +44,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
   const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = none || starOf(c) === "○";
   // the chosen one, when it is not the star: a mark, a point and a line of its own (W1); of the places it is, it is told once
   const now = c.chosen?.now ?? null, mine = now && best && now.set !== best.set ? now : null, tick = now && !mine ? "✓ " : "";
-  const places = c.places.filter((p) => p.n === 1 || p.set !== mine?.set);
+  const places = c.places.filter((p) => numbered(c, p) && (p.n === 1 || p.set !== mine?.set)), told = (n: number) => { const p = c.places.find((x) => x.n === n); return !p || numbered(c, p); };
   const dots = (x: Col, of: Col): Dots => ({ x: x.values, y: of.values, ok });
   const star = (x: number, v: number, small = false): Mark => ({ kind: open ? "open" : small ? "small" : "star", x, y: v, text: (mine ? "" : tick) + val(v), grey });
   const check = (x: number, v: number, small = false): Mark => ({ kind: small ? "smallcheck" : "check", x, y: v, text: val(v) });
@@ -94,20 +94,20 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
   const name = colLabel(t, s, x.name);                    // (of several tables: "table", never the app's own column)
   // title, lines and marks of this input come whole from the server: one object, so that they cannot disagree
   const own = c.picture?.inputs?.[x.name], pts = (p: LinePoint[]) => p.map((q) => ({ x: q.x, y: q.run ? q.goal : null }));
-  const seen = (own?.lines ?? []).filter((l) => (alone ? l.chosen || l.star : view.k === "main" || l.star || l.chosen));
+  const seen = (own?.lines ?? []).filter((l) => (l.star || l.chosen || typeof l.n !== "number" || told(l.n)) && (alone ? l.chosen || l.star : view.k === "main" || l.star || l.chosen));
   // it may be chance: no line to follow. Sent, the page is about the chosen one: its line, the star a mark beside it
   const lines: Line[] = grey ? [] : seen.filter((l) => !alone || l.chosen || !mine).map((l) => ({ star: l.star, check: l.chosen && !l.star, plain: open && !l.chosen, ...(alone ? {} : { label: l.star ? (open ? "○" : "★") : l.chosen ? "✓" : String(l.n) }), pts: pts(l.points) }));
   const setAt = (i: number) => x.values[i], front = (l: { star: boolean; chosen: boolean }) => (l.star ? 0 : l.chosen ? 1 : 2);
   const marks: Mark[] = own ? [...seen].sort((p, q) => front(p) - front(q)).filter((l) => l.goal !== null).map((l): Mark => (l.star ? star(l.x, l.goal!) : l.chosen ? check(l.x, l.goal!) : { kind: "num", n: String(l.n), x: l.x, y: l.goal!, text: val(l.goal!) }))
     : [...places.filter((p) => (view.k === "main" && !alone) || p.n === 1).map((p): Mark => (p.n === 1 ? star(setAt(p.set), y.values[p.set]) : { kind: "num", n: String(p.n), x: setAt(p.set), y: y.values[p.set], text: val(y.values[p.set]) })),
       ...(mine && Number.isFinite(y.values[mine.set]) ? [check(setAt(mine.set), y.values[mine.set])] : [])];
-  if (view.k === "prefer" && view.p.set !== mine?.set && view.p.set !== undefined && view.p.goal !== null && view.p.set !== best?.set) marks.push(star(setAt(view.p.set), view.p.goal, true));
+  if (view.k === "prefer" && view.p.set !== mine?.set && view.p.set !== undefined && view.p.goal !== null && view.p.set !== best?.set) marks.push({ kind: "num", n: String(places.find((p) => p.set === (view.k === "prefer" ? view.p.set : -1))?.n ?? "?"), x: setAt(view.p.set), y: view.p.goal, text: val(view.p.goal) });       // (asked about, not the best: one ★ on a picture)
   if (none && c.closest) marks.push(star(setAt(c.closest.set), y.values[c.closest.set]));
   // a value that was asked and has no result at all: "did not come back", not a gap nobody sees
   const has = new Set<number>();
   for (let i = 0; i < x.values.length; i++) if (Number.isFinite(y.values[i])) has.add(x.values[i]);
   const lost = [...new Set(x.values)].filter((v) => Number.isFinite(v) && !has.has(v));
-  const picture: PictureXY = { kind: "xy", x: lines.length && !alone ? t("rvAlong", { c: x.name }) : name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: x.name === SOURCE ? stem(l) : l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
+  const picture: PictureXY = { kind: "xy", blank: !s.studyTable, x: lines.length && !alone ? t("rvAlong", { c: x.name }) : name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: x.name === SOURCE ? stem(l) : l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
   // the title is the server's, of the input it goes along
   const title = view.k === "prefer" ? t("rvTitlePlain", { goal: label, c: name })          /* (every combination is drawn: the other inputs change too) */ : pictureSaid(t, own?.head ?? c.head?.picture_title ?? []) || t("rvTitlePlain", { goal: label, c: name });
   return { title, note: x.values.length > EACH_DOT ? t("rvDense") : "", picture, along: x.name, ...(lines.some((l) => l.pts.filter((q) => q.y !== null).length > 1) ? { input: x.name } : {}) };

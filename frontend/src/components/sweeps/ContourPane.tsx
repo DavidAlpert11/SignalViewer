@@ -110,6 +110,8 @@ export function ContourPane({ study, pane, x, y, z, group }: { study: Study; pan
   if (cx.kind === "cat" || cy.kind === "cat" || cz.kind === "cat") return <p className="empty-note">{t("swContourNumbers")}</p>;
   if (why) return <p className="empty-note" role="alert">{why}{hold.held ? ` ${t("swContourFew")}` : ""}</p>;
   if (!shown) return <p className="empty-note">{t("swReading")}</p>;
+  // nothing to paint (the runs of the slice are too few, too far apart): said, not an empty frame
+  if (!shown.grid.z.some((v) => Number.isFinite(v))) return <p className="empty-note" data-empty="1">{t(hold.held ? "swContourFew" : "swContourLine")}</p>;
   return (
     <div className="sw-contour" data-points={shown.grid.points} data-held={hold.held ? hold.held.map((h) => `${h.name}=${h.text}`).join(",") : "all"}
       data-edge={shown.edge ? "1" : "0"} data-best={marks ? "1" : "0"}>

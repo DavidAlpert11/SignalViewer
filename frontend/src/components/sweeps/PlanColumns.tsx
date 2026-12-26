@@ -14,6 +14,7 @@
    screen for it was another one). With the study's own table open it also has what that table adds: the columns the
    program wrote that nobody named, its new columns, how many sets meet a limit, and what only the results use. */
 import { joined, marked } from "../../i18n/drawn";
+import { onlyWritten } from "../../sweeps/writtenRound";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
@@ -21,8 +22,8 @@ import { helpApi, type Check } from "../../sweeps/helpApi";
 import { byColumn, goalSaid, goalWords } from "../../sweeps/goodWords";
 import { optionColumns } from "../../sweeps/options";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { studyApi } from "../../sweeps/studyApi";
-import { notify, notifyError } from "../../sweeps/notify";
+import { pasteHeader } from "../../sweeps/pasteHeader";
+import { notify } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
 import { isMany, pasteColumns } from "../../sweeps/pasteColumns";
 import { useSweeps } from "../../sweeps/state";
@@ -30,7 +31,8 @@ import { keyOf } from "../../keys";
 import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
-import { addColumns, addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, headerNames, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
+import { sayKind } from "../../sweeps/useHelp";
+import { addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
   knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
@@ -51,7 +53,7 @@ import { metOf } from "../../sweeps/coverage";
 import { simpleLimit } from "../../sweeps/limits";
 import { fmtValue } from "../../sweeps/scales";
 import type { Study as Table } from "../../sweeps/state";
-import { chooseMany, prompt } from "../Overlays";
+import { chooseMany } from "../Overlays";
 import { Field } from "./Field";
 import { SourceCell } from "./CommandPreview";
 import { TreeEditor } from "./OptionsEditor";
@@ -157,9 +159,9 @@ export default function PlanColumns() {
     const v = Number(text.replace(/,/g, ""));
     if (!text || Number.isFinite(v)) editStudy((x) => setPlanLimit(x, col, op, text ? v : null));
   };
-  const sent = (study.history ?? []).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
+  const sent = (study.history ?? []).filter((h) => !onlyWritten(h)).reduce((a, h) => a + (h.proposals?.length ?? 0), 0) * r.combos;
   const about = (n: number) => (pool?.estimated ? t("plAbout", { n: fmtInt(n, lang) }) : fmtInt(n, lang));
-  const left = pool ? (pool.remaining_runs !== undefined && pool.runs !== null ? pool.remaining_runs : null)
+  const left = pool ? (pool.not_run_runs !== undefined && pool.runs !== null ? pool.not_run_runs : null)
     : r.fullRuns !== null ? Math.max(0, r.fullRuns - sent) : null;
   const countOf = (c: { name: string; count: number | null }) => c.count ?? pool?.params.find((x) => x.name === c.name)?.count ?? null;   // (the server answers a moment later)
   const seen = Object.fromEntries([...(guess?.params ?? []), ...(guess?.scenarios ?? [])].map((x) => [x.name, x.values]));
@@ -192,33 +194,24 @@ export default function PlanColumns() {
   const varied = cols.filter((c) => isInput(c.role) && c.text), counts = varied.map(countOf);
   // "9 azimuth × 2 wind": said only where the product is the whole story (no links, no conditions)
   const product = counts.reduce<number>((a, n) => a * (n ?? 0), 1), times = mc && pool?.runs ? pool.runs / product : 1;
-  const why = varied.length > (mc ? 0 : 1) && pool && !pool.estimated && pool.runs !== null && Number.isInteger(times) && (times === 1 || times === mc?.count)
+  const why = varied.length > (mc ? 0 : 1) && pool && !pool.estimated && pool.runs !== null && Number.isInteger(times) && (times === 1 || times === mc?.count) && product * times === pool.runs
     ? marked`\u2066${[...varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`), ...(times > 1 ? [`${fmtInt(times, lang)} ${mc!.column}`] : [])].join(" × ")}\u2069` : "";
   const stepless = r.noValues.params.filter((n) => cols.find((c) => c.name === n)?.text?.trim());       // (typed, and a range with no step: 50-70)
-  const bare = r.noValues.params.filter((n) => !stepless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns;
+  const bare = r.noValues.params.filter((n) => !stepless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns, reading = !pool && !poolError && r.fullRuns === 0;          // (design choices: how many is the server's to say)
   const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? (stepless.length ? t("ecAnsNoStep", { c: marked`\u2068${stepless.join(", ")}\u2069` }) : t("ecAnsNoValues")) : total === null ? t("ecAnsOpen")
-    : <><span className="pl-in-envelope">{about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
+    : <><span className="pl-in-envelope">{reading ? "…" : about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
   const lead = r.missing.includes("range") && bare ? t("ecAnsType", { list: marked`\u2068${bare}\u2069` })
     : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: marked`\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })
       : <><span className="pl-runs-of">{why}</span>{left !== null && total !== null && left < total && <>{why && " · "}<span className="pl-not-run">{t("ecNotRun", { n: about(left) })}</span></>}</>;
   const unread = cols.some((c) => c.role === "param" && !isOwnValues(c.text));       // said at its field
   const first = cols.find((c) => isInput(c.role) && !c.text) ?? cols.find((c) => isInput(c.role));
-  const paste = async () => {
-    const line = await prompt(t("plPasteTitle"), t("plPasteLabel"), "");
-    const header = line ? headerNames(line) : [];
-    if (!header.length) return;
-    try {
-      const { roles } = await studyApi.fromHeader(header);
-      editStudy((x) => addColumns(x, Object.fromEntries(header.map((n) => [n, ({ param: "param", hold: "hold", output: "output", mc_seed: "mc_seed" } as Record<string, PlanRole>)[roles[n]] ?? "ignore"]))));
-    } catch (e) { notifyError(e); }
-  };
   const parts: PagePart[] = [
     { id: "goal", group: "goal", title: t("pgMore"), used: study.tables[0]?.aggregate && study.tables[0].aggregate !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${study.tables[0].aggregate}`) }) : own?.question.robust && Object.keys(own.question.robust).length ? t("ecUseGoal") : "",
       body: () => <PlanGoalPart own={own} /> },
     ...(own ? [goalsPart(t, own)] : []),
     ...planParts(t, study),
     ...(own ? tableParts(t, own, true) : []),
-    { id: "name", group: "table", title: t("suName"), body: () => <NamePart /> },
+    { id: "name", group: "table", title: t("suName"), tool: true, body: () => <NamePart /> },
   ];
   const seenIn = (n: string) => found.find((f) => f.name === n);
   const preferOf = async (c: { name: string; text: string }) => {
@@ -246,7 +239,7 @@ export default function PlanColumns() {
       <main className="sw-center sw-plan-center">
         <PageHead answer={answer} lead={lead} good={<><PlanGoalLine own={own} />{own && <GoalLine study={own} />}</>} parts={parts}
           primary={<button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>}
-          more={[{ group: "table", item: { label: `${t("plPaste")}…`, run: () => { void paste(); } } }]} />
+          more={[{ group: "table", tool: true, item: { label: `${t("plPaste")}…`, run: () => { void pasteHeader(t); } } }]} />
         {own && <GoalWarnings study={own} />}
         <McWarnings />
         <TableChanges />
@@ -274,7 +267,7 @@ export default function PlanColumns() {
                     {isInput(c.role) && (filing === c.name ? <FileSpot name={c.name} all={inputs} found={found} onLeave={() => setFiling(null)} />
                       : src[c.name] && <button type="button" tabIndex={-1} className={`linklike pl-file${seenIn(c.name)?.exists === false || seenIn(c.name)?.count === 0 ? " sw-error" : ""}`} data-source={c.name} title={src[c.name]} onClick={() => setFiling(c.name)}>{t("ecInFile", { f: marked`\u2066${src[c.name].split(/[\\/]/).pop()}\u2069` })}</button>)}</td>
                   <td className="sw-role-cell"><RoleSelect name={c.name} value={c.role} where="plan" asked={asks(c)} said={kindSaid(c)}
-                    onChange={(role) => editStudy((x) => answerKind(x, c.name, role))} /></td>
+                    onChange={(role) => sayKind(t, c.name, role)} /></td>
                   <td className="pl-envelope">{isInput(c.role)
                     ? <><ValuesCell name={c.name} value={c.text} words={c.role !== "param" || asked.has(c.name)} held={baseOf(c.role) === "hold"} label={t("plEnvelope")} none={lacks(c) ? t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun") : ""}
                         onEnter={() => go("new")} onDone={() => go({ row: i, cell: VALUES })}
@@ -424,7 +417,7 @@ function planParts(t: TFn, study: Study): PagePart[] {
     { id: "options", group: "inputs", title: t("swOptions"), used: study.options ? t("ecUseOptions", { v: marked`\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
       body: () => <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param" || c.role === "option").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
         onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} /> },
-    { id: "mc", group: "inputs", title: t("mcTitle"), used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mc && !study.launcher?.submit?.length, used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
   ];
 }
 

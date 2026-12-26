@@ -2,6 +2,7 @@ import type { en } from "../sweepsColumns";
 
 export const he: typeof en = {
   ecKindWhich: "מה זה?",
+  ecWordsOption: "{c} הוא עכשיו אפשרות תכן: הערכים שלו הם מילים, ולכן כל אחת נבחנת בצירוף הטוב ביותר שלה ומושווית לאחרות.",
   ecKindAsk: "בוחרים ערך אחד, או שהתשובה חייבת לעמוד בכולם?",
   ecKindParam: "בוחרים אותו",
   ecKindHold: "חייב לעמוד בכל הערכים",
@@ -45,6 +46,7 @@ export const he: typeof en = {
   ecAnsType: "צריך להקליד אותם: {list}.",
   ecNotRun: "עוד לא רצו: {n}",
   ecSamples: "{n} דגימות",
+  ecTextResult: "בלי גבול ומטרה: התאים בה הם מילים, לא מספרים (\"{v}\")",
   ecMore: "עוד",
   ecMoreGoal: "המטרה",
   ecMoreInputs: "הקלטים",
@@ -83,7 +85,11 @@ export const he: typeof en = {
   ecCombos: "{n} צירופים של {p}",
   ecEachIn: "כל אחד ב-{n} מצבים",
   ecNotMeasured: "{n} לא נמדדו",
-  ecRunsFailed: "{n} ריצות נכשלו",
+  ecNoResult: "ל-{n} שורות אין תוצאה",
+  ecNoResult1: "לשורה אחת אין תוצאה",
+  ecOut: "לא נספר: {list}",
+  ecOutRounds: "לא נספרים: סבבים {list}",
+  ecOutRound: "סבב {list} לא נספר",
   ecNoInput: "צריך לומר אילו עמודות בוחרים: אותן משווים.",
   ecGoodBelow: "מתחת ל-{v}",
   ecGoodAbove: "מעל {v}",

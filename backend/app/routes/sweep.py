@@ -29,7 +29,9 @@ router = APIRouter()
 # Data step keeps each table of a study apart (2026-11-02) a study holds several; the page drops the
 # ones it closes (/api/sweep/drop), and the least recently used go first when there are too many.
 _TABLES: "OrderedDict[str, Dict]" = OrderedDict()
-MAX_TABLES = 12
+MAX_TABLES = 12                      # ... with their rows in memory; more are open all the same (_AWAY)
+_AWAY: Dict[str, Dict] = {}          # an open table whose rows were let go: everything of it but them, to read it again when it is asked for
+_BACK = threading.RLock()
 
 
 class OpenReq(BaseModel):
@@ -43,6 +45,7 @@ class SummaryReq(BaseModel):
     cells: Optional[List[Dict[str, Any]]] = None        # S2: values fixed by hand
     rowFilter: Optional[str] = None                     # S2: only the runs where it holds
     derived: Optional[List[Dict[str, Any]]] = None      # the new columns the filter may use
+    judged: Optional[Dict[str, Any]] = None             # the goal and the limits: a cell written "<0.05" may be judged by a limit
     need: Optional[List[str]] = None                    # SF-1: the outputs the goal and the limits read - a run without one gave no result
 
 
@@ -75,17 +78,50 @@ class ExportReq(BaseModel):
     id: str
     question: Dict[str, Any]
     sets: List[int]
+    values: Optional[Dict[str, List[Any]]] = None      # each input's, one per set: a selection is by its values (by_values.placed)
     onlyMissing: bool = False
     path: str
     extra: List[Dict[str, Any]] = []     # [{params, holds}]: a set for some condition values only (Split by)
 
 
 def _get(tid: str) -> Dict:
-    t = _TABLES.get(tid)
-    if t is None:
-        fail(404, "This table is no longer open - open it again.")
-    _TABLES.move_to_end(tid)
-    return t
+    """An open table. How many are open is nobody's concern: one whose rows were let go is read again here, as it was made (its recipe) - a person's
+    fourteenth table must not cost them the decision in the first."""
+    with _BACK:
+        t = _TABLES.get(tid)
+        if t is None and tid in _AWAY:
+            away = _AWAY[tid]
+            try:
+                df = sweep.build(_recipe(away))
+            except Exception as e:                         # (its file is gone, or is another one now)
+                fail(400, f"Could not read the table again: {e}")
+            t = _TABLES[tid] = {**away, "df": df}
+            del _AWAY[tid]
+            _let_go()
+        if t is None:
+            fail(404, "This table is no longer open - open it again.")
+        _TABLES.move_to_end(tid)
+        return t
+
+
+def _about(tid: str) -> Dict:
+    """What an open table is, its rows in memory or not; {}: none."""
+    return _TABLES.get(tid) or _AWAY.get(tid) or {}
+
+
+def _let_go() -> None:
+    """The rows of the tables asked for longest ago, out of memory - only of those that can be read again from their files."""
+    def again(t: Dict) -> bool:
+        files = sweep.recipe_files(_recipe(t))
+        return bool(files) and all(os.path.exists(f) for f in files)
+    for tid in [t for t in list(_TABLES)[:-1] if len(_TABLES) > MAX_TABLES and again(_TABLES[t])][:max(0, len(_TABLES) - MAX_TABLES)]:
+        t = _TABLES.pop(tid)
+        _AWAY[tid] = {k: t[k] for k in ("path", "stat", "stats", "recipe", "merged") if k in t}
+
+
+def _drop(tid: str) -> None:
+    _TABLES.pop(tid, None)
+    _AWAY.pop(tid, None)
 
 
 @router.post("/api/sweep/open")
@@ -122,17 +158,24 @@ def open_table(path: str, progress=None) -> Dict:
     return out
 
 
-def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None):
+def _register(df, path: str, name: str, t0: float, recipe: Optional[Dict] = None, tid: str = ""):
     cols = sweep.describe(df)
-    tid = uuid.uuid4().hex[:12]
+    tid = tid or uuid.uuid4().hex[:12]
     recipe = recipe if recipe is not None else ({"path": path} if path else {})
     _TABLES[tid] = {"df": df, "path": path, "stat": _stat(path) if path else None, "recipe": recipe,
                     "stats": {f: _stat(f) for f in sweep.recipe_files(recipe)}}
-    while len(_TABLES) > MAX_TABLES:
-        _TABLES.popitem(last=False)
+    _AWAY.pop(tid, None)
+    _let_go()
     roles = {c["name"]: c["role"] for c in cols}
-    return {"id": tid, "path": path, "name": name, "rows": int(len(df)), "columns": cols, "recipe": recipe,
+    return {"id": tid, "path": path, "name": name, "rows": int(len(df)), "columns": cols, "recipe": recipe, **how_read(df), **({"was": df.attrs["was"]} if df.attrs.get("was") else {}),
             "head": sweep.head(df), "summary": sweep.summary(df, roles), "seconds": round(time.perf_counter() - t0, 3)}
+
+
+def how_read(df) -> Dict[str, Any]:
+    """What the page says of how the file was read (a title, units, a total, blanks as above): the sentences, nothing when there is none."""
+    from svcore.sweep.noticed import layout_said
+    said = layout_said(df.attrs)
+    return {"read": said} if said else {}
 
 
 def _recipe(t: Dict) -> Dict:
@@ -140,7 +183,7 @@ def _recipe(t: Dict) -> Dict:
     r = t.get("recipe") or {}
     if "merge" in r:
         return r
-    return {"path": t.get("path") or "", "merged": [{"path": m["path"], "keys": m["keys"], "prefer": m["prefer"]} for m in t.get("merged", [])]}
+    return {"path": t.get("path") or "", **({"read": r["read"]} if r.get("read") else {}), "merged": [{"path": m["path"], "keys": m["keys"], "prefer": m["prefer"]} for m in t.get("merged", [])]}
 
 
 @router.post("/api/sweep/summary")
@@ -148,8 +191,13 @@ def sweep_summary(req: SummaryReq):
     bad = [r for r in req.roles.values() if r not in sweep.ROLES]
     if bad:
         fail(400, f"Unknown role: {bad[0]}")
+    from svcore.sweep.bounds import bounded, words_left
     df = _get(req.id)["df"]
     total = int(len(df))
+    unread = words_left(df.attrs, req.judged or {})[0]
+    df = bounded(df, req.judged or {})
+    # cells that were read as empty: said for as long as the column is used and nobody answered it, not once at the opening
+    bad_cells = [x for x in unread if req.roles.get(x["column"]) not in (None, "ignore", "id")]
     if req.cells or req.rowFilter:                       # S2: the table as the study edits it ("812 of 840")
         try:
             df = sweep.kept_runs(df, {"cells": req.cells, "rowFilter": req.rowFilter, "derived": req.derived})
@@ -161,7 +209,7 @@ def sweep_summary(req: SummaryReq):
         keep = hold_mask(df, holds)
         if keep is not None:
             df = df[keep]
-    return {**sweep.summary(df, req.roles, req.need), "rowsAll": total}
+    return {**sweep.summary(df, req.roles, req.need), "rowsAll": total, **({"notNumbers": bad_cells} if bad_cells else {})}
 
 
 @router.get("/api/sweep/folder-kind")
@@ -188,17 +236,23 @@ def sweep_example():
 def _prepared(tid: str, q: Dict):
     """The prepared table for a question; kept while roles, kept values and new columns stay the
     same (a new goal or condition does not read the table again)."""
+    from svcore.sweep.bounds import used
     t = _get(tid)
     q = counting_of(t, q)
-    key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("cells"), q.get("rowFilter"),
-                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed")], sort_keys=True, default=str)
-    if t.get("prepKey") != key:
+    key = json.dumps([q.get("roles"), q.get("holdValues"), q.get("derived"), q.get("exclude"), q.get("excludeRuns"), q.get("excludeOld"), q.get("cells"), q.get("rowFilter"),
+                      q.get("counting"), q.get("options"), q.get("monteCarlo"), q.get("sources_not_counted"), q.get("assumed"),
+                      used(t["df"].attrs, q)], sort_keys=True, default=str)       # (a bound, "<0.05", is a value by the limits asked)
+    # one value, whole: the rows it was made of, the question, what was made. The table may be read again, and another question asked, while this one is
+    # worked out - a round's last rows were read, and the answer of the rows before them was kept and shown as the new one's (45 of 48 runs)
+    df, kept = t["df"], t.get("prepared")
+    if not kept or kept[0] is not df or kept[1] != key:
         try:
-            t["prep"] = sweep.prepare(t["df"], q)
+            kept = (df, key, sweep.prepare(df, q))
         except (sweep.QuestionError, sweep.DerivedError) as e:
             fail(400, str(e))
-        t["prepKey"] = key
-    return t["prep"]
+        if t["df"] is df:
+            t["prepared"] = kept
+    return kept[2]
 
 
 def counting_of(t: Dict, q: Dict) -> Dict:
@@ -641,10 +695,30 @@ def sweep_set(req: SetReq):
     return out
 
 
+def placed_or_fail(p, sets: List[int], values: Optional[Dict[str, List[Any]]]) -> List[int]:
+    from svcore.sweep.by_values import placed
+    try:
+        return placed(p, sets, values)
+    except sweep.QuestionError as e:
+        fail(400, str(e))
+
+
+class RunsAtReq(BaseModel):
+    id: str
+    rows: List[int]
+
+
+@router.post("/api/sweep/runs-at")
+def sweep_runs_at(req: RunsAtReq):
+    """The runs in these rows, by their values: what an edit of a single run is kept with."""
+    from svcore.sweep.by_values import runs_at
+    return {"runs": _jsonable(runs_at(_get(req.id)["df"], req.rows))}
+
+
 @router.post("/api/sweep/export")
 def sweep_export(req: ExportReq):
     p = _prepared(req.id, req.question)
-    rows = sweep.rerun_rows(p, req.sets, req.onlyMissing) if req.sets else []
+    rows = sweep.rerun_rows(p, placed_or_fail(p, req.sets, req.values), req.onlyMissing) if req.sets else []
     # Split by: sets chosen for one value of a condition - their parameters x the combinations with it
     for x in req.extra:
         rows += sweep.rerun_rows_for(p, x.get("params") or {}, x.get("holds") or {})
@@ -776,7 +850,7 @@ def _study_of(tid: str, path: Optional[str]):
         return None, None
     from svcore import launcher as L
     from svcore import study as S
-    mine = os.path.abspath(_TABLES.get(tid, {}).get("path") or "")
+    mine = os.path.abspath(_about(tid).get("path") or "")
     try:
         s = S.load(os.path.abspath(os.path.expanduser(path)))
     except Exception:       # noqa: BLE001 - a study that no longer opens: the table's own values

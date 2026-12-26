@@ -14,8 +14,8 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.common import SWEEP_AUTOSAVE, atomic_path, atomic_write, fail, read_autosave, write_autosave
-from app.routes.sweep import (_answer, _cap, _density, _domain_of, _drawn, _encode_part, _get, OpenReq, _prepared,
-                              QuestionReq, _recipe, _register, _stat, _TABLES)
+from app.routes.sweep import (_answer, _cap, _density, _domain_of, _drawn, _encode_part, _get, how_read, OpenReq, _prepared,
+                              placed_or_fail, QuestionReq, _recipe, _register, _stat, _about, _drop)
 from svcore import counted, recorded, sweep
 
 router = APIRouter()
@@ -35,7 +35,7 @@ def sweep_reload(req: OpenReq):
         df = sweep.build(recipe)                           # the tables merged into it, again, the same way
     except Exception as e:
         fail(400, f"Could not read the table again: {e}")
-    t["df"], t["prepKey"], t["prep"] = df, None, None
+    t["df"] = df
     t["stats"] = {f: _stat(f) for f in sweep.recipe_files(recipe)}
     if t.get("path"):
         t["stat"] = _stat(t["path"])
@@ -43,8 +43,93 @@ def sweep_reload(req: OpenReq):
         m["stat"] = _stat(m["path"])
     cols = sweep.describe(df)
     return {"id": req.path, "path": t.get("path", ""), "name": os.path.basename((t.get("path") or "").rstrip("/\\\\")), "rows": int(len(df)),
-            "columns": cols, "head": sweep.head(df), "summary": sweep.summary(df, {c["name"]: c["role"] for c in cols}),
+            "columns": cols, "head": sweep.head(df), "summary": sweep.summary(df, {c["name"]: c["role"] for c in cols}), "recipe": recipe, **how_read(df),
             "seconds": round(time.perf_counter() - t0, 3)}
+
+
+class ReopenReq(BaseModel):
+    id: str
+    recipe: Dict[str, Any]
+    name: str = ""
+
+
+@router.post("/api/sweep/reopen")
+def sweep_reopen(req: ReopenReq):
+    """The app was started again under an open page: its table made again under the same id, so the page goes on as it was - an empty page said "open it again"."""
+    if not _about(req.id):
+        t0 = time.perf_counter()
+        try:
+            df = sweep.build(req.recipe)
+        except Exception as e:
+            fail(400, f"Could not read the table again: {e}")
+        _register(df, str(req.recipe.get("path") or ""), req.name, t0, req.recipe, re.sub(r"[^0-9a-zA-Z_-]", "", req.id)[:32])
+    return {"id": req.id, "rows": int(len(_get(req.id)["df"]))}
+
+
+class ReadAsReq(BaseModel):
+    id: str
+    path: str = ""                       # which of a merged table's files (missing: the first)
+    table: str = ""                      # ... or by the name its table has there
+    read: Dict[str, Any] = {}            # how it is read, by hand: `sweep.read_table`'s own words (header, decimal, fill, keep, drop, join ...); {}: as the app finds it
+    add: bool = False                    # one answer beside what was chosen before, not in its place
+    look: bool = False                   # nothing is read again: the file's first rows, and how it is read now
+
+
+def _files_of(recipe: Dict[str, Any], name: str = "") -> List[Dict[str, Any]]:
+    if "merge" not in recipe:
+        return [recipe] if recipe.get("path") else []
+    m = recipe["merge"]
+    parts = list(zip(m.get("names") or [], m["parts"]))
+    if name and name in dict(parts):
+        return _files_of(dict(parts)[name])
+    return [x for r in m["parts"] for x in _files_of(r)]
+
+
+_READ_KINDS: Dict[str, Any] = {"header": int, "decimal": str, "fill": bool, "keep": list, "drop": list, "join": bool, "similar": bool, "missing": list, "blocks": bool, "units": dict, "cells": dict, "sheet": str}
+
+
+def _read_of(x: Dict[str, Any]) -> Dict[str, Any]:
+    """What was chosen by hand, as far as it can be meant."""
+    out = {k: v for k, v in x.items() if v is not None}
+    for k, v in out.items():
+        if k not in _READ_KINDS or not isinstance(v, _READ_KINDS[k]):
+            fail(400, f"How a file is read: {k} is not understood.")
+    if out.get("decimal") not in (None, ",", "."):
+        fail(400, "decimal: a comma or a point.")
+    return out
+
+
+@router.post("/api/sweep/read-as")
+def sweep_read_as(req: ReadAsReq):
+    """How a table's file is read, chosen by hand - kept in the table's recipe, so it is read so again. Nothing changes when it cannot be read so: the
+    reason is the answer."""
+    import copy
+    t = _get(req.id)
+    recipe = copy.deepcopy(_recipe(t))
+    files = _files_of(recipe, req.table)
+    of = next((x for x in files if not req.path or x["path"] == req.path), None)
+    if of is None or os.path.isdir(of["path"]):
+        fail(400, "This table did not come from a file whose rows can be chosen.")
+    if req.look:
+        try:
+            df = sweep.read_table(of["path"], use_cache=False, **(of.get("read") or {}))
+            laid = df.attrs.get("layout") or {}
+            return {**sweep.first_rows(of["path"], of.get("read")), "path": of["path"], "files": [x["path"] for x in _files_of(recipe)], "read": of.get("read") or {},
+                    "columns": [str(c) for c in df.columns], "units_of": df.attrs.get("units") or {}, "decimal": "," if laid.get("comma") else ".",
+                    "found": {k: v for k, v in laid.items() if k in ("filled", "blanks", "left", "joined", "missing", "undressed", "blocks", "words", "as_words", "yesno", "sheets")},
+                    "verdicts": [c["name"] for c in sweep.describe(df) if c["why"]["code"] == "verdict"]}
+        except (sweep.SweepError, OSError) as e:
+            fail(400, str(e))
+    read = _read_of({**(of.get("read") or {}), **req.read} if req.add else req.read)
+    of.pop("read", None)
+    if read:
+        of["read"] = read
+    try:
+        sweep.build(recipe)
+    except Exception as e:                                 # (whatever the reader says of a row that has no names)
+        fail(400, f"Could not read the table so: {e}")
+    t["recipe"] = recipe
+    return sweep_reload(OpenReq(path=req.id))
 
 
 @router.get("/api/sweep/changed")
@@ -84,7 +169,7 @@ def sweep_merge(req: MergeReq):
                                           os.path.basename(t.get("path") or "1"), os.path.basename(path))
     except Exception as e:
         fail(400, f"Could not merge {os.path.basename(path)}: {e}")
-    t["df"], t["prepKey"], t["prep"] = df, None, None
+    t["df"] = df
     t.setdefault("merged", []).append({"path": path, "keys": req.keys, "prefer": req.prefer, "stat": _stat(path)})
     cols = sweep.describe(df)
     return {"id": req.id, "path": t.get("path", ""), "name": "", "rows": int(len(df)), "columns": cols, "head": sweep.head(df),
@@ -96,6 +181,7 @@ class ExportRowsReq(BaseModel):
     id: str
     question: Dict[str, Any]
     sets: Optional[List[int]] = None     # every run of these parameter sets
+    values: Optional[Dict[str, List[Any]]] = None      # ... or of the selection's, as ExportReq's
     rows: Optional[List[int]] = None     # or these runs (rows of the table)
     select: Optional[Dict[str, Any]] = None   # or the runs a selection selects ({filters, sets}: /api/sweep/select)
     path: str
@@ -108,12 +194,13 @@ def sweep_export_rows(req: ExportRowsReq):
     if req.select is not None:
         from svcore.sweep.select import selection
         p = _prepared(req.id, req.question)
-        rows = sorted(selection(p, req.select.get("filters") or {}, req.select.get("sets"))["rows"])
+        own = req.select.get("sets")
+        rows = sorted(selection(p, req.select.get("filters") or {}, own if own is None else placed_or_fail(p, own, req.values))["rows"])
     elif req.rows is not None:
         rows = sorted(set(req.rows))
     else:
         p = _prepared(req.id, req.question)
-        keep = set(req.sets or [])
+        keep = set(placed_or_fail(p, req.sets or [], req.values))
         rows = sorted(int(r) for r in p.row_id[np.isin(p.set_id, list(keep))])
     path = os.path.abspath(os.path.expanduser(req.path))
     found = counted.study_and_table(t.get("path") or "", req.question.get("study"))
@@ -137,6 +224,7 @@ class ExportSetsReq(BaseModel):
     question: Dict[str, Any]
     sets: List[int]                      # in the order of the table on screen
     columns: List[str]                   # the answer's columns, in order
+    values: Optional[Dict[str, List[Any]]] = None      # as ExportReq's
     labels: Dict[str, str] = {}          # a column's name on screen
     path: str
 
@@ -154,7 +242,8 @@ def sweep_export_sets(req: ExportSetsReq):
         from svcore.sweep.conclusion import neighbours
         near = neighbours(p, a, req.question, *(found or (None, None)))
     cols = [c for c in req.columns if c in a["data"] or c == "#beside" and near]
-    bad = [s for s in req.sets if not 0 <= s < n]
+    sets = placed_or_fail(p, req.sets, req.values)
+    bad = [s for s in sets if not 0 <= s < n]
     if bad:
         fail(400, f"No combination {bad[0]} in this answer (it has {n}); the table changed - export again.")
     path = os.path.abspath(os.path.expanduser(req.path))
@@ -171,7 +260,7 @@ def sweep_export_sets(req: ExportSetsReq):
     # C4: a set measured in some scenarios only is no use without them, whichever columns are on screen
     first = [c for c in a["data"] if c.startswith("#at:") and c not in cols]
     names = [*(c[4:] for c in first), *(req.labels.get(c, c[4:] if c.startswith("#at:") else c) for c in cols)]
-    write_table(path, file_columns(names), [[cell(c, i) for c in [*first, *cols]] for i in req.sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or ""), s=found[0] if found else None))
+    write_table(path, file_columns(names), [[cell(c, i) for c in [*first, *cols]] for i in sets], about_of(p, a, req.question, os.path.basename(_get(req.id).get("path") or ""), s=found[0] if found else None))
     return {"path": path, "rows": len(req.sets)}
 
 
@@ -312,7 +401,7 @@ def sweep_unmerge(req: UnmergeReq):
                                    os.path.basename(t["path"]), os.path.basename(m["path"]))
     except Exception as e:
         fail(400, f"Could not read the tables again: {e}")
-    t["df"], t["prepKey"], t["prep"], t["merged"] = df, None, None, merged
+    t["df"], t["merged"] = df, merged
     cols = sweep.describe(df)
     return {"id": req.id, "path": t["path"], "name": "", "rows": int(len(df)), "columns": cols, "head": sweep.head(df),
             "summary": sweep.summary(df, {c["name"]: c["role"] for c in cols}), "seconds": round(time.perf_counter() - t0, 3),
@@ -384,7 +473,7 @@ def sweep_build(req: BuildReq):
 @router.post("/api/sweep/drop")
 def sweep_drop(req: OpenReq):
     """A table closed on the page: its memory back (`path` carries the table id)."""
-    _TABLES.pop(req.path, None)
+    _drop(req.path)
     return {"ok": True}
 
 

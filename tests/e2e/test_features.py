@@ -454,7 +454,7 @@ def test_D06_replace_file_keeps_plots(pg):
 def test_D07_remove_file_removes_its_signals(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.locator(".run-head").first.click(button="right"); menu_item(pg, "Remove")
+    pg.locator(".run-head").first.click(button="right"); menu_item(pg, "Close this file")
     pg.wait_for_function("window.__sv.state().runs.length === 0")
     assert chips(pg) == []
 
@@ -997,7 +997,7 @@ def test_E01_E02_session_and_locate_missing(pg):
     pg.keyboard.press("Control+s"); save_as(pg, "sess")
     pg.wait_for_selector(".toast:has-text('Saved')")
     shutil.move(tmp, os.path.join(moved_dir, "run_tmp.csv"))
-    pg.locator(".run-head").first.click(button="right"); menu_item(pg, "Remove")
+    pg.locator(".run-head").first.click(button="right"); menu_item(pg, "Close this file")
     pg.keyboard.press("Control+Shift+O")
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .dialog-body .fs-row", has_text="sess.svsession").click(); pg.click(".dialog-foot .btn.primary")

@@ -68,6 +68,8 @@ export interface Question {
   objectives: Objective[];
   /** runs left out (rows of the table), e.g. suspicious ones */
   exclude: number[];
+  /** ... each by its values (backend/svcore/sweep/by_values.py), and whether only its row was known when the file was opened */
+  excludeRuns?: Record<string, RunValues>; excludeOld?: boolean;
   /** the goals; `active` is the one answered - goal, conditions, objectives and combine above are its */
   goals: GoalVariant[];
   active: number;
@@ -151,7 +153,9 @@ export type AcrossPart = (typeof ACROSS_PARTS)[number];
 
 export interface RecordingsPlace { folder: string; pattern: string }
 
-export interface CellFix { row: number; column: string; value: string | number | null }
+/** run: the values of the run it was made on - it is found by them, wherever its row is now; old: only its row was known (an older file) */
+export interface CellFix { row: number; column: string; value: string | number | null; run?: RunValues; old?: boolean }
+export type RunValues = Record<string, string | number | boolean | null>;
 
 /** How far a parameter may move: a percentage of its value, a value either way, or steps of the grid. */
 export interface Tolerance {
@@ -210,7 +214,7 @@ export const normStep = (s: Step): Step => (s === "clean" || s === "goals" ? "ro
 /** A line of the study's journal (S08): when, what kind of step, its details (rendered in the
  *  report's language). */
 export type LogKind = "open" | "merge" | "unmerge" | "template" | "reset" | "roles" | "clean" | "scenarios" | "derived"
-  | "goalAdd" | "goalRemove" | "goal" | "robust" | "excludeRuns" | "keep" | "exclude" | "scopeBack" | "suggest" | "export" | "report";
+  | "goalAdd" | "goalRemove" | "goal" | "robust" | "excludeRuns" | "keep" | "exclude" | "scopeBack" | "suggest" | "export" | "report" | "choose";
 export interface LogEntry { at: string; kind: LogKind; args: Record<string, string | number>;
   /** left out of the report by hand (S20) */
   hidden?: boolean }
@@ -275,11 +279,15 @@ export interface View {
   /** a scale for a column that is not a table column (a goal, a condition's worst case...) */
   scales: Record<string, Scale>;
   hideConstant: boolean;
+  /** the notice of cells that are not numbers was answered: which cells it told of (others are told again) */
+  notNumbersOk?: string;
   hideFlat: boolean;
   /** the parameter set open on the right */
   pinned: number | null;
   /** parameter sets to run again */
   rerun: number[];
+  /** the same two by their values (heldSets.ts): a place in one answer is another combination in the next */
+  rerunIds?: string[]; pinnedId?: string;
   onlyMissing: boolean;
   center: Center;
   /** the map's and the scatter's axes */
@@ -293,7 +301,7 @@ export interface View {
   follow: boolean;
   /** HiPlot's keep / exclude: steps that narrow what is shown to some parameter sets; Restore
    *  clears them. Valid for the question they were made with (`key`): the sets are its sets. */
-  scope: { key: string; steps: { kind: "keep" | "exclude"; sets: number[] }[] };
+  scope: { key: string; steps: { kind: "keep" | "exclude"; sets: number[]; /** by their values (heldSets.ts) */ ids?: string[] }[] };
   /** the parallel plot fits the width of the screen (every axis squeezed in) instead of scrolling
    *  sideways when its axes need more room (optional: older studies scroll) */
   fitAxes?: boolean;
@@ -404,7 +412,7 @@ export interface Answer {
   asked?: Question;
   /** ... as it was sent (roles and split too) */
   wire?: string;
-  counts: { sets: number; holding: number; held?: number; /** the set index of ★; null: none was measured in every scenario */ star?: number | null; /** "holds" is where it was measured (C4) */ where?: boolean; complete: number; /** those with results enough to be judged */ judged?: number; combos: number; rows: number; missing?: number; failed?: number };
+  counts: { sets: number; holding: number; held?: number; /** the set index of ★; null: none was measured in every scenario */ star?: number | null; /** "holds" is where it was measured (C4) */ where?: boolean; complete: number; /** those whose verdict is known: they hold, or something that came back breaks a limit */ judged?: number; /** the others: a run gave no result */ unknown?: number; combos: number; rows: number; missing?: number; failed?: number };
   conditions: { label: string; column: string; met: number; /** of those that can be judged */ broken?: number; needed?: number;
     /** R48-A3 (limits together): sets that would hold were this the only limit dropped; the value it would have to
      *  move to for the first of them to hold (null: none would, or not a plain comparison) */
@@ -425,6 +433,7 @@ export interface Answer {
   missed?: Missed;
   /** C1, A4: what is not as it should be in what was counted (svcore/counted.computed_on) */
   warnings?: import("./stripApi").StripWarning[];
+  computed_on?: import("./stripApi").ComputedOn;
   /** SF-1 (C4): inputs that vary and are not used, and their values in the best set's runs */
   leftOut?: LeftOut[];
 }
@@ -464,10 +473,10 @@ export interface Changes { state: "breaks" | "unknown" | "none" | "fails" | null
 /** who (the chosen one, the best, the second) x the values of the assumption that hurts most */
 export interface ConclusionTable { kind: "assumption"; column: string; assumed: string | number | null; values: (string | number)[]; goal: string;
   rows: { who: "chosen" | "best" | "second" | "third"; n: number | "chosen"; star: boolean; values: Values; cells: AtValue[] }[] }
-interface Measured { n: number; holding: number | null; pct: number | null; best: { set: number; values: Values; goal: number } | null }
+interface Measured { n: number; holding: number | null; pct: number | null; best: { set: number; values: Values; goal: number; /** several goals */ goals?: { column: string; value: number | null }[] } | null; /** the best of that scenario, of whichever table */ star?: boolean }
 /** ready tables: each one x each scenario, counted where it was measured */
 export interface ByTable { kind: "tables"; columns: string[]; values: Record<string, string | number>[]; goal: string | null; rows: { table: string | null; n: number; holding: number | null; pct: number | null; cells: Measured[] }[] }
-export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; holds: boolean | null; stands: Stands | null; beside?: Beside;
+export interface ConclusionPreferred { column: string; value: string | number; values: Values | null; set?: number; goal: number | null; goals?: Record<string, number | null>; holds: boolean | null; stands: Stands | null; beside?: Beside;
   /** measured at something else than the best, by what is not taken into account */ apart?: { at: string; best: string } | null;
   stands_said?: Concluded | null; price: number | null; pct: number | null; line: LinePoint[] | null; said: Concluded; cost_said: Concluded | null; /** the whole of it, as a place */ place?: ConclusionPlace | null }
 /** The decision as it is kept: the study file's `chosen`, a table's own `question.chosen`. */
@@ -486,17 +495,19 @@ export interface Conclusion {
   head: ConclusionHead | null;
   /** per combination that has no result in every scenario: where it has ("only wind 0"), by its number */
   partly?: Record<string, Concluded>;
+  /** what the reading of the table found: cells that are no numbers, rows that are there twice */
+  noticed?: Concluded[];
   /** T3.2: per combination, how many one step away meet the limits, were run, there are; null: no steps, or no limit */
   beside_column?: { hold: number[]; run: number[]; all: number[] } | null;
-  judged_on: { judge: string; combos: number; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };
+  judged_on: { judge: string; combos: number; /** several runs of one combination in the same scenario: which of them counts */ repeats?: { n: number; /** all of them so many times; false: up to */ each: boolean; said: Concluded } | null; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };
   best: { set: number; values: Values; goal: number | null; goals: Record<string, number | null>; judged: Concluded } | null;
-  lead?: Lead | null; places: ConclusionPlace[]; assumptions: ConclusionAssumption[]; preferred: ConclusionPreferred[]; tried: { n: number; of: number | null; more: number; /** both counts, named: of those typed, and at other values */ said?: Concluded | null };
+  lead?: Lead | null; places: ConclusionPlace[]; assumptions: ConclusionAssumption[]; preferred: ConclusionPreferred[]; tried: { n: number; of: number | null; more: number; /** some did not run in every scenario */ short?: Concluded | null; /** both counts, named: of those typed, and at other values */ said?: Concluded | null };
   /** where the best of a joined or compared table is among these places */ other_tables?: { table: string; name: string; same_as: string | number | null; said: Concluded | null }[];
   table: ConclusionTable | null; /** ... of every assumption */ tables?: ConclusionTable[]; by_table: ByTable | null;
   picture: { kind: "one" | "two" | "many"; goals: string[]; input: string | null; lines: Record<string, { n: number; points: LinePoint[] }[]>; title: Concluded[];
     /** the chosen one's own line along every input, the input along which it is narrowest, what is said of it */
     chosen: Record<string, LinePoint[]> | null; chosen_input: string | null; chosen_title: Concluded | null; inputs?: Record<string, InputPicture>; limits: { column: string; op: string; value: number }[] } | null;
-  closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; said: Concluded } | null;
+  closest: { set: number; values: Values; breaks: { label: string; column: string; value: number; by: number }[]; /** the first of all, from the closest on */ order: number[]; said: Concluded } | null;
   chosen: (Chosen & { /** where it is now: anything but "counted" - `now` is null, `said` says it, `out` which rounds or tables */
     state?: "counted" | "round_off" | "table_off" | "left_out" | "no_result" | "inputs" | "not_in_table" | "not_run"; out?: { rounds?: number[]; tables?: string[]; columns?: string[] } | null; now: (Omit<ConclusionPlace, "n" | "star" | "chosen"> & { is: number | null; judged: Concluded }) | null;
     assumptions: { column: string; assumed: string | number | null; values: ({ value: string | number } & AtValue)[] }[]; changes: Changes; /** why ★ was passed over, by the numbers; null: they show no reason */ why_not?: { reasons: Concluded[]; said: Concluded } | null; next?: LookCloser | null;
@@ -513,7 +524,7 @@ export interface Missed {
   sets: number; missed: number; whole: number; holding: number; scenarios: number;
   holds: string[]; params: string[]; goal: string | null;
   each: { at: Record<string, string | number | null>; runs: number; sets: number; holding: number; best: MissedBest | null }[];
-  by_table?: { table: string; sets: number; holding: number; best: MissedBest | null }[];
+  by_table?: { table: string; sets: number; holding: number; /** its best in each scenario by itself; star: the best there of all the tables */ each: { at: Record<string, string | number | null>; best: MissedBest | null; star: boolean }[] }[];
 }
 
 /** MC: how a set's samples in one scenario are judged (svcore/montecarlo.py STATISTICS). */

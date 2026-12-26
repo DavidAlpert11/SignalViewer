@@ -1,16 +1,18 @@
 /* The Sweeps area's store, its parts before the store itself (UX5.5: split out of sweeps/state.ts as they were): the
    study file's state, a study's types (columns, tables, the saved form), Undo's snapshots and the pure helpers the store
    uses. sweeps/state.ts re-exports all of it - import from there. */
-import { recipeFiles } from "./recipe";
+import { readsOf, recipeFiles } from "./recipe";
 import { asOption } from "./columnRoles";
 import { removeOption } from "./options";
 import type { Group } from "./groups";
+import { landed } from "./heldSets";
 import type { KeptStudy } from "./keptStudies";
 import { getPrefValue, setPref } from "../prefs";
 import { OUTPUT_AGGS } from "./model";
-import type { CountsBlock, MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
+import type { HowRead, CountsBlock, MergeSpec, Role, Scale, SweepColumn, SweepOpened, SweepSummary, SweepTemplate, TableRecipe, WireQuestion } from "./api";
 import { axesSpec, colourSpec, runSelection, type RunSelection } from "./selection";
 import { useApp } from "../store";
+import { namesIn } from "./colRef";
 import type { AcrossSpec, Answer, Condition, Derived, Filter, GoalVariant, Iteration, LogEntry, LogKind, Question, Tolerance, View } from "./model";
 import type { CommonResult, DemoProgress, LauncherStatusResult, LauncherSubmitResult, LoopProgress, NextRunsResult, Study as StudyFile } from "./studyTypes";
 export { recipeFiles };
@@ -29,9 +31,10 @@ export interface StudyPanelState {
   next: NextRunsResult | null;
   submit: LauncherSubmitResult | null;
   status: LauncherStatusResult | null;
+  /** a round runs and the app does not answer: nothing on the screen is known to be so now */ away?: boolean;
   demoProgress: DemoProgress | null;
   loopProgress: LoopProgress | null;
-  pinned: number | null;              // the ranked row opened
+  pinned: string | null;              // the ranked row opened, by its values (a new round moves the rows)
   busy: boolean;
   error: string;
   /** C6 *I have results*: what the backend guessed from the table (the values seen, for Set up) */
@@ -63,6 +66,8 @@ export type ColumnsPart = "goal" | "goals" | "links" | "conditions" | "options" 
  *  file) or `"t:" + tableId` (a table's question, roles, view). Undo takes the newest and undoes it there. */
 export const SETUP_KEY = "setup";
 export const tableKey = (s: { tableId: string }) => "t:" + s.tableId;
+/** ... and tables a person closed (state.ts closeTabs). */
+export const SHUT = "x:";
 export const ORDER_DEPTH = 200;
 /** The study file's own steps (studyStore.ts registers them: they ask the backend again). */
 export const setupHistory = { undo: (): boolean => false, redo: (): boolean => false };
@@ -147,25 +152,25 @@ export interface TemplateResult {
   splitSkipped?: string;
 }
 
-const FORMULA_WORDS = new Set(["abs", "sqrt", "exp", "log", "log10", "sin", "cos", "tan", "atan2", "sign", "floor", "ceil", "round",
-  "min", "max", "clip", "where", "isnan", "col", "pi", "e", "nan", "inf", "and", "or", "not",
-  "deg2rad", "rad2deg", "hypot", "wrap180", "wrappi", "mean", "sum", "pow"]);
 /** The columns a formula reads (names and col("...")), as far as a quick look can tell. */
 export function formulaColumns(expr: string): string[] {
-  const out = new Set<string>();
-  for (const m of expr.matchAll(/col\(\s*"([^"]*)"\s*\)|col\(\s*'([^']*)'\s*\)|"[^"]*"|'[^']*'|([A-Za-z_][A-Za-z0-9_]*)/g)) {
-    const name = m[1] ?? m[2] ?? m[3];
-    if (name !== undefined && !(m[3] !== undefined && FORMULA_WORDS.has(name))) out.add(name);
-  }
-  return [...out];
+  return namesIn(expr);
 }
 
 /** What undo brings back: the columns' roles and scales (by name), the question, and the parts of
  *  the view that change what is shown. Not where one is (step, tab, open set, map axes, follow). */
-const UNDO_VIEW = ["mode", "axes", "colorBy", "filters", "filterTab", "reversed", "scales", "hideConstant", "hideFlat", "rerun", "rerunSplit", "onlyMissing", "scope",
+const UNDO_VIEW = ["mode", "axes", "colorBy", "filters", "filterTab", "reversed", "scales", "hideConstant", "hideFlat", "rerun", "rerunIds", "rerunSplit", "onlyMissing", "scope",
   "onlyHolding", "show", "tableColumns", "tableSort", "maps", "scatters", "groups", "desk"] as const;
 type UndoView = Pick<View, (typeof UNDO_VIEW)[number]>;
-interface Snap { roles: Record<string, { role: Role; scale: Scale }>; question: Question; view: UndoView }
+interface Snap { roles: Record<string, { role: Role; scale: Scale }>; question: Question; view: UndoView;
+  /** how each table's files were read, by the table's id (a reading changed by hand is a step like any other) */ reads: Reads }
+type Reads = Record<string, Record<string, HowRead>>;
+const readsIn = (s: Study): Reads => Object.fromEntries((s.tables ?? []).map((tb) => [tb.id, readsOf(tb.recipe)]));
+/** What has to be read again to come back to a step: the tables still open whose files were read otherwise then. */
+export const readsBack = (s: Study, snap: Snap): { id: string; path: string; read: HowRead }[] => {
+  const now = readsIn(s);
+  return Object.entries(snap.reads ?? {}).flatMap(([id, was]) => Object.entries(was).filter(([path, read]) => now[id]?.[path] && JSON.stringify(now[id][path]) !== JSON.stringify(read)).map(([path, read]) => ({ id, path, read })));
+};
 export interface History { past: Snap[]; future: Snap[]; kind: string; at: number }
 export const emptyHistory = (): History => ({ past: [], future: [], kind: "", at: 0 });
 export const UNDO_DEPTH = 100;
@@ -180,6 +185,7 @@ export const snapOf = (s: Study): Snap => ({
   roles: Object.fromEntries(s.columns.map((c) => [c.name, { role: c.role, scale: c.scale }])),
   question: s.question,
   view: Object.fromEntries(UNDO_VIEW.map((k) => [k, s.view[k]])) as UndoView,
+  reads: readsIn(s),
 });
 /** Which undoable parts differ between two states of a study ("" when none): the parts are
  *  immutable, so a changed part is a new object. */
@@ -187,13 +193,21 @@ export function changedKind(a: Study, b: Study): string {
   const out: string[] = [];
   if (a.columns !== b.columns && a.columns.some((c, i) => c.role !== b.columns[i]?.role || c.scale !== b.columns[i]?.scale)) out.push("roles");
   if (a.question !== b.question) out.push("q");
+  if (a.tables !== b.tables && JSON.stringify(readsIn(a)) !== JSON.stringify(readsIn(b))) out.push("read");
   for (const k of UNDO_VIEW) if (a.view[k] !== b.view[k]) out.push(k);
   return out.join(",");
+}
+/** The study with tables of its read again (a reading chosen, or taken back): their rows, their columns - each keeps its role where it is the same one. */
+export function tablesRead(x: Study, now: Map<string, SweepOpened>): Study {
+  const r = now.get(x.tableId), byName = new Map(x.columns.map((c) => [c.name, c]));
+  // (other names: other columns - each guessed anew where it is new)
+  return { ...x, tables: x.tables.map((tb) => { const y = now.get(tb.id); return y ? { ...tb, recipe: y.recipe ?? tb.recipe, opened: { ...tb.opened, ...y, name: tb.opened.name } } : tb; }),
+    ...(r ? { rows: r.rows, head: r.head, columns: r.columns.map((c) => { const old = byName.get(c.name); return { ...c, guessRole: c.role, guessScale: c.scale, ...(old && old.kind === c.kind ? { role: old.role, scale: old.scale } : {}) }; }) } : {}) };
 }
 /** A study with a snapshot put back. */
 export function applySnap(s: Study, snap: Snap): Study {
   return { ...s, columns: s.columns.map((c) => (snap.roles[c.name] ? { ...c, ...snap.roles[c.name] } : c)),
-    question: snap.question, view: { ...s.view, ...snap.view } };
+    question: snap.question, view: s.answer ? landed({ ...s.view, ...snap.view }, null, s.answer) : { ...s.view, ...snap.view } };
 }
 
 /** A study as saved (.svsweep): which table, the columns' roles and scales, the question and the view. */
@@ -202,7 +216,7 @@ export interface SavedStudy {
   path: string;
   columns: { name: string; role: Role; scale: Scale }[];
   question: Question;
-  view: Omit<View, "pinned">;
+  view: Omit<View, "pinned" | "pinnedId">;
   merged?: { path: string; prefer: "new" | "old" | "both" }[];
   log?: LogEntry[];
   iterations?: Iteration[];
@@ -222,6 +236,8 @@ export interface SweepsState {
   common: StudyPanelState;
   /** SF-1b: the studies that wait, put aside when another was opened - the newest first (keptStudies.ts) */
   kept: KeptStudy[];
+  /** the tables closed, as they were left (closedTables.ts): a file opened again is its own */
+  closed: SavedStudy[];
   /** what the middle shows (C6) */
   part: Part;
   /** the one Undo's order of steps, and Redo's (see SETUP_KEY) */
@@ -233,6 +249,8 @@ export interface SweepsState {
   open: (path: string, saved?: SavedStudy, /** the table of the study in hand it is */ studyTable?: string) => Promise<void>;
   /** the templates dialog is open */
   templatesOpen: boolean;
+  /** *How the file is read* is open (components/sweeps/FileRead.tsx) */
+  readAsOpen: boolean;
   /** *Paste a command* over the open study (PasteCommand.tsx) */
   pasteOpen: boolean;
   /** D6: *Try one run* asked for from Columns - the Run screen does it when it shows */
@@ -296,6 +314,8 @@ export interface SweepsState {
   hideJournalLine: (at: string, hidden: boolean) => void;
   // the file
   reload: () => Promise<void>;
+  /** how a file of the study is read, chosen by hand; throws what is wrong with the choice */
+  readAs: (path: string, read: HowRead, table?: string, add?: boolean) => Promise<void>;
   checkChanged: () => Promise<void>;
   // templates
   templates: SweepTemplate[];
@@ -306,6 +326,9 @@ export interface SweepsState {
   /** a template from a file (exported here or by a colleague); its name as kept */
   importTemplate: (path: string) => Promise<string>;
   close: (i: number) => void;
+  /** A person closes these tables: one step of the one Undo; asked first where what was set on one would be lost. `also`: what is closed and brought back with them.
+   *  `quiet`: the caller says it. true: closed */
+  closeTabs: (which: number[], quiet?: boolean, also?: { back: () => void; again: () => void }) => Promise<boolean>;
   // undo / redo: the newest step of the area, wherever it was made (a table's or the study file's)
   undo: () => void;
   redo: () => void;
@@ -397,7 +420,7 @@ export function wireQuestion(s: Study): WireQuestion {
   const holdValues = split ? { ...q.holdValues, [split]: [sv as string | number] } : q.holdValues;
   return { roles, combine: q.combine, holdValues, goal: q.goal, conditions: q.conditions, derived: q.derived,
     // SX5: one op for the other outputs; a study's old per-column object (studyRoles before SX5) reads as the mean
-    outputAgg: Object.fromEntries(outputs.map((o) => [o, OUTPUT_AGGS.includes(q.outputAgg) ? q.outputAgg : "mean"])), objectives: q.objectives, exclude: q.exclude,
+    outputAgg: Object.fromEntries(outputs.map((o) => [o, OUTPUT_AGGS.includes(q.outputAgg) ? q.outputAgg : "mean"])), objectives: q.objectives, exclude: q.exclude, ...(q.exclude.length && q.excludeRuns ? { excludeRuns: q.excludeRuns, ...(q.excludeOld ? { excludeOld: true } : {}) } : {}),
     // SM-E17: a study's table is scored as the study's loop scores it, so the best here is the best the next round goes by
     ...(s.studyTable && q.objectives.length >= 2 ? { scoreRuns: true } : {}),
     ...(q.robust && Object.keys(q.robust).length ? { robust: q.robust } : {}),
@@ -496,8 +519,8 @@ export function nextAxes(axes: string[], prev: Answer | null, a: Answer, q: Ques
 
 /** A study as a .svsweep document (also what autosave keeps). */
 export function savedOf(s: Study): SavedStudy {
-  const { pinned: _p, ...view } = s.view;
-  void _p;
+  const { pinned: _p, pinnedId: _i, ...view } = s.view;
+  void _p; void _i;
   // the tables that can be made again (rows handed over cannot)
   const kept = s.tables.filter((x) => recipeFiles(x.recipe).length);
   const use = Math.max(0, kept.indexOf(s.tables[s.use]));

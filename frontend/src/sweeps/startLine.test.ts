@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { openOf, wireAnswers } from "./startLine";
+import { openOf, wireAnswers, corrected, EMPTY_LINE } from "./startLine";
 
 /* D5: the way on waits for each input of a pasted line until it is said what it is; the app never picks. */
 describe("what is open about an input", () => {
@@ -24,5 +24,16 @@ describe("what is open about an input", () => {
   it("one that stays is sent with no answer, so its one value of the line is kept", () => {
     expect(wireAnswers(["a", "b", "c"], { a: { kind: "stays" }, b: { kind: "hold", values: " 0, 5 ", count: 2 } }))
       .toEqual({ a: {}, b: { role: "hold", values: "0, 5" }, c: {} });
+  });
+});
+
+describe("an input named after its values were typed (L3)", () => {
+  it("takes them with it, and a name that has its own keeps its own", () => {
+    const st = { ...EMPTY_LINE, answers: { input_1: { values: "20 to 80 step 10", kind: "param" as const, count: 7 }, wind: { kind: "hold" as const } } };
+    const out = corrected(st, 3, "input_1", { meaning: "input", name: "azimuth" });
+    expect(out.fixes[3]).toEqual({ i: 3, meaning: "input", name: "azimuth" });
+    expect(out.answers).toEqual({ azimuth: { values: "20 to 80 step 10", kind: "param", count: 7 }, wind: { kind: "hold" } });
+    expect(corrected(st, 3, "input_1", { meaning: "input", name: "wind" }).answers.wind).toEqual({ kind: "hold" });
+    expect(corrected(st, 4, "", { meaning: "fixed" }).answers).toEqual(st.answers);
   });
 });

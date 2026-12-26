@@ -65,7 +65,9 @@
       }
       // (a run with no value is no result: nothing is known of its set there)
       const read = [grid.goal.column, ...grid.conditions.filter(c => c.editable).map(c => c.column)].filter(c => stats[c]);
-      const complete = seen.map((s, j) => (s.size === all.size && s.size > 0 && !read.some(c => stats[c].nan[j] > 0) ? 1 : 0));
+      // (as transfer.py: a ready table is judged where it was measured, unless some of it was measured everywhere)
+      const whole = s => s.size === all.size && s.size > 0, some = !grid.ready || seen.some(whole);
+      const complete = seen.map((s, j) => ((some ? whole(s) : s.size > 0) && !read.some(c => stats[c].nan[j] > 0) ? 1 : 0));
       return Object.assign({}, cs, { stats, complete, scenarios: all.size });
     });
     return Object.assign({}, grid, { cases });

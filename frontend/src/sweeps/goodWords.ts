@@ -1,7 +1,8 @@
 /* T2: what is asked of a column, and the whole goal, as one says it: "at most 30, as small as possible"; "Good: miss at most
    30, as small as possible; overshoot < 4." Pure: the words come through `t`. */
-import { marked } from "../i18n/drawn";
+import { joined, marked } from "../i18n/drawn";
 import type { TFn } from "../i18n";
+import { limitOf, namesIn, readable } from "./colRef";
 import { simpleLimit } from "./limits";
 import { condText, type GoalVariant } from "./model";
 import { shareOf } from "./objective";
@@ -12,20 +13,16 @@ export interface Asked { limits: { ">="?: number; "<="?: number }; direction?: "
 
 const ltr = (s: string): string => marked`\u2066${s}\u2069`;
 const OPS = { "<": "ecGoodBelow", ">": "ecGoodAbove", "<=": "ecGoodMost", ">=": "ecGoodLeast", "==": "ecGoodIs", "!=": "ecGoodNot" } as const;
-const TURNED: Record<string, keyof typeof OPS> = { "<": ">", ">": "<", "<=": ">=", ">=": "<=", "==": "==", "!=": "!=" };
-const NAME = String.raw`[\p{L}_][\p{L}\p{N}_]*`, NUM = String.raw`-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?`, OP = "(<=|>=|==|!=|<|>)";
-const PLAIN = new RegExp(`^\\(?\\s*(${NAME})\\s*${OP}\\s*(${NUM})\\s*\\)?$`, "u"), TURN = new RegExp(`^\\(?\\s*(${NUM})\\s*${OP}\\s*(${NAME})\\s*\\)?$`, "u");
 
 /** Conditions of the study written by hand: those about one column, for its cell - however written ("x < 4", "4 > x",
  *  "x * 2 < 9") - and the rest, which no cell can hold. */
 export function byColumn(t: TFn, other: string[], columns: string[]): { also: Record<string, Also[]>; rest: string[] } {
   const also: Record<string, Also[]> = {}, rest: string[] = [], known = new Set(columns);
   other.forEach((c, i) => {
-    const m = PLAIN.exec(c.trim()), r = m ? null : TURN.exec(c.trim());
-    const named = [...new Set(c.match(new RegExp(NAME, "gu")) ?? [])].filter((x) => known.has(x));
-    const col = m?.[1] ?? r?.[3] ?? (named.length === 1 ? named[0] : "");
+    const m = limitOf(c), named = namesIn(c).filter((x) => known.has(x));
+    const col = m?.column ?? (named.length === 1 ? named[0] : "");
     if (!known.has(col)) { rest.push(c); return; }
-    (also[col] ??= []).push({ i, words: m ? t(OPS[m[2] as keyof typeof OPS], { v: m[3] }) : r ? t(OPS[TURNED[r[2]]], { v: r[1] }) : ltr(c) });
+    (also[col] ??= []).push({ i, words: m ? t(OPS[m.op], { v: m.value }) : ltr(readable(c)) });
   });
   return { also, rest };
 }
@@ -56,8 +53,8 @@ export function goalWords(t: TFn, limits: Record<string, Asked["limits"]>, terms
     const i = terms.findIndex((x) => x.column === c);
     return `${ltr(c)} ${goodWords(t, { limits: limits[c] ?? {}, also: also[c], ...(i >= 0 ? { direction: terms[i].direction, share: shareOf(weights, i) } : {}) })}`;
   });
-  if (expr) said.unshift(`${ltr(expr)} ${t(sense === "max" ? "ecGoodMax" : "ecGoodMin")}`);
-  return [...said, ...rest.map(ltr)].join("; ");
+  if (expr) said.unshift(`${ltr(readable(expr))} ${t(sense === "max" ? "ecGoodMax" : "ecGoodMin")}`);
+  return joined([...said, ...rest.map((x) => ltr(readable(x)))], "; ");
 }
 
 /** The goal in words, of the goal that is on: its limits, what is optimised, the conditions of other forms. */

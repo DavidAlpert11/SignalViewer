@@ -54,7 +54,7 @@ def test_template_keeps_objects_by_name_and_recreates_them_from_another_file(pg)
     pg.keyboard.press("Escape")
     # another file with the same signal names: the template re-creates the object from it
     rid_a = S(pg, "s.runs.find(r => r.name === 'tpl_flight_a.csv').id")
-    pg.locator(".run-head", has_text="tpl_flight_a.csv").click(button="right"); menu_item(pg, "Remove")
+    pg.locator(".run-head", has_text="tpl_flight_a.csv").click(button="right"); menu_item(pg, "Close this file")
     pg.wait_for_function("!window.__sv.state().runs.some(r => r.format !== 'derived')")   # gone before the next is counted
     open_files(pg, "tpl_flight_b.csv", clear=False)
     rid_b = S(pg, "s.runs.find(r => r.name === 'tpl_flight_b.csv').id")
@@ -77,7 +77,7 @@ def test_position_template_only_for_a_file_with_a_position(pg):
     pg.locator(".tpl-chips .chipbtn", has_text="ArduPilot · Flight on the map").wait_for()
     # a plain file with a position (alone): the automatic one
     for name in ("run_a.csv", "tpl_flight_a.csv"):
-        pg.locator(".run-head", has_text=name).click(button="right"); menu_item(pg, "Remove")
+        pg.locator(".run-head", has_text=name).click(button="right"); menu_item(pg, "Close this file")
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length === 0")
     open_files(pg, "tpl_track.csv", clear=False)
     chip = pg.locator(".tpl-chips .chipbtn", has_text="Position on the map")

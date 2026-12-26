@@ -3,7 +3,7 @@
 import { call } from "../api";
 import type { FromTable } from "./setup";
 import type { ConclusionHead } from "./model";
-import type { CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
+import type { CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, StartedOver, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -25,7 +25,8 @@ export const studyApi = {
   fromHeader: (names: string[]) => call<{ roles: Record<string, string> }>("/api/sweeps/setup/from-header", { names }),
   tables: (study_path: string, since?: number | null) =>
     call<StudyTables>(`/api/sweeps/study/tables?study_path=${encodeURIComponent(study_path)}${since ? `&since=${since}` : ""}`),
-  wholeTable: (study_path: string, table: string) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table }),
+  /** study: the one in hand, when it is not saved as it is (its names are the table's) */
+  wholeTable: (study_path: string, table: string, study?: Study) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table, ...(study ? { study } : {}) }),
   open: (study_path: string) => call<{ path: string; study: Study; stamp?: string }>("/api/sweeps/study/open", { study_path }),
   /** E2: `base` - the study as this page read it: what another program wrote since is kept. A setting changed on both
    *  sides: nothing is written and `conflicts` names it, until `prefer` says whose */
@@ -52,7 +53,7 @@ export const studyApi = {
   copyWrapper: (study_path: string) => call<{ path: string; existed: boolean }>("/api/sweeps/study/wrapper", { study_path }),
   mapping: (paths: Record<string, string[]>) =>
     call<{ columns: Record<string, string[]>; roles: Record<string, Record<string, string>>; mapping: { table: string; column: string; name: string; score: number }[] }>("/api/sweeps/mapping", { paths }),
-  head: (req: StudyReq) => call<{ head: ConclusionHead | null }>("/api/sweeps/study/head", req),
+  head: (req: StudyReq) => call<{ head: ConclusionHead | null; best?: Record<string, number | string> | null }>("/api/sweeps/study/head", req),
   common: (req: StudyReq) => call<CommonResult>("/api/sweeps/common", req),
   runs: (req: StudyReq, table: string, rows: number[]) =>
     call<{ table: string; columns: string[]; rows: (number | string | null)[][] }>("/api/sweeps/common/runs", { ...req, table, rows }),
@@ -70,8 +71,8 @@ export const studyApi = {
   roundImport: (req: StudyReq, path: string) => call<{ edits: EditedRuns }>("/api/sweeps/round/import", { ...req, path }),
   /** EV1: the envelope's counts, and what a round would take from it */
   pool: (req: StudyReq, pick?: RoundPick | null, preview = 0) => call<PoolSummary>("/api/sweeps/pool", { ...req, pick: pick ?? null, preview }),
-  submit: (study_path: string, confirmed: boolean, clean?: boolean) =>
-    call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(clean !== undefined ? { clean } : {}) }),
+  submit: (study_path: string, confirmed: boolean, clean?: boolean, round?: number) =>
+    call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(round !== undefined ? { round } : {}), ...(clean !== undefined ? { clean } : {}) }),
   /** SM-E3: the whole command of a few real runs (the study as it is now; nothing written or started) */
   commands: (req: StudyReq & { round?: number; view?: "next" | "sent"; run?: number }) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
   /** SM-E4: one run started now, apart from every round (the saved study) */
@@ -81,18 +82,19 @@ export const studyApi = {
   unmatched: (study_path: string, round: number, choice: "by_number" | "left_out" | null) => call<LauncherStatusResult>("/api/sweeps/launcher/unmatched", { study_path, round, choice }),
   status: (study_path: string, collect = true, round?: number) =>
     call<LauncherStatusResult>(`/api/sweeps/launcher/status?study_path=${encodeURIComponent(study_path)}${collect ? "" : "&collect=false"}${round ? `&round=${round}` : ""}`),
-  demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress>("/api/sweeps/demo/step", { study_path, action }),
+  demoStep: (study_path: string, action: "next" | "run" | "reset" | "stop") => call<DemoProgress & { started_over?: { moved_to: string } }>("/api/sweeps/demo/step", { study_path, action }),
   /** EV3 clean: empty the results folder before each round (undefined: as the study says) */
   loop: (study_path: string, action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset" | "start_over", clean?: boolean, more?: LoopMore) =>
-    call<LoopProgress & { started_over?: { moved_to: string; moved: number } }>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}), ...(more ?? {}) }),
+    call<LoopProgress & { started_over?: StartedOver }>("/api/sweeps/loop", { study_path, action, ...(clean !== undefined ? { clean } : {}), ...(more ?? {}) }),
   /** EV3: what emptying the results folder before the round would delete (nothing is deleted) */
   /** EV4: Merge again / Re-run failed / one run's log */
   /** (`round`: an older one, from the strip's Details; none: the last) */
   merge: (study_path: string, round?: number) => call<RoundReport>("/api/sweeps/launcher/merge", { study_path, ...(round ? { round } : {}) }),
   rerunFailed: (study_path: string, round?: number) => call<LauncherSubmitResult & { again: number }>("/api/sweeps/launcher/rerun-failed", { study_path, ...(round ? { round } : {}) }),
+  runLost: (study_path: string, rounds: number[]) => call<{ again: number }>("/api/sweeps/loop/again", { study_path, rounds }),
   runLog: (study_path: string, run_id: string, round?: number) =>
     call<{ path: string; text: string }>(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(study_path)}&run_id=${encodeURIComponent(run_id)}${round ? `&round=${round}` : ""}`),
-  cleanPreview: (study_path: string, next: boolean) => call<CleanPreview>("/api/sweeps/launcher/clean-preview", { study_path, next }),
+  cleanPreview: (study_path: string, next: boolean, round?: number) => call<CleanPreview>("/api/sweeps/launcher/clean-preview", { study_path, next, ...(round !== undefined ? { round } : {}) }),
   loopProgress: (study_path: string) => call<LoopProgress>(`/api/sweeps/loop/progress?study_path=${encodeURIComponent(study_path)}`),
   /** MS-1: the progress of the study as it is in the panel now (its unsaved edits) - what a change does to the earlier rounds */
   loopProgressNow: (study_path: string, study: Study) => call<LoopProgress>("/api/sweeps/loop/progress", { study_path, study }),

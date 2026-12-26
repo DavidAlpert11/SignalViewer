@@ -2,6 +2,7 @@
    the table of all rounds. Keys: ec*. */
 export const en = {
   ecKindWhich: "which?",
+  ecWordsOption: "{c} is an Option now: its values are words, so each is answered at its own best and compared.",
   ecKindAsk: "Do you choose one value, or must the answer hold in all?",
   ecKindParam: "I choose it",
   ecKindHold: "Must hold in all",
@@ -45,6 +46,7 @@ export const en = {
   ecAnsType: "Type them for {list}.",
   ecNotRun: "{n} not run yet",
   ecSamples: "{n} samples",
+  ecTextResult: "No limit or goal: its cells are words, not numbers (\"{v}\")",
   ecMore: "More",
   ecMoreGoal: "The goal",
   ecMoreInputs: "Inputs",
@@ -83,7 +85,11 @@ export const en = {
   ecCombos: "{n} combinations of {p}",
   ecEachIn: "each in {n} scenarios",
   ecNotMeasured: "{n} not measured",
-  ecRunsFailed: "{n} runs failed",
+  ecNoResult: "{n} rows have no result",
+  ecNoResult1: "1 row has no result",
+  ecOut: "not counted: {list}",
+  ecOutRounds: "not counted: rounds {list}",
+  ecOutRound: "round {list} is not counted",
   ecNoInput: "Say which columns you choose: that is what is compared.",
   ecGoodBelow: "below {v}",
   ecGoodAbove: "above {v}",

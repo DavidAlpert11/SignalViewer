@@ -17,7 +17,9 @@ import numpy as np
 import pandas as pd
 
 from svcore.sweep.conclude import exact, known, said
-from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, prepare, said_of_tables, source_of
+from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, lacks_at, prepare, said_of_tables, source_of
+from svcore.sweep.naming import called
+from svcore.sweep.numbers import in_order
 
 ROWS = 500                                   # combinations told one by one where they were measured
 LIMITS = 2                                   # limits on other outputs told beside the goal
@@ -93,7 +95,7 @@ class _Head:
         gone = [x for x, n in zip(at, had) if not n] + list(p.unseen)
         if not gone:
             return {}
-        levels = {h: sorted({x[h] for x in [*at, *p.unseen] if h in x}, key=lambda v: (isinstance(v, str), v)) for h in p.holds}
+        levels = {h: sorted({x[h] for x in [*at, *p.unseen] if h in x}, key=in_order) for h in p.holds}
         return whole.lacking_values(levels, gone)
 
     # ---- the parts of a line
@@ -131,6 +133,7 @@ class _Head:
         as_ = {"own_breaks": "h_over" if up else "h_out", "own_holds": "h_also", "own_gives": "h_gives"}
         out: List[Optional[Dict[str, Any]]] = [said(as_[s["code"]], **{k: s["args"][k] for k in ("column", "among", "goal", "then")})
                for s in x.get("assume") or [] if s["code"] in as_ and s["args"].get("then") is not None]
+        out[:0] = [said("h_out_by", **{k: s["args"][k] for k in ("column", "among", "items")}) for s in x.get("assume") or [] if s["code"] == "own_breaks_by"]
         beside = {(k["column"], k["op"], k["limit"]) for k in self.limits(x["set"])}          # (told beside the goal already)
         return out + [self.limit(k) for k in x["limits"] if k["near"] and (k["column"], k["op"], k["limit"]) not in beside]
 
@@ -144,6 +147,8 @@ class _Head:
             if b["run"] == 1:
                 return said("h_unknown_yes" if b["hold"] else "h_unknown_no", all=b["all"])
             return said("h_unknown" if b["run"] else "h_unknown0", run=b["run"], all=b["all"], hold=b["hold"])
+        if x["stands"] == "edge" and b["run"] < b["all"]:
+            return said("h_bad", k=b["run"] - b["hold"], all=b["all"])
         if b["run"] == 1:
             return said("h_beside_yes" if b["hold"] else "h_beside_no")
         return said("h_beside", run=b["run"], hold=b["hold"])
@@ -205,6 +210,8 @@ class _Head:
             text = said("h_all_at_2" if at["n"] == lost == 2 else "h_all_at" if at["n"] == lost else "h_some_at", k=at["n"], column=at["column"], among=at["values"], reason=reason, **({} if at["n"] == lost else {"now": f["round"]}))
         elif len(f["reasons"]) > 1:
             text = said("h_reasons", reason=reason, k=f["reasons"][0]["n"], more=len(f["reasons"]) - 1)
+        elif f["n"] < lost:                              # (the last round's: the others, of rounds before it, have reasons of their own)
+            text = said("h_reason_some", k=f["n"], reason=reason)
         else:
             text = said("h_reason", reason=reason)
         return [text, said("h_again") if f["twice"] or f["again"] else None]
@@ -276,9 +283,10 @@ class _Head:
         if not np.isfinite(r).any():
             return _line([said("h_without_none", at=_at(gone), k=int((d["#complete"] == 1).sum()))]) if self.conds and not self.open_of(p, d) else _line([])
         i = int(np.argmin(r))
+        from svcore.sweep.naming import stem
         src = source_of(p.df)
         code = ("h_without_max" if self.max else "h_without_min") + ("" if self.conds else "_all")
-        return _line([said(code, at=_at(gone), goal=self.goal, then=_py(d["#goal"][i]), set=_set({k: _py(d[k][i]) for k in p.params if k != src}))], "none")
+        return _line([said(code, at=_at(gone), goal=self.goal, then=_py(d["#goal"][i]), set=_set({k: _py(d[k][i]) for k in p.params if k != src}) + (f" ({stem(str(d[src][i]))})" if src in d else ""))], "none")
 
     def open_of(self, p: Prepared, d: Dict[str, Any]) -> bool:
         return bool((d["#complete"] != 1).any())
@@ -445,7 +453,12 @@ class _Head:
                 out.append(said("h_no_result", k=on["no_result"], of=on["rows"]))
             part = int((~self.complete).sum())
             if part and self.complete.any() and state in ("ok", "luck"):
-                out.append(said("h_part", k=part, of=self.p.n_sets, col=" + ".join(self.p.holds)))
+                i = int(np.flatnonzero(~self.complete)[0])
+                at = lacks_at(self.p, self.q, i) if part == 1 else []
+                if 0 < len(at) <= FEW:                     # one, and what it lacks is short to say: it is named
+                    out.append(said("h_part_set", set=called({c: _py(self.p.df[c].iloc[int(self.p.first_row[i])]) for c in self.p.params}), at="; ".join(_set(x) for x in at)))
+                else:
+                    out.append(said("h_part", k=part, of=self.p.n_sets, col=" + ".join(self.p.holds)))
         return out
 
     def titles(self, state: str, mark: Optional[str]) -> List[Dict[str, Any]]:
@@ -530,6 +543,9 @@ def head_of(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any]
     mark = made.get("mark")
     for x in [*c["places"], *([c["chosen"]["now"]] if c["chosen"] and c["chosen"]["now"] else [])]:
         x["short"] = h.beside(x)                          # beside its row in a list: the same as in the headline
+    never = h.warn.get("never_sent")
+    if never is not None and c.get("tried"):                   # (tried, but not everywhere)
+        c["tried"]["short"] = said("tried_short", k=never["combinations"], at=_at(never["values"]))
     told_with(c, len(h.conds))
     if state in NOT_FINAL:
         _open(c)
@@ -564,7 +580,7 @@ def partly(p: Prepared, a: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
         if len(first) > FEW:
             out[str(int(i))] = said("h_only_k", k=len(first), of=p.n_combos)
         elif len(differ) == 1:
-            out[str(int(i))] = said("h_only_at", at=_at({differ[0]: sorted((_py(v) for v in seen[differ[0]]), key=lambda v: (isinstance(v, str), v))}))
+            out[str(int(i))] = said("h_only_at", at=_at({differ[0]: sorted((_py(v) for v in seen[differ[0]]), key=in_order)}))
         else:
             out[str(int(i))] = said("h_only_at", at="; ".join(_set({h: _py(r[h]) for h in differ}) for _, r in seen.iterrows()))
     return out

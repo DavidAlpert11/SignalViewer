@@ -40,6 +40,9 @@ from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.io import read_any
 
 
+NO_RESULTS = "No results yet: the table has no rows. Run a round, or read the results of the one that is written."
+
+
 class StudyError(ValueError):
     """A study that cannot be answered as it is: the message says what to change."""
 
@@ -182,7 +185,10 @@ def same_value(col: pd.Series, v: Any) -> np.ndarray:
             return np.isclose(col.to_numpy(dtype=float), float(v), rtol=1e-9, atol=1e-12)
         except (TypeError, ValueError):
             return np.zeros(len(col), bool)
-    return (col.astype(str) == str(v)).to_numpy()
+    codes, seen = pd.factorize(col)                    # (as everywhere: studies.same_cell - each different cell looked at once)
+    want = studies.same_cell(v)
+    hit = np.array([studies.same_cell(x) == want for x in seen] + [False], bool)          # (the last: an empty cell)
+    return hit[codes]
 
 
 def mid_study(df: pd.DataFrame, t: studies.TableSpec, s: studies.Study) -> pd.DataFrame:
@@ -245,6 +251,8 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         files = s.table_files(t) if frames is None or t.id not in frames else []
         df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files, _with_round)
         if df.empty:
+            if s.history or s.start is not None:           # (a study that runs a program: where the file would be tells a person nothing)
+                raise StudyError(NO_RESULTS)
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")
         df = mid_study(df.rename(columns=t.rename), t, s)
         if s.history:
@@ -317,6 +325,12 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         for c in shared:
             td.roles[c] = "shared"
         td.shared = shared
+        # a result that is a text in some runs (`jam` among numbers): a number, not known there - as Results judges it, and the next round goes on
+        for c in td.df.columns:
+            if td.roles.get(c) == "output" and not pd.api.types.is_numeric_dtype(td.df[c]):
+                v = pd.to_numeric(td.df[c], errors="coerce")
+                if v.notna().sum() * 2 >= td.df[c].notna().sum() > 0:
+                    td.df = td.df.assign(**{c: v})
         td.late = [c for c in late_inputs(s, td.spec, shared) if c in td.df.columns]
         if td.counting is not None:            # a set with an empty input is no set, however it came to be empty
             td.late += [c for c in shared if c not in td.late and c not in _branch_columns(s) and td.df[c].isna().any()]
@@ -486,7 +500,7 @@ def input_limits(s: studies.Study, names: Optional[Sequence[str]] = None) -> Lis
 def no_value(expr: str, df: pd.DataFrame, row: Any) -> str:
     """Which of an expression's columns are empty in one run (label `row`): "noise", else the expression itself."""
     lack = [c for c in columns_in(expr, df) if pd.isna(df.at[row, c])]
-    return ", ".join(lack) or expr
+    return ", ".join(lack) or formula.readable(expr)
 
 
 # ------------------------------------------------------------------ the answer per table
@@ -575,6 +589,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     place = np.flatnonzero(active)
     frame["__row"] = np.concatenate([td.at, np.full(len(td.none), -1)])[place] if td.at is not None else place
     frame["__none"] = none
+    frame["__round"] = counted.round_numbers(sub)
     frame["__first"] = chk.first
     frame["__by"] = chk.by
     frame["__empty"] = chk.empty
@@ -654,6 +669,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
         fw = frame.groupby("__g")["__n"].min()
         mc_fewest[fw.index.to_numpy(dtype=int)] = fw.to_numpy(dtype=int)
         mc_cid, mc_seed, mc_j = full["__cid"].to_numpy(), full["__seed"].to_numpy(), full["__jraw"].to_numpy(dtype=float)
+    # one that never worked, and that the user went on without, is not asked for at the other scenarios
+    off = counted.given_up(every.rename(columns={"__round": "round"}), ~every["__none"].to_numpy(dtype=bool), every["__s"].to_numpy(), len(asked), td.counting)
     by_s: Dict[tuple, Dict[str, Any]] = {}
     combo_rows = [{c: _py(v) for c, v in zip(E, r)} for r in combos[E].itertuples(index=False, name=None)] if E else [None]
     for sid, bg in best_g.items():
@@ -664,7 +681,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
         cover = {"covered": int(n_full[bg]), "combos": int(n_combo),
                  "missing": [combo_rows[i] for i in np.flatnonzero(~present[bg] & ~sent[int(sid)])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else [],
                  "failed_in": [combo_rows[i] for i in np.flatnonzero(~present[bg] & sent[int(sid)])[:MISSING_LISTED]] if E and n_full[bg] < n_combo else []}
-        never = np.flatnonzero(asked[int(sid)] == 0) if E else np.zeros(0, int)
+        never = np.flatnonzero(asked[int(sid)] == 0) if E and not off[int(sid)] else np.zeros(0, int)
         if len(never):                          # rule V: judged so far on the scenarios it was sent in
             cover["never"] = [combo_rows[i] for i in never[:MISSING_LISTED]]
             if n[bg] and n_ok[bg] == n[bg] and np.isfinite(score[bg]):
@@ -685,7 +702,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
             if bg in first_bad.index:
                 r = first_bad.loc[bg]
                 k = int(r["__first"])
-                failed = {"scenario": combo_rows[int(r["__cid"])], "constraint": chk.parts[k] if 0 <= k < len(chk.parts) else "",
+                failed = {"scenario": combo_rows[int(r["__cid"])], "constraint": formula.readable(chk.parts[k]) if 0 <= k < len(chk.parts) else "",
                           "by": None if not np.isfinite(r["__by"]) else round(float(r["__by"]), 6)}
                 if k == NO_RESULT:                          # A1: no result in any round that counts
                     why = str(sub.at[r["__label"], "__state"])
@@ -809,6 +826,15 @@ def _uncounted_better(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]
     return out
 
 
+def _run_first(td: TableData) -> Dict[Tuple[Any, ...], int]:
+    """Each combination's place by its first run that counts, the rounds in their order (round_10 after round_9)."""
+    df = td.df
+    if "round" in df.columns:
+        df = df.iloc[np.argsort(pd.to_numeric(df["round"], errors="coerce").fillna(-1).to_numpy(), kind="stable")]
+    seen = df[td.shared].drop_duplicates()
+    return {tuple(_py(x) for x in v): i for i, v in enumerate(seen.itertuples(index=False, name=None))}
+
+
 def _never_sent(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any]], mode: str) -> Optional[Dict[str, Any]]:
     """Rule V: the warning of the combinations that miss a scenario nobody sent, and on their rows `so_far` (the score on
     what they ran, where they hold so far) with its order."""
@@ -836,7 +862,7 @@ def _never_sent(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any
             seen = [_py(v) for v in td.df[c].drop_duplicates().tolist()] + [x[c] for x in td.asked if c in x]
             levels[c] = list({str(v if not isinstance(v, (int, float)) else float(v)): v for v in [*levels.get(c, []), *seen]}.values())
     never = [x for r in short for p in r["tables"] for x in p.get("never") or []]
-    return whole.never_sent(whole.lacking_values(levels, never), len(short), len(rows) - len(short), ahead, len(held), best is not None, proves)
+    return whole.never_sent(whole.lacking_values(levels, never), len(short), sum(all(p["covered"] == p["combos"] for p in r["tables"]) for r in rows), ahead, len(held), best is not None, proves)
 
 
 def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = (), asked: bool = True) -> Dict[str, Any]:
@@ -892,7 +918,8 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
                 r["score"] = round(float(k), 6)
         # (a ready table: those measured in every scenario first - only among them is the first one the best, C4)
         late = [not partial_ok and ready and r["incomplete"] for r in feas]
-        order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i])))
+        first = _run_first(tds[0]) if len(tds) == 1 else {}          # equals: the one that ran first, as Results has it (svcore/sweep/evaluate.py) - one star
+        order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i]), first.get(tuple(feas[i]["values"].values()), 0)))
         for k, i in enumerate(order):
             feas[i]["rank"] = k + 1
             feas[i]["pareto"] = bool(front[i]) if mode == "pareto" else bool(front[i])
@@ -911,7 +938,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     return {
         "study": s.name, "mode": mode, "shared": S,
         "tables": [{"id": td.spec.id, "name": td.spec.name or td.spec.id, "files": td.files, "rows": int(len(td.df)),
-                    "objective": td.spec.objective.expr, "sense": td.spec.objective.sense,
+                    "objective": formula.readable(td.spec.objective.expr), "sense": td.spec.objective.sense,
                     **({"goal": goals.label(td.spec.objective)} if goals.terms(td.spec.objective) else {})} for td in tds],
         "mapping": mapping,
         "rows": rows,
@@ -955,7 +982,7 @@ def computed_on(tds: List[TableData]) -> Dict[str, Any]:
         return {}
     name = [("" if len(tds) == 1 else f"{td.spec.name or td.spec.id}: ") for td in tds]
     said = [n + goals.label(td.spec.objective) for n, td in zip(name, tds) if goals.label(td.spec.objective)]
-    return counted.computed_on(kept, "; ".join(said), [n + c for n, td in zip(name, tds) for c in td.spec.constraints])
+    return counted.computed_on(kept, "; ".join(said), [n + formula.readable(c) for n, td in zip(name, tds) for c in td.spec.constraints])
 
 
 def _monte_carlo(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any]], samples: List[Dict[str, Any]],
@@ -1122,14 +1149,14 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
                    f"<td>{e(sp.step if sp else None)}</td></tr>")
     out.append("</table>")
     if s.search.constraints:
-        out.append(f"<p>{L('constraints')}: <code>{e('; '.join(s.search.constraints))}</code></p>")
+        out.append(f"<p>{L('constraints')}: <code>{e('; '.join(map(formula.readable, s.search.constraints)))}</code></p>")
     # each table: its goal
     out.append(f"<h2>{L('tables')}</h2><table><tr><th></th><th>{L('table')}</th><th>{L('goal')}</th><th>{L('limits')}</th>"
                f"<th>{L('over')}</th></tr>")
     for t in s.tables:
         goal = goals.label(t.objective)
         out.append(f"<tr><td>{e(t.id)}</td><td>{e(t.name or t.id)}</td><td><code>{e(goal)}</code></td>"
-                   f"<td><code>{e('; '.join(t.constraints))}</code></td><td>{e(t.aggregate)}</td></tr>")
+                   f"<td><code>{e('; '.join(map(formula.readable, t.constraints)))}</code></td><td>{e(t.aggregate)}</td></tr>")
     out.append("</table>")
     # the shared answer
     out.append(f"<h2>{L('answer')}</h2>")

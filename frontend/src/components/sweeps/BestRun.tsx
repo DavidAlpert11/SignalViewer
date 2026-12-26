@@ -19,7 +19,7 @@ import { putInReport } from "../../sweeps/reportPart";
 const same = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" ? Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b)) : String(a) === String(b));
 
 /** The best set's table opened in Results with the set picked (its row in the sets table, drawn thick). */
-async function showBestInResults(row: CommonRow): Promise<void> {
+async function showBestInResults(row: Pick<CommonRow, "values">): Promise<void> {
   const study = useStudyPanel.getState().study;
   const tb = study?.tables[0];
   if (!tb) return;
@@ -44,17 +44,19 @@ async function showBestInResults(row: CommonRow): Promise<void> {
   goFlow("results");
 }
 
+type Head = { head: ConclusionHead | null; /** the combination it stars: of several that give the same, not always the ranking's first */ best: Record<string, number | string> | null };
+const NO_HEAD: Head = { head: null, best: null };
 /** The study's head, asked again when its ranking is: one answer for the card and for Results (W9). */
-function useHead(): ConclusionHead | null {
+function useHead(): Head {
   const result = useStudyPanel((s) => s.result);
-  const [got, setGot] = useState<{ of: unknown; head: ConclusionHead | null }>({ of: null, head: null });
+  const [got, setGot] = useState<{ of: unknown; h: Head }>({ of: null, h: NO_HEAD });
   useEffect(() => {
     if (!result?.rows.length || !useStudyPanel.getState().study?.history?.length) return;
     let live = true;
-    studyApi.head(reqOf()).then((r) => { if (live) setGot({ of: result, head: r.head }); }).catch(() => { if (live) setGot({ of: result, head: null }); });
+    studyApi.head(reqOf()).then((r) => { if (live) setGot({ of: result, h: { head: r.head, best: r.best ?? null } }); }).catch(() => { if (live) setGot({ of: result, h: NO_HEAD }); });
     return () => { live = false; };
   }, [result]);
-  return got.of === result ? got.head : null;
+  return got.of === result ? got.h : NO_HEAD;
 }
 
 export default function BestRun() {
@@ -63,9 +65,10 @@ export default function BestRun() {
   const result = useStudyPanel((s) => s.result);
   const study = useStudyPanel((s) => s.study);
   const tried = useStudyPanel((s) => s.loopProgress?.tried);
-  const head = useHead();
+  const { head, best: starred } = useHead();
   if (!result?.rows.length || !study?.history?.length) return null;
-  const best = result.rows.find((r) => r.feasible);
+  const first = result.rows.find((r) => r.feasible);
+  const best = first && starred ? { values: starred } : first;
   const holding = result.counts.feasible, of = result.counts.values;
   if (!head) return null;
   // MS-1: combinations that have no value (made before an input existed, an output not written) are not "close": the reason
@@ -78,7 +81,9 @@ export default function BestRun() {
       {f && <p className="hint sw-best-why">{f.before ? t("cpBefore", { c: f.before }) : t("cpNoValue", { c: f.no_value! })}</p>}
     </div>
   );
-  const round = tried?.find((x) => Object.entries(best.values).every(([k, v]) => same(x.values[k], v)))?.round;
+  // the round of the one the head is about: the chosen one, when it is that
+  const about = head.mark === "chosen" ? (study as { chosen?: { set?: Record<string, number | string> } }).chosen?.set ?? best.values : best.values;
+  const round = tried?.find((x) => Object.entries(about).every(([k, v]) => same(x.values[k], v)))?.round;
   const open = head.mark === "none" || head.tone === "warn";
   return (
     <div className={`card sw-best-run${open ? " short" : ""}`} data-testid="sw-best-run" data-holds={holding} data-state={head.state}>

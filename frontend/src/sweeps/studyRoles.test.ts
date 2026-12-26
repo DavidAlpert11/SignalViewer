@@ -101,9 +101,9 @@ describe("the Goal step writes the study (C3)", () => {
       outputAgg: "median", exclude: [3],
     });
     const w = goalToStudy(q);
-    expect(w.patch.constraints).toEqual(["err < 3", "(motor / 100) < 0.9"]);
-    expect(w.written).toEqual([0, 2]);
-    expect(w.tableOnly).toEqual(["atLeast", "name", "exclude"]);
+    expect(w.patch.constraints).toEqual(["err < 3", "(motor / 100) < 0.9", 'col("worst err") < 1']);
+    expect(w.written).toEqual([0, 2, 3]);
+    expect(w.tableOnly).toEqual(["atLeast", "exclude"]);
     const back = studyToGoal({ ...w.patch, constraints: ["err < 2", ...w.patch.constraints!.slice(1)] }, q).question;
     expect(back.conditions.find((c) => c.mode === "atLeast")?.k).toBe(2);     // the table's own kept
     expect(back.conditions[0]).toEqual({ column: "err", op: "<", value: 2, mode: "all" });
@@ -124,6 +124,21 @@ describe("the Goal step writes the study (C3)", () => {
     expect(r.question.conditions).toEqual([{ column: "x", op: "<", value: 3, mode: "all" }]);
     expect(r.unread).toEqual(["(y < 1 or z > 2)"]);
     expect(goalToStudy(r.question).patch.objective).toEqual({ expr: "a + 2 * b", sense: "max" });
+  });
+});
+
+describe("a second goal taken back (U3)", () => {
+  it("the study's one goal is the table's one goal - a second is kept only where the study has no words for it", () => {
+    const two = upgradeQuestion({ ...emptyQuestion(), goals: [{ name: "1", combine: "and", conditions: [], optimize: [{ column: "energy", direction: "min", weight: 1 }, { column: "settling", direction: "min", weight: 1 }] }] });
+    const one = { objective: { expr: "energy", sense: "min" as const }, constraints: [], aggregate: "worst" as const, drop: {} };
+    expect(studyToGoal(one, two).question.objectives).toEqual([]);
+    expect(studyToGoal(one, two).question.goal).toEqual({ column: "energy", direction: "min" });
+    // a column of any name can be written now (colRef.ts); what the study still has no words for is a per-set column
+    const spread = { name: "spread", kind: "set" as const, op: "max" as const, column: "settling" };
+    const own = upgradeQuestion({ ...emptyQuestion(), derived: [spread], goals: [{ name: "1", combine: "and", conditions: [], optimize: [{ column: "energy", direction: "min", weight: 1 }, { column: "spread", direction: "min", weight: 1 }] }] });
+    expect(studyToGoal(one, own).question.objectives.map((o) => o.column)).toEqual(["energy", "spread"]);
+    const spaced = upgradeQuestion({ ...emptyQuestion(), goals: [{ name: "1", combine: "and", conditions: [], optimize: [{ column: "energy", direction: "min", weight: 1 }, { column: "settling time", direction: "min", weight: 1 }] }] });
+    expect(studyToGoal(one, spaced).question.objectives).toEqual([]);
   });
 });
 

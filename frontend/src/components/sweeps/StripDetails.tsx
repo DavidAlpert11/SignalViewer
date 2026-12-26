@@ -12,9 +12,10 @@ import { goFlow } from "../../sweeps/goFlow";
 import { chooseUnmatched, editStudy, followWholeTables, isUnsaved, refreshLoop, rerunRound, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { lookAt } from "../../sweeps/looking";
+import { keptSaid } from "../../sweeps/mergeRound";
 import { notify, notifyError } from "../../sweeps/notify";
-import { noStar, partOf, scenarioText } from "../../sweeps/coverage";
-import { bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, howText, iso, matchText, stem } from "../../sweeps/stripText";
+import { goalsText, noStar, partOf, scenarioText } from "../../sweeps/coverage";
+import { goalChange, bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, howText, iso, matchText, stem, noResultSaid } from "../../sweeps/stripText";
 import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "../../sweeps/stripApi";
 import { said } from "../../sweeps/conclusion";
 import ConvergenceChart from "./ConvergenceChart";
@@ -49,25 +50,25 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
   const limits = study.question.conditions.length > 0, part = (c: Chip) => partOf(study)?.by_table?.find((x) => x.table === c.table);
   const bestText = (c: Chip) => {
     if (noneNew(t, c)) return <span className="hint">{noneNew(t, c)}</span>;
-    const b = part(c)?.best;
-    if (b && b.goal !== null) return <>{bestNumber({ values: {}, goal: b.goal })} <span className="hint">{b.at ? iso(scenarioText(b.at)) : ""}</span></>;
+    const own = part(c)?.each;                       // (in each scenario by itself: one best over them would set a calm wind beside a strong one)
+    if (own) return <>{own.filter((x) => x.best).map((x) => <div key={scenarioText(x.at)} style={{ whiteSpace: "nowrap" }}><span className="hint">{iso(scenarioText(x.at))}</span> {x.star && <span className="fr-star ok">★</span>}<bdi dir="ltr">{goalsText(x.best)}</bdi></div>)}{!own.some((x) => x.best) && "–"}</>;
     return <>{c.part ? "–" : bestNumber(c.best)}{bestOfNew(t, c) && <span className="hint"> {bestOfNew(t, c)}</span>}</>;
   };
   const act = (f: () => Promise<unknown>) => () => { void f().catch(notifyError); };
   // looking is Data's: a line per run there (what is not counted is no combination of the answer)
   const look = (show: Show) => { lookAt(study.tableId, show); useSweeps.getState().setView({ mode: "runs" }); if (place === "results") goFlow("data"); };
-  const merge = (k: number) => act(async () => { const r = await studyApi.merge(path, k); await studyApi.status(path, true, k); await followWholeTables(); await refreshLoop(); notify(t("tpDtMerged", { k, back: r.back, sent: r.sent })); });
+  const merge = (k: number) => act(async () => { const r = await studyApi.merge(path, k); await studyApi.status(path, true, k); await followWholeTables(); await refreshLoop(); notify(t("tpDtMerged", { k, back: r.back, sent: r.sent }) + keptSaid(t, r)); });
   const again = (k: number) => act(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; notify(t("tpDtRerunSent", { k, n: await rerunRound(k) })); });
   const readLog = (k: number) => act(async () => {
     const st = await studyApi.status(path, false, k), bad = st.runs.find((x) => x.state === "failed" || x.state === "missing") ?? st.runs[0];
     if (bad) setLog({ k, text: `${bad.run_id}\n${(await studyApi.runLog(path, bad.run_id, k)).text}` });
   });
   const changed = (c: Chip) => joined([c.changed?.added && t("tpDtAdded", { list: iso(c.changed.added.join(", ")) }), c.changed?.removed && t("tpDtRemoved", { list: iso(c.changed.removed.join(", ")) }),
-    c.changed?.goal && t("tpDtGoal", { was: iso(c.changed.goal.was), now: iso(c.changed.goal.now) })].filter(Boolean), "; ");
+    c.changed?.goal && goalChange(t, c.changed.goal.was, c.changed.goal.now)].filter(Boolean), "; ");
   return (
     <div className="tp-panel tp-details" data-place={place}>
       {top}
-      {!!s.checked?.said.length && <p className="hint tp-checked">{t("rvCheckedRows", { list: s.checked.said.map((x) => said(t, x)).join(", ") })}</p>}
+      {!!s.checked?.said.length && <p className="hint tp-checked">{t("rvCheckedRows", { list: joined(s.checked.said.map((x) => said(t, x)), ", ") })}</p>}
       {all.length > 6 && s.kind === "tables" && <input className="tp-search" type="search" value={find} placeholder={t("tpSearch")} aria-label={t("tpSearch")} onChange={(e) => setFind(e.target.value)} />}
       {all.length > 0 && !rows.length && !parts.length && <span className="hint">{t("tpNoSuch")}</span>}
       {rounds.length > 0 && <div className="tp-scroll"><table className="sw-table tp-rounds">
@@ -76,7 +77,7 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
         <tbody>{rounds.map((c) => { const k = c.round!, bad = (c.failed ?? 0) + (c.not_run ?? 0); return (
           <tr key={k} data-round={k} className={c.counted ? "" : "tp-dim"}>
             <td>{box(c)}</td><td className="num">{k}{c.star && !noStar(study) && " ★"}</td><td><bdi dir="ltr">{(c.when ?? "").replace("T", " ").slice(0, 16)}</bdi></td><td>{c.how === undefined ? "" : howText(t, c.how)}</td>
-            <td className="num">{n(c.runs)}</td><td className="num">{n(c.back)}</td><td className={`num${bad ? " sw-error" : ""}`}>{n(bad)}</td><td className="num">{bestNumber(c.best)}</td><td>{changed(c)}{c.why_not && <span className="hint">{said(t, c.why_not.said)}</span>}</td>
+            <td className="num">{c.written ? <span className="hint">{t("nrOnlyWritten", { n: n(c.written) })}</span> : n(c.runs)}</td><td className="num">{n(c.back)}</td><td className={`num${c.failed ? " sw-error" : ""}`}>{noResultSaid(t, c)}</td><td className="num">{bestNumber(c.best)}</td><td>{changed(c)}{c.why_not && <span className="hint">{said(t, c.why_not.said)}</span>}</td>
             <td className="tp-acts"><button className="linklike" onClick={() => look({ round: k })}>{t("tpDtShow")}</button>
               {own && <><button className="linklike" title={t("tpDtMergeTip")} onClick={merge(k)}>{t("tpDtMerge")}</button>
                 {bad > 0 && <><button className="linklike" onClick={again(k)}>{t("tpDtRerun")}</button><button className="linklike" onClick={readLog(k)}>{t("tpDtLog")}</button></>}

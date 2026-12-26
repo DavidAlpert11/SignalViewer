@@ -25,7 +25,7 @@ class BossReq(ConclusionReq):
 
 
 def _page(req: BossReq) -> boss_page.Page:
-    from svcore.sweep.boss_page import stem
+    from svcore.sweep.naming import stem
     try:
         when = datetime.datetime.fromisoformat(req.when) if req.when else None
     except ValueError:

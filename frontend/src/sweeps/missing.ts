@@ -9,6 +9,7 @@ import { useSweeps, wireQuestion, type Study } from "./state";
 import { askClean } from "./askClean";
 import { onStudy } from "./keptStudies";
 import { isUnsaved, loopAction, useStudyPanel } from "./studyStore";
+import { columnsOf } from "./heldSets";
 import { notify, notifyError } from "./notify";
 
 /** The sets (indices) that miss a scenario combination of the table. */
@@ -31,6 +32,9 @@ export const runsFromApp = (): boolean => {
   return onStudy(useSweeps.getState()) && !p.demo && !!p.study?.launcher?.submit?.length;
 };
 
+/** What its button says it does: runs them - or, of a table with no program, writes the list of them. */
+export const missingWords = (t: TFn): string => t(runsFromApp() ? "scRunMissing" : "scListMissing");
+
 /** failed: the runs that crashed, again (a study's only) - else the scenarios never sent.
  *  one: a single set - its index and its exact parameter values (the set's detail has them from the server); none:
  *  every set that misses a combination. */
@@ -50,10 +54,10 @@ export async function runMissing(study: Study, t: TFn, saveFirst: () => Promise<
     } catch (e) { notifyError(e); }
     return;
   }
-  const p = await pickPath({ mode: "save", title: t("scRunMissing"), exts: [".csv"], defaultName: "missing_scenarios.csv" });
+  const p = await pickPath({ mode: "save", title: t("scListMissing"), exts: [".csv"], defaultName: "missing_scenarios.csv" });
   if (!p) return;
   try {
-    const r = await sweepApi.exportRerun(study.tableId, wireQuestion(study), which, true, p, []);
+    const r = await sweepApi.exportRerun(study.tableId, wireQuestion(study), which, columnsOf(study.answer, which), true, p, []);
     useSweeps.getState().journal("export", { path: r.path, n: r.rows });
     notify(t("swExported", { n: r.rows, path: r.path }));
   } catch (e) { notifyError(e); }

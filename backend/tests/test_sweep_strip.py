@@ -53,11 +53,11 @@ def table_of(s):
 
 
 def adds_up(on):
-    assert on["back"] + sum(t["rows"] for t in on.get("tables", [])) == on["runs"] + sum(c["n"] for c in on["cut"])
+    assert on["back"] + sum(t["rows"] for t in on.get("tables", [])) == on["runs"] + sum(c["n"] for c in on["cut"] if c["code"] != "again")
     assert on["sent"] == on["back"] + on["failed"] + on["not_run"] + on["unmatched"] + on["waiting"]
     for r in on["per_round"]:
         assert r["sent"] == sum(r[k] for k in ("back", "failed", "not_run", "unmatched", "waiting"))
-    assert on["sent"] == sum(r["sent"] for r in on["per_round"] if r["counted"])
+    assert on["sent"] <= sum(r["sent"] for r in on["per_round"] if r["counted"])          # (a run sent again is one)
 
 
 def test_a_chip_per_round_and_a_sentence_that_adds_up(tmp_path):
@@ -377,3 +377,62 @@ def test_a_joined_table_with_no_new_row_says_whether_the_rounds_ran_them_all(tmp
     s = made(tmp_path, **ready(tmp_path, {"az": az, "miss": [9.0, 1.0]}))
     c = next(c for c in post("/api/sweep/strip", id=table_of(s), question={**Q, "rowFilter": "az < 90"})["chips"] if c.get("table"))
     assert c["new"] == 0 and c["all_ran"] is ran, c
+
+
+# ------------------------------------------------------------------ a table that is only compared: random pairs, recomputed here from the files' rows
+
+def _worst_by(rows, keys, winds, limits):
+    """{combination: its worst miss} of those run whole at these winds and within every limit there is a column for - a script of its own."""
+    by = {}
+    for r in rows:
+        by.setdefault(tuple(r[k] for k in keys), []).append(r)
+    out = {}
+    for k, rs in by.items():
+        rs = [r for r in rs if winds is None or r["wind"] in winds]
+        if not rs or winds is not None and {r["wind"] for r in rs} != set(winds) or any(r["miss"] is None for r in rs):
+            continue
+        if all(not (c in r and r[c] is not None and r[c] > top) for r in rs for c, top in limits.items()):
+            out[k] = max(r["miss"] for r in rs)
+    return out
+
+
+@pytest.mark.parametrize("seed", range(24))
+def test_every_best_of_a_comparison_is_the_best_of_its_own_rows(tmp_path, seed):
+    """A checker's study: an older table with a Kd and no mode, *Only compare* - "its best 0.3, the study's 1.35": its file had 0.1, the study's chip 0.95. Each was
+    the worst over the input the other did not have."""
+    import itertools
+    import random
+    g = random.Random(seed)
+    winds, mode, kd = seed % 3 == 0, g.random() < .7, g.random() < .7
+    ws = [0, 5] if winds else [0]
+    ours = [{"az": a, "mode": m, "wind": w, "miss": None if g.random() < .08 else round(g.uniform(1, 30), 2)}
+            for a, m, w in itertools.product((20, 40, 60), ("soft", "hard") if mode else ("soft",), ws)]
+    has = g.choice([[0, 5], [0], [0, 9]]) if winds else [0]
+    its = [{"az": a, "Kd": k, "wind": w, "miss": None if g.random() < .08 else round(g.uniform(1, 30), 2)} for a, k, w in itertools.product((20, 40, 80), (.1, .2, .4) if kd else (.1,), has)]
+    top = g.choice([100, 24])
+    rows = [(1, r["az"], r["wind"], r["miss"], "done" if r["miss"] is not None else "failed") for r in ours]
+    more = ready(tmp_path, {"az": [r["az"] for r in its], **({"Kd": [r["Kd"] for r in its]} if kd else {}), **({"wind": [r["wind"] for r in its]} if winds else {}), "miss": [r["miss"] for r in its]})
+    more["ready_tables"][0]["as"] = "compare"
+    s = study(tmp_path, rows, winds=winds, limits=(f"miss <= {top}",), columns={"mode": [r["mode"] for r in ours]} if mode else None, **more,
+              **({"shared": [{"name": "az"}, {"name": "mode"}]} if mode else {}))
+    roles = {**{k: v for k, v in ROLES.items() if winds or k != "wind"}, **({"mode": "param"} if mode else {})}
+    q = {"roles": roles, "goal": {"column": "miss", "direction": "min"}, "conditions": [{"column": "miss", "op": "<=", "value": top, "mode": "all"}]}
+    r = post("/api/sweep/strip", id=opened(os.path.join(s.folder, "next", "collected_T1.csv")), question=q)
+    c = next(x for x in r["chips"] if x.get("table") == "mine")
+    both = [w for w in ws if w in has]
+
+    def least(rows_, keys, at):
+        got = _worst_by(rows_, keys, at if winds else None, {"miss": top})
+        return min(got.values()) if got else None
+    mine, theirs = ["az", *(["Kd"] if kd else [])], ["az", *(["mode"] if mode else [])]
+    goal = lambda x: None if x is None else x["goal"]              # noqa: E731
+    assert goal(c["best"]) == least(its, mine, both), (seed, c["best"])
+    assert goal(c["beside"]["best"]) == least(ours, theirs, both), (seed, c["beside"])
+    for x in c["beside"].get("each") or []:
+        w = [x["at"]["wind"]]
+        assert goal(x["best"]) == least(its, mine, w) and goal(x["study"]) == least(ours, theirs, w), (seed, x)
+    if c["best"] and kd:
+        assert "Kd" in c["best"]["values"]
+    # ... and the round's own chip, where both ran the same scenarios
+    if set(ws) == set(has):
+        assert goal(r["chips"][-1]["best"]) == goal(c["beside"]["best"]), r["chips"][-1]

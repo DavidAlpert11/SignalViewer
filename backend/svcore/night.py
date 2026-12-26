@@ -20,7 +20,7 @@ import statistics
 import subprocess
 import threading
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Set
 
 from svcore import study_lock
 
@@ -203,6 +203,14 @@ def disk_full(folder: str) -> str:
 
 # ------------------------------------------------------------------ U6: a bad start
 
+_NUMBER = re.compile(r"[-+]?(?:[0-9]+(?:[.][0-9]*)?|[.][0-9]+)(?:[eE][-+]?[0-9]+)?|\b(?:nan|inf)\b", re.I)
+
+
+def alike(said: str) -> str:
+    """A message with its numbers taken out, whole ones and 1.5 and 2e-3 alike: two failures that differ in no more than those are one failure."""
+    return _NUMBER.sub("#", said)[:200]
+
+
 class Watch:
     """The round being sent, run by run: five first failures alike pause it, a full disk stops it. Not when the program has
     worked in this study and the failures are all at one value that never did (Kd = 18): that is the value, not the night - the
@@ -215,6 +223,7 @@ class Watch:
         self.failed: List[str] = []
         self.good = 0
         self.alike: List[str] = []
+        self.words: Set[str] = set()
         self.first = True                               # until something good, a different failure, or "go on anyway"
         self.paused: Optional[Dict[str, Any]] = None
         self.halted = ""
@@ -239,12 +248,14 @@ class Watch:
                 self.stop.set()
                 return L.STOPPED
             if self.first:
-                why = f"{code}|{re.sub(r'[0-9]+', '#', said)}"
+                why = f"{code}|{alike(said)}"
+                self.words = {said} if not self.alike or self.alike[-1] != why else {*self.words, said}
                 self.alike = [*self.alike, why] if not self.alike or self.alike[-1] == why else [why]
                 self.first = len(set(self.alike)) == 1
                 self.failed = [*self.failed, key] if len(self.alike) > 1 else [key]
                 if len(self.alike) >= SAME_FAILURES and self.paused is None and not self._one_value():
-                    self.paused = {"why": "same_failure", "runs": len(self.alike), "said": said, "exit": code, "at": time.time()}
+                    self.paused = {"why": "same_failure", "runs": len(self.alike), "said": said, "exit": code, "at": time.time(),
+                                   "differ": len(self.words) > 1}         # (told: alike but for the numbers in the message)
                     write(self.rdir, paused=self.paused)
         return code
 
@@ -347,12 +358,12 @@ def _took(rec_times: Dict[str, Any], codes: Dict[str, Any]) -> List[float]:
 
 
 def now_of(s: Any) -> Optional[Dict[str, Any]]:
-    """The last round while it runs: {round, sent, done, failed, running, waiting, known, paused, slow, estimate}. known False:
+    """The round that runs - the last one, or an earlier one whose failed runs are sent again: {round, sent, done, failed, running, waiting, known, paused, slow, estimate}. known False:
     a farm's or a wrapper's runs - what runs and what waits is not seen from here."""
     from svcore import launcher as L
     if not s.history:
         return None
-    r = s.history[-1]
+    r = L.running_round(s) or s.history[-1]
     rdir = L.round_dir(s, r)
     st = L.status(s, r.round, collect=False, save=False)
     j = read(rdir)

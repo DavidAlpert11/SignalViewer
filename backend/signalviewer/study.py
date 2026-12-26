@@ -509,7 +509,9 @@ def cmd_demo(a: argparse.Namespace) -> int:
     from svcore import demo
     from svcore.launcher import LauncherError
     try:
-        s = demo.prepare(a.study, reset=True)
+        s, kept = demo.reset(a.study)
+        if kept:
+            print(f"The runs of before are kept in {kept}.", flush=True)
         ref = demo.reference(s)
         print(f"The full grid: {ref['values_count']:,} values x their runs = {ref['runs']:,} runs; its optimum "
               f"{ref['score']:.4f} at {_fmt_values(ref['values'])} ({ref['seconds']:.2f} s in-process)", flush=True)
@@ -566,7 +568,7 @@ def cmd_example(a: argparse.Namespace) -> int:
     if a.name not in study_cases.CASES:
         return _err(f"No example '{a.name}'. The examples: {', '.join(study_cases.CASES)}.")
     if not a.out:
-        return _err("Give the folder to write the example to: --out <folder> (it is emptied first).")
+        return _err("Give the folder to write the example to: --out <folder> (what is in it is moved aside).")
     try:
         r = study_cases.make(a.name, os.path.join(_examples_dir(), "run_envelope"), a.out)
     except OSError as e:
@@ -666,6 +668,8 @@ def cmd_merge(a: argparse.Namespace) -> int:
             print("Partial: the round has not ended - merged on what is there now; its own merge runs when it ends.")
         elif rep.get("ended"):
             print(f"The round ended: {END_WORDS.get(rep['ended']['reason'], rep['ended']['reason'])}.")
+        if rep.get("kept"):
+            print(f"Read before, their files have moved aside since: {rep['kept']['n']}" + (f" (kept in {rep['kept']['where']})" if rep["kept"]["where"] else "") + ".")
         if rep.get("no_result_count"):
             more = rep["no_result_count"] - len(rep["no_result"])
             print(f"Runs without a result ({rep['no_result_count']}): " + ", ".join(rep["no_result"]) + (f" and {more} more" if more > 0 else ""))
@@ -755,7 +759,7 @@ def add_commands(sub, prefix: str = "") -> None:
     p.add_argument("--preview", type=int, default=10, help="sets to print of what would be taken (default 10)")
     p = add("example")
     p.add_argument("name", nargs="?", help="the example's name (without one: list them)")
-    p.add_argument("--out", help="the folder to write it to (emptied first)")
+    p.add_argument("--out", help="the folder to write it to (what is in it is moved aside, to <folder>_old_<date>)")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     from .study_agents import add_agent_commands       # SX10: set / show
     add_agent_commands(sub, prefix, COMMANDS)

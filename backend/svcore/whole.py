@@ -10,11 +10,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
+import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
 from svcore import launcher as L
+from svcore import night
 from svcore import study as studies
 
 KEY = "complete"
@@ -89,6 +92,19 @@ def todo(s: studies.Study, all_: bool = False) -> List[Dict[str, Any]]:
     return [x["values"] for x in rows[:None if all_ else w["next"]]]
 
 
+def short_said(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """Every combination was run, but some not in every scenario: how many, and where they were not (10: "Nothing is left to run", with 6 never sent at
+    wind 8). None: nothing is missing."""
+    from svcore import sweeps_common
+    from svcore.sweep.conclude import said as sentence
+    from svcore.sweep.headline import _at
+    try:
+        w = next((x for x in sweeps_common.rank(s)["warnings"] if x["code"] == "never_sent"), None) if s.history else None
+    except sweeps_common.StudyError:
+        return None
+    return None if w is None else sentence("tried_short", k=w["combinations"], at=_at(w["values"]))
+
+
 def is_on(s: studies.Study) -> bool:
     """Ticked as usual; unticked for the round after this one (`next.complete`)."""
     v = s.next.extra.get(KEY)
@@ -146,7 +162,7 @@ def _reason(x: Dict[str, Any]) -> str:
 def _alike(x: Dict[str, Any]) -> str:
     """Two failures are one reason when they say the same but for the numbers in it."""
     why = x.get("why") or {}
-    return f"{why.get('code')}|{re.sub(r'[-+]?[0-9]+(?:[.][0-9]+)?', '#', _reason(x))[:200]}"
+    return f"{why.get('code')}|{night.alike(_reason(x))}"
 
 
 def _stamp(s: studies.Study) -> Dict[str, Any]:
@@ -165,6 +181,20 @@ def remember(s: studies.Study, r: studies.Round, st: Dict[str, Any], to: Optiona
         said = by.get(studies.same_run(p))
         if said is not None:
             p.extra["failed_before"] = {"why": said, **stamp}
+
+
+def lost_runs(s: studies.Study, rounds: Sequence[int]) -> List[Tuple[str, Dict[str, Any]]]:
+    """(table, the run's values) of every run of these rounds that has no result, nor had in another round - each combination once: what
+    *Run the N again* and *Run the N that are missing* send, and the N they say."""
+    from svcore import scenarios
+    mine = {studies.same_run(p) for r in s.history if r.round in rounds for p in r.proposals}
+    return [(t, v) for t, v in scenarios.failed_runs(s) if studies.same_run(studies.Proposal(table=t, values=v)) in mine]
+
+
+def offered_again(s: studies.Study, r: studies.Round, twice: Sequence[studies.Proposal]) -> List[Tuple[str, Dict[str, Any]]]:
+    """`lost_runs` of one round less those that failed twice for the same reason."""
+    out = {studies.same_run(p) for p in twice}
+    return [(t, v) for t, v in lost_runs(s, [r.round]) if studies.same_run(studies.Proposal(table=t, values=v)) not in out]
 
 
 def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Optional[int] = None) -> Optional[Dict[str, Any]]:
@@ -189,7 +219,7 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
         return None
     of = {p.run_id: p for p in r.proposals}
     bad = [x for x in st["runs"] if x["state"] in ("failed", "missing") and x["live"] not in ("far", "unmatched")
-           and (x.get("why") or {}).get("code") != "stopped" and x["run_id"] in of
+           and (x.get("why") or {}).get("code") not in ("stopped", "not_started") and x["run_id"] in of
            and of[x["run_id"]].state != "done"]          # (its rows are in the table; only its files are gone)
     if not bad:
         return None
@@ -212,6 +242,17 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
     out: Dict[str, Any] = {"round": r.round, "n": len(bad), "sent": len(r.proposals), "reason": reason,
                            "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
                            "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason) and _elsewhere(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
+    # no file of theirs was found: where it was looked for, and where the program did write (it is never said to have written none while they are there)
+    out["looked"] = out["elsewhere"] = None
+    if (groups[0][0].get("why") or {}).get("code") == "no_file":
+        at_ = L.read_dir(s, lost[0].table, r.round)
+        out["looked"] = L._rel(s, at_)
+        got = L.written_elsewhere(s, float(L._read_record(L.round_dir(s, r)).get("started") or time.time()))
+        out["elsewhere"] = got if got and os.path.normpath(os.path.join(s.folder, got["folder"])) != os.path.normpath(at_) else None
+    try:
+        out["offer"] = len(offered_again(s, r, [of[x["run_id"]] for x in again]))
+    except (ValueError, OSError):                             # (nothing came back at all: there is no table yet)
+        pass
     if tied is not None:                                      # (nothing in them is left to chance: said before they are offered again)
         from svcore.sweep.conclude import said as sentence
         out["again"] = sentence("fail_again", column=tied["column"], among=tied["values"])

@@ -2,14 +2,13 @@
    or not, the one picture with the lines that switch it, the choice and its reason. Everything else is one press away: all the
    combinations under the picture's place, the rest in *More*. The conclusion is the server's (sweeps/conclusion.ts). */
 import { useMemo, useState } from "react";
-import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
 import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
-import { heldOf, partOf, TOLD } from "../../sweeps/coverage";
+import { TOLD } from "../../sweeps/coverage";
 import { closerWay, leftWords } from "../../sweeps/around";
-import { lacking, runMissing } from "../../sweeps/missing";
+import { lacking, missingWords, runMissing } from "../../sweeps/missing";
 import { goFlow } from "../../sweeps/goFlow";
 import { openPart } from "../../sweeps/columnsPage";
 import { askClean } from "../../sweeps/askClean";
@@ -21,19 +20,20 @@ import { recordRuns } from "../../sweeps/record";
 import { useRunsOnScreen } from "../../sweeps/runsOnScreen";
 import { labelOf } from "../../sweeps/scales";
 import { setScreen, useScreen } from "../../sweeps/screen";
-import { showPareto } from "../../sweeps/showPareto";
+import { resultsTools } from "../../sweeps/resultsMore";
 import { rerunCount } from "../../sweeps/split";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { chipName } from "../../sweeps/stripText";
 import { canTick, countThese, goOnWithout, uncountedOf, useStrip } from "../../sweeps/strip";
 import type { NeverSent } from "../../sweeps/studyTypes";
-import { chooseUnmatched, isUnsaved, loopAction, rerunRound, useStudyPanel } from "../../sweeps/studyStore";
+import { chooseUnmatched, isUnsaved, loopAction, runLost, useStudyPanel } from "../../sweeps/studyStore";
 import AcrossView from "./AcrossView";
 import AnswerFrame from "./AnswerFrame";
 import AskLines from "./AskLines";
 import { headOf } from "./resultsHead";
 import SmallTable from "./SmallTable";
 import { tablesTable, whoTable } from "../../sweeps/smallTable";
+import { ReadAsLine, ReadAsks } from "./FileRead";
 import BossPage from "./BossPage";
 import { pageKey } from "../../sweeps/bossPage";
 import { CheckedBody, CheckedLine } from "./Checked";
@@ -84,7 +84,9 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const record = (set: SetValues) => go(() => recordRuns(t, study, [set], "worst", () => saveStudyDialog(t)));
   const lost = (strip.s?.warnings.find((w) => w.code === "runs_missing"));
   const lostN = lost ? (lost.sent ?? 0) - (lost.back ?? 0) : 0;
-  const runAgain = go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; for (const k of lost?.rounds ?? []) await rerunRound(k); goFlow("next"); });
+  // (as many as are sent: each combination once, whatever rounds it failed in)
+  const sendN = lost?.again ?? lostN;
+  const runAgain = go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; await runLost(lost?.rounds ?? []); goFlow("next"); });
   const again = go(async () => {
     if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveStudyDialog(t))) return;
     const clean = await askClean(t, true);
@@ -112,11 +114,11 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const leftBtn = rest && act("left", () => runLeft(), leftWords(t, lang, rest));
   const never = a.warnings?.find((w): w is typeof w & NeverSent => w.code === "never_sent"), nomatch = strip.s?.warnings.find((w) => w.code === "round_not_matched")?.round ?? lost?.rounds?.[0];
   const matched = (how: "by_number" | "left_out") => go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; if (nomatch) await chooseUnmatched(nomatch, how); });
-  const goOn = lost && strip.s && canTick(study, strip.s) && act("go_on", () => goOnWithout(lost), t("tpGoOn"), { className: "tp-go-on" });
-  const lostBtn = runs && lostN > 0 && act("run_again", runAgain, lostN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(lostN, lang) }), { id: "run-lost", title: failed?.again ? said(t, failed.again) : undefined });
+  const goOn = lost && !!strip.s?.computed_on.back && strip.s && canTick(study, strip.s) && act("go_on", () => goOnWithout(lost), t("tpGoOn"), { className: "tp-go-on" });
+  const lostBtn = runs && sendN > 0 && act("run_again", runAgain, sendN === 1 ? t("rvRunMissing1") : t("rvRunMissing", { n: fmtInt(sendN, lang) }), { id: "run-lost", title: failed?.again ? said(t, failed.again) : undefined });
   // the scenarios that are missing: those that decide the best first; a table alone gets the list of its runs
   const completes = runs && (never?.next ?? 0) > 0 ? act("complete", complete, t("rvCompleteN", { n: fmtInt(never!.next, lang) }))
-    : lacking(a.counts) > 0 && act("complete", () => { void runMissing(study, t, () => saveStudyDialog(t)); }, t("scRunMissing"), { title: t("scRunMissingHint") });
+    : lacking(a.counts) > 0 && act("complete", () => { void runMissing(study, t, () => saveStudyDialog(t)); }, missingWords(t), { title: t("scRunMissingHint") });
   const values = act("scenarios", () => { goFlow("columns"); openPart("scenarios"); }, t("rhScenarios"));
   const limit = act("limit", () => goFlow("columns"), t("rvChangeLimit"));
   const gone = chosen && !chosen.now ? uncountedOf(strip.s, chosen.out) : [];
@@ -137,29 +139,15 @@ export default function ResultsCenter({ study }: { study: Study }) {
     <ExportBest study={study} c={c} onBoss={() => setBoss(true)} />
   </>;
 
-  const fails = q.conditions.length ? (a.counts.judged ?? a.counts.sets) - heldOf(study) : 0;
   // ★ only while the headline has one: with runs missing it is the best so far
   const star = ["missing", "unmatched", "incomplete", "never_sent", "so_far"].includes(state ?? "") ? t("rvTheSoFar") : "★";
-  const to = (p: typeof panel) => () => { if (whole) st.setView({ center: "lines" }); setScreen(study.tableId, { panel: p }); };
-  const split = !!q.split && study.columns.some((x) => x.name === q.split && x.role === "hold");
-  const systems = useStudyPanel.getState().study?.tables.length ?? 0, common = onStudy(useSweeps.getState()) && !useStudyPanel.getState().demo;
-  const more = (): MoreGroup[] => [
-    { items: [
-      runs ? { label: t("sfPlanRound", { n: fmtInt((useStudyPanel.getState().study?.history?.length ?? 0) + 1, lang) }), cmd: "sw-plan", run: () => goFlow("next") }
-        : null,
+  const split = !!q.split && study.columns.some((x) => x.name === q.split && x.role === "hold"), further = () => resultsTools(t, study);
+  const more = (): MoreGroup[] => { const { front } = further(); const of = (...ids: string[]) => front.filter((x) => ids.includes(x.id)).map((x) => x.item); return [
+    { items: [...of("choices", "why"), bestRow >= 0 && { label: t("rvOpenBest", { b: star }), run: () => open(bestRow) }, ...of("goals")] },
+    { title: t("rvFurther"), items: [...front.filter((x) => !x.first).map((x) => x.item),
       bestRow >= 0 && { label: t("rvShowBest", { b: star }), run: () => showInData(study, bestRow) },
-      bestRow >= 0 && { label: t("rvOpenBest", { b: star }), run: () => open(bestRow) }] },
-    { title: t("rvFurther"), items: [
-      fails > 0 && !partOf(study) && { label: t("rvWhyOthers", { n: fmtInt(fails, lang) }), run: to("why") },
-      q.goals.length > 1 && { label: t("rvGoals"), run: to("goals") },
-      q.objectives.length > 1 && { label: t("rvTradeOff"), run: () => showPareto(study) },
-      split ? { label: t("rvSplit", { c: q.split! }), run: to("split") } : null,
-      !!q.options && { label: t("rvChoices"), run: to("choices") },
-      { label: t("rvCharts"), run: () => st.setView({ center: "charts" }) },
-      { label: t("rvDecide"), run: () => st.setView({ center: "across" }) },
-      common && systems > 1 && { label: t("rvTogether"), run: () => useSweeps.setState({ part: "together" }) },
-      { label: t("rvJournal"), run: to("journal") }] },
-  ];
+      runs && { label: t("sfPlanRound", { n: fmtInt((useStudyPanel.getState().study?.history?.length ?? 0) + 1, lang) }), cmd: "sw-plan", run: () => goFlow("next") }] },
+  ]; };
 
   const lacks = state === "missing" || state === "incomplete";
   const why = lacks && lost && !whyOpen && <button className="linklike tp-why" onClick={() => setWhy(true)}>{t("tpWhyBtn")}</button>;
@@ -169,7 +157,8 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const [one, two] = head.lines, worth = [...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (
     <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
-      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
+      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
+      <ReadAsks study={study} />
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
         {whole ? <section className="rv-whole"><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>
           {center === "charts" ? <><LinePer study={study} points /><Desk study={study} /></> : <AcrossView study={study} />}</section>
@@ -179,17 +168,17 @@ export default function ResultsCenter({ study }: { study: Study }) {
                 : panel === "recordings" ? <RecordingsList study={study} /> : panel === "record" ? <RecordSetup study={study} />
                 : panel === "why" ? <WhyPanel study={study} /> : panel === "goals" ? <GoalsPanel study={study} /> : panel === "choices" ? <ChoicesPanel study={study} />
                 : panel === "split" ? <SplitPanel study={study} /> : panel === "journal" ? <JournalPanel study={study} />
-                : state === "by_scenario" ? <ScenarioPicture study={study} onPick={open} chosen={chosen?.now?.set} title={c?.head ? c.head.picture_title : undefined} table={c && tablesTable(t, c, c.by_table?.values.map((v) => partOf(study)?.each.find((x) => JSON.stringify(Object.values(x.at)) === JSON.stringify(Object.values(v)))?.best?.goal))} />
+                : state === "by_scenario" ? <ScenarioPicture study={study} onPick={open} chosen={chosen?.now?.set} title={c?.head ? c.head.picture_title : undefined} table={c && tablesTable(t, c)} />
                 : <section className="fr-card fr-fig" data-testid="sw-picture" data-line={line}>
                   {shown ? <><div className="fr-figbar"><h2>{shown.title}</h2>{inputs.length > 1 && <label title={t("rvAlongTip")}>{t("rvAlongWhich")}<select data-act="along" value={shown.along} onChange={(e) => setScreen(study.tableId, { along: e.target.value })}>{inputs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>}</div>{shown.note && <p className="fr-small">{shown.note}</p>}
-                    <OnePicture picture={shown.picture} label={shown.title} onPick={open} tip={(i) => tipOf(study, c!, t, i)} />{small && <SmallTable table={small} title={false} />}</>
+                    <OnePicture waiting={state === "so_far"} picture={shown.picture} label={shown.title} onPick={open} tip={(i) => tipOf(study, c!, t, i)} />{small && <SmallTable table={small} title={false} />}</>
                     : <p className="empty-note">{c || error ? t(q.goal ? "swNoAxes" : "rhPictureGoal") : t("rvWait")}</p>}
                 </section>}
               <aside className="fr-side">
                 {state === "by_scenario" ? <MissedCard study={study} whole={(c?.by_table?.rows.length ?? 0) > 1} /> : !c && !error ? null : <PlacesList study={study} c={c} closer={apart ? closerOf(closerWay(c?.next), "★", "linklike") : null} />}
                 {a.monteCarlo && <div className="fr-card"><McVerdict study={study} /></div>}
                 <AskLines study={study} c={c} asked={asked} setAsked={setAsked} />
-                {worth.length > 0 && <div className="fr-card fr-worth" data-testid="sw-worth"><h2>{t("rhWorth")}</h2>{worth.map((x, i) => <p key={i}>{x}</p>)}</div>}
+                {(worth.length > 0 || !study.studyTable) && <div className="fr-card fr-worth" data-testid="sw-worth"><h2>{t("rhWorth")}</h2>{worth.map((x, i) => <p key={i}>{x}</p>)}<ReadAsLine study={study} /></div>}
               </aside>
             </div>
           )}

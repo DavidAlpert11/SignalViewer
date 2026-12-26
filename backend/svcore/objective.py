@@ -16,6 +16,7 @@ import numpy as np
 import pandas as pd
 
 from svcore import study as studies
+from svcore.formula import readable, ref
 
 Term = Dict[str, Any]
 
@@ -49,7 +50,7 @@ def expression(ts: Sequence[Term]) -> str:
     """The sum, minimised (frontend sweeps/objective.ts writes the same one)."""
     out = []
     for t, w in zip(ts, shares(ts)):
-        x, sc = f"({t.get('expr') or t['column']})", scale_of(t)
+        x, sc = f"({t.get('expr') or ref(t['column'])})", scale_of(t)
         up = t.get("direction") == "max"
         if sc is None:
             out.append(f"{-w if up else w:.6g} * {x}")
@@ -80,7 +81,7 @@ def filled(o: studies.Objective, df: pd.DataFrame, ok: np.ndarray, value: Any) -
     out = []
     for t in ts:
         if scale_of(t) is None:
-            lo, hi = measure(value(df, str(t.get("expr") or t["column"])), ok)
+            lo, hi = measure(value(df, str(t.get("expr") or ref(t["column"]))), ok)
             t = {**t, "lo": lo, "hi": hi}
         out.append(t)
     e = expression(out)
@@ -108,4 +109,4 @@ def label(o: studies.Objective) -> str:
     ts = terms(o)
     if ts:
         return " + ".join(f"{'max' if t.get('direction') == 'max' else 'min'} {t['column']} x{t.get('weight', 1):g}" for t in ts)
-    return f"{'min' if o.sense == 'min' else 'max'} {o.expr}" if o.expr else ""
+    return f"{'min' if o.sense == 'min' else 'max'} {readable(o.expr)}" if o.expr else ""

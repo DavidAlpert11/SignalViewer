@@ -2,6 +2,7 @@
    the screen and for the page that is sent. Every point counts: up to EACH_DOT each is a circle; above it, how many fall in a
    small cell is its darkness, and a lone one is a dot of its own. Nothing is computed here: values, lines and what holds are
    the server's. Pure (picture.test.ts). */
+import { drawn } from "../i18n/drawn";
 import { fmtValue, niceTicks } from "./scales";
 import { category } from "./colors";
 
@@ -13,7 +14,7 @@ export interface Mark { kind: "star" | "small" | "num" | "open" | /** the chosen
 export interface Line { star: boolean; /** the chosen one's: whole, in ink */ check?: boolean; pts: { x: number; y: number | null }[]; label?: string; plain?: boolean }
 export interface Dots { x: ArrayLike<number>; y: ArrayLike<number>; /** 1 holds, 0 does not, -1 not judged */ ok: ArrayLike<number>; colour?: ArrayLike<number>; /** whose number each dot is */ id?: ArrayLike<number> }
 export interface Limit { op: string; value: number }
-export interface PictureXY { kind: "xy"; x: string; y: string; ticks: { v: number; label: string }[]; dots: Dots; lines: Line[]; marks: Mark[]; limits: Limit[]; xLimits?: Limit[]; lost: number[] }
+export interface PictureXY { kind: "xy"; /** a table with no program: nothing was sent that could come back */ blank?: boolean; x: string; y: string; ticks: { v: number; label: string }[]; dots: Dots; lines: Line[]; marks: Mark[]; limits: Limit[]; xLimits?: Limit[]; lost: number[] }
 export interface PictureRows { kind: "rows"; rows: { name: string; down: boolean; values: ArrayLike<number>; ok: ArrayLike<number>; limits: Limit[]; marks: Mark[] }[] }
 export type Picture = PictureXY | PictureRows;
 export interface Draw { w: number; h: number; ink: (name: string) => string; words: { limit: string; lost: string }; /** px of the page's text (13 at the default size) */ px?: number }
@@ -52,7 +53,9 @@ export function scalesOf(p: PictureXY, w: number, h: number, px = 13): Scales {
   const step = niceTicks(ylo, yhi, 5), d = step.length > 1 ? step[1] - step[0] : yhi - ylo;
   const lo = Math.floor(ylo / d + 1e-9) * d, hi = Math.ceil(yhi / d - 1e-9) * d, yTicks: number[] = [];
   for (let v = lo; v <= hi + d * 1e-6; v += d) yTicks.push(+v.toPrecision(12));
-  const left = L * k, right = w - R * k, top = T * k, bottom = h - B * k, pad = PAD * k;
+  // room for the widest number beside the axis ("2.00e-5"): it was cut at the edge
+  const wide = Math.max(...[...yTicks, ...p.limits.map((c) => c.value)].map((v) => fmtValue(v).length));
+  const left = Math.max(L, 12 + 7.4 * wide) * k, right = w - R * k, top = T * k, bottom = h - B * k, pad = PAD * k;
   return { x: (v) => left + pad + ((v - xlo) / (xhi - xlo)) * (right - left - 2 * pad), y: (v) => bottom - ((v - lo) / (hi - lo)) * (bottom - top), yTicks, left, right, top, bottom };
 }
 
@@ -88,7 +91,7 @@ function pen(d: Draw) {
   const text = (x: number, y: number, s: string, o: { anchor?: "start" | "middle" | "end"; ink?: string; bold?: boolean; halo?: boolean; big?: boolean } = {}) => {
     const he = HE.test(s), a = o.anchor ?? "start", anchor = he ? (a === "start" ? "end" : a === "end" ? "start" : a) : a;
     out.push(`<text x="${n1(x)}" y="${n1(y)}" text-anchor="${anchor}"${he ? ' direction="rtl"' : ""} fill="${d.ink(o.ink ?? "muted")}" font-size="${n1((o.big ? 13 : 11) * k)}"${o.bold ? ' font-weight="600"' : ""}${
-      o.halo ? ` paint-order="stroke" stroke="${d.ink("panel")}" stroke-width="4" stroke-linejoin="round"` : ""}>${esc(s)}</text>`);
+      o.halo ? ` paint-order="stroke" stroke="${d.ink("panel")}" stroke-width="4" stroke-linejoin="round"` : ""}>${esc(drawn(s))}</text>`);
   };
   const mark = (x: number, y: number, m: Mark) => {
     if (m.kind === "star" || m.kind === "small") out.push(`<path data-mark="star" d="${starPath(x, y, (m.kind === "star" ? 13 : 9) * k)}" fill="${d.ink(m.grey ? "muted" : "ok")}" stroke="${d.ink("panel")}" stroke-width="2.5" paint-order="stroke"/>`);
@@ -112,11 +115,15 @@ function drawXY(p: PictureXY, d: Draw): string {
   let last = -Infinity;
   for (const q of p.ticks) { const x = s.x(q.v), half = (q.label.length * 3.4 + 4) * k; if (x - half < last) continue; last = x + half; text(x, s.bottom + 18 * k, q.label, { anchor: "middle", ink: p.lost.includes(q.v) ? "warn" : "muted" }); }
   text(0, 14 * k, p.y); text(s.right, d.h - 5 * k, p.x, { anchor: "end" });
+  // (the words fit beside each other or they are said once, with how many: 70 of them over each other said nothing)
+  const lostAt = p.lost.map((v) => s.x(v)).sort((a, b) => a - b), crowded = lostAt.some((x, i) => i > 0 && x - lostAt[i - 1] < 16 * k);
   for (const v of p.lost) {
     const x = s.x(v), m = (s.top + s.bottom) / 2;
-    out.push(`<rect data-lost="${v}" x="${n1(x - 13 * k)}" y="${n1(s.top)}" width="${n1(26 * k)}" height="${n1(s.bottom - s.top)}" fill="${d.ink("warn-soft")}" stroke="${d.ink("warn")}" stroke-dasharray="3 3"/>`,
-      `<g transform="rotate(-90 ${n1(x + 4 * k)} ${n1(m)})">`); text(x + 4 * k, m, d.words.lost, { anchor: "middle", ink: "ink" }); out.push("</g>");
+    out.push(`<rect data-lost="${v}" x="${n1(x - 13 * k)}" y="${n1(s.top)}" width="${n1(26 * k)}" height="${n1(s.bottom - s.top)}" fill="${d.ink("warn-soft")}" stroke="${d.ink("warn")}" stroke-dasharray="3 3"/>`);
+    if (crowded) continue;
+    out.push(`<g transform="rotate(-90 ${n1(x + 4 * k)} ${n1(m)})">`); text(x + 4 * k, m, d.words.lost, { anchor: "middle", ink: "ink" }); out.push("</g>");
   }
+  if (crowded) text((lostAt[0] + lostAt[lostAt.length - 1]) / 2, s.top + 14 * k, `${p.lost.length} ${d.words.lost}`, { anchor: "middle", ink: "ink" });
   // the points: each a circle, or - when they are many - how many fall in a cell, a lone one a dot
   const ink = (ok: number, c: number) => (c >= 0 ? category(c) : d.ink(ok === 1 ? "ok" : "muted"));
   let count = 0;

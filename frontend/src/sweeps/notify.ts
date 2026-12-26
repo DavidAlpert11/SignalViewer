@@ -5,8 +5,8 @@ import { useApp } from "../store";
 /** a file written: long enough to read its path */
 const WROTE_MS = 9000;
 
-export function notify(text: string, kind: "info" | "error" = "info", ms?: number) {
-  if (text) useApp.getState().toast({ kind, text, ms: ms ?? (kind === "info" && /[\\/]/.test(text) ? WROTE_MS : undefined) });
+export function notify(text: string, kind: "info" | "error" = "info", ms?: number, key?: string) {
+  if (text) useApp.getState().toast({ kind, text, ...(key ? { key } : {}), ms: ms ?? (kind === "info" && /[\\/]/.test(text) ? WROTE_MS : undefined) });
 }
 export const notifyError = (e: unknown) => notify(e instanceof Error ? e.message : String(e), "error");
 /** an action's message when it is done, or its error */

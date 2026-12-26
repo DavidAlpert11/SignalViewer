@@ -110,7 +110,7 @@ def auto_masks(columns: Mapping[str, np.ndarray], n: int, suggested: Optional[Se
         "all": np.ones(n, dtype=bool),
         "holds": holds,
         "pareto": flag("#pareto", False),
-        "error": ~judged,
+        "error": ~judged & ~flag("#neverRan", False),      # (stopped before any run of it started: nothing went wrong)
         "fails": judged & ~holds,
     }
     out["suggested"] = ids_mask(ids, suggested) if suggested is not None and ids is not None else np.zeros(n, dtype=bool)

@@ -290,4 +290,7 @@ def _with_words(typed: str, t: str, toks: List[Tuple[str, str]], words: bool) ->
     if words:
         return _read_back(typed, ", ".join(parts), "text")
     bad = next((p for p in parts if not re.fullmatch(_NUM, p)), t)
-    return _error(typed, "not_numbers", word=bad[:80])
+    out = _error(typed, "not_numbers", word=bad[:80])
+    if len(parts) > 1 and all(re.match(r"[^\W\d]", p) for p in parts):         # words alone, one after another: a choice among them (study_edit.set_values)
+        out["choice"] = ", ".join(parts)
+    return out

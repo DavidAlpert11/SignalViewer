@@ -6,6 +6,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Added
 
+- **What you chose in *Import options* holds for the next recording of the same columns** in that folder - the time column you picked among two, too. It was used only when a file could not be read without it, so the next file silently took the other time.
 - **A recording of any vehicle or machine opens with its real problem in front - also when parts of it are missing.** Control and actuators alone, a navigation and its GNSS, only the physics model: every stage a recording has opens and is judged by itself, and what it has not is said in one sentence. Each step's line, the line over the map and the report read the same list.
 - **What broke is named:** a servo or a shaft that *stopped moving* while its command went on, a thrust that *gave nothing* while the throttle was asked for, an actuator that *moves no faster* than a rate it easily passed before, a motor that *left the others of its kind*, a receiver whose clock is *late* (by how many seconds, and what is left once that is taken out), a way to a waypoint that went far off its line, a height that left the truth's, a target that was missed. What left its command while that happened is said with it.
 - **With several files open, everything on the screen is of one of them and says which.** A file that is opened brings its own answer (beside plots you are building it only says it, with *Show it*); the line, the strip, the check's tabs, *Next* and *Checks* follow the recording of the tab in front, and its name is on them; choosing a file in the strip's list goes to its answer. Files with nothing in common are no longer asked to be joined.
@@ -145,6 +146,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Run says it on top:** how many of all the combinations this round is, how long it takes, and one button. *Run all* or *Run all that are left* is one press. The table shows what is new in each run: change a value, untick, export with the whole command, import back.
 - **What would make a round fail is said before it**, at its field, with a button that fixes it: a number or a folder that is the same in every run, a column the command does not send, a program that is not there.
 - **A long night is safe.** One line says how many are done and when it ends; the PC does not go to sleep. After *Stop*, a closed app, a power cut or a full disk, *Go on with the missing* runs exactly the rest. A round whose first five runs fail alike waits for you.
+- **A program that ends before its result is written** (a cluster submit, a child process): the round waits a few seconds, and what lands later is read by itself - Run says "still looking" meanwhile, and only after a minute that they did not come back.
+- **The app was started again under an open page:** the page goes on, with its table and the runs that ended meanwhile; while the app is away it says so.
+- **Words typed for an input you choose** (`soft, hard`) make it a design choice by themselves.
 - **Runs that failed are said in your program's own words.** Run them again, continue with the best of those that came back, or leave out the value they share. There is no best until then.
 - **A scenario value added later** is completed by the next round, the best combinations first.
 
@@ -157,6 +161,42 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Page for the boss:** what you chose and why, what would change it, one picture; HTML, PDF or Word. The study's part of the Report opens the same way. It is the same page on the screen, in every file and from the command line (`study-report`, `sweep --page`). *My conclusion* is kept with the study. The report says which rounds and tables it was computed on.
 - **Run it again with a recording,** one combination or several. Say once what makes your program record, pasted as in your line; the recording opens under the combination's name, with *Back to the study*.
 - **Export the best,** the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on.
+- **The report says what the screen says.** Of several tables each combination is named with the one it is from; a list ranked by several goals shows each goal's number; a list that is cut says of how many; a chart speaks of limits only where there are any.
+- **A combination with a missing result is "not known" everywhere,** never ✗, and every screen gives the same counts. Rows with no result are counted once, and a cell that is not a number is told until you answer.
+- **A result that is no number is never the best,** also where a column is a design choice (tables joined are one by themselves): a cell with "n/a" was taken as a limit that does not apply.
+- **A supplier's table is read as it is meant:** a title above the names, a line of units under them, a total or a mean at the bottom are no runs; blank cells that mean "as above" are filled; `54.6%`, a decimal comma, `n/a`, `FAIL` and `<0.5` are understood. Each thing that was read so is said with its row, on Columns, in Results and in the report, and *How the file is read* lets you change every one of those readings, and Undo takes such a change back.
+- **"The closest" is one order everywhere:** when nothing meets the limits, the list, the design choices and the report begin with the combination the headline names - the one whose limits would have to move the least.
+- **A table that is only compared** shows its own best and the study's, each a combination of all its own inputs: an input only one of them has no longer turns several combinations into one.
+- **Closing a table loses nothing:** its goal, limits, roles, reading, choice and reason belong to the file - open it again, also after a restart, and it is as you left it, and the notice says so. Undo (Ctrl+Z) brings a closed table back, *Clear everything* too. Rows that came from no file are asked about before they are closed.
+- **A decision does not depend on how many tables are open.** With more than 12, the one opened first showed another combination and lost its ✓ until it was read again; opening a file that is open already goes to its tab, with its goal and your choice.
+- **What a file leaves open is asked, not guessed in silence:** `1.357` beside `978`, `-999` among the results, blanks that may repeat the value above, blocks of rows under headings, `P-10` and `P10`. One question with a button for each reading, on Columns and on Results; the report says what is not answered yet. One line, *Read as: 18 runs = 6 combinations × 3 values of wind · row 20 left out (a sum)*, is always there.
+- **More of what people write in tables is understood:** a sum, a mean or a limit without a word, `11.62 ± 0.2`, `(0.4)` for a minus, `3.2 bar`, `PID` and `pid ` as one, two lines of names, two columns of one name (`force (column 4)`). A letter, a web page or a PDF with a table's name is refused in plain words. `<0.05` meets "at most 0.3" whatever it is, and is judged so; another sheet of an Excel file, and yes / no as 1 and 0 for a limit, are chosen in *How the file is read*.
+- **What an assumption breaks is named:** "NPSH_m 3.373 (at most 3) if Inlet_temp_C is 60", never the goal's number beside another result's limit. *Decide* says "in every case" only where every case can be solved.
+- **Which of several repeats counts is said** wherever its number is: "the worst of its 3 runs there".
+- **Names in Hebrew stay beside their own numbers** in every line, list, page and report, and a number like 4.22e-6 is never broken in two.
+- **More, by need:** Monte Carlo in front when the study runs a program, Table tools when the file had a row that is no run or a word among the numbers; the template's file is where *Save* is; *Why N do not meet the limits* stands beside the best.
+- **A column that numbers the runs** (`run #`, `Test No.`, 1 to n) is an identifier by itself, not an input to choose.
+- **A result that was read stays read.** Reading a round again keeps the results whose files have moved aside since (the folder emptied before a later round), and says where the files are.
+- **Start over and the demo's *Reset* ask first and say where everything went,** the result files too when they are in a folder of their own.
+- **A tick, an open combination and what was kept or left out of the picture stay with their combination** when a round comes back.
+- **A renamed column is renamed everywhere at once,** in Data and Results too, and Undo brings the old name back everywhere, also after a round.
+- **One word for what became of a run,** the same on Run, in the rounds, in Data and in Results: failed, stopped, not started. Columns counts the runs that did not run yet, those of a stopped round too.
+- **A round that was only written has its button on Run,** and an earlier round whose failed runs are sent again is the one said to run.
+- **Start over leaves nothing of the forgotten rounds on any screen,** and a round stopped at once asks for no missing column.
+- **Names in quotes are read in a pasted command** (`"fin angle [deg]" 10 "peak load [kN]" 2`), with or without an option before them.
+- **A run sent again keeps the result of before,** also when your program names its files itself: with a recording the earlier file stays in its place, in a round it is kept in `old_…`.
+- **A written round that your own launcher ran is read, never run again:** its results stay where they are, and only the runs without one are sent.
+- **A program that chooses where to write is found there:** a folder you type is read as typed, *Try one* and a round say where they looked and where the files are, and *Read them there* reads them.
+- **An input may have any name,** also `"--feed rate [kg/s]" 2` in the command; a count typed before the inputs follows when a recording is added.
+- **A button sends the runs its label counts:** *Run the 4 again* those 4, *Run the 6 that are missing* each combination once; values left out after they failed are not sent again.
+- **A text among the results** (`jam` where other runs say a number) no longer stops the next round, and **one results folder for every round** never gives a round another round's file.
+- **After going on without failed runs** the counts say what came back, "all tried" says what did not run in every scenario, the ★ on a round is the ★'s number, and a rename undone is not another goal. A written round says *written*, not *sent*.
+- **A round is never added to the table twice** when two readers look at once.
+- **Results always stands on every run that came back:** an answer worked out while a round's last rows were read could be kept as the new one (45 of 48 runs).
+- **The screen never moves after you did:** a round opens Results once, at its end; go to another step meanwhile and it stays there.
+- **A run that ends after the app was closed** in the middle of a round is read when the app is open again.
+- **The runs on the button are the runs sent,** also after a round that brought nothing back and other values typed.
+- **A renamed column keeps what was chosen,** the recordings and the changes to the next round.
 - **Data says what separates the combinations that meet the limits**, with one plot and its table. Looking there does not change the answer.
 - **One headline says what state the answer is in,** the same on the page, its picture, the page for the boss, the report and the command line: runs missing, a wind nobody has yet, one wind each, may be luck, chosen. No ★ until the best is final.
 - **Neighbours within the limit** is a column of the ranking, to sort by (*Every column*). It replaces *neighbours hold (%)* and *tolerance (steps)*, which could disagree.
@@ -168,6 +208,19 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - ***What if…?* tells no price between two winds** when wind is not used: it says where each was measured. A table can be asked as an input is: the best of that one.
 - **Choices are set beside each other only where they were measured alike.** *Decide* by a table or by any input, the design choices, the trade-off and the report give the best at each wind when no combination ran at all of them,
   never one best of a calm wind over a strong one; the front of two goals is drawn for each wind. With several goals, all of them rank the choices by all the goals together, as the headline does.
+- **Ranked by several goals, every place shows each goal's number** and stars the same combination: each table at each wind, *Details*, the design choices, *Decide*, the trade-off, the page for the boss, the report and *What if…?*. *Balanced* (◆) is
+  marked only where the weights favour one goal, by its name. What a choice costs is not told between two winds nobody took into account, on any screen.
+- **A combination with a run that did not come back is not known** - not one that breaks a limit: in *Broken conditions*, the map (a "?"), *Decide*, the design choices and the report.
+- **Results plans the next round from the study as you have it,** saved or not: the runs it names are those Run sends. With design choices, how many were tried is said of all there are to run.
+- **A study with design choices of different inputs** (PID: a gain, LQR: a q) runs what you tick, completes what is missing and says how many are left, by the same rule everywhere; the page for the boss and the report know the neighbours that ran.
+- **Going on after a stop sends what the button says:** runs that never started, not again those that had failed.
+- **The parameters file is proper JSON** for any value and any column name, words, quotes and Hebrew included.
+- **"N of M runs" means one thing everywhere:** a run is one combination in one scenario, and sent again it is the same run - in Results, Run, Columns, the page for the boss, the report and the command line. A combination whose program failed or wrote nothing was tried; *not run yet* is only what never ran.
+- **Five first failures alike pause the round** also when their messages differ in their numbers, and the notice says so.
+- **A notice of a round that ended says how many of its runs came back,** and nothing when none did.
+- **A combination of a design choice can be chosen, and asked about at another wind,** with an input that choice has not.
+- **A column may have any name** - `miss distance [m]`, `miss #2`, a name in Hebrew: a limit, the goal, *What if…?*, *Decide* and the report read it as it is, also after a rename in Columns. Written by hand in a formula it is `col("miss distance [m]")`.
+- **The full report is about its own study,** also when another was reported before and nobody wrote in it.
 - **With no limit set, nothing "meets the limits".** *Decide*, the design choices and the report leave those counts out. A column with too many values to compare is said in your language, with what to do.
 - **Titles say what the picture shows:** "fuel by Kp", not "when only Kp changes", and a table is called *table* and by its name on every screen. Several tables together are named by their names. The journal names roles in your language, and a list ranked by several goals shows the score it is ranked by.
 - **A report whose conclusion you wrote no longer ends by asking for one.** Run says a round is written and not sent, instead of *nothing is left to run*.
@@ -255,6 +308,25 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **Sweeps: a column keeps its file, values and limits when what it is changes.** Changing an input from *must hold in all* to an assumption dropped the file its value is written in, and the command sent the bare name.
 - **Sweeps: after choosing, Results speak of the chosen combination by its own numbers**, what would change the decision included; "holds" means the same on every screen: where it was measured. One small table shows who holds at which value of an assumption, or how each ready table does at each scenario; tables with different numbers of combinations are said. ★ is always the best and ✓ the chosen one, on every screen and on the page for the boss, which prints as one page. `study-loop` says why a round was refused before it began (it crashed).
 - **Sweeps: *Look closer around ★* runs only around the best** (when every typed value beside it had run, it went on to others in silence): each input half way to what was run beside it, also at values you did not type; untick an input that cannot take them. After going on without runs that failed, the best says how many runs it stands on; a run whose file is awaited is not shown as "no results"; *Try one* says when it ran. *Near the best* says which combinations it goes around, and goes on around a value you agreed to in *Look closer*.
+- **No result file is ever deleted or written over.** *Run the written files* runs the round that was written, never another. Emptying a results folder, running a run again and *Start over* move the files that were there into `old_<date>`, beside the folder.
+- **An example opened again keeps the rounds you ran in it:** it opens in a copy beside them, with the way back to them.
+- **Naming an input after typing its values keeps the values.**
+- **A table as you keep it in Excel is read as you mean it.** "71,959", "1 234" and "6,40" are numbers; a date is a date, not a recording; the column that numbers the rows stays that when one row was copied twice; a load or a temperature that every combination was tested at is a condition, not a choice. A result that is words says why it can have no limit.
+- **What was noticed in the table stays said**, on Results and in the report: a cell that is no number and a row that is there twice, by the row you see in Excel.
+- **A combination is named with its table everywhere** several tables are looked at: in *Choose*, *What if*, the journal, the report and the page for the boss.
+- **What you export is what you ticked,** found by its values: when the table changed meanwhile the file still has those combinations, or nothing is written and it says which is gone. A value fixed by hand (*Table tools*) and a run left out follow their run too; in a study of before, which knows only their row numbers, Results and the report say so.
+- **A value keeps its whole part:** 28583, never 28580 or 2.858e+04, the same on screen and in the report.
+- **The page for the boss never loses a column in print**, and the report has no part about a column that is not used any more. A round that was unticked is told among the steps.
+- **A combination that lacks one of its cases is not known there**, in *Decide* and in the report too: never "the best at 60°" for want of the load it was not run at - and Results names it, with the case it lacks. A cell that is no number breaks no limit in *Why … are not within the limits*.
+- **A calmer *More*.** In Results, Run and Columns, *More* has only what people used; the rest is one press further, under *All tools…*, its last line: the journal, principal components, the self-organising map, the map with suggested combinations, Monte Carlo while it is not used, the table tools. Nothing was removed, Ctrl+K finds each by its name, and what cannot apply (the rounds before there are any, the goals compared with one goal) is not shown.
+- **A round that was only written is said to be that**, whatever ran after it: in Rounds so far, the Journal, Results and the count of runs not run yet.
+- **A stopped round says which runs never started.** They are not failures: no red mark, no "failed", and *Run the 27 that are missing* sends them.
+- **Run says "Starting the runs…"** until the new round is there, not the round before it; the message that a round came back names the right round, and only when results came.
+- **Rounds so far** names the round of the very combination it stars when several give the same, and its column says *best up to then*.
+- **Goals on names with a space or a unit** ("miss [m]") in studies of before are read, and shown by their name.
+- **A combination that came back in some scenarios only** is listed after the ranked ones in Results, with which came back and why it has no rank.
+- A weighted score is called a score on the rounds; small changes are written without powers of ten.
+- **Design choices: *Look closer around ★* runs.** An input that the other choice has is empty in the round, never NaN; a study stopped by it opens and goes on. A round that could not be started says why, not "the app was closed".
 - **The first preview of a report with a map comes sooner** where the detailed offline map covers it (the ballistics lecture's map tiles take a bit over half the computing they took); the map is the same, pixel for pixel.
 
 **Sweeps: the runs**
@@ -266,6 +338,12 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - With two goals or more there is one best at each scenario value: the side card, *Each {column} by itself* and the headline after pressing a value give the same combination, with the value of each goal. The trade-off chart marks it ★; the balanced choice is a diamond with its name.
 - *The goals, compared* and *All together* no longer name one best where each combination was measured at one scenario value: they give the best of each.
 - The journal lists the rounds that ran. A chart in the order of the runs speaks of a line only where it draws one, and *Broken conditions* draws 18 of 45 as 18 of 45.
+- A second goal that is taken back is gone from Results too. The best of one goal is again the best of that goal.
+- A round started with *Run the written files*, and one gone on with after *Stop*, is followed to its end like any other: its best is in *Rounds so far*, and Results shows its runs without *Read the table again*. *Stop* pressed right after *Run* stops the new round.
+- Run says when a round was written and not sent, and values that were only written no longer count as run. "Found in round" is of the combination in the headline.
+- The first few beside the picture are only those that meet the limits. Counts are whole numbers everywhere (12,832, not 12830).
+- The journal tells limits and goals changed in *Columns and goal*, and the choice with its reason. *Details* says what changed in the goal: "limit added: settling_time <= 0.4".
+- Columns shows no product of values that is not the number of runs. The contour chart says why it is empty. The report's words are listed by their text.
 - An open combination no longer covers *Choose one*, *Export* and *More*, and Esc closes it. *Tick it* says where the ticked ones wait.
 - *The systems together* has one ★, says limits, smallest and largest as every other screen, and a study of one table opens on its own Results.
 - Charts, tables and comparisons name columns and tables as the Data screen does, in Hebrew too. With several goals saved, *The trade-off between the goals* stays under *More*.

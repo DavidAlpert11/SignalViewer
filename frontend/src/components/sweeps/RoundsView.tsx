@@ -3,6 +3,7 @@
    by, sent, back, failed, the best so far), its runs opened in Data (the system's one table, filtered to that round - EV0f),
    and the convergence chart; *Map*: the suggested sets and the maps they are marked on (a table open), or what round 1 will
    run. */
+import { noResultSaid } from "../../sweeps/stripText";
 import { useEffect, useState, type ReactNode } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
 import type { Tab } from "./RunMore";
@@ -12,6 +13,7 @@ import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
+import { onlyWritten } from "../../sweeps/writtenRound";
 import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain, ProposeSide } from "./NextRunsView";
@@ -43,6 +45,9 @@ function chosenBy(h: StudyRound | undefined, k: number): TKey {
   return k === 1 ? "nrBy_start" : "nrBy_near";
 }
 
+/** A change, short and with no powers of ten: -0.00024. */
+const shortNum = (v: number): string => (Math.abs(v) >= 1e-6 && Math.abs(v) < 1e6 ? String(+v.toPrecision(3)) : v.toExponential(1));
+
 function Rounds() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -73,11 +78,11 @@ function Rounds() {
       <div className="sw-table-wrap">
         <table className="sw-table lp-rounds">
           <thead><tr><th>{t("nrRound")}</th><th>{t("nrChosen")}</th><th className="num">{t("nrSent")}</th><th className="num">{t("nrBack")}</th>
-            <th className="num">{t("nrFailed")}</th><th className="num">{weighted ? t("swScoreOne") : t("lpBest")}</th><th className="num">{t("lpChange")}</th><th /></tr></thead>
-          <tbody>{ks.map((k, i) => {
+            <th className="num">{t("tpDtFailed")}</th><th className="num">{t(weighted ? "nrScoreThen" : "nrBestThen")}</th><th className="num">{t("lpChange")}</th><th /></tr></thead>
+          <tbody>{ks.map((k) => {
             const h = study.history?.find((x) => x.round === k);
             const pt = p?.points.find((x) => x.round === k);
-            const before = i ? p?.points.find((x) => x.round === ks[i - 1]) : undefined;
+            const before = p?.points.filter((x) => x.round < k).at(-1);          // (a round that was only written has none)
             // the goal changed between the two rounds: their bests measure different things - no change, a mark
             // (MS-1: the server says it - a goal string written before it grew, or a renamed column, is the same goal)
             const newGoal = pt?.new_goal ?? !!(before && pt && before.goal && pt.goal && before.goal !== pt.goal);
@@ -87,18 +92,19 @@ function Rounds() {
             const say = (v: number) => (weighted ? 1 - v : v);          // SM-E18: a weighted goal - the score as Results says it (1 = best)
             const props = h?.proposals ?? [];
             const back = props.filter((x) => x.state === "done" || x.state === "partly done").length;
-            const failed = props.filter((x) => x.state === "failed").length;
+            // (each run's state is the server's, the same count as Data's)
+            const on = p?.computed_on?.per_round?.find((x) => x.round === k), out = on ?? { failed: props.filter((x) => x.state === "failed").length, not_run: 0 };
             const f = files[k];
             return (
               <tr key={k} data-round={k} data-samples={pt?.samples || h?.strategy === "samples" ? "1" : undefined}
                 className={pt?.samples || h?.strategy === "samples" ? "nr-samples" : undefined}>
                 <td>{k}{pt?.counted === false && <span className="hint nr-not-counted"> · {t("tpNotCounted")}</span>}</td>
                 <td>{t(chosenBy(h, k))}</td>
-                <td className="num">{h ? fmtInt(props.length, lang) : pt ? fmtInt(pt.runs, lang) : "–"}</td>
-                <td className="num">{h ? fmtInt(back, lang) : "–"}</td>
-                <td className={`num${failed ? " sw-error" : ""}`}>{h ? fmtInt(failed, lang) : "–"}</td>
+                <td className="num">{h && onlyWritten(h) ? <span className="hint">{t("nrOnlyWritten", { n: fmtInt(props.length, lang) })}</span> : h ? fmtInt(props.length, lang) : pt ? fmtInt(pt.runs, lang) : "–"}</td>
+                <td className="num">{h ? fmtInt(on?.back ?? back, lang) : "–"}</td>
+                <td className={`num${out.failed ? " sw-error" : ""}`}>{h ? noResultSaid(t, out) : "–"}</td>
                 <td className="num">{best === null ? "–" : fmtNum(say(best), lang, weighted ? 4 : 5)}</td>
-                <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{newGoal ? <span className="hint" title={t("nrNewGoalHint")}>{t("nrNewGoal")}</span> : d === null ? "" : d === 0 ? t("lpSame") : fmtNum(weighted ? -d : d, lang, 3)}</td>
+                <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{newGoal ? <span className="hint" title={t("nrNewGoalHint")}>{t("nrNewGoal")}</span> : d === null ? "" : d === 0 ? t("lpSame") : shortNum(weighted ? -d : d)}</td>
                 <td><button className="linklike nr-open" disabled={!f} onClick={() => { if (f) void showStudyTable(f.table, k).catch(notifyError); }}>{t("nrOpen")}</button></td>
               </tr>
             );
