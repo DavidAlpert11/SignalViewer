@@ -1014,6 +1014,9 @@ More: [every placeholder and setting of a run](launcher.md) · [the same values 
   one. A key that is taken is offered as a swap - Space too, for whoever wants it for the cursor; Esc, Enter, the arrows, the digits, Ctrl+K and ? never change. Three ready sets
   (*Signal Viewer*, *Like MATLAB's SDI*, *Left hand*) and *All keys back to the set's*. The menus and tips say the key there is now;
   this guide says the default.
+
+![Settings ▸ Keyboard: three ready sets, and each command with its key](images/89_keys.png)
+
 - **Help → Keyboard shortcuts** (?) lists every key and mouse gesture. The ones used most, on any keyboard
   layout (a Hebrew layout presses the same keys):
 

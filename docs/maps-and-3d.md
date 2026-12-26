@@ -233,13 +233,17 @@ begin with, and the map turns with it - with a free camera above, by the referen
 above any drag) moves the map off it; it keeps that distance as the time moves until *Back to following*. Pointing at an object says
 what it is to the others (the reference, the compared one); with two cursors a mark *2* stands where each object was at the second.
 
+![The quadrotor of the ArduPilot example from two metres, over the satellite photos: its rotors, its camera, its accents in the object's colour](images/86_vehicle_near.png){ .sv-shot loading=lazy }
+
+![The window of an object: the seven kinds, each its own 3D model in the object's colour](images/87_platforms.png){ .sv-shot loading=lazy }
+
 **In Tools, on any map** (saved with it): *Attitude along the track* (`attitudeTrack`; off until asked for) - eight small outlines of
 the vehicle along the reference's track, in its colour, as it stood there; only where a heading was recorded, never from the course -
 and *Curtain to the ground* (`curtain`; absent: on by itself in *From the side*, off in the other views). A line of the curtain stands
 on the ground drawn there or is not drawn (while the map arrives the ground is a coarse one). What is on beyond its view's own is
 said on the bar, with × to turn it off. *Clean picture* leaves the tracks, the vehicle, what it aims at and your places.
 
-**Colours and shapes.** Its edge and accent parts are in its object's colour; drawn very small (under 60 px across) all of it is, blended up to 120
+**Colours and shapes.** A vehicle is seen as it is, its edge and accent parts in its object's colour; drawn very small (under 60 px across) all of it is, blended up to 120
 (`wholeTint`; the report has the same rule). A ring is what you chose or the camera is on; the pair has flags (full: the reference,
 empty: the compared one); a target is ✚, a waypoint ◆, a command ■, an impact ✕. *Events*: off, dots (the name on a hover), or with
 names (`showEvents`: false, `"dots"`, true; absent: a log's events, and dots for a run's modes).

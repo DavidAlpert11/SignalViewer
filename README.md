@@ -210,6 +210,8 @@ default. [Map and 3D](https://davidalpert11.github.io/SignalViewer/maps-and-3d/)
 
 <p align="center"><a href="docs/images/46_satellite_replay.gif"><img src="docs/images/46_satellite_replay.gif" alt="A flight in 3D over satellite photos and the terrain, played through: the vehicle moves along its track, coloured by flight mode, while the cursor moves in the altitude and roll plots under it" width="100%"></a></p>
 
+<p align="center"><a href="docs/images/86_vehicle_near.png"><img src="docs/images/86_vehicle_near.png" alt="A quadrotor on the map from two metres: its rotors, its camera and its accents in the object's colour, over the satellite photos" width="100%"></a></p>
+
 **From the IMU to a track.** Accelerometers and gyros – of a flight, a vehicle or a simulation – integrated into
 position, velocity and attitude (6DOF) in the frame you choose: alone, or corrected by the GPS with a 15-state Kalman
 filter whose initial conditions and noise you set. Run it with and without the GPS, with other filters or steps, and
