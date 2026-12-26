@@ -9,6 +9,7 @@ import { actions, activeTab, useApp } from "./store";
 import { reset, run } from "./test/fixtures";
 import { handleKey, TEXT_SCALES } from "./shortcuts";
 import { markFocus, registerFit } from "./keys";
+import { applyKeymap, NO_KEYMAP, SPACE_IS_CURSOR } from "./keymap";
 
 type Ev = Partial<Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "shiftKey" | "altKey" | "metaKey">> & { target?: unknown };
 const BODY = { tagName: "BODY", closest: () => null };
@@ -31,7 +32,7 @@ beforeEach(() => {
   reset([run("a", ["Speed", "RPM"])]);
   actions.setLayout(2, 1);
   actions.addSignal("a/Speed");
-  useApp.setState({ area: "recordings", ranges: {}, yRanges: {}, zoomHistory: {}, xViews: {}, cursor: { on: false, dual: false, t1: null, t2: null }, spaceDoes: "fit",
+  useApp.setState({ area: "recordings", ranges: {}, yRanges: {}, zoomHistory: {}, xViews: {}, cursor: { on: false, dual: false, t1: null, t2: null },
     uiScale: 1, soloPlot: false, panel: "data", inspectorOpen: false, selected: null, menu: null, paletteOpen: false, helpOpen: false, settingsOpen: false });
 });
 
@@ -133,11 +134,18 @@ describe("Space", () => {
     expect(fitted).toBe(1);
   });
   it("Settings: Space is the cursor again (no word about the change)", () => {
-    useApp.setState({ spaceDoes: "cursor", ranges: { [xKey()]: [2, 4] } });
+    applyKeymap(SPACE_IS_CURSOR);
+    useApp.setState({ ranges: { [xKey()]: [2, 4] } });
     press({ key: " ", code: "Space" });
     expect(st().cursor.on).toBe(true);
     expect(st().ranges[xKey()]).toEqual([2, 4]);
     expect(st().toasts).toEqual([]);
+    markFocus(BUTTON, true);                                        // and still presses a button the keyboard reached
+    press({ key: " ", code: "Space", target: BUTTON });
+    expect(st().cursor.on).toBe(true);
+    press({ key: "r", code: "KeyR" });
+    applyKeymap(NO_KEYMAP);
+    expect(st().ranges[xKey()] ?? null).toBeNull();
   });
   it("on a button the keyboard reached it presses the button: the app does nothing", () => {
     useApp.setState({ ranges: { [xKey()]: [2, 4] } });

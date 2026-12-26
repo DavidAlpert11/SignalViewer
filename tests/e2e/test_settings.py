@@ -117,6 +117,22 @@ def test_settings_filter_and_sections(pg):
     pg.wait_for_function("document.querySelector('.set-filter-q').value === ''")
     assert pg.locator(".dialog.settings").count() == 1
     assert pg.locator(".set-line-width").is_visible()
+    # as VS Code: a section at the side is the one shown, the limits in closed groups; the search opens the group it finds in
+    pg.locator(".set-sections .set-section", has_text="Events found by themselves").click()
+    assert not pg.locator(".set-line-width").is_visible() and pg.locator("details.set-sub").first.is_visible()
+    assert pg.evaluate("[...document.querySelectorAll('details.set-sub')].every((d) => !d.open)")
+    pg.fill(".set-filter-q", "6-dof: roll")
+    pg.wait_for_function("document.querySelectorAll('details.set-sub[open]').length === 1")
+    pg.fill(".set-filter-q", "")
+    pg.wait_for_function("document.querySelectorAll('details.set-sub[open]').length === 0")
+    # a file of them: saved, another choice made, taken back from it
     pg.locator(".set-sections .set-section").last.click()
+    assert pg.locator(".set-file-save").is_visible()
+    pg.locator(".set-file input[type=file]").set_input_files({"name": "mine.json", "mimeType": "application/json", "buffer": b'{"lineWidth": 4, "nothing": 1}'})
+    toast = pg.locator(".toast", has_text="1 setting")
+    toast.wait_for()
+    assert "nothing" in toast.inner_text() and pg.evaluate("window.__sv.state().lineWidth") == 4
+    toast.locator("button", has_text="Undo").click()
+    pg.wait_for_function("window.__sv.state().lineWidth !== 4")
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".dialog.settings", state="detached")

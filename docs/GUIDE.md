@@ -469,7 +469,7 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 ## 6. Measure
 
 - **C** turns the cursor on; click to place it; ← → step sample by sample. (**Space** fits the view, as in
-  MATLAB's Simulation Data Inspector; *Settings → Space does* gives Space back to the cursor.)
+  MATLAB's Simulation Data Inspector; *Settings ▸ Keyboard* can give Space to the cursor.)
 - **D** adds a second cursor: each line's chip shows how much it changed between the two (**Δ**,
   cursor 2 − cursor 1), and the Inspector shows the difference and the statistics between them (min,
   max, mean, RMS, std, peak-to-peak - of the active plot or, with *All plots*, of every plot, each under its title),
@@ -1010,8 +1010,8 @@ More: [every placeholder and setting of a run](launcher.md) · [the same values 
   your browser - paste them there.
 - **Help → Updates → Newer versions (Releases page)…** opens the project's Releases page in your browser and says the version
   you have (the app itself never checks the internet).
-- **Your own keys:** *Settings ▸ Keyboard* gives each command another key: press *Each command and its key*, the key, then the new
-  one. A key that is taken is offered as a swap; Esc, Enter, the arrows, the digits, Ctrl+K and ? never change. Three ready sets
+- **Your own keys:** *Settings ▸ Keyboard* gives each command another key: press its key, then the new
+  one. A key that is taken is offered as a swap - Space too, for whoever wants it for the cursor; Esc, Enter, the arrows, the digits, Ctrl+K and ? never change. Three ready sets
   (*Signal Viewer*, *Like MATLAB's SDI*, *Left hand*) and *All keys back to the set's*. The menus and tips say the key there is now;
   this guide says the default.
 - **Help → Keyboard shortcuts** (?) lists every key and mouse gesture. The ones used most, on any keyboard
@@ -1019,7 +1019,7 @@ More: [every placeholder and setting of a run](launcher.md) · [the same values 
 
     | Key | What it does |
     |---|---|
-    | Space · R | Fit the view: all the data again (the map and 3D: everything in view). *Settings → Space does* can give Space back to the cursor |
+    | Space · R | Fit the view: all the data again (the map and 3D: everything in view). |
     | Y · T | Fit the values axis only · the time axis only |
     | + / − | Zoom the time axis in / out, around the cursor or the middle |
     | Ctrl+← → | Move the time window earlier / later |

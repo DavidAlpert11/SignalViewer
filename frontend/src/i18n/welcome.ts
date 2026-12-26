@@ -239,13 +239,14 @@ export const en = {
   setAddNewAlways: "Always",
   setClickCursor: "Click places the cursor",
   setClickCursorHint: "On: the first click on a plot puts the cursor there (C still turns it on and off)",
+  setGrpFiles: "Files and this computer", setFile: "Settings file", setFileHint: "Everything chosen here and your keys, for another computer. As settings.json in a lab's folder it is every user's start.",
+  setFileSave: "Save to a file…", setFileLoad: "Load from a file…", setFileSaved: "The settings were saved: {path}", setFileTaken: "{n} settings were taken from {name}.",
+  setFileLeft: "Not known, and left out: {list}.", setFileBad: "{name} is not a settings file. Choose one that was saved here with Save to a file.", setAutoOwn: "{n} changed",
   // KB-2: the keys a person can change
-  setGrpKeys: "Keyboard", setKeysOpen: "Change the keys…", setKeySet: "Ready set", setKeySetHint: "A set puts its keys in; then change any of them below. Left hand: the right one stays on the mouse. A few keys never change: Esc, Enter, the arrows, the digits, Ctrl+K, ?.",
+  setKeyFitAgain: "Fit the view: a second key", setGrpKeys: "Keyboard", setKeysOpen: "Change the keys…", setKeySet: "Ready set", setKeySetHint: "A set puts its keys in; then change any of them below. Left hand: the right one stays on the mouse. A few keys never change: Esc, Enter, the arrows, the digits, Ctrl+K, ?.",
   setKeyOwn: "Signal Viewer", setKeyMatlab: "Like MATLAB's SDI", setKeyLeft: "Left hand",
   setKeyAll: "Each command and its key", setKeyPress: "Press the new key…", setKeyChange: "Change the key of: {name}", setKeyBack: "Back to {key}", setKeyBackAll: "All keys back to the set's",
   setKeyTaken: "{key} is now: {name}. Swap the two?", setKeySwap: "Swap", setKeyFixed: "{key} always keeps its own meaning. Press another key.",
-  setSpace: "Space does", setSpaceHint: "Fit the view, as in MATLAB's Simulation Data Inspector (R does it too), or the cursor on / off, as before 1.62 (C does it too)",
-  setSpaceFit: "Fit the view", setSpaceCursor: "Cursor on / off",
   setClickCursorOn: "On",
   setClickCursorOff: "Off",
   // W13.5: empty states - one sentence and one action

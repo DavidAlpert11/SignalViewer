@@ -408,6 +408,7 @@ export const COMMANDS: Command[] = [
   { id: "startpage", labelKey: "startPage", group: "hHelp", run: set({ area: "recordings", startOpen: true }) },
   // SC: the Sweeps area's Scenarios control (Next runs ▸ The next round) - from any area
   { id: "sw-scenarios", labelKey: "cmd_sw-scenarios", group: "areaSweeps", everywhere: true, run: () => requestPlace("scenarios") },
+  { id: "keys", labelKey: "setKeysOpen", group: "hHelp", icon: "Keyboard", everywhere: true, run: set({ settingsOpen: true, settingsSection: "keys" }) },
   { id: "guide", labelKey: "menuGuide", group: "hHelp", icon: "Keyboard", keys: "F1", everywhere: true, run: set({ guideOpen: true }) },
   { id: "help", labelKey: "shortcuts", group: "hHelp", icon: "Keyboard", keys: "?", everywhere: true, run: set({ helpOpen: true }) },
   ...([1, 1.12, 1.25, 1.5, 2] as const).map((v, i): Command => ({ id: `text${i + 1}`, labelKey: "hTextSize", group: "hHelp", icon: "Globe", everywhere: true,

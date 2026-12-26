@@ -1,6 +1,6 @@
 // KB-2: the keys a person changed
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { applyKeymap, chordOf, isFixedKey, keysNow, KEY_COMMANDS, KEY_SETS, NO_KEYMAP, shownKeys, takenBy, validKeymap, withKey, type Keymap } from "./keymap";
+import { applyKeymap, chordOf, isFixedKey, keysNow, KEY_COMMANDS, KEY_SETS, NO_KEYMAP, shownKeys, SPACE_IS_CURSOR, takenBy, validKeymap, withKey, type Keymap } from "./keymap";
 import src from "./shortcuts.ts?raw";
 import { translate } from "./i18n";
 import { KEY_ROWS } from "./shortcutRows";
@@ -50,6 +50,11 @@ describe("the table", () => {
   it("what was saved is used only whole", () => {
     for (const bad of [null, 3, { set: "x", keys: {} }, { set: "own" }, { set: "own", keys: { nothing: "J" } }, { set: "own", keys: { cursor: "Esc" } }, { set: "own", keys: { cursor: "D" } }, { set: "own", keys: { cursor: 4 } }])
       expect(validKeymap(bad), JSON.stringify(bad)).toBe(false);
+  });
+  it("Space is a key like the others: 1.62's choice of it for the cursor is a keymap, and may be swapped back", () => {
+    expect(validKeymap(SPACE_IS_CURSOR)).toBe(true);
+    expect(withKey(NO_KEYMAP, "cursor", "Space").keys).toEqual({ cursor: "Space", fitView: "C" });
+    expect(withKey(SPACE_IS_CURSOR, "fitView", "Space").keys).toEqual({ cursor: "" });
   });
   it("a key is written the same on every layout", () => {
     expect(chordOf({ key: "ב", code: "KeyC", ctrlKey: false, metaKey: false, altKey: false, shiftKey: false })).toBe("C");

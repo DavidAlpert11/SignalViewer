@@ -11,7 +11,7 @@ export const NO_KEYMAP: Keymap = { set: "own", keys: {} };
 
 /** The commands whose key may change, in the order they are shown: [id, its words, the key it is built with]. */
 export const KEY_COMMANDS: readonly [string, TKey, string][] = [
-  ["fitView", "hFitView", "R"], ["fitValues", "hFitValues", "Y"], ["fitTime", "hFitTime", "T"], ["zoomBack", "zoomBack", "Backspace"],
+  ["fitView", "hFitView", "Space"], ["fitView2", "setKeyFitAgain", "R"], ["fitValues", "hFitValues", "Y"], ["fitTime", "hFitTime", "T"], ["zoomBack", "zoomBack", "Backspace"],
   ["cursor", "hCursor", "C"], ["dual", "dualCursor", "D"], ["play", "hPlay", "P"], ["note", "noteAdd", "N"], ["noteSpan", "noteAddSpan", "Shift+N"],
   ["evNext", "evNext", "]"], ["evPrev", "evPrev", "["],
   ["solo", "soloPlot", "M"], ["link", "linkX", "L"], ["inspector", "hInspectorKey", "I"], ["data", "hDataPanel", "Ctrl+B"],
@@ -30,9 +30,9 @@ export const KEY_SETS: Record<KeySet, Record<string, string>> = {
 };
 
 /** Keys that keep their meaning: the browser's, the lists', the map's own and the ones that open help. */
-const FIXED = new Set(["Esc", "Enter", "Tab", "Space", "Delete", "Home", "End", "PageUp", "PageDown", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "?", "+", "-", "=", "_", "0", "F1", "F11", "F12",
+const FIXED = new Set(["Esc", "Enter", "Tab", "Delete", "Home", "End", "PageUp", "PageDown", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "?", "+", "-", "=", "_", "0", "F1", "F11", "F12",
   "Ctrl+K", "Ctrl+R", "Ctrl+Shift+Z", "Ctrl+W", "Ctrl+T", "Ctrl+N", "Ctrl+Shift+N", "Ctrl+Shift+T", "Ctrl+Shift+W", "Ctrl+C", "Ctrl+V", "Ctrl+X", "Ctrl+A", "Ctrl+F", "Alt+F4", "Q", "Shift+Q", "X", "F"]);
-const NAMED = /^(Esc|Enter|Tab|Space|Delete|Home|End|Page(Up|Down)|Arrow(Left|Right|Up|Down))$/;
+const NAMED = /^(Esc|Enter|Tab|Delete|Home|End|Page(Up|Down)|Arrow(Left|Right|Up|Down))$/;
 export const isFixedKey = (chord: string): boolean => FIXED.has(chord) || NAMED.test(last(chord)) || /^(Ctrl\+|Alt\+)?[0-9+\-=_]$/.test(chord);
 
 const last = (chord: string) => (chord.endsWith("+") ? "+" : chord.slice(chord.lastIndexOf("+") + 1));
@@ -72,8 +72,8 @@ function only(set: KeySet, all: Map<string, string>): Keymap {
 export function validKeymap(v: unknown): boolean {
   const m = v as Keymap;
   if (!m || typeof m !== "object" || !(m.set in KEY_SETS) || !m.keys || typeof m.keys !== "object") return false;
-  if (!Object.entries(m.keys).every(([id, k]) => BUILT.has(id) && typeof k === "string" && !!k && (!isFixedKey(k) || k === BUILT.get(id)))) return false;
-  const all = [...keysNow(m).values()];
+  if (!Object.entries(m.keys).every(([id, k]) => BUILT.has(id) && typeof k === "string" && (!isFixedKey(k) || k === BUILT.get(id)))) return false;
+  const all = [...keysNow(m).values()].filter(Boolean);                     // ("": a command left with no key)
   return new Set(all).size === all.length;
 }
 
@@ -94,15 +94,19 @@ export function asBuilt(e: KeyboardEvent): KeyboardEvent | null {
   }
   const key = BUILT.get(id)!, name = last(key);
   if (!typing || e.ctrlKey || e.metaKey || e.altKey) e.preventDefault();
-  return { key: /^[A-Z]$/.test(name) ? name.toLowerCase() : name, code: "", ctrlKey: key.includes("Ctrl+"), metaKey: false, altKey: false, shiftKey: key.includes("Shift+"),
+  return { key: name === "Space" ? " " : /^[A-Z]$/.test(name) ? name.toLowerCase() : name, code: "", ctrlKey: key.includes("Ctrl+"), metaKey: false, altKey: false, shiftKey: key.includes("Shift+"),
     target: e.target, defaultPrevented: false, preventDefault: () => e.preventDefault() } as unknown as KeyboardEvent;
 }
+
+/** Settings until 1.62 had one choice of keys, *Space does*: the cursor, as before that version. The same here; R fits the view. */
+export const SPACE_IS_CURSOR: Keymap = { set: "own", keys: { cursor: "Space", fitView: "" } };
+export const keyIs = (id: string, key: string): boolean => now.get(id) === key;
 
 /** Keys as they are written in the app ("Space · R", "] / [") with those that were changed. */
 export function shownKeys(text: string): string {
   return changed ? text.split(/( · | \/ )/).map((x) => built(x)).join("") : text;
 }
-const built = (x: string): string => { const id = [...BUILT].find(([, k]) => k === x)?.[0]; return id ? now.get(id)! : x; };
+const built = (x: string): string => { const id = [...BUILT].find(([, k]) => k === x)?.[0]; return id ? now.get(id) || "–" : x; };
 
 /** The sentences that name a key ("Turn the cursor on (C)"): said with the key it has now. */
 const SAY = new Set<string>(["noteNeedsSpan", "noteNeedsCursor", "tooManyPlotsSolo", "how_spectrum-span_s", "how_before-after_s", "how_note-span_s", "how_compare-cursors_s", "hp_note",

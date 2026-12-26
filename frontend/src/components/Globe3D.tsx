@@ -1,3 +1,4 @@
+import { keyIs } from "../keymap";
 import { whileMaking } from "../madeTogether";
 import { steady } from "../steadyCamera";
 import { joinNames, placeLabels, type PlacedLabel } from "../declutter";
@@ -1696,7 +1697,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       updateRef.current();
     } else if (k === "+" || k === "=") zoom3d(1);
     else if (k === "-" || k === "_") zoom3d(-1);
-    else if (k === "0" || (k === " " && useApp.getState().spaceDoes === "fit")) fitFree();          // Space fits, as on a time plot
+    else if (k === "0" || (k === " " && keyIs("fitView", "Space"))) fitFree();          // Space fits, as on a time plot
     else if (kl === "t" && objects.length) fitFree(above ? "angle" : "above");
     else if (kl === "f" && objects.length) actions.setMapCamera(plot.id, plot.followObject ? null : (objects.some((o) => o.id === cur.primary) ? cur.primary : objects[0].id));
     else if (kl === "q" && objects.length > 1) {

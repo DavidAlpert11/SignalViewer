@@ -126,7 +126,6 @@ export default function StageBar() {
   const [picker, setPicker] = useState(false);
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const solo = useApp((s) => s.soloPlot) && tab.plots.length > 1;
-  const spaceFits = useApp((s) => s.spaceDoes) === "fit";          // KB-1: the tooltips name the key Space has now
   const spanCells = gridCells(tab).cells.length;        // LY4: plots that span cells - the grid holds fewer plots
   const linkTabs = useApp((s) => s.linkXTabs);
   const showLink = tab.plots.length > 1 || linkTabs || !tab.linkX;
@@ -161,10 +160,10 @@ export default function StageBar() {
       {/* W16: linking the value axes is rare - in the More menu (and the palette); shown here while it is on */}
       {tab.linkY && <button className="btn" aria-pressed onClick={actions.toggleLinkY} title={t("linkY")}><Icon.Link /><span className="hide-narrow">{t("linkYShort")}</span></button>}
       <span className="sep" />
-      <button className="btn" onClick={actions.resetZoom} title={`${t("resetZoom")} (${shownKeys(spaceFits ? "Space · R" : "R")})`}><Icon.Reset /><span className="hide-narrow">{t("resetZoom")}</span></button>
+      <button className="btn" onClick={actions.resetZoom} title={`${t("resetZoom")} (${shownKeys("Space · R")})`}><Icon.Reset /><span className="hide-narrow">{t("resetZoom")}</span></button>
       {/* T49 item 10: the cursors next to the zoom (they are used together), icon + name, key in the tooltip */}
       <span className="sep" />
-      <button className="btn cursor-btn" aria-pressed={cursor.on} onClick={actions.toggleCursor} title={`${t("cursor")} (${shownKeys(spaceFits ? "C" : "C · Space")})`}><Icon.Cursor /><span className="hide-narrow">{t("cursor")}</span></button>
+      <button className="btn cursor-btn" aria-pressed={cursor.on} onClick={actions.toggleCursor} title={`${t("cursor")} (${shownKeys("C")})`}><Icon.Cursor /><span className="hide-narrow">{t("cursor")}</span></button>
       <button className="btn cursor-btn" aria-pressed={cursor.on && cursor.dual} onClick={actions.toggleDual} title={`${t("dualCursor")} (${shownKeys("D")})`}><Icon.Dual /><span className="hide-narrow">{t("dualCursor")}</span></button>
       {/* U7: the rare things about the plots in one labelled menu. RW-1.11: one place each - "Clear this tab's plots" is
           the first row of the top bar's Clear ▾ (it was here too); the previous zoom is here, not also in every plot's ⋯ ▸ View */}

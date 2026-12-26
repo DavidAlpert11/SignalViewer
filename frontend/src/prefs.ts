@@ -44,6 +44,8 @@ export function getPrefValue<T>(key: string): T | undefined {
   return cache[key] as T | undefined;
 }
 
+export const prefNames = (): string[] => Object.keys(cache);
+
 export function setPref(key: string, value: unknown): void {
   if (cache[key] === value) return;
   if (value === null || value === undefined) delete cache[key]; else cache[key] = value;

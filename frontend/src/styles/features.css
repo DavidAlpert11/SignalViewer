@@ -168,7 +168,7 @@
 .guide-table th, .guide-table td { border: 1px solid var(--line); padding: 4px 10px; text-align: start; }
 
 /* T18: Settings */
-.dialog.settings { width: min(560px, 94vw); }
+.dialog.settings { width: min(840px, 94vw); }
 .settings-body { display: flex; flex-direction: column; gap: var(--sp-1); padding: 8px 20px 18px; }
 /* LK-1: a row is its name with the explanation under it (up to 46 characters a line - it was a 260 px column beside
    empty space) and the control at the end, level with the name */

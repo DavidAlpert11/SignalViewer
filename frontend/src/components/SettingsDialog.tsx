@@ -1,10 +1,10 @@
 import KeysSettings from "./KeysSettings";
+import { settingsAsFile, takeSettings } from "../settings";
 import { marked } from "../i18n/drawn";
-import { useEdgeFade } from "./edgeFade";
 import { openView, type OpenView } from "../smartStart";
 import { setPref } from "../prefs";
 import { AUTO_DEFAULTS, AUTO_GROUPS, AUTO_ROWS, VEHICLE_KINDS, withVehicle, type AutoSettings, type VehicleKind } from "../autoSettings";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
 import { api, type ConfluenceInfo, type StorageInfo, type StorageKind } from "../api";
 import { LINE_STYLES, useApp, type LineStyle } from "../store";
@@ -84,7 +84,7 @@ function MapSection({ seg }: { seg: <V extends string | number>(value: V, opts: 
   const row = (label: TKey, ctl: ReactElement, hint?: TKey) => <div className="set-row"><span>{t(label)}{hint && <small>{t(hint)}</small>}</span>{ctl}</div>;
   return (
     <section className="set-map" aria-label={t("setMap")}>
-      <div className="set-group-head"><h3>{t("setMap")}</h3>
+      <div className="set-group-head" data-sec="map"><h3>{t("setMap")}</h3>
         <button className="linkbtn set-map-reset" onClick={() => { resetMapPrefs(); setElev(""); }}>{t("setMapReset")}</button></div>
       <p className="hint">{t("setMapNew")}</p>
       <div className="set-row set-map-icons"><span>{t("setMapIcon")}<small>{t("setMapIconHint")}</small></span>
@@ -130,7 +130,6 @@ export default function SettingsDialog() {
   const timeFormat = useApp((s) => s.timeFormat);
   const askBeforeClose = useApp((s) => s.askBeforeClose);
   const clickPlacesCursor = useApp((s) => s.clickPlacesCursor);
-  const spaceDoes = useApp((s) => s.spaceDoes);
   const addNewFiles = useApp((s) => s.addNewFiles);
   const lineWidth = useApp((s) => s.lineWidth);
   const lineStyle = useApp((s) => s.lineStyle);
@@ -148,61 +147,60 @@ export default function SettingsDialog() {
   const sweepOver = useApp((s) => s.sweepOver);
   const close = () => useApp.setState({ settingsOpen: false });
   useEscape(close, true);
-  // UR22: a long dialog - a filter field (a choice found by any word of its name or its hint) and the sections as a
-  // list to jump to. The filter hides the rows that do not match and the headings left with nothing under them.
+  // The owner, 2026-12-26 ("as VS Code does"): the sections at the side, one of them at a time; the search looks in all of them. A section is a
+  // heading and what follows it, up to the next one - the rows know nothing of it (layOut hides what is not asked for).
   const body = useRef<HTMLDivElement>(null);
   const [q, setQ] = useState("");
   const [heads, setHeads] = useState<string[]>([]);
-  const headsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>(".set-group-title, .set-map h3, .set-fold > summary")];
-  useLayoutEffect(() => { if (body.current) setHeads(headsOf(body.current).map((h) => h.textContent ?? "")); }, [t]);
-  useLayoutEffect(() => {
+  const asked = useApp((s) => s.settingsSection);
+  const [sec, setSec] = useState(0);
+  const layOut = useCallback(() => {
     const el = body.current;
     if (!el) return;
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const hit = (x: Element) => { const s = (x.textContent ?? "").toLowerCase(); return words.every((w) => s.includes(w)); };
-    let any = false;
-    // a row hides when it does not match; a section heading that matches keeps its whole section
-    let sectionHit = false;
-    for (const x of el.querySelectorAll<HTMLElement>(".settings-body > *, .set-map > *")) {
-      if (x.classList.contains("set-map") || x.classList.contains("set-filter")) continue;
-      const head = x.matches(".set-group-title, .set-group-head");
-      if (head) sectionHit = !!words.length && hit(x);
-      const show = !words.length || sectionHit || hit(x);
-      x.hidden = !show && !head;
-      if (show && !head && words.length) any = true;
-      if (x.matches("details.set-fold") && words.length && show) (x as HTMLDetailsElement).open = true;
+    const items = [...el.children].flatMap((x) => (x.classList.contains("set-map") ? [...x.children] : [x])) as HTMLElement[];
+    const names: string[] = [];
+    let any = false, head: HTMLElement | null = null, headHit = false, seen = false;
+    const endOf = () => { if (head && words.length) head.hidden = !seen; };              // a heading with nothing found under it hides too
+    for (const x of items) {
+      if (x.matches(".set-filter-none")) continue;
+      if (x.matches(".set-group-title, .set-group-head")) {
+        endOf();
+        names.push((x.querySelector("h3") ?? x).textContent ?? "");
+        head = x; headHit = !!words.length && hit(x); seen = false;
+        x.hidden = !words.length && names.length - 1 !== sec;
+        continue;
+      }
+      let show = words.length ? headHit || hit(x) : names.length - 1 === sec;
+      if (x.matches("details.set-sub")) {                                             // a group of limits: closed, open on what is found in it
+        const whole = headHit || !!words.length && hit(x.querySelector("summary")!);
+        const rows = [...x.querySelectorAll<HTMLElement>(".set-row")];
+        for (const r of rows) r.hidden = !!words.length && !whole && !hit(r);
+        if (words.length) { show = rows.some((r) => !r.hidden); (x as HTMLDetailsElement).open = show; x.dataset.found = "1"; }
+        else if (x.dataset.found) { (x as HTMLDetailsElement).open = false; delete x.dataset.found; }
+      }
+      x.hidden = !show;
+      if (show && words.length) { any = true; seen = true; }
     }
-    // a heading with no row shown under it hides too
-    for (const h of el.querySelectorAll<HTMLElement>(".set-group-title, .set-group-head")) {
-      let n = h.nextElementSibling as HTMLElement | null, seen = false;
-      while (n && !n.matches(".set-group-title, .set-group-head, .set-map")) { if (!n.hidden) { seen = true; break; } n = n.nextElementSibling as HTMLElement | null; }
-      h.hidden = !!words.length && !seen;
-    }
+    endOf();
     el.dataset.none = words.length && !any ? "1" : "";
-  }, [q, lang]);
-  // FD-1: a section starts right under the filter and its chips, which stay at the top - not behind them
-  const showAt = (h: HTMLElement) => {
-    const el = body.current;
-    if (!el) return;
-    const bar = el.querySelector<HTMLElement>(".set-filter")?.offsetHeight ?? 0;
-    el.scrollTop += h.getBoundingClientRect().top - el.getBoundingClientRect().top - bar - 4;
-  };
-  useLayoutEffect(() => {                    // opened from a link about one section (Checks ▸ Open Settings): start there
-    const sec = useApp.getState().settingsSection;
-    if (!sec) return;
+    setHeads((was) => (was.join("|") === names.join("|") ? was : names));
+  }, [q, sec]);
+  useLayoutEffect(() => {
+    layOut();
+    if (!body.current) return;
+    body.current.scrollTop = 0;
+    const seen = new MutationObserver(layOut);              // (rows that come later: the updates' state, a choice that opens others, the language)
+    seen.observe(body.current, { childList: true, subtree: true, characterData: true });
+    return () => seen.disconnect();
+  }, [layOut]);
+  useLayoutEffect(() => {                    // opened from a link about one section (Checks ▸ Open Settings): it is the one shown
+    if (!asked) return;
     useApp.setState({ settingsSection: "" });
-    const h = body.current?.querySelector<HTMLElement>(`[data-sec="${sec}"]`);
-    if (h) showAt(h);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const jump = (i: number) => {
-    if (!body.current || !headsOf(body.current)[i]) return;
-    setQ("");
-    // (after the filter's rows are back)
-    requestAnimationFrame(() => { const h = body.current && headsOf(body.current)[i]; if (h) showAt(h); });
-  };
-  const secs = useRef<HTMLElement>(null);
-  useEdgeFade(secs, heads.length);
+    const at = [...(body.current?.querySelectorAll<HTMLElement>(".set-group-title, .set-group-head") ?? [])].findIndex((h) => h.dataset.sec === asked);
+    if (at >= 0) { setQ(""); setSec(at); }
+  }, [asked]);
   const [openAs, setOpenAs] = useState<OpenView>(openView);
   const seg = <V extends string | number>(value: V, opts: [V, string][], set: (v: V) => void, label: string) => (
     <span className="seg" role="radiogroup" aria-label={label}>
@@ -214,19 +212,20 @@ export default function SettingsDialog() {
       <div className="dialog settings" role="dialog" aria-label={t("settings")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{t("settings")}</h2>
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
+        <div className="set-filter">
+          {/* LK-1: the search is where the dialog opens (the close button opened with a focus box around it) */}
+          <label className="filter dialog-filter"><Icon.Search />
+            <input type="search" className="set-filter-q" autoFocus value={q} placeholder={t("setFilter")} aria-label={t("setFilter")}
+              onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setQ(""); } }} /></label>
+        </div>
+        <div className="set-two">
+        <nav className="set-sections" aria-label={t("setSections")}>
+          {heads.map((h, i) => <button key={h} className={`set-section${!q.trim() && i === sec ? " on" : ""}`} aria-current={!q.trim() && i === sec ? "true" : undefined}
+            onClick={() => { setQ(""); setSec(i); }}>{h}</button>)}
+        </nav>
         <div className="dialog-body settings-body" ref={body}>
-          <div className="set-filter">
-            {/* LK-1: the search is where the dialog opens (the close button opened with a focus box around it) */}
-            <label className="filter dialog-filter"><Icon.Search />
-              <input type="search" className="set-filter-q" autoFocus value={q} placeholder={t("setFilter")} aria-label={t("setFilter")}
-                onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape" && q) { e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setQ(""); } }} /></label>
-            <nav className="set-sections" aria-label={t("setSections")} ref={secs}
-              onWheel={(e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) e.currentTarget.scrollLeft += document.documentElement.dir === "rtl" ? -e.deltaY : e.deltaY; }}>
-              {heads.map((h, i) => <button key={h} className="chip-s set-section" onClick={() => jump(i)}>{h}</button>)}
-            </nav>
-            {q.trim() && <p className="hint set-filter-none">{t("setFilterNone")}</p>}
-          </div>
-          <h3 className="set-group-title">{t("setGrpLook")}</h3>
+          {q.trim() && <p className="hint set-filter-none">{t("setFilterNone")}</p>}
+          <h3 className="set-group-title" data-sec="look">{t("setGrpLook")}</h3>
           <div className="set-row"><span>{t("setLanguage")}</span>
             {seg(lang, [["en", "English"], ["he", "עברית"]], (v) => useApp.setState({ lang: v }), t("setLanguage"))}</div>
           <div className="set-row"><span>{t("theme")}</span>
@@ -249,16 +248,14 @@ export default function SettingsDialog() {
             {seg(copyScale, [[1, t("setCopyScale1")], [2, t("setCopyScale2")], [3, t("setCopyScale3")]], (v) => useApp.setState({ copyScale: v }), t("setCopyScale"))}</div>
           <div className="set-row"><span>{t("setBandInCard")}<small>{t("setBandInCardHint")}</small></span>
             {seg(bandInCard ? "in" : "above", [["in", t("setBandInCardIn")], ["above", t("setBandInCardAbove")]], (v) => useApp.setState({ bandInCard: v === "in" }), t("setBandInCard"))}</div>
-          <h3 className="set-group-title">{t("setGrpTime")}</h3>
+          <h3 className="set-group-title" data-sec="time">{t("setGrpTime")}</h3>
           <div className="set-row"><span>{t("setTime")}<small>{t("setTimeHint")}</small></span>
             {seg(timeFormat, [["seconds", t("setTimeSeconds")], ["clock", t("setTimeClock")]], (v) => useApp.setState({ timeFormat: v }), t("setTime"))}</div>
                     <div className="set-row"><span>{t("setClickCursor")}<small>{t("setClickCursorHint")}</small></span>
             {seg(clickPlacesCursor ? "on" : "off", [["on", t("setClickCursorOn")], ["off", t("setClickCursorOff")]], (v) => useApp.setState({ clickPlacesCursor: v === "on" }), t("setClickCursor"))}</div>
           <h3 className="set-group-title" data-sec="keys">{t("setGrpKeys")}</h3>
-          <div className="set-row set-space"><span>{t("setSpace")}<small>{t("setSpaceHint")}</small></span>
-            {seg(spaceDoes, [["fit", t("setSpaceFit")], ["cursor", t("setSpaceCursor")]], (v) => useApp.setState({ spaceDoes: v }), t("setSpace"))}</div>
           <KeysSettings />
-          <h3 className="set-group-title">{t("setGrpWork")}</h3>
+          <h3 className="set-group-title" data-sec="work">{t("setGrpWork")}</h3>
           <div className="set-row set-add-new"><span>{t("setAddNew")}<small>{t("setAddNewHint")}</small></span>
             {seg(addNewFiles ? "always" : "ask", [["ask", t("setAddNewAsk")], ["always", t("setAddNewAlways")]], (v) => useApp.setState({ addNewFiles: v === "always" }), t("setAddNew"))}</div>
           <div className="set-row set-open-view"><span>{t("setOpenView")}<small>{t("setOpenViewHint")}</small></span>
@@ -282,7 +279,7 @@ export default function SettingsDialog() {
           <div className="set-row set-sweep-over"><span>{t("setSweepOver")}<small>{t(sweepOver === "density" ? "setSweepOverDensityHint" : "setSweepOverSampleHint")}</small></span>
             {seg(sweepOver, [["density", t("setSweepOverDensity")], ["sample", t("setSweepOverSample")]], (v) => useApp.setState({ sweepOver: v }), t("setSweepOver"))}</div>
           <AutoEventsSection />
-          <h3 className="set-group-title">{t("setGrpReports")}</h3>
+          <h3 className="set-group-title" data-sec="reports">{t("setGrpReports")}</h3>
           <BrandSection />
           <div className="set-row set-report-paths"><span>{t("setReportPaths")}<small>{t("setReportPathsHint")}</small></span>
             {seg(reportPaths ? "full" : "name", [["name", t("setReportPathsName")], ["full", t("setReportPathsFull")]], (v) => useApp.setState({ reportPaths: v === "full" }), t("setReportPaths"))}</div>
@@ -293,7 +290,7 @@ export default function SettingsDialog() {
           <div className="set-row set-diff-small"><span>{t("setDiffSmall")}<small>{t("setDiffSmallHint")}</small></span>
             <span className="set-lines-ctl"><input type="number" className="set-num" aria-label={t("setDiffSmall")} min={0.1} max={100} step={0.5} value={diffSmall}
               onChange={(e) => { const v = Number(e.target.value); if (Number.isFinite(v) && v > 0 && v <= 100) useApp.setState({ diffSmall: v }); }} /> %</span></div>
-          <h3 className="set-group-title">{t("cfGroup")}</h3>
+          <h3 className="set-group-title" data-sec="confluence">{t("cfGroup")}</h3>
           <ConfluenceSection />
           {/* CP3: how Copy for Confluence shows the page - the HTML macro, or the user macro an administrator installs once */}
           <div className="set-row set-confluence"><span>{t("setConfluence")}<small>{t(confluenceMacro === "user" ? "setConfluenceUserHint" : "setConfluenceHint")}</small></span>
@@ -301,7 +298,7 @@ export default function SettingsDialog() {
               {seg(confluenceMacro, [["html", t("setConfluenceHtml")], ["user", t("setConfluenceUser")]], (v) => useApp.setState({ confluenceMacro: v }), t("setConfluence"))}
               <button className="btn sm outline set-confluence-save" onClick={() => { void saveConfluenceMacro(); }}>{t("setConfluenceSaveBtn")}</button>
             </span></div>
-          <h3 className="set-group-title">{t("setGrpNet")}</h3>
+          <h3 className="set-group-title" data-sec="net">{t("setGrpNet")}</h3>
           <div className="set-row"><span>{t("setOffline")}<small>{t(offlineForced ? "setOfflineForced" : "setOfflineHint")}</small></span>
             {offlineForced
               ? <span className="seg" aria-label={t("setOffline")}><button className="on" disabled aria-checked>{t("setOfflineOn")}</button></span>
@@ -312,10 +309,13 @@ export default function SettingsDialog() {
           <UpdatesSection />
 
           <MapSection seg={seg} />
+          <h3 className="set-group-title" data-sec="files">{t("setGrpFiles")}</h3>
+          <SettingsFileRow />
           <LabRow />
           <p className="hint">{t("setKept")}</p>
-          {/* W16: what the app keeps on disk is looked at rarely - folded */}
-          <details className="set-fold"><summary>{t("storage")}</summary><StorageSection /></details>
+          <h4 className="set-sub-title">{t("storage")}</h4>
+          <StorageSection />
+        </div>
         </div>
       </div>
     </div>
@@ -447,12 +447,45 @@ function AutoEventsSection() {
       <select aria-label={t("setAutoVehicle")} value={o.vehicle ?? "generic"} onChange={(e) => useApp.setState({ autoEvents: withVehicle(o, e.target.value as VehicleKind) })}>
         {VEHICLE_KINDS.map((v) => <option key={v} value={v}>{t(`setVehicle_${v}` as TKey)}</option>)}
       </select></div>
-    {AUTO_GROUPS.map((g) => <Fragment key={g}>
-      <h4 className="set-sub-title" data-auto-group={g}>{t(`setAutoGrp_${g}` as TKey)}</h4>
-      {AUTO_ROWS.filter((r) => r.grp === g).map(num)}
-      {g === "pairs" && <>{onOff("inactive")}{onOff("shade")}{onOff("states")}</>}
-      {g === "act" && onOff("modelSigns")}
-    </Fragment>)}
+    {/* each group closed, with what was changed in it: thirty numbers in a row were the loudest thing of the settings (owner, 2026-12-26) */}
+    {AUTO_GROUPS.map((g) => {
+      const rows = AUTO_ROWS.filter((r) => r.grp === g), own = rows.filter((r) => o[r.k] !== AUTO_DEFAULTS[r.k]).length;
+      return <details key={g} className="set-sub" data-auto-group={g}>
+        <summary>{t(`setAutoGrp_${g}` as TKey)}{own > 0 && <small className="set-sub-own">{t("setAutoOwn", { n: own })}</small>}</summary>
+        {rows.map(num)}
+        {g === "pairs" && <>{onOff("inactive")}{onOff("shade")}{onOff("states")}</>}
+        {g === "act" && onOff("modelSigns")}
+      </details>; })}
     <div className="set-row"><span /><button className="linklike set-auto-reset" onClick={() => useApp.setState({ autoEvents: AUTO_DEFAULTS })}>{t("setAutoReset")}</button></div>
   </>;
+}
+
+/** The settings as a file: everything chosen here and the keys, for another computer - or, named settings.json, for a lab's folder. */
+function SettingsFileRow() {
+  const t = useT();
+  const file = useRef<HTMLInputElement>(null);
+  const toast = useApp((s) => s.toast);
+  const save = async () => {
+    const path = await pickPath({ mode: "save", title: t("setFileSave"), exts: [".json"], defaultName: "settings.json" });
+    if (!path) return;
+    try { const r = await api.saveText(path, JSON.stringify(settingsAsFile(), null, 2) + "\n", ".json", false); toast({ kind: "info", text: t("setFileSaved", { path: r.path }) }); }
+    catch (e) { toast({ kind: "error", text: (e as Error).message }); }
+  };
+  const load = async (f: File | undefined) => {
+    if (!f) return;
+    const undo = t("undo");
+    try {
+      const got = takeSettings(await f.text());
+      toast({ kind: "info", text: t("setFileTaken", { n: got.taken, name: f.name }) + (got.left.length ? " " + t("setFileLeft", { list: got.left.slice(0, 5).join(", ") + (got.left.length > 5 ? "…" : "") }) : ""),
+        ms: 12000, action: { label: undo, run: got.back } });
+    } catch { toast({ kind: "error", text: t("setFileBad", { name: f.name }) }); }
+  };
+  return (
+    <div className="set-row set-file"><span>{t("setFile")}<small>{t("setFileHint")}</small></span>
+      <span className="set-lines-ctl">
+        <button className="btn sm outline set-file-save" onClick={() => { void save(); }}>{t("setFileSave")}</button>
+        <button className="btn sm outline set-file-load" onClick={() => file.current?.click()}>{t("setFileLoad")}</button>
+        <input ref={file} type="file" accept=".json,application/json" hidden onChange={(e) => { void load(e.target.files?.[0]); e.target.value = ""; }} />
+      </span></div>
+  );
 }

@@ -12,8 +12,9 @@ def _keys(pg):
     pg.evaluate("window.__sv.setState({ helpOpen: true })")
     pg.locator(".dialog.help .help-keys").click()                                # from the shortcuts sheet
     pg.wait_for_selector(".dialog.settings .set-keyset")
-    if not pg.locator(".key-list").is_visible():
-        pg.locator(".set-keys > summary").click()
+    pg.locator(".key-list").wait_for()
+    # every section's name is in sight (they were in one row, the last ones cut off)
+    assert pg.evaluate("(() => { const n = document.querySelector('.set-sections'), r = n.getBoundingClientRect(); return [...n.children].every((c) => { const b = c.getBoundingClientRect(); return b.left >= r.left - 1 && b.right <= r.right + 1 && b.bottom <= r.bottom + 1; }); })()")
 
 
 def _press_on(pg, cmd, key):

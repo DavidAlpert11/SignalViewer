@@ -20,9 +20,8 @@ def test_moved_controls_are_still_reachable(pg):
     pg.keyboard.press("Control+k"); pg.fill(".palette-input", "Link value axes"); pg.keyboard.press("Enter")
     pg.wait_for_function("window.__sv.state().ws.tabs[0].linkY === false")
     pg.click(".topbar [aria-label='Settings']")
-    fold = pg.locator(".dialog.settings details.set-fold")
-    assert not fold.evaluate("d => d.open")
-    fold.locator("summary").click()
+    assert not pg.locator(".set-storage").first.is_visible()                 # rarely looked at: in the last section
+    pg.locator(".set-sections .set-section", has_text="Files and this computer").click()
     pg.wait_for_selector(".set-storage .btn")
     pg.keyboard.press("Escape")
 

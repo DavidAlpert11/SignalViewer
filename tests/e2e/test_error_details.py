@@ -24,7 +24,7 @@ def test_ui_error_is_logged_and_copy_error_details_has_it(pg):
         pytest.fail("the UI error did not reach the log")
 
     pg.evaluate("window.__sv.setState({ helpOpen: true })")
-    pg.click(".help-foot button")
+    pg.click(".help-foot button:has-text('Copy')")
     pg.wait_for_selector("text=Error details copied")
     clip = pg.evaluate("navigator.clipboard.readText()")
     assert clip.startswith("Signal Viewer ") and "System:" in clip and "probe e2e 31337" in clip

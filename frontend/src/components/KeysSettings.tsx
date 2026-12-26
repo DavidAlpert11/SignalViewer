@@ -33,8 +33,8 @@ export default function KeysSettings() {
           {SETS.map(([v, l]) => <button key={v} role="radio" aria-checked={map.set === v} className={map.set === v ? "on" : ""} data-set={v}
             onClick={() => { done(); useApp.setState({ keymap: { set: v, keys: {} } }); }}>{t(l)}</button>)}
         </span></div>
-      <details className="set-fold set-keys"><summary>{t("setKeyAll")}</summary>
-        <ul className="key-list">
+      <div className="set-keys">
+        <ul className="key-list" aria-label={t("setKeyAll")}>
           {KEY_COMMANDS.map(([id]) => {
             const key = keys.get(id)!, base = setKey(map, id), on = asks === id;
             return (
@@ -43,14 +43,14 @@ export default function KeysSettings() {
                 {key !== base && !on && <button className="iconbtn sm key-back" title={t("setKeyBack", { key: base })} aria-label={t("setKeyBack", { key: base })} onClick={() => give(id, base)}><Icon.Undo /></button>}
                 <button className={`btn sm key-now${on ? " asks" : ""}`} aria-label={`${t("setKeyChange", { name: words(id) })} (${key})`}
                   onClick={() => { setWait(null); setAsks(on ? null : id); }} onKeyDown={on ? (e) => pressed(e, id) : undefined} onBlur={(e) => { if (on && !e.relatedTarget?.closest(".key-ask")) done(); }}>
-                  {on ? t("setKeyPress") : <span className="kbd" dir="ltr">{key}</span>}</button>
+                  {on ? t("setKeyPress") : <span className="kbd" dir="ltr">{key || "–"}</span>}</button>
                 {on && wait && <p className="key-ask" role="status">{wait.fixed ? t("setKeyFixed", { key: wait.key }) : <>
                   {t("setKeyTaken", { key: wait.key, name: words(takenBy(map, id, wait.key) ?? id) })} <button className="btn sm key-swap" onClick={() => give(id, wait.key)}>{t("setKeySwap")}</button></>}</p>}
               </li>);
           })}
         </ul>
         {own && <button className="btn sm key-back-all" onClick={() => { done(); useApp.setState({ keymap: { set: map.set, keys: {} } }); }}>{t("setKeyBackAll")}</button>}
-      </details>
+      </div>
     </>
   );
 }

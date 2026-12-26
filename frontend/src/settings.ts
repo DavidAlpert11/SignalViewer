@@ -3,8 +3,9 @@
    and a session file opened later does not change them. */
 import { useApp } from "./store";
 import { inspectorPref } from "./store/inspector";
-import { getPrefValue, offlineForcedByEnv, setPref } from "./prefs";
-import { NO_KEYMAP, applyKeymap, validKeymap, type Keymap } from "./keymap";
+import { getPrefValue, offlineForcedByEnv, prefNames, setPref } from "./prefs";
+import { loadMapPrefs } from "./mapDefaults";
+import { NO_KEYMAP, SPACE_IS_CURSOR, applyKeymap, validKeymap, type Keymap } from "./keymap";
 import { validAuto, withAutoDefaults, type AutoSettings } from "./autoSettings";
 
 const KEYS = [
@@ -12,7 +13,7 @@ const KEYS = [
   "clickPlacesCursor", "addNewFiles",
   "askBeforeClose", "bandInCard", "runLineAs", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
   "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter", "reportMadeLine", "autoEvents",
-  "presenter", "spaceDoes", "keymap",
+  "presenter", "keymap",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -48,7 +49,6 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   reportFooter: (v) => typeof v === "string" && v.length <= 200,
   autoEvents: validAuto,
   presenter: (v) => typeof v === "boolean",
-  spaceDoes: (v) => v === "fit" || v === "cursor",
   keymap: validKeymap,
 };
 
@@ -67,10 +67,43 @@ export function applySettings(): void {
   set.offlineForced = offlineForcedByEnv();
   const insp = inspectorPref();
   if (insp) set.inspectorOpen = insp === "open";
+  if (!set.keymap && getPrefValue("spaceDoes") === "cursor") set.keymap = SPACE_IS_CURSOR;          // (a choice of 1.62)
   applyKeymap((set.keymap as Keymap | undefined) ?? NO_KEYMAP);
   useApp.setState(set);
   useApp.subscribe((s, prev) => {
     if (s.keymap !== prev.keymap) applyKeymap(s.keymap);
     for (const k of KEYS) if (s[k] !== prev[k]) setPref(k, s[k] as unknown);
   });
+}
+
+/** Other settings of the dialog, kept beside these by their own files (mapDefaults.ts, smartStart.ts): the names they are kept under. */
+const BESIDE = /^sv3\.(map\.[\w.]+|openView)$/;
+
+/** What this person chose, as a file: the names and values a lab folder's settings.json has too. Not in it: what is of this computer or of one
+ *  person alone (the updates' folder, Confluence's address and token, the logo, widths of panels). */
+export function settingsAsFile(): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const k of KEYS) { const v = getPrefValue(k); if (v !== undefined && VALID[k](v)) out[k] = v; }
+  return { ...out, ...Object.fromEntries(prefNames().filter((k) => BESIDE.test(k)).sort().map((k) => [k, getPrefValue(k)])) };
+}
+/** A file's settings taken - each one that is known and whole; `left`: the names of the others, `back`: as it was before. Throws: not such a file. */
+export function takeSettings(text: string): { taken: number; left: string[]; back: () => void } {
+  const got = JSON.parse(text) as Record<string, unknown>;
+  if (!got || typeof got !== "object" || Array.isArray(got)) throw new Error("not a settings file");
+  const st = useApp.getState() as unknown as Record<string, unknown>;
+  const set: Record<string, unknown> = {}, was: Record<string, unknown> = {}, beside: Record<string, unknown> = {}, left: string[] = [];
+  if (got.spaceDoes === "cursor" && !("keymap" in got)) got.keymap = SPACE_IS_CURSOR;          // (a file of 1.62)
+  for (const [k, v] of Object.entries(got)) {
+    if ((KEYS as readonly string[]).includes(k) && VALID[k as Key](v)) { set[k] = k === "autoEvents" ? withAutoDefaults(v as AutoSettings) : v; was[k] = st[k]; }
+    else if (BESIDE.test(k) && ["string", "number", "boolean"].includes(typeof v)) { beside[k] = getPrefValue(k); setPref(k, v); }
+    else if (k !== "spaceDoes") left.push(k);
+  }
+  if (!Object.keys(set).length && !Object.keys(beside).length) throw new Error("not a settings file");
+  useApp.setState(set);
+  loadMapPrefs();
+  return { taken: Object.keys(set).length + Object.keys(beside).length, left, back: () => {
+    useApp.setState(was);
+    for (const [k, v] of Object.entries(beside)) setPref(k, v);
+    loadMapPrefs();
+  } };
 }

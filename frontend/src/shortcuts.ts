@@ -21,15 +21,14 @@ export const TEXT_SCALES = [1, 1.12, 1.25, 1.5, 2] as const;
 /** the one-time word about Space's new meaning was shown (prefs: once per user, not per workspace) */
 const SPACE_TOLD = "spaceFitTold";
 
-/** Space on a plot: fit everything (time plots: the tab's zoom; the map / 3D: its camera), or the cursor (Settings). */
+/** Space on a plot: fit everything (time plots: the tab's zoom; the map / 3D: its camera). */
 function spaceKey() {
   const st = useApp.getState();
-  if (st.spaceDoes === "cursor") { actions.toggleCursor(); return; }
   actions.fitView();
   if (!getPrefValue<boolean>(SPACE_TOLD)) {
     setPref(SPACE_TOLD, true);
     st.toast({ kind: "info", key: "space-fit", text: translate(st.lang, "spaceNowFits"), words: { key: "spaceNowFits" }, ms: 20000,
-      action: { label: translate(st.lang, "settings"), words: { key: "settings" }, run: () => useApp.setState({ settingsOpen: true }) } });
+      action: { label: translate(st.lang, "settings"), words: { key: "settings" }, run: () => useApp.setState({ settingsOpen: true, settingsSection: "keys" }) } });
   }
 }
 let spaceTaken = false;                // set by handleKey, read by handleKeyUp
@@ -37,7 +36,12 @@ let spaceTaken = false;                // set by handleKey, read by handleKeyUp
 /** A key pressed: as the command it is given to knows it (keymap.ts), then what the app does with it. */
 export function handleKey(pressed: KeyboardEvent): void {
   const e = asBuilt(pressed);
-  if (e) act(e);
+  if (!e) return;
+  if (e !== pressed && keyOf(pressed) === " ") {               // Space given to another command: still the button's the keyboard is on
+    if (isPressable(pressed.target) && keyboardFocused(pressed.target)) return;
+    spaceTaken = true;
+  }
+  act(e);
 }
 function act(e: KeyboardEvent): void {
   const st = useApp.getState();

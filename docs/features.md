@@ -448,7 +448,7 @@ One kind of recording among the others - with its own ready views, its health ch
 
 ### Cursor
 
-- C on/off (Space fits the view; *Settings → Space does* gives Space back to the cursor)
+- C on/off (Space fits the view; *Settings ▸ Keyboard* can give Space to the cursor)
 - Click / drag
 - Two cursors with ΔT, Δ and Δ/ΔT; their times are written under the plot, in the time axis' margin - never on the curves
 - A plot's head is one row while it fits: title, type, legend; a plot with one line shows its name once (in its chip; *Rename the plot…* in its menu); the active plot has a ring; the time axis shows its unit after its last number

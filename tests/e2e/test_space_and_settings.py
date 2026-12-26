@@ -57,16 +57,18 @@ def test_space_fits_c_is_the_cursor_and_the_change_is_said_once(pg):
     pg.wait_for_function(f"window.__sv.state().cursor.on === {'false' if on else 'true'}")
     # Settings: Space is the cursor again, as before
     pg.evaluate("window.__sv.setState({ settingsOpen: true })")
-    pg.locator(".dialog.settings .set-space button[role=radio]", has_text="Cursor on / off").click()
+    pg.locator(".key-list li[data-key=cursor] .key-now").click()                # (KB-2: a key like the others; it was Fit's: swapped)
+    pg.keyboard.press("Space"); pg.locator(".key-swap").click()
+    pg.locator(".key-list li[data-key=cursor] .kbd", has_text="Space").wait_for()
     pg.keyboard.press("Escape")
-    pg.wait_for_function("window.__sv.state().spaceDoes === 'cursor' && !window.__sv.state().settingsOpen")
+    pg.wait_for_function("!window.__sv.state().settingsOpen")
     now = pg.evaluate("window.__sv.state().cursor.on")
     _zoom(pg)
     pg.locator(".plot.active .u-over").click(position={"x": 60, "y": 40})
     pg.keyboard.press("Space")
     pg.wait_for_function(f"window.__sv.state().cursor.on === {'false' if now else 'true'}")
     assert pg.evaluate(ZOOMED)
-    pg.evaluate("window.__sv.setState({ spaceDoes: 'fit' })")
+    pg.evaluate("window.__sv.setState({ keymap: { set: 'own', keys: {} } })")
 
 
 def test_keys_on_a_hebrew_layout(pg):
