@@ -28,7 +28,7 @@ export const MAP_DEFAULTS: MapPrefs = {
   camera: "free", relation: "shown", names: "shown", trackWidth: 2.5, modelSize: 26,
   units: "metric", coords: "dd", rate: 10, story: "on", storyLength: 90,
 };
-const KINDS: ObjectKind[] = ["aircraft", "uav", "drone", "missile", "ship", "vehicle"];
+const KINDS: ObjectKind[] = ["aircraft", "uav", "drone", "missile", "ship", "vehicle", "target"];
 export const MAP_CHOICES = {
   kinds: KINDS,
   camera: ["free", "centre"] as const,
@@ -121,6 +121,9 @@ export function fmtDistance(m: number, lang: string, units: MapPrefs["units"] = 
   const num = whole ? (Math.round(v) + 0).toLocaleString(loc) : v.toLocaleString(loc, far);
   return quantity(`${sign && m >= 0 ? "+" : ""}${bare(num)}`, unit, lang);
 }
+/** How far a town is: whole kilometres (nautical miles) - its middle is no closer known. */
+export const fmtAway = (m: number, lang: string, units: MapPrefs["units"] = mapPrefs().units): string =>
+  (units === "imperial" ? quantity(String(Math.max(1, Math.round(m / 1852))), "NM", lang) : quantity(String(Math.max(1, Math.round(m / 1000))), "km", lang));
 /** (he-IL writes a mark before a minus: the isolate around the number does its work) */
 const bare = (s: string) => s.replace(/[\u200e\u200f]/g, "");
 

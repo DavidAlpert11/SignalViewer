@@ -194,6 +194,17 @@ export function borderTile(countries: Country[], z: number, x: number, y: number
 /* --------------------------------------------------------------- names (one rule for both maps: which names at which zoom) */
 /** Places by importance, more as you zoom in: cities first; towns from zoom ~9; villages only from zoom 11. */
 export const placeMaxRank = (z: number) => (z < 4 ? 2 : z < 5 ? 3 : z < 6 ? 4 : z < 9 ? 5 : z < 11 ? 6 : z < 12 ? 8 : 9);
+/** The town nearest to a place, and how far (metres): said where no town is in the picture - a flight in open country is somewhere too. */
+export function nearestTown(places: Place[], lat: number, lon: number): { place: Place; m: number } | null {
+  let best: { place: Place; m: number } | null = null;
+  const k = Math.cos((lat * Math.PI) / 180);
+  for (const p of places) {
+    if (p.a) continue;
+    const m = 111320 * Math.hypot(p.y - lat, (((p.x - lon + 540) % 360) - 180) * k);
+    if (m < 200e3 && (!best || m < best.m)) best = { place: p, m };
+  }
+  return best;
+}
 export const placeShown = (p: Place, z: number) => z >= 3 && p.r <= placeMaxRank(z) && (!p.a || z >= 8);
 export const countryShown = (c: Country, z: number) => c.r <= z + 2.5 && z < 9;
 

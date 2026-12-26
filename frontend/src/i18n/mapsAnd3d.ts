@@ -26,6 +26,8 @@ export const en = {
   g3Camera: "Camera",
   g3CamFree: "Free",
   mapReadoutGround: "ground", terrainCoarse: "coarse terrain, {d}", terrainOver: "above coarse terrain ({d}), approximate",
+  nearTown: "Near {town} ({d})",
+  notToScale: "Vehicles not to scale",
   drawnGround: "Illustrated ground: houses, streets, fields, trees are not real",
   mapReadoutFrom: "from {name}",
   g3CamFreeHint: "Move the view yourself",
