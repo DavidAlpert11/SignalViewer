@@ -97,6 +97,24 @@ export function heightAt(o: MapObject, tr: Track3, i: number): number {
   return a;
 }
 
+/** The heights of a point aimed at that has none of its own, into `hs`: for each place it held, the vehicle's (`o`, `tr`) where it passed nearest. */
+export function passHeights(o: MapObject, tr: Track3, aim: Pick<Track3, "t" | "lat" | "lon">, hs: Float64Array): void {
+  let at = NaN, on = NaN, h = NaN;
+  for (let i = 0; i < aim.t.length; i++) {
+    if (aim.lat[i] !== at || aim.lon[i] !== on) {
+      at = aim.lat[i]; on = aim.lon[i];
+      const k = Math.cos((at * Math.PI) / 180);
+      let best = Infinity, b = -1;
+      for (let j = 0; j < tr.t.length; j++) {
+        const d = (tr.lat[j] - at) ** 2 + ((tr.lon[j] - on) * k) ** 2;
+        if (d < best && Number.isFinite(heightAt(o, tr, j))) { best = d; b = j; }
+      }
+      h = b < 0 ? NaN : heightAt(o, tr, b);
+    }
+    if (Number.isFinite(h)) hs[i] = h;
+  }
+}
+
 /** Where a mark of the recording stands: at the height its object is drawn at (its heights may be above the ground where it began, not
  *  above the sea). null: as it is written. `base`: the ground where the first of them began - for a point that is not on the track. */
 export function markHeight(alt: number | null, t: number | null, objects: MapObject[], tracks: Record<string, Track3>, aim: boolean): number | null {
