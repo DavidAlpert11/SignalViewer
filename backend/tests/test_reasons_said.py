@@ -14,16 +14,20 @@ from svcore import study as S
 
 web = TestClient(app)
 PROGRAM = r'''
-import json, os, sys
+import json, os, sys, time
 a = sys.argv[1:]; out, n, p = a[0], a[1], dict(zip(a[2::2], a[3::2]))
 x, y, name = float(p["a"]), float(p["b"]), p.get("table", "")
 do = json.load(open("do.json")); k = do.get("%s%g,%g" % (name, x, y), do.get("*", "ok"))
-open("journal.txt", "a").write(json.dumps({"n": n, "a": x, "b": y, "table": name, "end": k}) + "\n")
+def log(end): open("journal.txt", "a").write(json.dumps({"n": n, "a": x, "b": y, "table": name, "end": end, "at": time.time_ns()}) + "\n")
+log(None)
+time.sleep(do.get("sleep", 0))
+if k != "ok": log(k)
 if k == "fail": sys.exit("solver diverged at step %d" % (1000 + x * 37 + y * 11))
 if k == "nothing": sys.exit(0)
 os.makedirs(out, exist_ok=True)
 with open(os.path.join(out, "r_%s.csv" % n), "w") as f:
     f.write("cost\n<<bad\x00,,\"un" if k == "bad" else "cost\n%r\n" % ((x - 3) ** 2 + 2 * (y - 5) ** 2 - (name == "B")))
+if k == "ok": log(k)
 '''
 
 
@@ -53,7 +57,8 @@ def run(path, **m):
 
 
 def journal(tmp):
-    return [json.loads(x) for x in (tmp / "journal.txt").read_text().splitlines()]
+    """Each start that ended by itself, in order."""
+    return [x for x in map(json.loads, (tmp / "journal.txt").read_text().splitlines()) if x["end"]]
 
 
 def results(path, table="T1"):
@@ -113,6 +118,17 @@ def test_why_lists_what_is_counted(tmp_path, tables):
     path = study(tmp_path, {"*": "fail"} if tables == 1 else {"A2,4": "nothing", "A3,4": "fail", "B4,6": "fail"}, a="2, 3, 4", tables=tables)
     run(path)
     assert len(whole.no_result(S.load(path))) == (6 if tables == 1 else 3)
+
+
+def test_a_file_that_cannot_be_read_stays_its_runs_when_others_are_sent_again(tmp_path):
+    """The walk: the other table's run sent again, and this one's "could not be read" became "wrote no result file"."""
+    path = study(tmp_path, {"A2,4": "bad", "B4,6": "fail"}, a="2, 3, 4", tables=2)
+    run(path)
+    (tmp_path / "do.json").write_text(json.dumps({"A2,4": "bad"}))
+    web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": [1], "table": "T2"})
+    _quiet(path)
+    s = S.load(path)
+    assert [x["why"]["code"] for x in whole.no_result(s)] == ["bad_file"] and [p.state for p in s.history[0].proposals].count("done") == 11
 
 
 def test_nothing_is_left_only_when_columns_says_so(tmp_path):
