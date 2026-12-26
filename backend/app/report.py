@@ -46,7 +46,7 @@ STRINGS = {
            "rpStory": "Story", "rpStoryHint": "The recording tells itself: the time runs and stops at each moment that matters (Esc ends it)",
            "rpStoryPrev": "Previous moment", "rpStoryNext": "Next moment", "rpStoryStay": "Stop here and look around",
            "rpPlay": "Play", "rpPause": "Pause", "rpSpeed": "Speed", "rpStart": "To the start", "rpTimeline": "Timeline",
-           "rpMade": "Made with Signal Viewer"},
+           "rpMade": "Made with Signal Viewer", "rpTag": "offline flight log & test data analysis", "rpGet": "Get it free"},
     "he": {"generated": "נוצר", "summary": "סיכום", "notes": "הערות", "sec": "ש'", "toggle": "לחיצה להצגה או הסתרה", "openAll": "לפתוח הכול", "closeAll": "לסגור הכול", "theme": "בהיר / כהה",
            "link": "זום וסמן יחד בכל גרפי הזמן בלשונית - לחיצה לזום נפרד לכל גרף",
            "unlink": "כל גרף זמן בזום משלו - לחיצה לזום משותף לכולם",
@@ -60,7 +60,7 @@ STRINGS = {
            "rpStory": "סיפור", "rpStoryHint": "ההקלטה מספרת את עצמה: הזמן רץ ועוצר בכל רגע שחשוב (Esc מסיים)",
            "rpStoryPrev": "הרגע הקודם", "rpStoryNext": "הרגע הבא", "rpStoryStay": "לעצור כאן ולהסתכל",
            "rpPlay": "ניגון", "rpPause": "השהיה", "rpSpeed": "מהירות", "rpStart": "להתחלה", "rpTimeline": "ציר זמן",
-           "rpMade": "נוצר ב-Signal Viewer"},
+           "rpMade": "נוצר ב-Signal Viewer", "rpTag": "ניתוח לוגי טיסה ונתוני ניסוי, אופליין", "rpGet": "להורדה חינם"},
 }
 
 
@@ -588,7 +588,7 @@ td:not(:first-child){direction:ltr;text-align:right}
 .lim-pass{color:#1f8a4c;font-weight:600}.lim-fail{color:#c0392b;font-weight:600}
 .hint{color:var(--muted);font-size:12px;margin:0 0 14px}
 .u-select{background:rgba(242,169,59,.15)!important}
-footer.made{font-size:11.5px}footer.made a{color:var(--muted);text-decoration:none}footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
+footer{color:var(--muted);font-size:12px;margin-top:40px;border-top:1px solid var(--line);padding-top:12px}
 @media print{#theme,#link,.hint,nav{display:none}.tabpane{display:block!important}body{background:#fff}}
 .rsec-table th, .rsec-table td { text-align: start; }
 .rsec ul { margin: 4px 0 12px; }
@@ -800,7 +800,7 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
         # one zoom for the tab's time plots (a replay page has its own: one time for the page)
         link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=hint_html(S, replay) if hint else "",
         nav=nav, panes=panes, summary=summary, data=data_json, body_class=(' class="replay"' if replay["compact"] else ' class="live"') if replay else "",
-        bar=_replay_bar(S) if replay else "", footer=foot + ("" if clip else _made_line(S)),
+        bar=_replay_bar(S) if replay else "", footer=foot + ("" if clip and not replay else _last_line(S, bool(replay))),
         uplot_js=_asset("uPlot.iife.min.js"), viewer_js=_asset("viewer.js"))
 
 
@@ -966,15 +966,24 @@ def _replay_bar(S: Dict) -> str:
                "opts": "".join('<option value="%s"%s>×%s</option>' % (v, " selected" if v == "1" else "", v) for v in ("0.5", "1", "2", "5", "10", "30"))})
 
 
-def _made_line(S: Dict) -> str:
-    """One small neutral line saying what made the page; nothing where the user left it out (Settings ▸ Reports)."""
+def _brand_footer(S: Dict) -> str:
+    """The page says where it came from: the one line a colleague who receives it needs to get the app. Its link is the only one to
+    the web the application puts in a page by itself (the page asks nothing of the web: it stays one offline file)."""
+    return ('<footer class="brand"><span class="brand-mark" aria-hidden="true">&#8767;</span><span><b>%s</b> · %s</span>'
+            '<a href="%s" target="_blank" rel="noopener">%s &#8594;</a></footer>' % (S["rpMade"], S["rpTag"], REPLAY_URL, S["rpGet"]))
+
+
+def _last_line(S: Dict, replay: bool) -> str:
+    """A replay page's brand line, another report's plain one; nothing where the user left it out (Settings ▸ Reports)."""
     from app import prefs
     if prefs.ui_settings().get("reportMadeLine") is False:
         return ""
-    return '<footer class="made"><a href="%s" target="_blank" rel="noopener">%s</a></footer>' % (REPLAY_URL, S["rpMade"])
+    return _brand_footer(S) if replay else "<footer>Signal Viewer</footer>"
 
 
 REPLAY_CSS = """
+footer.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}footer.brand a{color:var(--amber);font-weight:600;text-decoration:none;margin-inline-start:auto}
+.brand-mark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--amber);color:var(--amber-ink);font-weight:700}
 body.replay main{max-width:1680px;padding:20px 20px 88px}
 body.replay header{margin-bottom:8px}body.replay h1{font-size:21px}
 body.replay .tabpane:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,620px),1fr));gap:14px;align-items:start}

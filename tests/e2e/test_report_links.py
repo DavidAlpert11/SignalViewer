@@ -13,7 +13,7 @@ from test_features import env, open_files, pg, save_as  # noqa: E402,F401
 from test_report_doc import preview_has, write  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
-OUT = {"web": "https://example.invalid/a", "mail": "mailto:lab@example.invalid", "made": "https://github.com/DavidAlpert11/SignalViewer"}      # made: the page's own footer
+OUT = {"web": "https://example.invalid/a", "mail": "mailto:lab@example.invalid"}
 TEXT = """# Links
 
 [to beta](#h-beta) · [nested](#h-inside) · [nowhere](#no-such-place) · [percent](#100%) · [bare](#) · [web](https://example.invalid/a) · [mail](mailto:lab@example.invalid)
@@ -100,7 +100,7 @@ def test_every_link_of_a_report_in_the_preview_and_in_the_saved_page(pg):
     pg.keyboard.press("Enter")
     frame.wait_for_function(AT, arg="h-beta")
     frame.locator(f"a[href='{OUT['web']}']").click(button="middle")
-    pg.wait_for_function("window.__opened.length === 4")
+    pg.wait_for_function("window.__opened.length === 3")
     alive()
 
     # the same report as a file of its own
