@@ -103,7 +103,7 @@ def test_the_reports_scene_turns_the_same_parts(tmp_path):
     from app.store import Store
     t = np.arange(0, 60, 0.1)
     p = tmp_path / "car.csv"
-    np.savetxt(p, np.c_[t, 32 + t * 1e-5, 35 + t * 1e-5, *([36.0 + 0 * t] * 4), 80 * np.sin(t / 5)], delimiter=",",
+    np.savetxt(p, np.column_stack([t, 32 + t * 1e-5, 35 + t * 1e-5, *([36.0 + 0 * t] * 4), 80 * np.sin(t / 5)]), delimiter=",",
                header="time,GPS.lat,GPS.lon,WheelSpeeds.fl [km/h],WheelSpeeds.fr [km/h],WheelSpeeds.rl [km/h],WheelSpeeds.rr [km/h],Steering.angle [deg]", comments="", fmt="%.7f")
     s = Store()
     rid = s.open_file(str(p)).id
