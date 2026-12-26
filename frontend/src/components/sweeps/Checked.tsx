@@ -2,9 +2,10 @@
    judged on, how much was tried; opened: the values, the scenarios, the assumptions, the limits. Row B: what it is computed on -
    the pills of two rounds or tables and more never leave the page; else only while something is left out or is not as it
    should be. */
+import { joined, marked } from "../../i18n/drawn";
 import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
 import { useApp } from "../../store";
-import { limitSaid, said, val, type Conclusion } from "../../sweeps/conclusion";
+import { limitSaid, noStop, said, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, noScenario, partOf } from "../../sweeps/coverage";
 import { tightest } from "../../sweeps/limits";
 import { goFlow } from "../../sweeps/goFlow";
@@ -26,17 +27,17 @@ const SHOWN_LIMITS = 3;
 /** "Smallest miss in the worst wind, with payload 100, at most 28" - said here once, for every number under it. */
 function lookedFor(t: TFn, s: Study, c: Conclusion | null): string {
   const q = s.question, objs = q.objectives.length ? q.objectives : q.goal ? [q.goal] : [];
-  const goals = objs.map((o) => t(o.direction === "max" ? "rvLarge" : "rvSmall", { c: `\u2068${o.column === "#score" ? t("cc_score") : o.column}\u2069` }));
+  const goals = objs.map((o) => t(o.direction === "max" ? "rvLarge" : "rvSmall", { c: marked`\u2068${o.column === "#score" ? t("cc_score") : o.column}\u2069` }));
   const said_ = tightest(q.conditions, q.combine === "or");
   const asked = (s.answer?.conditions ?? []).map((x, i) => ({ x, d: q.conditions[i] })).filter(({ d }) => !d || said_.includes(d));
   const on = c?.judged_on, many = on?.scenarios.filter((x) => x.n > 1) ?? [], alone = partOf(s);
-  const how = !on || !many.length || alone || !goals.length ? "" : on.judge === "worst" && many.length === 1 ? ` ${t("rhInWorst", { h: `\u2068${many[0].column}\u2069` })}` : ` ${t(`cc_judge_${on.judge}` as TKey)}`;
+  const how = !on || !many.length || alone || !goals.length ? "" : on.judge === "worst" && many.length === 1 ? ` ${t("rhInWorst", { h: marked`\u2068${many[0].column}\u2069` })}` : ` ${t(`cc_judge_${on.judge}` as TKey)}`;
   const fixed = (on?.assumed ?? []).filter((x) => x.value !== null).map((x) => `${x.column} ${val(x.value)}`).join(", ");
   const again = goals.length && on?.repeats ? [on.judge === "worst" ? t(on.repeats.each ? "rhRepeatsWorst" : "rhRepeatsUpto", { n: on.repeats.n }) : t(on.repeats.each ? "rhRepeats" : "rhRepeatsSome", { n: on.repeats.n, how: t(`cc_judge_${on.judge}` as TKey) })] : [];
   // (the goal's own limit is said without its name only where it comes first: after another's it would read as that one's)
   const limits = asked.map(({ x, d }, i) => limitSaid(t, d, x.label, i === 0 && !fixed && !again.length && !!d && objs.length === 1 && d.column === objs[0].column));
   const shown = limits.length > SHOWN_LIMITS ? [...limits.slice(0, SHOWN_LIMITS), t("rvMoreLimits", { n: limits.length - SHOWN_LIMITS })] : limits;
-  return [...(goals.length ? [goals.join(", ") + how, ...again] : [t("rvNoGoal")]), ...(fixed ? [t("bpWith", { list: `\u2068${fixed}\u2069` })] : []), ...shown].join(", ");
+  return joined([...(goals.length ? [goals.join(", ") + how, ...again] : [t("rvNoGoal")]), ...(fixed ? [t("bpWith", { list: marked`\u2068${fixed}\u2069` })] : []), ...shown], ", ");
 }
 function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip: StripAnswer | null): string {
   const on = c?.counted?.sent != null ? { sent: c.counted.sent, back: c.counted.back ?? 0, have: c.counted.have ?? undefined } : strip?.computed_on, n = (v: number) => fmtInt(v, lang);
@@ -45,8 +46,8 @@ function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip:
   if (on?.sent !== undefined && have !== undefined && have < on.sent) return t("rvBackOf", { n: n(have), of: n(on.sent) });
   const k = c?.tried.n ?? s.answer?.counts.sets ?? 0, of = c?.tried.of;
   // (what was tried beside the values typed is counted too: the list has them all)
-  const short = c?.tried.short ? `; ${said(t, c.tried.short).replace(/[.\s]+$/, "")}` : "";
-  if ((c?.tried.more ?? 0) > 0 && c?.tried.said) return said(t, c.tried.said).replace(/[.\s]+$/, "") + short;
+  const short = c?.tried.short ? marked`; ${noStop(said(t, c.tried.short))}` : "";
+  if ((c?.tried.more ?? 0) > 0 && c?.tried.said) return marked`${noStop(said(t, c.tried.said))}${short}`;
   return (of && of > k ? t("rhTriedOf", { n: n(k), of: n(of) }) : of === k ? t("rhTriedAll", { n: n(k) }) : t("rhTriedN", { n: n(k) })) + short;
 }
 
@@ -61,7 +62,7 @@ const stateOf = ({ study, strip }: On, chosen: "all" | "strip" | "closed" | unde
 export function CheckedLine(on: On) {
   const { study, c, strip } = on, a = study.answer;
   const t = useT(), lang = useApp((x) => x.lang), { all } = stateOf(on, useScreen(study.tableId).checked);
-  const line = a ? `${c?.counted?.table ? `\u2068${c.counted.table}\u2069 · ` : ""}${lookedFor(t, study, c)} · ${tried(t, lang, study, c, strip.s)}` : t("rvRead", { n: fmtInt(study.rows, lang) });
+  const line = a ? joined([c?.counted?.table ? marked`\u2068${c.counted.table}\u2069` : "", lookedFor(t, study, c), tried(t, lang, study, c, strip.s)].filter(Boolean), " · ") : t("rvRead", { n: fmtInt(study.rows, lang) });
   return <button className="ck-line" data-testid="sw-checked" aria-expanded={all} title={`${t("rvCheckedTip")}\n${line}`} onClick={() => setScreen(study.tableId, { checked: all ? "closed" : "all" })}><span>{line}</span> {all ? "▴" : "▾"}</button>;
 }
 

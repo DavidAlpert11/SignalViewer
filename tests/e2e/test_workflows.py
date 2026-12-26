@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from test_features import open_clear_menu, open_example, set_language  # noqa: E402  (CC1: in Settings / File ▾)
 
 pw = pytest.importorskip("playwright.sync_api")
+from conftest import empty_start  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
@@ -65,6 +66,7 @@ def page(server, browser):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json")):   # T18: settings too - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(server["home"])
     for r in json.loads(urllib.request.urlopen(server["url"] + "/api/runs").read()):
         if r["format"] != "derived":
             urllib.request.urlopen(urllib.request.Request(f"{server['url']}/api/runs/{r['id']}", method="DELETE"))
@@ -152,7 +154,8 @@ def test_live_mode(page, server):
     with open(p, "w") as f:
         f.write("Time,V\n" + "".join(f"{i * 0.1:.1f},{i}\n" for i in range(50)))
     _open(page, server["data"], ["live.csv"])
-    page.click(".area-tools .btn:has-text('Live')")
+    from test_features import file_menu
+    file_menu(page, "Live: follow")
     with open(p, "a") as f:
         f.write("".join(f"{i * 0.1:.1f},{i}\n" for i in range(50, 80)))
     page.wait_for_function("document.querySelector('.status').innerText.includes('80 samples')", timeout=8000)
@@ -256,7 +259,7 @@ def test_open_an_ardupilot_log(page, server):
     # U2: the findings do not cover the plots - docked beside the timeline, marks on it
     dock = page.locator(".findings-dock")
     dock.wait_for(timeout=20000)
-    assert "warning" in dock.get_attribute("class") and "3 findings" in dock.inner_text()
+    assert "warning" in dock.get_attribute("class") and "Log check: 3" in dock.inner_text()
     assert page.locator(".start-card").count() == 0 and page.locator(".tl-finding").count() >= 1
     page.locator(".findings-btn").click()
     card = page.locator(".start-card")
@@ -551,7 +554,7 @@ def test_template_chip_opens_at_once_or_asks(page, server):
     choice to make (Quick look with two files: of which?) it asks *On which recordings?* (MR8)."""
     _open(page, server["data"], ["run_a.csv"])
     page.evaluate("window.__sv.state().clearAllPlots ? 0 : 0")
-    page.locator(".topbar .clear-menu-btn").click(); page.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
+    open_clear_menu(page); page.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
     page.locator(".tpl-chips .chipbtn", has_text="Quick look").click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))")
     assert page.locator(".dialog").count() == 0
@@ -611,13 +614,16 @@ def test_clearer_controls(page, server):
     bare "X" next to the link button."""
     page.set_viewport_size({"width": 1100, "height": 760})
     _open(page, server["data"], ["run_a.csv"])
-    page.locator(".topbar .clear-menu-btn").click(); page.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
+    open_clear_menu(page); page.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
     page.locator(".sig", has_text="Speed").first.click(button="right")
     page.locator(".menu.ctx button", has_text="Add to the active plot").click()
     page.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 1")
     page.locator(".sig", has_text="Speed").first.click(button="right")
     page.locator(".menu.ctx button", has_text="Remove from the active plot").click()
     page.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 0")
+    assert page.locator(".stage-bar .link-x").count() == 0                     # H: one plot has nothing to be linked with
+    page.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].rows = 2; ws.tabs[0].plots.push({ ...structuredClone(ws.tabs[0].plots[0]), id: 'px2' }); return ws; })")
+    page.locator(".stage-bar .link-x").wait_for()
     assert "Link time" in page.locator(".stage-bar .link-x").inner_text()
     open_clear_menu(page); page.locator(".menu.ctx button", has_text="Clear everything").click()
     ok = page.locator(".dialog .btn.primary")
@@ -632,7 +638,7 @@ def test_builtin_templates_in_hebrew(page, server):
     page.wait_for_function("document.documentElement.dir === 'rtl'")
     chip = page.locator(".tpl-chips .chipbtn", has_text="מבט מהיר")
     chip.wait_for()
-    page.locator(".topbar .clear-menu-btn").click(); page.locator(".menu.ctx button", has_text="הגרפים של הלשונית הזו").click()     # RW-1.11: Clear ▾ > this tab's plots (in Hebrew)
+    page.locator(".topbar .file-menu-btn").click(); page.locator(".menu.ctx button", has_text="ניקוי").first.hover(); page.locator(".menu.ctx.sub button", has_text="הגרפים של הלשונית הזו").click()     # RW-1.11: Clear ▾ > this tab's plots (in Hebrew)
     chip.click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.name.startsWith('מבט מהיר'))")
     set_language(page, "en")

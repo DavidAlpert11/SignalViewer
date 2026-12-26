@@ -522,7 +522,6 @@ def _docx(a: Dict, req: Dict, figs: List[Tuple[str, str, bytes]], path: str):
         if rtl:
             ppr = par._p.get_or_add_pPr()
             b = OxmlElement("w:bidi"); b.set(qn("w:val"), "1"); ppr.append(b)
-            par.alignment = WD_ALIGN_PARAGRAPH.RIGHT
             for run in par.runs:
                 rt = OxmlElement("w:rtl"); rt.set(qn("w:val"), "1"); run._r.get_or_add_rPr().append(rt)
         return par
@@ -531,7 +530,7 @@ def _docx(a: Dict, req: Dict, figs: List[Tuple[str, str, bytes]], path: str):
         t = doc.add_table(rows=1, cols=max(1, len(head)))
         t.style = "Light Grid Accent 1"
         if rtl:
-            tp = t._tbl.tblPr; bv = OxmlElement("w:bidiVisual"); bv.set(qn("w:val"), "1"); tp.append(bv)
+            tp = t._tbl.tblPr; bv = OxmlElement("w:bidiVisual"); bv.set(qn("w:val"), "1"); tp.find(qn("w:tblStyle")).addnext(bv)
         for c, h in enumerate(head):
             t.rows[0].cells[c].text = str(h)
         for row in rows:

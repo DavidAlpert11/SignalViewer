@@ -6,7 +6,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import mapimage, scene3d  # noqa: E402
+from app import scene3d  # noqa: E402
 from app.main import app  # noqa: E402
 from app.store import store  # noqa: E402
 
@@ -25,15 +25,12 @@ def _spec(run, hide):
 def test_hidden_objects_in_data_pictures_and_pages():
     run = client.post("/api/files/open", json={"paths": [EX]}).json()["opened"][0]["id"]
     try:
-        md_all = mapimage.map_data(store, _spec(run, set()))
-        md = mapimage.map_data(store, _spec(run, {"gps"}))
-        assert [o["hidden"] for o in md["objects"]] == [False, False, True]          # kept, flagged
-        page = mapimage.build_html(md)
-        assert "svLegend" in page and '"hidden": true' in page.replace('"hidden":true', '"hidden": true')
-        assert mapimage.render(md, "svg").count(b"gps") < mapimage.render(md_all, "svg").count(b"gps")
+        all_ = scene3d.scene_data(store, {**_spec(run, set()), "mode": "3d"})
         sd = scene3d.scene_data(store, {**_spec(run, {"gps"}), "mode": "3d"})
         assert [o["hidden"] for o in sd["objects"]] == [False, False, True]
-        assert "svLegend" in scene3d.build_html(sd, fallback_png=b"x")
+        page = scene3d.build_html(sd, fallback_png=b"x")
+        assert "svLegend" in page and '"hidden":true' in page
+        assert scene3d.render(sd, "svg").count(b"gps") < scene3d.render(all_, "svg").count(b"gps")
     finally:
         client.delete(f"/api/runs/{run}")
 

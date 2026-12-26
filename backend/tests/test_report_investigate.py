@@ -265,8 +265,9 @@ def test_the_account_says_what_the_command_line_says(nav, capsys, full):
     cli = [ln.strip() for ln in out[i + 1:i + 1 + len(rows)]]
     assert len(rows) >= 10 and [r[0] for r in rows] == [str(k + 1) for k in range(len(rows))]
     assert ["%s  %s" % (when, what) for _, when, what in rows] == cli
-    look = next(ln for ln in out if ln.startswith("Where to look first: "))
-    assert "**Where to look first:** " + look.split(": ", 1)[1] in md
+    look = next(ln for ln in out if ln.startswith("Also worth a look: "))
+    assert "**Also worth a look:** " + look.split(": ", 1)[1] in md
+    assert "**%s**" % next(ln for ln in out if " came first" in ln) in md        # the one answer, the same words
 
 
 def test_the_story_off_brief_full_and_the_reference(nav):
@@ -275,7 +276,7 @@ def test_the_story_off_brief_full_and_the_reference(nav):
     brief, full = _story_rows(_parted(s, a, b)), _story_rows(_parted(s, a, b, ["story full"]))
     assert len(brief) == sum(1 for e in res["story"] if e["brief"]) < len(full) == len(res["story"])
     off = _parted(s, a, b, ["story off"])
-    assert "What happened, in order" not in off and "Where to look first" not in off and "Parted, earliest first" in off
+    assert "What happened, in order" not in off and "Also worth a look" not in off and "Parted, earliest first" in off
     assert "the brief account: %d of %d lines" % (len(brief), len(full)) in _parted(s, a, b)
     assert "(B is the reference;" in _parted(s, a, b, ["reference B"])
     for o, said in ((["story some"], "story: brief"), (["reference C"], "reference: A or B")):
@@ -355,7 +356,7 @@ def test_every_kind_has_its_sentence(lang):
 def test_the_frozen_case_holds_the_account(nav):
     s, a, b = nav
     got = freeze(s, "parted | story full", [a, b], "he")
-    assert "מה קרה, לפי הסדר" in got["markdown"] and "היכן להסתכל ראשון" in got["markdown"] and len(got["assets"]) == 1
+    assert "מה קרה, לפי הסדר" in got["markdown"] and "שווה להסתכל גם על זה" in got["markdown"] and len(got["assets"]) == 1
     assert "| story full" not in got["markdown"]                                # a delivered text: no editing hint
 
 
@@ -391,7 +392,7 @@ def test_what_to_look_at_says_what_parted_first_and_what_was_changed(pair):
              {"kind": "part", "part": "parted", "arg": "", "opts": [], "runs": [a, b]}]
     md, _ = expand_all(s, "⟦0⟧\n\n## Parted\n\n⟦1⟧", items, "en", final=True)
     first = next(ln for ln in md.splitlines() if ln.startswith("- "))
-    assert "parted first in motor.torque [N*m] at 3 s" in first and "what differs in the inputs: param.kt 0.05 → 0.055" in first
+    assert "motor.torque, shaft.speed came first, together" in first and "what differs in the inputs: param.kt 0.05 → 0.055" in first
     items = [{"kind": "part", "part": n, "arg": "", "opts": [], "runs": [a, b]} for n in ("summary", "parted")]
     md, _ = expand_all(s, "⟦0⟧\n\n## Parted\n\n⟦1⟧", items, "he", final=True)
     assert "\u2066param.kt 0.05 → 0.055\u2069" in md                 # RTL: the change reads from the old value to the new
@@ -429,16 +430,14 @@ def test_a_number_with_few_levels_steps_and_an_uncertain_time_is_a_window(capsys
     assert story_sentence(gain, "A") == "ctrl.kq steps from 6 to 4.5 in B, where A stays at 6 (A steps to it at 21.72 s, 2.54 s later)"
     lf = {"parted": {"t": 3, "kind": "state", "signals": ["motor.torque [N*m]"], "run": "B"},
           "event": {"t": 3.66, "tUncertainty": 0.74, "kind": "outside", "signals": ["shaft.speed"], "run": "B"}}
-    assert look_first(lf, "A", story=[torque]) == ("Where to look first: motor.torque parted first (3 s); the first thing B did that A never "
-                                                   "did: left the reference's range - shaft.speed (between 2.92 and 4.4 s)")
+    assert look_first(lf, "A") == ("Also worth a look: the first thing B did that A never did: left the reference's range - "
+                                   "shaft.speed (between 2.92 and 4.4 s)")
     assert story_at({"t": 0.3, "tUncertainty": 0.5}, "en", (0, 10)) == "between 0 and 0.8 s"          # within the range looked at
     assert "בין" in story_at({"t": 3.66, "tUncertainty": 0.74}, "he") and "±" not in story_sentence(gain, "A", "he")
-    he = look_first(lf, "A", "he", story=[torque])                          # one name: a singular verb in Hebrew
-    assert "נפרד ראשון" in he and "נפרדו" not in he
     capsys.readouterr()
     assert main(["parted", A, B]) == 0
     out = capsys.readouterr().out
-    assert "about" not in out and "±" not in out and "between 2.46 and 4.22 s  shaft.speed parted" in out
+    assert "±" not in out and "between 2.46 and 4.22 s  shaft.speed parted" in out
 
 
 def test_the_parted_sections_first_line_is_in_the_pages_text_once(tmp_path):
@@ -472,11 +471,6 @@ def test_hebrew_verbs_agree_with_one_signal_and_with_several():
                                                                           {"t": 8, "kind": "parted", "signals": ["r", "y"]}]}
     s = story_sentence(sing, "A", "he")
     assert "קפץ ב-" in s and "קפצו" not in s and "נפרדו ב-" in s
-    state = {"parted": {"t": 3, "kind": "state", "signals": ["mode"], "run": "B"}}
-    named = [{"t": 3, "kind": "state", "signals": ["mode"], "textA": "OK", "textB": "BAD", "a": 0, "b": 1, "was": 0}]
-    assert "התחלף ראשון" in look_first(state, "A", "he", story=named)
-    two = {"parted": {"t": 3, "kind": "parted", "signals": ["a", "b"]}}
-    assert "נפרדו ראשונים" in look_first(two, "A", "he") and "a, b parted first" in look_first(two, "A", "en")
 
 
 def test_the_report_names_the_runs_by_their_tags_not_by_role():
@@ -526,9 +520,9 @@ def test_a_hebrew_text_builds_its_parts_in_hebrew_without_lang(tmp_path):
     out = tmp_path / "r.html"
     assert cli(["report", A, B, "--doc", he, "--out", str(out)]) == 0
     page = out.read_text(encoding="utf-8")
-    assert "היכן להסתכל ראשון" in page and "Where to look first" not in page
+    assert "שווה להסתכל גם על זה" in page and "Also worth a look" not in page
     assert cli(["report", A, B, "--doc", he, "--lang", "en", "--out", str(tmp_path / "e.html")]) == 0
-    assert "Where to look first" in (tmp_path / "e.html").read_text(encoding="utf-8")
+    assert "Also worth a look" in (tmp_path / "e.html").read_text(encoding="utf-8")
 
 
 def test_a_relation_kept_exactly_equal_says_so():
@@ -546,7 +540,7 @@ def test_two_sums_of_noise_drifting_apart_said_quietly_in_both_languages():
     assert story_sentence(dr, "A", "en") == ("BAT.CurrTot, BAT.EnrgTot: A and B drift apart as two sums of independent "
                                              "noise do - the difference grows like a random walk, with no event")
     assert "הילוך מקרי" in story_sentence(dr, "A", "he")
-    assert look_first({"parted": dr}, "A", "en").startswith("Where to look first: only BAT.CurrTot, BAT.EnrgTot parted (0.4 s)")
+    assert look_first({"parted": dr}, "A", "en") == ""
 
 
 
@@ -589,8 +583,8 @@ def test_the_names_not_matched_one_to_one_are_said_as_the_cli_says_them(tmp_path
     assert "also differ, as any two recordings' dates do: RMC.date [d]" in cli
 
 
-@pytest.mark.parametrize("lang,words", [("en", "A and B share no common variation"), ("he", "אין שום שונות משותפת")])
-def test_the_part_says_which_same_signals_share_no_common_variation(lang, words):
+@pytest.mark.parametrize("lang,words", [("en", "Nothing but noise in both runs"), ("he", "רק רעש בשתי הריצות")])
+def test_the_part_says_two_noise_floors_are_within_their_noise(lang, words):
     rng = np.random.default_rng(3)
     t = np.arange(0, 60, 0.01)
     s = Store()
@@ -598,6 +592,7 @@ def test_the_part_says_which_same_signals_share_no_common_variation(lang, words)
     b = _pushed(s, "floor_b", t, {"n": rng.normal(0, 1, len(t)), "x": np.sin(t)})
     md, _ = expand_all(s, "⟦0⟧", [{"kind": "part", "part": "parted", "arg": "floor_a floor_b", "opts": [], "runs": [a, b]}], lang)
     assert md.count(words) == 1 and re.search(re.escape(words) + r".*\(1\): n", md)        # said once, of `n` only
+    assert "share no common" not in md
 
 
 @pytest.mark.parametrize("length", [60, 200])

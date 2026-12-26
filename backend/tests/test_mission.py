@@ -62,9 +62,9 @@ def test_the_report_parts_mission_runs_and_fidelity(bridge):
     assert scan(s, None)["site"] is True
     items = [_part("mission", [sim, field]), _part("fidelity", [sim, field])]
     md, _ = expand_all(s, "⟦0⟧\n\n⟦1⟧", items, "en")
-    assert "The mission over 2 recordings" in md and "95 % interval" in md and "The path around the structure" in str(items)
-    geo = next(i["plots"][0]["geo"] for i in items if i["kind"] == "plots" and i["plots"][0]["mode"] == "geo")
-    assert sum(1 for p in geo["places"] if p["kind"] == "area") == 5 and geo["minSpan"] == 40
+    assert "The mission over 2 recordings" in md and "95 % interval" in md and "The structure and the path in 3D" in str(items)
+    maps = [i["plots"][0] for i in items if i["kind"] == "plots" and i["plots"][0]["mode"] in ("geo", "3d")]
+    assert maps and all(m["mode"] == "3d" and m["geo"]["minSpan"] == 40 for m in maps)             # WA-9: no flat map in a ready part
     assert "is taken as the model" in md and "What to check in the model" in md
     assert "mag.heading" in md and "the mission did worse than the simulation said" in md
     he = expand_all(s, "⟦0⟧", [_part("fidelity", [sim, field])], "he")[0]
@@ -105,8 +105,7 @@ def test_the_structure_in_3d_in_the_report_its_model_and_its_bodies(bridge):
     three = next(i["plots"][0] for i in items if i["kind"] == "plots" and i["plots"][0]["mode"] == "3d")
     kinds = [(q["kind"], bool(q.get("model"))) for q in three["geo"]["places"]]
     assert ("point", True) in kinds and ("area", False) not in kinds and three["geo"]["objects"][0]["kind"] == "drone"
-    flat = next(i["plots"][0] for i in items if i["kind"] == "plots" and i["plots"][0]["mode"] == "geo")
-    assert sum(1 for q in flat["geo"]["places"] if q["kind"] == "area" and not q.get("hidden")) == 5 and not any(q.get("model") for q in flat["geo"]["places"])
+    assert not any(i["plots"][0]["mode"] == "geo" for i in items if i["kind"] == "plots")
     e, n, g = np.array([0.0, 10.0, 10.0, 0.0]), np.array([0.0, 0.0, 4.0, 4.0]), np.zeros(4)
     box = scene3d._solid({"kind": "area", "top": 6.0, "alt": 2.0}, e, n, g)
     assert box.shape == (16, 3, 3) and box[:, :, 2].min() == 2.0 and box[:, :, 2].max() == 6.0

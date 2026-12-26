@@ -1,6 +1,7 @@
 /* How a table's file is read, where it is not simply "the names, then a run in each row": what the app found by itself is said with its row (the
    server's sentences, svcore/sweep/noticed.py), one line of it is always there, what can be read in two ways is asked with a button for each, and *How the
    file is read* lets a person choose every one of the readings otherwise. The file is never changed; the choice is kept with the table (its recipe) and a wrong one is taken back here. */
+import { marked } from "../../i18n/drawn";
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { sweepApi, type FileRows, type HowRead } from "../../sweeps/api";
@@ -32,7 +33,7 @@ export function ReadAsks({ study }: { study: Study }) {
   if (!asks.length || study.studyTable) return null;
   const take = async (table: string | undefined, read: HowRead) => { setBusy(true); try { await useSweeps.getState().readAs("", read, table ?? "", true); } catch (e) { notifyError(e); } finally { setBusy(false); } };
   return <div className="sw-warn sw-asks" role="group" aria-label={t("frdAsks")} data-testid="sw-asks">{asks.map((q) => (
-    <div key={q.ask.text + (q.table ?? "")} className="sw-ask" data-code={q.ask.code}><span>{said(t, q.ask)}{q.table ? ` (\u2068${q.table}\u2069)` : ""}</span>
+    <div key={q.ask.text + (q.table ?? "")} className="sw-ask" data-code={q.ask.code}><span>{said(t, q.ask)}{q.table ? marked` (\u2068${q.table}\u2069)` : ""}</span>
       <span className="sw-ask-ways">{q.options.map((o, i) => <button key={o.say.text} className="btn outline sm" disabled={busy} data-now={i === q.now ? 1 : 0} onClick={() => { void take(q.table, o.read); }}>{said(t, o.say)}{i === q.now && <small> ({t("frdNow")})</small>}</button>)}</span></div>))}</div>;
 }
 
@@ -72,7 +73,7 @@ export default function FileReadDialog({ study, onClose }: { study: Study; onClo
     if (read.missing !== undefined || missing.trim() !== shownMissing) y.missing = codes;
     return y;
   };
-  const blanks = f?.filled ?? f?.blanks, iso = (x: string | number) => `\u2068${x}\u2069`;
+  const blanks = f?.filled ?? f?.blanks, iso = (x: string | number) => marked`\u2068${x}\u2069`;
   // rows the app left out, and those a person already said are runs
   const left = [...(f?.left ?? []).filter((x) => x.kind !== "chosen"), ...(read.keep ?? []).filter((r) => !(f?.left ?? []).some((x) => x.row === r)).map((r) => ({ row: r, kind: "", first: "" }))].sort((a, b) => a.row - b.row);
   const cells = (c: string, as: "numbers" | "words" | "yesno" | undefined) => { const y = { ...(read.cells ?? {}) }; if (as) y[c] = as; else delete y[c]; set("cells", Object.keys(y).length ? y : undefined); };

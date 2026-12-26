@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type RunInfo, type Template, type TemplateFolderInfo, type TplSlot, type TplTab } from "../api";
+import { api, type RunInfo, type Template, type TemplateFolderInfo, type TplSlot, type TplInput, type TplTab } from "../api";
 import { tabHasContent, activeTab, fileLabel, pickPath, useApp } from "../store";
-import { useT } from "../i18n";
+import { ltr, useT } from "../i18n";
 import { Icon } from "../icons";
 import { confirmAsk, openMenu, useEscape } from "./Overlays";
 import { TabChecklist } from "./TabChoice";
@@ -9,6 +9,7 @@ import { openPaths, refreshRecent } from "../files";
 import {
   ALL, announceOpened, applyTemplate, baseName, defaultTabIdx, expand, fits as templateFits, includers, rankTemplates, slotNames, splitByFit, suggestTabName, templateFromTabs, tx,
 } from "../templates";
+import { madeSlots, moveSlots } from "../templateInputs";
 
 /** A new template's draft; src: for each of its tabs, the workspace tab it was made from (editor only, not saved). */
 type Draft = { t: Template; isNew: boolean; src?: (string | null)[]; slotRuns?: Record<string, string> };
@@ -281,7 +282,7 @@ function Details({ tpl, all, runs, prefer, onEdit, onCopy, onDeleted, onOpened }
           <div key={s.id} className="tpl-slot">
             <span className="tpl-slot-name" title={s.path ?? ""}>{s.file ?? tx(s.name, lang)}{s.formats?.length ? <span className="hint"> · {s.formats.join(", ")}</span> : null}</span>
             <select value={b} onChange={(ev) => setBind({ ...bind, [s.id]: ev.target.value })} aria-label={tx(s.name, lang)}>
-              {data.map((r) => <option key={r.id} value={r.id}>{fileLabel(runs, r.id)}{r.format !== "csv" ? ` (${r.format})` : ""}</option>)}
+              {data.map((r) => <option key={r.id} value={r.id}>{ltr(fileLabel(runs, r.id), lang)}{r.format !== "csv" ? ` (${r.format})` : ""}</option>)}
               <option value={ALL}>{t("tplAllFiles")}</option>
               <option value="">{t("tplNoFile")}</option>
             </select>
@@ -353,7 +354,7 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, fits, hasDa
   const removeTab = (i: number) => { set({ tabs: d.tabs.filter((_x, k) => k !== i) }); setSrc(src.filter((_x, k) => k !== i)); };
   // which workspace tabs can still be added: tabs with plotted signals, not already in this template
   // (by origin, or - for a template being edited - by having the very same signals in the same plots)
-  const sigKey = (tab: TplTab) => JSON.stringify(tab.plots.map((p) => p.signals.map((x) => x.name).sort()));
+  const sigKey = (tab: TplTab) => JSON.stringify(tab.plots.map((p) => [...p.signals.map((x) => x.name), ...(p.made ?? []).map((x) => `=${x.name}`), ...(p.objects ?? []).map((o) => `@${o.name}`)].sort()));
   const haveKeys = new Set(d.tabs.map(sigKey));
   const candidates = ws.tabs.map((tab, i) => {
     const key = sigKey(templateFromTabs([tab], "").template.tabs[0]);
@@ -368,7 +369,7 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, fits, hasDa
   const incSplit = splitByFit(canInclude, fits, hasData, mineIds);
   const incShown = incAll ? canInclude : incSplit.fit;
   const usedSlots = new Set(d.tabs.flatMap((tab) => [...tab.plots.flatMap((p) => [...p.signals.map((s) => s.slot ?? d.slots[0]?.id), p.xSlot]),
-    ...(tab.lanes ?? []).map((l) => l.slot)]));
+    ...(tab.lanes ?? []).map((l) => l.slot)]).concat(madeSlots(d.made)));
   const incSlots = new Set((d.includes ?? []).flatMap((id) => all.find((x) => x.id === id)?.slots.map((s) => s.id) ?? []));
   // a slot nothing uses any more (its tabs were removed) is dropped by itself
   const liveSlots = d.slots.filter((s) => usedSlots.has(s.id) || incSlots.has(s.id));
@@ -400,9 +401,14 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, fits, hasDa
     }
     setSlotRun(sr);
     const fix = (sl?: string) => remap.get(sl ?? made.slots[0].id) ?? sl;
-    const newTabs = made.tabs.map((tab) => ({ ...tab, lanes: tab.lanes?.map((l) => ({ ...l, slot: fix(l.slot) })),
-      plots: tab.plots.map((p) => ({ ...p, xSlot: p.xSignal ? fix(p.xSlot) : undefined, signals: p.signals.map((s) => ({ ...s, slot: fix(s.slot) })) })) }));
-    set({ slots, tabs: [...d.tabs, ...newTabs] });
+    const newTabs = moveSlots(made.tabs, fix);
+    // NC2-A: the made signals of the added tabs, and what they rest on, go with them (they were dropped: the plots opened empty)
+    const recipes = [...(d.made ?? []), ...moveSlots(made.made ?? [], fix).filter((m) => !(d.made ?? []).some((x) => x.name === m.name))];
+    const key = (x: TplInput) => `${x.slot}/${x.name}`, had = new Map((d.inputs ?? []).map((x) => [key(x), x]));
+    for (const x of moveSlots(made.inputs ?? [], fix)) had.set(key(x), { ...x, ...(x.read || had.get(key(x))?.read ? { read: true } : {}) });
+    // (a template of 1.62 that gets a tab still cannot say what its own made signals rest on: no list, and that is said)
+    const old = !isNew && !!d.made?.length && !d.inputs;
+    set({ slots, tabs: [...d.tabs, ...newTabs], ...(recipes.length ? { made: recipes } : {}), ...(!old && (recipes.length || had.size) ? { inputs: [...had.values()] } : {}) });
     setSrc([...src, ...tabs.map((x) => x.id)]);
   };
 
@@ -425,6 +431,13 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, fits, hasDa
     } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
     finally { setBusy(false); }
   };
+
+  // NC2-A: what is saved and what is not, before saving
+  const says = [
+    remaining.length ? t("tplSaysTabs", { n: d.tabs.length, of: d.tabs.length + remaining.length }) : d.tabs.length === 1 ? t("tplSaysTab1") : t("tplSaysTabsAll", { n: d.tabs.length }),
+    d.made?.length ? t(d.made.length === 1 ? "tplSaysMade1" : "tplSaysMade", { n: d.made.length }) : "",
+    (d.inputs ?? []).some((x) => x.transform) ? t("tplSaysChanged", { n: d.inputs!.filter((x) => x.transform).length }) : "",
+    shownSlots.some((s) => s.shift) ? t("tplSaysShifts", { n: shownSlots.filter((s) => s.shift).length }) : ""].filter(Boolean).join(" · ");
 
   return (
     <div className="tpl-editor">
@@ -551,6 +564,11 @@ function Editor({ draft, src: src0, slotRuns: slotRuns0, isNew, all, fits, hasDa
         </>);
       })()}
 
+      {isNew && d.tabs.length > 0 && (
+        <p className={`tpl-says${remaining.length ? " part" : ""}`} role="status"><b>{t("tplSays")}</b> {says}.
+          {remaining.length > 0 && <> {t("tplSaysNot", { list: remaining.slice(0, 4).map((c) => c.name).join(", ") + (remaining.length > 4 ? "…" : "") })}{" "}
+            <button type="button" className="btn outline sm tpl-add-rest" onClick={() => addTabs(remaining.map((c) => c.tab))}>{remaining.length === 1 ? t("tplSaysAdd1") : t("tplSaysAdd", { n: remaining.length })}</button></>}</p>
+      )}
       <div className="tpl-actions">
         <button className="btn primary" disabled={busy} onClick={save}>{t("save")}</button>
         <button className="btn" onClick={onCancel}>{t("cancel")}</button>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { momentFull } from "../moment";
 import { createPortal } from "react-dom";
 import { api, type StoryMoment } from "../api";
 import { recordingExtent, useApp, type MapObject, type Plot } from "../store";
@@ -118,11 +119,11 @@ export default function MapStory({ plot, objects }: { plot: Plot; objects: MapOb
       <div className={`map-story-card ${m.level}`} role="status" aria-live="polite" title={t("storyStay")} onClick={() => end(true)}
         onMouseDown={(e) => e.stopPropagation()} dir={lang === "he" ? "rtl" : "ltr"}>
         <b>{m.title}</b>
-        <span>{m.kind === "event" ? `${m.t.toFixed(1)} s` : m.text}</span>
+        <span>{m.kind === "event" ? momentFull(Math.round(m.t * 10) / 10, lang) : m.text}</span>
         <span className="map-story-nav" onClick={(e) => e.stopPropagation()}>
-          <button className="iconbtn sm" aria-label={t("storyPrev")} title={t("storyPrev")} onClick={() => go(idx - 1)}>◀</button>
+          <button className="iconbtn sm" aria-label={t("storyPrev")} title={t("storyPrev")} onClick={() => go(idx - 1)}><span className="story-arrow">◀</span></button>
           <bdi dir="ltr">{idx + 1} / {run.current.list.length}</bdi>
-          <button className="iconbtn sm" aria-label={t("storyNext")} title={t("storyNext")} onClick={() => go(idx + 1)}>▶</button>
+          <button className="iconbtn sm" aria-label={t("storyNext")} title={t("storyNext")} onClick={() => go(idx + 1)}><span className="story-arrow">▶</span></button>
         </span>
       </div>, host)}
   </>;

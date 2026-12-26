@@ -1,5 +1,6 @@
 /* The lines that switch the picture (T2.1, T2.10): the working assumption that hurts most, each value preferred for other
    reasons, the recordings - and *What if…?*, one column at a value asked by hand. Pressed again: back to the answer's picture. */
+import { joined, marked } from "../../i18n/drawn";
 import { useState } from "react";
 import { useT, type TFn } from "../../i18n";
 import { fileOf, chosenApart, goalsSaid, markOf, numbered, placeOf, said, setSaid, val, whatIf, type Conclusion, type WhatIf } from "../../sweeps/conclusion";
@@ -19,13 +20,13 @@ function assumeText(t: TFn, c: Conclusion, a: ConclusionAssumption): string {
   // the server's sentence for each shown one (the chosen one first), the shared "if payload is 120" being the card's title
   const mine = a.each.some((x) => x.args.n === "chosen") ? chosenApart(c) : null, each = a.each.filter((x) => x.args.n === "chosen" || !mine || placeOf(c, x)?.set !== mine.set).filter((x) => { const p = placeOf(c, x); return !p || numbered(c, p); });
   if (!each.length) return said(t, a.said);
-  return [...each].sort((x, y) => Number(y.args.n === "chosen") - Number(x.args.n === "chosen")).map((x) => {
+  return joined([...each].sort((x, y) => Number(y.args.n === "chosen") - Number(x.args.n === "chosen")).map((x) => {
     const place = placeOf(c, x), n = x.args.n === "chosen" ? "✓" : place ? markOf(c, place.set, place.n) : "";
     if (x.code === "assume_unrun_at") return t("rvGivesNothing", { n });
-    const over = x.code.startsWith("assume_breaks"), v = typeof x.args.now === "string" ? `\u2066${x.args.now}\u2069` : goalsSaid(t, String(x.args.goal), x.args.then as number | null);
-    if (over && Array.isArray(x.args.items)) return t("rvGivesBy", { n, items: (x.args.items as Concluded[]).map((y) => said(t, y)).join(", ") });
+    const over = x.code.startsWith("assume_breaks"), v = typeof x.args.now === "string" ? marked`\u2066${x.args.now}\u2069` : goalsSaid(t, String(x.args.goal), x.args.then as number | null);
+    if (over && Array.isArray(x.args.items)) return t("rvGivesBy", { n, items: joined((x.args.items as Concluded[]).map((y) => said(t, y)), ", ") });
     return t(over ? "rvGivesOver" : "rvGives", { n, v }) + (!over && place && place.n !== 1 && place.stands === "single" ? t("rvNothingBeside") : "");
-  }).join(". ") + ".";
+  }), ". ") + ".";
 }
 const assumeTitle = (t: TFn, a: ConclusionAssumption): string => {
   const v = a.hurts ?? (a.values.length === 1 ? a.values[0].value : null);
@@ -34,16 +35,16 @@ const assumeTitle = (t: TFn, a: ConclusionAssumption): string => {
 /** Does the value that hurts take one that is shown over a limit? */
 const breaks = (a: ConclusionAssumption): boolean => { const at = a.values.find((x) => x.value === a.hurts); return a.damage[0] > 0 || at?.chosen?.holds === false || !!at?.places.some((p) => p.run && p.holds === false); };
 /** "Keep gain at 1?"; of several tables: "The best of design_A?" */
-const keepTitle = (t: TFn, p: ConclusionPreferred): string => (p.column === SOURCE ? t("rvKeepTable", { v: `\u2068${stem(String(p.value))}\u2069` }) : t("rvKeep", { c: p.column, v: val(p.value) }));
+const keepTitle = (t: TFn, p: ConclusionPreferred): string => (p.column === SOURCE ? t("rvKeepTable", { v: marked`\u2068${stem(String(p.value))}\u2069` }) : t("rvKeep", { c: p.column, v: val(p.value) }));
 /** "15.6: costs 4 more, still solid." */
 function preferText(t: TFn, study: Study, c: Conclusion, p: ConclusionPreferred): string {
   if (p.goal === null || !p.values) return p.holds === false || p.said.code === "prefer_no_result" ? said(t, p.said) : t("rvKeepUnrun");
   const how = p.stands === "solid" ? t("rvStillSolid") : p.stands === "single" || p.stands === "edge" ? t("rvNotSolid") : "";
   const mine = chosenApart(c), was = mine && p.set === mine.set ? "✓ " : "", gives = goalsSaid(t, study.question.goal?.column ?? "", p.goal, p.goals);
-  if (p.apart) return `${was}${gives}. ${setSaid(p.values, p.place?.table)}. ${said(t, p.cost_said)}`;          // (no price between two winds)
+  if (p.apart) return marked`${was}${gives}. ${setSaid(p.values, p.place?.table)}. ${said(t, p.cost_said)}`;          // (no price between two winds)
   // several goals: each one's number - what one of them alone costs is not what it costs
-  if (p.cost_said?.code === "prefer_goals") return `${was}${said(t, p.cost_said)} ${setSaid(p.values, p.place?.table)}`;
-  return was + (p.said.code === "prefer_is" ? t("rvKeepIs") : t((p.price ?? 0) > 1e-12 ? "rvKeepCosts" : "rvKeepSaves", { v: gives, price: val(p.price ?? 0) }) + how) + "." + (p.said.code === "prefer_is" ? "" : ` ${setSaid(p.values, p.place?.table)}`) + (p.place ? assumeWords(t, study, p.place).map((x) => ` · ${x}`).join("") : "");
+  if (p.cost_said?.code === "prefer_goals") return marked`${was}${said(t, p.cost_said)} ${setSaid(p.values, p.place?.table)}`;
+  return joined([was, (p.said.code === "prefer_is" ? t("rvKeepIs") : t((p.price ?? 0) > 1e-12 ? "rvKeepCosts" : "rvKeepSaves", { v: gives, price: val(p.price ?? 0) })), p.said.code === "prefer_is" ? "" : how, ".", p.said.code === "prefer_is" ? "" : " ", p.said.code === "prefer_is" ? "" : setSaid(p.values, p.place?.table), ...(p.place ? assumeWords(t, study, p.place).flatMap((x) => [" · ", x]) : [])], "");
 }
 
 export default function AskLines({ study, c, asked, setAsked }: { study: Study; c: Conclusion | null; asked: WhatIf | null; setAsked: (w: WhatIf | null) => void }) {

@@ -4,6 +4,7 @@
    the goal changed (earlier rounds ranked again), a stop target typed for another goal, an input added (the value
    the earlier runs had), an input removed (which of its runs to keep), an input the command does not send, an output
    some rounds have no value for. Everything is worked out by the server (svcore/loop.py progress / changes). */
+import { marked } from "../../i18n/drawn";
 import { fmtNum, useT } from "../../i18n";
 import { useApp } from "../../store";
 import type { LoopProgress } from "../../sweeps/studyTypes";
@@ -22,11 +23,11 @@ export default function MidStudyNotes({ p }: { p: LoopProgress }) {
   const val = (v: number | string) => (typeof v === "number" ? fmtNum(v, "en", 6) : v);
   return (
     <div className="ms-notes" role="note" data-goal-changed={p.goal_changed ? "1" : undefined}>
-      {goal && <p className="ms-note ms-goal" title={p.goal_was ? t("msGoalWas", { n: p.goal_since!, g: `\u2068${p.goal_was}\u2069` }) : undefined}>{t("msGoalChanged")}</p>}
+      {goal && <p className="ms-note ms-goal" title={p.goal_was ? t("msGoalWas", { n: p.goal_since!, g: marked`\u2068${p.goal_was}\u2069` }) : undefined}>{t("msGoalChanged")}</p>}
       {p.target_ignored && <p className="ms-note ms-target">
-        {t("msTargetIgnored", { v: fmtNum(p.target_ignored.target, lang, 6), g: `\u2068${p.target_ignored.goal}\u2069` })}{" "}
+        {t("msTargetIgnored", { v: fmtNum(p.target_ignored.target, lang, 6), g: marked`\u2068${p.target_ignored.goal}\u2069` })}{" "}
         <button className="linklike ms-target-keep" onClick={() => editStudy(retarget)}>{t("msTargetKeep", { v: fmtNum(p.target_ignored.target, lang, 6) })}</button></p>}
-      {ch?.unsent.length ? <p className="ms-note ms-unsent sw-error">{t("msUnsent", { list: ch.unsent.join(", "), ph: `\u2068{{${ch.unsent[0]}}}\u2069` })}</p> : null}
+      {ch?.unsent.length ? <p className="ms-note ms-unsent sw-error">{t("msUnsent", { list: ch.unsent.join(", "), ph: marked`\u2068{{${ch.unsent[0]}}}\u2069` })}</p> : null}
       {ch?.added.map((a) => (
         <p key={a.column} className="ms-note ms-added" data-col={a.column}>
           {a.fill === null ? t("msAdded", { c: a.column, n: a.rounds[a.rounds.length - 1] }) : t("msAddedSet", { c: a.column, r: roundsText(a.rounds), v: val(a.fill) })}{" "}

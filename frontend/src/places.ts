@@ -3,7 +3,17 @@
    places (the user's own, in every session: the app keeps them in ~/.signalviewer/places.json, a file that
    can be given to a colleague). Their actions are in store/actions/places.ts; this module reads them. */
 import { api } from "./api";
+import { isCoarse } from "./components/globe3dParts";
 import { useApp, type Place, type PlaceIcon } from "./store";
+
+/** The height a new place on the ground is given (m above the sea): none where the known heights are kilometres apart - it then stands on
+ *  the ground as it is drawn, and no made height is kept as its own. */
+export async function placeGround(lat: number, lon: number): Promise<number | undefined> {
+  try {
+    const r = await api.groundAt(lat, lon);
+    return r.ground === null || isCoarse(r.step) ? undefined : r.ground;
+  } catch { return undefined; }
+}
 
 /** Every place, the session's first; `mine` says which list it is in. */
 export type ListedPlace = Place & { mine: boolean };

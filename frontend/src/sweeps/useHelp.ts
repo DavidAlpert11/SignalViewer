@@ -1,5 +1,6 @@
 /* SF-2: the server's readers beside a field while one types - asked a moment after the last key, and an answer that comes
    after newer typing is dropped. A fix taken is one edit of the study (one Undo). */
+import { marked } from "../i18n/drawn";
 import { useEffect, useState } from "react";
 import { helpApi, type Check, type Checked, type ReadValues } from "./helpApi";
 import { editStudy, useStudyPanel } from "./studyStore";
@@ -76,5 +77,5 @@ export async function editBy(edits: Record<string, unknown>[], also?: (s: Study)
 export function sayKind(t: TFn, name: string, role: PlanRole): void {
   editStudy((s) => answerKind(s, name, role));
   const now = useStudyPanel.getState().study;
-  if (role === "param" && now && planColumns(now).find((c) => c.name === name)?.role === "option") notify(t("ecWordsOption", { c: `\u2068${name}\u2069` }));
+  if (role === "param" && now && planColumns(now).find((c) => c.name === name)?.role === "option") notify(t("ecWordsOption", { c: marked`\u2068${name}\u2069` }));
 }

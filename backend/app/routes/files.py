@@ -9,6 +9,7 @@ import tempfile
 import time
 from typing import Any, Dict, List, Optional
 
+import numpy as np
 from fastapi import APIRouter, File, UploadFile
 from pydantic import BaseModel
 
@@ -374,11 +375,37 @@ def run_health(run_id: str):
     numbers, oscillation, commanded / measured pairs and their steps - svcore/autocheck.py), and the user's own
     profiles (JSON files in the profiles folder whose signals match). {findings, errors, warnings, profiles}; a file with nothing to judge answers
     an empty `findings` (not an error: only a run that is not open is a 404)."""
-    from app.reportparts_health import findings
+    from app.reportparts_health import checked
     try:
-        return findings(store, run_id)
+        return checked(store, run_id)
     except KeyError:
         fail(404, "This file is no longer open.")
+
+
+@router.get("/api/runs/{run_id}/line")
+def run_line(run_id: str, lang: str = "en"):
+    """WA-8: the one line over any recording - what stands out in it most and when, how many other findings, and what was
+    looked at (app/run_line.py)."""
+    from app.run_line import line
+    try:
+        return line(store, run_id, lang)
+    except KeyError:
+        fail(404, "This file is no longer open.")
+
+
+@router.get("/api/runs/{run_id}/moving")
+def run_moving(run_id: str, kind: str, n: int = 3000):
+    """WA-14: the parts of a vehicle that move in this recording (surfaces, rotors, wheels), found by their names: the
+    model's node, the axis and its angle in degrees at the times `t` (not wrapped). An empty `parts`: nothing moves."""
+    from app.scene3d import moving_of
+    try:
+        run = store.get(run_id).run
+        off = float(run.time_offset or 0.0)
+        t = np.linspace(float(run.start_time) + off, float(run.end_time) + off, max(2, min(int(n), 20000)))
+        parts = moving_of(store, run_id, kind, t)
+    except KeyError:
+        fail(404, "This file is no longer open.")
+    return {"t0": float(t[0]), "t1": float(t[-1]), "parts": [{**p, "deg": np.round(p["deg"], 2).tolist()} for p in parts]}
 
 
 class ThresholdsBody(BaseModel):
@@ -471,7 +498,7 @@ def _names_answer(run_id: str) -> dict:
     own = nm.own_file(path) if path else None
     return {"file": n["file"], "error": n["error"], "note": n["note"], "pairs": [list(p) for p in n["pairs"]],
             "notPairs": [list(p) for p in n["notPairs"]], "ignore": list(n["ignore"]), "states": list(n["states"]),
-            "roles": dict(n.get("roles") or {}), "objects": list(n.get("objects") or []), "units": dict(n.get("units") or {}),
+            "roles": dict(n.get("roles") or {}), "objects": list(n.get("objects") or []), "units": dict(n.get("units") or {}), "reference": n.get("reference") or None, "origin": n.get("origin"),
             "found": found, "canKeep": bool(path),
             "own": bool(own and n["file"] and os.path.abspath(own) == os.path.abspath(n["file"])),
             "wouldWrite": n["file"] or own}
@@ -567,6 +594,49 @@ def run_names_object(run_id: str, body: NamedObject):
     return _names_answer(run_id)
 
 
+class OriginBody(BaseModel):
+    origin: Optional[List[float]] = None          # [lat, lon, alt]; None: taken back
+
+
+@router.post("/api/runs/{run_id}/names/origin")
+def run_names_origin(run_id: str, body: OriginBody):
+    """GEN 7: where a recording in local metres started, typed by a person - kept in its names file: the map, the navigation
+    and the report place it there from then on."""
+    from svcore import names as nm
+    return _keep_in_names(run_id, lambda target: nm.set_origin(target, body.origin))
+
+
+class ReferenceBody(BaseModel):
+    reference: Optional[str] = None               # an object's name; None: the usual choice again
+
+
+@router.post("/api/runs/{run_id}/names/reference")
+def run_names_reference(run_id: str, body: ReferenceBody):
+    """What the navigation of this recording is compared with (svcore/reference.py's choice corrected): kept in its names
+    file, so the map, the checks, the report and the command line all compare with it."""
+    from svcore import names as nm
+    return _keep_in_names(run_id, lambda target: nm.set_reference(target, body.reference))
+
+
+def _keep_in_names(run_id: str, put):
+    """Something of a recording written into its names file (`put(path)`), and the names as they are then."""
+    from app.thresholds import recording_of
+    from svcore import names as nm
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    path = recording_of(store, run_id)
+    if not path:
+        fail(400, "This is not a recording on the disk (a derived file, a script's output, a live link) - there is no place to keep a names file beside it.")
+    target = nm.file_for(path) or nm.own_file(path)
+    try:
+        put(target)
+    except nm.NamesError as e:
+        fail(400, str(e))
+    except OSError as e:
+        fail(400, f"Cannot write {target}: {e.strerror or e} - is the folder read-only?")
+    return _names_answer(run_id)
+
+
 @router.get("/api/runs/{run_id}/history")
 def run_history(run_id: str):
     """OR-N4 / OR-N5: this recording against the last one with the same signals (what changed, which findings are
@@ -645,6 +715,44 @@ async def run_checks_file(run_id: str, lang: Optional[str] = None):
         return {"file": None, "results": []}         # a folder's checks file made for other recordings
     return {**res, "file": cf}                       # times as on the plots: the store's signals carry the offset
 
+
+
+class BesideBody(BaseModel):
+    kind: str
+    path: str = ""                       # a file to copy beside the recording; "" - write one from what was set in the window
+    replace: bool = False
+    limits: List[dict] = []              # checks: [{signal, lo, hi, scale, offset}]
+    places: List[dict] = []              # site: the map's places
+
+
+@router.get("/api/runs/{run_id}/beside")
+def beside_files(run_id: str):
+    """The files beside a recording that it is judged by (app/beside.py): {checks, site, model: {file, error?}, stem}."""
+    from app import beside
+    if run_id not in store.runs:
+        fail(404, "This file is no longer open.")
+    return beside.state(store.get(run_id).run)
+
+
+@router.post("/api/runs/{run_id}/beside")
+async def put_beside(run_id: str, body: BesideBody):
+    """Copy a checks / site / model file beside a recording, or write one there from what was set in the window. The answer
+    carries the recording as it is described now (a site file says where its local metres start)."""
+    from app import beside
+    if run_id not in store.runs or body.kind not in beside.KINDS:
+        fail(404, "This file is no longer open.")
+    lr = store.get(run_id)
+
+    def work():
+        if body.path:
+            return beside.use(lr.run, body.kind, body.path, body.replace)
+        return beside.save_checks(lr.run, body.limits) if body.kind == "checks" else beside.save_site(lr.run, body.places) if body.kind == "site" \
+            else beside.save_model(lr.run, store, run_id)
+    try:
+        got = await asyncio.to_thread(work)
+    except beside.BesideError as e:
+        fail(400, str(e))
+    return {**got, "run": store.describe(lr)}
 
 
 @router.get("/api/runs/{run_id}/quality")

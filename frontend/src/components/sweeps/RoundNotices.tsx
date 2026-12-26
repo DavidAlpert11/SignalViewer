@@ -2,6 +2,7 @@
    runs of the last round with what can be done (rule V); a round whose rows came back with other inputs than were sent (B7:
    one example, *Count by number* / *Leave out*); values that came back a little different (B4). The numbers are the server's
    (loop.progress, launcher.status). */
+import { joined, marked } from "../../i18n/drawn";
 import { writtenRound } from "../../sweeps/writtenRound";
 import { said as concludedSaid } from "../../sweeps/conclusion";
 import { useState } from "react";
@@ -61,7 +62,7 @@ function useBest(b: LoopProgress["best"]): { value: string; set: string } {
   if (!b) return { value: "", set: "" };
   const say = (n: string, v: number) => `${n} ${fmtNum(v, "en", 4)}`.trim();
   const own = Object.entries(b.results ?? {});
-  return { value: own.length ? own.map(([n, v]) => say(n, v)).join(", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(readable(o?.expr ?? ""), b.score),
+  return { value: own.length ? joined(own.map(([n, v]) => say(n, v)), ", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(readable(o?.expr ?? ""), b.score),
     set: Object.entries(b.values).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
 }
 
@@ -78,7 +79,7 @@ function StarLine({ p, rounds }: { p: LoopProgress; rounds: number }) {
   const b = so ? so.best : p.best, best = useBest(b), on = p.computed_on;
   const said = <><bdi dir="ltr">{best.value}</bdi> · <bdi dir="ltr">{best.set}</bdi></>;
   if (part) return !b ? null : <p className="lp-best rx-now">{so ? t("rvBestSoFar", { n: fmtInt(so.back, lang), of: fmtInt(so.sent, lang), best: "" })
-    : never && !never.star && never.completed ? <><span aria-hidden="true">○</span> {t("rvBestOf", { n: fmtInt(never.completed, lang), of: fmtInt(never.of, lang), what: `\u2066${list(never.values)}\u2069` })}: </> : `${t("rxStar")}: `}{said}</p>;
+    : never && !never.star && never.completed ? <><span aria-hidden="true">○</span> {t("rvBestOf", { n: fmtInt(never.completed, lang), of: fmtInt(never.of, lang), what: marked`\u2066${list(never.values)}\u2069` })}: </> : `${t("rxStar")}: `}{said}</p>;
   // gone on without some of them: what the best stands on
   const back = gone && on && on.back !== on.sent;
   if (!b) return <span className="card-meta">{t("rcSoFar", { n: Math.max(rounds, p.points.length), back: p.runs.done + (p.written?.there ?? 0) })}</span>;
@@ -94,14 +95,14 @@ function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all:
   const t = useT();
   const lang = useApp((s) => s.lang);
   const said = (x: string) => iso(x.replace(/[.\s]+$/, ""));
-  const at = f.at, twice = f.twice, fix = at?.fix, dot = (x: string) => `${x}. `;
+  const at = f.at, twice = f.twice, fix = at?.fix, dot = (x: string) => marked`${x}. `;
   const again = f.offer > 0 && !all && (
     <button className="btn outline sm rx-again" onClick={() => { void loopAct(t, "next", undefined, { failed: { rounds: [f.round] } }); }}>{f.offer === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(f.offer, lang) })}</button>);
   return (
     <p className="rl warning rx-missing rx-failed" role="status" data-n={f.n} data-round={f.round}>
       {twice && twice.n === f.n && twice.one !== false ? dot(t("rvTwice", { reason: said(twice.reason) }))
-        : <>{dot(at && f.said && !f.one ? t("rvLostAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), why: f.said.map((x) => concludedSaid(t, x)).join(", ") }) : at ? t(at.n === 2 ? "rvFailedBoth" : "rvFailedAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), reason: said(at.reason) })
-          : f.said && !f.one && !(f.looked && f.reasons.length < 2) ? t("rvLostOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), why: f.said.map((x) => concludedSaid(t, x)).join(", ") }) : f.looked && f.reasons.length < 2 ? t(f.n === f.sent ? "rvNoFileAll" : "rvNoFile", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang) }) : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
+        : <>{dot(at && f.said && !f.one ? t("rvLostAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), why: joined(f.said.map((x) => concludedSaid(t, x)), ", ") }) : at ? t(at.n === 2 ? "rvFailedBoth" : "rvFailedAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), reason: said(at.reason) })
+          : f.said && !f.one && !(f.looked && f.reasons.length < 2) ? t("rvLostOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), why: joined(f.said.map((x) => concludedSaid(t, x)), ", ") }) : f.looked && f.reasons.length < 2 ? t(f.n === f.sent ? "rvNoFileAll" : "rvNoFile", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang) }) : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
           {twice && dot(twice.one !== false ? t("rvTwice", { reason: said(twice.reason) }) : t("rvTwiceN", { n: fmtInt(twice.n, lang) }))}</>}
       {f.outside && !f.looked && `${t("rvOutside")} `}
       {f.looked && dot(t("rvLooked", { d: iso(f.looked) }))}

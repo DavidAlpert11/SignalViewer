@@ -179,7 +179,7 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * *Compare with similar…* reads names of one file; the same signal across files is the Compare panel. *One plot at a time* is a way to look, not part of a session or a report.
 * The 3D camera On the object and the map's smoothness depend on the graphics: on software rendering (no GPU) the 3D view uses lighter settings.
 * Line styles: opacity is not a line setting (a setpoint's faded look is automatic).
-* The Map's flat drawing (where 3D cannot draw, or *Always flat*) has no terrain relief, sky, shadows, cockpit camera or error surface; the error is shown by colouring the compared track instead.
+* A computer that cannot draw 3D (no WebGL) shows the Map as a still picture, at an angle or from above, at the cursor's time: no zoom, no clicks on it, no relation box, no measuring.
 * The offline 3D page draws the ground as a flat local plane (no earth curvature) - right for a flight of tens of kilometres, increasingly off beyond ~100 km.
 * MGRS covers 80° S to 84° N; near the poles (the UPS grid) positions are shown in decimal degrees.
 * Places: KML styles, folders and time spans are not imported (the shapes and names are); a polygon's holes are left out. Lines and areas are drawn 2 m over the ground in the light mode.
@@ -193,8 +193,8 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * Compare's *≈ noise* (1.38) reads a signal's noise from one sample to the next: a signal smoothed or interpolated
   before it was recorded reads less noise than it has, so its differences read as more than noise.
 * The report's `[[requirements]]` plots the first four failures (`| top N` for more, `| table` for none); a checks file
-  is found beside each recording (`<name>.checks.json`, else `checks.json` in its folder) - it cannot be chosen from
-  elsewhere in the app (the command line takes `--checks FILE`).
+  is found beside each recording (`<name>.checks.json`, else `checks.json` in its folder); in the app a file from
+  elsewhere is copied there (*Checks ▸ Files kept beside the recording*), the command line takes `--checks FILE`.
 * Decoding templates (1.40) are matched by signal names in one file: a stream whose TX and RX were in two files is not
   saved as a template (define it again in each file).
 * The analyses run in worker processes since 1.40 (messages, channels, decoding): the first one after the app starts

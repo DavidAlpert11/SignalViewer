@@ -66,6 +66,8 @@ export type ColumnsPart = "goal" | "goals" | "links" | "conditions" | "options" 
  *  file) or `"t:" + tableId` (a table's question, roles, view). Undo takes the newest and undoes it there. */
 export const SETUP_KEY = "setup";
 export const tableKey = (s: { tableId: string }) => "t:" + s.tableId;
+/** ... and tables a person closed (state.ts closeTabs). */
+export const SHUT = "x:";
 export const ORDER_DEPTH = 200;
 /** The study file's own steps (studyStore.ts registers them: they ask the backend again). */
 export const setupHistory = { undo: (): boolean => false, redo: (): boolean => false };
@@ -234,6 +236,8 @@ export interface SweepsState {
   common: StudyPanelState;
   /** SF-1b: the studies that wait, put aside when another was opened - the newest first (keptStudies.ts) */
   kept: KeptStudy[];
+  /** the tables closed, as they were left (closedTables.ts): a file opened again is its own */
+  closed: SavedStudy[];
   /** what the middle shows (C6) */
   part: Part;
   /** the one Undo's order of steps, and Redo's (see SETUP_KEY) */
@@ -322,6 +326,9 @@ export interface SweepsState {
   /** a template from a file (exported here or by a colleague); its name as kept */
   importTemplate: (path: string) => Promise<string>;
   close: (i: number) => void;
+  /** A person closes these tables: one step of the one Undo; asked first where what was set on one would be lost. `also`: what is closed and brought back with them.
+   *  `quiet`: the caller says it. true: closed */
+  closeTabs: (which: number[], quiet?: boolean, also?: { back: () => void; again: () => void }) => Promise<boolean>;
   // undo / redo: the newest step of the area, wherever it was made (a table's or the study file's)
   undo: () => void;
   redo: () => void;

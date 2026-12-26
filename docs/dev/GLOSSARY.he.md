@@ -28,6 +28,11 @@ uses most (`grep -rho "<word>" frontend/src/i18n/he | wc -l`) and add it here.
 | state (a signal of discrete values) | מצב | | |
 | scenario (Sweeps: the values a combination must hold in) | מצב, מצבים | תרחיש (in Sweeps) | By its column where there is one ("3 רוחות"). A flight or a simulation run is still "תרחיש". |
 | design choice (Sweeps: PID or LQR, each at its own best) | בחירת תכן, בחירות תכן | בחירת תכנון, חלופות תכן, אפשרויות תכן | |
+| from its motion (an attitude nobody recorded) | לפי התנועה | לפי הדרך | "לפי הדרך" was read as "by the way". |
+| overshoot | חריגת יתר | תגובת יתר, overshoot | |
+| no limit was given (a check) | לא הוגדר גבול | לא ניתן גבול | "ניתן" reads as "possible". |
+| an actuator followed its command | ביצע את הפקודה | זז כמו שנאמר לו | |
+| the opened check of a recording | ההקלטה נבדקה | מקצה לקצה פתוח | *מקצה לקצה* stays the check's name. |
 
 The check: `backend/tests/test_hebrew_glossary.py` fails on a word of the "Not" column (and on "אות" for a data
 signal) in those texts - add a kept use to its `KEEP` with the reason here.

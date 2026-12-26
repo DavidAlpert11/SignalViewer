@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { classify, detectObjects, parseName, type Candidate } from "./objectDetect";
+import { detectAll, classify, detectObjects, parseName, type Candidate } from "./objectDetect";
 
 let n = 0;
 /** A file with these signal names (ids "<run>/<name>", as the backend makes them). */
@@ -104,7 +104,7 @@ describe("detectObjects (N5)", () => {
     const d = detectObjects(run(["nav.lat", "nav.lon", "nav.yaw_cmd", "nav.lattitude", "nav.posLat", "nav2.latitude_deg", "nav2.lon"]));
     const nav = d.candidates.find((c) => c.prefix === "nav")!;
     expect(nav.nearMisses.map((m) => [m.name, m.why, m.role])).toEqual([
-      ["nav.yaw_cmd", "suffix", "yaw"], ["nav.lattitude", "spelling", "lat"], ["nav.posLat", "glued", "lat"]]);
+      ["nav.yaw_cmd", "suffix", "yaw"], ["nav.lattitude", "spelling", "lat"]]);                // (nav.posLat is read as it is meant: plainNames.ts)
     expect(nav.nearMisses[0].detail).toBe("_cmd");
     expect(d.candidates.find((c) => c.prefix === "nav2")).toBeTruthy();   // a unit suffix is accepted
     expect(parseName("tgt.pos.x").miss).toMatchObject({ why: "noframe" });
@@ -268,5 +268,34 @@ describe("the names file (REV-S3)", () => {
     expect(d.candidates.find((c) => c.name === "SIM")!.cls).toBe("navigation");
     expect(d.candidates.some((c) => c.name === "Gone")).toBe(false);         // its signals are not in this file
     expect(detectObjects({ ...r, names: undefined }).candidates.some((c) => c.name === "Truck")).toBe(false);
+  });
+});
+
+describe("INS-L3: plain x / y / z beside a site file (as backend/tests/test_inspection_local.py)", () => {
+  const xyz = (p: string) => ["x", "y", "z"].map((a) => p + a);
+  const run = (names: string[], site = true) => ({ id: "r", name: "a.csv", signals: names.map((n) => ({ id: `r/${n}`, name: n })),
+    ...(site ? { siteOrigin: { at: [32, 35, 10], via: "site.json" } } : {}) }) as never;
+  const names = [...xyz("truth_"), ...xyz("ins2."), ...xyz("target_"), ...xyz("uav.sim."), ...xyz("six_dof_"), ...xyz("a.six_dof."), ...xyz("veh.pos.")];
+  it("are positions only where the file gives the origin", () => {
+    const got = detectObjects(run(names)).candidates;
+    expect(got.map((c) => [c.name, c.cls, c.aim, c.origin?.rule]).sort()).toEqual([["a.six_dof", "truth", undefined, "site"], ["ins2", "navigation", undefined, "site"], ["six_dof", "truth", undefined, "site"], ["target", "other", "target", "site"],
+      ["truth", "truth", undefined, "site"], ["uav.sim", "truth", undefined, "site"], ["veh", "other", undefined, "site"]]);
+    expect(detectObjects(run(names, false)).candidates).toEqual([]);
+    expect(detectAll([run(names, false)]).length).toBe(7);        // the dialog offers them, to be placed by hand
+  });
+  it("never are when the name holds another quantity, or says nothing", () => {
+    for (const p of ["vel_true_", "nav_err_", "ekf_sigma_", "truth.vel.", "nav.acc.", "sim_gyro_", "force_", "imu_", "err_", "tank_", "acc_cmd_", "truth_axis_", ""])
+      expect(detectObjects(run(xyz(p))).candidates, p).toEqual([]);
+  });
+});
+
+describe("a flat triple in metres (2026-12-25)", () => {
+  const cand = (...names: string[]) => detectObjects({ id: "r", name: "autopilot.csv", signals: names.map((n) => ({ id: `r/${n}`, name: n })) } as never).candidates[0];
+  it("pos_east_m / pos_north_m / pos_up_m is a position, as pos.east is; a velocity of the same words is not", () => {
+    const c = cand("roll_deg", "pitch_deg", "heading_deg", "pos_east_m", "pos_north_m", "pos_up_m");
+    expect([c.pos, c.picks.px?.id, c.picks.py?.id, c.picks.pz?.id]).toEqual(["enu", "r/pos_east_m", "r/pos_north_m", "r/pos_up_m"]);
+    expect(cand("pos_north", "pos_east", "pos_down").pos).toBe("ned");
+    expect(cand("vel_east", "vel_north", "vel_up")).toBeUndefined();
+    expect(cand("wind_east_m", "wind_north_m", "wind_up_m")).toBeUndefined();
   });
 });

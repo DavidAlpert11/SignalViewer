@@ -214,16 +214,25 @@ def open_paths(paths: list, settings: Optional[dict], report=None, cancelled=Non
 def open_with_prefs(path: str, settings: Optional[dict]):
     """
     Explicit settings win (and are remembered for the folder). Otherwise auto-detection
-    comes FIRST; the folder's remembered settings are used only when auto-detection does
-    not recognise the file (it fails, or finds no time column by name). Applying them
-    blindly would silently misread other files that live in the same folder.
+    comes FIRST; the folder's remembered settings are used when the file has the very columns
+    of the one they were chosen for (a time column picked among two holds for the next recording
+    too), or when auto-detection does not recognise the file (it fails, or finds no time column
+    by name). Applying them blindly would silently misread other files that live in the same folder.
     """
     lr: Optional[LoadedRun]
     if settings is not None:
         lr = store.open_file(path, settings)
-        prefs.remember_import(path, settings)
+        prefs.remember_import(path, settings, text="timeByName" in lr.load_report)     # (only the text reader says it)
     else:
         remembered = prefs.import_for(path)
+        if remembered and prefs.import_same(path):
+            try:
+                lr = store.open_file(path, remembered)
+                lr.load_report["rememberedSettings"] = True
+                prefs.add_recent(path, "file")
+                return lr
+            except LoadError:                     # no longer fits this file: read by itself, below
+                pass
         auto, auto_err = None, None
         try:
             auto = store.open_file(path, None)

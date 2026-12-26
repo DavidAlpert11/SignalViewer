@@ -235,3 +235,29 @@ describe("the editor's help (?)", () => {
     }
   });
 });
+
+describe("the ground of a report's maps", () => {
+  const base = (raw: string) => {
+    const ws = useApp.getState().ws, r = R(resolveRef(ws, raw, "en"));
+    return r.kind === "part" ? r.mapBase : r.plots[0].geo.base;
+  };
+  it("the drawing, whatever the app shows; the landscape only where the author wrote it; a map chosen by hand stays", () => {
+    setup();
+    useApp.getState().commit((w) => {
+      w.tabs.push({ id: "tm", name: "Way", rows: 1, cols: 1, active: 0, plots: [{ id: "pm", title: "Track", mode: "3d", signals: [], objects: [{ id: "o", name: "A", kind: "uav", color: "#000", lat: "r1/Roll", lon: "r1/RollDes" }] }] } as unknown as Workspace["tabs"][0]);
+      return w;
+    });
+    useApp.setState({ offlineOnly: false, offlineForced: false, geoPhoto: true });
+    for (const app of ["land", "auto", "offline"] as const) {
+      useApp.setState({ geoBase: app });
+      expect(base("Way.Track")).toBe("offline");
+      expect(base("trajectory")).toBe("offline");
+      expect(base("Way.Track | landscape")).toBe("land+photo");
+      expect(base("trajectory | landscape")).toBe("land+photo");
+    }
+    expect(R(resolveRef(useApp.getState().ws, "trajectory | landscape, top 3", "en")).opts).toEqual(["top 3"]);
+    useApp.setState({ geoBase: "satellite" });
+    expect(base("Way.Track")).toBe("satellite");
+    useApp.setState({ geoBase: "auto" });
+  });
+});

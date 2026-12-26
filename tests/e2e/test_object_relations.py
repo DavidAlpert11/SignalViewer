@@ -11,7 +11,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, flat_maps, menu_item, open_files, pg  # noqa: E402,F401
+from test_features import S, env, menu_item, open_files, pg  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 GEO = "s.ws.tabs[0].plots.find((p) => (p.mode === 'geo' || p.mode === '3d'))"
@@ -21,9 +21,8 @@ GEO = "s.ws.tabs[0].plots.find((p) => (p.mode === 'geo' || p.mode === '3d'))"
 def three(pg):
     shutil.copy(os.path.join(ROOT, "examples", "three_objects.csv"), pg.env["data"])
     open_files(pg, "three_objects.csv")
-    flat_maps(pg)                                                                 # P4: the rings on the flat drawing
     pg.locator(".obj-suggest-add").click()
-    pg.wait_for_selector(".rel-panel")
+    pg.wait_for_selector(".rel-panel .rel-body", timeout=90000)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, t1: 60 } })")
     return pg
 
@@ -58,7 +57,7 @@ def test_defaults_swap_and_cycle(three):
     pg = three
     assert "primary" in _chip(pg, "phys").get_attribute("class") and "secondary" in _chip(pg, "nav").get_attribute("class")
     assert _pick(pg, "Reference") == "phys" and _pick(pg, "Compared with") == "nav"
-    pg.locator(".plot-canvas.geo").focus()
+    pg.locator(".globe3d").focus()
     pg.keyboard.press("x")                                                # swap
     pg.wait_for_function("document.querySelector('.obj-chip.primary')?.textContent.includes('nav')")
     assert "secondary" in _chip(pg, "phys").get_attribute("class")
@@ -151,35 +150,22 @@ def test_compare_offer_after_add_all(three):
     pg.wait_for_selector(".obj-compare-offer", state="detached")
 
 
-def test_rings_explained_and_the_pair_chosen_in_one_place(three):
-    """L7: the box's header names the rings and chooses the pair (each choice one Undo, swap button); hovering
-    an object says what its ring means; the chips carry the same ring icons; Ctrl+K sets the reference."""
+def test_the_flags_explained_and_the_pair_chosen_in_one_place(three):
+    """L7: the box's header names the flags (they were rings until e8f5209d) and chooses the pair (each choice one Undo, swap button); the chips carry
+    the same flags; Ctrl+K sets the reference."""
     pg = three
     head = pg.locator(".rel-panel .rel-head")
-    assert head.locator(".ring-icon.primary").count() == 1 and head.locator(".ring-icon.secondary").count() == 1
+    assert head.locator(".pair-icon.primary").count() == 1 and head.locator(".pair-icon.secondary").count() == 1
+    assert "Full flag: the reference" in head.locator(".rel-ref").get_attribute("title") and "Empty flag: the object compared" in head.locator(".rel-cmp").get_attribute("title")
     head.locator("select[aria-label='Compared with']").select_option(label="gps")
     pg.wait_for_function("document.querySelector('.obj-chip.secondary')?.textContent.includes('gps')")
     head.locator(".rel-swap").click()
     pg.wait_for_function("document.querySelector('.obj-chip.primary')?.textContent.includes('gps')")
     assert _pick(pg, "Reference") == "gps" and _pick(pg, "Compared with") == "phys"
-    assert _chip(pg, "gps").locator(".ring-icon.primary").count() == 1 and _chip(pg, "phys").locator(".ring-icon.secondary").count() == 1
-    assert "Solid ring" in _chip(pg, "gps").get_attribute("title")
+    assert _chip(pg, "gps").locator(".pair-icon.primary").count() == 1 and _chip(pg, "phys").locator(".pair-icon.secondary").count() == 1
+    assert "Full flag" in _chip(pg, "gps").get_attribute("title") and "Empty flag" in _chip(pg, "phys").get_attribute("title")
     pg.keyboard.press("Control+z")                                        # the swap is one Undo
     pg.wait_for_function("document.querySelector('.obj-chip.primary')?.textContent.includes('phys')")
-    # hover the reference on the map: the tooltip says it is the reference
-    box = pg.locator(".plot-canvas.geo canvas").first.bounding_box()
-    found = None
-    for fx in range(4, 97, 3):
-        for fy in range(4, 97, 3):
-            pg.mouse.move(box["x"] + box["width"] * fx / 100, box["y"] + box["height"] * fy / 100)
-            if pg.locator(".ring-tip").count():
-                found = pg.locator(".ring-tip").inner_text()
-                break
-        if found:
-            break
-    assert found and ("Solid ring" in found or "Dashed ring" in found or "No ring" in found), found
-    pg.mouse.move(box["x"] - 30, box["y"] - 30)
-    pg.wait_for_selector(".ring-tip", state="detached")
     # Ctrl+K: set the reference by name
     pg.keyboard.press("Control+k"); pg.keyboard.type("reference object: nav"); pg.keyboard.press("Enter")
     pg.wait_for_function("document.querySelector('.obj-chip.primary')?.textContent.includes('nav')")

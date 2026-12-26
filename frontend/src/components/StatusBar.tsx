@@ -4,7 +4,7 @@ import { listRecordings } from "../recordings";
 import { linkRunning } from "../live";
 import { cursorDecimals, cursorTime, cursorTimeText } from "../values";
 import { fmtInt, useT } from "../i18n";
-import { effectiveBase, isOnlineBase } from "../mapBase";
+import { effectiveBase, isOnlineBase, isOwnBase } from "../mapBase";
 import { useLayerDown } from "../mapLayers";
 
 export default function StatusBar() {
@@ -40,7 +40,7 @@ export default function StatusBar() {
   const onMap = tab.plots.some((p) => p.mode === "geo" || p.mode === "3d");
   const online = !netOff && isOnlineBase(shownBase) && onMap;
   // the layer chosen (an online one, or a tile server of My maps) does not answer: the offline map stands in
-  const noLink = useLayerDown(shownBase, shownBase !== "offline" && onMap);
+  const noLink = useLayerDown(shownBase, !isOwnBase(shownBase) && onMap);
   return (
     <footer className="status" role="status">
       <span>{joined ? t("recsAndFiles", { r: nRec, n: runs.length }) : runs.length === 1 ? t("filesOpenOne") : t("filesOpen", { n: runs.length })}</span>

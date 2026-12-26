@@ -30,7 +30,10 @@ describe("RW-1.9: one text for a cursor's time", () => {
     expect(cursorTime(29.9951, dec)).toBe(29.995);
   });
   it("an epoch time keeps its digits; nothing to write is a dash", () => {
-    expect(cursorTimeText(1702912345.25, 3)).toBe("1702912345.25");
+    expect(cursorTimeText(1702912345.25, 3)).toBe("15:12:25.25");          // WA-1: as its axis writes it
+    expect(cursorTimeText(1702912345.25, 3, true)).toBe("15:12:25.250");
+    expect(cursorTimeText(1702912340, 3)).toBe("15:12:20");                 // the seconds' own zero stays
+    expect(cursorTimeText(1702911600, 0)).toBe("15:00:00");
     expect(cursorTimeText(null, 3)).toBe("—");
     expect(cursorDecimals([r(10000001, 10)])).toBe(6);
   });

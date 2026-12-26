@@ -1,6 +1,7 @@
 /* SF-1 (C4): what an answer may say when it does not cover everything - a ready table whose parameter sets did not each
    run in every scenario (nothing "holds in every scenario" there, and nothing failed), a question with no scenario
    (no "worst case"), and an input that was left out. One place: the counts and the words on every screen come from here. */
+import { marked as withMarks } from "../i18n/drawn";
 import type { TFn, TKey } from "../i18n";
 import type { Judge, MissedBest } from "./model";
 import { fmtValue } from "./scales";
@@ -47,7 +48,7 @@ const value = (v: unknown): string => (typeof v === "number" ? fmtValue(v) : Str
 
 /** "720 of 720 Kp + Ki were not measured at every wind…" - "" when every set ran everywhere. */
 export function missedText(t: TFn, s: Study, marked = false): string {
-  const own = (v: string) => (marked ? `\u2068${v}\u2069` : v);          // on the page: a name keeps its order in a Hebrew line
+  const own = (v: string) => (marked ? withMarks`\u2068${v}\u2069` : v);          // on the page: a name keeps its order in a Hebrew line
   const m = partOf(s);
   if (!m) return "";
   return t(s.question.conditions.length ? "swMissedHold" : "swMissedRan",

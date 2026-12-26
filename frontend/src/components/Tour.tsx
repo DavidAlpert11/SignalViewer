@@ -1,11 +1,12 @@
 /* W13.8: the first-launch tour - four coach marks on the data-tour anchors (the command search, Open files,
-   the signal list, Compare), 30 seconds, skippable, shown once (prefs `tourDone`) and again from Help → Tour.
-   It does not start by itself under automation (navigator.webdriver: the e2e tests, the picture tool) - they
-   start it from the Help menu. Nothing modal: no scrim, the app stays usable under it. */
+   the signal list, Compare), 30 seconds, skippable. It never starts by itself: it stood over the first answer a
+   person got from their own file, and over the Open dialog. The empty start offers it (Welcome: "Tour (30 s)") and so does
+   Help ▸ Tour. Nothing modal: no scrim, the app stays usable under it - and it ends the moment a file opens or a dialog
+   comes up: what the person asked for is never covered. */
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useT, type TKey } from "../i18n";
+import { setPref } from "../prefs";
 import { useApp } from "../store";
-import { getPrefValue, setPref } from "../prefs";
 
 const STEPS: { anchor: string; title: TKey; text: TKey }[] = [
   { anchor: "palette", title: "tourPaletteTitle", text: "tourPaletteText" },
@@ -13,22 +14,19 @@ const STEPS: { anchor: string; title: TKey; text: TKey }[] = [
   { anchor: "signals", title: "tourSignalsTitle", text: "tourSignalsText" },
   { anchor: "compare", title: "tourCompareTitle", text: "tourCompareText" },
 ];
-const DONE_KEY = "tourDone";
 
 const tour = { step: -1, listeners: new Set<() => void>() };
 const emit = () => { for (const f of tour.listeners) f(); };
-const shown = (i: number) => !!document.querySelector(`[data-tour="${STEPS[i]?.anchor}"]`);
+/** the step's place; H: Compare comes to the side with a file - before that the side itself, where it will stand */
+const placeOf = (i: number) => document.querySelector(`[data-tour="${STEPS[i]?.anchor}"]`)
+  ?? (STEPS[i]?.anchor === "compare" ? document.querySelector("nav.rail") : null);
+const shown = (i: number) => !!placeOf(i);
 /** the next step at or after i whose anchor is on screen (-1: none - the tour ends) */
 const nextFrom = (i: number) => { for (let k = i; k < STEPS.length; k++) if (shown(k)) return k; return -1; };
 
 export function startTour(): void { tour.step = nextFrom(0); emit(); }
-function endTour(): void { tour.step = -1; setPref(DONE_KEY, true); emit(); }
-
-/** At start: the tour once, for a new user, on the welcome screen. */
-export function maybeStartTour(): void {
-  if (getPrefValue(DONE_KEY) || (navigator as { webdriver?: boolean }).webdriver) return;
-  window.setTimeout(() => { if (!useApp.getState().runs.length) startTour(); }, 800);
-}
+/** taken or closed: remembered (`tourDone` - What's new tells an old user from a new one by it) */
+function endTour(): void { tour.step = -1; setPref("tourDone", true); emit(); }
 
 export default function Tour() {
   const t = useT();
@@ -37,7 +35,7 @@ export default function Tour() {
   useEffect(() => { const f = () => setStep(tour.step); tour.listeners.add(f); return () => { tour.listeners.delete(f); }; }, []);
   useLayoutEffect(() => {
     if (step < 0) { setBox(null); return; }
-    const place = () => setBox(document.querySelector(`[data-tour="${STEPS[step].anchor}"]`)?.getBoundingClientRect() ?? null);
+    const place = () => setBox(placeOf(step)?.getBoundingClientRect() ?? null);
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
@@ -48,6 +46,16 @@ export default function Tour() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [step]);
+  const going = step >= 0;
+  useEffect(() => {
+    if (!going) return;
+    const files = useApp.getState().runs.length;
+    const un = useApp.subscribe((s) => { if (s.runs.length > files || s.jobs.length > 0) endTour(); });
+    const dialog = () => { if (document.querySelector("[aria-modal='true']")) endTour(); };
+    const seen = new MutationObserver(dialog);
+    seen.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-modal"] });
+    return () => { un(); seen.disconnect(); };
+  }, [going]);
   if (step < 0 || !box) return null;
   const s = STEPS[step];
   const next = nextFrom(step + 1);

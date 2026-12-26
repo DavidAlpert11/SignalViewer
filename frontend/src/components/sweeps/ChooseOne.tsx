@@ -1,5 +1,6 @@
 /* *Choose one…* (T, T3.11): ★, another good place, the one the line shows, or any row that is open - and why, in one sentence.
    The field starts empty: the app never writes the reason. Kept with the study; one Undo. */
+import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { choose, goalsSaid, numbered, said, setSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
@@ -59,9 +60,9 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
   }, [ticks, study.answer?.sets]);
   const by = partOf(study), goal = study.question.goal?.column ?? "";
   // every limit with its value, how it stands, and what an assumption does to it: each piece in its own direction
-  const iso = (v: string) => `\u2068${v}\u2069`;
-  const placeSaid = (p: ConclusionPlace) => [p.goal !== null ? goalsSaid(t, goal, p.goal, p.goals) : "", ...(p.limits ?? []).filter((x) => x.column !== goal && !(x.column in (p.goals ?? {})) && x.value !== null).map((x) => inOrder(nameValue(x.column, val(x.value)))),
-    ...assumeWords(t, study, p), besideWords(t, study, p) || said(t, p.measured?.said)].filter(Boolean).map(iso).join(" · ");
+  const iso = (v: string) => marked`\u2068${v}\u2069`;
+  const placeSaid = (p: ConclusionPlace) => joined([p.goal !== null ? goalsSaid(t, goal, p.goal, p.goals) : "", ...(p.limits ?? []).filter((x) => x.column !== goal && !(x.column in (p.goals ?? {})) && x.value !== null).map((x) => inOrder(nameValue(x.column, val(x.value)))),
+    ...assumeWords(t, study, p), besideWords(t, study, p) || said(t, p.measured?.said)].filter(Boolean).map(iso), " · ");
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
     ...(want ? [{ key: "want", mark: "", values: want, mine: true }] : []),
@@ -72,7 +73,7 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
     ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : numbered(c!, p) ? String(p.n) : "", values: ofTable(p.values as SetValues, p.table), note: placeSaid(p) })),
     // (each value that is preferred for other reasons: the answer the page shows for it, by its name)
     ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: ofTable(p.values as SetValues, p.place?.table), note: p.place ? placeSaid(p.place) : goalsSaid(t, goal, p.goal, p.goals) })),
-    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: [x.best.goal !== null ? goalsSaid(t, goal, x.best.goal, x.best.goals) : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).map(iso).join(" · ") }] : [])) : []),
+    ...(by ? by.each.flatMap((x, i) => (x.best ? [{ key: `s${i}`, mark: "★", values: x.best.params as SetValues, note: joined([x.best.goal !== null ? goalsSaid(t, goal, x.best.goal, x.best.goals) : "", Object.entries(x.at).map(([k, v]) => `${k} ${v}`).join(", ")].filter(Boolean).map(iso), " · ") }] : [])) : []),
   ];
   // each once, with the mark it has among the good places
   const id = (v: SetValues) => JSON.stringify(Object.entries(v).sort()), marks = new Map((c?.places ?? []).map((p) => [id(ofTable(p.values as SetValues, p.table)), p.n === 1 ? "★" : numbered(c!, p) ? String(p.n) : ""]));

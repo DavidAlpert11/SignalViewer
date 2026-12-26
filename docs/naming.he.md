@@ -26,6 +26,16 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 הקלטה שנבנתה בשמות מקצה לקצה, עם כל שלבי השרשרת ותקלה שתולה בכל אחד (ולצידה קובץ הפרמטרים של המודל
 `mission_run.model.json`): **עזרה ← דוגמאות ← הנחיה, בקרה וניווט - מקצה לקצה** (`examples/gnc_end_to_end/mission_run.csv`).
 
+**נתוני המודל בלי להתחיל מדף ריק.** *בדיקות ← קבצים שנשמרים ליד ההקלטה ← נתוני המודל ← ליצור קובץ למילוי* כותב את `<recording>.model.json` עם כל
+השמות שבתבנית למטה. המספרים שההקלטה עצמה מכילה (`aero.*`, `inertia.*`, `mass`…) כבר כתובים בו; האחרים הם `null` ולא נבדקים עד שכותבים אותם.
+*להשתמש בקובץ…* שם קובץ `.json`, `.csv` או `.m` שלך ליד ההקלטה.
+
+**למה משווים את הניווט**, לפי הסדר: האמת; אם אין - המקלט המדויק יותר, לפי השם (`rtk`, `ppk`, `ppp`, `dgps`, `novatel`, `septentrio`), לפי
+הדיוק ששניהם הקליטו (`hacc`, `eph`) או לפי רעש קטן פי שלושה; אם אין - ה־GNSS של הכלי עצמו (`gps`, `gnss`...), ונאמר שהוא לא האמת: ההשהיה
+שלו מנוכה, ונאמר רק פער שמעבר למה שרגיל בין השניים; ואם אין כלום - האפליקציה אומרת שהשגיאה לא נבדקה. השורה מעל המפה והדוח אומרים למה
+הושווה. אפשר לבחור אחר ברשימה שליד השורה, והבחירה נשמרת בקובץ השמות של ההקלטה (`"reference": "gps"`). **כמה פתרונות של כלי אחד**
+(`ekf1` / `ekf2` / `ins`, `nav_a` / `nav_b`, `ekf[0]` / `ekf[1]`) - כל אחד מושווה; בלי ייחוס ועם שלושה ומעלה, נאמר מי מהם התרחק מהאחרים.
+
 <!-- names-guide: written by the app (frontend/src/namingGuide.ts, SV_WRITE_NAMING=1 npx vitest run src/namingGuide.test.ts) - do not edit by hand -->
 ## איך לבנות את הלוג
 
@@ -45,7 +55,7 @@ Signal Viewer מוצא בהקלטה כמה דברים **לפי שמות הסיג
 - `gdn.*` - הנחיה: החוגים שלה, כל פקודה ליד התגובה שלה (`gdn.acc_y_cmd` / `gdn.acc_y`, `gdn.alt_cmd` / `gdn.alt`, `gdn.speed_cmd` / `gdn.speed`, `gdn.course_cmd` / `gdn.course`), משקל המהירות `gdn.spd_weight`, נקודת הציון והמרחק אליה; `wp.*` / `target.*` הנקודות שאליהן היא טסה
 - `ctrl.*` - בקרה: חוגי זווית וקצב, כל פקודה ליד התגובה שלה (`ctrl.roll_cmd` / `ctrl.roll`, `ctrl.p_cmd` / `ctrl.p`)
 - `act.*` - מפעילים: הפקודה של כל סרוו ליד המשוב שלו (`act.aileron_l_cmd` / `act.aileron_l`), מנועים, מצערת (הרוויה וגבול הקצב שלהם נראים); `mix.*` - הכניסות של המיקסר (roll, pitch, yaw, thrust)
-- `nav.*` (או `ins.*`, `ekf.*`) - פתרון הניווט: lat / lon / alt, ‏`vel.n` / `vel.e` / `vel.d`, ‏`att.roll` / `pitch` / `yaw` (או קווטרניון)
+- `nav.*` (או `ins.*`, `ekf.*`) - פתרון הניווט: lat / lon / alt, `vel.n` / `vel.e` / `vel.d`, `att.roll` / `pitch` / `yaw` (או קווטרניון)
 - `6dof.*` (או `truth.*`, `sim.*`) - בסימולציה, האמת עם אותם שדות: שגיאת הניווט נמדדת מולה
 - `imu.*` - ה־IMU בגוף: `acc_x` / `acc_y` / `acc_z` (מ׳/שנ׳²) ו־`gyro_x` / `gyro_y` / `gyro_z` (ראד׳/שנ׳): הניווט נבדק מולו
 
@@ -61,7 +71,7 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 
 | שלב | להקליט | האפליקציה בודקת |
 |---|---|---|
-| ה־6DOF לבדו | `6dof.lat / lon / alt`, `6dof.att.*`, `6dof.vel.*`; וגם `alpha`, `beta`, `nz`, `p / q / r`, ותכונות המסה לאורך הזמן: `mass`, `thrust` (ניוטון), `Ixx` / `Iyy` / `Izz` (ק״ג·מ׳²), `cg_x` (מ׳) | בלי ערכים חסרים, פערי זמן או קפיצות; גלגול, עלרוד, alpha, beta, מקדם עומס, קצבים זוויתיים ומהירות בגבולות סבירים (הגדרות ◂ אירועים שנמצאים מעצמם); לא מתחת לנקודת ההתחלה; בלי אנרגיה שנצברת כשהמצערת בסרק; המסה לא גדלה; הדחף לא שלילי, האינרציה פיזיקלית בכל רגע, מרכז הכובד בגבולות המודל; המיקום מתיישב עם המהירות; הקלטה שנגמרת באוויר (התרסקות, נפילת מתח) מושלמת עד הקרקע בבליסטיקה - איפה ומתי היא נוחתת |
+| המודל הפיזיקלי | `6dof.lat / lon / alt`, `6dof.att.*`, `6dof.vel.*`; וגם `alpha`, `beta`, `nz`, `p / q / r`, ותכונות המסה לאורך הזמן: `mass`, `thrust` (ניוטון), `Ixx` / `Iyy` / `Izz` (ק״ג·מ׳²), `cg_x` (מ׳) | בלי ערכים חסרים, פערי זמן או קפיצות; גלגול, עלרוד, alpha, beta, מקדם עומס, קצבים זוויתיים ומהירות בגבולות סבירים (הגדרות ◂ אירועים שנמצאים מעצמם); לא מתחת לנקודת ההתחלה; בלי אנרגיה שנצברת כשהמצערת בסרק; המסה לא גדלה; הדחף לא שלילי, האינרציה פיזיקלית בכל רגע, מרכז הכובד בגבולות המודל; המיקום מתיישב עם המהירות; הקלטה שנגמרת באוויר (התרסקות, נפילת מתח) מושלמת עד הקרקע בבליסטיקה - איפה ומתי היא נוחתת |
 | נתוני המודל | קובץ פרמטרים לצד ההקלטה: `<name>.model.json` (או `.csv` שורות name,value, או `.m`) - התבנית למטה | מסה ומומנטי התמד > 0, כל מומנט לכל היותר סכום שני האחרים, Ixz קטן; CLα 2…7 לרדיאן, CD0 > 0, Cmα < 0, Cmq < 0, Clp < 0, Cnr < 0, Cnβ > 0, Clβ < 0; שולי היציבות הסטטית; מרכז הכובד בין הגבולות ולפני הנקודה הנייטרלית; דחף עולה עם המצערת ויורד עם המהירות - כל אחד תקין, מפוקפק או שגוי, עם הכלל |
 | חיישנים | `gps.*`, `baro.alt`, `mag.heading`, `airspeed.ias`, `radalt.agl`, `imu.acc_* / gyro_*` | כל אחד מול האמת: הטיה, רעש, השהיה, קצב ופערים |
 | ניווט | `ins.*` / `ekf.*` / `nav.*` (פתרון אחד או כמה) | כל אחד מול האמת (מיקום, מהירות, כיוון), מול הפתרונות האחרים, מול עצמו וה־IMU שלו (מיקום ↔ מהירות ↔ מדי־תאוצה, כיוון ↔ ג׳ירו), ומול ה־IMU שמשולב למסלול עם ה־GPS |
@@ -172,9 +182,9 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 
 ### מה כל קבוצה (חלק שלם מהשם שלה)
 
-- **אמת / סימולציה**: `phys`, `physics`, `6dof`, `groundtruth`, `truth`, `true`, `sim`, `model`, `plant`, `dyn`
+- **אמת / סימולציה**: `phys`, `phy`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
 - **פתרון ניווט**: `nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`
-- **מקלט**: `gps`, `gnss`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`
+- **מקלט**: `gps`, `gnss`, `gns`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`, `septentrio`, `ppk`, `dgps`
 
 ### יחידות
 
@@ -184,9 +194,13 @@ time,mode,gdn.wp,gdn.dist_wp,gdn.course_cmd,gdn.course,wp.lat,wp.lon,target.lat,
 
 אותו שם עם מילת פקודה לפניו או אחריו - אחרי `_` `-` `.` או ב־camel case - באותו קובץ: `commanded`, `reference`, `setpoint`, `command`, `desired`, `demand`, `target`, `des`, `dem`, `cmd`, `tgt`, `ref`, `set`, `sp`. למשל `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. קבוצה של פקודות (`cmd.`, `ref.`, `setpoint.`, `desired.`...) מתאימה בין קבוצות לסיגנל היחיד שנקרא בשם הגזע שלה - `cmd.pos_cmd` / `plant.pos` (אפיקים של Simulink) - אף פעם לא כשיש שני סיגנלים בשם הזה; ה-`D` של ArduPilot מתאים בתוך ההודעה שלו: `CTUN.DAlt` / `CTUN.Alt`, `CTUN.DCRt` / `CTUN.CRt`. כל זוג הוא גרף (הפקודה מקווקוות); איפה שהתגובה לא עוקבת - אירוע.
 
+### שמות שנכתבו אחרת
+
+שם שלא אומר כלום כפי שנכתב נקרא במילים פשוטות, גם לאובייקטים, גם לזוגות וגם לשלבים: camelCase נחתך למילים (`truthLat`, `insVelN`, `guidanceHeadingCmdDeg` / `guidanceHeadingDeg`); תגובה יכולה לומר שהיא כזו (`actual`, `response`, `resp`, `measured`, `meas`, `feedback`, `fb`, `out`): `motor1_cmd` / `motor1_out`, `Position_Command` / `Position_Response`; מילים בשפות אחרות: `rollwinkel` roll, `nickwinkel` pitch, `gierwinkel` yaw, `rollrate` rollrate, `nickrate` pitchrate, `gierrate` yawrate, `querruder` aileron, `hoehenruder` elevator, `höhenruder` elevator, `seitenruder` rudder, `hoehe` alt, `höhe` alt, `geschwindigkeit` speed, `breitengrad` lat, `laengengrad` lon, `längengrad` lon, `kurs` course, `schub` thrust, `drehzahl` rpm, `beschleunigung` acc, `soll` setpoint, `sollwert` setpoint, `ist` actual, `istwert` actual, `wahrheit` truth, `regelung` ctrl, `ziel` target, `wegpunkt` waypoint, `roulis` roll, `tangage` pitch, `lacet` yaw, `vitesse` speed, `consigne` setpoint, `mesure` measured, `poussee` thrust, `poussée` thrust, `verite` truth, `vérité` truth, `alabeo` roll, `cabeceo` pitch, `guinada` yaw, `guiñada` yaw, `altura` alt, `velocidad` speed, `rumbo` course, `consigna` setpoint, `latitud` lat, `longitud` lon, `aleron` aileron, `alerón` aileron, `empuje` thrust, `verdad` truth, `קו_רוחב` lat, `קו_אורך` lon, `גובה` alt, `גלגול` roll, `עלרוד` pitch, `סבסוב` yaw, `כיוון` heading, `קצב_גלגול` rollrate, `קצב_עלרוד` pitchrate, `קצב_סבסוב` yawrate, `מהירות` speed, `תאוצה` acc, `פקודה` cmd, `רצוי` setpoint, `תגובה` response, `נמדד` measured, `אמת` truth, `ניווט` nav, `בקרה` ctrl, `הנחיה` guidance, `הגאים` servo, `מפעילים` actuators, `מאזנות` aileron, `הגה_גובה` elevator, `הגה_כיוון` rudder, `מצערת` throttle, `דחף` thrust, `מנוע` motor, `נקודת_ציון` waypoint, `מטרה` target, `מודל` model, `צפון` north, `מזרח` east. מקור שנשלח בכמה מסגרות (`phys`, `phys_1`, `phys_2` בקובץ CAN) הוא מקור אחד, כשאין שדה שמופיע בשתיים מהן. השמות על המסך נשארים כמו שכתבת.
+
 ### האם הניווט תקין? (IMU)
 
-פתרון ניווט עם lat / lon / alt, ‏vel.n / vel.e / vel.d והכיוון שלו, ו־IMU בגוף: מדי־תאוצה (acc_x / AccX / xacc / ax, מ׳/שנ׳² או [g]) וג׳ירו (gyro_x / GyrX / xgyro / gx, ראד׳/שנ׳ או [deg/s]) - המיקום נבדק מול המהירות, המהירות מול מדי־התאוצה, הכיוון מול הג׳ירו
+פתרון ניווט עם lat / lon / alt, vel.n / vel.e / vel.d והכיוון שלו, ו־IMU בגוף: מדי־תאוצה (acc_x / AccX / xacc / ax, מ׳/שנ׳² או [g]) וג׳ירו (gyro_x / GyrX / xgyro / gx, ראד׳/שנ׳ או [deg/s]) - המיקום נבדק מול המהירות, המהירות מול מדי־התאוצה, הכיוון מול הג׳ירו
 
 ### הנחיה (מקצה לקצה)
 

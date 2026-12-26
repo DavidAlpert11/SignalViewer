@@ -1,5 +1,6 @@
 import type { RunInfo } from "./api";
 import type { Role } from "./mapObjects";
+import { asWritten, oneSource, otherwise, plain } from "./plainNames";
 import { pathCuts } from "./signalGroups";
 // L12: the tables live in ONE file, read here at build time and by Python (backend/svcore/objects.py)
 import NAMES from "../../backend/svcore/object_names.json";
@@ -54,7 +55,8 @@ export interface Candidate {
   /** L3: where a NED / ENU position is placed on Earth - three lat / lon / alt signal ids. own: reference
    *  fields of its own prefix (PX4 ref_lat...); known: the flight-log group's origin (XKF1 -> ORGN[0]);
    *  sibling: an origin / ref / home / datum group beside or above it. moves: the log may reset it. */
-  origin?: { ids: [string, string, string]; via: string; rule: "own" | "known" | "sibling"; moves?: boolean };
+  /** `ids`: its signals; or (INS-L3) `at`: [lat, lon, alt] - the site file beside the recording says where its metres start */
+  origin?: { ids?: [string, string, string]; at?: [number, number, number]; via: string; rule: "own" | "known" | "sibling" | "site"; moves?: boolean };
   /** L1: a position in metres written in another unit (cm, mm, km, ft): not added without a conversion */
   badUnit?: string;
   /** N10: its name says it is a point aimed at (target, impact, waypoint, command) - drawn as points when its values
@@ -62,14 +64,17 @@ export interface Candidate {
   aim?: AimKind;
   /** MT3: the frame was not written (posx / posy / posz): taken as NED, said in the list and changeable in Advanced… */
   frameGuess?: boolean;
-  /** N1: the frame then decided by the values (ECEF near the Earth's radius, ENU with z above 0, else NED) */
-  frameBy?: "values";
+  /** N1: the frame then decided by the values (ECEF near the Earth's radius, ENU with z above 0, else NED),
+   *  or by the site file beside the recording (INS-L3) */
+  frameBy?: "values" | "site";
   /** L2: an EKF lane of a flight log (XKF1[1] -> EKF3, 1) - for *Why?* */
   lane?: { ekf: string; n: number };
 }
 /** A prefix with some position but not enough for an object (lat without lon...). */
 interface Incomplete { runId: string; prefix: string; has: DetRole[]; missing: DetRole[] }
-interface Detection { candidates: Candidate[]; incomplete: Incomplete[]; nearMisses: NearMiss[] }
+interface Detection { candidates: Candidate[]; incomplete: Incomplete[]; nearMisses: NearMiss[];
+  /** INS-L3: the plain x / y / z that are a position only where the recording is known to be in local metres (withSite) */
+  bare: Candidate[] }
 
 /* ---- the tables (one place, easy to extend) ---------------------------------------------------- */
 
@@ -94,7 +99,8 @@ const AIM_WORDS = NAMES.aim_words as Record<AimKind, string[]>;
 const AIM_OF = new Map<string, AimKind>();
 for (const [k, ws] of Object.entries(AIM_WORDS)) for (const w of ws) AIM_OF.set(w, k as AimKind);
 /** N10: the aim kind of a prefix - the deepest whole segment (or two joined by _: cmd_pos) that is an aim word */
-function aimOf(prefix: string): { kind: AimKind; word: string } | undefined {
+const aimOf = (prefix: string) => aimAsWritten(prefix) ?? aimAsWritten(plain(prefix));
+function aimAsWritten(prefix: string): { kind: AimKind; word: string } | undefined {
   const segs = prefix.split(/[./]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
   for (let i = segs.length - 1; i >= 0; i--) {
     const whole = segs[i].replace(/\d+$/, "");
@@ -165,6 +171,9 @@ const ORIGIN_GROUPS = new Set(NAMES.origin_groups);
 const lastWord = (prefix: string) => (prefix.split(/[./_]/).pop() ?? "").replace(/\[[^\]]*\]$/, "").toLowerCase();
 const isOriginGroup = (prefix: string) => !!prefix && (ORIGIN_WORDS.includes(lastWord(prefix)) || ORIGIN_GROUPS.has(baseOf(prefix)));
 
+/** INS-L3: words that say a name is another quantity than a place (vel_true_x, nav_err_x) */
+const NOT_POSITION = new Set<string>([...NAMES.not_position, ...VEL_SUB, ...ATT_SUB]);
+
 /* ---- parsing one name -------------------------------------------------------------------------- */
 
 const BRACKET_UNIT = /\s*[[(]([^[\]()]*)[\])]\s*$/;
@@ -173,8 +182,21 @@ const BRACKET_UNIT = /\s*[[(]([^[\]()]*)[\])]\s*$/;
 interface Parsed { role: DetRole; word: string; prefix: string; sub?: string; unit?: RolePick["unit"]; frame?: PosKind; axis?: Axis; guess?: boolean }
 type Miss = Omit<NearMiss, "id" | "name"> & { prefix: string };
 
-/** The role of a name and the object prefix it belongs to (null when it is no role), or a near miss. */
-export function parseName(name: string): { hit?: Parsed; miss?: Miss } {
+/** The role of a name and the object prefix it belongs to (null when it is no role), or a near miss. `bare` (INS-L3): what
+ *  it is when the recording is known to be in local metres (truth_x, nav.x, truth.pos.x). */
+export function parseName(name: string): { hit?: Parsed; miss?: Miss; bare?: Parsed } {
+  const got = parse(name);
+  if (got.hit || got.bare || !otherwise(name)) return got;
+  // GEN: where the name as it is written says nothing, what its plain words say (truthLat, a German or a Hebrew name); the
+  // object's name stays as it is written
+  const p = plain(name);
+  if (p === name) return got;
+  const more = parse(p);
+  if (more.hit) return { ...more, hit: { ...more.hit, prefix: asWritten(name, more.hit.prefix) } };
+  if (more.bare) return { ...more, bare: { ...more.bare, prefix: asWritten(name, more.bare.prefix) } };
+  return got;
+}
+function parse(name: string): { hit?: Parsed; miss?: Miss; bare?: Parsed } {
   let br = BRACKET_UNIT.exec(name);
   if (br && /^\d*$/.test(br[1].trim())) br = null;              // "q[0]" is an index, not a unit
   const base = br ? name.slice(0, br.index) : name;
@@ -213,6 +235,7 @@ export function parseName(name: string): { hit?: Parsed; miss?: Miss } {
     const isPos = role === "lat" || role === "lon" || role === "alt";
     const top = parents.length === 1 && (baseOf(parents[0]) in KNOWN_GROUPS || ATT_GROUPS.has(baseOf(parents[0])));   // "ATT.Roll": the log's group
     if (!before.length && last && !top && (isPos ? POS_SUB.has(last) : ATT_SUB.has(last))) { sub = parents[parents.length - 1]; parents = parents.slice(0, -1); }
+    else if (parents.length && before.length === 1 && !top && (isPos ? POS_SUB : ATT_SUB).has(before[0].toLowerCase())) sub = before.pop();      // nav.att_yaw as nav.att.yaw
     return { hit: { role, word, prefix: join(parents, before), sub, unit } };
   }
   // N10: lat / lon / alt followed by an aim word (lat_cmd, lon_wp, alt_target): a point of its own, "<prefix>.<word>"
@@ -239,8 +262,25 @@ export function parseName(name: string): { hit?: Parsed; miss?: Miss } {
   }
   // only a leaf ending in an axis or frame word can be a position in metres (most names are not: keep it fast)
   const pos = lw in XYZ || lw in AXIS_WORDS || lw in AXIS_LETTERS || FRAME_WORDS.has(lw) || GLUED.test(lw) || POS_GLUED.test(lw) ? metricPosition(toks, parents, join, unit) : undefined;
-  if (pos) return pos;
-  return { miss: nearMiss(toks, low, parents, join) };
+  const bare = lw in XYZ && !pos?.hit ? barePosition(toks, parents, join, unit) : undefined;
+  if (pos) return bare ? { ...pos, bare } : pos;
+  return bare ? { bare } : { miss: nearMiss(toks, low, parents, join) };
+}
+
+/** INS-L3: x / y / z right after a word that says whose place it is - a class word (truth_x, nav.x), a point aimed at
+ *  (target_x) - or after a position word (truth.pos.x), and nothing in the name that says another quantity. */
+function barePosition(toks: string[], parents: string[], join: (ps: string[], extra: string[]) => string, unit: RolePick["unit"] | undefined): Parsed | undefined {
+  let ps = parents, sub: string | undefined;
+  const pre = toks.slice(0, -1);
+  if (!pre.length && POS_SUB.has(ps[ps.length - 1]?.toLowerCase() ?? "")) { sub = ps[ps.length - 1]; ps = ps.slice(0, -1); }
+  // the word right before the axis first: most names end here
+  const near = (pre[pre.length - 1] ?? ps[ps.length - 1] ?? "").toLowerCase().replace(/\[[^\]]*\]$/, ""), end = near.slice(near.lastIndexOf("_") + 1), last = end.replace(/\d+$/, "");
+  if (!sub && !CLASS_OF.has(last) && !CLASS_OF.has(end) && !near.endsWith("six_dof") && !(end === "dof" && pre[pre.length - 2]?.toLowerCase() === "six")
+    && (AIM_OF.get(last) ?? "command") === "command") return undefined;
+  const words = [...ps, ...pre].join("_").toLowerCase().split("_").map((w) => w.replace(/\[[^\]]*\]$/, ""));
+  if (words.some((w) => NOT_POSITION.has(w))) return undefined;
+  const word = toks[toks.length - 1];
+  return { role: XYZ[word.toLowerCase()], word, prefix: join(ps, pre), sub, unit };
 }
 
 /** L1: a position in metres. The frame from a frame word in any form - a sub-group (ned.x, pos.ned.x),
@@ -261,6 +301,9 @@ function metricPosition(toks: string[], parents: string[], join: (ps: string[], 
   else if (lo.length >= 2 && FRAME_WORDS.has(last) && isAxis(prev)) { fw = last; aw = prev; word = tk[tk.length - 2]; pre = tk.slice(0, -2); }
   else if (lo.length >= 2 && last in XYZ && FRAMELESS.has(prev)) {          // MT3: posx / pos_x - no frame word
     return { hit: { role: XYZ[last], word: tk[tk.length - 1], prefix: join(ps, tk.slice(0, -2)), unit, frame: "ned", guess: true } };
+  }
+  else if (lo.length >= 2 && (last in AXIS_WORDS || last in AXIS_LETTERS) && POS_SUB.has(prev)) {          // GEN: true_pos_n, est_pos_up - a flat pos.n
+    return { hit: { role: "px", word: tk[tk.length - 1], prefix: join(ps, tk.slice(0, -2)), sub: tk[tk.length - 2], unit, axis: AXIS_WORDS[last] ?? AXIS_LETTERS[last] } };
   }
   else if (lo.length === 1 && (isAxis(last) || last in AXIS_LETTERS)) {
     aw = last; word = tk[0];
@@ -314,9 +357,13 @@ function edit1(a: string, b: string): boolean {
 
 /** The class of a prefix: the known group, else the deepest whole segment that is a class word. */
 export function classify(prefix: string): { cls: ObjClass; word?: string; known?: string } {
+  const got = classOf(prefix);
+  return got.cls === "other" ? classOf(plain(prefix)) : got;            // as written, else in plain words
+}
+function classOf(prefix: string): { cls: ObjClass; word?: string; known?: string } {
   const k = KNOWN_GROUPS[baseOf(prefix)];
   if (k) return { cls: k.cls, known: baseOf(prefix) };
-  const segs = prefix.split(/[./_]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
+  const segs = prefix.toLowerCase().replace("six_dof", "sixdof").split(/[./_]/).map((s) => s.replace(/\[[^\]]*\]$/, "").toLowerCase()).filter(Boolean);
   for (let i = segs.length - 1; i >= 0; i--) {
     const m = /^([a-z]+?)(\d+)?$/.exec(segs[i]);
     const c = CLASS_OF.get(segs[i]) ?? (m ? CLASS_OF.get(m[1]) : undefined);     // AU2: "6dof" is a word as it is
@@ -331,10 +378,19 @@ const RANK: Record<ObjClass, number> = { truth: 0, navigation: 1, receiver: 2, o
 const cache = new WeakMap<RunInfo["signals"], Detection>();
 
 /** The candidates of one file, worked out once per signal list (a 5000-signal file in a few ms). */
-export function detectObjects(run: Pick<RunInfo, "id" | "name" | "signals"> & { names?: RunInfo["names"] }): Detection {
+export function detectObjects(run: Pick<RunInfo, "id" | "name" | "signals"> & { names?: RunInfo["names"]; siteOrigin?: RunInfo["siteOrigin"] }): Detection {
   let d = cache.get(run.signals);
   if (!d) { d = detectNow(run); cache.set(run.signals, d); }
-  return applyNames(d, run);
+  return applyNames(withSite(d, run.siteOrigin), run);
+}
+
+/** INS-L3: in a recording whose site file gives an origin, a position in local metres with none of its own starts there,
+ *  and the plain x / y / z of a named object are positions (svcore/objects.with_site) */
+function withSite(d: Detection, o: RunInfo["siteOrigin"]): Detection {
+  if (!o || (!d.bare.length && !d.candidates.some((c) => (c.pos === "ned" || c.pos === "enu") && !c.origin))) return d;
+  const put = (c: Candidate): Candidate => ((c.pos === "ned" || c.pos === "enu") && !c.origin ? { ...c, origin: { at: o.at, via: o.via, rule: "site" } } : c);
+  const used = new Set(d.bare.flatMap((c) => Object.values(c.picks).map((p) => p!.id)));
+  return { ...d, bare: [], candidates: bestFirst([...d.candidates, ...d.bare].map(put)), nearMisses: d.nearMisses.filter((m) => !used.has(m.id)) };
 }
 
 /** REV-S3: the recording's names file over what the names told (as svcore/objects.apply_names): `roles` sets a found
@@ -366,7 +422,7 @@ function applyNames(d: Detection, run: Pick<RunInfo, "id" | "signals"> & { names
 
 function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
   interface Group { prefix: string; picks: Partial<Record<DetRole, RolePick>>; frames: Partial<Record<PosKind, Partial<Record<DetRole, RolePick>>>>;
-    loose: Partial<Record<Axis, RolePick>>; misses: NearMiss[]; guess?: Partial<Record<DetRole, RolePick>> }
+    loose: Partial<Record<Axis, RolePick>>; misses: NearMiss[]; guess?: Partial<Record<DetRole, RolePick>>; bare?: Partial<Record<DetRole, RolePick>> }
   const groups = new Map<string, Group>();
   const order: string[] = [];
   const get = (prefix: string) => {
@@ -378,8 +434,11 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
   const score = (x: RolePick) => (x.exact ? 0 : 2) + (x.rule === "prefix" ? 0 : 1);
   const better = (a: RolePick | undefined, b: RolePick) => !a || score(b) < score(a) || (score(b) === score(a) && b.name.length < a.name.length);
   const misses: (NearMiss & { prefix: string })[] = [];
+  const whole = oneSource(run.signals.map((s) => s.name));               // phys, phys_1, phys_2: one source in several frames
   for (const s of run.signals) {
-    const { hit, miss } = parseName(s.name);
+    const { hit, miss, bare } = parseName(whole.get(s.name) ?? s.name);
+    if (bare) (get(bare.prefix).bare ??= {})[bare.role] ??= { role: bare.role, id: s.id, name: s.name, rule: bare.sub ? "subgroup" : "prefix", word: bare.word,
+      exact: false, ...(bare.sub ? { via: bare.sub } : {}), ...(bare.unit ? { unit: bare.unit } : {}) };
     if (miss) { misses.push({ id: s.id, name: s.name, role: miss.role, why: miss.why, detail: miss.detail, prefix: miss.prefix }); continue; }
     if (!hit) continue;
     const g = get(hit.prefix);
@@ -401,7 +460,7 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
     }
   }
 
-  const candidates: Candidate[] = [];
+  const candidates: Candidate[] = [], bare: Candidate[] = [];
   const incomplete: Incomplete[] = [];
   const full = (f?: Partial<Record<DetRole, RolePick>>) => !!f && VEC_ROLES.every((r) => f[r]);
   const hasPos = (g: Group) => !!(g.picks.lat && g.picks.lon) || Object.values(g.frames).some(full) || full(g.guess);
@@ -426,9 +485,12 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
     return best ? make(best.p, "sibling") : undefined;
   };
   for (const prefix of order) {
-    const g = groups.get(prefix)!;
+    let g = groups.get(prefix)!;
     if (isOriginGroup(prefix)) continue;              // L3: an origin / home point is not an object
-    if (!hasPos(g)) {
+    const isBare = !hasPos(g) && full(g.bare);
+    // INS-L3: east, north, up until its values or the site file say otherwise
+    if (isBare) g = { ...g, frames: {}, guess: g.bare, picks: { ...g.picks, lat: undefined, lon: undefined, alt: undefined } };
+    else if (!hasPos(g)) {
       const has = (Object.keys(g.picks) as DetRole[]).filter((r) => r === "lat" || r === "lon");
       if (has.length) incomplete.push({ runId: run.id, prefix, has, missing: (["lat", "lon"] as DetRole[]).filter((r) => !g.picks[r]) });
       continue;
@@ -441,7 +503,7 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
       const named = (["ned", "enu", "ecef"] as PosKind[]).find((f) => full(g.frames[f]));
       // MT3: a written frame first; else posx / posy / posz, taken as NED
       if (named) { pos = named; Object.assign(picks, g.frames[pos]); }
-      else { pos = "ned"; frameGuess = true; Object.assign(picks, g.guess); }
+      else { pos = isBare ? "enu" : "ned"; frameGuess = true; Object.assign(picks, g.guess); }
     }
     for (const r of [...ATT_ROLES, ...QUAT]) if (g.picks[r]) picks[r] = g.picks[r];
     if (g.picks.vn && g.picks.ve) for (const r of VEL_ROLES) if (g.picks[r]) picks[r] = g.picks[r];   // N7: north and east at least
@@ -465,7 +527,7 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
     const origin = pos === "ned" || pos === "enu" ? originOf(prefix, kn) : undefined;
     const u = pos === "lla" ? undefined : VEC_ROLES.map((r) => picks[r]?.unit?.unit).find((x) => x && !METRES.has(x.toLowerCase()));
     const inst = /\[(\d+)\]$/.exec(prefix);
-    candidates.push({
+    (isBare ? bare : candidates).push({
       key: `${run.id}|${prefix}`, runId: run.id, prefix, name: prefix || run.name.replace(/\.[^.]+$/, ""),
       cls: c.cls, clsWhy: { ...(c.word ? { word: c.word } : {}), ...(c.known ? { known: c.known } : {}) },
       pos, picks, attitude, full: attitude !== "none" && (pos !== "lla" || !!picks.alt), missing, nearMisses: [],
@@ -483,13 +545,16 @@ function detectNow(run: Pick<RunInfo, "id" | "name" | "signals">): Detection {
     const { prefix: _p, ...nm } = m;
     if (c) { if (c.nearMisses.length < 8) c.nearMisses.push(nm); } else if (loose.length < 20) loose.push(nm);
   }
-  // full objects first, then truth, navigation, receiver, other; among the known groups of a class their
-  // order (POS, the EKF lanes, AHR2); otherwise in the file's order
-  const at = new Map(candidates.map((c, i) => [c, i]));
+  return { candidates: bestFirst(candidates), incomplete, nearMisses: loose, bare: bestFirst(bare) };
+}
+/** Full objects first, then truth, navigation, receiver, other; among the known groups of a class their order (POS, the
+ *  EKF lanes, AHR2); otherwise as they came (the file's order). */
+function bestFirst(cands: Candidate[]): Candidate[] {
   const ko = (c: Candidate) => KNOWN_GROUPS[baseOf(c.prefix)]?.order ?? 50;
-  candidates.sort((a, b) => Number(b.full) - Number(a.full) || RANK[a.cls] - RANK[b.cls] || ko(a) - ko(b) || at.get(a)! - at.get(b)!);
-  return { candidates, incomplete, nearMisses: loose };
+  return [...cands].sort((a, b) => Number(b.full) - Number(a.full) || RANK[a.cls] - RANK[b.cls] || ko(a) - ko(b));
 }
 
-/** The candidates of several files (the dialog's list), in the files' order. */
-export const detectAll = (runs: (Pick<RunInfo, "id" | "name" | "signals"> & { names?: RunInfo["names"] })[]) => runs.flatMap((r) => detectObjects(r).candidates);
+/** The candidates of several files (the dialog's list), in the files' order; after a file's own, the plain x / y / z that
+ *  only a person can place (INS-L3: the row says it needs an origin, Advanced… opens filled in). */
+export const detectAll = (runs: (Pick<RunInfo, "id" | "name" | "signals"> & { names?: RunInfo["names"]; siteOrigin?: RunInfo["siteOrigin"] })[]) =>
+  runs.flatMap((r) => { const d = detectObjects(r); return [...d.candidates, ...d.bare]; });

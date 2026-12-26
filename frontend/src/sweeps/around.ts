@@ -1,4 +1,5 @@
 /* W4, *Look closer around ★*: the study's `next.around` (svcore/around.py reads it) and what its answer says. */
+import { marked } from "../i18n/drawn";
 import { fmtInt, type TFn } from "../i18n";
 import { howLong } from "./roundNow";
 import type { RunLeft } from "./model";
@@ -30,7 +31,7 @@ export const isAround = (s: Study | null | undefined): boolean => !!s?.next?.aro
 /** Why a round around it would send nothing ("": it would). */
 export function aroundSaid(t: TFn, a: Around | null | undefined): string {
   if (a?.mode !== "one" || !a.error) return "";
-  return a.error.code === "no_best" ? t("rvAroundNoBest") : a.error.code === "all_unticked" ? t("rvAroundOff") : a.error.code === "nothing" && a.values ? t("rvAroundNone", { values: `\u2066${setWords(a.values)}\u2069` }) : a.error.text;
+  return a.error.code === "no_best" ? t("rvAroundNoBest") : a.error.code === "all_unticked" ? t("rvAroundOff") : a.error.code === "nothing" && a.values ? t("rvAroundNone", { values: marked`\u2066${setWords(a.values)}\u2069` }) : a.error.text;
 }
 
 /** "Run the 184 left (1,104 runs, about 2 min)" - or, too many for once, the next spread of them. */

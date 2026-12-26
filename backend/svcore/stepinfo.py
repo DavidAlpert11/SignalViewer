@@ -53,6 +53,34 @@ def command_jump(t, y, t0: Optional[float] = None, t1: Optional[float] = None) -
     return float(t[k + 1]) if d[k] >= 0.6 * rng else None
 
 
+def has_step(t, y, bins: int = 400) -> bool:
+    """Does the signal make a step anywhere: a level held, then within a seventh of the time another level held, the two apart by
+    most of what the signal does? (For showing the step-response tools, never for a number.) Read on means of `bins` equal
+    parts, so a long recording costs one pass."""
+    t, y = np.asarray(t), np.asarray(y, dtype=np.float64)
+    ok = np.isfinite(y)
+    if not ok.all():
+        y = y[ok]
+    if len(y) < 50 or np.any(np.abs(np.abs(np.diff(y)) - 360.0) < 20.0):     # (a heading that wraps)
+        return False
+    n = min(bins, len(y) // 5)
+    m = np.add.reduceat(y, np.linspace(0, len(y), n, endpoint=False).astype(int)) / np.diff(np.r_[np.linspace(0, len(y), n, endpoint=False).astype(int), len(y)])
+    lo, hi = np.percentile(m, [1, 99])
+    lo, hi = min(lo, float(m[0])), max(hi, float(m[-1]))
+    if not hi > lo:
+        return False
+    w = max(3, n // 40)                                             # the levels beside the jump
+    for g in (max(1, n // 50), n // 20, n // 7):                    # the time it takes: a command's jump, a loop's response (most of it at once: a ramp is none)
+        for k in range(w, n - w - g):
+            a, b = m[k - w:k], m[k + g:k + g + w]
+            jump = abs(float(b.mean() - a.mean()))
+            q = m[k:k + max(1, g // 4) + 1]
+            if jump >= 0.5 * (hi - lo) and max(np.ptp(a), np.ptp(b)) <= (0.15 if g <= n // 50 else 0.08) * jump \
+                    and (g <= n // 50 or np.max(np.abs(q - a.mean())) >= 0.5 * jump):
+                return True
+    return False
+
+
 def detect_onset(t, y, t0: Optional[float] = None, t1: Optional[float] = None) -> float:
     """The last sample before the response leaves its starting value by more than 2 % of the step (or its noise)."""
     t, y = _window(t, y, t0, t1)

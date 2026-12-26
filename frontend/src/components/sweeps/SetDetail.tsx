@@ -1,5 +1,6 @@
 /* One parameter set, on the right: its parameters, why it fails (which condition, in which
    combination, by how much), and every run of it - the cells that break a condition marked. */
+import { marked } from "../../i18n/drawn";
 import { runMissing, missingWords, runsFromApp } from "../../sweeps/missing";
 import { saveStudyDialog } from "./StudyPanel";
 import { useEffect, useState } from "react";
@@ -120,7 +121,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
           {d.recordings.length > 0
             ? <button className="btn outline" onClick={() => { void openRecordings(d.recordings, d.recordings.map((p) => { const i = d.recordingPerRun.indexOf(p); return i < 0 ? "" : runName(i); })); }}>{t("swOpenRecordings", { n: d.recordings.length })}</button>
             : !rec && !ready && <p className="hint">{t("swNoRecordings")}</p>}
-          {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: `\u2066${rec.folder}\u2069`, names: `\u2066${d.notFound.join(", ")}\u2069` })}</p>}
+          {rec && d.notFound && d.notFound.length > 0 && <p className="sw-warn">{t("swRecNotFound", { folder: marked`\u2066${rec.folder}\u2069`, names: marked`\u2066${d.notFound.join(", ")}\u2069` })}</p>}
           {recErr && <p className="sw-error">{recErr}</p>}
           {(rec || (d.recordings.length === 0 && (!ready || study.columns.some((x) => ["id", "recording"].includes(x.role))))) && <RecordingsFinder place={rec} closed={ready} column={study.columns.find((x) => x.role === "id")?.name ?? Object.keys(d.params)[0] ?? "run_id"} />}
           {normStep(study.view.step) === "results" && <button className="btn outline sw-show-in-data" onClick={() => showInData(study, set)}>{t("sfShowInData")}</button>}

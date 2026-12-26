@@ -1,4 +1,6 @@
+import { joined, marked } from "../i18n/drawn";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { momentText } from "../moment";
 import { api, type ChangeChain, type ChangeCluster, type ComparedChange, type ComparedRecording, type CompareAlign, type FirstChange,
   type LagResult, type RunInfo } from "../api";
 import { pathThin } from "../thin";
@@ -194,7 +196,7 @@ export default function WhatChanged() {
         setOpenC((r.clusters ?? []).slice(0, 1).map((c) => c.first));     // the likeliest cluster open
         const top = r.items.filter((x) => x.status === "changed").slice(0, 4).map((x) => `${x.name} (${(x.rel! >= 0 ? "+" : "") + x.rel!.toFixed(2)} s)`);
         // IV6: the answer's snapshot - its case is found / made below (with the settings as they are then)
-        journalText.current = translate(useApp.getState().lang, "jChanged", { a: span.a.toPrecision(6), b: span.b.toPrecision(6), list: top.join(", ") || "–" });
+        journalText.current = translate(useApp.getState().lang, "jChanged", { a: momentText(span.a, useApp.getState().lang), b: momentText(span.b, useApp.getState().lang), list: top.join(", ") || "–" });
         setSnap({ stamp, s: wcSnapshot(r.items, scope === "tab" ? namesOf(q[0]) : undefined) });
       })
       .catch((e) => { if (!gone) setErr(String((e as Error).message)); });
@@ -353,7 +355,7 @@ export default function WhatChanged() {
   return (
     <section className="wc-section">
       <div className="wc-head">
-        <h3>{t("wcTitle")}</h3>
+        <h3>{t("wcTitleSpan", { a: momentText(span.a, lang), b: momentText(span.b, lang) })}</h3>
         {/* IV2: on the whole stage the plots and their cursors are hidden - back to them, the answer kept beside */}
         {place === "stage" && <button className="btn outline sm wc-back" title={t("wcBackHint")} onClick={showPlotsBeside}>{t("wcBackToPlots")}</button>}
         <button className="iconbtn wc-close" aria-label={t("close")} onClick={close}><Icon.X /></button>
@@ -361,8 +363,8 @@ export default function WhatChanged() {
       {/* IV5: the two modes of What changed - this one, and where two runs parted */}
       <WcModes mode="span" />
       <CaseNotice />
-      <p className="hint">{t("wcSpan", { a: fmtNum(span.a, lang, 6), b: fmtNum(span.b, lang, 6) })}
-        {base && base[1] > base[0] ? ` ${t("wcBase", { a: fmtNum(base[0], lang, 6), b: fmtNum(base[1], lang, 6) })}` : ""}</p>
+      <p className="hint">{t("wcSpan", { a: momentText(span.a, lang), b: momentText(span.b, lang) })}
+        {base && base[1] > base[0] ? ` ${t("wcBase", { a: momentText(base[0], lang), b: momentText(base[1], lang) })}` : ""}</p>
       {targets.length > 1 && (
         <TargetSelect className="wc-rec" targets={targets} value={rec?.id ?? ""} label={t("mrwRecording")} event={eventRec}
           onChange={(id) => { setRecId(id); setFollow(false); }} />
@@ -372,7 +374,7 @@ export default function WhatChanged() {
         <option value="tab">{t(rec?.of ? "mrwScopeTabFile" : "mrwScopeTab", { n: tabIds.length })}</option>
         <option value="all">{t(rec?.of ? "mrwScopeAllFile" : "mrwScopeAll", { n: nRec + derivedOf.length })}</option>
       </select>
-      {scope === "tab" && pinned?.missing.length ? <p className="hint warn wc-gone">{t("csSignalsGone", { list: pinned.missing.map((n) => `\u2068${n}\u2069`).join(", ") })}</p> : null}
+      {scope === "tab" && pinned?.missing.length ? <p className="hint warn wc-gone">{t("csSignalsGone", { list: joined(pinned.missing.map((n) => marked`\u2068${n}\u2069`), ", ") })}</p> : null}
       {rec && targets.some((r) => apart(r, rec)) && (
         <div className="wc-cmp-row">
           <TargetSelect className="wc-cmp" targets={targets.filter((r) => apart(r, rec))} value={cmpRec?.id ?? ""} label={t("mrwCompare")}
@@ -392,26 +394,26 @@ export default function WhatChanged() {
         </div>
       )}
       {joinSets.length > 0 && (
-        <p className="hint wc-join">{t("mrwJoinHint", { files: joinSets.flatMap((j) => j.ids).map((id) => `\u2068${fileLabel(runs, id)}\u2069`).join(", ") })}{" "}
+        <p className="hint wc-join">{t("mrwJoinHint", { files: joined(joinSets.flatMap((j) => j.ids).map((id) => marked`\u2068${fileLabel(runs, id)}\u2069`), ", ") })}{" "}
           <button className="btn outline sm wc-join-btn" onClick={() => { askJoin(joinSets); setJoinSets([]); setFollow(true); }}>{t("mrwJoin")}</button></p>
       )}
       {items && rec && (
         <p className="hint wc-header" data-rec={rec.id} data-cmp={cmpRec?.id ?? ""}>
-          {t(items.length === 1 ? "mrwHeaderOne" : "mrwHeader", { n: items.length, rec: `\u2068${targetShort(rec)}\u2069` })}
-          {cmpRec && compared && ` · ${t("mrwHeaderCmp", { rec: `\u2068${targetShort(cmpRec)}\u2069`, how: compared.align === "state"
+          {t(items.length === 1 ? "mrwHeaderOne" : "mrwHeader", { n: items.length, rec: marked`\u2068${targetShort(rec)}\u2069` })}
+          {cmpRec && compared && ` · ${t("mrwHeaderCmp", { rec: marked`\u2068${targetShort(cmpRec)}\u2069`, how: compared.align === "state"
             ? t("mrwHowState", { state: compared.state?.text ?? compared.state?.name ?? stateName })
             : t(compared.align === "aligned" ? "mrwAlignAligned" : "mrwAlignStart") })}`}
           {/* IV2: exactly which files are read - a joined recording's every file, or the one file chosen */}
-          <span className="wc-files" data-files={analysed.join("|")}>{` · ${t("mrwFiles", { files: analysed.map((id) => `\u2068${fileLabel(runs, id)}\u2069`).join(", ") })}`}</span>
+          <span className="wc-files" data-files={analysed.join("|")}>{` · ${t("mrwFiles", { files: joined(analysed.map((id) => marked`\u2068${fileLabel(runs, id)}\u2069`), ", ") })}`}</span>
         </p>
       )}
       {/* the sceptical pass: a file with none of these signals (a joined recording's other part) - its column said
           nothing at all; say why */}
       {cmpRec && compared && compared.shift !== null && items && items.length > 0 && !items.some((x) => compared.items[x.name]?.status && compared.items[x.name].status !== "missing") && (
-        <p className="hint wc-cmp-none wc-cmp-noshared">{t("mrwCmpNoShared", { rec: `\u2068${targetShort(cmpRec)}\u2069` })}</p>
+        <p className="hint wc-cmp-none wc-cmp-noshared">{t("mrwCmpNoShared", { rec: marked`\u2068${targetShort(cmpRec)}\u2069` })}</p>
       )}
       {cmpRec && compared && compared.shift === null && (
-        <p className="hint wc-cmp-none">{t(compared.why === "nostate" ? "mrwNoState" : "mrwNoStart", { rec: `\u2068${targetShort(cmpRec)}\u2069`, state: stateName })}</p>
+        <p className="hint wc-cmp-none">{t(compared.why === "nostate" ? "mrwNoState" : "mrwNoStart", { rec: marked`\u2068${targetShort(cmpRec)}\u2069`, state: stateName })}</p>
       )}
       {err && <p className="hint err">{err}</p>}
       {!items && !err && <p className="hint">{t("loading")}</p>}
@@ -426,7 +428,7 @@ export default function WhatChanged() {
             <details className="wc-how">
               <summary>{t("wcHowRead")}</summary>
               <p className="wc-warn">{t(order === "likely" ? "wcNotCauseLikely" : "wcNotCause")}{coarse > 0.02 ? ` ${t("wcResolution", { ms: fmtNum(coarse * 1000, lang, 3) })}` : ""}</p>
-              {cmpRec && <p className="hint wc-cmp-hint">{t("mrwCmpHint", { rec: `\u2068${targetShort(cmpRec)}\u2069` })}</p>}
+              {cmpRec && <p className="hint wc-cmp-hint">{t("mrwCmpHint", { rec: marked`\u2068${targetShort(cmpRec)}\u2069` })}</p>}
             </details>
           </div>
           {noRoom ? <p className="hint wc-noroom">{t("wcNoRoom")}</p> : !changed.length && <p className="hint">{t("wcNone")}</p>}
@@ -568,7 +570,7 @@ function onsetSummary(t: ReturnType<typeof useT>, lang: Lang, runs: RunInfo[], x
   const at = (first.t! - span.a >= 0 ? "+" : "") + fmtNum(first.t! - span.a, lang, 3);
   // n: every signal that changed (the event's own too), as the tally and the filter count them (review C5); the time
   // both on the plots' clock and from the span's start
-  return t(n === 1 ? "wcSummaryOne" : "wcSummary", { n, first: label(first), abs: fmtNum(first.t!, lang, 6), at, likely: label(likely) });
+  return t(n === 1 ? "wcSummaryOne" : "wcSummary", { n, first: label(first), abs: momentText(first.t!, lang), at, likely: label(likely) });
 }
 
 function Onsets({ t, lang, xs, span, order, onRow }: { t: ReturnType<typeof useT>; lang: Lang; xs: FirstChange[];

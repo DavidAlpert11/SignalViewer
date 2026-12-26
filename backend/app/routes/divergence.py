@@ -96,6 +96,9 @@ Answer:
     storyLeft  the partings without a line of their own (from the cascade on)
     lookFirst  {parted, event}: the first parting, and the first thing the other run did that the reference never did;
              shift: the story's `shift` line when that shift explains every parting (said first)
+    answer     which signal parted first, in one answer (svcore/parted_answer.py: the earliest to leave its own noise,
+               when, how many times its noise, what followed it; signals that cannot be ordered are said together), and
+               `text` {en, he}: its sentence - the one the report and `signalviewer-cli parted` print
     timeShift  IV10, only when something parted and one shift in time explains partings (svcore/time_shift.py: estimated
              from up to 24 signals - the parted first, then some that stayed the same -, each its own best match, the
              ones that agree grouped; the parted ones judged again lined up by it). Never applied: the answer above is
@@ -116,10 +119,13 @@ Answer:
              afterCascade (true), pseudo ("attitudeAngle": the angle between the two runs' attitudes from a quaternion
              both have, `of` its four names; idA / idB null - no series of its own)
     ranked and same items may also carry: gaps [{run, t0, t1}] (holes in one run's samples - no data there, never
-             compared; the story tells them as nodata, cause "gap"); same items: unrelated (true: a measured pair whose
+             compared; the story tells them as nodata, cause "gap"); same items: onlyNoise (true: both
+             runs are nothing but noise about one level - only level and scatter were compared), unrelated (true: a measured pair whose
              runs share no common variation - the same only in level and spread); ranked / already items: copy (true:
              the runs carried the very same samples while they moved and stop being copies at t - not a level change);
-             any item: short {count, t, samples} (differences beyond the threshold for fewer than `persist` samples in a
+             any item: times, timesOf (how far out, in times the noise it was found against; "digits": noise-free, times
+             the last written digit), few (the samples in common, when too few to know its noise), wanders (same items: a
+             slow noise of both runs or a slow difference - not told apart); short {count, t, samples} (differences beyond the threshold for fewer than `persist` samples in a
              row - no parting - before any parting in the range)
 """
 from typing import List, Optional
@@ -157,9 +163,12 @@ class DivergenceRequest(BaseModel):
 def divergence_of(req: DivergenceRequest) -> dict:
     """IV8: the lining up, the pairing by name and the range are in svcore/investigate_runs.py, which the command
     line's `parted` calls too."""
+    from app.reportparts_investigate import answer_sentence
     from svcore.investigate_runs import PartedRequest, RequestError, where_parted
     try:
-        return where_parted(store._source(), PartedRequest(**req.model_dump()))
+        res = where_parted(store._source(), PartedRequest(**req.model_dump()))
+        res["answer"]["text"] = {lang: answer_sentence(res, lang) for lang in ("en", "he")}
+        return res
     except RequestError as e:
         fail(e.status, str(e))
 

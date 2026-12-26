@@ -1,5 +1,5 @@
 """M2 - *Satellite + roads*: the imagery with Esri's transparent roads layer composed over it, in one tile
-(the 2D map, the 3D globe, the exported picture and the offline page all ask the same tile). Fetched through
+(the 3D map, the exported picture and the offline page all ask the same tile). Fetched through
 the app like any online layer, blocked by "Never use the network", the cached parts still shown offline."""
 import io
 import os

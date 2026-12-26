@@ -1,10 +1,11 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { activeTab, actions, useApp, type Plot } from "../store";
+import { tabRun } from "../tabRun";
 import { useT } from "../i18n";
 import { pairOf } from "../relation";
 import { detectObjects } from "../objectDetect";
 import { addable } from "../objectAdd";
-import { addFoundObjects, allFilesFresh, manyFiles, FIND_LABEL, findIn, foundHidden, hideFound, markFound, onSomeMap, runFind, type Find } from "../found";
+import { addFoundObjects, allFilesFresh, manyFiles, FIND_LABEL, findLabel, findIn, foundHidden, hideFound, markFound, onSomeMap, runFind, type Find } from "../found";
 
 /* AU1 (owner, 2026-11-26): what the app can do by itself with the newest file, found from its names - ONE quiet line
    in the file panel, a chip per find (one click each), *Why?* naming the matched signals and the page of the names
@@ -22,7 +23,9 @@ export default function FoundBar() {
   const done = useApp((s) => s.foundDone);
   const offer = useApp((s) => s.compareOffer);
   const [why, setWhy] = useState(false);
-  const [pick, setPick] = useState<string | null>(null);
+  const [pick, setPick] = useState<{ id: string; over: string | null } | null>(null);
+  // it speaks of the recording on the screen; another one is chosen here, until the screen turns to another
+  const front = useApp((s) => tabRun(activeTab(s.ws), s.runs));
   // RW-1.12: more than two chips are one line ("Found in <file>: 5 ▸") until opened - five chips took 210 px from the
   // signal list (the objects' offer, a sentence with its own actions, stays). null: by the number of chips; the
   // user's own fold / unfold stays for this view
@@ -41,7 +44,7 @@ export default function FoundBar() {
     // ws: an object put on a map (or taken off) changes what is offered
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runs, ws, hidden, done]);
-  const found = all.find((x) => x.run.id === pick) ?? all[0] ?? null;
+  const found = all.find((x) => pick && pick.over === front && x.run.id === pick.id) ?? all.find((x) => x.run.id === front) ?? all[0] ?? null;
   // N7: right after objects were added - the offer opens Compare objects… for this plot
   const offerPlot = offer ? ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === offer) : undefined;
   const offerP = offerPlot ? offerPlot.objects?.find((o) => o.id === pairOf(offerPlot).primary) : undefined;
@@ -77,7 +80,7 @@ export default function FoundBar() {
         <span className="found-head" title={run.name}>{(() => {
           const [a, b] = t("fndIn", { file: "\u0001" }).split("\u0001");
           const file = all.length > 1
-            ? <select className="found-file" dir="ltr" value={run.id} aria-label={t("fndMenu")} onChange={(e) => setPick(e.target.value)}>
+            ? <select className="found-file" dir="ltr" value={run.id} aria-label={t("fndMenu")} onChange={(e) => setPick({ id: e.target.value, over: front })}>
                 {all.map((x) => <option key={x.run.id} value={x.run.id}>{x.run.name}</option>)}
               </select>
             : <bdi dir="ltr">{run.name}</bdi>;
@@ -92,18 +95,17 @@ export default function FoundBar() {
             {allFresh.length > cands.length && <button className="linklike obj-suggest-all-files"
               onClick={() => void addFoundObjects(allFresh, mapOf()?.id)}>{t("objAddAllFiles", { n: allFresh.length, f: new Set(allFresh.map((c) => c.runId)).size })}</button>}
             <button className="linklike obj-suggest-choose" onClick={() => openObjects(false)}>{t("objSuggestChoose")}</button>
-            <button className="linklike obj-suggest-why" onClick={() => openObjects(true)}>{t("objWhy")}</button>
           </span>
         )}
         {offerNode}
         {(chips.length > FOLD_OVER || (unfold !== null && chips.length > 0)) && (
           <button className="linklike found-fold caret" aria-expanded={open} title={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })}
             aria-label={t(open ? "fndFoldHide" : "fndFoldShow", { n: chips.length })} onClick={() => setUnfold(!open)}>
-            <span className="found-count">{chips.length}</span></button>
+            <span className="found-count">{open ? chips.length : t(objects || offerNode ? "fndMore" : "fndThings", { n: chips.length })}</span></button>
         )}
         {open && chips.map((f) => (
           <button key={f.id} className={`chipbtn found-chip found-${f.id}`} onClick={() => go(f)} title={`${t(`${FIND_LABEL[f.id]}Hint` as Parameters<typeof t>[0])}\n${f.why.slice(0, 6).join("\n")}`}>
-            {t(FIND_LABEL[f.id], { n: f.n })}
+            {findLabel(t, f)}
           </button>
         ))}
         <span className="found-end">
@@ -115,7 +117,8 @@ export default function FoundBar() {
         <div className="found-why-list" aria-label={t("fndWhyTitle")}>
           {finds.map((f) => (
             <div key={f.id} className={`found-why-row found-why-${f.id}`}>
-              <b>{t(FIND_LABEL[f.id], { n: f.n })}</b> <span dir="ltr">{f.why.join(" · ")}</span>
+              <b>{findLabel(t, f)}</b> <span dir="ltr">{f.why.join(" · ")}</span>
+              {f.id === "objects" && <> <button className="linklike obj-suggest-why" onClick={() => openObjects(true)}>{t("objWhyEach")}</button></>}
             </div>
           ))}
           <button className="linklike found-names" onClick={() => useApp.setState({ namingOpen: true })}>{t("fndNames")}</button>

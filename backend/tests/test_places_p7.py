@@ -125,6 +125,19 @@ def test_my_places_kept_by_the_app(appdir):
     assert got["places"][0]["icon"] == "home" and got["path"].endswith("places.json")
 
 
+def test_a_site_file_is_imported_as_the_app_puts_it_on_the_map(tmp_path):
+    """What *End to end* adds from the site file beside a recording, a person can add from any site file of his own."""
+    site = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "bridge_inspection", "site.json")
+    r = client.post("/api/places/import", json={"path": site}).json()
+    assert r["site"] is True and len(r["places"]) == 38 and len({p["id"] for p in r["places"]}) == 38
+    assert [p["name"] for p in r["places"] if p.get("model")] == ["Bridge (model)"]
+    assert r == client.post("/api/places/import", json={"path": site}).json()   # the same ids: twice adds nothing
+    bad = tmp_path / "site.json"
+    bad.write_text('{"name": "x", "structures": [{"name": "Deck", "points": [[1, 2]], "top": 3}]}')
+    e = client.post("/api/places/import", json={"path": str(bad)})
+    assert e.status_code == 400 and "site.json: " in e.json()["detail"], e.text
+
+
 def test_import_export_and_parse_endpoints(tmp_path):
     r = client.post("/api/places/import", json={"path": os.path.join(DATA, "places.geojson")}).json()
     assert len(r["places"]) == 3 and r["skipped"] == 1
@@ -156,8 +169,8 @@ def test_acmi_places_are_static_objects():
 
 
 def test_pages_and_pictures_draw_places():
-    """The 3D page, the flat page and both pictures take the shown places (P7)."""
-    from app import mapimage, scene3d
+    """The 3D page and the picture take the shown places (P7)."""
+    from app import scene3d
     from app.store import store
     from svcore.csv_loader import load_csv
     ex = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "ardupilot_lanes.csv")
@@ -166,22 +179,19 @@ def test_pages_and_pictures_draw_places():
         rid = run.id
         pos = {"id": "POS", "name": "POS", "kind": "aircraft", "color": "#e5677a", "lat": f"{rid}/POS.Lat [deg]", "lon": f"{rid}/POS.Lng [deg]",
                "alt": f"{rid}/POS.Alt [m]"}
-        md0 = mapimage.map_data(store, {"title": "", "geo": {"objects": [pos], "base": "offline"}})
-        s_, w_, n_, e_ = md0["bounds"]
+        sd0 = scene3d.scene_data(store, {"title": "", "geo": {"objects": [pos], "base": "offline"}})
+        s_, w_, n_, e_ = sd0["bounds"]
         lat, lon = (s_ + n_) / 2, (w_ + e_) / 2
         places = [{"id": "a", "name": "Tower", "kind": "point", "lat": lat, "lon": lon, "icon": "antenna", "img": "data:image/svg+xml;charset=utf-8,%3Csvg%2F%3E"},
                   {"id": "b", "name": "Strip", "kind": "line", "lat": lat, "lon": lon, "points": [[lat, lon], [lat + 0.001, lon + 0.001]]},
                   {"id": "c", "name": "Hidden one", "kind": "point", "lat": lat, "lon": lon, "hidden": True},
                   {"id": "d", "name": "Far away", "kind": "point", "lat": -40, "lon": 100}]
         geo = {"objects": [pos], "base": "offline", "cursor": None, "places": places}
-        md = mapimage.map_data(store, {"title": "", "geo": geo})
-        assert [p["name"] for p in md["places"]] == ["Tower", "Strip", "Far away"]
-        assert md["places"][0]["img"].startswith("data:image/svg+xml")
-        assert md["bounds"] == md0["bounds"]                       # places are not in Fit when there are objects
-        assert mapimage.render(md)[:4] == b"\x89PNG"
-        assert '"name":"Tower"' in mapimage.build_html(md, budget=1)
         sd = scene3d.scene_data(store, {"title": "", "geo": geo, "scene": {"objects": [pos]}})
         assert [p["name"] for p in sd["places"]] == ["Tower", "Strip"]          # outside the far ground: left out
+        assert sd["places"][0]["img"].startswith("data:image/svg+xml")
+        assert sd["bounds"] == sd0["bounds"]                       # places are not in Fit when there are objects
+        assert '"name":"Tower"' in scene3d.build_html(sd, fallback_png=b"x")
         assert scene3d.render(sd)[:4] == b"\x89PNG"
     finally:
         store.remove(run.id)

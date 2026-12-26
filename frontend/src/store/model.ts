@@ -61,8 +61,7 @@ export interface Plot {
    *  as before), "chase" (behind and above it, along its heading) or "lookat" (from it towards the
    *  first related object) */
   camera?: "chase" | "lookat" | "top" | "free" | "cockpit";   // P4: "top" = From above, "free" = General (absent on a 2D-era map: "top"); P9: "cockpit"
-  /** N6: the 2D map's "up" - north (absent) or the heading of the followed object (else the primary, else
-   *  the first): "track" */
+  /** N6: *Track up* - the heading of the object the camera is on (else the reference's) points up; absent: as turned by hand */
   mapUp?: "track";
   /** MT1 (owner, 2026-12-08): the objects' trail on this map / 3D view, always ending where each object is at the
    *  time - absent: as the timeline's Playback (as before); 0: the whole way up to the time; N > 0: the last N s */
@@ -83,12 +82,14 @@ export interface Plot {
   ownTime?: number | null;         // 3D: a time of its own (not the timeline's) - null / absent: the shared time
   /** T15 video mode: a local video file played with the timeline. data time = video time + offset (s). */
   video?: { path: string; offset: number };
-  showEvents?: boolean;            // 3D: the log's events as marks on the objects' tracks (default shown)
+  showEvents?: boolean | "dots";            // 3D: a log's events, or any recording's changes of mode, as marks on the tracks (absent: a log's and a run's check's shown; true: any recording's modes too)
   /** U3: the tab's lanes drawn in this plot too, although the tab shows them once above its plots
    *  (absent / false: not here - the band above has them) */
   ownBand?: boolean;
   xyzEqual?: boolean;              // XYZ (plain 3D, T17c): the same scale on all three axes (default true - right for positions)
   xyzFlipZ?: boolean;              // XYZ: Z drawn pointing down (NED "down", depth)
+  /** the lines in their recordings' colours, a style by name, also when no signal is there from two of them */
+  byRecording?: boolean;
   /** where the signal names (and their values) are: auto (above while they fit in two rows, else a
    *  column beside the plot), above, beside, hidden. Absent = auto. */
   legend?: "auto" | "top" | "side" | "off";
@@ -99,6 +100,21 @@ export interface Plot {
   /** P9: the flight display of the object the camera is on - shown (true) / hidden (false); absent = by the
    *  camera (shown in Chase and Cockpit) */
   display?: boolean;
+  /** WA-7: the track of the map's reference read in space - a curtain from it down to the ground, the vehicle's attitude
+   *  drawn along it, and the names of the modes where they changed (a run's check; absent: not drawn) */
+  /** "grid": the place is not known - drawn on a plain ground in metres, on no map (components/mapGrid.ts) */
+  ground?: "grid";
+  relief?: boolean;
+  /** the map's Tools: a curtain from the reference's track to the ground (absent: on only seen from the side), and its recorded
+   *  attitude along the way as outlines (absent: off) */
+  curtain?: boolean; attitudeTrack?: boolean;
+  /** the vehicles' surfaces, rotors and wheels stand still (absent: turned by the recording, where its names say so) */
+  partsStill?: boolean;
+  /** the map's Tools: the objects' names (absent: as Settings) and the ring around the chosen object (absent: drawn); `clean`: a
+   *  picture for others - no names, rings, events, distances or boxes over the map */
+  showNames?: boolean; showRings?: false; clean?: true;
+  /** what the plot's title means and what was found, said when the title is pointed at (a check's plots) */
+  hint?: string;
   /** P9: the error surface between the pair when they are one vehicle - false hides it; absent = shown */
   errorSurface?: boolean;
 }
@@ -135,6 +151,11 @@ export interface MapObject {
    *  it held (faint, numbered) and the one in force at the time (its mark, its name, a line from `aimFrom` or the
    *  primary with the distance); absent = an object as before */
   aim?: "target" | "impact" | "waypoint" | "command";
+  /** its kind was chosen by a person: an "aircraft" too (absent: "aircraft" is nobody's choice, the names may say another) */
+  kindSet?: boolean;
+  /** a person's own 3D file drawn instead of the kind's model (backend/svcore/vehicle_model.py): `heading` is the turn that
+   *  brings the file's front to the north, as a placed model's; the file gone, the kind is drawn */
+  model?: Pick<PlaceModel, "file" | "heading" | "scale" | "up">;
   /** N10: the object a point is aimed from (its line and distance); absent = the map's primary */
   aimFrom?: string;
   /** P6 (1.26): hidden on the map - not drawn, not in Fit, its chip greyed and struck through; absent = shown */
@@ -147,7 +168,16 @@ export interface Tab {
   rowSizes?: number[]; colSizes?: number[];   // relative sizes (drag the gaps between plots)
   /** review 2026-11-25: a tab with a role - "similarity": the one Compare's row clicks show their signal in (optional) */
   kind?: "similarity";
+  /** WA-6: the step of a run's check this tab shows (found.ts endToEnd): its answer stands over the plots */
+  check?: CheckStep;
+  /** the line over the tab (RunAnswerBar): taken off or asked for here, whatever Settings says; absent = as Settings says */
+  runLine?: "hidden" | "shown";
+  /** GEN 8: a step of a run's check opens with the plots that prove its answer: only the first `fold` are drawn until the others are
+   *  asked for (one press; the plots are all in the tab). Absent: every plot */
+  fold?: number;
 }
+/** "look": any recording as it opened - the line over it is what stands out in it (WA-8); the others: a run's check */
+export type CheckStep = "look" | "map" | "navigation" | "sensors" | "guidance" | "control" | "actuators" | "mixer" | "sixdof";
 export interface ReportMeta { title: string; intro: string; summary: string; lang: "en" | "he"; theme: "light" | "dark"; scope: "tab" | "all"; investigation?: boolean;
   /** 26.U4: Compare's verdict (made by "Report…" in Compare) and whether the report includes it (default yes) */
   verdict?: ReportVerdict; includeVerdict?: boolean;
@@ -158,8 +188,12 @@ export interface ReportMeta { title: string; intro: string; summary: string; lan
   assets?: Record<string, ReportAsset>;
   /** TR20: this report's own signature (a team's template carries it): over the user's from Settings ▸ Reports */
   brand?: ReportBrand }
-/** own: the heading the app wrote for a sweep, not the user - it follows what is counted there; typed over, it is the user's (absent) */
-export interface ReportDoc { v: 1; text: string; own?: string }
+/** about (WA-4): the recordings the report was written about, by path and name - its parts read these and no other file
+ *  that is opened later. Absent (a report from before): every open recording.
+ *  own: the heading the app wrote for a sweep, not the user - it follows what is counted there; typed over, it is the user's (absent)
+ *  made: the ready report this text is, while nobody has written in it (`key`: of the text) - it can be written again for other
+ *  recordings, or when one of its own is closed */
+export interface ReportDoc { v: 1; text: string; about?: { path: string; name: string }[]; own?: string; made?: { id: string; key: string } }
 /** TR20: a report's signature - the organisation, the author, a footer line, a logo (a data URL) */
 export interface ReportBrand { org?: string; author?: string; footer?: string; logo?: string }
 /** MSG1 (owner, 2026-11-19): a signal (or byte columns) defined as a stream of messages - which way it goes: only
@@ -331,7 +365,11 @@ export type PlaceIcon = "pin" | "airfield" | "target" | "antenna" | "flag" | "ho
 export const PLACE_ICONS: PlaceIcon[] = ["pin", "airfield", "target", "antenna", "flag", "home", "camera"];
 /** A 3D mesh model (OBJ / STL file on this machine) standing at a point place: the place's lat / lon / alt are the
  *  file's point (0, 0, 0). heading: degrees clockwise seen from above (0); scale: file units to metres (1); up: the file's up axis ("z"). */
-export interface PlaceModel { file: string; heading?: number; scale?: number; up?: "z" | "y" }
+export interface PlaceModel { file: string; heading?: number; scale?: number; up?: "z" | "y";
+  /** a structure to keep away from: every recording's distance from it is judged, as a site file's model (siteModels.ts) */
+  site?: boolean;
+  /** the distance to keep from it, metres (none: 3) */
+  clearance?: number }
 export interface Place {
   id: string; name: string; kind: PlaceKind;
   lat: number; lon: number;          // a point's position; a line's / area's first point; a view's camera

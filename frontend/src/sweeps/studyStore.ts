@@ -4,6 +4,7 @@
    on it for the panels. The study is the file: editing changes the copy, Save writes the file; the backend
    is asked with the copy as it is now (unsaved edits included), relative paths read against the saved file's
    folder. */
+import { marked } from "../i18n/drawn";
 import { changes, chosenEntry, withEntry } from "./journal";
 import { studyTables, emptyCommon, recipeFiles, reread, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
@@ -921,7 +922,7 @@ export async function demoAction(action: "next" | "run" | "reset" | "stop"): Pro
     const p = await studyApi.demoStep(get().path, action);
     set({ demoProgress: p });
     if (action !== "reset") pollDemo();
-    else if (p.started_over?.moved_to) notify(tr("lpStartedOverTo", { path: `\u2066${p.started_over.moved_to}\u2069` }));
+    else if (p.started_over?.moved_to) notify(tr("lpStartedOverTo", { path: marked`\u2066${p.started_over.moved_to}\u2069` }));
   } catch (e) { set({ error: (e as Error).message }); }
 }
 function pollDemo(): void {

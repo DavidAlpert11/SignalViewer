@@ -1,5 +1,5 @@
-/* FI 5b: what the 3D map draws over the offline map and the satellite photos, as the flat map does - country
-   borders (in the map's tiles, by the flat map's own stroke, geoMap.strokeBorders: they lie on the terrain by
+/* FI 5b: what the 3D map draws over the offline map and the satellite photos - country
+   borders (in the map's tiles, geoMap.strokeBorders: they lie on the terrain by
    themselves) and the names of countries and places (labels, by the camera's distance, in the UI's language; the
    few on screen are made, the rest do not exist).
    Two ways for the borders. Over the offline map they are drawn INTO its tiles (mapWithBorders): one layer as
@@ -8,13 +8,13 @@
    (borderProvider): the photo's tiles come and fail by themselves. */
 import type { Country } from "../worldCountries";
 import { visualOrder } from "../mapObjects";
-import { BORDER_TILE, borderRings, borderRuns, borderTile, borderTileStats, borderWidth, countryShown, strokeBorders, placeMaxRank, placeShown, type MapInk, type Place } from "./geoMap";
+import { BORDER_TILE, borderRings, borderRuns, landBorders, borderTile, borderTileStats, borderWidth, countryShown, strokeBorders, placeMaxRank, placeShown, type MapInk, type Place } from "./geoMap";
 import type { C } from "./globe3dParts";
 
 type Widget = import("cesium").CesiumWidget;
 
 /** The border tiles as a Cesium imagery provider (nothing is fetched: each tile is drawn when asked for).
- *  `thin`: the line's width against the flat map's (geoMap.borderTile). */
+ *  `thin`: the line's width against a full one (geoMap.borderTile). */
 export function borderProvider(cz: C, countries: Country[], ink: MapInk, thin = 1): import("cesium").ImageryProvider {
   const tilingScheme = new cz.WebMercatorTilingScheme();
   const provider = {
@@ -37,11 +37,12 @@ const loadImage = (url: string) => new Promise<HTMLImageElement>((ok, fail) => {
 /** The offline map's tiles with the borders drawn into them. A tile no border crosses is the map's own picture,
  *  untouched. Past the map's last level (`mapMax`) only the tiles a border crosses are made - the map's last tile
  *  enlarged, the line drawn thin over it; the others are left to the globe, which enlarges the last tile itself
- *  (as it did before) - so near the ground the line stays a line and nothing else costs anything. */
+ *  (as it did before) - so near the ground the line stays a line and nothing else costs anything.
+ *  `from`: no line in the tiles below this level. */
 export function mapWithBorders(cz: C, url: (z: number, x: number, y: number) => string, mapMax: number, credit: string,
-  countries: Country[], ink: MapInk, thin = 1): import("cesium").ImageryProvider {
+  countries: Country[], ink: MapInk, thin = 1, from = 0): import("cesium").ImageryProvider {
   const tilingScheme = new cz.WebMercatorTilingScheme();
-  const rings = borderRings(countries);
+  const rings = mapMax > 16 ? landBorders(countries) : borderRings(countries);     // (the landscape has its own shore)
   const SKIP = document.createElement("canvas");               // "no tile of ours here": the globe uses the level above
   const parents = new Map<string, Promise<HTMLImageElement>>();   // the last-level tiles being enlarged (a few are shared by many)
   const parent = (z: number, x: number, y: number) => {
@@ -54,21 +55,24 @@ export function mapWithBorders(cz: C, url: (z: number, x: number, y: number) => 
     return p;
   };
   const provider = {
-    tilingScheme, rectangle: tilingScheme.rectangle, tileWidth: BORDER_TILE, tileHeight: BORDER_TILE, minimumLevel: 0, maximumLevel: 18,
+    tilingScheme, rectangle: tilingScheme.rectangle, tileWidth: BORDER_TILE, tileHeight: BORDER_TILE, minimumLevel: 0, maximumLevel: Math.max(18, mapMax),
     tileDiscardPolicy: { isReady: () => true, shouldDiscardImage: (img: unknown) => img === SKIP },
     errorEvent: new cz.Event(), credit: new cz.Credit(credit), proxy: undefined, hasAlphaChannel: false,
     getTileCredits: () => [],
     pickFeatures: () => undefined,
     requestImage: async (x: number, y: number, level: number) => {
       const n = 2 ** level, scale = BORDER_TILE * n;
-      const crossed = borderRuns(rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, borderWidth(level) + 4).length > 0;
+      // (from near the ground the line - good to some kilometres - would be a band across a field: not on a map drawn that close)
+      const crossed = level >= from && !(mapMax > 16 && level > 15) && borderRuns(rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, borderWidth(level) + 4).length > 0;
       borderTileStats.drawn++;
       if (!crossed) { borderTileStats.empty++; return level > mapMax ? SKIP : loadImage(url(level, x, y)); }
       const up = Math.max(0, level - mapMax), f = 2 ** up;
       const img = await (up ? parent(mapMax, Math.floor(x / f), Math.floor(y / f)) : loadImage(url(level, x, y)));
       const t0 = performance.now();
-      const c = Object.assign(document.createElement("canvas"), { width: BORDER_TILE, height: BORDER_TILE });
+      // (as many pixels as the picture has: a sharp tile stays sharp under its border)
+      const px = Math.max(BORDER_TILE, img.width), c = Object.assign(document.createElement("canvas"), { width: px, height: px });
       const ctx = c.getContext("2d")!;
+      ctx.scale(px / BORDER_TILE, px / BORDER_TILE);
       const sw = img.width / f, sh = img.height / f;
       ctx.drawImage(img, (x % f) * sw, (y % f) * sh, sw, sh, 0, 0, BORDER_TILE, BORDER_TILE);
       strokeBorders(ctx, rings, x / n, y / n, scale, BORDER_TILE, BORDER_TILE, level, ink, thin);
@@ -87,6 +91,8 @@ interface NamesInput {
   max: number;
   /** what the names must not cover: the objects' own labels, the events, the user's places (screen boxes) */
   taken: () => Rect[];
+  /** the map itself is on screen: before it, no names (they stood on nothing) */
+  ready: () => boolean;
   /** for the tests: the names on screen after each pass, and what the pass cost */
   onShown?: (names: string[], zoom: number, ms: number) => void;
 }
@@ -114,7 +120,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
   const he = inp.lang === "he";
   const fill = cz.Color.fromCssColorString(inp.ink.name), halo = cz.Color.fromCssColorString(inp.ink.nameHalo).withAlpha(1);
   const countryFill = cz.Color.fromCssColorString(inp.ink.country);
-  const fonts = { big: `600 12px ${inp.family}`, small: `400 11px ${inp.family}`, country: `600 11px ${inp.family}` };
+  const fonts = { big: `600 12px ${inp.family}`, small: `600 11px ${inp.family}`, country: `600 11px ${inp.family}` };
   const measure = document.createElement("canvas").getContext("2d");
   const widths = new Map<string, number>();
   const widthOf = (font: string, text: string) => {
@@ -181,7 +187,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
         if (!cz.Cartesian3.equalsEpsilon(have.label.position, pos, 0, 0.5)) { have.label.position = pos; if (have.dot) have.dot.position = pos; changed = true; }
         continue;
       }
-      const label = labels.add({ position: pos, text: visualOrder(c.text), font: c.font, fillColor: c.place ? fill : countryFill, outlineColor: halo, outlineWidth: 3,
+      const label = labels.add({ position: pos, text: visualOrder(c.text), font: c.font, fillColor: c.place ? fill : countryFill, outlineColor: halo, outlineWidth: 2.5,
         style: cz.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: cz.VerticalOrigin.CENTER,
         horizontalOrigin: c.place ? cz.HorizontalOrigin.LEFT : cz.HorizontalOrigin.CENTER, pixelOffset: new cz.Cartesian2(c.place ? 6 : 0, 0),
         disableDepthTestDistance: Number.POSITIVE_INFINITY });
@@ -198,6 +204,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
   // when it comes to rest
   let last = 0, timer = 0, seen = new cz.Matrix4();
   const check = () => {
+    if (!inp.ready()) return;
     if (cz.Matrix4.equalsEpsilon(w.camera.viewMatrix, seen, 1e-9) && last) return;
     const now = performance.now();
     if (now - last < 200) { if (!timer) timer = window.setTimeout(() => { timer = 0; check(); }, 210 - (now - last)); return; }

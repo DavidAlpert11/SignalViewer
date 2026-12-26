@@ -23,6 +23,19 @@ export const placeActions = {
     if (where === "mine") setMyPlaces([...useApp.getState().myPlaces, ...fresh]);
     else useApp.getState().commit((ws) => { ws.places = [...(ws.places ?? []), ...fresh]; return ws; });
   },
+  /** The session's places that were written into a site file (`ids`) are that file's places now, by its ids - one Undo. */
+  placesOfFile(ids: string[], places: Place[]) {
+    useApp.getState().commit((ws) => {
+      const gone = new Set([...ids, ...places.map((p) => p.id)]), had = new Map((ws.places ?? []).filter((p) => gone.has(p.id)).map((p) => [p.name, p]));
+      ws.places = [...(ws.places ?? []).filter((p) => !gone.has(p.id)), ...places.filter((p) => had.has(p.name)).map((p) => {
+        const was = had.get(p.name)!;
+        return { ...p, ...(was.note ? { note: was.note } : {}), hidden: was.hidden };
+      })];
+      const now = new Map(places.map((p) => [had.get(p.name)?.id, p.id]));
+      for (const tb of ws.tabs) for (const pl of tb.plots) if (pl.relPlace && now.get(pl.relPlace)) pl.relPlace = now.get(pl.relPlace);
+      return ws;
+    });
+  },
   updatePlace(id: string, patch: Partial<Place>) {
     const apply = (p: Place): Place => {
       const out = { ...p, ...patch } as Place;

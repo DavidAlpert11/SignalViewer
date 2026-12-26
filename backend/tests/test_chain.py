@@ -76,7 +76,11 @@ def test_a_rate_limited_climb_is_a_limitation_and_another_mode_is_not_counted():
     y = np.clip((T - 5) * 4.0, 0, 100)                   # 4 m/s at most: it closes at a steady rate
     d = {"r/gdn.alt_cmd": (T, cmd), "r/gdn.alt": (T, y)}
     r = ch.check_loop(_loop("gdn.alt", "altitude", "guidance"), reader(d), lambda s: False, None, ch.DEFAULTS)
-    assert r["status"] == "limit" and r["why"][0][0] == "closing" and r["why"][0][1]["rate"] == pytest.approx(4, rel=0.25)
+    # its own answer, learnt from the recording, has the rate in it: nothing is off, nothing is a limitation (owner, 2026-12-25)
+    assert r["status"] == "ok" and r["why"][0][0] == "follows"
+    # with a limit of the person's own the stretch is judged by it, and said as what it is
+    own = ch.check_loop(_loop("gdn.alt", "altitude", "guidance"), reader(d), lambda s: False, None, {**ch.DEFAULTS, "trkFrac": 9.0})
+    assert own["status"] == "limit" and own["why"][0][0] == "closing" and own["why"][0][1]["rate"] == pytest.approx(4, rel=0.25)
     # the same climb where the speed weight says pitch holds the speed: not the altitude loop's error
     d["r/gdn.alt"] = (T, np.where(T > 5, 20.0, 0.0))
     modes = (np.array([0.0, 30.0]), ["TAKEOFF", "CLIMB"])
@@ -94,6 +98,25 @@ def test_a_servo_saturated_and_rate_limited():
     codes = [w[0] for w in r["why"]]
     assert r["status"] == "limit" and "saturated" in codes and "ratelimit" in codes
     assert r["numbers"]["rateMax"] == pytest.approx(25, rel=0.05)
+
+
+def test_a_servo_whose_command_is_at_its_limit_is_never_plain_sound():
+    """its position is measured with noise, so it never stands still at its stop - the command does"""
+    cmd = np.clip(30 * np.sin(2 * np.pi * T / 20), -20, 20)
+    y = cmd + np.random.default_rng(0).normal(0, 0.05, len(T))
+    r = ch.check_loop(_loop("act.ail", "actuator", "actuators"), reader({"r/act.ail_cmd": (T, cmd), "r/act.ail": (T, y)}), lambda s: False, None, ch.DEFAULTS)
+    assert r["status"] == "limit" and [w[0] for w in r["why"]] == ["cmdLimit", "follows"]
+    assert "% of the time" in why_text(*r["why"][0], "en")
+    free = 15 * np.sin(2 * np.pi * T / 20)                 # the crest of a wave is no limit
+    r = ch.check_loop(_loop("act.ail", "actuator", "actuators"), reader({"r/act.ail_cmd": (T, free), "r/act.ail": (T, free + y - cmd)}), lambda s: False, None, ch.DEFAULTS)
+    assert r["status"] == "ok"
+    # his own recording: at rest, a deflection held at the stop for a turn, at rest again
+    turn = np.where((T > 20) & (T < 40), 20.0, 0.0) - np.where(T >= 40, 40 * np.exp(-(T - 40)), 0.0).clip(max=20) * (T >= 40)
+    r = ch.check_loop(_loop("act.ail", "actuator", "actuators"), reader({"r/act.ail_cmd": (T, turn), "r/act.ail": (T, turn + y - cmd)}), lambda s: False, None, ch.DEFAULTS)
+    assert "cmdLimit" in [w[0] for w in r["why"]] and r["status"] == "limit"
+    valve = np.where((T > 20) & (T < 40), 1.0, 0.0)         # open because it was asked to be
+    r = ch.check_loop(_loop("act.valve", "actuator", "actuators"), reader({"r/act.ail_cmd": (T, valve), "r/act.ail": (T, valve), "r/act.valve_cmd": (T, valve), "r/act.valve": (T, valve + 0.02 * (y - cmd))}), lambda s: False, None, ch.DEFAULTS)
+    assert "cmdLimit" not in [w[0] for w in r["why"]]
 
 
 # ------------------------------------------------------------------------------------------------ the mixer
@@ -206,7 +229,7 @@ def test_the_example_finds_each_planted_fault_in_its_stage(e2e):
     assert st[("actuators", "act.aileron_r")]["status"] == "limit" and "30" in st[("actuators", "act.aileron_r")]["text"]
     assert st[("mixer", "type")]["text"] == "a V-tail mixer of roll, pitch, yaw, thrust"
     assert st[("mixer", "act.aileron_l_cmd")]["status"] == "limit"                         # at its stop in the turn
-    assert st[("control", "ctrl.roll")]["status"] == "limit"        # GN8: MANUAL records no attitude command (straight to the surfaces)
+    assert st[("control", "ctrl.roll")]["status"] == "ok"        # GN8: MANUAL records no attitude command (straight to the surfaces)
     # TM2 (spec ★ A6): the loops are judged only while airborne - the takeoff roll and climb on the ground are outside
     assert r["window"]["how"] == "airborne" and st[("guidance", "gdn.alt")]["status"] != "error"
     assert st[("guidance", "target")]["status"] == "ok"
@@ -231,7 +254,8 @@ def test_one_document_runs_the_chain_once(e2e, monkeypatch):
     lines = set(re.sub(r"⟦\d+⟧", "", out).splitlines())
     for a, one in zip(stages, alone):
         if a != "strip":                                 # the strip links to where each stage's section is in the document
-            assert set(re.sub(r"⟦\d+⟧", "", one).splitlines()) <= lines, a
+            bare = lambda xs: {re.sub(r"^#+ ", "", x) for x in xs}                       # noqa: E731 - (a heading's level is the document's)
+            assert bare(re.sub(r"⟦\d+⟧", "", one).splitlines()) <= bare(lines), a
 
 
 def test_the_report_part_and_the_library(e2e):
@@ -353,7 +377,7 @@ def test_the_example_ends_in_the_air_and_is_continued_to_the_ground(e2e):
     s, rid = e2e
     r = run_chain(s, rid, None, "en")
     end = next(e for e in r["stages"]["sixdof"]["elements"] if e["element"] == "end of the recording")
-    assert end["status"] == "doubt" and end["numbers"]["bc"] > 0 and 1 < end["numbers"]["fall"] < 6
+    assert end["status"] == "none" and end["numbers"]["bc"] > 0 and 1 < end["numbers"]["fall"] < 6
     assert len(end["ids"]) == 6 and "reaches the ground" in end["text"]
 
 
@@ -379,8 +403,8 @@ def test_where_it_would_land_from_every_moment():
 
 
 def test_a_chain_is_offered_only_with_its_evidence():
-    """FI 6: the pump's bench run and the investigate runs (loops and outputs, nothing of guidance or navigation) are
-    no chain; the end-to-end example and an ArduPilot log (its altitude loop is guidance) are."""
+    """FI 6: the pump's bench run (loops and an output, nothing of a vehicle) is no chain; a vehicle's control loops alone are
+    one with parts missing (owner, 2026-12-25); the end-to-end example and an ArduPilot log (its altitude loop is guidance) are."""
     from app.reportparts_chain import chain_files
     from app.store import Store
     ex = os.path.join(os.path.dirname(__file__), "..", "..", "examples")
@@ -389,7 +413,7 @@ def test_a_chain_is_offered_only_with_its_evidence():
     for f in ("bench/pump_run_07.parquet", "investigate/heavy_payload.csv", "gnc_end_to_end/mission_run.csv", "copter_flight.bin"):
         rid = st.open_file(os.path.join(ex, f)).id
         got[f] = bool(chain_files(st, [rid]))
-    assert got == {"bench/pump_run_07.parquet": False, "investigate/heavy_payload.csv": False,
+    assert got == {"bench/pump_run_07.parquet": False, "investigate/heavy_payload.csv": True,
                    "gnc_end_to_end/mission_run.csv": True, "copter_flight.bin": True}
 
 

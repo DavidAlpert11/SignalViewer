@@ -12,6 +12,7 @@ import urllib.request
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import empty_start  # noqa: E402
 from test_features import menu_item, env, frames  # noqa: E402,F401
 
 
@@ -36,6 +37,7 @@ def g3(env, gl_browser):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json")):   # T18: settings too - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(env["home"])
     ctx = gl_browser.new_context(viewport={"width": 1100, "height": 800}, locale="en-US")
     pg = ctx.new_page()
     external = []
@@ -107,18 +109,17 @@ def test_small_pane_cards_are_chips_clear_of_the_bar(g3):
     assert pg.locator(".map-dock .dock-chip").count() == 0
 
 
-def test_names_of_two_objects_at_one_point_do_not_overlap(g3):
-    """R48-E2: two objects starting at the same point (a comparison of two flights) - their names print on separate lines."""
+def test_two_objects_at_one_point_have_one_label(g3):
+    """Two objects at the same point (a comparison of two flights at their start): one label with both names - stacked, a name stood
+    beside another object."""
     pg, _ = g3
     pg.evaluate("""(() => { const ws = structuredClone(window.__sv.state().ws); const p = ws.tabs[0].plots[0];
         p.objects = [p.objects[0], { ...p.objects[0], id: 'b', name: 'Second', color: '#30a0ff' }]; window.__sv.setState({ ws }); })()""")
-    offsets = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; const out = [];
+    shown = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; const out = [];
         for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
-          if (p instanceof C.LabelCollection) for (let j = 0; j < p.length; j++) { const l = p.get(j); if (l.show && (l.text === 'Test' || l.text === 'Second')) out.push([l.text, l.pixelOffset.y]); } }
+          if (p instanceof C.LabelCollection) for (let j = 0; j < p.length; j++) { const l = p.get(j); if (l.show && /Test|Second/.test(l.text)) out.push(l.text); } }
         return out; })()"""
-    pg.wait_for_function(f"{offsets}.length === 2 && new Set({offsets}.map((o) => o[1])).size === 2", timeout=30000)
-    ys = dict(pg.evaluate(offsets))
-    assert ys["Second"] > ys["Test"] + 10                                     # the second one a line lower
+    pg.wait_for_function(f"JSON.stringify({shown}) === JSON.stringify(['Test · Second'])", timeout=30000)
 
 
 def test_follow_centres_the_camera_on_the_object(g3):
@@ -141,7 +142,7 @@ def test_light_settings_without_graphics_acceleration(g3):
     pg, _ = g3
     soft = pg.evaluate("""(() => { const gl = document.createElement('canvas').getContext('webgl'); const e = gl.getExtension('WEBGL_debug_renderer_info');
       return /swiftshader|llvmpipe|softpipe|basic render|software/i.test(String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER))); })()""")
-    shown = pg.locator(".globe3d-light").count() == 1
+    shown = pg.locator(".globe3d.light-mode").count() == 1
     assert shown == soft                                            # the badge exactly when drawing is in software
     if soft:
         assert pg.evaluate("window.__svGlobe.widget.scene.msaaSamples") == 1
@@ -149,8 +150,8 @@ def test_light_settings_without_graphics_acceleration(g3):
 
 
 @pytest.fixture
-def g3multi(env, gl_browser):
-    """Three still objects: A at 32.5, 34.5, 300 m; B 0.01 deg east at 500 m; C 0.01 deg north at 300 m."""
+def g3multi(env, gl_browser, request):
+    """(a parameter: the hour, UTC, on the user's own clock) Three still objects: A at 32.5, 34.5, 300 m; B 0.01 deg east at 500 m; C 0.01 deg north at 300 m."""
     d = env["data"]
     for name, lat, lon, alt in (("obj_A.csv", 32.5, 34.5, 300), ("obj_B.csv", 32.5, 34.51, 500), ("obj_C.csv", 32.51, 34.5, 300)):
         with open(os.path.join(d, name), "w") as f:
@@ -163,8 +164,11 @@ def g3multi(env, gl_browser):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json")):   # T18: settings too - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(env["home"])
     ctx = gl_browser.new_context(viewport={"width": 1200, "height": 800}, locale="en-US")
     pg = ctx.new_page()
+    if getattr(request, "param", None) is not None:
+        pg.clock.set_fixed_time(f"2026-12-24T{request.param:02d}:00:00Z")
     pg.goto(env["url"])
     pg.wait_for_selector(".app")
     pg.evaluate("fetch('/api/runs').then(r => r.json()).then(runs => window.__sv.setState({ runs }))")
@@ -253,6 +257,7 @@ def _g3move(env, gl_browser, gpu=False):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json")):   # T18: settings too - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(env["home"])
     ctx = gl_browser.new_context(viewport={"width": 1200, "height": 800}, locale="en-US")
     pg = ctx.new_page()
     if gpu:
@@ -391,7 +396,7 @@ def test_own_time_is_independent_of_the_timeline(g3move):
     at_lat(pg, 32.0)
     assert abs(pg.evaluate(MODEL_LAT) - 32.0) < 2e-6
     # shared again: back on the timeline's time
-    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar button", has_text="Shared").click()
+    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar button", has_text="Own time").click()                       # pressed again: the time line's
     pg.wait_for_selector(".g3-own", state="detached")
     at_lat(pg, 32.0 + 80 * 1e-4)
     assert abs(pg.evaluate(MODEL_LAT) - (32.0 + 80 * 1e-4)) < 2e-6
@@ -438,19 +443,23 @@ def test_measure_two_points_on_the_ground(g3multi):
     pg.wait_for_selector(".g3-measure", state="detached")
 
 
+@pytest.mark.parametrize("g3multi", [9, 21], indirect=True, ids=["morning", "night"])
 def test_log_events_on_the_track_and_image(g3multi):
+    """... at any hour of the user's day: without graphics acceleration the models were lit by the computer's own clock's sun"""
     pg = g3multi
     rid = pg.evaluate("window.__sv.state().runs.find(r => r.name === 'obj_A.csv').id")
     # events of A's file (as a flight log would give them): an error and a mode change
     pg.evaluate(f"""window.__sv.setState({{ logs: {{ ...window.__sv.state().logs, '{rid}': {{ timeOffset: 0, params: [], events: [
         {{ t: 10, kind: 'error', text: 'GPS glitch', level: 'error' }}, {{ t: 30, kind: 'mode', text: 'LOITER', level: 'info' }},
         {{ t: 40, kind: 'msg', text: 'just info', level: 'info' }}] }} }} }})""")
-    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar button", has_text="Events").wait_for()
+    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar .g3-events").wait_for()
     count = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; let n = 0;
       for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i); if (p instanceof C.LabelCollection)
         for (let k = 0; k < p.length; k++) if (['GPS glitch', 'LOITER'].includes(p.get(k).text)) n++; } return n; })()"""
-    pg.wait_for_function(count + " === 2")                        # the error and the mode change; not the plain message
-    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar button", has_text="Events").click()
+    pg.wait_for_function(count + " === 1")                        # the error by its text, the mode change as a dot (its name on a hover)
+    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar .g3-events").select_option("names")
+    pg.wait_for_function(count + " === 2")                        # both; not the plain message
+    more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar .g3-events").select_option("off")
     pg.wait_for_function(count + " === 0")
     # the view as a PNG file
     # F36: a folder of its own, given as a full path in the name box (the dialog takes a full path
@@ -509,10 +518,10 @@ CAM = """(() => { const { widget: w, Cesium: C } = window.__svGlobe;
 
 
 def test_two_cameras(g3multi):
-    """Owner, 2026-11-16: the camera is Free or On the object - nothing else; the hint follows the mode."""
+    """Owner, 2026-11-16: the camera is Free or On the object (and From above, 2026-12-24); the hint follows the mode."""
     pg = g3multi
     seg = pg.locator(".globe3d-bar .g3-seg").first
-    assert seg.locator("button").all_inner_texts() == ["Free", "On the object"]
+    assert seg.locator("button").all_inner_texts() == ["Free", "From above", "From the side", "On the object"]
     pg.locator(".globe3d-bar .g3-cam-object").click()
     assert pg.evaluate("[window.__sv.state().ws.tabs[0].plots[0].followObject, window.__sv.state().ws.tabs[0].plots[0].camera ?? null]") == ["A", None]
     pg.wait_for_function(f"(() => {{ const c = {CAM}; return c.a > 0.999; }})()", timeout=20000)   # A in the middle
@@ -593,13 +602,12 @@ def test_finer_ground_arriving_does_not_blank_the_globe(g3multi):
 
 
 def test_primary_secondary_in_3d(g3multi):
-    """N7: in 3D the primary has a ring and the secondary a fainter one; a click on an object makes it the
-    primary (Shift+click the secondary); X swaps them while the view has the focus; the box shows the
-    closure and the aspect as the map does."""
+    """N7: a click on an object makes it the primary (Shift+click the secondary) and puts a thin ring around it - at rest there
+    is none, it covered the vehicle; X swaps them while the view has the focus; the box shows the closure and the aspect."""
     pg = g3multi
     rings = "window.__svGlobe.widget.scene.primitives._primitives.find((p) => p.length !== undefined && p.get && p.length && p.get(0).id && String(p.get(0).id).startsWith('ring-'))"
-    pg.wait_for_function(f"{rings}?.length === 2", timeout=20000)
-    assert pg.evaluate(f"[{rings}.get(0).id, {rings}.get(1).id]") == ["ring-A", "ring-B"]
+    pg.locator(".globe3d .rel-panel .rel-body").wait_for(timeout=20000)
+    assert not pg.evaluate(f"!!{rings}")
     assert "Aspect" in pg.locator(".globe3d .rel-panel .rel-body").inner_text()       # (closure: none, at the end of still tracks)
     # click on C: its place on the screen - asked again while the camera may still be settling (slow software GL)
     for _ in range(5):
@@ -614,6 +622,7 @@ def test_primary_secondary_in_3d(g3multi):
         except Exception:
             continue
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].primaryObject === 'C'", timeout=20000)
+    pg.wait_for_function(f"{rings}?.length === 1 && {rings}.get(0).id === 'ring-C'", timeout=20000)
     pg.keyboard.press("x")                                     # the click gave the view the focus
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].primaryObject === 'B'", timeout=20000)
     assert pg.evaluate("window.__sv.state().ws.tabs[0].plots[0].relatedObjects[0]") == "C"
@@ -665,7 +674,7 @@ def test_small_pane_camera_bar_is_one_compact_row(g3):
     # REV-S4 (a): the pane is under 480 px - the bar is its ⋯ button alone, every camera action inside it
     assert pg.locator(".map-bar.map-bar-tiny").count()
     pg.locator(".map-bar .map-more-btn").first.click()
-    for sel in (".g3-cam-free", ".g3-cam-object", ".geo-zoom-in", ".geo-zoom-out", ".geo-fit"):
+    for sel in (".g3-cam-free", ".g3-cam-above", ".g3-cam-object", ".geo-zoom-in", ".geo-zoom-out", ".geo-fit"):
         assert pg.locator(f".map-bar .map-more-pop {sel}").first.is_visible(), sel
     pg.locator(".map-bar .map-more-btn").first.click()
 
@@ -694,11 +703,13 @@ def test_borders_and_names_on_the_3d_map(g3):
     assert "Egypt" not in pg.evaluate("window.__svGlobeBorders.names")
     pg.evaluate("window.__sv.setState({ lang: 'en' })")
     pg.wait_for_function("window.__svGlobeBorders.names.includes('Egypt')", timeout=60000)
-    # the switch (the same one as the flat map's)
+    # the switch
     pg.locator(".map-layers-btn").first.click()
     box = pg.locator(".map-layers-pop .ml-borders input")
     box.wait_for()
     assert box.is_checked()
+    # (all of them in first: under load some were still being drawn when they were counted)
+    pg.wait_for_function("(() => { const g = window.__svGlobe.widget; g.scene.requestRender(); return g.scene.globe.tilesLoaded; })()", timeout=60000)
     drawn = pg.evaluate("window.__svGlobeBorders.tiles.drawn")
     box.uncheck()
     pg.wait_for_function("window.__svGlobeBorders.layer === false && window.__svGlobeBorders.names.length === 0", timeout=30000)

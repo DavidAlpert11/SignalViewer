@@ -1,9 +1,12 @@
+import { wantsInstruments } from "../fewer";
 import { collectEvents } from "../events";
+import { momentText } from "../moment";
 import { useEffect, useMemo, useState } from "react";
 import { api, type LogEvent, type LogInfo, type LogParam } from "../api";
 import { ensureLogs } from "../logs";
-import { actions, pickPath, useApp } from "../store";
-import { fmtNum, useT } from "../i18n";
+import { actions, activeTab, pickPath, useApp } from "../store";
+import { tabRun } from "../tabRun";
+import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { Checks, FileView, RunParams } from "./ChecksView";
@@ -22,7 +25,7 @@ const LOG_KINDS = new Set<string>(["mode", "event", "error", "msg"]);
 const KINDS: Kind[] = ["mode", "event", "error", "msg", "finding", "condition", "limit", "tracking", "navigation", "state", "command"];
 type Row = { t: number; t2?: number; kind: Kind; text: string; level: string };
 
-const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
+const fmtTime = (t: number, lang: "en" | "he") => momentText(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
 const fmtParam = (v: number) => (Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(7))));
 const toParamFile = (ps: LogParam[]) => ps.map((p) => `${p.name},${fmtParam(p.value)}`).join("\r\n") + "\r\n";
 
@@ -37,15 +40,23 @@ export default function LogPanel() {
   const files = runs.filter((r) => r.format !== "derived");
   const logRuns = files.filter((r) => r.log);
   const names = runLabels(runs);
-  const [rid, setRid] = useState<string | null>(null);
+  // unless another was asked for over this very tab: of the recording the tab in front is of (tabRun.ts)
+  const front = useApp((s) => { const tb = activeTab(s.ws); return tb.check ? tabRun(tb, s.runs) : null; });
+  const [picked, setPicked] = useState<{ rid: string; over: string | null } | null>(null);
+  const setRid = (r: string) => setPicked({ rid: r, over: front });
+  const rid = picked && picked.over === front ? picked.rid : null;
   const asked = useApp((s) => s.checksRun);          // the strip's Checks chip: open on its run, not the first log
-  useEffect(() => { if (asked) { setRid(asked); useApp.setState({ checksRun: null }); } }, [asked]);
-  const run = files.find((r) => r.id === rid) ?? logRuns[0] ?? files[0];
+  useEffect(() => { if (asked) { setPicked({ rid: asked, over: front }); useApp.setState({ checksRun: null }); } }, [asked, front]);
+  const run = files.find((r) => r.id === rid) ?? files.find((r) => r.id === front) ?? logRuns[0] ?? files[0];
   const info = run?.log ? logs[run.id] : undefined;
   const place = usePlace();
   const [tab, setTab] = useState<"health" | "events" | "params" | "hw" | "file" | "instruments">("health");
 
   useEffect(() => { ensureLogs(); }, [runs]);
+  const instruments = useApp((s) => !!run && wantsInstruments(run, s));      // H: an attitude or a speed recognised, or live
+  const instAsked = useApp((s) => !!s.unfolded.instrumentsNow);              // (Ctrl+K: opened once, as the tab)
+  if (instAsked && tab !== "instruments") setTab("instruments");
+  useEffect(() => { if (instAsked) useApp.setState((s) => ({ unfolded: { ...s.unfolded, instrumentsNow: false } })); }, [instAsked]);
 
   if (!run) return <PanelFrame id="log" title={t("chkTitle")} className="log-panel" bodyClass="log-body"
     index={<p className="hint" style={{ padding: "0 14px" }}>{t("chkNone")}</p>} />;
@@ -84,8 +95,8 @@ export default function LogPanel() {
   const main = shownTab === "health" ? <Checks key={run.id} runId={run.id} isLog={isLog} runKey={runKey} />
     : shownTab === "file" || shownTab === "instruments" || shownTab === "hw" ? <>
         <FileView key={run.id} runId={run.id} runKey={runKey} />
-        <details className="file-sec" open={shownTab === "instruments"}><summary>{t("insTab")}</summary>
-          <Instruments key={`i${run.id}`} runId={run.id} runKey={runKey} /></details>
+        {instruments && <details className="file-sec" open={shownTab === "instruments"}><summary>{t("insTab")}</summary>
+          <Instruments key={`i${run.id}`} runId={run.id} runKey={runKey} /></details>}
         {isLog && info?.hardware && info.hardware.sections.length > 0 && (
           <details className="file-sec" open={shownTab === "hw"}><summary>{t("logHardware")}</summary><Hardware hw={info.hardware} /></details>)}
       </>

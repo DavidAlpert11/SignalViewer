@@ -109,6 +109,9 @@ function sourceOnRightAxis(sig: string, plot: Plot): boolean {
   return KEEPS_SIZE.has(info.op) ? !u || !us || u === us : !!u && u === us;
 }
 
+/** An empty map that gets its first object is a map of today: seen at an angle, not from above as one saved flat. */
+const newMapIs3d = (p: Plot) => { if (p.mode === "geo" && !p.objects?.length && !p.signals.length && !p.xSignal) p.mode = "3d"; };
+
 export const plotActions = {
   addSignal(sig: string, plotId?: string) {
     const { commit } = useApp.getState();
@@ -353,7 +356,7 @@ export const plotActions = {
   },
   /** Map objects (Undo-able like everything in the workspace). */
   addObject(plotId: string, o: MapObject) {
-    useApp.getState().commit((ws) => { const p = findPlot(ws, plotId); if (p) p.objects = [...(p.objects ?? []), o]; return ws; });
+    useApp.getState().commit((ws) => { const p = findPlot(ws, plotId); if (p) { newMapIs3d(p); p.objects = [...(p.objects ?? []), o]; } return ws; });
   },
   /** P6: hide or show map objects (one Undo). `only`: show this one alone (again, when it already is: all).
    *  A camera on an object that is now hidden goes back to General. */
@@ -378,15 +381,15 @@ export const plotActions = {
   addObjects(plotId: string, objs: MapObject[]) {
     if (!objs.length) return;
     let n = 0;
-    useApp.getState().commit((ws) => { const p = findPlot(ws, plotId); if (p) { p.objects = [...(p.objects ?? []), ...objs]; n = p.objects.length; } return ws; });
+    useApp.getState().commit((ws) => { const p = findPlot(ws, plotId); if (p) { newMapIs3d(p); p.objects = [...(p.objects ?? []), ...objs]; n = p.objects.length; } return ws; });
     if (n > 1) useApp.setState({ compareOffer: plotId });          // N7: offer to compare them
   },
-  /** T17c: map objects in a new map / 3D plot of the active tab (false: the tab is full). */
-  addObjectsToNewPlot(mode: "geo" | "3d", objs: MapObject[], title = ""): boolean {
+  /** T17c: map objects in a new Map of the active tab (false: the tab is full). */
+  addObjectsToNewPlot(objs: MapObject[], title = ""): boolean {
     let full = false;
     useApp.getState().commit((ws) => {
       const tab = activeTab(ws);
-      const at = placePlot(tab, { ...newPlot(), title, mode, objects: objs, ...newMapFields(objs[0]?.id) });   // P8: a new Map's camera / box
+      const at = placePlot(tab, { ...newPlot(), title, mode: "3d", objects: objs, ...newMapFields(objs[0]?.id) });   // P8: a new Map's camera / box
       if (at < 0) { full = true; return ws; }
       tab.active = at;
       return ws;
@@ -414,6 +417,7 @@ export const plotActions = {
         const ids = new Map(objs.map((o) => [o.id, i ? uid("o") : o.id]));
         const mine = objs.map((o) => ({ ...o, id: ids.get(o.id)!,
           ...(o.attitudeSource && typeof o.attitudeSource === "object" ? { attitudeSource: { object: ids.get(o.attitudeSource.object) ?? o.attitudeSource.object } } : {}) }));
+        newMapIs3d(p);
         p.objects = [...(p.objects ?? []), ...mine];
       });
       first = maps[0].id;
@@ -834,7 +838,11 @@ export const plotActions = {
     lanes?: string[];
     /** how a signal is drawn in these tabs (by its id): a comparison names each line by its object and
      *  gives it the object's colour in every plot - absent: the signal's own name, colours in order */
-    look?: Record<string, Partial<Pick<PlotSignal, "label" | "color" | "lineStyle">>> }[]): number {
+    look?: Record<string, Partial<Pick<PlotSignal, "label" | "color" | "lineStyle">>>;
+    /** WA-6: the step of a run's check the tab shows */
+    check?: Tab["check"];
+    /** the first plots alone are drawn until the others are asked for */
+    fold?: number }[]): number {
     const PLOT_SIGNALS = 10;
     const left: string[] = [];
     let made = 0;
@@ -860,7 +868,7 @@ export const plotActions = {
             return p;
           });
           const tab: Tab = { id: uid("t"), name: k ? `${tb.name} (${k + 1})` : tb.name, rows: Math.ceil(ps.length / cols), cols, plots: ps, active: 0, linkX: true,
-            ...(tb.lanes?.length ? { sharedStates: tb.lanes } : {}) };
+            ...(tb.lanes?.length ? { sharedStates: tb.lanes } : {}), ...(tb.check ? { check: tb.check } : {}), ...(tb.fold && !k && tb.fold < ps.length ? { fold: tb.fold } : {}) };
           ws.tabs.push(tab);
           first ??= tab.id;
           made++;

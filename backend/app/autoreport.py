@@ -21,8 +21,8 @@ from svcore.palette import color_by_recording
 
 FORMATS = {"html": ".html", "pdf": ".pdf", "docx": ".docx", "pptx": ".pptx", "md": ".md"}   # RP 8: + the HTML deck ("deck", .html) by --format only
 # the parts' own words in what `prepare` says of a reference only the app can fill
-ONLY_APP = {"en": "[[{ref}]] is filled from a session in the app (a tab, notes, a verdict, Sweeps): the command line has the ready-made parts ({parts}), [[plot A, B]] and {{{{ values }}}}.",
-            "he": "[[{ref}]] מתמלא מתוך סשן באפליקציה (לשונית, הערות, הכרעה, מעטפות ריצה): בשורת הפקודה יש את החלקים המוכנים ({parts}), ‎[[plot A, B]] ו-{{{{ ערכים }}}}."}
+ONLY_APP = {"en": "The part \"{ref}\" is not in this page: only the app fills it, from an open session (a tab, notes, a verdict, Sweeps).",
+            "he": "החלק \"{ref}\" לא נמצא בדף הזה: רק האפליקציה ממלאת אותו, מתוך סשן פתוח (לשונית, הערות, הכרעה, Sweeps)."}
 NO_TABLE = {"en": "No results table given with --sweep is named \"{name}\".", "he": "אף טבלת תוצאות שניתנה ב-‎--sweep אינה בשם \"{name}\"."}
 NO_SIGNAL = {"en": "No open file has a signal named \"{name}\".", "he": "באף קובץ פתוח אין סיגנל בשם \"{name}\"."}
 _MARK = "\u27e6%d\u27e7"
@@ -97,7 +97,7 @@ def _base_only(opts: str) -> str:
 
 # RP-1 (owner, 2026-12-22: "keep only what is needed"): the ready reports offered - four; the ids taken out of the list
 # ("runs", "lab" without a checks file, "combined") still build (a saved choice, the command line's --runs)
-READY_IDS = ("auto", "chain", "compare", "runs", "lab", "sweeps", "combined")
+READY_IDS = ("auto", "debrief", "chain", "compare", "runs", "lab", "sweeps", "combined")
 CAMPAIGN_FROM = 3                 # files: from here the automatic report is the several-runs one (no per-file parts)
 CPK_FROM = 30                     # runs: the capability index is computed from here ([[campaign cpk]])
 
@@ -109,15 +109,18 @@ def ready_list(scan: Dict[str, Any], lang: str = "en", sweeps: Sequence[str] = (
     W = WORDS.get(lang, WORDS["en"])
     files = scan["files"]
     ids = ["auto"] if files or not sweeps else []       # tables and no recording: the Sweeps report is the automatic one
+    apart = len(scan.get("kinds") or []) > 1             # recordings of different things: no comparison is offered
+    if files and len(files) <= 2 and not apart and (scan["pairs"] or two_in_one(scan)):
+        ids.append("debrief")                            # WA-13: what went wrong and what came with it
     if scan.get("chain"):
         ids.append("chain")
-    if len(files) == 2:
+    if len(files) == 2 and not apart:
         ids.append("compare")
     if files and scan.get("checks"):
         ids.append("lab")
     if sweeps:
         ids.append("sweeps")
-    key = {"auto": "rpReadyAuto", "chain": "rpReadyChain", "compare": "rpReadyCompare", "lab": "rpReadyLab", "sweeps": "rpReadySweeps"}
+    key = {"auto": "rpReadyAuto", "debrief": "rpReadyDebrief", "chain": "rpReadyChain", "compare": "rpReadyCompare", "lab": "rpReadyLab", "sweeps": "rpReadySweeps"}
     return [{"id": i, "label": W[key[i]], "hint": W[key[i] + "Hint"]} for i in ids]
 
 
@@ -144,8 +147,13 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         return _template_text(rid, scan, W, choice, notes, for_file)
     if rid == "chain":
         return _chain_text(scan, W, notes, for_file, choice)
+    if rid == "debrief":
+        return _debrief_text(scan, W, notes, for_file)
     if rid == "lab":
         return _lab_text(scan, W, for_file)
+    groups = scan.get("kinds") or []
+    if rid == "auto" and len(groups) > 1:                # recordings of different things: each by itself (app/report_kinds.py)
+        return _apart_text(scan, W, lang, choice, notes, for_file)
     sweeps = list(choice.get("sweeps") or [])
     if rid == "auto" and sweeps and not scan["files"]:          # AR 4: a report of tables only
         return "\n\n".join(["# " + W["rpTitleSweeps"], "[[answer]]"] + sweep_lines(sweeps)) + "\n"
@@ -161,10 +169,15 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
     streams = bool(scan.get("streams"))
     tol = n == 2 and bool(scan.get("tolerances"))        # TM6: a simulation and a test with declared tolerances
     out = ["# %s%s" % (W[{"auto": "rpTitleAuto", "compare": "rpTitleCompare", "runs": "rpTitleRuns"}[kind]], " - " + files if files else ""),
-           "*%s*" % W[{"auto": "rpQAuto", "compare": "rpQCompare", "runs": "rpQRuns"}[kind]]]   # skeleton B1: the question
+           ]
     if not for_file:
         out.append(W["rpIntro"])
-    out += ["[[bottomline]]"]
+    out += ["[[bottomline]]"]                            # one rule for one run, two and many: the answer, then what was asked
+    if kind != "auto":
+        out.append("*%s*" % W[{"compare": "rpQCompare", "runs": "rpQRuns"}[kind]])
+    top_map = rid == "auto" and not campaign and scan["tracks"] > 0
+    if top_map:                                          # WA-9: who gets the report sees the run first - live, in 3D, not folded
+        out += ["[[trajectory | map]]"]
     if rid != "compare" and sweeps:
         out += ["## " + W["rpHTuning"]] + sweep_lines(sweeps)
     results = ["## " + W["rpHResults"], "[[verdicts]]"] if crit else []
@@ -188,43 +201,131 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         pair = n == 2
         if pair and tol and rid == "auto":               # a model and its test: [[fidelity]] judges the pair, on the aligned clock
             out += ["## " + W["rpHFidelity"], "[[fidelity]]"]
-        elif rid == "compare" or (pair and not streams):  # what changed first: a pair is read for it
+        elif rid == "compare" or (pair and not streams and scan.get("alike", True)):  # what changed first: a pair is read for it
             out += ["## " + W["rpHCompare"], "[[differences%s]]" % base, "## " + W["rpHComparison"], "[[comparison%s]]" % _base_only(base)]
             if pair and choice.get("runs"):               # two runs of one set-up (the page's looksLikeRuns): where they parted
                 out += ["## " + W["rpHParted"], "[[parted | top 10]]"]     # ten rows: the table and its heat map stay a page
         out += against + results + quality
+    ref_part: List[str] = []                             # what a reader looks up, not what they are told: folded at the end
     if rid == "auto" and not campaign:
-        obs = ["## " + W["rpHObservations"], "[[health | quiet]]"]
-        if not crit:                                     # no Results table: what a suggested profile's limits saw is said here
-            obs.append("[[verdicts | observations]]")
+        obs = ["## " + W["rpHGaps"], "[[gaps | quiet]]", "## " + W["rpHMoments"], "[[moments | run, quiet]]"]
         if streams:
             obs += ["## " + W["rpHMessages"], "[[messages]]"]
-        if scan.get("chain"):
-            obs += ["## " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
+        if not scan.get("chain") and scan.get("site"):   # no chain, yet something to keep away from or to inspect: judged on the way flown
+            obs += ["## " + W["gncStage_mission"], "[[chain mission]]"]
         if scan["pairs"]:
             obs += ["## " + W["rpHTracking"], "[[tracking]]"]
+        out += obs
+        # REP (2026-12-25, a manager who read it: "what is written because it can be"): nothing is thrown away, it is moved behind
+        if scan.get("chain"):
+            ref_part += ["### " + W["rpHChainTable"], W["rpChainGlance"], "[[chain table | recorded]]"]
+        ref_part += ["### " + W["rpHObservations"], "[[health | quiet]]"]
+        if not crit:                                     # no Results table: what a suggested profile's limits saw is said here
+            ref_part.append("[[verdicts | observations]]")
         if two_in_one(scan) or (ref_chosen and len(scan["objects"]) >= 2):
-            obs += ["## " + W["rpHNav"], "[[navigation%s]]" % ref]
-        if scan["tracks"] > 0 or (scan["states"] and n == 1):   # the track, and the states along it (not in the appendix)
-            obs.append("## " + W["rpHScenario"])
+            ref_part += ["### " + W["rpHNav"], "[[navigation%s]]" % ref]
+        if scan["tracks"] > 0 or (scan["states"] and n == 1):   # the track, and the states along it
+            ref_part.append("### " + W["rpHScenario"])
         if scan["tracks"] > 0:                           # two files: their tracks on one map (the numbers are At a glance's)
-            obs.append("[[trajectory%s]]" % (" | map" if n == 2 else ""))
+            ref_part.append("[[trajectory | table]]")    # its picture is at the top
         if scan["states"] and n == 1:                    # two files: where their states differ is Differences'
-            obs.append("[[states]]")
-        obs += ["## " + W["rpHMoments"], "[[moments | flags, quiet]]"]
-        out += obs + ["## " + W["rpHAppendix"], "[[overview | table]]"]
+            ref_part.append("[[states | times]]")        # the means per mode are [[states]]'s, for who asks (2026-12-25)
+        ref_part += ["### " + W["rpHAppendix"], "[[overview | table]]"]
     if notes:
         out += ["## " + W["rpHNotes"], "[[notes]]"]
     if not for_file:
         out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
     # the paperwork, last: what was judged, by what, how to make it again, who signs
+    h = "### " if ref_part else "## "
+    paper: List[str] = []
     if crit:
-        out += ["## " + W["rpHCoverage"], "[[coverage]]"]
+        paper += [h + W["rpHCoverage"], "[[coverage]]"]
     if rid != "compare" and scan.get("checks"):   # TM0: what Verification had - the same verdict again outside the app (CI)
-        out += ["## " + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
+        paper += [h + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
     prof = choice.get("profile") or ""
-    out += ["## " + W["rpHMethod"]] + (["[[profile%s]]" % (" " + prof if prof else "")] if prof or scan.get("profile") else []) + ["[[method]]"]
+    paper += [h + W["rpHMethod"]] + (["[[profile%s]]" % (" " + prof if prof else "")] if prof or scan.get("profile") else []) + ["[[method]]"]
+    if ref_part:
+        out += ["## " + W["rpHReference"]] + ref_part
+    out += paper
     return "\n\n".join(out) + "\n"
+
+
+def part_name(name: str) -> str:
+    """A recording's name as `| of NAME` carries it: what would end the option or the part stands as "_"."""
+    return re.sub(r"[\[\]|,\n\"]", "_", name).strip()
+
+
+def _of_some(text: str, names: Sequence[str], drop: Sequence[str]) -> str:
+    """A ready report of these recordings as ONE section of a longer one: no title, no prompt, its headings a level under and
+    named after them (a heading's words are its anchor), each part read of them alone; `drop`: the sections said once for all."""
+    of = ", ".join("of " + part_name(n) for n in names)
+    who = names[0] if len(names) == 1 else "%s … %s" % (names[0], names[-1])
+    out: List[str] = []
+    skip = 0                                             # the level of the section left out
+    for block in text.split("\n\n")[1:]:
+        m = re.match(r"(#{2,5}) (.+)$", block)
+        if m:
+            level = len(m.group(1))
+            if skip and level > skip:
+                continue
+            skip = level if m.group(2) in drop else 0
+            if not skip:
+                out.append("#%s %s · %s" % (m.group(1), m.group(2), who))
+        elif not skip and not (block.startswith("*") and block.endswith("*")):        # (a kind's own question: the opening asks one for all)
+            out.append(re.sub(r"\[\[([^\]|]+?)\s*(?:\|\s*([^\]]+))?\]\]", lambda q: "[[%s | %s%s]]" % (q[1], q[2].strip() + ", " if q[2] else "", of), block))
+    return "\n\n".join(out).strip()
+
+
+def _only(scan: Dict[str, Any], names: Sequence[str]) -> Dict[str, Any]:
+    """What was found in these recordings alone."""
+    own = lambda xs: [x for x in xs if x.get("file") in names]                                    # noqa: E731
+    per = [(scan.get("each") or {}).get(n) or {} for n in names]
+    objects = own(scan["objects"])
+    return {**scan, "files": [f for f in scan["files"] if f["name"] in names], "pairs": own(scan["pairs"]), "objects": objects, "tracks": len(objects), "states": own(scan["states"]),
+            "streams": own(scan.get("streams") or []), "chain": [n for n in scan.get("chain") or [] if n in names], "kinds": [list(names)], "base": None, "reference": None,
+            "checks": sum(x.get("checks") or 0 for x in per), "site": any(x.get("site") for x in per), "tolerances": False, "profile": next((x["profile"] for x in per if x.get("profile")), None)}
+
+
+def _apart_text(scan: Dict[str, Any], W: Dict[str, str], lang: str, choice: Dict[str, Any], notes: bool, for_file: bool) -> str:
+    """Recordings that hold different things (a navigation log and a servo's bench): the opening says each in a line, then a
+    section per recording - the same report it has alone. Nothing is compared but recordings of one kind, with each other."""
+    names = [f["name"] for f in scan["files"]]
+    out = ["# %s - %s" % (W["rpTitleAuto"], W["rpFilesMany"].format(n=len(names), first=names[0], last=names[-1]) if len(names) > 3 else ", ".join(names))]
+    if not for_file:
+        out.append(W["rpIntro"])
+    out.append("[[bottomline]]")
+    if choice.get("sweeps"):
+        out += ["## " + W["rpHTuning"]] + sweep_lines(choice["sweeps"])
+    once = [W[k] for k in ("rpHConclusion", "rpHNotes", "rpHMethod", "rpHReproduce", "rpHTuning")]
+    mine = {k: v for k, v in choice.items() if k in ("profile", "top", "small")}
+    for group in scan["kinds"]:
+        for some in [group] if len(group) >= CAMPAIGN_FROM else [[n] for n in group]:
+            who = some[0] if len(some) == 1 else W["rpFilesMany"].format(n=len(some), first=some[0], last=some[-1])
+            out += ["## " + who, _of_some(ready_text("auto", _only(scan, some), lang, mine, False, True), some, once)]
+        if len(group) == 2:
+            out += ["## " + W["rpHCompare"] + ": " + ", ".join(group), "[[differences | %s]]" % ", ".join("of " + part_name(n) for n in group)]
+    if notes:
+        out += ["## " + W["rpHNotes"], "[[notes]]"]
+    if not for_file:
+        out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
+    if scan.get("checks"):
+        out += ["## " + W["rpHReproduce"], W["rpReproduce"], "```\nsignalviewer-cli check " + check_args(scan["files"]) + "\n```"]
+    return "\n\n".join(out + ["## " + W["rpHMethod"], "[[method]]"]) + "\n"
+
+
+def _debrief_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file: bool) -> str:
+    """WA-13 (owner, 2026-12-24: "sometimes the debrief is to focus on whether there were faults and their causes"): the
+    bottom line, the run in 3D, every gap with what came and went with it, the automatic checks - nothing else."""
+    names = ", ".join(f["name"] for f in scan["files"])
+    out = ["# %s - %s" % (W["rpTitleDebrief"], names), "*%s*" % W["rpQDebrief"], "[[bottomline]]"]
+    if scan["tracks"]:
+        out.append("[[trajectory | map]]")
+    out += ["## " + W["rpHGaps"], "[[gaps]]", "## " + W["rpHObservations"], "[[health | quiet]]", "## " + W["rpHMoments"], "[[moments | run, quiet]]"]
+    if notes:
+        out += ["## " + W["rpHNotes"], "[[notes]]"]
+    if not for_file:
+        out += ["## " + W["rpHConclusion"], W["rdSummaryHint"]]
+    return "\n\n".join(out + ["## " + W["rpHMethod"], "[[method]]"]) + "\n"
 
 
 def _lab_text(scan: Dict[str, Any], W: Dict[str, str], for_file: bool) -> str:
@@ -287,11 +388,13 @@ def _flight_body(scan: Dict[str, Any], W: Dict[str, str], of: str, h: str, sfx: 
             out += (["%s# %s" % (h, W["rpHTrack"])] if subs else []) + ["[[trajectory | 3d%s]]" % of.replace(" |", ",")]
         if scan["states"]:
             out += (["%s# %s" % (h, W["rpHStates"])] if subs else []) + ["[[states%s]]" % of]
-    out += ["%s %s%s" % (h, W["gncStage_sixdof"], sfx), "[[chain sixdof%s]]" % of]
-    out += (["%s# %s" % (h, W["gncStage_model"])] if subs else []) + ["[[chain model%s]]" % of]
-    for s in CHAIN_STAGES[2:]:        # IN1: the mission only where a site file says what it was
+    # WA-13 (owner, 2026-12-24): the navigation when it went away, then its sensors; guidance and control - were the commands
+    # closed; the 6-DOF model's own soundness LAST
+    for s in ("navigation", "sensors", *CHAIN_STAGES[4:]):        # IN1: the mission only where a site file says what it was
         if s != "mission" or scan.get("site"):
             out += ["%s %s%s" % (h, W["gncStage_" + s], sfx), "[[chain %s%s]]" % (s, of)]
+    out += ["%s %s%s" % (h, W["gncStage_sixdof"], sfx), "[[chain sixdof%s]]" % of]
+    out += (["%s# %s" % (h, W["gncStage_model"])] if subs else []) + ["[[chain model%s]]" % of]
     out += ["%s %s%s" % (h, W["rpHChainTable"], sfx), "[[chain table%s]]" % of]
     return out
 
@@ -313,9 +416,9 @@ def _chain_text(scan: Dict[str, Any], W: Dict[str, str], notes: bool, for_file: 
     who = _flight_line(scan, W, flights)
     if who:
         out.append(who)
-    if not for_file:
-        out.append(W["rpIntroChain"])
     out += ["[[answer]]"] + ([] if many else ["[[chain strip%s]]" % one]) + ["[[summary]]"]
+    if not for_file:                  # what a person adds stands under what was found, never in place of it
+        out.append(W["rpIntroChain"])
     if not many:
         out += _flight_body(scan, W, one, "##", "")
     else:
@@ -538,13 +641,13 @@ def prepare(store, text: str, rids: Sequence[str], lang: str = "en", sweeps: Seq
                     else:
                         items.append({"kind": "error", "error": NO_TABLE.get(lang, NO_TABLE["en"]).format(name=want), "src": raw})
                 else:
-                    items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip(), parts=", ".join(server)), "src": raw})
+                    items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip()), "src": raw})
             elif head in server:
                 items.append({"kind": "part", "part": head, "arg": name[len(head):].strip(), "opts": opts, "runs": list(rids), "src": raw})
             elif head == "plot" and len(name) > 5:
                 items.append(_plot_item(store, rids, name[5:].strip(), [o.lower() for o in opts], lang, raw))
             else:
-                items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip(), parts=", ".join(server)), "src": raw})
+                items.append({"kind": "error", "error": ONLY_APP.get(lang, ONLY_APP["en"]).format(ref=raw.strip()), "src": raw})
         else:
             items.append(_value_item(store, rids, m.group(2), vars_))
         if items[k].get("error"):

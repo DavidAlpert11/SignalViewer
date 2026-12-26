@@ -62,8 +62,7 @@
 .plot:not(.active):not(:hover):not(:focus-within) .map-bar > :not(.map-zoom) { display: none; }
 /* Review R3: no overlaps on the map - the "reduced quality" badge at the very bottom, the hints wrap inside the
    plot (they ran across it and over the badge), the data box below the bar while the full bar shows */
-.globe3d-light { bottom: 6px; }
-.g3-cam-hint, .geo-hint { max-width: calc(100% - 24px); white-space: normal; text-align: center; }
+.g3-cam-hint { max-width: calc(100% - 24px); white-space: normal; text-align: center; }
 .plot.active .globe3d-readout, .plot:hover .globe3d-readout, .plot:focus-within .globe3d-readout { top: calc(var(--mapbar-bottom, 76px) + 8px); }
 /* D12: Settings - each group an eyebrow over its rows, the rows divided by hairlines */
 .set-group-title { margin: var(--sp-5) 0 var(--sp-1); padding-bottom: var(--sp-1); font: var(--eyebrow); letter-spacing: var(--eyebrow-spacing); text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
@@ -109,6 +108,9 @@
 .set-brand-logo img { max-height: 36px; max-width: 160px; object-fit: contain; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 2px; }
 
 /* 1.50: the Checks panel - the thresholds in force (a list of what the recording's file sets differently) */
+.chk-beside > summary { cursor: pointer; }
+.chk-beside-acts { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); }
+.chk-marks { display: flex; align-items: center; gap: var(--sp-1); font-size: var(--fs-s); }
 .chk-thr-list { margin: var(--sp-1) 0; padding-inline-start: var(--sp-4); color: var(--muted); font-size: var(--fs-sm, 12px); }
 .chk-thr-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-3); }
 /* OR-N5: the history of a kind of recording */

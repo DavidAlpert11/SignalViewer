@@ -1,15 +1,16 @@
 import ColourRamp from "./ColourRamp";
+import { momentFull } from "../moment";
 import { actions, useApp, type MapObject, type Plot } from "../store";
 import { fmtNum, useT, type TKey } from "../i18n";
 import { altAt, angleUnitOf, fmtDistance, objectAt, trackTime, type ObjTrack } from "../mapObjects";
 import { errorAlong, pairOf, relation, type At } from "../relation";
 import { findPlace, shownPlaces } from "../places";
 
-/** L7: the two rings, as drawn on the map: solid around the reference, dashed around the object compared with it. */
-export function RingIcon({ kind }: { kind: "primary" | "secondary" }) {
+/** The pair: a full flag on the reference, an empty one on the object compared with it (a ring is what is chosen on the map). */
+export function PairIcon({ kind }: { kind: "primary" | "secondary" }) {
   return (
-    <svg className={`ring-icon ${kind}`} viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
-      <circle cx="8" cy="8" r="5.5" fill="none" stroke="var(--amber)" strokeWidth="2" strokeDasharray={kind === "secondary" ? "3 2.2" : undefined} />
+    <svg className={`pair-icon ${kind}`} viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
+      <path d="M4 14.5V2" fill="none" strokeLinecap="round" /><path d="M4 2.5h8.5L10 5.5l2.5 3H4z" fill={kind === "primary" ? "currentColor" : "none"} />
     </svg>
   );
 }
@@ -26,7 +27,7 @@ function RelationPicker({ plot, objects }: { plot: Plot; objects: MapObject[] })
   return (
     <span className="rel-pick" role="group" aria-label={t("relPick")}>
       <label className="rel-ref" title={t("relRingTip_primary")}>
-        <RingIcon kind="primary" /><span>{t("relPrimary")}</span>
+        <PairIcon kind="primary" /><span>{t("relPrimary")}</span>
         <select value={primary} aria-label={t("relPrimary")}
           onChange={(e) => { const x = e.target.value; actions.setObjectPair(plot.id, x, x === secondary ? primary : secondary); }}>
           {objects.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -35,7 +36,7 @@ function RelationPicker({ plot, objects }: { plot: Plot; objects: MapObject[] })
       <button className="iconbtn sm rel-swap" disabled={!secondary || !!rp} title={`${t("relSwap")} (X)`} aria-label={t("relSwap")}
         onClick={() => { if (secondary) actions.setObjectPair(plot.id, secondary, primary); }}>⇄</button>
       <label className="rel-cmp" title={t("relRingTip_secondary")}>
-        <RingIcon kind="secondary" /><span>{t("relSecondary")}</span>
+        <PairIcon kind="secondary" /><span>{t("relSecondary")}</span>
         <select value={rp ? `place:${rp}` : secondary ?? ""} aria-label={t("relSecondary")} onChange={(e) => {
           const v = e.target.value;
           if (v.startsWith("place:")) actions.updatePlot(plot.id, { relPlace: v.slice(6) });
@@ -107,14 +108,14 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
             <button className="rel-row rel-tca" title={t("relTcaGo")} onClick={() => {
               const c = useApp.getState().cursor, base = trackTime(tracks[P.id], c.on ? c.t1 : null, streaming);
               useApp.setState({ cursor: { ...c, on: true, t1: base + r.tca!, active: 1 } });
-            }}><span>{t("relTca")}</span><bdi dir="ltr">{fmtNum(r.tca, lang, 4)} s</bdi></button>
+            }}><span>{t("relTca")}</span><bdi dir="ltr">{momentFull(r.tca, lang, 4)}</bdi></button>
           )}
           {r.hdgDiff !== null && row("relHdgDiff", deg(r.hdgDiff))}
           {r.aspect !== null && row("relAspect", `${deg(r.aspect)}${r.aspectSide ? ` ${r.aspectSide}` : ""}`)}
         </div>
       )}
-      {/* P9: the pair is one vehicle - the error surface between their tracks (3D; the flat drawing colours the
-          compared track), its toggle and scale */}
+      {/* P9: the pair is one vehicle - the error surface between their tracks (without a graphics card the
+          compared track coloured by it), its toggle and scale */}
       {!folded && (() => {
         const tp = tracks[P.id], tq = S && !place ? tracks[S.id] : undefined;
         const alt = (tr: ObjTrack & { alt?: ArrayLike<number> | null }) => (i: number) => (tr.alt ? tr.alt[i] : NaN);
@@ -142,7 +143,7 @@ export default function RelationPanel({ plot, objects, tracks }: { plot: Plot; o
   );
 }
 
-/** 1.26: the relation box shown / hidden - the same button in the 2D map's and the 3D view's bars. */
+/** 1.26: the relation box shown / hidden - the button in the map's bar. */
 export function RelationToggle({ plot, objects }: { plot: Plot; objects: MapObject[] }) {
   const t = useT();
   if (objects.length < 2 && !(objects.length && shownPlaces().length)) return null;

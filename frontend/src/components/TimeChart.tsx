@@ -1,4 +1,6 @@
+import { drawn } from "../i18n/drawn";
 import { countRender } from "../perf";
+import { momentFull, stretchText } from "../moment";
 import { useEffect, useMemo, useRef, useState } from "react";
 import uPlot from "uplot";
 import { api, isAborted, type Series, latest } from "../api";
@@ -6,12 +8,12 @@ import { joinTables } from "../joinTables";
 import { actions, recordingLook, rangeKey, shownSpan, yRangeKey, useApp, type Plot, type PlotSignal, type PreviewLine, type Range, type Tab, tabBandLanes } from "../store";
 import { cursorDecimals, cursorTimeText, labelsOf, labelText, runsBehind, runsDataKey } from "../values";
 import { fmtNum, translate } from "../i18n";
-import { plotSignalUnit } from "../units";
+import { plotSignalUnit, signalUnit, turnIn } from "../units";
 import { timeUnitOf } from "../timeAxis";
 import { DASH, fade, lineLook, setpointPairs, setpointsIn } from "../desired";
 import { spanFallback } from "../spanActions";
 import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type StateMarks } from "./timeChartDraw";
-import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom } from "./chartUtil";
+import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom, turnSeen, valueAt } from "./chartUtil";
 import { PRESENTER_LINE, shownScale } from "../presenter";
 import { denseShapes } from "./denseLine";
 import { countInfinite, lonePoints, padFlat, type Cell } from "./lonePoints";
@@ -296,6 +298,8 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     if (!cur || cur[0] !== lo || cur[1] !== hi) useApp.setState({ yExtents: { ...st.yExtents, [plot.id]: [lo, hi] } });
   }, [aligned, range?.[0], range?.[1], plot.id]);
 
+  // NC-6: the axis is built with its unit: a conversion (F to C) kept the numbers of one beside the name of the other
+  const unitsKey = plot.signals.map((s) => plotSignalUnit(runs, s) ?? "").join("|");
   /* ----------------------------- create uPlot ----------------------------- */
   useEffect(() => {
     const host = wrapRef.current;
@@ -578,6 +582,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
             if (hoverIdx === idx) return;
             hoverIdx = idx;
             if (hoverRaf) return;
+            const turnOf = (s: (typeof sigs)[number], ys: (number | null | undefined)[]) => (s.scale !== 1 || s.offset ? 0 : turnSeen(ys, turnIn(signalUnit(useApp.getState().runs, s.sig))));
             hoverRaf = requestAnimationFrame(() => {
               hoverRaf = 0;
               const i = hoverIdx;
@@ -586,10 +591,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
               const vals: Record<string, number | null> = {};
               sigs.forEach((s, k) => {
                 const ys = u.data[k + 1] as (number | null | undefined)[];
-                // joined series have gaps where other series have samples: take the nearest real one
-                let v: number | null | undefined = ys[i];
-                for (let d = 1; (v === undefined) && d < 64; d++) v = ys[i - d] ?? ys[i + d];
-                vals[s.sig] = v ?? null;
+                vals[s.sig] = valueAt(xs, ys, i, !!s.state || !!labelsOf(useApp.getState().runs, s.sig), turnOf(s, ys));
               });
               useApp.setState({ hover: { plotId: plot.id, t: xs[i], vals }, pointer: { plotId: plot.id, t: xs[i] } });
             });
@@ -692,7 +694,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       if (m) for (let i = m.points.length - 1; i >= 0; i--) {
         if (m.points[i][0] <= tv) {
           const v = m.points[i][1], b = i + 1 < m.points.length ? m.points[i + 1][0] : (m.end ?? m.points[i][0]);
-          if (v !== null) what = `${labelText(labelsOf(runsRef.current, s.sig), v) ?? fmtNum(v, "en", 6)} · ${fmtNum(m.points[i][0], "en", 6)}–${fmtNum(b, "en", 6)} s`;
+          if (v !== null) what = `${labelText(labelsOf(runsRef.current, s.sig), v) ?? fmtNum(v, "en", 6)} · ${stretchText(m.points[i][0], b, "en")}`;
           break;
         }
       }
@@ -700,7 +702,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     };
     // hovering a log marker shows its full text
     const onMoveTip = (e: MouseEvent) => {
-      const lt = laneTip(e);
+      const lt = drawn(laneTip(e));
       if (lt) { if (u.over.title !== lt) u.over.title = lt; return; }
       if (!markRef.current.length) { if (u.over.title) u.over.title = ""; return; }
       const x = e.clientX - u.over.getBoundingClientRect().left;
@@ -709,7 +711,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
         const dd = Math.abs(u.valToPos(m.t, "x") - x);
         if (dd < bd) { bd = dd; best = m; }
       }
-      const tip = best ? `${fmtNum(best.t, "en", 7)} s · ${best.text}` : "";
+      const tip = best ? drawn(`${momentFull(best.t, "en", 7)} · ${best.text}`) : "";
       if (u.over.title !== tip) u.over.title = tip;
     };
     u.over.addEventListener("mousemove", onMoveTip);
@@ -826,7 +828,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       uRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [structKey, theme, scale, size.w > 0 && size.h > 0, plot.ylim?.[0], plot.ylim?.[1], linkY, yUnion, stateKey, labelsKey, gutter[0], gutter[1]]);
+  }, [structKey, unitsKey, theme, scale, size.w > 0 && size.h > 0, plot.ylim?.[0], plot.ylim?.[1], linkY, yUnion, stateKey, labelsKey, gutter[0], gutter[1]]);
 
   /* new data for the same series: into the existing plot (no rebuild) */
   useEffect(() => {

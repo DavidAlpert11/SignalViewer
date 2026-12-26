@@ -296,11 +296,53 @@ def rotvec(R: np.ndarray) -> np.ndarray:
     return np.degrees(v * k)
 
 
+# ----------------------------------------------------------------------------- turning, and a velocity over the ground
+def euler_rates(pqr: np.ndarray, rpy: np.ndarray) -> np.ndarray:
+    """Body rates (3, n) with roll / pitch / yaw (rad, 3-2-1) -> d(roll, pitch, yaw)/dt, in the rates' own unit. At a pitch of +-90
+    roll and yaw turn about one axis: missing there."""
+    (p, q, r), (sf, cf) = pqr, (np.sin(rpy[0]), np.cos(rpy[0]))
+    ct, st = np.cos(rpy[1]), np.sin(rpy[1])
+    ct = np.where(np.abs(ct) < 1e-9, np.nan, ct)
+    a = q * sf + r * cf
+    return np.array([p + a * st / ct, np.where(np.isnan(ct), np.nan, q * cf - r * sf), a / ct])
+
+
+def body_rates(rates: np.ndarray, rpy: np.ndarray) -> np.ndarray:
+    """The reverse: d(roll, pitch, yaw)/dt -> p, q, r (right at any pitch)."""
+    (f, h, s), (sf, cf), (st, ct) = rates, (np.sin(rpy[0]), np.cos(rpy[0])), (np.sin(rpy[1]), np.cos(rpy[1]))
+    return np.array([f - s * st, h * cf + s * sf * ct, -h * sf + s * cf * ct])
+
+
+def attitude_rates(t: np.ndarray, R: np.ndarray) -> np.ndarray:
+    """The body rates (deg/s) of an attitude over time: the turn from each sample to the next, in body axes, the two sides of a
+    sample weighted as np.gradient does. Through the rotation, so no wrap, no gimbal lock and no q / -q in it."""
+    turn = rotvec(np.einsum("jin,jkn->ikn", R[:, :, :-1], R[:, :, 1:]))
+    h = np.diff(t)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        w = np.where(h > 0, turn / np.where(h > 0, h, 1.0), np.nan)
+    out = np.empty((3, len(t)))
+    out[:, 0], out[:, -1] = w[:, 0], w[:, -1]
+    if len(t) > 2:
+        a, b = h[:-1], h[1:]
+        out[:, 1:-1] = (b * w[:, :-1] + a * w[:, 1:]) / (a + b)
+    return out
+
+
+def over_ground(v: np.ndarray) -> np.ndarray:
+    """A velocity N / E / D -> speed over the ground, course (deg, 0 .. 360 from north, clockwise; missing while it stands), flight-path
+    angle (deg, up +)."""
+    s = np.hypot(v[0], v[1])
+    c = np.degrees(np.arctan2(v[1], v[0])) % 360.0
+    return np.array([s, np.where(s > 0, np.where(c >= 360.0, 0.0, c), np.nan), np.degrees(np.arctan2(-v[2], s))])
+
+
 # ----------------------------------------------------------------------------- the "vector" operation
 TWO = ("dot", "cross", "angle", "diff", "diffmag", "along", "across", "proj", "perp")
 ONE = ("unit", "deriv", "integ")
-ATT = ("rotate", "attconv", "attcompose", "atterror", "attangle", "eulerdiff")
-FNS = TWO + ONE + ATT
+ATT = ("rotate", "attconv", "attcompose", "atterror", "attangle", "eulerdiff", "eulerrates", "bodyrates", "attrates", "nogravity")
+NAV = ("course",)                                            # of a velocity over the ground
+G0 = 9.80665
+FNS = TWO + ONE + ATT + NAV
 SCALAR = {"dot", "angle", "diffmag", "along", "across", "attangle"}
 FN_SYM = {"dot": "·", "cross": "×", "angle": "∠", "diff": "−", "diffmag": "|−|", "along": "∥", "across": "⊥",
           "proj": "∥", "perp": "⊥"}
@@ -329,9 +371,11 @@ def sources_needed(p: Dict) -> int:
     fn = str(p.get("fn", ""))
     if fn in TWO:
         return 6
-    if fn in ONE:
+    if fn in ONE or fn in NAV or (fn == "nogravity" and p.get("frame", "body") != "body"):
         return 3
-    if fn == "rotate":
+    if fn == "attrates":
+        return att_count(_form(p.get("att")))
+    if fn in ("rotate", "eulerrates", "bodyrates", "nogravity"):
         return 3 + att_count(_form(p.get("att")))
     if fn == "attconv":
         return att_count(_form(p.get("att")))
@@ -358,6 +402,12 @@ def out_labels(p: Dict) -> List[str]:
     fn = str(p.get("fn", ""))
     if fn in SCALAR:
         return [fn]
+    if fn == "eulerrates":
+        return ["roll_rate", "pitch_rate", "yaw_rate"]
+    if fn in ("bodyrates", "attrates"):
+        return ["p", "q", "r"]
+    if fn == "course":
+        return ["ground_speed", "course", "flight_path"]
     if fn == "eulerdiff":
         o = str(p.get("out_order") or p.get("order") or "321")
         return ["droll", "dpitch", "dyaw"] if o in TAIT_BRYAN else ["da1", "da2", "da3"]
@@ -484,6 +534,24 @@ def compute_vector(t: np.ndarray, rows: np.ndarray, p: Dict, scalar_op=None, rep
         if scalar_op is None:
             raise VectorError("A vector's derivative / integral needs the signal operations.")
         return np.vstack([scalar_op("derivative" if fn == "deriv" else "integral", t, a[k]) for k in range(3)])
+    if fn == "course":
+        enu = p.get("frame") == "enu"
+        out = over_ground(np.array([rows[1], rows[0], -rows[2]]) if enu else rows[0:3])
+        return np.vstack([out[0], np.radians(out[1:])]) if p.get("unit") == "rad" else out
+    if fn == "nogravity":                        # an accelerometer measures a - g: standing still it reads 1 g upwards
+        g, frame = float(p.get("g") or G0), str(p.get("frame") or "body")
+        if frame == "ned":
+            return rows[0:3] + np.array([[0.0], [0.0], [g]])
+        if frame == "enu":
+            return rows[0:3] - np.array([[0.0], [0.0], [g]])
+        return rows[0:3] + g * _attitude(rows[3:], p, "", t, rep)[2]
+    if fn == "attrates":
+        w = attitude_rates(t, _attitude(rows, p, "", t, rep))
+        return np.radians(w) if p.get("unit") == "rad" else w
+    if fn in ("eulerrates", "bodyrates"):
+        rpy = dcm_to_euler(_attitude(rows[3:], p, "", t, rep), "321", True)
+        _lock_note(rpy, "321", True, t, rep)
+        return (euler_rates if fn == "eulerrates" else body_rates)(rows[0:3], rpy)
     if fn == "rotate":
         v = rows[0:3]
         R = _attitude(rows[3:], p, "", t, rep)

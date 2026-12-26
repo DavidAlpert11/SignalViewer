@@ -1,6 +1,7 @@
 /* The page's words for what the server's readers, checks and help say (helpApi.ts `Said`): by area and code, in the page's
    language. A code with no words here shows the server's English - never nothing. Keys: `hx_<area>_<code>` in
    i18n/sweepsHelp.ts. Said through <ReadLine> beside a field, or by these where it goes into a line of its own. */
+import { marked } from "../i18n/drawn";
 import { dictionaries, type TFn, type TKey } from "../i18n";
 import { useApp } from "../store";
 import type { Check, FieldHelpAnswer, ReadValues, Said } from "./helpApi";
@@ -9,7 +10,7 @@ import type { Check, FieldHelpAnswer, ReadValues, Said } from "./helpApi";
 export type Area = "values" | "command" | "check" | "edit" | "loop";
 
 /** Names, numbers and paths inside a Hebrew line keep their own order ("40, 45 ... 80", "../model"). */
-const held = (s: string): string => (useApp.getState().lang === "he" && /[^\w\s]|\s/.test(s) && !/[\u0590-\u05ff\u2066-\u2069]/.test(s) ? `\u2066${s}\u2069` : s);
+const held = (s: string): string => (useApp.getState().lang === "he" && /[^\w\s]|\s/.test(s) && !/[\u0590-\u05ff\u2066-\u2069]/.test(s) ? marked`\u2066${s}\u2069` : s);
 const arg = (v: unknown): string | number => (typeof v === "number" ? v : held(Array.isArray(v) ? v.join(", ") : String(v ?? "")));
 const word = (key: string): TKey | null => (key in dictionaries.en ? key as TKey : null);
 

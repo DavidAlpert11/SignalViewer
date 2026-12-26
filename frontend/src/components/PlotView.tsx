@@ -1,8 +1,10 @@
 import { pandasCode } from "../pandasCode";
+import { momentText, momentFull, isClockTime } from "../moment";
+import { shownKind } from "../movingParts";
 import { matlabCode } from "../matlabCode";
 import { tagStyle } from "../tagInk";
 import { copyText } from "../errorReport";
-import { RingIcon } from "./RelationPanel";
+import { PairIcon } from "./RelationPanel";
 import { loadGlobe } from "../mapPreload";
 import { countRender } from "../perf";
 import { lazyPreload } from "../lazyPreload";
@@ -14,25 +16,29 @@ import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
 import { plotSignalUnit, withUnit } from "../units";
-import { labelsOf, labelText } from "../values";
+import { cursorDecimals, cursorTimeText, labelsOf, labelText } from "../values";
 import { Icon } from "../icons";
 import TimeChart from "./TimeChart";
 import { EmptyPlotSuggestions } from "./TemplateStrip";
 import SignalPicker from "./SignalPicker";
 import { fxTitle } from "../fxActions";
-import { gridNote, quickLabels } from "../quickOps";
+import { gridNote, quatAngleItem, quickLabels } from "../quickOps";
 import { errorsOf, plotsWithTwoLines, twoLines } from "../errors";
 import XYChart from "./XYChart";
+import { withLineTracks } from "../mapDefaults";
+import { beforeAfter } from "../beforeAfter";
+import { runLineOn } from "../runAnswer";
 import { hasWebGL } from "../webgl";
-import { isMapPlot, mapObjectsFor } from "../mapObjects";
+import { AIM_MARK, isFoldedFall, isMapPlot, mapObjectsFor } from "../mapObjects";
 import { mapObjectAt } from "../globeBridge";
 const PlacesPanel = lazy(() => import("./PlacesPanel"));
 import { iconSvg } from "./mapIcons";
+import { placeGround } from "../places";
 // the 3D view (CesiumJS, a few MB) loads only when a plot is switched to 3D
 const Globe3D = lazy(loadGlobe);                     // UR18: the same chunk the preload fetched
 const VideoView = lazy(() => import("./VideoView"));
-// PERF-4: the flat map and the 3D X-Y-Z plot out of the start-up bundle (fetched in the background once the app is up)
-const GeoChart = lazyPreload(() => import("./GeoChart"));
+// PERF-4: the still map and the 3D X-Y-Z plot out of the start-up bundle (fetched in the background once the app is up)
+const MapStill = lazyPreload(() => import("./MapStill"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
 const AttitudeChart = lazyPreload(() => import("./AttitudeChart"));
 import FFTChart from "./FFTChart";
@@ -61,7 +67,7 @@ import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from ".
 import { addToReport } from "../reportDoc";
 import { insteadItem } from "../instead";
 import { spanMenuItems } from "../spanActions";
-import { highlightItems, lineMenuItems, otherPlotsOf } from "../lineMenu";
+import { byRecordingItem, highlightItems, lineMenuItems, otherPlotsOf } from "../lineMenu";
 import { flatSub } from "../menuRows";
 import { plotHandles } from "../plotHandles";
 
@@ -110,22 +116,17 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     } catch (e) { failed(e); }
   };
   // PNG (scale 2: high resolution, for a report or a slide), SVG, or the plot alone as an interactive page
-  const saveImage = async (format: "png" | "svg" | "html", scale = 1, view = false) => {
+  const saveImage = async (format: "png" | "svg" | "html", scale = 1) => {
     const path = await pickPath({ mode: "save", title: t(format === "html" ? "saveInteractivePage" : "saveImage"), exts: [`.${format}`], defaultName: `${baseName}${scale > 1 ? "_hires" : ""}.${format}` });
     if (!path) return;
-    try { done((await api.image(path, format, theme, plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" }), view), scale, lang)).path); } catch (e) { failed(e); }
+    try { done((await api.image(path, format, theme, plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" })), scale, lang)).path); } catch (e) { failed(e); }
   };
-  // L11: a map with objects - its picture (this view, or every track fitted) and its standalone page
   const isMap = isMapPlot(plot);                           // P4: drawn by the 3D view
-  const [flatWhy, setFlatWhy] = useState<string | null>(() => (hasWebGL() ? null : "WebGL is not available in this browser."));
-  const forceFlat = useApp((s) => s.mapFlat);              // the user's (P8) or a test's choice: the light drawing
-  const flat = !!flatWhy || forceFlat;
-  const map3d = isMap && !flat;                            // the 3D view's menu items
-  const geoObjects = isMap && flat;                        // drawn flat: the flat map's items
+  const [no3d, setNo3d] = useState<string | null>(() => (hasWebGL() ? null : "WebGL is not available in this browser."));   // why this computer cannot draw 3D: the still picture
   // N8 / P1: the objects of this map / 3D view for Tacview (.acmi or CSV files) and Google Earth (.kml) -
   // positions and attitudes as this view draws them, one submenu "Export the run"
   const exportFlight = async (kind: "acmi" | "csv" | "kml") => {
-    const objs = plot.objects ?? [];
+    const objs = withLineTracks(plot).objects ?? [];
     const path = kind === "csv"
       ? await pickPath({ mode: "folder", title: t("exportFlightCsv") })
       : await pickPath({ mode: "save", title: t(kind === "acmi" ? "exportAcmi" : "exportKml"), exts: [`.${kind}`], defaultName: `${baseName}.${kind}` });
@@ -149,11 +150,11 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const canvas = sectionRef.current?.querySelector("canvas");
     const scale = useApp.getState().copyScale;
     // CP7: drawn again by the server at 2 or 3 times the pixels (Settings: Copied pictures); as on the screen at 1,
-    // and for a map / 3D view (its own drawing)
+    // and for a map (its own drawing)
     const server = scale > 1 && !isMap;
     if (!canvas && !server) return;
     try {
-      const blob: Promise<Blob> = server ? api.imageBytes(plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" }), true), theme, scale, lang)
+      const blob: Promise<Blob> = server ? api.imageBytes(plotSpec(tab, plot, index, t("plotTitle", { n: "{n}" })), theme, scale, lang)
         : new Promise((res, rej) => canvas!.toBlob((b) => (b ? res(b) : rej(new Error("No image"))), "image/png"));
       // ClipboardItem takes the promise: the write starts inside the click while the server draws
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
@@ -167,7 +168,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   // LY4: the recordings hidden everywhere - their lines are not drawn (the chips stay, dimmed)
   const hiddenRecs = useApp((s) => s.hiddenRecs);
   const plotSel = useApp((s) => s.plotSel);               // LY4: plots selected together
-  const drawn = useMemo(() => shownPlot(plot, runs, hiddenRecs), [plot, runs, hiddenRecs]);
+  const drawn = useMemo(() => withLineTracks(shownPlot(plot, runs, hiddenRecs)), [plot, runs, hiddenRecs]);
+  const lineTracks = mode === "geo" ? drawn.objects?.filter((o) => o.id.startsWith("line-")) ?? [] : [];   // a map's lon / lat signals
   const setpoints = setpointsIn(plot.signals);      // U4: drawn dashed (and the legend shows it)
   /* T49 item 12 / F25: the plot's options live in the app's one menu (drawn above everything, so a
      short plot no longer cuts them off); the ⋯ button and a right-click on the plot open them */
@@ -175,6 +177,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   // alignment) say nothing until asked for - "Lat / lon track…" in the plot's menu shows them
   const [geoPicks, setGeoPicks] = useState(false);
   const geoPicksHidden = mode === "geo" && (plot.objects?.length ?? 0) > 0 && !plot.xSignal && !plot.signals[0] && !geoPicks;
+  const mapEmpty = t(mode === "geo" && plot.signals.length > 0 && !plot.xSignal ? "geoNeedsLon" : "globeNeedsObject");
   // the plot's every way to be saved or exported, one submenu (below)
   const saveExportItems = (): MenuItem[] => [
     { cmd: "plot-csv", label: t("exportData"), run: exportCsv, disabled: !plot.signals.length },
@@ -191,25 +194,21 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         useApp.getState().toast({ kind: ok ? "info" : "error", text: t(ok ? "copyMatlabDone" : "copyPandasFail") }));
     } },
     // the 3D view's picture is Cesium's (globeBridge); every other plot's comes from the server
-    ...(map3d ? [
-      { cmd: "plot-png", label: `${t("saveImage")} (PNG)`, run: () => globeImage.get(plot.id)?.(1) },
-      { cmd: "plot-pnghi", label: t("saveImageHires"), run: () => globeImage.get(plot.id)?.(2) },
+    ...(isMap ? [
+      ...(no3d ? [] : [{ cmd: "plot-png", label: `${t("saveImage")} (PNG)`, run: () => globeImage.get(plot.id)?.(1) },
+        { cmd: "plot-pnghi", label: t("saveImageHires"), run: () => globeImage.get(plot.id)?.(2) }]),
       // 1.26: as reports draw it (the server's picture), and its own live offline page (three.js)
-      ...(plot.objects?.length ? [{ cmd: "plot-pnghi", label: t("sceneSavePicture"), run: () => saveImage("png", 2) }, { cmd: "plot-html", label: t("sceneSaveHtml"), run: () => saveImage("html") }] : []),
-    ] : geoObjects ? [
-      { cmd: "plot-png", label: t("mapSaveView"), run: () => saveImage("png", 2, true) },
-      { cmd: "plot-pnghi", label: t("mapSaveFit"), run: () => saveImage("png", 2, false) },
-      { cmd: "plot-html", label: t("mapSaveHtml"), run: () => saveImage("html") },
+      ...(drawn.objects?.length ? [{ cmd: no3d ? "plot-png" : "plot-pnghi", label: t("sceneSavePicture"), run: () => saveImage("png", 2) }, { cmd: "plot-html", label: t("sceneSaveHtml"), run: () => saveImage("html") }] : []),
     ] : [
       { cmd: "plot-png", label: `${t("saveImage")} (PNG)`, run: () => saveImage("png"), disabled: !plot.signals.length },
       { cmd: "plot-pnghi", label: t("saveImageHires"), run: () => saveImage("png", 2), disabled: !plot.signals.length },
     ]),
-    ...(geoObjects || map3d ? [] : [
+    ...(isMap ? [] : [
       { cmd: "plot-svg", label: `${t("saveImage")} (SVG)`, run: () => saveImage("svg"), disabled: !plot.signals.length },
       { cmd: "plot-html", label: t("saveImageHtml"), run: () => saveImage("html"), disabled: !plot.signals.length },
     ]),
     // the flight's objects for other tools (the menu has one submenu level: listed here, under a line)
-    ...((mode === "geo" || mode === "3d") && plot.objects?.length ? [
+    ...(isMap && drawn.objects?.length ? [
       { label: "", run: () => {}, sep: true },
       { cmd: "plot-flight", label: t("exportAcmi"), run: () => { void exportFlight("acmi"); } },
       { cmd: "plot-flight", label: t("exportFlightCsv"), run: () => { void exportFlight("csv"); } },
@@ -222,6 +221,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const SEP: MenuItem = { label: "", run: () => {}, sep: true };
   const heading = (label: string): MenuItem => ({ label, run: () => {}, heading: true });
   const cellName = (tb: Tab, k: number) => t("plotCell", { r: Math.floor(k / Math.max(1, tb.cols)) + 1, c: (k % Math.max(1, tb.cols)) + 1 });
+  const stepWanted = useApp((s) => plot.mode === "step" || !!s.unfolded.step || plot.signals.some((x) => s.steps[x.sig]));
   const legendPref = plot.legend ?? "auto";
   const winOn = useApp((s) => !!s.windowStats[plot.id]) && mode === "time";
   const legendItems = (): MenuItem[] => [
@@ -243,6 +243,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
       SEP, heading(t("legend")), ...legendItems(),
       // MR3: two or more recordings in the plot - one of them in its colour, the rest thin grey (UI only); three or
       // more: their envelope (the existing env view) instead of a line each
+      ...((x) => (x.length ? [SEP, ...x] : []))(byRecordingItem(plot.id)),
       ...(hl.length ? [SEP, heading(t("mrcHighlight")), ...hl,
         ...(plotRecordings().length >= 3 ? [{ cmd: "plot-envelope", label: t("mrcEnvelope"), run: () => actions.setPlotMode(plot.id, "env") }] : [])] : []),
     ];
@@ -254,6 +255,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const recs = plotRecordings();
     const instead = insteadItem([plot]);
     return [
+      ...((plot.mode ?? "time") === "time" ? quatAngleItem(plot.signals.map((s) => s.sig)) : []),
       ...(two && lab ? [{ cmd: "plot-error", label: t("pairErrOne", { b: lab.get(two[1])!, a: lab.get(two[0])! }), run: () => { void errorsOf([plot]); } }] : []),
       ...(all.length > 1 ? [{ cmd: "plot-error-all", label: t("pairErrAll", { n: all.length }), run: () => { void errorsOf(all); } }] : []),
       // U3: the tab shows its lanes once above the plots; this plot can show them again itself
@@ -282,6 +284,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         const v = await prompt(t("plotCaption"), t("plotCaptionLabel"), plot.caption ?? "", true, t("plotCaptionNote"));
         if (v !== null) actions.setPlotCaption(plot.id, v.trim());
       } },
+      // the line over the plots (RunAnswerBar): taken off or put back - over any recording's plots, as over the view the app opened
+      ...(plotHasContent(plot) ? [{ cmd: "run-line", label: t("raMenu"), checked: runLineOn(tab, useApp.getState().runLineAs),
+        run: () => actions.setRunLine(tab.id, runLineOn(tab, useApp.getState().runLineAs) ? "hidden" : "shown") }] : []),
       ...(mode === "3d" ? [{ cmd: "g3-remove", label: t("g3Remove"), run: () => actions.remove3d(plot.id) }] : []),
       // N2 / L10: another cell of this tab (the two change places), another tab (its first free cell), a new tab
       SEP, heading(t("plotMoveTo")),
@@ -313,6 +318,8 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const shareItems = (): MenuItem[] => [
     { cmd: "plot-copyimg", label: t("copyImage"), run: copyImage, disabled: !plot.signals.length },
     { cmd: "rdplot", label: t("rdAddToReport"), run: () => addToReport(tab, tab.plots.indexOf(plot)), disabled: !plotHasContent(plot) },   // RE1
+    { cmd: "rd-leave-out", label: t("rdLeaveOut"), title: t("rdLeaveOutHint"), checked: !!plot.excludeFromReport,
+      run: () => actions.updatePlot(plot.id, { excludeFromReport: plot.excludeFromReport ? undefined : true }) },
     // CP1: for a Confluence page (the HTML macro: interactive; pasted straight in: picture + table + notes)
     { cmd: "confluence", label: t("cfSendPlot"), run: () => { void sendToConfluence(tab, plot); }, disabled: !plotHasContent(plot) },   // CP4: straight to the page
     { cmd: "confluence", label: t("clipPlot"), run: () => { void copyForConfluence(tab, plot); }, disabled: !plotHasContent(plot) },
@@ -387,18 +394,15 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     const hasSpan = spanAll.some((x) => x.heading);
     const spanItems = hasSpan ? spanAll : [];
     const timeItems: MenuItem[] = typeof at === "number" && Number.isFinite(at) ? [
-      heading(t("mnAtHead", { t: fmtNum(at, lang, 6) })),
+      heading(t("mnAtHead", { t: momentText(at, lang) })),
       { cmd: "cursor", label: t("ctxCursorHere"), run: () => useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: at, active: 1 } }) },
       { cmd: "dual", label: t("ctxCursor2Here"), run: () => {
         const c = useApp.getState().cursor;
         useApp.setState({ cursor: { ...c, on: true, dual: true, t1: c.t1 ?? at, t2: at, active: 2 } });
       } },
-      // (with a span its own Note is above - one note item, not two)
-      ...(hasSpan ? [] : [{ cmd: "note", label: t("ctxNoteHere"), run: () => {
-        const c = useApp.getState().cursor;
-        useApp.setState({ cursor: { ...c, on: true, t1: c.active === 2 && c.dual ? c.t1 : at, t2: c.active === 2 && c.dual ? at : c.t2 } });
-        actions.addNoteAtCursor();
-      } }]),
+      // NC-5: a note at this moment, whatever the cursors are around (the span's own note is above, by its own name)
+      { cmd: "before-after", label: t("baHere"), run: () => beforeAfter({ a: at, b: at }) },
+      { cmd: "note", label: t("ctxNoteHere"), run: () => { void actions.addNoteAtCursor(at); } },
       SEP,
     ] : [];
     // a right-click on a state lane: that lane's menu (where it is shown, remove it), named by its signal
@@ -408,19 +412,23 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
       SEP,
     ] : [];
     // P7: a right-click on the Map's ground: a place there (the drawing put the position on the event)
-    const geo = (e.nativeEvent as MouseEvent & { svGeo?: { lat: number; lon: number; ground: number | null } }).svGeo;
+    const geo = (e.nativeEvent as MouseEvent & { svGeo?: { lat: number; lon: number } }).svGeo;
     const geoItems: MenuItem[] = geo ? [
-      { cmd: "placeAdd", label: t("plAddHere"), run: () => useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: geo.lat, lon: geo.lon, ...(geo.ground !== null ? { alt: geo.ground } : {}) } } }) },
+      { cmd: "placeAdd", label: t("plAddHere"), run: async () => {
+        const alt = await placeGround(geo.lat, geo.lon);
+        useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: geo.lat, lon: geo.lon, ...(alt !== undefined ? { alt } : {}) } } });
+      } },
       SEP,
     ] : [];
     openMenu(e, [...spanItems, ...geoItems, ...laneItems, ...timeItems, ...plotItems(false)]);
   };
-  const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["att", t("modeAtt")], ["fft", "FFT"], ["hist", t("modeHist")], ["contour", t("modeContour")], ["step", t("modeStep")], ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
+  // H: where a line of the plot makes a step (or it is asked for by name: Ctrl+K)
+  const modes: [PlotMode, string][] = [["time", t("modeTime")], ["xy", "X-Y"], ["xyz", t("modeXyz")], ["geo", t("modeGeo")], ["att", t("modeAtt")], ["fft", "FFT"], ["hist", t("modeHist")], ["contour", t("modeContour")], ...(stepWanted ? [["step", t("modeStep")] as [PlotMode, string]] : []), ["spec", t("modeSpec")], ["env", t("modeEnv")], ["video", t("modeVideo")],
     // occ is made from the Investigate panel (it needs a condition): listed only on such a plot
     ...(plot.occ ? [["occ", t("modeOcc")] as [PlotMode, string]] : [])];
   /* T49 item 9: the plot type is one button with its name (a menu of the types), not nine buttons on
      every plot - the header keeps room for the legend and the type's own settings */
-  // one Map (2D or 3D - the switch in the map's bar); "3D" alone is XYZ, three signals on plain axes
+  // one Map; "3D" alone is XYZ, three signals on plain axes
   const modeShown = mode === "3d" ? "geo" : mode;
   const openModeMenu = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -473,7 +481,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const legendAt: "top" | "side" | "off" = legendPref !== "auto" ? legendPref : (() => {
     if (!plot.signals.length || !secSize.w) return "top";
     const room = 2 * secSize.w - 200;            // the first row beside the title and the type, the second whole
-    const need = plot.signals.reduce((a, ps) => a + (ps.label || signalName(runs, ps.sig)).length * 6.5 + 40 + 80, 0);
+    const need = plot.signals.reduce((a, ps) => a + (ps.label || signalName(runs, ps.sig)).length * 6.5 + 40 + 80 + (dual ? 90 : 0), 0);          // (with two cursors a chip carries their difference too)
     // a narrow pane too, when it is short: the chips of many signals would leave no room for the curve - but never
     // beside a curve that would be left narrower than 200 px (UAT: a 2×3 grid with the Inspector open drew 40 px)
     // UAT: a short plot (five in a column) whose chips take a second row kept 49 px - no curve at all: beside it then
@@ -607,7 +615,9 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 {(() => { const tf = run?.signals.find((x) => x.id === s.sig)?.transform;      // MR9; IV1: a made signal's steps too
                   return tf && <span className="tf-badge chip-fx" title={fxTitle(tf)}>ƒ</span>; })()}
                 {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
-                <span className="nm">{s.label || signalName(runs, s.sig, !mark)}</span>
+                {/* NC-7: with values, a delta or the window's statistics beside it the name keeps up to 14 letters - which line
+                    it is comes before a number about it ("Fl…", "Temp o…", and with the statistics on no name at all) */}
+                {(() => { const nm = s.label || signalName(runs, s.sig, !mark); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}><Named name={nm} /></span>; })()}
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}
@@ -714,7 +724,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             onBlur={(e) => { actions.renamePlot(plot.id, e.target.value.trim()); setEditingTitle(false); }}
             onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditingTitle(false); }} />
         ) : titleShown && (
-          <button className="plot-title" onDoubleClick={() => setEditingTitle(true)} title={title}>{title}</button>
+          <button className="plot-title" onDoubleClick={() => setEditingTitle(true)} title={plot.hint ? `${title}\n${plot.hint}` : title}>{title}</button>
         )}
         {/* B1: the card's meta - how many lines and whether a second value axis is used (muted) */}
         {metaText && <span className="plot-meta">{metaText}</span>}
@@ -807,7 +817,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         )}
         {(mode === "geo" || mode === "3d" || mode === "att") && (plot.objects?.length ?? 0) > 0 && (() => { const pair = pairOf(plot); return (
           <span className="obj-chips" role="list" aria-label={t("objects")} data-no-position={noPos.length || undefined}>
-            {plot.objects!.map((o) => (
+            {plot.objects!.filter((o) => !isFoldedFall(o)).map((o) => (
               <span key={o.id} className={`obj-chip${o.hidden ? " hidden" : ""}${pair.primary === o.id ? " primary" : pair.secondary === o.id ? " secondary" : ""}`} role="listitem"
                 onContextMenu={(e) => openMenu(e, [
                   { cmd: "obj-primary", label: t("relSetPrimary"), checked: pair.primary === o.id, run: () => actions.setObjectPair(plot.id, o.id, o.id === pair.secondary ? pair.primary : pair.secondary) },
@@ -815,31 +825,35 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                     run: () => actions.setObjectPair(plot.id, pair.primary, o.id) }] : []),
                   ...(pair.primary && pair.primary !== o.id ? [{ cmd: "obj-errors", label: t("relErrors"), run: () => { const P = plot.objects!.find((x) => x.id === pair.primary); if (P) void errorSignals(P, o, plot.objects!); } },
                     { cmd: "cmpobjects", label: t("relCompareWith"), run: () => { const P = plot.objects!.find((x) => x.id === pair.primary); if (P) void compareObjects(P, plot.objects!, "ned", o); } }] : []),
+                  { cmd: "obj-follow", label: t("objFollow"), checked: plot.followObject === o.id, run: () => actions.updatePlot(plot.id, { followObject: plot.followObject === o.id ? null : o.id }) },
+                  ...(pair.secondary && (o.id === pair.primary || o.id === pair.secondary) ? [{ cmd: "map-relation", label: t("relPanel"), checked: !plot.relHidden, run: () => actions.updatePlot(plot.id, { relHidden: plot.relHidden ? undefined : true }) }] : []),
                   { cmd: "obj-edit", label: t("objEdit"), run: () => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } }) },
                   // P7: a place where it is at the cursor
                   { cmd: "obj-mark", label: t("plMark"), disabled: !mapObjectAt.get(plot.id)?.(o.id), run: () => {
                     const at = mapObjectAt.get(plot.id)?.(o.id);
                     const c = useApp.getState().cursor;
                     if (at) useApp.setState({ placeEdit: { plotId: plot.id, place: { kind: "point", lat: at.lat, lon: at.lon, ...(at.alt !== null ? { alt: at.alt } : {}), color: o.color,
-                      name: c.on && c.t1 !== null ? `${o.name} @ ${fmtNum(c.t1, lang, 6)} s` : o.name } } });
+                      name: c.on && c.t1 !== null ? `${o.name} @ ${momentFull(c.t1, lang)}` : o.name } } });
                   } },
                 ])}
                 title={pair.primary === o.id ? t("relRingTip_primary") : pair.secondary === o.id ? t("relRingTip_secondary") : undefined}>
-                {(pair.primary === o.id || pair.secondary === o.id) && <RingIcon kind={pair.primary === o.id ? "primary" : "secondary"} />}
+                {(pair.primary === o.id || pair.secondary === o.id) && <PairIcon kind={pair.primary === o.id ? "primary" : "secondary"} />}
                 <button className={`iconbtn sm obj-eye${o.hidden ? "" : " on"}`} aria-pressed={!o.hidden}
                   title={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")} · ${t("objOnlyThisHint")}`} aria-label={`${t(o.hidden ? "objShowOnMap" : "objHideOnMap")}: ${o.name}`}
                   onClick={(e) => actions.toggleObjectHidden(plot.id, o.id, e.altKey)}>{o.hidden ? "◌" : "◉"}</button>
-                <button className="obj-chip-main" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } })} title={t("objEdit")}>
-                  <img src={iconSvg(o.kind, o.color)} alt="" width={16} height={16} />{o.name}
+                <button className="obj-chip-main" onClick={() => useApp.setState({ objectDialog: { plotId: plot.id, objectId: o.id } })} title={o.id.includes("-fall-") ? `${t("fallTip")}\n${t("objEdit")}` : t("objEdit")}>
+                  {o.aim ? <span className="obj-aim" aria-hidden="true" style={{ color: o.color }}>{AIM_MARK[o.aim]}</span>
+                    : <img src={iconSvg(shownKind(o, useApp.getState().runs), o.color)} alt="" width={16} height={16} />}{o.name}
                 </button>
                 {noPos.includes(o.id) && <span className="obj-no-position" title={t("objNoPositionWhy")}>{t("objNoPositionChip")}</span>}
-                <AngleGuessBadge o={o} />
-                <AttitudeSourceBadge o={o} all={plot.objects!} />
-                <button className={`iconbtn sm${plot.followObject === o.id ? " on" : ""}`} aria-pressed={plot.followObject === o.id}
+                {!o.aim && <AngleGuessBadge o={o} />}
+                {!o.aim && <AttitudeSourceBadge o={o} all={plot.objects!} />}
+                {/* (chosen in the bar's On the object, or by the menu: here only while it is on) */}
+                {plot.followObject === o.id && <button className={`iconbtn sm${plot.followObject === o.id ? " on" : ""}`} aria-pressed={plot.followObject === o.id}
                   title={t("objFollow")} aria-label={`${t("objFollow")}: ${o.name}`}
                   onClick={() => actions.updatePlot(plot.id, { followObject: plot.followObject === o.id ? null : o.id })}>
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2" fill="currentColor" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3" /></svg>
-                </button>
+                </button>}
                 <button className="iconbtn sm" aria-label={`${t("remove")}: ${o.name}`} title={t("remove")} onClick={() => actions.removeObject(plot.id, o.id)}>×</button>
               </span>
             ))}
@@ -875,14 +889,12 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         <PlotBoundary label={t("plotFailed")} retry={t("tryAgain")} resetKey={`${mode}|${plot.signals.map((x) => x.sig).join(",")}|${plot.xSignal ?? ""}`}>
           {mode === "time" && <TimeChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}
           {mode === "xy" && <XYChart plot={drawn} index={index} onLoading={setLoading} emptyText={!plot.xSignal ? t("xyNeedsX") : t("emptyPlot")} />}
-          {/* P4: the Map is the 3D view (a 2D-era map with objects: From above); flat (GeoChart) only where 3D
-              cannot draw, and for a plain lon / lat X-Y without objects */}
-          {isMap && !flat && <Suspense fallback={<div className="plot-empty">{t("globeLoading")}</div>}>
-            <Globe3D plot={drawn} index={index} onLoading={setLoading} emptyText={t("globeNeedsObject")} onFlat={setFlatWhy} /></Suspense>}
-          {isMap && flatWhy && <div className="map-flat-note" role="status" title={flatWhy}>{t("mapFlat")}</div>}
+          {/* every map is 3D (owner, 2026-12-24); a computer that cannot draw it gets the same scene as a still picture */}
+          {isMap && <Suspense fallback={<div className="plot-empty">{t("globeLoading")}</div>}>{no3d
+            ? <MapStill plot={drawn} index={index} why={no3d} emptyText={mapEmpty} />
+            : <Globe3D plot={drawn} index={index} onLoading={setLoading} emptyText={mapEmpty} onFailed={setNo3d} />}</Suspense>}
+          {lineTracks.length > 0 && lineTracks.every((o) => noPos.includes(o.id)) && <div className="plot-empty">{t("geoNotDegrees")}</div>}
           {isMap && placesOpen && <Suspense fallback={null}><PlacesPanel plotId={plot.id} /></Suspense>}
-          {((isMap && flat) || (mode === "geo" && !isMap)) && <Suspense fallback={null}><GeoChart plot={drawn} index={index} onLoading={setLoading}
-            emptyText={!plot.xSignal ? t("geoNeedsLon") : t("emptyPlot")} notDegrees={t("geoNotDegrees")} /></Suspense>}
           {mode === "att" && <Suspense fallback={null}><AttitudeChart plot={drawn} onLoading={setLoading} /></Suspense>}
           {mode === "env" && <EnvelopeChart tab={tab} plot={drawn} index={index} onLoading={setLoading} />}
           {mode === "step" && <StepChart plot={drawn} index={index} onLoading={setLoading} />}
@@ -901,7 +913,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             ? <EmptyPlotSuggestions /> : <div className="plot-empty">{t("emptyPlot")}</div>)}
         {/* W13.4: a skeleton, not a word, while the plot's data comes */}
         {loading && <div className="plot-loading skeleton" role="status" aria-label={t("loading")}><i /><i /><i /></div>}
-        {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {fmtNum(hover.t, lang, 7)}</span>}
+        {hover && mode === "time" && <span className="hover-t" title={t("hoverValue")}>t = {isClockTime(hover.t) ? cursorTimeText(hover.t, cursorDecimals(runs)) : fmtNum(hover.t, lang, 7)}</span>}
         {legendAt === "side" && (
           <aside className="legend-side" style={{ width: sideW }} aria-label={t("legend")}
             onMouseDown={(e) => e.stopPropagation()}>
@@ -981,4 +993,12 @@ function AllFilesObjects({ plot }: { plot: Plot }) {
 function shortFileName(name: string): string {
   const stem = name.replace(/\.[A-Za-z0-9]{1,5}$/, "");
   return stem.length > 14 ? `${stem.slice(0, 13)}…` : stem;
+}
+
+/** A long made name keeps its end - the component and what tells it from another ("… · yaw (reference → body)"): cut at the end, the
+ *  pitch and the yaw of one attitude read alike. */
+function Named({ name }: { name: string }) {
+  const k = name.indexOf(" · "), tail = k > 0 ? name.slice(k) : "";
+  if (!tail || name.length < 22 || tail.length > 44) return <>{name}</>;
+  return <><span className="nm-head" dir="auto" style={{ maxWidth: `max(2.5em, calc(100% - ${(tail.length * 0.56).toFixed(1)}em))` }}>{name.slice(0, k)}</span>{tail}</>;
 }

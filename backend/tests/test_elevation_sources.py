@@ -168,6 +168,19 @@ def test_a_coarse_ground_says_so(tmp_path):
     try:
         assert sd["step"] > 1000
         page = scene3d.build_html(sd, fallback_png=b"x")
-        assert "Only coarse heights here" in page and '"step":11132' in page
+        assert "Only coarse heights here" in page and '"step":3711' in page
     finally:
         client.delete(f"/api/runs/{run}")
+
+
+def test_the_ground_has_heights_as_near_as_a_camera_goes():
+    """INS-L: beside a 30 m site the 3D view asks for tiles of a few metres; with no answer the ground there was a hole at 0 m"""
+    from app import basemap
+    lat, lon = 32.6, 35.3
+    near = float(basemap.ground_at(np.array([lat]), np.array([lon]))[0])
+    for z in (14, 20, 21, 24, 28):
+        d = 180 / 2 ** z
+        b = basemap.terrain_tile(z, int((lon + 180) // d), int((90 - lat) // d))
+        assert b is not None, z
+        h = np.frombuffer(b, dtype=np.float32)
+        assert h.size == 65 * 65 and np.isfinite(h).all() and abs(float(np.median(h)) - near) < 10, z

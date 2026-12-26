@@ -1,8 +1,10 @@
-// FI 5b: the country borders' one stroke for the flat map and the globe's tiles - clipped to the picture, the
+// FI 5b: the country borders' stroke in the globe's tiles - clipped to the picture, the
 // dashes going on across a tile's edge - and the one rule for which names show at which zoom
 import { describe, expect, test } from "vitest";
 import type { Country } from "../worldCountries";
-import { BORDER_DASH, borderRings, borderRuns, borderWidth, countryShown, lonOf, latOf, placeShown, strokeBorders, type BorderRing } from "./geoMap";
+import { BORDER_DASH, borderRings, borderRuns, borderWidth, countryShown, landBorders, placeShown, strokeBorders, type BorderRing } from "./geoMap";
+
+const lonOf = (x: number) => x * 360 - 180, latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
 /** A ring given in world units (0..1), as borderRings makes them. */
 const ring = (...xy: number[]): BorderRing => {
@@ -127,5 +129,13 @@ describe("which names at which zoom", () => {
     expect(countryShown(country([], 5), 2)).toBe(false);
     expect(countryShown(country([], 5), 2.5)).toBe(true);
     expect(countryShown(country([], 1), 9)).toBe(false);
+  });
+  test("landBorders: what two countries share, in one piece; not their shores, not an island", () => {
+    const c = (p: number[][]) => ({ n: "", h: "", r: 1, x: 0, y: 0, p }) as never;
+    // two squares side by side (the second has one more point on the shared side, 3 km off), and an island
+    const lines = landBorders([c([[0, 0, 1000, 0, 1000, 1000, 0, 1000]]), c([[1000, 0, 2000, 0, 2000, 1000, 1000, 1000, 1003, 500], [5000, 0, 5100, 0, 5100, 100]])]);
+    expect(lines.length).toBe(2);
+    for (const l of lines) { expect(l.line).toBe(true); expect(l.x1 - l.x0).toBeLessThan(0.0002); expect(l.y1 - l.y0).toBeGreaterThan(0.02); }
+    expect(borderRuns(lines, 0.5, 0.4, 2560, 256, 256).every((r) => r.pts.every((v, i) => i % 2 === 1 || Math.abs(v - 71.1) < 1))).toBe(true);   // never closed back
   });
 });

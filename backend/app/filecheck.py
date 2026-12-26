@@ -181,8 +181,8 @@ def _csv_failure(path: str, s: CSVImportSettings) -> LoadError:
             except ValueError:
                 return False
         if cells and not any(number(c) for c in cells):
-            return LoadError(f'The time column "{head[k]}" holds no numbers or times (its first value: "{cells[0]}"). '
-                             "Open the file with another column as the time (the import settings' Time column).", "csvNoTime")
+            return LoadError(f'The time column "{head[k]}" could not be read (its first value: "{cells[0]}"): it is neither '
+                             "a number nor a date and a clock the app knows. If another column is the time, choose it in the import settings.", "csvNoTime")
     except Exception:                   # only a better reason was looked for; the generic one stands
         log.debug("could not find a specific reason for %s", path, exc_info=True)
     return generic

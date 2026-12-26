@@ -42,3 +42,20 @@ def test_other_formats_open_in_a_folder_with_remembered_settings(tmp_path):
     for name in ("f.bin", "plain.csv"):
         r = client.post("/api/files/open", json={"paths": [str(d / name)]}).json()
         assert r["errors"] == [] and len(r["opened"]) == 1, (name, r["errors"])
+
+
+def test_the_time_column_chosen_for_one_file_holds_for_the_next_of_the_same_columns(tmp_path):
+    """Two time columns, the person picked the second: the next recording opened silently on the first (its name is known)."""
+    d = tmp_path / "bench"
+    d.mkdir()
+    k = np.arange(20.0)
+    for name in ("one.csv", "two.csv"):
+        np.savetxt(d / name, np.column_stack([k, k * 2 + 5, k * k]), delimiter=",", header="Time,gps_time,P", comments="", fmt="%g")
+    np.savetxt(d / "other.csv", np.column_stack([k, k]), delimiter=",", header="Time,gps_time", comments="", fmt="%g")
+    opened = lambda name, **kw: client.post("/api/files/open", json={"paths": [str(d / name)], **kw}).json()["opened"][0]        # noqa: E731
+    chosen = opened("one.csv", settings={"time_column": "gps_time", "time_pairs": False})
+    assert prefs.import_for(str(d / "one.csv"))["time_pairs"] is False                      # every choice of the dialog is kept
+    same, other = opened("two.csv"), opened("other.csv")
+    source = lambda r: store.get(r["id"]).run.time_source                                                                    # noqa: E731
+    assert source(chosen) == source(same) == "gps_time" and same["report"].get("rememberedSettings")
+    assert source(other) == "Time" and not other["report"].get("rememberedSettings")        # other columns: read by itself

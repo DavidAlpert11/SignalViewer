@@ -289,7 +289,8 @@ export function partedSnapshot(sum: DivergenceSummary, s: DivergenceSettings, na
     .map((e) => ({ kind: e.kind, t: e.t, signals: e.signals ?? [], ...(e.tUncertainty ? { u: e.tUncertainty } : {}) }));
   return { at: sum.at, n: sum.nRanked, top: sum.ranked.map((y) => ({ name: y.name, t: y.t, ...(y.tUncertainty ? { u: y.tUncertainty } : {}) })),
     ...(s.scope !== "all" ? { signals: names } : {}), ...(events.length ? { events } : {}),
-    detail: { ...sum, ...(x?.lookFirst ? { lookFirst: x.lookFirst } : {}), ...(view && Object.keys(partedViewOf(view)).length ? { view: partedViewOf(view) } : {}) } };
+    detail: { ...sum, ...(x?.lookFirst ? { lookFirst: x.lookFirst } : {}),
+      ...(r?.answer?.kind === "first" ? { first: { signals: r.answer.signals, t0: r.answer.t0, t1: r.answer.t1 } } : {}), ...(view && Object.keys(partedViewOf(view)).length ? { view: partedViewOf(view) } : {}) } };
 }
 
 /** P5: the view a case's snapshot kept (`partedSnapshot`'s detail); the defaults for a snapshot made before it. */

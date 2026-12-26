@@ -4,7 +4,7 @@
    active plot, the selection, the file of the active plot), never a copy of a menu's code. */
 import type { Command, Ctx } from "./commands";
 import { translate, type TKey } from "./i18n";
-import { actions, activeTab, onTimeAxis, tabBandLanes, useApp, type MenuItem } from "./store";
+import { actions, activeTab, onTimeAxis, plotHasContent, tabBandLanes, useApp, type MenuItem, type Plot } from "./store";
 import { menuSub, flatSub, type SubCmd } from "./menuRows";
 import { displayItems, moveItems, sameFromItem } from "./lineMenu";
 import { quickOpItems } from "./quickOps";
@@ -24,10 +24,13 @@ import { renameMadeSignal } from "./derivedOps";
 import { moveRecording } from "./recOrder";
 import { applySyncOffset } from "./sync";
 import { chooseFilesFor, groupOf, leaveRecording, splitGroup } from "./recGroups";
-import { FIND_LABEL, findIn, onSomeMap, runFind } from "./found";
+import { findLabel, findIn, onSomeMap, runFind } from "./found";
 import { errorSignals } from "./relation";
-import { mapObjectAt } from "./globeBridge";
-import { isMapPlot } from "./mapObjects";
+import { mapObjectAt, mapTool } from "./globeBridge";
+import { fallOffers, isFoldedFall, isMapPlot } from "./mapObjects";
+import { drawFall } from "./drawFall";
+import { beforeAfter } from "./beforeAfter";
+import { runLineOn } from "./runAnswer";
 import { FUNC_INFO } from "./formulaHelp";
 import { prompt } from "./components/Overlays";
 import { glanceLabel } from "./templates";
@@ -105,6 +108,7 @@ export const MENU_COMMANDS: Command[] = [
   { id: "sel-difffrom", labelKey: "cmd_sel-difffrom", group: "cmdGSel", needs: "sel3", run: () => {},
     sub: (_tr, c) => menuSub("sel-difffrom", quick(c).find((x) => x.cmd === "sel-difffrom")?.items) },
   { id: "sel-diffrec", labelKey: "cmd_sel-diffrec", group: "cmdGSel", needs: "tworec", ok: (c) => has(quick(c), "sel-diffrec"), run: (c) => runIn(quick(c), "sel-diffrec") },
+  { id: "sel-quat-angle", labelKey: "cmd_sel-quat-angle", group: "cmdGVec", icon: "Analysis", needs: "sel2", ok: (c) => has(quick(c), "sel-quat-angle"), run: (c) => runIn(quick(c), "sel-quat-angle") },
   { id: "sel-delay", labelKey: "ancLagItem", group: "cmdGSel", needs: "sel2", run: (c) => runIn(quick(c), "sel-delay") },
   { id: "sel-frf", labelKey: "cmd_sel-frf", group: "cmdGSel", needs: "sel2", run: (c) => runIn(quick(c), "sel-frf") },
   ...VEC_KEYS.map((k): Command => ({ id: `vec-${k}`, labelKey: `cmd_vec-${k}` as TKey, group: "cmdGVec", icon: "Analysis", needs: "selvec", ok: vecOk(`vec-${k}`),
@@ -152,6 +156,7 @@ export const MENU_COMMANDS: Command[] = [
   ...(["fft", "hist", "xy", "step", "zoom", "compare"] as const).map((k): Command => ({ id: `span-${k}`, labelKey: `cmd_span-${k}` as TKey, group: "cursor",
     needs: "span", run: (c) => { if (c.plot) runIn(spanAnalyseItems(c.plot.id), `span-${k}`); } })),
   { id: "span-more", labelKey: "mnSpanMore", group: "cursor", needs: "span", run: () => {}, sub: (_t, c) => menuSub("span-more", c.plot ? spanAnalyseItems(c.plot.id) : []) },
+  { id: "before-after", labelKey: "baMenu", group: "cursor", icon: "Split", run: () => beforeAfter() },
   { id: "note", labelKey: "cmd_note", group: "cursor", keys: "N", run: () => { void actions.addNoteAtCursor(); } },
   /* ---------------------------------------------------------------- the active plot (its menu's parts: plotHandles.ts) */
   { id: "plot-showall", labelKey: "ly4ShowAllPlot", group: "plot", needs: "plot", run: (c) => actions.resetPlotZoom(c.plot!.id) },
@@ -181,6 +186,31 @@ export const MENU_COMMANDS: Command[] = [
     sub: (_t, c) => menuSub(`plot-${k}`, (handle(c)?.thisPlot() ?? []).filter((x) => x.cmd === `plot-${k}` || (k === "copyto" && x.cmd === "plot-copy"))) })),
   { id: "plot-winstats", labelKey: "legendWinStats", group: "plot", needs: "plot", when: (c) => !!c.plot && (c.plot.mode ?? "time") === "time",
     run: (c) => useApp.setState((s) => { const w = { ...s.windowStats }; if (w[c.plot!.id]) delete w[c.plot!.id]; else w[c.plot!.id] = true; return { windowStats: w }; }) },
+  { id: "run-line", labelKey: "raMenu", group: "plot", needs: "plot", when: (c) => !!c.plot && plotHasContent(c.plot),
+    run: () => { const tb = activeTab(st().ws); actions.setRunLine(tb.id, runLineOn(tb, st().runLineAs) ? "hidden" : "shown"); } },
+  { id: "map-along", labelKey: "mapAlong", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { attitudeTrack: p.attitudeTrack ? undefined : true }); } },
+  // Create ▸ Vectors and attitudes, open on the conversion looked for
+  ...(["attconv", "eulerrates", "bodyrates", "attrates", "course", "nogravity"] as const).map((fn): Command => ({ id: `make-${fn}`, labelKey: `ancFn_${fn}` as TKey, group: "analysis", icon: "Analysis", needs: "file",
+    run: () => useApp.setState({ panel: "analysis", analysisVector: fn }) })),
+  { id: "map-clean", labelKey: "mapClean", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { clean: p.clean ? undefined : true }); } },
+  { id: "map-curtain", labelKey: "mapCurtain", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { curtain: p.curtain ? undefined : true }); } },
+  ...(([["names", "mapNames", (p) => ({ showNames: p.showNames === false ? undefined : false })], ["rings", "mapRings", (p) => ({ showRings: p.showRings === false ? undefined : false })],
+    ["relation", "relPanel", (p) => ({ relHidden: p.relHidden ? undefined : true })], ["data", "cmd_map-data", (p) => ({ showReadout: p.showReadout === false })],
+    ["profile", "cmd_map-profile", (p) => ({ showProfile: !p.showProfile })]]) as [string, TKey, (p: Plot) => Partial<Plot>][]).map(([k, labelKey, next]): Command => (
+    { id: `map-${k}`, labelKey, group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, next(p)); } })),
+  { id: "map-events", labelKey: "cmd_map-events", group: "objects", needs: "map", run: () => {}, sub: (t, c) => ([["off", "g3EventsOff", false], ["dots", "g3EventsDots", "dots"], ["names", "g3EventsNames", true]] as const)
+    .map(([k, key, v]) => ({ id: `map-events-${k}`, label: t(key), run: () => actions.updatePlot(mapPlot(c)!.id, { showEvents: v }) })) },
+  { id: "map-third", labelKey: "cmd_map-third", group: "objects", needs: "map", ok: (c) => (mapPlot(c)?.objects?.length ?? 0) > 2, run: () => {}, sub: (t, c) => {
+    const p = mapPlot(c)!, { primary, secondary } = pairOf(p);
+    return [{ id: "map-third-none", label: t("g3ThirdNone"), run: () => actions.updatePlot(p.id, { relatedObjects: secondary ? [secondary] : [] }) },
+      ...(p.objects ?? []).filter((o) => o.id !== primary && o.id !== secondary && !isFoldedFall(o)).map((o) => ({ id: `map-third-${o.id}`, label: o.name, run: () => actions.updatePlot(p.id, { relatedObjects: [secondary, o.id].filter((x): x is string => !!x) }) }))];
+  } },
+  { id: "map-owntime", labelKey: "g3TimeOwn", group: "objects", needs: "map", run: (c) => mapTool.get(mapPlot(c)!.id)?.ownTime() },
+  { id: "map-measure", labelKey: "cmd_map-measure", group: "objects", needs: "map", run: (c) => mapTool.get(mapPlot(c)!.id)?.measure() },
+  { id: "map-fall", labelKey: "cmd_map-fall", group: "objects", needs: "map", ok: (c) => { const all = mapPlot(c)?.objects ?? []; return all.some((o) => o.id.includes("-fall-")) || fallOffers(all, useApp.getState().chainOf).length > 0; },
+    run: (c) => { const p = mapPlot(c)!; for (const o of p.objects ?? []) if (o.id.includes("-fall-")) actions.toggleObjectHidden(p.id, o.id, false);
+      for (const x of fallOffers(p.objects ?? [], useApp.getState().chainOf)) void drawFall(p.id, x); } },
+  { id: "map-parts", labelKey: "mapParts", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { partsStill: p.partsStill ? undefined : true }); } },
   { id: "g3-remove", labelKey: "g3Remove", group: "plot", needs: "plot", when: (c) => c.plot?.mode === "3d", run: (c) => actions.remove3d(c.plot!.id) },
   { id: "geo-track", labelKey: "geoTrackShow", group: "plot", needs: "plot", when: (c) => !!handle(c)?.geoTrack, run: (c) => handle(c)?.geoTrack?.() },
   { id: "att-beside", labelKey: "attBeside", group: "objects", needs: "map", run: (c) => actions.attitudeBeside(mapPlot(c)!.id) },
@@ -211,6 +241,8 @@ export const MENU_COMMANDS: Command[] = [
   { id: "obj-errors", labelKey: "relErrors", group: "objects", needs: "map", ok: (c) => { const p = mapPlot(c); return !!p && !!pairOf(p).primary && !!pairOf(p).secondary; },
     run: (c) => { const p = mapPlot(c)!, o = p.objects ?? [], pr = pairOf(p); const P = o.find((x) => x.id === pr.primary), S = o.find((x) => x.id === pr.secondary);
       if (P && S) errorSignals(P, S, o).catch(fail); } },
+  { id: "obj-follow", labelKey: "objFollow", group: "objects", needs: "map", run: () => {}, sub: (_t, c) => { const p = mapPlot(c)!;
+    return (p.objects ?? []).filter((o) => !isFoldedFall(o)).map((o) => ({ id: `obj-follow-${o.id}`, label: o.name, run: () => actions.setMapCamera(p.id, o.id) })); } },
   { id: "obj-edit", labelKey: "cmd_obj-edit", group: "objects", needs: "map", run: () => {}, sub: (_t, c) => {
     const p = mapPlot(c)!;
     return (p.objects ?? []).map((o) => ({ id: `obj-edit-${o.id}`, label: o.name, run: () => useApp.setState({ objectDialog: { plotId: p.id, objectId: o.id } }) }));
@@ -247,7 +279,7 @@ export const MENU_COMMANDS: Command[] = [
     sub: () => st().runs.filter((r) => r.format === "group").map((r) => ({ id: `mrj-add-${r.id}`, label: r.name, run: () => chooseFilesFor(r.id) })) },
   { id: "mrj-leave", labelKey: "rgLeave", group: "cmdGFile", needs: "file", ok: (c) => !!groupOf(c.file!.id), run: (c) => { void leaveRecording(c.file!.id); } },
   { id: "file-found", labelKey: "cmd_file-found", group: "cmdGFile", needs: "file", run: () => {}, sub: (t, c) =>
-    findIn(c.file!, st().runs, onSomeMap).map((f) => ({ id: `file-found-${f.id}`, label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, c.file!); } })) },
+    findIn(c.file!, st().runs, onSomeMap).map((f) => ({ id: `file-found-${f.id}`, label: findLabel(t, f), run: () => { void runFind(f.id, c.file!); } })) },
   { id: "files-selclear", labelKey: "mrjClearSel", group: "cmdGFile", needs: "twofiles", ok: () => st().fileSel.length > 0, run: () => useApp.setState({ fileSel: [] }) },
   /* ---------------------------------------------------------------- the formula functions of this round */
   ...FN_NAMES.filter((n) => FUNC_INFO[n]).map((n): Command => ({ id: `fn-${n}`, labelKey: "formula", group: "analysis", icon: "Analysis", late: true,

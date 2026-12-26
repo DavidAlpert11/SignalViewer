@@ -775,7 +775,8 @@ def test_runs_equal_while_they_move_are_noise_free_and_part_where_they_differ():
     """W4: values that jump by their whole range at every sample (bytes, ids) read as a noise as large as the signal,
     and the threshold went above the whole range (302 / 630 on bytes 0..255). Runs that carried the same values while
     they moved, for a fifth of the samples, have no noise of A - B: compared sample by sample, they part where they
-    differ. Two runs that share no variation at all are said to be `unrelated` (their 'same' is of level and spread)."""
+    differ. Two runs that share no variation at all are said to be: `onlyNoise` when each is nothing but
+    noise about one level, else `unrelated` - their 'same' is of level and spread, never left unsaid."""
     t = np.round(np.arange(0, 60, 0.01), 9)
     rng = np.random.default_rng(1)
     a = rng.integers(0, 256, len(t)).astype(float)
@@ -784,8 +785,8 @@ def test_runs_equal_while_they_move_are_noise_free_and_part_where_they_differ():
     x = dv.divergence([("byte", (t, a), (t, b))], 0, 60, cols=10)["ranked"][0]
     assert x["regime"] == "noiseFree" and x["t"] == pytest.approx(30.0) and x["threshold"] < 255
     floor = dv.divergence([("n", (t, rng.normal(0, 1, len(t))), (t, rng.normal(0, 1, len(t))))], 0, 60, cols=10)
-    assert not floor["ranked"] and floor["same"][0]["unrelated"]
-    assert "unrelated" not in _measured("white")["same"][0]
+    assert not floor["ranked"] and floor["same"][0]["onlyNoise"] and "unrelated" not in floor["same"][0]
+    assert not {"unrelated", "onlyNoise"} & set(_measured("white")["same"][0])      # a course both runs share: neither word
 
 
 @pytest.mark.parametrize("pair", [("channel", "link_run1.csv", "link_run2.csv"),

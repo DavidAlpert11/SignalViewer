@@ -11,6 +11,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg, settled  # noqa: E402,F401
 from test_where_parted import _answered  # noqa: E402
 
@@ -35,7 +36,7 @@ def _shot(pg, name):
 
 
 def _plain(s):
-    return s.replace("\u2066", "").replace("\u2068", "").replace("\u2069", "")
+    return plain(s)
 
 
 def _open(pg):

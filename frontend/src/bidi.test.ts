@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { isolateUnits } from "./bidi";
+import { isolateUnits as units } from "./bidi";
+import { drawn } from "./i18n/drawn";
+
+const isolateUnits = (s: string) => drawn(units(s));
 
 const L = "\u2066", P = "\u2069";
 

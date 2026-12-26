@@ -1,4 +1,8 @@
+import { marked } from "../i18n/drawn";
+import { quatAngles } from "../quickOps";
 import DiffChart from "./DiffChart";
+import { momentText } from "../moment";
+import { moveFile } from "../sync";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type CompareAllRow, type CompareRow, type ParamDiff, type TolEntry, type Tolerances } from "../api";
 import TolFields from "./TolFields";
@@ -10,6 +14,7 @@ import { DATA_EXTS } from "../values";
 import { fmtNum, translate, useT } from "../i18n";
 import { startJob } from "../files";
 import { Icon } from "../icons";
+import { bucketOf, noiseText, rankOf, type NoiseBucket } from "../noise";
 import { exactMatch } from "../fuzzy";
 import { showSegmentPlot, type SegmentChoice, type SegWindow } from "../segments";
 import { signalUnit } from "../units";
@@ -21,9 +26,7 @@ import type { Tab } from "../store/model";
    signal ranked by similarity. The list is computed in the background:
    debounced, cancelled on the server when the choice changes, cached per choice.
 --------------------------------------------------------------------------- */
-type Bucket = "all" | "diff" | "close" | "same";
-const bucketOf = (m: number | null | undefined): Exclude<Bucket, "all"> =>
-  m === null || m === undefined ? "diff" : m >= 99 ? "same" : m >= 90 ? "close" : "diff";
+type Bucket = "all" | NoiseBucket;
 const LIST_POINTS = 20_000;          // per signal for the list (the detail view uses full detail)
 const PAGE = 120;
 // per file choice / settings / data version; IV10: with the files that look like the baseline shifted in time
@@ -104,10 +107,6 @@ function ParamDiffs({ base, others, name, color }: { base: string; others: strin
     </section>
   );
 }
-
-/** CC20: an RMS difference up to this many times the baseline's own noise is the noise of two runs (sqrt(2) ≈ 1.4
- *  for two runs that differ by noise only, with room for a little of the shape) */
-const NOISE_LEVEL = 2;
 
 const REF_FILE = "\u0000ref-file";          // the baseline menu's "A reference file…" (M2)
 
@@ -212,7 +211,7 @@ export default function ComparePanel() {
     ? { title: `${segState} = ${valueText(segValue)} · ${occText(segOcc)}`,
         windows: Object.fromEntries(segWin.filter((w) => w.t0 !== undefined).map((w) => [w.run, [w.t0!, w.t1!] as [number, number]])) }
     : over === "cursors" && span
-      ? { title: t("anbOverSpanTitle", { a: fmtNum(span[0], lang, 4), b: fmtNum(span[1], lang, 4) }), span: true,
+      ? { title: t("anbOverSpanTitle", { a: momentText(span[0], lang, 4), b: momentText(span[1], lang, 4) }), span: true,
           windows: Object.fromEntries(chosen.map((rid) => [rid, span])) }
       : null;
   // in segment mode only the files where the segment was found take part
@@ -257,13 +256,13 @@ export default function ComparePanel() {
   useEffect(() => () => jobRef.current?.cancel(), []);       // leaving the panel stops the work
 
   const counts = useMemo(() => {
-    const c = { all: 0, diff: 0, close: 0, same: 0 };
-    (sim ?? []).forEach((x) => { if (!x.error) { c.all++; c[bucketOf(x.matchPct)]++; } });
+    const c = { all: 0, diff: 0, usual: 0, unsure: 0, same: 0 };
+    (sim ?? []).forEach((x) => { if (!x.error) { c.all++; c[bucketOf(x.noise)]++; } });
     return c;
   }, [sim]);
   const list = useMemo(() => {
-    const xs = (sim ?? []).filter((x) => !x.error && (bucket === "all" || bucketOf(x.matchPct) === bucket) && (!q.trim() || exactMatch(x.name, q)));
-    return xs.sort((a, b) => (sort === "worst" ? 1 : -1) * ((a.matchPct ?? 0) - (b.matchPct ?? 0)));
+    const xs = (sim ?? []).filter((x) => !x.error && (bucket === "all" || bucketOf(x.noise) === bucket) && (!q.trim() || exactMatch(x.name, q)));
+    return xs.sort((a, b) => (sort === "worst" ? 1 : -1) * (rankOf(a.noise) - rankOf(b.noise) || (a.matchPct ?? 0) - (b.matchPct ?? 0)));
   }, [sim, bucket, q, sort]);
 
   /* ------------------------------ detail ------------------------------ */
@@ -420,13 +419,11 @@ export default function ComparePanel() {
   const moveRun = async (rid: string, shift: number) => {
     const info = runs.find((r) => r.id === rid);
     if (!info) return;
-    const before = info.timeOffset;
-    await api.patchRun(rid, { timeOffset: before + shift });
-    const bump = async () => useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
-    await bump();
+    const undo = await moveFile(rid, (info.timeOffset ?? 0) + shift);
+    if (!undo) return;
     useApp.getState().toast({
       kind: "info", text: translate(lang, "shiftedBy", { name: info.name, s: fmtNum(shift, lang, 4) }),
-      action: { label: t("undo"), run: async () => { await api.patchRun(rid, { timeOffset: before }); await bump(); if (signal) detail(signal, detailRuns); } },
+      action: { label: t("undo"), run: async () => { await undo(); if (signal) detail(signal, detailRuns); } },
     });
     if (signal) detail(signal, detailRuns);
   };
@@ -461,8 +458,8 @@ export default function ComparePanel() {
   const exportList = async () => {
     const path = await pickPath({ mode: "save", title: t("exportResults"), exts: [".csv"], defaultName: "similarity.csv" });
     if (!path) return;
-    const lines = ["signal,files,match_pct,error_pct,rms_diff,max_abs_diff,min_correlation,pass"]
-      .concat(list.map((x) => [`"${x.name}"`, x.runs?.length ?? "", x.matchPct, x.worstRmsPct, x.worstRmsDiff, x.worstMaxAbs, x.minCorrelation, x.pass ?? ""].join(",")));
+    const lines = ["signal,files,against_its_noise,match_pct,error_pct,rms_diff,max_abs_diff,min_correlation,pass"]
+      .concat(list.map((x) => [`"${x.name}"`, x.runs?.length ?? "", `"${noiseText(t, lang, x.noise)}"`, x.matchPct, x.worstRmsPct, x.worstRmsDiff, x.worstMaxAbs, x.minCorrelation, x.pass ?? ""].join(",")));
     const r = await api.saveText(path, lines.join("\n"));
     useApp.getState().toast({ kind: "info", text: translate(lang, "savedTo", { path: r.path }) });
   };
@@ -549,7 +546,7 @@ export default function ComparePanel() {
               <li key={w.run} className={w.t0 === undefined ? "missing" : ""}>
                 <span className="run-dot" style={{ background: runColor(w.run) }} /><span className="nm">{runName(w.run)}</span>
                 <span className="when">{w.t0 !== undefined
-                  ? t("segAt", { t0: fmtNum(w.t0, lang, 4), d: fmtNum(w.t1! - w.t0, lang, 3) })
+                  ? t("segAt", { t0: momentText(w.t0, lang, 4), d: fmtNum(w.t1! - w.t0, lang, 3) })
                   : w.missing === "signal" ? t("segNoSignal") : t("segNotFound", { n: w.count ?? 0 })}</span>
               </li>))}
           </ul>}
@@ -579,7 +576,7 @@ export default function ComparePanel() {
                 <li key={d.run}>
                   <span className="run-dot" style={{ background: runColor(d.run) }} />
                   <b className="nm">{runName(d.run)}</b>
-                  <span className="jv-text">{t("cmpRunDist", { pct: fmtNum(d.rmsPct, lang, 3), sig: d.worst })}</span>
+                  <span className="jv-text">{d.differ ? t("cmpRunDist", { n: d.differ, m: d.signals, pct: fmtNum(d.rmsPct, lang, 3), sig: d.worst }) : t("cmpRunNear")}</span>
                 </li>))}
               </ul>}
               <p className="card-meta">{t("judgeNoTol", { base: runName(baseline) })}{" "}
@@ -613,7 +610,7 @@ export default function ComparePanel() {
           if (!a || !b || (b.start <= a.end && b.end >= a.start)) return null;
           return (
             <p key={rid} className="hint cmp-apart" data-run={rid}>
-              {t("cmpApart", { name: `\u2068${runName(rid)}\u2069`, base: `\u2068${runName(baseline)}\u2069` })}{" "}
+              {t("cmpApart", { name: marked`\u2068${runName(rid)}\u2069`, base: marked`\u2068${runName(baseline)}\u2069` })}{" "}
               <button className="btn outline sm cmp-apart-align" title={t("cmpShiftAlignHint")} onClick={() => void moveRun(rid, a.start - b.start)}>{t("cmpApartAlign")}</button>
             </p>);
         })}
@@ -622,7 +619,7 @@ export default function ComparePanel() {
             {/* IV10: a file that is the baseline shifted in time - said, with the action that lines it up */}
             {Object.entries(shifts).filter(([rid]) => active.includes(rid)).map(([rid, x]) => (
               <p key={rid} className="hint cmp-shift" data-run={rid}>
-                {t("cmpShift", { name: `\u2068${runName(rid)}\u2069`, base: `\u2068${runName(baseline)}\u2069`,
+                {t("cmpShift", { name: marked`\u2068${runName(rid)}\u2069`, base: marked`\u2068${runName(baseline)}\u2069`,
                   s: fmtNum(Number(Math.abs(x.later).toPrecision(3)), lang, 6), u: String(Number(x.uncertainty.toPrecision(2))), n: x.signals.length,
                   when: t(x.later > 0 ? "cmpShiftLater" : "cmpShiftEarlier") })}{" "}
                 <button className="btn outline sm cmp-shift-align" title={t("cmpShiftAlignHint")} onClick={() => void moveRun(rid, -x.later)}>
@@ -630,7 +627,7 @@ export default function ComparePanel() {
               </p>
             ))}
             <div className="sim-pills" role="group">
-              {(["all", "diff", "close", "same"] as Bucket[]).map((b) => (
+              {(["all", "diff", "usual", "unsure", "same"] as Bucket[]).filter((b) => !["usual", "unsure"].includes(b) || counts[b] > 0).map((b) => (
                 <button key={b} className={`pill ${b}${bucket === b ? " on" : ""}`} onClick={() => { setBucket(b); setLimit(PAGE); }}
                   title={t(`bucketHint_${b}` as never)}>{t(`bucket_${b}` as never)} <b>{counts[b]}</b></button>
               ))}
@@ -642,17 +639,17 @@ export default function ComparePanel() {
             <p className="hint sim-click-hint">{t("simClickHint")}</p>
             <div className="sim-list" role="list">
               {list.slice(0, limit).map((x) => {
-                const b = bucketOf(x.matchPct);
+                const b = bucketOf(x.noise);
                 return (
-                  <button key={x.name} role="listitem" className={`sim-row${signal === x.name ? " on" : ""}`} onClick={(e) => pick(x, e)}
-                    title={`${x.name}\n${t("errorPct")}: ${fmtNum(x.worstRmsPct ?? null, lang, 3)}% · RMS Δ ${fmtNum(x.worstRmsDiff ?? null, lang, 4)} · max |Δ| ${fmtNum(x.worstMaxAbs ?? null, lang, 4)} · ${t("corr")} ${fmtNum(x.minCorrelation ?? null, lang, 4)}\n${t("simRowHint")}`}>
+                  <button key={x.name} role="listitem" data-verdict={b} data-match={x.matchPct ?? 0} className={`sim-row${signal === x.name ? " on" : ""}`} onClick={(e) => pick(x, e)}
+                    title={`${x.name}\n${t("simMatch", { p: fmtNum(x.matchPct ?? 0, lang, 3) })}\n${t("errorPct")}: ${fmtNum(x.worstRmsPct ?? null, lang, 3)}% · RMS Δ ${fmtNum(x.worstRmsDiff ?? null, lang, 4)} · max |Δ| ${fmtNum(x.worstMaxAbs ?? null, lang, 4)} · ${t("corr")} ${fmtNum(x.minCorrelation ?? null, lang, 4)}\n${t("simRowHint")}`}>
                     <span className="sim-name">{x.name}
                       {/* U5: with a tolerance, every row says pass / fail */}
                       {x.pass === false && <span className="sim-fail" aria-label={t("fail")} title={t("fail")}>✗</span>}
                       {x.pass === true && <span className="sim-pass" aria-label={t("pass")} title={t("pass")}>✓</span>}
                       {x.skipped && <span className="sim-skip">{t("tolSkipped")}</span>}
                       {x.tolKey && !x.skipped && <span className="sim-own" title={t("tolOwn")} aria-label={t("tolOwn")}>±</span>}</span>
-                    <span className={`sim-pct ${b}`} title={t("simPctHint")}>{fmtNum(x.matchPct ?? 0, lang, 3)}%</span>
+                    <span className={`sim-pct ${b}`} title={`${noiseText(t, lang, x.noise, true)}\n${t("simNoiseHint")}`}>{noiseText(t, lang, x.noise)}</span>
                     <span className="sim-bar"><span className={b} style={{ width: `${Math.max(2, x.matchPct ?? 0)}%` }} /></span>
                     <Spark values={x.profile} bucket={b} />
                   </button>
@@ -686,14 +683,13 @@ export default function ComparePanel() {
                   <tr className="name-row"><td colSpan={tolSet ? 4 : 3}>
                     <span className="run-dot" style={{ background: runColor(r.id.split("/")[0]) }} />
                     <span className="nm">{runName(r.id.split("/")[0])}</span>
+                    {/* the difference against the signal's own noise - the same words as its row in the list */}
+                    <span className="muted noise-said"> · {noiseText(t, lang, current?.diffs?.find((d) => d.run === r.id.split("/")[0])?.noise, true)}</span>
                     {baseline !== "mean" && !segment && <button className="iconbtn sm act" title={t("alignInTime")} aria-label={t("alignInTime")} onClick={() => align(r.id)}><Icon.Link /></button>}
                   </td></tr>
                   <tr>
-                    <td className="num" title={[r.rmsPct !== undefined ? t("rmsPctOfRange", { p: fmtNum(r.rmsPct, lang, 3) }) : "",
-                      r.noiseRatio !== undefined ? t("noiseRatioHint", { k: fmtNum(r.noiseRatio, lang, 2) }) : ""].filter(Boolean).join(" · ")}>
-                      {fmtNum(r.rmsDiff, lang, 3)}
-                      {/* CC20: a difference no larger than the two runs' own noise is said where the number is */}
-                      {r.noiseRatio !== undefined && r.noiseRatio <= NOISE_LEVEL && <span className="muted noise-tag"> {t("noiseTag")}</span>}</td>
+                    <td className="num" title={r.rmsPct !== undefined ? t("rmsPctOfRange", { p: fmtNum(r.rmsPct, lang, 3) }) : undefined}>
+                      {fmtNum(r.rmsDiff, lang, 3)}</td>
                     <td className="num">{fmtNum(r.maxAbsDiff, lang, 3)}</td>
                     <td className="num">{fmtNum(r.correlation, lang, 4)}</td>
                     {tolSet && <td className="num">{r.pass === undefined ? <span className="muted">—</span>
@@ -705,6 +701,11 @@ export default function ComparePanel() {
             {/* U5: where and why it fails - the difference over time with the tolerance band */}
             <DiffChart segment={!!segment} unit={detailUnit} traces={rows.filter((r) => r.trace).map((r) => ({ id: r.id, color: runColor(r.id.split("/")[0]),
               name: runName(r.id.split("/")[0]), trace: r.trace! }))} />
+            {(() => {
+              const go = segment || baseline === "mean" ? null : quatAngles(detailRuns.filter((r) => r !== baseline).map((r) => [sidIn(baseline, signal), sidIn(r, signal)]));
+              return go && <p className="hint cmp-quat">{t("ancQuatAngleWhy")}{" "}
+                <button className="btn outline sm cmp-quat-angle" onClick={() => { go().catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) })); }}>{t("ancQuatAngleShow")}</button></p>;
+            })()}
             <div className="arow wrap">
               {!segment && <button className="btn outline" disabled={busy} onClick={plotDiffs}>{t("plotDiffs")}</button>}
             </div>

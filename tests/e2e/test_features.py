@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
+from conftest import empty_start  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 
@@ -119,6 +120,7 @@ def pg(env, browser):
     for f in (auto, auto.replace("autosave.json", "ui_settings.json"), auto.replace("autosave.json", "sweep_autosave.json")):   # T18: settings too (and Sweeps' studies, S02) - each test starts like a new user
         if os.path.exists(f):
             os.remove(f)
+    empty_start(env["home"])
     for r in json.loads(urllib.request.urlopen(env["url"] + "/api/runs").read()):
         if r["format"] == "derived":
             for s in r["signals"]:
@@ -167,9 +169,10 @@ def file_menu(pg, item, sub=None):
 
 
 def open_clear_menu(pg):
-    """TB1: Clear ▾ is a button of its own in the top row (before: File ▾ → Clear ▸)."""
-    pg.locator(".topbar .clear-menu-btn").click()
-    pg.locator(".menu.ctx").wait_for()
+    """H (2026-12-25): File ▾ → Clear ▸ (TB1's button of its own left the top row)."""
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Clear").first.hover()
+    pg.locator(".menu.ctx.sub").wait_for()
 
 
 def live_settings(pg):
@@ -270,8 +273,8 @@ def range_changed(pg, before, timeout=5000):
 
 
 def clear_plots(pg):
-    """The stage bar's eraser empties this tab's plots (the other scopes: the top bar's Clear)."""
-    pg.locator(".topbar .clear-menu-btn").click(); pg.locator(".menu.ctx button", has_text="This tab's plots").click()     # RW-1.11: Clear ▾ is its one place
+    """This tab's plots emptied: File ▾ → Clear ▸ is its one place (RW-1.11)."""
+    file_menu(pg, "Clear", "This tab's plots")
 
 
 def clear_everything(pg):
@@ -328,10 +331,15 @@ def object_form(pg, row=0):
     pg.wait_for_selector(".obj-dialog")
 
 
-def flat_maps(pg):
-    """P4: draw the Map flat (the light drawing - the fallback where 3D cannot draw, P8's *Always flat*). For the
-    tests of the flat map itself: their browser may have WebGL, where the Map is the 3D view."""
-    pg.evaluate("window.__sv.setState({ mapFlat: true })")
+# the names drawn on the 3D map now (objects, events, places, distances): the shown labels of every Cesium label collection
+MAP_LABELS = """(() => { if (!window.__svGlobe) return []; const { widget: w, Cesium: C } = window.__svGlobe, out = []; if (w.isDestroyed()) return out;
+  const walk = (ps) => { for (let i = 0; i < ps.length; i++) { const p = ps.get(i); if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).show) out.push(p.get(k).text); } };
+  walk(w.scene.primitives); return out; })()"""
+
+
+def map_drawn(pg, *names):
+    """The 3D map is on screen with these objects drawn - at one place they share one label (its software drawing here takes a few seconds)."""
+    pg.wait_for_function(f"{list(names)!r}.every((n) => {MAP_LABELS}.some((x) => x === n || x.split(/ · |, /).includes(n))) && !!document.querySelector('.globe3d-host canvas')", timeout=90000)
 
 
 # EX: the eleven examples off the welcome screen - in Help -> Examples, by their label there (the six cards: a flight
@@ -367,11 +375,9 @@ def menu_item(pg, label):
         openers = pg.locator(".menu.ctx:not(.sub) .menu-subwrap > button[aria-haspopup=menu]")
         for i in range(openers.count()):
             openers.nth(i).hover()
-            try:
-                pg.locator(".menu.ctx.sub button", has_text=label).first.wait_for(timeout=400)
+            openers.nth(i).locator("xpath=..").locator(".menu.ctx.sub").wait_for()             # (this opener's own submenu, however long it takes)
+            if rows.count():
                 break
-            except Exception:
-                continue
     rows.first.click()
 
 
@@ -448,7 +454,7 @@ def test_D06_replace_file_keeps_plots(pg):
 def test_D07_remove_file_removes_its_signals(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
-    pg.locator(".run-head").first.click(button="right"); menu_item(pg, "Remove")
+    pg.locator(".run-head").first.click(button="right"); menu_item(pg, "Close this file")
     pg.wait_for_function("window.__sv.state().runs.length === 0")
     assert chips(pg) == []
 
@@ -467,7 +473,7 @@ def test_D09_D10_live_mode_and_follow(pg):
     with open(p, "w") as f:
         f.write("Time,V\n" + "".join(f"{i * 0.1:.1f},{i}\n" for i in range(50)))
     open_files(pg, "live.csv")
-    pg.click(".area-tools .btn:has-text('Live')")
+    file_menu(pg, "Live: follow")
     pg.locator(".stage-bar select[aria-label='Follow']").select_option("10")
     with open(p, "a") as f:
         f.write("".join(f"{i * 0.1:.1f},{i}\n" for i in range(50, 300)))
@@ -840,6 +846,7 @@ def test_C01_C02_C03_cursor(pg):
     pg.locator(".ctime input").first.fill("10"); pg.keyboard.press("Enter")
     assert S(pg, "s.cursor.t1") == 10
     pg.keyboard.press("d")
+    pg.locator(".inspector .ana-rates").click()                              # H: 1/ΔT and Δ/ΔT behind their name
     pg.wait_for_selector("table.vals th:has-text('Δ/ΔT')")
     pg.locator(".inspector .seg button", has_text="All plots").click()
     assert S(pg, "s.inspectorScope") == "all"
@@ -905,10 +912,12 @@ def test_P01_to_P08_compare(pg):
     pg.wait_for_function("document.querySelectorAll('.sim-row').length === 3", timeout=20000)   # P-04: all shared signals
     names = pg.locator(".sim-row .sim-name").all_inner_texts()
     assert set(n.strip("!✓✗") for n in names) == {"Speed", "RPM", "Gear"}    # U5: ✓ / ✗ with a tolerance
-    pcts = [float(x.strip("%").replace(",", "")) for x in pg.locator(".sim-row .sim-pct").all_inner_texts()]
-    assert pcts == sorted(pcts)                                         # least similar first
+    order = lambda: [({"diff": 0, "unsure": 1, "usual": 2, "same": 3}[r.get_attribute("data-verdict")], float(r.get_attribute("data-match")))   # noqa: E731
+                     for r in pg.locator(".sim-row").all()]
+    pcts = order()
+    assert pcts == sorted(pcts)                                         # different beyond its noise first, the least similar of them on top
     pg.click(".sim-head .linklike")
-    pcts2 = [float(x.strip("%").replace(",", "")) for x in pg.locator(".sim-row .sim-pct").all_inner_texts()]
+    pcts2 = order()
     assert pcts2 == sorted(pcts2, reverse=True)                          # toggled
     pg.locator(".sim-row", has_text="Speed").click()                     # P-01..P-03 detail + plot
     pg.wait_for_selector("table.cmp2 tbody")
@@ -933,8 +942,8 @@ def test_similarity_list_filters_and_cache(pg):
     pg.click("[aria-label='Compare runs']")
     pg.wait_for_selector(".sim-row")
     total = pg.locator(".sim-row").count()
-    pills = {p.split()[0]: int(p.split()[-1]) for p in pg.locator(".sim-pills .pill").all_inner_texts()}
-    assert pills["All"] == total == pills["Different"] + pills["Close"] + pills["Same"]
+    pills = {" ".join(p.split()[:-1]): int(p.split()[-1]) for p in pg.locator(".sim-pills .pill").all_inner_texts()}
+    assert pills["All"] == total == sum(n for k, n in pills.items() if k != "All")
     pg.locator(".pill", has_text="Different").click()
     assert pg.locator(".sim-row").count() == pills["Different"]
     pg.locator(".cmp-panel .acheck input").nth(1).uncheck()
@@ -988,7 +997,7 @@ def test_E01_E02_session_and_locate_missing(pg):
     pg.keyboard.press("Control+s"); save_as(pg, "sess")
     pg.wait_for_selector(".toast:has-text('Saved')")
     shutil.move(tmp, os.path.join(moved_dir, "run_tmp.csv"))
-    pg.locator(".run-head").first.click(button="right"); menu_item(pg, "Remove")
+    pg.locator(".run-head").first.click(button="right"); menu_item(pg, "Close this file")
     pg.keyboard.press("Control+Shift+O")
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .dialog-body .fs-row", has_text="sess.svsession").click(); pg.click(".dialog-foot .btn.primary")
@@ -1485,34 +1494,12 @@ def test_xyz_plot_and_place_on_map(pg):
     dlg.locator("label:has-text('Origin') select").select_option("manual")    # no GPS in this file
     for k, v in zip(("Latitude", "Longitude", "Altitude"), ("32.1", "34.8", "10")):
         dlg.locator(f"input[aria-label='{k}']").fill(v)
-    dlg.locator("label:has-text('Show on') select").select_option("new-geo")
+    dlg.locator("label:has-text('Show on') select").select_option("new-3d")
     dlg.get_by_role("button", name="Place", exact=True).click()
     pg.wait_for_selector(".dialog[aria-label='Place on map']", state="detached")
-    pg.wait_for_function("""window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === 'geo'
+    pg.wait_for_function("""window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.mode === '3d'
         && (p.objects || []).length === 1 && p.objects[0].lat.startsWith('derived/')))""")
     assert pg.locator(".obj-chip").count() == 1
-
-
-def test_globe_without_webgl_falls_back(pg):
-    """A computer without WebGL (Chrome / Edge 139+ no longer fall back to software): P4 - the Map is drawn
-    flat (the map with its tracks) and says so in one quiet line, instead of nothing."""
-    open_files(pg, "geo.csv")
-    p2 = pg.context.new_page()
-    p2.add_init_script("""(() => { const get = HTMLCanvasElement.prototype.getContext;
-        HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/i.test(k) ? null : get.call(this, k, ...a); }; })()""")
-    try:
-        p2.goto(pg.url); p2.wait_for_selector(".app")
-        p2.evaluate("fetch('/api/runs').then(r => r.json()).then(runs => window.__sv.setState({ runs }))")
-        p2.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('geo'))")
-        rid = p2.evaluate("window.__sv.state().runs.find(r => r.name.startsWith('geo')).id")
-        p2.evaluate(f"""window.__sv.setState({{ ws: (() => {{ const ws = structuredClone(window.__sv.state().ws); const p = ws.tabs[0].plots[0];
-            p.mode = '3d'; p.objects = [{{ id: 'a', name: 'Test', kind: 'uav', color: '#ff3030', lat: '{rid}/Lat', lon: '{rid}/Lon' }}];
-            return ws; }})() }})""")
-        p2.wait_for_selector(".map-flat-note")
-        p2.wait_for_selector(".plot-canvas.geo canvas")
-        assert p2.locator(".globe3d").count() == 0
-    finally:
-        p2.close()
 
 
 def test_play_draw_mode_and_clear_everything(pg):
@@ -1758,6 +1745,7 @@ def test_edit_original_steps_and_undo_all(pg):
     pg.click(".bulk-undo .btn:has-text('Remove all edits')")
     pg.wait_for_function("window.__sv.state().runs[0].signals.every(x => !x.transform)")
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
+    pg.click(".dialog .btn:has-text('made signal')")                       # (asked, by name and count)
     pg.wait_for_function("document.querySelectorAll('.dsig').length === 0")
     pg.locator(".toast", has_text="derived signal").locator("button:has-text('Undo')").click()
     pg.wait_for_function("document.querySelectorAll('.dsig').length === 2")
@@ -1777,11 +1765,13 @@ def test_delete_all_derived_undo_never_overwrites_later_changes(pg):
     in_plots = "window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.signals.some(s => s.sig.startsWith('derived/'))))"
     # 1) Undo right away: the derived signal is back in its plot, and Ctrl+Z takes that back
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
+    pg.click(".dialog .btn:has-text('made signal')")                       # (asked, by name and count)
     pg.wait_for_function(f"!({in_plots})")
     pg.locator(".toast", has_text="derived signal").locator("button:has-text('Undo')").click()
     pg.wait_for_function(in_plots)
     # 2) a change after the delete: the Undo is gone, the change stays
     pg.click(".bulk-undo .btn:has-text('Delete all derived')")
+    pg.click(".dialog .btn:has-text('made signal')")                       # (asked, by name and count)
     pg.wait_for_function(f"!({in_plots})")
     pg.wait_for_function("window.__sv.state().toasts.some(t => t.text.includes('derived signal'))")
     # the change and the check in ONE call: toasts also go by themselves after a few seconds
@@ -1821,7 +1811,7 @@ def test_refresh_and_live_follow_the_file(pg):
     pg.locator(".run-head").first.hover(); pg.locator(".run-head [aria-label='Reload from disk']").click()
     pg.wait_for_selector(".toast:has-text('reloaded')")
     assert stat_max() == 5.0
-    pg.click(".area-tools .btn:has-text('Live')")
+    file_menu(pg, "Live: follow")
     with open(p, "a", newline="") as f:
         f.write("".join(f"{5 + i * 0.01:.2f},9.0\r\n" for i in range(30)))
     pg.wait_for_function("window.__sv.state().runs[0].samples === 430", timeout=8000)
@@ -1841,7 +1831,7 @@ def test_live_keeps_the_time_at_the_newest_data(pg):
     open_files(pg, "growing.csv")
     sig(pg, "A").click()
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, t1: 1.0 } })")                 # somewhere in the middle
-    pg.click(".area-tools .btn:has-text('Live')")
+    file_menu(pg, "Live: follow")
     pg.wait_for_function("window.__sv.state().streaming && Math.abs(window.__sv.state().cursor.t1 - 2.99) < 1e-6", timeout=8000)
     with open(p, "a", newline="") as f:
         f.write("".join(f"{3 + i * 0.01:.2f},2.0\r\n" for i in range(100)))
@@ -2063,17 +2053,15 @@ def test_arrow_keys_move_the_cursor_that_was_clicked_last(pg):
     assert S(pg, "s.cursor.t1") == 5
 
 
-def test_map_plot_draws_track_on_world_outline(pg):
+def test_a_latitude_and_a_longitude_are_a_track_on_the_map(pg):
+    """The type menu's Map of two signals: the 3D map, from above - the track drawn, nothing else asked for."""
     open_files(pg, "geo.csv")
     sig(pg, "Lat").click(); sig(pg, "Lon").click()
     pg.locator(".plot .mode-btn").first.click(); pg.locator(".menu.ctx button", has_text="Map").first.click()
-    pg.wait_for_selector(".plot .geo canvas")
+    map_drawn(pg, "Lat")
     assert S(pg, "s.ws.tabs[0].plots[0].xSignal.endsWith('/Lon')")          # Lon chosen as the X (longitude) signal
-    assert chips(pg) == ["Lat"]
-    # pixels were drawn (land outline / track), not an empty canvas
-    pg.wait_for_function("""(() => { const c = document.querySelector('.plot .geo canvas');
-        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n > 1000 })()""")
+    assert chips(pg) == ["Lat"] and S(pg, "(s.ws.tabs[0].plots[0].objects ?? []).length") == 0      # the plot keeps its two signals
+    pg.wait_for_selector(".map-scale", timeout=60000)
     pg.keyboard.press("c")                                               # cursor marker needs cursor values
     pg.wait_for_function("Object.keys(window.__sv.state().cvals).length >= 2")
 
@@ -2094,7 +2082,7 @@ def test_map_lon_and_lat_are_both_selectable(pg):
     open_files(pg, "geo.csv")
     sig(pg, "Lat").click(); sig(pg, "Lon").click()
     pg.locator(".plot .mode-btn").first.click(); pg.locator(".menu.ctx button", has_text="Map").first.click()
-    pg.wait_for_selector(".plot .geo canvas")
+    pg.wait_for_selector(".plot .globe3d", timeout=60000)
     # swap them with the two pickers: longitude <- Lat, latitude <- Lon
     pg.locator(".plot .xpick [aria-label='Lon']").first.click()
     pg.get_by_role("option", name="Lat").first.click()
@@ -2174,7 +2162,7 @@ def test_live_follows_growing_text_column(pg):
     open_files(pg, "live_states.csv")
     sig(pg, "Mode").click()
     assert S(pg, "s.ws.tabs[0].plots[0].signals[0].state") is True          # a text signal starts as a lane
-    pg.click(".live-btn")
+    file_menu(pg, "Live: follow")                                             # H: started in File ▾, stopped on the row
     pg.wait_for_function("window.__sv.state().streaming === true")
     with open(src, "a") as fh:
         fh.write("2,ARMED\n3,FLYING\n")

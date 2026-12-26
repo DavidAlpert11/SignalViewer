@@ -2,7 +2,7 @@
 other findings of the audit (autoreport2)."""
 from app.reportparts_base import Part
 from app.reportparts_chain import _table
-from app.reportparts_health import sentence, _count
+from app.reportparts_health import sentence
 from app.report_words import WORDS
 
 
@@ -16,8 +16,6 @@ def test_a_count_of_one_reads_in_the_singular_in_both_languages():
     assert sentence(f, "en") == "1 error in the log – first: x"
     f = {"code": "gpsFix", "level": "error", "vals": {"n": 1}}
     assert sentence(f, "en") == "GPS 3D fix lost once"
-    assert _count(WORDS["en"], "healthProblems", 1) == "1 problem" and _count(WORDS["en"], "healthWarnings", 5) == "5 warnings"
-    assert _count(WORDS["he"], "healthProblems", 1) == "בעיה אחת"
 
 
 def _verdict(lang, bad, lim, dbt):
@@ -84,11 +82,12 @@ def test_the_command_line_report_has_no_editing_hints(many, tmp_path):
     assert "more signals are not plotted here" in page          # the sentence stays, only its hint goes
 
 
-def test_only_the_preview_request_keeps_the_hints(many):
+def test_an_authors_hint_is_in_no_page_the_preview_neither(many):
+    """The preview shows the page that will be sent: a manager read "choose another with | ref NAME" in it."""
     from app.reportdoc import build_doc_html
     st, rids = many
     req = {"text": "# R\n\n⟦0⟧", "lang": "en", "items": [{"kind": "part", "part": "overview", "arg": "", "opts": ["top 10", "plots 2"], "runs": rids[:1]}]}
-    assert "| top N" in build_doc_html(st, {**req, "preview": True})
+    assert "| top N" not in build_doc_html(st, {**req, "preview": True})
     assert "| top N" not in build_doc_html(st, req)
 
 

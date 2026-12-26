@@ -8,11 +8,36 @@ A browser that crashed is launched again for the next test, so one crash cannot 
     gl_browser  - software WebGL flags (the 3D view, the offline 3D page)
 Set SV_CHROMIUM=/path/to/chrome to use an existing browser binary.
 """
+import json
 import os
+import re
 
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
+
+
+def plain(s) -> str:
+    """Text read off the screen without the bidi isolates it is drawn with (frontend/src/i18n/drawn.ts): what a comparison is made with."""
+    return re.sub("[\u2066-\u2069]", "", s or "")
+
+
+def said(text: str):
+    """`text` for `has_text=` / `get_by_text`: found whatever isolates it is drawn with."""
+    return re.compile("[\u2066-\u2069]*".join(r"\s+" if c == " " else re.escape(c) for c in text))
+
+
+def empty_start(home) -> None:
+    """WA-5: a file opens drawn since 2026-12-24; the tests build their own plots, so theirs opens on the empty one
+    (test_open_drawn.py is about the drawn start). Call it on a test's home before its page loads."""
+    p = os.path.join(str(home), ".signalviewer", "ui_settings.json")
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    got = {}
+    if os.path.exists(p):
+        with open(p, encoding="utf-8") as f:
+            got = json.load(f)
+    with open(p, "w", encoding="utf-8") as f:
+        json.dump({"sv3.openView": "empty", **got}, f)
 
 PLAIN = ["--no-sandbox"]
 GL = ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]

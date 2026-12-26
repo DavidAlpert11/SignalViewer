@@ -6,7 +6,8 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, goto_folder, pg  # noqa: E402,F401
+from conftest import plain  # noqa: E402
+from test_features import S, env, goto_folder, pg, set_language  # noqa: E402,F401
 
 
 def _open_dialog(pg, folder):
@@ -116,7 +117,7 @@ def test_a_file_that_is_there_is_replaced_only_when_said(pg):
     save = pg.locator(".fs-dialog .dialog-foot .btn.primary")
     save.click()
     pg.wait_for_selector(".fs-replace")
-    assert "mine.svsession is there already" in pg.locator(".fs-replace").inner_text().replace("\u2066", "").replace("\u2069", "") and save.is_disabled()
+    assert "mine.svsession is there already" in plain(pg.locator(".fs-replace").inner_text()) and save.is_disabled()
     pg.fill(".savename input", "other.svsession")
     assert pg.locator(".fs-replace").count() == 0
     save.click()
@@ -133,3 +134,51 @@ def test_a_file_that_is_there_is_replaced_only_when_said(pg):
     pg.wait_for_function("document.querySelector('.savename input')?.value === 'study 2.svstudy.json'")
     pg.locator(".fs-dialog .dialog-foot .btn.primary").click()
     pg.wait_for_function("window.__picked?.endsWith('study 2.svstudy.json')")
+
+
+def test_a_name_with_direction_marks_of_its_own_is_that_file_and_not_the_one_without_them(pg):
+    """U+2068 is a legal character of a file's name: in Hebrew, where the app draws names with such marks, the file opens, is shown,
+    renamed and removed as itself, and the file whose name is the same but for the mark is not touched."""
+    work = os.path.join(pg.env["home"], "marked")
+    os.makedirs(work, exist_ok=True)
+    odd, bare, new = "log_\u2068a\u2069.csv", "log_a.csv", "new_\u2068a\u2069.csv"
+    for name, v in ((odd, 1), (bare, 2)):
+        with open(os.path.join(work, name), "w") as f:
+            f.write("Time,V\n0,%d\n1,%d\n" % (v, v))
+    set_language(pg, "he")
+    pg.keyboard.press("Control+o")
+    dlg = pg.locator(".fs-dialog")
+    dlg.wait_for()
+    goto_folder(pg, work)
+    names = lambda: [x.strip() for x in dlg.locator(".fs-item .fs-row bdi").all_text_contents() if x.strip().endswith(".csv")]                       # noqa: E731
+    row = lambda name: dlg.locator(".fs-item").filter(has=pg.get_by_text(name, exact=True))                                 # noqa: E731
+    row(bare).wait_for()
+    assert sorted(names()) == sorted([odd, bare])
+    row(odd).locator(".fs-row").click()
+    row(odd).hover()
+    row(odd).locator(".fs-rename").click()
+    box = dlg.locator(".fs-name-in")
+    box.wait_for()
+    assert box.input_value() == odd
+    box.fill(new)
+    box.press("Enter")
+    pg.wait_for_function("n => [...document.querySelectorAll('.fs-dialog .fs-row bdi')].some(x => x.textContent.trim() === n)", arg=new)
+    assert sorted(os.listdir(work)) == sorted([new, bare])
+    row(new).locator(".fs-row").dblclick()                                                                    # opened as itself
+    pg.wait_for_function("n => window.__sv.state().runs.some(r => r.name === n)", arg=new)
+    assert [r for r in S(pg, "s.runs.map(r => r.path || r.name)") if bare in r] == []
+    pg.locator(".run-head").first.click(button="right")                                                       # (an open file is not deleted: closed first)
+    pg.locator(".menu.ctx button").last.click()
+    pg.wait_for_function("window.__sv.state().runs.length === 0")
+    pg.keyboard.press("Control+o")
+    dlg.wait_for()
+    goto_folder(pg, work)
+    row(bare).wait_for()
+    row(new).locator(".fs-row").click()
+    dlg.locator(".fs-item .fs-row.on").wait_for()
+    dlg.focus()
+    pg.keyboard.press("Delete")
+    dlg.locator(".fs-confirm-ok").click()
+    pg.wait_for_function("n => ![...document.querySelectorAll('.fs-dialog .fs-item .fs-row bdi')].some(x => x.textContent.trim() === n)", arg=new)
+    assert os.listdir(work) == [bare]
+    assert os.path.isfile(os.path.join(pg.env["home"], ".local", "share", "Trash", "files", new))

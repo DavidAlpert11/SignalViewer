@@ -4,13 +4,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { ReportScan } from "../api";
 import { useApp } from "../store";
-import { useT, type TKey } from "../i18n";
+import { ltr, useT, type TKey } from "../i18n";
 import { prompt } from "./Overlays";
 import { sweepForReport } from "../reportDoc";
 import { mapKinds } from "../mapProfile";
 import { PROFILE_KINDS, deleteMyPart, mapProfile, reportScan, deleteMyReport, myParts, myReports, onMyReports, saveMyPart, type MyPart, partCategories, readyReports, type Choice, type MyReport, type ReadyReport } from "../reportReady";
 
-export default function ReportParts({ block, ready, selected, own_ }: { block: (s: string) => void; ready: (s: string) => void;
+const chosen: { files: string; choice: Choice } = { files: "", choice: {} };
+const remember = (files: string, choice: Choice) => { Object.assign(chosen, { files, choice }); };
+
+export default function ReportParts({ block, ready, selected, own_ }: { block: (s: string) => void; ready: (s: string, id?: string) => void;
   /** the text selected in the editor now ("" when none) - what *Save as my part* keeps */
   selected: () => string;
   /** RP-1: the user's own things (the session's tabs and plots, a value) - between the ready reports and the parts */
@@ -21,8 +24,12 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
   const allConditions = useApp((s) => s.ws.conditions);
   const version = useApp((s) => s.runs.map((r) => r.id + ":" + (r.version ?? "")).join(","));
   const notes = useApp((s) => (s.ws.notes ?? []).length > 0);
+  const aboutKey = useApp((s) => JSON.stringify(s.ws.report?.doc?.about ?? null));          // the recordings the report is about: what is offered is theirs
   const [scan, setScan] = useState<ReportScan | null>(null);
-  const [choice, setChoice] = useState<Choice>({});
+  // a flight whose tick was taken off stays off: the library is made anew each time it is shown, its choices hold for the files that are open
+  const files = useApp((s) => s.runs.filter((r) => r.format !== "derived").map((r) => r.id).join(","));
+  const [choice, choose] = useState<Choice>(() => (chosen.files === files ? chosen.choice : {}));
+  const setChoice = (c: Choice) => { remember(files, c); choose(c); };
   const diffTop = useApp((s) => s.diffTop);
   const diffSmall = useApp((s) => s.diffSmall);
   const [mine, setMine] = useState<MyReport[]>(myReports);
@@ -36,7 +43,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
     let gone = false;
     reportScan().then((r) => { if (!gone) setScan(r); }).catch(() => { if (!gone) setScan(null); });
     return () => { gone = true; };
-  }, [version, streamsKey]);
+  }, [version, streamsKey, aboutKey]);
   // TM0: the ready reports and their texts come from the server (one builder with the command line)
   const [readyList, setReady] = useState<ReadyReport[]>([]);
   // TM4: the kinds the map's objects were set to choose the ready report's profile
@@ -78,7 +85,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
           not look untranslated */}
       {lang !== appLang && <p className="hint rd-lang-hint">{t("rpLangHint", { lang: lang === "he" ? "עברית" : "English" })}</p>}
       <div className="rd-lib-tab rd-ready">
-        {readyList.map((r) => item(r.label, r.text, r.hint, () => ready(r.text)))}
+        {readyList.map((r) => item(r.label, r.text, r.hint, () => ready(r.text, r.id)))}
         {mine.map((m) => (
           <span key={m.name} className="rd-mine">
             {item("★ " + m.name, m.text, t("rpMineHint"), () => ready(m.text))}
@@ -124,7 +131,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
           {c.id === "compare" && scan.files.length >= 2 && (
             <label className="afield rd-choice"><span>{t("rpBaseline")}</span>
               <select value={choice.base ?? scan.base ?? scan.files[0].name} onChange={(e) => setChoice({ ...choice, base: e.target.value })}>
-                {scan.files.map((f) => <option key={f.id} value={f.name}>{f.name}{f.name === scan.base ? ` - ${t("rpGuessed")}` : ""}</option>)}
+                {scan.files.map((f) => <option key={f.id} value={f.name}>{ltr(f.name, lang)}{f.name === scan.base ? ` - ${t("rpGuessed")}` : ""}</option>)}
               </select></label>
           )}
           {c.id === "compare" && scan.files.length >= 2 && (

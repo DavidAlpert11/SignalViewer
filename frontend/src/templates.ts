@@ -1,12 +1,14 @@
 import { setpointPairs } from "./desired";
+import { acrossFiles, bringInputs, captureInputs, plainChange, sameChange, slotTime } from "./templateInputs";
 import { preloadMap } from "./mapPreload";
-import { api, type RunInfo, type Template, type TplMade, type TplObject, type TplObjectRole, type TplPlot, type TplSlot, type TplTab } from "./api";
+import { api, type RunInfo, type Template, type SignalTransform, type TplMade, type TplObject, type TplObjectRole, type TplPlot, type TplRefs, type TplSlot, type TplTab } from "./api";
 import { findDerived } from "./peers";
+import { docOf } from "./reportDoc";
 import { activeTab, colorAllocator, colorLines, coveredCells, fileLabel, fileMark, keepsColour, newPlotSignal, TRACE_COLORS, uid, useApp, type Condition, type GlanceItem, type MapObject, type MoreTabs, type ObjectKind, type Plot, type PlotSignal, type Tab } from "./store";
 import { translate } from "./i18n";
 import { detectObjects, type Candidate } from "./objectDetect";
 import { addedSummary } from "./objectAdd";
-import { trackOfClass } from "./mapObjects";
+import { isMapPlot, trackOfClass } from "./mapObjects";
 import { mergeProfile, profileOf } from "./store/actions/profile";   // D14
 import { usedAssets } from "./reportPaste";
 import { applyTemplateDecodings, decodingOf } from "./messages";
@@ -23,11 +25,27 @@ const OBJ_ROLES: TplObjectRole[] = ["lat", "lon", "alt", "yaw", "pitch", "roll",
    collection, which opens all their tabs (slots with the same id are the same file). */
 
 /** FI 3: a plot's settings a template keeps as they are (a histogram's bins, the contours' bands, a spectrogram's top,
- *  the axes' limits, the legend's place) - only those set, so an older template and its plots stay as they were. */
-const OWN = ["histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "rowSpan", "colSpan"] as const;   // LY4: spans
+ *  the axes' limits, the legend's place; what a map's Tools draw on it) - only those set, so an older template and its plots stay as they were. */
+const OWN = ["byRecording", "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "rowSpan", "colSpan",   // LY4: spans
+  "relief", "curtain", "attitudeTrack", "partsStill", "relLines", "relHidden", "relFolded", "errorSurface", "showProfile", "showReadout", "showEvents", "display", "mapUp", "xyzEqual", "xyzFlipZ", "ownBand"] as const;
 type Own = Pick<Plot, (typeof OWN)[number]>;
 function ownSettings(p: Partial<Record<(typeof OWN)[number], unknown>>): Own {
   return Object.fromEntries(OWN.filter((k) => p[k] !== undefined && p[k] !== null).map((k) => [k, p[k]])) as Own;
+}
+
+/** An object of a map in its template is known by its key in the plot ("o1", "o2"...): ids are of the session, two names may be one. */
+const keyIn = (p: Plot, id?: string | null): string | undefined => { const k = (p.objects ?? []).findIndex((o) => o.id === id); return k < 0 ? undefined : `o${k + 1}`; };
+function linksOf(p: Plot, o: MapObject): Pick<TplObject, "key" | "aimFrom" | "attitudeFrom"> {
+  const aimFrom = keyIn(p, o.aimFrom), attitudeFrom = o.attitudeSource && typeof o.attitudeSource === "object" ? keyIn(p, o.attitudeSource.object) : undefined;
+  return { key: keyIn(p, o.id), ...(aimFrom ? { aimFrom } : {}), ...(attitudeFrom ? { attitudeFrom } : {}) };
+}
+/** What the map compares and follows, by those keys. */
+function refsOf(p: Plot): { refs?: TplRefs } {
+  const primary = keyIn(p, p.primaryObject), follow = keyIn(p, p.followObject);
+  const related = (p.relatedObjects ?? []).map((id) => keyIn(p, id)).filter((k): k is string => !!k);
+  const refs: TplRefs = { ...(primary ? { primary } : {}), ...(related.length ? { related } : {}), ...(follow ? { follow } : {}),
+    ...(p.objects?.length && p.camera ? { camera: p.camera } : {}), ...(p.relPlace ? { place: p.relPlace } : {}) };
+  return Object.keys(refs).length ? { refs } : {};
 }
 
 export const ALL = "*all";                  // slot binding: every open file that has the signal
@@ -104,8 +122,8 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
     if (depth < 20) recipeOf(sig)?.sources!.forEach((x) => note(x, depth + 1));
   };
   tabs.forEach((t) => t.plots.forEach((p) => {
-    p.signals.forEach((s) => note(s.sig)); if (p.xSignal && runOf(p.xSignal) !== "derived") note(p.xSignal);
-    (p.objects ?? []).forEach((o) => OBJ_ROLES.forEach((k) => { if (o[k]) note(o[k]!); }));
+    p.signals.forEach((s) => note(s.sig)); if (p.xSignal) note(p.xSignal);
+    (p.objects ?? []).forEach((o) => [...OBJ_ROLES.map((k) => o[k]), ...(o.vel ?? []), o.vecN, o.vecE, o.trackColor && o.trackColor !== "object" ? o.colorSig : null].forEach((s) => { if (s) note(s); }));
   }));
   tabs.forEach((t) => (t.sharedStates ?? []).forEach(note));
   const slotOf = new Map<string, string>();
@@ -116,12 +134,12 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
     // named after its file, and remembers it: opening the template later finds the same file by name
     const file = run ? baseName(run.path) : undefined;
     return { id, name: file ?? fileLabel(st.runs, rid), formats: run ? [run.format] : undefined,
-      ...(file ? { file } : {}), ...(run && !run.copy ? { path: run.path } : {}) };
+      ...(file ? { file } : {}), ...(run && !run.copy ? { path: run.path } : {}), ...slotTime(run) };
   });
   if (!slots.length) slots.push({ id: "main", name: "@tplSlotFile" });
   const keep = (sig: string) => { if (runOf(sig) === "derived") { skipped++; return false; } return true; };
   // US-1: the made signals on the plots as recipes, an input before the signal made from it
-  const made: TplMade[] = [];
+  const made: TplMade[] = [], read = new Set<string>();       // read: the files' signals the recipes are made from
   const recipe = (id: string, depth = 0): string | null => {
     const d = recipeOf(id);
     if (!d || depth > 20) return null;
@@ -129,9 +147,10 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
     const sources: TplMade["sources"] = [];
     for (const x of d.sources!) {
       if (runOf(x) === "derived") { const n = recipe(x, depth + 1); if (!n) return null; sources.push({ name: n, made: true }); }
-      else sources.push({ name: nameOf(x), slot: slotOf.get(runOf(x)) });
+      else { sources.push({ name: nameOf(x), slot: slotOf.get(runOf(x)) }); read.add(x); }
     }
-    made.push({ name: d.name, op: d.op!, ...(d.params && Object.keys(d.params).length ? { params: d.params } : {}), ...(d.unit ? { unit: d.unit } : {}), sources });
+    made.push({ name: d.name, op: d.op!, ...(d.params && Object.keys(d.params).length ? { params: d.params } : {}), ...(d.unit ? { unit: d.unit } : {}),
+      ...((tf) => (tf ? { transform: tf } : {}))(plainChange((d as { transform?: SignalTransform }).transform)), sources });
     return d.name;
   };
   const madeLines = (p: Plot): NonNullable<TplPlot["made"]> => p.signals.flatMap((s, at) => {
@@ -139,15 +158,21 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
     const name = recipe(s.sig);
     if (!name) { skipped++; return []; }
     return [{ name, at, color: s.color, width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
-      ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) }];
+      ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}), ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}) }];
   });
   const tplTabs: TplTab[] = tabs.map((tab, k) => ({
     name: suggestTabName(tab, st.ws.tabs.indexOf(tab) >= 0 ? st.ws.tabs.indexOf(tab) : k, st.lang), rows: tab.rows, cols: tab.cols, rowSizes: tab.rowSizes, colSizes: tab.colSizes,
-    linkX: tab.linkX, linkY: tab.linkY,
+    linkX: tab.linkX, linkY: tab.linkY, ...(tab.runLine ? { runLine: tab.runLine } : {}),
     ...(tab.sharedStates?.length ? { lanes: tab.sharedStates.filter(keep).map((id) => ({ name: nameOf(id), slot: slotOf.get(runOf(id)) })) } : {}),
     plots: tab.plots.map((p, k): TplPlot => (coveredCells(tab).has(k) ? { title: "", signals: [], cover: true } : {   // LY4: a cell under a span
-      title: p.title, mode: p.mode, xSignal: p.xSignal && keep(p.xSignal) ? nameOf(p.xSignal) : null,
-      ...(p.xSignal ? { xSlot: slotOf.get(runOf(p.xSignal)) } : {}), xyAlign: p.xyAlign, fftWindow: p.fftWindow, fftMethod: p.fftMethod,
+      ...(!p.signals.length && !p.objects?.length && !p.xSignal ? { empty: true } : {}),
+      title: p.title, mode: p.mode, ...((x): Pick<TplPlot, "xSignal" | "xSlot" | "xMade"> => {
+        if (!x) return { xSignal: null };
+        if (runOf(x) !== "derived") return { xSignal: nameOf(x), xSlot: slotOf.get(runOf(x)) };
+        const n = recipe(x);                               // (X of an X-Y plot may be a made signal too)
+        if (!n) skipped++;
+        return { xSignal: null, ...(n ? { xMade: n } : {}) };
+      })(p.xSignal), xyAlign: p.xyAlign, fftWindow: p.fftWindow, fftMethod: p.fftMethod,
       fftLog: p.fftLog, fftFilters: p.fftFilters, specN: p.specN, caption: p.caption, ylim: p.ylim ?? null,
       // MT1 / N5: the map's trail; N11: the attitude view's camera
       ...(p.tail !== undefined && p.tail !== null ? { tail: p.tail } : {}), ...(p.tailGhost ? { tailGhost: true } : {}),
@@ -159,13 +184,18 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
       ...((ml) => (ml.length ? { made: ml } : {}))(madeLines(p)),
       signals: p.signals.filter((s) => runOf(s.sig) !== "derived").map((s) => ({ name: nameOf(s.sig), slot: slotOf.get(runOf(s.sig)), color: s.color,
         width: s.width, scale: s.scale, offset: s.offset, state: s.state, tOffset: s.tOffset, label: s.label,
-        ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
+        ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}), ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}) })),
+      ...refsOf(p),
       ...(p.objects?.length ? { objects: p.objects.map((o): TplObject => ({
         name: o.name, kind: o.kind, color: o.color, angleUnit: o.angleUnit, altRef: o.altRef, trail: o.trail, size: o.size,
-        ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}),
+        ...(o.cls ? { cls: o.cls } : {}), ...(o.track ? { track: o.track } : {}), ...(o.aim ? { aim: o.aim } : {}), ...(o.kindSet ? { kindSet: true } : {}),
         ...((o.trackColor === "state" || o.trackColor === "value") && o.colorSig && keep(o.colorSig)
           ? { trackColor: o.trackColor, colorSig: { name: nameOf(o.colorSig), slot: slotOf.get(runOf(o.colorSig)) } } : {}),
-        // a borrowed attitude names an object of this session: the template keeps "from motion" instead
+        ...(o.hidden ? { hidden: true } : {}), ...(o.model ? { model: o.model } : {}),
+        ...(o.vel?.[0] && o.vel[1] && keep(o.vel[0]) && keep(o.vel[1]) ? { vel: o.vel.map((s) => (s && runOf(s) !== "derived" ? { name: nameOf(s), slot: slotOf.get(runOf(s)) } : null)) } : {}),
+        ...(o.vecN && o.vecE && keep(o.vecN) && keep(o.vecE) ? { vecN: { name: nameOf(o.vecN), slot: slotOf.get(runOf(o.vecN)) }, vecE: { name: nameOf(o.vecE), slot: slotOf.get(runOf(o.vecE)) } } : {}),
+        ...linksOf(p, o),
+        // a borrowed attitude: whose, by its key (an app before 1.63 reads "from motion")
         ...(o.attitudeSource && o.attitudeSource !== "own" ? { attitudeSource: "motion" as const, ...(o.minSpeed !== undefined ? { minSpeed: o.minSpeed } : {}) } : {}),
         roles: Object.fromEntries(OBJ_ROLES.filter((k) => o[k] && keep(o[k]!)).map((k) => [k, { name: nameOf(o[k]!), slot: slotOf.get(runOf(o[k]!)) }])),
       })) } : {}),
@@ -184,9 +214,12 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
   // REV B1: the groups of signals, each signal by its name on its file's slot (signals of other files left out)
   const groups = (st.ws.sigGroups ?? []).map((g) => ({ name: g.name, signals: g.sigs.filter((s) => slotOf.has(runOf(s)))
     .map((s) => ({ name: nameOf(s), slot: slotOf.get(runOf(s)) })) })).filter((g) => g.signals.length);
+  // NC2-A: what those made signals and the converted lines rest on
+  const drawn = tabs.flatMap((t) => [...(t.sharedStates ?? []), ...t.plots.flatMap((p) => [...p.signals.map((s) => s.sig), ...(p.xSignal ? [p.xSignal] : [])])]).filter((x) => runOf(x) !== "derived");
+  const inputs = captureInputs(read, drawn, slotOf, st.runs);
   // D14: the run-at-a-glance numbers and the pinned searches - a template is a profile
   return { template: { version: 2, id: "", name, slots, tabs: tplTabs, ...(conds.length ? { conditions: conds } : {}), ...(places.length ? { places } : {}),
-    ...(groups.length ? { groups } : {}), ...(made.length ? { made } : {}),
+    ...(groups.length ? { groups } : {}), ...(made.length ? { made } : {}), ...(made.length || inputs.length ? { inputs } : {}),
     ...(decodings.length ? { decodings } : {}), ...profileOf(st.ws), ...(st.ws.report?.doc?.text.trim() ? { report: { v: 1 as const, text: st.ws.report.doc.text,
       ...(Object.keys(usedAssets(st.ws.report.doc.text, st.ws.report.assets)).length ? { assets: usedAssets(st.ws.report.doc.text, st.ws.report.assets) } : {}),
       ...(st.ws.report.brand ? { brand: st.ws.report.brand } : {}) } } : {}) }, skipped, slotRuns };
@@ -311,8 +344,7 @@ function objectTabs(files: { run: RunInfo; slot: string }[], lang: "en" | "he", 
       roles: Object.fromEntries(OBJ_ROLES.filter((k) => c.picks[k]).map((k) => [k, { name: bare(c.picks[k]!.id), slot }])) }));
   }
   if (!objs.length) return [];
-  // one map: its cameras (From above … Cockpit) cover both views; the plot's kind menu turns it into the 3D globe
-  const map: TplPlot = { title: translate(lang, "modeGeo"), mode: "geo", signals: [], objects: objs };
+  const map: TplPlot = { title: translate(lang, "modeGeo"), mode: "3d", signals: [], objects: objs };
   // UR2: one file - the map beside a time plot of the (first) object's altitude and speed, the time axes linked so
   // Play and the cursor move both; several files keep the map alone (their objects already share it)
   const first = many ? undefined : firstCand;
@@ -413,6 +445,8 @@ function compareTabs(runs: RunInfo[], slot: string, lang: "en" | "he"): TplTab[]
 interface ApplyResult { tabs: number; plots: number; dropped: string[]; missing: string[]; conditions: number;
   /** US-1: the template's made signals that could not be made again on these files (an input is not there) */
   madeLeft?: string[];
+  /** NC2-A: what was done to the files' signals so the made ones read them as they were, and what could not be (templateInputs.ts) */
+  brought?: { changed: string[]; shifted: string[]; refused: [string, string][]; notLinedUp: string[]; mixed: string[]; unknown: string[] };
   /** N5: the objects the objects generator added (for the toast's list and its *Why?*) */
   objects?: Candidate[] }
 
@@ -474,7 +508,9 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
       : [{ bind: { ...bind, ...slotsTo(ALL) }, files: on.recordings, suffix: "" }];
   const found: Candidate[] = [];
   // US-1: the made signals of the template (and of the templates it includes), made again for each pass's files
-  const recipes = [t, ...(t.includes ?? []).map((id) => all.find((x) => x.id === id))].flatMap((x) => x?.made ?? []);
+  const sources = [t, ...(t.includes ?? []).map((id) => all.find((x) => x.id === id))].filter((x): x is Template => !!x);
+  const recipes = sources.flatMap((x) => x.made ?? []);
+  const brought = { changed: new Set<string>(), shifted: new Set<string>(), refused: new Map<string, string>(), notLinedUp: new Set<string>(), mixed: new Set<string>(), unknown: new Set<string>() };
   const madeLeft = new Set<string>();
   const done: { pass: Pass; rbind: Record<string, string>; r: Awaited<ReturnType<typeof api.resolveTemplate>> }[] = [];
   for (const pass of passes) {
@@ -503,16 +539,26 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
         : compareTabs(st.runs, slot, L)));
     }
     // UR18: a map among the tabs - its code is fetched now, while the server resolves the names, not once it is drawn
-    if (extraTabs.some((x) => x.plots.some((p) => p.mode === "geo")) || e.tabs.some((x) => x.plots.some((p) => p.mode === "geo"))) preloadMap();
-    const mk = opts.rest ? { ids: {}, left: [] } : await makeAgain(recipes, rbind, pass.files, e.slots[0]?.id ?? "main");
+    if ([...extraTabs, ...e.tabs].some((x) => x.plots.some(isMapPlot))) preloadMap();
+    // NC2-A: first their inputs as they were (a unit conversion, a lining up) - or the reason they are not
+    const one = (slot: string) => { const r = pass.files?.length === 1 ? pass.files[0] : rbind[slot]; return !r || r === ALL || (pass.files?.length ?? 0) > 1 ? null : r; };
+    const got = await bringInputs(sources, e.slots, one);
+    got.changed.forEach((x) => brought.changed.add(x)); got.shifted.forEach((x) => brought.shifted.add(x));
+    const mk = await makeAgain(recipes, rbind, pass.files, e.slots[0]?.id ?? "main", got.blocked);
     mk.left.forEach((n) => madeLeft.add(n));
+    mk.refused.forEach((why, n) => brought.refused.set(n, why));
+    if (got.notLinedUp.length) { const mixed = acrossFiles(recipes, e.slots[0]?.id ?? "main").filter((n) => n in mk.ids);
+      if (mixed.length) { got.notLinedUp.forEach((x) => brought.notLinedUp.add(x)); mixed.forEach((x) => brought.mixed.add(x)); } }
+    if (got.unknown) Object.keys(mk.ids).forEach((n) => brought.unknown.add(n));
     done.push({ pass, rbind, r: await api.resolveTemplate(t, all, rbind, chosen ?? null, extraTabs, mk.ids) });
   }
   const res: ApplyResult = { tabs: 0, plots: 0, dropped: Array.from(new Set(done.flatMap((d) => d.r.dropped))),
     missing: Array.from(new Set(done.flatMap((d) => d.r.missing))), conditions: 0, ...(found.length ? { objects: found } : {}),
-    ...(madeLeft.size ? { madeLeft: [...madeLeft] } : {}) };
+    ...(madeLeft.size ? { madeLeft: [...madeLeft] } : {}), brought: { changed: [...brought.changed], shifted: [...brought.shifted], refused: [...brought.refused],
+      notLinedUp: [...brought.notLinedUp], mixed: [...brought.mixed], unknown: [...brought.unknown] } };
   let firstNew: string | null = null;
   st.commit((ws) => {
+    const made: Plot[] = [];
     const objColor = colorAllocator(ws);   // map objects are outside the lines' colour rule (contracts §2)
     // the workspace is just the empty starting tab: the template's tabs replace it
     const emptyStart = ws.tabs.length === 1 && ws.tabs[0].plots.every((p) => !p.signals.length && !p.objects?.length);
@@ -528,6 +574,8 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
           const objs = (rp.objects ?? []).filter((o) => keep(o.lat));
           if (!sigs.length && !objs.length && (rp.signals.length || rp.objects?.length)) return null;
           const xSignal = rp.xSignal ? (keep(rp.xSignal) ? rp.xSignal : nameIn(rp.xSignal) ?? rp.xSignal) : null;
+          const idOf = new Map(objs.map((o) => [o.key ?? "", uid("o")])), known = (k?: string) => (k ? idOf.get(k) : undefined);
+          const rf = rp.refs, related = (rf?.related ?? []).map(known).filter((x): x is string => !!x);
           const plot: Plot = {
             // a built-in template's plot titles in the app's language ("Map" -> מפה); a user's own stay as typed
             id: uid("p"), title: t.builtin ? tx(rp.title) : rp.title, mode: (rp.mode as Plot["mode"]) ?? "time", xyAlign: rp.xyAlign as Plot["xyAlign"],
@@ -535,14 +583,17 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
             caption: rp.caption, ylim: rp.ylim ?? null, ...(xSignal ? { xSignal } : {}),
             ...(rp.tail !== undefined ? { tail: rp.tail } : {}), ...(rp.tailGhost ? { tailGhost: true } : {}),
             ...(rp.attAz !== undefined ? { attAz: rp.attAz } : {}), ...(rp.attEl !== undefined ? { attEl: rp.attEl } : {}), ...(rp.attRelative ? { attRelative: true } : {}),
+            ...(known(rf?.primary) ? { primaryObject: known(rf?.primary) } : {}), ...(related.length ? { relatedObjects: related } : {}),
+            ...(known(rf?.follow) ? { followObject: known(rf?.follow) } : {}), ...(rf?.camera ? { camera: rf.camera as Plot["camera"] } : {}), ...(rf?.place ? { relPlace: rf.place } : {}),
             ...ownSettings(rp), ...(rp.fftOrders ? { fftOrders: rp.fftOrders } : {}),
             // MR1 / MR2: a colour the template gives is kept when no automatic palette gives it (one chosen by hand when it
             // was saved - a template saves every line's colour); the others come from the one colour rule below
             signals: sigs.map((s) => ({ sig: s.sig, color: s.color ?? newPlotSignal(s.sig, ws).color, width: s.width ?? 1.5, scale: s.scale ?? 1,
               offset: s.offset ?? 0, state: s.state ?? undefined, tOffset: s.tOffset ?? undefined, label: s.label ?? undefined,
               colorSet: !!s.color && keepsColour({ sig: s.sig, color: s.color } as PlotSignal, st.runs),
-              ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}) })),
-            ...(objs.length ? { objects: objs.map((o): MapObject => ({ ...o, id: uid("o"), kind: (o.kind as ObjectKind) ?? "aircraft",
+              ...(s.limits ? { limits: s.limits } : {}), ...(s.axis === "right" ? { axis: "right" as const } : {}), ...(s.lineStyle ? { lineStyle: s.lineStyle } : {}) })),
+            ...(objs.length ? { objects: objs.map(({ key, aimFrom, attitudeFrom, ...o }): MapObject => ({ ...o, id: known(key) ?? uid("o"),
+              ...(known(aimFrom) ? { aimFrom: known(aimFrom) } : {}), ...(known(attitudeFrom) ? { attitudeSource: { object: known(attitudeFrom)! } } : {}), kind: (o.kind as ObjectKind) ?? "aircraft",
               color: o.color ?? objColor(), angleUnit: o.angleUnit as MapObject["angleUnit"], altRef: o.altRef as MapObject["altRef"] })) } : {}),
           };
           // the one colour rule (contracts §2): one recording - by name; two or more - by recording, a style per name
@@ -552,10 +603,11 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
         if (!plots.length) continue;
         const lanes = (rt.sharedStates ?? []).filter(keep);
         const tab: Tab = { id: uid("t"), name: (t.builtin ? tx(rt.name, st.lang) : rt.name /* T51 */) + pass.suffix, rows: rt.rows, cols: rt.cols, rowSizes: rt.rowSizes ?? undefined,
-          colSizes: rt.colSizes ?? undefined, plots, active: 0, linkX: rt.linkX ?? true, linkY: rt.linkY ?? undefined,
+          colSizes: rt.colSizes ?? undefined, plots, active: 0, linkX: rt.linkX ?? true, linkY: rt.linkY ?? undefined, ...(rt.runLine ? { runLine: rt.runLine } : {}),
           ...(lanes.length ? { sharedStates: lanes } : {}) };
         if (plots.length < rt.plots.length && tab.rows * tab.cols > plots.length && tab.cols === 1) tab.rows = plots.length;
         ws.tabs.push(tab);
+        made.push(...plots);
         firstNew ??= tab.id;
         res.tabs++; res.plots += plots.length;
       }
@@ -571,7 +623,7 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     // RE2: the template's written report - never over a report already written in this session
     const rep = withIncluded.find((x) => x.report?.text)?.report;
     if (rep && !opts.rest && !ws.report?.doc) {
-      ws.report = { title: "", intro: "", summary: "", lang: st.lang, theme: "light", scope: "tab", ...(ws.report ?? {}), doc: { v: 1, text: rep.text },
+      ws.report = { title: "", intro: "", summary: "", lang: st.lang, theme: "light", scope: "tab", ...(ws.report ?? {}), doc: docOf(ws, rep.text),
         ...(rep.assets ? { assets: { ...(ws.report?.assets ?? {}), ...rep.assets } } : {}), ...(rep.brand ? { brand: rep.brand } : {}) };
     }
     // REV B1: its groups of signals on the files bound (a signal the file does not have is left out; same name: joined)
@@ -593,6 +645,9 @@ export async function applyTemplate(t: Template, all: Template[], bind: Record<s
     const have = new Set((ws.places ?? []).map(key));
     const addP = (t.places ?? []).filter((p) => !have.has(key(p))).map((p) => ({ ...p, id: uid("pl") }));
     if (addP.length) ws.places = [...(ws.places ?? []), ...addP];
+    // a map compared with a place: the place as it is called here; one of "My places" keeps its id
+    const placeOf = new Map((t.places ?? []).map((p) => [p.id, ws.places?.find((x) => key(x) === key(p))?.id]));
+    for (const p of made) if (p.relPlace && placeOf.get(p.relPlace)) p.relPlace = placeOf.get(p.relPlace);
     // U1: one "+N more" per template - opening it again replaces what was left the time before
     const more = (ws.moreTabs ?? []).filter((m) => m.tpl !== t.id);
     if (rest.length) more.push({ tpl: t.id, name: t.name, ...(t.builtin ? { builtin: true } : {}), bind: { ...bind }, tabs: rest, ...(on ? { on: { ...on } } : {}) });
@@ -641,11 +696,15 @@ export async function openMoreTabs(m: MoreTabs, names: string[]): Promise<ApplyR
  *  its slot (or the signal just made from another recipe); one that is there already (the same operation on the same
  *  inputs) is used as it is. `ids`: recipe name -> signal id; `left`: the recipes an input of which is not there - also
  *  every recipe when a slot takes "every file that fits" (which file's input would it be?). */
-async function makeAgain(recipes: TplMade[], bind: Record<string, string>, files: string[] | null, first: string): Promise<{ ids: Record<string, string>; left: string[] }> {
-  const ids: Record<string, string> = {}, left: string[] = [];
-  if (!recipes.length) return { ids, left };
+async function makeAgain(recipes: TplMade[], bind: Record<string, string>, files: string[] | null, first: string, blocked: Map<string, string>):
+  Promise<{ ids: Record<string, string>; left: string[]; refused: Map<string, string> }> {
+  const ids: Record<string, string> = {}, left: string[] = [], refused = new Map<string, string>();
+  if (!recipes.length) return { ids, left, refused };
   for (const m of recipes) {
-    if (m.name in ids || left.includes(m.name)) continue;
+    if (m.name in ids || left.includes(m.name) || refused.has(m.name)) continue;
+    // NC2-A: an input in another unit than then - not made, and why
+    const why = m.sources.map((x) => (x.made ? refused.get(x.name) : blocked.get(`${x.slot ?? first}/${x.name}`))).find(Boolean);
+    if (why) { refused.set(m.name, why); continue; }
     const src: string[] = [];
     for (const x of m.sources) {
       if (x.made) { if (ids[x.name]) src.push(ids[x.name]); else break; continue; }
@@ -657,17 +716,18 @@ async function makeAgain(recipes: TplMade[], bind: Record<string, string>, files
     if (src.length !== m.sources.length) { left.push(m.name); continue; }
     const runs = useApp.getState().runs;
     const have = findDerived(runs, m.op, m.params, src);
-    if (have) { ids[m.name] = have; continue; }
+    if (have && sameChange((runs.find((r) => r.format === "derived")?.signals.find((s) => s.id === have) as { transform?: SignalTransform } | undefined)?.transform, m.transform)) { ids[m.name] = have; continue; }
     try {
       // the same name when it is free; beside one made from another file's signals, the file's name says which
       const taken = runs.find((r) => r.format === "derived")?.signals.some((s) => s.name === m.name);
       const file = runs.find((r) => r.id === runOf(src.find((s) => runOf(s) !== "derived") ?? ""))?.name;
       const r = await api.createDerived(m.op, src, m.params ?? {}, taken && file ? `${m.name} (${file})` : m.name, m.unit);
-      useApp.setState({ runs: r.runs });
+      const now = m.transform ? await api.setTransformSpecs({ [r.id]: m.transform }) : r;      // (a change made on it after it was made)
+      useApp.setState({ runs: now.runs });
       ids[m.name] = r.id;
     } catch { left.push(m.name); }
   }
-  return { ids, left };
+  return { ids, left, refused };
 }
 
 /** "2 tabs", "1 plot" in the message after a template opened (plural or not). */
@@ -677,13 +737,27 @@ export function openedCounts(name: string, res: { tabs: number; plots: number },
 }
 
 /** The message after a template opened (or why nothing did); `undo` adds an Undo button. */
-export function announceOpened(t: Template, res: ApplyResult, undo = false) {
+export function announceOpened(t: Template, res: ApplyResult, undo = false, asked = true) {
   const st = useApp.getState();
   const L = st.lang;
-  if (!res.tabs) { st.toast({ kind: "error", text: translate(L, "tplNothing2", { names: res.missing.slice(0, 5).join(", ") }), ms: 12000 }); return; }
+  if (!res.tabs) {
+    // NC2-C: three files opened, nothing in common to compare: "Nothing to open: ... signals ()" over files that opened.
+    // A view nobody asked for that has nothing to show says nothing; one that was asked for says why
+    if (res.missing.length) st.toast({ kind: "error", text: translate(L, "tplNothing2", { names: res.missing.slice(0, 5).join(", ") }), ms: 12000 });
+    else if (asked) st.toast({ kind: "info", text: translate(L, "tplNothingShared"), ms: 9000 });
+    return;
+  }
   const few = (xs: string[]) => xs.slice(0, 4).join(", ") + (xs.length > 4 ? "…" : "");
-  st.toast({ kind: "info", ms: res.dropped.length || res.madeLeft?.length ? 12000 : undo ? 5000 : 2500, text: translate(L, "tplOpened", openedCounts(t.name, res, L))
+  const b = res.brought;
+  // NC2-A: numbers that may not be what they were are a message of their own, and it stays until it is closed
+  const wrong = b ? [...(b.refused.length ? [translate(L, "tplRefused", { list: few(b.refused.map(([n]) => n)), why: Array.from(new Set(b.refused.map(([, w]) => w))).slice(0, 3).join("; ") })] : []),
+    ...(b.mixed.length ? [translate(L, "tplNotLinedUp", { files: few(b.notLinedUp), list: few(b.mixed) })] : []),
+    ...(b.unknown.length ? [translate(L, "tplOldInputs", { list: few(b.unknown) })] : [])] : [];
+  if (wrong.length) st.toast({ kind: b!.refused.length || b!.mixed.length ? "error" : "info", key: "tpl-numbers", ms: 2 ** 31 - 1, text: wrong.join(" "),
+    ...(b!.mixed.length ? { action: { label: translate(L, "syncAlign"), run: () => useApp.setState({ syncFor: useApp.getState().runs.find((r) => r.name === b!.notLinedUp[0])?.id ?? null }) } } : {}) });
+  st.toast({ kind: "info", ms: res.dropped.length || res.madeLeft?.length || b?.changed.length || b?.shifted.length ? 12000 : undo ? 5000 : 2500, text: translate(L, "tplOpened", openedCounts(t.name, res, L))
     + (res.dropped.length ? " " + translate(L, "tplLeftOut", { list: few(res.dropped) }) : "")
+    + (b?.changed.length ? " " + translate(L, "tplBrought", { list: few(b.changed) }) : "") + (b?.shifted.length ? " " + translate(L, "tplShifted", { list: few(b.shifted) }) : "")
     // US-1: a made signal that could not be made again is named - it used to vanish from its plot without a word
     + (res.madeLeft?.length ? " " + translate(L, "tplMadeLeft", { list: few(res.madeLeft) }) : "")
     + (res.conditions ? " " + translate(L, "tplCondsAdded", { n: res.conditions }) : "")
@@ -691,7 +765,7 @@ export function announceOpened(t: Template, res: ApplyResult, undo = false) {
     ...(undo ? { action: { label: translate(L, "undo"), run: () => useApp.getState().undo() } } : {}),
     // N5: *Why?* opens the found list with every explanation open, on the new map
     ...(res.objects?.length ? { action2: { label: translate(L, "objWhy"), run: () => {
-      const p = activeTab(useApp.getState().ws).plots.find((x) => x.mode === "geo" && x.objects?.length);
+      const p = activeTab(useApp.getState().ws).plots.find((x) => isMapPlot(x) && x.objects?.length);
       if (p) useApp.setState({ objectDialog: { plotId: p.id, why: true } });
     } } } : {}) });
 }

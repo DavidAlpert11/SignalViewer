@@ -320,7 +320,8 @@ def main():
     must += [("app", "frontend", "dist", "cesium", "Workers"), ("app", "frontend", "dist", "cesium", "Assets", "approximateTerrainHeights.json")]
     must += [("app", "frontend", "dist", "models", f"{k}.glb") for k in ("aircraft", "uav", "drone", "missile", "ship", "vehicle")]
     must += [("app", "backend", "app", "basemap_data", f) for f in ("dem_world.npz", "dem_region.npz", "dem_israel.npz",
-                                                                    "vectors_world.json.gz", "vectors_israel.json.gz")]
+                                                                    "vectors_world.json.gz", "vectors_israel.json.gz",
+                                                                    "dem_fine.bin", "cover.webp", "cover_red.webp", "vectors_cover.json.gz")]
     must += [("app", "examples", f) for f in sorted(os.listdir(os.path.join(ROOT, "examples")))   # F10
              if f not in GENERATED]
     bad = [os.path.join(*m) for m in must if not os.path.exists(lp(os.path.join(pkg, *m)))]

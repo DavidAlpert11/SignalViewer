@@ -9,7 +9,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, flat_maps, open_files, pg  # noqa: E402,F401
+from test_features import S, env, open_files, pg  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -24,16 +24,15 @@ def more(pg, bar=".map-bar"):
 def mapped(pg):
     shutil.copy(os.path.join(ROOT, "examples", "three_objects.csv"), pg.env["data"])
     open_files(pg, "three_objects.csv")
-    flat_maps(pg)
     pg.locator(".obj-suggest-add").click()
-    pg.wait_for_selector(".plot-canvas.geo[data-view]")
+    pg.wait_for_selector(".globe3d-readout", timeout=90000)
     return pg
 
 
 def test_profile_of_the_primary_object(mapped):
     pg = mapped
     plot = "s.ws.tabs[0].plots.find((p) => (p.mode === 'geo' || p.mode === '3d'))"
-    pg.locator(".plot-canvas.geo").hover()
+    pg.locator(".globe3d").hover()
     more(pg); pg.locator(".map-bar .map-profile").click()
     assert S(pg, f"{plot}.showProfile") is True                          # saved with the plot (Undo too)
     pg.wait_for_selector(".hprof[data-points]")
@@ -41,7 +40,7 @@ def test_profile_of_the_primary_object(mapped):
     assert pg.locator(".hprof .hprof-alt").count() == 1 and pg.locator(".hprof .hprof-ground").count() == 1
     assert "km" in pg.locator(".hprof-head").inner_text() or " m" in pg.locator(".hprof-head").inner_text()
     # LM-1: a strip UNDER the map (the map gives it room), the heights on the vertical side, the distance below
-    strip, canvas = pg.locator(".hprof").bounding_box(), pg.locator(".plot-canvas.geo").bounding_box()
+    strip, canvas = pg.locator(".hprof").bounding_box(), pg.locator(".globe3d").bounding_box()
     assert abs(strip["y"] - (canvas["y"] + canvas["height"])) <= 1.5, (strip, canvas)
     body = pg.locator(".plot-body:has(.hprof)").bounding_box()
     assert strip["y"] + strip["height"] <= body["y"] + body["height"] + 1.5, (strip, body)

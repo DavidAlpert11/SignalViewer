@@ -1,10 +1,12 @@
 import { checkQuality } from "./quality";
+import { isClockTime } from "./moment";
 import { forgetAllRunState, forgetRuns } from "./runGone";
 import { DATA_EXTS } from "./values";
 import { hasSetting } from "./settings";
-import { isEmptyStart, offerStart } from "./smartStart";
-import { api, type FaultyMessage, type JobInfo, type LoadErrorInfo } from "./api";
-import { actions, colorLinesQuietly, undoHooks, useApp } from "./store";
+import { isEmptyStart, offerStart, openView } from "./smartStart";
+import { api, type FaultyMessage, type JobInfo, type LoadErrorInfo, type RunInfo, type SignalInfo } from "./api";
+import { actions, colorLinesQuietly, newTab, tabHasContent, undoHooks, useApp } from "./store";
+import { tabRun } from "./tabRun";
 import { clock, forgetNewer } from "./fileTimes";
 import { unsavedParts } from "./unsaved";
 import { knownBase } from "./mapBase";
@@ -165,14 +167,19 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     // F20: several files at once get a suggestion for several files (Compare), not for the first one
     // 26.U7: each file's data quality, checked in the background (a note when there is something to say)
     void checkQuality(res.opened.filter((o) => o?.id).map((o) => o.id as string));
+    void import("./quatDefs").then((m) => m.askQuaternions(res.opened.filter((o) => o?.id).map((o) => o.id as string)));
     opened = res.opened.filter((o) => o?.id).map((o) => o.id as string);
     // 1.40: a file a decoding template fits - said once, Decode in the toast (in the background)
     void offerDecodings(opened);
     // RG3: files that look like one recording (a simulation written one file per part) - offered, in the background
     if (opened.length) void offerGroups();
+    // NC2-D: loggers of one run that did not start together
+    if (opened.length) void import("./sync").then((m) => m.offerLineUp(opened));
     // IV4: with Link plots on, a file opened after the plots were built is offered their signals (Add / Always)
     if (!emptyStart && !opts.noStart) for (const id of opened) void offerNewFile(id);
-    if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView);   // in the background
+    // a file beside others brings its own answer: nothing of the one before stands for it (showRecording.ts)
+    if (!emptyStart && opened.length === 1 && !opts.noStart && !opts.autoView) void import("./showRecording").then((m) => m.bringAnswer(opened[0]));
+    if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView || openView() === "drawn", !opts.autoView && openView() === "drawn");   // in the background
     refreshRecent();
     for (const err of res.errors) {
       const name = err.path.split(/[\\/]/).pop() || err.path;
@@ -211,10 +218,13 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       // RB-1: rows of the wrong length are counted in droppedRows too, and said in their own words
       if (rep.badRows) parts.push(translate(lang, "badRows", { n: rep.badRows }));
       if ((rep.droppedRows ?? 0) - (rep.badRows ?? 0) > 0) parts.push(translate(lang, "droppedRows", { n: (rep.droppedRows ?? 0) - (rep.badRows ?? 0) }));
+      if (rep.lead?.length) parts.push(translate(lang, rep.lead.length === 1 ? "leadSkipped1" : "leadSkipped", { n: rep.lead.length, text: rep.lead[0].slice(0, 80) }));
       if (rep.sorted) parts.push(translate(lang, "sortedRows"));
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));
       if (rep.dateJoined) parts.push(translate(lang, rep.dateJoined.order === "dmy?" ? "dateJoinedGuess" : "dateJoined", { col: rep.dateJoined.column }));
+      // WA-1: only an order nothing told is worth a word; the others are read as they are written
+      if (rep.dateRead === "dmy?") parts.push(translate(lang, "dateReadGuess"));
       if (rep.skipped?.length) parts.push(translate(lang, "skippedCols", { n: rep.skipped.length }));
       if (parts.length) notes.set(parts.join(" · "), [...(notes.get(parts.join(" · ")) ?? []), o.name]);
       // MSG3: a link recording without its structure is bytes - the Messages panel describes them (the library there)
@@ -244,8 +254,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     // OR-S2b: a clock's time beside a file that starts at 0 - one shared timeline 55 years long; offered in one click
     const clockIds = res.opened.filter((o) => o?.id && o.report?.clockStart).map((o) => o.id as string);
     if (clockIds.length) {
-      const { CLOCK_T0, startEachAtZero } = await import("./sync");
-      if (useApp.getState().runs.some((r) => r.format !== "derived" && r.start < CLOCK_T0)) useApp.getState().toast({
+      const { startEachAtZero } = await import("./sync");
+      if (useApp.getState().runs.some((r) => r.format !== "derived" && !isClockTime(r.start))) useApp.getState().toast({
         kind: "info", text: translate(lang, clockIds.length === 1 ? "clockBesideZeroOne" : "clockBesideZero", { n: clockIds.length }), ms: 20000,
         action: { label: translate(lang, "startEachAtZero"), run: () => { void startEachAtZero(clockIds); } },
       });
@@ -288,10 +298,44 @@ async function sinceLast(id: string, name: string, path: string, told: Set<strin
 }
 
 export async function removeRun(id: string) {
+  const made = madeFrom(useApp.getState().runs, id);
   await api.remove(id);
   actions.removeRunSignals(id);
+  // what was made of this file alone has nothing left to be made from: an empty "ins check" stood in the list of the next one
+  for (const s of made) { await api.deleteDerived(s.name).catch(() => null); }
   forgetRuns([id]);
   useApp.setState({ runs: await api.listRuns() });
+  if (made.length) dropLines(new Set(made.map((s) => s.id)));
+}
+
+/** The made signals whose every recorded source is in run `id` (through any number of steps). */
+export function madeFrom(runs: RunInfo[], id: string): SignalInfo[] {
+  const all = runs.find((r) => r.format === "derived")?.signals ?? [], by = new Map(all.map((s) => [s.id, s]));
+  const of = (s: SignalInfo, depth = 0): boolean => !!s.sources?.length && depth < 20 && s.sources.every((x) => (x.startsWith("derived/") ? !!by.get(x) && of(by.get(x)!, depth + 1) : x.startsWith(`${id}/`)));
+  return all.filter((s) => of(s));
+}
+
+/** Signals that are gone leave the plots; a tab the app itself made for a recording's check, empty now, goes with them. */
+function dropLines(gone: Set<string>) {
+  useApp.getState().commit((ws) => {
+    for (const p of ws.tabs.flatMap((x) => x.plots)) {
+      p.signals = p.signals.filter((s) => !gone.has(s.sig));
+      if (p.objects) p.objects = p.objects.filter((o) => !gone.has(o.lat));
+      if (p.xSignal && gone.has(p.xSignal)) p.xSignal = null;
+    }
+    return ws;
+  });
+}
+
+/** The tabs the app itself made for a recording that is closed (its check's, its first look): with nothing in them they go too. */
+function dropEmptyChecks(were: Set<string>) {
+  const st = useApp.getState(), stay = st.ws.tabs.filter((x) => !(were.has(x.id) && !tabHasContent(x)));
+  if (stay.length === st.ws.tabs.length) return;
+  st.commit((ws) => {
+    const left = ws.tabs.filter((x) => stay.some((y) => y.id === x.id)), at = ws.tabs.findIndex((x) => x.id === ws.activeTab);
+    if (!left.length) { const t = newTab(1); return { ...ws, tabs: [t], activeTab: t.id }; }
+    return { ...ws, tabs: left, activeTab: left.some((x) => x.id === ws.activeTab) ? ws.activeTab : (left[Math.min(at, left.length - 1)] ?? left[0]).id };
+  });
 }
 
 /** LY4 (audit): how many lines (and X axes) of run `id` the plots show, and in how many plots. */
@@ -320,7 +364,10 @@ export async function closeRun(id: string) {
   const run = st.runs.find((r) => r.id === id);
   const before: Workspace = structuredClone(st.ws);
   const { lines, plots } = linesOfRun(st.ws, id);
+  const made = madeFrom(st.runs, id).map((s) => ({ name: s.name, op: s.op!, sources: s.sources!, params: s.params }));
+  const checks = new Set(st.ws.tabs.filter((x) => x.check && tabRun(x, st.runs) === id).map((x) => x.id));
   await removeRun(id);
+  dropEmptyChecks(checks);
   if (!run) return;
   const L = useApp.getState().lang;
   const text = translate(L, lines ? "ly4Closed" : "ly4ClosedNone", { name: run.name, n: lines, m: plots });
@@ -335,6 +382,7 @@ export async function closeRun(id: string) {
     try {
       await api.patchRun(nid, { name: run.name, tag: run.tag, color: run.color, ...(run.timeOffset ? { timeOffset: run.timeOffset } : {}), byHand: false });
     } catch { /* the plots come back all the same */ }
+    if (made.length) await api.restoreDerived(JSON.parse(JSON.stringify(made).replaceAll(`"${id}/`, `"${nid}/`))).catch(() => null);
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
     useApp.getState().commit(() => retargetRun(before, id, nid));
   };
@@ -453,8 +501,9 @@ export function currentState() {
       ...(r.markHand?.length ? { markHand: r.markHand } : {}),
     })),
     ui: { theme: st.theme, lang: st.lang, uiScale: st.uiScale, linkRuns: st.linkRuns, linkEdits: st.linkEdits,
-      liveAutoStop: st.liveAutoStop, liveNewFiles: st.liveNewFiles, geoBase: st.geoBase, geoBorders: st.geoBorders,
-      playMode: st.playMode, playSpeed: st.playSpeed, windowSec: st.windowSec, timelineOpen: st.timelineOpen },
+      liveAutoStop: st.liveAutoStop, liveNewFiles: st.liveNewFiles, geoBase: st.geoBase, geoBorders: st.geoBorders, ...(st.geoPhoto ? {} : { geoPhoto: false }), ...(st.geoLandLines ? { geoLandLines: true } : {}),
+      playMode: st.playMode, playSpeed: st.playSpeed, windowSec: st.windowSec, timelineOpen: st.timelineOpen,
+      ...(st.findingMarksOn ? {} : { findingMarksOn: false }) },
     transforms: Object.fromEntries(st.runs.flatMap((r) => r.signals.filter((x) => x.transform).map((x) => [x.id, x.transform]))),
     journal: st.journal,                  // investigation step 6
     view: { ranges: st.ranges, cursor: st.cursor },   // zoom and cursors (optional: older sessions have none)
@@ -491,9 +540,13 @@ export async function applyState(state: any, opts: { announce?: boolean; resume?
     if (typeof state.ui?.playSpeed === "number" && state.ui.playSpeed > 0 && state.ui.playSpeed <= 1000) useApp.setState({ playSpeed: state.ui.playSpeed });
     if (typeof state.ui?.windowSec === "number" && state.ui.windowSec > 0) useApp.setState({ windowSec: state.ui.windowSec });
     if (typeof state.ui?.timelineOpen === "boolean") useApp.setState({ timelineOpen: state.ui.timelineOpen });
+    useApp.setState({ findingMarksOn: state.ui?.findingMarksOn !== false });
     if (state.ui && "liveAutoStop" in state.ui && (state.ui.liveAutoStop === null || typeof state.ui.liveAutoStop === "number") && !hasSetting("liveAutoStop")) useApp.setState({ liveAutoStop: state.ui.liveAutoStop });
     if (["ask", "auto", "ignore"].includes(state.ui?.liveNewFiles) && !hasSetting("liveNewFiles")) useApp.setState({ liveNewFiles: state.ui.liveNewFiles });
-    if (knownBase(state.ui?.geoBase)) useApp.setState({ geoBase: state.ui.geoBase });
+    // (a session from before the realistic ground, or with no choice in it, keeps the drawing it was made on)
+    useApp.setState({ geoBase: knownBase(state.ui?.geoBase) ? state.ui.geoBase : "auto" });
+    if (typeof state.ui?.geoLandLines === "boolean") useApp.setState({ geoLandLines: state.ui.geoLandLines });
+    if (typeof state.ui?.geoPhoto === "boolean") useApp.setState({ geoPhoto: state.ui.geoPhoto });
     if (typeof state.ui?.geoBorders === "boolean") useApp.setState({ geoBorders: state.ui.geoBorders });
     const res = state.runs?.length ? await api.restore(state.runs) : { restored: [], missing: [] };
     const keep = new Set<string>(res.restored.map((r) => r.id));

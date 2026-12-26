@@ -1,5 +1,6 @@
 /* Beside the picture: the good places (T3.5) - each its values, its goal and whether it stands on more than one value -, or the
    first few while there is no best to stand on; and the way to all of them. */
+import { joined } from "../../i18n/drawn";
 import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
 import { noStar } from "../../sweeps/coverage";
@@ -37,7 +38,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   const [all, setAll] = useState(false), cut = places && places.length > FIRST && !all ? places.length - FIRST : 0;
   const why = resultsTools(t, study).front.find((x) => x.id === "why");          // (how many do not meet the limits, and by which: asked right beside the best)
   const open = (i: number) => useSweeps.getState().setView({ pinned: i });
-  const cells = (i: number) => (wide ? <td><bdi>{inOrder(params.filter((p) => labelOf(p, p.values[i]) !== "–").map((p) => nameValue(p.name, labelOf(p, p.values[i]))).join(", "))}</bdi></td> : params.map((p) => <td key={p.name} className="num">{p.name === src ? tableOf(study, i) : labelOf(p, p.values[i])}</td>));
+  const cells = (i: number) => (wide ? <td><bdi>{inOrder(joined(params.filter((p) => labelOf(p, p.values[i]) !== "–").map((p) => nameValue(p.name, labelOf(p, p.values[i]))), ", "))}</bdi></td> : params.map((p) => <td key={p.name} className="num">{p.name === src ? tableOf(study, i) : labelOf(p, p.values[i])}</td>));
   const span = (wide ? 1 : params.length) + (goal ? 1 : 0) + more.length + (score ? 1 : 0), one = places?.[0];
   const title = places ? placesSaid(t, places) : t(near ? (rows.length === 1 ? "rvClosest1" : "rvClosest") : rows.length === 1 ? "rvFirst1" : "rvFirst", { n: fmtInt(rows.length, lang) });
   return (

@@ -5,6 +5,7 @@
    The middle: a tool row (undo / redo; the guessed roles back; Template ▾), the shape of the study as one row of
    numbers, the table of columns - what each is, and what is asked of it (GoalsStep's cells). The side panel: the goal
    now, then folding parts - each condition's values, the new columns, the goal's rarer options. */
+import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
 import { useApp, type MenuItem } from "../../store";
@@ -242,7 +243,7 @@ export function RolesCenter({ study }: { study: Study }) {
   const all = sm.rowsAll ?? sm.rows, q = study.question, g = q.goals[q.active], ps = sm.params.map((c) => colLabel(t, study, c)).join(" + ");
   // one count of rows with no result on every screen: the answer's, once there is one; and what was unticked is said here too
   const on = study.answer?.computed_on, noRes = on?.no_result ?? sm.failedRuns, off = on?.not_counted ?? [], offT = on?.tables_not_counted ?? [];
-  const out = [off.length ? t(off.length === 1 ? "ecOutRound" : "ecOutRounds", { list: roundsIn(off) }) : "", offT.length ? t("ecOut", { list: offT.map((x) => `\u2068${stem(x.name)}\u2069`).join(", ") }) : ""].filter(Boolean).join(" · ");
+  const out = joined([off.length ? t(off.length === 1 ? "ecOutRound" : "ecOutRounds", { list: roundsIn(off) }) : "", offT.length ? t("ecOut", { list: joined(offT.map((x) => marked`\u2068${stem(x.name)}\u2069`), ", ") }) : ""].filter(Boolean), " · ");
   // (what is not counted is in none of the numbers under this line: here neither)
   const rows = out && on ? Math.min(sm.rows, on.runs) : sm.rows, sets = out ? study.answer!.counts.sets : sm.sets;
   const values = (c: StudyColumn) => c.values ?? [];
@@ -250,8 +251,8 @@ export function RolesCenter({ study }: { study: Study }) {
   const parts: PagePart[] = [
     { id: "goal", group: "goal", title: t("pgMore"), used: g.judge && g.judge !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${g.judge}`) }) : q.robust && Object.keys(q.robust).length ? t("ecUseGoal") : "", body: () => <GoalPart study={study} /> },
     goalsPart(t, study),
-    { id: "options", group: "inputs", title: t("swOptions"), used: tree ? t("ecUseOptions", { v: `\u2068${optionColumns(tree).map((c) => colLabel(t, study, c)).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
-    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mcCol && !program, used: mcCol ? `${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
+    { id: "options", group: "inputs", title: t("swOptions"), used: tree ? t("ecUseOptions", { v: marked`\u2068${optionColumns(tree).map((c) => colLabel(t, study, c)).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mcCol && !program, used: mcCol ? marked`${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
     ...tableParts(t, study),
   ];
   const kindSaid = (c: StudyColumn, ch: RoleChoice) => { const v = q.assumed?.[c.name], p = q.prefer?.[c.name];
@@ -272,7 +273,7 @@ export function RolesCenter({ study }: { study: Study }) {
   return (
     <>
       <PageHead answer={<><span className="ec-runs" data-n={rows}>{all !== rows ? t("swNOfM", { n: rows.toLocaleString(), of: all.toLocaleString() }) : rows.toLocaleString()}</span> {t(rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
-        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sets.toLocaleString(), p: `\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
+        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sets.toLocaleString(), p: marked`\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
           {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{noRes > 0 && <span className="sw-warn-txt" data-n={noRes}> · {t(noRes === 1 ? "ecNoResult1" : "ecNoResult", { n: noRes.toLocaleString() })}</span>}{out && <span className="sw-warn-txt" data-out="1"> · {out}</span>}</>}
         good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
         primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} parts={parts}
@@ -304,8 +305,8 @@ export function RolesCenter({ study }: { study: Study }) {
                     </select>
                   )}</td>
                 <td className="hint sw-range-cell" title={c.kind === "number" ? t("swKindNumber") : t("swKindText")}>{goal.dist(c.name)}
-                  <span>{c.values && c.values.length <= 6 ? c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : typeof v === "number" ? signed(String(v)) : v)).join(", ")
-                    : c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
+                  <span>{c.values && c.values.length <= 6 ? joined(c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : typeof v === "number" ? signed(String(v)) : v)), ", ")
+                    : c.min !== undefined && c.max !== undefined ? marked`${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
                   {tellsNothing(c) ? <span className="sw-warn-txt"> · {c.distinct === 0 ? t("swIsEmpty") : c.missing > 0 ? t("swFilledIn", { n: (all - c.missing).toLocaleString(), of: all.toLocaleString() }) : t("swTellsNothing")}</span> : null}
                   {ch === "assume" && values(c).length > 1 && q.assumed?.[c.name] === undefined && <AssumeAsk values={values(c)} onPick={(v) => assumeAt(c.name, v)} />}</td>
                 {plan && <td className="pl-envelope" data-col={c.name}>{envelope(c, ch)}</td>}

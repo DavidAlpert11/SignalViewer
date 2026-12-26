@@ -101,6 +101,35 @@ describe("DS1 (palette): what a user types finds the command", () => {
       expect(bad).toEqual([]);
     });
   }
+  // NC-7: what a test engineer typed for the averages of a step, and found the Change dialog or nothing
+  const NC: [string, string, string][] = [
+    ["average", "ממוצע לפני", "before-after"], ["before after", "לפני אחרי", "before-after"], ["average before", "ממוצע אחרי", "before-after"],
+    ["statistics between cursors", "סטטיסטיקה בין הסמנים", "inspector"], ["note on span", "הערה על הקטע", "span-note"],
+  ];
+  for (const lang of ["en", "he"] as const) {
+    it(`a person's words for the statistics, with the app in ${lang}`, () => {
+      const bad: string[] = [];
+      for (const [e, h, id] of NC)
+        for (const q of [e, h]) { const got = top3(lang, q); if (!got.includes(id)) bad.push(`${q} -> ${got.join(", ")} (want ${id})`); }
+      expect(bad).toEqual([]);
+    });
+  }
+  // H (2026-12-25): what left the first screens is found by the word a person types
+  const MOVED: [string, string, string][] = [
+    ["refresh", "רענון", "refreshall"], ["reload", "קריאה מחדש", "refreshall"], ["clear", "ניקוי", "clear"], ["live", "חי", "live"],
+    ["messages", "הודעות", "messages"], ["runs matrix", "מטריצת ריצות", "matrix"], ["cases", "תיקים", "cases"],
+    ["find similar", "חיפוש דומים", "span-similar"], ["state lane", "רצועת מצבים", "line-states"], ["step response", "תגובת מדרגה", "line-step"],
+    ["instruments", "מכשירים", "instruments"], ["slope", "שיפוע", "cursor-rates"], ["frequency", "תדירות", "cursor-rates"], ["1/ΔT", "1/ΔT", "cursor-rates"],
+    ["link time", "קישור זמן", "link"],
+  ];
+  for (const lang of ["en", "he"] as const) {
+    it(`H: what was folded, with the app in ${lang}`, () => {
+      const bad: string[] = [];
+      for (const [e, h, id] of MOVED)
+        for (const q of [e, h]) { const got = top3(lang, q); if (!got.includes(id)) bad.push(`${q} -> ${got.join(", ")} (want ${id})`); }
+      expect(bad).toEqual([]);
+    });
+  }
   // the sceptical pass of round IV: what a first-time user typed and found nothing (or not this)
   const IV: [string, string, string][] = [
     ["why differ", "למה שונות", "runs-parted"], ["where did they part", "היכן נפרדו", "runs-parted"],
@@ -152,12 +181,12 @@ describe("DS1 (palette): what a user types finds the command", () => {
   });
   it("an unmet need stays listed, greyed with what it needs; met, it names the signals", () => {
     const e = entries("en").find((x) => x.id === "sel-sub")!;
-    expect(e.unmet).toBe("select two signals (Ctrl+click chips or rows)");
+    expect(e.unmet).toBe("Ctrl-click two signals in the list, or their chips");
     expect(e.label).toBe("A − B (difference)");
     const met = entryOf(COMMANDS.find((c) => c.id === "sel-sub")!, "en", { ...CTX, sel: ["a/ATT.Roll", "a/ATT.Pitch"] })!;
     expect(met.unmet).toBeUndefined();
     expect(met.label).toBe("ATT.Roll − ATT.Pitch");
-    expect(entryOf(COMMANDS.find((c) => c.id === "sel-sub")!, "he", CTX)!.unmet).toBe("בחרו שני סיגנלים (Ctrl+לחיצה על שבבים או שורות)");
+    expect(entryOf(COMMANDS.find((c) => c.id === "sel-sub")!, "he", CTX)!.unmet).toBe("Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם");
   });
   it("with two signals selected, their operations come before what still needs more", () => {
     const ctx = { ...CTX, sel: ["a/ATT.Roll", "a/ATT.Pitch"] };
@@ -206,6 +235,7 @@ const NOT_COMMANDS_FILES: Record<string, string> = {
 };
 // single labels that are not commands, each with why
 const NOT_COMMANDS: Record<string, string> = {
+  ancQuatCompare: "the button of a message about a quaternion just made (the command is make-attconv's list: the error angle)",
   anaGoToT: "Ctrl+K's own row for a typed time (the command is goto-time)",
   anbLinkXTab: "the command link (Link X), worded for the menu beside its button",
   menuTour: "the tour (Help) - a walk, not an action to find by name",

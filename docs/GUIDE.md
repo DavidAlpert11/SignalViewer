@@ -73,7 +73,7 @@ flight. Nothing is copied; each file keeps its own rate.
   ([Two runs: why do they differ?](two-runs.md)). The likelier answer comes first.
 - **By hand:** select two files or more in the file list (Ctrl+click their rows), right-click → **These are one
   recording (join)**. The same is in Ctrl+K, and in a file's menu (*Join into one recording…*).
-- **Join?** - when the offer was closed, a small *Join?* chip stays on those files' rows. A click joins them.
+- **One recording?** - when the offer was closed, a small *One recording?* chip stays on those files' rows. A click joins them.
 - A joined recording lists its files under it, folded (*Its files (n)*); they stay open and unchanged. Its menu has
   **Split into its files** and *Add a file to the recording…*; a file's menu, *Remove this file from the recording*.
   Undo takes a join back, and a session keeps it.
@@ -89,8 +89,9 @@ flight. Nothing is copied; each file keeps its own rate.
 
 - **Top:** one row - the work areas as one switch (*Recordings* - your files and plots, *Sweeps* - many
   runs of your program and which combination is best), Ctrl+K, then the area's own: **File ▾** (open files, a session, recent files; save the
-  session, *Replace the input files…*, export a recording, the live links), then once files are open **Refresh**,
-  **Clear ▾** and *Live*, undo / redo -
+  session, *Replace the input files…*, export a recording, the live links, and with files open **Refresh all files** (F5), **Live**: follow the files as they grow, and
+  **Clear** ▸), undo / redo. *Refresh* and *Live* stand in the row itself while a file on the disk is newer than what is shown, and
+  while Live runs -
   and ⚙ Settings and Help. The language and the theme are chosen in Settings (and Ctrl+K); its field at the top finds any setting by a word.
 - **Left:** the panels – *Data* (the open files and their signals), *Create signals*, *Compare runs*,
   *Investigate*, *Messages* and *Checks* (the verdict, structure and parameters of any file - section 10). The
@@ -118,9 +119,8 @@ flight. Nothing is copied; each file keeps its own rate.
   two - an engine map; *Help → Examples → an engine on a dyno*), Spectrogram, Envelope (many runs of one quantity), **Attitude** (every object's attitude at one centre),
   **Step response** (a control loop's response to its setpoint, from pairs of signals - setpoint, then measured), Video.
   Right-click signals in the list for *Histogram of these* or, with three selected, *Contours*. The **Map**
-  is the earth with its terrain; its bar has the camera *Free · On the object* (the object chosen beside it),
-  + / − / fit, *Relation* (the relation box shown or hidden), and its extras (a third object, data,
-  events, measure, its own time). The mouse's position is shown in a corner: latitude, longitude, the ground
+  is the earth with its terrain; its bar has the camera *Free · From above · From the side · On the object* (the object chosen beside it),
+  + / − / fit, and *Tools*: relation, a third object, data, events, measure, a clock of its own - each also by its name in Ctrl+K. The mouse's position is shown in a corner: latitude, longitude, the ground
   height there and the distance / bearing from the reference. Where the computer cannot draw 3D (remote desktops, some virtual machines) the Map is drawn flat
   and says so in one quiet line.
 - **Right-click a legend chip** for its options: second value axis, show as states, move, remove… The same menu is
@@ -129,10 +129,12 @@ flight. Nothing is copied; each file keeps its own rate.
   A chip with **ƒ** is a changed signal - hover it for the steps; its right-click edits the change (section 8).
 - **Colours:** with lines of **one recording** in a plot, a line is coloured **by the signal's name** - the first time
   a name is plotted it takes the next colour, and from then on it has that colour in every plot and tab, whichever
-  recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same. With lines of **two or more
-  recordings** in one plot, each line has **its recording's colour** and each signal **a line style** (solid, dotted,
+  recording it comes from: run A's `Roll` and run B's `Roll` in two plots look the same. When a signal is
+  there from **two or more recordings** (runs compared), each line has **its recording's colour** and each signal **a line style** (solid, dotted,
   dash-dot, long dash…, in the order the names came; dashed stays the setpoint's). The legend's swatch shows the
-  style. When a plot changes rule (a second recording's line joins it, or the last one leaves) its lines recolour at
+  style. Different signals of several files (the
+  loggers of one run) are not a comparison: each keeps its own colour, solid - the plot's ⋯ menu ▸ View ▸ **Colour by recording** gives them their files'
+  colours. When a plot changes rule its lines recolour at
   once and a notice says *Coloured by recording*, with Undo. A colour you set by hand always stays; *Automatic*
   beside the colour in the Inspector gives it back to the rule. Old sessions open with their colours.
 - **Many recordings in one plot:** the plot's ⋯ menu ▸ **Highlight one recording** draws one in its colour and wider,
@@ -164,7 +166,7 @@ flight. Nothing is copied; each file keeps its own rate.
   the data, save or copy the image, axis limits.
 - **Conditions** (rail → *Investigate*): the moments where something holds - `Speed > 30`,
   `abs(Vz) > 5 and Mode == "AUTO"` - in every open file that has those signals. Put both cursors
-  around something odd and right-click the plot (or its ⋯) -> **Find similar**: the condition is written
+  around something odd and right-click the plot (or its ⋯) -> *Analyse the span* -> **Find similar**: the condition is written
   for you, with the count as you change it. Click a condition's name (or press `]` / `[`) to step
   through its stretches; the one in focus is shaded, the others are thin strips along the top.
 - **The stretches of a condition** (click its name): a table of them under the list (sort, click to go
@@ -192,7 +194,7 @@ flight. Nothing is copied; each file keeps its own rate.
   numbers* (the line's overshoot, rise and settling times over the span, unfolded in the Inspector), *Zoom to the span*
   and, with two or more recordings open, *Compare the recordings here*. A signal's right-click menu in the list also has
   *Spectrum of this signal*.
-- **Runs matrix** (button under the conditions): every open run against every condition, with
+- **Runs matrix** (button under the conditions with two files open; Ctrl+K with one): every open run against every condition, with
   what tells the runs apart (a payload, a gain, the number in the file name). The odd run is marked; a
   click opens it at the stretch. *Open a folder of runs…* brings in a whole folder of runs (a Monte-Carlo set, say).
 - **The run at a glance**: the strip above the plots - *Findings* (what the app found in the data by itself: a
@@ -287,7 +289,8 @@ flight. Nothing is copied; each file keeps its own rate.
   template) and *My places* (yours, in every session - ★ moves a place there). A click flies the camera there;
   the search box also takes a position; *Save this view* keeps the camera by name. The mouse readout says
   how far the nearest place is, and the relation box can compare the reference with a place.
-- **The Map's camera** is *Free* (move it yourself) or *On the object*: the camera stays on the object as the
+- **The Map's camera** is *Free* (move it yourself), *From above* (the whole track from straight above, north up, with a
+  scale; a map saved by a version until 1.62 as a flat map opens so), *From the side* (the whole track nearly level: its heights and the ground under it) or *On the object*: the camera stays on the object as the
   replay moves it; drag to turn around it, the wheel (or + / −) goes nearer or further - always towards the
   object itself, all the way in to sitting on it (its own model is hidden there) and looking where you turned.
   Every change flies there; a session saved with one of the earlier cameras (From above, Around it, Behind
@@ -300,44 +303,49 @@ flight. Nothing is copied; each file keeps its own rate.
   a mini-map shows the whole flight while the camera is near an object (a click flies there). When the
   reference and the compared object are one vehicle (truth and a navigation solution), an **error
   surface** between their tracks shows where the solution left the truth (its scale and toggle are in the
-  relation box). On a computer without graphics acceleration the sky, shadows and surfaces stay off.
+  relation box). On a computer without graphics acceleration the error surface and the lines to the ground stay off; the sky and a plain shadow are there.
 - **▶ Story** (the Map's bar, and beside Play in a live HTML page): the flight tells itself - the time runs
   and stops at each moment that matters, the camera flies to the object, a card says what happened. ◀ ▶ step
   through the moments, Esc ends it, a click on the card stays there.
-- **The trail** (a row under the time slider, for every map of the tab, 2D and 3D, always there - as in Tacview): drag
+- **The trail** (a row under the time slider, for every map of the tab, always there - as in Tacview): drag
   the *Trail* slider - left, the object alone; between, the last seconds; right, from the start up to the object. The
   seconds can be typed beside it and *The rest faint* draws the whole track behind. **Whole track** beside the slider
   (pressed to begin with) draws all of each track; moving the slider leaves it. The trail goes into the report: a
-  picture draws only the trail set, and the HTML report's map and 3D pages have the same row under their time slider.
+  picture draws only the trail set, and the HTML report's map page has the same row under their time slider.
 - **Where it would land if it fell now** (the map plot's ⋯ menu): the track's shadow - for every moment, where a ballistic fall
   (no lift, no thrust) that began then would reach the ground, an impact point on the map that moves with the time. With
-  several tracks it asks which objects (a box per object). *End to end* draws the whole fall by itself when a recording
-  ends in the air. See [Maps](maps-and-3d.md#to-the-ground).
+  several tracks it asks which objects (a box per object). When a recording ends in the air, *Tools* on the map draws the
+  whole fall if you ask. See [Maps](maps-and-3d.md#to-the-ground).
 - **Attitudes in one place:** the plot type *Attitude* (or the map plot's ⋯ menu ▸ *Attitudes in one place*) draws every object at
   one centre, each as its own kind (aircraft, UAV, multirotor, missile, ship, vehicle), turned only by its roll / pitch /
   yaw, so differences are seen at a glance; opened on its own, **Use the map's objects (N)** beside *+ Add an object*
   brings the map's objects. **Objects of all N files** beside *+ Object* adds every open file's objects at once.
+- **What stands out, over the plots:** a file the app opens says its largest finding in one line over the map or the plots; *More*
+  opens the rest, × takes the line off this tab, and the plot's ⋯ menu ▸ *This plot* ▸ *What stands out, over the plots* brings it
+  back - on a map you made yourself too. *Settings* (beside *When a file opens*): one line, in full, or none.
 - **Settings → Map and objects** (for new things only - a session already open does not change): the icon
-  a new object gets by its class (truth, navigation, receiver, other), the camera of a new Map, *Always
-  flat* (the light drawing), the relation box and names shown or hidden, the track's width, the model size,
+  a new object gets by its class (truth, navigation, receiver, other), the camera of a new Map, the relation box and names shown or hidden, the track's width, the model size,
   m / km or ft / NM, coordinates as decimal degrees, degrees-minutes-seconds or MGRS, the folder of your
   elevation files, the export rate for Tacview / KML and the Story's length. *Reset this group* restores them.
-- **Moving the map:** drag it (a quick drag glides on), zoom with the wheel or **+ / −** in its corner,
-  **Fit everything** (or a double-click) shows every track, **Follow ▾** keeps an object in the middle -
-  dragging while following moves the map around it, *Back to following* centres it again. Click the map
-  and the keys work on it: arrows move it, + / − zoom, F follows, 0 fits everything (Shift+←/→ still
-  step the cursor). *Settings → Camera following an object*: *Smooth* (default) eases after the object,
+- **Moving the map:** drag it, zoom with the wheel or **+ / −** on its bar, Ctrl+drag tilts it;
+  **Fit everything** (or a double-click) shows every track; **From above** shows the whole track from straight
+  above, north up, with a scale. Click the map and the keys work on it: arrows move it, + / − zoom, F puts the
+  camera on the object, T looks from above, 0 fits everything (Shift+←/→ still step the cursor). *Settings → Camera following an object*: *Smooth* (default) eases after the object,
   so a noisy position does not shake the view; *Exact* stays right on it.
-  Drawn flat, On the object has the **N** button: the map turns with the object (its heading up) and back
-  north again. A line at the bottom says what the
-  mouse does.
-- **The map's background:** the *Map* button in the corner of every map (2D and 3D) shows each background
+  On the object, **Track up** turns the map with its heading, and a drag with Shift moves off it (*Back to following* returns).
+  From above a drag moves the map also on the object; Ctrl+drag tilts it.
+  In **Tools**: **Clean picture** - one press for a picture to show others, the tracks, the vehicle and what it aims at, nothing else; the vehicle's recorded attitude along the track, and a curtain from it to the ground (by itself in *From the side*) - on any map of yours.
+  A computer that cannot draw 3D shows the map as a still picture, at an angle or from above, and says why.
+- **The map's background:** the *Map* button in the corner of every map shows each background
   as a picture of the place on screen - *Offline* (the default, shipped with the app), the online maps
   marked ☁ (*Satellite*, *Satellite + roads*, the street and topographic maps; greyed out with the reason
-  when *Settings → Never use the network* is on), *Borders* (country borders and names over the map, flat and 3D, with
+  when *Settings → Never use the network* is on), *Borders* (country borders and names over the map, with
   no internet too) and **My maps**. Opening the picker downloads nothing.
+  *Realistic* draws the place as it might look, anywhere on earth, with no internet: the heights, shores, main roads and where towns, woods and
+  deserts are come from the app's data; each field, tree and roof is made up, and the map says so. A real photo you already have (your own
+  MBTiles, satellite pictures seen before) lies over it by itself.
   - **Add a map…** takes a raster **MBTiles** file (fully offline) or your organisation's tile server
-    (XYZ / TMS, for example on the local network); it is used like any background in 2D, 3D and exports.
+    (XYZ / TMS, for example on the local network); it is used like any background, in exports too.
     *Never use the network* blocks a server on the internet, not one on this PC or a private address.
   - **Keep this area offline…** downloads an area's tiles at the zooms you choose before going to the
     field - the size is estimated first, with progress, Stop, and the kept areas listed with their size and
@@ -351,11 +359,11 @@ flight. Nothing is copied; each file keeps its own rate.
   force - drawn as arrows along an object's track, on the map and in 3D (the object's settings ›
   *Arrows along the path*). The file's own pair is offered by itself (an ArduPilot log's estimated wind, a
   CSV's velocity).
-- **The rings - the reference and the compared object:** with two objects or more on a map, one is the
-  *reference* (a solid ring; also called the primary) and one is *compared with* it (a dashed ring; the
+- **The flags - the reference and the compared object:** with two objects or more on a map, one is the
+  *reference* (a full flag; also called the primary) and one is *compared with* it (an empty flag; the
   secondary) - by default the truth and the first navigation solution. The relation box, the
-  comparisons and the errors are measured from the reference. Point at a ring to read this; the chips
-  above the map carry the same ring marks. **Choose them in the box's first line**: *Reference*,
+  comparisons and the errors are measured from the reference. The chips above the map carry these flags; on the map itself a thin ring is drawn only
+  around the object you pressed and the one the camera is on, and objects at one place share one label. **Choose them in the box's first line**: *Reference*,
   *Compared with*, and ⇄ to swap - the same in the 3D view. Shortcuts: click an object (Shift+click for
   the compared one), the chip's right-click menu, Q / Shift+Q and X while the map has the focus.
   The box in the map's corner shows, at the cursor: the **range** (straight line), the **horizontal**
@@ -395,7 +403,7 @@ flight. Nothing is copied; each file keeps its own rate.
   along its course over ground and pitches it by its climb (roll unknown; below *Hold the heading below*,
   1 m/s by default, the heading stays as it was, so a hovering drone does not spin); *from <object>*
   borrows the angles of another object - use it when the receiver rides on that vehicle. Either way the
-  icon is drawn as an outline and its chip shows ≈.
+  icon is drawn as an outline and its chip says *heading from motion* or *borrowed*.
 - **How to name your signals** so the guess just works: one prefix per object,
   `<object>.lat / lon / alt / roll / pitch / yaw`, sub-groups allowed (`<object>.att.roll`,
   `<object>.pos.lat`); aliases work too (latitude, lng, altitude, phi / theta / psi, heading). The words
@@ -465,7 +473,7 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 - **D** adds a second cursor: each line's chip shows how much it changed between the two (**Δ**,
   cursor 2 − cursor 1), and the Inspector shows the difference and the statistics between them (min,
   max, mean, RMS, std, peak-to-peak - of the active plot or, with *All plots*, of every plot, each under its title),
-  and **1/ΔT** in Hz beside ΔT. A typed T1 / T2 is brought into view. Min and max are links: a click puts the
+  and, under *Frequency and slope between the cursors*, **1/ΔT** in Hz and **Δ/ΔT** (closed until opened; it stays as you leave it). A typed T1 / T2 is brought into view. Min and max are links: a click puts the
   cursor where it happened. The ⧉ beside *All plots* copies the cursor table (T1 / T2 / Δ / slope per line), the one
   beside the statistics copies them with the times of the min and the max.
 - **Find ▸** on a line (right-click its chip): *Above* / *Below* the value at the cursor, *Its rises* / *Its falls*
@@ -473,8 +481,8 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
   to its first stretch and `]` / `[` step through the rest. *Largest* / *Smallest in view* put the cursor on the extreme.
 - **Go to a time:** type it in Ctrl+K (`12.5`, `12.5s`, `1:02.5`; on a recording with a clock's time, its time of day
   `10:42:07`) and choose *Go to t = …*.
-- Put the cursor on a moment and press **N** to write a note there; with two cursors the note covers
-  the time between them (shaded). Notes show on every time plot and in the report; `]` / `[` step through them with
+- Put the cursor on a moment and press **N** to write a note there, at that moment; **Shift+N** (or right-click between
+  two cursors ▸ *Note on this span*) writes one on the time between them (shaded). Notes show on every time plot and in the report; `]` / `[` step through them with
   the events, and a span note's time in the Inspector brings both cursors back.
 
 ## 7. Compare runs
@@ -555,13 +563,26 @@ and their operations come first: dot and cross products, the angle between two v
 vector, a unit vector; a quaternion to Euler angles, a rotation vector, axis and angle or a matrix
 and back. Each result is a group of new signals, kept with the session, one Undo. *Create signals →
 Vectors and attitudes* has every operation with every choice (12 Euler orders, scalar first or last,
-the direction, rotate a vector, compose two attitudes).
+the direction, rotate a vector, compose two attitudes). Pick one signal of a set and the other boxes fill; what you filled
+stays while you look at another panel. There too, and by Ctrl+K (*euler rate*, *ground speed*, *course*, *gravity*): body rates
+p, q, r to the rates of roll, pitch and yaw and back, the body rates of an attitude (to hold against the gyros), a velocity to
+ground speed, course and flight-path angle, and an accelerometer without gravity. *One signal ▸ Wrap an angle to 0 … 360° / ±180°*
+and *Radians → degrees* are beside *Unwrap*.
+
+**A quaternion in a file is found by its numbers** (four whose squares add up to 1). A line over the plots says which is the
+scalar and which way it turns, and what in the recording shows it: the gyros, else a velocity that points forward along the
+body in one reading only. *Use it so* keeps the answer in the session: the map's object turns by it and every form knows it.
+When nothing shows it, the line says so and asks. A made signal says its convention in *Create signals* (the sense, the scalar,
+the order, the unit), and in its name when two would read alike.
 A result reads by what it is ("q → Euler 3-2-1 · roll", "A × B · x"); its name (`q_euler321.roll`) is the one
 formulas use, shown beside it in the formula editor and found by Ctrl+K as well.
 
 The conventions: Hamilton quaternions, scalar first (w, x, y, z) - as ArduPilot and PX4 log them;
 the rotation turns the body into the reference (NED), v_ref = R · v_body; Euler angles are turned from
-the reference to the body in the order written ("321": yaw, then pitch, then roll). When the names
+the reference to the body in the order written ("321": yaw, then pitch, then roll). A quaternion made here has its sign kept
+continuous; q and −q are the same attitude, so compare two by the angle between them, not number by number. A derivative or a
+filter of an angle that wraps (359 → 1) is worked out on the continuous angle; a height made from ECEF is above the WGS84
+ellipsoid, not above the sea. When the names
 do not say whether the scalar is first or last, the data decides, or *Define…* asks once and the
 session remembers.
 
@@ -652,7 +673,7 @@ in the Inspector's **ƒ Changes and made signals** section.
   lines on and off, values under the pointer). *Copy image* is a line of its own in the menu. The 3D view's **⋯** saves its image at
   the screen's size or at twice it, and removes the 3D view. A map whose object already draws the track
   shows no Lon / Lat pickers; **⋯ ▸ Lat / lon track** brings them back.
-- **Clear** (*Clear ▾* in the top row): this tab's plots, the other tabs, all
+- **Clear** (*File ▾ ▸ Clear*): this tab's plots, the other tabs, all
   tabs, or all the work on the data - tabs, notes, derived signals and edits - while the files stay
   open. Each is undone with **Undo** in the message or Ctrl+Z. *Everything* also closes the files
   (it asks first).
@@ -688,6 +709,10 @@ in the Inspector's **ƒ Changes and made signals** section.
   file being written) they show the newest data; a reading that stopped arriving says how old it is.
   *Add an instrument…* adds a tile, ✕ removes one (Undo works); a template brings its own.
 - **Hardware** (flight logs) – the board, firmware and sensors decoded from the log.
+
+**The limits you set, as a file.** *Checks ▸ Files kept beside the recording ▸ Requirements ▸ Save the limits set here* writes the limits of this
+recording's signals into `<name>.checks.json` beside it; requirements that were in the file in force stay. *Use a file…* puts a
+checks file of yours beside the recording. The same list has the [site file](inspection.md#the-site-file) and the [model's data](naming.md).
 
 **Requirements, not only limits.** A checks file beside the recording (`<name>.checks.json`, or `checks.json` in
 its folder) holds ranges and requirements of other kinds - `settle` (in a band by a time), `overshoot` (% of the
@@ -744,7 +769,7 @@ X8-B's battery drops on its last flight.
 
 ## 12. Live data
 
-**Live** (the top bar, beside undo, once a file is open; the links - MAVLink, a serial port, UDP / TCP - in *File ▾ → Live links and settings…*: one form - what the messages are (bytes, NMEA, MAVLink, a structure file) and the connection; a running link shows as a pill beside Live, with its recording's file and *Show in folder*) follows files that are still being written – a CSV growing, a MATLAB file saved
+**Live** (*File ▾ ▸ Live*; while it runs its button is in the top row; the links - MAVLink, a serial port, UDP / TCP - in *File ▾ → Live links and settings…*: one form - what the messages are (bytes, NMEA, MAVLink, a structure file) and the connection; a running link shows as a pill beside Live, with its recording's file and *Show in folder*) follows files that are still being written – a CSV growing, a MATLAB file saved
 again and again – and can connect to a MAVLink stream. From Python, `signalviewer_push.show(...)`
 sends arrays straight into the running app.
 
@@ -998,7 +1023,7 @@ More: [every placeholder and setting of a run](launcher.md) · [the same values 
     | C · D | The cursor on / off · two cursors |
     | ← → (Shift: ×10) | The cursor to the next / previous recorded sample |
     | P · Home / End | Play / pause · the start / end of the recording |
-    | N · ] / [ | A note at the cursor · the next / previous event |
+    | N · Shift+N · ] / [ | A note at the cursor · on the time between two cursors · the next / previous event |
     | 1 – 9 · PgDn / PgUp | Select a plot by number · the next / previous plot |
     | M · L | One plot at a time · link the time axes |
     | Ctrl+B · I | Show / hide the Data panel · the Inspector |
@@ -1070,7 +1095,7 @@ each with its shortcut.
 The top row's *File ▾* holds what is done with files (and, in Sweeps, with the study); Settings the choices made
 once (language, theme, text size, defaults). The plot bar keeps what you use with the plots: layout, link the time
 axes, zoom, the cursors, and the Inspector's switch at its end; rarer things (the previous zoom, link the value axes, restyle
-the lines) are in its ⋯ menu; clearing is *Clear ▾* in the top row. The Report's head: Write / Both / Preview, one save control: *Save as HTML*, every other format in
+the lines) are in its ⋯ menu; clearing is *File ▾ ▸ Clear*. The Report's head: Write / Both / Preview, one save control: *Save as HTML*, every other format in
 *PDF, Word… ▾* beside it, the report's options in its ⚙. *Create signals* starts with *Made from* - one list. The keyboard shortcuts are in Help and on
 the ? key, with a filter (type *note* to find N). Help → *Tour* shows the 30-second tour again.
 
@@ -1093,10 +1118,10 @@ values), *This line* (*Properties…*, *Display ▸* - state lane, right axis, X
 between the cursors, then *View ▸* (previous zoom, Show all, axis limits, legend, highlight), *Its lines ▸* (error, a
 recording's lines, *B instead of A*, *Remove all lines (keep the plot)*), *This plot ▸* (rename, caption, move, copy,
 add an empty plot, *Size in the grid*), *Save / export / share ▸* (*Copy image*, the report, Confluence, every export)
-and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *Find similar*, *What changed?*,
+and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *What changed?*, *Analyse the span* ▸ (*Find similar* first),
 *Analyse the span ▸* (spectrum, histogram, X-Y, step-response numbers, zoom, *Compare the recordings between the
 cursors*). A **file**: *Recording* (rename, tag, description), *Time and order ▸* (time axis, align, who is A), what was
-found in it, *Quality and work*, *Remove*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
+found in it, *Quality and work*, *Close this file*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
 ticked together have *Operations ▾* under them. Every row is also a command in Ctrl+K.
 
 ![A line's chip right-clicked: the groups Find, This line, Place and Change with their headings, Find ▸ open beside it](images/79_chip_menu.png)

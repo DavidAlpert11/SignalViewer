@@ -1,3 +1,4 @@
+import { marked } from "../i18n/drawn";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { getPref, setPref } from "../prefs";
 import { api, type FsEntry, type FsPlaces } from "../api";
@@ -460,7 +461,7 @@ export default function FileBrowser() {
             <button className="iconbtn sm" onClick={() => setNote(null)} aria-label={t("close")}><Icon.X /></button></p>}
           {replacing && (
             <div className="fs-confirm fs-replace" role="alertdialog" aria-label={t("fsReplace")}>
-              <span>{t("fsReplaceAsk", { name: `\u2066${baseName(replacing)}\u2069` })}</span>
+              <span>{t("fsReplaceAsk", { name: marked`\u2066${baseName(replacing)}\u2069` })}</span>
               <button className="btn primary danger sm fs-replace-yes" onClick={() => close(replacing)}>{t("fsReplace")}</button>
             </div>
           )}
@@ -500,7 +501,7 @@ export default function FileBrowser() {
             </div>
           ))}
           {folderMode && here !== null && !error && path && (
-            <p className={`empty-note fs-here${here ? " yes" : ""}`} role="status">{here ? "✓ " : ""}{t(here ? "ssHere" : "ssNotInFolder", { program: `\u2066${picker?.lookFor}\u2069` })}</p>
+            <p className={`empty-note fs-here${here ? " yes" : ""}`} role="status">{here ? "✓ " : ""}{t(here ? "ssHere" : "ssNotInFolder", { program: marked`\u2066${picker?.lookFor}\u2069` })}</p>
           )}
           {!error && !filter && path && !entries.length && here === null && (
             <p className="empty-note fs-empty">{t(saving ? "fsEmptySave" : "fsEmpty")}{hidden > 0 ? ` ${t(hidden === 1 ? "fsHiddenOne" : "fsHidden", { n: hidden })}` : ""}</p>

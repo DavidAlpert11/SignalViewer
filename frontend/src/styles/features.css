@@ -194,6 +194,7 @@
 .sigfield-edit { font-style: italic; font-weight: 600; min-width: 22px; }
 .sigfield-edit.on { color: var(--amber); background: var(--amber-soft); }
 .sigfield-missing { color: var(--danger); font-weight: 700; }
+.tf-conv { min-height: 2.8em; }
 .tf-units .afield small { font-weight: 400; }
 
 /* Time axis dialog (another time column, its unit, its offset) */
@@ -343,7 +344,11 @@
 /* U7: the app's automatic flags are rings - the log's own events are the ▼ triangles on the plots */
 .ov-flag { position: absolute; top: -1px; width: 12px; height: 12px; margin-left: -6px; padding: 0; cursor: pointer; border-radius: 50%;
   border: 2px solid var(--muted); background: var(--panel); color: var(--ink); font-size: var(--fs-glyph); line-height: 8px; font-weight: 700; }
-.ov-flag.bad { border-color: var(--danger); }
+.ov-flag.bad { border-color: var(--danger); z-index: 1; }
+/* a short event that is not unusual: a grey tick - a ring is a finding's; its click target as large */
+.ov-flag.quiet { width: 3px; height: 7px; margin-left: -1.5px; top: 2px; border: 0; border-radius: var(--r-xs); background: var(--muted); }
+.ov-flags.over .ov-flag.quiet { top: 4px; }
+.ov-flag.quiet::before { inset: -9px; }
 /* OR-D3: a marker that stands for 10 or more flags is a pill wide enough for its count */
 .ov-flag.wide { width: auto; min-width: 18px; padding: 0 2px; margin-left: -9px; border-radius: var(--r-m); }
 /* review C10: the ring stays 12 px, its click target is 24 px (the finding it carries was the smallest target on screen) */
@@ -563,19 +568,16 @@
 .tl-edge.a { left: -4px; } .tl-edge.b { right: -4px; }
 .tl-edge::after { content: ""; position: absolute; top: 7px; bottom: 7px; left: 2px; width: 3px; border-radius: var(--r-xs); background: var(--amber); }
 
-/* 1.26: the relation box's show / hide - the same button on the 2D map and in the 3D view */
+/* 1.26: the relation box's show / hide - the button in the map's bar */
 .rel-toggle { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: var(--r-s); padding: 1px 8px; font-size: var(--fs-xs); cursor: pointer; }
 .rel-toggle.on { color: var(--ink-strong); border-color: var(--select); }
 .rel-hide { margin-inline-start: auto; }
-/* 1.26: one bar for the map in 2D and in 3D (MapBar.tsx) - the 3D view's look on both */
-.map-bar.geo-bar { position: absolute; right: 8px; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; z-index: 2;
-  padding: 5px 8px; border-radius: var(--r-l); background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); justify-content: flex-end; }
+/* the map's bar (MapBar.tsx) */
 .map-bar select { max-width: 130px; height: var(--ctl-h-sm); background-color: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); }
 .map-bar .map-zoom { display: inline-flex; gap: 2px; }
-.map-bar .map-zoom button, .map-bar .geo-up, .map-bar .geo-back, .map-bar .rel-toggle { border: 1px solid rgba(255,255,255,.35); background: transparent; color: inherit;
+.map-bar .map-zoom button, .map-bar .rel-toggle { border: 1px solid rgba(255,255,255,.35); background: transparent; color: inherit;
   padding: 1px 7px; min-width: 24px; height: 24px; font: inherit; border-radius: var(--r-m); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-.map-bar .rel-toggle.on, .map-bar .geo-up.on { background: var(--select); color: var(--select-ink); border-color: var(--select); }
-.plot-canvas.geo .geo-readout { top: 46px; }
+.map-bar .rel-toggle.on { background: var(--select); color: var(--select-ink); border-color: var(--select); }
 .rel-tca { width: 100%; border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: start; }
 .rel-tca bdi { color: var(--amber); text-decoration: underline dotted; }
 .rel-tca:hover { background: var(--panel-2); }
@@ -603,7 +605,12 @@
 .place-dialog { width: min(460px, 94vw); }
 .place-form { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-2) var(--sp-4); }
 .place-form > label { display: flex; flex-direction: column; gap: 2px; }
+.place-form > .place-solid { flex-direction: row; align-items: center; gap: var(--sp-2); }
+.place-form > .place-solid > span { font-size: var(--fs-m); color: var(--ink); }
 .place-form > label > span { font-size: var(--fs-xs); color: var(--muted); }
+.place-metres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px var(--sp-2); font-size: var(--fs-xs); color: var(--muted); }
+.place-metres > span { grid-column: 1 / -1; }
+.place-metres input { width: 100%; }
 .place-model-file { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
 .place-model-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .place-icons { display: flex; flex-wrap: wrap; gap: var(--sp-1); align-items: center; }
@@ -611,6 +618,7 @@
 .place-icon.on { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .place-color input { width: 34px; height: 30px; padding: 0; border: 1px solid var(--line); border-radius: var(--r-s); background: none; }
 .place-where { align-self: flex-start; }
+.place-form .seg-label { padding-inline: var(--sp-1); }
 .place-where .seg-label { color: var(--muted); font-size: var(--fs-xs); margin-inline-end: var(--sp-1); }
 .hint.warn { color: var(--danger); }
 /* P8: Settings > Map and objects */

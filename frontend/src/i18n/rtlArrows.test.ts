@@ -1,5 +1,6 @@
 // WC (Hebrew walk): a menu path or a conversion in Hebrew reads right to left - its arrow points left
 import { expect, test } from "vitest";
+import { drawn } from "./drawn";
 import { dictionaries, translate } from "./index";
 
 test("a menu path's step points left in Hebrew, right in English; a name given in {vars} keeps its own", () => {
@@ -18,7 +19,8 @@ test("a conversion between Hebrew words points from the first to the second (no 
 });
 
 test("names on either side of an arrow in Hebrew are isolated, so two Latin names keep their order; English as it is", () => {
-  expect(translate("he", "ancFrfItem", { a: "Roll", b: "Pitch" })).toBe("תגובת תדר \u2068Roll\u2069 ← \u2068Pitch\u2069");
-  expect(translate("en", "ancFrfItem", { a: "Roll", b: "Pitch" })).not.toContain("\u2068");
+  expect(drawn(translate("he", "ancFrfItem", { a: "Roll", b: "Pitch" }))).toBe("תגובת תדר \u2068Roll\u2069 ← \u2068Pitch\u2069");
+  expect(translate("he", "ancFrfItem", { a: "Roll", b: "Pitch" })).toBe("תגובת תדר Roll ← Pitch");      // what is kept has no mark
+  expect(drawn(translate("en", "ancFrfItem", { a: "Roll", b: "Pitch" }))).not.toContain("\u2068");
   expect(translate("he", "selDiff", { a: "Roll", b: "Pitch" })).toBe("Roll − Pitch");          // no arrow: untouched
 });

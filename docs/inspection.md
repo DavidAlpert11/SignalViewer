@@ -73,13 +73,34 @@ runs for Sweeps.
   gimbal (`gimbal.pitch`, `gimbal.yaw`) is added to them. `fov` is the full angle of its cone; `incidence` the largest
   angle between the line of sight and the surface's front.
 - The **limits**: the distance to keep from every body, the vehicle's own size (nearer than that is a collision),
-  the share of the points required.
+  the share of the points required. When `collision` is written, the maps and the report's 3D scene draw the vehicle
+  that large - from its centre to its edge.
+- `"vehicle"` (may be left out): what they draw - `aircraft`, `uav`, `drone`, `missile`, `ship` or `vehicle` (a car). Left out,
+  the recording's names suggest it.
 - A simulation in local metres: `"origin": [lat, lon, alt]`, a footprint as `"xy": [[east, north], ...]`, a point as
-  `"east"`, `"north"`, `"up"`, heights above the origin.
+  `"east"`, `"north"`, `"up"`, heights above the origin. The same origin places a recording whose own position is in
+  metres (`truth.enu.x / y / z`, `nav.ned.x / y / z`) and has no origin signals. Beside such a site file plain columns
+  are enough: x, y, z after a word that says whose place it is (`truth_x`, `nav.x`, `ekf2_x`, `target_x`; the words are in
+  [Name your signals](naming.md)) or after `pos` (`truth.pos.x`). They are read as the site's own metres - x east, y north,
+  z up. Is z down in your recording (x north, y east)? Write `"frame": "ned"`. Left out, a path that lies under the origin of a
+  site that stands above it is read so by itself; *Why?* in *+ Add an object* says what was taken. With no site file the same
+  dialog lists such columns, and *Advanced…* takes the frame and the origin by hand. Try `examples/inspection_local` (synthetic:
+  a small bridge, a multirotor under it, three flights).
 
 The same file is a map layer: **End to end** adds its bodies and points to every map of the session, and
 *Places → Import…* reads it as it reads KML or GeoJSON. A place of kind *area* with a **top height** is drawn as a
 body on the 3D map (a building, a deck); Places lets you draw one by hand.
+
+**From the map to a site file, without writing one.** *Checks ▸ Files kept beside the recording ▸ Site*:
+
+- **Save the map's places** writes `<recording>.site.json` from this session's places. An area with a top height becomes a structure. A 3D
+  model becomes a model (one that is only drawn when *A structure to keep away from* is not ticked). A point with the camera's mark becomes a point to inspect.
+  Other places are left out, and the app says how many. If there is a site file already, its sensor, limits, vehicle and origin
+  stay, and so does everything in it that is not on the map.
+- **Use a file…** takes a site file from anywhere, checks it, and puts a copy beside the recording under the recording's name. It asks before it replaces one.
+
+The sensor, the limits and the side a point faces have no fields in the app yet: a new file has the default sensor (15 m, 60°) and limits (3 m, 0.5 m, 90 %). Write
+your own in the file, as above.
 
 ## The Mission stage
 
@@ -87,7 +108,8 @@ body on the 3D map (a building, a deck); Places lets you draw one by hand.
 
 - **coverage** - how many of the points were inspected, against the share required, and for every point not seen the
   reason: never inside the range (and how near it came), never inside the field of view, seen only from the side of
-  its surface, a body in between, in view with no photograph taken then;
+  its surface, a body in between, in view with no photograph taken then. **With no recorded attitude** where the camera
+  looked is not known: it is assumed to look at each point, so the number is an upper bound (≤) and is said as one;
 - **clearance** - the nearest to each body, when, the time spent inside the distance to keep; nearer than the
   vehicle's own size is a collision;
 - **what the vehicle believes** (a recording with the truth and a navigation solution) - the same coverage computed
@@ -114,19 +136,24 @@ a latitude, a longitude and a height: **its point (0, 0, 0) is put there**, turn
 from above) and scaled into metres (1 for a file in metres, 0.001 for millimetres); a file whose up axis is Y says so.
 
 - **In the app**: a map's menu ▸ *Places…* ▸ **3D model from a file… (OBJ, STL, glTF)** - choose the file, then set the
-  origin, the heading, the scale and the up axis in the place's dialog. It is drawn as the mesh on the 3D map and as
-  its outline seen from above on the 2D map, saved with the session and undone like any place.
+  origin, the heading, the scale and the up axis in the place's dialog. It says how large the model comes out in metres. In a
+  map of a recording in local metres it starts at that recording's origin, and takes metres east, north and up of it. Add as
+  many models as you need, each at its own place. Tick **A structure to keep away from** (and *Keep at least*, in metres;
+  3 when left empty) and it counts exactly as a model of a site file: the nearest distance of every open recording is judged by the
+  same check, with or without a site file, over the map and in the report. Not ticked, it is only drawn. It is drawn as the mesh on the
+  map, saved with the session and undone like any place.
 - **In a site file**, beside or instead of `structures`:
 
 ```json
 "models": [
   {"name": "Bridge", "file": "bridge.obj", "lat": 32.4, "lon": 34.87, "alt": 10,
-   "heading": 0, "scale": 1, "up": "z", "look": false}
+   "heading": 0, "scale": 1, "up": "z", "look": false, "clearance": 5}
 ]
 ```
 
   `file` is relative to the site file. The mission is then judged against the mesh itself: the nearest distance is to
-  its surface, and a point to inspect is hidden when the mesh stands on the line of sight. `"look": true` only draws
+  its surface, and a point to inspect is hidden when the mesh stands on the line of sight. `"clearance"` (of a
+  model or a structure) is the distance to keep from that one, instead of the limits'. `"look": true` only draws
   the model - for when simple bodies already describe the structure for the checks (the example does this: five
   bodies for the checks, a detailed bridge for the eye; in the app the bodies are then hidden, their eye is in the
   Places panel). A model of up to 400,000 triangles is read; simplify a heavier one in the CAD tool or in MeshLab.
@@ -197,7 +224,7 @@ Apply the factors in the model, simulate the same mission again and run the part
 when the model has caught up. A fit says what the flight did, not why - a factor on the thrust can be the mass, the
 propellers or the battery - and one flight corrects the model for that day's vehicle and weather: keep a correction
 when a second flight gives the same factor. Whether the 6-DOF's own output is sound (no jumps, its velocity the
-derivative of its position, its energy, its mass properties) is the first stage of *End to end*, *6-DOF on its own*.
+derivative of its position, its energy, its mass properties) is the first stage of *End to end*, *Physics model*.
 
 ## From the command line
 

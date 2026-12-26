@@ -276,7 +276,7 @@ The simulation's time starts at 0 s; the flight's counts from boot, and the test
 
 ## What was found
 
-Aligned, the files differ most in the roll doublets: the central region of the change is 4.5 to 36.9 s, and the first signal to diverge is the roll rate at 30.8 s - during the 20 degree doublet.
+Aligned, the files differ most in the roll doublets: the central region of the change is 27 to 36 s, the 20 degree doublet. The yaw stands slightly apart from the start (it was not commanded); of the test's own signals the roll leaves its noise first, at the first doublet (5 s).
 
 - **Roll is less damped in flight.** The simulation's roll follows the doublets and settles; the vehicle overshoots each one by about 15 % and rings once (the 20 degree doublet reaches about 24 degrees). The model assumes a damping ratio of 0.8; the vehicle behaves like 0.5. The roll angle and the roll rate **fail** their tolerances.
 - **Pitch is as the model.** Natural frequency 7 rad/s, damping 0.8 in both: the pitch angle and rate **pass**.
@@ -316,7 +316,7 @@ REPORT_HE = r"""# מודל מול הטיסה שלו
 
 ## מה נמצא
 
-אחרי הישור הקבצים שונים יותר מכול בדאבלטים של הגלגול: האזור המרכזי של השינוי הוא 4.5 עד 36.9 שניות, והסיגנל הראשון שסוטה הוא קצב הגלגול ב-30.8 שניות - בזמן הדאבלט של 20 מעלות.
+אחרי הישור הקבצים שונים יותר מכול בדאבלטים של הגלגול: האזור המרכזי של השינוי הוא 27 עד 36 שניות, הדאבלט של 20 מעלות. הכיוון רחוק מעט כבר מההתחלה (לא ניתנה לו פקודה); מבין הסיגנלים של הבדיקה הגלגול יוצא ראשון מהרעש שלו, בדאבלט הראשון (5 שניות).
 
 - **הגלגול מרוסן פחות בטיסה.** הגלגול בסימולציה עוקב אחרי הדאבלטים ומתייצב; הכלי חורג בכ-15% בכל אחד ומתנודד פעם אחת (הדאבלט של 20 מעלות מגיע לכ-24 מעלות). המודל מניח יחס שיכוך של 0.8; הכלי מתנהג כמו 0.5. זווית הגלגול וקצב הגלגול **נכשלים** בסבולות שלהם.
 - **העלרוד כמו במודל.** תדר עצמי 7 רדיאן לשנייה ושיכוך 0.8 בשניהם: זווית העלרוד והקצב שלו **עוברים**.

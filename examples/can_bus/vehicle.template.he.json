@@ -37,7 +37,7 @@
    "plots": [
     {
      "title": "הנסיעה, צבועה לפי מהירות",
-     "mode": "geo",
+     "mode": "3d",
      "signals": [],
      "objects": [
       {

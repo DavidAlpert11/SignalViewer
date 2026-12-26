@@ -43,6 +43,18 @@ def test_flags_are_conservative():
     assert len(rank(many)) == 1
 
 
+def test_the_crest_of_a_slow_wave_is_not_a_limit():
+    """a person read "sixdof.beta at its limit" of the peaks of a sine: written with three decimals its crest is flat for two
+    seconds, but the wave comes to it gently - a clip is reached at speed"""
+    t = np.arange(0, 240, 0.1)
+    for period in (20.0, 60.0, 126.0):
+        for digits in (2, 3):
+            wave = np.round(0.4 * np.sin(2 * np.pi * t / period), digits)
+            assert [f for f in scan("beta", t, wave, False) if f["kind"] == "saturated"] == [], (period, digits)
+    clipped = np.round(np.minimum(0.4 * np.sin(2 * np.pi * t / 60), 0.39), 3)
+    assert any(f["kind"] == "saturated" for f in scan("clip", t, clipped, False))
+
+
 def test_demo_runs():
     st = Store()
     heavy = st.open_file(os.path.join(DEMO, "heavy_payload.csv")).id

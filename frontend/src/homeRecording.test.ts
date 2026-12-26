@@ -54,11 +54,18 @@ describe("the colour rule for made signals", () => {
     expect(p.signals.map((s) => s.color)).toEqual([A, B, A, B]);
     expect(p.signals.every((s) => s.autoStyle)).toBe(true);
   });
-  it("made signals of two recordings alone make the plot one of two recordings", () => {
+  it("different signals of two recordings are not a comparison: each its own colour, none dotted (NC2-G)", () => {
     const p: Plot = { id: "p", title: "", signals: [line("derived/e.roll"), line("derived/twice"), line("derived/e2.roll")] };
     colorLines(p, runs, initialWorkspace());
-    expect(p.signals.map((s) => s.color)).toEqual([A, A, B]);
+    expect(new Set(p.signals.map((s) => s.color)).size).toBe(3);
+    expect(p.signals.every((s) => s.autoStyle === undefined)).toBe(true);
     expect(recordingLook({ ...p, signals: p.signals }, runs, "sim", "#888")?.get("derived/e2.roll")).toEqual({ color: "#888", widthMul: 0.5 });
+  });
+  it("by recording by hand: the files' colours and a style by name, as in a comparison", () => {
+    const p: Plot = { id: "p", title: "", byRecording: true, signals: [line("derived/e.roll"), line("derived/twice"), line("derived/e2.roll")] };
+    colorLines(p, runs, initialWorkspace());
+    expect(p.signals.map((s) => s.color)).toEqual([A, A, B]);
+    expect(p.signals.map((s) => s.autoStyle)).toEqual(["solid", "dot", "dashdot"]);
   });
   it("one of no recording keeps its name's colour rule", () => {
     const p: Plot = { id: "p", title: "", signals: [line("sim/Roll"), line("flt/Roll"), line("derived/diff")] };

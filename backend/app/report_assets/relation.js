@@ -1,13 +1,19 @@
 /* P8 (1.26): the pages' one formatter of distances and heights - metres / km, or feet / nautical miles (the
    app's Settings > Map and objects; the app's own is mapDefaults.ts fmtDistance). */
+/* a number with its unit, in the page's language (as the app's i18n/held.ts): in Hebrew the unit after the number, the sign before it */
+function svUnit(num, unit) {
+  "use strict";
+  const he = { m: "\u05de\u05f3", km: "\u05e7\u05f4\u05de", ft: "\u05e8\u05d2\u05dc", NM: "\u05de\u05d9\u05d9\u05dc \u05d9\u05de\u05d9" };
+  return document.documentElement.lang === "he" ? "\u2067\u2066" + num + "\u2069 " + he[unit] + "\u2069" : num + " " + unit;
+}
 function svDist(m, units) {
   "use strict";
   const a = Math.abs(m);
-  if (units === "imperial") return a >= 1852 ? (m / 1852).toFixed(2) + " NM" : (m / 0.3048).toFixed(0) + " ft";
-  return a >= 1000 ? (m / 1000).toFixed(a >= 10000 ? 1 : 2) + " km" : m.toFixed(a >= 100 ? 0 : 1) + " m";
+  if (units === "imperial") return a >= 1852 ? svUnit((m / 1852).toFixed(2), "NM") : svUnit((m / 0.3048).toFixed(0), "ft");
+  return a >= 1000 ? svUnit((m / 1000).toFixed(a >= 10000 ? 1 : 2), "km") : svUnit(m.toFixed(a >= 100 ? 0 : 1), "m");
 }
 
-/* The relation box of the offline pages (the 2D map and the 3D view, 1.26) - the app's relation box
+/* The relation box of the offline pages - the app's relation box
    (RelationPanel.tsx) in plain JS: the reference and the compared object at the page's time - range,
    horizontal distance, Δalt, bearing, relative bearing, closure, closest-approach time, heading Δ. The
    pair is chosen in its header (solid ring: the reference, dashed: compared); the toolbar's Relation
@@ -96,13 +102,12 @@ function svRelation(host, objs, S, pair, onPair, onSeek) {
   return api;
 }
 
-/* The toolbar both pages share: its words, the camera (Free · From above · Around it · Behind it · Cockpit - each page
-   has the ones it can do) and the object it is on
+/* The page's toolbar: its words, the camera (Free · On the object) and the object it is on
    (default the reference). `set(mode)` is called on a change. */
 function svToolbar(S, objs, start, set) {
   "use strict";
   const $ = function (id) { return document.getElementById(id); };
-  const words = { camT: S.camera, objT: S.object, timeT: S.time, help: S.help };
+  const words = { camT: S.camera, objT: S.object, timeT: S.time };
   Object.keys(words).forEach(function (id) { if ($(id)) $(id).textContent = words[id]; });
   [["zin", S.zin], ["zout", S.zout], ["fit", S.fit], ["theme", S.theme], ["rel", S.relationHint]].forEach(function (p) {
     const b = $(p[0]); if (b) { b.title = p[1]; b.setAttribute("aria-label", p[1]); } });
@@ -206,7 +211,7 @@ function svLegend(host, objs, S, onChange) {
 }
 
 /* P7 (1.26): a place's tag over the map / scene - its icon (the app's shape, embedded by the app) or a dot, and
-   its name; both pages draw them with this. `p`: {name, kind, color, img}. */
+   its name. `p`: {name, kind, color, img}. */
 function svPlaceTag(host, x, y, p) {
   "use strict";
   const d = document.createElement("div");
@@ -214,7 +219,8 @@ function svPlaceTag(host, x, y, p) {
   d.style.left = x + "px"; d.style.top = y + "px";
   if (p.kind === "point" && p.img) { const im = document.createElement("img"); im.src = p.img; im.alt = ""; d.append(im); }
   else if (p.kind === "point") { const i = document.createElement("i"); i.style.background = p.color || "#d29922"; d.append(i); }
-  const s = document.createElement("span"); s.textContent = p.name; d.append(s);
+  if (p.num && p.kind === "point" && !p.img) { const i = d.firstChild; i.className = "num"; i.textContent = p.num; d.style.zIndex = String(20 - p.num); }     // a report's departure: over what stands beside it
+  const s = document.createElement("span"); s.textContent = p.num ? p.name.replace(/^\d+( · )?/, "") : p.name; d.append(s);
   host.append(d);
   return d;
 }

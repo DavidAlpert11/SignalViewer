@@ -1,3 +1,4 @@
+import { plainOf } from "./i18n/drawn";
 /* LK-1: a value with its unit inside a Hebrew sentence ("מתחת ל-85 °C") is drawn scrambled ("85 C°") - the degree
    sign and the space take the sentence's direction. The value and its unit are isolated left to right (U+2066 …
    U+2069), as the sentences the app writes itself already do. Text with no Hebrew is returned as it is. */
@@ -7,5 +8,5 @@ const VALUE_UNIT = /(?<![\w\u2066])((?:(?<=^|\s)[-+−])?\d[\d.,]*(?:\s?(?:°\s?
 
 export function isolateUnits(text: string): string {
   if (!HEBREW.test(text)) return text;
-  return text.replace(VALUE_UNIT, (m) => (/[^\d.,+\-−]/.test(m) ? `\u2066${m}\u2069` : m));
+  return plainOf(text.replace(VALUE_UNIT, (m) => (/[^\d.,+\-−]/.test(m) ? "\u2066" + m + "\u2069" : m)));
 }

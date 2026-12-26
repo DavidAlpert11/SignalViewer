@@ -41,10 +41,22 @@ def para_rtl(text: str, lang: str) -> bool:
     if lang == "he" and HEB.search(text):
         return True
     m = re.search(r"[A-Za-z\u0590-\u05FF]", text)
-    return bool(m and HEB.match(m.group(0)))
+    # ... and an English sentence that opens with a Hebrew signal's name is still an English one
+    return bool(m and HEB.match(m.group(0))) and len(re.findall(r"[\u0590-\u05FF]", text)) > len(re.findall(r"[A-Za-z]", text))
 
 
 _AUTO_DIR = re.compile(r'<(p|h[1-6]|li|td|th) dir="auto"([^>]*)>(.*?)</\1>', re.S)
+
+
+names_ltr = R.names_ltr
+
+
+def _latin_dirs(body: str) -> str:
+    """The page of an English report: a sentence that opens with a Hebrew name is still read from the left (`para_rtl`)."""
+    def one(m):
+        text = re.sub(r"<[^>]+>", "", m.group(3))
+        return m.group(0) if not HEB.search(text) or para_rtl(text, "en") else '<%s dir="ltr"%s>%s</%s>' % (m.group(1), m.group(2), m.group(3), m.group(1))
+    return _AUTO_DIR.sub(one, body)
 
 
 def _hebrew_dirs(body: str) -> str:
@@ -257,10 +269,14 @@ def resolve(store, req: Dict, progress=None, for_html: bool = True) -> Tuple[Lis
     if any(it.get("kind") == "part" for it in items):
         # RE2: the ready-made parts write their Markdown in place of their marker, then it is parsed with the rest
         from app.reportparts import WithExtra, expand_all
-        # the app's preview keeps the editing hints (`| top N for more`); every delivered file leaves them out
-        text, extra = expand_all(store, text, items, req.get("lang", "en"), final=not req.get("preview"), foldable=for_html)
+        # the preview is the page that will be sent: an author's hint (`| ref NAME`) is not in it either (the ? help lists the options)
+        text, extra = expand_all(store, text, items, req.get("lang", "en"), final=True, foldable=for_html)
         store = WithExtra(store, extra)
     blocks = parse(text)
+    if not for_html:                             # a row's name is the page's anchor: a printed table has no use for it
+        for b in blocks:
+            for r in b["rows"] if b["t"] == "table" else ():
+                r[0] = _ROW_ID.sub("", r[0]) if r else ""
     values = [(k, it) for k, it in enumerate(items) if it.get("kind") == "value"]
     if values:
         for (k, it), res in zip(values, evaluate_fields([it for _, it in values], field_context(store))):
@@ -296,7 +312,7 @@ def field_context(store):
             return bool(store.is_state(sid))
         except Exception:                      # a closed signal is said by the read itself
             return False
-    return Context(store.signal, is_state, condition, derive, list(store.runs) if hasattr(store, "runs") else [])
+    return Context(store.signal, is_state, condition, derive, list(store.runs) if hasattr(store, "runs") else [], store.turn_of if hasattr(store, "turn_of") else lambda sid: None)
 
 
 # ------------------------------------------------------------------------------------------------ math
@@ -429,12 +445,16 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 @media print{.sec-ctl,.sec-gist,details.sec>summary::before{display:none}details.sec{border:0}}.st{display:inline-block;width:10px;height:10px;border-radius:50%;font-size:0;vertical-align:middle;margin-inline-end:3px;position:relative;top:-1px}
 .st-ok{background:#2E9E5B}.st-limit{background:linear-gradient(90deg,#D08A00 50%,transparent 50%);box-shadow:inset 0 0 0 1.5px #D08A00}
 .st-error{background:#D64545}
-.doc p,.doc li{overflow-wrap:anywhere}
+.doc p,.doc li{overflow-wrap:break-word}
+.doc.front>p:first-of-type{font-size:12.5px;color:var(--muted);margin-bottom:.5em}.doc.front>.sec-ctl{float:inline-end}
+.doc.front>ol:first-of-type{font-size:17px;line-height:1.45;padding-inline-start:1.4em}.doc.front>ol:first-of-type>li{margin-bottom:.45em;max-width:70ch}.doc.front>ol:first-of-type a{font-size:13px}
+.doc.front>p:nth-of-type(2){font-size:18px}.doc.front>ul:first-of-type{font-size:17px;line-height:1.45;padding-inline-start:1.3em;max-width:none}
+.doc.front>ul:first-of-type~ol:first-of-type{font-size:14.5px}
 .doc iframe.sv-dec:not([style*="fixed"]){width:100%!important}
 .doc p:has(> .pic-live),.doc p:has(> img.pic){max-width:none}.doc .pic-live{display:block}
 .doc h1,.doc h2,.doc h3,.doc h4{color:var(--ink-strong);line-height:1.25;margin:1.4em 0 .5em}
 .doc h1{font-size:26px}.doc h2{font-size:20px}.doc h3{font-size:16.5px}.doc h4{font-size:15px}
-.doc p,.doc li,.doc blockquote,.doc .callout{max-width:75ch}.doc p{margin:0 0 .8em}
+.doc p,.doc li,.doc blockquote,.doc .callout{max-width:75ch}.doc.front>p,.doc.front .caption{max-width:none}.doc p{margin:0 0 .8em}
 .doc code{font-family:"IBM Plex Mono",Consolas,monospace;font-size:.92em;background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:0 4px}
 .doc pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;overflow:auto;direction:ltr;text-align:left}
 .doc pre code{border:0;padding:0;background:none}
@@ -446,7 +466,7 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 .doc a{color:#2f6fd0;text-underline-offset:2px}[data-theme=dark] .doc a{color:#7fb0ff}
 .doc details.more{margin:-.2em 0 1em}.doc details.more>summary{cursor:pointer;font-style:italic;color:var(--muted);max-width:75ch}
 .doc details.more[open]>summary{margin-bottom:.4em}
-.doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit;overflow-wrap:anywhere}.doc table.md th{overflow-wrap:break-word}
+.doc .md-wrap{max-width:100%;overflow-x:auto}@media print{.doc .md-wrap{overflow:visible}}.doc table.md{width:auto;min-width:40%;margin:4px 0 14px}.doc table.md td,.doc table.md th{white-space:normal;text-align:start;direction:inherit;overflow-wrap:break-word}.doc table.md td:first-child{white-space:nowrap}.doc table.md tr:target{background:rgba(240,160,32,.18);outline:2px solid var(--amber)}
 .doc table.md td:not(:first-child){direction:inherit;text-align:start}
 .doc table.md td.num{direction:ltr;unicode-bidi:isolate}[dir=rtl] .doc table.md td.num{text-align:right}
 .doc hr{border:0;border-top:1px solid var(--line);margin:22px 0}
@@ -467,6 +487,7 @@ details.sec>summary:hover h2{text-decoration:underline;text-underline-offset:3px
 """
 
 
+_ROW_ID = re.compile(r"^\{#([\w-]+)\}")
 _NUM_CELL = re.compile(r"^(?=.*\d)[\s\d.,:%+\-−–()/·×e]*$")
 
 
@@ -510,7 +531,7 @@ def inline_html(nodes: Inline, items: List[dict], base: str = "") -> str:
     for nd in nodes:
         k = nd[0]
         if k == "text":
-            out.append(_esc(nd[1]))
+            out.append(_esc(names_ltr(nd[1])))
         elif k == "b":
             out.append("<strong>%s</strong>" % inline_html(nd[1], items, base))
         elif k == "i":
@@ -522,8 +543,13 @@ def inline_html(nodes: Inline, items: List[dict], base: str = "") -> str:
         elif k == "br":
             out.append("<br>")
         elif k == "link":
-            url = nd[2] if re.match(r"^(https?:|mailto:|#)", nd[2]) else "#"
-            out.append('<a href="%s">%s</a>' % (html.escape(url, quote=True), inline_html(nd[1], items, base)))
+            # a place in the report, or an address outside it (its own tab: never in the report's place); anything else - a path, a
+            # script - would load whatever the page is shown in: its words alone
+            url, inner = html.escape(nd[2], quote=True), inline_html(nd[1], items, base)
+            if re.match(r"(https?://|mailto:)[^\s]", nd[2], re.I):
+                out.append('<a href="%s" target="_blank" rel="noopener">%s</a>' % (url, inner))
+            else:
+                out.append('<a href="%s">%s</a>' % (url, inner) if len(nd[2]) > 1 and nd[2][0] == "#" else inner)
         elif k == "img":
             src = _img_src(nd[2], base)
             live = live_html(src) if src else None           # TR12: a report figure the page shows live (hover, zoom)
@@ -585,7 +611,10 @@ def blocks_html(blocks: List[dict], items: List[dict], S: Dict, theme: str, plot
                 num = ' class="num"' if tag == "td" and _NUM_CELL.match(c) else ""
                 return '<%s dir="auto"%s%s>%s</%s>' % (tag, num, ' style="text-align:%s"' % a if a else "", inline_html(parse_inline(c), items, base), tag)
             head = "".join(cell("th", c, j) for j, c in enumerate(b["head"]))
-            rows = "".join("<tr>%s</tr>" % "".join(cell("td", c, j) for j, c in enumerate(r)) for r in b["rows"])
+            def row(r):                                  # {#name} before a row's first words: a link on the page lands on that row
+                m = _ROW_ID.match(r[0]) if r else None
+                return ('<tr id="%s">' % m.group(1), [r[0][m.end():]] + list(r[1:])) if m else ("<tr>", r)
+            rows = "".join("%s%s</tr>" % (row(r)[0], "".join(cell("td", c, j) for j, c in enumerate(row(r)[1]))) for r in b["rows"])
             # a wide table (26 combinations as columns) scrolls on its own, the page keeps its width
             out.append('<div class="md-wrap"><table class="md"><thead><tr>%s</tr></thead><tbody>%s</tbody></table></div>' % (head, rows))
         elif t == "quote":
@@ -724,8 +753,7 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
         return blocks_html(bs, items, S, req.get("theme", "light"), plots, req.get("base") or "", req.get("words") or {})
     # RP2: the page being written shows every section open; the delivered page folds them under their status line
     body = render(blocks) if req.get("preview") else _folded(blocks, render, S)
-    if lang == "he":
-        body = _hebrew_dirs(body)
+    body = _hebrew_dirs(body) if lang == "he" else _latin_dirs(body)
     body = _status_dots(body)
     for p in plots:
         for s in p["signals"]:
@@ -735,7 +763,8 @@ def build_doc_html(store, req: Dict, progress=None) -> str:
     payload = {"lang": lang, "strings": {"toggle": S["toggle"], "link": S["link"], "unlink": S["unlink"], **({k: S[k] for k in ("rpPlay", "rpPause", "rpStory", "rpStoryHint", "rpStoryPrev", "rpStoryNext", "rpStoryStay")} if replay else {})},
                "tabs": payload_tabs, **({"replay": replay} if replay else {})}
     return R.fill_page({**req, "title": title}, S, payload, replay, intro="", nav="",
-                       panes='<div class="tabpane doc">%s</div>' % _with_hint(body, S, replay), summary="", css=DOC_CSS, hint=False)
+                       # the first screen of a report that opens with its bottom line: what it is, small; the answer, the largest thing on it
+                       panes='<div class="tabpane doc%s">%s</div>' % (" front" if any(it.get("part") == "bottomline" for it in req.get("items") or []) else "", _with_hint(body, S, replay)), summary="", css=DOC_CSS, hint=False)
 
 
 _TAG = re.compile(r"<[^>]+>")
@@ -768,9 +797,15 @@ def _fold(blocks: List[dict], level: int, render) -> str:
         head = render([blocks[i]])
         inner = _fold(part, level + 1, render) if level < 3 else render(part)
         text = _TAG.sub("", _CODE.sub("", inner))
+        for b in part:                                    # what the marks mean is no mark: a passed report's *How it was checked* was red
+            if b["t"] == "para" and b.get("text", "").startswith(("**Verdicts.**", "**הכרעות.**")):
+                text = text.replace(_TAG.sub("", render([b])), "")
         # the worst status only: a count would repeat one finding said in a table, a caption and the text
         st = "✖" if "✖" in text else "◐" if ("◐" in text or "⚠" in text) else "✔" if "✔" in text else ""
         lead = part[:next((j for j, b in enumerate(part) if b["t"] == "heading"), len(part))]   # its own text, not a subsection's
+        own = next((b["text"] for b in lead if b["t"] == "para" and b.get("text", "").startswith("\u2063")), "")
+        if own:                                          # a stage's answer that says it is sound; twice: words about the marks, no mark
+            st = "" if own.startswith("\u2063\u2063") else "✔"
         gist = ""
         for para in (b for b in lead if b["t"] == "para"):      # the first paragraph with words (not only a picture)
             one_html = render([para])
@@ -784,7 +819,8 @@ def _fold(blocks: List[dict], level: int, render) -> str:
             gist = one[:180] + ("…" if len(one) > 180 else "")
             break
         # a live page in it (the Sweeps decision page) is the answer itself: open (RP2 closed it - e2e sweeps_decision)
-        live = ' open' if 'class="pic-live"' in inner else ''
+        # ... and so is a recording's own opening in a report of several (reportparts_verdicts.ANSWER)
+        live = ' open' if 'class="pic-live"' in inner or any(b["t"] == "para" and b.get("text", "").startswith("\u2064") for b in lead) else ''
         out.append('<details class="sec sec%d"%s><summary>%s%s%s</summary><div class="sec-body">%s</div></details>'
                    % (level, live, head, '<span class="sec-st">%s</span>' % st if st else "",
                       # a Hebrew line that opens with a file or signal name is still right to left (para_rtl); the gist is
@@ -919,11 +955,11 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
         if st.fig is None or st.y - h < BOTTOM:
             new_page()
 
-    def text(s: str, size: float = 10.5, weight: str = "normal", color: str = ink, indent: float = 0.0, family: Optional[str] = None,
+    def text(s: str, size: float = 10.5, weight: str = "normal", color: str = ink, indent: float = 0.0, family: Any = None,
              gap: float = 0.4):
         width = max(20, int((0.8 - indent) * 8.27 * 72 / (0.52 * size)))
         for para in s.split("\n"):
-            rtl = rtl_of(para)
+            rtl = family is None and rtl_of(para)              # (code is read from the left, whatever names it has)
             # a formula is never split between lines: its spaces held while the line is wrapped
             held = re.sub(r"\$[^$]+\$", lambda m: m.group(0).replace(" ", "\u00a0"), para)
             for line in [x.replace("\u00a0", " ") for x in textwrap.wrap(held, width, break_long_words=False)] or [""]:
@@ -1158,7 +1194,7 @@ def build_doc_pdf(store, req: Dict, path: str, progress=None):
             elif t == "code" and b.get("lang") in ("latex", "tex") and texpic(tex_png(b["text"], "block")):
                 pass
             elif t == "code":
-                text(b["text"], 9, family="monospace", indent=indent + 0.02)
+                text(b["text"], 9, family=["monospace", *R.plt_fonts()], indent=indent + 0.02)
             elif t == "math":
                 if math_png(b["tex"], 14) is not None or not texpic(tex_png(b["tex"], "math")):
                     text("$%s$" % b["tex"], 14)
@@ -1200,17 +1236,27 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
         if para_rtl(text, lang):                   # each paragraph its own direction, as the page does
             ppr = par._p.get_or_add_pPr()
             b = OxmlElement("w:bidi"); b.set(qn("w:val"), "1"); ppr.append(b)
-            par.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+            # (its lines start at the right by that alone: "right" is counted from its start, and put them at the left)
             for r in par.runs:
                 rpr = r._r.get_or_add_rPr()
                 rt = OxmlElement("w:rtl"); rt.set(qn("w:val"), "1"); rpr.append(rt)
         return par
 
+    def rtl_table(t):
+        """A Hebrew report's table: its first column at the right, each cell in its own direction."""
+        if lang != "he":
+            return
+        t._tbl.tblPr.find(qn("w:tblStyle")).addnext(OxmlElement("w:bidiVisual"))         # (its place in the schema)
+        for row in t.rows:
+            for cell in row.cells:
+                for par in cell.paragraphs:
+                    rtlize(par, par.text)
+
     def runs(par, nodes: Inline, bold=False, italic=False):
         for nd in nodes:
             k = nd[0]
             if k == "text":
-                r = par.add_run(nd[1]); r.bold, r.italic = bold or None, italic or None
+                r = par.add_run(names_ltr(nd[1])); r.bold, r.italic = bold or None, italic or None
             elif k == "b":
                 runs(par, nd[1], True, italic)
             elif k == "i":
@@ -1218,7 +1264,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
             elif k == "link":
                 runs(par, nd[1], bold, italic)
             elif k == "code":
-                r = par.add_run(nd[1]); r.font.name = "Consolas"
+                r = par.add_run("\u2066%s\u2069" % nd[1] if HEB.search(nd[1]) else nd[1]); r.font.name = "Consolas"
             elif k == "br":
                 par.add_run().add_break()
             elif k == "math":
@@ -1250,11 +1296,12 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
         t = doc.add_table(rows=1, cols=max(1, len(head)))
         t.style = "Light Grid Accent 1"
         for c, h in enumerate(head):
-            t.rows[0].cells[c].text = h
+            t.rows[0].cells[c].text = names_ltr(h)
         for r in rows:
             cells = t.add_row().cells
             for c, v in enumerate(r[:len(head)]):
-                cells[c].text = v
+                cells[c].text = names_ltr(v)
+        rtl_table(t)
         for row in t.rows:
             for cell in row.cells:
                 for par in cell.paragraphs:
@@ -1355,6 +1402,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
                     cells = tbl.add_row().cells
                     for c, cell_text in enumerate(r[:len(head)]):
                         runs(cells[c].paragraphs[0], parse_inline(cell_text))
+                rtl_table(tbl)
                 doc.add_paragraph()
             elif t == "quote":
                 if b.get("kind") == "MORE":
@@ -1420,7 +1468,7 @@ def build_doc_docx(store, req: Dict, path: str, progress=None):
             pass
     if brand and brand.get("org"):
         small(brand["org"], True)
-    small("\t" + title + "\t" + S["page"] + " ")
+    small("\t" + names_ltr(title) + "\t" + S["page"] + " ")
     page = small("")                                    # Word's PAGE field: the number of the page it is printed on
     for kind, text in (("begin", None), (None, " PAGE "), ("separate", None), (None, "1"), ("end", None)):
         if kind:

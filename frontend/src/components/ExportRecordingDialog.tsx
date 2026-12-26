@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { api } from "../api";
 import { activeTab, pickPath, rangeKey, signalName, useApp } from "../store";
-import { useT } from "../i18n";
+import { ltr, useT } from "../i18n";
 import { Icon } from "../icons";
 import { signalUnit } from "../units";
 import { useEscape } from "./Overlays";
@@ -15,6 +15,7 @@ type TimeChoice = "all" | "view" | "cursors" | "where";
  *  recorded or at one rate. One file, or one per open file (the same signals by name in each). */
 export default function ExportRecordingDialog() {
   const t = useT();
+  const lang = useApp((s) => s.lang);
   const runs = useApp((s) => s.runs).filter((r) => r.format !== "derived");
   const ws = useApp((s) => s.ws);
   const cursor = useApp((s) => s.cursor);
@@ -139,7 +140,7 @@ export default function ExportRecordingDialog() {
             <fieldset className="sw-mode">
               <legend>{t("xrRun")}</legend>
               <select className="xr-run" value={runId} onChange={(e) => setRunId(e.target.value)} aria-label={t("xrRun")}>
-                {runs.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {runs.map((r) => <option key={r.id} value={r.id}>{ltr(r.name, lang)}</option>)}
                 <option value="*">{t("xrEveryRun")}</option>
               </select>
             </fieldset>

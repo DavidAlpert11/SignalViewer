@@ -9,10 +9,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.docfields import format_value
+from svcore.time_axis import is_clock, say_moment
 from svcore.palette import TRACE_COLORS, color_by_recording
 
 PALETTE = list(TRACE_COLORS)                     # MR1: the app's palette (svcore/palette.py)
-PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison", "parted", "changed")
+PARTS = ("toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison", "parted", "changed", "gaps")
 UNITS = {"position": "m", "velocity": "m/s", "attitude": "deg"}
 
 S: Dict[str, Dict[str, Any]] = {
@@ -45,15 +46,18 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_units_diff": "{m} is in {b} and its command {s} in {a}, units that do not convert into each other: compared as they are.",
         "error": "error (right axis)", "not_settled": "not settled ({n})",
         "trk_legend": "not settled (n): n of the pair's steps had not settled when the next command came or the recording ended.",
-        "trk_cap": "Largest error {max} at {t} s; RMS {rms}.", "trk_cap_steps": " {n} steps, overshoot up to {o} % (at {to} s).", "trk_cap_steps1": " 1 step, overshoot {o} % (at {to} s).",
+        "trk_cap": "Largest error {max} at {t} s; RMS {rms}.", "trk_cap_jump": "RMS error {rms}; the largest, {max}, is the command's own step at {t} s.", "trk_cap_steps": " {n} steps, overshoot up to {o} (at {to} s).", "trk_cap_steps1": " 1 step, overshoot {o} (at {to} s).",
         "trk_hl": "{m} followed {s} with RMS error {rms} (max {max} at {t} s)", "trk_hl_fail": "{m} outside ±{tol} for {out} % of the time",
         "none_nav": "Fewer than two map objects with a position in the open files - nothing to compare.",
-        "nav_intro": "**Navigation errors against {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
-        "nav_guess": "the reference was guessed: {cls}{h}", "nav_chosen": "the chosen reference",
+        "nav_intro": "**Navigation errors against {ref}** ({why}); {n} compared on every sample, in north / east / down.",
+        "nav_intro_from": "**Differences from {ref}** ({why}); {n} compared on every sample, in north / east / down.",
+        "nav_guess": "{cls}{h}", "nav_chosen": "the chosen reference",
+        "nav_cls": {"truth": "the truth in the recording", "gnss": "the GNSS in the recording - it has an error of its own", "precise": "the more precise receiver", "chosen": "kept with the recording"},
+        "nav_alone": "no truth and no receiver to compare with: these are differences between the solutions, not errors",
         "qty": {"position": "Position", "velocity": "Velocity", "attitude": "Attitude"},
         "nav_head": ["Object", "Error", "RMS", "Mean", "95 %", "Max", "at (s)"],
         "nav_axis": "{c} - {q} error [{u}] against {ref}", "nav_hl": "{o}: {q} error up to {max} {u} (at {t} s), 95 % within {p95} {u}",
-        "nav_left": "Left out: {list}.",
+        "nav_left": "Left out: {list}.", "nav_comp": {}, "nav_far": {"horizontal error": "horizontal distance", "vertical error": "vertical distance", "3D error": "3D distance", "speed error (m/s)": "speed difference (m/s)"}, "nav_what": "Component", "nav_n1": "1 object", "nav_n": "{n} objects", "nav_no": {"no_velocity": "{o} has no velocity", "no_attitude": "{o} has no attitude of its own in angles", "no_origin": "{o} has no origin"},
         "none_st": "No state signals in the open files (a mode, phase or state - text values or a few whole-number levels).",
         "none_st_levels": "No signal named like a mode, phase or state. Signals with a few whole-number levels: {names} - write [[states {first}]] for one of them.",
         "st_intro": "**{name}** - {n} stretches, {c} changes{dropped}.", "st_dropped": " ({n} shorter than {min} s not listed)",
@@ -65,43 +69,50 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "Most time in **{s}** ({p} %). Changes: {list}.", "st_more": "and {n} more", "st_hl": "{name}: {n} changes, most time in {s} ({p} %)",
         "none_tr": "No map object with a latitude and a longitude in the open files.", "no_of": "No open recording is named {name} - `| of NAME` takes a recording's name as Recordings shows it.",
         "tr_head": ["", "Value", "at (s)"], "tr_dur": "Duration", "tr_trav": "Distance travelled", "tr_far": "Farthest from the start",
-        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}). Turn it, zoom, move the time.", "tr_3d_cap0": "Each object at its own position and attitude. Turn it, zoom, move the time.", "tr_3d_more": "and {n} more",
+        "tr_high": "Highest", "tr_low": "Lowest", "tr_above": "{v} from the start", "tr_speed": "Fastest (from the positions)", "tr_plot": "Track of {o}", "tr_map": "The tracks on the map", "tr_3d": "The trajectory in 3D - {objs}", "tr_3d_cap": "Each object at its own position and attitude; the dots on {o}'s track: where {s} changed ({n}).", "tr_3d_at": "The whole run, the vehicle at the first departure: {what}, at {t} s. The numbers are the departures' own.", "tr_wp": "Waypoint {k}", "tr_wp_missed": "missed by {d}", "tr_target": "Target",
+        "tr_3d_cap0": "Each object at its own position and attitude.", "tr_3d_more": "and {n} more",
         "tr_intro": "**{o}** in {f}, from {t0} s to {t1} s.",
         "tr_hl": "{o}: {d} travelled, {far} from the start at most",
         "none_diff": "One file is open - open two or more to compare them.",
-        "diff_intro": "Compared **{others}** with **{base}** (the baseline), on the baseline's samples in their common time: "
-                      "**{n} signals** in both - {same} the same (under {tol} of how much each moves), {small} with small differences, **{large} with large ones**.",
+        "diff_intro": "Compared **{others}** with **{base}** (the baseline), in their common time: **{n} signals** in both - "
+                      "**{different} beyond their own noise**, {same} within it{unknown}{usual}.",
+        "diff_unknown": ", {n} cannot be told", "diff_usual": ", {n} beyond it but no more than the other runs",
+        "diff_limit": "By your limits - the same under {tol} of how much each moves, large from {tol2}: {same} the same, {small} with small differences, **{large} with large ones**.",
+        "diff_cannot": "*Cannot be told:* {list}.",
         "diff_only": "Only in one file: {list}.", "diff_skip": "Not compared: {n} time / counter signals.",
         "diff_shift": "{other} looks like {base}, {s} s {when} (± {u} s; {n} signals agree) - the differences below are for the times as recorded; line them up (Compare's *Align*, or [[parted]] with `align shift`) to see what differs besides.",
         "diff_later": "later", "diff_earlier": "earlier",
-        "diff_region": "**The central region of the change: {a} – {b} s.**", "diff_first": " First to diverge: **{name}** at {t} s.",
-        "diff_how": "*How it is measured:* the difference on every sample as a share of how much the signal moves "
+        "diff_region": "**The central region of the change: {a} – {b} s.**",
+        "diff_how": "*How it is measured:* *against its noise* - how many times the scatter that two samples of the same signal differ by, read from these recordings; then the difference on every sample as a share of how much the signal moves "
                     "(its 1st–99th percentile span); *overall* over the whole common time, *in its region* in the 1 % slices "
                     "where it is largest - a signal the same everywhere but in one place has a small overall and a large peak.",
-        "diff_head": ["Signal", "File", "Overall", "In its region", "Region (s)", "First diverged (s)", "Shape"],
+        "diff_head": ["Signal", "File", "Against its noise", "Overall", "In its region", "Region (s)", "First diverged (s)", "Shape"],
         "diff_plot": "{name} - {a} – {b} s", "diff_cap": "{others} against {base}: {o} overall, {p} in this region.",
         "diff_where": "Where the files differ", "diff_where_cap": "Each signal's difference over time, as % of how much it moves.",
         "diff_where_y": "difference [% of its span]",
         "diff_states": "**States that differ:**", "diff_params": "**Parameters that differ** ({n})",
         "diff_rest": "**The other differences** ({n})", "diff_hl": "{name} differs from {base} mostly in {a} – {b} s ({p} in its region)",
-        "diff_hl_region": "The files differ most in {a} – {b} s; first to diverge: {name} at {t} s",
-        "diff_same": "The files are the same in every compared signal.",
+        "diff_hl_region": "The files differ most in {a} – {b} s{first}",
+        "diff_same": "No signal differs beyond its own noise.",
+        "diff_kinds": "Not compared: {a} and {b} hold different things - under half of their signals have the same names.",
+        "tr_apart": "The tracks are in {n} places too far apart for one map: each has its own.",
+        "hp_known": "{f} - the automatic checks: nothing beside the departures already said.", "hp_more": "{f} - the automatic checks, beside the departures already said:",
         "diff_apart": "**Nothing compared: the files have no common time.** {base} covers {b0} – {b1} s, {other} {o0} – {o1} s. "
                       "Align their time first (a file's menu ▸ *Align time with another file…*), then make the report again.", "param": "Parameter",
         "mo_head": ["Time (s)", "Moment", "Detail"], "mo_intro": "**{f}** - {n} moments worth a look, in time order.", "mo_intro1": "**{f}** - one moment worth a look.",
-        "mo_none": "Nothing special found in the open files.",
+        "mo_none": "Nothing special found in the open files.", "mo_begins": "begins", "mo_ends": "is over", "mo_jump": "{o} jumps by {v} m", "mo_jump_det": "a step its motion does not explain", "mo_run": "**{f}** - {n} moments, in time order: {what}.", "mo_what": {"phase": "where the mode changed", "left": "what stood out and when it was over", "jump": "a position that jumped", "air": "leaving the ground and coming back"},
         "mo": {"phase": "{s} begins", "state": "{name}: {a} → {b}", "takeoff": "Leaves the ground", "landing": "Back on the ground",
                "highest": "Highest", "farthest": "Farthest from the start", "stuck": "{sig} stuck", "saturated": "{sig} at its {edge}",
-               "gap": "No samples", "spike": "{sig} spike", "error": "Largest {m} error", "burst": "{n} signals spike together"},
+               "gap": "No samples", "dip": "{sig} gone and back", "spike": "{sig} spike", "error": "Largest {m} error", "burst": "{n} signals spike together"},
         "mo_burst": "{k} spikes until {b} s: {list}",
-        "mo_det": {"stuck": "at {v} for {d} s", "saturated": "{v} for {d} s", "gap": "{d} s without samples", "spike": "{v}", "spikes": "{v} (the largest of {n} spikes, until {b} s)",
+        "mo_det": {"stuck": "at {v} for {d} s", "saturated": "{v} for {d} s", "gap": "{d} s without samples", "dip": "{v} for {d} s", "spike": "{v}", "spikes": "{v} (the largest of {n} spikes, until {b} s)",
                    "highest": "{v} m", "farthest": "{v}", "error": "{v} (command {c})", "takeoff": "{v} m above the start", "landing": ""},
         "edge": {"max": "maximum", "min": "minimum"},
         "ev_hl": "{f}{span} s: {top} - with it {n} more findings: {rest}", "ev_hl1": "{f}{span} s: {top} - with it: {rest}", "mo_hl": "{f}: {what} at {t} s", "mo_times": "{what} ×{n}", "mo_hl_many": "{f}: {n} signals at {t} s - {list}",
         "n_sigs": ["1 signal", "{n} signals"], "ov_quality1": "Data quality: 1 signal needs a look - {kinds}: {list}.",
         "ov_intro": "**{f}** - {n}, {d} s (from {t0} to {t1} s){r}.", "ov_rate": "about {r} samples a second",
         "ov_quality": "Data quality: {n} need a look - {kinds}: {list}.", "ov_clean": "Data quality: nothing to say - no missing values, gaps, repeated or backward time stamps, or rate changes.",
-        "ov_kind": {"missing": "missing values", "gaps": "gaps", "duplicates": "repeated time stamps", "backwards": "time going back", "rateChanges": "rate changes"},
+        "ov_kind": {"missing": "missing values", "gaps": "gaps", "duplicates": "repeated time stamps", "backwards": "time going back", "rateChanges": "rate changes", "frozen": "stopped changing"},
         "ov_head": ["Signal", "Min", "Max", "Mean", "Std", "Max at (s)"], "ov_more": "The first {n} of {m} signals{h}.", "ov_const": "(constant)",
         "ov_clock": "Its time is a clock's: the recording starts at {t}.",
         "ov_samples": "Samples: {n} read; every number in this report uses all of them - plots are reduced for drawing only, keeping each pixel's lowest and highest value.",
@@ -219,9 +230,10 @@ S: Dict[str, Dict[str, Any]] = {
         "ans_fail1": "**The answer:** one problem to look at - {top}{warn}.",
         "ans_fail": "**The answer:** {n} problems to look at - the largest: {top}{warn}.",
         "ans_warn_tail1": "; and one warning", "ans_warn_tail": "; and {n} warnings",
-        "ans_warn1": "**The answer:** no problem found; one point to check - {top}.",
-        "ans_warn": "**The answer:** no problem found; {n} points to check - the largest: {top}.",
+        "ans_warn1": "**The answer:** nothing stands out. One point worth knowing: {top}.",
+        "ans_warn": "**The answer:** nothing stands out. {n} points worth knowing, the largest: {top}.",
         "ans_ok": "**The answer:** nothing out of the ordinary was found - no problem and no warning in what the parts below checked.",
+        "ans_found": "**The answer:** {top}.", "ans_found_too": "**What stands out in the recording:** {top}.", "ans_found_rest": "Also: {list}.",
         "ans_glance": "**At a glance:**",
         "facts": {"lag": "Test after reference", "files": "Files", "dur": "Duration", "trav": "Travelled", "far": "Farthest from the start", "high": "Highest above the start",
                   "speed": "Fastest", "mode": "Most of the time", "req": "Requirements met", "pairs": "Commanded / measured pairs",
@@ -239,7 +251,7 @@ S: Dict[str, Dict[str, Any]] = {
         "rn_no_signal": "None of the open runs has a signal named \"{s}\".",
         "rn_run": "Run", "rn_duration": "Recording length [s]", "rn_param": "parameter {n}", "rn_name_param": "{n} (file name)",
         "rn_stat": {"mean": "mean", "max": "max", "min": "min", "std": "spread (std)", "final": "final", "rms": "rms", "range": "range", "first": "first",
-                    "argmax": "time of max", "argmin": "time of min", "overshoot": "overshoot [%]", "settle": "settling time [s]"},
+                    "argmax": "time of max", "argmin": "time of min", "overshoot": "overshoot past the last value [%]", "settle": "settling time to the last value ±2 % [s]"},
         "rn_intro": "{n} runs, {m} numeric signals. The table shows the signals whose mean differs most between the runs.",
         "rn_more_runs": "{n} more runs are not listed.",
         "rn_same": "No signal's mean differs between the runs by more than 1 % of its range.",
@@ -289,8 +301,8 @@ S: Dict[str, Dict[str, Any]] = {
         "why_not_number": "The column \"{c}\" holds no numbers.",
         "sweep_why_usage": "[[sweep why COLUMN]] or [[sweep why COLUMN > 3]]: name the result column.",
         # 1.50: [[health]] - the automatic check of each file (the Checks panel's findings)
-        "hp_finding": "Finding", "hp_when": "At (s)", "hp_none": "No file is open.", "hp_run": "Run",
-        "hp_runs": "**{k} of {n} runs** have something outside the app's own bounds ({c} findings); in the others nothing is outside.",
+        "hp_finding": "Finding", "hp_when": "At (s)", "hp_said": "**{f}** - the automatic checks (the *Checks* panel's): {v}", "hp_none": "No file is open.", "hp_run": "Run",
+        "hp_runs": "**{k} of {n} runs** have something outside the app's own bounds ({c} remarks of the health check); in the others nothing is outside.",
         "hp_runs_none": "Nothing outside the app's own bounds in the {n} runs ({c} checks looked at).",
         "str_usage": "Write the condition, and after a semicolon the signals to draw: [[stretches {Speed} > 12; MotorTemp]].",
         "str_bad": "The condition {c} cannot be read: {e}",
@@ -308,7 +320,26 @@ S: Dict[str, Dict[str, Any]] = {
         # IV7: [[parted]] - where two runs parted; [[changed]] - what changed between two moments (app/reportparts_investigate.py)
         # IV9: the account of a divergence, one sentence per event - the one wording of both the report and the command
         # line (app/reportparts_investigate.py story_sentence; signalviewer-cli parted prints the English)
-        "st": {"more": " and {n} more", "between": "between {a} and {b} s", "at": "{t} s", "above": "A above B", "below": "B above A",
+        "st": {"ans": {"one": "{name} came first: it left its own noise {at}", "one_digits": "{name} came first: it parted {at}", "at": "at {t} s", "start": "from the first sample on",
+                       "by_noise": ", by up to {x} times it", "by_digits": ", by up to {x} times its last written digit (these runs have no noise)",
+                       "tie": "{names} came first, together, {at}: too close in time to say which of them was before the others.",
+                       "farthest": "Farthest out: {name}, {by}.", "size_noise": "{x} times its noise", "size_digits": "{x} times its last written digit",
+                       "stayed": "Of these, only {names} stayed apart most of the time after.", "copy": "The runs are copies of each other until {names} parted, {at}.",
+                       "then": "Followed by {list}.", "later": "{names} ({dt} s later)", "later_about": "{names} (about {dt} s later)",
+                       "none": "No signal left its own noise.", "already": "Nothing new parted: {n} signals were already apart at the start.",
+                       "already1": "Nothing new parted: 1 signal was already apart at the start.",
+                       "walks": "No event: {names} drift apart as two sums of noise do.",
+                       "left_few": "{n} signals have too few samples to know their noise.", "left_few1": "1 signal has too few samples to know its noise.",
+                       "left_unrelated": "{n} signals share no common course in the two runs: only their level and scatter can be compared.",
+                       "left_unrelated1": "1 signal shares no common course in the two runs: only its level and scatter can be compared.",
+                       "left_wanders": "In {n} signals a slow noise cannot be told from a slow difference.",
+                       "left_wanders1": "In 1 signal a slow noise cannot be told from a slow difference."},
+               "cell": {"times": "{x} × its noise", "usual": "{x}, as the other runs", "different": "different", "different_digits": "beyond its digits",
+                        "different_constant": "another constant", "different_brief": "a sample or two", "same": "within its noise",
+                        "same_digits": "the same", "same_step": "one step, now and then", "same_level": "only noise, at one level", "same_constant": "the same", "unknown": "cannot tell",
+                        "unknown_short": "cannot tell: too few samples", "unknown_unrelated": "cannot tell: no common course",
+                        "unknown_wanders": "cannot tell: slow noise or a slow difference", "unknown_clock": "a clock", "unknown_nodata": "no samples together"},
+               "more": " and {n} more", "between": "between {a} and {b} s", "at": "{t} s", "above": "A above B", "below": "B above A",
                "parted": "{sig} parted{first} ({dir})", "parted_tie": "{sig} parted{first}, together (their order cannot be told)",
                "first": " first", "first_tie": " first", "artefact": " - {names}: an artefact of the angles", "then": "; then {list}", "then_one": "{sig} ({t} s)",
                "outside": "{sig} left everything {ref} did: {value} ({ref} stayed within {lo} .. {hi}); at most {extreme}, {pct} % of {ref}'s range beyond it{back}{after}",
@@ -339,11 +370,8 @@ S: Dict[str, Dict[str, Any]] = {
                "runaway": "{sig}: A - B runs away, doubling every {d} s ({run} moves away){after}",
                "cascade": "{n} of {of} signals not yet apart part within {w} s: the cascade - what parts after it is a consequence",
                "drift": "{sig}: A and B drift apart as two sums of independent noise do - the difference grows like a random walk, with no event",
-               "look_drift": "only {names} parted ({at}): A and B drift apart as two sums of independent noise do - no event to look for there",
                "copy": "{sig}: A and B are copies of each other until here - from here each has its own values",
                "copy_n": "{n} signals ({sig}): A and B are copies of each other until here - from here each has its own values",
-               "look_copy": "the runs are one recording until {at} - from there each has its own values ({names})",
-               "look_copy1": "{names}: A and B are copies of each other until {at} - from there each has its own values",
                "unknown": "{sig}: {kind}",
                "after": "; {dt} s after {names} {what}",
                "after_what": {"parted": "parted", "outside": "left {ref}'s range", "state": "switched", "limit": "came to rest on its limit",
@@ -363,9 +391,8 @@ S: Dict[str, Dict[str, Any]] = {
                "shift_row_drift": ", growing from {a} s to {b} s",
                "shift_all_note": "Lined up as now, every parting below is the shift.",
                "shift_before": "As recorded, before lining up by {s} s - the shift's partings:",
-               "look_label": "Where to look first", "look": "{names} {verb} first ({at})", "look_parted": "parted", "look_switched": "switched",
-               "look1": "{names} {verb} first ({at})", "look_parted1": "parted", "look_switched1": "switched",
-               "look_event": "; the first thing {run} did that {ref} never did: {what} ({at})", "look_of": "{kind} - {names}",
+               "look_label": "Also worth a look",
+               "look_event": "the first thing {run} did that {ref} never did: {what} ({at})", "look_of": "{kind} - {names}",
                # the screen's words (frontend i18n stK_*)
                "kinds": {"parted": "parted", "outside": "left the reference's range", "relation": "two signals stopped tracking",
                          "jump": "a jump", "limit": "came to rest on a limit", "state": "a switch", "runaway": "a runaway",
@@ -382,6 +409,7 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_short": "Differs for single samples - too short to count as a parting: {list}.",
         "pa_short_head": "{n} signals differ for single samples - see below.", "pa_short_head1": "1 signal differs for single samples - see below.",
         "pa_short_one": "{name} ({n} times, first at {t} s)", "pa_short_once": "{name} (once, at {t} s)",
+        "pa_only_noise": "**Nothing but noise in both runs - only their level and scatter were compared** ({n}): {list}.",
         "pa_unrelated": "**A and B share no common variation - only their level and spread can be compared** ({n}): {list}.",
         "pa_heat_story": "the account's lines",
         "pa_need": "This part compares two runs: open two recordings (or name them: [[parted A B]]).",
@@ -428,7 +456,7 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_skip": {"constant": "constant", "constantDiffers": "a constant that differs - see the inputs", "counter": "a counter",
                     "heartbeat": "a clock / heartbeat"},
         "pa_nodata": "**No samples together in the range** ({n}): {list}.",
-        "pa_hl": "{a} and {b} parted first in {name} at {t} s ({n} signals parted){inputs}",
+        "pa_hl": "{a} and {b}: {said}{inputs}",
         "pa_hl_inputs": "; what differs in the inputs: {list}",
         "wc_args": "Name one recording: [[changed FILE | from T0, to T1]].",
         "wc_need_span": "What changed needs the moment: [[changed FILE | from T0, to T1]] (seconds, the second after the first).",
@@ -481,7 +509,7 @@ S: Dict[str, Dict[str, Any]] = {
             (r"never settles within ±(\S+) of (\S+) \(still outside at the end, (\S+) s\)",
              "לא מתייצב בתוך ±\u2066{0}\u2069 סביב \u2066{1}\u2069 (עדיין מחוץ בסוף, \u2066{2}\u2069 ש')"),
             (r"overshoot (\S+) % of the step (\S+) → (\S+)(?: at (\S+) s)? \((at most|more than) (\S+) %\)",
-             "חריגה (overshoot) \u2066{0}\u2069% מהמדרגה \u2066{1} → {2}\u2069{3} ({4}\u2066{5}\u2069%)"),
+             "חריגת יתר של \u2066{0}\u2069% מהמדרגה \u2066{1} → {2}\u2069{3} ({4}\u2066{5}\u2069%)"),
             (r"rise time \(10 → 90 %\) (\S+) s \((at most|more than) (\S+) s\)",
              "זמן עלייה (\u206610 → 90%\u2069) \u2066{0}\u2069 ש' ({1} \u2066{2}\u2069 ש')"),
             (r"never reaches 90 % of the step (\S+) → (\S+)", "לא מגיע ל־90% מהמדרגה \u2066{0} → {1}\u2069"),
@@ -506,15 +534,21 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_units_diff": "{m} ביחידות {b} והפקודה שלו {s} ב-{a}, יחידות שאינן ממירות זו לזו: הושוו כמו שהם.",
         "error": "שגיאה (ציר ימני)", "not_settled": "לא התייצב ({n})",
         "trk_legend": "לא התייצב (n): n מהצעדים של הזוג לא התייצבו עד שהגיעה הפקודה הבאה או עד סוף ההקלטה.",
-        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_steps": " {n} צעדים, overshoot עד {o} % (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, overshoot {o} % (בזמן {to} ש').",
+        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_jump": "שגיאת RMS {rms}; הגדולה ביותר, {max}, היא המדרגה של הפקודה עצמה בשנייה {t}.", "trk_cap_steps": " {n} צעדים, חריגת יתר עד {o} (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, חריגת יתר {o} (בזמן {to} ש').",
         "trk_hl": "{m} עקב אחרי {s} בשגיאת RMS {rms} (מרבית {max} בזמן {t} ש')", "trk_hl_fail": "{m} מחוץ ל-±{tol} ב-{out} % מהזמן",
         "none_nav": "פחות משני אובייקטים עם מיקום בקבצים הפתוחים - אין מה להשוות.",
-        "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
-        "nav_guess": "הייחוס נוחש: {cls}{h}", "nav_chosen": "הייחוס שנבחר",
+        "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} על כל הדגימות, בצפון / מזרח / מטה.",
+        "nav_intro_from": "**הפרשים מ־{ref}** ({why}); {n} על כל הדגימות, בצפון / מזרח / מטה.",
+        "nav_guess": "{cls}{h}", "nav_chosen": "הייחוס שנבחר",
+        "nav_cls": {"truth": "האמת שבהקלטה", "gnss": "ה־GNSS שבהקלטה - יש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "נשמר עם ההקלטה"},
+        "nav_alone": "אין אמת ואין מקלט להשוות אליהם: אלה הפרשים בין הפתרונות, לא שגיאות",
         "qty": {"position": "מיקום", "velocity": "מהירות", "attitude": "זוויות"},
         "nav_head": ["אובייקט", "שגיאה", "RMS", "ממוצע", "95 %", "מרבית", "בזמן (ש')"],
         "nav_axis": "{c} - שגיאת {q} [{u}] מול {ref}", "nav_hl": "{o}: שגיאת {q} עד {max} {u} (בזמן {t} ש'), 95 % בתוך {p95} {u}",
-        "nav_left": "לא הושוו: {list}.",
+        "nav_left": "לא הושוו: {list}.", "nav_no": {"no_velocity": "ל־{o} אין מהירות", "no_attitude": "ל־{o} אין זוויות משלו", "no_origin": "ל־{o} אין נקודת מוצא"},
+        "nav_far": {"horizontal error": "מרחק אופקי", "vertical error": "מרחק אנכי", "3D error": "מרחק תלת־ממדי", "speed error (m/s)": "הפרש מהירות (מ׳/שנ׳)"}, "nav_what": "רכיב", "nav_n1": "אובייקט אחד, בהשוואה", "nav_n": "{n} אובייקטים, בהשוואה",
+        "nav_comp": {"Δnorth": "הפרש צפון", "Δeast": "הפרש מזרח", "Δdown": "הפרש מטה", "Δup": "הפרש מעלה", "horizontal error": "שגיאה אופקית", "vertical error": "שגיאה אנכית", "3D error": "שגיאה תלת־ממדית",
+                     "Δv north": "הפרש מהירות צפון", "Δv east": "הפרש מהירות מזרח", "Δv down": "הפרש מהירות מטה", "speed error (m/s)": "שגיאת מהירות (מ׳/שנ׳)", "Δroll": "הפרש גלגול", "Δpitch": "הפרש עלרוד", "Δyaw": "הפרש סבסוב"},
         "none_st": "אין בקבצים הפתוחים סיגנלי מצב (מוד, שלב או מצב - ערכי טקסט או כמה רמות שלמות).",
         "none_st_levels": "אין סיגנל ששמו כמו מוד, שלב או מצב. סיגנלים עם כמה רמות שלמות: {names} - כתבו [[states {first}]] לאחד מהם.",
         "st_intro": "**{name}** - {n} קטעים, {c} מעברים{dropped}.", "st_dropped": " ({n} קצרים מ-{min} ש' לא ברשימה)",
@@ -526,42 +560,50 @@ S: Dict[str, Dict[str, Any]] = {
         "st_most": "רוב הזמן ב-**{s}** ({p} %). מעברים: {list}.", "st_more": "ועוד {n}", "st_hl": "{name}: {n} מעברים, רוב הזמן ב-{s} ({p} %)",
         "none_tr": "אין בקבצים הפתוחים אובייקט עם קו רוחב וקו אורך.", "no_of": "אין הקלטה פתוחה בשם {name} - ‏`| of NAME` מקבל את שם ההקלטה כפי שהוא מופיע בהקלטות.",
         "tr_head": ["", "ערך", "בזמן (ש')"], "tr_dur": "משך", "tr_trav": "מרחק שעבר", "tr_far": "הכי רחוק מההתחלה",
-        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}). אפשר לסובב, להתקרב ולהזיז את הזמן.", "tr_3d_cap0": "כל אובייקט במיקום ובוויסות שלו. אפשר לסובב, להתקרב ולהזיז את הזמן.", "tr_3d_more": "ועוד {n}",
+        "tr_high": "הגובה הרב ביותר", "tr_low": "הגובה הנמוך ביותר", "tr_above": "{v} ביחס להתחלה", "tr_speed": "המהירות הגבוהה ביותר (מחושבת מהמיקומים)", "tr_plot": "המסלול של {o}", "tr_map": "המסלולים על המפה", "tr_3d": "המסלול בתלת-ממד - {objs}", "tr_3d_cap": "כל אובייקט במיקום ובוויסות שלו; הנקודות על המסלול של {o}: היכן {s} השתנה ({n}).", "tr_3d_at": "כל הריצה, הכלי בחריגה הראשונה: {what}, בשנייה {t}. המספרים הם מספרי החריגות.", "tr_wp": "נקודת ציון {k}", "tr_wp_missed": "הוחמצה ב־{d}", "tr_target": "המטרה",
+        "tr_3d_cap0": "כל אובייקט במיקום ובוויסות שלו.", "tr_3d_more": "ועוד {n}",
         "tr_intro": "**{o}** ב-{f}, מ-{t0} ש' עד {t1} ש'.",
         "tr_hl": "{o}: עבר {d}, התרחק עד {far} מההתחלה",
         "none_diff": "פתוח קובץ אחד - פתח שניים או יותר כדי להשוות.",
-        "diff_intro": "**{others}** הושוו מול **{base}** (הבסיס), על הדגימות של הבסיס בזמן המשותף: "
-                      "**{n} סיגנלים** בשני הקבצים - {same} זהים (פחות מ-{tol} מכמה שכל אחד זז), {small} בהבדל קטן, **{large} בהבדל גדול**.",
+        "diff_intro": "**{others}** הושוו מול **{base}** (הבסיס), בזמן המשותף: **{n} סיגנלים** בשני הקבצים - "
+                      "**{different} מעבר לרעש של עצמם**, {same} בתוכו{unknown}{usual}.",
+        "diff_unknown": ", על {n} אי אפשר לדעת", "diff_usual": ", {n} מעבר לו אבל לא יותר משאר הריצות",
+        "diff_limit": "לפי הגבולות שלך - זהה מתחת ל-{tol} מכמה שכל אחד זז, גדול מ-{tol2}: {same} זהים, {small} בהבדל קטן, **{large} בהבדל גדול**.",
+        "diff_cannot": "*אי אפשר לדעת:* {list}.",
         "diff_only": "רק בקובץ אחד: {list}.", "diff_skip": "לא הושוו: {n} סיגנלי זמן / מונה.",
         "diff_shift": "{other} נראה כמו {base}, {s} ש' {when} (± {u} ש'; {n} סיגנלים מסכימים) - ההבדלים למטה הם לפי הזמנים כפי שנרשמו; יישרו אותם (*יישור* בהשוואה, או [[parted]] עם `align shift`) כדי לראות מה שונה מלבד זה.",
         "diff_later": "מאוחר יותר", "diff_earlier": "מוקדם יותר",
-        "diff_region": "**האזור המרכזי של השינוי: {a} – {b} ש'.**", "diff_first": " הראשון שסטה: **{name}** בזמן {t} ש'.",
-        "diff_how": "*איך זה נמדד:* ההפרש על כל דגימה ביחס לכמה שהסיגנל זז (טווח האחוזונים 1–99); *כולל* על כל הזמן המשותף, "
+        "diff_region": "**האזור המרכזי של השינוי: {a} – {b} ש'.**",
+        "diff_how": "*איך זה נמדד:* *מול הרעש שלו* - פי כמה מהפיזור שבו שתי דגימות של אותו סיגנל שונות זו מזו, כפי שנקרא מההקלטות האלה; אחר כך ההפרש על כל דגימה ביחס לכמה שהסיגנל זז (טווח האחוזונים 1–99); *כולל* על כל הזמן המשותף, "
                     "*באזור שלו* בפרוסות של 1 % שבהן הוא הגדול ביותר - סיגנל זהה בכל מקום חוץ ממקום אחד מקבל כולל קטן ושיא גדול.",
-        "diff_head": ["סיגנל", "קובץ", "כולל", "באזור שלו", "אזור (ש')", "סטה לראשונה (ש')", "צורה"],
+        "diff_head": ["סיגנל", "קובץ", "מול הרעש שלו", "כולל", "באזור שלו", "אזור (ש')", "סטה לראשונה (ש')", "צורה"],
         "diff_plot": "{name} - {a} – {b} ש'", "diff_cap": "{others} מול {base}: {o} כולל, {p} באזור הזה.",
         "diff_where": "איפה הקבצים שונים", "diff_where_cap": "ההפרש של כל סיגנל לאורך הזמן, באחוזים מכמה שהוא זז.",
         "diff_where_y": "הפרש [% מהטווח שלו]",
         "diff_states": "**מצבים שונים:**", "diff_params": "**פרמטרים שונים** ({n})",
         "diff_rest": "**שאר ההבדלים** ({n})", "diff_hl": "{name} שונה מ-{base} בעיקר ב-{a} – {b} ש' ({p} באזור שלו)",
-        "diff_hl_region": "הקבצים שונים בעיקר ב-{a} – {b} ש'; הראשון שסטה: {name} בזמן {t} ש'",
-        "diff_same": "הקבצים זהים בכל הסיגנלים שהושוו.",
+        "diff_hl_region": "הקבצים שונים בעיקר ב-{a} – {b} ש'{first}",
+        "diff_same": "אף סיגנל לא שונה מעבר לרעש של עצמו.",
+        "diff_kinds": "לא הושוו: \u2068{a}\u2069 ו־\u2068{b}\u2069 מכילים דברים שונים - לפחות ממחצית הסיגנלים שלהם יש אותם שמות.",
+        "tr_apart": "המסלולים ב־{n} מקומות רחוקים מדי למפה אחת: לכל אחד מפה משלו.",
+        "hp_known": "\u2068{f}\u2069 - הבדיקות האוטומטיות: שום דבר מעבר לחריגות שכבר נאמרו.", "hp_more": "\u2068{f}\u2069 - הבדיקות האוטומטיות, מעבר לחריגות שכבר נאמרו:",
         "diff_apart": "**לא הושווה דבר: אין לקבצים זמן משותף.** {base} מכסה {b0} – {b1} ש', {other} ‏{o0} – {o1} ש'. "
                       "יש ליישר קודם את הזמן שלהם (התפריט של קובץ ▸ *יישור זמן מול קובץ אחר…*), ואז להפיק את הדוח שוב.", "param": "פרמטר",
         "mo_head": ["זמן (ש')", "רגע", "פירוט"], "mo_intro": "**{f}** - {n} רגעים ששווה להסתכל עליהם, לפי סדר הזמן.", "mo_intro1": "**{f}** - רגע אחד ששווה להסתכל עליו.",
         "mo_none": "לא נמצא שום דבר מיוחד בקבצים הפתוחים.",
+        "mo_begins": "מתחיל", "mo_ends": "נגמר", "mo_jump": "{o} קופץ ב־{v} מ'", "mo_jump_det": "צעד שהתנועה שלו לא מסבירה", "mo_run": "**{f}** - {n} רגעים לפי סדר הזמן: {what}.", "mo_what": {"phase": "היכן המוד השתנה", "left": "מה בלט ומתי נגמר", "jump": "מיקום שקפץ", "air": "ההמראה והנחיתה"},
         "mo": {"phase": "{s} מתחיל", "state": "{name}: \u2066{a} → {b}\u2069", "takeoff": "עוזב את הקרקע", "landing": "חוזר לקרקע",
                "highest": "הגובה הרב ביותר", "farthest": "הכי רחוק מההתחלה", "stuck": "{sig} תקוע", "saturated": "{sig} ב{edge} שלו",
-               "gap": "אין דגימות", "spike": "קפיצה ב-{sig}", "error": "השגיאה הגדולה ביותר של {m}", "burst": "קפיצות ב-{n} סיגנלים יחד"},
+               "gap": "אין דגימות", "dip": "{sig} עבר לערך אחר וחזר", "spike": "קפיצה ב-{sig}", "error": "השגיאה הגדולה ביותר של {m}", "burst": "קפיצות ב-{n} סיגנלים יחד"},
         "mo_burst": "{k} קפיצות עד {b} ש': {list}",
-        "mo_det": {"stuck": "על {v} במשך {d} ש'", "saturated": "{v} במשך {d} ש'", "gap": "{d} ש' בלי דגימות", "spike": "{v}", "spikes": "{v} (הגדולה מבין {n} קפיצות, עד {b} ש')",
+        "mo_det": {"stuck": "על {v} במשך {d} ש'", "saturated": "{v} במשך {d} ש'", "gap": "{d} ש' בלי דגימות", "dip": "{v} במשך {d} ש'", "spike": "{v}", "spikes": "{v} (הגדולה מבין {n} קפיצות, עד {b} ש')",
                    "highest": "{v} מ'", "farthest": "{v}", "error": "{v} (פקודה {c})", "takeoff": "{v} מ' מעל ההתחלה", "landing": ""},
         "edge": {"max": "מקסימום", "min": "מינימום"},
         "ev_hl": "{f}{span} ש': {top} - ואיתו עוד {n} ממצאים: {rest}", "ev_hl1": "{f}{span} ש': {top} - ואיתו: {rest}", "mo_hl": "{f}: {what} בזמן {t} ש'", "mo_times": "{what} ×{n}", "mo_hl_many": "{f}: {n} סיגנלים בזמן {t} ש' - {list}",
         "n_sigs": ["סיגנל אחד", "{n} סיגנלים"], "ov_quality1": "איכות הנתונים: סיגנל אחד דורש בדיקה - {kinds}: {list}.",
         "ov_intro": "**{f}** - {n}, {d} ש' (מ-{t0} עד {t1} ש'){r}.", "ov_rate": "בערך {r} דגימות בשנייה",
         "ov_quality": "איכות הנתונים: {n} דורשים בדיקה - {kinds}: {list}.", "ov_clean": "איכות הנתונים: אין מה לציין - אין ערכים חסרים, חורים, חותמות זמן כפולות או אחורה, או שינויי קצב.",
-        "ov_kind": {"missing": "ערכים חסרים", "gaps": "חורים", "duplicates": "חותמות זמן כפולות", "backwards": "זמן שחוזר אחורה", "rateChanges": "שינויי קצב"},
+        "ov_kind": {"missing": "ערכים חסרים", "gaps": "חורים", "duplicates": "חותמות זמן כפולות", "backwards": "זמן שחוזר אחורה", "rateChanges": "שינויי קצב", "frozen": "הפסיק להשתנות"},
         "ov_clock": "הזמן שלה הוא זמן שעון: ההקלטה מתחילה ב-{t}.",
         "ov_samples": "דגימות: {n} נקראו; כל מספר בדוח הזה מחושב על כולן - הגרפים מוקטנים לציור בלבד, תוך שמירת הערך הנמוך והגבוה של כל פיקסל.",
         "ov_circular": "הממוצע וסטיית התקן של {list}: הכיוון הממוצע והפיזור סביבו (זווית שעוברת דרך נקודת הגלישה שלה).",
@@ -675,9 +717,10 @@ S: Dict[str, Dict[str, Any]] = {
         "ans_fail1": "**התשובה:** בעיה אחת לבדיקה - {top}{warn}.",
         "ans_fail": "**התשובה:** {n} בעיות לבדיקה - הגדולה שבהן: {top}{warn}.",
         "ans_warn_tail1": "; ועוד אזהרה אחת", "ans_warn_tail": "; ועוד {n} אזהרות",
-        "ans_warn1": "**התשובה:** לא נמצאה בעיה; נקודה אחת לבדיקה - {top}.",
-        "ans_warn": "**התשובה:** לא נמצאה בעיה; {n} נקודות לבדיקה - הגדולה שבהן: {top}.",
+        "ans_warn1": "**התשובה:** שום דבר לא בולט. נקודה אחת שכדאי להכיר: {top}.",
+        "ans_warn": "**התשובה:** שום דבר לא בולט. {n} נקודות שכדאי להכיר, הגדולה שבהן: {top}.",
         "ans_ok": "**התשובה:** לא נמצא דבר חריג - אין בעיה ואין אזהרה במה שהחלקים שלהלן בדקו.",
+        "ans_found": "**התשובה:** {top}.", "ans_found_too": "**מה בולט בהקלטה:** {top}.", "ans_found_rest": "ועוד: {list}.",
         "ans_glance": "**במבט אחד:**",
         "facts": {"lag": "הניסוי אחרי הייחוס", "files": "קבצים", "dur": "משך", "trav": "מרחק שעבר", "far": "הכי רחוק מההתחלה", "high": "הגובה המרבי מעל ההתחלה",
                   "speed": "המהירות הרבה ביותר", "mode": "רוב הזמן", "req": "דרישות שעמדו", "pairs": "זוגות פקודה / מדידה",
@@ -694,7 +737,7 @@ S: Dict[str, Dict[str, Any]] = {
         "rn_no_signal": "באף אחת מהריצות הפתוחות אין סיגנל בשם \"{s}\".",
         "rn_run": "ריצה", "rn_duration": "אורך ההקלטה [s]", "rn_param": "פרמטר {n}", "rn_name_param": "{n} (שם הקובץ)",
         "rn_stat": {"mean": "ממוצע", "max": "מקסימום", "min": "מינימום", "std": "פיזור (std)", "final": "ערך סופי", "rms": "rms", "range": "טווח", "first": "ערך ראשון",
-                    "argmax": "זמן המקסימום", "argmin": "זמן המינימום", "overshoot": "חריגת יתר [%]", "settle": "זמן התייצבות [s]"},
+                    "argmax": "זמן המקסימום", "argmin": "זמן המינימום", "overshoot": "חריגה מעבר לערך האחרון [%]", "settle": "זמן התייצבות לערך האחרון ±2% [s]"},
         "rn_intro": "{n} ריצות, {m} סיגנלים מספריים. בטבלה הסיגנלים שהממוצע שלהם שונה ביותר בין הריצות.",
         "rn_more_runs": "עוד {n} ריצות אינן מפורטות.",
         "rn_same": "אין סיגנל שהממוצע שלו שונה בין הריצות ביותר מ-1 % מהטווח שלו.",
@@ -743,7 +786,7 @@ S: Dict[str, Dict[str, Any]] = {
         "why_no_column": "בטבלה אין עמודה \"{c}\" (העמודות: {known}).",
         "why_not_number": "בעמודה \"{c}\" אין מספרים.",
         "sweep_why_usage": "[[sweep why COLUMN]] או [[sweep why COLUMN > 3]]: כתבו את שם עמודת התוצאה.",
-        "hp_finding": "ממצא", "hp_when": "בזמן (ש')", "hp_none": "אין קובץ פתוח.", "hp_run": "ריצה",
+        "hp_finding": "ממצא", "hp_when": "בזמן (ש')", "hp_said": "**{f}** - הבדיקות האוטומטיות (של חלונית *הבדיקות*): {v}", "hp_none": "אין קובץ פתוח.", "hp_run": "ריצה",
         "hp_runs": "**ב-{k} מתוך {n} ריצות** יש משהו מחוץ לגבולות של האפליקציה עצמה ({c} ממצאים); באחרות אין חריגה.",
         "hp_runs_none": "אין חריגה מהגבולות של האפליקציה עצמה ב-{n} הריצות ({c} בדיקות נבדקו).",
         "str_usage": "כתבו את התנאי, ואחרי נקודה-פסיק את הסיגנלים לציור: [[stretches {Speed} > 12; MotorTemp]].",
@@ -759,7 +802,26 @@ S: Dict[str, Dict[str, Any]] = {
         "str_cap": "כל אחד מ-{n} הקטעים מתחילתו (0 ש'), על כל הדגימות שלו; הארוך ביותר {l} ש'.",
         "hp_aside": "{n} ממצאים הוצאו כלא-בעיה (קובץ השמות): {list}.",
         "hp_aside1": "ממצא אחד הוצא כלא-בעיה (קובץ השמות): {list}.",
-        "st": {"more": " ועוד {n}", "between": "בין {a} ל-{b} ש'", "at": "{t} ש'", "above": "A מעל B", "below": "B מעל A",
+        "st": {"ans": {"one": "ראשון: {name}. הוא יצא מהרעש של עצמו {at}", "one_digits": "ראשון: {name}. הוא נפרד {at}", "at": "ב־{t} שנ׳", "start": "כבר מהדגימה הראשונה",
+                       "by_noise": ", עד פי {x} ממנו", "by_digits": ", עד פי {x} מהספרה האחרונה שנכתבה (בריצות האלה אין רעש)",
+                       "tie": "ראשונים, יחד: {names}, {at}. הם קרובים מדי בזמן, ואי אפשר לדעת מי מהם היה לפני האחרים.",
+                       "farthest": "הכי רחוק: {name}, {by}.", "size_noise": "פי {x} מהרעש שלו", "size_digits": "פי {x} מהספרה האחרונה שנכתבה",
+                       "stayed": "מתוכם נשארו רחוקים רוב הזמן אחר כך רק: {names}.", "copy": "הריצות הן העתק זו של זו עד ש־{names} נפרד {at}.",
+                       "then": "אחריו בזמן: {list}.", "later": "{names} ({dt} שנ׳ אחר כך)", "later_about": "{names} (בערך {dt} שנ׳ אחר כך)",
+                       "none": "אף סיגנל לא יצא מהרעש של עצמו.", "already": "שום דבר חדש לא נפרד: {n} סיגנלים היו שונים כבר בהתחלה.",
+                       "already1": "שום דבר חדש לא נפרד: סיגנל אחד היה שונה כבר בהתחלה.",
+                       "walks": "אין אירוע: {names} מתרחקים זה מזה כמו שני סכומים של רעש.",
+                       "left_few": "ל־{n} סיגנלים יש מעט מדי דגימות כדי לדעת מה הרעש שלהם.", "left_few1": "לסיגנל אחד יש מעט מדי דגימות כדי לדעת מה הרעש שלו.",
+                       "left_unrelated": "ל־{n} סיגנלים אין מהלך משותף בשתי הריצות: אפשר להשוות רק את הרמה והפיזור שלהם.",
+                       "left_unrelated1": "לסיגנל אחד אין מהלך משותף בשתי הריצות: אפשר להשוות רק את הרמה והפיזור שלו.",
+                       "left_wanders": "ב־{n} סיגנלים אי אפשר להבחין בין רעש איטי להבדל איטי.",
+                       "left_wanders1": "בסיגנל אחד אי אפשר להבחין בין רעש איטי להבדל איטי."},
+               "cell": {"times": "פי {x} מהרעש שלו", "usual": "{x}, כמו שאר הריצות", "different": "שונה", "different_digits": "מעבר לספרות שנכתבו",
+                        "different_constant": "קבוע אחר", "different_brief": "דגימה או שתיים", "same": "בתוך הרעש שלו",
+                        "same_digits": "זהה", "same_step": "מדרגה אחת, מדי פעם", "same_level": "רק רעש, באותה רמה", "same_constant": "זהה", "unknown": "אי אפשר לדעת",
+                        "unknown_short": "אי אפשר לדעת: מעט מדי דגימות", "unknown_unrelated": "אי אפשר לדעת: אין מהלך משותף",
+                        "unknown_wanders": "אי אפשר לדעת: רעש איטי או הבדל איטי", "unknown_clock": "שעון", "unknown_nodata": "אין דגימות משותפות"},
+               "more": " ועוד {n}", "between": "בין {a} ל-{b} ש'", "at": "{t} ש'", "above": "A מעל B", "below": "B מעל A",
                "parted": "{sig} נפרד{first} ({dir})", "parted_tie": "{sig} נפרדו{first}, יחד (אי אפשר לקבוע את הסדר ביניהם)",
                "first": " ראשון", "first_tie": " ראשונים", "artefact": " - {names}: תוצר של הזוויות", "then": "; אחר כך {list}", "then_one": "{sig} ({t} ש')",
                "outside": "{sig} יצא מכל מה ש-{ref} עשה: {value} ({ref} נשאר בתוך {lo} .. {hi}); לכל היותר {extreme}, {pct} % מהטווח של {ref} מעבר לו{back}{after}",
@@ -789,11 +851,8 @@ S: Dict[str, Dict[str, Any]] = {
                "runaway": "{sig}: A - B בורח, מוכפל כל {d} ש' ({run} מתרחק){after}",
                "cascade": "{n} מתוך {of} סיגנלים שעוד לא נפרדו נפרדים בתוך {w} ש': המפל - מה שנפרד אחריו הוא תוצאה",
                "drift": "{sig}: A ו-B מתרחקות זו מזו כמו שני סכומים של רעש בלתי תלוי - ההפרש גדל כמו הילוך מקרי, בלי אירוע",
-               "look_drift": "רק ב-{names} ({at}): A ו-B מתרחקות זו מזו כמו שני סכומים של רעש בלתי תלוי - אין שם אירוע לחפש",
                "copy": "{sig}: A ו-B הן העתקים זו של זו עד כאן - מכאן לכל אחת ערכים משלה",
                "copy_n": "{n} סיגנלים ({sig}): A ו-B הן העתקים זו של זו עד כאן - מכאן לכל אחת ערכים משלה",
-               "look_copy": "הריצות הן הקלטה אחת עד {at} - משם לכל אחת ערכים משלה ({names})",
-               "look_copy1": "{names}: A ו-B הן העתקים זו של זו עד {at} - משם לכל אחת ערכים משלה",
                "unknown": "{sig}: {kind}",
                "after": "; {dt} ש' אחרי ש-{names} {what}",
                "after_what": {"parted": "נפרד", "outside": "יצא מהטווח של {ref}", "state": "התחלף", "limit": "נח על הגבול שלו",
@@ -816,9 +875,8 @@ S: Dict[str, Dict[str, Any]] = {
                "shift_row_drift": ", וההפרש גדל מ-{a} ש' ל-{b} ש'",
                "shift_all_note": "כפי שמיושרות עכשיו, כל התפצלות למטה היא ההזזה.",
                "shift_before": "כפי שנרשמו, לפני יישור לפי {s} ש' - ההתפצלויות של ההזזה:",
-               "look_label": "היכן להסתכל ראשון", "look": "{names} {verb} ראשונים ({at})", "look_parted": "נפרדו", "look_switched": "התחלפו",
-               "look1": "{names} {verb} ראשון ({at})", "look_parted1": "נפרד", "look_switched1": "התחלף",
-               "look_event": "; הדבר הראשון ש-{run} עשה ש-{ref} אף פעם לא עשה: {what} ({at})", "look_of": "{kind} - {names}",
+               "look_label": "שווה להסתכל גם על זה",
+               "look_event": "הדבר הראשון ש-{run} עשה ש-{ref} אף פעם לא עשה: {what} ({at})", "look_of": "{kind} - {names}",
                "kinds": {"parted": "נפרד", "outside": "יצא מהטווח של הייחוס", "relation": "שני סיגנלים הפסיקו לעקוב זה אחרי זה",
                          "jump": "קפיצה", "limit": "נח על גבול", "state": "החלפה", "runaway": "בריחה", "nodata": "איבד את הנתונים שלו",
                          "ends": "הסתיימה מוקדם", "singular": "מצב סינגולרי", "cascade": "המפל", "shift": "הזזה בזמן",
@@ -834,6 +892,7 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_short": "שונה בדגימות בודדות - קצר מכדי להיחשב התפצלות: {list}.",
         "pa_short_head": "{n} סיגנלים שונים בדגימות בודדות - ראו למטה.", "pa_short_head1": "סיגנל אחד שונה בדגימות בודדות - ראו למטה.",
         "pa_short_one": "{name} ({n} פעמים, לראשונה ב-{t} ש')", "pa_short_once": "{name} (פעם אחת, ב-{t} ש')",
+        "pa_only_noise": "**רק רעש בשתי הריצות - הושוו רק הרמה והפיזור** ({n}): {list}.",
         "pa_unrelated": "**ל-A ול-B אין שום שונות משותפת - אפשר להשוות רק את הרמה והפיזור שלהם** ({n}): {list}.",
         "pa_heat_story": "שורות התיאור",
         "pa_need": "החלק הזה משווה שתי ריצות: פתחו שתי הקלטות (או ציינו אותן: [[parted A B]]).",
@@ -878,7 +937,7 @@ S: Dict[str, Dict[str, Any]] = {
         "pa_same": "**זהים בטווח** ({n}): {list}.", "pa_left": "**הושמטו** ({n}): {list}.",
         "pa_skip": {"constant": "קבוע", "constantDiffers": "קבוע ששונה - ראו בקלטים", "counter": "מונה", "heartbeat": "שעון / דופק"},
         "pa_nodata": "**אין דגימות משותפות בטווח** ({n}): {list}.",
-        "pa_hl": "{a} ו-{b} נפרדו לראשונה ב-{name} ב-{t} ש' ({n} סיגנלים נפרדו){inputs}",
+        "pa_hl": "{a} ו-{b}: {said}{inputs}",
         "pa_hl_inputs": "; מה שונה בקלטים: {list}",
         "wc_args": "ציינו הקלטה אחת: [[changed FILE | from T0, to T1]].",
         "wc_need_span": "מה השתנה צריך את הרגע: [[changed FILE | from T0, to T1]] (בשניות, השני אחרי הראשון).",
@@ -941,7 +1000,7 @@ S: Dict[str, Dict[str, Any]] = {
     },
 }
 KNOWN = {"requirements": "top N, table, failures, plots", "stretches": "top N, table", "tracking": "top N, table, tol X, outside X%, skip NAME", "navigation": "ref NAME, position, velocity, attitude, top N, table",
-         "states": "min Xs, table", "trajectory": "3d, map, table", "moments": "top N, quiet, flags", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all, observations", "coverage": "", "quality": "quiet", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet, table", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table, no quality",
+         "states": "min Xs, table, times", "trajectory": "3d, map, table", "gaps": "top N, table, quiet", "moments": "top N, quiet, flags, run", "differences": "base NAME, top N, table, small X%, large X%", "summary": "top N", "answer": "", "toc": "", "bottomline": "", "verdicts": "all, observations", "coverage": "", "quality": "quiet", "method": "", "fidelity": "ref NAME, align SIGNAL, top N", "campaign": "[[campaign cpk]]: the capability index (30 runs or more)", "comparison": "base NAME, top N", "regression": "FILE (an earlier report's .results.json), top N", "profile": "KIND: generic | aircraft | uav | drone | missile | ship | vehicle | your profile's name", "health": "quiet, table", "runs": "top N, table, pattern kp_{kp}_wind_{w}; [[runs why]], [[runs max SIGNAL]] or [[runs max SIGNAL > X]]", "overview": "top N, plots N, table, no quality",
          "messages": "header AA55, length N, type N, checksum NAME, stuffing slip|hdlc|cobs, table",
          "chain": "top N, table, recorded, of NAME; [[chain sixdof | model | sensors | navigation | guidance | control | actuators | mixer | table | response | imu | scenarios]]", "sweep": "top N, table; across [summary | violins | constraints | parallel | goal | matrix | margins | sets | values]; why COLUMN [> X]",
          "parted": "[[parted A B]]; align start | aligned | auto [SIGNAL] | state SIGNAL, from T0, to T1, event T, signals NAME; NAME, ignore X%, reference A | B, story brief | full | off, top N, table",
@@ -976,7 +1035,20 @@ def pct(v: Optional[float]) -> str:
     return "—" if v is None else ("%.3g %%" % (v * 100) if v * 100 < 10 else "%.0f %%" % (v * 100))
 
 
+_NOT_TEXT = re.compile(r"(```.*?```|`[^`\n]*`|\]\([^)\n]*\)|\[\[[^\]\n]*\]\]|<[^>\n]*>|^##[^\n]*$|[\u2066\u2068][^\u2069\n]*\u2069)", re.S | re.M)
+
+
+def hold_names(text: str, files: Sequence[str]) -> str:
+    """Hebrew text with files' names (and the application's own, with its version) in it: each is held from left to right, or it
+    joins the number beside it - "ניסוי_3.csv, 230 s" was read "230.3". Code, links, headings (their anchors) and what is held
+    already stay as they are. The one place: every ready part's text goes through it (expand_all)."""
+    rx = re.compile(r"(?<![\w/\\])(?:%s)(?!\w)" % "|".join([re.escape(n) for n in sorted({f for f in files if re.search(r"\.\w{1,8}$", f)}, key=len, reverse=True)] + [r"Signal Viewer(?: v?\d+(?:\.\d+)+)?"]))
+    return "".join(x if k % 2 else rx.sub(lambda m: "\u2066%s\u2069" % m.group(0), x) for k, x in enumerate(_NOT_TEXT.split(text)))
+
+
 def secs(v: Optional[float]) -> str:
+    if v is not None and is_clock(v):                     # a recording with a clock's time: the time of day, never 1793698289.5
+        return say_moment(v)
     return "—" if v is None else ("%.3g" % v if abs(v) < 10 else "%.1f" % v)
 
 
@@ -1110,10 +1182,12 @@ def options(part: str, opts: Sequence[str]) -> Dict:
                 out[k] = m.group(2).strip().strip('"')
             continue
         lo = o.lower()
-        if lo == "quiet" and part in ("moments", "health", "quality"):
+        if lo == "quiet" and part in ("moments", "health", "quality", "gaps"):
             out["quiet"] = True                          # the part writes nothing when it has nothing (its heading goes too)
         elif lo in ("table", "table only"):
             out["table"] = True
+        elif lo == "times" and part == "states":
+            out["times"] = True                          # when each state was, without the mean of every signal in each
         elif lo == "map" and part == "trajectory":
             out["map"] = True                            # RG8: the map only (the tracks together)
         elif lo in ("no quality", "noquality") and part == "overview":
@@ -1124,6 +1198,8 @@ def options(part: str, opts: Sequence[str]) -> Dict:
             out["recorded"] = True                       # TM: only the stages this recording lets the app judge
         elif lo == "observations" and part == "verdicts":
             out["observations"] = True                   # RP-1: only what was seen outside and is not [[health]]'s (a suggested profile's limits)
+        elif lo == "run" and part == "moments":
+            out["run"] = True                            # what happened, in time order: modes, departures, resets, take-off and landing
         elif lo == "flags" and part == "moments":
             out["flags"] = True                          # RP-1: only what the recording flags (spikes, stuck, gaps) - not the states' changes
         elif lo == "all" and part == "verdicts":
@@ -1209,8 +1285,11 @@ class Part:
         self.highlights: List[Dict] = []
         self.facts: List[Dict] = []                      # AR 1: the key numbers [[answer]] puts at a glance
         self.base = ""                                   # the app's map layer (the part item's "mapBase")
+        self.app_maps: Dict[str, Dict[str, Any]] = {}    # the app's own map of a recording, by its id (the part item's "appMaps")
         self.anchors: Dict[str, str] = {}               # [[chain strip]]: a stage's section anchor (expand_all)
         self.level = 1                                   # AR 4: the heading level the part sits under (its own go under it)
+        self.among = False                               # about some of the recordings the document is about (`| of NAME`)
+        self.only: set = set()                           # the recordings a report of some of the open ones is about, by name (expand_all)
         self.doc_parts: set = set()                      # AR 2: the parts the document has ([[overview]] leaves the map's to it)
 
     def say(self, text: str):
@@ -1234,12 +1313,15 @@ class Part:
         self.md.append("\u27e6%d\u27e7" % (len(self.items) - 1))
 
     def map(self, title: str, objects: List[dict], caption: str = "", places: Optional[List[dict]] = None, min_span: float = 200.0,
-            three_d: bool = False):
-        """A map of tracks (app/mapimage.py: the picture in PDF / Word, the interactive offline map in the page), on
-        the map layer the app shows (only the tiles it has kept are used; else the offline world map)."""
-        sp: Dict[str, Any] = {"title": title, "caption": caption, "mode": "3d" if three_d else "geo", "signals": [],     # 3d: app/scene3d.py
-              "geo": {"objects": objects, "base": self.base or "offline", "cursor": None, "places": list(places or []), "names": True, "trackWidth": 2.5,
+            scene: Optional[Dict[str, Any]] = None):
+        """WA-9 (owner, 2026-12-24: "3D in the report too, no reason at all for a 2D map"): every map of a ready part is the
+        3D scene (app/scene3d.py) - live in the page, its picture in PDF / Word - on the map layer the app shows (only the
+        tiles it has kept are used; else the offline world map)."""
+        sp: Dict[str, Any] = {"title": title, "caption": caption, "mode": "3d", "signals": [],
+              "geo": {"objects": objects, "base": self.base or "offline", "cursor": (scene or {}).get("cursor"), "places": list(places or []), "names": True, "trackWidth": 2.5,
                       "minSpan": min_span}}
+        if scene:                                        # what the scene opens with: the pair compared, the relief
+            sp["scene"] = scene
         self.items.append({"kind": "plots", "plots": [sp], "table": "none", "tab": "", "auto": True})
         self.md.append("\u27e6%d\u27e7" % (len(self.items) - 1))
 
@@ -1298,6 +1380,13 @@ def _runs(store, ids: Optional[Sequence[str]]) -> List[str]:
 
 def _name(store, rid: str) -> str:
     return store.get(rid).name
+
+
+def over_text(r: Dict[str, Any], lang: str = "en") -> str:
+    """The overshoot of a loop's steps as every table says it (svcore/reportparts.step_summary); a dash: no step of it could be read."""
+    if r.get("overshoot") is None:
+        return "—"
+    return "%.3g %%" % r["overshoot"] + ((" (its noise)" if lang == "en" else " (הרעש שלו)") if r.get("noisy") and r["overshoot"] >= 1.0 else "")
 
 
 def _sig(store, sid: str):

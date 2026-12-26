@@ -152,3 +152,19 @@ def test_route_long_span_finds_the_change_and_an_early_one_says_there_is_no_room
         assert r["noRoom"] and all(x["status"] == "nodata" for x in r["items"])
     finally:
         store.remove(rid)
+
+
+def test_a_slow_drift_that_goes_on_is_not_a_change_and_a_real_one_on_it_is():
+    """NC-4: a tank warming up all the time led "what changed here?" as the likeliest to matter."""
+    r = np.random.default_rng(0)
+    t = np.arange(0, 1800, 0.5)
+    drifts = changes = 0
+    for _k in range(60):
+        y = 38 + 3.4 * t / 1800 * r.uniform(0.5, 2) * r.choice([-1, 1]) + r.normal(0, 0.15, t.size)
+        a, b = 989.5, r.uniform(1000, 1500)
+        base = (a - 220, a - 20)
+        drifts += first_change(t, y, a, b, base)["status"] == "changed"
+        y = y + np.where(t >= a, 1.5, 0.0)                        # ten times its noise
+        got = first_change(t, y, a, b, base)
+        changes += got["status"] == "changed"
+    assert drifts <= 2 and changes >= 57, (drifts, changes)

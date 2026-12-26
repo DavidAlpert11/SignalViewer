@@ -95,7 +95,7 @@ def test_one_frozen_and_one_live_case_in_html_and_word_and_the_live_one_follows_
     shutil.copy(os.path.join(PAIR, FILES[0]), os.path.join(pg.env["data"], FILES[1]))
     os.utime(os.path.join(pg.env["data"], FILES[1]), None)
     pg.evaluate("window.__sv.setState({ toasts: [] })")
-    pg.locator(".area-tools .refresh-btn").click()
+    pg.keyboard.press("F5")
     pg.wait_for_selector(".toast:has-text('pump_kt055')", timeout=30000)
     html2, word2 = _export(pg, "cases_en_after")
     for before, after in ((html, html2), (word, word2)):

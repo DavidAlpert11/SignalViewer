@@ -579,8 +579,10 @@ def bool_op(parts: Sequence[np.ndarray], missing: Optional[Sequence[np.ndarray]]
 
 def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
              holds: Optional[Sequence[bool]] = None, nan: str = "propagate",
-             report: Optional[Dict] = None) -> Tuple[np.ndarray, np.ndarray]:
-    """signals: [(time, data)] for v0..vN. Returns (time, values) on the samples of the first signal that is not a
+             report: Optional[Dict] = None, turns: Sequence[Optional[float]] = ()) -> Tuple[np.ndarray, np.ndarray]:
+    """turns: per signal, the period of an angle that goes through its wrap - deriv() and the filters of it alone take it
+    continuous (a heading through north has no jump in its rate).
+    signals: [(time, data)] for v0..vN. Returns (time, values) on the samples of the first signal that is not a
     state (all states: the times any of them changes), inside the common overlap - a state lasts to the end.
     holds: per signal, True for a state signal - aligned with the value in force (C2), not by `align`.
 
@@ -661,7 +663,19 @@ def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
                 left = right
             return np.asarray(out, dtype=np.float64)
         if isinstance(node, ast.Call):
-            return funcs[node.func.id][0](*[ev(a) for a in node.args])
+            args = [ev(a) for a in node.args]
+            a0 = node.args[0] if node.args else None
+            k = int(a0.id[1:]) if isinstance(a0, ast.Name) and a0.id[:1] == "v" and a0.id[1:].isdigit() else -1
+            turn = turns[k] if 0 <= k < len(turns) and node.func.id in ("deriv", "lowpass", "highpass", "smooth", "smooth_s") else None
+            if turn:
+                from svcore.analysis import _unwrap, wrap_like
+                src = args[0]
+                args[0] = _unwrap(src, turn)
+                if report is not None:
+                    report["angle"] = "unwrapped"
+                r = funcs[node.func.id][0](*args)
+                return wrap_like(r, src, turn) if node.func.id in ("lowpass", "smooth", "smooth_s") else r
+            return funcs[node.func.id][0](*args)
         raise FormulaError("This kind of expression is not allowed.")
 
     with np.errstate(all="ignore"):

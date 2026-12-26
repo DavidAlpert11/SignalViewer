@@ -95,7 +95,7 @@
    "plots": [
     {
      "title": "המסלול: האמת, הניווט, המקלט",
-     "mode": "geo",
+     "mode": "3d",
      "signals": [],
      "objects": [
       {

@@ -13,7 +13,7 @@ use: the cache, a real User-Agent and no bulk downloading keep within their poli
 
 M2 - *Satellite + roads*: Esri's World Imagery with Esri's own transportation reference layer
 (roads and their names, a transparent PNG made to be drawn over that imagery) composed here into one
-tile, so the 2D map, the 3D globe, the exported picture and the offline page all show the same thing.
+tile, so the 3D map, the exported picture and the offline page all show the same thing.
 Terms: both layers are Esri ArcGIS Online basemaps - display in an application with the attribution
 shown is allowed; bulk download / offline packaging is not (Esri's terms of use), so neither may be
 "kept offline" in bulk (M3) - only what was seen stays in the cache.
@@ -26,6 +26,7 @@ import os
 import threading
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Optional
 
 from app.prefs import APP_DIR
@@ -155,7 +156,7 @@ def addressable(src: str, z: int, x: int, y: int) -> bool:
     if not (0 <= x < 2 ** z and 0 <= y < 2 ** z) or z < 0:
         return False
     if src in basemap.STYLES:
-        return z <= basemap.MAX_ZOOM
+        return z <= basemap.top_zoom(src)
     if src in COMPOSITES:
         return all(n in SOURCES and z <= SOURCES[n]["max"] for n in COMPOSITES[src])
     if src.startswith("my:"):
@@ -163,19 +164,55 @@ def addressable(src: str, z: int, x: int, y: int) -> bool:
     return src in SOURCES and z <= SOURCES[src]["max"]
 
 
-def tile(src: str, z: int, x: int, y: int, deep: bool = False) -> Optional[tuple]:
+DRAWN_MAX = 300_000_000                 # bytes on the disk of the tiles drawn here: past it the ones drawn longest ago go
+_drawn = {"n": 0}
+# drawing is this computer's own work: never on all its cores at once, so the app still answers while a map fills
+PENS = max(1, min(4, (os.cpu_count() or 2) // 2))              # (150 MB each while it draws; the browser needs the other cores)
+_pens = threading.BoundedSemaphore(PENS)
+drawing = ThreadPoolExecutor(PENS, thread_name_prefix="tile")     # the app's own: dozens of tiles waiting in the common pool left no thread for anything else
+
+
+def _tidy_drawn() -> None:
+    """Every 400th tile drawn: the drawn tiles kept (and those of older versions) back under DRAWN_MAX."""
+    with _lock:
+        _drawn["n"] += 1
+        if _drawn["n"] % 400 != 1:
+            return
+    files = []
+    try:
+        for d in os.listdir(CACHE):
+            if d.startswith("offline_"):
+                for root, _sub, names in os.walk(os.path.join(CACHE, d)):
+                    for n in names:
+                        st = os.stat(os.path.join(root, n))
+                        files.append((st.st_mtime, st.st_size, os.path.join(root, n)))
+        total = sum(f[1] for f in files)
+        for _t, size, path in sorted(files) if total > DRAWN_MAX else []:
+            if total <= DRAWN_MAX * 0.8:
+                break
+            os.remove(path)
+            total -= size
+    except OSError:
+        pass                                                      # (another app of the same user tidies too)
+
+
+def tile(src: str, z: int, x: int, y: int, deep: bool = False, size: int = 256, east: bool = False) -> Optional[tuple]:
     """(bytes, media type) of a tile, or None when it is not available (offline and not cached). `deep`: the offline
-    map drawn past its last level of data (basemap.DEEP_ZOOM) - for exported maps, not the app's tile server."""
+    map drawn past its last level of data (basemap.DEEP_ZOOM) - for exported maps, not the app's tile server. `size` 512: a
+    drawn tile twice as sharp; `east`: the landscape lit from the east (a morning's recording)."""
     global _offline_until
     from app import basemap
     if src in basemap.STYLES:                                   # drawn here from bundled data: no network
-        if not (0 <= z <= (basemap.DEEP_ZOOM if deep else basemap.MAX_ZOOM)) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
+        if not (0 <= z <= (basemap.DEEP_ZOOM if deep else basemap.top_zoom(src))) or not (0 <= x < 2 ** z) or not (0 <= y < 2 ** z):
             return None
-        path = os.path.join(CACHE, f"{src}-{basemap.data_version()}-{basemap.LOOK}", str(z), str(x), f"{y}.jpg")   # M5: a new look, new tiles
+        land = src.startswith("offline_land")
+        look = (basemap.LOOK_LAND + basemap.own_heights() + ("e" if east else "") if land else basemap.LOOK) + ("" if size == 256 else f"-{size}")
+        path = os.path.join(CACHE, f"{src}-{basemap.data_version()}-{look}", str(z), str(x), f"{y}.jpg")   # M5: a new look, new tiles
         if os.path.isfile(path):
             with open(path, "rb") as f:
                 return f.read(), "image/jpeg"
-        data = basemap.render_tile(src, z, x, y, deep=deep)
+        with _pens:
+            data = basemap.render_tile(src, z, x, y, deep=deep, size=size, east=east and land)
         if data is None:
             return None
         try:
@@ -183,6 +220,7 @@ def tile(src: str, z: int, x: int, y: int, deep: bool = False) -> Optional[tuple
             with open(path + ".part", "wb") as f:
                 f.write(data)
             os.replace(path + ".part", path)
+            _tidy_drawn()
         except OSError:
             pass                                                  # served anyway, just not kept
         return data, "image/jpeg"

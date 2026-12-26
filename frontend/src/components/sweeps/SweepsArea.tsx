@@ -90,7 +90,8 @@ registerArea("sweeps", {
     const k = keyOf(e);
     const undo = k === "z" && !e.shiftKey, redo = k === "y" || (k === "z" && e.shiftKey);
     // one Undo for the area (C4): the newest step, in a table or in the study file
-    if (!st.studies[st.active] && !useStudyPanel.getState().open) return false;
+    // (a table closed can be brought back from the start page too)
+    if (!st.studies[st.active] && !useStudyPanel.getState().open && !(undo ? st.undoOrder : st.redoOrder).length) return false;
     if (undo) { st.undo(); return true; }
     if (redo) { st.redo(); return true; }
     return false;
@@ -267,7 +268,7 @@ export function SweepsUndo() {
   const t = useT();
   const study = useSweeps((s) => !!s.studies[s.active]);
   const common = useStudyPanel((s) => s.open);
-  if (!study && !common) return null;
+  if (!study && !common && !canUndo && !canRedo) return null;
   return <>
     <button className="iconbtn" disabled={!canUndo} onClick={() => useSweeps.getState().undo()} title={`${t("undo")} (Ctrl+Z)`} aria-label={t("undo")}><Icon.Undo /></button>
     <button className="iconbtn" disabled={!canRedo} onClick={() => useSweeps.getState().redo()} title={`${t("redo")} (Ctrl+Y)`} aria-label={t("redo")}><Icon.Redo /></button>

@@ -1,5 +1,6 @@
 /* E5: a set-up taken into the study in hand - a template, another study, a columns file, a saved command: what is in it by
    part (Columns / Goal / Run, ticked), what goes, comes and changes, what happens to the rounds. One Undo. */
+import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useState } from "react";
 import { pickPath } from "../../store";
 import { useT, type TFn, type TKey } from "../../i18n";
@@ -12,15 +13,15 @@ import { notifyError } from "../../sweeps/notify";
 import { goFlow } from "./FlowNav";
 import { confirmAsk, useEscape } from "../Overlays";
 
-const names = (xs: string[]) => `\u2068${xs.join(", ")}\u2069`;
+const names = (xs: string[]) => marked`\u2068${xs.join(", ")}\u2069`;
 
 /** What a part holds, in one line. */
 function partText(t: TFn, p: SetupParts, part: Part): string {
-  if (part === "columns") return p.columns.map((c) => (c.text ? `\u2068${c.name} (${c.text})\u2069` : `\u2068${c.name}\u2069`)).join(", ");
-  if (part === "run") return (p.run.command as string[] | undefined)?.length ? `\u2066${(p.run.command as string[]).join(" ")}\u2069` : t("ssSetupNoCommand");
+  if (part === "columns") return joined(p.columns.map((c) => (c.text ? marked`\u2068${c.name} (${c.text})\u2069` : marked`\u2068${c.name}\u2069`)), ", ");
+  if (part === "run") return (p.run.command as string[] | undefined)?.length ? marked`\u2066${(p.run.command as string[]).join(" ")}\u2069` : t("ssSetupNoCommand");
   const g = p.goal as { optimize?: { column: string; direction: string }[]; formula?: string; limits?: string[]; requirements?: string[] };
-  const best = [...(g.optimize ?? []).map((o) => t(o.direction === "max" ? "ssMax" : "ssMin", { name: `\u2068${o.column}\u2069` })), ...(g.formula ? [`\u2066${g.formula}\u2069`] : [])];
-  const limits = [...(g.limits ?? []), ...(g.requirements ?? [])].map((x) => `\u2066${x}\u2069`);
+  const best = [...(g.optimize ?? []).map((o) => t(o.direction === "max" ? "ssMax" : "ssMin", { name: marked`\u2068${o.column}\u2069` })), ...(g.formula ? [marked`\u2066${g.formula}\u2069`] : [])];
+  const limits = [...(g.limits ?? []), ...(g.requirements ?? [])].map((x) => marked`\u2066${x}\u2069`);
   return [best.length ? t("ssSetupBest", { list: best.join(", ") }) : "", limits.length ? t("ssSetupLimits", { list: limits.join(", ") }) : ""].filter(Boolean).join(" · ") || t("ssSetupNoGoal");
 }
 
@@ -52,7 +53,7 @@ export default function SetupDialog({ onClose }: { onClose: () => void }) {
     if (p) setCur({ name: p.split(/[\\/]/).pop() ?? p, path: p, has: [], kind: p.toLowerCase().endsWith(STUDY_EXT) ? "study" : "", whose: "example" });
   };
   const remove = async () => {
-    if (!cur || !(await confirmAsk(t("ssDelete"), t("ssDeleteAsk", { name: `\u2068${cur.name}\u2069` })))) return;
+    if (!cur || !(await confirmAsk(t("ssDelete"), t("ssDeleteAsk", { name: marked`\u2068${cur.name}\u2069` })))) return;
     try { await deleteSetup(cur); setCur(null); await list(); } catch (e) { notifyError(e); }
   };
   const take = async () => {
@@ -62,7 +63,7 @@ export default function SetupDialog({ onClose }: { onClose: () => void }) {
     catch (e) { notifyError(e); } finally { setBusy(false); }
   };
   const columns = parts && on.includes("columns") ? parts : null;
-  const change = (c: Record<string, string>) => `\u2068${c.name}\u2069 (\u2066${c.from || "-"}\u2069 → \u2066${c.to || "-"}\u2069)`;
+  const change = (c: Record<string, string>) => marked`\u2068${c.name}\u2069 (\u2066${c.from || "-"}\u2069 → \u2066${c.to || "-"}\u2069)`;
   return (
     <div className="scrim" onMouseDown={onClose}>
       <div className="dialog su-setup" role="dialog" aria-label={t("ssSetupTitle")} onMouseDown={(e) => e.stopPropagation()}>

@@ -6,33 +6,14 @@ standing in for online ones that cannot be had.
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg, set_language, set_layout, sig  # noqa: E402,F401
+from test_features import S, env, map_drawn, open_files, pg, set_language, set_layout, sig  # noqa: E402,F401
 
 
 def _map(pg):
     open_files(pg, "geo.csv")
     sig(pg, "Lat").click(); sig(pg, "Lon").click()
     pg.locator(".plot .mode-btn").first.click(); pg.locator(".menu.ctx button", has_text="Map").first.click()
-    pg.wait_for_selector(".plot .geo canvas")
-
-
-PIXELS = """(() => { const c = document.querySelector('.plot .geo canvas');
-        const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n })()"""
-
-
-def _drawn_pixels(pg):
-    return pg.evaluate(PIXELS)
-
-
-def _wait_pixels(pg, n, timeout=15000):
-    """T2: the map has drawn more than n pixels (instead of a fixed sleep)."""
-    pg.wait_for_function(f"{PIXELS} > {n}", timeout=timeout)
-
-
-def _wait_redrawn(pg, before, timeout=10000):
-    """T2: the map's picture is no longer `before` (its data URL's length)."""
-    pg.wait_for_function("b => document.querySelector('.plot .geo canvas').toDataURL().length !== b", arg=before, timeout=timeout)
+    map_drawn(pg, "Lat")
 
 
 def test_offline_map_uses_its_own_tiles_and_names(pg):
@@ -40,12 +21,10 @@ def test_offline_map_uses_its_own_tiles_and_names(pg):
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url or "/api/basemap/" in r.url else None)
     pg.evaluate("window.__sv.setState({ geoBase: 'offline' })")
     _map(pg)
-    pg.wait_for_function("document.querySelector('.plot .geo canvas') !== null")
-    _wait_for_tiles(pg, asked, "/api/tiles/offline_topo/"); _wait_for_tiles(pg, asked, "/api/basemap/places"); _wait_pixels(pg, 10000)
-    assert any("/api/tiles/offline_topo/" in u for u in asked)
+    _wait_for_tiles(pg, asked, "/api/tiles/offline_topo/"); _wait_for_tiles(pg, asked, "/api/basemap/places")
+    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_topo/")
     assert not any("/api/tiles/osm/" in u for u in asked)                   # nothing from the internet
     assert any("/api/basemap/places" in u for u in asked)
-    assert _drawn_pixels(pg) > 10000
     pg.evaluate("window.__sv.setState({ theme: 'dark' })")
     _wait_for_tiles(pg, asked, "/api/tiles/offline_topo_dark/")
     assert any("/api/tiles/offline_topo_dark/" in u for u in asked)
@@ -64,36 +43,29 @@ def test_offline_tiles_stand_in_for_unreachable_online_ones(pg):
             break
         pg.wait_for_timeout(250)
     assert any("/api/tiles/osm/" in u for u in asked)
-    assert any("/api/tiles/offline_topo/" in u for u in asked)
+    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_topo/")
 
 
 def test_borders_over_the_offline_map_and_the_satellite_photos(pg):
-    """1.20.1 (a user's request): *Borders* beside the layer (since M1 in the map's background picker) - country borders and names over the
-    offline map and the satellite photos; turned off, the base layer changes; the street maps have
-    no such switch (their tiles draw their own)."""
+    """1.20.1 (a user's request): *Borders* beside the layer (since M1 in the map's background picker) - for the offline map
+    and the satellite photos; the street maps have no such switch (their tiles draw their own). What it draws:
+    test_globe3d.py."""
     pg.evaluate("window.__sv.setState({ geoBase: 'satellite', geoBorders: true })")
     _map(pg)
     pg.locator(".map-layers-btn").first.click()          # M1: Borders lives in the map's background picker
     box = pg.locator(".map-layers-pop .ml-borders input")
     box.wait_for()
     assert box.is_checked()
-    _wait_pixels(pg, 10000)
-    on = _drawn_pixels(pg)
-    shown = pg.evaluate("document.querySelector('.plot .geo canvas').toDataURL().length")
     box.uncheck()
     pg.wait_for_function("window.__sv.state().geoBorders === false")
-    _wait_redrawn(pg, shown)
-    sig_on = pg.evaluate("document.querySelector('.plot .geo canvas').toDataURL().length")
-    box.check(); _wait_redrawn(pg, sig_on)
-    assert pg.evaluate("document.querySelector('.plot .geo canvas').toDataURL().length") != sig_on
-    assert on > 10000
+    box.check()
     pg.evaluate("window.__sv.setState({ geoBase: 'osm' })")
     pg.wait_for_selector(".plot .ml-borders", state="detached")
 def _pick(pg, base):
     """M1: choose a map background in the picker (top-end of the map)."""
     pg.locator(".map-layers-btn").first.click()
     pg.locator(f".ml-card[data-base='{base}'] .ml-pick").first.click()
-    pg.wait_for_function(f"window.__sv.state().geoBase === '{base}'")
+    pg.wait_for_function(f"window.__sv.state().geoBase === '{'offline' if base == 'auto' else base}'")
     pg.keyboard.press("Escape")
 
 
@@ -106,16 +78,16 @@ def _wait_for_tiles(pg, asked, prefix, tries=40):
 
 
 def test_automatic_map_is_offline_and_online_layers_are_marked(pg):
-    """O1: a new user's map (Automatic) asks only for the offline map's tiles and shows no online sign;
+    """O1: a new user's map (Realistic, drawn from the app's own data) asks only for the offline map's tiles and shows no online sign;
     choosing an online layer shows the sign beside the layer menu."""
     asked, ground = [], []
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)
     # LM-1: the page tells the server whether the background is online - only then are ground heights fetched
     pg.on("request", lambda r: ground.append(r.post_data_json["on"]) if r.url.endswith("/api/terrain/online") else None)
-    assert pg.evaluate("window.__sv.state().geoBase") == "auto"
+    assert pg.evaluate("window.__sv.state().geoBase") == "land"
     _map(pg)
     assert True not in ground
-    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_topo")
+    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_land")
     online = ("/api/tiles/osm/", "/api/tiles/esri/", "/api/tiles/light", "/api/tiles/dark", "/api/tiles/satellite/", "/api/tiles/topo/")
     assert not any(o in u for u in asked for o in online)
     assert pg.locator(".map-layers-btn .ml-cloud").count() == 0
@@ -125,7 +97,6 @@ def test_automatic_map_is_offline_and_online_layers_are_marked(pg):
     assert _wait_for_tiles(pg, asked, "/api/tiles/osm/")
     assert ground and ground[-1] is True
     _pick(pg, "auto")
-    pg.wait_for_function("window.__sv.state().geoBase === 'auto'")
     pg.wait_for_timeout(500)
     assert ground[-1] is False
 
@@ -136,7 +107,7 @@ def test_the_picker_shows_every_background_in_a_small_pane(pg):
     pg.set_viewport_size({"width": 1280, "height": 800})
     _map(pg)
     set_layout(pg, 2, 2)
-    pg.wait_for_selector(".plot .geo canvas")
+    pg.wait_for_selector(".plot .globe3d", timeout=60000)
     for lang in ("en", "he"):
         if lang == "he":
             set_language(pg, "he")
@@ -144,7 +115,7 @@ def test_the_picker_shows_every_background_in_a_small_pane(pg):
         pg.wait_for_selector(".map-layers-pop .ml-card[data-base=topo]")
         pop = pg.locator(".map-layers-pop").bounding_box()
         assert pop["x"] >= 0 and pop["y"] >= 0 and pop["x"] + pop["width"] <= 1280 and pop["y"] + pop["height"] <= 800, (lang, pop)
-        for b in ("auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
+        for b in ("land", "auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
             c = pg.locator(f".ml-card[data-base={b}]").bounding_box()
             assert c["y"] >= pop["y"] and c["y"] + c["height"] <= pop["y"] + pop["height"] + 1, (lang, b, c, pop)
             name = pg.locator(f".ml-card[data-base={b}] .ml-name")
@@ -200,7 +171,7 @@ def test_the_background_picker_is_one_place_and_downloads_nothing(pg):
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)
     _map(pg)
     pg.locator(".map-layers-btn").first.click()
-    pg.wait_for_selector(".map-layers-pop .ml-card[data-base=auto].on")
+    pg.wait_for_selector(".map-layers-pop .ml-card[data-base=land].on")
     for b in ("auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
         assert pg.locator(f".ml-card[data-base={b}]").count() == 1, b
     _wait_for_tiles(pg, asked, "cached=1")

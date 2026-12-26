@@ -21,6 +21,7 @@ import numpy as np
 
 from svcore.compare import angle_period, loop_angle_period, _wrap
 from svcore.firstchange import lag
+from svcore import units as un
 from svcore.ops import compute_signal_stats
 
 Series = Tuple[np.ndarray, np.ndarray]
@@ -42,6 +43,20 @@ TOPIC = re.compile(r"^(.+)_(?:%s)(\[\d+\])?\.$" % _ALT, re.I)
 D_PREFIX = re.compile(r"^D([A-Z][A-Za-z0-9]{2,})$")
 # a group that is itself a command (cmd.pos, cmd.pos_cmd): its response may live in another group (plant.pos)
 CMD_GROUP = re.compile(r"(^|\.)(?:commanded|reference|setpoint|command|desired|demand|cmd|ref|des|dem)$", re.I)
+
+# "reference" is a command's word and a truth's: where it has a latitude and a longitude it is a place something WAS (a
+# reference system, svcore/object_names.json) - reference.p is then no command to ctrl.p
+TRUTH_POS = re.compile(r"^((?:.*[._])?reference[._])(?:(?:pos|position|lla|geo)[._])?(lat|latitude|lon|lng|long|longitude)$", re.I)
+
+
+def truth_heads(names: Sequence[str]) -> Tuple[str, ...]:
+    """The beginnings of the names of a reference system ("reference.", "uav1.reference_"), of names without units."""
+    got: Dict[str, set] = {}
+    for n in names:
+        m = TRUTH_POS.match(n)
+        if m:
+            got.setdefault(m.group(1), set()).add(m.group(2)[:2].lower())
+    return tuple(h for h, axes in got.items() if len(axes) == 2)
 
 
 def bare(name: str) -> str:
@@ -88,7 +103,6 @@ def units_of(rid: str) -> Dict[str, str]:
 def in_command_unit(sp_id: str, ms_id: str, ms: Series) -> Tuple[Series, Dict[str, Optional[str]]]:
     """OR-N6: a response brought to its command's unit when both name one of the same kind ("rad/s" against "deg/s");
     the match says what was done ("converted"), or why nothing was ("one": only one names a unit, "different")"""
-    from svcore import units as un
     rid = ms_id[:ms_id.find("/")]
     m = un.match(sp_id[sp_id.find("/") + 1:], ms_id[ms_id.find("/") + 1:], units_of(rid))
     if m["how"] == "converted":
@@ -120,8 +134,12 @@ def _guessed_pairs(ids: Sequence[str]) -> List[Dict[str, str]]:
         by_key.setdefault(file(i) + "/" + b, i)
         by_leaf.setdefault(file(i) + "/" + _leaf(b), []).append(i)
     out = []
+    was = {f: truth_heads([k[len(f) + 1:] for k in by_key if k.startswith(f + "/")]) for f in dict.fromkeys(file(i) for i in ids)} \
+        if any("reference" in i.lower() for i in ids) else {}
     for i in ids:
         name = bare(i[i.find("/") + 1:])
+        if was.get(file(i)) and name.startswith(was[file(i)]):
+            continue
         cands = actual_names(name)
         m = next((x for x in (by_key.get(file(i) + "/" + n) for n in cands) if x and x != i), None)
         dot = name.rfind(".")
@@ -136,7 +154,17 @@ def _guessed_pairs(ids: Sequence[str]) -> List[Dict[str, str]]:
                     break
         if m:
             out.append({"setpoint": i, "measured": m})
-    return out
+    # GEN: a pair written another way (steerAngleCmdDeg, Rollwinkel_Soll_deg, motor1_cmd / motor1_out): svcore/plain_names.py
+    from svcore.plain_names import more_pairs
+    order = {i: k for k, i in enumerate(ids)}
+    used = {x for q in out for x in q.values()}
+    for f in dict.fromkeys(file(i) for i in ids):
+        names = [i[len(f) + 1:] for i in ids if file(i) == f]
+        heads = was.get(f) or ()
+        free = [n for n in names if not (heads and bare(n).startswith(heads))]
+        for c, a in more_pairs(free, [x[len(f) + 1:] for x in used if file(x) == f]):
+            out.append({"setpoint": f + "/" + c, "measured": f + "/" + a})
+    return sorted(out, key=lambda q: order[q["setpoint"]])
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -175,6 +203,32 @@ def on_grid(t: np.ndarray, y: np.ndarray, at: np.ndarray, state: bool) -> np.nda
     return np.interp(at, t[ok], y[ok]) if ok.sum() >= 2 else np.full(len(at), np.nan)
 
 
+def not_given(t: np.ndarray, y: np.ndarray, at: np.ndarray) -> np.ndarray:
+    """Where a command was not given: the times `at` inside a stretch of it that is not numbers (a mode with no command) -
+    longer than five of its own usual steps, so the empty cells of a slower signal in a shared table are not this. An error
+    against a command nobody gave is no error, and what the vehicle did then is no overshoot of the step before it."""
+    ok = np.isfinite(y) & np.isfinite(t)
+    out = np.zeros(len(at), dtype=bool)
+    if ok.all() or ok.sum() < 3:
+        return out
+    g = t[ok]
+    d = np.diff(g)
+    k = np.flatnonzero((d > 5.0 * float(np.median(d))) & (np.diff(np.flatnonzero(ok)) > 1))
+    for i in k.tolist():
+        out |= (at > g[i]) & (at < g[i + 1])
+    return out
+
+
+def command_at(t: np.ndarray, y: np.ndarray, at: np.ndarray, state: bool) -> np.ndarray:
+    """A command at the times `at` (`on_grid`), empty where none was given (`not_given`)."""
+    c = on_grid(t, y, at, state)
+    off = not_given(t, y, at)
+    if off.any():
+        c = np.array(c, dtype=np.float64)
+        c[off] = np.nan
+    return c
+
+
 def _stretches(mask: np.ndarray) -> List[Tuple[int, int]]:
     d = np.diff(np.r_[False, mask, False].astype(np.int8))
     return list(zip(np.flatnonzero(d == 1).tolist(), np.flatnonzero(d == -1).tolist()))
@@ -186,14 +240,24 @@ def _num(v) -> Optional[float]:
 
 # ------------------------------------------------------------------------------------------------ tracking
 
-def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: float = 1.0) -> List[Dict]:
-    """The steps of a command (a jump of more than 10 % of its span between two samples, then held at least
-    `min_hold` s) and how the measured value followed each: overshoot (% of the step), rise 10-90 % (s), settling
-    into 5 % of the step (s; None: not settled before the next step)."""
+STEP_JUMP = 0.1             # of the command's span, between two samples
+STEP_HOLD = 0.5             # s it is held at its new value
+STEP_BAND = 5.0             # % of the step it settles into
+
+
+def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: float = STEP_HOLD) -> List[Dict]:
+    """THE steps of a command and how the measured value answered each: Checks, the stages' tables, the report and its parts all
+    say these numbers (a step's overshoot stood as 2.6 % on one screen and 9.11 % on another). A step: a jump of more than
+    STEP_JUMP of the command's span between two samples, then held `min_hold` s at least (a ramp, a stick, a controller's output is none).
+    Each: t (the first sample at the new value), from, to, `read` (False: the answer was still on its way from the step before, or the
+    step is no larger than the noise - it has no numbers), overshoot (% of the step: the peak past the new value - as the checks file's "overshoot"), noisy (what stands above
+    it is the samples' own noise: no overshoot is meant), tPeak, rise (10 -> 90 %, s), settling (s from the step, until it stays within
+    `band` % of it: STEP_BAND, or its noise where that is wider; None: it had not when the next step came)."""
+    from svcore import requirements as req
     out: List[Dict] = []
     if len(t) < 4:
         return out
-    jump = np.flatnonzero(np.abs(np.diff(sp)) > 0.1 * size) + 1
+    jump = np.flatnonzero(np.abs(np.diff(sp)) > STEP_JUMP * size) + 1
     if len(jump) > 200:                                  # a noisy command, not steps
         return out
     ends = list(jump[1:]) + [len(t)]
@@ -203,41 +267,63 @@ def steps(t: np.ndarray, sp: np.ndarray, y: np.ndarray, size: float, min_hold: f
         if not math.isfinite(d) or abs(d) <= 0:
             continue
         # held: the step lasts while the command stays at its new value (a ramp or a controller's output is no step)
-        moved = np.flatnonzero(np.abs(sp[i:j] - after) > 0.05 * abs(d))
+        moved = np.flatnonzero(~(np.abs(sp[i:j] - after) <= 0.05 * abs(d)))      # it moved on, or no command was given any more
         if len(moved):
             j = i + int(moved[0])
-        if j - i < 3 or t[j - 1] - t[i] < min_hold:
+        if j - i < 5 or t[j - 1] - t[i] < min_hold:
             continue
-        tw, yw = t[i:j], y[i:j]
-        ok = np.isfinite(yw)
-        if ok.sum() < 3:
+        one: Dict[str, Any] = {"t": float(t[i]), "end": float(t[j - 1]), "from": before, "to": after, "read": False, "overshoot": None, "noisy": False, "tPeak": None, "rise": None, "settling": None, "band": STEP_BAND}
+        out.append(one)
+        ok = np.isfinite(y[i:j])
+        tw, yw = t[i:j][ok], y[i:j][ok]
+        if len(tw) < 5:
             continue
-        tw, yw = tw[ok], yw[ok]
-        # OR-S5: a step smaller than three times the measured value's own noise cannot be read - its "overshoot" is the
-        # noise over the step ("up to 712 %" on a rate loop). The noise: sample to sample, in the step's last quarter.
+        # OR-S5: the measured value's own noise, in the step's last quarter: a step smaller than three times it cannot be read
         q = yw[tw >= tw[0] + 0.75 * (tw[-1] - tw[0])]
-        if len(q) > 3 and abs(d) < 3.0 * float(np.std(np.diff(q))) / math.sqrt(2):
+        noise = float(np.std(np.diff(q))) / math.sqrt(2) if len(q) > 3 else 0.0
+        if abs(d) < 3.0 * noise or not abs(float(y[i - 1]) - before) <= max(0.1 * abs(d), 4.0 * noise):
             continue
-        rel = (yw - before) / d                         # 0 at the old value, 1 at the new one
-        over = max(0.0, float(np.max(rel) - 1.0)) * 100.0
-        r10, r90 = np.flatnonzero(rel >= 0.1), np.flatnonzero(rel >= 0.9)
-        rise = float(tw[r90[0]] - tw[r10[0]]) if len(r10) and len(r90) else None
-        # settling on a 5-sample running mean: one noisy sample is not "out of the band again"
-        sm = np.convolve(rel, np.ones(5) / 5, "valid") if len(rel) >= 9 else rel
-        off = (len(rel) - len(sm)) // 2
-        out_band = np.flatnonzero(np.abs(sm - 1.0) > 0.05)
-        if not len(out_band):
-            settle: Optional[float] = 0.0
-        elif out_band[-1] >= len(sm) - 1:
-            settle = None
-        else:
-            settle = float(tw[min(len(tw) - 1, out_band[-1] + 1 + off)] - t[i])
-        out.append({"t": float(t[i]), "from": before, "to": after, "overshoot": over, "rise": rise, "settling": settle})
+        floor = noise * (math.sqrt(2.0 * math.log(len(yw))) + 1.0)
+        over = req.overshoot(tw, yw, after, math.inf, before)
+        band = max(STEP_BAND / 100.0 * abs(d), floor)
+        one.update(read=True, overshoot=over["value"], tPeak=over["at"], noisy=over["value"] / 100.0 * abs(d) <= floor,
+                   rise=req.rise(tw, yw, after, math.inf, before)["value"], settling=req.settle(tw, yw, after, band, math.inf)["value"], band=100.0 * band / abs(d))
     return out
 
 
-def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None, sp_state: bool = False) -> Dict:
-    """How a measured value followed its command, on the measured value's own samples (the command taken in force
+def step_summary(ss: Sequence[Dict]) -> Dict[str, Any]:
+    """The numbers of a loop's steps, as every place says them: steps (all of them), read (those with numbers), overshoot (the largest, one that is no
+    more than noise only where there is no other), tOvershoot, noisy, rise (their middle), settling (the longest; None: one never
+    did), tSettling, settlingUsual (their middle), unsettled (how many never did), band (the widest)."""
+    got = [s for s in ss if s["read"]]
+    out: Dict[str, Any] = {"steps": len(ss), "read": len(got)}
+    if not got:
+        return out
+    top = max(got, key=lambda s: (not s["noisy"], s["overshoot"]))
+    rises = [s["rise"] for s in got if s["rise"] is not None]
+    sett = [s["settling"] for s in got if s["settling"] is not None]
+    late = [s for s in got if s["settling"] is None]
+    last = late[0] if late else max(got, key=lambda s: s["settling"])
+    out.update(overshoot=top["overshoot"], tOvershoot=top["t"], noisy=top["noisy"], rise=float(np.median(rises)) if rises else None,
+               settling=None if late else last["settling"], tSettling=last["t"], settlingUsual=float(np.median(sett)) if sett else None, unsettled=len(late), band=max(s["band"] for s in got))
+    return out
+
+
+def out_of_control(modes, labels: Sequence[str]) -> List[Tuple[float, float]]:
+    """The stretches of time in these modes (times, labels): those where a loop is not in control."""
+    if modes is None or not len(modes[0]) or not labels:
+        return []
+    mt, ml = _f(modes[0]), list(modes[1])
+    return [(float(mt[k]), float(mt[k + 1]) if k + 1 < len(mt) else math.inf) for k, lab in enumerate(ml) if lab in labels]
+
+
+def in_control(ss: Sequence[Dict], off: Sequence[Tuple[float, float]]) -> List[Dict]:
+    """The steps the loop was in control for, to their end: what the vehicle did in another mode is no answer of it."""
+    return [s for s in ss if not any(a < s["end"] and b > s["t"] for a, b in off)]
+
+
+def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None, sp_state: bool = False, off: Sequence[Tuple[float, float]] = ()) -> Dict:
+    """`off`: the stretches the loop was not in control for (out_of_control): their steps do not count. How a measured value followed its command, on the measured value's own samples (the command taken in force
     at each - a held state - or between its samples). error = measured - command (angles wrapped)."""
     ts, ys = _f(sp[0]), _f(sp[1])
     tm, ym = _f(ms[0]), _f(ms[1])
@@ -248,7 +334,7 @@ def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None
         return {"error": "the two do not overlap in time"}
     k = (tm >= lo) & (tm <= hi)
     t, y = tm[k], ym[k]
-    c = on_grid(ts, ys, t, sp_state)
+    c = command_at(ts, ys, t, sp_state)
     period = loop_angle_period(name, [ys, ym])
     e = _wrap(y - c, period) if period else y - c
     st = compute_signal_stats(t, e) or {}
@@ -263,16 +349,11 @@ def tracking(sp: Series, ms: Series, name: str = "", tol: Optional[float] = None
     L = lag(ts, ys, tm, ym, float(lo), float(hi), max_lag=min(5.0, (hi - lo) / 10))
     lg = L.get("lag")
     res["delay"] = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") else None
-    ss = steps(t, c, y, size)
-    res["steps"] = len(ss)
-    if ss:
-        res["overshoot"] = max(s["overshoot"] for s in ss)
-        res["tOvershoot"] = max(ss, key=lambda s: s["overshoot"])["t"]
-        rises = [s["rise"] for s in ss if s["rise"] is not None]
-        res["rise"] = float(np.median(rises)) if rises else None
-        sett = [s["settling"] for s in ss]
-        res["settling"] = None if any(s is None for s in sett) else max(sett)     # None: a step never settled
-        res["unsettled"] = sum(1 for s in sett if s is None)
+    ss = in_control(steps(t, c, y, size), off)
+    res.update(step_summary(ss))
+    # is the largest error the command's own jump? (every step of a loop starts with it: no departure)
+    res["maxIsStep"] = res["tmax"] is not None and any(x["t"] - 1e-9 <= res["tmax"] <= x["t"] + max(x["rise"] or 0.0, 1e-3) and x["read"] for x in ss)
+    res["at"] = ss
     if tol is not None and tol > 0:
         out = np.abs(e) > tol
         dt = np.diff(t, append=t[-1])
@@ -322,7 +403,7 @@ def poor_tracking(sp: Series, ms: Series, name: str = "", sp_state: bool = False
     # a steady delay up to max_delay is how the loop responds; a longer one is itself poor tracking, so it is not taken out
     delay = float(lg) if isinstance(lg, (int, float)) and L.get("status") == "ok" and not L.get("weak") and not L.get("ambiguous") \
         and 0 < lg <= max_delay else 0.0
-    c = on_grid(ts, ys, t - delay, sp_state)
+    c = command_at(ts, ys, t - delay, sp_state)
     period = loop_angle_period(name, [ys, ym])
     e = _wrap(y - c, period) if period else y - c
     size = span(c)
@@ -529,6 +610,23 @@ def wraps(name: str, y) -> Optional[float]:
     y = y[np.isfinite(y)]
     period = angle_period(name, [y]) if len(y) > 1 else None
     return period if period and bool(np.any(np.abs(np.diff(y)) > period / 2)) else None
+
+
+def turns_over(name: str, unit: Optional[str], y) -> Optional[float]:
+    """`wraps`, with the unit known apart from the name ("heading_deg", a made yaw in deg): the period (360, 2 pi) of an angle
+    that goes through its wrap here, else None"""
+    full = un.turn(unit)
+    if full is None:
+        return None
+    y = _f(y)
+    y = y[np.isfinite(y)]
+    if len(y) < 3:
+        return None
+    d = np.abs(np.diff(y))
+    # a jump of nearly a whole turn, inside one turn's range: an angle written so, whatever its name
+    if not (np.ptp(y) <= full * 1.01 and bool(np.any(d > 0.8 * full))):
+        return None
+    return full
 
 
 def _time_weights(t: np.ndarray) -> np.ndarray:

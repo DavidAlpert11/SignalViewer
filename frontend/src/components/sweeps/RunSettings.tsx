@@ -2,6 +2,7 @@
    behind *Command and results folder* the real line of the selected run with *Edit the command*, and where the results go -
    each with its help and what is wrong with it beside it; everything else is in Advanced (*More*). Each field is the study
    file's own launcher block, edited through editStudy - one Undo with the tables. */
+import { marked } from "../../i18n/drawn";
 import { Field } from "./Field";
 import { ResultsRow, StudyPlace } from "./Folders";
 import { ReadyCommands } from "./CommandTools";
@@ -251,7 +252,7 @@ function ProgramRow({ k, fold }: { k: number; fold: React.ReactNode }) {
         {!!text && !pc && <p className="card-meta">{t(runWhere(study) === "wrapper" ? "lpWrapper" : "lpFarm")}</p>}
         <FieldChecks fields={["program", "program_folder"]} k={k} />
         {/* the checks look for it once the study has a place; until then the command's own answer says it */}
-        {!path && pc && found === false && <p className="rl error rn-found" role="note">{t("rnNotFound", { p: `\u2068${p?.program?.path ?? ""}\u2069` })}</p>}
+        {!path && pc && found === false && <p className="rl error rn-found" role="note">{t("rnNotFound", { p: marked`\u2068${p?.program?.path ?? ""}\u2069` })}</p>}
     </div>
   );
 }

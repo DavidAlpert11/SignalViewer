@@ -78,7 +78,7 @@ export function FindingsDock() {
       <button className="findings-btn" aria-expanded={open} onClick={() => useApp.setState({ findingsOpen: !open })}
         title={t("findingsShow")}>
         <span className={`hicon ${level}`} aria-hidden="true">{level === "error" ? "✕" : "!"}</span>
-        {n === 1 ? t("findingsOne") : t("findingsN", { n })}
+        {t("logCheckN", { n })}
       </button>
       <button className="iconbtn sm" onClick={() => useApp.setState({ startCard: null, findingsOpen: false })}
         title={t("findingsHide")} aria-label={t("findingsHide")}><Icon.X width={12} height={12} /></button>

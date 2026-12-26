@@ -18,20 +18,8 @@
 .obj-chip.secondary { outline: 2px dashed var(--select); outline-offset: -1px; }
 .obj-dialog { width: min(640px, 94vw); }
 .obj-dialog .dialog-body, .obj-found .dialog-body { padding: var(--sp-2) var(--sp-4); }
-/* N6: the map's controls and its one-line hint; the 3D camera's hint */
+/* N6: the camera's hint */
 .g3-cam-hint { position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%); padding: 1px var(--sp-1_5); border-radius: var(--r-m); background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-size: var(--fs-xs); white-space: nowrap; pointer-events: none; opacity: .9; z-index: 2; }
-.plot-canvas.geo:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.geo-ctrl { position: absolute; top: var(--sp-2); inset-inline-start: var(--sp-2); display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-0_5); z-index: 2; }
-.geo-ctrl > button, .geo-ctrl > select { min-width: var(--ctl-h); height: var(--ctl-h); border: 1px solid var(--line-strong); border-radius: var(--r-s); background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-m); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
-.geo-ctrl > select { font-size: var(--fs-xs); max-width: 9em; padding: 0 var(--sp-1); }
-.geo-ctrl > .geo-back { font-size: var(--fs-xs); padding: 0 var(--sp-1); }
-.geo-ctrl > .geo-up.on { border-color: var(--focus); }
-.geo-north { display: inline-block; font-weight: 700; font-size: var(--fs-s); line-height: 1; transition: none; }
-.geo-north::before { content: "▲"; display: block; font-size: var(--fs-glyph); line-height: 1; color: var(--danger); }
-.geo-top { position: absolute; left: 0; top: 0; pointer-events: none; }
-.plot-canvas.geo { overflow: hidden; }
-.geo-ctrl > button:hover { background: var(--panel-2); }
-.geo-hint { position: absolute; bottom: 34px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: var(--sp-1); padding: 2px var(--sp-1_5); border-radius: var(--r-m); background: var(--panel); color: var(--muted); border: 1px solid var(--line); font-size: var(--fs-xs); white-space: nowrap; z-index: 2; }
 /* N3: the Inspector's line styles may wrap */
 /* N2: moving plots */
 .plot-grip { cursor: grab; color: var(--muted); padding: 0 2px; user-select: none; font-size: var(--fs-s); line-height: 1; }
@@ -45,12 +33,8 @@
 .rel-pick label { display: inline-flex; align-items: center; gap: 3px; min-width: 0; }
 .rel-pick label > span { color: var(--muted); white-space: nowrap; }
 .rel-pick select { max-width: 9em; font-size: var(--fs-xs); }
-.ring-icon { flex: none; }
-.obj-chip .ring-icon { margin-inline-end: 2px; }
-.ring-tip { position: absolute; z-index: 5; max-width: 260px; pointer-events: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
-  background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-m); padding: var(--sp-1) var(--sp-1_5);
-  font-size: var(--fs-xs); color: var(--ink); box-shadow: var(--shadow); }
-.ring-tip span { flex-basis: 100%; color: var(--muted); }
+.pair-icon { flex: none; }
+.obj-chip .pair-icon { margin-inline-end: 2px; }
 .rel-body { display: grid; grid-template-columns: auto auto; gap: 0 var(--sp-2); margin-top: var(--sp-0_5); }
 .rel-row { display: contents; }
 .rel-row > span { color: var(--muted); }
@@ -83,9 +67,27 @@
 .obj-naming p { margin: var(--sp-0_5) 0; }
 .obj-naming pre { margin: var(--sp-1) 0; padding: var(--sp-1); background: var(--panel-2); border-radius: var(--r-s); overflow-x: auto; color: var(--ink); text-align: left; }
 .obj-naming-links { display: flex; gap: var(--sp-2); }
+/* what is added: something that moves, or something that stands still (a 3D file is one press away) */
+.mos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.obj-found-title { margin: 0 0 var(--sp-1_5); font-size: var(--fs-s); font-weight: 600; color: var(--ink); }
+.mos-side { display: flex; flex-direction: column; gap: var(--sp-1); }
+.mos-card { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: var(--sp-1_5) var(--sp-2); text-align: start; border: 1px solid var(--line);
+  border-radius: var(--r-l); background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-s); }
+.mos-card small { color: var(--muted); font-size: var(--fs-xs); }
+.mos-card.on { border-color: var(--select); box-shadow: var(--select-ring); cursor: default; }
+.mos-card:not(.on):hover { border-color: var(--line-strong, var(--ink)); }
+.pick-number { color: var(--link, var(--ink)); font-weight: 600; white-space: normal; text-align: start; }
+.place-kind-model.on { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .obj-kinds { display: grid; grid-template-columns: repeat(6, 1fr); gap: var(--sp-1_5); margin-bottom: 12px; }
 .obj-kind { display: flex; flex-direction: column; align-items: center; gap: var(--sp-0_5); padding: 6px 2px; border: 1px solid var(--line); border-radius: var(--r-l); background: none; color: var(--ink); cursor: pointer; font: inherit; font-size: var(--fs-s); }
 .obj-kind.on { border-color: var(--select); box-shadow: var(--select-ring); }
+/* a person's own 3D file as the vehicle's model */
+.obj-own-add { align-self: flex-start; }
+.obj-own { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 var(--sp-3); align-items: center; border: 1px solid var(--line); border-radius: var(--r-l); margin-bottom: var(--sp-2); }
+.obj-own-fields .seg { align-self: flex-start; }
+.obj-own-preview { color: var(--ink); margin-inline-end: var(--sp-2); }
+.obj-own-facts { grid-column: 1 / -1; margin: 0; padding: 0 var(--sp-4) var(--sp-2); }
+@media (max-width: 620px) { .obj-own { grid-template-columns: minmax(0, 1fr); } }
 .obj-row { display: flex; gap: var(--sp-3); align-items: end; flex-wrap: wrap; margin: 8px 0; }
 .obj-row label, .obj-main { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-s); }
 .obj-row label.check { flex-direction: row; align-items: center; gap: var(--sp-1_5); }
@@ -99,15 +101,19 @@
 
 /* ---------------------------------------------------------------- the 3D view */
 .globe3d { position: absolute; inset: 0; }
-.globe3d-host { position: absolute; inset: 0; }
+/* the sky (sky.ts: --horizon follows the camera); it shows where the canvas has no ground */
+.globe3d-host { position: absolute; inset: 0; --horizon: -600px;
+  background: linear-gradient(to top, var(--sky-0) 0, var(--sky-0) calc(100% - var(--horizon)), var(--sky-1) calc(100% - var(--horizon) + 76px), var(--sky-2) calc(100% - var(--horizon) + 230px), var(--sky-3) calc(100% - var(--horizon) + 420px)); }
+/* the earth seen from far, and names on nothing, are not what was asked for: a quiet land until the ground is there */
+.globe3d-host canvas { transition: opacity .25s ease-out; }
+.globe3d-host.arriving canvas { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .globe3d-host canvas { transition: none; } }
 .globe3d-host .cesium-widget, .globe3d-host .cesium-widget canvas { width: 100%; height: 100%; }
 .globe3d-credits { position: absolute; inset-inline-end: 6px; bottom: 4px; font-size: var(--fs-2xs); opacity: .75; pointer-events: none; }
 .globe3d-credits img { display: none; }
 .globe3d-credits, .globe3d-credits * { white-space: nowrap; }
 .globe3d-readout { position: absolute; left: 8px; top: 50px; display: flex; flex-direction: column; gap: 1px; padding: 6px 9px; border-radius: var(--r-m);
   background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); font-variant-numeric: tabular-nums; pointer-events: none; }
-.globe3d-light { position: absolute; left: 8px; bottom: 22px;   /* (top: the camera bar and the data box) */ padding: 3px 8px; border-radius: var(--r-l); font-size: var(--fs-sm);
-  background: var(--amber); color: var(--amber-ink); cursor: help; }
 .globe3d-bar { position: absolute; right: 8px; left: 8px; top: 8px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center;
   padding: 5px 8px; border-radius: var(--r-l); background: var(--overlay-bg); color: var(--overlay-ink); font-size: var(--fs-s); justify-content: flex-end; }
 .globe3d-bar label { display: inline-flex; gap: var(--sp-1); align-items: center; }
@@ -129,8 +135,7 @@
 .g3-own-badge { background: var(--own-time); color: var(--own-time-ink); border-radius: var(--r-l); padding: 1px 8px; font-weight: 600; white-space: nowrap; }
 .g3-own-clock { min-width: 70px; font-variant-numeric: tabular-nums; }
 .g3-own select { height: var(--ctl-h-sm); background-color: var(--overlay-control-bg); color: var(--overlay-control-ink); border: 0; border-radius: var(--r-s); }
-.globe3d.own-time .globe3d-light { bottom: 52px; }
-.g3-measure { position: absolute; left: 50%; transform: translateX(-50%); top: 52px; padding: 5px 12px; border-radius: var(--r-l);
+.globe3d.own-time .g3-measure { position: absolute; left: 50%; transform: translateX(-50%); top: 52px; padding: 5px 12px; border-radius: var(--r-l);
   background: rgba(242, 210, 59, .95); color: var(--amber-ink); font-size: var(--fs-m); font-weight: 600; }
 .globe3d.own-time .g3-measure { top: 52px; }
 /* AU1: the *Found in this file* line (it took over N5's objects line) - one quiet line, chips that wrap */
@@ -175,3 +180,4 @@
 /* MT4: the builder's ticks and the objects' position */
 .naming-table td:first-child { width: 1%; text-align: center; }
 .naming-pos { display: flex; align-items: center; gap: var(--sp-1); margin-top: var(--sp-1); font-size: var(--fs-xs); color: var(--muted); }
+.obj-aim { width: 14px; text-align: center; font-size: var(--fs-s); line-height: 1; }

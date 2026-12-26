@@ -4,6 +4,7 @@ import { newObjectLook } from "./mapDefaults";
 import { TRACE_COLORS, uid, useApp, type MapObject, type Plot } from "./store";
 import { createFrameGroup, frameGroupName } from "./frames";
 import { trackOfClass } from "./mapObjects";
+import { withDefinedAttitude } from "./quatDefs";
 import { ATT_ROLES, QUAT, VEC_ROLES, type Candidate, type DetRole } from "./objectDetect";
 import { api, type SignalInfo } from "./api";
 
@@ -38,13 +39,13 @@ export const asAim = (o: MapObject, c: Candidate, held: Record<string, boolean>)
 export async function resolveFrames<C extends Candidate>(cands: C[]): Promise<C[]> {
   const ask = cands.filter((c) => c.frameGuess && !c.frameBy && VEC_ROLES.every((r) => c.picks[r]));
   if (!ask.length) return cands;
-  let frames: ("ecef" | "enu" | "ned" | null)[] = [];
-  try { frames = (await api.objectFrames(ask.map((c) => VEC_ROLES.map((r) => c.picks[r]!.id)))).frames; } catch { return cands; }
-  const by = new Map(ask.map((c, i) => [c.key, frames[i]]));
+  let got: Awaited<ReturnType<typeof api.objectFrames>>;
+  try { got = await api.objectFrames(ask.map((c) => VEC_ROLES.map((r) => c.picks[r]!.id)), ask.map((c) => c.origin?.rule === "site")); } catch { return cands; }
+  const by = new Map(ask.map((c, i) => [c.key, [got.frames[i], got.by[i]] as const]));
   return cands.map((c) => {
-    const f = by.get(c.key);
+    const [f, why] = by.get(c.key) ?? [];
     if (!f) return c;
-    const out: C = { ...c, pos: f, frameBy: "values" };
+    const out: C = { ...c, pos: f, frameBy: why };
     if (f === "ecef") delete out.origin;                    // from the Earth's centre: nothing to place it by
     return out;
   });
@@ -111,10 +112,11 @@ export async function candidateObject(c: Candidate, color: string, name = c.name
     if (c.pos !== "ecef" && !c.origin) throw new Error(translate(useApp.getState().lang, "objNeedsOriginErr", { name }));
     const vec = VEC_ROLES.map((r) => id(r)!);
     const f = c.pos === "ecef" ? await createFrameGroup(vec, { qty: "position", src: "ecef", dst: "lla" }, frameGroupName("ecef", "lla", "position"))
-      : await createFrameGroup([...vec, ...c.origin!.ids], { qty: "position", src: c.pos, dst: "lla", ref: "signals" }, frameGroupName(c.pos, "lla", "position"));
+      : c.origin!.at ? await createFrameGroup(vec, { qty: "position", src: c.pos, dst: "lla", ref: "manual", ref_lat: c.origin!.at[0], ref_lon: c.origin!.at[1], ref_alt: c.origin!.at[2] }, frameGroupName(c.pos, "lla", "position"))
+      : await createFrameGroup([...vec, ...c.origin!.ids!], { qty: "position", src: c.pos, dst: "lla", ref: "signals" }, frameGroupName(c.pos, "lla", "position"));
     [lat, lon, alt] = [f[0], f[1], f[2] ?? null];
   }
-  return {
+  return withDefinedAttitude({
     // P8: the icon (and size) a new object of its class gets - Settings > Map and objects
     id: uid("o"), name, ...newObjectLook(c.cls), color, lat: lat!, lon: lon!, alt,
     yaw: id("yaw"), pitch: id("pitch"), roll: id("roll"), qw: id("qw"), qx: id("qx"), qy: id("qy"), qz: id("qz"),
@@ -123,7 +125,7 @@ export async function candidateObject(c: Candidate, color: string, name = c.name
     ...(trackOfClass(c.cls) ? { track: trackOfClass(c.cls) } : {}),
     // N5 (owner's decision 3): no angles of its own - drawn by its motion until another source is chosen
     ...(c.attitude === "none" ? { attitudeSource: "motion" as const } : {}),
-  };
+  }, c.prefix || c.name);
 }
 
 /** N5: the objects of a found list with their attitude sources: a row borrowing from another row
@@ -200,14 +202,15 @@ export function whyLines(c: Candidate, lang: Lang, borrowedFrom?: string): strin
   out.push(c.pos === "lla" ? tr("objWhyPos", { list: names(posRoles), how: how(posRoles) })
     : tr("objWhyPosVec", { frame: c.pos.toUpperCase(), list: names(posRoles), how: how(posRoles) }));
   // MT3 / N1: posx / posy / posz - the frame not written: by the values once read, else NED
-  if (c.frameGuess) out.push(c.frameBy ? tr("objWhyFrameValues", { frame: c.pos.toUpperCase() }) : tr("objWhyFrameGuess"));
+  if (c.frameGuess) out.push(c.frameBy === "site" ? tr(c.pos === "ned" ? "objWhyFrameSiteNed" : "objWhyFrameSiteEnu", { via: c.origin?.via ?? "" })
+    : c.frameBy ? tr("objWhyFrameValues", { frame: c.pos.toUpperCase() }) : tr("objWhyFrameGuess"));
   // L3: where a local position is placed on Earth
   if (c.pos === "ned" || c.pos === "enu") {
     const o = c.origin;
-    const fields = o ? o.ids.map(bare).map((n) => n.slice(n.lastIndexOf(".") + 1)).join(" / ") : "";
+    const fields = o?.ids ? o.ids.map(bare).map((n) => n.slice(n.lastIndexOf(".") + 1)).join(" / ") : "";
     out.push(!o ? tr("objWhyOriginNone")
       : o.via.replace(/\[\d+\]$/, "") === "ORGN" ? tr("objWhyOriginOrgn", { via: o.via, fields })
-      : tr(`objWhyOrigin_${o.rule}`, { via: o.via, fields }) + (o.moves ? " " + tr("objWhyOriginMoves") : ""));
+      : tr(`objWhyOrigin_${o.rule}`, { via: o.via, fields, at: (o.at ?? []).join(", ") }) + (o.moves ? " " + tr("objWhyOriginMoves") : ""));
   }
   if (c.badUnit) out.push(tr("objWhyBadUnit", { unit: c.badUnit }));
   const att = c.attitude === "quaternion" ? QUAT : ATT_ROLES;

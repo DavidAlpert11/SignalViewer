@@ -3,8 +3,16 @@ import type { en } from "../report";
 
 export const he: typeof en = {
   rdStartAuto: "עדיין לא נכתב דבר. הדוח האוטומטי מסתכל על {name} וכותב מה שהוא מוצא - ההכרעה, מה בולט, ואחר כך כל חלק שיש לו מה לומר. עורכים אותו כמו כל טקסט.",
+  rdAbout: "הדוח הזה הוא על {list}.",
+  rdAboutMissing: "לא פתוח כרגע: {list}.",
+  rdAboutOther: "פתוחה גם הקלטה שאינה בדוח: {list}.", rdAboutOthers: "פתוחות עוד {n} הקלטות שאינן בדוח: {list}.",
+  rdAboutAdd: "לכלול את כל ההקלטות הפתוחות",
   rdStartAutoGo: "הפקת הדוח האוטומטי של {name}",
   rdStartAutoFiles: "{n} הקבצים הפתוחים",
+  rdWhich: "על", rdWhichHint: "על אילו מההקלטות הפתוחות הדוח. דוח שאיש לא כתב בו נכתב עבורן מחדש; דוח שלכם שומר על הטקסט שלו, והחלקים שבו קוראים אותן",
+  rdWhichAll: "כל {n} ההקלטות", rdWhichSome: "{n} מההקלטות",
+  rdWriting: "הדוח של {name} נכתב…", rdOld: "מתעדכן… זה הדף כפי שהיה לפני השינוי האחרון.",
+  rdReplaced: "הדוח החדש החליף את הדוח שהיה כאן", rdAboutAgain: "לכתוב שוב בלעדיה",
   rdStartEmpty: "התחלה מדף ריק",
   rdSaveAs: "שמירה בשם…",
   rdSaveAsHint: "הדוח כקובץ: עמוד HTML (כל גרף חי, נפתח בכל מקום), PDF, Word, מצגת, Markdown; או שליחה לעמוד Confluence",

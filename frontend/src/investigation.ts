@@ -1,6 +1,7 @@
 /* Investigation step 6: findings (notes with a status and the view they were found in), the journal
    of steps recorded as they happen, and the report's investigation sections built from them. */
 import { api } from "./api";
+import { clockTicks } from "./components/chartUtil";
 import { translate, type TKey } from "./i18n";
 import { activeTab, onTimeAxis, fileLabel, rangeKey, uid, useApp, type FindingStatus, type JournalStep, type SavedView, type StepKind, type CursorState, type Workspace } from "./store";
 import { forgetPlotsBeside } from "./components/rail";
@@ -105,7 +106,9 @@ export function recipeParams(op: string | undefined, p: Record<string, unknown>)
   return Object.fromEntries(Object.entries(p).filter(([k, v]) => DEFAULTS[k] !== v && (!reads || !FORM.includes(k) || reads.includes(k))));
 }
 
-const when = (t: number, t2?: number) => (t2 !== undefined ? `${t.toPrecision(6)} – ${t2.toPrecision(6)} s` : `${t.toPrecision(6)} s`);
+/** a clock's time as one, on the app's own formatter (the first tick has the date: the third is asked) */
+const atClock = (t: number) => clockTicks([t, t + 0.1, t], "s")?.[2] ?? null;
+const when = (t: number, t2?: number) => atClock(t) ? `${atClock(t)}${t2 !== undefined ? ` – ${atClock(t2)}` : ""}` : (t2 !== undefined ? `${t.toPrecision(6)} – ${t2.toPrecision(6)} s` : `${t.toPrecision(6)} s`);
 const ORDER: Record<string, number> = { open: 0, fault: 1, explained: 2 };
 
 /** The report's investigation: findings, rejected hypotheses, analysis steps, conditions per run,

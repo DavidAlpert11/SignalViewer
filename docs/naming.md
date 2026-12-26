@@ -30,6 +30,18 @@ model's parameters file `mission_run.model.json`): **Help → Examples → guida
 
 ![The end-to-end example: the Control tab with roll, altitude and speed against their commands, the stretches where a loop did not follow shaded, and the Events the app wrote by itself](images/61_gnc_end_to_end.png)
 
+**The model's data without starting from an empty page.** *Checks ▸ Files kept beside the recording ▸ Model data ▸ Make one to fill in* writes
+`<recording>.model.json` with every name of the template below. The numbers the recording itself carries (`aero.*`, `inertia.*`, `mass`…) are filled in; the
+others are `null`, and are not judged until you write them. *Use a file…* puts a `.json`, `.csv` or `.m` of yours beside the recording.
+
+**What the navigation is compared with**, in this order: the truth; else the more precise of the receivers - by its name (`rtk`, `ppk`, `ppp`,
+`dgps`, `novatel`, `septentrio`), by the accuracy both recorded (`hacc`, `eph`), or by a noise three times smaller; else the vehicle's own
+GNSS (`gps`, `gnss`...), which is said not to be the truth: its delay is taken out, and only a gap beyond what is usual between the two is
+said; else nothing, and the app says that the error was not checked. The line over the map and the report say which it was. Another one is
+chosen in the list beside that line, and kept in the recording's names file (`"reference": "gps"`). **Several solutions of one vehicle**
+(`ekf1` / `ekf2` / `ins`, `nav_a` / `nav_b`, `ekf[0]` / `ekf[1]`) are each compared; with no reference and three or more, the one that left
+the others is named.
+
 <!-- names-guide: written by the app (frontend/src/namingGuide.ts, SV_WRITE_NAMING=1 npx vitest run src/namingGuide.test.ts) - do not edit by hand -->
 ## How to build your log
 
@@ -65,7 +77,7 @@ Each stage is checked on its own, on every sample. The file's *End to end* find 
 
 | Stage | Record | The app checks |
 |---|---|---|
-| 6-DOF on its own | `6dof.lat / lon / alt`, `6dof.att.*`, `6dof.vel.*`; also `alpha`, `beta`, `nz`, `p / q / r`, and the mass properties over time: `mass`, `thrust` (N), `Ixx` / `Iyy` / `Izz` (kg·m²), `cg_x` (m) | no missing values, time gaps or jumps; roll, pitch, alpha, beta, load factor, body rates and speed inside sane bounds (Settings ▸ Events found by themselves); not below where it started; no energy gained with the throttle at idle; the mass never growing; thrust never negative, the inertia physical at every moment, the CG inside the model's limits; its position agreeing with its velocity; a recording that ends in the air (a crash, a power loss) continued to the ground ballistically - where and when it lands |
+| Physics model | `6dof.lat / lon / alt`, `6dof.att.*`, `6dof.vel.*`; also `alpha`, `beta`, `nz`, `p / q / r`, and the mass properties over time: `mass`, `thrust` (N), `Ixx` / `Iyy` / `Izz` (kg·m²), `cg_x` (m) | no missing values, time gaps or jumps; roll, pitch, alpha, beta, load factor, body rates and speed inside sane bounds (Settings ▸ Events found by themselves); not below where it started; no energy gained with the throttle at idle; the mass never growing; thrust never negative, the inertia physical at every moment, the CG inside the model's limits; its position agreeing with its velocity; a recording that ends in the air (a crash, a power loss) continued to the ground ballistically - where and when it lands |
 | Model data | a parameters file beside the recording: `<name>.model.json` (or `.csv` name,value rows, or `.m`) - the template below | mass and moments of inertia > 0, each moment at most the sum of the other two, Ixz small; CLα 2…7 /rad, CD0 > 0, Cmα < 0, Cmq < 0, Clp < 0, Cnr < 0, Cnβ > 0, Clβ < 0; the static margin; the CG between its limits and ahead of the neutral point; thrust rising with throttle, falling with speed - each sound, doubtful or wrong, with the rule |
 | Sensors | `gps.*`, `baro.alt`, `mag.heading`, `airspeed.ias`, `radalt.agl`, `imu.acc_* / gyro_*` | each against the truth: bias, noise, delay, rate and gaps |
 | Navigation | `ins.*` / `ekf.*` / `nav.*` (one or several solutions) | each against the truth (position, velocity, attitude), against the other solutions, against itself and its IMU (position ↔ velocity ↔ accelerometers, attitude ↔ gyros), and against the IMU integrated to a track with the GPS |
@@ -176,9 +188,9 @@ The model's parameters file (the template - per radian, metres, kg, kg·m²):
 
 ### What each group is (a whole part of its name)
 
-- **Truth / simulation**: `phys`, `physics`, `6dof`, `groundtruth`, `truth`, `true`, `sim`, `model`, `plant`, `dyn`
+- **Truth / simulation**: `phys`, `phy`, `physics`, `6dof`, `sixdof`, `six_dof`, `groundtruth`, `ground_truth`, `gt`, `truth`, `true`, `reference`, `sim`, `model`, `plant`, `dyn`
 - **Navigation solution**: `nav`, `navigation`, `ins`, `ekf`, `ahrs`, `est`, `kf`, `filter`, `fusion`
-- **Receiver**: `gps`, `gnss`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`
+- **Receiver**: `gps`, `gnss`, `gns`, `rtk`, `rcv`, `rx`, `pvt`, `ublox`, `novatel`, `septentrio`, `ppk`, `dgps`
 
 ### Units
 
@@ -187,6 +199,10 @@ In brackets at the end (`alt [m]`, `roll (deg)`) or as the last word: `deg`, `de
 ### Command and response
 
 The same name with a command word before or after it - after `_` `-` `.` or in camel case - in the same file: `commanded`, `reference`, `setpoint`, `command`, `desired`, `demand`, `target`, `des`, `dem`, `cmd`, `tgt`, `ref`, `set`, `sp`. For example `roll_cmd` / `roll`, `cmd.roll` / `roll`, `DesRoll` / `Roll`, `RollCmd` / `Roll`, `alt.target` / `alt`. A group of commands (`cmd.`, `ref.`, `setpoint.`, `desired.`...) pairs across groups with the one signal named as its stem - `cmd.pos_cmd` / `plant.pos` (Simulink's buses) - never when two signals have that name; ArduPilot's bare `D` pairs in its own message: `CTUN.DAlt` / `CTUN.Alt`, `CTUN.DCRt` / `CTUN.CRt`. Each pair is a plot (the command dashed); where the response does not follow, an event.
+
+### Names written another way
+
+A name that says nothing as it is written is read in plain words, for the objects, the pairs and the stages alike: camel case is cut into words (`truthLat`, `insVelN`, `guidanceHeadingCmdDeg` / `guidanceHeadingDeg`); a response may say so (`actual`, `response`, `resp`, `measured`, `meas`, `feedback`, `fb`, `out`): `motor1_cmd` / `motor1_out`, `Position_Command` / `Position_Response`; words of other languages: `rollwinkel` roll, `nickwinkel` pitch, `gierwinkel` yaw, `rollrate` rollrate, `nickrate` pitchrate, `gierrate` yawrate, `querruder` aileron, `hoehenruder` elevator, `höhenruder` elevator, `seitenruder` rudder, `hoehe` alt, `höhe` alt, `geschwindigkeit` speed, `breitengrad` lat, `laengengrad` lon, `längengrad` lon, `kurs` course, `schub` thrust, `drehzahl` rpm, `beschleunigung` acc, `soll` setpoint, `sollwert` setpoint, `ist` actual, `istwert` actual, `wahrheit` truth, `regelung` ctrl, `ziel` target, `wegpunkt` waypoint, `roulis` roll, `tangage` pitch, `lacet` yaw, `vitesse` speed, `consigne` setpoint, `mesure` measured, `poussee` thrust, `poussée` thrust, `verite` truth, `vérité` truth, `alabeo` roll, `cabeceo` pitch, `guinada` yaw, `guiñada` yaw, `altura` alt, `velocidad` speed, `rumbo` course, `consigna` setpoint, `latitud` lat, `longitud` lon, `aleron` aileron, `alerón` aileron, `empuje` thrust, `verdad` truth, `קו_רוחב` lat, `קו_אורך` lon, `גובה` alt, `גלגול` roll, `עלרוד` pitch, `סבסוב` yaw, `כיוון` heading, `קצב_גלגול` rollrate, `קצב_עלרוד` pitchrate, `קצב_סבסוב` yawrate, `מהירות` speed, `תאוצה` acc, `פקודה` cmd, `רצוי` setpoint, `תגובה` response, `נמדד` measured, `אמת` truth, `ניווט` nav, `בקרה` ctrl, `הנחיה` guidance, `הגאים` servo, `מפעילים` actuators, `מאזנות` aileron, `הגה_גובה` elevator, `הגה_כיוון` rudder, `מצערת` throttle, `דחף` thrust, `מנוע` motor, `נקודת_ציון` waypoint, `מטרה` target, `מודל` model, `צפון` north, `מזרח` east. A source sent in several frames (`phys`, `phys_1`, `phys_2` of a CAN file) is one source when no field is in two of them. The names on the screen stay as you wrote them.
 
 ### Is the navigation right? (IMU)
 

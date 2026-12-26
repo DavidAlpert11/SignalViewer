@@ -1,6 +1,7 @@
 import { api, type RunInfo } from "./api";
 import { useApp } from "./store";
 import { guessRoles } from "./mapObjects";
+import { definedQuat } from "./quatDefs";
 import { NED_VEL, NED_XYZ_GROUPS } from "./objectDetect";
 
 /** Coordinate frames (svcore/analysis.py "frame"): one derived signal per output axis. */
@@ -80,7 +81,7 @@ export interface FrameSuggestion {
   group: string;                                  // where the signals come from ("GPS[0]", "IMU[0]")
   qty: Qty; src: Frame; dst: Frame;
   vec: string[];                                  // signal ids, in the source frame's axis order
-  att?: { kind: "euler" | "quat"; sigs: string[]; unit: "deg" | "rad" };
+  att?: { kind: "euler" | "quat"; sigs: string[]; unit: "deg" | "rad"; rev?: boolean };
 }
 
 const field = (n: string) => (n.split(".").pop() ?? n).replace(/ \[[^\]]*\]$/, "").toLowerCase();
@@ -88,6 +89,9 @@ const groupOf = (n: string) => (n.includes(".") ? n.slice(0, n.lastIndexOf("."))
 /** Angle unit from the name ("[deg]" / "[rad]"); without one, MAVLink attitude is in radians and
  *  ArduPilot / most logs in degrees. */
 export const angleUnit = (n: string): "deg" | "rad" => (/\[rad\]/i.test(n) ? "rad" : /\[deg\]/i.test(n) ? "deg" : /^ATTITUDE\./.test(n) ? "rad" : "deg");
+
+/** The quaternion defined for the recording (quatDefs.ts), when its names gave no attitude. */
+const definedAtt = (run: RunInfo): FrameSuggestion["att"] | undefined => { const q = definedQuat(run); return q ? { kind: "quat", sigs: q.ids, unit: "rad", ...(q.rev ? { rev: true } : {}) } : undefined; };
 
 /** Axis triples by field name, in the frame's order (the first set that matches a group wins). */
 // NED_VEL and the groups whose x / y / z are north / east / down: one definition, in objectDetect.ts (L1, L2)
@@ -127,7 +131,7 @@ export function suggestFrames(run: RunInfo | undefined): FrameSuggestion[] {
   }
   const att: FrameSuggestion["att"] | undefined = g.roll && g.pitch && g.yaw
     ? { kind: "euler", sigs: [g.roll, g.pitch, g.yaw], unit: angleUnit(g.roll.slice(run.id.length + 1)) }
-    : g.qw && g.qx && g.qy && g.qz ? { kind: "quat", sigs: [g.qw, g.qx, g.qy, g.qz], unit: "rad" } : undefined;
+    : g.qw && g.qx && g.qy && g.qz ? { kind: "quat", sigs: [g.qw, g.qx, g.qy, g.qz], unit: "rad" } : definedAtt(run);
   if (att) {
     const vel = [...triples(names, NED_VEL), ...triples(names, [["vx", "vy", "vz"]], (x) => NED_XYZ.test(x))];
     for (const v of vel.slice(0, 2)) out.push({ key: `ned-body:${v.group}`, group: v.group, qty: "vector", src: "ned", dst: "body", vec: v.names.map(id), att });
@@ -173,7 +177,7 @@ export function suggestIns(run: RunInfo | undefined): InsSuggestion {
   const g = guessRoles(run);
   out.att = g.roll && g.pitch && g.yaw
     ? { kind: "euler", sigs: [g.roll, g.pitch, g.yaw], unit: angleUnit(g.roll.slice(run.id.length + 1)) }
-    : g.qw && g.qx && g.qy && g.qz ? { kind: "quat", sigs: [g.qw, g.qx, g.qy, g.qz], unit: "rad" } : undefined;
+    : g.qw && g.qx && g.qy && g.qz ? { kind: "quat", sigs: [g.qw, g.qx, g.qy, g.qz], unit: "rad" } : ((d) => (d && !d.rev ? d : undefined))(definedAtt(run));
   if (g.lat && g.lon && g.alt) {
     out.gps = [g.lat, g.lon, g.alt];
     const gg = groupOf(g.lat.slice(run.id.length + 1));

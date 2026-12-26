@@ -4,9 +4,10 @@ import { recordingOf } from "./recordings";
 import { laneInPlot, laneName } from "./stripRows";
 import { translate, type Lang } from "./i18n";
 import { lineLook, setpointsIn } from "./desired";
-import { effectiveBase } from "./mapBase";
-import { geoViewBounds } from "./globeBridge";
-import { trackRequest, isMapPlot, mapCamera } from "./mapObjects";
+import { effectiveBase, withPhoto } from "./mapBase";
+import { withLineTracks } from "./mapDefaults";
+import { trackRequest, isMapPlot, mapCamera, recordingOf as runOfId } from "./mapObjects";
+import { shownKind, statedReach } from "./movingParts";
 import { pairOf } from "./relation";
 import { placeIconSvg, shownPlaces } from "./places";
 
@@ -27,10 +28,9 @@ export function pagePlot(p: Plot): { include: boolean; why?: PageWhy } {
 }
 export const pagePlots = (tab: Tab) => tab.plots.map((p, pi) => ({ p, pi, ...pagePlot(p) }));
 
-/** L11: a map with objects is drawn by the server as a map (app/mapimage.py): the objects' positions, the
- *  layer shown (an online one only from the tiles already cached), the cursor, and the view (`view`: what is
- *  shown now; else every track fitted). Without objects a map stays the lon-lat X-Y it always was. */
-function geoSpec(plot: Plot, view: boolean) {
+/** L11: what the server needs of a map besides its scene (app/scene3d.py): the objects' positions, the layer shown (an
+ *  online one only from the tiles already cached), the cursor, the places and the look set in Settings. */
+function geoSpec(plot: Plot) {
   const st = useApp.getState();
   return {
     // N10: a point aimed at goes out as its points (the pages draw a "points" track: the held positions)
@@ -38,7 +38,7 @@ function geoSpec(plot: Plot, view: boolean) {
       ...(o.aim ? { aim: o.aim } : {}),
       ...(o.hidden ? { hidden: true } : {}) })),   // P6: pictures skip it, the pages start with it hidden
     ...pairNames(plot),
-    base: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),
+    base: withPhoto(effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced), st.geoPhoto),
     cursor: st.cursor.on && st.cursor.t1 !== null ? st.cursor.t1 : null,
     places: placesSpec(),
     // P8: how the pages and pictures draw it - names, the track's width, distances in metres or feet / NM
@@ -46,7 +46,6 @@ function geoSpec(plot: Plot, view: boolean) {
     // the trail as the timeline's row has it (owner, 2026-12-09: "also when the map goes to the report"): absent = the
     // whole track, 0 = from the start up to the time, seconds = the last ones, -1 = the object alone
     ...(plot.tail !== undefined && plot.tail !== null ? { tail: plot.tail, ...(plot.tailGhost ? { tailGhost: true } : {}) } : {}),
-    bounds: view ? geoViewBounds.get(plot.id)?.() ?? null : null,
   };
 }
 
@@ -83,24 +82,28 @@ function pageNotes(plot: Plot, lang: Lang): string {
 
 const withNote = (cap: string, note: string) => (!note ? cap : !cap.trim() ? note : `${cap.trim()}${/[.!?:]$/.test(cap.trim()) ? "" : "."} ${note}`);
 
-/** What the server needs to draw / export one plot (reports, images, CSV). `view`: a map as shown now. `lang`: the
+/** What the server needs to draw / export one plot (reports, images, CSV). `lang`: the
  *  page's language (a report's own; else the app's). */
-export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string, view = false, lang?: Lang) {
-  const st = useApp.getState();
+export function plotSpec(tab: Tab, saved: Plot, index: number, plotLabel: string, lang?: Lang) {
+  const st = useApp.getState(), plot = withLineTracks(saved);
   // 1.26: the map seen in 3D - the server draws it (app/scene3d.py): a picture in PDF / Word / PNG, a live
   // three.js page in HTML. The objects as the 3D view fetches them (a borrowed attitude resolved).
-  // P4: the Map (a 3D map, or a 2D-era map with objects) goes out as the 3D view on its camera (the page's
-  // words: "centre" on the object, else "free"); `view` (this view of the flat drawing) stays the flat map
-  if (isMapPlot(plot) && plot.objects?.length && !view) {
+  // It goes out on its camera (the page's words: "centre" on the object, else "free"); one saved flat from above
+  if (isMapPlot(plot) && plot.objects?.length) {
     const objs = plot.objects, nameOf = (id?: string | null) => objs.find((o) => o.id === id)?.name ?? null;
-    return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", mode: "3d", signals: [], geo: geoSpec(plot, false),
-      scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), ...(o.hidden ? { hidden: true } : {}) })), follow: nameOf(plot.followObject),
-        camera: mapCamera(plot) === "object" ? "centre" : "free", ...pairNames(plot),
+    // the changes of mode the map shows on its reference's track (Globe3D)
+    const refObj = objs.find((o) => o.id === pairOf(plot).primary), refRun = runOfId(refObj?.lat, st.runs) ?? "";
+    const modes = plot.showEvents === false ? undefined : (plot.relief ? st.chainOf[refRun]?.res.answer?.modes : undefined) ?? (plot.showEvents ? st.runModes[refRun]?.at : undefined);
+    const modesFor = modes?.length ? refObj?.id : undefined;
+    return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", lang: lang ?? st.lang, mode: "3d", signals: [], geo: geoSpec(plot),
+      scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), kind: shownKind(o, st.runs), kindSet: true, run: runOfId(o.lat, st.runs) ?? undefined, reach: statedReach(o, st.runs), ...(o.hidden ? { hidden: true } : {}),
+        ...(o.aimFrom ? { aimFrom: nameOf(o.aimFrom) ?? undefined } : {}), ...(o.id === modesFor ? { states: modes!.map((m) => [m.t, m.name]) } : {}) })), follow: nameOf(plot.followObject),
+        camera: mapCamera(plot) === "object" ? "centre" : "free", ...(plot.mode === "geo" && !plot.followObject ? { above: true } : {}), ...pairNames(plot),
         // RP 6: the page draws what the map showed - its height profile, the log's events (shown unless turned off)
-        ...(plot.showProfile ? { profile: true } : {}), ...(plot.showEvents === false ? { events: false } : {}) } };
-  }
-  if (plot.mode === "geo" && plot.objects?.length) {
-    return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", mode: "geo", signals: [], geo: geoSpec(plot, view) };
+        // (the curtain and the outlines by the map's one rule, which scene3d.py has too: a choice not made is not sent; a clean picture has none)
+        ...(plot.relief ? { relief: true } : {}), ...(plot.clean ? { curtain: false } : plot.curtain !== undefined ? { curtain: plot.curtain } : {}),
+        ...(plot.attitudeTrack && !plot.clean ? { attitudeTrack: true } : {}), ...(plot.showEvents === true ? { eventNames: true } : {}),
+        ...(plot.showProfile ? { profile: true } : {}), ...(plot.showEvents === false ? { events: false } : {}), ...(plot.partsStill ? { partsStill: true } : {}) } };
   }
   const runs = st.runs;
   const range = st.ranges[rangeKey(tab, plot)] ?? null;
@@ -118,7 +121,7 @@ export function plotSpec(tab: Tab, plot: Plot, index: number, plotLabel: string,
   return {
     title: plot.title || plotLabel.replace("{n}", String(index + 1)),
     caption: withNote(plot.caption || "", notes),
-    mode: plot.mode === "geo" ? "xy" : (plot.mode ?? "time"),   // reports / images draw a map as lon-lat X-Y
+    mode: plot.mode ?? "time",
     xSignal: plot.xSignal ?? null,
     xLabel: plot.xSignal ? signalName(runs, plot.xSignal, false) : "",
     xyAlign: plot.xyAlign ?? "linear",

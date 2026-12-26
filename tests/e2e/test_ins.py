@@ -43,7 +43,7 @@ def test_imu_track_on_a_new_map(pg):
     sec.locator("input[aria-label='Starting velocity North (m/s)']").fill(f"{v:.4f}")
     sec.locator(".afield:has-text('Velocity in') select").select_option("body")
     sec.locator("button.ins-create").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => p.mode === 'geo' && (p.objects || []).some(o => o.lat === 'derived/ins_gps_pos_lla.lat'))")
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => p.mode === '3d' && (p.objects || []).some(o => o.lat === 'derived/ins_gps_pos_lla.lat'))")
     names = pg.evaluate("window.__sv.state().runs.find(r => r.format === 'derived').signals.map(s => s.name)")
     for n in ("ins_gps_pos_ned.N", "ins_gps_pos_ned.E", "ins_gps_pos_ned.D", "ins_gps_vel_body.X", "ins_gps_pos_lla.lat", "ins_gps_pos_lla.alt"):
         assert n in names
@@ -103,7 +103,7 @@ def test_six_dof_from_gyros_and_accelerometers(pg):
     sec.locator("button.ins-create").click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => (p.objects || []).some(o => o.yaw === 'derived/ins_gps_15st_att.yaw'))")
     # the file's own GPS went on the map as the reference; the same once more without the GPS, started at it
-    objs = "window.__sv.state().ws.tabs[0].plots.find(p => p.mode === 'geo').objects"
+    objs = "window.__sv.state().ws.tabs[0].plots.find(p => p.mode === 'geo' || p.mode === '3d').objects"
     assert pg.evaluate(f"{objs}.length") == 2
     pg.locator(".toast button:has-text('Compare')").first.wait_for()
     sec.locator("select[aria-label='Aiding']").select_option("none")
@@ -114,7 +114,7 @@ def test_six_dof_from_gyros_and_accelerometers(pg):
     pg.locator(".toast:has-text('IMU track made') button:has-text('Compare')").last.click()
     pg.wait_for_function("!!window.__sv.state().compareDialog")
     # the reference is the file's own (here its GPS), the newest solution compared with it
-    pair = pg.evaluate("(() => { const p = window.__sv.state().ws.tabs[0].plots.find(p => p.mode === 'geo'); return [p.objects.find(o => o.id === p.primaryObject).name, p.objects.find(o => o.id === (p.relatedObjects || [])[0]).name]; })()")
+    pair = pg.evaluate("(() => { const p = window.__sv.state().ws.tabs[0].plots.find(p => p.mode === 'geo' || p.mode === '3d'); return [p.objects.find(o => o.id === p.primaryObject).name, p.objects.find(o => o.id === (p.relatedObjects || [])[0]).name]; })()")
     assert pair == ["GPS", "ins_imu_only"], pair
 
 

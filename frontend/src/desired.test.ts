@@ -27,6 +27,13 @@ test("PX4 and the owner's words: prefix or suffix, separator or camel case", () 
     expect(pairs([sp, m])).toEqual([[sp, m]]);
 });
 
+test("a reference SYSTEM (it has a place) is a truth, not a command; reference as a command's word stays one", () => {
+  const rest = ["ctrl.p_cmd", "ctrl.p", "mix.thrust"];
+  expect(pairs(["reference.lat", "reference.lon", "reference.p", "reference.thrust", ...rest])).toEqual([["ctrl.p_cmd", "ctrl.p"]]);
+  expect(pairs(["reference_lat", "reference_lon", "lat", "lon"])).toEqual([]);
+  expect(pairs(["reference.speed", "plant.speed"])).toEqual([["reference.speed", "plant.speed"]]);
+});
+
 test("no pair without the measured partner, in another file, or from look-alike names", () => {
   expect(pairs(["ATT.DesRoll", "RATE.Roll"])).toEqual([]);
   expect(setpointPairs([...ids(["ATT.DesRoll"], "a"), ...ids(["ATT.Roll"], "b")])).toEqual([]);

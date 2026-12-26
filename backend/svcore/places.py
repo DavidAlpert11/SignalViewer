@@ -121,7 +121,9 @@ def _model(m: Any) -> Optional[Dict[str, Any]]:
     if heading is None or scale is None or scale <= 0 or m.get("up") not in (None, "z", "y"):
         return None
     from svcore.mesh import default_up
-    return {"file": m["file"].strip(), "heading": heading, "scale": scale, "up": m.get("up") or default_up(m["file"])}
+    return {"file": m["file"].strip(), "heading": heading, "scale": scale, "up": m.get("up") or default_up(m["file"]),
+            # a structure to keep away from (app/sites.py), and how far; an older place has neither: it is only drawn
+            **({"site": True} if m.get("site") is True else {}), **({"clearance": float(m["clearance"])} if (_f(m.get("clearance") or 0.0) or 0.0) > 0 else {})}
 
 
 def clean(p: Dict[str, Any]) -> Optional[Dict[str, Any]]:

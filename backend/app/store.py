@@ -16,11 +16,12 @@ from typing import Dict, Iterator, List, Optional, Set, Tuple
 
 import numpy as np
 
+from svcore.moving import vehicle_of
 from svcore import memory
 from svcore.palette import TRACE_COLORS
 from svcore.csv_loader import CSVImportSettings, load_csv
 from svcore.mat_loader import MatNeedsExtra, load_mat
-from svcore.derived_units import infer_unit, unit_of
+from svcore.derived_units import infer_unit, rate_time, unit_of
 from svcore.can_loader import CAN_EXTS, CanError, CanExtraMissing, load_can
 from svcore.readers import ReaderError
 from svcore.readers import read as user_read
@@ -32,6 +33,8 @@ from svcore.hdf5_loader import Hdf5Error, load_hdf5
 from svcore.parquet_loader import ParquetError, load_parquet
 from svcore.models import Run
 from svcore import time_axis
+from svcore import units as un
+from svcore.units import suffix_stem, suffix_unit
 from svcore import investigate as inv
 # A1: parts moved to their own modules - imported back, so `from app.store import ...` keeps working
 from app.filecheck import (LoadError, SUPPORTED_EXTS, TEXT_EXTS, _can_csv, _csv_failure, _display_names, _text_file,  # noqa: F401
@@ -41,6 +44,7 @@ from app.livewatch import SETTLE_MAX, SETTLE_QUIET, TIME_SLACK, UPLOAD_DIR, Live
 from app import userreaders
 from svcore.analysis import HOLD_OPS, NAN_OPS, SAMPLING_OPS, DerivedDef, OpError, compute, is_discrete
 from svcore.memcache import CACHE as MEMCACHE, own_bytes
+import copy
 import json
 import re
 
@@ -179,6 +183,7 @@ class Store:
         # Applied every time the signal is read, so plots, cursor, stats, compare, reports and
         # exports all see the same values. The file's data is never modified.
         self.transforms: Dict[str, dict] = {}
+        self._turn: Dict[str, tuple] = {}         # turn_of: signal -> (its version and unit, the turn)
         self._discrete: Dict[str, Tuple[str, bool]] = {}     # signal id -> (version, discrete)
         # T46: every open data file has a colour and a short tag (A, B, C...) - kept by id, so a
         # reload / replace / live update keeps them; given when a file is first described
@@ -188,6 +193,8 @@ class Store:
         self.hand: Dict[str, Set[str]] = {}
         # LY4: the order last asked for (ws.recordingOrder) - a joined recording made after it still takes its place
         self.order_wanted: List[str] = []
+        self.drawn: List[Dict[str, Any]] = []           # the kind / own 3D file a person chose for an object of a map (routes/mesh.py)
+        self.site_models: List[Dict[str, Any]] = []     # the 3D models placed on the map as structures to keep away from (app/sites.py)
         self.live = LiveWatcher(self)             # live mode: what was added to the open files (A1)
         self._pending: set = set()                # P4: files of a batch being opened at once (their names)
         # 26.A5: how a numeric signal is read between its samples, by signal NAME (every file), as the
@@ -195,6 +202,7 @@ class Store:
         # detected (is_discrete). Kept in the workspace (ws.readAs) and sent here (/api/read_as).
         self.read_as: Dict[str, str] = {}
         # IV perf: the versions of made signals worked out once per moment (`_one_moment`), per thread
+        self._overviews: Dict[str, Tuple[str, dict]] = {}        # `overview` of each recording, with what it was made from
         self._vmemo = threading.local()
         # RG1: recordings joined from several files - {group id: {"name", "members": [run ids], "labels": [part]}};
         # each is also a run (format "group") whose signals link to the members' (svcore/recgroup.py)
@@ -344,7 +352,7 @@ class Store:
                 if v != 1.0 or (k == "time_scale" and named != 1.0):   # "left as written" is a choice too
                     run.import_settings[k] = v
         report.update(getattr(run, "load_report", None) or {})
-        clock = time_axis.clock_start(run.time)
+        clock = time_axis.clock_start(run.time, zone=not report.get("noZone"))
         if clock:                                    # OR-S2: a time that is a date (1.7e9 s) is said as one
             report["clockStart"] = clock
         if report.get("segment"):                    # OR-S7c: one part of a file whose time starts again
@@ -539,7 +547,7 @@ class Store:
             return float(lr.run.time[0]) + off, float(lr.run.time[-1]) + off
         return inv.Source(signal=self.signal, signals=signals, discrete=self.is_discrete, derived=list(self.derived),
                           runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span,
-                          version=self.version,
+                          version=self.version, unit=self.unit_shown,
                           parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
                           clock=lambda rid: getattr(self.runs[rid].run, "time_source", None) if rid in self.runs else None)
 
@@ -559,8 +567,23 @@ class Store:
     def occurrence_differ(self, runs: Dict[str, List[List[float]]], top: int = 25) -> List[dict]:
         return inv.occurrence_differ(self._source(), runs, top)
 
+    def data_key(self, run_id: str) -> str:
+        """What a recording's data is now: how it is read, its edits, its signals - the same key, the same answers."""
+        run = self.get(run_id).run
+        own = run_id + "/"
+        return repr((self._raw_version(own), [(n, id(sg.data), len(sg.data), sg.unit) for n, sg in run.signals.items()], sorted((str(k), str(v)) for k, v in self.read_as.items()), sorted((k, json.dumps(v, sort_keys=True, default=str)) for k, v in self.transforms.items() if k.startswith(own))))
+
     def overview(self, run_id: str, rows: Optional[List[str]] = None) -> dict:
-        return inv.overview(self._source(), self.get(run_id).run, run_id, rows, WIDE)
+        # read by every place that says what stands out (eight times for one line): kept while the recording's data, the way it is
+        # read and its edits stay as they are
+        run = self.get(run_id).run
+        if rows or run_id == DERIVED_ID:
+            return inv.overview(self._source(), run, run_id, rows, WIDE)
+        key = self.data_key(run_id)
+        kept = self._overviews.get(run_id)
+        if kept is None or kept[0] != key:
+            kept = self._overviews[run_id] = (key, inv.overview(self._source(), run, run_id, rows, WIDE))
+        return copy.deepcopy(kept[1])
 
     def run_params(self, run_ids: Optional[List[str]] = None) -> Dict[str, Dict[str, float]]:
         return {rid: inv.run_params(self.runs[rid].run, WIDE) for rid in (run_ids or list(self.order))
@@ -792,6 +815,12 @@ class Store:
             raise KeyError(run_id)
         return lr
 
+    def folders_of(self, run_id: Optional[str]) -> Tuple[Optional[str], ...]:
+        """The folder a file kept beside this recording is in (none: it is not open)."""
+        lr = self.runs.get(run_id or "")
+        path = (lr.run.beside or lr.run.file_path) if lr else None
+        return (os.path.dirname(os.path.abspath(path)),) if path and not path.startswith("python:") else ()
+
     @contextmanager
     def _one_moment(self) -> Iterator[None]:
         """IV perf: inside it (one thread) a made signal's version is worked out once - a made signal of made signals
@@ -805,6 +834,14 @@ class Store:
             yield
         finally:
             self._vmemo.memo = None
+
+    def unit_shown(self, sig_id: str) -> Optional[str]:
+        """The unit a signal is shown in: a conversion's, else the file's own (a row of units, a name's ending) - None when
+        its name says it in brackets, or nothing does."""
+        spec = self.transforms.get(sig_id)
+        rid, _, name = sig_id.partition("/")
+        sg = self.runs[rid].run.signals.get(name) if rid in self.runs else None
+        return (spec or {}).get("unit") or getattr(sg, "unit", None) or None
 
     def signal(self, sig_id: str) -> Tuple[np.ndarray, np.ndarray]:
         """Time (with run offset) and data for "<run_id>/<name>" or "derived/<name>"."""
@@ -1047,6 +1084,14 @@ class Store:
             params["hold"] = not legacy     # C2b: saved before 1.23 -> the old alignment, old numbers
         if op in SAMPLING_OPS and "sampling" not in params:
             params["sampling"] = "samples" if legacy else "time"   # 26.A3: likewise
+        if not legacy:
+            self._angles_of(op, sources, params)
+        # NC2-F: the integral of a rate per hour counts in hours (lb/h -> lb) - where the unit follows from the sources; kept
+        # with the recipe, so a recipe saved before keeps its numbers
+        if op == "integral" and not legacy and "per" not in params and (unit == "auto" or (unit is None and not (name or "").strip())):
+            per = rate_time(self._unit_of_signal(sources[0])) if sources else None
+            if per:
+                params["per"] = per
         d = DerivedDef(name="", op=op, sources=list(sources), params=params)
         base = (name or "").strip()
         if not base:                       # CC20 (advocate N4): a long formula is not a name - cut, the whole formula
@@ -1081,18 +1126,61 @@ class Store:
                 self._naming.discard(final)
         return d
 
+    def _angles_of(self, op: str, sources: List[str], params: dict) -> None:
+        """A source that is an angle going through its wrap here (359 -> 1): written into a NEW recipe, so its derivative, its
+        filter and a difference of it have no jump of a turn - a saved recipe keeps its numbers (as `nan`, `hold`)."""
+        from svcore.analysis import ANGLE_OPS, MULTI
+        if op not in ANGLE_OPS and op not in MULTI and op not in ("expr", "sub") or "angle" in params or op == "sub" and "wrap" in params:
+            return
+        per = [self.turn_of(s) for s in sources[:8]]
+        if op == "sub":
+            if len(per) == 2 and any(per) and len({p for p in per if p}) == 1 and self._unit_of_signal(sources[0]) == self._unit_of_signal(sources[1]):
+                params["wrap"] = 360 if next(p for p in per if p) == 360.0 else "2pi"
+        elif any(per):
+            params["angle"] = per
+
+    def turn_of(self, sig_id: str) -> Optional[float]:
+        """The full turn (360, 2 pi) of a signal that is an angle going through its wrap, else None; looked for once per
+        version of its data (the cursor asks at every move)."""
+        from svcore.reportparts import turns_over
+        unit = self._unit_of_signal(sig_id)
+        if un.turn(unit) is None:
+            return None
+        key, hit = (self.version(sig_id), unit), self._turn.get(sig_id)
+        if hit is None or hit[0] != key:
+            hit = self._turn[sig_id] = (key, turns_over(sig_id.partition("/")[2], unit, self.signal(sig_id)[1]))
+        return hit[1]
+
     def _unit_of_signal(self, sig_id: str) -> Optional[str]:
         """A signal's unit: a unit set on it (a conversion), else the one written after its name."""
         spec = self.transforms.get(sig_id) or {}
         if spec.get("unit"):
             return str(spec["unit"])
-        own = unit_of(sig_id.partition("/")[2].replace("∕", "/"))
+        run_id, _, name = sig_id.partition("/")          # RL-H: the unit the reader found ("pitch_deg")
+        if run_id == DERIVED_ID:
+            return self._made_unit(name)
+        own = unit_of(name.replace("∕", "/"))
         if own:
             return own
-        run_id, _, name = sig_id.partition("/")          # RL-H: the unit the reader found ("pitch_deg")
         lr = self.runs.get(run_id)
         sg = lr.run.signals.get(name) if lr else None
         return getattr(sg, "unit", None) if sg is not None else None
+
+    def _made_unit(self, name: str, deep: int = 0) -> Optional[str]:
+        """The unit of a made signal: in square brackets after its name ("derivative(heading_deg)" has the name of a signal in round
+        ones), else what follows from its operation and its sources' units."""
+        m = re.search(r"\[([^\[\]]*[A-Za-z%°µΩ‰/][^\[\]]*)\]\s*$", name.replace("∕", "/"))
+        if m:
+            return m.group(1).strip()
+        d = self.derived.get(name)
+        if d is None or deep > 20:
+            return None
+        units = [(self.transforms.get(s) or {}).get("unit") or self._made_unit(s.partition("/")[2], deep + 1) if s.startswith(f"{DERIVED_ID}/")
+                 else self._unit_of_signal(s) for s in d.sources]
+        try:
+            return infer_unit(d.op, d.params, units)
+        except (TypeError, ValueError):
+            return None
 
     def remove_derived(self, name: str, edit: bool = False):
         """edit: its edit in place goes too (a delete); a recipe replaced under its name (restore, Edit how it is
@@ -1101,6 +1189,11 @@ class Store:
             self.derived.pop(name, None)
             if edit:
                 self.transforms.pop(f"{DERIVED_ID}/{name}", None)
+
+    def order_derived(self, order: List[str]) -> None:
+        """The made signals in the list as `order` says; those it does not name after them, as they are."""
+        with self._lock:
+            self.derived = {n: self.derived[n] for n in [*(x for x in order if x in self.derived), *(x for x in self.derived if x not in order)]}
 
     def rename_derived(self, old: str, new: str) -> str:
         """A derived signal's new name, in place (its place in the list kept): the signals made from
@@ -1337,6 +1430,15 @@ class Store:
         out["groups"] = [g for g in out["groups"] if not (set(g["ids"]) & in_group)]
         return out
 
+    @staticmethod
+    def _site_of(r) -> dict:
+        """what the site file beside a recording says of it: where its local metres start (INS-L3), the vehicle to draw"""
+        from svcore.site import origin_beside, vehicle_beside
+        path = r.beside or r.file_path
+        o, v = origin_beside(path), vehicle_beside(path)
+        return {**({"siteOrigin": {"at": o["at"], "via": o["via"]}} if o else {}), "vehicle": v.get("kind") or vehicle_of(list(r.signals)),
+                **({"vehicleReach": v["reach"]} if v.get("reach") else {})}
+
     def describe(self, lr: LoadedRun) -> dict:
         r = lr.run
         g = self.groups.get(lr.id)
@@ -1350,6 +1452,7 @@ class Store:
             "format": "group" if g else (run_format(r) if run_format(r) in ("mat", "bin", "tlog", "ulg", "mcap", "hdf5", "parquet") else "csv"),
             **({"group": {"members": list(g["members"]), "labels": list(g["labels"])}} if g else {}),
             **({"log": self._log_summary(r)} if self._log_summary(r) else {}),
+            **self._site_of(r),                                  # INS-L3; WA-14: the model its map draws
             "samples": int(r.sample_count),
             "version": f"{r.uid}.{r.data_version}" + ("." + ".".join("%d.%d" % (self.runs[m].run.uid, self.runs[m].run.data_version) for m in g["members"] if m in self.runs) if g else ""),  # F34
             "start": float(r.start_time) + float(r.time_offset or 0),
@@ -1367,6 +1470,7 @@ class Store:
                                                              if len(r.signals) <= WIDE and getattr(sg, "loaded", True) else None),
                          **({"labels": {str(k): v for k, v in sg.labels.items()}} if sg.labels else {}),
                          **({"unit": sg.unit} if getattr(sg, "unit", None) else {}),     # RL-H: "pitch_deg" is in deg
+                         **({"stem": suffix_stem(n)} if getattr(sg, "unit", None) and suffix_unit(n) == sg.unit else {}),   # NC2-E: its name without that ending
                          **({"transform": self.transforms[f"{lr.id}/{n}"]} if f"{lr.id}/{n}" in self.transforms else {})}
                         for n, sg in list(r.signals.items())],
             "report": lr.load_report,
@@ -1390,6 +1494,7 @@ class Store:
                           "ignore": list(n["ignore"]), "states": list(n["states"]),
                           **({"objects": list(n["objects"])} if n.get("objects") else {}),
                           **({"roles": dict(n["roles"])} if n.get("roles") else {}),
+                          **({"reference": n["reference"]} if n.get("reference") else {}),
                           **({"error": n["error"]} if n["error"] else {})}}
 
     def describe_derived(self) -> Optional[dict]:
@@ -1403,6 +1508,7 @@ class Store:
     def _describe_derived(self, items: List[Tuple[str, DerivedDef]]) -> dict:
         sigs = []
         for name, d in items:
+            unit = self._made_unit(name)
             try:
                 t, y = self.signal(f"{DERIVED_ID}/{name}")
                 ok, n = True, len(t)
@@ -1412,6 +1518,7 @@ class Store:
             sigs.append({"id": f"{DERIVED_ID}/{name}", "name": name, "discrete": False, "op": d.op,
                          "sources": d.sources, "params": d.params, "formula": d.formula(self.short_name),
                          "valid": ok, "samples": n, "finite": finite, "version": _vkey(self.version(f"{DERIVED_ID}/{name}")),
+                         **({"unit": unit} if unit else {}),
                          **({"transform": self.transforms[f"{DERIVED_ID}/{name}"]} if f"{DERIVED_ID}/{name}" in self.transforms else {}),
                          **({"quality": d.report} if ok and d.report else {})})
         return {"id": DERIVED_ID, "name": "Derived", "path": "", "format": "derived", "samples": 0,

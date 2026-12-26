@@ -64,7 +64,7 @@ def template(lang: str) -> dict:
     lane = [{"name": "MODE.Mode", "slot": "log"}]
     tabs = [
         {"name": W["tabs"][0], "rows": 2, "cols": 2, "linkX": True, "lanes": lane, "rowSizes": [1.3, 1], "plots": [
-            {"title": W["map"], "mode": "geo", "signals": [], "tail": 0, "objects": [_vehicle(W["vehicle"])]},
+            {"title": W["map"], "mode": "3d", "signals": [], "tail": 0, "objects": [_vehicle(W["vehicle"])]},
             {"title": W["alt"], "signals": _pair("CTUN.DAlt", "CTUN.Alt|BARO.Alt")},
             {"title": W["speed"], "signals": [_sig("GPS.Spd", BLUE)]},
             {"title": W["climb"], "signals": _pair("RATE.RDes", "RATE.R")}]},

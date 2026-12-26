@@ -37,7 +37,7 @@
    "plots": [
     {
      "title": "The drive, coloured by speed",
-     "mode": "geo",
+     "mode": "3d",
      "signals": [],
      "objects": [
       {

@@ -84,8 +84,8 @@ export function MapPanel({ study, spec, marks, onChange, onRemove }: {
   }, [study.tableId, qk, x, y, rest]);
   const head = (
     <div className="sw-row sw-map-head">
-      <label>{t("swMapX")} <select value={x} onChange={(e) => onChange({ x: e.target.value, y: e.target.value === y ? x : y })}>{params.map((p) => <option key={p}>{p}</option>)}</select></label>
-      <label>{t("swMapY")} <select value={y} onChange={(e) => onChange({ y: e.target.value, x: e.target.value === x ? y : x })}>{params.map((p) => <option key={p}>{p}</option>)}</select></label>
+      <label>{t("swMapX")} <select value={x} onChange={(e) => onChange({ x: e.target.value, y: e.target.value === y ? x : y })}>{params.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
+      <label>{t("swMapY")} <select value={y} onChange={(e) => onChange({ y: e.target.value, x: e.target.value === x ? y : x })}>{params.map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
       {params.length > 2 && (
         <label title={t("swMapRestHint")}>{t("swMapRest")} <select value={rest} onChange={(e) => onChange({ rest: e.target.value as MapSpec["rest"] })}>
           <option value="all">{t("swMapRestAll")}</option><option value="best">{t("swMapRestBest")}</option></select></label>

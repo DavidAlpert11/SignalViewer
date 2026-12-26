@@ -38,7 +38,9 @@ def test_file_and_help_menus(pg):
     assert items[0].startswith("Open files…") and items[1].startswith("Open session…") and items[2].startswith("Recent files"), items
     for want in ("Save session", "Export recording…", "Live links and settings…"):
         assert any(i.startswith(want) for i in items), (want, items)
-    assert not any(i.startswith("Clear") for i in items), items
+    # H (2026-12-25): refresh, follow and clear are here - greyed with nothing open
+    assert all(any(i.startswith(x) for i in items) for x in ("Refresh all files", "Live: follow", "Clear")), items
+    assert pg.locator(".menu.ctx button", has_text="Clear").first.get_attribute("aria-disabled") == "true" or pg.locator(".menu.ctx button", has_text="Clear").first.is_disabled()
     pg.locator(".menu.ctx button", has_text="Open files…").click()
     pg.wait_for_function("window.__sv.state().browserOpen === true")
     close_dialog(pg)
@@ -102,22 +104,18 @@ def test_file_and_help_menus(pg):
     pg.locator(".menu.ctx button", has_text="Examples").click()
     pg.locator(".menu.ctx.sub button", has_text="a fault in one of three flights").click()   # EX: the six cards are in the menu too
     pg.wait_for_function("window.__sv.state().runs.filter(r => r.format !== 'derived').length >= 3", timeout=20000)
-    # with files open: Live in the area's tools, gone in another area
-    pg.locator(".area-tools .live-btn").wait_for()
-    # TB1: Refresh and Clear ▾ in the top row; the Data panel's head has no refresh of its own any more
-    assert pg.locator(".area-tools .refresh-btn").inner_text().strip() == "Refresh"
+    # H: with files open and nothing changed on the disk the row has none of the three (test_fewer_controls: when they come)
+    assert pg.locator(".area-tools .live-btn, .area-tools .refresh-btn, .area-tools .clear-menu-btn").count() == 0
     assert pg.locator(".side-head [aria-label='Refresh all files']").count() == 0
-    pg.locator(".area-tools .clear-menu-btn").click()
+    from test_features import open_clear_menu
+    open_clear_menu(pg)
     pg.locator(".menu.ctx button", has_text="Clear everything").wait_for()
     items = [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()]
     for want in ("This tab's plots", "The other tabs", "All tabs", "Clear everything"):
         assert any(i.startswith(want) for i in items), items
     assert "danger" in pg.locator(".menu.ctx button", has_text="Clear everything").get_attribute("class")
     pg.keyboard.press("Escape")
-    pg.evaluate("window.__sv.setState({ area: 'sweeps' })")
-    pg.wait_for_selector(".topbar .live-btn", state="detached")
-    pg.evaluate("window.__sv.setState({ area: 'recordings' })")
-    pg.locator(".area-tools .live-btn").wait_for()
+    pg.keyboard.press("Escape")
 
     pg.locator(".topbar .menubar-btn", has_text="Help").click()
     # T66: next to Copy error details (not clicked here: it would open the PC's own browser)

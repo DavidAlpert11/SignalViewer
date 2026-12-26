@@ -4,7 +4,7 @@ import type { RunInfo } from "../api";
 import { translate } from "../i18n";
 import { dataRuns, runLabels } from "../names";
 import { labelsOf } from "../values";
-import { withoutUnit } from "../units";
+import { nameShown, withoutUnit } from "../units";
 import { LEGACY_FILE_COLORS, LEGACY_TRACE_COLORS, MAX_PLOTS, TRACE_COLORS, type LineStyle, type Plot, type PlotSignal, type Tab, type Workspace } from "./model";
 import { copyBase, homeRecording, listRecordings, recordingOf } from "../recordings";
 import { useApp } from "./state";
@@ -139,8 +139,10 @@ export function signalName(runs: RunInfo[], sig: string, withFile = true): strin
   const run = runs.find((r) => r.id === rid);
   if (!run) return name;
   // WA: a vector / attitude result is read by its label ("q → Euler 3-2-1 · roll"), its name stays for formulas
-  if (run.format === "derived") return derivedLabel(runs, run.signals.find((s) => s.id === sig), useApp.getState().lang) ?? name;
-  return withFile && dataRuns(runs).length > 1 ? `${name} · ${fileLabel(runs, rid)}` : name;
+  const s = run.signals.find((x) => x.id === sig);
+  if (run.format === "derived") return derivedLabel(runs, s, useApp.getState().lang) ?? (s?.transform?.unit ? nameShown(s) : name);
+  const shown = s?.transform?.unit ? nameShown(s) : name;    // NC2-E: rad/s shown as rpm
+  return withFile && dataRuns(runs).length > 1 ? `${shown} · ${fileLabel(runs, rid)}` : shown;
 }
 
 /** A signal as added to a plot. Text signals (states, flight modes) start as a state lane. */
@@ -210,9 +212,23 @@ export function nameColorMap(ws: Workspace, runs: RunInfo[]): Record<string, str
   }
   return map;
 }
+/** Two colours hard to tell apart as thin lines: near in hue (and neither grey). */
+function alike(a: string, b: string): boolean {
+  const hue = (h: string) => { const v = parseInt(h.slice(1), 16), r = v >> 16, g = (v >> 8) & 255, bl = v & 255, mx = Math.max(r, g, bl), d = mx - Math.min(r, g, bl);
+    return d < 30 ? null : ((mx === r ? (g - bl) / d + 6 : mx === g ? (bl - r) / d + 2 : (r - g) / d + 4) % 6) * 60; };
+  const p = hue(a), q = hue(b);
+  if (p === null || q === null) return a.toUpperCase() === b.toUpperCase();
+  const d = Math.abs(p - q);
+  return Math.min(d, 360 - d) < 20;
+}
 /** The next colour of the palette for a new name: in the palette's order, skipping colours the plot already shows. */
 function nextNameColour(map: Record<string, string>, taken: Set<string>): string {
   const n = Object.keys(map).length;
+  // NC2-G: first one that is not only another colour but looks it (two purples beside each other did not)
+  for (let k = 0; k < TRACE_COLORS.length; k++) {
+    const c = TRACE_COLORS[(n + k) % TRACE_COLORS.length];
+    if ([...taken].every((x) => !alike(x, c))) return c;
+  }
   for (let k = 0; k < TRACE_COLORS.length; k++) {
     const c = TRACE_COLORS[(n + k) % TRACE_COLORS.length];
     if (!taken.has(c.toUpperCase())) return c;
@@ -244,9 +260,20 @@ function wasByFile(old: PlotSignal[], recOf: Map<string, string | null>, recs: {
    plot's) did not change rule - no notice. */
 const freshLines = new WeakSet<PlotSignal>();
 
+/** Is one signal there from two or more recordings (runs compared), so the plot is coloured by recording by itself? */
+export function comparesRecordings(plot: Plot, runs: RunInfo[]): boolean {
+  const from = new Map<string, string>();
+  return plot.signals.some((s) => {
+    const r = s.state ? null : homeRecording(runs, s.sig), k = sameSignalKey(s.sig);
+    if (!r) return false;
+    if (!from.has(k)) from.set(k, r);
+    return from.get(k) !== r;
+  });
+}
+
 /** MR1/MR2 (docs/dev/contracts_up_mr.md §2): THE colour rule for a plot's lines - call inside commit after adding or
  *  removing lines. Lines of ONE recording: the colour of their name (ws.nameColors, a new name takes the next palette
- *  colour). TWO OR MORE recordings: the recording's colour, and a style by name (AUTO_STYLES). A chosen colour
+ *  colour). A signal there from TWO OR MORE recordings: the recording's colour, and a style by name (AUTO_STYLES). A chosen colour
  *  (keepsColour) and a style by hand stay. Returns true when the plot changed rule (it then says so, with Undo). */
 export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean {
   const lines = plot.signals.filter((s) => !s.state);
@@ -256,7 +283,12 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
   // IV1: a made signal goes with the one recording its sources are of (homeRecording)
   const recOf = new Map(lines.map((s) => [s.sig, homeRecording(runs, s.sig)]));
   const inPlot = new Set([...recOf.values()].filter((r): r is string => !!r));
-  const byRec = inPlot.size >= 2;
+  // `byRecording`: asked for by hand in this plot (⋯ ▸ View ▸ Colour by recording) - the rule as it is for a comparison.
+  // NC2-G: else by recording when a name is there from two of them (runs compared). Different signals of one run's loggers are
+  // not a comparison: engine speed and shaft speed came out in file colours, one of them dotted - "missing data"
+  const shared = comparesRecordings(plot, runs) || !!plot.byRecording;
+  // (a plot already coloured so, one line of each: the colours alone tell them apart - it stays)
+  const byRec = inPlot.size >= 2 && (shared || lines.length <= inPlot.size && lines.every((s) => s.autoStyle !== undefined));
   const wasByRec = old.some((s) => s.autoStyle !== undefined) || wasByFile(old, recOf, recs, runs);
   // a name seen for the first time takes the next colour, in a plot of several recordings too (MR1: "from any recording")
   const map = { ...nameColorMap(ws, runs) };
@@ -272,16 +304,21 @@ export function colorLines(plot: Plot, runs: RunInfo[], ws: Workspace): boolean 
     for (const s of lines) { const k = sameSignalKey(s.sig); if (!names.includes(k)) names.push(k); }
     const order = recs.filter((r) => inPlot.has(r.id));
     for (const s of lines) {
-      s.autoStyle = AUTO_STYLES[names.indexOf(sameSignalKey(s.sig)) % AUTO_STYLES.length];
+      s.autoStyle = shared ? AUTO_STYLES[names.indexOf(sameSignalKey(s.sig)) % AUTO_STYLES.length] : "solid";
       const rid = recOf.get(s.sig);
       if (!rid || keepsColour(s, runs)) continue;
       const rec = order.find((r) => r.id === rid);
       s.color = rec?.color || TRACE_COLORS[Math.max(0, order.findIndex((r) => r.id === rid)) % TRACE_COLORS.length];
     }
   } else {
+    // (more names in the work than colours: two of them share one - never in one plot)
+    const here = new Set(lines.filter((s) => keepsColour(s, runs)).map((s) => s.color.toUpperCase()));
     for (const s of lines) {
       delete s.autoStyle;
-      if (!keepsColour(s, runs)) s.color = map[sameSignalKey(s.sig)];
+      if (keepsColour(s, runs)) continue;
+      const own = map[sameSignalKey(s.sig)];
+      s.color = here.has(own.toUpperCase()) ? TRACE_COLORS.find((c) => !here.has(c.toUpperCase())) ?? own : own;
+      here.add(s.color.toUpperCase());
     }
   }
   const changed = old.length > 0 && byRec !== wasByRec;

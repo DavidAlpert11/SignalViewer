@@ -12,6 +12,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import S, env, goto_folder, open_files, pg, save_as, settled  # noqa: E402,F401
 
 PAIR = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "param_change")
@@ -124,8 +125,8 @@ def test_the_answer_differs_from_the_snapshot_and_says_how(pg):
     pg.wait_for_selector(".cs-notice[data-differs='1']", timeout=30000)
     lines = pg.locator(".cs-notice .cs-diff li").all_inner_texts()
     text = " | ".join(lines)
-    assert "the first is now motor.torque [N*m] (was tank.level [m])" in text.replace("\u2068", "").replace("\u2069", "")
-    assert any("motor.torque [N*m] at 3 s (was 5 s" in x.replace("\u2068", "").replace("\u2069", "") for x in lines)
+    assert "the first is now motor.torque [N*m] (was tank.level [m])" in plain(text)
+    assert any("motor.torque [N*m] at 3 s (was 5 s" in plain(x) for x in lines)
     assert any("other order" in x for x in lines)
     assert _cases(pg)[0]["snapshot"]["top"][0]["name"] == "tank.level [m]"    # never replaced by itself
     pg.click(".cs-keep")                                                          # ... only when asked
@@ -272,7 +273,7 @@ def test_check_every_case_again_marks_each_and_writes_nothing(pg):
     assert pg.locator(".toast", has_text="1 the same, 1 differ").count() == 1
     pg.click(f".cs-row[data-id='{cid}'] .cs-mark")                        # the words on demand
     pg.wait_for_selector(f".cs-row[data-id='{cid}'] .cs-diffbox")
-    assert "motor.torque [N*m] at 3 s (was 9 s" in pg.inner_text(f".cs-row[data-id='{cid}'] .cs-diffbox").replace("\u2068", "").replace("\u2069", "")
+    assert "motor.torque [N*m] at 3 s (was 9 s" in plain(pg.inner_text(f".cs-row[data-id='{cid}'] .cs-diffbox"))
     # the filter: only the explained ones
     pg.click(".cs-filter button[data-status='explained']")
     pg.wait_for_function("document.querySelectorAll('.cs-row').length === 1")

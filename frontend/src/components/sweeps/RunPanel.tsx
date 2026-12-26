@@ -4,6 +4,7 @@
    selected and the results' folder (RunSettings, CommandPreview, Folders), open until a round came back well and when
    something in them is wrong; the runs about to be sent, with how they are chosen above them (RunTable). The demo's
    controls are here too, and a table opened alone gets its study file here, with *Run from the app*. */
+import { joined, marked } from "../../i18n/drawn";
 import { onStudy } from "../../sweeps/keptStudies";
 import LoopAnswer from "./LoopAnswer";
 import { useEffect, useState } from "react";
@@ -374,9 +375,9 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
   // the ticks and changes are this list's: all of it is all of it, and that is said (the number is what starts)
   const own = c.changed || c.added ? t("rvNoChanges") : c.off ? t("rvUntickedToo") : "";
   const leftSaid = mine && l ? (l.all ? t("rvLeftOf", { n }) : t("rvLeftSome", { n, of: fmtInt(l.rest.sets, lang) })) : "";
-  const said = [part || leftSaid ? part || leftSaid : a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: `\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
+  const said = [part || leftSaid ? part || leftSaid : a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: marked`\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
     : a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
-    ...(whole && times > 1 && nx.tables.length > 1 ? [times === nx.tables.length ? t("rxTimesTabs", { t: nx.tables.length }) : t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: `\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: `\u2068${held.join(", ")}\u2069` })] : []),
+    ...(whole && times > 1 && nx.tables.length > 1 ? [times === nx.tables.length ? t("rxTimesTabs", { t: nx.tables.length }) : t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: marked`\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: marked`\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const time = before(t, nx.estimate);
   return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}
@@ -390,7 +391,7 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
 /** D1: what was typed since the last round, and whether this round runs it. */
 function TypedSaid({ typed }: { typed: NonNullable<NextTable["typed"]> }) {
   const t = useT();
-  const list = typed.changed.map((c) => t("rxFromTo", { col: `\u2068${c.column}\u2069`, was: `\u2066${c.was}\u2069`, now: `\u2066${c.now}\u2069` })).join(" · ");
+  const list = joined(typed.changed.map((c) => t("rxFromTo", { col: marked`\u2068${c.column}\u2069`, was: marked`\u2066${c.was}\u2069`, now: marked`\u2066${c.now}\u2069` })), " · ");
   return <p className="rl rx-typed" role="status" data-on={typed.on ? "1" : "0"}>{t(typed.on ? "rxChanged" : "rxChangedNot", { list })}</p>;
 }
 

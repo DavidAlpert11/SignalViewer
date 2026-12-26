@@ -2,6 +2,7 @@
    (and RATE.RDes / RATE.R), PX4's roll_sp / roll and <topic>_setpoint.x / <topic>.x, roll_cmd, AltTarget... - the setpoint is
    drawn dashed and a little faded by itself, so the eye reads "wanted vs got". A style set by hand
    (PlotSignal.dash true / false) wins. */
+import { morePairs } from "./plainNames";
 import type { LineStyle, PlotSignal } from "./store";
 
 /** A signal id without its file and unit: "a1b2/ATT.DesRoll [deg]" -> "ATT.DesRoll". */
@@ -23,6 +24,17 @@ const TOPIC = new RegExp(`^(.+)_(?:${ALT})(\\[\\d+\\])?\\.$`, "i");     // PX4: 
 const D_PREFIX = /^D([A-Z][A-Za-z0-9]{2,})$/;
 // a group that is itself a command (cmd.pos, cmd.pos_cmd): its response may live in another group (plant.pos)
 const CMD_GROUP = /(^|\.)(?:commanded|reference|setpoint|command|desired|demand|cmd|ref|des|dem)$/i;
+// "reference" is a command's word and a truth's: with a latitude and a longitude it is a place something WAS (a reference
+// system, svcore/object_names.json) - reference.p is then no command to ctrl.p (svcore/reportparts.py truth_heads)
+const TRUTH_POS = /^((?:.*[._])?reference[._])(?:(?:pos|position|lla|geo)[._])?(lat|latitude|lon|lng|long|longitude)$/i;
+function truthHeads(ids: string[]): string[] {
+  const got = new Map<string, Set<string>>();
+  for (const id of ids) {
+    const m = TRUTH_POS.exec(bare(id)), h = m && id.slice(0, id.indexOf("/") + 1) + m[1];
+    if (m && h) got.set(h, (got.get(h) ?? new Set()).add(m[2].slice(0, 2).toLowerCase()));
+  }
+  return [...got].filter(([, axes]) => axes.size === 2).map(([h]) => h);
+}
 const leafOf = (n: string) => n.slice(n.lastIndexOf(".") + 1);
 
 /** The measured value's names a setpoint name pairs with (several candidates), or [] if it is none. */
@@ -88,7 +100,9 @@ function guessedPairs(ids: string[]): { setpoint: string; measured: string }[] {
   }
   const groupOf = (n: string) => n.slice(0, Math.max(0, n.lastIndexOf(".")));
   const out: { setpoint: string; measured: string }[] = [];
+  const was = truthHeads(ids);
   for (const id of ids) {
+    if (was.some((h) => id.startsWith(h))) continue;
     const name = bare(id), cands = actualNames(name);
     let measured = cands.map((n) => byKey.get(file(id) + "/" + n)).find((x) => x && x !== id);
     if (!measured && name.lastIndexOf(".") > 0 && CMD_GROUP.test(groupOf(name))) {
@@ -102,7 +116,16 @@ function guessedPairs(ids: string[]): { setpoint: string; measured: string }[] {
     }
     if (measured) out.push({ setpoint: id, measured });
   }
-  return out;
+  // GEN: a pair written another way (steerAngleCmdDeg, Rollwinkel_Soll_deg, motor1_cmd / motor1_out): plainNames.ts
+  const files = [...new Set(ids.map(file))], used = new Set(out.flatMap((p) => [p.setpoint, p.measured]));
+  const more = files.flatMap((f) => {
+    const mine = ids.filter((i) => file(i) === f), cut = f.length + 1;
+    return morePairs(mine.filter((i) => !was.some((h) => i.startsWith(h))).map((i) => i.slice(cut)), new Set(mine.filter((i) => used.has(i)).map((i) => i.slice(cut))))
+      .map(([c, a]) => ({ setpoint: `${f}/${c}`, measured: `${f}/${a}` }));
+  });
+  if (!more.length) return out;
+  const at = new Map(ids.map((id, k) => [id, k]));
+  return [...out, ...more].sort((a, b) => at.get(a.setpoint)! - at.get(b.setpoint)!);
 }
 
 /** The setpoints among a plot's signals: those whose measured partner (same file) is in it too. */

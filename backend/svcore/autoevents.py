@@ -16,6 +16,7 @@ from typing import Callable, Dict, List, Sequence, Tuple
 import numpy as np
 
 from svcore import navcheck as nc
+from svcore.loop_usual import own_spans
 from svcore.reportparts import poor_tracking, span
 
 Series = Tuple[np.ndarray, np.ndarray]
@@ -38,8 +39,8 @@ def state_changes(t, y) -> Tuple[List[Dict], bool]:
 
 
 def command_steps(t, y, frac: float = 0.25, within: float = 0.5) -> Tuple[List[Dict], bool]:
-    """where a command moves by more than `frac` of its span within `within` seconds: t (the start), from, to - one per
-    move (a ramp counts once)"""
+    """where a command moves by more than `frac` of its span within `within` seconds: t (its first sample away from where it stood -
+    the moment the plot shows; a step was said up to `within` before it), from, to - one per move (a ramp counts once)"""
     t, y = _f(t), _f(y)
     ok = np.isfinite(y)
     t, y = t[ok], y[ok]
@@ -58,7 +59,8 @@ def command_steps(t, y, frac: float = 0.25, within: float = 0.5) -> Tuple[List[D
         while i < n and jump[i]:
             i += 1
         b = min(n - 1, j[i - 1])
-        out.append({"t": float(t[a]), "from": float(y[a]), "to": float(y[b])})
+        at = a + int(np.argmax(np.abs(y[a:b + 1] - y[a]) > 0.05 * abs(y[b] - y[a]))) if y[b] != y[a] else a
+        out.append({"t": float(t[at]), "from": float(y[a]), "to": float(y[b])})
         if len(out) > MAX_PER_SIGNAL:
             return out[:MAX_PER_SIGNAL], True
     return out, False
@@ -72,8 +74,7 @@ def nav_error(truth: Sequence[Series], nav: Sequence[Series], thr_m: float = 10.
     on = lambda s: np.interp(g, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)       # noqa: E731
     lat_n, lon_n = on(nav[0]), on(nav[1])
     lat0 = float(np.nanmedian(lat_t))
-    dn = np.radians(lat_n - lat_t) * nc.R_EARTH
-    de = np.radians(lon_n - lon_t) * nc.R_EARTH * np.cos(np.radians(lat0))
+    dn, de = nc.metres(lat_n - lat_t, lon_n - lon_t, lat0)
     dd = (on(nav[2]) - _f(truth[2][1])) if len(truth) > 2 and len(nav) > 2 else np.zeros(len(g))
     d = np.sqrt(dn ** 2 + de ** 2 + np.nan_to_num(dd) ** 2)
     ok = d[np.isfinite(d)]
@@ -99,6 +100,9 @@ def collect(read: Reader, req: Dict) -> Dict:
             r = poor_tracking(read(sp), read(ms), ms.split("/", 1)[-1], bool(req.get("stateIds") and sp in req["stateIds"]),
                               float(o.get("trkFrac", 10)) / 100, float(o.get("trkMin", 0.5)), max_delay=float(o.get("trkDelay", 1.0)),
                               modes=modes if o.get("inactive", True) else None, frozen=bool(o.get("inactive", True)))
+            # with no limit of the person's own: only where the loop did what it does not usually do in this recording
+            if not r.get("error") and all(float(o.get(k, v)) == v for k, v in (("trkFrac", 10), ("trkMin", 0.5), ("trkDelay", 1.0))):
+                r["spans"] = own_spans(read(sp), read(ms), ms.split("/", 1)[-1], bool(req.get("stateIds") and sp in req["stateIds"]), r["spans"], modes)[0]
         except Exception as e:                                    # one pair that cannot be read does not stop the rest
             r = {"error": str(e), "spans": []}
         out["tracking"].append({"setpoint": sp, "measured": ms, **{k: v for k, v in r.items() if k != "period"}})

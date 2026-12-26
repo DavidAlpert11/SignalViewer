@@ -39,3 +39,24 @@ describe("DS1: tips shown once", () => {
     off();
   });
 });
+
+// H (2026-12-25): what left its place says once where it went - to a person who had known it there, never to a new one
+describe("what was folded says where it went, once", () => {
+  const said = () => useApp.getState().toasts.map((t) => t.text).join(" ");
+  const file = { id: "a", name: "a.csv", path: "a.csv", format: "csv", signals: [{ id: "a/x", name: "x" }] } as never;
+  it("not to a new user; once to an old one", () => {
+    resetHints(); setPref("tourDone", null); useApp.setState({ toasts: [], runs: [], area: "recordings" });
+    let off = watchHints();
+    useApp.setState({ runs: [file] });
+    expect(said()).not.toContain("File ▾");
+    off(); setPref("tourDone", true); useApp.setState({ runs: [], toasts: [] });
+    off = watchHints();
+    useApp.setState({ runs: [file] });
+    expect(said()).toContain("Refresh, Clear and Live are in File ▾");
+    useApp.setState({ runs: [], toasts: [] }); useApp.setState({ runs: [file] });
+    expect(said()).not.toContain("File ▾");
+    useApp.setState({ panel: "investigate" });
+    expect(said()).toContain("Runs matrix and Cases");
+    off();
+  });
+});

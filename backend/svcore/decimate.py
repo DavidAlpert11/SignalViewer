@@ -262,10 +262,12 @@ def hold_at(time: np.ndarray, data: np.ndarray, target: float, look_back: int = 
         return None
 
 
-def interp_at(time: np.ndarray, data: np.ndarray, target: float) -> Optional[float]:
+def interp_at(time: np.ndarray, data: np.ndarray, target: float, turn: Optional[float] = None) -> Optional[float]:
     """
     O(log n) linear interpolation at a single point, without copying the arrays
     (np.interp converts the whole array to float64 first - expensive for big/float32/mmap data).
+    turn: a full turn of an angle that wraps in this signal (Store.turn_of) - from 179 to -179 it goes the short way, as
+    the angle did, and as the hover reads it (chartUtil.ts valueAt).
     """
     n = len(time)
     if n == 0 or target is None:
@@ -281,6 +283,10 @@ def interp_at(time: np.ndarray, data: np.ndarray, target: float) -> Optional[flo
         v0, v1 = float(data[i - 1]), float(data[i])
         if t1 == t0:
             return v1
+        if turn and abs(v1 - v0) > turn / 2:
+            low = -turn / 2 if min(v0, v1) < 0 else 0.0            # written -180..180, or 0..360
+            v = v0 + (v1 - v0 + (turn if v1 < v0 else -turn)) * (target - t0) / (t1 - t0)
+            return (v - low) % turn + low
         return v0 + (v1 - v0) * (target - t0) / (t1 - t0)
     except (TypeError, ValueError, IndexError):     # a target or values that are not numbers
         return None

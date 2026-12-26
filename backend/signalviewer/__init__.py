@@ -149,10 +149,9 @@ class Recording:
 
     def _detect(self) -> Dict:
         from svcore import names as nm
-        from svcore.objects import apply_names, detect, resolve_frames
+        from svcore.objects import apply_names, find_objects
         run = self._store.get(self._id).run
-        d = detect([(f"{self._id}/{n}", n) for n in run.signals], self._id, self.name)
-        d["candidates"] = resolve_frames(d["candidates"], self._sig)      # N1: posx / posy / posz by their values
+        d = find_objects([(f"{self._id}/{n}", n) for n in run.signals], self._id, self.name, self._sig, run.beside or run.file_path)
         # AG8: as the app - the names file's roles and objects (beside the recording, or names_file), then add_object's
         names = nm.resolve(self.path, self.names_file)
         if names.get("error"):
@@ -375,7 +374,9 @@ def _geo_spec(rec, objects=None, title: str = "", cursor: Optional[float] = None
             lat, lon, alt = c["picks"]["lat"]["id"], c["picks"]["lon"]["id"], (c["picks"].get("alt") or {}).get("id")
         else:                                                       # a position in metres: placed on Earth first
             lat, lon, alt = (_derived_lla(rec, c))
-        objs.append({"name": n, "color": _COLORS[i % len(_COLORS)], "lat": lat, "lon": lon, "alt": alt})
+        objs.append({"name": n, "color": _COLORS[i % len(_COLORS)], "lat": lat, "lon": lon, "alt": alt,
+                     # each by what it is, as the app draws it: a solution dashed, a receiver as points, a point aimed at as its mark
+                     "track": {"navigation": "dash", "receiver": "points"}.get(c.get("cls") or ""), **({"aim": c["aim"]} if c.get("aim") else {})})
     geo: Dict = {"objects": objs, "base": base, "cursor": cursor, "bounds": None}
     if places:
         geo["places"] = list(places)                # AG8: points, lines and areas (My places, a .kml / .geojson / .csv)
@@ -390,35 +391,14 @@ def _derived_lla(rec, c) -> Tuple[str, str, str]:
     if c["pos"] != "ecef":
         if not c.get("origin"):
             raise ValueError(f"{c['name']} has no origin")
-        params["ref"] = "signals"
-        srcs = vec + list(c["origin"]["ids"])
+        from svcore.objcompare import origin_params
+        params, ids_ = origin_params(c)
+        srcs = vec + ids_
     ids = []
     for k, a in enumerate(("lat", "lon", "alt")):
         d = rec._store.add_derived("frame", srcs, {**params, "axis": k}, f"{c['name']}_lla.{a}")
         ids.append(f"derived/{d.name}")
     return ids[0], ids[1], ids[2]
-
-
-def map_image(rec: "Recording", objects=None, path: str = "map.png", theme: str = "light", scale: float = 2.0, cursor: Optional[float] = None,
-              places: Optional[Sequence[Dict]] = None, title: str = "") -> str:
-    """The app's map picture (L11): offline basemap, tracks, objects at `cursor` (else at their end), legend,
-    scale bar, north arrow, attribution. path: .png or .svg."""
-    from app import mapimage
-    fmt = "svg" if path.lower().endswith(".svg") else "png"
-    data = mapimage.render(mapimage.map_data(rec._store, _geo_spec(rec, objects, title, cursor=cursor, places=places)), fmt, theme, scale)
-    with open(path, "wb") as f:
-        f.write(data)
-    return path
-
-
-def map_html(rec: "Recording", objects=None, path: str = "map.html", theme: str = "light",
-             places: Optional[Sequence[Dict]] = None, title: str = "") -> str:
-    """The standalone offline map page (L11): pan, zoom, a time slider, light / dark - no network needed."""
-    from app import mapimage
-    text = mapimage.build_html(mapimage.map_data(rec._store, _geo_spec(rec, objects, title, places=places)), theme)
-    with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-    return path
 
 
 def _scene_spec(rec, objects=None, cursor: Optional[float] = None, places: Optional[Sequence[Dict]] = None, title: str = "") -> Dict:
@@ -432,27 +412,30 @@ def _scene_spec(rec, objects=None, cursor: Optional[float] = None, places: Optio
     return {**spec, "mode": "3d", "scene": {"objects": objs, "follow": None}}
 
 
-def scene_image(rec: "Recording", objects=None, path: str = "view3d.png", theme: str = "light", scale: float = 2.0, cursor: Optional[float] = None,
-                places: Optional[Sequence[Dict]] = None, title: str = "") -> str:
-    """The map seen in 3D as a picture (1.26): the offline map on the terrain, the tracks, the objects at `cursor`
-    (else at their end) - as in PDF / Word reports. path: .png or .svg."""
+def map_image(rec: "Recording", objects=None, path: str = "map.png", theme: str = "light", scale: float = 2.0, cursor: Optional[float] = None,
+              places: Optional[Sequence[Dict]] = None, title: str = "", above: bool = False) -> str:
+    """The map as a picture, in 3D: the offline map on the terrain, the tracks, the objects at `cursor` (else at their
+    end) - as in PDF / Word reports. `above`: seen from straight above, north up, with a scale bar. path: .png or .svg."""
     from app import scene3d
     fmt = "svg" if path.lower().endswith(".svg") else "png"
-    data = scene3d.render(scene3d.scene_data(rec._store, _scene_spec(rec, objects, cursor, places, title)), fmt, theme, scale)
+    data = scene3d.render(scene3d.scene_data(rec._store, _scene_spec(rec, objects, cursor, places, title)), fmt, theme, scale, above=above)
     with open(path, "wb") as f:
         f.write(data)
     return path
 
 
-def scene_html(rec: "Recording", objects=None, path: str = "view3d.html", theme: str = "light", lang: str = "en",
-               places: Optional[Sequence[Dict]] = None, title: str = "") -> str:
-    """The map seen in 3D as a live offline page (1.26, three.js embedded): orbit, zoom, follow an object,
-    a time slider moving the models with their attitude - no network needed."""
+def map_html(rec: "Recording", objects=None, path: str = "map.html", theme: str = "light",
+             places: Optional[Sequence[Dict]] = None, title: str = "", lang: str = "en") -> str:
+    """The map as a live offline 3D page (three.js embedded): orbit, zoom, from above, follow an object, a time slider
+    moving the models with their attitude - no network needed."""
     from app import scene3d
     text = scene3d.build_html(scene3d.scene_data(rec._store, _scene_spec(rec, objects, None, places, title)), theme, lang)
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     return path
+
+
+scene_image, scene_html = map_image, map_html          # (1.26: their names while the map had a flat drawing too)
 
 
 def tacview_csv(rec: "Recording", objects=None, folder: str = "tacview", rate: float = 10.0) -> List[str]:

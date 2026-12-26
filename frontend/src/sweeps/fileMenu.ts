@@ -1,11 +1,12 @@
 /* The Sweeps area's file actions (CC1 / CC2): opening a table, a folder, a saved study; saving the study; and the
    top row's File ▾ built from them. Plain functions - the views that use them are SweepsArea and SweepsTools. */
+import { marked } from "../i18n/drawn";
 import { onStudy } from "./keptStudies";
 import { runMore, runStepOf } from "./goFlow";
 import { pickPath, pickPaths, useApp, type MenuItem } from "../store";
 import { translate, type TFn } from "../i18n";
 import { sweepApi } from "./api";
-import { recipeFiles, savedOf, useSweeps, type SavedStudy } from "./state";
+import { recipeFiles, useSweeps, type SavedStudy } from "./state";
 import { emptyView, materialize, newGoal } from "./model";
 import { notify, say } from "./notify";
 import { joinAll } from "./readyTables";
@@ -37,9 +38,12 @@ export async function openTables(paths: string[], study = false, quiet = false):
   if (!first || !(await openedOne(first, study))) return false;                          // the first was not opened: said already
   if (!rest.length) return true;
   const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
-  for (const p of rest) {
+  // (opened as it was left, it may have its other tables already)
+  const has = new Set(useSweeps.getState().studies[useSweeps.getState().active]?.tables.flatMap((x) => recipeFiles(x.recipe)));
+  if (rest.every((p) => has.has(p))) return true;
+  for (const p of rest.filter((x) => !has.has(x))) {
     try { await useSweeps.getState().addTable(p); }
-    catch (e) { notify(t("ssTableFailed", { name: `\u2068${p.split(/[\\/]/).pop()}\u2069`, why: (e as Error).message }), "error", 12000); }
+    catch (e) { notify(t("ssTableFailed", { name: marked`\u2068${p.split(/[\\/]/).pop()}\u2069`, why: (e as Error).message }), "error", 12000); }
   }
   const st = useSweeps.getState(), s = st.studies[st.active];
   if (!s || s.tables.length < 2) return true;
@@ -63,7 +67,7 @@ export async function openFolderAs(folder: string, as: "table" | "run", files: s
   const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
   const opened = as === "table" ? await openTables(files, study, true) : await openedOne(folder, study);
   if (files.length < 2 || !opened) return;
-  const id = useSweeps.getState().studies[useSweeps.getState().active]?.tableId, name = `\u2068${folder.split(/[\\/]/).filter(Boolean).pop() ?? folder}\u2069`;
+  const id = useSweeps.getState().studies[useSweeps.getState().active]?.tableId, name = marked`\u2068${folder.split(/[\\/]/).filter(Boolean).pop() ?? folder}\u2069`;
   useApp.getState().toast({ kind: "info", key: "sw-folder-as", ms: 20000, text: t(as === "table" ? "ssFolderTables" : "ssFolderRuns", { name, n: files.length }),
     action: { label: t(as === "table" ? "ssFolderAsOne" : "ssFolderAsTables"), run: () => {
       const st = useSweeps.getState(), i = st.studies.findIndex((s) => s.tableId === id || s.path === folder || s.path === files[0]);
@@ -228,17 +232,13 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
       if (!(await confirmAsk(t("swClearAllTitle"), t("swClearAllAsk"), t("swClearAllOk"), true))) return;
       const now = useSweeps.getState();
       // what can be opened again (read from files): put back by the notice's Undo
-      const docs = now.studies.filter((x) => x.path || x.tables.some((tb) => recipeFiles(tb.recipe).length)).map(savedOf);
       const f = now.common.open ? now.common : null;
-      for (let i = now.studies.length - 1; i >= 0; i--) useSweeps.getState().close(i);
-      if (f) closePanel();
+      // (one step of the one Undo, the study file with its tables)
+      if (!(await now.closeTabs(now.studies.map((_, i) => i), true, { back: () => { if (f) { useStudyPanel.setState({ ...f, past: [], future: [] }); void refreshLoop(); } }, again: () => { if (f) closePanel(); } }))) return;
       useSweeps.setState({ part: "" });
       const n = now.studies.length + (f ? 1 : 0);
       useApp.getState().toast({ kind: "info", text: t("swClearedAll", { n }),
-        action: docs.length || f ? { label: t("undo"), run: async () => {
-          if (f) { useStudyPanel.setState({ ...f, past: [], future: [] }); void refreshLoop(); }
-          for (const d of docs) await useSweeps.getState().open(d.path, d);
-        } } : undefined });
+        action: { label: t("undo"), run: () => useSweeps.getState().undo() } });
     } },
   ];
   return [...open, ...(kept.length ? [SEP, ...kept] : []), ...(more.length ? [SEP, ...more] : []), ...(file.length ? [SEP, ...file] : []),

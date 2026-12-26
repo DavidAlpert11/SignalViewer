@@ -15,7 +15,7 @@ describe("a profile's failed limit in the page's language (RC4)", () => {
     expect(he).not.toContain("times outside");
   });
   it("keeps the English sentence's facts", () => {
-    expect(findingText((k: TKey, v) => translate("en", k, v), f)).toContain("Roll: 3 times outside, first at 1.200 s; worst 4.5 above the upper limit at 2.000 s");
+    expect(findingText((k: TKey, v) => translate("en", k, v), f)).toContain("Roll: 3 times outside, first at 1.2 s; worst 4.5 above the upper limit at 2 s");
   });
   it("leaves a finding saved before (no req) as written", () => {
     const { req: _r, ...old } = f;

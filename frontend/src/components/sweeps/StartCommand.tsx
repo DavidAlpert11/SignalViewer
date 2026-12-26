@@ -2,6 +2,7 @@
    answered by a table - you wrote / I understood / in every run - each row correctable; the reading is the server's
    (svcore/command_reader.py). *Continue* waits for what is open and says what; it makes the study, or writes how the
    open one runs (`into`: one Undo). */
+import { marked } from "../../i18n/drawn";
 import { useState } from "react";
 import { pickPath } from "../../store";
 import { useT, type TFn, type TKey } from "../../i18n";
@@ -42,7 +43,7 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
   const openNames = names.filter((n) => !asStudy(n) && openOf(n, answers[n], true));
   const openLost = lost.filter((c) => !state.lost?.[c.name]);
   const nowhere = !r.program.found && !state.later;
-  const open = [...openNames.map((n) => t(OPEN_WORDS[openOf(n, answers[n], true) || "kind"], { name: `\u2068${n}\u2069` })), ...openLost.map((c) => t("ssOpenLost", { name: `\u2068${c.name}\u2069` })), ...(nowhere ? [t("ssOpenFolder")] : [])];
+  const open = [...openNames.map((n) => t(OPEN_WORDS[openOf(n, answers[n], true) || "kind"], { name: marked`\u2068${n}\u2069` })), ...openLost.map((c) => t("ssOpenLost", { name: marked`\u2068${c.name}\u2069` })), ...(nowhere ? [t("ssOpenFolder")] : [])];
   // the file as the line has it (`bin/Program`), from the folder it is typed in
   const programFile = r.program.words.flatMap((w) => w.split(" ")).find((w) => w.replace(/\\/g, "/").endsWith(r.program.name)) ?? r.program.name;
   const chooseFolder = async () => {
@@ -59,7 +60,7 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
         const done = out.length ? await helpApi.edit({ study: made.study, edits: out.map((name) => ({ do: "remove", name })) }) : null;
         if (done?.refused) { setRefused(saidText(t, "edit", done.refused)); return; }
         editStudy(() => done?.study ?? made.study!);
-        notify(`${t("ssIntoDone")}${kept.length && !all ? ` ${t("ssIntoKept", { names: `\u2068${kept.join(", ")}\u2069` })}` : ""}`, "info", 12000);
+        notify(`${t("ssIntoDone")}${kept.length && !all ? ` ${t("ssIntoKept", { names: marked`\u2068${kept.join(", ")}\u2069` })}` : ""}`, "info", 12000);
       } else startFromStudy(made.study);
       onDone();
     } catch (e) { notifyError(e); } finally { setBusy(false); }
@@ -81,7 +82,7 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
                   <Means t={t} u={u} onFix={(c) => setState(corrected(state, u.i, String(u.args?.name ?? ""), c))} />
                   {odd.map((s) => <ReadLine key={s.code} said={s} />)}
                 </td>
-                <td>{was ? <span className="hint" data-as-study={was.name}>{was.text ? t("ssAsStudy", { values: `\u2066${was.text}\u2069` }) : t("ssAsStudyNone")}</span> : col ? <InputAnswer name={col.name} value={String(col.value ?? "")} answer={answers[col.name]} onAnswer={(a) => say(col.name, a)} now={asks} first={col.name === openNames[0]} />
+                <td>{was ? <span className="hint" data-as-study={was.name}>{was.text ? t("ssAsStudy", { values: marked`\u2066${was.text}\u2069` }) : t("ssAsStudyNone")}</span> : col ? <InputAnswer name={col.name} value={String(col.value ?? "")} answer={answers[col.name]} onAnswer={(a) => say(col.name, a)} now={asks} first={col.name === openNames[0]} />
                   : t(`hx_changes_${u.changes}` as TKey)}</td>
               </tr>
             );
@@ -90,14 +91,14 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
       </table>
       {whole.map((s) => <ReadLine key={s.code} said={s} />)}
       {lost.map((c) => <div key={c.name} className="ss-lost-row" data-lost={c.name}>
-        <span>{t("ssLost", { name: `\u2068${c.name}\u2069` })}{into?.history?.length ? ` ${t("ssLostRounds")}` : ""}</span>
+        <span>{t("ssLost", { name: marked`\u2068${c.name}\u2069` })}{into?.history?.length ? ` ${t("ssLostRounds")}` : ""}</span>
         <span className="seg" role="group">{([["out", "ssLostOut"], ["keep", "ssLostKeep"]] as const).map(([k, w]) => <button key={k} type="button" className={`btn sm${state.lost?.[c.name] === k ? " on" : ""}`} data-lost-do={k}
           aria-pressed={state.lost?.[c.name] === k} onClick={() => setState({ ...state, lost: { ...state.lost, [c.name]: k } })}>{t(w)}</button>)}</span></div>)}
       <div className="ss-where" data-found={r.program.found ? "1" : "0"}>
-        {r.program.found ? <span className="ss-found">✓ {r.program.path ? t("ssFound", { path: `\u2066${r.program.path}\u2069` }) : t("ssFoundName", { program: `\u2066${r.program.name}\u2069` })}</span>
+        {r.program.found ? <span className="ss-found">✓ {r.program.path ? t("ssFound", { path: marked`\u2066${r.program.path}\u2069` }) : t("ssFoundName", { program: marked`\u2066${r.program.name}\u2069` })}</span>
           : state.later ? <span className="hint">{t("ssNotHereSaid")}</span>
-            : <span className="ss-lost">{r.program.folder ? t("ssNotThere", { program: `\u2066${r.program.name}\u2069`, folder: r.program.folder })
-              : t("hx_command_program_folder", { program: `\u2066${r.program.name}\u2069` })}</span>}
+            : <span className="ss-lost">{r.program.folder ? t("ssNotThere", { program: marked`\u2066${r.program.name}\u2069`, folder: r.program.folder })
+              : t("hx_command_program_folder", { program: marked`\u2066${r.program.name}\u2069` })}</span>}
         {!r.program.found && <button type="button" className="btn outline sm ss-folder" onClick={() => { void chooseFolder(); }}>{t("ssChooseFolder")}</button>}
         {nowhere && <button type="button" className="linklike ss-later" onClick={() => setState({ ...state, later: true })}>{t("ssNotHere")}</button>}
       </div>
@@ -115,8 +116,8 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
 /** What a row was understood as: a list to correct it where it can be something else, and a name for an input that has none. */
 function Means({ t, u, onFix }: { t: TFn; u: Understood; onFix: (c: Correction) => void }) {
   const name = String(u.args?.name ?? ""), file = String(u.args?.file ?? "");
-  const words = file ? t("ssInFile", { file: `\u2066${file}\u2069` }) : u.meaning === "input" ? t("ssPick_input") : t(`hx_means_${u.meaning}` as TKey, { name,
-    first: `\u2066${String(u.args?.first ?? "stat/round_1")}\u2069`, second: `\u2066${String(u.args?.second ?? "stat/round_2")}\u2069` });
+  const words = file ? t("ssInFile", { file: marked`\u2066${file}\u2069` }) : u.meaning === "input" ? t("ssPick_input") : t(`hx_means_${u.meaning}` as TKey, { name,
+    first: marked`\u2066${String(u.args?.first ?? "stat/round_1")}\u2069`, second: marked`\u2066${String(u.args?.second ?? "stat/round_2")}\u2069` });
   if (u.can.length < 2) return <>{words}</>;
   const bare = u.meaning === "input" && !u.typed.includes(name);          // a number that stood alone: it has no name yet
   return (

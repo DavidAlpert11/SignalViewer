@@ -1,4 +1,5 @@
 // Phase 3: "1 files", "1 plots" read wrong - English takes the singular after a count of 1 (only known plurals)
+import { drawn } from "./drawn";
 import { expect, test } from "vitest";
 import { translate } from "./index";
 
@@ -24,7 +25,7 @@ test("C1: 1 check; Hebrew a count of 1 before a known plural - the singular and 
 });
 
 test("C1: a path in a Hebrew line is isolated left to right; English as it is", () => {
-  expect(translate("he", "savedTo", { path: "/tmp/a.html" })).toBe("נשמר: ⁦/tmp/a.html⁩");
+  expect(drawn(translate("he", "savedTo", { path: "/tmp/a.html" }))).toBe("נשמר: ⁦/tmp/a.html⁩");
   expect(translate("en", "savedTo", { path: "/tmp/a.html" })).toBe("Saved: /tmp/a.html");
 });
 

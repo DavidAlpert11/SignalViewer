@@ -4,6 +4,7 @@ import re
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_flow import _idle, _to_sweeps  # noqa: E402
 from test_sweeps_ready_tables import _close_studies  # noqa: E402
@@ -41,7 +42,7 @@ def test_a_decision_does_not_depend_on_how_many_tables_are_open(pg, tmp_path):
         pg.locator(".sw-step-btn[data-flow=results]").click()
         pg.wait_for_function("(why) => { const x = document.querySelector('.sw-flow[data-flow=results]'); return x && x.innerText.includes(why) && x.innerText.includes('✓'); }", arg=f'"quieter {k}"')
         said = pg.locator(".sw-flow[data-flow=results]").inner_text()
-        assert f"y\u2069 {7 + k}" in said and "no longer open" not in said, said[:600]
+        assert f"y {7 + k}" in plain(said) and "no longer open" not in said, said[:600]
     # the same file again: its tab, and all that was decided there
     _open(pg, tmp_path / "t00.csv")
     assert pg.evaluate("window.__svSweeps.state().studies.length") == N and pg.evaluate(f"{ACTIVE}.question.chosen.why") == "quieter 0"

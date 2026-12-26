@@ -62,17 +62,17 @@ def test_the_chain_finds_them():
     assert problems == []
     md, _ = expand_all(st, out, items, "en")
     rows = {tuple(c.strip() for c in ln.strip("|").split("|")[:2]): ln for ln in md.splitlines() if ln.startswith("| ")}
-    for key in (("6-DOF on its own", "6dof"), ("Model data", "aero.Cnb"), ("Sensors", "mag.heading"), ("Navigation", "ins"),
+    for key in (("Physics model", "6dof"), ("Model data", "aero.Cnb"), ("Sensors", "mag.heading"), ("Navigation", "ins"),
                 ("Guidance", "waypoints"), ("Control", "ctrl.q")):
         assert "⚠ off" in rows[key], key                 # TM: the chain's statuses are observations, never ✖
-    assert "◐" in rows[("Control", "ctrl.roll")]
+    assert "○ sound" in rows[("Control", "ctrl.roll")]     # its steps answered as it always answers them (svcore/loop_usual.py)
     # GN8: every chain check something to find
     assert "2 different command chain" in rows[("Guidance", "modes")]
     assert "deg → rad" in rows[("Navigation", "6dof.att.roll ↔ ekf.att.roll")]
     assert "closed loop, through its command" in rows[("Control", "sweep ctrl.p_cmd → ctrl.p")]
     assert "○ sound" in rows[("Mixer", "against the model")] and "◐" in rows[("Navigation", "solutions")] or "?" in rows[("Navigation", "solutions")]
-    assert "◐" in rows[("Actuators (servos)", "act.aileron_r")] and "○ sound" in rows[("Actuators (servos)", "act.aileron_l")]
-    assert "◐" in rows[("Sensors", "gps")] and "ends in the air" in rows[("6-DOF on its own", "end of the recording")]
+    assert "◐" in rows[("Actuators (servos)", "act.aileron_r")] and "at its maximum (20.0) 25" in rows[("Actuators (servos)", "act.aileron_l")]
+    assert "◐" in rows[("Sensors", "gps")] and "ends in the air" in rows[("Physics model", "end of the recording")]
     assert "Observed: 7 off" in md                    # GN8: + the second solution (ekf)
 
 
@@ -152,5 +152,5 @@ def test_the_chain_in_one_line_links_each_stage():
     out, items, _ = prepare(st, text, [rid], "en")
     md, _ = expand_all(st, out, items, "en")
     line = next(ln for ln in md.splitlines() if ln.startswith("**The chain:**"))
-    assert line.index("6-DOF on its own") < line.index("Navigation") < line.index("Control") < line.index("Mixer")
-    assert "✖ [Navigation](#h-navigation)" in line and "✖ [Control](#h-control)" in line and "◐ [Actuators (servos)]" in line
+    assert line.index("Physics model") < line.index("Navigation") < line.index("Control") < line.index("Mixer")
+    assert "✖ [Navigation](#h-navigation)" in line and "✖ [Control](#h-control)" in line and "✔ [Actuators (servos)]" in line and "◐ [Mixer]" in line       # a mark follows the one list

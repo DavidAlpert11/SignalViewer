@@ -9,7 +9,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, flat_maps, frames, menu_item, open_files, pg, S, object_form, save_as  # noqa: E402,F401
+from test_features import env, frames, map_drawn, menu_item, open_files, pg, S, object_form, save_as  # noqa: E402,F401
 
 
 @pytest.fixture(autouse=True)
@@ -31,7 +31,6 @@ def _files(pg):
 
 def _map_with_objects(pg):
     open_files(pg, "obj_aircraft.csv", "obj_ship.csv")
-    flat_maps(pg)                                                                 # P4: the icons on the flat drawing
     pg.locator(".plot .mode-btn").first.click(); pg.locator(".menu.ctx button", has_text="Map").first.click()
     pg.locator(".obj-add").click(); object_form(pg)
     # each role: a signal typed by name (SignalField) - the one guessed from the names is shown in it
@@ -63,26 +62,26 @@ def test_object_position_and_heading_at_the_time(pg):
     import struct
     course = struct.unpack(f"<{tr['n']}f", base64.b64decode(tr["course"]))
     assert all(abs(c - 90) < 1 for c in course[5:-5])
-    # icons are drawn where the objects are at the timeline's time: something at the ship's place changes as time moves
-    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, t1: 10 } })")
-    frames(pg, 3)
-    a = pg.locator(".plot .geo canvas").screenshot()
-    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, t1: 250 } })")
-    frames(pg, 3)
-    b = pg.locator(".plot .geo canvas").screenshot()
-    assert a != b                                                               # the icons moved
+    # the models are drawn where the objects are at the timeline's time: the ship's place moves east as time moves
+    map_drawn(pg, "obj_ship")
+    where = """((t) => { const { widget: w, Cesium: C } = window.__svGlobe; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
+        if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).text === 'obj_ship') return C.Math.toDegrees(C.Cartographic.fromCartesian(p.get(k).position).longitude); } })()"""
+    for t in (10, 250):
+        pg.evaluate(f"window.__sv.setState({{ cursor: {{ ...window.__sv.state().cursor, on: true, t1: {t} }} }})")
+        frames(pg, 3)
+        assert abs(pg.evaluate(where) - (34.70 + t * 1e-4)) < 2e-5
 
 
 def test_follow_and_remove_with_its_file(pg):
     _map_with_objects(pg)
-    pg.locator(".obj-chip").first.locator("button[aria-label^='Keep it in the middle']").click()
+    pg.locator(".obj-chip").first.click(button="right"); pg.locator(".menu button", has_text="Keep it in the middle").click()
     assert S(pg, "s.ws.tabs[0].plots[0].followObject") is not None
-    pg.locator(".obj-chip").first.locator("button[aria-label^='Keep it in the middle']").click()
+    pg.locator(".obj-chip").first.click(button="right"); pg.locator(".menu button", has_text="Keep it in the middle").click()
     assert S(pg, "s.ws.tabs[0].plots[0].followObject") is None
     # closing the ship's file (the file panel's menu) removes the ship - its position is gone - and
     # keeps the aircraft
     pg.locator(".run-head", has_text="obj_ship.csv").click(button="right")
-    menu_item(pg, "Remove")
+    menu_item(pg, "Close this file")
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].objects.length === 1")
     assert [o["kind"] for o in S(pg, "s.ws.tabs[0].plots[0].objects")] == ["aircraft"]
 
@@ -262,3 +261,82 @@ def test_map_track_coloured_by_the_flight_mode(pg):
     # the object's dialog: the choice and its signal
     pg.locator(".obj-chip-main").first.click()
     assert pg.locator(".obj-trackcolor select").input_value() == "state"
+
+
+def test_my_own_columns_in_metres_and_my_own_model_placed_from_their_origin(pg):
+    """INS-L: a user's file (its own names and extra columns) beside a site file with an origin is on the map by itself, its
+    vehicle as the site file says; their own OBJ starts at that origin, is placed in metres of it, turned, scaled"""
+    import json
+    from test_features import found_chip, goto_folder
+    d = os.path.join(pg.env["data"], "metres")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "mine.csv"), "w") as f:
+        f.write("t,volts,ins_z,ins_y,ins_x,gt_x,gt_y,gt_z\n" + "".join(f"{i * 0.1:.1f},12,{5 + i * 0.01:.2f},{i * 0.05:.2f},{i * 0.1:.2f},{i * 0.1 + 0.2:.2f},{i * 0.05:.2f},{5 + i * 0.01:.2f}\n" for i in range(200)))
+    with open(os.path.join(d, "site.json"), "w") as f:
+        json.dump({"origin": [32.6, 35.3, 55], "vehicle": "drone", "limits": {"collision": 0.4}, "sensor": {},
+                   "points": [{"name": "P1", "east": 10, "north": 3, "up": 6}]}, f)
+    with open(os.path.join(d, "box.obj"), "w") as f:                            # 2 x 3 x 4 in the file's unit
+        f.write("".join(f"v {x} {y} {z}\n" for x in (0, 2) for y in (0, 3) for z in (0, 4)) + "f 1 2 4 3\nf 5 6 8 7\nf 1 2 6 5\nf 3 4 8 7\nf 1 3 7 5\nf 2 4 8 6\n")
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, d)
+    pg.locator(".dialog .dialog-body .fs-row", has_text="mine.csv").first.dblclick()
+    found_chip(pg, "gnc").click()                               # End to end: a truth, a navigation, a site to be judged against
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).length === 2))", timeout=60000)
+    run = S(pg, "s.runs.find(r => r.name === 'mine.csv')")
+    assert (run["siteOrigin"]["at"], run["vehicle"], run["vehicleReach"]) == ([32.6, 35.3, 55], "drone", 0.4)
+    names = S(pg, "s.ws.tabs.flatMap(t => t.plots).find(p => (p.objects || []).length === 2).objects.map(o => o.name)")
+    assert sorted(names) == ["gt", "ins"]
+    pid = S(pg, "s.ws.tabs.flatMap(t => t.plots).find(p => (p.objects || []).length === 2).id")
+    pg.evaluate("(id) => window.__sv.setState({ placesPanel: id })", pid)
+    pg.locator(".pl-add-model").click()
+    goto_folder(pg, d)
+    pg.locator(".dialog .dialog-body .fs-row", has_text="box.obj").first.dblclick()
+    dlg = pg.locator(".place-dialog")
+    dlg.locator(".place-model-size", has_text="2 × 3 × 4").wait_for(timeout=20000)
+    assert dlg.locator(".place-pos").input_value() == "32.6, 35.3" and dlg.locator(".place-alt").input_value() == "55"
+    dlg.locator(".place-scale").fill("0.5")
+    dlg.locator(".place-model-size", has_text="1 × 1.5 × 2").wait_for()
+    dlg.locator(".place-heading").fill("90")
+    dlg.locator(".place-m0").fill("12.5")
+    dlg.locator(".place-m2").fill("1.5")
+    assert dlg.locator(".place-m0").input_value() == "12.5" and dlg.locator(".place-alt").input_value() == "56.5"
+    dlg.locator(".place-save").click()
+    pg.wait_for_function("(window.__sv.state().ws.places || []).some(p => p.model && p.name === 'box')", timeout=20000)
+    p = S(pg, "s.ws.places.find(p => p.name === 'box')")
+    assert abs(p["lat"] - 32.6) < 1e-6 and abs((p["lon"] - 35.3) * 93900 - 12.5) < 0.05 and p["alt"] == 56.5
+    assert p["model"]["heading"] == 90 and p["model"]["scale"] == 0.5 and p["model"]["file"].endswith("box.obj")
+
+
+def test_a_model_placed_as_a_structure_to_keep_away_from_is_judged(pg):
+    """one way to put a 3D model on the map: marked, it counts as a site file's model - the line over the recording says how
+    near it came; Undo takes the judgement back"""
+    from test_features import goto_folder
+    d = os.path.join(pg.env["data"], "tower")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "past_tower.csv"), "w") as f:                      # north at 10 m/s, 30 m high
+        f.write("time,ins.lat,ins.lon,ins.alt\n" + "".join(f"{i * 0.1:.1f},{32 + i / 111194.9:.8f},35.0,30\n" for i in range(1000)))
+    with open(os.path.join(d, "tower.obj"), "w") as f:
+        f.write("".join(f"v {x} {y} {z}\n" for x in (-5, 5) for y in (-5, 5) for z in (0, 40)) + "f 1 2 4 3\nf 5 6 8 7\nf 1 2 6 5\nf 3 4 8 7\nf 1 3 7 5\nf 2 4 8 6\n")
+    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn', runLineAs: 'full'}})})")
+    pg.wait_for_timeout(300)
+    pg.reload()
+    pg.wait_for_selector(".app")
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, d)
+    pg.locator(".dialog .dialog-body .fs-row", has_text="past_tower.csv").first.dblclick()
+    line = pg.locator(".run-answer .ra-head")
+    line.filter(has_text="Nothing to compare the navigation with").wait_for(timeout=60000)
+    pid = S(pg, "s.ws.tabs.flatMap(t => t.plots).find(p => (p.objects || []).length).id")
+    file = os.path.join(d, "tower.obj")
+    pg.evaluate("""([plotId, file]) => window.__sv.setState({ placeEdit: { plotId, place: { kind: 'point', name: 'Tower', lat: 32 + 500 / 111194.9, lon: 35 + 12 / 94300, alt: 0, model: { file } } } })""", [pid, file])
+    dlg = pg.locator(".place-dialog")
+    assert not dlg.locator(".place-solid input").is_checked() and dlg.locator(".place-keep").count() == 0      # only drawn, unless it is said
+    dlg.locator(".place-solid input").check()
+    dlg.locator(".place-keep").fill("10")
+    dlg.locator(".place-save").click()
+    line.filter(has_text="from Tower").wait_for(timeout=30000)
+    assert "nearer than the 10 m to keep" in line.inner_text(), line.inner_text()
+    p = S(pg, "s.ws.places.find(p => p.name === 'Tower').model")
+    assert (p["site"], p["clearance"]) == (True, 10)
+    pg.evaluate("window.__sv.state().undo()")                    # (the focus is in the places' own search box)
+    line.filter(has_text="Nothing to compare the navigation with").wait_for(timeout=30000)

@@ -118,7 +118,8 @@ signalviewer-cli changed pump_kt055.csv --from 2.5 --to 4 --compare pump_kt050.c
 ```
 
 What the user can see in the app can be sent as a file: `plot --out plot.html` (an interactive page), `map --out
-map.html` (the offline map; `--object` names a track by its signals, `--places` adds sites; `--3d`; `.kml`), and
+map.html` (the 3D map, opens offline; `--object` names a track by its signals, `--places` adds sites; `.png --above` a picture from
+above; `.kml`), and
 `report --auto` or `report --doc` (a whole report with plots, as HTML, PDF, Word or PowerPoint).
 
 **Seen as its reader will see it.** `--check` on `map`, `plot` and `report` (or `snapshot PAGE.html` for any page)

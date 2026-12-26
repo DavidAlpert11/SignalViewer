@@ -133,7 +133,7 @@ def test_the_command_line_checks_a_recording_by_itself(tmp_path, capsys):
     assert main(["check", "--auto", good]) == 0
     assert "auto: tracking" in capsys.readouterr().out
     assert main(["check", "--auto", hole]) == 0
-    assert "warning - temp: 1 sample is not a number" in capsys.readouterr().out
+    assert "worth knowing - temp: 1 sample is not a number" in capsys.readouterr().out
     assert main(["check", "--auto", "--strict", "--json", hole]) == 1
     res = json.loads(capsys.readouterr().out.strip().splitlines()[-1])
     assert res["count"]["fail"] == 1 and res["files"][0]["results"][0]["level"] == "warning"

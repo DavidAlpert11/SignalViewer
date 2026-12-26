@@ -121,7 +121,11 @@ def test_the_report_opens_with_what_is_checked_and_how():
     md = expand_all(s, "⟦0⟧", [part], "en")[0]
     assert "**The method.**" in md and "What is checked, and how" in md and "**The verdicts.**" in md
     assert "| Model data | – not recorded |" in md and "<name>.model.json" in md                    # what to record when it is not there
-    assert "coverage ≥ 90 %" in md and "error against the truth ≤ 10 m" in md and "| Mission | ✔ 3 checked |" in md
+    assert "coverage ≥ 90 %" in md and "| Mission | ✔ 3 checked |" in md
+    # the navigation: against what and from how much it is judged, the numbers the check itself uses
+    from svcore import nav_judge as nj
+    assert "the median of the position's error over %g s" % nj.WINDOW in md and "over %g × the median error of the vehicle's GNSS" % nj.TIMES in md
+    assert "over %g × the uncertainty the filter logs of itself" % nj.SIGMAS in md and "1.7 % in doubt" in md and "your own limits" not in md
     gnc = s.open_file(os.path.join(BRIDGE, "..", "gnc_end_to_end", "mission_run.csv")).id
     he = expand_all(s, "⟦0⟧", [dict(part, runs=[gnc])], "he")[0]
     assert "**השיטה.**" in he and "משימה" not in he.split("**ההכרעות.**")[0].split("|---|")[1]     # no site file: no mission row

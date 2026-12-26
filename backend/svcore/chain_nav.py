@@ -15,8 +15,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.navcheck import metres
+
 G = 9.80665
-R_EARTH = 6378137.0
 Series = Tuple[np.ndarray, np.ndarray]
 
 
@@ -53,8 +54,7 @@ def lla_errors(truth: Sequence[Series], nav: Sequence[Series]) -> Dict[str, Any]
     la_t, lo_t = _f(truth[0][1]), _f(truth[1][1])
     la_n, lo_n = on(g, nav[0]), on(g, nav[1])
     lat0 = float(np.nanmedian(la_t))
-    dn = np.radians(la_n - la_t) * R_EARTH
-    de = np.radians(lo_n - lo_t) * R_EARTH * math.cos(math.radians(lat0))
+    dn, de = metres(la_n - la_t, lo_n - lo_t, lat0)
     dh = (on(g, nav[2]) - _f(truth[2][1])) if len(truth) > 2 and len(nav) > 2 else None
     return {"t": g, "n": dn, "e": de, "horiz": np.hypot(dn, de), "height": dh}
 
@@ -86,7 +86,7 @@ def spread(tracks: Dict[str, Sequence[Series]], dt: float = 1.0) -> Optional[Dic
     pos = {}
     for k in names:
         la, lo = on(t, tracks[k][0]), on(t, tracks[k][1])
-        pos[k] = (np.radians(la - lat0) * R_EARTH, np.radians(lo) * R_EARTH * math.cos(math.radians(lat0)))
+        pos[k] = metres(la - lat0, lo, lat0)
     d = np.zeros(len(t))
     for i, a in enumerate(names):
         for b in names[i + 1:]:
@@ -109,8 +109,7 @@ def active(main: Sequence[Series], lanes: Dict[str, Sequence[Series]], dt: float
     la, lo = on(t, main[0]), on(t, main[1])
     dist = []
     for k in names:
-        dn = np.radians(on(t, lanes[k][0]) - la) * R_EARTH
-        de = np.radians(on(t, lanes[k][1]) - lo) * R_EARTH * math.cos(math.radians(lat0))
+        dn, de = metres(on(t, lanes[k][0]) - la, on(t, lanes[k][1]) - lo, lat0)
         dist.append(np.hypot(dn, de))
     D = np.vstack(dist)
     good = np.isfinite(D).any(axis=0)
@@ -137,18 +136,26 @@ def active(main: Sequence[Series], lanes: Dict[str, Sequence[Series]], dt: float
     return {"segments": out, "switches": [{"t": s["t0"], "from": out[i - 1]["name"], "to": s["name"]} for i, s in enumerate(out) if i]}
 
 
-def resets(t: np.ndarray, n: np.ndarray, e: np.ndarray, thr: float) -> List[Dict[str, float]]:
-    """jumps in position: a step from one sample to the next larger than `thr` m beyond what the motion around it
-    (the median step of the samples around) explains - a filter's reset, a GPS glitch taken in"""
+def resets(t: np.ndarray, n: np.ndarray, e: np.ndarray, thr: Optional[float] = None, written: float = 0.0) -> List[Dict[str, float]]:
+    """jumps in position: a step from one sample to the next beyond what the motion around it (the median step of the
+    samples around) explains - a filter's reset, a GPS glitch taken in. Beyond: more than twice the way flown in that
+    time, seven times the usual scatter of these steps, and three of the steps the position is written with (`written`, m).
+    `thr`: a person's own limit (m) instead."""
     if len(t) < 5:
         return []
     step = np.hypot(np.diff(n), np.diff(e))
     k = 5
     pad = np.r_[np.full(k, np.nan), step, np.full(k, np.nan)]
     around = np.array([np.nanmedian(np.r_[pad[i:i + k], pad[i + k + 1:i + 2 * k + 1]]) for i in range(len(step))])
+    flown = np.nan_to_num(around)
+    over = step - flown
+    if thr is None:
+        lim = np.maximum(np.maximum(flown, 7.0 * 1.4826 * float(np.nanmedian(np.abs(over - np.nanmedian(over))))), 3.0 * written)
+    else:
+        lim = np.full(len(over), thr)
     out = []
-    for i in np.flatnonzero(step - np.nan_to_num(around) > thr):
-        out.append({"t": float(t[i + 1]), "jump": float(step[i] - np.nan_to_num(around[i]))})
+    for i in np.flatnonzero(over > lim):
+        out.append({"t": float(t[i + 1]), "jump": float(over[i])})
     return out[:50]
 
 

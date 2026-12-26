@@ -229,6 +229,11 @@ def _usable(run: dict, slot_id: str, e: dict, names: List[str]) -> List[str]:
     return [n for n in names if n not in dead or n in plain]
 
 
+# what a map's Tools draw on it (and a plain 3D plot's own switches): kept as saved - frontend templates.ts OWN
+MAP_LOOK = ("relief", "curtain", "attitudeTrack", "partsStill", "relLines", "relHidden", "relFolded", "errorSurface",
+            "showProfile", "showReadout", "showEvents", "display", "mapUp", "xyzEqual", "xyzFlipZ", "ownBand")
+
+
 def slot_report(e: dict, runs: List[dict]) -> List[dict]:
     """Per slot: the names it asks for and how many each open file has (the binding dialog)."""
     out = []
@@ -239,6 +244,13 @@ def slot_report(e: dict, runs: List[dict]) -> List[dict]:
 
 
 # ----------------------------------------------------------------------------- resolve
+def changes(t: dict, all_: List[dict]) -> Dict[str, dict]:
+    """NC2-A: the changes made in place on the files' signals when the template was saved (rad/s shown as rpm), by name -
+    {name: transform}. The app makes them again (templateInputs.ts); the command line reads its lines and limits by them."""
+    parts = [t] + [x for i in t.get("includes") or [] for x in all_ if x.get("id") == i]
+    return {x["name"]: x["transform"] for p in parts for x in p.get("inputs") or [] if x.get("transform") and x.get("name")}
+
+
 def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], chosen: Optional[List[int]] = None,
             extra_tabs: Optional[List[dict]] = None, made: Optional[Dict[str, str]] = None) -> dict:
     """A template's tabs with real signal ids for these files: what the UI turns into workspace
@@ -264,6 +276,7 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
     for tt in tabs:
         plots: List[dict] = []
         dropped_here = False
+        blank, closed = 0, False
         for tp in tt.get("plots", []):
             if tp.get("cover"):                  # LY4: a cell under another plot's span - kept empty, so the cells stay put
                 plots.append({"title": "", "mode": "time", "signals": [], "ylim": None, "cover": True})
@@ -274,8 +287,9 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                                        "tail", "tailGhost", "attAz", "attEl", "attRelative",
                                        # FI 3: a histogram's bins, a contour's bands, a spectrogram's range, the axes'
                                        # limits, where the names go - a prepared layout shows them as saved
-                                       "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW",
-                                       "rowSpan", "colSpan")                # LY4: a plot over several cells
+                                       "histBins", "histNorm", "contourLevels", "specFmax", "xlim", "legend", "legendW", "byRecording",
+                                       "rowSpan", "colSpan",                # LY4: a plot over several cells
+                                       *MAP_LOOK)
                     if tp.get(k) is not None}}
             fo = tp.get("fftOrders")
             if isinstance(fo, dict) and fo.get("name"):     # FI 3: the order marks' speed signal, by name like any other
@@ -286,6 +300,8 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
             if tp.get("xSignal"):
                 xs = ids(tp["xSignal"], tp.get("xSlot"))
                 p["xSignal"] = xs[0] if xs else None
+            elif tp.get("xMade"):                      # NC2-A: the X of an X-Y plot is a made signal
+                p["xSignal"] = (made or {}).get(tp["xMade"])
             for s in tp.get("signals", []):
                 got = ids(s["name"], s.get("slot"))
                 for sid in got:
@@ -294,7 +310,8 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                                          "scale": s.get("scale", 1), "offset": s.get("offset", 0), "state": s.get("state"),
                                          "tOffset": s.get("tOffset"), "label": s.get("label") if one else None,
                                          **({"limits": s["limits"]} if s.get("limits") else {}),
-                                         **({"axis": "right"} if s.get("axis") == "right" else {})})
+                                         **({"axis": "right"} if s.get("axis") == "right" else {}),
+                                         **({"lineStyle": s["lineStyle"]} if s.get("lineStyle") else {})})
             for m in sorted(tp.get("made") or [], key=lambda x: x.get("at") if isinstance(x.get("at"), int) else 1 << 30):
                 mid = (made or {}).get(m.get("name", ""))
                 if not mid:
@@ -304,7 +321,8 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     "sig": mid, "color": m.get("color"), "width": m.get("width", 1.5), "scale": m.get("scale", 1),
                     "offset": m.get("offset", 0), "state": m.get("state"), "tOffset": m.get("tOffset"), "label": m.get("label"),
                     **({"limits": m["limits"]} if m.get("limits") else {}),
-                    **({"axis": "right"} if m.get("axis") == "right" else {})})
+                    **({"axis": "right"} if m.get("axis") == "right" else {}),
+                    **({"lineStyle": m["lineStyle"]} if m.get("lineStyle") else {})})
             for to in tp.get("objects") or []:
                 roles = to.get("roles") or {}
 
@@ -321,26 +339,48 @@ def resolve(t: dict, all_: List[dict], bind: Dict[str, str], runs: List[dict], c
                     **{k: role(k) for k in ("alt", "yaw", "pitch", "roll", "qw", "qx", "qy", "qz")},
                     **{k: to.get(k) for k in ("angleUnit", "altRef", "trail", "size")},
                     # N5: the class, the track's look and a motion attitude, when the template has them
-                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed", "aim") if to.get(k) is not None},   # N10: aim
+                    **{k: to[k] for k in ("cls", "track", "attitudeSource", "minSpeed", "aim", "kindSet", "hidden", "model",
+                                          "key", "aimFrom", "attitudeFrom") if to.get(k) is not None},   # N10: aim
+                    # its velocity and the two signals drawn as arrows, by name as its position (one not here: without it)
+                    **((lambda v: {"vel": v} if v[0] and v[1] else {})([role_of(r) for r in [*to["vel"], None][:3]]) if isinstance(to.get("vel"), list) and len(to["vel"]) >= 2 else {}),
+                    **((lambda n, e: {"vecN": n, "vecE": e} if n and e else {})(role_of(to["vecN"]), role_of(to["vecE"])) if to.get("vecN") and to.get("vecE") else {}),
                     # UR2: the track coloured by a signal (a flight mode, a speed): {"trackColor": "state", "colorSig": {"name": ...}}
                     **({"trackColor": to["trackColor"], "colorSig": role_of(to["colorSig"])}
                        if to.get("trackColor") in ("state", "value") and isinstance(to.get("colorSig"), dict) and role_of(to["colorSig"]) else {})})
+            # which of the objects the map compares, follows, aims from: by the objects' keys in this plot - only those that are here
+            here = {o.get("key") for o in p.get("objects") or [] if o.get("key")}
+            for o in p.get("objects") or []:
+                for k in ("aimFrom", "attitudeFrom"):
+                    if k in o and o[k] not in here:
+                        del o[k]
+            refs = tp.get("refs") if isinstance(tp.get("refs"), dict) else {}
+            got_refs = {**{k: refs[k] for k in ("primary", "follow") if refs.get(k) in here},
+                        **({"related": rel} if (rel := [k for k in refs.get("related") or [] if k in here]) else {}),
+                        **{k: refs[k] for k in ("camera", "place") if refs.get(k)}}
+            if got_refs and here:
+                p["refs"] = got_refs
             keep = any(not x.get("state") for x in p["signals"]) or (p["mode"] == "geo" and p.get("xSignal") and p["signals"]) \
                 or p.get("objects")
-            if keep:
+            # NC2-A: a cell left empty when it was saved has nothing to leave out - never named as such. It stays an empty
+            # cell where the template says so (`empty`); one of an older version closes up, as it did
+            empty = not any(tp.get(k) for k in ("signals", "made", "objects", "xSignal", "xMade"))
+            if keep or (empty and tp.get("empty")):
                 plots.append(p)
+                blank += empty
+            elif empty:
+                closed = True
             else:
                 dropped_here = True
                 res["dropped"].append(f"{tt.get('name', '')} › {tp.get('title', '')}")
-        if dropped_here:                         # LY4: the plots close up - the spans and their empty cells go
-            plots = [{k: v for k, v in p.items() if k not in ("rowSpan", "colSpan")} for p in plots if not p.get("cover")]
-        if not any(not p.get("cover") for p in plots):
+        if dropped_here or closed:               # LY4: the plots close up - the spans and their empty cells go
+            plots = [{k: v for k, v in p.items() if k not in ("rowSpan", "colSpan")} for p in plots if not p.get("cover") and (p["signals"] or p.get("objects"))]
+        if sum(not p.get("cover") for p in plots) <= (0 if dropped_here or closed else blank):
             continue
         lanes = [i for ln in tt.get("lanes") or [] for i in ids(ln["name"], ln.get("slot"))[:2]]
         rows = max(1, -(-len(plots) // tt.get("cols", 1))) if len(plots) < len(tt.get("plots", [])) else tt.get("rows", 1)
         res["tabs"].append({"name": tt.get("name", ""), "rows": rows, "cols": tt.get("cols", 1),
                             "rowSizes": tt.get("rowSizes") if rows == tt.get("rows") else None, "colSizes": tt.get("colSizes"),
-                            "linkX": tt.get("linkX", True), "linkY": tt.get("linkY"), "sharedStates": lanes or None, "plots": plots})
+                            "linkX": tt.get("linkX", True), "linkY": tt.get("linkY"), **({"runLine": tt["runLine"]} if tt.get("runLine") else {}), "sharedStates": lanes or None, "plots": plots})
     res["missing"] = list(missing)
     return res
 

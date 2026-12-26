@@ -20,13 +20,17 @@ and of the folders in it (a simulation, its Monte-Carlo runs and the field test 
 A structure is a body: a footprint (latitude, longitude) between two heights above sea level (`base` left out: from
 the ground up). A point's `facing` is the compass direction its surface looks at (left out: seen from any side).
 Positions may also be local metres: `"origin": [lat, lon, alt]` with `"xy": [[east, north], ...]` for a footprint,
-`"east" / "north" / "up"` for a point and heights above the origin.
+`"east" / "north" / "up"` for a point and heights above the origin. A recording whose position is in the same metres is
+placed by that origin; `"frame": "ned"` when its x / y / z are north / east / down ("enu", east / north / up, when left out).
+`"vehicle"` (KINDS) is only how the maps draw it, at the size `"collision"` gives.
 
 A 3D model is a body too - an OBJ or STL file from a CAD tool placed by an origin: `"models": [{"name": "Bridge",
 "file": "bridge.obj", "lat": .., "lon": .., "alt": .., "heading": 0, "scale": 1, "up": "z", "color": "#8b949e",
-"look": false}]` (`file` beside the site file or absolute; svcore/mesh.py says how the axes are read). It is checked
+"look": false, "clearance": 5}]` (`file` beside the site file or absolute; svcore/mesh.py says how the axes are read). It is checked
 like a structure - its nearest distance, a point hidden behind it - unless `"look": true`: then it is only drawn (use it
-when the structures already describe the same thing for the checks).
+when the structures already describe the same thing for the checks). `"clearance"` of a model or a structure is the distance
+to keep from that one, instead of the limits'. A model placed by hand on the map and marked as a structure to keep away
+from (app/sites.py) is the same dict, joined to the site by `with_models`.
 
 The same bodies and points are places on every map (`places`: svcore/places.py's dicts - an area with `alt` and
 `top` is drawn as a body). Pure numpy, no app imports."""
@@ -35,15 +39,16 @@ from __future__ import annotations
 import json
 import math
 import os
+import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from svcore import mesh
 
-R_EARTH = 6371008.8
 SENSOR: Dict[str, float] = {"range": 15.0, "minRange": 0.0, "fov": 60.0, "yaw": 0.0, "pitch": 0.0, "incidence": 75.0}
 LIMITS: Dict[str, float] = {"clearance": 3.0, "collision": 0.5, "coverage": 90.0}
+KINDS = ("aircraft", "uav", "drone", "missile", "ship", "vehicle")       # the maps' models (frontend/public/models)
 MAX_BODIES, MAX_POINTS, MAX_CORNERS, MAX_MODELS = 400, 5000, 500, 50
 COLOR_BODY, COLOR_POINT = "#8b949e", "#0072b2"
 
@@ -72,15 +77,103 @@ def _num(v: Any) -> Optional[float]:
     return float(v)
 
 
+def _radii(lat: float, h: float = 0.0) -> Tuple[float, float]:
+    """The Earth's own radii at a latitude, along the meridian and across it (WGS84) - as the app places a recording's local
+    metres (analysis.py "frame"): on a sphere a structure would stand 0.3 % off the path flown past it, 1.5 m at 500 m"""
+    e2 = 6.69437999014e-3
+    s2 = 1 - e2 * math.sin(math.radians(lat)) ** 2
+    return 6378137.0 * (1 - e2) / s2 ** 1.5 + h, 6378137.0 / math.sqrt(s2) + h
+
+
 def _lla(east: float, north: float, origin: Sequence[float]) -> Tuple[float, float]:
-    lat = origin[0] + math.degrees(north / R_EARTH)
-    lon = origin[1] + math.degrees(east / (R_EARTH * math.cos(math.radians(origin[0]))))
-    return lat, lon
+    ns, ew = _radii(origin[0], origin[2] if len(origin) > 2 else 0.0)
+    return origin[0] + math.degrees(north / ns), origin[1] + math.degrees(east / (ew * math.cos(math.radians(origin[0]))))
 
 
 def is_site(doc: Any) -> bool:
     return isinstance(doc, dict) and (isinstance(doc.get("structures"), list) or isinstance(doc.get("models"), list)
                                       or (isinstance(doc.get("points"), list) and "sensor" in doc))
+
+
+_SITES: Dict[Tuple[str, float], Dict[str, Any]] = {}
+
+
+def _beside(recording: Optional[str]) -> Tuple[str, Dict[str, Any]]:
+    """the site file beside a recording: (its name, the site); ("", {}) with none, or one that cannot be read (the mission
+    stage says what is wrong with it)"""
+    path = find_site_file(recording) if recording else None
+    if not path:
+        return "", {}
+    try:
+        key = (path, os.path.getmtime(path))
+        if key not in _SITES:
+            if len(_SITES) > 200:
+                _SITES.clear()
+            s = load(path)
+            tops = [b["top"] for b in s["structures"]] + [q["alt"] for q in s["points"]]
+            for m in s["models"]:
+                v = mesh.place(mesh.load_cached(m["file"])[0], m["heading"], m["scale"], m["up"])
+                tops.append(m["alt"] + float(v[:, 2].max()))
+            _SITES[key] = {**s, "above": bool(s["origin"]) and float(np.median(tops)) > s["origin"][2]}
+        return os.path.basename(path), _SITES[key]
+    except (OSError, ValueError, SiteError):
+        return "", {}
+
+
+_ORIGIN = re.compile(r"origin\W*\s*([-+]?\d{1,2}(?:\.\d+)?)\s*(?:°|deg)?\s*([NS])?[\s,;/]+(?:lon\w*\W*)?([-+]?\d{1,3}(?:\.\d+)?)\s*(?:°|deg)?\s*([EW])?(?:[\s,;/]+(?:alt\w*\W*)?([-+]?\d+(?:\.\d+)?)\s*m\b)?", re.I)
+_NOTES: Dict[Tuple[str, float, int], Optional[List[float]]] = {}
+
+
+def _origin_said(recording: Optional[str]) -> Optional[Dict[str, Any]]:
+    """GEN 7: with no site file - the origin a person typed for this recording (its names file), else the one written above the
+    table by who recorded it ("origin 47.3921 N 9.6512 E 412 m")."""
+    from svcore import names as nm
+    if not recording or recording.startswith("python:") or not os.path.isfile(recording):
+        return None
+    n = nm.resolve(recording)
+    if n.get("origin"):
+        return {"at": n["origin"], "via": os.path.basename(n["file"]), "above": False}
+    if os.path.splitext(recording)[1].lower() not in (".csv", ".txt", ".dat", ".tsv"):
+        return None
+    st = os.stat(recording)
+    key = (recording, st.st_mtime, st.st_size)
+    if key not in _NOTES:
+        from svcore.csv_loader import lead_lines
+        if len(_NOTES) > 200:
+            _NOTES.clear()
+        got = None
+        try:
+            m = next((q for q in (_ORIGIN.search(x) for x in lead_lines(recording)[1]) if q), None)
+        except (OSError, UnicodeError):
+            m = None
+        if m and "." in m.group(1) and "." in m.group(3):                       # whole numbers are as well a grid's
+            lat, lon = float(m.group(1)) * (-1 if (m.group(2) or "").upper() == "S" else 1), float(m.group(3)) * (-1 if (m.group(4) or "").upper() == "W" else 1)
+            got = [lat, lon, float(m.group(5) or 0.0)] if abs(lat) <= 90 and abs(lon) <= 180 else None
+        _NOTES[key] = got
+    return {"at": _NOTES[key], "via": os.path.basename(recording), "above": False} if _NOTES[key] else None
+
+
+def origin_beside(recording: Optional[str]) -> Optional[Dict[str, Any]]:
+    """INS-L3: where the local metres of a recording start, when the site file beside it says: {"at": [lat, lon, alt], "via":
+    the file's name, "frame": "enu" / "ned" when it is written, "above": the site stands above its origin}."""
+    via, s = _beside(recording)
+    if not s.get("origin"):
+        return _origin_said(recording)
+    return {"at": s["origin"], "via": via, "above": s["above"], **({"frame": s["frame"]} if s["frame"] else {})}
+
+
+def vehicle_beside(recording: Optional[str]) -> Dict[str, Any]:
+    """The vehicle as the site file beside a recording describes it, for the maps to draw: "kind" (one of KINDS) and "reach" -
+    metres from its centre to its edge, the distance the file calls a collision. {}: nothing written."""
+    v: Dict[str, Any] = _beside(recording)[1].get("vehicle") or {}
+    return v
+
+
+def solids_beside(recording: Optional[str]) -> List[Dict[str, Any]]:
+    """What stands at the site beside a recording, as places to draw: its 3D models, else its bodies."""
+    s = _beside(recording)[1]
+    out = places(s) if s else []
+    return [q for q in out if q.get("model")] or [q for q in out if q["kind"] == "area"]
 
 
 def clean(doc: Any) -> Dict[str, Any]:
@@ -95,6 +188,12 @@ def clean(doc: Any) -> Dict[str, Any]:
             raise SiteError("\"origin\" must be [latitude, longitude, altitude]")
         origin = [float(o[0]), float(o[1]), float(o[2]) if len(o) > 2 else 0.0]
     h0 = origin[2] if origin else 0.0
+    frame = doc.get("frame")
+    if frame not in (None, "", "enu", "ned"):
+        raise SiteError("\"frame\" is \"enu\" (x east, y north, z up) or \"ned\" (x north, y east, z down) - how the recordings' local metres are written")
+    kind = doc.get("vehicle")
+    if kind not in (None, "", *KINDS):
+        raise SiteError(f"\"vehicle\" is one of {', '.join(KINDS)} - what the maps draw")
     bodies: List[Dict[str, Any]] = []
     for k, s in enumerate((doc.get("structures") or [])[:MAX_BODIES]):
         if not isinstance(s, dict):
@@ -124,6 +223,8 @@ def clean(doc: Any) -> Dict[str, Any]:
             b["base"] = base + h0
         if isinstance(s.get("color"), str):
             b["color"] = s["color"]
+        if (_num(s.get("clearance")) or 0) > 0:
+            b["clearance"] = float(s["clearance"])
         bodies.append(b)
     points: List[Dict[str, Any]] = []
     for k, q in enumerate((doc.get("points") or [])[:MAX_POINTS]):
@@ -177,6 +278,8 @@ def clean(doc: Any) -> Dict[str, Any]:
                               "up": up_, "look": bool(m.get("look"))}
         if isinstance(m.get("color"), str):
             md["color"] = m["color"]
+        if (_num(m.get("clearance")) or 0) > 0:
+            md["clearance"] = float(m["clearance"])
         models.append(md)
     if not bodies and not points and not models:
         raise SiteError("the site file has no \"structures\", no \"models\" and no \"points\"")
@@ -192,7 +295,9 @@ def clean(doc: Any) -> Dict[str, Any]:
     sensor, limits = numbers("sensor", SENSOR), numbers("limits", LIMITS)
     if sensor["range"] <= 0 or not 0 < sensor["fov"] <= 360:
         raise SiteError("\"sensor\": \"range\" must be above 0 m and \"fov\" between 0 and 360 degrees")
-    return {"name": str(doc.get("name") or "")[:120], "structures": bodies, "models": models, "points": points, "sensor": sensor, "limits": limits}
+    given = doc["limits"].get("collision") if isinstance(doc.get("limits"), dict) else None      # written, not the default
+    vehicle = {**({"kind": kind} if kind else {}), **({"reach": limits["collision"]} if _num(given) and limits["collision"] > 0 else {})}
+    return {"name": str(doc.get("name") or "")[:120], "origin": origin, "frame": frame or None, "vehicle": vehicle, "structures": bodies, "models": models, "points": points, "sensor": sensor, "limits": limits}
 
 
 def load(path: str) -> Dict[str, Any]:
@@ -212,6 +317,21 @@ def load(path: str) -> Dict[str, Any]:
     return site
 
 
+def is_site_file(path: str) -> bool:
+    """A JSON file with a site's own lists (never GeoJSON, which says its `type`)."""
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            doc = json.load(f)
+    except (OSError, ValueError):
+        return False
+    return isinstance(doc, dict) and "type" not in doc and any(isinstance(doc.get(k), list) for k in ("structures", "points", "models"))
+
+
+def with_models(site: Optional[Dict[str, Any]], models: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
+    """The site with more models in it (`clean`'s own dicts: placed by hand); none: a site of these alone."""
+    return {**(site or clean({"models": [dict(m) for m in models]})), "models": [*((site or {}).get("models") or []), *models], "placed": len(models)}
+
+
 def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
     """The site as places of a map (svcore/places.py): each body an area with its heights, each point to inspect a
     point. The ids are the same every time, so adding a site twice adds nothing."""
@@ -225,10 +345,21 @@ def places(site: Dict[str, Any], key: str = "site") -> List[Dict[str, Any]]:
     for k, m in enumerate(site.get("models") or []):
         out.append({"id": f"{key}-m{k}"[:40], "name": m["name"], "kind": "point", "lat": m["lat"], "lon": m["lon"], "alt": m["alt"],
                     "color": m.get("color") or COLOR_BODY,
-                    "model": {"file": m["file"], "heading": m["heading"], "scale": m["scale"], "up": m["up"]}})
+                    "model": {"file": m["file"], "heading": m["heading"], "scale": m["scale"], "up": m["up"], **({} if m.get("look") else {"site": True}),
+                              **({"clearance": m["clearance"]} if m.get("clearance") else {})}})
     for k, q in enumerate(site["points"]):
         out.append({"id": f"{key}-p{k}"[:40], "name": q["name"], "kind": "point", "lat": q["lat"], "lon": q["lon"], "alt": q["alt"],
                     "icon": "camera", "color": COLOR_POINT})
+    return out
+
+
+def file_places(site: Dict[str, Any], path: str) -> List[Dict[str, Any]]:
+    """A site file's places as the app adds them to the map: ids by its folder's name (the same file twice adds nothing)."""
+    out = places(site, "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(path)).lower())[:20])
+    if any(m.get("look") for m in site.get("models") or []):
+        # IN9: a model that only shows the structure stands inside the bodies the checks use - in the app the bodies
+        # are then there but not drawn (their eye in the Places panel), so the model is what is seen
+        return [{**q, "hidden": True} if q["kind"] == "area" else q for q in out]
     return out
 
 
@@ -244,7 +375,8 @@ def origin_of(site: Dict[str, Any]) -> Tuple[float, float]:
 def to_local(lat, lon, o: Tuple[float, float]) -> Tuple[np.ndarray, np.ndarray]:
     """east, north in metres about the site (flat: a site is hundreds of metres)"""
     lat, lon = np.asarray(lat, dtype=np.float64), np.asarray(lon, dtype=np.float64)
-    return np.radians(lon - o[1]) * R_EARTH * math.cos(math.radians(o[0])), np.radians(lat - o[0]) * R_EARTH
+    ns, ew = _radii(o[0])
+    return np.radians(lon - o[1]) * ew * math.cos(math.radians(o[0])), np.radians(lat - o[0]) * ns
 
 
 def _inside(poly: np.ndarray, e: np.ndarray, n: np.ndarray) -> np.ndarray:
@@ -299,7 +431,7 @@ def _prepare(site: Dict[str, Any]) -> Tuple[Tuple[float, float], List[Dict[str, 
             raise SiteError(f"model \"{m['name']}\": {e}") from e
         me, mn = to_local(m["lat"], m["lon"], o)
         enu = mesh.place(v, m["heading"], m["scale"], m["up"]) + np.array([float(me), float(mn), m["alt"]])
-        bodies.append({"name": m["name"], "_mesh": (enu, f)})
+        bodies.append({"name": m["name"], "_mesh": (enu, f), **({"clearance": m["clearance"]} if m.get("clearance") else {})})
     return o, bodies
 
 
@@ -328,7 +460,8 @@ def inspect(site: Dict[str, Any], t, lat, lon, alt, yaw=None, cam_yaw=None, cam_
     sensor's own; shutter: true at the samples a photograph was taken (None: the sensor sees all the time).
 
     -> {"points": [{name, seen, t, range, dur, why}], "seen", "of", "coverage" (%), "tCoverage", "yCoverage",
-        "clearance": {d, t, body} | None, "tClear", "yClear", "bodies": [{name, d, t}], "omni"}"""
+        "clearance": {d, t, body, lim} | None, "tClear", "yClear" (to the nearest body), "mClear" (what is left of the
+        distance to keep, the least of them), "bodies": [{name, d, t, lim}], "omni"}"""
     t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
     ok = np.isfinite(lat) & np.isfinite(lon) & np.isfinite(alt) & np.isfinite(t)
     keep = np.flatnonzero(ok)
@@ -396,17 +529,19 @@ def inspect(site: Dict[str, Any], t, lat, lon, alt, yaw=None, cam_yaw=None, cam_
     # clearance
     out["clearance"], out["bodies"] = None, []
     if bodies and len(t):
-        best = np.full(len(t), np.inf)
-        which = np.zeros(len(t), dtype=np.int64)
-        for k_, b in enumerate(bodies):
+        best, left = np.full(len(t), np.inf), np.full(len(t), np.inf)
+        for b in bodies:
             d = body_distance(b, e, n, alt)
             i = int(np.argmin(d))
-            out["bodies"].append({"name": b["name"], "d": float(d[i]), "t": float(t[i])})
-            closer = d < best
-            best[closer], which[closer] = d[closer], k_
-        i = int(np.argmin(best))
-        out["clearance"] = {"d": float(best[i]), "t": float(t[i]), "body": bodies[int(which[i])]["name"], "alt": float(alt[i])}
-        out["tClear"], out["yClear"] = t, best
+            lim = float(b.get("clearance", site["limits"]["clearance"]))
+            out["bodies"].append({"name": b["name"], "d": round(float(d[i]), 2), "t": float(t[i]), "lim": lim})
+            best, left = np.minimum(best, d), np.minimum(left, d - lim)
+        # the one said: a body that was touched, else the one with the least left of its distance to keep
+        near = min(out["bodies"], key=lambda q: q["d"])
+        said = near if near["d"] < site["limits"]["collision"] else min(out["bodies"], key=lambda q: q["d"] - q["lim"])
+        i = int(np.searchsorted(t, said["t"]))
+        out["clearance"] = {"d": said["d"], "t": said["t"], "body": said["name"], "lim": said["lim"], "alt": float(alt[min(i, len(alt) - 1)])}
+        out["tClear"], out["yClear"], out["mClear"] = t, best, left
     return out
 
 

@@ -1,30 +1,39 @@
 import { api, type HealthFinding } from "../api";
+import { momentText } from "../moment";
 import { copyText } from "../errorReport";
 import { issueMarkdown } from "../issue";
 import { actions, useApp } from "../store";
-import { dictionaries, fmtNum, translate, useT, type TKey } from "../i18n";
+import { dictionaries, translate, useT, type TKey } from "../i18n";
 
-const fmtTime = (t: number, lang: "en" | "he") => fmtNum(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
+const fmtTime = (t: number, lang: "en" | "he") => momentText(t, lang, Math.abs(t) >= 1000 ? 7 : 5);
+
+/** Its values as they are said: what was kept from before its band and its unit. */
+function valsOf(f: HealthFinding): Record<string, string> {
+  const vals: Record<string, string> = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
+  if (/^step(Response|NoSettle)$/.test(f.code) && vals.band === undefined) vals.band = "5";              // kept from before RL 3.1
+  if ((f.code === "tracking" || f.code === "oscillation") && vals.u === undefined) vals.u = "";               // kept from before its unit
+  return vals;
+}
 
 /** A finding's sentence ("Vibration above 30 m/s² - highest 49.3 (VibeZ)"). */
 export function findingText(t: (k: TKey, v?: Record<string, string | number>) => string, f: HealthFinding): string {
-  const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
-  if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
-  if ((f.code === "tracking" || f.code === "oscillation") && vals.u === undefined) vals.u = "";                                            // kept from before its unit
+  const vals = valsOf(f);
   // RC4 (lecturer 3.6): a profile's limit that was left, said again from its numbers (the check writes English)
   const r = f.req;
   if (f.code === "rule" && r?.status === "fail" && r.worst != null && r.first != null && r.violations != null && vals.msg) {
     const w = Number(r.worst);
     vals.msg = vals.msg.split(": ", 1)[0] + ": " + t(r.violations === 1 ? "hRuleOutside_one" : "hRuleOutside", {
-      n: r.violations, first: Number(r.first).toFixed(3), w: Math.abs(w).toPrecision(4).replace(/\.?0+$/, ""),
-      side: t(w > 0 ? "hRuleAbove" : "hRuleBelow"), t: Number(r.worstT ?? r.first).toFixed(3) });
+      n: r.violations, first: fmtTime(Number(r.first), useApp.getState().lang), w: Math.abs(w).toPrecision(4).replace(/\.?0+$/, ""),
+      side: t(w > 0 ? "hRuleAbove" : "hRuleBelow"), t: fmtTime(Number(r.worstT ?? r.first), useApp.getState().lang) });
   }
   return t(healthKey(f, vals), vals);
 }
 
 /** A count of 1 has its own sentence where it counts something ("1 step", "lost once"): the key `h_<code>_<level>_one`. */
 function healthKey(f: HealthFinding, vals: Record<string, string>): TKey {
-  const key = `h_${f.code}_${f.level}`;
+  // the code is what a names file sets aside: it stays, the sentence says the case (backend/app/reportparts_health.py `sentence`)
+  const word = f.code === "tracking" && vals.from !== undefined ? "trackingExcept" : f.code === "stepResponse" && vals.slow ? "stepSlow" : f.code;
+  const key = `h_${word}_${f.level}`;
   const one = (vals.n ?? vals.count) === "1" && `${key}_one` in dictionaries.en;
   return (one ? `${key}_one` : key) as TKey;
 }
@@ -80,11 +89,10 @@ export default function HealthRow({ f, runId, maxSpans = 4, onAside, aside: setA
   const runs = useApp((s) => s.runs);
   const ids = f.signals.map((n) => `${runId}/${n}`).filter((id) => runs.some((r) => r.signals.some((x) => x.id === id)));
   const fmtT = (v: number) => fmtTime(v, lang);
-  const vals = Object.fromEntries(Object.entries(f.vals).map(([k, v]) => [k, Array.isArray(v) ? v.join(", ") : String(v)]));
-  if ((f.code === "stepResponse" || f.code === "stepNoSettle") && vals.band === undefined) vals.band = "5";   // kept from before RL 3.1
+  const vals = valsOf(f), calm = !!f.calm;
   return (
-    <li className={`hrow ${f.level}`}>
-      <span className={`hicon ${f.level}`} aria-label={t(`level_${f.level}` as "level_ok")}>{f.level === "ok" ? "✓" : f.level === "warning" ? "!" : "✕"}</span>
+    <li className={`hrow ${calm ? "calm" : f.level}`}>
+      <span className={`hicon ${calm ? "calm" : f.level}`} aria-label={calm ? t("chkNotes") : t(`level_${f.level}` as "level_ok")}>{calm ? "i" : f.level === "ok" ? "✓" : f.level === "warning" ? "!" : "✕"}</span>
       <div className="hbody">
         <div className="htext">{t(healthKey(f, vals), vals)}</div>
         <div className="hlinks">

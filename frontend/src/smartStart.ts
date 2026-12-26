@@ -3,6 +3,7 @@ import { tabHasContent, useApp } from "./store";
 import { announceOpened, applyTemplate, askableRecordings, defaultTabIdx, expand, fits, rankTemplates } from "./templates";
 import { askRecordings, type RecordingChoice } from "./whichRecordings";
 import { goldenFor, type Golden } from "./judge";
+import { getPref } from "./prefs";
 
 /**
  * Smart start (T29): when the first file goes into an empty workspace, a small card suggests the
@@ -23,7 +24,12 @@ const FIT_MIN = 0.5;                   // a suggestion must have at least half o
 const FLIGHT = new Set(["bin", "tlog", "ulg"]);
 
 /** Called by openPaths when it opened files into an empty workspace. */
-export async function offerStart(runId: string, files = 1, auto = false) {
+/** WA-5: how a file opens into an empty workspace - "drawn" (the view that fits it is opened: a run with its chain on the
+ *  map, a view of the user's own that fits, else Quick look) or "empty" (the empty plot offers the views). Settings. */
+export type OpenView = "drawn" | "empty";
+export const openView = (): OpenView => (getPref("sv3.openView") === "empty" ? "empty" : "drawn");
+
+export async function offerStart(runId: string, files = 1, auto = false, chain = false) {
   const st = useApp.getState();
   const run = st.runs.find((r) => r.id === runId);
   if (!run || st.mavlink?.running) return;            // a live link opens its own recording: no card
@@ -34,7 +40,7 @@ export async function offerStart(runId: string, files = 1, auto = false) {
       if (cmp) {
         const card: StartCard = { runId, template: { id: cmp.id, name: cmp.name, fit: 1 }, health: null, files };
         useApp.setState({ startCard: card });
-        if (auto) await openSuggested(card);           // T48: an example opens ready to look at
+        if (auto) await openSuggested(card, false);           // T48: an example opens ready to look at
       }
     } catch { /* no suggestion */ }
     return;
@@ -49,6 +55,13 @@ export async function offerStart(runId: string, files = 1, auto = false) {
     const best = rankTemplates(all.filter((x) => !x.generator && forMe(x) && (fitOf.get(x.id) ?? 0) >= FIT_MIN), fitOf, run.format)[0]
       ?? r.builtin.find((x) => x.generator === "objects" && (fitOf.get(x.id) ?? 0) >= FIT_MIN);
     // nothing fits: no card - the empty plot itself offers Quick look and the views that fit (W3)
+    // WA-5: a run with its chain opens as it is checked (found.ts endToEnd: the map first) - unless a view of the
+    // user's own fits it
+    if (chain && !(best && r.templates.some((x) => x.id === best.id))) {
+      const found = await import("./found");
+      // a truth and a navigation without the rest of the chain: the same question, on the map first
+      if (found.findIn(run, useApp.getState().runs).some((f) => f.id === "gnc" || f.id === "truthnav")) { await found.runFind("gnc", run); return; }
+    }
     if (best) template = { id: best.id, name: best.name, fit: fitOf.get(best.id) ?? 0 };
     // E4: an example opens ready to look at even when no view fits its data (a test bench, any custom
     // format) - the generic Quick look, as the empty plot would offer
@@ -72,14 +85,18 @@ export async function offerStart(runId: string, files = 1, auto = false) {
   if (!useApp.getState().runs.some((r) => r.id === runId)) return;      // closed meanwhile
   const card: StartCard = { runId, template, health, golden };
   useApp.setState({ startCard: card, findingsOpen: false });
-  if (auto && template && !golden) await openSuggested(card);      // T48: an example opens ready to look at
+  if (auto && template && !golden) {
+    await openSuggested(card, false);      // T48: an example opens ready to look at
+    // WA-8: what stands out in the recording is said over the view it opened with
+    if (chain) useApp.getState().commit((w) => { const tb = w.tabs.find((x) => x.id === w.activeTab); if (tb && !tb.check) tb.check = "look"; return w; });
+  }
 }
 
 /** Whether openPaths should offer a start: the workspace has nothing plotted yet. */
 export const isEmptyStart = () => !useApp.getState().ws.tabs.some(tabHasContent);
 
 /** "Open it": the suggested template on that file, as the library would open it. */
-export async function openSuggested(card: StartCard) {
+export async function openSuggested(card: StartCard, asked = true) {
   const st = useApp.getState();
   if (!card.template) return;
   try {
@@ -95,7 +112,7 @@ export async function openSuggested(card: StartCard) {
     const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all), on ? { on } : {});     // U1: no question here
     // the view is open: the card keeps only the log's findings (each a click from its moment), if any
     useApp.setState({ startCard: card.health?.length ? { ...card, template: null } : null, findingsOpen: false });
-    announceOpened(t, res);
+    announceOpened(t, res, false, asked);
   } catch (e) {
     st.toast({ kind: "error", text: String((e as Error).message) });
   }

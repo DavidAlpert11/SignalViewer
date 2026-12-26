@@ -19,6 +19,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.plain_names import as_written, one_source, plain
+
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "object_names.json"), encoding="utf-8") as _f:
     NAMES = json.load(_f)
 
@@ -46,6 +48,10 @@ AIM_OF: Dict[str, str] = {w: k for k, ws in AIM_WORDS.items() for w in ws}
 
 
 def aim_of(prefix: str) -> Optional[str]:
+    return _aim_of(prefix) or _aim_of(plain(prefix))
+
+
+def _aim_of(prefix: str) -> Optional[str]:
     """the aim kind of a prefix: the deepest whole segment (or two joined by _: cmd_pos) that is an aim word"""
     segs = [re.sub(r"\[[^\]]*\]$", "", x).lower() for x in re.split(r"[./]", prefix) if x]
     for seg in reversed(segs):
@@ -86,6 +92,8 @@ ATT_GROUPS = set(NAMES["att_groups"])
 ORIGIN_WORDS: List[str] = NAMES["origin_words"]
 ORIGIN_GROUPS = set(NAMES["origin_groups"])
 RANK = {"truth": 0, "navigation": 1, "receiver": 2, "other": 3}
+
+NOT_POSITION = set(NAMES["not_position"]) | VEL_SUB | ATT_SUB
 
 _INST = re.compile(r"\[[^\]]*\]$")
 
@@ -146,8 +154,25 @@ def _join(ps: Sequence[str], extra: Sequence[str]) -> str:
 
 
 def parse_name(name: str) -> Dict:
+    """What a name says (`_parse`) - and where it says nothing as it is written, what its plain words say (svcore/plain_names.py:
+    truthLat, a German or a Hebrew name); the object's name stays as it is written."""
+    got = _parse(name)
+    if "hit" in got or "bare" in got:
+        return got
+    p = plain(name)
+    if p == name:
+        return got
+    more = _parse(p)
+    for k in ("hit", "bare"):
+        if k in more:
+            return {**more, k: {**more[k], "prefix": as_written(name, more[k]["prefix"])}}
+    return got
+
+
+def _parse(name: str) -> Dict:
     """{"hit": {...}} (the role, its word, the object prefix, the sub-group, the unit, the frame / axis),
-    {"miss": {...}} (a near miss: why it almost was a role), or {} (no role)."""
+    {"miss": {...}} (a near miss: why it almost was a role), or {} (no role). `bare` beside them (INS-L3): what it is
+    when the recording is known to be in local metres (truth_x, nav.x, truth.pos.x)."""
     br = _BRACKET_UNIT.search(name)
     if br and re.fullmatch(r"\d*", br.group(1).strip()):
         br = None                                           # "q[0]" is an index, not a unit
@@ -191,6 +216,8 @@ def parse_name(name: str) -> Dict:
         if not before and last and not top and (last in POS_SUB if is_pos else last in ATT_SUB):
             sub = parents[-1]
             parents = parents[:-1]
+        elif parents and len(before) == 1 and not top and before[0].lower() in (POS_SUB if is_pos else ATT_SUB):      # nav.att_yaw as nav.att.yaw
+            sub, before = before[0], []
         return {"hit": {"role": role, "word": word, "prefix": _join(parents, before), "sub": sub, "unit": unit}}
     # N10: lat / lon / alt followed by an aim word (lat_cmd, lon_wp, alt_target): a point of its own, "<prefix>.<word>"
     if len(low) >= 2:
@@ -210,10 +237,28 @@ def parse_name(name: str) -> Dict:
                 return {"hit": {"role": r, "word": "_".join(toks[-k:]), "prefix": _join(parents, toks[:-k]), "unit": unit}}
     if lw in XYZ or lw in AXIS_WORDS or lw in AXIS_LETTERS or lw in FRAME_WORDS or GLUED.match(lw) or POS_GLUED.match(lw):
         pos = _metric_position(toks, parents, unit)
+        bare = _bare_position(toks, parents, unit) if lw in XYZ and (pos is None or "miss" in pos) else None
         if pos is not None:
-            return pos
+            return {**pos, "bare": bare} if bare else pos
+        if bare:
+            return {"bare": bare}
     miss = _near_miss(toks, low, parents)
     return {"miss": miss} if miss else {}
+
+
+def _bare_position(toks: List[str], parents: List[str], unit) -> Optional[Dict]:
+    """INS-L3: x / y / z right after a word that says whose place it is - a class word (truth_x, nav.x), a point aimed at
+    (target_x) - or after a position word (truth.pos.x), and nothing in the name that says another quantity."""
+    ps, pre, sub = list(parents), toks[:-1], None
+    if not pre and ps and ps[-1].lower() in POS_SUB:
+        sub, ps = ps[-1], ps[:-1]
+    words = [_INST.sub("", w) for w in "_".join(ps + pre).lower().replace("six_dof", "sixdof").split("_")]
+    if any(w in NOT_POSITION for w in words):
+        return None
+    last = re.sub(r"\d+$", "", words[-1]) if words else ""
+    if not sub and not (last in CLASS_OF or words and words[-1] in CLASS_OF or AIM_OF.get(last, "command") != "command"):
+        return None
+    return {"role": XYZ[toks[-1].lower()], "word": toks[-1], "prefix": _join(ps, pre), "sub": sub, "unit": unit}
 
 
 def _metric_position(toks: List[str], parents: List[str], unit) -> Optional[Dict]:
@@ -236,6 +281,8 @@ def _metric_position(toks: List[str], parents: List[str], unit) -> Optional[Dict
         fw, aw, word, pre = last, prev, tk[-2], tk[:-2]
     elif len(lo) >= 2 and last in XYZ and prev in FRAMELESS:                 # MT3: posx / pos_x - no frame word
         return {"hit": {"role": XYZ[last], "word": tk[-1], "prefix": _join(ps, tk[:-2]), "unit": unit, "frame": "ned", "guess": True}}
+    elif len(lo) >= 2 and (last in AXIS_WORDS or last in AXIS_LETTERS) and prev in POS_SUB:                # GEN: true_pos_n, est_pos_up - a flat pos.n
+        return {"hit": {"role": "px", "word": tk[-1], "prefix": _join(ps, tk[:-2]), "sub": tk[-2], "unit": unit, "axis": AXIS_WORDS.get(last) or AXIS_LETTERS[last]}}
     elif len(lo) == 1 and (is_axis(last) or last in AXIS_LETTERS):
         aw, word = last, tk[0]
         seg1 = ps[-1].lower() if ps else ""
@@ -300,10 +347,16 @@ def _near_miss(toks: List[str], low: List[str], parents: List[str]) -> Optional[
 
 
 def classify(prefix: str) -> Dict:
-    """The class of a prefix: the known group, else the deepest whole segment that is a class word."""
+    """The class of a prefix: the known group, else the deepest whole segment that is a class word - as written, else in plain
+    words."""
+    got = _classify(prefix)
+    return _classify(plain(prefix)) if got["cls"] == "other" else got
+
+
+def _classify(prefix: str) -> Dict:
     if base_of(prefix) in KNOWN_GROUPS:
         return {"cls": KNOWN_GROUPS[base_of(prefix)]["cls"], "known": base_of(prefix)}
-    segs = [_INST.sub("", s).lower() for s in re.split(r"[./_]", prefix) if s]
+    segs = [_INST.sub("", s).lower() for s in re.split(r"[./_]", prefix.lower().replace("six_dof", "sixdof")) if s]
     for s in reversed(segs):
         m = re.fullmatch(r"([a-z]+?)(\d+)?", s)
         c = CLASS_OF.get(s) or (m and CLASS_OF.get(m.group(1)))     # AU2: "6dof" is a word as it is
@@ -315,7 +368,8 @@ def classify(prefix: str) -> Dict:
 # ---- the objects of a file -----------------------------------------------------------------------
 
 def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str = "") -> Dict:
-    """The candidates of one file from its (id, name) signals: {"candidates", "incomplete", "nearMisses"}."""
+    """The candidates of one file from its (id, name) signals: {"candidates", "incomplete", "nearMisses", "bare"} - `bare`:
+    the plain x / y / z that are a position only in a recording known to be in local metres (with_site)."""
     groups: Dict[str, Dict] = {}
     order: List[str] = []
 
@@ -332,8 +386,14 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
     def better(a, b):
         return a is None or score(b) < score(a) or (score(b) == score(a) and len(b["name"]) < len(a["name"]))
     misses: List[Dict] = []
+    whole = one_source([n for _i, n in signals])         # phys, phys_1, phys_2: one source in several frames
     for sid, name in signals:
-        res = parse_name(name)
+        res = parse_name(whole.get(name, name))
+        if "bare" in res:
+            b = res["bare"]
+            get(b["prefix"]).setdefault("bare", {}).setdefault(b["role"], {
+                "role": b["role"], "id": sid, "name": name, "rule": "subgroup" if b["sub"] else "prefix", "word": b["word"], "exact": False,
+                **({"via": b["sub"]} if b["sub"] else {}), **({"unit": b["unit"]} if b["unit"] else {})})
         if "miss" in res:
             m = res["miss"]
             misses.append({"id": sid, "name": name, "role": m["role"], "why": m["why"], "detail": m["detail"], "prefix": m["prefix"]})
@@ -410,12 +470,16 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
         return make(best[0], "sibling") if best else None
 
     candidates: List[Dict] = []
+    bare_: List[Dict] = []
     incomplete: List[Dict] = []
     for prefix in order:
         g = groups[prefix]
         if is_origin_group(prefix):
             continue
-        if not has_pos(g):
+        bare = not has_pos(g) and full(g.get("bare"))
+        if bare:                                        # INS-L3: east, north, up until its values or the site file say otherwise
+            g = {**g, "frames": {}, "guess": g["bare"], "picks": {r: v for r, v in g["picks"].items() if r not in POS_ROLES}}
+        elif not has_pos(g):
             has = [r for r in g["picks"] if r in ("lat", "lon")]
             if has:
                 incomplete.append({"runId": run_id, "prefix": prefix, "has": has, "missing": [r for r in ("lat", "lon") if r not in g["picks"]]})
@@ -433,7 +497,7 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
                 pos = named
                 picks.update(g["frames"][pos])
             else:                                       # MT3: posx / posy / posz, taken as NED
-                pos, frame_guess = "ned", True
+                pos, frame_guess = "enu" if bare else "ned", True
                 picks.update(g["guess"])
         for r in ATT_ROLES + QUAT:
             if g["picks"].get(r):
@@ -486,7 +550,7 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
         if kn and kn.get("lane"):
             m = re.search(r"\[(\d+)\]$", prefix)
             cand["lane"] = {"ekf": kn["lane"], "n": int(m.group(1)) if m else 0}
-        candidates.append(cand)
+        (bare_ if bare else candidates).append(cand)
     by_prefix = {c["prefix"]: c for c in candidates}
     loose: List[Dict] = []
     for m in misses:
@@ -498,9 +562,11 @@ def detect(signals: Sequence[Tuple[str, str]], run_id: str = "", run_name: str =
                 hit["nearMisses"].append(nm)
         elif len(loose) < 20:
             loose.append(nm)
-    at = {id(c): i for i, c in enumerate(candidates)}
-    candidates.sort(key=lambda c: (-int(c["full"]), RANK[c["cls"]], KNOWN_GROUPS.get(base_of(c["prefix"]), {}).get("order", 50), at[id(c)]))
-    return {"candidates": candidates, "incomplete": incomplete, "nearMisses": loose}
+    return {"candidates": _best_first(candidates), "incomplete": incomplete, "nearMisses": loose, "bare": _best_first(bare_)}
+
+
+def _best_first(cands: List[Dict]) -> List[Dict]:
+    return sorted(cands, key=lambda c: (-int(c["full"]), RANK[c["cls"]], KNOWN_GROUPS.get(base_of(c["prefix"]), {}).get("order", 50)))
 
 
 # N1 (owner, 2026-12-08: "posx may also be ECEF"): a position whose names give no frame is decided by its values -
@@ -524,24 +590,97 @@ def guess_frame(x: np.ndarray, y: np.ndarray, z: np.ndarray) -> Optional[str]:
     return "enu" if float(np.median(zz)) > 0 else "ned"
 
 
+def local_frame(xyz: Sequence[np.ndarray], site: Optional[Dict] = None) -> Tuple[Optional[str], str]:
+    """INS-L3: (the frame of an x / y / z whose names give none, what said so - "values" or "site"). With no site file: its
+    values (guess_frame). With one that gives the origin (site.origin_beside): its "frame"; not written, east / north / up as
+    its own metres are - unless the site stands above its origin and the path is under it nearly all the time: z is down."""
+    f = guess_frame(*xyz)
+    if f in (None, "ecef") or not site:
+        return f, "values"
+    if site.get("frame"):
+        return site["frame"], "site"
+    z = np.asarray(xyz[2], dtype=np.float64)
+    z = z[np.isfinite(z)]
+    return ("ned", "values") if site.get("above") and len(z) and float(np.mean(z < 0)) >= 0.9 else ("enu", "site")
+
+
 def resolve_frames(candidates: List[Dict], sig) -> List[Dict]:
     """N1: each candidate whose frame was guessed from its names (frameGuess) gets the frame its values say -
-    `sig(id) -> (t, y)`; an ECEF one needs no origin. Others unchanged. Returns new dicts."""
+    `sig(id) -> (t, y)`; an ECEF one needs no origin; one placed by a site file (with_site): local_frame. Others
+    unchanged. Returns new dicts."""
     out = []
     for c in candidates:
         if c.get("frameGuess"):
+            o = c.get("origin") or {}
             try:
-                f = guess_frame(*(sig(c["picks"][r]["id"])[1] for r in VEC_ROLES))
+                f, by = local_frame([sig(c["picks"][r]["id"])[1] for r in VEC_ROLES], o if o.get("rule") == "site" else None)
             except Exception:                                   # a signal that cannot be read: the names' guess stays
-                f = None
-            if f and f != c["pos"]:
-                c = {**c, "pos": f, "frameBy": "values"}
+                f, by = None, ""
+            if f:
+                c = {**c, "pos": f, "frameBy": by}
                 if f == "ecef":
                     c.pop("origin", None)
-            elif f:
-                c = {**c, "frameBy": "values"}
         out.append(c)
     return out
+
+
+def with_site(d: Dict, site: Optional[Dict]) -> Dict:
+    """INS-L3: a detection in a recording whose site file says where its local metres start (site.origin_beside): a local
+    position with no origin of its own starts there, and the plain x / y / z of a named object (`bare`) are positions."""
+    if not site:
+        return d
+    put = {"at": site["at"], "via": site["via"], "rule": "site", "above": site["above"], **({"frame": site["frame"]} if site.get("frame") else {})}
+    known = [{**c, "origin": put} if c.get("pos") in ("ned", "enu") and not c.get("origin") else c for c in d["candidates"]]
+    bare = [c if c.get("origin") else {**c, "origin": put} for c in d.get("bare") or []]
+    used = {p["id"] for c in bare for p in c["picks"].values()}
+    return {**d, "candidates": _best_first(known + bare), "bare": [], "nearMisses": [m for m in d["nearMisses"] if m["id"] not in used]}
+
+
+def find_objects(signals: Sequence[Tuple[str, str]], run_id: str, run_name: str, sig, recording: Optional[str] = None) -> Dict:
+    """What every caller with the recording at hand asks: `detect`, placed by the site file beside `recording` (its path),
+    each unwritten frame decided by the values."""
+    from svcore.site import origin_beside
+    d = with_site(detect(signals, run_id, run_name), origin_beside(recording))
+    return {**d, "candidates": resolve_frames(d["candidates"], sig)}
+
+
+ASSUMED = {"at": [0.0, 0.0, 0.0], "via": "", "rule": "assumed", "above": False}
+
+
+def for_distances(c: Dict) -> Dict:
+    """A position in local metres that nothing places on the Earth, put at latitude 0, longitude 0: every distance between two
+    such positions is right wherever they start (GEN 7) - for working out, never for a map."""
+    return {**c, "origin": ASSUMED} if c.get("pos") in ("ned", "enu") and not c.get("origin") and not c.get("badUnit") else c
+
+
+def as_lla(c: Dict, sig, origin: Optional[Sequence[float]] = None):
+    """INS-L2: a position in local metres on the Earth - (the candidate with a latitude / longitude / altitude, a reader that
+    knows them), by the app's own frame conversion (svcore/analysis.py "frame"). Its origin: its own signals', else
+    `origin` ([lat, lon, alt] - a site file's); none: None. One already in latitude / longitude comes back as it is.
+    `local`: the ids of the signals it was made from."""
+    from svcore.analysis import OpError, _frame_position
+    if c.get("pos") == "lla":
+        return c, sig
+    own = (c.get("origin") or {}).get("ids") if c.get("pos") != "ecef" else None
+    origin = (c.get("origin") or {}).get("at") or origin
+    if c.get("badUnit") or c.get("pos") not in ("ned", "enu", "ecef") or (c["pos"] != "ecef" and not own and not origin):
+        return None
+    ids = [c["picks"][r]["id"] for r in VEC_ROLES]
+    params = {"qty": "position", "src": c["pos"], "dst": "lla"}
+    try:
+        rows = [sig(i) for i in ids]
+        if own:
+            rows += [sig(i) for i in own]
+            params["ref"] = "signals"
+        elif c["pos"] != "ecef" and origin:
+            params.update({"ref": "manual", "ref_lat": float(origin[0]), "ref_lon": float(origin[1]), "ref_alt": float(origin[2]) if len(origin) > 2 else 0.0})
+        t = np.asarray(rows[0][0], dtype=np.float64)
+        v = _frame_position(rows, params, t, "linear")
+    except (KeyError, ValueError, OpError):
+        return None
+    made = {f"{ids[0]}|{role}": (t, v[k]) for k, role in enumerate(("lat", "lon", "alt"))}
+    picks = {**{k: p for k, p in c["picks"].items() if k not in VEC_ROLES}, **{role: {"id": f"{ids[0]}|{role}"} for role in ("lat", "lon", "alt")}}
+    return {**c, "pos": "lla", "picks": picks, "local": ids}, lambda i: made[i] if i in made else sig(i)
 
 
 def held_point(c: Dict, sig) -> bool:

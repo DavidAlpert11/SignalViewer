@@ -6,6 +6,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _holding  # noqa: E402
 from test_sweeps_data_columns import _add_table  # noqa: E402
@@ -63,7 +64,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _step(pg, "results")
     card = pg.locator("[data-testid=sw-missed]")
     card.wait_for()
-    assert "60 of 90 combinations meet the limit where they were measured" in "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2068\u2069")
+    assert "60 of 90 combinations meet the limit where they were measured" in plain(pg.locator(".fr-say").inner_text())
     pg.locator(".fr-back").first.click()                                         # (the helper opens the list)
     pg.wait_for_selector("[data-testid=sw-small] tbody tr")
     for name, n in want.items():
@@ -99,7 +100,6 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     html = _sweep_report(pg, "only_b.html")
     assert "merged (" not in html and "Not counted: design_A, design_C" in html and "Iterations" not in html
     # J3: the report's own title follows what is counted ("design_A + design_B + design_C" was written before)
-    plain = lambda x: "".join(c for c in x if c not in "\u2066\u2067\u2068\u2069")
     title = "() => document.querySelector('.rd-text').value.split('\\n').find((l) => l.startsWith('# '))"
     assert "<title>design_B</title>" in plain(html) and pg.evaluate(title) == "# design_B"
     _to_sweeps(pg)

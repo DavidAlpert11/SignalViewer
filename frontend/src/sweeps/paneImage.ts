@@ -21,6 +21,7 @@ function mainDrawing(el: HTMLElement): HTMLCanvasElement | SVGSVGElement | null 
   const g = [...el.querySelectorAll("svg")].filter((x) => x.getBoundingClientRect().width > 60).sort((a, b) => area(b) - area(a))[0];
   return c && (!g || area(c) >= area(g)) ? c : g ?? null;
 }
+import { drawn } from "../i18n/drawn";
 const pageBg = () => getComputedStyle(document.body).backgroundColor || "#fff";
 
 /** A chart as a PNG - `scale` times its pixels on screen (2: for a report). A drawn chart (SVG) is
@@ -56,5 +57,5 @@ export async function paneHtml(el: HTMLElement, title: string): Promise<string |
   const esc = (x: string) => x.replace(/&/g, "&amp;").replace(/</g, "&lt;");
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title>
 <style>body{margin:24px;font-family:system-ui,sans-serif;background:${pageBg()};color:${getComputedStyle(document.body).color}}main{max-width:1100px;margin:auto}</style></head>
-<body><main><h1 style="font-size:1.2rem">${esc(title)}</h1>${body}<p style="opacity:.6;font-size:.8rem">${esc(new Date().toLocaleString())} · Signal Viewer</p></main></body></html>`;
+<body><main><h1 style="font-size:1.2rem">${esc(drawn(title))}</h1>${body}<p style="opacity:.6;font-size:.8rem">${esc(new Date().toLocaleString())} · Signal Viewer</p></main></body></html>`;
 }
