@@ -4,6 +4,7 @@ W8: the command palette with nothing typed - recent commands first, group header
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import S, env, open_files, pg, save_as, sig  # noqa: E402,F401
 
 
@@ -63,6 +64,7 @@ def test_the_setting_turns_it_off(pg):
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     pg.click(".topbar [aria-label='Settings']")
+    settings_section(pg, "work")
     pg.locator(".dialog.settings button[role=radio]", has_text="Don't ask").click()
     pg.keyboard.press("Escape")
     pg.wait_for_function("window.__sv.state().askBeforeClose === false")

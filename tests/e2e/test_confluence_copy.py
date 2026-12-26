@@ -12,6 +12,7 @@ import re
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import menu_item, env, open_files, pg, save_as, sig  # noqa: E402,F401
 
 CONF = "http://confluence.test"
@@ -123,6 +124,7 @@ def test_copy_for_confluence_with_the_signal_viewer_user_macro(pg):
     saved = open(os.path.join(pg.env["out"], "plot.html"), encoding="utf-8").read()
     # the template, as the Settings button saves it
     pg.evaluate("window.__sv.setState({ settingsOpen: true })")
+    settings_section(pg, "confluence")
     pg.locator(".set-confluence .seg button", has_text="Signal Viewer macro").wait_for()
     assert (pg.locator(".set-confluence .seg button.on").text_content() or "").strip() == "Signal Viewer macro"     # off screen: innerText is empty
     pg.locator(".set-confluence-save").click()
@@ -157,6 +159,7 @@ def test_send_to_confluence_from_the_app(pg):
         menu_item(pg, "Send to Confluence")
         pg.locator(".toast", has_text="not set up yet").wait_for(timeout=15000)
         pg.locator(".toast button", has_text="Open Settings").click()
+        settings_section(pg, "confluence")
         pg.locator(".set-cf-url").fill(conf.url + "/display/ENG/Bench+run+7")     # a page's link: its server is kept
         pg.locator(".set-cf-token").fill(TOKEN)
         pg.locator(".set-cf-test").click()

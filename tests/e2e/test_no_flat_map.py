@@ -12,6 +12,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from conftest import PLAIN  # noqa: E402
 from test_compat_157 import LOG_TOASTS, _open  # noqa: E402
 from test_features import S, env, menu_item, open_files, pg  # noqa: E402,F401
@@ -72,6 +73,7 @@ def test_a_session_of_1_62_with_flat_maps_opens_in_3d_from_above(gl):
         assert [x["sig"].split("/")[1] for x in b["signals"]] == [x["sig"].split("/")[1] for x in a["signals"]] and len(b.get("objects") or []) == len(a.get("objects") or [])
     # Settings no longer ask how to draw it
     gl.keyboard.press("Control+,")
+    settings_section(gl, "map")
     gl.wait_for_selector(".set-map")
     assert "flat" not in gl.locator(".set-map").inner_text().lower()
     gl.keyboard.press("Escape")

@@ -33,6 +33,14 @@ def said(text: str):
     return re.compile("[\u2066-\u2069]*".join(r"\s+" if c == " " else re.escape(c) for c in text))
 
 
+def settings_section(pg, sec: str) -> None:
+    """Settings open on one of its sections (data-sec: look, time, keys, work, sweeps, auto, reports, confluence, net, updates, map, files), the
+    groups of limits in it open: since 2026-12-26 one section is shown at a time."""
+    pg.evaluate("s => window.__sv.setState({ settingsOpen: true, settingsSection: s })", sec)
+    pg.locator(f".dialog.settings [data-sec='{sec}']").wait_for()
+    pg.evaluate("document.querySelectorAll('.settings-body details.set-sub').forEach((d) => { d.open = true; })")
+
+
 def empty_start(home) -> None:
     """WA-5: a file opens drawn since 2026-12-24; the tests build their own plots, so theirs opens on the empty one
     (test_open_drawn.py is about the drawn start). Call it on a test's home before its page loads."""

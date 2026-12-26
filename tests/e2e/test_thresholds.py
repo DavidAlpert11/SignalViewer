@@ -10,6 +10,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import S, env, open_files, pg  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -41,6 +42,7 @@ def test_settings_thresholds_and_a_recording_file_from_the_checks_panel(pg):
     # every threshold is in Settings, in its part - a sensor's gap, a negative declination, the model's switch
     sec.locator("[data-testid=thr-settings]").click()
     dlg = pg.locator(".settings-body")
+    settings_section(pg, "auto")
     dlg.wait_for()
     for g in ("pairs", "nav", "sixdof", "sensors", "path", "act", "health", "any"):
         assert dlg.locator(f"[data-auto-group={g}]").count() == 1, g
@@ -61,7 +63,7 @@ def test_settings_thresholds_and_a_recording_file_from_the_checks_panel(pg):
     sec = _sec(pg, thrFile="mission_run.thresholds.json", thrDiff="0")
     assert os.path.isfile(thr) and "The same as your Settings" in sec.inner_text()
     # the Settings back to their defaults: the file still judges this recording, and the panel says where they differ
-    pg.evaluate("window.__sv.setState({ settingsOpen: true })")
+    settings_section(pg, "auto")
     pg.locator(".set-auto-reset").click()
     pg.keyboard.press("Escape")
     sec = _sec(pg, thrFile="mission_run.thresholds.json", thrDiff="3")
@@ -94,6 +96,7 @@ def test_a_kind_of_vehicle_sets_its_thresholds_and_goes_with_the_recording(pg):
     sec = _sec(pg, thrFile="")
     sec.locator("[data-testid=thr-settings]").click()
     dlg = pg.locator(".settings-body")
+    settings_section(pg, "auto")
     dlg.locator(".set-auto-vehicle select").select_option("multirotor")
     assert S(pg, "[s.autoEvents.vehicle, s.autoEvents.rollMax, s.autoEvents.rateMax, s.autoEvents.modelSigns]") == \
         ["multirotor", 45, 360, False]
@@ -109,7 +112,7 @@ def test_a_kind_of_vehicle_sets_its_thresholds_and_goes_with_the_recording(pg):
                     f"body: JSON.stringify({{runId: '{rid}', lang: 'en'}})}}).then(r => r.json())")
     assert any("Judged as a multirotor" in w for w in r["thresholdsWords"])
     # Settings back to generic, then the file's thresholds taken: the kind comes with them
-    pg.evaluate("window.__sv.setState({ settingsOpen: true })")
+    settings_section(pg, "auto")
     pg.locator(".set-auto-reset").click()
     pg.keyboard.press("Escape")
     assert S(pg, "s.autoEvents.vehicle") == "generic"

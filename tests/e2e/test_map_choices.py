@@ -12,6 +12,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from conftest import plain  # noqa: E402
 from test_features import MAP_LABELS, S, env, goto_folder, map_drawn, menu_item, open_files, pg, save_as, save_as_template, sig  # noqa: E402,F401
 from test_open_drawn import EX, _drawn  # noqa: E402
@@ -177,6 +178,7 @@ def test_one_short_line_over_the_map_more_on_a_press_off_and_back(pg):
     pg.evaluate("window.__sv.setState({ runLineAs: 'none', ws: (() => { const ws = structuredClone(window.__sv.state().ws); ws.tabs.forEach((t) => delete t.runLine); return ws; })() })")
     pg.wait_for_selector(".run-answer", state="detached")
     pg.keyboard.press("Control+,")
+    settings_section(pg, "work")
     pg.locator(".set-run-line button", has_text="In full").click()
     pg.keyboard.press("Escape")
     pg.locator(".run-answer .ra-head", has_text="ends 12 m from the target").wait_for()

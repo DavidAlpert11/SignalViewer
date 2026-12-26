@@ -12,6 +12,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import env, goto_folder, map_drawn, MAP_LABELS, menu_item, open_files, pg, S, save_as  # noqa: E402,F401
 
 
@@ -166,6 +167,7 @@ def test_settings_icon_of_a_new_object(pg):
     before = pg.evaluate("window.__sv.state().ws.tabs[0].plots.find((p) => (p.objects ?? []).length).objects.map((o) => [o.cls, o.kind])")
     assert all(k == "aircraft" for _c, k in before) and any(c == "navigation" for c, _k in before)
     pg.keyboard.press("Control+,")
+    settings_section(pg, "map")
     pg.wait_for_selector(".dialog.settings .set-map")
     assert pg.locator(".set-map .hint", has_text="new things only").count() == 1
     pg.select_option(".set-map .set-icon-navigation", "drone")

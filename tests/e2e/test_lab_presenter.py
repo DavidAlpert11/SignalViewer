@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import ROOT, S, _csv, _free_port, open_files, sig  # noqa: E402
 
 TAB = {"name": "T", "rows": 1, "cols": 1, "plots": [{"title": "P", "signals": [{"name": "Speed", "slot": "main"}]}]}
@@ -66,12 +67,14 @@ def test_lab_defaults_templates_and_the_presenter_view(pg):
     base = pg.evaluate("parseFloat(getComputedStyle(document.documentElement).fontSize)")
 
     pg.click(".topbar [aria-label='Settings']")
+    settings_section(pg, "files")
     row = pg.locator(".dialog.settings .set-lab")
     row.wait_for()
     row.scroll_into_view_if_needed()
     assert row.is_visible()
     txt = row.text_content() or ""
     assert pg.env["lab"] in txt and "1 templates · 1 settings" in txt, txt
+    settings_section(pg, "look")
     pg.locator(".dialog.settings .set-presenter button[role=radio]", has_text="On").click()
     pg.keyboard.press("Escape")
     pg.wait_for_function("document.documentElement.classList.contains('presenter')")

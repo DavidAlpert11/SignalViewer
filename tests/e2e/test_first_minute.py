@@ -3,6 +3,7 @@ next step, W5 Click places the cursor (both states), W6 the status bar's sentenc
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
 
 
@@ -56,6 +57,7 @@ def test_click_places_the_cursor_only_when_the_setting_is_on(pg):
     pg.evaluate("n => new Promise((r) => { const f = (k) => (k ? requestAnimationFrame(() => f(k - 1)) : r(true)); f(n); })", 3)
     assert S(pg, "s.cursor.on") is False                                            # default off: nothing changes
     pg.click(".topbar [aria-label='Settings']")
+    settings_section(pg, "time")
     pg.locator(".dialog.settings .set-row", has_text="Click places the cursor").locator("button[role=radio]", has_text="On").click()
     pg.keyboard.press("Escape")
     pg.wait_for_function("window.__sv.state().clickPlacesCursor === true")

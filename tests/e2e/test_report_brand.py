@@ -6,6 +6,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import S, env, open_files, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
@@ -20,6 +21,7 @@ def test_settings_sign_the_reports_and_the_preview_shows_it(pg):
     logo = os.path.join(pg.env["data"], "acme.png")
     _logo(logo)
     pg.click(".topbar [aria-label='Settings']")
+    settings_section(pg, "reports")
     pg.wait_for_selector(".dialog.settings .set-brand")
     assert not pg.locator(".set-brand-detail").is_visible()             # off by default
     pg.locator(".set-brand button", has_text="On").click()

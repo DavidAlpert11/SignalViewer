@@ -8,6 +8,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import S, env, goto_folder, menu_item, open_files, pg, save_as, sig  # noqa: E402,F401
 from test_join_visible import _csv  # noqa: E402
 
@@ -78,6 +79,7 @@ def test_a_file_opened_later_gets_the_plots_signals_in_one_click(pg):
     # Always: a setting (Settings dialog), off by default
     assert S(pg, "s.addNewFiles") is False
     pg.evaluate("() => window.__sv.setState({ settingsOpen: true })")
+    settings_section(pg, "work")
     pg.locator(".set-add-new button", has_text="Always").click()
     assert S(pg, "s.addNewFiles") is True
 

@@ -8,6 +8,7 @@ import urllib.request
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
 
 
@@ -38,7 +39,9 @@ def test_settings_kept_and_one_time_format(pg):
     assert abs(float(clock.split("/")[0]) - t1) < 0.006, (clock, t1)   # seconds, as the cursor (run_a: 30 s)
 
     pg.click(".topbar [aria-label='Settings']")
+    settings_section(pg, "time")
     pg.locator(".dialog.settings button[role=radio]", has_text="Clock from the start").click()
+    settings_section(pg, "look")
     pg.locator(".dialog.settings button[role=radio]", has_text="Dark").click()
     pg.locator(".dialog.settings button[role=radio]", has_text="112%").click()
     pg.keyboard.press("Escape")

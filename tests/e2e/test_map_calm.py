@@ -84,12 +84,14 @@ def test_modes_are_dots_on_the_track_their_names_on_hover(pg):
     pg.wait_for_function(f"{LABELS}.includes('CLIMB')", timeout=20000)
 
 
-def test_from_far_the_whole_body_has_the_objects_colour_near_only_its_accents(pg):
+def test_a_vehicle_on_the_map_is_seen_as_it_is_from_every_distance(pg):
+    """The owner, 2026-12-26: from most distances the whole body was one colour. It is drawn 109 px at least, so it keeps its own colours; the object's is
+    on its accents and its edge."""
     run_on_the_map(pg)
     pg.wait_for_function("document.querySelectorAll('.job').length === 0 && window.__sv.state().busy === 0", timeout=60000)
     pg.wait_for_timeout(1500)
     me = S(pg, f"{PLOT}.objects[0].id")
-    pg.wait_for_function(f"({TINT})('{me}') === 1", timeout=20000)
+    pg.wait_for_function(f"({TINT})('{me}') < 0.35", timeout=20000)
     seen = []
     pg.evaluate("""(id) => { const { widget: w, Cesium: C } = window.__svGlobe; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
       if (p instanceof C.Model && p.id === id) window.__m = p; } }""", me)
@@ -97,7 +99,7 @@ def test_from_far_the_whole_body_has_the_objects_colour_near_only_its_accents(pg
         pg.evaluate("(d) => { const { widget: w, Cesium: C } = window.__svGlobe; w.camera.lookAt(window.__m.boundingSphere.center, new C.HeadingPitchRange(0, -0.4, d)); w.scene.requestRender(); }", 260 * 0.8 ** k)
         pg.wait_for_timeout(250)
         seen.append(pg.evaluate(TINT, me))
-    assert seen == sorted(seen, reverse=True) and seen[0] > 0.9 and seen[-1] < 0.1 and max(a - b for a, b in zip(seen, seen[1:])) < 0.45, seen
+    assert seen == sorted(seen, reverse=True) and seen[0] < 0.35 and seen[-1] == 0, seen
 
 
 def test_a_ring_is_what_is_chosen_the_reference_has_a_flag(pg):

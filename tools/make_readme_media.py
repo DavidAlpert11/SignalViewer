@@ -1741,7 +1741,7 @@ def img_73_updates(b, app):
         pg.wait_for_selector(f".dialog.settings .upg-check-result:has-text('{new}')", timeout=15000)
         # the section at the top, the folder's end in sight
         pg.evaluate("""() => {
-            document.querySelector(".dialog.settings [data-sec='updates']").scrollIntoView({ block: 'start' });
+            window.__sv.setState({ settingsSection: "updates" });
             document.querySelectorAll('.dialog.settings input[type=text], .dialog.settings input:not([type])').forEach(
                 (e) => { if (e.value.includes('updates')) e.scrollLeft = e.scrollWidth; });
         }""")
@@ -2030,6 +2030,52 @@ def img_85_made_signal_steps(b, app):
     pg.evaluate("document.querySelector('.fx-section').scrollIntoView({ block: 'end' })")
     pg.wait_for_timeout(1000)
     shot(pg, "85_made_signal_steps"); ctx.close()
+
+
+def _look_at(pg, back, aside, up):
+    """The camera on the object it follows, from so many metres behind it, to its right and above (its frame: east, north, up)."""
+    pg.evaluate("""([e, n, u]) => { const { widget: w, Cesium: C } = window.__svGlobe, c = w.camera, V = C.Cartesian3;
+      c.position = new V(e, n, u); V.negate(V.normalize(c.position, new V()), c.direction);
+      V.normalize(V.cross(c.direction, V.UNIT_Z, c.right), c.right); V.cross(c.right, c.direction, c.up); w.scene.requestRender(); }""", [aside, back, up])
+    pg.wait_for_timeout(1500)
+    map_there(pg)
+
+
+def img_86_vehicle_near(b, app):
+    """The owner, 2026-12-26: the vehicles as they are - the quadrotor of the ArduPilot example looked at from two metres, its rotors, its camera
+    and its colour, over the satellite photos. Needs the internet."""
+    ctx, pg = _satellite(b, app, 1)
+    pg.evaluate("""() => window.__sv.state().commit((ws) => { const tab = ws.tabs.find((t) => t.id === ws.activeTab), map = tab.plots[0];
+      tab.plots = [map]; tab.rows = 1; tab.cols = 1; tab.active = 0; map.followObject = map.objects[0].id; map.display = false; return ws; })""")
+    pg.wait_for_timeout(2500)
+    _look_at(pg, -1.35, 1.0, 0.75)
+    shot(pg, "86_vehicle_near"); ctx.close()
+
+
+def img_87_platforms(b, app):
+    """The kinds of a vehicle, each its own 3D model in the object's colour (the object's window on a map)."""
+    ctx, pg = _satellite(b, app, 1)
+    pg.evaluate("() => { const s = window.__sv.state(), p = s.ws.tabs.find((t) => t.id === s.ws.activeTab).plots[0]; window.__sv.setState({ objectDialog: { plotId: p.id, objectId: p.objects[0].id } }); }")
+    pg.wait_for_selector(".obj-dialog .obj-kind img"); pg.evaluate("document.activeElement.blur()")
+    shot(pg, "87_platforms"); ctx.close()
+
+
+def _settings(b, app, section, name):
+    ctx, pg = page(b, app)
+    open_api(pg, app, "run_012.csv")
+    pg.evaluate("s => window.__sv.setState({ settingsOpen: true, settingsSection: s, startCard: null })", section)
+    pg.locator(f".dialog.settings [data-sec='{section}']").wait_for(); pg.evaluate("document.activeElement.blur()")
+    shot(pg, name); ctx.close()
+
+
+def img_88_settings(b, app):
+    """Settings: the sections at the side, one at a time; the limits of the automatic checks in closed groups."""
+    _settings(b, app, "auto", "88_settings")
+
+
+def img_89_keys(b, app):
+    """KB-2: Settings ▸ Keyboard - the ready sets, each command and its key."""
+    _settings(b, app, "keys", "89_keys")
 
 
 SCENES = [(n, f) for n, f in sorted(globals().items()) if n.startswith("img_")]

@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg  # noqa: E402,F401
 from test_align_once import _run  # noqa: E402
@@ -107,6 +108,7 @@ def test_another_file_opens_as_a_quick_look_and_settings_bring_the_empty_plot_ba
     open_files(pg, "plain.csv", clear=False)
     pg.wait_for_function("window.__sv.state().ws.tabs.flatMap(t => t.plots).some(p => p.signals.length)", timeout=30000)
     pg.locator(".topbar button[aria-label='Settings'], .topbar button[title^='Settings']").first.click()
+    settings_section(pg, "work")
     pg.locator(".set-open-view button", has_text="Empty plot").click()
     pg.wait_for_timeout(1200)
     assert pg.evaluate("fetch('/api/settings').then(r => r.json()).then(r => r.settings['sv3.openView'])") == "empty"

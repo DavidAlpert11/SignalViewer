@@ -337,7 +337,7 @@ def test_on_the_object_down_to_sitting_on_it(g3move):
     pg.mouse.move(b["x"] + b["width"] * 0.8, b["y"] + b["height"] * 0.3)   # away from the middle: still towards it
     for _ in range(40):
         pg.mouse.wheel(0, -600)
-        if pg.evaluate(ON)["d"] < 4:
+        if not pg.evaluate(ON)["shown"]:                                         # (at its body, not at 4 m: 2026-12-26)
             break
     pg.wait_for_function(f"(() => {{ const c = {ON}; return c.d < 4 && !c.shown; }})()", timeout=20000)   # on it, its model hidden
     for _ in range(3):

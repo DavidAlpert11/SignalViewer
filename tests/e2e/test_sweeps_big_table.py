@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import env, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _groups, _idle, _open_table, _step, _tab  # noqa: E402
 
@@ -16,7 +17,7 @@ CAP_SEL = ".settings .set-sweep-lines [role=radio]"
 
 def _cap(pg, label, over=None):
     """Settings - Sweeps: most lines to draw (and above it: "Every run (density)" - the default - or "A sample")."""
-    pg.click(".topbar [aria-label='Settings']")
+    settings_section(pg, "sweeps")
     if over:
         pg.locator(".settings .set-sweep-over [role=radio]", has_text=over).click()
     pg.locator(CAP_SEL, has_text=label).click()

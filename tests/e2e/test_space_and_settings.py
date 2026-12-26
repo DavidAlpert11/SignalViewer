@@ -5,6 +5,7 @@ work on a Hebrew layout; Space presses a button the keyboard reached; no key act
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import settings_section  # noqa: E402
 from test_features import env, open_files, pg, sig  # noqa: E402,F401
 
 LINKED = "(() => { const s = window.__sv.state(); return s.ws.tabs.find((t) => t.id === s.ws.activeTab).linkX !== false; })()"
@@ -56,7 +57,7 @@ def test_space_fits_c_is_the_cursor_and_the_change_is_said_once(pg):
     pg.keyboard.press("c")
     pg.wait_for_function(f"window.__sv.state().cursor.on === {'false' if on else 'true'}")
     # Settings: Space is the cursor again, as before
-    pg.evaluate("window.__sv.setState({ settingsOpen: true })")
+    settings_section(pg, "keys")
     pg.locator(".key-list li[data-key=cursor] .key-now").click()                # (KB-2: a key like the others; it was Fit's: swapped)
     pg.keyboard.press("Space"); pg.locator(".key-swap").click()
     pg.locator(".key-list li[data-key=cursor] .kbd", has_text="Space").wait_for()
@@ -160,7 +161,7 @@ def test_the_time_axis_from_the_keyboard(pg):
 
 
 def test_camera_following_is_under_map(pg):
-    pg.evaluate("window.__sv.setState({ settingsOpen: true })")
+    settings_section(pg, "map")
     row = pg.locator(".set-map .set-row", has_text="Camera following an object")
     row.wait_for()
     assert row.count() == 1
