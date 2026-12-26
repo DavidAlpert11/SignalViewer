@@ -3,7 +3,7 @@ without needing a lot of map memory"): the ground drawn as a landscape, everywhe
 
 What is REAL in it (app/basemap.py, app/basemap_data): the heights, the shore, the lakes, the rivers, the main roads, where the
 towns and the glaciers are, and what covers the land (trees, grass, desert, ice - Natural Earth, every 5 km).
-What is MADE UP from rules: everything finer - the fields and their colours, the towns' blocks, the rock's bands, the dunes, the small
+What is MADE UP from rules: everything finer - the fields and their colours, the towns' quarters, streets and roofs, the rock's bands, the dunes, the small
 ridges between two known heights, the waves; no single tree, and from near no made-up thing at all (`apart` in land()). So its attribution says "drawn, not a photo", nothing in the app may measure
 from it, and a road or a town is never drawn where the data has none.
 
@@ -198,11 +198,8 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     hy, hx = np.gradient(H, px * k)
     flat = 1 - _step(np.hypot(hx, hy), 0.035, 0.1)       # (by the known heights: a made-up ridge is no reason for a field to end)
     built = zero
-    if town is not None and town.any():                  # its edge is ragged, and it has its gardens
+    if town is not None and town.any():                  # its edge is ragged
         built = _step(town + (mid - 0.5) * 0.75 + (fine - 0.5) * 0.2, 0.32, 0.6)
-        park = built * _step(rough(X, Y, 1100, 191, px, 4), 0.72, 0.8) * (1 - 0.8 * dry)      # (few and large: many small ones were a camouflage)
-        rgb = _mix(rgb, _mix(full((86, 104, 54)), (128, 122, 78), _step(dry, 0.2, 0.8)), park)
-        built = built * (1 - 0.85 * _step(park, 0.1, 0.6))
     # single things that nobody surveyed - a field with its edge, a block of roofs - are drawn while they are a texture (a pixel of 4 m)
     # and are gone where one could be taken for a real one (a pixel of 0.7 m: a view some 1 km wide)
     apart = 1 - fade(px * k, 5.0, 0.7)
@@ -234,20 +231,38 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     canopy = leaf * (0.8 + 0.4 * (fine if px < 40 else mid))[..., None]                  # (a wood is one mass: a tree drawn from above lies flat on the ground)
     rgb = rgb * (1 - 0.92 * wood[..., None]) + canopy * 0.92 * wood[..., None]
     lift = zero
-    if built.any():                                      # a town: one quiet tone, and at a middle distance the grain of its blocks
-        tone = _mix(full((146, 140, 129)), (124, 121, 106), _step(fine * 0.4 + mid * 0.6, 0.4, 0.75) * 0.5)
-        rgb = _mix(rgb, tone, built * 0.86)
-        g = fade(px, 34, 9) * apart
-        if g > 0:
-            U, V, N = regions(X, Y, 900.0, 161)
-            _b, street = parcels(U, V, N, 240.0, 170.0, 1, 171)
-            who, lot = parcels(U, V, N, 240.0, 170.0, 5, 171)      # (the same first cut: a block's lots are inside it)
-            roof = _step(lot, 3.0, 4.5 + 0.7 * px) * _step(street, 6.5, 8.0 + 0.6 * px) * (_hash((who * 1e6).astype(np.int32), N, 183) < 1.5 * built - 0.6) * g
-            if clear is not None:
-                roof = roof * (1 - clear)
-            rgb = _mix(rgb, tone * (0.85 + 0.32 * who)[..., None], roof)
-            rgb = _mix(rgb, (128, 125, 118), (1 - _step(street, 3.5, 5.5 + 0.6 * px)) * built * g * 0.55)
-            lift = roof * (1.5 + 3 * who)
+    if built.any():
+        # a town: quarters in three muted tones, blocks between their streets, the grain of roofs in a block - each seen from its own
+        # distance, all of it made up and gone from near (`apart`); a photo from high up is this too: no roof stands out, a pattern does
+        green = _step(trees + 0.3 * (1 - _step(dry, 0.05, 0.4)), 0.15, 0.5)[..., None]
+        tones = [_mix(full(c), (166, 150, 124), 0.55 * dry) for c in ((142, 137, 127), (129, 121, 111), (150, 141, 127))]
+        tones[1] = tones[1] * (1 - 0.4 * green) + np.array((112, 116, 92), dtype=np.float32) * 0.4 * green        # (gardens, where it rains)
+        tone = _mix(tones[0], (120, 117, 108), _step(fine * 0.4 + mid * 0.6, 0.45, 0.75) * 0.4)
+        lift = zero
+        last = 1 - fade(px * k, 2.4, 0.35)                # (the streets go last - and go: they are made up as well)
+        a, b, g = fade(px, 150, 45) * last, fade(px, 75, 28) * last, fade(px, 26, 9) * apart
+        if a > 0:
+            U, V, N = regions(X, Y, 2600.0, 161)         # (its streets run one way for some kilometres)
+            quarter, avenue = parcels(U, V, N, 1150.0, 820.0, 2, 171)
+            pick = (quarter * 3).astype(int)[..., None]
+            tone = tone * (1 - a) + a * np.where(pick == 0, tone, np.where(pick == 1, tones[1], tones[2]))
+            if b > 0:
+                block, street = parcels(U, V, N, 1150.0, 820.0, 6, 171)      # (the same first cuts: a quarter's blocks are inside it)
+                tone = tone * (1 + 0.16 * b * (block - 0.5))[..., None]
+                if g > 0:
+                    who, lot = parcels(U, V, N, 1150.0, 820.0, 10, 171)
+                    roof = _step(lot, 2.0, 3.5 + 0.7 * px) * _step(street, 7.0, 9.0 + 0.7 * px) * g
+                    if clear is not None:
+                        roof = roof * (1 - clear)
+                    tone = tone * (1 + 0.36 * roof * (who - 0.42))[..., None]
+                    lift = roof * built * (2 + 5 * who)
+                way = b * (1 - _step(street, 4.0, 5.5 + 0.55 * px))
+                tone = _mix(tone, (112, 109, 104), 0.5 * way)
+            tone = _mix(tone, (106, 104, 100), 0.55 * a * (1 - _step(avenue, 9.0, 12.0 + 0.6 * px)))
+        if last < 1:                                     # from near: asphalt, dust and green run into each other, nothing with an edge
+            patch = rough(X, Y, 110, 211, px, 5)
+            tone = _mix(_mix(tone, (124, 120, 112), (1 - last) * 0.5 * _step(patch, 0.48, 0.75)), tones[1] * 0.94, (1 - last) * 0.4 * _step(patch, 0.52, 0.2))
+        rgb = _mix(rgb, tone, built * 0.92)
     # bare rock where it is too steep to hold soil, and above the trees; its bands follow the height
     rock = np.clip(_step(slope + (fine - 0.5) * 0.22, 0.45, 0.85) + _step(ground - line, 0, 500) * (0.45 + 0.4 * mid), 0, 1) * (1 - built)
     stone = _mix(full((126, 118, 106)), (156, 124, 98), dry * (0.4 + 0.6 * red))
@@ -266,7 +281,7 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
     rgb = rgb * (0.92 + 0.16 * fine)[..., None]
     # the light, from the sun's side of the sky: the ground's own relief (stronger from afar), and what stands on it with its shadow
     far = 1 if z >= 11 else 2 ** ((11 - z) * 0.42)
-    relief = ground * far + lift * 0.2 + (fine - 0.5) * (1.6 - 1.1 * built) * fade(px, 40, 12)
+    relief = ground * far + lift * 0.45 + (fine - 0.5) * (1.6 - 1.1 * built) * fade(px, 40, 12)
     gy, gx = np.gradient(relief, px * k)
     if built.any():                                      # (streets are level: a town lies on the known slopes, not on made-up ridges)
         gx, gy = gx + (hx * far - gx) * 0.7 * built, gy + (hy * far - gy) * 0.7 * built

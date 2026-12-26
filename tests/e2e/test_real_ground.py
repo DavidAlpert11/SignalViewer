@@ -102,7 +102,7 @@ def test_the_drawn_ground_says_so_on_every_picture_of_it(flown, tmp_path):
     saved one, in Hebrew; not over the drawing."""
     pg = flown
     note = pg.locator(".ground-note")
-    assert note.inner_text() == "Illustrated ground: houses, fields and trees are not real"
+    assert note.inner_text() == "Illustrated ground: houses, streets, fields and trees are not real"
     pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].clean = true; return ws; })")
     assert note.is_visible()
     _pixels(pg)

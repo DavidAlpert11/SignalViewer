@@ -35,7 +35,8 @@ attribution. To refresh the data, run the tool again.
 **The landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Realistic*). What is real in it: the heights,
 the shore, lakes, rivers and main roads, where the towns and the glaciers are, and what covers the land. What is made up, by rules:
 everything finer - fields, the grain of a town, rock bands, dunes, small ridges between two known heights, waves. Single things nobody
-surveyed (a field with its edge, a block of roofs) fade out as one comes near - full where a pixel is 5 m of ground, gone at 0.7 m - so
+surveyed (a field with its edge, a block of roofs) fade out as one comes near - full where a pixel is 5 m of ground, gone at 0.7 m, a
+town's made-up streets last, at 0.35 m - so
 that from near there is only plain ground, its relief and the real roads. So it says *Drawn
 landscape, not a photo* on the map and under a report's picture, nothing measures from it, and a town or a road is never drawn where
 the data has none. The data it needs (17.4 MB, `make_basemap.py --land`):
@@ -51,7 +52,7 @@ to a metre there is always something as fine as a pixel (tiles of 512 pixels dow
 app draws on all cores but one, and keeps up to 300 MB of drawn tiles on the disk (the oldest go). It is shaded from the west, or from
 the east when the recording's own sun is there. Your own SRTM files (`~/.signalviewer/terrain`) give it real relief.
 
-On every picture of it stands *Illustrated ground: houses, fields and trees are not real* - also in a clean one, a saved one and a report.
+On every picture of it stands *Illustrated ground: houses, streets, fields and trees are not real* - also in a clean one, a saved one and a report.
 
 **What a height above the ground rests on** (`basemap.ground_and_step`: the height, and how far apart the source's heights are): a pack or the
 bundled Israel grid (139 m; its surroundings 557 m), your own `.hgt` files (30 - 90 m), Terrain Tiles kept before, else the world's (3.7 km).

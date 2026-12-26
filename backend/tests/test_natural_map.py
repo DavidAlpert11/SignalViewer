@@ -110,8 +110,8 @@ def test_from_near_nothing_made_up_can_be_taken_for_real(monkeypatch):
     from app import natural
     asked, own = [], natural.parcels
     monkeypatch.setattr(natural, "parcels", lambda *a: asked.append(1) or own(*a))
-    for at in ((31.80, 35.21), (32.6, 35.3), (47.4, 8.5)):
-        for z, some in ((14, True), (17, False), (19, False)):
+    for at, gone in (((31.80, 35.21), 18), ((32.6, 35.3), 17), ((47.4, 8.5), 18)):          # (a town's streets go last)
+        for z, some in ((14, True), (gone, False), (19, False)):
             asked.clear()
             _tile(z, *_at(*at, z), size=512)
             assert bool(asked) == some, (at, z)
@@ -128,3 +128,16 @@ def test_a_town_is_calm_and_as_bright_from_near_as_from_far():
 
 def test_the_sea_is_no_black_slab():
     assert _tile(12, *_at(20.0, -40.0, 12), size=512).mean() > 68
+
+
+def test_a_town_reads_as_a_town_from_far_wherever_it_is():
+    """A town in Israel, whose edge is ragged and whose streets are known, read as one; Zurich and Las Vegas, one outline each, were an empty
+    plain. Its quarters and streets are a pattern (things of 50 - 500 m), and no roof stands out of it."""
+    from scipy.ndimage import gaussian_filter
+    for at in ((31.80, 35.21), (47.4, 8.5), (36.1, -115.2), (48.86, 2.35)):
+        for z in (12, 13, 14):
+            a = _tile(z, *_at(*at, z), size=512).mean(axis=2)
+            m = 40075016.7 / 2 ** z / 512
+            pattern = gaussian_filter(a, max(0.8, 30 / m)) - gaussian_filter(a, 400 / m)
+            assert 3.0 < pattern.std() < 26, (at, z, pattern.std())
+            assert np.percentile(a, 99.5) < 200, (at, z)

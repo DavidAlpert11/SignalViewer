@@ -26,7 +26,7 @@ export const en = {
   g3Camera: "Camera",
   g3CamFree: "Free",
   mapReadoutGround: "ground", terrainCoarse: "coarse terrain, {d}", terrainOver: "above coarse terrain ({d}), approximate",
-  drawnGround: "Illustrated ground: houses, fields and trees are not real",
+  drawnGround: "Illustrated ground: houses, streets, fields and trees are not real",
   mapReadoutFrom: "from {name}",
   g3CamFreeHint: "Move the view yourself",
   g3CamObject: "On the object",

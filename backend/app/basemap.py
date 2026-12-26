@@ -284,7 +284,7 @@ _RIFT = (29.6, 35.15, 33.2, 35.85)                               # s, w, n, e
 # contrast, water a cool tint of the same, roads muted in their order (main ones warm). The tracks and objects,
 # drawn by the map on top, carry the colour. LOOK is in the tile cache's path: a new look draws new tiles.
 LOOK = "m5"
-LOOK_LAND = "s2"                                    # the landscape's own (app/natural.py)
+LOOK_LAND = "t2"                                    # the landscape's own (app/natural.py)
 _STOPS_LIGHT = [(-500, (214, 224, 210)), (0, (222, 230, 216)), (200, (230, 234, 220)), (500, (236, 233, 218)),
                 (900, (232, 224, 206)), (1400, (224, 212, 194)), (2000, (214, 204, 192)), (3000, (206, 202, 198)),
                 (4500, (236, 236, 236)), (6500, (250, 250, 250))]

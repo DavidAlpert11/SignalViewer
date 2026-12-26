@@ -199,12 +199,14 @@ export function turnParts(cz: C, model: import("cesium").Model, parts: { node: s
   }
 }
 
-/** A track's line with a light edge round it - on asphalt, a dark sea or a pale roof it is read the same. `dash`: [drawn, of] pixels (a
- *  navigation solution dashed, a receiver as points): the edge goes round each. Cesium has an outlined line and a dashed one, not both. */
+/** A track's line with a light edge round it - on asphalt, a dark sea or a pale roof it is read the same. `dash`: [drawn, of] pixels - a
+ *  receiver's points, a navigation solution dashed: these lie on one thin light line, with no edge round each (a chain of rings hid the
+ *  vehicle and read as data points). `over`: beside a solid track - no light line, the track under it is seen between the dashes. */
 export const HALO = 1.5;
 const TRACK = "SvTrack", tracked = new WeakSet<object>();
-export function trackMaterial(cz: C, color: import("cesium").Color, width: number, dash: [number, number] = [1, 0]): import("cesium").Material {
-  const uniforms = { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: HALO, dash: new cz.Cartesian2(dash[0], dash[1]) };
+export function trackMaterial(cz: C, color: import("cesium").Color, width: number, dash?: [number, number], over = false): import("cesium").Material {
+  const uniforms = { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: dash ? 0 : HALO, thin: over ? 0 : 0.9,
+    dash: new cz.Cartesian2(...(dash ?? [1, 0])) };
   // (one type by name: without one Cesium keeps a new type for every line there ever was)
   if (tracked.has(cz)) return cz.Material.fromType(TRACK, uniforms);
   tracked.add(cz);
@@ -214,15 +216,15 @@ in float v_polylineAngle;
 in float v_width;
 czm_material czm_getMaterial(czm_materialInput materialInput) {
   czm_material m = czm_getDefaultMaterial(materialInput);
-  float across = max(0.0, abs(materialInput.st.t - 0.5) * v_width / czm_pixelRatio - core), along = 0.0;
+  float from = abs(materialInput.st.t - 0.5) * v_width / czm_pixelRatio;      // pixels from the line's middle
+  bool drawn = true;
   if (dash.y > 0.0) {
-    float c = cos(v_polylineAngle), s = sin(v_polylineAngle), at = mod((c * gl_FragCoord.x - s * gl_FragCoord.y) / czm_pixelRatio, dash.y);
-    along = max(0.0, min(at - dash.x, dash.y - at));
-    if (along > 0.0 && dash.x > 6.0) discard;     // a dashed line lies on another one (a solution on the truth): between its dashes that one is seen
+    float c = cos(v_polylineAngle), s = sin(v_polylineAngle);
+    drawn = mod((c * gl_FragCoord.x - s * gl_FragCoord.y) / czm_pixelRatio, dash.y) <= dash.x;
   }
-  float off = length(vec2(across, along));
-  if (off > edge) discard;
-  vec4 q = off <= 0.01 ? color : vec4(mix(color.rgb, halo.rgb, clamp(off * 2.0, 0.0, 1.0)), halo.a * color.a);
+  bool body = drawn && from <= core;
+  if (!body && from > (dash.y > 0.0 ? thin : core + edge)) discard;
+  vec4 q = body ? color : vec4(mix(color.rgb, halo.rgb, dash.y > 0.0 ? 1.0 : clamp((from - core) * 2.0, 0.0, 1.0)), halo.a * color.a);
   m.diffuse = vec3(0.0);
   m.emission = czm_gammaCorrect(q.rgb);
   m.alpha = q.a;

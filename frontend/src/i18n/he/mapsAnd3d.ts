@@ -27,7 +27,7 @@ export const he: typeof en = {
   g3Camera: "מצלמה",
   g3CamFree: "חופשית",
   mapReadoutGround: "קרקע", terrainCoarse: "קרקע גסה, {d}", terrainOver: "מעל קרקע גסה ({d}), בקירוב",
-  drawnGround: "קרקע מאוירת: הבתים, השדות והעצים אינם אמיתיים",
+  drawnGround: "קרקע מאוירת: הבתים, הרחובות, השדות והעצים אינם אמיתיים",
   mapReadoutFrom: "מ-{name}",
   g3CamFreeHint: "להזיז את התצוגה בעצמכם",
   g3CamObject: "על האובייקט",

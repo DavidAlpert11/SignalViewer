@@ -759,7 +759,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       } else if (o.trail !== false && pos.length > 1) {
         // N5: a navigation solution dashed, a receiver as points (short dashes: one per fix at most zooms)
         const wd = o.track === "points" ? tw * 1.6 : tw;
-        const mat = () => trackMaterial(cz, col, wd, o.track === "dash" ? [10, 18] : o.track === "points" ? [4, 10] : undefined);
+        const solid = objects.some((x) => x !== o && !x.aim && !x.track && x.trail !== false && tracks[x.id]);
+        const mat = () => trackMaterial(cz, col, wd, o.track === "dash" ? [10, 18] : o.track === "points" ? [4, 10] : undefined, solid);
         d.fullMat = mat();
         d.full = S.lines.add({ positions: pos, width: wd + 2 * HALO, material: d.fullMat });
         d.part = S.parts.add({ positions: pos, width: wd + 2 * HALO, material: mat(), show: false });

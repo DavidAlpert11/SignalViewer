@@ -63,7 +63,7 @@ def test_a_track_that_leaves_the_fine_heights_is_as_coarse_as_its_worst_part():
 def test_the_drawn_ground_says_so_on_the_picture_itself():
     for lang in ("en", "he"):
         page = scene3d.build_html(_sd(HILLS, base="land"), lang=lang, fallback_png=b"x")
-        assert '"drawn":true' in page and {"en": "Illustrated ground: houses, fields and trees are not real", "he": json.dumps("קרקע מאוירת")[1:-1]}[lang] in page
+        assert '"drawn":true' in page and {"en": "Illustrated ground: houses, streets, fields and trees are not real", "he": json.dumps("קרקע מאוירת")[1:-1]}[lang] in page
     svg = scene3d.render(_sd(HILLS, base="land"), "svg").decode()
     assert '"drawn":false' in scene3d.build_html(_sd(HILLS), fallback_png=b"x")
     assert svg.count("<path") > 0 and len(svg) != len(scene3d.render(_sd(HILLS), "svg").decode())
