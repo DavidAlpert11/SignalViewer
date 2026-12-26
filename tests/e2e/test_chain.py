@@ -38,10 +38,10 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     q = S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').plots.find(p => p.title.includes('ctrl.q'))")
     assert [x["sig"].split("/", 1)[1] for x in q["signals"]] == ["ctrl.q", "ctrl.q_cmd"] and q["signals"][1].get("lineStyle") == "dash"
     assert S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').sharedStates[0]").endswith("/mode")
-    toast = pg.locator(".toast", has_text="The recording was checked")
-    toast.wait_for(timeout=150000)
-    assert "errors" not in toast.inner_text(), toast.inner_text()          # what was found is said over the tabs, from one list
-    toast.locator("button", has_text="The report with the final table").click()
+    # (the message stays 4 s: read and pressed in one go, or a busy machine finds it gone)
+    said = pg.wait_for_function("""() => { const x = [...document.querySelectorAll('.toast')].find(e => e.innerText.includes('The recording was checked'));
+        const b = x && [...x.querySelectorAll('button')].find(e => e.innerText.includes('The report with the final table')); if (!b) return null; const said = x.innerText; b.click(); return said; }""", timeout=150000).json_value()
+    assert "errors" not in said, said                                      # what was found is said over the tabs, from one list
     pg.wait_for_function("(window.__sv.state().ws.report?.doc?.text || '').includes('[[chain table]]')", timeout=20000)
     text = S(pg, "s.ws.report.doc.text")
     assert text.index("[[chain navigation]]") < text.index("[[chain mixer]]") < text.index("[[chain sixdof]]") < text.index("[[chain table]]")      # WA-13: the 6-DOF last
@@ -89,6 +89,8 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     shown = "s.ws.tabs.flatMap(t => t.plots).flatMap(p => p.objects || []).map(o => o.name)"
     assert not any("ground" in n for n in S(pg, shown))                    # a prediction nobody recorded: neither drawn nor listed
     assert not S(pg, "s.runs.some(r => r.format === 'derived' && r.signals.some(x => x.name.includes('fall.')))")
+    pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs[0].id } }); })()")     # the example's own map has the truth
+    pg.wait_for_selector(".plot.active .map-more-btn, .map-more-btn", timeout=90000)
     pg.locator(".map-more-btn").first.click()
     pg.locator(".map-more-pop .map-fall").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground' && !o.hidden)))", timeout=60000)

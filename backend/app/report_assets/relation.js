@@ -1,10 +1,16 @@
 /* P8 (1.26): the pages' one formatter of distances and heights - metres / km, or feet / nautical miles (the
    app's Settings > Map and objects; the app's own is mapDefaults.ts fmtDistance). */
+/* a number with its unit, in the page's language (as the app's i18n/held.ts): in Hebrew the unit after the number, the sign before it */
+function svUnit(num, unit) {
+  "use strict";
+  const he = { m: "\u05de\u05f3", km: "\u05e7\u05f4\u05de", ft: "\u05e8\u05d2\u05dc", NM: "\u05de\u05d9\u05d9\u05dc \u05d9\u05de\u05d9" };
+  return document.documentElement.lang === "he" ? "\u2067\u2066" + num + "\u2069 " + he[unit] + "\u2069" : num + " " + unit;
+}
 function svDist(m, units) {
   "use strict";
   const a = Math.abs(m);
-  if (units === "imperial") return a >= 1852 ? (m / 1852).toFixed(2) + " NM" : (m / 0.3048).toFixed(0) + " ft";
-  return a >= 1000 ? (m / 1000).toFixed(a >= 10000 ? 1 : 2) + " km" : m.toFixed(a >= 100 ? 0 : 1) + " m";
+  if (units === "imperial") return a >= 1852 ? svUnit((m / 1852).toFixed(2), "NM") : svUnit((m / 0.3048).toFixed(0), "ft");
+  return a >= 1000 ? svUnit((m / 1000).toFixed(a >= 10000 ? 1 : 2), "km") : svUnit(m.toFixed(a >= 100 ? 0 : 1), "m");
 }
 
 /* The relation box of the offline pages - the app's relation box
