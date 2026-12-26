@@ -226,6 +226,17 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
+### PT-1 What happened at each point, on the map (owner, 2026-12-26) - OPEN, for 1.63.1
+The owner asked: mark a waypoint the track passed through? the last target specially? an explosion where it crashed?
+- **Waypoints:** today a numbered ◆ each. Add its result, by shape and not by colour alone: reached = ◆ filled with ✓, skipped or passed too far = hollow, with the
+  distance; the one flown to now stands out. While playing it changes at the moment it is passed. The numbers are there: `svcore/chain_path.py` (`path_check`) - the same
+  rule and radius, so that the map, Checks and the report say one thing. No waypoint radius known: the distance alone, no verdict.
+- **The last one:** a finish flag for the last waypoint; a target keeps its ✚, with the miss distance and the moment nearest to it (as the pair's *closest moment*).
+- **The end of the recording:** landed / ended in the air (a log cut short) / hit the ground. An impact mark (a burst drawn in the app's line style, no fire film) ONLY with
+  evidence: a crash message in the log, or the ground reached at a speed no landing has. Ended in the air (`ballistic.ends_in_air`) is NOT a crash: "the recording ends
+  here, 41 m up". A press on it: the moment, the speed, what says so, *Go there*.
+- Done when: on gnc_end_to_end, copter_flight and a log with a crash message, in the app and the report's map, light / dark / he; a normal landing and a cut log never get a burst (tests).
+
 ### KB-2 Keyboard shortcuts a person can change (owner, 2026-12-26) - DONE in 1.63.0
 `frontend/src/keymap.ts` (the one table; `asBuilt` turns a pressed key into the one its command is built with, `shownKeys` / `saidKeys` say it), `KeysSettings.tsx`, `keymap.test.ts`, e2e `test_keymap.py`. The MATLAB set has only the keys found on MathWorks' page (Space, Ctrl+I, Ctrl+Alt+T, Ctrl+Alt+Y). Left: a file of the keys to give a whole lab; the map's own keys and Space (its own row) are fixed.
 
