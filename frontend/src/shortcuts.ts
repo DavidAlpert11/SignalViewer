@@ -13,6 +13,7 @@ import { refreshAll } from "./live";
 import { escapeTaken } from "./components/Overlays";
 import { isPressable, isTyping, keyboardFocused, keyOf, overlayCount, overlayOpen, watchFocus } from "./keys";
 import { getPrefValue, setPref } from "./prefs";
+import { asBuilt } from "./keymap";
 import { translate } from "./i18n";
 import { setInspectorByUser } from "./store";
 
@@ -33,7 +34,12 @@ function spaceKey() {
 }
 let spaceTaken = false;                // set by handleKey, read by handleKeyUp
 
-export function handleKey(e: KeyboardEvent): void {
+/** A key pressed: as the command it is given to knows it (keymap.ts), then what the app does with it. */
+export function handleKey(pressed: KeyboardEvent): void {
+  const e = asBuilt(pressed);
+  if (e) act(e);
+}
+function act(e: KeyboardEvent): void {
   const st = useApp.getState();
   const k = keyOf(e);
   const typing = isTyping(e.target);

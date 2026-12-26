@@ -209,6 +209,8 @@ export interface UiSlice {
   uiScale: 1 | 1.12 | 1.25 | 1.5 | 2;
   /** KB-1: what Space does on a plot - fit the view (as MATLAB's SDI; the default) or the cursor on / off, as before 1.62 (Settings) */
   spaceDoes: "fit" | "cursor";
+  /** KB-2: the keys a person changed (keymap.ts; Settings ▸ Keyboard) */
+  keymap: import("../../keymap").Keymap;
   /** RL-I: the presenter view (presenter.ts) - larger text and thicker plot lines, one switch */
   presenter: boolean;
   helpOpen: boolean;
@@ -220,7 +222,7 @@ export interface UiSlice {
   aboutOpen: boolean;
   settingsOpen: boolean;       // T18
   /** the Settings section to scroll to when the dialog opens ("auto": Events found by themselves, "updates": W3 UP); the dialog clears it */
-  settingsSection: "" | "auto" | "updates";
+  settingsSection: "" | "auto" | "updates" | "keys";
   /** F28: how the timeline writes time - seconds as recorded (like the axes, the cursor, the
    *  Inspector) or a clock from the start of the recording (m:ss) */
   timeFormat: "seconds" | "clock";
@@ -444,6 +446,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   promptDialog: null,
   uiScale: 1,
   spaceDoes: "fit",
+  keymap: { set: "own", keys: {} },
   presenter: false,
   helpOpen: false,
   guideOpen: false,

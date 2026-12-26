@@ -1,3 +1,4 @@
+import { shownKeys } from "../keymap";
 import { countRender } from "../perf";
 import { openMenu } from "./Overlays";
 import { useEffect, useRef, useState } from "react";
@@ -150,7 +151,7 @@ export default function StageBar() {
       </span>
       {/* review 2026-11-16: a word, not "X" (it read like a close button) */}
       {/* H: one plot has nothing to be linked with - the two are in ⋯ then; a link switched off, or on every tab, shows */}
-      {showLink && <><span className="sep" /><button className="btn link-x" aria-pressed={tab.linkX} onClick={actions.toggleLinkX} title={`${t("linkX")} (L)`}><Icon.Link /><span>{t("linkXShort")}</span></button>
+      {showLink && <><span className="sep" /><button className="btn link-x" aria-pressed={tab.linkX} onClick={actions.toggleLinkX} title={`${t("linkX")} (${shownKeys("L")})`}><Icon.Link /><span>{t("linkXShort")}</span></button>
       {/* ANB F10: Link X ▾ - also every tab: a tab switched to opens on the same time window */}
       <button className="iconbtn link-x-more" aria-haspopup="menu" aria-pressed={linkTabs || undefined} aria-label={t("anbLinkXMenu")} title={t("anbLinkXMenu")}
         onClick={(e) => openMenu(e, [
@@ -160,11 +161,11 @@ export default function StageBar() {
       {/* W16: linking the value axes is rare - in the More menu (and the palette); shown here while it is on */}
       {tab.linkY && <button className="btn" aria-pressed onClick={actions.toggleLinkY} title={t("linkY")}><Icon.Link /><span className="hide-narrow">{t("linkYShort")}</span></button>}
       <span className="sep" />
-      <button className="btn" onClick={actions.resetZoom} title={`${t("resetZoom")} (${spaceFits ? "Space · R" : "R"})`}><Icon.Reset /><span className="hide-narrow">{t("resetZoom")}</span></button>
+      <button className="btn" onClick={actions.resetZoom} title={`${t("resetZoom")} (${shownKeys(spaceFits ? "Space · R" : "R")})`}><Icon.Reset /><span className="hide-narrow">{t("resetZoom")}</span></button>
       {/* T49 item 10: the cursors next to the zoom (they are used together), icon + name, key in the tooltip */}
       <span className="sep" />
-      <button className="btn cursor-btn" aria-pressed={cursor.on} onClick={actions.toggleCursor} title={`${t("cursor")} (${spaceFits ? "C" : "C · Space"})`}><Icon.Cursor /><span className="hide-narrow">{t("cursor")}</span></button>
-      <button className="btn cursor-btn" aria-pressed={cursor.on && cursor.dual} onClick={actions.toggleDual} title={`${t("dualCursor")} (D)`}><Icon.Dual /><span className="hide-narrow">{t("dualCursor")}</span></button>
+      <button className="btn cursor-btn" aria-pressed={cursor.on} onClick={actions.toggleCursor} title={`${t("cursor")} (${shownKeys(spaceFits ? "C" : "C · Space")})`}><Icon.Cursor /><span className="hide-narrow">{t("cursor")}</span></button>
+      <button className="btn cursor-btn" aria-pressed={cursor.on && cursor.dual} onClick={actions.toggleDual} title={`${t("dualCursor")} (${shownKeys("D")})`}><Icon.Dual /><span className="hide-narrow">{t("dualCursor")}</span></button>
       {/* U7: the rare things about the plots in one labelled menu. RW-1.11: one place each - "Clear this tab's plots" is
           the first row of the top bar's Clear ▾ (it was here too); the previous zoom is here, not also in every plot's ⋯ ▸ View */}
       <button className="iconbtn stage-more" aria-haspopup="menu" aria-label={t("stageMore")} title={t("stageMore")}

@@ -1,3 +1,4 @@
+import { shownKeys } from "../keymap";
 import { countRender } from "../perf";
 import { isClockTime } from "../moment";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -242,7 +243,7 @@ export default function Timeline() {
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="2.5" height="14" rx="1" /><path d="M19 5L9 12l10 7z" /></svg>
         </button>
         <button className="iconbtn tl-play" aria-pressed={playing} onClick={() => actions.togglePlay()}
-          title={`${playing ? t("pause") : t("play")} (P)`} aria-label={playing ? t("pause") : t("play")}>
+          title={`${playing ? t("pause") : t("play")} (${shownKeys("P")})`} aria-label={playing ? t("pause") : t("play")}>
           {playing ? <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
             : <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>}
         </button>

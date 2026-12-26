@@ -1374,3 +1374,9 @@ select:disabled { opacity: .55; cursor: default; }
 .rd-saveas > .btn:last-child { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; }
 .rc-goal .linklike, .rc-missing .linklike, .rt-problems .linklike { font-size: inherit; }
 .rt-problems .linklike { color: inherit; }
+/* KB-2: Settings ▸ Keyboard - a command, its key */
+.key-list { list-style: none; margin: var(--sp-1) 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--sp-5); }
+.key-list li { display: flex; align-items: center; gap: var(--sp-1); min-height: 34px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.key-list li > span { flex: 1; min-width: 0; }
+.key-now.asks { border-color: var(--select); box-shadow: var(--select-ring); }
+.key-ask { flex-basis: 100%; margin: 0 0 var(--sp-1); font-size: var(--fs-s); color: var(--muted); }

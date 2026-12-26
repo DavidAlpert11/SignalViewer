@@ -4,6 +4,7 @@
 import { useApp } from "./store";
 import { inspectorPref } from "./store/inspector";
 import { getPrefValue, offlineForcedByEnv, setPref } from "./prefs";
+import { NO_KEYMAP, applyKeymap, validKeymap, type Keymap } from "./keymap";
 import { validAuto, withAutoDefaults, type AutoSettings } from "./autoSettings";
 
 const KEYS = [
@@ -11,7 +12,7 @@ const KEYS = [
   "clickPlacesCursor", "addNewFiles",
   "askBeforeClose", "bandInCard", "runLineAs", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
   "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter", "reportMadeLine", "autoEvents",
-  "presenter", "spaceDoes",
+  "presenter", "spaceDoes", "keymap",
 ] as const;
 type Key = (typeof KEYS)[number];
 
@@ -48,6 +49,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   autoEvents: validAuto,
   presenter: (v) => typeof v === "boolean",
   spaceDoes: (v) => v === "fit" || v === "cursor",
+  keymap: validKeymap,
 };
 
 /** True when the user has chosen this setting (a session file then leaves it alone). */
@@ -65,8 +67,10 @@ export function applySettings(): void {
   set.offlineForced = offlineForcedByEnv();
   const insp = inspectorPref();
   if (insp) set.inspectorOpen = insp === "open";
+  applyKeymap((set.keymap as Keymap | undefined) ?? NO_KEYMAP);
   useApp.setState(set);
   useApp.subscribe((s, prev) => {
+    if (s.keymap !== prev.keymap) applyKeymap(s.keymap);
     for (const k of KEYS) if (s[k] !== prev[k]) setPref(k, s[k] as unknown);
   });
 }

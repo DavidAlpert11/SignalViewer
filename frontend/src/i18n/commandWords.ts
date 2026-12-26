@@ -264,6 +264,7 @@ export const en = {
   wn_163_7: "Nothing is drawn or read where nothing was measured: a gap in a signal is a gap in every plot, on the map and under the cursor.",
   wn_163_8: "Two runs are compared against the signals' own noise, and one answer says which signal parted first.",
   wn_163_9: "Fewer controls on the first screens: Refresh, Clear and Live are in File ▾, and Ctrl+K finds every tool by its name.",
+  wn_163_10: "The keyboard is yours: Settings ▸ Keyboard gives each command another key, with ready sets (like MATLAB's SDI, left hand) and a way back to the default.",
   wn_162_1: "Sweeps in four steps: Data · Columns and goal · Results · Next runs. Each column is a row - its role, its values, At least / At most, Optimize and its Weight; several outputs with weights are one score (1 = best) that drives the next runs.",
   wn_162_2: "Next runs opens on Run settings: the real command of run 1, a Folders block (the study file, the program folder, where results go, what is emptied), ready commands built from your columns, and one main button - Run round N.",
   wn_162_3: "The goal or the columns may change in the middle of a study: earlier rounds are kept and ranked again, and Next runs says what the change did (an input added, removed or renamed, a stop target of another goal).",

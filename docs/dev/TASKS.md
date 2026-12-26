@@ -226,16 +226,8 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
-### KB-2 Keyboard shortcuts a person can change (owner, 2026-12-26: "certainly") - APPROVED, the first task after 1.63.0
-The owner asked: may the shortcuts be changed by the user, always with a way back to the default, and ready sets to choose from? Today: `shortcuts.ts` has the
-keys written in one long `handleKey`, `commands.ts` says them as text (`keys:`, 23 commands), Settings has one choice (*Space does*: fit / cursor). Proposed:
-1. One table of defaults (command id -> key), read by `handleKey`, `commands.ts`, tooltips and *Help ▸ Keyboard shortcuts*; nothing else names a key.
-2. *Settings ▸ Keyboard*: a row per command - press the new key; a key that is taken says by what, and asks; *Back to the default* per row and for all.
-3. Ready sets: *Signal Viewer* (the default), *Like MATLAB's SDI*; a person's own changes lie over the set. *Space does* becomes a row of it (the saved setting is still read).
-4. Saved with the user's settings (`prefs`), only what differs from the set; export / import as a small file for a lab. Never in a session.
-5. Fixed, not to change: Esc, Enter, Tab, arrows in lists, Ctrl+K, *?*, and what the browser keeps (Ctrl+W, Ctrl+T, Ctrl+N). Keys by `keyOf`, so a Hebrew layout works.
-Done when: a changed key works, is shown everywhere, and survives a restart; a conflict cannot be saved in silence; *All defaults* gives today's keys; en + he; Vitest for the table and conflicts, one e2e.
-
+### KB-2 Keyboard shortcuts a person can change (owner, 2026-12-26) - DONE in 1.63.0
+`frontend/src/keymap.ts` (the one table; `asBuilt` turns a pressed key into the one its command is built with, `shownKeys` / `saidKeys` say it), `KeysSettings.tsx`, `keymap.test.ts`, e2e `test_keymap.py`. The MATLAB set has only the keys found on MathWorks' page (Space, Ctrl+I, Ctrl+Alt+T, Ctrl+Alt+Y). Left: a file of the keys to give a whole lab; the map's own keys and Space (its own row) are fixed.
 
 ### IV - investigation across files (owner, 2026-12-17) - SPEC, BEING BUILT
 

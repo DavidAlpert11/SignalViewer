@@ -5,6 +5,7 @@ import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { copyErrorDetails } from "../errorReport";
 import { keyRows, MOUSE_ROWS } from "../shortcutRows";
+import { shownKeys } from "../keymap";
 
 export default function Help() {
   const t = useT();
@@ -17,7 +18,7 @@ export default function Help() {
   // DS1: a filter over the keys and what they do ("cursor", "Ctrl", "zoom")
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const keep = (...parts: string[]) => { const s = parts.join(" ").toLowerCase(); return words.every((w) => s.includes(w)); };
-  const keys = keyRows(!!(window as { pywebview?: unknown }).pywebview).filter(([k, l]) => keep(k, t(l)));
+  const keys = keyRows(!!(window as { pywebview?: unknown }).pywebview).map(([k, l]) => [shownKeys(k), l] as const).filter(([k, l]) => keep(k, t(l)));
   const mouse = MOUSE_ROWS.filter(([a, b]) => keep(t(a), t(b)));
   return (
     <div className="scrim" onMouseDown={close}>
@@ -38,6 +39,7 @@ export default function Help() {
         </div>
         <div className="help-foot">
           <span>{t("errorDetailsHint")}</span>
+          <button className="btn help-keys" onClick={() => { close(); useApp.setState({ settingsOpen: true, settingsSection: "keys" }); }}>{t("setKeysOpen")}</button>
           <button className="btn" onClick={copyDetails}>{t("copyErrorDetails")}</button>
         </div>
       </div>

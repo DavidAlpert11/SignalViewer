@@ -11,6 +11,7 @@
       habits: "delete remove close plot chart graph") and `hp_<id>` (one line: what it does); a new label `cmd_<id>`;
    3. the menu item gets `cmd: "<id>"` (and `why` when it is greyed);
    4. commands.test.ts checks the words, and that every menu row carries its `cmd` (or is in NOT_COMMANDS with a reason). */
+import { shownKeys } from "./keymap";
 import { byRecordingItem, toggleByRecording } from "./lineMenu";
 import { addModelPlace } from "./placeModel";
 import { api, type RunInfo } from "./api";
@@ -505,7 +506,7 @@ export function entryOf(c: Command, lang: Lang, ctx: Ctx = context()): Entry | n
   const label = (met || !c.needs) && c.label ? c.label(tr, ctx) : tr(c.labelKey);
   const other = translate(otherLang(lang), c.labelKey);
   return {
-    id: c.id, label, group: tr(c.group), keys: c.keys, help: word(`hp_${c.id}`, lang) || c.helpOf?.(lang) || undefined,
+    id: c.id, label, group: tr(c.group), keys: c.keys && shownKeys(c.keys), help: word(`hp_${c.id}`, lang) || c.helpOf?.(lang) || undefined,
     more: `${tr(c.group)} ${kwText(c.id)} ${other} ${c.words ?? ""}`,
     unmet: met ? undefined : tr(needKey(c.needs!)),
     sub: c.sub && met ? () => c.sub!(tr, ctx) : undefined, time: c.time, late: c.late,

@@ -1010,6 +1010,10 @@ More: [every placeholder and setting of a run](launcher.md) · [the same values 
   your browser - paste them there.
 - **Help → Updates → Newer versions (Releases page)…** opens the project's Releases page in your browser and says the version
   you have (the app itself never checks the internet).
+- **Your own keys:** *Settings ▸ Keyboard* gives each command another key: press *Each command and its key*, the key, then the new
+  one. A key that is taken is offered as a swap; Esc, Enter, the arrows, the digits, Ctrl+K and ? never change. Three ready sets
+  (*Signal Viewer*, *Like MATLAB's SDI*, *Left hand*) and *All keys back to the set's*. The menus and tips say the key there is now;
+  this guide says the default.
 - **Help → Keyboard shortcuts** (?) lists every key and mouse gesture. The ones used most, on any keyboard
   layout (a Hebrew layout presses the same keys):
 

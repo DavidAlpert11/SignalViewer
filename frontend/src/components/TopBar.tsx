@@ -1,3 +1,4 @@
+import { shownKeys } from "../keymap";
 import { useEdgeFade } from "./edgeFade";
 import { clearMenuItems } from "../clearing";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
@@ -260,7 +261,7 @@ function RecordingsTools() {
       {/* H (2026-12-25): both stand here only while a file on the disk is newer than what is shown (or is being written);
           always in File ▾, F5 and Ctrl+K */}
       {newer.length > 0 && <button className="btn refresh-btn" onClick={() => { void refreshAll(); }}
-        title={`${t(newer.length === 1 ? "topRefreshOne" : "topRefreshMany", { name: newer[0], n: newer.length })} (F5)`} aria-label={t("refreshAll")}>
+        title={`${t(newer.length === 1 ? "topRefreshOne" : "topRefreshMany", { name: newer[0], n: newer.length })} (${shownKeys("F5")})`} aria-label={t("refreshAll")}>
         <Icon.Reload /><span className="hide-compact">{t("topRefresh")}</span>
       </button>}
       {(newer.length > 0 || liveStarting || streaming || mavOn || !!link?.running) && <span className="live-group">

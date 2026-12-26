@@ -1,3 +1,4 @@
+import KeysSettings from "./KeysSettings";
 import { marked } from "../i18n/drawn";
 import { useEdgeFade } from "./edgeFade";
 import { openView, type OpenView } from "../smartStart";
@@ -153,7 +154,7 @@ export default function SettingsDialog() {
   const [q, setQ] = useState("");
   const [heads, setHeads] = useState<string[]>([]);
   const headsOf = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>(".set-group-title, .set-map h3, .set-fold > summary")];
-  useLayoutEffect(() => { if (body.current) setHeads(headsOf(body.current).map((h) => h.textContent ?? "")); }, [lang]);
+  useLayoutEffect(() => { if (body.current) setHeads(headsOf(body.current).map((h) => h.textContent ?? "")); }, [t]);
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
@@ -253,8 +254,10 @@ export default function SettingsDialog() {
             {seg(timeFormat, [["seconds", t("setTimeSeconds")], ["clock", t("setTimeClock")]], (v) => useApp.setState({ timeFormat: v }), t("setTime"))}</div>
                     <div className="set-row"><span>{t("setClickCursor")}<small>{t("setClickCursorHint")}</small></span>
             {seg(clickPlacesCursor ? "on" : "off", [["on", t("setClickCursorOn")], ["off", t("setClickCursorOff")]], (v) => useApp.setState({ clickPlacesCursor: v === "on" }), t("setClickCursor"))}</div>
+          <h3 className="set-group-title" data-sec="keys">{t("setGrpKeys")}</h3>
           <div className="set-row set-space"><span>{t("setSpace")}<small>{t("setSpaceHint")}</small></span>
             {seg(spaceDoes, [["fit", t("setSpaceFit")], ["cursor", t("setSpaceCursor")]], (v) => useApp.setState({ spaceDoes: v }), t("setSpace"))}</div>
+          <KeysSettings />
           <h3 className="set-group-title">{t("setGrpWork")}</h3>
           <div className="set-row set-add-new"><span>{t("setAddNew")}<small>{t("setAddNewHint")}</small></span>
             {seg(addNewFiles ? "always" : "ask", [["ask", t("setAddNewAsk")], ["always", t("setAddNewAlways")]], (v) => useApp.setState({ addNewFiles: v === "always" }), t("setAddNew"))}</div>

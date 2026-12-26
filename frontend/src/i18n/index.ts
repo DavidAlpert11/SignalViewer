@@ -1,3 +1,4 @@
+import { saidKeys } from "../keymap";
 import { createContext, useCallback, useContext } from "react";
 import { CLOCK_TEXT, SECONDS_UNIT } from "../clock";
 import { useApp } from "../store";
@@ -105,7 +106,7 @@ function singularTail(k: string, tail: string): string | null {
 
 const HE_LETTER = /[\u05d0-\u05ea]/, HE_FIRST = /^[^A-Za-z0-9\u05d0-\u05ea]*[\u05d0-\u05ea]/;
 export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {
-  let s = (dictionaries[lang] ?? dictionaries.en)[key] ?? dictionaries.en[key] ?? key;
+  let s = saidKeys(key, (dictionaries[lang] ?? dictionaries.en)[key] ?? dictionaries.en[key] ?? key);
   // a menu path in Hebrew reads right to left: its step points left (◂), as the submenus open (WC; "▸" is not
   // mirrored by the bidi algorithm). Before the {vars}: a signal's or file's own name keeps its characters.
   if (lang === "he") s = s.replaceAll("▸", "◂");
@@ -146,9 +147,9 @@ export const Words = createContext<Partial<Record<TKey, TKey>> | null>(null);
 export function useT(): TFn {
   const lang = useApp((s) => s.lang);
   const he = useApp((s) => s.heLoaded);         // UR23: drawn again once the Hebrew words have arrived
-  const words = useContext(Words);
+  const words = useContext(Words), keys = useApp((s) => s.keymap);          // (KB-2: a sentence that names a key)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  return useCallback((key: TKey, vars?: Record<string, string | number>) => translate(lang, words?.[key] ?? key, vars), [lang, words, he]);
+  return useCallback((key: TKey, vars?: Record<string, string | number>) => translate(lang, words?.[key] ?? key, vars), [lang, words, he, keys]);
 }
 
 /** MSG-1: hex, a signal's or a recording's name, a number with its unit inside Hebrew text where a `<bdi dir="ltr">`

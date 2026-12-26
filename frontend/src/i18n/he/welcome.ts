@@ -234,6 +234,11 @@ export const he: typeof en = {
   setAddNewAlways: "תמיד",
   setClickCursor: "לחיצה מציבה את הסמן",
   setClickCursorHint: "פעיל: הלחיצה הראשונה על גרף מציבה בו את הסמן (C עדיין מדליק ומכבה אותו)",
+  // KB-2: the keys a person can change
+  setGrpKeys: "מקלדת", setKeysOpen: "שינוי המקשים…", setKeySet: "קבוצה מוכנה", setKeySetHint: "קבוצה קובעת את כל המקשים, ואפשר לשנות כל אחד מהם למטה. יד שמאל: יד ימין נשארת על העכבר. כמה מקשים אף פעם לא משתנים: Esc, Enter, החצים, הספרות, Ctrl+K, ?.",
+  setKeyOwn: "Signal Viewer", setKeyMatlab: "כמו ה-SDI של MATLAB", setKeyLeft: "יד שמאל",
+  setKeyAll: "כל פעולה והמקש שלה", setKeyPress: "לחצו על המקש החדש…", setKeyChange: "שינוי המקש של: {name}", setKeyBack: "חזרה אל {key}", setKeyBackAll: "כל המקשים בחזרה לקבוצה",
+  setKeyTaken: "{key} הוא עכשיו: {name}. להחליף ביניהם?", setKeySwap: "להחליף", setKeyFixed: "ל-{key} יש תמיד משמעות קבועה. לחצו על מקש אחר.",
   setSpace: "מקש הרווח", setSpaceHint: "התאמת התצוגה, כמו ב-Simulation Data Inspector של MATLAB (גם R), או הדלקה / כיבוי של הסמן, כמו לפני 1.62 (גם C)",
   setSpaceFit: "התאמת התצוגה", setSpaceCursor: "הדלקת / כיבוי הסמן",
   setClickCursorOn: "פעיל",

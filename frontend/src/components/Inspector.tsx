@@ -1,3 +1,4 @@
+import { shownKeys } from "../keymap";
 import { addCursorNumbersToReport } from "../reportDoc";
 import { momentText, stretchText } from "../moment";
 import { countRender } from "../perf";
@@ -592,7 +593,7 @@ export default function Inspector() {
       <div className="section notes-section">
         <h3><span className="eyebrow">{t("notes")}</span>
           <button className="iconbtn sm" style={{ marginInlineStart: "auto" }} onClick={() => actions.addNoteAtCursor()}
-            title={`${t("noteAdd")} (N)`} aria-label={t("noteAdd")}><Icon.Plus /></button></h3>
+            title={`${t("noteAdd")} (${shownKeys("N")})`} aria-label={t("noteAdd")}><Icon.Plus /></button></h3>
         {!(ws.notes ?? []).length ? <p className="hint" title={t("notesEmpty")}>{t("notesEmptyShort")}</p> : (
           <ol className="notes-list">
             {[...(ws.notes ?? [])].sort((a, b) => a.t - b.t).map((n) => (
