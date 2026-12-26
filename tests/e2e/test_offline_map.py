@@ -22,7 +22,7 @@ def test_offline_map_uses_its_own_tiles_and_names(pg):
     pg.evaluate("window.__sv.setState({ geoBase: 'offline' })")
     _map(pg)
     _wait_for_tiles(pg, asked, "/api/tiles/offline_topo/"); _wait_for_tiles(pg, asked, "/api/basemap/places")
-    assert any("/api/tiles/offline_topo/" in u for u in asked)
+    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_topo/")
     assert not any("/api/tiles/osm/" in u for u in asked)                   # nothing from the internet
     assert any("/api/basemap/places" in u for u in asked)
     pg.evaluate("window.__sv.setState({ theme: 'dark' })")
@@ -43,7 +43,7 @@ def test_offline_tiles_stand_in_for_unreachable_online_ones(pg):
             break
         pg.wait_for_timeout(250)
     assert any("/api/tiles/osm/" in u for u in asked)
-    assert any("/api/tiles/offline_topo/" in u for u in asked)
+    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_topo/")
 
 
 def test_borders_over_the_offline_map_and_the_satellite_photos(pg):
