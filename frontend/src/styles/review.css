@@ -101,6 +101,7 @@
 .set-sub { border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); padding: var(--sp-1_5) 0; }
 .set-sub > summary { cursor: pointer; font-weight: 600; }
 .set-sub > .set-row { padding: var(--sp-1_5) 0; padding-inline-start: var(--sp-3); }
+.set-row.upg-how .upg-choices { flex: 0 0 58%; min-width: 0; }                    /* a folder on a network share is a long name */
 .set-sub-own { margin-inline-start: var(--sp-2); color: var(--select); font-weight: 400; }
 .settings-body:not([data-none="1"]) .set-filter-none { display: none; }
 /* the filter's `hidden` must win over the rows' own display (.set-row is flex) */

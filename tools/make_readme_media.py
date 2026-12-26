@@ -207,7 +207,8 @@ MAP_THERE = """() => { const h = [...document.querySelectorAll('.globe3d-host')]
   const w = window.__svGlobe && window.__svGlobe.widget; if (!w || w.isDestroyed() || h.some((x) => x.classList.contains('arriving'))) return false;
   w.scene.requestRender();
   for (let i = 0; i < w.imageryLayers.length; i++) if (w.imageryLayers.get(i).alpha < 1) return false;
-  return w.scene.globe.tilesLoaded; }"""
+  const g = w.scene.globe; window.__mapNow = { show: g.show, loaded: g.tilesLoaded, drawn: g._surface._tilesToRender.length, layers: w.imageryLayers.length };
+  return g.show && g.tilesLoaded && g._surface._tilesToRender.length > 0; }"""        # (loaded with nothing drawn: an empty ground, seen behind a dialog)
 
 
 def map_there(pg):

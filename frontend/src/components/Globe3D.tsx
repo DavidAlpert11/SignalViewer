@@ -50,7 +50,7 @@ import { drawnPx, gapOf, isLarger, poleOf, reachOf, ringSize, sceneOf, standsSti
 import { camHintSeen } from "../hints";
 import { gridProvider, stepOf } from "./mapGrid";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
-import { bodyTint, cesiumLoaded, fitRange, FLY_MS, HALO, heightAt, isCoarse, loadCesium, LOWEST_GROUND, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, passHeights, softwareWebGL, spanOf, stepWords, terrainAt, TERRAIN_SIZE, trackMaterial, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { bodyTint, cesiumLoaded, fitRange, FLY_MS, HALO, heightAt, isCoarse, loadCesium, lowGround, LOWEST_GROUND, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, passHeights, softwareWebGL, spanOf, stepWords, terrainAt, TERRAIN_SIZE, trackMaterial, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -249,6 +249,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           callback: (x: number, y: number, level: number) => fetch(`/api/terrain/${level}/${x}/${y}?v=${terrainV.current}`)
             .then((r) => (r.ok ? r.arrayBuffer() : null)).then((b) => (b ? new Float32Array(b) : new Float32Array(TERRAIN_SIZE * TERRAIN_SIZE))),
         });
+        lowGround(terrain);
         const w = new Cz.CesiumWidget(hostRef.current, {
           baseLayer: false, terrainProvider: terrain, skyBox: false, skyAtmosphere: false, scene3DOnly: true,
           requestRenderMode: true, maximumRenderTimeChange: Infinity, creditContainer: creditRef.current ?? undefined,

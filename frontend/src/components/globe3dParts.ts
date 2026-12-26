@@ -69,6 +69,19 @@ export function terrainAt(cz: typeof import("cesium"), w: import("cesium").Cesiu
   return g !== undefined && g > LOWEST_GROUND ? g : undefined;
 }
 
+/** A tile whose own heights have not come yet is looked for between the lowest and the highest of a coarser one, and out of the picture there it is never
+ *  asked for. The coarse ones know no ground below the sea: over the Sea of Galilee or the Dead Sea a low camera saw no ground at all, and nothing
+ *  more was loading (2026-12-26). So the coarse levels say the ground may be as low as it is anywhere; from level 13 (75 m apart) they know. */
+export function lowGround(terrain: import("cesium").TerrainProvider): void {
+  type Mesh = { minimumHeight: number }; type Data = { createMesh: (o: unknown) => Promise<Mesh> | undefined };
+  const ask = terrain.requestTileGeometry.bind(terrain) as unknown as (x: number, y: number, level: number, r?: unknown) => Promise<Data> | undefined;
+  terrain.requestTileGeometry = ((x: number, y: number, level: number, r?: unknown) => level > 12 ? ask(x, y, level, r) : ask(x, y, level, r)?.then((data) => {
+    const make = data?.createMesh?.bind(data);
+    if (make) data.createMesh = (o) => make(o)?.then((m) => { m.minimumHeight = Math.min(m.minimumHeight, LOWEST_GROUND); return m; });
+    return data;
+  })) as unknown as typeof terrain.requestTileGeometry;
+}
+
 export const TERRAIN_SIZE = 65;                        // heights per terrain tile side (CustomHeightmapTerrainProvider)
 export const TRACK_POINTS = 3000;                      // drawn track: at most this many points per object
 export type Track3 = ObjTrack & { alt: Float32Array | null; pitch: Float32Array | null; roll: Float32Array | null; ground: Float32Array | null; groundStep?: number | null };
