@@ -18,6 +18,7 @@ export const en = {
   rxAfterTitle: "The rounds after this one",
   rxSets: "{sets} combinations",
   rxOneSet: "1 combination",
+  rxTimesTabs: "{t} tables",
   rxTimesTables: "{n} scenarios over {t} tables",
   rxTimesCol: "{n} values of {col}",
   rxTimesMany: "{n} combinations of {cols}",

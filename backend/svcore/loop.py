@@ -262,6 +262,16 @@ def last_said(s: studies.Study) -> Optional[Dict[str, Any]]:
     return {"round": r.round, "sent": len(states), "back": states.count("done"), "stopped": bool(L._read_record(L.round_dir(s, r)).get("stopped_at"))}
 
 
+def _error_now(s: studies.Study) -> str:
+    """How the last start ended, while it is still so: "No run of round 1 gave a result" is not said once some of it came back (sent again, read later)."""
+    text = ERRORS.get(_key(s), "")
+    m = _NONE_BACK.match(text)
+    if m and any(r.round == int(m[1]) and any(p.state == "done" for p in r.proposals) for r in s.history):
+        ERRORS.pop(_key(s), None)
+        return ""
+    return text
+
+
 def _looking(s: studies.Study) -> Optional[Dict[str, Any]]:
     """The last round, while results of it may still land: {round, sent, back, seconds}. Until then nothing is said to have given no result."""
     last = last_said(s)
@@ -651,7 +661,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     stale = _changes_of(b) if b and not round_edit.fits(s, up.round, up.proposal) else 0
     if up.kind == "exhausted":
         return {**out, "kind": "exhausted", "round": up.round, "stale": stale, "complete": whole.offered(s), "around": around.look(s) if s.history and around.asked(s) else None,
-                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"], "unsent": _unsent(s), "short": whole.short_said(s)}
+                "left": typed_left.left(s) if s.history else None, "way": next_settings(s)["strategy"], "unsent": _unsent(s), "short": whole.short_said(s), "rest": _rest(s)}
     rs = rs if rs is not None else round_edit.rows(up.study, up.runs, None)
     n = round_edit.counts(rs)
     apart = _held(up, rs)
@@ -678,6 +688,27 @@ def _unsent(s: studies.Study) -> Optional[Dict[str, int]]:
     from svcore import counted
     r = s.history[-1] if counted.written(s) else None
     return None if r is None else {"round": r.round, "runs": len(r.proposals)}
+
+
+def _rest(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The way chosen has nothing new - and of the values typed some never ran: {n: how many (as Columns counts them), how: "typed" - the next of the values
+    typed are they; "missing" - they were sent and cut off, rounds}. None: every one ran."""
+    from svcore import run_pool
+    try:
+        pool = run_pool.summary(s)
+    except (run_pool.PoolError, ValueError):
+        return None
+    n = pool.get("not_run_runs")
+    if not n:
+        return None
+    if next_settings(s)["strategy"] != "pool" and pool.get("remaining_runs"):
+        return {"n": n, "how": "typed"}
+    rounds = [r.round for r in s.history if r.round not in studies.round_choice(s, "left_out") | studies.round_choice(s, "not_counted")]
+    try:
+        lost = whole.lost_runs(s, rounds)
+    except (sweeps_common.StudyError, ValueError):
+        lost = []
+    return {"n": n, "how": "missing", "rounds": rounds, "runs": len(lost)} if lost else {"n": n, "how": None}
 
 
 def _held(up: Upcoming, rs: List[round_edit.Row]) -> Optional[Dict[str, Any]]:
@@ -2429,6 +2460,7 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
 
 
 ERRORS: Dict[str, str] = {}
+_NONE_BACK = re.compile(r"No run of round (\d+) gave a result")
 
 
 def stop(s: studies.Study, now: bool = False) -> None:
@@ -2733,8 +2765,9 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     now = goal_of(s)
     round_now = _now_or_none(s) if running_now else None
     # pressed, and the round is still being made: what is there is the one before it, which has ended (its point is there)
-    starting = running_now and busy(s) and not L.running(s) and bool(s.history) and (
-        L.only_written(s, s.history[-1]) or any(p.get("round") == s.history[-1].round for p in points(s)))
+    # (or runs of an earlier round are about to be sent again: the last one is not what runs)
+    starting = running_now and not L.running(s) and (_key(s) in _SENDING or busy(s) and bool(s.history) and (
+        L.only_written(s, s.history[-1]) or any(p.get("round") == s.history[-1].round for p in points(s))))
     if starting:
         round_now = None
     ranked: Dict[str, Any] = {}
@@ -2748,7 +2781,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     done = converged(pts, s) and not changed
     look = None if running_now else _looking(s)
     reason = ("running" if running_now else said if said else "exhausted" if last and last.get("exhausted")
-              else "converged" if done else "error" if _key(s) in ERRORS and not look else "stopped" if pts else "")
+              else "converged" if done else "error" if _error_now(s) and not look else "stopped" if pts else "")
     target_was = target_of(s)[1]
     # the columns varied changed since the last round's best was found: that set is not a set of the study now
     best = None if not last or last["values"] is None or changed else named_values(last["values"], s)
@@ -2765,7 +2798,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     return {"study": s.name, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
-            "last": last_said(s), "error": "" if look else ERRORS.get(_key(s), ""), "arriving": bool(L.looking(s)), "looking": look,      # the page looks again by itself, and says so
+            "last": last_said(s), "error": "" if look else _error_now(s), "arriving": bool(L.looking(s)), "looking": look,      # the page looks again by itself, and says so
             "written": None if running_now else L.written_now(s),       # a round nobody sent, and how many of its results are there all the same
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "outdated": not running_now and outdated(s),             # ... made anew: its columns are not the study's any more

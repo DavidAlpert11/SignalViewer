@@ -113,3 +113,66 @@ def test_why_lists_what_is_counted(tmp_path, tables):
     path = study(tmp_path, {"*": "fail"} if tables == 1 else {"A2,4": "nothing", "A3,4": "fail", "B4,6": "fail"}, a="2, 3, 4", tables=tables)
     run(path)
     assert len(whole.no_result(S.load(path))) == (6 if tables == 1 else 3)
+
+
+def test_nothing_is_left_only_when_columns_says_so(tmp_path):
+    """Near the best had nothing new: "every combination of the values typed was run" - of 2 that were not."""
+    from svcore import run_pool
+    path = study(tmp_path, {}, limits=["cost <= 2.6"], n=2)
+    d = json.loads(open(path).read())
+    d["next"]["strategy"] = "near"
+    d["start"]["pick"] = {"how": "first", "n": 3}
+    d["shared"].append({"name": "shape"})
+    d["search"]["params"]["shape"] = {"text": "x, y"}
+    d["options"] = {"column": "shape", "values": {"x": {"params": []}, "y": {"params": []}}}
+    with open(path, "w") as f:
+        json.dump(d, f)
+    run(path)
+    for _ in range(12):
+        t = loop.round_table(S.load(path))
+        left = run_pool.summary(S.load(path))["not_run_runs"]
+        if t["kind"] == "exhausted":
+            break
+        run(path)
+    assert t["kind"] == "exhausted" and bool(t["rest"]) == bool(left) and (not left or t["rest"]["n"] == left and t["rest"]["how"] == "typed")
+    if left:
+        d = json.loads(open(path).read())
+        d["next"]["strategy"] = "pool"
+        with open(path, "w") as f:
+            json.dump(d, f)
+        assert 0 < loop.round_table(S.load(path))["counts"]["runs"] <= left                # ... and the button's round is of those
+
+
+def test_an_error_is_said_while_it_is_so(tmp_path):
+    """All failed, the program mended, *Run the 8 again* and Stop: "No run of round 1 gave a result" stood beside "6 of 16 came back"."""
+    path = study(tmp_path, {"*": "fail"})
+    web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"})
+    _quiet(path)
+    said = loop.progress(S.load(path))
+    assert "No run of round 1 gave a result" in said["error"] and said["state"] == "error"
+    (tmp_path / "do.json").write_text(json.dumps({"1,4": "fail"}))
+    web.post("/api/sweeps/launcher/rerun-failed", json={"study_path": path, "round": 1})
+    _quiet(path)
+    now = loop.progress(S.load(path))
+    assert now["error"] == "" and now["state"] != "error" and now["last"]["back"] == 7
+
+
+def test_the_missing_go_on_with_no_goal(tmp_path):
+    """"Go on with the missing 10" was grey for want of a goal: it asks for none."""
+    path = study(tmp_path, {})
+    d = json.loads(open(path).read())
+    d["tables"][0]["objective"] = {"expr": "", "sense": "min"}
+    with open(path, "w") as f:
+        json.dump(d, f)
+    loop.write_next(S.load(path))
+    s = S.load(path)
+    L._write_record(L.round_dir(s, s.history[0]), {"started": 1.0, "ended": {"reason": "stopped", "at": 2.0}, "exit_codes": {p.run_id: 143 for p in s.history[0].proposals}})
+    d = json.loads(open(path).read())
+    d["history"][0]["sent"] = True
+    for p in d["history"][0]["proposals"]:
+        p["state"] = "submitted"
+    with open(path, "w") as f:
+        json.dump(d, f)
+    web.post("/api/sweeps/loop", json={"study_path": path, "action": "next"})
+    _quiet(path)
+    assert {p.state for p in S.load(path).history[0].proposals} == {"done"}

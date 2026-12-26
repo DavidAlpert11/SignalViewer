@@ -99,8 +99,8 @@ def test_the_goal_changed_between_rounds_is_said(pg):
     _run_round(pg, 3)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)  # every round ends in Results: back to the rounds
     _flow(pg, "next")
-    pg.wait_for_selector(".ms-notes .ms-goal")
-    assert pg.locator(".ms-notes .ms-goal").count() == 1               # still said: rounds 1-2 were another goal's
+    pg.wait_for_selector(".rc-next .lp-best")
+    assert pg.locator(".ms-notes .ms-goal").count() == 0               # a round was judged by it: said no more (it stood there for rounds); Rounds has where it changed
     assert pg.locator(".rc-next .lp-best").count() == 1
     # Rounds: "another goal" on round 3, and the chart's line is round 3 alone
     _run_tab(pg, "rounds")

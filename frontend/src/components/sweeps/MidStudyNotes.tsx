@@ -16,7 +16,7 @@ export default function MidStudyNotes({ p }: { p: LoopProgress }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const ch = p.changes;
-  const goal = p.goal_since != null;
+  const goal = !!p.goal_changed;                       // (till the next round is judged by it: it stood there for rounds)
   const any = goal || p.target_ignored || ch?.added.length || ch?.removed.length || ch?.empty.length || ch?.unsent.length;
   if (!any) return null;
   const val = (v: number | string) => (typeof v === "number" ? fmtNum(v, "en", 6) : v);
