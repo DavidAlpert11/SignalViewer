@@ -3,7 +3,7 @@ its other side: nothing is drawn that was not measured).
 
 A hole is a step far longer than the signal's own: a receiver that lost its fix for 30 s, a link that dropped. Its own steps
 decide - a slow signal has no holes for being slow, and one logged when it changes has long steps often: those are its
-usual. In a picture a hole is a NaN between its two samples (as the reading of a table with a slower signal's empty cells
+usual; neither has one sent in bursts, or only when it changes. In a picture a hole is a NaN between its two samples (as the reading of a table with a slower signal's empty cells
 already writes it, time_pairs), so every drawing breaks there; a readout inside it has no value."""
 from typing import Optional, Sequence, Tuple
 
@@ -14,36 +14,53 @@ from svcore.memcache import CACHE as MEMCACHE
 LEAST = 20             # fewer samples have no rate to be measured against
 STEPS = 8.0            # longer than so many of its usual (median) steps ...
 TAIL = 3.0             # ... and than so many times its 95th percentile step
+STEADY = 4.0           # a signal keeps a rate when that step is under so many usual ones: one written as things happen has none
 SAID = 3.0             # with an empty sample inside (the file itself says nothing was there): so many usual steps
+AGAIN, IDLE = 12, 0.25 # more pauses than this, over this share of the time: it is sent in bursts (bytes of a line, packets)
 _SCREEN = 1 << 20      # above it the usual step is read from evenly spread steps (every step is still compared with it)
 
 
-def limit(d: np.ndarray) -> float:
-    """The longest step that is still no hole, from the steps between the samples."""
+def _limit(d: np.ndarray) -> float:
+    """The longest step that is still no hole, from the steps between the samples; endless for a signal that keeps no rate."""
     some = d if len(d) <= _SCREEN else d[np.linspace(0, len(d) - 1, _SCREEN // 4).astype(np.int64)]
-    return max(STEPS * float(np.median(some)), TAIL * float(np.percentile(some, 95)))
+    usual, tail = float(np.median(some)), float(np.percentile(some, 95))
+    return max(STEPS * usual, TAIL * tail) if 0 < usual and tail <= STEADY * usual else np.inf
 
 
-def _find(t: np.ndarray, y: Optional[np.ndarray]) -> np.ndarray:
+def _on_change(y: np.ndarray, i: np.ndarray) -> np.ndarray:
+    """Which of the pauses after the samples `i` are of a signal sent only when it changes (a CAN signal with a deadband): it never
+    repeats a value, moves by its own small step at least, and goes on after the pause by a usual step - the value held meanwhile."""
+    dy = np.abs(np.diff(y))
+    if not float(dy.min()) >= 0.3 * float(np.median(dy)) or not float(dy.min()) > 0:
+        return np.zeros(len(i), dtype=bool)
+    return dy[i] <= 1.5 * float(np.percentile(dy, 95))
+
+
+def _find(t: np.ndarray, y: Optional[np.ndarray], said: bool = True) -> np.ndarray:
+    none = np.zeros((0, 2))
     x = np.asarray(t, dtype=np.float64)
     ok = np.isfinite(x)
-    if y is not None:
-        ok &= ~np.isnan(np.asarray(y, dtype=np.float64))
-    whole = bool(ok.all())
-    at = None if whole else np.flatnonzero(ok)
+    if y is not None and y.dtype.kind == "f":
+        ok &= ~np.isnan(y)
+    at = None if bool(ok.all()) else np.flatnonzero(ok)
     if at is not None:
         x = x[at]
     if len(x) < LEAST:
-        return np.zeros((0, 2))
+        return none
     d = np.diff(x)
-    if not float(d.max()) > 0:
-        return np.zeros((0, 2))
-    out = d > limit(d)
-    if at is not None:                                   # the file wrote an empty sample there
-        said = np.diff(at) > 1
-        if said.any() and said.mean() < 0.05:            # (a slower signal's empty cells, all the time: its rate)
-            out |= said & (d > SAID * float(np.median(d)))
+    out = d > _limit(d)
+    if at is not None and said:                          # the file wrote an empty sample there
+        empty = np.diff(at) > 1
+        if empty.any() and empty.mean() < 0.05:          # (a slower signal's empty cells, all the time: its rate)
+            out |= empty & (d > max(SAID * float(np.median(d)), 0.0))
     i = np.flatnonzero(out)
+    if not len(i):
+        return none
+    if len(i) > AGAIN and float(d[i].sum()) > IDLE * float(x[-1] - x[0]):
+        return none
+    if y is not None and y.dtype.kind in "fiu":
+        with np.errstate(invalid="ignore", over="ignore"):
+            i = i[~_on_change(np.asarray(y if at is None else y[at], dtype=np.float64), i)]
     return np.c_[x[i], x[i + 1]]
 
 
@@ -71,7 +88,7 @@ def inside(hs: np.ndarray, x) -> np.ndarray:
 
 def broken(xd: np.ndarray, yd: np.ndarray, t: np.ndarray, y: np.ndarray, hs: Optional[np.ndarray] = None) -> Tuple[np.ndarray, np.ndarray]:
     """Points to draw (xd, yd) of the signal (t, y), broken at its holes: both edge samples kept, a NaN between them."""
-    hs = holes(t) if hs is None else hs
+    hs = holes(t, y) if hs is None else hs
     if not len(hs) or not len(xd):
         return xd, yd
     a = np.searchsorted(t, hs[:, 0], side="right") - 1
@@ -102,10 +119,10 @@ def silent(t: np.ndarray, y: np.ndarray, t0: float, t1: float) -> Tuple[Tuple[fl
     x = t[ok]
     if len(x) < 20 or len(t) < 20:
         return ()
-    d = np.diff(x)
-    hole = np.flatnonzero(d > max(limit(d), 0.002 * (t1 - t0), 0.5))
-    if not len(hole) or len(hole) > 12 or float(d[hole].sum()) > 0.5 * (t1 - t0):
+    hs = _find(t, np.asarray(y, dtype=np.float64), said=False)
+    hs = hs[hs[:, 1] - hs[:, 0] > max(0.002 * (t1 - t0), 0.5)]
+    if not len(hs) or len(hs) > 12 or float((hs[:, 1] - hs[:, 0]).sum()) > 0.5 * (t1 - t0):
         return ()
     if ok.all() and len(np.unique(y)) < 3:               # a state is written when it changes
         return ()
-    return tuple((round(float(x[i]), 3), round(float(x[i + 1]), 3)) for i in hole)
+    return tuple((round(float(a), 3), round(float(b), 3)) for a, b in hs)

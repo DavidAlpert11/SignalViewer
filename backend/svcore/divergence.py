@@ -44,6 +44,7 @@ import numpy as np
 
 from svcore.compare import _grid, _on, _union, _unwrap, _wrap, angle_period
 from svcore.decimate import minmax_decimate
+from svcore.holes import holes
 from svcore.firstchange import lag, time_itself, uninformative
 
 Series = Tuple[np.ndarray, np.ndarray]
@@ -1289,27 +1290,11 @@ def _between(u: np.ndarray, t: np.ndarray, y: np.ndarray, pads: Optional[np.ndar
 
 SMOOTH = 0.1           # a curve is smooth at a sample when its slope changes there by under this share of its size
 COARSE_RATIO = 2.0     # one run's step this many times the other's: the slow one is known only at its own samples
-GAP_STEPS = 10         # a hole in a run's samples: longer than this many of its usual (median) steps ...
-GAP_TAIL = 2.0         # ... and than twice its 99th-percentile step (sampling that is irregular by nature - bursts of
-                       # bytes, events, values logged on change - has long steps often: those are its usual, no hole)
-
-
 def gaps(t: np.ndarray) -> np.ndarray:
     """Where a run has no samples for much longer than it usually goes without one: (k, 2) [from, to] - its two samples
-    around each hole. Inside a hole the run says nothing: a straight line across 5 s of a 100 Hz signal is no data (a
-    gap in a recording, a dropped stretch, rows cut out). Its own sampling decides: an interval above GAP_STEPS x its
-    median step - one missing sample, or a few (jitter), is no hole - and GAP_TAIL x its 99th percentile (Poisson-like
-    sampling has intervals of 6.6 x its median in 1 % of them; twice that: one in 10 000 - a short stretch read as no
-    data, never a wrong answer). Cheap: the percentile only when the longest step is a candidate."""
-    if len(t) < 3:
-        return np.zeros((0, 2))
-    dt = np.diff(t)
-    lim = GAP_STEPS * float(_median(dt))
-    if not float(dt.max()) > lim:
-        return np.zeros((0, 2))
-    lim = max(lim, GAP_TAIL * float(np.percentile(dt, 99)))
-    i = np.flatnonzero(dt > lim)
-    return np.c_[t[i], t[i + 1]]
+    around each hole. Inside a hole the run says nothing: a straight line across 5 s of a 100 Hz signal is no data. The one
+    rule of every picture (svcore/holes.py)."""
+    return holes(t)
 
 
 def _cubic(t: np.ndarray, y: np.ndarray, x: np.ndarray) -> Tuple[np.ndarray, float]:

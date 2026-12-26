@@ -90,13 +90,20 @@
   var STATE_LIGHT = ["#4C78A8", "#F58518", "#54A24B", "#B279A2", "#E45756", "#72B7B2", "#9D755D", "#EECA3B", "#FF9DA6", "#79706E", "#3189AE", "#A0CBE8"];
   var STATE_DARK = ["#5B8FD0", "#F59A3D", "#62B85A", "#C08CC0", "#EA6B6A", "#7FCAC4", "#B08A70", "#E6C547", "#FFA8B2", "#9A918E", "#3E9CC4", "#A9D1EE"];
 
+  // a sample with a gap on both sides has no line: a dot (the app's lonePoints.ts) - no point is left out of a picture
+  function lonePoints(u, si, i0, i1) {
+    var ys = u.data[si], n = ys.length, out = [], near = function (i, d) { do i += d; while (i >= 0 && i < n && ys[i] === undefined); return i >= 0 && i < n && ys[i] !== null; };
+    if (i0 === undefined) { i0 = 0; i1 = n - 1; }
+    for (var i = i0; i <= i1; i++) if (ys[i] !== null && ys[i] !== undefined && !near(i, -1) && !near(i, 1)) out.push(i);
+    return out.length ? out : null;
+  }
   var orderedLines = function (u, si) {
     var xs = u.data[si][0], ys = u.data[si][1], p = new Path2D(), pen = false;
     for (var i = 0; i < xs.length; i++) {
       var y = ys[i];
       if (y === null || !isFinite(y)) { pen = false; continue; }
       var cx = u.valToPos(xs[i], "x", true), cy = u.valToPos(y, "y", true);
-      if (pen) p.lineTo(cx, cy); else { p.moveTo(cx, cy); pen = true; }
+      if (pen) p.lineTo(cx, cy); else { p.moveTo(cx, cy); pen = true; if (i + 1 >= xs.length || ys[i + 1] === null || !isFinite(ys[i + 1])) p.arc(cx, cy, 1.5 * (devicePixelRatio || 1), 0, 7); }      // (alone between two gaps: a dot)
     }
     var b = u.bbox, clip = new Path2D(); clip.rect(b.left, b.top, b.width, b.height);
     return { stroke: p, fill: null, clip: clip, band: null, gaps: null, flags: 0 };
@@ -266,6 +273,8 @@
     var DASH = { dash: [6, 4], dot: [1.5, 3], dashdot: [6, 3, 1.5, 3], longdash: [12, 4] };   // the app's (desired.ts)
     var series = [{}].concat(spec.signals.map(function (s, k) {
       var o = { stroke: s.color, width: s.width || 1.5, points: { show: false }, show: !self.hidden[k] && !laneOf(s), label: s.label };
+      if (spec.mode === "time" && !s.state) o.points = { show: false, size: Math.max(5, (s.width || 1.5) * 2 + 3), fill: s.color, stroke: s.color,
+        filter: function (u, si) { var r = u.series[0].idxs || []; return lonePoints(u, si, r[0], r[1]); } };
       if (spec.mode === "time" && DASH[s.style]) o.dash = DASH[s.style].map(function (d) { return d * (devicePixelRatio || 1); });   // N3 / MR2: the style as drawn in the app
       if (spec.mode === "xy") o.paths = orderedLines;
       else if (s.state) o.paths = uPlot.paths.stepped({ align: 1 });

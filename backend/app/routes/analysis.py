@@ -583,6 +583,7 @@ def track_of(store, req: ObjectTrackRequest):
     def onto(tt, vv, per=0.0):
         tt = np.asarray(tt, dtype=np.float64)
         vv = np.asarray(vv, dtype=np.float64)
+        asked = (tt, vv)
         ok = np.isfinite(tt) & np.isfinite(vv)
         tt, vv = tt[ok], vv[ok]
         if len(tt) < 2:
@@ -590,7 +591,7 @@ def track_of(store, req: ObjectTrackRequest):
         if per:                                     # an angle, the short way round: unwrap, interpolate, wrap
             vv = np.unwrap(vv, period=per)
         out = np.interp(t, tt, vv)
-        out[(t < tt[0]) | (t > tt[-1]) | inside(holes(tt), t)] = np.nan
+        out[(t < tt[0]) | (t > tt[-1]) | inside(holes(*asked), t)] = np.nan
         if per:
             out = np.mod(out + per / 2, per) - per / 2
         return out

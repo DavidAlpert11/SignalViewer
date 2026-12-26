@@ -999,6 +999,7 @@ def _auto_results(path: str, strict: bool) -> list:
     the app (app/reportparts_health.checked)."""
     from app.reportparts_health import checked, sentence
     from app.store import LoadError, Store
+    from svcore.history import known_as
     try:
         store = Store()
         found = checked(store, store.open_file(path).id)["findings"]
@@ -1013,7 +1014,8 @@ def _auto_results(path: str, strict: bool) -> list:
             status = "pass" if strict else "noted"
         else:                                        # TM8 (spec ★ A2): the app's own thresholds - an observation, never a
             status = "fail" if strict else "observation"   # Fail, unless --strict declares them as the criteria
-        out.append({"name": "auto: %s" % f["code"], "status": status,
+        # the name a script or a CI filter knows it by; a code that got truer since is said beside it
+        out.append({"name": "auto: %s" % known_as(f["code"]), "status": status, **({"code": f["code"]} if known_as(f["code"]) != f["code"] else {}),
                     **({"basis": "the app's automatic-check thresholds, declared as criteria by --strict"} if strict and f.get("code") != "rule" else {}), "signal": (f.get("signals") or [None])[0], "first": f.get("t"),
                     "level": f["level"], "message": ("%s - " % ("worth knowing" if f.get("calm") else f["level"]) if status == "observation" else "") + said})
     return out or [{"name": "auto", "status": "pass" if strict else "noted", "message": "nothing found by the automatic check"}]

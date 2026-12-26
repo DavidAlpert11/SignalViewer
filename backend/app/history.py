@@ -83,6 +83,6 @@ def since_last(store, run_id: str) -> Dict[str, Any]:
         out["previous"] = {"name": prev["name"], "path": prev["path"], "mtime": prev.get("mtime"), "seen": prev.get("seen"),
                            "exists": os.path.isfile(prev["path"])}
         out["changes"] = hi.changes(row["stats"], prev.get("stats") or {})
-        before = set(prev.get("findings") or [])
-        out["newFindings"] = [k for k in (mine or {}).get("findings") or [] if k not in before]
+        before = set(map(hi.known_as, prev.get("findings") or []))
+        out["newFindings"] = [k for k in (mine or {}).get("findings") or [] if hi.known_as(k) not in before]
     return out

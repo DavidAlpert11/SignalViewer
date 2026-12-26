@@ -61,7 +61,8 @@ def _table_prefixes(names: List[str]) -> set:
 
 
 def time_stats(t: Optional[np.ndarray]) -> Dict[str, Any]:
-    """Samples, mean rate, span and gaps of one time vector."""
+    """Samples, mean rate, span and gaps of one time vector (every step over its usual one counted, a slip of the logger too: a
+    fact of the file - where a picture breaks is svcore/holes.py)."""
     if t is None or len(t) == 0:
         return {"n": 0}
     t = np.asarray(t, dtype=np.float64)

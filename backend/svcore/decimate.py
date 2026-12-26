@@ -289,7 +289,7 @@ def interp_at(time: np.ndarray, data: np.ndarray, target: float, turn: Optional[
             return float(data[0])
         if target >= time[n - 1]:
             return float(data[n - 1])
-        if inside(holes(time), target):                 # nothing was measured there: no value to read
+        if inside(holes(time, data), target):                 # nothing was measured there: no value to read
             return None
         i = int(np.searchsorted(time, target, side="right"))
         t0, t1 = float(time[i - 1]), float(time[i])
@@ -326,6 +326,8 @@ def path_thin(cols: Sequence[np.ndarray], n_out: int) -> np.ndarray:
         bad = ~np.isfinite(a)
         keep.append(starts + np.where(bad, np.inf, a).argmin(axis=1))
         keep.append(starts + np.where(bad, -np.inf, a).argmax(axis=1))
+        if bad.any():                              # an empty row of the chunk: where the path stops, it stops thinned too
+            keep.append((starts + bad.argmax(axis=1))[bad.any(axis=1)])
     if m * k < n:                                  # the rest, shorter than a chunk: its ends and extremes too
         s0 = m * k
         keep.append(np.array([s0, n - 1]))

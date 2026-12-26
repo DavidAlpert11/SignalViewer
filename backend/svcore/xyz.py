@@ -8,6 +8,7 @@ import numpy as np
 
 from svcore.analysis import align_to
 from svcore.decimate import path_thin
+from svcore.holes import holes, rows_marked
 
 Series = Tuple[np.ndarray, np.ndarray]
 
@@ -30,4 +31,6 @@ def xyz_track(sx: Series, sy: Series, sz: Series, alignment: str = "linear", poi
     if n > points > 0:                 # every excursion kept (CLAUDE.md: no point left out of a picture)
         idx = path_thin([x, y, z], points)
         t, x, y, z = t[idx], x[idx], y[idx], z[idx]
+    hs = holes(sx[0], sx[1])           # X itself was not measured there: the path stops
+    t, (x, y, z), _ = rows_marked(t, (x, y, z), hs[(hs[:, 0] >= t0) & (hs[:, 1] <= t1)])
     return {"t": t, "x": x, "y": y, "z": z}

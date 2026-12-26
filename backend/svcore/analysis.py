@@ -15,7 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.decimate import minmax_decimate, path_thin
-from svcore.holes import holes, inside
+from svcore.holes import holes, inside, rows_marked
 from svcore.memcache import CACHE as MEMCACHE
 from svcore.ops import (FilterError, apply_filter, compute_fft, compute_welch, cumulative_trapezoid, missing_stretches, moving_average,
                         nearest_indices, on_updates, uniform_samples)
@@ -236,7 +236,7 @@ def align_to(t_base: np.ndarray, t_src: np.ndarray, y_src: np.ndarray, method: s
     if method == "hold":
         return hold_to(t_base, t_src, y_src)
     y = _f64(y_src)[nearest_indices(t_src, t_base)] if method == "nearest" else np.interp(t_base, _f64(t_src), _f64(y_src), left=np.nan, right=np.nan)
-    gone = inside(holes(t_src), t_base)                 # where the source was not measured there is nothing to put beside the others
+    gone = inside(holes(t_src, y_src), t_base)                 # where the source was not measured there is nothing to put beside the others
     return np.where(gone, np.nan, y) if gone.any() else y
 
 
@@ -1049,6 +1049,8 @@ def xy_pair(tx, x, ty, y, method: str, t0=None, t1=None, points: int = 16000, wi
     if len(ts) > points > 0:           # every excursion of X or Y kept (CLAUDE.md: no point left out of a picture)
         idx = path_thin([xs, ys], points)
         ts, xs, ys = ts[idx], xs[idx], ys[idx]
+    hs = holes(tx, x)                  # X itself was not measured there: the path stops
+    ts, (xs, ys), _ = rows_marked(ts, (xs, ys), hs[(hs[:, 0] >= lo) & (hs[:, 1] <= hi)])
     return (_f64(xs), ys, _f64(ts)) if with_t else (_f64(xs), ys)
 
 

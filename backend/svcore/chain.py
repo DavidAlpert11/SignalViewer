@@ -411,7 +411,8 @@ def is_chain(p: Dict) -> bool:
 
 def gaps(t: np.ndarray, y: Optional[np.ndarray] = None) -> Dict:
     """the sampling: rate (Hz, from the median step), the gaps longer than 3 steps (and 0.2 s), the longest - on the
-    samples with a value (an empty cell is no sample)"""
+    samples with a value (an empty cell is no sample). A count of lost samples - how well a sensor delivers, a single one lost for
+    longer than three steps too - not where nothing is drawn: that is svcore/holes.py."""
     t = _f(t)
     if y is not None:
         t = t[np.isfinite(_f(y))]

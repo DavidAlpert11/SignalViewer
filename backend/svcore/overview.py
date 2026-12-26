@@ -14,6 +14,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from svcore.frozen import frozen
+from svcore.holes import holes
 
 PHASE_NAMES = re.compile(r"(^|[._ ])(mode|flight_?mode|phase|state|stage|fm)$", re.I)
 MAX_FLAGS = 30
@@ -86,11 +87,9 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
     lo, hi = float(yy.min()), float(yy.max())
     if hi == lo or discrete:
         return []
-    dt = np.diff(t)
-    pos = dt[dt > 0]
     # US-1: a stretch with no samples is a gap (gaps()), not a held value - the same value on both sides of it does
     # not join into one stretch, and the time without samples is not counted
-    hole = np.r_[False, dt > max(20 * float(np.median(pos)), 0.5)] if len(pos) else np.zeros(len(t), dtype=bool)
+    hole = np.isin(t, [g["b"] for g in gaps(t)])
     # NC-2: a sensor that froze (also a coarse one, that repeats its last reading often - and to the recording's very end)
     froze: List[dict] = [{"kind": "stuck", "signal": name, "a": g["a"], "b": g["b"], "value": g["value"], "score": g["b"] - g["a"],
                           "end": g["end"], **({"period": g["period"]} if g["period"] else {})} for g in frozen(t[ok], yy, hole[ok])]
@@ -250,18 +249,10 @@ def _dips(name: str, t: np.ndarray, y: np.ndarray, noise: float, far: float, wid
 
 
 def gaps(t, name: str = "") -> List[dict]:
+    """The pictures' own holes (svcore/holes.py), those of half a second and more."""
     t = np.asarray(t, float)
-    if len(t) < 3:
-        return []
-    d = np.diff(t)
-    pos = d[d > 0]
-    if not len(pos):
-        return []
-    step = float(np.median(pos))
-    out = []
-    for i in np.flatnonzero(d > max(20 * step, 0.5)):
-        out.append({"kind": "gap", "signal": name, "a": float(t[i]), "b": float(t[i + 1]), "score": float(d[i] / step)})
-    return out
+    step = float(np.median(np.diff(t))) if len(t) > 2 else 0.0
+    return [{"kind": "gap", "signal": name, "a": float(a), "b": float(b), "score": float((b - a) / step)} for a, b in holes(t) if b - a > 0.5]
 
 
 def together(flags: List[dict]) -> List[dict]:

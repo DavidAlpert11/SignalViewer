@@ -102,15 +102,16 @@ def nonfinite(name: str, t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any
         return None
     bad[:good[0]] = False
     bad[good[-1] + 1:] = False
+    n = int(bad.sum())
+    if not n or n > 0.3 * len(y):                              # none inside, or mostly empty (a sparse column)
+        return None
     gone = silent(t, y, float(t[0]), float(t[-1]))
     if gone:                                                   # said as the time without samples, once - and not as bad values beside it
         bad &= ~inside(np.asarray(gone), t)
         if not bad.any():
             k = max(gone, key=lambda g: g[1] - g[0])
             return _result("noSamples", "warning", {"sig": name, "n": len(gone), "s": _r(k[1] - k[0])}, k[0], [list(g) for g in gone], [name])
-    n = int(bad.sum())
-    if not n or n > 0.3 * len(y):                              # none inside, or mostly empty (a sparse column)
-        return None
+        n = int(bad.sum())
     spans = [[float(t[a]), float(t[min(b, len(t)) - 1])] for a, b in _runs(bad)][:20]
     first = float(t[np.flatnonzero(bad)[0]])
     return _result("nonFinite", "warning", {"n": n, "pct": _r(100 * n / len(y), 2), "sig": name}, first, spans, [name])

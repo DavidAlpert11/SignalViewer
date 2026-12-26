@@ -277,6 +277,10 @@ if (!webgl()) {
     mats.push(mat, edge);
     const mesh = new T.Mesh(line, mat); mesh.frustumCulled = false; scene.add(mesh);
     const under = new T.Mesh(line, edge); under.frustumCulled = false; under.renderOrder = -1; under.visible = !over; mesh.add(under);
+    // a place alone between two holes has no line: a dot of the line's own width and more - no point is left out of a picture
+    const lone = o.aim ? [] : o.t.map((_, i) => i).filter((i) => (o.cut.has(i) || i === o.t.length - 1) && (o.cut.has(i - 1) || !i));
+    const dots = lone.length ? new T.Points(new T.BufferGeometry(), new T.PointsMaterial({ color: col, size: tw + 3.5, sizeAttenuation: false })) : null;
+    if (dots) { dots.geometry.setAttribute("position", new T.BufferAttribute(new Float32Array(3 * lone.length), 3)); dots.frustumCulled = false; mesh.add(dots); }
     let ghost = null;                                 // with a trail: the rest of the track faint, when the app had it so (the same points, whole)
     if (D.tailGhost) { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(line.attributes)) g.setAttribute(k, a); g.setIndex(line.index);
       const gm = lineMat(o.color, tw * 0.6, 0, 0, 0.3); mats.push(gm); ghost = new T.Mesh(g, gm); ghost.frustumCulled = false; scene.add(ghost); }
@@ -315,7 +319,7 @@ if (!webgl()) {
       aimGeo = lineGeo(2); const am = lineMat(o.color, 1.6, 8, 6); mats.push(am);
       aimMesh = new T.Mesh(aimGeo, am); aimMesh.frustumCulled = false; aimMesh.renderOrder = 2; am.depthTest = false; scene.add(aimMesh);
     }
-    return { o, nodes, tinted, line, mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
+    return { o, nodes, tinted, lone, dots, line, mesh, ghost, mat, body, size: o.size || 26, reach: o.model && m ? m.r : o.reach || Math.min(m ? m.r : 5, D.reachMost || Infinity), at: { x: 0, y: 0, z: 0, yaw: 0, g: 0 }, visible: true, dropGeo, drop, disc, recent, recentMesh, held, aimGeo, aimMesh, arrows: [] };
   });
   /* RP 6: a track coloured by a state (a colour per value, the app's state colours: the plots' bands agree) or by a
      value (viridis, low to high) - as the app's map draws it, with its key */
@@ -400,7 +404,8 @@ if (!webgl()) {
     seg(RL.drops, main.color, 0.5, true); seg(RL.ground, main.color, 0.8, true); seg(RL.craft, main.color, 0.8);
   }
   const setRelief = () => { for (const q of rlG) { q.pts.forEach((p, i) => q.g.attributes.position.setXYZ(i, p[0], p[2] * ex, -p[1])); q.g.attributes.position.needsUpdate = true; } };
-  const setTracks = () => { setRelief(); setPlaces(); setSolids(); for (const ob of objs) { const o = ob.o, pts = o.t.map((_, i) => [o.e[i], o.u[i] * ex, -o.n[i]]); setLine(ob.line, pts, o.cut); setLine(ob.recent, pts, o.cut); } setArrows(); buildErr(); };
+  const setTracks = () => { setRelief(); setPlaces(); setSolids(); for (const ob of objs) { const o = ob.o, pts = o.t.map((_, i) => [o.e[i], o.u[i] * ex, -o.n[i]]); setLine(ob.line, pts, o.cut); setLine(ob.recent, pts, o.cut);
+    if (ob.dots) { ob.lone.forEach((i, k) => ob.dots.geometry.attributes.position.setXYZ(k, ...pts[i])); ob.dots.geometry.attributes.position.needsUpdate = true; } } setArrows(); buildErr(); };
   setTracks();
   // ---- the camera: orbit around a target (drag), move (right-drag / Shift), zoom (wheel / pinch);
   // On the object keeps it in the middle - the wheel goes towards it down to a metre, sitting on it

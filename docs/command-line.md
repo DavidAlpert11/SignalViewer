@@ -292,7 +292,8 @@ missing file, signal or state value - or found nothing to judge in its window), 
 `"waived": "the reason"` (a concession, a known deviation) is listed with its reason and never fails the run. A Fail
 exists only against a declared criterion (your checks file, the limits saved in the app, your own check profile):
 what `--auto` finds by the app's own thresholds is an `OBSERVATION` - printed and counted apart, never a failure -
-unless `--strict` declares those thresholds as your criteria. The last line starts with the verdict (`FAIL: 5 passed,
+unless `--strict` declares those thresholds as your criteria. A time without samples keeps the name it had up to 1.62,
+`auto: nonFinite`; `--json` says which it is (`"code": "noSamples"`), and so does its sentence. The last line starts with the verdict (`FAIL: 5 passed,
 1 failed, 0 not evaluated`); `--json` gives the same counts (`count.verdict`, `not_evaluated`, `waived`,
 `observation`, beside the earlier `error` / `skipped`). Exit code **0** nothing failed, **1** a check failed, **2** a
 check could not be made (never a silent pass). `--junit` writes results CI systems show as tests (a waived check is

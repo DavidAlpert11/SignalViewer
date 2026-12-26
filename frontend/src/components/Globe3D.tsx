@@ -797,6 +797,10 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         d.full = S.lines.add({ positions: pos, width: wd + 2 * HALO, material: d.fullMat });
         d.part = S.parts.add({ positions: pos, width: wd + 2 * HALO, material: mat(), show: false });
       }
+      // a place alone between two holes has no line: a dot (no point is left out of a picture)
+      if (o.trail !== false && !o.aim && cuts.size) pos.forEach((p, i) => { if ((cuts.has(i) || i === pos.length - 1) && (cuts.has(i - 1) || !i))
+        S.labels!.add({ position: p, text: "●", font: `600 ${Math.round(tw * 2 + 6)}px ${getComputedStyle(document.body).fontFamily}`, fillColor: cols?.at[idx[i]] ? cz.Color.fromCssColorString(cols.at[idx[i]]!) : col,
+          horizontalOrigin: cz.HorizontalOrigin.CENTER, verticalOrigin: cz.VerticalOrigin.CENTER, disableDepthTestDistance: Number.POSITIVE_INFINITY }); });
       if (!lightMode && S.recent && S.drops && S.discs && pos.length > 1) {
         // P9: the last 10 s brighter and wider over the whole track (a glow that fades to its sides), the drop
         // line and the disc - moved as the time passes (update)

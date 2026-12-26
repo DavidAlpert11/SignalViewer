@@ -46,21 +46,32 @@ export default function HeightProfile({ obj, plain = false }: { obj: MapObject; 
     const path = (ys: (number | null)[] | null) => {
       if (!ys) return "";
       let s = "", pen = false;
-      ys.forEach((v, i) => { if (v === null) { pen = false; return; } s += `${pen ? "L" : "M"}${X(p.d[i]).toFixed(1)},${Y(v).toFixed(1)}`; pen = true; });
+      ys.forEach((v, i) => { if (v === null) { pen = false; return; } s += `${pen ? "L" : "M"}${X(p.d[i]).toFixed(1)},${Y(v).toFixed(1)}`; if (!pen && ys[i + 1] == null) s += "h0"; pen = true; });      // (h0: alone between two gaps - the round cap draws a dot)
       return s;
     };
-    const g = path(p.ground);
-    return { lo, hi, X, Y, ground: g ? `${g}L${W},${H}L0,${H}Z` : "", alt: path(p.alt) };
+    // the ground: an area for each stretch that is known, none where the track was not measured
+    let ground = "", from = -1;
+    const known = p.ground ?? [];
+    known.forEach((v, i) => {
+      if (v === null) { from = -1; return; }
+      if (from < 0) { from = i; ground += `M${X(p.d[i]).toFixed(1)},${H}`; }
+      ground += `L${X(p.d[i]).toFixed(1)},${Y(v).toFixed(1)}`;
+      if (i === known.length - 1 || known[i + 1] === null) ground += `L${X(p.d[i]).toFixed(1)},${H}Z`;
+    });
+    return { lo, hi, X, Y, ground, alt: path(p.alt) };
   }, [p]);
 
   if (err) return <div className="hprof hprof-empty" role="status">{err}</div>;
   if (!p || !geo) return <div className="hprof hprof-empty" role="status">{t("hpLoading")}</div>;
+  // inside a hole of the track: its empty row (nothing to read), not the sample after it
+  const empty = (i: number) => p.alt?.[i] == null && p.ground?.[i] == null;
+  const placed = (i: number, before: boolean) => (before && i > 0 && empty(i - 1) ? i - 1 : i);
   // the cursor's moment, as a place along the distance
   const at = (time: number | null) => {
     if (time === null || !p.t.length) return null;
     let i = p.t.findIndex((x) => x >= time);
     if (i < 0) i = p.t.length - 1;
-    return i;
+    return placed(i, p.t[i] > time);
   };
   const ci = cursor.on ? at(cursor.t1) : null;
   const hi = hover;
@@ -76,7 +87,7 @@ export default function HeightProfile({ obj, plain = false }: { obj: MapObject; 
     const d = ((clientX - b.left) / b.width) * p.length_m;
     let i = p.d.findIndex((x) => x >= d);
     if (i < 0) i = p.d.length - 1;
-    return i;
+    return placed(i, p.d[i] > d);
   };
   return (
     <div className="hprof" role="figure" aria-label={t("hpTitle")} data-points={p.d.length} onMouseDown={(e) => e.stopPropagation()}
@@ -97,7 +108,7 @@ export default function HeightProfile({ obj, plain = false }: { obj: MapObject; 
         onMouseMove={(e) => setHover(pick(e.clientX))} onMouseLeave={() => setHover(null)}
         onClick={(e) => { const i = pick(e.clientX); if (i !== null) useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: p.t[i], active: 1 } }); }}>
         {geo.ground && <path className="hprof-ground" d={geo.ground} />}
-        {geo.alt && <path className="hprof-alt" d={geo.alt} style={{ stroke: obj.color }} vectorEffect="non-scaling-stroke" />}
+        {geo.alt && <path className="hprof-alt" d={geo.alt} style={{ stroke: obj.color }} strokeLinecap="round" vectorEffect="non-scaling-stroke" />}
         {ci !== null && <line className="hprof-cursor" x1={geo.X(p.d[ci])} x2={geo.X(p.d[ci])} y1={0} y2={H} vectorEffect="non-scaling-stroke" />}
         {hi !== null && <line className="hprof-hover" x1={geo.X(p.d[hi])} x2={geo.X(p.d[hi])} y1={0} y2={H} vectorEffect="non-scaling-stroke" />}
       </svg>

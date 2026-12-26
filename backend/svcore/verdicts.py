@@ -22,6 +22,8 @@ import math
 import os
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
+from svcore.history import known_as
+
 PASS, FAIL, INCONCLUSIVE, NOT_EVALUATED, WAIVED = "pass", "fail", "inconclusive", "not_evaluated", "waived"
 VERDICTS = (FAIL, INCONCLUSIVE, NOT_EVALUATED, PASS, WAIVED)          # worst first
 MARK = {PASS: "✔", FAIL: "✖", INCONCLUSIVE: "?", NOT_EVALUATED: "–", WAIVED: "w"}
@@ -201,7 +203,7 @@ def from_health(findings: Sequence[Dict[str, Any]], run: str, say) -> List[Dict[
             continue
         v = _HEALTH.get(str(f.get("level")), PASS)
         out.append(row(say(f), v, run=run, signal=",".join(f.get("signals") or []), kind=code, at=f.get("t"),
-                       source="automatic check", rid=_id(run, "health:" + code + ",".join(f.get("signals") or []))))
+                       source="automatic check", rid=_id(run, "health:" + known_as(code) + ",".join(f.get("signals") or []))))
     return out
 
 

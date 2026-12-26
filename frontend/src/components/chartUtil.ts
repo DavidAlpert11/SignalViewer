@@ -134,7 +134,10 @@ function orderedLinesFrom(u: uPlot, si: number, i0: number, i1: number) {
     const y = ys[i];
     if (y === null || y === undefined || !Number.isFinite(y)) { pen = false; continue; }
     const cx = u.valToPos(xs[i], "x", true), cy = u.valToPos(y, "y", true);
-    if (pen) stroke.lineTo(cx, cy); else { stroke.moveTo(cx, cy); pen = true; }
+    if (pen) stroke.lineTo(cx, cy); else {
+      stroke.moveTo(cx, cy); pen = true;
+      if (!Number.isFinite(ys[i + 1] ?? NaN)) stroke.arc(cx, cy, 1.5 * dpr(), 0, 7);      // alone between two gaps: a dot - no point is left out of a picture
+    }
   }
   const { left, top, width, height } = u.bbox;
   const clip = new Path2D();

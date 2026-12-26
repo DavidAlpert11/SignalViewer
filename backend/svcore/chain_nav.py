@@ -29,7 +29,7 @@ def _f(x) -> np.ndarray:
 def on(t: np.ndarray, s: Series) -> np.ndarray:
     """a series at times t (not a number outside its own span, nor in a hole of it)"""
     y = np.interp(t, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)
-    gone = inside(holes(s[0]), t)
+    gone = inside(holes(*s[:2]), t)
     return np.where(gone, np.nan, y) if gone.any() else y
 
 

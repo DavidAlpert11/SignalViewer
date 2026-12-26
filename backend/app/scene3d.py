@@ -533,6 +533,12 @@ def _cut(o: Dict, part: slice, *cols: np.ndarray) -> List[np.ndarray]:
     return [np.insert(np.asarray(c, dtype=np.float64)[part], at, np.nan) for c in cols]
 
 
+def _alone(o: Dict) -> np.ndarray:
+    """Which points of a track have no place before nor after them: no line reaches them, they are drawn as dots."""
+    n, cuts = len(o["t"]), o["cuts"]
+    return np.asarray([i for i in {*cuts, *(cuts + 1)} if (i in cuts or i == n - 1) and (i - 1 in cuts or i == 0)], dtype=int)
+
+
 def _placed(o: Dict, t: float) -> float:
     """Where on its track something at `t` is drawn: inside a hole, at the last place there was."""
     k = int(np.searchsorted(o["t"], t, side="right")) - 1
@@ -674,6 +680,10 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             ax.plot(*_cut(o, tr, o["e"], o["n"], z), color=o["color"], lw=1.8 * lw, ls=(0, (4, 2.5)) if o["track"] == "dash" else "-",
                     path_effects=None if o["track"] == "dash" else [patheffects.withStroke(linewidth=1.8 * lw + 1.6 * scale, foreground="white", alpha=0.85)],
                     zorder=3.1 if o["track"] == "dash" else 3, label=o["name"])
+        one = _alone(o)
+        one = one[(one >= (tr.start or 0)) & (one < (len(o["t"]) if tr.stop is None else tr.stop))]
+        if len(one):
+            ax.scatter(o["e"][one], o["n"][one], z[one], s=9 * scale * scale, c=o["color"], linewidths=0, zorder=3.2, depthshade=False)
         ax.plot([o["e"][a], o["e"][a]], [o["n"][a], o["n"][a]], [o["g"][a] * ex, z[a]], color=o["color"], lw=0.8 * scale, alpha=0.6, zorder=3)
         if o.get("own_model"):                         # the person's own model, at its size or as large as is seen
             _draw_own(ax, o, a, z[a], 0.0 if o.get("still") else max(E1 - E0, N1 - N0) * 0.05)

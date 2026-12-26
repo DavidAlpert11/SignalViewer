@@ -11,6 +11,7 @@ from typing import Dict, Optional
 import numpy as np
 
 from app import basemap
+from svcore.holes import holes, rows_marked
 
 R_EARTH = 6_371_008.8
 COARSE_M = basemap.COARSE_M
@@ -40,11 +41,13 @@ def profile(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
     ok = np.isfinite(t) & np.isfinite(lat) & np.isfinite(lon) & (np.abs(lat) <= 90) & (np.abs(lon) <= 180) & ~((lat == 0) & (lon == 0))
     if ok.sum() < 2:
         raise ValueError("No position to draw a profile of: the latitude / longitude have fewer than two valid points.")
+    hs = holes(t[ok], lat[ok])                                       # where it was not measured: neither its height nor the ground under it
     t, lat, lon = t[ok], lat[ok], lon[ok]
     a = None if a is None else a[ok]
     d = _dist(lat, lon)
     if len(d) > n:                                                   # evenly along the distance, ends kept
         idx = np.unique(np.searchsorted(d, np.linspace(0, d[-1], n)).clip(0, len(d) - 1))
+        idx = np.union1d(idx, np.flatnonzero(np.isin(t, hs)))
         t, lat, lon, d = t[idx], lat[idx], lon[idx], d[idx]
         a = None if a is None else a[idx]
     spacing = float(d[-1] / max(1, len(d) - 1)) if len(d) > 1 else None
@@ -61,6 +64,12 @@ def profile(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
                "or keep the area's ground heights offline (Map > Keep this area offline…).")
     else:
         why = ""
+    length = float(d[-1])
+    if len(hs):
+        t, (lat, d, g, a_), _ = rows_marked(t, (lat, d, g, a if a is not None else g), hs)
+        a = a_ if a is not None else None
+        out = np.flatnonzero(np.isnan(d))
+        d[out] = (d[out - 1] + d[out + 1]) / 2
 
     def clean(v: Optional[np.ndarray]):
         if v is None:
@@ -68,7 +77,7 @@ def profile(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
         return [None if not math.isfinite(x) else round(float(x), 2) for x in v]
     agl = None if a is None or not has_ground else a - g
     return {"t": [round(float(x), 4) for x in t], "d": [round(float(x), 1) for x in d], "alt": clean(a),
-            "ground": clean(g) if has_ground else None, "agl": clean(agl), "length_m": round(float(d[-1]), 1),
+            "ground": clean(g) if has_ground else None, "agl": clean(agl), "length_m": round(length, 1),
             "step_m": step, "why": why}
 
 

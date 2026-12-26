@@ -211,7 +211,8 @@ export function XYZCanvas({ shown, equal, flipZ, index, hint, children, letters 
           const x = tr.v[0][i], y = tr.v[1][i], z = tr.v[2][i];
           if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) { pen = false; continue; }
           const q = floor ? proj(norm(x, 0), norm(y, 1), zb) : P(x, y, z);
-          if (pen) ctx.lineTo(q[0], q[1]); else { ctx.moveTo(q[0], q[1]); pen = true; }
+          if (pen) ctx.lineTo(q[0], q[1]);
+          else { ctx.moveTo(q[0], q[1]); pen = true; if (!(i + 1 < i1 && [0, 1, 2].every((a) => Number.isFinite(tr.v[a][i + 1])))) ctx.arc(q[0], q[1], 1.5 * r, 0, 7); }      // alone between two gaps: a dot
         }
       };
       ctx.save();

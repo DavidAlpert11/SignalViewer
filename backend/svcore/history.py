@@ -28,6 +28,17 @@ def kind_key(names: Iterable[str]) -> str:
     return hashlib.sha1("\n".join(sorted(names)).encode("utf-8")).hexdigest()[:12]
 
 
+# a finding that got a truer code of its own, by the code it was said with up to 1.62: what was saved then (this table, a results
+# file, a script that reads `check --auto`) still meets it
+WAS = {"noSamples": "nonFinite"}
+
+
+def known_as(key: str) -> str:
+    """A finding's key (code|signals), or its code alone, as it was kept before its code was split."""
+    code, bar, rest = key.partition("|")
+    return WAS.get(code, code) + bar + rest
+
+
 def finding_key(f: Dict[str, Any]) -> str:
     return "%s|%s" % (f.get("code"), ",".join(sorted(f.get("signals") or [])))
 
@@ -141,10 +152,10 @@ def began(rows: Sequence[Dict[str, Any]]) -> List[Dict[str, Any]]:
     for k in last.get("findings") or []:
         first = last
         for r in reversed(rows[:-1]):
-            if k not in (r.get("findings") or []):
+            if known_as(k) not in map(known_as, r.get("findings") or []):
                 break
             first = r
-        out.append({"finding": k, "since": first["name"], "sincePath": first["path"], "runs": sum(1 for r in rows if k in (r.get("findings") or []))})
+        out.append({"finding": k, "since": first["name"], "sincePath": first["path"], "runs": sum(1 for r in rows if known_as(k) in map(known_as, r.get("findings") or []))})
     return out
 
 

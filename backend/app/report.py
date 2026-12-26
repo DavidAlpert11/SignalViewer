@@ -484,6 +484,14 @@ def _draw_contour(ax, pdata: Dict, th: Dict):
     ax.grid(False)
 
 
+def _alone(ax, x, y, s: Dict) -> None:
+    """The samples with a gap on both sides: no line reaches them, a dot each (the app's lonePoints) - no point is left out."""
+    ok = np.isfinite(np.asarray(y, dtype=np.float64))
+    k = ok & ~np.r_[False, ok[:-1]] & ~np.r_[ok[1:], False]
+    if k.any():
+        ax.plot(np.asarray(x)[k], np.asarray(y)[k], ls="none", marker="o", ms=3.2, mew=0, color=s["color"], label="_")
+
+
 def _draw_xyz(ax, pdata: Dict, th: Dict):
     """A 3D axes in place of the 2D one the caller made (same position on the page)."""
     fig, pos = ax.figure, ax.get_position()
@@ -497,6 +505,9 @@ def _draw_xyz(ax, pdata: Dict, th: Dict):
     for tr in tracks:
         ax.plot(tr["x"], tr["y"], tr["z"], color=tr["color"], linewidth=1.2, label=_bidi(" / ".join(tr["labels"])))
         ok = np.isfinite(tr["x"]) & np.isfinite(tr["y"]) & np.isfinite(tr["z"])
+        one = ok & ~np.r_[False, ok[:-1]] & ~np.r_[ok[1:], False]        # (a sample alone between two gaps)
+        if one.any():
+            ax.scatter(np.asarray(tr["x"])[one], np.asarray(tr["y"])[one], np.asarray(tr["z"])[one], s=8, color=tr["color"], depthshade=False)
         if ok.any():
             i = int(np.flatnonzero(ok)[0])
             ax.scatter([tr["x"][i]], [tr["y"][i]], [tr["z"][i]], color=tr["color"], s=12)
@@ -1327,6 +1338,7 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         ls = LINE_STYLES.get(s.get("style") or "", "-")
         if ax2 is not None and s.get("axis") == "right":
             ax2.plot(x, y, color=s["color"], linewidth=float(s.get("width") or 1.5) * 0.8, linestyle=ls, label=_bidi(s["label"]))
+            _alone(ax2, x, y, s)
             continue
         kw = dict(color=s["color"], linewidth=float(s.get("width") or 1.5) * 0.8, label=_bidi(s["label"]))
         if not s.get("state"):
@@ -1351,6 +1363,7 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
                 names.append((tv, sts[i + 1][0] if i + 1 < len(sts) else x[-1], str(val), None, s["color"]))
         else:
             ax.plot(x, y, **kw)
+            _alone(ax, x, y, s)
     if mode == "step":
         ax.set_xlabel("ש'" if pdata.get("lang") == "he" else "s", color=th["axis"], fontsize=8)
         ax.axhline(1.0, color=th["axis"], linewidth=0.6, linestyle=":")
