@@ -2,7 +2,7 @@
 over the time the vehicle worked, in the command's unit, and the steps of the modes the loop was not in control in left out
 (svcore/reportparts.tracking; the stages' tables of svcore/chain.py read the same functions over the same stretch)."""
 from collections import OrderedDict
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -45,6 +45,14 @@ def tracked(store, setpoint: str, measured: str, tol: Optional[float] = None) ->
     return dict(got)
 
 
+def _speed_held(store, setpoint: str, measured: str, modes) -> List[str]:
+    """The modes in which pitch holds the speed (the speed weight says so): a height or climb loop does not hold its command in them."""
+    from svcore import chain as ch
+    p = ch.plan([f"{setpoint.split('/', 1)[0]}/{n}" for n in store.get(setpoint.split("/", 1)[0]).run.signals])
+    kind = next((lp["kind"] for lp in p["loops"] if (lp["setpoint"], lp["measured"]) == (setpoint, measured)), "")
+    return ch.speed_weight(lambda i: store.signal(i), p["speedWeight"], modes)["speedModes"] if p.get("speedWeight") and kind in ("altitude", "climb") else []
+
+
 def _track(store, setpoint: str, measured: str, tol: Optional[float] = None) -> Dict[str, Any]:
     """reportparts.tracking with `window` (app/validity.py), `units` (what was done with them) and `ms` (the response in its command's unit, where it was converted)."""
     from app.validity import active_window, clip
@@ -55,9 +63,11 @@ def _track(store, setpoint: str, measured: str, tol: Optional[float] = None) -> 
     sp, state = clip(store.signal(setpoint), w), store.is_state(setpoint)
     r = rp.tracking(sp, ms, name, tol, state)
     modes = run_modes(store, rid) if r.get("steps") else None
-    if modes:
-        pt = rp.poor_tracking(sp, ms, name, state, modes=modes, frozen=True)
-        off = rp.out_of_control(modes, [m["mode"] for m in pt.get("modes", []) if m.get("inactive")])
+    if modes:                                            # as the stage's own check (svcore/chain.check_loop): by the limits in force
+        from app import thresholds
+        o = thresholds.for_run(store, rid)["values"]
+        pt = rp.poor_tracking(sp, ms, name, state, o["trkFrac"] / 100, o["trkMin"], max_delay=o["trkDelay"], modes=modes, frozen=True)
+        off = rp.out_of_control(modes, [m["mode"] for m in pt.get("modes", []) if m.get("inactive")] + _speed_held(store, setpoint, measured, modes))
         if off:
             r = rp.tracking(sp, ms, name, tol, state, off)
     r["window"], r["units"] = w, um

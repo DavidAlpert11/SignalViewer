@@ -300,7 +300,8 @@ def _step_data(store, spec: Dict, out: Dict, for_html: bool) -> Dict:
         bits = [f'rise {r["rise"] * 1000:.0f} ms' if r.get("rise") else "", f'overshoot {r["overshoot"]:.0f} %' if "overshoot" in r else ""]
         said.append(f'{b.get("label") or b["id"]}: ' + ", ".join(x for x in bits if x))
     if said and not out.get("caption"):
-        out["caption"] = " · ".join(said)
+        # (not a step of the command that was measured: the loop's response worked out from everything it was asked)
+        out["caption"] = ("תגובה משוערת: " if spec.get("lang") == "he" else "Estimated response: ") + " · ".join(said)
     return out
 
 

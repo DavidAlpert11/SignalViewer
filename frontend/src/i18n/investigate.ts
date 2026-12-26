@@ -232,7 +232,7 @@ export const en = {
   wcLagRes: "Resolution {ms} ms.",
   wcShowAligned: "Show aligned (active plot)",
   stepNeedsPairs: "Signals in pairs: the setpoint, then what was measured (RATE.RDes, RATE.R) - add one more.",
-  stepSay: "{name}rise {rise}, overshoot {over} %, settles in {settle} ({n} windows)",
+  stepSay: "{name}estimated response: rise {rise}, overshoot {over} %, settles within 5 % in {settle} ({n} windows)",
   stepNone: "{name}the setpoint barely moves here - record some step inputs (or put the cursors on them)",
   stepRate: "{name}logged at {hz} Hz - a step response needs 40 Hz or more (100+ is better) (ArduPilot: LOG_BITMASK fast attitude / PID logging)",
   stepHint: "The loop's response to a step of its setpoint, estimated from the whole recording (or the cursors' region): many 2-second windows, Wiener deconvolution, averaged - as ArduPilot's PID Review and PID-Analyzer. Rise: 10 → 90 %; settles: within 5 % of its end value.",
@@ -264,7 +264,7 @@ export const en = {
   mxAdd: "Add",
   mxOp_max: "Max", mxOp_min: "Min", mxOp_mean: "Mean (time-weighted)", mxOp_rms: "RMS (time-weighted)", mxOp_std: "Std dev (time-weighted)", mxOp_range: "Range",
   mxOp_first: "First value", mxOp_final: "Final value", mxOp_at: "Value at t", mxOp_argmax: "Time of max", mxOp_argmin: "Time of min",
-  mxOp_overshoot: "Overshoot (%)", mxOp_settle: "Settling time (2 %)",
+  mxOp_overshoot: "Overshoot past the last value (%)", mxOp_settle: "Settling time to the last value (±2 %)",
   mxToSweeps: "Open in Sweeps",
   mxToSweepsHint: "The same table in the Sweeps area: a goal, conditions over the runs, the parallel plot",
   // W6 (MR)

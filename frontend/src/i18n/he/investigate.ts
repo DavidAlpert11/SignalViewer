@@ -233,7 +233,7 @@ export const he: typeof en = {
   wcLagRes: "רזולוציה {ms} ms.",
   wcShowAligned: "הצגה מיושרת (בגרף הפעיל)",
   stepNeedsPairs: "סיגנלים בזוגות: ה-setpoint ואחריו מה שנמדד (RATE.RDes, RATE.R) - הוסיפו עוד אחד.",
-  stepSay: "{name}עלייה {rise}, overshoot {over} %, מתייצב תוך {settle} ({n} חלונות)",
+  stepSay: "{name}תגובה משוערת: עלייה {rise}, overshoot {over} %, מתייצב בתוך 5% תוך {settle} ({n} חלונות)",
   stepNone: "{name}ה-setpoint כמעט לא זז כאן - הקליטו כמה כניסות מדרגה (או שימו את הסמנים עליהן)",
   stepRate: "{name}נרשם ב-{hz} Hz - תגובת מדרגה צריכה 40 Hz ומעלה (100 ומעלה עדיף) (ArduPilot: רישום fast attitude / PID ב-LOG_BITMASK)",
   stepHint: "התגובה של הלולאה למדרגה ב-setpoint שלה, בהערכה מכל ההקלטה (או מהקטע שבין הסמנים): חלונות רבים של 2 שניות, Wiener deconvolution, ממוצע - כמו PID Review של ArduPilot ו-PID-Analyzer. עלייה: 10 → 90 %; מתייצב: בתוך 5 % מהערך הסופי.",
@@ -264,7 +264,7 @@ export const he: typeof en = {
   mxAdd: "הוספה",
   mxOp_max: "מקסימום", mxOp_min: "מינימום", mxOp_mean: "ממוצע (משוקלל לפי זמן)", mxOp_rms: "RMS (משוקלל לפי זמן)", mxOp_std: "סטיית תקן (משוקללת לפי זמן)", mxOp_range: "טווח",
   mxOp_first: "ערך ראשון", mxOp_final: "ערך סופי", mxOp_at: "ערך בזמן t", mxOp_argmax: "זמן המקסימום", mxOp_argmin: "זמן המינימום",
-  mxOp_overshoot: "חריגה (%)", mxOp_settle: "זמן התייצבות (2%)",
+  mxOp_overshoot: "חריגה מעבר לערך האחרון (%)", mxOp_settle: "זמן התייצבות לערך האחרון (±2%)",
   mxToSweeps: "פתיחה במעטפות ריצה",
   mxToSweepsHint: "אותה טבלה באזור מעטפות ריצה: מטרה, תנאים על הריצות, גרף הקואורדינטות המקבילות",
   // W6 (MR)
