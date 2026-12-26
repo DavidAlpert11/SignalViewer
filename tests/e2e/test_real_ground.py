@@ -84,8 +84,8 @@ def test_a_photo_already_on_this_computer_is_used_by_itself(flown, tmp_path):
     pg.wait_for_timeout(5200)                                                        # (what there is, is read again every few seconds)
     pg.locator(".map-layers-btn").click()
     pg.locator(".ml-kinds .ml-card[data-base=auto] .ml-pick").click()                 # Map: the drawing, no photo over it, no caption
-    pg.wait_for_function("window.__sv.state().geoBase === 'offline' && !document.querySelector('.ground-note')")
-    pg.locator(".ml-kinds .ml-card[data-base=land] .ml-pick").click()                 # Realistic
+    pg.wait_for_function("window.__sv.state().geoBase === 'offline' && !document.querySelector('.ground-note')?.innerText.includes('Illustrated')")
+    pg.locator(".ml-kinds .ml-card[data-base=land] .ml-pick").click()                 # Landscape
     pg.keyboard.press("Escape")
     pg.wait_for_function(f"{layers} === 2", timeout=20000)
     pg.locator(".g3-cam-above").click()
@@ -102,14 +102,14 @@ def test_the_drawn_ground_says_so_on_every_picture_of_it(flown, tmp_path):
     saved one, in Hebrew; not over the drawing."""
     pg = flown
     note = pg.locator(".ground-note")
-    assert note.inner_text() == "Illustrated ground: houses, streets, fields, trees are not real"
+    assert note.inner_text() == "Illustrated ground: houses, streets, fields, trees are not real · Vehicles not to scale"
     pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].clean = true; return ws; })")
     assert note.is_visible()
     _pixels(pg)
     sizes = {}
     for base in ("land", "offline"):
         pg.evaluate("(b) => window.__sv.setState({ geoBase: b })", base)
-        pg.wait_for_function("(n) => document.querySelectorAll('.ground-note').length === n", arg=1 if base == "land" else 0)
+        pg.wait_for_function("(on) => document.querySelector('.ground-note')?.innerText.includes('Illustrated') === on", arg=base == "land")
         out = str(tmp_path / f"{base}.png")
         pg.locator(".plot:has(.globe3d) .plot-more").click()
         menu_item(pg, "Save image")
@@ -122,7 +122,8 @@ def test_the_drawn_ground_says_so_on_every_picture_of_it(flown, tmp_path):
         pg.wait_for_timeout(300)
         im = Image.open(out).convert("RGB")
         w, h = im.size
-        row = im.crop((int(w * .42), h - 17, int(w * .58), h - 9)).convert('L')
+        # (wide of the middle: over the drawing the line is only of the vehicles' size)
+        row = im.crop((int(w * .36), h - 17, int(w * .42), h - 9)).convert('L')
         sizes[base] = (sum(v > 200 for v in row.getdata()) / (row.width * row.height), min(row.getdata()))
     assert sizes["land"][0] > 0.5 and sizes["land"][1] < 110 and sizes["offline"][1] > sizes["land"][1] + 40, sizes      # a light band with dark words on it
     pg.evaluate("window.__sv.setState({ geoBase: 'land', lang: 'he' })")

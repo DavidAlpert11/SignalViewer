@@ -8,6 +8,7 @@
 <style>/*__PAGE_CSS__*/
   #fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--bg); }
   #coarse { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(34em, 60%); margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 12px; color: var(--muted, #5a6979); }
+  #wrap:has(#drawn:not([hidden])) .svrel { bottom: 52px; }       /* over the line about the picture, not on it */
   #wrap:has(#coarse:not([hidden])) .svrel { bottom: 80px; }       /* over the line about the ground, not on it */
   #drawn { position: absolute; bottom: 8px; inset-inline-end: 8px; max-width: 60%; margin: 0; background: var(--panel); border-radius: 4px; padding: 1px 6px; font-size: 12px; color: var(--ink, inherit); pointer-events: none; }
   .hint { font-size: 12px; color: var(--muted, #5a6979); margin-inline-start: 4px; }
@@ -63,8 +64,26 @@ $("att").textContent = D.attribution;
 // P5: say what the ground is - always how far apart its known heights are (the source's, not the grid drawn here); a line when it is coarse
 if (D.step) $("tgrid").textContent = S.terrain.replace("{grid}", D.stepWords);
 if (D.coarse) { $("coarse").textContent = S.coarse.replace("{grid}", D.stepWords); $("coarse").hidden = false; }
-if (D.drawn) { $("drawn").textContent = S.drawnGround; $("drawn").hidden = false; $("coarse").style.bottom = "34px"; }      // on the picture: it stays when the page is photographed
-const overGround = (o) => (o.coarse ? S.aglCoarse.replace("{grid}", o.coarse) : S.agl), groundOf = (o) => (o.coarse ? S.groundCoarse.replace("{grid}", o.coarse) : S.ground);
+if (D.nowhere) $("att").textContent = D.nowhere;      // no place, no map: no credits of one
+// on the picture itself, so that it stays when the page is photographed: what is drawn there and is not so
+const said = (larger) => { const x = [D.nowhere, D.drawn ? S.drawnGround : "", larger ? S.notToScale : ""].filter(Boolean).join(" · ");
+  if ($("drawn").textContent !== x) { $("drawn").textContent = x; $("drawn").hidden = !x; if (D.drawn) $("coarse").style.bottom = "34px"; } };
+said(false);
+// one vehicle by two sources: under 20 m apart most of the time, a truth and what measures it 100 (as Globe3D.tsx oneVehicle)
+const pairs = new Map();
+const oneVehicle = (a, b) => {
+  const key = [D.objects.indexOf(a.o), D.objects.indexOf(b.o)].sort().join();
+  if (!pairs.has(key)) {
+    const p = a.o, q = b.o, d = [];
+    for (let i = 0, j = 0; i < p.t.length; i++) { while (j < q.t.length - 1 && q.t[j + 1] <= p.t[i]) j++;
+      if (p.t[i] >= q.t[0] && p.t[i] <= q.t[q.t.length - 1]) { const k = Math.min(q.t.length - 1, j + 1), f = q.t[k] > q.t[j] ? (p.t[i] - q.t[j]) / (q.t[k] - q.t[j]) : 0, at = (r) => q[r][j] + (q[r][k] - q[r][j]) * f;
+        d.push(Math.hypot(at("e") - p.e[i], at("n") - p.n[i], at("u") - p.u[i])); } }
+    d.sort((x, y) => x - y);
+    pairs.set(key, d.length > 2 && d[d.length >> 1] < (p.oneOf && q.oneOf ? 100 : 20));
+  }
+  return pairs.get(key);
+};
+const overGround = (o) => D.nowhere ? S.overPlain : (o.coarse ? S.aglCoarse.replace("{grid}", o.coarse) : S.agl), groundOf = (o) => (o.coarse ? S.groundCoarse.replace("{grid}", o.coarse) : S.ground);
 $("exT").textContent = S.ex;
 $("nothere").textContent = S.notHere;                        // RP 6: what only the app shows, said once
 // (in a report it is light or dark as the page is, whatever the computer prefers: a dark map stood in a light page)
@@ -588,11 +607,15 @@ if (!webgl()) {
     for (const q of places) { const p = q.p, k = Math.floor(p.e.length / 2), s = toScreen(p.e[k], p.u[k] * ex + (p.kind === "point" ? POLE : 0), -p.n[k]);
       if (s[2] < 1) { const dy = free(s[0], s[1] - 16, p.name), tag = svPlaceTag(labels, s[0], s[1], dy === null ? { ...p, name: "" } : p); tag.title = p.name; if (dy) tag.lastChild.style.transform = `translateY(${dy}px)`; } }
     const scr = objs.map((ob) => toScreen(ob.at.x, ob.at.y, ob.at.z)), sitOn = sitting(), spots = [];
+    let larger = false;
     objs.forEach((ob, i) => {
       const d = camera.position.distanceTo(ob.body.position);
-      ob.body.scale.setScalar(ob.o.still ? ob.reach : Math.max(ob.reach, ob.size * (follows() ? 3 : 1.1) * px * d));     // INS-L: a model at its size, never too small to see; with the camera on it, large enough to see what moves (WA-14)
+      // (as the app's map, sceneSize.ts drawnPx: smaller again where something else is nearer to it than that, so the gap is what is seen)
+      const gap = Math.min(...objs.map((q, j) => j === i || !q.visible || oneVehicle(ob, q) ? Infinity : Math.hypot(scr[j][0] - scr[i][0], scr[j][1] - scr[i][1])));
+      ob.body.scale.setScalar(ob.o.still ? ob.reach : Math.max(ob.reach, Math.min(ob.size * (follows() ? 3 : 1.1), gap < 3 ? Infinity : Math.max(7, 0.35 * gap)) * px * d));     // INS-L: a model at its size, never too small to see; with the camera on it, large enough to see what moves (WA-14)
       { const across = 2 * ob.body.scale.x / (px * d), q = Math.min(1, Math.max(0, (D.tintPx[1] - across) / (D.tintPx[1] - D.tintPx[0]))), far = q * q * (3 - 2 * q);      // from far the whole body in its colour (scenesize.whole_tint)
         if (ob.far !== far) { ob.far = far; for (const k of ob.tinted) k.m.color.copy(k.near).lerp(k.far, far); } }
+      larger = larger || (ob.visible && ob.body.scale.x > 1.15 * ob.reach);
       ob.disc.scale.setScalar(Math.max(ob.reach * 0.6, ob.size * 0.6 * px * camera.position.distanceTo(ob.disc.position)));
       const mine = sitOn === ob;                                         // sitting on it: no name on yourself
       if (ob.visible && scr[i][2] < 1 && D.names !== false && !mine && d > 1) {
@@ -600,6 +623,7 @@ if (!webgl()) {
         if (at) at.names.push(ob.o.name); else spots.push({ x: scr[i][0], y: scr[i][1], names: [ob.o.name] });
       }
     });
+    said(larger);
     for (const q of spots) { const text = q.names.slice(0, 4).join(" · ") + (q.names.length > 4 ? ` +${q.names.length - 4}` : ""), dy = free(q.x + 6, q.y - 26, text);
       if (dy !== null) put("lab", q.x, q.y + dy, text).dir = "auto"; }
     for (const q of rlG) if (q.falls) q.m.visible = RL.curtain || level;      // the curtain: the side view's, unless it was asked for (as the app's map)

@@ -341,7 +341,7 @@ flight. Nothing is copied; each file keeps its own rate.
   marked ☁ (*Satellite*, *Satellite + roads*, the street and topographic maps; greyed out with the reason
   when *Settings → Never use the network* is on), *Borders* (country borders and names over the map, with
   no internet too) and **My maps**. Opening the picker downloads nothing.
-  *Realistic* draws the place as it might look, anywhere on earth, with no internet: the heights, shores, main roads and where towns, woods and
+  *Landscape* draws the place as it might look, anywhere on earth, with no internet: the heights, shores, main roads and where towns, woods and
   deserts are come from the app's data; each field, tree and roof is made up, and the map says so. A real photo you already have (your own
   MBTiles, satellite pictures seen before) lies over it by itself.
   - **Add a map…** takes a raster **MBTiles** file (fully offline) or your organisation's tile server

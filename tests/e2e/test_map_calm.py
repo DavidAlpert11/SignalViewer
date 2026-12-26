@@ -117,7 +117,8 @@ def test_the_first_map_has_few_controls(pg):
     n = pg.locator(".obj-chip").count()                                           # each object: its eye, its name, ×
     print(plot["names"])
     print("plot", plot["controls"], plot["words"], "bar", bar["controls"])
-    assert plot["controls"] <= 16 + 3 * n and plot["words"] <= 36 and bar["controls"] <= 9, (plot, bar)
+    # (45: 36, and the 9 words that say where this is and that the vehicles are not to scale - three giants on one spot hid an 87 m miss)
+    assert plot["controls"] <= 16 + 3 * n and plot["words"] <= 45 and bar["controls"] <= 9, (plot, bar)
     assert not any("ground" in n for n in plot["names"])                          # the predicted fall waits in Tools
     for typed, cmd in (("third object", "map-third"), ("relation", "map-relation"), ("own time", "map-owntime"), ("measure distance", "map-measure"),
                        ("events on the map", "map-events"), ("ring", "map-rings"), ("height profile", "map-profile"), ("predicted fall", "map-fall"), ("curtain", "map-curtain")):

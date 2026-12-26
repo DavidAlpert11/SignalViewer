@@ -94,7 +94,7 @@ interface NamesInput {
   /** the map itself is on screen: before it, no names (they stood on nothing) */
   ready: () => boolean;
   /** for the tests: the names on screen after each pass, and what the pass cost */
-  onShown?: (names: string[], zoom: number, ms: number) => void;
+  onShown?: (names: string[], zoom: number, ms: number, towns: number) => void;
 }
 
 const R_EARTH = 6371008;
@@ -196,7 +196,7 @@ export function globeNames(cz: C, w: Widget, inp: NamesInput): () => void {
       live.set(k, { label, dot });
       changed = true;
     }
-    inp.onShown?.([...want.values()].map((v) => v.c.text), z, performance.now() - t0);
+    inp.onShown?.([...want.values()].map((v) => v.c.text), z, performance.now() - t0, [...want.values()].filter((v) => v.c.place).length);
     if (changed) w.scene.requestRender();
   };
 

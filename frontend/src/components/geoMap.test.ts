@@ -2,7 +2,7 @@
 // dashes going on across a tile's edge - and the one rule for which names show at which zoom
 import { describe, expect, test } from "vitest";
 import type { Country } from "../worldCountries";
-import { BORDER_DASH, borderRings, borderRuns, borderWidth, countryShown, landBorders, placeShown, strokeBorders, type BorderRing } from "./geoMap";
+import { BORDER_DASH, borderRings, borderRuns, borderWidth, countryShown, landBorders, nearestTown, placeShown, strokeBorders, type BorderRing } from "./geoMap";
 
 const lonOf = (x: number) => x * 360 - 180, latOf = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
 
@@ -138,4 +138,13 @@ describe("which names at which zoom", () => {
     for (const l of lines) { expect(l.line).toBe(true); expect(l.x1 - l.x0).toBeLessThan(0.0002); expect(l.y1 - l.y0).toBeGreaterThan(0.02); }
     expect(borderRuns(lines, 0.5, 0.4, 2560, 256, 256).every((r) => r.pts.every((v, i) => i % 2 === 1 || Math.abs(v - 71.1) < 1))).toBe(true);   // never closed back
   });
+});
+
+test("the nearest town, over the date line too; none in the open sea", () => {
+  const p = (n: string, x: number, y: number, a?: number) => ({ n, h: "", x, y, r: 5, a });
+  const all = [p("Near", 9.7667, 47.5167), p("Quarter", 9.66, 47.394, 1), p("Dateline", 179.9, 0)];
+  expect(nearestTown(all, 47.394, 9.66)?.place.n).toBe("Near");
+  expect(nearestTown(all, 47.394, 9.66)!.m / 1000).toBeCloseTo(15.8, 0);
+  expect(nearestTown(all, 0, -179.9)?.place.n).toBe("Dateline");
+  expect(nearestTown(all, -40, -100)).toBeNull();
 });

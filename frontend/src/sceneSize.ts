@@ -54,3 +54,9 @@ export function ringSize(reach: number, least: number, pxPerM: number, side: num
 
 /** A vehicle's half size (m): as stated; else its model's own, never more than a fortieth of the scene (a model a twentieth of it across). */
 export const reachOf = (own: number, size: number, stated?: number | null): number => (stated ? stated : size > 0 ? Math.min(own, size / 40) : own);
+
+/** How large (px, across) a vehicle is drawn: `base` - large enough to be seen - unless something else than itself is nearer to it on the
+ *  screen than that (`gap`, px): then it shrinks towards its true size, so that the gap between them is what is seen (no gap to see: as if alone). */
+export const drawnPx = (base: number, truePx: number, gap: number): number => gap < 3 ? Math.max(truePx, base) : Math.max(truePx, Math.min(base, Math.max(14, 0.7 * gap)));
+/** Drawn larger than it is: the picture says "not to scale". */
+export const isLarger = (px: number, truePx: number): boolean => px > 1.15 * truePx;

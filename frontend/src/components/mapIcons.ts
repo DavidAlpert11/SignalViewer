@@ -4,7 +4,7 @@ import { ICON_PATHS } from "./mapIconPaths";
 /* Top-view silhouettes of the objects (the chips, the dialogs), in a 100 x 100 box around (0, 0) with the nose pointing up. The
    outlines are the 3D models' own (mapIconPaths.ts, made by tools/make_map_icons.py). */
 
-export const OBJECT_KINDS: ObjectKind[] = ["aircraft", "uav", "drone", "missile", "ship", "vehicle"];
+export const OBJECT_KINDS: ObjectKind[] = ["aircraft", "uav", "drone", "missile", "ship", "vehicle", "target"];
 
 /** A small preview of an icon (for buttons): an SVG data URL. */
 export function iconSvg(kind: ObjectKind, color: string): string {

@@ -32,7 +32,7 @@ OpenStreetMap from Geofabrik extracts (© OpenStreetMap contributors, ODbL). The
 from them (`backend/app/basemap.py`, cached in `~/.signalviewer/tiles`); the map shows the
 attribution. To refresh the data, run the tool again.
 
-**The landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Realistic*). What is real in it: the heights,
+**The landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Landscape*). What is real in it: the heights,
 the shore, lakes, rivers and main roads, where the towns and the glaciers are, and what covers the land. What is made up, by rules:
 everything finer - fields, the grain of a town, rock bands, dunes, small ridges between two known heights, waves. Single things nobody
 surveyed (a field with its edge, a block of roofs) fade out as one comes near - full where a pixel is 5 m of ground, gone at 0.7 m, a
@@ -421,6 +421,11 @@ turns the whole track. See also the [limitations](limitations.md).
   HTML pages start on it and have the same row under their own time slider.
 - **Several files.** *Objects of all N files* beside *+ Object* adds every open file's objects at once, each named with
   its file.
+- **Not to scale.** A vehicle is drawn large enough to be seen. Where another object, or a point aimed at, is nearer to it on the screen than
+  that, it shrinks towards its true size, so that the gap is what is seen (two sources of one vehicle - its truth and a navigation - do not
+  count as two). While anything is larger than it is, the line at the bottom says *Vehicles not to scale*; the report's 3D page does the same.
+- **A target.** An object named *target* / *tgt* is drawn as a target (choose another kind in its window). A recording whose first finding is
+  a missed target opens on the closest approach; *Fit* shows the whole track.
 - **Points aimed at.** A target, an impact point, a waypoint or a commanded position (by name - see
   [Name your signals](naming.md)) whose values hold between steps is drawn as points: each point it held (waypoints
   numbered), the one in force marked (⊕ ⊗ ◆ ◎) with a dashed line from the primary and the distance. One that moves stays

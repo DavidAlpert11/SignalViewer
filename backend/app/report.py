@@ -879,6 +879,8 @@ def story_of(store, tab: Dict, replay: Dict, lang: str) -> List[Dict]:
         return moments([], events, lang=lang)
     geo = mp.get("geo") or {}
     want = [o for o in ((mp.get("scene") or {}).get("objects") or geo.get("objects") or []) if o.get("lat") and o.get("lon") and not o.get("hidden")]
+    from app.scene3d import nowhere
+    grid = nowhere(store, geo, want)                      # (no place: no ground is known under it)
     try:
         from app.routes.export import acmi_objects
         raw = acmi_objects(want, store)
@@ -889,7 +891,7 @@ def story_of(store, tab: Dict, replay: Dict, lang: str) -> List[Dict]:
         lat, lon = np.asarray(o["lat"], dtype=float), np.asarray(o["lon"], dtype=float)
         ok = np.isfinite(lat) & np.isfinite(lon)
         g, step = np.full(len(lat), np.nan), None
-        if ok.any():
+        if ok.any() and not grid:
             idx = np.flatnonzero(ok)[:: max(1, int(ok.sum()) // 600)]          # the ground: ~600 points, interpolated
             from app import basemap
             got, steps = basemap.ground_and_step(lat[idx], lon[idx])
@@ -897,7 +899,7 @@ def story_of(store, tab: Dict, replay: Dict, lang: str) -> List[Dict]:
             if np.isfinite(gg).any():
                 step = float(np.nanmax(steps))
                 g = np.interp(np.arange(len(lat)), idx, np.where(np.isfinite(gg), gg, np.nanmedian(gg)))
-        objs.append({"name": o["name"], "t": o["t"], "lat": lat, "lon": lon, "alt": o["alt"], "ground": g if np.isfinite(g).any() else None, "step": step,
+        objs.append({"name": o["name"], "t": o["t"], "lat": lat, "lon": lon, "alt": o["alt"], "ground": g if np.isfinite(g).any() else None, "step": step, "plain": grid,
                      "roll": o["roll"]})
     places = [p for p in (geo.get("places") or []) if isinstance(p, dict) and (p.get("kind") or "point") == "point"]
     sc = mp.get("scene") or {}

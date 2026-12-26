@@ -78,7 +78,7 @@ def _wait_for_tiles(pg, asked, prefix, tries=40):
 
 
 def test_automatic_map_is_offline_and_online_layers_are_marked(pg):
-    """O1: a new user's map (Realistic, drawn from the app's own data) asks only for the offline map's tiles and shows no online sign;
+    """O1: a new user's map (Landscape, drawn from the app's own data) asks only for the offline map's tiles and shows no online sign;
     choosing an online layer shows the sign beside the layer menu."""
     asked, ground = [], []
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)

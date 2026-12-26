@@ -1,6 +1,7 @@
 """The site a recording is judged against: the site file beside it (svcore/site.py) and the 3D models a person placed on the
 map and marked *A structure to keep away from* (frontend siteModels.ts tells them) - one site, judged by one code."""
 import os
+import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from svcore import site as st_
@@ -33,7 +34,15 @@ def has_site(store, rid: str) -> bool:
     return bool(getattr(store, "site_models", None)) or bool(st_.find_site_file(run.beside or run.file_path))
 
 
-def vehicle_drawn(store, rid: str, lat: str = "") -> Dict[str, Any]:
+_TARGET = re.compile(r"(^|[^a-z])(target|tgt)([^a-z]|$)|מטרה", re.I)
+
+
+def is_target(name: str) -> bool:
+    """An object named a target (target, tgt, Target.ned, מטרה): what the vehicle flies at, not one of its kind (frontend movingParts.isTarget)."""
+    return bool(_TARGET.search(re.sub(r"([a-z])([A-Z])", r"\1 \2", name or "")))
+
+
+def vehicle_drawn(store, rid: str, lat: str = "", name: str = "") -> Dict[str, Any]:
     """The recording's own vehicle as every scene draws it, the app's map and a report's: the kind or the 3D file a person chose
     for it on a map (store.drawn; the object at `lat`, else the recording's first), else the site file's word and size (INS-L), else
     what the names suggest."""
@@ -41,7 +50,10 @@ def vehicle_drawn(store, rid: str, lat: str = "") -> Dict[str, Any]:
     run = store.get(rid).run
     v = st_.vehicle_beside(run.beside or run.file_path)
     mine = [o for o in getattr(store, "drawn", None) or [] if o["run"] == rid]
-    own: Dict[str, Any] = next((o for o in mine if o.get("lat") == lat), mine[0] if mine else {})
+    own: Dict[str, Any] = next((o for o in mine if o.get("lat") == lat), {})
+    if not own and is_target(name):
+        return {"kind": "target", "reach": None, "run": rid}
+    own = own or (mine[0] if mine else {})
     return {"kind": own.get("kind") or v.get("kind") or vehicle_of(list(run.signals)), "reach": v.get("reach"), "run": rid,
             **({"model": own["model"]} if own.get("model") else {})}
 
