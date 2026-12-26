@@ -310,3 +310,22 @@ def test_the_line_over_plots_and_a_saved_template_of_ones_own(quad):
     pg.locator(".run-answer[data-step=look]").wait_for(timeout=30000)
     pg.locator(".run-answer .ra-close").click()
     pg.wait_for_selector(".run-answer", state="detached")
+
+
+def test_a_small_vehicle_is_looked_at_from_near_before_the_camera_sits_in_it(quad):
+    """The owner, 2026-12-26: a drone vanished at 4 m, before a detail of it was seen. The wheel comes to its body, and only then into it."""
+    pg = quad
+    pg.evaluate("window.__sv.setState(s => { const ws = structuredClone(s.ws), p = ws.tabs[0].plots[0]; p.objects = p.objects.filter((o) => o.id === 'A'); p.followObject = 'A'; return { ws }; })")
+    pg.wait_for_timeout(2500)
+    now = "(() => { const { widget: w, Cesium: C } = window.__svGlobe; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i); if (p instanceof C.Model) return [p.show, C.Cartesian3.magnitude(w.camera.position)]; } })()"
+    box = pg.locator(".globe3d canvas").first.bounding_box()
+    pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    seen = []
+    for _ in range(60):
+        pg.mouse.wheel(0, -200); pg.wait_for_timeout(150)
+        seen.append(pg.evaluate(now))
+        if not seen[-1][0]:
+            break
+    near = min(d for shown, d in seen if shown)
+    assert near < 2.5, seen                                                        # seen from as near as this ...
+    assert not seen[-1][0] and seen[-1][1] < 1.3, seen[-4:]                           # ... and then the view from it

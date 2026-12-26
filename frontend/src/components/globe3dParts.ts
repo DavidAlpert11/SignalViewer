@@ -176,18 +176,20 @@ export function spanOf(points: [number, number, number][]): number {
 }
 
 /** How much of the whole body takes the object's colour, by the size it is drawn at (`px`: across its sphere on the screen - the
- *  body itself is about half of that): all of it under 110 (a white airliner of 40 px is lost on a light map), none over 260,
+ *  body itself is about half of that): all of it under 60 (a white airliner of 20 px is lost on a light map), none over 120 - a vehicle on a map is
+ *  109 at least: it is seen as it is, its edge and accents in the colour (until 1.62 up to 260: a blot of one colour, owner 2026-12-26),
  *  between them it blends - no jump while zooming. The report has the same rule (svcore/scenesize.py whole_tint). */
 export function wholeTint(px: number): number {
-  const k = Math.min(1, Math.max(0, (260 - px) / (260 - 110)));
+  const k = Math.min(1, Math.max(0, (120 - px) / (120 - 60)));
   return k * k * (3 - 2 * k);
 }
 
 /** The object's colour on the model's accent parts alone (tools/model_kit.py: the material "accent"): a shader sees no names, so it
  *  is known by the ratio of its colour, which no other material comes near; its contact shadow is kept. The rest looks as it is near, and takes the colour from far (`u_all`: wholeTint). */
 export const ACCENT: readonly [number, number, number] = [0.95, 0.42, 0.06];
-/** The sky's light on the side away from the sun: without it a white wing is grey and a blue tail is not the blue of its track. */
-const FILL = 0.35;
+/** The light of the sky and of the ground: what faces up is lit by the sky also with the sun low or behind, what faces down a little. Without it
+ *  a white wing is grey, a blue tail is not the blue of its track, and a dark drone is a black shape. */
+const SKY = 0.8, EARTH = 0.3;
 export function bodyTint(cz: C, css: string): import("cesium").CustomShader {
   const c = cz.Color.fromCssColorString(css), lin = (v: number) => v ** 2.2, [r, g, b] = ACCENT;
   return new cz.CustomShader({
@@ -195,7 +197,9 @@ export function bodyTint(cz: C, css: string): import("cesium").CustomShader {
     fragmentShaderText: `void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { vec3 c = material.diffuse; float r = max(c.r, 0.0001);
       if (abs(c.g / r - ${(g / r).toFixed(4)}) < 0.05 && abs(c.b / r - ${(b / r).toFixed(4)}) < 0.05) material.diffuse = u_tint * r / ${r.toFixed(3)};
       else material.diffuse = mix(material.diffuse, u_tint * (0.45 + 0.55 * max(c.r, max(c.g, c.b))), u_all);
-      material.emissive += material.diffuse * ${FILL}; }`,
+      vec3 up = normalize(czm_viewRotation * normalize(fsInput.attributes.positionWC)), n = normalize(material.normalEC), v = normalize(-fsInput.attributes.positionEC);
+      float sky = 0.5 + 0.5 * dot(n, up), edge = pow(1.0 - max(0.0, dot(n, v)), 3.0);
+      material.emissive += material.diffuse * mix(${EARTH.toFixed(2)}, ${SKY.toFixed(2)}, sky) + vec3(0.10) * edge * sky; }`,
   });
 }
 

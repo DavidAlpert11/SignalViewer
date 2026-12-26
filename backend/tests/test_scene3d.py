@@ -280,4 +280,4 @@ def test_the_colour_from_far_is_one_rule_in_the_app_and_the_report(rid):
     v = [whole_tint(x) for x in range(20, 400, 4)]
     assert v[0] == 1 and v[-1] == 0 and v == sorted(v, reverse=True) and max(a - b for a, b in zip(v, v[1:])) < 0.05
     html = scene3d.build_html(scene3d.scene_data(store, spec3d(rid)), "light", "en", fallback_png=b"x")
-    assert '"tintPx":[110.0,260.0]' in html and "ob.tinted" in html
+    assert '"tintPx":[60.0,120.0]' in html and "ob.tinted" in html

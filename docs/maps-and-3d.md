@@ -224,7 +224,7 @@ this one opens a session of this one as before.
 the object"). *From above* (**T**, or Ctrl+K *Map camera: From above*) shows the whole track from straight above, north up, with
 a scale and a north arrow (`MapScale.tsx`); *Fit* then stays above, and *Free*, or turning the view, leaves it. It is where the
 camera is, not a saved choice. *On the object* (`followObject` set): the camera stays on it, a drag turns around it, the wheel /
-+ − go towards the object itself down to 1 m, sitting on it (within 15 m its own model and any within 20 m of it are hidden).
++ − go towards the object itself down to 1 m, sitting on it (at its body, 15 m at most, its own model and any beside it are hidden).
 `mapCamera` reads every older `camera` value (`"top"`, `"chase"`, `"cockpit"`, `"lookat"`) by `followObject` alone; Free writes
 `camera: "free"`, On the object clears it.
 
@@ -239,7 +239,7 @@ and *Curtain to the ground* (`curtain`; absent: on by itself in *From the side*,
 on the ground drawn there or is not drawn (while the map arrives the ground is a coarse one). What is on beyond its view's own is
 said on the bar, with × to turn it off. *Clean picture* leaves the tracks, the vehicle, what it aims at and your places.
 
-**Colours and shapes.** From far a vehicle is all in its object's colour, near only its accent parts are, blended between
+**Colours and shapes.** Its edge and accent parts are in its object's colour; drawn very small (under 60 px across) all of it is, blended up to 120
 (`wholeTint`; the report has the same rule). A ring is what you chose or the camera is on; the pair has flags (full: the reference,
 empty: the compared one); a target is ✚, a waypoint ◆, a command ■, an impact ✕. *Events*: off, dots (the name on a hover), or with
 names (`showEvents`: false, `"dots"`, true; absent: a log's events, and dots for a run's modes).
@@ -313,7 +313,7 @@ the setting at once, in the app and in the pages and pictures made after.
   atmosphere, lighting, fog; soft model shadows only while the camera is on an object.
 - **In space**: a drop line and a dark disc under each object; its last 10 s brighter over the whole track.
 - **Flights**: every camera change eases there over ~1.2 s (none with the system's *reduce motion*).
-- **On it**: On the object zoomed all the way in (within 15 m) hides its own model (and any within 20 m) -
+- **On it**: On the object zoomed all the way in (to its body, 15 m at most) hides its own model (and any beside it) -
   the view from the object, turned by a drag (Cockpit until 2026-11-16).
 - **Flight display** (*Display* in the bar, On the object) and a **mini-map** while the
   camera is near an object (a click flies there).

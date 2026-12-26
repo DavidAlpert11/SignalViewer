@@ -59,7 +59,7 @@ def is_larger(px: float, true: float) -> bool:
     return px > 1.15 * true
 
 
-TINT_PX = (110.0, 260.0)
+TINT_PX = (60.0, 120.0)
 
 
 def whole_tint(px: float) -> float:

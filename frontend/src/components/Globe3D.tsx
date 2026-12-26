@@ -175,8 +175,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const reaches = useRef(new Map<string, number>());        // each object's half size as drawn (m)
   // a person's own file on a point that does not move (a building): its true size at every distance, and never hidden
   const still = useRef(new Set<string>());
-  /** the camera sits on an object from here: 15 m, down to 4 for a small one - it is to be looked at from close by; nobody sits on a building */
-  const sitAt = (id: string) => still.current.has(id) ? 0 : Math.max(4, Math.min(SIT_M, 4 * (reaches.current.get(id) ?? SIT_M)));
+  /** the camera sits on an object from here: at its body, 15 m at most - a drone of half a metre was gone at 4 m, before a detail of it was seen
+   *  (owner, 2026-12-26); 1.15 m at least, where the wheel stops; nobody sits on a building */
+  const sitAt = (id: string) => still.current.has(id) ? 0 : Math.max(1.15, Math.min(SIT_M, 1.15 * (reaches.current.get(id) ?? SIT_M)));
   /* per object, built once (when the objects or their data change) and only moved as time passes:
      rebuilding lines, colours (materials) and labels every frame held playback below 1 fps */
   interface Drawn { idx: number[]; /** after which of its points it has no place until the next one: no line there */ cuts: Set<number>; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
@@ -732,7 +733,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
               ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.5), colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75, silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }
               : { customShader: bodyTint(cz, o.color),
                 // a light edge, as the track's; not on a solution that flies inside the truth: two edges there were one white blot
-                ...(o.track === "dash" ? {} : { silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }) }),
+                ...(o.track === "dash" ? {} : { silhouetteColor: cz.Color.fromCssColorString(o.color), silhouetteSize: HALO }) }),
           });
           if (!alive || w.isDestroyed()) return;
           m.show = false;
@@ -1459,12 +1460,13 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const fs = follow ? states.get(follow) : undefined;
     const cam = w.camera;
     const fly = flyRef.current;
+    w.scene.screenSpaceCameraController.minimumZoomDistance = fs ? Math.min(1, sitAt(fs.id) / 3) || 1 : 1;       // (the wheel gets to a small one's body too)
     const from = fly ? { pos: cam.positionWC.clone(), dir: cam.directionWC.clone(), up: cam.upWC.clone() } : null;
     if (fs) {
       // the distance kept on the object is the camera's in the object's frame (a jump of the time moves the
       // frame with it); entering, the distance to it
       const onIt = !cz.Matrix4.equals(cam.transform, cz.Matrix4.IDENTITY);
-      const range = Math.max(still.current.has(fs.id) ? 1.15 * (reaches.current.get(fs.id) ?? 1) : 1, onIt ? cz.Cartesian3.magnitude(cam.position) : cam.positionCartographic ? cz.Cartesian3.distance(cam.positionWC, fs.pos) : 2000);
+      const range = Math.max(still.current.has(fs.id) ? 1.15 * (reaches.current.get(fs.id) ?? 1) : Math.min(1, sitAt(fs.id) / 2), onIt ? cz.Cartesian3.magnitude(cam.position) : cam.positionCartographic ? cz.Cartesian3.distance(cam.positionWC, fs.pos) : 2000);
       cam.lookAt(aimPoint(fs), turned(fs, cam, range));
     }
     if (!follow) {
@@ -1912,8 +1914,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const fs = plot.followObject ? scene3.current.drawn.get(plot.followObject) : undefined;
     const c = w.camera, h = c.positionCartographic?.height ?? 1000;
     const d = fs && fs.label ? cz0.Cartesian3.distance(c.positionWC, fs.label.position) : h;
-    // on the object: towards it, down to 1.5 m - never past it (the wheel stops at its surface)
-    c.zoomIn(fs ? (dir > 0 ? Math.max(0, Math.min(d * 0.35, d - 1.5)) : -d * 0.35) : dir * Math.max(5, d * 0.35));
+    // on the object: towards it, down to its middle - never past it (the wheel stops at its surface)
+    c.zoomIn(fs ? (dir > 0 ? Math.max(0, Math.min(d * 0.35, d - Math.min(1.5, sitAt(plot.followObject!) / 2))) : -d * 0.35) : dir * Math.max(5, d * 0.35));
     updateRef.current();
   };
 
