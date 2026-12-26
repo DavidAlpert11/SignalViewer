@@ -702,7 +702,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             // (a car or a ship goes where it points: its course is its heading, nothing to doubt)
             ...(derivedAttitude(o, allObjs) && !["vehicle", "ship"].includes(shownKind(o, useApp.getState().runs))
               ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.5), colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75, silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }
-              : { customShader: bodyTint(cz, o.color), silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }),
+              : { customShader: bodyTint(cz, o.color),
+                // a light edge, as the track's; not on a solution that flies inside the truth: two edges there were one white blot
+                ...(o.track === "dash" ? {} : { silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }) }),
           });
           if (!alive || w.isDestroyed()) return;
           m.show = false;
