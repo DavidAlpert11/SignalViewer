@@ -83,7 +83,7 @@ filter on any axis and the count and the table follow.
 
 </div>
 <div class="sv-row__media" markdown>
-![Sweeps, Data: a filter on energy and then on roll error narrows the 810 runs step by step; the count above the plot follows each step](images/45_sweeps_filter.gif){ loading=lazy }
+![Sweeps, Data: a filter on energy and then on roll error narrows the 45 combinations of 810 runs step by step; the count above the plot follows each step](images/45_sweeps_filter.gif){ loading=lazy }
 </div>
 </div>
 

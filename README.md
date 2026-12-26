@@ -191,7 +191,7 @@ Values at the cursor with their units, statistics of what is on screen, modes as
 <b>Choose the best combination, and know why</b><br>
 Filter on any axis – the count and the table follow; which combinations meet the limits in every scenario, the next runs to make.
 <a href="https://davidalpert11.github.io/SignalViewer/smart-sweep-demo/">Smart-sweep demo</a><br><br>
-<a href="docs/images/45_sweeps_filter.gif"><img src="docs/images/45_sweeps_filter.gif" alt="Sweeps, Data: a filter on energy and then on roll error narrows the 810 runs step by step; the count above the plot follows each step"></a>
+<a href="docs/images/45_sweeps_filter.gif"><img src="docs/images/45_sweeps_filter.gif" alt="Sweeps, Data: a filter on energy and then on roll error narrows the 45 combinations of 810 runs step by step; the count above the plot follows each step"></a>
 </td>
 </tr>
 </table>

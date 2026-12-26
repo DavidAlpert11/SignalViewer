@@ -978,7 +978,7 @@ changed. How to connect it: [AI agents](agents.md). By hand: [Command line](comm
 
 **Data** says what separates the combinations that meet the limit ("azimuth 60 always meets the limit: 12 of 12"), and draws a line for each one. Drag along an axis to keep a range. This is only for looking: the answer does not change. *More* has the plot's tools and groups. Every run is in the picture, also in a very big table.
 
-![One line per run: a filter on energy, then on the roll error](images/41_sweeps_all_runs.png)
+![Data: a line per combination, green where it meets the limits, the best one thick](images/41_sweeps_all_runs.png)
 
 **Which rounds count.** With two rounds or tables, each has a pill with a tick. Untick one and everything follows. *Only this* is in its *⋯*. From 7 rounds there is a field instead: `1-5, 9, 10`, or `not 3`. *Details ▾* has the numbers of each round, *Read the results now*, its log and *Re-run failed*.
 What a round that is not counted ran is not sent again by itself: *Run* says how many runs that is, and lists them last, unticked, with *Count it* beside them.
