@@ -51,10 +51,10 @@ def test_the_states_of_a_study(tmp_path):
     c = of("ok", rows((1, 40, 0, 20.), (1, 60, 0, 5.), (1, 80, 0, 12.), (1, 100, 0, 40.)), winds=False)
     assert shown(c) == ("ok", "star", "az 60", ["miss 5", "Solid: all 2 one step away meet the limit, the worst of them gives 20"]) and c["head"]["main"] == "choose"
     assert lines_of(c)[0] == "★ az 60"
-    # G1: not known is not "sensitive"
+    # G1: not known is not "sensitive" - and one beside it that fails is enough, whatever the one that was not run is (a checker, 2026-12-26)
     c = of("lead", rows((1, 0, 0, 25.), (1, 20, 0, 21.), (1, 40, 0, 22.), (1, 80, 0, 5.), (1, 100, 0, 39.)), winds=False)
-    assert shown(c)[:3] == ("ok", "star", "Lowest miss: 5, not known if solid. Solid: 21") and [x["mark"] for x in c["head"]["lines"]] == ["star", 2]
-    assert shown(c)[3] == ["az 80 · not known if solid: 1 of 2 beside it was run, and it does not meet the limit", "az 20 · 2 of 2 beside it meet the limit"]
+    assert shown(c)[:3] == ("ok", "star", "Lowest miss: 5, but sensitive. Solid: 21") and [x["mark"] for x in c["head"]["lines"]] == ["star", 2]
+    assert shown(c)[3] == ["az 80 · 1 of 2 beside it does not meet the limit", "az 20 · 2 of 2 beside it meet the limit"]
     # G2: every run of one wind failed; and the same after going on without them
     r = rows((1, 40, 0, 15.), (1, 60, 0, 2.), (1, 80, 0, 31.), (1, 40, 5, None), (1, 60, 5, None), (1, 80, 5, None))
     for more in ({}, {"gone_on_without": [1]}):
@@ -304,6 +304,9 @@ def check(c, r):
         elif code.removesuffix("_only") in ("unknown_blank", "beside_blank", "h_unknown_blank"):         # beside it, combinations with a wind missing
             b = next(p for p in [*c["places"], *([d["now"]] if d and d["now"] else [])] if tuple(_n(v) for v in p["values"].values()) == title)["beside"]
             assert a.get("k", 1) == b["blank"] <= b["all"] - b["run"] and a.get("all", b["all"]) == b["all"]
+        elif code in ("h_bad", "edge_bad"):                    # some are not known, and one that fails is enough
+            b = next(p for p in [*c["places"], *([d["now"]] if d and d["now"] else [])] if tuple(_n(v) for v in p["values"].values()) == title)["beside"]
+            assert a.get("k", 1) == b["run"] - b["hold"] > 0 and b["run"] < b["all"] == a["all"]
         elif code in ("h_near_goal", "h_on"):
             left = abs(r.worst(title) - r.limit)
             assert a["limit"] == r.limit and near(a.get("left", 0), left) and left <= .05 * abs(r.limit) and title in r.good
@@ -1139,3 +1142,45 @@ def test_with_several_goals_every_place_shows_what_it_is_ranked_by():
     for x in answer_tree(df, q, {"column": "_source", "values": {v: {"params": []} for v in sorted(set(df["_source"]))}})["children"]:
         w = what_if(p, a, q, "_source", x["value"])
         assert x["isBest"] or not x["best"] or (x["price"] is None) == (w["price"] is None) == bool(w["apart"]), (x["value"], x["price"], w)
+
+
+def test_how_solid_it_is_is_one_answer_on_every_screen():
+    """A checker's valve: the chart said "★ is good only at Gap = 40", the line over it "Not known whether it is solid"; Gap 50 breaks the limit and Gap 30 has no result. What
+    is beside a combination, worked out from the rows: one that breaks the limit is enough; "not known" is only where what is missing could change the answer."""
+    from app.boss_file import words
+    from svcore.sweep import boss_page
+    g = random.Random(3)
+    seen = set()
+    for n in range(80):
+        A, B = [10, 20, 30, 40], [1, 2, 3]
+        rows = {(a, b): (float("nan") if g.random() < .2 else float(g.randint(1, 20)), float("nan") if g.random() < .05 else round(g.uniform(1, 9), 3)) for a in A for b in B}
+        df = pd.DataFrame([(a, b, *v) for (a, b), v in rows.items()], columns=["a", "b", "over", "cost"])
+        lim = g.choice((8, 12, 16))
+        q = {"roles": {"a": "param", "b": "param", "over": "output", "cost": "output"}, "goal": {"column": "cost", "direction": "min"}, "conditions": [{"column": "over", "op": "<=", "value": lim}]}
+        p = prepare(df, q)
+        ans = answer(p, q)
+        c = conclusion(p, ans, q)
+
+        def is_(k):
+            over, cost = rows[k]
+            return "bad" if over > lim else "?" if over != over or cost != cost else "good"
+        names = {}
+        for x in c["places"]:
+            me = (x["values"]["a"], x["values"]["b"])
+            line = {"a": [(v, me[1]) for v in A], "b": [(me[0], v) for v in B]}
+            step = {i: [ks[j] for j in (ks.index(me) - 1, ks.index(me) + 1) if 0 <= j < len(ks)] for i, ks in line.items()}
+            around = [is_(k) for ks in step.values() for k in ks]
+            want = "solid" if set(around) == {"good"} else "single" if set(around) == {"bad"} else "edge" if "bad" in around else "unknown"
+            assert x["stands"] == want, (n, me, around, x["said"]["text"])
+            assert ("not known" in x["said"]["text"].lower()) == (want == "unknown") == ("not known" in x["short"]["text"].lower()), (n, x)
+            seen.add((want, "?" in around))
+            names["★" if x["star"] else str(x["n"])] = (line, step, me)
+        for t in (c["picture"] or {}).get("title") or []:
+            line, step, me = names[str(t["args"]["n"]).replace("*", "★")]
+            i = t["args"]["input"]
+            beside, rest = [is_(k) for k in step[i]], [is_(k) for k in line[i] if k != me]
+            assert {"pic_stays": set(beside) == {"good"}, "pic_only": set(rest) == {"bad"}, "pic_alone": set(beside) == {"bad"}}[t["code"]], (n, t["text"], beside, rest)
+        if c["places"] and n % 8 == 0:                         # ... and the page for the boss says it so too
+            html = BARE(re.sub(r"<[^>]+>", " ", boss_page.page(p, ans, q, c, words("en"), "en").html()))
+            assert ("not known whether it is solid" in html.lower()) == (c["places"][0]["stands"] == "unknown"), (n, html[:1500])
+    assert seen >= {("solid", False), ("edge", True), ("edge", False), ("unknown", True)}, seen

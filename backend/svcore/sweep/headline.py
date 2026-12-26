@@ -147,6 +147,8 @@ class _Head:
             if b["run"] == 1:
                 return said("h_unknown_yes" if b["hold"] else "h_unknown_no", all=b["all"])
             return said("h_unknown" if b["run"] else "h_unknown0", run=b["run"], all=b["all"], hold=b["hold"])
+        if x["stands"] == "edge" and b["run"] < b["all"]:
+            return said("h_bad", k=b["run"] - b["hold"], all=b["all"])
         if b["run"] == 1:
             return said("h_beside_yes" if b["hold"] else "h_beside_no")
         return said("h_beside", run=b["run"], hold=b["hold"])

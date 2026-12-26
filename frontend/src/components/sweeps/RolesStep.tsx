@@ -279,7 +279,7 @@ export function RolesCenter({ study }: { study: Study }) {
         more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : [])]} />
       <NotNumbersNote study={study} />
       <FileReadNote study={study} />
-      {sm.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: sm.duplicates })}</p>}
+      {sm.duplicates > 0 && <p className="sw-warn">{t(sm.combos > 1 ? "swDuplicates" : "swDuplicatesFlat", { n: sm.duplicates })}</p>}
       {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{onlyInSaid(t, sm.onlyIn!)}</p>}
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
       <OptionsFound study={study} />
@@ -306,7 +306,7 @@ export function RolesCenter({ study }: { study: Study }) {
                 <td className="hint sw-range-cell" title={c.kind === "number" ? t("swKindNumber") : t("swKindText")}>{goal.dist(c.name)}
                   <span>{c.values && c.values.length <= 6 ? c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : typeof v === "number" ? signed(String(v)) : v)).join(", ")
                     : c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
-                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {t(c.distinct === 0 ? "swIsEmpty" : c.constant ? "swTellsNothing" : "swMostlyEmpty")}</span> : null}
+                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {c.distinct === 0 ? t("swIsEmpty") : c.missing > 0 ? t("swFilledIn", { n: (all - c.missing).toLocaleString(), of: all.toLocaleString() }) : t("swTellsNothing")}</span> : null}
                   {ch === "assume" && values(c).length > 1 && q.assumed?.[c.name] === undefined && <AssumeAsk values={values(c)} onPick={(v) => assumeAt(c.name, v)} />}</td>
                 {plan && <td className="pl-envelope" data-col={c.name}>{envelope(c, ch)}</td>}
                 <td className="num pl-count">{baseOf(ch) === "param" || baseOf(ch) === "hold" ? c.distinct.toLocaleString() : ""}</td>

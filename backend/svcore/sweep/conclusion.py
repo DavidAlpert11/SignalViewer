@@ -215,11 +215,13 @@ class _Read:
         if k["run"] == k["all"]:
             how = "solid" if k["hold"] == k["all"] else "single" if not k["hold"] else "edge"
         else:                                             # (one that was run and fails is enough to say: not solid)
-            how = "edge" if 0 < k["hold"] < k["run"] else "unknown"
+            how = "edge" if k["hold"] < k["run"] else "unknown"
         if how == "solid" and b["worst"] is None:
             how = "unknown"
         if how == "unknown" and blank:
             return {**out, "stands": how, "said": said("unknown_blank", k=blank, all=k["all"])}
+        if how == "edge" and k["run"] < k["all"]:           # (what is not known there cannot make it solid)
+            return {**out, "stands": how, "said": said("edge_bad", k=k["run"] - k["hold"], all=k["all"])}
         code = {"edge": "edge_of_area"}.get(how, how) if how != "unknown" or k["run"] != 1 else "unknown_yes" if k["hold"] else "unknown_no"
         return {**out, "stands": how, "said": said("beside_none", all=k["all"]) if how == "unknown" and not k["run"] else said(code, **k, worst=b["worst"])}
 
@@ -236,8 +238,8 @@ class _Read:
         at = int(np.flatnonzero(order == i)[0])
         lo, hi = int(np.searchsorted(line, line[at])), int(np.searchsorted(line, line[at], side="right"))
         there = {float(by.g.levels[j][by.g.idx[t, j]]): int(t) for t in order[lo:hi] if self.measured[t]}
-        return [{"x": _py(x), "run": x in there, "goal": _finite(self.y[there[x]]) if x in there else None,
-                 "holds": bool(self.holds[there[x]]) if x in there and self.limits else None}
+        return [{"x": _py(x), "run": x in there, "goal": _finite(self.y[there[x]]) if x in there else None,           # (holds: None - no limit, or a result is missing and nobody knows)
+                 "holds": bool(self.holds[there[x]]) if x in there and self.limits and not by.blank[there[x]] else None}
                 for x, main in zip(by.values[j].tolist(), by.main[j]) if main or x in there]
 
 
@@ -290,7 +292,8 @@ def _repeats(r: _Read, judge: str) -> Optional[Dict[str, Any]]:
     k = int(n.max())
     if k < 2:
         return None
-    return {"n": k, "said": said("repeats" if n.min() == k and judge == "worst" else "repeats_upto" if judge == "worst" else "repeats_by", k=k, **({} if judge == "worst" else {"judge": judge}))}
+    each = int(n.min()) == k
+    return {"n": k, "each": each, "said": said(("repeats" if each else "repeats_upto") if judge == "worst" else "repeats_by" if each else "repeats_by_upto", k=k, **({} if judge == "worst" else {"judge": judge}))}
 
 
 def _values(p: Prepared, c: str) -> List[Any]:
@@ -636,7 +639,7 @@ def _titled(r: _Read, x: Dict[str, Any], c: str) -> Optional[Dict[str, Any]]:
     pts = [q for q in r.line(x["set"], by.g.params.index(c)) if q["x"] != value]
     if near and all(s is not None and r.holds[s] for s in near):
         return said("pic_stays", n=_name(x), input=c)
-    if pts and all(q["run"] and not q["holds"] for q in pts):            # (every other value was run, and fails)
+    if pts and all(q["run"] and q["holds"] is False for q in pts):            # (every other value was run, and fails)
         return said("pic_only", n=_name(x), input=c, value=value)
     if near and all(s is not None and not r.holds[s] for s in near):
         return said("pic_alone", n=_name(x), input=c, value=value)

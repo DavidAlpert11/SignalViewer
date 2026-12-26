@@ -499,7 +499,7 @@ export interface Conclusion {
   noticed?: Concluded[];
   /** T3.2: per combination, how many one step away meet the limits, were run, there are; null: no steps, or no limit */
   beside_column?: { hold: number[]; run: number[]; all: number[] } | null;
-  judged_on: { judge: string; combos: number; /** several runs of one combination in the same scenario: which of them counts */ repeats?: { n: number; said: Concluded } | null; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };
+  judged_on: { judge: string; combos: number; /** several runs of one combination in the same scenario: which of them counts */ repeats?: { n: number; /** all of them so many times; false: up to */ each: boolean; said: Concluded } | null; scenarios: { column: string; n: number; values: (string | number)[] | null }[]; assumed: { column: string; value: string | number | null; values: (string | number)[] }[] };
   best: { set: number; values: Values; goal: number | null; goals: Record<string, number | null>; judged: Concluded } | null;
   lead?: Lead | null; places: ConclusionPlace[]; assumptions: ConclusionAssumption[]; preferred: ConclusionPreferred[]; tried: { n: number; of: number | null; more: number; /** some did not run in every scenario */ short?: Concluded | null; /** both counts, named: of those typed, and at other values */ said?: Concluded | null };
   /** where the best of a joined or compared table is among these places */ other_tables?: { table: string; name: string; same_as: string | number | null; said: Concluded | null }[];

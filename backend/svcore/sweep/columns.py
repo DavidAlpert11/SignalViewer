@@ -182,7 +182,7 @@ def guess(cols: List[Dict], rows: int, seeds: bool = True, source: str = SOURCE,
     for i, c in enumerate(cols):
         n = c["name"]
         if c["constant"] or c["empty"]:
-            put(i, "ignore", "empty" if c["empty"] else "constant")
+            put(i, "ignore", *(("filled",) if c["distinct"] and c["missing"] else ("empty" if c["empty"] else "constant",)), **({"n": rows - c["missing"], "of": rows} if c["distinct"] and c["missing"] else {}))      # (blank is no value: filled in 1 of 20 is not "the same in every run")
         elif n == source or (n == "_file" and rows > 50 * c["distinct"]):   # (a folder of whole tables; a file per run: a recording's name)
             # which file each row came from: tables to compare, never a scenario -
             put(i, "param", "source")          # no set runs in every file, and none would hold

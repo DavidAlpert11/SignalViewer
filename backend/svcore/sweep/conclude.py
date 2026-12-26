@@ -59,6 +59,7 @@ TEXTS = {
     "judged_some": "{goal} is {then} {judge} over the {k} of {n} scenarios it ran.",
     "repeats": "Each was run {k} times there: the worst of them counts.",
     "repeats_upto": "Some were run up to {k} times there: the worst of them counts.",
+    "repeats_by_upto": "Some were run up to {k} times there, and each is judged {judge}.",
     "repeats_by": "Each was run {k} times there, and is judged {judge}.",
     "judge_worst": "at worst", "judge_mean": "on average", "judge_median": "at the median", "judge_p90": "at the 90 % mark", "judge_best": "at best",
     "solid": "Solid: all {all} one step away meet {lim}, the worst of them gives {worst}.",
@@ -69,7 +70,7 @@ TEXTS = {
     "nearest": "The {run} nearest: {hold} meet {lim}.",
     "beside_worst": "{run} of the {all} one step away were run, the worst of them gives {worst}.",
     "beside_none": "None of the {all} one step away was run.",
-    "alone": "Nothing is one step away from it: its inputs have no steps.",
+    "alone": "Nothing is beside it: no other combination differs from it in one input only.",
     "assume_breaks": "If {column} is {value}, {n} breaks {lim}: {goal} is {then}.",
     "assume_breaks_by": "If {column} is {value}, {n} breaks {lim}: {items}.",
     "assume_worse": "If {column} is {value}, {n} gives {goal} {then}, still within {lim}.",
@@ -335,6 +336,10 @@ TEXTS = {
     "r_repeats": "{n} runs = {sets} combinations × {rep} repeats",
     "n_line": "How the file was read: {items}",
     "n_as_words": "{column}{where} is kept as words, as chosen",
+    "edge_bad": "Sensitive: {k} of the {all} one step away do not meet {lim}.",
+    "edge_bad_1": "Sensitive: 1 of the {all} one step away does not meet {lim}.",
+    "h_bad": "{k} of {all} beside it do not meet {lim}",
+    "h_bad_1": "1 of {all} beside it does not meet {lim}",
     "n_twice": "{k} rows of the file repeat an earlier one: the first is row {row}, the same as row {of}",
     "n_twice_1": "Row {row} of the file is the same as row {of}",
     "n_twice_in": "{k} rows of {table} repeat an earlier one: the first is row {row}, the same as row {of}",
@@ -453,7 +458,7 @@ class Space:
 
 # the count that has words of its own when it is one: <code>_1
 ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "r_runs r_words r_asks prefer_none_open change_unrun_beside prefer_none combinations tried"),
-                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing edge_bad h_bad r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
 ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
