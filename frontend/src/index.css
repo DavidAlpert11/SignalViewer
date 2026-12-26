@@ -1220,7 +1220,7 @@ table.cmp-sub tr.base td { color: var(--muted); }
 .xyz-hint { position: absolute; left: 8px; bottom: 4px; font-size: var(--fs-2xs); color: var(--muted); pointer-events: none; }
 /* the map's mouse readout */
 .geo-readout.g3-readout { top: auto; bottom: 34px; z-index: 3; }   /* two classes: wins over .geo-readout's top whatever the order (else top + bottom stretch it over the map) */
-.geo-readout { position: absolute; inset-inline-end: 8px; top: 6px; padding: 1px 6px; border-radius: var(--r-s); background: var(--raised); color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--fs-m); pointer-events: none; direction: ltr; }
+.geo-readout { position: absolute; inset-inline-end: 8px; top: 6px; padding: 1px 6px; border-radius: var(--r-s); background: var(--raised); color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--fs-m); pointer-events: none; }
 
 /* draggable divider of the side panels */
 .resizer { position: absolute; top: 0; bottom: 0; width: 7px; z-index: 6; cursor: col-resize; touch-action: none; }

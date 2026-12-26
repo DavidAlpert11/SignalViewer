@@ -380,7 +380,7 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
     t = t[(t >= t0) & (t <= t1)]
     if not 500 <= len(t) <= 50000:
         t = np.linspace(t0, t1, 2000 if len(t) < 500 else 50000)
-    on = [(t, np.interp(t, tr[0], tr[1]), np.interp(t, tr[0], tr[2])) for _o, tr in own]
+    on: List[Track] = [[t, np.interp(t, tr[0], tr[1]), np.interp(t, tr[0], tr[2])] for _o, tr in own]
     n = len(own)
     D = np.zeros((n, n, len(t)))
     for i in range(n):
@@ -396,7 +396,7 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
         q = int(np.argmin(left))
         if left[q] * 3 <= far[k]:
             odd = q
-            e = apart((t, np.mean([x[1] for i, x in enumerate(on) if i != q], axis=0), np.mean([x[2] for i, x in enumerate(on) if i != q], axis=0)), on[q])[1]
+            e = apart([t, np.mean([x[1] for i, x in enumerate(on) if i != q], axis=0), np.mean([x[2] for i, x in enumerate(on) if i != q], axis=0)], on[q])[1]
             k = int(np.argmax(e))
     usual = _quiet(t, e)
     level = STANDS * max(usual, 1 / STANDS)
