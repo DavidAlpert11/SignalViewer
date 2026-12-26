@@ -4,7 +4,8 @@
    can be given to a colleague). Their actions are in store/actions/places.ts; this module reads them. */
 import { api } from "./api";
 import { isCoarse } from "./components/globe3dParts";
-import { useApp, type Place, type PlaceIcon } from "./store";
+import type { Place, PlaceIcon } from "./store/model";
+import { useApp } from "./store/state";
 
 /** The height a new place on the ground is given (m above the sea): none where the known heights are kilometres apart - it then stands on
  *  the ground as it is drawn, and no made height is kept as its own. */

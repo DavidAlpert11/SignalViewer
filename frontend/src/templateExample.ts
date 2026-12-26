@@ -11,7 +11,6 @@ import { actions, useApp } from "./store";
 import { translate } from "./i18n";
 import { saveMyReport } from "./reportReady";
 import { appendToDoc, docText, metaOf } from "./reportDoc";
-import { startDemoGuide } from "./demoGuide";
 import { prompt } from "./components/Overlays";
 import { announceOpened, applyTemplate } from "./templates";
 
@@ -85,5 +84,5 @@ export async function openLayoutExample(id: ExampleId, paths: string[], template
     const { bind } = await api.bindTemplate(tpl, [tpl]);
     announceOpened(tpl, await applyTemplate(tpl, [tpl], bind));
   }
-  await startDemoGuide(id, ids);
+  await (await import("./demoGuide")).startDemoGuide(id, ids);
 }

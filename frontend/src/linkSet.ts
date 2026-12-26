@@ -6,7 +6,8 @@
    analyses keep their own file selectors: nothing here changes them. */
 import type { RunInfo } from "./api";
 import { translate } from "./i18n";
-import { useApp, type Workspace } from "./store";
+import type { Workspace } from "./store/model";
+import { useApp } from "./store/state";
 import { listRecordings, recordingOf } from "./recordings";
 
 /** Is this run (a file, a joined recording or one of its files) in the link set? Absent set: every file is. */

@@ -9,7 +9,7 @@ import { actions, activeTab, signalName, useApp, type MenuItem } from "./store";
 import { exportRange, pageLabel } from "./plotSpec";
 import { addTextToReport, metaOf } from "./reportDoc";
 import { editInPlace } from "./transforms";
-import { quickLabels } from "./quickOps";
+import { quickLabels } from "./quickLabels";
 
 type Key = Parameters<typeof translate>[1];
 

@@ -6,12 +6,13 @@
 import { api, type RunInfo } from "./api";
 import { translate } from "./i18n";
 import { actions, useApp, type MenuItem } from "./store";
-import { copyBase, homeRecording, listRecordings } from "./recordings";
+import { homeRecording, listRecordings } from "./recordings";
 import { createPairGroup, signalName } from "./pairs";
 import { announceMade } from "./derivedOps";
 import { linkMade } from "./peers";
 import type * as VectorOps from "./vectorOps";
 import { pairOpItems } from "./pairOps";
+import { madeName, quickLabels } from "./quickLabels";
 import { fitRows } from "./menuRows";
 
 export const TWO_OPS = [["sub", false], ["sub", true], ["add", false], ["mul", false], ["div", false], ["absdiff", false]] as const;
@@ -40,24 +41,6 @@ export const quatAngles = (pairs: [string, string][]): (() => Promise<void>) | n
 export function twoLabel(op: string, a: string, b: string, swap = false): string {
   const [x, y] = swap ? [b, a] : [a, b];
   return op === "absdiff" ? `|${x} − ${y}|` : `${x} ${SYM[op]} ${y}`;
-}
-
-/** A signal's name; a made signal's copy for another file without that file (IV3: "x (run_b.csv)" is the same signal
- *  as "x" of file A - they pair across recordings by name). */
-const madeName = (runs: RunInfo[]) => { const nm = signalName(runs); return (id: string) => (id.startsWith("derived/") ? copyBase(runs, nm(id)) : nm(id)); };
-
-/** What each signal is called in the items and the results: its name without the unit, with its recording's tag when
- *  the selection spans two or more recordings ("Roll·A"). A dot would read as a group: shown as "·". */
-export function quickLabels(ids: string[], runs: RunInfo[]): Map<string, string> {
-  const nameOf = madeName(runs);
-  const recs = new Map(listRecordings(runs).map((r) => [r.id, r]));
-  const recOf = new Map(ids.map((id) => [id, homeRecording(runs, id)]));     // IV1: a made signal's too
-  const tagged = new Set(recOf.values()).size > 1;
-  return new Map(ids.map((id) => {
-    const bare = nameOf(id).replace(/\s*\[[^\]]*\]$/, "").trim();
-    const tag = tagged ? recs.get(recOf.get(id) ?? "")?.tag : "";
-    return [id, tag ? `${bare}·${tag}` : bare];
-  }));
 }
 
 /** The same signals from two or more recordings: each recording's signals in the order of the first one's names, when

@@ -5,7 +5,8 @@
    re-render when one changes. Also the one formatter of distances (fmtDistance) and of positions
    (fmtCoord) for the app - the pages have theirs in report_assets/relation.js (svDist). */
 // the store first: it loads prefs.ts itself (prefs -> api -> store would meet a store not made yet)
-import { useApp, type MapObject, type ObjectKind, type Plot } from "./store";
+import type { MapObject, ObjectKind, Plot } from "./store/model";
+import { useApp } from "./store/state";
 import { getPrefValue, setPref } from "./prefs";
 import { quantity } from "./i18n/held";
 

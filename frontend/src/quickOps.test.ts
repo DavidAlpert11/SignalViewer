@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 const state: { runs: unknown[]; lang: string; ws: object } = { runs: [], lang: "en", ws: {} };
 vi.mock("./store", () => ({ actions: {}, useApp: { getState: () => state } }));
 vi.mock("./api", () => ({ api: {} }));
-import { acrossRecordings, gridNote, loadVectorOps, quickLabels, quickOpItems, twoLabel } from "./quickOps";
+import { acrossRecordings, gridNote, loadVectorOps, quickOpItems, twoLabel } from "./quickOps";
+import { quickLabels } from "./quickLabels";
 import { vectorItemKeys, setsOf } from "./vectorOps";
 import type { RunInfo } from "./api";
 

@@ -10,7 +10,8 @@ import { sweepApi } from "./api";
 import { groupColumn } from "./groups";
 import { modeColumns, scaleOf, scopeMask, shownAxes, showMask } from "./view";
 import { FLAG_COLS } from "./colors";
-import { useSweeps, wireQuestion, type Study } from "./state";
+import { useSweeps } from "./state";
+import { wireQuestion, type Study } from "./studyState";
 import { filterParts, PER_SET, setFilterColumns } from "./tabs";
 
 export type WireFilter = Filter | { kind: "labels"; labels: string[] };

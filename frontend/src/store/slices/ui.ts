@@ -5,7 +5,7 @@ import type { Lang } from "../../i18n";
 import { uid, type JournalStep } from "../model";
 import type { CondResult, MenuItem, PanelId, PickerRequest, Toast } from "../types";
 import type { AppState } from "../state";
-import { inspectorPref } from "../inspector";
+import { inspectorPref } from "../inspectorPref";
 import { lastArea, type AreaId } from "../../areas";
 import type { PartedCase } from "../../parted";
 import type { WcSettings } from "../../investigationKinds";

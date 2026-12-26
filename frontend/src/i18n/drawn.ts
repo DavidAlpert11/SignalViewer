@@ -2,7 +2,7 @@
    a file - and one that came from a person or a file is never changed. In Hebrew the names and the numbers in a line need the bidi
    isolates (held.ts) to be read right: the form with them is kept here beside the plain one, and is taken only when an element is
    made (jsx/jsx-runtime.ts) or a canvas is written on. */
-import { held, unheld } from "./held";
+import { held, unheld } from "./marks";
 
 const MOST = 8000;                                       // (the older half goes: a line is drawn right after it was made)
 const forms = new Map<string, string>();                 // a whole line's form

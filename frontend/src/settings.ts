@@ -2,7 +2,7 @@
    mode's defaults. Kept with prefs.ts (in ~/.signalviewer), so they stay from one start to the next
    and a session file opened later does not change them. */
 import { useApp } from "./store";
-import { inspectorPref } from "./store/inspector";
+import { inspectorPref } from "./store/inspectorPref";
 import { getPrefValue, offlineForcedByEnv, prefNames, setPref } from "./prefs";
 import { loadMapPrefs } from "./mapDefaults";
 import { NO_KEYMAP, SPACE_IS_CURSOR, applyKeymap, validKeymap, type Keymap } from "./keymap";

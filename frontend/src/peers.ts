@@ -6,7 +6,9 @@
    one file is made on the others) and Add a run with the same work. */
 import { api, type RunInfo, type SignalInfo } from "./api";
 import { translate } from "./i18n";
-import { colorLines, newPlotSignal, sameSignalKey, useApp, type PlotSignal, type Workspace } from "./store";
+import type { PlotSignal, Workspace } from "./store/model";
+import { colorLines, newPlotSignal, sameSignalKey } from "./store/selectors";
+import { useApp } from "./store/state";
 import { copyBase, listRecordings, pinnedOf, recordingOf, type Recording } from "./recordings";
 import { inLinkSet } from "./linkSet";
 

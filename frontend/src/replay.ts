@@ -11,7 +11,7 @@ import { api, type HealthFinding, type LogInfo } from "./api";
 import { activeTab, pickPath, recordingExtent, useApp, type Tab } from "./store";
 import { translate, type Lang, type TKey } from "./i18n";
 import { pagePlots, plotSpec } from "./plotSpec";
-import { runJob } from "./files";
+import { runJob } from "./jobs";
 import { findingText } from "./components/HealthRow";
 
 type ReplayLevel = "error" | "warning" | "note" | "finding";

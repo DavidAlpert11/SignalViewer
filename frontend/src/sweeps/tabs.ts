@@ -8,7 +8,7 @@ import type { Col, Filter, View } from "./model";
 import { hasFilter, keptMask } from "./filters";
 import { activeParams } from "./view";
 import { groupColumn } from "./groups";
-import { wireQuestion, type Study } from "./state";
+import { wireQuestion, type Study } from "./studyState";
 import { wireFilter, type RunSelection, type WireFilter } from "./selection";
 
 type Tab = "sets" | "runs";

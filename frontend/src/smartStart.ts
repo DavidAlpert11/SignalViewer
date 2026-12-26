@@ -2,7 +2,7 @@ import { api, type HealthFinding, type Template } from "./api";
 import { tabHasContent, useApp } from "./store";
 import { announceOpened, applyTemplate, askableRecordings, defaultTabIdx, expand, fits, rankTemplates } from "./templates";
 import { askRecordings, type RecordingChoice } from "./whichRecordings";
-import { goldenFor, type Golden } from "./judge";
+import type { Golden } from "./judge";
 import { getPref } from "./prefs";
 import { translate } from "./i18n";
 import { detectObjects } from "./objectDetect";
@@ -89,7 +89,7 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
     } catch { /* no health check for this file */ }
   }
   let golden: StartCard["golden"] = null;
-  try { golden = await goldenFor(runId); } catch { /* no golden run */ }
+  try { golden = await (await import("./judge")).goldenFor(runId); } catch { /* no golden run */ }
   if (!template && health === null && !golden) return;
   if (!useApp.getState().runs.some((r) => r.id === runId)) return;      // closed meanwhile
   const card: StartCard = { runId, template, health, golden };

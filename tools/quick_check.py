@@ -18,6 +18,7 @@ NPX = shutil.which("npx") or shutil.which("npx.cmd") or "npx"
 STEPS = [
     ("tsc", [NPX, "tsc", "-b"], os.path.join(ROOT, "frontend")),
     ("lint", [sys.executable, os.path.join(ROOT, "tools", "lint_baseline.py")], ROOT),
+    ("arch", [sys.executable, os.path.join(ROOT, "tools", "arch.py"), "check"], ROOT),
     ("vitest", [NPX, "vitest", "run"], os.path.join(ROOT, "frontend")),
     ("pytest", [sys.executable, "-m", "pytest", "-q", "-x"], os.path.join(ROOT, "backend")),
     ("mypy", [sys.executable, "-m", "mypy", "--config-file", "../pyproject.toml", "app", "svcore", "signalviewer"],

@@ -1,7 +1,7 @@
 import { saidKeys } from "../keymap";
 import { createContext, useCallback, useContext } from "react";
 import { CLOCK_TEXT, SECONDS_UNIT } from "../clock";
-import { useApp } from "../store";
+import { useApp } from "../store/state";
 import { drawnAs, ltrIn, pieceOf } from "./drawn";
 import { held } from "./held";
 import { swEn } from "../sweeps/i18n";

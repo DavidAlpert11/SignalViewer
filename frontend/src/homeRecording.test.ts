@@ -7,7 +7,8 @@ import { homeFile, homeRecording, recordingOf } from "./recordings";
 import { colorLines, recordingLook } from "./store/selectors";
 import { initialWorkspace, TRACE_COLORS, type Plot, type PlotSignal } from "./store";
 import { reset, run } from "./test/fixtures";
-import { acrossRecordings, quickLabels } from "./quickOps";
+import { acrossRecordings } from "./quickOps";
+import { quickLabels } from "./quickLabels";
 
 const A = TRACE_COLORS[0], B = TRACE_COLORS[1];
 const made = (name: string, sources: string[], params: Record<string, unknown> = {}): SignalInfo =>
