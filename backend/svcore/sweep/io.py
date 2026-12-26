@@ -292,7 +292,9 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
         its, empty = line_kinds(data if form.encoding != "utf-16" else data.decode("utf-16", "replace").encode(), form.delim == "\t")
         its = its[(its > form.header + 1) & (its != (form.units or -1) + 1)]
         lines, blank = its if len(its) == len(df) else lines, [int(x) for x in empty if x > form.header + 1]
-    now, own, ask = readings.marks(df, form.decimal == ",", form.quoted, bool(decimal), form.names, given=chosen.get("marks"), each=bool(chosen.get("each")))
+    # (with a decimal comma the reader made 1.0 of "1,000" already: asked of the cells as they are written)
+    cells = _read_csv_loose(path, form, as_text=True) if form.decimal == "," and form.delim != "," and os.path.getsize(path) <= LINES_SCAN_MAX else df
+    now, own, ask = readings.marks(cells, form.decimal == ",", form.quoted, bool(decimal), form.names, given=chosen.get("marks"), each=bool(chosen.get("each")))
     if now:                                               # (the cells say another mark than the first lines did: read so)
         form = _Form(path, header, now)
         df = _read_csv_loose(path, form)
@@ -579,6 +581,9 @@ def _twice(df: pd.DataFrame, rows: np.ndarray) -> None:
     df.attrs["twice"] = {"n": int(again.sum()), "row": int(rows[at]), "of": int(rows[of])}
 
 
+_OTHER_MARKS = re.compile(r"\d{1,3}(,\d{3})+\.\d+|\d{1,3}(\.\d{3})+,\d+")          # both marks in one number: which is which is written
+
+
 def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str]] = None):
     """B4: a cell of only spaces is empty (NaN); a text column whose every filled cell is then a number becomes
     numbers; the rows whose every cell is empty are dropped. Column by column, no Python step per row.
@@ -613,7 +618,7 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
                 if cell := _unit_in_cells(pd.Series(cats, dtype=object)):
                     kept_words.append({"column": str(df.columns[i]), "cell": cell})
                     continue
-                if not any(isinstance(x, str) and _CRASHED.fullmatch(x.strip()) for x in cats):
+                if not any(isinstance(x, str) and (_CRASHED.fullmatch(x.strip()) or _OTHER_MARKS.fullmatch(x.strip())) for x in cats):
                     continue
             col = col.astype(object)
         elif not (col.dtype == object or pd.api.types.is_string_dtype(col.dtype)):
@@ -661,6 +666,8 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
             kept_words.append({"column": str(df.columns[i]), "cell": cell})
         elif not good and (own := _texts(col).astype(str).astype(object).str.strip()).str.fullmatch(_CRASHED).any() and own.str.fullmatch(_FAILED).mean() > .5:      # (a result no run gave: not a condition of words)
             kept_words.append({"column": str(df.columns[i]), "n": 0, "of": filled})
+        elif not good and (alike := _texts(col).astype(str).astype(object).str.strip()).str.fullmatch(_OTHER_MARKS).mean() > .5:      # (1,380.0 in a file whose other columns say that the comma is the decimal mark)
+            kept_words.append({"column": str(df.columns[i]), "mark": str(alike.iloc[0])})
         elif not good and _texts(col).astype(str).astype(object).str.fullmatch(r"\s*\(\s*\d+\s*\)\s*").any():      # ((1), (2): names, or below zero? said)
             kept_words.append({"column": str(df.columns[i]), "n": 0, "of": filled})
         if (none := col.str.strip().str.lower().isin(_NONE).fillna(False).astype(bool)).any() or blank.any():

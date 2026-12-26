@@ -101,5 +101,6 @@ export const he: typeof en = {
   ssHere: "{program} כאן", ssNotInFolder: "{program} לא בתיקייה הזו.",
   ssKindAssume: "הנחה", ssSayStays: "אותו ערך בכל ריצה, כמו שכתבת", ssOpenAssumed: "הערך שמניחים ל-{name}",
   ssTablesIn: "{n} טבלאות, יחד במחקר אחד: מעל הטבלה מסמנים על אילו מהן לחשב.",
+  ssTablesApart: "אחת מ-{n} הטבלאות כבר הייתה פתוחה, ולכן כל אחת בכרטיסייה משלה.",
   ssTableFailed: "{name} לא נוספה: {why}",
 };

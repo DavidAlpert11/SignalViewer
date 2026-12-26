@@ -73,7 +73,7 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
     ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen"), mine: true }] : []),
     ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine"), mine: true }] : []),
     // (they meet the limits, and what they give is only known as below something)
-    ...(c?.only_known ?? []).filter((x) => x.holds !== false).slice(0, TICKS).map((x) => ({ key: `b${x.set}`, mark: "", values: ofTable(x.values as SetValues, x.table), note: nameValue(goal, ltr(x.text, lang)) })),
+    ...(c?.only_known ?? []).filter((x) => x.holds !== false).slice(0, TICKS).map((x) => ({ key: `b${x.set}`, mark: "", values: ofTable(x.values as SetValues, x.table), note: nameValue(x.column, ltr(x.text, lang)) })),
     ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : numbered(c!, p) ? String(p.n) : "", values: ofTable(p.values as SetValues, p.table), note: placeSaid(p) })),
     // (each value that is preferred for other reasons: the answer the page shows for it, by its name)
     ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: ofTable(p.values as SetValues, p.place?.table), note: p.place ? placeSaid(p.place) : goalsSaid(t, goal, p.goal, p.goals) })),

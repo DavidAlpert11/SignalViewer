@@ -139,8 +139,13 @@ def bounds(cells, column, conds):
     for w in cells:
         m = re.fullmatch(r"([<>])(\d+(?:\.\d+)?)", str(w))
         x = float(m[2]) if m else 0
-        if m and all((x <= c["value"] if c["op"] == "<=" else x < c["value"]) if m[1] == "<" else (x >= c["value"] if c["op"] == ">=" else x > c["value"]) for c in conds if c["column"] == column):
-            out.append(x)
+        if not m:
+            continue
+        # some number it may be, just inside its bound, and one far from it: both within the limit, or neither (">100" is over "at most 100")
+        near, far = x + (-1e-9 if m[1] == "<" else 1e-9) * max(1, x), -1e300 if m[1] == "<" else 1e300
+        ok = lambda v, c: v <= c["value"] if c["op"] == "<=" else v >= c["value"]          # noqa: E731
+        if all(ok(near, c) == ok(far, c) for c in conds if c["column"] == column):
+            out.append(near)
     return out
 
 
@@ -175,7 +180,8 @@ def answer(files, q, only=None):
                 worst.append(w)
                 broken.append(w is not None and (w < c["value"] if c["op"] == ">=" else w > c["value"]))
             unknown = any(x is None and not bounds([w], c, conds) for c in needed for x, w in zip(g[c], g[c + "#"]))
-            out[(name, *key)] = ("fails" if any(broken) else "open" if unknown else "holds", _goal(g[goal + "#"], g[goal], q["goal"]["direction"] != "min"), worst, broken)
+            out[(name, *key)] = ("fails" if any(broken) else "open" if unknown else "holds", _goal(g[goal + "#"], g[goal], q["goal"]["direction"] != "min"), worst, broken,
+                                 all(_goal(g[o["column"] + "#"], g[o["column"]], o.get("direction", "max") != "min") is not None for o in q.get("objectives") or []))
     return out
 
 

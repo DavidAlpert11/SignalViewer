@@ -38,7 +38,7 @@ let seq = 0;
 let reading: Promise<void> | null = null;           // a step back that reads a file again: the next step waits for it
 let runsSeq = 0;           // the last refreshRuns asked for (an older answer is dropped)
 const reopened = new Set<string>();
-const samePath = (a: string, b: string): boolean => !!a && a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
+export const samePath = (a: string, b: string): boolean => !!a && a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
 /** The app was started again under the open page: the table made again under its id, of what it was opened of. why: what is said when it cannot be. */
 async function reopen(id: string, why: unknown): Promise<void> {
   const tb = useSweeps.getState().studies.flatMap((s) => s.tables).find((x) => x.id === id);

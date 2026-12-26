@@ -169,6 +169,9 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **"The closest" is one order everywhere:** when nothing meets the limits, the list, the design choices and the report begin with the combination the headline names - the one whose limits would have to move the least.
 - **A table that is only compared** shows its own best and the study's, each a combination of all its own inputs: an input only one of them has no longer turns several combinations into one.
 - **One value is written one way:** the screen, the page for the boss and the report round alike. A column of remarks beside a few runs is not used, instead of being a condition to hold in; tables with other inputs put together no longer show an empty input or the app's own column name.
+- **The ✓ in the picture is always on the chosen combination,** also when nothing meets the limit and another is the closest - on Results and on the page for the boss.
+- **`<1` beside ★ was run, and may be better:** it is said so (never "not run"); `>100` breaks "at most 100"; a bound is shown as it is written in every list.
+- **`1,000` in a file with decimal commas is asked about too.** Opening two files when one is already open opens both. A run's name taken as an input, and a column that is not used, are said with the reason.
 - **Choosing a combination that does not meet the limit** works also when none does, and nothing on the screen or the boss page calls it good, solid or sensitive.
 - **`<0.07` where that column is the goal too:** it meets "at most 0.1" and is counted so. How small it is nobody knows, so it has no rank: the headline, the list and the picture say `<0.07`, and ★ is the best of the ranked.
 - **"What do the numbers mean, 1,000?" names every column it is about,** and the answer changes those columns and no other; where they are not all alike each is asked by itself, and *Read as* says what was answered.

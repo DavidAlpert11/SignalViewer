@@ -9,7 +9,7 @@ import { useMemo, useState } from "react";
 import { inRerun as inRerunNow, rerunCount } from "../../sweeps/split";
 import { useT, type TKey } from "../../i18n";
 import { OUTPUT_AGGS, type SetOp } from "../../sweeps/model";
-import { labelOf } from "../../sweeps/scales";
+import { cellOf, labelOf } from "../../sweeps/scales";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { atColumn, colLabel, withBeside, shortLabel, leanTableColumns, noGoal, setColumns, showKeyOf, tableColumns, tableOptions, tableRows } from "../../sweeps/view";
 import { setScreen, useScreen } from "../../sweeps/screen";
@@ -124,7 +124,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
                   const col = cols.get(c)!, val = col.values[i];
                   // the condition this set fails: its cells marked (worst, margin, passed)
                   const neg = (col.part === "margin" && val < 0) || (col.condition != null && status[i] === "fails" && failing(i).has(col.condition));
-                  const text = c === "#covered" ? marked`\u2066${val} / ${a.counts.combos}\u2069` : c === "#beside" ? (Number.isFinite(val) ? t("rhOf", { n: beside!.hold[i], of: beside!.run[i] }) : "–") : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 && cols.get("#first")?.values[i] !== 1 ? `◆ ${t("swKneeCol")}` : "◆") : "") : c === src ? tableOf(study, i) : labelOf(col, val);
+                  const text = c === "#covered" ? marked`\u2066${val} / ${a.counts.combos}\u2069` : c === "#beside" ? (Number.isFinite(val) ? t("rhOf", { n: beside!.hold[i], of: beside!.run[i] }) : "–") : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 && cols.get("#first")?.values[i] !== 1 ? `◆ ${t("swKneeCol")}` : "◆") : "") : c === src ? tableOf(study, i) : cellOf(col, i);
                   // SC: a set that missed scenarios - its goal is over the ones it ran, said ("3 of 6 scenarios")
                   const part = !apart && col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
                     ? t("scOfCombos", { k: cov.values[i], n: a.counts.combos }) : "";

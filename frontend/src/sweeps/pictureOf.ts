@@ -41,7 +41,7 @@ const answered = (s: Study): Study => (s.answer?.asked && s.answer.asked !== s.q
 /** `alone`: only the best (the page for the boss) */
 export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
   const s = answered(live);
-  const cols = setColumns(s), known = cols.get("#goal"), goal = s.question.goal?.column ?? "", under = c.only_known ?? [];
+  const cols = setColumns(s), known = cols.get("#goal"), goal = s.question.goal?.column ?? "", under = (c.only_known ?? []).filter((u) => u.column === goal);
   if (!known || !goal) return null;
   // (known only as "< 0.05": drawn there, and written so)
   const y = under.length ? { ...known, values: Float32Array.from(known.values) } : known;
@@ -49,11 +49,12 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
   const judge = judgeSaid(t, c), label = goal === "#score" ? t("cc_score") : goal, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
   const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = none || starOf(c) === "○";
   // the chosen one, when it is not the star: a mark, a point and a line of its own (W1); of the places it is, it is told once
-  const now = c.chosen?.now ?? null, mine = now && best && now.set !== best.set ? now : null, tick = now && !mine ? "✓ " : "";
+  const now = c.chosen?.now ?? null, main = best ? best.set : none ? c.closest?.set : undefined, mine = now && now.set !== main ? now : null, tick = now && !mine ? "✓ " : "";
   const places = c.places.filter((p) => numbered(c, p) && (p.n === 1 || p.set !== mine?.set)), told = (n: number) => { const p = c.places.find((x) => x.n === n); return !p || numbered(c, p); };
   const dots = (x: Col, of: Col): Dots => ({ x: x.values, y: of.values, ok });
   const star = (x: number, v: number, small = false): Mark => ({ kind: open ? "open" : small ? "small" : "star", x, y: v, text: (mine ? "" : tick) + val(v), grey });
-  const check = (x: number, v: number, small = false): Mark => ({ kind: small ? "smallcheck" : "check", x, y: v, text: val(v) });
+  const mineText = under.find((u) => u.set === mine?.set)?.text;
+  const check = (x: number, v: number, small = false): Mark => ({ kind: small ? "smallcheck" : "check", x, y: v, text: small ? val(v) : val(mineText ?? v) });
 
   if (view.k === "assume") {
     const { a } = view, at = [...(a.assumed === null ? [] : [{ value: a.assumed, places: c.places.map((p) => ({ run: true, goal: p.goal })), chosen: mine ? { run: true, goal: mine.goal } : null }]), ...a.values];
@@ -109,7 +110,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
       ...(mine && Number.isFinite(y.values[mine.set]) ? [check(setAt(mine.set), y.values[mine.set])] : [])];
   if (view.k === "prefer" && view.p.set !== mine?.set && view.p.set !== undefined && view.p.goal !== null && view.p.set !== best?.set) marks.push({ kind: "num", n: String(places.find((p) => p.set === (view.k === "prefer" ? view.p.set : -1))?.n ?? "?"), x: setAt(view.p.set), y: view.p.goal, text: val(view.p.goal) });       // (asked about, not the best: one ★ on a picture)
   if (none && c.closest) marks.push(star(setAt(c.closest.set), y.values[c.closest.set]));
-  marks.push(...under.map((u): Mark => ({ kind: "bound", x: setAt(u.set), y: u.x, text: under.length <= BOUNDS_SAID ? val(u.text) : "" })));
+  marks.push(...under.filter((u) => u.set !== mine?.set).map((u): Mark => ({ kind: "bound", x: setAt(u.set), y: u.x, text: under.length <= BOUNDS_SAID ? val(u.text) : "" })));
   // a value that was asked and has no result at all: "did not come back", not a gap nobody sees
   const has = new Set<number>();
   for (let i = 0; i < x.values.length; i++) if (Number.isFinite(y.values[i])) has.add(x.values[i]);

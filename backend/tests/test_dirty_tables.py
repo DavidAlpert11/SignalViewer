@@ -249,7 +249,11 @@ class Made:
             lines += g.sample(SIGNED, g.choice([1, 2])) if len(names) > 3 else SIGNED[:1]
         if d["code"] and any(r["word"] for r in self.rows):
             self.asked["q_code"] = [n for n, _ in self.outs]
-        if self.dots or self.excel or self.comma and not re.search(r"\d,(\d{1,2}|\d{4,})(?!\d)|\b0,\d|,\d+e", "\n".join(self.sep.join(x) for x in table)):          # (no cell of it can only be read one way)
+        # (1,357 can be read in two ways where no cell of its column can only be read one way - whatever the other columns say)
+        both = [n for n, _ in self.outs if self.comma and not self.excel
+                and (cells := [re.sub(r"\s*\u00b1.*|[()%]| bar$", "", x[names.index(n)]).strip() for x in table]) and any(re.fullmatch(r"[-\u2212]?[1-9]\d{0,2},\d{3}", x) for x in cells)
+                and not any(re.fullmatch(r"\D?(\d+,(\d{1,2}|\d{4,})|0,\d+|\d+,\d+[eE][-+]?\d+|\d{1,3}(\.\d{3})+,\d+)", x) for x in cells)]
+        if self.dots or self.excel or both:
             self.asked["q_mark"] = [n for n, _ in self.outs]
         if d["fill"]:
             self.asked["q_blanks"] = [n for _, n in keys]
@@ -557,7 +561,7 @@ class Walk:
                     self.no("v", f"the {what} at row {row} of {t.name} is not said", text)
 
     def best(self, where, b, want, q, key):
-        good = {k: w for k, w in want.items() if w[0] == "holds" and w[1] is not None}          # (one whose goal is only "<0.5" has no rank)
+        good = {k: w for k, w in want.items() if w[0] == "holds" and w[1] is not None and w[4]}          # (one a goal of which is only "<0.5" has no rank)
         if b is None:
             if good:
                 self.no("ii", f"{where}: no best, though {len(good)} hold")

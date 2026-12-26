@@ -48,7 +48,7 @@ import pandas as pd
 from svcore import counted
 from svcore.formula import row_names
 from svcore.load_common import check_cancelled
-from svcore.sweep.bounds import bounded, hangs, open_rows
+from svcore.sweep.bounds import bounded, hangs, open_rows, written
 from svcore.sweep.derived import DerivedError, SET_OPS, hold_mask, is_text, row_formula, set_aggregate
 from svcore.sweep.numbers import in_order
 
@@ -498,6 +498,14 @@ def hanging(p: Prepared, col: str, maximize: bool, judge: Any = None) -> Optiona
     return at if at.any() else None
 
 
+def only_as(p: Prepared, col: Any, v: np.ndarray, op: str) -> Dict[str, Any]:
+    """{bounds: {set: "<0.05"}} for a column of the answer: where its value is no number, only as sure as a bound of the file."""
+    if col not in p.open:
+        return {}
+    got = written(np.asarray(v, float), pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float), p.open[col], p.set_id, op)
+    return {"bounds": got} if got else {}
+
+
 def with_bounds(p: Prepared, col: str, maximize: bool, judge: Any = None) -> np.ndarray:
     """A goal's value per set: judge (SX5) across the combinations; with Monte Carlo, of each combination's
     statistic over its samples (the pessimistic side: p90 of a goal to maximise is the 10th percentile)."""
@@ -888,7 +896,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         op = agg.get(c, "mean")
         if op not in SET_OPS:
             op = "mean"
-        add(c, _agg(p, c, op), "output", agg=op)
+        add(c, _agg(p, c, op), "output", agg=op, **only_as(p, c, _agg(p, c, op), op))
         check_cancelled()                                # a newer question (a new limit) stops this one
     for name, v in p.set_cols.items():
         add(name, v, "derived")
@@ -907,7 +915,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         met = (met | r["ok"]) if any_of else (met & r["ok"])
         label = (f"{c.get('column')} ∈ {{{', '.join(str(x) for x in c['in'])}}}" if c.get("in") is not None
                  else f"{c.get('column')} {c.get('op')} {_plain(c.get('value'))}")
-        add(f"#c{i}.worst", r["worst"], "condition", condition=i, label=label, part="worst")
+        add(f"#c{i}.worst", r["worst"], "condition", condition=i, label=label, part="worst", **only_as(p, c.get("column"), r["worst"], "min" if c.get("op") in (">=", ">") else "max"))
         add(f"#c{i}.margin", r["margin"], "condition", condition=i, label=label, part="margin")
         add(f"#c{i}.passed", r["passed"], "condition", condition=i, label=label, part="passed")
         need_c = np.asarray(r["needed"], dtype=float)
@@ -933,7 +941,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
             raise QuestionError(f"No column named {gcol!r}")
         judge = goal.get("judge") if goal.get("judge") in JUDGES else "worst"
         g = judged(p, gcol, maximize, judge)
-        add("#goal", g, "goal", column=gcol, direction="max" if maximize else "min", judge=judge)
+        add("#goal", g, "goal", column=gcol, direction="max" if maximize else "min", judge=judge, **only_as(p, gcol, with_bounds(p, gcol, maximize, judge), judge_op(maximize, judge)))
         idx = np.where(holds & np.isfinite(g))[0]
         order = idx[np.lexsort((-g[idx] if maximize else g[idx], late[idx]))]
         rank[order] = np.arange(1, len(order) + 1)
@@ -980,7 +988,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
             if o.get("column") in p.df.columns or o.get("column") in p.set_cols:
                 mx = o.get("direction", "max") != "min"
                 add(f"#obj{i}", judged(p, o["column"], mx, o.get("judge")), "goal", column=o["column"],
-                    direction="max" if mx else "min", judge=o.get("judge") if o.get("judge") in JUDGES else "worst")
+                    direction="max" if mx else "min", judge=o.get("judge") if o.get("judge") in JUDGES else "worst",
+                    **(only_as(p, o["column"], with_bounds(p, o["column"], mx, o.get("judge")), judge_op(mx, o.get("judge"))) if o["column"] in p.open else {}))
     if score is not None and len(objs) >= 2:
         # several things to optimize: the sets that hold are ranked by the weighted score (1 = best
         # on every one), so the weights decide the order - the first alone used to rank them.

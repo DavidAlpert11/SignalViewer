@@ -107,5 +107,6 @@ export const en = {
   ssHere: "{program} is here", ssNotInFolder: "{program} is not in this folder.",
   ssKindAssume: "Assumed", ssSayStays: "the same in every run, as you wrote it", ssOpenAssumed: "the value assumed for {name}",
   ssTablesIn: "{n} tables, together in one study: above the table, tick which of them to compute on.",
+  ssTablesApart: "One of the {n} tables was open already, so each is in a tab of its own.",
   ssTableFailed: "{name} was not added: {why}",
 };
