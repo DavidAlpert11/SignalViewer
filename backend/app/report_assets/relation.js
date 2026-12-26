@@ -28,7 +28,9 @@ function svRelation(host, objs, S, pair, onPair, onSeek) {
   const at = function (o, t) {
     const n = o.t.length;
     if (!n || t < o.t[0] - 1e-9 || t > o.t[n - 1] + 1e-9) return null;
-    const k = bs(o.t, t), k2 = Math.min(n - 1, k + 1), f = o.t[k2] > o.t[k] ? (t - o.t[k]) / (o.t[k2] - o.t[k]) : 0;
+    const k = bs(o.t, t), k2 = Math.min(n - 1, k + 1);
+    if (o.cut && o.cut.has(k) && t > o.t[k] + 1e-6 && t < o.t[k2] - 1e-6) return null;      // it has no place there
+    const f = o.t[k2] > o.t[k] ? (t - o.t[k]) / (o.t[k2] - o.t[k]) : 0;
     const L = function (a) { return a ? a[k] + (a[k2] - a[k]) * f : null; };
     const y = o.yaw && o.yaw[k] !== null && o.yaw[k2] !== null ? o.yaw[k] + wrap(o.yaw[k2] - o.yaw[k]) * f : null;
     return { e: L(o.E), n: L(o.N), u: o.U ? L(o.U) : null, yaw: y };

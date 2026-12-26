@@ -62,4 +62,4 @@ def test_a_command_nobody_gives_in_a_mode_is_no_lost_data(tmp_path):
 
 def test_a_hole_inside_a_mode_is_still_a_hole(tmp_path):
     f = _file(tmp_path, lambda t: 23 <= t < 26)
-    assert f["nonFinite"]["level"] == "warning" and "noCommand" not in f
+    assert f["noSamples"]["level"] == "warning" and "nonFinite" not in f and "noCommand" not in f

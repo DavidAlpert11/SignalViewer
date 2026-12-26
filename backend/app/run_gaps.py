@@ -8,6 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from svcore import gaps, reportparts as rp
+from svcore.holes import silent
 from svcore.loop_usual import judge
 from svcore.objects import classify
 from svcore.plain_names import one_source
@@ -139,25 +140,6 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
     return g, out[:MOST]
 
 
-def _silent(t: np.ndarray, y: np.ndarray, t0: float, t1: float) -> Tuple[Tuple[float, float], ...]:
-    """The stretches a signal has no samples in, against its own rate - one rule for every kind of file: the empty cells of a
-    slower signal in a shared table are not samples, as they are not there in a log of messages. From the last sample there
-    was to the next one: longer than eight of its own steps, and than the cells of three rows."""
-    ok = np.isfinite(y) & np.isfinite(t)
-    x = t[ok]
-    if len(x) < 20 or len(t) < 20:
-        return ()
-    d = np.diff(x)
-    own = float(np.median(d))
-    usual = float(np.percentile(d, 95))                  # (a signal logged when it changes has no rate: its long steps are how it is)
-    hole = np.flatnonzero(d > max(8.0 * own, 3.0 * usual, 0.002 * (t1 - t0), 0.5))
-    if not len(hole) or len(hole) > 12 or float(d[hole].sum()) > 0.5 * (t1 - t0):
-        return ()
-    if ok.all() and len(np.unique(y)) < 3:               # a state is written when it changes
-        return ()
-    return tuple((round(float(x[i]), 3), round(float(x[i + 1]), 3)) for i in hole)
-
-
 def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
     """A source that went silent: its signals not numbers together, from .. to (a multi-rate file's empty cells, coming and
     going all the time, are not this)."""
@@ -173,7 +155,7 @@ def _missing(store, rid: str, g: np.ndarray) -> List[Dict[str, Any]]:
             continue
         asked += 1
         t, y = store.signal(f"{rid}/{n}")
-        runs = _silent(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64), float(g[0]), float(g[-1]))
+        runs = silent(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64), float(g[0]), float(g[-1]))
         if runs:
             by.setdefault(runs, []).append(n)
     out = []

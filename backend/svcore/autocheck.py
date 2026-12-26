@@ -3,6 +3,7 @@ is one profile among others, chosen for ArduPilot / MAVLink / PX4 logs; this one
 written, and says what is worth a look. Conservative on purpose (a list full of findings is ignored):
 
   nonFinite     a numeric signal with NaN / Inf samples among its numbers (a division by zero, a lost sensor)
+  noSamples     it went silent for a while (svcore/holes.py): the empty cells of that time are not wrong values
   oscillation   one frequency holds most of a signal's movement for many cycles (a limit cycle, a loop tuned too
                 hot) - not noise (spread over all frequencies) and not a slow manoeuvre (a few cycles)
   tracking      a commanded / measured pair (svcore/reportparts.setpoint_pairs - Cmd / Pos, ATT.DesRoll / ATT.Roll):
@@ -27,6 +28,7 @@ import numpy as np
 
 from svcore import off_state, requirements as req
 from svcore.compare import loop_angle_period
+from svcore.holes import inside, silent
 from svcore.reportparts import not_given, setpoint_pairs, span, tracking
 
 MAX_OSC = 5
@@ -100,6 +102,12 @@ def nonfinite(name: str, t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any
         return None
     bad[:good[0]] = False
     bad[good[-1] + 1:] = False
+    gone = silent(t, y, float(t[0]), float(t[-1]))
+    if gone:                                                   # said as the time without samples, once - and not as bad values beside it
+        bad &= ~inside(np.asarray(gone), t)
+        if not bad.any():
+            k = max(gone, key=lambda g: g[1] - g[0])
+            return _result("noSamples", "warning", {"sig": name, "n": len(gone), "s": _r(k[1] - k[0])}, k[0], [list(g) for g in gone], [name])
     n = int(bad.sum())
     if not n or n > 0.3 * len(y):                              # none inside, or mostly empty (a sparse column)
         return None

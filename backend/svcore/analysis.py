@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.decimate import minmax_decimate, path_thin
+from svcore.holes import holes, inside
 from svcore.memcache import CACHE as MEMCACHE
 from svcore.ops import (FilterError, apply_filter, compute_fft, compute_welch, cumulative_trapezoid, missing_stretches, moving_average,
                         nearest_indices, on_updates, uniform_samples)
@@ -234,9 +235,9 @@ def hold_to(t_base: np.ndarray, t_src: np.ndarray, y_src: np.ndarray) -> np.ndar
 def align_to(t_base: np.ndarray, t_src: np.ndarray, y_src: np.ndarray, method: str) -> np.ndarray:
     if method == "hold":
         return hold_to(t_base, t_src, y_src)
-    if method == "nearest":
-        return _f64(y_src)[nearest_indices(t_src, t_base)]
-    return np.interp(t_base, _f64(t_src), _f64(y_src), left=np.nan, right=np.nan)
+    y = _f64(y_src)[nearest_indices(t_src, t_base)] if method == "nearest" else np.interp(t_base, _f64(t_src), _f64(y_src), left=np.nan, right=np.nan)
+    gone = inside(holes(t_src), t_base)                 # where the source was not measured there is nothing to put beside the others
+    return np.where(gone, np.nan, y) if gone.any() else y
 
 
 def _note_interpolated(rep: Optional[Dict], t: np.ndarray, ts: np.ndarray, k: int, method: str) -> None:

@@ -25,3 +25,18 @@ export function pathThin(cols: ArrayLike<number>[], n: number, nOut: number): nu
   for (let i = 0; i < n; i++) if (keep[i]) out.push(i);
   return out;
 }
+
+/** The points of a track to draw, and after which of them it has no place until the next one (a row without a position
+ *  between them: a receiver without a fix) - the line stops there. The two samples beside each hole are kept. */
+export function trackPoints(cols: ArrayLike<number>[], n: number, nOut: number): { keep: number[]; cuts: Set<number> } {
+  const ok = (i: number) => cols.every((c) => Number.isFinite(c[i]));
+  const some = new Set(pathThin(cols, n, nOut)), keep: number[] = [], cuts = new Set<number>();
+  let hole = false;
+  for (let i = 0; i < n; i++) {
+    if (!ok(i)) { hole = keep.length > 0; continue; }
+    if (hole) { cuts.add(keep.length - 1); hole = false; }
+    else if (!some.has(i) && !(i + 1 < n && !ok(i + 1))) continue;
+    keep.push(i);
+  }
+  return { keep, cuts };
+}

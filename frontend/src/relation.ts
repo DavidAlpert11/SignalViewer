@@ -390,7 +390,7 @@ export function statsCsv(rows: CmpStat[]): string {
  *  are metres apart). null when they do not overlap in time. `same`: the median under 20 m - one vehicle,
  *  not two. The 3D view draws a surface between them coloured by d / p95; without a graphics card it colours the
  *  second track. */
-interface ErrorAlong { rows: { i: number; lat: number; lon: number; h: number; d: number }[]; median: number; p95: number; same: boolean }
+interface ErrorAlong { rows: { i: number; /** the stretch it is in: the surface stops where either has no place */ part: number; lat: number; lon: number; h: number; d: number }[]; median: number; p95: number; same: boolean }
 type Tr = { t: ArrayLike<number>; lat: ArrayLike<number>; lon: ArrayLike<number> };
 export function errorAlong(P: Tr, ph: (i: number) => number, S: Tr, sh: (j: number) => number, max = 600): ErrorAlong | null {
   const n = P.t.length, m = S.t.length;
@@ -398,19 +398,19 @@ export function errorAlong(P: Tr, ph: (i: number) => number, S: Tr, sh: (j: numb
   // every sample of the track counts (the median, the 95th percentile); only the rows drawn are thinned, keeping
   // the largest errors (CLAUDE.md: no point left out of a picture)
   const rows: ErrorAlong["rows"] = [];
-  let j = 0;
+  let j = 0, part = 0;
   for (let i = 0; i < n; i++) {
     const t = P.t[i];
-    if (!(t >= S.t[0] && t <= S.t[m - 1]) || !Number.isFinite(P.lat[i]) || !Number.isFinite(P.lon[i])) continue;
+    if (!(t >= S.t[0] && t <= S.t[m - 1]) || !Number.isFinite(P.lat[i]) || !Number.isFinite(P.lon[i])) { part++; continue; }
     while (j < m - 2 && S.t[j + 1] <= t) j++;
     const f = S.t[j + 1] > S.t[j] ? (t - S.t[j]) / (S.t[j + 1] - S.t[j]) : 0;
     const L = (a: ArrayLike<number>, b: number, c: number) => a[b] + (a[c] - a[b]) * f;
     const lat = L(S.lat, j, j + 1), lon = L(S.lon, j, j + 1), h0 = sh(j), h1 = sh(j + 1);
     const h = Number.isFinite(h0) && Number.isFinite(h1) ? h0 + (h1 - h0) * f : Number.isFinite(h0) ? h0 : h1;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) { part++; continue; }
     const kN = 111_320, kE = 111_320 * Math.cos((P.lat[i] * Math.PI) / 180), hp = ph(i);
     const dz = Number.isFinite(h) && Number.isFinite(hp) ? h - hp : 0;
-    rows.push({ i, lat, lon, h, d: Math.hypot((lat - P.lat[i]) * kN, (lon - P.lon[i]) * kE, dz) });
+    rows.push({ i, part, lat, lon, h, d: Math.hypot((lat - P.lat[i]) * kN, (lon - P.lon[i]) * kE, dz) });
   }
   if (rows.length < 3) return null;
   const ds = rows.map((r) => r.d).sort((a, b) => a - b);

@@ -31,6 +31,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from app import basemap, mapimage
+from svcore.decimate import path_thin
 from svcore.scenesize import TINT_PX, pole_of, reach_of, scene_size, stands_still, whole_tint
 
 R_EARTH = 6378137.0
@@ -228,15 +229,22 @@ def scene_data(store, spec: Dict) -> Dict:
         t, lat, lon, alt = (np.asarray(o[k], dtype=np.float64) for k in ("t", "lat", "lon", "alt"))
         lon = np.where((lon > 180) & (lon <= 360), lon - 360, lon)       # a longitude given as 0..360
         ok = np.isfinite(t) & np.isfinite(lat) & np.isfinite(lon) & (np.abs(lat) <= 90) & (np.abs(lon) <= 180)
+        if np.isfinite(alt).any():                                       # a height it has, lost for a while: not on the ground meanwhile
+            has = np.flatnonzero(np.isfinite(alt))
+            ok &= np.isfinite(alt) | (np.arange(len(t)) < has[0]) | (np.arange(len(t)) > has[-1])
         if ok.sum() < 2:
             continue
+        gone = np.cumsum(~ok)[ok]                                        # (grows over the rows without a place: the track is cut there)
         cols = [t[ok], lat[ok], lon[ok], np.where(np.isfinite(alt[ok]), alt[ok], np.nan)]
         for r in ("roll", "pitch", "yaw"):
             cols.append(np.asarray(o[r], dtype=np.float64)[ok] if o[r] is not None else np.full(int(ok.sum()), np.nan))
-        d = mapimage._decimate(*cols, n=POINTS)
+        cut = np.flatnonzero(np.diff(gone) > 0)
+        keep = np.union1d(path_thin(cols[1:4], POINTS), np.r_[cut, cut + 1])
+        d = [c[keep] for c in cols]
         objs.append({"name": o["name"], "color": o["color"] or "#3d8bfd", "kind": o["kind"] if o["kind"] in KINDS else "aircraft",
                      "size": float(sizes.get(o["name"]) or 26), "reach": reaches.get(o["name"]) or None,
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
+                     "cuts": np.searchsorted(keep, cut),                # after which of its points it has no place until the next one
                      "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden, "one_of": o["name"] in measured,
                      "own_model": _own_model(store, *models[o["name"]]) if o["name"] in models else None})
         objs[-1]["still"] = objs[-1]["own_model"] is not None and stands_still(objs[-1])      # a building: at its true size, always (as the app's map)
@@ -283,6 +291,8 @@ def scene_data(store, spec: Dict) -> Dict:
             o["yaw"] = _course(e, n)                      # no angles at all: it points along its course
         o.update(e=e, n=n, u=u, g=g)
         o["at"] = len(o["t"]) - 1 if cur is None else int(np.clip(np.searchsorted(o["t"], float(cur)), 0, len(o["t"]) - 1))
+        if cur is not None and o["at"] - 1 in o["cuts"] and float(cur) < o["t"][o["at"]]:
+            o["at"] -= 1                                  # (inside a hole: at the last place there was)
     E0, N0 = _enu(s_, w_, lat0, lon0)
     E1, N1 = _enu(n_, e_, lat0, lon0)
     # P7: the places inside the far ground - local metres; a point at its height (else the ground), a line /
@@ -485,7 +495,7 @@ OUTLINE: List[List[Tuple[float, float, float]]] = [[(1, 0, 0), (-.8, .8, 0), (-.
 def _relief(o: Dict) -> Optional[Dict]:
     """WA-9: a track read in space, as the app's map draws it (frontend/src/relief.ts): a curtain down to the ground, the
     line on the ground under it and the craft's outline along the way with its yaw, pitch and roll - evenly along the
-    DISTANCE, not the time. Metres, {drops, ground, craft}; `side`: the direction (east, north) it is best seen from."""
+    DISTANCE, not the time. Metres, {drops, ground, craft: lines}; `side`: the direction (east, north) it is best seen from."""
     e, n, u = o["e"], o["n"], o["u"]
     way = np.r_[0.0, np.cumsum(np.hypot(np.diff(e), np.diff(n)))]
     if not way[-1] > 0:
@@ -494,7 +504,9 @@ def _relief(o: Dict) -> Optional[Dict]:
     def every(k: int) -> np.ndarray:
         return np.unique(np.clip(np.searchsorted(way, (np.arange(k) + 0.5) / k * way[-1]), 0, len(e) - 1))
     drops = [[[e[i], n[i], u[i]], [e[i], n[i], low[i]]] for i in every(48) if u[i] - low[i] > 1]
-    ground = [[e[i], n[i], low[i]] for i in every(400)]
+    way_at = every(400)
+    stretch = np.searchsorted(o["cuts"], way_at, side="left")                     # (no line on the ground where it has no place)
+    ground = [[[e[i], n[i], low[i]] for i in way_at[stretch == k]] for k in np.unique(stretch)]
     craft: List[List[List[float]]] = []
     size = max(1.0, float(np.hypot(np.ptp(e), np.ptp(n))) * 0.011)
     if o.get("own"):
@@ -512,6 +524,19 @@ def _relief(o: Dict) -> Optional[Dict]:
     _val, vec = np.linalg.eigh(np.cov(np.vstack([e, n])))
     side = vec[:, 0] if vec[1, 0] <= 0 else -vec[:, 0]
     return {"drops": drops, "ground": ground, "craft": craft, "side": [float(side[0]), float(side[1])]}
+
+
+def _cut(o: Dict, part: slice, *cols: np.ndarray) -> List[np.ndarray]:
+    """The points of a track to draw as a line, broken where the object has no place (its `cuts`)."""
+    k = np.arange(len(o["t"]))[part]
+    at = np.flatnonzero(np.isin(k[:-1], o["cuts"])) + 1
+    return [np.insert(np.asarray(c, dtype=np.float64)[part], at, np.nan) for c in cols]
+
+
+def _placed(o: Dict, t: float) -> float:
+    """Where on its track something at `t` is drawn: inside a hole, at the last place there was."""
+    k = int(np.searchsorted(o["t"], t, side="right")) - 1
+    return float(o["t"][k]) if k in o["cuts"] else t
 
 
 # ---- the picture ----------------------------------------------------------------------------------
@@ -630,7 +655,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
         if o.get("aim"):                               # N10: a point aimed at - what it held, faint, and the one in force by its kind
             keep = np.r_[True, (np.diff(o["e"]) != 0) | (np.diff(o["n"]) != 0)]
             if keep.sum() > 60:                        # (one that moves all the time is a path, not points held)
-                ax.plot(o["e"], o["n"], z, color=o["color"], lw=0.8 * lw, alpha=0.6, zorder=2.3)
+                ax.plot(*_cut(o, slice(None), o["e"], o["n"], z), color=o["color"], lw=0.8 * lw, alpha=0.6, zorder=2.3)
             else:
                 ax.scatter(o["e"][keep], o["n"][keep], z[keep], s=22 * scale * scale, facecolors="none", edgecolors=o["color"], alpha=0.6, zorder=3, depthshade=False)
             ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=70 * scale * scale, c=paper, marker=mapimage.AIM_MARK[o["aim"]], edgecolors=o["color"], linewidths=1.8 * scale,
@@ -638,15 +663,15 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             continue
         tr = mapimage.trail_slice(o["t"], a, sd.get("tail"))    # the trail set in the app: only that part, the rest faint if asked
         if sd.get("tail") is not None and sd.get("tailGhost"):
-            ax.plot(o["e"], o["n"], z, color=o["color"], lw=1.0 * scale, alpha=0.3, zorder=2)
+            ax.plot(*_cut(o, slice(None), o["e"], o["n"], z), color=o["color"], lw=1.0 * scale, alpha=0.3, zorder=2)
         # each track by its look, so that none hides another: a receiver's points under the lines, a solution dashed over the
         # solid line of its truth
         if o["track"] == "points":
-            ax.plot(o["e"][tr], o["n"][tr], z[tr], color="white", lw=1.0 * scale, alpha=0.85, zorder=2.35)       # (one thin light line under them)
+            ax.plot(*_cut(o, tr, o["e"], o["n"], z), color="white", lw=1.0 * scale, alpha=0.85, zorder=2.35)       # (one thin light line under them)
             ax.plot(o["e"][tr], o["n"][tr], z[tr], color=o["color"], ls="none", marker="o", ms=2.2 * lw, mew=0, alpha=0.9, zorder=2.4, label=o["name"])
         else:
-            ax.plot(o["e"][tr], o["n"][tr], o["g"][tr] * ex + 1, color="#000000", alpha=0.25, lw=1.0 * scale, zorder=2)
-            ax.plot(o["e"][tr], o["n"][tr], z[tr], color=o["color"], lw=1.8 * lw, ls=(0, (4, 2.5)) if o["track"] == "dash" else "-",
+            ax.plot(*_cut(o, tr, o["e"], o["n"], o["g"] * ex + 1), color="#000000", alpha=0.25, lw=1.0 * scale, zorder=2)
+            ax.plot(*_cut(o, tr, o["e"], o["n"], z), color=o["color"], lw=1.8 * lw, ls=(0, (4, 2.5)) if o["track"] == "dash" else "-",
                     path_effects=None if o["track"] == "dash" else [patheffects.withStroke(linewidth=1.8 * lw + 1.6 * scale, foreground="white", alpha=0.85)],
                     zorder=3.1 if o["track"] == "dash" else 3, label=o["name"])
         ax.plot([o["e"][a], o["e"][a]], [o["n"][a], o["n"][a]], [o["g"][a] * ex, z[a]], color=o["color"], lw=0.8 * scale, alpha=0.6, zorder=3)
@@ -656,14 +681,15 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=40 * scale * scale, c=o["color"], edgecolors=paper, linewidths=1.2 * scale, zorder=5, depthshade=False)
     if rel:                                            # WA-9: the picture reads in space as the page does
         c0 = next((o["color"] for o in sd["objects"] if o["name"] == sd.get("primary")), sd["objects"][0]["color"])
-        for line, col, wid, al in ([(x, c0, .7, .45) for x in rel["drops"]] + [(rel["ground"], c0, .9, .7)] if rel["curtain"] else []) + [(x, c0, .9, .85) for x in rel["craft"]]:
+        for line, col, wid, al in ([(x, c0, .7, .45) for x in rel["drops"]] + [(x, c0, .9, .7) for x in rel["ground"]] if rel["curtain"] else []) + [(x, c0, .9, .85) for x in rel["craft"]]:
             if not len(line):
                 continue
             q = np.asarray(line, dtype=np.float64)
             ax.plot(q[:, 0], q[:, 1], q[:, 2] * ex, color=col, lw=wid * scale, alpha=al, zorder=2.6)
     for o in sd["objects"]:
         for ev in (o.get("events") or []) if not o.get("hidden") else []:
-            at = [float(np.interp(ev["t"], o["t"], o[k])) for k in ("e", "n", "u")]
+            when = _placed(o, float(ev["t"]))
+            at = [float(np.interp(when, o["t"], o[k])) for k in ("e", "n", "u")]
             ax.scatter([at[0]], [at[1]], [at[2] * ex], s=26 * scale * scale, c={"error": "#e5534b", "warning": "#f2a93b"}.get(ev["kind"], "#4f8cff"), edgecolors=paper, zorder=5, depthshade=False)
             marks.append((at[0], at[1], at[2] * ex, ev["text"]))
     pole = 0.0 if site or above else pole_of(sd["size"])
@@ -995,6 +1021,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "fallback": _photo(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)),
         "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "oneOf": bool(o.get("one_of")), "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1), "coarse": basemap.step_words(o["step"], lang) if (o.get("step") or 0) > basemap.COARSE_M else None,
+                     "cuts": np.asarray(o["cuts"]).tolist(),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
         "profile": bool(sd.get("profile")), "tintPx": TINT_PX,

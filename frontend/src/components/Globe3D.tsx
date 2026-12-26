@@ -1,6 +1,6 @@
 import { joinNames, placeLabels, type PlacedLabel } from "../declutter";
 import { useVectors } from "../mapVectors";
-import { pathThin } from "../thin";
+import { pathThin, trackPoints } from "../thin";
 import { boundsOf, isMyMap, layerMaxZoom, myMapAttribution, useLayerDown } from "../mapLayers";
 import { borderTileStats, loadCountries, loadPlaces, mapInk, nearestTown, type Place } from "./geoMap";
 import { borderProvider, globeNames, mapWithBorders, type Rect } from "./globeBorders";
@@ -179,7 +179,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const sitAt = (id: string) => still.current.has(id) ? 0 : Math.max(4, Math.min(SIT_M, 4 * (reaches.current.get(id) ?? SIT_M)));
   /* per object, built once (when the objects or their data change) and only moved as time passes:
      rebuilding lines, colours (materials) and labels every frame held playback below 1 fps */
-  interface Drawn { idx: number[]; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
+  interface Drawn { idx: number[]; /** after which of its points it has no place until the next one: no line there */ cuts: Set<number>; pos: import("cesium").Cartesian3[]; full: import("cesium").Polyline | null; part: import("cesium").Polyline | null;
     fullMat: import("cesium").Material | null; label: import("cesium").Label | null;
     /** its name is asked for now (one of a few at one place is written with the others: joinNames) */
     named?: boolean; name?: string; joined?: boolean; mark?: import("cesium").Label;
@@ -760,28 +760,30 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       if (ref && rt) passHeights(ref, rt, tr, hs);
       aimHeights.current.set(o.id, ref && rt ? hs : null);
       const idx: number[] = [], pos: import("cesium").Cartesian3[] = [];
-      for (const i of pathThin([tr.lat, tr.lon, hs], tr.t.length, TRACK_POINTS)) {
-        const h = hs[i];
-        if (Number.isFinite(tr.lat[i]) && Number.isFinite(tr.lon[i]) && Number.isFinite(h)) { idx.push(i); pos.push(cz.Cartesian3.fromDegrees(tr.lon[i], tr.lat[i], h)); }
-      }
-      const d: Drawn = { idx, pos, full: null, part: null, fullMat: null, label: null };
+      const { keep, cuts } = trackPoints([tr.lat, tr.lon, hs], tr.t.length, TRACK_POINTS);
+      for (const i of keep) { idx.push(i); pos.push(cz.Cartesian3.fromDegrees(tr.lon[i], tr.lat[i], hs[i])); }
+      const d: Drawn = { idx, cuts, pos, full: null, part: null, fullMat: null, label: null };
       const cols = objColors[o.id];
-      if (o.trail !== false && pos.length > 1 && cols) {
+      // N5: a navigation solution dashed, a receiver as points (short dashes: one per fix at most zooms)
+      const wd = o.track === "points" ? tw * 1.6 : tw;
+      const solid = objects.some((x) => x !== o && !x.aim && !x.track && x.trail !== false && tracks[x.id]);
+      const mat = (c = col) => trackMaterial(cz, c, wd, o.track === "dash" ? [10, 18] : o.track === "points" ? [4, 10] : undefined, solid);
+      if (o.trail !== false && pos.length > 1 && (cols || cuts.size)) {
         // coloured: a line per stretch of one colour; the trail / the timeline's mode cut them in update (owner,
         // 2026-12-08: the trail holds with the track coloured by the modes too), a faint copy of each for the rest
-        const at = idx.map((i) => cols.at[i]);
+        // (one colour with holes in it: a line per stretch it has a place in, by its own look)
+        const at = idx.map((i) => (cols ? cols.at[i] : o.color)), w0 = cols ? tw + 0.5 : wd;
+        const look = (c: import("cesium").Color) => (cols ? trackMaterial(cz, c, w0) : mat(c));
         d.runs = [];
-        for (const r of colorRuns(at, 0, at.length)) if (r.b - r.a > 0) {
-          const c = cz.Color.fromCssColorString(r.color), seg = pos.slice(r.a, Math.min(pos.length, r.b + 1));
-          d.runs.push({ a: r.a, b: Math.min(pos.length, r.b + 1),
-            faint: S.lines.add({ positions: seg, width: tw + 0.5 + 2 * HALO, show: false, material: trackMaterial(cz, c.withAlpha(0.3), tw + 0.5) }),
-            line: S.parts.add({ positions: seg, width: tw + 0.5 + 2 * HALO, material: trackMaterial(cz, c, tw + 0.5) }) });
+        for (const r of colorRuns(at, 0, at.length, cuts)) if (r.b - r.a > 0) {
+          const end = cuts.has(r.b - 1) ? r.b : Math.min(pos.length, r.b + 1);
+          if (end - r.a < 2) continue;                     // (one place between two holes has no line)
+          const c = cz.Color.fromCssColorString(r.color), seg = pos.slice(r.a, end);
+          d.runs.push({ a: r.a, b: end,
+            faint: S.lines.add({ positions: seg, width: w0 + 2 * HALO, show: false, material: look(c.withAlpha(0.3)) }),
+            line: S.parts.add({ positions: seg, width: w0 + 2 * HALO, material: look(c) }) });
         }
       } else if (o.trail !== false && pos.length > 1) {
-        // N5: a navigation solution dashed, a receiver as points (short dashes: one per fix at most zooms)
-        const wd = o.track === "points" ? tw * 1.6 : tw;
-        const solid = objects.some((x) => x !== o && !x.aim && !x.track && x.trail !== false && tracks[x.id]);
-        const mat = () => trackMaterial(cz, col, wd, o.track === "dash" ? [10, 18] : o.track === "points" ? [4, 10] : undefined, solid);
         d.fullMat = mat();
         d.full = S.lines.add({ positions: pos, width: wd + 2 * HALO, material: d.fullMat });
         d.part = S.parts.add({ positions: pos, width: wd + 2 * HALO, material: mat(), show: false });
@@ -1213,6 +1215,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const inst: import("cesium").GeometryInstance[] = [];
       for (let k = 1; k < e.rows.length; k++) {
         const a = e.rows[k - 1], b = e.rows[k];
+        if (a.part !== b.part) continue;                 // a hole in either track between them: no surface over it
         const pa = cz.Cartesian3.fromDegrees(tp.lon[a.i], tp.lat[a.i], heightAt(P, tp, a.i)), pb = cz.Cartesian3.fromDegrees(tp.lon[b.i], tp.lat[b.i], heightAt(P, tp, b.i));
         const qa = cz.Cartesian3.fromDegrees(a.lon, a.lat, Number.isFinite(a.h) ? a.h : heightAt(P, tp, a.i)), qb = cz.Cartesian3.fromDegrees(b.lon, b.lat, Number.isFinite(b.h) ? b.h : heightAt(P, tp, b.i));
         if (![pa, pb, qa, qb].every((v) => Number.isFinite(v.x))) continue;
@@ -1430,6 +1433,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         let a = 0, b = d.idx.length;
         while (a < b && tr.t[d.idx[a]] < tNow - 10) a++;
         while (b > a && tr.t[d.idx[b - 1]] > tNow) b--;
+        for (let k = b - 1; k > a; k--) if (d.cuts.has(k - 1)) { a = k; break; }      // (since its last hole)
         const seg = [...d.pos.slice(a, b), pos];
         d.recent.show = !clean && seg.length > 1 && !((drawn.tail ?? 0) < 0);      // N5: no trail - no glow behind it either
         if (seg.length > 1) d.recent.positions = seg;

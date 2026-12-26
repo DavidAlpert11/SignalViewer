@@ -129,7 +129,7 @@ export function altAt(tr: ObjTrack, t: number): number | null {
   let lo = 0, hi = n - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tr.t[m] <= t) lo = m; else hi = m; }
   const f = tr.t[hi] > tr.t[lo] ? (t - tr.t[lo]) / (tr.t[hi] - tr.t[lo]) : 0;
-  const v = Number.isFinite(a[lo]) && Number.isFinite(a[hi]) ? a[lo] + (a[hi] - a[lo]) * f : Number.isFinite(a[lo]) ? a[lo] : a[hi];
+  const v = f <= 0 ? a[lo] : f >= 1 ? a[hi] : a[lo] + (a[hi] - a[lo]) * f;      // (none beside a hole in it)
   return Number.isFinite(v) ? v : null;
 }
 
@@ -162,13 +162,13 @@ export function trackColors(mode: "state" | "value", v: Float32Array, labels: Re
   return { at, key: [], ramp: { lo, hi, colors: RAMP } };
 }
 /** The points [i0, i1) in stretches of one colour (each stretch shares its first point with the
- *  previous one, so the line has no gaps). */
-export function colorRuns(at: (string | null)[], i0: number, i1: number): { a: number; b: number; color: string }[] {
+ *  previous one, so the line has no gaps) - but where the track itself has a hole: `cuts`, after which points. */
+export function colorRuns(at: (string | null)[], i0: number, i1: number, cuts?: ReadonlySet<number>): { a: number; b: number; color: string }[] {
   const out: { a: number; b: number; color: string }[] = [];
   let a = i0;
   for (let i = i0 + 1; i <= i1; i++) {
-    if (i === i1 || at[i] !== at[a]) {
-      if (at[a]) out.push({ a: Math.max(i0, a - (a > i0 ? 1 : 0)), b: i, color: at[a]! });
+    if (i === i1 || at[i] !== at[a] || cuts?.has(i - 1)) {
+      if (at[a]) out.push({ a: Math.max(i0, a - (a > i0 && !cuts?.has(a - 1) ? 1 : 0)), b: i, color: at[a]! });
       a = i;
     }
   }
@@ -193,7 +193,8 @@ export function objectAt(tr: ObjTrack, t: number, unit: "auto" | "deg" | "rad" =
   let lo = 0, hi = n - 1;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tr.t[m] <= t) lo = m; else hi = m; }
   const f = tr.t[hi] > tr.t[lo] ? (t - tr.t[lo]) / (tr.t[hi] - tr.t[lo]) : 0;
-  const lerp = (a: number, b: number) => (Number.isFinite(a) && Number.isFinite(b) ? a + (b - a) * f : Number.isFinite(a) ? a : b);
+  // in a hole of the track (an empty row between its two samples) it has no place: not the last one, nor the next
+  const lerp = (a: number, b: number) => (f <= 0 ? a : f >= 1 ? b : a + (b - a) * f);
   const lat = lerp(tr.lat[lo], tr.lat[hi]), lon = lerp(tr.lon[lo], tr.lon[hi]);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const ang = (a: number, b: number) => {                   // the short way round

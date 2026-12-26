@@ -267,6 +267,7 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Fixed
 
+- **Nothing is drawn, or read, where nothing was measured.** A receiver without a fix for 32 s was drawn as a straight line across the gap on the report's page, and on the screen beside a faster signal, and a click there read a value nobody measured. A gap is now a gap in every plot, on the map and in the 3D view (no track, no vehicle and no error surface there) and between two signals set against each other; the cursor says *—*. The check says it once, *"gnss.alt: no samples for 32.2 s"*, not also *"1 sample is not a number"*.
 - **The automatic report is short:** the first page, the map and the plot of each finding. The time line, the loops, the statistics and the tables of every stage are under *Details* - closed in the page (one press opens them), an appendix in PDF and Word. Nothing is left out, and a report you saved reads as it did.
 - **The wheel over a plot of a report goes on down the page** also in a report with a map and a time bar; Ctrl + wheel zooms - also the plot of a finding, which stayed at its own stretch.
 - *Next* goes through every step once - the largest finding's first, then the others in order - and ends at the report.

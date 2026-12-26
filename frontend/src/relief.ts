@@ -13,14 +13,14 @@ const OUTLINE: [number, number, number][][] = [[[1, 0, 0], [-0.8, 0.8, 0], [-0.4
 
 export function reliefLines(o: MapObject, tr: Track3, unit: "auto" | "deg" | "rad" = "auto"): ReliefLine[] {
   const n = tr.t.length;
-  const at: { i: number; s: number; h: number; g: number }[] = [];
-  let s = 0, last = -1;
+  const at: { i: number; s: number; h: number; g: number; part: number }[] = [];
+  let s = 0, last = -1, part = 0;
   for (let i = 0; i < n; i++) {                        // every sample with a place, and how far along the way it is
     const h = heightAt(o, tr, i);
-    if (!Number.isFinite(tr.lat[i]) || !Number.isFinite(tr.lon[i]) || !Number.isFinite(h)) continue;
+    if (!Number.isFinite(tr.lat[i]) || !Number.isFinite(tr.lon[i]) || !Number.isFinite(h)) { part++; continue; }
     if (last >= 0) s += groundDistance(tr.lat[last], tr.lon[last], tr.lat[i], tr.lon[i]);
     const g = tr.ground ? tr.ground[i] : 0;
-    at.push({ i, s, h, g: Number.isFinite(g) ? g : 0 });
+    at.push({ i, s, h, g: Number.isFinite(g) ? g : 0, part });
     last = i;
   }
   if (at.length < 2 || !(s > 0)) return [];
@@ -33,7 +33,11 @@ export function reliefLines(o: MapObject, tr: Track3, unit: "auto" | "deg" | "ra
   const P = (a: (typeof at)[number], h: number): [number, number, number] => [tr.lon[a.i], tr.lat[a.i], h];
   // on the ground, or a little over it where the vehicle is under the ground known here: never a line under the map
   const low = (a: (typeof at)[number]) => Math.min(a.g + 1, a.h);
-  const out: ReliefLine[] = [{ kind: "ground", points: every(600).map((a) => P(a, low(a))) }];
+  const out: ReliefLine[] = [], shadow = every(600);
+  for (let a = 0, b = 1; a < shadow.length; a = b++) {    // a line for each stretch it has a place in: none across a hole
+    while (b < shadow.length && shadow[b].part === shadow[a].part) b++;
+    if (b - a > 1) out.push({ kind: "ground", points: shadow.slice(a, b).map((x) => P(x, low(x))) });
+  }
   for (const a of every(DROPS)) if (a.h - low(a) > 1) out.push({ kind: "drop", points: [P(a, a.h), P(a, low(a))] });
   if (!tr.yaw) return out;                             // (never from the course: an attitude nobody recorded)
   let la0 = Infinity, la1 = -Infinity, lo0 = Infinity, lo1 = -Infinity;

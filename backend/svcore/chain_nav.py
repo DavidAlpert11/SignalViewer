@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.holes import holes, inside
 from svcore.navcheck import metres
 
 G = 9.80665
@@ -26,8 +27,10 @@ def _f(x) -> np.ndarray:
 
 
 def on(t: np.ndarray, s: Series) -> np.ndarray:
-    """a series at times t (not a number outside its own span)"""
-    return np.interp(t, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)
+    """a series at times t (not a number outside its own span, nor in a hole of it)"""
+    y = np.interp(t, _f(s[0]), _f(s[1]), left=np.nan, right=np.nan)
+    gone = inside(holes(s[0]), t)
+    return np.where(gone, np.nan, y) if gone.any() else y
 
 
 def wrap(d: np.ndarray, period: float = 360.0) -> np.ndarray:

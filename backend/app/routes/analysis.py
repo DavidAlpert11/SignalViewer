@@ -13,6 +13,7 @@ from app.store import LoadError
 from app.store import WIDE as WIDE_PARAMS, store
 from svcore.analysis import OPS, OpError, fft_display, fft_for, transitions, xy_pair
 from svcore.decimate import decimate_for_view, path_thin
+from svcore.holes import holes, inside, rows_marked
 
 router = APIRouter()
 
@@ -565,7 +566,8 @@ def track_of(store, req: ObjectTrackRequest):
     whose latitude AND longitude are both exactly 0, or outside +-90 / +-180, or not finite, is NOT a
     position - it becomes a gap (NaN). Receivers and autopilots write 0, 0 for "no fix" (ArduPilot's
     EAHR without an external AHRS: 0, 0 for the whole flight). `valid`: how many samples are positions;
-    an object with none is drawn as nothing and left out of exports."""
+    an object with none is drawn as nothing and left out of exports. Where it was not measured (svcore/holes.py) one empty row
+    stands between its two samples: the drawings break there, and it has no place inside."""
     try:
         t, lat = store.signal(req.lat)
         tlo, lon = store.signal(req.lon)
@@ -573,6 +575,7 @@ def track_of(store, req: ObjectTrackRequest):
         fail(404, "A position signal of this object is no longer open.")
     t = np.asarray(t, dtype=np.float64)
     lat = np.asarray(lat, dtype=np.float64)
+    hs = holes(t, lat)
     keep = np.isfinite(t) & np.isfinite(lat)
     t, lat = t[keep], lat[keep]
     if len(t) < 2:
@@ -587,7 +590,7 @@ def track_of(store, req: ObjectTrackRequest):
         if per:                                     # an angle, the short way round: unwrap, interpolate, wrap
             vv = np.unwrap(vv, period=per)
         out = np.interp(t, tt, vv)
-        out[(t < tt[0]) | (t > tt[-1])] = np.nan
+        out[(t < tt[0]) | (t > tt[-1]) | inside(holes(tt), t)] = np.nan
         if per:
             out = np.mod(out + per / 2, per) - per / 2
         return out
@@ -603,10 +606,12 @@ def track_of(store, req: ObjectTrackRequest):
             except KeyError:
                 pass
         idx = path_thin([lat, lon_a] + ([alt_full] if alt_full is not None else []), max(100, req.points))
+        idx = np.union1d(idx, np.flatnonzero(np.isin(t, hs)))      # (the two samples beside each hole)
         t, lat, lon_a = t[idx], lat[idx], lon_a[idx]
     if np.nanmax(np.abs(lat)) > 90 or np.nanmax(np.abs(lon_a)) > 180:     # 1e7 degrees (MAVLink ints)
         lat, lon_a = lat / 1e7, lon_a / 1e7
     lat, lon_a = no_position_as_gap(lat, lon_a)
+    t, (lat, lon_a), empty = rows_marked(t, (lat, lon_a), hs)
     out: dict = {"n": int(len(t)), "t": b64(t, np.float64), "lat": b64(lat, np.float64), "lon": b64(lon_a, np.float64), "units": {},
                  "valid": int(np.count_nonzero(np.isfinite(lat)))}
     if req.color:
@@ -664,30 +669,39 @@ def track_of(store, req: ObjectTrackRequest):
                     out[role] = b64(v, np.float32)
                     out["units"][role] = "rad"
     # direction of travel: bearing between points ~1 s apart (or 3 samples), in degrees from north
-    la, lo = np.radians(lat), np.radians(lon_a)
+    there = np.flatnonzero(~empty)                              # (the empty rows of its holes have no direction)
+    tr, la, lo = t[there], np.radians(lat[there]), np.radians(lon_a[there])
     # its own name: `k` above is an index array, and with numpy 2.5 mypy typed this one by it (ci failed)
-    step = max(1, int(np.searchsorted(t, t[0] + 1.0)) if len(t) > 3 else 1)
-    step = max(1, min(step, len(t) // 4 or 1))
-    i0, i1 = np.arange(len(t)) - step // 2, np.arange(len(t)) + (step - step // 2)
-    i0, i1 = np.clip(i0, 0, len(t) - 1), np.clip(i1, 0, len(t) - 1)
+    step = max(1, int(np.searchsorted(tr, tr[0] + 1.0)) if len(tr) > 3 else 1)
+    step = max(1, min(step, len(tr) // 4 or 1))
+    i0, i1 = np.arange(len(tr)) - step // 2, np.arange(len(tr)) + (step - step // 2)
+    first = np.unique(np.r_[0, np.searchsorted(tr, hs[:, 1], side="left")])     # each stretch between two holes on its own
+    part = np.searchsorted(first, np.arange(len(tr)), side="right") - 1
+    i0, i1 = np.clip(i0, first[part], None), np.minimum(i1, np.r_[first[1:], len(tr)][part] - 1)
     y = np.sin(lo[i1] - lo[i0]) * np.cos(la[i1])
     x = np.cos(la[i0]) * np.sin(la[i1]) - np.sin(la[i0]) * np.cos(la[i1]) * np.cos(lo[i1] - lo[i0])
     course = np.degrees(np.arctan2(y, x))
     still = (np.abs(y) + np.abs(x)) < 1e-9                       # not moving: keep the last direction
     if still.any():
-        idx = np.where(~still, np.arange(len(t)), 0)
+        idx = np.where(~still, np.arange(len(tr)), 0)
         np.maximum.accumulate(idx, out=idx)
         course = course[idx]
+
+    def whole(v):
+        full = np.full(len(t), np.nan)
+        full[there] = v
+        return full
+
     if req.attitude == "motion" and "yaw" not in out:
-        yaw_m, pitch_m = motion_attitude(t, lat, lon_a, out.get("_alt"), i0, i1, req.minSpeed)
-        out["yaw"] = b64(yaw_m, np.float32)
+        yaw_m, pitch_m = motion_attitude(tr, lat[there], lon_a[there], out["_alt"][there] if "_alt" in out else None, i0, i1, req.minSpeed)
+        out["yaw"] = b64(whole(yaw_m), np.float32)
         out["units"]["yaw"] = "deg"
         if pitch_m is not None and "pitch" not in out:
-            out["pitch"] = b64(pitch_m, np.float32)
+            out["pitch"] = b64(whole(pitch_m), np.float32)
             out["units"]["pitch"] = "deg"
         out["derived"] = "motion"
     out.pop("_alt", None)
-    out["course"] = b64(course, np.float32)
+    out["course"] = b64(whole(course), np.float32)
     # the ground under the object (bundled elevation): height above ground, and altitudes given
     # relative to the take-off point
     from app import basemap

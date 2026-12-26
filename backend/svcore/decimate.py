@@ -28,6 +28,7 @@ from typing import Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.holes import broken, holes, inside
 from svcore.memcache import CACHE as MEMCACHE
 
 MAX_POINTS_PER_TRACE = int(os.environ.get("SV_MAX_POINTS", "4000"))
@@ -180,13 +181,14 @@ def view_shifted(
     offset: float,
     xrange: Optional[Sequence[float]] = None,
     n_out: Optional[int] = None,
+    held: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray, bool]:
     """decimate_for_view of (x + offset, y) without making x + offset (P1): the window is shifted by
     -offset and only the display points get +offset - a run's time offset costs nothing per request."""
     rng = None
     if xrange is not None and len(xrange) == 2 and xrange[0] is not None and xrange[1] is not None:
         rng = [xrange[0] - offset, xrange[1] - offset]
-    xd, yd, dec = decimate_for_view(x, y, rng, n_out)
+    xd, yd, dec = decimate_for_view(x, y, rng, n_out, held)
     if offset:
         xd = np.asarray(xd, dtype=np.float64) + offset          # (xd may be a view of x: a new array)
     return xd, yd, dec
@@ -197,6 +199,7 @@ def decimate_for_view(
     y: np.ndarray,
     xrange: Optional[Sequence[float]] = None,
     n_out: Optional[int] = None,
+    held: bool = False,
 ) -> Tuple[np.ndarray, np.ndarray, bool]:
     """
     Reduce a (sorted-x) trace for display.
@@ -206,6 +209,7 @@ def decimate_for_view(
         y: values
         xrange: currently visible [x0, x1] (None = full range)
         n_out: point budget for the visible range
+        held: a state / text value, in force until the next one - its long steps are no holes
 
     Returns:
         (x_display, y_display, was_decimated)
@@ -214,7 +218,14 @@ def decimate_for_view(
     and the data on each side is kept at a coarse resolution (plus one point beyond each edge),
     so the line reaches the plot edges and panning shows context at once. A window entirely
     outside the data therefore still returns the (coarse) trace - the plot clips it.
+
+    Where the signal was not measured (svcore/holes.py) a NaN stands between its two samples: no line is drawn across.
     """
+    xd, yd, dec = _for_view(x, y, xrange, n_out)
+    return (xd, yd, dec) if held else (*broken(xd, yd, x, y), dec)
+
+
+def _for_view(x: np.ndarray, y: np.ndarray, xrange: Optional[Sequence[float]], n_out: Optional[int]) -> Tuple[np.ndarray, np.ndarray, bool]:
     n_out = MAX_POINTS_PER_TRACE if n_out is None else n_out
     n = len(x)
     if n_out <= 0 or n <= n_out:
@@ -278,11 +289,15 @@ def interp_at(time: np.ndarray, data: np.ndarray, target: float, turn: Optional[
             return float(data[0])
         if target >= time[n - 1]:
             return float(data[n - 1])
+        if inside(holes(time), target):                 # nothing was measured there: no value to read
+            return None
         i = int(np.searchsorted(time, target, side="right"))
         t0, t1 = float(time[i - 1]), float(time[i])
         v0, v1 = float(data[i - 1]), float(data[i])
         if t1 == t0:
             return v1
+        if target == t0:                                # on a sample: its own value, whatever comes after it
+            return v0
         if turn and abs(v1 - v0) > turn / 2:
             low = -turn / 2 if min(v0, v1) < 0 else 0.0            # written -180..180, or 0..360
             v = v0 + (v1 - v0 + (turn if v1 < v0 else -turn)) * (target - t0) / (t1 - t0)

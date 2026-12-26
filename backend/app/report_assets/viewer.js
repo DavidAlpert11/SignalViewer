@@ -72,6 +72,19 @@
     var i = lowerBound(x, t); var t0 = x[i - 1], t1 = x[i];
     return t1 === t0 ? y[i] : y[i - 1] + (y[i] - y[i - 1]) * (t - t0) / (t1 - t0);
   }
+  // the value at the cursor: between the two samples beside it - none in a gap (null), nor before the first / after the last by more than a step
+  function valueAt(xs, ys, t) {
+    var b = lowerBound(xs, t), a = b, n = xs.length;
+    if (b < n && xs[b] === t && ys[b] !== undefined) return ys[b];
+    for (a = b - 1; a >= 0 && ys[a] === undefined; a--);
+    while (b < n && ys[b] === undefined) b++;
+    if ((a >= 0 && ys[a] === null) || (b < n && ys[b] === null)) return null;
+    if (a >= 0 && b < n) return interp([xs[a], xs[b]], [ys[a], ys[b]], t);
+    var at = a >= 0 ? a : b, k = at, d = a >= 0 ? -1 : 1;
+    if (at < 0 || at >= n) return null;
+    do k += d; while (k >= 0 && k < n && ys[k] === undefined);
+    return k >= 0 && k < n && Math.abs(t - xs[at]) <= Math.abs(xs[at] - xs[k]) ? ys[at] : null;
+  }
   function css(name) { return getComputedStyle(root).getPropertyValue(name).trim(); }
   // the app's state colours (frontend/src/values.ts): a state's code picks its colour, the same as on screen
   var STATE_LIGHT = ["#4C78A8", "#F58518", "#54A24B", "#B279A2", "#E45756", "#72B7B2", "#9D755D", "#EECA3B", "#FF9DA6", "#79706E", "#3189AE", "#A0CBE8"];
@@ -132,7 +145,7 @@
       for (var i = i0; i < i1; i++) Y[i - i0] = isFinite(ys[i]) ? ys[i] : null;
       tables.push([X, Y]);
     });
-    return tables.length === 1 ? tables[0] : uPlot.join(tables, tables.map(function () { return [1]; }));
+    return tables.length === 1 ? tables[0] : uPlot.join(tables, tables.map(function () { return [1, 2]; }));      // 2: a gap reaches its two samples, whatever the other lines' times
   };
   Plot.prototype.build = function () {
     var self = this, spec = this.spec;
@@ -415,9 +428,7 @@
     spec.signals.forEach(function (s, k) {
       var val = "";
       if (spec.mode === "time" && self.cursor !== null) {
-        var u = self.u, xs = u.data[0], ys = u.data[k + 1], X = [], Y = [];
-        for (var i = 0; i < xs.length; i++) if (ys[i] !== null && ys[i] !== undefined) { X.push(xs[i]); Y.push(ys[i]); }
-        val = fmt(interp(X, Y, self.cursor));
+        val = fmt(valueAt(self.u.data[0], self.u.data[k + 1], self.cursor));
         if (s.states && s.states.length) {        // a state: its name at the cursor (A5: a name cut on the plot is whole here)
           var st = null;
           s.states.forEach(function (p) { if (p[0] <= self.cursor) st = p; });

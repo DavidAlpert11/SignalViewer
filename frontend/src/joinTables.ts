@@ -9,8 +9,10 @@ import type uPlot from "uplot";
     linear walk: ~15-20 ms.
 
     Same meaning as uPlot.join(tables, tables.map(() => [1])) (NULL_RETAIN): a value of null (a gap in
-    the signal) stays null; a row where a signal has no sample is left undefined, which uPlot spans. */
-export function joinTables(tables: uPlot.AlignedData[]): uPlot.AlignedData {
+    the signal) stays null; a row where a signal has no sample is left undefined, which uPlot spans. A gap reaches the
+    signal's own two samples beside it (uPlot's NULL_EXPAND): it cuts the line only between rows, and one null among another signal's
+    many times was a gap a pixel wide - a line drawn where nothing was measured. `held`: a state, in force until its next sample. */
+export function joinTables(tables: uPlot.AlignedData[], held?: boolean[]): uPlot.AlignedData {
   if (tables.length === 1) return tables[0];
   const xsOf = tables.map((t) => t[0] as ArrayLike<number>);
   // one shared x (signals of one file decimated without decimation, or the same table twice)
@@ -35,6 +37,10 @@ export function joinTables(tables: uPlot.AlignedData[]): uPlot.AlignedData {
       const v = x[i];
       while (j < u && xs[j] < v) j++;
       if (j < u) col[j] = y[i];
+    }
+    if (!held?.[k]) for (let i = 0; i < u; i++) if (col[i] === null) {
+      for (let a = i - 1; a >= 0 && col[a] === undefined; a--) col[a] = null;
+      while (i + 1 < u && col[i + 1] === undefined) col[++i] = null;
     }
     out.push(col);
   }

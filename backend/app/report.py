@@ -21,6 +21,7 @@ from svcore.limits import check_limits
 from svcore.envelope import envelope
 from svcore.analysis import fft_display, fft_for, transitions, xy_pair
 from svcore.decimate import decimate_for_view, minmax_decimate
+from svcore.holes import broken
 from svcore.ops import compute_signal_stats
 from svcore.extras import missing
 from svcore.palette import TRACE_COLORS
@@ -199,14 +200,17 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
             sig["limits"] = check_limits(t, ys, lim.get("lo"), lim.get("hi"),
                                          rng[0] if rng else None, rng[1] if rng else None)
         if mode == "time":
+            held = bool(sig["state"] or labels)              # in force until the next one: its long steps are no holes
             if for_html:
                 if len(t) <= RAW_LIMIT:
                     levels = [(t, ys)]
                 else:
                     levels = [minmax_decimate(t, ys, n) for n in LEVELS if n < len(t)] + ([(t, ys)] if full else [])
+                if not held:
+                    levels = [broken(a, b, t, ys) for a, b in levels]
                 sig["levels"] = [{"x": _b64(a, np.float64), "y": _b64(b, np.float32), "n": int(len(a))} for a, b in levels]
             else:
-                xd, yd, _ = decimate_for_view(t, ys, rng, points)
+                xd, yd, _ = decimate_for_view(t, ys, rng, points, held)
                 sig["x"], sig["y"] = np.asarray(xd, dtype=np.float64), np.asarray(yd, dtype=np.float64)
             if sig["state"]:
                 pts, many, _end = transitions(t, ys, cap=200)

@@ -239,7 +239,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     const sigs = ok.map((v) => { const lk = look?.get(v.ps.sig);
       return { ...v.ps, color: ink(lk?.color ?? v.ps.color, theme), width: lk ? Math.max(0.5, v.ps.width * lk.widthMul) : v.ps.width }; });    // 26.U2: readable in either theme
     for (const l of pv) tables.push([Array.from(l.x), Array.from(l.y, (v) => (Number.isFinite(v) ? v : null))] as uPlot.AlignedData);
-    const data = joinTables(tables);                     // P3: uPlot.join's result, 2x faster for many signals
+    const data = joinTables(tables, ok.map(({ ps }) => !!ps.state || !!labelsOf(runsRef.current, ps.sig)));                     // P3: uPlot.join's result, 2x faster for many signals
     // dense: about a point per pixel or more (decimated min/max) - drawn by the fast path (densePaths below)
     const dense = ok.map(({ s }) => s.decimated || s.n >= widthBucket * 0.75);
     return { data, sigs, dense, infinite, previewLabels: pv.map((l) => l.label) };

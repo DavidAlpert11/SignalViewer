@@ -76,7 +76,7 @@ def get_data(req: DataRequest):
             parts.append({"id": sid, "missing": True})
             continue
         rng = [req.x0, req.x1] if req.x0 is not None and req.x1 is not None else None
-        xd, yd, dec = view_shifted(t, y, off, rng, points)
+        xd, yd, dec = view_shifted(t, y, off, rng, points, held=store.is_state(sid))
         yd = np.asarray(yd, dtype=np.float64)
         parts.append({"id": sid, "n": int(len(xd)), "total": int(len(t)), "decimated": bool(dec),
                       "x": xd, "y": yd, "yRef": y_reference(yd)})
