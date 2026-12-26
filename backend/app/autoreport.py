@@ -208,13 +208,16 @@ def ready_text(rid: str, scan: Dict[str, Any], lang: str = "en", choice: Optiona
         out += against + results + quality
     ref_part: List[str] = []                             # what a reader looks up, not what they are told: folded at the end
     if rid == "auto" and not campaign:
-        obs = ["## " + W["rpHGaps"], "[[gaps | quiet]]", "## " + W["rpHMoments"], "[[moments | run, quiet]]"]
+        # three people in a row (2026-12-26) found it too long: the first page, the map and the plot of each finding are the report; every other
+        # table is a press away under *Details* (an appendix in PDF / Word: reportdoc.DETAILS) - moved, nothing is left out
+        obs = ["## " + W["rpHGaps"], "[[gaps | quiet]]"]
+        ref_part += ["### " + W["rpHMoments"], "[[moments | run, quiet]]"]
         if streams:
             obs += ["## " + W["rpHMessages"], "[[messages]]"]
         if not scan.get("chain") and scan.get("site"):   # no chain, yet something to keep away from or to inspect: judged on the way flown
             obs += ["## " + W["gncStage_mission"], "[[chain mission]]"]
         if scan["pairs"]:
-            obs += ["## " + W["rpHTracking"], "[[tracking]]"]
+            ref_part += ["### " + W["rpHTracking"], "[[tracking]]"]
         out += obs
         # REP (2026-12-25, a manager who read it: "what is written because it can be"): nothing is thrown away, it is moved behind
         if scan.get("chain"):

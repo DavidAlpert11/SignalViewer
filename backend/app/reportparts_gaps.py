@@ -17,6 +17,12 @@ W: Dict[str, Dict[str, Any]] = {
             "intro1": "**{f}** - חריגה אחת. התאמה בזמן אינה הוכחה לסיבה.", "more": "{n} חריגות קטנות יותר לא מופיעות כאן.",
             "off": "גודל החריגה", "level": "כאן נגמרת הרמה הרגילה שלו", "whole": "לאורך הכול", "until": "{t} – הסוף", "same": "באותו זמן: {list}", "unit": "גודל בלי יחידה: ההקלטה לא נותנת לו יחידה.", "mode": "{s}"}}
 MOST, DRAWN = 14, 3
+PAIR = ("stopped", "slowed", "against", "left")          # said of a command and its response: both are drawn
+
+
+def pair_lines(rid: str, cmd: str, resp: str) -> List[Dict[str, Any]]:
+    """A command and its response as every other plot of the report, and the screen, draws them: the response first and whole, its command dashed."""
+    return [sig_line(f"{rid}/{resp}", resp, 0), sig_line(f"{rid}/{cmd}", cmd, 1, style="dash")]
 
 
 def anchor(rid: str, q: Dict[str, Any]) -> str:
@@ -64,6 +70,9 @@ def draw(p: Part, rid: str, q: Dict[str, Any]) -> bool:
         return True
     if q["kind"] == "late" and q.get("ref"):
         return _late(p, rid, q)
+    if q["kind"] in PAIR and len(q["signals"]) == 2 and all(n in run.signals for n in q["signals"]):
+        p.plot(q["what"], pair_lines(rid, *q["signals"]) + mode_line(p, rid), rng=rng)
+        return True
     lines = [sig_line(f"{rid}/{n}", n, k) for k, n in enumerate(q["signals"][:3]) if n in run.signals]
     for x in q["with"][:2]:
         lines += [sig_line(f"{rid}/{n}", n, len(lines), axis="right") for n in x["signals"][:1] if n in run.signals and n not in q["signals"]][:1] if len(lines) < 2 else []
@@ -127,7 +136,7 @@ def gaps_part(p: Part, rids: List[str], arg: str, o: Dict) -> None:
         if not o.get("table"):
             first = 1 if "bottomline" in p.doc_parts and "trajectory" not in p.doc_parts else 0       # the opening drew the first
             drawn = 0
-            for q in got[first:]:
+            for q in [*got[first:], *[x for q_ in got for x in q_["with"] if x["kind"] in PAIR]]:      # (what went off beside one is a finding as well)
                 if drawn >= DRAWN - first:
                     break
                 drawn += draw(p, rid, q)
