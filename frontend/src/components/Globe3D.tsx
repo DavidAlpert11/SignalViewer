@@ -1461,7 +1461,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const fs = follow ? states.get(follow) : undefined;
     const cam = w.camera;
     const fly = flyRef.current;
-    w.scene.screenSpaceCameraController.minimumZoomDistance = fs ? Math.min(1, sitAt(fs.id) / 3) || 1 : 1;       // (the wheel gets to a small one's body too)
+    w.scene.screenSpaceCameraController.minimumZoomDistance = fs && sitAt(fs.id) ? 0 : 1;       // (Cesium's wheel stops a metre before it: into a small one's body too)
     // a drag turns the look by (its distance - 1 m): next to a drone it did not turn at all
     (w.scene.screenSpaceCameraController as unknown as { _minimumRotateRate: number })._minimumRotateRate = fs ? 1.2 : 1 / 5000;
     const from = fly ? { pos: cam.positionWC.clone(), dir: cam.directionWC.clone(), up: cam.upWC.clone() } : null;
