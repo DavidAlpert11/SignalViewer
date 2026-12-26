@@ -139,21 +139,20 @@ def test_a_file_that_is_there_is_replaced_only_when_said(pg):
 def test_a_name_with_direction_marks_of_its_own_is_that_file_and_not_the_one_without_them(pg):
     """U+2068 is a legal character of a file's name: in Hebrew, where the app draws names with such marks, the file opens, is shown,
     renamed and removed as itself, and the file whose name is the same but for the mark is not touched."""
-    work = os.path.join(pg.env["home"], "work")
+    work = os.path.join(pg.env["home"], "marked")
     os.makedirs(work, exist_ok=True)
     odd, bare, new = "log_\u2068a\u2069.csv", "log_a.csv", "new_\u2068a\u2069.csv"
     for name, v in ((odd, 1), (bare, 2)):
         with open(os.path.join(work, name), "w") as f:
             f.write("Time,V\n0,%d\n1,%d\n" % (v, v))
     set_language(pg, "he")
-    pg.locator(".side-head .btn").first.wait_for()
     pg.keyboard.press("Control+o")
     dlg = pg.locator(".fs-dialog")
     dlg.wait_for()
     goto_folder(pg, work)
-    names = lambda: [x.strip() for x in dlg.locator(".fs-row bdi").all_text_contents()]                       # noqa: E731
-    row = lambda name: dlg.locator(".fs-item").nth(names().index(name))                                       # noqa: E731
-    dlg.locator(".fs-row").nth(1).wait_for()
+    names = lambda: [x.strip() for x in dlg.locator(".fs-item .fs-row bdi").all_text_contents() if x.strip().endswith(".csv")]                       # noqa: E731
+    row = lambda name: dlg.locator(".fs-item").filter(has=pg.get_by_text(name, exact=True))                                 # noqa: E731
+    row(bare).wait_for()
     assert sorted(names()) == sorted([odd, bare])
     row(odd).locator(".fs-row").click()
     row(odd).hover()
@@ -171,9 +170,11 @@ def test_a_name_with_direction_marks_of_its_own_is_that_file_and_not_the_one_wit
     pg.keyboard.press("Control+o")
     dlg.wait_for()
     goto_folder(pg, work)
-    dlg.locator(".fs-row").nth(1).wait_for()
-    row(new).hover()
-    row(new).locator(".fs-delete").click()
+    row(bare).wait_for()
+    row(new).locator(".fs-row").click()
+    dlg.locator(".fs-row.on").wait_for()
+    dlg.focus()
+    pg.keyboard.press("Delete")
     dlg.locator(".fs-confirm-ok").click()
     pg.wait_for_function("n => ![...document.querySelectorAll('.fs-dialog .fs-row bdi')].some(x => x.textContent.trim() === n)", arg=new)
     assert os.listdir(work) == [bare]

@@ -12,6 +12,7 @@ import shutil
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
+from conftest import said  # noqa: E402
 from test_features import S, env, open_files, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 

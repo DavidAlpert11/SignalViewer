@@ -61,6 +61,11 @@ test("a component's own names: the string plain, the line held, in a list each b
   const odd = nameIn("a\u2068b\u2069.csv");                                                // a name that has such characters keeps them
   expect(odd).toBe("a\u2068b\u2069.csv"); expect(translate("he", "csFiles", { files: odd })).toContain(odd);
   expect(marked`\u2066${odd}\u2069`).toBe(odd);
+  for (let i = 0; i < 3; i++) expect(joined([marked`\u2068${"motor torque"}\u2069`], ", ")).toBe("motor torque");
+  drawInHebrew(true);
+  expect(drawn("motor torque")).toBe("motor torque");                                        // said many times, held once, alone never
+  expect(drawn(translate("he", "csFiles", { files: "motor torque" })).match(/\u2068/g)?.length).toBe(1);
+  drawInHebrew(false);
 });
 test("a Hebrew line nobody said the form of (a saved title, two pieces put together) has its Latin runs held", () => {
   drawInHebrew(true);

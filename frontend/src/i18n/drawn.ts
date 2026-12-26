@@ -11,7 +11,7 @@ const put = (to: Map<string, string>, k: string, v: string) => {
   if (to.size >= MOST) for (const x of [...to.keys()].slice(0, MOST / 2)) to.delete(x);
   to.set(k, v);
 };
-const HE = /[\u0590-\u05ff]/, LATIN = /[A-Za-z]/, MARK = /[\u2066-\u2068]/, LINE = /[\u0590-\u05ff]|\S\s+\S/;
+const HE = /[\u0590-\u05ff]/, LATIN = /[A-Za-z]/, MARK = /[\u2066-\u2068]/, LINE = /[\u0590-\u05ff]|\S\s+\S/, WRAP = /^[\u2066-\u2068]\|\u2069$/;
 
 /** `text` is drawn as `shown` (the same: it is known, nothing is added to it). Returns the plain text. */
 export function drawnAs(text: string, shown: string): string {
@@ -28,6 +28,11 @@ export const pieceOf = (s: string): string => parts.get(s) ?? forms.get(s) ?? s;
 
 /** A line written with the marks in its template (`${...}` between U+2068 and U+2069): the plain line, its form kept. */
 export function marked(texts: TemplateStringsArray, ...values: unknown[]): string {
+  if (values.length === 1 && WRAP.test(`${texts[0]}|${texts[1]}`)) {          // one name held whole: its own form, never one more around it
+    const v = String(values[0]);
+    if (v) put(parts, v, `${texts[0]}${forms.get(v) ?? v}${texts[1]}`);
+    return v;
+  }
   let plain = "", shown = "";
   texts.forEach((x, i) => {
     plain += unheld(x); shown += x;
@@ -38,6 +43,7 @@ export function marked(texts: TemplateStringsArray, ...values: unknown[]): strin
 }
 /** Names said one after another: each held by itself, so a list keeps the line's order. */
 export function joined(list: readonly unknown[], by: string): string {
+  if (list.length < 2) return list.map(String).join(by);
   const all = list.map(String), plain = all.join(by), shown = all.map(pieceOf).join(by);
   if (plain !== shown) { put(parts, plain, shown); if (LINE.test(plain)) put(forms, plain, shown); }
   return plain;
@@ -62,8 +68,8 @@ export function latinHeld(s: string): string {
   if (!HE.test(s) || !LATIN.test(s) || MARK.test(s) || s.length > 4000) return s;
   return s.replace(RUN, (m) => { const tail = WORD_END.exec(m)?.[0] ?? "", body = tail ? m.slice(0, -tail.length) : m; return `${held(body)}${tail}`; });
 }
-/** The text as it is drawn on the screen or on a canvas. */
-export const drawn = (s: string): string => forms.get(s) ?? (hebrew ? latinHeld(s) : s);
+/** The text as it is drawn on the screen or on a canvas. (Outside the Hebrew page a line with no Hebrew letter needs nothing.) */
+export const drawn = (s: string): string => (!hebrew && !HE.test(s) ? s : forms.get(s) ?? (hebrew ? latinHeld(s) : s));
 
 let hebrew = false;
 /** The page's language, told by whoever sets it: in another one only a line whose form was said has one. */
