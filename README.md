@@ -90,7 +90,8 @@ account, no cloud, no telemetry, no internet.
   limits per phase or mode, a golden run with tolerances, data quality: one verdict per file and per run, the same
   checks headless in CI.
 - **It looks by itself** – values that are not numbers, oscillations, every commanded / measured pair, a flight log's
-  health check and your own rules; what the app can do with a file is said in one line as it opens.
+  health check and your own rules. A file opens drawn, with what stands out in one line: what, when and by how much; what
+  is missing from the recording is said too.
 - **The tenth recording** – a file opens saying what changed since the last one of its kind; a rig's history and a
   baseline from your good runs; a finding marked *not a problem* stays so; units in the names converted; whatever
   was guessed from the names corrected in one file beside the recording.
@@ -127,7 +128,8 @@ account, no cloud, no telemetry, no internet.
   from the same text, or live on a Confluence page. One report holds the recordings and the
   Sweeps tables together; templates for a full flight / test, for Sweeps and for both are kept as your own.
 
-Also: maps and 3D over the real terrain, decoding templates, a screen that never waits behind an analysis, and
+Also: 3D maps, from above too, over the real terrain or a landscape drawn with no internet, with your own 3D file as a
+place or as the vehicle; decoding templates, a screen that never waits behind an analysis, and
 English and Hebrew (right to left) in light and dark themes.
 
 ## Where it fits
@@ -189,7 +191,7 @@ Values at the cursor with their units, statistics of what is on screen, modes as
 <b>Choose the best combination, and know why</b><br>
 Filter on any axis – the count and the table follow; which combinations meet the limits in every scenario, the next runs to make.
 <a href="https://davidalpert11.github.io/SignalViewer/smart-sweep-demo/">Smart-sweep demo</a><br><br>
-<a href="docs/images/45_sweeps_filter.gif"><img src="docs/images/45_sweeps_filter.gif" alt="Sweeps, All runs: a filter on energy and then on roll error narrows the 810 runs step by step; the count above the plot follows each step"></a>
+<a href="docs/images/45_sweeps_filter.gif"><img src="docs/images/45_sweeps_filter.gif" alt="Sweeps, Data: a filter on energy and then on roll error narrows the 810 runs step by step; the count above the plot follows each step"></a>
 </td>
 </tr>
 </table>
@@ -366,7 +368,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 - **ריצות זו לצד זו:** שעונים וקצבים שונים מיושרים, וכל סיגנל משותף מדורג לפי כמה הוא שונה; תיקייה של ריצות נמדדת קובץ אחר קובץ לטבלה אחת – במדדים המובנים או בפייתון משלכם. כמה הקלטות בגרף: לכל הקלטה צבע משלה ולכל סיגנל סגנון קו; קבצים של טיסה אחת מאוחדים להקלטה אחת; A − B, הפרשים בזוגות וכל אוטומציה (*על אילו הקלטות?*) עובדים על כולן.
 - **עבודה ביד:** *חיפוש ▸* בקו (מעל ערך, עליות, שינויים, ערכים חסרים), הקטע שבין הסמנים כספקטרום, היסטוגרמה, X-Y או מספרי תגובת מדרגה, וקטורים וזוויות מצב (מכפלה סקלרית ווקטורית, זווית ביניהם, אוילר ↔ קווטרניון ↔ מטריצה, שגיאת היציבה דרך הקווטרניון), ההשהיה בין שני סיגנלים ותגובת התדר A → B. ‏Ctrl+K מוצא את מה שרוצים לעשות בעברית או באנגלית, ו*עזרה ▸ איך עושים…?* עונה על כשלושים משימות.
 - **עובר / נכשל שאפשר להגן עליו:** דרישות (התייצבות, חריגה, זמן עלייה, מעקב, קצב, סדר אירועים), מגבלות לפי שלב או מצב, ריצת ייחוס עם טולרנסים ואיכות נתונים – פסק דין לכל קובץ ולכל ריצה, ואותן בדיקות גם ב־CI.
-- **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם; מה שאפשר לעשות עם קובץ נאמר בשורה אחת כשהוא נפתח.
+- **מסתכלת בעצמה:** ערכים שאינם מספרים, תנודות, כל זוג של פקודה ומדידה, בדיקת תקינות ללוג טיסה וכללים משלכם. קובץ נפתח משורטט, ושורה אחת אומרת מה בולט בו, מתי ובכמה.
 - **ההקלטה העשירית:** קובץ נפתח ואומר מה השתנה מאז הקודם מסוגו; היסטוריה של המתקן ובסיס מהריצות הטובות שלכם; ממצא שסומן "לא בעיה" נשאר כך; יחידות בשמות מומרות; כל מה שנוחש מהשמות מתוקן בקובץ אחד ליד ההקלטה.
 - **מעטפות ריצה (Sweeps):** הצירוף הטוב ביותר, האם הוא יציב, ומה היה משנה את ההחלטה: מדביקים את שורת הפקודה שכבר עובדת, אומרים מה משתנה מריצה לריצה, והאפליקציה מריצה את התוכנית שלכם סבב אחרי סבב עד שהטוב ביותר מפסיק להשתנות. *לאורך עמודה*: הצירוף שנבחר למטען אחד (או משימה, או תרחיש) כשהוא רץ באחרים – איפה הוא עדיין בתוך הגבולות, איזה אילוץ עוצר אותו, מה המחיר בכל תרחיש, והצירוף האחד שמתאים לכולם – כדוח ([דוגמה](examples/sweeps/payload_transfer_README.md)); עם כמה *הנחות עבודה* (מטען, רוח, טמפרטורה) – כל הצירופים שלהן, מהסביר ביותר, ואיזו הנחה עולה הכי הרבה כשהיא שגויה; והדוח נפתח ב**החלטה** למנהל – ההמלצה, ההחלטה הנדרשת ומחירה, כל מקרה בלחיצה, מצב הצגה כשקפים, כל הגרפים מתחת, ועריכה באזור הדוחות ([דוגמה](https://davidalpert11.github.io/SignalViewer/live/sweeps-working-assumptions.html)).
 - **התוכנית שלכם, סבב אחרי סבב:** מקלידים את הערכים כמו שאומרים אותם (20 עד 80 בקפיצות של 5) או כמו ב־MATLAB (<code dir="ltr">1:1:15, 18</code>), אומרים מה טוב, ומריצים – במקביל על המחשב הזה (כל הליבות פחות אחת כברירת מחדל), או הסבב כולו ל־wrapper או לחווה; הערכים בקובץ פרמטרים או בשורת הפקודה שלה (<code dir="ltr">-per {{run_index}} {{param_pairs}}</code>). קובצי התוצאות, בכל שם, מתמזגים לטבלה אחת ונבדקים; הסבב הבא – הבאים מהערכים שהוקלדו, ליד הטוב ביותר, אלגוריתם גנטי או אופטימייזר משלכם – עד תנאי עצירה. בחירות תכן (PID או LQR, ומתחת מסנן A או B) מושוות כל אחת בכיוונון הטוב ביותר שלה. **מונטה קרלו:** כל צירוף רץ עם אותם זרעים אקראיים ונשפט על פני הדגימות שלו, עם רווח של 95% ו"טוב מהשני" או "צריך עוד דגימות". לנסות: מעטפות ריצה ← דוגמאות: תוכניות שרצות – שבעה־עשר מקרים מודרכים, אחד לכל בחירה, כל אחד רץ עד הסוף עם רשימת צעדים – ואז שמים את התוכנית שלכם.
@@ -384,7 +386,7 @@ and `report --out report.md` gives it a report to read. Every number still compu
 
 - **דוגמאות לפי תחום:** מבט ראשון, מודל מול הדרישות ומול המציאות, למצוא מה השתבש, בייטים, הודעות ואפיקים (כולל CAN עם קובץ DBC), דוחות והרבה ריצות. כל דוגמה היא סיפור קצר עם תשובה ידועה, פריסה מוכנה בשפה שלכם, שורת הדרכה של שניים-שלושה שלבים ודוח כתוב (עזרה ← דוגמאות).
 
-וגם: מפה ותלת־ממד מעל פני השטח האמיתיים, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
+וגם: מפות תלת־ממד, גם מלמעלה, מעל פני השטח האמיתיים או מעל נוף שמצויר בלי אינטרנט, תבניות פענוח, מסך שלא מחכה לאנליזה, ועברית ואנגלית בערכות בהירה וכהה.
 
 **איפה זה משתלב**
 
