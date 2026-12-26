@@ -567,14 +567,19 @@ class Store:
     def occurrence_differ(self, runs: Dict[str, List[List[float]]], top: int = 25) -> List[dict]:
         return inv.occurrence_differ(self._source(), runs, top)
 
+    def data_key(self, run_id: str) -> str:
+        """What a recording's data is now: how it is read, its edits, its signals - the same key, the same answers."""
+        run = self.get(run_id).run
+        own = run_id + "/"
+        return repr((self._raw_version(own), [(n, id(sg.data), len(sg.data), sg.unit) for n, sg in run.signals.items()], sorted((str(k), str(v)) for k, v in self.read_as.items()), sorted((k, json.dumps(v, sort_keys=True, default=str)) for k, v in self.transforms.items() if k.startswith(own))))
+
     def overview(self, run_id: str, rows: Optional[List[str]] = None) -> dict:
         # read by every place that says what stands out (eight times for one line): kept while the recording's data, the way it is
         # read and its edits stay as they are
         run = self.get(run_id).run
         if rows or run_id == DERIVED_ID:
             return inv.overview(self._source(), run, run_id, rows, WIDE)
-        own = run_id + "/"
-        key = repr((self._raw_version(own), [(n, id(sg.data), len(sg.data), sg.unit) for n, sg in run.signals.items()], sorted((str(k), str(v)) for k, v in self.read_as.items()), sorted((k, json.dumps(v, sort_keys=True, default=str)) for k, v in self.transforms.items() if k.startswith(own))))
+        key = self.data_key(run_id)
         kept = self._overviews.get(run_id)
         if kept is None or kept[0] != key:
             kept = self._overviews[run_id] = (key, inv.overview(self._source(), run, run_id, rows, WIDE))

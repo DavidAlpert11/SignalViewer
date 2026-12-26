@@ -10,7 +10,7 @@ import type { MapObject } from "./store/model";
 type FallReason = "aim" | "noAlt" | "prediction" | "missing";
 interface FallChoice { o: MapObject; label: string; reason: FallReason | null }
 
-const isPrediction = (o: MapObject) => o.id.includes("-fall-") || o.id.includes("-shadow-");
+export const isPrediction = (o: MapObject) => o.id.includes("-fall-") || o.id.includes("-shadow-");
 
 /** The map's objects in its own order, each with its label (its file's name beside it when two share a name) and
  *  the reason it cannot be continued (null: it can). */

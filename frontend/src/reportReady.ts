@@ -4,11 +4,12 @@
    the parts that fit; the user edits the result like any text. The user's own reports are kept as report
    templates (the app's settings: they belong to the user, not to one session) and as part of a session template
    (templates.ts: `report`). Nothing here knows a log format. */
-import { api, type ReportScan } from "./api";
+import { api, type ReportScan, type RunInfo } from "./api";
 import { actions, pickPath, useApp } from "./store";
 import { getPrefValue, setPref } from "./prefs";
 import { translate, type TKey } from "./i18n";
-import { reportRuns, sweepForReport, docOf } from "./reportDoc";
+import { aboutOf, reportRuns, sweepForReport, docOf, textKey } from "./reportDoc";
+import { mapKinds, mapProfile } from "./mapProfile";
 import { looksLikeRuns } from "./recGroups";
 
 type Lang = "en" | "he";
@@ -36,7 +37,7 @@ export function twoInOne(scan: ReportScan): boolean {
   return Math.max(0, ...per.values()) >= 2;
 }
 
-export { mapProfile } from "./mapProfile";       // TM4: kept where the library's readers import it
+export { mapProfile };       // TM4: kept where the library's readers import it
 
 export const PROFILE_KINDS = ["generic", "aircraft", "uav", "drone", "missile", "ship", "vehicle"] as const;
 
@@ -199,10 +200,41 @@ export function deleteMyReport(name: string): MyReport[] {
   return list;
 }
 
-/** A whole report put into the editor: it replaces a report nobody wrote yet; else it goes in at the caret
- *  without its title (a report has one title). */
-export function readyInsert(text: string, untouched: boolean): { replace: boolean; text: string } {
-  return untouched ? { replace: true, text } : { replace: false, text: text.replace(/^#\s+[^\n]*\n+/, "") };
+/** The recordings that were open while a report was written or read here, by name: one of them that is not open any more was closed
+ *  (a session that is being opened has files still to come). */
+export const wasOpen = new Set<string>();
+
+/** A whole report takes the place of the one that is there - never a second one over it: one Undo, offered where something was
+ *  replaced. `runs`: the recordings it is about (else those the report was about); `id`: which ready report it is (absent: a template). */
+export function putReady(text: string, lang: Lang, id?: string, runs?: RunInfo[], had = !!useApp.getState().ws.report?.doc?.text.trim()): void {
+  const st = useApp.getState();
+  if (st.ws.report?.doc?.text === text && !runs) { useApp.setState({ reportWriting: false }); return; }
+  useApp.setState({ reportWriting: true, reportPreviewHtml: null });
+  for (const r of st.runs) wasOpen.add(r.name);
+  st.commit((w) => {
+    const doc = docOf(w, text);
+    w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}),
+      doc: { ...doc, ...(runs ? { about: aboutOf(runs) } : {}), ...(id ? { made: { id, key: textKey(text) } } : {}) } };
+    return w;
+  });
+  if (had) useApp.getState().toast({ kind: "info", key: "report-put", text: translate(useApp.getState().lang, "rdReplaced"), ms: 9000,
+    action: { label: translate(useApp.getState().lang, "undo"), run: () => useApp.getState().undo() } });
+}
+
+/** A ready report (by its id) of these recordings, written in the report's place. */
+export async function writeReady(id: string, runs?: RunInfo[], had?: boolean): Promise<void> {
+  const st0 = useApp.getState(), lang = st0.ws.report?.lang ?? st0.lang;
+  useApp.setState({ reportWriting: true, reportPreviewHtml: null });
+  try {
+  const scan = await reportScan(Date.now, runs);
+  const list = await readyReports(scan, lang, { sweeps: sweepForReport()?.names() ?? [], top: st0.diffTop, small: st0.diffSmall, profile: mapProfile(mapKinds(st0.ws.tabs)) }, (st0.ws.notes ?? []).length > 0);
+  const r = list.find((x) => x.id === id) ?? list[0];
+  if (r) putReady(r.text, lang, r.id, runs, had);
+  else useApp.setState({ reportWriting: false });
+  } catch (e) {
+    useApp.setState({ reportWriting: false });
+    throw e;
+  }
 }
 
 // the user's own parts: any piece of a report kept under a name, offered in the library's *My parts*
@@ -276,10 +308,11 @@ let scanHeld: { key: string; at: number; p: Promise<ReportScan> } | null = null;
 export function scanKey(runs: { id: string; version?: string; names?: unknown }[], streams: unknown): string {
   return JSON.stringify([runs.map((r) => [r.id, r.version ?? "", r.names ?? null]), streams ?? null]);
 }
-export function reportScan(now: () => number = Date.now): Promise<ReportScan> {
+export function reportScan(now: () => number = Date.now, only?: RunInfo[]): Promise<ReportScan> {
   const st = useApp.getState();
   // WA-4: the report's own recordings; a report not written yet: every open one
-  const { runs, others } = reportRuns(st.ws, st.runs);
+  const own = reportRuns(st.ws, st.runs), runs = only ?? own.runs;
+  const others = st.runs.filter((r) => r.format !== "derived" && !runs.some((x) => x.id === r.id));
   const key = scanKey(runs, st.ws.messageStreams);
   if (scanHeld && scanHeld.key === key && (!scanHeld.at || now() - scanHeld.at < SCAN_KEEP_MS)) return scanHeld.p;
   const held = { key, at: 0, p: api.reportParts(others.length ? runs.map((r) => r.id) : undefined, st.ws.messageStreams) };
@@ -288,19 +321,11 @@ export function reportScan(now: () => number = Date.now): Promise<ReportScan> {
   return held.p;
 }
 
-/** The Report screen with the automatic report of the open files (the report demo example; a report already
- *  written is kept - the screen only opens). One Undo step. */
+/** The Report screen with the automatic report of the open files - in the place of one already there (one Undo step). */
 export async function openAutoReport(id = "auto"): Promise<void> {
-  const scan = await reportScan();
-  const st0 = useApp.getState();
-  const lang = st0.ws.report?.lang ?? st0.lang;
-  const list = await readyReports(scan, lang, { sweeps: sweepForReport()?.names() ?? [] }, (st0.ws.notes ?? []).length > 0);
   const st = useApp.getState();
-  if (!st.ws.report?.doc) {
-    const text = (list.find((r) => r.id === id) ?? list[0]).text;
-    st.commit((w) => { w.report = { title: "", intro: "", summary: "", lang, theme: "light", scope: "tab", ...(w.report ?? {}), doc: docOf(w, text) }; return w; });
-  }
   actions.openReport();
+  await writeReady(id, st.runs.filter((r) => r.format !== "derived"));
 }
 
 /** A report's file name from its title: no character a file system refuses, no "…", and never cut inside a word or an

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { useApp, type Plot } from "./store";
 import { setPref } from "./prefs";
+import { unheld } from "./i18n/held";
 import { fmtCoord, fmtDistance, fmtHud, MAP_DEFAULTS, mgrs, newMapFields, newObjectLook, readMapPrefs, resetMapPrefs, setIconFor, setMapPref, loadMapPrefs, scaleOf, withLineTracks } from "./mapDefaults";
 
 /* P8: Settings > Map and objects - read through one module; a bad value falls back; new things only */
@@ -102,7 +103,7 @@ describe("the data box's numbers (R48-E3)", () => {
     expect(fmtHud(10, "speed", "en", "imperial")).toBe("32.8 ft/s");
     expect(fmtHud(90, "angle", "en", "imperial")).toBe("90.0°");
     expect(fmtHud(NaN, "height", "en")).toBe("—");
-    expect(fmtHud(1234.56, "height", "he", "metric")).toBe("1,234.6 m");
+    expect(unheld(fmtHud(1234.56, "height", "he", "metric"))).toBe("1,234.6 מ׳");
   });
 });
 

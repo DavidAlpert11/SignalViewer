@@ -46,18 +46,18 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_units_diff": "{m} is in {b} and its command {s} in {a}, units that do not convert into each other: compared as they are.",
         "error": "error (right axis)", "not_settled": "not settled ({n})",
         "trk_legend": "not settled (n): n of the pair's steps had not settled when the next command came or the recording ended.",
-        "trk_cap": "Largest error {max} at {t} s; RMS {rms}.", "trk_cap_steps": " {n} steps, overshoot up to {o} % (at {to} s).", "trk_cap_steps1": " 1 step, overshoot {o} % (at {to} s).",
+        "trk_cap": "Largest error {max} at {t} s; RMS {rms}.", "trk_cap_jump": "RMS error {rms}; the largest, {max}, is the command's own step at {t} s.", "trk_cap_steps": " {n} steps, overshoot up to {o} (at {to} s).", "trk_cap_steps1": " 1 step, overshoot {o} (at {to} s).",
         "trk_hl": "{m} followed {s} with RMS error {rms} (max {max} at {t} s)", "trk_hl_fail": "{m} outside ±{tol} for {out} % of the time",
         "none_nav": "Fewer than two map objects with a position in the open files - nothing to compare.",
-        "nav_intro": "**Navigation errors against {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
-        "nav_intro_from": "**Differences from {ref}** ({why}); {n} objects compared on every sample, in north / east / down.",
+        "nav_intro": "**Navigation errors against {ref}** ({why}); {n} compared on every sample, in north / east / down.",
+        "nav_intro_from": "**Differences from {ref}** ({why}); {n} compared on every sample, in north / east / down.",
         "nav_guess": "{cls}{h}", "nav_chosen": "the chosen reference",
         "nav_cls": {"truth": "the truth in the recording", "gnss": "the GNSS in the recording - it has an error of its own", "precise": "the more precise receiver", "chosen": "kept with the recording"},
         "nav_alone": "no truth and no receiver to compare with: these are differences between the solutions, not errors",
         "qty": {"position": "Position", "velocity": "Velocity", "attitude": "Attitude"},
         "nav_head": ["Object", "Error", "RMS", "Mean", "95 %", "Max", "at (s)"],
         "nav_axis": "{c} - {q} error [{u}] against {ref}", "nav_hl": "{o}: {q} error up to {max} {u} (at {t} s), 95 % within {p95} {u}",
-        "nav_left": "Left out: {list}.",
+        "nav_left": "Left out: {list}.", "nav_comp": {}, "nav_far": {"horizontal error": "horizontal distance", "vertical error": "vertical distance", "3D error": "3D distance", "speed error (m/s)": "speed difference (m/s)"}, "nav_what": "Component", "nav_n1": "1 object", "nav_n": "{n} objects", "nav_no": {"no_velocity": "{o} has no velocity", "no_attitude": "{o} has no attitude of its own in angles", "no_origin": "{o} has no origin"},
         "none_st": "No state signals in the open files (a mode, phase or state - text values or a few whole-number levels).",
         "none_st_levels": "No signal named like a mode, phase or state. Signals with a few whole-number levels: {names} - write [[states {first}]] for one of them.",
         "st_intro": "**{name}** - {n} stretches, {c} changes{dropped}.", "st_dropped": " ({n} shorter than {min} s not listed)",
@@ -94,10 +94,13 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_rest": "**The other differences** ({n})", "diff_hl": "{name} differs from {base} mostly in {a} – {b} s ({p} in its region)",
         "diff_hl_region": "The files differ most in {a} – {b} s{first}",
         "diff_same": "No signal differs beyond its own noise.",
+        "diff_kinds": "Not compared: {a} and {b} hold different things - under half of their signals have the same names.",
+        "tr_apart": "The tracks are in {n} places too far apart for one map: each has its own.",
+        "hp_known": "{f} - the automatic checks: nothing beside the departures already said.", "hp_more": "{f} - the automatic checks, beside the departures already said:",
         "diff_apart": "**Nothing compared: the files have no common time.** {base} covers {b0} – {b1} s, {other} {o0} – {o1} s. "
                       "Align their time first (a file's menu ▸ *Align time with another file…*), then make the report again.", "param": "Parameter",
         "mo_head": ["Time (s)", "Moment", "Detail"], "mo_intro": "**{f}** - {n} moments worth a look, in time order.", "mo_intro1": "**{f}** - one moment worth a look.",
-        "mo_none": "Nothing special found in the open files.", "mo_begins": "begins", "mo_ends": "is over", "mo_jump": "{o} jumps by {v} m", "mo_jump_det": "a step its motion does not explain", "mo_run": "**{f}** - {n} moments, in time order: where the mode changed, what departed and when it was over, a position that jumped.",
+        "mo_none": "Nothing special found in the open files.", "mo_begins": "begins", "mo_ends": "is over", "mo_jump": "{o} jumps by {v} m", "mo_jump_det": "a step its motion does not explain", "mo_run": "**{f}** - {n} moments, in time order: {what}.", "mo_what": {"phase": "where the mode changed", "left": "what stood out and when it was over", "jump": "a position that jumped", "air": "leaving the ground and coming back"},
         "mo": {"phase": "{s} begins", "state": "{name}: {a} → {b}", "takeoff": "Leaves the ground", "landing": "Back on the ground",
                "highest": "Highest", "farthest": "Farthest from the start", "stuck": "{sig} stuck", "saturated": "{sig} at its {edge}",
                "gap": "No samples", "dip": "{sig} gone and back", "spike": "{sig} spike", "error": "Largest {m} error", "burst": "{n} signals spike together"},
@@ -502,7 +505,7 @@ S: Dict[str, Dict[str, Any]] = {
             (r"never settles within ±(\S+) of (\S+) \(still outside at the end, (\S+) s\)",
              "לא מתייצב בתוך ±\u2066{0}\u2069 סביב \u2066{1}\u2069 (עדיין מחוץ בסוף, \u2066{2}\u2069 ש')"),
             (r"overshoot (\S+) % of the step (\S+) → (\S+)(?: at (\S+) s)? \((at most|more than) (\S+) %\)",
-             "חריגה (overshoot) \u2066{0}\u2069% מהמדרגה \u2066{1} → {2}\u2069{3} ({4}\u2066{5}\u2069%)"),
+             "חריגת יתר של \u2066{0}\u2069% מהמדרגה \u2066{1} → {2}\u2069{3} ({4}\u2066{5}\u2069%)"),
             (r"rise time \(10 → 90 %\) (\S+) s \((at most|more than) (\S+) s\)",
              "זמן עלייה (\u206610 → 90%\u2069) \u2066{0}\u2069 ש' ({1} \u2066{2}\u2069 ש')"),
             (r"never reaches 90 % of the step (\S+) → (\S+)", "לא מגיע ל־90% מהמדרגה \u2066{0} → {1}\u2069"),
@@ -527,18 +530,21 @@ S: Dict[str, Dict[str, Any]] = {
         "trk_units_diff": "{m} ביחידות {b} והפקודה שלו {s} ב-{a}, יחידות שאינן ממירות זו לזו: הושוו כמו שהם.",
         "error": "שגיאה (ציר ימני)", "not_settled": "לא התייצב ({n})",
         "trk_legend": "לא התייצב (n): n מהצעדים של הזוג לא התייצבו עד שהגיעה הפקודה הבאה או עד סוף ההקלטה.",
-        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_steps": " {n} צעדים, overshoot עד {o} % (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, overshoot {o} % (בזמן {to} ש').",
+        "trk_cap": "השגיאה הגדולה ביותר {max} בזמן {t} ש'; RMS {rms}.", "trk_cap_jump": "שגיאת RMS {rms}; הגדולה ביותר, {max}, היא המדרגה של הפקודה עצמה בשנייה {t}.", "trk_cap_steps": " {n} צעדים, חריגת יתר עד {o} (בזמן {to} ש').", "trk_cap_steps1": " צעד אחד, חריגת יתר {o} (בזמן {to} ש').",
         "trk_hl": "{m} עקב אחרי {s} בשגיאת RMS {rms} (מרבית {max} בזמן {t} ש')", "trk_hl_fail": "{m} מחוץ ל-±{tol} ב-{out} % מהזמן",
         "none_nav": "פחות משני אובייקטים עם מיקום בקבצים הפתוחים - אין מה להשוות.",
-        "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
-        "nav_intro_from": "**הפרשים מ־{ref}** ({why}); {n} אובייקטים מושווים על כל הדגימות, בצפון / מזרח / מטה.",
+        "nav_intro": "**שגיאות ניווט מול {ref}** ({why}); {n} על כל הדגימות, בצפון / מזרח / מטה.",
+        "nav_intro_from": "**הפרשים מ־{ref}** ({why}); {n} על כל הדגימות, בצפון / מזרח / מטה.",
         "nav_guess": "{cls}{h}", "nav_chosen": "הייחוס שנבחר",
         "nav_cls": {"truth": "האמת שבהקלטה", "gnss": "ה־GNSS שבהקלטה - יש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "נשמר עם ההקלטה"},
         "nav_alone": "אין אמת ואין מקלט להשוות אליהם: אלה הפרשים בין הפתרונות, לא שגיאות",
         "qty": {"position": "מיקום", "velocity": "מהירות", "attitude": "זוויות"},
         "nav_head": ["אובייקט", "שגיאה", "RMS", "ממוצע", "95 %", "מרבית", "בזמן (ש')"],
         "nav_axis": "{c} - שגיאת {q} [{u}] מול {ref}", "nav_hl": "{o}: שגיאת {q} עד {max} {u} (בזמן {t} ש'), 95 % בתוך {p95} {u}",
-        "nav_left": "לא הושוו: {list}.",
+        "nav_left": "לא הושוו: {list}.", "nav_no": {"no_velocity": "ל־{o} אין מהירות", "no_attitude": "ל־{o} אין זוויות משלו", "no_origin": "ל־{o} אין נקודת מוצא"},
+        "nav_far": {"horizontal error": "מרחק אופקי", "vertical error": "מרחק אנכי", "3D error": "מרחק תלת־ממדי", "speed error (m/s)": "הפרש מהירות (מ׳/שנ׳)"}, "nav_what": "רכיב", "nav_n1": "אובייקט אחד, בהשוואה", "nav_n": "{n} אובייקטים, בהשוואה",
+        "nav_comp": {"Δnorth": "הפרש צפון", "Δeast": "הפרש מזרח", "Δdown": "הפרש מטה", "Δup": "הפרש מעלה", "horizontal error": "שגיאה אופקית", "vertical error": "שגיאה אנכית", "3D error": "שגיאה תלת־ממדית",
+                     "Δv north": "הפרש מהירות צפון", "Δv east": "הפרש מהירות מזרח", "Δv down": "הפרש מהירות מטה", "speed error (m/s)": "שגיאת מהירות (מ׳/שנ׳)", "Δroll": "הפרש גלגול", "Δpitch": "הפרש עלרוד", "Δyaw": "הפרש סבסוב"},
         "none_st": "אין בקבצים הפתוחים סיגנלי מצב (מוד, שלב או מצב - ערכי טקסט או כמה רמות שלמות).",
         "none_st_levels": "אין סיגנל ששמו כמו מוד, שלב או מצב. סיגנלים עם כמה רמות שלמות: {names} - כתבו [[states {first}]] לאחד מהם.",
         "st_intro": "**{name}** - {n} קטעים, {c} מעברים{dropped}.", "st_dropped": " ({n} קצרים מ-{min} ש' לא ברשימה)",
@@ -574,11 +580,14 @@ S: Dict[str, Dict[str, Any]] = {
         "diff_rest": "**שאר ההבדלים** ({n})", "diff_hl": "{name} שונה מ-{base} בעיקר ב-{a} – {b} ש' ({p} באזור שלו)",
         "diff_hl_region": "הקבצים שונים בעיקר ב-{a} – {b} ש'{first}",
         "diff_same": "אף סיגנל לא שונה מעבר לרעש של עצמו.",
+        "diff_kinds": "לא הושוו: \u2068{a}\u2069 ו־\u2068{b}\u2069 מכילים דברים שונים - לפחות ממחצית הסיגנלים שלהם יש אותם שמות.",
+        "tr_apart": "המסלולים ב־{n} מקומות רחוקים מדי למפה אחת: לכל אחד מפה משלו.",
+        "hp_known": "\u2068{f}\u2069 - הבדיקות האוטומטיות: שום דבר מעבר לחריגות שכבר נאמרו.", "hp_more": "\u2068{f}\u2069 - הבדיקות האוטומטיות, מעבר לחריגות שכבר נאמרו:",
         "diff_apart": "**לא הושווה דבר: אין לקבצים זמן משותף.** {base} מכסה {b0} – {b1} ש', {other} ‏{o0} – {o1} ש'. "
                       "יש ליישר קודם את הזמן שלהם (התפריט של קובץ ▸ *יישור זמן מול קובץ אחר…*), ואז להפיק את הדוח שוב.", "param": "פרמטר",
         "mo_head": ["זמן (ש')", "רגע", "פירוט"], "mo_intro": "**{f}** - {n} רגעים ששווה להסתכל עליהם, לפי סדר הזמן.", "mo_intro1": "**{f}** - רגע אחד ששווה להסתכל עליו.",
         "mo_none": "לא נמצא שום דבר מיוחד בקבצים הפתוחים.",
-        "mo_begins": "מתחיל", "mo_ends": "נגמר", "mo_jump": "{o} קופץ ב־{v} מ'", "mo_jump_det": "צעד שהתנועה שלו לא מסבירה", "mo_run": "**{f}** - {n} רגעים לפי סדר הזמן: היכן המוד השתנה, מה חרג ומתי נגמר, מיקום שקפץ.",
+        "mo_begins": "מתחיל", "mo_ends": "נגמר", "mo_jump": "{o} קופץ ב־{v} מ'", "mo_jump_det": "צעד שהתנועה שלו לא מסבירה", "mo_run": "**{f}** - {n} רגעים לפי סדר הזמן: {what}.", "mo_what": {"phase": "היכן המוד השתנה", "left": "מה בלט ומתי נגמר", "jump": "מיקום שקפץ", "air": "ההמראה והנחיתה"},
         "mo": {"phase": "{s} מתחיל", "state": "{name}: \u2066{a} → {b}\u2069", "takeoff": "עוזב את הקרקע", "landing": "חוזר לקרקע",
                "highest": "הגובה הרב ביותר", "farthest": "הכי רחוק מההתחלה", "stuck": "{sig} תקוע", "saturated": "{sig} ב{edge} שלו",
                "gap": "אין דגימות", "dip": "{sig} עבר לערך אחר וחזר", "spike": "קפיצה ב-{sig}", "error": "השגיאה הגדולה ביותר של {m}", "burst": "קפיצות ב-{n} סיגנלים יחד"},
@@ -1018,6 +1027,17 @@ def pct(v: Optional[float]) -> str:
     return "—" if v is None else ("%.3g %%" % (v * 100) if v * 100 < 10 else "%.0f %%" % (v * 100))
 
 
+_NOT_TEXT = re.compile(r"(```.*?```|`[^`\n]*`|\]\([^)\n]*\)|\[\[[^\]\n]*\]\]|<[^>\n]*>|^##[^\n]*$|[\u2066\u2068][^\u2069\n]*\u2069)", re.S | re.M)
+
+
+def hold_names(text: str, files: Sequence[str]) -> str:
+    """Hebrew text with files' names (and the application's own, with its version) in it: each is held from left to right, or it
+    joins the number beside it - "ניסוי_3.csv, 230 s" was read "230.3". Code, links, headings (their anchors) and what is held
+    already stay as they are. The one place: every ready part's text goes through it (expand_all)."""
+    rx = re.compile(r"(?<![\w/\\])(?:%s)(?!\w)" % "|".join([re.escape(n) for n in sorted({f for f in files if re.search(r"\.\w{1,8}$", f)}, key=len, reverse=True)] + [r"Signal Viewer(?: v?\d+(?:\.\d+)+)?"]))
+    return "".join(x if k % 2 else rx.sub(lambda m: "\u2066%s\u2069" % m.group(0), x) for k, x in enumerate(_NOT_TEXT.split(text)))
+
+
 def secs(v: Optional[float]) -> str:
     if v is not None and is_clock(v):                     # a recording with a clock's time: the time of day, never 1793698289.5
         return say_moment(v)
@@ -1260,6 +1280,7 @@ class Part:
         self.app_maps: Dict[str, Dict[str, Any]] = {}    # the app's own map of a recording, by its id (the part item's "appMaps")
         self.anchors: Dict[str, str] = {}               # [[chain strip]]: a stage's section anchor (expand_all)
         self.level = 1                                   # AR 4: the heading level the part sits under (its own go under it)
+        self.among = False                               # about some of the recordings the document is about (`| of NAME`)
         self.only: set = set()                           # the recordings a report of some of the open ones is about, by name (expand_all)
         self.doc_parts: set = set()                      # AR 2: the parts the document has ([[overview]] leaves the map's to it)
 
@@ -1351,6 +1372,13 @@ def _runs(store, ids: Optional[Sequence[str]]) -> List[str]:
 
 def _name(store, rid: str) -> str:
     return store.get(rid).name
+
+
+def over_text(r: Dict[str, Any], lang: str = "en") -> str:
+    """The overshoot of a loop's steps as every table says it (svcore/reportparts.step_summary); a dash: no step of it could be read."""
+    if r.get("overshoot") is None:
+        return "—"
+    return "%.3g %%" % r["overshoot"] + ((" (its noise)" if lang == "en" else " (הרעש שלו)") if r.get("noisy") and r["overshoot"] >= 1.0 else "")
 
 
 def _sig(store, sid: str):

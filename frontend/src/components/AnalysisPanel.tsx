@@ -533,7 +533,7 @@ export default function AnalysisPanel() {
           {kind === "py" && <>
             <PyOpsSection choice={py} onChange={setPy} />
             {py && py.op.inputs === 1 && sigSelect(a, setA, t("signal"))}
-            {py && py.op.inputs === 2 && <>{sigSelect(a, setA, "A")}{sigSelect(b, setB, "B")}</>}
+            {py && py.op.inputs === 2 && <>{sigSelect(a, setA, t("anFirst"))}{sigSelect(b, setB, t("anSecond"))}</>}
             {py && py.op.inputs > 2 && <MultiSignalPicker options={options} value={many} onChange={setMany} quick={quick} stale={manyUsed} />}
           </>}
           {kind !== "fx" && kind !== "frame" && kind !== "ins" && kind !== "vector" && kind !== "py" && <label className="afield"><span>{t("operation")}</span>
@@ -609,7 +609,7 @@ export default function AnalysisPanel() {
               <button className={!paired ? "on" : ""} onClick={() => setPaired(false)}>{t("pairOne")}</button>
               <button className={paired ? "on" : ""} onClick={() => setPaired(true)} title={t("pairsHint")}>{t("pairMany")}</button>
             </div>}
-            {!paired && <>{sigSelect(a, setA, "A")}{sigSelect(b, setB, "B")}</>}
+            {!paired && <>{sigSelect(a, setA, t("anFirst"))}{sigSelect(b, setB, t("anSecond"))}</>}
             {paired && <>
               <div className="afield pair-a"><span>{t("pairA")}</span><MultiSignalPicker options={options} value={sideA} onChange={setSideA} quick={quick} /></div>
               <div className="afield pair-b"><span>{t("pairB")}</span><MultiSignalPicker options={options} value={sideB} onChange={setSideB} quick={quick} /></div>

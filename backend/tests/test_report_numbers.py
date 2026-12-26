@@ -42,9 +42,12 @@ def test_noise_above_a_small_step_is_no_overshoot():
     rng = np.random.default_rng(3)
     c = np.where(T < 40, 18.0, np.where(T < 80, 20.0, 22.0))
     r = rp.tracking((T, c), (T, c + rng.normal(0, 0.1, T.size)), "speed")
-    assert r["steps"] == 2 and r["overshoot"] < 6
+    assert r["steps"] == 2 and r["noisy"]                                        # its peak stands there by the noise alone: said so, and judged by nobody
+    from app.reportparts_base import over_text
+    assert over_text(r).endswith("(its noise)")
     real = c + np.where((T > 41) & (T < 43), 0.8, 0.0)                           # and a real one is still said
-    assert rp.tracking((T, c), (T, real), "speed")["overshoot"] == pytest.approx(40, abs=1)
+    r = rp.tracking((T, c), (T, real), "speed")
+    assert r["overshoot"] == pytest.approx(40, abs=1) and not r["noisy"]
 
 
 def test_what_a_mode_has_off_is_no_lost_data():

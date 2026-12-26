@@ -7,6 +7,7 @@
 import { api } from "./api";
 import { actions, useApp, type MapObject } from "./store";
 import { translate } from "./i18n";
+import { unheld } from "./i18n/held";
 import { freeGroup } from "./frames";
 import { detectObjects } from "./objectDetect";
 import { fallChoices } from "./fallPick";
@@ -51,7 +52,7 @@ export async function fallOf(plotId: string, o: MapObject, from: number | null, 
   const st = useApp.getState();
   const vel = o.vel && o.vel[2] ? [o.vel[0], o.vel[1], o.vel[2]] : velocityOf(o.lat);
   const src = [o.lat, o.lon, o.alt, ...(vel ?? [])];
-  const grp = freeGroup(`${o.name} fall`.replace(/\//g, "∕"), st.runs, ["lat", "lon", "alt"]);
+  const grp = freeGroup(unheld(translate(st.lang, "fallGroup", { name: o.name })).replace(/\//g, "∕"), st.runs, ["lat", "lon", "alt"]);
   const ids: string[] = [];
   for (const out of ["lat", "lon", "alt"]) {
     const r = await api.createDerived("ballistic", src, { out, ...(from != null ? { from } : {}), ...(bc > 0 ? { bc } : {}), group: grp }, `${grp}.${out}`);
@@ -95,7 +96,7 @@ export async function shadowImpact(plotId: string): Promise<void> {
         bc = est?.found ? Number(est.bc.toPrecision(3)) : 0;
         used.push(translate(L, bc > 0 ? "shadowDragFound" : "shadowDragNone", { name: o.name, bc: String(bc) }));
       }
-      const grp = freeGroup(`${o.name} if it fell`.replace(/\//g, "∕"), useApp.getState().runs, ["lat", "lon"]);
+      const grp = freeGroup(unheld(translate(useApp.getState().lang, "shadowGroup", { name: o.name })).replace(/\//g, "∕"), useApp.getState().runs, ["lat", "lon"]);
       const ids: string[] = [];
       for (const out of ["impact_lat", "impact_lon"]) {
         const r = await api.createDerived("ballistic", src, { out, ...(bc > 0 ? { bc } : {}), group: grp }, `${grp}.${out.slice(7)}`);

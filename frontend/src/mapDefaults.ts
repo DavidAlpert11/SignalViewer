@@ -7,6 +7,7 @@
 // the store first: it loads prefs.ts itself (prefs -> api -> store would meet a store not made yet)
 import { useApp, type MapObject, type ObjectKind, type Plot } from "./store";
 import { getPrefValue, setPref } from "./prefs";
+import { quantity } from "./i18n/held";
 
 export type ObjClassKey = "truth" | "navigation" | "receiver" | "other";
 export interface MapPrefs {
@@ -113,21 +114,22 @@ export function newMapFields(first?: string | null): Partial<Plot> {
 }
 
 /* ---- the one formatter of distances and heights (metres / km, or feet / nautical miles); `+ 0`: a value that rounds to zero is "0 m", never "-0 m" */
-export function fmtDistance(m: number, lang: string, units: MapPrefs["units"] = mapPrefs().units): string {
-  const loc = lang === "he" ? "he-IL" : "en-US";
-  if (units === "imperial") {
-    return Math.abs(m) < 1852 ? `${(Math.round(m / 0.3048) + 0).toLocaleString(loc)} ft`
-      : `${(m / 1852).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} NM`;
-  }
-  return Math.abs(m) < 1000 ? `${(Math.round(m) + 0).toLocaleString(loc)} m` : `${(m / 1000).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} km`;
+export function fmtDistance(m: number, lang: string, units: MapPrefs["units"] = mapPrefs().units, sign = false): string {
+  const loc = lang === "he" ? "he-IL" : "en-US", far = { maximumFractionDigits: 2, minimumFractionDigits: 2 };
+  const [v, unit, whole] = units === "imperial" ? (Math.abs(m) < 1852 ? [m / 0.3048, "ft", true] as const : [m / 1852, "NM", false] as const)
+    : Math.abs(m) < 1000 ? [m, "m", true] as const : [m / 1000, "km", false] as const;
+  const num = whole ? (Math.round(v) + 0).toLocaleString(loc) : v.toLocaleString(loc, far);
+  return quantity(`${sign && m >= 0 ? "+" : ""}${bare(num)}`, unit, lang);
 }
+/** (he-IL writes a mark before a minus: the isolate around the number does its work) */
+const bare = (s: string) => s.replace(/[\u200e\u200f]/g, "");
 
 /** The longest round length (1, 2, 5 x 10^k) of at most 110 px, at `mpp` metres a pixel. */
-export function scaleOf(mpp: number, imperial: boolean): { w: number; text: string } {
+export function scaleOf(mpp: number, imperial: boolean, lang = "en"): { w: number; text: string } {
   const [small, big] = imperial ? [["ft", 0.3048], ["NM", 1852]] as const : [["m", 1], ["km", 1000]] as const;
   const [name, unit] = mpp * 110 >= big[1] ? big : small;
   const most = (mpp * 110) / unit, k = 10 ** Math.floor(Math.log10(most)), n = [5, 2, 1].map((f) => f * k).find((v) => v <= most * (1 + 1e-9)) ?? k;
-  return { w: Math.round((n * unit) / mpp), text: `${Number(n.toPrecision(1))} ${name}` };
+  return { w: Math.round((n * unit) / mpp), text: quantity(String(Number(n.toPrecision(1))), name, lang) };
 }
 
 /** R48-E3: the data box's numbers - one precision per kind, so two files never read "-198.07 m" and "-200 m":
@@ -141,7 +143,7 @@ export function fmtHud(v: number, kind: "height" | "speed" | "angle", lang: stri
   const dec = kind === "height" && imp ? 0 : 1;
   const r = Number(x.toFixed(dec));
   const text = (r === 0 ? 0 : r).toLocaleString(loc, { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  return `${text}${kind === "angle" ? "°" : kind === "height" ? (imp ? " ft" : " m") : (imp ? " ft/s" : " m/s")}`;
+  return kind === "angle" ? `${text}°` : quantity(bare(text), kind === "height" ? (imp ? "ft" : "m") : (imp ? "ft/s" : "m/s"), lang);
 }
 
 /* ---- positions: decimal degrees, degrees-minutes-seconds, MGRS */

@@ -121,9 +121,9 @@ export default function MapStory({ plot, objects }: { plot: Plot; objects: MapOb
         <b>{m.title}</b>
         <span>{m.kind === "event" ? momentFull(Math.round(m.t * 10) / 10, lang) : m.text}</span>
         <span className="map-story-nav" onClick={(e) => e.stopPropagation()}>
-          <button className="iconbtn sm" aria-label={t("storyPrev")} title={t("storyPrev")} onClick={() => go(idx - 1)}>◀</button>
+          <button className="iconbtn sm" aria-label={t("storyPrev")} title={t("storyPrev")} onClick={() => go(idx - 1)}><span className="story-arrow">◀</span></button>
           <bdi dir="ltr">{idx + 1} / {run.current.list.length}</bdi>
-          <button className="iconbtn sm" aria-label={t("storyNext")} title={t("storyNext")} onClick={() => go(idx + 1)}>▶</button>
+          <button className="iconbtn sm" aria-label={t("storyNext")} title={t("storyNext")} onClick={() => go(idx + 1)}><span className="story-arrow">▶</span></button>
         </span>
       </div>, host)}
   </>;

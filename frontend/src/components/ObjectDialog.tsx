@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { newObjectLook } from "../mapDefaults";
 import { actions, fileLabel, nextColor, uid, useApp, type MapObject, type ObjectKind } from "../store";
-import { useT, type TKey } from "../i18n";
+import { ltr, useT, type TKey } from "../i18n";
 import { iconSvg, OBJECT_KINDS } from "./mapIcons";
 import { recordingOf, guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
 import { useEscape } from "./Overlays";
@@ -226,6 +226,7 @@ const onMap = (p?: { mode?: string }) => p?.mode === "3d" || p?.mode === "geo"; 
 
 function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () => void }) {
   const t = useT();
+  const lang = useApp((s) => s.lang);
   const req = useApp((s) => s.objectDialog);
   const runs = useApp((s) => s.runs);
   const ws = useApp((s) => s.ws);
@@ -460,7 +461,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
           {data.length > 1 && (
             <label className="obj-main"><span>{t("objFillFrom")}</span>
               <select value={mainRun} onChange={(e) => fillFrom(e.target.value)}>
-                {data.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {data.map((r) => <option key={r.id} value={r.id}>{ltr(r.name, lang)}</option>)}
               </select></label>
           )}
           <div className="obj-row">

@@ -4,7 +4,7 @@ import { demoLineUp } from "../demoGuide";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { api, type GlanceValue, type HealthReport, type LimitResult, type RunOverview } from "../api";
 import { actions, activeTab, fileLabel, isHiddenRec, rangeKey, useApp, type StripRow, type MenuItem } from "../store";
-import { fmtNum, useT, type Lang } from "../i18n";
+import { fmtNum, ltr, useT, type Lang } from "../i18n";
 import { getPrefValue, setPref } from "../prefs";
 import { openMenu } from "./Overlays";
 import { intersect, saveCondition, union } from "../conditions";
@@ -415,7 +415,7 @@ export default function OverviewStrip() {
       {!demoUp && <div className="ov-head" title={clusters.length > 0 || rows.length > 0 ? t("ovPickHint") : undefined}>
         {files.length > 1 ? (
           <select className="ov-file" value={rid} onChange={(e) => { const id = e.target.value; setChosen(id); useApp.setState({ stripSel: null }); if (tab.check) void import("../showRecording").then((m) => m.showRecording(id)); }} aria-label={t("ovFile")} title={t("ovFileWhich")}>
-            {files.map((f) => <option key={f.id} value={f.id}>{fileLabel(runs, f.id)}</option>)}
+            {files.map((f) => <option key={f.id} value={f.id}>{ltr(fileLabel(runs, f.id), lang)}</option>)}
           </select>
         ) : <bdi className="ov-name">{fileLabel(runs, rid!)}</bdi>}
         {/* N6 (student review): with several files the length is this file's, not the time bar's (a 10 s CSV beside a

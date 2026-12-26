@@ -35,7 +35,7 @@ def quantities(md):
             section = ln.strip("# ")
         for words, pat in SAID:
             for m in re.finditer(pat, ln):
-                more = re.search(r"more \(" + NUM, ln[m.end():])
+                more = re.search(r"(?:more|larger gap) \(" + NUM, ln[m.end():])
                 put(m.group(1), words, more.group(1) if more and words == "largest" else m.group(2))
         if re.match(r"^\|(?:\s*:?-+:?\s*\|)+$", ln) and i:
             head = _cells(lines[i - 1])
@@ -48,12 +48,12 @@ def quantities(md):
                     for h, v in zip(head[2:], c[2:]):
                         if h in ("RMS error", "Max error", "Overshoot", "Settling (s)", "Delay (s)"):
                             put(re.sub(r" \[.*", "", c[1]), {"Max error": "largest"}.get(h, h), v.replace(" %", ""))
-                elif head[:1] == ["Object"] and c[1] == "horizontal error" and "Position" in title:
+                elif head[:1] == ["Object"] and c[1] in ("horizontal error", "horizontal distance") and "Position" in title:
                     put(c[0], "largest", c[head.index("Max")])
                     put(c[0], "RMS", c[head.index("RMS")])
                 elif "What was off" in head and " away from " in c[1]:
                     # a larger one, while it answered its command's own step, is said beside it and is then the largest
-                    more = re.search(r"more \(" + NUM, c[3])
+                    more = re.search(r"(?:more|larger gap) \(" + NUM, c[3])
                     put(c[1].split(" away from ")[0], "largest", (more or re.match(NUM, c[2])).group(1))
     # a stage's row of the chain: its own words for the same things
     for m in re.finditer(r"\| Navigation \| ([\w.]+) \|[^|]*\| up to " + NUM + " m from the truth", text):

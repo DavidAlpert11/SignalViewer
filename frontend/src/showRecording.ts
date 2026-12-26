@@ -24,7 +24,12 @@ export async function bringAnswer(runId: string): Promise<void> {
   if (openView() !== "drawn") return;
   const st = useApp.getState();
   const tab = activeTab(st.ws);
-  if (tab.check || !tabHasContent(tab)) { await showRecording(runId); return; }
+  if (tab.check || !tabHasContent(tab)) {
+    // a long one is worked out first: said, or the screen goes on speaking of the other file and nothing seems to have opened
+    const wait = window.setTimeout(() => { const s = useApp.getState(); if (s.runs.some((r) => r.id === runId)) s.toast({ kind: "info", key: `answer|${runId}`, ms: 8000, text: translate(s.lang, "raComing", { file: fileLabel(s.runs, runId) }) }); }, 1200);
+    try { await showRecording(runId); } finally { window.clearTimeout(wait); }
+    return;
+  }
   const line = await api.runLine(runId, st.lang).catch(() => null);
   const now = useApp.getState();
   if (!line || !now.runs.some((r) => r.id === runId)) return;

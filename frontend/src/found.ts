@@ -6,6 +6,7 @@
 import type { RunInfo, SignalInfo } from "./api";
 import { actions, activeTab, fileLabel, useApp, type MapObject, type Plot } from "./store";
 import { translate, type TKey } from "./i18n";
+import { unheld } from "./i18n/held";
 import { isEmptyStart, openTemplateNow } from "./smartStart";
 import { getPrefValue, setPref } from "./prefs";
 import { openTemplates } from "./templateMenu";
@@ -210,7 +211,9 @@ async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string 
   const flown = cands.some((c) => c.cls === "truth" || c.cls === "navigation");
   // ... except the receiver the navigation is compared with where there is no truth: what is said over the map is on it
   const ref = ch?.answer?.said ? ch.answer.ref : null;
-  const objs = cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref);
+  // ... and one that the headline accuses: a map that says "gnss is late" shows the gnss
+  const named = new Set((ch?.answer?.front?.list?.items ?? []).slice(0, 1).flatMap((q) => q.signals.map((n) => `${run.id}/${n}`)));
+  const objs = cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref || [c.picks.lat, c.picks.px].some((p) => p && named.has(p.id)));
   let mapTab: string | null = null;
   if (objs.length) {
     if (!isEmptyStart()) actions.addTab();
@@ -348,30 +351,43 @@ function endToEndByNames(run: RunInfo) {
   if (tabs.length) actions.plotTabs(tabs);
 }
 
-/** GEN 8: how far the solution that went farthest was from what it is compared with, over time (m, on the ground, by the Earth's
+/** The solution the navigation's answer speaks of, and what it was compared with - the truth, a receiver, or, with neither, the
+ *  middle of the other solutions (backend/svcore/reference.py `together`): the screen draws the number the sentence says. */
+const accusedNav = (ch: ChainResult): { name: string; refs: string[] } | null => {
+  const a = ch.answer, g = a?.together;
+  if (a?.ref && a.nav[0]) return { name: a.nav[0].name, refs: [a.ref] };
+  if (a?.kind !== "none" || !g) return null;
+  return g.odd ? { name: g.odd, refs: g.names.filter((n) => n !== g.odd) } : { name: g.pair[0], refs: [g.pair[1]] };
+};
+/** GEN 8: how far that solution was from what it is compared with, over time (m, on the ground, by the Earth's
  *  own radii there) - the first question about a navigation is not whether it agrees with itself. null: nothing to compare with. */
-async function positionError(run: RunInfo, ch: ChainResult): Promise<{ id: string; up?: string; name: string; ref: string } | null> {
+async function positionError(run: RunInfo, ch: ChainResult): Promise<{ id: string; up?: string; name: string; ref: string | null } | null> {
   const c = detectObjects(run).candidates, of = (n?: string | null) => c.find((x) => n && x.name === n && ((x.pos === "lla" && x.picks.lat && x.picks.lon) || (x.pos === "ned" || x.pos === "enu") && x.picks.px && x.picks.py));
-  const ref = of(ch.answer?.ref), nav = of(ch.answer?.nav[0]?.name);
-  if (!ref || !nav || ref === nav || ref.pos !== nav.pos) return null;
-  const local = ref.pos !== "lla", [y, x, z] = local ? (["px", "py", "pz"] as const) : (["lat", "lon", "alt"] as const);
+  const who = accusedNav(ch), nav = of(who?.name), refs = (who?.refs ?? []).map(of).filter((x): x is Candidate => !!x);
+  if (!who || !nav || !refs.length || refs.length < who.refs.length || refs.some((r) => r === nav || r.pos !== nav.pos)) return null;
+  const local = nav.pos !== "lla", [y, x, z] = local ? (["px", "py", "pz"] as const) : (["lat", "lon", "alt"] as const);
+  const text = `${nav.name} − ${refs.map((r) => r.name).join(" / ")}`;
+  // the middle of what it is compared with: the inputs k, k + step, ... (one: itself)
+  const mid = (k: number, step: number) => (refs.length > 1 ? `((${refs.map((_r, i) => `v${k + i * step}`).join(" + ")}) / ${refs.length})` : `v${k}`);
   // the error is a signal of its own: over the ground, and its height with its sign
   const up = async (grp: string) => {
-    const a = ref.picks[z]?.id, b = nav.picks[z]?.id;
-    if (!a || !b) return undefined;
-    const r = await api.createDerived("expr", [a, b], { expr: ref.pos === "ned" ? "v0 - v1" : "v1 - v0", text: `${nav.name} − ${ref.name}`, group: grp }, `${grp}.height`, "m");
+    const a = refs.map((r) => r.picks[z]?.id), b = nav.picks[z]?.id;
+    if (!b || a.some((i) => !i)) return undefined;
+    const r = await api.createDerived("expr", [b, ...a as string[]], { expr: nav.pos === "ned" ? `${mid(1, 1)} - v0` : `v0 - ${mid(1, 1)}`, text, group: grp }, `${grp}.height`, "m");
     useApp.setState({ runs: r.runs });
     return r.id;
   };
-  const e2 = "(1 - 0.00669438 * sin(rad(v0)) * sin(rad(v0)))";
-  const expr = local ? "hypot(v2 - v0, v3 - v1)" : `hypot(rad(v2 - v0) * 6335439.327 / ${e2} ** 1.5, rad(v3 - v1) * 6378137 / sqrt(${e2}) * cos(rad(v0)))`;
-  const grp = freeGroup(`${nav.name} check`.replace(/\//g, "∕"), useApp.getState().runs, ["position", "height"]);
+  const la = mid(2, 2), lo = mid(3, 2), e2 = `(1 - 0.00669438 * sin(rad(${la})) * sin(rad(${la})))`;
+  const expr = local ? `hypot(v0 - ${la}, v1 - ${lo})` : `hypot(rad(v0 - ${la}) * 6335439.327 / ${e2} ** 1.5, rad(v1 - ${lo}) * 6378137 / sqrt(${e2}) * cos(rad(${la})))`;
+  const grp = freeGroup(checkGroup(nav.name), useApp.getState().runs, ["position", "height"]);
   try {
-    const r = await api.createDerived("expr", [ref.picks[y]!.id, ref.picks[x]!.id, nav.picks[y]!.id, nav.picks[x]!.id], { expr, text: `${nav.name} − ${ref.name}`, group: grp }, `${grp}.position`, "m");
+    const r = await api.createDerived("expr", [nav.picks[y]!.id, nav.picks[x]!.id, ...refs.flatMap((q) => [q.picks[y]!.id, q.picks[x]!.id])], { expr, text, group: grp }, `${grp}.position`, "m");
     useApp.setState({ runs: r.runs });
-    return { id: r.id, up: await up(grp).catch(() => undefined), name: nav.name, ref: ref.name };
+    return { id: r.id, up: await up(grp).catch(() => undefined), name: nav.name, ref: refs.length > 1 ? null : refs[0].name };
   } catch { return null; }                                                      // the tab stands with its other plots
 }
+/** The group of what the app works out of a solution, in the screen's language. */
+const checkGroup = (name: string) => unheld(translate(useApp.getState().lang, "navCheckGroup", { name })).replace(/\//g, "∕");
 
 /** GEN 8: a course or a heading that passes north is drawn as it turns, not from 0 to 360 and back: its command made continuous,
  *  and the response at its nearest turn to it. */
@@ -396,12 +412,12 @@ async function turnsDrawn(tabs: ReturnType<typeof chainTabs>, ch: ChainResult): 
  *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
  *  are in the events too. */
 async function navigationCheck(run: RunInfo, ch: ChainResult | null = null, before?: () => void): Promise<string[]> {
-  const nav = navInputs(run);
+  const nav = navInputs(run, ch && accusedNav(ch)?.name);
   const st = useApp.getState();
   const off = ch ? await positionError(run, ch) : null;      // first how far it was from what it is compared with, then its own soundness
   if (!nav && !off) return [];
   const o = st.autoEvents;
-  const grp = freeGroup(`${nav?.name ?? off!.name} check`.replace(/\//g, "∕"), st.runs, (nav?.checks ?? []).map((c) => c.check));
+  const grp = freeGroup(checkGroup(nav?.name ?? off!.name), st.runs, (nav?.checks ?? []).map((c) => c.check));
   const made: { id: string; check: "posvel" | "velimu" | "gyroatt" }[] = [];
   for (const c of nav?.checks ?? []) {
     const r = await api.createDerived("navcheck", c.ids, { ...c.params, check: c.check, part: "mag", group: grp }, `${grp}.${c.check}`);
@@ -412,7 +428,8 @@ async function navigationCheck(run: RunInfo, ch: ChainResult | null = null, befo
   // what the answer speaks of is the first plot: the height's error where the height is what left
   const high = ch?.answer?.front?.list?.items.find((q) => q.stage === "navigation")?.id.match(/^(left:up|height):/);
   const errors = (e: NonNullable<typeof off>) => {
-    const own = [{ title: translate(st.lang, "navTitle_off", { name: e.name, ref: e.ref }), ids: [e.id] }, ...(e.up ? [{ title: translate(st.lang, "navTitle_high", { name: e.name, ref: e.ref }), ids: [e.up] }] : [])];
+    const title = (k: "off" | "high") => (e.ref === null ? translate(st.lang, `navTitle_${k}Mid`, { name: e.name }) : translate(st.lang, `navTitle_${k}`, { name: e.name, ref: e.ref }));
+    const own = [{ title: title("off"), ids: [e.id] }, ...(e.up ? [{ title: title("high"), ids: [e.up] }] : [])];
     return high && own[1] ? [own[1], own[0]] : own;
   };
   // only the physics model is recorded: it is checked against itself, and no navigation is said to be there
@@ -438,7 +455,7 @@ async function navigationCheck(run: RunInfo, ch: ChainResult | null = null, befo
  *  (op "mission": the numbers the check judges, over time) in a Mission tab, each with its limit from the site file. */
 async function missionSignals(run: RunInfo, site: NonNullable<ChainResult["site"]>, els: ChainElement[]): Promise<string[]> {
   const st = useApp.getState();
-  const grp = freeGroup("mission", st.runs, ["coverage", "clearance"]);
+  const grp = freeGroup(unheld(translate(st.lang, "missionGroup")), st.runs, ["coverage", "clearance"]);
   const made: { id: string; lo: number | null; hi: number | null; title: string }[] = [];
   for (const e of els) {
     if ((e.kind !== "coverage" && e.kind !== "clearance") || !e.sources?.ids.length) continue;
@@ -470,7 +487,7 @@ async function anglesFromQuaternions(run: RunInfo): Promise<string[]> {
   const ref = (id: string) => { const n = id.slice(id.indexOf("/") + 1); return many ? `{${fileLabel(st.runs, run.id)}:${n}}` : `{${n}}`; };
   const made: string[] = [];
   for (const g of quaternionGroups(run)) {
-    const grp = freeGroup(`${g.prefix || fileLabel(st.runs, run.id)} euler`.replace(/\//g, "∕"), useApp.getState().runs, ["roll", "pitch", "yaw"]);
+    const grp = freeGroup(unheld(translate(st.lang, "eulerGroup", { name: g.prefix || fileLabel(st.runs, run.id) })).replace(/\//g, "∕"), useApp.getState().runs, ["roll", "pitch", "yaw"]);
     const args = g.ids.map(ref).join(", ");
     for (const a of ["roll", "pitch", "yaw"]) {
       const r = await api.createDerived("expr", [...g.ids], { expr: `q2${a}(v0, v1, v2, v3)`, text: `q2${a}(${args})`, group: grp, ...(many ? { pinned: [0, 1, 2, 3] } : {}) }, `${grp}.${a}`);

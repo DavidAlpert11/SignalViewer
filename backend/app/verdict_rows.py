@@ -53,7 +53,7 @@ def rows_of(store, rids: Sequence[str], lang: str = "en", pick: Optional[Dict[st
     """(every row of these runs, the checks files used). A checks file in a folder made for other recordings (none of
     its checks could run here) does not count - as in the report's [[requirements]]. `pick`: the profile (TM4)."""
     from app.checks import ChecksError, checks_file_for, in_language, load_checks, run_checks
-    from app.reportparts_health import findings, sentence
+    from app.reportparts_health import checked, sentence
     rows: List[Dict[str, Any]] = []
     used: List[str] = []
     for rid in rids:
@@ -71,7 +71,7 @@ def rows_of(store, rids: Sequence[str], lang: str = "en", pick: Optional[Dict[st
                 if cf not in used:
                     used.append(cf)
         try:
-            found = findings(store, rid)["findings"]
+            found = checked(store, rid)["findings"]
         except KeyError:
             found = []
         rows += vd.from_health(found, lr.name, lambda f: sentence(f, lang))

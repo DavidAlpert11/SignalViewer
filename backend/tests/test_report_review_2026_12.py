@@ -1,6 +1,7 @@
 """The recordings' reports, read cold (review 2026-12-22): counts that match what is listed, one way of writing a
 time and a unit, no heading over nothing, no editor syntax in a reader's text, Hebrew decided by keys and not by the
 translated words."""
+import re
 import os
 
 import numpy as np
@@ -130,9 +131,10 @@ def test_two_runs_with_nothing_declared_have_no_heading_over_nothing(pair):
     assert "**בין הקבצים:** 9 מתוך 9 סיגנלים שונים מעבר לרעש של עצמם" in he.split("\n## ")[0]
     assert en.index("## Differences between the files") < en.index("### The scenario") < en.index("### The recording's statistics") < en.index("## How it was checked")
     assert "Fewer than two map objects" not in en and "## Navigation" not in en          # A1: one GPS per file is nothing to compare
-    assert he.count("**לא ניתן גבול**") == 1 and "## תוצאות" not in he and "## כיסוי" not in he and "**הכרעות.**" not in he
+    assert he.count("**לא הוגדר גבול**") == 1 and "## תוצאות" not in he and "## כיסוי" not in he and "**הכרעות.**" not in he
     # 8: each window names its file
     assert "uav_flight.csv: judged while airborne 29.6 – 575.3 s · uav_flight_windy.csv: judged while airborne 41.6 – 581.3 s" in en
+    he = re.sub("[\u2066-\u2069]", "", he)                       # (as it is read: a file's name is held in its own direction)
     assert "uav_flight.csv: נשפט בזמן באוויר 29.6 – 575.3 ש' · uav_flight_windy.csv: נשפט בזמן באוויר 41.6 – 581.3 ש'" in he
 
 

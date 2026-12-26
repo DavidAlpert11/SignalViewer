@@ -303,7 +303,7 @@ export interface StageCard { ok: string; cols: string[]; rows: { cells: string[]
  *  (RunOverview.flags, by place) one of its items says */
 export interface Standouts { n: number; flags: number[];
   items: { id: string; kind: string; text: string; short: string; t0: number | null; t1: number | null; at: number | null; spans: [number, number][]; signals: string[]; also: string[]; stage: string }[] }
-export interface RunLine { mark?: RunMark | null; list?: Standouts; head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
+export interface RunLine { meanwhile?: string; mark?: RunMark | null; list?: Standouts; head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
   nav?: Compared }
 /** what the navigation is compared with (backend/svcore/reference.py): the truth, a receiver, a person's choice, nothing -
  *  what else it could be, and the words (backend/app/run_nav.py) */
@@ -314,6 +314,8 @@ export interface RunAnswer extends Compared {
   end: { d: number; t: number; closing: boolean; rate: number } | null;
   nav: { name: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null; stands: boolean }[];
   gnss: { name: string; m: number; lag: number } | null;
+  /** the solutions against each other (backend/svcore/reference.py `together`) */
+  together?: { n: number; names: string[]; max: number; t: number; stands: boolean; odd: string | null; pair: [string, string] } | null;
   waypoint: { k: number; d: number; t: number; believed: number | null } | null;
   /** the mode's changes, the first where it began */
   modes?: { t: number; name: string }[];
@@ -325,7 +327,7 @@ export interface RunAnswer extends Compared {
    *  at most), the first alone, what the navigation was compared with */
   front?: { mark?: RunMark | null; end: string; lines: string[]; more: number; short: string; against: string;
     /** "Nothing stands out." where there is no departure; how the recording ended (in the air, before a waypoint); the stages it has nothing of */
-    none?: string; note?: string; absent?: string; list?: Standouts; cards?: Record<string, StageCard>;
+    none?: string; note?: string; meanwhile?: string; absent?: string; list?: Standouts; cards?: Record<string, StageCard>;
     /** each step's own part of the same list; `stage`: the first departure's step */
     stage?: string; stages?: Record<string, { head: string; short: string; rest: string[] }> };
 }
@@ -336,6 +338,8 @@ export interface ReportScan {
   /** `file`: the recording the object is in ([[navigation]] compares the objects of one recording) */
   objects: { name: string; cls: string; pos: string; file?: string }[];
   reference: string | null;
+  /** the recordings of one kind together, by name (backend/app/report_kinds.py): several groups are reported each by itself */
+  kinds?: string[][];
   /** the baseline file guessed (its name says ref / baseline / golden..., else the first) */
   base: string | null;
   states: { name: string; file: string }[];
@@ -1148,6 +1152,8 @@ export interface LogInfo {
 export interface HealthFinding {
   code: string; level: "ok" | "warning" | "error"; vals: Record<string, any>; t: number | null;
   spans: [number, number][]; signals: string[];
+  /** a warning about what the one list of findings does not call unusual: worth knowing, no more */
+  calm?: boolean;
   /** RC4: a profile's result ("rule") as the check gave it - to say its sentence in the page's language */
   req?: { status: string; message?: string; violations?: number; first?: number; worst?: number; worstT?: number };
 }
@@ -1161,7 +1167,7 @@ export interface RunHistory {
   previous: { name: string; path: string; mtime: number | null; seen: number | null; exists: boolean } | null;
   changes: { signal: string; delta: number; prev: number; cur: number }[];
   newFindings: string[];
-  rows: { name: string; path: string; mtime: number | null; errors: number | null; warnings: number | null; good: boolean }[];
+  rows: { name: string; path: string; mtime: number | null; /** how many things stood out (absent: checked before they were counted) */ found?: number | null; errors: number | null; warnings: number | null; good: boolean }[];
   began: { finding: string; since: string; sincePath: string; runs: number }[];
 }
 /** OR-N2: `setAside` - findings the names file says are not a problem (here: this recording; always: these signals) */

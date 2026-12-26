@@ -86,7 +86,7 @@ export default function HeightProfile({ obj }: { obj: MapObject }) {
         <bdi dir="ltr" className="num">{fmtDistance(p.length_m, lang)}</bdi>
         {r && <span className="hprof-read num">
           <bdi dir="ltr">{r.d}</bdi> · {t("hpAlt")} <bdi dir="ltr">{r.alt}</bdi> · {t("hpGround")} {coarse && "≈ "}<bdi dir="ltr">{r.ground}</bdi>
-          {p.agl && <> · {coarse ? <>≈ <bdi dir="ltr">{r.agl}</bdi> {t("terrainOver", { d: stepWords(p.step_m!) })}</> : <>{t("hpAgl")} <bdi dir="ltr">{r.agl}</bdi></>}</>}</span>}
+          {p.agl && <> · {coarse ? <>≈ <bdi dir="ltr">{r.agl}</bdi> {t("terrainOver", { d: stepWords(p.step_m!, lang) })}</> : <>{t("hpAgl")} <bdi dir="ltr">{r.agl}</bdi></>}</>}</span>}
       </div>
       {p.why && <div className="hprof-why" role="note" title={p.why}>{p.why}</div>}
       {!p.alt && <div className="hprof-why" role="note" title={t("hpNoAlt")}>{t("hpNoAlt")}</div>}

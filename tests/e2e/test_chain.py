@@ -38,7 +38,7 @@ def test_end_to_end_tabs_and_the_report_with_its_final_table(pg):
     q = S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').plots.find(p => p.title.includes('ctrl.q'))")
     assert [x["sig"].split("/", 1)[1] for x in q["signals"]] == ["ctrl.q", "ctrl.q_cmd"] and q["signals"][1].get("lineStyle") == "dash"
     assert S(pg, "s.ws.tabs.find(t => t.name === '✖ Control').sharedStates[0]").endswith("/mode")
-    toast = pg.locator(".toast", has_text="End to end is open")
+    toast = pg.locator(".toast", has_text="The recording was checked")
     toast.wait_for(timeout=150000)
     assert "errors" not in toast.inner_text(), toast.inner_text()          # what was found is said over the tabs, from one list
     toast.locator("button", has_text="The report with the final table").click()
@@ -143,7 +143,7 @@ def test_an_inspection_mission_the_structure_on_the_map_and_the_mission_in_the_r
     deck = next(b for b in bodies if b["name"] == "Deck")
     assert deck["top"] == 30 and deck["alt"] == 28 and "alt" not in next(b for b in bodies if b["name"] == "Pier 1")
     assert sum(1 for p in places if p["kind"] == "point" and p.get("icon") == "camera") == 32
-    toast = pg.locator(".toast", has_text="End to end is open").first
+    toast = pg.locator(".toast", has_text="The recording was checked").first
     toast.wait_for(timeout=150000)
     # IN6: the mission's coverage and clearance as signals, in a tab of their own, the coverage with its limit
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Mission'))", timeout=20000)

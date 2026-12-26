@@ -37,7 +37,7 @@ STRINGS = {
            "link": "Zoom and cursor together in every time plot of the tab - click to zoom each plot on its own",
            "unlink": "Each time plot zooms on its own - click to zoom them all together",
            "min": "Min", "max": "Max", "mean": "Mean", "rms": "RMS", "std": "Std", "samples": "Samples",
-           "signal": "Signal", "hint": "Drag to zoom · wheel to zoom · double-click to reset · click to place the cursor · 🔗 one zoom for every plot of the tab",
+           "signal": "Signal", "hint": "Drag to zoom · Ctrl+wheel to zoom · double-click to reset · click to place the cursor · 🔗 one zoom for every plot of the tab",
            "page": "Page", "plot": "Plot", "notOpen": "its signals are not open", "peak": "Peak",
            "limits": "Limits", "pass": "Pass", "fail": "Fail", "figure": "Figure",
            "envNote": "{n} runs · median, {p}–{q} % band, min–max", "envFar": "Far from the rest:",
@@ -51,7 +51,7 @@ STRINGS = {
            "link": "זום וסמן יחד בכל גרפי הזמן בלשונית - לחיצה לזום נפרד לכל גרף",
            "unlink": "כל גרף זמן בזום משלו - לחיצה לזום משותף לכולם",
            "min": "מינ׳", "max": "מקס׳", "mean": "ממוצע", "rms": "RMS", "std": "סטיית תקן", "samples": "דגימות",
-           "signal": "סיגנל", "hint": "גרירה לזום · גלגלת לזום · לחיצה כפולה לאיפוס · לחיצה למיקום הסמן · 🔗 זום אחד לכל גרפי הלשונית",
+           "signal": "סיגנל", "hint": "גרירה לזום · Ctrl+גלגלת לזום · לחיצה כפולה לאיפוס · לחיצה למיקום הסמן · 🔗 זום אחד לכל גרפי הלשונית",
            "page": "עמוד", "plot": "גרף", "notOpen": "הסיגנלים שלו אינם פתוחים", "peak": "שיא",
            "limits": "גבולות", "pass": "עבר", "fail": "נכשל", "figure": "איור",
            "envNote": "{n} ריצות · חציון, רצועת {p}–{q} %, מינ׳–מקס׳", "envFar": "רחוקות מהשאר:",
@@ -786,7 +786,8 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     viewer.js, the theme button, the replay bar when there is one. `hint` False: the page places the zoom hint
     itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
-    title = html.escape(req.get("title") or "Signal Viewer report")
+    from app.reportdoc import names_ltr
+    title = html.escape(names_ltr(req.get("title") or "Signal Viewer report"))
     data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
     b = None if clip else report_brand.brand(req)
@@ -897,7 +898,30 @@ def story_of(store, tab: Dict, replay: Dict, lang: str) -> List[Dict]:
     places = [p for p in (geo.get("places") or []) if isinstance(p, dict) and (p.get("kind") or "point") == "point"]
     sc = mp.get("scene") or {}
     pair = {"primary": sc.get("primary") or geo.get("primary"), "secondary": sc.get("secondary") or geo.get("secondary")}
-    return moments(objs, events, pair, places, "imperial" if geo.get("units") == "imperial" else "metric", lang)
+    out = moments(objs, events, pair, places, "imperial" if geo.get("units") == "imperial" else "metric", lang)
+    return _from_the_list(store, out, {str(o["name"]): str(o["lat"]).split("/", 1)[0] for o in want if o.get("name")}, lang)
+
+
+def _from_the_list(store, out: List[Dict], run_of: Dict[str, str], lang: str) -> List[Dict]:
+    """A solution's largest error is said with the numbers of the one list of what departed (app/departures.py): the line over the
+    map, the navigation's screen and the film do not give one event three sizes."""
+    from app.departures import short_of
+    from app.departures import departures
+    for m in out:
+        rid = run_of.get(str(m.get("object")))
+        if m["kind"] != "largest_error" or rid is None or rid not in store.runs:
+            continue
+        try:
+            it = next((i for i in departures(store, rid, lang)["items"] if i["stage"] == "navigation" and i.get("object") == m["object"]), None)
+        except Exception:                                # (the film is a bonus: it says what it measured itself)
+            return out
+        if it:
+            m.update(t=round(float(it["at"]), 3), title=STORY_FAR[lang if lang in STORY_FAR else "en"], text=short_of(it, lang) + ".")
+    out.sort(key=lambda m: m["t"])
+    return out
+
+
+STORY_FAR = {"en": "Where the navigation went farthest", "he": "כאן הניווט התרחק הכי הרבה"}
 
 
 STORY_WORDS = {"en": {"title": "The flight in {n} moments", "time": "Time", "what": "Moment", "said": "What happened"},

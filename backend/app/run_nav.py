@@ -16,7 +16,8 @@ W: Dict[str, Dict[str, Any]] = {
            "chosen": "Compared with {ref}, as chosen.",
            "none": "Nothing to compare the navigation with: its error was not checked.", "none_why": "The recording has no truth and no GNSS receiver.",
            "single": "Nothing to compare the position of {name} with: its error was not checked.",
-           "odd": "{name} left the other solutions, by up to {d} m, at {t}.", "odd_rest": "The others stayed within {r} m of each other.",
+           "odd": "{name} left the other solutions, up to {d} m from the middle of them, at {t}.", "odd_rest": "The others stayed within {r} m of each other throughout.", "odd_rest_then": "The others stayed within {r} m of each other meanwhile.",
+           "each": "There is no true path: the solutions were compared only with each other.", "each_why": "The recording has no truth and no GNSS receiver; the distances are over the ground.",
            "apart": "{list} were up to {d} m apart, at {t}.", "which": "Which of them is right cannot be told from this recording.",
            "within": "Its {n} solutions stayed within {d} m of each other.", "jump": "The position of {name} jumps by {d} m at {t}, more than its motion explains.",
            "lost1": "The GNSS was lost for {d} s; the error reached {g} m{back}.", "lost": "The GNSS was lost {n} times, {d} s in all; the error reached {g} m{back}.",
@@ -37,7 +38,8 @@ W: Dict[str, Dict[str, Any]] = {
            "chosen": "בהשוואה ל־{ref}, לפי הבחירה.",
            "none": "אין למה להשוות את הניווט: השגיאה שלו לא נבדקה.", "none_why": "אין בהקלטה אמת ואין מקלט GNSS.",
            "single": "אין למה להשוות את המיקום של {name}: השגיאה שלו לא נבדקה.",
-           "odd": "{name} התרחק משאר הפתרונות, עד {d} מ׳, ב{t}.", "odd_rest": "האחרים נשארו בטווח של {r} מ׳ זה מזה.",
+           "odd": "{name} התרחק משאר הפתרונות, עד {d} מ׳ מהאמצע שלהם, ב{t}.", "odd_rest": "האחרים נשארו בטווח של {r} מ׳ זה מזה לאורך כל ההקלטה.", "odd_rest_then": "באותו זמן האחרים נשארו בטווח של {r} מ׳ זה מזה.",
+           "each": "אין מסלול אמת; הושוו רק הפתרונות זה לזה.", "each_why": "אין בהקלטה אמת ואין מקלט GNSS; המרחקים אופקיים.",
            "apart": "{list} התרחקו עד {d} מ׳ זה מזה, ב{t}.", "which": "אי אפשר לדעת מההקלטה הזאת מי מהם צודק.",
            "within": "{n} הפתרונות שלו נשארו בטווח של {d} מ׳ זה מזה.", "jump": "המיקום של {name} קופץ ב־{d} מ׳ ב{t}, יותר ממה שהתנועה שלו מסבירה.",
            "lost1": "ה־GNSS אבד ל־{d} שניות; השגיאה הגיעה ל־{g} מ׳{back}.", "lost": "ה־GNSS אבד {n} פעמים, {d} שניות בסך הכול; השגיאה הגיעה ל־{g} מ׳{back}.",
@@ -54,7 +56,8 @@ def _iso(s: str) -> str:
 
 def _m(v: float) -> str:
     """A length as it is worth reading: 150, 26, 2.5"""
-    return "%.0f" % v if v >= 10 else ("%.1f" % v).rstrip("0").rstrip(".") if v >= 0.1 else "%.1g" % v
+    from app.departures import num                       # (one number, one rounding, everywhere)
+    return num(v)
 
 
 def _k(v: float) -> str:
@@ -93,7 +96,7 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         if g and g["stands"]:
             if g["odd"]:
                 head.append(w["odd"].format(name=_iso(g["odd"]), d=_m(g["max"]), t=_at(g["t"], lang)))
-                lead.append(w["odd_rest"].format(r=_m(g["rest"])))
+                lead.append(w["odd_rest" if g["all"] else "odd_rest_then"].format(r=_m(g["rest"])))
             else:
                 head.append(w["apart"].format(list=names([_iso(x) for x in g["names"]]), d=_m(g["max"]), t=_at(g["t"], lang)))
                 lead.append(w["which"])
@@ -103,8 +106,8 @@ def words(a: Dict[str, Any], lang: str = "en") -> Optional[Dict[str, Any]]:
         if j:
             lead.append(w["jump"].format(name=_iso(j["name"]), d=_m(j["m"]), t=_at(j["t"], lang)))
         short = head[0].rstrip(".") if head and leads(a) else ""
-        head.append(w["none"])
-        return {"short": short, "head": " ".join(head), "lead": " ".join(lead), "against": w["none_why"], "leads": leads(a), "checked": False}
+        head.append(w["each" if g else "none"])
+        return {"short": short, "head": " ".join(head), "lead": " ".join(lead), "against": w["each_why" if g else "none_why"], "leads": leads(a), "checked": False, "each": bool(g)}
     n = a["nav"][0]
     if a["kind"] == "truth" or n["stands"]:
         head.append(w["off" if a["kind"] == "truth" else "from"].format(name=_iso(n["name"]), d=_m(n["max"]), t=_at(n["t"], lang), ref=ref))

@@ -344,10 +344,30 @@ def published(name: str) -> bool:
     return k is not None and k.get("cls") == "navigation" and k.get("order") == 0
 
 
+def around(e: np.ndarray, k: int, level: float) -> Tuple[int, int]:
+    """The stretch an error was over `level` around its farthest sample k: (first, last) index. A sample or two back inside does
+    not end it (svcore/gaps.episodes)."""
+    over = e > level
+    slack = max(2, int(0.004 * len(e)))
+    ends = []
+    for way in (range(k, -1, -1), range(k, len(e))):
+        last = k
+        for i in way:
+            if over[i]:
+                last = i
+            elif abs(last - i) > slack:
+                break
+        ends.append(last)
+    return ends[0], ends[1]
+
+
 def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
-    """Two solutions of one vehicle or more against each other: {n, names, max, t, odd, rest} - the farthest any two were
-    apart; `odd`: with three or more, the one that left while the others stayed together (`rest` m) - None when it cannot be
-    told. The published copy of a solution is not counted as one more."""
+    """Two solutions of one vehicle or more against each other, over the ground: {n, names, max, t, usual, level, span, stands, odd,
+    rest, all, pair}. `odd`: with three or more, the one that left while the others stayed together - None when it cannot be
+    told. One distance everywhere: with an odd one, `max` is ITS distance from the middle of the others (what the screen draws);
+    else the distance of the two that were farthest apart (`pair`). `span`: while it was over `level`. `rest`: how far the
+    others went from each other - in the whole recording (`all`), or in `span` where they parted at another time. The published
+    copy of a solution is not counted as one more."""
     own = [(o, tr) for o, tr in navs if not published(o["name"])]
     if len(own) < 2:
         own = list(navs)
@@ -356,8 +376,11 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
     t0, t1 = max(tr[0][0] for _o, tr in own), min(tr[0][-1] for _o, tr in own)
     if not t1 > t0:
         return None
-    t = np.linspace(t0, t1, 2000)
-    on = [[t, np.interp(t, tr[0], tr[1]), np.interp(t, tr[0], tr[2])] for _o, tr in own]
+    t = max((tr[0] for _o, tr in own), key=len)          # the samples themselves: the largest distance is the one the screen draws
+    t = t[(t >= t0) & (t <= t1)]
+    if not 500 <= len(t) <= 50000:
+        t = np.linspace(t0, t1, 2000 if len(t) < 500 else 50000)
+    on: List[Track] = [[t, np.interp(t, tr[0], tr[1]), np.interp(t, tr[0], tr[2])] for _o, tr in own]
     n = len(own)
     D = np.zeros((n, n, len(t)))
     for i in range(n):
@@ -366,15 +389,23 @@ def together(navs: Sequence[Tuple[Dict, Track]]) -> Optional[Dict[str, Any]]:
     far = D.max(axis=(0, 1))
     k = int(np.argmax(far))
     names = [o["name"] for o, _t in own]
-    usual = _quiet(t, far)
-    over = np.flatnonzero(far <= max(STANDS * max(usual, 1 / STANDS), 0.2 * float(far[k])))          # how long they were apart around it
-    i0, i1 = np.searchsorted(over, k) - 1, np.searchsorted(over, k)
-    span = (float(t[over[i0] + 1] if i0 >= 0 else t[0]), float(t[over[i1] - 1] if i1 < len(over) else t[-1]))
-    out: Dict[str, Any] = {"span": span, "n": n, "names": names, "max": float(far[k]), "t": float(t[k]), "usual": usual, "stands": bool(far[k] > STANDS * max(usual, 1 / STANDS)),
-                           "odd": None, "rest": None}
+    parted = bool(far[k] > STANDS * max(_quiet(t, far), 1 / STANDS))
+    e, odd = far, None
     if n >= 3 and far[k] > 0:
         left = [float(max(D[i, j, k] for i in range(n) for j in range(n) if i != q and j != q)) for q in range(n)]
         q = int(np.argmin(left))
         if left[q] * 3 <= far[k]:
-            out.update(odd=names[q], rest=left[q])
+            odd = q
+            e = apart([t, np.mean([x[1] for i, x in enumerate(on) if i != q], axis=0), np.mean([x[2] for i, x in enumerate(on) if i != q], axis=0)], on[q])[1]
+            k = int(np.argmax(e))
+    usual = _quiet(t, e)
+    level = STANDS * max(usual, 1 / STANDS)
+    a, b = around(e, k, min(level, 0.5 * float(e[k])))
+    out: Dict[str, Any] = {"span": (float(t[a]), float(t[b])), "n": n, "names": names, "max": float(e[k]), "t": float(t[k]), "usual": usual,
+                           "level": min(level, 0.5 * float(e[k])), "stands": parted and bool(e[k] > level), "odd": None, "rest": None, "all": True,
+                           "pair": [names[i] for i in np.unravel_index(int(np.argmax(D[:, :, k])), (n, n))]}
+    if odd is not None:
+        others = D[np.ix_([i for i in range(n) if i != odd], [i for i in range(n) if i != odd])].max(axis=(0, 1))
+        whole = float(others.max())
+        out.update(odd=names[odd], all=bool(whole * 3 <= e[k]), rest=whole if whole * 3 <= e[k] else float(others[a:b + 1].max()))
     return out

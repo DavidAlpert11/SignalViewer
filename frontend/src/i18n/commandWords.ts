@@ -31,7 +31,7 @@ export const en = {
   "cmd_file-samework": "Copy the work to another file…",
   "cmd_file-clear": "Clear this file",
   "cmd_file-replace": "Replace the file with another…",
-  "cmd_file-remove": "Remove the file",
+  "cmd_file-remove": "Close the file",
   cmd_confluence: "Confluence…",
   "cmd_sel-sub": "A − B (difference)",
   "cmd_sel-sub-ba": "B − A (difference)",

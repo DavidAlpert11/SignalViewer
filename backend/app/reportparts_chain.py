@@ -17,7 +17,7 @@ from svcore import reportparts as rp
 from svcore import site as st_
 from app import run_nav
 from app.sites import has_site, site_of
-from app.reportparts_base import Part, PartError, _name, secs, sig_line, table
+from app.reportparts_base import over_text, Part, PartError, _name, secs, sig_line, table
 
 log = logging.getLogger("signalviewer")
 
@@ -45,6 +45,9 @@ ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs th
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
               "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות", "modes": "מודים", "control modes": "מודי בקרה", "throttle ↔ pitch": "מצערת ↔ עלרוד",
               "round trip": "הלוך-חזור", "against the model": "מול המודל", "signs": "סימנים", "under saturation": "ברוויה", "units": "יחידות"}
+# where a loop was not in control and no mode's name says it: what was seen there
+NO_MODE = {"en": {"frozen": "a stretch in which its command froze", "spdweight": "a stretch its speed weight hands over"},
+           "he": {"frozen": "קטע שבו הפקודה שלו קפאה", "spdweight": "קטע שמשקל המהירות מעביר לחוג אחר"}}
 AXIS_HE = {"roll": "גלגול", "pitch": "עלרוד", "yaw": "סבסוב", "thrust": "דחף", "heading": "כיוון"}
 
 # GN4: the control modes in words (svcore/chain_ctrl.control_mode builds them from these parts)
@@ -182,7 +185,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "navAttErr": "its attitude is off the truth's by {v}° RMS in {axis} (more than {lim}°)",
         "navReset": "jumps in position its motion does not explain: {n}×, first at {t} s, up to {v} m (more than {lim} m) - a reset or a glitch taken in",
         "navSpread": "the {n} solutions spread up to {max} m apart at {t} s (RMS {rms} m; more than {lim} m)",
-        "navSpreadOk": "the {n} solutions stay within {max} m of each other",
+        "navSpreadOk": "the {n} solutions stay within {max} m of each other, over the ground",
         "navActive": "flown on (nearest to {main}): {segs}",
         "innovOver": "{n} test ratio(s) over the gate - {name} over 1 for {share} of the time (more than {lim} %), up to {max} at {t} s",
         "innovOk": "{n} innovations / test ratios recorded, none over the gate (largest ratio {max})",
@@ -213,11 +216,14 @@ WHY: Dict[str, Dict[str, str]] = {
         "insAloneFar": "more than any accelerometer's bias ({lim} m/s²): the attitude it is turned by (this solution's) or its axes are off - their units, their order or their signs",
         "insAloneHeld": "the IMU integrated alone (no GPS) stays within {lim} m of this solution for the whole {span} s ({final} m at the end; as an accelerometer bias of {bias} m/s²)",
         "navNoTruth": "nothing to compare it with: its error was not checked",
+        "navEach": "there is no true path: the solutions were compared only with each other",
         "navFrom": "up to {max} m from {ref}, at {t} s - usual between them: {n} m (not the truth itself)",
         "navTruth": "{rms} m RMS from the truth, up to {max} m",
         "navNear": "stayed with {ref}, within what is usual between them ({n} m)",
-        "navLeft": "left the other solutions, by up to {max} m at {t} s (they stayed within {r} m of each other)",
-        "navOdd": "{name} is the one that left; the others stayed within {r} m of each other",
+        "navLeft": "left the other solutions, up to {max} m from the middle of them at {t} s (they stayed within {r} m of each other throughout)",
+        "navLeftThen": "left the other solutions, up to {max} m from the middle of them at {t} s (meanwhile they stayed within {r} m of each other)",
+        "navOdd": "{name} left the others, up to {max} m from the middle of them at {t} s; the others stayed within {r} m of each other throughout",
+        "navOddThen": "{name} left the others, up to {max} m from the middle of them at {t} s; meanwhile the others stayed within {r} m of each other",
         "nav_ok": "{rms} m RMS from the truth; consistent with itself and its IMU",
         "navStdOver": "its own uncertainty is too small: the error is beyond 3 sigma {out}% of the time (median {ratio} sigma)",
         "navStdUnder": "its own uncertainty is much larger than its error (median {ratio} sigma) - it gives up accuracy it has",
@@ -255,7 +261,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "overshoot": "חורג מעבר למדרגות עד {v} % (ב-{t} ש')",
         "saturated": "ב{edge} שלו ({v}) {share} מהזמן",
         "ratelimit": "נע לכל היותר {rate}/ש' - מעוכב בגללו {share} מהזמן",
-        "inactive": "לא בשליטה ב-{modes} (לא נספר)",
+        "inactive": "לא בשליטה (לא נספר): {modes}",
         "follows": "עוקב אחרי הפקודה: RMS {rms} {u}, השהיה {delay} ש'",
         "spdweight": "{modes}",
         "wpMissed": "נקודת ציון {k} נחלפה במרחק {d} מ' ב-{t} ש' (יותר מ-{lim} מ')",
@@ -359,7 +365,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "navAttErr": "הזוויות שלו רחוקות מזוויות האמת {v}° RMS ב{axis} (יותר מ-{lim}°)",
         "navReset": "קפיצות במיקום שהתנועה לא מסבירה: {n} פעמים, הראשונה ב-{t} ש', עד {v} מ' (יותר מ-{lim} מ') - איפוס או תקלה שנקלטה",
         "navSpread": "{n} הפתרונות מתפזרים עד {max} מ' זה מזה ב-{t} ש' (RMS {rms} מ'; יותר מ-{lim} מ')",
-        "navSpreadOk": "{n} הפתרונות נשארים בתוך {max} מ' זה מזה",
+        "navSpreadOk": "{n} הפתרונות נשארים בתוך {max} מ' זה מזה, במרחק אופקי",
         "navActive": "הכלי טס לפי (הקרוב ל-{main}): {segs}",
         "innovOver": "{n} יחסי בדיקה מעל השער - {name} מעל 1 ב-{share} מהזמן (יותר מ-{lim} %), עד {max} ב-{t} ש'",
         "innovOk": "{n} חידושים / יחסי בדיקה הוקלטו, אף אחד לא מעל השער (היחס הגדול {max})",
@@ -389,11 +395,14 @@ WHY: Dict[str, Dict[str, str]] = {
         "insAloneFar": "יותר מהטיה של כל מד תאוצה ({lim} מ'/ש'²): הזווית שלפיה הוא מסובב (של הפתרון הזה) או הצירים שלו שגויים - היחידות, הסדר או הסימנים",
         "insAloneHeld": "ה-IMU מוכלל לבדו (בלי GPS) נשאר בתוך {lim} מ' מהפתרון הזה לאורך כל {span} ש' ({final} מ' בסוף; כמו הטיה של {bias} מ'/ש'² במד התאוצה)",
         "navNoTruth": "אין למה להשוות אותו: השגיאה שלו לא נבדקה",
+        "navEach": "אין מסלול אמת; הושוו רק הפתרונות זה לזה",
         "navFrom": "התרחק עד {max} מ' מ-{ref}, ב-{t} ש' - רגיל ביניהם: {n} מ' (לא האמת עצמה)",
         "navTruth": "{rms} מ' RMS מהאמת, עד {max} מ'",
         "navNear": "נשאר עם {ref}, בתוך מה שרגיל ביניהם ({n} מ')",
-        "navLeft": "התרחק משאר הפתרונות, עד {max} מ' ב-{t} ש' (הם נשארו בטווח של {r} מ' זה מזה)",
-        "navOdd": "{name} הוא זה שהתרחק; האחרים נשארו בטווח של {r} מ' זה מזה",
+        "navLeft": "התרחק משאר הפתרונות, עד {max} מ' מהאמצע שלהם ב-{t} ש' (הם נשארו בטווח של {r} מ' זה מזה לאורך כל ההקלטה)",
+        "navLeftThen": "התרחק משאר הפתרונות, עד {max} מ' מהאמצע שלהם ב-{t} ש' (באותו זמן הם נשארו בטווח של {r} מ' זה מזה)",
+        "navOdd": "{name} התרחק מהאחרים, עד {max} מ' מהאמצע שלהם ב-{t} ש'; האחרים נשארו בטווח של {r} מ' זה מזה לאורך כל ההקלטה",
+        "navOddThen": "{name} התרחק מהאחרים, עד {max} מ' מהאמצע שלהם ב-{t} ש'; באותו זמן האחרים נשארו בטווח של {r} מ' זה מזה",
         "nav_ok": "{rms} מ' RMS מהאמת; עקבי עם עצמו ועם ה-IMU שלו",
         "navStdOver": "אי-הוודאות שהוא מדווח קטנה מדי: השגיאה מעבר ל-3 סיגמא {out}% מהזמן (חציון {ratio} סיגמא)",
         "navStdUnder": "אי-הוודאות שהוא מדווח גדולה בהרבה מהשגיאה (חציון {ratio} סיגמא) - הוא מוותר על דיוק שיש לו",
@@ -443,6 +452,12 @@ def _v(x: Any) -> str:
     return str(x)
 
 
+def axis_word(a: Any, lang: str) -> str:
+    """An axis in words: roll, heading, "path y" (across the path); a letter stays."""
+    a = str(a)
+    return AXIS_HE.get(a, a.replace("path ", "מסלול ")) if lang == "he" else a
+
+
 def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
     """one reason in words"""
     W = WHY.get(lang, WHY["en"])
@@ -461,9 +476,9 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = ", ".join(EVENT.get(lang, EVENT["en"]).get(z, z) for z in x)
         elif k == "modes" and code == "spdweight":
             vals[k] = "; ".join(f"{m['mode'] or '—'} {_v(m['weight'])} ({HOLDS.get(lang, HOLDS['en'])[m['holds']]})" for m in x)
-        elif k in ("axes", "axis", "into") and code.startswith("mix") and lang == "he":    # GN5: the mixer's axes in words
+        elif k in ("axes", "axis", "into") and lang == "he" and x is not None:    # GN5: the axes in words
             z = x if isinstance(x, list) else [x]
-            vals[k] = ", ".join(AXIS_HE.get(str(a), str(a)) for a in z)
+            vals[k] = ", ".join(axis_word(a, lang) for a in z)
         elif k == "path" and code == "sweepOk":           # GN7: where the sweep went in
             vals[k] = {"en": {"command": "closed loop, through its command", "mixer": "into the mixer", "open": "into the mixer, the loop above it open",
                               "closedAround": "into the mixer, the loop above it closed around it"},
@@ -477,7 +492,7 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         elif k == "form":
             vals[k] = {"en": {"matrix": "its matrix", "geometry": "from its geometry"}, "he": {"matrix": "המטריצה שלו", "geometry": "מהגאומטריה שלו"}}.get(lang, {}).get(str(x), str(x))
         elif (k == "modes" and code != "ctrlModes") or k == "axes":
-            vals[k] = ", ".join(str(z) for z in x)
+            vals[k] = ", ".join(NO_MODE.get(lang, NO_MODE["en"]).get(str(z), str(z)) for z in x)
         elif k == "names":
             more = int(v.get("more") or 0)
             vals[k] = ", ".join(str(z) for z in x) + ((" (+%d)" % more) if more else "")
@@ -499,8 +514,6 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         elif k == "check" and code == "navcheck":           # which two of its own quantities do not agree - not the check's code
             vals[k] = {"en": {"posvel": "its velocity does not agree with how its position moves", "velimu": "its velocity does not agree with the IMU's accelerations", "gyroatt": "its attitude does not agree with the gyros"},
                        "he": {"posvel": "המהירות שלו לא מתיישבת עם תנועת המיקום שלו", "velimu": "המהירות שלו לא מתיישבת עם התאוצות של ה־IMU", "gyroatt": "הזווית שלו לא מתיישבת עם הג'ירו"}}.get(lang, {}).get(str(x), str(x))
-        elif k == "axis" and lang == "he":
-            vals[k] = {"roll": "גלגול", "pitch": "עלרוד", "heading": "כיוון"}.get(str(x), str(x))
         elif k == "dr":                                  # GN1: a circle's radius against the planned one, when there is one
             vals[k] = "" if x is None else (", %s m from the planned" if lang == "en" else ", %s מ' מהמתוכנן") % _v(x)
         elif k in ("pct", "real") and isinstance(x, (int, float)):
@@ -539,6 +552,8 @@ def element_name(name: str, lang: str) -> str:
         return "סריקה " + name[6:]
     if lang == "he" and name.endswith(" · IMU alone"):       # INS1: "<solution> · IMU alone"
         return name[:-len(" · IMU alone")] + " · IMU לבדו"
+    if lang == "he" and name.endswith(" (achieved)"):
+        return name[:-len(" (achieved)")] + " (בפועל)"
     return ELEMENT_HE.get(name, name) if lang == "he" else name
 
 
@@ -638,12 +653,8 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     states = list(dict.fromkeys([i for i in ids if store.labels(i)] + list(sts)))
     p = ch.plan(ids, objs, states)
     p["unplaced"] = [c["name"] for c in d["bare"]]        # INS-L3: x / y / z with nothing that says where they start
-    modes = None
-    if sts:
-        t, y = read(sts[0])
-        lab = store.labels(sts[0]) or {}
-        ok = np.isfinite(y)
-        modes = (t[ok], [lab.get(int(v), str(int(v)) if float(v).is_integer() else str(v)) for v in y[ok]])
+    from app.loops import run_modes
+    modes = run_modes(store, rid)
     mf = model_path or ch.find_model_file(lr.run.beside or (lr.run.file_path if not lr.run.file_path.startswith("python:") else None))
     model = None
     model_err = None
@@ -766,10 +777,12 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
 
 # ------------------------------------------------------------------------------------------------ the report part
 
-_RECORD_HE = (("a parameters file beside the recording:", "קובץ פרמטרים ליד ההקלטה:"), ("and the truth:", "והאמת:"),
+_RECORD_HE = (("a site file beside the recording: <name>.site.json or site.json (structures, points to inspect, sensor, limits); the camera:",
+               "קובץ אתר ליד ההקלטה: <name>.site.json או site.json (מבנים, נקודות לבדיקה, חיישן, גבולות); המצלמה:"),
+              ("a parameters file beside the recording:", "קובץ פרמטרים ליד ההקלטה:"), ("and the truth:", "והאמת:"),
               ("and the outputs", "והיציאות"),
               ("- the truth: a flight log has none; record a simulation (e.g. ArduPilot SITL logs it as SIM / SIM2)",
-               "- האמת: ביומן טיסה אין אותה; הקלט סימולציה (למשל ArduPilot SITL רושם אותה כ-SIM / SIM2)"))
+               "- האמת: בלוג טיסה אין אותה; הקליטו סימולציה (למשל ArduPilot SITL רושם אותה כ-SIM / SIM2)"))
 
 
 def record_words(text: str, lang: str) -> str:
@@ -936,7 +949,7 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
             for line in words:
                 p.say("*%s*" % line)
         if not want or want == "table":
-            _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")))
+            _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")), rid=rid)
         for row in r["table"]:                           # what to look at: the stages this part writes
             if want and want != "table" and row["stage"] != want:
                 continue
@@ -1085,7 +1098,7 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         n = e.get("numbers") or {}
         kind = r["kindWords"].get(e.get("kind") or "", e.get("kind") or "")
         rows.append([e["label"], kind, sw[e["status"]], _v(n.get("rms")), _v(n.get("delay")),
-                     ("%.0f %%" % n["overshoot"]) if isinstance(n.get("overshoot"), (int, float)) else "—", e["text"]])
+                     over_text(n, p.lang), e["text"]])
     if rows:
         p.say(table(W["loop_head"], rows))
     pids = [e for e in els if e.get("kind") == "pid"]
@@ -1103,7 +1116,7 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
             p.say(table(W["ctrl_head"], [[x["mode"] or "—", secs(x["t0"]), secs(x["t1"]), ctrl_words(x["control"], p.lang)] for x in e["numbers"]["segments"]]))
         elif e.get("kind") == "accel" and (e.get("numbers") or {}).get("segments"):
             n = e["numbers"]
-            p.say(W["acc_lead"].format(name=e["element"].replace(" (achieved)", ""), src=W["wp_src"].get(n.get("source") or "", n.get("source") or ""), axis=n.get("axis")))
+            p.say(W["acc_lead"].format(name=e["element"].replace(" (achieved)", ""), src=W["wp_src"].get(n.get("source") or "", n.get("source") or ""), axis=axis_word(n.get("axis"), p.lang)))
             p.say(table(W["acc_head"], [[x["mode"] or "—", secs(x["t0"]), secs(x["t1"]), _v(x["rms"]), _v(x["mean"]), _v(x["delay"]), _v(x["max"]), _v(x["span"])]
                                         for x in n["segments"]]))
     if o.get("table"):
@@ -1187,7 +1200,25 @@ def _waypoints(p: Part, n: Dict, W: Dict, sw: Dict):
         p.say(W["wp_edits"].format(items=", ".join(W["wp_edit"].format(k=x["seq"], t=secs(x["t"])) for x in n["edits"][:30])))
 
 
-def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = False):
+def _by_the_list(p: Part, rid: str, items: List[Dict], L: str) -> Tuple[List[Dict], int]:
+    """(the table's elements as the ONE list of departures has them, how many departures it has): an element it names is off, with the list's
+    own size and times - its own check measures the same event by another rule, and one event had three sizes. What another element
+    says of the same moment (three solutions apart, one of them named) is left out."""
+    from app.departures import text_of
+    from app.reportparts_verdicts import doc_departures
+    dep = [x for q in doc_departures(p, rid)["items"] for x in [q, *q["with"]]]
+    bare = lambda s: re.sub(r"[\u2066-\u2069]", "", str(s or ""))                                  # noqa: E731
+    out = []
+    for x in items:
+        ids = {i.split("/", 1)[-1] for i in x.get("ids") or []}
+        q = next((q for q in dep if set(q["signals"][-1:]) & ids or bare(x["label"]) and bare(x["label"]) in (bare(q.get("object")), *map(bare, q["signals"]))), None)
+        if q is None and x["status"] in ("error", "limit", "doubt") and any(d["stage"] == x["stage"] and d["stage"] == "navigation" and not d["signals"] for d in dep):
+            continue                                     # the solutions apart: the one that left is a row already
+        out.append({**x, "status": "error", "text": text_of({**q, "with": []}, L, bold=False).rstrip(".")} if q and x["status"] != "none" else x)
+    return out, len(dep)
+
+
+def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = False, rid: str = ""):
     """`recorded` (the automatic report): only what this recording lets the app judge - a copter is not asked for a
     6-DOF, a model or a mixer (spec ★ A4); what is left out is named in one line. An IMU said sound only by a
     navigation check that did not run is partly checked, never sound."""
@@ -1202,6 +1233,7 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
         if x["status"] == "ok" and not nav and any(k == "imu_ok" for k, _ in x.get("why") or []):
             x = {**x, "status": "partial", "text": W["imu_partial"].format(text=x["text"])}
         items.append(x)
+    items, listed = _by_the_list(p, rid, items, L) if recorded and rid else (items, 0)
     # RP-1: at a glance (`recorded`) the table is what is off, limited or only partly checked; the sound elements are
     # named in one line under it (their reasons are the stages' own sections, in the End to end report)
     shown = [x for x in items if not (recorded and x["status"] in ("none", "ok"))]
@@ -1219,6 +1251,8 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
                               for x in items if recorded and x["status"] == "none" and x["stage"] in there))
     if left:
         p.say(W["unasked"].format(list=", ".join(left)))
+    if listed:                                           # what is off is counted once, by the list the report opens with
+        return
     bad = [x for x in r["table"] if x["status"] == "error"]
     lim = [x for x in r["table"] if x["status"] == "limit"]
     dbt = [x for x in r["table"] if x["status"] == "doubt"]

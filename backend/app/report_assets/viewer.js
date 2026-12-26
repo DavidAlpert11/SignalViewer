@@ -351,10 +351,12 @@
       var onY = !inside && e.clientX < rc.left && e.clientY >= rc.top && e.clientY <= rc.bottom;
       var onX = !inside && e.clientY > rc.bottom && e.clientX >= rc.left && e.clientX <= rc.right;
       if (!inside && !onY && !onX) return;
+      // a report is a page to read: the wheel over a plot goes on down the page, with Ctrl (or Shift, Alt) it zooms; a replay is one screen
+      if (!RP && inside && !(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) return;
       e.preventDefault();
       var both = spec.mode === "xy";
-      var doY = onY || (inside && (e.shiftKey || e.ctrlKey || (both && !e.altKey)));
-      var doX = onX || (inside && (e.altKey || e.ctrlKey || (!e.shiftKey && !doY) || (both && !e.shiftKey)));
+      var doY = onY || (inside && (e.shiftKey || (RP && e.ctrlKey) || (both && !e.altKey)));
+      var doX = onX || (inside && (e.altKey || (RP && e.ctrlKey) || (!e.shiftKey && !doY) || (both && !e.shiftKey)));
       var cx = Math.min(Math.max(e.clientX - rc.left, 0), rc.width), cy = Math.min(Math.max(e.clientY - rc.top, 0), rc.height);
       var sx = u.scales.x, sy = u.scales.y, xv = u.posToVal(cx, "x"), yv = u.posToVal(cy, "y");
       var nx = doX ? [xv - (xv - sx.min) * f, xv + (sx.max - xv) * f] : [sx.min, sx.max];

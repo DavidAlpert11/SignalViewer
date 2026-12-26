@@ -117,7 +117,7 @@ def test_an_engine_that_died_and_a_recording_cut_off(tmp_path, way):
 def test_a_receiver_whose_clock_is_late_and_one_that_was_lost(tmp_path, way):
     s = way["ok"]
     items, _c, _f = _look(_write(tmp_path, make.full_fw(s, make.nav(s, 11), make.gnss(s, 12, clock=1.2), make.dots)))
-    assert re.match(r"gnss is 1\.3\d? s late, it stands \d+(\.\d)? m behind", items[0]) and len(items) == 1
+    assert re.match(r"gnss is 1\.3\d? s late, so it shows the place \d+(\.\d)? m back", items[0]) and len(items) == 1
     items, _c, _f = _look(_write(tmp_path, make.full_fw(s, make.nav(s, 11), make.gnss(s, 12, out=(60, 85)), make.dots), "b.csv"))
     assert len(items) == 1 and items[0].startswith("gnss has no samples, for 25 s (59.9")
 
@@ -167,4 +167,4 @@ def test_the_same_content_says_the_same_in_every_kind_of_file(tmp_path, way, mon
     for f in ("k_csv.csv", "k_parquet.parquet", "k_mat5.mat", "k_mat73.mat", "k_hdf5.h5", "k_mcap.mcap", "k_ulog.ulg", "k_dataflash.bin", "k_can.log"):
         items, chain, _f = _look(tmp_path / "kinds" / f)
         assert chain and "sixdof" in chain["stages"] and "navigation" in chain["stages"], f
-        assert len(items) == 1 and re.search(r"^(gnss|GNS) has no samples.*meanwhile the error of (nav|NAV) reached 40 m and came back", items[0]), (f, items)      # one loss, and what came with it
+        assert len(items) == 1 and re.search(r"^(gnss|GNS) has no samples.*meanwhile the error of (nav|NAV) reached 39\.9 m and came back", items[0]), (f, items)      # one loss, and what came with it

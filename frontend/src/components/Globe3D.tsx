@@ -46,7 +46,7 @@ import { poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
 import { camHintSeen } from "../hints";
 import { gridProvider, stepOf } from "./mapGrid";
 import { depthOf, reliefLines, sideOf, sideRange } from "../relief";
-import { bodyTint, cesiumLoaded, fitRange, FLY_MS, HALO, heightAt, isCoarse, loadCesium, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, stepWords, TERRAIN_SIZE, trackMaterial, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
+import { bodyTint, cesiumLoaded, fitRange, FLY_MS, HALO, heightAt, isCoarse, loadCesium, LOWEST_GROUND, markHeight, ratesAt, reducedMotion, releaseWidget, SIT_M, MODEL_PX, MODEL_PX_NEAR, softwareWebGL, spanOf, stepWords, terrainAt, TERRAIN_SIZE, trackMaterial, turnParts, TRACK_POINTS, wholeTint, type C, type ObjState, type Readout, type Track3 } from "./globe3dParts";
 
 /* The 3D view: the earth with the app's own terrain (bundled elevation) and map tiles (offline or
    online, as the map plot), the plot's objects as 3D models at the timeline's time - position,
@@ -920,7 +920,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     G.labels = w.scene.primitives.add(new cz.LabelCollection());
     G.poles = w.scene.primitives.add(new cz.PolylineCollection());
     const font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
-    const ground = (lat: number, lon: number) => w.scene.globe.getHeight(cz.Cartographic.fromDegrees(lon, lat)) ?? 0;
+    const ground = (lat: number, lon: number) => terrainAt(cz, w, lat, lon) ?? 0;
     const bodies: string[] = [];
     const models: string[] = [];
     for (const p of placesRef.current) {
@@ -1029,7 +1029,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const w = widgetRef.current;
     if (!cz || !w || !mark) return;
     const own = w.scene.primitives.add(new cz.BillboardCollection()) as import("cesium").BillboardCollection;
-    const low = w.scene.globe.getHeight(cz.Cartographic.fromDegrees(mark.lon, mark.lat)) ?? 0, h = markAlt ?? low;
+    const low = terrainAt(cz, w, mark.lat, mark.lon) ?? 0, h = markAlt ?? low;
     // (a line down to the ground: over which point it is)
     const pole = w.scene.primitives.add(new cz.PolylineCollection()) as import("cesium").PolylineCollection;
     pole.add({ positions: cz.Cartesian3.fromDegreesArrayHeights([mark.lon, mark.lat, low, mark.lon, mark.lat, h]), width: 1.5, show: h - low > 1, material: cz.Material.fromType("Color", { color: cz.Color.fromCssColorString(mark.color) }) });
@@ -1056,7 +1056,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // a saved view: the camera where it was, looking where it looked
       w.camera.flyTo({ destination: cz.Cartesian3.fromDegrees(to.lon, to.lat, to.alt ?? 1000), orientation: { heading: rad(to.heading), pitch: rad(to.pitch ?? -35), roll: 0 }, duration });
     } else {
-      const h = to.alt ?? w.scene.globe.getHeight(cz.Cartographic.fromDegrees(to.lon, to.lat)) ?? 0;
+      const h = to.alt ?? terrainAt(cz, w, to.lat, to.lon) ?? 0;
       const s = sceneRef.current, around = s.size > 0 && s.near(to) ? Math.min(1500, Math.max(20, 1.2 * s.size)) : 1500;      // INS-L: a small site's place from near by
       w.camera.flyToBoundingSphere(new cz.BoundingSphere(cz.Cartesian3.fromDegrees(to.lon, to.lat, h), 1), { duration,
         offset: new cz.HeadingPitchRange(to.heading !== undefined ? rad(to.heading) : w.camera.heading, rad(to.pitch ?? -35), to.range ?? around) });
@@ -1478,7 +1478,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     };
     for (const id of primary ? lined : []) {
       const q = states.get(id);
-      if (q) link(primary!, q, q.color, fmtDistance(cz.Cartesian3.distance(primary!.pos, q.pos), st.lang));
+      if (q) link(primary!, q, q.color, visualOrder(fmtDistance(cz.Cartesian3.distance(primary!.pos, q.pos), st.lang)));
     }
     // N10: from the object it is aimed from (else the primary) to each point aimed at, with the distance over the ground
     for (const o of plot.relLines === "off" || clean ? [] : objects) {
@@ -1629,6 +1629,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     const w = widgetRef.current, host = hostRef.current;
     if (!w || !host || !cz) return;
     let raf = 0, last: { x: number; y: number } | null = null;
+    // where a pixel is on the ground: on the terrain drawn; while the whole world's one tile stands in for it (its flat faces
+    // cut kilometres under the sea level), or none is drawn, on the ellipsoid
+    const under = (xy: import("cesium").Cartesian2) => {
+      const ray = w.camera.getPickRay(xy), p = ray ? w.scene.globe.pick(ray, w.scene) : undefined, c = p && cz.Cartographic.fromCartesian(p);
+      if (c && c.height > LOWEST_GROUND) return c;
+      const e = w.camera.pickEllipsoid(xy);
+      return e ? cz.Cartographic.fromCartesian(e) : null;
+    };
     const pick = () => {
       raf = 0;
       if (!last || w.isDestroyed()) return;
@@ -1640,11 +1648,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       const at = last;
       setEventTip((was) => (ev === null ? null : was?.text === ev ? was : { text: ev, x: at.x, y: at.y }));
       ringRef.current(ev === null ? near : null, last.x, last.y);
-      const ray = w.camera.getPickRay(new cz.Cartesian2(last.x, last.y));
-      // the terrain under the mouse; where its tiles are not drawn yet, the ellipsoid
-      const p = (ray ? w.scene.globe.pick(ray, w.scene) : undefined) ?? w.camera.pickEllipsoid(new cz.Cartesian2(last.x, last.y));
-      if (!p) { setMouseAt(null); return; }
-      const c = cz.Cartographic.fromCartesian(p);
+      const c = under(new cz.Cartesian2(last.x, last.y));
+      if (!c) { setMouseAt(null); return; }
       const lat = cz.Math.toDegrees(c.latitude), lon = cz.Math.toDegrees(c.longitude);
       const h = w.camera.positionCartographic?.height ?? 1000;
       const prec = Math.max(1, Math.min(8, Math.ceil(-Math.log10(Math.max(h, 1) / 1000 / 111_000))));
@@ -1668,10 +1673,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // P7: a right-click on the ground: its position rides on the event to the plot's menu (Add a place here…)
     const ctx = (e: MouseEvent) => {
       const b = host.getBoundingClientRect(), xy = new cz.Cartesian2(e.clientX - b.left, e.clientY - b.top);
-      const ray = w.camera.getPickRay(xy);
-      const p = (ray ? w.scene.globe.pick(ray, w.scene) : undefined) ?? w.camera.pickEllipsoid(xy);
-      if (!p) return;
-      const c = cz.Cartographic.fromCartesian(p);
+      const c = under(xy);
+      if (!c) return;
       (e as MouseEvent & { svGeo?: unknown }).svGeo = { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude) };
     };
     host.addEventListener("contextmenu", ctx);
@@ -1879,8 +1882,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         <div className="g3-measure" dir={lang === "he" ? "rtl" : "ltr"} role="status">
           {!measured ? t(measurePts.length ? "g3MeasureSecond" : "g3MeasureFirst") : <>
             {t("g3MeasureGround")} <bdi dir="ltr">{fmtDistance(measured.ground, lang)}</bdi> · {t("g3Slant")} <bdi dir="ltr">{fmtDistance(measured.straight, lang)}</bdi>
-            {" "}· Δh {measureCoarse !== null && "≈ "}<bdi dir="ltr">{measured.dh >= 0 ? "+" : ""}{fmtDistance(measured.dh, lang)}</bdi>
-            {measureCoarse !== null && <> ({t("terrainCoarse", { d: stepWords(measureCoarse) })})</>}</>}
+            {" "}· Δh {measureCoarse !== null && "≈ "}<bdi dir="ltr">{fmtDistance(measured.dh, lang, true)}</bdi>
+            {measureCoarse !== null && <> ({t("terrainCoarse", { d: stepWords(measureCoarse, lang) })})</>}</>}
         </div>
       )}
       {detached && ownExt && (
@@ -1933,7 +1936,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             <span><bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi></span>
             <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.alt, "height", lang)}</bdi>
               {readout.primary.agl !== null && <> · {readout.primary.coarse === null ? <span className="mi-k">{t("globeAgl")}</span> : "≈"} <bdi dir="ltr" className="num">{fmtHud(readout.primary.agl, "height", lang)}</bdi>
-                {readout.primary.coarse !== null && <> <span className="mi-k">{t("terrainOver", { d: stepWords(readout.primary.coarse) })}</span></>}</>}</span>
+                {readout.primary.coarse !== null && <> <span className="mi-k">{t("terrainOver", { d: stepWords(readout.primary.coarse, lang) })}</span></>}</>}</span>
             {/* with no angles of its own the heading and the pitch are the way's, not measured: said where they are read */}
             {readout.primary.hdg !== null && <span>{(() => { const o = objects.find((x) => x.id === readout.primary.id); return o && derivedAttitude(o, allObjs) ? <span className="mi-k hud-motion" title={t("objAttFromMotion")}>{t("g3FromMotion")} </span> : null; })()}<span className="mi-k">{t("g3Hdg")}</span> <bdi dir="ltr" className="num">{fmtHud((readout.primary.hdg + 360) % 360, "angle", lang)}</bdi>
               {readout.primary.pitch !== null && <> · <span className="mi-k">{t("g3Pitch")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.pitch, "angle", lang)}</bdi></>}
@@ -1945,7 +1948,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
             {readout.rel.filter((r) => r.name !== secondaryName).map((r) => (
               <span key={r.name} className="g3-rel">
                 <i style={{ background: r.color }} />{r.name}: <bdi dir="ltr" className="num">{fmtDistance(r.horiz, lang)}</bdi>
-                {" "}· Δh <bdi dir="ltr" className="num">{r.dz >= 0 ? "+" : ""}{fmtDistance(r.dz, lang)}</bdi>
+                {" "}· Δh <bdi dir="ltr" className="num">{fmtDistance(r.dz, lang, true)}</bdi>
                 {" "}· <span className="mi-k">{t("g3Slant")}</span> <bdi dir="ltr" className="num">{fmtDistance(r.slant, lang)}</bdi> · <bdi dir="ltr" className="num">{fmtNum(r.brg, lang, 4)}°</bdi>
                 {r.closure !== null && <>{" "}· <span className="mi-k">{t("relClosure")}</span> <bdi dir="ltr" className="num">{fmtNum(r.closure, lang, 4)} m/s</bdi></>}
                 {r.aspect !== null && <>{" "}· <span className="mi-k">{t("relAspect")}</span> <bdi dir="ltr" className="num">{fmtNum(r.aspect, lang, 4)}°{r.side ? ` ${r.side}` : ""}</bdi></>}
@@ -1959,9 +1962,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         {plain && gridStep > 0 && !clean && <div className="geo-readout grid-note" role="note">{t("mapPlain", { d: fmtDistance(gridStep, lang) })}</div>}
         {mouseAt && !clean && !plain && (
           <div className="geo-readout g3-readout" role="status">
-            {fmtCoord(mouseAt.lat, mouseAt.lon, mouseAt.prec)}
-            {groundSeen && <> · {t("mapReadoutGround")} {isCoarse(groundSeen.step) ? `≈ ${fmtDistance(groundSeen.ground, lang)} (${t("terrainCoarse", { d: stepWords(groundSeen.step) })})` : fmtDistance(groundSeen.ground, lang)}</>}
-            {mouseAt.from && <> · {t("mapReadoutFrom", { name: mouseAt.from.name })} {fmtDistance(mouseAt.from.d, lang)} {Math.round(mouseAt.from.brg)}°</>}
+            <bdi dir="ltr">{fmtCoord(mouseAt.lat, mouseAt.lon, mouseAt.prec)}</bdi>
+            {groundSeen && <> · {t("mapReadoutGround")} {isCoarse(groundSeen.step) ? `≈ ${fmtDistance(groundSeen.ground, lang)} (${t("terrainCoarse", { d: stepWords(groundSeen.step, lang) })})` : fmtDistance(groundSeen.ground, lang)}</>}
+            {mouseAt.from && <> · {t("mapReadoutFrom", { name: mouseAt.from.name })} {fmtDistance(mouseAt.from.d, lang)} <bdi dir="ltr">{Math.round(mouseAt.from.brg)}°</bdi></>}
             {mouseAt.place && <> · {t("plFrom", { d: fmtDistance(mouseAt.place.d, lang), name: mouseAt.place.name })}</>}
           </div>
         )}

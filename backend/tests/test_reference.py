@@ -10,6 +10,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from app import run_nav  # noqa: E402
+from app.departures import num  # noqa: E402
 from app.reportparts_chain import run_chain  # noqa: E402
 from app.run_line import line  # noqa: E402
 from app.store import Store  # noqa: E402
@@ -63,8 +64,8 @@ def test_the_order_truth_then_the_precise_receiver_then_the_gnss_then_nothing(tm
     away = np.where((T > 100) & (T < 115), 30.0, 0.0)
     truth, own, fine, ins = pos("6dof", *way(T)), gps(r), gps(r, "rtk", 0.02, 0.0, 1), nav("ins", away)
     for cols, ref, kind, head in (
-            ({**truth, **own, **fine, **ins}, "6dof", "truth", "ins was off by up to 30 m, at 1"),
-            ({**own, **fine, **ins}, "rtk", "precise", "ins was up to 30 m from rtk, at 1"),
+            ({**truth, **own, **fine, **ins}, "6dof", "truth", "ins was off by up to 30.2 m, at 1"),
+            ({**own, **fine, **ins}, "rtk", "precise", "ins was up to 30.2 m from rtk, at 1"),
             ({**own, **ins}, "gps", "gnss", "ins was up to 3"),
             (ins, None, "none", "Nothing to compare the navigation with: its error was not checked.")):
         s, rid = store_of(tmp_path, cols, f"{kind}.csv")
@@ -162,13 +163,34 @@ def test_the_solution_that_drifts_is_named(tmp_path, names, ref):
     assert "guidance" not in r and "control" not in r                                    # (`ekf[0].alt` was taken for a guidance signal)
     els = {e["element"]: e for e in r["navigation"]["elements"]}
     assert els[b]["status"] in ("doubt", "error") and all(els[x]["status"] in ("ok", "none") for x in (a, c)), {k: (v["status"], v["text"]) for k, v in els.items()}
-    assert f"{b} is the one that left" in els["solutions"]["text"] and "flown on" not in els["solutions"]["text"]     # nobody published which
+    d = num(got["together"]["max"])                       # one number, against one thing, in every place
+    assert f"{b} left the others, up to {d} m from the middle of them" in els["solutions"]["text"] and "flown on" not in els["solutions"]["text"]     # nobody published which
 
 
 def test_two_that_part_with_no_reference_nobody_is_blamed(tmp_path):
     s, rid = store_of(tmp_path, {**nav("nav_a"), **nav("nav_b", drift(40))})
     q = said(s, rid)
-    assert q["head"].startswith("nav_a and nav_b were up to 40 m apart") and "Which of them is right cannot be told" in q["lead"]
+    assert q["head"].startswith("nav_a and nav_b were up to 39.9 m apart") and "Which of them is right cannot be told" in q["lead"]
+
+
+@pytest.mark.parametrize("seed", range(4))
+def test_how_far_and_how_long_is_from_the_middle_of_the_others(tmp_path, seed):
+    """The interval says over what it was cut and holds: outside it the solution is back; the number is the one the screen draws."""
+    r = np.random.default_rng(seed)
+    a, up, down, most = r.uniform(20, 90), r.uniform(8, 30), r.uniform(4, 12), r.uniform(12, 60)
+    away = np.interp(T, [a, a + up, a + up + down], [0.0, most, 0.0])
+    s, rid = store_of(tmp_path, {**nav("ins1"), **nav("ins2", away), **nav("ins3", 0.8)})
+    g = run_nav.navigation(s, rid)["together"]
+    assert g["odd"] == "ins2" and g["max"] == pytest.approx(most, abs=1.0) and g["all"] and g["rest"] == pytest.approx(0.8, abs=0.1)
+    out = np.abs(away)
+    a0, a1 = g["span"]
+    assert g["level"] <= 0.5 * g["max"] and abs(a + up - g["t"]) < 1.0
+    assert out[(T < a0 - 0.5) | (T > a1 + 0.5)].max() < g["level"] + 0.6 and out[(T > a0 + 0.5) & (T < a1 - 0.5)].min() > g["level"] - 0.6
+    from app.departures import departures, text_of
+    it = next(i for i in departures(s, rid, "en")["items"] if i["id"] == "nav:ins2")
+    said_ = plain(text_of(it, "en"))
+    assert f"up to {num(g['max'])} m from the middle of them" in said_ and f"over {num(g['level'])} m for" in said_ and "of each other throughout" in said_
+    assert num(g["max"]) in said(s, rid)["head"]
 
 
 def test_the_published_copy_of_a_solution_is_not_a_vote():

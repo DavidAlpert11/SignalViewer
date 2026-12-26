@@ -6,6 +6,7 @@ import { api } from "../api";
 import { fmtNum, translate, useT, type TKey } from "../i18n";
 import { copyText } from "../errorReport";
 import { PairIcon } from "./RelationPanel";
+import { isPrediction } from "../fallPick";
 import { comparable, compareObjects, errorSignals, makeComparison, overlayObjects, pairOf, plotRelation, statsCsv,
   type CmpQty, type CmpShow, type CmpStat, type CompareFrame } from "../relation";
 
@@ -27,8 +28,8 @@ export default function CompareObjectsDialog() {
   useEscape(close, true);
   const pair = plot ? pairOf(plot) : { primary: null, secondary: null };
   const ref = objects.find((o) => o.id === pair.primary) ?? objects[0];
-  const [picked, setPicked] = useState<Set<string> | null>(null);       // null: every other object
-  const others = objects.filter((o) => o.id !== ref?.id && (!picked || picked.has(o.id)));
+  const [picked, setPicked] = useState<Set<string> | null>(null);       // null: every other object that was recorded (a fall worked out from its end is no solution to compare: a tick adds it)
+  const others = objects.filter((o) => o.id !== ref?.id && (picked ? picked.has(o.id) : !isPrediction(o)));
   const can = useMemo(() => (ref ? comparable(ref, objects.filter((o) => o.id !== ref.id), objects) : null), [ref, objects]);
   const [qty, setQty] = useState<Set<CmpQty>>(() => new Set(["position", "velocity", "attitude"]));
   const [show, setShow] = useState<CmpShow>("both");
@@ -76,8 +77,8 @@ export default function CompareObjectsDialog() {
             <span className="cmpobj-label">{t("cmpObjects")}</span>
             <div className="cmpobj-objs" role="group" aria-label={t("cmpObjects")}>
               {objects.filter((o) => o.id !== ref.id).map((o) => (
-                <label key={o.id}><input type="checkbox" checked={!picked || picked.has(o.id)}
-                  onChange={(e) => { const n = new Set(picked ?? objects.filter((x) => x.id !== ref.id).map((x) => x.id)); if (e.target.checked) n.add(o.id); else n.delete(o.id); setPicked(n); setStats(null); }} />
+                <label key={o.id}><input type="checkbox" checked={others.includes(o)}
+                  onChange={(e) => { const n = new Set(others.map((x) => x.id)); if (e.target.checked) n.add(o.id); else n.delete(o.id); setPicked(n); setStats(null); }} />
                   <i className="cmpobj-dot" style={{ background: o.color }} />{o.name}</label>
               ))}
             </div>

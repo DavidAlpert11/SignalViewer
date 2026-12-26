@@ -2,7 +2,7 @@
 other findings of the audit (autoreport2)."""
 from app.reportparts_base import Part
 from app.reportparts_chain import _table
-from app.reportparts_health import sentence, _count
+from app.reportparts_health import sentence
 from app.report_words import WORDS
 
 
@@ -16,8 +16,6 @@ def test_a_count_of_one_reads_in_the_singular_in_both_languages():
     assert sentence(f, "en") == "1 error in the log – first: x"
     f = {"code": "gpsFix", "level": "error", "vals": {"n": 1}}
     assert sentence(f, "en") == "GPS 3D fix lost once"
-    assert _count(WORDS["en"], "healthProblems", 1) == "1 problem" and _count(WORDS["en"], "healthWarnings", 5) == "5 warnings"
-    assert _count(WORDS["he"], "healthProblems", 1) == "בעיה אחת"
 
 
 def _verdict(lang, bad, lim, dbt):

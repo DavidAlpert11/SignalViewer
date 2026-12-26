@@ -80,7 +80,7 @@ def test_the_same_list_in_the_report_the_line_and_the_map(tmp_path):
     p[(T >= 90) & (T < 93)] = 4.3
     s, rid = _open(tmp_path, {"Pressure [bar]": p, "Vib [g]": v, "x": r.normal(0, 1, T.size), "y": r.normal(0, 1, T.size)})
     f = front(s, rid)
-    assert plain(f["lines"][1]).startswith("Vib held 0.82 g and never moved again, for 50 s (150.0 – ") and "Pressure went from" in plain(f["lines"][0]) and "At the same time" not in f["lines"][0]
+    assert plain(f["lines"][1]).startswith("Vib held 0.82 g and never moved again, from 150.0 s to the end of the recording (50 s)") and "Pressure went from" in plain(f["lines"][0]) and "At the same time" not in f["lines"][0]
     assert line(s, rid)["head"] == f["lines"][0]
     autoreport.make(s, [rid], str(tmp_path / "r.md"))
     md = plain((tmp_path / "r.md").read_text(encoding="utf-8"))
@@ -119,5 +119,5 @@ def test_what_the_navigation_did_without_a_gnss_stands_beside_the_loss_and_is_no
     rid = s.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "report_demo", "mission_gust.csv")).id
     items = departures(s, rid, "en")["items"]
     gone = next(i for i in items if i["kind"] == "missing")
-    assert plain(gone["more"][-1]) == "meanwhile the error of nav reached 12 m and came back"
+    assert plain(gone["more"][-1]) == "meanwhile the error of nav reached 12.5 m and came back"
     assert not any(i["kind"] == "nav" for i in items)

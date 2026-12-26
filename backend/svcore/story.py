@@ -36,7 +36,7 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "highest_noagl": ("Highest", "{a} reaches {alt} above sea level."),
         "fastest": ("Fastest", "{a} at {v} over the ground."),
         "steepest": ("Steepest bank", "{a} banks {roll}° to the {side}."),
-        "largest_error": ("Largest error", "{b} is {d} {dir} of {a}."),
+        "largest_error": ("Largest error", "{b} is {d} {dir} of {a}, over the ground."),
         "closest": ("Closest", "{a} and {b} are {d} apart."),
         "farthest": ("Farthest apart", "{a} and {b} are {d} apart."),
         "place": ("Over {p}", "{a} passes {d} from {p}."),
@@ -44,33 +44,45 @@ WORDS: Dict[str, Dict[str, Any]] = {
         "dirs": ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"],
     },
     "he": {
-        "takeoff": ("המראה", "{a} עוזב את הקרקע ב-{t}."),
-        "landing": ("נחיתה", "{a} חוזר לקרקע ב-{t}."),
-        "highest": ("הכי גבוה", "{a} מגיע ל-{alt} מעל פני הים ({agl} מעל הקרקע)."),
-        "highest_coarse": ("הכי גבוה", "{a} מגיע ל-{alt} מעל פני הים (מעל קרקע גסה, גובה כל {step}: בערך {agl})."),
-        "highest_noagl": ("הכי גבוה", "{a} מגיע ל-{alt} מעל פני הים."),
+        "takeoff": ("המראה", "{a} עוזב את הקרקע ב־{t}."),
+        "landing": ("נחיתה", "{a} חוזר לקרקע ב־{t}."),
+        "highest": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים ({agl} מעל הקרקע)."),
+        "highest_coarse": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים (מעל קרקע גסה, גובה כל {step}: בערך {agl})."),
+        "highest_noagl": ("הכי גבוה", "{a} מגיע ל־{alt} מעל פני הים."),
         "fastest": ("הכי מהיר", "{a} במהירות {v} מעל הקרקע."),
         "steepest": ("הטיה הכי חדה", "{a} מוטה {roll}° {side}."),
-        "largest_error": ("השגיאה הכי גדולה", "{b} נמצא {d} {dir} ל{a}."),
-        "closest": ("הכי קרוב", "{a} ו{b} במרחק {d} זה מזה."),
-        "farthest": ("הכי רחוק", "{a} ו{b} במרחק {d} זה מזה."),
-        "place": ("מעל {p}", "{a} עובר במרחק {d} מ{p}."),
+        "largest_error": ("השגיאה הכי גדולה", "{b} נמצא {d} {dir} ל־{a}, במרחק אופקי."),
+        "closest": ("הכי קרוב", "{a} ו־{b} במרחק {d} זה מזה."),
+        "farthest": ("הכי רחוק", "{a} ו־{b} במרחק {d} זה מזה."),
+        "place": ("מעל {p}", "{a} עובר במרחק {d} מ־{p}."),
         "left": "שמאלה", "right": "ימינה",
         "dirs": ["צפונית", "צפון-מזרחית", "מזרחית", "דרום-מזרחית", "דרומית", "דרום-מערבית", "מערבית", "צפון-מערבית"],
     },
 }
 
 
-def fmt_dist(m: float, units: str = "metric") -> str:
+UNITS_HE = {"m": "מ׳", "km": "ק״מ", "ft": "רגל", "NM": "מייל ימי", "kt": "קשר", "m/s": "מ׳/שנ׳"}        # (as the app's: frontend/src/i18n/held.ts)
+
+
+def fmt_dist(m: float, units: str = "metric", lang: str = "en") -> str:
     """The pages' and the app's formatter, in Python (relation.js svDist / mapDefaults.fmtDistance)."""
+    return _said(_dist(m, units), lang)
+
+
+def _said(s: str, lang: str) -> str:
+    num, u = s.split(" ", 1)
+    return "\u2067\u2066%s\u2069 %s\u2069" % (num, UNITS_HE[u]) if lang == "he" else s
+
+
+def _dist(m: float, units: str) -> str:
     a = abs(m)
     if units == "imperial":
         return f"{m / 1852:.2f} NM" if a >= 1852 else f"{m / 0.3048:.0f} ft"
     return f"{m / 1000:.{1 if a >= 10000 else 2}f} km" if a >= 1000 else f"{m:.{0 if a >= 100 else 1}f} m"
 
 
-def fmt_speed(v: float, units: str = "metric") -> str:
-    return f"{v * 1.943844:.0f} kt" if units == "imperial" else f"{v:.1f} m/s"
+def fmt_speed(v: float, units: str = "metric", lang: str = "en") -> str:
+    return _said(f"{v * 1.943844:.0f} kt" if units == "imperial" else f"{v:.1f} m/s", lang)
 
 
 def fmt_clock(t: float, t0: float) -> str:
@@ -185,6 +197,8 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
 
     def make(at: float, kind: str, words: str, obj: Optional[str], **kw: Any) -> Dict:
         title, text = W[words]
+        if lang == "he":                                 # a name keeps its own direction
+            kw = {q: "\u2068%s\u2069" % x if q in ("a", "b", "p") else x for q, x in kw.items()}
         return {"t": float(at), "kind": kind, "title": title.format(**kw), "text": text.format(**kw), "object": obj,
                 "level": "info", "_rank": RANK[kind]}
 
@@ -228,10 +242,10 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
             if alt is not None and np.isfinite(alt).any():
                 with_agl = agl is not None and bool(np.isfinite(agl).any())
                 add_peak(alt, "highest", ("highest_coarse" if coarse else "highest") if with_agl else "highest_noagl", pname,
-                         lambda k: {"a": pname, "alt": fmt_dist(float(alt[k]), units), "agl": fmt_dist(float(agl[k]), units) if agl is not None else "",
-                                    "step": fmt_dist(float(P.get("step") or 0), units)})
+                         lambda k: {"a": pname, "alt": fmt_dist(float(alt[k]), units, lang), "agl": fmt_dist(float(agl[k]), units, lang) if agl is not None else "",
+                                    "step": fmt_dist(float(P.get("step") or 0), units, lang)})
             v = _speed(t, e, n)
-            add_peak(v, "fastest", "fastest", pname, lambda k: {"a": pname, "v": fmt_speed(float(v[k]), units)})
+            add_peak(v, "fastest", "fastest", pname, lambda k: {"a": pname, "v": fmt_speed(float(v[k]), units, lang)})
             if P.get("roll") is not None:
                 roll = np.asarray(P["roll"], dtype=float)
                 if np.isfinite(roll).any():
@@ -248,7 +262,7 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
                 near = d < 200
                 if near.any():
                     k = int(np.nanargmin(np.where(near, d, np.inf)))
-                    add(t[k], "place", "place", pname, a=pname, p=str(pl.get("name") or ""), d=fmt_dist(float(d[k]), units))
+                    add(t[k], "place", "place", pname, a=pname, p=str(pl.get("name") or ""), d=fmt_dist(float(d[k]), units, lang))
             S = next((o for o in objs if o["name"] == sname), None)
             if S is not None:
                 ts = np.asarray(S["t"], dtype=float)
@@ -261,15 +275,16 @@ def moments(objects: Sequence[Dict], events: Sequence[Dict] = (), pair: Optional
                 d = np.sqrt((se - e) ** 2 + (sn - n) ** 2 + dz ** 2)
                 if np.isfinite(d).sum() > 2:
                     if float(np.nanmedian(d)) < 20:                 # one vehicle: the solution against the truth
+                        d = np.hypot(se - e, sn - n)             # over the ground, as its direction is and as the navigation's answer
                         k = int(np.nanargmax(d))
                         b = (math.degrees(math.atan2(se[k] - e[k], sn[k] - n[k])) + 360) % 360
-                        add(t[k], "largest_error", "largest_error", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units),
+                        add(t[k], "largest_error", "largest_error", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang),
                             dir=W["dirs"][int((b + 22.5) // 45) % 8])
                     else:
                         k = int(np.nanargmin(d))
-                        add(t[k], "closest", "closest", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units))
+                        add(t[k], "closest", "closest", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang))
                         k = int(np.nanargmax(d))
-                        add(t[k], "farthest", "farthest", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units))
+                        add(t[k], "farthest", "farthest", sname, a=pname, b=sname, d=fmt_dist(float(d[k]), units, lang))
 
     # the strongest first: a weaker moment within GAP_S of a kept one is dropped; at most MAX_MOMENTS
     out.sort(key=lambda m: (m["_rank"], m["t"]))

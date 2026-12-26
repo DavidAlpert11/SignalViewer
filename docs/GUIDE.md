@@ -403,7 +403,7 @@ flight. Nothing is copied; each file keeps its own rate.
   along its course over ground and pitches it by its climb (roll unknown; below *Hold the heading below*,
   1 m/s by default, the heading stays as it was, so a hovering drone does not spin); *from <object>*
   borrows the angles of another object - use it when the receiver rides on that vehicle. Either way the
-  icon is drawn as an outline and its chip says *by its way* or *borrowed*.
+  icon is drawn as an outline and its chip says *heading from motion* or *borrowed*.
 - **How to name your signals** so the guess just works: one prefix per object,
   `<object>.lat / lon / alt / roll / pitch / yaw`, sub-groups allowed (`<object>.att.roll`,
   `<object>.pos.lat`); aliases work too (latitude, lng, altitude, phi / theta / psi, heading). The words
@@ -1091,7 +1091,7 @@ add an empty plot, *Size in the grid*), *Save / export / share ▸* (*Copy image
 and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *What changed?*, *Analyse the span* ▸ (*Find similar* first),
 *Analyse the span ▸* (spectrum, histogram, X-Y, step-response numbers, zoom, *Compare the recordings between the
 cursors*). A **file**: *Recording* (rename, tag, description), *Time and order ▸* (time axis, align, who is A), what was
-found in it, *Quality and work*, *Remove*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
+found in it, *Quality and work*, *Close this file*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
 ticked together have *Operations ▾* under them. Every row is also a command in Ctrl+K.
 
 ![A line's chip right-clicked: the groups Find, This line, Place and Change with their headings, Find ▸ open beside it](images/79_chip_menu.png)

@@ -38,6 +38,10 @@ include a new part is changed there only (`tests/test_autoreport.py`). The comma
   sensors; inside a tier the peak over the signal's own usual outside the event - never the length of the recording). The opening, the table, the scene's marks, `run_line.line` and the line over the app's map (`answer.front`) read it: a new finder adds an
   item there, never a sentence of its own. `tests/test_departures.py` and `tests/test_departure_order.py` measure it, `tests/test_report_one_number.py` walks a built report: one
   quantity, one number.
+- Several recordings: `app/report_kinds.kinds` says which are runs of one kind (the Join question's test; no second rule). Of different kinds, `auto`
+  is `_apart_text`: `[[bottomline]]` a line per recording (`_each`), then each one's own report as a section (`_of_some`: every part `| of NAME`).
+  A sentence in a report of several names its recording; a count or a size is the list's. `tests/test_report_owners.py` walks reports for it
+  (`SV_MORE=FOLDER`: random sets of a folder). A name in `| of` is `autoreport.part_name`'s (a comma would end the option).
 - A time is written with `secs()` (a clock's time becomes 09:31:29.5 by itself; `svcore/time_axis.say_moment`).
 - A section is written only when it applies - decide it in `ready_text` from `scan` / `choice`, or give the part a
   `quiet` option when only the data can tell (a quiet part that writes nothing takes its heading with it):

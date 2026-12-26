@@ -49,6 +49,6 @@ def test_the_automatic_report_in_hebrew(browser, tmp_path):
     page.goto("file://" + _report(tmp_path, "uav_flight.csv", "he"))
     page.wait_for_selector("details.sec")
     first = page.locator("main").inner_text()[:900]
-    assert "לא ניתן גבול" in first and "במבט אחד:" in first
+    assert "לא הוגדר גבול" in first and "במבט אחד:" in first
     assert page.evaluate("document.documentElement.dir") == "rtl"
     page.close()

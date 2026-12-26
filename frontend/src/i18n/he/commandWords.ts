@@ -30,7 +30,7 @@ export const he: typeof en = {
   "cmd_file-samework": "העתקת העבודה לקובץ אחר…",
   "cmd_file-clear": "ניקוי הקובץ",
   "cmd_file-replace": "החלפת הקובץ בקובץ אחר…",
-  "cmd_file-remove": "הסרת הקובץ",
+  "cmd_file-remove": "סגירת הקובץ",
   cmd_confluence: "Confluence…",
   "cmd_sel-sub": "A − B (הפרש)",
   "cmd_sel-sub-ba": "B − A (הפרש)",
