@@ -13,7 +13,7 @@ from test_features import env, open_files, pg, save_as  # noqa: E402,F401
 from test_report_doc import preview_has, write  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
-OUT = {"web": "https://example.invalid/a", "mail": "mailto:lab@example.invalid", "made": "https://github.com/DavidAlpert11/SignalViewer"}      # made: the page's own footer
+OUT = {"web": "https://example.invalid/a", "mail": "mailto:lab@example.invalid"}
 TEXT = """# Links
 
 [to beta](#h-beta) · [nested](#h-inside) · [nowhere](#no-such-place) · [percent](#100%) · [bare](#) · [web](https://example.invalid/a) · [mail](mailto:lab@example.invalid)

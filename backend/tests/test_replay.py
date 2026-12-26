@@ -56,7 +56,9 @@ def test_replay_page_carries_moment_span_and_marks(rid):
     # marks: a time is needed; an unknown level is a note; the text stays text (escaped by the page, not here)
     assert [(e["t"], e["level"]) for e in p["replay"]["events"]] == [(50.0, "warning"), (120.0, "note")]
     assert '<body class="replay">' in text and 'id="rp-track"' in text and 'id="rp-play"' in text
-    assert "Made with Signal Viewer" in text and report.REPLAY_URL in text      # where it came from
+    assert "Made with Signal Viewer" in text and report.REPLAY_URL.split("://")[1] in text      # where it came from: words, no link
+    for page in (text, report.build_html(store, body(rid, replay=False))):                       # one offline file: nothing in it goes to the web
+        assert not re.search(r"(?:src|href|action)=[\"']?\s*(?:https?:)?//", page)
     assert "iframe class=\"mapframe\"" in text                                  # the map, in the same page
 
 
