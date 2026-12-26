@@ -88,6 +88,26 @@ def test_what_can_be_read_in_two_ways_is_asked_and_answered_with_a_click(pg, tmp
     assert pg.evaluate(kraft) > 1000 and "2" in _plain(pg.locator("[data-testid=sw-read-as]").inner_text())
     _step(pg, "roles")
     assert pg.locator("tr[data-col='Kraft']").inner_text().startswith("Kraft [N]")
+    # Undo right after a reading takes the reading back, not the limit set before it; Redo reads it so again
+    pg.evaluate("window.__svSweeps.state().updateGoal({ conditions: [{ column: 'Kraft', op: '>=', value: 1100, mode: 'all' }] })")
+    _idle(pg)
+    pg.wait_for_timeout(1100)
+    pg.locator("[data-testid=sw-read-as] [data-act=file-read]").click()
+    pg.locator("[data-act=frd-mark]").select_option(".")
+    pg.locator("[data-act=frd-take]").click()
+    pg.wait_for_selector(".frd", state="detached")
+    pg.wait_for_function(f"() => ({kraft})() < 1000")
+    limits = "window.__svSweeps.doc().question.conditions.length"
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"() => ({kraft})() > 1000")
+    assert pg.evaluate(limits) == 1
+    pg.keyboard.press("Control+y")
+    pg.wait_for_function(f"() => ({kraft})() < 1000")
+    assert pg.evaluate(limits) == 1
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"() => ({kraft})() > 1000")
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"() => {limits} === 0")
 
 
 def test_a_file_that_is_no_table_is_refused_in_the_language_of_the_page(pg, tmp_path):
