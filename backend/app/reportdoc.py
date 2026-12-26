@@ -787,7 +787,10 @@ def _is_details(b: dict) -> bool:
 
 
 def _end_of(blocks: List[dict], i: int) -> int:
-    """Where the section that heading `i` opens ends."""
+    """Where the section that heading `i` opens ends. A stage's tables end at its first plot too: the plot of what is off is not looked up, it is shown."""
+    if blocks[i]["level"] > 2 and _is_details(blocks[i]):
+        plot = next((j for j in range(i + 1, len(blocks)) if blocks[j]["t"] == "para" and MARK.fullmatch(blocks[j]["text"].strip())), len(blocks))
+        return min(plot, next((j for j in range(i + 1, len(blocks)) if blocks[j]["t"] == "heading" and blocks[j]["level"] <= blocks[i]["level"]), len(blocks)))
     return next((j for j in range(i + 1, len(blocks)) if blocks[j]["t"] == "heading" and blocks[j]["level"] <= blocks[i]["level"]), len(blocks))
 
 

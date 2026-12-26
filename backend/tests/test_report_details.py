@@ -44,6 +44,8 @@ def test_the_stages_tables_are_closed_in_the_page_also_while_it_is_written(matri
         page = reportdoc.build_doc(s, {**base, "items": [dict(x) for x in items], "preview": preview}, "html", str(tmp_path / "x.html"))
         got = re.findall(r'<details class="sec sec\d sec-more"( open)?><summary><h4[^>]*>Every check of this stage', page)
         assert len(got) >= 4 and not any(got), (preview, got)
+        inner = re.findall(r'sec-more"><summary><h4[^>]*>Every check of this stage.*?</details>', page, re.S)
+        assert not any('class="plot' in x for x in inner), "the plot of what is off is shown, not looked up"
 
 
 def test_a_printed_report_has_them_as_an_appendix_and_loses_nothing():
