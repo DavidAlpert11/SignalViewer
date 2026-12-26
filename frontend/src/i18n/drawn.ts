@@ -29,8 +29,8 @@ export const pieceOf = (s: string): string => parts.get(s) ?? forms.get(s) ?? s;
 /** A line written with the marks in its template (`${...}` between U+2068 and U+2069): the plain line, its form kept. */
 export function marked(texts: TemplateStringsArray, ...values: unknown[]): string {
   if (values.length === 1 && WRAP.test(`${texts[0]}|${texts[1]}`)) {          // one name held whole: its own form, never one more around it
-    const v = String(values[0]);
-    if (v) put(parts, v, `${texts[0]}${forms.get(v) ?? v}${texts[1]}`);
+    const v = String(values[0]), f = forms.get(v) ?? v;
+    if (v) put(parts, v, isWhole(f) ? f : `${texts[0]}${f}${texts[1]}`);
     return v;
   }
   let plain = "", shown = "";
@@ -40,6 +40,29 @@ export function marked(texts: TemplateStringsArray, ...values: unknown[]): strin
   });
   if (plain !== shown) { put(parts, plain, shown); if (LINE.test(plain)) put(forms, plain, shown); }
   return plain;
+}
+/** Is all of it inside one isolate? */
+function isWhole(s: string): boolean {
+  if (!/^[\u2066-\u2068]/.test(s)) return false;
+  let deep = 0;
+  for (let i = 0; i < s.length; i++) { if (/[\u2066-\u2068]/.test(s[i])) deep++; else if (s[i] === "\u2069" && --deep === 0) return i === s.length - 1; }
+  return false;
+}
+/** A piece with a form of its own, alone as well as inside a line (a value with a minus or an "e-6", a list in one direction). */
+export function pieceAs(plain: string, shown: string): string {
+  if (plain !== shown) { put(parts, plain, shown); put(forms, plain, shown); }
+  return plain;
+}
+/** A list in one piece that reads from the right (`rtl`) or from the left, also when it stands alone. */
+export function inOneWay(text: string, rtl: boolean): string {
+  const f = forms.get(text) ?? text;
+  return !text || isWhole(f) ? text : pieceAs(text, `${rtl ? "\u2067" : "\u2066"}${f}\u2069`);
+}
+/** A sentence cut or changed (its last stop off, its first letter large): the same is done to its form. */
+export function changed(s: string, how: (x: string) => string): string {
+  const out = how(s), form = forms.get(s);
+  if (form !== undefined) { const f = how(form); if (unheld(f) === out) drawnAs(out, f); }
+  return out;
 }
 /** Names said one after another: each held by itself, so a list keeps the line's order. */
 export function joined(list: readonly unknown[], by: string): string {
@@ -61,7 +84,7 @@ export function plainWords<T>(x: T, words: ReadonlySet<string>, key = ""): T {
 // in a Hebrew line nobody said the form of (a saved title, two pieces put together): a word that ends in a Latin ending, and each
 // run of Latin words with the numbers and signs inside it
 const NAMED = /[^\s,;:()"'\u2066-\u2069]*[\u0590-\u05ff][^\s,;:()"'\u2066-\u2069]*\.[A-Za-z][\w.]*/;
-const RUN = new RegExp(`${NAMED.source}|[A-Za-z][\\w./\\\\@#%°²³µΩ[\\]-]*(?:[ _:·×]+[A-Za-z0-9][\\w./\\\\@#%°²³µΩ[\\]-]*)*`, "g");
+const RUN = new RegExp(`${NAMED.source}|[-\u2212]?\\d[\\d.]*e[-+]?\\d+|[A-Za-z][\\w./\\\\@#%°²³µΩ[\\]-]*(?:[ _:·×]+[A-Za-z0-9][\\w./\\\\@#%°²³µΩ[\\]-]*)*`, "g");
 const WORD_END = /[.:·,\s-]+$/;
 /** A Hebrew line with its Latin runs held; any other text as it is. */
 export function latinHeld(s: string): string {

@@ -56,9 +56,11 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
   // SX7: the active group's sets marked (a click on a group shows them)
   const activeM = useMemo(() => (v.activeGroup && v.activeGroup !== "all" ? maskOfKey(a, groups, v.activeGroup, v.rerun, [], ids) : null),
     [a, groups, ids, v.activeGroup, v.rerun]);
+  const unknown = (i: number) => status[i] === "error" || status[i] === "not_run";          // (no result to judge: neither meets nor fails)
   const why = (i: number) => {
     if (unjudged) return t("swNoGoalCell");
     if (status[i] === "holds") return t("swStatusHolds");
+    if (status[i] === "not_run") return t("swStatusNotRun");
     if (status[i] === "error") return t("swStatusError");
     if (status[i] === "virtual") return t("swStatusVirtual");
     const f = failedConditions(a, i);
@@ -114,7 +116,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
                     onChange={() => useSweeps.getState().toggleRerun(i)} />
                 </td>
                 <td className="st st-1 num" title={i === mine ? t("rvChosenMark") : undefined}>{labelOf(cols.get("#rank")!, cols.get("#rank")!.values[i])}</td>
-                <td className={`st st-2 ${unjudged || (part && holds[i] !== 1) ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged || (part && holds[i] !== 1) ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
+                <td className={`st st-2 ${unjudged || unknown(i) || (part && holds[i] !== 1) ? "muted" : holds[i] === 1 ? "ok" : "bad"}`} title={why(i)}>{status[i] === "virtual" ? "≈" : unjudged || unknown(i) || (part && holds[i] !== 1) ? "–" : holds[i] === 1 ? "✓" : "✗"}</td>
                 {groups.length > 0 && <td className="sw-chips">{groups.map((g, k) => masks[k][i]
                   ? <span key={g.id} className="sw-chip" style={{ background: category(g.color) }} title={g.name}>{g.name}</span> : null)}</td>}
                 {show.map((c) => {
@@ -122,7 +124,7 @@ export default function SetsTable({ study: of, c, ranking = false, title, end }:
                   const col = cols.get(c)!, val = col.values[i];
                   // the condition this set fails: its cells marked (worst, margin, passed)
                   const neg = (col.part === "margin" && val < 0) || (col.condition != null && status[i] === "fails" && failing(i).has(col.condition));
-                  const text = c === "#covered" ? marked`\u2066${val} / ${a.counts.combos}\u2069` : c === "#beside" ? (Number.isFinite(val) ? t("rhOf", { n: beside!.hold[i], of: beside!.run[i] }) : "–") : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 ? "◆ ★" : "◆") : "") : c === src ? tableOf(study, i) : labelOf(col, val);
+                  const text = c === "#covered" ? marked`\u2066${val} / ${a.counts.combos}\u2069` : c === "#beside" ? (Number.isFinite(val) ? t("rhOf", { n: beside!.hold[i], of: beside!.run[i] }) : "–") : c === "#pareto" ? (val === 1 ? (cols.get("#knee")?.values[i] === 1 && cols.get("#first")?.values[i] !== 1 ? `◆ ${t("swKneeCol")}` : "◆") : "") : c === src ? tableOf(study, i) : labelOf(col, val);
                   // SC: a set that missed scenarios - its goal is over the ones it ran, said ("3 of 6 scenarios")
                   const part = !apart && col.group === "goal" && cov && cov.values[i] < a.counts.combos && Number.isFinite(val)
                     ? t("scOfCombos", { k: cov.values[i], n: a.counts.combos }) : "";

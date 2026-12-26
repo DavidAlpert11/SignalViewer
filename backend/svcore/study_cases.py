@@ -14,7 +14,7 @@ import copy
 import json
 import os
 import shutil
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Tuple
 
 # the files of examples/run_envelope a case copies beside its study (the model, the wrapper, the merge, optimizers)
 SCRIPTS = ["pid_run.py", "controller_run.py", "sweep_wrapper.py", "merge_example.py", "my_optimizer.py", "optuna_optimizer.py",
@@ -52,7 +52,7 @@ _OPTIONS = {
     "start.pick": {"how": "spread", "n": 4},
     "launcher.submit": ["{{study_cli}}", "wrap", "{{study_dir}}/controller_run.py", "{{params_file}}"],
     "launcher.local_workers": 4,
-    "launcher.params_template": ("{\"run_id\": \"{{run_id}}\", \"controller\": \"{{controller}}\", \"filter_type\": \"{{filter_type}}\", "
+    "launcher.params_template": ("{\"run_id\": \"{{run_id}}\", \"controller\": {{controller}}, \"filter_type\": {{filter_type}}, "
                                  "\"kp\": {{kp}}, \"kd\": {{kd}}, \"fa\": {{fa}}, \"fb\": {{fb}}, \"q\": {{q}}, \"r\": {{r}}, "
                                  "\"wind\": {{wind}}, \"out\": \"{{results_file}}\"}\n"),
     "launcher.results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "always"},
@@ -163,15 +163,52 @@ def study_of(case: str, src: str) -> Dict[str, Any]:
     return d
 
 
+def _study_file(case: str) -> str:
+    return "controllers.svsweep" if CASES[case].get("kind", "study") == "table" else f"{case}.svstudy.json"
+
+
+def worked_in(case: str, src: str, folder: str) -> bool:
+    """Whether something was done in this copy of the example: a round, a changed study, or any other folder of the user's."""
+    if not os.path.isdir(folder) or not os.listdir(folder):
+        return False
+    try:
+        with open(os.path.join(folder, _study_file(case)), encoding="utf-8") as f:
+            now = json.load(f)
+    except (OSError, ValueError):
+        return True
+    return now != (_SWEEP if CASES[case].get("kind", "study") == "table" else study_of(case, src)) or os.path.isdir(os.path.join(folder, "next"))
+
+
+def place(case: str, src: str, folder: str) -> Tuple[str, Optional[Dict[str, Any]]]:
+    """Where the app opens the example: `folder` while nothing was done in it, else the next free one beside it (`next_near_2`) - an
+    example never replaces work (L2). And the last copy that has rounds: {path, rounds}, or None."""
+    n, at, kept = 1, folder, None
+    while worked_in(case, src, at):
+        path = os.path.join(at, _study_file(case))
+        try:
+            with open(path, encoding="utf-8") as f:
+                rounds = len(json.load(f).get("history") or [])
+        except (OSError, ValueError, AttributeError):
+            rounds = 0
+        if rounds:
+            kept = {"path": os.path.abspath(path), "rounds": rounds}
+        n += 1
+        at = f"{folder}_{n}"
+    return at, kept
+
+
 def make(case: str, src: str, folder: str) -> Dict[str, Any]:
-    """Write the case into `folder` (emptied first: the case starts at round 1) - its study and the scripts.
+    """Write the case into `folder`, at round 1 - its study and the scripts. What was done there before is moved aside whole, to
+    `<folder>_old_<date-time>`, never deleted (L2).
     Returns {case, path (the study), program (the script that stands for the user's), source (its text)}."""
     if case not in CASES:
         raise KeyError(f"No example '{case}'. The examples: {', '.join(CASES)}.")
     kind = CASES[case].get("kind", "study")
     d = study_of(case, src) if kind == "study" else {}
-    if os.path.isdir(folder):
-        shutil.rmtree(folder)
+    if worked_in(case, src, folder):
+        from svcore.launcher import old_name
+        folder = os.path.abspath(folder)
+        os.replace(folder, f"{folder}_{old_name()}")
     os.makedirs(folder, exist_ok=True)
     for name in SCRIPTS + CASES[case].get("files", []):
         os.makedirs(os.path.dirname(os.path.join(folder, name)), exist_ok=True)

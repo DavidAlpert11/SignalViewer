@@ -209,6 +209,13 @@ def test_the_preview_of_the_next_round(tmp_path):
     os.makedirs(res)
     (tmp_path / "next" / "round_1" / "results" / "a.csv").write_text("x\n1\n")
     c = TestClient(app)
+    # round 1 is only written, nothing ran: the round the next press sends is round 1 itself, and what is in its folder is told
+    first = c.post("/api/sweeps/launcher/clean-preview", json={"study_path": s.path, "next": True}).json()
+    assert (first["round"], first["files"]) == (1, 1) and first["dirs"][0]["path"].endswith(os.path.join("round_1", "results"))
+    # ... and it ran: the next is round 2
+    for p in s.history[-1].proposals:
+        p.state = "done"
+    S.save(s)
     last = c.post("/api/sweeps/launcher/clean-preview", json={"study_path": s.path}).json()
     nxt = c.post("/api/sweeps/launcher/clean-preview", json={"study_path": s.path, "next": True}).json()
     assert (last["round"], last["files"]) == (1, 1) and (nxt["round"], nxt["files"]) == (2, 0)

@@ -35,7 +35,9 @@ import json
 import os
 from contextvars import ContextVar
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Set, Type, TypeVar
+from typing import Any, Dict, List, Mapping, Optional, Set, Type, TypeVar
+
+import numpy as np
 
 from svcore import study_lock, study_merge
 from svcore.atomic import atomic_write, read_text
@@ -175,6 +177,12 @@ class Start:
         return max(1, int(n))
 
 
+def no_nan(values: Dict[str, Any]) -> Dict[str, Any]:
+    """A run's values as they are written: an input another design choice has is empty (null), never NaN - no program and no JSON reads
+    that, and a round with one could not be started (B4)."""
+    return {k: None if isinstance(v, float) and v != v else v for k, v in values.items()} if isinstance(values, dict) else values
+
+
 @dataclass
 class Proposal:
     run_id: str = ""
@@ -183,6 +191,9 @@ class Proposal:
     reason: str = "refine"             # one of REASONS
     state: str = "pending"             # one of RUN_STATES
     extra: Dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.values = no_nan(self.values)
 
 
 @dataclass
@@ -300,14 +311,27 @@ def run_index(p: Proposal) -> Optional[int]:
     return i if isinstance(i, int) and not isinstance(i, bool) and i >= 1 else None
 
 
+def same_cell(v: Any) -> str:
+    """A value as it is compared, wherever combinations are: a number as a number (4, 4.0 and "4" are one), else the word; nothing - a value an input does not
+    have, because another design choice has it - is nothing, however it is held (None, NaN, an empty cell)."""
+    if v is None or isinstance(v, str) and not v.strip() or isinstance(v, (float, np.floating)) and v != v:
+        return ""
+    if isinstance(v, (bool, np.bool_)):
+        return repr(bool(v))
+    try:
+        return repr(round(float(v), 9) + 0.0)
+    except (TypeError, ValueError):
+        return repr(str(v))
+
+
+def same_values(values: Mapping[str, Any]) -> Any:
+    """THE key of a combination, a run's values with it: an input that says nothing is not in it, said or not."""
+    return tuple(sorted((str(c), k) for c, v in values.items() if (k := same_cell(v))))
+
+
 def same_run(p: Proposal) -> Any:
-    """What makes two runs of a round one: the table and every value sent - set, scenario, seed - numbers as numbers."""
-    def canon(v: Any) -> Any:
-        try:
-            return repr(round(float(v), 9) + 0.0) if not isinstance(v, bool) else repr(v)
-        except (TypeError, ValueError):
-            return repr(v)
-    return p.table, tuple(sorted((str(c), canon(v)) for c, v in p.values.items()))
+    """What makes two runs of a round one: the table and every value sent - set, scenario, seed."""
+    return p.table, same_values(p.values)
 
 
 def once(r: Round) -> int:
@@ -433,7 +457,7 @@ def defaults() -> Study:
 def parse(text: str, path: str = "") -> Dict[str, Any]:
     """A study file's text as plain JSON; what is wrong with it is said in words."""
     try:
-        d = json.loads(text)
+        d = json.loads(text, parse_constant=lambda c: None if c == "NaN" else float(c))      # (NaN: a file written before B4)
     except json.JSONDecodeError as e:    # RB-1: the file and where, not "Expecting property name enclosed in double quotes"
         name = os.path.basename(path) if path else "study"
         raise ValueError(f"The file {name} is not a valid study: it is cut off or damaged at line {e.lineno}, column {e.colno} "
@@ -443,6 +467,16 @@ def parse(text: str, path: str = "") -> Dict[str, Any]:
     return d
 
 
+def _quote_names(s: Study) -> None:
+    """A goal that is a column's bare name, with a space or a unit ("miss [m]"), as a file of before has it: written as the formulas
+    read it. (A limit on such a name is read as it is: formula.parse_rows.)"""
+    from svcore.formula import ref
+    for t in s.tables:
+        name = str(t.objective.expr or "").strip()
+        if name in {*t.roles, *t.rename.values(), *(p.name for p in s.shared)} and ref(name) != name:
+            t.objective.expr = ref(name)
+
+
 def loads(text: str, path: str = "") -> Study:
     d = parse(text, path)
     v = d.get("version", STUDY_VERSION)
@@ -450,6 +484,7 @@ def loads(text: str, path: str = "") -> Study:
         raise ValueError(f"This study file is version {v}; this Signal Viewer reads version {STUDY_VERSION}. "
                          "Update Signal Viewer to open it.")
     s = from_dict(Study, d)
+    _quote_names(s)
     s.version = STUDY_VERSION
     s.path = path
     for r in s.history:                              # sent twice before add_round: counted once everywhere

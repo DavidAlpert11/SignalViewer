@@ -82,7 +82,7 @@ def test_a_set_run_again_counts_by_its_newest_round_everywhere(tmp_path, again, 
     got, r = both(study(tmp_path, [*ONE, (2, 60, 0, again, "done")], winds=False), winds=False)
     assert got == best
     on = r["computed_on"]
-    assert on["rounds"] == [1, 2] and on["sent"] == 4 and on["back"] == 4 and on["repeated_differently"] == 1
+    assert on["rounds"] == [1, 2] and on["sent"] == 3 and on["back"] == 3 and on["repeated_differently"] == 1
     assert on["goal"] == "min miss" and on["limits"] == ["miss < 40"]
 
 

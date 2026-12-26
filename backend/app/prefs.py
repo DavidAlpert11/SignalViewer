@@ -458,29 +458,46 @@ def import_newer(path: str) -> Dict[str, Any]:
 
 
 # ------------------------------------------------- import settings per folder
-DEFAULTS = {"has_header": True, "header_row": 0, "skip_rows": 0, "delimiter": None, "time_column": "Time"}
+DEFAULTS = {"has_header": True, "header_row": 0, "skip_rows": 0, "delimiter": None, "time_column": "Time", "time_pairs": True, "sparse_columns": True}
 
 
 def _is_default(settings: Optional[dict]) -> bool:
     if not settings:
         return True
-    s = {k: settings.get(k) for k in DEFAULTS}
+    s = {k: settings.get(k, DEFAULTS[k]) for k in DEFAULTS}
     return all((s[k] in (None, "") and DEFAULTS[k] in (None, "Time")) or s[k] == DEFAULTS[k] for k in DEFAULTS)
 
 
-def remember_import(path: str, settings: Optional[dict]) -> None:
-    """Remember non-default CSV import settings for the file's folder."""
+def _columns(path: str, settings: Optional[dict]) -> Optional[List[str]]:
+    """The names over the columns, read with the settings (the first lines only); None where the file names none."""
+    from svcore.csv_loader import CSVImportSettings, preview_csv
+    names = preview_csv(path, CSVImportSettings.from_dict(settings))[1]
+    return names if names and names != [f"Col{i}" for i in range(len(names))] else None
+
+
+def remember_import(path: str, settings: Optional[dict], text: bool = False) -> None:
+    """Remember non-default CSV import settings for the file's folder; `text`: a file with a header line - its columns' names go
+    with them, so the next file of the same columns is read the same way (import_same)."""
     if settings is None or _is_default(settings) or path.lower().endswith(".mat"):
         return
     folder = os.path.dirname(os.path.abspath(path))
+    columns = _columns(path, settings) if text else None
     with _lock:
         prefs = _read("import_prefs.json", {})
         prefs[folder] = {k: settings.get(k) for k in DEFAULTS if k in settings}
+        if columns:
+            prefs[folder]["columns"] = columns
         _write("import_prefs.json", prefs)
 
 
 def import_for(path: str) -> Optional[dict]:
     return _read("import_prefs.json", {}).get(os.path.dirname(os.path.abspath(path)))
+
+
+def import_same(path: str) -> bool:
+    """Is this file of the same columns as the one the folder's settings were chosen for? (what was chosen for it holds here too)"""
+    kept = import_for(path)
+    return bool(kept and kept.get("columns") and not path.lower().endswith(".mat") and _columns(path, kept) == kept["columns"])
 
 
 def forget_import(path: str) -> None:

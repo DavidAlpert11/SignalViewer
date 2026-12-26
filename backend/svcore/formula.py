@@ -18,8 +18,9 @@ Functions:  abs sqrt exp log log10 sin cos tan asin acos atan atan2 sign floor
 """
 
 import ast
+import json
 import re
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -308,7 +309,7 @@ ROW_FUNCTIONS = ("abs", "sqrt", "exp", "log", "log10", "sin", "cos", "tan", "ata
                  # SX4: units and angles, several columns at once
                  "deg2rad", "rad2deg", "hypot", "wrap180", "wrappi", "mean", "sum", "pow")
 _ROW_CALLS = frozenset(ROW_FUNCTIONS) - {"if"} | {"_if", "col"}
-_STRINGS = re.compile(r"(\"[^\"]*\"|'[^']*')")
+_STRINGS = re.compile(r"(\"(?:[^\"\\]|\\.)*\"|'(?:[^'\\]|\\.)*')")
 
 
 def _dunder(name: str) -> bool:
@@ -395,6 +396,48 @@ def _if_calls(expr: str) -> str:
     return "".join(p if i % 2 else re.sub(r"\bif\s*\(", "_if(", p) for i, p in enumerate(parts))
 
 
+# ---- a column by its name. A plain name stands as it is; any other - a space, a unit in brackets, a dot, a `#`, a word of the
+# formulas - as col("miss distance [m]"), which the row formulas always read. `ref` writes one, `column_of` / `limit_of` read one back;
+# frontend/src/sweeps/colRef.ts is the same for the page. Nothing else puts a column's name into an expression, or takes it out.
+_WORDS = {"pi", "e", "nan", "inf", "True", "False", "None"}
+_NUMBER = r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?"
+_RAW_LIMIT = re.compile(rf"\s*(.+?)\s*(>=|<=|==|!=|>|<)\s*({_NUMBER})\s*")
+_TURNED = {">=": "<=", "<=": ">=", ">": "<", "<": ">", "==": "==", "!=": "!="}
+_OPS = {ast.GtE: ">=", ast.LtE: "<=", ast.Eq: "==", ast.NotEq: "!=", ast.Gt: ">", ast.Lt: "<"}
+
+
+def ref(name: str) -> str:
+    """A column as an expression names it."""
+    import keyword
+    import unicodedata
+    plain = name.isidentifier() and not keyword.iskeyword(name) and name not in _WORDS and not _dunder(name) and unicodedata.normalize("NFKC", name) == name
+    return name if plain else "col(%s)" % json.dumps(name, ensure_ascii=False)
+
+
+def _named(node: ast.AST) -> Optional[str]:
+    if isinstance(node, ast.Name):
+        return node.id
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "col" and len(node.args) == 1 \
+            and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str):
+        return node.args[0].value
+    return None
+
+
+def _tree(expr: str) -> ast.Expression:
+    text = _if_calls(expr.strip())
+    if "#" in "".join(_STRINGS.split(text)[::2]):               # Python would drop the rest of the line: "miss #2 < 5" is no question about `miss`
+        raise SyntaxError("a # is not part of a formula: a column whose name has one is written col(\"name\")")
+    return ast.parse(text, mode="eval")
+
+
+def _as_typed(expr: str) -> Optional[str]:
+    """`miss distance [m] < 5`, as a person writes it and as a file of before has it: a limit on the column of that name. None: no such."""
+    m = _RAW_LIMIT.fullmatch(expr)
+    if m is None or re.search(r"[<>=!\"']|\bcol\(|[-+*/%^(,]\s*$|^\s*[)*/%^,]|\b(?:and|or|not|in|if|else)\b|\w\(|__", m[1]) or m[1].count("(") != m[1].count(")"):
+        return None
+    return f"{ref(m[1])} {m[2]} {m[3]}"
+
+
 def parse_rows(expr: str) -> ast.Expression:
     """Parse and validate a Sweeps row formula (a column, a constraint, an objective) through the whitelist."""
     if not expr or not expr.strip():
@@ -402,7 +445,17 @@ def parse_rows(expr: str) -> ast.Expression:
     if len(expr) > 2000:
         raise FormulaError("The formula is too long.")
     try:
-        tree = ast.parse(_if_calls(expr.strip()), mode="eval")
+        return _checked(expr)
+    except FormulaError:
+        typed = _as_typed(expr)
+        if typed is None:
+            raise
+        return _checked(typed)
+
+
+def _checked(expr: str) -> ast.Expression:
+    try:
+        tree = _tree(expr)
     except SyntaxError as e:
         raise FormulaError(e.msg) from None
     except (RecursionError, MemoryError):
@@ -413,7 +466,64 @@ def parse_rows(expr: str) -> ast.Expression:
 
 def row_names(expr: str) -> List[str]:
     """The names a row expression uses, in order (MS-1: "no value for noise") - here, so that one module reads the tree."""
-    return [x.id for x in ast.walk(parse_rows(expr)) if isinstance(x, ast.Name)]
+    tree = parse_rows(expr)
+    called = {id(x.func) for x in ast.walk(tree) if isinstance(x, ast.Call)}
+    return [n for x in ast.walk(tree) if id(x) not in called and (n := _named(x)) is not None]
+
+
+def column_of(expr: str) -> Optional[str]:
+    """The column an expression is, when it is one column and nothing else."""
+    try:
+        return _named(parse_rows(expr).body)
+    except FormulaError:
+        return None
+
+
+def limit_of(expr: str) -> Optional[Tuple[str, str, float]]:
+    """(column, op, number) of a limit on one column, also with its sides swapped; None: any other condition."""
+    try:
+        body = parse_rows(expr).body
+    except FormulaError:
+        return None
+    if not isinstance(body, ast.Compare) or len(body.ops) != 1 or type(body.ops[0]) not in _OPS:
+        return None
+
+    def number(n: ast.AST) -> Optional[float]:
+        k = -1 if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub) else 1
+        n = n.operand if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)) else n
+        return k * n.value if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool) else None
+    op, a, b = _OPS[type(body.ops[0])], body.left, body.comparators[0]
+    c, v = _named(a), number(b)
+    if c is not None and v is not None:
+        return c, op, v
+    c, v = _named(b), number(a)
+    return (c, _TURNED[op], v) if c is not None and v is not None else None
+
+
+_TOKEN = re.compile(r"""\bcol\(\s*("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')\s*\)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|((?<![\w.])[^\W\d]\w*(?!\s*\())""")
+
+
+def _each_name(expr: str, put: Callable[[str, str], str]) -> str:
+    """The expression with each column's name written again by `put(name, as it stands)`; quoted text and functions stay."""
+    def one(m: "re.Match[str]") -> str:
+        if m[1]:
+            return put(str(ast.literal_eval(m[1])), m[0])
+        return m[0] if m[2] else put(m[3], m[0])
+    return _TOKEN.sub(one, expr)
+
+
+def rename_names(expr: str, names: Mapping[str, str]) -> str:
+    """Columns under other names, all at once (a -> b, b -> a swaps)."""
+    try:
+        _checked(expr)
+    except FormulaError:
+        expr = _as_typed(expr) or expr
+    return _each_name(expr, lambda n, was: ref(names[n]) if n in names else was)
+
+
+def readable(expr: str) -> str:
+    """An expression for a reader: `miss distance [m] < 5`, never col("...")."""
+    return _each_name(expr, lambda n, was: n)
 
 
 def split_and(expr: str) -> List[str]:

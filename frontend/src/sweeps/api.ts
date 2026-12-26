@@ -1,5 +1,5 @@
 /* The Sweeps area's calls (backend app/routes/sweep.py). */
-import { call } from "../api";
+import { call } from "./stillOpen";
 
 /** TR1: one chosen set at one value of the column studied */
 export interface AcrossCell {
@@ -28,8 +28,8 @@ export interface AcrossSens { column: string; cells: number; ran: number; fails:
 /** TR21: one option of a parameter - its best sets of the other parameters (at its own value), its price against the
  *  best option; none holds: the closest set and what it breaks; its best set's goal run by run (or by height steps). */
 export interface AcrossOption {
-  value: string | number; sets: number; holding: number; best: number | null; price: number | null; pricePct: number | null;
-  top: (AcrossCell & { place: number; /** where it was measured, by what is not taken into account */ left?: { column: string; at: (string | number)[] }[]; params: Record<string, string | number | null>; pricePct?: number | null })[];
+  value: string | number; sets: number; holding: number; /** some run gave no result: not known */ open?: number; best: number | null; price: number | null; pricePct: number | null; /** measured at another value of what is not taken into account than the best: no price */ elsewhere?: boolean;
+  top: (AcrossCell & { place: number; /** several goals: each one's number */ goals?: { column: string; value: number | null }[]; /** where it was measured, by what is not taken into account */ left?: { column: string; at: (string | number)[] }[]; params: Record<string, string | number | null>; pricePct?: number | null })[];
   closest?: (AcrossCell & { params: Record<string, string | number | null> }) | null;
   bestRuns?: { goal: (number | null)[]; w?: number[]; n?: number } | null;
   /** options that may not be set beside each other: the best of each in each scenario, ★ the best there */
@@ -42,7 +42,7 @@ export interface AcrossAnswer {
   /** several goals: what is best is by all of them */ goals?: string[]; /** the inputs not taken into account */ unused?: string[]; /** sets run at every value, of how many */ everywhere?: number; sets?: number; /** inside a value the sets were measured in different scenarios */ inside?: boolean;
   column: string; values: (string | number)[]; params: string[]; scenarios?: string[]; outputs?: string[]; goal: { column: string; direction: "min" | "max" };
   conditions: { label: string; column: string; op?: string | null; limit: number | null }[];
-  perValue: { value: string | number; sets: number; holding: number; best: number | null;
+  perValue: { value: string | number; sets: number; holding: number; best: number | null; goals?: { column: string; value: number | null }[];
     /** TR10: the goal over every set that holds there, worst to best ([min, max]; null: none holds) */
     goalRange?: [number, number] | null; bestParams: Record<string, string | number | null> | null; runs: number }[];
   chosen: AcrossChosen[]; top: number;
@@ -61,21 +61,36 @@ export interface SweepColumn {
   values?: (number | string)[]; role: Role; scale: Scale;
   /** a text column whose values are file names or paths (a recording) */
   paths?: boolean;
+  /** its unit, as the file says it: in a line under the names, or a sign on each number (54.6%); absent: none, or the name has it */
+  unit?: string;
   /** SF-1: why the role was guessed, as a code the page words (swWhy_*) */
   why?: { code: string; args: Record<string, string | number> };
 }
+export interface NotNumbers { column: string; n: number; first: string; row: number; /** of several tables: which */ table?: string }
 export interface SweepSummary {
   rows: number; params: string[]; holds: string[]; outputs: string[];
-  combos: number; sets: number; complete: number; missing: number; duplicates: number; failedRuns: number;
+  combos: number; sets: number; complete: number; missing: number; duplicates: number; failedRuns: number; /** RB-1: cells that are not numbers in a column of numbers, read as empty (absent: none) */ notNumbers?: NotNumbers[];
   /** every run of the table, when the conditions' values keep only some (`rows` is then those) */
   rowsAll?: number;
   /** SF-1: the columns only some of the tables put together have */
   onlyIn?: { column: string; tables: string[] }[];
+  /** what the file was taken for, in one line, and what of it is asked */
+  readAs?: Concluded[];
+  asks?: FileAsk[];
 }
+/** How a file is read, when a person says it: the row of the names (the first is 1), what a comma is, blanks as the value above them. */
+export interface HowRead { header?: number; decimal?: "," | "."; fill?: boolean; /** rows of the file that are runs, or none, whatever they look like */ keep?: number[]; drop?: number[];
+  /** labels that differ by spaces and case are one; similar: by - and _ too */ join?: boolean; similar?: boolean; /** numbers that say nothing was measured */ missing?: number[]; /** the lines above the blocks as a column */ blocks?: boolean;
+  units?: Record<string, string>; cells?: Record<string, "numbers" | "words" | "yesno">; /** which of an Excel file's sheets */ sheet?: string }
+/** Where the file can be read in two ways: the question, each way and which is taken until it is answered. */
+export interface FileAsk { ask: Concluded; now: number; options: { say: Concluded; read: HowRead }[]; table?: string }
+/** The first rows of a file, to choose from. */
+export interface FileRows { path: string; files: string[]; rows: string[][]; header: number; units: number | null; read: HowRead; found: { filled?: { columns: string[]; cells: number }; blanks?: { columns: string[]; cells: number }; left?: { row: number; kind: string; first: string }[]; joined?: { column: string; to: string; was: string }[]; missing?: { column: string; value: number }[]; undressed?: { column: string; cell: string }[]; words?: { column: string; cell?: string }[]; as_words?: string[]; yesno?: string[]; sheets?: { n: number; name: string; names: string[] }; blocks?: { column: string } };
+  columns: string[]; units_of: Record<string, string>; /** the decimal mark it is read with */ decimal: string; /** the columns that say passed or failed */ verdicts: string[] }
 /** How a table was made, to make it again (a saved study): a file (with what was merged into it in
  *  place, before 2026-11-02), or tables merged into a new one. */
 export type TableRecipe =
-  | { path: string; merged?: { path: string; keys?: string[]; prefer?: string }[] }
+  | { path: string; /** how the file is read, as chosen by hand (none: found by itself) */ read?: HowRead; merged?: { path: string; keys?: string[]; prefer?: string }[] }
   | { merge: MergeSpec & { parts: TableRecipe[] } };
 /** A merge of the Data step: rows added (concat) or side by side on key columns (join). */
 export interface MergeSpec { names: string[]; how: "concat" | "join"; keys: string[]; source: string; dedupe: boolean;
@@ -85,20 +100,25 @@ export interface SweepOpened {
   id: string; path: string; name: string; rows: number; columns: SweepColumn[];
   head: (number | string | null)[][]; summary: SweepSummary; seconds: number;
   recipe?: TableRecipe;
+  /** what of the file is no run (a title, the units, a total) and what was read as meant: the server's sentences (absent: nothing) */
+  read?: Concluded[];
+  /** the names a table's columns had before, where that changed ("force.1" -> "force (column 7)"): what a saved study calls them */
+  was?: Record<string, string>;
   /** B4: empty lines / rows of empty cells skipped while reading (absent: none) */
   skipped?: { rows: number; where: { file: string; lines: number[] }[] };
   /** RB-1: cells that are not numbers in a column of numbers, read as empty (absent: none) */
-  notNumbers?: { column: string; n: number; first: string; row: number }[];
+  notNumbers?: NotNumbers[];
 }
 
 import type { WireCol } from "./decode";
+import { FILE_NOTICE, refusedText } from "./refused";
 import type { Doubles, Show, StripWarning } from "./stripApi";
 import type { RunSelection, WireFilter } from "./selection";
-import type { AcrossSpec, CellFix, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, Concluded, Beside, Stands, LeftOut, Missed, MissedBest } from "./model";
+import type { AcrossSpec, CellFix, RunValues, Condition, Density, Derived, Judge, McAnswer, McStatistic, Objective, SetOp, Tolerance, Chosen, Conclusion, ConclusionAssumption, ConclusionPreferred, Concluded, Beside, Stands, LeftOut, Missed, MissedBest } from "./model";
 import type { OptionNode, OptionTreeAnswer } from "./options";
 
 /** The study a table belongs to and its choices of what is counted (backend svcore/counted.of_table). */
-export interface CountsBlock { path: string; table: string; not_counted: number[]; left_out: number[]; gone_on_without: number[]; tables_not_counted: string[] }
+export interface CountsBlock { path: string; table: string; not_counted: number[]; left_out: number[]; gone_on_without: number[]; tables_not_counted: string[]; /** the names of now, saved or not: the program's -> the study's */ rename?: Record<string, string> }
 
 /** What the server is asked: the roles of the columns and the question. */
 export interface WireQuestion {
@@ -144,7 +164,7 @@ interface WireAnswer {
   monteCarlo?: McAnswer;
   missed?: Missed; leftOut?: LeftOut[];
   /** C1, A4: what is not as it should be in what was counted (the strip words it) */
-  warnings?: StripWarning[];
+  warnings?: StripWarning[]; computed_on?: import("./stripApi").ComputedOn;
 }
 export interface SetDetail {
   /** how it stands: what was found one step from it - the conclusion's own count (T3.2) */
@@ -181,7 +201,7 @@ export interface SweepTemplate {
 }
 export interface VariantResult { holding?: number; sets?: number; error?: string; stands_said?: Concluded | null;
   best?: { value: number; params: Record<string, string | number | null>; score?: number | null } | null; /** no one best for all: the best of each scenario */ each?: { at: Record<string, string | number | null>; best: MissedBest | null }[]; conditions?: { label: string; met: number }[] }
-export interface PairMap { x: string; y: string; xs: (number | string)[]; ys: (number | string)[]; share: (number | null)[][]; best: (number | null)[][]; count: number[][] }
+export interface PairMap { x: string; y: string; xs: (number | string)[]; ys: (number | string)[]; share: (number | null)[][]; best: (number | null)[][]; count: number[][]; /** combinations there of which nobody can say: a run gave no result */ unknown?: number[][] }
 export type SuggestKind = "edge" | "best" | "disagree" | "gaps" | "missing" | "robust";
 interface Suggestion { params: Record<string, number | string | null>; kind: SuggestKind; from: number; param?: string; distance?: number; set?: number }
 
@@ -239,26 +259,30 @@ export const emptyColumns = (cols: Pick<SweepColumn, "name" | "distinct" | "miss
 /** A few names, then how many more. */
 export const namesShort = (names: string[], n = 6): string => names.slice(0, n).join(", ") + (names.length > n ? `, +${names.length - n}` : "");
 
+/** The study in hand, saved or not (studyStore registers it): what is said of its next round is of it, never of the file as last saved -
+ *  the page said 12 runs, and Run, which asks with the study in hand, 9. Nothing for a table that is no study's. */
+let inHandNow: (() => { path: string; study: unknown } | null) | null = null;
+export const registerStudyInHand = (f: typeof inHandNow): void => { inHandNow = f; };
+const handed = (q: { study?: unknown }): { study?: unknown } => {
+  const now = inHandNow?.(), of = (q.study as { path?: string } | undefined)?.path;
+  return now && of && of === now.path ? { study: now.study } : {};
+};
+
 export const sweepApi = {
   /** a table opened as a background job (owner, 2026-12-06: a big file must not stall the app): the jobs bar with
    *  Cancel when it takes a while; cancelled - an error that says so */
   open: async (path: string): Promise<SweepOpened> => {
     const [{ api }, { followJob }, { useApp }, { translate }] = await Promise.all([import("../api"), import("../files"), import("../store"), import("../i18n")]);
     const label = path.split(/[\\/]/).pop() || path;
-    const r = await followJob<SweepOpened>(await api.startJob("sweepOpen", { path }, label), label, 400);
+    useApp.setState((s) => ({ toasts: s.toasts.filter((x) => x.key !== FILE_NOTICE) }));
+    const r = await followJob<SweepOpened>(await api.startJob("sweepOpen", { path }, label), label, 400).catch((e: Error) => { throw new Error(refusedText(useApp.getState().lang, e.message)); });
     if (!r) throw new Error(translate(useApp.getState().lang, "swOpenStopped", { name: label }));
     noteRows(r.id, r.rows);
     if (r.skipped?.rows) {           // B4: said where every message goes (the notices), with where they were
       const lang = useApp.getState().lang;
       // (MS-1: an Excel or Parquet file has no line numbers - the file alone)
       const where = r.skipped.where.map((w) => translate(lang, w.lines.length ? "swRowsSkippedAt" : "swRowsSkippedIn", { file: w.file.split(/[\\/]/).pop() ?? w.file, lines: w.lines.join(", ") })).join("; ");
-      useApp.getState().toast({ kind: "info", text: translate(lang, "swRowsSkipped", { name: label, n: r.skipped.rows, where }), ms: 9000 });
-    }
-    if (r.notNumbers?.length) {      // RB-1: one "ERR" in an output used to make the column a text Scenario, silently
-      const lang = useApp.getState().lang;
-      const text = r.notNumbers.slice(0, 4).map((c) => translate(lang, "swNotNumbers", { n: c.n, column: c.column, first: c.first, row: c.row })).join(" ")
-        + (r.notNumbers.length > 4 ? " " + translate(lang, "swNotNumbersMore", { n: r.notNumbers.length - 4 }) : "");
-      useApp.getState().toast({ kind: "info", key: `sw-notnum:${r.path}`, text: `${label}: ${text}`, ms: 12000 });
+      useApp.getState().toast({ kind: "info", key: FILE_NOTICE, text: translate(lang, "swRowsSkipped", { name: label, n: r.skipped.rows, where }), ms: 9000 });
     }
     // MS-1: the columns with no value in any run - said once, with one click to hide them in Data (shown again there)
     const empty = emptyColumns(r.columns);
@@ -266,13 +290,13 @@ export const sweepApi = {
       const lang = useApp.getState().lang;
       const { useSweeps } = await import("./state");
       useApp.getState().toast({ kind: "info", key: `sw-empty:${r.path}`, ms: 12000,
-        text: translate(lang, "swEmptyCols", { name: label, n: empty.length, list: namesShort(empty) }),
-        action: { label: translate(lang, "swEmptyHide"), run: () => useSweeps.getState().setEmptyHidden(r.id, true) } });
+        text: translate(lang, empty.length === 1 ? "swEmptyCols1" : "swEmptyCols", { name: label, n: empty.length, list: namesShort(empty) }),
+        action: { label: translate(lang, empty.length === 1 ? "swEmptyHide1" : "swEmptyHide"), run: () => useSweeps.getState().setEmptyHidden(r.id, true) } });
     }
     return r;
   },
   summary: (id: string, roles: Record<string, Role>, holdValues?: Record<string, (string | number)[]>,
-    edits?: { cells?: CellFix[]; rowFilter?: string; derived?: Derived[]; need?: string[] }) =>
+    edits?: { cells?: CellFix[]; rowFilter?: string; derived?: Derived[]; need?: string[]; /** the goal and the limits: a cell written "<0.05" may be judged by one */ judged?: object }) =>
     heavy<SweepSummary>("summary", { id, roles, ...(holdValues ? { holdValues } : {}), ...(edits ?? {}) })
       .then((r) => { noteRows(id, r.rowsAll ?? r.rows); return r; }),
   combine: (ids: string[], spec: MergeSpec, name: string) => call<SweepOpened>("/api/sweep/combine", { ids, ...spec, name }).then(opened),
@@ -310,13 +334,13 @@ export const sweepApi = {
   /** `lane`: a newer call in the same lane of the table stops this one on a big table (the answer, the runs to draw) */
   /** rules T - T3: the whole conclusion of the answer on screen, asked after it (the answer never waits for it) */
   /** the page for the boss, made by the server; file: what its file is called */
-  boss: (a: BossAsk) => call<{ html: string; title: string; file: string; decided: boolean }>("/api/sweep/boss", a),
+  boss: (a: BossAsk) => call<{ html: string; title: string; file: string; decided: boolean }>("/api/sweep/boss", { ...a, ...handed(a.question) }),
   /** ... as a file: .html, .pdf (this page printed by the computer's browser, else the report's PDF) or .docx */
-  bossSave: (a: BossAsk, path: string) => call<{ path: string; made: "page" | "browser" | "report" }>("/api/sweep/boss/save", { ...a, path }),
-  conclusion: (id: string, question: ConclusionQuestion) => call<Conclusion>("/api/sweep/conclusion", { id, question }),
-  whatIf: (id: string, question: ConclusionQuestion, column: string, value: string | number) => call<WhatIf>("/api/sweep/what-if", { id, question, column, value }),
+  bossSave: (a: BossAsk, path: string) => call<{ path: string; made: "page" | "browser" | "report" }>("/api/sweep/boss/save", { ...a, ...handed(a.question), path }),
+  conclusion: (id: string, question: ConclusionQuestion) => call<Conclusion>("/api/sweep/conclusion", { id, question, ...handed(question) }),
+  whatIf: (id: string, question: ConclusionQuestion, column: string, value: string | number) => call<WhatIf>("/api/sweep/what-if", { id, question, ...handed(question), column, value }),
   /** the block to keep for a decision (the study's `chosen`, a table's question.chosen) - the page saves it */
-  choose: (id: string, question: ConclusionQuestion, set: Record<string, string | number>, why: string) => call<Chosen>("/api/sweep/choose", { id, question, set, why }),
+  choose: (id: string, question: ConclusionQuestion, set: Record<string, string | number>, why: string) => call<Chosen>("/api/sweep/choose", { id, question, ...handed(question), set, why }),
   evaluate: (id: string, question: WireQuestion, runs: boolean, draw?: { cap: number; select?: RunSelection; pinned?: number | null;
     over?: string; axes?: { column: string; scale: string }[]; colour?: unknown; columns?: string[] }, lane?: "answer" | "runs") =>
     heavy<WireAnswer>("evaluate", { id, question, runs, ...(runs && draw ? { cap: draw.cap, ...(draw.select ? { select: draw.select } : {}),
@@ -339,14 +363,19 @@ export const sweepApi = {
   merge: (id: string, path: string, keys: string[], prefer: "new" | "old" | "both") =>
     call<SweepOpened & { added: number; replaced: number; sources: string[] }>("/api/sweep/merge", { id, path, keys, prefer }).then(opened),
   unmerge: (id: string, path: string) => call<SweepOpened & { sources: string[] }>("/api/sweep/unmerge", { id, path }).then(opened),
-  exportSets: (id: string, question: WireQuestion, sets: number[], columns: string[], labels: Record<string, string>, path: string) =>
-    call<{ path: string; rows: number }>("/api/sweep/export-sets", { id, question, sets, columns, labels, path }),
+  exportSets: (id: string, question: WireQuestion, sets: number[], values: SetColumns, columns: string[], labels: Record<string, string>, path: string) =>
+    call<{ path: string; rows: number }>("/api/sweep/export-sets", { id, question, sets, values, columns, labels, path }),
   /** what the brush of All runs selects, on the whole table (sweeps/selection.ts) */
   select: (id: string, question: WireQuestion, sel: RunSelection) =>
     call<{ sets: number[]; runs: number; total: number }>("/api/sweep/select", { id, question, ...sel }),
-  exportRows: (id: string, question: WireQuestion, sel: { sets?: number[]; rows?: number[]; select?: RunSelection }, path: string) =>
+  exportRows: (id: string, question: WireQuestion, sel: { sets?: number[]; rows?: number[]; select?: RunSelection; values?: SetColumns }, path: string) =>
     call<{ path: string; rows: number }>("/api/sweep/export-rows", { id, question, ...sel, path }),
+  /** the app was started again under the open page: the table made again under its id */
+  reopen: (id: string, recipe: TableRecipe, name: string) => call<{ id: string; rows: number }>("/api/sweep/reopen", { id, recipe, name }),
   reload: (id: string) => call<SweepOpened>("/api/sweep/reload", { path: id }).then(opened),
+  /** the file's first rows and how it is read now; nothing changes */
+  fileRows: (id: string, path = "") => call<FileRows>("/api/sweep/read-as", { id, path, look: true }),
+  readAs: (id: string, path: string, read: HowRead, table = "", add = false) => call<SweepOpened>("/api/sweep/read-as", { id, path, read, table, add }).then(opened),
   changed: (id: string) => call<{ changed: boolean; missing?: boolean }>(`/api/sweep/changed?id=${encodeURIComponent(id)}`),
   templates: () => call<{ templates: SweepTemplate[]; folder: string }>("/api/sweep/templates"),
   saveTemplate: (name: string, template: Omit<SweepTemplate, "name">) => call<{ templates: SweepTemplate[] }>("/api/sweep/templates/save", { name, template }),
@@ -377,11 +406,16 @@ export const sweepApi = {
   loadText: (path: string) => call<{ path: string; text: string }>("/api/sweep/load-text", { path }),
   autosave: () => call<{ state: unknown; damaged?: string }>("/api/sweep/autosave"),
   autosaveSave: (state: unknown) => call<{ ok: boolean }>("/api/sweep/autosave", state),
+  /** the runs in these rows, by their values */
+  runsAt: (id: string, rows: number[]) => call<{ runs: Record<string, RunValues> }>("/api/sweep/runs-at", { id, rows }),
   /** extra: sets by their parameters, each for the combinations with these condition values (Split by) */
-  exportRerun: (id: string, question: WireQuestion, sets: number[], onlyMissing: boolean, path: string,
+  exportRerun: (id: string, question: WireQuestion, sets: number[], values: SetColumns, onlyMissing: boolean, path: string,
     extra: { params: Record<string, string | number | null>; holds: Record<string, string | number> }[] = []) =>
-    call<{ path: string; rows: number }>("/api/sweep/export", { id, question, sets, onlyMissing, path, extra }),
+    call<{ path: string; rows: number }>("/api/sweep/export", { id, question, sets, values, onlyMissing, path, extra }),
 };
+
+/** The inputs of some combinations, a list for each: what they are, whatever their numbers are by now. */
+export type SetColumns = Record<string, (string | number | null)[]>;
 
 /** MF09: the sets' shape (svcore/sweep/clusters.py analyse); rows in the order of `sets`. */
 export interface ClustersResult {

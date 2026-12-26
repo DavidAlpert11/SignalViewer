@@ -3,6 +3,7 @@
    study whose runs are made here, an output when it holds numbers and nothing when it holds text (a program's own status
    or file name is not a parameter: a text column split each set in two); the app's own columns are never an input. */
 import type { Role as AreaRole } from "./api";
+import { namesIn } from "./colRef";
 import { mcOf, numberColumns } from "./setup";
 import { optionColumns, ownedColumns } from "./options";
 import { areaRoles } from "./studyRoles";
@@ -53,11 +54,14 @@ export function studyTableRoles(s: Study, spec: StudyTable, columns: Col[]): Rec
   const { named, gone } = namedRoles(s, spec, columns.map((c) => c.name));
   const was = Object.fromEntries(columns.map((c) => [c.name, c.role]));
   const program = runsHere(s), numbers = numberColumns(s), saysOutputs = Object.values(spec.roles ?? {}).includes("output");
+  // what the goal and the limits read is a result, also while no run has a value for it (a round stopped at once)
+  const own = ownNames(spec, columns.map((c) => c.name)), asked = new Set([spec.objective?.expr ?? "", ...(spec.constraints ?? [])].flatMap(namesIn).map((c) => own[c] ?? c));
   const rest: Record<string, AreaRole> = {};
   for (const c of columns) {
     if (c.name in named) continue;
     if (c.name === "run_id" || (program && c.name === "round") || numbers.includes(c.name.toLowerCase())) rest[c.name] = "id";      // never a role of its own
     else if (program && (isOwn(c.name) || gone.has(c.name) || c.kind !== "number")) rest[c.name] = "ignore";
+    else if (program && asked.has(c.name)) rest[c.name] = "output";
     // SF1: Send runs names what varies and the scenarios, never the outputs - then every other number is an output
     else if (c.kind === "number" && (program || !saysOutputs) && (c.role === "param" || c.role === "hold")) rest[c.name] = "output";
   }

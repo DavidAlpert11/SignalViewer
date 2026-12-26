@@ -5,25 +5,27 @@
    The middle: a tool row (undo / redo; the guessed roles back; Template ▾), the shape of the study as one row of
    numbers, the table of columns - what each is, and what is asked of it (GoalsStep's cells). The side panel: the goal
    now, then folding parts - each condition's values, the new columns, the goal's rarer options. */
-import { marked } from "../../i18n/drawn";
+import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
-import { pickPath, useApp, type MenuItem } from "../../store";
-import { useT, type TFn, type TKey } from "../../i18n";
+import { useApp, type MenuItem } from "../../store";
+import { FileReadNote } from "./FileRead";
+import { onlyInSaid } from "../../sweeps/onlyIn";
+import NotNumbersNote from "./NotNumbersNote";
+import { useT, type TKey } from "../../i18n";
 import { Icon } from "../../icons";
 import { sweepApi, type Role } from "../../sweeps/api";
 import { assumptionsOf, useSweeps, type Study, type StudyColumn } from "../../sweeps/state";
-import { templateSummary } from "../../sweeps/templates";
 import { colLabel, newHoldColumns } from "../../sweeps/view";
 import { SOURCE } from "../../sweeps/readyTables";
-import { stem } from "../../sweeps/stripText";
+import { roundsIn, stem } from "../../sweeps/stripText";
 import DerivedEditor from "./DerivedEditor";
 import OptionsEditor, { OptionsFound } from "./OptionsEditor";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { optionColumns, removeOption } from "../../sweeps/options";
 import { asOption, baseOf, type RoleChoice } from "../../sweeps/columnRoles";
-import { fmtValue } from "../../sweeps/scales";
-import { notify, notifyError } from "../../sweeps/notify";
+import { fmtValue, signed } from "../../sweeps/scales";
+import { notify } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
 import { editStudy } from "../../sweeps/studyStore";
 import { planColumns, planRole, setEnvelope, setPlanRole } from "../../sweeps/setup";
@@ -187,28 +189,6 @@ function NothingBox({ study }: { study: Study }) {
   );
 }
 
-/** Save: the template as a JSON file to share (and kept in the templates); Load: one from a file. */
-async function saveTemplateFile(t: TFn, study: Study) {
-  const p = await pickPath({ mode: "save", title: t("swSaveTemplate"), exts: [".json"], defaultName: study.name.replace(/\.[^.]+$/, "") + "_template.json" });
-  if (!p) return;
-  const name = (p.split(/[\\/]/).pop() ?? "template").replace(/\.json$/i, "");
-  try {
-    await useSweeps.getState().saveTemplate(name);
-    const r = await sweepApi.exportTemplate(name, p);
-    notify(t("swSaved", { path: r.path }));
-  } catch (e) { notifyError(e); }
-}
-async function loadTemplateFile(t: TFn) {
-  const p = await pickPath({ mode: "open", title: t("swLoadTemplate"), exts: [".json"] });
-  if (!p) return;
-  try {
-    const st = useSweeps.getState();
-    const name = await st.importTemplate(p);
-    const r = st.applyTemplate(name);
-    if (r) notify(templateSummary(t, r), r.skippedFormulas.length || r.newColumns.length ? "info" : "info", 12000);
-  } catch (e) { notifyError(e); }
-}
-
 export function RolesCenter({ study }: { study: Study }) {
   const t = useT();
   const st = useSweeps.getState();
@@ -261,13 +241,18 @@ export function RolesCenter({ study }: { study: Study }) {
   };
   const part = partOf(study), once = !!part && part.each.length === part.scenarios && part.each.reduce((n, x) => n + x.sets, 0) === part.sets;
   const all = sm.rowsAll ?? sm.rows, q = study.question, g = q.goals[q.active], ps = sm.params.map((c) => colLabel(t, study, c)).join(" + ");
+  // one count of rows with no result on every screen: the answer's, once there is one; and what was unticked is said here too
+  const on = study.answer?.computed_on, noRes = on?.no_result ?? sm.failedRuns, off = on?.not_counted ?? [], offT = on?.tables_not_counted ?? [];
+  const out = joined([off.length ? t(off.length === 1 ? "ecOutRound" : "ecOutRounds", { list: roundsIn(off) }) : "", offT.length ? t("ecOut", { list: joined(offT.map((x) => marked`\u2068${stem(x.name)}\u2069`), ", ") }) : ""].filter(Boolean), " · ");
+  // (what is not counted is in none of the numbers under this line: here neither)
+  const rows = out && on ? Math.min(sm.rows, on.runs) : sm.rows, sets = out ? study.answer!.counts.sets : sm.sets;
   const values = (c: StudyColumn) => c.values ?? [];
   const mcCol = cols.find((c) => c.role === "mc_seed" && !removed.has(c.name));
   const parts: PagePart[] = [
     { id: "goal", group: "goal", title: t("pgMore"), used: g.judge && g.judge !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${g.judge}`) }) : q.robust && Object.keys(q.robust).length ? t("ecUseGoal") : "", body: () => <GoalPart study={study} /> },
     goalsPart(t, study),
     { id: "options", group: "inputs", title: t("swOptions"), used: tree ? t("ecUseOptions", { v: marked`\u2068${optionColumns(tree).map((c) => colLabel(t, study, c)).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
-    { id: "mc", group: "inputs", title: t("mcTitle"), used: mcCol ? marked`${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
+    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mcCol && !program, used: mcCol ? marked`${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
     ...tableParts(t, study),
   ];
   const kindSaid = (c: StudyColumn, ch: RoleChoice) => { const v = q.assumed?.[c.name], p = q.prefer?.[c.name];
@@ -287,16 +272,16 @@ export function RolesCenter({ study }: { study: Study }) {
   };
   return (
     <>
-      <PageHead answer={<><span className="ec-runs" data-n={sm.rows}>{sm.rowsAll !== undefined && sm.rowsAll !== sm.rows ? t("swNOfM", { n: sm.rows.toLocaleString(), of: all.toLocaleString() }) : sm.rows.toLocaleString()}</span> {t(sm.rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
-        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sm.sets.toLocaleString(), p: marked`\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
-          {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{sm.failedRuns > 0 && <span className="sw-warn-txt"> · {t("ecRunsFailed", { n: sm.failedRuns.toLocaleString() })}</span>}</>}
+      <PageHead answer={<><span className="ec-runs" data-n={rows}>{all !== rows ? t("swNOfM", { n: rows.toLocaleString(), of: all.toLocaleString() }) : rows.toLocaleString()}</span> {t(rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
+        lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sets.toLocaleString(), p: marked`\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
+          {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{noRes > 0 && <span className="sw-warn-txt" data-n={noRes}> · {t(noRes === 1 ? "ecNoResult1" : "ecNoResult", { n: noRes.toLocaleString() })}</span>}{out && <span className="sw-warn-txt" data-out="1"> · {out}</span>}</>}
         good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
         primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} parts={parts}
-        more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : []),
-          { group: "table", item: { label: `${t("swTemplate")}: ${t("swSaveTemplateFile")}`, run: () => { void saveTemplateFile(t, study); } } },
-          { group: "table", item: { label: `${t("swTemplate")}: ${t("swLoadTemplate")}`, run: () => { void loadTemplateFile(t); } } }]} />
-      {sm.duplicates > 0 && <p className="sw-warn">{t("swDuplicates", { n: sm.duplicates })}</p>}
-      {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{sm.onlyIn!.map((x) => t("swOnlyInTables", { c: x.column, list: x.tables.map(stem).join(", ") })).join(" · ")}</p>}
+        more={[...(changed ? [{ group: "table" as const, item: { label: t("swResetGuessed"), run: st.resetRoles } }] : [])]} />
+      <NotNumbersNote study={study} />
+      <FileReadNote study={study} />
+      {sm.duplicates > 0 && <p className="sw-warn">{t(sm.combos > 1 ? "swDuplicates" : "swDuplicatesFlat", { n: sm.duplicates })}</p>}
+      {(sm.onlyIn ?? []).length > 0 && <p className="hint sw-only-in">{onlyInSaid(t, sm.onlyIn!)}</p>}
       {check.size > 0 && <p className="hint sw-check-note">{t("swToCheck", { n: check.size })}</p>}
       <OptionsFound study={study} />
       <NothingBox study={study} />
@@ -320,9 +305,9 @@ export function RolesCenter({ study }: { study: Study }) {
                     </select>
                   )}</td>
                 <td className="hint sw-range-cell" title={c.kind === "number" ? t("swKindNumber") : t("swKindText")}>{goal.dist(c.name)}
-                  <span>{c.values && c.values.length <= 6 ? c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : v)).join(", ")
-                    : c.min !== undefined && c.max !== undefined ? `${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
-                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {t(c.distinct === 0 ? "swIsEmpty" : "swTellsNothing")}</span> : null}
+                  <span>{c.values && c.values.length <= 6 ? joined(c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : typeof v === "number" ? signed(String(v)) : v)), ", ")
+                    : c.min !== undefined && c.max !== undefined ? marked`${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
+                  {tellsNothing(c) ? <span className="sw-warn-txt"> · {c.distinct === 0 ? t("swIsEmpty") : c.missing > 0 ? t("swFilledIn", { n: (all - c.missing).toLocaleString(), of: all.toLocaleString() }) : t("swTellsNothing")}</span> : null}
                   {ch === "assume" && values(c).length > 1 && q.assumed?.[c.name] === undefined && <AssumeAsk values={values(c)} onPick={(v) => assumeAt(c.name, v)} />}</td>
                 {plan && <td className="pl-envelope" data-col={c.name}>{envelope(c, ch)}</td>}
                 <td className="num pl-count">{baseOf(ch) === "param" || baseOf(ch) === "hold" ? c.distinct.toLocaleString() : ""}</td>

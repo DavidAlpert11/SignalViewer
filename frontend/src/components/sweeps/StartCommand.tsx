@@ -15,7 +15,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
 import { ReadLine } from "./FieldHelp";
 import { InputAnswer, OpenLine } from "./StartInputs";
-import { OPEN_WORDS, openOf, wireAnswers, type Answer, type LineState } from "../../sweeps/startLine";
+import { corrected, OPEN_WORDS, openOf, wireAnswers, type Answer, type LineState } from "../../sweeps/startLine";
 
 const INPUTS = new Set<PlanRole>(["param", "option", "hold", "assume"]);
 const corrections = (s: LineState): Correction[] => [...Object.values(s.fixes), ...(s.folder ? [{ program_folder: s.folder }] : [])];
@@ -79,7 +79,7 @@ export default function LineRead({ text, state, setState, into, onDone }: { text
               <tr key={u.i} data-i={u.i} data-means={u.meaning} className={odd.length ? "unsure" : asks ? "asks" : undefined}>
                 <td><code dir="ltr">{u.typed}</code></td>
                 <td>
-                  <Means t={t} u={u} onFix={(c) => setState({ ...state, fixes: { ...state.fixes, [u.i]: { ...state.fixes[u.i], i: u.i, ...c } } })} />
+                  <Means t={t} u={u} onFix={(c) => setState(corrected(state, u.i, String(u.args?.name ?? ""), c))} />
                   {odd.map((s) => <ReadLine key={s.code} said={s} />)}
                 </td>
                 <td>{was ? <span className="hint" data-as-study={was.name}>{was.text ? t("ssAsStudy", { values: marked`\u2066${was.text}\u2069` }) : t("ssAsStudyNone")}</span> : col ? <InputAnswer name={col.name} value={String(col.value ?? "")} answer={answers[col.name]} onAnswer={(a) => say(col.name, a)} now={asks} first={col.name === openNames[0]} />

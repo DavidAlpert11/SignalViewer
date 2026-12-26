@@ -4,6 +4,7 @@
 import { useT } from "../../i18n";
 import type { MenuItem } from "../../store/types";
 import { useAdvancedSaid } from "../../sweeps/advancedSaid";
+import { allTools } from "../../sweeps/more";
 import { mergeRound } from "../../sweeps/mergeRound";
 import { loopAct } from "../../sweeps/loopAct";
 import { openMenu } from "../Overlays";
@@ -22,8 +23,7 @@ export function MoreMenu({ s, table, running, sent, any }: { s: MoreState; table
     ...(running ? [{ label: t("lpStopAfter"), title: t("lpStopAfterHint"), run: () => { void loopAct(t, "stop"); } },
       { label: t("nrMergeNow"), title: t("nrMergeNowTip"), run: () => { void mergeRound(t).then(table.again); } }] : []),
     { label: t("rvUntil"), disabled: running, run: () => s.show("until", true) },
-    { label: t("rvRounds"), checked: s.tab === "rounds" || undefined, run: () => s.setTab("rounds") },
-    { label: t("nrTabMap"), checked: s.tab === "map" || undefined, run: () => s.setTab("map") },
+    ...(any ? [{ label: t("rvRounds"), checked: s.tab === "rounds" || undefined, run: () => s.setTab("rounds") }] : []),
     ...(sent ? [{ label: t("rvSentRuns", { k: sent }), checked: (s.tab === "runs" && table.view === "sent") || undefined, run: runs(() => table.setView("sent")) }] : []),
     { label: "", sep: true, run: () => {} },
     { label: t("rxEach"), title: t("rxEachTip"), checked: table.each || undefined, disabled: table.view === "sent", run: runs(() => table.setEach(!table.each)) },
@@ -31,6 +31,7 @@ export function MoreMenu({ s, table, running, sent, any }: { s: MoreState; table
     { label: "", sep: true, run: () => {} },
     { label: t("rvAdvanced", { said }), run: () => s.show("advanced", true) },
     ...(any ? [{ label: t("lpStartOverBtn"), title: t("lpResetHint"), disabled: running, run: () => { void loopAct(t, "reset"); } }] : []),
+    ...allTools(t, [{ label: t("nrTabMap"), checked: s.tab === "map" || undefined, run: () => s.setTab("map") }]),
   ];
   return (
     <button className="btn outline rm-more" aria-haspopup="menu" onClick={(e) => {

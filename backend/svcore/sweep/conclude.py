@@ -25,9 +25,11 @@ import numpy as np
 import pandas as pd
 from scipy.special import gammaincc
 
+from svcore.formula import column_of, readable
 from svcore.whole import no_star
-from svcore.sweep.evaluate import Prepared, _py
+from svcore.sweep.evaluate import Prepared, _py, tried_sets
 from svcore.sweep.grid import Grid
+from svcore.sweep.numbers import number
 
 MOST_SETS = 200_000                          # above it nothing is looked for: an answer may not wait for it
 SHOWN = 3
@@ -55,6 +57,10 @@ TEXTS = {
     "judged_with": "{goal} is {then}, with {assumed}.",
     "judged_over_with": "{goal} is {then} {judge} over {over}, with {assumed}.",
     "judged_some": "{goal} is {then} {judge} over the {k} of {n} scenarios it ran.",
+    "repeats": "Each was run {k} times there: the worst of them counts.",
+    "repeats_upto": "Some were run up to {k} times there: the worst of them counts.",
+    "repeats_by_upto": "Some were run up to {k} times there, and each is judged {judge}.",
+    "repeats_by": "Each was run {k} times there, and is judged {judge}.",
     "judge_worst": "at worst", "judge_mean": "on average", "judge_median": "at the median", "judge_p90": "at the 90 % mark", "judge_best": "at best",
     "solid": "Solid: all {all} one step away meet {lim}, the worst of them gives {worst}.",
     "edge_of_area": "Sensitive: {hold} of the {run} beside it meet {lim}.",
@@ -64,10 +70,14 @@ TEXTS = {
     "nearest": "The {run} nearest: {hold} meet {lim}.",
     "beside_worst": "{run} of the {all} one step away were run, the worst of them gives {worst}.",
     "beside_none": "None of the {all} one step away was run.",
-    "alone": "Nothing is one step away from it: its inputs have no steps.",
+    "alone": "Nothing is beside it: no other combination differs from it in one input only.",
     "assume_breaks": "If {column} is {value}, {n} breaks {lim}: {goal} is {then}.",
+    "assume_breaks_by": "If {column} is {value}, {n} breaks {lim}: {items}.",
     "assume_worse": "If {column} is {value}, {n} gives {goal} {then}, still within {lim}.",
     "assume_plain": "If {column} is {value}, {n} gives {goal} {then}.",
+    "assume_breaks_many": "If {column} is {value}, {n} breaks {lim}: {now}.",
+    "assume_worse_many": "If {column} is {value}, {n} gives {now}, still within {lim}.",
+    "assume_plain_many": "If {column} is {value}, {n} gives {now}.",
     "assume_unrun_at": "{n} has no result at {column} = {value}.",
     "assume_fine": "No other value of {column} that was run makes any of them worse.",
     "assume_unrun": "None of them has a result at another {column}.",
@@ -80,8 +90,11 @@ TEXTS = {
     "prefer_best": "With {column} = {value} the best is {set}: {goal} is {then}.",
     "prefer_cost": "It costs {price} of {goal}.",
     "prefer_apart": "It was measured at {at}, the best at {was}: no price can be told between them.",
+    "prefer_goals": "It gives {now}; the best gives {was}.",
     "prefer_free": "It costs nothing in {goal}.",
-    "prefer_none": "None of the {n} combinations with {column} = {value} meets {lim}.",
+    "prefer_none": "None of the {n} combinations that were run with {column} = {value} meets {lim}.",
+    "prefer_none_open": "None of the {n} combinations that came back with {column} = {value} meets {lim}; {k} more gave no result.",
+    "prefer_no_result": "What was run with {column} = {value} gave no result: not known.",
     "prefer_unrun": "No combination with {column} = {value} was run.",
     "prefer_not_input": "{column} is not an input that is chosen here.",
     "closest": "The closest is {set}: it breaks {limits}.",
@@ -102,6 +115,10 @@ TEXTS = {
     "own_holds": "With {column} {among} {n} meets {lim} too: {goal} is {then} at worst.",
     "own_gives": "With {column} {among} {n} gives {goal} {then} at worst.",
     "own_breaks": "{n} breaks {lim} if {column} is {among}: {goal} is {then}.",
+    "out_most": "{column} {then} (at most {limit})",
+    "out_least": "{column} {then} (at least {limit})",
+    "out_other": "{label} is not met",
+    "own_breaks_by": "{n} breaks {lim} if {column} is {among}: {items}.",
     "own_unrun": "{n} has no result at another {column}.",
     "lead_min": "Lowest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} more.",
     "lead_max": "Highest {goal}: {then}, {how}, at {set}. Solid: {then2}, at {set2}: {cost} less.",
@@ -110,6 +127,7 @@ TEXTS = {
     "how_edge": "sensitive", "how_single": "on a single value", "how_unknown": "not known whether it is solid",
     "why_not": "Why not {n} ({set}; {goal} {then}): {reasons}.",
     "why_single": "no combination beside it meets {lim}", "why_edge": "one step in {among} breaks {lim}",
+    "why_breaks_by": "it breaks {lim} if {column} is {among}: {items}",
     "why_prefer": "it needs {column} {value}, not {want}", "why_breaks": "it breaks {lim} if {column} is {among}",
     "check_double0": "no double rows", "check_double": "{k} double rows", "check_empty0": "no empty cells", "check_empty": "{k} empty cells",
     "check_shared0": "no combination is in two tables", "check_shared1": "1 combination is in more than one table", "check_shared": "{k} combinations are in more than one table",
@@ -119,7 +137,8 @@ TEXTS = {
     "pic_only": "{n} is good only at {input} = {value}",
     "pic_alone": "{n} is good at {input} = {value} and not one step beside it",
     "tried": "{n} of {of} combinations tried.",
-    "tried_more": "{n} of {of} combinations tried, and {more} at other values.",
+    "tried_short": "{k} of them did not run at {at}.",
+    "tried_more": "{all} combinations tried: {n} of the {of} typed, and {more} at other values.",
     "combinations": "{n} combinations were tried.",
     "all_hold": "All {n} meet {lim}: nothing is ruled out.",
     "split_low": "{input} separates them: up to {value}, {yes} of {of} meet {lim}; above it, {yes2} of {of2}.",
@@ -133,6 +152,8 @@ TEXTS = {
     "lim_one": "the limit",
     "lim_many": "the limits",
     "same_place": "The best of {table} is the same combination as {n}.",
+    "same_place_own": "The best of {table} is at the same values as {n}, with a {columns} of its own.",
+    "same_place_both": "The best of {table} is at the same values as {n}, as far as is known: it does not say {columns}, and has a {more} of its own.",
     "same_place_known": "The best of {table} is the same combination as {n}, as far as is known: it does not say {columns}.",
     "res_assumed": "{column} = {value} is assumed there.",
     "res_differs": "{column} differs by up to {pct} % in {count} of {of} shared runs.",
@@ -143,6 +164,7 @@ TEXTS = {
     "h_val": "{goal} {then}",
     "h_over": "over {lim} if {column} is {among} ({goal} {then})",
     "h_out": "outside {lim} if {column} is {among} ({goal} {then})",
+    "h_out_by": "{items} if {column} is {among}",
     "h_also": "also at {column} {among}: at worst {then}",
     "h_gives": "at {column} {among}: at worst {then}",
     "h_near": "{column} {then}, limit {limit}: only {left} left",
@@ -165,6 +187,7 @@ TEXTS = {
     "h_all_at": "All {k} at {column} {among}: \"{reason}\"",
     "h_some_at": "the {k} of round {now} at {column} {among}: \"{reason}\"",
     "h_reason": "\"{reason}\"",
+    "h_reason_some": "{k} of them: \"{reason}\"",
     "h_reasons": "\"{reason}\" ({k}), and {more} more",
     "h_again": "run again, they will probably fail the same way",
     "h_and_unmatched": "{k} of them came back and did not match what was sent",
@@ -229,6 +252,112 @@ TEXTS = {
     "h_program": "The program changed between round {was} and round {now}: the results are of two programs",
     "h_program_in": "The program changed inside round {now}: its results are of two programs",
     "h_no_result": "{k} of {of} rows have no result",
+    "h_part_set": "{set} has no result at {at}: it is not compared with the best",
+    "n_text": "{k} cells of {column} are not numbers: the first, \"{first}\", is in row {row} of the file. They are read as empty",
+    "n_text_1": "A cell of {column} is not a number: \"{first}\", in row {row} of the file. It is read as empty",
+    "n_names": "The names of the columns are in row {row} of the file{where}. What is above them is not read",
+    "n_units": "Row {row} of the file{where} has the units: it is not a run",
+    "n_total": "Rows {rows} of the file{where} sum up the others and are not runs: the first is \"{first}\"",
+    "n_total_1": "Row {row} of the file{where}, \"{first}\", sums up the others and is not a run",
+    "n_filled": "{k} blank cells of {columns}{where} are read as the value above them",
+    "n_filled_1": "A blank cell of {columns}{where} is read as the value above it",
+    "n_words": "{column}{where} is read as words: only {n} of its {of} cells are numbers, so it can have no limit and no goal",
+    "n_sheets": "The file{where} has {n} sheets: \"{name}\" is read, the others are not. Another can be chosen in How the file is read",
+    "n_second": "Another table begins at row {row} of the file{where}: only the one above it is read",
+    "n_again": "{k} rows of the file{where} are the names again, not runs: the first is row {row}",
+    "n_again_1": "Row {row} of the file{where} is the names again, not a run",
+    "n_nameless": "The file{where} has no line of names: its columns are called column 1, column 2 and so on",
+    "n_percent": "{column}{where} is shown in percent in Excel: {shown} there is the number {read} here",
+    "n_unit_cells": "{column}{where} has its unit in each cell (\"{cell}\"): its values are kept as labels. Read as numbers in How the file is read",
+    "n_words_all": "No cell of {column}{where} is a number, so it can have no limit and no goal (cells: {of})",
+    "n_sum": "Rows {rows} of the file{where} are the sums of the rows above them, not runs",
+    "n_sum_1": "Row {row} of the file{where} is the sum of the rows above it, not a run",
+    "n_mean": "Rows {rows} of the file{where} are the means of the rows above them, not runs",
+    "n_mean_1": "Row {row} of the file{where} is the mean of the rows above it, not a run",
+    "n_stat": "Rows {rows} of the file{where} are the smallest, the largest or the spread of the rows above them, not runs",
+    "n_stat_1": "Row {row} of the file{where} is the smallest, the largest or the spread of the rows above it, not a run",
+    "n_limit": "Rows {rows} of the file{where} are limits or targets, not runs: the first is \"{first}\"",
+    "n_limit_1": "Row {row} of the file{where}, \"{first}\", is a limit or a target, not a run",
+    "n_heading": "Rows {rows} of the file{where} are headings above a block of runs: the first is \"{first}\"",
+    "n_heading_1": "Row {row} of the file{where}, \"{first}\", is a heading above a block of runs",
+    "n_note": "Rows {rows} of the file{where} are lines of text and are left out: the first is \"{first}\"",
+    "n_note_1": "Row {row} of the file{where}, \"{first}\", is a line of text and is left out",
+    "n_noinputs": "Rows {rows} of the file{where} have results but no inputs, so they are left out",
+    "n_noinputs_1": "Row {row} of the file{where} has results but no inputs, so it is left out",
+    "n_chosen": "Rows {rows} of the file{where} are left out by hand",
+    "n_chosen_1": "Row {row} of the file{where} is left out by hand",
+    "n_joined": "In {column}{where}, spellings that differ by a space, a capital or a dot are read as one: \"{was}\" is \"{to}\"",
+    "n_pm": "{column}{where} is read without its ±: \"{cell}\" is {read}",
+    "n_paren": "A number in parentheses in {column}{where} is read as negative: \"{cell}\" is {read}",
+    "n_unit_off": "{column}{where} is read without the unit in its cells: \"{cell}\" is {read}",
+    "n_missing": "{k} cells of {column}{where} are {code_}, a sign that nothing was measured: they are read as empty (the first is row {row})",
+    "n_missing_1": "A cell of {column}{where} is {code_}, a sign that nothing was measured: it is read as empty (row {row})",
+    "n_blocks": "The lines above the blocks of rows{where} are read as a column, {column}",
+    "n_asked": "Not answered yet: {reasons} Read for now as: {items}",
+    "q_mark": "What do the numbers of {column} mean, such as {cells}?",
+    "q_labels": "Are \"{a}\" and \"{b}\" in {column} the same?",
+    "q_similar": "Are \"{a}\" and \"{b}\" in {column} the same? If they are, every combination was tested.",
+    "q_code": "{value} stands in {column} (cells: {k}), far from all the others. Does it say that nothing was measured?",
+    "q_blocks": "Every block of rows has the same combinations. Do the lines above them, such as \"{first}\", say what was tested?",
+    "q_blanks": "{k} cells of {columns} are blank, a block at a time. Do they mean the value above them?",
+    "o_values": "{cells}",
+    "o_same": "The same",
+    "o_two": "Two different ones",
+    "o_missing": "Nothing was measured",
+    "o_number": "A real result",
+    "o_column": "Yes, a column of their own",
+    "o_repeats": "No, the blocks repeat one another",
+    "o_above": "Yes, the value above",
+    "o_blank": "No, a value is missing",
+    "r_runs": "{n} runs",
+    "r_runs_1": "1 run",
+    "r_sets": "{n} runs, {sets} combinations",
+    "r_shape": "{n} runs = {sets} combinations × {k} values of {column}",
+    "r_cases": "{n} runs = {sets} combinations × {k} cases",
+    "r_part": "{n} runs, {sets} combinations, not every one at each {column}",
+    "r_comma": "decimal comma",
+    "r_names": "names in row {row}",
+    "r_units": "units in row {row}",
+    "r_left_sum": "rows {rows} left out (sums)",
+    "r_left_sum_1": "row {rows} left out (a sum)",
+    "r_left_mean": "rows {rows} left out (means)",
+    "r_left_mean_1": "row {rows} left out (a mean)",
+    "r_left_limit": "rows {rows} left out (limits)",
+    "r_left_limit_1": "row {rows} left out (a limit)",
+    "r_left_text": "rows {rows} left out (text)",
+    "r_left_text_1": "row {rows} left out (text)",
+    "r_left": "rows {rows} left out",
+    "r_left_1": "row {rows} left out",
+    "r_filled": "blanks of {columns} as above",
+    "r_joined": "spellings joined in {column}",
+    "r_words": "{n} cells are words",
+    "r_words_1": "1 cell is a word",
+    "r_missing": "{code_} is a missing result",
+    "r_asks": "{n} questions",
+    "r_asks_1": "1 question",
+    "r_times": "{n} runs = {sets} combinations × {k} values of {column} × {rep} repeats",
+    "r_repeats": "{n} runs = {sets} combinations × {rep} repeats",
+    "n_line": "How the file was read: {items}",
+    "n_as_words": "{column}{where} is kept as words, as chosen",
+    "edge_bad": "Sensitive: {k} of the {all} one step away do not meet {lim}.",
+    "edge_bad_1": "Sensitive: 1 of the {all} one step away does not meet {lim}.",
+    "h_bad": "{k} of {all} beside it do not meet {lim}",
+    "h_bad_1": "1 of {all} beside it does not meet {lim}",
+    "n_bound": "{k} cells of {column} are bounds, such as \"{cell}\" in row {row} of the file: whatever they are, it is sure whether they meet the limit, so each is judged by its bound",
+    "n_bound_1": "A cell of {column} is a bound, \"{cell}\" in row {row} of the file: whatever it is, it is sure whether it meets the limit, so it is judged by its bound",
+    "n_yesno": "{column}{where} is read as 1 for yes and 0 for no, as chosen",
+    "n_twice": "{k} rows of the file repeat an earlier one: the first is row {row}, the same as row {of}",
+    "n_twice_1": "Row {row} of the file is the same as row {of}",
+    "n_twice_in": "{k} rows of {table} repeat an earlier one: the first is row {row}, the same as row {of}",
+    "n_twice_in_1": "Row {row} of {table} is the same as row {of}",
+    "n_fixed_lost": "{k} values fixed by hand are not used: their runs are not in the table any more (the first: {set})",
+    "n_fixed_lost_1": "A value fixed by hand is not used: its run is not in the table any more ({set})",
+    "n_out_lost": "{k} runs that were left out are not in the table any more (the first: {set})",
+    "n_out_lost_1": "A run that was left out is not in the table any more ({set})",
+    "n_fixed_old": "{k} values fixed by hand were kept by row number only: if the table changed since, they may be of other runs (the first is now of {set}). Check them in Table tools",
+    "n_fixed_old_1": "A value fixed by hand was kept by its row number only: if the table changed since, it may be of another run (it is now of {set}). Check it in Table tools",
+    "n_out_old": "{k} runs are left out by row number only: if the table changed since, they may be other runs (the first is now {set})",
+    "n_out_old_1": "A run is left out by its row number only: if the table changed since, it may be another run (it is now {set})",
     "h_part": "{k} of {of} combinations were not measured at every {col}: they are not compared with the best",
     "h_pic": "{goal} by {input}",
     "h_pic_scenario": "{goal} by {input}, a colour for each {col}",
@@ -253,7 +382,8 @@ TEXTS = {
     "beside_worst_1": "1 of the {all} one step away was run, and gives {worst}.",
     "beside_none_1": "The only one a step away was not run.",
     "change_unrun_beside_1": "1 of the {all} one step away from ✓ was not run.",
-    "prefer_none_1": "The only combination with {column} = {value} does not meet {lim}.",
+    "prefer_none_1": "The only combination that was run with {column} = {value} does not meet {lim}.",
+    "prefer_none_open_1": "The only combination that came back with {column} = {value} does not meet {lim}; {k} more gave no result.",
     "combinations_1": "1 combination was tried.",
     "h_none_of_1": "The only combination with every run back does not meet {lim}",
     "h_not_known_1": "1 more lacks a result, so it is not known whether it meets {lim}",
@@ -282,6 +412,7 @@ TEXTS = {
     "change_none_beside_1": "Nothing that was tried changes the decision: the only one a step away meets {lim}.",
     "check_double_1": "1 double row",
     "check_empty_1": "1 empty cell",
+    "tried_short_1": "1 of them did not run at {at}.",
     "tried_1": "1 of {of} combinations tried.",
     "beside_worst_only": "The only one a step away gives {worst}.",
     "unknown_blank": "Not known whether it is solid: {k} of the {all} one step away lack a result.",
@@ -332,15 +463,15 @@ class Space:
 
 
 # the count that has words of its own when it is one: <code>_1
-ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "change_unrun_beside prefer_none combinations tried"),
-                            ("k", "judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "r_runs r_words r_asks prefer_none_open change_unrun_beside prefer_none combinations tried"),
+                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing n_bound edge_bad h_bad r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where")) for c in codes.split()}
 ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
 
 
 def show(v: Any, digits: int = 4) -> str:
-    return f"{v:.{digits}g}" if isinstance(v, (float, np.floating)) else str(v)
+    return number(v, digits) if isinstance(v, (float, np.floating)) else str(v)
 
 
 GOALS = ("then", "then2", "now", "worst", "limit", "low", "high")
@@ -359,7 +490,7 @@ def known(v: Any) -> bool:
 
 
 def exact(v: Any) -> str:
-    return f"{v:.10g}" if isinstance(v, (float, np.floating)) else str(v)
+    return "–" if v is None or v != v else f"{v:.10g}" if isinstance(v, (float, np.floating)) else str(v)
 
 
 def said(code: str, **args: Any) -> Dict[str, Any]:
@@ -683,7 +814,7 @@ def facts(tried: np.ndarray, holds: np.ndarray, limits: bool, space: Optional[Sp
     if space is not None and space.sets and space.inside:
         whole = "tried_all" if space.inside == space.sets > 1 else "tried"
         out.append(said(whole, n=space.inside, of=space.sets) if space.inside >= n else
-                   said("tried_all_more" if whole == "tried_all" else "tried_more", n=space.inside, of=space.sets, more=n - space.inside))
+                   said("tried_all_more" if whole == "tried_all" else "tried_more", n=space.inside, of=space.sets, more=n - space.inside, all=n))
     elif n:
         out.append(said("combinations", n=n))
     if limits and n >= SPLIT_EACH and holds[tried].all():
@@ -691,10 +822,28 @@ def facts(tried: np.ndarray, holds: np.ndarray, limits: bool, space: Optional[Sp
     return out
 
 
+def same_text(col: pd.Series, v: Any) -> np.ndarray:
+    from svcore.sweep.evaluate import same_value
+    return np.asarray(same_value(col, v), bool)
+
+
 def space_of(study: Any, values: pd.DataFrame) -> Optional[Space]:
     """The study's values to run, against the sets tried. None: no list of them, or its names are not the table's."""
-    from svcore import run_pool
+    from svcore import branches, run_pool
     try:
+        if branches.tree(study) is not None:             # design choices: each has its own inputs - their lists added, never multiplied
+            per = []
+            for path in branches.all_branches(study):
+                of = np.logical_and.reduce([same_text(values[c], v) for c, v in path]) if all(c in values.columns for c, _ in path) else np.zeros(len(values), bool)
+                one = space_of(branches.view(study, path), values[of].reset_index(drop=True))
+                if one is None or one.sets is None:
+                    return None
+                per.append(one)
+            both: Dict[str, List[float]] = {}
+            for x in per:
+                for c, vs in x.values.items():
+                    both[c] = sorted({*both.get(c, []), *vs})
+            return Space(sum(x.sets or 0 for x in per), sum(x.inside for x in per), both) if per else None
         pool = run_pool.of_study(study)
         if any(c not in values.columns for c in pool.names):
             return None
@@ -730,10 +879,11 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
     d = a["data"]
     if p.n_sets > MOST_SETS:
         return _silent("too_many")
-    holds, covered = d["#holds"] == 1, np.asarray(d["#covered"]) > 0
+    holds, covered = d["#holds"] == 1, tried_sets(d)
     own = p.params
     if q.get("options") or p.df[own].iloc[p.first_row].isna().any(axis=None):
-        return _silent("options")                         # a set of one design choice is no neighbour of another's
+        f = facts(covered, holds, bool(q.get("conditions")), space)                   # (how many were tried is known all the same)
+        return _silent("options", [x for x in f if x["code"] != "all_hold"])           # a set of one design choice is no neighbour of another's
     src = source_of(p.asked[0] if p.asked else p.df)
     unnamed = [src] if src else []
     g = grid_of(p)
@@ -761,6 +911,14 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
     return out
 
 
+def _tried_of(study: Any, r: Dict[str, Any]) -> np.ndarray:
+    """Per row of a study's ranking: run, whatever came of it (as evaluate.tried_sets)."""
+    from svcore import run_pool
+    from svcore import study as studies
+    ran = run_pool.taken_sets(study, r["shared"], sorted(studies.round_choice(study, "not_counted")), ran=True)
+    return np.array([any(t["covered"] for t in x["tables"]) or tuple(run_pool._k(x["values"].get(c)) for c in r["shared"]) in ran for x in r["rows"]], bool)
+
+
 def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
     """The same of a study's ranking (svcore/sweeps_common.rank): its rows as sets, their score as the goal."""
     rows = r["rows"]
@@ -768,10 +926,11 @@ def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
     if not len(rows) or len(rows) > MOST_SETS or not r["shared"]:
         return _silent("too_many" if rows else "no_goal")
     if r.get("options") or values.isna().any(axis=None) or any(t["local"] for x in rows for t in x["tables"]):
-        return _silent("options")
+        tried = _tried_of(study, r)
+        return _silent("options", facts(tried, np.zeros(len(rows), bool), False, space_of(study, values[tried])))
     g = Grid(None, values)
     holds = np.array([bool(x["feasible"]) for x in rows])
-    tried = np.array([any(t["covered"] for t in x["tables"]) for x in rows])
+    tried = _tried_of(study, r)
     best = next((i for i, x in enumerate(rows) if x["rank"] == 1), None)
     limits = any(t.constraints for t in study.tables)
     f = facts(tried, holds, limits, space_of(study, values[tried]))
@@ -788,6 +947,6 @@ def of_rank(study: Any, r: Dict[str, Any]) -> Dict[str, Any]:
         return {**out, "silent": "pareto"}
     from svcore.objective import terms
     y = np.array([np.nan if x["score"] is None else x["score"] for x in rows], float) * (1 if obj.sense == "min" else -1)
-    name = "#score" if terms(obj) else obj.expr.strip()
+    name = "#score" if terms(obj) else column_of(obj.expr) or readable(obj.expr.strip())
     out["said"] = read(values, y, holds, name, bool(r.get("monteCarlo")), (), g)
     return out

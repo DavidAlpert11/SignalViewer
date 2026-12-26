@@ -150,3 +150,47 @@ def test_a_program_named_alone_is_found_only_where_the_system_finds_it(monkeypat
     r = cr.read(line)
     assert r["program"]["found"] is found and (r["program"]["how"] == "path") is found
     assert ("program_folder" in [a["code"] for a in r["ask"]]) is not found
+
+
+@pytest.mark.parametrize("line, want", [
+    ('python sim.py -o results "fin angle [deg]" 10 "peak load [kN]" 2 wind 5', {"fin angle [deg]": 10, "peak load [kN]": 2, "wind": 5}),
+    ('python sim.py -o results -per 3 "fin angle [deg]" 10 "speed [m/s]" 2 wind 5', {"fin angle [deg]": 10, "speed [m/s]": 2, "wind": 5}),
+    ("python sim.py azimuth 40 wind 5", {"azimuth": 40, "wind": 5}),
+    ('python sim.py "fin angle [deg]=10" "mass (kg)=2"', {"fin angle [deg]": 10, "mass (kg)": 2}),
+    ("sim.exe data.csv 3", {}), ("python sim.py 3 4", {})])
+def test_names_in_quotes_are_names(line, want):
+    """A second signer's own line: every quoted name "stands alone", and so did wind (13)."""
+    got = cr.read(line)
+    assert not got["error"] and {c["name"]: float(c["value"]) for c in got["columns"]} == want, got["columns"]
+    if want:
+        s = cr.to_study(got, {n: {"role": "param", "values": f"{v}, {v + 1}"} for n, v in want.items()})
+        words = " ".join(s["launcher"]["submit"])
+        assert "{{param_pairs}}" in words or all("{{%s}}" % n in words for n in want), words
+
+
+@pytest.mark.parametrize("name", ["feed rate [kg/s]", "gate angle (deg)", "%flow", "זווית [°]", "loss, total", "2nd gain", "a=b"])
+def test_an_input_of_any_name_reaches_the_program(tmp_path, name):
+    """`"--feed rate [kg/s]" 2` was no input; named by hand: "The command does not send feed rate [kg/s]"."""
+    from svcore import placeholders as ph
+    hole = "{{" + name + "}}"
+    assert ph.names(f"--x {hole}") == [name] and ph.render(hole, {name: 2.5}) == "2.5"
+
+
+def test_an_option_named_as_a_table_names_it():
+    r = cr.read('python hopper.py --run 3 --out results "--feed rate [kg/s]" 2 "--gate angle [deg]" 30 "--wind [m/s]=5"')
+    assert [(c["name"], c["value"]) for c in r["columns"]] == [("feed rate [kg/s]", 2), ("gate angle [deg]", 30), ("wind [m/s]", 5)]
+    assert r["command"][2:] == ["--run", "{{run_index}}", "--out", "{{results_dir}}", "--feed rate [kg/s]", "{{feed rate [kg/s]}}",
+                                "--gate angle [deg]", "{{gate angle [deg]}}", "--wind [m/s]={{wind [m/s]}}"]
+
+
+@pytest.mark.parametrize("text", ['{"a": {{x}}, "b": {"c": 1}}', "f'{{0}} {{x}}'", "{{a: 1}} {{x}}"])
+def test_what_is_not_a_name_is_left(text):
+    from svcore import placeholders as ph
+    assert ph.names(text) == ["x"]
+
+
+def test_a_run_number_before_the_inputs_is_not_their_count():
+    r = cr.read("python p.py -n 7 gain 1 cross 0")
+    assert r["command"] == ["python", "p.py", "-n", "{{run_index}}", "{{param_pairs}}"] and [c["name"] for c in r["columns"]] == ["gain", "cross"]
+    r = cr.read("python p.py -n 2 gain 1 cross 0")                                    # as many as they are: their count
+    assert r["command"][3] == "{{param_count}}"

@@ -38,6 +38,7 @@ import { installClosePrompt } from "./unsaved";
 import { installNarrowFold } from "./narrowFold";
 import { loadLang } from "./i18n";
 import { watchHints } from "./hints";
+import { watchDirection } from "./shell/effects";
 // FINB: What's new's check is loaded after the start; its words (i18n/commandWords.ts) only when the dialog shows
 const maybeShowWhatsNew = (force = false) => import("./whatsNew").then((m) => m.maybeShowWhatsNew(force));
 
@@ -87,6 +88,7 @@ loadPrefs().finally(async () => {
   watchOrder();                // LY4: the recordings' order (who is A) -> the backend
   watchReadAs();               // 26.A5: the user's "read as a state / a value" -> the backend
   void loadMyPlaces();         // P7: My places (the app's places.json)
+  watchDirection();            // Hebrew: the page's direction, before the first drawing in it
   loadMapPrefs();              // P8: Settings > Map and objects
   // the direction marks of a Hebrew line are put on where it is drawn (i18n/drawn.ts)
   drawInHebrew(useApp.getState().lang === "he");

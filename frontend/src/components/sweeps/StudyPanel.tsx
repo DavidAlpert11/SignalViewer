@@ -64,9 +64,9 @@ export default function StudyPanel() {
       <div className="cp-body">
         <aside className="cp-side">{study && <StudyEditor study={study} />}</aside>
         <main className="cp-main">
-          {s.error && !(/has no rows/.test(s.error) && !(s.loopProgress?.round)) && <p className="sw-error" role="alert">{s.error}</p>}
+          {s.error && !(/has no rows|No results yet:/.test(s.error) && !(s.loopProgress?.round)) && <p className="sw-error" role="alert">{s.error}</p>}
           {study && study.tables.length < 2 ? <p className="empty-note">{t("cpEmpty")}</p> : <>
-            {(/has no rows/.test(s.error) || (study && noRunsYet(study))) && !(s.loopProgress?.round) ? <p className="empty-note">{t("lpNothingYet")}</p> : <Results />}
+            {(/has no rows|No results yet:/.test(s.error) || (study && noRunsYet(study))) && !(s.loopProgress?.round) ? <p className="empty-note">{t("lpNothingYet")}</p> : <Results />}
           </>}
         </main>
       </div>
@@ -235,9 +235,10 @@ function Results() {
   const r = useStudyPanel((s) => s.result);
   const busy = useStudyPanel((s) => s.busy);
   const next = useStudyPanel((s) => s.next);
-  const pinned = useStudyPanel((s) => s.pinned);
+  const pinned = useStudyPanel((s) => s.pinned), idOf = (x: { values: unknown }) => JSON.stringify(x.values);
   const study = useStudyPanel((s) => s.study);
   const tried = useStudyPanel((s) => s.loopProgress?.tried);
+  const pinnedRow = pinned === null ? undefined : r?.rows.find((x) => idOf(x) === pinned);
   const points = useMemo<SpacePoint[]>(() => [
     // the loop's values carry their round (coloured by it); else every ranked value
     ...(tried?.length ? tried.map((x) => ({ values: x.values, feasible: x.feasible, round: x.round }))
@@ -272,8 +273,8 @@ function Results() {
                   <td colSpan={r.tables.length}>{t("cpProposed")}: {t(`cpReason_${c.reason}` as never)}</td></tr>
               ))}
               {r.rows.map((row, i) => (
-                <tr key={i} className={`${row.feasible ? "cp-ok" : "cp-no"}${row.pareto ? " cp-pareto" : ""}${pinned === i ? " on" : ""}`}
-                  onClick={() => useStudyPanel.setState({ pinned: pinned === i ? null : i })} data-rank={row.rank ?? ""}>
+                <tr key={i} className={`${row.feasible ? "cp-ok" : "cp-no"}${row.pareto ? " cp-pareto" : ""}${pinned === idOf(row) ? " on" : ""}`}
+                  onClick={() => useStudyPanel.setState({ pinned: pinned === idOf(row) ? null : idOf(row) })} data-rank={row.rank ?? ""}>
                   <td>{row.rank ?? ""}{row === star ? "★" : row.pareto && r.mode === "pareto" && row.rank !== 1 ? <span className="hint"> ≈</span> : ""}</td>
                   {r.shared.map((k) => <td key={k}>{fmtNum(Number(row.values[k]), lang)}</td>)}
                   {row.tables.map((x) => <td key={x.table} className={`cp-cell ${x.status}`} title={cellTitle(t, x, lang)}>
@@ -285,7 +286,7 @@ function Results() {
         </div>
         <div className="cp-aside">
           <SpaceView axes={r.shared} points={points} best={best?.values} />
-          {pinned !== null && r.rows[pinned] && <RunsOf row={r.rows[pinned]} />}
+          {pinnedRow && <RunsOf row={pinnedRow} />}
         </div>
       </div>
     </div>

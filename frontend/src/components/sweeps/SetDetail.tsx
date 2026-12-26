@@ -1,7 +1,7 @@
 /* One parameter set, on the right: its parameters, why it fails (which condition, in which
    combination, by how much), and every run of it - the cells that break a condition marked. */
 import { marked } from "../../i18n/drawn";
-import { runMissing, runsFromApp } from "../../sweeps/missing";
+import { runMissing, missingWords, runsFromApp } from "../../sweeps/missing";
 import { saveStudyDialog } from "./StudyPanel";
 import { useEffect, useState } from "react";
 import { showInData } from "../../sweeps/best";
@@ -76,7 +76,7 @@ export default function SetDetail({ study, set }: { study: Study; set: number })
             {!!d.missingList?.length && <p className="hint">{t("scMissingList", { list: d.missingList.map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ")
               + (d.missingList.length < d.missingCombos ? " …" : "") })}</p>}
             {!ready && <button className="btn outline sm sw-run-missing-one" title={t("scRunMissingHint")}
-              onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }); }}>{t("scRunMissing")}</button>}
+              onClick={() => { void runMissing(study, t, () => saveStudyDialog(t), { index: set, params: d.params }); }}>{missingWords(t)}</button>}
           </div>}
           {!!d.failedCombos && <div className="sw-warn sw-set-failed" data-failed={d.failedCombos}>
             <p>{t("swFailedCombos", { n: d.failedCombos, list: (d.failedList ?? []).map((m) => Object.entries(m).map(([k, v]) => `${k}=${v ?? "–"}`).join(", ")).join(" · ") })}</p>

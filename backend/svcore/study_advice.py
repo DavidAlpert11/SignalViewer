@@ -12,7 +12,7 @@ import json
 import os
 from typing import Any, Dict, List, Optional
 
-from svcore import launcher, montecarlo, run_pool, values_reader
+from svcore import formula, launcher, montecarlo, run_pool, values_reader
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore import study_edit as se
@@ -127,7 +127,7 @@ def _expression(say: Any, expr: str, known: Any, field: str, code: str, level: s
         say("condition", "error", {"field": field}, expr=expr, why=e.args_["why"])
         return
     if lost:
-        say(code, level, {"field": field}, expr=expr, names=lost)
+        say(code, level, {"field": field}, expr=formula.readable(expr), names=lost)
 
 
 def _command(s: studies.Study, study: Dict[str, Any], names: Any, path: str, say: Any) -> None:

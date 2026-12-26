@@ -3,7 +3,6 @@ what is searched and what is a scenario, so nothing is guessed. The page does it
 the automatic report find the study beside the table's folder."""
 import glob
 import os
-import re
 from dataclasses import replace
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -66,14 +65,8 @@ def roles_from_study(path: str, df: pd.DataFrame, cols: List[Dict]) -> Optional[
     return {"study": f, "table": tid, "roles": roles}
 
 
-_LIMIT = re.compile(r"^\s*(\w+)\s*(>=|<=|==|!=|>|<)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*$")
-_LIMIT_BACK = re.compile(r"^\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(>=|<=|==|!=|>|<)\s*(\w+)\s*$")
-_TURN = {">=": "<=", "<=": ">=", ">": "<", "<": ">", "==": "==", "!=": "!="}
-
-
-def _number(text: str) -> float:
-    v = float(text)
-    return int(v) if v.is_integer() and abs(v) < 1e15 else v              # (30, as the page has it - never "30.0")
+def _number(v: float) -> float:
+    return int(v) if float(v).is_integer() and abs(v) < 1e15 else v              # (30, as the page has it - never "30.0")
 
 
 def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, Any]]:
@@ -82,7 +75,7 @@ def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, An
     column of the runs. StudyError: the study has no answer yet."""
     from svcore import montecarlo
     from svcore import objective as goals
-    from svcore.formula import split_and
+    from svcore.formula import column_of, limit_of, readable, split_and
     from svcore.counted import Counting
     from svcore.sweeps_common import load_tables
     from svcore.whole import plans_runs
@@ -93,14 +86,12 @@ def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, An
     derived: List[Dict[str, Any]] = []
     conditions: List[Dict[str, Any]] = []
     for part in [p for c in spec.constraints for p in split_and(c)]:
-        m, back = _LIMIT.match(part), _LIMIT_BACK.match(part)
-        if m and m[1] in table.columns:
-            conditions.append({"column": m[1], "op": m[2], "value": _number(m[3])})
-        elif back and back[3] in table.columns:
-            conditions.append({"column": back[3], "op": _TURN[back[2]], "value": _number(back[1])})
+        m = limit_of(part)
+        if m and m[0] in table.columns:
+            conditions.append({"column": m[0], "op": m[1], "value": _number(m[2])})
         else:                                    # met (1) or not (0), run by run
-            derived.append({"name": part, "kind": "row", "expr": part})
-            conditions.append({"column": part, "op": ">=", "value": 1.0})
+            derived.append({"name": readable(part), "kind": "row", "expr": part})
+            conditions.append({"column": readable(part), "op": ">=", "value": 1.0})
     cnt = td.counting if td.counting is not None or not plans_runs(s) else Counting(found=True)      # (its runs are made outside the app)
     q: Dict[str, Any] = {"roles": roles, "conditions": conditions, "derived": derived, "counting": cnt,
                          "holdValues": {c: [v for v in pd.unique(table[c].dropna()).tolist() if v not in out] for c, out in spec.drop.items() if c in table.columns}}
@@ -109,13 +100,15 @@ def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, An
         if x.get("expr") and x["column"] not in table.columns:
             derived.append({"name": x["column"], "kind": "row", "expr": str(x["expr"])})
     expr = spec.objective.expr.strip()
+    name = column_of(expr) if expr and expr not in table.columns else expr
     if ts:
         q["objectives"], q["scoreRuns"] = [dict(x) for x in ts], True
         q["goal"] = {"column": ts[0]["column"], "direction": ts[0].get("direction") or "min"}
     elif expr:
-        if expr not in table.columns:
-            derived.append({"name": expr, "kind": "row", "expr": expr})
-        q["goal"] = {"column": expr, "direction": spec.objective.sense}
+        if name not in table.columns:
+            name = readable(expr)
+            derived.append({"name": name, "kind": "row", "expr": expr})
+        q["goal"] = {"column": name, "direction": spec.objective.sense}
     if q.get("goal") and spec.aggregate != "worst":
         q["goal"]["judge"] = spec.aggregate
     mc = montecarlo.settings(s)
@@ -145,3 +138,17 @@ def conclusion_of_study(s: Any, ranking: Optional[Dict[str, Any]] = None) -> Dic
     table, q = question_of_table(s)
     p = prepare(table, q)
     return conclusion(p, answer(p, q), q, s, s.tables[0])
+
+
+def breaking(s: Any) -> Optional[Dict[str, Any]]:
+    """{n: how many break a limit, limits: [[the limit, how many break it]]} of a study with one table: one that breaks two is counted at
+    both, and one a run of which is missing counts when what came back breaks it (it fails; the rest is not known). None: several tables, or nothing to read."""
+    from svcore.sweep.evaluate import QuestionError, answer, prepare
+    if len(s.tables) != 1:
+        return None
+    try:
+        table, q = question_of_table(s)
+        a = answer(prepare(table, q), q)
+    except (QuestionError, OSError, ValueError, KeyError):
+        return None
+    return {"n": a["counts"]["judged"] - a["counts"]["holding"], "limits": [[c["label"], c["broken"]] for c in a["conditions"] if c["broken"]]}

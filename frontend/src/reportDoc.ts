@@ -162,6 +162,10 @@ export function reportRuns(ws: Workspace, all: RunInfo[]): { runs: RunInfo[]; ot
 }
 export const aboutOf = (runs: RunInfo[]) => runs.filter((r) => r.format !== "derived").map((r) => ({ path: r.path, name: r.name }));
 
+/** A report the app made of studies' parts, where nobody wrote a word: headings, [[sweep …]] and the prompts only. */
+export const onlyMade = (d: ReportDoc | undefined): boolean => !!d?.own && /\[\[\s*sweep\b/i.test(d.text)
+  && !dropPrompts(d.text, reportPrompts(), () => false, false).split("\n").some((l) => l.trim() && !/^#{1,6} /.test(l) && !/^\[\[\s*sweep\b[^\]]*\]\]$/i.test(l.trim()));
+
 /** Add a piece at the end of the report (a plot's "Add to report", Compare's verdict) - inside a commit. */
 export function appendToDoc(ws: Workspace, lang: Lang, piece: string): Workspace {
   ws.report = { ...metaOf(ws, lang), doc: docOf(ws, placePiece(docText(ws, lang), piece)) };

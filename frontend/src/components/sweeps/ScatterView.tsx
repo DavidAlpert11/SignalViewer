@@ -238,25 +238,25 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
       }
       for (const [X, Y] of pts) { ctx.beginPath(); ctx.arc(X, Y, sz / 2 + 3, 0, Math.PI * 2); ctx.stroke(); }
       ctx.lineWidth = 1;
-      // the balanced choice (closest to the ideal, no goal favoured) is a diamond with its word: ★ is always and only the best (W1),
-      // by the goals' weights, the server's own
+      // ★ is always and only the best (W1), by the goals' weights - of each front, where they were measured in different scenarios. The
+      // balanced one (no goal favoured) is another idea only where the weights favour one: a diamond with its word
+      const ahead = cols.get("#first");
       const knee = cols.get("#knee"), paper = css.getPropertyValue("--panel").trim() || "#fff", ink = css.getPropertyValue("--ink").trim() || "#222";
       const said = (text: string, x: number, y: number) => {          // a name over the points, read on any of them
         ctx.font = "600 12px 'IBM Plex Sans', sans-serif"; ctx.textAlign = "left"; ctx.lineWidth = 4; ctx.strokeStyle = paper; ctx.lineJoin = "round";
         ctx.strokeText(drawn(text), x, y); ctx.fillStyle = ink; ctx.fillText(drawn(text), x, y);
       };
       for (let r = 0; knee && r < n; r++) {
-        if (knee.values[r] !== 1) continue;
+        if (knee.values[r] !== 1 || ahead?.values[r] === 1) continue;
         const X = px(xc.values[r]), Y = py(yc.values[r]);
         if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
         ctx.fillStyle = sel; ctx.beginPath();
         ctx.moveTo(X, Y - 8); ctx.lineTo(X + 8, Y); ctx.lineTo(X, Y + 8); ctx.lineTo(X - 8, Y); ctx.closePath(); ctx.fill();
-        const at = apart?.at?.[apart.values[r]];
-        said(at ? setSaid(Object.fromEntries(Object.entries(at).map(([c, v]) => [c, v.join(", ")]))) : t("swKnee"), X + 12, Y - 8 - 15 * (at ? apart!.values[r] : 0));             // (three near each other: one above the other)
+        said(t("swKnee"), X + 12, Y - 8);
       }
       const best = study.view.mode === "sets" ? study.answer?.counts.star ?? -1 : -1;
-      for (let r = 0; best >= 0 && r < n; r++) {
-        if ((index ? index[r] : r) !== best) continue;
+      for (let r = 0; r < n; r++) {
+        if (apart ? ahead?.values[r] !== 1 : (index ? index[r] : r) !== best) continue;
         const X = px(xc.values[r]), Y = py(yc.values[r]);
         if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
         ctx.fillStyle = HOLDS; ctx.beginPath();
@@ -265,7 +265,8 @@ export function ScatterPanel({ study, pair, onChange, onRemove, group, objective
           (k ? ctx.lineTo : ctx.moveTo).call(ctx, X + rr * Math.cos(a), Y + rr * Math.sin(a));
         }
         ctx.closePath(); ctx.lineWidth = 3; ctx.strokeStyle = paper; ctx.stroke(); ctx.fill();
-        said(t("swParetoBest"), X + 12, Y + 16);
+        const at = apart?.at?.[apart.values[r]];                        // (three near each other: one above the other)
+        said(at ? setSaid(Object.fromEntries(Object.entries(at).map(([c, v]) => [c, v.join(", ")]))) : t("swParetoBest"), X + 12, at ? Y - 8 - 15 * apart!.values[r] : Y + 16);
       }
     }
   }, [cols, n, kept, xName, yName, pair.size, by, study, t, many, W, H, index]);

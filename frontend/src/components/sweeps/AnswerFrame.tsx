@@ -3,19 +3,20 @@
    Layout only: each step fills it. `children` are what lies under it (a grid of cards: .fr-card, .fr-side). */
 import type { ReactNode } from "react";
 import { useT } from "../../i18n";
-import { moreItems, type MoreGroup } from "../../sweeps/more";
+import type { MenuItem } from "../../store";
+import { allTools, moreItems, type MoreGroup } from "../../sweeps/more";
 import { openUnder } from "./exportMenus";
 import "./frame.css";
 
 /** wait: its place is kept, so that nothing moves when it comes; ok: it holds, a green star; luck: may be chance, a grey one; open: nothing to star yet (none holds, runs missing); circle: the best so far, not proven */
 export type Mark = "ok" | "luck" | "open" | "circle" | "wait" | /** the chosen one, when another is the best (W1) */ "check" | null;
 
-export function MoreButton({ groups, label, className = "" }: { groups: () => MoreGroup[]; label?: string; className?: string }) {
+export function MoreButton({ groups, tools, label, className = "" }: { groups: () => MoreGroup[]; tools?: () => MenuItem[]; label?: string; className?: string }) {
   const t = useT();
-  return <button className={`btn outline fr-more ${className}`} data-act="more" aria-haspopup="menu" onClick={(e) => openUnder(e, moreItems(groups()))}>{label ?? t("frMore")} ▾</button>;
+  return <button className={`btn outline fr-more ${className}`} data-act="more" aria-haspopup="menu" onClick={(e) => openUnder(e, [...moreItems(groups()), ...allTools(t, tools?.() ?? [])])}>{label ?? t("frMore")} ▾</button>;
 }
 
-export default function AnswerFrame({ step, testId, above, below, mark = null, title, tone, lead, notes = [], acts, more, children }: {
+export default function AnswerFrame({ step, testId, above, below, mark = null, title, tone, lead, notes = [], acts, more, tools, children }: {
   /** the step's own class and test hook */
   step: string;
   testId?: string;
@@ -31,6 +32,8 @@ export default function AnswerFrame({ step, testId, above, below, mark = null, t
   notes?: ReactNode[];
   acts?: ReactNode;
   more?: () => MoreGroup[];
+  /** the last line of *More*: the rest of the tools */
+  tools?: () => MenuItem[];
   children?: ReactNode;
 }) {
   const said = notes.filter((x) => x !== null && x !== undefined && x !== false && x !== "");
@@ -39,7 +42,7 @@ export default function AnswerFrame({ step, testId, above, below, mark = null, t
       <header className="fr-head">
         <div className="fr-top">
           <div className="fr-above">{above}</div>
-          {(acts || more) && <div className="fr-acts">{acts}{more && <MoreButton groups={more} />}</div>}
+          {(acts || more) && <div className="fr-acts">{acts}{more && <MoreButton groups={more} tools={tools} />}</div>}
         </div>
         {below}
         <div className="fr-say" data-testid={testId}>

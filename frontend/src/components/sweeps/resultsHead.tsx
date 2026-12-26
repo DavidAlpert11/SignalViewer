@@ -2,7 +2,7 @@
    action comes first and the picture's title are the server's (`head`, svcore/sweep/headline.py) - decided once for the page, the page for
    the boss, the report and the command line. Here they are only laid out; and what an assumption does to one combination in words,
    for the cards and *Choose*. */
-import { marked } from "../../i18n/drawn";
+import { joined, marked } from "../../i18n/drawn";
 import type { ReactNode } from "react";
 import type { TFn } from "../../i18n";
 import { bestIndex } from "../../sweeps/best";
@@ -12,6 +12,7 @@ import type { Concluded, ConclusionHead, LimitLeft, MeasuredAt } from "../../swe
 import { tableOf } from "../../sweeps/readyTables";
 import { labelOf } from "../../sweeps/scales";
 import type { Study } from "../../sweeps/state";
+import { asksOfText } from "../../sweeps/view";
 import type { Mark } from "./AnswerFrame";
 
 export type State = ConclusionHead["state"] | "wait";
@@ -28,6 +29,7 @@ const among = (x: Concluded): string => { const v = x.args.among; return Array.i
 /** what it is when an assumption turns out otherwise: "over the limit if payload is 120 (36.59)", or that it stays within */
 export const assumeWords = (t: TFn, s: Study, p: Own): string[] => (p.assume ?? []).map((x) => {
   const v = { c: iso(String(x.args.column)), v: iso(among(x)), then: iso(val(x.args.then)) };
+  if (x.code === "own_breaks_by") return t("rhOverBy", { ...v, items: joined((x.args.items as Concluded[]).map((y) => said(t, y)), ", ") });
   return x.code === "own_breaks" ? t("rhOver", { ...v, over: overWord(t, s) }) : x.code === "own_holds" ? t("rhAlso", v) : x.code === "own_gives" ? t("rhGives", v) : "";
 }).filter(Boolean);
 /** "3 of 5 beside it meet the limit" - of what was run there */
@@ -35,7 +37,7 @@ export function besideWords(t: TFn, s: Study, p: Own): string {
   const b = p.beside;
   if (!p.stands || !b || !b.all) return "";
   const v = { hold: b.hold, run: b.run, all: b.all };
-  return p.stands === "unknown" ? t(b.run && b.hold === b.run ? (one(s) ? "rhNotKnownAll1" : "rhNotKnownAll") : one(s) ? "rhNotKnown1" : "rhNotKnown", v) : t(one(s) ? "rhBeside1" : "rhBeside", v);
+  return p.stands === "unknown" ? t(b.run === 1 && b.hold === 1 ? (one(s) ? "rhNotKnownOne1" : "rhNotKnownOne") : b.run && b.hold === b.run ? (one(s) ? "rhNotKnownAll1" : "rhNotKnownAll") : one(s) ? "rhNotKnown1" : "rhNotKnown", v) : t(one(s) ? "rhBeside1" : "rhBeside", v);
 }
 
 const MARKS: Record<NonNullable<ConclusionHead["mark"]>, Mark> = { star: "ok", none: "circle", luck: "luck", chosen: "check" };
@@ -61,5 +63,5 @@ export function headOf(t: TFn, s: Study, c: Conclusion | null, error: string): H
   };
   return { state: h.state, mark: h.title.code === "h_set" && h.mark ? MARKS[h.mark] : null, tone: h.tone ?? undefined, main: h.main, title: <>{h.title.code !== "h_set" ? partsSaid(t, [h.title], true) : <bdi>{partsSaid(t, [h.title])}</bdi>}{from && <span className="fr-from"> <bdi>{from}</bdi></span>}</>, lines: h.lines.map(line),
     notes: h.notes.filter((x) => !IN_STRIP.test(x.code)).map((x) => partsSaid(t, [x], true)),
-    more: [...c.said.filter((x) => !told.has(x.text)).map((x) => said(t, x)), ...(c.other_tables ?? []).map((x) => (x.said ? said(t, x.said) : "")).filter(Boolean), ...leftOutText(t, s)] };
+    more: [...(c.noticed ?? []).filter((x) => x.code !== "n_asked" && (!x.code.startsWith("n_text") || !asksOfText(s))).map((x) => said(t, x)), ...c.said.filter((x) => !told.has(x.text)).map((x) => said(t, x)), ...(c.other_tables ?? []).map((x) => (x.said ? said(t, x.said) : "")).filter(Boolean), ...leftOutText(t, s)] };
 }

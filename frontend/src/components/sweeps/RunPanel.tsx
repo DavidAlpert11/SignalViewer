@@ -16,12 +16,13 @@ import { hasGoal, knowsOutputs, mcSamples, pickOf, planColumns, readiness, round
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundPick, RoundTable as NextTable } from "../../sweeps/studyTypes";
 import type { Check } from "../../sweeps/helpApi";
-import { demoAction, editStudy, isUnsaved, launcherCommand, roundChoice, sendToLauncher, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
+import { useStudyPanel, demoAction, editStudy, isUnsaved, roundChoice, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
 import { Field } from "./Field";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
 import { Opened } from "./Opened";
+import { writtenRound, noNext } from "../../sweeps/writtenRound";
 import { MoreMenu, type MoreState, type Panel, type Tab } from "./RunMore";
 import { CommandRow, TryAnswer } from "./CommandPreview";
 import { fixCheck } from "../../sweeps/fixCheck";
@@ -38,12 +39,11 @@ import { useNextTable, useSentRound, useSentTable, type View } from "../../sweep
 import { studyApi } from "../../sweeps/studyApi";
 import type { TryRun } from "../../sweeps/studyTypes";
 import { chooseWay } from "../../sweeps/nextWay";
-import { writeEdits } from "../../sweeps/runEdits";
+import { offOf, writeEdits } from "../../sweeps/runEdits";
 import { atTime, before, timeOf } from "../../sweeps/roundNow";
 import { loopAct } from "../../sweeps/loopAct";
-import { onPlaceRequest, placeAsked } from "../../sweeps/studyOpen";
+import { onPlaceRequest, placeAsked, takePlace } from "../../sweeps/studyOpen";
 import type { TableState } from "./RunTable";
-import { askClean } from "../../sweeps/askClean";
 import { goFlow } from "../../sweeps/goFlow";
 import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
@@ -54,7 +54,6 @@ import NextChoice, { Branches, PoolTake, StopWhen, StrategySelect } from "./Next
 import ScenarioChoice from "./ScenarioChoice";
 import { Example } from "./Example";
 
-let confirmedThisSession = false;                // W17: the launcher command is shown once per session
 /** The round the main button runs, and whether it is round 1 of a study from nothing. */
 function useRound(): { k: number; first: boolean; running: boolean; again: boolean } {
   const p = useSweeps((s) => s.common.loopProgress);
@@ -113,7 +112,7 @@ function OwnRounds() {
   const more: MoreState = { tab, setTab, open, show };
   // Ctrl+K "Scenarios for each proposed point" is in Advanced: opened for it (ScenarioChoice takes the request)
   useEffect(() => {
-    const go = () => { if (placeAsked() === "scenarios") setOpen((x) => new Set(x).add("advanced")); };
+    const go = () => { if (takePlace("map")) setTab("map"); if (placeAsked() === "scenarios") setOpen((x) => new Set(x).add("advanced")); };
     go();
     return onPlaceRequest(go);
   }, []);
@@ -172,7 +171,7 @@ function useStopped(k: number, table: TableState): Stop {
   const nx = table.next.t, known = !!nx && !table.next.busy && nx.total > 0;
   const elsewhere = errors.filter((c) => !HERE.has(c.where?.field ?? ""));
   const first = elsewhere[0] ?? errors[0];
-  const none = nx?.kind === "none" && !table.next.busy ? (nx.code === "none_counted" ? t("rvNoneCounted") : nx.error) : "";         // the server cannot make the round: it says why
+  const none = nx?.kind === "none" && !table.next.busy ? (nx.code === "none_counted" ? t("rvNoneCounted") : noNext(t, study, nx.error)) : "";         // the server cannot make the round: it says why
   const used = nx?.kind === "exhausted" && !table.next.busy;                   // said in the table, with what to do
   const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
     : known && (nx.problem_count > 0 || !nx.counts.runs) ? (nx.problem_count > 0 ? t("rnBlocked") : nx.held && nx.held.runs === nx.total ? t("rvAllHeld", { k: nx.held.rounds.join(", ") }) : t("rtNoneTicked")) : used ? nx.unsent ? t("rtUnsent", { k: nx.unsent.round, n: nx.unsent.runs }) : aroundSaid(t, nx.around) || t("rtExhausted") : none;
@@ -275,28 +274,6 @@ function OtherWays({ table }: { table: TableState }) {
       notify(n.exhausted ? t("cpExhausted") : t("cpNextDone", { k: n.round, c: n.counts.candidates, r: n.counts.runs, f: n.files.join(", ") }), n.exhausted ? "error" : "info");
     } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
-  // W17 (C9: was *Send to launcher* above the ranking): the written round run with the study's command - once
-  // per session the exact command is shown first
-  const hasCmd = !!study.launcher?.submit?.length;
-  const written = !!study.history?.some((h) => h.proposals.some((x) => x.state === "pending"));
-  const runThem = async () => {
-    if (!path || isUnsaved()) { if (!(await saveStudyDialog(t, "run"))) return; }
-    try {
-      const cmd = await launcherCommand();
-      // A1: what the app noticed in the command (a column named like a built-in placeholder), above the command - asked
-      // again whenever there is one
-      const warn = cmd.warnings?.length ? t("cpSendWarnings", { list: cmd.warnings.join(" ") }) : undefined;
-      if (!confirmedThisSession || warn) {
-        if (!(await confirmAsk(t("cpSendTitle"), t("cpSendText", { cwd: cmd.cwd, out: cmd.results_dir || cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk"), false, warn))) return;
-        confirmedThisSession = true;
-      }
-      const clean = await askClean(t, false);
-      if (clean === null) return;
-      table.setView("sent");
-      await sendToLauncher(clean);
-      table.again();
-    } catch (e) { notifyError(e); }
-  };
   return (
     <section className="rc-other" aria-label={t("rcOther")}>
       <h4>{t("rcOther")}</h4>
@@ -304,10 +281,6 @@ function OtherWays({ table }: { table: TableState }) {
         {/* W15: the next runs written to the round's folder, for a launcher of your own - nothing runs */}
         <button className="btn outline sm rc-write" disabled={busy || !study.tables.length} onClick={() => { void write(); }}>{t("rcWrite")}</button>
         <span className="card-meta">{t("rcWriteHint")}</span>
-      </div>
-      <div className="rc-other-row">
-        <button className="btn outline sm rc-send" disabled={!hasCmd || !written} onClick={() => { void runThem(); }}>{t("rcRunThem")}</button>
-        <span className="card-meta">{hasCmd ? t("rcRunThemHint") : t("rsNoCommand")}</span>
       </div>
     </section>
   );
@@ -333,11 +306,15 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
   const setup = miss.filter((m) => m !== "command");
   const nx = table.next.t, c = nx?.counts;
   const known = !!nx && !table.next.busy && nx.total > 0;
-  const cut = running ? null : p?.interrupted ?? null, left = nx?.kind === "resend" || !!cut;
-  const now = running ? p?.now ?? null : null, sent = useSentRound();
+  const waiting = running ? undefined : writtenRound(study), written = waiting && (p?.again || nx?.total === 0) ? waiting : undefined;
+  const cut = running || written ? null : p?.interrupted ?? null, left = !written && (nx?.kind === "resend" || !!cut);
+  const now = running ? p?.now ?? null : null, sent = useSentRound(), away = useStudyPanel((x) => !!x.away), look = running ? null : p?.looking ?? null;
+  // (the ticks of this page as they are now: the server's count follows a second later)
+  const offNow = nx ? offOf(study, nx) : new Set<number>();
   const typed = !running && !left && (!first && !again || outdated) ? nx?.typed : null;
-  const runs = nx && nx.total > 0 && !running ? c!.runs : null, round = nx?.round || k;
-  const title = running ? t("rvTitleNow", { k }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
+  const runs = nx && nx.total > 0 && !running ? c!.runs + (nx.rows.filter((r) => r.off).length - nx.rows.filter((r) => offNow.has(r.n)).length) : null, round = nx?.round || k;
+  // nothing but a written round is left to run: it is this round, and its button is beside the line that says so
+  const title = written ? t("rvTitleRuns", { k: written.round, n: fmtInt(written.proposals.length, lang) }) : away && running ? t("rvTitleAway") : running ? (p?.starting ? t("rvTitleStarting") : t("rvTitleNow", { k })) : look ? t(look.back ? "rvLookingPart" : "rvLooking", { k: look.round, n: fmtInt(look.back, lang), of: fmtInt(look.sent, lang), s: look.seconds }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
     : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
   const time = before(t, nx?.estimate);
   const back = cut ? { n: cut.back, of: cut.sent } : left && report?.round === round ? { n: report.back, of: report.sent } : null;
@@ -346,18 +323,19 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
       <div className="rn-top">
         <div className="rn-said">
           <h1 className="rn-answer">{title}</h1>
-          {running ? now && <NowLine now={now} />
+          {look ? null : running ? now && <NowLine now={now} />
+            : left && cut?.why === "not_started" ? <p className="rn-why rn-not-started" role="alert">{cut.said}</p>
             : left ? back && <p className="rn-why rn-came-back">{t("rvBack", { n: fmtInt(back.n, lang), of: fmtInt(back.of, lang) })}{cut?.why === "disk_full" ? `. ${t("rvMakeRoom")}` : time && ` · ${time}`}</p>
               : !setup.length && !!c?.runs && <RoundMath nx={nx!} all={!stopped && (first || goal) && !tryFirst ? first || !!nx!.start ? "start" : "left" : null} />}
         </div>
-        <RunButtons k={k} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
+        <RunButtons k={round} none={!!written || !!look} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
           tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
-          more={<MoreMenu s={more} table={table} running={running} sent={sent} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
+          more={<MoreMenu s={more} table={table} running={running || !!look} sent={sent} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
       </div>
       <RoundNotices table={table} report={report} unmatched={unmatched} />
       {!!p?.slept && <p className="card-meta rc-slept" role="note">{t("rvSlept", { a: atTime(p.slept.from, lang), b: atTime(p.slept.to, lang) })}</p>}
       {now?.paused && <Paused now={now} onGoOn={() => { void loopAct(t, "go_on"); }} onStop={() => { void loopAct(t, "stop_now"); }} />}
-      {again && !left && !miss.length && !unmatched && (outdated || !p?.failed_round) && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
+      {again && !written && !left && !look && !miss.length && !unmatched && (outdated || !p?.failed_round) && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
       {miss.length > 0 && <p className="card-meta rc-missing">{t("rcMissingList")}{" "}
         {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
         {setup.length > 0 && miss.includes("command") && ", "}
@@ -505,7 +483,7 @@ function DemoControls() {
         <button className={`btn ${p?.converged ? "outline" : "primary"} sm dm-next`} disabled={running || !p || p.exhausted} onClick={() => { void demoAction("next"); }}>{t("rcRun", { k: (p?.round ?? 0) + 1 })}</button>
         <button className="btn outline sm dm-run" disabled={running || !p || p.exhausted || p.converged} onClick={() => { void demoAction("run"); }}>{t("dmRun")}</button>
         {running ? <button className="btn outline sm" onClick={() => { void demoAction("stop"); }}>{t("dmStop")}</button>
-          : <button className="btn ghost sm dm-reset" disabled={!p?.round} onClick={() => { void demoAction("reset"); }}><Icon.Reset /> {t("dmReset")}</button>}
+          : <button className="btn ghost sm dm-reset" disabled={!p?.round} onClick={() => { void confirmAsk(t("dmResetTitle"), t("dmResetText", { n: p?.round ?? 0 }), t("dmResetYes")).then((yes) => { if (yes) void demoAction("reset"); }); }}><Icon.Reset /> {t("dmReset")}</button>}
       </div>
       {p && (
         <div className={`dm-strip${running ? " busy" : ""}`} role="status" data-done={p.runs.done} data-round={p.round}>

@@ -104,7 +104,7 @@ def test_a_template_brings_the_pair_and_the_follow_to_another_recording(pg):
     tpl = pg.evaluate("fetch('/api/templates').then(r => r.json()).then(r => r.templates.find(t => t.name === 'Pair kept'))")
     assert tpl["tabs"][0]["plots"][0]["refs"] == {"primary": "o2", "related": ["o1"], "follow": "o2"}
     pg.keyboard.press("Escape")
-    pg.locator(".run-head", has_text="pair_a.csv").click(button="right"); menu_item(pg, "Remove")
+    pg.locator(".run-head", has_text="pair_a.csv").click(button="right"); menu_item(pg, "Close this file")
     pg.wait_for_function("!window.__sv.state().runs.some(r => r.format !== 'derived')")
     open_files(pg, "pair_b.csv", clear=False)
     pg.click(".stage-bar .more-tabs"); menu_item(pg, "Open a template")

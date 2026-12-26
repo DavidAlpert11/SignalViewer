@@ -20,6 +20,7 @@ import { useT, type TFn, type TKey } from "../../i18n";
 import { category, FAILS, FLAG_COLS, HOLDS, PLAIN } from "../../sweeps/colors";
 import { hasFilter } from "../../sweeps/filters";
 import { ownFilters } from "../../sweeps/tabs";
+import { deskOf, kindDefaults, newPane } from "../../sweeps/desk";
 import type { Col, DeskPane, Filter, PaneKind } from "../../sweeps/model";
 import { fmtValue, labelOf, niceTicks } from "../../sweeps/scales";
 import { boxStats, histogram, pearson, spearman } from "../../sweeps/stats";
@@ -38,57 +39,7 @@ const KIND_KEY: Record<PaneKind, TKey> = { lines: "swPaneLines", scatter: "swPan
 const AUTO_KEYS: Record<string, TKey> = { all: "swGrpAll", holds: "swGrpHolds", pareto: "swGrpPareto", fails: "swGrpFails", error: "swGrpError", marked: "swGrpMarked" };
 const BINS = 20;
 
-/** The charts on screen: the study's (every one, `perRow` in a row), or two from its columns. */
 const isObjective = (name: string) => name === "#goal" || /^#obj\d+$/.test(name);
-
-export function deskOf(s: Study): { layout: 1 | 2 | 4; panes: DeskPane[]; perRow: 1 | 2 | 4 } {
-  const d = s.view.desk;
-  const first = firstPanes(s);
-  if (!d) return { layout: 2, perRow: 2, panes: first.slice(0, 2) };
-  // an older desk: always four panes, `layout` of them on screen
-  if (d.perRow === undefined) return { layout: d.layout, perRow: d.layout, panes: first.map((p, i) => d.panes[i] ?? p).slice(0, d.layout) };
-  return { layout: d.layout, perRow: d.perRow, panes: d.panes };
-}
-/** the first charts of a study: points, a histogram, (TB6) contours of the goal over the first two parameters, a box,
- *  a matrix - from its columns; *Add chart* takes the next of them */
-function firstPanes(s: Study): DeskPane[] {
-  const ch = axisChoices(s);
-  const params = s.answer?.sets.filter((c) => c.group === "param").map((c) => c.name).filter((c) => ch.includes(c)) ?? [];
-  const goal = ch.includes("#goal") ? "#goal" : s.answer?.sets.find((c) => c.group === "output")?.name ?? ch[0] ?? "";
-  const first: DeskPane[] = [
-    { kind: "scatter", x: params[0] ?? ch[0] ?? "", y: goal },
-    { kind: "histogram", x: goal },
-    ...(params.length >= 2 && goal ? [{ kind: "contour" as const, x: params[0], y: params[1], z: goal }] : []),
-    { kind: "box", x: goal },
-    { kind: "matrix", columns: [...params.slice(0, 4), goal].filter(Boolean), corr: "pearson" },
-  ];
-  return first;
-}
-/** a new chart: the next of the first ones not on screen, or points */
-function newPane(s: Study, have: DeskPane[]): DeskPane {
-  const firsts = firstPanes(s);
-  return firsts.find((p) => !have.some((h) => h.kind === p.kind)) ?? { ...firsts[0] };
-}
-
-/** A chart's columns when it becomes kind `k` (a new chart of that kind, or a pane's kind changed): what it had where
- *  it fits, else that kind's own defaults. */
-function kindDefaults(study: Study, pane: Partial<DeskPane>, k: PaneKind): Partial<DeskPane> {
-  const choices = axisChoices(study);
-  const p: Partial<DeskPane> = { kind: k };
-  if ((k === "scatter" || k === "bubble") && !pane.y) p.y = choices[1] ?? choices[0];
-  if (k === "bubble" && !pane.size) p.size = choices[2] ?? choices[0];
-  if (k === "contour") {           // TB4: two parameters on the axes, the goal (or a result) as the colour - not another chart's axes
-    const ps = study.answer?.sets.filter((c) => c.group === "param").map((c) => c.name).filter((c) => choices.includes(c)) ?? [];
-    p.x = ps[0] ?? choices[0];
-    p.y = ps[1] ?? choices.find((c) => c !== p.x) ?? choices[0];
-    p.z = choices.find((c) => c === "#goal") ?? choices.find((c) => c !== p.x && c !== p.y && !ps.includes(c)) ?? choices.find((c) => c !== p.x && c !== p.y) ?? choices[0];
-  }
-  if ((k === "matrix" || k === "pca" || k === "som") && !pane.columns?.length) p.columns = choices.slice(0, 4);
-  if (k === "map") { const ps = study.answer?.sets.filter((c) => c.group === "param").map((c) => c.name) ?? []; p.x = ps[0]; p.y = ps[1]; }
-  if ((k === "histogram" || k === "box" || k === "history") && !pane.x) p.x = choices.includes("#goal") ? "#goal" : choices[0];
-  return p;
-}
-
 
 /** Rows in series by the colouring: a group / category per code, holds and the others, or one. */
 function seriesOf(cols: Map<string, Col>, colorBy: string | null, t: TFn): { code: (r: number) => number; names: string[]; colours: string[] } {
@@ -115,7 +66,7 @@ export default function Desk({ study }: { study: Study }) {
   const addKind = (e: React.MouseEvent) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     openMenu({ clientX: r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent,
-      PANE_KINDS.map((k) => ({ label: t(KIND_KEY[k]), run: () => set({ panes: [...desk.panes, kindDefaults(study, {}, k) as DeskPane] }) })));
+      PANE_KINDS.filter((k) => k !== "pareto" || study.question.objectives.length > 1).map((k) => ({ label: t(KIND_KEY[k]), run: () => set({ panes: [...desk.panes, kindDefaults(study, {}, k) as DeskPane] }) })));
   };
   const duplicate = (i: number) => set({ panes: [...desk.panes.slice(0, i + 1), { ...desk.panes[i] }, ...desk.panes.slice(i + 1)] });
   const remove = (i: number) => { setBig(null); set({ panes: desk.panes.filter((_, j) => j !== i) }); };
@@ -198,7 +149,7 @@ function Pane({ study, pane, onChange, big, onBig, onDuplicate, onRemove }: { st
       <div className="sw-pane-head">
         <div className="sw-pane-top">
           <select aria-label={t("swPaneKind")} value={pane.kind} onChange={(e) => kind(e.target.value as PaneKind)}>
-            {PANE_KINDS.map((k) => <option key={k} value={k}>{t(KIND_KEY[k])}</option>)}
+            {PANE_KINDS.filter((k) => k !== "pareto" || study.question.objectives.length > 1).map((k) => <option key={k} value={k}>{t(KIND_KEY[k])}</option>)}
           </select>
           <label className="acheck sw-in-report" title={t("swInReportHint")}><input type="checkbox" checked={pane.inReport !== false}
             onChange={(e) => onChange({ inReport: e.target.checked })} /> {t("swInReport")}</label>
@@ -520,16 +471,18 @@ const short = (s: string, n = 14) => (s.length > n ? `${s.slice(0, n - 1)}…` :
 function Broken({ study, group }: { study: Study; group?: string }) {
   const t = useT();
   const { cols, n, kept } = useRows(study, group);
-  const a = study.answer!;
+  const a = study.answer!, open = cols.get("#unknown"), judged = cols.get("#judged");
+  // (a combination some run of which gave no result is not one that breaks a limit)
+  const known = (r: number) => !!kept[r] && open?.values[r] !== 1 && judged?.values[r] !== 0;
   const list = a.conditions.map((c, i) => {
     const m = cols.get(`#c${i}.margin`), p = cols.get(`#c${i}.passed`), need = c.needed ?? 0;
     let k = 0;
-    for (let r = 0; r < n; r++) if (kept[r] && (need > 0 && p ? p.values[r] < need : m ? m.values[r] < 0 : false)) k++;
+    for (let r = 0; r < n; r++) if (known(r) && (need > 0 && p ? p.values[r] < need : m ? m.values[r] < 0 : false)) k++;
     return { i, label: c.label, k, margin: m };
   });
   if (!list.length) return <p className="empty-note">{t("swBrokenNone")}</p>;
   let shown = 0;
-  for (let r = 0; r < n; r++) shown += kept[r];
+  for (let r = 0; r < n; r++) shown += known(r) ? 1 : 0;
   const keepFailing = (x: (typeof list)[number]) => {
     if (!x.margin) return;
     const [lo] = extentOf(x.margin);

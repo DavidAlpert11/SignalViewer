@@ -38,7 +38,7 @@ export function RunUntil({ stopped }: { stopped: string }) {
  *  many runs the table holds (null: not known yet); left: they are what a stop left of the last round; shown: the proposal the
  *  table shows; tryOne: *Try one*; quiet: something else is the next thing to do (D6: to try one run, to add what it wrote, to
  *  say what is best). */
-export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more, quiet }: { k: number; first: boolean; stopped: string; runs: number | null; left: boolean;
+export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more, quiet, none }: { /** nothing to run but a written round, which has its own button */ none?: boolean; k: number; first: boolean; stopped: string; runs: number | null; left: boolean;
   shown?: string; tryOne: React.ReactNode; more: React.ReactNode; quiet: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -49,9 +49,9 @@ export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more,
     <div className="rn-go">
       {p?.running ? <button className="btn outline lp-stop-now" title={t("rvStopTip")} onClick={() => { void loopAct(t, "stop_now"); }}>{t("rvStop")}</button> : <>
         {/* the classes of the two buttons this one was (Send round 1, Next round): the tests and the guide's links know them */}
-        <button className={`btn ${p?.converged || quiet ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && noLoop)}
+        {!none && <button className={`btn ${p?.converged || quiet ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && noLoop)}
           data-runs={runs ?? ""} title={stopped || (first ? undefined : why)} onClick={() => { void loopAct(t, "next", shown); }}>
-          {!runs ? t("rcRun", { k }) : left ? (runs === 1 ? t("rvGoOnOne") : t("rvGoOn", { n })) : runs === 1 ? t("rnRunOne") : t("rnRunN", { n })}</button>
+          {!runs ? t("rcRun", { k }) : left ? (runs === 1 ? t("rvGoOnOne") : t("rvGoOn", { n })) : runs === 1 ? t("rnRunOne") : t("rnRunN", { n })}</button>}
         {tryOne}
       </>}
       {more}
@@ -72,7 +72,7 @@ export function Paused({ now, onGoOn, onStop }: { now: RoundNow; onGoOn: () => v
   const x = now.paused!;
   return (
     <div className="rl warning lp-paused" role="alert">
-      <b>{t("rvPaused", { n: x.runs })}</b> {t("rxWhy_exit", { exit: x.exit, said: iso(x.said) })}
+      <b>{t(x.differ ? "rvPausedAlike" : "rvPaused", { n: x.runs })}</b> {t("rxWhy_exit", { exit: x.exit, said: iso(x.said) })}
       <p><button className="btn outline sm lp-go-anyway" onClick={onGoOn}>{t("rvGoAnyway")}</button>{" "}
         <button className="btn outline sm lp-pause-stop" onClick={onStop}>{t("rvStop")}</button></p>
     </div>

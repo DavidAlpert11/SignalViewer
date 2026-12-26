@@ -3,16 +3,19 @@
    envelope, the links, the conditions, the scenarios, the rounds or the pick change. */
 import { useEffect, useState } from "react";
 import { studyApi } from "./studyApi";
+import { useStudyPanel } from "./studyStore";
 import type { RoundPick, PoolSummary, Study } from "./studyTypes";
 
 /** What changes the pool's answer (the rest of the study does not). */
 const poolKey = (s: Study, pick: RoundPick | null | undefined): string => JSON.stringify([
   s.shared, s.search, s.monte_carlo, s.start?.scenarios, s.start?.ranges, s.demo?.scenarios, s.next?.scenarios, s.tables.map((t) => [t.id, t.rename, t.roles]),
-  (s.history ?? []).map((h) => h.proposals?.length ?? 0), pick ?? null]);
+  (s.history ?? []).map((h) => [h.proposals?.length ?? 0, h.proposals?.filter((p) => p.state === "done" || p.state === "failed").length ?? 0]), pick ?? null]);
 
 export function usePool(study: Study | null, path: string | null, pick?: RoundPick | null, preview = 0): { pool: PoolSummary | null; error: string | null } {
   const [out, setOut] = useState<{ pool: PoolSummary | null; error: string | null }>({ pool: null, error: null });
-  const key = study ? poolKey(study, pick) : "";
+  // (a round that ended: also the runs that wrote nothing ran, and their state in the study stays "sent")
+  const ended = useStudyPanel((s) => (s.loopProgress?.running ? "" : `${s.loopProgress?.round ?? 0}/${s.loopProgress?.computed_on?.failed ?? 0}/${s.loopProgress?.computed_on?.not_run ?? 0}`));
+  const key = study ? `${poolKey(study, pick)}|${ended}` : "";
   useEffect(() => {
     if (!study || !(study.shared?.length || Object.keys(study.search?.params ?? {}).length)) { setOut({ pool: null, error: null }); return; }
     let live = true;

@@ -1,6 +1,7 @@
 /* The goal's cells of the columns' table (SM-E17): what each row asks of its column - at least / at most (a filter on
    it), what to optimize and its weight - and several rows chosen together. Shown by RolesStep; the rest of the goal is
    GoalsStep's. */
+import { marked } from "../../i18n/drawn";
 import { useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { simpleLimit } from "../../sweeps/limits";
@@ -57,11 +58,12 @@ export function useGoalCells(study: Study) {
   /** the row's marks: a limit or an objective on it, chosen */
   const mark = (col: string) => `${idx(col, ">=") >= 0 || idx(col, "<=") >= 0 || opt(col) || g.conditions.some((c) => c.column === col) ? " sw-goal-on" : ""}${sel.includes(col) ? " sw-sel" : ""}`;
   /** the name's cell: chosen by a click; "new" on a new column until it is used here */
+  const called = (col: string) => (study.columns.some((c) => c.name === col && c.why?.code === "source") ? colLabel(t, study, col) : col);
   const name = (col: string, more?: ReactNode) => {
     const on = order.includes(col);
     return (
-      <td className={`sw-col-name${on ? " sw-pickable" : ""}`} title={on ? `${col} - ${t("swGoalPickHint")}` : col} onClick={on ? (e) => pick(col, e) : undefined}>
-        <span className="sw-ellipsis">{colLabel(t, study, col)}</span>{more}
+      <td className={`sw-col-name${on ? " sw-pickable" : ""}`} title={on ? `${called(col)} - ${t("swGoalPickHint")}` : called(col)} onClick={on ? (e) => pick(col, e) : undefined}>
+        <span className="sw-ellipsis">{colLabel(t, study, col, true)}</span>{more}
         {derivedNames.has(col) && !seen.has(col) && <span className="sw-new" onClick={() => st.seeInGoal([col])}>{t("swNewBadge")}</span>}</td>
     );
   };
@@ -69,7 +71,10 @@ export function useGoalCells(study: Study) {
     atLeast={idx(col, ">=") >= 0 ? g.conditions[idx(col, ">=")].value : null} atMost={idx(col, "<=") >= 0 ? g.conditions[idx(col, "<=")].value : null} />;
   /** *Good when* - nothing for a column a goal cannot be set on (a scenario, text, an id) */
   const good = (col: string) => {
-    if (!order.includes(col)) return null;
+    if (!order.includes(col)) {                          // a result that is words: why it can have neither, never an empty cell
+      const c = study.columns.find((x) => x.name === col);
+      return c?.role === "output" && c.kind === "text" ? <span className="hint" data-why="text">{t("ecTextResult", { v: marked`\u2068${String(c.values?.[0] ?? "")}\u2069` })}</span> : null;
+    }
     const o = opt(col), lim = (op: ">=" | "<=") => { const i = idx(col, op); return i >= 0 ? { [op]: g.conditions[i].value } : {}; };
     const weights = g.optimize.map((x) => x.weight), also = conditionsByColumn(t, g).also[col];
     return <GoodCell col={col} input={!outputs.some((c) => c.name === col)} weights={weights} met={(op) => met(col, op)}

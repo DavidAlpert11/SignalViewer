@@ -127,7 +127,7 @@ def test_a_study_files_answer_in_the_report():
     assert "### Set-up" in out and "### The shared answer" in out and "14 of 150 hold" in out and "### Rounds" in out
     assert "Nothing was chosen. The best so far: Kp " in out                         # R48-C1: the best set said
     # a column per table, as the panel - and what its number is (SM-E18)
-    assert "| # | Kp | Ki | Kd | Drone A - light quad · min settling_time | Drone B - heavy hexa · min energy | Drone C - VTOL · min settling_time |" in out
+    assert "| # | Kp | Ki | Kd | Drone A - light quad · smallest settling_time | Drone B - heavy hexa · smallest energy | Drone C - VTOL · smallest settling_time |" in out
     assert out.index("### The shared answer") < out.index("### Set-up")              # the answer first, then how it was reached
     assert "| Kp | param | 0.5 – 5 · step 0.05 |" in out                            # the space, as a reader says it
     assert "fail a limit, most often:" in out and "| fails |" not in out             # the ones that hold; the rest counted, with why

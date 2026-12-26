@@ -6,8 +6,18 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore.sweep.numbers import in_order
+
 
 def summary(df: pd.DataFrame, roles: Dict[str, str], need: Optional[Sequence[str]] = None) -> Dict:
+    """The table's counts, with what it was taken for in one line (`readAs`) and what the file leaves open (`asks`): svcore/sweep/noticed.py."""
+    from svcore.sweep.noticed import questions, read_as
+    out = _counts(df, roles, need)
+    asks = questions(df.attrs, roles)
+    return {**out, "readAs": read_as(df, roles, out), **({"asks": asks} if asks else {})}
+
+
+def _counts(df: pd.DataFrame, roles: Dict[str, str], need: Optional[Sequence[str]] = None) -> Dict:
     """How many parameter sets, how many combinations of the hold-across columns, which sets miss a combination, and
     how many runs gave no result. SF-1: a run has no result when an output the goal or a limit reads (`need`) is empty;
     with none asked for yet, when every output is. A column that only one of the merged tables has is not a failure of
@@ -117,7 +127,7 @@ def at_of(df: pd.DataFrame, names: Sequence[str], rows: np.ndarray) -> List[Dict
     out = []
     for c in names:
         at = [v.item() if hasattr(v, "item") else v for v in pd.unique(df[c].loc[rows].dropna())]
-        out.append({"column": str(c), "values": int(df[c].nunique()), "at": sorted(at)[:6]})
+        out.append({"column": str(c), "values": int(df[c].nunique()), "at": sorted(at, key=in_order)[:6]})
     return out
 
 

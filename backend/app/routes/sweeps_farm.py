@@ -169,7 +169,7 @@ def launcher_clean_preview(req: CleanReq):
     and whether it may be emptied (only a folder inside the study's folder; the reason when not). Nothing deleted."""
     s = study_of(req)
     try:
-        return loop.clean_preview(s) if req.next else launcher.clean_preview(s, req.round)
+        return loop.clean_preview(s) if req.next else launcher.clean_preview(s, req.round if req.round is not None else (w.round if (w := launcher.written(s)) else None))
     except (launcher.LauncherError, ValueError) as e:
         fail(409, str(e))
 
@@ -194,7 +194,7 @@ def launcher_merge(req: RoundReq):
     its table and round_report.json written; the report."""
     s = study_of(req)
     try:
-        return launcher.merge(s, req.round)
+        return loop.read_round(s, launcher.get_round(s, req.round).round)
     except (launcher.LauncherError, ValueError, OSError) as e:
         fail(409, str(e))
 
@@ -209,6 +209,22 @@ def launcher_rerun_failed(req: RoundReq):
         return loop.send(s, lambda: launcher.rerun_failed(s, req.round))
     except launcher.LauncherError as e:
         refuse(e)
+
+
+class AgainReq(StudyReq):
+    rounds: List[int]
+
+
+@router.post("/api/sweeps/loop/again")
+def loop_again(req: AgainReq):
+    """*Run the N that are missing*: of these rounds, each run that has no result, once."""
+    s = study_of(req)
+    try:
+        return loop.run_again(s, req.rounds)
+    except launcher.LauncherError as e:
+        refuse(e)
+    except ValueError as e:
+        fail(409, str(e))
 
 
 class UnmatchedReq(StudyReq):
@@ -255,18 +271,18 @@ class WholeReq(StudyReq):
 @router.post("/api/sweeps/whole-table")
 def whole_table(req: WholeReq):
     """EV0f: a system's one table (every round, a `round` column) written beside the round folders; its path."""
-    s = study_or_demo_work(req.study_path) if req.study_path else study_of(req)
+    s = study_or_demo_work(req.study_path) if req.study_path and req.study is None else study_of(req)
     try:
         return {"path": launcher.whole_table(s, req.table)}
     except (launcher.LauncherError, sweeps_common.StudyError, OSError, ValueError) as e:
         fail(409, str(e))
 
 
-def _demo_study(req_path: Optional[str], reset: bool = False) -> studies.Study:
+def _demo_study(req_path: Optional[str]) -> studies.Study:
     if not req_path:
         fail(400, "No demo study: send study_path.")
     try:
-        return demo.prepare(req_path, reset=reset)
+        return demo.prepare(req_path)
     except (OSError, ValueError, launcher.LauncherError) as e:
         fail(409, str(e))
 
@@ -281,13 +297,21 @@ def _progress(s: studies.Study) -> dict:
 @router.post("/api/sweeps/demo/step")
 def demo_step(req: DemoReq):
     """Next round / Run until converged (in the background; poll /progress), Reset, Stop."""
-    s = _demo_study(req.study_path, reset=req.action == "reset")
+    if req.action == "reset":
+        if not req.study_path:
+            fail(400, "No demo study: send study_path.")
+        try:
+            s, kept = demo.reset(req.study_path)
+        except (OSError, ValueError, launcher.LauncherError) as e:
+            fail(409, str(e))
+        return {**_progress(s), "started_over": {"moved_to": kept}}
+    s = _demo_study(req.study_path)
     try:
         if req.action in ("next", "run"):
             demo.start_background(s, req.action, req.max_rounds)
         elif req.action == "stop":
             loop.stop(s)
-        elif req.action != "reset":
+        else:
             fail(400, f"Unknown demo action '{req.action}' (next, run, reset, stop).")
     except launcher.LauncherError as e:
         fail(409, str(e))

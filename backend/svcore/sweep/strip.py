@@ -4,15 +4,16 @@ sentence (`computed_on`, svcore/counted.py). And what is only looked at (`shown`
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 
 from svcore import counted, ready_tables
 from svcore import study as studies
+from svcore.sweep.bounds import bounded
 from svcore.sweep.derived import DerivedError
-from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, answer, filtered_rounds, prepare, said_of_tables, source_of
+from svcore.sweep.evaluate import Prepared, QuestionError, _judged_columns, _py, answer, filtered_rounds, goals_of, prepare, said_of_tables, source_of
 
 CHIP = "#chip"
 SCENARIOS = 30                               # ... of a compared table told one by one
@@ -71,7 +72,7 @@ def _each(table: pd.DataFrame, q: Dict, cnt: Optional[counted.Counting]) -> Dict
         if np.isfinite(r).any():
             i = int(at[np.nanargmin(r)])
             part = cnt is None and d["#complete"][i] != 1              # (as the headline: the first ran in some scenarios only - no best over all)
-            best = {"values": {x: _py(d[x][i]) for x in p.params if x != CHIP}, "goal": _py(d["#goal"][i]) if "#goal" in d else None,
+            best = {"values": {x: _py(d[x][i]) for x in p.params if x != CHIP}, "goal": _py(d["#goal"][i]) if "#goal" in d else None, "goals": goals_of(a, i),
                     **({"score": _py(d["#score"][i])} if "#score" in d else {})}
         out[str(c)] = {"sets": int(len(at)), "holding": int(holds[at].sum()), "best": best,
                        # its sets ran only some of the scenarios (a round of the missing ones): no best by itself
@@ -99,7 +100,7 @@ def _counts_as(p: Prepared, a: Dict, cnt: Optional[counted.Counting], chips: Dic
             continue                                 # it counts (or a tie of it does)
         r = np.where(np.isfinite(rank[sets]), rank[sets], np.nan)
         i = int(sets[np.nanargmin(r)]) if np.isfinite(r).any() else None
-        best = None if i is None else {"values": {c: _py(d[c][i]) for c in p.params}, "goal": _py(d["#goal"][i]) if "#goal" in d else None,
+        best = None if i is None else {"values": {c: _py(d[c][i]) for c in p.params}, "goal": _py(d["#goal"][i]) if "#goal" in d else None, "goals": goals_of(a, i),
                                        **({"score": _py(d["#score"][i])} if "#score" in d else {})}
         from svcore.sweep.conclude import exact, said
         where = ", ".join(f"{c} {exact(v)}" for c, v in own["values"].items())
@@ -110,6 +111,12 @@ def _counts_as(p: Prepared, a: Dict, cnt: Optional[counted.Counting], chips: Dic
             why["said"] = said("chip_again", then=own["goal"], set=where, round=why["args"]["round"], now=why["args"]["goal"])
         out[key] = {**e, "best": best, "own_best": own, "why_not": why}
     return out
+
+
+def star_best(p: Prepared, a: Dict) -> Dict[str, Any]:
+    d, i = a["data"], int(first_whole(a["data"]) or 0)
+    return {"values": {c: _py(d[c][i]) for c in p.params}, "goal": _py(d["#goal"][i]) if "#goal" in d else None, "goals": goals_of(a, i),
+            **({"score": _py(d["#score"][i])} if "#score" in d else {})}
 
 
 def star_of(p: Prepared, a: Dict, cnt: Optional[counted.Counting]) -> Optional[str]:
@@ -138,6 +145,7 @@ def rounds_said(s: studies.Study, tid: str, points: List[Dict[str, Any]]) -> Dic
     """Details: when each round was sent, how it was chosen, what changed since the round before it (its inputs, by the
     study's names; the goal it was judged by)."""
     t = s.table(tid)
+    from svcore import loop
     goal = {p["round"]: _goal_text(p.get("goal")) for p in points if "round" in p}
     out: Dict[int, Dict[str, Any]] = {}
     before: Optional[List[str]] = None
@@ -149,37 +157,50 @@ def rounds_said(s: studies.Study, tid: str, points: List[Dict[str, Any]]) -> Dic
         if before is not None:
             changed = {"added": [c for c in now if c not in before], "removed": [c for c in before if c not in now]}
             changed = {k: v for k, v in changed.items() if v}
-            if g and last and g != last:
-                changed["goal"] = {"was": last, "now": g}
+            was_, now_ = loop.goal_parts(last, tid), loop.goal_parts(g, tid)
+            if was_ and now_ and not loop.no_goal(last) and not loop.goal_same(last, g, s):
+                changed["goal"] = {"was": was_, "now": now_}
         out[r.round] = {"when": r.date, "how": how_chosen(r), "changed": changed or None,
                         "edited": r.extra.get("edited")}
         before, last = now or before, g or last
     return out
 
 
+def _own_inputs(df: pd.DataFrame, known: Sequence[str]) -> List[str]:
+    """The inputs of an added table that the study does not have (a Kd): by them its rows are combinations of their own, not repeats of one another."""
+    from svcore.sweep.columns import describe
+    d = df.drop(columns=[c for c in ("round", "state", "run_id", ready_tables.SOURCE) if c in df.columns])
+    return [c["name"] for c in describe(d) if c["role"] == "param" and c["name"] not in known]
+
+
 def beside(s: studies.Study, t: studies.TableSpec, r: ready_tables.Ready, p: Prepared, q: Dict) -> Dict[str, Any]:
     """N1, a table only compared: its best beside the study's, on the scenarios both have - with other scenarios on one side,
     a row per scenario too. {sets, holding, best, beside: {scenarios, of, best (the study's there), each: [{at, best, study}]},
-    not_checked: the limits' columns it lacks}. No number of the study depends on it."""
+    not_checked: the limits' columns it lacks}. No number of the study depends on it.
+    Each side's best is a combination of its own inputs, all of them: one that only the other has makes no two of its combinations one - the worst of an
+    unmatched mode was "the study's best", beside its chip with another. The study's obeys its every limit, the table's those it has a column of."""
     from svcore import table_match
-    df = ready_tables.rows_of(r, s.folder, list(table_match._needs(s, t)))
+    df = bounded(ready_tables.rows_of(r, s.folder, list(table_match._needs(s, t))), q)
+    df.attrs = {}                                         # (what was noticed is by the rows of the whole table)
     lack = [c for c in _judged_columns(q) if c not in df.columns]
     goal = (q.get("goal") or {}).get("column")
-    q2 = {k: v for k, v in q.items() if k in ("goal", "combine", "objectives", "outputAgg")}
-    q2.update({"_also": True, "roles": {c: x for c, x in (q.get("roles") or {}).items() if c in df.columns and c in p.df.columns},
-               "conditions": [c for c in q.get("conditions") or [] if c.get("column") not in lack]})
+    roles = {c: x for c, x in (q.get("roles") or {}).items() if c in p.df.columns}
+    same = {k: v for k, v in q.items() if k in ("goal", "combine", "objectives", "outputAgg")}
+    ours_q = {**same, "_also": True, "roles": roles, "conditions": q.get("conditions") or [], "strict": True, **({"options": q["options"]} if q.get("options") else {})}
+    its_q = {**same, "_also": True, "strict": False, "conditions": [c for c in q.get("conditions") or [] if c.get("column") not in lack],
+             "roles": {**{c: x for c, x in roles.items() if c in df.columns}, **{c: "param" for c in _own_inputs(df, list(q.get("roles") or {}))}}}
     out: Dict[str, Any] = {"sets": 0, "holding": 0, "best": None, "beside": None, "not_checked": [c for c in lack if c != goal]}
-    if goal in lack or any(o.get("column") in lack for o in q.get("objectives") or []) or not {"param"} <= set(q2["roles"].values()):
+    if goal in lack or any(o.get("column") in lack for o in q.get("objectives") or []) or "param" not in its_q["roles"].values():
         return out
     ours = p.df if p.back is None else p.df.loc[p.back]
     holds = [c for c in p.holds if c in df.columns]
 
-    def best(d: pd.DataFrame, study: bool = False) -> Tuple[int, int, Optional[Dict[str, Any]]]:
+    def best(d: pd.DataFrame, by: Dict[str, Any]) -> Tuple[int, int, Optional[Dict[str, Any]]]:
         if not len(d):
             return 0, 0, None
         try:
-            p2 = prepare(d.reset_index(drop=True).drop(columns=["round", "run_id"], errors="ignore"), {**q2, "strict": study})
-            a = answer(p2, q2)["data"]
+            p2 = prepare(d.reset_index(drop=True).drop(columns=["round", "run_id"], errors="ignore"), dict(by))
+            a = answer(p2, dict(by))["data"]
         except (QuestionError, DerivedError):
             return 0, 0, None
         i = first_whole(a)
@@ -190,10 +211,10 @@ def beside(s: studies.Study, t: studies.TableSpec, r: ready_tables.Ready, p: Pre
     a, b = at(df), at(ours)
     mine, theirs = list(dict.fromkeys(a)), list(dict.fromkeys(b))
     both = [x for x in theirs if x in set(mine)]
-    out["sets"], out["holding"], out["best"] = best(df.loc[a.isin(both)])
-    out["beside"] = {"scenarios": len(both), "of": len(set(mine) | set(theirs)), "best": best(ours.loc[b.isin(both)], True)[2]}
+    out["sets"], out["holding"], out["best"] = best(df.loc[a.isin(both)], its_q)
+    out["beside"] = {"scenarios": len(both), "of": len(set(mine) | set(theirs)), "best": best(ours.loc[b.isin(both)], ours_q)[2]}
     if len(both) < len(set(mine) | set(theirs)):
-        out["beside"]["each"] = [{"at": dict(zip(holds, x)), "best": best(df.loc[a == x])[2], "study": best(ours.loc[b == x], True)[2]}
+        out["beside"]["each"] = [{"at": dict(zip(holds, x)), "best": best(df.loc[a == x], its_q)[2], "study": best(ours.loc[b == x], ours_q)[2]}
                                  for x in [*theirs, *(y for y in mine if y not in set(theirs))][:SCENARIOS]]
     return out
 
@@ -219,8 +240,9 @@ def same_place(ready: List[ready_tables.Ready], bests: Dict[str, Any], c: Dict[s
             have = [k for k in values if k in best["values"]]
             name = "open" if n == "*" and c["head"] and c["head"]["state"] in NOT_FINAL else n
             if have and all(same_value(pd.Series([values[k]]), best["values"][k])[0] for k in have):
-                lack = [k for k in values if k not in have]
-                row.update(same_as=n, said=said("same_place_known", table=r.name, n=name, columns=lack) if lack else said("same_place", table=r.name, n=name))
+                lack, more = [k for k in values if k not in have], [k for k in best["values"] if k not in values]          # (an input either does not have)
+                code = "same_place" + ("_both" if lack and more else "_known" if lack else "_own" if more else "")
+                row.update(same_as=n, said=said(code, table=r.name, n=name, **({"columns": lack or more} if lack or more else {}), **({"more": more} if lack and more else {})))
                 break
     return out
 
@@ -265,6 +287,10 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
         e = each.get(key) or {}
         chips.append({**head, "sets": e.get("sets", 0), "holding": e.get("holding", 0), "best": e.get("best"), "part": bool(e.get("part")), "star": key == star,
                       **{k: e[k] for k in ("own_best", "why_not") if k in e}})
+        if key == star:                                    # (the star's number is the star's: a round that only completed it had another best of its own)
+            chips[-1]["best"], chips[-1]["part"] = star_best(p, a), False
+            chips[-1].pop("why_not", None)
+            chips[-1].pop("own_best", None)
     if cnt is not None:
         on = {"computed_on": a["computed_on"], "warnings": a["warnings"]}
         mine = of_row(p.df, _source(p.df, cnt), True)
@@ -284,7 +310,7 @@ def strip(table: pd.DataFrame, p: Prepared, a: Dict, q: Dict, each: Dict[str, Di
         for x in on["computed_on"]["per_round"]:
             k = x["round"]
             why = "left_out" if k in cnt.left_out else "where" if k in away and k not in cnt.not_counted else ""
-            chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")},
+            chip(f"r{k}", {"round": k, "runs": x["sent"], **{w: x[w] for w in ("back", "failed", "not_run", "unmatched", "waiting")}, **({"written": x["written"]} if x.get("written") else {}),
                            "counted": x["counted"] and not why, "can_count": not why or why == "where" and by_filter, **({"why": why} if why else {}),
                            **((details or {}).get(k) or {})})
         kind = "study"

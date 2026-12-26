@@ -144,7 +144,7 @@ def test_runs_that_did_not_come_back_silence_it(tmp_path):
     d, g = check.edge()
     g = np.where(np.arange(len(g)) == 5, np.nan, g)
     r = conclusion_of_study(studies.load(_study(tmp_path, d, g, ["failed" if i == 5 else "done" for i in range(len(d))])[0]))
-    assert r["state"] == "missing" and r["silent"] == "runs_missing" and r["said"] == [] and r["split"] is None and r["facts"][0]["args"]["n"] == 62
+    assert r["state"] == "missing" and r["silent"] == "runs_missing" and r["said"] == [] and r["split"] is None and r["facts"][0]["args"]["n"] == 63          # (tried, and failed)
 
 
 def test_the_automatic_report_says_no_more_than_that():

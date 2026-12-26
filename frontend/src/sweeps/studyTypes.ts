@@ -160,7 +160,7 @@ export interface StudyReq { study_path?: string; study?: Study; folder?: string;
 /** EV1 /api/sweeps/pool: the envelope as a pool (svcore/run_pool.py) - never listed, counted. `sets` null: a continuous
  *  range (no step) - no count; `estimated`: the conditions checked on a sample only (a pool over 5 M sets). */
 export interface PoolSummary {
-  sets: number | null; runs: number | null; remaining: number | null; remaining_runs?: number; estimated: boolean; raw: number | null;
+  sets: number | null; runs: number | null; remaining: number | null; remaining_runs?: number; /** with those only written: chosen already, not run */ not_run_runs?: number | null; estimated: boolean; raw: number | null;
   combos: number; continuous: string[]; taken: number;
   params: { name: string; count: number | null; link: string | null; min?: number; max?: number }[];
   pick?: { sets: number; runs: number; checked: number; capped: boolean; preview: Values[] };
@@ -210,6 +210,8 @@ export interface LauncherSubmitResult {
   command_text?: string;
   /** A4: the pool size the round runs with (null: no pool), and whether it is the default (the study sets none) */
   workers?: number | null; workers_default?: boolean;
+  /** a round only written: how many of its runs the user's own program ran - read, never sent again (`submitted`: the others) */
+  there?: number;
   /** A1: what the app noticed in the command (a column named like a built-in placeholder) */
   warnings?: string[];
 }
@@ -223,7 +225,7 @@ export interface LoopMore { strategy?: Strategy;
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
   | { missing: true | Record<string, number | string | null>[] }
   /** *Run them again*: the runs that were sent and gave no result - all of them, or of these sets */
-  | { failed: true | Record<string, number | string | null>[] }
+  | { failed: true | { /** each run of these rounds that has no result, once */ rounds: number[] } | Record<string, number | string | null>[] }
   /** V4 *Complete 3 more*: only the runs that complete combinations a scenario value added since was not sent for */
   | { complete: true }
   /** MC: more samples for the leading sets only (svcore/loop.more_samples_round) */
@@ -237,10 +239,12 @@ export interface StopRules { max_rounds?: number; max_runs?: number; converge_ro
   target_goal?: string }
 export type MergeBy = "app" | "file" | "command";
 /** EV4: a run as the live table shows it */
-export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted";
+export type LiveState = "pending" | "queued" | "running" | "done" | "failed" | "timed_out" | "missing" | "submitted" | "stopped" | "not_started";
 /** EV4: the check of a round (round_<k>/round_report.json) */
+/** Start over: where the rounds went, and - when they were elsewhere - the result files */
+export interface StartedOver { moved_to: string; moved: number; results?: string[]; files?: number }
 export interface RoundReport {
-  round: number; sent: number; back: number; missing: number; running: number; timed_out: number;
+  round: number; sent: number; back: number; missing: number; /** of the missing: Stop ended them, or never let them start */ stopped?: number; running: number; timed_out: number;
   failed: { run_id: string; code: number | null; timed_out: boolean; reason?: string }[];
   unmatched: number; duplicates: number; outputs_missing: string[]; merge: MergeBy; finished: boolean;
   /** C7: the merge program failed - the round ended without its table */
@@ -251,6 +255,8 @@ export interface RoundReport {
   partial?: boolean;
   /** B2: the runs without a result (the first ones; no_result_count says how many) */
   no_result?: string[]; no_result_count?: number;
+  /** results read before whose files have moved aside since (the folder emptied): they stay; where: the folders they are in */
+  kept?: { n: number; where: string };
   /** B4: the empty lines / rows of empty cells the results files had (skipped), by file and line */
   skipped?: SkippedRows;
   /** B3 - B7: the rows against the inputs their runs were sent */
@@ -274,7 +280,7 @@ export interface LauncherStatusResult {
     /** RB-1: why a run failed when its exit code does not say (its result file is no result, its time limit) - the server's sentence */
     reason?: string;
     /** C3: the same as a code */
-    why?: { code: "exit" | "stopped" | "marker" | "no_file" | "not_back" | "far" | "unmatched"; exit?: number; said?: string; column?: string; sent?: number | string | null; back?: number | string | null } }[];
+    why?: { code: "exit" | "stopped" | "not_started" | "marker" | "no_file" | "not_back" | "far" | "bad_file" | "time_limit" | "unmatched"; limit_s?: number; exit?: number; said?: string; column?: string; sent?: number | string | null; back?: number | string | null } }[];
   duplicates: number; timed_out: boolean; finished: boolean;
   /** EV3: rows in the results folder that match no run (kept in the table, matched = 0) */
   unmatched?: number;
@@ -289,25 +295,32 @@ export interface Estimate { basis: "test_run" | "rounds" | "this_round"; per_run
 export interface BestSoFar { values: Values; score: number; results?: Record<string, number> | null }
 export type RoundNow = NonNullable<LoopProgress["now"]>;
 export interface LoopProgress {
+  /** Run was pressed and the round is still being made: what is there is the one before it */ starting?: boolean;
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
   /** U4: the round that runs now - waiting is not running. known false: a farm's or a wrapper's runs, only `running` is told */
   now?: { round: number; sent: number; done: number; failed: number; running: number; waiting: number; known: boolean;
     /** U6: five first failures alike - it waits for *Go on anyway* (loop action go_on) or Stop */
-    paused: { why: "same_failure"; runs: number; said: string; exit: number; at: number } | null;
+    paused: { why: "same_failure"; runs: number; said: string; exit: number; at: number; /** alike but for the numbers in the message */ differ?: boolean } | null;
     slow: { run_index: number | null; run_id: string; seconds: number; median_s: number }[]; estimate: Estimate | null } | null;
   /** U5: the best while the round runs - no star */
   so_far?: { round: number; back: number; sent: number; best: BestSoFar | null; held: number; of: number; at: number } | null;
   /** U1: the last round was stopped with runs that never ran - the next press runs exactly those */
-  interrupted?: { round: number; sent: number; back: number; failed: number; left: number; why: "closed" | "disk_full" | "stopped"; at: number | null } | null;
+  interrupted?: { round: number; sent: number; back: number; failed: number; left: number; why: "closed" | "disk_full" | "stopped" | "not_started"; /** not_started: why it could not be */ said?: string; at: number | null } | null;
   /** what one run takes (left_s 0): the last round's, or the test run's */
   estimate?: Estimate | null;
   /** U3: the PC slept while a round ran here */
   slept?: { from: number; to: number } | null;
   /** E2: another program that runs the study now (null: none) */
   runner?: { by: "app" | "cli"; pid: number; host: string; since: string; round: number | null; file: string } | null;
+  /** the last round that was sent, as it is now: what a notice of its end is made of */
+  last?: { round: number; sent: number; back: number; stopped: boolean } | null;
+  /** it ended, and a run that ended well has no result yet: looked at again for a while */ arriving?: boolean;
+  /** the last round, while its results are still looked for: nothing is said to have failed, and it is not offered again */ looking?: { round: number; sent: number; back: number; seconds: number } | null;
   /** the last round brought nothing back: the next press sends it again (optional: older servers) */
   again?: boolean;
+  /** a round nobody sent, and how many of its results are there all the same (his own program ran them) */
+  written?: { round: number; runs: number; there: number } | null;
   strategy?: Strategy;
   runs: { done: number; running: number; failed: number; waiting?: number };
   /** goal: what the round was judged by (a best under another goal is not compared with it) */
@@ -329,7 +342,7 @@ export interface LoopProgress {
   /** K4: what the columns changed since the last round do to the final table (loop.table_changes) */
   table_changes?: { code: string; args: { rounds?: number[] } & Record<string, unknown>; text: string }[];
   /** C1: what the best was computed on (svcore/counted.computed_on), and what is not as it should be */
-  computed_on?: { rounds: number[]; sent: number; back: number; failed: number; not_run: number } | null;
+  computed_on?: { rounds: number[]; sent: number; back: number; failed: number; not_run: number; per_round?: import("./stripApi").ComputedOn["per_round"] } | null;
   warnings?: ({ code: string; rounds?: number[]; round?: number; sent?: number; back?: number; failed?: number; not_run?: number } & Partial<Omit<NeverSent, "code">>)[];
   /** V2, V5: the last round's failed runs, for its one line (svcore/whole.failures); null: none */
   failed_round?: FailedRound | null;
@@ -350,7 +363,10 @@ export interface FailedRound { round: number; n: number; sent: number; reason: s
     fix: { code: "leave_out"; args: { column: string; value: number | string }; edits: Record<string, unknown>[]; gone_on_without: number } | null } | null;
   /** every run at these values failed, and none elsewhere; again: they would fail again the same way */
   at_values?: { column: string; values: (number | string)[]; n: number } | null; again?: Concluded | null;
-  outside: boolean; twice: { n: number; reason: string; combinations: Values[] } | null; offer: number }
+  outside: boolean; twice: { n: number; reason: string; combinations: Values[] } | null; offer: number;
+  /** no result file was found: where it was looked for, and where the program wrote files all the same (launcher.written_elsewhere) */
+  looked?: string | null; elsewhere?: Elsewhere | null }
+export interface Elsewhere { folder: string; /** as the study says a folder */ dir: string; n: number; file: string }
 /** MS-1: what changed in the columns since the earlier rounds (svcore/loop.py changes()). */
 export interface MidStudy {
   added: { column: string; rounds: number[]; fill: number | string | null }[];
@@ -445,7 +461,7 @@ export interface RoundTable {
   /** the round is (again) the first one: no round before it counts; way: how it is chosen (a strategy, typed, start) */
   start?: boolean; way?: string;
   /** W4: the round is around ★ */
-  around?: Around | null; /** exhausted, and its last round was only written */ unsent?: { round: number; runs: number } | null;
+  around?: Around | null; /** exhausted, but some did not run in every scenario */ short?: Concluded | null; /** exhausted, and its last round was only written */ unsent?: { round: number; runs: number } | null;
   /** K7: the runs of it that came back in rounds not counted and are not ticked; sets: combinations of which nothing is sent */
   held?: { runs: number; sets: number; rounds: number[] } | null;
   /** T3: *All that are left* (svcore/typed_left.py) - what it sends now, all: that is all of them, else the next spread of `rest`;
@@ -454,7 +470,7 @@ export interface RoundTable {
   /** kind none: why, in a word the page has its own text for */
   code?: "none_counted";
 }
-export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" | "offset" | "rows" | "columns" | "tables"> {
+export interface SentTable extends Pick<RoundTable, "round" | "total" | "shown" | "offset" | "rows" | "columns" | "tables"> { /** its files are there, nobody sent it */ written?: boolean;
   view: "sent"; kind: "sent"; all: number; live: boolean; again: number; status: Omit<LauncherStatusResult, "runs">;
   edited?: { changed: number; added: number; off: number } | null }
 
@@ -464,4 +480,5 @@ export interface TryRun {
   seconds: number; output: string; files: string[]; matched: number; rows: number; columns: string[]; sample: (string | null)[][]; missing_outputs: string[];
   /** program_changed with no round of its own: another build than the last round's */
   warnings?: { code: string; was_round?: number }[];
+  elsewhere?: Elsewhere | null;
 }

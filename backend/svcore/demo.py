@@ -22,7 +22,7 @@ import json
 import os
 import shutil
 import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -40,6 +40,15 @@ def workdir(src_study: str) -> str:
     return os.path.join(os.path.expanduser("~"), ".signalviewer", "smart_sweep_demo", key)
 
 
+def reset(src_study: str) -> Tuple[studies.Study, str]:
+    """Start the demo again from nothing: (its new work copy, where the one before is kept - "": there was none)."""
+    top, name = os.path.split(workdir(src_study))
+    was = {d for d in (os.listdir(top) if os.path.isdir(top) else []) if d.startswith(name + "_old_")}
+    s = prepare(src_study, reset=True)
+    new = sorted({d for d in os.listdir(top) if d.startswith(name + "_old_")} - was)
+    return s, os.path.join(top, new[-1]) if new else ""
+
+
 def prepare(src_study: str, reset: bool = False) -> studies.Study:
     """The work copy of the demo (the study and its sim.py); reset = start again from nothing."""
     wd = workdir(src_study)
@@ -47,7 +56,7 @@ def prepare(src_study: str, reset: bool = False) -> studies.Study:
     if reset and os.path.isdir(wd):
         if loop.busy(studies.load(target)) if os.path.isfile(target) else False:
             raise L.LauncherError("The demo is running; wait for the round to finish before Reset.")
-        shutil.rmtree(wd)
+        os.replace(wd, f"{wd}_{L.old_name()}")                # kept, as Start over does
     if not os.path.isfile(target):
         os.makedirs(wd, exist_ok=True)
         src_dir = os.path.dirname(os.path.abspath(src_study))
@@ -216,7 +225,7 @@ def sentence(p: Dict[str, Any]) -> str:
     last = hit or pts[-1]
     within = hit is not None
     head = (f"Found the full-grid optimum within {p['tolerance_pct']:g} %" if within
-            else f"The best found is {last['gap_pct']:.2f} % from the full-grid optimum")
+            else f"The best found is {last['gap_pct']:.2f} % from the full-grid optimum, both without the runs' noise ({p['optimum']['score'] + abs(p['optimum']['score']) * last['gap_pct'] / 100:.4g} against {p['optimum']['score']:.4g})")
     return (f"{head} after {last['runs']:,} runs - the full grid needs {p['full_grid']['values']:,} x "
             f"{p['full_grid']['runs'] // max(p['full_grid']['values'], 1)} = {p['full_grid']['runs']:,} runs "
             f"(≈ {p['saving']:.0f}× fewer).")

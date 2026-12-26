@@ -28,6 +28,14 @@ export function useGroundOnline() {
   useEffect(() => { api.groundOnline(online).catch(() => {}); }, [online]);
 }
 
+/** The page's direction, before anything is drawn in the new language: a number's sign and "e-6" are kept whole by it (sweeps/scales.ts), and what was
+ *  drawn first stayed as in the old one. */
+export function watchDirection(): void {
+  const set = (lang: string) => { document.documentElement.dir = lang === "he" ? "rtl" : "ltr"; };
+  set(useApp.getState().lang);
+  useApp.subscribe((s, was) => { if (s.lang !== was.lang) set(s.lang); });
+}
+
 /** theme + language on <html> (plots stay left-to-right in Hebrew) */
 export function useDocumentLook() {
   const theme = useApp((s) => s.theme);
@@ -37,7 +45,6 @@ export function useDocumentLook() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     document.documentElement.lang = lang;
-    document.documentElement.dir = lang === "he" ? "rtl" : "ltr";
     document.documentElement.style.setProperty("--ui-scale", String(uiScale));
     document.documentElement.classList.toggle("presenter", presenter);
   }, [theme, lang, uiScale, presenter]);

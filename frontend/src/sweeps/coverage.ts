@@ -60,15 +60,10 @@ export const leftOutText = (t: TFn, s: Study): string[] => (s.answer?.leftOut ??
   (x.at.length ? t("swLeftOutAt", { c: x.column, v: x.at.map(value).join(", ") }) : t("swLeftOut", { c: x.column })));
 
 export const scenarioText = (at: Record<string, unknown>): string => Object.entries(at).map(([k, v]) => `${k} ${value(v)}`).join(", ");
-/** ... and the table it is from, of several put together: the source column is no input of anybody's. */
-export function withTable(p: Record<string, unknown>, s: Study): string {
-  const { [s.columns.find((c) => c.why?.code === "source")?.name ?? ""]: from, ...rest } = p;
-  return setText(rest) + (from ? ` (${String(from).replace(/\.[a-z0-9]{2,8}$/i, "")})` : "");
-}
 export const setText = (p: Record<string, unknown>): string => Object.entries(p).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} = ${value(v)}`).join(", ");
 
 /** What the best of one scenario (or of one table) gives: its value; of several goals, each by its name. */
-export const goalsText = (b: MissedBest | null | undefined): string => (!b ? "–" : (b.goals?.length ?? 0) > 1 ? b.goals!.map((g) => `${g.column} ${value(g.value)}`).join(", ") : typeof b.goal === "number" ? fmtValue(b.goal) : "–");
+export const goalsText = (b: Partial<MissedBest> | null | undefined): string => (!b ? "–" : (b.goals?.length ?? 0) > 1 ? b.goals!.map((g) => `${g.column} ${value(g.value)}`).join(", ") : typeof b.goal === "number" ? fmtValue(b.goal) : "–");
 
 /** What the headline of a state tells by itself: the strip does not say it again, nor offer the same buttons. */
 export const TOLD: Record<string, string[] | undefined> = { missing: ["runs_missing"], incomplete: ["runs_missing", "lacking"], unmatched: ["runs_missing", "round_not_matched"], never_sent: ["lacking"] };

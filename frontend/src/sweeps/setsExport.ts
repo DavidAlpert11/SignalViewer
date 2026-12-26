@@ -3,6 +3,7 @@
 import { pickPath } from "../store";
 import type { TFn } from "../i18n";
 import { sweepApi } from "./api";
+import { columnsOf } from "./heldSets";
 import { notify, notifyError } from "./notify";
 import type { RunSelection } from "./selection";
 import { useSweeps, wireQuestion, type Study } from "./state";
@@ -19,7 +20,7 @@ export async function exportSetTable(t: TFn, study: Study, order: number[]): Pro
   if (!p) return;
   const names = [...TABLE_FIXED, ...tableColumns(study), ...(study.view.tableColumns?.includes("#beside") ? ["#beside"] : [])];
   try {
-    const r = await sweepApi.exportSets(study.tableId, wireQuestion(study), order, names, Object.fromEntries(names.map((c) => [c, colLabel(t, study, c)])), p);
+    const r = await sweepApi.exportSets(study.tableId, wireQuestion(study), order, columnsOf(study.answer, order), names, Object.fromEntries(names.map((c) => [c, colLabel(t, study, c)])), p);
     notify(t("swExportedSets", { n: r.rows, path: r.path }));
     wrote(r.path, r.rows);
   } catch (e) { notifyError(e); }
@@ -30,7 +31,7 @@ export async function exportRuns(t: TFn, study: Study, of: { sets: number[] } | 
   const p = await pickPath({ mode: "save", title, exts: RUN_FILES, types: RUN_TYPES, defaultName: `${base(study)}${end}.csv` });
   if (!p) return;
   try {
-    const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), of, p);
+    const r = await sweepApi.exportRows(study.tableId, wireQuestion(study), { ...of, values: columnsOf(study.answer, ("sets" in of ? of.sets : of.select.sets) ?? []) }, p);
     notify(t("swExported", { n: r.rows, path: r.path }));
     wrote(r.path, r.rows);
   } catch (e) { notifyError(e); }

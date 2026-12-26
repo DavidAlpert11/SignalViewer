@@ -2,6 +2,7 @@
    `objective: {expr, sense: "min", terms, made}`: `expr` is made from the terms, so whatever ranks the sets (the loop,
    the genetic algorithm, an older app) aims at the same thing as Results. The same text as svcore/objective.py makes;
    `made` tells an expression written by hand since (then it is the goal, not the terms). Pure functions. */
+import { ref } from "./colRef";
 import type { Objective } from "./model";
 
 export interface Term { column: string; direction: "min" | "max"; weight: number;
@@ -23,7 +24,7 @@ export const termsOf = (o: StudyObjective | undefined): Term[] =>
 export function expression(terms: Term[]): string {
   const ws = terms.map((t) => (Number.isFinite(t.weight) ? Math.max(0, t.weight) : 1)), sum = ws.reduce((a, b) => a + b, 0);
   return terms.map((t, i) => {
-    const w = sum > 0 ? ws[i] / sum : 1 / terms.length, x = `(${t.expr ?? t.column})`, max = t.direction === "max";
+    const w = sum > 0 ? ws[i] / sum : 1 / terms.length, x = `(${t.expr ?? ref(t.column)})`, max = t.direction === "max";
     if (!scaled(t)) return `${short(max ? -w : w)} * ${x}`;
     return max ? `${short(w)} * (${t.hi} - ${x}) / ${t.hi - t.lo}` : `${short(w)} * (${x} - ${t.lo}) / ${t.hi - t.lo}`;
   }).join(" + ");
@@ -32,7 +33,7 @@ export function expression(terms: Term[]): string {
 /** What to optimise as the study keeps it: nothing, one column (as always), or the weighted sum. */
 export function objectiveOf(terms: Term[]): StudyObjective {
   if (!terms.length) return { ...NONE };
-  if (terms.length === 1) return { expr: terms[0].expr?.replace(/^\((.*)\)$/s, "$1") ?? terms[0].column, sense: terms[0].direction };
+  if (terms.length === 1) return { expr: terms[0].expr?.replace(/^\((.*)\)$/s, "$1") ?? ref(terms[0].column), sense: terms[0].direction };
   const made = expression(terms);
   return { expr: made, sense: "min", terms, made };
 }

@@ -182,7 +182,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
 
 ### Import settings
 
-- Settings chosen in *Import options* are remembered for that folder. Auto-detection still comes first; the remembered settings are used only when auto-detection does not recognise a file (so other files in the folder are never misread). A note says when they were used, with *Forget*
+- Settings chosen in *Import options* are remembered for that folder. They are used for the next files of the same columns, and for a file that is not recognised by itself; any other file in the folder is read by itself, so it is never misread. A note says when they were used, with *Forget*
 
 ### Opening from outside
 
@@ -824,6 +824,7 @@ How to use it: the [user guide](GUIDE.md#how-do-i-run-my-program-many-times) and
 
 - **Run my program**: *Paste a line that works* - each word with what was understood and what changes in every run, any row corrected, the values typed as you say them (`20 to 80 step 10`), each input chosen, *Must hold in all* or assumed; or *Build it with me*, field by field; or an empty table.
 - **I have results**: one table, several together, a folder with a file per run, or a folder of recordings, told apart by itself. What each column is, is guessed from its name and its data, and each guess says why.
+- **A table as it was sent**: a title above the names, a line of units, a total at the bottom, blanks that mean "as above", `54.6%`, a decimal comma, `n/a` and `FAIL` among the numbers - read as meant, each said with its row, and *How the file is read…* to choose otherwise ([which tables](GUIDE.md#tables-it-reads)).
 - **Go on, or from a template**: the studies opened lately, and examples: ready tables, and seventeen guided cases of a program that runs - how the runs start, how the results come back, each way of choosing the next round, design choices - with four lines above the step.
 - **The study in hand waits**: opening anything else puts it aside whole, also with no file yet; *Back to my study* (up to 5 wait), also after the app was closed.
 
@@ -863,7 +864,7 @@ How to use it: the [user guide](GUIDE.md#how-do-i-run-my-program-many-times) and
 - **Look closer around ★**: a small round half way to what was run beside it.
 - **Choose one…** keeps the decision and its reason with the study, and says when new results beat it. **Page for the boss**: what was chosen and why, what is known of it, what would change it, one picture, your name and conclusion; the same page on the screen, in HTML, PDF or Word, and from the command line. *My conclusion* is in the study's report too.
 - **Export**: the best, the best 10 or all that meet the limits, as CSV or Excel, each with its command and what it was computed on; *Copy the command of ★*.
-- **More** in Results: why the others do not meet the limits, charts (lines, points, histograms, contours, boxes, maps, Pareto, principal components …), the goals or the design choices compared, a scenario's values apart, *Decide, in full*, [the systems together](common-gains.md), the journal.
+- **More** in Results: the design choices compared, why the others do not meet the limits, every run of the best, the goals compared, the trade-off of several goals, *Decide, in full* (where there is a scenario, an assumption or a table to decide by), a scenario's values apart, [the systems together](common-gains.md), charts (lines, points, histograms, contours, boxes, maps, Pareto …). *All tools…*, its last line, has the rest: the journal, principal components, the self-organising map. Each is in Ctrl+K by its name too.
 - **Data**: what separates the combinations that meet the limits, one plot with a line for each, and their table. Drag on an axis to keep a range, groups that follow new results, colours by round, group or value. Looking here does not change the answer.
 - **What is computed**: a pill with a tick per round or table, *Only this*; from 7 rounds one field (`1-5, 9, 10`, `not 3`). *Details*: a row for each, and how several tables go together. *Show* in the plot looks at a round without changing a number.
 - **A table from outside** in the middle of a study: *Join* or *Only compare*; its columns, units and the runs both have are checked first, and double rows are said.

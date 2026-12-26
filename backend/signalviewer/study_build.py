@@ -23,7 +23,6 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 EXIT_OK, EXIT_ERROR = 0, 1
 CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False), "go_on_without": ("gone_on_without", True)}
-_LIMIT = re.compile(r"\s*([^\W\d]\w*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*")
 REPORT_WORDS = {
     "title": "Study", "setup": "Set-up", "param": "Input", "step": "step", "constraints": "Conditions on the inputs", "tables": "Tables and goals", "table": "Table",
     "goal": "Goal", "limits": "Limits", "over": "Judged by", "answer": "The answer", "noAnswer": "No results yet.", "holds": "{n} of {of} combinations meet the limits.", "notRun": "not run",
@@ -79,6 +78,7 @@ def _role_values(text: str) -> Tuple[Optional[str], Optional[str]]:
 def edits_of(a: argparse.Namespace, d: Dict[str, Any]) -> Tuple[List[Dict[str, Any]], List[str]]:
     """study-set's column and goal flags as study_edit's edits, and each in words."""
     from svcore import study_edit as se
+    from svcore.formula import limit_of
     from .study_agents import _pair
     out: List[Dict[str, Any]] = []
     said: List[str] = []
@@ -115,7 +115,7 @@ def edits_of(a: argparse.Namespace, d: Dict[str, Any]) -> Tuple[List[Dict[str, A
         if [g.strip().lower() for g in a.goal] == ["none"]:
             add("no goal", do="goal", terms=[])
         else:
-            terms = [_term(g) for g in a.goal]
+            terms = [_term(g, {x["name"] for x in se.columns(d)}) for g in a.goal]
             formula = [t for t in terms if "expr" in t]
             if formula and len(terms) > 1:
                 raise Refused("--goal: a formula is a goal by itself; for several outputs give each as COLUMN:min[:WEIGHT].")
@@ -128,9 +128,9 @@ def edits_of(a: argparse.Namespace, d: Dict[str, Any]) -> Tuple[List[Dict[str, A
         add("no limits", do="conditions", lines=[], on="results")
     lines = list(others)
     for c in a.condition or []:
-        m = _LIMIT.fullmatch(c)
-        if m:
-            add(f"limit: {c.strip()}", do="limits", name=m[1], **{"at_least" if m[2] == ">=" else "at_most": float(m[3])})
+        m = limit_of(c)
+        if m and m[1] in (">=", "<="):
+            add(f"limit: {c.strip()}", do="limits", name=m[0], **{"at_least" if m[1] == ">=" else "at_most": float(m[2])})
         else:
             lines.append(c)
             said.append(f"limit: {c.strip()}")
@@ -143,14 +143,16 @@ def edits_of(a: argparse.Namespace, d: Dict[str, Any]) -> Tuple[List[Dict[str, A
     return out, said
 
 
-def _term(text: str) -> Dict[str, Any]:
+def _term(text: str, known: Any = ()) -> Dict[str, Any]:
+    from svcore.formula import column_of
     m = re.fullmatch(r"(.+?):(min|max)(?::(.+))?", text.strip())
     if not m:
         raise Refused(f"--goal {text}: write COLUMN:min or COLUMN:max, with a weight for several (miss:min:3).")
-    if not re.fullmatch(r"[^\W\d]\w*", m[1]):
+    name = m[1] if m[1] in known else column_of(m[1])               # (a column of the study by its own name, whatever is in it)
+    if name is None:
         return {"expr": m[1], "sense": m[2]}
     try:
-        return {"column": m[1], "direction": m[2], **({"weight": float(m[3])} if m[3] else {})}
+        return {"column": name, "direction": m[2], **({"weight": float(m[3])} if m[3] else {})}
     except ValueError:
         raise Refused(f"--goal {text}: the weight is a number (miss:min:3).") from None
 

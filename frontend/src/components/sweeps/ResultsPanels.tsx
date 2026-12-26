@@ -27,7 +27,7 @@ export function WhyPanel({ study }: { study: Study }) {
         <li key={i}><bdi dir="ltr">{c.label}</bdi>: {t("sfWhyBroken", { n: (c.broken ?? of - c.met).toLocaleString(), of: of.toLocaleString() })}
           {held > 0 && !!c.dropHolds && c.dropHolds > held && <span className="hint"> · {t("sfWhyAlone", { n: (c.dropHolds - held).toLocaleString() })}</span>}</li>
       ))}
-        {unknown > 0 && <li data-why="unknown">{t("sfWhyUnknown", { n: unknown.toLocaleString() })}</li>}</ul>
+        {unknown > 0 && <li data-why="unknown">{t(a.counts.combos > 1 ? "sfWhyUnknownSome" : "sfWhyUnknown", { n: unknown.toLocaleString() })}</li>}</ul>
       <div className="fr-bar"><button className="linklike" onClick={see}>{t("sfWhySee")}</button>
         {held === 0 && <button className="linklike" data-go="decide" onClick={() => useSweeps.getState().setView({ step: "results", center: "across" })}>{t("swNoneWhatItTakes")}</button>}</div>
     </Panel>

@@ -182,9 +182,11 @@ class Pool:
     def taken_inside(self) -> int:
         """MS-1: the sets already proposed that are in the envelope of now. A set run before the envelope was narrowed
         (or moved) is not one of its sets: counted as taken, "not run yet" came out too small."""
-        if not self.taken:
-            return 0
-        df = pd.DataFrame(list(self.taken), columns=self.names)
+        return int(self.inside(list(self.taken)).sum()) if self.taken else 0
+
+    def inside(self, sets: Sequence[Tuple]) -> np.ndarray:
+        """Per set (its values in the order of `names`): one of the envelope's."""
+        df = pd.DataFrame(list(sets), columns=self.names)
         ok = np.ones(len(df), bool)
         for axes in self.digits:
             at: Optional[np.ndarray] = None            # a linked group: the same position in each of its lists
@@ -204,7 +206,7 @@ class Pool:
         if self.constraints and ok.any():
             inside = df[ok]
             ok[np.flatnonzero(ok)] = self.holds(inside)
-        return int(ok.sum())
+        return ok
 
     # -------------------------------------------------------------- picking
     def _spread_idx(self, n: int, skip: int = 0) -> np.ndarray:
@@ -328,8 +330,9 @@ def axis_of(name: str, p: studies.SearchParam) -> Axis:
     raise PoolError(f"{name} has no values to run yet: type them in Columns (e.g. 1:0.5:10, or 1, 2, 5).")
 
 
-def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = ()) -> Set[Tuple]:
-    """Every set proposed in any round (the table's own names mapped back to the shared ones); but: not in these."""
+def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = (), ran: bool = False) -> Set[Tuple]:
+    """Every set proposed in any round (the table's own names mapped back to the shared ones); but: not in these; ran: only what a program ended for."""
+    from svcore import launcher
     from svcore.sweeps_common import table_fill, table_only
     out: Set[Tuple] = set()
     own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
@@ -341,7 +344,10 @@ def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = ()) 
     for r in s.history:
         if r.round in out_of or r.round in but:
             continue
+        did = launcher.ran_to_its_end(s, r) if ran else None
         for p in r.proposals:
+            if did is not None and p.run_id not in did:
+                continue
             m = own.get(p.table, {})
             if any(p.values.get(m.get(c, c)) is not None and _k(p.values[m.get(c, c)]) != _k(v) for c, v in only.get(p.table, {}).items()):
                 continue
@@ -423,7 +429,7 @@ def _summary_branches(s: studies.Study, preview: int, pick: Optional[Dict[str, A
     if not parts:
         return _summary(s, preview, pick)
     add = lambda k: (None if any(p.get(k) is None for _, p in parts) else sum(p[k] for _, p in parts))   # noqa: E731
-    out: Dict[str, Any] = {k: add(k) for k in ("sets", "runs", "remaining", "remaining_runs", "raw") if k in parts[0][1]}
+    out: Dict[str, Any] = {k: add(k) for k in ("sets", "runs", "remaining", "remaining_runs", "not_run_runs", "raw") if k in parts[0][1]}
     out.update({"estimated": any(p.get("estimated") for _, p in parts), "combos": parts[0][1]["combos"],
                 "continuous": any(p["continuous"] for _, p in parts), "taken": sum(p["taken"] for _, p in parts),
                 "scenarios": parts[0][1].get("scenarios")})
@@ -445,9 +451,25 @@ def _summary_branches(s: studies.Study, preview: int, pick: Optional[Dict[str, A
 
 
 def _summary(s: studies.Study, preview: int = 0, pick: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    from svcore import launcher
     pool = of_study(s)
+    count = pool.count()
+    count["not_run_runs"] = count.get("remaining_runs")
+    waiting = [r.round for r in s.history if launcher.only_written(s, r)]
+    if waiting and count["not_run_runs"] is not None:   # only written, nobody sent them: not chosen again, and not run either
+        all_, pool.taken = pool.taken, taken_sets(s, pool.names, waiting)
+        count["not_run_runs"] = pool.count()["remaining_runs"]
+        pool.taken = all_
+    if count["not_run_runs"] is not None:               # ... and those of a round that was stopped before they ran
+        ended = {r.round: launcher.ran_to_its_end(s, r) for r in s.history}                      # (one that ended and wrote nothing did run)
+        ran = {studies.same_run(p) for r in s.history for p in r.proposals if p.run_id in ended[r.round]}
+        cut = {studies.same_run(p): p for r in s.history if r.round not in waiting for p in r.proposals if p.run_id not in ended[r.round]}
+        cut = {k: p for k, p in cut.items() if k not in ran}
+        if cut:                                         # (of the values typed now: one of a value taken away since is not to be run)
+            own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
+            count["not_run_runs"] += int(pool.inside([tuple(_k(p.values.get(own.get(p.table, {}).get(n, n))) for n in pool.names) for p in cut.values()]).sum())
     out: Dict[str, Any] = {
-        **pool.count(), "combos": pool.combos, "continuous": pool.continuous,
+        **count, "combos": pool.combos, "continuous": pool.continuous,
         "params": [{"name": a.name, "count": a.count, "link": a.link or None,
                     **({"min": a.lo, "max": a.hi} if a.values is None else {})} for a in pool.axes],
         "taken": len(pool.taken),

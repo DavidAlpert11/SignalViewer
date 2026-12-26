@@ -7,6 +7,7 @@
 import type { Role as AreaRole } from "./api";
 import type { Condition, Derived, Question } from "./model";
 import { emptyQuestion, materialize, newGoal, OPS, upgradeQuestion } from "./model";
+import { columnOf, limitOf, ref } from "./colRef";
 import { asObjective, objectiveOf, termsOf, type Term } from "./objective";
 import type { Role as StudyRole, StudyTable } from "./studyTypes";
 
@@ -45,7 +46,7 @@ export function areaRoles(study: Record<string, StudyRole>, was: Record<string, 
 // ------------------------------------------------------------------ the Goal step <-> the study table
 
 /** What of a question the study cannot hold - shown as *this table only* in the Goal step. */
-type TableOnly = "atLeast" | "only" | "in" | "where" | "setColumn" | "name" | "or" | "rankBy"
+type TableOnly = "atLeast" | "only" | "in" | "where" | "setColumn" | "or" | "rankBy"
   | "aggregate" | "robust" | "split" | "exclude" | "goals";
 
 interface GoalWrite {
@@ -57,7 +58,6 @@ interface GoalWrite {
   written: number[];
 }
 
-const IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const num = (v: number) => (Number.isInteger(v) ? String(v) : String(+v.toPrecision(12)));
 
 
@@ -69,14 +69,12 @@ export function goalToStudy(question: Question, values: Record<string, (string |
   const say = (k: TableOnly) => { if (!only.includes(k)) only.push(k); };
   const rows = new Map<string, Derived>(q.derived.filter((d) => d.kind === "row").map((d) => [d.name, d]));
   const sets = new Set(q.derived.filter((d) => d.kind === "set").map((d) => d.name));
-  // a column as the study's expressions read it (svcore/sweep/derived.py: names are identifiers); a per-set
-  // column or a name that is not an identifier cannot be written
+  // a column as the study's expressions read it (colRef.ts: whatever its name); a per-set column cannot be written
   const term = (c: string): string | null => {
     if (sets.has(c)) { say("setColumn"); return null; }
     const d = rows.get(c);
     if (d && d.kind === "row") return `(${d.expr})`;
-    if (!IDENT.test(c)) { say("name"); return null; }
-    return c;
+    return ref(c);
   };
   const parts: string[] = [];
   const written: number[] = [];
@@ -129,20 +127,10 @@ export function goalToStudy(question: Question, values: Record<string, (string |
   return { patch: { constraints, objective, aggregate, drop }, tableOnly: only, written };
 }
 
-/** One condition read back from a constraint: `column op number` (also with the sides swapped). */
+/** One condition read back from a constraint: `column op number` (also with the sides swapped), whatever the column's name. */
 function parseCondition(part: string): Condition | null {
-  const p = part.trim().replace(/^\((.*)\)$/, "$1").trim();
-  const name = String.raw`([A-Za-z_][A-Za-z0-9_]*)`;
-  const n = String.raw`(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)`;
-  const op = String.raw`(>=|<=|==|!=|>|<)`;
-  let m = new RegExp(`^${name}\\s*${op}\\s*${n}$`).exec(p);
-  if (m) return { column: m[1], op: m[2] as Condition["op"], value: +m[3], mode: "all" };
-  m = new RegExp(`^${n}\\s*${op}\\s*${name}$`).exec(p);
-  if (m) {
-    const flip: Record<string, Condition["op"]> = { ">=": "<=", "<=": ">=", ">": "<", "<": ">", "==": "==", "!=": "!=" };
-    return { column: m[3], op: flip[m[2]], value: +m[1], mode: "all" };
-  }
-  return null;
+  const m = limitOf(part);
+  return m && { ...m, mode: "all" };
 }
 
 /** A constraint split at its top-level `and` (as the engine reports each part). */
@@ -151,6 +139,10 @@ export function splitAnd(expr: string): string[] {
   let depth = 0, start = 0;
   for (let i = 0; i < expr.length; i++) {
     const ch = expr[i];
+    if (ch === '"' || ch === "'") {                       // (a name or a text in quotes is one thing: "a and b")
+      for (i++; i < expr.length && expr[i] !== ch; i++) if (expr[i] === "\\") i++;
+      continue;
+    }
     if (ch === "(") depth++;
     else if (ch === ")") depth--;
     else if (depth === 0 && expr.startsWith(" and ", i)) {
@@ -200,7 +192,7 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   const terms = termsOf(t.objective);
   for (const x of terms) if (x.expr && !derived.some((d) => d.name === x.column)) derived = [...derived, { name: x.column, kind: "row", expr: x.expr.replace(/^\((.*)\)$/s, "$1") }];
   if (expr && !terms.length) {
-    if (IDENT.test(expr)) goalCol = expr;
+    if (columnOf(expr) !== null) goalCol = columnOf(expr)!;
     else if (formula.has(expr)) goalCol = formula.get(expr)!;
     else {
       goalCol = "objective";
@@ -210,10 +202,11 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   const g = q.goals[q.active] ?? newGoal("1");
   // the table's own parts of the goal stay (k of n, among values, where ...); the written ones are replaced
   const sets = new Set(q.derived.filter((d) => d.kind === "set").map((d) => d.name));
-  const rows = new Set(formula.values());
-  const unsaid = (c: string) => sets.has(c) || (!rows.has(c) && !IDENT.test(c));          // the study has no words for it
+  const unsaid = (c: string) => sets.has(c);          // the study has no words for it
   const own = g.conditions.filter((c) => c.mode !== "all" || c.in || (c.where && Object.keys(c.where).length) || unsaid(c.column));
-  const optimize = terms.length ? terms.map(asObjective) : goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...g.optimize.slice(1)] : g.optimize.length && unsaid(g.optimize[0].column) ? g.optimize : g.optimize.slice(1);
+  // a further goal the study could have written and did not was taken back there (U3): only what it has no words for stays the table's own
+  const rest = g.optimize.slice(1).filter((o) => unsaid(o.column));
+  const optimize = terms.length ? terms.map(asObjective) : goalCol ? [{ column: goalCol, direction: sense, weight: 1 }, ...rest] : g.optimize.length && unsaid(g.optimize[0].column) ? [g.optimize[0], ...rest] : rest;
   const goals = q.goals.slice();
   // SX5: the study's aggregate is the goal's judge (worst: none written - as before)
   const judge = t.aggregate && t.aggregate !== "worst" ? t.aggregate : undefined;

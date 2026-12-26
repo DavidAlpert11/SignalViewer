@@ -66,6 +66,8 @@ import concurrent.futures as cf
 import fnmatch
 import glob
 import io
+import copy
+import datetime
 import json
 import multiprocessing
 import os
@@ -76,7 +78,7 @@ import sys
 import threading
 import time
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 
@@ -106,13 +108,81 @@ def study_cli() -> List[str]:
 
 def get_round(s: studies.Study, k: Optional[int] = None) -> studies.Round:
     if not s.history:
-        raise LauncherError("The study has no round yet. Propose the next runs first (study next / Suggest next runs).")
+        raise LauncherError("The study has no round yet: run round 1 first (Run, or `signalviewer-study run`).")
     if k is None:
         return s.history[-1]
     for r in s.history:
         if r.round == k:
             return r
     raise LauncherError(f"The study has no round {k} (rounds: {', '.join(str(r.round) for r in s.history)}).")
+
+
+def written(s: studies.Study) -> Optional[studies.Round]:
+    """The last round that was written (*Only write the files*) and never sent - the one *Run the written files* runs; None: there is none."""
+    return next((r for r in reversed(s.history) if only_written(s, r)), None)
+
+
+def written_now(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """{round, runs, there}: the round `written`, and how many of its runs have their result already - his own program ran them. Only looked at."""
+    r = written(s)
+    if r is None:
+        return None
+    return {"round": r.round, "runs": len(r.proposals), "there": _theirs(s, r)}
+
+
+def _theirs(s: studies.Study, r: studies.Round) -> int:
+    """Of a round only written: how many of its runs have their result, by the run's id or its inputs - or by the number in a file's name when
+    the file has a result the study reads (a `notes_1.csv` left in the folder is nobody's result). Only looked at."""
+    s = copy.deepcopy(s)
+    try:
+        st = status(s, r.round, collect=False, save=False)
+        if st["counts"]["done"] and st["report"].get("rows_by_number"):
+            t = {c for x in s.tables for c in [*(c for c, role in (x.roles or {}).items() if role == "output"), *_asked_names(x)]}
+            own = {o for x in s.tables for o, c in x.rename.items() if c in t}
+            if t and not (t | own) & set(map(str, _dir_results(s, get_round(s, r.round), round_dir(s, r)).rows.columns)):
+                return 0
+        return int(st["counts"]["done"])
+    except (LauncherError, OSError, ValueError):
+        return 0
+
+
+def was_sent(s: studies.Study, r: studies.Round) -> bool:
+    """The app sent this round: its record is there."""
+    try:
+        return bool(_read_record(round_dir(s, r)).get("started"))
+    except LauncherError:
+        return False
+
+
+def ran_to_its_end(s: studies.Study, r: studies.Round) -> Set[str]:
+    """The runs of a round whose program was started and ended by itself, whatever came of it - failed and wrote nothing included. Not those Stop, or the
+    end of the app, cut off or never let start: those are "not run yet"."""
+    done = {p.run_id for p in r.proposals if p.state not in ("pending", "submitted")}
+    if len(done) == len(r.proposals) or only_written(s, r):
+        return done
+    try:
+        rdir = round_dir(s, r)
+    except LauncherError:
+        return done
+    rec = _read_record(rdir)
+    codes = {**{k: x["code"] for k, x in night.read(rdir)["runs"].items() if x.get("code") is not None}, **(rec.get("exit_codes") or {})}
+    done |= {k for k, c in codes.items() if c is not None and c != STOPPED}
+    if (rec.get("ended") or {}).get("reason") not in (None, "stopped") and not codes:        # (a launcher of the user's own: the round ended, and that is all that is known)
+        done |= {p.run_id for p in r.proposals}
+    return done
+
+
+def only_written(s: studies.Study, r: studies.Round) -> bool:
+    return bool(r.proposals) and all(p.state == "pending" for p in r.proposals) and not r.extra.get("sent") and not _read_record(round_dir(s, r))
+
+
+def _to_send(s: studies.Study, k: Optional[int]) -> studies.Round:
+    """The round a submit is of: the one named, else the one that was only written (L1: *Run the written files* took the last round,
+    which had run, and emptied its results), else the last. A round that ran whole is never sent again."""
+    r = (written(s) if k is None else None) or get_round(s, k)
+    if r.proposals and not any(p.state in ("pending", "failed", "submitted") for p in r.proposals):
+        raise LauncherError(f"Round {r.round} already ran: every run of it has its result, so nothing was sent and nothing was touched.")
+    return r
 
 
 def round_dir(s: studies.Study, r: studies.Round) -> str:
@@ -308,7 +378,9 @@ def run_placeholders(s: studies.Study, r: studies.Round, p: studies.Proposal, rd
     held = {k: v for k, v in (table_only(t) if t else {}).items() if k not in p.values}
     # K2: a renamed input is given by the program's own name - and by the study's, for a command written after the rename
     called = {t.rename[c]: v for c, v in p.values.items() if t.rename.get(c, c) not in {**p.values, **held}} if t else {}
-    vals = ph.run_values({**fixed, **{k: v for k, v in {**called, **held, **p.values}.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
+    # an input of another design choice: this run has none, and is written so (null) - whether its values say it or leave it out
+    none = {n: None for x in s.shared for n in (x.name, next((o for o, c in (t.rename if t else {}).items() if c == x.name), x.name))} if s.extra.get("options") else {}
+    vals = ph.run_values({**fixed, **{k: v for k, v in {**none, **called, **held, **p.values}.items() if k not in won}, **mc}, p.run_id, p.table, r.round)
     return vals, {"study_cli": study_cli(), "param_pairs": pairs}
 
 
@@ -473,9 +545,11 @@ def results_told(s: studies.Study) -> bool:
     told by its runs' parameters files as any program: one whose template has the folder typed in it (the smart sweep
     demo) went on writing there, and a whole round came back as missing."""
     L = s.launcher
-    if L.params_template_file or any(t.params_template_file for t in s.tables):
+    if _needs_params_files(s) and (L.params_template_file or any(t.params_template_file for t in s.tables)):
         return True
-    text = " ".join([*(L.submit or []), L.params_template or "", *(t.params_template or "" for t in s.tables)])
+    # (a template the command does not send tells the program nothing: the app writes one for every study)
+    told = [L.params_template or "", *(t.params_template or "" for t in s.tables)] if _needs_params_files(s) else []
+    text = " ".join([*(L.submit or []), *told])
     return bool({"results_dir", "results_file", "envelope"} & set(ph.names(text)))
 
 
@@ -960,8 +1034,10 @@ def write_params(s: studies.Study, r: studies.Round, extra: Optional[Dict[str, A
     studies.assign_run_indices(s)                    # a study written before A2: its runs numbered now (saved by submit)
     out: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
     more = added(s)
+    # (those that wait to be sent, when there are any: runs of it that failed are sent again only when that is what was asked - they are "pending" then)
+    send = ("pending",) if any(p.state == "pending" for p in r.proposals) else ("failed", "submitted")
     for t in s.tables:
-        mine = [p for p in r.proposals if p.table == t.id and p.state in ("pending", "failed", "submitted")]
+        mine = [p for p in r.proposals if p.table == t.id and p.state in send]
         if not mine:
             continue
         try:
@@ -1357,6 +1433,9 @@ def _run_quick(args: List[str], rdir: str, what: str, timeout: float = 60.0) -> 
 
 
 def running(s: studies.Study, k: Optional[int] = None) -> bool:
+    """Whether this program runs runs of round k; None: of any round (an earlier one's failed runs sent again too)."""
+    if k is None:
+        return running_round(s) is not None
     try:
         rdir = round_dir(s, get_round(s, k))
     except LauncherError:
@@ -1370,6 +1449,11 @@ PARTS_OFFERED = ("param_pairs", "param_count", "results_dir", "results_file", "r
                  "mc_count", "round", "table", "round_dir", "study_dir")
 TRY_FOLDER = "next/try_run"                 # the app's own: emptied before each try
 TRY_TIMEOUT_S = 120.0
+
+
+def running_round(s: studies.Study) -> Optional[studies.Round]:
+    """The round whose runs run now; None: none does, or it cannot be told from here."""
+    return next((r for r in reversed(s.history) if running(s, r.round)), None)
 
 
 def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str, Any]:
@@ -1389,6 +1473,10 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     changed = {"code": "program_changed", "round": None, "was_round": before.round} \
         if ran and before and before.extra["program"].get("sha256") != ran["sha256"] else None
     r = studies.Round(round=r.round, date=r.date, folder=TRY_FOLDER, proposals=[p], extra={})
+    # a program that is not told where to write writes where it always does: what it writes there is the try's, and what was there stays (rule T)
+    whole, own = copy.deepcopy(s), []
+    if not results_told(s) and results_settings(s)["dir"]:
+        own = [read_dir(s, p.table, r.round)]
     s.history = [r]
     p.state = "pending"
     rdir = round_dir(s, r)
@@ -1397,11 +1485,13 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     L.results.extra["dir"], L.results.extra["pattern"] = "{{round_dir}}/results", pattern
     out_dir = read_dir(s, p.table, r.round)
     os.makedirs(out_dir, exist_ok=True)
-    write_params(s, r)
+    sent = {os.path.normpath(f) for pairs in write_params(s, r).values() for _p, f in pairs if f}
     cmd = commands_of(s, r, [p])
     if cmd["problems"]:
         raise LauncherError(" ".join(cmd["problems"]))
     run = cmd["runs"][0]
+    from svcore import recorded
+    was_there = recorded._Earlier(whole, [recorded.Run(p.table, dict(p.values), {}, {}, {"run_id": p.run_id})], [], True, own)
     limit = run_settings(s)["timeout"] or TRY_TIMEOUT_S
     nums, was = run["numbers"], None
     if num and nums:                                 # the try's entry only while it runs: a round's own file is put back
@@ -1416,6 +1506,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     took = time.time() - t0
     if nums and was is not None:
         atomic_write(nums["file"], was)            # the bytes as they were (text mode doubled Windows' line ends)
+    was_there.close(out_dir)
     files = [f for f in _result_files(s, out_dir) if old.get(f) != _stat(f)]
     df = _plain_names(s, read_small_csvs(files)) if files else pd.DataFrame()
     t = next(x for x in s.tables if x.id == p.table)
@@ -1423,14 +1514,52 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     ours = {"submit.log", ENVELOPE_JSON}
     wrote = [os.path.relpath(os.path.join(b, f), rdir).replace(os.sep, "/") for b, _d, fs in os.walk(rdir) for f in fs]
     wrote = sorted(f for f in wrote if f not in ours and not f.startswith(("logs/", "params_files_"))
-                   and os.path.join(rdir, *f.split("/")) not in {os.path.normpath(a) for a in run["command"]})
+                   and os.path.normpath(os.path.join(rdir, *f.split("/"))) not in sent | {os.path.normpath(a) for a in run["command"]})
     return {"command_text": run["command_text"], "cwd": run["cwd"], "folder": rdir, "results_dir": out_dir, "pattern": pattern,
             "program": ran, "warnings": [changed] if changed else [],       # another build than the last round's
             "exit_code": code, "timed_out": code == TIMED_OUT, "limit_s": limit, "seconds": round(took, 2),
             "output": "\n".join(_tail(run_log(rdir, "try"), 40).splitlines()[1:]), "files": wrote[:20], "matched": len(files),
+            "elsewhere": None if files else written_elsewhere(whole, t0),
             "rows": len(df), "columns": [str(c) for c in df.columns],
             "sample": [[None if pd.isna(v) else str(v) for v in row] for row in df.head(3).itertuples(index=False)],
             "missing_outputs": [c for c in outputs if c not in df.columns] if len(df) else []}
+
+
+LOOK_AT = 30_000                          # files looked at for results written elsewhere
+
+
+def written_elsewhere(s: studies.Study, since: float) -> Optional[Dict[str, Any]]:
+    """Result files (the study's pattern) written since a moment in another folder than the one that is read - a program that chooses its own place:
+    {folder, dir (as the study says a folder), n, file}, the folder with most of them. Looked for in the study's folder, where the program starts and beside
+    it; not in the rounds' own folders, nor in what was kept aside. Only looked at."""
+    pattern = os.path.basename(results_settings(s)["pattern"].replace("\\", "/")) or "*.csv"
+    home = program_dir(s)
+    roots = [s.folder, *([home] if home else [])]
+    up = os.path.dirname(home) if home else ""
+    if up and up != os.path.expanduser("~") and up.count(os.sep) > 2 and not _inside(s.folder, up):
+        roots.append(up)
+    skip = {os.path.normpath(os.path.join(s.folder, _base_of(s.next.folder)[0] or "next"))}
+    seen, found = 0, {}                              # type: int, Dict[str, List[str]]
+    done: Set[str] = set()
+    for root in roots:
+        for b, dirs, fs in os.walk(root):
+            dirs[:] = [d for d in dirs if not d.startswith((".", "old_")) and d not in ("node_modules", "__pycache__") and (x := os.path.normpath(os.path.join(b, d))) not in skip and x not in done]
+            done.add(os.path.normpath(b))
+            seen += len(fs)
+            if seen > LOOK_AT:
+                break
+            for f in fs:
+                if fnmatch.fnmatch(f, pattern) and not f.startswith("collected_"):
+                    try:
+                        if os.stat(os.path.join(b, f)).st_mtime >= since - 0.05:       # (a file's time is the kernel's tick, a little behind)
+                            found.setdefault(os.path.normpath(b), []).append(f)
+                    except OSError:
+                        continue
+    if not found:
+        return None
+    folder = max(found, key=lambda d: (len(found[d]), d))
+    rel = "" if not _inside(folder, s.folder) else os.path.relpath(folder, s.folder).replace(os.sep, "/")
+    return {"folder": rel or folder, "dir": f"{{{{study_dir}}}}/{rel}" if rel and rel != "." else "{{study_dir}}" if rel else folder, "n": len(found[folder]), "file": sorted(found[folder])[0]}
 
 
 def _params_name(s: studies.Study, fmt: str) -> str:
@@ -1694,9 +1823,23 @@ def commands_of(s: studies.Study, r: studies.Round, runs: Sequence[studies.Propo
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,
            dry_run: bool = False, on_done: Optional[Callable[[], None]] = None, clean: Optional[bool] = None,
            rerun: bool = False) -> Dict[str, Any]:
-    """`_submit`, known as being sent until its pool is up (night.settle: a round nobody runs is ended for its runner)."""
+    """`_submit`, known as being sent until its pool is up (night.settle: a round nobody runs is ended for its runner).
+    A round that was only written and that the user's own program ran (L1): its results are read first, where they are, and only the runs
+    that have none are sent - whichever button sends it. `there`: how many had theirs."""
     try:
-        return _submit(s, k, wait, extra, dry_run, on_done, clean, rerun)
+        r = _to_send(s, k)
+        there = 0
+        if only_written(s, r) and _theirs(s, r):
+            if dry_run:                              # (looked at only: nothing is read into the study yet)
+                s = copy.deepcopy(s)
+                r = get_round(s, r.round)
+            status(s, r.round, collect=not dry_run, save=not dry_run)
+            there = sum(p.state == "done" for p in r.proposals)
+            if there == len(r.proposals):
+                return {"study": s.name, "round": r.round, "mode": s.launcher.submit_mode, "command": [], "command_text": "", "cwd": "", "results_dir": "", "params_files": [], "submitted": 0,
+                        "log": "", "exit_code": None, "needs_confirm": False, "warnings": [], "there": there}
+        out = _submit(s, r.round, wait, extra, dry_run, on_done, clean, rerun)
+        return {**out, "there": there} if there else out
     finally:
         me = threading.get_ident()
         for key in [d for d, t in list(night.SENDING.items()) if t == me]:
@@ -1713,7 +1856,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     refuse_one_place(s)
     if not dry_run and (gone := program_file(s)) and gone["found"] is False:
         raise NoProgram(gone["path"])                # before a folder is made: not a tree of another PC's folders here
-    r = get_round(s, k)
+    r = _to_send(s, k)
     now, moved = claimed(s)                          # (the round's own folder is settled: its results may still move)
     if any(m["what"] == "results" for m in moved) or now.launcher is not s.launcher:
         s.launcher = now.launcher
@@ -1734,6 +1877,8 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     if not L.submit:
         raise LauncherError("The launcher block has no submit command: set it to your launcher's command line, "
                             "e.g. [\"C:/Tools/launcher.exe\", \"--exe\", \"{{sim_exe}}\", \"--list\", \"{{params_files}}\"].")
+    # (a round of which something came back is gone on with: what it has stays)
+    rerun = rerun or any(p.state in ("done", "partly done") for p in r.proposals)
     emptied = 0
     if not dry_run and not rerun and (clean if clean is not None else results_settings(s)["clean"] == "always"):
         emptied = empty_results(s, r.round)
@@ -1792,6 +1937,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
         out["folders_moved"] = moved                 # E1: [{code: folder_taken, path, by, to}]
     if dry_run or not jobs:
         return out
+    _keep_old(s, r, {p.run_id for v in files.values() for p, _ in v}, rerun)
     for w in warnings:
         _note(rdir, w)
     if not rerun:                                    # runs sent again: the file keeps the whole round
@@ -1854,6 +2000,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
             # B1: the commands' return ended the runs - the round has ended: its merge (EV4: the user's program) runs
             # now, once; a farm that only queued them, or a launcher's one command per table that hands them on, ends
             # on its results (status)
+            _arrive(s, r.round, rdir)
             end_round(s, r.round, "stopped" if record.get("stopped_at") or _STOPS[os.path.abspath(rdir)].is_set() else "runs_ended")
         if on_done:
             on_done()
@@ -1939,6 +2086,36 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     finish(codes)
     out["exit_code"] = max(codes.values()) if codes else 0
     return out
+
+
+ARRIVE_S = 5.0                       # after a round's last run has ended: how long a result of a run that ended well may still be on its way
+LATE: Dict[str, Dict[int, float]] = {}          # study -> its rounds that ended with such runs, since when: looked at again (loop.settle)
+LOOK_S = 60.0                        # for so long the page asks again by itself, and says "still looking" - nobody is told that a run did not come back
+
+
+def looking(s: studies.Study) -> Dict[int, float]:
+    """The rounds whose last results are still looked for: {round: seconds since it ended}."""
+    now = time.time()
+    return {k: now - since for k, since in (LATE.get(os.path.abspath(s.path)) or {}).items() if now - since < LOOK_S} if s.path else {}
+
+
+def _arrive(s: studies.Study, k: int, rdir: str) -> None:
+    """A program may be over before its result is there - a child of it writes it, a network folder shows it late. The round is not judged at the instant its
+    processes exit: while a run that ended well has no result, it is waited for - not long, and not when the program writes somewhere else."""
+    end = time.time() + max(ARRIVE_S, complete_settings(s)["settle"])
+    stop = _STOPS.get(os.path.abspath(rdir))
+    while time.time() < end and not (stop and stop.is_set()):
+        try:
+            now = studies.load(s.path) if s.path else copy.deepcopy(s)
+            st = status(now, k, collect=False, save=False)
+        except (LauncherError, OSError, ValueError):
+            return
+        codes = _read_record(rdir).get("exit_codes") or {}
+        if not any(x["state"] == "submitted" and codes.get(x["run_id"]) == 0 for x in st["runs"]):
+            return
+        if not st["counts"]["done"] and time.time() > end - ARRIVE_S + 1 and written_elsewhere(s, float(_read_record(rdir).get("started") or 0)):
+            return
+        time.sleep(.2)
 
 
 def _write_record(rdir: str, rec: Dict[str, Any]) -> None:
@@ -2271,24 +2448,101 @@ def folders_of(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
 
 
 def empty_results(s: studies.Study, k: Optional[int] = None) -> int:
-    """Empty the round's results folders (the files their pattern finds - nothing else); refused with what to change
-    when a folder may not be emptied, or a file stays (open in Excel): the round would read it as its own. Returns how
-    many files were deleted."""
+    """Empty the round's results folders (the files their pattern finds - nothing else): moved into `old_<date-time>/` beside
+    the folder, never deleted (L1); refused with what to change when a folder may not be emptied, or a file stays (open in
+    Excel): the round would read it as its own. Returns how many files were moved."""
     pv = clean_preview(s, k)
     now = claimed(s)[0]
     bad = next((x for x in pv["dirs"] if not x["allowed"]), None)
     if bad:
         raise LauncherError(bad["reason"])
-    n = 0
-    for x in pv["dirs"]:
-        for f in _result_files(now, x["path"]):
-            try:
-                os.remove(f)
-                n += 1
-            except OSError as e:
-                raise LauncherError(f"{f} from before could not be deleted ({e.strerror or e}): close it if a program has it "
-                                    "open, then send the round again.") from None
-    return n
+    pairs = [p for x in pv["dirs"] for p in _aside(_result_files(now, x["path"]), x["path"])]
+    _move_aside(pairs)
+    return len(pairs)
+
+
+_OLD_NAMES: Set[str] = set()
+
+
+def old_name() -> str:
+    """`old_<date-time>`, a new one each time: twice in one second must not put one copy over the other."""
+    base = "old_" + time.strftime("%Y-%m-%d_%H%M%S")
+    name, n = base, 1
+    while name in _OLD_NAMES:
+        n += 1
+        name = f"{base}_{n}"
+    _OLD_NAMES.add(name)
+    return name
+
+
+def _aside(files: Sequence[str], d: str) -> List[Tuple[str, str]]:
+    """Where these result files of folder d are kept: (from, to) in a new `old_<date-time>/` beside the folder, under its name."""
+    top, name = os.path.dirname(os.path.abspath(d)), old_name()
+    return [(f, os.path.join(top, name, os.path.relpath(os.path.abspath(f), top))) for f in files]
+
+
+def _move_aside(pairs: Sequence[Tuple[str, str]], copy: bool = False) -> None:
+    """Result files kept before others take their place. One that cannot be moved (open in Excel): said, and nothing is sent."""
+    for f, to in pairs:
+        try:
+            os.makedirs(os.path.dirname(to), exist_ok=True)
+            if os.path.lexists(to):
+                raise FileExistsError(17, "a file of that name is kept there already")
+            if copy:
+                shutil.copy2(f, to)
+            else:
+                os.replace(f, to)
+        except OSError as e:
+            raise LauncherError(f"{f} from before could not be moved aside to {os.path.dirname(to)} ({e.strerror or e}): close it if a "
+                                "program has it open, then send the round again.") from None
+
+
+def _keep_old(s: studies.Study, r: studies.Round, ids: Set[str], rerun: bool) -> None:
+    """L1: a run about to start may write over a file that is there already (its own of the time before, or, in one folder for every
+    round, an older run's of the same number): that file is moved aside first. Runs sent again into a folder with files that say no run
+    (one table of the whole round): those are copied, the round still reads them."""
+    if not results_settings(s)["dir"]:
+        for tid in dict.fromkeys(p.table for p in r.proposals):
+            hits = [f for f in glob.glob(_result_glob(s, tid, "*")) if os.path.isfile(f) and any(i in os.path.basename(f) for i in ids)]
+            for d in sorted({os.path.dirname(f) for f in hits}):
+                _move_aside(_aside([f for f in hits if os.path.dirname(f) == d], d))
+        return
+    for d in sorted({read_dir(s, t.id, r.round) for t in s.tables}):
+        files = _result_files(s, d)
+        if not files:
+            continue
+        named, number = _name_owner(s, r, r.proposals, files), _index_owner(r.proposals, files, d)
+        _move_aside(_aside([f for f in files if named.get(f) in ids], d))
+        # (by a number in its name only: it may be the user's own, kept to be read - a copy of it is enough)
+        _move_aside(_aside([f for f in files if f not in named and (number.get(f) in ids or rerun and f not in number)], d), copy=True)
+        # (named by its inputs, a program's own way: the same combination ran before, in whatever round, and this run writes that name again)
+        same = [] if rerun else _of_inputs(s, r, [f for f in files if f not in named and f not in number], ids)
+        _move_aside(_aside(same, d), copy=True)
+
+
+def _of_inputs(s: studies.Study, r: studies.Round, files: Sequence[str], ids: Set[str]) -> List[str]:
+    """The result files whose rows are of the same inputs as these runs."""
+    if not files:
+        return []
+    try:
+        df = _rows_of(s, round_dir(s, r), files)
+        run = _by_inputs(df, [p for p in r.proposals if p.run_id in ids], results_settings(s)["tol"]) if not df.empty else None
+    except (LauncherError, OSError, ValueError):
+        return []
+    return [] if run is None else sorted({str(f) for f in df.loc[run.notna(), "__file"]})
+
+
+def shared_results(s: studies.Study, name: str) -> List[Tuple[str, str]]:
+    """Start over with one results folder for every round: its files, moved into `<name>/` beside it (they are the forgotten rounds',
+    and the new ones begin at the same numbers). Not where the folder may not be emptied (others' files)."""
+    if not results_settings(s)["dir"] or per_round(s) or not s.history:
+        return []
+    out: List[Tuple[str, str]] = []
+    k = s.history[-1].round
+    for d in sorted({read_dir(s, t.id, k) for t in s.tables}):
+        if os.path.isdir(d) and not _clean_refused(s, d, _round_path(s, k)[1]):
+            out += [(f, os.path.join(os.path.dirname(d), name, os.path.relpath(f, os.path.dirname(d)))) for f in _result_files(s, d)]
+    return out
 
 
 def _name_owner(s: studies.Study, r: studies.Round, props: List[studies.Proposal], files: Sequence[str]) -> Dict[str, str]:
@@ -2435,6 +2689,11 @@ def _by_ids(df: pd.DataFrame, props: List[studies.Proposal], owner: Dict[str, st
     return run
 
 
+def _own_inputs(p: studies.Proposal) -> Tuple[str, ...]:
+    """The inputs a run has: one its design choice does not have is not among them - the program was not given it, and its result says nothing of it."""
+    return tuple(sorted(c for c, v in p.values.items() if studies.same_cell(v)))
+
+
 def _by_inputs(df: pd.DataFrame, props: List[studies.Proposal], tol: float) -> pd.Series:
     """Each row's run by its input values alone: the same values, else within `tol` (relative) of the closest run."""
     import numpy as np
@@ -2443,7 +2702,7 @@ def _by_inputs(df: pd.DataFrame, props: List[studies.Proposal], tol: float) -> p
         rest = df
         by_cols: Dict[Tuple[str, ...], List[studies.Proposal]] = {}
         for p in props:
-            by_cols.setdefault(tuple(sorted(p.values)), []).append(p)
+            by_cols.setdefault(_own_inputs(p), []).append(p)
         for cols, ps in by_cols.items():
             if not cols or not set(cols) <= set(rest.columns) or rest.empty:
                 continue
@@ -2751,6 +3010,17 @@ class _Read:
     said: Dict[str, Any]                             # Judged.said
 
 
+def _of_sent(s: studies.Study, r: studies.Round, df: pd.DataFrame, table: str, tol: float) -> pd.Series:
+    """The rows that are a sent round's: of the inputs of a run of it, in a file made since it was sent."""
+    out = pd.Series(False, index=df.index)
+    made = df["__file"].map({f: _mtime(f) for f in df["__file"].unique()})
+    for x in s.history:
+        started = float(_read_record(round_dir(s, x)).get("started") or 0) if x.round != r.round else 0.0
+        if started:
+            out |= _by_inputs(df, [p for p in x.proposals if p.table == table], tol).notna() & (made >= started)
+    return out
+
+
 def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[Callable[[str, Optional[str]], bool]] = None,
                  fresh: Optional[Callable[[str], bool]] = None) -> _Read:
     """EV3: every file of the round's results folders (the pattern), each row given to its run (_match) and its inputs
@@ -2775,11 +3045,25 @@ def _dir_results(s: studies.Study, r: studies.Round, rdir: str, ready: Optional[
         if df.empty:
             continue
         notes.append(df.attrs.get("skipped"))
+        others = [] if per_round(s) else [p for x in s.history if x.round != r.round for p in x.proposals if p.table == props[0].table]
+        if others:                                   # one folder for every round: rows of another round's inputs, and of none of this one's, are never
+            theirs = _by_inputs(df, others, R["tol"]).notna() & _by_inputs(df, props, R["tol"]).isna()      # given to a run here by a number in the file's name
+            if only_written(s, r):                   # (nobody sent this one: a file made since another round was sent, of a run of it, is that round's)
+                theirs |= _of_sent(s, r, df, props[0].table, R["tol"])
+            if theirs.any():
+                df = df[~theirs].reset_index(drop=True)
+            if df.empty:
+                continue
         df["__run"], num, n = _match(s, df, props, owner, d, R["tol"])
         how = {k2: how[k2] + n[k2] for k2 in how}
         hit = df["__run"].notna()
         if (~hit).any():
-            lost[props[0].table] = df[~hit].drop(columns="__run")
+            left = df[~hit].drop(columns="__run")
+            if others:                               # (nor are the files of another round's runs "rows of no run")
+                files = list(dict.fromkeys(map(str, left["__file"])))
+                left = left[~left["__file"].astype(str).isin(list({**_name_owner(s, r, others, files), **_index_owner(others, files, d)}))]
+            if len(left):
+                lost[props[0].table] = left
         parts.append(df[hit])
         nums.append(num[hit])
     rows = pd.concat(parts, ignore_index=True, sort=False) if parts else pd.DataFrame(columns=["__run", "__file"])
@@ -2806,7 +3090,7 @@ class _Inputs:
         self.groups = []
         by_cols: Dict[Tuple[str, ...], List[studies.Proposal]] = {}
         for p in props:
-            by_cols.setdefault(tuple(sorted(p.values)), []).append(p)
+            by_cols.setdefault(_own_inputs(p), []).append(p)
         for cols, ps in by_cols.items():
             exact = {tuple(_kv(p.values[c]) for c in cols): p for p in ps}
             num = [c for c in cols if all(isinstance(p.values[c], (int, float)) and not isinstance(p.values[c], bool) for p in ps)]
@@ -2925,7 +3209,7 @@ def _live(state: str, code: Optional[int], times: Optional[List[Optional[float]]
     if state == "submitted":
         if ended and times and times[1]:
             return "timed_out" if ended == TIMED_OUT else "failed"
-        return "running" if times and times[0] and not times[1] else "queued" if not times else "missing" if times[1] else "running"
+        return "running" if times and times[0] and not times[1] else "queued" if not times else "arriving" if times[1] else "running"
     if state == "failed" and code == TIMED_OUT:
         return "timed_out"
     return state
@@ -2947,6 +3231,7 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
     expected = sorted({c for t in s.tables for c, role in (t.roles or {}).items() if role == "output"})
     none = [x["run_id"] for x in runs if x["state"] != "done"]
     return {"round": st["round"], "sent": len(runs), "back": st["counts"]["done"], "missing": st["counts"]["missing"],
+            "stopped": sum(1 for x in runs if x.get("live") in ("stopped", "not_started")),       # (of the missing: Stop ended them, or never let them start)
             "running": st["counts"]["submitted"], "failed": failed, "timed_out": sum(1 for f in failed if f["timed_out"]),
             "unmatched": st.get("unmatched", 0), "duplicates": st["duplicates"],
             "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
@@ -2983,11 +3268,13 @@ def _round_lock(rdir: str) -> threading.RLock:
         return _END_LOCKS.setdefault(os.path.abspath(rdir), threading.RLock())
 
 
-def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) -> Dict[str, Any]:
-    """*Re-run failed*: the round's failed runs (and those that gave no result) sent again, the rest kept."""
+def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False, only: Optional[Set[str]] = None) -> Dict[str, Any]:
+    """*Re-run failed*: the round's failed runs (and those that gave no result) sent again, the rest kept. only: these of them, by their ids."""
     r = get_round(s, k)
     st = status(s, r.round)
-    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing")}
+    never = only_written(s, r)      # (it was only written: nothing of it ran, all of it is sent)
+    again = {x["run_id"] for x in st["runs"] if x["state"] in ("failed", "missing", "pending") or never}
+    again = again if only is None else again & only
     if not again:
         raise LauncherError(f"Round {r.round} has no failed run to send again.")
     if running(s, r.round):
@@ -2998,7 +3285,8 @@ def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False) 
     if tried:
         r.extra["tried_again"] = tried
     from svcore import whole
-    whole.remember(s, r, st)                         # V5: why each failed, to know the same reason again
+    if not never:
+        whole.remember(s, r, st)                     # V5: why each failed, to know the same reason again
     for p in r.proposals:
         if p.run_id in again:
             p.state = "pending"
@@ -3130,6 +3418,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         return bool(comp["done_glob"]) and bool(glob.glob(os.path.join(s.folder, ph.render(
             comp["done_glob"], {"run_id": rid, "table": table}, "raw", "status.done_glob"))))
     tab_of = {p.run_id: p.table for p in r.proposals}
+    in_table = {p.run_id for p in r.proposals if p.state == "done"}         # as the study has it, before this look
 
     def ready(path: str, rid: Optional[str]) -> bool:
         """B1: the file is fully written - its run's process has ended, its marker is there, or it has settled."""
@@ -3140,7 +3429,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         if comp["done_glob"] and rid is not None:
             return False                         # the study says when a result is whole: its marker
         return _settled(key, rec.get("started"), path, comp["settle"], now)
-    fresh = _fresh(s, rec)
+    fresh = _fresh(s, rec) if rec or not only_written(s, r) else _since_written(r)
     choice = "by_number" if r.round in round_choice(s, "by_number") else ""
     rows = pd.DataFrame(columns=["__run", "__file"])
     far = pd.DataFrame(columns=["__run", "__file", "__state"])
@@ -3189,6 +3478,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                     if ready(f, name[i:i + n]):
                         hits_of.setdefault(name[i:i + n], []).append(f)
                     break
+    # L1: a run whose result was read keeps it when its file has moved aside (the folder emptied before another round, a hand):
+    # only sending the run again (its state is not "done" then) puts something else in its place
+    kept = _read_before(s, r, rdir, {p.run_id for p in r.proposals if p.state == "done"} - in_rows - set(far_runs) - set(hits_of))
     runs = []
     run_limit = run_settings(s)["timeout"]
     files_of: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
@@ -3199,7 +3491,9 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             s.launcher.status.failed_glob, {"run_id": p.run_id, "table": p.table}, "raw", "status.failed_glob")))
         # a run's exit code - its own (run mode), else its table's command's (round mode: one command per table)
         code = codes.get(p.run_id, codes.get(p.table) if rec.get("mode") == "round" else None)
-        if p.run_id in bad_runs and p.run_id not in in_rows:
+        if p.run_id in kept and not hits:
+            state, res = "done", None
+        elif p.run_id in bad_runs and p.run_id not in in_rows:
             state, res = "failed", None
         elif p.run_id in far_runs and p.run_id not in in_rows:
             state, res = "missing", None                 # it came back, with other inputs than it was sent: not its result
@@ -3207,15 +3501,17 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             if len(hits_of.get(p.run_id, [])) > 1:
                 dup += len(hits_of[p.run_id]) - 1
             state, res = "done", (sorted(hits, key=_newest)[-1] if hits else None)
-        elif marked or (code is not None and code != 0):
+        elif marked or (code is not None and code not in (0, STOPPED)):
             state, res = "failed", None
+        elif code == STOPPED:                        # Stop ended it, or never let it start: not a failure of the program's (its word: _say_why)
+            state, res = "missing", None
         elif p.state == "pending" and not rec:
             state, res = "pending", None
         else:
             # one command per run (run mode) and that command is done, or the wrapper that ran the round has ended
             # (C1): nothing more will come for it - unless the command only queued it (C2: submit_returns "queued")
             over = bool(fin) and not queued and (
-                (rec.get("mode") == "run" and p.run_id in codes and time.time() - fin > 2)
+                (rec.get("mode") == "run" and p.run_id in codes and time.time() - fin > max(2.0, ARRIVE_S + 1))
                 or (rec.get("mode") == "round" and wrapper))
             over = over or closed or p.run_id in gone or ended is not None      # ended: nothing more is waited for
             if late and not over:
@@ -3231,12 +3527,12 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         if p.run_id in far_runs and state == "missing":
             runs[-1]["live"] = far_runs[p.run_id]
         if p.run_id in bad_runs and state == "failed":
-            runs[-1].update(reason=bad_runs[p.run_id], why={"code": "bad_file"})
+            runs[-1].update(reason=bad_runs[p.run_id], why={"code": "bad_file", "said": bad_runs[p.run_id]})
         elif state == "failed" and code == TIMED_OUT and run_limit:
             runs[-1]["reason"] = (f"ran longer than {run_limit:g} s (the run's time limit) and was stopped. Raise the limit in "
                                   "Run > Advanced, or see the run's log for where it hung.")
             runs[-1]["why"] = {"code": "time_limit", "limit_s": run_limit}
-        if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows)):
+        if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows or p.run_id in kept)):
             p.state = state                      # (a result seen only by its name waits for the merged table)
         elif state == "missing" and p.run_id in far_runs:
             p.state = "submitted"                # (counted before, when the user's choice about the round was another)
@@ -3267,7 +3563,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                 q = next(p for p, g in items if g == f)
                 q.state = "failed"
                 entry = next(x for x in runs if x["run_id"] == q.run_id)
-                entry.update(state="failed", live="failed", result=None, reason=f"{os.path.basename(f)} {why}", why={"code": "bad_file"})
+                entry.update(state="failed", live="failed", result=None, reason=f"{os.path.basename(f)} {why}", why={"code": "bad_file", "said": f"{os.path.basename(f)} {why}"})
             if not df.empty:
                 df["__run"] = df["__file"].map(owner)
                 rows = pd.concat([rows, df], ignore_index=True, sort=False)
@@ -3291,10 +3587,24 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         if mby != "app":                         # the user's program (or the wrapper's file) made the table: read it
             return status(s, k, collect, save, snapshot)
         ended = rec.get("ended")
-    _say_why(s, runs, r.proposals, far, rdir)
+    _say_why(s, runs, r.proposals, far, rdir, stopped)
+    path = os.path.abspath(s.path) if s.path else ""
+    if path and ended is None and r.round in LATE.get(path, {}):      # (sent again: its results are looked for anew when it ends)
+        LATE[path].pop(r.round)
+    if path and ended is not None:
+        if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in runs):
+            LATE.setdefault(path, {}).setdefault(r.round, float(ended.get("at") or time.time()) - (LOOK_S if ended.get("reason") == "stopped" else 0))      # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
+        elif collect and path in LATE:               # (a look alone says nothing of what the study has)
+            LATE[path].pop(r.round, None)
+            if not LATE[path]:
+                LATE.pop(path, None)
     write = collect and (snapshot or not rec or (ended is not None and (
-        float(rec.get("collected_at") or 0) < float(ended["at"]) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
+        float(rec.get("collected_at") or 0) < float(ended["at"])
+        # (a result that came after the round had ended: a program the app had started went on without it)
+        or bool(len(rows)) and any(x["state"] == "done" and x["run_id"] not in in_table for x in runs) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
     if write:
+        if kept:
+            rows = pd.concat([*([rows] if len(rows) else []), *kept.values()], ignore_index=True, sort=False)      # (an empty one would make whole numbers of 19 digits floats)
         tbl = {tid: g for tid, g in rows[rows["__run"].isin({x["run_id"] for x in runs if x["state"] == "done"})].groupby(
             rows["__run"].map(tab_of), sort=False)} if len(rows) else {}
         _collect(s, r, rdir, tbl, tables, lost, far, _no_result(runs, rec, far))
@@ -3305,7 +3615,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     if in_dir:
         out["unmatched"] = sum(len(v) for v in lost.values())
     for x in runs:                                 # the live table: a run that ended with no result
-        if x["state"] == "missing" and x["live"] not in ("far", "unmatched"):
+        if x["state"] == "missing" and x["live"] not in ("far", "unmatched", "stopped", "not_started"):
             x["live"] = "missing"
     cols: List[str] = []
     for tid in {p.table for p in r.proposals}:
@@ -3318,6 +3628,8 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         report["rows_by_number"] = by_number             # rows given to their run by the run's number in the file's name
     if said:
         report["match"] = said
+    if kept:
+        report["kept"] = {"n": len(kept), "where": _where_kept(s, r)}
     odd = [x["run_index"] for x in runs if x.get("note")]
     if odd:                                          # kept, and said: the program ended with an error after writing
         report["exit_with_result"] = {"runs": odd[:NO_RESULT_SHOWN], "count": len(odd)}
@@ -3337,10 +3649,39 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     return out
 
 
-def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studies.Proposal], far: pd.DataFrame, rdir: str) -> None:
+def _read_before(s: studies.Study, r: studies.Round, rdir: str, want: Set[str]) -> Dict[str, pd.DataFrame]:
+    """The rows the round's own table has of these runs' results: run_id -> its rows, as `_collect` takes them."""
+    out: Dict[str, pd.DataFrame] = {}
+    for tid in dict.fromkeys(p.table for p in r.proposals if p.run_id in want):
+        try:
+            df = pd.read_csv(os.path.join(rdir, f"collected_{tid}.csv"), dtype={"run_id": str}, low_memory=False)
+        except (OSError, ValueError):
+            continue
+        if "run_id" not in df.columns or "state" not in df.columns:
+            continue
+        # (the app's word of a run without a result; a program's own `state` is any other)
+        df = df[df["run_id"].isin(want) & ~df["state"].isin(["failed", "not_run", "foreign", "far", "unmatched"])]
+        for rid, g in df.groupby("run_id", sort=False):
+            out[str(rid)] = g.drop(columns=[c for c in ("run_id", "round", "state", "matched") if c in g.columns]).assign(__run=str(rid))
+    return out
+
+
+def _where_kept(s: studies.Study, r: studies.Round) -> str:
+    """The `old_<date-time>` folders beside the round's results folder that hold files moved aside, from the study's folder; "": none."""
+    top = {os.path.dirname(os.path.abspath(read_dir(s, t.id, r.round))) for t in s.tables}
+    return ", ".join(_rel(s, d) for x in sorted(top) for d in sorted(glob.glob(os.path.join(glob.escape(x), "old_*"))) if os.path.isdir(d) and any(fs for _d, _s, fs in os.walk(d)))
+
+
+# why a run has no result: every code the page has words for (frontend i18n rxWhy_*)
+RUN_WHY = ("bad_file", "exit", "far", "marker", "no_file", "not_back", "not_started", "stopped", "time_limit", "unmatched")
+
+
+def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studies.Proposal], far: pd.DataFrame, rdir: str, halted: bool = False) -> None:
     """C3: a run without a result says why, short - `why` {code, ...} for the page, `reason` in words - with the values it
     was sent; one that ended with an error and still wrote a good result carries a `note`."""
     logs = 0
+    got = set(night.read(rdir)["runs"])
+    began = got if got & {p.run_id for p in props} or os.path.isfile(os.path.join(rdir, night.JOURNAL)) else None      # (None: not kept - a farm, a round of before)
     first = far.drop_duplicates("__run").set_index("__run") if len(far) else far
     for p, x in zip(props, runs):
         code = x["code"]
@@ -3359,8 +3700,10 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
             x["why"] = {"code": x["live"], **({"column": c, "sent": sent, "back": back} if sent is not None else {})}
             x["reason"] = (f"it came back with {c} = {back}, and was sent {sent}." if sent is not None else
                            "most rows of the round came back with other inputs than their runs were sent.")
-        elif code == STOPPED:
-            x["why"], x["reason"] = {"code": "stopped"}, "stopped before it ended."
+        elif (code == STOPPED or code is None and halted) and began is not None and p.run_id not in began:
+            x["why"], x["reason"], x["live"] = {"code": "not_started"}, "the round was stopped before this run started.", "not_started"
+        elif code == STOPPED or code is None and halted and began is not None and p.run_id in began:
+            x["why"], x["reason"], x["live"] = {"code": "stopped"}, "stopped before it ended.", "stopped"
         elif code not in (None, 0):
             said = _last_said(run_log(rdir, p.run_id)) if logs < NO_RESULT_SHOWN else ""
             logs += 1
@@ -3369,7 +3712,7 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
         elif x["state"] == "failed":
             x["why"], x["reason"] = {"code": "marker"}, "the run's failure file is there."
         elif code == 0:
-            x["why"], x["reason"] = {"code": "no_file"}, "the program ended and wrote no result file the app could give to this run."
+            x["why"], x["reason"] = {"code": "no_file"}, "the program ended, and no result file of this run was found."
         else:
             x["why"], x["reason"] = {"code": "not_back"}, "no result came back."
 
@@ -3399,15 +3742,42 @@ def _no_result(runs: List[Dict[str, Any]], rec: Dict[str, Any], far: pd.DataFram
     return out
 
 
+def _since_written(r: studies.Round) -> Callable[[str], bool]:
+    """Of a round nobody sent from here: a result is the user's own program's when it was made since the round was written - a file that was there
+    before it, of the same number or the same inputs, is an earlier run's. (A clock that is behind: its runs are sent, and nothing is lost.)"""
+    try:
+        at = datetime.datetime.fromisoformat(r.date).timestamp()
+    except (TypeError, ValueError):
+        return lambda f: True
+
+    def new(f: str) -> bool:
+        try:
+            return os.stat(f).st_mtime >= at - 2
+        except OSError:
+            return False
+    return new
+
+
 def _fresh(s: studies.Study, rec: Dict[str, Any]) -> Callable[[str], bool]:
     """B1: whether a result file was written since the round was sent: it was not there then, or it has changed (its size
     or time - `before` of the round's record). By what was there and not by the clock: a file system that keeps times to
     two seconds, or a server whose clock is behind, would lose good files. A round sent before this was kept: every file."""
     old = rec.get("before")
-    if not isinstance(old, dict) or not old:
-        return lambda f: True
+    # one folder for every round: a file written since a later round was sent is that round's - never this one's, read again (its values
+    # taken for the earlier run's, its rows for "rows of no run")
+    later = [] if per_round(s) or not rec.get("started") else [
+        x["before"] for r in s.history if isinstance((x := _read_record(round_dir(s, r))).get("before"), dict) and float(x.get("started") or 0) > float(rec["started"])]
 
     def new(f: str) -> bool:
+        if later:
+            try:
+                now = _stat(f)
+            except OSError:
+                return False
+            if any(list(b.get(_rel(s, f)) or []) != now for b in later):
+                return False
+        if not isinstance(old, dict) or not old:
+            return True
         was = old.get(_rel(s, f))
         if was is None:
             return True
@@ -3556,9 +3926,11 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
         out = pd.concat([_own_columns(fr, echo, fr["__run"]), inputs], axis=1)
         out = out.loc[:, ~out.columns.duplicated()]
         if tid in tables:                            # no run gave a result: the outputs are there, empty
-            for c, role in (tables[tid].roles or {}).items():
-                if role == "output" and c not in out.columns and not (set(out.columns) - set(inputs.columns)):
-                    out[c] = np.nan
+            back = {c: o for o, c in tables[tid].rename.items()}
+            if not (set(out.columns) - set(inputs.columns)):      # (what the goal and the limits read too: "no column named energy" of a round stopped at once)
+                for c in dict.fromkeys([*(c for c, role in (tables[tid].roles or {}).items() if role == "output"), *(back.get(c, c) for c in _asked_names(tables[tid]))]):
+                    if c not in out.columns:
+                        out[c] = np.nan
         out["run_id"] = fr["__run"].to_numpy()
         out["round"] = r.round
         # (a program's own `state` stays in the rows of its results; the app's words are never its values)
@@ -3578,6 +3950,18 @@ def _collect(s: studies.Study, r: studies.Round, rdir: str, rows: Dict[str, pd.D
             whole_table(s, tid)
         except Exception:   # noqa: BLE001 - the round's own file is what counts; the whole table is made again on open
             pass
+
+
+def _asked_names(t: studies.TableSpec) -> List[str]:
+    """The columns the goal and the limits read, by the study's names."""
+    from svcore import formula
+    out: List[str] = []
+    for e in [t.objective.expr, *t.constraints]:
+        try:
+            out += formula.row_names(str(e or ""))
+        except formula.FormulaError:
+            continue
+    return [c for c in dict.fromkeys(out) if c]
 
 
 def _own_columns(df: pd.DataFrame, echo: set, mine: Optional[pd.Series]) -> pd.DataFrame:
@@ -3613,7 +3997,20 @@ def whole_path(s: studies.Study, tid: str) -> str:
     return os.path.abspath(os.path.join(s.folder, base or ".", f"collected_{tid}.csv"))
 
 
+_WHOLE_LOCK = threading.RLock()
+
+
+class _Changed(Exception):
+    """The study's table is not what its list of parts says any more."""
+
+
 def whole_table(s: studies.Study, tid: str) -> str:
+    """`_whole_table`, one reader at a time: the page's poll and the loop's own thread both added a round's rows to it, and its runs counted twice."""
+    with _WHOLE_LOCK:
+        return _whole_table(s, tid)
+
+
+def _whole_table(s: studies.Study, tid: str) -> str:
     """EV0f (owner, 2026-12-12: "rounds are not tables of their own"): a system's files (its `paths`: every round's
     collected file, the seed table ...) as ONE table with a `round` column - a file without the column gets its round
     from its folder (`round_<k>`), else none. The study reads the same files; this is the table the Sweeps area opens
@@ -3658,13 +4055,18 @@ def whole_table(s: studies.Study, tid: str) -> str:
             return out
         new = [_round_part(read_any(f), k, plan, index) for f, k in zip(files[n:], rounds[n:])]
         if all(set(map(str, d.columns)) <= set(held["columns"]) for d in new):
-            with atomic_path(out) as tmp:
-                shutil.copyfile(out, tmp)
-                with open(tmp, "a", encoding="utf-8", newline="") as fh:
-                    for d in new:
-                        d.reindex(columns=held["columns"]).to_csv(fh, header=False, index=False, lineterminator="\n")
-            _write_parts(side, out, files, stats, held["columns"], plan)
-            return out
+            try:
+                with atomic_path(out) as tmp:
+                    shutil.copyfile(out, tmp)
+                    if os.path.getsize(tmp) != held["table"][0]:
+                        raise _Changed()
+                    with open(tmp, "a", encoding="utf-8", newline="") as fh:
+                        for d in new:
+                            d.reindex(columns=held["columns"]).to_csv(fh, header=False, index=False, lineterminator="\n")
+                _write_parts(side, out, files, stats, held["columns"], plan)
+                return out
+            except _Changed:                                       # another program wrote it since it was looked at: made again whole
+                pass
     own = [_round_part(read_any(f), k, plan, index) for f, k in zip(files, rounds) if f not in ready]
     known = [*plan["inputs"], *plan["outputs"], *(str(c) for d in own for c in d.columns)]
     parts = [ready_tables.rows_of(ready[f], s.folder, known, known) for f in files if f in ready] + own

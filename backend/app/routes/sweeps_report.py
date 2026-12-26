@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.common import atomic_path, atomic_write, fail
-from app.routes.sweep import _TABLES, _answer, _drawn, _get, _recipe, counting_of
+from app.routes.sweep import _about, _answer, _drawn, _get, _recipe, counting_of
 from svcore import sweep
 
 router = APIRouter()
@@ -82,7 +82,7 @@ def provenance(tid: str) -> List[str]:
     version."""
     import hashlib
     from app.version import __version__
-    t = _TABLES.get(tid) or {}
+    t = _about(tid)
     paths = sweep.recipe_files(_recipe(t)) if t else []
     out = []
     for path in [x for x in paths if x]:

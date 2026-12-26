@@ -4,8 +4,8 @@ No Jinja, no new dependency: a placeholder is `{{ name }}` (spaces allowed); the
 Values are escaped for the file format the template is written in:
 
 * ``xml``  - & < > " ' as entities (a value is safe inside an element or an attribute);
-* ``json`` - a number as a JSON number, a text as the inside of a JSON string (the template writes the
-  quotes: ``"name": "{{name}}"``; a number: ``"Kp": {{Kp}}``);
+* ``json`` - a whole JSON value, a text with its quotes: ``"Kp": {{Kp}}``, ``"wind": {{wind}}``; inside quotes the template has
+  (``"out": "{{round_dir}}/{{run_id}}.csv"``, and ``"wind": "{{wind}}"`` of a study saved before): the inside of that string;
 * ``raw``  - as it is (INI, plain text);
 * ``arg``  - one argument of a command line (`render_args`): as raw, but a number written as the number it is - an
   integral one as an integer (`30`, not the `30.0` of the study's floats), any other repr-exact (it reads back to the
@@ -21,11 +21,25 @@ import re
 from typing import Any, Dict, List, Mapping, Sequence
 from xml.sax.saxutils import escape
 
-PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_.\-\[\] ]*?)\s*\}\}")
+# a column's name, whatever it holds (`feed rate [kg/s]`, `%flow`, a Hebrew one): a letter somewhere; not a piece of JSON or Python (quotes, `a: 1`)
+PLACEHOLDER = re.compile(r"\{\{\s*(?=[^{}\"\n]*[^\W\d])(?![^{}\n]*:\s)([^\s{}\"\n](?:[^{}\"\n]*?[^\s{}\"\n])?)\s*\}\}")
 
 
 class PlaceholderError(ValueError):
     pass
+
+
+def ref(name: str) -> str:
+    """The placeholder of a column: its name as it is, and one the braces cannot hold (a quote, a brace, `: `) with those characters as \\uXXXX."""
+    plain = "{{" + name + "}}"
+    m = PLACEHOLDER.fullmatch(plain)
+    if m and m.group(1) == name and "\\" not in name:
+        return plain
+    return "{{" + "".join(c if c.isalpha() else f"\\u{ord(c):04x}" for c in name) + "}}"
+
+
+def _name(m: "re.Match[str]") -> str:
+    return re.sub(r"\\u([0-9a-f]{4})", lambda x: chr(int(x[1], 16)), m.group(1).strip())
 
 
 def fmt_for(path: str) -> str:
@@ -75,7 +89,7 @@ def _escape(v: Any, fmt: str) -> str:
 
 def names(template: str) -> List[str]:
     """The placeholders a template uses, each once, in order."""
-    return list(dict.fromkeys(m.group(1).strip() for m in PLACEHOLDER.finditer(template)))
+    return list(dict.fromkeys(_name(m) for m in PLACEHOLDER.finditer(template)))
 
 
 def render(template: str, values: Mapping[str, Any], fmt: str = "raw", where: str = "the template") -> str:
@@ -85,7 +99,26 @@ def render(template: str, values: Mapping[str, Any], fmt: str = "raw", where: st
         known = ", ".join(sorted(values)) or "none"
         raise PlaceholderError(f"{where}: unknown placeholder {', '.join('{{' + u + '}}' for u in unknown)} "
                                f"(known here: {known}). Check the spelling against the table's column names.")
-    return PLACEHOLDER.sub(lambda m: _escape(values[m.group(1).strip()], fmt), template)
+    if fmt == "json":
+        return _render_json(template, values)
+    return PLACEHOLDER.sub(lambda m: _escape(values[_name(m)], fmt), template)
+
+
+def _render_json(template: str, values: Mapping[str, Any]) -> str:
+    """JSON as a JSON writer writes it, whatever the value is: a place of its own gets the value whole ("PID" with its quotes, 4, true, null), one inside
+    a string - `"run_{{run_id}}"`, or the `"wind": "{{wind}}"` of a study saved before - what it always gave: the value's text."""
+    out: List[str] = []
+    at, inside = 0, False
+    for m in PLACEHOLDER.finditer(template):
+        text = template[at:m.start()]
+        out.append(text)
+        inside ^= len(re.findall(r'(?<!\\)(?:\\\\)*"', text)) % 2 == 1
+        v = values[_name(m)]
+        if hasattr(v, "item"):
+            v = v.item()
+        out.append(json.dumps(v, ensure_ascii=False) if isinstance(v, str) and not inside else _escape(v, fmt="json"))
+        at = m.end()
+    return "".join([*out, template[at:]])
 
 
 def render_args(args: Sequence[str], values: Mapping[str, Any], lists: Mapping[str, Sequence[str]] = {},

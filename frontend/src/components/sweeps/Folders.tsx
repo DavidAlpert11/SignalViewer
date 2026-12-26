@@ -32,6 +32,7 @@ export function ResultsRow({ k }: { k: number }) {
   const { p } = useCommands(true, k);
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState(false);            // *Other* chosen while the folder is still one of the ready two
+  const came = useStudyPanel((x) => (x.loopProgress?.runs.done ?? 0) > 0);          // (results were read there: that is where it writes)
   if (!study) return null;
   const L = study.launcher ?? {};
   const r = L.results ?? {};
@@ -65,7 +66,7 @@ export function ResultsRow({ k }: { k: number }) {
         {!!f?.error && <p className="card-meta sw-error fo-error" role="note"><bdi>{f.error}</bdi></p>}
         {/* the owner (2026-12-14): "how does the exe know it must write there?" - the app tells it only through these
             placeholders (its command line or its parameters file); nothing names the folder: said, before round 1 */}
-        {hasCmd && !told && <p className="card-meta su-results-tell sw-error" data-told="0">{t("suResultsNotTold")}</p>}
+        {hasCmd && !told && !came && <p className="card-meta su-results-tell sw-error" data-told="0">{t("suResultsNotTold")}</p>}
         {/* what will be deleted is said whether the choice is open or not */}
         {!!r.dir && clean !== "never" && !!f?.clean && (f.clean.files > 0 || !f.clean.allowed)
           && <p className={`card-meta fo-clean-say${f.clean.allowed ? "" : " sw-warn-txt"}`} data-clean={clean}><bdi>{say}</bdi></p>}
@@ -81,7 +82,7 @@ export function ResultsRow({ k }: { k: number }) {
                 onDone={(v) => editStudy((x) => setResults(x, { dir: inProgram(v, sub.round) }))} /><Example say="folder" text="stat" /></label>}
             {choice === "other" && <label className="su-row" title={t("suResultsDirTip")}>{t("suResultsDir")}
               <Field num value={r.dir ?? ""} label={t("suResultsDir")} className="su-results-dir" ph={resultsRead(study)}
-                onDone={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: perRound(v) })); }} /></label>}
+                onDone={(v) => { setTyped(false); editStudy((x) => setResults(x, { dir: told ? perRound(v) : v })); }} /></label>}
             {!!r.dir && <label className="su-row">{t("suResultsFiles")}
               <Field num value={r.pattern ?? "*.csv"} label={t("suResultsFiles")} className="su-results-pattern"
                 onDone={(v) => editStudy((x) => setResults(x, { pattern: v }))} />

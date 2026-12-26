@@ -8,6 +8,7 @@ import { perPointLocal } from "./scenarioChoice";
 import { asOption, baseOf, type RoleChoice } from "./columnRoles";
 import { optionColumns, ownedColumns, prune, removeOption, type OptionNode } from "./options";
 import { MC_STATISTICS, type Judge, type McStatistic } from "./model";
+import { columnOf, limitOf, ref, renameNames } from "./colRef";
 import { objectiveOf, termsOf, type Term } from "./objective";
 import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, SetAside, StartBlock, Study, StudyTable } from "./studyTypes";
 
@@ -601,6 +602,12 @@ export const resultsRead = (s: Study): string => {
 
 /** The parameters file one run gets (JSON), made from the Set up while the user has not given their own: every
  *  parameter and scenario, the run's id and where to write its result row. */
+/** The placeholder of a column (svcore/placeholders.ref): a name the braces cannot hold - a quote, a brace, `: ` - has those characters as \\uXXXX. */
+export function placeholderRef(n: string): string {
+  if (/\p{L}|_/u.test(n) && !/["{}\n\\]|:\s/.test(n) && n === n.trim()) return `{{${n}}}`;
+  return `{{${n.replace(/[^\p{L}]/gu, (c) => [...Array(c.length).keys()].map((i) => `\\u${c.charCodeAt(i).toString(16).padStart(4, "0")}`).join(""))}}}`;
+}
+
 export function autoTemplate(s: Study): string {
   const t = firstTable(s)?.id ?? "";
   const scen = s.start?.scenarios?.[t] ?? {};
@@ -608,9 +615,8 @@ export function autoTemplate(s: Study): string {
   const first = Object.fromEntries(Object.entries(firstTable(s)?.rename ?? {}).map(([o, c]) => [c, o]));
   const own = (n: string) => first[n] ?? n;
   const fields = [`"run_id": "{{run_id}}"`, `"table": "{{table}}"`,
-    ...paramNames(s).map((n) => `"${own(n)}": {{${own(n)}}}`),
-    ...Object.entries(scen).map(([n, vs]) => (vs.every((v) => typeof v === "number") ? `"${own(n)}": {{${own(n)}}}` : `"${own(n)}": "{{${own(n)}}}"`)),
-    ...Object.keys(s.start?.ranges?.[t] ?? {}).filter((n) => !(n in scen)).map((n) => `"${own(n)}": {{${own(n)}}}`),
+    // (a word gets its quotes when the file is written, as every JSON writer does: svcore/placeholders.py)
+    ...[...paramNames(s), ...Object.keys(scen), ...Object.keys(s.start?.ranges?.[t] ?? {}).filter((n) => !(n in scen))].map((n) => `${JSON.stringify(own(n))}: ${placeholderRef(own(n))}`),
     // EV2: the exact file the run writes, and its folder (the launcher renders both from the study's results glob)
     `"out": "{{results_file}}"`, `"out_dir": "{{results_dir}}"`];
   return `{${fields.join(", ")}}\n`;
@@ -775,7 +781,7 @@ export function moveColumn(s: Study, name: string, by: -1 | 1): Study {
 
 export function planColumns(s: Study): PlanColumn[] {
   const opts = new Set(optionColumns(s.options)), assumed = new Set(assumedOf(s));
-  const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: opts.has(p.name) ? "option" : "param", text: envelopeText(s, p), count: fineCount(p) }));
+  const ps: PlanColumn[] = params(s).map((p) => ({ name: p.name, role: opts.has(p.name) ? "option" : "param", text: envelopeText(s, p), count: opts.has(p.name) ? parseValues(envelopeText(s, p)).length : fineCount(p) }));
   const hold = (name: string): PlanRole => (assumed.has(name) ? "assume" : "hold");
   const sc: PlanColumn[] = [...scenarios(s).map((x) => ({ name: x.name, role: hold(x.name), text: x.values.join(", "), count: x.values.length })),
     ...Object.entries(ranges(s)).map(([name, r]) => ({ name, role: hold(name), text: `range ${r[0]}:${r[1]}`, count: null }))];
@@ -925,8 +931,17 @@ export function setAsked(s: Study, name: string, on: boolean): Study {
   if (left.length) s.unanswered = left; else delete s.unanswered;
   return s;
 }
-/** What a column is, said by the user: the question about it is answered, also when it stays what it was. */
-export const answerKind = (s: Study, name: string, role: PlanRole): Study => setAsked(setPlanRole(s, name, role), name, false);
+/** Words alone, one after another (`soft, hard`): no range to look along - a choice among them (svcore/values_reader `choice`). */
+export function wordsOnly(text: string): boolean {
+  const parts = text.split(",").map((x) => x.trim()).filter(Boolean);
+  return parts.length > 1 && parts.every((x) => /^(\p{L}|_)/u.test(x) && !/^(log|range)\s+[-+.\d]/i.test(x));
+}
+/** What a column is, said by the user: the question about it is answered, also when it stays what it was. An input the user chooses, of words, is a design
+ *  choice: "you choose it" left `soft, hard` refused as no number. */
+export function answerKind(s: Study, name: string, role: PlanRole): Study {
+  const text = role === "param" ? planColumns(s).find((c) => c.name === name)?.text ?? "" : "";
+  return setAsked(setPlanRole(s, name, wordsOnly(text) ? "option" : role), name, false);
+}
 /** A new input typed by its name alone: its kind is still to be asked. */
 export const addInput = (s: Study, name: string): Study => setAsked(setPlanRole(s, name, "param"), name, true);
 
@@ -999,21 +1014,21 @@ interface PlanGoal { limits: Record<string, { ">="?: number; "<="?: number }>; o
   /** SM-E17: what to optimise, output by output; [] with an expression of its own (`expr`) */
   terms: Term[] }
 
-const LIMIT = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=)\s*(-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*$/;
+/** at least / at most on one column (colRef.ts) */
+const limit = (c: string) => { const m = limitOf(c); return m && (m.op === ">=" || m.op === "<=") ? m : null; };
 
 export function planGoal(s: Study): PlanGoal {
   const t = firstTable(s);
   const limits: PlanGoal["limits"] = {};
   const other: string[] = [];
   for (const c of t?.constraints ?? []) {
-    const m = LIMIT.exec(c);
-    const op = m?.[2] as ">=" | "<=" | undefined;
-    if (m && op && limits[m[1]]?.[op] === undefined) (limits[m[1]] ??= {})[op] = Number(m[3]);
+    const m = limit(c), op = m?.op as ">=" | "<=" | undefined;
+    if (m && op && limits[m.column]?.[op] === undefined) (limits[m.column] ??= {})[op] = m.value;
     else other.push(c);
   }
   const expr = t?.objective?.expr ?? "", sense = t?.objective?.sense ?? "min";
   const many = termsOf(t?.objective);
-  const terms: Term[] = many.length ? many : /^[\p{L}_][\p{L}\p{N}_]*$/u.test(expr) ? [{ column: expr, direction: sense, weight: 1 }] : [];
+  const terms: Term[] = many.length ? many : columnOf(expr) !== null ? [{ column: columnOf(expr)!, direction: sense, weight: 1 }] : [];
   return { limits, other, expr: many.length ? "" : expr, sense, terms };
 }
 
@@ -1021,8 +1036,8 @@ export function planGoal(s: Study): PlanGoal {
 export function setPlanLimit(s: Study, col: string, op: ">=" | "<=", value: number | null): Study {
   const t = firstTable(s);
   if (!t) return s;
-  const kept = (t.constraints ?? []).filter((c) => { const m = LIMIT.exec(c); return !(m && m[1] === col && m[2] === op); });
-  const constraints = value === null ? kept : [...kept, `${col} ${op} ${value}`];
+  const kept = (t.constraints ?? []).filter((c) => { const m = limit(c); return !(m && m.column === col && m.op === op); });
+  const constraints = value === null ? kept : [...kept, `${ref(col)} ${op} ${value}`];
   s.tables = [{ ...t, constraints }, ...s.tables.slice(1)];
   return s;
 }
@@ -1032,7 +1047,7 @@ export function setPlanOther(s: Study, lines: string[]): Study {
   const t = firstTable(s);
   if (!t) return s;
   const g = planGoal(s);
-  const limits = Object.entries(g.limits).flatMap(([c, l]) => (Object.entries(l) as [string, number][]).map(([op, v]) => `${c} ${op} ${v}`));
+  const limits = Object.entries(g.limits).flatMap(([c, l]) => (Object.entries(l) as [string, number][]).map(([op, v]) => `${ref(c)} ${op} ${v}`));
   s.tables = [{ ...t, constraints: [...limits, ...lines.map((c) => c.trim()).filter(Boolean)] }, ...s.tables.slice(1)];
   return s;
 }
@@ -1074,25 +1089,17 @@ export function dropScales(s: Study): Study {
 /** A study that has runs to keep: rounds, or a table of results it was made from (not the plan's own round files). */
 export const hasRuns = (s: Study): boolean => !!s.history?.length || s.tables.some((t) => t.paths.some((x) => !/round_/.test(x)));
 
-/** Names in an expression under other names: whole words only, all at once (a -> b, b -> a swaps). */
-export function renameWords(expr: string, names: Record<string, string>): string {
-  const keys = Object.keys(names).filter((k) => names[k] !== k);
-  if (!keys.length) return expr;
-  const alt = keys.sort((a, b) => b.length - a.length).map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
-  return expr.replace(new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alt})(?![\\p{L}\\p{N}_])`, "gu"), (m) => names[m] ?? m);
-}
-
 /** MS-1: a study table's goal under other column names (`names`: from -> to) - the study names a column by its common
  *  name, the opened table by its own (`rename`), and the goal goes both ways. */
 export function goalUnder<T extends Pick<StudyTable, "constraints" | "objective" | "drop">>(g: T, names: Record<string, string>): T {
   if (!Object.keys(names).length) return g;
   const out = { ...g };
-  if (g.constraints) out.constraints = g.constraints.map((c) => renameWords(c, names));
+  if (g.constraints) out.constraints = g.constraints.map((c) => renameNames(c, names));
   if (g.drop) out.drop = Object.fromEntries(Object.entries(g.drop).map(([k, v]) => [names[k] ?? k, v]));
   if (g.objective) {
     const ts = termsOf(g.objective);
-    out.objective = ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: names[x.column] ?? x.column, ...(x.expr ? { expr: renameWords(x.expr, names) } : {}) })))
-      : { ...g.objective, expr: renameWords(g.objective.expr, names) };
+    out.objective = ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: names[x.column] ?? x.column, ...(x.expr ? { expr: renameNames(x.expr, names) } : {}) })))
+      : { ...g.objective, expr: renameNames(g.objective.expr, names) };
   }
   return out;
 }
@@ -1135,7 +1142,7 @@ export function renameColumn(s: Study, from: string, to: string): Study {
   const n = to.trim();
   if (!n || n === from || planRole(s, from) === null || planRole(s, n) !== null) return s;
   const key = <T>(o: Record<string, T> | undefined) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k === from ? n : k, v])) : o);
-  const say = (x: string) => renameWords(x, { [from]: n });
+  const say = (x: string) => renameNames(x, { [from]: n });
   // MS-1: a study that has runs (rounds, or a table of results) - the name changes in the study only. The files and
   // the program keep theirs: each table's `rename` says which of its columns the study's name is, so the earlier
   // rounds follow (no "P = null" sets, nothing "not run" again), and the command's {{Kp}} still reaches the program.
@@ -1155,10 +1162,17 @@ export function renameColumn(s: Study, from: string, to: string): Study {
   const maps = <T,>(o: Record<string, T> | undefined) => (kept && o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k === from ? n : k, v])) : o);
   const tree = (o: OptionNode): OptionNode => ({ ...o, column: o.column === from ? n : o.column,
     values: Object.fromEntries(Object.entries(o.values).map(([v, sub]) => [v, { ...sub, params: (sub.params ?? []).map((p) => (p === from ? n : p)), ...(sub.options ? { options: tree(sub.options) } : {}) }])) });
+  // what is kept by its values keeps them under the new name (as svcore/study_edit.rename_column): the choice and its reason, the recordings, the next round as it was changed
+  const deep = <T,>(x: T): T => (Array.isArray(x) ? x.map((y) => (y === from ? n : deep(y))) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k === from ? n : k, deep(v)])) : x) as T;
+  const kept_ = <T,>(x: T): T => (x && typeof x === "object" ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, ["set", "measured_at", "values", "scenario", "before", "result"].includes(k) ? deep(v) : v])) as T : x);
+  const more = s as Study & { chosen?: { best?: unknown } | null; recordings?: unknown[] };
+  const nx = s.next as (Record<string, unknown> & Study["next"]) | undefined, part = (k: string, what: string) => { const v = nx?.[k] as Record<string, unknown> | undefined; return v?.[what] ? { [k]: { ...v, [what]: deep(v[what]) } } : {}; };
   const l = s.launcher;
   const start = s.start as (Record<string, unknown> & Study["start"]) | undefined;
   return {
     ...s,
+    ...(more.chosen ? { chosen: { ...kept_(more.chosen), ...(more.chosen.best ? { best: kept_(more.chosen.best) } : {}) } } : {}), ...(more.recordings ? { recordings: more.recordings.map(kept_) } : {}),
+    ...(nx ? { next: { ...nx, ...(nx.around ? { around: deep(nx.around) } : {}), ...(nx.edited_runs ? { edited_runs: deep(nx.edited_runs) } : {}), ...part("scenarios", "chosen"), ...part("manual", "envelope"), ...part("not_typed", "values") } } : {}),
     ...(s.prefer ? { prefer: key(s.prefer) } : {}), ...(s.assumed ? { assumed: key(s.assumed) } : {}),
     ...(s.set_aside ? { set_aside: Object.fromEntries(Object.entries(s.set_aside).map(([k, v]) => [k === from ? n : k, v.options ? { ...v, options: tree(v.options) } : v])) } : {}),
     ...(s.unanswered ? { unanswered: s.unanswered.map((c) => (c === from ? n : c)) } : {}),

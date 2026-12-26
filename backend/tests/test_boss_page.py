@@ -88,8 +88,8 @@ def test_it_is_about_the_chosen_one_and_nothing_of_the_users_runs(made):
     row = next(r for r in c["table"]["rows"] if r["who"] == "chosen")
     assert f'<b class="ok"><bdi>{b(now["goal"])}</bdi></b>' in page and f"★ is lower: {b(best['goal'])}" in text
     for cell in row["cells"]:
-        assert f"<bdi>{b(cell['goal'])}</bdi>" in page
-    assert f'class="bad"><bdi>{b(row["cells"][-1]["goal"])}' in page and "If payload is 120" in text
+        assert f">{b(cell['goal'])}</bdi>" in page
+    assert f'class="bad"><bdi class="n">{b(row["cells"][-1]["goal"])}' in page and "If payload is 120" in text
     assert text.count("We choose azimuth 60, distance 1750, gain 1") and 'data-mark="check"' in page and 'data-mark="star"' in page
     assert "<script" not in page and "&lt;script&gt;" in page and "<b>& co" not in page
     assert not re.search(r"(src|href)=|url\(|@import", page)                                 # one file, nothing fetched
@@ -131,7 +131,7 @@ def test_ready_tables_where_nothing_ran_everywhere():
     p = prepare(df, q)
     a = answer(p, q)
     g = boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="three", how=True)
-    assert g.each and [r[0] for r in g.each.rows] == ["wind 0", "wind 5"] and g.each.rows[0][2:] == ["★ 7.7", "Kp = 3 (B)"]
+    assert g.each and [r[0] for r in g.each.rows] == ["wind 0", "wind 5"] and g.each.rows[0][2:] == ["★ 7.7", "Kp 3 (B)"]
     assert g.number is None and g.shown is None and "4 rows read" in g.html()
     q["sources_not_counted"] = ["A.csv"]
     assert boss_page.called(None, "three", prepare(df, q), q) == "three · B"
@@ -150,7 +150,7 @@ def test_its_pdf_and_word(made, tmp_path, monkeypatch):
     assert web.post("/api/sweep/boss/save", json={**body, "path": str(tmp_path / "b.txt")}).status_code == 400
 
 
-@pytest.mark.parametrize("v,want", [(12.625, "12.63"), (17.714, "17.71"), (13.0, "13"), (0.00012345, "1.23e-4"), (1234567.0, "1.23e+6"), (1152, "1152"), (0.1 + 0.2, "0.3"), (None, "–"), (float("nan"), "–")])
+@pytest.mark.parametrize("v,want", [(12.625, "12.63"), (17.714, "17.71"), (13.0, "13"), (0.00012345, "1.23e-4"), (1234567.0, "1234567"), (1152, "1152"), (0.1 + 0.2, "0.3"), (None, "–"), (float("nan"), "–")])
 def test_numbers_as_the_page_writes_them(v, want):
     assert boss_picture.number(v) == want
 
@@ -289,7 +289,7 @@ def test_two_limits_on_one_column_are_said_once():
     p = prepare(d, q)
     a = answer(p, q)
     text = re.sub("[\u2066-\u2069]", "", boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t", how=True).html())
-    assert "at most 25, over at most 4, at least 1" in text and "at most 30" not in text and "30" not in text.split("The limits:")[1][:60]
+    assert "at most 25, over at most 4, fuel at least 1" in text and "at most 30" not in text and "30" not in text.split("The limits:")[1][:60]
 
 
 def test_the_best_at_each_wind_by_two_goals_says_both():

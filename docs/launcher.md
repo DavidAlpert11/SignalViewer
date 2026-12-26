@@ -62,7 +62,7 @@ that input's row. The table and the charts keep the short name. The app says whe
 the file.
 
 **A parameters file per run.** Take a real one (XML or JSON), put `{{Kp}}` in place of each value, save it beside the study and set
-`params_template_file`. The command then gets `{{params_file}}`.
+`params_template_file`. The command then gets `{{params_file}}`. In JSON write it with no quotes, `"wind": {{wind}}`: a number is written as a number, a word gets its quotes. Inside a longer text the quotes are yours: `"out": "{{results_dir}}/a.csv"`.
 
 **A program started by its number** (`Program.exe -sweep 7`): write the command as usual, then *Run ▸ More ▸ Advanced ▸ Start each run by its number*.
 Before each round the app writes `permutations/permutations.json` where the program starts, `{"7": "-o ../stat/round_1 -per 7 …"}`, and your program
@@ -88,8 +88,8 @@ runs that run now and starts no more; *More ▸ Stop after this round* lets the 
 main button is **Go on with the missing 12**: it runs exactly those. When the first five runs fail the same way the round waits for *Go on anyway* or *Stop*, and a
 run that takes far longer than the others is marked.
 
-***More*** holds the rest, one press each: *Run until a stop condition*, *Rounds so far*, *Map and suggested combinations*, the runs of the last round, *Show each run*, *Add a
-run*, *Advanced* and *Start over*. **Advanced** has which scenarios each combination runs in (in round 1 also how the rounds after it are chosen), *Other ways to run*, where it runs, how each
+***More*** holds the rest, one press each: *Run until a stop condition*, *Rounds so far* (once there are any), the runs of the last round, *Show each run*, *Add a
+run*, *Advanced* and *Start over*. *All tools…* has the map and suggested combinations. **Advanced** has which scenarios each combination runs in (in round 1 also how the rounds after it are chosen), *Other ways to run*, where it runs, how each
 run is started, how the results are read, and where the study file is; its line says what differs from the usual.
 
 ### The runs about to be sent

@@ -55,6 +55,12 @@ def keeps(s: studies.Study, path: Path):
     return lambda n: n not in opts and (n not in owned or n in mine)
 
 
+def named(s: studies.Study, values: Dict[str, Any]) -> Dict[str, Any]:
+    """A combination by the study's own names of its columns, also when it says a table's (`rename`: the table's -> the study's)."""
+    own = {o: c for t in s.tables for o, c in t.rename.items()}
+    return {**{own.get(c, c): v for c, v in values.items()}, **{c: v for c, v in values.items() if v is not None and c not in own}}
+
+
 def matches(values: Dict[str, Any], path: Path) -> bool:
     """A proposal's values are on the branch: each option column of the path has the path's value."""
     def same(a: Any, b: str) -> bool:

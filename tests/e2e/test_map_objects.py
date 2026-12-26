@@ -81,7 +81,7 @@ def test_follow_and_remove_with_its_file(pg):
     # closing the ship's file (the file panel's menu) removes the ship - its position is gone - and
     # keeps the aircraft
     pg.locator(".run-head", has_text="obj_ship.csv").click(button="right")
-    menu_item(pg, "Remove")
+    menu_item(pg, "Close this file")
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].objects.length === 1")
     assert [o["kind"] for o in S(pg, "s.ws.tabs[0].plots[0].objects")] == ["aircraft"]
 

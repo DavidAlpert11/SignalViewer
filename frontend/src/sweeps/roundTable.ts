@@ -15,7 +15,7 @@ const keyOf = (s: Study): string => JSON.stringify([s.shared, s.search, s.option
   s.history?.length ?? 0, s.history?.at(-1)?.proposals.map((p) => p.state[0]).join("")]);
 
 /** The last round sent (0: none). A round just started is in the study's file before the page reads it again. */
-export const useSentRound = (): number => useStudyPanel((x) => Math.max(x.study?.history?.at(-1)?.round ?? 0, x.loopProgress?.running ? x.loopProgress.round : 0));
+export const useSentRound = (): number => useStudyPanel((x) => (x.loopProgress?.running ? x.loopProgress.round : x.study?.history?.at(-1)?.round ?? 0));
 
 export interface NextTable { t: RoundTable | null; busy: boolean; error: string; ask: () => Promise<void> }
 

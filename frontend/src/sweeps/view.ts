@@ -86,7 +86,8 @@ const goalLabel = (t: TFn, s: Study, column: string, max: boolean, judge: Judge 
   return j ? t(max ? "swGoalLabelMax" : "swGoalLabelMin", { c: column, j }) : t(max ? "swGoalPlainMax" : "swGoalPlainMin", { c: column });
 };
 
-export function colLabel(t: TFn, s: Study, name: string): string {
+/** `bare`: without how an output was put together per combination (the column itself: *Columns*). */
+export function colLabel(t: TFn, s: Study, name: string, bare = false): string {
   if (s.columns.some((x) => x.name === name && x.why?.code === "source")) return t("tpDtTable");           // (of several tables: which one, not "_source")
   const c = s.answer?.sets.find((x) => x.name === name);
   if (name === "#goal") {
@@ -121,8 +122,9 @@ export function colLabel(t: TFn, s: Study, name: string): string {
     return g ? t("swRobustGoalCol", { c: g.column }) : t("swRobustGoalCol", { c: "" });
   }
   if (c?.group === "condition" && c.label) return `${c.label} · ${t(c.part === "worst" ? (noScenario(s) || oneRun(s) ? "swValueWord" : "swWorst") : c.part === "margin" ? "swMargin" : "swPassed")}`;
-  const shown = (s.question.labels?.[name] || name) + (s.question.units?.[name] ? ` [${s.question.units[name]}]` : "");
-  if (c?.group === "output" && c.agg && s.view.mode === "sets" && !oneRun(s)) return `${shown} · ${t(`swAgg_${c.agg}` as TKey)}`;
+  const unit = s.question.units?.[name] || s.columns.find((x) => x.name === name)?.unit;
+  const shown = (s.question.labels?.[name] || name) + (unit ? ` [${unit}]` : "");
+  if (!bare && c?.group === "output" && c.agg && s.view.mode === "sets" && !oneRun(s)) return `${shown} · ${t(`swAgg_${c.agg}` as TKey)}`;
   return shown;
 }
 
@@ -149,7 +151,7 @@ export function axisChoices(s: Study): string[] {
   const { cols } = modeColumns(s);
   const out: string[] = [];
   for (const c of cols.values()) {
-    if (c.name === "#set" || c.name === "#row" || c.name === "#group" || c.name === "#apart") continue;
+    if (c.name === "#set" || c.name === "#row" || c.name === "#group" || c.name === "#apart" || c.name === "#first" || c.name === "#unknown" || c.name === "#neverRan") continue;
     const meta = s.answer?.sets.find((x) => x.name === c.name);
     if (s.view.hideConstant && meta?.constant) continue;
     if (s.view.hideFlat && meta?.flat) continue;
@@ -296,7 +298,7 @@ export function presetChoices(t: TFn, s: Study, available: string[], keys: Recor
 
 /** always in the table, kept in view when it scrolls (SetsTable draws them itself) */
 export const TABLE_FIXED = ["#rank", "#holds"];
-const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", "#apart", ...TABLE_FIXED]);
+const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", "#apart", "#first", "#unknown", "#neverRan", ...TABLE_FIXED]);
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
 function defaultTableColumns(s: Study): string[] {
@@ -357,6 +359,25 @@ export function showMask(s: Study): Uint8Array | null {
 /** The sets the table shows, in its order: kept by the plot's filters, the keep / exclude steps and
  *  "only those that hold"; sorted by the chosen column, else best first (rank, holds, the goal). `ranking`: Results'
  *  table - what is looked at in Data changes nothing there, only its own Show does. */
+/** The first few of the ranking, for the list beside the picture: only those that are ranked (U5: the list was filled up with ones over
+ *  a limit, numbered as if they were next) - with nothing ranked, the first there are. Where nothing
+ *  meets the limits, which are the closest is the server's (conclusion.closest.order), the headline's own first. */
+export function firstFew(s: Study, n: number): number[] {
+  const rows = tableRows({ ...s, view: { ...s.view, show: "all", tableSort: null } }, true), rank = setColumns(s).get("#rank")?.values;
+  const ranked = rank ? rows.filter((i) => Number.isFinite(rank[i])) : [];
+  return (!ranked.length ? rows : ranked).slice(0, n);
+}
+
+/** The combinations measured only in part (`partly`: where each was, the server's words), for the end of a list of ranked ones: they ran, and
+ *  why they have no rank is said beside them. over: what did come back breaks a limit already. Those nothing came back from are not among them. */
+export function inPart(s: Study, partly: Record<string, { code: string }> | undefined, listed: number[], n: number): { set: number; over: boolean }[] {
+  const cols = setColumns(s), rank = cols.get("#rank")?.values, open = cols.get("#unknown")?.values;
+  if (!partly || !rank || !listed.some((i) => Number.isFinite(rank[i]))) return [];                   // (nothing is ranked: they are the list)
+  return tableRows({ ...s, view: { ...s.view, show: "all", tableSort: null } }, true)
+    .filter((i) => partly[i] && partly[i].code !== "h_only_none" && !Number.isFinite(rank[i]) && !listed.includes(i))
+    .map((i) => ({ set: i, over: open?.[i] !== 1 })).sort((a, b) => Number(a.over) - Number(b.over)).slice(0, n);
+}
+
 export function tableRows(s: Study, ranking = false): number[] {
   const a = s.answer;
   const cols = setColumns(s);
@@ -425,3 +446,6 @@ export function columnChoices(s: Study, roles: Role[], derived = true): ColumnCh
 
 // the e2e tests read the axes on screen (the parallel plot is a canvas)
 (window as unknown as { __svAxes: unknown }).__svAxes = () => { const st = useSweeps.getState(); const s = st.studies[st.active]; return s ? shownAxes(s) : []; };
+
+/** Cells that are no numbers wait for an answer (components/sweeps/NotNumbersNote.tsx); answered, they are said at the side as long as they are there. */
+export const asksOfText = (s: Study): boolean => { const cells = s.summary.notNumbers ?? []; return cells.length > 0 && s.view.notNumbersOk !== JSON.stringify(cells); };

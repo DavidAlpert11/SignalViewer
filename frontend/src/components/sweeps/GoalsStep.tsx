@@ -10,8 +10,8 @@ import { useT, type TFn } from "../../i18n";
 import { sweepApi, type VariantResult } from "../../sweeps/api";
 import { JUDGES, MC_STATISTICS, condText, type GoalVariant, type Judge, type McStatistic } from "../../sweeps/model";
 import { fmtValue, roundOutward } from "../../sweeps/scales";
-import { goalsText, heldOf, judgeText, missedText, noScenario, partOf, scenarioText, withTable } from "../../sweeps/coverage";
-import { said } from "../../sweeps/conclusion";
+import { goalsText, heldOf, judgeText, missedText, noScenario, partOf, scenarioText } from "../../sweeps/coverage";
+import { said, setSaid } from "../../sweeps/conclusion";
 import { blockers } from "../../sweeps/limits";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
 import ConditionRow from "./ConditionRow";
@@ -225,7 +225,7 @@ const BLOCKERS_SHOWN = 3;
 export function Blockers({ study }: { study: Study }) {
   const t = useT();
   const a = study.answer, g = study.question.goals[study.question.active];
-  if (!a || !g.conditions.length || heldOf(study) > 0 || g.combine === "or") return null;
+  if (!a || !g.conditions.length || heldOf(study) > 0 || g.combine === "or" || a.counts.judged === 0) return null;          // (nothing came back: nothing is known to fail)
   const list = blockers(g, a);
   if (!list.length) return <p className="sw-blockers" role="status" data-testid="sw-blockers">{t("swBlockNone")}</p>;
   const shown = list.slice(0, BLOCKERS_SHOWN), more = list.slice(BLOCKERS_SHOWN);
@@ -293,7 +293,7 @@ export function GoalsCompare({ study }: { study: Study }) {
                 <td className="sw-wrap">{goalSummary(t, g)}</td>
                 <td className="num">{r?.error ? <span className="sw-error">{r.error}</span> : r ? `${r.holding} / ${r.sets}` : "…"}</td>
                 <td className="num">{r?.each ? r.each.map((x) => <div key={scenarioText(x.at)}><bdi dir="ltr">{scenarioText(x.at)}: {goalsText(x.best)}</bdi></div>) : r?.best ? fmtValue(r.best.value) : "–"}{r?.best?.score != null && <span className="hint"> · {t("swScoreCol")} {fmtValue(r.best.score)}</span>}</td>
-                <td className="hint">{r?.each ? r.each.map((x) => <div key={scenarioText(x.at)}><bdi dir="ltr">{x.best ? withTable(x.best.params, study) : "–"}</bdi></div>) : r?.best ? <bdi dir="ltr">{withTable(r.best.params, study)}</bdi> : ""}</td>
+                <td className="hint">{r?.each ? r.each.map((x) => <div key={scenarioText(x.at)}><bdi>{x.best ? setSaid(x.best.params) : "–"}</bdi></div>) : r?.best ? <bdi>{setSaid(r.best.params)}</bdi> : ""}</td>
                 <td className="hint sw-wrap">{r?.each ? t("rvNoOneBest") : said(t, r?.stands_said) || "–"}</td>
                 <td onClick={(e) => e.stopPropagation()}><button className="iconbtn" aria-label={t("swGoalDeleteN", { n: goalName(t, g, i) })}
                   title={t("swGoalDeleteN", { n: goalName(t, g, i) })} onClick={() => st.removeGoal(i)}>×</button></td>

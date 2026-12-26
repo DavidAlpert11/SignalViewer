@@ -48,7 +48,9 @@ import pandas as pd
 from svcore import counted
 from svcore.formula import row_names
 from svcore.load_common import check_cancelled
+from svcore.sweep.bounds import bounded
 from svcore.sweep.derived import DerivedError, SET_OPS, hold_mask, is_text, row_formula, set_aggregate
+from svcore.sweep.numbers import in_order
 
 _OPS = {">=": np.greater_equal, "<=": np.less_equal, ">": np.greater, "<": np.less, "==": np.equal, "!=": np.not_equal}
 _LOWER_IS_WORSE = (">=", ">")
@@ -160,13 +162,15 @@ def source_of(df: pd.DataFrame) -> Optional[str]:
 
 
 def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
+    from svcore.sweep.by_values import named_now, settled
+    q = settled(table, named_now(table, q))
     roles: Dict[str, str] = q.get("roles") or {}
     params = [c for c in table.columns if roles.get(c) == "param"]
     holds = [c for c in table.columns if roles.get(c) == "hold"]
     outputs = [c for c in table.columns if roles.get(c) == "output"]
     if not params:
         raise QuestionError("Choose at least one parameter column.")
-    df = with_cells(table, q.get("cells"))
+    df = with_cells(bounded(table, q), q.get("cells"))
     cnt = counted.of_question(table, q)
     strict = (cnt is not None and cnt.found) or bool(q.get("strict"))       # W10: whose rounds, not which columns
     raw = df
@@ -328,6 +332,8 @@ def _never_sent(p: Prepared, q: Dict, by: List[Dict], g: Optional[np.ndarray], m
     pairs = np.unique(p.set_id.astype(np.int64) * p.n_combos + p.combo_id)
     had = np.bincount(pairs // p.n_combos, minlength=p.n_sets)
     short = had < p.n_combos
+    if p.back is not None:
+        short &= ~counted.given_up(p.df, p.back, p.set_id, p.n_sets, p.counting)
     if not short.any():
         return None
     ok = short & _judgeable(p, q, False)
@@ -350,7 +356,7 @@ def _never_sent(p: Prepared, q: Dict, by: List[Dict], g: Optional[np.ndarray], m
     levels = {h: list({str(v): v for v in [*(_py(x) for x in p.df[h].drop_duplicates().tolist()), *(x[h] for x in p.unseen if h in x)]}.values()) for h in p.holds}
     simple = all((c.get("mode") or "all") in ("all", "only") for c in q.get("conditions") or [])
     proves = judge == "worst" and simple and (q.get("combine") or "and") != "or" and not (key is None and g is not None)
-    return whole.never_sent(whole.lacking_values(levels, gone), int(short.sum()), int((~short).sum()), ahead, int(ok.sum()), best is not None, proves)
+    return whole.never_sent(whole.lacking_values(levels, gone), int(short.sum()), int((p.covered == p.n_combos).sum()), ahead, int(ok.sum()), best is not None, proves)
 
 
 def is_ready(p: Prepared) -> bool:
@@ -377,7 +383,7 @@ def weighed(p: Prepared) -> np.ndarray:
     pairs = pd.DataFrame({"s": p.set_id, "c": p.combo_id}).drop_duplicates().sort_values(["s", "c"])
     at = pairs.groupby("s")["c"].agg(tuple).reindex(range(p.n_sets))
     first = p.df[p.holds].iloc[np.unique(p.combo_id, return_index=True)[1]]
-    order = {c: k for k, c in enumerate(sorted(range(len(first)), key=lambda k: tuple((isinstance(v, str), v) for v in map(_py, first.iloc[k]))))}
+    order = {c: k for k, c in enumerate(sorted(range(len(first)), key=lambda k: tuple(in_order(v) for v in map(_py, first.iloc[k]))))}
     names = sorted(set(at), key=lambda x: (len(x), [order.get(c, c) for c in x]))
     return at.map({x: k for k, x in enumerate(names)}).to_numpy(np.int64)
 
@@ -389,7 +395,7 @@ def weighed_at(p: Prepared, group: np.ndarray) -> List[Dict[str, List[Any]]]:
     out = []
     for k in range(int(group.max()) + 1):
         rows = p.df[p.holds].iloc[np.flatnonzero(np.isin(p.set_id, np.flatnonzero(group == k)))]
-        out.append({h: sorted((_py(v) for v in pd.unique(rows[h].dropna())), key=lambda v: (isinstance(v, str), v)) for h in p.holds if p.df[h].nunique() > 1})
+        out.append({h: sorted((_py(v) for v in pd.unique(rows[h].dropna())), key=in_order) for h in p.holds if p.df[h].nunique() > 1})
     return out
 
 
@@ -572,6 +578,8 @@ def _row_filter(df: pd.DataFrame, expr: Optional[str]) -> pd.DataFrame:
 def kept_runs(table: pd.DataFrame, q: Dict) -> pd.DataFrame:
     """The runs the study keeps, with its per-run new columns: fixed values, runs left out, the new
     columns, the keep-runs condition (S2) - the table's own index kept."""
+    from svcore.sweep.by_values import named_now, settled
+    q = settled(table, named_now(table, q))
     df = with_cells(table, q.get("cells"))
     if q.get("exclude"):
         df = df[~df.index.isin(q["exclude"])]
@@ -696,10 +704,36 @@ def _condition_in(p: Prepared, col: Any, values: Any) -> Dict:
     return {"ok": ok, "worst": w, "margin": w - 0.5, "passed": w, "needed": np.ones(p.n_sets)}
 
 
-def _branch_scoped(p: Prepared, c: Dict, r: Dict) -> Dict:
+def off_branch(p: Prepared, q: Dict, col: Any) -> np.ndarray:
+    """SX3: per set - its design choice never gives this result (an output only another choice has): no run of that choice has a number of it.
+    A word there ("n/a", FAIL) is a result that is missing, and so is a blank where its neighbours have numbers. A table joined to others is no
+    choice of a design: what it did not measure is not known."""
+    out = np.zeros(p.n_sets, bool)
+    if col in p.set_cols or col not in p.df.columns or not (q.get("options") or q.get("_branch")):
+        return out
+    words = (p.asked[0] if p.asked else p.df).attrs.get("words") or {}
+    if col in words and words[col] is None:
+        return out
+    asked = np.isin(p.row_id, words.get(col) or []) if len(p.row_id) == len(p.df) else np.zeros(len(p.df), bool)      # ("n/a", FAIL: it was asked for)
+    has = np.bincount(p.set_id, weights=asked | np.isfinite(pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float)), minlength=p.n_sets) > 0
+    if q.get("_branch"):                                   # (the rows of one choice)
+        return out if has.any() else ~out
+    from svcore.sweep.options import leaves
+    from svcore.sweep.transfer import _match
+    first, src = p.df.iloc[p.first_row], source_of(p.df)
+    for path in leaves(q["options"]):
+        own = [(c, v) for c, v in path if c != src and c in first.columns]
+        if own:
+            mine = np.logical_and.reduce([np.asarray(_match(first[c], v), bool) for c, v in own])
+            if not has[mine].any():
+                out |= mine
+    return out
+
+
+def _branch_scoped(p: Prepared, c: Dict, r: Dict, q: Dict) -> Dict:
     """SX3: a set outside the condition's branch (`branch`: "controller=PID / filter_type=A" or its start), or whose
-    every run has no value of its column (an output only another branch has), is not judged by it - it passes."""
-    skip = ~np.isfinite(np.asarray(r["worst"], dtype=float))
+    design choice never gives its column (`off_branch`), is not judged by it - it passes."""
+    skip = off_branch(p, q, c.get("column"))
     want = str(c.get("branch") or "")
     if want:
         out = np.zeros(p.n_sets, bool)
@@ -848,7 +882,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         check_cancelled()
         r = _condition(p, c)
         if q.get("options"):                             # SX3: design choices - where a condition does not apply
-            r = _branch_scoped(p, c, r)
+            r = _branch_scoped(p, c, r, q)
         results.append(r)
         met = (met | r["ok"]) if any_of else (met & r["ok"])
         label = (f"{c.get('column')} ∈ {{{', '.join(str(x) for x in c['in'])}}}" if c.get("in") is not None
@@ -862,8 +896,11 @@ def answer(p: Prepared, q: Dict) -> Dict:
                       "needed": int(np.nanmax(need_c)) if need_c.size and np.isfinite(need_c).any() else 0})
     able = measured & _judgeable(p, q, any_of)
     holds = able & met
-    for d, r in zip(conds, results):                     # (one with no result breaks no limit: it is not known)
-        d["broken"] = int((able & ~r["ok"]).sum())
+    unknown = not_known(p, q, holds.astype(bool), able)  # a run gave no result and nothing that came back breaks a limit: neither holds nor fails (U4)
+    for d, r, x in zip(conds, results, q.get("conditions") or []):          # (one whose missing result alone is wanting breaks no limit: it is not known)
+        # ... nor does one whose value is no number (a text in a cell, an empty one): counted by the runs that do break it
+        alone = breaks_one(p, x) if not any_of and (p.mc is None or p.mc.silent) and (not able.all() or _blank(p, x)) else None
+        d["broken"] = int((able & ~r["ok"] if alone is None else alone).sum())
     if conds and not any_of:
         _blockers(conds, results, q.get("conditions") or [], able)
     goal = q.get("goal") or None
@@ -958,11 +995,27 @@ def answer(p: Prepared, q: Dict) -> Dict:
             idx = np.where((rh == 1) & np.isfinite(key))[0]
             order = idx[np.lexsort((-key[idx], late[idx]))]
             rank[order] = np.arange(1, len(order) + 1)
+    if front is not None and len(objs) >= 2:
+        # ★ of each front is the first of the one ranking. "Balanced, no goal favoured" is another idea only where the weights favour one:
+        # with equal weights it is the same question, and two marks for it would contradict each other
+        of = group if group is not None else np.zeros(p.n_sets, np.int64)
+        ahead = np.zeros(p.n_sets)
+        for k in np.unique(of[np.isfinite(rank)]):
+            mine = np.flatnonzero((of == k) & np.isfinite(rank))
+            ahead[mine[np.argmin(rank[mine])]] = 1
+        add("#first", ahead, "result")
+        if len({float(o.get("weight", 1) or 0) for o in objs}) == 1:
+            cols["#knee"] = ahead.copy()
     add("#partial", partial, "result")
     add("#holds", holds.astype(float), "result")
     add("#complete", complete.astype(float), "result")
-    add("#judged", measured.astype(float), "result")
+    add("#judged", (~unknown).astype(float), "result")            # its verdict is known: it holds, or something that came back breaks a limit
     add("#covered", p.covered.astype(float), "result")
+    if unknown.any():
+        add("#unknown", unknown.astype(float), "result")
+    unstarted = _never_ran(p)
+    if unstarted.any():
+        add("#neverRan", unstarted.astype(float), "result")
     add("#rank", rank, "result")
     add("#runs", np.bincount(p.set_id, minlength=p.n_sets).astype(float), "result")
     where = is_ready(p) and bool(late.any())             # C4: some were measured in some scenarios only - in which, said beside each
@@ -970,7 +1023,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         add(f"#at:{h}", _at(p, h), "scenario", column=h)
     first = int(np.nanargmin(rank)) if np.isfinite(rank).any() else None
     out: Dict[str, Any] = {"columns": meta, "data": cols, "conditions": conds,
-           "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "held": int(holds.sum()), "where": where, "complete": int(complete.sum()), "judged": int(able.sum()),
+           "counts": {"sets": p.n_sets, "holding": int(holds.sum()), "held": int(holds.sum()), "where": where, "complete": int(complete.sum()), "judged": int((~unknown).sum()), **({"unknown": int(unknown.sum())} if unknown.any() else {}),
                       "combos": p.n_combos, "rows": int(len(p.df)), **_not_whole(p, complete)}}
     if by_run is not None:
         out["objectiveScales"] = by_run[1]
@@ -983,8 +1036,8 @@ def answer(p: Prepared, q: Dict) -> Dict:
         cnt = replace(p.counting, not_counted=p.counting.not_counted | away) if by_round and away else p.counting
         said = counted.computed_on([counted.Part(p.raw, p.rows, cnt, judged_cols, p.trail or counted.Trail(p.raw), p.doubles, p.cut_args)],
                                    _goal_said(q), [c["label"] for c in conds])
-        if q.get("cells"):
-            said["computed_on"]["fixed"] = len(q["cells"])
+        if fixed := (p.asked[1] if p.asked else q).get("cells"):
+            said["computed_on"]["fixed"] = len(fixed)
         out = {**out, **said}
         never = _never_sent(p, q, results, g, maximize, score, rank, str((goal or {}).get("judge") or "worst"))
         out["warnings"] = said["warnings"] + ([never] if never else []) + _uncounted_better(p, q, out)
@@ -1032,8 +1085,8 @@ def said_of_tables(p: Prepared, q: Dict, limits: List[str], name: str = "") -> D
     trail = p.trail or counted.Trail(p.df)
     said = counted.on_tables(trail, source_of(trail.raw), [str(x) for x in q.get("sources_not_counted") or []],
                              [str(c) for c in _judged_columns(q)], _goal_said(q), limits, name, p.cut_args)
-    if q.get("cells"):
-        said["computed_on"]["fixed"] = len(q["cells"])
+    if fixed := (p.asked[1] if p.asked else q).get("cells"):
+        said["computed_on"]["fixed"] = len(fixed)
     return said
 
 
@@ -1061,8 +1114,7 @@ def _goal_blank(p: Prepared, q: Dict) -> np.ndarray:
         if c in p.df.columns and c not in p.set_cols:
             v = ~np.isfinite(pd.to_numeric(p.df[c], errors="coerce").to_numpy(dtype=float))
             if q.get("options") or q.get("_branch"):      # SX3: an output only other branches have is not judged
-                n = np.bincount(p.set_id, weights=(~v).astype(float), minlength=p.n_sets)
-                v &= n[p.set_id] > 0
+                v &= ~off_branch(p, q, c)[p.set_id]
             out |= v
     return out
 
@@ -1072,7 +1124,31 @@ def _not_whole(p: Prepared, complete: np.ndarray) -> Dict[str, int]:
     were, and a run gave no result (*Run them again*). A set with both is missing."""
     lack = ~complete & (p.covered < p.n_combos)
     sent = p.covered if p.sent is None else p.sent
+    if p.back is not None:
+        lack &= ~counted.given_up(p.df, p.back, p.set_id, p.n_sets, p.counting)
     return {"missing": int((lack & (sent < p.n_combos)).sum()), "failed": int((lack & (sent >= p.n_combos)).sum())}
+
+
+def _never_ran(p: Prepared) -> np.ndarray:
+    """The sets none of whose runs was started and ended by itself (the round was stopped before them): nothing went wrong with them, and they were not
+    tried. One whose program failed, or ended and wrote nothing, was - in whatever round."""
+    if p.rows is None or p.back is None or p.back.all():
+        return np.zeros(p.n_sets, bool)
+    other = np.bincount(p.set_id, weights=(np.asarray(p.rows.none).astype(str) != "not_run").astype(float), minlength=p.n_sets)
+    c, raw = p.counting, p.raw
+    if c is not None and c.runs is not None and raw is not None and "run_id" in raw.columns and all(x in raw.columns for x in p.params) and (other == 0).any():
+        ran = {str(x.run_id) for x in c.runs if x.ran and x.round not in c.skipped}
+        mine = raw.loc[raw["run_id"].astype(str).isin(ran), p.params]
+        if len(mine):
+            k = counted._ids(pd.concat([p.df[p.params].iloc[p.first_row], mine.drop_duplicates()], ignore_index=True), p.params)
+            other = np.where(np.isin(k[:p.n_sets], k[p.n_sets:]), 1.0, other)
+    return other == 0
+
+
+def tried_sets(d: Dict[str, Any]) -> np.ndarray:
+    """The sets of an answer's data that were run, whatever came of it: what "N combinations tried" counts."""
+    n = len(np.asarray(d["#covered"]))
+    return np.asarray(d["#neverRan"], float) == 0 if "#neverRan" in d else np.ones(n, bool)
 
 
 def not_known(p: Prepared, q: Dict, holds: np.ndarray, complete: np.ndarray) -> np.ndarray:
@@ -1081,15 +1157,26 @@ def not_known(p: Prepared, q: Dict, holds: np.ndarray, complete: np.ndarray) -> 
     if (q.get("combine") or "and") == "or" or (p.mc is not None and not p.mc.silent):
         return ~holds & ~complete
     broken = np.zeros(p.n_sets, bool)
-    back = p.back if p.back is not None else np.ones(len(p.df), bool)
     for c in q.get("conditions") or []:
-        ok = _run_meets(p, c) if (c.get("mode") or "all") in ("all", "only") else None
-        if ok is None:
-            broken |= complete & ~holds                  # (a limit on a share, or on what is not of one run: judged whole only)
-        else:
-            v = pd.to_numeric(p.df[c["column"]], errors="coerce").to_numpy(dtype=float)
-            broken[p.set_id[~ok & np.isfinite(v) & back]] = True
+        x = breaks_one(p, c)
+        broken |= complete & ~holds if x is None else x      # (a limit on a share, or on what is not of one run: judged whole only)
     return ~holds & ~broken
+
+
+def _blank(p: Prepared, c: Dict) -> bool:
+    """Some run has no number under this limit."""
+    return c.get("column") in p.df.columns and not bool(np.isfinite(pd.to_numeric(p.df[c["column"]], errors="coerce").to_numpy(dtype=float)).all())
+
+
+def breaks_one(p: Prepared, c: Dict) -> Optional[np.ndarray]:
+    """The sets a run of which came back and breaks this limit, whatever else is missing; None: it is no limit of one run."""
+    ok = _run_meets(p, c) if (c.get("mode") or "all") in ("all", "only") else None
+    if ok is None:
+        return None
+    v = pd.to_numeric(p.df[c["column"]], errors="coerce").to_numpy(dtype=float)
+    out = np.zeros(p.n_sets, bool)
+    out[p.set_id[~ok & np.isfinite(v) & (p.back if p.back is not None else np.ones(len(p.df), bool))]] = True
+    return out
 
 
 def lacks_at(p: Prepared, q: Dict, i: int) -> List[Dict[str, Any]]:
@@ -1118,7 +1205,7 @@ def blank_sets(p: Prepared, q: Dict) -> np.ndarray:
         ok = _run_meets(p, c) if (c.get("mode") or "all") in ("all", "only") else None
         if ok is not None:
             nan = ~np.isfinite(pd.to_numeric(p.df[c["column"]], errors="coerce").to_numpy(dtype=float))
-            blank |= nan & ~ok & back
+            blank |= nan & ~ok & back & ~off_branch(p, q, c["column"])[p.set_id]
             broken[p.set_id[~ok & ~nan & back]] = True
     out[p.set_id[blank]] = True
     return out & ~broken
@@ -1153,6 +1240,12 @@ def _run_meets(p: Prepared, c: Dict) -> Optional[np.ndarray]:
     return ok if scope is None else ok | ~scope
 
 
+def goals_of(a: Dict, i: int) -> List[Dict[str, Any]]:
+    """Several goals: each one's number of set i; one: []."""
+    cols = [m for m in a["columns"] if m["name"] == "#goal" or m["name"].startswith("#obj")]
+    return [{"column": m["column"], "value": _py(a["data"][m["name"]][i])} for m in cols] if len(cols) > 1 else []
+
+
 def _uncounted_better(p: Prepared, q: Dict, now: Dict) -> List[Dict]:
     """A4: each round (or table) the user took out of the calculation that would bring a better best, were it counted too."""
     out: List[Dict] = []
@@ -1180,13 +1273,14 @@ def _uncounted_better(p: Prepared, q: Dict, now: Dict) -> List[Dict]:
         else:
             q2["sources_not_counted"] = [x for x in q["sources_not_counted"] if str(x) != k]
         p2 = prepare(table, q2)
-        d = answer(p2, q2)["data"] if p2.n_sets else {"#rank": np.zeros(0), "#complete": np.zeros(0)}
+        a2 = answer(p2, q2) if p2.n_sets else None
+        d = a2["data"] if a2 else {"#rank": np.zeros(0), "#complete": np.zeros(0)}
         b = best(d)
-        if b is None:
+        if a2 is None or b is None:
             continue
         v = float(d[name][b])
         if v0 is None or (v - v0 if up else v0 - v) > 1e-12 * abs(v0):
-            out.append({"code": "uncounted_better", **what, "values": {c: _py(d[c][b]) for c in p2.params}, "score": v, "best": v0})
+            out.append({"code": "uncounted_better", **what, "values": {c: _py(d[c][b]) for c in p2.params}, "score": v, "best": v0, **({"goals": goals_of(a2, b)} if len(objs) >= 2 else {})})
     return out
 
 

@@ -39,7 +39,7 @@ describe("a ready table where no set ran in every scenario (C4)", () => {
   });
   it("a limit is said to hold where each was measured, not in every scenario", () => {
     expect(inAllText(t as never, study({ answer: answer(3, { missed }) as never }))).toBe("where it was measured");
-    expect(inAllText(t as never, study({ answer: answer(3) as never }))).toBe("in every combination");
+    expect(inAllText(t as never, study({ answer: answer(3) as never }))).toBe("in every scenario");
     expect(inAllText(t as never, study({ answer: answer(1) as never }))).toBe("");
   });
   it("a study run from the app stays strict", () => {
@@ -75,6 +75,6 @@ describe("the table worked on", () => {
 
 it("every reason of the role guess has its words", () => {
   for (const code of ["empty", "constant", "source", "seed", "seed2", "round", "app", "paths", "id", "repeats", "nameHold", "text", "counts", "nameOut",
-    "after", "measured", "nameIn", "before"]) expect(swEn).toHaveProperty(`swWhy_${code}`);
+    "after", "measured", "nameIn", "before", "verdict", "mixed", "filled"]) expect(swEn).toHaveProperty(`swWhy_${code}`);
   expect(useSweeps).toBeTruthy();
 });

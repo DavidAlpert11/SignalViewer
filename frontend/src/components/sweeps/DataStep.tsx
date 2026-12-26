@@ -1,7 +1,7 @@
 /* Data (SF, owner 2026-12-23): the one place the runs are looked at - one parallel plot, a line per combination or per
    run, with the table of the same lines under it. What is dragged, kept or excluded here changes the picture and what is
    exported, never the ranking (Results). A table with no parameter yet is drawn as it is (RawPlot). */
-import { marked } from "../../i18n/drawn";
+import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useMemo, useState } from "react";
 import { onStudy } from "../../sweeps/keptStudies";
 import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
@@ -83,10 +83,10 @@ function headOf(t: TFn, n: (v: number) => string, s: Study, c: Conclusion | null
   if (!a) return { title: t("dvNoRuns", { n: n(s.rows) }) };
   const of = a.counts.sets, held = heldOf(s), one = s.question.conditions.length === 1, part = !!partOf(s);
   if (!s.question.conditions.length) return { title: t("dvNoLimit", { n: n(of) }) };
-  const count = t(part ? (one ? "rhWhere1" : "rhWhere") : one ? "dvMeet1" : "dvMeet", { n: n(part ? of : held), k: n(held), of: n(of) });
+  const count = t(part ? (one ? "rhWhere1" : "rhWhere") : onStudy(useSweeps.getState()) ? (one ? "dvMeetTried1" : "dvMeetTried") : one ? "dvMeet1" : "dvMeet", { n: n(part ? of : held), k: n(held), of: n(of) }) + (a.counts.unknown ? ` · ${t("swNotKnown", { k: n(a.counts.unknown) })}` : "");
   if (part || held === of || !held) return { title: count };
   const x = c?.split;
-  if (!x || !x.code.startsWith("split")) return { title: count, lead: c?.one_value.map((y) => said(t, y)).join(" ") || undefined };
+  if (!x || !x.code.startsWith("split")) return { title: count, lead: (c && joined(c.one_value.map((y) => said(t, y)), " ")) || undefined };
   const up = x.code === "split_high", v = (k: string) => (typeof x.args[k] === "number" ? val(x.args[k]) : String(x.args[k])), all = x.args.yes === x.args.of;
   const words = { c: marked`\u2068${v("input")}\u2069`, v: v("value"), yes: v("yes"), of: v("of"), yes2: v("yes2"), of2: v("of2") };
   return { title: t(up ? (all ? "dvAbove" : "dvMostAbove") : all ? "dvBelow" : "dvMostBelow", words), lead: t(up ? "dvReasonAbove" : "dvReasonBelow", words) };
@@ -102,8 +102,8 @@ function EmptyColumns({ tb }: { tb: StudyTable }) {
   const t = useT();
   const empty = useMemo(() => emptyColumns(tb.opened.columns), [tb.opened.columns]), hidden = useSweeps((s) => !!s.emptyHidden[tb.id]);
   if (!empty.length || hidden) return null;
-  return <span className="sw-empty-said" title={empty.join(", ")}>{t("swEmptyN", { n: empty.length, list: namesShort(empty) })}{" "}
-    <button className="linklike" onClick={() => useSweeps.getState().setEmptyHidden(tb.id, true)}>{t("swEmptyHide")}</button></span>;
+  return <span className="sw-empty-said" title={empty.join(", ")}>{t(empty.length === 1 ? "swEmptyN1" : "swEmptyN", { n: empty.length, list: namesShort(empty) })}{" "}
+    <button className="linklike" onClick={() => useSweeps.getState().setEmptyHidden(tb.id, true)}>{t(empty.length === 1 ? "swEmptyHide1" : "swEmptyHide")}</button></span>;
 }
 
 /** How a ready table's columns were read, with the way to put it right. */

@@ -92,7 +92,7 @@ def test_edits():
         {"do": "conditions", "lines": ["miss + fuel < 90"]}])
     assert d["search"]["params"]["Kp"] == {"text": "1:1:3", "min": 1, "max": 3, "step": 1}
     assert d["tables"][0]["constraints"] == ["miss <= 30", "miss + fuel < 90"] and d["tables"][0]["objective"]["expr"] == "0.75 * (miss) + 0.25 * (fuel)"
-    assert '"wind": "{{wind}}"' in d["launcher"]["params_template"]
+    assert '"wind": {{wind}}' in d["launcher"]["params_template"]
     r = se.rename_column(d, "miss", "miss_m")
     assert r["tables"][0]["constraints"] == ["miss_m <= 30", "miss_m + fuel < 90"] and se.goal_terms(r)[0]["column"] == "miss_m"
     r = se.remove_column(d, "miss")

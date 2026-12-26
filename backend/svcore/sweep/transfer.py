@@ -47,8 +47,10 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore.sweep.nearest import nearest, shortfall
 from svcore.sweep.evaluate import QuestionError, _condition, _enough, _py, answer, is_ready, lacks_at, not_known, prepare, weighed
 from svcore.sweep.missed import Together, same_value, several_goals
+from svcore.sweep.numbers import in_order
 
 SEP = " / "             # TR9: a combination's label - its columns' values in order
 MAX_COMBOS = 64          # TR9: the combinations studied (each a value: every pair of them is a cell)
@@ -198,11 +200,14 @@ class _Value:
         self.limits = [_f(c.get("value")) for c in qv.get("conditions") or []]
         self.goal = d.get("#goal")
         self.rank = d["#rank"]
-        self.holds = d["#holds"] == 1
-        self.complete = _enough(self.p, self.p.covered, self.p.n_combos)          # may be judged (a ready table: where it was measured)
+        # a ready table is judged where it was measured - but beside combinations measured in every scenario of this value, one that lacks some
+        # is not known here: it was "the best at 60 degrees" of a load it never ran at
+        apart = weighed(self.p) < 0
+        self.holds = (d["#holds"] == 1) & ~apart
+        self.complete = _enough(self.p, self.p.covered, self.p.n_combos) & ~apart          # may be judged (a ready table: where it was measured)
         self.open = not_known(self.p, qv, self.holds, self.complete)               # (not judged, and not failing either)
         self.asked = qv
-        ranked = [i for i in np.argsort(self.rank, kind="stable") if np.isfinite(self.rank[i])]
+        ranked = [i for i in np.argsort(self.rank, kind="stable") if np.isfinite(self.rank[i]) and not apart[i]]
         self.ranked = [int(i) for i in ranked]
         self.picks = list(zip(cols, self.combo))
         self.score: Dict[int, float] = {}                      # several goals: its sets on the scale of all the choices (rank_together)
@@ -213,6 +218,12 @@ class _Value:
         bounds = np.searchsorted(self.p.set_id[order], np.arange(self.p.n_sets + 1))
         self._rows = [order[bounds[i]:bounds[i + 1]] for i in range(self.p.n_sets)]
         self._cache: Dict[Any, Any] = {}
+
+    def goals(self, i: int) -> List[Dict[str, Any]]:
+        """Several goals: each one's number of set i; one: []."""
+        objs = self.asked.get("objectives") or []
+        d = self.a["data"]
+        return [{"column": str(o.get("column")), "value": _f(d[k][i])} for n, o in enumerate(objs) if (k := "#goal" if n == 0 else f"#obj{n}") in d] if len(objs) > 1 else []
 
     def rank_together(self, tog: Any) -> None:
         """Several goals: its sets in the order of the ranking of all the choices together (missed.Together)."""
@@ -362,7 +373,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
         best = _f(V.goal[V.best]) if V.goal is not None and V.best is not None else None
         loss = None if g is None or best is None else sign(best) - sign(g)
         return {"value": V.value, "ran": True, "holds": bool(V.holds[i]), "complete": bool(V.complete[i]),
-                "goal": g, "best": best, "loss": loss,
+                "goal": g, **({"goals": gs} if (gs := V.goals(i)) else {}), "best": best, "loss": loss,
                 "lossPct": None if loss is None or not best else 100.0 * loss / abs(best),
                 "rank": int(V.rank[i]) if np.isfinite(V.rank[i]) else None, "of": len(V.ranked),
                 "conditions": conds, "binding": binding, "runs": V.runs(i)}
@@ -441,7 +452,7 @@ def transfer(table: pd.DataFrame, q: Dict, column: Any, values: Optional[Sequenc
                        for lab, col, op, lim in zip(labels, columns, ops, per[0].limits)],
         "perValue": [{"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "open": int(V.open.sum()),
                       "bestRuns": None if V.best is None else V.runs(V.best),
-                      "best": None if V.best is None or V.goal is None else _f(V.goal[V.best]),
+                      "best": None if V.best is None or V.goal is None else _f(V.goal[V.best]), "goals": [] if V.best is None else V.goals(V.best),
                       # TR10: what the goal gets there over every set that holds (the band of the goal's chart)
                       "goalRange": _range(V),
                       "bestParams": None if V.best is None else {c: _py(V.a["data"][c][V.best]) for c in params},
@@ -495,7 +506,7 @@ def _left_each(V: "_Value") -> Optional[Dict[str, Any]]:
     for j, c in enumerate(names):
         d = pd.DataFrame({"s": V.p.set_id, "v": raw[c].loc[V.p.row_id].to_numpy()}).dropna().drop_duplicates()
         for i, g in d.groupby("s")["v"]:
-            v = sorted(g.tolist(), key=lambda x: (isinstance(x, str), x))
+            v = sorted(g.tolist(), key=in_order)
             of[int(i)][j] = ", ".join(_fmt_v(x) for x in v[:3]) + (" …" if len(v) > 3 else "")
     return {"columns": names, "of": of} if len({tuple(x) for x in of}) > 1 else None
 
@@ -505,20 +516,18 @@ def closest_index(V: "_Value") -> Optional[int]:
     shown when no set holds (TR21's options, SX3's branches). None: no condition, or no margin known."""
     if not V.conds:
         return None
-    worst = np.full(V.p.n_sets, np.inf)
-    for c, lim in zip(V.conds, V.limits):
-        scale = abs(lim) if lim not in (None, 0.0) else 1.0
-        m = np.asarray(c["margin"], float) / scale
-        worst = np.minimum(worst, np.where(np.isfinite(m), m, -np.inf))
-    if not np.isfinite(worst).any():
-        return None
-    return int(np.argmax(np.where(np.isfinite(worst), worst, -np.inf)))
+    order = nearest(short_of(V), V.goal, (V.asked.get("goal") or {}).get("direction", "max") != "min")
+    return order[0] if order else None
+
+
+def short_of(V: "_Value") -> np.ndarray:
+    return shortfall(V.p, V.asked, [c["margin"] for c in V.conds], V.complete, V.a["data"]["#judged"] == 1)
 
 
 def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any, unused: Sequence[str] = (), tog: Any = None) -> Dict[str, Any]:
     """TR21: each option's best sets of the other parameters (at its own value: its conditions, the limiting one, its
     goal), the best option, each one's price against it, and the other parameters that change with the option."""
-    from svcore.sweep.options import set_beside
+    from svcore.sweep.options import elsewhere, set_beside
     from svcore.sweep.shape import left_at
     sign = (lambda x: x) if maximize else (lambda x: -x)
     bests = [(n, _f(V.goal[V.best])) for n, V in enumerate(per) if V.best is not None and V.goal is not None]
@@ -541,9 +550,17 @@ def _options(per: List["_Value"], top: int, maximize: bool, at_value: Any, unuse
         if ci is not None:                               # none holds: the set that misses its limits by the least
             closest = {"params": {c: _py(V.a["data"][c][ci]) for c in V.params}, **at_value(V.keys[ci], V)}
             closest.pop("runs", None)
-        out.append({"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "best": g, "closest": closest,
+        out.append({"value": V.value, "sets": int(V.p.n_sets), "holding": int(V.holds.sum()), "open": int(V.open.sum()), "best": g, "closest": closest,
                     "price": price, "pricePct": None if price is None or not best_g else 100.0 * price / abs(best_g),
                     "top": sets, "bestRuns": None if V.best is None else V.runs(V.best)})
+    first = next((o["top"][0] for n, o in enumerate(out) if n == best_n and o["top"]), None)
+    for o in out:                                        # (measured at another value of what is not taken into account; several goals: one of them is no price)
+        o["elsewhere"] = bool(o["top"]) and elsewhere(o["top"][0], first)
+        for s in o["top"]:
+            if s is not first and (tog or elsewhere(s, first)):
+                s["price"] = s["pricePct"] = None
+        if o["top"] and o["top"][0] is not first and (tog or o["elsewhere"]):
+            o["price"] = o["pricePct"] = None
     each = set_beside(per, sign, tog)
     if each is not None:                                 # no best over them, no price, nothing that "changes with the choice"
         for o, x in zip(out, each):
@@ -640,7 +657,8 @@ def transfer_spec(table: pd.DataFrame, q: Dict, spec: Dict, progress: Optional[A
         if progress:
             progress(1, 1)
         return hit[1]
-    r = _transfer_spec(table, q, spec, progress)
+    from svcore.sweep.by_values import settled
+    r = _transfer_spec(table, settled(table, q), spec, progress)          # (settled on the whole table: each value's answer sees its own rows only)
     if key:
         _MEMO[key] = (weakref.ref(table), r)
         while len(_MEMO) > MEMO_SIZE:
@@ -693,7 +711,7 @@ def _verdict(table: pd.DataFrame, q: Dict) -> Optional[Dict[str, Any]]:
         return {x: _py(a["data"][x][i]) for x in p.params}
     return {"head": head, "final": final, "star": whole(best["set"]) if head["state"] in ("ok", "luck") and best else None,
             # the numbers of Results' list: its places where a limit tells how each stands, else (None) the ranking's own
-            "places": [{"n": x["n"], "values": whole(x["set"])} for x in c["places"] if not x["star"]] if head["state"] == "ok" and any(x["stands"] for x in c["places"]) else None, "judged": int(a["counts"]["judged"]), "source": src,
+            "places": [{"n": x["n"], "values": whole(x["set"])} for x in c["places"] if not x["star"]] if head["state"] == "ok" and any(x["stands"] for x in c["places"]) else None, "unknown": int(a["counts"].get("unknown", 0)), "source": src,
             "each": (each or {}).get("each"), "left": c["left"]}
 
 
@@ -834,7 +852,7 @@ def _grid(per: List[_Value], q: Dict, column: Any, params: List[str], maximize: 
     return {"params": params, "sets": sets, "columns": cols, "conditions": cmeta, "cases": cases,
             "goal": {"column": V0.goal_col, "direction": "max" if maximize else "min",
                      "judge": (q.get("goal") or {}).get("judge") or "worst"},
-            "scenarioColumns": list(V0.p.holds), "outputs": list(V0.p.outputs), "runs": total,
+            "ready": is_ready(V0.p), "scenarioColumns": list(V0.p.holds), "outputs": list(V0.p.outputs), "runs": total,
             "carriesRuns": carry_runs, "cells": cells, "unsupported": unsupported}
 
 

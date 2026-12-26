@@ -4,7 +4,7 @@ import { choose } from "../components/Overlays";
 import { useSweeps, type ColumnsPart } from "./state";
 
 /** A rarer part: its name in *More*, what it says while in use ("": it is not), its fields. */
-export interface PagePart { id: ColumnsPart; group: "goal" | "inputs" | "table"; title: string; used?: string; mark?: ReactNode; body: () => ReactNode }
+export interface PagePart { id: ColumnsPart; group: "goal" | "inputs" | "table"; title: string; used?: string; /** rarely needed: under *All tools…* (in use, its own line opens it) */ tool?: boolean; mark?: ReactNode; body: () => ReactNode }
 
 export const openPart = (id: ColumnsPart | null): void => useSweeps.setState({ columnsPart: id });
 

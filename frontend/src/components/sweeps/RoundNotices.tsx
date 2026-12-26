@@ -3,17 +3,22 @@
    one example, *Count by number* / *Leave out*); values that came back a little different (B4). The numbers are the server's
    (loop.progress, launcher.status). */
 import { joined, marked } from "../../i18n/drawn";
+import { writtenRound } from "../../sweeps/writtenRound";
+import { said as concludedSaid } from "../../sweeps/conclusion";
 import { useState } from "react";
 import { fmtInt, fmtNum, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { useStudyPanel, chooseUnmatched, editStudy, isUnsaved, roundChoice, saveStudyAs } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
+import { readThere } from "../../sweeps/mergeRound";
 import { termsOf } from "../../sweeps/objective";
+import { readable } from "../../sweeps/colRef";
 import { iso } from "../../sweeps/runWhy";
 import { unproven } from "../../sweeps/coverage";
 import { loopAct } from "../../sweeps/loopAct";
 import { editBy } from "../../sweeps/useHelp";
 import type { FailedRound, LoopProgress, NeverSent, RoundReport, Study } from "../../sweeps/studyTypes";
+import RunWritten from "./RunWritten";
 import { saveStudyDialog } from "./StudyPanel";
 import type { TableState } from "./RunTable";
 
@@ -25,6 +30,8 @@ export default function RoundNotices({ table, report, unmatched }: { table: Tabl
   const p = useStudyPanel((s) => s.loopProgress);
   const n = study.history?.length ?? 0;
   if (!n && !p?.points.length && !p?.error) return null;
+  const written = p?.running ? undefined : writtenRound(study);
+  const there = written && p?.written?.round === written.round ? p.written.there : 0;
   const miss = p?.running ? undefined : p?.warnings?.find((w) => w.code === "runs_missing");
   const m = p?.running ? undefined : report?.match;
   const f = p?.running || unmatched ? null : p?.failed_round;
@@ -32,8 +39,9 @@ export default function RoundNotices({ table, report, unmatched }: { table: Tabl
   return (
     <>
       <div className="rc-sofar" data-rounds={n}>
-        {p && <StarLine p={p} rounds={n} />}
+        {p && <StarLine p={p} rounds={n - (written ? 1 : 0)} />}
       </div>
+      {written && <p className="card-meta rc-written" role="note">{concludedSaid(t, { code: "h_written", args: { now: written.round, k: written.proposals.length }, text: "" })}. {there > 0 && `${t("rcThere", { n: fmtInt(there, lang), of: fmtInt(written.proposals.length, lang) })} `}<RunWritten table={table} k={written.round} n={written.proposals.length} there={there} main={table.next.t?.total === 0 || !!p?.again} /></p>}
       {failed && <FailedRuns f={failed} table={table} all={!!p?.again} />}
       {miss && !(failed && miss.rounds?.every((k) => k === failed.round)) && <MissingRuns w={miss} p={p!} table={table} />}
       {unmatched && report && <Unmatched r={report} onLeft={() => table.setView("next")} />}
@@ -54,8 +62,8 @@ function useBest(b: LoopProgress["best"]): { value: string; set: string } {
   if (!b) return { value: "", set: "" };
   const say = (n: string, v: number) => `${n} ${fmtNum(v, "en", 4)}`.trim();
   const own = Object.entries(b.results ?? {});
-  return { value: own.length ? joined(own.map(([n, v]) => say(n, v)), ", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(o?.expr ?? "", b.score),
-    set: Object.entries(b.values).map(([k, v]) => `${k} ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
+  return { value: own.length ? joined(own.map(([n, v]) => say(n, v)), ", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(readable(o?.expr ?? ""), b.score),
+    set: Object.entries(b.values).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
 }
 
 const list = (vs: Record<string, (number | string)[]>): string => Object.entries(vs).map(([c, v]) => `${c} ${v.join(", ")}`).join("; ");
@@ -74,7 +82,7 @@ function StarLine({ p, rounds }: { p: LoopProgress; rounds: number }) {
     : never && !never.star && never.completed ? <><span aria-hidden="true">○</span> {t("rvBestOf", { n: fmtInt(never.completed, lang), of: fmtInt(never.of, lang), what: marked`\u2066${list(never.values)}\u2069` })}: </> : `${t("rxStar")}: `}{said}</p>;
   // gone on without some of them: what the best stands on
   const back = gone && on && on.back !== on.sent;
-  if (!b) return <span className="card-meta">{t("rcSoFar", { n: Math.max(rounds, p.points.length), back: p.runs.done })}</span>;
+  if (!b) return <span className="card-meta">{t("rcSoFar", { n: Math.max(rounds, p.points.length), back: p.runs.done + (p.written?.there ?? 0) })}</span>;
   return <p className="rx-star lp-best"><span className="rx-star-mark" aria-hidden="true">★</span> {back ? t("rvBestBack", { back: fmtInt(on.back, lang), sent: fmtInt(on.sent, lang) }) : t("rxStar")}: {said}</p>;
 }
 
@@ -89,15 +97,18 @@ function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all:
   const said = (x: string) => iso(x.replace(/[.\s]+$/, ""));
   const at = f.at, twice = f.twice, fix = at?.fix, dot = (x: string) => `${x}. `;
   const again = f.offer > 0 && !all && (
-    <button className="btn outline sm rx-again" onClick={() => { void loopAct(t, "next", undefined, { failed: true }); }}>{f.offer === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(f.offer, lang) })}</button>);
+    <button className="btn outline sm rx-again" onClick={() => { void loopAct(t, "next", undefined, { failed: { rounds: [f.round] } }); }}>{f.offer === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(f.offer, lang) })}</button>);
   return (
     <p className="rl warning rx-missing rx-failed" role="status" data-n={f.n} data-round={f.round}>
       {twice && twice.n === f.n ? dot(t("rvTwice", { reason: said(twice.reason) }))
         : <>{dot(at ? t(at.n === 2 ? "rvFailedBoth" : "rvFailedAt", { n: fmtInt(at.n, lang), column: iso(at.column), value: iso(at.value), reason: said(at.reason) })
-          : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
+          : f.looked && f.reasons.length < 2 ? t(f.n === f.sent ? "rvNoFileAll" : "rvNoFile", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang) }) : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
           {twice && dot(t("rvTwice", { reason: said(twice.reason) }))}</>}
-      {f.outside && `${t("rvOutside")} `}
+      {f.outside && !f.looked && `${t("rvOutside")} `}
+      {f.looked && dot(t("rvLooked", { d: iso(f.looked) }))}
+      {f.elsewhere && dot(t("rvElsewhere", { n: fmtInt(f.elsewhere.n, lang), d: iso(f.elsewhere.folder) }))}
       <span className="rx-acts">
+        {f.elsewhere && <button className="btn primary sm rx-read-there" onClick={() => { void readThere(t, f.elsewhere!.dir, f.round); }}>{t("rvReadThere")}</button>}
         {fix && <button className="btn outline sm rx-leave-value" onClick={() => { void editBy(fix.edits, (s) => without(s, [fix.gone_on_without])); }}>{t("rvLeaveOut", { column: iso(at!.column), value: iso(at!.value) })}</button>}
         {again}
         {!fix && !all && <button className="btn outline sm rx-go-on" onClick={() => editStudy((s) => without(s, [f.round]))}>{t("rxGoOn")}</button>}
@@ -111,11 +122,11 @@ function MissingRuns({ w, p, table }: { w: NonNullable<LoopProgress["warnings"]>
   const sent = w.sent ?? 0;
   const goOn = () => editStudy((s) => without(s, w.rounds ?? []));
   // a round that was stopped: the answer says how many came back, and the main button goes on with the rest - or this
-  if (p.interrupted) return <p className="card-meta rx-left" data-n={sent - (w.back ?? 0)}><button className="linklike rx-go-on" onClick={goOn}>{t("rxGoOn")}</button></p>;
+  if (p.interrupted) return !p.computed_on?.back ? null : <p className="card-meta rx-left" data-n={sent - (w.back ?? 0)}><button className="linklike rx-go-on" onClick={goOn}>{t("rxGoOn")}</button></p>;
   return (
     <p className="rl warning rx-missing" role="status" data-n={sent - (w.back ?? 0)}>
-      {t("rxMissing", { n: fmtInt(sent - (w.back ?? 0), lang), sent: fmtInt(sent, lang) })}{" "}
-      <span className="rx-acts"><button className="btn outline sm rx-go-on" onClick={goOn}>{t("rxGoOn")}</button>
+      {t("rxMissing", { n: fmtInt(sent - (w.back ?? 0), lang), sent: fmtInt(w.of ?? sent, lang) })}{" "}
+      <span className="rx-acts">{!!p.computed_on?.back && <button className="btn outline sm rx-go-on" onClick={goOn}>{t("rxGoOn")}</button>}
         <button className="linklike rx-why" onClick={toFailed(table)}>{t("rxWhy")}</button></span></p>);
 }
 

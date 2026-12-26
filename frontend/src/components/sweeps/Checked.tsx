@@ -5,11 +5,11 @@
 import { joined, marked } from "../../i18n/drawn";
 import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
 import { useApp } from "../../store";
-import { limitSaid, said, val, type Conclusion } from "../../sweeps/conclusion";
+import { limitSaid, noStop, said, val, type Conclusion } from "../../sweeps/conclusion";
 import { heldOf, leftOutText, missedText, noScenario, partOf } from "../../sweeps/coverage";
 import { tightest } from "../../sweeps/limits";
 import { goFlow } from "../../sweeps/goFlow";
-import { lacking, runMissing, runsFromApp } from "../../sweeps/missing";
+import { lacking, runMissing, missingWords, runsFromApp } from "../../sweeps/missing";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { togetherOf } from "../../sweeps/readyTables";
@@ -17,6 +17,7 @@ import type { useStrip } from "../../sweeps/strip";
 import type { StripAnswer } from "../../sweeps/stripApi";
 import { activeColumns, setColumns } from "../../sweeps/view";
 import { goalName } from "./GoalsStep";
+import NotNumbersNote from "./NotNumbersNote";
 import Strip from "./Strip";
 import { cutsOf } from "../../sweeps/strip";
 import { saveStudyDialog } from "./StudyPanel";
@@ -28,22 +29,26 @@ function lookedFor(t: TFn, s: Study, c: Conclusion | null): string {
   const q = s.question, objs = q.objectives.length ? q.objectives : q.goal ? [q.goal] : [];
   const goals = objs.map((o) => t(o.direction === "max" ? "rvLarge" : "rvSmall", { c: marked`\u2068${o.column === "#score" ? t("cc_score") : o.column}\u2069` }));
   const said_ = tightest(q.conditions, q.combine === "or");
-  const limits = (s.answer?.conditions ?? []).map((x, i) => ({ x, d: q.conditions[i] })).filter(({ d }) => !d || said_.includes(d)).map(({ x, d }) => {
-    return limitSaid(t, d, x.label, !!d && objs.length === 1 && d.column === objs[0].column);
-  });
-  const shown = limits.length > SHOWN_LIMITS ? [...limits.slice(0, SHOWN_LIMITS), t("rvMoreLimits", { n: limits.length - SHOWN_LIMITS })] : limits;
+  const asked = (s.answer?.conditions ?? []).map((x, i) => ({ x, d: q.conditions[i] })).filter(({ d }) => !d || said_.includes(d));
   const on = c?.judged_on, many = on?.scenarios.filter((x) => x.n > 1) ?? [], alone = partOf(s);
   const how = !on || !many.length || alone || !goals.length ? "" : on.judge === "worst" && many.length === 1 ? ` ${t("rhInWorst", { h: marked`\u2068${many[0].column}\u2069` })}` : ` ${t(`cc_judge_${on.judge}` as TKey)}`;
   const fixed = (on?.assumed ?? []).filter((x) => x.value !== null).map((x) => `${x.column} ${val(x.value)}`).join(", ");
-  return joined([...(goals.length ? [goals.join(", ") + how] : [t("rvNoGoal")]), ...(fixed ? [t("bpWith", { list: marked`\u2068${fixed}\u2069` })] : []), ...shown], ", ");
+  const again = goals.length && on?.repeats ? [on.judge === "worst" ? t(on.repeats.each ? "rhRepeatsWorst" : "rhRepeatsUpto", { n: on.repeats.n }) : t(on.repeats.each ? "rhRepeats" : "rhRepeatsSome", { n: on.repeats.n, how: t(`cc_judge_${on.judge}` as TKey) })] : [];
+  // (the goal's own limit is said without its name only where it comes first: after another's it would read as that one's)
+  const limits = asked.map(({ x, d }, i) => limitSaid(t, d, x.label, i === 0 && !fixed && !again.length && !!d && objs.length === 1 && d.column === objs[0].column));
+  const shown = limits.length > SHOWN_LIMITS ? [...limits.slice(0, SHOWN_LIMITS), t("rvMoreLimits", { n: limits.length - SHOWN_LIMITS })] : limits;
+  return joined([...(goals.length ? [goals.join(", ") + how, ...again] : [t("rvNoGoal")]), ...(fixed ? [t("bpWith", { list: marked`\u2068${fixed}\u2069` })] : []), ...shown], ", ");
 }
 function tried(t: TFn, lang: "en" | "he", s: Study, c: Conclusion | null, strip: StripAnswer | null): string {
   const on = strip?.computed_on, n = (v: number) => fmtInt(v, lang);
-  if (on?.sent !== undefined && on.back !== undefined && on.back < on.sent) return t("rvBackOf", { n: n(on.back), of: n(on.sent) });
+  // (the count the headline has: a run whose combination has its result from another round is not missing)
+  const have = on?.have ?? on?.back;
+  if (on?.sent !== undefined && have !== undefined && have < on.sent) return t("rvBackOf", { n: n(have), of: n(on.sent) });
   const k = c?.tried.n ?? s.answer?.counts.sets ?? 0, of = c?.tried.of;
   // (what was tried beside the values typed is counted too: the list has them all)
-  if ((c?.tried.more ?? 0) > 0 && c?.tried.said) return said(t, c.tried.said).replace(/[.\s]+$/, "");
-  return of && of > k ? t("rhTriedOf", { n: n(k), of: n(of) }) : of === k ? t("rhTriedAll", { n: n(k) }) : t("rhTriedN", { n: n(k) });
+  const short = c?.tried.short ? marked`; ${noStop(said(t, c.tried.short))}` : "";
+  if ((c?.tried.more ?? 0) > 0 && c?.tried.said) return marked`${noStop(said(t, c.tried.said))}${short}`;
+  return (of && of > k ? t("rhTriedOf", { n: n(k), of: n(of) }) : of === k ? t("rhTriedAll", { n: n(k) }) : t("rhTriedN", { n: n(k) })) + short;
 }
 
 interface On { study: Study; c: Conclusion | null; strip: ReturnType<typeof useStrip>; place: "data" | "results"; /** what may not be missed and the strip does not know (the head's) */ notes?: string[]; /** the warnings the headline tells by itself */ told?: string[] }
@@ -72,7 +77,7 @@ export function CheckedBody(on: On) {
       {all && a && <Values study={study} c={c} />}
       {all && a && (
         <div className="sw-answer" aria-live="polite">
-          {study.question.conditions.length ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}</span></span>
+          {study.question.conditions.length ? <span className="sw-answer-n">{heldOf(study).toLocaleString()} <span>{t("swOfSetsHold", { n: a.counts.sets.toLocaleString() })}{!!a.counts.unknown && <> · {t("swNotKnown", { k: a.counts.unknown.toLocaleString() })}</>}</span></span>
             : <span className="sw-no-goal hint" data-testid="sw-no-goal" data-n={a.counts.sets}>{t("swNoGoalYet", { n: a.counts.sets.toLocaleString() })}</span>}
           {c?.tried.said && <span className="hint">{said(t, c.tried.said)}</span>}
           {partOf(study) ? <span className="hint sw-missed-line">{missedText(t, study)}</span> : !noScenario(study) && <span className="hint">{t("swCombosEach", { n: a.counts.combos })}</span>}
@@ -84,7 +89,8 @@ export function CheckedBody(on: On) {
           <button className="linklike sw-goal-edit" onClick={() => goFlow("columns")}>{t("rvGoalEdit")}</button>
         </div>
       )}
-      {(all || pills || amber || chosen === "strip") && <div className="ck-strip"><Strip study={study} place={place} got={strip} notes={notes} told={told} lacking={told.includes("lacking") ? null : <Lacking study={study} />} /></div>}
+      <NotNumbersNote study={study} />
+      {(all || pills || amber || chosen === "strip") && <div className="ck-strip"><Strip study={study} place={place} got={strip} notes={notes} told={told} lacking={told.includes("lacking") ? null : <Lacking study={study} named={said(t, c?.head?.notes.find((x) => x.code === "h_part_set"))} />} /></div>}
     </div>
   );
 }
@@ -112,9 +118,9 @@ function Values({ study, c }: { study: Study; c: Conclusion | null }) {
 }
 
 /** Combinations that ran in some of the scenarios only: they are not judged - said on the page, with the way to complete them. */
-export function Lacking({ study }: { study: Study }) {
+export function Lacking({ study, named }: { study: Study; /** the only one that lacks a scenario, and which: the head's words */ named?: string }) {
   const t = useT(), n = study.answer ? lacking(study.answer.counts) : 0;
   if (!n || partOf(study)) return null;
-  return <span className="hint sw-incomplete">{t(study.answer!.counts.where ? (n === 1 ? "rvPartWhere1" : "rvPartWhere") : n === 1 ? "swIncompleteOne" : "swIncomplete", { n: n.toLocaleString() })}{" "}
-    <button className="linklike sw-run-missing" title={t("scRunMissingHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{t("scRunMissing")}</button></span>;
+  return <span className="hint sw-incomplete">{named ? `${named}.` : t(study.answer!.counts.where ? (n === 1 ? "rvPartWhere1" : "rvPartWhere") : n === 1 ? "swIncompleteOne" : "swIncomplete", { n: n.toLocaleString() })}{" "}
+    <button className="linklike sw-run-missing" title={t("scRunMissingHint")} onClick={() => { void runMissing(study, t, () => saveStudyDialog(t)); }}>{missingWords(t)}</button></span>;
 }

@@ -5,6 +5,7 @@ import glob
 import io
 import json
 import os
+import time
 
 import pandas as pd
 import pytest
@@ -114,8 +115,17 @@ def test_missing_runs_are_said_with_the_progress(tmp_path, goal):
     s = S.load(s.path)
     p = loop.progress(s)
     assert p["computed_on"]["back"] == p["computed_on"]["sent"] == 8 and not p["warnings"]
+    # (a result once read is kept, also when its file is deleted: the run is made one that never came - no file, and in no table)
     os.remove(sorted(glob.glob(os.path.join(s.folder, "stat", "round_1", "stat_*.csv")))[0])
-    L.merge(s, 1)
+    for f in glob.glob(os.path.join(s.folder, "next", "**", "collected_*.csv"), recursive=True):
+        os.remove(f)
+    with open(s.path, encoding="utf-8") as f:
+        d = json.load(f)
+    for p in d["history"][0]["proposals"]:
+        p["state"] = "submitted"
+    with open(s.path, "w", encoding="utf-8") as f:
+        json.dump(d, f)
+    L.merge(S.load(s.path), 1)
     p = loop.progress(S.load(s.path))
     assert [(w["code"], w["back"], w["sent"]) for w in p["warnings"]] == [("runs_missing", 7, 8)]
 
@@ -129,6 +139,45 @@ def test_what_is_new_in_each_row_and_how_the_round_is_chosen(tmp_path):
     t = loop.round_table(s)
     said = {r["values"]["azimuth"]: r["fresh"].get("azimuth") for r in t["rows"]}
     assert not t["start"] and t["way"] == "typed" and said[80] == "below" and said[95] == "between" and said[120] == "above"
+
+
+def test_a_round_only_written_did_not_run(tmp_path):
+    """U7: "Ki 1.438 between two that ran" when 1.436 was written into a round nobody sent."""
+    s = _type(_case(tmp_path, "bin_xml"), "azimuth", "90, 100")
+    loop.run_round(s)
+    s = _type(S.load(s.path), "azimuth", "80, 90, 100, 130")
+    loop.write_next(s)                                                                # round 2: 80 and 130 are written, nothing runs
+    s = S.load(s.path)
+    assert {p.state for p in s.history[-1].proposals} == {"pending"}
+    s = _type(s, "azimuth", "80, 90, 100, 120, 130")
+    said = {r["values"]["azimuth"]: r["fresh"].get("azimuth") for r in loop.round_table(s)["rows"]}
+    assert said[120] == "above" and said.get(130, "above") == "above", said
+
+
+def test_a_round_sent_by_hand_has_its_point_and_the_goal_it_was_judged_by(tmp_path):
+    """U7: round 2 run by *Run the written files* had no best, and "the goal changed here" stood at round 1."""
+    from svcore.sweep import strip
+    s = _type(_case(tmp_path, "bin_xml"), "azimuth", "90, 100")
+    loop.run_round(s)
+    s = _type(S.load(s.path), "azimuth", "80, 90, 100")
+    loop.write_next(s)
+    s = S.load(s.path)
+    loop.send(s, lambda: L.submit(s, wait=False))
+    for _ in range(600):
+        if not loop.progress(S.load(s.path))["running"]:
+            break
+        time.sleep(.1)
+    s = S.load(s.path)
+    pts = loop.points(s)
+    assert [p["round"] for p in pts] == [1, 2] and pts[1]["best"] is not None and pts[1]["runs"] > pts[0]["runs"]
+    assert all(q.state == "done" for q in s.history[1].proposals)
+    s = _edit(s, lambda d: d["tables"][0].update(constraints=[*d["tables"][0]["constraints"], "azimuth <= 95"], aggregate="mean"))
+    loop.run_round(s)
+    s = S.load(s.path)
+    said = strip.rounds_said(s, s.tables[0].id, loop.points(s))
+    assert not (said[2]["changed"] or {}).get("goal")
+    g = said[3]["changed"]["goal"]
+    assert "##" not in str(g) and [x for x in g["now"]["limits"] if x not in g["was"]["limits"]] == ["azimuth<=95"] and (g["was"]["over"], g["now"]["over"]) == ("worst", "mean")
 
 
 def test_a_round_sent_again_counts_its_combinations_not_its_runs(tmp_path):

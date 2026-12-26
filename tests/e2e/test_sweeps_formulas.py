@@ -13,6 +13,7 @@ from test_sweeps_flow import _fresh, _idle, _step  # noqa: E402
 def _tools(pg):
     if not pg.locator(".ec-part[data-part=tools]").count():
         pg.locator(".ec-more").click()
+        pg.locator(".menu.ctx [data-cmd=sw-all-tools]").click()
         pg.locator(".menu.ctx button", has_text=re.compile("Table tools|כלי טבלה")).click()
     return pg.locator(".sw-table-tools")
 
