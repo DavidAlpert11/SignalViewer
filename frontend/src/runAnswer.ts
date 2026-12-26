@@ -9,7 +9,7 @@ import type { Lang, TKey } from "./i18n";
 import { fmtNum, translate } from "./i18n";
 
 /** `short`: the largest finding alone, "" when nothing was found (Settings: one short line) */
-export interface Answer { head: string; lead: string; short: string; next: CheckStep | null; /** the stages it was not judged by: what is not in the recording - in front, not behind a press */ absent?: string; /** what else was not as usual in the same seconds: a fact, under the headline */ meanwhile?: string; /** a stage's small table: a row per aim, per loop, per actuator */ card?: StageCard }
+export interface Answer { head: string; lead: string; short: string; next: CheckStep | "report" | null; /** the stages it was not judged by: what is not in the recording - in front, not behind a press */ absent?: string; /** what else was not as usual in the same seconds: a fact, under the headline */ meanwhile?: string; /** a stage's small table: a row per aim, per loop, per actuator */ card?: StageCard }
 const ORDER: CheckStep[] = ["map", "navigation", "sensors", "guidance", "control", "actuators", "mixer", "sixdof"];
 const iso = (s: string) => marked`\u2068${s}\u2069`;
 
@@ -29,12 +29,23 @@ export function navFirst(ch: ChainResult): boolean {
   return n.times !== null ? n.times > 1.5 : n.max > 5 * Math.max(n.usual, 0.5);
 }
 
-/** The step after this one in his order, of those the recording has a tab for. */
-export const stepAfter = (s: CheckStep, have: CheckStep[]): CheckStep | null => ORDER.slice(ORDER.indexOf(s) + 1).find((x) => have.includes(x)) ?? null;
+/** The steps in the order they are gone through: the map, then where the largest finding is (else the navigation, where it stands out), then every
+ *  other one in his order - none is passed over: from the map to guidance, and the navigation was never offered. */
+export function stepsInOrder(ch: ChainResult | null, have: CheckStep[]): CheckStep[] {
+  const f = ch?.answer?.front, found = f?.lines.length ? (f.stage as CheckStep | undefined) : undefined;
+  const lead = ch && navFirst(ch) && have.includes("navigation") ? "navigation" : found && have.includes(found) ? found : undefined;
+  const all = ORDER.filter((x) => have.includes(x)), top = all[0];
+  return lead && lead !== top ? [top, lead, ...all.filter((x) => x !== top && x !== lead)] : all;
+}
+/** The step after this one, and after the last of them the report: what was seen is written down there. */
+export function stepAfter(s: CheckStep, have: CheckStep[], ch: ChainResult | null = null): CheckStep | "report" | null {
+  const all = stepsInOrder(ch, have), i = all.indexOf(s);
+  return i < 0 ? null : all[i + 1] ?? (ch ? "report" : null);
+}
 
 export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], lang: Lang): Answer | null {
   const t = (k: TKey, p?: Record<string, string | number>) => translate(lang, k, p);
-  const after = (s: CheckStep) => stepAfter(s, have);
+  const after = (s: CheckStep) => stepAfter(s, have, ch);
   if (step === "look") return null;                      // any recording: the server's own line (RunAnswerBar LookLine)
   // a recording with no place has no map: what the run came to stands over its first step
   if (step === "map" || (!have.includes("map") && ch.answer?.front && step === ORDER.find((x) => have.includes(x)))) {
@@ -43,8 +54,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     const head: string[] = [], lead: string[] = [];
     const f = a.front;
     if (f && (f.lines.length || f.none !== undefined)) {     // the same sentences the report opens with, how it ended before them
-      const found = f.stage as CheckStep | undefined;        // the step the first of them is of, else his order
-      const next = step !== "map" ? after(step) : found && found !== "map" && have.includes(found) && !(navFirst(ch) && have.includes("navigation")) ? found : navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
+      const next = after(step);
       const nav = f.lines.length ? "" : [a.said?.head, a.said?.lead].filter(Boolean).join(" ");
       return { head: [f.end, f.lines[0] ?? f.none].filter(Boolean).join(" "), lead: [...f.lines.slice(1), nav, f.note, f.against].filter(Boolean).join(" "),
         short: f.short.replace(/\.$/, ""), next, absent: f.absent || undefined, meanwhile: f.meanwhile || undefined, ...(step === "map" ? {} : { card: f.cards?.[step] }) };
@@ -65,7 +75,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
     if (site.length) { head.unshift(`${site[0].text.split("; ")[0]}.`); if (site[1]) lead.unshift(`${site[1].text.split("; ")[0]}.`); }
     if (!head.length && lead.length) head.push(lead.shift()!);
     if (!head.length) return null;
-    const next = navFirst(ch) && have.includes("navigation") ? "navigation" : (["guidance", "control"] as const).find((x) => have.includes(x)) ?? after("map");
+    const next = after("map");
     // the short line: the site first, the navigation where it stands out, a waypoint, then the first element off its bounds
     const worst = ORDER.flatMap((s) => (s === "map" || s === "look" ? [] : ch.stages[s]?.elements ?? [])).find((e) => e.status === "error");
     const short = f ? f.short : site[0]?.text.split("; ")[0] || a.said?.short || missed || (worst ? `${iso(worst.label)}: ${worst.text.split("; ")[0]}` : "");
@@ -82,7 +92,7 @@ export function answerOf(ch: ChainResult, step: CheckStep, have: CheckStep[], la
       return !ch.stages[step]?.elements.length ? null : { head: ok, lead: card?.foot ?? "", short: ok.replace(/\.$/, ""), next: after(step), card };
     }
     const more = s.rest.length ? t(s.rest.length === 1 ? "raAlsoOne" : "raAlso", { n: s.rest.length, list: s.rest.slice(0, 4).join(", ") + (s.rest.length > 4 ? " …" : "") }) : "";
-    return { head: s.head, short: s.short, lead: [more && `${more}.`, card?.foot].filter(Boolean).join(" "), next: after(step), card };
+    return { head: s.head, short: s.short, lead: [more && `${more}.`, card?.foot].filter(Boolean).join(" "), next: after(step), card, ...(s.beside ? { meanwhile: s.beside } : {}) };
   }
   const els = ch.stages[step]?.elements ?? [];
   if (!els.length) return { head: t("raNotJudged"), lead: "", short: "", next: after(step) };

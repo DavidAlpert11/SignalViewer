@@ -1046,7 +1046,8 @@ table.cmp-sub tr.base td { color: var(--muted); }
 .chip .val.hov { color: var(--muted); }
 .chip .dlt { font-variant-numeric: tabular-nums; font-size: var(--fs-s); color: var(--ink); background: var(--amber-soft); border-radius: var(--r-s); padding: 0 4px; white-space: nowrap; unicode-bidi: plaintext; }   /* R2 */
 /* the time under the pointer: in the plot's corner (in the header it came and went and moved the legend) */
-.hover-t { position: absolute; top: 2px; inset-inline-end: 8px; z-index: 3; pointer-events: none; font-size: var(--fs-s); color: var(--muted);
+.cursor-t { display: none; } .plot-body:hover .cursor-t { display: inline; }
+.hover-t, .cursor-t { position: absolute; top: 2px; inset-inline-end: 8px; z-index: 3; pointer-events: none; font-size: var(--fs-s); color: var(--muted);
   background: color-mix(in srgb, var(--panel) 85%, transparent); border-radius: var(--r-s); padding: 0 4px;
   font-variant-numeric: tabular-nums; direction: ltr; white-space: nowrap; }
 .chip .val { display: inline-block; text-align: end; }

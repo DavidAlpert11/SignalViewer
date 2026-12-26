@@ -330,7 +330,7 @@ export interface RunAnswer extends Compared {
     /** "Nothing stands out." where there is no departure; how the recording ended (in the air, before a waypoint); the stages it has nothing of */
     none?: string; note?: string; meanwhile?: string; absent?: string; list?: Standouts; cards?: Record<string, StageCard>;
     /** each step's own part of the same list; `stage`: the first departure's step */
-    stage?: string; stages?: Record<string, { head: string; short: string; rest: string[] }> };
+    stage?: string; stages?: Record<string, { head: string; short: string; rest: string[]; /** the next one of it, whole: it is on the same plots */ beside?: string }> };
 }
 
 export interface ReportScan {
@@ -630,7 +630,7 @@ const dataTogether = batcher<Series>(async (signals, x0, x1, points, signal) =>
 
 /** The sentences of the server's answers have the marks they are drawn with in them (backend/app/departures.py iso): they come in plain,
  *  the marks kept for the drawing - a hint or a title made of one is saved. By the keys that hold sentences; an id, a name, a path is as it is. */
-const SENTENCES = new Set(["text", "short", "head", "lead", "brief", "looked", "against", "ok", "foot", "cells", "cols", "what", "said", "usual", "more", "hint", "meanwhile", "absent", "near", "note", "came", "title", "size", "line", "lines", "rest", "why"]);
+const SENTENCES = new Set(["beside", "text", "short", "head", "lead", "brief", "looked", "against", "ok", "foot", "cells", "cols", "what", "said", "usual", "more", "hint", "meanwhile", "absent", "near", "note", "came", "title", "size", "line", "lines", "rest", "why"]);
 const sentences = <T>(x: T): T => plainWords(x, SENTENCES);
 
 export const api = {

@@ -2,7 +2,8 @@
    width cheaply. A real canvas stroke 2 px wide over a dense zig-zag costs 25-90x a 1 px one without a GPU (W4), so each
    pixel column's min-max is FILLED as one rect `w` device px wide, extended by w/2 at both ends, all in one Path2D
    (tools/measure_dense_lines.py). No point is left out: every column's min-max (and the step from the previous column)
-   is covered. A styled line (dot / dash-dot / long dash) keeps its pattern along x - and a column in a gap that sticks out
+   is covered. A styled line (dot / dash-dot / long dash) keeps its pattern along x, along y where it climbs or falls steeply
+   (a gap of 4 px along x hid 40 px of a step: it read as lost samples) - and a column in a gap that sticks out
    of the drawn columns beside the gap (a spike) is drawn all the same. Pure: no uPlot, no DOM. */
 
 export interface DenseLook {
@@ -79,9 +80,28 @@ export function denseShapes(xs: ArrayLike<number>, ys: ArrayLike<number | null |
   const len = pat ? pat.reduce((a, b) => a + b, 0) : 0;
   const origin = look.origin ?? 0;
   const n = cx.length;
+  // steep: a column that goes on from the one before it to the one after it, hardly beside either - not a zig-zag of a dense line
+  const mid = (k: number) => (lo[k] + hi[k]) / 2, over = (k: number, j: number) => Math.min(hi[k], hi[j]) - Math.max(lo[k], lo[j]);
+  const steep = (k: number) => {
+    const h = hi[k] - lo[k];
+    if (h <= Math.max(2, look.w) || n < 2) return false;
+    const a = k > 0 ? mid(k) - mid(k - 1) : mid(k + 1) - mid(k), b = k + 1 < n ? mid(k + 1) - mid(k) : a;
+    return a * b > 0 && (k === 0 || over(k, k - 1) <= 0.35 * h) && (k + 1 >= n || over(k, k + 1) <= 0.35 * h);
+  };
   const dash: ([number, number] | null)[] = pat ? cx.map((c) => dashAt(c, pat, len, origin)) : [];
   for (let k = 0; k < n; k++) {
     let x0 = cx[k] - hw, x1 = cx[k] + hw;
+    if (pat && steep(k)) {
+      for (let p = Math.floor(lo[k] / len) * len; p < hi[k]; p += len) {
+        let q = p;
+        for (let j = 0; j < pat.length; j++) {
+          const y0 = Math.max(q, lo[k]), y1 = Math.min(q + pat[j], hi[k]);
+          if (j % 2 === 0 && y1 > y0) rects.push(x0, y0, x1 - x0, y1 - y0);
+          q += pat[j];
+        }
+      }
+      continue;
+    }
     if (pat) {
       const d = dash[k];
       if (d) { x0 = Math.max(x0, d[0] - 0.5); x1 = Math.min(x1, d[1] - 0.5); }
