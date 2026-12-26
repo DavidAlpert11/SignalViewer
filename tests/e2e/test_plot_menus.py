@@ -96,7 +96,7 @@ def test_two_cursors_in_a_narrow_plot_keep_the_names_and_the_selection_bar_fits(
     set_layout(pg, 3, 1)
     pg.keyboard.press("1"); sig(pg, "Speed", 0).click(); sig(pg, "Speed", 1).click()
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 2")
-    chips = pg.locator(".plot").first.locator(".chip")
+    chips = pg.locator(".plot").first.locator(".chip, .legend-rows [role=listitem]")      # above the plot, or beside a low one
     chips.nth(0).click(modifiers=["Control"]); chips.nth(1).click(modifiers=["Control"])
     pg.wait_for_selector(".stage-sel-clear")
     box = pg.locator(".plot").first.locator(".u-over").bounding_box()
@@ -104,7 +104,7 @@ def test_two_cursors_in_a_narrow_plot_keep_the_names_and_the_selection_bar_fits(
     if not pg.evaluate("window.__sv.state().cursor.dual"):
         pg.keyboard.press("d")                                                     # D: two cursors
     pg.wait_for_function("window.__sv.state().cursor.dual")
-    pg.wait_for_selector(".plot .chip .dlt")
+    pg.wait_for_selector(".plot .dlt")
     names = chips.locator(".nm").evaluate_all("els => els.map((e) => e.getBoundingClientRect().width)")
     assert min(names) >= 24, names
     edge = pg.evaluate("""() => { const x = document.querySelector('.stage-sel-clear').getBoundingClientRect(),
