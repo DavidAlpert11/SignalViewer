@@ -80,6 +80,8 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 - **A study with design choices of different inputs** (PID: a gain, LQR: a q) runs what you tick, completes what is missing and says how many are left, by the same rule everywhere; the page for the boss and the report know the neighbours that ran.
 - **Going on after a stop sends what the button says:** runs that never started, not again those that had failed.
 - **The parameters file is proper JSON** for any value and any column name, words, quotes and Hebrew included.
+- **"N of M runs" means one thing everywhere:** a run is one combination in one scenario, and sent again it is the same run - in Results, Run, Columns, the page for the boss, the report and the command line. A combination whose program failed or wrote nothing was tried; *not run yet* is only what never ran.
+- **Five first failures alike pause the round** also when their messages differ in their numbers, and the notice says so.
 - **A notice of a round that ended says how many of its runs came back,** and nothing when none did.
 - **A combination of a design choice can be chosen, and asked about at another wind,** with an input that choice has not.
 - **A column may have any name** - `miss distance [m]`, `miss #2`, a name in Hebrew: a limit, the goal, *What if…?*, *Decide* and the report read it as it is, also after a rename in Columns. Written by hand in a formula it is `col("miss distance [m]")`.

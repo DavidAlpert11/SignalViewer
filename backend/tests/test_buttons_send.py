@@ -86,7 +86,11 @@ def test_run_the_n_that_are_missing_sends_n(tmp_path, accepted):
     if accepted:
         _edit(path, gone_on_without=[1])
     w = _missing(path)
-    assert w["rounds"] == ([2] if accepted else [1, 2]) and w["again"] == 2, w                       # the same two runs, failed in both rounds
+    assert w["rounds"] == [2] and w["again"] == w["sent"] - w["back"] == 2, w                       # the same two runs, failed in both rounds: round 2 says it
+    if not accepted:                                                                                # ... and gone on without them, round 1 does not ask again
+        _edit(path, gone_on_without=[2])
+        assert _missing(path) is None
+        _edit(path, gone_on_without=[])
     (tmp_path / "mended").write_text("")
     was = len((tmp_path / "starts.log").read_text().splitlines())
     n = web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": w["rounds"]}).json()["again"]
