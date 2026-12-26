@@ -1,4 +1,4 @@
-import type { RunInfo } from "./api";
+import type { ChainResult, RunInfo } from "./api";
 import { fmtDistance as fmtDistanceUnits } from "./mapDefaults";
 import type { MapObject } from "./store";
 import { unheld } from "./i18n/held";
@@ -329,3 +329,10 @@ export const AIM_MARK: Record<NonNullable<MapObject["aim"]>, string> = { target:
 
 /** The predicted fall of a run that ended at its target: kept hidden, and off the row of objects until it is asked for (Tools). */
 export const isFoldedFall = (o: MapObject) => !!o.hidden && o.id.includes("-fall-");
+/** The falls that can be asked for: of each object whose recording ends in the air (the check's `end`), unless it is on the map already. */
+export function fallOffers(objects: MapObject[], chainOf: Record<string, { res: ChainResult }>): { o: MapObject; from: number | null; bc: number }[] {
+  return Object.values(chainOf).flatMap(({ res }) => Object.values(res.stages).flatMap((s) => s?.elements ?? []).filter((e) => e.kind === "end")).flatMap((e) => {
+    const o = objects.find((x) => x.lat === e.ids[0] && !x.id.includes("-fall-")), n = (e.numbers ?? {}) as { from?: number; bc?: number };
+    return o && o.alt && !objects.some((x) => x.id.startsWith(`${o.id}-fall-`)) ? [{ o, from: n.from ?? null, bc: n.bc ?? 0 }] : [];
+  });
+}

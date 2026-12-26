@@ -86,7 +86,7 @@ def test_modes_are_dots_on_the_track_their_names_on_hover(pg):
 
 def test_from_far_the_whole_body_has_the_objects_colour_near_only_its_accents(pg):
     run_on_the_map(pg)
-    pg.wait_for_function(f"window.__sv.state().ws.tabs[0].plots[0].objects.some((o) => o.id.includes('-fall-'))", timeout=60000)     # (the last object to come: the models are made again)
+    pg.wait_for_function("document.querySelectorAll('.job').length === 0 && window.__sv.state().busy === 0", timeout=60000)
     pg.wait_for_timeout(1500)
     me = S(pg, f"{PLOT}.objects[0].id")
     pg.wait_for_function(f"({TINT})('{me}') === 1", timeout=20000)

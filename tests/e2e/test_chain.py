@@ -79,12 +79,21 @@ def _answer(pg, value):
 
 
 def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
-    """N16b / N16c: the example ends in the air - End to end adds its fall to the ground on the map; the map's ⋯ ▸
+    """N16b / N16c: the example ends in the air - End to end does not draw its fall by itself, Tools does when asked; the map's ⋯ ▸
     *Where it would land if it fell now* asks which tracks and gives a moving impact point; an event marked ☆ is a
     finding the ready report lists; the report's panels are sized by dragging the lines between them"""
     open_example(pg, "gncEndToEnd")
     found_chip(pg, "gnc").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground')))", timeout=150000)
+    pg.wait_for_function("Object.keys(window.__sv.state().chainOf).length && document.querySelector('.run-answer') && window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=150000)
+    pg.wait_for_timeout(1500)
+    shown = "s.ws.tabs.flatMap(t => t.plots).flatMap(p => p.objects || []).map(o => o.name)"
+    assert not any("ground" in n for n in S(pg, shown))                    # a prediction nobody recorded: neither drawn nor listed
+    assert not S(pg, "s.runs.some(r => r.format === 'derived' && r.signals.some(x => x.name.includes('fall.')))")
+    pg.locator(".map-more-btn").first.click()
+    pg.locator(".map-more-pop .map-fall").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground' && !o.hidden)))", timeout=60000)
+    pg.locator(".map-more-pop .map-fall").wait_for(state="detached")
+    pg.keyboard.press("Escape")
     fall = S(pg, "s.runs.find(r => r.format === 'derived').signals.filter(x => x.name.includes('fall.')).map(x => x.name)")
     assert any(n.endswith(".alt") for n in fall), fall
     # from the cursor, and the shadow

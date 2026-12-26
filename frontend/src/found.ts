@@ -275,22 +275,7 @@ async function endToEnd(run: RunInfo) {
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
   if (ch?.site?.places.length) actions.addPlaces(ch.site.places, "session", true);
   if (ch?.site?.error) useApp.getState().toast({ kind: "error", text: translate(L, "gncSiteError", { e: ch.site.error }) });
-  // N16b: a recording that ends in the air - the fall to the ground beside its track on the map
-  // - only where something stands out: a flight in which nothing did ended there because its recording did (Tools draws the fall when asked)
-  const end = ch && (ch.answer?.front?.list?.n ?? 1) > 0 ? Object.values(ch.stages).flatMap((s) => s?.elements ?? []).find((e) => e.kind === "end") : undefined;
-  if (end) {
-    const plot = mapPlots().find((p) => p.objects?.some((o) => o.lat === end.ids[0]));
-    const o = plot?.objects?.find((x) => x.lat === end.ids[0]);
-    if (plot && o) {
-      const n = end.numbers as { from?: number; bc?: number } | undefined;
-      try { await (await import("./fallToGround")).fallOf(plot.id, o, n?.from ?? null, n?.bc ?? 0); } catch { /* the check says it in the report */ }
-      // WA-7: a run that ends at its target was meant to end there - its fall is on the map, hidden (its eye shows it)
-      if (ch?.answer?.end) useApp.getState().commit((ws) => {
-        for (const p of ws.tabs.flatMap((x) => x.plots)) if (p.id === plot.id) for (const x of p.objects ?? []) if (x.id.startsWith(`${o.id}-fall-`)) x.hidden = true;
-        return ws;
-      });
-    }
-  }
+  // N16b: a recording that ends in the air: its fall to the ground is a prediction nobody recorded - offered, not drawn (Tools, Ctrl+K: fallOffers)
   // IN6: the mission's coverage and clearance as signals - last, so the maps above stay in the chain's own tabs
   if ((ch?.site?.file || ch?.site?.placed?.length) && ch.stages.mission) await missionSignals(run, ch.site, ch.stages.mission.elements);
   void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {

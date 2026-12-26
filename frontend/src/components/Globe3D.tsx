@@ -25,10 +25,11 @@ import { fmtNum, useT } from "../i18n";
 import { indexSpan } from "./chartUtil";
 import { keyOf, registerFit } from "../keys";
 import { pairOf, relation, type At } from "../relation";
+import { drawFall } from "../drawFall";
 import RelationPanel, { PairIcon } from "./RelationPanel";
 import MapScale from "./MapScale";
 import MapBar from "./MapBar";
-import { altAt, angleUnitOf, bearing, colorRuns, derivedAttitude, fmtDistance, groundDistance, objectAt, trackColors, trackKey, trackRequest, trackTime, visualOrder, type TrackColors, shownObjects, mapCamera, positionOpen, recordingOf, hasOwnAttitude, isFoldedFall, AIM_MARK } from "../mapObjects";
+import { altAt, angleUnitOf, bearing, colorRuns, derivedAttitude, fmtDistance, groundDistance, objectAt, trackColors, trackKey, trackRequest, trackTime, visualOrder, type TrackColors, shownObjects, mapCamera, positionOpen, recordingOf, hasOwnAttitude, fallOffers, isFoldedFall, AIM_MARK } from "../mapObjects";
 import { labelsOf, stateColor } from "../values";
 import TrackKeys from "./TrackKeys";
 import { DockCard } from "./MapDock";
@@ -140,6 +141,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const objKey = objects.map((o) => trackKey(o, allObjs)).join("|");
   const tw = useApp((s) => s.mapPrefs.trackWidth);          // P8: the track's width
   const mapNames = useApp((s) => s.mapPrefs.names);
+  const chainOf = useApp((s) => s.chainOf), falls = useMemo(() => fallOffers(allObjs, chainOf), [allObjs, chainOf]);
   useApp((s) => s.mapPrefs.coords);                         // the readout re-renders with it
   useApp((s) => s.mapPrefs.units);
   // P7: the places drawn on this Map (the session's and My places, shown ones)
@@ -1865,6 +1867,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           <button className={`g3-toggle map-owntime${detached ? " on" : ""}`} aria-pressed={detached} title={t(detached ? "g3TimeSharedHint" : "g3TimeOwnHint")} onClick={() => (detached ? attach() : detach())}>{t("g3TimeOwn")}</button>
           {/* the fall a check worked out waits here, off the map's row of objects, until it is asked for */}
           {(plot.objects ?? []).filter(isFoldedFall).map((o) => <button key={o.id} className="g3-toggle map-fall" aria-pressed={false} title={t("fallTip")} onClick={() => actions.toggleObjectHidden(plot.id, o.id, false)}>{t("mapFall", { name: o.name })}</button>)}
+          {falls.map((x) => <button key={x.o.id} className="g3-toggle map-fall" aria-pressed={false} title={t("fallTip")} onClick={() => { void drawFall(plot.id, x); }}>{t("mapFall", { name: t("fallName", { name: x.o.name }) })}</button>)}
           </>} />
       )}
       {cz && objects.length > 0 && !measuring && !detached && !clean && (

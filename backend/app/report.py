@@ -783,7 +783,6 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     viewer.js, the theme button, the replay bar when there is one. `hint` False: the page places the zoom hint
     itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
-    from app.reportdoc import names_ltr
     title = html.escape(names_ltr(req.get("title") or "Signal Viewer report"))
     data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
@@ -1054,14 +1053,83 @@ def _native_bidi() -> bool:
 _HEB = re.compile(r"[\u0590-\u05FF]")
 _SIGNED = re.compile(r"(?<![\w.)\]])([-+\u2212])(?=\d|\.\d)")
 _ISOLATES = {0x2066: None, 0x2067: None, 0x2068: None, 0x2069: None}
+_ISOLATES_BUT_LTR = {0x2067: None}
+
+
+_HEB_FILE = re.compile(r"(?:^|(?<=[\s,;:()\"\u2067-\u2069<>]))[^\s,;:()\"\u2066-\u2069<>]*[\u0590-\u05FF][^\s,;:()\"\u2066-\u2069<>]*\.[A-Za-z][A-Za-z0-9]{1,7}\b")
+
+
+def names_ltr(text: str) -> str:
+    """A file's Hebrew name with its ending where it belongs: "ניסוי_3.csv" read "csv.3_ניסוי" in a line of either direction."""
+    return _HEB_FILE.sub(lambda m: "\u2066%s\u2069" % m[0], text)
+
+
+def plt_fonts() -> List[str]:
+    """The fonts a picture's text is drawn with (they have Hebrew letters; a fixed-width one may not)."""
+    import matplotlib
+    return [str(x) for x in matplotlib.rcParams["font.family"]]
+
+
+_HELD_LTR = re.compile(r"\u2066([^\u2066-\u2069]*)\u2069|\u2068([A-Za-z][^\u2066-\u2069]*)\u2069")
+_NUM = r"\d(?:[-+.,:/]?\d)*"
+_H = "\u0590-\u05FF"
+_LATIN = rf"(?:{_NUM})?[A-Za-z](?:[^{_H}\ue000-\uf8ff]*[A-Za-z0-9])?"          # (\ue000 ...: a held piece's place)
+_IN_RTL = re.compile(rf"[{_H}]+|{_LATIN}|{_NUM}[%°]?|.", re.S)
+_IN_LTR = re.compile(rf"[{_H}](?:[^A-Za-z{_H}]*[{_H}0-9])*|{_NUM}[%°]?|.", re.S)
+_SIGNED_NUM = re.compile(rf"(?<![\w.)\]])([-+\u2212])({_NUM}(?:[eE][-+]?\d+)?[%°]?)")
+_MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
+
+
+def _said_rtl(text: str) -> str:
+    """A right-to-left line that shows as its isolates and signs ask, with no mark in it: matplotlib's PDF has no glyph for the marks
+    and draws the letters around one over each other. The pieces are put in the order they are seen, from left to right, and then
+    given in the order from which the line's own direction makes that ("ניסוי_3.csv" as "csv.ניסוי_3", "-9.82" as "9.82-")."""
+    held: List[List[str]] = []
+
+    def hold(pieces: List[str]) -> str:
+        held.append(pieces)
+        return chr(0xE000 + len(held) - 1)
+
+    def seen_ltr(t: str) -> List[str]:                   # the pieces from left to right; a Hebrew one is written as it is read
+        return [q for p in _IN_LTR.findall(t) for q in (seen_rtl(p) if _HEB.match(p) else [p])]
+
+    def seen_rtl(t: str) -> List[str]:
+        out: List[str] = []
+        for p in reversed(_IN_RTL.findall(t)):
+            k = ord(p[0]) - 0xE000
+            out += held[k] if 0 <= k < len(held) else list(p) if re.search(r"[A-Za-z]", p) else [p.translate(_MIRROR) if len(p) == 1 else p]
+        return out
+
+    text = _HELD_LTR.sub(lambda m: hold(seen_ltr(m[1] if m[1] is not None else m[2])), text.translate(_ISOLATES_BUT_LTR))
+    text = _SIGNED_NUM.sub(lambda m: m[0] if re.search(rf"[A-Za-z][^{_H}\ue000-\uf8ff]*$", m.string[:m.start()]) else hold([m[1], m[2]]), text.translate(_ISOLATES))
+    seen = seen_rtl(text)
+    # what the line's direction will keep from left to right by itself: from a Latin letter to the last letter or digit before Hebrew
+    out, k = [], 0
+    while k < len(seen):
+        e = k
+        if re.match(r"[A-Za-z]", seen[k]) or re.match(r"\d", seen[k]) and k + 1 < len(seen) and re.match(r"[A-Za-z]", seen[k + 1]):
+            j = k
+            while j < len(seen) and not _HEB.search(seen[j]):
+                e = j if re.search(r"[A-Za-z0-9]", seen[j]) else e
+                j += 1
+            out.append("".join(seen[k:e + 1]))
+        else:
+            out.append(seen[k].translate(_MIRROR) if len(seen[k]) == 1 else seen[k])
+        k = e + 1
+    return "".join(reversed(out))
 
 
 def _bidi(text: str, rtl: bool = False) -> str:
     """`rtl`: the line belongs to a right-to-left paragraph even when it opens with a name in Latin letters. Unicode
     isolates (the report's names and numbers in a Hebrew sentence, IV9) are for the page and Word: a picture's text
-    lays out without them (python-bidi refuses them; libraqm overprints)."""
+    lays out without them (_said_rtl)."""
     if not text:
         return ""
+    first = re.search(r"[A-Za-z\u0590-\u05FF]", text)
+    if (rtl or first and _HEB.match(first[0])) and _HEB.search(text):
+        text = _said_rtl(names_ltr(text))
+        if _native_bidi():
+            return "\u200f" + text if rtl else text
     text = text.translate(_ISOLATES)
     if rtl or _HEB.search(text):
         # a signed number in a Hebrew line ("-9.82 ב-35.4 ש'"): a left-to-right mark before its sign keeps the sign on

@@ -24,6 +24,13 @@ const LLA = (c: Candidate) => c.pos === "lla" && c.picks.lat && c.picks.lon && c
 
 /** N7: what a file's names give to check its navigation: the navigation solution (a navigation-class object with a
  *  velocity first), its attitude (its own, else the file's), the IMU's accelerometers and gyros (suggestIns) */
+/** Every solution of a recording against itself; one that borrowed another's attitude is not judged by it. */
+export function navInputsAll(run: RunInfo): { name: string; checks: NavCheck[] }[] {
+  const first = navInputs(run);
+  if (!first) return [];
+  const own = detectObjects(run).candidates.filter((c) => c.cls === "navigation" && LLA(c) && c.picks.vn && c.picks.ve && c.name !== first.name);
+  return [first, ...own.map((c) => ({ c, n: navInputs(run, c.name) })).flatMap(({ c, n }) => (n ? [{ ...n, checks: n.checks.filter((k) => k.check === "posvel" || c.attitude !== "none") }] : []))];
+}
 export function navInputs(run: RunInfo, of?: string | null): { name: string; checks: NavCheck[] } | null {
   const cands = detectObjects(run).candidates.filter((c) => LLA(c) && c.picks.vn && c.picks.ve);
   const c = cands.find((x) => of && x.name === of) ?? cands.find((x) => x.cls === "navigation") ?? cands[0];      // `of`: the solution an answer speaks of
@@ -62,13 +69,13 @@ export async function autoEventsOf(rid: string): Promise<Omit<Ev, "run">[]> {
   const { truthNavPairs } = await import("./found");
   const truthnav = truthNavPairs(cands).filter((p) => LLA(p.truth) && LLA(p.nav)).map((p) => ({ name: `${p.nav.name} − ${p.truth.name}`,
     truth: ["lat", "lon", "alt"].map((r) => p.truth.picks[r as "lat"]!.id), nav: ["lat", "lon", "alt"].map((r) => p.nav.picks[r as "lat"]!.id) }));
-  const nav = navInputs(run);
+  const navs = navInputsAll(run);
   const req = {
     pairs: pairs.map((p) => [p.setpoint, p.measured]),
     ...(logModes.length ? { modes: { t: logModes.map((e) => e.t), labels: logModes.map((e) => e.text) } } : modeSig ? { modeId: modeSig.id } : {}),
     stateIds: statesSigs.map((s) => s.id),
     states: o.states && !run.log ? statesSigs.slice(0, 50).map((s) => s.id) : [],
-    commands: pairs.map((p) => p.setpoint), truthnav, navcheck: nav?.checks.map((c) => ({ ...c, name: nav.name })) ?? [],
+    commands: pairs.map((p) => p.setpoint), truthnav, navcheck: navs.flatMap((n) => n.checks.map((c) => ({ ...c, name: n.name }))),
     opts: o,
   };
   const key = `${run.samples}:${run.timeOffset}:${st.lang}:${JSON.stringify(req)}`;

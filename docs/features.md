@@ -146,7 +146,7 @@ Every feature, area by area. Each one is covered by an automated test that drive
 - **Where it would land if it fell now (N16b):** the shadow of a track - at every moment, where a ballistic fall that
   began then would reach the ground: an impact point on the map that moves with the time, for the objects you choose
   (the map's ⋯); at the end of a recording cut in the air (a crash, a power loss) it is where it came down, and
-  *End to end* draws that whole fall ([Maps](maps-and-3d.md#to-the-ground)).
+  *Tools* on the map draws that whole fall when asked ([Maps](maps-and-3d.md#to-the-ground)).
 - **Mark the events as findings (N16c):** ☆ on an event in Checks ▸ Events (or *Mark the warnings*) makes it a finding over
   its time; the report's `[[findings]]` lists them, and the ready report *End to end* has a section for them.
 - **The report's panels sized by dragging** the lines between the library, the text and the preview (kept on this computer).

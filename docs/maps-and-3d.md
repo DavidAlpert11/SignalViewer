@@ -455,8 +455,8 @@ no altitude or a prediction itself is listed greyed with the reason beside it. E
 own, all in one step (one Undo takes them off; the message's *Undo* also removes the signals made).
 Nothing but the map changes. This one command replaces the menu's earlier separate *Continue to the ground* line: the impact point is all it adds, with no plot of the time to the ground.
 
-*End to end* draws the whole fall by itself when something stands out in a recording that ends in the air (its last altitude
-more than 10 m above the start, still moving) - a sound flight whose recording was simply stopped gets none: the drag from the model's parameters file beside the recording, the fall as a red track on
+A recording that ends in the air (its last altitude more than 10 m above the start, still moving) has its whole fall under the map's
+*Tools* (*Predicted: …*) and in Ctrl+K (*The predicted fall on the map*) - it is not drawn by itself: the drag from the model's parameters file beside the recording, the fall as a red track on
 the map, and in the report the 6-DOF's section says where and when it lands. Both are predictions under these
 assumptions - a vehicle still flying, gliding or under thrust lands elsewhere ([limitations](limitations.md)).
 
