@@ -6,6 +6,8 @@ Sweeps is made anew around what you do: run your program, read one answer, decid
 
 ### Added
 
+- **A map at rest is not drawn again and again:** it was, without end, and took the computer's time (all of it where there is no graphics card) and a laptop's battery. *Compare objects* and other comparisons of many signals are made at once: two seconds where it took up to a minute.
+- A folder of recordings says how it was read in recordings (*10 recordings = 2 kinds × 5 of each*), not in combinations.
 - **Hebrew, once more where it was still read wrong:** the report's draft and its file (HTML, Word) hold a file's name, a number with its unit and *from – to* in their own order (*טיסה_7.csv, 230 ש'* was read 230.7), its headings all stand on the right, and the cursor's list no longer puts the file's letter over the signal's name. *Objects of all files* says so only when they are of all. Text copied off a Hebrew page and pasted into a note or a report brings no hidden characters with it.
 - **What came when, in one sentence:** where findings are linked in time the headline is followed by them in order - *"at 12.4 s Fins.fin2 against its command, Guidance.acc_z against its command; at 12.8 s the command of Guidance.acc_z at its limit, -200; at 13.7 s Target missed, 81.8 m too high"* -, and a missed target says how much of it was too high or too low.
 - **A response that went the other way than its command is found and said so:** *"Fins.fin2 ran to 4.01 deg against its command at 12.4 s, and stayed there to the end"*, *"Guidance.acc_z went the other way than its command at 12.4 s, from 27.5 to 163 m/s^2, while its command went to -200"*.

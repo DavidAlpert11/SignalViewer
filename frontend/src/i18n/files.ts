@@ -130,7 +130,6 @@ export const en = {
   qInfiniteShort: "infinite → missing",
   // 26.U6: trust badges
   objGuessHead: "≈ The recording does not say this; the app worked it out:",
-  trustHead: "How this was computed:",
   // conversions a person can trust: what was assumed, asked once and said (2026-12-25)
   qAngleShort: "unwrapped",
   qAngle: "The angle goes through its wrap (359 → 1): it was made continuous first, so there is no jump of a turn in the result.",

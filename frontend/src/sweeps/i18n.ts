@@ -630,6 +630,8 @@ export const swEn = {
   swNoResult: "no result (the run gave no output)",
   swOfColumn: "Of the column",
   swNoGoalYet: "No limit is set: all {n} combinations are shown.",
+  rcReadRuns: "{n} recordings", rcReadSets: "{n} recordings, {sets} kinds", rcReadShape: "{n} recordings = {sets} kinds × {k} values of {column}", rcReadCases: "{n} recordings = {sets} kinds × {k} cases",
+  rcReadPart: "{n} recordings, {sets} kinds, not every one at each {column}", rcReadTimes: "{n} recordings = {sets} kinds × {k} values of {column} × {rep} of each", rcReadRepeats: "{n} recordings = {sets} kinds × {rep} of each",
   rcNoGoalYet: "No limit is set: all {n} recordings are shown.",
   swStNeedParam: "needs a parameter",
   swStNoGoal: "No limits yet · {of} combinations",
@@ -1123,6 +1125,7 @@ export const swEn = {
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets
  *  (i18n Words, given by the Sweeps area while such a table is shown). */
 export const RECORDING_WORDS = {
+  cc_r_runs: "rcReadRuns", cc_r_sets: "rcReadSets", cc_r_shape: "rcReadShape", cc_r_cases: "rcReadCases", cc_r_part: "rcReadPart", cc_r_times: "rcReadTimes", cc_r_repeats: "rcReadRepeats",
   swOfSetsHold: "rcOfSetsHold", swNoGoalYet: "rcNoGoalYet", swPerSetHint: "rcPerSetHint", swPerSetHintFlat: "rcPerSetHint", swGoalTableHintFlat: "rcLimitIsFilter", swRepNothing: "rcRepNothing", swCombosEach: "rcCombosEach",
   swOptimizeNone: "rcOptimizeNone", swCompareSetsHint: "rcCompareSetsHint",
   swSetsInTable: "rcSetsInTable", swSets: "rcSets", sfLineRun: "rcLineRun", sfPointRun: "rcPointRun", sfShowSets: "rcShowSets", sfNoGoalYet: "rcNoGoal", cc_h_no_goal: "rcNoGoal", cc_h_none: "rcNoneMeets", cc_h_meet: "rcMeet", sfNoneHolds: "rcNoneHolds", sfNoOptimize: "rcNoOptimize", swLimitMetHint: "rcLimitMetHint", swRepHolding: "rcRepHolding",

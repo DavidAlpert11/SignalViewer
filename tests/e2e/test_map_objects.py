@@ -340,3 +340,21 @@ def test_a_model_placed_as_a_structure_to_keep_away_from_is_judged(pg):
     assert (p["site"], p["clearance"]) == (True, 10)
     pg.evaluate("window.__sv.state().undo()")                    # (the focus is in the places' own search box)
     line.filter(has_text="Nothing to compare the navigation with").wait_for(timeout=30000)
+
+
+def test_a_map_at_rest_is_not_drawn(pg):
+    """Reading the camera's heading turned it by a last digit, so the map was drawn again for ever (steadyCamera.ts): a computer
+    with no graphics card had no time left for anything else."""
+    shutil.copy(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "three_objects.csv"), pg.env["data"])
+    open_files(pg, "three_objects.csv")
+    pg.locator(".obj-suggest-add").click()
+    pg.wait_for_function("window.__svGlobe?.widget.scene.globe.tilesLoaded && document.querySelector('.rel-panel')", timeout=120000)
+    n = "window.__svGlobe.widget.scene.frameState.frameNumber"
+    still = False
+    for _ in range(20):                                  # (the last tiles and names come in: it settles)
+        a = pg.evaluate(n)
+        pg.wait_for_timeout(3000)
+        still = pg.evaluate(n) == a
+        if still:
+            break
+    assert still, "still drawn a minute after the last tile"

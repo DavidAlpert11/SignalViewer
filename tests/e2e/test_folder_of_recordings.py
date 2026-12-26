@@ -78,7 +78,7 @@ def test_a_folder_of_recordings_reads_as_recordings(pg, lang):
     assert pg.locator(".sw-nav [data-nav='setup']").count() == 0            # no Send runs
     status = pg.locator(".app > .status, footer.status").last.inner_text()
     assert ("10 recordings" if lang == "en" else "10 הקלטות") in status
-    words = re.compile(r"\bsets?\b(?! the goal)|send runs|next runs|combinations? hold" if lang == "en" else r"סטים|צירופים|לשלוח ריצות|הריצות הבאות")
+    words = re.compile(r"\bsets?\b(?! the goal)|send runs|next runs|combinations?" if lang == "en" else r"סטים|צירופים|לשלוח ריצות|הריצות הבאות")
 
     def no_words():
         txt = pg.locator(".app").inner_text()

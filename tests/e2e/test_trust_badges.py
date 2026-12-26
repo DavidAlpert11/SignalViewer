@@ -35,7 +35,7 @@ def test_interpolated_result_is_marked(pg):
     pg.click("[aria-label='Create signals']")
     mark = pg.locator(".dsig .dsig-quality")
     mark.wait_for()
-    assert mark.inner_text() == "interpolated" and "How this was computed" in mark.get_attribute("title")
+    assert mark.inner_text() == "interpolated" and "the app worked it out" in mark.get_attribute("title")
 
 
 def test_the_network_is_said_in_the_status_bar(pg):

@@ -1,3 +1,5 @@
+import { whileMaking } from "../madeTogether";
+import { steady } from "../steadyCamera";
 import { joinNames, placeLabels, type PlacedLabel } from "../declutter";
 import { useVectors } from "../mapVectors";
 import { pathThin, trackPoints } from "../thin";
@@ -259,6 +261,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           msaaSamples: light ? 1 : 4,
           showRenderLoopErrors: false,                     // not Cesium's dead dialog: the light mode, then the still picture
         });
+        steady(w.camera);                                    // (steadyCamera.ts: a map at rest is not drawn again and again)
         w.scene.renderError.addEventListener((_s: unknown, err: unknown) => {
           const msg = String((err as Error)?.message ?? err);
           reportError(`3D view: render failed in the ${light ? "light" : "full"} mode: ${msg}`, (err as Error)?.stack, "Globe3D");
@@ -430,6 +433,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       if (framed.current) { const up = w.camera.positionCartographic.height; setHigh((was) => up > (was ? 1e5 : 1.5e5)); }
       if (y !== last) { last = y; host.style.setProperty("--horizon", `${y}px`); }
     });
+  }, [cz]);
+  // the map waits while many signals are made (madeTogether.ts): drawn by software it took the page's time from them
+  useEffect(() => {
+    const w = widgetRef.current;
+    if (!cz || !w) return;
+    return whileMaking((on) => { if (!w.isDestroyed()) w.useDefaultRenderLoop = !on; });
   }, [cz]);
   useEffect(() => {
     const w = widgetRef.current;

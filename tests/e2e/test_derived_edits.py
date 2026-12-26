@@ -105,7 +105,8 @@ def test_steps_on_euler_angles_made_from_a_quaternion(pg):
     neg = [m for m in _made(pg) if m["op"] == "negate"][0]
     assert neg["sources"] == [roll] and abs(_at(pg, neg["id"]) + edited) < 1e-6
 
-    # two recordings in the plot: the made lines take their recording's colour
+    # two recordings in the plot, different signals: each keeps its own colour (NC2-G) ...
+    own = {x["sig"]: x["color"] for x in _plot0(pg)}
     b = [_id(pg, "anc_b.csv", n) for n in ("ATT.Roll", "ATT.Pitch")]
     pg.evaluate("ids => window.__sv.setState({ panel: 'data', listSel: ids, listSelUsed: false })", b)
     pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first.click(button="right")
@@ -113,6 +114,12 @@ def test_steps_on_euler_angles_made_from_a_quaternion(pg):
     pg.wait_for_function("ids => ids.every(id => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.some(x => x.sig === id))", arg=b)
     colour = {r["id"]: r["color"] for r in S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => ({ id: r.id, color: r.color }))")}
     ra, rb = q[0].split("/")[0], b[0].split("/")[0]
+    lines = {x["sig"]: x["color"].upper() for x in _plot0(pg)}
+    assert all(lines[k] == v.upper() for k, v in own.items()) and len(set(lines.values())) == 10, (lines, own)      # (the palette has ten)
+    # ... and coloured by recording when asked for: the made lines take the recording's they are made of
+    pg.locator(".plot .plot-more").first.click()
+    menu_item(pg, "Colour by recording")
+    pg.wait_for_function("([id, c]) => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.find(x => x.sig === id).color.toUpperCase() === c", arg=[roll, colour[ra].upper()])
     lines = {x["sig"]: x["color"] for x in _plot0(pg)}
     assert lines[roll].upper() == colour[ra].upper() and lines[pitch].upper() == colour[ra].upper(), (lines, colour)
     assert lines[b[0]].upper() == colour[rb].upper(), (lines, colour)

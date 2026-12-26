@@ -130,7 +130,6 @@ export const he: typeof en = {
   qInfinite: "{n} ערכים אינסופיים (למשל 1/0) הפכו לחסרים",
   qInfiniteShort: "אינסוף ← חסר",
   objGuessHead: "≈ ההקלטה לא אומרת את זה; האפליקציה הסיקה:",
-  trustHead: "איך זה חושב:",
   // conversions a person can trust: what was assumed, asked once and said (2026-12-25)
   qAngleShort: "רציפה",
   qAngle: "הזווית עוברת את הקיפול שלה (359 ← 1): היא נעשתה רציפה לפני החישוב, ולכן אין בתוצאה קפיצה של סיבוב.",
