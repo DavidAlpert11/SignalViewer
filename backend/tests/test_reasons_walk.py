@@ -8,7 +8,7 @@ import re
 
 import pytest
 from test_buttons_send import _quiet
-from test_reasons_said import head, results, run, study, web
+from test_reasons_said import head, results, study, web
 
 from svcore import launcher as L
 from svcore import loop, run_pool
@@ -153,7 +153,7 @@ class Walk:
         elif what == "run":
             up = loop.round_table(s)
             label = up["counts"]["runs"] if up["kind"] != "resend" else None
-            run(self.path)
+            web.post("/api/sweeps/loop", json={"study_path": self.path, "action": "next", "clean": False})
         elif what == "stop":
             web.post("/api/sweeps/loop", json={"study_path": self.path, "action": "next", "clean": False})
             import time
@@ -168,7 +168,7 @@ class Walk:
             f = loop.progress(s)["failed_round"]
             label = f["offer"]
             if label:
-                run(self.path, manual={"failed": {"rounds": [f["round"]]}})
+                web.post("/api/sweeps/loop", json={"study_path": self.path, "action": "next", "clean": False, "manual": {"failed": {"rounds": [f["round"]]}}})
         else:
             last = s.history[-1].round
             label = loop.round_table(s, view="sent")["again"] if "view" in loop.round_table.__code__.co_varnames else None
