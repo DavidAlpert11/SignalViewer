@@ -48,7 +48,7 @@ import pandas as pd
 from svcore import counted
 from svcore.formula import row_names
 from svcore.load_common import check_cancelled
-from svcore.sweep.bounds import bounded
+from svcore.sweep.bounds import bounded, hangs, open_rows
 from svcore.sweep.derived import DerivedError, SET_OPS, hold_mask, is_text, row_formula, set_aggregate
 from svcore.sweep.numbers import in_order
 
@@ -94,6 +94,7 @@ class Prepared:
     doubles: Dict[str, Any] = field(default_factory=dict, repr=False)      # rule O: the joined tables' double rows
     cut_args: Dict[str, Dict[str, Any]] = field(default_factory=dict, repr=False)
     asked: Optional[Tuple[pd.DataFrame, Dict]] = field(default=None, repr=False)      # (the table as read, its question)
+    open: Dict[str, np.ndarray] = field(default_factory=dict, repr=False)      # {column: per kept row whether it is a bound: -1 below, 1 above what stands there}
     strict: bool = False                # a study's own rows, however they are looked at: judged in every scenario
     mc: Optional["MonteCarlo"] = None   # MC: the samples' cells (a set in one combination); None: every row a run
 
@@ -244,7 +245,7 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
     n_combos = int(combo_id.max()) + 1 if len(combo_id) else 0
     covered = _distinct_per_set(set_id, combo_id, n_sets, n_combos)
     p = Prepared(df, params, holds, outputs, set_id, n_sets, first_row, combo_id, n_combos, covered, row_id=row_id,
-                 new_holds=hold_values, strict=strict)
+                 new_holds=hold_values, strict=strict, open=open_rows(table.attrs, q, row_id))
     mcq = q.get("monteCarlo")
     if any(r == "mc_seed" for c, r in roles.items() if c in table.columns) or isinstance(mcq, dict):
         gone = [c for c in cnt.sent if c in df.columns and c not in params and c not in holds and c != seed_col] if cnt is not None else []
@@ -482,6 +483,22 @@ def mc_answer(p: Prepared, rank: np.ndarray, goal: Optional[Dict], pareto: bool)
 
 
 def judged(p: Prepared, col: str, maximize: bool, judge: Any = None) -> np.ndarray:
+    """`with_bounds`, and no number where the value hangs on a bound ("<0.05"): nobody knows it."""
+    v = with_bounds(p, col, maximize, judge)
+    at = hanging(p, col, maximize, judge)
+    return v if at is None else np.where(at, np.nan, v)
+
+
+def hanging(p: Prepared, col: str, maximize: bool, judge: Any = None) -> Optional[np.ndarray]:
+    """Per set: its goal is only known as below, or above, what stands there; None: of no set."""
+    if col not in p.open or col in p.set_cols:
+        return None
+    op = judge_op(maximize, judge) if p.mc is None or p.mc.silent else "mean"
+    at = hangs(pd.to_numeric(p.df[col], errors="coerce").to_numpy(dtype=float), p.open[col], p.set_id, p.n_sets, op)
+    return at if at.any() else None
+
+
+def with_bounds(p: Prepared, col: str, maximize: bool, judge: Any = None) -> np.ndarray:
     """A goal's value per set: judge (SX5) across the combinations; with Monte Carlo, of each combination's
     statistic over its samples (the pessimistic side: p90 of a goal to maximise is the 10th percentile)."""
     op = judge_op(maximize, judge)
@@ -522,6 +539,9 @@ def run_score(p: Prepared, objs: List[Dict], holds: np.ndarray) -> Optional[Tupl
         lo, hi = goals.scale_of(o) or goals.measure(v, ok)
         scales.append([lo, hi])
         total = total + w * ((v - lo) if o.get("direction", "max") == "min" else (hi - v)) / (hi - lo)
+    for o in objs:
+        if (at := hanging(p, o["column"], o.get("direction", "max") != "min", o.get("judge"))) is not None:
+            total = np.where(at[p.set_id], np.nan, total)
     return 1.0 - judged_runs(p, total, False, objs[0].get("judge")), scales
 
 

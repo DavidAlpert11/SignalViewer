@@ -234,7 +234,8 @@ def test_a_bound_that_is_sure_to_meet_the_limit_meets_it(tmp_path):
     assert of("cycles", ("leak", ">=", .3))[1]["counts"]["holding"] == 2                       # it is sure to break this one
     _, a, _, c = of("cycles", ("leak", "<=", .01))                                          # 0.05 is over it, and less may be under: not known
     assert a["counts"]["unknown"] == 3 and c["best"] is None and not any("bounds" in x["text"] for x in c["noticed"])
-    assert of("leak", ("leak", "<=", .3), way="min")[1]["counts"]["unknown"] == 3               # as a goal it is no number
+    _, a, _, c = of("leak", ("leak", "<=", .3), way="min")                                  # as a goal it is no number: it meets the limit, and has no rank
+    assert a["counts"]["unknown"] == 1 and a["counts"]["holding"] == 3 and c["best"]["goal"] == .2 and "2 that meet the limit" in c["head"]["notes"][0]["text"], c["head"]
     two = sweep.combine([df, df], ["a.csv", "b.csv"], source="_source")
     assert [i for i, *_ in two.attrs["bounds"]["leak"]] == [1, 2, 7, 8]
 

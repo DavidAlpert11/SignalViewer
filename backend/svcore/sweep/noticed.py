@@ -123,7 +123,9 @@ def noticed(p: Prepared, q: Dict[str, Any]) -> List[Dict[str, Any]]:
     off = {str(x) for x in q.get("sources_not_counted") or []}
     out += layout_said(at, off, roles)
     unread, bounds = words_left(at, q)
-    out += [said("n_bound", k=x["n"], column=x["column"], cell=x["cell"], row=x["row"]) for x in bounds if _used(roles, x["column"])]
+    asked = {str(c.get("column")) for c in q.get("conditions") or []}
+    out += [said("n_bound" if x["column"] in asked else "n_bound_goal", k=x["n"], column=x["column"] + (f" ({stem(x['table'])})" if x.get("table") else ""), cell=x["cell"], row=x["row"]) for x in bounds
+            if _used(roles, x["column"]) and not (x.get("table") and x["table"] in off)]
     for x in unread:
         if roles.get(x["column"]) in (None, "ignore", "id") or x.get("table") in off:
             continue

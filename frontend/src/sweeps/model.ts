@@ -490,7 +490,8 @@ export interface ConclusionHead {
 }
 /** Rules T - T3: the whole conclusion (backend/svcore/sweep/conclusion.py), POST /api/sweep/conclusion. */
 export interface Conclusion {
-  state: "ok" | "luck" | "none_holds" | "missing" | "incomplete" | "by_scenario" | "no_goal";
+  state: "ok" | "luck" | "none_holds" | "missing" | "incomplete" | "by_scenario" | "no_goal" | "unranked";
+  /** the combinations whose goal is no number, only below (or above) one - "<0.05" */ only_known?: { set: number; holds: boolean | null; below: boolean; x: number; text: string }[];
   /** W9: what the screen opens with - decided by the server once (svcore/sweep/headline.py) */
   head: ConclusionHead | null;
   /** per combination that has no result in every scenario: where it has ("only wind 0"), by its number */

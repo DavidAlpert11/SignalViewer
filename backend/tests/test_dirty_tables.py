@@ -556,14 +556,14 @@ class Walk:
                     self.no("v", f"the {what} at row {row} of {t.name} is not said", text)
 
     def best(self, where, b, want, q, key):
-        good = {k: w for k, w in want.items() if w[0] == "holds"}
+        good = {k: w for k, w in want.items() if w[0] == "holds" and w[1] is not None}          # (one whose goal is only "<0.5" has no rank)
         if b is None:
             if good:
                 self.no("ii", f"{where}: no best, though {len(good)} hold")
             return
         k = key(b["values"], b.get("table"))
         if k not in good:
-            self.no("ii", f"{where}: ★ is {want.get(k, ('no combination',))[0]}", k)
+            self.no("ii", f"{where}: ★ is {want.get(k, ('no combination',))[:2]}", k)
         elif not q.get("objectives"):
             top = (min if q["goal"]["direction"] == "min" else max)(w[1] for w in good.values())
             if abs(good[k][1] - top) > 1e-9 * max(1, abs(top)):

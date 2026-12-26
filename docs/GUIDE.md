@@ -917,7 +917,7 @@ What can be read in two ways is **asked**, with a button for each; the one taken
 | `11.62 ± 0.2`, `3.2 bar` | The number alone, and said; the unit goes to the column |
 | `-999` or `9999` among the results | Asked: was nothing measured there? Until you answer it is read as empty |
 | `n/a`, `FAIL` among numbers | Not known: that combination is never the best and never "meets the limits". The row is said |
-| `<0.05`, `>900` | A bound. Where it is sure to meet the limit, or to break it, it is judged so, and said; else, and for a goal, not known |
+| `<0.05`, `>900` | A bound. Where it is sure to meet the limit, or to break it, it is judged so, and said; else not known. As a goal it has no rank: it is shown as `<0.05`, and ★ is the best of the others |
 | `yes` / `no`, `ja` / `nein` after the results | Not used. *Read as 1 for yes and 0 for no*, in the dialog, lets you set a limit on it |
 | `12 mm`, `14 mm` as the few values of an input | Stay labels, and that is said; *Read as numbers* is in the dialog |
 | A column that is mostly words | Stays words: no limit and no goal on it, and that is said |

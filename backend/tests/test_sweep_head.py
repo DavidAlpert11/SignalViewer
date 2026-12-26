@@ -1249,3 +1249,80 @@ def test_the_closest_is_the_first_of_the_closest_everywhere():
 
 def lines_text(c):
     return [y for x in c["head"]["lines"] for y in x["parts"]]
+
+
+def test_a_bound_counts_for_the_limit_also_where_it_is_the_goal(tmp_path):
+    """"<0.07" meets "at most 0.1" whatever it is, also where that column is made as small as possible: the headline said that nothing meets the limit. How
+    small it is nobody knows, so it has no rank - and that is said. 450 random tables, goal and limit on one column and on two, against a count of their own."""
+    import random
+    seen = {"same": 0, "unranked": 0, "none ranked": 0, "bound in a known worst": 0}
+    for seed in range(450):
+        g = random.Random(seed)
+        n_h, up = g.choice([1, 1, 2, 3]), g.random() < .3
+        on, goal = g.choice([("res", "res"), ("res", "cost"), ("cost", "res"), ("res", "res")])
+        lim = g.choice([.1, .2])
+        rows, want = [], {}
+        for a in (1, 2, 3):
+            for b in ((1, 2) if g.random() < .7 else (1,)):
+                cells = []
+                for h in range(n_h):
+                    x = round(g.uniform(.01, .35), 3)
+                    b_ = round(g.uniform(.02, .15), 2)
+                    res = g.choice([str(x), str(x), str(x), f"<{b_}" if not up else f">{round(b_ * 2, 2)}"])
+                    cost = round(g.uniform(.02, .3), 3)
+                    rows.append((a, b, h, res, cost))
+                    cells.append({"res": res, "cost": str(cost)})
+                want[(a, b)] = cells
+        if sum(r[3][0] in "<>" for r in rows) > .3 * len(rows):
+            continue
+        way = "max" if up else "min"
+
+        def verdict(c):                                    # True, False, or None: nobody can say
+            v = float(c.lstrip("<>"))
+            if c[0] == "<":
+                return True if v <= lim else None
+            if c[0] == ">":
+                return False if v >= lim else None
+            return v <= lim
+        state, value = {}, {}
+        for k, cells in want.items():
+            vs = [verdict(c[on]) for c in cells]
+            state[k] = "fails" if False in vs else "open" if None in vs else "holds"
+            exact_ = [float(c[goal]) for c in cells if c[goal][0] not in "<>"]
+            worst = (min if up else max)(exact_) if exact_ else None
+            for c in cells:                                # (a bound changes the worst only when it may lie beyond it)
+                if c[goal][0] in "<>":
+                    v = float(c[goal][1:])
+                    if worst is not None and (c[goal][0] == "<" and not up and v <= worst or c[goal][0] == ">" and up and v >= worst):
+                        seen["bound in a known worst"] += 1
+                    else:
+                        worst = None
+                        break
+            value[k] = worst
+        (tmp_path / "t.csv").write_text("a,b,h,res,cost\n" + "".join(",".join(map(str, r)) + "\n" for r in rows))
+        df = sweep.read_table(str(tmp_path / "t.csv"), use_cache=False)
+        q = {"roles": {"a": "param", "b": "param", "h": "hold", "res": "output", "cost": "output"}, "conditions": [{"column": on, "op": "<=", "value": lim, "mode": "all"}],
+             "goal": {"column": goal, "direction": way}, "objectives": [{"column": goal, "direction": way, "weight": 1}]}
+        if not df.attrs.get("bounds"):
+            continue
+        p = sweep.prepare(df, q)
+        an = sweep.answer(p, q)
+        c = conclusion(p, an, q)
+        meet = [k for k, s in state.items() if s == "holds"]
+        ranked = {k: value[k] for k in meet if value[k] is not None}
+        about = (seed, on, goal, way, lim, rows)
+        assert an["counts"]["holding"] == len(meet), about
+        assert (c["best"] or {}).get("goal") == ((max if up else min)(ranked.values()) if ranked else None), about
+        head = c["head"]
+        said_ = " ".join([head["title"]["text"], *(x["text"] for x in head["lines"]), *(x["text"] for x in head["notes"])])
+        seen["same"] += on == goal
+        if meet:
+            assert not said_.startswith("No combination"), about
+            left = len(meet) - len(ranked)
+            if left and ranked:
+                seen["unranked"] += 1
+                assert f"{left} that meet" in said_ or left == 1 and "1 that meets" in said_, (said_, about)
+            if not ranked:
+                seen["none ranked"] += 1
+                assert head["state"] == "unranked" and str(len(meet)) in head["title"]["text"], (said_, about)
+    assert min(seen.values()) >= 5, seen

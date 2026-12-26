@@ -28,7 +28,7 @@ class SweepError(ValueError):
     pass
 
 
-READ = 4                      # how a table is read: a copy kept by an older way is not used
+READ = 5                      # how a table is read: a copy kept by an older way is not used
 
 
 def _cache_path(path: str, chosen: Any = None) -> str:
@@ -450,7 +450,7 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
     n = len(where) if text else len(dropped)
     df.attrs = {"skipped": {"rows": n, "where": [{"file": os.path.basename(path), "lines": where[:SKIPPED_LINES_SHOWN] if text else []}] if n else []}}
     if notes:
-        df.attrs["not_numbers"] = [{**x, "column": to.get(x["column"], x["column"]), "row": int(lines[x["row"] - 2]), **{k: {**x[k], "row": int(lines[x[k]["row"] - 2])} for k in ("rest", "bound") if x.get(k)}} for x in notes]
+        df.attrs["not_numbers"] = [{**x, "column": to.get(x["column"], x["column"]), "row": int(lines[x["row"] - 2]), **({"rest": {**x["rest"], "row": int(lines[x["rest"]["row"] - 2])}} if x.get("rest") else {}), **({"bounds": [{**y, "row": int(lines[y["row"] - 2])} for y in x["bounds"]]} if x.get("bounds") else {})} for x in notes]
     if bounds:
         df.attrs["bounds"] = {to.get(c, c): xs for c, xs in bounds.items()}
     if words:
@@ -648,7 +648,7 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
             if got := bounds_of(col, bad_at, lambda c: numbers_of(c, commas)):          # ("<0.05": what a limit may be judged by)
                 bounds[str(df.columns[i])] = got
                 known = {x[0] for x in got}
-                notes[-1]["bound"] = {"cell": str(col.iloc[got[0][0]]).strip()[:20], "row": got[0][0] + 2}
+                notes[-1]["bounds"] = [{"cell": str(col.iloc[j]).strip()[:20], "row": j + 2, "is": [s, x]} for j, s, x in got]
                 if (rest := next((int(j) for j in bad_at if int(j) not in known), None)) is not None:
                     notes[-1]["rest"] = {"first": str(col.iloc[rest])[:40], "row": rest + 2}
             df.isetitem(i, num)
