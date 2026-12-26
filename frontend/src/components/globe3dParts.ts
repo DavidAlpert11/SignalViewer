@@ -218,6 +218,7 @@ czm_material czm_getMaterial(czm_materialInput materialInput) {
   if (dash.y > 0.0) {
     float c = cos(v_polylineAngle), s = sin(v_polylineAngle), at = mod((c * gl_FragCoord.x - s * gl_FragCoord.y) / czm_pixelRatio, dash.y);
     along = max(0.0, min(at - dash.x, dash.y - at));
+    if (along > 0.0 && dash.x > 6.0) discard;     // a dashed line lies on another one (a solution on the truth): between its dashes that one is seen
   }
   float off = length(vec2(across, along));
   if (off > edge) discard;
