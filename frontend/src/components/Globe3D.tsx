@@ -41,7 +41,7 @@ import FlightDisplay from "./FlightDisplay";
 import MiniMap from "./MiniMap";
 import { errorAlong, errorColor } from "../relation";
 import { loadRunModes } from "../runModes";
-import { anglesAt, movingRun, shownKind, statedReach } from "../movingParts";
+import { anglesAt, isTarget, movingRun, shownKind, statedReach } from "../movingParts";
 import { ownGlb } from "../ownVehicle";
 import { drawnPx, isLarger, poleOf, reachOf, ringSize, sceneOf, standsStill } from "../sceneSize";
 import { camHintSeen } from "../hints";
@@ -523,6 +523,22 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
 
   /* a track coloured by a mode or a value (as on the map) */
   const allRuns = useApp((s) => s.runs);
+  /** the pairs that are one vehicle: under 20 m apart most of the time; a truth and what measures it, of one recording, also when
+   *  the one is late or far off (100 m) */
+  const oneVehicle = useMemo(() => {
+    const out = new Set<string>(), list = objects.filter((o) => !o.aim && tracks[o.id]);
+    const own = (o: MapObject) => (["truth", "navigation", "receiver"].includes(o.cls ?? "") ? recordingOf(o.lat, allRuns) : null);
+    list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
+      const ta = tracks[a.id], tb = tracks[b.id];
+      const e = errorAlong(ta, (k) => heightAt(a, ta, k), tb, (k) => heightAt(b, tb, k));
+      if (e && (e.same || (e.median < 100 && own(a) && own(a) === own(b)))) { out.add(`${a.id}|${b.id}`); out.add(`${b.id}|${a.id}`); }
+    }));
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tracks, objKey]);
+  /** a "target" that goes where the vehicle goes is where it was told to be: the vehicle's own shape - a ball there would cover it */
+  const setpoints = objects.filter((o) => !o.kindSet && isTarget(o.name) && objects.some((q) => oneVehicle.has(`${o.id}|${q.id}`))).map((o) => o.id).join("|");
+  const kindOf = (o: MapObject) => shownKind(setpoints.split("|").includes(o.id) ? { ...o, name: undefined } : o, allRuns);
   const objColors = useMemo(() => {
     const out: Record<string, TrackColors> = {};
     for (const o of objects) {
@@ -698,12 +714,12 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           if (!alive || w.isDestroyed()) return;
           const m = await cz.Model.fromGltfAsync({
             id: o.id,                                       // N7: a click on it picks it (scene.pick)
-            url: own?.url ?? `/models/${shownKind(o, useApp.getState().runs)}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * MODEL_PX), maximumScale: 50000,
+            url: own?.url ?? `/models/${kindOf(o)}.glb`, minimumPixelSize: Math.round((o.size ?? 26) * MODEL_PX), maximumScale: 50000,
             forwardAxis: cz.Axis.X,
             shadows: cz.ShadowMode.ENABLED,                 // P9
             // N5: an attitude not its own (from motion, borrowed) - see-through
             // (a car or a ship goes where it points: its course is its heading, nothing to doubt)
-            ...(derivedAttitude(o, allObjs) && !["vehicle", "ship"].includes(shownKind(o, useApp.getState().runs))
+            ...(derivedAttitude(o, allObjs) && !["vehicle", "ship"].includes(kindOf(o))
               ? { color: cz.Color.fromCssColorString(o.color).withAlpha(0.5), colorBlendMode: cz.ColorBlendMode.MIX, colorBlendAmount: 0.75, silhouetteColor: cz.Color.WHITE.withAlpha(0.85), silhouetteSize: HALO }
               : { customShader: bodyTint(cz, o.color),
                 // a light edge, as the track's; not on a solution that flies inside the truth: two edges there were one white blot
@@ -721,7 +737,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     })();
     return () => { alive = false; if (!w.isDestroyed()) offDeclutter(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, objKey, objLook]);
+  }, [cz, objKey, objLook, setpoints]);
 
   /* tracks (precomputed positions, two lines: whole / the part shown) and labels, once per data */
   useEffect(() => {
@@ -1271,7 +1287,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useEffect(() => {
     const w = widgetRef.current;
     if (!cz || !w || met.current || !plot.relief || !mark?.target || mark.t === null || !scene3.current.fitted || !fitView.current) return;
-    const P = objects.find((o) => o.id === refId), T = objects.find((o) => o.id !== refId && (o.aim === "target" || shownKind(o, allRuns) === "target"));
+    const P = objects.find((o) => o.id === refId), T = objects.find((o) => o.id !== refId && (o.aim === "target" || kindOf(o) === "target"));
     const tp = P && tracks[P.id], tt = T && tracks[T.id];
     if (!P || !T || !tp || !tt) return;
     met.current = true;
@@ -1582,15 +1598,6 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   /** WP: a model is drawn large to be seen - and small again where something else comes closer to it than that: three giants on one spot hid
    *  the miss a person came to see. One vehicle by two sources (its truth and a solution) is not "something else". */
   const basePx = useRef(new Map<string, number>());
-  const oneVehicle = useMemo(() => {
-    const out = new Set<string>(), list = objects.filter((o) => !o.aim && tracks[o.id]);
-    list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
-      const ta = tracks[a.id], tb = tracks[b.id];
-      if (errorAlong(ta, (k) => heightAt(a, ta, k), tb, (k) => heightAt(b, tb, k))?.same) { out.add(`${a.id}|${b.id}`); out.add(`${b.id}|${a.id}`); }
-    }));
-    return out;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracks, objKey]);
   const sizeModels = useRef<(w: import("cesium").CesiumWidget) => boolean>(() => false);
   sizeModels.current = (w) => {
     if (!cz) return false;

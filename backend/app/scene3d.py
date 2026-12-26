@@ -221,6 +221,7 @@ def scene_data(store, spec: Dict) -> Dict:
     reaches = {o.get("name"): o.get("reach") for o in want}        # INS-L: the vehicle's half size (m), where it is known
     hidden = {o.get("name") for o in want if o.get("hidden")}      # P6
     looks = {o.get("name"): o.get("track") for o in want}
+    measured = {o.get("name") for o in want if o.get("cls") in ("truth", "navigation", "receiver")}
     models: Dict[str, Tuple[Dict, Optional[str]]] = {str(o.get("name")): (o["model"], o.get("run")) for o in want if o.get("model") and not o.get("aim")}
     objs: List[Dict] = []
     for o in raw:
@@ -236,9 +237,10 @@ def scene_data(store, spec: Dict) -> Dict:
         objs.append({"name": o["name"], "color": o["color"] or "#3d8bfd", "kind": o["kind"] if o["kind"] in KINDS else "aircraft",
                      "size": float(sizes.get(o["name"]) or 26), "reach": reaches.get(o["name"]) or None,
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
-                     "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden,
+                     "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden, "one_of": o["name"] in measured,
                      "own_model": _own_model(store, *models[o["name"]]) if o["name"] in models else None})
         objs[-1]["still"] = objs[-1]["own_model"] is not None and stands_still(objs[-1])      # a building: at its true size, always (as the app's map)
+    _setpoints(objs)
     if not objs:
         raise ValueError("The 3D view has no object with a position to draw.")
     shown = [o for o in objs if not o["hidden"]] or objs       # P6: the box (Fit) leaves hidden objects out
@@ -327,6 +329,22 @@ def scene_data(store, spec: Dict) -> Dict:
             "aspect": min(3.0, max(0.5, float(sc["aspect"]))) if isinstance(sc.get("aspect"), (int, float)) else None,
             "above": bool(sc.get("above", spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
+
+
+def _setpoints(objs: List[Dict]) -> None:
+    """A "target" that goes where the vehicle goes (under 20 m from it most of the time) is where it was told to be, not something flown at: the
+    vehicle's own shape, as the app's map draws it - a ball there would cover it."""
+    for o in objs:
+        for q in objs if o["kind"] == "target" else []:
+            if q["kind"] == "target" or len(q["t"]) < 2:
+                continue
+            lat, lon, alt = (np.interp(o["t"], q["t"], q[k], left=np.nan, right=np.nan) for k in ("lat", "lon", "alt"))
+            e, n = _enu(o["lat"], o["lon"], float(o["lat"][0]), float(o["lon"][0]))
+            e2, n2 = _enu(lat, lon, float(o["lat"][0]), float(o["lon"][0]))
+            d = np.sqrt((e - e2) ** 2 + (n - n2) ** 2 + np.nan_to_num(np.asarray(o["alt"]) - alt) ** 2)
+            if np.isfinite(d).sum() > 2 and np.nanmedian(d) < 20:
+                o["kind"], o["reach"] = q["kind"], q["reach"]
+                break
 
 
 def _as_drawn(store, o: Dict) -> Dict:
@@ -975,7 +993,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
         "fallback": _photo(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)),
-        "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
+        "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "oneOf": bool(o.get("one_of")), "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
                      "e": _r(o["e"], 2), "n": _r(o["n"], 2), "u": _r(o["u"], 2), "g": _r(o["g"], 1), "coarse": basemap.step_words(o["step"]) if (o.get("step") or 0) > basemap.COARSE_M else None,
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],

@@ -33,7 +33,8 @@ describe("a vehicle drawn large never covers what is beside it", () => {
     expect(drawnPx(109, 3, Infinity)).toBe(109);
     expect(drawnPx(109, 3, 400)).toBe(109);
     expect(drawnPx(109, 3, 100)).toBeCloseTo(70);
-    expect(drawnPx(109, 3, 2)).toBe(7);
+    expect(drawnPx(109, 3, 5)).toBe(14);
+    expect(drawnPx(109, 3, 1)).toBe(109);
     expect(drawnPx(109, 150, 20)).toBe(150);
   });
   it("is said to be out of scale only when it is", () => {

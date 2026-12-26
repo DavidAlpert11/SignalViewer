@@ -62,3 +62,12 @@ def test_the_miss_is_marked_where_the_vehicle_was():
     assert m["target"] and not m["aim"] and m["color"] == MISSED and (m["lat"], m["lon"], m["alt"]) == (0.5, 1.0, 50.0)
     w = place({"id": "wp:3", "n": 1, "kind": "aim", "at": 5.0, "what": "", "head": "", "lat": 7.0, "lon": 8.0, "alt": None}, tr)
     assert w["aim"] and not w["target"] and (w["lat"], w["lon"]) == (7.0, 8.0)
+
+
+def test_a_target_the_vehicle_follows_is_its_setpoint():
+    t = np.arange(0.0, 10.0)
+    fly = {"kind": "drone", "reach": 0.4, "t": t, "lat": 32 + t * 1e-5, "lon": 35 + t * 0, "alt": 50 + t}
+    near = {**fly, "kind": "target", "reach": None, "alt": fly["alt"] + 2}
+    away = {**near, "lat": fly["lat"] + 0.01}
+    scene3d._setpoints([fly, near, away])
+    assert near["kind"] == "drone" and near["reach"] == 0.4 and away["kind"] == "target"

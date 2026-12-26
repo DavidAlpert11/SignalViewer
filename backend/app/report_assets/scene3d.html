@@ -68,7 +68,7 @@ if (D.nowhere) $("att").textContent = D.nowhere;      // no place, no map: no cr
 const said = (larger) => { const x = [D.nowhere, D.drawn ? S.drawnGround : "", larger ? S.notToScale : ""].filter(Boolean).join(" · ");
   if ($("drawn").textContent !== x) { $("drawn").textContent = x; $("drawn").hidden = !x; if (D.drawn) $("coarse").style.bottom = "34px"; } };
 said(false);
-// one vehicle by two sources (its truth and a solution): under 20 m apart most of the time
+// one vehicle by two sources: under 20 m apart most of the time, a truth and what measures it 100 (as Globe3D.tsx oneVehicle)
 const pairs = new Map();
 const oneVehicle = (a, b) => {
   const key = [D.objects.indexOf(a.o), D.objects.indexOf(b.o)].sort().join();
@@ -78,7 +78,7 @@ const oneVehicle = (a, b) => {
       if (p.t[i] >= q.t[0] && p.t[i] <= q.t[q.t.length - 1]) { const k = Math.min(q.t.length - 1, j + 1), f = q.t[k] > q.t[j] ? (p.t[i] - q.t[j]) / (q.t[k] - q.t[j]) : 0, at = (r) => q[r][j] + (q[r][k] - q[r][j]) * f;
         d.push(Math.hypot(at("e") - p.e[i], at("n") - p.n[i], at("u") - p.u[i])); } }
     d.sort((x, y) => x - y);
-    pairs.set(key, d.length > 2 && d[d.length >> 1] < 20);
+    pairs.set(key, d.length > 2 && d[d.length >> 1] < (p.oneOf && q.oneOf ? 100 : 20));
   }
   return pairs.get(key);
 };
@@ -611,7 +611,7 @@ if (!webgl()) {
       const d = camera.position.distanceTo(ob.body.position);
       // (as the app's map, sceneSize.ts drawnPx: smaller again where something else is nearer to it than that, so the gap is what is seen)
       const gap = Math.min(...objs.map((q, j) => j === i || !q.visible || oneVehicle(ob, q) ? Infinity : Math.hypot(scr[j][0] - scr[i][0], scr[j][1] - scr[i][1])));
-      ob.body.scale.setScalar(ob.o.still ? ob.reach : Math.max(ob.reach, Math.min(ob.size * (follows() ? 3 : 1.1), Math.max(3.5, 0.35 * gap)) * px * d));     // INS-L: a model at its size, never too small to see; with the camera on it, large enough to see what moves (WA-14)
+      ob.body.scale.setScalar(ob.o.still ? ob.reach : Math.max(ob.reach, Math.min(ob.size * (follows() ? 3 : 1.1), gap < 3 ? Infinity : Math.max(7, 0.35 * gap)) * px * d));     // INS-L: a model at its size, never too small to see; with the camera on it, large enough to see what moves (WA-14)
       { const across = 2 * ob.body.scale.x / (px * d), q = Math.min(1, Math.max(0, (D.tintPx[1] - across) / (D.tintPx[1] - D.tintPx[0]))), far = q * q * (3 - 2 * q);      // from far the whole body in its colour (scenesize.whole_tint)
         if (ob.far !== far) { ob.far = far; for (const k of ob.tinted) k.m.color.copy(k.near).lerp(k.far, far); } }
       larger = larger || (ob.visible && ob.body.scale.x > 1.15 * ob.reach);
