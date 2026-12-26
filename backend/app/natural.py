@@ -258,7 +258,7 @@ def land(H: np.ndarray, z: int, x: int, y: int, size: int, pad: int, dark: bool,
                     lift = roof * built * (2 + 5 * who)
                 way = b * (1 - _step(street, 4.0, 5.5 + 0.55 * px))
                 tone = _mix(tone, (112, 109, 104), 0.5 * way)
-            tone = _mix(tone, (106, 104, 100), 0.55 * a * (1 - _step(avenue, 9.0, 12.0 + 0.6 * px)))
+            tone = _mix(tone, (108, 105, 100), 0.4 * a * (1 - _step(avenue, 9.0, 12.0 + 0.6 * px)))
         if last < 1:                                     # from near: asphalt, dust and green run into each other, nothing with an edge
             patch = rough(X, Y, 110, 211, px, 5)
             tone = _mix(_mix(tone, (124, 120, 112), (1 - last) * 0.5 * _step(patch, 0.48, 0.75)), tones[1] * 0.94, (1 - last) * 0.4 * _step(patch, 0.52, 0.2))
