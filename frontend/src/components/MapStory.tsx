@@ -6,6 +6,7 @@ import { recordingExtent, useApp, type MapObject, type Plot } from "../store";
 import { useT } from "../i18n";
 import { pairOf } from "../relation";
 import { recordingOf, trackRequest } from "../mapObjects";
+import { isTarget } from "../movingParts";
 import { placesSpec } from "../plotSpec";
 import { replayInfo } from "../replay";
 import { ensureAutoEvents } from "../autoEvents";
@@ -45,6 +46,13 @@ export default function MapStory({ plot, objects }: { plot: Plot; objects: MapOb
     window.setTimeout(() => {
       const id = objects.find((o) => o.name === m.object)?.id ?? pairOf(plot).primary ?? objects[0]?.id;
       const at = id ? mapObjectAt.get(plot.id)?.(id) : null;
+      // a target it met or missed: the two of them in the picture, above the card
+      const aim = m.kind === "finding" ? objects.find((o) => o.id !== id && (o.aim === "target" || isTarget(o.name))) : undefined, to = aim && mapObjectAt.get(plot.id)?.(aim.id);
+      const d = at && to ? Math.hypot((at.lat - to.lat) * 111320, (at.lon - to.lon) * 111320 * Math.cos((at.lat * Math.PI) / 180), (at.alt ?? 0) - (to.alt ?? 0)) : Infinity;
+      if (at && to && d < 2000) {
+        mapFly.get(plot.id)?.({ lat: (at.lat + to.lat) / 2, lon: (at.lon + to.lon) / 2, alt: at.alt != null && to.alt != null ? (at.alt + to.alt) / 2 : undefined, range: Math.max(60, 7 * d), pitch: -20 });
+        return;
+      }
       if (at) mapFly.get(plot.id)?.({ lat: at.lat, lon: at.lon, alt: at.alt ?? undefined, range: CLOSE[m.kind] ? 120 : 400, pitch: CLOSE[m.kind] ? -15 : -30 });
     }, 60);
   };
@@ -61,7 +69,7 @@ export default function MapStory({ plot, objects }: { plot: Plot; objects: MapOb
     R.last = now;
     const slowed = dt > 0.1;                             // (drawn in software: each step of the time is a whole picture)
     if (now >= R.pauseUntil) {
-      if (R.rewind) { R.rewind = false; setCursor(ext()[0]); }
+      if (R.rewind) { R.rewind = false; setIdx(-1); setCursor(ext()[0]); }      // (its card is of its moment, not of the way there)
       const [lo, hi] = ext(), span = Math.max(1e-9, hi - lo);
       const len = useApp.getState().mapPrefs.storyLength || 90;
       const rate = Math.min(60, Math.max(1, span / len));
@@ -98,7 +106,7 @@ export default function MapStory({ plot, objects }: { plot: Plot; objects: MapOb
     const cur = useApp.getState().cursor.t1;
     if (cur === null || cur >= ms[ms.length - 1].t) setCursor(ext()[0]);
     const c0 = useApp.getState().cursor.t1 ?? ext()[0];
-    if (ms[0].kind === "finding") { setPlaying(true); show(0); R.next = 1; R.rewind = true; R.pauseUntil = performance.now() + 4000; R.last = performance.now(); R.raf = requestAnimationFrame(tick); return; }
+    if (ms[0].kind === "finding") { setPlaying(true); show(0); R.next = 1; R.rewind = true; R.pauseUntil = performance.now() + 8000; R.last = performance.now(); R.raf = requestAnimationFrame(tick); return; }
     R.next = 0; while (R.next < ms.length && ms[R.next].t < c0 - 1e-6) R.next++;
     R.pauseUntil = 0; R.last = performance.now();
     setPlaying(true);
