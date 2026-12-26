@@ -23,7 +23,7 @@ import re
 from typing import Dict, List
 
 from app import report as R
-from app.reportdoc import MARK, _SENTENCE, _block_item, math_png, math_svg, para_rtl, parse_inline, plain, resolve
+from app.reportdoc import MARK, _SENTENCE, _block_item, details_as_sections, math_png, math_svg, para_rtl, parse_inline, plain, resolve
 
 MAX_POINTS = 7            # a slide holds this many points; the rest go to the notes
 MAX_ROWS = 8              # a table on a slide: this many rows, then "… N more" (fewer when they do not fit)
@@ -244,6 +244,7 @@ def _plot_png(p: Dict, size=(7.2, 3.4)) -> bytes:
 
 def _deck(store, req: Dict, progress=None) -> Dict:
     blocks, items = resolve(store, {**req, "preview": False}, progress, for_html=False)
+    blocks = details_as_sections(blocks)
     return outline(blocks, items, str(req.get("deck") or "short"), str(req.get("title") or ""), req.get("lang", "en"))
 
 

@@ -831,6 +831,19 @@ def appendix(blocks: List[dict], lang: str = "en") -> List[dict]:
     return keep + [{"t": "pagebreak"}, head] + back
 
 
+def details_as_sections(blocks: List[dict]) -> List[dict]:
+    """A deck has no fold and no appendix: what stands under *Details* are sections of their own, as its slides count and name them."""
+    out: List[dict] = []
+    inside = False
+    for b in blocks:
+        if b["t"] == "heading" and b["level"] <= 2:
+            inside = b["level"] == 2 and _is_details(b)
+            if inside:
+                continue
+        out.append({**b, "level": b["level"] - 1} if inside and b["t"] == "heading" else b)
+    return out
+
+
 def _folded(blocks: List[dict], render, S: Dict) -> str:
     """RP2 (owner, 2026-12-10: "an HTML that can expand or collapse ... each with an optional expansion"): the text
     before the first `##` is the answer and stays open; every `##` section - and inside it every `###` - is a <details>
