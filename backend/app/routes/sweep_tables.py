@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from app.common import SWEEP_AUTOSAVE, atomic_path, atomic_write, fail, read_autosave, write_autosave
 from app.routes.sweep import (_answer, _cap, _density, _domain_of, _drawn, _encode_part, _get, how_read, OpenReq, _prepared,
-                              placed_or_fail, QuestionReq, _recipe, _register, _stat, _TABLES)
+                              placed_or_fail, QuestionReq, _recipe, _register, _stat, _about, _drop)
 from svcore import counted, recorded, sweep
 
 router = APIRouter()
@@ -56,7 +56,7 @@ class ReopenReq(BaseModel):
 @router.post("/api/sweep/reopen")
 def sweep_reopen(req: ReopenReq):
     """The app was started again under an open page: its table made again under the same id, so the page goes on as it was - an empty page said "open it again"."""
-    if req.id not in _TABLES:
+    if not _about(req.id):
         t0 = time.perf_counter()
         try:
             df = sweep.build(req.recipe)
@@ -472,7 +472,7 @@ def sweep_build(req: BuildReq):
 @router.post("/api/sweep/drop")
 def sweep_drop(req: OpenReq):
     """A table closed on the page: its memory back (`path` carries the table id)."""
-    _TABLES.pop(req.path, None)
+    _drop(req.path)
     return {"ok": True}
 
 

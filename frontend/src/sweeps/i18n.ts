@@ -995,7 +995,7 @@ export const swEn = {
   swAcHolding: "Within every limit",
   swAcBest: "Best {goal}",
   swAcBestSet: "The best combination",
-  swOpenStopped: "{name} was not opened: stopped.",
+  swAlreadyOpen: "{name} is open already: here it is, as you left it.", swOpenStopped: "{name} was not opened: stopped.",
   swJobWorking: "Working on {n} runs",
   swJobStopped: "Stopped - the last answer is still shown.",
   // TR10: the goal at every value

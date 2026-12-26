@@ -990,7 +990,7 @@ export const swHe: typeof swEn = {
   swAcHolding: "בתוך כל הגבולות",
   swAcBest: "{goal} הטוב ביותר",
   swAcBestSet: "הצירוף הטוב ביותר",
-  swOpenStopped: "{name} לא נפתח: נעצר.",
+  swAlreadyOpen: "{name} כבר פתוח: הנה הוא, כמו שהשארתם אותו.", swOpenStopped: "{name} לא נפתח: נעצר.",
   swJobWorking: "מחשב על {n} ריצות",
   swJobStopped: "נעצר - התשובה האחרונה עדיין מוצגת.",
   // TR10: the goal at every value

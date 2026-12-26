@@ -23,6 +23,7 @@ import { isOwn, onStudy, putKept, type KeptStudy } from "./keptStudies";
 import { AXES_OFF_KEPT, ORDER_DEPTH, SETUP_KEY, UNDO_DEPTH, UNDO_MERGE_MS, UNDO_SAME_ACTION_MS, applySnap, changedKind, drawOf, emptyCommon, emptyHistory, fits, formulaColumns, memoryKey, onTable, recipeFiles, remember, savedHere, savedOf, setupHistory, snapOf, tableKey, wireQuestion, nextAxes } from "./studyState";
 import { savedNow } from "./renamed";
 import { FILE_NOTICE } from "./refused";
+import { isLost, onLostTable } from "./stillOpen";
 import type { Part, SavedStudy, Study, StudyColumn, SweepsState, TemplateResult } from "./studyState";
 export * from "./studyState";
 
@@ -34,13 +35,14 @@ const evalSeq = new Map<string, number>();
 let seq = 0;
 let runsSeq = 0;           // the last refreshRuns asked for (an older answer is dropped)
 const reopened = new Set<string>();
-const isLost = (e: unknown) => /no longer open/.test((e as Error).message);
+const samePath = (a: string, b: string): boolean => !!a && a.replace(/\\/g, "/") === b.replace(/\\/g, "/");
 /** The app was started again under the open page: the table made again under its id, of what it was opened of. why: what is said when it cannot be. */
 async function reopen(id: string, why: unknown): Promise<void> {
   const tb = useSweeps.getState().studies.flatMap((s) => s.tables).find((x) => x.id === id);
   if (!tb || !("path" in tb.recipe || "merge" in tb.recipe)) throw why;
   await sweepApi.reopen(id, tb.recipe as TableRecipe, tb.name);
 }
+onLostTable((id) => reopen(id, new Error(id)));
 /** A table read again from its files, also after the app was started again. */
 export async function reread(id: string): Promise<SweepOpened> {
   try { return await sweepApi.reload(id); } catch (e) {
@@ -220,6 +222,18 @@ export const useSweeps = create<SweepsState>((set, get) => {
     error: "",
 
     open: async (path, saved, studyTable) => {
+      // the same file again: its tab, with the goal, the limits and the decision it has - never a second one beside it that has none
+      const there = saved || studyTable ? -1 : get().studies.findIndex((s) => !s.studyTable && samePath(s.path, path));
+      if (there >= 0) {
+        set({ active: there, error: "" });
+        if (get().part === "new" || PLAN_PARTS.includes(get().part) || (get().part && !onStudy(get()))) set({ part: get().common.open ? "table" : "" });
+        const lang = useApp.getState().lang;
+        notify(translate(lang, "swAlreadyOpen", { name: get().studies[there].name }), "info", undefined, FILE_NOTICE);
+        refreshSummary();
+        get().evaluate();
+        void get().checkChanged();
+        return;
+      }
       set({ busy: true, error: "" });
       // a table opened from the New study choice or Set up is shown (C6)
       // (J1: or while the study in hand is on a part of its own - Run, together: the tab is this table's)

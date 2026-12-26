@@ -145,3 +145,43 @@ def test_a_table_that_cannot_open_says_what_to_do(tmp_path):
     empty.write_text("")
     with pytest.raises(sweep.SweepError, match="empty"):
         sweep.read_table(str(empty))
+
+
+def test_more_tables_than_memory_holds_are_all_open(tmp_path, monkeypatch):
+    """A checker's 13 tables: the first one, with a decision in it, was "no longer open" - its headline showed another combination, no ✓ and no reason."""
+    from fastapi import HTTPException
+
+    from app.routes import sweep as routes
+    from app.routes.sweep import _get, open_table
+    from app.routes.sweep_conclusion import ConclusionReq, sweep_conclusion
+    from app.routes.sweep_tables import CombineReq, ReadAsReq, sweep_combine, sweep_drop, sweep_read_as
+    monkeypatch.setattr(routes, "_TABLES", routes.OrderedDict())
+    monkeypatch.setattr(routes, "_AWAY", {})
+    monkeypatch.setattr(routes, "MAX_TABLES", 3)
+    ids = []
+    for k in range(8):
+        f = tmp_path / f"t{k}.csv"
+        f.write_text("a,b,y\n" + "".join(f"{a},{b},{a * 2 + b * k + .5}\n" for a in (1, 2, 3) for b in (1, 2)))
+        ids.append(open_table(str(f))["id"])
+    sweep_read_as(ReadAsReq(id=ids[0], read={"drop": [2]}))                       # (how it is read is kept too)
+    both = sweep_combine(CombineReq(ids=ids[:2], names=["t0", "t1"], source="_source"))["id"]
+    for k in (4, 5, 6, 7):
+        _get(ids[k])
+    assert len(routes._TABLES) == 3 and len(routes._AWAY) == 6
+    for k, tid in enumerate(ids):
+        q = {"roles": {"a": "param", "b": "param", "y": "output"}, "goal": {"column": "y", "direction": "min"}, "conditions": [], "chosen": {"set": {"a": 3, "b": 2}, "why": f"why {k}"}}
+        c = sweep_conclusion(ConclusionReq(id=tid, question=q))
+        assert c["chosen"]["why"] == f"why {k}" and c["chosen"]["now"]["values"] == {"a": 3, "b": 2}, (k, c["chosen"])
+        assert len(_get(tid)["df"]) == (5 if k == 0 else 6) and len(routes._TABLES) == 3
+    assert len(_get(both)["df"]) == 11
+    # a table with no file to be read again of, and one whose file is gone, stay
+    from app.routes.sweep import _register
+    own = _register(sweep.from_rows(["a", "y"], [[1, 2.0], [2, 3.0]]), "", "rows", 0.0)["id"]
+    _get(ids[1])
+    os.remove(tmp_path / "t1.csv")
+    for k in (2, 3, 4, 5):
+        _get(ids[k])
+    assert len(_get(own)["df"]) == 2 and len(_get(ids[1])["df"]) == 6
+    sweep_drop(routes.OpenReq(path=ids[6]))
+    with pytest.raises(HTTPException, match="no longer open"):
+        _get(ids[6])
