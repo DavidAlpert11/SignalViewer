@@ -120,7 +120,7 @@ def test_a_loop_that_stood_still_is_not_called_fine_there(tmp_path):
     assert items and items[0]["signals"][-1] == "Arm_Response_deg"
     fs = [f for f in checked(s, rid)["findings"] if f["signals"][:1] == ["Arm_Response_deg"]]
     assert fs and all(f["level"] != "ok" for f in fs)
-    x = next(f for f in fs if f["code"] == "trackingExcept")
+    x = next(f for f in fs if f["code"] == "tracking" and "from" in f["vals"])
     assert float(x["vals"]["from"]) == pytest.approx(items[0]["t0"], abs=0.1) and float(x["vals"]["to"]) == pytest.approx(items[0]["t1"], abs=0.1)
     md = _plain(expand_all(s, "⟦0⟧", [{"kind": "part", "part": "health", "arg": "", "opts": [], "runs": [rid]}], "en")[0])
     assert "0 problems" not in md and "1 finding" in md and "except from" in md

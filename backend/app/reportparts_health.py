@@ -8,8 +8,8 @@ from app.report_words import WORDS
 from app.reportparts_base import Part, _name, table
 
 # a pair's tracking and steps are said by [[tracking]] with its numbers: not repeated in What to look at
-STEPS = ("stepResponse", "stepSlow", "stepNoSettle")
-_BY_TRACKING = ("tracking", "trackingExcept", "noRelation", *STEPS)
+STEPS = ("stepResponse", "stepNoSettle")
+_BY_TRACKING = ("tracking", "noRelation", *STEPS)
 _MARK = {"error": "✖", "warning": "⚠", "ok": "✓"}
 
 
@@ -97,7 +97,7 @@ def checked(store, run_id: str) -> Dict[str, Any]:
                 continue                                 # all along: the list says what is wrong with it
             f = {**f, "level": "warning", "t": at["t0"], "spans": [[at["t0"], at["t1"]]]}
             if f["code"] == "tracking":
-                f.update(code="trackingExcept", vals={**f["vals"], "from": "%.1f" % at["t0"], "to": "%.1f" % at["t1"]})
+                f.update(vals={**f["vals"], "from": "%.1f" % at["t0"], "to": "%.1f" % at["t1"]})
         elif not sigs and any(q["t0"] is not None and any(q["t0"] - 1.0 <= x[1] and x[0] <= q["t1"] + 1.0 for x in f.get("spans") or []) for q in every):
             pass                                         # (a message of the log names no signal: it is of an item when it came with it)
         elif f["level"] == "warning" and f["code"] != "rule" and not mine and not any(_bare(s) in {_bare(x) for q in every for x in q["signals"]} for s in sigs):
@@ -121,8 +121,10 @@ def _val(v: Any) -> str:
 def sentence(f: Dict[str, Any], lang: str) -> str:
     """A finding's sentence, as the Checks panel says it ("Vibration above 30 m/s² - highest 49.3 (VibeZ)")."""
     W = WORDS.get(lang, WORDS["en"])
-    key = "h_%s_%s" % (f.get("code"), f.get("level"))
     vals = f.get("vals") or {}
+    # the code is what a names file sets aside and other programs read: it stays, the sentence says the case (HealthRow.tsx has the same)
+    word = "trackingExcept" if f.get("code") == "tracking" and "from" in vals else "stepSlow" if f.get("code") == "stepResponse" and vals.get("slow") else f.get("code")
+    key = "h_%s_%s" % (word, f.get("level"))
     if f.get("code") == "rule" and lang != "en" and isinstance(f.get("req"), dict) and vals.get("msg"):
         from app.reportparts import _req_msg                 # RC4 (lecturer 3.6): a profile's limit in Hebrew too
         from app.reportparts_base import S

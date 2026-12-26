@@ -167,7 +167,7 @@ export const en = {
   h_rule_error: "{name} – {msg} ({profile})",
   hTitle_nonFinite: "Not a number",
   hTitle_oscillation: "Oscillation",
-  hTitle_tracking: "Command and response", hTitle_trackingExcept: "Command and response", hTitle_stepSlow: "Steps",
+  hTitle_tracking: "Command and response",
   hTitle_stepResponse: "Steps",
   hTitle_noRelation: "Not related",
   hTitle_noCommand: "No command",
