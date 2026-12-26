@@ -87,9 +87,10 @@ const NAMED = /[^\s,;:()"'\u2066-\u2069]*[\u0590-\u05ff][^\s,;:()"'\u2066-\u2069
 // (a sentence that ends is not inside it: "RMS 1.152. 11"; the report's page has the same rule: backend/app/report.py names_ltr)
 const UNIT = "m/s²|m/s2|m/s|km/h|km|mm|cm|µm|m|ms|s|rad/s|rad|deg/s|deg|kHz|MHz|Hz|kg|g|kN|N|kW|W|mV|V|mA|A|bar|kPa|Pa|l/min|rpm|kB|MB|ft|kt|NM";
 const WORD = "[\\w./\\\\@#%°²³µΩ[\\]-]*", FREE = "(?<![\\w.)\\]\\u0590-\\u05ff])";
-const RUN = new RegExp(`${NAMED.source}|${FREE}[-\u2212]?\\d[\\d.,]*[ \u00a0]?(?:${UNIT})(?![\\w/])|(?:${FREE}-?(?:\\.{0,2}[/\\\\])?)?(?:(?<![\\w.])\\d[\\d_.]*)?[A-Za-z]${WORD}(?:(?<![.])[ _:·×]+[A-Za-z0-9]${WORD})*`, "g");
+const COUNT = "[\\d.,]+[ \u00a0][\u0590-\u05ff]";                                  // "GPS 3 פעמים": the number is the Hebrew word's
+const RUN = new RegExp(`${NAMED.source}|${FREE}[-\u2212]?\\d[\\d.,]*[ \u00a0]?(?:${UNIT})(?![\\w/])|(?:${FREE}-?(?:\\.{0,2}[/\\\\])?)?(?:(?<![\\w.])\\d[\\d_.]*)?[A-Za-z]${WORD}(?:(?<![.:])(?:[ _×]+|:)(?!${COUNT})[A-Za-z0-9]${WORD})*`, "g");
 const NUM = "(?:\\d{4}-\\d\\d-\\d\\d )?[-\u2212]?\\d(?:[\\d.,:]*\\d)?", END = `(?:[\u2066\u2068]${NUM}\u2069|${NUM})`;
-const RANGE = new RegExp(`(?<![\\w.\u2066–-])${END}[ \u00a0]?–[ \u00a0]?${END}(?![\\w–]|\u2069)`, "g");
+const RANGE = new RegExp(`(?<![\\w.\u2066–-])${END}[ \u00a0\u2060]*–[ \u00a0\u2060]*${END}(?![\\w–]|\u2069)`, "g");
 /** "from – to" is one piece, read from left to right, wherever it stands: "50.8 – 55.8", never "55.8 – 50.8". */
 export const ranges = (s: string): string => (s.includes("–") ? s.replace(RANGE, "\u2066$&\u2069") : s);
 const WORD_END = /[.:·,\s-]+$/;

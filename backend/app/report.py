@@ -790,6 +790,8 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     title = html.escape(names_ltr(req.get("title") or "Signal Viewer report"))
     if lang == "he":
         intro, nav, panes, summary = page_ltr(intro), page_ltr(nav), page_ltr(panes), page_ltr(summary)
+        payload = {**payload, "tabs": [{**t, "plots": [{**p, "signals": [{**g, **({"label": names_ltr(g["label"], True)} if g.get("label") else {})} for g in p.get("signals") or []]}
+                                                     for p in t.get("plots") or []]} for t in payload.get("tabs") or []]}      # (the legend is written by the page itself)
     data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
     b = None if clip else report_brand.brand(req)
@@ -1089,11 +1091,11 @@ _WORD = r"[\w./\\@#%°²³µΩ\[\]-]"
 # a run of Latin words with the numbers and signs inside it (a sentence that ends is not inside it: "RMS 1.152. 11"), a number with
 # its Latin unit - the page's own rule (frontend/src/i18n/drawn.ts RUN)
 _LATIN_RUN = re.compile(rf"(?<![\w.)\]])[-\u2212]?\d[\d.,]*[ \u00a0]?(?:{_UNIT})(?![\w/])|(?<![\w.)\]])-?(?:\.{{0,2}}[/\\])?(?:\d[\d_.]*)?[A-Za-z](?:(?![\u0590-\u05FF]){_WORD})*"
-                        rf"(?:(?<![.])[ _:·×]+[A-Za-z0-9](?:(?![\u0590-\u05FF]){_WORD})*)*|(?<=[\u0590-\u05FF]-)[A-Za-z](?:(?![\u0590-\u05FF]){_WORD})*")
+                        rf"(?:(?<![.:])(?:[ _×]+|:)(?![\d.,]+[ \u00a0][\u0590-\u05FF])[A-Za-z0-9](?:(?![\u0590-\u05FF]){_WORD})*)*|(?<=[\u0590-\u05FF]-)[A-Za-z](?:(?![\u0590-\u05FF]){_WORD})*")
 _RUN_END = re.compile(r"[.:·,\s-]+$")
 _NUM1 = r"(?:\d{4}-\d\d-\d\d )?[-\u2212]?\d(?:[\d.,:]*\d)?"
 _END1 = rf"(?:[\u2066\u2068]{_NUM1}\u2069|{_NUM1})"
-_RANGE = re.compile(rf"(?<![\w.\u2066–-]){_END1}[ \u00a0]?–[ \u00a0]?{_END1}(?![\w–]|\u2069)")
+_RANGE = re.compile(rf"(?<![\w.\u2066–-]){_END1}[ \u00a0\u2060]*–[ \u00a0\u2060]*{_END1}(?![\w–]|\u2069)")
 
 
 def ranges_ltr(text: str) -> str:

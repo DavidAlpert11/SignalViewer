@@ -144,6 +144,8 @@ def test_what_is_written_in_a_hebrew_page_keeps_its_names_numbers_and_ranges():
     held = lambda s: names_ltr(s, True).replace("\u2066", "<").replace("\u2069", ">")                  # noqa: E731
     assert held("נתונים: טיסה_7.csv – CSV, 230.7 ש'") == "נתונים: <טיסה_7.csv> – <CSV>, 230.7 ש'"       # (was read 230.7_טיסה)
     assert held("שגיאת RMS 1.152. 11 מדרגות") == "שגיאת <RMS 1.152>. 11 מדרגות"
+    assert held("ctrlSpeed: 11 מדרגות, RMS 11.5 מ׳") == "<ctrlSpeed>: 11 מדרגות, <RMS> 11.5 מ׳"          # (the number is the word's)
+    assert held("באוויר\u00a03.2\u00a0–\u2060\u00a0130\u00a0ש'") == "באוויר\u00a0<3.2\u00a0–\u2060\u00a0130>\u00a0ש'"
     assert held("נשאר (50.8 – 55.8)") == "נשאר (<50.8 – 55.8>)" and held("5 – 6") == "<5 – 6>"
     assert names_ltr("5 – 6 GPS") == "5 – 6 GPS"                                                          # an English line: as it is
     page = page_ltr("<p title='a > b GPS'>ש&#x27; GPS &lt;x&gt;</p><code>ב GPS</code><script>'ב GPS'</script>")

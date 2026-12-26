@@ -100,6 +100,7 @@ test("the rule on every sentence the server says of four recordings (backend/tes
 test("a sentence that ends is not one piece with the next number; a number and its unit are; a range reads from the left", () => {
   drawInHebrew(true);
   expect(drawn("שגיאת RMS 1.152. 11 מדרגות")).toBe("שגיאת \u2068RMS 1.152\u2069. 11 מדרגות");
+  expect(drawn("ctrlSpeed: 11 מדרגות, INS2 3 פעמים, RMS 11.5 מ׳")).toBe("\u2068ctrlSpeed\u2069: 11 מדרגות, \u2068INS2\u2069 3 פעמים, \u2068RMS\u2069 11.5 מ׳");      // the count is the word's
   expect(drawn("עד -2.65 m/s² בשיא")).toBe("עד \u2066-2.65 m/s²\u2069 בשיא");
   expect(drawn("שגיאת 3D error כאן")).toBe("שגיאת \u20683D error\u2069 כאן");
   expect(drawn("נשאר (50.8 – 55.8) כך")).toBe("נשאר (\u206650.8 – 55.8\u2069) כך");

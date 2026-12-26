@@ -91,7 +91,7 @@ def test_a_limit_left_is_said_with_the_reports_times_and_the_signals_unit(tmp_pa
     assert "120.800" not in out["he"] and "121.100" not in out["he"]
     # 10: "not settled (1)" is explained once under the table that says it
     assert "| not settled (1) |" in out["en"] and out["en"].count("*not settled (n): n of the pair's steps had not settled") == 1
-    assert "| לא התייצב (1) |" in out["he"] and out["he"].count("*לא התייצב (n): n מהצעדים של הזוג לא התייצבו") == 1
+    assert "| לא התייצב (1) |" in out["he"] and out["he"].count("*לא התייצב (n): n מהמדרגות של הזוג לא התייצבו") == 1
     # 5: the list under the main table holds the ones NOT shown above
     assert "**The other differences** (" in out["en"] and "All differences" not in out["en"]
     assert "**שאר ההבדלים** (" in out["he"] and "כל ההבדלים" not in out["he"]
@@ -99,7 +99,7 @@ def test_a_limit_left_is_said_with_the_reports_times_and_the_signals_unit(tmp_pa
     assert "| Finding | At (s) |" in out["en"] and "When [s]" not in out["en"]
     assert "| ממצא | בזמן (ש') |" in out["he"] and "מתי [s]" not in out["he"]
     assert "| Duration (s) | Where it began |" in out["en"] and "| משך (ש') | איפה התחיל |" in out["he"]
-    assert "| צעדים | חריגת יתר |" in out["he"] and "| Overshoot |" not in out["he"]
+    assert "| מדרגות | חריגת יתר |" in out["he"] and "| Overshoot |" not in out["he"]
 
 
 def test_the_checks_note_on_units_stays_in_the_english_sentence():
