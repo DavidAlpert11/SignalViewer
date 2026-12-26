@@ -2,7 +2,8 @@
    The field starts empty: the app never writes the reason. Kept with the study; one Undo. */
 import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
-import { useT } from "../../i18n";
+import { ltr, useT } from "../../i18n";
+import { useApp } from "../../store";
 import { choose, goalsSaid, numbered, said, setSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
 import { partOf } from "../../sweeps/coverage";
 import { inOrder, nameValue, ofTable } from "../../sweeps/naming";
@@ -31,6 +32,7 @@ export default function ChooseOne({ study, c, line, primary, bare, uncounted }: 
 
 function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: string; count: () => void }; study: Study; c: Conclusion | null; line?: SetValues | null; /** the choice is edited: it is the one that is taken */ edit?: boolean; close: () => void }) {
   const t = useT();
+  const lang = useApp((x) => x.lang);
   const box = useRef<HTMLDivElement>(null), first = useRef<HTMLTextAreaElement>(null);
   const pinned = study.view.pinned, ticks = study.view.rerun, want = useScreen(study.tableId).want ?? null;
   const [row, setRow] = useState<SetValues | null>(null), [ticked, setTicked] = useState<SetValues[]>([]);
@@ -70,6 +72,8 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
     ...ticked.map((values, i) => ({ key: `t${i}`, mark: "", values, note: t("rvChooseTicked"), mine: true })),
     ...(row ? [{ key: "row", mark: "", values: row, note: t("rvChooseOpen"), mine: true }] : []),
     ...(line ? [{ key: "line", mark: "", values: line, note: t("rvChooseLine"), mine: true }] : []),
+    // (they meet the limits, and what they give is only known as below something)
+    ...(c?.only_known ?? []).filter((x) => x.holds !== false).slice(0, TICKS).map((x) => ({ key: `b${x.set}`, mark: "", values: ofTable(x.values as SetValues, x.table), note: nameValue(goal, ltr(x.text, lang)) })),
     ...(c?.places ?? []).map((p) => ({ key: `p${p.n}`, mark: p.n === 1 ? "★" : numbered(c!, p) ? String(p.n) : "", values: ofTable(p.values as SetValues, p.table), note: placeSaid(p) })),
     // (each value that is preferred for other reasons: the answer the page shows for it, by its name)
     ...(c?.preferred ?? []).filter((p) => p.values && p.goal !== null).map((p) => ({ key: `f:${p.column}`, mark: "", values: ofTable(p.values as SetValues, p.place?.table), note: p.place ? placeSaid(p.place) : goalsSaid(t, goal, p.goal, p.goals) })),

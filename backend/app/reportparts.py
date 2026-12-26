@@ -241,7 +241,7 @@ def _navigation(p: Part, objs: List[dict], ref: dict, why: str, o: Dict, file: s
         for obj, rs in by.items():
             w = max(rs, key=lambda r: r["max_abs"] or 0)
             p.hl("info", 0.5 + (w["p95_abs"] or 0) / (1 + abs(w["p95_abs"] or 0)) * 0.1,
-                 S_["nav_hl"].format(o=named(obj), q=S_["qty"][q], max=fmt(w["max_abs"]), u=u, t=secs(w["t_max_abs"]), p95=fmt(w["p95_abs"])))
+                 S_["nav_hl"].format(o=named(obj), q=S_["qty_far"].get(q, S_["qty"][q]), max=fmt(w["max_abs"]), u=u, t=secs(w["t_max_abs"]), p95=fmt(w["p95_abs"])))
         # the plots come after every file's tables (navigation): one plot per axis, each object a line
         obs = sorted(by, key=lambda ob: -max(r["rms"] or 0 for r in by[ob]))[:o.get("top", 4)]
         for c in [c for c in res["errors"][q][obs[0]] if c not in ("horizontal error", "vertical error")]:

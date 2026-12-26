@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { niceTicks, roundOutward } from "./scales";
+import { fmtValue, niceTicks, roundOutward } from "./scales";
 
 // TR13 (owner, 2026-12-06: "the Y axis has no numbers"): an axis's numbers - nice steps between its ends
 describe("niceTicks", () => {
@@ -24,5 +24,14 @@ describe("roundOutward", () => {
     expect(roundOutward(5, "<=")).toBe(5);
     expect(roundOutward(0.25, ">=")).toBe(0.25);
     expect(roundOutward(0, "<=")).toBe(0);
+  });
+});
+
+// the same cases stand in backend/tests/test_sweep_numbers.py: one value is never written two ways
+const WRITTEN: [number, string][] = [[18.715, "18.72"], [4682.5, "4683"], [2.5, "2.5"], [0.12345, "0.1235"], [-18.715, "-18.72"], [18.7149, "18.71"], [28583.4, "28583"], [1234567.5, "1234568"], [4.565, "4.565"], [1.0005, "1.001"], [99995, "99995"], [9.9995, "10"], [0.0010005, "0.001001"]];
+describe("fmtValue rounds as the server does", () => {
+  it.each(WRITTEN)("%f", (v, want) => {
+    expect(fmtValue(v)).toBe(want);
+    expect(fmtValue(Math.fround(v))).toBe(want);                 // as a column of an answer comes
   });
 });

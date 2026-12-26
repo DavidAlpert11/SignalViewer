@@ -79,7 +79,7 @@ export interface SweepSummary {
   asks?: FileAsk[];
 }
 /** How a file is read, when a person says it: the row of the names (the first is 1), what a comma is, blanks as the value above them. */
-export interface HowRead { header?: number; decimal?: "," | "."; fill?: boolean; /** rows of the file that are runs, or none, whatever they look like */ keep?: number[]; drop?: number[];
+export interface HowRead { header?: number; decimal?: "," | "."; /** ... of a column alone */ marks?: Record<string, "," | ".">; /** the columns whose mark is not known are asked one by one */ each?: boolean; fill?: boolean; /** rows of the file that are runs, or none, whatever they look like */ keep?: number[]; drop?: number[];
   /** labels that differ by spaces and case are one; similar: by - and _ too */ join?: boolean; similar?: boolean; /** numbers that say nothing was measured */ missing?: number[]; /** the lines above the blocks as a column */ blocks?: boolean;
   units?: Record<string, string>; cells?: Record<string, "numbers" | "words" | "yesno">; /** which of an Excel file's sheets */ sheet?: string }
 /** Where the file can be read in two ways: the question, each way and which is taken until it is answered. */

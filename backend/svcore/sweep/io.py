@@ -28,7 +28,7 @@ class SweepError(ValueError):
     pass
 
 
-READ = 4                      # how a table is read: a copy kept by an older way is not used
+READ = 5                      # how a table is read: a copy kept by an older way is not used
 
 
 def _cache_path(path: str, chosen: Any = None) -> str:
@@ -227,7 +227,8 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
     header and no rows gives a table of no rows (a folder's file), not an error.
     A table a person made (svcore/sweep/layout.py): a title above the names, a line of units, a total at the bottom are no runs, and blanks that mean
     "as above" are read so - df.attrs["layout"] says each, with its row, and `asks` where it can be read in two ways (svcore/sweep/readings.py).
-    chosen, by hand (CHOSEN): header - the row of the names (the first row is 1); decimal - "," or "."; fill - whether blanks are read as the value above
+    chosen, by hand (CHOSEN): header - the row of the names (the first row is 1); decimal - "," or "."; marks - {column: its own};
+    each - the columns whose mark is not known are asked one by one; fill - whether blanks are read as the value above
     them; keep / drop - rows of the file that are runs, or are none, whatever they look like; join - labels that differ by spaces and case are one (similar:
     and by - or _); missing - the numbers that stand for "not measured"; blocks - the lines above the blocks as a column; units - {column: its unit};
     cells - {column: "numbers" ("12 mm" is 12) "yesno" (yes is 1, no is 0) or "words" (left as they are)};
@@ -262,8 +263,9 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
         first = next((i for i, c in enumerate(cells) if any(x.strip() for x in c)), 0)
         shown = _percents(path, sheet, at + 1 - nameless + (units is not None), df)
         lines = np.array([i for i in range(at + 1 - nameless, at + 1 - nameless + len(df) + (units is not None)) if i != units]) + 1
-        now, ask = readings.marks(df, decimal == ",", False, bool(decimal), names, sheet=True)
-        return _as_meant(df, path, lines, {**({"asks": [ask]} if ask else {}), **_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": sheet, "names": [str(x) for x in sheets][:50]}} if len(sheets) > 1 else {})}, empty_ok, chosen, commas=(now or decimal) == ",", names=names, own=[c.strip() for c in cells[at]] if at < len(cells) else [])
+        now, own, ask = readings.marks(df, decimal == ",", False, bool(decimal), names, sheet=True, given=chosen.get("marks"), each=bool(chosen.get("each")))
+        said = _own_marks(df, df, own, names, chosen.get("marks"))
+        return _as_meant(df, path, lines, {**({"asks": ask} if ask else {}), **({"marks": said} if said else {}), **_laid(df, at, units, cells[units] if units is not None else [], first, header), **({"nameless": True} if nameless else {}), **({"percent": shown} if shown else {}), **({"sheets": {"n": len(sheets), "name": sheet, "names": [str(x) for x in sheets][:50]}} if len(sheets) > 1 else {})}, empty_ok, chosen, commas=(now or decimal) == ",", names=names, own=[c.strip() for c in cells[at]] if at < len(cells) else [])
     big = use_cache and HAVE_ARROW and os.path.getsize(path) >= CACHE_MIN_BYTES
     if big:
         cp = _cache_path(path, sorted(chosen.items(), key=str))
@@ -290,12 +292,13 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
         its, empty = line_kinds(data if form.encoding != "utf-16" else data.decode("utf-16", "replace").encode(), form.delim == "\t")
         its = its[(its > form.header + 1) & (its != (form.units or -1) + 1)]
         lines, blank = its if len(its) == len(df) else lines, [int(x) for x in empty if x > form.header + 1]
-    now, ask = readings.marks(df, form.decimal == ",", form.quoted, bool(decimal), form.names)
+    now, own, ask = readings.marks(df, form.decimal == ",", form.quoted, bool(decimal), form.names, given=chosen.get("marks"), each=bool(chosen.get("each")))
     if now:                                               # (the cells say another mark than the first lines did: read so)
         form = _Form(path, header, now)
         df = _read_csv_loose(path, form)
-    df = _as_meant(df, path, lines, {**_laid(df, form.header + form.nameless, form.units, form.unit_cells, form.first, header), **({"nameless": True} if form.nameless else {}),
-                                     **({"comma": True} if form.decimal == "," else {}), **({"asks": [ask]} if ask else {})}, empty_ok, chosen, blank, form.decimal == ",", form.names, [c.strip() for c in form.cells[form.header]] if 0 <= form.header < len(form.cells) and not form.nameless else [])
+    said = _own_marks(df, _read_csv_loose(path, form, as_text=True), own, form.names, chosen.get("marks")) if own else []
+    df = _as_meant(df, path, lines, {**({"marks": said} if said else {}), **_laid(df, form.header + form.nameless, form.units, form.unit_cells, form.first, header), **({"nameless": True} if form.nameless else {}),
+                                     **({"comma": True} if form.decimal == "," and not (said and "." in own.values()) else {}), **({"asks": ask} if ask else {})}, empty_ok, chosen, blank, form.decimal == ",", form.names, [c.strip() for c in form.cells[form.header]] if 0 <= form.header < len(form.cells) and not form.nameless else [])
     if big:
         # the Parquet copy is for the next time: written beside the work, not before the table opens (owner,
         # 2026-12-06: an 800 MB file took long - the copy was a third of it); the table is read only, never changed
@@ -303,6 +306,22 @@ def read_table(path: str, use_cache: bool = True, empty_ok: bool = False, **chos
         th.start()
         _WRITING[:] = [x for x in _WRITING if x.is_alive()] + [th]
     return df
+
+
+def _own_marks(df: pd.DataFrame, text: pd.DataFrame, own: Dict[int, str], names: Sequence[str], given: Optional[Dict[str, str]]) -> List[Dict[str, Any]]:
+    """The columns that have a decimal mark of their own read with it (in place), from their cells as they are written (`text`): [{columns, cell, read}] of those a person said."""
+    said: Dict[Tuple[str, bool], Dict[str, Any]] = {}
+    for i, mark in own.items():
+        was = text.iloc[:, i].astype(object)
+        now = readings.with_mark(was, mark)
+        num = pd.to_numeric(now, errors="coerce")
+        df.isetitem(i, num if num.notna().sum() == now.notna().sum() else now)
+        name = names[i] if i < len(names) and names[i] else str(df.columns[i])
+        cell = next((x.strip() for x in was if isinstance(x, str) and re.fullmatch(r"\s*[-+]?[1-9]\d{0,2}[.,]\d{3}\s*", x)), None)
+        if name in (given or {}) and cell:
+            here = said.setdefault((mark, mark in cell), {"columns": [], "cell": cell, "read": cell.replace(",", ".") if mark in cell else re.sub(r"[.,]", "", cell)})
+            here["columns"].append(name)
+    return list(said.values())
 
 
 def _sheet(path: str, name: Optional[str]) -> str:
@@ -431,7 +450,7 @@ def _as_meant(df: pd.DataFrame, path: str, lines: np.ndarray, laid: Dict[str, An
     n = len(where) if text else len(dropped)
     df.attrs = {"skipped": {"rows": n, "where": [{"file": os.path.basename(path), "lines": where[:SKIPPED_LINES_SHOWN] if text else []}] if n else []}}
     if notes:
-        df.attrs["not_numbers"] = [{**x, "column": to.get(x["column"], x["column"]), "row": int(lines[x["row"] - 2]), **{k: {**x[k], "row": int(lines[x[k]["row"] - 2])} for k in ("rest", "bound") if x.get(k)}} for x in notes]
+        df.attrs["not_numbers"] = [{**x, "column": to.get(x["column"], x["column"]), "row": int(lines[x["row"] - 2]), **({"rest": {**x["rest"], "row": int(lines[x["rest"]["row"] - 2])}} if x.get("rest") else {}), **({"bounds": [{**y, "row": int(lines[y["row"] - 2])} for y in x["bounds"]]} if x.get("bounds") else {})} for x in notes]
     if bounds:
         df.attrs["bounds"] = {to.get(c, c): xs for c, xs in bounds.items()}
     if words:
@@ -520,9 +539,13 @@ def _is_parse_error(e: Exception) -> bool:
     return (HAVE_ARROW and isinstance(e, pa.ArrowInvalid)) or isinstance(e, pd.errors.ParserError)
 
 
-def _read_csv_loose(path: str, form: Optional["_Form"] = None) -> pd.DataFrame:
-    """The slower reader that skips a line of spaces (pyarrow wants every line to have every column)."""
+def _read_csv_loose(path: str, form: Optional["_Form"] = None, as_text: bool = False) -> pd.DataFrame:
+    """The slower reader that skips a line of spaces (pyarrow wants every line to have every column). as_text: its cells as they are written."""
     f = form or _Form(path)
+    if as_text:
+        if f.nameless:
+            return pd.read_csv(path, sep=f.delim, dtype=str, header=None, skiprows=f.skip or None, keep_default_na=False, na_values=_EMPTY, encoding=f.encoding.replace("utf-8-sig", "utf-8"))
+        return read_csv_rows(path, sep=f.delim, dtype=str, skip_blank_lines=True, keep_default_na=False, na_values=_EMPTY, encoding=f.encoding.replace("utf-8-sig", "utf-8"), **({"skiprows": f.skip} if f.skip else {}))
     if f.nameless:
         df = pd.read_csv(path, sep=f.delim, decimal=f.decimal, header=None, skiprows=f.skip or None, keep_default_na=False, na_values=_EMPTY, encoding=f.encoding.replace("utf-8-sig", "utf-8"))
         return df.set_axis([f"column {i + 1}" for i in range(df.shape[1])], axis=1)
@@ -625,7 +648,7 @@ def tidy(df: pd.DataFrame, commas: bool = False, by_hand: Optional[Dict[str, str
             if got := bounds_of(col, bad_at, lambda c: numbers_of(c, commas)):          # ("<0.05": what a limit may be judged by)
                 bounds[str(df.columns[i])] = got
                 known = {x[0] for x in got}
-                notes[-1]["bound"] = {"cell": str(col.iloc[got[0][0]]).strip()[:20], "row": got[0][0] + 2}
+                notes[-1]["bounds"] = [{"cell": str(col.iloc[j]).strip()[:20], "row": j + 2, "is": [s, x]} for j, s, x in got]
                 if (rest := next((int(j) for j in bad_at if int(j) not in known), None)) is not None:
                     notes[-1]["rest"] = {"first": str(col.iloc[rest])[:40], "row": rest + 2}
             df.isetitem(i, num)
@@ -887,7 +910,7 @@ def _whole_tables(files: List[str]) -> bool:
     return True
 
 
-CHOSEN = ("header", "decimal", "fill", "keep", "drop", "join", "similar", "missing", "blocks", "units", "cells", "sheet")              # how a file is read, when a person says it (a recipe's `read`)
+CHOSEN = ("header", "decimal", "marks", "each", "fill", "keep", "drop", "join", "similar", "missing", "blocks", "units", "cells", "sheet")              # how a file is read, when a person says it (a recipe's `read`)
 
 
 def read_any(path: str, read: Optional[Dict[str, Any]] = None) -> pd.DataFrame:

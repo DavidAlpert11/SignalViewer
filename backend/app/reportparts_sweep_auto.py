@@ -201,7 +201,7 @@ def auto(p: Part, df, roles: Dict[str, str], guessed: bool, o: Dict, src: str = 
         if fails:
             f0 = fails[0]["name"]
             fail = w["never"].format(f=f0) if b["failRate"] == 0 else w["fails"].format(f=f0, p=_pct(b["failRate"]))
-        name = " · ".join("%s %s" % (k, _v(v)) for k, v in b["values"].items())
+        name = " · ".join("%s %s" % (k, _v(v)) for k, v in b["values"].items() if v is not None and v == v)
         p.say(w["best_flat" if flat else "best"].format(set=name, worst=worst or "—", fail=fail))
         for x, t in told:                               # not yet the answer: said with it, not among the tips
             if x["code"] in NOT_YET:

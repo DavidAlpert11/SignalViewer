@@ -6,6 +6,7 @@ the command line print it. Every part is a sentence as in conclude.py ({code, ar
             scenario) | missing (runs did not come back) | unmatched (they came back with other inputs) | incomplete (no
             combination has every scenario it should have: none can be judged) | never_sent (some lack a scenario value added
             since) | so_far (a round runs now)
+            | unranked (some meet the limits, and of none of them the goal is a number: "<0.05")
     mark    star | none (a best that is not final: an empty circle) | luck (a grey star) | chosen | null
     lines   [{mark, set, parts, text}]; notes: what may not be missed whatever the state
     main    the action that comes first; null: none does"""
@@ -123,7 +124,8 @@ class _Head:
         if not self.goal:
             return []
         if not self.many:
-            return [said("h_val", goal=self.goal, then=_py(self.y[i]))]
+            only = next((x["text"] for x in self.c.get("only_known") or [] if x["set"] == i), None)
+            return [said("h_val", goal=self.goal, then=only or _py(self.y[i]))]
         d = self.a["data"]
         return [said("h_val", goal=str(o["column"]), then=_py((self.y if not k else d[f"#obj{k}"])[i])) for k, o in enumerate(self.q["objectives"]) if not k or f"#obj{k}" in d]
 
@@ -139,9 +141,9 @@ class _Head:
 
     def beside(self, x: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         b = x["beside"]
-        if x["stands"] not in ("solid", "edge", "single", "unknown") or not b["all"]:
+        if x["stands"] not in ("solid", "edge", "single", "unknown", "fails") or not b["all"]:
             return None
-        if x["stands"] == "unknown":
+        if x["stands"] == "unknown" or x["stands"] == "fails" and not b["run"]:
             if b.get("blank"):
                 return said("h_unknown_blank", k=b["blank"], all=b["all"])
             if b["run"] == 1:
@@ -159,6 +161,8 @@ class _Head:
         lost = "runs_missing" in w or "round_not_matched" in w
         if not self.goal:
             return "no_goal"
+        if self.c["state"] == "unranked":
+            return "unranked"
         if (not p.n_sets or not np.isfinite(self.y).any()) and not lost:
             return "nothing"
         if "so_far" in w:
@@ -188,6 +192,23 @@ class _Head:
         if not self.conds or not self.p.n_sets:
             return {"title": said("h_no_goal"), "lines": []}
         return {"title": said("h_meet_where" if n["where"] else "h_meet", k=n["holding"], of=n["sets"]), "lines": [_line([said("h_set_goal")])]}
+
+    def not_ranked(self) -> List[Dict[str, Any]]:
+        """Of those that meet the limits, the ones whose goal is only known as below, or above, something."""
+        return [x for x in self.c.get("only_known") or [] if x["holds"] is not False and self.complete[x["set"]]]
+
+    def below(self, xs: List[Dict[str, Any]], code: str) -> List[Dict[str, Any]]:
+        out = []
+        for low in (True, False):
+            of = [x["x"] for x in xs if x["below"] is low]
+            if of:
+                out.append(said(f"{code}_{'below' if low else 'above'}" + ("" if self.conds else "_free"), k=len(of), goal=self.goal, then=max(of) if low else min(of)))
+        return out
+
+    def unranked(self) -> Dict[str, Any]:
+        xs, n = self.not_ranked(), self.a["counts"]
+        line = _line([said("h_set", set=_set({k: _py(self.a["data"][k][xs[0]["set"]]) for k in self.p.params}))]) if len(xs) == 1 else None
+        return {"title": said("h_meet", k=n["holding"], of=n["sets"]) if self.conds else said("h_no_rank"), "lines": [x for x in (line, _line(self.below(xs, "h_only"))) if x]}
 
     def nothing(self) -> Dict[str, Any]:
         return {"title": said("h_nothing_of", goal=self.goal) if self.p.n_sets else said("h_nothing"), "lines": []}
@@ -434,6 +455,8 @@ class _Head:
     # ---- the rest
     def notes(self, state: str) -> List[Dict[str, Any]]:
         out, w = [], self.warn
+        if state in ("ok", "luck") and (xs := self.not_ranked()):
+            out += self.below(xs, "h_left_out")
         x = w.get("program_changed")
         if x is not None:
             out.append(said("h_program", was=x["was_round"], now=x["round"]) if x["round"] != x["was_round"] else said("h_program_in", now=x["round"]))
@@ -525,6 +548,8 @@ def first_action(state: str, c: Dict[str, Any], can_run: bool, again: bool, sent
         return "complete" if can_run else "choose" if c["best"] else "scenarios"
     if state == "none_holds":
         return "between" if can_run else "limit"
+    if state == "unranked":
+        return "choose"
     if c["chosen"]:
         away = c["chosen"]["state"]
         return "tick" if away in ("round_off", "table_off") else "choose" if away != "counted" else "record" if can_run else "boss"

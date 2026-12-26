@@ -369,7 +369,7 @@ def test_the_closest_the_repeats_and_the_one_that_fails_beside_it_are_said_as_th
     from test_sweeps_ready_tables import _close_studies, _open_table, _step
 
     def seen(sel):
-        return "".join(c for c in pg.locator(sel).first.inner_text() if c not in "\u2066\u2067\u2068\u2069\u200e")
+        return plain(pg.locator(sel).first.inner_text())
 
     def ask(limit, goal, way):
         pg.evaluate("""([c, op, v, goal, way]) => window.__svSweeps.state().updateGoal({ conditions: [{ column: c, op, value: v, mode: 'all' }], optimize: [{ column: goal, direction: way, weight: 1 }] })""", [*limit, goal, way])
@@ -395,4 +395,28 @@ def test_the_closest_the_repeats_and_the_one_that_fails_beside_it_are_said_as_th
     pg.wait_for_function("() => document.querySelector('.sw-flow[data-flow=results]').innerText.includes('up to 3')")
     said = seen(".sw-flow[data-flow=results]")
     assert "the worst of its runs there (up to 3)" in said and "Sensitive: 1 of the 2 one step away does not meet the limit" in said and "not known" not in said.lower(), said[:900]
+    _close_studies(pg)
+
+
+def test_a_person_may_choose_one_that_fails_and_it_is_never_called_good(pg, tmp_path):
+    """Nothing meets the limit: a row ticked, *Choose this* - it did nothing. And what is said of a choice that breaks the limit is not that it "is good only at"."""
+    from test_sweeps_flow import _idle, _to_sweeps
+    from test_sweeps_ready_tables import _close_studies, _open_table, _step
+    (tmp_path / "hard.csv").write_text("x,y,cost\n" + "".join(f"{x},{y},{6 + abs(x - 2) + abs(y - 20) / 10 + x / 7:.3f}\n" for x in (1, 2, 3) for y in (10, 20, 30)))
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "hard.csv")
+    pg.evaluate("window.__svSweeps.state().updateGoal({ conditions: [{ column: 'cost', op: '<=', value: 5.5, mode: 'all' }], optimize: [{ column: 'cost', direction: 'min', weight: 1 }] })")
+    _idle(pg)
+    _step(pg, "results")
+    pg.locator("[data-testid=sw-places] [data-act=all]").click()
+    pg.locator(".rv-whole input[type=checkbox], .fr-list tbody input[type=checkbox]").nth(4).check()
+    pg.locator("[data-act=choose-ticked]").click()
+    box = pg.locator(".cho-box")
+    box.locator("textarea").fill("the only one in stock")
+    box.locator(".cho-ok").click()
+    pg.wait_for_function("() => document.querySelector('[data-testid=sw-chosen]')?.innerText.includes('the only one in stock')")
+    _idle(pg)
+    said = plain(pg.locator(".sw-flow[data-flow=results]").inner_text())
+    assert "does not meet the limit" in said and "is good" not in said and "stays good" not in said and "Solid" not in said, said[:900]
     _close_studies(pg)

@@ -114,6 +114,11 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
                 eps[-1]["t1"] = float(tm[-1])            # it was judged while the vehicle worked, and went on after it landed: it did not end there
         else:
             eps = [q for q in _answering(g, gaps.on_clock(g, tc[ok], yc[ok] - yc[ok].min()), e, level, eps) if not own["off"] or q["t1"] - q["t0"] >= 0.5]
+        # what is said of each is the two lines' own difference, over every sample of it
+        for q in eps:
+            said = rp.gap_said(tm, np.where(np.isfinite(given), err, np.nan), q["t0"], q["t1"])
+            if said:
+                q.update(peak=said["peak"], at=said["tPeak"], stood=said["stood"])
         w = win or {"t0": -np.inf, "t1": np.inf}
         seen = np.abs(err[(tm >= w["t0"]) & (tm <= w["t1"]) & np.isfinite(err)])
         out.append({"id": m, "kind": "loop", "words": {"m": _iso(m)}, "rests": rests, "often": often, "from": max(float(g[0]), win["t0"]) if win else float(g[0]), "most": float(seen.max()) if len(seen) else None, "e": e, "level": level, "episodes": eps, "order": order_of(m), "signals": [c, m],
@@ -386,7 +391,7 @@ def largest(store, rid: str, lang: str = "en", whole: bool = False) -> List[Dict
         ep = max(eps, key=lambda q: q.get("times", 0.0) * np.sqrt(q["t1"] - q["t0"]) or q["peak"])
         a = why(store, rid, g, ch, c, ep)
         d = during(g, ch, c, ep) if not a or a["state"] != "yes" else None
-        out.append({"id": c["id"], "kind": c["kind"], "text": w[c["kind"]].format(**c["words"]), "t0": ep["t0"], "t1": ep["t1"], "at": ep["at"], "peak": ep["peak"], "level": c["level"], **({"times": ep["times"]} if "times" in ep else {}),
+        out.append({"id": c["id"], "kind": c["kind"], "text": w[c["kind"]].format(**c["words"]), "t0": ep["t0"], "t1": ep["t1"], "at": ep["at"], "peak": ep["peak"], "stood": ep.get("stood"), "level": c["level"], **({"times": ep["times"]} if "times" in ep else {}),
                     "why": a and {**{k: a[k] for k in ("state", "share", "lag", "learnt", "leads", "asked")}, "signal": a["by"]["signal"], "text": why_words(a, w)},
                     "during": d and {**{k: v for k, v in d.items() if k != "words"}, "text": during_words(d, w, len(c["episodes"]))}})
         if whole:                                        # (the report draws it)

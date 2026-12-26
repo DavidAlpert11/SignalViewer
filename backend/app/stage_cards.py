@@ -8,18 +8,19 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from app.reportparts_base import over_text
 from app.departures import _bare, _secs, _with, iso, num, short_of, unit_in, unit_off
+from svcore.chain import fastest
 
 W = {
     "en": {"wp": "Waypoint {k}", "aim": "To", "near": "Nearest", "at": "At (s)", "how": "Reached", "yes": "yes", "no": "missed", "skip": "skipped", "ahead": "not before the recording ended", "within": "Reached: within {r} m.",
            "loop": "Loop", "delay": "Delay", "over": "Overshoot", "steady": "Steady error", "limit": "At its limit", "usual": "{v}, most of the time {u}",
-           "act": "Actuator", "rate": "Fastest", "found": "What stands out", "sensor": "Sensor", "sol": "Solution", "most": "Farthest from {r}", "judged": "Judged", "doubt": "in doubt: more than {d} m", "doubt_": "in doubt", "doubt_sigma": "in doubt: {k} × its own uncertainty", "fine": "nothing off", "unjudged": "not judged: nothing to measure it by",
+           "act": "Actuator", "rate": "Fastest, sample to sample", "found": "What stands out", "sensor": "Sensor", "sol": "Solution", "most": "Farthest from {r}", "judged": "Judged", "doubt": "in doubt: more than {d} m", "doubt_": "in doubt", "doubt_sigma": "in doubt: {k} × its own uncertainty", "fine": "nothing off", "unjudged": "not judged: nothing to measure it by",
            "ok_guidance": "Every waypoint was reached ({n}), the farthest pass at {d} m.", "ok_guidance1": "The waypoint was reached, passed at {d} m.", "ok_ahead": "Every waypoint it got to was reached ({n}), the farthest pass at {d} m.", "ok_target": "{s} was reached: {d} m, at {t} s.",
            "ok_loops": "Every loop followed its command ({n}).", "ok_loops1": "{s} followed its command.",
            "ok_sensors": "Nothing is off in the sensors ({n}).", "ok_sensors1": "Nothing is off in {s}.", "ok_actuators": "Every actuator moved as it was told ({n}).", "ok_actuators1": "{s} moved as it was told.", "ok_sixdof": "The physics model holds together: no jumps, nothing out of bounds, its speed fits its position.",
            "well": "Nothing off in: {list}.", "share": "% of the time"},
     "he": {"wp": "נקודת ציון {k}", "aim": "אל", "near": "הכי קרוב", "at": "בשנייה", "how": "הושג", "yes": "כן", "no": "הוחטא", "skip": "דולג", "ahead": "לא לפני שההקלטה נגמרה", "within": "הושג: עד {r} מ׳.",
            "loop": "חוג", "delay": "השהיה", "over": "חריגת יתר", "steady": "שגיאה מתמדת", "limit": "בגבול שלו", "usual": "{v}, רוב הזמן {u}",
-           "act": "מפעיל", "rate": "הכי מהר", "found": "מה בולט", "sensor": "חיישן", "sol": "פתרון", "most": "הכי רחוק מ־{r}", "judged": "נשפט", "doubt": "בספק: יותר מ־{d} מ׳", "doubt_": "בספק", "doubt_sigma": "בספק: פי {k} מאי הוודאות שלו", "fine": "שום דבר לא חריג", "unjudged": "לא נשפט: אין לפי מה למדוד",
+           "act": "מפעיל", "rate": "הכי מהר, מדגימה לדגימה", "found": "מה בולט", "sensor": "חיישן", "sol": "פתרון", "most": "הכי רחוק מ־{r}", "judged": "נשפט", "doubt": "בספק: יותר מ־{d} מ׳", "doubt_": "בספק", "doubt_sigma": "בספק: פי {k} מאי הוודאות שלו", "fine": "שום דבר לא חריג", "unjudged": "לא נשפט: אין לפי מה למדוד",
            "ok_guidance": "כל נקודות הציון הושגו ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_guidance1": "נקודת הציון הושגה, מעבר ב־{d} מ׳.", "ok_ahead": "כל נקודת ציון שהגיע אליה הושגה ({n}), המעבר הרחוק ביותר ב־{d} מ׳.", "ok_target": "{s} הושגה: {d} מ׳, בשנייה {t}.",
            "ok_loops": "כל חוג עקב אחרי הפקודה שלו ({n}).", "ok_loops1": "{s} עקב אחרי הפקודה שלו.",
            "ok_sensors": "שום דבר לא חריג בחיישנים ({n}).", "ok_sensors1": "שום דבר לא חריג ב־{s}.", "ok_actuators": "כל המפעילים ביצעו את הפקודות שלהם ({n}).", "ok_actuators1": "{s}: התנועה עקבה אחרי הפקודה.", "ok_sixdof": "המודל הפיזיקלי עקבי: בלי קפיצות, שום דבר מחוץ לתחום, והמהירות שלו מתאימה למיקום.",
@@ -122,7 +123,8 @@ def cards(store, rid: str, r: Dict[str, Any], d: Dict[str, Any], lang: str = "en
                     for x in e["ids"]:
                         what = what.replace(iso(_bare(sig(x))) + " ", "", 1)
                 held = n.get("atEnd") if n.get("atEnd") is not None else n.get("saturated")
-                card["rows"].append({"cells": [name(e), share(held), "—" if not n.get("rateMax") else _with(num(n["rateMax"]), u) + ("/s" if lg == "en" else "/ש׳"), what],
+                quick = fastest(*store.signal(e["ids"][-1])) if n.get("rateMax") else None          # of every sample it has, as its line shows it
+                card["rows"].append({"cells": [name(e), share(held), "—" if not quick else _with(num(quick), u) + ("/s" if lg == "en" else "/ש׳"), what],
                                      "off": q is not None, "ids": list(e["ids"]), "t": (q or {}).get("t0")})
             card["cols"] = [w["act"], w["limit"], w["rate"], w["found"]] if card["rows"] else []
             card["ok"] = w["ok_actuators1"].format(s=name(es[0])) if len(es) == 1 else w["ok_actuators"].format(n=len(es)) if es else ""

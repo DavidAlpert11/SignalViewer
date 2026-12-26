@@ -276,6 +276,7 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
             out["gnss"] = {"name": others[0][0]["name"], **u}
     rows = []
     lags: Dict[str, float] = {}
+    told: Dict[str, Tuple[np.ndarray, np.ndarray]] = {}  # against a receiver: the distance as it stands, its delay in it
     for o, tr in navs:
         if o is ref["obj"]:
             continue
@@ -292,6 +293,7 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
             t, d = apart(tr, at, got["lag"])
             if len(d) >= 20:                             # one fix off its place is the receiver's
                 d = np.median(np.lib.stride_tricks.sliding_window_view(np.r_[d[0], d, d[-1]], 3), axis=1)
+            told[o["name"]] = apart(tr, at)
         if len(d) >= 20:
             rows.append((o, t, d, quiet))
     if rows and not truth:                               # one of them agrees with it best: that is the most its own noise can be
@@ -303,6 +305,14 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
         unit = out["gnss"]["m"] if out["gnss"] else out["noise"]
         stands = True
         more: Dict[str, Any] = {}
+        far = float(d[i]), float(t[i])
+        if o["name"] in told:                            # what is said is what the distance reads there: judged without the delay and a lone fix, said with them in
+            ts, ds = told[o["name"]]
+            p_, q_ = around(d, i, 0.5 * float(d[i]))
+            in_ = np.flatnonzero((ts >= t[p_]) & (ts <= t[q_]) & (ds <= 1.5 * np.interp(ts, t, d)))
+            if len(in_):
+                top = int(in_[np.argmax(ds[in_])])
+                far = float(ds[top]), float(ts[top])
         if truth:                                        # the one rule ([[chain]] says the same)
             base = out["gnss"]["m"] if out["gnss"] else None
             if own is not None:
@@ -319,7 +329,7 @@ def compare(ref: Dict[str, Any], navs: Sequence[Tuple[Dict, Track]], receivers: 
         if not truth:                                    # what lasts is a gap: three fixes and more
             over = d > STANDS * max(out["noise"], 0.05)
             stands = bool(np.any(np.lib.stride_tricks.sliding_window_view(over, 3).all(axis=1)))
-        out["nav"].append({"name": o["name"], "max": float(d[i]), "t": float(t[i]), "usual": float(np.median(d)), "end": float(d[-1]),
+        out["nav"].append({"name": o["name"], "max": far[0], "t": far[1], "usual": float(np.median(d)), "end": float(d[-1]),
                            "seconds": float(d[i] / v) if v and v > 1.0 else None, "times": float(d[i] / unit) if unit else None, "stands": stands, **more})
     out["nav"].sort(key=lambda r: (-int(r["stands"]), -r["max"]))
     return out

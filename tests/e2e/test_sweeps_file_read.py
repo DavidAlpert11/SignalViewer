@@ -74,7 +74,7 @@ def test_what_can_be_read_in_two_ways_is_asked_and_answered_with_a_click(pg, tmp
     ask.locator("[data-now='0']").click()
     pg.wait_for_selector("[data-testid=sw-asks]", state="detached")
     _idle(pg)
-    assert pg.evaluate(kraft) < 1000 and pg.evaluate("window.__svSweeps.doc().tables[0].recipe.read.decimal") == "."
+    assert pg.evaluate(kraft) < 1000 and pg.evaluate("Object.values(window.__svSweeps.doc().tables[0].recipe.read.marks).join()") == "."
     # taken back in the dialog; there a row is left out, a unit is written
     pg.locator("[data-testid=sw-read-as] [data-act=file-read]").click()
     pg.locator("[data-act=frd-mark]").select_option(",")

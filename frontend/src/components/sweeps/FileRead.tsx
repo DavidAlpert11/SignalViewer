@@ -92,7 +92,7 @@ export default function FileReadDialog({ study, onClose }: { study: Study; onClo
               {r.slice(0, WIDE).map((c, k) => <td key={k}><bdi>{c}</bdi></td>)}{r.length > WIDE && <td>…</td>}</tr>)}</tbody></table></div>}
           {got && f && <div className="frd-ways">
             <label className="frd-way"><span>{t("frdMark")}</span>
-              <select className="su-in" data-act="frd-mark" value={read.decimal ?? ""} onChange={(e) => set("decimal", (e.target.value || undefined) as HowRead["decimal"])}><option value="">{t("frdAutoMark", { mark: iso(got.decimal) })}</option><option value=",">{t("frdMarkComma")}</option><option value=".">{t("frdMarkPoint")}</option></select></label>
+              <select className="su-in" data-act="frd-mark" value={read.decimal ?? ""} onChange={(e) => { set("decimal", (e.target.value || undefined) as HowRead["decimal"]); set("marks", undefined); set("each", undefined); }}><option value="">{t("frdAutoMark", { mark: iso(got.decimal) })}</option><option value=",">{t("frdMarkComma")}</option><option value=".">{t("frdMarkPoint")}</option></select></label>
             {left.map((x) => <label key={x.row} className="frd-check"><input type="checkbox" data-left={x.row} checked={!read.keep?.includes(x.row)} onChange={(e) => { const y = (read.keep ?? []).filter((r) => r !== x.row); if (!e.target.checked) y.push(x.row); set("keep", y.length ? y : undefined); }} />
               <span>{t("frdLeft", { row: x.row })}{LEFT[x.kind] && ` (${t(LEFT[x.kind])})`}{x.first && <>: <bdi>{x.first}</bdi></>}</span></label>)}
             <label className="frd-way"><span>{t("frdDrop")}</span><input className="su-in" dir="ltr" data-act="frd-drop" placeholder="21, 30-32" value={drop} onChange={(e) => setDrop(e.target.value)} /></label>
