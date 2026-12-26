@@ -1,6 +1,7 @@
-import type { RunInfo } from "./api";
+import type { ChainResult, RunInfo } from "./api";
 import { fmtDistance as fmtDistanceUnits } from "./mapDefaults";
 import type { MapObject } from "./store";
+import { unheld } from "./i18n/held";
 import { detectObjects } from "./objectDetect";
 
 /* Which signals of a file give a map object's position and attitude, guessed from their names. */
@@ -218,6 +219,7 @@ const RTL = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF]
  *  right): a right-to-left text (Hebrew, Arabic) has its runs reversed and the characters of its
  *  RTL runs reversed, while numbers and Latin words keep their own order ("מטוס 12" stays readable). */
 export function visualOrder(text: string): string {
+  text = unheld(text);                                    // (such drawing would show the marks themselves)
   if (!RTL.test(text)) return text;
   const runs = text.match(/[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF]+|[^\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF]+/g) ?? [text];
   const mirror: Record<string, string> = { "(": ")", ")": "(", "[": "]", "]": "[", "<": ">", ">": "<" };
@@ -245,8 +247,8 @@ export function bearing(lat1: number, lon1: number, lat2: number, lon2: number):
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 }
 /** Metres as "850 m" / "12.35 km". */
-export function fmtDistance(m: number, lang: string): string {
-  return fmtDistanceUnits(m, lang);                // P8: metres / km or feet / NM - mapDefaults.ts is the one formatter
+export function fmtDistance(m: number, lang: string, sign = false): string {
+  return fmtDistanceUnits(m, lang, undefined, sign);                // P8: metres / km or feet / NM - mapDefaults.ts is the one formatter
 }
 
 /** §7b (a 404 on /api/object_track in the owner's GPU run): its position is in files open now - a map redrawn
@@ -262,10 +264,10 @@ export function shownObjects(plot: { objects?: MapObject[] }): MapObject[] {
   return (plot.objects ?? []).filter((o) => !o.hidden);
 }
 
-/** P4 (1.26): the Map is the 3D view. A plot is "the Map" when it is a 3D map, or a map ("geo") with objects
- *  (a 2D-era map: drawn in 3D, From above). A map without objects stays the plain lon / lat X-Y on a map. */
-export function isMapPlot(p: { mode?: string; objects?: MapObject[] }): boolean {
-  return p.mode === "3d" || (p.mode === "geo" && (p.objects?.length ?? 0) > 0);
+/** Every map is the 3D view (owner, 2026-12-24). "geo" is what older versions called the flat map: it opens in 3D from above;
+ *  its longitude and latitude signals, where it has them, are drawn as tracks (mapDefaults.ts `withLineTracks`). */
+export function isMapPlot(p: { mode?: string }): boolean {
+  return p.mode === "3d" || p.mode === "geo";
 }
 
 /** The objects set on the workspace's maps that `plot` does not have yet (owner, 2026-12-09: the attitude view offers
@@ -313,4 +315,24 @@ export function suggestVectors(run: RunInfo): { n: string; e: string; kind: "win
     }
   }
   return null;
+}
+
+/** INS-L: the recording a signal is of - one the app made (a position turned into latitude / longitude) is its first source's. */
+export function recordingOf(sig: string | null | undefined, runs: { id: string; signals: { id: string; sources?: string[] }[] }[]): string | null {
+  let id = sig ?? "";
+  for (let k = 0; k < 8 && id.startsWith("derived/"); k++) id = runs.find((r) => r.id === "derived")?.signals.find((s) => s.id === id)?.sources?.[0] ?? "";
+  return id.includes("/") ? id.slice(0, id.indexOf("/")) : null;
+}
+
+/** The shape of a point aimed at - on the map, on its chip, and in the report (mapimage.AIM_MARK). */
+export const AIM_MARK: Record<NonNullable<MapObject["aim"]>, string> = { target: "✚", impact: "✕", waypoint: "◆", command: "■" };
+
+/** The predicted fall of a run that ended at its target: kept hidden, and off the row of objects until it is asked for (Tools). */
+export const isFoldedFall = (o: MapObject) => !!o.hidden && o.id.includes("-fall-");
+/** The falls that can be asked for: of each object whose recording ends in the air (the check's `end`), unless it is on the map already. */
+export function fallOffers(objects: MapObject[], chainOf: Record<string, { res: ChainResult }>): { o: MapObject; from: number | null; bc: number }[] {
+  return Object.values(chainOf).flatMap(({ res }) => Object.values(res.stages).flatMap((s) => s?.elements ?? []).filter((e) => e.kind === "end")).flatMap((e) => {
+    const o = objects.find((x) => x.lat === e.ids[0] && !x.id.includes("-fall-")), n = (e.numbers ?? {}) as { from?: number; bc?: number };
+    return o && o.alt && !objects.some((x) => x.id.startsWith(`${o.id}-fall-`)) ? [{ o, from: n.from ?? null, bc: n.bc ?? 0 }] : [];
+  });
 }

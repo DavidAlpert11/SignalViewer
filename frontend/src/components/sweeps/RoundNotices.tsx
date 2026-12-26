@@ -2,6 +2,7 @@
    runs of the last round with what can be done (rule V); a round whose rows came back with other inputs than were sent (B7:
    one example, *Count by number* / *Leave out*); values that came back a little different (B4). The numbers are the server's
    (loop.progress, launcher.status). */
+import { joined, marked } from "../../i18n/drawn";
 import { writtenRound } from "../../sweeps/writtenRound";
 import { said as concludedSaid } from "../../sweeps/conclusion";
 import { useState } from "react";
@@ -61,7 +62,7 @@ function useBest(b: LoopProgress["best"]): { value: string; set: string } {
   if (!b) return { value: "", set: "" };
   const say = (n: string, v: number) => `${n} ${fmtNum(v, "en", 4)}`.trim();
   const own = Object.entries(b.results ?? {});
-  return { value: own.length ? own.map(([n, v]) => say(n, v)).join(", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(readable(o?.expr ?? ""), b.score),
+  return { value: own.length ? joined(own.map(([n, v]) => say(n, v)), ", ") : termsOf(o).length ? say(t("swScoreOne"), 1 - b.score) : say(readable(o?.expr ?? ""), b.score),
     set: Object.entries(b.values).filter(([, v]) => v !== null && v !== undefined).map(([k, v]) => `${k} ${typeof v === "number" ? Number(v.toPrecision(6)) : v}`).join(", ") };
 }
 
@@ -78,7 +79,7 @@ function StarLine({ p, rounds }: { p: LoopProgress; rounds: number }) {
   const b = so ? so.best : p.best, best = useBest(b), on = p.computed_on;
   const said = <><bdi dir="ltr">{best.value}</bdi> · <bdi dir="ltr">{best.set}</bdi></>;
   if (part) return !b ? null : <p className="lp-best rx-now">{so ? t("rvBestSoFar", { n: fmtInt(so.back, lang), of: fmtInt(so.sent, lang), best: "" })
-    : never && !never.star && never.completed ? <><span aria-hidden="true">○</span> {t("rvBestOf", { n: fmtInt(never.completed, lang), of: fmtInt(never.of, lang), what: `\u2066${list(never.values)}\u2069` })}: </> : `${t("rxStar")}: `}{said}</p>;
+    : never && !never.star && never.completed ? <><span aria-hidden="true">○</span> {t("rvBestOf", { n: fmtInt(never.completed, lang), of: fmtInt(never.of, lang), what: marked`\u2066${list(never.values)}\u2069` })}: </> : `${t("rxStar")}: `}{said}</p>;
   // gone on without some of them: what the best stands on
   const back = gone && on && on.back !== on.sent;
   if (!b) return <span className="card-meta">{t("rcSoFar", { n: Math.max(rounds, p.points.length), back: p.runs.done + (p.written?.there ?? 0) })}</span>;

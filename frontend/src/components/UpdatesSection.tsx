@@ -1,6 +1,7 @@
 /* UP3: Settings ▸ Updates, and the choices it shares with the first-start question (UpdatesAskDialog): how to look for
    new versions (in a folder - the default -, in a folder and online, not at all), the folder, the version you have and
    the kind of installation, and Check now. Saved by the server (contracts_up_mr.md §1: POST /api/updates/settings). */
+import { marked } from "../i18n/drawn";
 import { useEffect, useState } from "react";
 import { api, type UpdatesMode } from "../api";
 import { useT, type TKey } from "../i18n";
@@ -57,7 +58,7 @@ export function UpdateChoices({ mode, folder, onMode, onFolder, onFolderDone, on
 }
 
 /** a time of the last scan, in the user's locale (isolated left-to-right inside a Hebrew sentence) */
-const when = (at: number | null | undefined) => (at ? `\u2066${new Date(at * 1000).toLocaleString()}\u2069` : "…");
+const when = (at: number | null | undefined) => (at ? marked`\u2066${new Date(at * 1000).toLocaleString()}\u2069` : "…");
 
 /** Settings ▸ Updates. Its rows are direct children of the settings body (the dialog's filter hides row by row). */
 export default function UpdatesSection() {

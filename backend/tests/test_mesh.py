@@ -1,4 +1,4 @@
-"""3D mesh models: svcore/mesh.py (OBJ / STL, placing, footprint, distance, line of sight), GET /api/mesh, a site file's
+"""3D mesh models: svcore/mesh.py (OBJ / STL, placing, distance, line of sight), GET /api/mesh, a site file's
 models, a place's `model`, the map picture."""
 import json
 import math
@@ -79,35 +79,6 @@ def test_place_heading_scale_and_up():
 
 # ---------------------------------------------------------------------------------------------- shapes
 
-def _area(ring):
-    a = np.asarray(ring)
-    return 0.5 * abs(float(np.dot(a[:, 0], np.roll(a[:, 1], -1)) - np.dot(a[:, 1], np.roll(a[:, 0], -1))))
-
-
-def test_footprint_of_a_cube_and_an_l():
-    v, f = cube_arrays()
-    rings = mesh.footprint(v, f)
-    assert len(rings) == 1 and len(rings[0]) <= 400
-    assert _area(rings[0]) == pytest.approx(4.0, rel=0.05)
-    # an L of three unit cubes: area 3
-    vs, fs = [], []
-    for k, (ox, oy) in enumerate([(0, 0), (1, 0), (0, 1)]):
-        vs += [(x / 2 + ox, y / 2 + oy, z / 2) for x, y, z in CUBE_V]
-        fs += [(a + 8 * k, b + 8 * k, c + 8 * k) for a, b, c in CUBE_F]
-    r = mesh.footprint(np.asarray(vs, float), np.asarray(fs))
-    assert len(r) == 1 and _area(r[0]) == pytest.approx(3.0, rel=0.06)
-
-
-def test_footprint_long_thin_ring_is_capped():
-    # a 400-sided prism: the outline keeps at most 400 points
-    n = 1000
-    ang = np.linspace(0, 2 * math.pi, n, endpoint=False)
-    v = np.vstack([np.column_stack([50 * np.cos(ang), 50 * np.sin(ang), np.zeros(n)]), [[0, 0, 0]]])
-    f = np.array([(i, (i + 1) % n, n) for i in range(n)])
-    r = mesh.footprint(v, f)
-    assert len(r[0]) <= 400 and _area(r[0]) == pytest.approx(math.pi * 2500, rel=0.03)
-
-
 def test_distance_to_a_cube_is_to_the_surface():
     v, f = cube_arrays()
     pts = np.array([[1, 1, 5], [5, 1, 1], [1, 1, 1], [4, 4, 4], [1, 1, 2], [-1, 1, 1], [3, 3, 1]], dtype=float)
@@ -157,8 +128,6 @@ def test_endpoint_cube_and_errors(tmp_path):
     assert d["name"] == "cube.obj" and d["triangles"] == 12 and len(d["vertices"]) == 24 and len(d["indices"]) == 36
     assert d["bounds"] == {"min": [0.0, -2.0, 0.0], "max": [2.0, 0.0, 2.0]}     # heading 90: the cube's north side turns east
     assert d["base"] == 100.0 and d["top"] == 102.0
-    ring = np.asarray(d["footprint"][0])
-    assert ring[:, 0].min() < 32.0 and ring[:, 1].min() >= 34.0 - 1e-6
     assert c.get("/api/mesh", params={"path": str(tmp_path / "x.obj")}).status_code == 400
     (tmp_path / "x.step").write_bytes(b"ISO-10303")
     bad = c.get("/api/mesh", params={"path": str(tmp_path / "x.step")})
@@ -184,13 +153,13 @@ def test_site_model_clearance_and_hidden_point(tmp_path):
     assert s["models"][0]["file"] == str(tmp_path / "cube.obj") and s["structures"] == []
     # the vehicle hovers 5 m east of the block's east face... the block spans 0..2 m east of the origin
     e = 7.0
-    lon = LON0 + math.degrees(e / (site.R_EARTH * math.cos(math.radians(LAT0))))
+    lon = LON0 + math.degrees(e / (site._radii(LAT0)[1] * math.cos(math.radians(LAT0))))
     t = np.arange(3.0)
     r = site.inspect(s, t, [LAT0 + 2e-6] * 3, [lon] * 3, [11.0] * 3)
     assert r["clearance"]["body"] == "Block" and r["clearance"]["d"] == pytest.approx(5.0, abs=0.1)
     assert r["bodies"][0]["name"] == "Block"
     # the point stands 4.4 m north of the origin: from the south side the block hides it (the vehicle is south of the cube)
-    lat_s = LAT0 - math.degrees(3.0 / site.R_EARTH)
+    lat_s = LAT0 - math.degrees(3.0 / site._radii(LAT0)[0])
     hidden = site.inspect(s, t, [lat_s - 1e-5] * 3, [LON0 + 1e-6] * 3, [11.0] * 3)
     assert hidden["points"][0]["seen"] is False and hidden["points"][0]["why"] == "hidden"
     seen = site.inspect(s, t, [LAT0 + 8e-5] * 3, [LON0 + 1e-6] * 3, [11.0] * 3)
@@ -218,7 +187,7 @@ def test_places_emits_the_model_and_clean_keeps_or_drops_it(tmp_path):
     s = _site_with_model(tmp_path, heading=30, scale=2, up="y")
     pl = site.places(s, "k")[0]
     assert pl["kind"] == "point" and pl["id"] == "k-m0" and pl["alt"] == 10.0
-    assert pl["model"] == {"file": str(tmp_path / "cube.obj"), "heading": 30.0, "scale": 2.0, "up": "y"}
+    assert pl["model"] == {"file": str(tmp_path / "cube.obj"), "heading": 30.0, "scale": 2.0, "up": "y", "site": True}     # judged by its site file
     assert places.clean(pl)["model"] == pl["model"]
     old = places.clean({"name": "x", "kind": "point", "lat": 1, "lon": 2})
     assert "model" not in old
@@ -227,22 +196,6 @@ def test_places_emits_the_model_and_clean_keeps_or_drops_it(tmp_path):
     assert places.clean({"kind": "point", "lat": 1, "lon": 2, "model": {"file": "a.obj"}})["model"] == {"file": "a.obj", "heading": 0.0, "scale": 1.0, "up": "z"}
     from svcore import kml
     assert "<Point>" in kml.place_kml(pl)
-
-
-def test_map_image_draws_the_model_footprint_and_survives_a_broken_file(tmp_path):
-    from app import mapimage
-    path = cube_obj(tmp_path / "cube.obj", scale=10.0)
-    p = places.clean({"id": "m", "name": "Block", "kind": "point", "lat": LAT0, "lon": LON0, "color": "#8b949e",
-                      "model": {"file": path}})
-    assert mapimage._model_rings(p)
-    p2 = places.clean({"id": "n", "name": "Gone", "kind": "point", "lat": LAT0, "lon": LON0, "model": {"file": str(tmp_path / "no.obj")}})
-    assert mapimage._model_rings(p2) == []
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    fig, ax = plt.subplots()
-    mapimage._draw_places(ax, [p, p2], 1.0, "#000", "#fff")
-    plt.close(fig)
 
 
 def test_the_bridge_example_model_stays_inside_the_prisms():
@@ -257,7 +210,7 @@ def test_the_bridge_example_model_stays_inside_the_prisms():
     e0, n0 = site.to_local(lat0, lon0, o)
     a = np.asarray(v)
     d = np.min([site.body_distance(b, a[:, 0] + e0, a[:, 1] + n0, a[:, 2] + mb.GROUND) for b in bodies], axis=0)
-    assert d.max() < 0.02
+    assert d.max() < 0.1                                  # (the example's corners are written on a sphere: 0.2 % of 44 m)
 
 
 # ---------------------------------------------------------------------------------------------- glTF (IN6)

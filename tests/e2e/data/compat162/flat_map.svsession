@@ -1,0 +1,108 @@
+{
+ "format": "signalviewer-session",
+ "version": 3,
+ "saved": "2026-12-24T19:23:07.786847",
+ "ws": {
+  "tabs": [
+   {
+    "id": "t1",
+    "name": "Maps",
+    "rows": 1,
+    "cols": 2,
+    "active": 0,
+    "linkX": true,
+    "plots": [
+     {
+      "id": "p1",
+      "title": "",
+      "signals": [
+       {
+        "sig": "936c6b36/Lat",
+        "color": "#1F6FC5",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       }
+      ],
+      "mode": "geo",
+      "xSignal": "936c6b36/Lon"
+     },
+     {
+      "id": "p2",
+      "title": "Car",
+      "signals": [],
+      "mode": "geo",
+      "mapUp": "track",
+      "camera": "top",
+      "objects": [
+       {
+        "id": "o1",
+        "name": "Car",
+        "kind": "vehicle",
+        "color": "#D55E00",
+        "lat": "936c6b36/Lat",
+        "lon": "936c6b36/Lon",
+        "alt": "936c6b36/Alt",
+        "yaw": "936c6b36/Yaw"
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "activeTab": "t1",
+  "nameColors": {
+   "Lat": "#1F6FC5",
+   "Lon": "#D55E00"
+  }
+ },
+ "derived": [],
+ "runs": [
+  {
+   "id": "936c6b36",
+   "path": "/nowhere/data/rec_a.csv",
+   "name": "rec_a.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "A",
+   "color": "#1F6FC5",
+   "relPath": "data/rec_a.csv"
+  }
+ ],
+ "ui": {
+  "theme": "light",
+  "lang": "en",
+  "uiScale": 1,
+  "linkRuns": false,
+  "linkEdits": false,
+  "liveAutoStop": 60,
+  "liveNewFiles": "ask",
+  "geoBase": "auto",
+  "geoBorders": true,
+  "playMode": "cursor",
+  "playSpeed": 1,
+  "windowSec": 10,
+  "timelineOpen": true
+ },
+ "transforms": {},
+ "journal": [],
+ "view": {
+  "ranges": {},
+  "cursor": {
+   "on": false,
+   "dual": false,
+   "t1": null,
+   "t2": null
+  }
+ }
+}

@@ -225,3 +225,9 @@ class Run:
         else:
             self.start_time = self.end_time = self.dt_mean = 0.0
         self.data_version += 1
+        if not getattr(self, "_units_named", False):       # NC2-E: "Torque_Nm" says its unit in a .mat and a .parquet as in a .csv
+            from svcore.units import suffix_unit
+            self._units_named = bool(self.signals)
+            for sg in self.signals.values():
+                if getattr(sg, "unit", None) is None and not sg.labels:
+                    sg.unit = suffix_unit(sg.name)

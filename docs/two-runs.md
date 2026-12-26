@@ -10,7 +10,7 @@ press **What changed?**. With no cursors on the plots the app answers *Where two
 apart first, in what order, and what happened on the way. Earlier is a candidate, not a cause: the answer shows how a
 change spread, and you decide why.
 
-![Where two runs parted on the pump example: where to look first, the one constant that differs (param.kt), the short account, the heat map and the ranking](images/80_parted_pump.png){ .sv-shot loading=lazy }
+![Where two runs parted on the pump example: which came first, the one constant that differs (param.kt), the short account, the heat map and the ranking](images/80_parted_pump.png){ .sv-shot loading=lazy }
 
 Two examples come with the app, both in *Help ▸ Examples*:
 
@@ -54,8 +54,10 @@ parted*.
 
 The answer reads from the top:
 
-1. **Where to look first** - the first signal that parted (or switched), and *the first thing B did that A never
-   did*. Ten seconds to know where to start.
+1. **Which came first** - one answer: the earliest signal that left its own noise, when, how many times its noise,
+   and what followed it in time. Signals that left within what their times can be told by are named together: *too close
+   in time to say which of them was before the others*. Then *the first thing B did that A never did*. The report
+   (`[[parted]]`, `[[differences]]`) and `signalviewer-cli parted` print the same sentence.
 2. **What differs in the inputs** - every constant whose value differs between the runs, with both values (often the
    parameter you changed), and the signals that only one run has (*show*).
 3. **What happened, in order** - the account (below).
@@ -89,7 +91,7 @@ the left; an uncertain time reads as the range it lies in (*between 2.46 and 4.2
 - **copies of each other until here** - the two runs carried the very same samples (a duplicated log) and from this
   moment each has its own values; many signals at once read *the runs are one recording until …*.
 - **drift apart as two sums of independent noise do** - A − B is a random walk (a charge counted from a noisy current):
-  true, but nothing happened there - a quiet line, never where to look first when anything else parted.
+  true, but nothing happened there - a quiet line, never the first when anything else parted.
 - **the angles are singular** - a roll / pitch / yaw triple whose pitch comes within 3° of 90° in one run: there
   roll and yaw are not defined, so their differences from that moment are **an artefact of the angles**, not a real
   difference - they are folded under this line (*what it explains*) and marked so in the ranking. When both runs have
@@ -205,6 +207,9 @@ a fixed percent:
 What it cannot do:
 
 - **An order of events, never a cause.** The first to part is where to look, not the answer.
+- **Two samples of the same thing are never a difference.** Noise that is slow in both runs (low-passed in the sensor) is
+  read as the noise it is. When a slow noise of both runs cannot be told from a slow difference, when a signal has fewer
+  than 40 samples in common, or when the two share no common course, the answer says that it cannot tell.
 - An oscillation smaller than about **three times a run's noise** is not reliably found.
 - Two drifting sensors do part - a slow random walk cannot be told from a slow real ramp in one pair - with a wide
   time range; a slow ramp is found a little late (its range reaches back to where it began).

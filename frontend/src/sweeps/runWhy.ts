@@ -1,8 +1,9 @@
+import { marked } from "../i18n/drawn";
 import { useT, type TKey } from "../i18n";
 import type { RoundRun } from "./studyTypes";
 
 /** A name or a value inside a sentence: it must not flip the sentence; a number to six digits. */
-export const iso = (v: unknown): string => `\u2068${typeof v === "number" ? Number(v.toPrecision(6)) : v ?? ""}\u2069`;
+export const iso = (v: unknown): string => marked`\u2068${typeof v === "number" ? Number(v.toPrecision(6)) : v ?? ""}\u2069`;
 
 /** Every code the server gives (svcore/launcher.RUN_WHY; backend/tests/test_run_words.py holds the two together). Another one: its own English. */
 const KNOWN = new Set(["bad_file", "exit", "far", "marker", "no_file", "not_back", "not_started", "stopped", "time_limit", "unmatched"]);

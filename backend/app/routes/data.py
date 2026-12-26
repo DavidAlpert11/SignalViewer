@@ -17,7 +17,7 @@ from svcore.limits import check_limits
 from svcore.ops import compute_signal_stats
 from svcore import reportparts as rp
 from svcore.requirements import RequirementError
-from svcore.stepinfo import command_jump, detect_onset, step_info
+from svcore.stepinfo import command_jump, detect_onset, has_step, step_info
 
 router = APIRouter()
 
@@ -95,14 +95,31 @@ class CursorRequest(BaseModel):
 
 
 
+def _after_end(sid: str, t: np.ndarray, q: float) -> bool:
+    """Is `q` after the signal ended (or before it began)? A state, or a value logged once or twice, holds to the end
+    of its file; a sampled signal a sample past its own."""
+    n = len(t)
+    if not n:
+        return False
+    first, last = float(t[0]), float(t[n - 1])
+    if store.is_state(sid) or n < 3:
+        lr = store.runs.get(sid.partition("/")[0])
+        return q > max(last, float(lr.run.end_time)) if lr else False
+    step = max(float(t[n - 1]) - float(t[n - 2]), float(t[1]) - first, (last - first) / (n - 1))
+    return q > last + step or q < first - step
+
+
 @router.post("/api/cursor")
 def cursor_values(req: CursorRequest):
     vals: Dict[str, Optional[float]] = {}
     for sid in req.signals:
         try:
             t, y, off = store.signal_parts(sid)
+            if _after_end(sid, t, req.t - off):               # NC2-G: "230.01" was read 5 s after its file had ended
+                vals[sid] = None
+                continue
             # states, text values and other discrete signals: the value in force, never interpolated
-            v = hold_at(t, y, req.t - off) if store.is_state(sid) else interp_at(t, y, req.t - off)
+            v = hold_at(t, y, req.t - off) if store.is_state(sid) else interp_at(t, y, req.t - off, store.turn_of(sid))
             vals[sid] = None if v is None or not np.isfinite(v) else float(v)
         except KeyError:
             vals[sid] = None
@@ -536,6 +553,33 @@ def _step_command(sig_id: str, t0, t1, onset: float) -> Optional[str]:
         if best is None or jt > best[0]:
             best = (jt, cid)
     return best[1] if best else None
+
+
+class HasStepRequest(BaseModel):
+    signals: List[str]
+
+
+@router.post("/api/has_step")
+def has_step_route(req: HasStepRequest):
+    """H (fewer controls): which of the plotted signals make a step - the step-response tools are shown for those."""
+    out: Dict[str, bool] = {}
+    for sid in req.signals[:40]:
+        try:
+            t, y, off = store.signal_parts(sid)
+            out[sid] = has_step(t, y)
+            lr = store.runs.get(sid.partition("/")[0])
+            if not out[sid] and lr and len(t) > 1 and len(lr.run.signals) <= 60:
+                # a slow or ringing response holds no level: it is one when a command beside it jumps where it starts
+                y = np.asarray(y, dtype=np.float64)
+                k = max(1, len(y) // 20)
+                lo, hi = np.nanpercentile(y, [1, 99])
+                if abs(np.nanmean(y[-k:]) - np.nanmean(y[:k])) < 0.3 * (hi - lo):      # (it came back: a dip, noise)
+                    continue
+                a, b = float(t[0]) + off, float(t[-1]) + off
+                out[sid] = _step_command(sid, a, b, detect_onset(t, y) + off) is not None
+        except (KeyError, ValueError, RequirementError):
+            out[sid] = False
+    return {"steps": out}
 
 
 @router.post("/api/stepinfo")

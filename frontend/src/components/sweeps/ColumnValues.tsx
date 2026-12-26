@@ -2,6 +2,7 @@
    one value without a word): the values cell with what was understood under it while typing, the question which kind an
    input is (D5), and what a change in the middle of the rounds does to the table of all rounds (K4), with the one
    question an added input has - the value the earlier rounds had. */
+import { marked } from "../../i18n/drawn";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { helpApi, type ReadValues } from "../../sweeps/helpApi";
@@ -87,7 +88,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
       if (r.text !== null) write(r.text);
       else if (r.choice) {                                             // words: a choice among them, said - the column's kind changes under the person's eyes
         setLive(null);
-        void editBy([{ do: "values", name, values: r.choice }]).then((ok) => { if (ok) notify(t("ecWordsOption", { c: `\u2068${name}\u2069` })); });
+        void editBy([{ do: "values", name, values: r.choice }]).then((ok) => { if (ok) notify(t("ecWordsOption", { c: marked`\u2068${name}\u2069` })); });
       }
       else if (!held) write(x);                                        // kept as typed: no round goes until it is answered
       else { drafts.set(draftKey(name), x); setLive(null); redraw(); }
@@ -105,7 +106,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
       {!!text.trim() && reading && !reading.choice && !plain && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
       {/* (while something is typed, what was understood is said - not that there is nothing) */}
       {none && !text.trim() && <span className="sw-warn pl-no-values">{none}</span>}
-      {draft !== null && value && <span className="sw-warn pl-not-taken">{t("ecNotTaken", { v: `\u2068${value}\u2069` })}</span>}
+      {draft !== null && value && <span className="sw-warn pl-not-taken">{t("ecNotTaken", { v: marked`\u2068${value}\u2069` })}</span>}
     </>
   );
 }
@@ -134,14 +135,14 @@ export function AddedAsk({ a, inFile }: { a: MidStudy["added"][number]; inFile: 
   const t = useT();
   const command = useStudyPanel((x) => inCommand(x.study?.launcher?.submit, a.column));
   const [other, setOther] = useState(false);
-  const c = `\u2068${a.column}\u2069`, r = roundsText(a.rounds);
+  const c = marked`\u2068${a.column}\u2069`, r = roundsText(a.rounds);
   const fill = (v: string) => { setOther(false); editStudy((s) => setFill(s, a.column, typed(v))); };
   const offers = [...(inFile ? [{ v: inFile, k: "ecAddedFile" as const }] : []), ...(command && command !== inFile ? [{ v: command, k: "ecAddedCommand" as const }] : [])];
   const box = <Field num value={a.fill === null ? "" : String(a.fill)} label={t("ecAddedAsk", { c, r })} className="ec-fill" ph={t("msAddedPh")} onDone={fill} />;
   if (a.fill !== null) return <span className="rl pl-added" data-added={a.column} data-fill={String(a.fill)}>{t("ecAddedAsk", { c, r })} {box}</span>;
   return (
     <span className="rl warning pl-added" data-added={a.column}>{t("ecAddedAsk", { c, r })}{" "}
-      {offers.map((o) => <button key={o.k} type="button" className="btn outline sm" data-offer={o.v} onClick={() => fill(o.v)}>{t(o.k, { v: `\u2068${o.v}\u2069` })}</button>)}{" "}
+      {offers.map((o) => <button key={o.k} type="button" className="btn outline sm" data-offer={o.v} onClick={() => fill(o.v)}>{t(o.k, { v: marked`\u2068${o.v}\u2069` })}</button>)}{" "}
       {offers.length > 0 && !other ? <button type="button" className="linklike ec-other" onClick={() => setOther(true)}>{t("ecAddedOther")}</button> : box}</span>
   );
 }
@@ -153,7 +154,7 @@ export function TableChanges() {
   if (!list?.length) return null;
   const said = (x: (typeof list)[number]) => {
     const k = Array.isArray(x.args.rounds) ? x.args.rounds as number[] : [];
-    return saidText(t, "loop", { ...x, args: { ...x.args, rounds: t(k.length === 1 ? "hxRoundOne" : "hxRoundMany", { r: `\u2066${roundsText(k)}\u2069` }) } });
+    return saidText(t, "loop", { ...x, args: { ...x.args, rounds: t(k.length === 1 ? "hxRoundOne" : "hxRoundMany", { r: marked`\u2066${roundsText(k)}\u2069` }) } });
   };
   return <div className="pl-changes" role="note">{list.map((x) => <p key={`${x.code} ${String(x.args.column)}`} className="hint" data-code={x.code} data-column={String(x.args.column)}>{said(x)}</p>)}</div>;
 }

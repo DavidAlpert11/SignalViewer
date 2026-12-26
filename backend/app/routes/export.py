@@ -184,9 +184,21 @@ def open_page(req: OpenRequest):
     import webbrowser
     from pathlib import Path
     path = os.path.abspath(os.path.expanduser(req.path or ""))
-    if not path.lower().endswith((".html", ".htm")) or not os.path.isfile(path):
-        fail(400, "Only an HTML file the app saved can be opened here.")
+    if not path.lower().endswith((".html", ".htm", ".pdf")) or not os.path.isfile(path):
+        fail(400, "Only an HTML or PDF file the app saved can be opened here.")
     return {"opened": bool(webbrowser.open(Path(path).as_uri(), new=2))}
+
+
+@router.post("/api/export/reveal")
+def reveal_export(req: OpenRequest):
+    """The folder of a report the app just wrote (Word, slides, LaTeX, Markdown: files another program opens)."""
+    from app.common import reveal_folder
+    path = os.path.abspath(os.path.expanduser(req.path or ""))
+    if not path.lower().endswith((".docx", ".pptx", ".zip", ".md", ".pdf", ".html")) or not os.path.isfile(path):
+        fail(400, "Only a report the app saved can be shown here.")
+    folder = os.path.dirname(path)
+    reveal_folder(folder)
+    return {"folder": folder}
 
 
 class PartsRequest(BaseModel):
@@ -536,6 +548,8 @@ async def export_image_bytes(req: ImageBytes):
         data = await asyncio.to_thread(reports.build_image, store, req.plot, "png", req.theme, max(1.0, min(4.0, req.scale)))
     except KeyError:
         fail(404, "One of the plot's signals is no longer open.")
+    except ValueError as e:                              # a map whose objects have no position
+        fail(400, str(e))
     return Response(data, media_type="image/png")
 
 
@@ -624,18 +638,19 @@ def acmi_objects(objects: List[dict], st=None) -> list:
     by its reference (above the take-off point / the ground: plus the bundled elevation; none: on the
     ground), angles in degrees (the object's own unit if set, else the one found)."""
     from app.routes.analysis import ObjectTrackRequest, track_of
+    from app import basemap
     from app.store import store
     out = []
     for o in objects:
         req = ObjectTrackRequest(lat=o["lat"], lon=o["lon"], alt=o.get("alt"), yaw=o.get("yaw"), pitch=o.get("pitch"),
                                  roll=o.get("roll"), qw=o.get("qw"), qx=o.get("qx"), qy=o.get("qy"), qz=o.get("qz"),
-                                 points=10_000_000, attitude=o.get("attitude"), minSpeed=float(o.get("minSpeed") or 1.0))
+                                 points=10_000_000, attitude=o.get("attitude"), minSpeed=float(o.get("minSpeed") or 1.0), angleUnit=o.get("angleUnit"))
         tr = track_of(st if st is not None else store, req)
         t, lat, lon = _decode(tr["t"], np.float64), _decode(tr["lat"], np.float64), _decode(tr["lon"], np.float64)
         ground = _decode(tr.get("ground"), np.float32)
         g = np.where(np.isfinite(ground), ground, 0.0) if ground is not None else np.zeros(len(t))
         alt = _decode(tr.get("alt"), np.float32)
-        kind = o.get("kind") or "aircraft"
+        kind, alt_none = o.get("kind") or "aircraft", alt is None
         if alt is None:
             alt = g + (0.0 if kind == "ship" else 0.5 if kind == "vehicle" else 2.0)
         elif o.get("altRef") == "agl":
@@ -643,6 +658,12 @@ def acmi_objects(objects: List[dict], st=None) -> list:
         elif o.get("altRef") == "home":
             ok = np.flatnonzero(np.isfinite(alt))
             alt = alt + (g[ok[0]] if len(ok) else 0.0)
+        # a height that rests on the terrain model says so in the file: over heights kilometres apart it may be hundreds of metres off
+        note, step = "", tr.get("groundStep")
+        if step and (alt_none or o.get("altRef") in ("agl", "home")):
+            note = (f"{o.get('name') or 'Object'}: altitude = " + ("the terrain's height" if alt_none else "its height above " + ("the ground" if o["altRef"] == "agl" else "where it began")
+                    + " + the terrain's height" + (" there" if o["altRef"] == "home" else "")) + f" (terrain known every {basemap.step_words(step)}"
+                    + (", approximate)" if step > basemap.COARSE_M else ")"))
         unit_set = o.get("angleUnit") if o.get("angleUnit") in ("deg", "rad") else None
         ang: dict = {}
         for role in ("roll", "pitch", "yaw"):
@@ -656,7 +677,7 @@ def acmi_objects(objects: List[dict], st=None) -> list:
             ang = {k: (v if v is not None else np.zeros(len(t))) for k, v in ang.items()}   # roll unknown: level
         out.append({"name": o.get("name") or "Object", "kind": kind, "color": o.get("color", ""), "t": t, "lat": lat,
                     "lon": lon, "alt": alt, "roll": ang["roll"], "pitch": ang["pitch"], "yaw": ang["yaw"],
-                    "group": o.get("cls") or ""})
+                    "group": o.get("cls") or "", "note": note})
     return out
 
 
@@ -682,7 +703,7 @@ async def export_acmi(req: AcmiRequest):
         left: List[str] = []
         meta = _export_meta(req)
         body = write_acmi(objs, rate=rate, title=meta["title"], recorder=meta["recorder"],
-                          recording_time=meta["recording_time"], left_out=left, places=req.places)
+                          recording_time=meta["recording_time"], left_out=left, places=req.places, comments=" ".join(o["note"] for o in objs if o.get("note")))
         with atomic_open(path, "w", "utf-8-sig", "\n") as f:
             f.write(body)
         return len(objs) - len(left), rate, left

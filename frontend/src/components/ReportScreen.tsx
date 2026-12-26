@@ -3,6 +3,7 @@
    panel (one way to make a report): an old session's report opens as the document its form made (reportDoc.ts).
    The top row's Report (TR5: beside the areas, for all of them) and Ctrl+K show it in place of the plots; the same
    button goes back. */
+import { joined, marked } from "../i18n/drawn";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { activeTab, pickPath, rangeKey, useApp, type ReportMeta } from "../store";
 import { keyOf } from "../keys";
@@ -17,11 +18,10 @@ import { refFor, wordAt } from "../formulaRefs";
 import { fuzzySort } from "../fuzzy";
 import { duplicateLines, indentLines, moveLines, newHistory, pastedFromPowerPoint, record, redo, toggleComment, undo, type History, type Snap } from "../editText";
 import { sendReportToConfluence } from "../clip";
-import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docOf, docText, isLatexDoc, metaOf, plotRef, reportSaver, sweepForReport, tabRef } from "../reportDoc";
+import { DOC_STATS, PARTS, SPECIALS, defaultDocText, docBody, docOf, docText, isLatexDoc, metaOf, plotRef, aboutOf, madeAs, reportRuns, reportSaver, sweepForReport, tabRef } from "../reportDoc";
 import ReportParts from "./ReportParts";
 import { MAX_ALL, MAX_ONE, assetBytes, assetId, htmlToMarkdown, pictureAsset, tsvToMarkdown } from "../reportPaste";
-import { exportLibrary, fileBase, importLibrary, mapProfile, readyInsert, readyReports, reportScan, saveMineAsk } from "../reportReady";
-import { mapKinds } from "../mapProfile";
+import { exportLibrary, fileBase, importLibrary, putReady, saveMineAsk, wasOpen, writeReady } from "../reportReady";
 import DemoGuide from "./DemoGuide";
 
 type View = "write" | "both" | "show";
@@ -73,8 +73,17 @@ function asBlock(el: HTMLTextAreaElement | null, block: string) {
   return (before && !before.endsWith("\n\n") ? (before.endsWith("\n") ? "\n" : "\n\n") : "") + block + (after.startsWith("\n\n") ? "" : after.startsWith("\n") ? "\n" : "\n\n");
 }
 
-const SCROLL_JS = "<script>(function(){addEventListener('scroll',function(){parent.postMessage({svDocScroll:scrollY},'*')});"
+/* added to the preview's page: where it is scrolled to, and an outside address of the report - the app opens it (openOutside),
+   the frame itself never goes anywhere; a place in the report is the page's own (viewer.js) */
+const SCROLL_JS = "<script>(function(){var out=function(e){var a=e.target.closest&&e.target.closest('a[href]'),h=a&&a.getAttribute('href');"
+  + "if(!a||h.charAt(0)==='#')return;e.preventDefault();parent.postMessage({svOpen:h},'*')};addEventListener('click',out);addEventListener('auxclick',function(e){if(e.button===1)out(e)});"
+  + "addEventListener('scroll',function(){parent.postMessage({svDocScroll:scrollY},'*')});"
   + "addEventListener('message',function(e){if(e.data&&typeof e.data.svDocScrollTo==='number')scrollTo(0,e.data.svDocScrollTo)})})();</script>";
+
+/** An address in a report, pressed in its preview: the user's own browser, a tab of its own - only a web page or a mail. */
+const openOutside = (url: unknown) => { if (typeof url === "string" && /^(https?:\/\/|mailto:)\S/i.test(url)) window.open(url, "_blank", "noopener"); };
+
+const failed = (e: unknown) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
 
 export default function ReportScreen() {
   const t = useT();
@@ -157,6 +166,7 @@ export default function ReportScreen() {
   const frame = useRef<HTMLIFrameElement>(null);
   const scrollY = useRef(0);
   const typing = useRef(false);
+  const writing = useApp((s) => s.reportWriting);
   const latex = isLatexDoc(text);
   useEffect(() => { api.reportTexStatus().then(setTex).catch(() => {}); }, []);
 
@@ -178,7 +188,7 @@ export default function ReportScreen() {
     const id = setTimeout(async () => {
       setUpdating(true);
       try {
-        const { body, prepared } = await docBody("html", "", text, true);
+        const { body, prepared } = await docBody("html", "", text);
         const r = await api.reportPreview(body);
         if (gone) return;
         setProblems(prepared.problems);
@@ -192,12 +202,15 @@ export default function ReportScreen() {
         }
       } catch (e) {
         if (!gone) setProblems([String((e as Error).message)]);
-      } finally { if (!gone) setUpdating(false); }
+      } finally { if (!gone) { setUpdating(false); if (useApp.getState().ws.report?.doc?.text === text) useApp.setState({ reportWriting: false }); } }
     }, isLatexDoc(text) ? 1500 : 500);
     return () => { gone = true; clearTimeout(id); };
   }, [text, view, meta.lang, meta.theme, version, ws.tabs, ws.notes, ws.conditions]);
   useEffect(() => {
-    const on = (e: MessageEvent) => { if (e.source === frame.current?.contentWindow && typeof e.data?.svDocScroll === "number") scrollY.current = e.data.svDocScroll; };
+    const on = (e: MessageEvent) => { if (e.source !== frame.current?.contentWindow) return;
+      if (typeof e.data?.svDocScroll === "number") scrollY.current = e.data.svDocScroll;
+      openOutside(e.data?.svOpen);
+    };
     window.addEventListener("message", on);
     return () => window.removeEventListener("message", on);
   }, []);
@@ -217,16 +230,18 @@ export default function ReportScreen() {
     put(p);
   };
 
-  // RE2: a ready report replaces a report nobody wrote yet, else goes in at the caret (without its title)
-  const ready = (doc: string) => {
+  // RE2: a ready report takes the place of the one that is there (one Undo): two reports one over the other are nobody's
+  const followed = () => { typing.current = false; };        // the text comes from outside now: the editor shows what is stored
+  const ready = (doc: string, id?: string) => {
     if (latex) {                                     // RE3: a ready report into a LaTeX report - as LaTeX
       void markdownToLatex(doc, meta.lang, "", true).then((x) => block(x)).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) }));
       return;
     }
     const untouched = !ws.report?.doc || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim() || !text.trim();
-    const r = readyInsert(doc, untouched);
-    if (r.replace) { typing.current = false; setText(r.text); commitText(r.text); }
-    else block(r.text.trim());
+    if (!untouched) commitText(text);                // what was typed a moment ago is what Undo brings back
+    followed();
+    setText(doc);
+    putReady(doc, meta.lang, id, undefined, !untouched);
   };
   // R48-C8: opened from Sweeps with a table or study open, on the report nobody wrote yet - the Sweeps report is the
   // first thing offered, one click (ready(): one Undo); a report already written is never replaced
@@ -235,28 +250,38 @@ export default function ReportScreen() {
   const sweepNames = reportFrom === "sweeps" ? sweepForReport()?.names() ?? [] : [];
   const untouchedNow = !latex && (!ws.report?.doc || !text.trim() || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
   const offerSweeps = !startGone && sweepNames.length > 0 && untouchedNow;
-  const startSweeps = async () => {
-    const scan = await reportScan();
-    const list = await readyReports(scan, meta.lang, { sweeps: sweepNames }, (ws.notes ?? []).length > 0);
-    const r = list.find((x) => x.id === "sweeps");
-    if (r) ready(r.text);
-  };
+  const startSweeps = () => writeReady("sweeps", undefined, false).catch(failed);
   // RP-1 (owner, 2026-12-22): a report nobody wrote yet offers the automatic report itself - the most useful click was
   // a grey row of the library. One card, as Sweeps' above; *Start empty* leaves a blank page (Undo brings the default back)
   const real = runs.filter((r) => r.format !== "derived");
   const fresh = !latex && (!ws.report?.doc || text.trim() === defaultDocText({ ...ws, report: { ...meta, doc: undefined } }, lang).trim());
   const offerAuto = !startGone && !offerSweeps && fresh && real.length > 0;
-  const autoName = real.length === 1 ? real[0].name : t("rdStartAutoFiles", { n: real.length });
-  const startAuto = async () => {
-    const st = useApp.getState();
-    try {
-      const scan = await reportScan();
-      const list = await readyReports(scan, meta.lang, { sweeps: sweepForReport()?.names() ?? [], top: st.diffTop, small: st.diffSmall,
-        profile: mapProfile(mapKinds(ws.tabs)) }, (ws.notes ?? []).length > 0);
-      const r = list.find((x) => x.id === "auto") ?? list[0];
-      if (r) ready(r.text);
-    } catch (e) { st.toast({ kind: "error", text: String((e as Error).message) }); }
+  // WA-4: the report stays about the recordings it was written about; the others open now are said, and taken in by a press
+  const mine = reportRuns(ws, runs);
+  const names = (xs: string[]) => joined(xs.slice(0, 4).map((x) => marked`\u2068${x}\u2069`), ", ") + (xs.length > 4 ? " …" : "");
+  const takeIn = () => { commitText(text); useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(useApp.getState().runs); return w; }); };
+  // which of the open recordings: all, or one - a person with two files open wants a report of one of them (a report not written yet: `pick`)
+  const [pick, setPick] = useState("");
+  const about = fresh ? real.filter((r) => !pick || r.id === pick) : mine.runs;
+  const which = about.length === real.length ? "" : about.length === 1 ? about[0].id : "some";
+  const autoName = about.length === 1 ? about[0].name : t("rdStartAutoFiles", { n: about.length });
+  const startAuto = () => writeReady("auto", about.length ? about : real, false).catch(failed);
+  const choose = (id: string) => {
+    const of = real.filter((r) => !id || r.id === id);
+    if (fresh) { setPick(id); return; }
+    commitText(text);
+    const as = madeAs(useApp.getState().ws);
+    if (as) { followed(); void writeReady(as, of).catch(failed); return; }      // still the app's own: written again for them
+    useApp.getState().commit((w) => { if (w.report?.doc) w.report.doc.about = aboutOf(of); return w; });
   };
+  // one of its recordings was closed: a report nobody wrote in is written again without it - its name, and what compared it, stood there in red
+  const names_ = mine.missing.join("|"), restoring = useApp((s) => s.restoring);
+  useEffect(() => {
+    const st = useApp.getState(), as = madeAs(st.ws);
+    if (names_ && !restoring && as && text === st.ws.report?.doc?.text && names_.split("|").every((n) => wasOpen.has(n))) void writeReady(as, reportRuns(st.ws, st.runs).runs, true).catch(failed);
+    for (const r of st.runs) wasOpen.add(r.name);
+  }, [names_, restoring, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  const again = () => { commitText(text); const as = madeAs(useApp.getState().ws); if (as) void writeReady(as, mine.runs).catch(failed); };
   const startEmpty = () => { ready(""); setStartGone(true); };          // an untouched report is replaced - by a blank page
   // RE2: a picture kept in the session (downscaled), written ![name](asset:<id>) where the cursor is
   const addPictures = async (files: File[]) => {
@@ -319,7 +344,9 @@ export default function ReportScreen() {
       // COH-5: a report with the Sweeps answer in it is a step of that study's journal
       if (r && prepared.items.some((it) => it.kind === "part" && it.part === "sweep")) sweepForReport()?.made(r.path);
       if (r) st.toast({ kind: "info", text: translate(lang, "savedTo", { path: r.path }), ms: 12000,
-        ...(format === "html" || format === "deck" ? { action: { label: translate(lang, "replayOpen"), run: () => { api.openPage(r.path).catch(() => {}); } } } : {}) });
+        // a page or a PDF opens in the browser; another program's file is shown where it lies
+        action: /\.(html|pdf)$/i.test(r.path) ? { label: translate(lang, "replayOpen"), run: () => { api.openPage(r.path).catch((e: Error) => st.toast({ kind: "error", text: e.message })); } }
+          : { label: translate(lang, "lkShowFolder"), run: () => { api.revealExport(r.path).catch((e: Error) => st.toast({ kind: "error", text: e.message })); } } });
     } catch (e) {
       st.toast({ kind: "error", text: String((e as Error).message) });
     } finally { setBusy(null); }
@@ -458,6 +485,14 @@ export default function ReportScreen() {
         {/* RP-1 (owner, 2026-12-22): the report's language beside the export (it is what the file will be written in, not
             a setting of the screen); ONE save control - the page (Markdown) or the PDF (LaTeX) as its main half, every
             other format under its ▾ (no format twice; "PDF (LaTeX)" only for a LaTeX report) */}
+        {real.length > 1 && !latex && (
+          <label className="rd-which" title={t("rdWhichHint")}><span className="hint">{t("rdWhich")}</span>
+            <select value={which} aria-label={t("rdWhich")} onChange={(e) => choose(e.target.value)}>
+              <option value="">{t("rdWhichAll", { n: real.length })}</option>
+              {which === "some" && <option value="some">{t("rdWhichSome", { n: about.length })}</option>}
+              {real.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select></label>
+        )}
         <select className="rd-lang" title={t("rdReportLangHint")} aria-label={t("reportLang")} value={meta.lang}
           onChange={(e) => setMeta({ lang: e.target.value as "en" | "he" })}>
           <option value="en">English</option><option value="he">עברית</option>
@@ -519,6 +554,14 @@ export default function ReportScreen() {
           <button className="btn primary rd-start-auto-go" onClick={() => { void startAuto(); }}>{t("rdStartAutoGo", { name: autoName })}</button>
           <button className="btn ghost rd-start-empty" onClick={startEmpty}>{t("rdStartEmpty")}</button>
         </div>
+      )}
+      {(mine.others.length > 0 || mine.missing.length > 0) && (
+        <p className="rd-about hint" role="status">
+          {t("rdAbout", { list: names(mine.runs.map((r) => r.name)) })}
+          {mine.missing.length > 0 && <> {t("rdAboutMissing", { list: names(mine.missing) })}{madeAs(ws) && <>{" "}<button className="linklike rd-about-again" onClick={again}>{t("rdAboutAgain")}</button></>}</>}
+          {mine.others.length > 0 && <> {t(mine.others.length === 1 ? "rdAboutOther" : "rdAboutOthers", { n: mine.others.length, list: names(mine.others.map((r) => r.name)) })}{" "}
+            <button className="linklike rd-about-add" onClick={takeIn}>{t("rdAboutAdd")}</button></>}
+        </p>
       )}
       <div className={`rd-body rd-${view}`} ref={bodyRef} style={view === "show" ? undefined : { "--rd-cols": view === "write"
         ? `${cols.lib}px 6px minmax(0, 1fr)` : `${cols.lib}px 6px minmax(0, ${cols.ed}fr) 6px minmax(0, ${1 - cols.ed}fr)` } as CSSProperties}>
@@ -622,7 +665,8 @@ export default function ReportScreen() {
         )}
         {view !== "write" && !latex && (
           <section className="rd-preview">
-            {html ? <iframe ref={frame} title={t("reportPreview")} sandbox="allow-scripts" className="rd-frame"
+            {updating && !writing && html && <p className="rd-old" role="status">{t("rdOld")}</p>}
+            {writing ? <p className="empty-state rd-writing" role="status">{t("rdWriting", { name: autoName })}</p> : html ? <iframe ref={frame} title={t("reportPreview")} sandbox="allow-scripts" className="rd-frame"
               srcDoc={html.replace("</body>", SCROLL_JS + "</body>")}
               onLoad={() => frame.current?.contentWindow?.postMessage({ svDocScrollTo: scrollY.current }, "*")} />
               : <p className="empty-state">{t("rdUpdating")}</p>}
@@ -680,7 +724,7 @@ function ValueForm({ put }: { put: (s: string) => void }) {
       <datalist id="rd-sigs">{names.map((n) => <option key={n} value={n} />)}</datalist>
       <div className="arow">
         <label className="afield"><span>{t("rdValueStat")}</span>
-          <select value={stat} onChange={(e) => setStat(e.target.value)} className="rd-value-stat">{DOC_STATS.map((s) => <option key={s}>{s}</option>)}</select></label>
+          <select value={stat} onChange={(e) => setStat(e.target.value)} className="rd-value-stat">{DOC_STATS.map((s) => <option key={s} value={s}>{s}</option>)}</select></label>
         <label className="afield"><span>{t("rdValueWindow")}</span>
           <select value={where} onChange={(e) => setWhere(e.target.value as typeof where)}>
             <option value="all">{t("rdWinAll")}</option><option value="cursors">{t("rdWinCursors")}</option><option value="shown">{t("rdWinShown")}</option></select></label>
@@ -688,7 +732,7 @@ function ValueForm({ put }: { put: (s: string) => void }) {
       {conds.length > 0 && (
         <label className="afield"><span>{t("rdValueWhen")}</span>
           <select value={when} onChange={(e) => setWhen(e.target.value)}><option value="">{t("rdValueAlways")}</option>
-            {conds.map((c) => <option key={c.id}>{c.name}</option>)}</select></label>
+            {conds.map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}</select></label>
       )}
       <button className="btn outline rd-value-insert" onClick={go}>{t("rdValueInsert")}</button>
     </div>

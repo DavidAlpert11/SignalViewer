@@ -2,6 +2,7 @@
  * other (cross-correlation, svcore/firstchange.lag) and the frequency response from one to the other
  * (svcore/chain_freq.frequency_response). The span: between the cursors, else what the plot shows, else all. */
 import { api } from "./api";
+import { momentText } from "./moment";
 import { copyText } from "./errorReport";
 import { fmtNum, translate } from "./i18n";
 import { actions, activeTab, signalName, useApp, type MenuItem } from "./store";
@@ -59,7 +60,7 @@ export function delaySentence(a: string, b: string, r: { lag?: number; r?: numbe
   const na = pageLabel(st.runs, a), nb = pageLabel(st.runs, b), lag = r.lag ?? 0, rr = fmtNum(r.r ?? 0, L, 2);
   let text = Math.abs(lag) < (r.resolution ?? 0) / 2 || lag === 0 ? tr("ancLagSame", { a: na, b: nb, r: rr })
     : tr(lag > 0 ? "ancLagFollows" : "ancLagLeads", { a: na, b: nb, s: fmtNum(Math.abs(lag), L, 3), r: rr });
-  if (span) text += ` - ${tr("rdDelaySpan", { a: fmtNum(span[0], L, 4), b: fmtNum(span[1], L, 4) })}`;
+  if (span) text += ` - ${tr("rdDelaySpan", { a: momentText(span[0], L, 4), b: momentText(span[1], L, 4) })}`;
   if (r.weak) text += ` · ${tr("ancLagWeak")}`;
   if (r.ambiguous) text += ` · ${tr("ancLagAmbiguous")}`;
   return `${text}.`;

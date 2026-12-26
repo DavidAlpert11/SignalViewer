@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { newObjectLook } from "../mapDefaults";
 import { actions, fileLabel, nextColor, uid, useApp, type MapObject, type ObjectKind } from "../store";
-import { useT, type TKey } from "../i18n";
+import { ltr, useT, type TKey } from "../i18n";
 import { iconSvg, OBJECT_KINDS } from "./mapIcons";
-import { guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
+import { recordingOf, guessRoles, hasOwnAttitude, QUAT_ROLES, ROLES, suggestVectors, trackOfClass, type Role } from "../mapObjects";
 import { useEscape } from "./Overlays";
+import { isCoarse, stepWords } from "./globe3dParts";
 import SignalField from "./SignalField";
+import { VehicleModelFields } from "./ModelFields";
+import { candidateWithQuat } from "../quatDefs";
+import { pickModelFile, placeStart } from "../placeModel";
+import MovesOrStands from "./MovesOrStands";
+import { newVehicleModel } from "../ownVehicle";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName } from "../frames";
+import { shownKind } from "../movingParts";
 import { api, type SignalInfo } from "../api";
 import { detectAll, detectObjects, VEC_ROLES, type Candidate } from "../objectDetect";
 import { insCandidates } from "../objectIns";
@@ -54,8 +61,10 @@ export default function ObjectDialog() {
   // the objects found in the files, then (TB8) the IMU -> track solutions made here
   const cands = useMemo(() => {
     const dr = runs.find((r) => r.format === "derived");
-    return [...detectAll(runs.filter((r) => r.format !== "derived")), ...insCandidates(dr?.id, dr?.signals ?? [])];
-  }, [runs]);
+    return [...detectAll(runs.filter((r) => r.format !== "derived")).map((c) => candidateWithQuat(c, runs)), ...insCandidates(dr?.id, dr?.signals ?? [])];
+    // (defs: a quaternion defined meanwhile is an attitude)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runs, ws.attDefs]);
   if (!req || !plot) return null;
   const derived = runs.find((r) => r.format === "derived")?.signals ?? [];
   const fresh = cands.filter((c) => !isAdded(c, plot, derived));
@@ -132,6 +141,7 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
   // L5: a position in metres says its frame and where it is placed: "NED · origin ORGN[0]", "ECEF", "NED · needs an origin"
   const frameLabel = (c: Candidate) => {
     const frame = !c.frameGuess ? c.pos.toUpperCase()                      // MT3 / N1: the frame not in the names
+      : c.frameBy === "site" ? c.pos.toUpperCase()
       : t(c.frameBy ? "objFrameByValues" : "objFrameAssumed", { frame: c.pos.toUpperCase() });
     if (c.badUnit) return t("objRowBadUnit", { frame, unit: c.badUnit });
     if (c.pos === "ecef") return frame;
@@ -141,8 +151,10 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
   return (
     <div className="scrim" onMouseDown={close}>
       <div className="dialog obj-found" role="dialog" aria-modal="true" aria-label={t("objFoundTitle")} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="dialog-head"><h2>{t("objFoundTitle")}</h2></div>
+        <div className="dialog-head"><h2>{t("objAdd")}</h2></div>
         <div className="dialog-body">
+          {onMap(plot) && <MovesOrStands on="moves" plotId={plotId} />}
+          {cands.length > 0 && <h3 className="obj-found-title">{t("objFoundTitle")}</h3>}
           {!cands.length && <p className="hint">{t("objFoundNone")}</p>}
           {cands.length > 0 && (
             <ul className="obj-found-list">
@@ -210,8 +222,11 @@ function FoundObjects({ plotId, cands: found, why, onForm }: { plotId: string; c
   );
 }
 
+const onMap = (p?: { mode?: string }) => p?.mode === "3d" || p?.mode === "geo";      // (the attitude view has no places)
+
 function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () => void }) {
   const t = useT();
+  const lang = useApp((s) => s.lang);
   const req = useApp((s) => s.objectDialog);
   const runs = useApp((s) => s.runs);
   const ws = useApp((s) => s.ws);
@@ -237,6 +252,18 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
   });
   // 26.A5: what "Automatic" takes the angles to be, and why - shown in the choice, so it can be checked
   const [guess, setGuess] = useState<{ unit: "deg" | "rad"; why: string } | null>(null);
+  // heights counted from the ground (or from where it began) need the ground's own height: said where that is known only coarsely
+  const onGround = !!o.alt && (o.altRef === "agl" || o.altRef === "home"), [groundAt, setGroundAt] = useState<{ of: string; step: number | null } | null>(null);
+  const place = `${o.lat}|${o.lon}`;
+  useEffect(() => {
+    if (!onGround) return;
+    const [lat, lon] = place.split("|");
+    if (!lat || !lon) return;
+    let live = true;
+    void api.objectTrack({ lat, lon }).then((r) => { if (live) setGroundAt({ of: place, step: r.groundStep }); }).catch(() => { /* a signal that is no position yet */ });
+    return () => { live = false; };
+  }, [onGround, place]);
+  const groundStep = onGround && groundAt?.of === place && isCoarse(groundAt.step) ? groundAt.step : null;
   useEffect(() => {
     if (!o.yaw && !o.pitch && !o.roll) { setGuess(null); return; }
     let gone = false;
@@ -258,17 +285,24 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       // L5: the found origin, else a suggestion - the same file's position in lat / lon / alt (a receiver
       // first: its first fix is the closest thing to an origin), else typed in by hand
       const v = VEC_ROLES.map((r) => preset.picks[r]?.id ?? "");
-      const refSigs = preset.origin?.ids ?? suggestedOrigin(preset)?.ids;
-      return { frame: preset.pos, vec: v, refMode: refSigs ? "signals" : "manual", refSigs: refSigs ? [...refSigs] : ["", "", ""], refLla: ["", "", ""], lat: "", lon: "", alt: null, smooth: 0 };
+      const refSigs = preset.origin ? preset.origin.ids : suggestedOrigin(preset)?.ids;
+      return { frame: preset.pos, vec: v, refMode: refSigs ? "signals" : "manual", refSigs: refSigs ? [...refSigs] : ["", "", ""], refLla: (preset.origin?.at?.map(String) ?? ["", "", ""]) as [string, string, string], lat: "", lon: "", alt: null, smooth: 0 };
     }
     const g = data[0] && !preset ? guessRoles(data[0]) : {};
     return { frame: "lla", vec: ["", "", ""], refMode: g.lat && g.lon && g.alt ? "signals" : "manual",
       refSigs: [g.lat ?? "", g.lon ?? "", g.alt ?? ""], refLla: ["", "", ""], lat: o.lat, lon: o.lon, alt: o.alt ?? null, smooth: 0 };
   });
   const [smoothText, setSmoothText] = useState(String(orig?.smooth ?? 0));
+  const [vel, setVel] = useState<[string | null, string | null, string | null]>(() => (o.vel ? [...o.vel]
+    : [preset?.picks.vn?.id ?? null, preset?.picks.ve?.id ?? null, preset?.picks.vd?.id ?? null]));
   const [keepInFile, setKeepInFile] = useState(false);       // REV-S3: kept in the recording's names file too
   const [busy, setBusy] = useState(false);
   if (!req || !plot) return null;
+
+  // a number typed where a signal is asked, or *One fixed point*: it stands still - the place's window, with what is filled in here
+  const typed = { ...(o.model ? { model: o.model } : {}), color: o.color, ...(OBJECT_KINDS.some((k) => o.name.startsWith(t(`obj_${k}` as TKey))) ? {} : { name: o.name }) };
+  const asPlace = (at: { lat?: number; lon?: number; alt?: number } = {}) =>
+    useApp.setState({ objectDialog: null, placeEdit: { plotId: plot.id, place: { kind: "point", ...(at.lat === undefined && at.lon === undefined ? placeStart(plot.id) : {}), ...at, ...typed } } });
 
   const fillFrom = (rid: string) => {
     setMainRun(rid);
@@ -284,15 +318,17 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
   const setKind = (k: ObjectKind) => setO((c) => {
     // a default name follows the kind ("Aircraft 1" -> "Ship 1"); a name the user typed stays
     const def = OBJECT_KINDS.some((kk) => c.name.startsWith(t(`obj_${kk}` as TKey)));
-    return { ...c, kind: k, name: def ? c.name.replace(/^\S+(\s.*)?$/, `${t(`obj_${k}` as TKey)}$1`) : c.name };
+    return { ...c, kind: k, kindSet: true, name: def ? c.name.replace(/^\S+(\s.*)?$/, `${t(`obj_${k}` as TKey)}$1`) : c.name };
   });
+  const drawn = shownKind({ kind: o.kind, kindSet: o.kindSet, lat: (pos.frame === "lla" ? pos.lat : pos.vec[0]) || o.lat }, runs);      // (what it is drawn as until a kind is chosen here)
   const smooth = Number(smoothText);
   const smoothOk = smoothText.trim() !== "" && Number.isFinite(smooth) && smooth >= 0;
   const local = pos.frame === "ned" || pos.frame === "enu";
   const refOk = !local || (pos.refMode === "signals" ? pos.refSigs.every((x) => !!x)
     : pos.refLla.every((x) => x.trim() !== "" && Number.isFinite(Number(x))) && Math.abs(Number(pos.refLla[0])) <= 90);
   const posOk = pos.frame === "lla" ? !!pos.lat && !!pos.lon : pos.vec.every((x) => !!x) && refOk;
-  const ok = posOk && smoothOk && !!o.name.trim();
+  const velOk = !!vel[0] === !!vel[1] && (!vel[2] || !!vel[0]);
+  const ok = posOk && smoothOk && velOk && !!o.name.trim();
   // REV-S3: an object of one recording's own signals (a position in lat / lon, no smoothing) can be kept with it
   const keepRun = pos.frame === "lla" && smooth === 0 && pos.lat && runOf(pos.lat) === runOf(pos.lon)
     && runs.find((r) => r.id === runOf(pos.lat))?.format !== "derived" ? runOf(pos.lat) : "";
@@ -320,6 +356,8 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
         }
       }
       const clean: MapObject = { ...o, name: o.name.trim(), lat: ids[0], lon: ids[1], alt: ids[2] };
+      if (vel[0] && vel[1]) clean.vel = [vel[0], vel[1], vel[2]]; else delete clean.vel;
+      if (!clean.aim) delete clean.aimFrom;
       // N5: an object with angles of its own has no other source; a new one without them is drawn by its motion
       if (hasOwnAttitude(clean)) { delete clean.attitudeSource; delete clean.minSpeed; }
       else if (!editing && !clean.attitudeSource) clean.attitudeSource = "motion";
@@ -347,6 +385,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       <div key={role} className="obj-role">
         <span>{t(`objRole_${role}` as TKey)}{required ? " *" : ""}</span>
         <SignalField value={value || null} ariaLabel={t(`objRole_${role}` as TKey)} prefer={mainRun} suggest={roleWords(role)}
+          onNumber={isPos && !editing && onMap(plot) ? { say: (v) => t("objNumberStands", { v, what: t(`objRole_${role}` as TKey) }), use: (v) => asPlace({ [role]: v }) } : undefined}
           placeholder={required ? t("objChoose") : t("objNone")} noneLabel={required ? undefined : t("objNone")}
           onChange={(id) => (isPos ? setPos((c) => ({ ...c, [role]: id ?? (required ? "" : null) }))
             : setO((c) => ({ ...c, [role]: id ?? (required ? "" : null) })))} />
@@ -374,6 +413,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
           {(["objRole_lat", "objRole_lon", "objRole_alt"] as TKey[]).map((k, i) => (pos.refMode === "signals" ? (
             <div key={k} className="obj-role"><span>{t(k)}</span>
               <SignalField value={pos.refSigs[i] || null} ariaLabel={`${t("placeOrigin")} ${t(k)}`} placeholder={t("objChoose")} prefer={mainRun}
+                onNumber={{ say: (v) => t("objNumberUse", { v }), use: (v) => setPos((c) => ({ ...c, refMode: "manual", refLla: c.refLla.map((x, j) => (j === i ? String(v) : x)) })) }}
                 onChange={(id) => setPos((c) => ({ ...c, refSigs: c.refSigs.map((x, j) => (j === i ? id ?? "" : x)) }))} /></div>
           ) : (
             <label key={k} className="obj-role"><span>{t(k)}{i < 2 ? " (°)" : " (m)"}</span>
@@ -398,13 +438,20 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
       <div className="dialog obj-dialog" role="dialog" aria-modal="true" aria-label={editing ? t("objEdit") : t("objAdd")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head"><h2>{editing ? t("objEdit") : t("objAdd")}</h2></div>
         <div className="dialog-body">
+          {!editing && onMap(plot) && <MovesOrStands on="moves" plotId={plot.id} carry={() => typed} />}
           <div className="obj-kinds" role="radiogroup" aria-label={t("objKind")}>
             {OBJECT_KINDS.map((k) => (
-              <button key={k} role="radio" aria-checked={o.kind === k} className={`obj-kind${o.kind === k ? " on" : ""}`} onClick={() => setKind(k)}>
+              <button key={k} role="radio" aria-checked={drawn === k} className={`obj-kind${drawn === k ? " on" : ""}`} onClick={() => setKind(k)}>
                 <img src={iconSvg(k, o.color)} alt="" width={30} height={30} /><span>{t(`obj_${k}` as TKey)}</span>
               </button>
             ))}
           </div>
+          {o.model ? <VehicleModelFields value={o.model} onChange={(model) => setO((c) => ({ ...c, model }))} onRemove={() => setO(({ model: _gone, ...c }) => c)} color={o.color}
+              run={recordingOf(o.lat || pos.lat || pos.vec[0], runs)} kindName={t(`obj_${drawn}` as TKey)} />
+            : <button type="button" className="btn sm obj-own-add" title={t("objOwnHint")} onClick={() => void (async () => {
+                const file = await pickModelFile();
+                if (file) setO((c) => ({ ...c, model: newVehicleModel(file) }));
+              })()}>{t("objOwn")}</button>}
           <div className="obj-row">
             <label className="obj-name"><span>{t("objName")}</span>
               <input value={o.name} onChange={(e) => setO({ ...o, name: e.target.value })} autoFocus /></label>
@@ -414,14 +461,15 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
           {data.length > 1 && (
             <label className="obj-main"><span>{t("objFillFrom")}</span>
               <select value={mainRun} onChange={(e) => fillFrom(e.target.value)}>
-                {data.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                {data.map((r) => <option key={r.id} value={r.id}>{ltr(r.name, lang)}</option>)}
               </select></label>
           )}
           <div className="obj-row">
             <label><span>{t("objPosFrom")}</span>
-              <select className="obj-pos-frame" value={pos.frame} onChange={(e) => setPos({ ...pos, frame: e.target.value as PosFrame })}>
+              <select className="obj-pos-frame" value={pos.frame} onChange={(e) => (e.target.value === "fixed" ? asPlace() : setPos({ ...pos, frame: e.target.value as PosFrame }))}>
                 <option value="lla">{t("objPosLla")}</option><option value="ecef">{t("frameEcef")}</option>
                 <option value="ned">{t("frameNed")}</option><option value="enu">{t("frameEnu")}</option>
+                {!editing && onMap(plot) && <option value="fixed">{t("objPosFixed")}</option>}
               </select></label>
             <label title={t("objSmoothHint")}><span>{t("objSmooth")}</span>
               <input type="number" className="obj-smooth" min={0} step="any" value={smoothText} onChange={(e) => setSmoothText(e.target.value)} /></label>
@@ -470,6 +518,7 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
               <select value={o.altRef ?? "msl"} onChange={(e) => setO({ ...o, altRef: e.target.value as MapObject["altRef"] })}>
                 <option value="msl">{t("objAltMsl")}</option><option value="home">{t("objAltHome")}</option><option value="agl">{t("objAltAgl")}</option>
               </select></label>}
+            {groundStep !== null && <p className="hint obj-alt-coarse" role="note">{t("objAltCoarse", { d: stepWords(groundStep) })}</p>}
             <label className="check"><input type="checkbox" checked={o.trail !== false} onChange={(e) => setO({ ...o, trail: e.target.checked })} />{t("objTrail")}</label>
             {keepRun && <label className="check" title={t("objKeepInFileHint")}><input type="checkbox" data-testid="obj-keep-file" checked={keepInFile}
               onChange={(e) => setKeepInFile(e.target.checked)} />{t("objKeepInFile")}</label>}
@@ -480,6 +529,11 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
                 <option value="">{t("objDrawTrack")}</option>
                 {(["target", "impact", "waypoint", "command"] as const).map((k) => <option key={k} value={k}>{t(`aim_${k}` as TKey)}</option>)}
               </select></label>
+            {o.aim && (plot.objects ?? []).some((x) => x.id !== o.id && !x.aim) && <label title={t("objAimFromHint")}><span>{t("objAimFrom")}</span>
+              <select className="obj-aim-from" value={o.aimFrom ?? ""} onChange={(e) => setO({ ...o, aimFrom: e.target.value || undefined })}>
+                <option value="">{t("objAimFromRef")}</option>
+                {(plot.objects ?? []).filter((x) => x.id !== o.id && !x.aim).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+              </select></label>}
             {o.trail !== false && <label><span>{t("objTrackLook")}</span>
               <select className="obj-track-look" value={o.track ?? "line"} onChange={(e) => setO({ ...o, track: e.target.value === "line" ? undefined : e.target.value as MapObject["track"] })}>
                 {(["line", "dash", "points"] as const).map((k) => <option key={k} value={k}>{t(`objTrack_${k}` as TKey)}</option>)}
@@ -507,6 +561,16 @@ function ObjectForm({ preset, onBack }: { preset: Candidate | null; onBack?: () 
               )}
             </div>
           )}
+          {/* N7: its velocity - compared between two objects; found by its names, or chosen here */}
+          <div className="obj-row obj-velocity">
+            <span className="obj-vec-title" title={t("objVelHint")}>{t("objVel")}</span>
+            {(["objVecN", "objVecE", "objVelD"] as const).map((k, i) => (
+              <div key={k} className="obj-vec-field"><span>{t(k)}</span>
+                <SignalField value={vel[i]} ariaLabel={`${t("objVel")} ${t(k)}`} prefer={mainRun} placeholder={t("objNone")} noneLabel={t("objNone")}
+                  onChange={(id) => setVel(vel.map((x, n) => (n === i ? id : x)) as typeof vel)} /></div>
+            ))}
+          </div>
+          {!velOk && <p className="hint err">{t("objVelBoth")}</p>}
           {/* F6: two signals as arrows along the track (a wind, a velocity, a force); a log's wind offered by itself */}
           {(() => {
             const run = runs.find((r) => r.id === mainRun);

@@ -1,5 +1,7 @@
 """RG5 / RG6: the ready report *Flight end to end* on a recording joined from several files - what it is under the
 title, and its trajectory in 3D with every object and the state changes."""
+import pytest
+
 from app.reportparts import expand_all, scan
 from app.store import Store
 from tests.test_recgroup import split_gnc
@@ -33,15 +35,21 @@ def test_the_trajectory_in_3d_has_every_object_and_the_states(tmp_path):
     assert [o["cls"] for o in geo["objects"]] == ["truth", "receiver", "navigation", "navigation"]     # ins and ekf
     assert len({o["color"] for o in geo["objects"]}) == 4 and objs["receiver"]["track"] == "points"
     assert objs["truth"]["roll"].endswith("6dof.att.roll") and "roll" not in objs["receiver"]
-    names = [q["name"] for q in geo["places"]]
-    assert names[:2] == ["TAKEOFF · 0 s", "CLIMB · 20.0 s"] and all(q["kind"] == "point" and "alt" in q for q in geo["places"])
-    assert "where mode changed (%d)" % len(names) in plots[0]["caption"]
+    names = objs["truth"]["states"]                                  # WA-9: on the track itself, not a place over it
+    assert names[:2] == [[0.0, "TAKEOFF"], [pytest.approx(20.0), "CLIMB"]]
+    # REP: the aims the run was judged by are in it, the missed one said; and it opens at the heaviest departure
+    aims = [q["name"] for q in geo["places"]]
+    assert "1 · Waypoint 3 - missed by 150 m" in aims and [q["num"] for q in geo["places"] if q.get("num")][:1] == [1] and "Waypoint 1" in aims and "Target" in aims and geo["cursor"] == pytest.approx(139.9, abs=0.2)
+    assert plots[0]["caption"].startswith("The whole run, the vehicle at the first departure: waypoint 3 missed, at 139.9 s")
+    assert plots[0]["scene"]["primary"] == objs["truth"]["name"] and plots[0]["scene"]["secondary"] == geo["objects"][2]["name"]     # the navigation, not the GPS
     sd = scene3d.scene_data(st, plots[0])                            # the scene reads them (the page and the picture)
-    assert len(sd["objects"]) == 4 and len(sd["places"]) == len(names)
+    assert len(sd["objects"]) == 4 and [e["text"] for e in sd["objects"][0]["events"]] == [x[1] for x in names]
+    rel = sd["relief"]
+    assert not rel["craft"] and rel["curtain"] is False and len(rel["drops"]) > 8 and all(a[2] > b[2] and a[:2] == b[:2] for a, b in rel["drops"]) and rel["side"][1] <= 0
     assert scene3d.render(sd, "png", size=(4.0, 3.0))[:4] == b"\x89PNG"
     flat = [{"kind": "part", "part": "trajectory", "arg": "", "opts": [], "runs": ["g"]}]
     expand_all(st, "⟦0⟧", flat, "en")
-    assert [sp["mode"] for it in flat if it.get("kind") == "plots" for sp in it["plots"]] == ["geo"]     # as before without 3d
+    assert [sp["mode"] for it in flat if it.get("kind") == "plots" for sp in it["plots"]] == ["3d"]     # WA-9: no flat map in a report
 
 
 def test_body_rates_and_the_sensors_unit():
@@ -74,7 +82,7 @@ def test_the_sensors_three_in_a_row_and_the_navigation_three_by_two(tmp_path):
     nav = [g for g in grids if g["grid"]["cols"] == 2]
     assert len(nav) == 6 and all(len(g["plots"]) == 6 for g in nav)              # ins and ekf: position, velocity, attitude
     err = nav[0]["plots"][1]
-    assert err["title"] == "ins north: error against 6dof" and [s["label"] for s in err["signals"]] == ["error", "+10 m", "−10 m"]
+    assert err["title"] == "ins north: error against 6dof" and [s["label"] for s in err["signals"]] == ["error"]      # no bound of a person's own: none is drawn
     assert "### The sensors against the navigation (ins)" in md and "### ins against 6dof: position, velocity, attitude" in md
     bare = [{"kind": "part", "part": "chain", "arg": "navigation", "opts": ["table"], "runs": ["g"]}]
     expand_all(st, "⟦0⟧", bare, "en")

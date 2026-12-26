@@ -69,7 +69,7 @@ def test_the_template_and_report_fit_the_recordings(lang, suffix):
     res = tplm.resolve(tpl, [tpl], bind, runs)
     assert res["missing"] == [] and res["dropped"] == [] and len(res["tabs"]) == 4
     geo = res["tabs"][1]["plots"][0]
-    assert geo["mode"] == "geo" and len(geo["objects"]) == 3
+    assert geo["mode"] == "3d" and len(geo["objects"]) == 3
     assert res["tabs"][0]["sharedStates"] and len(res["tabs"][0]["plots"]) == 3
     _, items, problems = prepare(st, tpl["report"]["text"], rids, lang)
     assert problems == [] and not [it for it in items if it.get("error")]

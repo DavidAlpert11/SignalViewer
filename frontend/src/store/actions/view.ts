@@ -89,8 +89,12 @@ export const viewActions = {
     const tab = activeTab(st.ws);
     const pad = Math.max((b - a) * 0.5, 1);
     const ranges = { ...st.ranges };
-    for (const p of tab.plots) ranges[rangeKey(tab, p)] = [a - pad, b + pad];
-    useApp.setState({ ranges, zoomHistory: withHistory(st, ranges), cursor: { on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
+    // no further than the recordings go: an axis from -50 s of a recording that starts at 0 shows nothing there
+    const all = recordingExtent(st.runs), lo = all && a >= all[0] ? Math.max(all[0], a - pad) : a - pad, hi = all && b <= all[1] ? Math.min(all[1], b + pad) : b + pad;
+    // a height that was zoomed for another place hides this one: each value axis fits what is shown
+    const yRanges = { ...st.yRanges };
+    for (const p of tab.plots) { ranges[rangeKey(tab, p)] = [lo, hi > lo ? hi : b + pad]; delete yRanges[yRangeKey(tab, p)]; }
+    useApp.setState({ ranges, yRanges, zoomHistory: withHistory(st, ranges), cursor: { on: true, dual: b > a, t1: a, t2: b > a ? b : null, active: 1 } });
   },
   /** Put the cursor at time t (log event, parameter change...) and bring t into view in every
    *  plot of the tab that does not show it, keeping each plot's zoom width. `which`: the second cursor instead

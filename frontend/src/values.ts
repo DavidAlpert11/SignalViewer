@@ -1,4 +1,5 @@
 import type { RunInfo } from "./api";
+import { clockOf, isClockTime } from "./moment";
 
 /** File types the app opens (file dialogs, "choose the original", "locate"...). */
 export const DATA_EXTS = [".csv", ".txt", ".tsv", ".dat", ".mat", ".bin", ".tlog", ".ulg", ".mcap", ".h5", ".hdf5", ".parquet", ".pq", ".asc", ".log", ".blf", ".mf4", ".nmea", ".svraw", ".pcap", ".pcapng", ".cap", ".raw", ".dump"];
@@ -111,5 +112,6 @@ export const cursorTime = (t: number, dec: number): number => Number(t.toFixed(d
  *  width while the time runs (the timeline's clock). */
 export function cursorTimeText(t: number | null | undefined, dec: number, fixed = false): string {
   if (t === null || t === undefined || !Number.isFinite(t)) return "—";
+  if (isClockTime(t)) return clockOf(t, dec, fixed);          // WA-1: a clock's time as its axis writes it (moment.ts)
   return fixed ? t.toFixed(dec) : String(cursorTime(t, dec));
 }

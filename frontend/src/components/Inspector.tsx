@@ -1,4 +1,5 @@
 import { addCursorNumbersToReport } from "../reportDoc";
+import { momentText, stretchText } from "../moment";
 import { countRender } from "../perf";
 import { tagStyle } from "../tagInk";
 import type { RunInfo } from "../api";
@@ -16,6 +17,10 @@ import { unitOf } from "../units";
 import { copyText } from "../errorReport";
 import { openMenu } from "./Overlays";
 import { glanceLabel } from "../templates";
+import { beforeAfter } from "../beforeAfter";
+import BeforeAfter from "./BeforeAfter";
+import { getPref, setPref } from "../prefs";
+import MomentInput from "./MomentInput";
 import StepInfo from "./StepInfo";
 import FxSection from "./FxSection";
 import type { GlanceStat } from "../store/model";
@@ -58,7 +63,7 @@ function Segments({ sig, tOffset }: { sig: string; tOffset: number }) {
             <li key={i}>
               <button onClick={() => actions.showSpan(g.t0 + tOffset, g.t1 + tOffset)} title={t("segShow")}>
                 <i style={{ background: stateColor(g.value, theme) }} /><span className="seg-name">{name(g)}</span>
-                <span className="seg-time">{fmtNum(g.t0 + tOffset, lang, 6)}</span><span className="seg-dur">{dur(g.t1 - g.t0)}</span>
+                <span className="seg-time">{momentText(g.t0 + tOffset, lang)}</span><span className="seg-dur">{dur(g.t1 - g.t0)}</span>
               </button>
             </li>
           ))}
@@ -117,11 +122,11 @@ function Limits({ plotId, ps, region }: { plotId: string; ps: PlotSignal; region
         ? <p className="lim-result pass">✓ {t("limitPass")}</p>
         : <>
             <p className="lim-result fail">✗ {t("limitFail", { n: res.violations, s: fmtNum(res.timeOutside, lang, 3) })}
-              {res.worst !== null && <> · {t("limitWorst", { v: fmtNum(res.worst, lang, 4), t: fmtNum(res.worstT, lang, 6) })}</>}</p>
+              {res.worst !== null && <> · {t("limitWorst", { v: fmtNum(res.worst, lang, 4), t: momentText(res.worstT, lang) })}</>}</p>
             <ol className="seg-list">
               {res.spans.slice(0, 50).map(([a, b], i) => (
                 <li key={i}><button onClick={() => actions.showSpan(a, b)} title={t("segShow")}>
-                  <span className="seg-name">{fmtNum(a, lang, 6)}</span><span className="seg-dur">{fmtNum(b - a, lang, 3)} s</span></button></li>
+                  <span className="seg-name">{momentText(a, lang)}</span><span className="seg-dur">{fmtNum(b - a, lang, 3)} s</span></button></li>
               ))}
             </ol>
           </>)}
@@ -130,9 +135,8 @@ function Limits({ plotId, ps, region }: { plotId: string; ps: PlotSignal; region
 }
 
 /** map: what the model keeps of the typed number (the box shows that); ok: false = not allowed, the old value comes back. */
-function NumInput({ value: raw, onCommit, label, map, ok, digits }: { value: number; onCommit: (v: number) => void; label: string;
-  map?: (v: number) => number; ok?: (v: number) => boolean; digits?: number }) {
-  const value = digits === undefined ? raw : Number(raw.toFixed(digits));
+function NumInput({ value, onCommit, label, map, ok }: { value: number; onCommit: (v: number) => void; label: string;
+  map?: (v: number) => number; ok?: (v: number) => boolean }) {
   const [txt, setTxt] = useState(clean(value));
   useEffect(() => setTxt(clean(value)), [value]);
   return (
@@ -185,6 +189,7 @@ export default function Inspector() {
   const [lazyDiscrete, setLazyDiscrete] = useState<Record<string, boolean>>({});
 
   const tab = activeTab(ws);
+  const split = useApp((s) => s.statsSplit);
   const tDec = cursorDecimals(runs);        // RW-1.9: the same text as the plot's flag, the timeline and the status bar
   // UAT2: a spectrum / frequency response is not read at a time - its values are on the plot under the mouse; the
   // time cursors' values and the time statistics are not shown for it
@@ -281,6 +286,13 @@ export default function Inspector() {
 
   const sel = selected ? tab.plots.find((p) => p.id === selected.plotId)?.signals.find((s) => s.sig === selected.sig) : undefined;
   const dual = cursor.on && cursor.dual && cursor.t2 !== null;
+  // H (fewer.ts): what the data calls for
+  const steps = useApp((s) => s.steps), unfolded = useApp((s) => s.unfolded);
+  const discrete = (sig: string) => !!lazyDiscrete[sig] || !!labelsOf(runs, sig) || runs.some((r) => r.signals.some((x) => x.id === sig && x.discrete));
+  const looksDiscrete = !!sel && discrete(sel.sig);
+  const [ratesPref, setRatesPref] = useState(() => getPref("sv3.cursorRates") === "true");
+  const rates = ratesPref || !!unfolded.rates;
+  const setRates = (on: boolean) => { setPref("sv3.cursorRates", on); setRatesPref(on); useApp.setState({ unfolded: { ...unfolded, rates: false } }); };
 
   const plotName = (p: typeof tab.plots[number]) => p.title || t("plotTitle", { n: plotNumber(tab, p) });
   const manyStatPlots = statPlots.length > 1;
@@ -352,20 +364,22 @@ export default function Inspector() {
             <label className="acheck" style={{ marginBottom: 6 }}>
               <input type="checkbox" checked={valuesOnPlot} onChange={(e) => useApp.setState({ valuesOnPlot: e.target.checked })} />{t("valuesOnPlot")}</label>
             <div className="ctime"><span className="lbl">T1</span>
-              <NumInput label="T1" value={cursor.t1 ?? 0} digits={tDec} onCommit={(v) => setT("t1", v)} /></div>
+              <MomentInput label="T1" value={cursor.t1 ?? 0} onCommit={(v) => { if (v !== null) setT("t1", v); }} /></div>
             {dual && <>
               <div className="ctime"><span className="lbl">T2</span>
-                <NumInput label="T2" value={cursor.t2 ?? 0} digits={tDec} onCommit={(v) => setT("t2", v)} /></div>
-              <div className="ctime"><span className="lbl">ΔT</span>
+                <MomentInput label="T2" value={cursor.t2 ?? 0} onCommit={(v) => { if (v !== null) setT("t2", v); }} /></div>
+              <div className="ctime"><span className="lbl" title={t("anaDtHint")}>ΔT</span>
                 <span className="num">{cursorTimeText(cursorTime(cursor.t2 ?? 0, tDec) - cursorTime(cursor.t1 ?? 0, tDec), tDec)}</span></div>
               {/* ANA F6: the frequency of one period between the cursors */}
-              <div className="ctime ana-freq" title={t("anaFreqHint")}><span className="lbl">1/ΔT</span>
-                <span className="num">{(() => { const f = freqOf(cursor.t1, cursor.t2); return f === null ? "—" : <bdi dir="ltr">{fmtNum(f, lang, 5)} Hz</bdi>; })()}</span></div>
+              {rates && <div className="ctime ana-freq" title={t("anaFreqHint")}><span className="lbl">1/ΔT</span>
+                <span className="num">{(() => { const f = freqOf(cursor.t1, cursor.t2); return f === null ? "—" : <bdi dir="ltr">{fmtNum(f, lang, 5)} Hz</bdi>; })()}</span></div>}
+              {/* H: 1/ΔT and Δ/ΔT were read by none of five people - behind their own name, which stays open once opened */}
+              <button className={`linklike ana-rates fold${rates ? " on" : ""}`} aria-expanded={rates} title={t("anaRatesHint")} onClick={() => setRates(!rates)}>{t("anaRates")}</button>
             </>}
             {rows.length > 0 && (
               <table className={`vals${dual ? " dualtbl" : ""}`}>
                 {/* RW-1.9: one cursor - its "T1" is the field above, not a column head again */}
-                {dual && <thead><tr><th></th><th>T1</th><th>T2</th><th>Δ</th><th>{t("slope")}</th></tr></thead>}
+                {dual && <thead><tr><th></th><th>T1</th><th>T2</th><th title={t("anaDiffHint")}>Δ</th>{rates && <th title={t("anaSlopeHint")}>{t("slope")}</th>}</tr></thead>}
                 <tbody>
                   {rows.map(({ s }) => {
                     const [a, b] = cvals[s.sig] ?? [null, null];
@@ -380,7 +394,7 @@ export default function Inspector() {
                           {name}
                           <td title={l1}><span className="state-pill" style={stylePill(a)}>{l1}</span></td>
                           {dual && <><td title={l2}><span className="state-pill" style={stylePill(b)}>{l2}</span></td>
-                            <td colSpan={2}>{a !== null && b !== null ? (a === b ? "=" : "≠") : "—"}</td></>}
+                            <td colSpan={rates ? 2 : 1}>{a !== null && b !== null ? (a === b ? "=" : "≠") : "—"}</td></>}
                         </tr>
                       );
                     }
@@ -389,7 +403,7 @@ export default function Inspector() {
                         {name}
                         <td className="num" title={fmtNum(v1, lang, 10)}>{fmtNum(v1, lang, dual ? 4 : 5)}</td>
                         {dual && <><td className="num" title={fmtNum(v2, lang, 10)}>{fmtNum(v2, lang, 4)}</td><td className="num">{v1 !== null && v2 !== null ? fmtNum(v2 - v1, lang, 4) : "—"}</td>
-                          <td className="num">{v1 !== null && v2 !== null && cursor.t2 !== cursor.t1 ? fmtNum((v2 - v1) / ((cursor.t2 ?? 0) - (cursor.t1 ?? 0)), lang, 4) : "—"}</td></>}
+                          {rates && <td className="num">{v1 !== null && v2 !== null && cursor.t2 !== cursor.t1 ? fmtNum((v2 - v1) / ((cursor.t2 ?? 0) - (cursor.t1 ?? 0)), lang, 4) : "—"}</td>}</>}
                       </tr>
                     );
                   })}
@@ -402,10 +416,12 @@ export default function Inspector() {
 
       <div className="section">
         <h3><span className="eyebrow">{t("statistics")}</span><span style={{ marginInlineStart: "auto", color: "var(--faint)", fontWeight: 400 }}>
-          {dual ? t("statsRegion") : t("statsVisible")}</span>
+          {split ? "" : dual ? t("statsRegion") : t("statsVisible")}</span>
+          {!split && <button className="iconbtn sm ba-open" title={t("baHint")} aria-label={t("baMenu")} onClick={() => beforeAfter()}><Icon.Split /></button>}
           <button className="iconbtn sm ana-copy-stats" title={t("copyStats")} aria-label={t("copyStats")} disabled={!statSigs.length} onClick={copyStats}><Icon.Copy /></button></h3>
         {hiddenNote}
-        {whereOptions.length > 0 && (
+        {split && !freqActive && <BeforeAfter lines={statPlots.flatMap((p) => p.signals)} visible={visible} />}
+        {!split && whereOptions.length > 0 && (
           <label className="afield stats-where"><span>{t("statsWhere")}</span>
             <select value={where ? `${where.sig}|${where.value}` : ""} onChange={(e) => {
               const v = e.target.value;
@@ -417,10 +433,10 @@ export default function Inspector() {
               {whereOptions.map((o) => <option key={`${o.sig}|${o.value}`} value={`${o.sig}|${o.value}`}>{o.label}</option>)}
             </select></label>
         )}
-        {where && Object.values(stats)[0]?.segments !== undefined && (
+        {!split && where && Object.values(stats)[0]?.segments !== undefined && (
           <p className="hint stats-where-note">{t("statsWhereNote", { n: Object.values(stats)[0]!.segments!, s: fmtNum(Object.values(stats)[0]!.duration, lang, 4) })}</p>
         )}
-        {freqActive ? <p className="hint insp-freq">{t("inspFreqStats")}</p> : !statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
+        {freqActive ? <p className="hint insp-freq">{t("inspFreqStats")}</p> : split ? null : !statSigs.length ? <p className="hint">{t("emptyPlot")}</p> : (
           // ANA B6: std and peak-to-peak as columns (two rows of three keep it readable in the Inspector's width);
           // F5: min and max are links to when they happened
           // LK-1: each number carries its name in its cell (data-l, drawn by index.css) - two rows of headers over two rows
@@ -435,8 +451,8 @@ export default function Inspector() {
                   const off = s.tOffset ?? 0;
                   const cell = (x: number | null | undefined, l: TKey) => <td className="num" data-l={t(l)} title={fmtNum(x ?? null, lang, 10)}>{!st && statsLoading ? "…" : fmtNum(x ?? null, lang, 4)}</td>;
                   const link = (x: number | undefined, at: number | undefined, cls: string, hint: TKey, l: TKey) => at === undefined || x === undefined ? cell(x, l) : (
-                    <td className="num" data-l={t(l)} title={`${fmtNum(x, lang, 10)} · t = ${fmtNum(at + off, lang, 8)}`}>
-                      <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${fmtNum(at + off, lang, 8)}`}
+                    <td className="num" data-l={t(l)} title={`${fmtNum(x, lang, 10)} · t = ${momentText(at + off, lang, 8)}`}>
+                      <button className={`linklike stats-goto ${cls}`} aria-label={`${t(hint)}: ${momentText(at + off, lang, 8)}`}
                         onClick={() => actions.goToTime(at + off)}>{fmtNum(x, lang, 4)}</button></td>);
                   return (
                     <tbody key={s.sig + s.color} title={st ? `${t("count")}: ${fmtInt(st.samples, lang)}` : ""}>
@@ -492,11 +508,11 @@ export default function Inspector() {
                   <option value="auto">{t("lineAuto")}</option>
                   {LINE_STYLES.map((k) => <option key={k} value={k}>{t(`lineStyle_${k}` as "lineStyle_solid")}</option>)}
                 </select></div>
-              <div className="field"><label>{t("display")}</label>
+              {(unfolded.lane || items.some((x) => x.s!.state || discrete(x.m.sig))) && <div className="field"><label>{t("display")}</label>
                 <span className="seg">
                   <button onClick={() => actions.updateSignals(multi, { state: false })}>{t("asLine")}</button>
                   <button onClick={() => actions.updateSignals(multi, { state: true })}>{t("asStates")}</button>
-                </span></div>
+                </span></div>}
               <div className="arow">
                 {/* hand the legend selection over: Change them / New signals start with exactly these signals */}
                 {(() => {
@@ -533,12 +549,13 @@ export default function Inspector() {
                 {/* MR1: a chosen colour back to the colour rule (its name's colour, or its recording's) */}
                 {sel.colorSet && <button className="mrc-auto-colour" title={t("mrcAutoColourHint")} onClick={() => actions.updateSignal(selected.plotId, sel.sig, { colorSet: false })}>{t("mrcAutoColour")}</button>}
               </div></div>
-            <div className="field"><label>{t("display")}</label>
+            {/* H: a lane is for a signal of a few values; any other: the line's right-click ▸ Display, or Ctrl+K */}
+            {(sel.state || looksDiscrete || unfolded.lane) && <div className="field"><label>{t("display")}</label>
               <span className="seg">
                 <button className={!sel.state ? "on" : ""} onClick={() => actions.updateSignal(selected.plotId, sel.sig, { state: false })}>{t("asLine")}</button>
                 <button className={sel.state ? "on" : ""} onClick={() => actions.updateSignal(selected.plotId, sel.sig, { state: true })}>{t("asStates")}</button>
-              </span></div>
-            {!sel.state && (lazyDiscrete[sel.sig] || runs.some((r) => r.signals.some((x) => x.id === sel.sig && x.discrete))) &&
+              </span></div>}
+            {!sel.state && looksDiscrete &&
               <p className="hint" style={{ margin: "-2px 0 10px", fontSize: "var(--fs-m)" }}>{t("looksDiscrete")}</p>}
             {sel.state && <Segments sig={sel.sig} tOffset={sel.tOffset ?? 0} />}
             {!sel.state && (() => {
@@ -565,7 +582,7 @@ export default function Inspector() {
             <div className="field"><label>{t("offset")}</label>
               <NumInput label={t("offset")} value={sel.offset} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { offset: v })} /></div>
             {!sel.state && <Limits plotId={selected.plotId} ps={sel} region={region} />}
-            {!sel.state && !labelsOf(runs, sel.sig) && <StepInfo key={sel.sig} ps={sel} region={region} startOpen={stepInfoFor === sel.sig} />}
+            {!sel.state && !labelsOf(runs, sel.sig) && (steps[sel.sig] || unfolded.step || stepInfoFor === sel.sig) && <StepInfo key={sel.sig} ps={sel} region={region} startOpen={stepInfoFor === sel.sig} />}
             <div className="field"><label>{t("signalTimeOffset")}</label>
               <NumInput label={t("signalTimeOffset")} value={sel.tOffset ?? 0} onCommit={(v) => actions.updateSignal(selected.plotId, sel.sig, { tOffset: v })} /></div>
             <button className="btn outline" onClick={() => actions.removeSignal(selected.plotId, sel.sig)}>{t("remove")}</button>
@@ -582,7 +599,7 @@ export default function Inspector() {
               <li key={n.id}>
                 {/* ANA B4: a span note brings both cursors and the span back */}
                 <button className="pchange" onClick={() => (n.t2 !== undefined ? actions.showSpan(Math.min(n.t, n.t2), Math.max(n.t, n.t2)) : actions.goToTime(n.t))} title={t("logGoTo")}>
-                  {fmtNum(n.t, lang, 6)}{n.t2 !== undefined && <> – {fmtNum(n.t2, lang, 6)}</>}</button>
+                  {n.t2 !== undefined ? stretchText(n.t, n.t2, lang) : momentText(n.t, lang)}</button>
                 <span className={`note-text${n.status ? ` fs-${n.status}` : ""}`} onDoubleClick={() => actions.editNote(n.id)}>{n.text}</span>
                 <select className="note-status" value={n.status ?? ""} aria-label={t("fsLabel")} title={t("fsLabel")}
                   onChange={(e) => setFindingStatus(n.id, e.target.value as FindingStatus | "")}>

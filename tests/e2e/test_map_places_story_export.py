@@ -1,6 +1,6 @@
 """The Map's flight, end to end (FR12: was test_round_1112.py, the round of 2026-11-12): *Export the flight* writes its
 three outputs (Tacview .acmi, Tacview CSV files in a folder, Google Earth .kml); objects hidden on the map and in the
-page's legend; the flat map without WebGL; places (add, fly to, on the page); a new object's icon from Settings; the
+page's legend; places (add, fly to, on the page); a new object's icon from Settings; the
 3D page; the story - in the live page and in the app, keeping a chosen camera.
 
     python -m pytest tests/e2e/test_map_places_story_export.py -q
@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, flat_maps, goto_folder, menu_item, open_files, pg, S, save_as  # noqa: E402,F401
+from test_features import env, goto_folder, map_drawn, MAP_LABELS, menu_item, open_files, pg, S, save_as  # noqa: E402,F401
 
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -60,15 +60,14 @@ def test_export_the_flight_three_ways(pg):
     assert len(list(root.iter("{http://www.opengis.net/kml/2.2}Placemark"))) == 3
 
 
-DRAWN = "(() => { const p = window.__sv.state().ws.tabs[0].plots.find((x) => (x.mode === 'geo' || x.mode === '3d')); return ((window.__svMapDrawn ?? {})[p.id] ?? []).map((id) => p.objects.find((o) => o.id === id).name).sort().join(','); })()"
+DRAWN = f"{MAP_LABELS}.flatMap((x) => x.split(' · ')).filter((x) => ['phys', 'nav', 'gps'].includes(x)).sort().join(',')"
 
 
 def test_hide_an_object_on_the_map(pg):
     """P6: the eye on a chip hides an object (not drawn, not fitted, its chip struck through); Alt+click
     leaves only that one (again: all); a session saved and opened again keeps it hidden."""
-    flat_maps(pg)                                                                 # the drawn-objects hook is the flat drawing's
     _map(pg)
-    pg.wait_for_function(f"{DRAWN} === 'gps,nav,phys'")
+    pg.wait_for_function(f"{DRAWN} === 'gps,nav,phys'", timeout=90000)
     chip = lambda n: pg.locator(".obj-chip", has=pg.locator(".obj-chip-main", has_text=n))
     chip("gps").locator(".obj-eye").click()
     pg.wait_for_function(f"{DRAWN} === 'nav,phys'")
@@ -99,7 +98,7 @@ def test_the_pages_legend_hides_objects(pg, tmp_path):
           body: JSON.stringify({ path, format: 'html', theme: 'light', plot: { mode: 'geo', title: 'Objs', signals: [], geo } }) }).then((r) => r.json()); }""", path)
     page = pg.context.new_page()
     page.goto("file://" + path)
-    page.wait_for_function("Array.isArray(window.__markers) && window.__markers.length === 3")
+    page.wait_for_function("window.__scene && window.__scene.state.objects.length === 3", timeout=60000)
     page.locator("#legend .lg", has_text="gps").click()
     assert page.evaluate("window.__page.hidden()") == ["gps"]
     page.locator("#legend .lg", has_text="phys").click(modifiers=["Alt"])
@@ -109,43 +108,18 @@ def test_the_pages_legend_hides_objects(pg, tmp_path):
     page.close()
 
 
-NO_WEBGL = """(() => { const g = HTMLCanvasElement.prototype.getContext;
-  HTMLCanvasElement.prototype.getContext = function (k, ...a) { return /webgl/i.test(k) ? null : g.call(this, k, ...a); }; })()"""
-
-
-def test_without_webgl_the_map_is_flat_with_its_line(pg):
-    """P4: where 3D cannot draw (no WebGL) the Map is the flat drawing with one quiet line, the same bar."""
-    page = pg.context.new_page()
-    try:
-        page.add_init_script(NO_WEBGL)
-        page.goto(pg.env["url"])
-        page.wait_for_selector(".app")
-        shutil.copy(os.path.join(ROOT, "examples", "three_objects.csv"), pg.env["data"])
-        page.evaluate("(p) => fetch('/api/files/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paths: [p] }) })"
-                      ".then(() => fetch('/api/runs')).then((r) => r.json()).then((runs) => window.__sv.setState({ runs }))",
-                      os.path.join(pg.env["data"], "three_objects.csv"))
-        page.wait_for_function("window.__sv.state().runs.length > 0")
-        page.evaluate("""() => { const s = window.__sv.state(), run = s.runs.find((r) => r.name === 'three_objects.csv');
-          s.commit((ws) => { const p = ws.tabs[0].plots[0]; p.mode = '3d';
-            p.objects = [{ id: 'o1', name: 'phys', kind: 'aircraft', color: '#e5677a', lat: run.id + '/phys.lat', lon: run.id + '/phys.lon' }]; return ws; }); }""")
-        page.wait_for_selector(".map-flat-note:has-text('Shown flat')")
-        page.wait_for_selector(".plot .map-bar .g3-cam-object")                  # the same bar: Free · On the object
-    finally:
-        page.close()
-
-
-VIEW_CENTRE = """(() => { const v = document.querySelector('.plot-canvas.geo').dataset.view.split(',').map(Number);
-  return [Math.atan(Math.sinh(Math.PI * (1 - 2 * v[2]))) * 180 / Math.PI, v[1] * 360 - 180]; })()"""
+VIEW_CENTRE = """(() => { const { widget: w, Cesium: C } = window.__svGlobe, d = C.Math.toDegrees;
+  const p = w.scene.globe.pick(w.camera.getPickRay(new C.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2)), w.scene) || w.camera.pickEllipsoid(new C.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2)), c = C.Cartographic.fromCartesian(p);
+  return [d(c.latitude), d(c.longitude)]; })()"""
 
 
 def test_places_add_fly_and_page(pg, tmp_path):
     """P7: right-click on the Map -> Add a place here… -> it is in the Places panel and on the Map; a click in
     the panel flies there (the view's centre within 100 m); the offline page draws it."""
-    flat_maps(pg)
     _map(pg)
-    pg.wait_for_function("(window.__svMapDrawn ?? {}) && document.querySelector('.plot-canvas.geo')?.dataset.view")
-    pg.wait_for_timeout(300)
-    canvas = pg.locator(".plot-canvas.geo canvas").first
+    map_drawn(pg, "phys")
+    pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=90000)       # (its ground, as fine as it gets)
+    canvas = pg.locator(".globe3d-host canvas").first
     box = canvas.bounding_box()
     canvas.click(button="right", position={"x": box["width"] * 0.3, "y": box["height"] * 0.4})
     menu_item(pg, "Add a place here…")
@@ -153,14 +127,14 @@ def test_places_add_fly_and_page(pg, tmp_path):
     pg.wait_for_function("!document.querySelector('.place-dialog .place-save').disabled")
     pg.click(".place-dialog .place-save")
     pg.wait_for_selector(".places-panel .pl-session .pl-name:has-text('Ground station')")
-    pg.wait_for_function("(window.__svMapPlaces ?? []).includes('Ground station')")
+    map_drawn(pg, "Ground station")
     place = pg.evaluate("window.__sv.state().ws.places[0]")
     # move away, then fly back from the panel
     pg.locator(".plot .geo-zoom-out").first.click()
     pg.locator(".plot .geo-zoom-out").first.click()
     pg.wait_for_timeout(400)
     pg.locator(".places-panel .pl-go", has_text="Ground station").click()
-    pg.wait_for_timeout(1600)                                                      # the flight takes 1.2 s
+    pg.wait_for_timeout(3000)                                                      # the flight takes 1.2 s
     lat, lon = pg.evaluate(VIEW_CENTRE)
     d = ((lat - place["lat"]) * 111_000) ** 2 + ((lon - place["lon"]) * 111_000 * 0.84) ** 2
     assert d ** 0.5 < 100, (lat, lon, place)
@@ -245,7 +219,7 @@ def _tabor_page(env, tmp_path, camera=None, replay=None):
 def test_the_wow_in_the_3d_page(env, tmp_path, gl_browser):
     """P9: the 3D page - the sun of the scene, drop lines and the last 10 s, flights, On the object down to
     sitting on it (its own model hidden), the flight display (shown while sitting on it, its toggle), the mini-map, the
-    error surface between truth and nav (one vehicle: p95 near 6 m)."""
+    error surface between truth and nav (one vehicle; its colours up to the largest error)."""
     path, _r = _tabor_page(env, tmp_path)
     ctx = gl_browser.new_context(viewport={"width": 1300, "height": 800})
     page = ctx.new_page()
@@ -255,7 +229,7 @@ def test_the_wow_in_the_3d_page(env, tmp_path, gl_browser):
     s = w()
     assert s["sun"]["el"] > 8 and not s["sun"]["dated"]
     assert s["drop"] and s["recent"] and not s["display"] and not s["mini"] and not s["sitting"]
-    assert s["errorSurface"]["shown"] and 4.5 < s["errorSurface"]["p95"] < 7.5 and s["errorSurface"]["median"] < 20
+    assert s["errorSurface"]["shown"] and s["errorSurface"]["most"] > 6 and s["errorSurface"]["median"] < 20
     page.click("#fit")
     assert page.evaluate("window.__scene.state.wow.gliding")                  # Fit flies there
     page.locator('#cam [data-cam="centre"]').click()
@@ -346,9 +320,8 @@ def test_story_in_the_live_page(env, tmp_path, gl_browser):
 def test_story_in_the_app(pg):
     """P10: the Map's ▶ Story in the app - the cursor runs to the first moment, its card over the Map, ◀ ▶
     move between moments, Esc ends it; nothing goes into Undo."""
-    flat_maps(pg)
     _map(pg)
-    pg.wait_for_function("document.querySelector('.plot-canvas.geo')?.dataset.view")
+    map_drawn(pg, "phys")
     past = pg.evaluate("window.__sv.state().past.length")
     pg.locator(".map-bar .map-story").first.click()
     pg.wait_for_selector(".map-story-card", timeout=30000)
@@ -368,9 +341,8 @@ def test_story_in_the_app(pg):
 def test_story_keeps_a_chosen_camera(pg):
     """Owner (2026-11-13): the story moved to each moment by flying the camera, which set the Map's camera back
     to General - a chosen Chase / On the object stopped. Now the story only moves the time then."""
-    flat_maps(pg)
     _map(pg)
-    pg.wait_for_function("document.querySelector('.plot-canvas.geo')?.dataset.view")
+    map_drawn(pg, "phys")
     pg.evaluate("""(() => { const s = window.__sv.state(); s.commit((ws) => { for (const t of ws.tabs) for (const p of t.plots)
       if (p.objects && p.objects.length) { p.camera = 'chase'; p.followObject = p.objects[0].id; } return ws; }); })()""")
     cam = "(() => { for (const t of window.__sv.state().ws.tabs) for (const p of t.plots) if (p.objects && p.objects.length) return [p.camera, p.followObject]; })()"

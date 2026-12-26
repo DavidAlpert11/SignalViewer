@@ -24,6 +24,7 @@ from svcore.decimate import decimate_for_view, minmax_decimate
 from svcore.ops import compute_signal_stats
 from svcore.extras import missing
 from svcore.palette import TRACE_COLORS
+from svcore.time_axis import clock_splits, clock_ticks, is_clock, say_moment
 
 log = logging.getLogger("signalviewer").getChild(__name__)
 
@@ -36,13 +37,13 @@ STRINGS = {
            "link": "Zoom and cursor together in every time plot of the tab - click to zoom each plot on its own",
            "unlink": "Each time plot zooms on its own - click to zoom them all together",
            "min": "Min", "max": "Max", "mean": "Mean", "rms": "RMS", "std": "Std", "samples": "Samples",
-           "signal": "Signal", "hint": "Drag to zoom · wheel to zoom · double-click to reset · click to place the cursor · 🔗 one zoom for every plot of the tab",
+           "signal": "Signal", "hint": "Drag to zoom · Ctrl+wheel to zoom · double-click to reset · click to place the cursor · 🔗 one zoom for every plot of the tab",
            "page": "Page", "plot": "Plot", "notOpen": "its signals are not open", "peak": "Peak",
            "limits": "Limits", "pass": "Pass", "fail": "Fail", "figure": "Figure",
            "envNote": "{n} runs · median, {p}–{q} % band, min–max", "envFar": "Far from the rest:",
            "rpHint": "Click a plot or drag the timeline - every plot, the map and the 3D view follow · Space: play · drag on a plot: zoom them all",
            "lvHint": "Click a plot or drag the timeline at the bottom - every plot, the map and the 3D view follow · Space: play · drag on a plot: zoom it",
-           "rpStory": "Story", "rpStoryHint": "The flight tells itself: the time runs and stops at each moment that matters (Esc ends it)",
+           "rpStory": "Story", "rpStoryHint": "The recording tells itself: the time runs and stops at each moment that matters (Esc ends it)",
            "rpStoryPrev": "Previous moment", "rpStoryNext": "Next moment", "rpStoryStay": "Stop here and look around",
            "rpPlay": "Play", "rpPause": "Pause", "rpSpeed": "Speed", "rpStart": "To the start", "rpTimeline": "Timeline",
            "rpMade": "Made with Signal Viewer", "rpTag": "offline flight log & test data analysis", "rpGet": "Get it free"},
@@ -50,13 +51,13 @@ STRINGS = {
            "link": "זום וסמן יחד בכל גרפי הזמן בלשונית - לחיצה לזום נפרד לכל גרף",
            "unlink": "כל גרף זמן בזום משלו - לחיצה לזום משותף לכולם",
            "min": "מינ׳", "max": "מקס׳", "mean": "ממוצע", "rms": "RMS", "std": "סטיית תקן", "samples": "דגימות",
-           "signal": "סיגנל", "hint": "גרירה לזום · גלגלת לזום · לחיצה כפולה לאיפוס · לחיצה למיקום הסמן · 🔗 זום אחד לכל גרפי הלשונית",
+           "signal": "סיגנל", "hint": "גרירה לזום · Ctrl+גלגלת לזום · לחיצה כפולה לאיפוס · לחיצה למיקום הסמן · 🔗 זום אחד לכל גרפי הלשונית",
            "page": "עמוד", "plot": "גרף", "notOpen": "הסיגנלים שלו אינם פתוחים", "peak": "שיא",
            "limits": "גבולות", "pass": "עבר", "fail": "נכשל", "figure": "איור",
            "envNote": "{n} ריצות · חציון, רצועת {p}–{q} %, מינ׳–מקס׳", "envFar": "רחוקות מהשאר:",
            "rpHint": "לחיצה על גרף או גרירה בציר הזמן - כל הגרפים, המפה והתלת-ממד זזים יחד · רווח: ניגון · גרירה על גרף: זום לכולם",
            "lvHint": "לחיצה על גרף או גרירה בציר הזמן למטה - כל הגרפים, המפה והתלת-ממד זזים יחד · רווח: ניגון · גרירה על גרף: זום שלו",
-           "rpStory": "סיפור", "rpStoryHint": "הטיסה מספרת את עצמה: הזמן רץ ועוצר בכל רגע שחשוב (Esc מסיים)",
+           "rpStory": "סיפור", "rpStoryHint": "ההקלטה מספרת את עצמה: הזמן רץ ועוצר בכל רגע שחשוב (Esc מסיים)",
            "rpStoryPrev": "הרגע הקודם", "rpStoryNext": "הרגע הבא", "rpStoryStay": "לעצור כאן ולהסתכל",
            "rpPlay": "ניגון", "rpPause": "השהיה", "rpSpeed": "מהירות", "rpStart": "להתחלה", "rpTimeline": "ציר זמן",
            "rpMade": "נוצר ב-Signal Viewer", "rpTag": "ניתוח לוגי טיסה ונתוני ניסוי, אופליין", "rpGet": "להורדה חינם"},
@@ -92,7 +93,7 @@ def y_label(signals: List[Dict]) -> str:
     lines = [x for x in lines if x.get("styleAuto") or x.get("style") not in ("dash", "dot")] or lines
     if not lines:
         return ""
-    units = {unit_of(x["name"]) for x in lines}
+    units = {unit_of(x["name"]) or x.get("unit") or None for x in lines}
     names = list(dict.fromkeys(without_unit(x["name"]) for x in lines))
     unit = next(iter(units)) if len(units) == 1 else None
     if unit:
@@ -102,6 +103,8 @@ def y_label(signals: List[Dict]) -> str:
     return ""
 
 
+# the map is one thing, drawn in 3D (app/scene3d.py): "geo" is what plots and reports of older versions call it
+MAP_MODES = ("3d", "geo")
 # FINB: why a frequency response is missing from its plot (the app's ancFrfShort / ancFrfNoOverlap)
 FRF_WORDS = {"en": {"short": "Too few samples together for a frequency response - widen the span.",
                     "nooverlap": "The two signals do not overlap in time in this span."},
@@ -109,13 +112,27 @@ FRF_WORDS = {"en": {"short": "Too few samples together for a frequency response 
                     "nooverlap": "שני הסיגנלים לא חופפים בזמן בטווח הזה."}}
 
 
+def _unit_beside(store, sid: str) -> str:
+    """The unit the recording gives a signal outside its name; "" when its name has one, or nothing says."""
+    from svcore.derived_units import unit_of
+    rid, _, name = sid.partition("/")
+    try:
+        sg = store.get(rid).run.signals.get(name)
+    except (KeyError, AttributeError):
+        return ""
+    return str(getattr(sg, "unit", "") or "") if sg is not None and not unit_of(name) else ""
+
+
+def with_unit(s: Dict) -> str:
+    """A line's words on its axis: its label, with the unit the file gives beside the name."""
+    return "%s [%s]" % (s["label"], s["unit"]) if s.get("unit") else str(s["label"])
+
+
 def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool = False) -> Dict:
     """Resolve a plot spec from the UI into display data + full-resolution statistics. `full` (CP1, the page for
     Confluence): a long line keeps every sample as its finest level (the zoom levels draw it until zoomed in)."""
     mode = spec.get("mode") or "time"
-    if mode == "geo":                                             # L11: a map's objects, drawn by app/mapimage.py
-        return _geo_data(store, spec, for_html)
-    if mode == "3d":                                              # 1.26: the map seen in 3D, drawn by app/scene3d.py
+    if mode in MAP_MODES:                                         # the map, drawn by app/scene3d.py
         return _scene_data(store, spec, for_html)
     rng = spec.get("range")
     out: dict = {"title": spec.get("title") or "", "caption": spec.get("caption") or "", "mode": mode,
@@ -165,6 +182,9 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
         sig = {"label": s.get("label") or name, "name": name, "color": s.get("color", TRACE_COLORS[0]),
                "width": s.get("width", 1.5), "state": bool(s.get("state")), "style": s.get("style"),
                **({"styleAuto": True} if s.get("styleAuto") else {})}
+        unit = "" if sid.startswith("auto/") or scale != 1 else _unit_beside(store, sid)
+        if unit:                                     # a unit the file gives beside the name (a row of units): said on the axis too
+            sig["unit"] = unit
         if s.get("axis") == "right" and mode == "time" and not s.get("state"):
             sig["axis"] = "right"                    # T47: the plot's second value axis
         labels = store.labels(sid) if hasattr(store, "labels") and not sid.startswith("derived/") else None
@@ -238,21 +258,6 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
     return out
 
 
-def _geo_data(store, spec: Dict, for_html: bool) -> Dict:
-    """L11: a map plot in a report - the static map (PDF / Word / PNG) and, for the HTML report, the map's own
-    interactive page (offline, tiles embedded within a smaller budget than a saved map: a report has many)."""
-    from app import mapimage
-    out: dict = {"title": spec.get("title") or "", "caption": spec.get("caption") or "", "mode": "geo", "signals": []}
-    try:
-        md = mapimage.map_data(store, spec)
-    except ValueError:
-        return out                                                # nothing to draw: left out like an empty plot
-    out["geo_png"] = base64.b64encode(mapimage.render(md, "png", spec.get("theme") or "light", 1.6)).decode()
-    if for_html:
-        out["geo_html"] = mapimage.build_html(md, spec.get("theme") or "light", budget=4 * 1024 * 1024, lang=spec.get("lang") or "en")
-    return out
-
-
 def _scene_data(store, spec: Dict, for_html: bool) -> Dict:
     """1.26: a 3D view in a report - its picture (PDF / Word / PNG; also the live page's fallback without WebGL)
     and, for the HTML report, its live offline page (three.js) in a frame that follows the page's time."""
@@ -262,18 +267,14 @@ def _scene_data(store, spec: Dict, for_html: bool) -> Dict:
         sd = scene3d.scene_data(store, spec)
     except ValueError:
         return out
-    png = _map_picture(store, spec, sd, "png", spec.get("theme") or "light", 1.6)
+    if sd["base"].startswith("land"):                  # said in the text too, at its size
+        said = str(scene3d.STRINGS["he" if spec.get("lang") == "he" else "en"]["drawnGround"])
+        out["caption"] = (out["caption"] + "\n" if out["caption"] else "") + said + "."
+    png = scene3d.render(sd, "png", spec.get("theme") or "light", 1.6)
     out["geo_png"] = base64.b64encode(png).decode()
     if for_html:
         out["geo_html"] = scene3d.build_html(sd, spec.get("theme") or "light", spec.get("lang") or "en", fallback_png=png)
     return out
-
-
-def _map_picture(store, spec: Dict, sd: Optional[Dict], fmt: str, theme: str, scale: float) -> bytes:
-    """P4: the Map's static picture - the 3D scene (app/scene3d.py). (Its From above camera, drawn as the flat
-    map, is gone: the Map's camera is Free or On the object since 2026-11-16.)"""
-    from app import scene3d
-    return scene3d.render(sd if sd is not None else scene3d.scene_data(store, spec), fmt, theme, scale)
 
 
 def _step_data(store, spec: Dict, out: Dict, for_html: bool) -> Dict:
@@ -302,7 +303,8 @@ def _step_data(store, spec: Dict, out: Dict, for_html: bool) -> Dict:
         bits = [f'rise {r["rise"] * 1000:.0f} ms' if r.get("rise") else "", f'overshoot {r["overshoot"]:.0f} %' if "overshoot" in r else ""]
         said.append(f'{b.get("label") or b["id"]}: ' + ", ".join(x for x in bits if x))
     if said and not out.get("caption"):
-        out["caption"] = " · ".join(said)
+        # (not a step of the command that was measured: the loop's response worked out from everything it was asked)
+        out["caption"] = ("תגובה משוערת: " if spec.get("lang") == "he" else "Estimated response: ") + " · ".join(said)
     return out
 
 
@@ -525,6 +527,9 @@ def _spec_png(pdata: Dict, theme: str) -> str:
 
 def _note_when(n: Dict) -> str:
     """When a note is: "12.5 s", or "12.5 – 18 s" for a note over a time range (T23)."""
+    if is_clock(n.get("t")):                              # a clock's time as one ("1.7937e+09 s" beside a note)
+        say = lambda v: say_moment(float(v))                                                # noqa: E731
+        return say(n["t"]) + (" – " + say(n["t2"]) if n.get("t2") is not None else "")
     if n.get("t2") is not None:
         return f"{_num(n.get('t'))} – {_num(n.get('t2'))} s"
     return f"{_num(n.get('t'))} s"
@@ -550,7 +555,7 @@ def _num(v) -> str:
 # =============================================================================
 
 CSS = """
-.mapframe { width: 100%; height: 520px; border: 1px solid var(--line, #d5dce4); border-radius: 6px; }
+.mapframe { width: 100%; height: 440px; border: 1px solid var(--line, #d5dce4); border-radius: 6px; }
 :root,[data-theme=dark]{--bg:#151b23;--panel:#1c2430;--line:#2d3a4b;--ink:#dde4ec;--ink-strong:#f4f7fa;--muted:#8e9cad;
 --amber:#f2a93b;--amber-ink:#1b1305;--plot:#121820;--grid:#222c39;--axis:#8e9cad}
 [data-theme=light]{--bg:#eef1f4;--panel:#fff;--line:#d5dce4;--ink:#1f2a36;--ink-strong:#0f1822;--muted:#5a6979;
@@ -782,19 +787,23 @@ def fill_page(req: Dict, S: Dict, payload: Dict, replay: Optional[Dict], intro: 
     viewer.js, the theme button, the replay bar when there is one. `hint` False: the page places the zoom hint
     itself, beside its first live plot (R48-C7) - or has none."""
     lang = req.get("lang", "en")
-    title = html.escape(req.get("title") or "Signal Viewer report")
+    title = html.escape(names_ltr(req.get("title") or "Signal Viewer report"))
     data_json = json.dumps(shared_times(payload), separators=(",", ":")).replace("</", "<\\/")
     from app import report_brand                 # TR20: the report's signature (off by default: today's header)
     b = None if clip else report_brand.brand(req)
     foot = '<p class="sv-brand-foot">%s</p>' % html.escape(b["footer"]) if b and b.get("footer") else ""
-    return TEMPLATE.format(brand=report_brand.html_header(b), author=" · " + html.escape(b["author"]) if b and b.get("author") else "",
+    made = "%s %s" % (S["generated"], datetime.now().strftime("%Y-%m-%d %H:%M"))
+    from app.reportparts_verdicts import STAMP
+    panes, once = re.subn(r"(<p\b[^>]*><em>(?:%s)</em>(?:(?!</p>).)*)</p>" % "|".join(STAMP), lambda m: "%s · %s</p>" % (m[1], made), panes, count=1, flags=re.S)
+    if once:                                     # an automatic report: one line says what it is about, of when, and when it was made
+        made = ""
+    return TEMPLATE.format(brand=report_brand.html_header(b), author=("" if once else " · ") + html.escape(b["author"]) if b and b.get("author") else "",
         lang=lang, dir="rtl" if lang == "he" else "ltr", theme="dark" if req.get("theme") == "dark" else "light",
-        title=title, uplot_css=_asset("uPlot.min.css"), css=_fonts_css() + CSS + (REPLAY_CSS if replay else "") + (CLIP_CSS if clip else "") + css + (report_brand.BRAND_CSS if b else ""), generated=S["generated"],
-        date=datetime.now().strftime("%Y-%m-%d %H:%M"), theme_label=S["theme"], intro=intro,
+        title=title, uplot_css=_asset("uPlot.min.css"), css=_fonts_css() + CSS + (REPLAY_CSS if replay else "") + (CLIP_CSS if clip else "") + css + (report_brand.BRAND_CSS if b else ""), made=made, theme_label=S["theme"], intro=intro,
         # one zoom for the tab's time plots (a replay page has its own: one time for the page)
         link_btn="" if replay else '<button id="link" aria-pressed="true" title="%s" hidden>&#128279;</button>' % html.escape(S["link"]), hint=hint_html(S, replay) if hint else "",
         nav=nav, panes=panes, summary=summary, data=data_json, body_class=(' class="replay"' if replay["compact"] else ' class="live"') if replay else "",
-        bar=_replay_bar(S) if replay else "", footer=foot + (_brand_footer(S) if replay else "" if clip else "<footer>Signal Viewer</footer>"),   # RV8: the one page sent carries the brand line
+        bar=_replay_bar(S) if replay else "", footer=foot + ("" if clip and not replay else _last_line(S, bool(replay))),
         uplot_js=_asset("uPlot.iife.min.js"), viewer_js=_asset("viewer.js"))
 
 
@@ -875,19 +884,44 @@ def story_of(store, tab: Dict, replay: Dict, lang: str) -> List[Dict]:
     for o in raw:
         lat, lon = np.asarray(o["lat"], dtype=float), np.asarray(o["lon"], dtype=float)
         ok = np.isfinite(lat) & np.isfinite(lon)
-        g = np.full(len(lat), np.nan)
+        g, step = np.full(len(lat), np.nan), None
         if ok.any():
             idx = np.flatnonzero(ok)[:: max(1, int(ok.sum()) // 600)]          # the ground: ~600 points, interpolated
             from app import basemap
-            gg = np.asarray(basemap.ground_at(lat[idx], lon[idx]), dtype=float)
+            got, steps = basemap.ground_and_step(lat[idx], lon[idx])
+            gg = np.asarray(got, dtype=float)
             if np.isfinite(gg).any():
+                step = float(np.nanmax(steps))
                 g = np.interp(np.arange(len(lat)), idx, np.where(np.isfinite(gg), gg, np.nanmedian(gg)))
-        objs.append({"name": o["name"], "t": o["t"], "lat": lat, "lon": lon, "alt": o["alt"], "ground": g if np.isfinite(g).any() else None,
+        objs.append({"name": o["name"], "t": o["t"], "lat": lat, "lon": lon, "alt": o["alt"], "ground": g if np.isfinite(g).any() else None, "step": step,
                      "roll": o["roll"]})
     places = [p for p in (geo.get("places") or []) if isinstance(p, dict) and (p.get("kind") or "point") == "point"]
     sc = mp.get("scene") or {}
     pair = {"primary": sc.get("primary") or geo.get("primary"), "secondary": sc.get("secondary") or geo.get("secondary")}
-    return moments(objs, events, pair, places, "imperial" if geo.get("units") == "imperial" else "metric", lang)
+    out = moments(objs, events, pair, places, "imperial" if geo.get("units") == "imperial" else "metric", lang)
+    return _from_the_list(store, out, {str(o["name"]): str(o["lat"]).split("/", 1)[0] for o in want if o.get("name")}, lang)
+
+
+def _from_the_list(store, out: List[Dict], run_of: Dict[str, str], lang: str) -> List[Dict]:
+    """A solution's largest error is said with the numbers of the one list of what departed (app/departures.py): the line over the
+    map, the navigation's screen and the film do not give one event three sizes."""
+    from app.departures import short_of
+    from app.departures import departures
+    for m in out:
+        rid = run_of.get(str(m.get("object")))
+        if m["kind"] != "largest_error" or rid is None or rid not in store.runs:
+            continue
+        try:
+            it = next((i for i in departures(store, rid, lang)["items"] if i["stage"] == "navigation" and i.get("object") == m["object"]), None)
+        except Exception:                                # (the film is a bonus: it says what it measured itself)
+            return out
+        if it:
+            m.update(t=round(float(it["at"]), 3), title=STORY_FAR[lang if lang in STORY_FAR else "en"], text=short_of(it, lang) + ".")
+    out.sort(key=lambda m: m["t"])
+    return out
+
+
+STORY_FAR = {"en": "Where the navigation went farthest", "he": "כאן הניווט התרחק הכי הרבה"}
 
 
 STORY_WORDS = {"en": {"title": "The flight in {n} moments", "time": "Time", "what": "Moment", "said": "What happened"},
@@ -936,12 +970,23 @@ def _replay_bar(S: Dict) -> str:
 
 
 def _brand_footer(S: Dict) -> str:
-    """The page says where it came from: the one line a colleague who receives it needs to get the app."""
+    """The page says where it came from: the one line a colleague who receives it needs to get the app. Its link is the only one to
+    the web the application puts in a page by itself (the page asks nothing of the web: it stays one offline file)."""
     return ('<footer class="brand"><span class="brand-mark" aria-hidden="true">&#8767;</span><span><b>%s</b> · %s</span>'
             '<a href="%s" target="_blank" rel="noopener">%s &#8594;</a></footer>' % (S["rpMade"], S["rpTag"], REPLAY_URL, S["rpGet"]))
 
 
+def _last_line(S: Dict, replay: bool) -> str:
+    """A replay page's brand line, another report's plain one; nothing where the user left it out (Settings ▸ Reports)."""
+    from app import prefs
+    if prefs.ui_settings().get("reportMadeLine") is False:
+        return ""
+    return _brand_footer(S) if replay else "<footer>Signal Viewer</footer>"
+
+
 REPLAY_CSS = """
+footer.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}footer.brand a{color:var(--amber);font-weight:600;text-decoration:none;margin-inline-start:auto}
+.brand-mark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--amber);color:var(--amber-ink);font-weight:700}
 body.replay main{max-width:1680px;padding:20px 20px 88px}
 body.replay header{margin-bottom:8px}body.replay h1{font-size:21px}
 body.replay .tabpane:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,620px),1fr));gap:14px;align-items:start}
@@ -966,8 +1011,6 @@ body.live main{padding-bottom:88px}
 #rp-story button{width:26px;height:24px}
 #rp-clock{min-width:9ch;text-align:end;font-variant-numeric:tabular-nums;color:var(--ink-strong)}
 #rp-speed{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:3px 4px}
-footer.brand{display:flex;align-items:center;gap:10px;flex-wrap:wrap}footer.brand a{color:var(--amber);font-weight:600;text-decoration:none;margin-inline-start:auto}
-.brand-mark{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--amber);color:var(--amber-ink);font-weight:700}
 @media print{#rp{display:none}}
 @media (prefers-reduced-motion:reduce){#rp-fill,#rp-head{transition:none}}
 """
@@ -985,7 +1028,7 @@ TEMPLATE = """<!doctype html>
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><style>{uplot_css}</style><style>{css}</style></head>
 <body{body_class}><main>
-<header><div style="flex:1">{brand}<h1>{title}</h1><div class="meta">{generated} {date}{author}</div></div>
+<header><div style="flex:1">{brand}<h1>{title}</h1><div class="meta">{made}{author}</div></div>
 {link_btn}<button id="theme" title="{theme_label}" aria-label="{theme_label}"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" style="vertical-align:-2px"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button></header>
 {intro}
 {hint}
@@ -1023,14 +1066,83 @@ def _native_bidi() -> bool:
 _HEB = re.compile(r"[\u0590-\u05FF]")
 _SIGNED = re.compile(r"(?<![\w.)\]])([-+\u2212])(?=\d|\.\d)")
 _ISOLATES = {0x2066: None, 0x2067: None, 0x2068: None, 0x2069: None}
+_ISOLATES_BUT_LTR = {0x2067: None}
+
+
+_HEB_FILE = re.compile(r"(?:^|(?<=[\s,;:()\"\u2067-\u2069<>]))[^\s,;:()\"\u2066-\u2069<>]*[\u0590-\u05FF][^\s,;:()\"\u2066-\u2069<>]*\.[A-Za-z][A-Za-z0-9]{1,7}\b")
+
+
+def names_ltr(text: str) -> str:
+    """A file's Hebrew name with its ending where it belongs: "ניסוי_3.csv" read "csv.3_ניסוי" in a line of either direction."""
+    return _HEB_FILE.sub(lambda m: "\u2066%s\u2069" % m[0], text)
+
+
+def plt_fonts() -> List[str]:
+    """The fonts a picture's text is drawn with (they have Hebrew letters; a fixed-width one may not)."""
+    import matplotlib
+    return [str(x) for x in matplotlib.rcParams["font.family"]]
+
+
+_HELD_LTR = re.compile(r"\u2066([^\u2066-\u2069]*)\u2069|\u2068([A-Za-z][^\u2066-\u2069]*)\u2069")
+_NUM = r"\d(?:[-+.,:/]?\d)*"
+_H = "\u0590-\u05FF"
+_LATIN = rf"(?:{_NUM})?[A-Za-z](?:[^{_H}\ue000-\uf8ff]*[A-Za-z0-9])?"          # (\ue000 ...: a held piece's place)
+_IN_RTL = re.compile(rf"[{_H}]+|{_LATIN}|{_NUM}[%°]?|.", re.S)
+_IN_LTR = re.compile(rf"[{_H}](?:[^A-Za-z{_H}]*[{_H}0-9])*|{_NUM}[%°]?|.", re.S)
+_SIGNED_NUM = re.compile(rf"(?<![\w.)\]])([-+\u2212])({_NUM}(?:[eE][-+]?\d+)?[%°]?)")
+_MIRROR = str.maketrans("()[]{}<>", ")(][}{><")
+
+
+def _said_rtl(text: str) -> str:
+    """A right-to-left line that shows as its isolates and signs ask, with no mark in it: matplotlib's PDF has no glyph for the marks
+    and draws the letters around one over each other. The pieces are put in the order they are seen, from left to right, and then
+    given in the order from which the line's own direction makes that ("ניסוי_3.csv" as "csv.ניסוי_3", "-9.82" as "9.82-")."""
+    held: List[List[str]] = []
+
+    def hold(pieces: List[str]) -> str:
+        held.append(pieces)
+        return chr(0xE000 + len(held) - 1)
+
+    def seen_ltr(t: str) -> List[str]:                   # the pieces from left to right; a Hebrew one is written as it is read
+        return [q for p in _IN_LTR.findall(t) for q in (seen_rtl(p) if _HEB.match(p) else [p])]
+
+    def seen_rtl(t: str) -> List[str]:
+        out: List[str] = []
+        for p in reversed(_IN_RTL.findall(t)):
+            k = ord(p[0]) - 0xE000
+            out += held[k] if 0 <= k < len(held) else list(p) if re.search(r"[A-Za-z]", p) else [p.translate(_MIRROR) if len(p) == 1 else p]
+        return out
+
+    text = _HELD_LTR.sub(lambda m: hold(seen_ltr(m[1] if m[1] is not None else m[2])), text.translate(_ISOLATES_BUT_LTR))
+    text = _SIGNED_NUM.sub(lambda m: m[0] if re.search(rf"[A-Za-z][^{_H}\ue000-\uf8ff]*$", m.string[:m.start()]) else hold([m[1], m[2]]), text.translate(_ISOLATES))
+    seen = seen_rtl(text)
+    # what the line's direction will keep from left to right by itself: from a Latin letter to the last letter or digit before Hebrew
+    out, k = [], 0
+    while k < len(seen):
+        e = k
+        if re.match(r"[A-Za-z]", seen[k]) or re.match(r"\d", seen[k]) and k + 1 < len(seen) and re.match(r"[A-Za-z]", seen[k + 1]):
+            j = k
+            while j < len(seen) and not _HEB.search(seen[j]):
+                e = j if re.search(r"[A-Za-z0-9]", seen[j]) else e
+                j += 1
+            out.append("".join(seen[k:e + 1]))
+        else:
+            out.append(seen[k].translate(_MIRROR) if len(seen[k]) == 1 else seen[k])
+        k = e + 1
+    return "".join(reversed(out))
 
 
 def _bidi(text: str, rtl: bool = False) -> str:
     """`rtl`: the line belongs to a right-to-left paragraph even when it opens with a name in Latin letters. Unicode
     isolates (the report's names and numbers in a Hebrew sentence, IV9) are for the page and Word: a picture's text
-    lays out without them (python-bidi refuses them; libraqm overprints)."""
+    lays out without them (_said_rtl)."""
     if not text:
         return ""
+    first = re.search(r"[A-Za-z\u0590-\u05FF]", text)
+    if (rtl or first and _HEB.match(first[0])) and _HEB.search(text):
+        text = _said_rtl(names_ltr(text))
+        if _native_bidi():
+            return "\u200f" + text if rtl else text
     text = text.translate(_ISOLATES)
     if rtl or _HEB.search(text):
         # a signed number in a Hebrew line ("-9.82 ב-35.4 ש'"): a left-to-right mark before its sign keeps the sign on
@@ -1077,6 +1189,18 @@ def _fit_y_to_window(ax, ax2, pdata: Dict):
         if np.isfinite(lo) and np.isfinite(hi):
             pad = (hi - lo) * 0.06 or max(abs(hi) * 0.05, 1e-9)
             axis.set_ylim(lo - pad, hi + pad)
+
+
+def _note_words(ax, tv: float, text: str, pdata: Dict) -> None:
+    """A note's words beside its line, whole: on the side with the room, in as many lines as they need (cut to 40 letters, a
+    sentence said half of what was written)."""
+    import textwrap
+    lo, hi = pdata["range"] if pdata.get("range") else ax.get_xlim()
+    at = (tv - lo) / ((hi - lo) or 1.0)
+    left = at > 0.6                                       # written towards the longer side
+    room = max(18, int(150 * (at if left else 1 - at)))
+    ax.annotate(_bidi("\n".join(textwrap.wrap(text, room)[:6])), (tv, 1), xycoords=("data", "axes fraction"), xytext=(-3 if left else 3, -4),
+                textcoords="offset points", fontsize=6.5, color="#3D8BFD", ha="right" if left else "left", va="top")
 
 
 def draw_axes(ax, pdata: Dict, theme: str = "light"):
@@ -1126,11 +1250,11 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         # RE2: each axis says whose it is - its lines' names, the right one in its (first) line's colour
         right = [x for x in pdata["signals"] if x.get("axis") == "right"]
         left = [x for x in pdata["signals"] if x.get("axis") != "right"]
-        ax2.set_ylabel(_bidi(", ".join(x["label"] for x in right)), color=right[0]["color"], fontsize=8, fontweight="bold")
+        ax2.set_ylabel(_bidi(", ".join(with_unit(x) for x in right)), color=right[0]["color"], fontsize=8, fontweight="bold")
         ax2.tick_params(axis="y", colors=right[0]["color"])
         ax2.spines["right"].set_color(right[0]["color"])
         if left:
-            ax.set_ylabel(_bidi(", ".join(x["label"] for x in left)), color=th["axis"], fontsize=8)
+            ax.set_ylabel(_bidi(", ".join(with_unit(x) for x in left)), color=th["axis"], fontsize=8)
     elif mode == "time" and pdata.get("yLabel", y_label(pdata["signals"])):
         # M5 (student review): a lab report's plot names its value axis - the plot's own label, else the signals' unit
         ax.set_ylabel(_bidi(pdata.get("yLabel") or y_label(pdata["signals"])), color=th["axis"], fontsize=8)
@@ -1181,7 +1305,14 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         ax.set_xlabel(_bidi(pdata.get("xLabel", "")), color=th["axis"], fontsize=8)
     elif mode == "time":                                     # seconds, once per figure, small (a picture has no hover to say it)
         he = pdata.get("lang") == "he"
-        ax.set_xlabel(_bidi("זמן [ש']" if he else "Time [s]", he), color=th["axis"], fontsize=7)
+        lo, hi = pdata["range"] if pdata.get("range") else ax.get_xlim()
+        clock = is_clock(lo) and is_clock(hi)
+        if clock:                                            # the time of day, as the app's axis (svcore/time_axis.clock_ticks)
+            from matplotlib.ticker import FixedFormatter, FixedLocator
+            at = clock_splits(float(lo), float(hi))
+            ax.xaxis.set_major_locator(FixedLocator(at))
+            ax.xaxis.set_major_formatter(FixedFormatter(clock_ticks(at) or []))
+        ax.set_xlabel(_bidi(("שעה" if clock else "זמן [ש']") if he else "Time of day" if clock else "Time [s]", he), color=th["axis"], fontsize=7)
     if mode == "time":
         for c in pdata.get("conds") or []:                   # RP: the conditions shaded as in the app (a moment stays a line)
             for a, b in c.get("iv") or []:
@@ -1201,8 +1332,7 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
                 t2 = None
             if t2 is not None and t2 > tv:
                 ax.axvspan(tv, t2, color="#3D8BFD", alpha=0.1, linewidth=0)
-            ax.annotate(_bidi(str(n.get("text", ""))[:40]), (tv, 1), xycoords=("data", "axes fraction"), xytext=(3, -10),
-                        textcoords="offset points", fontsize=6.5, color="#3D8BFD")
+            _note_words(ax, tv, str(n.get("text", "")), pdata)
         cs = pdata.get("cursors") or []                      # FINB: the cursors as on the screen, the span of a pair shaded
         if len(cs) == 2:
             ax.axvspan(min(cs), max(cs), color="#F0A020", alpha=0.12, linewidth=0)
@@ -1308,11 +1438,8 @@ def figure_bytes(fig, fmt: str) -> bytes:
 
 def build_plot_html(store, spec: Dict, theme: str = "light", lang: str = "en") -> str:
     """One plot as an interactive page (zoom, the lines on and off, values under the pointer) - the
-    report's page with just this plot. L11: a map is the map's own offline page (tiles embedded, 15 MB)."""
-    if spec.get("mode") == "geo":
-        from app import mapimage
-        return mapimage.build_html(mapimage.map_data(store, spec), theme, lang=lang)
-    if spec.get("mode") == "3d":                                  # 1.26: the 3D view's live page (three.js, offline)
+    report's page with just this plot. A map is its own live 3D page."""
+    if spec.get("mode") in MAP_MODES:                             # 1.26: the map's live page (three.js, offline)
         from app import scene3d
         return scene3d.build_html(scene3d.scene_data(store, spec), theme, lang)
     return build_html(store, {"title": spec.get("title") or "", "lang": lang, "theme": theme, "notes": spec.get("notes") or [],
@@ -1322,11 +1449,9 @@ def build_plot_html(store, spec: Dict, theme: str = "light", lang: str = "en") -
 def build_image(store, spec: Dict, fmt: str, theme: str, scale: float = 1.0) -> bytes:
     """A plot as PNG or SVG; `scale` 2 (or more) gives a PNG with that many times the pixels - for a
     report or a slide (the lines drawn from more points too)."""
-    if spec.get("mode") == "geo":                                 # L11: the map, drawn by app/mapimage.py
-        from app import mapimage
-        return mapimage.render(mapimage.map_data(store, spec), fmt, theme, scale)
-    if spec.get("mode") == "3d":
-        return _map_picture(store, spec, None, fmt, theme, scale)
+    if spec.get("mode") in MAP_MODES:
+        from app import scene3d
+        return scene3d.render(scene3d.scene_data(store, spec), fmt, theme, scale)
     p = plot_data(store, spec, for_html=False, points=int(4000 * max(1.0, scale)))
     fig = render_figure(p, theme, size=(8, 6) if p.get("mode") in ("xyz", "contour") else (10, 4), dpi=int(200 * scale) if fmt == "png" else 100)
     if p["title"]:

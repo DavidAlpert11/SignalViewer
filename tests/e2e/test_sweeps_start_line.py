@@ -9,6 +9,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from columns_ui import optimize  # noqa: E402
 from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _flow, _to_sweeps  # noqa: E402
@@ -426,6 +427,6 @@ def test_the_folder_window_names_the_program_without_its_dot(pg, tmp_path):
     pg.locator(".ss-folder").click()
     goto_folder(pg, str(tmp_path))
     pg.wait_for_selector(".fs-here.yes")
-    assert pg.locator(".fs-here").inner_text() == "\u2713 \u2066Program\u2069 כאן"
+    assert plain(pg.locator(".fs-here").inner_text()) == "\u2713 Program כאן"
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".ss-where[data-found='1']")

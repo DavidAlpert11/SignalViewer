@@ -58,7 +58,7 @@ def test_the_palette_finds_a_command_by_what_you_want(pg):
     pg.keyboard.press("Control+k"); pg.fill(".palette-input", "difference")
     row = pg.locator(".pal-item[data-cmd='sel-sub']")
     assert row.get_attribute("aria-disabled") == "true"
-    assert "select two signals" in row.inner_text()
+    assert "Ctrl-click two signals" in row.inner_text()
     pg.keyboard.press("Escape")
     set_language(pg, "he")
     for q, want in HE + EN:                                    # the Hebrew app: English words work too

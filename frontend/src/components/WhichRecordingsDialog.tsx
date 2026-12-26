@@ -1,3 +1,4 @@
+import { joined, marked } from "../i18n/drawn";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fileLabel, useApp } from "../store";
 import { useT } from "../i18n";
@@ -79,7 +80,7 @@ export default function WhichRecordingsDialog() {
               {t("mrrAll", { n: cands.length })}</label>
           </fieldset>
           {joinSets.length > 0 && (
-            <p className="hint which-rec-join">{t("mrrJoinHint", { files: joinSets.flatMap((j) => j.ids).map((id) => `\u2068${fileLabel(runs, id)}\u2069`).join(", ") })}{" "}
+            <p className="hint which-rec-join">{t("mrrJoinHint", { files: joined(joinSets.flatMap((j) => j.ids).map((id) => marked`\u2068${fileLabel(runs, id)}\u2069`), ", ") })}{" "}
               <button className="btn outline sm which-rec-join-btn" onClick={() => { askJoin(joinSets); setJoinSets([]); }}>{t("mrwJoin")}</button></p>
           )}
           <fieldset className="sw-mode which-rec-how" disabled={chosen.length < 2}>

@@ -20,6 +20,8 @@ export interface ViewSlice {
   valuesOnPlot: boolean;
   /** B3: the tab's state lanes (the mode band) drawn inside the top plot's card; off = above the plots (a setting) */
   bandInCard: boolean;
+  /** the line over a tab that says what stands out (RunAnswerBar): whole, only the largest finding, or none */
+  runLineAs: "full" | "short" | "none";
   /** F2: plots whose legend shows the statistics of the visible window (min · mean · max; UI only, on demand) */
   windowStats: Record<string, true>;
   follow: number | null;           // live mode: show only the last N seconds
@@ -32,6 +34,8 @@ export interface ViewSlice {
   timelineOpen: boolean;           // the timeline bar shown in full (or as a thin strip)
   logMarkers: LogMarkers;          // log events drawn on time plots: none, warnings + errors, or all
   geoBase: GeoBase;   // map layer (mapBase.ts: one list of the layers)
+  geoPhoto: boolean;              // a real photo already on this computer lies over the drawn ground where it covers it (app/photo.py)
+  geoLandLines: boolean;          // country borders on the landscape too (off: a yellow line across it is no ground)
   geoBorders: boolean;            // country borders and names over the offline map and the satellite photos
   linkRuns: boolean;               // D-12: a signal clicked in one file is added from every file
   linkEdits: boolean;              // Q87: an edit or a new signal made on one file is made on the others
@@ -49,6 +53,7 @@ export const viewSlice = (): ViewSlice => ({
   preview: null,
   valuesOnPlot: false,
   bandInCard: true,
+  runLineAs: "short",
   windowStats: {},
   follow: null,
   playing: false,
@@ -57,7 +62,9 @@ export const viewSlice = (): ViewSlice => ({
   windowSec: 10,
   timelineOpen: true,
   logMarkers: "important",
-  geoBase: "auto",
+  geoBase: "land",                 // a new session: the realistic ground (a saved one keeps its own - files.ts)
+  geoPhoto: true,
+  geoLandLines: false,
   geoBorders: true,
   linkRuns: false,
   linkEdits: false,

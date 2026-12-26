@@ -9,11 +9,13 @@ HEB = "֐-׿"
 # a data signal is "סיגנל": "אות" (with a one-letter prefix) only where the glossary keeps it
 SIGNAL = re.compile(rf"(?<![{HEB}])[הלבמשו]?אות(?:ות)?(?![{HEB}])|(?<![{HEB}])(?:וה|שה|מה|כשה)אות(?:ות)?(?![{HEB}])")
 KEEP = ("עוצמת אות", "עוצמת האות", "אות או שתיים", "מאות ", "באות **")
-NOT = ["ספסל ניסוי", "בייט", "הגבהה מול", "דו\"ח", "בהעלאה"]          # (בהעלאה: pitch is עלרוד)
+NOT = ["ספסל ניסוי", "בייט", "הגבהה מול", "דו\"ח", "בהעלאה",          # (בהעלאה: pitch is עלרוד)
+       # what a Hebrew-speaking engineer read three times (2026-12-25)
+       "מקצה לקצה פתוח", "לפי הדרך", "לא ניתן גבול", "שנאמר לו", "תגובת יתר", "overshoot עד", "לא מתאימים לקרקע"]
 
 
 def _texts():
-    pats = ["frontend/src/i18n/he/*.ts", "frontend/src/sweeps/i18n.ts", "backend/app/report_words.py", "backend/app/reportparts*.py",
+    pats = ["frontend/src/i18n/he/*.ts", "frontend/src/sweeps/i18n.ts", "backend/app/*.py",
             "backend/svcore/example_data/*.py", "examples/**/*.he.json", "examples/**/*.he.md", "examples/**/*checks.json", "docs/*.he.md",
             "docs/**/*.he.md"]
     for p in pats:

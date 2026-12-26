@@ -42,6 +42,8 @@
   --warn: #e3b341; --warn-soft: rgba(227, 179, 65, .10);   /* a warning is not the cursor */
   --danger: #ef6b73; --danger-soft: rgba(239, 107, 115, .10);
   --plot-bg: #0b1016;
+  --sky-0: #2b3644; --sky-1: #1d2735; --sky-2: #131b27; --sky-3: #0c121b;   /* the sky behind the map, from the horizon up (sky.ts SKY) */
+  --map-land: #232c2b;   /* the map before its own tiles come: a quiet land */
   /* what the app draws over a map (2D and 3D): country borders with their halo, place and country names;
      --map-photo-*: over a satellite photo (dark in both themes) - a warm border, light names */
   --map-border: rgba(214, 196, 245, .9); --map-border-halo: rgba(0, 0, 0, .45);
@@ -83,6 +85,8 @@
   --warn: #855d00; --warn-soft: rgba(191, 135, 0, .10);
   --danger: #b9343e; --danger-soft: rgba(198, 58, 68, .08);
   --plot-bg: #ffffff;
+  --sky-0: #dfe8ee; --sky-1: #b9d0e2; --sky-2: #86aed3; --sky-3: #5b8cc0;
+  --map-land: #dfe4da;
   --map-border: rgba(118, 62, 160, .9); --map-border-halo: rgba(255, 255, 255, .75);
   --map-name: #24292f; --map-name-halo: rgba(255, 255, 255, .92); --map-country: #4a4f57;
   --map-photo-border: rgba(255, 226, 140, .95); --map-photo-border-halo: rgba(0, 0, 0, .45);
@@ -409,6 +413,10 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
    actions keeps its text readable and the buttons go under it when they do not fit beside it. */
 .toasts { position: relative; z-index: 60; display: flex; flex-direction: column; gap: var(--sp-2); }
 .toast { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2_5); padding: 10px 12px; border-radius: var(--r-l); background: var(--raised); border: 1px solid var(--line-strong); box-shadow: var(--shadow-md); }
+/* NC2-G: a message lies over the plots; a click on it is meant for what is under it ("Made ..." took one: the next signal landed
+   in another plot). Its buttons take theirs; an error stays whole - its text is copied. */
+.toasts, .toast:not(.error) { pointer-events: none; }
+.toasts button, .toast.error { pointer-events: auto; }
 .toast.error { border-inline-start: 3px solid var(--danger); }
 /* UAT2: the close button keeps the first line's corner - when the buttons wrap it no longer stands alone below them */
 .toast:not(.older) { position: relative; padding-inline-end: 40px; }
@@ -700,6 +708,9 @@ table.vals.dq-table td.num { white-space: nowrap; }
 .hint { color: var(--muted); margin: 0; }
 .ctime { display: flex; align-items: baseline; gap: var(--sp-2); margin-bottom: 8px; }
 .ctime .lbl { color: var(--muted); font-size: var(--fs-sm); min-width: 26px; }
+.moment-in { display: block; flex: 1; min-width: 0; }
+.moment-in > input { width: 100%; }
+.moment-err { display: block; color: var(--danger, var(--amber)); font-size: var(--fs-sm); margin-top: 2px; }
 .ctime input { width: 100%; font-variant-numeric: tabular-nums; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 3px 6px; color: var(--amber); font-weight: 500; }
 table.vals { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--fs-m); }
 table.vals td, table.vals th { overflow: hidden; text-overflow: ellipsis; }
@@ -766,16 +777,16 @@ table.vals .sw { display: inline-block; width: 8px; height: 8px; border-radius: 
 .fs-filter { margin-inline-start: auto; display: inline-flex; align-items: center; gap: var(--sp-1); padding: 1px 4px 1px 8px; border-radius: var(--r-l); background: var(--amber-soft); color: var(--ink); }
 .dialog:focus { outline: none; }               /* focused only to keep type-to-filter keys */
 .crumbs input { flex: 1; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-s); padding: 3px 8px; }
-.fs-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 72px; align-items: center; gap: var(--sp-2); width: 100%; padding: 5px 14px; border: 0; background: none; text-align: start; cursor: pointer; color: var(--ink); direction: ltr; }
+.fs-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto 72px; align-items: center; gap: var(--sp-2); width: 100%; padding: 5px 14px; border: 0; background: none; text-align: start; cursor: pointer; color: var(--ink); }
 .fs-row:hover { background: var(--panel-2); }
 .fs-row.on { background: var(--select-soft); }
 .fs-row svg { width: 16px; height: 16px; color: var(--muted); }
-.fs-row .size { color: var(--faint); text-align: right; font-size: var(--fs-sm); }
+.fs-row .size { color: var(--faint); text-align: end; direction: ltr; font-size: var(--fs-sm); }
 /* §7b: a row's Rename / Delete at its end, over the size, on hover / focus / selection; a name typed in a row */
-.fs-item { position: relative; }   /* a file row reads left to right in Hebrew too (.fs-row): its tick and actions are placed by side */
-.fs-tick { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); margin: 0; z-index: 1; cursor: pointer; }
-.fs-item:has(> .fs-tick) .fs-row { padding-left: 36px; }
-.fs-acts { position: absolute; inset-block: 0; right: 10px; display: none; align-items: center; gap: 2px; }
+.fs-item { position: relative; }   /* a row follows the page's direction; the name, the time and the size in it read left to right */
+.fs-tick { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); margin: 0; z-index: 1; cursor: pointer; }
+.fs-item:has(> .fs-tick) .fs-row { padding-inline-start: 36px; }
+.fs-acts { position: absolute; inset-block: 0; inset-inline-end: 10px; display: none; align-items: center; gap: 2px; }
 /* C5 (student review): rename / delete only on the row picked (or reached by keyboard) - not a bin beside every file the mouse passes */
 .fs-item:focus-within .fs-acts, .fs-item.on .fs-acts { display: flex; }
 .fs-item:hover .size, .fs-item:focus-within .size, .fs-item.on .size { visibility: hidden; }   /* the actions take its place */
@@ -805,7 +816,7 @@ table.preview th.time { color: var(--amber); }
 .notices { position: relative; flex: none; height: 0; pointer-events: none; }
 .notices-in { position: absolute; inset-inline-end: var(--sp-4); bottom: var(--sp-2); width: min(380px, calc(100% - 2 * var(--sp-4)));
   max-height: min(60vh, 520px); display: flex; flex-direction: column; justify-content: flex-end; gap: var(--sp-2); pointer-events: none; }
-.notices-in > * { pointer-events: auto; }
+.notices-in > *:not(.toasts) { pointer-events: auto; }
 /* over the plots the dock stands clear of the bottom plot's time axis (UR8: a message covered its numbers) */
 .stage:has(> .grid) .notices-in { bottom: calc(var(--sp-2) + 36px); }
 /* Q123: when the file on the row was saved; amber (a button) when a newer version is on the disk */
@@ -914,6 +925,10 @@ table.keys td.mouse { color: var(--muted); white-space: normal; width: 42%; }   
 .picker-val { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; unicode-bidi: plaintext; }
 .picker-val .ph { color: var(--muted); }
 .picker-pop { position: absolute; top: calc(100% + 4px); inset-inline-start: 0; z-index: 30; width: max(100%, 300px); background: var(--raised); border: 1px solid var(--line-strong); border-radius: var(--r-l); box-shadow: var(--shadow); padding: 6px; }
+/* in a side panel the list is as wide as the field's row, never wider than the panel: focused, it scrolled the whole panel sideways */
+.side .afield:has(.picker) { position: relative; }
+.side .afield .picker { position: static; }
+.side .afield .picker-pop { width: 100%; }
 .picker-pop input { width: 100%; height: var(--ctl-h); background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-m); padding: 0 8px; color: var(--ink); margin-bottom: 4px; }
 .picker-pop input:focus { border-color: var(--focus); outline: none; }
 .picker-list { max-height: 280px; overflow: auto; }
@@ -1114,9 +1129,10 @@ table.cmp-sub tr.base td { color: var(--muted); }
 :root, [data-theme="dark"] { --sim-same: #4cc38a; --sim-close: #e3c344; --sim-diff: var(--danger); }
 [data-theme="light"] { --sim-same: #1d7a4c; --sim-close: #7a6200; --sim-diff: var(--danger); }
 .sim-pct.same, .spark.same, .pill.same b { color: var(--sim-same); }
-.sim-pct.close, .spark.close, .pill.close b { color: var(--sim-close); }
+.sim-pct.usual, .spark.usual, .pill.usual b { color: var(--sim-close); }
+.sim-pct.unsure, .spark.unsure, .pill.unsure b { color: var(--muted); }
 .sim-pct.diff, .spark.diff, .pill.diff b { color: var(--sim-diff); }
-.sim-bar .same { background: var(--sim-same); } .sim-bar .close { background: var(--sim-close); } .sim-bar .diff { background: var(--sim-diff); }
+.sim-bar .same { background: var(--sim-same); } .sim-bar .usual { background: var(--sim-close); } .sim-bar .diff { background: var(--sim-diff); } .sim-bar .unsure { background: var(--muted); }
 .sim-settings-toggle { display: flex; align-items: center; gap: var(--sp-1_5); width: 100%; margin-top: 14px; padding: 8px 0 4px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; text-align: start; }
 .sim-settings-toggle .chev { width: 14px; height: 14px; transform: rotate(-90deg); transition: transform .12s; }
 [dir="rtl"] .sim-settings-toggle .chev { transform: rotate(90deg); }
@@ -1184,7 +1200,8 @@ table.cmp-sub tr.base td { color: var(--muted); }
 [dir="rtl"] .rt-name, [dir="rtl"] .rt-folder { text-align: right; }
 .rt-folder { font-size: var(--fs-s); color: var(--muted); direction: ltr; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-arrow { color: var(--muted); padding-top: 18px; text-align: center; }
-[dir="rtl"] .rt-arrow { transform: scaleX(-1); }
+[dir="rtl"] .rt-arrow, [dir="rtl"] .story-arrow { transform: scaleX(-1); }
+.story-arrow { display: inline-block; }
 .rt-pick { display: flex; gap: var(--sp-1_5); align-items: center; margin-top: 14px; }
 .rt-pick select { flex: 1; min-width: 0; direction: ltr; }
 .rt-status { margin: 5px 0 0; font-size: var(--fs-sm); color: var(--muted); }
@@ -1197,16 +1214,13 @@ table.cmp-sub tr.base td { color: var(--muted); }
 .rt-summary b { font-weight: 600; color: var(--ink-strong); }
 .dialog-foot .hint { font-size: var(--fs-s); }
 
-/* Geo (map) plot */
-.plot-canvas.geo { overflow: hidden; }
 /* T17c plain 3D: the canvas fills the plot; a one-line hint at the bottom */
 .xyz-wrap { overflow: hidden; cursor: grab; }
 .xyz-wrap:active { cursor: grabbing; }
 .xyz-hint { position: absolute; left: 8px; bottom: 4px; font-size: var(--fs-2xs); color: var(--muted); pointer-events: none; }
-/* P4: the Map drawn flat (no WebGL) says so, quietly; the 3D view's mouse readout sits where the flat one did */
-.map-flat-note { position: absolute; inset-inline-start: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; padding: 1px 8px; border-radius: var(--r-s); background: var(--raised); color: var(--muted); font-size: var(--fs-s); pointer-events: none; }
+/* the map's mouse readout */
 .geo-readout.g3-readout { top: auto; bottom: 34px; z-index: 3; }   /* two classes: wins over .geo-readout's top whatever the order (else top + bottom stretch it over the map) */
-.geo-readout { position: absolute; inset-inline-end: 8px; top: 6px; padding: 1px 6px; border-radius: var(--r-s); background: var(--raised); color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--fs-m); pointer-events: none; direction: ltr; }
+.geo-readout { position: absolute; inset-inline-end: 8px; top: 6px; padding: 1px 6px; border-radius: var(--r-s); background: var(--raised); color: var(--muted); font-variant-numeric: tabular-nums; font-size: var(--fs-m); pointer-events: none; }
 
 /* draggable divider of the side panels */
 .resizer { position: absolute; top: 0; bottom: 0; width: 7px; z-index: 6; cursor: col-resize; touch-action: none; }
@@ -1275,8 +1289,8 @@ select:disabled { opacity: .55; cursor: default; }
 .toast.older .toast-text { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* UAT: a folded message with two buttons - the buttons keep their width (they shrank onto each other), the text gives way */
 .toast.older > .btn, .toast.older > .iconbtn, .toast.older > .toast-more { flex-shrink: 0; }
-.toast.older:hover, .toast.older:focus-within { flex-wrap: wrap; opacity: 1; }
-.toast.older:hover .toast-text, .toast.older:focus-within .toast-text { white-space: normal; }
+/* (opened by the pointer it moved its own button away from under it) */
+.toast.older:hover, .toast.older:focus-within { opacity: 1; }
 
 /* RL-G 3.14: the Found line names a file of several - a choice among them */
 .found-file { max-width: 16em; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-s); padding: 0 2px; }

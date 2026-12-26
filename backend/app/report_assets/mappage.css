@@ -1,4 +1,4 @@
-/* The offline map pages (2D map and 3D view, 1.26): one toolbar, one relation box - the same in both */
+/* The offline map page (scene3d.html): its toolbar and relation box */
 :root { --bg: #ffffff; --ink: #1f2a36; --muted: #5a6979; --line: #d5dce4; --panel: #f7f9fb; --accent: #945d0b; --amber: #d9912b; --select: #1f2a36; --select-ink: #ffffff; --sky: #dfe9f3; color-scheme: light; }
 :root.dark { --bg: #151b23; --ink: #e6edf3; --muted: #8e9cad; --line: #2d3a4b; --panel: #1c2430; --accent: #f2a93b; --amber: #f2a93b; --select: #e6edf3; --select-ink: #151b23; --sky: #0e141b; color-scheme: dark; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 13px/1.4 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
@@ -57,8 +57,9 @@ footer { padding: 3px 10px; font-size: 11px; color: var(--muted); border-top: 1p
 .svrel-body .seek:hover, .svrel-body .seek:focus-visible { background: color-mix(in srgb, var(--accent) 14%, transparent); outline: none; }
 #adi { position: absolute; inset: auto auto 26px 8px; width: 236px; height: 136px; pointer-events: none; }
 /* P7: places */
-#labels .place-tag { position: absolute; display: flex; align-items: flex-end; gap: 3px; transform: translate(-11px, -22px); pointer-events: none;
+#labels .place-tag { position: absolute; direction: ltr; display: flex; align-items: flex-end; gap: 3px; transform: translate(-11px, -22px); pointer-events: none;
   white-space: nowrap; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 0 3px #0b1118, 0 0 3px #0b1118; }
 #labels .place-tag img { width: 22px; height: 22px; }
 #labels .place-tag i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; margin: 0 0 4px 6px; }
+#labels .place-tag i.num { width: 15px; height: 15px; margin: 0 0 1px 3px; font: 700 10px/15px system-ui; text-align: center; text-shadow: none; }
 #labels .place-tag.line, #labels .place-tag.area { transform: translate(-50%, -50%); }

@@ -109,7 +109,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
       ...(mine && Number.isFinite(y.values[mine.set]) ? [check(setAt(mine.set), y.values[mine.set])] : [])];
   if (view.k === "prefer" && view.p.set !== mine?.set && view.p.set !== undefined && view.p.goal !== null && view.p.set !== best?.set) marks.push({ kind: "num", n: String(places.find((p) => p.set === (view.k === "prefer" ? view.p.set : -1))?.n ?? "?"), x: setAt(view.p.set), y: view.p.goal, text: val(view.p.goal) });       // (asked about, not the best: one ★ on a picture)
   if (none && c.closest) marks.push(star(setAt(c.closest.set), y.values[c.closest.set]));
-  marks.push(...under.map((u): Mark => ({ kind: "bound", x: setAt(u.set), y: u.x, text: under.length <= BOUNDS_SAID ? u.text : "" })));
+  marks.push(...under.map((u): Mark => ({ kind: "bound", x: setAt(u.set), y: u.x, text: under.length <= BOUNDS_SAID ? val(u.text) : "" })));
   // a value that was asked and has no result at all: "did not come back", not a gap nobody sees
   const has = new Set<number>();
   for (let i = 0; i < x.values.length; i++) if (Number.isFinite(y.values[i])) has.add(x.values[i]);

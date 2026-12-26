@@ -1,5 +1,6 @@
 /* The Sweeps area's file actions (CC1 / CC2): opening a table, a folder, a saved study; saving the study; and the
    top row's File ▾ built from them. Plain functions - the views that use them are SweepsArea and SweepsTools. */
+import { marked } from "../i18n/drawn";
 import { onStudy } from "./keptStudies";
 import { runMore, runStepOf } from "./goFlow";
 import { pickPath, pickPaths, useApp, type MenuItem } from "../store";
@@ -42,7 +43,7 @@ export async function openTables(paths: string[], study = false, quiet = false):
   if (rest.every((p) => has.has(p))) return true;
   for (const p of rest.filter((x) => !has.has(x))) {
     try { await useSweeps.getState().addTable(p); }
-    catch (e) { notify(t("ssTableFailed", { name: `\u2068${p.split(/[\\/]/).pop()}\u2069`, why: (e as Error).message }), "error", 12000); }
+    catch (e) { notify(t("ssTableFailed", { name: marked`\u2068${p.split(/[\\/]/).pop()}\u2069`, why: (e as Error).message }), "error", 12000); }
   }
   const st = useSweeps.getState(), s = st.studies[st.active];
   if (!s || s.tables.length < 2) return true;
@@ -66,7 +67,7 @@ export async function openFolderAs(folder: string, as: "table" | "run", files: s
   const t: TFn = (k, v) => translate(useApp.getState().lang, k, v);
   const opened = as === "table" ? await openTables(files, study, true) : await openedOne(folder, study);
   if (files.length < 2 || !opened) return;
-  const id = useSweeps.getState().studies[useSweeps.getState().active]?.tableId, name = `\u2068${folder.split(/[\\/]/).filter(Boolean).pop() ?? folder}\u2069`;
+  const id = useSweeps.getState().studies[useSweeps.getState().active]?.tableId, name = marked`\u2068${folder.split(/[\\/]/).filter(Boolean).pop() ?? folder}\u2069`;
   useApp.getState().toast({ kind: "info", key: "sw-folder-as", ms: 20000, text: t(as === "table" ? "ssFolderTables" : "ssFolderRuns", { name, n: files.length }),
     action: { label: t(as === "table" ? "ssFolderAsOne" : "ssFolderAsTables"), run: () => {
       const st = useSweeps.getState(), i = st.studies.findIndex((s) => s.tableId === id || s.path === folder || s.path === files[0]);

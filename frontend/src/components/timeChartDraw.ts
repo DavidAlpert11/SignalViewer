@@ -1,6 +1,7 @@
 /* CC22: what a time plot draws on its canvas besides the lines - the state lanes, the named conditions and What
    changed?'s marks, the events and notes along the top - as functions of what they draw (TimeChart.tsx passes its
    refs' current values), so the component keeps the plot's life cycle and its gestures. */
+import { drawn } from "../i18n/drawn";
 import type uPlot from "uplot";
 import type { RunInfo } from "../api";
 import type { PlotSignal } from "../store";
@@ -74,6 +75,43 @@ export function drawCondsOn(u: uPlot, list: CondMark[], changes: ChangeMark[]): 
   }
 }
 
+/** NC-5: a note's own words are always on the picture - whole, on two or three lines, on the side of its marker that has
+ *  room, one under another where two meet; a note over a time that began before the view says them at the view's edge. */
+function noteWords(ctx: CanvasRenderingContext2D, marks: LogMark[], x0: number, x1: number, pos: (t: number) => number,
+  box: { left: number; top: number; width: number }, d: number, ink: string, bg: string) {
+  ctx.font = `600 ${Math.round(10.5 * d)}px "IBM Plex Sans", "IBM Plex Sans Hebrew", sans-serif`;
+  const put: { a: number; b: number; y: number; h: number }[] = [];
+  for (const m of marks) {
+    if (m.level !== "note" || (m.t2 ?? m.t) < x0 || m.t > x1) continue;
+    const maxW = Math.min(280 * d, box.width - 16 * d), lines = wrapText((s) => ctx.measureText(s).width, m.text, maxW, 3);
+    const w = Math.max(...lines.map((s) => ctx.measureText(s).width)) + 8 * d, h = (lines.length * 13 + 2) * d;
+    const at = Math.max(box.left, pos(m.t)), end = box.left + box.width;
+    const x = at + 4 * d + w <= end ? at + 4 * d : at - 4 * d - w >= box.left ? at - 4 * d - w : end - w;
+    let y = box.top + 3 * d;
+    for (const p of [...put].sort((p, q) => p.y - q.y)) if (x < p.b && x + w > p.a && y < p.y + p.h && y + h > p.y) y = p.y + p.h + 2 * d;
+    put.push({ a: x, b: x + w, y, h });
+    ctx.globalAlpha = 0.9; ctx.fillStyle = bg; ctx.fillRect(x, y, w, h);
+    ctx.globalAlpha = 1; ctx.fillStyle = ink;
+    lines.forEach((s, i) => ctx.fillText(drawn(s), x + 4 * d, y + (13 * i + 7.5) * d));
+  }
+}
+/** A text on at most `most` lines of `maxW`; what is left after them ends in "…". */
+export function wrapText(width: (s: string) => number, text: string, maxW: number, most: number): string[] {
+  const out: string[] = [];
+  let line = "";
+  for (const word of text.replace(/\s+/g, " ").trim().split(" ")) {
+    const next = line ? `${line} ${word}` : word;
+    if (line && width(next) > maxW) { out.push(line); line = word; } else line = next;
+  }
+  out.push(line);
+  if (out.length > most) { out.length = most; out[most - 1] += " …"; }
+  return out.map((s) => {
+    if (width(s) <= maxW) return s;
+    while (s.length > 2 && width(`${s}…`) > maxW) s = s.slice(0, -1);
+    return `${s.replace(/ …$/, "")}…`;
+  });
+}
+
 export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, names = true): void {
   const pt = PLOT_THEME[theme];
   if (!marks.length) return;
@@ -104,7 +142,7 @@ export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, nam
       if (rank(m.level) > rank(prev.level)) prev.level = m.level;
     } else { vis.push({ ...m }); lastX = px; }
   }
-  if (!vis.length) return;
+  if (!vis.length && !marks.some((m) => m.level === "note" && (m.t2 ?? m.t) >= x0 && m.t <= x1)) return;
   ctx.save();
   ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
   ctx.font = `${Math.round(10.5 * d)}px "IBM Plex Sans", "IBM Plex Sans Hebrew", sans-serif`;
@@ -123,6 +161,7 @@ export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, nam
     ctx.setLineDash([]); ctx.globalAlpha = 1;
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.moveTo(x - 5 * d, top); ctx.lineTo(x + 5 * d, top); ctx.lineTo(x, top + 7 * d); ctx.closePath(); ctx.fill();
+    if (m.level === "note") return;                       // (its words after all the markers, below: never left out)
     // the text, when there is room before the next marker (and in one plot of the tab only - OR-D2)
     if (!names) return;
     const room = (i + 1 < xs.length ? xs[i + 1] : left + width) - x - 10 * d;
@@ -137,8 +176,9 @@ export function drawLogMarksOn(u: uPlot, marks: LogMark[], theme: ThemeName, nam
     ctx.globalAlpha = 0.85; ctx.fillStyle = pt.bg; ctx.fillRect(x + 4 * d, top + 3 * d, tw + 8 * d, 14 * d);
     ctx.globalAlpha = 1; ctx.fillStyle = m.level === "info" ? pt.text : col;
     if (m.level === "note") ctx.font = `600 ${Math.round(10.5 * d)}px "IBM Plex Sans", "IBM Plex Sans Hebrew", sans-serif`;
-    ctx.fillText(txt, x + 8 * d, top + 10 * d);
+    ctx.fillText(drawn(txt), x + 8 * d, top + 10 * d);
   });
+  if (names) noteWords(ctx, marks, x0, x1, (t) => u.valToPos(t, "x", true), { left, top, width }, d, noteCol, pt.bg);
   ctx.restore();
 }
 
@@ -200,7 +240,7 @@ export function drawStatesOn(u: uPlot, o: { stateSigs: PlotSignal[]; onlyStates:
       ctx.fillStyle = inkOn(col);
       const tw = ctx.measureText(shown).width;
       const cx = Math.min(Math.max(x0 + w / 2, left + tw / 2 + 4 * d), left + width - tw / 2 - 4 * d);
-      ctx.fillText(shown, cx - tw / 2, y + h / 2 + 0.5);
+      ctx.fillText(drawn(shown), cx - tw / 2, y + h / 2 + 0.5);
     }
     // which signal this lane is: its colour along the left edge (and its name when lanes fill the plot)
     ctx.fillStyle = s.color; ctx.fillRect(left, y, 3 * d, h);
@@ -211,7 +251,7 @@ export function drawStatesOn(u: uPlot, o: { stateSigs: PlotSignal[]; onlyStates:
       ctx.fillStyle = pt.bg; ctx.globalAlpha = 0.82;
       ctx.fillRect(left + 3 * d, y, tw + 10 * d, 15 * d); ctx.globalAlpha = 1;
       ctx.fillStyle = pt.text; ctx.textBaseline = "middle";
-      ctx.fillText(nm, left + 8 * d, y + 7.5 * d);
+      ctx.fillText(drawn(nm), left + 8 * d, y + 7.5 * d);
     }
   });
   ctx.restore();
@@ -233,7 +273,7 @@ export function drawStatesOn(u: uPlot, o: { stateSigs: PlotSignal[]; onlyStates:
         nm += "…";
       }
       ctx.fillStyle = pt.axis;
-      ctx.fillText(nm, left - 4 * d, y + h / 2 + 0.5);
+      ctx.fillText(drawn(nm), left - 4 * d, y + h / 2 + 0.5);
     });
     ctx.restore();
   }

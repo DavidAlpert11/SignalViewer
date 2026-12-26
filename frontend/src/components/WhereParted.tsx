@@ -4,11 +4,13 @@
    The settings are one plain object in the UI state `parted` (parted.ts: DivergenceSettings, and the last answer's
    summary) - local: choosing A and B never changes the links or the groups (owner, 2026-12-17). The heat map asks the
    backend for one column per device pixel it is drawn with (every sample counted there, the max per column). */
+import { joined, marked, plainOf } from "../i18n/drawn";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, isAborted, latest, type DivergenceRequest, type DivergenceResult, type PartedAlign, type PartedEvent, type PartedRange, type PartedSignal, type RunInfo } from "../api";
 import { activeTab, onTimeAxis, useApp } from "../store";
 import { dictionaries, fmtInt, fmtNum, translate, useT, type Lang, type TKey } from "../i18n";
 import { Icon } from "../icons";
+import MomentInput from "./MomentInput";
 import { record } from "../investigation";
 import { analysisTargets, apart, targetName, targetShort, type Target } from "../recordings";
 import { caseAnswered } from "../cases";
@@ -18,6 +20,7 @@ import { aboutTime, heatPos, heatRGB, inputsOf, keepShown, lineUpBack, lineUpBy,
   type PartedPeak, type PartedScope, type PartedSort, type PartedView, type RGB } from "../parted";
 import { VIRIDIS } from "../colormap";
 import { plotPartedLine, plotPartedRow, plotPartedTop } from "../compareRuns";
+import { momentFull, secondsText } from "../moment";
 import { fmtSec, lineSignals, relabel, shiftNumber, shortName, shortNames, shortNote, Story } from "../partedStory";
 
 type Tags = { A: string; B: string };
@@ -146,7 +149,7 @@ export default function WhereParted() {
       // the journal, as What changed writes it (once per answer that says something new)
       const L = useApp.getState().lang;
       const text = translate(L, "jParted", { a: A ? targetShort(A) : "A", b: B ? targetShort(B) : "B", from: fmtSec(r.range.t0, L, 6), to: fmtSec(r.range.t1, L, 6),
-        list: sum.ranked.slice(0, 4).map((x) => `${x.name} (${fmtSec(x.t, L)} s)`).join(", ") || "–" });
+        list: sum.ranked.slice(0, 4).map((x) => `${x.name} (${momentFull(x.t, L, 4)})`).join(", ") || "–" });
       const j = useApp.getState().journal;
       if (j[j.length - 1]?.text !== text) record(text, true, "changed", caseId);
     }).catch((e) => { if (!gone && !isAborted(e)) { setRes(null); setErr(String((e as Error).message)); } })
@@ -188,7 +191,7 @@ export default function WhereParted() {
   const allShift = ts?.explains === "all";
   const lineUp = shiftHelps(ts) ? (
     <button className="btn outline sm pv-lineup" title={t("pvLineUpByHint")} onClick={() => set(lineUpBy(s, ts))}>
-      {t("pvLineUpBy", { s: `\u2066${shiftNumber(ts.later, 0)}\u2069` })}</button>) : null;
+      {t("pvLineUpBy", { s: marked`\u2066${shiftNumber(ts.later, 0)}\u2069` })}</button>) : null;
 
   return (
     <section className="wc-section pv-section" data-busy={busy ? "1" : "0"} data-n={res ? n : ""}>
@@ -258,8 +261,7 @@ export default function WhereParted() {
           {s.range === "event" && (
             <span className="pv-event">
               <label className="pv-field"><span>{t("pvEvent")}</span>
-                <input className="pv-event-at" type="number" step="any" dir="ltr" value={s.event ?? ""}
-                  onChange={(e) => set({ event: e.target.value === "" ? undefined : Number(e.target.value) })} /></label>
+                <MomentInput className="pv-event-at" label={t("pvEvent")} placeholder="" value={s.event ?? null} onCommit={(v) => set({ event: v ?? undefined })} /></label>
               <button className="btn outline sm pv-event-cursor" disabled={!cursor.on || cursor.t1 === null}
                 onClick={() => { if (cursor.t1 !== null) set({ event: cursor.t1 }); }}>{t("pvEventCursor")}</button>
               <span className="hint">{t(res && !why ? "pvEventHint" : "pvEventHintNoMap")}</span>
@@ -298,11 +300,11 @@ export default function WhereParted() {
       {res && !why && !err && !hold && (
         <div className={`pv-answer${busy ? " stale" : ""}`}>
           <p className="hint pv-header">
-            {t("pvHeader", { a: `\u2068${A ? targetName(A) : "A"}\u2069`, b: `\u2068${B ? targetName(B) : "B"}\u2069`,
+            {t("pvHeader", { a: marked`\u2068${A ? targetName(A) : "A"}\u2069`, b: marked`\u2068${B ? targetName(B) : "B"}\u2069`,
               from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) })}
             {/* A's time = B's time + shift: A moved by -shift (the CLI's and the report's number); two epoch clocks a day
                 apart are ~1e5 s apart - never an exponent */}
-            {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: fmtSec(-res.shift, lang, 6) }) : ""}</p>
+            {Math.abs(res.shift) > 1e-12 ? t("pvShifted", { s: secondsText(-res.shift, lang, 6) }) : ""}</p>
           {/* IV9, the order for a reader who wants the answer in ten seconds: where to look first (the headline), what
               was changed (the inputs - usually a line), then what happened, in order */}
           {/* finding 22: two recordings that share few names - probably not runs of one system; said first, still analysed */}
@@ -322,7 +324,7 @@ export default function WhereParted() {
       {res && !why && !err && !hold && (
         <div className={`pv-answer${busy ? " stale" : ""}${allShift && n > 0 ? " pv-before" : ""}`}>
           {allShift && n > 0 && res.timeShift && <p className="hint pv-asrecorded">
-            {t("pvAsRecorded", { s: `\u2066${shiftNumber(res.timeShift.later, res.timeShift.uncertainty)}\u2069` })}</p>}
+            {t("pvAsRecorded", { s: marked`\u2066${shiftNumber(res.timeShift.later, res.timeShift.uncertainty)}\u2069` })}</p>}
           {(n > 0 || viewFilters(view)) && <ViewBar t={t} lang={lang} res={res} view={view} setView={setView} shown={shown?.rows.length ?? 0} />}
           {n > 0 && shown && !shown.rows.length && <p className="hint pv-none-shown">{t("pvNoneShown")}</p>}
           {shown && shown.rows.length > 0 && <Heat t={t} lang={lang} res={res} rows={shown.rows} onRow={onRow} cols={cols} sel={sel} hot={hot} setHot={setHot}
@@ -342,39 +344,23 @@ export default function WhereParted() {
   );
 }
 
-/** IV9: *Where to look first* - the headline: the first parting and the first thing the other run did that the
- *  reference never did (the backend's lookFirst); an older answer with no account: the order of the partings in one
- *  sentence; nothing parted: the runs are the same. */
+/** The headline: which signal parted first - the backend's one answer, in its own sentence (the report and the command
+ *  line print the same) - or one shift in time that explains every parting; then the first thing the other run did that
+ *  the reference never did. */
 function LookFirst({ t, lang, res, order, ref_, tags, action }: { t: T; lang: Lang; res: DivergenceResult; order: PartedSignal[]; ref_: "A" | "B";
   tags: Tags; action: ReactNode }) {
-  const lines = new Story(t, lang, ref_, [res.range.t0, res.range.t1]).lookFirst(res.lookFirst, res.range.t0, res.range.t1, res.story ?? []).map((x) => relabel(x, tags));
+  const beside = new Story(t, lang, ref_, [res.range.t0, res.range.t1]).beside(res.lookFirst, res.range.t0, res.range.t1).map((x) => relabel(x, tags));
+  const lines = res.answer.kind === "shift" ? beside : [res.answer.text[lang], ...beside];
   const same = !order.length && !(res.story?.length);
-  const already = res.already?.length ?? 0;
-  // signals that share no common variation (two byte streams) cannot be judged: never "the runs are the same"
-  const unrelated = res.same.filter((x) => x.unrelated).length;
   // differences of single samples (notes below, folded): said under the headline, quietly
   const shorts = [...order, ...(res.already ?? []), ...res.same].filter((x) => x.short).length;
-  const range = { from: fmtSec(res.range.t0, lang, 6), to: fmtSec(res.range.t1, lang, 6) };
   return (
-    <div className={`card wc-verdict pv-look${order.length ? " warn" : ""}`} data-same={same ? "1" : "0"}>
-      {/* nothing parted in a span where signals were already apart: never "the runs are the same" */}
-      {same ? <><p className="card-title wc-sum pv-sum">{already ? t(already === 1 ? "stNoneNewOne" : "stNoneNew", { ...range, n: already })
-        : unrelated ? t(unrelated === 1 ? "stNoneUnrelatedOne" : "stNoneUnrelated", { n: unrelated }) : t("stSame", range)}</p>
-        {shorts > 0 && <p className="hint pv-short-head">{t(shorts === 1 ? "stShortHeadOne" : "stShortHead", { n: shorts })}</p>}</>
-        : lines.length ? <>
-          <p className="eyebrow pv-look-title">{t("stLookTitle")}</p>
-          {lines.map((x, i) => <p key={i} className="card-title wc-sum pv-sum pv-look-line">{x}{i === 0 && action ? <>{" "}{action}</> : null}</p>)}
-        </> : order.length > 0 && <p className="card-title wc-sum pv-sum">{summaryOf(t, lang, order)}</p>}
+    <div className={`card wc-verdict pv-look${order.length ? " warn" : ""}`} data-same={same ? "1" : "0"} data-kind={res.answer.kind}>
+      <p className="eyebrow pv-look-title">{t("stLookTitle")}</p>
+      {lines.map((x, i) => <p key={i} className={i === 0 ? "card-title wc-sum pv-sum pv-look-line" : "pv-look-line"}>{x}{i === 0 && action ? <>{" "}{action}</> : null}</p>)}
+      {same && shorts > 0 && <p className="hint pv-short-head">{t(shorts === 1 ? "stShortHeadOne" : "stShortHead", { n: shorts })}</p>}
     </div>
   );
-}
-
-/** The order of the partings in one sentence (an answer without an account). */
-function summaryOf(t: T, lang: Lang, order: PartedSignal[]): string {
-  const [first, ...rest] = order;
-  const at = fmtSec(first.t ?? 0, lang);
-  if (!rest.length) return t("pvSummaryOne", { first: first.name, t: at });
-  return t("pvSummary", { first: shortName(first.name), t: at, rest: shortNames(rest.slice(0, 5).map((x) => x.name)).join(" → ") + (rest.length > 5 ? " …" : "") });
 }
 
 /** IV9: *What happened, in order* - the brief account (each line: its time, its sentence), every line on demand; a
@@ -400,7 +386,7 @@ function StoryBlock({ t, lang, res, ref_, tags, hot, setHot, onLine }: { t: T; l
             <li key={i} className={`pv-line-ev${hot === i ? " hot" : ""}${e.brief ? "" : " full"}`} data-kind={e.kind} data-t={e.t}
               onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}>
               <button className="linklike pv-ev" title={t("stLineHint")} onClick={() => onLine(e)}>
-                <span className="pv-ev-t num">{st.when(e.t, e.tUncertainty, res.range.t0, res.range.t1)}</span>
+                <span className="pv-ev-t num">{plainOf(st.at(e, res.range.t0, res.range.t1))}</span>
                 <span className="pv-ev-text">{relabel(st.line(e), tags)}</span>
               </button>
               {arts.length > 0 && <details className="pv-arts"><summary>{t("stArtsSummary", { n: arts.length })}</summary><ul>{arts.map((x, k) => <li key={k}>{x}</li>)}</ul></details>}
@@ -449,7 +435,7 @@ function Inputs({ t, lang, res, ref_, tags, settings, set, action }: { t: T; lan
         </table>
       ) : <p className="hint">{t("pvInputsNone")}</p>}
       {/* M2: a date or a GPS week differs as any two recordings' do - said, not an input (the CLI's line) */}
-      {stamps.length > 0 && <p className="hint pv-stamps">{t("pvStamps", { list: stamps.map((x) => `\u2068${x.name}\u2069 ${ltr(`${stamp(x.a)} / ${stamp(x.b)}`)}`).join(", ") })}</p>}
+      {stamps.length > 0 && <p className="hint pv-stamps">{t("pvStamps", { list: joined(stamps.map((x) => marked`\u2068${x.name}\u2069 ${ltr(`${stamp(x.a)} / ${stamp(x.b)}`)}`), ", ") })}</p>}
       {/* the names not matched one to one - only one run's, paired apart from a unit in the name (U3), units that differ */}
       {(res.onlyA.length > 0 || res.onlyB.length > 0 || paired.length > 0 || units.length > 0) && (
         <p className="hint pv-only">{[res.onlyA.length || res.onlyB.length ? relabel(t("pvOnly", { a: res.onlyA.length, b: res.onlyB.length }), tags) : "",
@@ -468,7 +454,7 @@ function Inputs({ t, lang, res, ref_, tags, settings, set, action }: { t: T; lan
 
 const DICT = dictionaries.en as Record<string, string>;
 /** a number inside a sentence of either language: isolated left to right (U+2066 ... U+2069) */
-const ltr = (v: string) => `\u2066${v}\u2069`;
+const ltr = (v: string) => marked`\u2066${v}\u2069`;
 
 /** A tie's window: from its earliest row's earliest possible time to its latest row's latest (each row's own uncertainty,
  *  within the range looked at) - never narrower than a row it holds. */
@@ -524,7 +510,7 @@ function Ranking({ t, lang, blocks, sort, setSort, res, runs, A, B, tags, onRow,
                       x.drift ? t("pvNoteDrift") : "", x.copy ? t("pvNoteCopy") : "", x.fromStart ? t("pvNoteFromStart") : "", shortNote(t, lang, x)].filter(Boolean).join("; ")}</span>}
                   </td>
                   {/* IV9: an uncertain time as the range it lies in */}
-                  <td className="num pv-when">{u > 0 ? st.when(x.t ?? 0, u, res.range.t0, res.range.t1) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
+                  <td className="num pv-when">{u > 0 ? plainOf(st.when(x.t ?? 0, u, res.range.t0, res.range.t1)) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
                   <td className="num pv-times" data-ratio={pk?.ratio ?? ""} title={pk ? [pk.t !== undefined ? t("pvPeakAt", { t: fmtSec(pk.t, lang) }) : "",
                     typeof pk.threshold === "number" ? t("pvPeakThreshold", { v: num(pk.threshold, 3) }) : ""].filter(Boolean).join("\n") : undefined}>
                     {pk && Number.isFinite(pk.ratio) ? <bdi dir="ltr">{t("pvTimesShort", { x: num(Math.min(pk.ratio, RATIO_CAP), 2) })}</bdi> : "–"}</td>
@@ -536,8 +522,8 @@ function Ranking({ t, lang, blocks, sort, setSort, res, runs, A, B, tags, onRow,
                   <td className="pv-from">{wordOf(t, "pvFrom_", x.thresholdFrom, DICT)}{x.by ? <span className="muted"> · {wordOf(t, "pvBy_", x.by, DICT)}</span> : null}
                     {typeof x.thresholdAt === "number" && <span className="muted pv-thr"> · {t("pvThresholdAt", { v: ltr(num(x.thresholdAt, 3)) })}</span>}</td>
                   <td className="pv-follows">{x.follows ? (x.follows.lag === null
-                    ? t("pvFollowsOrder", { name: `\u2068${shortName(x.follows.name)}\u2069` })
-                    : t("pvFollows", { name: `\u2068${shortName(x.follows.name)}\u2069`, lag: num(x.follows.lag, 2) })) : ""}</td>
+                    ? t("pvFollowsOrder", { name: marked`\u2068${shortName(x.follows.name)}\u2069` })
+                    : t("pvFollows", { name: marked`\u2068${shortName(x.follows.name)}\u2069`, lag: num(x.follows.lag, 2) })) : ""}</td>
                 </tr>
               );
             })}
@@ -720,7 +706,7 @@ function Heat({ t, lang, res, rows, onRow, onEvent, cols, sel, hot, setHot }: { 
               onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} />) : null))}
         </div>
         <div />
-        <div className="pv-axis num" dir="ltr"><span>{fmtSec(t0, lang, 5)}</span><span>{fmtSec(mid, lang, 5)}</span><span>{fmtSec(t1, lang, 5)} s</span></div>
+        <div className="pv-axis num" dir="ltr"><span>{fmtSec(t0, lang, 5)}</span><span>{fmtSec(mid, lang, 5)}</span><span>{momentFull(t1, lang, 5)}</span></div>
       </div>
       <div className="pv-legend" dir="ltr">
         <span className="pv-lbar" style={{ background: legend }}><i className="pv-lone" style={{ left: `${one}%` }} /></span>
@@ -751,6 +737,8 @@ function Rest({ t, lang, shown: res }: { t: T; lang: Lang; shown: ReturnType<typ
         <details className="pv-same">
           <summary>{t("pvSame", { n: res.same.length })}</summary>
           <p className="hint" dir="ltr" title={res.same.map((x) => x.name).join("\n")}>{shortNames(res.same.map((x) => x.name)).join(", ")}</p>
+          {res.same.some((x) => x.onlyNoise) && <p className="hint pv-note pv-only-noise">{t("pvNoteOnlyNoise")}: <bdi dir="ltr">
+            {shortNames(res.same.filter((x) => x.onlyNoise).map((x) => x.name)).join(", ")}</bdi></p>}
           {res.same.some((x) => x.unrelated) && <p className="hint pv-note">{t("pvNoteUnrelated")}: <bdi dir="ltr">
             {shortNames(res.same.filter((x) => x.unrelated).map((x) => x.name)).join(", ")}</bdi></p>}
           {res.same.filter((x) => x.short).map((x) =>

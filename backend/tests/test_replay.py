@@ -57,6 +57,10 @@ def test_replay_page_carries_moment_span_and_marks(rid):
     assert [(e["t"], e["level"]) for e in p["replay"]["events"]] == [(50.0, "warning"), (120.0, "note")]
     assert '<body class="replay">' in text and 'id="rp-track"' in text and 'id="rp-play"' in text
     assert "Made with Signal Viewer" in text and report.REPLAY_URL in text      # where it came from
+    for page in (text, report.build_html(store, body(rid, replay=False))):                       # one offline file: it asks nothing of the web
+        web = re.findall(r"""<([a-z]+)\b[^>]*?\b(src|href|action|data|poster)=["']?\s*((?:https?:)?//[^\s"'>]+)""", page)
+        assert web == ([("a", "href", report.REPLAY_URL)] if page is text else [])               # one link a person may press: a replay page's own footer
+        assert not re.search(r"@import|url\(\s*[\"']?(?:https?:)?//", page)
     assert "iframe class=\"mapframe\"" in text                                  # the map, in the same page
 
 
@@ -70,7 +74,13 @@ def test_replay_marks_are_bounded_and_checked():
 def test_report_without_replay_is_unchanged(rid):
     text = report.build_html(store, body(rid, replay=False))
     assert "replay" not in payload(text) and 'id="rp-track"' not in text and '<body>' in text
-    assert "<footer>Signal Viewer</footer>" in text
+    assert "<footer>Signal Viewer</footer>" in text and "Made with" not in text
+
+
+def test_the_line_of_the_product_is_left_out_when_the_user_says_so(rid, monkeypatch):
+    from app import prefs
+    monkeypatch.setattr(prefs, "ui_settings", lambda: {"reportMadeLine": False})
+    assert "Made with" not in report.build_html(store, body(rid)) and "<footer>" not in report.build_html(store, body(rid, replay=False))
 
 
 def test_the_one_page_carries_the_brand_line(rid):
@@ -83,7 +93,7 @@ def test_the_one_page_carries_the_brand_line(rid):
 def test_map_follows_the_page():
     """The map's own page listens for the replay's time and hides its slider there (one time control)."""
     from app import mapimage
-    with open(os.path.join(os.path.dirname(report.__file__), "report_assets", "map.html"), encoding="utf-8") as f:
+    with open(os.path.join(os.path.dirname(report.__file__), "report_assets", "scene3d.html"), encoding="utf-8") as f:
         page = mapimage.page_parts(f.read())                  # 1.26: with the pages' shared stylesheet and toolbar
     assert 'm.sv !== "replay"' in page and "hideTime" in page and "#time[hidden]" in page
 

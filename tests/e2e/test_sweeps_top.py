@@ -5,6 +5,7 @@ import json
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from columns_ui import limit  # noqa: E402
 from test_features import env, goto_folder, pg  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _step, _to_sweeps  # noqa: E402
@@ -44,7 +45,7 @@ def _see(pg, state=None, picture=True):
             assert not (title[1] and any("\u05d0" <= c <= "\u05ea" for c in title[0])), title       # a sentence reads right to left, whatever word begins it
             assert "עומד" not in " ".join(r["text"] for r in rows), rows
         said = "\n".join(r["text"] for r in rows)
-    return "".join(c for c in said if c not in "\u2066\u2067\u2068\u2069")
+    return plain(said)
 
 
 @pytest.fixture()
@@ -104,7 +105,7 @@ def test_solid_sensitive_chosen_and_none(wide, tmp_path):
     # the page for the boss says it too (G4)
     pg.locator("[data-act=boss]").click()
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")
-    assert "★ is lower: 9" in "".join(c for c in pg.locator(".tp-boss-frame").get_attribute("srcdoc") if c not in "\u2066\u2067\u2068\u2069")
+    assert "★ is lower: 9" in plain(pg.locator(".tp-boss-frame").get_attribute("srcdoc"))
     pg.keyboard.press("Escape")
     # a row ticked moves nothing above it (V5); the neighbours are a column when asked for, sorted by their share (G11)
     pg.locator("[data-act=all]").first.click()

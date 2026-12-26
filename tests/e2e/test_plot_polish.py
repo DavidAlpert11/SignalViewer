@@ -21,10 +21,10 @@ def test_the_span_actions_are_in_the_plots_menus(pg):
     assert pg.locator(".sel-bar").count() == 0
     pg.locator(".plot.active .plot-more").click()
     first = pg.locator(".menu.ctx:not(.sub) [role^=menuitem]").all_inner_texts()[:3]   # (DS2: under the span's heading)
-    assert ["Note" in first[0], "Find similar" in first[1], "What changed?" in first[2]] == [True, True, True]
+    assert ["Note" in first[0], "What changed?" in first[1], "Analyse the span" in first[2]] == [True, True, True]   # H: Find similar is in the last
     pg.keyboard.press("Escape")
     pg.locator(".plot.active .plot-body").click(button="right", position={"x": 150, "y": 60})
-    assert "Find similar" in pg.locator(".menu.ctx:not(.sub) [role^=menuitem]").all_inner_texts()[1]
+    assert "What changed?" in pg.locator(".menu.ctx:not(.sub) [role^=menuitem]").all_inner_texts()[1]
     menu_item(pg, "What changed?")
     pg.wait_for_selector(".wc-head")
 

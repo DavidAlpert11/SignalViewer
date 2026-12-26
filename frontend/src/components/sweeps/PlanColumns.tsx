@@ -13,6 +13,7 @@
    SF-3 (owner, 2026-12-23): the same screen before round 1 and after any round (an input was added after round 2 and the
    screen for it was another one). With the study's own table open it also has what that table adds: the columns the
    program wrote that nobody named, its new columns, how many sets meet a limit, and what only the results use. */
+import { joined, marked } from "../../i18n/drawn";
 import { onlyWritten } from "../../sweeps/writtenRound";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
@@ -105,14 +106,14 @@ export default function PlanColumns() {
   /** A name typed in the empty row: a new parameter at the end, or the row that has it already. */
   const add = (typed: string): string => {
     const n = typed.trim();
-    if (n && names.includes(n)) notify(t("plNameThere", { n: `\u2068${n}\u2069` }));
+    if (n && names.includes(n)) notify(t("plNameThere", { n: marked`\u2068${n}\u2069` }));
     else if (n) editStudy((x) => addInput(x, n));
     return n;
   };
   const rename = (from: string, typed: string): boolean => {
     const to = typed.trim();
     if (!to || to === from) return false;
-    if (names.includes(to)) { notify(t("plNameThere", { n: `\u2068${to}\u2069` })); return false; }
+    if (names.includes(to)) { notify(t("plNameThere", { n: marked`\u2068${to}\u2069` })); return false; }
     editStudy((x) => renameColumn(x, from, to));
     return true;
   };
@@ -194,13 +195,13 @@ export default function PlanColumns() {
   // "9 azimuth × 2 wind": said only where the product is the whole story (no links, no conditions)
   const product = counts.reduce<number>((a, n) => a * (n ?? 0), 1), times = mc && pool?.runs ? pool.runs / product : 1;
   const why = varied.length > (mc ? 0 : 1) && pool && !pool.estimated && pool.runs !== null && Number.isInteger(times) && (times === 1 || times === mc?.count) && product * times === pool.runs
-    ? `\u2066${[...varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`), ...(times > 1 ? [`${fmtInt(times, lang)} ${mc!.column}`] : [])].join(" × ")}\u2069` : "";
+    ? marked`\u2066${[...varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`), ...(times > 1 ? [`${fmtInt(times, lang)} ${mc!.column}`] : [])].join(" × ")}\u2069` : "";
   const stepless = r.noValues.params.filter((n) => cols.find((c) => c.name === n)?.text?.trim());       // (typed, and a range with no step: 50-70)
   const bare = r.noValues.params.filter((n) => !stepless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns, reading = !pool && !poolError && r.fullRuns === 0;          // (design choices: how many is the server's to say)
-  const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? (stepless.length ? t("ecAnsNoStep", { c: `\u2068${stepless.join(", ")}\u2069` }) : t("ecAnsNoValues")) : total === null ? t("ecAnsOpen")
+  const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? (stepless.length ? t("ecAnsNoStep", { c: marked`\u2068${stepless.join(", ")}\u2069` }) : t("ecAnsNoValues")) : total === null ? t("ecAnsOpen")
     : <><span className="pl-in-envelope">{reading ? "…" : about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
-  const lead = r.missing.includes("range") && bare ? t("ecAnsType", { list: `\u2068${bare}\u2069` })
-    : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: `\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })
+  const lead = r.missing.includes("range") && bare ? t("ecAnsType", { list: marked`\u2068${bare}\u2069` })
+    : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: marked`\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })
       : <><span className="pl-runs-of">{why}</span>{left !== null && total !== null && left < total && <>{why && " · "}<span className="pl-not-run">{t("ecNotRun", { n: about(left) })}</span></>}</>;
   const unread = cols.some((c) => c.role === "param" && !isOwnValues(c.text));       // said at its field
   const first = cols.find((c) => isInput(c.role) && !c.text) ?? cols.find((c) => isInput(c.role));
@@ -264,7 +265,7 @@ export default function PlanColumns() {
                   <td className="sw-col-name"><Cell value={c.name} label={t("swColumn")} onDone={(v) => rename(c.name, v)}
                     onEnter={() => go({ row: i, cell: isInput(c.role) ? VALUES : NAME })} />
                     {isInput(c.role) && (filing === c.name ? <FileSpot name={c.name} all={inputs} found={found} onLeave={() => setFiling(null)} />
-                      : src[c.name] && <button type="button" tabIndex={-1} className={`linklike pl-file${seenIn(c.name)?.exists === false || seenIn(c.name)?.count === 0 ? " sw-error" : ""}`} data-source={c.name} title={src[c.name]} onClick={() => setFiling(c.name)}>{t("ecInFile", { f: `\u2066${src[c.name].split(/[\\/]/).pop()}\u2069` })}</button>)}</td>
+                      : src[c.name] && <button type="button" tabIndex={-1} className={`linklike pl-file${seenIn(c.name)?.exists === false || seenIn(c.name)?.count === 0 ? " sw-error" : ""}`} data-source={c.name} title={src[c.name]} onClick={() => setFiling(c.name)}>{t("ecInFile", { f: marked`\u2066${src[c.name].split(/[\\/]/).pop()}\u2069` })}</button>)}</td>
                   <td className="sw-role-cell"><RoleSelect name={c.name} value={c.role} where="plan" asked={asks(c)} said={kindSaid(c)}
                     onChange={(role) => sayKind(t, c.name, role)} /></td>
                   <td className="pl-envelope">{isInput(c.role)
@@ -276,7 +277,7 @@ export default function PlanColumns() {
                         title={t("ecPreferWhy")} onMouseDown={(e) => e.preventDefault()} onClick={() => { void preferOf(c); }}>{study.prefer?.[c.name] !== undefined ? t("ecPrefers", { v: study.prefer[c.name] }) : t("ecPreferAsk")}</button>}
                       {asks(c) && <KindAsk name={c.name} />}
                       {c.role === "assume" && (countOf(c) ?? 0) > 1 && assumedAt(c.name) === undefined && <AssumeAsk values={parseValues(c.text)} onPick={(v) => editStudy((x) => setAssumedValue(x, c.name, v))} />}
-                      {c.role === "param" && g.limits[c.name] && <span className="hint pl-limit-says">{t("ecLimitOnInput", { c: `\u2068${c.name}\u2069` })}</span>}
+                      {c.role === "param" && g.limits[c.name] && <span className="hint pl-limit-says">{t("ecLimitOnInput", { c: marked`\u2068${c.name}\u2069` })}</span>}
                       {changes?.added.filter((a) => a.column === c.name).map((a) => <AddedAsk key={a.column} a={a} inFile={(src[c.name] && found.find((f) => f.name === c.name)?.value) || null} />)}</>
                     : <span className="hint">{(c.role === "output" && span(c.name)) || t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
                   <td className="num pl-count">{isInput(c.role) ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
@@ -411,9 +412,9 @@ function PlanGoalPart({ own }: { own: Table | null }) {
 function planParts(t: TFn, study: Study): PagePart[] {
   const groups = Object.values(linkGroups(study)), conds = study.search?.constraints ?? [], mc = mcOf(study);
   return [
-    { id: "links", group: "inputs", title: t("plLinked"), used: groups.length ? t("ecUseLinks", { v: groups.map((g) => `\u2066${g.join(" ↔ ")}\u2069`).join("; ") }) : "", body: () => <LinksPart /> },
-    { id: "conditions", group: "inputs", title: t("plConditions"), used: conds.length ? t("ecUseConditions", { v: `\u2066${conds.join("; ")}\u2069` }) : "", body: () => <InputConditions /> },
-    { id: "options", group: "inputs", title: t("swOptions"), used: study.options ? t("ecUseOptions", { v: `\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
+    { id: "links", group: "inputs", title: t("plLinked"), used: groups.length ? t("ecUseLinks", { v: joined(groups.map((g) => marked`\u2066${g.join(" ↔ ")}\u2069`), "; ") }) : "", body: () => <LinksPart /> },
+    { id: "conditions", group: "inputs", title: t("plConditions"), used: conds.length ? t("ecUseConditions", { v: marked`\u2066${conds.join("; ")}\u2069` }) : "", body: () => <InputConditions /> },
+    { id: "options", group: "inputs", title: t("swOptions"), used: study.options ? t("ecUseOptions", { v: marked`\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
       body: () => <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param" || c.role === "option").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
         onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} /> },
     { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mc && !study.launcher?.submit?.length, used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },

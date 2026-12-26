@@ -1,6 +1,7 @@
 /* Rule H6, in Results' first line: the page for the boss, the best, the best 10 or all that hold as CSV or Excel - each with its inputs, results,
    rounds, how many scenarios and the command that runs it - and the command of the best alone. The rows are the server's
    (/api/sweep/best). */
+import { marked } from "../../i18n/drawn";
 import { useT, type TFn } from "../../i18n";
 import { pickPath, useApp, type MenuItem } from "../../store";
 import { bestIndex } from "../../sweeps/best";
@@ -44,7 +45,7 @@ export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Con
   // a best of all is ★; the best ten and all that hold are there also when each was measured in one scenario only (C4)
   const no = !study.answer || bestIndex(study) < 0, where = !!study.answer?.counts.where, none = no && !(where && heldOf(study) > 0);
   const chosen = c?.chosen?.now ? c.chosen : null, ac = atColumn(study), first = ac ? tableRows({ ...study, view: { ...study.view, tableSort: null, show: "all" } }, true).slice(0, TOP).map((i) => labelOf(ac, ac.values[i])) : [];
-  const ten = ac && first.length > 1 && first.every((x) => x === first[0]) ? { h: `\u2068${ac.column ?? ""}\u2069`, v: first[0] } : null;
+  const ten = ac && first.length > 1 && first.every((x) => x === first[0]) ? { h: marked`\u2068${ac.column ?? ""}\u2069`, v: first[0] } : null;
   const at = partOf(study)?.holds.join(" + ") ?? "";
   if (!study.answer) return null;
   // (some hold, and there is no star yet: runs did not come back - never "nothing meets the limits")

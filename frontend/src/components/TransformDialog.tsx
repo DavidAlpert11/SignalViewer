@@ -10,7 +10,7 @@ import type { SignalTransform } from "../api";
 import ExprInput from "./ExprInput";
 import { parenProblem, VAR_E, VAR_PI, VAR_T, VAR_X } from "../formulaHelp";
 import { substituteParams } from "../formulaRefs";
-import { conversionsFrom, unitOf, type ConvGroup, type UnitConversion } from "../units";
+import { conversionsFrom, signalUnit, type ConvGroup, type UnitConversion } from "../units";
 import type { TKey } from "../i18n";
 
 const TF_VARS = [VAR_X, VAR_T, VAR_PI, VAR_E];
@@ -41,7 +41,8 @@ export default function TransformDialog() {
   const [dt, setDt] = useState(String(shared?.dt ?? 0));
   // the unit: what the first target is in now (a conversion's, else its name's), and what it is shown in
   const [unit, setUnit] = useState(shared?.unit ?? "");
-  const baseUnit = unitOf(sigs[0]?.name ?? "");                 // as the file names it
+  // as the file names it - in the name, or in a row of units of its own (NC-6: "F" there was not seen, the list began with angles)
+  const baseUnit = sigs[0] ? signalUnit([{ id: sigs[0].id.slice(0, sigs[0].id.indexOf("/")), signals: [{ ...sigs[0], transform: undefined }] }], sigs[0].id) : null;
   const nowUnit = unit || baseUnit;
   const convs = useMemo(() => conversionsFrom(nowUnit), [nowUnit]);
   const [lastConv, setLastConv] = useState<UnitConversion | null>(null);
@@ -111,6 +112,8 @@ export default function TransformDialog() {
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button></div>
         <div className="dialog-pad">
           <p className="hint tf-note">{t("tfNote")}</p>
+          {sigs.length === 1 && <p className="hint tf-everywhere"><b>{t("tfEverywhere", { name: sigs[0].name })}</b></p>}
+          {num(scale, 1) === 0 && !!sigs.length && <p className="hint warn tf-constant" role="alert">{t("tfConstant", { name: sigs[0].name, v: String(num(offset, 0)) })}</p>}
           {sigs.length <= 1
             ? <div className="tf-targets">{sigs.map((s) => s.name).join(", ")}</div>
             : <div className="msp-chips tf-chips">
@@ -164,7 +167,8 @@ export default function TransformDialog() {
             <label className="afield"><span>{t("tfUnitShown")}</span>
               <input value={unit} placeholder={baseUnit ?? ""} onChange={(e) => setUnit(e.target.value)} aria-label={t("tfUnitShown")} /></label>
           </div>
-          {lastConv && <p className="hint tf-conv">{t("tfConverted", { from: lastConv.from, to: lastConv.to })}</p>}
+          {/* always there: the line that came with a choice moved Apply down from under the pointer */}
+          <p className="hint tf-conv">{lastConv ? t("tfConverted", { from: lastConv.from, to: lastConv.to }) : t("tfConvertHow")}</p>
           <p className="tf-result" dir="ltr">{describeTransform({ expr: expr || undefined, scale: spec.scale, offset: spec.offset, dt: spec.dt, unit: spec.unit }) || "y = x"}</p>
           {error && <p className="hint err">{error}</p>}
         </div>

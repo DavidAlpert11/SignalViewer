@@ -164,6 +164,8 @@ export async function errorSignals(P: MapObject, S: MapObject, all: MapObject[],
 export type CompareFrame = "ned" | "enu" | "ecef" | "lla" | "track";
 const AXES: Record<CompareFrame, string[]> = { ned: ["north", "east", "down"], enu: ["east", "north", "up"], ecef: ["x", "y", "z"],
   lla: ["north", "east", "up"], track: ["along", "cross", "up"] };
+/** An axis in the reader's words; x / y / z, lat / lon stay as they are. */
+const axisWord = (l: string): string => { const k = `ax${l[0].toUpperCase()}${l.slice(1)}`, w = tr(k); return w === k ? l : w; };
 /** *Compare objects* in a frame: one time tab with, per component, the differences of every object
  *  (or `only`) against the primary (in the primary's local frame at each sample for NED / ENU), plus
  *  the horizontal / vertical / 3D errors. One click, one tab. */
@@ -184,7 +186,7 @@ export async function compareObjects(primary: MapObject, objects: MapObject[], f
       const e = await makeGroup(primary, S, objects, "err", [["horiz", "err_horiz"], ["vert", "err_vert"], ["3d", "err_3d"]].map(([l, w]) => ({ label: l, params: { what: w } })));
       errs.push(...e.ids);
     }
-    actions.plotsInNewTab([...AXES[frame].map((l, k) => ({ title: `Δ${l} (${frame.toUpperCase()}, ${tr("relVs", { p: primary.name })})`, ids: per[k] })),
+    actions.plotsInNewTab([...AXES[frame].map((l, k) => ({ title: tr("relDiff", { what: axisWord(l), frame: frame.toUpperCase(), p: primary.name }), ids: per[k] })),
       { title: tr("relErrPos"), ids: errs }, ...(vels.length ? [{ title: tr("relVelDiff", { frame: frame.toUpperCase() }), ids: vels }] : [])],
       tr("relTabCompare", { frame: frame.toUpperCase(), p: primary.name }));
   } catch (e) { fail(e); }
@@ -281,7 +283,6 @@ export async function makeComparison(c: CompareChoice, all: MapObject[]): Promis
   const mark = (o: MapObject, id: string, what = "", dash = false) => {
     look[id] = { label: what ? `${o.name} · ${what}` : o.name, color: o.color, ...(dash ? { lineStyle: "dash" as const } : {}) };
   };
-  const vs = tr("relVs", { p: ref.name });
   const errLbl = AXES[frame];
   for (const q of c.qty) {
     const cq = can[q];
@@ -296,10 +297,10 @@ export async function makeComparison(c: CompareChoice, all: MapObject[]): Promis
       const hz: string[] = [], vt: string[] = [];
       for (const S of others) {
         const d = await makeGroup(ref, S, all, `d${frame}`, errLbl.map((l, axis) => ({ label: l, params: { what: "diff", frame, axis } })));
-        d.ids.forEach((id, k) => { errs[k].push(id); note(S, `Δ${errLbl[k]}`, id); mark(S, id); });
+        d.ids.forEach((id, k) => { errs[k].push(id); note(S, tr("relDiffShort", { what: axisWord(errLbl[k]) }), id); mark(S, id); });
         const e = await makeGroup(ref, S, all, "err", [["horiz", "err_horiz"], ["vert", "err_vert"], ["3d", "err_3d"]].map(([l, w]) => ({ label: l, params: { what: w } })));
         hz.push(e.ids[0], e.ids[2]); vt.push(e.ids[1]);
-        mark(S, e.ids[0], "horiz"); mark(S, e.ids[2], "3D", true); mark(S, e.ids[1]);
+        mark(S, e.ids[0], tr("relHorizShort")); mark(S, e.ids[2], tr("rel3dShort"), true); mark(S, e.ids[1]);
         note(S, tr("cmpHoriz"), e.ids[0]); note(S, tr("cmpVert"), e.ids[1]); note(S, tr("cmp3d"), e.ids[2]);
       }
       extra.push({ title: tr("cmpHoriz3d"), ids: hz }, { title: tr("cmpVert"), ids: vt });
@@ -313,13 +314,13 @@ export async function makeComparison(c: CompareChoice, all: MapObject[]): Promis
             .forEach((id, k) => { per[k].push(id); mark(o, id); });
         }
         const lbl = frame === "lla" ? ["lat", "lon", "alt"] : errLbl;
-        values = lbl.map((l, k) => ({ title: `${l} (${F})`, ids: per[k] }));
+        values = lbl.map((l, k) => ({ title: tr("relValue", { what: axisWord(l), frame: F }), ids: per[k] }));
       }
     } else if (q === "velocity") {
       const sp: string[] = [];
       for (const S of others) {
         const d = await makeGroup(ref, S, all, `dv${frame}`, errLbl.map((l, axis) => ({ label: l, params: { what: "vdiff", frame, axis } })), true);
-        d.ids.forEach((id, k) => { errs[k].push(id); note(S, `Δv ${errLbl[k]}`, id); mark(S, id); });
+        d.ids.forEach((id, k) => { errs[k].push(id); note(S, tr("relDiffVelShort", { what: axisWord(errLbl[k]) }), id); mark(S, id); });
         const e = await makeGroup(ref, S, all, "dspeed", [{ label: "speed", params: { what: "err_speed" } }], true);
         sp.push(e.ids[0]); note(S, tr("cmpSpeed"), e.ids[0]); mark(S, e.ids[0]);
       }
@@ -333,12 +334,12 @@ export async function makeComparison(c: CompareChoice, all: MapObject[]): Promis
         else v.forEach((id, k) => { per[k].push(id); mark(o, id); });
       }
       const vl = enu ? ["east", "north", "up"] : ["north", "east", "down"];
-      values = vl.map((l, k) => ({ title: `v ${l} (${enu ? "ENU" : "NED"})`, ids: per[k] }));
+      values = vl.map((l, k) => ({ title: tr("relValueVel", { what: axisWord(l), frame: enu ? "ENU" : "NED" }), ids: per[k] }));
     } else {
       const names = ["roll", "pitch", "yaw"];
       for (const S of others) {
         const e = await makeGroup(ref, S, all, "datt", [["roll", "err_roll"], ["pitch", "err_pitch"], ["yaw", "err_hdg"]].map(([l, w]) => ({ label: l, params: { what: w } })));
-        e.ids.forEach((id, k) => { errs[k].push(id); note(S, `Δ${names[k]}`, id); mark(S, id); });
+        e.ids.forEach((id, k) => { errs[k].push(id); note(S, tr("relDiffShort", { what: axisWord(names[k]) }), id); mark(S, id); });
       }
       // values in degrees; every yaw wrapped as the reference's is (0..360 or -180..180), so no jumps between them
       const lay = async (o: MapObject) => { const r = trackRequest(o, all); const l = await layout(o, all); return { ids: [r.roll!, r.pitch!, r.yaw!], rad: l.lay.unit === "rad" }; };
@@ -355,9 +356,9 @@ export async function makeComparison(c: CompareChoice, all: MapObject[]): Promis
           per[k].push(id); mark(o, id);
         }
       }
-      values = names.map((l, k) => ({ title: `${l} (°)`, ids: per[k] }));
+      values = names.map((l, k) => ({ title: tr("relValue", { what: axisWord(l), frame: "°" }), ids: per[k] }));
     }
-    const errors = errLbl.map((l, k) => ({ title: q === "attitude" ? `Δ${["roll", "pitch", "yaw"][k]} (°, ${vs})` : `Δ${q === "velocity" ? "v " : ""}${l} (${F}, ${vs})`, ids: errs[k] }));
+    const errors = errLbl.map((l, k) => ({ title: q === "attitude" ? tr("relDiff", { what: axisWord(["roll", "pitch", "yaw"][k]), frame: "°", p: ref.name }) : tr(q === "velocity" ? "relDiffVel" : "relDiff", { what: axisWord(l), frame: F, p: ref.name }), ids: errs[k] }));
     const lay = cmpLayout(c.show, values, errors, q === "attitude" ? [] : extra);
     tabs.push({ name: tr(`cmpTab_${q}`, { frame: q === "attitude" ? "" : F, p: ref.name }), ...lay });
   }
@@ -387,7 +388,7 @@ export function statsCsv(rows: CmpStat[]): string {
 /** P9: the error between two tracks of one vehicle (truth and a navigation solution): at each of the first's
  *  samples (at most `max`), the second's position at that time and the distance (local metres - the two
  *  are metres apart). null when they do not overlap in time. `same`: the median under 20 m - one vehicle,
- *  not two. The 3D view draws a surface between them coloured by d / p95; the flat drawing colours the
+ *  not two. The 3D view draws a surface between them coloured by d / p95; without a graphics card it colours the
  *  second track. */
 interface ErrorAlong { rows: { i: number; lat: number; lon: number; h: number; d: number }[]; median: number; p95: number; same: boolean }
 type Tr = { t: ArrayLike<number>; lat: ArrayLike<number>; lon: ArrayLike<number> };

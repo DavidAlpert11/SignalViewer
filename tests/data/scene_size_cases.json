@@ -1,0 +1,280 @@
+{
+ "_about": "INS-L: the size of a 3D scene, of a point's pole and of a vehicle's model in it - run by Vitest (frontend/src/sceneSize.test.ts) and by pytest (backend/tests/test_scenesize.py).",
+ "cases": [
+  {
+   "name": "a flight of kilometres",
+   "tracks": [
+    {
+     "lat": [
+      32,
+      32.1
+     ],
+     "lon": [
+      35,
+      35.1
+     ],
+     "alt": [
+      0,
+      1000
+     ]
+    }
+   ],
+   "places": [],
+   "own": 8,
+   "expect": {
+    "size": 14610.56,
+    "pole": 30.0,
+    "reach": 8
+   }
+  },
+  {
+   "name": "a 30 m site",
+   "tracks": [
+    {
+     "lat": [
+      32.6,
+      32.6001
+     ],
+     "lon": [
+      35.3,
+      35.3003
+     ],
+     "alt": [
+      56,
+      63
+     ]
+    }
+   ],
+   "places": [
+    {
+     "lat": 32.6001,
+     "lon": 35.2999,
+     "alt": 59
+    }
+   ],
+   "own": 8,
+   "expect": {
+    "size": 39.71,
+    "pole": 3.971,
+    "reach": 0.993
+   }
+  },
+  {
+   "name": "a hover beside a structure: the structure counts",
+   "tracks": [
+    {
+     "lat": [
+      32.6,
+      32.60001
+     ],
+     "lon": [
+      35.3,
+      35.30001
+     ],
+     "alt": [
+      60,
+      61
+     ]
+    }
+   ],
+   "places": [
+    {
+     "lat": 32.6,
+     "lon": 35.3,
+     "alt": 55,
+     "top": 75,
+     "points": [
+      [
+       32.6001,
+       35.2995
+      ],
+      [
+       32.6001,
+       35.3005
+      ],
+      [
+       32.6002,
+       35.3005
+      ]
+     ]
+    }
+   ],
+   "own": 8,
+   "expect": {
+    "size": 98.34,
+    "pole": 9.834,
+    "reach": 2.458
+   }
+  },
+  {
+   "name": "a place far away is not of the scene",
+   "tracks": [
+    {
+     "lat": [
+      32.6,
+      32.6001
+     ],
+     "lon": [
+      35.3,
+      35.3003
+     ],
+     "alt": [
+      56,
+      63
+     ]
+    }
+   ],
+   "places": [
+    {
+     "lat": 48,
+     "lon": 2,
+     "alt": 30
+    }
+   ],
+   "own": 8,
+   "expect": {
+    "size": 31.02,
+    "pole": 3.102,
+    "reach": 0.776
+   }
+  },
+  {
+   "name": "no height",
+   "tracks": [
+    {
+     "lat": [
+      32.6,
+      32.6001
+     ],
+     "lon": [
+      35.3,
+      35.3003
+     ],
+     "alt": null
+    }
+   ],
+   "places": [],
+   "own": 3,
+   "expect": {
+    "size": 30.22,
+    "pole": 3.022,
+    "reach": 0.756
+   }
+  },
+  {
+   "name": "the size is stated",
+   "tracks": [
+    {
+     "lat": [
+      32.6,
+      32.6001
+     ],
+     "lon": [
+      35.3,
+      35.3003
+     ],
+     "alt": [
+      56,
+      63
+     ]
+    }
+   ],
+   "places": [],
+   "own": 8,
+   "stated": 0.3,
+   "expect": {
+    "size": 31.02,
+    "pole": 3.102,
+    "reach": 0.3
+   }
+  },
+  {
+   "name": "places only",
+   "tracks": [],
+   "places": [
+    {
+     "lat": 32.6,
+     "lon": 35.3,
+     "alt": 55
+    },
+    {
+     "lat": 32.6002,
+     "lon": 35.3,
+     "alt": 60
+    }
+   ],
+   "own": 8,
+   "expect": {
+    "size": 22.79,
+    "pole": 2.279,
+    "reach": 0.57
+   }
+  },
+  {
+   "name": "nothing to measure by",
+   "tracks": [],
+   "places": [
+    {
+     "lat": 32.6,
+     "lon": 35.3
+    }
+   ],
+   "own": 8,
+   "expect": {
+    "size": 0.0,
+    "pole": 30.0,
+    "reach": 8
+   }
+  }
+ ],
+ "still": [
+  {
+   "name": "a building on constant signals",
+   "lat": [
+    32.7993,
+    32.7993,
+    32.7993
+   ],
+   "lon": [
+    35.6011,
+    35.6011,
+    35.6011
+   ],
+   "alt": [
+    -215.9,
+    -215.9,
+    -215.9
+   ],
+   "expect": true
+  },
+  {
+   "name": "a vehicle that wanders five metres",
+   "lat": [
+    32.7993,
+    32.79935
+   ],
+   "lon": [
+    35.6011,
+    35.6011
+   ],
+   "alt": null,
+   "expect": false
+  },
+  {
+   "name": "a lift that only climbs",
+   "lat": [
+    32.7993,
+    32.7993
+   ],
+   "lon": [
+    35.6011,
+    35.6011
+   ],
+   "alt": [
+    0,
+    30
+   ],
+   "expect": false
+  }
+ ]
+}

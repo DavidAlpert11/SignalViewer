@@ -63,12 +63,22 @@ def session_load(req: SessionLoad):
     fail(400, "This file is not a Signal Viewer session.")
 
 
+def _files_of(doc: dict) -> List[tuple]:
+    """Everything a session keeps by its path: [(the dict, the key of its path)] - its recordings, the 3D files of its places
+    and of the vehicles on its maps."""
+    got = doc.get("ws")
+    ws: dict = got if isinstance(got, dict) else {}
+    models = [p.get("model") for p in ws.get("places") or [] if isinstance(p, dict)]
+    models += [o.get("model") for tab in ws.get("tabs") or [] for p in tab.get("plots") or [] for o in p.get("objects") or []]
+    return [(r, "path") for r in doc.get("runs") or [] if isinstance(r, dict)] + [(m, "file") for m in models if isinstance(m, dict)]
+
+
 def with_relative_paths(doc: dict, session_path: str) -> dict:
     """B2 (lecturer's review): each file is also stored relative to the session's folder (`relPath`, optional), so a
     folder copied whole - to a USB stick, a share, 30 lab PCs - opens with its files. Another drive: none."""
     base = os.path.dirname(os.path.abspath(session_path))
-    for r in doc.get("runs") or []:
-        p = r.get("path") if isinstance(r, dict) else None
+    for r, key in _files_of(doc):
+        p = r.get(key)
         if not isinstance(p, str) or not p:
             continue
         try:
@@ -83,8 +93,8 @@ def find_beside(doc: dict, session_path: str) -> dict:
     since B2), then by its name in the session's folder - before the app says it is missing and offers Locate…
     Older sessions (no relPath) are found by name. The run's path is changed only when the file is found."""
     base = os.path.dirname(os.path.abspath(session_path))
-    for r in doc.get("runs") or []:
-        p = r.get("path") if isinstance(r, dict) else None
+    for r, key in _files_of(doc):
+        p = r.get(key)
         if not isinstance(p, str) or not p or os.path.isfile(p):
             continue
         tries = []
@@ -94,7 +104,7 @@ def find_beside(doc: dict, session_path: str) -> dict:
         tries.append(os.path.join(base, p.replace("\\", "/").split("/")[-1]))
         for c in tries:
             if os.path.isfile(c):
-                r["path"] = os.path.abspath(c)
+                r[key] = os.path.abspath(c)
                 break
     return doc
 

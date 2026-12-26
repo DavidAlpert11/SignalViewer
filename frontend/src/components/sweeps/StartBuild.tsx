@@ -1,5 +1,6 @@
 /* H1 *Build it with me*: no line at hand - the program, then the names of what it gets; the command is written by the
    server as they are filled (svcore/command_reader.py build), with run 1 as it will be started beside it. */
+import { marked } from "../../i18n/drawn";
 import { useRef, useState } from "react";
 import { pickPath } from "../../store";
 import { useT } from "../../i18n";
@@ -37,7 +38,7 @@ export default function StartBuild({ onDone, onBack }: { onDone: () => void; onB
   if (made && made !== now) setNow(made);            // the last line written stays until the next one is here
   const open = [...(program.trim() ? [] : [t("ssOpenProgram")]), ...(named.length ? [] : [t("ssOpenNames")]),
     ...named.map((x) => [x, openOf(x.name, x.answer, false)] as const).filter(([, o]) => o)
-      .map(([x, o]) => t(OPEN_WORDS[o || "kind"], { name: `\u2068${x.name.trim()}\u2069` }))];
+      .map(([x, o]) => t(OPEN_WORDS[o || "kind"], { name: marked`\u2068${x.name.trim()}\u2069` }))];
   const set = (id: number, p: Partial<{ name: string; answer: Answer }>) => setRows((xs) => {
     const out = xs.map((x) => (x.id === id ? { ...x, ...p } : x));
     return out[out.length - 1].name.trim() ? [...out, { id: next.current++, name: "" }] : out;     // always an empty line to go on in

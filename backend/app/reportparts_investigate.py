@@ -154,6 +154,7 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
     where = S_["pa_rng"][rng["kind"]].format(e=tsec(rng.get("event")))
     p.say(S_["pa_intro"].format(a=na, b=nb, how=how, shift=shift, rng=where, t0=tsec(rng["t0"]), t1=tsec(rng["t1"])))
     few = res.get("fewShared")
+    p.say("**%s**" % answer_sentence(res, p.lang, tags))
     if few:                                       # finding 22: probably not runs of one system - said first
         p.say("**%s**" % S_["pa_few1" if few["common"] == 1 else "pa_few"].format(n=few["common"], a=few["a"], b=few["b"],
                                                                                   ta=w0.L("A"), tb=w0.L("B")))
@@ -208,7 +209,7 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
         arrow = "%s %s → %s" if p.lang == "en" else "\u2066%s %s → %s\u2069"    # in RTL: "0.05 → 0.055" read the other way
         inputs = S_["pa_hl_inputs"].format(list=", ".join(arrow % (_bare(c["name"]), fmt(c["a"]), fmt(c["b"])) for c in given)
                                            + (" …" if len(res["inputs"]) > 3 else "")) if given else ""
-        p.hl("warn", 2.0, S_["pa_hl"].format(a=na, b=nb, name=x["name"], t=_when(x, S_, span), n=len(ranked), inputs=inputs),
+        p.hl("warn", 2.0, S_["pa_hl"].format(a=na, b=nb, said=answer_sentence(res, p.lang, tags), inputs=inputs),
              key="parted", t=(float(x["t"]), float(x["t"])), run=b)
     else:
         p.say("*%s*" % none_said(res, S_) + ("  \n%s" % short_head(res, S_) if short_head(res, S_) else ""))
@@ -217,6 +218,9 @@ def parted(p: Part, rids: List[str], arg: str, o: Dict):
             S_["pa_already_one"].format(name=short_name(x["name"], TEXT_NAME), t=_when(x, S_)) for x in res["already"])))
     same = [x["name"] for x in res["same"]]
     p.say(S_["pa_same"].format(n=len(same), list=_list(same, 12) if same else "—"))
+    noise = [x["name"] for x in res["same"] if x.get("onlyNoise")]   # no course in either run to compare
+    if noise:
+        p.say(S_["pa_only_noise"].format(n=len(noise), list=_list(noise, 12)))
     apart = [x["name"] for x in res["same"] if x.get("unrelated")]   # 'the same' of level and spread only
     if apart:
         p.say(S_["pa_unrelated"].format(n=len(apart), list=_list(apart, 12)))
@@ -240,7 +244,7 @@ def story(p: Part, res: Dict, how: str, tags: Tags = None, S2: Optional[Dict[str
         return []
     ref = res.get("reference", "A")
     span = (float(res["range"]["t0"]), float(res["range"]["t1"]))
-    line = look_first(res.get("lookFirst"), ref, lang, label=False, rng=span, story=st, tags=tags)
+    line = look_first(res.get("lookFirst"), ref, lang, label=False, rng=span, tags=tags)
     said_ref = _Words(lang, tags).L(ref)
     if line:
         p.say("**%s:** %s" % (S_["st"]["look_label"], line))
@@ -753,6 +757,9 @@ class _Words:
         return len(e.get("vgroups") or []) + sum(1 for n in names if n not in inside)
 
     def at(self, e: Dict, rng: Range = None) -> str:
+        if e.get("between"):
+            a, b = e["between"]
+            return between((a + b) / 2, (b - a) / 2, {"st": self.W}, rng, self.i)
         u = float(e.get("tUncertainty") or 0.0)
         return between(float(e["t"]), u, {"st": self.W}, rng, self.i) if u > 0 else self.W["at"].format(t=self.i(sec(e["t"])))
 
@@ -955,31 +962,79 @@ def story_at(e: Dict, lang: str = "en", rng: Range = None) -> str:
     return _Words(lang).at(e, rng)
 
 
-def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = True, rng: Range = None,
-               story: Optional[Sequence[Dict]] = None, tags: Tags = None) -> str:
-    """*Where to look first*: the first parting (or switch) and the first thing the other run did that the reference
-    never did - "" when nothing parted. `label`: the sentence starts with its label ("Where to look first: ...");
-    False - the report writes the label itself, in bold."""
-    if lf and lf.get("shift"):                   # IV10: one shift in time explains every parting - that first
-        line = shift_sentence(lf["shift"], lang, tags, rng)
-        return "%s: %s" % (_Words(lang).W["look_label"], line) if label else line
-    if not lf or not lf.get("parted"):
+def answer_sentence(res: Dict, lang: str = "en", tags: Tags = None) -> str:
+    """The one answer to "which parted first" (svcore/parted_answer.py) in words - the screen, the report and the command
+    line all print this. In time only: "came first", "followed"."""
+    a = res["answer"]
+    w = _Words(lang, tags)
+    W, i = w.W["ans"], w.i
+    rng = (float(res["range"]["t0"]), float(res["range"]["t1"]))
+    if a["kind"] == "shift":
+        return shift_sentence(res["lookFirst"]["shift"], lang, tags, rng)
+    left = a["left"]
+    aside = [W["left_" + k + ("1" if n == 1 else "")].format(n=i(str(n))) for k, n in left.items()]
+    if a["kind"] != "first":
+        said = W["already" + ("1" if a["already"] == 1 else "")].format(n=i(str(a["already"]))) if a["kind"] == "already" else W["none"]
+        if a.get("walks"):
+            said = W["walks"].format(names=w.names(a["walks"], 3))
+        return " ".join([said, *aside])
+    names = a["signals"]
+    if a["fromStart"]:
+        at = W["start"]
+    elif a["exact"]:
+        at = W["at"].format(t=i(sec(a["t0"])))
+    else:
+        x, y = moments([a["t0"], a["t1"]])
+        at = w.W["between"].format(a=i(x), b=i(y))
+    times = _times_said(a["times"])
+    if a["copy"]:
+        out = [W["copy"].format(names=w.names(names, 3), at=at)]
+    elif len(names) == 1:
+        out = [W["one_digits" if times and a["in"] == "digits" else "one"].format(name=w.names(names), at=at)]
+        if times:
+            out[0] += W["by_" + a["in"]].format(x=i(times))
+        out[0] += "."
+    else:
+        out = [W["tie"].format(names=w.names(names, 4), at=at)]
+        if times:
+            out.append(W["farthest"].format(name=w.names([a["signal"]]), by=W["size_" + a["in"]].format(x=i(times))))
+        if a.get("stayed"):
+            out.append(W["stayed"].format(names=w.names(a["stayed"], 3)))
+    if a["then"]:
+        items = [W["later_about" if g["about"] else "later"].format(names=w.names(g["signals"]), dt=i(_g(g["after"], ".2g" if g["about"] else ".3g")))
+                 for g in a["then"]]
+        out.append(W["then"].format(list=", ".join(items) + (w.W["more"].format(n=i(str(a["more"]))) if a["more"] else "")))
+    return " ".join(out)
+
+
+def _times_said(v: Optional[float]) -> str:
+    """How many times its noise: two digits (a noise is not known better), whole from ten up."""
+    if not v:
+        return ""
+    if v >= 1e6:
+        return "%.0e" % v
+    return "%.0f" % float("%.2g" % v) if v >= 10 else "%.2g" % v
+
+
+def noise_said(v: Dict, lang: str = "en") -> str:
+    """One signal's verdict (svcore/against_noise.py) in a table's cell."""
+    from app.reportparts_base import S
+    W = S.get(lang, S["en"])["st"]["cell"]
+    if v["verdict"] in ("different", "usual") and v.get("times") and v.get("of") == "noise":
+        x = W["times"].format(x=_iso(lang)(_times_said(v["times"])))
+        return W["usual"].format(x=x) if v["verdict"] == "usual" else x
+    key = "%s_%s" % (v["verdict"], v["why"])
+    return W.get(key) or W[v["verdict"]]
+
+
+def look_first(lf: Optional[Dict], ref: str, lang: str = "en", label: bool = True, rng: Range = None, tags: Tags = None) -> str:
+    """*Where to look*, beside the answer (`answer_sentence`): the first thing the other run did that the reference never
+    did - "" when there is none, or when one shift in time explains every parting. `label`: the sentence starts with
+    its label; False - the report writes the label itself, in bold."""
+    e2 = None if not lf or lf.get("shift") else lf.get("event")
+    if not e2:
         return ""
     w = _Words(lang, tags)
-    p, e2 = lf["parted"], lf.get("event")
-    # a number with few levels parted (it stepped); a named state switched - told by the account's own line
-    full = next((e for e in story or [] if e.get("kind") == p["kind"] and e.get("t") == p["t"] and e.get("signals") == p["signals"]), p)
-    one = "1" if len(p["signals"]) == 1 else ""                  # a language whose verbs have a number
-    if p["kind"] == "copy":                                      # copies of each other until then: one recording
-        line = w.W["look_copy1" if one else "look_copy"].format(names=w.names(p["signals"], 3), at=w.at(p, rng))
-        return "%s: %s" % (w.W["look_label"], line) if label else line
-    if p["kind"] == "drift":                                     # only sums of noise drifted apart
-        line = w.W["look_drift"].format(names=w.names(p["signals"], 3), at=w.at(p, rng))
-        return "%s: %s" % (w.W["look_label"], line) if label else line
-    line = w.W["look" + one].format(names=w.names(p["signals"], 3),
-                                    verb=w.W[("look_switched" if p["kind"] == "state" and not stepped(full) else "look_parted") + one],
-                                    at=w.at(p, rng))
-    if e2:
-        what = w.W["look_of"].format(kind=w.kind(e2["kind"]), names=w.names(e2["signals"], 3)) if e2.get("signals") else w.kind(e2["kind"])
-        line += w.W["look_event"].format(run=w.L(e2.get("run", "")), ref=w.L(ref), what=what, at=w.at(e2, rng))
+    what = w.W["look_of"].format(kind=w.kind(e2["kind"]), names=w.names(e2["signals"], 3)) if e2.get("signals") else w.kind(e2["kind"])
+    line = w.W["look_event"].format(run=w.L(e2.get("run", "")), ref=w.L(ref), what=what, at=w.at(e2, rng))
     return "%s: %s" % (w.W["look_label"], line) if label else line

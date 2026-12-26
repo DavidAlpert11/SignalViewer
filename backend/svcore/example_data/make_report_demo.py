@@ -215,7 +215,7 @@ def template(lang: str) -> dict:
         {"name": W["tabs"][0], "rows": 3, "cols": 1, "linkX": True, "lanes": lane, "plots": [
             _plot(W["roll"], two("ctrl.roll", "ctrl.roll_cmd")), _plot(W["alt"], two("ctrl.alt")), _plot(W["speed"], two("ctrl.speed"))]},
         {"name": W["tabs"][1], "rows": 1, "cols": 1, "linkX": True, "plots": [
-            {"title": W["map"], "mode": "geo", "signals": [], "objects": [
+            {"title": W["map"], "mode": "3d", "signals": [], "objects": [
                 _object("sim", "ref", W["obj"]["truth"], COLORS["ref"]), _object("nav", "gust", W["obj"]["nav"], COLORS["gust"]),
                 _object("gps", "gust", W["obj"]["gps"], COLORS["gps"], "points")]}]},
         {"name": W["tabs"][2], "rows": 2, "cols": 2, "linkX": True, "lanes": [{"name": "gps.status", "slot": "gust"}], "plots": [

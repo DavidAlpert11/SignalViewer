@@ -25,7 +25,9 @@ export function trustNotes(q: DerivedQuality | undefined, t: T): { short: string
   if (at?.quat) warn.push([t("ancQNormShort"), t("ancQNorm", { max: at.quat.max.toPrecision(2), at: fmt(at.quat.at) })]);
   if (at?.dcm) warn.push([t("ancQDcmShort"), t("ancQDcm", { max: at.dcm.max.toPrecision(2), at: fmt(at.dcm.at) })]);
   if (at?.gimbal?.length) warn.push([t("ancQGimbalShort"), t("ancQGimbal", { at: span(at.gimbal) })]);
+  if (q.angle === "wrapped") warn.push([t("qAngleWrappedShort"), t("qAngleWrapped")]);
   const info: [string, string][] = [];
+  if (q.angle === "unwrapped") info.push([t("qAngleShort"), t("qAngle")]);
   const f = q.filter;
   if (f?.gaps) info.push([t("qFilterShort"), t("qFilterGaps", { n: f.gaps + 1 })]);
   if (f?.resampled) info.push([t("qFilterShort"), t("qFilterGrid", { fs: f.fs ? fmt(f.fs) : "?" })]);
@@ -41,7 +43,7 @@ export default function TrustBadge({ q, compact, className = "" }: { q?: Derived
   const t = useT();
   const n = trustNotes(q, t);
   if (!n) return null;
-  const title = `${t("trustHead")}\n${n.lines.map((l) => `• ${l}`).join("\n")}`;
+  const title = `${t("objGuessHead")}\n${n.lines.map((l) => `• ${l}`).join("\n")}`;
   return (
     <span className={`trust ${n.level}${compact ? " compact" : ""} ${className}`.trim()} role="note" tabIndex={compact ? undefined : 0}
       title={title} aria-label={compact ? `${n.short}: ${n.lines.join("; ")}` : undefined}>
@@ -62,9 +64,10 @@ export function AngleGuessBadge({ o }: { o: { angleUnit?: string; yaw?: string |
       .then((r) => { if (!gone) setG(Object.values(r.units)[0] ?? null); }).catch(() => { if (!gone) setG(null); });
     return () => { gone = true; };
   }, [auto, o.yaw, o.pitch, o.roll]);
-  if (!auto || !g) return null;
+  // said by the name, or beyond 2π: read, not guessed
+  if (!auto || !g || g.why !== "within") return null;
   const line = t("trustAngles", { unit: t(g.unit === "deg" ? "objUnitDeg" : "objUnitRad"), why: t(("objUnitWhy_" + g.why) as TKey) });
-  return <span className="trust info compact" role="note" title={`${t("trustHead")}\n• ${line}`} aria-label={line}>≈</span>;
+  return <span className="trust info compact" role="note" title={`${t("objGuessHead")}\n• ${line}`} aria-label={line}>{t("trustAnglesShort")}</span>;
 }
 
 /** N5: an attitude that is not the object's own - from its motion, or borrowed from another object. */
@@ -73,5 +76,5 @@ export function AttitudeSourceBadge({ o, all }: { o: MapObject; all: MapObject[]
   const a = attitudeOf(o, all);
   if (a.kind !== "motion" && a.kind !== "borrowed") return null;
   const line = a.kind === "motion" ? t("objAttFromMotion") : t("objAttBorrowed", { name: a.from.name });
-  return <span className="trust info compact obj-att-badge" role="note" title={`${t("trustHead")}\n• ${line}`} aria-label={line}>≈</span>;
+  return <span className="trust info compact obj-att-badge" role="note" title={`${t("objGuessHead")}\n• ${line}`} aria-label={line}>{t(a.kind === "motion" ? "objAttMotionShort" : "objAttBorrowedShort")}</span>;
 }

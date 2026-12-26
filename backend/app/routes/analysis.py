@@ -97,6 +97,7 @@ def set_transforms(req: TransformRequest):
 
 class DerivedBatch(BaseModel):
     items: List[DerivedRequest]
+    order: Optional[List[str]] = None         # NC2-B: the whole list as it was (a delete taken back): each in its place
 
 
 
@@ -105,22 +106,40 @@ async def restore_derived(req: DerivedBatch):
     """Recreate derived signals from saved formulas (autosave / sessions). Idempotent: a formula
     whose name already exists REPLACES it (no "name (2)" duplicates, and "derived/<name>"
     references in the layout stay valid) - e.g. when the same work is re-opened with new files."""
-    ok, failed = [], []
-    for it in req.items:
+    ok: List[str] = []
+    failed: List[dict] = []
+    # NC2-B: an input may stand after what is made from it (its recipe was edited since): those that found none try again
+    waiting, left = list(req.items), len(req.items) + 1
+    while waiting and len(waiting) < left:
+        left, failed = len(waiting), []
+        waiting = await _restore_some(waiting, ok, failed)
+    if req.order:
+        store.order_derived(req.order)
+    return {"restored": ok, "failed": failed, "runs": store.list()}
+
+
+async def _restore_some(items, ok: List[str], failed: List[dict]) -> list:
+    """One pass: made -> `ok`; not made -> `failed`, and given back to be tried once more."""
+    again = []
+    for it in items:
         try:      # IV1: a recipe that would read itself is refused BEFORE the one there is goes
             if it.name:
                 store.check_recipe(it.name, it.sources)
         except OpError as e:
             failed.append({"name": it.name, "message": str(e)})
+            again.append(it)
             continue
+        order = list(store.derived)
         if it.name and it.name in store.derived:
             store.remove_derived(it.name)
         try:
             d = await asyncio.to_thread(store.add_derived, it.op, it.sources, it.params or {}, it.name, True)
             ok.append(d.name)
+            store.order_derived(order)            # an edited signal keeps its place in the list
         except Exception as e:
             failed.append({"name": it.name, "message": str(e)})
-    return {"restored": ok, "failed": failed, "runs": store.list()}
+            again.append(it)
+    return again
 
 
 
@@ -453,13 +472,8 @@ class ObjectTrackRequest(BaseModel):
     # minSpeed (m/s) the last valid heading / pitch is held, so a hovering object does not spin on noise
     attitude: Optional[str] = None
     minSpeed: float = 1.0
+    angleUnit: Optional[str] = None      # "deg" / "rad" as the person set it; else found (angle_units)
 
-
-
-def _unit_guess(v: np.ndarray) -> str:
-    """Angles in degrees or radians, from their range."""
-    f = v[np.isfinite(v)]
-    return "rad" if len(f) and np.nanmax(np.abs(f)) <= 2 * np.pi + 0.05 else "deg"
 
 
 from svcore.objcompare import angle_units  # noqa: E402  L12: one place for the Automatic angle-unit rule
@@ -563,19 +577,18 @@ def track_of(store, req: ObjectTrackRequest):
     t, lat = t[keep], lat[keep]
     if len(t) < 2:
         fail(400, "The latitude signal has no samples.")
-    def onto(tt, vv, angle=False):
+    def onto(tt, vv, per=0.0):
         tt = np.asarray(tt, dtype=np.float64)
         vv = np.asarray(vv, dtype=np.float64)
         ok = np.isfinite(tt) & np.isfinite(vv)
         tt, vv = tt[ok], vv[ok]
         if len(tt) < 2:
             return np.full(len(t), np.nan)
-        if angle:                                   # the short way round: unwrap, interpolate, wrap
-            per = 2 * np.pi if _unit_guess(vv) == "rad" else 360.0
+        if per:                                     # an angle, the short way round: unwrap, interpolate, wrap
             vv = np.unwrap(vv, period=per)
         out = np.interp(t, tt, vv)
         out[(t < tt[0]) | (t > tt[-1])] = np.nan
-        if angle:
+        if per:
             out = np.mod(out + per / 2, per) - per / 2
         return out
 
@@ -624,7 +637,8 @@ def track_of(store, req: ObjectTrackRequest):
     guess = angle_units({r: v for r, v in raw.items() if r != "alt"})
     out["unitWhy"] = {}
     for role, (sid, ts, vs) in raw.items():
-        v = onto(ts, vs, angle=role != "alt")
+        # (a turn in the unit it is read in: a pitch of -6 degrees all the way is not -6 radians)
+        v = onto(ts, vs, 0.0 if role == "alt" else 2 * np.pi if (req.angleUnit if req.angleUnit in ("deg", "rad") else guess[role][0]) == "rad" else 360.0)
         if role != "alt":
             out["units"][role], out["unitWhy"][role] = guess[role]
         else:
@@ -677,7 +691,9 @@ def track_of(store, req: ObjectTrackRequest):
     # the ground under the object (bundled elevation): height above ground, and altitudes given
     # relative to the take-off point
     from app import basemap
-    out["ground"] = b64(basemap.ground_at(lat, lon_a), np.float32)
+    ground, steps = basemap.ground_and_step(lat, lon_a)
+    out["ground"] = b64(ground, np.float32)
+    out["groundStep"] = float(np.nanmax(steps)) if np.isfinite(steps).any() else None      # how far apart (m) the heights behind it are
     return out
 
 
@@ -1274,6 +1290,12 @@ async def chain_check(req: ChainRequest):
     if req.model and not os.path.isfile(req.model):
         fail(404, f"No parameters file {req.model!r} - choose the model's .json, .csv or .m file again.")
     try:
-        return await heavy(run_chain, store, req.runId, req.opts, req.lang, req.model, False, req.profile)
+        def work():
+            from app.departures import front
+            r = run_chain(store, req.runId, req.opts, req.lang, req.model, False, req.profile)
+            if r.get("answer"):                          # the line over the map and the report's first screen: one answer (app/departures.py)
+                r["answer"]["front"] = front(store, req.runId, req.lang, r)
+            return r
+        return await heavy(work)
     except (KeyError, LoadError) as e:
         fail(404, f"A signal of the file could not be read ({e}) - was the file closed?")

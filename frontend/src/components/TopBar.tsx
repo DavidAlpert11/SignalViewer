@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { refreshAll, toggleLive } from "../live";
 import LiveLinks, { LinkPills } from "./LiveLinks";
 import { api } from "../api";
-import { actions, setInspectorByUser, useApp } from "../store";
+import { actions, fileLabel, setInspectorByUser, useApp } from "../store";
+import { tabOwner } from "../tabRun";
 import { PLOT_ID_MIME } from "../store/actions/layout";
 import { shownTabName } from "../store/selectors";
 import { AREAS, areaDef } from "../areas";
@@ -41,6 +42,16 @@ function menuAt(e: React.MouseEvent, w = 240) {
 /** The app's top row (CC1, owner 2026-11-26: calm and clear): the name, the areas, search, the area's File ▾ (its
  *  files, session, export, links), Refresh and Clear ▾, its views, live, undo / redo, then ⚙ (language, theme, Settings) and Help.
  *  The Inspector's switch is about the plots: in the stage bar. */
+/** A tab of the run's check: what its mark says, and that a stage of many plots goes on in a second tab ("Mixer (2)"). */
+function checkHint(tab: { name: string; check?: string }, t: ReturnType<typeof useT>): string | undefined {
+  if (!tab.check) return undefined;
+  const st = ({ "✔": "ok", "◐": "limit", "✖": "error", "?": "doubt" } as const)[tab.name[0] as "✔"], page = /\((\d+)\)$/.exec(tab.name)?.[1];
+  return [st && t(`chkMark_${st}`), page && t("chkPage", { n: page })].filter(Boolean).join("\n") || undefined;
+}
+
+/** A file's name on a tab: without its ending, its middle left out when long. */
+const shortFile = (s: string) => { const b = s.replace(/\.[A-Za-z0-9]{1,8}$/, ""); return b.length > 18 ? `${b.slice(0, 10)}…${b.slice(-6)}` : b; };
+
 export default function TopBar() {
   const t = useT();
   const area = useApp((s) => s.area);
@@ -148,8 +159,11 @@ function WorkName() {
   const t = useT();
   const path = useApp((s) => s.sessionPath);
   const unsaved = useApp((s) => s.wsRev !== s.savedRev);
+  // H: with nothing open and nothing done there is no work to name
+  const none = useApp((s) => !s.sessionPath && !s.runs.length && s.wsRev === s.savedRev);
   const name = path ? (path.split(/[\\/]/).pop() ?? path).replace(/\.svsession$/i, "") : t("wsUntitled");
   const tip = `${path ?? t("wsUntitled")}${unsaved ? ` · ${t("wsUnsaved")}` : ""}\n${t("wsSaveHint")} (Ctrl+S)`;
+  if (none) return null;
   return (
     <button className={`work-name${unsaved ? " unsaved" : ""}`} onClick={() => { void saveSession(); }} title={tip}
       aria-label={`${name}${unsaved ? `, ${t("wsUnsaved")}` : ""} - ${t("wsSaveHint")}`}>
@@ -187,8 +201,8 @@ export function RecordingsBar() {
   return null;
 }
 
-/** The Recordings area's tools in the top row (CC1): File ▾ (open, recent, session, export, live links),
- *  Refresh, Clear ▾ (TB1), Live, undo / redo. Live follows the open files (and MAVLink): it is the Recordings area's, not the app's. */
+/** The Recordings area's tools in the top row (CC1): File ▾ (open, recent, refresh, follow, clear, session, export, live
+ *  links), Refresh and Live while a file on the disk calls for them, undo / redo. Live follows the open files (and MAVLink): it is the Recordings area's, not the app's. */
 function RecordingsTools() {
   const t = useT();
   const streaming = useApp((s) => s.streaming);
@@ -201,6 +215,8 @@ function RecordingsTools() {
   const past = useApp((s) => s.past.length);
   const future = useApp((s) => s.future.length);
   const hasRuns = useApp((s) => s.runs.some((r) => r.format !== "derived"));
+  const newerKey = useApp((s) => s.runs.filter((r) => r.id in s.newerOnDisk).map((r) => r.name).join("\n"));
+  const newer = newerKey ? newerKey.split("\n") : [];
   const at = menuAt;
   // review C3 + CC1: one labelled File ▾ - what is done with files and the session (the Files panel's + stays that
   // list's own add; Ctrl+O, Ctrl+S and the palette reach the same)
@@ -219,6 +235,10 @@ function RecordingsTools() {
       // RW-1.7: the same work on other files - an action on the whole work, so here (was an unnamed icon in the Data
       // panel's head, beside two link icons)
       { cmd: "retarget-current", label: t("replaceInputFiles"), disabled: !hasRuns, why: t("capNeedsFile"), run: () => { void startRetarget(); } },
+      // H (2026-12-25): what is done with the open files now and then - here, not three buttons in the row
+      { cmd: "refreshall", label: t("refreshAll"), keys: "F5", disabled: !hasRuns, why: t("capNeedsFile"), run: () => { void refreshAll(); } },
+      { cmd: "live", label: t(streaming ? "liveMenuStop" : "liveMenuStart"), disabled: !hasRuns, why: t("capNeedsFile"), run: () => { void toggleLive(); } },
+      { cmd: "clear", label: t("clearMenu"), disabled: !hasRuns, why: t("capNeedsFile"), run: () => {}, ...(hasRuns ? { items: clearMenuItems() } : {}) },
       SEP,
       { cmd: "savesession", label: t("saveSession"), keys: "Ctrl+S", run: saveSession },
       // US-1: "save my layout for another file" was looked for here - a session is these files and this work, a
@@ -237,18 +257,13 @@ function RecordingsTools() {
       <button className="btn file-menu-btn" aria-haspopup="menu" aria-label={t("topFile")} title={t("topFileHint")} onClick={fileMenu}>
         <Icon.Folder /><span className="hide-compact">{t("topFile")}</span> <Icon.Chevron width={12} height={12} />
       </button>
-      {/* TB1 (owner, 2026-12-02: "the useful buttons - clear everything, refresh - in the top bar"): Refresh and Clear ▾
-          are buttons of their own here, not an icon in the Files panel's head and a submenu in File ▾ (F5 and Ctrl+K
-          stay the second ways in) */}
-      {hasRuns && <button className="btn refresh-btn" onClick={() => { void refreshAll(); }} title={`${t("refreshAll")} (F5)`} aria-label={t("refreshAll")}>
+      {/* H (2026-12-25): both stand here only while a file on the disk is newer than what is shown (or is being written);
+          always in File ▾, F5 and Ctrl+K */}
+      {newer.length > 0 && <button className="btn refresh-btn" onClick={() => { void refreshAll(); }}
+        title={`${t(newer.length === 1 ? "topRefreshOne" : "topRefreshMany", { name: newer[0], n: newer.length })} (F5)`} aria-label={t("refreshAll")}>
         <Icon.Reload /><span className="hide-compact">{t("topRefresh")}</span>
       </button>}
-      {hasRuns && <button className="btn clear-menu-btn" aria-haspopup="menu" aria-label={t("clearMenu")} title={t("topClearHint")}
-        onClick={(e) => openMenu(at(e, 300), clearMenuItems())}>
-        <Icon.Trash /><span className="hide-compact">{t("clearMenu")}</span> <Icon.Chevron width={12} height={12} />
-      </button>}
-      {/* Live re-reads the open files as they grow: with none open there is nothing to follow (the links: File ▾) */}
-      {(hasRuns || streaming || mavOn || !!link?.running) && <span className="live-group">
+      {(newer.length > 0 || liveStarting || streaming || mavOn || !!link?.running) && <span className="live-group">
         <button className={`btn live-btn${streaming ? " on" : ""}`} aria-pressed={streaming} disabled={liveStarting} onClick={toggleLive}
           title={streaming ? t("liveStopHint") : t("liveStartHint")} aria-label={liveStarting ? t("liveStarting") : t("stream")}>
           <Icon.Live /> <span className="live-label">{liveStarting ? t("liveStarting") : t("stream")}</span>
@@ -256,9 +271,11 @@ function RecordingsTools() {
         <LinkPills onOpen={() => setLiveMenu(true)} />
       </span>}
       {liveMenu && <LiveLinks onClose={() => setLiveMenu(false)} />}
+      {(hasRuns || past > 0 || future > 0) && <>
       <span className="sep" />
       <button className="iconbtn" disabled={!past} onClick={useApp.getState().undo} title={`${t("undo")} (Ctrl+Z)`} aria-label={t("undo")}><Icon.Undo /></button>
       <button className="iconbtn" disabled={!future} onClick={useApp.getState().redo} title={`${t("redo")} (Ctrl+Y)`} aria-label={t("redo")}><Icon.Redo /></button>
+      </>}
     </span>
   );
 }
@@ -314,7 +331,7 @@ export function PlotTabs() {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const rtl = document.documentElement.dir === "rtl";
     openMenu({ clientX: rtl ? Math.max(8, r.right - 240) : r.left, clientY: r.bottom + 4, preventDefault() {}, stopPropagation() {} } as React.MouseEvent,
-      ws.tabs.map((tab, i) => ({ label: `${tab.id === ws.activeTab ? "✓ " : "\u2003"}${shownTabName(tab, i, lang)}`,
+      ws.tabs.map((tab, i) => ({ label: `${tab.id === ws.activeTab ? "✓ " : "\u2003"}${shownTabName(tab, i, lang)}${tabOwner(tab, runs) ? ` · ${shortFile(fileLabel(runs, tabOwner(tab, runs)!.id))}` : ""}`,
         run: () => actions.switchTab(tab.id) })));
   };
   // U1: the tabs a template left out, a click away - one button per template, its files still open
@@ -343,7 +360,7 @@ export function PlotTabs() {
     <nav className="tabs-wrap">
       <div className="tabs" role="tablist" ref={strip} onWheel={onStripWheel}>
         {ws.tabs.map((tab, i) => {
-          const name = shownTabName(tab, i, lang);
+          const name = shownTabName(tab, i, lang), owner = tabOwner(tab, runs);      // (a check's tab says whose it is when more than one recording is open)
           return (
             <div key={tab.id} role="tab" aria-selected={tab.id === ws.activeTab} tabIndex={0} draggable
               onDragStart={(e) => { e.dataTransfer.setData("application/x-sv-tab", tab.id); e.dataTransfer.effectAllowed = "copyMove"; dragOutStart(e, tab, undefined, name); }}
@@ -385,7 +402,7 @@ export function PlotTabs() {
                 <input autoFocus defaultValue={tab.name} placeholder={name} onClick={(e) => e.stopPropagation()}
                   onBlur={(e) => { actions.renameTab(tab.id, e.target.value.trim()); setEditing(null); }}
                   onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); if (e.key === "Escape") setEditing(null); }} />
-              ) : <span>{name}</span>}
+              ) : <span title={[checkHint(tab, t), owner && fileLabel(runs, owner.id)].filter(Boolean).join("\n") || undefined}>{name}{owner && <span className="tab-file"><bdi>{shortFile(fileLabel(runs, owner.id))}</bdi></span>}</span>}
               <span className="x" role="button" aria-label={t("closeTab")} title={t("closeTab")}
                 onClick={(e) => { e.stopPropagation(); actions.closeTab(tab.id); }}><Icon.X width={12} height={12} /></span>
             </div>

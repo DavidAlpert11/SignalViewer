@@ -10,14 +10,14 @@ import ast
 import re
 from typing import Dict, List, Optional, Sequence
 
+from svcore import units as un
+
 _UNIT = re.compile(r"\s*[\[(]([^\[\]()]*[A-Za-z%°µΩ‰/][^\[\]()]*)[\])]\s*$")   # as frontend/src/units.ts unitOf
 
 KEEP_OPS = {"abs", "negate", "smooth", "lowpass", "highpass", "rms", "mean", "min", "max", "sum", "add", "sub",
             "absdiff", "rmsof", "norm"}
 KEEP_FUNCS = {"abs", "lowpass", "highpass", "smooth", "smooth_s", "min", "max", "clip", "round", "floor", "ceil",
               "wrap180", "wrap360"}
-_DEG = {"deg", "°", "degree", "degrees"}
-_RAD = {"rad", "radian", "radians"}
 
 
 def unit_of(name: str) -> Optional[str]:
@@ -31,6 +31,12 @@ def per_second(u: str) -> str:
 
 def times_second(u: str) -> str:
     return u[:-2] if u.endswith("/s") and len(u) > 2 else f"{u}·s"
+
+
+def rate_time(u: Optional[str]) -> Optional[str]:
+    """ "h" for lb/h, "min" for L/min: the time a rate counts in, when it is not the second"""
+    m = re.match(r"^[^/]+/(h|hr|min)$", (u or "").strip())
+    return m and {"hr": "h"}.get(m.group(1), m.group(1)) or None
 
 
 def _same(units: Sequence[Optional[str]]) -> Optional[str]:
@@ -113,18 +119,18 @@ def _expr_unit(n: ast.AST, units: Dict[str, Optional[str]]) -> Optional[str]:
                 if v is None or v == 0:
                     return None
                 k = k / v if inv else k * v
-        if u.lower() in _DEG and math.isclose(k, math.pi / 180, rel_tol=1e-4):
+        if u.endswith("·s") and rate_time(u[:-2]) and math.isclose(k, 1 / {"h": 3600, "min": 60}[str(rate_time(u[:-2]))], rel_tol=1e-9):
+            return u[:-2].rpartition("/")[0]             # integ(Flow [lb/h]) / 3600: lb
+        if un.angle_unit(u) == "deg" and math.isclose(k, math.pi / 180, rel_tol=1e-4):
             return "rad"
-        if u.lower() in _RAD and math.isclose(k, 180 / math.pi, rel_tol=1e-4):
+        if un.angle_unit(u) == "rad" and math.isclose(k, 180 / math.pi, rel_tol=1e-4):
             return "deg"
         return u
     if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.args:
         f = n.func.id
-        if f == "rad":
-            return "rad"
-        if f == "deg":
-            return "deg"
         inner = _expr_unit(n.args[0], units)
+        if f in ("rad", "deg"):                          # a rate turns into a rate: rad/s -> deg/s
+            return f"{f}/s" if un.kind(inner) == "rate" else f
         if f in KEEP_FUNCS:
             return inner if f not in ("min", "max") else _same([_expr_unit(a, units) for a in n.args])
         if f == "deriv" and inner:
@@ -143,15 +149,30 @@ def infer_unit(op: str, params: dict, source_units: Sequence[Optional[str]]) -> 
     if op == "derivative":
         return per_second(units[0]) if units[0] else None
     if op == "integral":
+        if units[0] and params.get("per") and params["per"] == rate_time(units[0]):
+            return units[0].rpartition("/")[0]
         return times_second(units[0]) if units[0] else None
+    if op == "frame":                                   # a position is computed in metres and degrees; a vector only turns
+        if params.get("qty") == "position":
+            return "deg" if params.get("dst") == "lla" and int(params.get("axis", 0) or 0) < 2 else "m"
+        return _same(units[:3])
+    if op == "vecsmooth":
+        k = int(params.get("axis", 0) or 0)
+        return units[k] if k < len(units) else None
     if op == "vector":                                  # ANC: svcore/vectors.py
         fn = str(params.get("fn", ""))
         if fn in ("angle", "attangle") or (fn in ("attconv", "attcompose", "atterror") and params.get("out", "euler") == "euler"):
             return "rad" if params.get("unit") == "rad" else "deg"
         if fn in ("diff", "diffmag", "proj", "perp", "across", "along"):
             return _same(units[:6])
-        if fn == "rotate":
+        if fn in ("rotate", "eulerrates", "bodyrates", "nogravity"):
             return _same(units[:3])
+        if fn == "attrates":
+            return "rad/s" if params.get("unit") == "rad" else "deg/s"
+        if fn == "course":                              # the speed as the velocity; the course and the path's angle are angles
+            return _same(units[:3]) if not int(params.get("axis", 0) or 0) else "rad" if params.get("unit") == "rad" else "deg"
+        if fn in ("dot", "cross", "unit"):
+            return None
         same = _same(units[:3])
         if fn == "deriv":
             return per_second(same) if same else None

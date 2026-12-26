@@ -3,23 +3,17 @@
    i18n, en + he; the CLI's English in signalviewer/investigation.py says the same facts). An order of events, never a
    cause. A kind this screen does not know yet is said by its name with its signals - never dropped.
    Names and numbers are isolated (U+2068 / U+2066 ... U+2069) so a Hebrew sentence keeps them whole. */
+import { marked, plainOf } from "./i18n/drawn";
 import type { PartedEvent } from "./api";
 import { fmtNum, type Lang, type TKey } from "./i18n";
+import { momentText } from "./moment";
 
 export type Tr = (k: TKey, p?: Record<string, string | number>) => string;
 type E = PartedEvent & Record<string, unknown>;
 
-/** U1: a moment, whatever its magnitude - `sig` significant digits (as fmtNum), but never fewer decimals than a
- *  moment of 10^(sig-1) s gets: a clock in epoch seconds keeps its hundredths ("1702912345.25", never "1.7e+9"); the
- *  report's and the CLI's `sec` (app/reportparts_investigate.py), the same rule. */
-export function fmtSec(t: number, lang: Lang, sig = 4): string {
-  // below a thousandth of a second: `sig - 1` decimals, never an exponent ("3.000e-4" - a moment below 1 ms at 4
-  // digits is 0, never "-0": the CLI's and the report's `sec`)
-  if (Number.isFinite(t) && t !== 0 && Math.abs(t) < 1e-3)
-    return (Number(t.toFixed(sig - 1)) || 0).toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: sig - 1 });
-  if (!Number.isFinite(t) || Math.abs(t) < 10 ** (sig - 1)) return fmtNum(t, lang, sig);
-  return t.toLocaleString(lang === "he" ? "he-IL" : "en-US", { maximumFractionDigits: Math.floor(sig / 2), useGrouping: false });
-}
+/** U1: a moment, whatever its magnitude: a clock's as the time of day, seconds never in an exponent (moment.ts - the one
+ *  way a moment is said). A length of time or a shift is `secondsText`. */
+export const fmtSec = (t: number, lang: Lang, sig = 4): string => momentText(t, lang, sig);
 
 /** U2: numbers said together (a value and the range it left, a jump's two ends) - each with `sig` digits, and those
  *  that read like a different one with more, until two different numbers never read the same ("35.64 .. 35.64"); the
@@ -113,6 +107,11 @@ export class Story {
     return groups.length + e.signals.filter((x) => !inside.has(x)).length;
   }
 
+  /** an event's time: the window several left in together, else its own */
+  at(e: PartedEvent, from = -Infinity, to = Infinity): string {
+    const w = (e as E).between as [number, number] | undefined;
+    return w ? this.when((w[0] + w[1]) / 2, (w[1] - w[0]) / 2, from, to) : this.when(e.t, e.tUncertainty, from, to);
+  }
   /** when: the time, or - uncertain - the range it lies in (within the range looked at: `from` .. `to`) */
   when(t: number, u?: unknown, from = -Infinity, to = Infinity): string {
     const un = typeof u === "number" ? u : 0;
@@ -269,22 +268,11 @@ export class Story {
       { names: this.names(x.signals), t: this.s(x.t) }));
   }
 
-  /** *Where to look first*: the first parting; the first thing the other run did that the reference never did. */
-  lookFirst(lf: { parted?: PartedEvent | null; event?: PartedEvent | null; shift?: PartedEvent } | undefined, from = -Infinity, to = Infinity,
-    story: PartedEvent[] = []): string[] {
-    if (lf?.shift) return [this.shift(lf.shift as E)];     // IV10: one shift in time explains every parting - that first
+  /** What stands beside the answer ("which came first" - the backend's sentence): one shift in time that explains every
+   *  parting, else the first thing the other run did that the reference never did. */
+  beside(lf: { event?: PartedEvent | null; shift?: PartedEvent } | undefined, from = -Infinity, to = Infinity): string[] {
+    if (lf?.shift) return [this.shift(lf.shift as E)];     // IV10: said by itself
     const out: string[] = [];
-    const p = lf?.parted;
-    if (p?.kind === "copy") out.push(this.tr((p.signals?.length ?? 0) > 1 ? "stLookCopyMany" : "stLookCopy",
-      { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
-    else if (p?.kind === "drift") out.push(this.tr("stLookDrift", { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
-    else if (p) {
-      // the account's own line says whether it switched (a named state) or parted (a number that stepped)
-      const full = story.find((e) => e.kind === p.kind && e.t === p.t && e.signals?.join("|") === p.signals?.join("|")) ?? p;
-      const sw = p.kind === "state" && !stepped(full), many = (p.signals?.length ?? 0) > 1;
-      out.push(this.tr(sw ? (many ? "stLookSwitchedMany" : "stLookSwitched") : many ? "stLookPartedMany" : "stLookParted",
-        { names: this.names(p.signals, 3), at: this.when(p.t, p.tUncertainty, from, to) }));
-    }
     const e = lf?.event;
     if (e) {
       const known = ["outside", "relation", "jump", "limit", "state", "runaway", "nodata", "ends", "singular", "cascade", "parted", "drift", "copy"];
@@ -322,12 +310,13 @@ export function stepped(ev: PartedEvent): "both" | "one" | null {
 
 /** The runs' letters as the recordings' own tags (the plots, the lists, the selects show them): the analysis says "A" and
  *  "B" for its two roles; after Swap role A is the recording tagged B. Each standalone letter outside a name or a number
- *  (those are isolated, U+2066 / U+2068 ... U+2069) is put once, all at the same time - never swapped back. No change
+ *  (those are isolated, U+2066 / U+2068 ... U+2069) is put once, all at the same time - never swapped back. The words come out plain, their
+ *  drawn form kept (i18n/drawn.ts): inside this file the isolates tell a name from a letter. No change
  *  when the tags are A and B, missing or the same. */
 export function relabel(text: string, tags: { A: string; B: string } | null | undefined): string {
-  if (!tags || !tags.A || !tags.B || tags.A === tags.B || (tags.A === "A" && tags.B === "B")) return text;
-  return text.split(/([\u2066\u2068][^\u2069]*\u2069)/).map((part) => (/^[\u2066\u2068]/.test(part) ? part
-    : part.replace(/(^|[^\p{L}\p{N}_])([AB])(?![\p{L}\p{N}_])/gu, (_m, pre: string, x: "A" | "B") => pre + tags[x]))).join("");
+  if (!tags || !tags.A || !tags.B || tags.A === tags.B || (tags.A === "A" && tags.B === "B")) return plainOf(text);
+  return plainOf(text.split(/([\u2066\u2068][^\u2069]*\u2069)/).map((part) => (/^[\u2066\u2068]/.test(part) ? part
+    : part.replace(/(^|[^\p{L}\p{N}_])([AB])(?![\p{L}\p{N}_])/gu, (_m, pre: string, x: "A" | "B") => pre + tags[x]))).join(""));
 }
 
 /** The signals a line puts on the plots: a relation's pairs (both signals of each), else its signals; the folded
@@ -343,5 +332,5 @@ export function lineSignals(ev: PartedEvent): string[] {
 export function shortNote(tr: Tr, lang: Lang, x: { short?: { count: number; t: number } }): string {
   const sh = x.short;
   if (!sh) return "";
-  return tr(sh.count === 1 ? "pvNoteShortOnce" : "pvNoteShort", { n: sh.count, t: `\u2066${fmtSec(sh.t, lang)}\u2069` });
+  return tr(sh.count === 1 ? "pvNoteShortOnce" : "pvNoteShort", { n: sh.count, t: marked`\u2066${fmtSec(sh.t, lang)}\u2069` });
 }

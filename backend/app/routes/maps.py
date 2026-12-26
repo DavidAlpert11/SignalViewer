@@ -70,15 +70,29 @@ def tiles_reach(src: str):
     return {"down": tiles.down(src)}
 
 
+@router.get("/api/photo/here")
+def photo_here(lat: float, lon: float):
+    """Is there a real photo of this place on this computer already? Its name, or null. Asks nobody."""
+    from app import mymaps, photo
+    src = photo.covers(lat, lon)
+    m = mymaps.get(src) if src and mymaps.is_mine(src) else None
+    return {"src": src, "name": m["name"] if m else ""}
+
+
 @router.get("/api/tiles/{src}/{z}/{x}/{y}")
-async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0):
+async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0, hd: int = 0, sun: str = "", dark: int = 0):
     """A map tile (cached on disk). 204 (no content, nothing in the browser's console) when it could exist but is
     offline and not cached: the map then draws its offline state (R48-E5); 404 for an unknown source or a tile off
     the grid / beyond the source's zoom - a real mistake. `cached=1` (M1: the background picker's thumbnails): an online layer's tile only if
-    it is on the disk already - opening the picker never downloads anything."""
+    it is on the disk already - opening the picker never downloads anything. Drawn tiles: `hd` twice as sharp, `sun=e` the
+    landscape lit from the east."""
     from fastapi.responses import Response
 
-    from app.tiles import tile
+    from app.tiles import drawing, tile
+    if src == "photo":                                    # a real photo already on this computer (app/photo.py): soft edges, never fetched
+        from app import photo
+        got = await asyncio.to_thread(photo.png, z, x, y, bool(dark))
+        return Response(content=got, media_type="image/webp", headers={"Cache-Control": "max-age=300"}) if got else Response(status_code=204)
     if cached and (src in tiles_sources() or src.startswith("my:")):
         from app import mapimage
         data = await asyncio.to_thread(mapimage._cached_online, src, z, x, y)
@@ -86,7 +100,10 @@ async def map_tile(src: str, z: int, x: int, y: int, cached: int = 0):
             return Response(status_code=404)
         media = "image/png" if data[:4] == b"\x89PNG" else "image/jpeg"
         return Response(content=data, media_type=media, headers={"Cache-Control": "no-store"})
-    r = await asyncio.to_thread(tile, src, z, x, y)
+    if src.startswith("offline_"):
+        r = await asyncio.get_running_loop().run_in_executor(drawing, tile, src, z, x, y, False, 512 if hd else 256, sun == "e")
+    else:
+        r = await asyncio.to_thread(tile, src, z, x, y)
     if r is None:
         from app.tiles import addressable
         return Response(status_code=204 if addressable(src, z, x, y) else 404)
@@ -287,13 +304,21 @@ def put_my_places(req: PlacesBody):
 
 @router.post("/api/places/import")
 async def import_places(req: PlacesFile):
-    """Places from a .kml / .kmz / .geojson / .csv file (svcore/places.py)."""
+    """Places from a .kml / .kmz / .geojson / .csv file (svcore/places.py), or a site file's bodies, points to inspect and
+    3D models (svcore/site.py - what *End to end* puts on the map from the one beside a recording; `site`: its own ids)."""
     import os
 
     from svcore.places import read_places
     path = os.path.expanduser(req.path or "")
     if not os.path.isfile(path):
         fail(404, f"File not found: {req.path}")
+    if path.lower().endswith(".json"):
+        from svcore import site as st_
+        if await asyncio.to_thread(st_.is_site_file, path):
+            try:
+                return {"places": st_.file_places(await asyncio.to_thread(st_.load, path), path), "skipped": 0, "site": True}
+            except (OSError, st_.SiteError) as e:
+                fail(400, f"{os.path.basename(path)}: {e}")
     try:
         places, skipped = await asyncio.to_thread(read_places, path)
     except ValueError as e:
@@ -330,11 +355,12 @@ def parse_place(q: str = ""):
 
 @router.get("/api/ground")
 def ground(lat: float, lon: float):
-    """The ground height (m above sea level) at a point - a new place's height (null where none is known)."""
+    """The ground height (m above sea level) at a point (null where none is known), and how far apart (m) the heights it is read from are."""
     import math
 
     import numpy as np
 
     from app import basemap
-    g = float(basemap.ground_at(np.array([lat]), np.array([lon]), fetch=False)[0])
-    return {"ground": round(g, 1) if math.isfinite(g) else None}
+    h, s = basemap.ground_and_step(np.array([lat]), np.array([lon]), fetch=False)
+    g, step = float(h[0]), float(s[0])
+    return {"ground": round(g, 1) if math.isfinite(g) else None, "step": step if math.isfinite(step) else None}

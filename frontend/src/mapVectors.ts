@@ -1,5 +1,5 @@
 /* F6: an object's two signals (north, east) as arrows along its track - the places and values from the backend
-   (/api/vectors: evenly along the distance, on the track's own times), for the 2D map and the 3D view. */
+   (/api/vectors: evenly along the distance, on the track's own times), for the map. */
 import { useEffect, useState } from "react";
 import { call } from "./api";
 import type { MapObject } from "./store";

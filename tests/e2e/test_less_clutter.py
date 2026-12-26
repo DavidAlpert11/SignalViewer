@@ -44,7 +44,7 @@ def test_fewer_buttons_and_clearer_words(pg):
     # the strip's how-to line until it is first used; automatic flags say what they are
     # US-1: the how-to line is the head's tooltip, never a line in the stage bar; a finding says what it is
     assert pg.locator(".ov-hint").count() == 0 and "double-click: zoom" in pg.locator(".ov-head").get_attribute("title")
-    assert "Finding (found by the app" in (pg.locator(".ov-flag").first.get_attribute("title") or "")
+    assert "Short event - not unusual" in (pg.locator(".ov-flag.quiet").first.get_attribute("title") or "")
     pg.locator(".ov-phase", has_text="LOITER").first.click()
     # the stage bar's rare actions are in one menu; RW-1.11: clearing the tab's plots is in Clear ▾ only
     pg.locator(".stage-more").click()
@@ -52,32 +52,20 @@ def test_fewer_buttons_and_clearer_words(pg):
     assert pg.locator(".menu.ctx button", has_text="Clear this tab's plots").count() == 0
     assert pg.locator(".menu.ctx button", has_text="Previous zoom (Backspace)").count() == 1
     pg.keyboard.press("Escape")
-    pg.locator(".topbar .clear-menu-btn").click()
+    from test_features import open_clear_menu
+    open_clear_menu(pg)
     assert pg.locator(".menu.ctx button", has_text="This tab's plots").count() == 1
 
 
 def test_what_does_not_apply_is_hidden(pg):
     """26.U3: the Flight tab (one map since 1.28 - its cameras cover the 3D views): a map whose object draws
-    the track has no Lon / Lat pickers or alignment (they come back from Plot options); the 3D view's image
-    and remove are in its Plot options, not on the globe."""
+    the track has no Lon / Lat pickers or alignment; the 3D view's image and remove are in its Plot options, not on the globe."""
     open_ardupilot_example(pg)
     pg.locator(".tab", has_text="Flight").first.click()
     geo = pg.locator(".plot:has(.obj-add)").first
     geo.wait_for()
     assert geo.locator(".picker-btn").count() == 0
     assert geo.locator("select[aria-label='Alignment']").count() == 0
-    geo.locator(".plot-more").click()
-    pg.locator(".menu.ctx button", has_text="Lat / lon track").click()
-    assert geo.locator(".picker-btn").count() == 2
     # P4: the map is drawn in 3D (the 3D view loads lazily: wait for it)
     pg.wait_for_function("document.querySelectorAll('.plot .globe3d').length >= 1", timeout=60000)
     assert pg.locator(".g3-remove").count() == 0
-    # the tab's one map is the Map (drawn in 3D), not a separate 3D view: nothing to "Remove the 3D view" from -
-    # the item belongs to a 3D plot's Plot options only (PlotView: mode === "3d")
-    assert S(pg, "s.ws.tabs.find((x) => x.id === s.ws.activeTab).plots.filter((p) => p.mode === '3d').length") == 0
-    found = 0
-    for k in range(pg.locator(".plot:has(.globe3d)").count()):
-        pg.locator(".plot:has(.globe3d)").nth(k).locator(".plot-more").click()
-        found += pg.locator(".menu.ctx button", has_text="Remove the 3D view").count()
-        pg.keyboard.press("Escape")
-    assert found == 0

@@ -27,7 +27,7 @@ const cesiumFiles = (): Plugin => ({
 
 // `npm run dev`: start the backend first with `python run.py --port 8765 --no-open`.
 export default defineConfig({
-  plugins: [react(), cesiumFiles()],
+  plugins: [react({ jsxImportSource: "@jsx" }), cesiumFiles()],
   // The engines the app is built for: offline computers often keep an old Edge WebView2 / Edge /
   // Chrome for years, and code built for newer engines does not even start there (a blank window).
   // Chromium 87 (late 2020) is the floor - run.py checks the same number (MIN_CHROMIUM) and
@@ -47,7 +47,7 @@ export default defineConfig({
     } } } },
   // CesiumJS: its ready-built bundle (its ES sources re-export internals the bundler cannot resolve)
   // (SV_CESIUM_UNMINIFIED=1: its readable build, for profiling)
-  resolve: { alias: [{ find: /^cesium$/, replacement: join(process.cwd(), process.env.SV_CESIUM_UNMINIFIED
+  resolve: { alias: [{ find: /^@jsx\//, replacement: join(process.cwd(), "src", "jsx") + "/" }, { find: /^cesium$/, replacement: join(process.cwd(), process.env.SV_CESIUM_UNMINIFIED
     ? join("node_modules", "cesium", "Build", "CesiumUnminified") : CESIUM, "index.js") }] },
   // L12: the object names table is in backend/svcore (one file for the app and Python): let the dev server read it
   server: { proxy: { "/api": "http://127.0.0.1:8765" }, fs: { allow: [".."] } },

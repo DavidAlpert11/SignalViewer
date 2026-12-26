@@ -1,0 +1,398 @@
+{
+ "_about": "GEN: a name read in plain words (backend/svcore/plain_names.py and frontend/src/plainNames.ts must agree; run by pytest and by Vitest)",
+ "names": [
+  {
+   "name": "truthLat",
+   "plain": "truth_Lat",
+   "key": "truth_lat",
+   "cmd": false
+  },
+  {
+   "name": "insVelN",
+   "plain": "ins_Vel_N",
+   "key": "ins_vel_n",
+   "cmd": false
+  },
+  {
+   "name": "guidanceHeadingCmdDeg",
+   "plain": "guidance_Heading_Cmd_Deg",
+   "key": "guidance_heading_deg",
+   "cmd": true
+  },
+  {
+   "name": "guidanceHeadingDeg",
+   "plain": "guidance_Heading_Deg",
+   "key": "guidance_heading_deg",
+   "cmd": false
+  },
+  {
+   "name": "steerAngleCmdDeg",
+   "plain": "steer_Angle_Cmd_Deg",
+   "key": "steer_angle_deg",
+   "cmd": true
+  },
+  {
+   "name": "throttleOut",
+   "plain": "throttle_Out",
+   "key": "throttle",
+   "cmd": false
+  },
+  {
+   "name": "Rollwinkel_Soll_deg",
+   "plain": "roll_setpoint_deg",
+   "key": "roll_deg",
+   "cmd": true
+  },
+  {
+   "name": "Rollwinkel_Ist_deg",
+   "plain": "roll_actual_deg",
+   "key": "roll_deg",
+   "cmd": false
+  },
+  {
+   "name": "Höhenruder_Soll_deg",
+   "plain": "elevator_setpoint_deg",
+   "key": "elevator_deg",
+   "cmd": true
+  },
+  {
+   "name": "אמת.קו_רוחב",
+   "plain": "truth.lat",
+   "key": "truth.lat",
+   "cmd": false
+  },
+  {
+   "name": "בקרה.גלגול_פקודה",
+   "plain": "ctrl.roll_cmd",
+   "key": "ctrl.roll",
+   "cmd": true
+  },
+  {
+   "name": "motor1_out",
+   "plain": "motor1_out",
+   "key": "motor1",
+   "cmd": false
+  },
+  {
+   "name": "motor1_cmd",
+   "plain": "motor1_cmd",
+   "key": "motor1",
+   "cmd": true
+  },
+  {
+   "name": "Position_Command_deg",
+   "plain": "Position_Command_deg",
+   "key": "position_deg",
+   "cmd": true
+  },
+  {
+   "name": "Position_Response_deg",
+   "plain": "Position_Response_deg",
+   "key": "position_deg",
+   "cmd": false
+  },
+  {
+   "name": "INS_VelN",
+   "plain": "INS_Vel_N",
+   "key": "ins_vel_n",
+   "cmd": false
+  },
+  {
+   "name": "ATT.DesRoll",
+   "plain": "ATT.Des_Roll",
+   "key": "att.roll",
+   "cmd": true
+  },
+  {
+   "name": "GPS.HDop",
+   "plain": "GPS.H_Dop",
+   "key": "gps.h_dop",
+   "cmd": false
+  },
+  {
+   "name": "XKF1[0].PN",
+   "plain": "XKF1[0].PN",
+   "key": "xkf1[0].pn",
+   "cmd": false
+  },
+  {
+   "name": "CON.roll_c",
+   "plain": "CON.roll_c",
+   "key": "con.roll",
+   "cmd": true
+  },
+  {
+   "name": "imuGyroZ",
+   "plain": "imu_Gyro_Z",
+   "key": "imu_gyro_z",
+   "cmd": false
+  },
+  {
+   "name": "6dof.lat",
+   "plain": "6dof.lat",
+   "key": "6dof.lat",
+   "cmd": false
+  },
+  {
+   "name": "Physics.ned.x [m]",
+   "plain": "Physics.ned.x [m]",
+   "key": "physics.ned.x",
+   "cmd": false
+  },
+  {
+   "name": "INS/VelN [m/s]",
+   "plain": "INS.Vel_N [m/s]",
+   "key": "ins.vel_n",
+   "cmd": false
+  },
+  {
+   "name": "IMU[0].AccX",
+   "plain": "IMU[0].Acc_X",
+   "key": "imu[0].acc_x",
+   "cmd": false
+  },
+  {
+   "name": "q[0]",
+   "plain": "q[0]",
+   "key": "q[0]",
+   "cmd": false
+  },
+  {
+   "name": "vehicle_local_position.x",
+   "plain": "vehicle_local_position.x",
+   "key": "vehicle_local_position.x",
+   "cmd": false
+  },
+  {
+   "name": "GNSSLat",
+   "plain": "GNSS_Lat",
+   "key": "gnss_lat",
+   "cmd": false
+  },
+  {
+   "name": "temp_c",
+   "plain": "temp_c",
+   "key": "temp",
+   "cmd": true
+  },
+  {
+   "name": "roulis_consigne",
+   "plain": "roll_setpoint",
+   "key": "roll",
+   "cmd": true
+  },
+  {
+   "name": "a-b c",
+   "plain": "a_b_c",
+   "key": "a_b",
+   "cmd": true
+  },
+  {
+   "name": "constructor.toString",
+   "plain": "constructor.to_String",
+   "key": "constructor.to_string",
+   "cmd": false
+  }
+ ],
+ "pairs": [
+  {
+   "names": [
+    "steerAngleCmdDeg",
+    "steerAngleDeg",
+    "throttleCmd",
+    "throttleOut",
+    "truthLat"
+   ],
+   "pairs": [
+    [
+     "steerAngleCmdDeg",
+     "steerAngleDeg"
+    ],
+    [
+     "throttleCmd",
+     "throttleOut"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "Rollwinkel_Soll_deg",
+    "Rollwinkel_Ist_deg",
+    "Querruder_Soll_deg",
+    "Querruder_Ist_deg"
+   ],
+   "pairs": [
+    [
+     "Rollwinkel_Soll_deg",
+     "Rollwinkel_Ist_deg"
+    ],
+    [
+     "Querruder_Soll_deg",
+     "Querruder_Ist_deg"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "motor1_cmd",
+    "motor1_out",
+    "motor2_cmd",
+    "motor2_out"
+   ],
+   "pairs": [
+    [
+     "motor1_cmd",
+     "motor1_out"
+    ],
+    [
+     "motor2_cmd",
+     "motor2_out"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "Position_Command_deg",
+    "Position_Response_deg",
+    "Motor_Current_A"
+   ],
+   "pairs": [
+    [
+     "Position_Command_deg",
+     "Position_Response_deg"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "בקרה.גלגול_פקודה",
+    "בקרה.גלגול",
+    "הגאים.מאזנות_פקודה",
+    "הגאים.מאזנות"
+   ],
+   "pairs": [
+    [
+     "בקרה.גלגול_פקודה",
+     "בקרה.גלגול"
+    ],
+    [
+     "הגאים.מאזנות_פקודה",
+     "הגאים.מאזנות"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "CON.roll_c",
+    "CON.roll",
+    "CON.pitch_c",
+    "CON.pitch"
+   ],
+   "pairs": [
+    [
+     "CON.roll_c",
+     "CON.roll"
+    ],
+    [
+     "CON.pitch_c",
+     "CON.pitch"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "tank.temp_c",
+    "tank.temp"
+   ],
+   "pairs": []
+  },
+  {
+   "names": [
+    "control.p_cmd",
+    "control_1.p",
+    "control_1.q"
+   ],
+   "pairs": [
+    [
+     "control.p_cmd",
+     "control_1.p"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "a_cmd",
+    "a_out",
+    "a_meas"
+   ],
+   "pairs": []
+  },
+  {
+   "names": [
+    "ATT.DesRoll",
+    "ATT.Roll",
+    "BAT.Volt"
+   ],
+   "pairs": [
+    [
+     "ATT.DesRoll",
+     "ATT.Roll"
+    ]
+   ]
+  },
+  {
+   "names": [
+    "x",
+    "y",
+    "noise"
+   ],
+   "pairs": []
+  }
+ ],
+ "sources": [
+  {
+   "names": [
+    "phys.lat",
+    "phys.lon",
+    "phys_1.alt",
+    "phys_1.vel_n",
+    "phys_2.vel_e"
+   ],
+   "sources": {
+    "phys_1.alt": "phys.alt",
+    "phys_1.vel_n": "phys.vel_n",
+    "phys_2.vel_e": "phys.vel_e"
+   }
+  },
+  {
+   "names": [
+    "GPS.Lat",
+    "GPS2.Lat"
+   ],
+   "sources": {}
+  },
+  {
+   "names": [
+    "PHY.lat",
+    "PHY1.alpha"
+   ],
+   "sources": {
+    "PHY1.alpha": "PHY.alpha"
+   }
+  },
+  {
+   "names": [
+    "XKF1.a",
+    "XKF2.b"
+   ],
+   "sources": {}
+  },
+  {
+   "names": [
+    "IMU1.x",
+    "IMU2.y"
+   ],
+   "sources": {}
+  }
+ ]
+}

@@ -3,6 +3,7 @@ was asked for (objects by posx / posy / posz too)."""
 import csv
 import os
 
+import pytest
 from svcore import objects
 from svcore.example_data import make_automations_example as auto
 
@@ -208,3 +209,11 @@ def test_poor_tracking_noise_floor_marks_only_the_real_stretches():
     assert len(r["spans"]) == 3
     for s, g in zip(r["spans"], (38.46, 63.46, 91.46)):
         assert abs(s["t0"] - g) < 0.3 and s["t1"] - s["t0"] < 1.5
+
+
+@pytest.mark.parametrize("name", ["6dof", "6DOF", "sixdof", "SixDOF", "six_dof", "sim.sixdof"])
+def test_the_model_is_the_truth_under_each_of_its_names(name):
+    """WA-1 (owner, 2026-12-24: "the 6dof model may also be called sixdof in a recording")"""
+    ids = [f"r/{name}.{x}" for x in ("lat", "lon", "alt", "att.roll", "att.pitch", "att.yaw")] + [f"r/ins.{x}" for x in ("lat", "lon", "alt")]
+    det = objects.detect([(i, i[2:]) for i in ids], "r", "r")
+    assert [c["cls"] for c in det["candidates"] if c["name"] != "ins"] == ["truth"]

@@ -1,4 +1,5 @@
 /* B2: the round's results read again - *Merge now* while it runs (a snapshot, in *More*), *Merge again* once it ended. */
+import { marked } from "../i18n/drawn";
 import type { TFn } from "../i18n";
 import { notify, notifyError } from "./notify";
 import { studyApi } from "./studyApi";
@@ -7,7 +8,7 @@ import { editStudy, followWholeTables, refreshLoop, saveStudyAs, useStudyPanel }
 import type { RoundReport } from "./studyTypes";
 
 /** ... of which some were read before and their files have moved aside since: where they are. */
-export const keptSaid = (t: TFn, r: RoundReport): string => (!r.kept ? "" : ` ${r.kept.where ? t("tpDtKept", { n: r.kept.n, where: `\u2066${r.kept.where}\u2069` }) : t("tpDtKeptGone", { n: r.kept.n })}`);
+export const keptSaid = (t: TFn, r: RoundReport): string => (!r.kept ? "" : ` ${r.kept.where ? t("tpDtKept", { n: r.kept.n, where: marked`\u2066${r.kept.where}\u2069` }) : t("tpDtKeptGone", { n: r.kept.n })}`);
 
 export async function mergeRound(t: TFn): Promise<void> {
   const { path } = useStudyPanel.getState();

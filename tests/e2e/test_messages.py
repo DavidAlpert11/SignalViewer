@@ -184,7 +184,8 @@ def test_add_a_stream_never_offers_a_signal_that_is_not_bytes(pg):
     """UR10 (2026-11-29): with no byte-like name the form proposed any signal (ArduPilot: ATT.DesRoll as "the signal
     that carries the bytes"). Now it asks - *Choose a signal…* - and its button waits for the choice."""
     open_files(pg, "run_a.csv")                                                   # Speed, RPM, Gear: no bytes
-    pg.locator(".rail button[aria-label=Messages]").click()
+    pg.keyboard.press("Control+k"); pg.fill(".palette-input", "messages")          # H: no messages in the file, no button on the rail
+    pg.locator(".pal-item[data-cmd='messages']").first.click()
     pg.wait_for_selector(".page.messages")
     if not pg.locator(".msgp-addform").count():
         pg.locator(".msgp-add").click()

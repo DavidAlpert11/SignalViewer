@@ -10,6 +10,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg, settled  # noqa: E402,F401
 from test_where_parted import _answered  # noqa: E402
 
@@ -46,14 +47,14 @@ def _kinds(pg):
 
 
 def _texts(pg):
-    return [x.replace("\u2066", "").replace("\u2068", "").replace("\u2069", "") for x in pg.locator(".pv-story .pv-ev-text").all_inner_texts()]
+    return [plain(x) for x in pg.locator(".pv-story .pv-ev-text").all_inner_texts()]
 
 
 def test_the_account_on_nav_fault(pg):
     _parted(pg, "ref.csv", "fault.csv")
     # where to look first - one headline, above the inputs and the account
     look = pg.locator(".pv-look .pv-look-line").all_inner_texts()
-    assert len(look) == 2 and "parted first" in look[0] and "The first thing B did that A never did" in look[1]
+    assert len(look) == 2 and "came first" in look[0] and "The first thing B did that A never did" in look[1]
     order = pg.evaluate("""[...document.querySelectorAll('.pv-look, .pv-inputs, .pv-story, .pv-heat, .pv-rank')].map(e => e.className.split(' ').find(c => c.startsWith('pv-') && c !== 'pv-answer'))""")
     assert order == ["pv-look", "pv-inputs", "pv-story", "pv-heat", "pv-rank"], order
     k = _kinds(pg)
@@ -142,7 +143,7 @@ def test_an_identical_pair_has_no_account(pg):
     shutil.copy(os.path.join(pg.env["data"], "pump_kt050.csv"), os.path.join(pg.env["data"], "pump_copy.csv"))
     _parted(pg, "pump_kt050.csv", "pump_copy.csv")
     assert pg.locator(".pv-story").count() == 0
-    assert pg.get_attribute(".pv-look", "data-same") == "1" and "the same" in pg.inner_text(".pv-look")
+    assert pg.get_attribute(".pv-look", "data-same") == "1" and "No signal left its own noise." in pg.inner_text(".pv-look")
 
 
 def test_the_since_last_toast_offers_compare_and_the_panel_where_they_parted(pg):

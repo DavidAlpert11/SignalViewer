@@ -1,5 +1,6 @@
 /* T2: what is asked of a column, and the whole goal, as one says it: "at most 30, as small as possible"; "Good: miss at most
    30, as small as possible; overshoot < 4." Pure: the words come through `t`. */
+import { joined, marked } from "../i18n/drawn";
 import type { TFn } from "../i18n";
 import { limitOf, namesIn, readable } from "./colRef";
 import { simpleLimit } from "./limits";
@@ -10,7 +11,7 @@ import { shareOf } from "./objective";
 export interface Also { words: string; i: number }
 export interface Asked { limits: { ">="?: number; "<="?: number }; direction?: "" | "min" | "max"; weight?: number; share?: number; also?: Also[] }
 
-const ltr = (s: string): string => `\u2066${s}\u2069`;
+const ltr = (s: string): string => marked`\u2066${s}\u2069`;
 const OPS = { "<": "ecGoodBelow", ">": "ecGoodAbove", "<=": "ecGoodMost", ">=": "ecGoodLeast", "==": "ecGoodIs", "!=": "ecGoodNot" } as const;
 
 /** Conditions of the study written by hand: those about one column, for its cell - however written ("x < 4", "4 > x",
@@ -53,7 +54,7 @@ export function goalWords(t: TFn, limits: Record<string, Asked["limits"]>, terms
     return `${ltr(c)} ${goodWords(t, { limits: limits[c] ?? {}, also: also[c], ...(i >= 0 ? { direction: terms[i].direction, share: shareOf(weights, i) } : {}) })}`;
   });
   if (expr) said.unshift(`${ltr(readable(expr))} ${t(sense === "max" ? "ecGoodMax" : "ecGoodMin")}`);
-  return [...said, ...rest.map((x) => ltr(readable(x)))].join("; ");
+  return joined([...said, ...rest.map((x) => ltr(readable(x)))], "; ");
 }
 
 /** The goal in words, of the goal that is on: its limits, what is optimised, the conditions of other forms. */

@@ -1,4 +1,7 @@
+import { marked } from "../i18n/drawn";
 import { useEdgeFade } from "./edgeFade";
+import { openView, type OpenView } from "../smartStart";
+import { setPref } from "../prefs";
 import { AUTO_DEFAULTS, AUTO_GROUPS, AUTO_ROWS, VEHICLE_KINDS, withVehicle, type AutoSettings, type VehicleKind } from "../autoSettings";
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactElement } from "react";
 import { saveConfluenceMacro } from "../clip";
@@ -36,7 +39,7 @@ function StorageSection() {
     } finally { setBusy(false); }
   };
   const rows: [StorageKind, string][] = [["cache", t("storageCache")], ["uploads", t("storageUploads")], ["tiles", t("storageTiles")], ["memory", t("storageMemory")]];
-  const ltr = (x: string) => `\u2066${x}\u2069`;      // each size isolated left-to-right inside a Hebrew sentence
+  const ltr = (x: string) => marked`\u2066${x}\u2069`;      // each size isolated left-to-right inside a Hebrew sentence
   // P2: the memory cache shows its limit too ("120 MB of 1 GB"); its kinds on hover
   const sizeOf = (k: StorageKind) => !info?.[k] ? "…" : k === "memory" && info[k].limit
     ? t("storageOfLimit", { size: ltr(fmtSize(info[k].bytes)), limit: ltr(fmtSize(info[k].limit!)) }) : fmtSize(info[k].bytes);
@@ -91,10 +94,9 @@ function MapSection({ seg }: { seg: <V extends string | number>(value: V, opts: 
       {row("setMapCamera", seg(m.camera, [["free", t("g3CamFree")], ["centre", t("g3CamObject")]], (v) => setMapPref("camera", v), t("setMapCamera")))}
       {/* RV11 (review B9): how the camera follows an object - beside the camera of a new Map (it was under Time) */}
       {row("setSmoothFollow", seg(smoothFollow ? "on" : "off", [["on", t("setSmoothFollowOn")], ["off", t("setSmoothFollowOff")]], (v) => useApp.setState({ smoothFollow: v === "on" }), t("setSmoothFollow")), "setSmoothFollowHint")}
-      {row("setMapDrawing", seg(m.drawing, [["auto", t("setMapDrawAuto")], ["flat", t("setMapDrawFlat")]], (v) => setMapPref("drawing", v), t("setMapDrawing")), "setMapDrawingHint")}
       {row("setMapRelation", seg(m.relation, [["shown", t("setShown")], ["hidden", t("setHidden")]], (v) => setMapPref("relation", v), t("setMapRelation")))}
       {row("setMapNames", seg(m.names, [["shown", t("setShown")], ["hidden", t("setHidden")]], (v) => setMapPref("names", v), t("setMapNames")))}
-      {row("setMapTrack", seg(m.trackWidth, MAP_CHOICES.trackWidth.map((w) => [w, `\u2066${w} px\u2069`] as [number, string]), (v) => setMapPref("trackWidth", v), t("setMapTrack")))}
+      {row("setMapTrack", seg(m.trackWidth, MAP_CHOICES.trackWidth.map((w) => [w, marked`\u2066${w} px\u2069`] as [number, string]), (v) => setMapPref("trackWidth", v), t("setMapTrack")))}
       {row("setMapModel", seg(m.modelSize, [[26, t("setSizeMedium")], [18, t("setSizeSmall")], [36, t("setSizeLarge")]], (v) => setMapPref("modelSize", v), t("setMapModel")))}
       {row("setMapUnits", seg(m.units, [["metric", t("setUnitsMetric")], ["imperial", t("setUnitsImperial")]], (v) => setMapPref("units", v), t("setMapUnits")))}
       {row("setMapCoords", seg(m.coords, [["dd", t("setCoordsDd")], ["dms", t("setCoordsDms")], ["mgrs", t("setCoordsMgrs")]], (v) => setMapPref("coords", v), t("setMapCoords")), "setMapCoordsHint")}
@@ -102,7 +104,7 @@ function MapSection({ seg }: { seg: <V extends string | number>(value: V, opts: 
         <input dir="ltr" value={elev} placeholder="~/.signalviewer/terrain" aria-label={t("setMapElev")} onChange={(e) => setElev(e.target.value)} onBlur={() => setElevationFolder(elev)} />
         <button className="btn sm" onClick={async () => { const f = await pickPath({ mode: "folder", title: t("setMapElev") }); if (f) { setElev(f); setElevationFolder(f); } }}>{t("setMapElevPick")}</button>
       </span>, "setMapElevHint")}
-      {row("setMapRate", seg(m.rate, MAP_CHOICES.rate.map((r) => [r, `\u2066${r}${t("setMapRateUnit")}\u2069`] as [number, string]), (v) => setMapPref("rate", v), t("setMapRate")))}
+      {row("setMapRate", seg(m.rate, MAP_CHOICES.rate.map((r) => [r, marked`\u2066${r}${t("setMapRateUnit")}\u2069`] as [number, string]), (v) => setMapPref("rate", v), t("setMapRate")))}
       {row("setMapStory", <span className="set-story">
         {seg(m.story, [["on", t("setOn")], ["off", t("setOff")]], (v) => setMapPref("story", v), t("setMapStory"))}
         {m.story === "on" && seg(m.storyLength, [[90, t("setStory90")], [45, t("setStory45")], [180, t("setStory180")]], (v) => setMapPref("storyLength", v), t("setMapStory"))}
@@ -132,6 +134,7 @@ export default function SettingsDialog() {
   const lineWidth = useApp((s) => s.lineWidth);
   const lineStyle = useApp((s) => s.lineStyle);
   const bandInCard = useApp((s) => s.bandInCard);
+  const runLineAs = useApp((s) => s.runLineAs);
   const tplTabChoice = useApp((s) => s.tplTabChoice);
   const confluenceMacro = useApp((s) => s.confluenceMacro);
   const copyScale = useApp((s) => s.copyScale);
@@ -199,6 +202,7 @@ export default function SettingsDialog() {
   };
   const secs = useRef<HTMLElement>(null);
   useEdgeFade(secs, heads.length);
+  const [openAs, setOpenAs] = useState<OpenView>(openView);
   const seg = <V extends string | number>(value: V, opts: [V, string][], set: (v: V) => void, label: string) => (
     <span className="seg" role="radiogroup" aria-label={label}>
       {opts.map(([v, l]) => <button key={String(v)} role="radio" aria-checked={value === v} className={value === v ? "on" : ""} onClick={() => set(v)}>{l}</button>)}
@@ -254,6 +258,10 @@ export default function SettingsDialog() {
           <h3 className="set-group-title">{t("setGrpWork")}</h3>
           <div className="set-row set-add-new"><span>{t("setAddNew")}<small>{t("setAddNewHint")}</small></span>
             {seg(addNewFiles ? "always" : "ask", [["ask", t("setAddNewAsk")], ["always", t("setAddNewAlways")]], (v) => useApp.setState({ addNewFiles: v === "always" }), t("setAddNew"))}</div>
+          <div className="set-row set-open-view"><span>{t("setOpenView")}<small>{t("setOpenViewHint")}</small></span>
+            {seg(openAs, [["drawn", t("setOpenDrawn")], ["empty", t("setOpenEmpty")]], (v) => { setPref("sv3.openView", v); setOpenAs(v); }, t("setOpenView"))}</div>
+          <div className="set-row set-run-line"><span>{t("setRunLine")}<small>{t("setRunLineHint")}</small></span>
+            {seg(runLineAs, [["short", t("setRunLineShort")], ["full", t("setRunLineFull")], ["none", t("setRunLineNone")]], (v) => useApp.setState({ runLineAs: v }), t("setRunLine"))}</div>
           <div className="set-row"><span>{t("setTabChoice")}<small>{t("setTabChoiceHint")}</small></span>
             {seg(tplTabChoice, [["ask", t("setTabChoiceAsk")], ["defaults", t("setTabChoiceDefaults")]], (v) => useApp.setState({ tplTabChoice: v }), t("setTabChoice"))}</div>
                     <div className="set-row"><span>{t("setAskClose")}<small>{t("setAskCloseHint")}</small></span>
@@ -320,6 +328,7 @@ function BrandSection() {
   const on = useApp((s) => s.reportBrand);
   const org = useApp((s) => s.reportOrg), author = useApp((s) => s.reportAuthor), footer = useApp((s) => s.reportFooter);
   const own = useApp((s) => s.ws.report?.brand);
+  const made = useApp((s) => s.reportMadeLine);
   const [logo, setLogo] = useState<string | null>(null);
   const [user, setUser] = useState("");
   const [err, setErr] = useState("");
@@ -346,6 +355,11 @@ function BrandSection() {
       <input aria-label={t(label)} placeholder={ph} value={value} maxLength={200} onChange={(e) => useApp.setState({ [key]: e.target.value } as never)} /></label>
   );
   return (<>
+    <div className="set-row set-made"><span>{t("setMade")}<small>{t("setMadeHint")}</small></span>
+      <span className="seg" role="radiogroup" aria-label={t("setMade")}>
+        {([[true, t("setMadeShow")], [false, t("setMadeHide")]] as const).map(([v, l]) => (
+          <button key={String(v)} role="radio" aria-checked={v === made} className={v === made ? "on" : ""} onClick={() => useApp.setState({ reportMadeLine: v })}>{l}</button>))}
+      </span></div>
     <div className="set-row set-brand"><span>{t("setBrand")}<small>{t("setBrandHint")}</small></span>
       <span className="seg" role="radiogroup" aria-label={t("setBrand")}>
         {([["off", t("setBrandOff")], ["on", t("setBrandOn")]] as const).map(([v, l]) => (

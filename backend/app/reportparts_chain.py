@@ -2,6 +2,7 @@
 the Store, its reasons in words (en / he: the app shows the server's words, so the two cannot differ), and the report's
 part `[[chain STAGE]]` (sixdof, model, sensors, navigation, guidance, control, actuators, mixer, table; none: every
 stage and the final table)."""
+import logging
 import math
 import os
 import re
@@ -10,26 +11,32 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore import chain as ch
+from svcore import chain_answer
+from svcore import reference
 from svcore import reportparts as rp
 from svcore import site as st_
-from app.reportparts_base import Part, PartError, _name, secs, sig_line, table
+from app import run_nav
+from app.sites import has_site, site_of
+from app.reportparts_base import over_text, Part, PartError, _name, secs, sig_line, table
+
+log = logging.getLogger("signalviewer")
 
 # TM (spec ★ A2): the chain's statuses are judged by the app's own bounds - observations, never ✔ / ✖ verdicts
-STATUS = {"en": {"ok": "○ sound", "limit": "◐ limitation", "doubt": "? doubtful", "error": "⚠ off", "inactive": "– not active", "none": "– not checked",
+STATUS = {"en": {"ok": "○ sound", "limit": "◐ limited", "doubt": "? doubtful", "error": "⚠ off", "inactive": "– not active", "none": "– not checked",
                  "partial": "◐ partly checked"},
           "he": {"ok": "○ תקין", "limit": "◐ מגבלה", "doubt": "? מפוקפק", "error": "⚠ חורג", "inactive": "– לא פעיל", "none": "– לא נבדק",
                  "partial": "◐ נבדק בחלקו"}}
-STAGE = {"en": {"sixdof": "6-DOF on its own", "model": "Model data", "sensors": "Sensors", "navigation": "Navigation", "guidance": "Guidance",
+STAGE = {"en": {"sixdof": "Physics model", "model": "Model data", "sensors": "Sensors", "navigation": "Navigation", "guidance": "Guidance",
                 "control": "Control", "actuators": "Actuators (servos)", "mixer": "Mixer", "mission": "Mission"},
-         "he": {"sixdof": "ה-6DOF לבדו", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
+         "he": {"sixdof": "המודל הפיזיקלי", "model": "נתוני המודל", "sensors": "חיישנים", "navigation": "ניווט", "guidance": "הנחיה",
                 "control": "בקרה", "actuators": "מפעילים (סרווים)", "mixer": "מיקסר", "mission": "משימה"}}
 KIND = {"en": {"accel": "acceleration", "altitude": "altitude", "climb": "climb", "speed": "speed", "course": "course", "path": "path",
-               "attitude": "attitude", "rate": "rate", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
+               "attitude": "attitude", "rate": "rate", "alt": "alt", "velocity": "velocity", "mass": "mass", "thrust": "thrust", "throttle": "throttle", "actuator": "servo", "other": "loop", "target": "target",
                "speedweight": "speed weight", "coverage": "coverage", "clearance": "clearance", "belief": "believed",
                "modes": "modes", "spread": "solutions", "innovations": "innovations", "ctrlmodes": "control modes", "pid": "PID", "coupling": "coupling",
                "roundtrip": "round trip", "mixmodel": "model", "mixsigns": "signs", "giveup": "saturation", "units": "units", "sweep": "sweep", "insalone": "IMU alone"},
         "he": {"accel": "תאוצה", "altitude": "גובה", "climb": "טיפוס", "speed": "מהירות", "course": "כיוון", "path": "מסלול",
-               "attitude": "זווית", "rate": "קצב", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
+               "attitude": "זווית", "rate": "קצב", "alt": "גובה", "velocity": "מהירות", "mass": "מסה", "thrust": "דחף", "throttle": "מצערת", "actuator": "סרוו", "other": "חוג", "target": "מטרה",
                "speedweight": "משקל מהירות", "coverage": "כיסוי", "clearance": "מרחק בטיחות", "belief": "מה שהכלי מאמין",
                "modes": "מודים", "spread": "פתרונות", "innovations": "חידושים", "ctrlmodes": "מודי בקרה", "pid": "PID", "coupling": "צימוד",
                "roundtrip": "הלוך-חזור", "mixmodel": "מודל", "mixsigns": "סימנים", "giveup": "רוויה", "units": "יחידות", "sweep": "סריקה", "insalone": "IMU לבדו"}}
@@ -38,6 +45,9 @@ ELEMENT_HE = {"static margin": "שולי יציבות סטטית", "thrust vs th
               "waypoints": "נקודות ציון", "end of the recording": "סוף ההקלטה", "target": "מטרה", "type": "סוג", "model": "מודל",
               "coverage": "כיסוי", "clearance": "מרחק מהמבנה", "solutions": "הפתרונות", "modes": "מודים", "control modes": "מודי בקרה", "throttle ↔ pitch": "מצערת ↔ עלרוד",
               "round trip": "הלוך-חזור", "against the model": "מול המודל", "signs": "סימנים", "under saturation": "ברוויה", "units": "יחידות"}
+# where a loop was not in control and no mode's name says it: what was seen there
+NO_MODE = {"en": {"frozen": "a stretch in which its command froze", "spdweight": "a stretch its speed weight hands over"},
+           "he": {"frozen": "קטע שבו הפקודה שלו קפאה", "spdweight": "קטע שמשקל המהירות מעביר לחוג אחר"}}
 AXIS_HE = {"roll": "גלגול", "pitch": "עלרוד", "yaw": "סבסוב", "thrust": "דחף", "heading": "כיוון"}
 
 # GN4: the control modes in words (svcore/chain_ctrl.control_mode builds them from these parts)
@@ -64,7 +74,7 @@ EVENT = {"en": {"nan": "missing values", "gap": "time gaps", "jump": "jumps", "r
 WHY: Dict[str, Dict[str, str]] = {
     "en": {
         "unreadable": "could not be checked: {e}",
-        "poor": "off its command {n}× for {time} s in all - first {t0}–{t1} s, largest {peak} {u} at {tPeak} s",
+        "poor": "off its command by up to {peak} {u}, at {tPeak} s; {n}× for {time} s in all, the first at {t0}–{t1} s",
         "closing": "closes on its command steadily ({rate}/s on average; {n}×, first {t0}–{t1} s): a slow response or its own rate limit, not a failure",
         "brief": "behind its command's steps for a moment ({n}×, at most {longest} s): slower than its steps",
         "rate": "held back by its rate limit",
@@ -75,6 +85,8 @@ WHY: Dict[str, Dict[str, str]] = {
         "follows": "follows its command: RMS {rms} {u}, delay {delay} s",
         "spdweight": "{modes}",
         "wpMissed": "waypoint {k} passed {d} m away at {t} s (more than {lim} m)",
+        "wpAhead": "waypoint {k} was not reached before the recording ended ({d} m to go)",
+        "posLate": "{v} s late: it stands {d} m behind along the way for it; {rest} m are left once the delay is taken out",
         "xtrack": "the leg to waypoint {k} is {d} m off its line at {t} s (more than {lim} m)",
         "wpOk": "{n} waypoints, each passed within {max} m",
         "wpSkipped": "waypoint {k} skipped: the nearest after the one before it was {d} m at {t} s (more than {lim} m)",
@@ -82,7 +94,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "wpAlt": "at waypoint {k} the altitude was {d} m off the planned one at {t} s (more than {lim} m)",
         "orbitOff": "the circle on the leg to waypoint {k} keeps {rms} m RMS from its own circle (radius {r} m{dr}; more than {lim} m)",
         "orbitCentre": "the circle on the leg to waypoint {k} is centred {d} m from its waypoint (more than {lim} m)",
-        "orbitOk": "{n} circle(s) flown, each within {rms} m RMS of its own circle",
+        "orbitOk": "it flew round in a circle on {n} leg(s), within {rms} m RMS of that circle",
         "wpOther": "{n} non-navigation command(s) in the mission - listed, not judged",
         "wpEdits": "the mission was changed in flight: {n} item(s), first at {t} s",
         "wpSame": "the mission puts waypoints {j} and {k} at one place ({d} m apart)",
@@ -113,7 +125,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "thrust_thr": "the thrust rises with the throttle",
         "thrust_speed": "the thrust falls with speed (a propeller)",
         "thrust_neg": "negative thrust in the table",
-        "bias": "bias {v} (more than {lim})",
+        "bias": "bias {v} {u} (more than {lim} {u})",
         "gap": "no samples for {v} s at {t} s",
         "lag": "{v} s late",
         "sensor_ok": "bias {bias}, noise {noise}, {rate} Hz",
@@ -173,18 +185,45 @@ WHY: Dict[str, Dict[str, str]] = {
         "navAttErr": "its attitude is off the truth's by {v}° RMS in {axis} (more than {lim}°)",
         "navReset": "jumps in position its motion does not explain: {n}×, first at {t} s, up to {v} m (more than {lim} m) - a reset or a glitch taken in",
         "navSpread": "the {n} solutions spread up to {max} m apart at {t} s (RMS {rms} m; more than {lim} m)",
-        "navSpreadOk": "the {n} solutions stay within {max} m of each other",
+        "navSpreadOk": "the {n} solutions stay within {max} m of each other, over the ground",
         "navActive": "flown on (nearest to {main}): {segs}",
         "innovOver": "{n} test ratio(s) over the gate - {name} over 1 for {share} of the time (more than {lim} %), up to {max} at {t} s",
         "innovOk": "{n} innovations / test ratios recorded, none over the gate (largest ratio {max})",
+        # the rule is svcore/nav_judge.py's: against the vehicle's GNSS, or the uncertainty the filter logged of itself
+        "navOffGnss": "up to {max} m from the truth, from {t0} s: {k} × what {name} itself is usually off by ({n} m){s}",
+        "navOffSigma": "up to {max} m from the truth, from {t0} s: {k} × the uncertainty it logged of itself",
+        "navOffOthers": "up to {max} m from the truth, from {t0} s: {k} × the farthest any other solution went ({n} m)",
+        "navHeightOffGnss": "its height up to {max} m from the truth's, from {t0} s: {k} × what {name} itself is usually off by ({n} m)",
+        "navHeightOffSigma": "its height up to {max} m from the truth's, from {t0} s: {k} × the uncertainty it logged of itself",
+        "navNotBack": "it did not come back after the GNSS did, at {t} s",
+        "navNumber": "up to {max} m from the truth, at {t} s (no GNSS and no logged uncertainty to judge it by)",
+        "navLost": "{lost}",
+        "navLate": "{v} s late, taken out before it was judged",
+        "navVelOffGnss": "its velocity up to {max} m/s from the truth's on {axis}, from {t0} s: {k} × what the GNSS's own velocity is usually off by",
+        "navVelOffSigma": "its velocity up to {max} m/s from the truth's on {axis}, from {t0} s: {k} × the uncertainty it logged of itself",
+        "navAttOffSigma": "its attitude up to {max}° from the truth's in {axis}, from {t0} s: {k} × the uncertainty it logged of itself",
+        "navVelSteady": "a velocity offset of {v} m/s on {axis} throughout",
+        "navAttSteady": "an offset of {v}° in {axis} throughout",
+        "navVelSteadyFar": "a velocity offset of {v} m/s on {axis} throughout, more than the accuracy the reference states",
+        "navAttSteadyFar": "an offset of {v}° in {axis} throughout, more than the accuracy the reference states",
+        "navJumps": "jumps in position its motion does not explain: {n}×, first at {t} s, up to {v} m - a reset or a glitch taken in",
+        "navApart": "the {n} solutions went up to {max} m apart, at {t} s - usual between them: {usual} m",
         "navErr": "off the truth by more than {lim} m: up to {max} m, from {t0} s",
-        "navcheck": "{check} disagrees {n}× from {t0} s (up to {max} {unit})",
+        "navcheck": "{check}: {n}×, from {t0} s, by up to {max} {unit}",
         "insFar": "the IMU + GPS track goes up to {max} m from it (at {t} s)",
         "noImu": "no IMU - its consistency with the IMU not checked",
         "insAlone": "the IMU integrated alone (no GPS) from this solution's start is {h} m off after {ht} s and beyond {lim} m after {within} s - as an accelerometer bias of {bias} m/s² would drift (an observation: dead reckoning always drifts)",
         "insAloneFar": "more than any accelerometer's bias ({lim} m/s²): the attitude it is turned by (this solution's) or its axes are off - their units, their order or their signs",
         "insAloneHeld": "the IMU integrated alone (no GPS) stays within {lim} m of this solution for the whole {span} s ({final} m at the end; as an accelerometer bias of {bias} m/s²)",
-        "navNoTruth": "no truth to compare with",
+        "navNoTruth": "nothing to compare it with: its error was not checked",
+        "navEach": "there is no true path: the solutions were compared only with each other",
+        "navFrom": "up to {max} m from {ref}, at {t} s - usual between them: {n} m (not the truth itself)",
+        "navTruth": "{rms} m RMS from the truth, up to {max} m",
+        "navNear": "stayed with {ref}, within what is usual between them ({n} m)",
+        "navLeft": "left the other solutions, up to {max} m from the middle of them at {t} s (they stayed within {r} m of each other throughout)",
+        "navLeftThen": "left the other solutions, up to {max} m from the middle of them at {t} s (meanwhile they stayed within {r} m of each other)",
+        "navOdd": "{name} left the others, up to {max} m from the middle of them at {t} s; the others stayed within {r} m of each other throughout",
+        "navOddThen": "{name} left the others, up to {max} m from the middle of them at {t} s; meanwhile the others stayed within {r} m of each other",
         "nav_ok": "{rms} m RMS from the truth; consistent with itself and its IMU",
         "navStdOver": "its own uncertainty is too small: the error is beyond 3 sigma {out}% of the time (median {ratio} sigma)",
         "navStdUnder": "its own uncertainty is much larger than its error (median {ratio} sigma) - it gives up accuracy it has",
@@ -195,9 +234,12 @@ WHY: Dict[str, Dict[str, str]] = {
         "copy": "identical to its command - the same channel recorded twice; not judged",
         "notRecorded": "not in the recording",
         "noTrack": "no position (latitude / longitude) in the recording - the mission cannot be judged",
+        "noOrigin": "the position of {track} is in local metres and nothing says where they start - add \"origin\": [lat, lon, alt] to the site file",
         "covOk": "{n} of {of} points inspected ({pct} %; required {lim} %)",
         "covLow": "only {n} of {of} points inspected ({pct} %; required {lim} %)",
         "covMissed": "not seen: {names}",
+        "covAssumed": "at most {n} of {of} points inspected ({pct} %): no attitude was recorded, so the camera was assumed to look at each point - an upper bound, not a measurement; {lim} % is not proved",
+        "covAssumedLow": "at most {n} of {of} points inspected ({pct} %, {lim} % required): even with the camera assumed to look at each point (no attitude was recorded)",
         "covOmni": "no heading recorded - the sensor is taken to see all around",
         "byNav": "judged on {track}, the vehicle's own position - no truth in the recording",
         "clrOk": "nearest {d} m from {body} at {t} s (to keep: {lim} m)",
@@ -212,17 +254,19 @@ WHY: Dict[str, Dict[str, str]] = {
     },
     "he": {
         "unreadable": "לא ניתן לבדוק: {e}",
-        "poor": "סוטה מהפקודה {n} פעמים, {time} ש' בסך הכול - לראשונה {t0}–{t1} ש', הגדולה {peak} {u} ב-{tPeak} ש'",
+        "poor": "סוטה מהפקודה עד {peak} {u}, ב-{tPeak} ש'; {n} פעמים, {time} ש' בסך הכול, לראשונה ב-{t0}–{t1} ש'",
         "closing": "נסגר על הפקודה בהתמדה ({rate}/ש' בממוצע; {n} פעמים, לראשונה {t0}–{t1} ש'): תגובה איטית או גבול הקצב שלו, לא כשל",
         "brief": "מפגר רגע אחרי מדרגות הפקודה ({n} פעמים, לכל היותר {longest} ש'): איטי מהמדרגות",
         "rate": "מוגבל בגבול הקצב שלו",
         "overshoot": "חורג מעבר למדרגות עד {v} % (ב-{t} ש')",
         "saturated": "ב{edge} שלו ({v}) {share} מהזמן",
         "ratelimit": "נע לכל היותר {rate}/ש' - מעוכב בגללו {share} מהזמן",
-        "inactive": "לא בשליטה ב-{modes} (לא נספר)",
+        "inactive": "לא בשליטה (לא נספר): {modes}",
         "follows": "עוקב אחרי הפקודה: RMS {rms} {u}, השהיה {delay} ש'",
         "spdweight": "{modes}",
         "wpMissed": "נקודת ציון {k} נחלפה במרחק {d} מ' ב-{t} ש' (יותר מ-{lim} מ')",
+        "wpAhead": "ההקלטה נגמרה לפני נקודת ציון {k} (נשארו {d} מ')",
+        "posLate": "מאחר {v} ש': בגלל זה הוא עומד {d} מ' מאחור לאורך הדרך; {rest} מ' נשארים אחרי שמוציאים את ההשהיה",
         "xtrack": "הרגל לנקודה {k} סוטה {d} מ' מהקו ב-{t} ש' (יותר מ-{lim} מ')",
         "wpOk": "{n} נקודות ציון, כל אחת נחלפה בתוך {max} מ'",
         "wpSkipped": "נקודת ציון {k} דולגה: הקרבה הגדולה ביותר אחרי הקודמת לה הייתה {d} מ' ב-{t} ש' (יותר מ-{lim} מ')",
@@ -261,7 +305,7 @@ WHY: Dict[str, Dict[str, str]] = {
         "thrust_thr": "הדחף עולה עם המצערת",
         "thrust_speed": "הדחף יורד עם המהירות (מדחף)",
         "thrust_neg": "דחף שלילי בטבלה",
-        "bias": "הטיה {v} (יותר מ-{lim})",
+        "bias": "הטיה {v} {u} (יותר מ-{lim} {u})",
         "gap": "אין דגימות {v} ש' ב-{t} ש'",
         "lag": "מאחר {v} ש'",
         "sensor_ok": "הטיה {bias}, רעש {noise}, {rate} Hz",
@@ -321,18 +365,44 @@ WHY: Dict[str, Dict[str, str]] = {
         "navAttErr": "הזוויות שלו רחוקות מזוויות האמת {v}° RMS ב{axis} (יותר מ-{lim}°)",
         "navReset": "קפיצות במיקום שהתנועה לא מסבירה: {n} פעמים, הראשונה ב-{t} ש', עד {v} מ' (יותר מ-{lim} מ') - איפוס או תקלה שנקלטה",
         "navSpread": "{n} הפתרונות מתפזרים עד {max} מ' זה מזה ב-{t} ש' (RMS {rms} מ'; יותר מ-{lim} מ')",
-        "navSpreadOk": "{n} הפתרונות נשארים בתוך {max} מ' זה מזה",
+        "navSpreadOk": "{n} הפתרונות נשארים בתוך {max} מ' זה מזה, במרחק אופקי",
         "navActive": "הכלי טס לפי (הקרוב ל-{main}): {segs}",
         "innovOver": "{n} יחסי בדיקה מעל השער - {name} מעל 1 ב-{share} מהזמן (יותר מ-{lim} %), עד {max} ב-{t} ש'",
         "innovOk": "{n} חידושים / יחסי בדיקה הוקלטו, אף אחד לא מעל השער (היחס הגדול {max})",
+        "navOffGnss": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} ממה ש-{name} עצמו סוטה בדרך כלל ({n} מ'){s}",
+        "navOffSigma": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
+        "navOffOthers": "עד {max} מ' מהאמת, מ-{t0} ש': פי {k} מהרחוק ביותר שפתרון אחר הגיע אליו ({n} מ')",
+        "navHeightOffGnss": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מהשגיאה הרגילה של {name} ({n} מ')",
+        "navHeightOffSigma": "הגובה שלו עד {max} מ' מגובה האמת, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
+        "navNotBack": "הוא לא חזר אחרי שה-GNSS חזר, ב-{t} ש'",
+        "navNumber": "עד {max} מ' מהאמת, ב-{t} ש' (אין GNSS ואין אי ודאות רשומה לשפוט לפיהם)",
+        "navLost": "{lost}",
+        "navLate": "מאחר ב-{v} ש', שהוצאו לפני שנשפט",
+        "navVelOffGnss": "המהירות שלו עד {max} מ'/ש' ממהירות האמת בציר {axis}, מ-{t0} ש': פי {k} מהשגיאה הרגילה של המהירות של ה-GNSS",
+        "navVelOffSigma": "המהירות שלו עד {max} מ'/ש' ממהירות האמת בציר {axis}, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
+        "navAttOffSigma": "הזוויות שלו עד {max}° מזוויות האמת ב{axis}, מ-{t0} ש': פי {k} מאי הוודאות שהוא עצמו רשם",
+        "navVelSteady": "היסט מהירות של {v} מ'/ש' בציר {axis} לכל האורך",
+        "navAttSteady": "היסט של {v}° ב{axis} לכל האורך",
+        "navVelSteadyFar": "היסט מהירות של {v} מ'/ש' בציר {axis} לכל האורך, יותר מהדיוק שהייחוס מצהיר עליו",
+        "navAttSteadyFar": "היסט של {v}° ב{axis} לכל האורך, יותר מהדיוק שהייחוס מצהיר עליו",
+        "navJumps": "קפיצות במיקום שהתנועה לא מסבירה: {n} פעמים, הראשונה ב-{t} ש', עד {v} מ' - איפוס או תקלה שנקלטה",
+        "navApart": "{n} הפתרונות התרחקו עד {max} מ' זה מזה, ב-{t} ש' - רגיל ביניהם: {usual} מ'",
         "navErr": "רחוק מהאמת יותר מ-{lim} מ': עד {max} מ', מ-{t0} ש'",
-        "navcheck": "{check} אינו מתיישב {n} פעמים מ-{t0} ש' (עד {max} {unit})",
+        "navcheck": "{check}: {n} פעמים, מ-{t0} ש', עד {max} {unit}",
         "insFar": "מסלול ה-IMU + GPS מתרחק ממנו עד {max} מ' (ב-{t} ש')",
         "noImu": "אין IMU - העקביות מול ה-IMU לא נבדקה",
         "insAlone": "ה-IMU מוכלל לבדו (בלי GPS) מנקודת ההתחלה של הפתרון הזה רחוק {h} מ' אחרי {ht} ש', ויוצא מעבר ל-{lim} מ' אחרי {within} ש' - כמו שהטיה של {bias} מ'/ש'² במד התאוצה הייתה סוחפת (תצפית: ניווט עיוור תמיד נסחף)",
         "insAloneFar": "יותר מהטיה של כל מד תאוצה ({lim} מ'/ש'²): הזווית שלפיה הוא מסובב (של הפתרון הזה) או הצירים שלו שגויים - היחידות, הסדר או הסימנים",
         "insAloneHeld": "ה-IMU מוכלל לבדו (בלי GPS) נשאר בתוך {lim} מ' מהפתרון הזה לאורך כל {span} ש' ({final} מ' בסוף; כמו הטיה של {bias} מ'/ש'² במד התאוצה)",
-        "navNoTruth": "אין אמת להשוות אליה",
+        "navNoTruth": "אין למה להשוות אותו: השגיאה שלו לא נבדקה",
+        "navEach": "אין מסלול אמת; הושוו רק הפתרונות זה לזה",
+        "navFrom": "התרחק עד {max} מ' מ-{ref}, ב-{t} ש' - רגיל ביניהם: {n} מ' (לא האמת עצמה)",
+        "navTruth": "{rms} מ' RMS מהאמת, עד {max} מ'",
+        "navNear": "נשאר עם {ref}, בתוך מה שרגיל ביניהם ({n} מ')",
+        "navLeft": "התרחק משאר הפתרונות, עד {max} מ' מהאמצע שלהם ב-{t} ש' (הם נשארו בטווח של {r} מ' זה מזה לאורך כל ההקלטה)",
+        "navLeftThen": "התרחק משאר הפתרונות, עד {max} מ' מהאמצע שלהם ב-{t} ש' (באותו זמן הם נשארו בטווח של {r} מ' זה מזה)",
+        "navOdd": "{name} התרחק מהאחרים, עד {max} מ' מהאמצע שלהם ב-{t} ש'; האחרים נשארו בטווח של {r} מ' זה מזה לאורך כל ההקלטה",
+        "navOddThen": "{name} התרחק מהאחרים, עד {max} מ' מהאמצע שלהם ב-{t} ש'; באותו זמן האחרים נשארו בטווח של {r} מ' זה מזה",
         "nav_ok": "{rms} מ' RMS מהאמת; עקבי עם עצמו ועם ה-IMU שלו",
         "navStdOver": "אי-הוודאות שהוא מדווח קטנה מדי: השגיאה מעבר ל-3 סיגמא {out}% מהזמן (חציון {ratio} סיגמא)",
         "navStdUnder": "אי-הוודאות שהוא מדווח גדולה בהרבה מהשגיאה (חציון {ratio} סיגמא) - הוא מוותר על דיוק שיש לו",
@@ -343,9 +413,12 @@ WHY: Dict[str, Dict[str, str]] = {
         "copy": "זהה לפקודה שלו - אותו ערוץ הוקלט פעמיים; לא נשפט",
         "notRecorded": "לא בהקלטה",
         "noTrack": "אין מיקום (קו רוחב / אורך) בהקלטה - אי אפשר לשפוט את המשימה",
+        "noOrigin": "המיקום של {track} הוא במטרים מקומיים ואין מה שאומר איפה הם מתחילים - להוסיף לקובץ האתר \"origin\": [lat, lon, alt]",
         "covOk": "{n} מתוך {of} נקודות נבדקו ({pct} %; נדרש {lim} %)",
         "covLow": "רק {n} מתוך {of} נקודות נבדקו ({pct} %; נדרש {lim} %)",
         "covMissed": "לא נראו: {names}",
+        "covAssumed": "לכל היותר {n} מתוך {of} נקודות נבדקו ({pct} %): לא הוקלט כיוון, ולכן הונח שהמצלמה מביטה בכל נקודה - זה חסם עליון ולא מדידה; {lim} % לא הוכחו",
+        "covAssumedLow": "לכל היותר {n} מתוך {of} נקודות נבדקו ({pct} %, נדרשים {lim} %): גם בהנחה שהמצלמה מביטה בכל נקודה (לא הוקלט כיוון)",
         "covOmni": "לא הוקלט כיוון - החיישן נחשב כרואה לכל הכיוונים",
         "byNav": "נשפט לפי {track}, המיקום של הכלי עצמו - אין אמת בהקלטה",
         "clrOk": "הקרוב ביותר {d} מ' מ-{body} ב-{t} ש' (לשמור: {lim} מ')",
@@ -379,6 +452,12 @@ def _v(x: Any) -> str:
     return str(x)
 
 
+def axis_word(a: Any, lang: str) -> str:
+    """An axis in words: roll, heading, "path y" (across the path); a letter stays."""
+    a = str(a)
+    return AXIS_HE.get(a, a.replace("path ", "מסלול ")) if lang == "he" else a
+
+
 def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
     """one reason in words"""
     W = WHY.get(lang, WHY["en"])
@@ -397,9 +476,9 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = ", ".join(EVENT.get(lang, EVENT["en"]).get(z, z) for z in x)
         elif k == "modes" and code == "spdweight":
             vals[k] = "; ".join(f"{m['mode'] or '—'} {_v(m['weight'])} ({HOLDS.get(lang, HOLDS['en'])[m['holds']]})" for m in x)
-        elif k in ("axes", "axis", "into") and code.startswith("mix") and lang == "he":    # GN5: the mixer's axes in words
+        elif k in ("axes", "axis", "into") and lang == "he" and x is not None:    # GN5: the axes in words
             z = x if isinstance(x, list) else [x]
-            vals[k] = ", ".join(AXIS_HE.get(str(a), str(a)) for a in z)
+            vals[k] = ", ".join(axis_word(a, lang) for a in z)
         elif k == "path" and code == "sweepOk":           # GN7: where the sweep went in
             vals[k] = {"en": {"command": "closed loop, through its command", "mixer": "into the mixer", "open": "into the mixer, the loop above it open",
                               "closedAround": "into the mixer, the loop above it closed around it"},
@@ -413,7 +492,7 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
         elif k == "form":
             vals[k] = {"en": {"matrix": "its matrix", "geometry": "from its geometry"}, "he": {"matrix": "המטריצה שלו", "geometry": "מהגאומטריה שלו"}}.get(lang, {}).get(str(x), str(x))
         elif (k == "modes" and code != "ctrlModes") or k == "axes":
-            vals[k] = ", ".join(str(z) for z in x)
+            vals[k] = ", ".join(NO_MODE.get(lang, NO_MODE["en"]).get(str(z), str(z)) for z in x)
         elif k == "names":
             more = int(v.get("more") or 0)
             vals[k] = ", ".join(str(z) for z in x) + ((" (+%d)" % more) if more else "")
@@ -421,12 +500,20 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
             vals[k] = ", ".join("%s %s" % (tk.upper(), _v(tv)) for tk, tv in x.items())
         elif k == "modes" and code == "ctrlModes":
             vals[k] = "; ".join(ctrl_words(m, lang) for m in x)
+        elif k == "s" and code.startswith("navOff"):    # (it was "1.1 s of flight": read as how long it lasted)
+            vals[k] = "" if x is None else ""
+        elif k == "lost":                                # what it did while the vehicle had no GNSS: the words of the line over the map
+            from app.run_nav import lost_said
+            vals[k] = lost_said(x, lang).rstrip(".").replace("The GNSS", "the GNSS", 1)      # inside a list of reasons
+        elif k == "k" and code.startswith("nav") and isinstance(x, (int, float)):
+            vals[k] = "%.0f" % x if x >= 10 else "%.2g" % x
         elif k == "src":
             vals[k] = {"truth": "the truth" if lang == "en" else "האמת", "imu": "the IMU" if lang == "en" else "ה-IMU"}.get(str(x), str(x))
         elif k == "segs":                                # GN2: the solution flown on, stretch by stretch
             vals[k] = ", ".join("%s %s–%s s" % (sg["name"], secs(sg["t0"]), secs(sg["t1"])) for sg in x[:12])
-        elif k == "axis" and lang == "he":
-            vals[k] = {"roll": "גלגול", "pitch": "עלרוד", "heading": "כיוון"}.get(str(x), str(x))
+        elif k == "check" and code == "navcheck":           # which two of its own quantities do not agree - not the check's code
+            vals[k] = {"en": {"posvel": "its velocity does not agree with how its position moves", "velimu": "its velocity does not agree with the IMU's accelerations", "gyroatt": "its attitude does not agree with the gyros"},
+                       "he": {"posvel": "המהירות שלו לא מתיישבת עם תנועת המיקום שלו", "velimu": "המהירות שלו לא מתיישבת עם התאוצות של ה־IMU", "gyroatt": "הזווית שלו לא מתיישבת עם הג'ירו"}}.get(lang, {}).get(str(x), str(x))
         elif k == "dr":                                  # GN1: a circle's radius against the planned one, when there is one
             vals[k] = "" if x is None else (", %s m from the planned" if lang == "en" else ", %s מ' מהמתוכנן") % _v(x)
         elif k in ("pct", "real") and isinstance(x, (int, float)):
@@ -445,13 +532,14 @@ def why_text(code: str, v: Dict[str, Any], lang: str) -> str:
     if not v.get("u"):                                   # no unit known: none written (not "—")
         t = t.replace(" {u}", "")
     try:
-        # Hebrew counts once in its own words ("פעם אחת", not "1 פעמים"); English writes 1×
-        return _ONCE_HE.sub("פעם אחת", t.format(**vals)) if lang == "he" else t.format(**vals)
+        # once in words, in both languages ("פעם אחת", not "1 פעמים"); "1×" beside a command was read as a factor
+        return _ONCE_HE.sub("פעם אחת", t.format(**vals)) if lang == "he" else _TIMES.sub(lambda m: "once" if m[1] == "1" else m[1] + " times", t.format(**vals))
     except (KeyError, IndexError):
         return t
 
 
 _ONE = {"modeChains": "c", "ctrlModes": "n", "unitsOk": "n"}      # the count that decides a reason's singular form (`<code>1`)
+_TIMES = re.compile(r"(?<![\d.,])(\d+)×")
 _ONCE_HE = re.compile(r"(?<![\d.,])1 פעמים")
 
 
@@ -464,6 +552,8 @@ def element_name(name: str, lang: str) -> str:
         return "סריקה " + name[6:]
     if lang == "he" and name.endswith(" · IMU alone"):       # INS1: "<solution> · IMU alone"
         return name[:-len(" · IMU alone")] + " · IMU לבדו"
+    if lang == "he" and name.endswith(" (achieved)"):
+        return name[:-len(" (achieved)")] + " (בפועל)"
     return ELEMENT_HE.get(name, name) if lang == "he" else name
 
 
@@ -548,23 +638,23 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
     when neither the Settings nor the file chose a kind of vehicle."""
     from app import thresholds
     from app.reportparts import state_signals
-    from svcore.objects import detect, resolve_frames
+    from svcore.objects import apply_names, find_objects
+    from app.names import names_of
     lr = store.get(rid)
     ids = [f"{rid}/{n}" for n in lr.run.signals]
 
     def read(sid):
         t, y = store.signal(sid)
         return np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
-    objs = resolve_frames(detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name)["candidates"], read)
+    d = find_objects([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name, read, lr.run.beside or lr.run.file_path)
+    d = apply_names(d, names_of(store, rid), rid, list(lr.run.signals))      # REV-S3: a class corrected, an object named
+    objs = d["candidates"]
     sts = state_signals(store, [rid])
     states = list(dict.fromkeys([i for i in ids if store.labels(i)] + list(sts)))
     p = ch.plan(ids, objs, states)
-    modes = None
-    if sts:
-        t, y = read(sts[0])
-        lab = store.labels(sts[0]) or {}
-        ok = np.isfinite(y)
-        modes = (t[ok], [lab.get(int(v), str(int(v)) if float(v).is_integer() else str(v)) for v in y[ok]])
+    p["unplaced"] = [c["name"] for c in d["bare"]]        # INS-L3: x / y / z with nothing that says where they start
+    from app.loops import run_modes
+    modes = run_modes(store, rid)
     mf = model_path or ch.find_model_file(lr.run.beside or (lr.run.file_path if not lr.run.file_path.startswith("python:") else None))
     model = None
     model_err = None
@@ -575,15 +665,11 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         except (OSError, ValueError) as e:
             model_err = f"{os.path.basename(mf)}: {e}"
     # IN1: the site file beside the recording - the mission is judged against it, its bodies and points are places
-    sf = st_.find_site_file(lr.run.beside or lr.run.file_path)
-    site = None
-    site_err = None
-    if sf:
-        try:
-            site = st_.load(sf)
-            p["siteFile"] = sf
-        except (OSError, st_.SiteError) as e:
-            site_err = f"{os.path.basename(sf)}: {e}"
+    # and the 3D models placed on the map as structures to keep away from
+    site, sf, site_err = site_of(store, rid)
+    if sf and not site_err:
+        p["siteFile"] = sf
+    p["site"] = bool(site)
     lim = thresholds.for_run(store, rid, opts)
     pick = None
     try:
@@ -598,8 +684,55 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
                 lim["values"][k] = v
     from app.validity import active_window
     w = active_window(store, rid)
+    q_, read_ = p, read
+    unplaced = [o["name"] for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o and o.get("pos") in ("ned", "enu") and not o.get("origin")]
+    # GEN 7: local metres that start nowhere known - the distances are worked out all the same (not beside a site: its bodies
+    # stand somewhere, and against them only a track with a place of its own is judged)
+    if unplaced and not site:
+        from svcore.objects import as_lla, for_distances
+        away: Dict[str, Any] = {}
+
+        def lla(o):
+            got = as_lla(for_distances(o), read) if o else None
+            if got and got[0].get("local"):
+                away.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
+                return {**got[0], "origin": None}
+            return o
+        p = {**p, "truth": lla(p.get("truth")), **{k: [lla(o) for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")}}
+        as_read = read
+        read = lambda i: away[i](i) if i in away else as_read(i)         # noqa: E731
+        q_, read_ = p, read
+    if site and site.get("origin"):                      # INS-L: tracks in local metres, placed where the site says
+        from svcore.objects import as_lla
+        made: Dict[str, Any] = {}
+
+        def put(o):
+            got = as_lla(o, read, site["origin"]) if o else None
+            if got and got[0].get("local"):
+                made.update({got[0]["picks"][k]["id"]: got[1] for k in ("lat", "lon", "alt")})
+            return got[0] if got else o
+        q_ = {**p, "truth": put(p.get("truth")), "navigation": [put(o) for o in p["navigation"]], "receivers": [put(o) for o in p["receivers"]]}
+        read_ = lambda i: made[i](i) if i in made else read(i)          # noqa: E731
+    try:                                                 # what the navigation is compared with: the same for the check, the map and the report
+        q_["reference"] = reference.choose([o for o in [q_.get("truth"), *q_["receivers"], *q_["navigation"]] if o], read_, ids, run_nav.reference_of(store, rid))
+        q_.update(labels=store.labels, own=ch.own_limit(ch.options(lim["values"]), "navErr"))
+        q_["navAnswer"] = p["navAnswer"] = chain_answer.navigation(q_, read_, ids)
+    except Exception:                                    # the stages stand without it
+        log.warning("the navigation's reference could not be found", exc_info=True)
     r = ch.check(p, read, store.is_state, modes, lim["values"], model, ids, site, (w["t0"], w["t1"]) if w else None)
     r["window"] = w
+    try:                                                 # WA-6: what the run came to, over the map
+        r["answer"] = chain_answer.answer(q_, read_, ids, r["stages"], float(lim["values"].get("wpRadius") or 50.0), modes)
+        if r["answer"] and r["answer"].get("nav"):       # WA-12: what came and went with the navigation's gap
+            from app.run_gaps import reason
+            r["answer"]["why"] = (reason(store, rid, lang, "nav") or {}).get("said")
+        r["answer"]["said"] = run_nav.words(r["answer"], lang)
+        from app.sites import heights_drawn, heights_of_local
+        flown = next((o for o in [p.get("truth"), *p["navigation"], *p["receivers"]] if o), None) if not unplaced else None
+        r["answer"]["heights"] = heights_drawn(store, rid, flown["picks"]) if flown and flown.get("pos") == "lla" and not flown.get("local") else heights_of_local(store, rid, flown) if flown else None
+    except Exception:                                    # the stages stand without it
+        log.warning("the run's answer could not be made", exc_info=True)
+        r["answer"] = None
     r["thresholds"] = thresholds.public(lim)
     r["thresholdsWords"] = thresholds.words(lim, lang)
     if pick:                                             # GN8b: which platform judged, and what it does not ask
@@ -621,23 +754,21 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
         if row.get("record"):
             row["text"] += " - " + ("record: " if lang == "en" else "להקליט: ") + record_words(row["record"], lang)
     site_out = None
-    if sf:
-        key = "site-" + re.sub(r"[^a-z0-9]+", "-", os.path.basename(os.path.dirname(sf)).lower())[:20]
-        pl = st_.places(site, key) if site else []
-        if site and any(m.get("look") for m in site.get("models") or []):
-            # IN9: a model that only shows the structure stands inside the bodies the checks use - in the app the bodies
-            # are then there but not drawn (their eye in the Places panel), so the model is what is seen
-            pl = [{**q, "hidden": True} if q["kind"] == "area" else q for q in pl]
-        site_out = {"file": sf, "error": site_err, "name": site["name"] if site else "", "places": pl,
+    if sf or site:
+        placed = site["models"][len(site["models"]) - site.get("placed", 0):] if site else []     # on the map already
+        own = {**site, "models": site["models"][:len(site["models"]) - len(placed)]} if site else None
+        pl = st_.file_places(own, sf or "") if own else []
+        site_out = {"placed": placed, "file": sf, "error": site_err, "name": site["name"] if site else "", "places": pl,
                     "sensor": site["sensor"] if site else None, "limits": site["limits"] if site else None}
     extra = {"_mission": r.get("missionSeries") or {}, "_navSeries": r.get("navSeries") or {}, "_plan": p, "_read": read} if series else {}
     return {**extra, "site": site_out,
             "runId": rid, "file": lr.name, "stages": r["stages"], "table": r["table"], "options": r["options"],
             "thresholds": r["thresholds"], "thresholdsWords": r["thresholdsWords"],
-            "thresholdsWordsFinal": r["thresholdsWordsFinal"], "window": r["window"],
-            "plan": {"stages": p["stages"], "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
+            "thresholdsWordsFinal": r["thresholdsWordsFinal"], "window": r["window"], "answer": r["answer"],
+            "plan": {"stages": p["stages"], "unplacedLocal": unplaced, "loops": p["loops"], "outputs": p["outputs"], "mixer": p["mixer"], "speedWeight": p["speedWeight"],
                      "sensors": [{k: v for k, v in s.items()} for s in p["sensors"]],
                      "objects": {k: [o["name"] for o in p[k]] for k in ("navigation", "receivers", "waypoints", "targets")},
+                     "reference": (p.get("navAnswer") or {}).get("ref"),
                      "truth": p["truth"]["name"] if p.get("truth") else None, "modelFile": p.get("modelFile"), "modelError": model_err},
             "profile": {"kind": pick["profile"]["kind"], "chosen": pick["chosen"]} if pick else None,
             "mode": sts[0] if sts else None, "statusWords": STATUS.get(lang, STATUS["en"]), "stageWords": STAGE.get(lang, STAGE["en"]),
@@ -646,10 +777,12 @@ def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", mo
 
 # ------------------------------------------------------------------------------------------------ the report part
 
-_RECORD_HE = (("a parameters file beside the recording:", "קובץ פרמטרים ליד ההקלטה:"), ("and the truth:", "והאמת:"),
+_RECORD_HE = (("a site file beside the recording: <name>.site.json or site.json (structures, points to inspect, sensor, limits); the camera:",
+               "קובץ אתר ליד ההקלטה: <name>.site.json או site.json (מבנים, נקודות לבדיקה, חיישן, גבולות); המצלמה:"),
+              ("a parameters file beside the recording:", "קובץ פרמטרים ליד ההקלטה:"), ("and the truth:", "והאמת:"),
               ("and the outputs", "והיציאות"),
               ("- the truth: a flight log has none; record a simulation (e.g. ArduPilot SITL logs it as SIM / SIM2)",
-               "- האמת: ביומן טיסה אין אותה; הקלט סימולציה (למשל ArduPilot SITL רושם אותה כ-SIM / SIM2)"))
+               "- האמת: בלוג טיסה אין אותה; הקליטו סימולציה (למשל ArduPilot SITL רושם אותה כ-SIM / SIM2)"))
 
 
 def record_words(text: str, lang: str) -> str:
@@ -689,7 +822,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "pid_head": ["Controller", "Status", "P", "I", "D", "FF", "At a stop", "Wind-up", "Reset at a mode change"],
             "wp_head": ["#", "Planned (lat, lon, alt)", "Reached", "Nearest (m)", "At (s)", "Altitude at it (m)", "Cross-track max / RMS (m)", "Circle (radius; off its circle, RMS)"],
             "wp_lead": "**The path against its {n} waypoints** ({shape}; judged on {src} `{track}`{frame}).",
-            "wp_list": "the mission's list", "wp_held": "the waypoint in force", "wp_yes": "yes", "wp_no": "skipped", "wp_miss": "missed",
+            "wp_list": "the mission's list", "wp_held": "the waypoint in force", "wp_yes": "yes", "wp_no": "skipped", "wp_miss": "missed", "wp_ahead": "the recording ended before it",
             "wp_src": {"truth": "the truth", "navigation": "the navigation", "receiver": "the GPS"},
             "wp_frame": {"start": "; planned altitudes above the start", "msl": "; planned altitudes above sea level"},
             "wp_other": "Non-navigation commands (listed, not judged): {items}.", "wp_cmd": "command {c} at {t} s",
@@ -722,7 +855,7 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
             "pid_head": ["בקר", "מצב", "P", "I", "D", "FF", "בקצה", "צבירה", "איפוס במעבר מוד"],
             "wp_head": ["#", "מתוכנן (קו רוחב, אורך, גובה)", "הושגה", "הקרוב ביותר (מ')", "ב- (ש')", "הגובה בה (מ')", "סטייה מהקו מקס' / RMS (מ')", "הקפה (רדיוס; מחוץ למעגל, RMS)"],
             "wp_lead": "**המסלול מול {n} נקודות הציון** ({shape}; נשפט לפי {src} `{track}`{frame}).",
-            "wp_list": "רשימת המשימה", "wp_held": "נקודת הציון בתוקף", "wp_yes": "כן", "wp_no": "דולגה", "wp_miss": "הוחמצה",
+            "wp_list": "רשימת המשימה", "wp_held": "נקודת הציון בתוקף", "wp_yes": "כן", "wp_no": "דולגה", "wp_miss": "הוחמצה", "wp_ahead": "ההקלטה נגמרה לפניה",
             "wp_src": {"truth": "האמת", "navigation": "הניווט", "receiver": "ה-GPS"},
             "wp_frame": {"start": "; גבהים מתוכננים מעל נקודת ההתחלה", "msl": "; גבהים מתוכננים מעל פני הים"},
             "wp_other": "פקודות שאינן ניווט (מפורטות, לא נשפטות): {items}.", "wp_cmd": "פקודה {c} ב-{t} ש'",
@@ -730,17 +863,17 @@ H: Dict[str, Dict[str, Any]] = {"en": {"title": "The chain end to end - {f}", "i
 
 
 def chain_files(store, rids: Sequence[str]) -> List[str]:
-    """the open files with at least two stages of the chain and the evidence of one (ch.is_chain): the library offers
+    """the open files with the evidence of a run (ch.is_chain): the library offers
     the part, the ready report, for them"""
-    from svcore.objects import detect
+    from svcore.objects import detect, with_site
+    from svcore.site import origin_beside
     out = []
     for rid in rids:
         lr = store.get(rid)
         ids = [f"{rid}/{n}" for n in lr.run.signals]
-        objs = detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name)["candidates"]
+        objs = with_site(detect([(i, i.split("/", 1)[1]) for i in ids], rid, lr.name), origin_beside(lr.run.beside or lr.run.file_path))["candidates"]
         p = ch.plan(ids, objs, [i for i in ids if store.labels(i)])
-        n = len(p["stages"]) + (1 if "model" not in p["stages"] and ch.find_model_file(lr.run.beside or lr.run.file_path) else 0)
-        if n >= 2 and ch.is_chain(p):
+        if ch.is_chain(p):
             out.append(rid)
     return out
 
@@ -752,7 +885,9 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
     want = arg.strip().lower()
     if want and want not in PART_STAGES:
         raise PartError("[[chain %s]]: no such stage - %s." % (want, ", ".join(PART_STAGES)))
-    files = chain_files(p.store, rids)
+    # a site to be judged against needs a way flown, not a chain
+    files = [r for r in rids if has_site(p.store, r)] if want == "mission" else []
+    files = files or chain_files(p.store, rids)
     if not files:
         p.say("*%s*" % W["none"])
         return
@@ -765,7 +900,10 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         return
     if want == "method":
         from app.reportparts_method import method
+        n = len(p.md)
         method(p, files, L)
+        if len(p.md) > n and p.md[n][:1] not in "|-#[!<":
+            p.md[n] = SOUND * 2 + p.md[n]                # what the marks mean is no mark of this section
         return
     if want == "identify":
         from app.reportparts_identify import identify
@@ -781,6 +919,8 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
         _imu_part(p, files, L)
         return
     results = []
+    # several runs of one mission: what they share is said once, and only a run unlike the others is one to look at
+    siblings = run_nav.group(p.store, files, L) if want in ("", "navigation", "table") and len(files) > 2 else None
     for rid in files:
         r = doc_chain(p, rid, L, series=True)
         results.append(r)
@@ -809,9 +949,11 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
             for line in words:
                 p.say("*%s*" % line)
         if not want or want == "table":
-            _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")))
+            _table(p, r, L, f, heading=not want, recorded=bool(o.get("recorded")), rid=rid)
         for row in r["table"]:                           # what to look at: the stages this part writes
             if want and want != "table" and row["stage"] != want:
+                continue
+            if siblings and row["stage"] == "navigation" and row["status"] == "doubt" and rid not in siblings["marked"]:
                 continue
             if row["status"] in ("error", "limit", "doubt"):
                 # an observation (spec ★ A2): ⚠, never ✖ - an element off its bound still ranks first
@@ -819,8 +961,41 @@ def chain(p: Part, rids: List[str], arg: str, o: Dict):
                 p.hl("warn", 20 if row["status"] == "error" else 5, ("%s · " % f if len(files) > 1 else "") + W["hl"].format(s=STAGE[L][row["stage"]], e=row["label"], w=row["text"]),
                      t=(float(wv["t0"]), float(wv.get("t1") or wv["t0"])) if wv else None, run=rid)
                 p.highlights[-1]["stage"] = row["stage"]         # RP-1: the opening ranks what flew before what describes the model
+    if want in ("", "navigation", "table") and siblings:
+        p.say("**%s** - %s" % (STAGE[L]["navigation"], siblings["line"]))
     if want in ("", "mission") and sum(1 for r in results if r["stages"].get("mission")) > 1:
         _mission_runs(p, results, L)
+
+
+SOUND = "\u2063"             # before a stage's answer that says nothing is off: seen by nobody, read by the page's folding
+
+
+def _answer(p: Part, r: Dict, s: str, many: bool) -> None:
+    """GEN 8: a stage opens with its one answer and the small table that proves it (app/stage_cards.py) - the page's own words;
+    everything else of the stage follows, closed in a page that folds."""
+    from app.departures import stage_head
+    from app.reportparts_verdicts import doc_departures
+    from app.stage_cards import cards
+    d = doc_departures(p, r["runId"])
+    key = ("stageCards", r["runId"], p.lang)
+    from app.reportparts import _SHARED
+    memo = _SHARED.get(id(p.extra))
+    memo = {} if memo is None else memo
+    if key not in memo:
+        memo[key] = cards(p.store, r["runId"], r, d, p.lang)
+    card = memo[key].get(s)
+    if not card:
+        return
+    own = stage_head(d, s, p.lang)
+    head = own[1] + "." if own else card["ok"]
+    if head:
+        p.say(("" if own else SOUND) + "**%s**" % head)      # (its section's mark follows this sentence, not its table: reportdoc._fold)
+    if card["rows"]:
+        p.say(table(card["cols"], [["**%s**" % c if x["off"] and not i else c for i, c in enumerate(x["cells"])] for x in card["rows"]]))
+    if card["foot"]:
+        p.say("*%s*" % card["foot"])
+    if (head or card["rows"]) and not many and s in STAGE["en"]:
+        p.say("#### %s" % {"en": "Every check of this stage", "he": "כל הבדיקות של השלב הזה"}[p.lang if p.lang == "he" else "en"])
 
 
 def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
@@ -833,6 +1008,8 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         return
     els = st["elements"]
     sw = r["statusWords"]
+    if not o.get("table"):
+        _answer(p, r, s, many)
     if s == "sixdof":
         e = els[0]
         p.say("**%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]))
@@ -921,7 +1098,7 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
         n = e.get("numbers") or {}
         kind = r["kindWords"].get(e.get("kind") or "", e.get("kind") or "")
         rows.append([e["label"], kind, sw[e["status"]], _v(n.get("rms")), _v(n.get("delay")),
-                     ("%.0f %%" % n["overshoot"]) if isinstance(n.get("overshoot"), (int, float)) else "—", e["text"]])
+                     over_text(n, p.lang), e["text"]])
     if rows:
         p.say(table(W["loop_head"], rows))
     pids = [e for e in els if e.get("kind") == "pid"]
@@ -939,7 +1116,7 @@ def _stage(p: Part, r: Dict, s: str, o: Dict, L: str, many: bool):
             p.say(table(W["ctrl_head"], [[x["mode"] or "—", secs(x["t0"]), secs(x["t1"]), ctrl_words(x["control"], p.lang)] for x in e["numbers"]["segments"]]))
         elif e.get("kind") == "accel" and (e.get("numbers") or {}).get("segments"):
             n = e["numbers"]
-            p.say(W["acc_lead"].format(name=e["element"].replace(" (achieved)", ""), src=W["wp_src"].get(n.get("source") or "", n.get("source") or ""), axis=n.get("axis")))
+            p.say(W["acc_lead"].format(name=e["element"].replace(" (achieved)", ""), src=W["wp_src"].get(n.get("source") or "", n.get("source") or ""), axis=axis_word(n.get("axis"), p.lang)))
             p.say(table(W["acc_head"], [[x["mode"] or "—", secs(x["t0"]), secs(x["t1"]), _v(x["rms"]), _v(x["mean"]), _v(x["delay"]), _v(x["max"]), _v(x["span"])]
                                         for x in n["segments"]]))
     if o.get("table"):
@@ -1010,7 +1187,7 @@ def _waypoints(p: Part, n: Dict, W: Dict, sw: Dict):
     rows = []
     for lg in legs:
         plan = "%.6f, %.6f%s" % (lg["lat"], lg["lon"], "" if lg.get("altPlan") is None else ", %s" % _v(lg["altPlan"]))
-        got = W["wp_yes"] if lg["reached"] else (W["wp_no"] if n.get("shape") == "list" else W["wp_miss"])
+        got = W["wp_yes"] if lg["reached"] else W["wp_ahead"] if lg.get("unfinished") else (W["wp_no"] if n.get("shape") == "list" else W["wp_miss"])
         alt = "—" if lg.get("alt") is None else _v(lg["alt"]) + ("" if lg.get("altErr") is None else " (%+.1f)" % lg["altErr"])
         xt = "—" if lg.get("xtrack") is None else "%s / %s" % (_v(lg["xtrack"]), _v(lg.get("xtrackRms")))
         orb = lg.get("orbit")
@@ -1023,7 +1200,25 @@ def _waypoints(p: Part, n: Dict, W: Dict, sw: Dict):
         p.say(W["wp_edits"].format(items=", ".join(W["wp_edit"].format(k=x["seq"], t=secs(x["t"])) for x in n["edits"][:30])))
 
 
-def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = False):
+def _by_the_list(p: Part, rid: str, items: List[Dict], L: str) -> Tuple[List[Dict], int]:
+    """(the table's elements as the ONE list of departures has them, how many departures it has): an element it names is off, with the list's
+    own size and times - its own check measures the same event by another rule, and one event had three sizes. What another element
+    says of the same moment (three solutions apart, one of them named) is left out."""
+    from app.departures import text_of
+    from app.reportparts_verdicts import doc_departures
+    dep = [x for q in doc_departures(p, rid)["items"] for x in [q, *q["with"]]]
+    bare = lambda s: re.sub(r"[\u2066-\u2069]", "", str(s or ""))                                  # noqa: E731
+    out = []
+    for x in items:
+        ids = {i.split("/", 1)[-1] for i in x.get("ids") or []}
+        q = next((q for q in dep if set(q["signals"][-1:]) & ids or bare(x["label"]) and bare(x["label"]) in (bare(q.get("object")), *map(bare, q["signals"]))), None)
+        if q is None and x["status"] in ("error", "limit", "doubt") and any(d["stage"] == x["stage"] and d["stage"] == "navigation" and not d["signals"] for d in dep):
+            continue                                     # the solutions apart: the one that left is a row already
+        out.append({**x, "status": "error", "text": text_of({**q, "with": []}, L, bold=False).rstrip(".")} if q and x["status"] != "none" else x)
+    return out, len(dep)
+
+
+def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = False, rid: str = ""):
     """`recorded` (the automatic report): only what this recording lets the app judge - a copter is not asked for a
     6-DOF, a model or a mixer (spec ★ A4); what is left out is named in one line. An IMU said sound only by a
     navigation check that did not run is partly checked, never sound."""
@@ -1033,9 +1228,12 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
     nav = any(x["stage"] == "navigation" and x["status"] != "none" for x in r["table"])
     items = []
     for x in r["table"]:
+        if recorded and any(k == "cut" for k, _ in x.get("why") or []):
+            continue                                     # a prediction, nothing the recording did: the stage's own part has it
         if x["status"] == "ok" and not nav and any(k == "imu_ok" for k, _ in x.get("why") or []):
             x = {**x, "status": "partial", "text": W["imu_partial"].format(text=x["text"])}
         items.append(x)
+    items, listed = _by_the_list(p, rid, items, L) if recorded and rid else (items, 0)
     # RP-1: at a glance (`recorded`) the table is what is off, limited or only partly checked; the sound elements are
     # named in one line under it (their reasons are the stages' own sections, in the End to end report)
     shown = [x for x in items if not (recorded and x["status"] in ("none", "ok"))]
@@ -1053,6 +1251,8 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
                               for x in items if recorded and x["status"] == "none" and x["stage"] in there))
     if left:
         p.say(W["unasked"].format(list=", ".join(left)))
+    if listed:                                           # what is off is counted once, by the list the report opens with
+        return
     bad = [x for x in r["table"] if x["status"] == "error"]
     lim = [x for x in r["table"] if x["status"] == "limit"]
     dbt = [x for x in r["table"] if x["status"] == "doubt"]
@@ -1067,7 +1267,8 @@ def _table(p: Part, r: Dict, L: str, f: str, heading: bool, recorded: bool = Fal
 # ------------------------------------------------------------------------------------------------ the mission (IN1)
 
 M: Dict[str, Dict[str, Any]] = {
-    "en": {"site": "Judged against `{file}`: {b} bodies, {n} points to inspect; the sensor sees {range} m within {fov}°{inc}; to keep {clr} m from every body; {cov} % of the points required.",
+    "en": {"placed": "Judged against the 3D models placed on the map as structures to keep away from, with the distance to keep: {list}.",
+           "site": "Judged against `{file}`: {b} bodies, {n} points to inspect; the sensor sees {range} m within {fov}°{inc}; to keep {clr} m from every body; {cov} % of the points required.",
            "inc": ", a surface from at most {v}° off its front", "photos": " A point counts when a photograph was taken while it was in view (the shutter is recorded).",
            "site_err": "*The site file could not be read - {e}. The mission is not judged.*",
            "head": ["Point", "Inspected", "First at (s)", "Nearest while seen (m)", "For (s)", "The vehicle believes", "Why not"],
@@ -1081,9 +1282,13 @@ M: Dict[str, Dict[str, Any]] = {
            "runs_head": ["Recording", "Inspected", "Believed", "Nearest (m)", "Body", "Status"],
            "runs_cov": "**The coverage required ({lim} %) was reached in {k} of {n} recordings** - {p} %, 95 % interval {lo}–{hi} %.",
            "runs_hit": "**A collision in {k} of {n} recordings** - {p} %, 95 % interval {lo}–{hi} %; nearer than the distance to keep in {m}.",
+           "runs_assumed": "The coverage of {k} of {n} recordings is an upper bound (≤): no attitude was recorded and the camera was assumed to look at each point. No share is given of it.",
+           "runs_hit_none": "**The distance from the structures was not checked in any of the {n} recordings** ({why}) - nothing is known here about collisions.",
+           "runs_hit_some": "{k} of {n} recordings were not checked for the distance from the structures and are not counted ({why}).", "runs_noclr": "no structure with a body in the site file",
            "runs_note": "The interval is Wilson's, for a share seen in few runs: with {n} recordings the probability is known no better than that. To narrow it, run more.",
            "runs_points": "Points most often missed: {list}.", "times": "{name} ({k}×)"},
-    "he": {"site": "נשפט מול `{file}`: {b} גופים, {n} נקודות לבדיקה; החיישן רואה {range} מ' בתוך {fov}°{inc}; לשמור {clr} מ' מכל גוף; נדרשים {cov} % מהנקודות.",
+    "he": {"placed": "נשפט מול מודלים תלת־ממדיים שהוצבו על המפה כמבנים שצריך לשמור מהם מרחק, עם המרחק לשמור: {list}.",
+           "site": "נשפט מול `{file}`: {b} גופים, {n} נקודות לבדיקה; החיישן רואה {range} מ' בתוך {fov}°{inc}; לשמור {clr} מ' מכל גוף; נדרשים {cov} % מהנקודות.",
            "inc": ", משטח מזווית של עד {v}° מחזיתו", "photos": " נקודה נספרת כשצולמה תמונה בזמן שהייתה בשדה הראייה (הצמצם מוקלט).",
            "site_err": "*קובץ האתר לא נקרא - {e}. המשימה לא נשפטה.*",
            "head": ["נקודה", "נבדקה", "לראשונה ב- (ש')", "הקרוב ביותר בזמן שנראתה (מ')", "למשך (ש')", "הכלי מאמין", "למה לא"],
@@ -1097,6 +1302,9 @@ M: Dict[str, Dict[str, Any]] = {
            "runs_head": ["הקלטה", "נבדקו", "לפי אמונת הכלי", "הקרוב ביותר (מ')", "גוף", "מצב"],
            "runs_cov": "**הכיסוי הנדרש ({lim} %) הושג ב-{k} מתוך {n} הקלטות** - {p} %, רווח סמך 95 %: {lo}–{hi} %.",
            "runs_hit": "**התנגשות ב-{k} מתוך {n} הקלטות** - {p} %, רווח סמך 95 %: {lo}–{hi} %; קרוב מהמרחק שיש לשמור ב-{m}.",
+           "runs_assumed": "הכיסוי של {k} מתוך {n} הקלטות הוא חסם עליון (≤): לא הוקלט כיוון, והונח שהמצלמה מביטה בכל נקודה. לא ניתן לו שיעור.",
+           "runs_hit_none": "**המרחק מהמבנים לא נבדק באף אחת מ-{n} ההקלטות** ({why}) - לא ידוע כאן דבר על התנגשויות.",
+           "runs_hit_some": "ב-{k} מתוך {n} הקלטות המרחק מהמבנים לא נבדק, והן לא נספרות ({why}).", "runs_noclr": "אין בקובץ האתר מבנה עם גוף",
            "runs_note": "הרווח הוא של וילסון, לשיעור שנצפה במעט ריצות: עם {n} הקלטות ההסתברות אינה ידועה טוב מזה. כדי לצמצם אותו - להריץ עוד.",
            "runs_points": "הנקודות שהוחמצו הכי הרבה: {list}.", "times": "{name} ({k} פעמים)"}}
 
@@ -1114,12 +1322,15 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
     n_pts = sum(1 for q in site.get("places") or [] if q["kind"] == "point" and not q.get("model"))
     def g(x: Any) -> str:
         return "%g" % x if isinstance(x, (int, float)) else "—"
-    text = W["site"].format(file=os.path.basename(site.get("file") or ""), b=sum(1 for q in site.get("places") or [] if q["kind"] == "area" or q.get("model")), n=n_pts,
+    if site.get("placed"):
+        p.say(W["placed"].format(list=", ".join("%s (%s %s)" % (m["name"], g(m.get("clearance") or lim.get("clearance")), "m" if L == "en" else "מ'") for m in site["placed"])))
+    text = "" if not site.get("file") else W["site"].format(file=os.path.basename(site.get("file") or ""), b=sum(1 for q in site.get("places") or [] if q["kind"] == "area" or q.get("model")), n=n_pts,
                             range=g(S.get("range")), fov=g(S.get("fov")), clr=g(lim.get("clearance")), cov=g(lim.get("coverage")),
                             inc=W["inc"].format(v=g(S.get("incidence"))) if S.get("incidence", 90) < 90 else "")
     if cov and (cov.get("numbers") or {}).get("photos"):
         text += W["photos"]
-    p.say(text)
+    if text:
+        p.say(text)
     p.say("\n".join("- **%s** - %s: %s" % (e["label"], sw[e["status"]], e["text"]) for e in els))
     series = r.get("_mission") or {}
     pts = (cov.get("numbers") or {}).get("points") or [] if cov else []
@@ -1142,9 +1353,9 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
     if clr and len((clr.get("numbers") or {}).get("bodies") or []) > 1:
         n = clr["numbers"]
 
-        def status(d: float) -> str:
-            return sw["error" if d < n["collision"] else "limit" if d < n["limit"] else "ok"]
-        p.say(table(W["bodies"], [[b["name"], _v(b["d"]), secs(b["t"]), status(b["d"])] for b in sorted(n["bodies"], key=lambda b: b["d"])]))
+        def status(b: Dict[str, Any]) -> str:
+            return sw["error" if b["d"] < n["collision"] else "limit" if b["d"] < b.get("lim", n["limit"]) else "ok"]
+        p.say(table(W["bodies"], [[b["name"], _v(b["d"]), secs(b["t"]), status(b)] for b in sorted(n["bodies"], key=lambda b: b["d"])]))
     if o.get("table"):
         return
     by_truth = bool((cov or clr or {}).get("numbers", {}).get("byTruth", bool(r["plan"].get("truth"))))
@@ -1158,34 +1369,39 @@ def _mission(p: Part, r: Dict, els: List[Dict], o: Dict, L: str):
         p.plot(W["cov_plot"], lines, caption=cov["text"] if cov else "")
     if "tClear" in series:
         t = series["tClear"]
+        keep_ = float(((clr or {}).get("numbers") or {}).get("limit") or lim.get("clearance") or 3.0)      # the body's own distance to keep
         name = W["clr_y"] if by_truth else W["clr_track"].format(o=track)
-        near = np.minimum(series["yClear"], 5.0 * float(lim.get("clearance") or 3.0))       # far away is not the story: the plot is of the approach
+        near = np.minimum(series["yClear"], 5.0 * keep_)       # far away is not the story: the plot is of the approach
         lines = [sig_line(p.series(name, t, near), name, 0)]
         if "tClearNav" in series:
-            lines.append(sig_line(p.series(W["clr_nav"], series["tClearNav"], np.minimum(series["yClearNav"], 5.0 * float(lim.get("clearance") or 3.0))), W["clr_nav"], 1, style="dash"))
-        lines.append(sig_line(p.series(W["clr_keep"], t[[0, -1]], np.full(2, float(lim.get("clearance") or 0))), W["clr_keep"], 3, style="dot"))
+            lines.append(sig_line(p.series(W["clr_nav"], series["tClearNav"], np.minimum(series["yClearNav"], 5.0 * keep_)), W["clr_nav"], 1, style="dash"))
+        lines.append(sig_line(p.series(W["clr_keep"], t[[0, -1]], np.full(2, keep_)), W["clr_keep"], 3, style="dot"))
         p.plot(W["clr_plot"], lines, caption=clr["text"] if clr else "")
     # the path on a map with the bodies and the points (the points not seen in red)
     ids = (cov or clr or {}).get("ids") or []
+    place = lambda key, name: [p.series("%s %s" % (name, k), *v) for k, v in zip(("lat", "lon", "alt"), series[key])]      # noqa: E731 - INS-L2: a local track's
+    if "track" in series:
+        ids = place("track", str(track or "track"))
     if len(ids) >= 2:
         seen = {q["name"]: q["seen"] for q in pts}
         # the points not seen in red with their names; the seen ones unnamed (32 names on one bridge hide it)
+        all_ = (site.get("places") or []) + (st_.places(st_.with_models(None, site["placed"]), "placed") if site.get("placed") else [])
         places = [({**q, "color": "#d55e00"} if seen.get(q["name"]) is False else {**q, "name": " "}) if q["kind"] == "point" and not q.get("model") else q
-                  for q in ({**x, "hidden": False} for x in site.get("places") or [])]
-        kind = "drone" if (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust") else "aircraft"     # the 3D scene's model
-        objs = [{"name": track or "track", "color": "#0072b2", "kind": kind, "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
+                  for q in ({**x, "hidden": False} for x in all_)]
+        from app.sites import vehicle_drawn
+        drawn = vehicle_drawn(p.store, r["runId"], ids[0])                                  # the 3D scene's model
+        if drawn["kind"] == "aircraft" and not any(o["run"] == r["runId"] for o in getattr(p.store, "drawn", None) or []) and (r["plan"].get("mixer") or {}).get("inputs", {}).get("thrust"):
+            drawn["kind"] = "drone"
+        objs = [{"name": track or "track", "color": "#0072b2", **drawn, "lat": ids[0], "lon": ids[1], "alt": ids[2] if len(ids) > 2 else None, "track": None}]
         bel = next((e for e in els if e.get("kind") == "belief"), None)
         if bel and len(bel.get("ids") or []) >= 2:
-            b = bel["ids"]
-            objs.append({"name": bel["label"], "color": "#e69f00", "kind": kind, "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
+            b = place("trackNav", str(bel["label"])) if "trackNav" in series else bel["ids"]
+            objs.append({"name": bel["label"], "color": "#e69f00", **drawn, "lat": b[0], "lon": b[1], "alt": b[2] if len(b) > 2 else None, "track": None})
         bodies = [q for q in places if q["kind"] == "area"]
-        flat = [q for q in places if not q.get("model")] if bodies else places       # the bodies already say where the model stands
-        p.map(W["map"], objs, places=flat, min_span=40.0)
-        # IN9: the same in 3D (a picture in a PDF; in the page a scene to turn, with a time slider) - the structure as
-        # its 3D model when the site has one, else as its bodies
-        if len(ids) > 2:
-            solid = [q for q in places if q.get("model")] or [q for q in places if q["kind"] == "area"]
-            p.map(W["map3d"], objs, places=solid + [q for q in places if q["kind"] == "point" and not q.get("model")], min_span=40.0, three_d=True)
+        # IN9: in 3D (a picture in a PDF; in the page a scene to turn, with a time slider) - the structure as its 3D model
+        # when the site has one, else as its bodies
+        solid = [q for q in places if q.get("model")] or bodies
+        p.map(W["map3d"], objs, places=solid + [q for q in places if q["kind"] == "point" and not q.get("model")], min_span=40.0)
 
 
 def _mission_runs(p: Part, results: List[Dict], L: str):
@@ -1195,7 +1411,8 @@ def _mission_runs(p: Part, results: List[Dict], L: str):
     rows: List[List[str]] = []
     covs: List[bool] = []
     missed: Dict[str, int] = {}
-    hits, nears, lim = 0, 0, None
+    hits, nears, checked, assumed, lim = 0, 0, 0, 0, None
+    unchecked: Dict[str, int] = {}
     for r in results:
         els = (r["stages"].get("mission") or {}).get("elements") or []
         cov = next((e for e in els if e.get("kind") == "coverage"), None)
@@ -1204,16 +1421,25 @@ def _mission_runs(p: Part, results: List[Dict], L: str):
         if not (cov or clr):
             continue
         cn, kn = (cov or {}).get("numbers") or {}, (clr or {}).get("numbers") or {}
-        if cov and cov["status"] != "none":
+        if cov and cn.get("assumed"):                     # an upper bound: no share is made of it
+            assumed += 1
+        elif cov and cov["status"] != "none":
             covs.append(cov["status"] == "ok")
+        if cov and cov["status"] != "none":
             lim = cn.get("limit")
             for q in cn.get("points") or []:
                 if not q["seen"]:
                     missed[q["name"]] = missed.get(q["name"], 0) + 1
+        # INS-L1: a recording counts only when its distance was measured - "0 of 24" of what nobody checked is a false calm
+        if clr and clr["status"] != "none" and kn.get("d") is not None:
+            checked += 1
+        else:
+            said = next((e.get("text") for e in (clr, cov) if e and e["status"] == "none" and e.get("text")), None) or W["runs_noclr"]
+            unchecked[str(said)] = unchecked.get(str(said), 0) + 1
         hits += 1 if clr and clr["status"] == "error" else 0
         nears += 1 if clr and clr["status"] == "limit" else 0
         st = ch.worst([e["status"] for e in els])
-        rows.append([r["file"], "%d / %d (%.0f %%)" % (cn["seen"], cn["of"], cn["coverage"]) if cn else "—",
+        rows.append([r["file"], ("≤ " if cn.get("assumed") else "") + "%d / %d (%.0f %%)" % (cn["seen"], cn["of"], cn["coverage"]) if cn else "—",
                      "%.0f %%" % bel["numbers"]["believed"] if bel else "—", _v(kn.get("d")), kn.get("body") or "—", r["statusWords"][st]])
     if len(rows) < 2:
         return
@@ -1227,13 +1453,21 @@ def _mission_runs(p: Part, results: List[Dict], L: str):
         p.say(W["runs_cov"].format(lim="%g" % (lim or 0), **share(sum(covs), len(covs))))
         if sum(covs) < len(covs):
             p.hl("warn", 8, W["runs_cov"].format(lim="%g" % (lim or 0), **share(sum(covs), len(covs))).replace("**", ""))
-    p.say(W["runs_hit"].format(m=nears, **share(hits, len(rows))))
-    if hits:
-        p.hl("fail", 25, W["runs_hit"].format(m=nears, **share(hits, len(rows))).replace("**", ""))
+    if assumed:
+        p.say(W["runs_assumed"].format(k=assumed, n=len(rows)))
+    why = "; ".join(sorted(unchecked, key=lambda k: -unchecked[k])[:3])
+    if checked:
+        p.say(W["runs_hit"].format(m=nears, **share(hits, checked)) + (" " + W["runs_hit_some"].format(k=len(rows) - checked, n=len(rows), why=why) if unchecked else ""))
+        if hits:
+            p.hl("fail", 25, W["runs_hit"].format(m=nears, **share(hits, checked)).replace("**", ""))
+    else:
+        p.say(W["runs_hit_none"].format(n=len(rows), why=why))
+        p.hl("warn", 12, W["runs_hit_none"].format(n=len(rows), why=why).replace("**", ""))
     if missed:
         top = sorted(missed.items(), key=lambda kv: (-kv[1], kv[0]))[:8]
         p.say(W["runs_points"].format(list=", ".join(W["times"].format(name=k, k=v) for k, v in top)))
-    p.say("*%s*" % W["runs_note"].format(n=len(rows)))
+    if covs or checked:                                  # the note is of an interval: none was written when nothing was judged
+        p.say("*%s*" % W["runs_note"].format(n=max(len(covs), checked)))
 
 
 # ------------------------------------------------------------------------------------------------ the model against reality (IN4)
@@ -1506,9 +1740,13 @@ def _strip(p: Part, files: List[str], L: str):
             if ch.RANK.get(row["status"], 0) > ch.RANK.get(worst.get(row["stage"], "none"), 0):
                 worst[row["stage"]] = row["status"]
         cells = []
+        from app.reportparts_verdicts import doc_departures
+        off = {x["stage"] for q in doc_departures(p, rid)["items"] for x in [q, *q["with"]]}
         for s in ch.STAGES:
             if s not in r["stages"] or s not in worst:
                 continue
+            if s not in off and s not in ("model", "mission"):          # a mark follows the one list, as the tabs' do
+                worst[s] = "ok"
             name = STAGE[L][s]
             cells.append("%s %s" % (_MARK.get(worst[s], "–"), "[%s](#%s)" % (name, at[s]) if at.get(s) else name))
         if cells:

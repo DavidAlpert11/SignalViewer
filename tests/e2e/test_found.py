@@ -23,7 +23,7 @@ def run(pg):
     # RW-1.12: more than two chips are ONE line ("… 7 ▸") until it is opened - they took the signal list's room; the
     # objects' offer (a sentence with its own actions) stays in view
     fold = pg.locator(".found-bar .found-fold")
-    assert fold.get_attribute("aria-expanded") == "false" and int(fold.locator(".found-count").inner_text()) > 2
+    assert fold.get_attribute("aria-expanded") == "false" and int(fold.locator(".found-count").inner_text().split()[0]) > 2 and "more" in fold.inner_text()
     assert pg.locator(".found-bar .found-chip").count() == 0 and pg.locator(".found-bar .obj-suggest-add").count() == 1
     fold.click()
     pg.locator(".found-bar .found-chip").first.wait_for()

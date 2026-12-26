@@ -2,6 +2,7 @@
    the screen and for the page that is sent. Every point counts: up to EACH_DOT each is a circle; above it, how many fall in a
    small cell is its darkness, and a lone one is a dot of its own. Nothing is computed here: values, lines and what holds are
    the server's. Pure (picture.test.ts). */
+import { drawn } from "../i18n/drawn";
 import { fmtValue, niceTicks } from "./scales";
 import { category } from "./colors";
 
@@ -53,7 +54,7 @@ export function scalesOf(p: PictureXY, w: number, h: number, px = 13): Scales {
   const lo = Math.floor(ylo / d + 1e-9) * d, hi = Math.ceil(yhi / d - 1e-9) * d, yTicks: number[] = [];
   for (let v = lo; v <= hi + d * 1e-6; v += d) yTicks.push(+v.toPrecision(12));
   // room for the widest number beside the axis ("2.00e-5"): it was cut at the edge
-  const wide = Math.max(...[...yTicks, ...p.limits.map((c) => c.value)].map((v) => fmtValue(v).replace(/[\u2060-\u2069\u200e]/g, "").length));
+  const wide = Math.max(...[...yTicks, ...p.limits.map((c) => c.value)].map((v) => fmtValue(v).length));
   const left = Math.max(L, 12 + 7.4 * wide) * k, right = w - R * k, top = T * k, bottom = h - B * k, pad = PAD * k;
   return { x: (v) => left + pad + ((v - xlo) / (xhi - xlo)) * (right - left - 2 * pad), y: (v) => bottom - ((v - lo) / (hi - lo)) * (bottom - top), yTicks, left, right, top, bottom };
 }
@@ -90,7 +91,7 @@ function pen(d: Draw) {
   const text = (x: number, y: number, s: string, o: { anchor?: "start" | "middle" | "end"; ink?: string; bold?: boolean; halo?: boolean; big?: boolean } = {}) => {
     const he = HE.test(s), a = o.anchor ?? "start", anchor = he ? (a === "start" ? "end" : a === "end" ? "start" : a) : a;
     out.push(`<text x="${n1(x)}" y="${n1(y)}" text-anchor="${anchor}"${he ? ' direction="rtl"' : ""} fill="${d.ink(o.ink ?? "muted")}" font-size="${n1((o.big ? 13 : 11) * k)}"${o.bold ? ' font-weight="600"' : ""}${
-      o.halo ? ` paint-order="stroke" stroke="${d.ink("panel")}" stroke-width="4" stroke-linejoin="round"` : ""}>${esc(s)}</text>`);
+      o.halo ? ` paint-order="stroke" stroke="${d.ink("panel")}" stroke-width="4" stroke-linejoin="round"` : ""}>${esc(drawn(s))}</text>`);
   };
   const mark = (x: number, y: number, m: Mark) => {
     if (m.kind === "star" || m.kind === "small") out.push(`<path data-mark="star" d="${starPath(x, y, (m.kind === "star" ? 13 : 9) * k)}" fill="${d.ink(m.grey ? "muted" : "ok")}" stroke="${d.ink("panel")}" stroke-width="2.5" paint-order="stroke"/>`);

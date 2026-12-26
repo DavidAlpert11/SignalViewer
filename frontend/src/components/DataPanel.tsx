@@ -1,4 +1,5 @@
 import { countRender } from "../perf";
+import { stretchText } from "../moment";
 import { tagStyle } from "../tagInk";
 import { goToFinding, kindsText, placeOf, signalLines } from "../quality";
 import { DATA_EXTS } from "../values";
@@ -6,7 +7,7 @@ import { readAsItem } from "../readAs";
 import { laneMenuForSignal } from "../lanes";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GROUP_MIN, HEURISTIC_SEPS, LOG_FORMATS, groupByPrefix, groupDerived, memberLabel, nameTree, subGroups, type TreeEntry } from "../signalGroups";
-import { unitOf, withoutUnit } from "../units";
+import { nameShown, signalUnit, withoutUnit } from "../units";
 import { sparkPath, sparkVersion, useSpark } from "../sparks";
 import type { RunInfo, SignalInfo, SignalQuality } from "../api";
 import { fileMark, showFileTags, actions, activeTab, fileLabel, isHiddenRec, useApp } from "../store";
@@ -19,10 +20,11 @@ import { fileTimeLines, shortClock } from "../fileTimes";
 import TemplateStrip from "./TemplateStrip";
 import { tx } from "../templates";
 import FoundBar from "./FoundBar";
-import { FIND_LABEL, findIn, onSomeMap, runFind } from "../found";
+import { findLabel, findIn, onSomeMap, runFind } from "../found";
 import { applySyncOffset } from "../sync";
 import { openMenu, prompt } from "./Overlays";
 import { pickPath } from "../store";
+import { openRecordings, tabRun } from "../tabRun";
 import { describeTransform } from "../transforms";
 import { SIGNAL_MIME } from "./PlotView";
 import { api } from "../api";
@@ -188,7 +190,7 @@ export default function DataPanel() {
       // AU1: what the app can do by itself with this file (the same finds as the panel's *Found in this file* line)
       { cmd: "file-found", label: t("fndMenu"), run: () => {}, items: (() => {
         const fs = findIn(run, runs, onSomeMap);
-        return [...(fs.length ? fs.map((f) => ({ cmd: "file-found", label: t(FIND_LABEL[f.id], { n: f.n }), run: () => { void runFind(f.id, run); } }))
+        return [...(fs.length ? fs.map((f) => ({ cmd: "file-found", label: findLabel(t, f), run: () => { void runFind(f.id, run); } }))
           : [{ cmd: "file-found", label: t("fndNone"), run: () => {}, disabled: true }]),
           // MT4: what the app finds by itself, and a recording made that way to try it
           { label: "", run: () => {}, sep: true }, { cmd: "naming", label: t("nmBuildLink"), run: () => useApp.setState({ namingOpen: true }) }];
@@ -204,7 +206,7 @@ export default function DataPanel() {
       } },
       // (Reload: the ↻ next to the file, or F5 / the panel's ↻ for every file - T49 item 4)
       { label: "", run: () => {}, sep: true },
-      { cmd: "file-remove", label: t("remove"), run: () => { void closeRun(run.id); }, danger: true },     // LY4: says what went, Undo
+      { cmd: "file-remove", label: t("closeFile"), run: () => { void closeRun(run.id); }, danger: true },     // LY4: says what went, Undo
     ]);
   };
   // several selected signals, one into each plot of the tab (X beside X, Y beside Y...)
@@ -325,6 +327,11 @@ export default function DataPanel() {
   };
 
   const dataFiles = runs.filter((r) => r.format !== "derived").length;
+  const sharesNames = useMemo(() => {
+    const seen = new Set<string>();
+    for (const r of runs) if (r.format !== "derived" && r.format !== "group") { if (r.signals.some((x) => seen.has(withoutUnit(x.name)))) return true; r.signals.forEach((x) => seen.add(withoutUnit(x.name))); }
+    return false;
+  }, [runs]);
   const fileOfSig = (id: string) => {
     const rid = id.slice(0, id.indexOf("/"));
     if (rid === "derived") return "ƒ";
@@ -528,6 +535,15 @@ export default function DataPanel() {
   // recording's files folded under it
   const fileSel = useApp((s) => s.fileSel);
   const fileSelSet = useMemo(() => new Set(fileSel), [fileSel]);
+  // several recordings open: the list stands on the one the tab in front is of, as the line, the strip and Checks do (tabRun.ts)
+  const front = useApp((s) => { const tb = activeTab(s.ws); return tb.check && openRecordings(s.runs).length > 1 ? tabRun(tb, s.runs) : null; });
+  const rowsNow = useRef(rows);
+  rowsNow.current = rows;
+  useEffect(() => {
+    if (!front) return;
+    const all = rowsNow.current, k = all.findIndex((r) => r.kind === "run" && r.run.id === front);
+    if (k >= 0) treeRef.current?.scrollTo({ top: all.slice(0, k).reduce((h, r) => h + r.h, 0) });
+  }, [front]);
   const offerUp = useApp((s) => s.toasts.some((x) => x.key === "rg-offer"));
   const joinHintsAll = useApp((s) => s.joinHints);
   const joinHints = offerUp ? [] : joinHintsAll;
@@ -593,7 +609,7 @@ export default function DataPanel() {
             e.preventDefault();
             void moveRecording(from, recIds.indexOf(run.id));         // takes the place of the row it was dropped on
           }}
-          title={run.format === "derived" ? "" : `${run.path}\n${fmtInt(run.samples, lang)} · ${fmtNum(run.start, lang)} – ${fmtNum(run.end, lang)}${
+          title={run.format === "derived" ? "" : `${run.path}\n${fmtInt(run.samples, lang)} · ${stretchText(run.start, run.end, lang)}${
             fileTimeLines(run, lang, newerOnDisk[run.id]).map((x) => "\n" + x).join("")}${run.description ? "\n\n" + run.description : ""}${
             plainFiles.length > 1 && run.format !== "group" ? "\n\n" + t("mrjNeedTwo") : ""}`}>
           <Icon.Chevron className="chev" />
@@ -656,7 +672,7 @@ export default function DataPanel() {
             return newer
               ? <button className="run-ftime newer" dir="ltr" title={`${tip}\n${t("ftClick")}`} aria-label={`${tip}. ${t("ftClick")}`}
                   onClick={(e) => { e.stopPropagation(); reloadRun(run.id); }}>↻ {shortClock(run.fileTime!, lang)}</button>
-              : <span className="run-ftime" dir="ltr" title={tip} aria-label={tip}>{shortClock(run.fileTime!, lang)}</span>;
+              : <span className="run-ftime" title={tip} aria-label={tip}>{t("ftShort", { time: shortClock(run.fileTime!, lang) })}</span>;
           })()}
           <span className="run-meta" title={t("nSignals", { n: fmtInt(run.signals.length, lang) })}>{fmtInt(run.signals.length, lang)}</span>
           {run.format !== "derived" && <span className="run-acts">
@@ -797,7 +813,7 @@ export default function DataPanel() {
         title={`${s.formula ?? s.name}${rateLine(s, lang)}${gridNote(s.id, runs, lang) ? `\n${gridNote(s.id, runs, lang)}` : ""}\n${t("listSelHint")}`} aria-label={s.name}>
         <span className="dot" style={color ? { background: color } : undefined} />
         <span className="nm">{(() => {
-          const label = nameOnly(row.label ?? (row.group ? memberLabel(s.name, row.group) : s.name));
+          const label = nameOnly(row.label ?? (row.group ? memberLabel(s.name, row.group) : nameShown(s)));
           // W9: a flight log's row outside its group (a search lists them flat) - its message part dimmed
           const dot = label.lastIndexOf(".");
           const fromLog = !row.group && row.label === undefined && dot > 0 && FLIGHT_FORMATS.has(runs.find((r) => r.id === s.id.split("/")[0])?.format ?? "");
@@ -806,7 +822,7 @@ export default function DataPanel() {
         })()}</span>
         {row.ugroup && fileOfSig(s.id) && <span className="sig-file" title={fileOfSig(s.id)!}>{fileOfSig(s.id)}</span>}
         {/* T22: the unit stays visible however long the name; the rate and a small picture of the signal */}
-        {(s.transform?.unit || unitOf(s.name) || s.unit) && <span className="sig-unit">{s.transform?.unit || unitOf(s.name) || s.unit}</span>}
+        {signalUnit(runs, s.id) && <span className="sig-unit">{signalUnit(runs, s.id)}</span>}
         {s.rate !== undefined && <span className="sig-rate">{fmtRate(s.rate, lang)}</span>}
         {!s.labels && <SigSpark id={s.id} version={sparkVersion(s, runs)} />}
         {s.transform && <span className="tf-badge" title={`${t("tfChanged")}: ${describeTransform(s.transform)}`}>ƒ</span>}
@@ -838,7 +854,8 @@ export default function DataPanel() {
         {/* UR13: "Files 73" did not say what 73 counts - the word stays; a narrow panel keeps "73 signals" and drops
             "Data" (the rail's pressed Data names the panel; TB1: "Data", not "Files" - one "File" only, the top row's menu) */}
         <h2><span className={nSignals > 0 ? "ph-title" : ""}>{t("railData")}</span>{nSignals > 0 && <> <span className="ph-count" title={t("signalsOpenN", { n: nSignals })}>{nSignals.toLocaleString(lang === "he" ? "he-IL" : "en-US")}<span className="ph-word"> {t("signalsWord")}</span></span></>}</h2>
-        {runs.filter((r) => r.format !== "derived").length > 1 && (
+        {(linkRuns || linkEdits || sharesNames) && runs.filter((r) => r.format !== "derived").length > 1 && (
+          // H: with no signal name in two files there is nothing to link
           // T50: an icon (pressed when on) - its label did not fit beside "Open files" with two files open
           // Q87: two links, each on its own - plots (add / remove) and operations (edits, new signals)
           // RW-1.7: each its own picture (two plots joined; ƒ) - both were the chain the stage bar's Link time also uses.

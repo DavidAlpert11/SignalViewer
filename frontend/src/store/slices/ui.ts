@@ -86,10 +86,21 @@ export interface UiSlice {
   placesPanel: string | null;
   /** P7: the place dialog - a new place (its position filled in) or an existing one (`id`) */
   placeEdit: { plotId: string | null; place: Partial<import("../model").Place>; id?: string; where?: "session" | "mine" } | null;
-  mapFlat: boolean;                // P4: draw the Map flat (the light drawing) - P8's setting "Map drawing: Always flat"         // P2: map objects whose track has no position (always 0, 0) - chips say so
   objSuggestHidden: string[];      // N5 / AU1: files whose *Found in this file* line was dismissed (by run id; the name is remembered in prefs)
   /** AU1: finds used ("<runId>:<find>") - their chips go for this run of the app */
   foundDone: string[];
+  /** WA-6: each checked recording's chain as the server answered it (its language, the file's version) - never saved */
+  /** changes when the structures to keep away from did (siteModels.ts): what was judged against them is asked again */
+  siteModelsKey: number;
+  /** Checks: the files beside the recording are open to view (ChecksBeside.tsx; UI only) */
+  besideOpen: boolean;
+  /** what the automatic checks found is marked on the timeline (saved with the session's view; absent there: marked) */
+  findingMarksOn: boolean;
+  /** each recording's changes of mode for the map (runModes.ts), of this version of the file - never saved */
+  runModes: Record<string, { version: string; at: import("../../runModes").ModeAt[] }>;
+  /** the first item of the list the line over the active map says, marked on that map (RunAnswerBar.tsx) - never saved */
+  runMark: { run: string; mark: import("../../api").RunMark } | null;
+  chainOf: Record<string, { lang: string; version: string; res: import("../../api").ChainResult }>;
   /** AU4: Help -> Name your signals */
   namingOpen: boolean;
   capsOpen: boolean | string;  // What can it do? (capabilities.ts) - a string: opened searching for it (Ctrl+K)
@@ -116,6 +127,8 @@ export interface UiSlice {
   placeDialog: string | null;      // T17c: putting an XYZ plot's tracks on a map / 3D plot (the XYZ plot's id)
   axisDialog: string | null;            // plot id whose axis limits are being edited
   reportPreviewHtml: string | null;
+  /** a ready report is being written: its page covers the one before it until it is there (reportReady.ts) */
+  reportWriting: boolean;
   templatesOpen: boolean;
   transformTargets: string[] | null;     // signals whose change dialog is open
   listSel: string[];                      // signals selected in the file list (Ctrl / Shift + click, or from search)
@@ -132,7 +145,10 @@ export interface UiSlice {
   /** N4: Style lines dialog - a group's signals (the scope picks the lines) or the legend selection (`lines`) */
   styleDialog: { name: string; sigs: string[]; lines?: { plotId: string; sig: string }[] } | null;
   /** ANC C3a: define a group of signals as a quaternion / rotation matrix (AttDefineDialog); `then` runs after Save */
-  attDefine: { ids: string[]; kind: "quat" | "dcm"; then?: () => void } | null;
+  attDefine: { ids: string[]; kind: "quat" | "dcm"; as?: { qlast: boolean; rev: boolean }; then?: () => void } | null;
+  /** the quaternions found in the open files (svcore/quats.py), and the ones not answered for yet (QuatAsk) */
+  quatFound: Record<string, import("../../api").QuatFound[]>;
+  quatAsk: { runId: string; q: import("../../api").QuatFound }[];
   exportRecOpen: boolean;                  // E1: the Export recording… dialog
   timeAxisFor: string | null;              // the Time axis dialog of this file (column, unit, offset)
   /** Named conditions: their stretches per file (computed, never saved), the one in focus (shaded
@@ -147,6 +163,8 @@ export interface UiSlice {
    *  object, parted.ts); null: not. Shown in place of the span's answer: the two never at once. */
   parted: PartedCase | null;
   /** IV6: how many times an answer was opened (the answer's view starts again, so a case opened again runs again) */
+  /** NC-7: the averages before and after this moment / stretch, in place of the Inspector's statistics */
+  statsSplit: { a: number; b: number; whole?: boolean } | null;
   wcAsk: number;
   /** IV6: the case the answer shown belongs to (cases.ts) - its row open in the list; null: none yet */
   caseOpen: string | null;
@@ -227,6 +245,7 @@ export interface UiSlice {
   diffSmall: number;
   /** TR20: the report's signature (Settings ▸ Reports; the logo is a file the server keeps) - off by default */
   reportBrand: boolean;
+  reportMadeLine: boolean;                   // the small line "Made with Signal Viewer" at the end of a report's page
   reportOrg: string;
   reportAuthor: string;                 // empty: the computer's user name
   reportFooter: string;
@@ -255,6 +274,8 @@ export interface UiSlice {
   analysisEdit: string | null;
   /** DS2: Ctrl+K's formula function - Create signals opens on Formula with this written in */
   analysisFormula: string | null;
+  /** Create opens on this operation of *Vectors and attitudes* (Ctrl+K: "euler rate", "course") */
+  analysisVector: string | null;
   // W5 (MR5 / MR6)
   /** MR5: the picker of a strip is open - several states ticked at once, a row for each (one Undo). UI only. */
   stripPick: "overview" | "tab" | null;
@@ -286,6 +307,11 @@ export interface UiSlice {
   // ANB (hand analysis): UI only
   /** *Link X ▾ → …and every tab*: switching tab carries the X window (switchTab) */
   linkXTabs: boolean;
+  /** H (fewer.ts): tools asked for by name in this session - shown though the data does not call for them */
+  unfolded: Record<string, boolean>;
+  /** H (shell/DataCalls.tsx): the plotted signals in which the server found a step; a byte stream in an open file */
+  steps: Record<string, boolean>;
+  msgFound: boolean;
   /** the span's *Step-response numbers*: the Inspector's step numbers start unfolded for this signal id */
   stepInfoFor: string | null;
   /** the span's *Compare the recordings here*: Compare opens over the span between the cursors */
@@ -344,13 +370,18 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   objectDialog: null,
   objNoPosition: [],
   myPlaces: [],
-  mapPrefs: { icon: { truth: "aircraft", navigation: "aircraft", receiver: "aircraft", other: "aircraft" }, camera: "free", drawing: "auto", relation: "shown",
+  mapPrefs: { icon: { truth: "aircraft", navigation: "aircraft", receiver: "aircraft", other: "aircraft" }, camera: "free", relation: "shown",
     names: "shown", trackWidth: 2.5, modelSize: 26, units: "metric", coords: "dd", rate: 10, story: "on", storyLength: 90 },   // = MAP_DEFAULTS
   placesPanel: null,
   placeEdit: null,
-  mapFlat: false,
   objSuggestHidden: [],
   foundDone: [],
+  runModes: {},
+  runMark: null,
+  chainOf: {},
+  siteModelsKey: 0,
+  besideOpen: false,
+  findingMarksOn: true,
   namingOpen: false,
   capsOpen: false,
   capsTab: "abilities",
@@ -366,6 +397,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   placeDialog: null,
   axisDialog: null,
   reportPreviewHtml: null,
+  reportWriting: false,
   templatesOpen: false,
   transformTargets: null,
   listSel: [],
@@ -379,6 +411,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   pickFiles: null,
   styleDialog: null,
   attDefine: null,
+  quatFound: {},
+  quatAsk: [],
   exportRecOpen: false,
   timeAxisFor: null,
   condResults: {},
@@ -386,6 +420,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   condEdit: null,
   whatChanged: null,
   parted: null,
+  statsSplit: null,
   wcAsk: 0,
   caseOpen: null,
   caseFresh: null,
@@ -430,6 +465,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   diffTop: 6,
   diffSmall: 2,
   reportBrand: false,
+  reportMadeLine: true,
   reportOrg: "",
   reportAuthor: "",
   reportFooter: "",
@@ -444,6 +480,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   whichRecLast: null,
   analysisEdit: null,
   analysisFormula: null,
+  analysisVector: null,
   // W5 (MR5 / MR6)
   stripPick: null,
   ovHidden: null,
@@ -459,6 +496,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   plotSel: [],
   // ANB
   linkXTabs: false,
+  unfolded: {}, steps: {}, msgFound: false,
   stepInfoFor: null,
   compareOverSpan: false,
 

@@ -9,8 +9,8 @@ import { validAuto, withAutoDefaults, type AutoSettings } from "./autoSettings";
 const KEYS = [
   "theme", "lang", "uiScale", "timeFormat", "liveAutoStop", "liveNewFiles", "tplTabChoice", "offlineOnly", "smoothFollow", "lineWidth", "lineStyle",
   "clickPlacesCursor", "addNewFiles",
-  "askBeforeClose", "bandInCard", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
-  "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter", "autoEvents",
+  "askBeforeClose", "bandInCard", "runLineAs", "sweepLines", "sweepOver", "confluenceMacro", "byteShow", "copyScale", "reportPaths",
+  "diffTop", "diffSmall", "reportBrand", "reportOrg", "reportAuthor", "reportFooter", "reportMadeLine", "autoEvents",
   "presenter", "spaceDoes",
 ] as const;
 type Key = (typeof KEYS)[number];
@@ -31,6 +31,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   addNewFiles: (v) => typeof v === "boolean",
   askBeforeClose: (v) => typeof v === "boolean",
   bandInCard: (v) => typeof v === "boolean",
+  runLineAs: (v) => v === "full" || v === "short" || v === "none",
   sweepLines: (v) => typeof v === "number" && Number.isInteger(v) && v >= 0,
   sweepOver: (v) => v === "density" || v === "sample",
   confluenceMacro: (v) => v === "html" || v === "user",
@@ -40,6 +41,7 @@ const VALID: Record<Key, (v: unknown) => boolean> = {
   diffTop: (v) => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 100,
   diffSmall: (v) => typeof v === "number" && v > 0 && v <= 100,
   reportBrand: (v) => typeof v === "boolean",
+  reportMadeLine: (v) => typeof v === "boolean",
   reportOrg: (v) => typeof v === "string" && v.length <= 200,
   reportAuthor: (v) => typeof v === "string" && v.length <= 200,
   reportFooter: (v) => typeof v === "string" && v.length <= 200,

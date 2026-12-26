@@ -3,6 +3,7 @@
    track, and the camera's constants. */
 import type { MapObject } from "../store";
 import { groundDistance, type ObjTrack } from "../mapObjects";
+import { quantity } from "../i18n/held";
 
 export type C = typeof import("cesium");
 let cesiumP: Promise<C> | null = null;
@@ -13,6 +14,10 @@ export const loadCesium = () => (cesiumP ??= (async () => {
   (window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = "/cesium/";
   const m = await import("cesium");
   m.Ion.defaultAccessToken = "";
+  // the browser has six connections to the app: with the ground's tiles on all of them, whatever else was asked waited behind them
+  // (and a closed map leaves these few to finish, not dozens)
+  const at = new URL(window.location.href);
+  m.RequestScheduler.requestsByServer[`${at.hostname}:${at.port || (at.protocol === "https:" ? 443 : 80)}`] = 4;
   cesiumNow = m;
   return m;
 })());
@@ -40,10 +45,10 @@ export function releaseWidget(Cz: C, w: import("cesium").CesiumWidget) {
   const id = (w.scene as unknown as { context?: { id?: string } }).context?.id;
   w.destroy();
   if (id !== undefined) {
-    const n = TERRAIN_SIZE;                      // the size of our terrain tiles: the only grid in the cache
     const T = Cz.TerrainProvider as unknown as Record<"getRegularGridIndices" | "getRegularGridIndicesAndEdgeIndices" |
       "getRegularGridAndSkirtIndicesAndEdgeIndices", (w: number, h: number) => object>;
-    for (const got of [T.getRegularGridIndices(n, n), T.getRegularGridIndicesAndEdgeIndices(n, n), T.getRegularGridAndSkirtIndicesAndEdgeIndices(n, n)]) {
+    // the grids in the cache: our terrain tiles', and the 9 x 9 Cesium fills a tile with until its own comes
+    for (const n of [TERRAIN_SIZE, 9]) for (const got of [T.getRegularGridIndices(n, n), T.getRegularGridIndicesAndEdgeIndices(n, n), T.getRegularGridAndSkirtIndicesAndEdgeIndices(n, n)]) {
       const ix = "indices" in got ? got.indices : got;
       const bufs = (ix as unknown as { indexBuffers?: Record<string, unknown> }).indexBuffers;
       if (bufs) delete bufs[id];
@@ -55,9 +60,24 @@ export function releaseWidget(Cz: C, w: import("cesium").CesiumWidget) {
   canvas.width = canvas.height = 0;
 }
 
+/** No ground on Earth is as low (the Dead Sea's shore is at -430 m): the drawn terrain says less only while the whole world's one
+ *  tile stands in for its own - its flat faces, hundreds of kilometres long, cut 2.7 km under the sea level. */
+export const LOWEST_GROUND = -500;
+/** The height of the terrain as it is DRAWN there (m) - what stands on it stands on this; undefined while it is not there yet. */
+export function terrainAt(cz: typeof import("cesium"), w: import("cesium").CesiumWidget, lat: number, lon: number): number | undefined {
+  const g = w.scene.globe.getHeight(cz.Cartographic.fromDegrees(lon, lat));
+  return g !== undefined && g > LOWEST_GROUND ? g : undefined;
+}
+
 export const TERRAIN_SIZE = 65;                        // heights per terrain tile side (CustomHeightmapTerrainProvider)
 export const TRACK_POINTS = 3000;                      // drawn track: at most this many points per object
-export type Track3 = ObjTrack & { alt: Float32Array | null; pitch: Float32Array | null; roll: Float32Array | null; ground: Float32Array | null };
+export type Track3 = ObjTrack & { alt: Float32Array | null; pitch: Float32Array | null; roll: Float32Array | null; ground: Float32Array | null; groundStep?: number | null };
+
+/** Ground heights further apart than this (m) cannot show a hill under a track: what is read over them says so (basemap.COARSE_M). */
+export const COARSE_M = 1000;
+export const isCoarse = (step: number | null | undefined): step is number => (step ?? 0) > COARSE_M;
+/** A spacing in words, as the server writes it: 139 m, 3.7 km, 11 km. */
+export const stepWords = (m: number, lang = "en") => (m < 1000 ? quantity(String(Math.round(m)), "m", lang) : quantity(m < 9500 ? (m / 1000).toFixed(1) : String(Math.round(m / 1000)), "km", lang));
 
 /** Height above sea level of an object at sample i (its altitude signal, by its reference; without
  *  one, on the ground / the sea). */
@@ -77,9 +97,28 @@ export function heightAt(o: MapObject, tr: Track3, i: number): number {
   return a;
 }
 
+/** Where a mark of the recording stands: at the height its object is drawn at (its heights may be above the ground where it began, not
+ *  above the sea). null: as it is written. `base`: the ground where the first of them began - for a point that is not on the track. */
+export function markHeight(alt: number | null, t: number | null, objects: MapObject[], tracks: Record<string, Track3>, aim: boolean): number | null {
+  if (alt === null) return null;
+  const o = objects.find((x) => tracks[x.id]?.alt && x.altRef === "home") ?? objects.find((x) => tracks[x.id]);
+  const tr = o && tracks[o.id];
+  if (!o || !tr) return alt;
+  if (!aim && t !== null && tr.t.length) {
+    let i = 0;
+    for (let k = 1; k < tr.t.length; k++) if (Math.abs(tr.t[k] - t) < Math.abs(tr.t[i] - t)) i = k;
+    const h = heightAt(o, tr, i);
+    if (Number.isFinite(h)) return h;
+  }
+  if (o.altRef !== "home" || !tr.alt) return alt;
+  let i0 = 0;
+  while (i0 < tr.alt.length && !Number.isFinite(tr.alt[i0])) i0++;
+  return alt + (tr.ground && Number.isFinite(tr.ground[i0]) ? tr.ground[i0] : 0);
+}
+
 /** An object's values at the time (for the data box and the relations). */
 export interface ObjState { id: string; name: string; color: string; pos: import("cesium").Cartesian3; lat: number; lon: number; alt: number;
-  agl: number | null; hdg: number | null; pitch: number | null; roll: number | null; gs: number | null; vs: number | null }
+  agl: number | null; /** how far apart the ground heights behind `agl` are, where that is coarse */ coarse: number | null; hdg: number | null; pitch: number | null; roll: number | null; gs: number | null; vs: number | null }
 export interface Readout { primary: ObjState; rel: { name: string; color: string; horiz: number; dz: number; slant: number; brg: number;
   closure: number | null; aspect: number | null; side: "L" | "R" | null }[] }
 
@@ -107,4 +146,88 @@ export function fitRange(radius: number, w: number, h: number): number {
   const fov = (60 * Math.PI) / 180, aspect = w > 0 && h > 0 ? w / h : 1;
   const narrow = aspect >= 1 ? 2 * Math.atan(Math.tan(fov / 2) / aspect) : 2 * Math.atan(Math.tan(fov / 2) * aspect);
   return Math.max((1.15 * radius) / Math.sin(narrow / 2), 800);   // a still object: the ground around it in view, not the camera on it
+}
+
+/** A model's least size on the screen, times the object's size setting: over the whole track - and with the camera on it, where
+ *  its surfaces, rotors and wheels are to be seen moving. */
+export const MODEL_PX = 4.2, MODEL_PX_NEAR = 6;
+
+/** How long a line of [longitude, latitude, height] is from end to farthest, in metres. */
+export function spanOf(points: [number, number, number][]): number {
+  return Math.max(1, ...points.map((p) => Math.hypot(groundDistance(points[0][1], points[0][0], p[1], p[0]), p[2] - points[0][2])));
+}
+
+/** How much of the whole body takes the object's colour, by the size it is drawn at (`px`: across its sphere on the screen - the
+ *  body itself is about half of that): all of it under 110 (a white airliner of 40 px is lost on a light map), none over 260,
+ *  between them it blends - no jump while zooming. The report has the same rule (svcore/scenesize.py whole_tint). */
+export function wholeTint(px: number): number {
+  const k = Math.min(1, Math.max(0, (260 - px) / (260 - 110)));
+  return k * k * (3 - 2 * k);
+}
+
+/** The object's colour on the model's accent parts alone (tools/model_kit.py: the material "accent"): a shader sees no names, so it
+ *  is known by the ratio of its colour, which no other material comes near; its contact shadow is kept. The rest looks as it is near, and takes the colour from far (`u_all`: wholeTint). */
+export const ACCENT: readonly [number, number, number] = [0.95, 0.42, 0.06];
+/** The sky's light on the side away from the sun: without it a white wing is grey and a blue tail is not the blue of its track. */
+const FILL = 0.35;
+export function bodyTint(cz: C, css: string): import("cesium").CustomShader {
+  const c = cz.Color.fromCssColorString(css), lin = (v: number) => v ** 2.2, [r, g, b] = ACCENT;
+  return new cz.CustomShader({
+    uniforms: { u_all: { type: cz.UniformType.FLOAT, value: 1 }, u_tint: { type: cz.UniformType.VEC3, value: new cz.Cartesian3(lin(c.red), lin(c.green), lin(c.blue)) } },
+    fragmentShaderText: `void fragmentMain(FragmentInput fsInput, inout czm_modelMaterial material) { vec3 c = material.diffuse; float r = max(c.r, 0.0001);
+      if (abs(c.g / r - ${(g / r).toFixed(4)}) < 0.05 && abs(c.b / r - ${(b / r).toFixed(4)}) < 0.05) material.diffuse = u_tint * r / ${r.toFixed(3)};
+      else material.diffuse = mix(material.diffuse, u_tint * (0.45 + 0.55 * max(c.r, max(c.g, c.b))), u_all);
+      material.emissive += material.diffuse * ${FILL}; }`,
+  });
+}
+
+/** WA-14: turn a model's named parts about their hinges. A node keeps where it is (its first matrix) - only its turn changes. */
+const ownMatrix = new WeakMap<object, import("cesium").Matrix4>();
+export function turnParts(cz: C, model: import("cesium").Model, parts: { node: string; axis: "x" | "y" | "z"; deg: number }[]): void {
+  const axes = { x: cz.Cartesian3.UNIT_X, y: cz.Cartesian3.UNIT_Y, z: cz.Cartesian3.UNIT_Z };
+  const turn = new Map<string, import("cesium").Quaternion>();
+  for (const p of parts) {
+    const q = cz.Quaternion.fromAxisAngle(axes[p.axis], cz.Math.toRadians(p.deg % 360)), old = turn.get(p.node);
+    turn.set(p.node, old ? cz.Quaternion.multiply(old, q, new cz.Quaternion()) : q);
+  }
+  for (const [name, q] of turn) {
+    const node = model.getNode(name);
+    if (!node) continue;
+    let own = ownMatrix.get(node);
+    if (!own) { own = cz.Matrix4.clone(node.matrix); ownMatrix.set(node, own); }
+    node.matrix = cz.Matrix4.multiplyByMatrix3(own, cz.Matrix3.fromQuaternion(q), new cz.Matrix4());
+  }
+}
+
+/** A track's line with a light edge round it - on asphalt, a dark sea or a pale roof it is read the same. `dash`: [drawn, of] pixels - a
+ *  receiver's points, a navigation solution dashed: these lie on one thin light line, with no edge round each (a chain of rings hid the
+ *  vehicle and read as data points). `over`: beside a solid track - no light line, the track under it is seen between the dashes. */
+export const HALO = 1.5;
+const TRACK = "SvTrack", tracked = new WeakSet<object>();
+export function trackMaterial(cz: C, color: import("cesium").Color, width: number, dash?: [number, number], over = false): import("cesium").Material {
+  const uniforms = { color, halo: cz.Color.WHITE.withAlpha(0.85), core: width / 2, edge: dash ? 0 : HALO, thin: over ? 0 : 0.9,
+    dash: new cz.Cartesian2(...(dash ?? [1, 0])) };
+  // (one type by name: without one Cesium keeps a new type for every line there ever was)
+  if (tracked.has(cz)) return cz.Material.fromType(TRACK, uniforms);
+  tracked.add(cz);
+  return new cz.Material({ translucent: true, fabric: { type: TRACK, uniforms,
+    source: `
+in float v_polylineAngle;
+in float v_width;
+czm_material czm_getMaterial(czm_materialInput materialInput) {
+  czm_material m = czm_getDefaultMaterial(materialInput);
+  float from = abs(materialInput.st.t - 0.5) * v_width / czm_pixelRatio;      // pixels from the line's middle
+  bool drawn = true;
+  if (dash.y > 0.0) {
+    float c = cos(v_polylineAngle), s = sin(v_polylineAngle);
+    drawn = mod((c * gl_FragCoord.x - s * gl_FragCoord.y) / czm_pixelRatio, dash.y) <= dash.x;
+  }
+  bool body = drawn && from <= core;
+  if (!body && from > (dash.y > 0.0 ? thin : core + edge)) discard;
+  vec4 q = body ? color : vec4(mix(color.rgb, halo.rgb, dash.y > 0.0 ? 1.0 : clamp((from - core) * 2.0, 0.0, 1.0)), halo.a * color.a);
+  m.diffuse = vec3(0.0);
+  m.emission = czm_gammaCorrect(q.rgb);
+  m.alpha = q.a;
+  return m;
+}` } });
 }

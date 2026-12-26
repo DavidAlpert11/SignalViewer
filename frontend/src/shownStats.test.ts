@@ -71,7 +71,7 @@ test("B3: a jump (a stretch, a time) is a zoom step - Backspace brings the view 
 });
 
 test("F12: a clock recording's own time format", async () => {
-  const { parseTimeFor, clockText } = await import("./shownStats");
+  const { parseTimeFor } = await import("./shownStats");
   const day = Date.parse("2026-03-01T00:00:00Z") / 1000;
   const ext: [number, number] = [day + 10 * 3600, day + 26 * 3600];        // 10:00 to 02:00 the next day
   expect(parseTimeFor("10:42:07", ext)).toBe(day + 10 * 3600 + 42 * 60 + 7);
@@ -79,8 +79,6 @@ test("F12: a clock recording's own time format", async () => {
   expect(parseTimeFor("2026-03-01 11:00:00.5", ext)).toBe(day + 11 * 3600 + 0.5);
   expect(parseTimeFor("30", ext)).toBe(ext[0] + 30);                       // seconds from the start
   expect(parseTimeFor("1:02.5", [0, 100])).toBe(62.5);                    // not a clock: m:ss
-  expect(clockText(day + 11 * 3600 + 0.5)).toBe("2026-03-01 11:00:00.5 UTC");
-  expect(clockText(day + 11 * 3600)).toBe("2026-03-01 11:00:00 UTC");
 });
 
 test("UAT: the cursor table leaves out what the names share - up to a separator, never the whole name", () => {

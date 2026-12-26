@@ -205,5 +205,5 @@ function Decision({ t, study, c, beside, uncounted }: { uncounted?: { name: stri
 
 function tipOf(s: Study, c: Conclusion, t: TFn, i: number): string {
   const a = s.answer!, goal = a.sets.find((x) => x.name === "#goal"), j = judgeSaid(t, c);
-  return [...a.sets.filter((x) => x.group === "param" && labelOf(x, x.values[i]) !== "–").map((x) => (x.name === SOURCE ? tableOf(s, i) : `${x.name} ${labelOf(x, x.values[i])}`)), ...(goal ? [`${s.question.goal?.column ?? ""} ${labelOf(goal, goal.values[i])}${j ? ` (${j})` : ""}`] : [])].join("\n");
+  return [...a.sets.filter((x) => x.group === "param" && labelOf(x, x.values[i]) !== "–").map((x) => (x.name === SOURCE ? tableOf(s, i) : `${x.name} ${labelOf(x, x.values[i])}`)), ...(goal ? [`${s.question.goal?.column ?? ""} ${c.only_known?.find((x) => x.set === i)?.text ?? labelOf(goal, goal.values[i])}${j ? ` (${j})` : ""}`] : [])].join("\n");
 }

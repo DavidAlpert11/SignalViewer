@@ -14,6 +14,7 @@ import { getPrefValue } from "../prefs";
 import { sweepApi, type Role, type Scale, type SweepOpened, type TableRecipe } from "./api";
 import { notify, notifyError } from "./notify";
 import { translate } from "../i18n";
+import { joined, nameIn } from "../i18n/drawn";
 import { useApp } from "../store";
 import { decodeCol, whereMeasured } from "./decode";
 import { filterParts, runsTabAsk } from "./tabs";
@@ -619,7 +620,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       const lost = own.filter(({ s }) => !s.studyTable && !fromFiles(s) && hasWork(savedOf(s)));
       if (lost.length) {
         const { confirmAsk } = await import("../components/Overlays");
-        if (!(await confirmAsk(translate(lang, "swCloseLosesTitle", { name: lost[0].s.name }), translate(lang, "swCloseLoses", { names: lost.map((x) => x.s.name).join(", ") }), translate(lang, "swCloseLosesOk"), true))) return false;
+        if (!(await confirmAsk(translate(lang, "swCloseLosesTitle", { name: lost[0].s.name }), translate(lang, "swCloseLoses", { names: joined(lost.map((x) => nameIn(x.s.name)), ", ") }), translate(lang, "swCloseLosesOk"), true))) return false;
       }
       const key = `${SHUT}${++shutN}`;
       shut.set(key, { studies: own, active: now.active, part: now.part, also });

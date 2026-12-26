@@ -88,10 +88,12 @@ def test_the_gallery_by_area(pg):
     example from any filter."""
     pg.wait_for_selector(".ex-filter[data-area='featured'][aria-pressed='true']")
     assert pg.locator(".examples-line .ex-card").count() == 6
-    areas = pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")
-    assert areas == ["featured", "all", "signals", "flight", "messages", "sweeps", "reports"], areas
+    names = "els => els.map((e) => e.dataset.area)"
+    assert pg.locator(".ex-filter").evaluate_all(names) == ["featured", "all"]                  # H: six cards need no seven filters
     pg.click(".ex-filter[data-area='all']")
     pg.wait_for_function("document.querySelectorAll('.examples-line .ex-card').length === 22")
+    areas = pg.locator(".ex-filter").evaluate_all(names)
+    assert areas == ["featured", "all", "signals", "flight", "messages", "sweeps", "reports"], areas
     cards = pg.locator(".examples-line .ex-card").evaluate_all("els => els.map((c) => c.dataset.example)")
     assert cards[:6] == CARDS and len(set(cards)) == 22
     pg.click(".ex-filter[data-area='messages']")
@@ -118,7 +120,7 @@ def test_the_three_ways_into_sweeps(pg):
       return y('.welcome-sweeps') > y('.examples-line') && y('.welcome-main .know-naming') > y('.examples-line'); })()""")
     assert below                                                       # the examples come first
     assert pg.locator(".welcome-side .know-naming").count() == 0 and pg.locator(".welcome-side .know-caps").count() == 1
-    assert pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)")[:4] == ["featured", "all", "signals", "flight"]
+    assert pg.locator(".ex-filter").evaluate_all("els => els.map((e) => e.dataset.area)") == ["featured", "all"]
     pg.click(".sweeps-path[data-path='run']")
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
     pg.wait_for_selector(".sw-welcome .ss-line")                       # H1: where a line that works is pasted
@@ -191,6 +193,7 @@ def test_every_area_has_its_demo(pg):
     assert titles == ["a pump on a test bench", "a flight log, start to finish", "a model against its flight",
                       "a fault in one of three flights", "a report and its template", "a tuning and its working assumptions"], titles
     assert pg.locator(".examples-group").count() == 0                     # one level: no groups to read
+    pg.click(".ex-filter[data-area='all']")
     assert "Help ▸ Examples" in pg.locator(".examples-more").inner_text()
     groups = [(h, xs) for h, xs in _examples_menu(pg)]
     assert groups == MENU, groups
@@ -294,7 +297,7 @@ LAYOUT = """(() => { const s = window.__sv.state(), at = s.ws.tabs.find((t) => t
 # what each example of recordings opens on: its files, its tabs (the first on screen, with these plots), the title of
 # its written report, the number of its steps and the first one's button
 LAYOUTS = {
-    "ardupilot": (["copter_flight.bin"], ["Flight", "3D", "Attitude", "Health"], ["geo", "time", "time", "time"],
+    "ardupilot": (["copter_flight.bin"], ["Flight", "3D", "Attitude", "Health"], ["3d", "time", "time", "time"],
                   "# A flight log, start to finish", "1/3", "Play"),
     "bench": (["pump_run_08.parquet"], ["Requirements", "One cause", "Pump curve"], None, None, "1/3", "Open Checks"),
     "servoStep": (["servo_step.mat", "process_plant.h5"], ["Step response", "Drive current", "Process: set point", "Process: disturbance"],
@@ -319,8 +322,8 @@ LAYOUTS = {
                    ["The link's bytes", "Both ways in one signal", "Two more devices", "The next day"], ["time", "hist", "time", "hist"],
                    "# A serial link, from bytes to signals", "1/4", "Find the messages"),
     "gpsNmea": (["city_drive.nmea", "city_drive_uart.csv"], ["The drive", "Under the bridge", "Speed and course", "The serial port"],
-                ["geo", "time", "time", "time"], "# A GPS receiver under a bridge", "1/3", "Check the receiver"),
-    "canBus": (["vehicle.log"], ["The drive", "Wheels and brakes", "Powertrain", "Battery and temperatures"], ["geo", "time", "time", "time"],
+                ["3d", "time", "time", "time"], "# A GPS receiver under a bridge", "1/3", "Check the receiver"),
+    "canBus": (["vehicle.log"], ["The drive", "Wheels and brakes", "Powertrain", "Battery and temperatures"], ["3d", "time", "time", "time"],
                "# A vehicle's CAN bus, decoded with its DBC", "1/3", "Check the vehicle"),
     "reportDemo": (["mission_ref.csv", "mission_gust.csv"], ["Two runs", "Track", "Navigation in the gust", "Requirements"],
                    ["time", "time", "time"], "# Test mission: two runs, one report", "1/3", "Open the report"),
@@ -411,8 +414,8 @@ def test_the_flight_log_plays_then_checks_then_its_report(pg):
     _open_demo(pg, "ardupilot")
     fl = pg.evaluate("(() => { const s = window.__sv.state(); const t = s.ws.tabs.find((x) => x.id === s.ws.activeTab);"
                      " return [t.name, t.linkX, t.plots.map((p) => p.mode), t.plots[0].objects[0].trackColor]; })()")
-    assert fl == ["Flight", True, ["geo", "time", "time", "time"], "state"], fl
-    assert S(pg, "s.ws.tabs.map((t) => t.plots[0].mode)") == ["geo", "3d", "att", "time"]
+    assert fl == ["Flight", True, ["3d", "time", "time", "time"], "state"], fl
+    assert S(pg, "s.ws.tabs.map((t) => t.plots[0].mode)") == ["3d", "3d", "att", "time"]
     _next(pg, "Play")
     pg.wait_for_function("window.__sv.state().playing")
     pg.wait_for_selector(".demo-guide[data-step='2'] .demo-next")
@@ -478,7 +481,7 @@ def test_the_model_is_aligned_with_its_flight_then_compared(pg):
     pg.wait_for_function("window.__sv.state().panel === 'compare'")
     pg.wait_for_selector(".demo-guide[data-step='3'] .demo-next")
     _next(pg, "Open the report")
-    _report_filled(pg, "at a shift of", "104.37", "10 signals</strong> in both", "The central region of the change", "First to diverge: <strong>RATE.R")
+    _report_filled(pg, "at a shift of", "104.37", "10 signals</strong> in both", "The central region of the change", "ATT.Yaw came first")
 
 
 def test_the_fault_is_found_in_the_heavy_run(pg):
@@ -557,7 +560,12 @@ def test_the_can_bus_fault_is_shown_between_two_cursors(pg):
     pg.wait_for_function("""(() => { const us = [...document.querySelectorAll('.grid .plot .u-over')]; return us.length >= 2; })()""")
     assert S(pg, "Object.values(s.ranges || {}).filter((r) => r && r[0] === 90 && r[1] === 130).length") >= 1
     _next(pg, "Open the report")
-    _report_filled(pg, val("8,000"), val("1,585"), "Front wheel speeds agree within 5 km/h", "2.06 km travelled")
+    _report_filled(pg, val("8,000"), val("1,585"), "Front wheel speeds agree within 5 km/h")
+    # the drive's length by its GPS (the wheels' speed gives the same). It was also a line of *What to look at*, the seven
+    # worst findings: since what stands out is found (WA-8), the wheel's drop at 95 s is one of them, in its place
+    pg.wait_for_function("""(() => { const d = new DOMParser().parseFromString(window.__sv.state().reportPreviewHtml, 'text/html');
+      return [...d.querySelectorAll('tr')].some((r) => /^Distance travelled\\s*2\\.06 km/.test(r.textContent.trim())); })()""", timeout=30000)
+    preview_has(pg, "gone and back at 95.0 s")
 
 
 def test_the_report_is_read_kept_as_a_template_and_takes_a_sweeps_table(pg):
@@ -679,10 +687,10 @@ def test_a_short_window_shows_both_rows_and_the_hint(pg, lang, theme):
     pg.evaluate(f"window.__sv.setState({{ theme: '{theme}', lang: '{lang}' }})")
     pg.wait_for_selector(".ex-card.pic img")
     assert _cols(pg) == 3
-    pg.wait_for_function("document.querySelector('.examples-more').getBoundingClientRect().bottom > 0")
+    pg.wait_for_function("document.querySelector('.examples-line').getBoundingClientRect().bottom > 0")
     r = pg.evaluate("""() => { const q = (s) => document.querySelector(s).getBoundingClientRect(); const cards = [...document.querySelectorAll('.ex-card')];
       const fold = document.querySelector('.status')?.getBoundingClientRect().top ?? innerHeight;
-      return { cards: cards.length, block: q('.examples-more').bottom - q('.examples-title').top, hint: q('.examples-more').bottom, fold,
+      return { cards: cards.length, block: q('.examples-line').bottom - q('.examples-title').top, hint: q('.examples-line').bottom, fold,
                recents: document.querySelectorAll('.recent, .last-work').length }; }""")
     assert r["cards"] == 6 and r["block"] <= 450, r              # the examples' own block: two rows and the line
     if not r["recents"]:                                         # a first start (no recent files above them): all of it fits
@@ -692,6 +700,7 @@ def test_a_short_window_shows_both_rows_and_the_hint(pg, lang, theme):
 def test_the_sweeps_filter_offers_the_guided_cases(pg):
     """SX8 / SX11: under the gallery's Sweeps filter, the guided cases of Run from the app by group; a click opens the
     case fresh in Sweeps with its checklist."""
+    pg.click(".ex-filter[data-area='all']")
     pg.wait_for_selector(".ex-filter[data-area='sweeps']")
     assert pg.locator(".ex-cases").count() == 0                       # only with the Sweeps filter
     pg.click(".ex-filter[data-area='sweeps']")

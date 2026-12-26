@@ -40,7 +40,11 @@ def test_the_1_57_user_templates_resolve_as_they_did():
             got = client.post("/api/templates/resolve", json={"template": t, "all": [t], "bind": bind, "chosen": None, "extraTabs": []}).json()
             tabs = [[tb["name"], tb["rows"], tb["cols"], [[[s["sig"], (s.get("color") or "").upper(), s.get("axis"), s.get("state"), s.get("lineStyle")]
                                                            for s in p["signals"]] for p in tb["plots"]]] for tb in got["tabs"]]
-            assert {"tabs": tabs, "dropped": got["dropped"], "missing": got["missing"]} == want, n
+            assert {"tabs": tabs, "missing": got["missing"]} == {"tabs": want["tabs"], "missing": want["missing"]}, n
+            # 1.57 also named a grid's empty cell ("Engine › ") as left out; that was never a plot, so it is no longer said.
+            # Anything else it named must still be named, and nothing new may be.
+            assert set(got["dropped"]) <= set(want["dropped"]), n
+            assert all(d.rstrip().endswith("›") for d in set(want["dropped"]) - set(got["dropped"])), n
     finally:
         for x in r["restored"]:
             client.delete("/api/runs/" + x["id"])

@@ -18,13 +18,14 @@ Find the command as the `signalviewer` skill says. Everything works offline (the
    (the app, reports, `compare-objects`), write the names file beside the recording, `<name>.names.json`:
    `{"objects": [{"name": "Truck", "lat": "gps_lat", "lon": "gps_lon", "alt": "gps_alt"}]}` (or `--names FILE`).
 3. **The map.** `signalviewer-cli map FILE [--objects "A, B"] --out OUT [--title T] [--places FILE] --json`:
-   - `.html` - an offline interactive page (pan, zoom, a time slider, light / dark): send it to anyone;
-   - `.png` / `.svg` - a picture (`--cursor S`: the objects where they were at that time); look at it;
-   - `--3d` with `.html` / `.png` - the 3D view on the terrain, models with their attitude;
+   - `.html` - the live 3D page, opens offline (the terrain, the models with their attitude, a time slider, *From above*):
+     send it to anyone;
+   - `.png` / `.svg` - a picture of it (`--cursor S`: the objects where they were at that time; `--above`: from straight
+     above, north up, with a scale); look at it;
    - `.kml` - Google Earth (a timed track when the recording has real dates).
    `--places`: a `.kml` / `.kmz`, `.geojson` or `.csv` (`name, lat, lon`) of points, lines and areas.
 4. **See that it loaded.** Add `--check`: a headless Chrome / Edge opens the page offline, as its reader will, and
-   writes what it drew beside it (`map.check.png`) - look at it: the map tiles, the tracks, the names. Exit 1 when the
+   writes what it drew beside it (`map.check.png`) - look at it: the ground, the tracks, the names. Exit 1 when the
    page looks blank or its script failed. (`signalviewer-cli snapshot map.html` does the same for any page.)
 5. **Errors between objects** (a navigation against its truth): `signalviewer-compare` (`compare-objects --map-html`).
 

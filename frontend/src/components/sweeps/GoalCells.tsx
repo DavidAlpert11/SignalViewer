@@ -1,6 +1,7 @@
 /* The goal's cells of the columns' table (SM-E17): what each row asks of its column - at least / at most (a filter on
    it), what to optimize and its weight - and several rows chosen together. Shown by RolesStep; the rest of the goal is
    GoalsStep's. */
+import { marked } from "../../i18n/drawn";
 import { useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import { simpleLimit } from "../../sweeps/limits";
@@ -72,7 +73,7 @@ export function useGoalCells(study: Study) {
   const good = (col: string) => {
     if (!order.includes(col)) {                          // a result that is words: why it can have neither, never an empty cell
       const c = study.columns.find((x) => x.name === col);
-      return c?.role === "output" && c.kind === "text" ? <span className="hint" data-why="text">{t("ecTextResult", { v: `\u2068${String(c.values?.[0] ?? "")}\u2069` })}</span> : null;
+      return c?.role === "output" && c.kind === "text" ? <span className="hint" data-why="text">{t("ecTextResult", { v: marked`\u2068${String(c.values?.[0] ?? "")}\u2069` })}</span> : null;
     }
     const o = opt(col), lim = (op: ">=" | "<=") => { const i = idx(col, op); return i >= 0 ? { [op]: g.conditions[i].value } : {}; };
     const weights = g.optimize.map((x) => x.weight), also = conditionsByColumn(t, g).also[col];

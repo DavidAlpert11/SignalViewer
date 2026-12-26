@@ -14,12 +14,12 @@ describe("checkQuality", () => {
     reset([run("a", ["x"]), run("b", ["x"]), run("c", ["x"])]);
     const spy = vi.spyOn(api, "runQuality").mockImplementation(async (id: string) => q(id === "c" ? 0 : 1) as never);
     await checkQuality(["a"]);
-    expect(useApp.getState().toasts.map((t) => t.text)).toEqual([expect.stringContaining("a.csv: a finding in 1 of 3 signals")]);
+    expect(useApp.getState().toasts.map((t) => t.text)).toEqual([expect.stringContaining("a.csv: the data itself has")]);
     useApp.setState({ toasts: [] });
     await checkQuality(["a", "b", "c"]);
     const texts = useApp.getState().toasts.map((t) => t.text);
     expect(texts).toHaveLength(1);
-    expect(texts[0]).toContain("2 files have findings in their data (a.csv, b.csv)");
+    expect(texts[0]).toContain("2 files have holes or bad times in their data (a.csv, b.csv)");
     spy.mockRestore();
   });
 });
@@ -59,7 +59,7 @@ describe("findings", () => {
     expect(activeTab(st.ws).plots[0].signals).toHaveLength(1);          // already shown: not added again
     expect([st.cursor.t1, st.cursor.t2]).toEqual([29, 31]);            // the user's cursors were not moved
     const r = Object.values(st.ranges)[0]!;
-    expect(r[0]).toBeLessThan(10); expect(r[1]).toBeGreaterThan(10);
+    expect(r[0]).toBeLessThan(10); expect(r[1]).toBeGreaterThanOrEqual(10);
     // a pair a finding itself put (a stretch's two edges) is not the user's: the next finding replaces it
     useApp.setState({ cursor: { on: false, dual: false, t1: null, t2: null, active: 1 } });
     goToFinding(44.99, 48, "a/y");

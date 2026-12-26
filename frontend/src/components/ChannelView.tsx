@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { momentText } from "../moment";
 import { actions, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { api, type AnomalyCause, type AnomalyKind, type ChannelInfo, latest } from "../api";
@@ -154,7 +155,7 @@ export default function ChannelView({ def, bare }: { def: MessageStream; bare?: 
             <thead><tr><th>t</th><th>{t("chKind")}</th><th>{t("msgDirOf")}</th><th>{t("msgpType")}</th><th>{t("chDetail")}</th><th>{t("chCauseCol")}</th></tr></thead>
             <tbody>{shown.slice(0, LIST_MAX).map((i) => (
               <tr key={i} tabIndex={0} onClick={() => go(i)} onKeyDown={(e) => { if (e.key === "Enter") go(i); }}>
-                <td dir="ltr">{fmtNum(ev.t[i], lang, 5)}</td><td>{t(KIND_KEY[ev.kind[i]] as never)}</td><td dir="ltr">{ev.dir[i]}</td>
+                <td dir="ltr">{momentText(ev.t[i], lang, 5)}</td><td>{t(KIND_KEY[ev.kind[i]] as never)}</td><td dir="ltr">{ev.dir[i]}</td>
                 <td dir="ltr">{hex(ev.type[i])}</td><td dir="ltr">{ev.detail[i]}</td>
                 <td className={`ch-c-${ev.cause[i]}`} title={ev.why[i]}><i className="ch-cause-mark" /> {t(`chCause_${ev.cause[i]}` as never)}</td></tr>))}</tbody>
           </table>

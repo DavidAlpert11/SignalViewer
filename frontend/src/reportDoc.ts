@@ -1,7 +1,7 @@
 /* RE1 (owner, 2026-11-18): the report as a document the user writes - Markdown, with the session's plots, tabs
    and values in it:
      [[Attitude.Roll]]          a plot (tab name or tab2, then plot title or plot1); [[Attitude]] the whole tab
-     [[Roll | 10..60, no table]] options after |: a time window, "no table", "table only"
+     [[Roll | 10..60, no table]] options after |: a time window, "no table", "table only"; a map: "landscape" (else the drawing)
      [[notes]] [[findings]] [[investigation]] [[process]] [[verdict]]
      {{ max(Roll) }}  {{ rms(Roll - RollDes, when="Auto") :.2f }}  {{ peak = max(Roll) }} then {{ peak * 2 }}
    Signals are written by name, as in formulas (formulaRefs.ts) - so the text reads well and the same report
@@ -9,7 +9,8 @@
    computes every value on all the data (backend/svcore/docfields.py) and draws the page / PDF / Word
    (backend/app/reportdoc.py). What cannot be found is said in place, never left out without a word. */
 import { dropPrompts, stripMdComments } from "./editText";
-import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, onTimeAxis, rangeKey, shownPlot, signalName, styledSignal, useApp, type Plot, type PlotSignal, type ReportMeta, type Tab, type ReportDoc, type Workspace } from "./store";
+import type { RunInfo } from "./api";
+import { actions, activeTab, clone, colorLines, gridCells, DEFAULT_LINE_WIDTH, nameColour, onTimeAxis, rangeKey, shownPlot, signalName, styledSignal, useApp, type Plot, type PlotSignal, type ReportDoc, type ReportMeta, type Tab, type Workspace } from "./store";
 import { labelsOf } from "./values";
 import { lineLook, setpointsIn } from "./desired";
 import { translate, type TKey } from "./i18n";
@@ -19,7 +20,8 @@ import { processSection } from "./reportProcess";
 import { investigationSections } from "./investigation";
 import { replayInfo } from "./replay";
 import { usedAssets } from "./reportPaste";
-import { effectiveBase } from "./mapBase";
+import { reportBase } from "./mapBase";
+import { isMapPlot, recordingOf as runOfId } from "./mapObjects";
 
 type Lang = "en" | "he";
 const REPORT_DEFAULT: ReportMeta = { title: "", intro: "", summary: "", lang: "he", theme: "light", scope: "tab" };
@@ -29,7 +31,7 @@ const DOC_FUNCS = [...DOC_STATS, "at", "stretches", "holds", "abs", "sqrt", "rou
 export const SPECIALS = ["notes", "findings", "investigation", "process", "verdict"] as const;
 /** RE2: the ready-made parts - each finds what it needs in the open files by the signals' names and writes its
  *  sentence, tables and plots on the server (backend/app/reportparts.py). `[[tracking]]`, `[[tracking roll | tol 2]]`. */
-export const PARTS = ["toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison", "parted", "changed"] as const;
+export const PARTS = ["toc", "requirements", "overview", "health", "runs", "tracking", "navigation", "states", "stretches", "trajectory", "moments", "differences", "messages", "sweep", "chain", "summary", "answer", "bottomline", "verdicts", "coverage", "quality", "method", "profile", "regression", "fidelity", "campaign", "comparison", "parted", "changed", "gaps"] as const;
 
 /** COH-5: what the Sweeps area puts in `[[sweep]]` - registered by the area when it loads (sweeps/reportPart.ts), so
  *  the report does not pull the area into the main bundle. `data` is what only the page knows, in the report's
@@ -128,11 +130,37 @@ export const docText = (ws: Workspace, lang: Lang): string => {
 const headingOf = (title: string) => new RegExp(`^(#{1,2}) ${title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[ \\t]*$`, "m");
 /** The title of the first sweep a text shows, as its table is counted now ("": it is not open). */
 const sweepTitle = (text: string): string => { const m = /\[\[\s*sweep(?:\s+([^\]|]*?))?\s*(?:\||\]\])/i.exec(text); return m ? sweepSource?.title(m[1]?.trim() || undefined) ?? "" : ""; };
-/** A text as it is kept: the app's own heading stays the app's while nobody typed over it. */
+/** The report's text as it is kept - every way that writes it comes here. The app's own heading stays the app's while nobody
+ *  typed over it; a report that begins now is about the recordings open now, one already written keeps its own (WA-4). */
 export function docOf(ws: Workspace, text: string, own = ws.report?.doc?.own): ReportDoc {
   const mine = own && [sweepTitle(text), own].find((x) => x && headingOf(x).test(text));
-  return { v: 1, text, ...(mine ? { own: mine } : {}) };
+  const doc = ws.report?.doc;
+  const about = doc?.text.trim() && doc.about ? doc.about : aboutOf(useApp.getState().runs);
+  const made = doc?.made && doc.made.key === textKey(text) ? { made: doc.made } : {};
+  return { v: 1, text, ...(about.length && text.trim() ? { about } : {}), ...(mine ? { own: mine } : {}), ...made };
 }
+/** A short mark of a text: is it still the one the app wrote? */
+export function textKey(text: string): string {
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+  return `${text.length}.${h.toString(36)}`;
+}
+/** The ready report a report still is, word for word (null: it was written in, or by hand). */
+export const madeAs = (ws: Workspace): string | null => { const d = ws.report?.doc; return d?.made && d.made.key === textKey(d.text) ? d.made.id : null; };
+
+/** WA-4: the recordings a report's parts read: those it was written about (by path, else by name) that are open - every
+ *  open recording for a report that names none, or when none of its own is open (`missing`: those of its own not open;
+ *  `others`: the open ones it is not about). */
+export function reportRuns(ws: Workspace, all: RunInfo[]): { runs: RunInfo[]; others: RunInfo[]; missing: string[] } {
+  const open = all.filter((r) => r.format !== "derived"), about = ws.report?.doc?.about;
+  if (!about?.length) return { runs: open, others: [], missing: [] };
+  const of = (a: { path: string; name: string }) => open.find((r) => r.path === a.path) ?? open.find((r) => r.name === a.name);
+  const ids = new Set(about.map((a) => of(a)?.id));
+  const runs = open.filter((r) => ids.has(r.id));
+  if (!runs.length) return { runs: open, others: [], missing: [] };
+  return { runs, others: open.filter((r) => !ids.has(r.id)), missing: about.filter((a) => !of(a)).map((a) => a.name) };
+}
+export const aboutOf = (runs: RunInfo[]) => runs.filter((r) => r.format !== "derived").map((r) => ({ path: r.path, name: r.name }));
 
 /** A report the app made of studies' parts, where nobody wrote a word: headings, [[sweep …]] and the prompts only. */
 export const onlyMade = (d: ReportDoc | undefined): boolean => !!d?.own && /\[\[\s*sweep\b/i.test(d.text)
@@ -209,6 +237,11 @@ function sweepItem(rest: string, lang: Lang): { sweep: Record<string, unknown> |
   return { sweep: sweepSource?.data(lang, r.name || undefined) ?? null, arg: r.arg };
 }
 
+/** A map in a report stands on the report's ground (mapBase.reportBase), not on the one the app shows. */
+function onReportGround(spec: ReturnType<typeof plotSpec>, landscape: boolean): ReturnType<typeof plotSpec> {
+  return "geo" in spec && spec.geo ? { ...spec, geo: { ...spec.geo, base: reportBase(landscape) } } as ReturnType<typeof plotSpec> : spec;
+}
+
 /** [[...]] -> what to draw. Exported for the tests. */
 interface Special { kind: "special"; special: string; opts: string[] }
 export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Special {
@@ -225,12 +258,12 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
     const sw = head === "sweep" ? sweepRef(name.slice(head.length)).name : "";
     if (sw && !sweepSource?.has(sw)) return { kind: "error", error: t("rdSweepNotOpen", { name: sw }), src: raw };
     // the options keep their case (a reference object's or a file's name)
-    const raw2 = rest.join("|").split(",").map((x) => x.trim()).filter(Boolean);
+    const raw2 = rest.join("|").split(",").map((x) => x.trim()).filter((x) => x && x.toLowerCase() !== "landscape");
     const st = useApp.getState();
-    const runs = st.runs.filter((r) => r.format !== "derived").map((r) => r.id);
-    // the map layer the app shows: a part's map is drawn on it (from the tiles kept), as a plot's map is
+    const runs = reportRuns(ws, st.runs).runs.map((r) => r.id);
     return { kind: "part", part: head, arg: name.slice(head.length).trim(), opts: raw2, runs, src: raw,
-      mapBase: effectiveBase(st.geoBase, st.offlineOnly || st.offlineForced),
+      mapBase: reportBase(opts.includes("landscape")),
+      ...(head === "trajectory" ? { appMaps: mapsShown(ws, runs, lang, opts.includes("landscape")) } : {}),
       ...(head === "messages" && ws.messageStreams?.length ? { streams: ws.messageStreams } : {}),
       ...(head === "sweep" ? sweepItem(name.slice(head.length).trim(), lang) : {}) };
   }
@@ -248,19 +281,20 @@ export function resolveRef(ws: Workspace, raw: string, lang: Lang): DocItem | Sp
   }
   if (!tab) return { kind: "error", error: t("rdNoTab", { name }), src: raw };
   let range: [number, number] | null | undefined;
-  let table: "only" | "none" | undefined;
+  let table: "only" | "none" | undefined, landscape = false;
   for (const o of opts) {
     const m = /^(-?[\d.]+)\s*(?:\.\.|–|-|to)\s*(-?[\d.]+)\s*s?$/.exec(o);
     if (m && isFinite(+m[1]) && isFinite(+m[2]) && +m[2] > +m[1]) range = [+m[1], +m[2]];
     else if (o === "all") range = null;
     else if (o === "no table" || o === "notable") table = "none";
     else if (o === "table" || o === "table only") table = "only";
+    else if (o === "landscape") landscape = true;
     else return { kind: "error", error: t("rdBadOption", { opt: o }), src: raw };
   }
   const chosen = pi === null ? pagePlots(tab).filter((x) => x.include && !x.p.excludeFromReport) : [{ p: tab.plots[pi], pi, ...pagePlot(tab.plots[pi]) }];
   if (pi !== null && !chosen[0].include) return { kind: "error", error: `${chosen[0].p.title || plotLabel.replace("{n}", String(pi + 1))}: ${t(chosen[0].why!)}`, src: raw };
   if (!chosen.length) return { kind: "error", error: t("rdEmptyTab", { name }), src: raw };
-  const plots = chosen.map(({ p, pi: i }) => ({ ...plotSpec(tab!, p, i, plotLabel, false, lang), ...(range !== undefined ? { range } : {}) }));
+  const plots = chosen.map(({ p, pi: i }) => ({ ...onReportGround(plotSpec(tab!, p, i, plotLabel, lang), landscape), ...(range !== undefined ? { range } : {}) }));
   // RP5 (owner, 2026-12-10: "the plots as in the tab itself, 2 by 2 or 2 by 3"): a whole tab keeps its grid
   // LY4: a plot that spans cells takes them on the page too (its row, column and spans, per cell)
   const gc = gridCells(tab).cells;
@@ -370,9 +404,24 @@ export const withoutEmptySummary = (text: string): string => (["en", "he"] as co
 const PROMPT_KEYS = ["rdSummaryHint", "rpIntro", "rpIntroFull", "rpIntroSweeps", "rpIntroCombined"] as const;
 const reportPrompts = (): string[] => (["en", "he"] as const).flatMap((l) => PROMPT_KEYS.map((k) => translate(l, k)));
 
-/** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. `preview`: a prompt the
- *  writer did not replace stays, dim (R48-C2); in what is saved it is left out. */
-export async function prepareDoc(ws: Workspace, text: string, lang: Lang, preview = false): Promise<Prepared> {
+/** The app's own map of each recording a part is about - what the person sees and chose there (its layer, camera, Tools, the
+ *  objects and their models): the part draws that one, and its own only where the app has none. The active tab's first. */
+function mapsShown(ws: Workspace, runs: string[], lang: Lang, landscape: boolean): Record<string, ReturnType<typeof plotSpec>> {
+  const out: Record<string, ReturnType<typeof plotSpec>> = {};
+  const all = useApp.getState().runs, tabs = [...ws.tabs].sort((a, b) => Number(b.id === ws.activeTab) - Number(a.id === ws.activeTab));
+  for (const tab of tabs) tab.plots.forEach((p, i) => {
+    if (!isMapPlot(p) || !p.objects?.length) return;
+    const of = new Set(p.objects.map((o) => runOfId(o.lat, all)).filter(Boolean));
+    if (of.size !== 1) return;                           // several recordings on one map: not the map of one of them
+    const rid = [...of][0]!;
+    if (runs.includes(rid) && !out[rid]) out[rid] = onReportGround(plotSpec(tab, p, i, translate(lang, "plotTitle", { n: "{n}" }), lang), landscape);
+  });
+  return out;
+}
+
+/** The text with every [[...]] / {{...}} replaced by a marker, and what each stands for. A prompt the
+ *  writer did not replace is not printed, in the preview neither: it shows the page that will be sent. */
+export async function prepareDoc(ws: Workspace, text: string, lang: Lang): Promise<Prepared> {
   const meta = metaOf(ws, lang);
   const items: DocItem[] = [];
   const problems: string[] = [];
@@ -382,7 +431,7 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
   await sweepsForReport(text);
   // the study has a conclusion of its own, which its part says: nobody is asked to write one (K6)
   if (/\[\[\s*sweep\b/i.test(text) && sweepSource?.concluded()) text = withoutEmptySummary(text);
-  { const c1 = codeRanges(text); text = dropPrompts(text, reportPrompts(), (i) => c1.some(([a, b]) => i >= a && i < b), preview && !isLatexDoc(text)); }
+  { const c1 = codeRanges(text); text = dropPrompts(text, reportPrompts(), (i) => c1.some(([a, b]) => i >= a && i < b)); }
   const code = codeRanges(text);
   const inCode = (i: number) => code.some(([a, b]) => i >= a && i < b);
   const specials: { k: number; name: string; opts: string[] }[] = [];
@@ -427,11 +476,11 @@ export async function prepareDoc(ws: Workspace, text: string, lang: Lang, previe
 }
 
 /** The body the server takes (preview, the job of a file). */
-export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx" | "md", path: string, typed?: string, preview = false) {
+export async function docBody(format: "html" | "pdf" | "docx" | "tex" | "texpdf" | "deck" | "pptx" | "md", path: string, typed?: string) {
   const st = useApp.getState();
   const meta = metaOf(st.ws, st.lang);
   const text = typed ?? docText(st.ws, st.lang);     // the preview: the text being typed, before it is committed
-  const p = await prepareDoc(st.ws, text, meta.lang, preview);
+  const p = await prepareDoc(st.ws, text, meta.lang);
   const tr = (k: TKey) => translate(meta.lang, k);
   const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim() || meta.title;
   return {

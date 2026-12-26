@@ -1,0 +1,141 @@
+{
+ "name": "A small bridge (synthetic)",
+ "origin": [
+  32.6,
+  35.3,
+  55.0
+ ],
+ "vehicle": "drone",
+ "models": [
+  {
+   "name": "Bridge",
+   "file": "bridge.obj",
+   "east": 0,
+   "north": 0,
+   "up": 0,
+   "scale": 0.4
+  }
+ ],
+ "points": [
+  {
+   "name": "S1",
+   "east": -14,
+   "north": -1.6,
+   "up": 7.8,
+   "facing": 180
+  },
+  {
+   "name": "S2",
+   "east": -7,
+   "north": -1.6,
+   "up": 7.8,
+   "facing": 180
+  },
+  {
+   "name": "S3",
+   "east": 0,
+   "north": -1.6,
+   "up": 7.8,
+   "facing": 180
+  },
+  {
+   "name": "S4",
+   "east": 7,
+   "north": -1.6,
+   "up": 7.8,
+   "facing": 180
+  },
+  {
+   "name": "S5",
+   "east": 14,
+   "north": -1.6,
+   "up": 7.8,
+   "facing": 180
+  },
+  {
+   "name": "N1",
+   "east": -14,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
+  },
+  {
+   "name": "N2",
+   "east": -7,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
+  },
+  {
+   "name": "N3",
+   "east": 0,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
+  },
+  {
+   "name": "N4",
+   "east": 7,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
+  },
+  {
+   "name": "N5",
+   "east": 14,
+   "north": 1.6,
+   "up": 7.8,
+   "facing": 0
+  },
+  {
+   "name": "P1W",
+   "east": -8.36,
+   "north": 0,
+   "up": 4,
+   "facing": 270
+  },
+  {
+   "name": "P1E",
+   "east": -7.64,
+   "north": 0,
+   "up": 4,
+   "facing": 90
+  },
+  {
+   "name": "P2W",
+   "east": 7.64,
+   "north": 0,
+   "up": 4,
+   "facing": 270
+  },
+  {
+   "name": "P2E",
+   "east": 8.36,
+   "north": 0,
+   "up": 4,
+   "facing": 90
+  },
+  {
+   "name": "U1",
+   "east": -3,
+   "north": 0,
+   "up": 7.5
+  },
+  {
+   "name": "U2",
+   "east": 3,
+   "north": 0,
+   "up": 7.5
+  }
+ ],
+ "sensor": {
+  "range": 8,
+  "fov": 70,
+  "incidence": 70
+ },
+ "limits": {
+  "clearance": 1.5,
+  "collision": 0.3,
+  "coverage": 90
+ }
+}

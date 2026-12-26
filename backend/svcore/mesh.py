@@ -8,22 +8,20 @@
                 y north) or y up (up="y": x east, y up, -z north - the usual export of a game / glTF-style tool, the
                 right-handed turn of y to z); then `scale` (the file's unit -> metres) and `heading` (degrees,
                 clockwise seen from above, 90 turns north to east)
-    footprint   the outline seen from above (rings of [east, north]) - what a flat map draws
     distance    exact metres from points to the surface (point to triangle, not to a vertex)
     blocked     whether the straight line from a point to another crosses the surface
 
-Pure numpy / scipy (and matplotlib's contour tracer), no app imports."""
+Pure numpy / scipy, no app imports."""
 from __future__ import annotations
 
 import math
 import os
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 MAX_TRIANGLES = 400_000
-MAX_RING_POINTS = 400
 
 
 class MeshError(ValueError):
@@ -145,6 +143,17 @@ def default_up(path: str) -> str:
     return "y" if path.lower().endswith((".gltf", ".glb")) else "z"
 
 
+def find_file(path: str, folders: Sequence[Optional[str]]) -> str:
+    """A model's file: at its path, else by its name in one of the folders (a session's, a recording's - a folder copied whole
+    to another computer); not found, the path as it was."""
+    if path and not os.path.isfile(path):
+        name = path.replace("\\", "/").rsplit("/", 1)[-1]
+        for d in folders:
+            if d and name and os.path.isfile(os.path.join(d, name)):
+                return os.path.join(d, name)
+    return path
+
+
 def load(path: str) -> Tuple[np.ndarray, np.ndarray]:
     """(vertices float64 (N, 3), faces int (M, 3)) of an .obj, .stl, .gltf or .glb file, in the file's own units and axes"""
     v, f, _ = load_full(path)
@@ -153,6 +162,13 @@ def load(path: str) -> Tuple[np.ndarray, np.ndarray]:
 
 def load_full(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
     """load() and a colour "#rrggbb" per face (None: the file has no colours - the place's colour is used)"""
+    v, f, cols, _ = load_named(path)
+    return v, f, cols
+
+
+def load_named(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]], Optional[List[str]]]:
+    """load_full() and the name of each face's material (None: the file names none)"""
+    names: Optional[List[str]] = None
     if not path or not os.path.isfile(path):
         raise MeshError(f"the model file {path or '(none)'} was not found - check the path (a site file's models are looked up beside it)")
     ext = os.path.splitext(path)[1].lower()
@@ -180,6 +196,7 @@ def load_full(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
             pal = _mtl_colours(os.path.dirname(os.path.abspath(path)), libs) if libs else {}
             if pal and any(m in pal for m in mats):
                 cols = [pal.get(m, "#a0a4a8") for m in mats]
+            names = mats if any(mats) else None
         else:
             v, f = _read_stl(raw)
     if len(f) == 0:
@@ -187,7 +204,7 @@ def load_full(path: str) -> Tuple[np.ndarray, np.ndarray, Optional[List[str]]]:
     if len(f) > MAX_TRIANGLES:
         raise MeshError(f"\"{os.path.basename(path)}\" has {len(f):,} triangles - more than the {MAX_TRIANGLES:,} that are read; "
                         "simplify (decimate) the model in the CAD tool or in MeshLab and export it again")
-    return v, f, cols
+    return v, f, cols, names
 
 
 _CACHE: Dict[Tuple[str, float], Tuple[np.ndarray, np.ndarray, Optional[List[str]]]] = {}
@@ -223,88 +240,6 @@ def place(vertices: np.ndarray, heading: float = 0.0, scale: float = 1.0, up: st
     h = math.radians(heading)
     c, s = math.cos(h), math.sin(h)
     return np.column_stack([v[:, 0] * c + v[:, 1] * s, -v[:, 0] * s + v[:, 1] * c, v[:, 2]])
-
-
-# ------------------------------------------------------------------------------------------------ footprint
-
-def _simplify(ring: np.ndarray, tol: float) -> np.ndarray:
-    """Douglas-Peucker on a closed ring (split at the point farthest from the first)"""
-    pts = ring[:-1] if len(ring) > 1 and np.allclose(ring[0], ring[-1]) else ring
-    if len(pts) < 4:
-        return pts
-
-    def dp(p: np.ndarray) -> np.ndarray:
-        keep = np.zeros(len(p), dtype=bool)
-        keep[0] = keep[-1] = True
-        stack = [(0, len(p) - 1)]
-        while stack:
-            a, b = stack.pop()
-            if b <= a + 1:
-                continue
-            seg = p[b] - p[a]
-            L = float(np.hypot(*seg))
-            q = p[a + 1:b] - p[a]
-            d = np.hypot(q[:, 0], q[:, 1]) if L == 0 else np.abs(seg[0] * q[:, 1] - seg[1] * q[:, 0]) / L
-            i = int(np.argmax(d))
-            if d[i] > tol:
-                keep[a + 1 + i] = True
-                stack += [(a, a + 1 + i), (a + 1 + i, b)]
-        return p[keep]
-    far = int(np.argmax(np.hypot(*(pts - pts[0]).T)))
-    first, second = dp(pts[: far + 1]), dp(np.vstack([pts[far:], pts[:1]]))
-    return np.vstack([first[:-1], second[:-1]])
-
-
-def footprint(enu_vertices: np.ndarray, faces: np.ndarray) -> List[List[List[float]]]:
-    """The outline of the mesh seen from above: the union of its triangles projected on the ground, as rings of
-    [east, north] metres (an outer ring, and a ring for each hole). Rasterised on a grid (cells of at least 5 cm,
-    at most ~600 on the long side), traced with matplotlib's contour machinery, each ring kept to 400 points."""
-    import contourpy
-    from scipy import ndimage
-    v = np.asarray(enu_vertices, dtype=np.float64)[:, :2]
-    f = np.asarray(faces, dtype=np.int64)
-    if len(v) == 0 or len(f) == 0:
-        return []
-    lo, hi = v.min(axis=0), v.max(axis=0)
-    cell = max(float((hi - lo).max()) / 600.0, 0.05)
-    nx, ny = int((hi[0] - lo[0]) / cell) + 4, int((hi[1] - lo[1]) / cell) + 4
-    # one empty cell all round, so every ring closes; the grid is shifted off the model's own planes (a wall exactly on a
-    # cell edge would fall into either cell by rounding noise and make the edge ragged)
-    org = lo - cell * 1.37
-    tri = v[f]                                                # (M, 3, 2)
-    edge = np.maximum.reduce([np.hypot(*(tri[:, 1] - tri[:, 0]).T), np.hypot(*(tri[:, 2] - tri[:, 1]).T),
-                              np.hypot(*(tri[:, 0] - tri[:, 2]).T)])
-    n_sub = np.maximum(np.ceil(edge / (cell * 0.5)).astype(np.int64), 1)   # samples at most half a cell apart: no cell of a triangle is skipped
-    mask = np.zeros((ny, nx), dtype=bool)
-    for n in np.unique(n_sub):
-        sel = tri[n_sub == n]
-        ii, jj = np.meshgrid(np.arange(n + 1), np.arange(n + 1), indexing="ij")
-        ok = ii + jj <= n
-        a, b = (ii[ok] / n)[None, :, None], (jj[ok] / n)[None, :, None]
-        for start in range(0, len(sel), max(1, 2_000_000 // int(ok.sum()))):
-            t = sel[start:start + max(1, 2_000_000 // int(ok.sum()))]
-            p = t[:, None, 0, :] * (1 - a - b) + t[:, None, 1, :] * a + t[:, None, 2, :] * b
-            cx = np.clip(((p[..., 0] - org[0]) / cell).astype(np.int64), 0, nx - 1)
-            cy = np.clip(((p[..., 1] - org[1]) / cell).astype(np.int64), 0, ny - 1)
-            mask[cy.ravel(), cx.ravel()] = True
-    mask = ndimage.binary_closing(mask, structure=np.ones((3, 3), dtype=bool), border_value=0)
-    xs = org[0] + (np.arange(nx) + 0.5) * cell
-    ys = org[1] + (np.arange(ny) + 0.5) * cell
-    gen = contourpy.contour_generator(xs, ys, mask.astype(np.float64), line_type=contourpy.LineType.Separate)
-    rings: List[List[List[float]]] = []
-    for line in gen.lines(0.5):
-        r = np.asarray(line, dtype=np.float64)
-        if len(r) < 4:
-            continue
-        tol = cell * 0.5
-        s = _simplify(r, tol)
-        while len(s) > MAX_RING_POINTS:
-            tol *= 1.6
-            s = _simplify(r, tol)
-        if len(s) >= 3:
-            rings.append([[round(float(x), 3), round(float(y), 3)] for x, y in s])
-    rings.sort(key=lambda q: -len(q))
-    return rings
 
 
 # ------------------------------------------------------------------------------------------------ distance

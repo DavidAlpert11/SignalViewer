@@ -186,13 +186,13 @@ class Server:
 
 
 def map_ready(pg, timeout_s):
-    """Seconds until a map is drawn (the 3D view's tiles loaded, or the flat map's canvas), None on time-out."""
+    """Seconds until a map is drawn (the 3D view's tiles loaded), None on time-out."""
     t0 = time.time()
     try:
         pg.wait_for_function("""() => { const g = window.__svGlobe;
           if (g && g.widget && !g.widget.isDestroyed() && document.querySelector('.globe3d-host canvas'))
             return g.widget.scene.globe.tilesLoaded;
-          return !!document.querySelector('.geo-canvas, .plot canvas.geo') && window.__sv.state().busy === 0; }""",
+          return false; }""",
                              timeout=timeout_s * 1000, polling=100)
         return time.time() - t0
     except Exception:

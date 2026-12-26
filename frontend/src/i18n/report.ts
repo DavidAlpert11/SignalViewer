@@ -4,8 +4,16 @@
 export const en = {
   // the first-use card: an untouched document offers the automatic report itself
   rdStartAuto: "Nothing is written yet. The automatic report looks at {name} and writes what it finds - the verdict, what stands out, then each part that has something to say. You edit it like any text.",
+  rdAbout: "This report is about {list}.",
+  rdAboutMissing: "Not open now: {list}.",
+  rdAboutOther: "Also open, not in the report: {list}.", rdAboutOthers: "{n} more recordings are open, not in the report: {list}.",
+  rdAboutAdd: "Take all the open recordings in",
   rdStartAutoGo: "Make the automatic report of {name}",
   rdStartAutoFiles: "the {n} open files",
+  rdWhich: "About", rdWhichHint: "Which of the open recordings the report is about. A report nobody has written in is written again for them; one of yours keeps its text, and its parts read them",
+  rdWhichAll: "All {n} recordings", rdWhichSome: "{n} of the recordings",
+  rdWriting: "Writing the report of {name}…", rdOld: "Updating… this is the page as it was before the last change.",
+  rdReplaced: "The new report took the place of the one that was there", rdAboutAgain: "Write it again without",
   rdStartEmpty: "Start empty",
   // one export button
   rdSaveAs: "Save as…",

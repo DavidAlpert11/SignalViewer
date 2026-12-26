@@ -1,3 +1,4 @@
+import { drawn } from "../i18n/drawn";
 import { runsDataKey } from "../values";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api";
@@ -186,7 +187,7 @@ export function XYZCanvas({ shown, equal, flipZ, index, hint, children, letters 
       const dx = mid[0] - c0[0], dy = mid[1] - c0[1], L = Math.hypot(dx, dy) || 1;
       ctx.save(); ctx.fillStyle = pt.label; ctx.font = `600 ${fs}px ${font}`;
       ctx.textAlign = dx > 4 ? "left" : dx < -4 ? "right" : "center";
-      ctx.fillText(name.length > 28 ? name.slice(0, 27) + "…" : name, mid[0] + (dx / L) * 44 * r, mid[1] + (dy / L) * 44 * r);
+      ctx.fillText(drawn(name.length > 28 ? name.slice(0, 27) + "…" : name), mid[0] + (dx / L) * 44 * r, mid[1] + (dy / L) * 44 * r);
       ctx.restore();
     };
     const names = shown[0]?.names ?? ["X", "Y", "Z"];
@@ -247,7 +248,7 @@ export function XYZCanvas({ shown, equal, flipZ, index, hint, children, letters 
       ctx.textAlign = "left";
       for (const tr of shown) {
         ctx.fillStyle = tr.color; ctx.fillRect(8 * r, ly + 3 * r, 10 * r, 3 * r);
-        ctx.fillStyle = pt.text; ctx.fillText(tr.label ?? tr.names.join(" / "), 24 * r, ly);
+        ctx.fillStyle = pt.text; ctx.fillText(drawn(tr.label ?? tr.names.join(" / ")), 24 * r, ly);
         ly += fs * 1.4;
       }
     }

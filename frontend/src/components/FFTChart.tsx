@@ -1,3 +1,4 @@
+import { drawn } from "../i18n/drawn";
 import { runsDataKey } from "../values";
 import { useEffect, useRef, useState } from "react";
 import uPlot from "uplot";
@@ -127,7 +128,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
           return v === null || v === undefined ? null : `${ps.label || signalName(runs, ps.sig, false)} ${fmtNum(v as number, lang, 3)}`;
         }).filter(Boolean);
         el.hidden = f === null || !vals.length;
-        if (!el.hidden) el.textContent = `${fmtNum(f!, lang, 3)} Hz: ${vals.join(" · ")}`;
+        if (!el.hidden) el.textContent = drawn(`${fmtNum(f!, lang, 3)} Hz: ${vals.join(" · ")}`);
       }] },
       axes: [{ ...axis, size: 46, label: "Hz", labelSize: 14, labelGap: 2 }, { ...axis, size: 60, values: tickValues }],
       series: [{}, ...rows.map(({ ps }) => ({ stroke: ink(ps.color, theme), width: ps.width * lf, points: { show: false } })),
@@ -199,7 +200,7 @@ function filterMarks(setup: FilterSetup, color: string): uPlot.Plugin {
           const x = u.valToPos(m.hz, "x", true);
           if (!Number.isFinite(x) || x < u.bbox.left || x > u.bbox.left + u.bbox.width) continue;
           ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + height); ctx.stroke();
-          ctx.fillText(m.label, x + 3 * pr, top + height - 2 * pr);
+          ctx.fillText(drawn(m.label), x + 3 * pr, top + height - 2 * pr);
         }
         ctx.restore();
       }],
@@ -228,7 +229,7 @@ function orderMarks(f: number, blades: number, color: string): uPlot.Plugin {
           if (!Number.isFinite(x) || x < u.bbox.left || x > u.bbox.left + u.bbox.width) continue;
           ctx.setLineDash(m.dash.map((d) => d * pr));
           ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top + height); ctx.stroke();
-          ctx.fillText(m.label, x + 3 * pr, top + 2 * pr);
+          ctx.fillText(drawn(m.label), x + 3 * pr, top + 2 * pr);
         }
         ctx.restore();
       }],

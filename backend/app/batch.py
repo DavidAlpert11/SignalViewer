@@ -62,15 +62,24 @@ def _report_tabs(resolved: dict) -> List[dict]:
     """Resolved template tabs -> the report's plot specs (what plotSpec.ts sends from the app)."""
     out = []
     for tab in resolved["tabs"]:
-        plots = []
+        plots: List[dict] = []
         for p in tab["plots"]:
             mode = p.get("mode") or "time"
-            if mode == "3d" or p.get("cover"):
-                continue                                     # the globe has no report drawing; LY4: a cell under a span
+            if p.get("cover"):
+                continue                                     # LY4: a cell under a span
+            if not p["signals"] and not p.get("objects"):
+                continue                                     # a cell left empty
             xs = p.get("xSignal")
+            if mode in ("3d", "geo"):                        # the map: its objects, or the track of a lon / lat pair
+                objs = p.get("objects") or [{"name": s.get("label") or s["sig"].split("/", 1)[-1], "color": s["color"], "lat": s["sig"], "lon": xs}
+                                            for s in p["signals"] if xs]
+                if objs:
+                    plots.append({"title": p.get("title") or "", "caption": p.get("caption") or "", "mode": mode, "signals": [],
+                                  "geo": {"objects": objs}, "scene": {"objects": objs}})
+                continue
             plots.append({
                 "title": p.get("title") or "", "caption": p.get("caption") or "",
-                "mode": "xy" if mode == "geo" else mode, "xSignal": xs, "xLabel": xs.split("/", 1)[-1] if xs else "",
+                "mode": mode, "xSignal": xs, "xLabel": xs.split("/", 1)[-1] if xs else "",
                 "xyAlign": p.get("xyAlign") or "linear", "fftWindow": p.get("fftWindow") or "hanning",
                 "fftMethod": p.get("fftMethod") or "fft", "fftLog": p.get("fftLog", True), "xyzEqual": True, "xyzFlipZ": False,
                 "range": None, "specN": p.get("specN"),
@@ -123,6 +132,12 @@ def batch_reports(template_ref: str, files: List[str], out_dir: str, fmt: str = 
             runs = store.list()
             bind = tplm.auto_bind(e, runs)
             resolved = tplm.fill_colors(tplm.resolve(t, all_, bind, runs))
+            # NC2-A: the lines as they were when it was saved (rad/s shown as rpm); a made signal is the app's to make: named
+            how: Dict[str, Optional[dict]] = {f"{r['id']}/{n}": tf for n, tf in tplm.changes(t, all_).items() for r in runs
+                   if "{@" not in str(tf.get("expr") or "") and any(s["name"] == n for s in r["signals"])}
+            if how:
+                store.set_transforms(how)
+            resolved["missing"] += [m["name"] for m in t.get("made") or [] if m.get("name") not in resolved["missing"]]
             tabs = _report_tabs(resolved)
             res.update(tabs=len(tabs), plots=sum(len(x["plots"]) for x in tabs), missing=resolved["missing"])
             if not tabs:

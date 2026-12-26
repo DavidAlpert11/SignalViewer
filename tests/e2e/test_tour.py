@@ -1,4 +1,4 @@
-"""W13.8 (2026-11-13): the 30-second tour - from Help ▾ (it does not start by itself under automation), four
+"""W13.8 (2026-11-13): the 30-second tour - from Help ▾ and the empty start (it never starts by itself), four
 coach marks on the data-tour anchors, Next / Skip, remembered once done, en + he."""
 import json
 import os
@@ -16,7 +16,7 @@ def _start(pg):
 
 
 def test_the_tour_walks_the_anchors_and_is_remembered(pg):
-    assert pg.locator(".tour-card").count() == 0                     # not by itself under automation
+    assert pg.locator(".tour-card").count() == 0                     # never by itself
     _start(pg)
     seen = []
     for _ in range(6):
@@ -43,4 +43,19 @@ def test_the_tour_in_hebrew_and_skip(pg):
     pg.wait_for_selector(".tour-card")
     assert any("\u0590" <= ch <= "\u05FF" for ch in pg.locator(".tour-card").inner_text())
     pg.locator(".tour-skip").click()
+    pg.wait_for_selector(".tour-card", state="detached")
+
+
+def test_the_tour_never_covers_what_was_asked_for(pg):
+    """NC-8: "Every command, one search" stood over the first answer a person got from his file, and over the Open
+    dialog. A person's own browser (not automation) gets no tour by itself; one that is open ends with a dialog and with
+    a file."""
+    pg.add_init_script("Object.defineProperty(navigator, 'webdriver', { get: () => false })")
+    pg.reload()
+    pg.wait_for_selector(".app")
+    pg.wait_for_timeout(2500)
+    assert pg.locator(".tour-card").count() == 0
+    pg.locator(".know-tour").click()                                    # offered on the empty start
+    pg.wait_for_selector(".tour-card")
+    pg.evaluate("window.__sv.setState({ browserOpen: true })")
     pg.wait_for_selector(".tour-card", state="detached")

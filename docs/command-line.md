@@ -180,7 +180,8 @@ Checks ▸ *Keep my Settings with this recording*):
 `<name>.names.json` beside it, else `names.json` in its folder, is read (what *Checks ▸ What the names told* writes).
 Its `"units"` (`{"MotorSpeed": "rpm"}`) gives a signal's unit when its name has none (or a wrong one), `"roles"`
 (`{"SIM": "truth"}`) a found object's class (truth, navigation, receiver, other), `"objects"` (`[{"name": "Truck", "lat":
-"gps_lat", "lon": "gps_lon", "alt": "gps_alt"}]`) an object the names do not tell, and `"setAside"` the findings that
+"gps_lat", "lon": "gps_lon", "alt": "gps_alt"}]`) an object the names do not tell, `"reference"` (`"gps"`) what the
+navigation is compared with instead of the usual choice, and `"setAside"` the findings that
 are not a problem (*Not a problem here* / *Never for this signal*).
 
 `--thresholds FILE` names one file for every recording of the call - the way to get the same verdict on a build
@@ -388,7 +389,7 @@ together and A - B around the parting time, marked (its uncertainty shaded) - dr
 counted. Signals are paired by their exact names; when the runs share none, the message says what each has and
 whether the names differ only by case or a prefix / suffix (a name map is not supported yet).
 
-*Where to look first* names the first parting and the first thing the other run did that the reference never did.
+The line under the title is the one answer to *which came first*; *Also worth a look* names the first thing the other run did that the reference never did.
 *What happened, in order* is one list of the partings (a tie is one line) and the events on the way - each something
 the other run does that the reference (`--reference`, A by default: the run that is fine) does not. No rule knows
 any domain: everything is read from the data, names only word the lines.
@@ -657,12 +658,13 @@ signalviewer-cli compare-objects flight.bin --ref POS --objects "XKF1[0],XKF1[1]
 signalviewer-cli compare-objects flight.bin --ref POS --tolerance position=2m,attitude=1deg --junit r.xml   # CI
 signalviewer-cli compare-objects truth.csv flight.bin --ref truth:phys --objects POS   # two files
 signalviewer-cli compare-similar flight.bin --leaf Yaw --ref "XKF1[0]" --csv yaw.csv   # nav1 / nav2, XKF1[0] / XKF1[1]
-signalviewer-cli map flight.bin --out map.html      # the offline map page (or .png / .svg)
+signalviewer-cli map flight.bin --out map.html      # the live 3D page, opens offline (or a picture: .png / .svg)
 signalviewer-cli map drive.csv --object "Truck=gps_lat,gps_lon,gps_alt" --places sites.kml --title "Test drive" --out map.html
-signalviewer-cli map flight.bin --3d --out view3d.html   # the 3D view on the terrain; .kml for Google Earth
+signalviewer-cli map flight.bin --above --out map.png    # a picture from straight above, north up, with a scale; .kml: Google Earth
 ```
 
-`map` (1.52): an object the names do not tell is given by its signals, `--object "NAME=LAT,LON[,ALT[,ROLL,PITCH,YAW]]"`
+`map`: always the 3D map on the terrain, the models with their attitude (until 1.62 a flat map unless `--3d` was given; the
+flag is still accepted and changes nothing). An object the names do not tell is given by its signals, `--object "NAME=LAT,LON[,ALT[,ROLL,PITCH,YAW]]"`
 (again for more), or kept in the recording's names file (`<name>.names.json` beside it, else `names.json` in its
 folder, or `--names FILE`: `{"objects": [{"name": "Truck", "lat": "gps_lat", "lon": "gps_lon"}]}`) - which `objects`,
 `compare-objects`, the app and reports read too. `--places` draws points, lines and areas from a `.kml` / `.kmz`,

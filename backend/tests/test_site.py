@@ -24,8 +24,9 @@ def wall(**sensor):
 
 
 def path(east, north, up):
-    lat = O[0] + np.degrees(np.asarray(north, dtype=float) / st.R_EARTH)
-    lon = O[1] + np.degrees(np.asarray(east, dtype=float) / (st.R_EARTH * math.cos(math.radians(O[0]))))
+    ns, ew = st._radii(O[0])
+    lat = O[0] + np.degrees(np.asarray(north, dtype=float) / ns)
+    lon = O[1] + np.degrees(np.asarray(east, dtype=float) / (ew * math.cos(math.radians(O[0]))))
     return lat, lon, O[2] + np.asarray(up, dtype=float)
 
 

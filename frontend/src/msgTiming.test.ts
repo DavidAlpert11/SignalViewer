@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { countWords, fmtDt, roleWords, timingWords } from "./msgTiming";
 import { ltr, translate } from "./i18n";
+import { pieceOf } from "./i18n/drawn";
 
 const tr = (k: string, v: Record<string, string | number> = {}) => translate("en", k as never, v);
 
@@ -60,7 +61,8 @@ describe("Hebrew: singular forms and left-to-right runs (MSG-1)", () => {
     expect(timingWords({ n: 1000, kind: "one", period: 0.02, jitter: 0, lost: { gaps: 4, messages: 4 } }, tr)).toContain("4 gaps: 4 messages missing");
   });
   it("holds hex and names left-to-right inside Hebrew text only", () => {
-    expect(ltr("00 04", "he")).toBe("\u206600 04\u2069");
+    expect(ltr("00 04", "he")).toBe("00 04");
+    expect(pieceOf("00 04")).toBe("\u206600 04\u2069");
     expect(ltr("00 04", "en")).toBe("00 04");
   });
 });

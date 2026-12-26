@@ -192,6 +192,11 @@ def _bridge_layout(root: str) -> None:
     make_bridge_layout.main(os.path.join(root, "bridge_inspection"))
 
 
+def _inspection_local(root: str) -> None:
+    from . import make_inspection_local
+    make_inspection_local.main(os.path.join(root, "inspection_local"))
+
+
 def _multirate(root: str) -> None:
     from . import make_multirate
     make_multirate.main(os.path.join(root, "multirate"))
@@ -287,6 +292,8 @@ GENERATORS: List[Tuple[Sequence[str], Sequence[str], Callable[[str], None]]] = [
     # EX: the bridge example's layout (en + he) and written report; opens on sim_run.csv + field_test.csv
     ([f"bridge_inspection/{n}" for n in ("bridge_inspection.template.json", "bridge_inspection.template.he.json",
                                          "bridge_inspection_report.md", "bridge_inspection_report.he.md")], [], _bridge_layout),
+    # INS-L4: a small bridge inspected in local metres - three flights, the site file beside them gives the origin
+    ([f"inspection_local/{n}" for n in ("flight_1.csv", "flight_2.csv", "flight_3.csv", "site.json", "bridge.obj")], [], _inspection_local),
     # a lecture in exterior ballistics: a point-mass model in vacuum, as tested, as fired (a radar's track) and with the
     # met message; a firing table for Sweeps; the lecture's layout and written report (the model's source beside them is
     # a file of its own, examples/ballistics/ballistic_model.py - a test keeps it equal to svcore's)

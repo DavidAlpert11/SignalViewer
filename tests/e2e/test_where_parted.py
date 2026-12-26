@@ -4,13 +4,13 @@ run twice, only the motor's torque constant kt changed) and on a needle (one sho
     python -m pytest tests/e2e/test_where_parted.py -q
 """
 import os
-import re
 import shutil
 
 import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg, settled, sig  # noqa: E402,F401
 
 PAIR = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "param_change")
@@ -63,7 +63,7 @@ def test_the_example_pair_parts_in_the_models_order_with_no_cursors(pg):
     assert "candidate, not a cause" in pg.inner_text(".pv-caveat")
     speed = pg.locator(".pv-row[data-name='shaft.speed [rad/s]']")
     assert "between" in speed.locator(".pv-when").inner_text() and "its noise" in speed.locator(".pv-from").inner_text()
-    follows = speed.locator(".pv-follows").inner_text().replace("\u2068", "").replace("\u2069", "")
+    follows = plain(speed.locator(".pv-follows").inner_text())
     assert "follows motor.torque [N*m] (same shape" in follows and "behind" in follows               # a shape's lag, not a gap
     assert "precision" in pg.locator(".pv-row").first.locator(".pv-from").inner_text()
     assert pg.locator(".pv-tie").count() >= 1
@@ -92,7 +92,7 @@ def test_span_and_event_ranges(pg):
     assert [x.get_attribute("data-name") for x in pg.locator(".pv-already li").all()] == ORDER
     # the sceptical pass: never "the runs are the same" over a span where every signal was already apart
     head = pg.inner_text(".pv-look")
-    assert "same" not in head and "Nothing parted anew between 10 and 30 s - 5 signals were already different" in head
+    assert "same" not in head and "Nothing new parted: 5 signals were already apart at the start." in head
     # up to a marked moment with none marked yet: no stale count, no heat map to click - say what to do
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: false, dual: false, t1: null, t2: null } })")
     pg.select_option(".pv-range", "event")
@@ -126,12 +126,12 @@ def test_swap_names_each_file_by_one_letter_and_the_inputs_line_up(pg):
     _answered(pg)
     # finding 21 (decided): the account names the runs by the recordings' tags - after Swap pump_kt055 is still B and
     # the reference still A; the same facts (which run a sentence starts with may change, never a letter's file)
-    plain = lambda xs: [x.replace("\u2068", "").replace("\u2069", "").replace("\u2066", "") for x in xs]
-    after = plain(texts())
-    assert after[0] == plain(before)[0] == "A is the reference - an order of events, never a cause"
-    assert "motor.torque steps to 1.1 in B, where A steps to 1 - the first parting" in plain(before)
+    plains = lambda xs: [plain(x) for x in xs]
+    after = plains(texts())
+    assert after[0] == plains(before)[0] == "A is the reference - an order of events, never a cause"
+    assert "motor.torque steps to 1.1 in B, where A steps to 1 - the first parting" in plains(before)
     assert "motor.torque steps to 1 in A, where B steps to 1.1 - the first parting" in after
-    assert [x for x in after if "shaft.speed parted" in x] == [x for x in plain(before) if "shaft.speed parted" in x]
+    assert [x for x in after if "shaft.speed parted" in x] == [x for x in plains(before) if "shaft.speed parted" in x]
     assert pg.locator(".pv-row").first.locator(".pv-size").inner_text().startswith("↑ B above A")   # the same fact as "A below B"
     assert pg.inner_text(".pv-table thead") .count("B − A") == 1                            # its difference, by the tags
     ref = pg.locator(".pv-ref").evaluate("e => e.options[e.selectedIndex].text")
@@ -384,7 +384,7 @@ def test_the_names_not_matched_one_to_one_are_said_as_the_cli_says_them(pg):
     _answered(pg)
     only = pg.inner_text(".pv-inputs .pv-only")
     assert "paired apart from a unit or separator in the name: 1" in only and "not compared, their units differ: 1" in only, only
-    assert "RMC.date [d] 9839 / 9635" in re.sub("[\u2066-\u2069]", "", pg.inner_text(".pv-inputs .pv-stamps"))
+    assert "RMC.date [d] 9839 / 9635" in plain(pg.inner_text(".pv-inputs .pv-stamps"))
     pg.click(".pv-only-toggle")
     assert pg.inner_text(".pv-only-list .pv-paired").endswith("ATT.Roll = ATT.Roll [deg]")
     assert pg.inner_text(".pv-only-list .pv-units").endswith("Speed [km/h] / Speed [m/s]")

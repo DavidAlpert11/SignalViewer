@@ -1,6 +1,8 @@
+import { plainWords } from "./i18n/drawn";
 import type { ClockInfo, CounterInfo, TimingShape } from "./msgTiming";
 import type { Structure } from "./store/model";
 import { translate } from "./i18n";
+import type { NoiseVerdict } from "./noise";
 import { batcher } from "./dataBatch";
 import type { GlanceItem, GlanceStat, MapObject, PinnedSearch } from "./store";
 
@@ -35,11 +37,17 @@ export interface SignalInfo {
   labels?: Record<string, string>;      // text values: code -> text (states, flight modes)
   transform?: SignalTransform;          // a change made on the signal itself
   unit?: string;                        // RL-H: the unit its name's ending says ("pitch_deg": deg) - the name has none in brackets
+  stem?: string;                        // NC2-E: its name without that ending ("pitch")
   // derived signals only
   op?: string; sources?: string[]; params?: Record<string, unknown>; formula?: string; valid?: boolean; samples?: number; finite?: number;   // finite: samples that are numbers (0: all missing)
   quality?: DerivedQuality;             // C3: what was done about missing / infinite values (only when something was)
   version?: string;                     // F34: changes whenever the derived signal's data does
 }
+/** Four signals of a recording that are a quaternion (backend/svcore/quats.py): names as written; the scalar last?; given reference ->
+ *  body (`rev`; null: nothing in the recording shows it); `by`: what showed it; `forward` / `other`: the velocity in body axes in
+ *  this sense and in the other; `flips`: how often all four turn their sign over (the same attitude). */
+export interface QuatFound { names: string[]; stem: string; scalarBy: "names" | "data" | null; qlast: boolean | null; rev: boolean | null;
+  by: "gyro" | "velocity" | null; fit?: number; forward?: number[]; other?: number[]; flips: number }
 /** C3: a derived signal's missing-data report - samples where a missing input was left out ("skip"),
  *  an integral's gaps bridged ("skip") or where it became unknown ("propagate"), infinite values. */
 export interface DerivedQuality {
@@ -50,6 +58,10 @@ export interface DerivedQuality {
   interpolated?: { method: string; sources: number[] };
   /** ANC C3d: an attitude's health - a quaternion off unit length, a matrix off a rotation (largest and where; both
    *  corrected before use), the stretches near gimbal lock of Euler angles made */
+  /** an angle that goes through its wrap: made continuous before a derivative or a filter, or only told of (a mean of 359 and 1) */
+  angle?: "unwrapped" | "wrapped";
+  /** the origin (lat, lon, height) a local position was counted from */
+  origin?: [number, number, number];
   attitude?: { quat?: { max: number; at: number }; dcm?: { max: number; at: number }; gimbal?: [number, number][] };
 }
 /** LINK1: a byte link (serial / UDP / TCP) recorded to `path` (.svraw, its structure beside it), followed live. */
@@ -132,7 +144,7 @@ export interface MavStatus {
 }
 export interface RunNames { file: string; pairs: string[][]; notPairs: string[][]; ignore?: string[]; states?: string[]; error?: string;
   /** REV-S3: objects by their signals' names; a found object's class */
-  objects?: NamedObject[]; roles?: Record<string, string> }
+  objects?: NamedObject[]; roles?: Record<string, string>; reference?: string }
 /** REV-S3: GET / PUT / DELETE /api/runs/{id}/names */
 export interface NamesInfo { file: string | null; error: string | null; note: string; pairs: string[][]; notPairs: string[][]; ignore: string[]; states: string[];
   found: { setpoint: string; measured: string; by: "guess" | "names" }[]; canKeep: boolean; own: boolean; wouldWrite: string | null;
@@ -152,6 +164,12 @@ export interface RunInfo {
   markHand?: ("tag" | "color")[];        // FX: which of the two the user chose (kept when the recordings are renumbered)
   /** Only for files that carry a flight log's parameters / events (ArduPilot .bin). */
   log?: { params: number; events: number; errors: number; warnings: number };
+  /** INS-L3: where local metres start, from the site file beside the recording ([lat, lon, alt], the file's name) */
+  siteOrigin?: { at: [number, number, number]; via: string };
+  /** WA-14: the kind of vehicle its names suggest - only how the map draws it, never a declared profile */
+  vehicle?: string;
+  /** INS-L: metres from its centre to its edge, when the site file beside the recording gives the vehicle's size */
+  vehicleReach?: number;
   samples: number;
   start: number;
   end: number;
@@ -160,7 +178,7 @@ export interface RunInfo {
   /** What the Time axis dialog may change, and how it is set now (not for derived signals). */
   timeAxis?: TimeAxisInfo;
   signals: SignalInfo[];
-  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; badRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; restarts?: number; segment?: [number, number]; fromCache?: boolean; rememberedSettings?: boolean;
+  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; badRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; dateRead?: string; unitsRow?: boolean; lead?: string[]; restarts?: number; segment?: [number, number]; fromCache?: boolean; rememberedSettings?: boolean;
     textColumns?: string[]; tooManyTexts?: string[]; timePairs?: number; sparseColumns?: number; vehicle?: string | null; corruptBytes?: number; damaged?: boolean; droppedMessages?: number; phantomInstances?: string[]; faultyMessages?: FaultyMessage[]; readableShare?: number; badTimestamps?: number; damagedParams?: number; damagedTexts?: number; cutOff?: boolean; matObjects?: string[]; damagedText?: boolean; damagedObjects?: number; noTime?: boolean; params?: number;
     paramValues?: Record<string, number>; logMessages?: { t: number; text: string }[] };
   description?: string;
@@ -191,7 +209,10 @@ export interface FrfResult { status: "ok" | "short" | "nooverlap"; f?: number[];
 /** Investigation step 7: a run's phases and automatic flags (svcore/overview.py). */
 export interface RunOverview { phaseSignal: string | null; phases: { a: number; b: number; label: string; v?: number }[];
   rows?: Record<string, { a: number; b: number; label: string; v?: number }[]>;
-  flags: { kind: "stuck" | "saturated" | "gap" | "spike"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min" }[];
+  flags: { kind: "stuck" | "saturated" | "gap" | "spike" | "dip"; signal: string; a: number; b: number; value?: number; edge?: "max" | "min";
+    /** it lasts to the recording's end; the samples of a pattern that repeats; the event it is part of (several signals at one moment) */ end?: boolean; period?: number; event?: number }[];
+  /** NC-3: what it holds that is no fault: a level that changed and stayed, one quantity in two units */
+  notes?: { kind: "level" | "units"; signal: string; other?: string; unitA?: string; unitB?: string; a: number | null; b: number | null; before?: number; after?: number }[];
   start: number; end: number; scanned: number; partial: boolean }
 export interface TimeAxisInfo {
   canColumn: boolean; canScale: boolean;
@@ -237,8 +258,8 @@ export interface Stats { min: number; max: number; mean: number; std: number; rm
 /** 26.U7: a signal's data quality (svcore/quality.py) and a file's summary */
 export interface SignalQuality { name: string; n: number; rate: number | null; missing: number; missingPct: number; allMissing: boolean;
   gaps: number; gapTime: number; firstGap: number | null; duplicates: number; backwards: number;
-  rateChanges: { t: number; from: number; to: number }[]; issues: string[] }
-export interface RunQuality { signals: SignalQuality[]; count: Record<"missing" | "gaps" | "duplicates" | "backwards" | "rateChanges", number>;
+  rateChanges: { t: number; from: number; to: number }[]; frozen?: { a: number; b: number; value: number; end: boolean; period: number }[]; issues: string[] }
+export interface RunQuality { signals: SignalQuality[]; count: Record<"missing" | "gaps" | "duplicates" | "backwards" | "rateChanges", number> & { frozen?: number };
   checked: number; withIssues: number; sorted: boolean }
 /** 26.U5: a tolerance (signalviewer-cli compare's --tolerances file): abs in the signal's unit, pct of the
  *  baseline's value, time in seconds, outside_pct the share of samples allowed outside; `as` (the run's
@@ -247,10 +268,9 @@ export interface TolEntry { abs?: number; pct?: number; time?: number; outside_p
 export interface Tolerances { default: TolEntry; signals: Record<string, TolEntry> }
 export interface DiffTrace { t: number[]; d: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; out: [number, number][] }
 export interface CompareRow { id: string; valid: boolean; matchPct?: number; samples?: number; rmsDiff?: number; maxAbsDiff?: number; meanDiff?: number; rmsPct?: number; correlation?: number; withinPct?: number; pass?: boolean; outsidePct?: number; trace?: DiffTrace;
-  /** CC20: the RMS difference over the baseline's own sample-to-sample noise (none for a noiseless signal) */
-  noiseRatio?: number }
+  /** CC20: the RMS difference over the baseline's own sample-to-sample noise (none for a noiseless signal) */ }
 export interface CompareFileStats { run: string; mean: number | null; std: number | null; min: number | null; max: number | null; rms: number | null }
-export interface CompareDiff { run: string; rmsDiff: number; rmsPct: number; maxAbsDiff: number; meanDiff: number; stdDiff: number; correlation: number; withinPct?: number | null; pass?: boolean | null; outsidePct?: number | null }
+export interface CompareDiff { run: string; noise?: NoiseVerdict | null; rmsDiff: number; rmsPct: number; maxAbsDiff: number; meanDiff: number; stdDiff: number; correlation: number; withinPct?: number | null; pass?: boolean | null; outsidePct?: number | null }
 /** RE2: what the report's ready-made parts would find in the open files (backend/app/reportparts.py scan) */
 /** N16: one element of the chain (svcore/chain.py): a loop, a sensor, a model datum, a solution, a mixer output */
 export interface ChainElement {
@@ -267,10 +287,50 @@ export interface ChainResult {
   runId: string; file: string;
   stages: Partial<Record<"sixdof" | "model" | "sensors" | "navigation" | "guidance" | "control" | "actuators" | "mixer" | "mission", { status: ChainElement["status"]; elements: ChainElement[] }>>;
   table: { stage: string; element: string; label: string; status: ChainElement["status"]; text: string; record?: string }[];
-  plan: { stages: string[]; modelFile?: string | null; modelError?: string | null; truth: string | null };
+  plan: { stages: string[]; unplacedLocal?: string[]; modelFile?: string | null; modelError?: string | null; truth: string | null };
   mode: string | null; statusWords: Record<string, string>; stageWords: Record<string, string>; kindWords: Record<string, string>;
   /** IN1: the site file beside the recording (svcore/site.py) - its bodies and points as places of a map */
-  site?: { file: string; error: string | null; name: string; places: import("./store/model").Place[] } | null;
+  site?: { file: string | null; placed?: Record<string, unknown>[]; error: string | null; name: string; places: import("./store/model").Place[] } | null;
+  answer?: RunAnswer | null;
+}
+/** the angle of each moving part of the model, evenly from t0 to t1; several for one node are applied in this order */
+export interface MovingParts { t0: number; t1: number; parts: { node: string; axis: "x" | "y" | "z"; deg: number[]; signal: string }[] }
+/** `lead`: all of it (the report's); `brief`: without what was looked at, which `looked` says */
+/** where the first item of a recording's list is on a map, by its number there (backend/app/departure_marks.py) */
+export interface RunMark { /** the place itself, not where the vehicle was */ aim?: boolean; n: number; t: number | null; lat: number; lon: number; alt: number | null; color: string; what: string }
+/** What a stage of a run came to (backend/app/stage_cards.py): `ok` its answer where nothing departs, a small table that proves it */
+export interface StageCard { ok: string; cols: string[]; rows: { cells: string[]; off: boolean; ids: string[]; t: number | null }[]; foot: string }
+/** The one list of what stands out in a recording (backend/app/departures.py `listed`); `flags`: the recording's own flags
+ *  (RunOverview.flags, by place) one of its items says */
+export interface Standouts { n: number; flags: number[];
+  items: { id: string; kind: string; text: string; short: string; t0: number | null; t1: number | null; at: number | null; spans: [number, number][]; signals: string[]; also: string[]; stage: string }[] }
+export interface RunLine { meanwhile?: string; mark?: RunMark | null; list?: Standouts; head: string; /** the largest finding alone; "" when nothing was found */ short: string; lead: string; brief: string; n: number; /** what the recording holds that is no fault */ notes?: { text: string; t0: number | null; signal: string }[]; signals: number; looked: string; t0: number | null; t1: number | null; signal: string | null;
+  nav?: Compared }
+/** what the navigation is compared with (backend/svcore/reference.py): the truth, a receiver, a person's choice, nothing -
+ *  what else it could be, and the words (backend/app/run_nav.py) */
+export interface Compared { ref: string | null; kind: "truth" | "precise" | "gnss" | "chosen" | "none"; choices: { name: string; cls: string }[];
+  said: { head: string; lead: string; against: string; leads: boolean; short: string } | null }
+/** WA-6: what a run came to (backend/svcore/chain_answer.py) - the end's and the waypoint's words are runAnswer.ts's */
+export interface RunAnswer extends Compared {
+  end: { d: number; t: number; closing: boolean; rate: number } | null;
+  nav: { name: string; max: number; t: number; usual: number; end: number; seconds: number | null; times: number | null; stands: boolean }[];
+  gnss: { name: string; m: number; lag: number } | null;
+  /** the solutions against each other (backend/svcore/reference.py `together`) */
+  together?: { n: number; names: string[]; max: number; t: number; stands: boolean; odd: string | null; pair: [string, string] } | null;
+  waypoint: { k: number; d: number; t: number; believed: number | null } | null;
+  /** the mode's changes, the first where it began */
+  modes?: { t: number; name: string }[];
+  /** WA-12: what came and went with the navigation's largest gap (backend/app/run_gaps.py), in the page's words */
+  why?: string | null;
+  /** what the heights are read as above (backend/app/heightprofile.py): the sea, the place it began, or on the ground */
+  heights?: { ref: "msl" | "home" | "agl" | "ground"; under: number; /** local metres: the altitude of the corner they are counted from */ corner?: number } | null;
+  /** the report's first screen, in the server's words (backend/app/departures.py): how it ended, the heaviest departures (three
+   *  at most), the first alone, what the navigation was compared with */
+  front?: { mark?: RunMark | null; end: string; lines: string[]; more: number; short: string; against: string;
+    /** "Nothing stands out." where there is no departure; how the recording ended (in the air, before a waypoint); the stages it has nothing of */
+    none?: string; note?: string; meanwhile?: string; absent?: string; list?: Standouts; cards?: Record<string, StageCard>;
+    /** each step's own part of the same list; `stage`: the first departure's step */
+    stage?: string; stages?: Record<string, { head: string; short: string; rest: string[] }> };
 }
 
 export interface ReportScan {
@@ -279,6 +339,8 @@ export interface ReportScan {
   /** `file`: the recording the object is in ([[navigation]] compares the objects of one recording) */
   objects: { name: string; cls: string; pos: string; file?: string }[];
   reference: string | null;
+  /** the recordings of one kind together, by name (backend/app/report_kinds.py): several groups are reported each by itself */
+  kinds?: string[][];
   /** the baseline file guessed (its name says ref / baseline / golden..., else the first) */
   base: string | null;
   states: { name: string; file: string }[];
@@ -301,6 +363,8 @@ export interface CompareAllRow {
   /** C13: the signal of each file in this row (run id -> name), when names differ by their unit */
   sigs?: Record<string, string>;
   meanSpread?: number | null; stdSpread?: number | null; worstRmsDiff?: number | null; worstRmsPct?: number | null;
+  /** against the signal's own noise: the verdict that speaks for the row (each file's: `diffs`) */
+  noise?: NoiseVerdict | null;
   worstMaxAbs?: number | null; minCorrelation?: number | null; pass?: boolean | null;
   matchPct?: number | null; profile?: (number | null)[] | null;
   /** 26.U5: the tolerance it is judged by, its own entry's key (null: every signal's), left out */
@@ -332,22 +396,33 @@ export interface FsEntry { name: string; path: string; dir: boolean; size?: numb
 export interface LimitResult { lo: number | null; hi: number | null; samples: number; pass: boolean; violations: number;
   timeOutside: number; first: number | null; worst: number | null; worstT: number | null; spans: [number, number][] }
 export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }; name: string; slot?: string; color?: string; width?: number; scale?: number; offset?: number;
-  state?: boolean; tOffset?: number; label?: string; /** UR2: on the plot's right axis */ axis?: "right" }
-export interface TplPlot { title: string; mode?: string; xSignal?: string | null; xSlot?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
+  state?: boolean; tOffset?: number; label?: string; /** UR2: on the plot's right axis */ axis?: "right";
+  /** its style, chosen by hand */ lineStyle?: import("./store/model").LineStyle }
+/** what a map's Tools (and a plain 3D plot's bar) draw on it - kept as they are */
+export type TplMapLook = Pick<import("./store/model").Plot, "relief" | "curtain" | "attitudeTrack" | "partsStill" | "relLines" | "relHidden" | "relFolded" | "errorSurface" | "showProfile" | "showReadout"
+  | "showEvents" | "display" | "mapUp" | "xyzEqual" | "xyzFlipZ" | "ownBand">;
+export interface TplPlot extends TplMapLook { title: string; mode?: string; xSignal?: string | null; xSlot?: string; /** the X signal when it is a made one: its recipe */ xMade?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
   fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[];
   /** MT1 / N5: the map's own trail; N11: the attitude view's camera */
   tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
   /** FI 3: the plot's own settings; the order marks' speed signal by name and slot */
-  histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+  byRecording?: boolean; histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+  /** NC2-A: a cell left empty on purpose: stays when the template opens */
+  empty?: boolean;
   legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { name: string; slot?: string; unit: "rpm" | "hz"; blades?: number };
   /** LY4: the plot's span in the grid; `cover`: a cell under another plot's span (kept so the cells stay in place) */
-  rowSpan?: number; colSpan?: number; cover?: boolean;
+  rowSpan?: number; colSpan?: number; cover?: boolean; refs?: TplRefs;
   /** US-1: the plot's lines of MADE signals (the template's `made` recipes, by name) and where each stood among the
    *  lines - drawn when the recipe could be made again on the files the template is opened on */
   made?: (Omit<TplSignal, "slot"> & { at?: number })[] }
+/** NC2-A: a file's signal the template's numbers rest on, as it was when the template was saved: the change made on it in
+ *  place (a unit conversion; null - as the file has it) and the file's own unit. `{@<slot>:Name}` in its expression is a
+ *  signal of another slot's file. A made signal is never computed from an input in another state without a word. */
+export interface TplInput { name: string; slot?: string; unit?: string; transform: SignalTransform | null; read?: boolean }
 /** US-1: a made (derived) signal a template's plots show, as a recipe: the operation, its parameters and its inputs by
  *  NAME on a file slot (or another recipe of the template, `made`) - made again on the files the template opens on */
 export interface TplMade { name: string; op: string; params?: Record<string, unknown>; unit?: string;
+  /** NC2-A: the changes made on it in place after it was made (a unit conversion, a filter) */ transform?: SignalTransform;
   sources: { name: string; slot?: string; made?: boolean }[] }
 /** A map object in a template: each of its signals by name (alternatives "a|b" allowed) and file slot. */
 export type TplObjectRole = "lat" | "lon" | "alt" | "yaw" | "pitch" | "roll" | "qw" | "qx" | "qy" | "qz";
@@ -358,25 +433,34 @@ export interface TplObject { name: string; kind: string; color?: string; roles: 
   /** UR2: the track coloured by a signal (a mode lane, a speed) - named like a role */
   trackColor?: "state" | "value"; colorSig?: { name: string; slot?: string };
   /** N10: a point aimed at, drawn as points */
-  aim?: "target" | "impact" | "waypoint" | "command" }
+  aim?: "target" | "impact" | "waypoint" | "command"; kindSet?: boolean; hidden?: boolean; model?: MapObject["model"];
+  /** its velocity (north, east, down) and the two signals drawn as arrows - named like a role */
+  vel?: ({ name: string; slot?: string } | null)[]; vecN?: { name: string; slot?: string }; vecE?: { name: string; slot?: string };
+  /** the object's key in its plot, and the other object of the plot it is aimed from / borrows its attitude from */
+  key?: string; aimFrom?: string; attitudeFrom?: string }
+/** Which objects of the plot (their keys) the map compares and follows; its camera; the place it is compared with (its id in the template). */
+export interface TplRefs { primary?: string; related?: string[]; follow?: string; camera?: string; place?: string }
 export interface TplTab { name: string; rows: number; cols: number; rowSizes?: number[]; colSizes?: number[]; linkX?: boolean;
-  linkY?: boolean; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
+  linkY?: boolean; runLine?: "hidden" | "shown"; lanes?: { name: string; slot?: string }[]; plots: TplPlot[] }
 /** A file the template takes. file / path: the file it was saved from (to find the same file again when opened). */
-export interface TplSlot { id: string; name: string; formats?: string[]; file?: string; path?: string }
+export interface TplSlot { id: string; name: string; formats?: string[]; file?: string; path?: string;
+  /** NC2-A: the file's shift when the template was saved, and its own time (start, end) - the same recording gets it again */ shift?: number; span?: [number, number] }
 /** A template tab with real signal ids for the open files (/api/templates/resolve). */
 interface ResolvedTab {
-  name: string; rows: number; cols: number; rowSizes?: number[] | null; colSizes?: number[] | null; linkX?: boolean; linkY?: boolean | null;
+  name: string; rows: number; cols: number; rowSizes?: number[] | null; colSizes?: number[] | null; linkX?: boolean; linkY?: boolean | null; runLine?: "hidden" | "shown" | null;
   sharedStates?: string[] | null;
-  plots: { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
+  plots: (TplMapLook & { title: string; mode?: string; xSignal?: string | null; xyAlign?: string; fftWindow?: string; fftMethod?: string; fftLog?: boolean; fftFilters?: boolean;
     specN?: number; caption?: string; ylim?: [number, number] | null; tail?: number; tailGhost?: boolean; attAz?: number; attEl?: number; attRelative?: boolean;
-    histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
+    refs?: TplRefs;
+    byRecording?: boolean; histBins?: number; histNorm?: "pct"; contourLevels?: number; specFmax?: number | null; xlim?: [number, number] | null;
     legend?: "auto" | "top" | "side" | "off"; legendW?: number; fftOrders?: { sig: string; unit: "rpm" | "hz"; blades?: number };
     signals: { sig: string; color: string | null; width?: number; scale?: number; offset?: number; state?: boolean | null; tOffset?: number | null;
-      label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right" }[];
-    objects?: { name: string; kind?: string; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
+      label?: string | null; limits?: { lo?: number | null; hi?: number | null }; axis?: "right"; lineStyle?: TplSignal["lineStyle"] }[];
+    objects?: { name: string; kind?: string; kindSet?: boolean; color?: string | null; lat: string; lon: string; alt?: string | null; yaw?: string | null; pitch?: string | null;
       roll?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: string; altRef?: string;
       trail?: boolean; size?: number; cls?: MapObject["cls"]; track?: MapObject["track"]; attitudeSource?: "motion"; minSpeed?: number;
-      trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"] }[] }[];
+      trackColor?: MapObject["trackColor"]; colorSig?: string | null; aim?: MapObject["aim"]; hidden?: boolean; model?: MapObject["model"];
+      vel?: MapObject["vel"]; vecN?: string; vecE?: string; key?: string; aimFrom?: string; attitudeFrom?: string }[] })[];
 }
 /** A condition kept in a template (by signal NAME, so it holds in any file that has the names). */
 export interface TplCondition { id: string; name: string; color: string; text: string; exit?: string; minDur?: number; mergeGap?: number;
@@ -392,6 +476,8 @@ export interface Template {
   conditions?: TplCondition[];       // the investigation's conditions: added (by name) when the template opens
   /** US-1: the made signals its plots show, as recipes in the order they are made (optional: older templates have none) */
   made?: TplMade[];
+  /** NC2-A: what the made signals (and the converted lines) rest on; absent: a template of 1.62 or before - it cannot say */
+  inputs?: TplInput[];
   /** FI 15: the session's message streams by signal names, each on a slot - decoded (and their recordings made) when
    *  the template opens on files that have those signals */
   decodings?: (DecodingTemplate & { slot?: string })[];
@@ -487,14 +573,16 @@ async function sendNow(url: string, body: unknown, method: string, signal?: Abor
 }
 
 /** A placed 3D model as the server returns it: vertices flat x,y,z in local east-north-up metres (scaled, turned by
- *  the heading), indices flat 3 per triangle, the outline seen from above as rings of [lat, lon]. */
+ *  the heading), indices flat 3 per triangle. */
 export interface MeshData {
   name: string; triangles: number; vertices: number[]; indices: number[];
   /** IN6: the triangles grouped by colour (OBJ materials, glTF base colours): `start` / `count` in `indices` */
   parts?: { color: string; start: number; count: number }[];
   bounds: { min: [number, number, number]; max: [number, number, number] };
-  footprint: [number, number][][]; base: number; top: number;
+  base: number; top: number;
 }
+/** What the object's window says of a person's own file: metres [length along its front, width, height], the parts that can turn */
+export interface VehicleModel { size: [number, number, number]; triangles: number; drawn: number; parts: string[]; accent: boolean; centred: boolean }
 export function meshQuery(m: import("./store").PlaceModel, lat: number, lon: number, alt?: number): string {
   const q = new URLSearchParams({ path: m.file, lat: String(lat), lon: String(lon), heading: String(m.heading ?? 0), scale: String(m.scale ?? 1), up: m.up ?? (/\.(gltf|glb)$/i.test(m.file) ? "y" : "z") });
   if (alt !== undefined) q.set("alt", String(alt));
@@ -540,6 +628,11 @@ export interface PyOpsInfo { folder: string; default: boolean; exists: boolean; 
 const dataTogether = batcher<Series>(async (signals, x0, x1, points, signal) =>
   unpackSeries(await (await send("/api/data", { signals, x0, x1, points, format: "bin" }, "POST", signal)).arrayBuffer()));
 
+/** The sentences of the server's answers have the marks they are drawn with in them (backend/app/departures.py iso): they come in plain,
+ *  the marks kept for the drawing - a hint or a title made of one is saved. By the keys that hold sentences; an id, a name, a path is as it is. */
+const SENTENCES = new Set(["text", "short", "head", "lead", "brief", "looked", "against", "ok", "foot", "cells", "cols", "what", "said", "usual", "more", "hint", "meanwhile", "absent", "near", "note", "came", "title", "size", "line", "lines", "rest", "why"]);
+const sentences = <T>(x: T): T => plainWords(x, SENTENCES);
+
 export const api = {
   listRuns: () => call<RunInfo[]>("/api/runs"),
   /** LY4: the recordings in this order (who is A) - their tags and colours follow it */
@@ -564,6 +657,7 @@ export const api = {
     opts: { feature?: { kind: string; levelPct?: number; occurrence?: number }; maxLag?: number | null } = {}) =>
     call<{ candidates: SyncCandidate[] }>("/api/sync/suggest", { ref, other, refSignal: refSignal ?? null, otherSignal: otherSignal ?? null,
       feature: opts.feature ?? null, maxLag: opts.maxLag ?? null }),
+  lineUp: (runs: string[], fresh: string[]) => call<{ moves: { id: string; onto: string; by: number; offset: number; pair: [string, string] }[]; unmatched: string[] }>("/api/sync/line_up", { runs, new: fresh }),
   /** null = nothing to judge in this file (the route answers an empty report, not an error) */
   runHealth: (id: string) => call<HealthReport>(`/api/runs/${encodeURIComponent(id)}/health`).then((r) => (r.findings.length || r.setAside?.length ? r : null)),
   runThresholds: (id: string) => call<ThresholdsInfo>(`/api/runs/${encodeURIComponent(id)}/thresholds`),
@@ -577,9 +671,16 @@ export const api = {
   asideFinding: (id: string, f: { code: string; signals: string[]; name?: string | null; here: boolean; remove?: boolean }) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/aside`, f, "POST"),
   /** REV-S3: an object kept in the recording's names file (or taken back) */
+  quaternions: (id: string) => call<{ quaternions: QuatFound[] }>(`/api/runs/${encodeURIComponent(id)}/quaternions`),
   keepNamedObject: (id: string, object: Partial<NamedObject> & { name: string }, remove = false) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/object`, { object, remove }, "POST"),
+  /** what this recording's navigation is compared with - kept in its names file; null: the usual choice again */
+  /** where a recording in local metres started - [lat, lon, alt], kept in its names file; null: taken back */
+  keepOrigin: (id: string, origin: [number, number, number] | null) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/origin`, { origin }, "POST"),
+  keepReference: (id: string, reference: string | null) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/reference`, { reference }, "POST"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
+  besideFiles: (id: string) => call<BesideFiles>(`/api/runs/${encodeURIComponent(id)}/beside`),
+  putBeside: (id: string, body: { kind: BesideKind; path?: string; replace?: boolean; limits?: object[]; places?: object[] }) => call<BesidePut>(`/api/runs/${encodeURIComponent(id)}/beside`, body),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
     call<SpecData>("/api/spectrogram", { signal, x0, x1, nfft, width, height, fmax }),
@@ -681,8 +782,8 @@ export const api = {
    *  name made by the server */
   createDerived: (op: string, sources: string[], params: Record<string, unknown>, name?: string, unit?: string) =>
     call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived", { op, sources, params, name: name || null, ...(unit !== undefined ? { unit } : {}) }),
-  restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[]) =>
-    call<{ restored: string[]; failed: { name: string; message: string }[]; runs: RunInfo[] }>("/api/derived/restore", { items }),
+  restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[], order?: string[]) =>
+    call<{ restored: string[]; failed: { name: string; message: string }[]; runs: RunInfo[] }>("/api/derived/restore", { items, ...(order ? { order } : {}) }),
   renameDerived: (old: string, name: string) => call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived/rename", { old, new: name }),
   deleteDerived: (name: string) => call<{ runs: RunInfo[] }>(`/api/derived/${encodeURIComponent(name)}`, undefined, "DELETE"),
   filters: async (signal: string, t0: number | null, t1: number | null, fs: number | null) => {
@@ -738,12 +839,12 @@ export const api = {
     const { trackColor, colorSig, attitude, minSpeed, ...rest } = o;
     const colored = trackColor && trackColor !== "object" && colorSig;
     const r = await call<{ n: number; t: string; lat: string; lon: string; alt?: string; yaw?: string; pitch?: string; roll?: string;
-      course: string; ground?: string; color?: string; units: Record<string, "deg" | "rad">; derived?: "motion"; valid?: number }>("/api/object_track",
+      course: string; ground?: string; groundStep?: number | null; color?: string; units: Record<string, "deg" | "rad">; derived?: "motion"; valid?: number }>("/api/object_track",
       { ...rest, ...(colored ? { color: colorSig, colorStep: trackColor === "state" } : {}),
         ...(attitude === "motion" ? { attitude, ...(minSpeed !== undefined ? { minSpeed } : {}) } : {}) });
     const f = (s?: string) => (s ? decode(s, Float32Array) : null);
     return { n: r.n, t: decode(r.t, Float64Array), lat: decode(r.lat, Float64Array), lon: decode(r.lon, Float64Array),
-      alt: f(r.alt), yaw: f(r.yaw), pitch: f(r.pitch), roll: f(r.roll), course: decode(r.course, Float32Array), ground: f(r.ground), units: r.units,
+      alt: f(r.alt), yaw: f(r.yaw), pitch: f(r.pitch), roll: f(r.roll), course: decode(r.course, Float32Array), ground: f(r.ground), groundStep: r.groundStep ?? null, units: r.units,
       color: f(r.color), derived: r.derived ?? null, valid: r.valid ?? null };
   },
   states: (signals: string[], x0: number | null, x1: number | null, bins = 1500) =>
@@ -754,12 +855,14 @@ export const api = {
   },
   cursor: (signals: string[], t: number) => call<{ values: Record<string, number | null> }>("/api/cursor", { signals, t }),
   /** R1: a page the app saved (a replay) in the user's browser - HTML only */
+  revealExport: (path: string) => call<{ folder: string }>("/api/export/reveal", { path }),
   openPage: (path: string) => call<{ opened: boolean }>("/api/export/open", { path }),
   sparks: (signals: string[], points = 40) => call<{ sparks: Record<string, { lo: (number | null)[]; hi: (number | null)[] } | null> }>("/api/sparks", { signals, points }),
   stats: (signals: string[], t0: number | null, t1: number | null, where?: { state: string; values: number[]; offset?: number } | null) =>
     call<{ stats: Record<string, Stats> }>("/api/stats", { signals, t0, t1,
       ...(where ? { state: where.state, stateValues: where.values, stateOffset: where.offset ?? 0 } : {}) }),
   /** M1: overshoot / peak / rise / settling of one signal in a window (the Inspector's Step response) */
+  hasStep: (signals: string[]) => call<{ steps: Record<string, boolean> }>("/api/has_step", { signals }),
   stepInfo: (body: { signal: string; t0: number | null; t1: number | null; stepAt?: number | null; command?: string | null; target?: number | null; bandPct?: number }) =>
     call<StepInfo>("/api/stepinfo", body),
   limits: (items: { id: string; lo: number | null; hi: number | null; scale: number; offset: number; tOffset: number }[], t0: number | null, t1: number | null) =>
@@ -808,7 +911,7 @@ export const api = {
     call<FlightExport>("/api/export/acmi", { path, title, objects, rate, places }),
   /** P2: how many samples of each candidate are positions (before it is added) */
   /** N1: the frame of x / y / z positions whose names give none, by their values (ecef / enu / ned, null: unknown) */
-  objectFrames: (objects: string[][]) => call<{ frames: ("ecef" | "enu" | "ned" | null)[] }>("/api/objects/frames", { objects }),
+  objectFrames: (objects: string[][], site: boolean[]) => call<{ frames: ("ecef" | "enu" | "ned" | null)[]; by: ("values" | "site")[] }>("/api/objects/frames", { objects, site }),
   /** N4: where each measured value does not follow its command */
   poorTracking: (pairs: [string, string][]) => call<{ results: { setpoint: string; measured: string; threshold?: number; delay?: number | null;
     spans: { t0: number; t1: number; peak: number; tPeak: number }[]; error?: string }[] }>("/api/tracking/poor", { pairs }),
@@ -821,8 +924,12 @@ export const api = {
     navcheck: { name: string; check: "posvel" | "velimu" | "gyroatt"; unit?: string; spans: { t0: number; t1: number; peak: number }[] }[];
   }>("/api/events/auto", req),
   /** N16: one file's guidance-navigation-control chain, each stage checked (svcore/chain.py); opts: its bounds */
+  /** WA-14: the vehicle's moving parts in this recording (backend/svcore/moving.py) */
+  moving: (runId: string, kind: string) => call<MovingParts>(`/api/runs/${encodeURIComponent(runId)}/moving?kind=${encodeURIComponent(kind)}`),
+  /** WA-8: the one line over any recording (backend/app/run_line.py) */
+  runLine: (runId: string, lang: string) => call<RunLine>(`/api/runs/${encodeURIComponent(runId)}/line?lang=${lang}`).then(sentences),
   chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string, profile?: string) =>
-    call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }),
+    call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }).then(sentences),
   /** N10: how often each position changes (a point aimed at holds between steps) */
   /** the ballistic coefficient a track's own loss of energy fits (found = false: it keeps its energy - under thrust) */
   objectDrag: (sources: string[]) => call<{ found: boolean; bc: number; r2: number; n: number }>("/api/objects/drag", { sources }),
@@ -833,6 +940,9 @@ export const api = {
   exportTacviewCsv: (folder: string, title: string, objects: object[], rate = 10) =>
     call<FlightExport & { files: string[] }>("/api/export/tacview_csv", { path: folder, title, objects, rate }),
   /** P7: My places (the app's places.json), import / export, a typed position, the ground at a point */
+  /** the placed 3D models marked as part of the site (siteModels.ts): the checks and the report judge against them */
+  siteModels: (models: { name: string; file: string; lat: number; lon: number; alt?: number; heading: number; scale: number; up: string; color?: string; clearance?: number }[]) =>
+    call<{ models: number }>("/api/site/models", { models }, "PUT"),
   myPlaces: () => call<{ places: import("./store").Place[]; path: string }>("/api/places"),
   putMyPlaces: (places: import("./store").Place[]) => call<{ places: import("./store").Place[] }>("/api/places", { places }, "PUT"),
   /** REV-S2: My conditions - a library in the app's folder, by signal name; a file to give a colleague */
@@ -850,16 +960,23 @@ export const api = {
     call<{ templates: import("./investigationKinds").CaseTemplate[] }>("/api/investigations/mine", { templates }, "PUT"),
   exportConditions: (path: string, conditions: SavedCondition[]) => call<{ path: string; conditions: number }>("/api/conditions/export", { path, conditions }),
   importConditions: (path: string) => call<{ conditions: SavedCondition[] }>("/api/conditions/import", { path }),
-  importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number }>("/api/places/import", { path }),
+  importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number; site?: boolean }>("/api/places/import", { path }),
   exportPlaces: (path: string, places: import("./store").Place[], title = "") => call<{ path: string; places: number }>("/api/places/export", { path, places, title }),
   parsePlace: (q: string) => call<{ ok: boolean; lat?: number; lon?: number }>(`/api/places/parse?q=${encodeURIComponent(q)}`),
-  groundAt: (lat: number, lon: number) => call<{ ground: number | null }>(`/api/ground?lat=${lat}&lon=${lon}`),
+  groundAt: (lat: number, lon: number) => call<{ ground: number | null; step: number | null }>(`/api/ground?lat=${lat}&lon=${lon}`),
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>
-    call<{ moments: StoryMoment[] }>("/api/story", body),
+    call<{ moments: StoryMoment[] }>("/api/story", body).then(sentences),
   /** A 3D model file (OBJ / STL) as triangles in local east-north-up metres about the origin (routes/places.py) */
   mesh: (m: import("./store").PlaceModel, lat: number, lon: number, alt?: number) =>
     call<MeshData>(`/api/mesh?${meshQuery(m, lat, lon, alt)}`),
+  /** a person's own 3D file as a vehicle's model (backend/svcore/vehicle_model.py); `run`: the recording it may be beside */
+  vehicleModel: (m: import("./store").PlaceModel, run?: string | null) => call<VehicleModel>(`/api/mesh/vehicle?${meshQuery(m, 0, 0)}${run ? `&run=${encodeURIComponent(run)}` : ""}`),
+  vehicleGlb: async (m: import("./store").PlaceModel, run?: string | null) =>
+    (await send(`/api/mesh/vehicle.glb?${meshQuery(m, 0, 0)}${run ? `&run=${encodeURIComponent(run)}` : ""}`, undefined, "GET")).arrayBuffer(),
+  /** the kind and the 3D file chosen for the maps' objects (siteModels.ts): the automatic report draws the same */
+  objectsDrawn: (objects: { run: string; lat: string; kind?: string; model?: import("./store").PlaceModel }[]) =>
+    call<{ objects: number }>("/api/objects/drawn", { objects }, "PUT"),
   /** P1: the objects (and places) as one KML file for Google Earth */
   exportKml: (path: string, title: string, objects: object[], rate = 10, places: object[] = []) =>
     call<FlightExport>("/api/export/kml", { path, title, objects, rate, places }),
@@ -1041,6 +1158,8 @@ export interface LogInfo {
 export interface HealthFinding {
   code: string; level: "ok" | "warning" | "error"; vals: Record<string, any>; t: number | null;
   spans: [number, number][]; signals: string[];
+  /** a warning about what the one list of findings does not call unusual: worth knowing, no more */
+  calm?: boolean;
   /** RC4: a profile's result ("rule") as the check gave it - to say its sentence in the page's language */
   req?: { status: string; message?: string; violations?: number; first?: number; worst?: number; worstT?: number };
 }
@@ -1054,7 +1173,7 @@ export interface RunHistory {
   previous: { name: string; path: string; mtime: number | null; seen: number | null; exists: boolean } | null;
   changes: { signal: string; delta: number; prev: number; cur: number }[];
   newFindings: string[];
-  rows: { name: string; path: string; mtime: number | null; errors: number | null; warnings: number | null; good: boolean }[];
+  rows: { name: string; path: string; mtime: number | null; /** how many things stood out (absent: checked before they were counted) */ found?: number | null; errors: number | null; warnings: number | null; good: boolean }[];
   began: { finding: string; since: string; sincePath: string; runs: number }[];
 }
 /** OR-N2: `setAside` - findings the names file says are not a problem (here: this recording; always: these signals) */
@@ -1074,6 +1193,10 @@ export interface ChecksFileResult { name: string; status: "pass" | "fail" | "err
   window?: string; violations?: number; first?: number; worstT?: number; message?: string;
   /** CC11: a requirement of another kind (settle, overshoot, rise, sserror, rate, track, order) - its measured value */
   kind?: string; value?: number | null; limit?: number }
+/** The files beside a recording that it is judged by (backend/app/beside.py); no `stem`: it has no file of its own */
+export type BesideKind = "checks" | "site" | "model";
+export type BesideFiles = Record<BesideKind, { file: string | null; error?: string }> & { stem?: string };
+export interface BesidePut { file?: string; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
 export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[] }
 /** T25: the error A − B over some time. */
 interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }
@@ -1104,6 +1227,8 @@ export interface SyncCandidate {
   at?: [number, number]; sameNames?: boolean; offset: number; current: number; quality: "high" | "medium" | "low";
   agrees?: boolean; spread?: number; pairs?: number; overlap?: number; reboots?: number; matched?: number; examples?: string[];
   corr?: number; pair?: [string, string]; scale?: number;
+  /** NC2-D: two different quantities - alike in shape, valid only if both move together; oneThing: found by unit, reads the same */
+  shape?: boolean; oneThing?: boolean;
   /** boot / events: how well a pair of one quantity changes together at this offset, and which pair */
   confirm?: number; confirmPair?: [string, string];
   /** why the candidate was lowered to "low": different vehicle types, or the pair does not move together */
@@ -1151,13 +1276,21 @@ export interface PartedSignal {
    *  server made (the angle between the runs' attitudes: no ids, `of` its components) */
   thresholdAt?: number; artefact?: string; afterCascade?: boolean; drift?: "walk"; unrelated?: boolean;
   /** the runs were copies of each other until t; beyond the threshold for 1 - 2 samples (no parting) */
-  copy?: boolean; fromStart?: boolean; short?: { count: number; t: number; samples: number }; pseudo?: string; of?: string[];
+  copy?: boolean; fromStart?: boolean;
+  /** how far out, in times the noise it was found against ("digits": noise-free, times its last written digit); the
+   *  samples in common when too few to know the noise; a slow noise not told from a slow difference */
+  times?: number | null; timesOf?: "noise" | "digits"; few?: number; wanders?: boolean; onlyNoise?: boolean;
+  short?: { count: number; t: number; samples: number }; pseudo?: string; of?: string[];
 }
 /** IV9: one line of the story of a divergence (backend svcore/divergence_story.py; `kind` is an open word - a kind
  *  added later is said by its name). The fields each kind carries are in that module's docstring. */
 export interface PartedEvent { t: number; kind: string; signals: string[]; brief?: boolean; run?: "A" | "B"; tUncertainty?: number;
   [field: string]: unknown }
+/** Which signal parted first - one answer (backend svcore/parted_answer.py), and its sentence: the one the report and the
+ *  command line print too. Those that cannot be ordered are named together. */
+export interface PartedAnswer { kind: "first" | "shift" | "already" | "none"; text: { en: string; he: string }; signals?: string[]; t0?: number; t1?: number }
 export interface DivergenceResult {
+  answer: PartedAnswer;
   runsA: string[]; runsB: string[]; align: PartedAlign; shift: number; alignSignal?: string; state?: { name: string; value: number; text?: string };
   range: { kind: PartedRange; t0: number; t1: number; event: number | null; eventA: number | null };
   cols: number; settings: { k: number; floor: number; persist: number };

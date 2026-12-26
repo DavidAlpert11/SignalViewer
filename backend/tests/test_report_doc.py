@@ -1,6 +1,7 @@
 """RE1: the report the user writes - Markdown with plots and values. The values are computed on every sample
 (a needle in five million is found), formulas / conditions / variables work, a bad field says why and never
 stops the rest; the same document makes the page, a PDF and a Word file."""
+import re
 import json
 import zipfile
 
@@ -146,13 +147,22 @@ def test_hebrew_is_ordered_once(monkeypatch):
     assert R._bidi("דוח 12") != "דוח 12"
 
 
-def test_a_signed_number_keeps_its_sign_in_a_hebrew_line(monkeypatch):
-    """The PDF has no isolates: "-9.82 ב-35.4 ש'" in a Hebrew cell printed "9.82-" - a left-to-right mark before the
-    sign keeps it on the number; "ב-35.4" (a prefix, not a sign) and lines with no Hebrew are left as they are."""
+SHOWN = [("-9.82 ב-35.4 ש'", "'ש 35.4-ב -9.82"), ("עד (+3.1) ו-2", "2-ו (+3.1) דע"), ("קובץ ניסוי_3.csv, 230 שניות", "תוינש 230 ,3_יוסינ.csv ץבוק"),
+         ("קובץ \u2068ניסוי_3.csv\u2069 נגמר", "רמגנ 3_יוסינ.csv ץבוק"), ("הקבצים \u2066nav.csv\u2069, \u2066ניסוי_3.csv\u2069", "3_יוסינ.csv ,nav.csv םיצבקה"),
+         ("מדרגה \u20660.05 → 0.055\u2069 כאן", "ןאכ 0.05 → 0.055 הגרדמ"), ("הזווית -5° בסוף", "ףוסב -5° תיווזה"), ("הסטייה \u2066-1.5e-06\u2069 שם", "םש -1.5e-06 הייטסה")]
+
+
+@pytest.mark.parametrize("text, shown", SHOWN)
+def test_a_picture_or_a_pdf_line_shows_as_the_page_does(monkeypatch, text, shown):
+    """What a reader sees, from left to right: a sign stays before its number, a file's name ends with its ending, a step goes from
+    left to right - and no mark is left in the line (matplotlib's PDF draws the letters around one over each other)."""
     import app.report as R
+    display = pytest.importorskip("bidi.algorithm").get_display
     monkeypatch.setattr(R, "_NATIVE_BIDI", True)
-    assert R._bidi("-9.82 ב-35.4 ש'", True) == "\u200f\u200e-9.82 ב-35.4 ש'"
-    assert R._bidi("עד (+3.1) ו-2") == "עד (\u200e+3.1) ו-2"
+    out = R._bidi(text, True)
+    assert out[0] == "\u200f" and not re.search("[\u200e\u200f\u2066-\u2069]", out[1:]) and display(out[1:], base_dir="R") == shown
+    monkeypatch.setattr(R, "_NATIVE_BIDI", False)
+    assert R._bidi(text, True) == shown
     assert R._bidi("-1") == "-1" and R._bidi("x-1") == "x-1"
 
 

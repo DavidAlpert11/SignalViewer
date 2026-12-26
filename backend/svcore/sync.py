@@ -16,7 +16,7 @@ delta, and the reference's own offset), ready to apply.
 """
 import logging
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -250,6 +250,116 @@ def _same_names(ref, other) -> List[Tuple[str, str]]:
     return [(n, m) for _s, n, m in sorted(scored, reverse=True)[:4]]
 
 
+def _unit(run, name: str) -> Optional[str]:
+    from svcore.units import unit_of
+    return unit_of(name) or getattr(run.signals[name], "unit", None)
+
+
+def _same_quantity(ref, other) -> List[Tuple[str, str]]:
+    """NC2-D: signals of one kind of quantity by their units, whatever they are called ("Engine speed [rpm]" and
+    "ShaftSpeed_radps") - pairs to TRY: by_signal keeps one only when the two then read the same (_reads_same)."""
+    from svcore import units as un
+    by: Dict[str, Tuple[List[str], List[str]]] = {}
+    for side, run in enumerate((ref, other)):
+        found: Dict[str, List[Tuple[float, str]]] = {}
+        for n in list(run.signals)[:2000]:
+            k = un.kind(_unit(run, n))
+            sg = run.signals[n]
+            if not k or k == "time" or sg.labels or not getattr(sg, "loaded", True):
+                continue
+            y = np.asarray(sg.data, dtype=np.float64)
+            sd = float(np.nanstd(y[:: max(1, y.size // 5000)])) if y.size >= 20 else 0.0
+            if np.isfinite(sd) and sd > 0:
+                found.setdefault(k, []).append((sd / (abs(float(np.nanmean(y))) + sd), n))
+        for k, ns in found.items():
+            by.setdefault(k, ([], []))[side].extend(n for _s, n in sorted(ns, reverse=True)[:4])
+    return [(a, b) for xs, ys in by.values() for a in xs for b in ys][:32]
+
+
+def _reads_same(ref, other, na: str, nb: str, delta: float) -> bool:
+    """With `other` shifted by delta and both in one unit: do the two read the same VALUES (two measurements of one
+    thing), not only a similar shape? The difference is under a tenth of the spread, over half of the shorter one."""
+    from svcore import units as un
+    ta, ya = ref.get_signal_data(na)
+    tb, yb = other.get_signal_data(nb)
+    ta = np.asarray(ta, dtype=np.float64) - float(ref.time_offset or 0)
+    tb = np.asarray(tb, dtype=np.float64) - float(other.time_offset or 0) + delta
+    ya = np.asarray(ya, dtype=np.float64)
+    yb = un.convert(np.asarray(yb, dtype=np.float64), _unit(other, nb), _unit(ref, na))
+    ok_a, ok_b = np.isfinite(ya), np.isfinite(yb)
+    ta, ya, tb, yb = ta[ok_a], ya[ok_a], tb[ok_b], yb[ok_b]
+    if len(ta) < 20 or len(tb) < 20:
+        return False
+    g0, g1 = max(ta[0], tb[0]), min(ta[-1], tb[-1])
+    if g1 - g0 < 0.5 * min(ta[-1] - ta[0], tb[-1] - tb[0]):
+        return False
+    g = np.linspace(g0, g1, 4000)
+    a, b = np.interp(g, ta, ya), np.interp(g, tb, yb)
+    sd = float(np.std(a))
+    return sd > 0 and float(np.sqrt(np.mean((a - b) ** 2))) < 0.1 * sd
+
+
+def _step(run, name: str) -> float:
+    t = np.asarray(run.get_signal_data(name)[0], dtype=np.float64)
+    return float(np.median(np.diff(t[:5000]))) if t.size > 1 else 0.0
+
+
+def apart(ref, other, c: Optional[dict]) -> bool:
+    """NC2-D: is this candidate worth saying by itself when files are opened - the two do NOT stand together now, and one
+    signal of both reads the same values, and changes the same way, once shifted? Two runs of one test do not."""
+    if not c or c.get("quality") != "high" or not c.get("pair") or c.get("shape") or (c.get("confirm") or 0) < 0.9:
+        return False
+    now = float(other.time_offset or 0) - float(ref.time_offset or 0)
+    a, b = c["pair"]
+    # one altitude profile flown twice looks shifted; the other signals of both do not move together there
+    rest = [_changes_corr(ref, other, x, y, c["delta"]) for x, y in _same_names(ref, other) if (x, y) != (a, b)]
+    if sum((r or 0) < 0.5 for r in rest) * 2 > len(rest):
+        return False
+    return (abs(c["delta"] - now) > max(0.05, _step(ref, a), _step(other, b)) and _reads_same(ref, other, a, b, c["delta"])
+            and not _reads_same(ref, other, a, b, now))
+
+
+def line_up(runs: Sequence[Tuple[str, Any]], new: List[str]) -> dict:
+    """The files among `runs` that do not start together with one before them: {"moves": [{id, onto, by, offset, pair}],
+    "unmatched": [ids of new files nothing was found for]}. The first stays; offsets are ready to set, in order."""
+    off: Dict[str, float] = {}
+    moves, unmatched = [], []
+    for k, (rid, run) in enumerate(runs):
+        cur = float(run.time_offset or 0)                               
+        off[rid] = cur
+        if not k or any(not getattr(sg, "loaded", True) for sg in list(run.signals.values())[:50]):
+            continue                                                          # (a big log is not read whole for this)
+        best, seen = None, False
+        for rid0, ref in runs[:k][:8]:
+            if rid not in new and rid0 not in new:
+                seen = True
+                continue
+            try:
+                c = by_signal(ref, run)
+            except Exception:
+                log.warning("looking for a common start failed", exc_info=True)
+                continue
+            seen = seen or bool(c and c["quality"] != "low")
+            if c and apart(ref, run, c) and (best is None or c["corr"] > best[1]["corr"]):
+                best = (rid0, c)
+        if best:
+            rid0, c = best
+            off[rid] = off[rid0] + c["delta"]
+            moves.append({"id": rid, "onto": rid0, "by": off[rid] - cur, "offset": off[rid], "pair": c["pair"]})
+        elif not seen and rid in new:
+            unmatched.append(rid)
+    return {"moves": moves, "unmatched": unmatched}
+
+
+def _one_thing(ref, other, na: str, nb: str, delta: float) -> bool:
+    """Is a pair the user chose one quantity measured twice? The same name, a known pair, or the same values."""
+    from svcore.naming import without_unit
+    bare = [without_unit(n).casefold() for n in (na, nb)]
+    if bare[0] == bare[1] or any({_find(ref, x), _find(other, y)} == {na, nb} for a, b in PAIRS for x, y in ((a, b), (b, a))):
+        return True
+    return _reads_same(ref, other, na, nb, delta)
+
+
 def by_signal(ref, other, ref_sig: Optional[str] = None, other_sig: Optional[str] = None,
               near: Optional[float] = None, max_lag: Optional[float] = None) -> Optional[dict]:
     """Correlate a pair of the same quantity: the user's pair, else known flight-log pairs, else
@@ -263,12 +373,15 @@ def by_signal(ref, other, ref_sig: Optional[str] = None, other_sig: Optional[str
                 na, nb = _find(ref, x), _find(other, y)
                 if na and nb:
                     pairs.append((na, nb))
+    kinds = False
     if not pairs:
         pairs, same = _same_names(ref, other), True
+        if not pairs:
+            pairs, same, kinds = _same_quantity(ref, other), False, True
     if near is None and max_lag is not None:
         near = float(other.time_offset or 0) - float(ref.time_offset or 0)     # the current alignment
     best = None
-    for na, nb in pairs[:4]:
+    for na, nb in pairs[:32 if kinds else 4]:
         if na not in ref.signals or nb not in other.signals:
             continue
         ta, ya = ref.get_signal_data(na)
@@ -279,10 +392,20 @@ def by_signal(ref, other, ref_sig: Optional[str] = None, other_sig: Optional[str
                          max_lag=None if near is None else (max_lag or 30.0), center=near or 0.0)
         if near is not None and r is None:
             continue
+        if kinds and r and (r[1] <= 0.9 or not _reads_same(ref, other, na, nb, r[0])):
+            continue
         if r and (best is None or r[1] > best["corr"]):
             best = {"method": "signal", "delta": r[0], "corr": round(r[1], 3), "pair": [na, nb], "sameNames": same,
                     "scale": _scale(na, nb, ya, yb),
                     "quality": "high" if r[1] > 0.9 else "medium" if r[1] > 0.6 else "low"}
+    if best is not None and kinds:
+        best["oneThing"] = True
+    # NC2-D: "reliable" was said of fuel flow against throttle (-0.900 s) and against engine speed (+0.234 s): two different
+    # quantities have a shape in common, not a clock - the match holds only if both move together, and that is said
+    if best is not None and ref_sig and other_sig and not _one_thing(ref, other, ref_sig, other_sig, best["delta"]):
+        best["shape"] = True
+        if best["quality"] == "high":
+            best["quality"] = "medium"
     # the values of two smooth signals line up at SOME shift by chance (two climbs, two discharges):
     # an automatic pair must also change together there (the user's own pair is their call)
     if best is not None and not (ref_sig and other_sig) and best["quality"] != "low":
@@ -290,6 +413,8 @@ def by_signal(ref, other, ref_sig: Optional[str] = None, other_sig: Optional[str
         if ch is not None:
             best["confirm"], best["confirmPair"] = round(ch, 3), list(best["pair"])
             if ch < 0.3:
+                if kinds:
+                    return None                       # (a pair only guessed at by its units: nothing to say)
                 best["quality"], best["unconfirmed"] = "low", "signal"
     return best
 

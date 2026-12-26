@@ -6,6 +6,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _checked, _close_studies, _idle, _open_table, _optimize, _step, _to_sweeps  # noqa: E402
 
@@ -53,7 +54,7 @@ def _said(pg):
     shut = pg.locator(".tp-sentence").count() == 0                              # the whole sentence is in Details
     if shut:
         pg.locator(".tp-details-btn").click()
-    said = "".join(c for c in pg.locator(".tp-sentence").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    said = plain(pg.locator(".tp-sentence").inner_text())
     if shut:
         pg.locator(".tp-details-btn").click()
     return said
@@ -205,7 +206,7 @@ def test_ready_tables_join_at_once_and_the_best_goes_out(pg, tmp_path):
     assert page.locator("details").count() == 0                                          # W6: how it was done, only when asked
     pg.locator(".tp-boss-how input").check()
     page.locator("details p", has_text="give the smallest").first.wait_for()
-    assert "Computed on design_A and design_B." in "".join(c for c in page.locator("body").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "Computed on design_A and design_B." in plain(page.locator("body").inner_text())
 
 
 def test_the_program_changed_is_said_whole_and_details_are_over_the_page(pg, tmp_path):
@@ -239,7 +240,7 @@ def test_the_program_changed_is_said_whole_and_details_are_over_the_page(pg, tmp
     pg.locator("[data-act=export]").click()
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")
-    assert "The program changed between round 2 and round 3" in "".join(c for c in pg.locator(".tp-boss-frame").get_attribute("srcdoc") if c not in "\u2066\u2067\u2068\u2069")
+    assert "The program changed between round 2 and round 3" in plain(pg.locator(".tp-boss-frame").get_attribute("srcdoc"))
     pg.keyboard.press("Escape")
 
 
@@ -298,7 +299,7 @@ def test_a_reason_stands_only_beside_the_one_it_was_given_for(pg, tmp_path):
     pg.fill(".cho-why .input", "the quiet one")
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]:has-text('the quiet one')")
-    top = lambda: "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    top = lambda: plain(pg.locator(".fr-say").inner_text())
     assert "✓" in top() and "azimuth 52" in top()
     pg.locator(".tp-chip[data-chip=r2] .tp-tick").click()
     pg.wait_for_selector(".tp-chip[data-chip=r2][data-counted='0']")

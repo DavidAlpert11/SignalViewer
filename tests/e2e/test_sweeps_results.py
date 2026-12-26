@@ -9,6 +9,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from columns_ui import limit  # noqa: E402
 from test_features import env, goto_folder, pg  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _checked, _close_studies, _idle, _open_table, _optimize, _panel, _step, _to_sweeps  # noqa: E402
@@ -77,7 +78,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".sw-step-btn[data-flow=results]").click()
     _settled(pg)
     # 1. what did I check, and look for? one closed line; opened: the values, the assumption, the rounds
-    assert "Smallest miss in the worst wind, with payload 100, miss at most 25" in "".join(c for c in pg.locator(".ck-line").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "Smallest miss in the worst wind, with payload 100, miss at most 25" in plain(pg.locator(".ck-line").inner_text())
     assert pg.locator(".tp-strip").count() == 0
     _checked(pg)
     text = pg.locator(".ck-values").inner_text()
@@ -88,7 +89,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".ck-line").click()
     # 2 - 3. a few good ones, solid or on a single value - and what it was judged on
     head = pg.locator("[data-testid=sw-best]").inner_text()
-    assert "azimuth 60, gain 2" in head and "miss 10 · " in "".join(c for c in head if c not in "\u2066\u2067\u2068\u2069")
+    assert "azimuth 60, gain 2" in head and "miss 10 · " in plain(head)
     places = pg.locator("[data-testid=sw-places]")
     assert places.locator("h2").inner_text() == "1 solid place, 1 on a single value"
     assert "solid: 4 of 4 beside it meet the limits" in places.inner_text() and "on a single value: 0 of" in places.inner_text()
@@ -123,7 +124,7 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     page = pg.frame_locator("iframe.tp-boss-frame")
     page.locator("h1:has-text('azimuth 60, gain 2')").wait_for()
-    assert "If payload is 120, ✓ breaks the limit: miss is 34" in "".join(c for c in page.locator(".warn").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    assert "If payload is 120, ✓ breaks the limit: miss is 34" in plain(page.locator(".warn").inner_text())
     # J16: one maker - the page in the dialog is the file the command line writes
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")
     shown = pg.locator(".tp-boss-frame").get_attribute("srcdoc").split("<script>")[0] + "</body></html>"
@@ -234,7 +235,7 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     pg.locator("[data-act=boss]").click()                                       # a ready table: the page is its black button
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")
     html = pg.locator(".tp-boss-frame").get_attribute("srcdoc")
-    html = "".join(c for c in html if c not in "\u2066\u2067\u2068\u2069")
+    html = plain(html)
     assert "SHA-" not in html and "How it was done" not in html and "✓ Chosen" in html and "payload is 120" in html
     p2 = pg.context.new_page()
     p2.set_content(html)
@@ -297,7 +298,7 @@ def test_tables_measured_in_one_scenario_each(pg, tmp_path):
     pg.locator(".cho-way").nth(1).click()
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]")
-    say = "".join(c for c in pg.locator(".fr-say").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    say = plain(pg.locator(".fr-say").inner_text())
     assert "Measured at wind = 5 only" in say, say
     pg.locator("[data-act=export]").click()
     pg.locator(".menu.ctx button", has_text="The best 10").first.hover()
@@ -315,7 +316,7 @@ def test_tables_measured_in_one_scenario_each(pg, tmp_path):
     pg.locator("[data-act=export]").click()
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")
-    page = "".join(c for c in pg.locator(".tp-boss-frame").get_attribute("srcdoc") if c not in "\u2066\u2067\u2068\u2069")
+    page = plain(pg.locator(".tp-boss-frame").get_attribute("srcdoc"))
     assert "Measured at wind = 5 only" in page and "at most 9" in page and "5 of 15 (33 %)" in page
 
 
@@ -342,9 +343,9 @@ def test_the_lowest_is_sensitive_and_another_is_solid(pg, tmp_path):
     _step(pg, "results")
     pg.locator(".fr-back").first.click()
     pg.wait_for_selector(".rv-body[data-busy='0']")
-    plain = lambda sel: "".join(c for c in pg.locator(sel).first.inner_text() if c not in "\u2066\u2067\u2068\u2069")
-    assert "sensitive. Solid" in plain(".fr-answer"), plain(".fr-say")
-    assert pg.locator(".rv-both").count() == 2 and "if payload is 120" in plain(".fr-say") and "of 5 beside it" in plain(".fr-say")
+    text = lambda sel: plain(pg.locator(sel).first.inner_text())
+    assert "sensitive. Solid" in text(".fr-answer"), text(".fr-say")
+    assert pg.locator(".rv-both").count() == 2 and "if payload is 120" in text(".fr-say") and "of 5 beside it" in text(".fr-say")
     pg.locator("[data-act=choose]").click()
     pg.wait_for_selector(".cho-way")
     assert pg.locator(".cho-way input:checked").count() == 0 and pg.locator(".cho-ok").is_disabled()
@@ -368,7 +369,7 @@ def test_the_closest_the_repeats_and_the_one_that_fails_beside_it_are_said_as_th
     from test_sweeps_ready_tables import _close_studies, _open_table, _step
 
     def seen(sel):
-        return "".join(c for c in pg.locator(sel).first.inner_text() if c not in "\u2066\u2067\u2068\u2069\u200e")
+        return plain(pg.locator(sel).first.inner_text())
 
     def ask(limit, goal, way):
         pg.evaluate("""([c, op, v, goal, way]) => window.__svSweeps.state().updateGoal({ conditions: [{ column: c, op, value: v, mode: 'all' }], optimize: [{ column: goal, direction: way, weight: 1 }] })""", [*limit, goal, way])
@@ -416,6 +417,6 @@ def test_a_person_may_choose_one_that_fails_and_it_is_never_called_good(pg, tmp_
     box.locator(".cho-ok").click()
     pg.wait_for_function("() => document.querySelector('[data-testid=sw-chosen]')?.innerText.includes('the only one in stock')")
     _idle(pg)
-    said = pg.locator(".sw-flow[data-flow=results]").inner_text()
+    said = plain(pg.locator(".sw-flow[data-flow=results]").inner_text())
     assert "does not meet the limit" in said and "is good" not in said and "stays good" not in said and "Solid" not in said, said[:900]
     _close_studies(pg)

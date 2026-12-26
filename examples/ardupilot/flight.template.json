@@ -29,7 +29,7 @@
    "plots": [
     {
      "title": "Track, coloured by flight mode",
-     "mode": "geo",
+     "mode": "3d",
      "signals": [],
      "tail": 0,
      "objects": [

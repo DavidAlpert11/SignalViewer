@@ -58,7 +58,7 @@ def test_the_template_and_report_fit_the_log(lang, suffix):
     res = tplm.resolve(tpl, [tpl], bind, runs)
     assert res["missing"] == [] and res["dropped"] == [] and len(res["tabs"]) == 4
     assert [len(t["plots"]) for t in res["tabs"]] == [4, 1, 4, 4]
-    assert [p["mode"] for p in (res["tabs"][0]["plots"][0], res["tabs"][1]["plots"][0], res["tabs"][2]["plots"][0])] == ["geo", "3d", "att"]
+    assert [p["mode"] for p in (res["tabs"][0]["plots"][0], res["tabs"][1]["plots"][0], res["tabs"][2]["plots"][0])] == ["3d", "3d", "att"]
     for tab in res["tabs"][:3]:
         obj = tab["plots"][0]["objects"][0]
         assert obj["kind"] == "drone" and obj["trackColor"] == "state" and obj["colorSig"].endswith("MODE.Mode") and obj["roll"] and obj["alt"]

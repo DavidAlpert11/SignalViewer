@@ -1,3 +1,4 @@
+import { drawn } from "../i18n/drawn";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { api, type LibraryItem, type LinkStatus, type MavStatus } from "../api";
 import { copyText } from "../errorReport";
@@ -16,7 +17,7 @@ import type { Structure } from "../store/model";
 
 /** A translated line whose `ltr(...)` values are drawn as `<bdi dir="ltr">`. */
 function Bidi({ text }: { text: string }) {
-  const parts = text.split(/\u2066([^\u2069]*)\u2069/);
+  const parts = drawn(text).split(/\u2066([^\u2069]*)\u2069/);
   return <>{parts.map((p, i) => (i % 2 ? <bdi key={i} dir="ltr">{p}</bdi> : <Fragment key={i}>{p}</Fragment>))}</>;
 }
 

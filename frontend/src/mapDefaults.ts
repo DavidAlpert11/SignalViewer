@@ -7,12 +7,12 @@
 // the store first: it loads prefs.ts itself (prefs -> api -> store would meet a store not made yet)
 import { useApp, type MapObject, type ObjectKind, type Plot } from "./store";
 import { getPrefValue, setPref } from "./prefs";
+import { quantity } from "./i18n/held";
 
 export type ObjClassKey = "truth" | "navigation" | "receiver" | "other";
 export interface MapPrefs {
   icon: Record<ObjClassKey, ObjectKind>;
   camera: "free" | "centre";                  // a new Map's camera: Free, or On its first object ("centre")
-  drawing: "auto" | "flat";
   relation: "shown" | "hidden";
   names: "shown" | "hidden";
   trackWidth: number;
@@ -25,14 +25,13 @@ export interface MapPrefs {
 }
 export const MAP_DEFAULTS: MapPrefs = {
   icon: { truth: "aircraft", navigation: "aircraft", receiver: "aircraft", other: "aircraft" },
-  camera: "free", drawing: "auto", relation: "shown", names: "shown", trackWidth: 2.5, modelSize: 26,
+  camera: "free", relation: "shown", names: "shown", trackWidth: 2.5, modelSize: 26,
   units: "metric", coords: "dd", rate: 10, story: "on", storyLength: 90,
 };
 const KINDS: ObjectKind[] = ["aircraft", "uav", "drone", "missile", "ship", "vehicle"];
 export const MAP_CHOICES = {
   kinds: KINDS,
   camera: ["free", "centre"] as const,
-  drawing: ["auto", "flat"] as const,
   relation: ["shown", "hidden"] as const,
   names: ["shown", "hidden"] as const,
   trackWidth: [2.5, 1.5, 4],
@@ -55,7 +54,6 @@ export function readMapPrefs(): MapPrefs {
     icon,
     // a setting kept by an older version: From above is Free, Behind it On the object
     camera: one("camera", MAP_CHOICES.camera, getPrefValue<string>(KEY("camera")) === "chase" ? "centre" : MAP_DEFAULTS.camera),
-    drawing: one("drawing", MAP_CHOICES.drawing, MAP_DEFAULTS.drawing),
     relation: one("relation", MAP_CHOICES.relation, MAP_DEFAULTS.relation),
     names: one("names", MAP_CHOICES.names, MAP_DEFAULTS.names),
     trackWidth: one("trackWidth", MAP_CHOICES.trackWidth, MAP_DEFAULTS.trackWidth),
@@ -67,17 +65,16 @@ export function readMapPrefs(): MapPrefs {
     storyLength: one("storyLength", MAP_CHOICES.storyLength, MAP_DEFAULTS.storyLength),
   };
 }
-/** At start (after loadPrefs): the copy in the store, and the drawing choice (the light flat drawing). */
+/** At start (after loadPrefs): the copy in the store. (`sv3.map.drawing`, *Always flat* until 1.62, is not read: every map is 3D.) */
 export function loadMapPrefs(): void {
-  const m = readMapPrefs();
-  useApp.setState({ mapPrefs: m, ...(m.drawing === "flat" ? { mapFlat: true } : {}) });
+  useApp.setState({ mapPrefs: readMapPrefs() });
 }
 const mapPrefs = (): MapPrefs => useApp.getState().mapPrefs;
 
 type Flat = Omit<MapPrefs, "icon">;
 export function setMapPref<K extends keyof Flat>(k: K, v: Flat[K]): void {
   setPref(KEY(k), v === MAP_DEFAULTS[k] ? null : v);
-  useApp.setState({ mapPrefs: { ...mapPrefs(), [k]: v }, ...(k === "drawing" ? { mapFlat: v === "flat" } : {}) });
+  useApp.setState({ mapPrefs: { ...mapPrefs(), [k]: v } });
 }
 export function setIconFor(c: ObjClassKey, kind: ObjectKind): void {
   setPref(KEY(`icon.${c}`), kind === MAP_DEFAULTS.icon[c] ? null : kind);
@@ -88,7 +85,7 @@ export function resetMapPrefs(): void {
   for (const c of CLASSES) setPref(KEY(`icon.${c}`), null);
   for (const k of Object.keys(MAP_DEFAULTS)) if (k !== "icon") setPref(KEY(k), null);
   setPref("elevationFolder", null);
-  useApp.setState({ mapPrefs: { ...MAP_DEFAULTS, icon: { ...MAP_DEFAULTS.icon } }, mapFlat: false });
+  useApp.setState({ mapPrefs: { ...MAP_DEFAULTS, icon: { ...MAP_DEFAULTS.icon } } });
 }
 /** P5's *Elevation files*: the folder the backend reads `.hgt` files from (the key it reads). */
 export const elevationFolder = (): string => (getPrefValue<string>("elevationFolder") ?? "");
@@ -101,6 +98,14 @@ export function newObjectLook(cls?: string | null): Pick<MapObject, "kind"> & { 
   const kind = m.icon[(CLASSES as string[]).includes(cls ?? "") ? (cls as ObjClassKey) : "other"];
   return { kind, ...(m.modelSize !== 26 ? { size: m.modelSize } : {}) };
 }
+/** A map plot with its longitude (X) and latitude signals as tracks - beside its objects, and one that is an object already
+ *  only once. Made for drawing: the saved plot keeps its own fields. */
+export function withLineTracks(p: Plot): Plot {
+  if (p.mode !== "geo" || !p.xSignal || !p.signals.length) return p;
+  const lines = p.signals.filter((s) => !s.state && !p.objects?.some((o) => o.lat === s.sig)).map((s): MapObject => ({ id: `line-${s.sig}`,
+    name: s.label || s.sig.slice(s.sig.indexOf("/") + 1), kind: mapPrefs().icon.other, color: s.color, lat: s.sig, lon: p.xSignal!, trail: true }));
+  return lines.length ? { ...p, objects: [...(p.objects ?? []), ...lines] } : p;
+}
 /** A new Map's camera and relation box. `first`: its first object (On the object is on it). */
 export function newMapFields(first?: string | null): Partial<Plot> {
   const m = mapPrefs();
@@ -109,13 +114,22 @@ export function newMapFields(first?: string | null): Partial<Plot> {
 }
 
 /* ---- the one formatter of distances and heights (metres / km, or feet / nautical miles); `+ 0`: a value that rounds to zero is "0 m", never "-0 m" */
-export function fmtDistance(m: number, lang: string, units: MapPrefs["units"] = mapPrefs().units): string {
-  const loc = lang === "he" ? "he-IL" : "en-US";
-  if (units === "imperial") {
-    return Math.abs(m) < 1852 ? `${(Math.round(m / 0.3048) + 0).toLocaleString(loc)} ft`
-      : `${(m / 1852).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} NM`;
-  }
-  return Math.abs(m) < 1000 ? `${(Math.round(m) + 0).toLocaleString(loc)} m` : `${(m / 1000).toLocaleString(loc, { maximumFractionDigits: 2, minimumFractionDigits: 2 })} km`;
+export function fmtDistance(m: number, lang: string, units: MapPrefs["units"] = mapPrefs().units, sign = false): string {
+  const loc = lang === "he" ? "he-IL" : "en-US", far = { maximumFractionDigits: 2, minimumFractionDigits: 2 };
+  const [v, unit, whole] = units === "imperial" ? (Math.abs(m) < 1852 ? [m / 0.3048, "ft", true] as const : [m / 1852, "NM", false] as const)
+    : Math.abs(m) < 1000 ? [m, "m", true] as const : [m / 1000, "km", false] as const;
+  const num = whole ? (Math.round(v) + 0).toLocaleString(loc) : v.toLocaleString(loc, far);
+  return quantity(`${sign && m >= 0 ? "+" : ""}${bare(num)}`, unit, lang);
+}
+/** (he-IL writes a mark before a minus: the isolate around the number does its work) */
+const bare = (s: string) => s.replace(/[\u200e\u200f]/g, "");
+
+/** The longest round length (1, 2, 5 x 10^k) of at most 110 px, at `mpp` metres a pixel. */
+export function scaleOf(mpp: number, imperial: boolean, lang = "en"): { w: number; text: string } {
+  const [small, big] = imperial ? [["ft", 0.3048], ["NM", 1852]] as const : [["m", 1], ["km", 1000]] as const;
+  const [name, unit] = mpp * 110 >= big[1] ? big : small;
+  const most = (mpp * 110) / unit, k = 10 ** Math.floor(Math.log10(most)), n = [5, 2, 1].map((f) => f * k).find((v) => v <= most * (1 + 1e-9)) ?? k;
+  return { w: Math.round((n * unit) / mpp), text: quantity(String(Number(n.toPrecision(1))), name, lang) };
 }
 
 /** R48-E3: the data box's numbers - one precision per kind, so two files never read "-198.07 m" and "-200 m":
@@ -129,7 +143,7 @@ export function fmtHud(v: number, kind: "height" | "speed" | "angle", lang: stri
   const dec = kind === "height" && imp ? 0 : 1;
   const r = Number(x.toFixed(dec));
   const text = (r === 0 ? 0 : r).toLocaleString(loc, { minimumFractionDigits: dec, maximumFractionDigits: dec });
-  return `${text}${kind === "angle" ? "°" : kind === "height" ? (imp ? " ft" : " m") : (imp ? " ft/s" : " m/s")}`;
+  return kind === "angle" ? `${text}°` : quantity(bare(text), kind === "height" ? (imp ? "ft" : "m") : (imp ? "ft/s" : "m/s"), lang);
 }
 
 /* ---- positions: decimal degrees, degrees-minutes-seconds, MGRS */

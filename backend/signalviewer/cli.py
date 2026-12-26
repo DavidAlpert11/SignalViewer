@@ -996,12 +996,12 @@ def _auto_results(path: str, strict: bool) -> list:
     """`check --auto`: the automatic check of one recording (the app's Checks ▸ Found by the app - a flight log's
     health, any file's holes / oscillations / commanded-measured pairs, your profiles) as check results: a problem
     fails; a warning passes with its sentence, or fails with --strict. The same findings, thresholds and words as
-    the app (app/reportparts_health.findings)."""
-    from app.reportparts_health import findings, sentence
+    the app (app/reportparts_health.checked)."""
+    from app.reportparts_health import checked, sentence
     from app.store import LoadError, Store
     try:
         store = Store()
-        found = findings(store, store.open_file(path).id)["findings"]
+        found = checked(store, store.open_file(path).id)["findings"]
     except (LoadError, OSError) as e:
         return [{"name": "(open the file)", "status": "error", "message": str(e) or e.__class__.__name__}]
     out = []
@@ -1015,7 +1015,7 @@ def _auto_results(path: str, strict: bool) -> list:
             status = "fail" if strict else "observation"   # Fail, unless --strict declares them as the criteria
         out.append({"name": "auto: %s" % f["code"], "status": status,
                     **({"basis": "the app's automatic-check thresholds, declared as criteria by --strict"} if strict and f.get("code") != "rule" else {}), "signal": (f.get("signals") or [None])[0], "first": f.get("t"),
-                    "level": f["level"], "message": ("%s - " % f["level"] if status == "observation" else "") + said})
+                    "level": f["level"], "message": ("%s - " % ("worth knowing" if f.get("calm") else f["level"]) if status == "observation" else "") + said})
     return out or [{"name": "auto", "status": "pass" if strict else "noted", "message": "nothing found by the automatic check"}]
 
 
@@ -1883,7 +1883,7 @@ def _added_objects(rec, specs) -> None:
 
 
 def cmd_map(a) -> int:
-    """The map of a file's objects - a picture, the offline page, the 3D view or KML. AG8: objects from a names file
+    """The map of a file's objects - a picture, the live offline page (both in 3D) or KML. AG8: objects from a names file
     (--names) or by their signals (--object), places (--places: .kml / .kmz / .geojson / .csv), a title, a moment."""
     import signalviewer as sv
     rec = sv.load(a.file, names=a.names)
@@ -1904,12 +1904,9 @@ def cmd_map(a) -> int:
     title = a.title or ""
     if out.endswith(".kml"):
         path = sv.kml(rec, objs, a.out, places=places)
-    elif a.three_d:                             # 1.26: the map seen in 3D
-        path = sv.scene_html(rec, objs, a.out, a.theme, places=places, title=title) if out.endswith(".html") else \
-            sv.scene_image(rec, objs, a.out, a.theme, cursor=a.cursor, places=places, title=title)
     else:
         path = sv.map_html(rec, objs, a.out, a.theme, places=places, title=title) if out.endswith(".html") else \
-            sv.map_image(rec, objs, a.out, a.theme, cursor=a.cursor, places=places, title=title)
+            sv.map_image(rec, objs, a.out, a.theme, cursor=a.cursor, places=places, title=title, above=a.above)
     drawn = [o["name"] for o in rec.objects(all=True) if objs is None and o["addable"] or objs is not None and o["name"] in objs]
     chk = check_page(path) if a.check else None
     if a.json:
@@ -2236,7 +2233,8 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("map", help="the map of a file's objects: a picture (.png / .svg) or the offline page (.html)")
     p.add_argument("file", help="the recording"); p.add_argument("--objects", default="all", help='"all" or names, e.g. "POS,GPS[0]"')
     p.add_argument("--out", required=True, help="the picture (.png, .svg), the offline page (.html) or Google Earth (.kml)"); p.add_argument("--theme", default="light", choices=["light", "dark"])
-    p.add_argument("--3d", dest="three_d", action="store_true", help="the map seen in 3D (terrain, models with attitude)")
+    p.add_argument("--3d", dest="three_d", action="store_true", help="the map is always 3D: accepted for older scripts, changes nothing")
+    p.add_argument("--above", action="store_true", help="a picture (.png / .svg) seen from straight above, north up, with a scale bar")
     p.add_argument("--object", action="append", metavar="NAME=LAT,LON[,ALT]", help="an object the names do not tell, by its "
                    "signals (degrees, metres; then roll,pitch,yaw for the 3D view); again for more")
     p.add_argument("--names", help="a names file (its objects and roles); default: <name>.names.json beside the recording, else names.json in its folder")

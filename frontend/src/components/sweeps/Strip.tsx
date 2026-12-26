@@ -2,6 +2,7 @@
    of a study that runs, or per ready table: the whole chip is one tick. From 7 rounds a field (StripField). Under them the
    sentence, every cut of the calculation in it (with a x where it can be taken back), what is not as it should be, and
    *Details*. Looking at what is not counted is the plot's (PlotShow.tsx). The server says it all (/api/sweep/strip). */
+import { joined } from "../../i18n/drawn";
 import { setSaid } from "../../sweeps/conclusion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useEscape } from "../Overlays";
@@ -183,7 +184,7 @@ function Sentence({ s, study, many, onWhy }: { s: StripAnswer; study: Study; man
       {on.written && <span className="tp-written">{t("tpWritten", { list: roundsIn(on.written.rounds), n: n(on.written.runs) })} </span>}
       {on.not_counted.length === 1 && outFailed.length === 1 ? <span className="tp-out">{t("tpOutFailed", { k: outFailed[0].round, n: n(outFailed[0].failed), sent: n(outFailed[0].sent) })} {whyOf([outFailed[0].round])} </span>
         : on.not_counted.length > 0 && <span className="tp-out">{t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) })} </span>}
-      {off.length > 0 && <span className="tp-out">{t("tpTablesOut", { list: off.map((x) => iso(stem(x.name)) + (x.why && x.why !== "unticked" ? ` (${t(`tpWhy_${x.why}` as "tpWhy_file")})` : "")).join(", ") })} </span>}
+      {off.length > 0 && <span className="tp-out">{t("tpTablesOut", { list: joined(off.map((x) => iso(stem(x.name)) + (x.why && x.why !== "unticked" ? ` (${t(`tpWhy_${x.why}` as "tpWhy_file")})` : "")), ", ") })} </span>}
       {on.cut.length > 0 && <span className="tp-calc">{t("tpInCalc", { n: n(on.runs) })}{" "}
         {on.cut.map((c) => <span key={c.code} className="tp-cut" data-cut={c.code}>{cutText(t, c)}
           {/* an assumption's other values are left out by what it is: nothing to take back here */}

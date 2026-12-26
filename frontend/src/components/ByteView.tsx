@@ -1,4 +1,5 @@
 import { ltr, useT } from "../i18n";
+import { momentText, isClockTime } from "../moment";
 import { useApp } from "../store";
 import type { MessagesInspect } from "../api";
 import type { MenuItem } from "../store/types";
@@ -118,7 +119,7 @@ export default function ByteView({ info, onRole }: { info: MessagesInspect; onRo
       <div className="bv-frames" dir="ltr">
         {info.frames.map((f, fi) => (
           <div key={fi} className={`bv-frame st-${f.status}`}>
-            <span className="bv-meta" title={t("msgFrameAt", { t: f.t.toFixed(4) })}>
+            <span className="bv-meta" title={t("msgFrameAt", { t: isClockTime(f.t) ? momentText(f.t, lang) : f.t.toFixed(4) })}>
               <b>{f.message || (f.id !== undefined && typeof f.id === "number" ? "0x" + hex2(f.id) : String(f.id ?? "?"))}</b>
               {f.status !== "ok" && <span className="bv-bad">{t(f.status === "bad" ? "msgFrameBad" : "msgFrameUnknown")}</span>}
             </span>

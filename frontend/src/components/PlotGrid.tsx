@@ -1,8 +1,9 @@
 /* The plot grid of the active tab (A3: moved out of App.tsx). */
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { useT } from "../i18n";
 import { useSize } from "./chartUtil";
 import { actions, activeTab, gridCells, useApp } from "../store";
+import { foldedTab, isFolded } from "../foldedTab";
 import PlotView from "./PlotView";
 
 /** LK-1: the plots of one row start their curves at the same height. A head is as tall as its chips need (one line
@@ -51,7 +52,11 @@ function useAlignedHeads(ref: RefObject<HTMLDivElement | null>, key: string) {
 
 /** Plot grid; drag the gaps between plots to resize rows and columns (V-02). */
 export default function PlotGrid() {
-  const tab = useApp((s) => activeTab(s.ws));
+  const whole = useApp((s) => activeTab(s.ws));
+  // GEN 8: a step of a run's check opens with the plots that prove its answer; the others are a press away. A plot of theirs
+  // that was gone to (a finding, a key) opens them
+  const folded = isFolded(whole);
+  const tab = useMemo(() => (folded ? foldedTab(whole) : whole), [whole, folded]);
   const ref = useRef<HTMLDivElement>(null);
   const rows = tab.rowSizes && tab.rowSizes.length === tab.rows ? tab.rowSizes : Array(tab.rows).fill(1);
   const cols = tab.colSizes && tab.colSizes.length === tab.cols ? tab.colSizes : Array(tab.cols).fill(1);
@@ -102,7 +107,7 @@ export default function PlotGrid() {
   const along = (arr: number[], [a, b]: [number, number], start: "insetInlineStart" | "top", size: "width" | "height") => ({
     [start]: `calc(8px + ${sum(arr, a)} * (100% - 16px))`, [size]: `calc(${sum(arr, b) - sum(arr, a)} * (100% - 16px))`,
     ...(start === "top" ? { bottom: "auto" } : { insetInlineEnd: "auto" }) });
-  return (
+  const grid = (
     <div className="grid" ref={ref} style={{ gridTemplateRows: frac(rows), gridTemplateColumns: frac(cols) }}
       onMouseDown={(e) => { if (e.target === e.currentTarget && useApp.getState().plotSel.length) useApp.setState({ plotSel: [] }); }}>
       {cells.map(({ i, r, c, rs, cs }) => (
@@ -121,4 +126,6 @@ export default function PlotGrid() {
       )))}
     </div>
   );
+  return folded ? <div className="grid-fold">{grid}
+    <button className="linkbtn fold-more" aria-expanded={false} onClick={() => actions.setFold(whole.id, undefined)}>{t("foldMore", { n: whole.plots.length - whole.fold! })}</button></div> : grid;
 }

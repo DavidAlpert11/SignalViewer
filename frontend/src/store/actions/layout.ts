@@ -546,6 +546,7 @@ export const layoutActions = {
     const dropped = layoutDrops(before, rows, cols);
     st.commit((ws) => {
       const tab = activeTab(ws);
+      delete tab.fold;                                  // a layout that is chosen is of all of them
       const activeId = tab.plots[tab.active]?.id;
       const had = new Set(tab.plots.map((p) => p.id));
       // LY2: by row and column (remapGrid), not by order
@@ -636,6 +637,14 @@ export const layoutActions = {
       if (t) t.name = name;
       return ws;
     });
+  },
+  /** The line over the tab that says what stands out (RunAnswerBar): taken off or put back here, saved with the tab. */
+  /** Every plot of a folded step (GEN 8) - or its first ones again. */
+  setFold(tabId: string, fold: number | undefined) {
+    useApp.getState().commit((ws) => { const t = ws.tabs.find((x) => x.id === tabId); if (t) { if (fold) { t.fold = fold; t.active = Math.min(t.active, fold - 1); } else delete t.fold; } return ws; });
+  },
+  setRunLine(tabId: string, runLine: "hidden" | "shown") {
+    useApp.getState().commit((ws) => { const t = ws.tabs.find((x) => x.id === tabId); if (t) t.runLine = runLine; return ws; });
   },
   /** The next / previous tab, wrapping around (Ctrl+PageDown / Ctrl+PageUp, F22). */
   cycleTab(dir: 1 | -1) {

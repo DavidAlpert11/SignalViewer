@@ -3,11 +3,11 @@ to set the rest"): the Columns table typed as a spreadsheet - the rows stay wher
 pasted from Excel; the command of Next runs goes in their order; a column with no values says so."""
 import json
 import os
-import re
 
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import plain  # noqa: E402
 from columns_ui import good, limit, optimize, part, row_menu  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _field, _flow, _study, _to_sweeps  # noqa: E402
@@ -220,7 +220,7 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     _nothing(pg)
     _paste(pg, "azimuth\t20:20:140\tparameter\nwind\t\tscenario\ngain\t0.6, 1, 1.4\tparameter\t../model/config.xml\npayload\t80, 100, 120\tassumption\nmiss\t\toutput\ntime\t\toutput")
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '63'")
-    assert pg.locator(".pl-file[data-source=gain]").inner_text().replace("\u2066", "").replace("\u2069", "") == "in config.xml"
+    assert plain(pg.locator(".pl-file[data-source=gain]").inner_text()) == "in config.xml"
     assert pg.locator(".sw-plan aside").count() == 0 and pg.locator(".sw-plan .btn.primary").count() == 1
     # while it is typed: what was understood, not that there is nothing
     pg.locator(".pl-cols tr[data-col=wind] .pl-no-values").wait_for()
@@ -250,7 +250,7 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     optimize(pg, "miss", "min")
     pg.locator(".ec-answer").click()
     _is(pg, "document.querySelector('.pl-cols tr[data-col=miss] .gw-open').innerText", "at most 30, as small as possible")
-    assert "miss at most 30, as small as possible." in re.sub("[\u2066-\u2069]", "", pg.locator(".pg-now").inner_text())
+    assert "miss at most 30, as small as possible." in plain(pg.locator(".pg-now").inner_text())
     # a part, two presses away; in use: one line
     part(pg, "conditions").locator(".pl-cond-text").fill("azimuth * gain < 100")
     pg.locator(".ec-part-close").click()

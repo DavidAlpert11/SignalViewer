@@ -52,23 +52,26 @@ def test_a1_a_gps_in_each_of_two_files_is_no_navigation_section(tmp_path):
 
 # A2 -------------------------------------------------------------------------------------------------------------------
 
-def test_a2_the_first_page_says_what_the_chain_found(tmp_path):
-    """An attitude 12 deg off the truth, a waypoint missed by 150 m and a position jump were in the chain's table, 200
-    lines down; the first page listed two NaN findings."""
-    md = _auto(tmp_path, [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")])
+def test_a2_the_first_page_says_what_went_wrong_most(tmp_path):
+    """A waypoint missed by 150 m was the fourth warning, under two about samples that are not numbers. REP (2026-12-25): at
+    most three sentences in tiers - what the run was sent to do, the navigation, the control, then limits and sensors - each linked to its own row, how near the target it came, and what was not checked."""
+    plain = lambda t: t.replace("\u2068", "").replace("\u2066", "").replace("\u2069", "")                    # noqa: E731
+    md = plain(_auto(tmp_path, [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")]))
     top = md.split("\n## ")[0]
-    chain = top.split("**In the chain**")[1].split("\n\n")[1].splitlines()
-    assert len(chain) == 4 and all(ln.startswith("- ⚠ ") and "(#which-part-is-off" in ln for ln in chain)
-    said = "\n".join(chain)
-    assert "Navigation · ins: off the truth by more than 10.0 m" in said and "Navigation · ekf: its attitude is off the truth's by 12.3° RMS in roll" in said
-    assert "waypoint 3 passed 150 m away" in said
-    assert "more off or limited - [the chain's table](#which-part-is-off" in top
-    # what flew before what describes the model: navigation and guidance lead, the model's data is in the table
-    assert "Model data" not in said and "| Model data | aero.Cnb | ⚠ off |" in md
-    he = _doc(tmp_path, "# T\n\n[[bottomline]]\n\n## שרשרת\n\n[[chain table | recorded]]\n", [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")], "he.md", "he")
-    assert "**בשרשרת** (הרכיבים שמחוץ לגבולות שלהם - תצפיות):" in he.split("\n## ")[0]
-    # a recording whose chain is sound says nothing of it on page 1
-    assert "**In the chain**" not in _auto(tmp_path, UAV[:1], "u.md")
+    said = [ln for ln in top.splitlines() if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
+    assert len(said) == 3
+    assert said[0].startswith("1. **Waypoint 3 was passed 150 m away**, at 139.9 s, in ATT_HOLD; the others within 1 m; guidance itself recorded 2.5 m to it")
+    assert "At the same time: act.aileron_l_cmd · act.aileron_r_cmd at their largest recorded values for 60 s" in said[1] and "end of" not in top    # no range was declared
+    assert "**ins was off by up to 25.8 m**, at 199.9 s, over 4.08 m for 13 s (186.7 – 200.0 s), in TURN; gps itself is usually off by 1.44 m" in said[1]
+    assert said[2].startswith("3. **ekf: ")          # the navigation before the control
+    assert top.index("ctrl.q away from its command") > top.index(said[2])
+    assert "**The recording ends 12 m from the target**, still closing." in top and "**Not checked:**" in top
+    for gone in ("not numbers", "NaN", "of flight", "gdn.acc_y"):                        # guidance is off in MANUAL: how it works, no finding
+        assert gone not in top, gone
+    ref = md.split("## Reference")[1]
+    assert "| Model data | aero.Cnb | ⚠ off |" in ref and "No command in MANUAL, ATT_HOLD: gdn.acc_y_cmd, gdn.acc_y" in ref
+    he = plain(_doc(tmp_path, "# T\n\n[[bottomline]]\n\n## שרשרת\n\n[[gaps]]\n", [os.path.join(EX, "gnc_end_to_end", "mission_run.csv")], "he.md", "he"))
+    assert "1. **נקודת ציון 3 נחלפה במרחק 150 מ׳**" in he.split("\n## ")[0]
 
 
 # A3 -------------------------------------------------------------------------------------------------------------------
@@ -123,18 +126,15 @@ def test_several_runs_observations_are_one_table(tmp_path):
 
 # the whole reports ------------------------------------------------------------------------------------------------------
 
-def test_a_flight_report_is_findings_first_and_its_appendix_is_under_half(tmp_path):
+def test_a_flight_report_is_the_answer_first_and_what_is_looked_up_behind(tmp_path):
     md = _auto(tmp_path, [COPTER])
-    order = ["**What stands out:**", "**In the chain**", "**At a glance:**", "## Observations", "## Which part is off",
-             "## Commanded vs actual", "## The scenario", "**MODE.Mode** - 6 stretches", "## Special moments", "## Appendix",
-             "## How it was checked", "**Profile (suggested): Multirotor drone**", "**Checked against:**", "**Configuration**", "**Report** `TR-",
+    order = ["*Automatic - not reviewed*", "**No limit was given**", "1. **", "**Not checked:**", "**At a glance:**", "## Departures and what came with them", "## What happened, in time order",
+             "## Commanded vs actual", "## Reference", "### Which part is off", "### What the automatic checks found", "### The scenario", "**MODE.Mode** - 6 stretches", "### The recording's statistics",
+             "### How it was checked", "**Profile (suggested): Multirotor drone**", "**Checked against:**", "**Configuration**", "**Report** `TR-",
              "**Reproduce:**", "**Reviewed by:**"]
     assert [md.index(x) for x in order] == sorted(md.index(x) for x in order)
     for gone in ("## Results", "## Coverage", "## Data quality", "Profile: none"):
         assert gone not in md, gone
-    lines = md.split("\n")
-    a, b = lines.index("## Appendix - the recording's statistics"), lines.index("## How it was checked")
-    assert (b - a) * 2 < len(lines), (b - a, len(lines))
     first = md.split("\n## ")[0]                           # page 1: no hash, no report id, no sign-off line
     assert "`" not in first and "Reviewed by" not in first and "TR-" not in first
 
@@ -144,7 +144,7 @@ def test_a_folder_of_runs_has_nothing_per_file(tmp_path):
     assert md.startswith("# Runs review - 10 runs (")
     heads = [ln[3:] for ln in md.split("\n") if ln.startswith("## ")]
     assert heads == ["Across the runs - pass rate, worst run, intermittent", "The runs side by side", "What sets the different runs apart",
-                     "Observations", "The tracks together", "Differences between the files", "How it was checked"]
+                     "What the automatic checks found", "The tracks together", "Differences between the files", "How it was checked"]
     assert len(md.split("\n")) < 400 and "needs at least 30 runs" not in md and "## Navigation" not in md
     # the command line's --runs is the same report
     same = _auto(tmp_path, [os.path.join(EX, "folder_of_flights")], "runs.md", "--runs")
@@ -157,7 +157,7 @@ def test_a_folder_of_runs_has_nothing_per_file(tmp_path):
 OLD = ["[[toc]]", "[[requirements]]", "[[requirements | table]]", "[[requirements | failures, plots]]", "[[overview]]", "[[overview | table]]",
        "[[health]]", "[[health | quiet]]", "[[tracking]]", "[[tracking | table]]", "[[tracking | tol 2, outside 1%]]", "[[navigation]]",
        "[[navigation | position]]", "[[navigation | table]]", "[[states]]", "[[stretches {GPS.Alt} > 100; GroundSpeed]]", "[[trajectory]]",
-       "[[trajectory | 3d]]", "[[trajectory | map]]", "[[moments]]", "[[moments | quiet]]", "[[differences]]", "[[differences | table]]",
+       "[[trajectory | 3d]]", "[[trajectory | map]]", "[[gaps]]", "[[gaps | table]]", "[[moments]]", "[[moments | quiet]]", "[[differences]]", "[[differences | table]]",
        "[[runs]]", "[[runs why]]", "[[runs max GroundSpeed]]", "[[parted]]", "[[parted | table]]", "[[comparison]]", "[[fidelity]]", "[[campaign]]",
        "[[campaign cpk]]", "[[messages]]", "[[chain]]", "[[chain table]]", "[[chain table | recorded]]", "[[chain strip]]", "[[chain method]]",
        "[[summary]]", "[[answer]]", "[[bottomline]]", "[[verdicts]]", "[[verdicts | all]]", "[[coverage]]", "[[quality]]", "[[method]]",
@@ -210,3 +210,46 @@ def test_the_report_screen_saves_markdown(tmp_path):
         assert r.status_code == 400
     finally:
         store.remove(rid)
+
+
+# one rule for one run, two and many ---------------------------------------------------------------------------------
+
+def _top(md):
+    top = md.replace("\u2068", "").replace("\u2066", "").replace("\u2069", "").split("\n## ")[0]
+    return top, [ln for ln in top.split("\n") if ln.strip()][1:]
+
+
+def test_many_runs_open_with_what_they_are_the_verdict_and_which_failed_in_how_many(tmp_path):
+    """2026-12-25: a report of three runs or more opened with a question, and listed one criterion three times, a run each."""
+    top, lines = _top(_auto(tmp_path, [os.path.join(EX, "simulation", "montecarlo")]))
+    assert lines[0].startswith("*Automatic - not reviewed* · **Files:** 24 runs")
+    assert lines[1] == "✖ **FAIL** - 2 of 2 declared criteria failed in at least one run (12 of 24 runs)."
+    failed = [ln for ln in lines if ln.startswith("- ✖")]
+    assert len(failed) == 2                                                      # one line a criterion, the one that failed in most runs first
+    assert failed[0] == "- ✖ **Overshoot at most 20 %** failed in 8 of 24 runs; the worst mc_m1.3_f0.6_s3.csv: 26.12 %, at 1.57 s"      # farthest past its limit
+    assert failed[1].startswith("- ✖ **Settles within 2 % in 1.5 s** failed in 8 of 24 runs; the worst mc_m1.3_f0.6_s1.csv: 1.776 s")
+    assert lines.index(failed[1]) < next(i for i, ln in enumerate(lines) if ln.startswith("*Did every run meet the same criteria"))
+    assert "No limit was given" not in top and "not reviewed" not in top.replace(lines[0], "")
+
+
+def test_many_runs_with_no_criteria_say_the_heaviest_across_them(tmp_path):
+    md = _auto(tmp_path, [os.path.join(EX, "folder_of_flights")])
+    top, lines = _top(md)
+    assert lines[0].startswith("*Automatic - not reviewed* · **Files:** 10 runs") and lines[1].startswith("**No limit was given** - ")
+    said = [ln for ln in lines if ln[:3] in ("1. ", "2. ", "3. ", "4. ")]
+    assert len(said) == 3 and len({ln.split("**")[1] for ln in said}) == 3        # one list over the runs, no departure twice
+    assert said[0].startswith("1. **RATE.P was up to 52.5 deg/s away from its command**, in 1 of 10 runs: X8-A_2026-10-07.bin")      # (judged while they flew: how the other nine answer a step is none)
+    assert next(i for i, ln in enumerate(lines) if "Did every run meet" in ln) > lines.index(said[2])
+    assert "![" in top                                                           # and the picture of the first
+
+
+def test_two_runs_say_a_departure_of_both_once(tmp_path):
+    d = os.path.join(EX, "report_demo")
+    top, lines = _top(_auto(tmp_path, [os.path.join(d, "mission_ref.csv"), os.path.join(d, "mission_gust.csv")]))
+    assert lines[0].startswith("*Automatic - not reviewed* · mission_ref.csv, mission_gust.csv")
+    assert [ln for ln in lines if ln.startswith("- ✖")] == [
+        "- ✖ **Bank angle at most 25 deg** failed in 2 of 2 runs; the worst mission_gust.csv: 34.22 deg, at 148.8 s, outside 120.8 – 150.1 s"]
+    said = [ln for ln in lines if ln[:3] in ("1. ", "2. ", "3. ")]
+    assert not any("nav was off" in ln for ln in lines)       # the GNSS was lost: a fact beside it, no departure of the navigation
+    assert not any("ctrl.alt was up to" in ln for ln in lines)      # its climbs lag as they always do: no departure
+    assert sum("never settle after a mode change" in ln for ln in lines) == 1 and "in 2 of 2 runs" in next(ln for ln in said if "never settle" in ln)

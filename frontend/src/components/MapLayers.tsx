@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useApp } from "../store";
 import { useT, type TKey } from "../i18n";
-import { effectiveBase, isOnlineBase, isPhotoBase, type GeoBase } from "../mapBase";
+import { effectiveBase, isOnlineBase, isPhotoBase, type GeoBase, isOwnBase, tileSrc } from "../mapBase";
 import { removeMyMap, tileAt, useLayerDown, useMyMaps } from "../mapLayers";
+import { softwareWebGL } from "./globe3dParts";
 import KeepAreaDialog, { type AreaOf } from "./KeepAreaDialog";
 import MyMapDialog from "./MyMapDialog";
 
@@ -13,7 +14,8 @@ import MyMapDialog from "./MyMapDialog";
    the network" is on, the Borders switch, My maps (M4) and Keep this area offline… (M3). The choice is the app's
    (remembered, and kept with a session, as before). */
 
-const BUILT_IN: GeoBase[] = ["auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
+/** One choice first - Realistic (a photo this computer has, else the landscape) or Map (the drawing) - then every other background. */
+const KINDS: GeoBase[] = ["land", "auto"], MORE: GeoBase[] = ["osm", "esri", "light", "dark", "satellite", "satroads", "topo"];
 
 export default function MapLayers({ where, areaOf }: {
   /** the place on screen and its zoom (for the thumbnails); null when unknown */
@@ -25,7 +27,7 @@ export default function MapLayers({ where, areaOf }: {
   const netOff = useApp((s) => s.offlineOnly || s.offlineForced);
   const forced = useApp((s) => s.offlineForced);
   const dark = useApp((s) => s.theme) === "dark";
-  const borders = useApp((s) => s.geoBorders);
+  const borders = useApp((s) => s.geoBorders), photoOn = useApp((s) => s.geoPhoto), landLines = useApp((s) => s.geoLandLines);
   const mine = useMyMaps();
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<"keep" | "add" | null>(null);
@@ -34,7 +36,7 @@ export default function MapLayers({ where, areaOf }: {
   const [at, setAt] = useState<React.CSSProperties>({});
   const shown = effectiveBase(chosen, netOff);
   const sel = chosen === "offline" ? "auto" : chosen;
-  const noLink = useLayerDown(shown, shown !== "offline");      // the offline map stands in for an unreachable layer
+  const noLink = useLayerDown(shown, !isOwnBase(shown));      // the offline map stands in for an unreachable layer
 
   useEffect(() => {
     if (!open) return;
@@ -64,7 +66,7 @@ export default function MapLayers({ where, areaOf }: {
   const here = open ? where() : null;
   const [z, x, y] = here ? tileAt(here.lat, here.lon, Math.max(2, Math.min(13, Math.round(here.z) - 1))) : [2, 2, 1];
   const thumb = (b: string) => b === "auto" ? `/api/tiles/${dark ? "offline_topo_dark" : "offline_topo"}/${z}/${x}/${y}`
-    : `/api/tiles/${encodeURIComponent(b)}/${z}/${x}/${y}?cached=1`;
+    : b === "land" ? `/api/tiles/${tileSrc(b, dark)}/${z}/${x}/${y}` : `/api/tiles/${encodeURIComponent(b)}/${z}/${x}/${y}?cached=1`;
   // (the store's own type of geoBase is narrower until L3 widens it to GeoBase - TASKS.md, a request from L4)
   type StoreBase = ReturnType<typeof useApp.getState>["geoBase"];
   const choose = (b: GeoBase) => { useApp.setState({ geoBase: b as StoreBase }); };
@@ -75,7 +77,7 @@ export default function MapLayers({ where, areaOf }: {
     return (
       <div key={b} className={`ml-card${sel === b ? " on" : ""}${off ? " off" : ""}`} data-base={b}>
         <button className="ml-pick" role="radio" aria-checked={sel === b} disabled={off}
-          title={extra?.problem || (online && netOff ? t("geoLayerHintOff") : extra?.title ?? label)} onClick={() => choose(b)}>
+          title={extra?.problem || (online && netOff ? t("geoLayerHintOff") : extra?.title ?? label)} onClick={() => choose(b === "auto" ? "offline" : b)}>
           <span className="ml-thumb"><img src={thumb(b)} alt="" loading="lazy" onError={(e) => { (e.target as HTMLImageElement).style.visibility = "hidden"; }} /></span>
           <span className="ml-name">{online && <span className="ml-cloud" aria-label={t("mlOnline")}>☁ </span>}{label}</span>
         </button>
@@ -101,17 +103,26 @@ export default function MapLayers({ where, areaOf }: {
             <span className={`ml-net ${netOff ? "warn" : "ok"}`}>{t(netOff ? (forced ? "mlNetForced" : "mlNetOff") : "mlNetOk")}</span>
           </div>
           {noLink && <p className="ml-note ml-down" role="status">{t("netOnlineDown")}. {t("netOnlineDownHint")}</p>}
-          <div className="ml-grid" role="radiogroup" aria-label={t("mlTitle")}>
-            {BUILT_IN.map((b) => card(b, t(`ml_${b}` as TKey)))}
+          <div className="ml-grid ml-kinds" role="radiogroup" aria-label={t("mlTitle")}>
+            {KINDS.map((b) => card(b, t(`ml_${b}` as TKey), { title: t(b === "land" ? "mlLandCredit" : "mlDrawingHint") }))}
+          </div>
+          <span className="ml-more">{t("mlMore")}</span>
+          <div className="ml-grid" role="radiogroup" aria-label={t("mlMore")}>
+            {MORE.map((b) => card(b, t(`ml_${b}` as TKey)))}
             {mine.map((m) => card(m.src as GeoBase, m.name, {
               title: m.kind === "mbtiles" ? m.path : m.url, problem: m.ok ? "" : m.problem,
               remove: () => { if (sel === m.src) choose("auto"); void removeMyMap(m.src); } }))}
           </div>
-          {(shown === "offline" || isPhotoBase(shown)) && (
+          {(isOwnBase(shown) || isPhotoBase(shown)) && (
             <label className="acheck ml-borders" title={t("geoBordersHint")}>
-              <input type="checkbox" checked={borders} onChange={(e) => useApp.setState({ geoBorders: e.target.checked })} />{t("geoBorders")}</label>
+              <input type="checkbox" checked={borders} onChange={(e) => useApp.setState({ geoBorders: e.target.checked })} />{t(shown === "land" ? "geoNames" : "geoBorders")}</label>
           )}
+          {shown === "land" && <label className="acheck ml-lines">
+            <input type="checkbox" checked={landLines} disabled={!borders} onChange={(e) => useApp.setState({ geoLandLines: e.target.checked })} />{t("geoBorders")}</label>}
+          {shown === "land" && <label className="acheck ml-photo" title={t("mlPhotoHint")}>
+            <input type="checkbox" checked={photoOn} onChange={(e) => useApp.setState({ geoPhoto: e.target.checked })} />{t("mlPhoto")}</label>}
           <p className="ml-note">{t(netOff ? "mlOffNote" : "mlOnlineNote")}</p>
+          {softwareWebGL() && <p className="ml-note ml-light">{t("globeLightHint")}</p>}
           <div className="ml-actions">
             <button className="btn sm" onClick={() => { setOpen(false); setDialog("keep"); }}>{t("mlKeep")}</button>
             <button className="btn sm ghost" onClick={() => { setOpen(false); setDialog("add"); }}>{t("mlAdd")}</button>

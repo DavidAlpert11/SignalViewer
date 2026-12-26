@@ -13,7 +13,7 @@ import struct
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import flat_maps, env, open_files, pg, S  # noqa: E402,F401
+from test_features import env, open_files, pg, S  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -117,9 +117,8 @@ def test_compare_objects_dialog_on_ekf_lanes(pg):
     with its reason (POS has none); the same choice made again reuses the signals; Velocity from lane 0."""
     _copy(pg, "ardupilot_lanes.csv")
     open_files(pg, "ardupilot_lanes.csv")
-    flat_maps(pg)                    # P4: the light drawing - the software-rendered 3D view slowed the job past the waits here
     pg.locator(".obj-suggest-add").click()
-    pg.wait_for_selector(".rel-panel")
+    pg.wait_for_selector(".rel-panel", timeout=90000)
     pg.locator(".rel-panel .rel-compare-open").click()
     dlg = pg.locator(".cmpobj")
     dlg.wait_for()

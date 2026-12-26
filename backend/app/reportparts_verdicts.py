@@ -13,6 +13,7 @@ the one verdict model (svcore/verdicts.py) so the opening, the tables and result
 from __future__ import annotations
 
 import os
+import re
 from typing import Any, Dict, List, Optional, Sequence
 
 
@@ -22,8 +23,8 @@ from svcore import verdicts as vd
 W: Dict[str, Dict[str, Any]] = {
     "en": {
         "state": {"fail": "✖ **FAIL**", "inconclusive": "? **INCONCLUSIVE**", "not_evaluated": "– **NOT EVALUATED**",
-                  "pass": "✔ **PASS**", "findings_only": "**No declared criteria - observations only**"},
-        "state_fail": "{n} of {of} declared criteria failed.",
+                  "pass": "✔ **PASS**", "findings_only": "**No limit was given**"},
+        "state_fail": "{n} of {of} declared criteria failed.", "state_fail_left": "{n} of {of} declared criteria failed, {k} could not be judged.",
         "state_inc": "No criterion failed, but {n} of {of} could not be decided.",
         "state_ne": "No criterion could be evaluated on this recording ({of} declared).",
         "state_pass": "Every declared criterion passed ({of}).",
@@ -32,8 +33,10 @@ W: Dict[str, Dict[str, Any]] = {
         "cells": " - counted per criterion × run",
         "state_pass_doubt": "Every declared criterion passed ({of}), but the data quality is in doubt - see Data quality.",
         # no criteria declared: ONE line says what was and was not checked (the tables of verdicts that do not exist are left out)
-        "state_obs": "nothing can pass or fail here (no checks file, no chosen profile); the report lists observations only: {k} outside of {n} looked at{src}.",
-        "state_obs0": "nothing can pass or fail here (no checks file, no chosen profile), and the app's automatic check found nothing to judge in these signals.",
+        "state_obs": "what stands out:",
+        "state_obs_many": "no checks file and no profile: {k} observations outside of {n} looked at{src}.",
+        "state_obs_none": "nothing stands out in this recording.",
+        "state_obs0": "nothing here can pass or fail.",
         "win_of": "{run}: {win}",
         "counts": "✔ {pass} passed · ✖ {fail} failed · ? {inconclusive} inconclusive · – {not_evaluated} not evaluated",
         "partial": " ({n} only partly checkable)", "waived": " · {n} waived",
@@ -44,11 +47,17 @@ W: Dict[str, Dict[str, Any]] = {
         "id_phase": "{how} {t0} – {t1} s", "id_profile": "**profile** {id} v{v}, {how}", "id_chosen": "chosen",
         "id_suggested": "suggested (observations)", "id_report": "**report** `{id}` rev {rev}, made {at}",
         "id_config": "**configuration** `{hash}`", "id_stamp": "*Automatic - not reviewed*",
+        "nav_ok": "Navigation: {o} stayed within {d} m of {ref}, {what}; the farthest at {t} s.",
+        "nav_ref": {"truth": "the true path in the recording", "gnss": "the recording's own GNSS receiver, which has an error of its own", "precise": "the more precise receiver", "chosen": "as chosen"},
+        "each_files": "{n} recordings", "each_head": "**{n} recordings that hold different things** - each is reported by itself, and nothing is compared between them.",
+        "each_groups": "**{n} recordings of {k} different kinds** - each is reported by itself, and only recordings of one kind are compared with each other.",
+        "each_fail": "{k} of {n} declared criteria failed.", "each_pass": "{n} of {of} declared criteria passed.", "each_dep": "{n} departures, the first of them:", "each_dep1": "One departure:",
+        "each_none": "Nothing stands out.", "each_more": "{n} more recordings - each has its section below.",
         "how_time": "time base: the recording's own clock, s (a step's metrics from its step)",
         "how_rate": "sampled at {r} Hz (a time is good to ±{dt} s)",
         "how_gate_ok": "data quality: usable", "how_gate_hit": "data quality: {n} passes made inconclusive (Data quality)", "q_hit": "◐ {n} verdicts affected", "how_gate_doubt": "data quality: in doubt - see Data quality",
         "how_ne": "not evaluated: {n} (see Coverage)", "how_ne_none": "not evaluated: none",
-        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin",
+        "ev_many": "{first} and {n} more criteria", "ev_one": "{first} and 1 more criterion", "ev_merged": " · {n} findings merged", "margin_w": "margin", "ev_was": "it was {m}", "ev_out": "outside {a} s", "ch_failed": "failed in {k} of {n} runs", "ch_worst": "the worst {run}", "ch_more": "{n} more criteria failed - see Results.", "ev_beside": "; with it: {list}",
         "gate_gap": "{s} has a gap of {g} s at {t} s - more than the 1 s tolerated: the pass cannot be relied on",
         "gate_missing": "{s} misses {p} % of its values - more than the 1 % tolerated: the pass cannot be relied on",
         "q_affected": "Verdicts the data quality made inconclusive:", "q_none_affected": "No verdict was affected by the data quality (a gap up to 1 s and up to 1 % of a signal's values missing are tolerated).",
@@ -57,11 +66,13 @@ W: Dict[str, Dict[str, Any]] = {
         "ev_more": "{n} more failed events - see Results.", "at_t": "at {t} s", "out_span": "{at} (outside the limit {d} s in all, within {a} – {b})", "out_span0": "{at} (outside the limit within {a} – {b})",
         "how": "**Checked against:** {list}.",
         "how_req": "{f} ({n} criteria)", "how_auto": "the app's own checks (observations)",
-        "how_win": "judged while {how} {t0} – {t1} s", "how_wins": "judged while {how} - each of {n} runs its own window, within {t0} – {t1} s (Coverage)", "airborne": "airborne", "armed": "armed",
-        "top": "**What stands out:**", "top_failed": "**Failed:**",
+        "how_win": "judged while {how} {t0} – {t1} s", "how_wins": "judged while {how} - each of {n} runs its own window, within {t0} – {t1} s (Coverage)", "airborne": "airborne", "armed": "armed", "working": "working",
+        "top": "**What stands out:**", "top_also": "**What else stands out:**", "top_more": "{n} more: {list}. [All of them](#{at}).", "top_more1": "One more: {list}. [Both](#{at}).", 
+        "not_checked": "**Not checked:** {list}.", "nc_limit": "acceptable or not (no limit was given)", "top_failed": "**Failed:**",
         # RP-1: what the parts below found that is not a row of the verdict model - the chain's elements off their bounds,
         # what changed between two files - said on page 1 too (each line links to its section)
         "top_chain": "**In the chain** (the elements off their bounds - observations):", "top_chain_more": "{n} more off or limited - [the chain's table](#{at}).",
+        "top_diff_noise": "**Between the files:** {large} of {n} signals differ beyond their own noise. {text}.",
         "top_diff": "**Between the files:** {large} of {n} signals differ a lot{small}. {text}.", "top_diff_small": ", {n} a little",
         "paper": "**Report** `{id}` rev {rev}, made {at}",
         "glance": "**At a glance:**",
@@ -125,8 +136,8 @@ W: Dict[str, Dict[str, Any]] = {
     },
     "he": {
         "state": {"fail": "✖ **נכשל**", "inconclusive": "? **לא חד-משמעי**", "not_evaluated": "– **לא הוערך**",
-                  "pass": "✔ **עבר**", "findings_only": "**אין קריטריונים מוצהרים - תצפיות בלבד**"},
-        "state_fail": "{n} מתוך {of} הקריטריונים המוצהרים נכשלו.",
+                  "pass": "✔ **עבר**", "findings_only": "**לא הוגדר גבול**"},
+        "state_fail": "{n} מתוך {of} הקריטריונים המוצהרים נכשלו.", "state_fail_left": "{n} מתוך {of} הקריטריונים המוצהרים נכשלו, {k} לא ניתנו לשיפוט.",
         "state_inc": "אף קריטריון לא נכשל, אך {n} מתוך {of} לא הוכרעו.",
         "state_ne": "אף קריטריון לא ניתן להערכה בהקלטה הזו ({of} מוצהרים).",
         "state_pass": "כל הקריטריונים המוצהרים עברו ({of}).",
@@ -134,8 +145,10 @@ W: Dict[str, Dict[str, Any]] = {
         "state_runs_pass": "כל קריטריון מוצהר עבר בכל ריצה ({m} קריטריונים, {R} ריצות).",
         "cells": " - נספר לפי קריטריון × ריצה",
         "state_pass_doubt": "כל הקריטריונים המוצהרים עברו ({of}), אך איכות הנתונים מוטלת בספק - ראו איכות הנתונים.",
-        "state_obs": "שום דבר כאן לא יכול לעבור או להיכשל (אין קובץ בדיקות ואין פרופיל שנבחר); הדוח מציג תצפיות בלבד: {k} מחוץ לגבול מתוך {n} שנבדקו{src}.",
-        "state_obs0": "שום דבר כאן לא יכול לעבור או להיכשל (אין קובץ בדיקות ואין פרופיל שנבחר), והבדיקה האוטומטית של האפליקציה לא מצאה מה לשפוט בסיגנלים האלה.",
+        "state_obs": "מה בולט:",
+        "state_obs_many": "אין קובץ בדיקות ואין פרופיל: {k} תצפיות מחוץ לגבול מתוך {n} שנבדקו{src}.",
+        "state_obs_none": "שום דבר לא בולט בהקלטה הזאת.",
+        "state_obs0": "אין כאן מה שיכול לעבור או להיכשל.",
         "win_of": "{run}: {win}",
         "counts": "✔ {pass} עברו · ✖ {fail} נכשלו · ? {inconclusive} לא חד-משמעיים · – {not_evaluated} לא הוערכו",
         "partial": " ({n} ניתנים לבדיקה רק בחלקם)", "waived": " · {n} בפטור",
@@ -146,11 +159,17 @@ W: Dict[str, Dict[str, Any]] = {
         "id_phase": "{how} {t0} – {t1} ש'", "id_profile": "**פרופיל** {id} v{v}, {how}", "id_chosen": "נבחר",
         "id_suggested": "מוצע (תצפיות)", "id_report": "**דוח** `{id}` גרסה {rev}, הופק {at}",
         "id_config": "**תצורה** `{hash}`", "id_stamp": "*אוטומטי - לא נסקר*",
+        "nav_ok": "ניווט: {o} נשאר במרחק של עד {d} מ׳ מ־{ref}, {what}; הכי רחוק בשנייה {t}.",
+        "nav_ref": {"truth": "המסלול האמיתי שבהקלטה", "gnss": "מקלט ה־GNSS של ההקלטה, שיש לו שגיאה משלו", "precise": "המקלט המדויק יותר", "chosen": "לפי הבחירה"},
+        "each_files": "{n} הקלטות", "each_head": "**{n} הקלטות של דברים שונים** - לכל אחת דיווח משלה, ושום דבר לא מושווה ביניהן.",
+        "each_groups": "**{n} הקלטות מ־{k} סוגים שונים** - לכל אחת דיווח משלה, ורק הקלטות מאותו סוג מושוות זו לזו.",
+        "each_fail": "{k} מתוך {n} הקריטריונים שהוצהרו נכשלו.", "each_pass": "{n} מתוך {of} הקריטריונים שהוצהרו עברו.", "each_dep": "{n} חריגות, הראשונה:", "each_dep1": "חריגה אחת:",
+        "each_none": "שום דבר לא בולט.", "each_more": "ועוד {n} הקלטות - לכל אחת פרק משלה בהמשך.",
         "how_time": "בסיס הזמן: השעון של ההקלטה עצמה, בשניות (מדדי מדרגה - מהמדרגה)",
         "how_rate": "דגימה ב-{r} Hz (זמן מדויק עד ±{dt} ש')",
         "how_gate_ok": "איכות הנתונים: שמיש", "how_gate_hit": "איכות הנתונים: {n} מעברים הפכו ללא חד-משמעיים (איכות הנתונים)", "q_hit": "◐ {n} הכרעות הושפעו", "how_gate_doubt": "איכות הנתונים: בספק - ראו איכות הנתונים",
         "how_ne": "לא הוערכו: {n} (ראו כיסוי)", "how_ne_none": "לא הוערכו: אין",
-        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח",
+        "ev_many": "{first} ועוד {n} קריטריונים", "ev_one": "{first} ועוד קריטריון אחד", "ev_merged": " · {n} ממצאים אוחדו", "margin_w": "מרווח", "ev_was": "נמדד {m}", "ev_out": "מחוץ לגבול {a} ש'", "ch_failed": "נכשל ב־{k} מתוך {n} ריצות", "ch_worst": "הגרועה {run}", "ch_more": "עוד {n} קריטריונים נכשלו - ראו תוצאות.", "ev_beside": "; איתו: {list}",
         "gate_gap": "ב-{s} יש פער של {g} ש' ב-{t} ש' - יותר מ-1 ש' שמותר: אי אפשר לסמוך על המעבר",
         "gate_missing": "ל-{s} חסרים {p} % מהערכים - יותר מ-1 % שמותר: אי אפשר לסמוך על המעבר",
         "q_affected": "הכרעות שאיכות הנתונים הפכה ללא חד-משמעיות:", "q_none_affected": "איכות הנתונים לא השפיעה על אף הכרעה (פער עד 1 ש' ועד 1 % ערכים חסרים בסיגנל מותרים).",
@@ -159,9 +178,11 @@ W: Dict[str, Dict[str, Any]] = {
         "ev_more": "עוד {n} אירועים שנכשלו - ראו תוצאות.", "at_t": "ב-⁨{t}⁩ ש'", "out_span": "{at} (מחוץ לגבול ⁨{d}⁩ ש' בסך הכול, בתוך ⁨{a} – {b}⁩)", "out_span0": "{at} (מחוץ לגבול בתוך ⁨{a} – {b}⁩)",
         "how": "**נבדק מול:** {list}.",
         "how_req": "{f} ({n} קריטריונים)", "how_auto": "הבדיקות של האפליקציה עצמה (תצפיות)",
-        "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "how_wins": "נשפט בזמן {how} - לכל אחת מ-{n} הריצות חלון משלה, בתוך {t0} – {t1} ש' (כיסוי)", "airborne": "באוויר", "armed": "חמוש",
-        "top": "**מה בולט:**", "top_failed": "**נכשלו:**",
+        "how_win": "נשפט בזמן {how} {t0} – {t1} ש'", "how_wins": "נשפט בזמן {how} - לכל אחת מ-{n} הריצות חלון משלה, בתוך {t0} – {t1} ש' (כיסוי)", "airborne": "באוויר", "armed": "חמוש", "working": "עובד",
+        "top": "**מה בולט:**", "top_also": "**מה עוד בולט:**", "top_more": "ועוד {n}: {list}. [כולן](#{at}).", "top_more1": "ועוד אחת: {list}. [שתיהן](#{at}).", 
+        "not_checked": "**לא נבדק:** {list}.", "nc_limit": "האם זה מתקבל על הדעת (לא הוגדר גבול)", "top_failed": "**נכשלו:**",
         "top_chain": "**בשרשרת** (הרכיבים שמחוץ לגבולות שלהם - תצפיות):", "top_chain_more": "עוד {n} חורגים או מוגבלים - [טבלת השרשרת](#{at}).",
+        "top_diff_noise": "**בין הקבצים:** {large} מתוך {n} סיגנלים שונים מעבר לרעש של עצמם. {text}.",
         "top_diff": "**בין הקבצים:** {large} מתוך {n} סיגנלים שונים מאוד{small}. {text}.", "top_diff_small": ", {n} מעט",
         "paper": "**דוח** `{id}` גרסה {rev}, הופק {at}",
         "glance": "**במבט אחד:**",
@@ -294,6 +315,9 @@ def data_quality(store, rid: str) -> Dict[str, Any]:
     length = float(run.end_time - run.start_time) if run.end_time > run.start_time else 0.0
     # a signal written only when it changes (an event or mode channel: a handful of samples) has pauses, not gaps
     lost = max((float(r.get("gapTime") or 0.0) for r in rows if not r.get("event") and int(r.get("n") or 0) >= 20), default=0.0)
+    from svcore.off_state import off_in
+    off = off_in(run)                                    # empty exactly while a mode has no command: not values that are missing
+    rows = [{**r, "missing": 0, "missingPct": 0.0} if r["name"] in off else r for r in rows]
     missing = sum(int(r.get("missing") or 0) for r in rows)
     total = sum(int(r.get("n") or 0) for r in rows if not r.get("event"))
     share = missing / total if total else 0.0
@@ -327,7 +351,8 @@ def gate_rows(rows: List[Dict[str, Any]], quality: Dict[str, Dict[str, Any]], la
 
 def _counts(w: Dict[str, Any], s: Dict[str, Any]) -> str:
     c = s["counts"]
-    out = w["counts"].format(**{k: c[k] for k in ("pass", "fail", "inconclusive", "not_evaluated")})
+    out = " · ".join(x for x, k in zip(w["counts"].split(" · "), ("pass", "fail", "inconclusive", "not_evaluated")) if c[k] or k == "pass").format(
+        **{k: c[k] for k in ("pass", "fail", "inconclusive", "not_evaluated")})      # ("0 passed" is an answer; a kind there is none of is not counted - a ✖ beside a 0 marked a passed report red)
     if s["partial"]:
         out += w["partial"].format(n=s["partial"])
     if c[vd.WAIVED]:
@@ -360,10 +385,11 @@ def _obs_line(w: Dict[str, Any], s: Dict[str, Any], rows: Sequence[Dict[str, Any
 def _state_line(w: Dict[str, Any], s: Dict[str, Any], rows: Sequence[Dict[str, Any]] = ()) -> str:
     st, of = s["state"], s["total"] - s["counts"][vd.WAIVED]
     if st == "findings_only":                            # one line: nothing declared, and what was looked at all the same
-        why = (w["state_obs"].format(n=s["observations"], k=s["observations_outside"], src=_obs_src(w, rows))
+        why = (w["state_obs_many"].format(n=s["observations"], k=s["observations_outside"], src=_obs_src(w, rows))
                if s["observations"] else w["state_obs0"])
     elif st == vd.FAIL:
-        why = w["state_fail"].format(n=s["counts"][vd.FAIL], of=of)
+        left = s["counts"][vd.INCONCLUSIVE] + s["counts"][vd.NOT_EVALUATED]      # a reader takes "2 of 5 failed" for three that passed
+        why = w["state_fail_left" if left else "state_fail"].format(n=s["counts"][vd.FAIL], of=of, k=left)
     elif st == vd.INCONCLUSIVE and s["doubt"] and not s["counts"][vd.INCONCLUSIVE]:
         why = w["state_pass_doubt"].format(of=of)
     elif st == vd.INCONCLUSIVE:
@@ -405,6 +431,16 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         return
     j = judged(p, rids)
     s, rows = j["summary"], j["rows"]
+    if len(rids) > 1:                                    # recordings of different things: a line each, their sections say the rest
+        from app.report_kinds import kinds
+        groups = kinds(p.store, rids)
+        if len(groups) > 1:
+            _each(p, rids, groups, j)
+            return
+        facts = [f for f in facts if f["key"] in SHARED]       # (a length, a distance: one recording's, and nobody said whose)
+    elif p.among:
+        facts = [x for x in facts if x.get("rids") == list(rids)]
+        highlights = [x for x in highlights if set(rids) <= set(x.get("rids") or rids)]
     head = _state_line(w, s, rows)
     per_run = len(rids) > 1 and not any(r["kind"] == "fidelity" for r in rows if r["normative"])   # a pair's check is not per run
     if per_run and s["state"] in (vd.FAIL, vd.PASS):     # A1: several runs - criteria first, the cells labelled
@@ -413,10 +449,14 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
             k = "state_runs_fail" if s["state"] == vd.FAIL else "state_runs_pass"
             head = "%s - %s" % (w["state"][s["state"]], w[k].format(k=sum(1 for ch in c["checks"] if ch["fail"]),
                                                                   m=len(c["checks"]), r=len(c["runs_failed"]), R=len(rids)))
+    out = {r: doc_departures(p, r) for r in rids}
+    if "method" in p.doc_parts:                  # small, over everything: a machine wrote this and nobody read it yet; what it is about
+        p.say((ANSWER if p.foldable else "") + _identity(p, rids, j, "what") if p.among else "%s · %s" % (w["id_stamp"], _identity(p, rids, j, "what")))
+    if s["state"] == "findings_only":
+        head = "%s - %s" % (w["state"]["findings_only"], w["state_obs" if any(d["items"] for d in out.values()) else "state_obs_none"])
     p.say(head)
     if s["state"] != "findings_only":
-        p.say(_counts(w, s) + (w["cells"] if per_run else "") + (" · " + _obs_line(w, s, rows)
-                               if s["observations"] else ""))
+        p.say(_counts(w, s) + (w["cells"] if per_run else ""))
     from app.reportparts import _SHARED
     against = ((_SHARED.get(id(p.extra)) or {}).get("against") or {}).get("file")
     if against:                                          # skeleton B: the change against the baseline, on page 1
@@ -426,16 +466,11 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
                                       counts=_rg_counts(w, g)))
         except Exception:                                # the [[regression]] part says what is wrong with the file
             pass
-    if len(rids) >= 2:                                   # TM7: several runs - the change across them, on page 1
-        from app.reportparts_campaign import opening
-        across = opening(p, list(rids))
-        if across:
-            p.say(across)
     # RP-1 (owner, 2026-12-22: findings first, paperwork last): in a document that has [[method]] the hashes, the report's
     # id, what it was checked against and the sign-off line are said there, at the end; page 1 keeps what the recording is
     paper_later = "method" in p.doc_parts
-    p.say(_identity(p, rids, j, "what" if paper_later else "all"))
     if not paper_later:
+        p.say(_identity(p, rids, j, "all"))
         p.say(_how_line(p, rids, j))
     # A1 / A7 / A11 (engineer, sign-off round 5): page 1's items are the events of the one model (vd.events) - the same
     # ids, spans and merged rows as results.json's `events`; a finding that is not a row (a stage's tracking, a special
@@ -463,27 +498,50 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         d = _dec(r["measured"])
         nums = ""
         if r["measured"] is not None:
-            nums = " - %s" % _fixed(r["measured"], d, u) + (" (%s %s)" % (w["margin_w"], _fixed(r["margin"], d, u)) if r["margin"] is not None else "")
+            nums = " - " + w["ev_was"].format(m=_fixed(r["measured"], d, u))
             if e["t1"] - e["t0"] >= 0.005 and r["at"] is not None:
                 nums += " " + w["at_t"].format(t=vd.fmt(round(r["at"], 2)))
+        # which else failed in the same stretch, by name and size - "and 1 more" sent the reader to look for it
+        beside = [by[i] for i in e["rows"] if by[i]["normative"] and by[i]["id"] != r["id"]]
+        nums2 = w["ev_beside"].format(list=", ".join("%s (%s)" % (q["name"].replace("m/s/s", "m/s²"), _fixed(q["measured"], _dec(q["measured"]), vd.unit(q))) if q["measured"] is not None
+                                                     else q["name"] for q in beside[:3]) + (" …" if len(beside) > 3 else "")) if beside else ""
         more = w["ev_merged"].format(n=e["merged"]) if e["merged"] > max(len(mine), 1) else ""
         _shown({"id": e["id"], "kind": "failed" if e["normative"] else "observation", "t0": round(e["t0"], 3),
                 "t1": round(e["t1"], 3), "merged": e["merged"], "rows": e["rows"]})
-        return "- %s %s · %s%s %s · %s%s%s%s" % (mark, e["id"], ("%s · " % e["run"]) if len(rids) > 1 else "", span, w["sec"],
-                                               what, nums, more, go(e))
-    if evs:             # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
+        return "- %s %s%s%s · %s %s%s%s" % (mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, span, w["sec"], (more if not mine else "") + nums2, go(e)) if e["t1"] - e["t0"] < 0.005 or not mine else "- %s %s%s%s · %s%s" % (
+            mark, ("%s · " % e["run"]) if len(rids) > 1 else "", what, nums, w["ev_out"].format(a=span) + nums2, go(e))
+    n_failed = 0
+    if evs and per_run:                                  # several runs: a line a criterion - in how many, the worst - not a line a run
+        checks = [c for c in vd.campaign(rows, [p.store.get(r).name for r in rids])["checks"] if c["fail"]]
+        # in the most runs first, then by how far the worst is past its limit, in shares of the limit
+        checks.sort(key=lambda c: (-c["fail"], -abs((c["worst"] or {}).get("margin") or 0.0) / (abs(c["limit"] or 0.0) or 1.0), c["name"]))
+        n_failed = len(checks)
+        p.say(w["top_failed"] + "\n\n" + "\n".join(_failed_across(p, c, rows, evs) for c in checks[:TOP_EVENTS]))
+        if n_failed > TOP_EVENTS:
+            p.say("*%s*" % w["ch_more"].format(n=n_failed - TOP_EVENTS))
+    elif evs:           # A3 / A7: the failed criteria as events - one line per moment, its rows merged, the worst numbers
         # (an empty line before the list: the page's Markdown reads a list right under a line as that line's words)
+        n_failed = len(evs)
         p.say(w["top_failed"] + "\n\n" + "\n".join(ev_line(e, "✖") for e in evs[:TOP_EVENTS]))
         if len(evs) > TOP_EVENTS:
             p.say("*%s*" % w["ev_more"].format(n=len(evs) - TOP_EVENTS))
-    # B5 / A2: the observations outside, as events - "outside" (⚠), never ✖; one moment each (a row's repeats over
-    # minutes are in its section), the top 3 with the failed events
-    # (an event spans the time its rows were outside - a whole flight above a limit is one event of that length)
-    obs = [e for e in allev if not e["normative"]][:max(0, TOP_EVENTS - min(len(evs), TOP_EVENTS))]
-    if obs:
-        p.say(w["top"] + "\n\n" + "\n".join(ev_line(e, "⚠") for e in obs))
-    _other_parts(p, rids, highlights)
-    _evidence(p, rids, rows)
+    first = _leading(p, rids, out, max(0, TOP_EVENTS - n_failed), bool(evs), allev, highlights)
+    from app.departures import alike
+    one_kind = alike(p.store, rids)
+    if len(rids) >= 2 and one_kind:                      # TM7: several runs - the change across them, on page 1
+        from app.reportparts_campaign import opening
+        across = opening(p, list(rids))
+        if across:
+            p.say(across)
+    _between(p, rids, highlights)
+    if evs or "trajectory" not in p.doc_parts or len(rids) > 2:      # (one run's scene, or a pair's, is the picture)
+        if evs:
+            _evidence(p, rids, rows)
+        elif first is None:
+            _whole(p, rids)
+        else:
+            from app.reportparts_gaps import draw
+            draw(p, first[0], first[1])
     seen: Dict[str, Dict] = {}
     for f in facts:
         seen.setdefault(f["key"], f)
@@ -491,40 +549,190 @@ def bottomline(p: Part, rids: Sequence[str], highlights: List[Dict], facts: List
         c = s["counts"]
         seen["req"] = {**seen["req"], "value": w["gl_met"].format(p=c[vd.PASS], n=s["total"] - c[vd.WAIVED]) +
                        (w["gl_inc"].format(n=c[vd.INCONCLUSIVE]) if c[vd.INCONCLUSIVE] else "")}
-    if seen:
+    if "dur" in seen and len(rids) == 1:                 # the line over it says how long the recording is
+        del seen["dur"]
+        most = GLANCE - 1
+    else:
+        most = GLANCE
+    if seen and one_kind:                                # (a distance and a duration of files that have nothing in common: whose?)
         iso = (lambda v: v) if p.lang == "en" else (lambda v: "⁨%s⁩" % v)
         p.say("%s %s" % (w["glance"], " · ".join("%s **%s**" % (f["label"], iso(f["value"])) for f in
-                                                  sorted(seen.values(), key=lambda f: f["order"])[:GLANCE])))
+                                                  sorted(seen.values(), key=lambda f: f["order"])[:most])))
     if p.final and not paper_later:
         p.say(w["review"])
 
 
-CHAIN_OFF = 20.0                 # the score app/reportparts_chain.py gives an element that is off (a limitation: 5)
-CHAIN_TOP = 4
-# what the vehicle did (where it was, where it went, how it was held) before what describes the model and its sensors
-CHAIN_FIRST = ("navigation", "guidance", "mission", "control", "actuators", "mixer", "sensors", "sixdof", "model")
+SHARED = ("files", "req", "lag", "runs", "sets", "scen", "best")      # the key numbers that are of all the recordings together
+ANSWER = "\u2064"            # before a recording's own opening in a report of several: seen by nobody, the page opens its section
+EACH = 12
 
 
-def _other_parts(p: Part, rids: Sequence[str], highlights: List[Dict]):
-    """RP-1: page 1 also says what is not a row of the verdict model: the chain's elements that are off (the table of
-    the chain is pages down - an attitude 12 deg off the truth was not on the first page), and for two files what
-    changed between them. Each line is its part's own sentence, whole, linked to its section; never joined to an event."""
+def nav_line(p: Part, d: Dict[str, Any]) -> str:
+    """The navigation's result where nothing of it is a departure - a good answer is an answer: how near it stayed, to what.
+    "" where a departure says it, or there was nothing to compare it with (that is said as not checked)."""
+    from app.departures import iso, num
+    w, nav = _w(p), d.get("nav") or {}
+    n = (nav.get("nav") or [None])[0]
+    if not n or any(x["stage"] == "navigation" for q in d["items"] for x in [q, *q["with"]]) or n.get("max") is None:
+        return ""
+    return w["nav_ok"].format(o=iso(n["name"]), d=num(n["max"]), t=vd.fmt(round(n["t"], 1)), ref=iso(nav["ref"]), what=w["nav_ref"][nav["kind"] if nav["kind"] in w["nav_ref"] else "chosen"])
+
+
+def owned(p: Part, rid: str, d: Dict[str, Any], against: bool = True) -> str:
+    """What else is said of ONE recording: how near its target it came, how it ended, its navigation, what it does not hold."""
+    return " ".join(x for x in (d["end"], d["note"], nav_line(p, d) or (d["against"] if against else ""), d["absent"]) if x)
+
+
+def _each(p: Part, rids: Sequence[str], groups: Sequence[Sequence[str]], j: Dict[str, Any]) -> None:
+    """The opening over recordings of different things: that they are, and each one's own answer in a line - good or bad, against
+    what, where - with its section a press away. Nothing is counted or compared across them."""
+    from app.departures import iso, text_of, unchecked
+    from app.reportparts import heading_id
     w = _w(p)
-    off = [h for h in highlights if h.get("part") == "chain" and h["level"] in ("fail", "warn")]
-    worst = sorted((h for h in off if h["score"] >= CHAIN_OFF),
-                   key=lambda h: CHAIN_FIRST.index(h["stage"]) if h.get("stage") in CHAIN_FIRST else len(CHAIN_FIRST))[:CHAIN_TOP]
-    if worst:
-        def one(h: Dict[str, Any]) -> str:
-            first = h["text"].split("; ")[0]              # an element's first reason (the rest is in its row)
-            return "- ⚠ %s%s" % (first, " · [%s](#%s)" % (p.S["sum_go"], h["at"]) if h.get("at") else "")
-        p.say(w["top_chain"] + "\n\n" + "\n".join(one(h) for h in worst))
-        at = next((h["at"] for h in off if h.get("at")), "")
-        if len(off) > len(worst) and at:
-            p.say("*%s*" % w["top_chain_more"].format(n=len(off) - len(worst), at=at))
+    if "method" in p.doc_parts:
+        p.say("%s · %s" % (w["id_stamp"], w["each_files"].format(n=len(rids))))
+    p.say(w["each_head" if len(groups) == len(rids) else "each_groups"].format(n=len(rids), k=len(groups)))
+    lines = []
+    for r in list(rids)[:EACH]:
+        d, name = doc_departures(p, r), p.store.get(r).name
+        mine = [x for x in j["rows"] if x["run"] == name and x["normative"]]
+        bad = [x for x in mine if x["verdict"] == vd.FAIL]
+        said = []
+        if mine:
+            said.append((w["each_fail"].format(k=len(bad), n=len(mine)) if bad else w["each_pass"].format(n=sum(x["verdict"] == vd.PASS for x in mine), of=len(mine))))
+        n = len(d["items"])
+        if n:
+            q = d["items"][0]
+            said.append((w["each_dep1"] if n == 1 else w["each_dep"].format(n=n)) + " " + text_of({**q, "more": q["more"][:1], "with": []}, p.lang, bold=False))
+        elif not mine:
+            said.append(w["each_none"])
+        nav = nav_line(p, d) or (unchecked("", d["navSaid"], p.lang) + "." if d["navSaid"] and not d["navSaid"]["checked"] else "")
+        mark = "✖" if bad else "⚠" if n else "✔" if not mine or all(x["verdict"] == vd.PASS for x in mine) else "◐"
+        go = " [%s](#%s)" % (p.S["sum_go"], heading_id(name)) if p.foldable else ""
+        lines.append("- %s **%s** - %s" % (mark, iso(name), " ".join(x for x in (*said, nav) if x)) + go)
+    p.say("\n".join(lines))
+    if len(rids) > EACH:
+        p.say(w["each_more"].format(n=len(rids) - EACH))
+
+
+def _failed_across(p: Part, c: Dict[str, Any], rows: List[Dict[str, Any]], evs: List[Dict[str, Any]]) -> str:
+    """A failed criterion over several runs: in how many of those it was judged in, and the worst - its size, when, from when to when."""
+    from app.departures import iso
+    w = _w(p)
+    out = "- ✖ **%s** %s" % (c["name"].replace("m/s/s", "m/s²"), w["ch_failed"].format(k=c["fail"], n=c["judged"]))
+    x = c["worst"]
+    r = next((q for q in rows if x and q["run"] == x["run"] and q["name"] == c["name"] and q["verdict"] == vd.FAIL), None)
+    if r is None:
+        return out
+    e = next((e for e in evs if r["id"] in e["rows"]), None)
+    if e:                                                # A11: page 1's items are in results.json's opening
+        _shown({"id": e["id"], "kind": "failed", "t0": round(e["t0"], 3), "t1": round(e["t1"], 3), "merged": e["merged"], "rows": e["rows"]})
+    out += "; " + w["ch_worst"].format(run=iso(r["run"])) + (": " + _fixed(r["measured"], _dec(r["measured"]), vd.unit(r)) if r["measured"] is not None else "")
+    if r["at"] is not None:
+        out += ", " + w["at_t"].format(t=vd.fmt(round(r["at"], 2)))
+    if r.get("first") is not None and r.get("last") is not None and r["last"] - r["first"] >= 0.005:
+        out += ", " + w["ev_out"].format(a="%s – %s" % (vd.fmt(round(r["first"], 2)), vd.fmt(round(r["last"], 2))))
+    return out
+
+
+def doc_departures(p: Part, rid: str) -> Dict[str, Any]:
+    """The departures of one recording (app/departures.py), found once per document: the opening, the table and the scene."""
+    from app.departures import departures
+    from app.reportparts import _SHARED
+    from app.reportparts_chain import doc_chain
+    memo = _SHARED.get(id(p.extra))
+    key = ("departures", rid, p.lang)
+    if memo is not None and key in memo:
+        return memo[key]
+    try:
+        from app.reportparts import _chain_files
+        chain: Optional[Dict[str, Any]] = doc_chain(p, rid, p.lang) if _chain_files(p.store, [rid]) else {}
+    except Exception:                                    # a recording the chain was not written for: the rest still says what it found
+        chain = None
+    out = departures(p.store, rid, p.lang, chain)
+    if memo is not None:
+        memo[key] = out
+    return out
+
+
+def _leading(p: Part, rids: Sequence[str], out: Dict[str, Dict[str, Any]], room: int, after: bool, allev: List[Dict[str, Any]], highlights: List[Dict]) -> Optional[tuple]:
+    """Says the leading departures; returns the heaviest as (its run, it) for the picture, None when nothing departs. The first screen (a manager had thirty seconds, 2026-12-25): at most three plain sentences in order of weight, the rest
+    by name, how near the target it came, and what was not checked."""
+    from app.departures import W as DW, across, alike, iso, text_of
+    from app.reportparts_gaps import anchor
+    w, dw = _w(p), DW.get(p.lang, DW["en"])
+    at = next((h["at"] for h in highlights if h.get("part") == "gaps" and h.get("at")), "") if p.foldable else ""      # (a printed page has no links)
+    # a declared criterion that failed on the same signal at the same time has said it already
+    failed = [(e["run"], e["t0"], e["t1"], {x["signal"] for x in judged(p, rids)["rows"] if x["id"] in e["rows"]}) for e in allev if e["normative"]]
+    told = lambda r, q: any(run == p.store.get(r).name and set(q["signals"]) & sg and q["t0"] is not None and q["t0"] <= b + 1 and q["t1"] >= a - 1 for run, a, b, sg in failed)      # noqa: E731
+    kept = [(r, [q for q in out[r]["items"] if not told(r, q)]) for r in rids]
+    # one list, one run or many: what several runs have is one item, with how many of them (app/departures.across)
+    one_kind = alike(p.store, rids)
+    every = [(q["run"], {**q, "run": p.store.get(q["run"]).name, **({} if one_kind else {"file": p.store.get(q["run"]).name})}) for q in across(kept, one_kind)] if len(rids) > 1 else [(rids[0], q) for q in kept[0][1]]
+    lines = []
+    for r, q in every[:room]:
+        lines.append("%s%s" % (text_of(q, p.lang), " [%s](#%s)" % (p.S["sum_go"], anchor(r, q)) if at else ""))
+        rows = [e for e in allev if not e["normative"] and q["t0"] is not None and e["t0"] <= q["t1"] + vd.EVENT_GAP and e["t1"] >= q["t0"] - vd.EVENT_GAP]
+        _shown({"id": q["id"], "kind": "observation", "t0": None if q["t0"] is None else round(q["t0"], 3), "t1": None if q["t1"] is None else round(q["t1"], 3),
+                "merged": 1 + len(q["with"]), "rows": [i for e in rows for i in e["rows"]]})
+    if lines:
+        p.say((w["top_also"] + "\n\n" if after else "") + "\n".join("%d. %s" % (i + 1, x) for i, x in enumerate(lines)))
+    if len(rids) == 1 and lines and out[rids[0]].get("meanwhile"):
+        p.say(out[rids[0]]["meanwhile"])
+    rest = every[room:]
+    if rest:
+        say = ", ".join(list(dict.fromkeys(q["what"] for _r, q in rest))[:4]) + (" …" if len(rest) > 4 else "")
+        line = w["top_more1" if len(rest) == 1 and room == 1 else "top_more"].format(n=len(rest), list=say, at=at)
+        line = line.replace("….", "…")
+        p.say(line if at else re.sub(r" \[[^\]]*\]\(#\)\.$", "", line))
+    from app.run_gaps import run_gaps
+    for r in rids if len(rids) <= 2 else ():                                       # WA-10: one departure that kept following another, three times or more
+        tied = run_gaps(p.store, r, p.lang)
+        if tied["head"]:
+            p.say("%s**%s** %s" % ("%s: " % iso(p.store.get(r).name) if len(rids) > 1 else "", tied["head"], tied["lead"]))
+    for r in rids if len(rids) <= 2 else ():             # every sentence is of one recording, and says of which when there are two
+        said = owned(p, r, out[r], against=len(rids) > 1)
+        if said:
+            p.say(said if len(rids) == 1 else "**%s**: %s" % (iso(p.store.get(r).name), said))
+    # what a reader might take for checked and was not
+    left = [] if after or any(e["normative"] for e in allev) or _declared(p, rids) else [w["nc_limit"]]
+    left.append(dw["not"])
+    against = list(dict.fromkeys(out[r]["against"] for r in rids))      # (many runs: said when it is one thing for all of them)
+    p.say(w["not_checked"].format(list="; ".join(left)) + "".join(" " + x for x in against if x and len(against) == 1 and (len(rids) > 2 or len(rids) == 1 and not nav_line(p, out[rids[0]]))))
+    return every[0] if every else None
+
+
+def _declared(p: Part, rids: Sequence[str]) -> bool:
+    return any(r["normative"] for r in judged(p, rids)["rows"])
+
+
+def _whole(p: Part, rids: Sequence[str]):
+    """Nothing departs and there is no way flown to show: the recording itself - its first signals that move, under its modes."""
+    from app.reportparts_base import sig_line
+    from app.reportparts_gaps import mode_line
+    import numpy as np
+    for rid in rids[:1]:
+        lines: List[Dict[str, Any]] = []
+        for n in p.store.get(rid).run.signals:
+            if p.store.is_state(f"{rid}/{n}"):
+                continue
+            y = np.asarray(p.store.signal(f"{rid}/{n}")[1], dtype=np.float64)
+            y = y[np.isfinite(y)]
+            if len(y) >= 2 and np.ptp(y) > 0:
+                lines.append(sig_line(f"{rid}/{n}", n, len(lines), **({"axis": "right"} if lines else {})))
+            if len(lines) == 2:
+                break
+        if lines:
+            p.plot(p.store.get(rid).name, lines + mode_line(p, rid))
+
+
+def _between(p: Part, rids: Sequence[str], highlights: List[Dict]):
+    """RP-1: for two files, what changed between them - said on page 1 too, linked to its section."""
+    w = _w(p)
     d = next((h for h in highlights if h.get("part") == "differences" and h.get("diff")), None) if len(rids) == 2 else None
     if d:
         c = d["diff"]
-        p.say(w["top_diff"].format(large=c["large"], n=c["n"], small=w["top_diff_small"].format(n=c["small"]) if c["small"] else "",
+        p.say(w["top_diff" if c.get("limited") else "top_diff_noise"].format(large=c["large"], n=c["n"], small=w["top_diff_small"].format(n=c["small"]) if c["small"] else "",
                                    text=d["text"]) + (" [%s](#%s)" % (p.S["sum_go"], d["at"]) if d.get("at") else ""))
 
 
@@ -599,13 +807,17 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
             ts = float(m.group(1)) if m else float(t[0])
             y = np.asarray(_y, dtype=float)
             y0 = float(np.median(y[t < ts])) if np.any(t < ts) else float(y[0])
-            y1 = float(np.mean(y[t >= t[-1] - 1.0]))
+            # the step's own window (a second step after it is another one's): its last second is what it settled at
+            m = re.match(r"\s*[-\d.]+\s*–\s*([-\d.]+)", r["window"] or "")
+            te = float(m.group(1)) if m else float(t[-1])
+            tail = (t <= te + 1e-9) & (t >= te - 1.0)
+            y1 = float(np.nanmean(y[tail])) if tail.any() else float(y[-1])
             fin = ("%s %s %s" % (w["ev_final"], vd.fmt(y1, 3), vd.unit({"signal": sig}))).strip()
-            lines.append(sig_line(p.series(fin, [t[0], t[-1]], [y1, y1]), fin, 3, style="dot", width=1))
+            lines.append(sig_line(p.series(fin, [ts, te], [y1, y1]), fin, 3, style="dot", width=1))
             if r["kind"] == "overshoot" and r["limit"] is not None:
                 yl = y1 + float(r["limit"]) / 100.0 * (y1 - y0)
                 name = w["ev_os_limit"]
-                lines.append(sig_line(p.series(name, [t[0], t[-1]], [yl, yl]), name, 2, style="dash", width=1))
+                lines.append(sig_line(p.series(name, [ts, te], [yl, yl]), name, 2, style="dash", width=1))
             r = {**r, "at": max(r["at"], ts)}
         for k, lim in enumerate(lims):
             name = ("%s %s %s" % (w["ev_limit"], vd.fmt(lim), u)).strip() + (" " if k else "")
@@ -622,6 +834,9 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
         return
 
 
+STAMP = [W[k]["id_stamp"].strip("*") for k in ("en", "he")]
+
+
 def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any], what: str = "all") -> str:
     """B2: one line - the files (a campaign: how many, the hashes in Method), the date, the length, the phases, the
     profile with its version, the report's id and revision, when it was made, the configuration hash, the stamp."""
@@ -632,14 +847,15 @@ def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any], what: str = "all"
     pick = j["pick"]
     now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     if what == "paper":                                  # RP-1: under [[method]] - the configuration line beside it has the hashes
-        return " · ".join([w["paper"].format(id="TR-" + j["config"]["hash"], rev=1, at=now), w["id_stamp"]])
+        return " · ".join([w["paper"].format(id="TR-" + j["config"]["hash"], rev=1, at=now)] )
     hashed = what == "all"
     files = (", ".join(("%s (`%s`)" % (i["name"], i["sha256"][:8] if i["sha256"] else "—")) if hashed else i["name"] for i in ins) if len(ins) <= 3 else
              w["id_files_many"].format(n=len(ins), first=ins[0]["name"], last=ins[-1]["name"]))
     runs = [p.store.get(r).run for r in rids]
     t0 = min(float(r.start_time) for r in runs)
-    if t0 > 1e9:                                         # epoch seconds: the recording's own date, UTC
-        date = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    if t0 > 1e9:                                         # the recording's own date; its zone only where the file states one
+        zone = "" if all((p.store.get(r).load_report or {}).get("noZone") for r in rids) else " UTC"
+        date = datetime.datetime.fromtimestamp(t0, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M") + zone
     else:
         paths = [r.file_path for r in runs if r.file_path and os.path.isfile(r.file_path)]
         ds = sorted({datetime.datetime.fromtimestamp(os.path.getmtime(x)).strftime("%Y-%m-%d") for x in paths})
@@ -650,7 +866,7 @@ def _identity(p: Part, rids: Sequence[str], j: Dict[str, Any], what: str = "all"
     if len(rids) == 1:
         win = active_window(p.store, rids[0])
         if win:
-            parts.append(w["id_phase"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)), t1=vd.fmt(round(win["t1"], 1))))
+            parts.append(w["id_phase"].format(how=w.get(win["how"], win["how"]), t0=vd.fmt(round(win["t0"], 1)), t1=vd.fmt(round(win["t1"], 1))).replace(" ", "\u00a0").replace("–", "–\u2060"))
     if what == "what":                                   # RP-1: what the recording is; the paperwork is [[method]]'s
         return " · ".join(parts)
     if pick:

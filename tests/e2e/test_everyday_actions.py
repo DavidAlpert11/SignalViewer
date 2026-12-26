@@ -98,7 +98,7 @@ def test_ly4_5_closing_a_file_says_what_went_and_undo_opens_it_again(pg):
     pg.keyboard.press("2"); sig(pg, "Speed", 0).click()
     _wait(pg, "t.plots[1].signals.length === 1")
     pg.locator(".run-head", has_text="run_a").first.click(button="right")
-    menu_item(pg, "Remove")
+    menu_item(pg, "Close this file")
     pg.locator(".toast", has_text="2 lines in 2 plots were removed").wait_for()
     _wait(pg, "!t.plots[0].signals.length && !t.plots[1].signals.length")
     _undo(pg)

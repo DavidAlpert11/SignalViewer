@@ -109,7 +109,7 @@ def test_the_demo_differences_point_at_the_gust(demo):
     s, a, b = demo
     md, items, _ = parts(s, [a, b], "differences")
     assert "The central region of the change: 14" in md                # 140-171 s: the gust and the lost receiver
-    assert "First to diverge: **sim.att.roll [deg]** at 140.9 s" in md
+    assert "ctrl.roll, nav.att.roll, sim.att.roll came first, together, at 140.1 s" in md      # the gust began at 140 s
     assert "gps.status - mission_ref.csv: OK; mission_gust.csv: OK → LOST → OK" in md
     plots = [it for it in items if it.get("kind") == "plots"]
     zoom = [p["plots"][0] for p in plots if p["plots"][0].get("range")]
@@ -120,7 +120,8 @@ def test_the_demo_parts_in_hebrew_and_the_summary_first(demo):
     s, a, b = demo
     md, items, _ = parts(s, [a, b], "summary", "tracking", "navigation", "states", "trajectory", "moments", "differences", lang="he")
     assert md.index("על מה להסתכל") < md.index("זוגות פקודה / ביצוע")
-    assert "| mission_gust.csv | ctrl.roll_cmd | ctrl.roll |" in md and "שגיאות ניווט מול mission_ref.csv: sim" in md
+    seen = re.sub("[\u2066-\u2069]", "", md)                       # (as it is read: a file's name is held in its own direction)
+    assert "| mission_gust.csv | ctrl.roll_cmd | ctrl.roll |" in seen and "שגיאות ניווט מול mission_ref.csv: sim" in seen
     assert "TAKEOFF" in md and "gps.status: \u2066OK → LOST\u2069" in md   # the moments: a state change, read left to right
     assert not [it for it in items if it.get("kind") == "error"]
 
@@ -256,12 +257,14 @@ def test_the_differences_top_and_tolerance_are_the_users(demo):
     much each signal moves - raised, more signals are "the same"; above 10 % nothing under it is "large"."""
     import re
     s, a, b = demo
-    count = lambda md: tuple(float(x) for x in re.search(r"(\d+) the same \(under ([\d.]+) %[^)]*\), (\d+) with small differences, \*\*(\d+) with large", md).groups())
+    count = lambda md: tuple(float(x) for x in re.search(r"under ([\d.]+) % .*: (\d+) the same, (\d+) with small differences, \*\*(\d+) with large", md).groups())
     md, items, _ = parts(s, [a, b], "differences")
-    same, tol, small, large = count(md)
+    assert "By your limits" not in md and re.search(r"\*\*\d+ beyond their own noise\*\*", md)      # none given: each signal's own noise decides
+    md1, _, _ = parts(s, [a, b], "differences", opts={"differences": ["small 2%"]})
+    tol, same, small, large = count(md1)
     assert tol == 2
     md2, _, _ = parts(s, [a, b], "differences", opts={"differences": ["small 30%", "top 2"]})
-    same2, tol2, small2, large2 = count(md2)
+    tol2, same2, small2, large2 = count(md2)
     assert tol2 == 30
     assert same2 > same and small2 == 0 and same2 + large2 == same + small + large
     _, items3, _ = parts(s, [a, b], "differences", opts={"differences": ["top 2"]})
@@ -487,7 +490,7 @@ def test_ar1_the_answer_counts_problems_and_warnings_once():
     assert p.md[1] == "**At a glance:** Duration **10 s**"                 # the first file's number
     p = Part(Store(), [], {}, "en")
     answer(p, hl[:1], [], {})
-    assert p.md == ["**The answer:** no problem found; one point to check - A: slow ([details](#a))."]
+    assert p.md == ["**The answer:** nothing stands out. One point worth knowing: A: slow ([details](#a))."]
 
 
 def test_stretches_lines_up_every_stretch_at_its_start(tmp_path):

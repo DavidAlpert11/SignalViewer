@@ -1,12 +1,13 @@
 /* The words of the strip (rules L - O): what the server says as codes, in the page's language. Pure. */
+import { joined, marked } from "../i18n/drawn";
 import { dictionaries, type TFn, type TKey } from "../i18n";
 import { fmtValue } from "./scales";
 import type { Said } from "./helpApi";
 import type { Chip, ChipBest, ComputedOn, Cut, GoalParts } from "./stripApi";
 
 /** A name, a value or a list inside a sentence: it keeps its own order in a Hebrew line. */
-export const iso = (v: unknown): string => `\u2068${v ?? ""}\u2069`;
-const ltr = (v: string): string => `\u2066${v}\u2069`;
+export const iso = (v: unknown): string => marked`\u2068${v ?? ""}\u2069`;
+const ltr = (v: string): string => marked`\u2066${v}\u2069`;
 
 /** The one way rounds are shown, as the server says them (rounds_reader.said): `1-5, 9, 10`. */
 export function roundsText(rounds: number[]): string {
@@ -20,7 +21,7 @@ export function roundsText(rounds: number[]): string {
   return out.join(", ");
 }
 /** ... in a sentence: read in its own direction, each range as it is written ("סבבים 1, 3": 1 first). */
-export const roundsIn = (rounds: number[]): string => roundsText(rounds).split(", ").map(ltr).join(", ");
+export const roundsIn = (rounds: number[]): string => joined(roundsText(rounds).split(", ").map(ltr), ", ");
 /** A ready table's name as a person says it: no extension. */
 export const stem = (n: string): string => n.replace(/\.(csv|tsv|txt|xlsx?|parquet|mat|json|h5|hdf5)$/i, "");
 export const chipKey = (c: Chip): string => (c.round !== undefined ? `r${c.round}` : `t:${c.table}`);
@@ -65,7 +66,7 @@ export function onWhat(t: TFn, on: ComputedOn, many: boolean): string {
   const rounds = !n ? "" : many && of > n ? t("tpOnMany", { n, of, list: roundsIn(on.rounds) }) : t(n === 1 ? "tpOnRound" : "tpOnRounds", { list: roundsIn(on.rounds) });
   const tables = (on.tables ?? []).map((x) => iso(stem(x.name)));
   const all = [...(rounds ? [rounds] : []), ...tables];
-  return all.length < 2 ? all[0] ?? "" : t("tpAnd", { a: all.slice(0, -1).join(", "), b: all[all.length - 1] });
+  return all.length < 2 ? all[0] ?? "" : t("tpAnd", { a: joined(all.slice(0, -1), ", "), b: all[all.length - 1] });
 }
 export const cutText = (t: TFn, c: Cut): string => t(`tpCut_${c.code}` as TKey, { n: c.n.toLocaleString(), expr: ltr(c.expr ?? ""), names: iso(Object.keys(c.columns ?? c.left ?? {}).join(", ")) });
 
@@ -77,7 +78,7 @@ export function sentenceText(t: TFn, on: ComputedOn, many: boolean): string {
   } else out.push(t(on.no_result ? "tpRead" : "tpReadAll", { n: (on.rows ?? 0).toLocaleString(), e: (on.no_result ?? 0).toLocaleString() }));
   if (on.written) out.push(t("tpWritten", { list: roundsIn(on.written.rounds), n: on.written.runs.toLocaleString() }));
   if (on.not_counted.length) out.push(t(on.not_counted.length === 1 ? "tpOut" : "tpOuts", { list: roundsIn(on.not_counted) }));
-  if (on.tables_not_counted?.length) out.push(t("tpTablesOut", { list: on.tables_not_counted.map((x) => iso(stem(x.name))).join(", ") }));
+  if (on.tables_not_counted?.length) out.push(t("tpTablesOut", { list: joined(on.tables_not_counted.map((x) => iso(stem(x.name))), ", ") }));
   if (on.cut.length) out.push(`${t("tpInCalc", { n: on.runs.toLocaleString() })} ${on.cut.map((c) => cutText(t, c)).join("; ")}.`);
   if (on.fixed) out.push(`${t("tpFixed", { n: on.fixed })}.`);
   return out.join(" ");
@@ -92,6 +93,6 @@ export function goalChange(t: TFn, was: GoalParts, now: GoalParts): string {
   const limit = (x: string) => iso(x.replace(/\s*(<=|>=|==|!=|<|>)\s*/, " $1 ")), aim = (g: GoalParts) => t(g.sense === "max" ? "tpGoalMax" : "tpGoalMin", { c: iso(g.expr) });
   const added = now.limits.filter((x) => !was.limits.includes(x)), gone = was.limits.filter((x) => !now.limits.includes(x));
   return [was.sense !== now.sense || was.expr !== now.expr ? (was.expr && now.expr ? t("tpDtGoal", { was: aim(was), now: aim(now) }) : now.expr ? t("tpGoalSet", { now: aim(now) }) : t("tpGoalGone")) : "",
-    added.length ? t("tpLimitAdded", { list: added.map(limit).join(", ") }) : "", gone.length ? t("tpLimitGone", { list: gone.map(limit).join(", ") }) : "",
+    added.length ? t("tpLimitAdded", { list: joined(added.map(limit), ", ") }) : "", gone.length ? t("tpLimitGone", { list: joined(gone.map(limit), ", ") }) : "",
     was.over && now.over && was.over !== now.over ? t("tpJudged", { how: t(`swJudgeIn_${now.over}` as TKey) }) : ""].filter(Boolean).join("; ") || t("tpGoalOther");
 }

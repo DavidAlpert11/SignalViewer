@@ -129,9 +129,9 @@ def test_health_is_the_checks_panels_findings_in_its_words(tmp_path):
     rid = st.open_file(str(p)).id
     body, summary, items = _part(st, [rid], "health")
     assert items[0]["kind"] == "done" and "**rec.csv** - " in body
-    from app.reportparts_health import findings
-    found = findings(st, rid)
-    assert found["warnings"] + found["errors"] == sum(1 for ln in body.split("\n") if ln.startswith("| ⚠") or ln.startswith("| ✖"))
+    from app.reportparts_health import checked, findings
+    found = checked(st, rid)
+    assert ("1 finding" in body) == (found["found"] == 1) and found["warnings"] + found["errors"] == sum(1 for ln in body.split("\n") if ln.startswith("| ⚠") or ln.startswith("| ✖"))
     if found["warnings"]:
         assert "⚠" in summary
     with pytest.raises(KeyError):
