@@ -3,8 +3,11 @@ L12: map objects over REST (local, 127.0.0.1 only, like every route) - the same 
 dialogs, the Python API (signalviewer) and the command line: svcore/objects.py (detection, from the shared
 table), svcore/objcompare.py (the comparison), svcore/similar.py (similar signals). /api/docs is the reference;
 docs/api.md walks the whole process with curl.
+
+Each answer is a declared type (ARCH-2): the page's types are made from them (python tools/make_api_types.py). A field with a
+default is absent from an answer that does not have it (response_model_exclude_unset): the default itself is never sent.
 """
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
 import numpy as np
 from fastapi import APIRouter
@@ -20,6 +23,97 @@ router = APIRouter()
 class DetectRequest(BaseModel):
     runs: Optional[List[str]] = Field(None, description="Open files (run ids) to look in; absent: every open file except the derived one.")
     all: bool = Field(False, description="Also the objects *Add all* would not add (a local position with no origin, one in cm...).")
+
+
+class NamedUnit(BaseModel):
+    unit: str
+    from_: str = Field(alias="from", description="suffix or brackets: where the name says it")
+
+
+class RoleSignal(BaseModel):
+    """The signal chosen for a role of an object, and why."""
+    role: str
+    id: str
+    name: str
+    rule: str = Field(description="prefix, subgroup, known (a flight-log group paired with this one) or names (the recording's names file)")
+    word: str
+    exact: bool = Field(description="the role's own word, not another one for it")
+    via: str = Field("", description="the sub-group or the paired group")
+    unit: NamedUnit = Field(None)
+
+
+class AlmostRole(BaseModel):
+    """A name that almost gave a role, and why it did not."""
+    id: str
+    name: str
+    role: str
+    why: str = Field(description="spelling, suffix, glued or noframe")
+    detail: str
+
+
+class ClassReason(BaseModel):
+    word: str = ""
+    known: str = ""
+    names: bool = False
+
+
+class ObjectOrigin(BaseModel):
+    """Where local metres start on the Earth: three signals (`ids`), or the place the site file says (`at`)."""
+    ids: List[str] = []
+    at: List[float] = []
+    via: str
+    rule: str = Field(description="own, known, sibling or site")
+    above: bool = Field(False, description="the site stands above its origin")
+    frame: str = ""
+    moves: bool = Field(False, description="the log may reset it")
+
+
+class FilterLane(BaseModel):
+    ekf: str
+    n: int
+
+
+class FoundObject(BaseModel):
+    key: str
+    runId: str
+    prefix: str
+    name: str
+    cls: str = Field(description="truth, navigation, receiver or other")
+    clsWhy: ClassReason
+    pos: Literal["lla", "ned", "enu", "ecef"]
+    picks: Dict[str, RoleSignal] = Field(description="the signal of each role")
+    attitude: Literal["angles", "quaternion", "none"]
+    full: bool = Field(description="a position with its altitude, and an attitude")
+    missing: List[str]
+    nearMisses: List[AlmostRole]
+    frameGuess: bool = Field(False, description="the names do not say the frame")
+    aim: str = Field("", description="a point aimed at: target, impact, waypoint or command")
+    badUnit: str = Field("", description="a position in metres written in another unit")
+    lane: FilterLane = Field(None)
+    origin: ObjectOrigin = Field(None)
+    frameBy: str = Field("", description="what then said the frame: values or site")
+    by: str = Field("", description="names: the recording's names file says this object")
+    addable: bool = Field(description="*Add all* would add it")
+
+
+class PartOfObject(BaseModel):
+    """A prefix with some position, not enough for an object."""
+    runId: str
+    prefix: str
+    has: List[str]
+    missing: List[str]
+
+
+class FileObjects(BaseModel):
+    run: str
+    name: str
+    objects: List[FoundObject]
+    incomplete: List[PartOfObject]
+    nearMisses: List[AlmostRole]
+
+
+class DetectAnswer(BaseModel):
+    files: List[FileObjects]
 
 
 def _runs(ids: Optional[List[str]]) -> List[str]:
@@ -44,7 +138,7 @@ def _detect(rid: str) -> Dict:
     return apply_names(d, names_of(store, rid), rid, list(lr.run.signals))   # REV-S3: the names file's roles and objects
 
 
-@router.post("/api/objects/detect")
+@router.post("/api/objects/detect", response_model=DetectAnswer, response_model_exclude_unset=True)
 def objects_detect(req: DetectRequest):
     """The map objects found in each file, best first - name, class, frame, origin, the signals of each role and
     why (rule, word, sub-group / paired group), as the app's suggestion bar and *Why?*."""
@@ -97,7 +191,12 @@ class FramesRequest(BaseModel):
     site: Optional[List[bool]] = Field(None, description="Per object: its origin is the site file's beside its recording.")
 
 
-@router.post("/api/objects/frames")
+class FramesAnswer(BaseModel):
+    frames: List[Optional[Literal["ecef", "enu", "ned"]]] = Field(description="null: its values cannot be read")
+    by: List[Literal["values", "site"]] = Field(description="what said it")
+
+
+@router.post("/api/objects/frames", response_model=FramesAnswer)
 def objects_frames(req: FramesRequest):
     """N1: the frame of each x / y / z position by its values - ecef (about the Earth's radius from its centre),
     enu (z mostly above 0) or ned; null when its values cannot be read. One placed by the site file beside its recording
@@ -123,7 +222,16 @@ class HeldRequest(BaseModel):
     objects: List[List[str]] = Field(..., description="Each: the latitude and longitude signal ids of a position.")
 
 
-@router.post("/api/objects/held")
+class HeldCount(BaseModel):
+    n: int
+    changes: int
+
+
+class HeldAnswer(BaseModel):
+    objects: List[Optional[HeldCount]]
+
+
+@router.post("/api/objects/held", response_model=HeldAnswer)
 def objects_held(req: HeldRequest):
     """N10: how often each position changes - a point aimed at (a waypoint, a target) holds between steps, a track moves
     at nearly every sample: n (samples), changes (samples where it moved); null where it cannot be read."""
@@ -147,7 +255,14 @@ class DragRequest(BaseModel):
     sources: List[str] = Field(..., description="Latitude, longitude, altitude signal ids (and the velocity north, east, down).")
 
 
-@router.post("/api/objects/drag")
+class DragAnswer(BaseModel):
+    found: bool
+    bc: float = Field(description="kg / m2")
+    r2: float
+    n: int = Field(description="the samples it was fitted on")
+
+
+@router.post("/api/objects/drag", response_model=DragAnswer)
 def objects_drag(req: DragRequest):
     """The drag a track itself shows (svcore/ballistic.estimate_bc): the ballistic coefficient its loss of energy fits,
     or found = false for a vehicle that keeps its energy (under thrust) - for *Where it would land if it fell now*."""
@@ -164,7 +279,42 @@ def objects_drag(req: DragRequest):
     return {"found": bool(r["found"]), "bc": float(r["bc"]), "r2": float(r["r2"]), "n": int(r["n"])}
 
 
-@router.post("/api/objects/compare")
+class TimedValues(BaseModel):
+    t: List[Optional[float]]
+    y: List[Optional[float]]
+
+
+class ErrorStats(BaseModel):
+    """One error of one object against the reference, on the full data."""
+    object: str
+    qty: str
+    comp: str
+    rms: Optional[float]
+    mean: Optional[float]
+    max_abs: Optional[float]
+    p95_abs: Optional[float]
+    t_max_abs: Optional[float]
+    samples: Optional[int]
+
+
+class LeftOut(BaseModel):
+    object: str
+    why: str
+    code: str
+
+
+class CompareAnswer(BaseModel):
+    reference: str
+    frame: str
+    stats: List[ErrorStats]
+    reasons: Dict[str, str] = Field(description="by quantity: why the reference cannot be compared in it")
+    left_out: Dict[str, List[LeftOut]] = Field(description="by quantity")
+    values: Dict[str, Dict[str, Dict[str, TimedValues]]] = Field({}, description="by quantity, object and component; absent for points = 0")
+    errors: Dict[str, Dict[str, Dict[str, TimedValues]]] = Field({}, description="by quantity, object and component; absent for points = 0")
+    csv: str = Field("", description="the file written, when one was asked for")
+
+
+@router.post("/api/objects/compare", response_model=CompareAnswer, response_model_exclude_unset=True)
 def objects_compare(req: CompareRequest):
     """*Compare objects…* (L8): each object against the reference - values and errors (decimated for display), the
     errors' statistics on the full data (rms, mean, max_abs, p95_abs, t_max_abs, samples), what was left out and why."""
@@ -192,7 +342,27 @@ class SimilarRequest(BaseModel):
     loose: bool = Field(False, description="Also a segment 1-2 letters apart, or the same last name under different parents.")
 
 
-@router.post("/api/objects/similar")
+class FamilyMember(BaseModel):
+    id: str
+    name: str
+    seg: str = Field(description="the segment that differs")
+    unit: str
+    cls: Optional[str]
+
+
+class SignalFamily(BaseModel):
+    key: str
+    leaf: str = Field(description="what is compared, with * for the segment that differs")
+    how: Literal["instance", "number", "class", "edit", "leaf"]
+    members: List[FamilyMember]
+    unitsDiffer: bool
+
+
+class SimilarAnswer(BaseModel):
+    families: List[SignalFamily]
+
+
+@router.post("/api/objects/similar", response_model=SimilarAnswer)
 def objects_similar(req: SimilarRequest):
     """*Compare with similar…* (L9): the families of signals of one file whose names differ in one segment."""
     from svcore.similar import families
@@ -202,7 +372,25 @@ def objects_similar(req: SimilarRequest):
     return {"families": families([(f"{req.run}/{n}", n) for n in run.signals], req.loose)}
 
 
-@router.get("/api/runs/{run_id}/quaternions")
+class QuatFound(BaseModel):
+    """Four signals of a recording that are a quaternion (svcore/quats.py)."""
+    names: List[str] = Field(description="as written")
+    stem: str
+    scalarBy: Optional[Literal["names", "data"]]
+    qlast: Optional[bool] = Field(description="the scalar is the last of the four")
+    rev: Optional[bool] = Field(description="given reference -> body; null: nothing in the recording shows it")
+    by: Optional[Literal["gyro", "velocity"]] = Field(description="what showed it")
+    fit: float = 0
+    forward: List[float] = Field([], description="the velocity in body axes in this sense")
+    other: List[float] = Field([], description="... and in the other")
+    flips: int = Field(description="how often all four turn their sign over (the same attitude)")
+
+
+class QuaternionsAnswer(BaseModel):
+    quaternions: List[QuatFound]
+
+
+@router.get("/api/runs/{run_id}/quaternions", response_model=QuaternionsAnswer, response_model_exclude_unset=True)
 async def run_quaternions(run_id: str):
     """The recording's sets of four signals that are a quaternion, how they are written and which way they turn, with what in the
     recording shows it (svcore/quats.py) - the page asks about them once"""

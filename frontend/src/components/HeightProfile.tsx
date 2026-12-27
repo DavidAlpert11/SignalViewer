@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { momentText } from "../moment";
-import { call } from "../api";
+import { call, type Answers } from "../api";
 import { useApp, type MapObject } from "../store";
 import { useT } from "../i18n";
 import { fmtDistance } from "../mapObjects";
@@ -13,8 +13,7 @@ import { isCoarse, stepWords } from "./globe3dParts";
    height, ground and the height above it; a click moves the cursor there. Where the ground is coarse or missing it
    says why and what to do. */
 
-interface Profile { t: number[]; d: number[]; alt: (number | null)[] | null; ground: (number | null)[] | null; agl: (number | null)[] | null;
-  length_m: number; step_m: number | null; why: string }
+type Profile = Answers["POST /api/profile"];
 
 const W = 1000, H = 100;                                     // the drawing's own units (the SVG scales to the strip)
 

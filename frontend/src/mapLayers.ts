@@ -2,19 +2,7 @@
    server, layers "my:<id>", backend app/mymaps.py) and the kept areas (app/tilekeep.py). One small cache of My
    maps for every map view (the picker, the globe, the still picture). */
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { call } from "./api";
-
-interface MyMap {
-  id: string; src: string; kind: "mbtiles" | "xyz" | "tms"; name: string; path?: string; url?: string;
-  minzoom: number; maxzoom: number; bounds: [number, number, number, number] | null; attribution: string;
-  ok: boolean; problem: string; localOnly: boolean;
-}
-export interface KeepEstimate {
-  src: string; bounds: number[]; zmin: number; zmax: number; maxZoom: number; tiles: number; have: number; bytes: number;
-  allowed: boolean; reason: string; tooMany: boolean; limit: number; network: boolean;
-}
-export interface KeptArea { id: string; name: string; src: string; bounds: number[]; zmin: number; zmax: number; tiles: number; created: string; present: number; bytes: number }
-export interface KeepProgress { running: boolean; id?: string; name?: string; total?: number; done?: number; failed?: number; stopped?: boolean; error?: string }
+import { call, type Answers, type MyMap } from "./api";
 
 const INITIAL: MyMap[] = [];
 let maps: MyMap[] = INITIAL;
@@ -24,7 +12,7 @@ const emit = () => subs.forEach((f) => f());
 
 async function loadMyMaps(): Promise<MyMap[]> {
   try {
-    maps = (await call<{ maps: MyMap[] }>("/api/mymaps")).maps;
+    maps = (await call<Answers["GET /api/mymaps"]>("/api/mymaps")).maps;
   } catch {
     maps = [];
   }
@@ -57,7 +45,7 @@ export function useLayerDown(src: string, active: boolean): boolean {
   useEffect(() => {
     if (!active) return;
     let stop = false;
-    const ask = () => { void call<{ down: boolean }>(`/api/tiles/reach?src=${encodeURIComponent(src)}`).then((r) => { if (!stop) setDown(r.down); }).catch(() => {}); };
+    const ask = () => { void call<Answers["GET /api/tiles/reach"]>(`/api/tiles/reach?src=${encodeURIComponent(src)}`).then((r) => { if (!stop) setDown(r.down); }).catch(() => {}); };
     const first = window.setTimeout(ask, 1500);                  // after the first tiles had their chance
     const h = window.setInterval(ask, 4000);
     return () => { stop = true; window.clearTimeout(first); window.clearInterval(h); };
@@ -65,14 +53,14 @@ export function useLayerDown(src: string, active: boolean): boolean {
   return active && down;
 }
 
-export async function addMyMap(body: { kind: string; path?: string; url?: string; name?: string; maxzoom?: number | null }): Promise<MyMap & { reachable?: boolean | null }> {
-  const m = await call<MyMap & { reachable?: boolean | null }>("/api/mymaps", body);
+export async function addMyMap(body: { kind: string; path?: string; url?: string; name?: string; maxzoom?: number | null }): Promise<Answers["POST /api/mymaps"]> {
+  const m = await call<Answers["POST /api/mymaps"]>("/api/mymaps", body);
   await loadMyMaps();
   return m;
 }
 
 export async function removeMyMap(src: string): Promise<void> {
-  maps = (await call<{ maps: MyMap[] }>(`/api/mymaps/${encodeURIComponent(src)}`, undefined, "DELETE")).maps;
+  maps = (await call<Answers["DELETE /api/mymaps/{mid}"]>(`/api/mymaps/${encodeURIComponent(src)}`, undefined, "DELETE")).maps;
   emit();
 }
 
@@ -91,13 +79,13 @@ export function myMapAttribution(b: string): string {
 
 export const keepApi = {
   estimate: (src: string, bounds: number[], zmin: number, zmax: number) =>
-    call<KeepEstimate>("/api/tiles/keep/estimate", { src, bounds, zmin, zmax }),
+    call<Answers["POST /api/tiles/keep/estimate"]>("/api/tiles/keep/estimate", { src, bounds, zmin, zmax }),
   start: (src: string, bounds: number[], zmin: number, zmax: number, name: string) =>
-    call<KeptArea>("/api/tiles/keep", { src, bounds, zmin, zmax, name }),
-  progress: () => call<KeepProgress>("/api/tiles/keep/progress"),
-  stop: () => call<KeepProgress>("/api/tiles/keep/stop", {}),
-  areas: () => call<{ areas: KeptArea[] }>("/api/tiles/areas"),
-  remove: (id: string) => call<{ removed: number; freed: number }>(`/api/tiles/areas/${encodeURIComponent(id)}`, undefined, "DELETE"),
+    call<Answers["POST /api/tiles/keep"]>("/api/tiles/keep", { src, bounds, zmin, zmax, name }),
+  progress: () => call<Answers["GET /api/tiles/keep/progress"]>("/api/tiles/keep/progress"),
+  stop: () => call<Answers["POST /api/tiles/keep/stop"]>("/api/tiles/keep/stop", {}),
+  areas: () => call<Answers["GET /api/tiles/areas"]>("/api/tiles/areas"),
+  remove: (id: string) => call<Answers["DELETE /api/tiles/areas/{area_id}"]>(`/api/tiles/areas/${encodeURIComponent(id)}`, undefined, "DELETE"),
 };
 
 /** The tile (z, x, y) under a point - the picker's thumbnails show the place on screen. */

@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useT, fmtNum } from "../i18n";
 import { useApp } from "../store";
 import { isOnlineBase, type GeoBase } from "../mapBase";
-import { keepApi, useMyMaps, type KeepEstimate, type KeepProgress, type KeptArea } from "../mapLayers";
+import type { KeepEstimate, KeepProgress, KeptArea } from "../api";
+import { keepApi, useMyMaps } from "../mapLayers";
 import { useEscape } from "./Overlays";
 
 /** The area to keep: the recordings' tracks or what is on screen, as [south, west, north, east] (null: none). */

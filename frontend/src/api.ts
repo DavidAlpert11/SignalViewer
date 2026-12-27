@@ -4,7 +4,11 @@ import type { Structure } from "./store/model";
 import { translate } from "./i18n";
 import type { NoiseVerdict } from "./noise";
 import { batcher } from "./dataBatch";
+import type { Answers, Place } from "./api.gen";
 import type { GlanceItem, GlanceStat, MapObject, PinnedSearch } from "./store";
+
+/* ARCH-2: what the routes of the map's objects and of the map answer - made from the server's own types (tools/make_api_types.py) */
+export type { Answers, KeepEstimate, KeepProgress, KeptArea, MapName, MyMap, QuatFound } from "./api.gen";
 
 export type StorageKind = "cache" | "uploads" | "tiles" | "memory";
 /** memory (P2): not on disk - the results kept in memory to be fast, with its limit and per kind */
@@ -43,11 +47,6 @@ export interface SignalInfo {
   quality?: DerivedQuality;             // C3: what was done about missing / infinite values (only when something was)
   version?: string;                     // F34: changes whenever the derived signal's data does
 }
-/** Four signals of a recording that are a quaternion (backend/svcore/quats.py): names as written; the scalar last?; given reference ->
- *  body (`rev`; null: nothing in the recording shows it); `by`: what showed it; `forward` / `other`: the velocity in body axes in
- *  this sense and in the other; `flips`: how often all four turn their sign over (the same attitude). */
-export interface QuatFound { names: string[]; stem: string; scalarBy: "names" | "data" | null; qlast: boolean | null; rev: boolean | null;
-  by: "gyro" | "velocity" | null; fit?: number; forward?: number[]; other?: number[]; flips: number }
 /** C3: a derived signal's missing-data report - samples where a missing input was left out ("skip"),
  *  an integral's gaps bridged ("skip") or where it became unknown ("propagate"), infinite values. */
 export interface DerivedQuality {
@@ -687,7 +686,7 @@ export const api = {
   asideFinding: (id: string, f: { code: string; signals: string[]; name?: string | null; here: boolean; remove?: boolean }) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/aside`, f, "POST"),
   /** REV-S3: an object kept in the recording's names file (or taken back) */
-  quaternions: (id: string) => call<{ quaternions: QuatFound[] }>(`/api/runs/${encodeURIComponent(id)}/quaternions`),
+  quaternions: (id: string) => call<Answers["GET /api/runs/{run_id}/quaternions"]>(`/api/runs/${encodeURIComponent(id)}/quaternions`),
   keepNamedObject: (id: string, object: Partial<NamedObject> & { name: string }, remove = false) =>
     call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/object`, { object, remove }, "POST"),
   /** what this recording's navigation is compared with - kept in its names file; null: the usual choice again */
@@ -929,7 +928,7 @@ export const api = {
     call<FlightExport>("/api/export/acmi", { path, title, objects, rate, places }),
   /** P2: how many samples of each candidate are positions (before it is added) */
   /** N1: the frame of x / y / z positions whose names give none, by their values (ecef / enu / ned, null: unknown) */
-  objectFrames: (objects: string[][], site: boolean[]) => call<{ frames: ("ecef" | "enu" | "ned" | null)[]; by: ("values" | "site")[] }>("/api/objects/frames", { objects, site }),
+  objectFrames: (objects: string[][], site: boolean[]) => call<Answers["POST /api/objects/frames"]>("/api/objects/frames", { objects, site }),
   /** N4: where each measured value does not follow its command */
   poorTracking: (pairs: [string, string][]) => call<{ results: { setpoint: string; measured: string; threshold?: number; delay?: number | null;
     spans: { t0: number; t1: number; peak: number; tPeak: number }[]; error?: string }[] }>("/api/tracking/poor", { pairs }),
@@ -950,8 +949,8 @@ export const api = {
     call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }).then(sentences),
   /** N10: how often each position changes (a point aimed at holds between steps) */
   /** the ballistic coefficient a track's own loss of energy fits (found = false: it keeps its energy - under thrust) */
-  objectDrag: (sources: string[]) => call<{ found: boolean; bc: number; r2: number; n: number }>("/api/objects/drag", { sources }),
-  objectHeld: (objects: string[][]) => call<{ objects: ({ n: number; changes: number } | null)[] }>("/api/objects/held", { objects }),
+  objectDrag: (sources: string[]) => call<Answers["POST /api/objects/drag"]>("/api/objects/drag", { sources }),
+  objectHeld: (objects: string[][]) => call<Answers["POST /api/objects/held"]>("/api/objects/held", { objects }),
   objectPositions: (objects: { lat: string; lon: string }[]) =>
     call<{ objects: { valid: number; total: number }[] }>("/api/object_positions", { objects }),
   /** P1: Tacview CSV files, one per object, into a folder */
@@ -961,8 +960,8 @@ export const api = {
   /** the placed 3D models marked as part of the site (siteModels.ts): the checks and the report judge against them */
   siteModels: (models: { name: string; file: string; lat: number; lon: number; alt?: number; heading: number; scale: number; up: string; color?: string; clearance?: number }[]) =>
     call<{ models: number }>("/api/site/models", { models }, "PUT"),
-  myPlaces: () => call<{ places: import("./store").Place[]; path: string }>("/api/places"),
-  putMyPlaces: (places: import("./store").Place[]) => call<{ places: import("./store").Place[] }>("/api/places", { places }, "PUT"),
+  myPlaces: () => call<Answers["GET /api/places"]>("/api/places"),
+  putMyPlaces: (places: Place[]) => call<Answers["PUT /api/places"]>("/api/places", { places }, "PUT"),
   /** REV-S2: My conditions - a library in the app's folder, by signal name; a file to give a colleague */
   myConditions: () => call<{ conditions: SavedCondition[]; path: string }>("/api/conditions/mine"),
   putMyConditions: (conditions: SavedCondition[]) => call<{ conditions: SavedCondition[] }>("/api/conditions/mine", { conditions }, "PUT"),
@@ -978,9 +977,9 @@ export const api = {
     call<{ templates: import("./investigationKinds").CaseTemplate[] }>("/api/investigations/mine", { templates }, "PUT"),
   exportConditions: (path: string, conditions: SavedCondition[]) => call<{ path: string; conditions: number }>("/api/conditions/export", { path, conditions }),
   importConditions: (path: string) => call<{ conditions: SavedCondition[] }>("/api/conditions/import", { path }),
-  importPlaces: (path: string) => call<{ places: import("./store").Place[]; skipped: number; site?: boolean }>("/api/places/import", { path }),
-  exportPlaces: (path: string, places: import("./store").Place[], title = "") => call<{ path: string; places: number }>("/api/places/export", { path, places, title }),
-  parsePlace: (q: string) => call<{ ok: boolean; lat?: number; lon?: number }>(`/api/places/parse?q=${encodeURIComponent(q)}`),
+  importPlaces: (path: string) => call<Answers["POST /api/places/import"]>("/api/places/import", { path }),
+  exportPlaces: (path: string, places: Place[], title = "") => call<Answers["POST /api/places/export"]>("/api/places/export", { path, places, title }),
+  parsePlace: (q: string) => call<Answers["GET /api/places/parse"]>(`/api/places/parse?q=${encodeURIComponent(q)}`),
   /** FD-1: the angle of attack, Mach, the load factor... of an object: the recording's own, else worked out (svcore/flightdata.py) */
   flightData: async (o: Record<string, unknown>): Promise<FlightData> => {
     const r = await call<Omit<FlightData, "t" | "rows"> & { t: string; rows: (Omit<FlightData["rows"][number], "v"> & { v: string })[] }>("/api/flightdata", o);
@@ -988,7 +987,7 @@ export const api = {
   },
   /** PT-1: what became of the points an object was sent to, and how its recording ended (svcore/outcomes.py) */
   outcomes: (body: { lat: string; lon: string; alt: string | null; aims: { id: string; role: string; lat: string; lon: string; alt: string | null }[] }) => call<Outcomes>("/api/outcomes", body),
-  groundAt: (lat: number, lon: number) => call<{ ground: number | null; step: number | null }>(`/api/ground?lat=${lat}&lon=${lon}`),
+  groundAt: (lat: number, lon: number) => call<Answers["GET /api/ground"]>(`/api/ground?lat=${lat}&lon=${lon}`),
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>
     call<{ moments: StoryMoment[] }>("/api/story", body).then(sentences),
@@ -1111,7 +1110,7 @@ export const api = {
   getSettings: () => call<{ settings: Record<string, unknown>; offlineForced?: boolean }>("/api/settings"),
   putSettings: (changes: Record<string, unknown>) => call<{ settings: Record<string, unknown> }>("/api/settings", { changes }, "PUT"),
   /** LM-1: is the map's background an online layer (only then the server fetches finer ground heights) */
-  groundOnline: (on: boolean) => call<{ on: boolean }>("/api/terrain/online", { on }, "PUT"),
+  groundOnline: (on: boolean) => call<Answers["PUT /api/terrain/online"]>("/api/terrain/online", { on }, "PUT"),
   putAutosave: (state: unknown) => call<{ ok: boolean }>("/api/autosave", state),
   restore: (runs: unknown[]) => call<{ restored: RunInfo[]; missing: any[] }>("/api/session/restore", { runs }),
   // --- F1 / F2 / F3 (svcore/filestruct.py, windowstats.py, runinfo.py)
