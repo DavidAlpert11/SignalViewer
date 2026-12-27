@@ -46,6 +46,7 @@ describe("a column by any name", () => {
 
   it("a limit as a person writes it, and what is no name", () => {
     expect(limitOf("miss distance [m] < 5")).toEqual({ column: "miss distance [m]", op: "<", value: 5 });
+    expect(limitOf("a__b <= 3")).toEqual({ column: "a__b", op: "<=", value: 3 });        // (as the server writes it: study_edit.rename_column)
     expect(renameNames("miss distance < 5", { "miss distance": "miss" })).toBe("miss < 5");
     for (const x of ["a - b < 5", "a * 2 < 5", "a < b", "abs(a) < 5", "a + b", "a < 5 and b < 3"]) expect(limitOf(x)).toBeNull();
   });

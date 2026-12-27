@@ -13,7 +13,7 @@ export type Op = ">=" | "<=" | "==" | "!=" | ">" | "<";
 const OP = "(>=|<=|==|!=|>|<)";
 const TURNED: Record<Op, Op> = { ">=": "<=", "<=": ">=", ">": "<", "<": ">", "==": "==", "!=": "!=" };
 
-export const plainName = (c: string): boolean => PLAIN.test(c) && !WORDS.has(c) && !c.includes("__") && c.normalize("NFKC") === c;
+export const plainName = (c: string): boolean => PLAIN.test(c) && !WORDS.has(c) && !/^__|__$/.test(c) && c.normalize("NFKC") === c;
 export const ref = (c: string): string => (plainName(c) ? c : `col(${JSON.stringify(c)})`);
 /** What a quoted name says ("..." as JSON writes it, '...' as Python does). */
 const unquote = (q: string): string => q.slice(1, -1).replace(/\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)/g, (_m, x: string) => (x.length > 1 ? String.fromCharCode(parseInt(x.slice(1), 16)) : ({ n: "\n", t: "\t", r: "\r" } as Record<string, string>)[x] ?? x));
