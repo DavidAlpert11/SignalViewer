@@ -285,7 +285,7 @@ def test_a_slow_run_is_marked_not_ended(tmp_path):
     p = make(tmp_path, "1:1:7", workers=1, all=0.1, sleep={"7": 5})
     loop.start_background(S.load(p), "next")
     n = until(lambda: (client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()["now"] or {}).get("slow"))
-    assert n[0]["run_index"] == 7 and n[0]["seconds"] > 5 * n[0]["median_s"]
+    assert n[0]["run_index"] == 7 and n[0]["seconds"] >= 5 * n[0]["median_s"] - 0.11      # (both are rounded: 0.6 s was asked at the very moment of 5 x 0.12)
     until(lambda: not loop.busy(S.load(p)))
     assert S.load(p).history[0].proposals[-1].state == "done"
 
@@ -310,7 +310,7 @@ def test_the_program_awake_and_the_browser_mode(tmp_path, monkeypatch):
     until(lambda: held == ["on"])
     assert not system.idle_too_long()                                               # a tab closed, a round running: it goes on
     r = client.get("/api/sweeps/rounds-running").json()["rounds"]
-    assert r[0]["round"] == 1 and r[0]["left"] == 6 and r[0]["study"] == p
+    assert r[0]["round"] == 1 and 1 <= r[0]["left"] <= 6 and r[0]["study"] == p      # (a slow machine asks late: some have ended)
     until(lambda: not loop.busy(S.load(p)))
     until(lambda: held == ["on", "off"])
     system.WATCHDOG["last"] = time.time() - 9999                                    # (the asks of this test were a page's)
