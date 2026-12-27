@@ -75,7 +75,7 @@ def _made(folder):
 @contextlib.contextmanager
 def _world(folder):
     """The app on files of its own, offline, with the same ids and the same clock every time."""
-    from app import mymaps, prefs, tilekeep, tiles
+    from app import basemap, mymaps, photo, prefs, tilekeep, tiles
     n = [0]
 
     def uid():
@@ -86,7 +86,10 @@ def _world(folder):
     from svcore import places
     with mock.patch.object(tiles, "CACHE", os.path.join(folder, "tiles")), mock.patch.object(prefs, "APP_DIR", folder), \
             mock.patch.object(tilekeep, "uuid", ids), mock.patch.object(mymaps, "uuid", ids), mock.patch.object(places, "uuid", ids), \
-            mock.patch.object(tilekeep, "time", now), mock.patch.dict(os.environ, {"SV_OFFLINE": "1"}):
+            mock.patch.object(tilekeep, "time", now), mock.patch.dict(os.environ, {"SV_OFFLINE": "1"}), \
+            mock.patch.dict(tilekeep._job, {"running": False}, clear=True), mock.patch.dict(basemap._TR_MEM, clear=True), mock.patch.dict(basemap._HGT, clear=True), \
+            mock.patch.object(basemap, "_terrain_version", 0), mock.patch.object(tiles, "_offline_until", 0.0), mock.patch.dict(tiles._policy_cache, clear=True), \
+            mock.patch.dict(photo._seen, {"at": 0.0, "src": []}, clear=True):      # (what the tests before this one left in the app's memory)
         yield
 
 
