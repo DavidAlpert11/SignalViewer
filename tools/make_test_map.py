@@ -2,12 +2,14 @@
 
   python tools/make_test_map.py [-n 4] [--keep DIR]     at the end of a round (needs pytest-cov, in requirements-dev.txt; about twice a plain run)
   python tools/make_test_map.py --from DIR              only the two files again, from a run kept in DIR
+  ... --times all.xml                                   the seconds from a plain run (pytest --junitxml=all.xml, alone on the machine), not from the
+                                                        recorded one: coverage slows some tests twice and others not at all
 
   tools/test_map.json      file -> function -> the test files that run it      read by `python tools/arch.py tests`
   tools/test_layers.json   each test's layer, each file's seconds              read by tools/layers.py (pytest --layer, the parts on GitHub)
 
 Core is chosen by measure: again and again the test that adds most lines not run yet for a second of its time, until SECONDS are spent
-or 99 % of the lines are run. A function called while a module loads is known by every test: only what a test itself called is counted.
+or 99 % of the lines are run (and what ALWAYS names). A function called while a module loads is known by every test: only what a test itself called is counted.
 """
 import argparse
 import ast
@@ -22,17 +24,18 @@ import statistics
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree
 
 import layers
 
 ROOT = layers.ROOT
 BACK = os.path.join(ROOT, "backend")
 MOST = 12                                                                # more test files than this: the ones that run fewest other functions
-SECONDS = 240                                                            # of tests in core, all processes together: a minute and more on 4 cores
+SECONDS = 225                                                            # of tests chosen by measure, all processes together: a minute on 4 cores
+PHASES = ("setup", "call", "teardown")
 START = .03                                                              # what a test costs beside its own time (pytest, the report)
-# in core whatever they add: every engine once and every way of running once (the whole table, 20 pairs, is minutes: in all)
-ALWAYS = [f"backend/tests/test_study_cases.py::test_every_engine_with_every_run_mode[{p}]"
-          for p in ("pool-one_at_a_time", "near-parallel", "genetic-wrapper", "external-envelope_json", "manual-parallel")]
+# in core whatever they add, beside SECONDS: every way of choosing the next round with every way of running it, each pair once
+ALWAYS = ("backend/tests/test_study_cases.py::test_every_engine_with_every_run_mode[",)
 SYSTEM = re.compile(r"/test_(updates?|package|release)_\w*\.py::")        # beside every test that started a program
 
 
@@ -81,6 +84,19 @@ def heard(folder):
     return took, started
 
 
+def plain_times(took, junit):
+    """the seconds of a plain run, each test's divided as the recorded run divided them"""
+    for t in xml.etree.ElementTree.parse(junit).getroot().iter("testcase"):
+        test = t.get("classname").replace(".", "/") + ".py::" + t.get("name")
+        if test not in took:                                             # a test of a class: backend.tests.test_x.TestY
+            path, _, cls = t.get("classname").rpartition(".")
+            test = path.replace(".", "/") + f".py::{cls}::" + t.get("name")
+        if test in took:
+            was = sum(took[test].get(w, 0) for w in PHASES)
+            for w in PHASES:
+                took[test][w] = float(t.get("time")) * (took[test].get(w, 0) / was if was else w == "call")
+
+
 def file_of(test):
     return test.split("::")[0].split("/")[-1][:-3]
 
@@ -95,7 +111,7 @@ def choose(ran, took):
     for t, s in took.items():
         if s.get("setup", 0) > .3:
             big[file_of(t)].append(s["setup"])
-    cost = {t: sum(s.get(w, 0) for w in ("setup", "call", "teardown")) + START for t, s in took.items() if "skipped" not in s}
+    cost = {t: sum(s.get(w, 0) for w in PHASES) + START for t, s in took.items() if "skipped" not in s}
     own = {t: does[f"{t}|setup"] | does[f"{t}|run"] | does[f"{t}|teardown"] for t in cost}
     have, core, spent, opened = set(), [], 0.0, set()
 
@@ -111,19 +127,20 @@ def choose(ran, took):
         opened.add(file_of(t))
         core.append(t)
         spent += s
-    for t in ALWAYS:
-        if t in cost:
+    for t in sorted(cost):
+        if t.startswith(ALWAYS):
             take(t, worth(t)[1])
-    heap = [(-worth(t)[0], t) for t in cost if t not in core]
+    most = spent + SECONDS
+    heap = [(-worth(t)[0], t) for t in cost if not t.startswith(ALWAYS)]
     heapq.heapify(heap)
-    while heap and spent < SECONDS and len(have) < .99 * len(ran):
+    while heap and spent < most and len(have) < .99 * len(ran):
         _, t = heapq.heappop(heap)
         w, s = worth(t)
         if not w:
             continue
         if heap and w < -heap[0][0]:                                     # what it adds shrank since it was weighed: back in its place
             heapq.heappush(heap, (-w, t))
-        elif spent + s <= SECONDS:
+        elif spent + s <= most:
             take(t, s)
     return core, spent, len(have), len(ran)
 
@@ -141,7 +158,7 @@ def make_layers(ran, took, started):
         for name, ts in sorted(tests.items()):
             some = {k: [t.partition("[")[2][:-1] for t in ts if t in of] for k, of in (("c", core), ("s", system)) if any(t in of for t in ts)}
             said[name] = "".join(some) if all(len(v) == len(ts) for v in some.values()) else some
-        seconds = sum(took[t].get(w, 0) for ts in tests.values() for t in ts for w in ("setup", "call", "teardown"))
+        seconds = sum(took[t].get(w, 0) for ts in tests.values() for t in ts for w in PHASES)
         out[f] = {"s": round(seconds, 1), "tests": said}
     says = {"tests": len(took), "core": len(core), "core seconds": round(spent), "lines the core runs, of what all run": round(have / max(every, 1), 3)}
     layers.save({**layers.load(), "measured": says, "backend": out})
@@ -183,6 +200,7 @@ def main():
     ap.add_argument("-n", default="4", help="processes")
     ap.add_argument("--keep", help="the folder the run is kept in (and goes on from)")
     ap.add_argument("--from", dest="made", help="no run: a folder kept before")
+    ap.add_argument("--times", help="the junit file of a plain run: its seconds count")
     a = ap.parse_args()
     folder = os.path.abspath(a.made or a.keep or tempfile.mkdtemp(prefix="sv-map-"))
     os.makedirs(folder, exist_ok=True)
@@ -191,7 +209,10 @@ def main():
     ran = lines_run(folder)
     if not ran:
         sys.exit(f"{folder}: no coverage in it - is pytest-cov installed (pip install -r requirements-dev.txt)?")
-    make_layers(ran, *heard(folder))
+    took, started = heard(folder)
+    if a.times:
+        plain_times(took, a.times)
+    make_layers(ran, took, started)
     make_map(ran)
 
 
