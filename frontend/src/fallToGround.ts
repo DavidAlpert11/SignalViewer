@@ -46,6 +46,9 @@ async function pickTracks(all: MapObject[], title: string): Promise<MapObject[] 
   return can.filter((c) => ids.includes(c.o.id)).map((c) => c.o);
 }
 
+/** A prediction looks like one: dashed, in the colour of the object it belongs to (with several objects all of them were red). */
+const LOOK = { track: "dash" as const };
+
 /** One object continued to the ground: its three signals, then the object beside it on the same map. */
 export async function fallOf(plotId: string, o: MapObject, from: number | null, bc: number): Promise<string | null> {
   if (!o.alt) return null;
@@ -61,7 +64,7 @@ export async function fallOf(plotId: string, o: MapObject, from: number | null, 
   }
   const L = useApp.getState().lang;
   actions.addObjects(plotId, [{ ...o, id: `${o.id}-fall-${Date.now().toString(36)}`, name: translate(L, "fallName", { name: o.name }), lat: ids[0], lon: ids[1], alt: ids[2],
-    roll: null, pitch: null, yaw: null, qw: null, qx: null, qy: null, qz: null, trackColor: "object", colorSig: null, color: "#E03131" } as MapObject]);
+    roll: null, pitch: null, yaw: null, qw: null, qx: null, qy: null, qz: null, trackColor: "object", colorSig: null, ...LOOK } as MapObject]);
   return ids[2];
 }
 
@@ -105,7 +108,7 @@ export async function shadowImpact(plotId: string): Promise<void> {
         made.push(r.id);
       }
       adds.push({ ...o, id: `${o.id}-shadow-${Date.now().toString(36)}${adds.length}`, name: translate(L, "shadowName", { name: o.name }), lat: ids[0], lon: ids[1], alt: null,
-        roll: null, pitch: null, yaw: null, qw: null, qx: null, qy: null, qz: null, trackColor: "object", colorSig: null, color: "#E03131", aim: "impact" } as MapObject);
+        roll: null, pitch: null, yaw: null, qw: null, qx: null, qy: null, qz: null, trackColor: "object", colorSig: null, ...LOOK, aim: "impact", aimFrom: o.id } as MapObject);
     }
     actions.addObjects(plotId, adds);            // FI 5c: every object's point in one commit - one Undo
     // the message's Undo takes the made signals away too, and their points with them (they live on the server: the

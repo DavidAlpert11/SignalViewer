@@ -20,10 +20,25 @@ def _place(store: Any, sid: str) -> Tuple[np.ndarray, np.ndarray]:
     return t, v / 1e7 if big else v
 
 
+def recording_of(store: Any, sid: str) -> Optional[str]:
+    """the open recording a signal comes from: a made one (a position turned from metres, say) from that of its first source"""
+    for _ in range(50):
+        rid, name = sid.split("/", 1)
+        if rid != "derived":
+            return rid if rid in store.runs else None
+        made = store.derived.get(name)
+        if made is None or not made.sources:
+            return None
+        sid = made.sources[0]
+    return None
+
+
 def of_track(store: Any, lat: str, lon: str, alt: Optional[str], aims: Sequence[Mapping[str, Any]],
              opts: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """{"points": [...], "end": {...} | None} of the object at `lat` / `lon` / `alt`; aims: its {"id", "role", "lat", "lon", "alt"}"""
-    rid = lat.split("/", 1)[0]
+    rid = recording_of(store, lat)
+    if rid is None:
+        raise KeyError(lat)
     tr = track_of(store, ObjectTrackRequest(lat=lat, lon=lon, alt=alt))
     t, la, lo = (_array(tr[k], np.float64) for k in ("t", "lat", "lon"))
     al, ground = _array(tr.get("alt"), np.float32), _array(tr.get("ground"), np.float32)
@@ -41,4 +56,7 @@ def of_track(store: Any, lat: str, lon: str, alt: Optional[str], aims: Sequence[
             continue                                                         # its signal is no longer open: the others stay
     ok = np.isfinite(la) & np.isfinite(lo)
     line = [(t[ok], la[ok]), (t[ok], lo[ok])] + ([(t[ok], al[ok])] if al is not None and np.isfinite(al[ok]).all() else [])
-    return {"points": outcomes.points(line, given, values), "end": outcomes.the_end(t, la, lo, al, ground, events)}
+    # a fall that was worked out ("to the ground") ends on the ground by its making: nothing hit anything
+    made = store.derived.get(lat.split("/", 1)[1]) if lat.startswith("derived/") else None
+    end = None if made is not None and made.op == "ballistic" else outcomes.the_end(t, la, lo, al, ground, events)
+    return {"points": outcomes.points(line, given, values), "end": end}

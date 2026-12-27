@@ -764,7 +764,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       // every jump of the position or height kept (CLAUDE.md: no point left out of a picture)
       const hs = Float64Array.from({ length: tr.t.length }, (_, i) => heightAt(o, tr, i));
       // a point aimed at with no height of its own: at the height the vehicle passed it - on the ground far below, every one looked missed
-      const ref = o.aim && !o.alt ? objects.find((x) => x.id === refId) : undefined, rt = ref && tracks[ref.id];
+      const ref = o.aim && !o.alt ? objects.find((x) => x.id === (o.aimFrom ?? refId)) : undefined, rt = ref && tracks[ref.id];
       if (ref && rt) passHeights(ref, rt, tr, hs);
       aimHeights.current.set(o.id, ref && rt ? hs : null);
       const idx: number[] = [], pos: import("cesium").Cartesian3[] = [];

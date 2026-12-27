@@ -49,12 +49,19 @@ def test_what_never_left_the_ground_has_no_end():
 
 
 def test_the_ground_under_it_is_the_terrains():
-    t, la, lo, al = flight(down=40.0)
+    t, la, lo, al = flight(down=40.0, rest=0.0)
     # over a valley 60 m deep: it "ended" at the height it started from, 60 m in the air
     end = outcomes.the_end(t, la, lo, al, ground=np.interp(t, [0, 80], [500, 440]), events=())
     assert end is None or end["kind"] == "air"
     # two frames that do not meet (a simulation at the sea level, over mountains): level with its own start
     assert outcomes.the_end(t, la, lo, al, ground=np.full(len(t), 2000.0))["kind"] == "impact"
+
+
+def test_standing_still_after_a_hard_stop_is_the_ground_whatever_the_terrain_says():
+    t, la, lo, al = flight(down=40.0)
+    assert outcomes.the_end(t, la, lo, al, ground=np.full(len(t), 200.0))["kind"] == "impact"      # 300 m over the terrain, by its own heights
+    t, la, lo, al = flight(down=40.0, rest=0.0)                              # nothing after it: it cannot be told
+    assert outcomes.the_end(t, la, lo, al, ground=np.full(len(t), 200.0))["kind"] == "air"
 
 
 def held(t, pts):
@@ -83,3 +90,33 @@ def test_a_target_has_its_miss():
     tg = {"id": "g", "role": "target", "lat": (t, np.full(len(t), la[400])), "lon": (t, np.full(len(t), 35.0 + 40 / 94370))}
     got = outcomes.points([(t, la), (t, lo), (t, al)], [tg], chain.options({}))
     assert len(got) == 1 and got[0]["pass"] == pytest.approx(40, rel=0.05) and got[0]["t"] == pytest.approx(t[400], abs=0.3)
+
+
+def test_a_predicted_fall_is_not_an_impact(tmp_path):
+    """"Continue to the ground" ends at the ground at 40 m/s because it was worked out so: the map must not say it hit it (2026-12-27)."""
+    from app.outcomes import of_track
+    from app.store import Store
+    t, la, lo, al = flight(cut=60.0)
+    p = tmp_path / "cut.csv"
+    np.savetxt(p, np.c_[t, la, lo, al], delimiter=",", fmt="%.9f", comments="", header="time,u.lat,u.lon,u.alt")
+    s = Store()
+    r = s.open_file(str(p)).id
+    src = [f"{r}/u.{k}" for k in ("lat", "lon", "alt")]
+    assert of_track(s, *src, [])["end"]["kind"] == "air"
+    ids = ["derived/" + s.add_derived("ballistic", src, {"out": k}, f"u to the ground.{k}").name for k in ("lat", "lon", "alt")]
+    assert of_track(s, *ids, [])["end"] is None
+
+
+def test_a_position_made_here_has_its_outcome_and_its_numbers(tmp_path):
+    from app.flightdata import of_object
+    from app.objecttrack import ObjectTrackRequest
+    from app.outcomes import of_track
+    from app.store import Store
+    t, la, lo, al = flight(down=40.0)
+    p = tmp_path / "hit.csv"
+    np.savetxt(p, np.c_[t, la, lo, al], delimiter=",", fmt="%.9f", comments="", header="time,u.lat,u.lon,u.alt")
+    s = Store()
+    r = s.open_file(str(p)).id
+    ids = ["derived/" + s.add_derived("affine", [f"{r}/u.{k}"], {"gain": 1, "bias": 0}, f"moved.{k}").name for k in ("lat", "lon", "alt")]
+    assert of_track(s, *ids, [])["end"]["kind"] == "impact"
+    assert {x["key"] for x in of_object(s, ObjectTrackRequest(lat=ids[0], lon=ids[1], alt=ids[2]), "uav")["rows"]} >= {"mach", "nz"}

@@ -29,7 +29,8 @@ def of_object(store: Any, req: Any, kind: str, wind: Tuple[float, float] = (0.0,
         att = tuple(np.radians(a) if tr["units"].get(k) != "rad" else a for k, a in zip(("roll", "pitch", "yaw"), ang) if a is not None)
     r = fd.work_out(t, lat, lon, alt, att, kind, wind)                     # type: ignore[arg-type]
     rid, name = req.lat.split("/", 1)
-    own = fd.recorded([s["name"] for s in store.describe(store.get(rid))["signals"]], name)
+    # (a position made here has nothing recorded beside it)
+    own = fd.recorded([s["name"] for s in store.describe(store.get(rid))["signals"]], name) if rid in store.runs else {}
     ok = np.flatnonzero(np.isfinite(t))
     at = ok if len(ok) <= MOST else ok[np.unique(np.linspace(0, len(ok) - 1, MOST).astype(int))]
     rows = []

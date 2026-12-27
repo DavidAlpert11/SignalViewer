@@ -320,6 +320,9 @@ def test_where_it_would_land_offers_every_files_tracks_and_one_undo_takes_them_a
     added = S(pg, f"({MAP}).objects.slice({before})")
     assert sorted(o["id"].split("-shadow-")[0] for o in added) == sorted(tracks)
     assert all(o["aim"] == "impact" for o in added)
+    # each belongs to its own object: its line from it, its colour, dashed (all were red, their lines from the reference: 2026-12-27)
+    own = {o["id"]: o for o in S(pg, f"({MAP}).objects")}
+    assert all(o["aimFrom"] == o["id"].split("-shadow-")[0] and o["color"] == own[o["aimFrom"]]["color"] and o["track"] == "dash" for o in added)
     assert S(pg, "s.runs.find(r => r.format === 'derived').signals.length") == derived0 + 8
     pg.evaluate("document.activeElement && document.activeElement.blur()")
     pg.keyboard.press("Control+z")                                            # one step: all four points off the map

@@ -76,6 +76,11 @@ def the_end(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
     low = float(up[top:].min())
     k = top + int(np.argmax(up[top:] <= low + 1.0))
     sink, speed = rates(float(t[k]))
+    # stopped dead and still for a second: that is the ground, whatever the terrain says there (a simulation has a height of its own)
+    after = t >= t[k]
+    still = float(t[-1] - t[k]) >= 1.0 and np.ptp(alt[after]) < 2.0 and np.ptp(lat[after]) * 110540.0 < 2.0 and np.ptp(lon[after]) * 111320.0 < 2.0
+    if still and sink >= HARD:
+        return row("impact", float(t[k]), "sink", up=float(alt[k] - alt[0]), sink=sink, speed=speed)
     if low > max(LOW, sink):
         s, v = rates(float(t[-1]))
         return row("air", float(t[-1]), "end", up=float(alt[-1] - alt[0]), sink=s, speed=v) if np.hypot(s, v) >= 3.0 else None
