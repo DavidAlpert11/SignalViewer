@@ -1295,7 +1295,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     // P9: the error surface is metres wide - drawn while the camera is within 3 km of the reference (from
     // further it is under a pixel, and a see-through surface is not free on a slow graphics card)
     if (errPrim.current) errPrim.current.show = !clean && !!primary && cz.Cartesian3.distance(cam.positionWC, primary.pos) < 3000;
-    setReadout(primary ? { primary, rel } : null);
+    setReadout(primary ? { primary, rel, second: states.get(pair.secondary ?? "") ?? null, at: cur.on ? cur.t1 : null } : null);
     // a thin ring around the object chosen on the map and the one the camera is on, and only that is a ring - none at rest:
     // around every first object it covered the vehicle a person came to look at
     S.rings?.removeAll();
@@ -1611,6 +1611,11 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const showBox = plot.showReadout !== false;
   const primaryObj = readout ? objects.find((x) => x.id === readout.primary.id) : undefined;
   const secondaryName = plot.relHidden ? null : objects.find((o) => o.id === pairOf(plot).secondary)?.name;
+  const secondObj = readout?.second ? objects.find((x) => x.id === readout.second!.id) : undefined;
+  const pairNow = readout?.second && primaryObj && secondObj ? { p: readout.primary, s: readout.second, kindP: kindOf(primaryObj), kindS: kindOf(secondObj), t: readout.at } : null;
+  const pairRange = pairNow && cz ? cz.Cartesian3.distance(pairNow.p.pos, pairNow.s.pos) : undefined;
+  // the two side by side in the relation box: the reference's own box would say the same again
+  const sideBySide = !!pairNow && !plot.relPlace && !plot.relHidden && !plot.relFolded && plot.relView !== "list";
   const reFit = () => { scene3.current.fitted = false; setTracks((x) => ({ ...x })); };
   /** Fit everything (the bar's button, a double-click): the camera Free again, every track in view */
   const fitFree = (view: "angle" | "above" | "side" = above ? "above" : level ? "side" : "angle") => { viewRef.current = view; if (plot.followObject) actions.setMapCamera(plot.id, null); reFit(); };
@@ -1748,7 +1753,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       <div className={`map-dock map-dock-start${small ? " small" : ""}`}>
         {!clean && objects.some((o) => objColors[o.id]) && <DockCard id="keys" label={t("mapKeysCard")} small={small} openId={dockOpen} setOpenId={setDockOpen}><TrackKeys objects={objects} colors={objColors} /></DockCard>}
         {/* in the UI's direction; every number set left-to-right on its own (Hebrew names around them) */}
-        {readout && showBox && !clean && (<DockCard id="data" label={readout.primary.name} small={small} openId={dockOpen} setOpenId={setDockOpen}>
+        {readout && showBox && !clean && !(sideBySide && !small) && (<DockCard id="data" label={readout.primary.name} small={small} openId={dockOpen} setOpenId={setDockOpen}>
           <div className="globe3d-readout" dir={lang === "he" ? "rtl" : "ltr"} aria-live="off">
             <b><i className="hud-dot" style={{ background: readout.primary.color }} />{readout.primary.name}</b>
             <span><bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi></span>
@@ -1788,7 +1793,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
           </div>
         )}
         {dispState && !clean && <DockCard id="fd" label={t("g3Display")} small={small} openId={dockOpen} setOpenId={setDockOpen}><div className="g3-fd"><FlightDisplay s={dispState} /></div></DockCard>}
-        {!clean && (allObjs.length > 1 || (allObjs.length > 0 && places.length > 0)) && <DockCard id="rel" label={t("relPanel")} small={small} openId={dockOpen} setOpenId={setDockOpen}><RelationPanel plot={plot} objects={allObjs} tracks={tracks} /></DockCard>}
+        {!clean && (allObjs.length > 1 || (allObjs.length > 0 && places.length > 0)) && <DockCard id="rel" label={pairNow && pairRange !== undefined ? <>{pairNow.p.name} · <bdi dir="ltr">{fmtDistance(pairRange, lang)}</bdi> · {pairNow.s.name}</> : t("relPanel")} small={small} openId={dockOpen} setOpenId={setDockOpen}><RelationPanel plot={plot} objects={allObjs} tracks={tracks} now={pairNow} /></DockCard>}
       </div>
     </div>
   );

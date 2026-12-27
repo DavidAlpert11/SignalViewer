@@ -9,6 +9,9 @@ from svcore import flightdata as fd
 
 MOST = 20000                                      # values sent: a readout at the cursor, not a picture (every value: the signals themselves)
 
+# a recorded value and the one the track gives part by more than this, in the middle of the recording
+APART = {"fpa": 2.0, "alpha": 2.0, "beta": 2.0, "mach": 0.03, "nz": 0.2}
+
 
 def of_object(store: Any, req: Any, kind: str, wind: Tuple[float, float] = (0.0, 0.0)) -> Dict[str, Any]:
     """{"t", "rows": [{"key", "unit", "group", "v", "from"}], "why"} for the object of an ObjectTrackRequest; "from": the recorded signal
@@ -31,17 +34,20 @@ def of_object(store: Any, req: Any, kind: str, wind: Tuple[float, float] = (0.0,
     at = ok if len(ok) <= MOST else ok[np.unique(np.linspace(0, len(ok) - 1, MOST).astype(int))]
     rows = []
     for q in fd.QUANTITIES:
-        y, src = r["values"].get(q.key), None
+        y, src, how = r["values"].get(q.key), None, None
         if q.key in own:
             ts, ys = (np.asarray(x, dtype=np.float64) for x in store.signal(f"{rid}/{own[q.key]}"))
             good = np.isfinite(ts) & np.isfinite(ys)
             if good.sum() > 1:
-                y, src = np.interp(t, ts[good], ys[good], left=np.nan, right=np.nan), own[q.key]
-                if q.unit == "deg" and ("rad" in src or ("deg" not in src and tr["units"].get("pitch") == "rad")):
-                    y = np.degrees(y)
+                src = own[q.key]
+                y, how = fd.in_unit(q, src, np.interp(t, ts[good], ys[good], left=np.nan, right=np.nan), y, tr["units"].get("pitch") == "rad")
+        # FD-2: the recorded one stays the value; that the track says something else is said beside it
+        gap = np.abs(y - r["values"][q.key]) if src is not None and y is not None and q.key in APART and q.key in r["values"] else np.array([])
+        gap = gap[np.isfinite(gap)]
+        far = float(np.median(gap)) if len(gap) >= 20 else 0.0
         if y is None or not np.isfinite(y[at]).any():
             continue
-        rows.append({"key": q.key, "unit": q.unit, "group": q.group, "from": src,
+        rows.append({"key": q.key, "unit": q.unit, "group": q.group, "from": src, "unitBy": how, "apart": far if far > APART.get(q.key, np.inf) else None,
                      "v": base64.b64encode(y[at].astype(np.float32).tobytes()).decode()})
     return {"t": base64.b64encode(t[at].astype(np.float64).tobytes()).decode(), "rows": rows, "rad": tr["units"].get("pitch") == "rad", "window": r["window"],
             "why": {k: v for k, v in r["why"].items() if k not in {x["key"] for x in rows}}}

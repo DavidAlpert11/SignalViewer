@@ -5,6 +5,7 @@ What it is NOT: a measurement. The velocity is of the track, over the ground; wi
 and the airspeed are as in still air. Two derivatives of a position are mostly noise when it is a receiver's: the noise is measured from the
 track itself, the window grows (1, 2, 4 s) until the answer stands over it - and where it does not, there is no number.
 """
+import re
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 import numpy as np
@@ -24,14 +25,14 @@ class Quantity(NamedTuple):
 
 
 QUANTITIES: Tuple[Quantity, ...] = (
-    Quantity("fpa", "deg", "path", ("alt",), ("gamma", "fpa", "flight_path_angle")),
+    Quantity("fpa", "deg", "path", ("alt",), ("gamma", "fpa", "flightpathangle", "pathangle")),
     Quantity("turn", "deg/s", "path", ()),
     Quantity("radius", "m", "path", ()),
-    Quantity("alpha", "deg", "air", ("alt", "attitude", "wing"), ("alpha", "aoa", "alfa")),
-    Quantity("beta", "deg", "air", ("alt", "attitude", "wing"), ("beta", "aos", "sideslip", "ssa")),
-    Quantity("mach", "", "air", ("alt", "wing"), ("mach",)),
-    Quantity("qbar", "Pa", "air", ("alt", "wing"), ("qbar", "dynamic_pressure")),
-    Quantity("nz", "g", "load", ("alt",), ("nz", "n_z", "load_factor", "gload")),
+    Quantity("alpha", "deg", "air", ("alt", "attitude", "wing"), ("alpha", "aoa", "alfa", "angleofattack")),
+    Quantity("beta", "deg", "air", ("alt", "attitude", "wing"), ("beta", "aos", "ssa", "sideslip", "sideslipangle", "angleofsideslip")),
+    Quantity("mach", "", "air", ("alt", "wing"), ("mach", "machno", "machnumber", "ma")),
+    Quantity("qbar", "Pa", "air", ("alt", "wing"), ("qbar", "dynamicpressure", "dynpress")),
+    Quantity("nz", "g", "load", ("alt",), ("nz", "loadfactor", "gload")),
     Quantity("energy", "m", "load", ("alt",)),
 )
 WINGED = ("aircraft", "uav", "missile")
@@ -212,12 +213,68 @@ def one(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict[str, Any]) ->
     return t, r["values"][out]
 
 
+# how many of the unit a value is shown in (Quantity.unit) one of the written unit is
+UNITS: Dict[str, Dict[str, float]] = {
+    "deg": {"deg": 1.0, "degs": 1.0, "degree": 1.0, "degrees": 1.0, "°": 1.0, "rad": 180 / np.pi, "rads": 180 / np.pi, "radian": 180 / np.pi, "radians": 180 / np.pi,
+            "mrad": 0.18 / np.pi, "cdeg": 0.01},
+    "g": {"g": 1.0, "gs": 1.0, "m/s2": 1 / G0, "m/s²": 1 / G0, "m/s^2": 1 / G0, "mps2": 1 / G0, "m/s/s": 1 / G0},
+    "Pa": {"pa": 1.0, "hpa": 100.0, "mbar": 100.0, "kpa": 1000.0, "psf": 47.880259, "psi": 6894.7573},
+}
+
+
+def name_and_unit(leaf: str) -> Tuple[str, str]:
+    """a signal's own name without its case, its separators and its unit, and the unit written with it: "ALPHA_deg", "Angle of Attack [rad]"
+    -> ("alpha", "deg"), ("angleofattack", "rad"). A unit is a word of its own: the "rad" of "radar" is none"""
+    m = re.fullmatch(r"(.*?)\s*[\[(]([^\])]*)[\])]\s*", leaf)
+    name, unit = (m[1], m[2].strip().lower()) if m else (leaf, "")
+    words = [w for w in re.split(r"[^0-9A-Za-z°]+", re.sub(r"(?<=[a-z])(?=[A-Z])", " ", name)) if w]
+    if not unit and len(words) > 1 and any(words[-1].lower() in u for u in UNITS.values()) and words[-1].lower() not in ("g",):
+        unit = words.pop().lower()
+    return "".join(words).lower(), unit
+
+
 def recorded(names: List[str], beside: str) -> Dict[str, str]:
-    """the recording's own signals of these quantities, beside the object's position (`6dof.lat` -> `6dof.alpha`): {key: signal name}"""
-    head = beside.rsplit(".", 1)[0] + "." if "." in beside else ""
+    """the recording's own signals of these quantities: {key: signal name}. Beside the object's position first (`6dof.lat` -> `6dof.alpha`);
+    else the only one there is in the recording, where no other object has it beside a position of its own (ArduPilot's `AOA.AOA`)"""
+    def split(n: str) -> Tuple[str, str]:
+        bare = n.split(" [")[0]
+        k = bare.rfind(".") + 1
+        return n[:k], n[k:]
+    head = split(beside)[0]
+    placed = {split(n)[0] for n in names if name_and_unit(split(n)[1])[0] in ("lat", "latitude")} - {head}
+    by: Dict[str, List[str]] = {}
+    for n in names:
+        by.setdefault(name_and_unit(split(n)[1])[0], []).append(n)
     out: Dict[str, str] = {}
     for q in QUANTITIES:
-        for n in names:
-            if n.startswith(head) and n[len(head):].split(" [")[0].strip().lower() in q.names:
-                out.setdefault(q.key, n)
+        found = [n for w in q.names for n in by.get(w, ())]
+        near = [n for n in found if split(n)[0] == head]
+        free = [n for n in found if split(n)[0] not in placed]
+        if near or (len(found) == 1 and free):
+            out[q.key] = (near or free)[0]
     return out
+
+
+def in_unit(q: Quantity, name: str, y: np.ndarray, worked: Optional[np.ndarray], attitude_rad: Optional[bool] = None) -> Tuple[np.ndarray, str]:
+    """a recorded signal in the unit it is shown in, and how the unit was known: "written"; "compared" with what the track gives;
+    "size" (a value only one of them reaches); "guess" - the screen says so"""
+    unit = name_and_unit(name[name.split(" [")[0].rfind(".") + 1:])[1]
+    known = UNITS.get(q.unit)
+    if known is None or unit in known:
+        return y * (known or {}).get(unit, 1.0), "written"
+    other = {"deg": 180 / np.pi, "g": 1 / G0}.get(q.unit)
+    if other is None:
+        return y, "guess"
+    if worked is not None:
+        ok = np.isfinite(y) & np.isfinite(worked)
+        if ok.sum() >= 20:
+            a, b = (float(np.median(np.abs(v[ok] - worked[ok]))) for v in (y, y * other))
+            if max(a, b) > (1.0 if q.unit == "deg" else 0.3) and min(a, b) < 0.4 * max(a, b):
+                return (y if a < b else y * other), "compared"
+    top = float(np.nanmax(np.abs(y))) if np.isfinite(y).any() else 0.0
+    if q.unit == "deg":
+        if top > 3.3:
+            return y, "size"
+        return (y * other if attitude_rad else y), "guess"
+    mid = float(np.nanmedian(np.abs(y))) if np.isfinite(y).any() else 0.0
+    return (y * other, "size") if 7.0 < mid < 13.0 else (y, "guess")

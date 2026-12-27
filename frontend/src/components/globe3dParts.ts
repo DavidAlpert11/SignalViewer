@@ -150,7 +150,7 @@ export function markHeight(alt: number | null, t: number | null, objects: MapObj
 /** An object's values at the time (for the data box and the relations). */
 export interface ObjState { id: string; name: string; color: string; pos: import("cesium").Cartesian3; lat: number; lon: number; alt: number;
   agl: number | null; /** how far apart the ground heights behind `agl` are, where that is coarse */ coarse: number | null; hdg: number | null; pitch: number | null; roll: number | null; gs: number | null; vs: number | null }
-export interface Readout { primary: ObjState; rel: { name: string; color: string; horiz: number; dz: number; slant: number; brg: number;
+export interface Readout { primary: ObjState; /** the compared object, and the moment shown (null: the end) */ second: ObjState | null; at: number | null; rel: { name: string; color: string; horiz: number; dz: number; slant: number; brg: number;
   closure: number | null; aspect: number | null; side: "L" | "R" | null }[] }
 
 /** Ground speed and climb rate (m/s) over about a second around t. */

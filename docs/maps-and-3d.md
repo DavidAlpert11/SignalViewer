@@ -258,7 +258,8 @@ The path*). Before the vehicle comes to a point it is only its number; then ✓,
 ended has no verdict. **How it ended** is marked where the *Events* are on: *Hit the ground* needs evidence - a crash message of the log, or a sink rate of 6 m/s
 and more at the ground - and a recording cut in the air only says how high it stopped. A landing has no mark.
 
-**Flight numbers** (under the data box; `svcore/flightdata.py`). A quantity the recording has beside the object's position (`alpha`, `beta`, `nz`, `mach`…) is read from it.
+**Flight numbers** (under the data box; `svcore/flightdata.py`). A quantity the recording has beside the object's position (`alpha`, `beta`, `nz`, `mach`…) is read from it - by its usual names in any case (`AoA`, `alfa`, `ALPHA_deg`, `Angle of Attack [rad]`; `SSA`, `sideslip`),
+or the only one in the recording (`AOA.AOA`). Its unit is the one written with it; not written: what fits the track, else what its size can only be, else a guess, marked "?".
 Without one it is worked out: the velocity from the track, turned by the attitude to the body's axes; the standard atmosphere by the altitude. No wind is known,
 so those of the air are as in still air: in a wind of 10 m/s at 60 m/s the sideslip can be 9° off. The noise of the track is measured, and the window grows (1, 2, 4 s) until
 the answer stands over it; past that there is no number. Checked against a flight whose values are known: angles within 0.1°, load within 2 %.

@@ -15,8 +15,8 @@ import { putRuns, runsNow, together } from "./madeTogether";
 
 const rankP: Record<string, number> = { truth: 0, navigation: 1, receiver: 2, other: 3 };
 /** The default pair from the classes (N5): the primary is the truth, else the first navigation
- *  solution (a flight log's EKF), else the first; the secondary the first navigation solution, else
- *  the first receiver, else the next object. One object: no secondary. */
+ *  solution (a flight log's EKF), else the first. The secondary: a solution of the same vehicle (a navigation, else a receiver) beside
+ *  a truth or another solution - what the recording is about; any other object only when a person chooses it (owner, 2026-12-27). */
 export function defaultPair(all: MapObject[]): { primary: string | null; secondary: string | null } {
   // N10: a point aimed at (a waypoint, a target) is never a default of the pair - only the moving objects are
   const objects = all.some((o) => !o.aim) ? all.filter((o) => !o.aim) : all;
@@ -24,18 +24,19 @@ export function defaultPair(all: MapObject[]): { primary: string | null; seconda
   const by = (o: MapObject) => rankP[o.cls ?? "other"] ?? 3;
   const primary = [...objects].sort((a, b) => by(a) - by(b))[0];
   const rest = objects.filter((o) => o.id !== primary.id);
-  const sec = rest.find((o) => o.cls === "navigation") ?? rest.find((o) => o.cls === "receiver") ?? rest[0] ?? null;
-  return { primary: primary.id, secondary: sec?.id ?? null };
+  const sec = rest.find((o) => o.cls === "navigation") ?? rest.find((o) => o.cls === "receiver") ?? null;
+  return { primary: primary.id, secondary: primary.cls === "truth" || primary.cls === "navigation" || primary.cls === "receiver" ? sec?.id ?? null : null };
 }
 /** The plot's pair: its own choice (Plot.primaryObject, the first of Plot.relatedObjects) where it is
  *  still an object of the plot, else the default. */
-export function pairOf(plot: Pick<Plot, "objects" | "primaryObject" | "relatedObjects">) {
+export function pairOf(plot: Pick<Plot, "objects" | "primaryObject" | "relatedObjects" | "alone">) {
   const objs = plot.objects ?? [];
   const has = (id?: string | null) => !!id && objs.some((o) => o.id === id);
   const d = defaultPair(objs);
   const primary = has(plot.primaryObject) ? plot.primaryObject! : d.primary;
   const own = (plot.relatedObjects ?? []).find((x) => x !== primary && has(x));
-  const secondary = own ?? (d.secondary !== primary ? d.secondary : defaultPair(objs.filter((o) => o.id !== primary)).primary);
+  const first = objs.find((o) => o.id === primary);
+  const secondary = plot.alone ? null : own ?? (primary === d.primary ? d.secondary : first?.cls ? defaultPair([first, ...objs.filter((o) => o.id !== primary && o.cls === "truth")]).primary : null);
   return { primary, secondary: objs.length > 1 ? secondary : null };
 }
 

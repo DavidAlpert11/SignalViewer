@@ -900,6 +900,7 @@ export const plotActions = {
         p.primaryObject = pr;
         const rest = (p.relatedObjects ?? []).filter((x) => x !== pr && x !== se);
         p.relatedObjects = se ? [se, ...rest].slice(0, 2) : rest;
+        if (se) delete p.alone; else p.alone = true;
         if (p.mode === "3d" && p.followObject) p.followObject = pr;   // a 3D camera on the primary moves with it
       }
       return ws;

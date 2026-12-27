@@ -275,7 +275,8 @@ export interface CompareDiff { run: string; noise?: NoiseVerdict | null; rmsDiff
 /** N16: one element of the chain (svcore/chain.py): a loop, a sensor, a model datum, a solution, a mixer output */
 export interface FlightData {
   t: Float64Array; window: number | null; /** its angles are recorded in radians */ rad: boolean; why: Record<string, "alt" | "attitude" | "wing" | "noise" | "short">;
-  rows: { key: string; unit: string; group: "path" | "air" | "load"; from: string | null; v: Float32Array }[];
+  rows: { key: string; unit: string; group: "path" | "air" | "load"; from: string | null; /** how a recorded one's unit was known */ unitBy?: "written" | "compared" | "size" | "guess" | null;
+    /** FD-2: how far a recorded one lies from what the track gives (the middle of the gap), where that is more than noise */ apart?: number | null; v: Float32Array }[];
 }
 export interface Outcomes {
   points: { id: string; k: number; lat: number; lon: number; state: "reached" | "missed" | "open"; pass: number | null; t: number | null; target?: boolean; last?: boolean }[];

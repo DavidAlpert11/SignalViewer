@@ -9,9 +9,13 @@
 - **The map says what became of each point:** a waypoint reached has a ✓, one that was missed the distance it was passed at, the last one a
   flag, a target its miss - each from the moment it happened. How the recording ended is marked too: it hit the ground (only where the log says so, or it came
   down as no landing does), or it was cut in the air, and how high. The report's 3D page shows the same.
+- **Two objects side by side:** a map shows one object until a second is chosen (*Compared with*, or a click on it with Shift); then the relation box is a table of
+  the two with the difference between them, over it range, closure and the time to the closest moment. A press on a row's name plots it for both; *As a list* has what was there before. A
+  truth and its navigation solution are still a pair by themselves.
 - **The flight's numbers on the map:** *Flight numbers*, under the data box: angle of attack, sideslip, Mach, load factor, turn rate and radius, path angle, dynamic
   pressure and energy height at the cursor. What was recorded is shown as it is; what is worked out from the position and the angles has a ≈, and says from what.
-  A press on a name plots it, as a signal like any other. A track too noisy for one has no number.
+  A press on a name plots it, as a signal like any other. A track too noisy for one has no number. A recorded one is known by its usual names
+  (alpha, AoA, alfa, Angle of Attack…) in any case; where its unit is not written it is found by what fits the track, and a unit that is only a guess has a "?". Where the track itself says something else than the recorded one, it has a ≠.
 
 ## 1.63.0 – 2026-12-26
 

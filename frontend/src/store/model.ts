@@ -56,6 +56,8 @@ export interface Plot {
   objects?: MapObject[];           // map: things that move (an aircraft, a ship...) - drawn at the timeline's time
   followObject?: string | null;    // map / 3D: keep this object in the middle (3D: the camera centred on it - it orbits and zooms towards it)
   primaryObject?: string | null;   // 3D: the object whose data the box shows and the relations start from (default: the first)
+  alone?: boolean;                 // the compared object taken off (*None*), where one would be chosen by itself
+  relView?: "list";                // the relation box as its list of numbers (absent: the two objects side by side)
   relatedObjects?: string[];       // 3D: up to two more objects - a line to each, with distance, in the box: their distance, height difference, bearing
   /** N6: how the 3D camera follows the followed object - on it (absent: it orbits and zooms towards it,
    *  as before), "chase" (behind and above it, along its heading) or "lookat" (from it towards the

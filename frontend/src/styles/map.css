@@ -76,6 +76,20 @@
 .globe3d-readout .num { color: var(--overlay-ink); font-size: var(--fs-s); }
 /* R48-E4: the object's colour is a dot, the name is the overlay's ink (a colour of any lightness cannot be text on the glass);
    the quality note takes the theme's amber pair (white on the dark amber of the light theme, dark on the bright one) */
+/* PAIR-1: the two objects side by side in the relation box */
+.map-dock .rel-panel:has(.pair-table) { max-width: 316px; }
+.pair-top { display: flex; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-1) 0; margin: var(--sp-1) 0; border-block: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+.pair-top small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.pair-top bdi { font-family: var(--mono); font-weight: 600; }
+.pair-table table { width: 100%; border-collapse: collapse; }
+.pair-table th, .pair-table td { padding: 1px 0; font-weight: 400; text-align: end; white-space: nowrap; }
+.pair-table tbody th { text-align: start; color: var(--muted); }
+.pair-table thead th { max-width: 90px; overflow: hidden; text-overflow: ellipsis; }
+.pair-table thead i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 5px; }
+.pair-table td { font-family: var(--mono); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.pair-table .pair-d { color: var(--amber); padding-inline: 5px; }
+.pair-table .fd-plot { color: inherit; font-size: inherit; }
+.fd-apart { color: var(--amber); }
 /* FD-1: the flight's numbers under the box, two in a row, by their groups */
 .fd-more { display: flex; flex-direction: column; gap: var(--sp-1); pointer-events: auto; max-width: 290px; }
 .fd-more .fd-toggle { align-self: flex-start; color: color-mix(in srgb, var(--overlay-ink) 78%, transparent); font-size: var(--fs-xs); }

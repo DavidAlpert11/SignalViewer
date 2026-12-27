@@ -133,3 +133,30 @@ def test_one_of_them_as_a_signal():
     for s, p, says in ((src[:3], {"out": "alpha"}, "roll, pitch and yaw"), (src, {"out": "x"}, "Choose"), (src[:2], {"out": "nz"}, "take latitude"), (src, {"out": "mach", "kind": "ship"}, "wing")):
         with pytest.raises(OpError, match=says):
             compute("flightdata", s, p)
+
+
+@pytest.mark.parametrize("leaf, name, unit", [("AoA", "aoa", ""), ("ALPHA_deg", "alpha", "deg"), ("Angle of Attack [rad]", "angleofattack", "rad"), ("angleOfAttack", "angleofattack", ""),
+                                              ("alfa.rad", "alfa", "rad"), ("Mach_No", "machno", ""), ("n_z (m/s2)", "nz", "m/s2"), ("radar", "radar", ""), ("grad", "grad", "")])
+def test_a_name_and_its_unit(leaf, name, unit):
+    assert fd.name_and_unit(leaf) == (name, unit)
+
+
+def test_the_recorded_ones_under_other_names():
+    assert fd.recorded(["x.lat", "x.ALPHA_deg", "x.Mach_no"], "x.lat") == {"alpha": "x.ALPHA_deg", "mach": "x.Mach_no"}
+    assert fd.recorded(["GPS.Lat", "AOA.AOA", "AOA.SSA"], "GPS.Lat") == {"alpha": "AOA.AOA", "beta": "AOA.SSA"}
+    assert fd.recorded(["a.lat", "b.lat", "b.alpha"], "a.lat") == {}         # another vehicle's
+    assert fd.recorded(["a.lat", "m1.alpha", "m2.alpha"], "a.lat") == {}     # two, and neither says it is this one's
+
+
+def test_the_unit_of_a_recorded_one():
+    q = {x.key: x for x in fd.QUANTITIES}
+    y, w = np.linspace(2, 9, 50), np.linspace(2.2, 9.1, 50)
+    same = lambda r, want, by: r[1] == by and np.allclose(r[0], want)        # noqa: E731
+    assert same(fd.in_unit(q["alpha"], "radar.alpha [deg]", y, w), y, "written")      # "radar" is not radians (2026-12-27)
+    assert same(fd.in_unit(q["alpha"], "x.alpha_rad", np.radians(y), None), y, "written")
+    assert same(fd.in_unit(q["alpha"], "x.alpha", np.radians(y), w), y, "compared")
+    assert same(fd.in_unit(q["alpha"], "x.alpha", y, w), y, "compared")
+    assert same(fd.in_unit(q["alpha"], "x.alpha", y, None), y, "size")
+    assert same(fd.in_unit(q["alpha"], "x.alpha", np.radians(y), None, True), y, "guess") and fd.in_unit(q["alpha"], "x.alpha", np.radians(y), None)[1] == "guess"
+    assert same(fd.in_unit(q["nz"], "x.nz", 9.81 * np.ones(30), None), 9.81 / fd.G0 * np.ones(30), "size")
+    assert same(fd.in_unit(q["qbar"], "x.qbar [kPa]", y, None), 1000 * y, "written") and same(fd.in_unit(q["mach"], "x.mach", y, None), y, "written")
