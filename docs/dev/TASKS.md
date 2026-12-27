@@ -73,6 +73,9 @@ Not in this version unless `RUN_1_65.md` says so. The words behind each: the old
 - **IV, stated limits:** a shift that is a large share of the run is not found; a range that starts where two runs are still equal; two sensors whose difference wanders slowly read as parted.
 - **Docs:** the Hebrew guides are shorter than the English; the pictures of the README.
 
+- **After 1.65, to make a change reach a release fast** (he asked, 2026-12-27: "what else can speed development and upkeep"): cards for the next areas, one at a time (map objects, kinds of plots, parts of the report, readers), if ARCH-3's trial holds; the whole suite each night (in task C), so a release day only
+  confirms; small releases, one change each; heavy tests go by the mutation check.
+
 **What the managers learned** (keep): "built, with tests" is believed only with a picture and a fresh reader; a test that fails "under load" is run alone at once before it is called flaky; builders run only their own tests, the
 manager the wide suites once after a merge; every worktree has its own `node_modules`; a generated file is never edited by hand; a builder that replaces a mechanism says so.
 
