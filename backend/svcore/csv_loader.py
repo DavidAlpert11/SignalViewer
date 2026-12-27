@@ -655,7 +655,7 @@ def _split_line(line: str, delimiter: str) -> List[str]:
     if delimiter == r"\s+":
         return line.split()
     if len(delimiter) == 1:
-        return next(csv.reader([line], delimiter=delimiter), [])
+        return next(csv.reader([line.replace("\0", "")], delimiter=delimiter), [])       # (the csv of Python 3.9 and 3.10 stops on a NUL)
     return pd.read_csv(io.StringIO(line), sep=delimiter, header=None, engine="python",
                        dtype=str, keep_default_na=False).iloc[0].tolist()
 
