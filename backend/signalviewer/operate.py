@@ -5,6 +5,9 @@ from typing import Any, Dict, List, Tuple
 
 import numpy as np
 
+from signalviewer import load
+from svcore import subset
+from svcore.naming import resolve_signal_name
 from svcore.operations import CARDS, Card, Option, card, public, recipe
 
 # what the engine asks beside a card's own options (svcore/analysis.py), by the kind of operation or its rule
@@ -121,9 +124,6 @@ def cmd_operations(a) -> int:
         return _one(c, a.json)
     if not a.signals or not a.out:
         raise ValueError("Making one needs --signals (names, commas between) and --out (.csv, .parquet, .mat or .h5).")
-    from signalviewer import load
-    from svcore import subset
-    from svcore.naming import resolve_signal_name
     if not a.out.lower().endswith((*subset.FORMATS, ".hdf5")):
         raise ValueError(f"--out must end with {', '.join(subset.FORMATS)}")
     given = _given(c, a.set or [])

@@ -103,7 +103,7 @@ def test_vector_smoothing_in_create_signals(pg):
     pg.locator(".analysis select.kind-select").select_option("many")
     pg.locator(".analysis .afield:not(.kind-field) select").first.select_option("vecsmooth")
     pg.click(".msp-top .linklike:has-text('From the active plot')")
-    pg.fill(".vs-window", "1")
+    pg.fill(".op-window", "1")
     pg.get_by_role("button", name="Create signal", exact=True).click()
     pg.wait_for_function("(window.__sv.state().runs.find(r => r.format === 'derived')?.signals ?? []).length === 3")
     names = S(pg, "s.runs.find(r => r.format === 'derived').signals.map(x => x.name)")
