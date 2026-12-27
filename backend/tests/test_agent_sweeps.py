@@ -5,6 +5,7 @@ import json
 import os
 
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from signalviewer import mcp
 from signalviewer.cli import build_parser, describe_parser, main

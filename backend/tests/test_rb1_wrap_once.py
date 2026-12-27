@@ -3,6 +3,7 @@ look for main, then again as __main__ - a simulation twice per run, the first ti
 import sys
 
 from signalviewer.study import main as study_cli
+from study_clock import no_waiting  # noqa: F401
 
 COUNT = ("import os, sys\n"
          "with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'count.txt'), 'a') as f:\n"

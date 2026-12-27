@@ -7,10 +7,10 @@ import signal
 import subprocess
 import sys
 import threading
-import time
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting, real, time  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -90,6 +90,7 @@ def kill(proc):
 posix = pytest.mark.skipif(os.name == "nt", reason="kill -9 of a process group")
 
 
+@real
 @posix
 @pytest.mark.parametrize("k", [1, 2])
 def test_killed_in_a_round_goes_on_with_exactly_the_missing(tmp_path, k):
@@ -122,6 +123,7 @@ def test_killed_in_a_round_goes_on_with_exactly_the_missing(tmp_path, k):
     assert rk["warnings"] == [] and next(r for r in rk["rows"] if r["feasible"])["values"] == {"a": 6}
 
 
+@real
 @posix
 def test_died_after_the_last_run_and_before_the_rounds_end(tmp_path):
     p = make(tmp_path)
@@ -136,6 +138,7 @@ def test_died_after_the_last_run_and_before_the_rounds_end(tmp_path):
     assert rec["ended"]["reason"] == "runs_ended"
 
 
+@real
 @posix
 def test_a_file_cut_by_the_power_is_no_result(tmp_path):
     p = make(tmp_path, sleep={"3": 60, "4": 60})
@@ -222,7 +225,7 @@ def test_the_disk_is_full_just_as_a_round_is_sent(tmp_path, monkeypatch):
 
 
 def test_the_estimate_and_what_runs_and_waits(tmp_path):
-    p = make(tmp_path, workers=2, all=1.0)
+    p = make(tmp_path, workers=2, all=1.5)                                          # (longer than a result takes to settle: two are in while two run)
     assert client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()["estimate"] is None        # no basis: nothing said
     assert client.post("/api/sweeps/launcher/try", json={"study_path": p}).json()["exit_code"] == 0
     t = client.post("/api/sweeps/round", json={"study_path": p}).json()["estimate"]

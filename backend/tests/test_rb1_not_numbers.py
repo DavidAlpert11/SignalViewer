@@ -5,6 +5,7 @@ import pandas as pd
 
 from svcore import sweep
 from svcore.sweep import io as sio
+from study_clock import no_waiting  # noqa: F401
 
 
 def _table(tmp_path, cells):

@@ -149,6 +149,11 @@ class Plain:
         return rows
 
 
+def parts(v):
+    """What the whole table was made of, without the files' sizes and times: a whole number is `0` or `0.0` in it by what was read before."""
+    return {**v, "files": [x[0] for x in v["files"]], "table": True}
+
+
 def left(path):
     """Everything the study's rounds left: {tree, study, rounds' files}."""
     from svcore import launcher as L
@@ -171,7 +176,8 @@ def left(path):
                 text = h.read()
             if f.endswith(".json"):
                 try:
-                    out["files"][name] = plain(json.loads(text))
+                    v = plain(json.loads(text))
+                    out["files"][name] = parts(v) if f.endswith(".parts.json") else v
                 except ValueError:
                     out["files"][name] = plain.text(text)
             elif f.endswith(".csv"):

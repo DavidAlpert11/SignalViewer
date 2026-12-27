@@ -5,9 +5,9 @@ import json
 import os
 import sys
 import textwrap
-import time
 
 import pytest
+from study_clock import no_waiting, time  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app

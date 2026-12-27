@@ -4,15 +4,16 @@ for every way a study proposes runs; the counts said before running; a set that 
 completed by one round; old study files unchanged."""
 import json
 import os
-import subprocess
-import sys
 from collections import Counter
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from svcore import loop, next_sets, run_pool, scenarios, sweeps_common
 from svcore import study as S
+from svcore.launch import outside
+from svcore.launch.basics import study_cli
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 WINDS = [0, 5, 10]
@@ -253,8 +254,7 @@ def test_the_settings_fit_the_schema(tmp_path):
 # ------------------------------------------------------------------ the command line
 
 def _cli(*args, cwd=None):
-    env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "backend")}
-    return subprocess.run([sys.executable, "-m", "signalviewer.study", *args], capture_output=True, text=True, env=env, cwd=cwd)
+    return outside.run([*study_cli(), *args], cwd or os.path.join(ROOT, "backend"))
 
 
 def test_the_cli_sets_the_scenarios_and_runs_the_missing(tmp_path):

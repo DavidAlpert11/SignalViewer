@@ -6,6 +6,7 @@ import os
 import sys
 
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from svcore import launcher as L
 from svcore import loop

@@ -4,10 +4,10 @@ header) or a row with no output value counted as a finished run. Now each such r
 file, what is wrong, what to do) and the others are collected."""
 import json
 import sys
-import time
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting, time  # noqa: F401
 
 from svcore import launcher as L
 from svcore import loop

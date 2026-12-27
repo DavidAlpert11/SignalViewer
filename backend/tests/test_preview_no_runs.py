@@ -3,6 +3,7 @@ preview of a study that gives no run looked at the first one. It says why there 
 import json
 
 import pytest
+from study_clock import no_waiting  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app

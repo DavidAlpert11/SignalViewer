@@ -11,6 +11,7 @@ from types import SimpleNamespace
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from svcore import launcher as L
 from svcore import loop, montecarlo, study_cases, sweeps_common

@@ -2,7 +2,6 @@
 import json
 import os
 import threading
-import time
 
 import numpy as np
 
@@ -11,6 +10,7 @@ from svcore import loop
 from svcore import study as S
 from svcore.sweep.evaluate import answer, prepare
 from test_written_round import _study
+from study_clock import no_waiting, time  # noqa: F401
 
 Q = {"roles": {"a": "param", "y": "output"}, "goal": {"column": "y", "direction": "min"}, "conditions": []}
 

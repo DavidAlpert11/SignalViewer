@@ -6,6 +6,7 @@ import sys
 
 import numpy as np
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from svcore import genetic, loop, run_pool, sweeps_common
 from svcore import study as S
