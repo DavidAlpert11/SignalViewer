@@ -30,7 +30,8 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **REL 1.64.0** | READY on main, waits for the owner's tag; it holds all of 1.63.0, which was never tagged (its build would have failed: Python 3.9, a test that needed an empty store). 2026-12-27 | tagged 2026-12-27 on 73168755: the build failed (macOS: one test's timing; Windows: 17 + 59, see the log). The tag must be moved to the fixed main once os-check is green there; no tag for 1.63.0 |
+| **REL 1.64.0** | RELEASED 2026-12-27: `v1.64.0` on 325599d9, the build green on the three systems, all files on the Release page; it holds all of 1.63.0, which was never tagged | the owner: approve `pypi` in the build run; copy the packages and `latest.json` into the updates folder |
+| **1.65** | **PLANNING - nothing is built before the owner agrees** (spec 1.65 below); he is still sending impressions | plan with him, one topic at a time |
 | **To the session that worked on `claude/wow-recordings` and Sweeps** | **Do not push to `claude/wow-recordings` or merge it: it is in 1.63.0.** `git fetch`, start from the newest `origin/main`; what you have that was never pushed (a Sweeps bug the owner says you were on) goes over it as small commits, for 1.63.1 | - |
 | **MGR - one managing session from 2026-12-24 evening (owner)** | the one ordered list of everything open is right under this table: *The managing session's list* | - |
 | **SF - Sweeps made anew around how the owner concludes (owner, 2026-12-23 / 24)** | BUILT, on main: SF-1 - SF-8 (rules A - W in `RUN_SWEEPS_FLOW.md`; found and signed in `reviews/sf/`). Seven of eight signers signed; new people's trust went 2-3 -> 4 of 5 | the five items of `HANDOFF_SWEEPS.md`, *What is left*; then "Sweeps is done" |
@@ -225,6 +226,34 @@ review: see the Log line of 2026-12-13 "Session D".
     `backend/app/routes/sweeps_common.py` `_fixture` / `FIXTURES` have no caller.
 
 ## Open specs
+
+### 1.65 The next version (owner, 2026-12-27) - PLANNING, not approved; he will send more impressions
+Add each impression here in his words, with what the code says about it. Causes marked *read* were read in the code, not yet reproduced.
+
+**IMP-1 "What happens if it crashed now" stands in the air; it must be on the ground.** *Read:* `fallToGround.ts` `shadowImpact` makes the impact object with `alt: null,
+aim: "impact"`, and `Globe3D.tsx` gives every aim with no height the height the vehicle passed it at (`passHeights`, for waypoints, since 1ae60bb3). An impact is no waypoint: it
+belongs on the terrain (`heightAt` does that when `aim` is not taken). `passHeights` also walks the whole track for every new place, and an impact has a new one each sample. To check with it:
+`svcore/ballistic.py` falls to the FIRST altitude of the track, not to the terrain under the impact - over hills the point itself is wrong, not only its height. Ask: is the fall to
+be worked out to the terrain where there is any? The same for the report's 3D page (`scene3d.py`).
+
+**MAP-1 The map does not move smoothly.** Not measured. Ask him when: playing, following an object, turning / zooming by hand, one object or many, which recording and PC. *Read:* playing sets
+the cursor in the store on every frame (`shell/effects.ts` `usePlayback`), so all that reads the cursor works each frame beside the map (`Globe3D.tsx` `updateRef`); Cesium draws on request.
+First measure (time a frame, who takes it, with a real GPU - this sandbox has none), then plan.
+
+**CMP-1 Comparing two recordings: tolerance, zeros, missing data, a shift in time.** Explained to him, with the proposal, in https://claude.ai/artifact/Y9kvHG5ZrQAuhttXBxnBtB (Hebrew); he has
+not said yes. Keep the automatic answer (`against_noise`: 4 x the noise of A - B, 3 samples in a row, never below 1.5 x the written digits); movstd + 3 sigma of the signal was tried and is worse (it reads motion
+as noise, and 0 where the signal is still). Proposed: (1) missing data is said ("20 % missing") and never passes - today 4 s missing of 20 passes with 100 %, and "the same"; (2) a difference below the written
+digits never fails; an all-zero reference shows the difference, no percent (`metrics`: `span ... or 1.0` makes the match depend on the unit); (3) for a signal that crosses zero the percent is of its peak, said on
+the screen - not for one that starts at 0 (a height); (4) a button proposes a tolerance from the noise, he accepts; (5) "the tolerance is smaller than the noise", "a single spike" said. In time: with two
+signals the shift is not said (with four it is); a time tolerance fails the first samples (the reference has none before them); the shift's +- is too small (0.498 +- 0.0006 for 0.5). (1) - (3) and the time tolerance
+change some pass / fail answers, also of `cli compare`: said in the CHANGELOG.
+
+**TST-1 A version people can have the same day; a small change must not cost hours** (his words: "frustrating that every small change drags so many tests"; "many checks in one place"; "are some tests not needed any more"; "can the build be
+shorter too"). Measured on 1.64: 1,526 backend tests cover 95 % of the lines in 3.6 CPU-minutes, all 3,468 take 89; the slowest 100 are 62 %. e2e: 20 files of 219 are 46 % of 125 minutes; one start for 12 files saved only
+16 % (the time is inside the tests: opening files, waiting). The build ran 90 minutes, nearly all of it the backend tests, one after another, before packing. Proposed: tests beside the packing, in parts on several machines
+(`os-check.yml` does it: Windows in 16-37 minutes); a preview build to share after the core tests; layers (touched / core / all at night / systems); e2e stations that open the data once; a mutation check before any test is deleted.
+
+**Left from 1.64:** a signal chosen by hand for a flight number's row; a recorded climb rate's sign; labels that keep off each other in the report's 3D page; pictures 14 25 26 30 32 57 not taken again.
 
 ### PAIR-1 Two objects side by side on the map (owner, 2026-12-27) - DONE in 1.64.0
 - **One object by default.** The compared one is *None* until a person chooses it (a click on a second object, the list): no numbers of a pair before that. A pair already saved in a session or a
@@ -1495,6 +1524,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-27 (afternoon), `v1.64.0` moved to 325599d9 and released: three more tests that held only on a fast or a Unix machine (`tests/whole_line.py`); os-check and ci green before the tag. 1.65 opened for planning.
 - 2026-12-27 (noon), the build of `v1.64.0` failed. The app: `command_reader` took `C:\...\python.exe` for the program (`_program_at`); five `/api/events/auto` at once took 29 s for 0.3 s of
   work and held the whole server (`loop_usual._ONE`, one question a file in `autoEvents.ts`; *File* waited for it: `soon`). The tests, new since 1.62.0 and never run on Windows: the recordings' maker
   wrote in cp1252, two programs added to one journal at once, `fork`, `SIGKILL`, `\` in paths, a clock that moves in steps; a 1.2 s run that ended before the stop (macOS). New: `os-check.yml`
