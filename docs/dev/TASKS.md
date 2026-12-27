@@ -226,14 +226,14 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
-### PAIR-1 Two objects side by side on the map (owner, 2026-12-27) - OPEN, next version; the sketch was shown
+### PAIR-1 Two objects side by side on the map (owner, 2026-12-27) - DONE in 1.64.0
 - **One object by default.** The compared one is *None* until a person chooses it (a click on a second object, the list): no numbers of a pair before that. A pair already saved in a session or a
   template stays; a view the app itself opens on a comparison (`found.ts`: a truth and its solution, a run and its target) keeps the pair it sets.
 - **Chosen: the Relation panel opens as a table** - no box more: reference | difference | compared (alt, speed, climb, heading, roll), over it range, closure, closest in; the reference's data box is hidden
   meanwhile. The panel's width of today (270 px). Bearing, relative bearing, aspect, horizontal: in the list view, a press away. A press on a row's name plots it for both.
 - **Small map:** one line, `lead · 1.97 km · wing`; its arrow opens the table.
 
-### FD-2 A recorded value and the one worked out (owner, 2026-12-27) - OPEN, next version
+### FD-2 A recorded value and the one worked out (owner, 2026-12-27) - DONE in 1.64.0, but for: a signal chosen by hand for a row; a recorded climb rate (its sign: up or down)
 Today a recorded signal beside the position wins and the other is not shown. Wanted: the recorded one stays the value; the worked out one is compared with it quietly, and where the two part by more than
 the noise the row says so (a press plots both). Not called a fault: wind alone parts them. Real case: `gnc_end_to_end` records alpha 4-6.5 deg while its own velocity and attitude say 0. In a pair, a difference with a
 worked out side has a ≈. A signal named otherwise, or not beside the position, can be chosen by hand for a row (kept with the object).
@@ -1495,6 +1495,8 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-27 (morning), still 1.64.0 at the owner's word: PAIR-1 and FD-2. Found by his question about units: "rad" was looked for anywhere in the name, so `radar.alpha [deg]` was read as radians. 83 e2e files of the
+  map, the pair and the menus: 78 green, five that looked for the old boxes changed; a third object's line had gone with the hidden data box (fixed).
 - 2026-12-27 (night), 1.64.0: ARCH-1 first round, PT-1, FD-1 (specs above). GitHub's run found what this machine could not: 1.63.0 did not start on Python 3.9 (three f-strings / an unpacking), two faults
   with pandas 2 / the old csv module, and a test file that left a made signal for the next in one process (`conftest._the_app_is_left_empty`). Now `tests/test_python39.py`, and a whole run on a real 3.9 here:
   5,693 green, the rest fixed (`uv venv -p 3.9` works in the cloud sandbox). Whole e2e: 218 files, all green (test_sweeps_run_flow alone; test_map_memory after a listener was made only where there are tags).

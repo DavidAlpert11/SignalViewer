@@ -1,18 +1,8 @@
 /* FD-1 (owner, 2026-12-26: "as Tacview shows them"): the flight's numbers under the data box of the map, opened by a press. What the
    recording has itself is shown as it is; what is worked out has a ≈, and its tooltip says from what (../flightNumbers.ts). */
-import type { FlightData } from "../api";
-import { fdText, plotter, useFlightData, valueAt } from "../flightNumbers";
+import { fdText, plotter, useFdSource, useFlightData, valueAt } from "../flightNumbers";
 import { useT, type TKey } from "../i18n";
 import { actions, useApp, type MapObject, type Plot } from "../store";
-
-/** Where a number comes from, how its unit was known, and whether the track says something else. */
-export function useFdSource() {
-  const t = useT(), lang = useApp((s) => s.lang);
-  return (r: FlightData["rows"][number], window: number | null) => [
-    r.from ? t("fdFrom", { name: r.from }) : t("fdWorked", { s: window ?? 1, how: ["alpha", "beta", "nz"].includes(r.key) ? t("fdWorkedHow") : "" }),
-    r.from && r.unitBy && r.unitBy !== "written" ? t(`fdUnit_${r.unitBy}` as TKey, { unit: r.unit }) : "",
-    r.apart != null ? t("fdApart", { d: fdText(r.key, r.unit, r.apart, lang) }) : ""].filter(Boolean).join("\n");
-}
 
 export default function FlightNumbers({ plot, object, kind, t: at }: { plot: Plot; object: MapObject | undefined; kind: string; t: number | null }) {
   const t = useT(), lang = useApp((s) => s.lang), open = !!plot.flightData, source = useFdSource();

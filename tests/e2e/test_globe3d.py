@@ -189,6 +189,7 @@ def test_related_objects_distance_line_and_box(g3multi):
     assert pg.locator(".globe3d-readout b").inner_text() == "A"                # the first object is the primary
     # 1.26: the pair is chosen in the relation box, as on the 2D map; the compared object's numbers are there
     pg.locator(".globe3d .rel-panel select[aria-label='Compared with']").select_option("B")
+    pg.locator(".globe3d .rel-panel .rel-view").click()                       # as a list
     more(pg, ".globe3d-bar"); pg.locator(".globe3d-bar select[aria-label='Third']").select_option("C")
     # A -> B on the WGS84 ellipsoid: 0.01 deg of longitude at 32.5 N = N cos(lat) dlon = 940 m; 200 m higher;
     # slant sqrt(940^2 + 200^2) = 961 m; bearing east
@@ -210,7 +211,8 @@ def test_related_objects_distance_line_and_box(g3multi):
 
 def test_camera_on_the_object_zooms_towards_it(g3multi):
     pg = g3multi
-    pg.locator(".globe3d .rel-panel select[aria-label='Reference']").select_option("B")
+    pg.locator(".globe3d .rel-panel select[aria-label='Compared with']").select_option("B")
+    pg.locator(".globe3d .rel-panel .rel-swap").click()
     pg.locator(".globe3d-bar .g3-cam-object").click()                          # On the object
     probe = """(() => { const { widget: w, Cesium: C } = window.__svGlobe;
       const pos = C.Cartesian3.fromDegrees(34.51, 32.5, 500);
@@ -607,6 +609,8 @@ def test_primary_secondary_in_3d(g3multi):
     is none, it covered the vehicle; X swaps them while the view has the focus; the box shows the closure and the aspect."""
     pg = g3multi
     rings = "window.__svGlobe.widget.scene.primitives._primitives.find((p) => p.length !== undefined && p.get && p.length && p.get(0).id && String(p.get(0).id).startsWith('ring-'))"
+    pg.locator(".globe3d .rel-panel select[aria-label='Compared with']").select_option("B")      # (one object until a second is chosen)
+    pg.locator(".globe3d .rel-panel .rel-view").click()
     pg.locator(".globe3d .rel-panel .rel-body").wait_for(timeout=20000)
     assert not pg.evaluate(f"!!{rings}")
     assert "Aspect" in pg.locator(".globe3d .rel-panel .rel-body").inner_text()       # (closure: none, at the end of still tracks)

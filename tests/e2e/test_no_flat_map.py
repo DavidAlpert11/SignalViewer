@@ -89,7 +89,7 @@ def _objects(page, name, objs, **plot):
       Object.assign(p, { mode: '3d', signals: [], objects: Object.entries(objs).map(([id, o]) => ({ kind: 'aircraft', color: '#ff3030', ...o, id, name: id, lat: sig(o.lat), lon: sig(o.lon), ...(o.alt ? { alt: sig(o.alt) } : {}) })) }, plot);
       window.__sv.setState({ geoBase: 'offline', ws }); }""", [name, objs, plot])
     page.wait_for_function("window.__svGlobe && document.querySelector('.g3-cam-above')", timeout=90000)
-    page.wait_for_selector(".globe3d-readout", timeout=60000)
+    page.wait_for_selector(".globe3d-readout, .pair-table", timeout=60000)
 
 
 def test_from_above_on_the_bar_by_t_and_in_the_palette(gl):

@@ -22,6 +22,7 @@ def three(pg):
     shutil.copy(os.path.join(ROOT, "examples", "three_objects.csv"), pg.env["data"])
     open_files(pg, "three_objects.csv")
     pg.locator(".obj-suggest-add").click()
+    pg.locator(".rel-panel .rel-view").click(timeout=90000)          # (a truth and its solution are a pair by themselves, side by side)
     pg.wait_for_selector(".rel-panel .rel-body", timeout=90000)
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, t1: 60 } })")
     return pg

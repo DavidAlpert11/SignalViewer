@@ -1615,7 +1615,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const pairNow = readout?.second && primaryObj && secondObj ? { p: readout.primary, s: readout.second, kindP: kindOf(primaryObj), kindS: kindOf(secondObj), t: readout.at } : null;
   const pairRange = pairNow && cz ? cz.Cartesian3.distance(pairNow.p.pos, pairNow.s.pos) : undefined;
   // the two side by side in the relation box: the reference's own box would say the same again
-  const sideBySide = !!pairNow && !plot.relPlace && !plot.relHidden && !plot.relFolded && plot.relView !== "list";
+  const sideBySide = !!pairNow && !plot.relPlace && !plot.relHidden && !plot.relFolded && plot.relView !== "list"
+    && !readout!.rel.some((r) => r.name !== secondaryName);              // (a third object has its line there)
   const reFit = () => { scene3.current.fitted = false; setTracks((x) => ({ ...x })); };
   /** Fit everything (the bar's button, a double-click): the camera Free again, every track in view */
   const fitFree = (view: "angle" | "above" | "side" = above ? "above" : level ? "side" : "angle") => { viewRef.current = view; if (plot.followObject) actions.setMapCamera(plot.id, null); reFit(); };

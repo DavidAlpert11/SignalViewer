@@ -18,7 +18,7 @@ def test_a_csvs_velocity_as_arrows_on_the_map(pg):
     shutil.copy(os.path.join(ROOT, "examples", "three_objects.csv"), pg.env["data"])
     open_files(pg, "three_objects.csv")
     pg.locator(".obj-suggest-add").click()
-    pg.wait_for_selector(".globe3d-readout", timeout=90000)
+    pg.wait_for_selector(".globe3d-readout, .pair-table", timeout=90000)
     pg.evaluate("(() => { const p = window.__sv.state().ws.tabs[0].plots.find((x) => x.objects && x.objects.length);"
                 " window.__sv.setState({ objectDialog: { plotId: p.id, objectId: p.objects[0].id } }); })()")
     pg.locator(".obj-vectors .obj-vec-suggest").click()              # offered by itself: phys/nav vel.north / vel.east

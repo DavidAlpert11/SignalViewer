@@ -2,7 +2,7 @@
    objects, beside each other (PairTable.tsx). The list is the server's (svcore/flightdata.py QUANTITIES). */
 import { useEffect, useState } from "react";
 import { api, type FlightData } from "./api";
-import { fmtNum, type Lang } from "./i18n";
+import { fmtNum, useT, type Lang, type TKey } from "./i18n";
 import { trackRequest } from "./mapObjects";
 import { actions, useApp, type MapObject, type Plot } from "./store";
 
@@ -59,4 +59,13 @@ export function plotter(object: MapObject, kind: string, d: FlightData | null) {
     try { actions.addSignalsToOneNewPlot(await idsOf(r)); } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
   };
   return { canPlot, plotIt, idsOf };
+}
+
+/** Where a number comes from, how its unit was known, and whether the track says something else. */
+export function useFdSource() {
+  const t = useT(), lang = useApp((s) => s.lang);
+  return (r: Row, window: number | null) => [
+    r.from ? t("fdFrom", { name: r.from }) : t("fdWorked", { s: window ?? 1, how: ["alpha", "beta", "nz"].includes(r.key) ? t("fdWorkedHow") : "" }),
+    r.from && r.unitBy && r.unitBy !== "written" ? t(`fdUnit_${r.unitBy}` as TKey, { unit: r.unit }) : "",
+    r.apart != null ? t("fdApart", { d: fdText(r.key, r.unit, r.apart, lang) }) : ""].filter(Boolean).join("\n");
 }

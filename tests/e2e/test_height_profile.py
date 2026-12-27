@@ -25,7 +25,7 @@ def mapped(pg):
     shutil.copy(os.path.join(ROOT, "examples", "three_objects.csv"), pg.env["data"])
     open_files(pg, "three_objects.csv")
     pg.locator(".obj-suggest-add").click()
-    pg.wait_for_selector(".globe3d-readout", timeout=90000)
+    pg.wait_for_selector(".globe3d-readout, .pair-table", timeout=90000)
     return pg
 
 

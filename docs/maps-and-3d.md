@@ -258,6 +258,11 @@ The path*). Before the vehicle comes to a point it is only its number; then ✓,
 ended has no verdict. **How it ended** is marked where the *Events* are on: *Hit the ground* needs evidence - a crash message of the log, or a sink rate of 6 m/s
 and more at the ground - and a recording cut in the air only says how high it stopped. A landing has no mark.
 
+**Two objects side by side** (`components/PairTable.tsx`). A map shows one object; *Compared with* (or Shift+click on it) chooses a second, and the relation box is then a table: the
+reference, the difference, the compared one; over it range, closure and the time to the closest moment (a press goes there). The reference's own box gives way to it, unless a third object has its line
+there. An underlined name plots the row for both. *As a list*: bearing, relative bearing, heading difference, aspect. *None* takes the second off. A truth and a navigation solution of the same
+recording are a pair by themselves. On a small map the box is one line: the two names and the range.
+
 **Flight numbers** (under the data box; `svcore/flightdata.py`). A quantity the recording has beside the object's position (`alpha`, `beta`, `nz`, `mach`…) is read from it - by its usual names in any case (`AoA`, `alfa`, `ALPHA_deg`, `Angle of Attack [rad]`; `SSA`, `sideslip`),
 or the only one in the recording (`AOA.AOA`). Its unit is the one written with it; not written: what fits the track, else what its size can only be, else a guess, marked "?".
 Without one it is worked out: the velocity from the track, turned by the attitude to the body's axes; the standard atmosphere by the altitude. No wind is known,

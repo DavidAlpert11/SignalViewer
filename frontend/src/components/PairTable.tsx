@@ -1,11 +1,10 @@
 /* PAIR-1 (owner, 2026-12-27, after Tacview's two boxes): the reference and the compared object side by side with the difference between them,
    inside the relation box - the reference's own data box gives way to it. A press on a row's name plots it for both. */
 import type { FlightData } from "../api";
-import { fdText, plotter, useFlightData, valueAt } from "../flightNumbers";
+import { fdText, plotter, useFdSource, useFlightData, valueAt } from "../flightNumbers";
 import { useT, type TKey } from "../i18n";
 import { fmtHud } from "../mapDefaults";
 import { actions, useApp, type MapObject, type Plot } from "../store";
-import { useFdSource } from "./FlightNumbers";
 import type { ObjState } from "./globe3dParts";
 
 export interface PairStates { p: ObjState; s: ObjState; kindP: string; kindS: string; /** the moment shown (null: the end) */ t: number | null }
