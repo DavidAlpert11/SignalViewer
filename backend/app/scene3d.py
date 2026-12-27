@@ -311,6 +311,7 @@ def scene_data(store, spec: Dict) -> Dict:
         u = np.full(len(g), float(p["alt"])) if (p["kind"] == "point" and p.get("alt") is not None) else g + (0.0 if p["kind"] == "point" else 2.0)
         places.append({**p, "e": e, "n": n, "u": u, "g": g, "tris": _solid(p, e, n, g)})
     _layers(store, objs, want, sc, lat0, lon0)
+    _outcomes(store, objs, want, str(sc.get("primary") or shown[0]["name"]))
     if not sc.get("partsStill"):                          # (the map's Tools: the parts stand still)
         _moving(store, objs, want)
     seen: Dict = next((o for o in objs if o["name"] == sc.get("primary")), shown[0])
@@ -494,6 +495,35 @@ def _layers(store, objs: List[Dict], want: List[Dict], sc: Dict, lat0: float, lo
                     o["events"].append({"t": te, "kind": kind, "text": str(ev.get("text") or "")[:60]})
         if not any(ev["kind"] == "mode" for ev in o["events"]):     # a log says its modes itself: never twice
             o["events"] += [{"t": float(a), "kind": "mode", "text": str(b)[:60]} for a, b in list(w.get("states") or []) if o["t"][0] <= float(a) <= o["t"][-1]]
+
+
+def _outcomes(store, objs: List[Dict], want: List[Dict], primary: str) -> None:
+    """PT-1: what became of each point aimed at (on the point's object: `done`, by the points it held) and how a recording ended (`end`) -
+    app/outcomes.py, the app's map's own answer. A bonus, as the layers: what cannot be read is left out."""
+    from app.outcomes import of_track
+    by_name = {str(w.get("name")): w for w in want}
+    for o in objs:
+        w = by_name.get(o["name"]) or {}
+        if o.get("aim") or o.get("track") or not (w.get("lat") and w.get("lon")):
+            continue
+        aims = [a for a in objs if a.get("aim") in ("target", "waypoint", "command") and (a.get("aimFrom") or primary) == o["name"]]
+        try:
+            got = of_track(store, w["lat"], w["lon"], w.get("alt"), [{"id": a["name"], "role": a["aim"], **{k: by_name[a["name"]].get(k) for k in ("lat", "lon", "alt")}} for a in aims])
+        except Exception:
+            continue
+        for a in aims:
+            first = np.flatnonzero(np.r_[True, (np.diff(a["lat"]) != 0) | (np.diff(a["lon"]) != 0)])
+            done: List[Optional[Dict]] = [None] * len(first)
+            for p in got["points"]:
+                k = np.flatnonzero((np.abs(a["lat"][first] - p["lat"]) < 1e-5) & (np.abs(a["lon"][first] - p["lon"]) < 1e-5))
+                if p["id"] == a["name"] and len(k) and p["state"] != "open" and p["t"] is not None and len(first) <= 60:
+                    done[int(k[0]) if done[int(k[0])] is None else int(k[-1])] = {k_: p.get(k_) for k_ in ("state", "pass", "t", "target", "last")}
+            if any(done):
+                a["done"] = done
+        e = got["end"]
+        if e and e["kind"] != "landed":
+            o["end"] = {"kind": e["kind"], "t": e["t"], "by": e["by"], "up": e.get("up"), "text": str(e.get("text") or "")[:60],
+                        "v": round(math.hypot(e.get("speed") or 0.0, e.get("sink") or 0.0))}
 
 
 def _turned(yaw: float, pitch: float, roll: float, f, right, up):
@@ -1006,6 +1036,9 @@ def _layer_data(o: Dict) -> Dict:
         out["vec"] = {"e": _r(v["e"], 1), "n": _r(v["n"], 1), "u": _r(v["u"], 1), "vn": _nan_none(v["vn"], 3), "ve": _nan_none(v["ve"], 3), "max": v["max"]}
     if o.get("events"):
         out["events"] = o["events"]
+    for k in ("done", "end"):
+        if o.get(k):
+            out[k] = o[k]
     if o.get("moving"):
         out["moving"] = [{"node": q["node"], "axis": q["axis"], "deg": _r(q["deg"], 1 if np.ptp(q["deg"]) < 400 else 0)} for q in o["moving"]]
     return out

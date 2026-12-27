@@ -54,3 +54,26 @@ def test_how_it_ended(gl, env, down, cut, says, not_says):                    # 
     if SHOTS:
         gl.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: false } })")
         gl.wait_for_timeout(4000); gl.screenshot(path=os.path.join(SHOTS, f"outcomes_end_{int(down)}.png"))
+
+
+def test_the_reports_page_says_the_same(env, tmp_path, gl_browser):           # noqa: F811
+    from test_map_places_story_export import _post
+    _flight(env, "report_end.csv", down=40.0)
+    _post(env, "/api/files/open", {"paths": [os.path.join(env["data"], "report_end.csv")]})
+    import json
+    import urllib.request
+    r = next(x for x in json.loads(urllib.request.urlopen(env["url"] + "/api/runs").read()) if x["name"] == "report_end.csv")["id"]
+    objs = [{"name": "uav", "kind": "uav", "color": "#2f7de1", "lat": f"{r}/uav.lat", "lon": f"{r}/uav.lon", "alt": f"{r}/uav.alt"},
+            {"name": "wp", "kind": "target", "color": "#7c4dff", "lat": f"{r}/wp.lat", "lon": f"{r}/wp.lon", "aim": "waypoint"}]
+    path = str(tmp_path / "o.html")
+    _post(env, "/api/export/image", {"path": path, "format": "html", "theme": "light", "plot": {"mode": "3d", "title": "x", "signals": [],
+          "geo": {"objects": objs, "base": "offline", "primary": "uav"}, "scene": {"objects": objs, "primary": "uav"}}})
+    page = gl_browser.new_context(viewport={"width": 1300, "height": 800}).new_page()
+    page.goto("file://" + path)
+    said = "[...document.querySelectorAll('#labels .aimn.done')].map((d) => d.textContent).join('|')"
+    page.wait_for_function(f"window.__scene && window.__scene.state.gl && {said}.includes('Hit the ground')", timeout=60000)
+    text = page.evaluate(said)
+    assert "1 ✓" in text and "2 · 300" in text and "⚑ 3 ✓" in text and page.locator(".endm.impact").count() == 1, text
+    if SHOTS:
+        page.wait_for_timeout(1500); page.screenshot(path=os.path.join(SHOTS, "outcomes_report.png"))
+    page.context.close()

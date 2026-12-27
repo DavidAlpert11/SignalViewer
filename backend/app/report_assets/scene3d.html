@@ -25,6 +25,9 @@
   #labels .evm { position: absolute; transform: translate(-50%, -50%); width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; pointer-events: auto; }
   #labels .evt { position: absolute; transform: translate(8px, 2px); font-size: 10.5px; white-space: nowrap; color: #fff; text-shadow: 0 0 3px #0b1118, 0 0 3px #0b1118; pointer-events: none; }
   #labels .aimn { position: absolute; transform: translate(-50%, -50%); font: 600 10px system-ui; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 2px; color: #fff; opacity: .45; }
+  #labels .aimn.done { opacity: 1; padding: 0 4px; white-space: nowrap; } #labels .aimn.miss { background: #0b1118e0; color: #ffb84d; }
+  #labels .endm { position: absolute; transform: translate(-50%, -50%); width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; background: #0b1118c0; }
+  #labels .endm.impact { width: 26px; height: 26px; border: 0; border-radius: 0; background: #e5484d; clip-path: polygon(50% 0, 60% 26%, 79% 10%, 76% 34%, 100% 35%, 80% 50%, 100% 65%, 76% 66%, 79% 90%, 60% 74%, 50% 100%, 40% 74%, 21% 90%, 24% 66%, 0 65%, 20% 50%, 0 35%, 24% 34%, 21% 10%, 40% 26%); }
   #labels .aimn.on { opacity: 1; font-size: 13px; min-width: 20px; height: 20px; line-height: 20px; border-radius: 3px; border: 2px solid #fff; }
   /* in a report: the credits on one line, the rest of the footer when pointed at (its title) */
   /* one row of controls in a report: the rest behind More */
@@ -699,6 +702,11 @@ if (!webgl()) {
         if (dy !== null && said) put("evt", s2[0], s2[1] + dy, said);
         nEv++;
       }
+      if (shown && evOn && o.end && t >= o.end.t - 0.05) {
+        const s2 = toScreen(...posAt(o, o.end.t));
+        if (s2[2] < 1) { put("endm " + o.end.kind, s2[0], s2[1]);
+          put("aimn done miss", s2[0], s2[1] - 28, o.end.kind === "air" ? S.endAir.replace("{h}", svDist(o.end.up || 0, S.units)) : o.end.by === "message" ? S.endCrash.replace("{x}", o.end.text) : S.endImpact.replace("{v}", o.end.v)); }
+      }
       if (!o.aim) return;
       if (ob.aimMesh) ob.aimMesh.visible = false;
       if (!shown || !ob.visible) return;
@@ -707,7 +715,11 @@ if (!webgl()) {
       ob.held.forEach((j, n) => { if (o.t[j] > t + 1e-9) return; cur = n; });
       ob.held.forEach((j, n) => { if (o.t[j] > t + 1e-9) return;
         const s2 = toScreen(o.e[j], o.u[j] * ex, -o.n[j]); if (s2[2] >= 1) return;
-        const d = put(n === cur ? "aimn on" : "aimn", s2[0], s2[1], n === cur ? AIMC[o.aim] : String(n + 1)); d.style.background = o.color; });
+        const d = put(n === cur ? "aimn on" : "aimn", s2[0], s2[1], n === cur ? AIMC[o.aim] : String(n + 1)); d.style.background = o.color;
+        // PT-1: what became of it, once it is behind (the app's globe/outcomes.ts tagText)
+        const x = (o.done || [])[n]; if (!x || x.t > t + 1e-6) return;
+        const far = x.pass === null ? "" : svDist(x.pass, S.units), said = x.target ? far : x.state === "reached" ? (x.last ? "⚑ " : "") + (n + 1) + " ✓" : (n + 1) + " · " + (far || "✕");
+        const g = n === cur ? put("aimn done", s2[0], s2[1] + 20, said) : d; g.textContent = said; g.classList.add("done"); g.classList.toggle("miss", x.state === "missed"); g.style.background = x.state === "missed" ? "" : o.color; });
       // its line from the object aiming at it (its aimFrom, else the map's primary), with the distance
       const fi = o.aimFrom ? objs.findIndex((x) => x.o.name === o.aimFrom) : rel.pair.p;
       const fr = objs[fi];

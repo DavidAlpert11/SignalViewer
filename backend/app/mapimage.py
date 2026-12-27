@@ -221,7 +221,7 @@ PAGE_STRINGS = {
            "errs": "Error surface", "errsHint": "Between the two tracks of one vehicle (truth and a solution): coloured by their distance",
            "gs": "GS", "alt": "ALT",
            "profile": "Height profile", "profileHint": "The height of {name} and the ground under it along the track; the line is the time",
-           "ground": "ground", "events": "Events", "eventsHint": "The log's events on the tracks: mode changes, warnings, errors",
+           "ground": "ground", "endAir": "The recording ends here, {h} up", "endImpact": "Hit the ground at {v} m/s", "endCrash": "The log says: {x}", "events": "Events", "eventsHint": "The log's events on the tracks: mode changes, warnings, errors",
            "arrows": "Arrows", "arrowsHint": "{n}: the two signals (north, east) as arrows along its track",
            "notHere": "Not in this page: the video and the cockpit view - open the session in Signal Viewer for them.",
            # A3: the time's unit and the footer's line in the page's language
@@ -251,7 +251,7 @@ PAGE_STRINGS = {
            "errs": "משטח שגיאה", "errsHint": "בין שני המסלולים של כלי אחד (אמת ופתרון): צבוע לפי המרחק ביניהם",
            "gs": "מה\"ק", "alt": "גובה",
            "profile": "פרופיל גובה", "profileHint": "הגובה של {name} והקרקע מתחתיו לאורך המסלול; הקו הוא הזמן",
-           "ground": "קרקע", "events": "אירועים", "eventsHint": "האירועים של היומן על המסלולים: החלפות מצב, אזהרות, שגיאות",
+           "ground": "קרקע", "endAir": "ההקלטה נגמרת כאן, בגובה {h}", "endImpact": "פגיעה בקרקע במהירות {v} מ׳/שנ׳", "endCrash": "הלוג אומר: {x}", "events": "אירועים", "eventsHint": "האירועים של היומן על המסלולים: החלפות מצב, אזהרות, שגיאות",
            "arrows": "חצים", "arrowsHint": "{n}: שני הסיגנלים (צפון, מזרח) כחצים לאורך המסלול שלו",
            "notHere": "לא בדף הזה: הווידאו ותצוגת תא הטייס - פתחו את הסשן ב-Signal Viewer כדי לראות אותם.",
            "sec": "ש'", "none": "אין", "gridOf": " (נקראה מגובה אחד כל {w})", "light": "בהירה", "dark": "כהה",
