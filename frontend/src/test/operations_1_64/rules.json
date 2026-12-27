@@ -1,0 +1,602 @@
+[
+ {
+  "op": "derivative",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "integral",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": true,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "abs",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "negate",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "normalize",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "affine",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "smooth",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": true,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "rms",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": true,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "lowpass",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": true,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "highpass",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": true,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "exprx",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "shift",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "unwrap",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "wrap360",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "wrap180",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "todeg",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "torad",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "demean",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "detrend",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "bandpass",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "movstd",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "envelope",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "sub",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "add",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "mul",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "div",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "absdiff",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "mean",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": true,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "sum",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": true,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "min",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": true,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "max",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": true,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "norm",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": true,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "rmsof",
+  "edit": true,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": true,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "vecsmooth",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "expr",
+  "edit": true,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": true,
+   "{\"hold\":true}": true,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "frame",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "vector",
+  "edit": false,
+  "grid": "On the time samples of Roll [deg].",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "relate",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "py",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ },
+ {
+  "op": "ins",
+  "edit": false,
+  "grid": "",
+  "same": {
+   "{}": true,
+   "{\"nan\":\"propagate\"}": false,
+   "{\"hold\":true}": false,
+   "{\"sampling\":\"time\"}": false,
+   "{\"holes\":true}": true,
+   "{\"nan\":\"skip\"}": false,
+   "{\"hold\":false}": false,
+   "{\"sampling\":\"samples\"}": false
+  }
+ }
+]
