@@ -18,15 +18,16 @@ from svcore import launcher as L
 from svcore import loop, night
 from svcore import study as S
 from svcore import study_lock
+from whole_line import ADD
 
 client = TestClient(app)
 BACKEND = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 # one run: `a` seconds are read from a file, so a test says how long each takes; every start is written down
-SIM = r'''
+SIM = ADD + r'''
 import json, os, sys, time
 p = json.load(open(sys.argv[1]))
 here = os.path.dirname(os.path.abspath(__file__))
-open(os.path.join(here, "started.txt"), "a").write("%g\n" % p["a"])
+add(os.path.join(here, "started.txt"), "%g\n" % p["a"])
 cfg = json.load(open(os.path.join(here, "cfg.json")))
 time.sleep(cfg.get("sleep", {}).get("%g" % p["a"], cfg.get("all", 0)))
 if cfg.get("fail") == "all" or p["a"] in cfg.get("fail", []):

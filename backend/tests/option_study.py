@@ -3,7 +3,9 @@ The program echoes what it was given; it fails at gain / q 5 until `mended`."""
 import json
 import sys
 
-PROGRAM = r'''
+from whole_line import ADD
+
+PROGRAM = ADD + r'''
 import csv, json, os, sys, time
 if sys.argv[1].endswith(".json"):
     p = json.load(open(sys.argv[1], encoding="utf-8")); out, n = p["out_dir"], p["run_id"]
@@ -12,7 +14,7 @@ else:
 kind = p.get("controller") or p.get("mode")
 x = p.get("gain") if kind != "LQR" else p.get("q")
 x, wind = float(x), float(p["wind"])
-open("starts.log", "a").write("%s %s %s\n" % (kind, x, wind))
+add("starts.log", "%s %s %s\n" % (kind, x, wind))
 if x == 5 and not os.path.exists("mended"): sys.exit("5 is out of range")
 os.makedirs(out, exist_ok=True)
 with open(os.path.join(out, "r_%s.csv" % n), "w", newline="") as f:

@@ -11,13 +11,14 @@ from app.main import app
 from svcore import loop, study_edit, sweeps_common, whole
 from svcore import launcher as L
 from svcore import study as S
+from whole_line import ADD
 
 web = TestClient(app)
-PROGRAM = '''
+PROGRAM = ADD + '''
 import csv, os, sys
 a = dict(zip(sys.argv[1::2], sys.argv[2::2]))
 feed, wind = float(a["feed"]), float(a["wind"])
-open("starts.log", "a").write("%s %s\\n" % (feed, wind))
+add("starts.log", "%s %s\\n" % (feed, wind))
 if feed >= 5 and not os.path.exists("mended"): sys.exit("over the pump")
 os.makedirs(a["-o"], exist_ok=True)
 with open(os.path.join(a["-o"], "r_%s.csv" % a["-n"]), "w", newline="") as f:

@@ -12,6 +12,7 @@ import pytest
 from svcore import launcher as L
 from svcore import loop
 from svcore import study as S
+from whole_line import ADD
 
 # a sweep wrapper: every parameters file of the list - a = 3 writes nothing (a failed run); exits with EXIT
 WRAPPER = r'''
@@ -52,7 +53,7 @@ for f in paths:
 '''
 
 PRINT_FILE = "import sys; print(open(sys.argv[1]).read() if len(sys.argv) > 1 else '')"
-APPEND = "import sys; open(sys.argv[1], 'a').write(' '.join(sys.argv[2:]) + '\\n')"
+APPEND = ADD + "import sys; add(sys.argv[1], ' '.join(sys.argv[2:]) + '\\n')"
 
 
 def _study(tmp, launcher, values="1, 2, 3, 4", start=True):
