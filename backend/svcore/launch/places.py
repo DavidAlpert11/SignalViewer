@@ -13,7 +13,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore.atomic import atomic_write
-from svcore.launch import basics
+from svcore.launch import outside, basics
 
 
 # ------------------------------------------------------------------ E1: whose folder it is
@@ -442,7 +442,7 @@ def written_elsewhere(s: studies.Study, since: float) -> Optional[Dict[str, Any]
             for f in fs:
                 if fnmatch.fnmatch(f, pattern) and not f.startswith("collected_"):
                     try:
-                        if os.stat(os.path.join(b, f)).st_mtime >= since - 0.05:       # (a file's time is the kernel's tick, a little behind)
+                        if outside.of_file(os.stat(os.path.join(b, f)).st_mtime) >= since - 0.05:       # (a file's time is the kernel's tick, a little behind)
                             found.setdefault(os.path.normpath(b), []).append(f)
                     except OSError:
                         continue

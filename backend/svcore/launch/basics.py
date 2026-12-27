@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore.atomic import atomic_write
+from svcore.launch import outside
 
 
 SUBMIT_JSON = "submit.json"
@@ -166,7 +167,7 @@ _PROCS: Dict[str, Dict[str, subprocess.Popen]] = {}   # round folder -> run -> i
 _STOPS: Dict[str, threading.Event] = {}          # round folder -> set by Stop now: nothing more starts
 _TIMES: Dict[str, Dict[str, List[Optional[float]]]] = {}   # round folder -> run -> [started, ended] (EV4: the live table)
 _RECORD_LOCK = threading.Lock()                  # submit.json read and written again (a round's end, Stop now)
-_POOLS: Dict[str, cf.ProcessPoolExecutor] = {}   # round folder -> the process pool of the study's own command line
+_POOLS: Dict[str, cf.Executor] = {}   # round folder -> the process pool of the study's own command line
 
 
 def run_log(rdir: str, key: str) -> str:
@@ -266,8 +267,9 @@ def _rel(s: studies.Study, f: str) -> str:
 
 
 def _mtime(f: str) -> float:
+    """When a file was written, by the clock the records are kept by (0: it is gone)."""
     try:
-        return os.path.getmtime(f)
+        return outside.of_file(os.path.getmtime(f))
     except OSError:
         return 0.0
 

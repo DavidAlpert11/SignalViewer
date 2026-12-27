@@ -5,14 +5,13 @@ import concurrent.futures as cf
 import io
 import json
 import re
-import subprocess
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import pandas as pd
 
 from svcore import placeholders as ph
 from svcore import study as studies
-from svcore.launch import basics, calls
+from svcore.launch import outside, basics, calls
 
 
 def _plain_names(s: studies.Study, df: pd.DataFrame) -> pd.DataFrame:
@@ -196,7 +195,7 @@ def _parse_result(s: studies.Study, path: str, rdir: str) -> Dict[str, Any]:
     R = s.launcher.results
     if R.converter:
         args = ph.render_args(R.converter, {"path": path}, {"study_cli": basics.study_cli()}, "results.converter")
-        cp = subprocess.run(args, cwd=rdir, capture_output=True, text=True, shell=False)
+        cp = outside.run(args, rdir)
         if cp.returncode != 0:
             raise basics.LauncherError(f"The converter failed on {path}: {cp.stderr.strip()[:200]}")
         df = pd.read_csv(io.StringIO(cp.stdout), index_col=False)

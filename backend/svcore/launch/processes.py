@@ -8,13 +8,12 @@ import signal
 import subprocess
 import sys
 import threading
-import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from svcore import night, study_lock
 from svcore import placeholders as ph
 from svcore import study as studies
-from svcore.launch import basics, calls
+from svcore.launch import outside, basics, calls
 
 
 GONE_GRACE_S = 2.0                   # a result written just before its job left the queue may still be on its way
@@ -44,7 +43,7 @@ def _run_command(args: Sequence[str], cwd: str, log: str) -> int:
             finally:
                 os.chdir(old)
         try:
-            return subprocess.run(list(args), cwd=cwd, stdout=lf, stderr=subprocess.STDOUT, shell=False).returncode
+            return outside.run(args, cwd, lf).returncode
         except OSError as e:
             lf.write(f"could not start: {e}\n")
             return 127
@@ -112,17 +111,16 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         lf.flush()
         pf.flush()
         times = basics._TIMES.setdefault(rdir, {})
-        times[key] = [time.time(), None]
+        times[key] = [outside.now(), None]
         try:
-            proc = subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
-                                    start_new_session=tree and os.name != "nt")
+            proc = outside.start(args, cwd, env, tree)
         except OSError as e:
             if kept:
                 night.write(rdir, run=key, t0=times[key][0])
-                night.write(rdir, run=key, t1=time.time(), code=127)
+                night.write(rdir, run=key, t1=outside.now(), code=127)
             lf.write(f"could not start: {e}\n")
             pf.write(f"could not start: {e}\n")
-            times[key][1] = time.time()
+            times[key][1] = outside.now()
             return 127
         basics._PROCS.setdefault(rdir, {})[key] = proc
         if tree:
@@ -146,7 +144,7 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
             code = basics.TIMED_OUT
             return code
         finally:
-            times[key][1] = time.time()
+            times[key][1] = outside.now()
             pumped.join(2)                           # (a process it left behind may hold its output open: not waited for)
             if not pumped.is_alive():
                 out.close()
@@ -214,7 +212,7 @@ def stop_now(s: studies.Study, k: Optional[int] = None) -> Dict[str, Any]:
     with basics._RECORD_LOCK:                          # not over the record a pool's end is writing now
         rec = basics._read_record(rdir)
         if rec:
-            rec["stopped_at"] = time.time()
+            rec["stopped_at"] = outside.now()
             basics._write_record(rdir, rec)
     return {"stopped": stopped, "cancelled": cancelled}
 
@@ -264,7 +262,7 @@ def _run_quick(args: List[str], rdir: str, what: str, timeout: float = 60.0) -> 
     """C4 / C5: a short command of the study's (the queue check, cancel) - no shell, in the round's folder, ended after
     `timeout` s; its output kept (returned); submit.log says how it ended when it failed (cancel: always)."""
     try:
-        cp = subprocess.run(args, cwd=rdir, capture_output=True, text=True, shell=False, timeout=timeout)
+        cp = outside.run(args, rdir, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as e:
         basics._note(rdir, f"$ {' '.join(args)}\nthe {what} command could not run: {e}")
         return None
@@ -304,7 +302,7 @@ def _poll_gone(s: studies.Study, r: studies.Round, rdir: str, rec: Dict[str, Any
     mem = _POLLS.get(key)
     if mem is None or mem.get("started") != rec.get("started"):
         mem = _POLLS[key] = {"started": rec.get("started"), "at": 0.0, "gone": {}}
-    now = time.time()
+    now = outside.now()
     if now - mem["at"] >= farm["poll_every"]:
         mem["at"] = now
         try:

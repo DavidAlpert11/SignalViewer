@@ -18,11 +18,10 @@ import re
 import shutil
 import subprocess
 import threading
-import time
 from typing import Any, Dict, List, Optional, Set
 
 from svcore import study_lock
-from svcore.launch import basics
+from svcore.launch import basics, outside
 
 JOURNAL = "runs.jsonl"
 SAME_FAILURES = 5                       # so many first failures alike, and nothing good yet: the round pauses
@@ -173,7 +172,7 @@ def end_leftovers(rdir: str, keys: Any) -> int:
                 for _ in range(30):
                     if not _alive(r):
                         break
-                    time.sleep(0.1)
+                    outside.sleep(0.1)
                 else:
                     os.kill(int(r["pid"]), 9)
             n += 1
@@ -228,7 +227,7 @@ class Watch:
 
     def gate(self) -> None:
         """Before a run starts: waits while the round is paused (Stop ends the wait)."""
-        while self.paused is not None and not self.stop.wait(0.2):
+        while self.paused is not None and not outside.wait(self.stop, 0.2):
             pass
 
     def ended(self, key: str, code: int, said: str) -> int:
@@ -250,7 +249,7 @@ class Watch:
                 self.first = len(set(self.alike)) == 1
                 self.failed = [*self.failed, key] if len(self.alike) > 1 else [key]
                 if len(self.alike) >= SAME_FAILURES and self.paused is None and not self._one_value():
-                    self.paused = {"why": "same_failure", "runs": len(self.alike), "said": said, "exit": code, "at": time.time(),
+                    self.paused = {"why": "same_failure", "runs": len(self.alike), "said": said, "exit": code, "at": outside.now(),
                                    "differ": len(self.words) > 1}         # (told: alike but for the numbers in the message)
                     write(self.rdir, paused=self.paused)
         return code
@@ -311,9 +310,9 @@ def pump(src: Any, dst: Any) -> threading.Thread:
                 if len(tail) > LOG_TAIL:
                     left_out += len(tail) - LOG_TAIL
                     del tail[: len(tail) - LOG_TAIL]
-                if time.monotonic() - shown > 1.0:
+                if outside.tick() - shown > 1.0:
                     show()
-                    shown = time.monotonic()
+                    shown = outside.tick()
             if at is not None:
                 show()
         except (OSError, ValueError):                    # the disk is full, or the log was closed: the run still ends

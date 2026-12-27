@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import copy
-import multiprocessing
 import os
 import shutil
 import threading
-import time
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 import pandas as pd
@@ -17,7 +15,7 @@ from svcore import montecarlo, night
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore.atomic import atomic_write
-from svcore.launch import basics, places, calls, processes, reading, aside, collected, results
+from svcore.launch import outside, basics, places, calls, processes, reading, aside, collected, results
 
 
 def _to_send(s: studies.Study, k: Optional[int]) -> studies.Round:
@@ -75,10 +73,10 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
                 was = f.read()
         calls.write_numbers({nums["file"]: {nums["key"]: nums["value"]}}, num["format"])
     old = {f: basics._stat(f) for f in places._result_files(s, out_dir)}      # (a file of an earlier try that could not be deleted)
-    t0 = time.time()
+    t0 = outside.now()
     code = processes._run_process(run["command"], run["cwd"], os.path.join(rdir, "submit.log"), os.path.abspath(rdir), "try", limit,
                         env=processes._cli_env() if processes._is_cli(run["command"]) else None, tree=True)
-    took = time.time() - t0
+    took = outside.now() - t0
     if nums and was is not None:
         atomic_write(nums["file"], was)            # the bytes as they were (text mode doubled Windows' line ends)
     was_there.close(out_dir)
@@ -226,7 +224,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
         calls.write_numbers(numbers, num["format"], keep=rerun)
     wrapper = L.run_as == "wrapper" and not nw
     # `ends` (B1): this round's merge runs when the round has ended (end_round) - a record without it is older
-    record: Dict[str, Any] = {"started": time.time(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None,
+    record: Dict[str, Any] = {"started": outside.now(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None,
                               "ends": 1}
     record["columns"] = {t.id: {k2: v for k2, v in collected.table_plan(s, t).items() if k2 in ("rename", "outputs")} for t in s.tables}      # K4
     record["before"] = results._there_before(s, r, rdir, {p.run_id for v in files.values() for p, _ in v} if rerun else None)
@@ -266,7 +264,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
         record["timed_out"] = sorted(k2 for k2, c in codes.items() if c == basics.TIMED_OUT)
         record["stopped"] = sorted(k2 for k2, c in codes.items() if c == basics.STOPPED)
         record["times"] = {k2: v for k2, v in basics._TIMES.get(os.path.abspath(rdir), {}).items()}
-        record["finished"] = time.time()
+        record["finished"] = outside.now()
         watch = night.WATCHES.get(os.path.abspath(rdir))
         if watch is not None and watch.halted:
             record["halted"] = watch.halted           # the round stopped itself: a full disk
@@ -297,7 +295,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
                 if basics._STOPS[key].is_set():
                     codes[tid] = basics.STOPPED
                     continue
-                left = None if limit is None else max(0.1, limit - (time.time() - record["started"]))
+                left = None if limit is None else max(0.1, limit - (outside.now() - record["started"]))
                 codes[tid] = processes._run_process(a, rdir, log, key, tid, left, env=processes._cli_env() if processes._is_cli(a) else None, tree=True)
             finish(codes)
 
@@ -319,8 +317,7 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
                 # the study's own command line (the demo's simulator): in a process pool, as before. RB-1: not when
                 # a run has a time limit (run_timeout_s) - a pool's worker cannot be ended alone, so the limit had no
                 # effect on `{{study_cli}} wrap` runs and a hung run held the round for ever; those go the way below
-                ctx = multiprocessing.get_context("spawn")       # the same on every OS; safe from a server thread
-                with cf.ProcessPoolExecutor(max_workers=nw, mp_context=ctx) as ex:
+                with outside.pool(nw) as ex:
                     basics._POOLS[key] = ex                              # Stop now ends its workers (the runs in them)
                     futs = {ex.submit(processes._pool_job, a, wd, log): (p.run_id if p else tid) for (a, p, tid), wd in zip(jobs, starts)}
                     try:
@@ -334,13 +331,13 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
                                 codes[futs[f]] = basics.STOPPED
                             except Exception:                     # noqa: BLE001 - a worker that died: that run failed
                                 codes[futs[f]] = basics.STOPPED if stop.is_set() else 1    # (or Stop now ended it)
-                            night.write(rdir, run=futs[f], t1=time.time(), code=codes[futs[f]])
+                            night.write(rdir, run=futs[f], t1=outside.now(), code=codes[futs[f]])
                     finally:
                         basics._POOLS.pop(key, None)
             else:
                 # EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)
-                with cf.ThreadPoolExecutor(max_workers=nw) as ex:
-                    tfuts = {ex.submit(processes._attempts, a, key, log, p.run_id if p else tid, cfg, stop, wd): (p.run_id if p else tid)
+                with cf.ThreadPoolExecutor(max_workers=nw) as threads:
+                    tfuts = {threads.submit(processes._attempts, a, key, log, p.run_id if p else tid, cfg, stop, wd): (p.run_id if p else tid)
                              for (a, p, tid), wd in zip(jobs, starts)}
                     for tf in cf.as_completed(tfuts):
                         try:
@@ -371,9 +368,9 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
 def _arrive(s: studies.Study, k: int, rdir: str) -> None:
     """A program may be over before its result is there - a child of it writes it, a network folder shows it late. The round is not judged at the instant its
     processes exit: while a run that ended well has no result, it is waited for - not long, and not when the program writes somewhere else."""
-    end = time.time() + max(results.ARRIVE_S, basics.complete_settings(s)["settle"])
+    end = outside.now() + max(results.ARRIVE_S, basics.complete_settings(s)["settle"])
     stop = basics._STOPS.get(os.path.abspath(rdir))
-    while time.time() < end and not (stop and stop.is_set()):
+    while outside.now() < end and not (stop and stop.is_set()):
         try:
             now = studies.load(s.path) if s.path else copy.deepcopy(s)
             st = results.status(now, k, collect=False, save=False)
@@ -382,9 +379,9 @@ def _arrive(s: studies.Study, k: int, rdir: str) -> None:
         codes = basics._read_record(rdir).get("exit_codes") or {}
         if not any(x["state"] == "submitted" and codes.get(x["run_id"]) == 0 for x in st["runs"]):
             return
-        if not st["counts"]["done"] and time.time() > end - results.ARRIVE_S + 1 and places.written_elsewhere(s, float(basics._read_record(rdir).get("started") or 0)):
+        if not st["counts"]["done"] and outside.now() > end - results.ARRIVE_S + 1 and places.written_elsewhere(s, float(basics._read_record(rdir).get("started") or 0)):
             return
-        time.sleep(.2)
+        outside.sleep(.2)
 
 
 def rerun_failed(s: studies.Study, k: Optional[int] = None, wait: bool = False, only: Optional[Set[str]] = None) -> Dict[str, Any]:

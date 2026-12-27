@@ -7,7 +7,6 @@ import glob
 import json
 import os
 import threading
-import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -17,7 +16,7 @@ from svcore import night
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore.atomic import atomic_write
-from svcore.launch import basics, places, processes, reading, matching, collected
+from svcore.launch import outside, basics, places, processes, reading, matching, collected
 
 
 def written_now(s: studies.Study) -> Optional[Dict[str, Any]]:
@@ -69,7 +68,7 @@ LOOK_S = 60.0                        # for so long the page asks again by itself
 
 def looking(s: studies.Study) -> Dict[int, float]:
     """The rounds whose last results are still looked for: {round: seconds since it ended}."""
-    now = time.time()
+    now = outside.now()
     return {k: now - since for k, since in (LATE.get(os.path.abspath(s.path)) or {}).items() if now - since < LOOK_S} if s.path else {}
 
 
@@ -277,7 +276,7 @@ def round_report(s: studies.Study, st: Dict[str, Any], rec: Dict[str, Any], colu
             "running": st["counts"]["submitted"], "failed": failed, "timed_out": sum(1 for f in failed if f["timed_out"]),
             "unmatched": st.get("unmatched", 0), "duplicates": st["duplicates"],
             "outputs_missing": [c for c in expected if c not in columns] if st["counts"]["done"] else [],
-            "merge": basics.merge_settings(s)["by"], "finished": st["finished"], "at": time.time(),
+            "merge": basics.merge_settings(s)["by"], "finished": st["finished"], "at": outside.now(),
             "ended": {k2: ended[k2] for k2 in ("reason", "at", "detail") if k2 in ended} if ended else None,
             # B2: partial - merged before the round ended, or the round was stopped with runs that gave no result
             "partial": bool(rec) and (not ended or (ended.get("reason") == "stopped" and bool(none))),
@@ -330,7 +329,7 @@ def _settled(rdir: str, started: Any, path: str, settle: float, now: float) -> b
         since = now
     else:
         since = old[1]
-    return now - since >= settle or 0 <= now - st.st_mtime >= settle
+    return now - since >= settle or 0 <= now - outside.of_file(st.st_mtime) >= settle
 
 
 def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save: bool = True,
@@ -351,7 +350,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     live_codes = {k2: x.get("code") for k2, x in night.read(rdir)["runs"].items()} if rec and not rec.get("finished") else {}
     timeout = basics.round_timeout(s)
     # past the round's time limit: what has not come back is missing (a farm's submit has returned long before - C3)
-    late = bool(timeout and rec.get("started") and time.time() - rec["started"] > timeout)
+    late = bool(timeout and rec.get("started") and outside.now() - rec["started"] > timeout)
     fin = float(rec.get("finished") or 0.0)
     farm = basics.farm_settings(s)
     gone = processes._poll_gone(s, r, rdir, rec, farm) if fin else set()     # C4: before the results are read (no race)
@@ -368,7 +367,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     in_dir = matched_mode(s)
     mby = basics.merge_settings(s)["by"]
     comp = basics.complete_settings(s)
-    now = time.time()
+    now = outside.now()
     # every command returned and that ended its runs (or nothing of the app's runs: no record; or the round has ended):
     # what is there is whole
     # (one command per table that is not a wrapper - a launcher that hands the runs on - ends no run by its return)
@@ -472,7 +471,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             # one command per run (run mode) and that command is done, or the wrapper that ran the round has ended
             # (C1): nothing more will come for it - unless the command only queued it (C2: submit_returns "queued")
             over = bool(fin) and not queued and (
-                (rec.get("mode") == "run" and p.run_id in codes and time.time() - fin > max(2.0, ARRIVE_S + 1))
+                (rec.get("mode") == "run" and p.run_id in codes and outside.now() - fin > max(2.0, ARRIVE_S + 1))
                 or (rec.get("mode") == "round" and wrapper))
             over = over or closed or p.run_id in gone or ended is not None      # ended: nothing more is waited for
             if late and not over:
@@ -483,7 +482,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         plog = basics.run_log(rdir, p.run_id)
         runs.append({"run_id": p.run_id, "run_index": studies.run_index(p), "table": p.table, "state": state, "result": res and os.path.relpath(res, s.folder).replace(os.sep, "/"),
                      "live": _live(state, code, tm, live_codes.get(p.run_id)), "code": code,
-                     "seconds": round((tm[1] or time.time()) - tm[0], 2) if tm and tm[0] else None,
+                     "seconds": round((tm[1] or outside.now()) - tm[0], 2) if tm and tm[0] else None,
                      "log": os.path.relpath(plog, s.folder).replace(os.sep, "/") if os.path.isfile(plog) else None})
         if p.run_id in far_runs and state == "missing":
             runs[-1]["live"] = far_runs[p.run_id]
@@ -554,7 +553,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         LATE[path].pop(r.round)
     if path and ended is not None:
         if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in runs):
-            LATE.setdefault(path, {}).setdefault(r.round, float(ended.get("at") or time.time()) - (LOOK_S if ended.get("reason") == "stopped" else 0))      # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
+            LATE.setdefault(path, {}).setdefault(r.round, float(ended.get("at") or outside.now()) - (LOOK_S if ended.get("reason") == "stopped" else 0))      # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
         elif collect and path in LATE:               # (a look alone says nothing of what the study has)
             LATE[path].pop(r.round, None)
             if not LATE[path]:
@@ -604,7 +603,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
         if ended is not None and not snapshot:
             with basics._RECORD_LOCK:
                 now_rec = basics._read_record(rdir)
-                now_rec["collected_at"] = time.time()
+                now_rec["collected_at"] = outside.now()
                 now_rec["choice"] = choice
                 basics._write_record(rdir, now_rec)
     return out
@@ -789,7 +788,7 @@ def end_round(s: studies.Study, k: Optional[int], reason: str, detail: str = "")
                 basics._note(rdir, err)
         with basics._RECORD_LOCK:
             rec = basics._read_record(rdir)
-            rec["ended"] = {"reason": reason if reason in END_REASONS else "runs_ended", "at": time.time(),
+            rec["ended"] = {"reason": reason if reason in END_REASONS else "runs_ended", "at": outside.now(),
                             **({"detail": detail} if detail else {})}
             if err:
                 rec["merge_error"] = err
@@ -804,7 +803,7 @@ def wait(s: studies.Study, k: Optional[int] = None, timeout: Optional[float] = N
     """Until every run of the round is done or failed: 0 all done, 4 some failed, 5 timed out. The time limit is
     `timeout`, else the round's (`status.timeout_s`); a round with neither ends when its runs end, are stopped (Stop
     now), leave the farm's queue (C4) or the merge fails (C7)."""
-    t0 = time.time()
+    t0 = outside.now()
     limit = timeout if timeout is not None else s.launcher.status.timeout_s
     while True:
         st = status(s, k)
@@ -815,6 +814,6 @@ def wait(s: studies.Study, k: Optional[int] = None, timeout: Optional[float] = N
         if st["finished"] and not processes.running(s, k):
             st = status(s, k)
             return (4 if st["counts"]["failed"] or st["counts"]["missing"] else 0), st
-        if limit and time.time() - t0 > limit:
+        if limit and outside.now() - t0 > limit:
             return 5, st
-        time.sleep(poll)
+        outside.sleep(poll)

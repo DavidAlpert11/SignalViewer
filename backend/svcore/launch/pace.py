@@ -5,11 +5,10 @@ from __future__ import annotations
 import json
 import os
 import statistics
-import time
 from typing import Any, Dict, List, Optional
 
 from svcore import night
-from svcore.launch import basics, processes, results, sending
+from svcore.launch import outside, basics, processes, results, sending
 
 SLOW_TIMES, SLOW_FROM = 5.0, 5          # a run this many times the median of at least so many is marked
 
@@ -85,9 +84,9 @@ def estimate(s: Any, left: Optional[int] = None, going: Optional[List[Dict[str, 
             rec = basics._read_record(basics.round_dir(s, rounds[-1]))
             done = len(rounds[-1].proposals) - left
             if done >= 3 and rec.get("started") and not rec.get("finished"):
-                gone = time.time() - float(rec["started"])
+                gone = outside.now() - float(rec["started"])
                 left_s = left * gone / done
-                return {"basis": "this_round", "per_run_s": None, "at_once": None, "left_s": round(left_s), "ends_at": round(time.time() + left_s)}
+                return {"basis": "this_round", "per_run_s": None, "at_once": None, "left_s": round(left_s), "ends_at": round(outside.now() + left_s)}
     if per is None:
         t = tried(s)
         if t is None:
@@ -99,7 +98,7 @@ def estimate(s: Any, left: Optional[int] = None, going: Optional[List[Dict[str, 
         waits = left - len(have)
         # the runs share the workers: never less than one whole run when some still wait
         out["left_s"] = round(max((sum(have) + waits * per) / at_once, per if waits > 0 else 0, *have, 0))
-        out["ends_at"] = round(time.time() + out["left_s"])
+        out["ends_at"] = round(outside.now() + out["left_s"])
     return out
 
 
@@ -110,7 +109,7 @@ def keep_tried(s: Any, seconds: float) -> None:
     """How long the test run took, beside its folder: the first estimate there is."""
     try:
         with open(os.path.join(s.folder, os.path.dirname(sending.TRY_FOLDER), TRIED), "w", encoding="utf-8") as f:
-            json.dump({"seconds": seconds, "command": list(s.launcher.submit), "at": time.time()}, f)
+            json.dump({"seconds": seconds, "command": list(s.launcher.submit), "at": outside.now()}, f)
     except OSError:
         pass
 
