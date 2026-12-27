@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from svcore import atomic
 from svcore import launcher as L
 from svcore import loop, night
 from svcore import study as S
@@ -150,13 +151,15 @@ def test_a_file_cut_by_the_power_is_no_result(tmp_path):
 
 def _disk(monkeypatch):
     """A disk that fills up when told: every file the app writes whole fails as the system says it."""
-    real, full = L.atomic_write, {"on": False}
+    real, full = atomic.atomic_write, {"on": False}
 
     def write(path, *a, **kw):
         if full["on"]:
             raise OSError(errno.ENOSPC, "No space left on device", path)
         return real(path, *a, **kw)
-    for m in (L, S, loop):
+    parts = [m for k, m in sys.modules.items() if k.startswith("svcore.launch.") and hasattr(m, "atomic_write")]
+    assert len(parts) >= 5                                      # (each has the name for itself)
+    for m in (*parts, S, loop):
         monkeypatch.setattr(m, "atomic_write", write)
     return full
 

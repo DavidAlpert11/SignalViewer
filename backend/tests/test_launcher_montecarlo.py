@@ -14,6 +14,7 @@ import pytest
 
 from svcore import launcher as L
 from svcore import loop, montecarlo, study_cases, sweeps_common
+from svcore import placeholders as ph
 from svcore import study as studies
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -81,8 +82,8 @@ def test_per_run_seed_index_and_count_reach_the_program(tmp_path):
         assert _flag(a, "-seed") == str(seed) and _flag(a, "-i") == str([7, 8, 9].index(seed) + 1)
         assert _flag(a, "-mcc") == "3" and _flag(a, "-mc") == "1"
         # the seed is not a parameter: not in the pairs, not counted
-        assert a[a.index("-perdata") + 1:] == ["3", "azimuth", L.ph.arg_text(p.values["azimuth"]), "distance",
-                                               L.ph.arg_text(p.values["distance"]), "wind", L.ph.arg_text(p.values["wind"])]
+        assert a[a.index("-perdata") + 1:] == ["3", "azimuth", ph.arg_text(p.values["azimuth"]), "distance",
+                                               ph.arg_text(p.values["distance"]), "wind", ph.arg_text(p.values["wind"])]
         seen.add((p.values["azimuth"], p.values["distance"], p.values["wind"], _flag(a, "-seed")))
     assert len(seen) == 24
 

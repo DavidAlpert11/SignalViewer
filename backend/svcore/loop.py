@@ -32,6 +32,7 @@ import pandas as pd
 
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
+from svcore.launch import pace
 from svcore import objective as goals
 from svcore import study as studies
 from svcore import around, branches, next_sets, night, ran_before, round_edit, study_lock, sweeps_common, typed_left, typed_values, whole
@@ -329,7 +330,7 @@ def running_here() -> List[Dict[str, Any]]:
             continue
         try:
             s = studies.load(path)
-            n = night.now_of(s)
+            n = pace.now_of(s)
         except (OSError, ValueError, L.LauncherError):
             n, s = None, studies.Study()
         out.append({"study": path, "name": s.name or os.path.basename(path).replace(studies.STUDY_SUFFIX, ""), "round": n["round"] if n else 0,
@@ -686,7 +687,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
             "tables": tables if len(tables) > 1 else [], "editable": up.kind != "resend" and up.total <= round_edit.EDIT_CAP,
             "problems": [{"n": r.n, "at": i, **(r.problem or {})} for i, r in enumerate(rs) if r.problem][:5], "problem_count": len(bad),
             "counts": {"runs": up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0), "sets": sets_on, **n}, "held": apart, **_said_of(s, up),
-            "estimate": night.estimate(s, up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0)),         # U4: before the press
+            "estimate": pace.estimate(s, up.total + n["added"] - n["off"] - (apart["runs"] if apart else 0)),         # U4: before the press
             "set_runs": _set_runs(up, rs, {id(r) for r in rs[offset:offset + limit]}),
             "complete": whole.offered(s, up) if up.kind == "new" else None,          # V3
             "around": around.look(s) if up.kind == "new" and s.history and around.asked(s) else up.extra.get("around"),          # W4: around which
@@ -973,7 +974,7 @@ def try_run(s: studies.Study, run_id: str = "", view: Optional[str] = None, n: O
     s, r, runs = _try_of(s, view, n) if view else _some_runs(s)
     out = L.try_run(s, r, next((p for p in runs if p.run_id == run_id), runs[0]))
     if out["exit_code"] == 0:
-        night.keep_tried(s, out["seconds"])
+        pace.keep_tried(s, out["seconds"])
     return {**out, "outputs_found": _offered(s, out)}
 
 
@@ -1924,7 +1925,7 @@ def try_once_more(s: studies.Study, st: Dict[str, Any], timeout: Optional[float]
         return None
     studies.save(s)
     L.rerun_failed(s, s.history[-1].round)
-    return night.wait(studies.load(s.path), timeout=timeout, poll=0.2, on_poll=on_poll)
+    return pace.wait(studies.load(s.path), timeout=timeout, poll=0.2, on_poll=on_poll)
 
 
 _UNWATCHED: ContextVar[bool] = ContextVar("unwatched", default=False)       # Run until a stop condition
@@ -1951,7 +1952,7 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
         L.stop_now(s)
     # C3: the round's own time limit (status.timeout_s; Run settings warns when a wrapper or a farm has none) - without
     # one the round still ends: its wrapper ends (C1), the farm's queue check (C4), Stop now, a failed merge (C7)
-    code, st = night.wait(s, timeout=L.round_timeout(s), poll=0.2, on_poll=on_poll)
+    code, st = pace.wait(s, timeout=L.round_timeout(s), poll=0.2, on_poll=on_poll)
     s = studies.load(s.path)
     if unwatched and not _STOP.get(_key(s)) and (more := try_once_more(s, st, L.round_timeout(s), on_poll)) is not None:
         code, st = more
@@ -2551,7 +2552,7 @@ def so_far(s: studies.Study, now: Dict[str, Any], ranked: Dict[str, Any]) -> Opt
 
 def _now_or_none(s: studies.Study) -> Optional[Dict[str, Any]]:
     try:
-        return night.now_of(s)
+        return pace.now_of(s)
     except (OSError, ValueError, KeyError, L.LauncherError):
         return None
 
@@ -2816,7 +2817,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "runs": live_counts(s, round_now),
             "now": round_now, "so_far": so_far(s, round_now, ranked) if round_now else None,         # U4, U5: the round that runs
             "interrupted": None if running_now else interrupted(s),                                   # U1: what to go on with
-            "estimate": None if running_now else night.estimate(s, 0), "slept": SLEPT.get(_key(s)),    # what one run takes, by the last round or the test run
+            "estimate": None if running_now else pace.estimate(s, 0), "slept": SLEPT.get(_key(s)),    # what one run takes, by the last round or the test run
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
                         # MS-1: judged by the goal of now; the first round of another goal than the round before
                         "current": current[i], "new_goal": i > 0 and not no_goal(pts[i - 1].get("goal")) and not goal_same(_goal_at(pts[i - 1]), _goal_at(p), s),
