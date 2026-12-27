@@ -30,7 +30,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **REL 1.63.0** | READY, on main, waits for the owner's tag. Prepared 2026-12-26 by another session (owner: finish the branches and prepare a version; the session of the other account was out of usage). `claude/wow-recordings` (88c22f82) is whole in it. Two fresh reviewers read the branch's diff, their findings fixed; see the Log of 2026-12-26 | the Log says which checks ran; the owner tags `v1.63.0` |
+| **REL 1.64.0** | READY on main, waits for the owner's tag; it holds all of 1.63.0, which was never tagged (its build would have failed: Python 3.9, a test that needed an empty store). 2026-12-27 | tag `v1.64.0` once ci is green; no tag for 1.63.0 |
 | **To the session that worked on `claude/wow-recordings` and Sweeps** | **Do not push to `claude/wow-recordings` or merge it: it is in 1.63.0.** `git fetch`, start from the newest `origin/main`; what you have that was never pushed (a Sweeps bug the owner says you were on) goes over it as small commits, for 1.63.1 | - |
 | **MGR - one managing session from 2026-12-24 evening (owner)** | the one ordered list of everything open is right under this table: *The managing session's list* | - |
 | **SF - Sweeps made anew around how the owner concludes (owner, 2026-12-23 / 24)** | BUILT, on main: SF-1 - SF-8 (rules A - W in `RUN_SWEEPS_FLOW.md`; found and signed in `reviews/sf/`). Seven of eight signers signed; new people's trust went 2-3 -> 4 of 5 | the five items of `HANDOFF_SWEEPS.md`, *What is left*; then "Sweeps is done" |
@@ -1483,6 +1483,10 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-27 (night), 1.64.0: ARCH-1 first round, PT-1, FD-1 (specs above). GitHub's run found what this machine could not: 1.63.0 did not start on Python 3.9 (three f-strings / an unpacking), two faults
+  with pandas 2 / the old csv module, and a test file that left a made signal for the next in one process (`conftest._the_app_is_left_empty`). Now `tests/test_python39.py`, and a whole run on a real 3.9 here:
+  5,693 green, the rest fixed (`uv venv -p 3.9` works in the cloud sandbox). Whole e2e: 218 files, all green (test_sweeps_run_flow alone; test_map_memory after a listener was made only where there are tags).
+  Vitest 1,627; backend 5,712 + the demo's minute, which is over 60 s only on a busy machine; mypy, lint, arch.
 - 2026-12-26 (evening), the owner's requests on the way to 1.63.0: keys a person can change (KB-2); Settings a section at a time, with a file of them; the kinds chosen by their 3D
   picture; a vehicle on the map looked at from near, lit by the sky, in its own colours. Found by looking at the pictures: near the Sea of Galilee a low camera saw no ground
   (`lowGround`: the coarse terrain tiles said nothing is under the sea). Found by the tests: next to a small vehicle a drag did not turn the look and the wheel stopped before its body

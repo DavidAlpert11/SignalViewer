@@ -124,7 +124,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
     place(last.current);
     // the tags keep off each other as the camera and the time move; a missed one takes its place first
     let seen = "";
-    const offSpread = w.scene.postRender.addEventListener(() => {
+    const offSpread = !tags.current.length ? () => {} : w.scene.postRender.addEventListener(() => {
       const shown = tags.current.filter((g) => g.label.show).sort((a, b) => Number(b.p?.state === "missed") - Number(a.p?.state === "missed"));
       const at = shown.map((g) => { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, g.label.position); return s ? { x: Math.round(s.x), y: Math.round(s.y), w: g.label.text.length * 7 + 8 } : null; });
       const key = at.map((p) => (p ? `${p.x},${p.y},${p.w}` : "")).join("|");

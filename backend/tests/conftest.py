@@ -14,6 +14,7 @@ for _k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy"
 os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost,::1"
 
 # T38: the tests' error log goes to a temporary folder, not the developer's ~/.signalviewer/logs
+import sys  # noqa: E402
 import tempfile  # noqa: E402
 
 os.environ.setdefault("SV_LOG_DIR", tempfile.mkdtemp(prefix="sv-test-logs-"))
@@ -46,3 +47,16 @@ def _no_pause_after_equal_failures(request, monkeypatch):
         from svcore import launcher
         monkeypatch.setattr(launcher, "ARRIVE_S", .1, raising=False)
         monkeypatch.setattr(launcher, "LOOK_S", 0, raising=False)
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _the_app_is_left_empty():
+    """The app's own store is one for the whole run: what a test file left open there is closed after it. In one process, one file after
+    another (GitHub's run and the build's), a made signal of one failed the counts of the next (2026-12-27)."""
+    yield
+    app_store = sys.modules.get("app.store")
+    if app_store:
+        for name in list(app_store.store.derived):
+            app_store.store.remove_derived(name, edit=True)
+        for rid in list(app_store.store.runs):
+            app_store.store.remove(rid)
