@@ -307,6 +307,11 @@ shorter too"). Measured on 1.64: 1,526 backend tests cover 95 % of the lines in 
 16 % (the time is inside the tests: opening files, waiting). The build ran 90 minutes, nearly all of it the backend tests, one after another, before packing. Proposed: tests beside the packing, in parts on several machines
 (`os-check.yml` does it: Windows in 16-37 minutes); a preview build to share after the core tests; layers (touched / core / all at night / systems); e2e stations that open the data once; a mutation check before any test is deleted.
 
+**OPEN-1 What else is open** (he asked, 2026-12-27: "before a plan - do you see other open things in the app?"). *Reproduced today on 1.64:* (1) CMP-1 again: 4 s missing of 20, tolerance 5 % or 0.1: `compare` says PASS, 0 % outside, exit 0, no word of what is missing, in the JSON neither - a wrong answer
+shown as right, so it comes first; a difference of 1e-5 beside an all-zero reference is FAIL, 100 % outside. (2) One operation on linked files puts three messages over the plot at once (made / also made / coloured by recording): one message would do. (3) In the crash picture the distance's label lies on the ✕.
+(4) `npm audit`: one high notice, `dompurify` 3.4.16 inside Cesium; whether the app is touched was not checked; an update of the lock file. *From the lists, not checked again:* Sweeps was never declared done (A1, A5: the last signers); fewer controls (B5: a proposal with pictures, his decision); new people on the whole app (B7); editors for `checks.json` / `site.json` / `model.json`
+(B3b); a plot of the report that follows the zoom of the data view (B6); the Hebrew guides shorter than the English; the pictures of the README; his five minutes on Windows with a real graphics card (also answers MAP-1). This file itself: status rows of finished rounds (WOW, INS-L, REL ...) still read as open - a clean-up.
+
 **Left from 1.64:** a signal chosen by hand for a flight number's row; a recorded climb rate's sign; labels that keep off each other in the report's 3D page; pictures 14 25 26 30 32 57 not taken again.
 
 ### PAIR-1 Two objects side by side on the map (owner, 2026-12-27) - DONE in 1.64.0
