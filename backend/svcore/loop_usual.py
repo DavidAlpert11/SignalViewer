@@ -6,6 +6,7 @@ and what is left (`r`, measured minus that answer) is judged against what is usu
 the recording's quieter part, and `b` of the command's own movement where it moves. A departure is a stretch over `TIMES` of it.
 `follows` False: too loose a loop to be judged so; `off`: away from its command all along - the caller's own limits say it."""
 import hashlib
+import threading
 from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -117,6 +118,9 @@ def moved(c: np.ndarray, back: int) -> np.ndarray:
 
 
 _DONE: "OrderedDict[bytes, Dict[str, Any]]" = OrderedDict()              # the check, the list and the page ask for the same loops
+# One at a time. It is thousands of small numpy calls, and each gives the interpreter away and waits to get it back: two at once took 9 times one,
+# five 90 times (29 s for 0.3 s of work) - the whole app stood still. Whoever asks for the same waits for the one answer (2026-12-27).
+_ONE = threading.Lock()
 
 
 def judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float] = None, floor: float = 0.0, min_s: float = 0.5) -> Dict[str, Any]:
@@ -126,11 +130,12 @@ def judge(t: np.ndarray, c: np.ndarray, y: np.ndarray, period: Optional[float] =
     for x in (t, c, y):
         h.update(np.ascontiguousarray(x, dtype=np.float64).tobytes())
     k = h.digest()
-    got = _DONE.get(k)
-    if got is None:
-        got = _DONE[k] = _judge(t, c, y, period, floor, min_s)
-        while len(_DONE) > 200:
-            _DONE.popitem(last=False)
+    with _ONE:
+        got = _DONE.get(k)
+        if got is None:
+            got = _DONE[k] = _judge(t, c, y, period, floor, min_s)
+            while len(_DONE) > 200:
+                _DONE.popitem(last=False)
     return got
 
 

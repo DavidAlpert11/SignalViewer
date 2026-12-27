@@ -18,7 +18,26 @@ import json, os, sys, time
 a = sys.argv[1:]; out, n, p = a[0], a[1], dict(zip(a[2::2], a[3::2]))
 x, y, name = float(p["a"]), float(p["b"]), p.get("table", "")
 do = json.load(open("do.json")); k = do.get("%s%g,%g" % (name, x, y), do.get("*", "ok"))
-def log(end): open("journal.txt", "a").write(json.dumps({"n": n, "a": x, "b": y, "table": name, "end": end, "at": time.time_ns()}) + "\n")
+def add(name, line):
+    """One line more, whole: two programs that add to a file at one moment write over each other on Windows."""
+    if os.name != "nt":
+        with open(name, "a") as f:
+            f.write(line)
+        return
+    import msvcrt
+    with open(name + ".lock", "a") as k:                 # (let go by the system when its program is stopped)
+        while True:
+            try:
+                k.seek(0)
+                msvcrt.locking(k.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                time.sleep(.002)
+        with open(name, "a") as f:
+            f.write(line)
+        k.seek(0)
+        msvcrt.locking(k.fileno(), msvcrt.LK_UNLCK, 1)
+def log(end): add("journal.txt", json.dumps({"n": n, "a": x, "b": y, "table": name, "end": end, "at": time.time_ns()}) + "\n")
 log(None)
 time.sleep(do.get("sleep", 0))
 if k != "ok": log(k)

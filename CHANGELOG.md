@@ -20,6 +20,10 @@
   the others see-through over it. A colour, a kind or a name changed in one changes in the other. A fall that was worked out is not there: it has no angles.
 - **Where each would land belongs to its own object:** with several objects on a map, *Continue to the ground* and *Where it would land if it fell now* are drawn in the
   object's own colour, dashed, with the line from it; they were all red, their lines from the reference.
+- **Fixed - the app stood still for up to a minute after opening a flight log:** several parts of the page asked the same question at one moment, and answering them
+  together took 90 times as long as one by one. A press on *File* did nothing meanwhile; the menu now opens at once even when the app is busy.
+- **Fixed - Sweeps on Windows:** a command that names Python by its full path (`C:\Python311\python.exe sim.py`) was read as if `python.exe` were the program, and
+  the script was looked for in Python's own folder.
 
 ## 1.63.0 – 2026-12-26
 

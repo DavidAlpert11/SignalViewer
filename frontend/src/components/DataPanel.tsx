@@ -15,7 +15,7 @@ import { fmtInt, fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { targetPlots } from "../pairing";
 import { clearFileItem } from "../clearing";
-import { closeRun, openPaths, recentToOpen, refreshRecent, reloadRun } from "../files";
+import { closeRun, openPaths, recentToOpen, refreshRecent, soon, reloadRun } from "../files";
 import { fileTimeLines, shortClock } from "../fileTimes";
 import TemplateStrip from "./TemplateStrip";
 import { tx } from "../templates";
@@ -315,7 +315,7 @@ export default function DataPanel() {
   // recent files that are not open now, to add one more file quickly
   const recentMenu = async (e: React.MouseEvent) => {
     const at = { clientX: e.clientX, clientY: e.clientY, preventDefault() {}, stopPropagation() {} } as React.MouseEvent;
-    await refreshRecent();
+    await soon(refreshRecent());
     const items = recentToOpen(8);
     openMenu(at, [
       ...(items.length ? items.map((x) => ({ cmd: "quickopen", label: x.exists ? `${x.name}  ·  ${x.folder}` : `${x.name}  ·  ${t("notFound")}`,

@@ -11,7 +11,6 @@ import os
 import random
 import re
 import shutil
-import signal
 import subprocess
 import sys
 import threading
@@ -133,6 +132,8 @@ class Walk:
     def orphans(self):
         """The runs a killed app had started: to their end."""
         home, end = str(self.tmp / "bin"), time.time() + 60
+        if not os.path.isdir("/proc"):                                              # (not seen there: given their time)
+            time.sleep(3)
         while time.time() < end:
             def at(p):
                 try:
@@ -194,7 +195,7 @@ class Walk:
                 time.sleep(.01)
             time.sleep(self.rnd.random() * .1)
             if p.poll() is None:
-                os.kill(p.pid, signal.SIGKILL)
+                p.kill()
             p.wait()
             if self.rnd.random() < .5:                                              # (opened again at once, or when the runs it had started have ended)
                 self.orphans()

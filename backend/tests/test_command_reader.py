@@ -194,3 +194,14 @@ def test_a_run_number_before_the_inputs_is_not_their_count():
     assert r["command"] == ["python", "p.py", "-n", "{{run_index}}", "{{param_pairs}}"] and [c["name"] for c in r["columns"]] == ["gain", "cross"]
     r = cr.read("python p.py -n 2 gain 1 cross 0")                                    # as many as they are: their count
     assert r["command"][3] == "{{param_count}}"
+
+
+@pytest.mark.parametrize("python", ["C:\\Python311\\python.exe", "python.exe", "python", "/usr/bin/python3"])
+def test_the_program_is_the_script_never_the_interpreter(tmp_path, python):
+    """On Windows the interpreter's own path ends in .exe: it was taken for the program, and sim.py looked for in Python's folder."""
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "sim.py").write_text("")
+    r = cr.read(f'"{python}" sim.py -o stat/round_1 -per 7 azimuth 40', str(tmp_path / "bin"))
+    p = r["program"]
+    assert (p["name"], p["folder"], p["found"]) == ("sim.py", str(tmp_path / "bin"), True), p
+    assert p["words"] == [python, "sim.py"]

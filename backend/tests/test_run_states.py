@@ -13,7 +13,7 @@ from svcore import loop, run_pool, sweeps_common
 from svcore import study as S
 
 web = TestClient(app)
-SLOW = PROGRAM.replace("time.sleep(.05)", 'time.sleep(1.2 if os.path.exists(os.path.join(p["study_dir"], "slow")) else .02)')
+SLOW = PROGRAM.replace("time.sleep(.05)", 'time.sleep(4 if os.path.exists(os.path.join(p["study_dir"], "slow")) else .02)')
 
 
 def _made(tmp):

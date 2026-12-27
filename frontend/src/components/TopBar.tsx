@@ -13,7 +13,7 @@ import { AREAS, areaDef } from "../areas";
 import { pageOnScreen } from "./rail";
 import { useT } from "../i18n";
 import { BrandMark, Icon } from "../icons";
-import { openLastWork, openPaths, openSession, recentToOpen, refreshRecent, saveSession, startRetarget } from "../files";
+import { openLastWork, openPaths, openSession, recentToOpen, refreshRecent, soon, saveSession, startRetarget } from "../files";
 import { copyErrorDetails, reportProblem } from "../errorReport";
 import type { MenuItem, MoreTabs } from "../store";
 import { openMenu } from "./Overlays";
@@ -223,7 +223,8 @@ function RecordingsTools() {
   // list's own add; Ctrl+O, Ctrl+S and the palette reach the same)
   const fileMenu = async (e: React.MouseEvent) => {
     const pos = at(e, 300);
-    await refreshRecent();
+    // the menu never waits for a busy server: the recent files as they are known (they are asked for again with every opening)
+    await soon(refreshRecent());
     const recent = recentToOpen(8);
     const SEP = { label: "", run: () => {}, sep: true };
     openMenu(pos, [

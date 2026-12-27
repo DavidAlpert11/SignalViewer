@@ -54,8 +54,17 @@ const cache = new Map<string, { key: string; evs: Omit<Ev, "run">[] }>();
 const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(2) : v.toPrecision(2));
 const leaf = (id: string) => id.slice(id.indexOf("/") + 1);
 
-/** The file's own events (cached per file, its version and the settings); the pairs' stretches into autoMarks. */
-export async function autoEventsOf(rid: string): Promise<Omit<Ev, "run">[]> {
+/** The file's own events (cached per file, its version and the settings); the pairs' stretches into autoMarks. Asked for by the plots, the list, the finding and the map at one moment: one question for each file, and one more after it if the
+ *  file or the settings changed meanwhile (the answer kept is by its question). */
+const asking = new Map<string, Promise<Omit<Ev, "run">[]>>();
+export function autoEventsOf(rid: string): Promise<Omit<Ev, "run">[]> {
+  const next = (asking.get(rid) ?? Promise.resolve([])).then(() => workOut(rid), () => workOut(rid));
+  asking.set(rid, next);
+  void next.finally(() => { if (asking.get(rid) === next) asking.delete(rid); }).catch(() => { /* told to who asked */ });
+  return next;
+}
+
+async function workOut(rid: string): Promise<Omit<Ev, "run">[]> {
   const st = useApp.getState();
   const run = st.runs.find((r) => r.id === rid);
   if (!run || run.format === "derived") return [];

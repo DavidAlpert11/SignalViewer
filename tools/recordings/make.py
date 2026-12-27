@@ -42,7 +42,7 @@ def turn(s, k, nth, after, dur):
     x = np.abs(s[k]) > .25; i = np.where(x[1:] & ~x[:-1])[0]; i = [j for n, j in enumerate(i) if n == 0 or s["t"][j]-s["t"][i[n-1]] > 3]; t0 = float(s["t"][i[nth-1]])+after; return t0, t0+dur
 def out(name, df, truth, digits=7, head=""):
     TRUTH[name] = truth; p = os.path.join(H, name)
-    with open(p, "w") as f: f.write(head); df.to_csv(f, index=False, float_format=f"%.{digits}f")
+    with open(p, "w", encoding="utf-8", newline="") as f: f.write(head); df.to_csv(f, index=False, float_format=f"%.{digits}f")
 def main():
     # 1 FULL fixed wing, dots: the navigation leaves during a GNSS outage
     s = sim.fixed_wing(WPS, T=230, seed=1); nv = nav(s, 11, drift=(120, 150, 62, .9)); g = gnss(s, 12, out=(118, 150))

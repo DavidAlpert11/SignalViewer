@@ -132,6 +132,12 @@ def _words(text: str) -> Tuple[List[str], Optional[str]]:
     return split(text)
 
 
+def _program_at(words: Sequence[str]) -> int:
+    """Which of a command's program words is the program: the script given to an interpreter, never the interpreter. The last one that is a file -
+    `C:\\Python311\\python.exe sim.py` was taken for python.exe, and sim.py looked for in Python's own folder (Windows, 2026-12-27)."""
+    return next((k for k in reversed(range(len(words))) if _RUNS.search(words[k])), 0)
+
+
 def _program_words(words: Sequence[str]) -> int:
     from svcore import launcher
     n = launcher._program_words(words)
@@ -342,7 +348,7 @@ def _parent(p: str) -> str:
 def _find(program: Sequence[str], sources: Sequence[str], said: str, folder: str) -> Dict[str, Any]:
     """Where the line was typed (its relative names count from there) and the program: {folder, found, path, how}.
     how: said (the prompt, a `cd`, the caller) | program (its own folder) | near (beside the study) | "" (ask)."""
-    prog = next((w for w in program if _RUNS.search(w)), program[0] if program else "")
+    prog = program[_program_at(program)] if program else ""
     prog = prog.replace("\\", os.sep) if os.sep == "/" and not re.match(r"[A-Za-z]:", prog) else prog
 
     def file_in(base: str) -> str:
@@ -445,7 +451,7 @@ def read(text: str, folder: str = "", corrections: Sequence[Dict[str, Any]] = ()
     out_row = next((r for r in rows if r.meaning in ("results_folder", "results_file")), None)
 
     cmd = list(program)
-    prog_i = next((k for k, w in enumerate(cmd) if _RUNS.search(w)), 0)
+    prog_i = _program_at(cmd)
     if where["folder"] and _parent(cmd[prog_i]) and os.path.normpath(_parent(cmd[prog_i])) in (os.path.normpath(where["folder"]), "."):
         cmd[prog_i] = re.split(r"[\\/]", cmd[prog_i])[-1]
     paired = False
@@ -581,7 +587,7 @@ def build(program: str, names: Sequence[Any], folder: str = "", style: str = "pa
             d = se.add_column(d, c["name"], c.get("role") or None, c.get("values") or "", c.get("file") or "")
     sent = [r["name"] for r in se.columns(d) if r["role"] in ("param", "option", "hold", "assume")]
     where = _find(words, [], "", folder)
-    i = next((k for k, w in enumerate(words) if _RUNS.search(w)), 0)
+    i = _program_at(words)
     if where["folder"] and _parent(words[i]) and os.path.normpath(_parent(words[i])) in (os.path.normpath(where["folder"]), "."):
         words[i] = re.split(r"[\\/]", words[i])[-1]
     cmd = [*words, "-o", "{{results_dir}}", "-per", "{{run_index}}"]

@@ -30,7 +30,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 
 | Task | Status | What is left |
 |---|---|---|
-| **REL 1.64.0** | READY on main, waits for the owner's tag; it holds all of 1.63.0, which was never tagged (its build would have failed: Python 3.9, a test that needed an empty store). 2026-12-27 | tag `v1.64.0` once ci is green; no tag for 1.63.0 |
+| **REL 1.64.0** | READY on main, waits for the owner's tag; it holds all of 1.63.0, which was never tagged (its build would have failed: Python 3.9, a test that needed an empty store). 2026-12-27 | tagged 2026-12-27 on 73168755: the build failed (macOS: one test's timing; Windows: 17 + 59, see the log). The tag must be moved to the fixed main once os-check is green there; no tag for 1.63.0 |
 | **To the session that worked on `claude/wow-recordings` and Sweeps** | **Do not push to `claude/wow-recordings` or merge it: it is in 1.63.0.** `git fetch`, start from the newest `origin/main`; what you have that was never pushed (a Sweeps bug the owner says you were on) goes over it as small commits, for 1.63.1 | - |
 | **MGR - one managing session from 2026-12-24 evening (owner)** | the one ordered list of everything open is right under this table: *The managing session's list* | - |
 | **SF - Sweeps made anew around how the owner concludes (owner, 2026-12-23 / 24)** | BUILT, on main: SF-1 - SF-8 (rules A - W in `RUN_SWEEPS_FLOW.md`; found and signed in `reviews/sf/`). Seven of eight signers signed; new people's trust went 2-3 -> 4 of 5 | the five items of `HANDOFF_SWEEPS.md`, *What is left*; then "Sweeps is done" |
@@ -1495,6 +1495,10 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-27 (noon), the build of `v1.64.0` failed. The app: `command_reader` took `C:\...\python.exe` for the program (`_program_at`); five `/api/events/auto` at once took 29 s for 0.3 s of
+  work and held the whole server (`loop_usual._ONE`, one question a file in `autoEvents.ts`; *File* waited for it: `soon`). The tests, new since 1.62.0 and never run on Windows: the recordings' maker
+  wrote in cp1252, two programs added to one journal at once, `fork`, `SIGKILL`, `\` in paths, a clock that moves in steps; a 1.2 s run that ended before the stop (macOS). New: `os-check.yml`
+  - tests on Windows / macOS by hand, in minutes; run it before a tag.
 - 2026-12-27 (morning), the last of 1.64.0: the attitude view with the map's models (`attitudeGl.ts`), predictions in their object's colour with their line from it, outcomes and flight numbers for positions made in the app. Whole e2e
   before the attitude view: 219 files, all green (four alone); `test_report_which` read the box a moment before it was drawn. After it: the files of attitude, frames, maps and reports.
 - 2026-12-27 (morning), still 1.64.0 at the owner's word: PAIR-1 and FD-2. Found by his question about units: "rad" was looked for anywhere in the name, so `radar.alpha [deg]` was read as radians. 83 e2e files of the

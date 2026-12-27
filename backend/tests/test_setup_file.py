@@ -39,7 +39,7 @@ def test_each_part_alone():
     assert g["tables"][0]["constraints"] == ["miss_m <= 30"] and [x["name"] for x in se.columns(g)] == ["azimuth", "mass"]
     r = sf.take(mine, s, ["run"], home=os.path.abspath(EX))
     assert r["not_taken"] == ["clean"] and r["study"]["launcher"]["results"]["clean"] == "never"          # deleting is never switched on
-    assert r["study"]["launcher"]["workdir"]["folder"] == os.path.abspath(EX) + "/bin" and r["study"]["launcher"]["submit"][0]
+    assert r["study"]["launcher"]["workdir"]["folder"] == os.path.abspath(EX).replace("\\", "/") + "/bin" and r["study"]["launcher"]["submit"][0]
     assert r["study"]["launcher"]["results"]["dir"] == "stat/round_{{round}}" and "sources" not in r["study"]["launcher"]
     assert mine == _mine()
     studies.loads(json.dumps(sf.take(mine, s, sf.PARTS)["study"]))

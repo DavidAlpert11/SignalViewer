@@ -53,7 +53,9 @@ def test_a_round_of_the_same_combination_leaves_the_file_of_before(tmp_path):
     for k in (1, 2):
         web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": k})
     t = _table(path)
-    assert t.groupby("round").size().to_dict() == {1: 6, 2: 2} and (t.state == "done").all() and t.written_at.nunique() == 8
+    assert t.groupby("round").size().to_dict() == {1: 6, 2: 2} and (t.state == "done").all()
+    # (two results of one moment have one time on Windows: its clock moves in steps - but none of round 1 is as new as one of round 2)
+    assert t[t["round"] == 1].written_at.max() < t[t["round"] == 2].written_at.min()
 
 
 def test_an_earlier_round_read_again_takes_no_row_of_a_later_one(tmp_path):
@@ -119,7 +121,7 @@ def test_no_file_anywhere_says_where_it_looked(tmp_path):
     with pytest.raises(L.LauncherError):
         loop.run_round(S.load(path))
     f = whole.failures(S.load(path))
-    assert f["n"] == 6 and f["elsewhere"] is None and f["looked"] == os.path.join("stat", "x"), f
+    assert f["n"] == 6 and f["elsewhere"] is None and f["looked"].replace(os.sep, "/") == "stat/x", f
 
 
 def test_a_count_typed_as_a_number_follows_the_recording(tmp_path):

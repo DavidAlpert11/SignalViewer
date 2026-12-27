@@ -708,6 +708,9 @@ export async function refreshRecent() {
   try { useApp.setState({ recent: (await api.recent()).items }); } catch { /* keep what we have */ }
 }
 
+/** Waits for it, but no longer than a moment: a menu opens with what is known when the server is busy (a click that did nothing, 2026-12-27). */
+export const soon = (p: Promise<unknown>, ms = 150): Promise<unknown> => Promise.race([p, new Promise((r) => { window.setTimeout(r, ms); })]);
+
 /** Recent data files that are not open now (newest first). Missing ones are kept, marked exists=false. */
 export function recentToOpen(limit = 8) {
   const st = useApp.getState();
