@@ -1,8 +1,18 @@
-# Builds the packages for Windows, Linux and macOS and runs the tests.
+# One build, two marks (TST-1, owner 2026-12-27): the packages for Windows, Linux and macOS are made once, beside the tests. When they open and
+# the core tests passed they are a PREVIEW to share (about a quarter of an hour); when every test passed, the SAME files are the release.
 #
-#   Run manually:  Actions -> build -> Run workflow   (the files are in the run's Artifacts; the
-#                  version in their names: the one typed there, else the one in build.bat)
-#   Release:       push a tag such as v1.3.0          (also makes a draft Release with every file)
+#   Release:       push a tag such as v1.3.0. Core + packing green -> a pre-release on GitHub with every file, the word preview on the page only and
+#                  no latest.json (no installed app is offered it). All green -> the same files become the release, latest.json made and signed
+#                  then, PyPI then. Red -> it stays a preview, and the fix gets a new number. (tools/release_page.py)
+#   Run manually:  Actions -> build -> Run workflow: everything is built and tested and NOTHING is published; the files are in the run's
+#                  Artifacts (the version in their names: the one typed there, else the one in build.bat). With *preview* ticked they also go
+#                  on a pre-release of their own (tag preview-<version>-<commit>), which never becomes the release.
+#
+#   plan ─┬─ ui ──┬─ core (Linux) ───────────┐
+#         │       ├─ build (3 systems) ──────┼─ preview ─┐
+#         ├─ tex ─┘   └─ updates (3 systems) ┼───────────┼─ release ─ pypi-publish
+#         ├─ checks ─────────────────────────┤           │
+#         └────────── all (3 systems x 4) ───┴───────────┘
 #
 #   Windows: the INSTALLER (SignalViewer-Setup-X.Y.Z.exe: PyInstaller folder + Inno Setup - what
 #            most users want, T53), and the portable package (official embeddable Python + the
@@ -13,12 +23,12 @@
 #           files they carry, as a user would (tools/package_smoke.py)
 #   Updates (UP5 / UP6): every package updates itself for real - the built app finds a copy of itself with a higher
 #           version in a local folder and installs it through its own routes (tools/update_smoke.py); on Windows also
-#           the installer over the installed app. The release gets latest.json (tools/make_latest_json.py): what the
+#           the installer over the installed app. The release (never a preview) gets latest.json (tools/make_latest_json.py): what the
 #           app's online check reads - never written by hand - and, once the owner made the key (tools/make_signing_key.py,
 #           the secret SV_UPDATE_SIGNING_KEY), latest.json.sig: the release signature (SEC2). The update tests prove the
 #           signed path with a throw-away key pair made in the job.
 #   Python: `pip install signalviewer` (T56) - the wheel is built and checked on every run; on a
-#           tag it is published to PyPI when the repository variable PYPI_PUBLISH is "true" and
+#           tag, when all is green, it is published to PyPI when the repository variable PYPI_PUBLISH is "true" and
 #           PyPI trusts this workflow (pypi.org -> project -> Publishing -> GitHub, workflow build.yml,
 #           environment pypi). No token is stored anywhere.
 name: build
@@ -30,11 +40,61 @@ on:
       version:
         description: "Version in the file names (empty: the one in build.bat)"
         default: ""
+      preview:
+        description: "Also put the packages on a public pre-release page (else nothing is published)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: write          # only the release job uses it (to create the draft release)
+  contents: read           # the jobs that write a release page say so themselves
 
 jobs:
+  plan:
+    # what this run makes and what it may publish - said once, asked by every job
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}      # no / preview (a page of its own) / release (a preview, and all green: the release)
+      tag: ${{ steps.plan.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          TYPED: ${{ inputs.version }}
+          PREVIEW: ${{ inputs.preview }}
+        run: |
+          V=""
+          # only a PUSHED tag publishes a release: the same tag chosen in Run workflow is a run by hand
+          if [ "$EVENT" = push ]; then V="${GITHUB_REF_NAME#v}"; elif [ -n "$TYPED" ]; then V="${TYPED#v}"; fi
+          # not given: the version a release writes into build.bat (one place to change it)
+          [ -n "$V" ] || V="$(sed -n 's/^set VERSION=\([0-9.]*\).*/\1/p' build.bat | head -1)"
+          [ -n "$V" ] || V=dev
+          case "$V" in *[!0-9A-Za-z.-]*) echo "a version is letters, digits, points and dashes: $V"; exit 1;; esac
+          PUBLISH=no; TAG=""
+          if [ "$EVENT" = push ]; then PUBLISH=release; TAG="$GITHUB_REF_NAME"
+          elif [ "$PREVIEW" = true ]; then PUBLISH=preview; TAG="preview-$V-${GITHUB_SHA:0:7}"; fi
+          echo "version $V, publish: $PUBLISH $TAG"
+          { echo "version=$V"; echo "publish=$PUBLISH"; echo "tag=$TAG"; } >> "$GITHUB_OUTPUT"
+
+  ui:
+    uses: ./.github/workflows/ui.yml
+
+  checks:
+    uses: ./.github/workflows/checks.yml
+
+  core:
+    needs: ui
+    uses: ./.github/workflows/tests.yml
+    with:
+      systems: '["ubuntu-22.04"]'
+      layer: core
+      parts: '["1/1"]'
+
+  all:
+    needs: ui
+    uses: ./.github/workflows/tests.yml
+
   tex-bundle:
     # RE4: the small LaTeX bundle every package carries (tools/make_tex_bundle.py) - the TeX Live 2023 files the
     # reports and the usual Overleaf packages read, Hebrew included, checked by Tectonic from the zip alone
@@ -42,7 +102,10 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
-        with: { python-version: "3.11" }
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements*.txt
       - name: TeX Live (XeLaTeX, polyglossia + bidi, the usual packages) and FreeSerif
         run: |
           sudo apt-get update -q
@@ -61,8 +124,10 @@ jobs:
           if-no-files-found: error
 
   build:
-    needs: tex-bundle
-    if: ${{ !cancelled() }}      # a failed bundle (its job says why) leaves the packages without the built-in LaTeX
+    needs: [plan, ui, tex-bundle]
+    # a failed LaTeX bundle (its job says why) leaves the packages of a run by hand without the built-in LaTeX; a preview or a release needs it
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.ui.result == 'success' }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -82,49 +147,11 @@ jobs:
       # MSYS_NO_PATHCONV: Git for Windows' switch; MSYS2_ARG_CONV_EXCL: MSYS2's. Nothing on Linux / macOS.
       MSYS_NO_PATHCONV: "1"
       MSYS2_ARG_CONV_EXCL: "*"
+      VER: ${{ needs.plan.outputs.version }}
+      PKG: SignalViewer-${{ needs.plan.outputs.version }}-${{ matrix.name }}-portable
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with: { python-version: "3.11" }
-      - uses: actions/setup-node@v5
-        with: { node-version: "22" }
-
-      - uses: actions/download-artifact@v7      # RE4: the built-in LaTeX - the bundle (above) and Tectonic for this OS
-        id: texbundle
-        continue-on-error: true
-        with: { name: tex-bundle, path: backend/app/tex }
-      - name: Built-in LaTeX engine (Tectonic, pinned and checked)
-        if: steps.texbundle.outcome == 'success'
-        run: python tools/get_tectonic.py
-
-      - name: Package name
-        run: |
-          V="${{ github.ref_type == 'tag' && github.ref_name || inputs.version }}"
-          V="${V#v}"
-          # not given: the version a release writes into build.bat (one place to change it)
-          [ -n "$V" ] || V="$(sed -n 's/^set VERSION=\([0-9.]*\).*/\1/p' build.bat | head -1)"
-          [ -n "$V" ] || V=dev
-          echo "PKG=SignalViewer-$V-${{ matrix.name }}-portable" >> "$GITHUB_ENV"
-          echo "VER=$V" >> "$GITHUB_ENV"
-
-      - name: Build UI
-        working-directory: frontend
-        run: |
-          npm ci
-          npm run build
-
-      - name: Install Python dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt -r requirements-dev.txt
-
-      - name: Backend tests
-        run: python -m pytest backend/tests -q
-
-      - name: Type check (mypy, T36)
-        if: runner.os == 'Linux'            # the same on every OS: once is enough
-        working-directory: backend
-        run: mypy --config-file ../pyproject.toml app svcore signalviewer
+      - uses: ./.github/actions/package-tools
 
       # ---------------------------------------------------------------- Windows
       - name: Windows portable (embeddable Python)
@@ -142,11 +169,8 @@ jobs:
       - name: Windows installer (PyInstaller folder + Inno Setup)
         if: runner.os == 'Windows'
         run: |
-          pip install pyinstaller
           pyinstaller SignalViewer.spec --noconfirm
           ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
-          [ -f "$ISCC" ] || { choco install innosetup -y --no-progress >/dev/null; }
-          [ -f "$ISCC" ] || { echo "Inno Setup was not found"; exit 1; }
           "$ISCC" /Q "/DAppVersion=$VER" installer/SignalViewer.iss
           ls -la "dist/SignalViewer-Setup-$VER.exe"
 
@@ -172,7 +196,6 @@ jobs:
       - name: Linux / macOS build (PyInstaller folder)
         if: runner.os != 'Windows'
         run: |
-          pip install pyinstaller
           pyinstaller SignalViewer.spec --noconfirm
           echo "APP_CMD=dist/SignalViewer/SignalViewer" >> "$GITHUB_ENV"
 
@@ -196,7 +219,6 @@ jobs:
       - name: Linux / macOS archive (.7z)
         if: runner.os != 'Windows'
         run: |
-          if [ "$RUNNER_OS" = "macOS" ]; then brew install sevenzip; else sudo apt-get update -q && sudo apt-get install -y -q p7zip-full; fi
           Z=$(command -v 7zz || command -v 7z)
           # -snl keeps the links inside the folder as links; Unix permissions (the executable bit) are kept.
           # -mf=off (BF): no filter for executables - 7-Zip's default is BCJ2 (x86, at -mx=9) or ARM64, which py7zr (the
@@ -217,9 +239,45 @@ jobs:
           compression-level: 0          # already compressed
           if-no-files-found: error
 
-      # ------------------------------------------- UP5 / UP6: the built app updates itself (after the upload: the
-      # packages stay downloadable when this fails). A = the package built above; B = the same app with its version
-      # raised by one, in a local folder, named as a release names it.
+  updates:
+    # UP5 / UP6: the built app updates itself. A = the package of the job above, as it was uploaded; B = the same app with its version raised by
+    # one, in a local folder, named as a release names it. A job of its own: the preview does not wait for it, the release does.
+    needs: [plan, ui, tex-bundle, build]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows-x64 }
+          - { os: ubuntu-22.04,   name: Linux-x64 }      # 22.04: runs on older Linux too (glibc 2.35)
+          - { os: macos-latest,   name: macOS-arm64 }    # Apple silicon (M1 and later)
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Windows (Git Bash): no argument is rewritten for native programs. Its rewriting is not predictable - "/X"
+      # becomes C:/Program Files/Git/X, "//X" becomes "/X" unless X holds another "/" (then it is left as "//X": taken
+      # for a //server/share path - ISCC refused "//OD:/a/_temp/upd/installer"). So: Windows switches are written
+      # plain (/VERYSILENT, /Q, /F) and paths given to Windows programs are Windows paths (C:/..., $RUNNER_TEMP).
+      # MSYS_NO_PATHCONV: Git for Windows' switch; MSYS2_ARG_CONV_EXCL: MSYS2's. Nothing on Linux / macOS.
+      MSYS_NO_PATHCONV: "1"
+      MSYS2_ARG_CONV_EXCL: "*"
+      VER: ${{ needs.plan.outputs.version }}
+      PKG: SignalViewer-${{ needs.plan.outputs.version }}-${{ matrix.name }}-portable
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/package-tools
+      - uses: actions/download-artifact@v7
+        with: { name: "${{ env.PKG }}", path: dist }
+
+      - name: "The installed app of the update test: version A, for this user"
+        if: runner.os == 'Windows'
+        run: |
+          "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART "/DIR=$RUNNER_TEMP\\svinst"
+          test -f "$RUNNER_TEMP/svinst/SignalViewer.exe"
+
       - name: "Update test: B, the same package one version higher"
         run: |
           VA=$(cd backend && python -c "from app.version import __version__ as v; print(v)")
@@ -290,7 +348,7 @@ jobs:
       - name: "Update test: the installer upgrades over the installed app (UP6)"
         if: runner.os == 'Windows'
         run: |
-          # the installer smoke test (above) installed version A from dist/: its record names that folder
+          # version A was installed from dist/ (above): its record names that folder
           cat "$RUNNER_TEMP/svinst/install.ini"
           grep -qi "^Source=.*dist" "$RUNNER_TEMP/svinst/install.ini"
           # UPl: the folder is copied to svinst.old before Setup runs (put back if Setup fails) and removed once the new
@@ -313,7 +371,7 @@ jobs:
           # update through Windows' approval (SV_UPDATES_NEEDS_ADMIN=1: Start-Process -Verb RunAs, which a hosted
           # runner grants silently - on a user's computer this is the UAC prompt) with /ALLUSERS from the HKLM key
           AU="C:\\Program Files\\Signal Viewer AU"
-          # $VER: the Setup's name (the installer step above); VER_A is version.py's - the same unless typed otherwise
+          # $VER: the Setup's name (job plan); VER_A is version.py's - the same unless typed otherwise
           "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /ALLUSERS /NORESTART "/DIR=$AU"
           ls "/c/Program Files/Signal Viewer AU/unins000.exe"
           cp "$UPD/test_update_keys.json" "/c/Program Files/Signal Viewer AU/_internal/svcore/update_keys.json"
@@ -325,16 +383,15 @@ jobs:
           python tools/package_smoke.py --start "C:/Program Files/Signal Viewer AU/SignalViewer.exe" --port 8891
 
   pypi-build:
+    needs: ui
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
         with: { python-version: "3.11" }
-      - uses: actions/setup-node@v5
-        with: { node-version: "22" }
-      - name: Build UI
-        working-directory: frontend
-        run: npm ci && npm run build
+      - uses: actions/download-artifact@v7
+        with: { name: ui, path: frontend/dist }
       - name: Build the package, install it in a fresh venv and start it
         run: |
           pip install build
@@ -344,9 +401,65 @@ jobs:
           name: signalviewer-python-package
           path: dist-pypi/*
 
+  preview:
+    needs: [plan, checks, core, build, pypi-build]       # the Python wheel goes on the page too
+    if: needs.plan.outputs.publish != 'no'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write          # the pre-release page
+    steps:
+      - uses: actions/checkout@v5               # tools/
+      - uses: actions/download-artifact@v7      # v7: the first on Node 24. The packages; not the UI nor the LaTeX bundle they are made of
+        with:
+          pattern: "[Ss]ignal[Vv]iewer-*"
+          path: out
+          merge-multiple: true
+      - name: The packages on a pre-release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ needs.plan.outputs.version }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          ls -la out
+          python3 tools/release_page.py preview --tag "$TAG" --version "$VER" --commit "$GITHUB_SHA" --folder out
+
+  release:
+    # everything is green: the files of the preview, the same bytes, are the release
+    needs: [plan, preview, all, updates]
+    if: needs.plan.outputs.publish == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write          # the release page
+    steps:
+      - uses: actions/checkout@v5               # tools/
+      - uses: actions/download-artifact@v7      # v7: the first on Node 24. The packages; not the UI nor the LaTeX bundle they are made of
+        with:
+          pattern: "[Ss]ignal[Vv]iewer-*"
+          path: out
+          merge-multiple: true
+      - name: latest.json, signed, and the page becomes the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ needs.plan.outputs.version }}
+          # SEC2: the release signing key (tools/make_signing_key.py); empty when not set - sign_latest.py then fails
+          # when the packages carry a public key, so a release is never published unsigned by mistake
+          SV_UPDATE_SIGNING_KEY: ${{ secrets.SV_UPDATE_SIGNING_KEY }}
+        run: |
+          ls -la out
+          # UP7: what the app's online check reads - the four packages' names, sizes and sha256, from these files
+          # FINB: required when the version's CHANGELOG section has a line "Required update" (docs/updates.md)
+          python3 tools/make_latest_json.py out --version "$VER" --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
+            --changelog CHANGELOG.md
+          cat out/latest.json
+          # SEC2: latest.json.sig beside it - checked with the app's own verifier and an independent one (openssl)
+          python3 tools/sign_latest.py out/latest.json --release
+          python3 tools/release_page.py release --tag "$GITHUB_REF_NAME" --version "$VER" --commit "$GITHUB_SHA" --folder out
+
   pypi-publish:
-    if: github.ref_type == 'tag' && vars.PYPI_PUBLISH == 'true'
-    needs: [build, pypi-build]
+    needs: [plan, release]          # a version on PyPI cannot be taken back: last
+    if: needs.plan.outputs.publish == 'release' && vars.PYPI_PUBLISH == 'true'
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
@@ -359,46 +472,3 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist-pypi
-
-  release:
-    if: github.ref_type == 'tag'
-    needs: [build, pypi-build]       # the Python wheel goes on the release page too
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5               # tools/make_latest_json.py
-      - uses: actions/download-artifact@v7      # v7: the first on Node 24
-        with:
-          path: out
-          merge-multiple: true
-      - name: Draft release with every package
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # SEC2: the release signing key (tools/make_signing_key.py); empty when not set - sign_latest.py then fails
-          # when the packages carry a public key, so a release is never published unsigned by mistake
-          SV_UPDATE_SIGNING_KEY: ${{ secrets.SV_UPDATE_SIGNING_KEY }}
-        run: |
-          ls -la out
-          V="${GITHUB_REF_NAME#v}"
-          # UP7: what the app's online check reads - the four packages' names, sizes and sha256, from these files
-          # FINB: required when the version's CHANGELOG section has a line "Required update" (docs/updates.md)
-          python3 tools/make_latest_json.py out --version "$V" --notes "https://github.com/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME" \
-            --changelog CHANGELOG.md
-          cat out/latest.json
-          # SEC2: latest.json.sig beside it - checked with the app's own verifier and an independent one (openssl)
-          python3 tools/sign_latest.py out/latest.json --release
-          # which file to take - first thing on the release page (T53)
-          cat > notes.md <<EOF
-          **Which file?**
-          - **Windows:** \`SignalViewer-Setup-$V.exe\` - installs for you only, no administrator rights, nothing else needed.
-          - Windows without installing: \`SignalViewer-$V-Windows-x64-portable.zip\` - extract, double-click *Signal Viewer.bat* (the .7z is the same, smaller; Windows 10 needs 7-Zip for it).
-          - **Python:** \`pip install signalviewer\` (or the \`.whl\` here), then \`signalviewer\` starts the app; \`signalviewer-cli\` and \`import signalviewer\` read files from scripts.
-          - **Linux / macOS:** the \`-portable.7z\` for your system - extract and run \`SignalViewer/SignalViewer\` (macOS: see *Known limitations* in the docs, docs/limitations.md, the first time).
-
-          Everything runs offline; no Python is needed. Changes: [CHANGELOG](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md).
-          EOF
-          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" out/* --clobber -R "$GITHUB_REPOSITORY"
-          else
-            gh release create "$GITHUB_REF_NAME" out/* --draft --title "Signal Viewer $V" \
-              --notes-file notes.md --generate-notes -R "$GITHUB_REPOSITORY"
-          fi
