@@ -15,7 +15,8 @@ import { keep, useKept } from "../kept";
 import FormulaInput from "./FormulaInput";
 import MultiSignalPicker from "./MultiSignalPicker";
 import { resolveFormula } from "../formulaRefs";
-import { clearAllEdits, editInPlace, FX_ONE_OPS, opFormula, opToStep } from "../transforms";
+import { card, cardsOf } from "../operations";
+import { clearAllEdits, editInPlace, FX_ONE_OPS, opFormula, stepOf } from "../transforms";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName, smoothGroupName, smoothLabels, suggestFrames, type Frame, type FrameSuggestion, type Qty } from "../frames";
 import { groupDerived, memberLabel } from "../signalGroups";
 import { rangeKey, type PreviewLine } from "../store";
@@ -43,7 +44,7 @@ const KIND_DESC = { one: "kindOneDesc", two: "kindTwoDesc", many: "kindManyDesc"
 // alone read as the result
 const KIND_EX = { one: "kindOneEx", two: "kindTwoEx", many: "kindManyEx", fx: "kindFxEx", py: "kindPyEx" } as const;
 const UNARY: [string, TKey][] = [
-  ["derivative", "opDerivative"], ["integral", "opIntegral"], ["abs", "opAbs"], ["negate", "opNegate"],
+  ["integral", "opIntegral"], ["abs", "opAbs"], ["negate", "opNegate"],
   ["normalize", "opNormalize"], ["affine", "opAffine"], ["smooth", "opSmooth"], ["rms", "opRms"], ["lowpass", "opLowpass"], ["highpass", "opHighpass"],
   ["exprx", "opExprX"],
   // ANC C2: formula functions as operations (a new signal: the formula; an edit: a step of the ƒ change)
@@ -298,7 +299,7 @@ export default function AnalysisPanel() {
   const autoSec = (() => { const hz = rateOf(batch ? many[0] ?? "" : a); return hz > 0 ? Number((10 / hz).toPrecision(2)) : 0.1; })();
   const windowSec = windowSecRaw ?? autoSec;
   const cutoff = cutoffRaw ?? defaultCutoff(rateOf(batch ? many[0] ?? "" : a));
-  const updOp = op === "derivative" || op === "integral";
+  const updOp = op === "integral" || !!card(op)?.options.some((o) => o.kind === "update");
   const [updOpen, setUpdOpen] = useState(false);
   const update = !updOp || upd === "every" ? undefined : upd === "hz" ? { hz: updHz } : { flag: true };
   // C3b: the operations with a missing-data choice (an integral of updates has its own samples: none)
@@ -363,11 +364,13 @@ export default function AnalysisPanel() {
       return;
     }
     if (kind === "one" && output === "edit") {
-      const step = opToStep(op, { ...params, hz: update?.hz, unit: signalUnit(runs, a) });
       const ids = batch ? many : [a];
-      if (!step || !ids.length) return;
+      if (!ids.length) return;
       setBusy(true);
-      try { await editInPlace(ids, step); markUsed(); }
+      try {
+        const step = await stepOf(op, { ...params, hz: update?.hz, unit: signalUnit(runs, a) });
+        if (step) { await editInPlace(ids, step); markUsed(); }
+      }
       catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       finally { setBusy(false); }
       return;
@@ -538,6 +541,7 @@ export default function AnalysisPanel() {
           </>}
           {kind !== "fx" && kind !== "frame" && kind !== "ins" && kind !== "vector" && kind !== "py" && <label className="afield"><span>{t("operation")}</span>
             <select value={op} onChange={(e) => setOp(e.target.value)}>
+              {(kind === "one" || kind === "two" || kind === "many") && cardsOf(kind).map((c) => <option key={c.id} value={c.id}>{c.label[lang]}</option>)}
               {kind === "one" && UNARY.map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}
               {kind === "two" && BINARY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               {kind === "many" && MULTI.map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}

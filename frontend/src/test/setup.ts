@@ -16,3 +16,6 @@ g.getComputedStyle ??= () => ({ getPropertyValue: () => "", fontFamily: "sans-se
 // (imported here, after the globals above - a static import would be hoisted before them)
 await (await import("../i18n")).loadLang("he");
 await (await import("../i18n")).loadWords();          // FINB: Ctrl+K's / Help's words, a chunk of their own in the app
+
+// ARCH-3: the operations' cards the app reads at its start (backend/tests/test_operations.py keeps the file as the backend's)
+(await import("../operations")).setOperations((await import("./operations.json")).default as never);

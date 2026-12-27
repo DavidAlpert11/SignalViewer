@@ -247,3 +247,17 @@ def suffix_stem(name: str) -> Optional[str]:
     """The name without the ending that says its unit ("fuel_flow_lb_per_h" -> "fuel_flow"), None without one"""
     u, n = _ending(name)
     return "_".join(name.strip().split("_")[:-n]) if u else None
+
+
+def per_second(u: str) -> str:
+    return f"{u}²" if u.endswith("/s") else f"{u}/s" if "/" not in u else f"({u})/s"
+
+
+def times_second(u: str) -> str:
+    return u[:-2] if u.endswith("/s") and len(u) > 2 else f"{u}·s"
+
+
+def rate_time(u: Optional[str]) -> Optional[str]:
+    """ "h" for lb/h, "min" for L/min: the time a rate counts in, when it is not the second"""
+    m = re.match(r"^[^/]+/(h|hr|min)$", (u or "").strip())
+    return m and {"hr": "h"}.get(m.group(1), m.group(1)) or None

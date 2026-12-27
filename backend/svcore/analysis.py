@@ -19,19 +19,22 @@ from svcore.flightdata import FlightDataError, one as flight_number
 from svcore.decimate import minmax_decimate, path_thin
 from svcore.holes import holes, inside, rows_marked
 from svcore.memcache import CACHE as MEMCACHE
+from svcore.operations import OpError, card, ids, with_rule
+from svcore.operations.card import Given
+from svcore.operations.updates import said as _upd_name
 from svcore.ops import (FilterError, apply_filter, compute_fft, compute_welch, cumulative_trapezoid, missing_stretches, moving_average,
                         nearest_indices, on_updates, uniform_samples)
 
 # C3: the operations a missing-data policy (`params.nan`) applies to, and the policies. A recipe saved
 # before 1.23 has no `nan` and is restored as "legacy" (its numbers unchanged); new ones get "propagate".
-NAN_OPS = {"sum", "mean", "min", "max", "norm", "rmsof", "integral", "expr"}
+NAN_OPS = with_rule("nan") | {"sum", "mean", "min", "max", "norm", "rmsof", "integral", "expr"}
 NAN_POLICIES = ("propagate", "skip", "legacy", "bridge")
 
 PER = {"h": 3600.0, "min": 60.0}       # NC2-F: an integral of a rate per hour / minute (its param "per"): lb/h -> lb
-UNARY = {"derivative", "integral", "abs", "negate", "normalize", "smooth", "rms", "lowpass", "highpass", "affine"}
+UNARY = ids("one") | {"integral", "abs", "negate", "normalize", "smooth", "rms", "lowpass", "highpass", "affine"}
 FORMULA = {"expr"}
-BINARY = {"add", "sub", "mul", "div", "absdiff"}
-MULTI = {"mean", "sum", "min", "max", "norm", "rmsof"}     # rmsof (TR19): RMS across the signals
+BINARY = ids("two") | {"add", "sub", "mul", "div", "absdiff"}
+MULTI = ids("many") | {"mean", "sum", "min", "max", "norm", "rmsof"}     # rmsof (TR19): RMS across the signals
 FRAME = {"frame"}
 VECSMOOTH = {"vecsmooth"}
 RELATE = {"relate"}         # N7: two map objects compared (svcore/relate.py)
@@ -50,13 +53,9 @@ HOLD_OPS = BINARY | MULTI | FORMULA
 # 26.A3: the operations whose result depends on how samples are spaced in time - `params.sampling`
 # "time" (filters across gaps / rate changes as in time; smooth / RMS windows in `seconds`) or "samples"
 # (before 1.23; a recipe restored without `sampling` gets it, so its numbers stay what they were)
-SAMPLING_OPS = {"lowpass", "highpass", "smooth", "rms"}
+SAMPLING_OPS = with_rule("sampling") | {"lowpass", "highpass", "smooth", "rms"}
 # set by app/pyops.py: runs an operation in the worker process (svcore does not import app)
 PY_RUNNER: Optional[Callable[[str, List[Tuple[np.ndarray, np.ndarray]], Dict], Tuple[np.ndarray, np.ndarray]]] = None
-
-
-class OpError(ValueError):
-    pass
 
 
 _DERIVED_SERIAL = itertools.count(1)
@@ -90,8 +89,10 @@ class DerivedDef:
     def formula(self, short) -> str:
         n = [short(s) for s in self.sources]
         p = self.params
+        c = card(self.op)
+        if c:
+            return c.name(n, p)
         return {
-            "derivative": lambda: f"derivative({n[0]}{_upd_name(n, p)})",
             "integral": lambda: f"∫ {n[0]}{_upd_name(n, p)} dt" + ({"h": " (h)", "min": " (min)"}.get(str(p.get("per")), "")),
             "abs": lambda: f"|{n[0]}|",
             "negate": lambda: f"−{n[0]}",
@@ -174,16 +175,6 @@ def _ins_name(n: List[str], p: Dict) -> str:
 def _messages_name(n: List[str], p: Dict) -> str:
     from svcore.bytestream import messages_name
     return messages_name(n, p)
-
-
-def _upd_name(n: List[str], p: Dict) -> str:
-    """How a derivative / integral takes the updates: ", 10 Hz" or ", when FLAG"."""
-    u = p.get("update") or {}
-    if u.get("flag") and len(n) > 1:
-        return f", when {n[1]}"
-    if u.get("hz"):
-        return f", {float(u['hz']):g} Hz"
-    return ""
 
 
 def _update_of(params: Dict, signals: List[Tuple[np.ndarray, np.ndarray]], t: np.ndarray):
@@ -361,7 +352,7 @@ def wrap_diff(d: np.ndarray, period: float) -> np.ndarray:
     return (np.asarray(d, dtype=np.float64) + h) % period - h
 
 
-ANGLE_OPS = {"derivative", "lowpass", "highpass", "smooth"}       # an angle that wraps is made continuous first (params.angle)
+ANGLE_OPS = with_rule("angle") | {"lowpass", "highpass", "smooth"}       # an angle that wraps is made continuous first (params.angle)
 
 
 def _turns(angle) -> List[Optional[float]]:
@@ -432,18 +423,18 @@ def _compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict
         if turn:
             y = _unwrap(y, turn)
             rep["angle"] = "unwrapped"
-        upd = _update_of(params, signals, t) if op in ("derivative", "integral") else None
+        c = card(op)
+        if c:
+            t, r = c.compute([(t, y), *signals[1:]], Given(params, rep, policy, align_to))
+            return t, _f64(wrap_like(r, _f64(signals[0][1]), turn) if turn and "wrapback" in c.rules else r)
+        upd = _update_of(params, signals, t) if op == "integral" else None
         if upd is not None:
             hz, flag = upd
             try:
                 return t, on_updates(t, y, op, hz, flag) / (PER.get(str(params.get("per")), 1.0) if op == "integral" else 1.0)
             except ValueError as e:
                 raise OpError(str(e)) from None
-        if op == "derivative":
-            with np.errstate(divide="ignore", invalid="ignore"):
-                r = np.gradient(y, t)
-            r[~np.isfinite(r)] = np.nan
-        elif op == "integral":
+        if op == "integral":
             r = cumulative_trapezoid(t, y, policy, rep) / PER.get(str(params.get("per")), 1.0)
             if rep.get("missing") or rep.get("bridged"):
                 rep["nan"] = policy

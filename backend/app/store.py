@@ -42,6 +42,7 @@ from app.filecheck import (LoadError, SUPPORTED_EXTS, TEXT_EXTS, _can_csv, _csv_
 from svcore.transforms import REF, apply_transform, normalize_transform, ref_run, transform_refs  # noqa: F401
 from app.livewatch import SETTLE_MAX, SETTLE_QUIET, TIME_SLACK, UPLOAD_DIR, LiveWatcher, _stat, run_format  # noqa: F401
 from app import userreaders
+from svcore.operations import with_rule
 from svcore.analysis import HOLD_OPS, NAN_OPS, SAMPLING_OPS, DerivedDef, OpError, compute, is_discrete
 from svcore.memcache import CACHE as MEMCACHE, own_bytes
 import copy
@@ -651,7 +652,7 @@ class Store:
         timed = re.compile(r"\b(deriv|integ|lowpass|highpass|t)\b")
 
         def is_timed(d: DerivedDef) -> bool:
-            if d.op in ("derivative", "integral", "lowpass", "highpass", "vecsmooth", "py"):
+            if d.op in with_rule("timed") or d.op in ("integral", "lowpass", "highpass", "vecsmooth", "py"):
                 return True
             return d.op == "expr" and bool(timed.search(str(d.params.get("text") or d.params.get("expr") or "")))
 

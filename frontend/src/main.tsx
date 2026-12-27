@@ -27,6 +27,7 @@ import { noteRecordings } from "./moment";
 import { setRunNames } from "./desired";
 import { watchSiteModels } from "./siteModels";
 import { loadPrefs, setPref } from "./prefs";
+import { loadOperations } from "./operations";
 import { loadMyPlaces } from "./places";
 import { loadMapPrefs } from "./mapDefaults";
 import { applySettings } from "./settings";
@@ -74,7 +75,7 @@ installNarrowFold();                 // REV-S4: a narrow window holds a side pan
   } };
 
 // T18 / F30: the user's settings first (the UI reads them while it starts)
-loadPrefs().finally(async () => {
+void Promise.allSettled([loadPrefs(), loadOperations()]).then(async () => {
   applySettings();
   // UR23: a Hebrew start waits for its words (a local chunk, milliseconds) - no English first frame; a switch to Hebrew
   // fetches them at once; an English start fetches them a few seconds later, for a Hebrew report or export

@@ -9,6 +9,7 @@ import { translate, type TKey } from "./i18n";
 import { useApp, type MenuItem } from "./store";
 import { backToOriginal, describeSteps, removeLastStep, shortTransform } from "./transforms";
 import { deleteMadeSignals } from "./derivedOps";
+import { card } from "./operations";
 import { alsoTargets, madeTogether, makeFor } from "./peers";
 
 type Sig = RunInfo["signals"][number];
@@ -18,9 +19,9 @@ export interface FxGroup { kind: "changed" | "made"; title: string; ids: string[
 
 /** The operations Create signals can show again, filled in (a formula, and the one / two / several-signal ones).
  *  Frames, IMU navigation, Python and byte decoding are made again in their own sections. */
-const EDITABLE = new Set(["derivative", "integral", "abs", "negate", "normalize", "affine", "smooth", "rms", "lowpass", "highpass",
+const EDITABLE = new Set(["integral", "abs", "negate", "normalize", "affine", "smooth", "rms", "lowpass", "highpass",
   "sub", "add", "mul", "div", "absdiff", "mean", "sum", "min", "max", "norm", "rmsof", "expr"]);
-export const canEditHowMade = (s?: Sig) => !!s && EDITABLE.has(s.op ?? "") && !!s.sources?.length;
+export const canEditHowMade = (s?: Sig) => !!s && (card(s.op)?.editable ?? EDITABLE.has(s.op ?? "")) && !!s.sources?.length;
 
 const tr = (k: TKey, p?: Record<string, string | number>) => translate(useApp.getState().lang, k, p);
 const findSig = (runs: RunInfo[], id: string) => runs.find((r) => id.startsWith(r.id + "/"))?.signals.find((s) => s.id === id);

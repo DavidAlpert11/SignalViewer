@@ -11,6 +11,8 @@ import re
 from typing import Dict, List, Optional, Sequence
 
 from svcore import units as un
+from svcore.operations import card
+from svcore.units import per_second, rate_time, times_second
 
 _UNIT = re.compile(r"\s*[\[(]([^\[\]()]*[A-Za-z%°µΩ‰/][^\[\]()]*)[\])]\s*$")   # as frontend/src/units.ts unitOf
 
@@ -23,20 +25,6 @@ KEEP_FUNCS = {"abs", "lowpass", "highpass", "smooth", "smooth_s", "min", "max", 
 def unit_of(name: str) -> Optional[str]:
     m = _UNIT.search(name)
     return m.group(1).strip() if m else None
-
-
-def per_second(u: str) -> str:
-    return f"{u}²" if u.endswith("/s") else f"{u}/s" if "/" not in u else f"({u})/s"
-
-
-def times_second(u: str) -> str:
-    return u[:-2] if u.endswith("/s") and len(u) > 2 else f"{u}·s"
-
-
-def rate_time(u: Optional[str]) -> Optional[str]:
-    """ "h" for lb/h, "min" for L/min: the time a rate counts in, when it is not the second"""
-    m = re.match(r"^[^/]+/(h|hr|min)$", (u or "").strip())
-    return m and {"hr": "h"}.get(m.group(1), m.group(1)) or None
 
 
 def _same(units: Sequence[Optional[str]]) -> Optional[str]:
@@ -144,10 +132,11 @@ def infer_unit(op: str, params: dict, source_units: Sequence[Optional[str]]) -> 
     units = list(source_units)
     if not units:
         return None
+    c = card(op)
+    if c:
+        return c.unit(units, params)
     if op in KEEP_OPS:
         return _same(units)
-    if op == "derivative":
-        return per_second(units[0]) if units[0] else None
     if op == "integral":
         if units[0] and params.get("per") and params["per"] == rate_time(units[0]):
             return units[0].rpartition("/")[0]
