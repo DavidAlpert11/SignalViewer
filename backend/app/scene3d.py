@@ -30,6 +30,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from app.outcomes import of_track
 from app import basemap, mapimage
 from svcore.decimate import path_thin
 from svcore.scenesize import TINT_PX, drawn_px, is_larger, pole_of, reach_of, scene_size, stands_still, whole_tint
@@ -500,7 +501,6 @@ def _layers(store, objs: List[Dict], want: List[Dict], sc: Dict, lat0: float, lo
 def _outcomes(store, objs: List[Dict], want: List[Dict], primary: str) -> None:
     """PT-1: what became of each point aimed at (on the point's object: `done`, by the points it held) and how a recording ended (`end`) -
     app/outcomes.py, the app's map's own answer. A bonus, as the layers: what cannot be read is left out."""
-    from app.outcomes import of_track
     by_name = {str(w.get("name")): w for w in want}
     for o in objs:
         w = by_name.get(o["name"]) or {}

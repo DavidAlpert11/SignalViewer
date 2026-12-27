@@ -111,7 +111,7 @@ def _recording(tmp_path, a=40.0, b=60.0):
 def test_the_page_and_the_track(tmp_path):
     from app import scene3d
     from app.report import plot_data
-    from app.routes.analysis import ObjectTrackRequest, track_of
+    from app.objecttrack import ObjectTrackRequest, track_of
     st, rid = _recording(tmp_path)
     d = plot_data(st, {"mode": "time", "signals": [{"id": f"{rid}/gnss.alt"}, {"id": f"{rid}/phys.alt"}]}, True)
     lv = d["signals"][0]["levels"][0]
@@ -157,7 +157,7 @@ def test_a_sample_alone_inside_a_long_gap_is_drawn(tmp_path):
     import matplotlib
     matplotlib.use("Agg")
     from app import report, scene3d
-    from app.routes.analysis import ObjectTrackRequest, track_of
+    from app.objecttrack import ObjectTrackRequest, track_of
     from svcore.analysis import xy_pair
     t = np.arange(0, 4000, 0.2)
     one = int(np.flatnonzero(t >= 2000)[0])

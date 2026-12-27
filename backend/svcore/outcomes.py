@@ -9,6 +9,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore import chain as ch
+from svcore import chain_path as cp
+
 HARD = 6.0                                       # m/s down at the ground: a hard landing is 3, a parachute 5
 LOW = 10.0                                       # m: nearer the ground than this the vehicle was at it
 _CRASH = re.compile(r"\bcrash(ed)?\b", re.I)
@@ -84,8 +87,6 @@ def the_end(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
 def points(track: Sequence[Tuple[np.ndarray, np.ndarray]], aims: Sequence[Dict[str, Any]], opts: Dict[str, float]) -> List[Dict[str, Any]]:
     """each point aimed at with what became of it. track: (t, lat), (t, lon) and maybe (t, alt); aims: {"id", "role", "lat", "lon",
     "alt"} with series. -> [{"id", "k", "lat", "lon", "state": "reached" | "missed" | "open", "pass", "t"}], a target: "state" by its miss"""
-    from svcore import chain as ch
-    from svcore import chain_path as cp
     out: List[Dict[str, Any]] = []
     tt = np.asarray(track[0][0], dtype=np.float64)
     if len(tt) < 2:

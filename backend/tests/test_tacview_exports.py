@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.main import app  # noqa: E402
-from app.routes.analysis import no_position_as_gap  # noqa: E402
+from app.objecttrack import no_position_as_gap  # noqa: E402
 from svcore.acmi import MODELS, fit_rate, write_acmi  # noqa: E402
 from svcore.acmi_check import check  # noqa: E402
 from svcore.kml import write_kml  # noqa: E402

@@ -646,7 +646,7 @@ def acmi_objects(objects: List[dict], st=None) -> list:
     """N8: each map object's position and attitude, as the 3D view draws it: altitude above sea level
     by its reference (above the take-off point / the ground: plus the bundled elevation; none: on the
     ground), angles in degrees (the object's own unit if set, else the one found)."""
-    from app.routes.analysis import ObjectTrackRequest, track_of
+    from app.objecttrack import ObjectTrackRequest, track_of
     from app import basemap
     from app.scene3d import nowhere
     from app.store import store

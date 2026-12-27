@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from app import thresholds
+from app.objecttrack import ObjectTrackRequest, track_of
 from svcore import chain, outcomes
 
 
@@ -21,8 +23,6 @@ def _place(store: Any, sid: str) -> Tuple[np.ndarray, np.ndarray]:
 def of_track(store: Any, lat: str, lon: str, alt: Optional[str], aims: Sequence[Mapping[str, Any]],
              opts: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """{"points": [...], "end": {...} | None} of the object at `lat` / `lon` / `alt`; aims: its {"id", "role", "lat", "lon", "alt"}"""
-    from app import thresholds
-    from app.routes.analysis import ObjectTrackRequest, track_of
     rid = lat.split("/", 1)[0]
     tr = track_of(store, ObjectTrackRequest(lat=lat, lon=lon, alt=alt))
     t, la, lo = (_array(tr[k], np.float64) for k in ("t", "lat", "lon"))

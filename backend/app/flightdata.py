@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional, Tuple
 
 import numpy as np
 
+from app.objecttrack import ObjectTrackRequest, track_of
 from svcore import flightdata as fd
 
 MOST = 20000                                      # values sent: a readout at the cursor, not a picture (every value: the signals themselves)
@@ -12,8 +13,7 @@ MOST = 20000                                      # values sent: a readout at th
 def of_object(store: Any, req: Any, kind: str, wind: Tuple[float, float] = (0.0, 0.0)) -> Dict[str, Any]:
     """{"t", "rows": [{"key", "unit", "group", "v", "from"}], "why"} for the object of an ObjectTrackRequest; "from": the recorded signal
     a value was read from, None where it was worked out"""
-    from app.routes.analysis import ObjectTrackRequest, track_of
-    full = ObjectTrackRequest(**{**req.model_dump(), "points": 5_000_000, "color": None})
+    full = ObjectTrackRequest.model_validate({**req.model_dump(), "points": 5_000_000, "color": None})
     tr = track_of(store, full)
 
     def arr(k: str, ty: type = np.float32) -> Optional[np.ndarray]:
