@@ -214,7 +214,8 @@ def changed(ref):
     return out
 
 
-def tests(ref):
+def touched(ref):
+    """(the backend test files that know what changed since ref, the changed files of the screen, the e2e files with how closely each knows it)"""
     ch = changed(ref)
     tm = json.load(open(TESTMAP, encoding="utf-8")) if os.path.exists(TESTMAP) else {"tests": [], "files": {}}
     back, e2e = set(), collections.Counter()
@@ -244,9 +245,13 @@ def tests(ref):
         for w in words:
             if re.search(rf"(?<![\w-]){re.escape(w)}(?![\w-])", s):
                 e2e[f] += 1
-    tsx = [f for f in ch if re.search(r"^frontend/src/.*\.tsx?$", f)]
+    return {f for f in back if os.path.exists(os.path.join(ROOT, "backend", f))}, [f for f in ch if re.search(r"^frontend/src/.*\.tsx?$", f)], e2e
+
+
+def tests(ref):
+    back, tsx, e2e = touched(ref)
     if back:
-        print(f"cd backend && python -m pytest -q -n 4 --dist loadfile {' '.join(sorted(back))}")
+        print(f"cd backend && python -m pytest -q -n auto --dist worksteal {' '.join(sorted(back))}")
     if tsx:
         print(f"cd frontend && npx vitest related --run {' '.join(f[9:] for f in tsx)}")
     if e2e:

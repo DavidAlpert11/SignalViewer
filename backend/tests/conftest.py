@@ -34,6 +34,10 @@ for _d in (("AppData", "Roaming"), ("AppData", "Local")):
     os.makedirs(os.path.join(_home, *_d), exist_ok=True)
 os.environ.setdefault("SV_CACHE_DIR", os.path.join(_home, ".signalviewer", "cache"))
 
+# the layers: --layer core / all / system (pytest finds the hooks here by their names)
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
+from layers import pytest_addoption, pytest_collection_modifyitems, pytest_configure, pytest_ignore_collect  # noqa: E402, F401
+
 
 @pytest.fixture(autouse=True)
 def _no_pause_after_equal_failures(request, monkeypatch):
