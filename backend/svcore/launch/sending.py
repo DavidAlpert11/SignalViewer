@@ -7,7 +7,8 @@ import copy
 import os
 import shutil
 import threading
-from typing import Any, Callable, Dict, List, Optional, Set, Tuple
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import pandas as pd
 
@@ -124,6 +125,36 @@ def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra:
             night.SENDING.pop(key, None)
 
 
+@dataclass
+class _Sent:
+    """A round being sent: its commands, and what its end needs."""
+    s: studies.Study
+    r: studies.Round
+    rdir: str
+    mode: str                                        # run: a command per run; round: one per table
+    workers: Optional[int]                           # so many at once on this PC; None: not this PC's pool
+    wrapper: bool                                    # one command runs the round's runs, on this PC
+    on_done: Optional[Callable[[], None]]
+    jobs: List[Tuple[List[str], studies.Proposal | None, str]] = field(default_factory=list)
+    starts: List[str] = field(default_factory=list)                      # the folder each starts in
+    said: Dict[str, str] = field(default_factory=dict)                   # run -> its whole command (round_<k>_runs.json)
+    numbers: Dict[str, Dict[str, str]] = field(default_factory=dict)     # SM-E11: the JSON file -> run number -> its arguments
+    record: Dict[str, Any] = field(default_factory=dict)
+    before: Dict[str, Any] = field(default_factory=dict)                 # runs sent again: the round's record as it was
+
+    @property
+    def key(self) -> str:
+        return os.path.abspath(self.rdir)
+
+    @property
+    def log(self) -> str:
+        return os.path.join(self.rdir, "submit.log")
+
+    @property
+    def again(self) -> Set[str]:
+        return {(p.run_id if p else tid) for _a, p, tid in self.jobs}
+
+
 def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict[str, Any]], dry_run: bool,
             on_done: Optional[Callable[[], None]], clean: Optional[bool], rerun: bool) -> Dict[str, Any]:
     """Write the round's parameter files and run the launcher command (or the local pool). The /api shape
@@ -141,9 +172,42 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
         moved = [m for m in moved if m["what"] == "results"]
     else:
         moved = []
-    rdir = basics.round_dir(s, r)
-    os.makedirs(rdir, exist_ok=True)
-    L = s.launcher
+    _make_folders(s, r)
+    # (a round of which something came back is gone on with: what it has stays)
+    rerun = rerun or any(p.state in ("done", "partly done") for p in r.proposals)
+    emptied = 0
+    if not dry_run and not rerun and (clean if clean is not None else basics.results_settings(s)["clean"] == "always"):
+        emptied = aside.empty_results(s, r.round)
+    files = calls.write_params(s, r, extra)
+    nw = basics.workers(s)                                  # A4: a study run per run on this PC gets a pool by default
+    x = _Sent(s, r, basics.round_dir(s, r), "run" if nw else s.launcher.submit_mode, nw, s.launcher.run_as == "wrapper" and not nw, on_done)
+    _commands(x, files, extra)
+    out = _answer(x, files)
+    if emptied:
+        out["emptied"] = emptied
+    if moved:
+        out["folders_moved"] = moved                 # E1: [{code: folder_taken, path, by, to}]
+    if dry_run or not x.jobs:
+        return out
+    _write_down(x, files, out["warnings"], moved, rerun)
+    if not (x.wrapper or nw):                        # the user's own launcher: its command here and now
+        codes: Dict[str, int] = {}
+        for a, p, tid in x.jobs:
+            codes[p.run_id if p else tid] = processes._run_command(a, x.rdir, x.log)
+        _finish(x, codes)
+        out["exit_code"] = max(codes.values()) if codes else 0
+        return out
+    th = threading.Thread(target=_run_wrapper if x.wrapper else _run_pool, args=(x,), daemon=True, name=f"study-{'wrapper' if x.wrapper else 'pool'}-{r.round}")
+    basics._RUNNING[x.key] = th
+    th.start()
+    if wait:
+        th.join()
+    out["exit_code"] = 0
+    return out
+
+
+def _make_folders(s: studies.Study, r: studies.Round) -> None:
+    os.makedirs(basics.round_dir(s, r), exist_ok=True)
     if basics.results_settings(s)["dir"]:                   # SM-E2: there before the first run - many programs do not make it
         for t in s.tables:
             d = places.read_dir(s, t.id, r.round)
@@ -152,42 +216,35 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
             except OSError as e:
                 raise basics.LauncherError(f"The results folder {d} cannot be made: {e.strerror or e}. Choose another folder in "
                                     "Run > Results.") from None
-    if not L.submit:
+    if not s.launcher.submit:
         raise basics.LauncherError("The launcher block has no submit command: set it to your launcher's command line, "
                             "e.g. [\"C:/Tools/launcher.exe\", \"--exe\", \"{{sim_exe}}\", \"--list\", \"{{params_files}}\"].")
-    # (a round of which something came back is gone on with: what it has stays)
-    rerun = rerun or any(p.state in ("done", "partly done") for p in r.proposals)
-    emptied = 0
-    if not dry_run and not rerun and (clean if clean is not None else basics.results_settings(s)["clean"] == "always"):
-        emptied = aside.empty_results(s, r.round)
-    files = calls.write_params(s, r, extra)
-    nw = basics.workers(s)                                  # A4: a study run per run on this PC gets a pool by default
-    mode = "run" if nw else L.submit_mode
-    jobs: List[Tuple[List[str], studies.Proposal | None, str]] = []
-    starts: List[str] = []                           # the folder each starts in
-    said: Dict[str, str] = {}                        # run -> its whole command (round_<k>_runs.json)
+
+
+def _commands(x: _Sent, files: Dict[str, List[Tuple[studies.Proposal, str]]], extra: Optional[Dict[str, Any]]) -> None:
+    """What is started: a command per run with the folder it starts in, or one per table."""
+    s, r, rdir, L = x.s, x.r, x.rdir, x.s.launcher
     num = calls.by_number(s)
-    numbers: Dict[str, Dict[str, str]] = {}          # SM-E11: the JSON file -> run number -> its arguments
     try:
         for t in s.tables:
             if t.id not in files:
                 continue
             lf = os.path.join(rdir, f"params_files_{t.id}.txt")
-            if mode == "round":
+            if x.mode == "round":
                 base = {**calls._base_values(s, rdir, r.round, t.id, extra), "sim_exe": calls._sim_exe(s, t), "params_files": lf}
-                jobs.append((ph.render_args(places.submit_args(s), base, {"study_cli": basics.study_cli()}), None, t.id))
-                starts.append(rdir)
-            else:
-                for p, path in files[t.id]:
-                    vals, lists = calls.run_placeholders(s, r, p, rdir, extra)
-                    full = {**vals, "params_files": lf, "params_file": path}
-                    args, start = calls.run_command(s, full, lists, rdir) if nw else (ph.render_args(places.submit_args(s), full, lists), rdir)
-                    said[p.run_id] = basics.command_text(args)
-                    if num:
-                        args, nfile, entry = calls.numbered(s, num, args, start, vals["run_index"], r.round)
-                        numbers.setdefault(nfile, {})[str(vals["run_index"])] = entry
-                    jobs.append((args, p, t.id))
-                    starts.append(start)
+                x.jobs.append((ph.render_args(places.submit_args(s), base, {"study_cli": basics.study_cli()}), None, t.id))
+                x.starts.append(rdir)
+                continue
+            for p, path in files[t.id]:
+                vals, lists = calls.run_placeholders(s, r, p, rdir, extra)
+                full = {**vals, "params_files": lf, "params_file": path}
+                args, start = calls.run_command(s, full, lists, rdir) if x.workers else (ph.render_args(places.submit_args(s), full, lists), rdir)
+                x.said[p.run_id] = basics.command_text(args)
+                if num:
+                    args, nfile, entry = calls.numbered(s, num, args, start, vals["run_index"], r.round)
+                    x.numbers.setdefault(nfile, {})[str(vals["run_index"])] = entry
+                x.jobs.append((args, p, t.id))
+                x.starts.append(start)
     except ph.PlaceholderError as e:
         per_run = {c for p in r.proposals for c in p.values} | {"run_id", "run_index", "params_file", "param_pairs", "param_count"}
         mcs = montecarlo.settings(s)
@@ -195,60 +252,65 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
             per_run |= {"seed", "mc_index"}          # MC per_run: a run's own sample
         used = {n for a in L.submit for n in ph.names(a)}
         hint = (" A run's own placeholders ({{column}}, {{run_id}}, {{run_index}}, {{param_pairs}}) exist only when the "
-                "command is run once per run: set submit_mode to \"run\"." if mode == "round" and used & per_run else "")
+                "command is run once per run: set submit_mode to \"run\"." if x.mode == "round" and used & per_run else "")
         raise basics.LauncherError(f"{e}{hint}") from None
-    log = os.path.join(rdir, "submit.log")
-    shown = jobs[0][0] if jobs else []
-    warnings = calls.placeholder_clashes(s, [p for v in files.values() for p, _ in v])
-    out = {"study": s.name, "round": r.round, "mode": mode, "command": shown, "command_text": basics.command_text(shown),
-           "cwd": (starts[0] if starts and starts[0] != rdir else os.path.relpath(rdir, s.folder)).replace(os.sep, "/"),
-           "results_dir": places.read_dir(s, jobs[0][2], r.round).replace(os.sep, "/") if jobs else "",
+
+
+def _answer(x: _Sent, files: Dict[str, List[Tuple[studies.Proposal, str]]]) -> Dict[str, Any]:
+    """What is said of the round before it runs, and what a dry run gives."""
+    s, r, rdir = x.s, x.r, x.rdir
+    shown = x.jobs[0][0] if x.jobs else []
+    out = {"study": s.name, "round": r.round, "mode": x.mode, "command": shown, "command_text": basics.command_text(shown),
+           "cwd": (x.starts[0] if x.starts and x.starts[0] != rdir else os.path.relpath(rdir, s.folder)).replace(os.sep, "/"),
+           "results_dir": places.read_dir(s, x.jobs[0][2], r.round).replace(os.sep, "/") if x.jobs else "",
            "params_files": [os.path.relpath(pth, rdir).replace(os.sep, "/") for v in files.values() for _, pth in v if pth],
-           "submitted": sum(len(v) for v in files.values()), "log": os.path.relpath(log, s.folder).replace(os.sep, "/"),
-           "exit_code": None, "needs_confirm": False, "workers": nw, "workers_default": basics.default_workers(s) is not None,
-           "warnings": warnings}
-    if numbers:
-        out["numbers_file"] = next(iter(numbers)).replace(os.sep, "/")
-    if emptied:
-        out["emptied"] = emptied
-    if moved:
-        out["folders_moved"] = moved                 # E1: [{code: folder_taken, path, by, to}]
-    if dry_run or not jobs:
-        return out
-    aside._keep_old(s, r, {p.run_id for v in files.values() for p, _ in v}, rerun)
+           "submitted": sum(len(v) for v in files.values()), "log": os.path.relpath(x.log, s.folder).replace(os.sep, "/"),
+           "exit_code": None, "needs_confirm": False, "workers": x.workers, "workers_default": basics.default_workers(s) is not None,
+           "warnings": calls.placeholder_clashes(s, [p for v in files.values() for p, _ in v])}
+    if x.numbers:
+        out["numbers_file"] = next(iter(x.numbers)).replace(os.sep, "/")
+    return out
+
+
+def _write_down(x: _Sent, files: Dict[str, List[Tuple[studies.Proposal, str]]], warnings: Sequence[str], moved: List[Dict[str, Any]], rerun: bool) -> None:
+    """All that is written before the first run starts: what stood in the way kept aside, the numbers' file, the round's record, the study."""
+    s, r, rdir, key = x.s, x.r, x.rdir, x.key
+    mine = {p.run_id for v in files.values() for p, _ in v}
+    aside._keep_old(s, r, mine, rerun)
     for w in warnings:
         basics._note(rdir, w)
     if not rerun:                                    # runs sent again: the file keeps the whole round
-        calls.keep_round_file(s, r, said)
+        calls.keep_round_file(s, r, x.said)
+    num = calls.by_number(s)
     if num:
-        calls.write_numbers(numbers, num["format"], keep=rerun)
-    wrapper = L.run_as == "wrapper" and not nw
+        calls.write_numbers(x.numbers, num["format"], keep=rerun)
+    here = bool(x.workers) or x.wrapper
     # `ends` (B1): this round's merge runs when the round has ended (end_round) - a record without it is older
-    record: Dict[str, Any] = {"started": outside.now(), "mode": mode, "commands": [j[0] for j in jobs], "exit_codes": {}, "finished": None,
-                              "ends": 1}
+    record = x.record
+    record.update({"started": outside.now(), "mode": x.mode, "commands": [j[0] for j in x.jobs], "exit_codes": {}, "finished": None, "ends": 1})
     record["columns"] = {t.id: {k2: v for k2, v in collected.table_plan(s, t).items() if k2 in ("rename", "outputs")} for t in s.tables}      # K4
-    record["before"] = results._there_before(s, r, rdir, {p.run_id for v in files.values() for p, _ in v} if rerun else None)
+    record["before"] = results._there_before(s, r, rdir, mine if rerun else None)
     places.mark_folders(s, moved)
-    if wrapper:
+    if x.wrapper:
         record["run_as"] = "wrapper"              # C1: the round's command ran the runs - its end is theirs
-    before = basics._read_record(rdir) if rerun else {}
-    again = {(p.run_id if p else tid) for _a, p, tid in jobs}
-    if nw or wrapper:                             # U1: whose runs they are, and each one's start and end as it goes
-        night.SENDING[os.path.abspath(rdir)] = threading.get_ident()
+    x.before = basics._read_record(rdir) if rerun else {}
+    again = x.again
+    if here:                                      # U1: whose runs they are, and each one's start and end as it goes
+        night.SENDING[key] = threading.get_ident()
         record["here"] = night.here()
         night.end_leftovers(rdir, again)
         night.write(rdir, sent=record["started"])
-        record["exit_codes"] = {k2: c for k2, c in (before.get("exit_codes") or {}).items() if k2 not in again}
-        record["times"] = {k2: t for k2, t in (before.get("times") or {}).items() if k2 not in again}
-    basics._TIMES[os.path.abspath(rdir)] = {k2: v for k2, v in (before.get("times") or {}).items() if k2 not in again}
-    basics._STOPS[os.path.abspath(rdir)] = threading.Event()
-    if nw or wrapper:
-        night.WATCHES[os.path.abspath(rdir)] = night.Watch(
-            os.path.abspath(rdir), basics._STOPS[os.path.abspath(rdir)], {q.run_id: q.values for q in r.proposals},
-            [q.values for x in s.history if x is not r for q in x.proposals if q.state == "done"])
-    in_jobs = {id(j[1]) for j in jobs}
+        record["exit_codes"] = {k2: c for k2, c in (x.before.get("exit_codes") or {}).items() if k2 not in again}
+        record["times"] = {k2: t for k2, t in (x.before.get("times") or {}).items() if k2 not in again}
+    basics._TIMES[key] = {k2: v for k2, v in (x.before.get("times") or {}).items() if k2 not in again}
+    basics._STOPS[key] = threading.Event()
+    if here:
+        night.WATCHES[key] = night.Watch(
+            key, basics._STOPS[key], {q.run_id: q.values for q in r.proposals},
+            [q.values for h in s.history if h is not r for q in h.proposals if q.state == "done"])
+    in_jobs = {id(j[1]) for j in x.jobs}
     for prop in r.proposals:
-        if id(prop) in in_jobs or (mode == "round" and prop.table in files):
+        if id(prop) in in_jobs or (x.mode == "round" and prop.table in files):
             prop.state = "submitted"
     basics._write_record(rdir, record)
     ran, had = calls.program_identity(s), r.extra.get("program")
@@ -258,111 +320,101 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     if s.path:
         studies.save(s)
 
-    def finish(codes: Dict[str, int]) -> None:
-        codes = {**{k2: c for k2, c in (before.get("exit_codes") or {}).items() if k2 not in again}, **codes}
-        record["exit_codes"] = codes
-        record["timed_out"] = sorted(k2 for k2, c in codes.items() if c == basics.TIMED_OUT)
-        record["stopped"] = sorted(k2 for k2, c in codes.items() if c == basics.STOPPED)
-        record["times"] = {k2: v for k2, v in basics._TIMES.get(os.path.abspath(rdir), {}).items()}
-        record["finished"] = outside.now()
-        watch = night.WATCHES.get(os.path.abspath(rdir))
-        if watch is not None and watch.halted:
-            record["halted"] = watch.halted           # the round stopped itself: a full disk
-        with basics._RECORD_LOCK:
-            now_rec = basics._read_record(rdir)
-            for kept in ("stopped_at", "ended", "merge_error", "collected_at"):
-                if now_rec.get(kept):          # Stop now / the round's end while it ran: kept (its record is written again)
-                    record[kept] = now_rec[kept]
-            basics._write_record(rdir, record)
-        if basics.farm_settings(s)["returns"] != "queued" and (mode == "run" or wrapper):
-            # B1: the commands' return ended the runs - the round has ended: its merge (EV4: the user's program) runs
-            # now, once; a farm that only queued them, or a launcher's one command per table that hands them on, ends
-            # on its results (status)
-            _arrive(s, r.round, rdir)
-            results.end_round(s, r.round, "stopped" if record.get("stopped_at") or basics._STOPS[os.path.abspath(rdir)].is_set() else "runs_ended")
-        if on_done:
-            on_done()
 
-    if wrapper:
-        # a sweep wrapper on this PC runs the round's runs itself (its own workers): one command per table, in the
-        # background like the local pool, so the app keeps showing the results as they come. C6: always a process of
-        # its own (`{{study_cli}} wrap` too), registered - Stop now ends it with its runs, the round's time limit applies
-        def wrapped() -> None:
-            key = os.path.abspath(rdir)
-            limit = basics.round_timeout(s)
-            codes: Dict[str, int] = {}
-            for a, _p, tid in jobs:
-                if basics._STOPS[key].is_set():
-                    codes[tid] = basics.STOPPED
-                    continue
-                left = None if limit is None else max(0.1, limit - (outside.now() - record["started"]))
-                codes[tid] = processes._run_process(a, rdir, log, key, tid, left, env=processes._cli_env() if processes._is_cli(a) else None, tree=True)
-            finish(codes)
+def _finish(x: _Sent, codes: Dict[str, int]) -> None:
+    """Every command has returned: the record says so, and the round is ended when that ended its runs."""
+    s, r, record = x.s, x.r, x.record
+    again = x.again
+    codes = {**{k2: c for k2, c in (x.before.get("exit_codes") or {}).items() if k2 not in again}, **codes}
+    record["exit_codes"] = codes
+    record["timed_out"] = sorted(k2 for k2, c in codes.items() if c == basics.TIMED_OUT)
+    record["stopped"] = sorted(k2 for k2, c in codes.items() if c == basics.STOPPED)
+    record["times"] = {k2: v for k2, v in basics._TIMES.get(x.key, {}).items()}
+    record["finished"] = outside.now()
+    watch = night.WATCHES.get(x.key)
+    if watch is not None and watch.halted:
+        record["halted"] = watch.halted           # the round stopped itself: a full disk
+    with basics._RECORD_LOCK:
+        now_rec = basics._read_record(x.rdir)
+        for kept in ("stopped_at", "ended", "merge_error", "collected_at"):
+            if now_rec.get(kept):          # Stop now / the round's end while it ran: kept (its record is written again)
+                record[kept] = now_rec[kept]
+        basics._write_record(x.rdir, record)
+    if basics.farm_settings(s)["returns"] != "queued" and (x.mode == "run" or x.wrapper):
+        # B1: the commands' return ended the runs - the round has ended: its merge (EV4: the user's program) runs
+        # now, once; a farm that only queued them, or a launcher's one command per table that hands them on, ends
+        # on its results (status)
+        _arrive(s, r.round, x.rdir)
+        results.end_round(s, r.round, "stopped" if record.get("stopped_at") or basics._STOPS[x.key].is_set() else "runs_ended")
+    if x.on_done:
+        x.on_done()
 
-        th = threading.Thread(target=wrapped, daemon=True, name=f"study-wrapper-{r.round}")
-        basics._RUNNING[os.path.abspath(rdir)] = th
-        th.start()
-        if wait:
-            th.join()
-        out["exit_code"] = 0
-        return out
-    if nw:
-        cfg = basics.run_settings(s)
-        key = os.path.abspath(rdir)
 
-        def pool() -> None:
-            codes: Dict[str, int] = {}
-            stop = basics._STOPS[key]
-            if all(processes._is_cli(a) for a, _p, _t in jobs) and cfg["timeout"] is None:
-                # the study's own command line (the demo's simulator): in a process pool, as before. RB-1: not when
-                # a run has a time limit (run_timeout_s) - a pool's worker cannot be ended alone, so the limit had no
-                # effect on `{{study_cli}} wrap` runs and a hung run held the round for ever; those go the way below
-                with outside.pool(nw) as ex:
-                    basics._POOLS[key] = ex                              # Stop now ends its workers (the runs in them)
-                    futs = {ex.submit(processes._pool_job, a, wd, log): (p.run_id if p else tid) for (a, p, tid), wd in zip(jobs, starts)}
-                    try:
-                        for f in cf.as_completed(futs):
-                            if stop.is_set():
-                                for g in futs:
-                                    g.cancel()
-                            try:
-                                codes[futs[f]] = f.result()
-                            except cf.CancelledError:
-                                codes[futs[f]] = basics.STOPPED
-                            except Exception:                     # noqa: BLE001 - a worker that died: that run failed
-                                codes[futs[f]] = basics.STOPPED if stop.is_set() else 1    # (or Stop now ended it)
-                            night.write(rdir, run=futs[f], t1=outside.now(), code=codes[futs[f]])
-                    finally:
-                        basics._POOLS.pop(key, None)
-            else:
-                # EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)
-                with cf.ThreadPoolExecutor(max_workers=nw) as threads:
-                    tfuts = {threads.submit(processes._attempts, a, key, log, p.run_id if p else tid, cfg, stop, wd): (p.run_id if p else tid)
-                             for (a, p, tid), wd in zip(jobs, starts)}
-                    for tf in cf.as_completed(tfuts):
-                        try:
-                            codes[tfuts[tf]] = tf.result()
-                        except Exception as e:                    # noqa: BLE001 - logged as a failed run
-                            codes[tfuts[tf]] = 1
-                            if night.is_full(e):                  # its log had no room: not the run's fault
-                                night.WATCHES[key].halted = "disk_full"
-                                stop.set()
-                                codes[tfuts[tf]] = basics.STOPPED
-            finish(codes)
+def _run_wrapper(x: _Sent) -> None:
+    """A sweep wrapper on this PC runs the round's runs itself (its own workers): one command per table, in the
+    background like the local pool, so the app keeps showing the results as they come. C6: always a process of
+    its own (`{{study_cli}} wrap` too), registered - Stop now ends it with its runs, the round's time limit applies."""
+    limit = basics.round_timeout(x.s)
+    codes: Dict[str, int] = {}
+    for a, _p, tid in x.jobs:
+        if basics._STOPS[x.key].is_set():
+            codes[tid] = basics.STOPPED
+            continue
+        left = None if limit is None else max(0.1, limit - (outside.now() - x.record["started"]))
+        codes[tid] = processes._run_process(a, x.rdir, x.log, x.key, tid, left, env=processes._cli_env() if processes._is_cli(a) else None, tree=True)
+    _finish(x, codes)
 
-        th = threading.Thread(target=pool, daemon=True, name=f"study-pool-{r.round}")
-        basics._RUNNING[os.path.abspath(rdir)] = th
-        th.start()
-        if wait:
-            th.join()
-        out["exit_code"] = 0
-        return out
-    codes = {}
-    for a, job_p, tid in jobs:
-        codes[job_p.run_id if job_p else tid] = processes._run_command(a, rdir, log)
-    finish(codes)
-    out["exit_code"] = max(codes.values()) if codes else 0
-    return out
+
+def _run_pool(x: _Sent) -> None:
+    """The round's runs on this PC, so many at once."""
+    cfg = basics.run_settings(x.s)
+    # the study's own command line (the demo's simulator): in a process pool, as before. RB-1: not when a run has a time limit
+    # (run_timeout_s) - a pool's worker cannot be ended alone, so the limit had no effect on `{{study_cli}} wrap` runs and a
+    # hung run held the round for ever; those are processes of their own
+    own = all(processes._is_cli(a) for a, _p, _t in x.jobs) and cfg["timeout"] is None
+    _finish(x, _in_pool(x) if own else _each_a_process(x, cfg))
+
+
+def _in_pool(x: _Sent) -> Dict[str, int]:
+    codes: Dict[str, int] = {}
+    stop = basics._STOPS[x.key]
+    with outside.pool(x.workers or 1) as ex:
+        basics._POOLS[x.key] = ex                     # Stop now ends its workers (the runs in them)
+        futs = {ex.submit(processes._pool_job, a, wd, x.log): (p.run_id if p else tid) for (a, p, tid), wd in zip(x.jobs, x.starts)}
+        try:
+            for f in cf.as_completed(futs):
+                if stop.is_set():
+                    for g in futs:
+                        g.cancel()
+                try:
+                    codes[futs[f]] = f.result()
+                except cf.CancelledError:
+                    codes[futs[f]] = basics.STOPPED
+                except Exception:                     # noqa: BLE001 - a worker that died: that run failed
+                    codes[futs[f]] = basics.STOPPED if stop.is_set() else 1    # (or Stop now ended it)
+                night.write(x.rdir, run=futs[f], t1=outside.now(), code=codes[futs[f]])
+        finally:
+            basics._POOLS.pop(x.key, None)
+    return codes
+
+
+def _each_a_process(x: _Sent, cfg: Dict[str, Any]) -> Dict[str, int]:
+    """EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)."""
+    codes: Dict[str, int] = {}
+    stop = basics._STOPS[x.key]
+    with cf.ThreadPoolExecutor(max_workers=x.workers) as ex:
+        futs = {ex.submit(processes._attempts, a, x.key, x.log, p.run_id if p else tid, cfg, stop, wd): (p.run_id if p else tid)
+                for (a, p, tid), wd in zip(x.jobs, x.starts)}
+        for f in cf.as_completed(futs):
+            try:
+                codes[futs[f]] = f.result()
+            except Exception as e:                    # noqa: BLE001 - logged as a failed run
+                codes[futs[f]] = 1
+                if night.is_full(e):                  # its log had no room: not the run's fault
+                    night.WATCHES[x.key].halted = "disk_full"
+                    stop.set()
+                    codes[futs[f]] = basics.STOPPED
+    return codes
 
 
 def _arrive(s: studies.Study, k: int, rdir: str) -> None:

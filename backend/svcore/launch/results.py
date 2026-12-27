@@ -332,6 +332,316 @@ def _settled(rdir: str, started: Any, path: str, settle: float, now: float) -> b
     return now - since >= settle or 0 <= now - outside.of_file(st.st_mtime) >= settle
 
 
+class _Look:
+    """One look at a round: what its record says, what is there of its results, and from both the state of each run. The steps are in the order
+    `status` takes them; each leaves what the next ones need."""
+
+    def __init__(self, s: studies.Study, r: studies.Round) -> None:
+        self.s, self.r = s, r
+        self.rdir = rdir = basics.round_dir(s, r)
+        self.key = key = os.path.abspath(rdir)
+        self.rec = rec = night.settle(s, r, rdir, basics._read_record(rdir))             # U1: its runner is gone - the round is stopped
+        self.codes: Dict[str, int] = rec.get("exit_codes") or {}
+        going = bool(rec) and not rec.get("finished")
+        self.times = {**(rec.get("times") or {}), **(night.times(rdir) if going else {}), **basics._TIMES.get(key, {})}
+        self.live_codes = {k2: x.get("code") for k2, x in night.read(rdir)["runs"].items()} if going else {}
+        timeout = basics.round_timeout(s)
+        # past the round's time limit: what has not come back is missing (a farm's submit has returned long before - C3)
+        self.late = bool(timeout and rec.get("started") and outside.now() - rec["started"] > timeout)
+        self.fin = float(rec.get("finished") or 0.0)
+        farm = basics.farm_settings(s)
+        self.gone = processes._poll_gone(s, r, rdir, rec, farm) if self.fin else set()     # C4: before the results are read (no race)
+        # C1 / C2 / C7 / Stop now: the round's command ended and nothing more will come for a run with no result
+        # (a record written before C1 has no run_as: the study's own setting then)
+        self.wrapper = rec.get("run_as") == "wrapper" if "run_as" in rec or not rec else (
+            s.launcher.run_as == "wrapper" and not s.launcher.local_workers and rec.get("mode") == "round")
+        self.queued = farm["returns"] == "queued"
+        self.stopped = bool(rec.get("stopped_at")) or bool(basics._STOPS.get(key) and basics._STOPS[key].is_set())
+        self.closed = bool(self.fin and (self.stopped or rec.get("merge_error")))
+        self.ended: Optional[Dict[str, Any]] = rec["ended"] if isinstance(rec.get("ended"), dict) else None
+        self.by_time: Set[str] = set()                         # the runs only the time limit ended
+        self.in_dir = matched_mode(s)
+        self.merge_by = basics.merge_settings(s)["by"]
+        self.comp = basics.complete_settings(s)
+        self.now = outside.now()
+        # every command returned and that ended its runs (or nothing of the app's runs: no record; or the round has ended):
+        # what is there is whole
+        # (one command per table that is not a wrapper - a launcher that hands the runs on - ends no run by its return)
+        self.procs_ended = bool(self.fin) and not self.queued and (rec.get("mode") == "run" or self.wrapper)
+        self.every_ended = self.procs_ended or not rec or self.ended is not None
+        self.tab_of = {p.run_id: p.table for p in r.proposals}
+        self.in_table = {p.run_id for p in r.proposals if p.state == "done"}         # as the study has it, before this look
+        self.fresh = _fresh(s, rec) if rec or not basics.only_written(s, r) else _since_written(r)
+        self.choice = "by_number" if r.round in basics.round_choice(s, "by_number") else ""
+        # what is there of its results
+        self.rows = pd.DataFrame(columns=["__run", "__file"])
+        self.far = pd.DataFrame(columns=["__run", "__file", "__state"])
+        self.said: Dict[str, Any] = {}
+        self.src: Dict[str, str] = {}
+        self.lost: Dict[str, pd.DataFrame] = {}
+        self.dup = 0
+        self.skipped: Dict[str, Any] = {"rows": 0, "where": []}
+        self.by_number = 0
+        self.bad_runs: Dict[str, str] = {}                # RB-1: run_id -> why its result file is no result (the run failed)
+        self.raw: Set[str] = set()
+        self.raw_how = ""                                 # how the results were seen: by their names, or by their count
+        self.hits_of: Dict[str, List[str]] = {}
+        self.runs: List[Dict[str, Any]] = []
+        self.files_of: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
+        self.waits: List[studies.Proposal] = []
+
+    # ---- a file
+
+    def _marker(self, rid: str, table: str) -> bool:
+        return bool(self.comp["done_glob"]) and bool(glob.glob(os.path.join(self.s.folder, ph.render(
+            self.comp["done_glob"], {"run_id": rid, "table": table}, "raw", "status.done_glob"))))
+
+    def ready(self, path: str, rid: Optional[str]) -> bool:
+        """B1: the file is fully written - its run's process has ended, its marker is there, or it has settled."""
+        if night.cut_off(self.rec, rid, path):
+            return False
+        if self.every_ended or (rid is not None and not self.queued and rid in self.codes) or (rid is not None and self._marker(rid, self.tab_of.get(rid, ""))):
+            return True
+        if self.comp["done_glob"] and rid is not None:
+            return False                         # the study says when a result is whole: its marker
+        return _settled(self.key, self.rec.get("started"), path, self.comp["settle"], self.now)
+
+    # ---- what is there
+
+    def find(self) -> None:
+        if self.in_dir:                                   # EV3: the results folder, each row given to its run
+            got = _dir_results(self.s, self.r, self.rdir, self.ready, self.fresh)
+            self.rows, self.src, self.lost, self.far, self.dup, self.skipped, self.by_number, self.bad_runs, self.said = (
+                got.rows, got.src, got.lost, got.far, got.dup, got.skipped, got.by_number, got.bad, got.said)
+            if self.merge_by != "app" and not self.ended:
+                self._seen_by_name()
+        else:
+            self._found_by_glob()
+        self.in_rows = set(self.rows["__run"].unique()) if len(self.rows) else set()
+        self.far_runs = dict(zip(self.far["__run"], self.far["__state"])) if len(self.far) else {}
+        # L1: a run whose result was read keeps it when its file has moved aside (the folder emptied before another round, a hand):
+        # only sending the run again (its state is not "done" then) puts something else in its place
+        self.kept = _read_before(self.s, self.r, self.rdir, self.in_table - self.in_rows - set(self.far_runs) - set(self.hits_of))
+
+    def _seen_by_name(self) -> None:
+        """B1: the user's merge program (or the wrapper's file) has not made the round's table yet - a run's result is seen
+        in the results folder by its name (that tells when the round has ended; its rows come from the merged table)."""
+        for d, props in places._by_results_dir(self.s, self.r).items():
+            # only this round's files: a results folder every round shares holds the earlier rounds' too
+            files = [f for f in places._result_files(self.s, d) if not f.endswith(".tmp")
+                     and (self.fresh(f) if "before" in self.rec else basics._mtime(f) >= float(self.rec.get("started") or 0))]
+            owner = matching._name_owner(self.s, self.r, props, files)
+            owner.update({f: rid for f, rid in matching._index_owner(props, files, d).items() if f not in owner})
+            mine = {rid for f, rid in owner.items() if self.ready(f, rid)}
+            if len(mine) < len(props) and sum(1 for f in files if self.ready(f, owner.get(f))) >= len(props):
+                # the names say nothing (or not enough): as many whole result files as runs - the folder's runs are in
+                mine = {p.run_id for p in props}
+                self.raw_how = "count"
+            self.raw |= mine
+        self.raw_how = self.raw_how or "names"
+
+    def _found_by_glob(self) -> None:
+        """Results by table: one listing per table, not one glob per run (thousands of runs in a folder)."""
+        for tid in {p.table for p in self.r.proposals}:
+            ids = {p.run_id for p in self.r.proposals if p.table == tid}
+            n = len(next(iter(ids)))
+            for f in glob.glob(places._result_glob(self.s, tid, "*")):
+                if f.endswith(".tmp") or not self.fresh(f):
+                    continue
+                name = os.path.relpath(f, self.s.folder)
+                for i in range(len(name) - n + 1):
+                    if name[i:i + n] in ids and places._matches(self.s, tid, name[i:i + n], f):
+                        if self.ready(f, name[i:i + n]):
+                            self.hits_of.setdefault(name[i:i + n], []).append(f)
+                        break
+
+    # ---- each run
+
+    def judge(self) -> None:
+        run_limit = basics.run_settings(self.s)["timeout"]
+        for p in self.r.proposals:
+            state, res, code = self._state(p)
+            tm = self.times.get(p.run_id)
+            plog = basics.run_log(self.rdir, p.run_id)
+            x = {"run_id": p.run_id, "run_index": studies.run_index(p), "table": p.table, "state": state, "result": res and os.path.relpath(res, self.s.folder).replace(os.sep, "/"),
+                 "live": _live(state, code, tm, self.live_codes.get(p.run_id)), "code": code,
+                 "seconds": round((tm[1] or outside.now()) - tm[0], 2) if tm and tm[0] else None,
+                 "log": os.path.relpath(plog, self.s.folder).replace(os.sep, "/") if os.path.isfile(plog) else None}
+            self.runs.append(x)
+            if p.run_id in self.far_runs and state == "missing":
+                x["live"] = self.far_runs[p.run_id]
+            if p.run_id in self.bad_runs and state == "failed":
+                x.update(reason=self.bad_runs[p.run_id], why={"code": "bad_file", "said": self.bad_runs[p.run_id]})
+            elif state == "failed" and code == basics.TIMED_OUT and run_limit:
+                x["reason"] = (f"ran longer than {run_limit:g} s (the run's time limit) and was stopped. Raise the limit in "
+                               "Run > Advanced, or see the run's log for where it hung.")
+                x["why"] = {"code": "time_limit", "limit_s": run_limit}
+            if state == "failed" or (state == "done" and (not self.in_dir or p.run_id in self.in_rows or p.run_id in self.kept)):
+                p.state = state                      # (a result seen only by its name waits for the merged table)
+            elif state == "missing" and p.run_id in self.far_runs:
+                p.state = "submitted"                # (counted before, when the user's choice about the round was another)
+            if state == "done" and not self.in_dir and res:
+                self.files_of.setdefault(p.table, []).append((p, res))
+        if self.waits and not self.in_dir and self.s.launcher.results.format == "csv_row":
+            self._found_by_values()
+        if self.files_of:
+            self._read_found()
+
+    def _state(self, p: studies.Proposal) -> Tuple[str, Optional[str], Optional[int]]:
+        """(its state, its result file, its exit code)"""
+        rid, rec = p.run_id, self.rec
+        hits = self.hits_of.get(rid, []) or ([self.src[rid]] if rid in self.src else [])
+        marker = self.s.launcher.status.failed_glob
+        marked = marker and glob.glob(os.path.join(self.s.folder, ph.render(marker, {"run_id": rid, "table": p.table}, "raw", "status.failed_glob")))
+        # a run's exit code - its own (run mode), else its table's command's (round mode: one command per table)
+        code = self.codes.get(rid, self.codes.get(p.table) if rec.get("mode") == "round" else None)
+        if rid in self.kept and not hits:
+            return "done", None, code
+        if rid in self.bad_runs and rid not in self.in_rows:
+            return "failed", None, code
+        if rid in self.far_runs and rid not in self.in_rows:
+            return "missing", None, code                 # it came back, with other inputs than it was sent: not its result
+        if hits or rid in self.raw:
+            if len(self.hits_of.get(rid, [])) > 1:
+                self.dup += len(self.hits_of[rid]) - 1
+            return "done", (sorted(hits, key=basics._newest)[-1] if hits else None), code
+        if marked or (code is not None and code not in (0, basics.STOPPED)):
+            return "failed", None, code
+        if code == basics.STOPPED:                        # Stop ended it, or never let it start: not a failure of the program's (its word: _say_why)
+            return "missing", None, code
+        if p.state == "pending" and not rec:
+            return "pending", None, code
+        # one command per run (run mode) and that command is done, or the wrapper that ran the round has ended
+        # (C1): nothing more will come for it - unless the command only queued it (C2: submit_returns "queued")
+        over = bool(self.fin) and not self.queued and (
+            (rec.get("mode") == "run" and rid in self.codes and outside.now() - self.fin > max(2.0, ARRIVE_S + 1))
+            or (rec.get("mode") == "round" and self.wrapper))
+        over = over or self.closed or rid in self.gone or self.ended is not None      # ended: nothing more is waited for
+        if self.late and not over:
+            self.by_time.add(rid)
+        self.waits.append(p)
+        return ("missing" if self.late or over else "submitted"), None, code
+
+    def _entry(self, rid: str) -> Dict[str, Any]:
+        return next(x for x in self.runs if x["run_id"] == rid)
+
+    def _found_by_values(self) -> None:
+        """Not found by run_id: by the run's input values (a launcher that names its results its own way)."""
+        for tid in {p.table for p in self.waits}:
+            want = [q for q in self.waits if q.table == tid]
+            files = [f for f in glob.glob(places._result_glob(self.s, tid, "*")) if not f.endswith(".tmp") and self.fresh(f) and self.ready(f, None)]
+            df = reading._plain_names(self.s, reading.read_small_csvs(files, source=True)) if files else pd.DataFrame()
+            if df.empty:
+                continue
+            df["__run"] = matching.match_rows(df, want, {}, 1e-9)
+            df, n = matching._newest_file(df[df["__run"].notna()])
+            self.dup += n
+            for rid in set(df["__run"]):
+                next(q for q in want if q.run_id == rid).state = "done"
+                self._entry(rid).update(state="done", live="done")
+            self.rows = pd.concat([self.rows, df], ignore_index=True, sort=False)
+
+    def _read_found(self) -> None:
+        """The glob's files of the runs done: every row of each (B3)."""
+        for tid, items in self.files_of.items():
+            owner = {f: p.run_id for p, f in items}
+            df = reading._rows_of(self.s, self.rdir, list(owner))
+            for f, why in (df.attrs.get("bad") or {}).items():       # RB-1: seen by its name, but not a result
+                q = next(p for p, g in items if g == f)
+                q.state = "failed"
+                said = f"{os.path.basename(f)} {why}"
+                self._entry(q.run_id).update(state="failed", live="failed", result=None, reason=said, why={"code": "bad_file", "said": said})
+            if not df.empty:
+                df["__run"] = df["__file"].map(owner)
+                self.rows = pd.concat([self.rows, df], ignore_index=True, sort=False)
+                self.skipped = reading._skipped_sum(self.skipped, df.attrs.get("skipped"))
+        j = matching._judge(self.s, self.r, self.rows.reset_index(drop=True), pd.Series(True, index=range(len(self.rows))), {})      # found by the run's id
+        self.rows, self.far, self.said = j.rows, j.far, j.said
+        of = dict(zip(self.far["__run"], self.far["__state"])) if len(self.far) else {}
+        for p, x in zip(self.r.proposals, self.runs):
+            if p.run_id in of and x["state"] == "done":
+                p.state = "submitted"
+                x.update(state="missing", live=of[p.run_id], result=None)
+
+    # ---- the round
+
+    def count(self) -> None:
+        self.timed_out = self.late and (not self.fin or any(x["state"] == "missing" for x in self.runs if x["run_id"] in self.by_time))
+        self.counts = {k2: sum(1 for x in self.runs if x["state"] == k2) for k2 in ("submitted", "done", "failed", "missing")}
+        self.finished = self.counts["submitted"] == 0 and not any(x["state"] == "pending" for x in self.runs)
+
+    def why_ended(self) -> str:
+        return ("stopped" if self.stopped else "time_limit" if self.by_time else
+                "queue_gone" if any(x["run_id"] in self.gone for x in self.runs if x["state"] == "missing") else
+                "runs_ended" if self.procs_ended else "results_in")
+
+    def note_late(self, collect: bool) -> None:
+        """Whether results of this round may still land (LATE): it ended, and a run that ended well has no file."""
+        path, k = os.path.abspath(self.s.path) if self.s.path else "", self.r.round
+        if path and self.ended is None and k in LATE.get(path, {}):      # (sent again: its results are looked for anew when it ends)
+            LATE[path].pop(k)
+        if not path or self.ended is None:
+            return
+        if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in self.runs):
+            # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
+            LATE.setdefault(path, {}).setdefault(k, float(self.ended.get("at") or outside.now()) - (LOOK_S if self.ended.get("reason") == "stopped" else 0))
+        elif collect and path in LATE:               # (a look alone says nothing of what the study has)
+            LATE[path].pop(k, None)
+            if not LATE[path]:
+                LATE.pop(path, None)
+
+    def to_write(self, snapshot: bool) -> bool:
+        """The round's table is to be written: asked for, the round has ended since, a result came after its end, or the user chose otherwise."""
+        if snapshot or not self.rec:
+            return True
+        if self.ended is None:
+            return False
+        return (float(self.rec.get("collected_at") or 0) < float(self.ended["at"])
+                # (a result that came after the round had ended: a program the app had started went on without it)
+                or bool(len(self.rows)) and any(x["state"] == "done" and x["run_id"] not in self.in_table for x in self.runs)
+                or str(self.rec.get("choice") or "") != self.choice and bool(len(self.rows) or len(self.far)))
+
+    def write(self) -> None:
+        rows = self.rows
+        if self.kept:
+            rows = pd.concat([*([rows] if len(rows) else []), *self.kept.values()], ignore_index=True, sort=False)      # (an empty one would make whole numbers of 19 digits floats)
+        done = {x["run_id"] for x in self.runs if x["state"] == "done"}
+        tbl = {tid: g for tid, g in rows[rows["__run"].isin(done)].groupby(rows["__run"].map(self.tab_of), sort=False)} if len(rows) else {}
+        collected._collect(self.s, self.r, self.rdir, tbl, {t.id: t for t in self.s.tables}, self.lost, self.far, _no_result(self.runs, self.rec, self.far))
+
+    def answer(self) -> Dict[str, Any]:
+        s, r = self.s, self.r
+        out: Dict[str, Any] = {"study": s.name, "round": r.round, "counts": self.counts, "runs": self.runs, "duplicates": self.dup,
+                               "timed_out": self.timed_out, "finished": self.finished}
+        if self.in_dir:
+            out["unmatched"] = sum(len(v) for v in self.lost.values())
+        for x in self.runs:                                 # the live table: a run that ended with no result
+            if x["state"] == "missing" and x["live"] not in ("far", "unmatched", "stopped", "not_started"):
+                x["live"] = "missing"
+        cols: List[str] = []
+        for tid in {p.table for p in r.proposals}:
+            try:
+                cols += list(pd.read_csv(os.path.join(self.rdir, f"collected_{tid}.csv"), nrows=0).columns)
+            except (OSError, ValueError):
+                pass
+        report = round_report(s, out, self.rec, cols, self.ended, self.skipped)
+        if self.by_number:
+            report["rows_by_number"] = self.by_number             # rows given to their run by the run's number in the file's name
+        if self.said:
+            report["match"] = self.said
+        if self.kept:
+            report["kept"] = {"n": len(self.kept), "where": _where_kept(s, r)}
+        odd = [x["run_index"] for x in self.runs if x.get("note")]
+        if odd:                                          # kept, and said: the program ended with an error after writing
+            report["exit_with_result"] = {"runs": odd[:NO_RESULT_SHOWN], "count": len(odd)}
+        out["round_state"] = "unmatched" if self.said.get("state") == "unmatched" else "ok"
+        moved = places._read_mark(places._bases(s)["results"]).get("instead_of") if s.path and self.rec else None
+        if moved:
+            report["folder"] = moved
+        out["report"] = report
+        return out
+
+
 def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save: bool = True,
            snapshot: bool = False) -> Dict[str, Any]:
     """Each run of the round: done (a result found, fully written), failed (a marker, or its command failed),
@@ -342,270 +652,33 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     are written - with `collect`; a round still running is only looked at. snapshot (B2, *Merge now*): the table and
     the report written now from what is there (the report says partial until the round has ended)."""
     r = basics.get_round(s, k)
-    rdir = basics.round_dir(s, r)
-    key = os.path.abspath(rdir)
-    rec = night.settle(s, r, rdir, basics._read_record(rdir))             # U1: its runner is gone - the round is stopped
-    codes = rec.get("exit_codes") or {}
-    times = {**(rec.get("times") or {}), **(night.times(rdir) if rec and not rec.get("finished") else {}), **basics._TIMES.get(key, {})}
-    live_codes = {k2: x.get("code") for k2, x in night.read(rdir)["runs"].items()} if rec and not rec.get("finished") else {}
-    timeout = basics.round_timeout(s)
-    # past the round's time limit: what has not come back is missing (a farm's submit has returned long before - C3)
-    late = bool(timeout and rec.get("started") and outside.now() - rec["started"] > timeout)
-    fin = float(rec.get("finished") or 0.0)
-    farm = basics.farm_settings(s)
-    gone = processes._poll_gone(s, r, rdir, rec, farm) if fin else set()     # C4: before the results are read (no race)
-    # C1 / C2 / C7 / Stop now: the round's command ended and nothing more will come for a run with no result
-    # (a record written before C1 has no run_as: the study's own setting then)
-    wrapper = rec.get("run_as") == "wrapper" if "run_as" in rec or not rec else (
-        s.launcher.run_as == "wrapper" and not s.launcher.local_workers and rec.get("mode") == "round")
-    queued = farm["returns"] == "queued"
-    stopped = bool(rec.get("stopped_at")) or bool(basics._STOPS.get(key) and basics._STOPS[key].is_set())
-    closed = bool(fin and (stopped or rec.get("merge_error")))
-    ended = rec.get("ended") if isinstance(rec.get("ended"), dict) else None
-    by_time: set = set()                         # the runs only the time limit ended
-    tables = {t.id: t for t in s.tables}
-    in_dir = matched_mode(s)
-    mby = basics.merge_settings(s)["by"]
-    comp = basics.complete_settings(s)
-    now = outside.now()
-    # every command returned and that ended its runs (or nothing of the app's runs: no record; or the round has ended):
-    # what is there is whole
-    # (one command per table that is not a wrapper - a launcher that hands the runs on - ends no run by its return)
-    procs_ended = bool(fin) and not queued and (rec.get("mode") == "run" or wrapper)
-    every_ended = procs_ended or not rec or ended is not None
-
-    def marker(rid: str, table: str) -> bool:
-        return bool(comp["done_glob"]) and bool(glob.glob(os.path.join(s.folder, ph.render(
-            comp["done_glob"], {"run_id": rid, "table": table}, "raw", "status.done_glob"))))
-    tab_of = {p.run_id: p.table for p in r.proposals}
-    in_table = {p.run_id for p in r.proposals if p.state == "done"}         # as the study has it, before this look
-
-    def ready(path: str, rid: Optional[str]) -> bool:
-        """B1: the file is fully written - its run's process has ended, its marker is there, or it has settled."""
-        if night.cut_off(rec, rid, path):
-            return False
-        if every_ended or (rid is not None and not queued and rid in codes) or (rid is not None and marker(rid, tab_of.get(rid, ""))):
-            return True
-        if comp["done_glob"] and rid is not None:
-            return False                         # the study says when a result is whole: its marker
-        return _settled(key, rec.get("started"), path, comp["settle"], now)
-    fresh = _fresh(s, rec) if rec or not basics.only_written(s, r) else _since_written(r)
-    choice = "by_number" if r.round in basics.round_choice(s, "by_number") else ""
-    rows = pd.DataFrame(columns=["__run", "__file"])
-    far = pd.DataFrame(columns=["__run", "__file", "__state"])
-    said: Dict[str, Any] = {}
-    src: Dict[str, str] = {}
-    lost: Dict[str, pd.DataFrame] = {}
-    dup = 0
-    skipped: Dict[str, Any] = {"rows": 0, "where": []}
-    by_number = 0
-    bad_runs: Dict[str, str] = {}                # RB-1: run_id -> why its result file is no result (the run failed)
-    if in_dir:                                   # EV3: the results folder, each row given to its run
-        got = _dir_results(s, r, rdir, ready, fresh)
-        rows, src, lost, far, dup, skipped, by_number, bad_runs, said = (
-            got.rows, got.src, got.lost, got.far, got.dup, got.skipped, got.by_number, got.bad, got.said)
-    in_rows = set(rows["__run"].unique()) if len(rows) else set()
-    far_runs = dict(zip(far["__run"], far["__state"])) if len(far) else {}
-    # B1: the user's merge program (or the wrapper's file) has not made the round's table yet - a run's result is seen
-    # in the results folder by its name (that tells when the round has ended; its rows come from the merged table)
-    raw: set = set()
-    raw_how = ""                                 # how the results were seen: by their names, or by their count
-    if in_dir and mby != "app" and not ended:
-        for d, props in places._by_results_dir(s, r).items():
-            # only this round's files: a results folder every round shares holds the earlier rounds' too
-            files = [f for f in places._result_files(s, d) if not f.endswith(".tmp")
-                     and (fresh(f) if "before" in rec else basics._mtime(f) >= float(rec.get("started") or 0))]
-            owner = matching._name_owner(s, r, props, files)
-            owner.update({f: rid for f, rid in matching._index_owner(props, files, d).items() if f not in owner})
-            mine = {rid for f, rid in owner.items() if ready(f, rid)}
-            if len(mine) < len(props) and sum(1 for f in files if ready(f, owner.get(f))) >= len(props):
-                # the names say nothing (or not enough): as many whole result files as runs - the folder's runs are in
-                mine = {p.run_id for p in props}
-                raw_how = "count"
-            raw |= mine
-        raw_how = raw_how or "names"
-    # results by table: one listing per table, not one glob per run (thousands of runs in a folder)
-    hits_of: Dict[str, List[str]] = {}
-    for tid in ({p.table for p in r.proposals} if not in_dir else ()):
-        ids = {p.run_id for p in r.proposals if p.table == tid}
-        n = len(next(iter(ids)))
-        for f in glob.glob(places._result_glob(s, tid, "*")):
-            if f.endswith(".tmp") or not fresh(f):
-                continue
-            name = os.path.relpath(f, s.folder)
-            for i in range(len(name) - n + 1):
-                if name[i:i + n] in ids and places._matches(s, tid, name[i:i + n], f):
-                    if ready(f, name[i:i + n]):
-                        hits_of.setdefault(name[i:i + n], []).append(f)
-                    break
-    # L1: a run whose result was read keeps it when its file has moved aside (the folder emptied before another round, a hand):
-    # only sending the run again (its state is not "done" then) puts something else in its place
-    kept = _read_before(s, r, rdir, {p.run_id for p in r.proposals if p.state == "done"} - in_rows - set(far_runs) - set(hits_of))
-    runs = []
-    run_limit = basics.run_settings(s)["timeout"]
-    files_of: Dict[str, List[Tuple[studies.Proposal, str]]] = {}
-    pending_by_values: List[studies.Proposal] = []
-    for p in r.proposals:
-        hits = hits_of.get(p.run_id, []) or ([src[p.run_id]] if p.run_id in src else [])
-        marked = s.launcher.status.failed_glob and glob.glob(os.path.join(s.folder, ph.render(
-            s.launcher.status.failed_glob, {"run_id": p.run_id, "table": p.table}, "raw", "status.failed_glob")))
-        # a run's exit code - its own (run mode), else its table's command's (round mode: one command per table)
-        code = codes.get(p.run_id, codes.get(p.table) if rec.get("mode") == "round" else None)
-        if p.run_id in kept and not hits:
-            state, res = "done", None
-        elif p.run_id in bad_runs and p.run_id not in in_rows:
-            state, res = "failed", None
-        elif p.run_id in far_runs and p.run_id not in in_rows:
-            state, res = "missing", None                 # it came back, with other inputs than it was sent: not its result
-        elif hits or p.run_id in raw:
-            if len(hits_of.get(p.run_id, [])) > 1:
-                dup += len(hits_of[p.run_id]) - 1
-            state, res = "done", (sorted(hits, key=basics._newest)[-1] if hits else None)
-        elif marked or (code is not None and code not in (0, basics.STOPPED)):
-            state, res = "failed", None
-        elif code == basics.STOPPED:                        # Stop ended it, or never let it start: not a failure of the program's (its word: _say_why)
-            state, res = "missing", None
-        elif p.state == "pending" and not rec:
-            state, res = "pending", None
-        else:
-            # one command per run (run mode) and that command is done, or the wrapper that ran the round has ended
-            # (C1): nothing more will come for it - unless the command only queued it (C2: submit_returns "queued")
-            over = bool(fin) and not queued and (
-                (rec.get("mode") == "run" and p.run_id in codes and outside.now() - fin > max(2.0, ARRIVE_S + 1))
-                or (rec.get("mode") == "round" and wrapper))
-            over = over or closed or p.run_id in gone or ended is not None      # ended: nothing more is waited for
-            if late and not over:
-                by_time.add(p.run_id)
-            state, res = ("missing" if late or over else "submitted"), None
-            pending_by_values.append(p)
-        tm = times.get(p.run_id)
-        plog = basics.run_log(rdir, p.run_id)
-        runs.append({"run_id": p.run_id, "run_index": studies.run_index(p), "table": p.table, "state": state, "result": res and os.path.relpath(res, s.folder).replace(os.sep, "/"),
-                     "live": _live(state, code, tm, live_codes.get(p.run_id)), "code": code,
-                     "seconds": round((tm[1] or outside.now()) - tm[0], 2) if tm and tm[0] else None,
-                     "log": os.path.relpath(plog, s.folder).replace(os.sep, "/") if os.path.isfile(plog) else None})
-        if p.run_id in far_runs and state == "missing":
-            runs[-1]["live"] = far_runs[p.run_id]
-        if p.run_id in bad_runs and state == "failed":
-            runs[-1].update(reason=bad_runs[p.run_id], why={"code": "bad_file", "said": bad_runs[p.run_id]})
-        elif state == "failed" and code == basics.TIMED_OUT and run_limit:
-            runs[-1]["reason"] = (f"ran longer than {run_limit:g} s (the run's time limit) and was stopped. Raise the limit in "
-                                  "Run > Advanced, or see the run's log for where it hung.")
-            runs[-1]["why"] = {"code": "time_limit", "limit_s": run_limit}
-        if state == "failed" or (state == "done" and (not in_dir or p.run_id in in_rows or p.run_id in kept)):
-            p.state = state                      # (a result seen only by its name waits for the merged table)
-        elif state == "missing" and p.run_id in far_runs:
-            p.state = "submitted"                # (counted before, when the user's choice about the round was another)
-        if state == "done" and not in_dir and res:
-            files_of.setdefault(p.table, []).append((p, res))
-    # not found by run_id: by the run's input values (a launcher that names its results its own way)
-    if pending_by_values and not in_dir and s.launcher.results.format == "csv_row":
-        for tid in {p.table for p in pending_by_values}:
-            want = [q for q in pending_by_values if q.table == tid]
-            files = [f for f in glob.glob(places._result_glob(s, tid, "*")) if not f.endswith(".tmp") and fresh(f) and ready(f, None)]
-            df = reading._plain_names(s, reading.read_small_csvs(files, source=True)) if files else pd.DataFrame()
-            if df.empty:
-                continue
-            df["__run"] = matching.match_rows(df, want, {}, 1e-9)
-            df, n = matching._newest_file(df[df["__run"].notna()])
-            dup += n
-            for rid in set(df["__run"]):
-                p = next(q for q in want if q.run_id == rid)
-                p.state = "done"
-                entry = next(x for x in runs if x["run_id"] == rid)
-                entry["state"] = entry["live"] = "done"
-            rows = pd.concat([rows, df], ignore_index=True, sort=False)
-    if files_of:                                 # the glob's files of the runs done: every row of each (B3)
-        for tid, items in files_of.items():
-            owner = {f: p.run_id for p, f in items}
-            df = reading._rows_of(s, rdir, list(owner))
-            for f, why in (df.attrs.get("bad") or {}).items():       # RB-1: seen by its name, but not a result
-                q = next(p for p, g in items if g == f)
-                q.state = "failed"
-                entry = next(x for x in runs if x["run_id"] == q.run_id)
-                entry.update(state="failed", live="failed", result=None, reason=f"{os.path.basename(f)} {why}", why={"code": "bad_file", "said": f"{os.path.basename(f)} {why}"})
-            if not df.empty:
-                df["__run"] = df["__file"].map(owner)
-                rows = pd.concat([rows, df], ignore_index=True, sort=False)
-                skipped = reading._skipped_sum(skipped, df.attrs.get("skipped"))
-        j = matching._judge(s, r, rows.reset_index(drop=True), pd.Series(True, index=range(len(rows))), {})      # found by the run's id
-        rows, far, said = j.rows, j.far, j.said
-        of = dict(zip(far["__run"], far["__state"])) if len(far) else {}
-        for p, x in zip(r.proposals, runs):
-            if p.run_id in of and x["state"] == "done":
-                p.state = "submitted"
-                x.update(state="missing", live=of[p.run_id], result=None)
-    timed_out = late and (not fin or any(x["state"] == "missing" for x in runs if x["run_id"] in by_time))
-    counts = {k2: sum(1 for x in runs if x["state"] == k2) for k2 in ("submitted", "done", "failed", "missing")}
-    finished = counts["submitted"] == 0 and not any(x["state"] == "pending" for x in runs)
-    if collect and rec and finished and not ended and (fin or late or stopped):
+    x = _Look(s, r)
+    x.find()
+    x.judge()
+    x.count()
+    if collect and x.rec and x.finished and not x.ended and (x.fin or x.late or x.stopped):
         # B1: the round has just ended - its merge, once (end_round is idempotent); then read again from what it made
-        why = ("stopped" if stopped else "time_limit" if by_time else
-               "queue_gone" if any(x["run_id"] in gone for x in runs if x["state"] == "missing") else
-               "runs_ended" if procs_ended else "results_in")
-        rec = end_round(s, r.round, why, raw_how if why == "results_in" and raw_how else ("rows" if why == "results_in" else ""))
-        if mby != "app":                         # the user's program (or the wrapper's file) made the table: read it
+        why = x.why_ended()
+        x.rec = end_round(s, r.round, why, x.raw_how if why == "results_in" and x.raw_how else ("rows" if why == "results_in" else ""))
+        if x.merge_by != "app":                         # the user's program (or the wrapper's file) made the table: read it
             return status(s, k, collect, save, snapshot)
-        ended = rec.get("ended")
-    _say_why(s, runs, r.proposals, far, rdir, stopped)
-    path = os.path.abspath(s.path) if s.path else ""
-    if path and ended is None and r.round in LATE.get(path, {}):      # (sent again: its results are looked for anew when it ends)
-        LATE[path].pop(r.round)
-    if path and ended is not None:
-        if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in runs):
-            LATE.setdefault(path, {}).setdefault(r.round, float(ended.get("at") or outside.now()) - (LOOK_S if ended.get("reason") == "stopped" else 0))      # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
-        elif collect and path in LATE:               # (a look alone says nothing of what the study has)
-            LATE[path].pop(r.round, None)
-            if not LATE[path]:
-                LATE.pop(path, None)
-    write = collect and (snapshot or not rec or (ended is not None and (
-        float(rec.get("collected_at") or 0) < float(ended["at"])
-        # (a result that came after the round had ended: a program the app had started went on without it)
-        or bool(len(rows)) and any(x["state"] == "done" and x["run_id"] not in in_table for x in runs) or (str(rec.get("choice") or "") != choice and bool(len(rows) or len(far))))))
+        x.ended = x.rec.get("ended")
+    _say_why(s, x.runs, r.proposals, x.far, x.rdir, x.stopped)
+    x.note_late(collect)
+    write = collect and x.to_write(snapshot)
     if write:
-        if kept:
-            rows = pd.concat([*([rows] if len(rows) else []), *kept.values()], ignore_index=True, sort=False)      # (an empty one would make whole numbers of 19 digits floats)
-        tbl = {tid: g for tid, g in rows[rows["__run"].isin({x["run_id"] for x in runs if x["state"] == "done"})].groupby(
-            rows["__run"].map(tab_of), sort=False)} if len(rows) else {}
-        collected._collect(s, r, rdir, tbl, tables, lost, far, _no_result(runs, rec, far))
+        x.write()
     if save and s.path:
         studies.save(s)
-    out = {"study": s.name, "round": r.round, "counts": counts, "runs": runs, "duplicates": dup,
-           "timed_out": timed_out, "finished": finished}
-    if in_dir:
-        out["unmatched"] = sum(len(v) for v in lost.values())
-    for x in runs:                                 # the live table: a run that ended with no result
-        if x["state"] == "missing" and x["live"] not in ("far", "unmatched", "stopped", "not_started"):
-            x["live"] = "missing"
-    cols: List[str] = []
-    for tid in {p.table for p in r.proposals}:
-        try:
-            cols += list(pd.read_csv(os.path.join(rdir, f"collected_{tid}.csv"), nrows=0).columns)
-        except (OSError, ValueError):
-            pass
-    report = round_report(s, out, rec, cols, ended, skipped)
-    if by_number:
-        report["rows_by_number"] = by_number             # rows given to their run by the run's number in the file's name
-    if said:
-        report["match"] = said
-    if kept:
-        report["kept"] = {"n": len(kept), "where": _where_kept(s, r)}
-    odd = [x["run_index"] for x in runs if x.get("note")]
-    if odd:                                          # kept, and said: the program ended with an error after writing
-        report["exit_with_result"] = {"runs": odd[:NO_RESULT_SHOWN], "count": len(odd)}
-    out["round_state"] = "unmatched" if said.get("state") == "unmatched" else "ok"
-    moved = places._read_mark(places._bases(s)["results"]).get("instead_of") if s.path and rec else None
-    if moved:
-        report["folder"] = moved
-    out["report"] = report
-    if write and rec:
-        atomic_write(os.path.join(rdir, REPORT_JSON), json.dumps(out["report"]))
-        if ended is not None and not snapshot:
+    out = x.answer()
+    if write and x.rec:
+        atomic_write(os.path.join(x.rdir, REPORT_JSON), json.dumps(out["report"]))
+        if x.ended is not None and not snapshot:
             with basics._RECORD_LOCK:
-                now_rec = basics._read_record(rdir)
+                now_rec = basics._read_record(x.rdir)
                 now_rec["collected_at"] = outside.now()
-                now_rec["choice"] = choice
-                basics._write_record(rdir, now_rec)
+                now_rec["choice"] = x.choice
+                basics._write_record(x.rdir, now_rec)
     return out
 
 
@@ -701,7 +774,7 @@ def _since_written(r: studies.Round) -> Callable[[str], bool]:
 
     def new(f: str) -> bool:
         try:
-            return os.stat(f).st_mtime >= at - 2
+            return outside.of_file(os.stat(f).st_mtime) >= at - 2
         except OSError:
             return False
     return new

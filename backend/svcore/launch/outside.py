@@ -2,7 +2,7 @@
 place (`use`) - so a study can be run with a clock that does not wait and programs that are not processes (tests/study_clock.py).
 The engine asks `outside.now()`, `outside.start(...)`, never `time` or `subprocess` itself.
 
-    now, tick     the time of day (kept in the records); a clock for how long
+    now, tick     the time of day (kept in the records; `date`: in words); a clock for how long
     sleep, wait   some seconds; an event, for so many seconds at most
     of_file       a file's time as this clock says it: what is compared with `now`
     start         a program as a process of its own, its output to be read (run in `processes._run_process`)
@@ -12,6 +12,7 @@ The engine asks `outside.now()`, `outside.start(...)`, never `time` or `subproce
 from __future__ import annotations
 
 import concurrent.futures as cf
+import datetime
 import multiprocessing
 import os
 import subprocess
@@ -69,6 +70,11 @@ def use(other: Outside) -> Iterator[Outside]:
 
 def now() -> float:
     return _IT.now()
+
+
+def date() -> str:
+    """The time of day as the study's rounds have it."""
+    return datetime.datetime.fromtimestamp(now()).isoformat(timespec="seconds")
 
 
 def tick() -> float:

@@ -16,7 +16,6 @@ One program runs a study at a time (E2, svcore/study_lock.py): the app and the c
 from __future__ import annotations
 
 import copy
-import datetime
 import json
 import os
 import re
@@ -540,7 +539,7 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
         extra["scenarios"] = {"mode": st.mode, "per_point": scenarios.per_point(s, plans)}
     if st.mc is not None:
         extra.setdefault("monte_carlo", {"mode": st.mc.mode, "seeds": len(st.mc.seeds)})
-    total -= studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+    total -= studies.add_round(s, studies.Round(round=k, date=outside.date(),
                                                 folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     if save:
         studies.save(s)
@@ -930,7 +929,7 @@ def _add_round(s: studies.Study, k: int, rs: List[round_edit.Row], extra: Dict[s
     """A round of exactly these runs, written into the study's history (each with the number it was shown with)."""
     round_edit.refuse(rs)
     runs = round_edit.proposals(s, k, rs)
-    twice = studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+    twice = studies.add_round(s, studies.Round(round=k, date=outside.date(),
                                                folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra=extra))
     studies.save(s)
     names = start_names(s)
@@ -1154,7 +1153,7 @@ def missing_round(s: studies.Study, k: int, only: Optional[List[Dict[str, Any]]]
                     continue
     raw = {shared: col for t in s.tables for col, shared in t.rename.items()}
     sets = {tuple(studies.same_cell(p.values.get(raw.get(n, n))) for n in start_names(s)) for p in runs}
-    twice = studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+    twice = studies.add_round(s, studies.Round(round=k, date=outside.date(),
                                                folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs,
                                                extra={"strategy": "again" if again else "missing", "runs": len(runs)}))
     studies.save(s)
@@ -1324,7 +1323,7 @@ def _propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[
         s.history, s.base = now.history, now.base
     runs = [studies.Proposal(run_id=next_sets.run_id(s.name, k, tid, v), table=tid, values=v, reason="missing", state="pending") for tid, v in more]
     if p["exhausted"]:
-        twice = studies.add_round(s, studies.Round(round=k, date=datetime.datetime.now().isoformat(timespec="seconds"),
+        twice = studies.add_round(s, studies.Round(round=k, date=outside.date(),
                                                    folder=s.next.folder.replace("{{round}}", str(k)), proposals=runs, extra={"strategy": "complete"}))
     else:
         s.history[-1].proposals += runs
