@@ -257,6 +257,12 @@ the point of each moment to the real landing - its own test. Never drawn as sure
 real recording): before, 10 (6 - 18) for a true 12.5; 25 s after, 11.7 - 13.0; the point stays 7 - 8 km from the landing until the last turn is over (370 s), then 0.3 km, under 0.15 km from 385 s on. A jump right after the motor stops (18 for one step): the
 window still holds powered flight - to smooth. Drones and missiles: the fall, as today. To check on a real recording while building; it does not hold the plan.
 
+*His next words (2026-12-27): "Is it not the same for all the objects - something general, simply estimated from the vehicle's motion so far?"* **Yes: one method for every object, by its motion and not by its kind** (replaces "Drones and missiles: the fall, as today" and the
+`aircraft` / `uav` split above). What carries it is read from the track: the acceleration less gravity, across the path (`nz`) and along it. About 0 across: it falls, a ballistic path with the drag it shows; about 1: something carries it, and it goes on as it
+sinks now. Drawn for every object: the point "goes on as now", and the ✕ "nothing carries it from now". When it does not sink, "as now" never reaches the ground: its own earlier sinking is used, else a typical glide with a wide band - but not for one that was
+seen to stand in the air (hardly moving, carried): that is no wing, only the ✕. The one thing motion cannot say: whether wings or rotors carry it, when it always flew fast; there the object's kind, when set, only narrows the band. *Reasoned, not tried yet:* the
+simulation was of a winged one only; try a missile, a drone that hovers and one that does not, first thing when building.
+
 **MAP-1 The map does not move smoothly** (his words: "the movement in the map is not smooth enough"). *Measured 2026-12-27, no GPU here:* 36,000 samples, playing: the app's own work is about 3 ms a frame (map alone)
 and 4 - 5 ms with a time plot beside it (95 %: up to 14), Cesium's script about 9 ms; a frame at 60 Hz has 16.7. The drawing itself is by software here (67 ms a frame), so it says nothing about his PC. *Computed:* the
 place between two samples is on a straight line, so 5 Hz GPS with 0.3 m of noise is drawn at 13 - 27 m/s for a true 20, and its direction jumps by up to 22 deg (95 %) at a sample; at 50 Hz with no noise 0.3. The camera
