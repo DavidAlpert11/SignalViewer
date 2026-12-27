@@ -2,6 +2,8 @@
 
 ## Next – unreleased
 
+- **Fixed - Sweeps' plot saved as a page:** the button that resets the zoom read *#resetZoom* when the page was made from the plot itself.
+
 ## 1.64.0 – 2026-12-27
 
 **Highlights:** two objects side by side on the map, with the difference between them; the map says what became of each waypoint and target, and how the recording ended; the flight's numbers - angle of attack, sideslip, Mach, load factor - at the cursor, each a press from its plot.

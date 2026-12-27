@@ -48,7 +48,8 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | D | ARCH-2: typed answers of objects and maps | not started |
 | E | MENU-1 and the small ones of OPEN-1 | not started |
 | I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; not started |
-| W | WCH-1 (What changed, Where they parted) | **waits for the owner's yes** |
+| W | WCH-1 (What changed, Where they parted) | approved 2026-12-27; not started |
+| P | HIP-1 (the parallel plot's page) | approved 2026-12-27; not started |
 | G1 | DRV-1 | not started |
 | F | IMP-1, IMP-2: the numbers | not started |
 | G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | not started |
@@ -166,7 +167,11 @@ long enough answer that, to be shown on the same cases; (f) two answers side by 
 `cli parted A.csv B.csv`, `A0` / `B0` with no noise). **What changed** looks at the level only: a slow regular swing (period 18 s, longer than the 3.5 s baseline) that never changed is ranked FIRST, 8 x noise; said "the same": a signal that froze at 30.3, a climb that got faster at 30.2, a small shake
 from 30.0; a 1 Hz signal judged on 4 samples: "30 s, down, 359 x" for a step up at 30.1. **Where they parted** finds them right, but one signal known only to 12 .. 28 s makes ALL a tie "their order cannot be told", though 19.99 .. 20.01 is before 20.05 .. 21.23; the same noise-free (20.00 and 20.41 exact, tied through one at 19.93 .. 20.47). Cause: `ties` measures from the
 group's first by the widest uncertainty. An all-zero reference gives "3e16 % of A's range", "1e15 times its noise". **Proposed:** (1) What changed compares behaviour: level, slope, scatter, frozen, and a regular motion that goes on is no change; too few samples: "cannot tell"; (2) the order pair by pair: B after A when their
-ranges do not overlap; drawn as a time axis with a bar of uncertainty for each signal; (3) no percent and no "times" against zero. The planted cases become its tests. Changes answers seen by people and by `cli changed` / `parted`: asked him; **not built before he says yes**.
+ranges do not overlap; drawn as a time axis with a bar of uncertainty for each signal; (3) no percent and no "times" against zero. The planted cases become its tests. Changes answers seen by people and by `cli changed` / `parted`: **he said yes, 2026-12-27**.
+
+**HIP-1 The parallel plot as a page, as HiPlot** (he asked, 2026-12-27: "can the parallel plot of Sweeps be exported as html in HiPlot's style? is there something worth taking from HiPlot?"). *It is there:* *Export the plot (HTML)* and *HTML with parallel plot*, one offline file. *Opened (drone_tuning.csv, 810 runs):*
+filters by a drag, Shift for another range, colour by a click on a name, zoom. *Missing in the page, there in the app or in HiPlot:* a table of the kept runs under it, the values of the line under the pointer, Keep / Exclude / Restore, moving and reversing an axis, log scale, a CSV of what was kept, a link that keeps the state. The zoom button is to be checked: it read
+"#resetZoom" when its word was not given. *Not to take from HiPlot:* its random subset of a big table (against *no point left out*). **The page gets these; he said yes, 2026-12-27.** The button's word was missing in `exportPlot.ts` (fixed at once).
 
 **TST-1 A version people can have the same day; a small change must not cost hours** (his words: "frustrating that every small change drags so many tests"; "many checks in one place"; "are some tests not needed any more"; "can the build be
 shorter too"). Measured on 1.64: 1,526 backend tests cover 95 % of the lines in 3.6 CPU-minutes, all 3,468 take 89; the slowest 100 are 62 %. e2e: 20 files of 219 are 46 % of 125 minutes; one start for 12 files saved only

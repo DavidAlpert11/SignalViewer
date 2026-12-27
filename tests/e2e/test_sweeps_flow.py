@@ -422,6 +422,7 @@ def test_results_filter_keep_exclude_export_and_why(pg):
     pg.locator(".menu.ctx button", has_text="Export the plot").click()
     save_as(pg, "sets_plot.html")
     pg.wait_for_selector(".toast:has-text('sets_plot.html')")
+    assert '"#resetZoom": "#' not in open(os.path.join(pg.env["out"], "sets_plot.html"), encoding="utf-8").read()   # its button had no word
 
 
 def test_new_column_in_the_cleaning_step(pg):
