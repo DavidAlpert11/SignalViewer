@@ -3,12 +3,13 @@
 import { describe, expect, it, vi } from "vitest";
 import DOC from "../../tests/data/shared_rule_cases.json";
 import { api } from "./api";
-import { stepWords, wholeTint } from "./components/globe3dParts";
+import { heightAt, stepWords, wholeTint, type Track3 } from "./components/globe3dParts";
 import { tileAt } from "./mapLayers";
-import { heldAims } from "./objectAdd";
+import { addable, heldAims } from "./objectAdd";
 import type { Candidate } from "./objectDetect";
 import { atMetres, metresFrom, modelFields } from "./placeModel";
-import { relation, type At } from "./relation";
+import { AXES, relation, type At, type CompareFrame } from "./relation";
+import type { MapObject } from "./store";
 import { angleWrap, findFamilies, referenceOf } from "./similar";
 import { sunElevation } from "./sun";
 import { columnOf, limitOf, readable, ref, renameNames } from "./sweeps/colRef";
@@ -37,6 +38,12 @@ describe("a rule written twice: one table of examples", () => {
       if (w === null) expect(got, k).toBeNull();
       else expect(Math.abs(got! - w), k).toBeLessThan(1e-5 + 1e-6 * Math.abs(w));
     }
+  });
+  it.each(DOC.axes)("the axes of a frame: $name", (c) => expect(AXES[c.name as CompareFrame]).toEqual(c.axes));
+  it.each(DOC.addable)("what *Add all* adds: $name", (c) => expect(addable(c.object as unknown as Candidate)).toBe(c.addable));
+  it.each(DOC.height)("a height: $name", (c) => {
+    const tr = { alt: Float32Array.from(nums(c.alt)), ground: Float32Array.from(c.ground) } as unknown as Track3;
+    expect(c.alt.map((_, i) => heightAt({ altRef: c.ref } as unknown as MapObject, tr, i)).map((v) => (Number.isNaN(v) ? null : v))).toEqual(c.height);
   });
   it.each(DOC.sun)("the sun's height: $name", (c) => expect(Math.abs(sunElevation(c.unix * 1000, c.lat, c.lon) - c.elevation)).toBeLessThan(0.5));
   it.each(DOC.spacing)("a spacing in words: $m", (c) => expect([stepWords(c.m), stepWords(c.m, "he")].map(String)).toEqual([c.en, c.he]));

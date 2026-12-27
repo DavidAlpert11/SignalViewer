@@ -9,14 +9,15 @@ import os
 import numpy as np
 import pytest
 
+from app import heightprofile
 from app.basemap import step_words
 from app.scene3d import sun_position
 from app.tilekeep import _xy
-from svcore import formula, similar
+from svcore import formula, objcompare, similar
 from svcore.decimate import path_thin
 from svcore.mesh import default_up
-from svcore.objects import held_point
-from svcore.relate import relate
+from svcore.objects import addable, held_point
+from svcore.relate import DIFF_FRAMES, relate
 from svcore.scenesize import whole_tint
 from svcore.site import _lla
 from svcore.sweep import groups
@@ -67,6 +68,24 @@ def test_the_relation_of_two_objects(c):
             continue                                     # (the page says "no slant distance", a signal is then the horizontal one)
         got = relate(sig, {"what": what, "p": lay, "s": lay})[1][0]
         assert (None if math.isnan(got) else got) == (w if w is None else pytest.approx(w, rel=1e-6, abs=1e-5)), what
+
+
+@cases("axes")
+def test_the_axes_of_a_frame(c):
+    assert list(DIFF_FRAMES[c["name"]]) == list(objcompare.AXES[c["name"]]) == c["axes"]
+
+
+@cases("addable")
+def test_what_add_all_adds(c):
+    assert addable(c["object"]) is c["addable"]
+
+
+@cases("height")
+def test_a_height_above_the_ground_or_the_start(c, monkeypatch):
+    n = len(c["alt"])
+    monkeypatch.setattr(heightprofile.basemap, "ground_and_step", lambda la, lo, **k: (nums(c["ground"]), np.full(n, 30.0)))
+    got = heightprofile.profile(np.arange(n), 32 + np.arange(n) * 1e-4, np.full(n, 35.0), nums(c["alt"]), alt_ref=c["ref"])
+    assert got["alt"] == c["height"]
 
 
 @cases("sun")
