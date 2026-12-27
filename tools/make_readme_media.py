@@ -2061,6 +2061,26 @@ def img_87_platforms(b, app):
     shot(pg, "87_platforms"); ctx.close()
 
 
+def img_90_flight_numbers(b, app):
+    """PT-1 / FD-1: what became of each waypoint and how the recording ended, and the flight's numbers at the cursor (the end-to-end example)."""
+    reset(app)
+    ctx = b.new_context(viewport={"width": W, "height": H}, device_scale_factor=2, color_scheme="dark")
+    pg = ctx.new_page()
+    pg.goto(app.url); pg.wait_for_selector(".app"); pg.wait_for_timeout(400)
+    pg.evaluate("window.__sv.setState({ theme: 'dark' })")
+    rid = open_api(pg, app, os.path.join(ROOT, "examples", "gnc_end_to_end", "mission_run.csv"))
+    pg.evaluate("""() => window.__sv.state().commit((ws) => { const r = window.__sv.state().runs.find((x) => x.name === 'mission_run.csv').id, s = (n) => `${r}/${n}`, tab = ws.tabs[0], p = tab.plots[0];
+      tab.plots = [p]; tab.rows = tab.cols = 1;
+      Object.assign(p, { mode: '3d', title: 'What became of each point', signals: [], flightData: true, relHidden: true, primaryObject: 'uav', objects: [
+        { id: 'uav', name: 'uav', kind: 'uav', color: '#4f9cff', lat: s('6dof.lat'), lon: s('6dof.lon'), alt: s('6dof.alt'), roll: s('6dof.att.roll'), pitch: s('6dof.att.pitch'), yaw: s('6dof.att.yaw'), altRef: 'home' },
+        { id: 'wp', name: 'waypoints', kind: 'target', color: '#8b6cff', lat: s('wp.lat'), lon: s('wp.lon'), aim: 'waypoint' }] });
+      return ws; })""")
+    pg.evaluate("window.__sv.setState({ panel: null, startCard: null, findingsOpen: false, geoBase: 'satellite' })")
+    pg.wait_for_function("((window.__svOutcomes || {}).tags || []).some((g) => g.label.text.includes('✓'))", timeout=120000)
+    pg.wait_for_selector(".fd-rows [data-fd=mach]", timeout=60000); pg.wait_for_timeout(3000)
+    shot(pg, "90_flight_numbers"); ctx.close()
+
+
 def _settings(b, app, section, name):
     ctx, pg = page(b, app)
     open_api(pg, app, "run_012.csv")

@@ -255,6 +255,8 @@ export const en = {
   wn_158_31: "Several state rows at once in the strips: tick several states, or drag a selection from the signal list.",
   wn_158_32: "Sweeps: every proposed point runs in every scenario (the default), one scenario per point (sampled) or the chosen ones - the cost said before running; a continuous scenario gets the same draws for every point; a point missing scenarios is flagged and Run the missing scenarios completes it.",
   wn_1581_1: "The examples of the welcome screen open again in an installed copy, and so does any recording (the Setup and the Linux and macOS packages had left out two of the app's tables).",
+  wn_164_1: "The map says what became of each point: a waypoint reached has a ✓, a missed one its distance, the last one a flag - and it marks where the recording hit the ground, or was cut in the air.",
+  wn_164_2: "Flight numbers, under the map's data box: angle of attack, sideslip, Mach, load factor and more at the cursor - the recorded ones, else worked out from the track and marked ≈. A press on a name plots it.",
   wn_163_1: "A recording opens drawn, with one line that says what stands out, when and by how much; Next walks through the stages it has, one by one, to the report.",
   wn_163_2: "Every map is 3D: From above, From the side, Clean picture, and a landscape drawn without internet. Vehicles have new models whose fins, rotors and wheels move by the recording's own signals.",
   wn_163_3: "Your own 3D file (OBJ, STL, glTF) can stand on the map as a building, or fly as the vehicle.",

@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+## 1.64.0 – 2026-12-27
+
+**Highlights:** the map says what became of each waypoint and target, and how the recording ended; the flight's numbers - angle of attack, sideslip, Mach, load factor - at the cursor, each a press from its plot.
+
 - **The map says what became of each point:** a waypoint reached has a ✓, one that was missed the distance it was passed at, the last one a
   flag, a target its miss - each from the moment it happened. How the recording ended is marked too: it hit the ground (only where the log says so, or it came
   down as no landing does), or it was cut in the air, and how high. The report's 3D page shows the same.

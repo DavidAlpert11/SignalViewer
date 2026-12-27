@@ -251,6 +251,8 @@ names (`showEvents`: false, `"dots"`, true; absent: a log's events, and dots for
 A track with no altitude lies on the ground, and seen from above nothing is behind the terrain: in both cases the ground does not
 hide the tracks.
 
+![A mission on the map: waypoints reached with a ✓, one missed with its distance, where the recording ends, and the flight's numbers under the data box](images/90_flight_numbers.png){ .sv-shot loading=lazy }
+
 **What became of each point** (`components/globe/outcomes.ts`, `svcore/outcomes.py`). The rule and the radius are the Checks' own (*Settings ▸ Events found by themselves ▸
 The path*). Before the vehicle comes to a point it is only its number; then ✓, or the distance it was missed by; a point still ahead when the recording
 ended has no verdict. **How it ended** is marked where the *Events* are on: *Hit the ground* needs evidence - a crash message of the log, or a sink rate of 6 m/s

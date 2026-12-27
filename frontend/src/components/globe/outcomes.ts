@@ -28,6 +28,20 @@ export function tagText(k: number, many: boolean, p: Outcomes["points"][number] 
   return { text: p.state === "reached" ? `${p.last ? "⚑ " : ""}${n} ✓` : [n, far || "✕"].join(" · "), missed: p.state === "missed" };
 }
 
+/** Where each tag stands: the first of its places (below its point, above, lower, higher, to the sides) that no earlier tag has. `at`: the
+ *  points on the screen (null: behind the camera); -1: none is free, it keeps the first. */
+export function spread(at: ({ x: number; y: number; w: number } | null)[]): { dx: number; dy: number }[] {
+  const taken: { x: number; y: number; w: number }[] = [], H = 17;
+  return at.map((p) => {
+    const first = { dx: 0, dy: 14 };
+    if (!p) return first;
+    const side = p.w / 2 + 12, places = [first, { dx: 0, dy: -16 }, { dx: side, dy: 0 }, { dx: -side, dy: 0 }, { dx: 0, dy: 32 }, { dx: 0, dy: -34 }, { dx: side, dy: 18 }, { dx: -side, dy: 18 }];
+    const free = places.find(({ dx, dy }) => taken.every((b) => Math.abs(b.x - p.x - dx) > (b.w + p.w) / 2 || Math.abs(b.y - p.y - dy) > H)) ?? first;
+    taken.push({ x: p.x + free.dx, y: p.y + free.dy, w: p.w });
+    return free;
+  });
+}
+
 /** Draws them; the returned function sets them to a moment (called with every move of the time). */
 export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, objKey, objLook, tracks, clean }: GlobeView, { refId }: { refId: string | null | undefined }) {
   const lang = useApp((s) => s.lang), dataVersion = useApp((s) => s.dataVersion), units = useApp((s) => s.mapPrefs.units);
@@ -100,14 +114,29 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
       const text = e.kind === "air" ? translate(L, "endAir", { h: fmtDistance(e.up ?? 0, L) })
         : e.by === "message" ? translate(L, "endCrash", { x: (e.text ?? "").slice(0, 60) })
         : translate(L, "endImpact", { v: fmtNum(Math.round(Math.hypot(e.speed ?? 0, e.sink ?? 0)), L) });
-      ends.current.push({ t: e.t, label: tag(at, visualOrder(text), -30), mark: marks.add({ id: `end-${id}`, position: at, image: `data:image/svg+xml;utf8,${encodeURIComponent(endSvg(e.kind))}`, width: e.kind === "impact" ? 34 : 24, height: e.kind === "impact" ? 34 : 24, eyeOffset: new cz.Cartesian3(0, 0, -5),
+      const said = tag(at, visualOrder(text), -30);
+      said.horizontalOrigin = cz.HorizontalOrigin.RIGHT;                 // (the vehicle's own name is on the other side)
+      said.pixelOffset = new cz.Cartesian2(14, -30);
+      ends.current.push({ t: e.t, label: said, mark: marks.add({ id: `end-${id}`, position: at, image: `data:image/svg+xml;utf8,${encodeURIComponent(endSvg(e.kind))}`, width: e.kind === "impact" ? 34 : 24, height: e.kind === "impact" ? 34 : 24, eyeOffset: new cz.Cartesian3(0, 0, -5),
         disableDepthTestDistance: Number.POSITIVE_INFINITY }) });
     }
     (window as unknown as { __svOutcomes?: unknown }).__svOutcomes = { tags: tags.current, ends: ends.current };   // for tests
     place(last.current);
+    // the tags keep off each other as the camera and the time move; a missed one takes its place first
+    let seen = "";
+    const offSpread = w.scene.postRender.addEventListener(() => {
+      const shown = tags.current.filter((g) => g.label.show).sort((a, b) => Number(b.p?.state === "missed") - Number(a.p?.state === "missed"));
+      const at = shown.map((g) => { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, g.label.position); return s ? { x: Math.round(s.x), y: Math.round(s.y), w: g.label.text.length * 7 + 8 } : null; });
+      const key = at.map((p) => (p ? `${p.x},${p.y},${p.w}` : "")).join("|");
+      if (key === seen) return;
+      seen = key;
+      let moved = false;
+      spread(at).forEach(({ dx, dy }, i) => { const l = shown[i].label; if (l.pixelOffset.x !== dx || l.pixelOffset.y !== dy) { l.pixelOffset = new cz.Cartesian2(dx, dy); moved = true; } });
+      if (moved) w.scene.requestRender();
+    });
     updateRef.current();
     w.scene.requestRender();
-    return () => { if (!w.isDestroyed()) { w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
+    return () => { if (!w.isDestroyed()) { offSpread(); w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, got, tracks, objKey, objLook, plot.showEvents, lang, units, place]);
   return place;
