@@ -16,6 +16,8 @@
   pressure and energy height at the cursor. What was recorded is shown as it is; what is worked out from the position and the angles has a ≈, and says from what.
   A press on a name plots it, as a signal like any other. A track too noisy for one has no number. A recorded one is known by its usual names
   (alpha, AoA, alfa, Angle of Attack…) in any case; where its unit is not written it is found by what fits the track, and a unit that is only a guess has a "?". Where the track itself says something else than the recorded one, it has a ≠.
+- **The attitude view shows the map's own vehicles:** the same 3D models, of the same kind and in the same colours (a drone the map knew by itself was an aircraft there), the reference solid and
+  the others see-through over it. A colour, a kind or a name changed in one changes in the other. A fall that was worked out is not there: it has no angles.
 - **Where each would land belongs to its own object:** with several objects on a map, *Continue to the ground* and *Where it would land if it fell now* are drawn in the
   object's own colour, dashed, with the line from it; they were all red, their lines from the reference.
 

@@ -275,10 +275,11 @@ export function isMapPlot(p: { mode?: string }): boolean {
  *  them, instead of setting each one up again): those of its own tab's maps, else of every tab's; one per id. */
 export function mapObjectsFor(ws: { tabs: { plots: { id: string; mode?: string; objects?: MapObject[] }[] }[] }, plotId: string): MapObject[] {
   const own = ws.tabs.find((tb) => tb.plots.some((p) => p.id === plotId));
-  const have = new Set((own?.plots.find((p) => p.id === plotId)?.objects ?? []).map((o) => o.id));
+  const mine = own?.plots.find((p) => p.id === plotId), have = new Set((mine?.objects ?? []).map((o) => o.id));
+  const fits = (o: MapObject) => mine?.mode !== "att" || (!o.aim && !isPredicted(o));       // what has no angles is not offered to the attitude view
   const from = (tabs: typeof ws.tabs) => {
     const out: MapObject[] = [];
-    for (const tb of tabs) for (const p of tb.plots) if (p.id !== plotId && isMapPlot(p)) for (const o of p.objects ?? []) if (!have.has(o.id) && !out.some((x) => x.id === o.id)) out.push(o);
+    for (const tb of tabs) for (const p of tb.plots) if (p.id !== plotId && isMapPlot(p)) for (const o of p.objects ?? []) if (!have.has(o.id) && fits(o) && !out.some((x) => x.id === o.id)) out.push(o);
     return out;
   };
   const near = own ? from([own]) : [];
@@ -328,8 +329,10 @@ export function recordingOf(sig: string | null | undefined, runs: { id: string; 
 /** The shape of a point aimed at - on the map, on its chip, and in the report (mapimage.AIM_MARK). */
 export const AIM_MARK: Record<NonNullable<MapObject["aim"]>, string> = { target: "✚", impact: "✕", waypoint: "◆", command: "■" };
 
+/** A track that was worked out, not flown (*Continue to the ground*). */
+export const isPredicted = (o: Pick<MapObject, "id">) => o.id.includes("-fall-");
 /** The predicted fall of a run that ended at its target: kept hidden, and off the row of objects until it is asked for (Tools). */
-export const isFoldedFall = (o: MapObject) => !!o.hidden && o.id.includes("-fall-");
+export const isFoldedFall = (o: MapObject) => !!o.hidden && isPredicted(o);
 /** The falls that can be asked for: of each object whose recording ends in the air (the check's `end`), unless it is on the map already. */
 export function fallOffers(objects: MapObject[], chainOf: Record<string, { res: ChainResult }>): { o: MapObject; from: number | null; bc: number }[] {
   return Object.values(chainOf).flatMap(({ res }) => Object.values(res.stages).flatMap((s) => s?.elements ?? []).filter((e) => e.kind === "end")).flatMap((e) => {

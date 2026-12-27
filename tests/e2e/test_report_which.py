@@ -59,7 +59,7 @@ def test_one_of_the_open_files_replaced_covered_and_undone(pg):
     assert "written by hand" not in S(pg, "s.ws.report.doc.text")
     pg.locator(".toast", has_text="took the place").get_by_role("button", name="Undo").click()
     pg.wait_for_function("(t) => window.__sv.state().ws.report.doc.text === t", arg=mine)
-    assert pg.locator(".rd-text").input_value() == mine
+    pg.wait_for_function("(t) => document.querySelector('.rd-text').value === t", arg=mine)          # (the box is drawn a moment after the state)
 
 
 def test_a_closed_file_leaves_a_report_nobody_wrote_in(pg):

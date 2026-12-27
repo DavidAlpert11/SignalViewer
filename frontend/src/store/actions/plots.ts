@@ -168,7 +168,7 @@ export const plotActions = {
       if (!tab || i < 0) return ws;
       if (tab.plots.length >= MAX_PLOTS) { full = true; return ws; }
       const src = tab.plots[i];
-      const np: Plot = { id: uid("p"), title: "", signals: [], mode: "att", objects: (src.objects ?? []).map((o) => ({ ...o })),
+      const np: Plot = { id: uid("p"), title: "", signals: [], mode: "att", objects: (src.objects ?? []).filter((o) => !o.aim && !o.id.includes("-fall-")).map((o) => ({ ...o })),
         ...(src.primaryObject ? { primaryObject: src.primaryObject } : {}) };
       tab.plots.splice(i + 1, 0, np);
       const n = tab.plots.length;
@@ -432,6 +432,10 @@ export const plotActions = {
     useApp.getState().commit((ws) => {
       const p = findPlot(ws, plotId);
       if (p?.objects) p.objects = p.objects.map((o) => (o.id === id ? { ...o, ...patch } : o));
+      // the attitude view beside it holds the same objects: one look (its colour, kind, name) in both
+      const same = ws.tabs.find((tb) => tb.plots.some((x) => x.id === plotId))?.plots.filter((x) => x.id !== plotId && (x.mode === "att" || p?.mode === "att")) ?? [];
+      const look = Object.fromEntries((["name", "color", "kind", "kindSet", "model"] as const).filter((k) => k in patch).map((k) => [k, patch[k]]));
+      if (Object.keys(look).length) for (const q of same) if (q.objects) q.objects = q.objects.map((o) => (o.id === id ? { ...o, ...look } : o));
       return ws;
     });
   },

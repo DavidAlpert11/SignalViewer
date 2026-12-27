@@ -1495,6 +1495,8 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-27 (morning), the last of 1.64.0: the attitude view with the map's models (`attitudeGl.ts`), predictions in their object's colour with their line from it, outcomes and flight numbers for positions made in the app. Whole e2e
+  before the attitude view: 219 files, all green (four alone); `test_report_which` read the box a moment before it was drawn. After it: the files of attitude, frames, maps and reports.
 - 2026-12-27 (morning), still 1.64.0 at the owner's word: PAIR-1 and FD-2. Found by his question about units: "rad" was looked for anywhere in the name, so `radar.alpha [deg]` was read as radians. 83 e2e files of the
   map, the pair and the menus: 78 green, five that looked for the old boxes changed; a third object's line had gone with the hidden data box (fixed).
 - 2026-12-27 (night), 1.64.0: ARCH-1 first round, PT-1, FD-1 (specs above). GitHub's run found what this machine could not: 1.63.0 did not start on Python 3.9 (three f-strings / an unpacking), two faults

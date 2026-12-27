@@ -258,6 +258,10 @@ The path*). Before the vehicle comes to a point it is only its number; then ✓,
 ended has no verdict. **How it ended** is marked where the *Events* are on: *Hit the ground* needs evidence - a crash message of the log, or a sink rate of 6 m/s
 and more at the ground - and a recording cut in the air only says how high it stopped. A landing has no mark.
 
+**The attitude view** (a map's ⋯ ▸ *Attitudes in one place*; `components/AttitudeChart.tsx`, `attitudeGl.ts`): the map's vehicles about one centre, only turning - the same models, kinds and colours. The
+reference is solid, the others see-through over it, so a difference of a degree is seen and none hides another. With no WebGL 2: outlines. What has no angles of its own (points aimed at, a
+fall that was worked out) is not there.
+
 **Two objects side by side** (`components/PairTable.tsx`). A map shows one object; *Compared with* (or Shift+click on it) chooses a second, and the relation box is then a table: the
 reference, the difference, the compared one; over it range, closure and the time to the closest moment (a press goes there). The reference's own box gives way to it, unless a third object has its line
 there. An underlined name plots the row for both. *As a list*: bearing, relative bearing, heading difference, aspect. *None* takes the second off. A truth and a navigation solution of the same
