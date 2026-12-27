@@ -31,7 +31,7 @@ task ticked in `ROADMAP.md`, the user-facing line in `CHANGELOG.md`, and a line 
 | Task | Status | What is left |
 |---|---|---|
 | **REL 1.64.0** | RELEASED 2026-12-27: `v1.64.0` on 325599d9, the build green on the three systems, all files on the Release page; it holds all of 1.63.0, which was never tagged | the owner: approve `pypi` in the build run; copy the packages and `latest.json` into the updates folder |
-| **1.65** | **PLANNING - nothing is built before the owner agrees** (spec 1.65 below); he is still sending impressions | plan with him, one topic at a time |
+| **1.65** | **PLANNED with the owner (2026-12-27); to be built by a managing session with agents: `RUN_1_65.md`** (order, owners of files, *Done when*). The specs: *1.65* below. Building starts when his prompt says "תתחיל לבנות" | A - I: not started. His to say: CMP-1 yes / no; when the map is not smooth (MAP-1) |
 | **To the session that worked on `claude/wow-recordings` and Sweeps** | **Do not push to `claude/wow-recordings` or merge it: it is in 1.63.0.** `git fetch`, start from the newest `origin/main`; what you have that was never pushed (a Sweeps bug the owner says you were on) goes over it as small commits, for 1.63.1 | - |
 | **MGR - one managing session from 2026-12-24 evening (owner)** | the one ordered list of everything open is right under this table: *The managing session's list* | - |
 | **SF - Sweeps made anew around how the owner concludes (owner, 2026-12-23 / 24)** | BUILT, on main: SF-1 - SF-8 (rules A - W in `RUN_SWEEPS_FLOW.md`; found and signed in `reviews/sf/`). Seven of eight signers signed; new people's trust went 2-3 -> 4 of 5 | the five items of `HANDOFF_SWEEPS.md`, *What is left*; then "Sweeps is done" |
@@ -227,7 +227,7 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
-### 1.65 The next version (owner, 2026-12-27) - PLANNING, not approved; he will send more impressions
+### 1.65 The next version (owner, 2026-12-27) - PLANNED; the order and who builds what: `RUN_1_65.md`
 Add each impression here in his words, with what the code says about it. Causes marked *read* were read in the code, not yet reproduced.
 
 **IMP-1 "What happens if it crashed now" stands in the air; it must be on the ground** (his words: "the object of 'what happens if it crashed now' is shown in the air, and must be on the ground"). *Reproduced
