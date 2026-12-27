@@ -15,7 +15,7 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BACK = os.path.join(ROOT, "backend")
-MOST = 25                                                                # more test files than this: the ones that run fewest other functions
+MOST = 12                                                                # more test files than this: the ones that run fewest other functions
 
 
 def main():
@@ -49,9 +49,12 @@ def main():
     done = {}
     for f, fns in sorted(out.items()):
         every = set().union(*fns.values()) if fns else set()
-        done[f] = {k: sorted(sorted(v, key=lambda t: wide[t])[:MOST]) for k, v in sorted({**fns, "*": every}.items())}
+        done[f] = {k: sorted(v, key=lambda t: (wide[t], t))[:MOST] for k, v in sorted({**fns, "*": every}.items())}      # (the closest first)
     with open(os.path.join(ROOT, "tools", "test_map.json"), "w", encoding="utf-8", newline="\n") as h:
-        h.write("{\n" + ",\n".join(f"{json.dumps(f)}: {json.dumps(v, separators=(',', ':'))}" for f, v in done.items()) + "\n}\n")
+        names = sorted({t for v in done.values() for ts in v.values() for t in ts})
+        no = {t: i for i, t in enumerate(names)}
+        rows = [f"{json.dumps(f)}: {json.dumps({k: [no[t] for t in ts] for k, ts in v.items()}, separators=(',', ':'))}" for f, v in done.items()]
+        h.write('{"tests": ' + json.dumps(names, separators=(",", ":")) + ',\n"files": {\n' + ",\n".join(rows) + "\n}}\n")
     print(f"{len(done)} files, {sum(len(v) for v in done.values())} functions known")
 
 

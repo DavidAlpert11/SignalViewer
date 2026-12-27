@@ -216,7 +216,7 @@ def changed(ref):
 
 def tests(ref):
     ch = changed(ref)
-    tm = json.load(open(TESTMAP, encoding="utf-8")) if os.path.exists(TESTMAP) else {}
+    tm = json.load(open(TESTMAP, encoding="utf-8")) if os.path.exists(TESTMAP) else {"tests": [], "files": {}}
     back, e2e = set(), collections.Counter()
     for f, lines in ch.items():
         if re.match(r"backend/tests/test_\w+\.py$", f):
@@ -224,12 +224,12 @@ def tests(ref):
         if re.match(r"tests/e2e/test_\w+\.py$", f):
             e2e[f] += 100
         if f.endswith(".py") and f.startswith("backend/") and "/tests/" not in f and os.path.exists(os.path.join(ROOT, f)):
-            known = tm.get(f[8:], {})
+            known = tm["files"].get(f[8:], {})
             hit = set()
             for n in ast.walk(ast.parse(read(f))):
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and lines & set(range(n.lineno, (n.end_lineno or n.lineno) + 1)):
                     hit |= set(known.get(n.name, ()))
-            back |= {f"tests/{t}" for t in (hit or known.get("*", ()))}
+            back |= {f"tests/{tm['tests'][t]}" for t in (hit or known.get("*", ()))}
     # the screen: an e2e file knows a changed part by its classes, its labels' keys or its test ids
     words = collections.Counter()
     for f, lines in ch.items():
