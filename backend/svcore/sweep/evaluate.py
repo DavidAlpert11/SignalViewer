@@ -386,7 +386,8 @@ def weighed(p: Prepared) -> np.ndarray:
     first = p.df[p.holds].iloc[np.unique(p.combo_id, return_index=True)[1]]
     order = {c: k for k, c in enumerate(sorted(range(len(first)), key=lambda k: tuple(in_order(v) for v in map(_py, first.iloc[k]))))}
     names = sorted(set(at), key=lambda x: (len(x), [order.get(c, c) for c in x]))
-    return at.map({x: k for k, x in enumerate(names)}).to_numpy(np.int64)
+    number = {x: k for k, x in enumerate(names)}
+    return np.array([number[x] for x in at], dtype=np.int64)       # (Series.map by tuples fails in pandas 2: its keys become a MultiIndex)
 
 
 def weighed_at(p: Prepared, group: np.ndarray) -> List[Dict[str, List[Any]]]:
