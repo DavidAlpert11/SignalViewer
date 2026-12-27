@@ -15,6 +15,9 @@ task; `docs/dev/study.schema.json` is the study file's contract (code and tests 
 ROADMAP.md and update TASKS.md (current state, the task's status, the log). Update TASKS.md also
 when you stop in the middle of a task.
 
+New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way to add a thing, and three commands instead of many greps
+(`tools/arch.py where NAME`, `tests`, `check`).
+
 ## Before changing anything
 1. Read the code you are about to change **and every caller of it** (`grep` the symbol across
    `backend/` and `frontend/src/`). Write down, in the task's notes, what else it touches.

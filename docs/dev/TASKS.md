@@ -226,7 +226,12 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
-### PT-1 What happened at each point, on the map (owner, 2026-12-26) - OPEN, for 1.63.1
+### ARCH-1 An app this large that stays easy to change (owner, 2026-12-26) - FIRST ROUND DONE for 1.64
+Measured, not felt: the backend has no circle of imports at load and `svcore` never needs `app`; what weighs is a few very large functions and files, imports hidden in functions
+(1,668), and not knowing which of 6,900 tests a change touches. Done: `tools/arch.py` (check in quick_check, `where`, `tests`, `cuts`), 54 -> 21 files of the UI in circles, `Globe3D.tsx` in parts
+(`components/globe/`), `docs/dev/ARCHITECTURE.md`, the Python 3.9 check. Next, each when a task passes there: `launcher.py`, `chain.py`, `loop.py` by their parts; the hidden imports that are habit.
+
+### PT-1 What happened at each point, on the map (owner, 2026-12-26) - DONE for 1.64 (app and report)
 The owner asked: mark a waypoint the track passed through? the last target specially? an explosion where it crashed?
 - **Waypoints:** today a numbered ◆ each. Add its result, by shape and not by colour alone: reached = ◆ filled with ✓, skipped or passed too far = hollow, with the
   distance; the one flown to now stands out. While playing it changes at the moment it is passed. The numbers are there: `svcore/chain_path.py` (`path_check`) - the same
@@ -237,7 +242,7 @@ The owner asked: mark a waypoint the track passed through? the last target speci
   here, 41 m up". A press on it: the moment, the speed, what says so, *Go there*.
 - Done when: on gnc_end_to_end, copter_flight and a log with a crash message, in the app and the report's map, light / dark / he; a normal landing and a cut log never get a burst (tests).
 
-### FD-1 The flight's numbers on the map, worked out where not recorded (owner, 2026-12-26, "as Tacview shows them") - OPEN, for 1.63.1; the design waits for the owner
+### FD-1 The flight's numbers on the map, worked out where not recorded (owner, 2026-12-26, "as Tacview shows them") - DONE for 1.64, closed until pressed; open: rows a person chooses, each as a signal (*Create*), a typed wind, the label by the vehicle
 Tacview shows Mach, angle of attack, sideslip, load factor from the position and attitude alone. Here the data box has lat / lon, alt, AGL, heading, pitch, roll, speed, climb.
 - **Rule: a recorded signal wins.** Only without one is the value worked out, and it is written as such ("≈", its tooltip says from what): never read as a measurement.
 - **From position alone:** flight-path angle, course, turn rate and radius, load factor (the path's curvature + gravity), specific energy and its rate.

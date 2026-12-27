@@ -2,6 +2,13 @@
 
 ## Next – unreleased
 
+- **The map says what became of each point:** a waypoint reached has a ✓, one that was missed the distance it was passed at, the last one a
+  flag, a target its miss - each from the moment it happened. How the recording ended is marked too: it hit the ground (only where the log says so, or it came
+  down as no landing does), or it was cut in the air, and how high. The report's 3D page shows the same.
+- **The flight's numbers on the map:** *Flight numbers*, under the data box: angle of attack, sideslip, Mach, load factor, turn rate and radius, path angle, dynamic
+  pressure and energy height at the cursor. What was recorded is shown as it is; what is worked out from the position and the angles has a ≈, and says from what.
+  A track too noisy for one has no number.
+
 ## 1.63.0 – 2026-12-26
 
 **Highlights:** **A recording opens on its answer.** A file opens drawn, on the map or on a tab for each stage it has, with one line that says what stands out, when, and by how much - for a bench or a vehicle, also when parts are missing. **Every map is 3D**, with *From above*, *From the side* and a landscape drawn without internet, new vehicle models whose parts move by the recording's own signals, and your own 3D file. **Sweeps is made anew** around what you do: paste the command that works, run it, read one answer, decide, and hand over a page for the boss. **The automatic report is short:** the first page, the scene and the findings' plots; the rest is under *Details*. **Nothing is drawn or read where nothing was measured.** Fewer controls on the first screens; nothing was removed. **The keyboard shortcuts can be changed.**

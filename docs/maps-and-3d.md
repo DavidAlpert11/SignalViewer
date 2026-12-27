@@ -251,6 +251,16 @@ names (`showEvents`: false, `"dots"`, true; absent: a log's events, and dots for
 A track with no altitude lies on the ground, and seen from above nothing is behind the terrain: in both cases the ground does not
 hide the tracks.
 
+**What became of each point** (`components/globe/outcomes.ts`, `svcore/outcomes.py`). The rule and the radius are the Checks' own (*Settings ▸ Events found by themselves ▸
+The path*). Before the vehicle comes to a point it is only its number; then ✓, or the distance it was missed by; a point still ahead when the recording
+ended has no verdict. **How it ended** is marked where the *Events* are on: *Hit the ground* needs evidence - a crash message of the log, or a sink rate of 6 m/s
+and more at the ground - and a recording cut in the air only says how high it stopped. A landing has no mark.
+
+**Flight numbers** (under the data box; `svcore/flightdata.py`). A quantity the recording has beside the object's position (`alpha`, `beta`, `nz`, `mach`…) is read from it.
+Without one it is worked out: the velocity from the track, turned by the attitude to the body's axes; the standard atmosphere by the altitude. No wind is known,
+so those of the air are as in still air: in a wind of 10 m/s at 60 m/s the sideslip can be 9° off. The noise of the track is measured, and the window grows (1, 2, 4 s) until
+the answer stands over it; past that there is no number. Checked against a flight whose values are known: angles within 0.1°, load within 2 %.
+
 **When 3D cannot draw** (`hasWebGL()` false - `webgl.ts`, no CesiumJS loaded for the check - or the context lost in the light
 mode too) the plot shows the same scene as a **still picture** (`MapStill.tsx`), made by the server with the code that draws it
 for PDF and Word (`scene3d.render`): at an angle or from above, on the background chosen, at the cursor's time (drawn again when
