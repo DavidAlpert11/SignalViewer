@@ -179,6 +179,10 @@ def test_a_release_is_refused_when_its_files_are_not_the_tested_ones(page):
 
 def test_what_is_released_is_never_touched_and_a_moved_tag_publishes_nothing(page):
     page.run("preview")
+    page.run("preview")                                                       # the same commit's run, started again whole: its files
+    page.at["body"] = page.at["body"].replace("c" * 40, "e" * 40)
+    with pytest.raises(SystemExit, match="a preview of another commit"):
+        page.run("preview")
     page.at["isPrerelease"] = False
     with pytest.raises(SystemExit, match="already a release"):
         page.run("preview")

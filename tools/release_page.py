@@ -19,6 +19,7 @@ import tempfile
 OURS = ("latest.json", "latest.json.sig")                                # what turns packages into a release: never on a preview
 START, END = "<!-- preview -->", "<!-- /preview -->"
 PREVIEW = f"""{START}
+<!-- commit {{commit}} -->
 > **This is a preview.** These packages open and pass the core tests; the rest of the tests are still running. When all of them pass, these
 > same files become the release - nothing is built again. If this line is still here a few hours later, a test failed: it stays a preview,
 > and the fix gets a new number. Installed copies are not offered a preview.
@@ -86,7 +87,10 @@ def preview(a):
     files = [os.path.join(a.folder, n) for n in names]
     if old and not old["isPrerelease"] and not old["isDraft"]:
         sys.exit(f"{a.tag} is already a release: its files stay as they are. A change gets a new number.")
-    notes = notes_file(PREVIEW + WHICH.format(v=a.version, repo=a.repo, tag=a.tag))
+    if old and START in old["body"] and f"commit {a.commit}" not in old["body"]:
+        sys.exit(f"{a.tag} already shows a preview of another commit, and somebody may have it: give the change a new number "
+                 "(or delete that page on GitHub first, and start this run again).")
+    notes = notes_file(PREVIEW.format(commit=a.commit) + WHICH.format(v=a.version, repo=a.repo, tag=a.tag))
     title = f"Signal Viewer {a.version} (preview)"
     if old:                                                              # the whole run was started again: the page shows the files of this one
         gh("release", "upload", a.tag, *files, "--clobber", "-R", a.repo)
