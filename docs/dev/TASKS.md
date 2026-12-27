@@ -282,6 +282,10 @@ does it work? Should the created signal belong to and stand in the file's tree?"
 tells the files apart. **Proposed:** (1) after an operation, when other files have the signal, the message offers *For the other N files too*; (2) *Make also for* for a change in place; (3) a made signal is listed in the file its sources are of
 (`homeRecording`, already used for colours and tags), marked ƒ, without the file's name; one made from several files stays under *Derived*. Display only: ids stay `derived/...`, sessions and formulas do not change. To decide when building: what closing
 the file does to them, a joined recording, *select all* of a file.
+*He adds (2026-12-27): "we said it will be in the tree of that file. It should also be clear in the picture or in the name which file it came from".* (He wrote "a new file made from signals"; taken as a new signal.) *Seen with four files:* the line's colour is its file's and the
+label ends with "· B", but its name still says the first file: the chips of B, C and D all read "derivative(Speed (like_a.c… · B", the stored name "derivative(Speed (like_a.csv)) (like_b.csv)"; a file's own signal has a coloured badge [A], a made one has only the letter.
+**Proposed:** (4) one look everywhere: the file's badge in its colour, ƒ, the short name - [B] ƒ derivative(Speed); no file name inside it; the tooltip says the file, the source signals and the operation; made from several files: "Speed A − Speed B", a badge for each. One file open: no badge, as
+today. Label only: stored names and ids stay. The same in the messages, a saved picture and the report (how these show it today: not checked).
 
 **CMP-1 Comparing two recordings: tolerance, zeros, missing data, a shift in time.** Explained to him, with the proposal, in https://claude.ai/artifact/Y9kvHG5ZrQAuhttXBxnBtB (Hebrew); he has
 not said yes. Keep the automatic answer (`against_noise`: 4 x the noise of A - B, 3 samples in a row, never below 1.5 x the written digits); movstd + 3 sigma of the signal was tried and is worse (it reads motion
