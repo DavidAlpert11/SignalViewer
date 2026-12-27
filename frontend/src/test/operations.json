@@ -1,0 +1,37 @@
+[
+ {
+  "id": "derivative",
+  "label": {
+   "en": "Derivative (d/dt)",
+   "he": "נגזרת (d/dt)"
+  },
+  "hint": null,
+  "takes": "one",
+  "order": 10,
+  "offered": [
+   "quick"
+  ],
+  "rules": [
+   "angle",
+   "timed"
+  ],
+  "editable": true,
+  "in_place": true,
+  "options": [
+   {
+    "key": "update",
+    "label": {
+     "en": "Updates of the signal",
+     "he": "עדכוני הסיגנל"
+    },
+    "kind": "update",
+    "default": null,
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [],
+    "hint": null
+   }
+  ]
+ }
+]

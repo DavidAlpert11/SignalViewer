@@ -601,6 +601,13 @@ export function meshQuery(m: import("./store").PlaceModel, lat: number, lon: num
 /** RB-1: a file made by a newer Signal Viewer than this one knows (its version, the newest this app reads) */
 export interface NewerFile { version: number; reads: number }
 
+/** The card of an operation on signals (backend svcore/operations/card.py; GET /api/operations). */
+export type Words = { en: string; he: string };
+export interface OperationCard {
+  id: string; label: Words; hint: Words | null; takes: "one" | "two" | "many"; order: number; offered: string[]; rules: string[]; editable: boolean; in_place: boolean;
+  options: { key: string; label: Words; kind: string; default: unknown; auto: string | null; unit: string; min: number | null; choices: { value: string; label: Words }[]; hint: Words | null }[];
+}
+
 export async function call<T>(url: string, body?: unknown, method = body === undefined ? "GET" : "POST", signal?: AbortSignal): Promise<T> {
   return (await send(url, body, method, signal)).json() as Promise<T>;
 }
@@ -789,6 +796,8 @@ export const api = {
     dataTogether(signals, x0, x1, points, signal),
   /** unit (M3): written after the name; "auto" follows it from the sources; "" none; left out: followed only for a
    *  name made by the server */
+  operations: () => call<OperationCard[]>("/api/operations"),
+  operationStep: (op: string, params: Record<string, unknown>) => call<{ step: { expr?: string; scale?: number; offset?: number; dt?: number; unit?: string } | null }>("/api/operations/step", { op, params }),
   createDerived: (op: string, sources: string[], params: Record<string, unknown>, name?: string, unit?: string) =>
     call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived", { op, sources, params, name: name || null, ...(unit !== undefined ? { unit } : {}) }),
   restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[], order?: string[]) =>

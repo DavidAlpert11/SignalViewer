@@ -1,5 +1,6 @@
 import { api, type RunInfo, type SignalTransform } from "./api";
 import { useApp } from "./store";
+import { card } from "./operations";
 import { translate } from "./i18n";
 import { withEditPeers } from "./peers";
 import { signalUnit } from "./units";
@@ -44,13 +45,17 @@ export async function applyTransform(ids: string[], tf: SignalTransform | null) 
 ------------------------------------------------------------------------- */
 interface Step { expr?: string; scale?: number; offset?: number; dt?: number; unit?: string }
 
-/** Analysis operation -> an in-place step (every one-signal operation has one). */
+/** The operation as a change on the signal itself: from its card, or (not described by one yet) from opToStep. */
+export async function stepOf(op: string, p: Parameters<typeof opToStep>[1]): Promise<Step | null> {
+  return card(op) ? (await api.operationStep(op, p)).step : opToStep(op, p);
+}
+
+/** Analysis operation -> an in-place step (those with no card yet: operations.ts). */
 export function opToStep(op: string, p: { seconds?: number; cutoff?: number; gain?: number; bias?: number; expr?: string; hz?: number;
   shift?: number; f1?: number; f2?: number; rad?: boolean; unit?: string | null }): Step | null {
   const sec = p.seconds && p.seconds > 0 ? p.seconds : 0.1, fc = p.cutoff ?? 10;     // 26.A3: windows in seconds
   switch (op) {
     // hz: of the updates at that rate (a slower signal logged fast)
-    case "derivative": return { expr: p.hz ? `deriv(x, ${p.hz})` : "deriv(x)" };
     case "integral": return { expr: p.hz ? `integ(x, ${p.hz})` : "integ(x)" };
     case "abs": return { expr: "abs(x)" };
     case "negate": return { expr: "-x" };

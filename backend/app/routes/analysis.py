@@ -2,7 +2,7 @@
 
 import asyncio
 import os
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from fastapi import APIRouter, Query
@@ -14,6 +14,7 @@ from app.objecttrack import ObjectTrackRequest, no_position_as_gap, track_of
 from app.outcomes import of_track
 from app.store import LoadError
 from app.store import WIDE as WIDE_PARAMS, store
+from svcore import operations
 from svcore.analysis import OPS, OpError, fft_display, fft_for, transitions, xy_pair
 from svcore.decimate import decimate_for_view, path_thin
 from svcore.holes import holes, inside, rows_marked
@@ -31,6 +32,64 @@ class DerivedRequest(BaseModel):
     params: Optional[dict] = None
     name: Optional[str] = None
     unit: Optional[str] = None      # M3: the result's unit; "auto": followed from the sources; "": none
+
+
+class WordsOut(BaseModel):
+    en: str
+    he: str
+
+
+class ChoiceOut(BaseModel):
+    value: str
+    label: WordsOut
+
+
+class OptionOut(BaseModel):
+    key: str
+    label: WordsOut
+    kind: str
+    default: Any = None
+    auto: Optional[str] = None
+    unit: str = ""
+    min: Optional[float] = None
+    choices: List[ChoiceOut] = []
+    hint: Optional[WordsOut] = None
+
+
+class CardOut(BaseModel):
+    """An operation on signals as the menus and Create read it (svcore/operations/card.py says what each field is)."""
+    id: str
+    label: WordsOut
+    hint: Optional[WordsOut] = None
+    takes: str
+    order: int
+    offered: List[str]
+    rules: List[str]
+    editable: bool
+    in_place: bool
+    options: List[OptionOut]
+
+
+@router.get("/api/operations", response_model=List[CardOut])
+def operations_list():
+    return operations.public()
+
+
+class StepRequest2(BaseModel):
+    op: str
+    params: dict = {}               # as for a new signal, and `unit`: the unit of the signal it is made on
+
+
+@router.post("/api/operations/step")
+def operation_step(req: StepRequest2):
+    """The operation as a change made on the signal itself: {"step": {expr | scale | offset | dt | unit}}, null when there is none."""
+    c = operations.card(req.op)
+    if c is None:
+        fail(400, f"Unknown operation: {req.op}")
+    try:
+        return {"step": c.step(req.params) if c.step else None}
+    except OpError as e:
+        fail(400, str(e))
 
 
 @router.post("/api/derived")
