@@ -64,6 +64,7 @@ export const en = {
   fdMore: "Flight numbers", fdMoreHint: "Angle of attack, Mach, load factor and more: the recording's own where it has them, else worked out (≈) from the position and the angles",
   fd_fpa: "Path angle", fd_turn: "Turn", fd_radius: "Radius", fd_alpha: "AoA", fd_beta: "Sideslip", fd_mach: "Mach", fd_qbar: "Dyn. pressure", fd_nz: "Load", fd_energy: "Energy height",
   fdFrom: "Recorded: {name}", fdWorked: "Worked out from the track{how}, over {s} s. As in still air: no wind is known", fdWorkedHow: " and the attitude",
+  fdPlot: "{name}: plot it over time (makes a signal where it is not recorded)",
   fdNone: "Nothing can be worked out here: the track is too short or too noisy", fdNoisy: "Not shown, the track is too noisy: {list}",
   g3DataHint: "The data box: the object's position, height, speed and angles at the cursor's time",
   g3Hdg: "Hdg",

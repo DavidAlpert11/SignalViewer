@@ -43,5 +43,5 @@ def of_object(store: Any, req: Any, kind: str, wind: Tuple[float, float] = (0.0,
             continue
         rows.append({"key": q.key, "unit": q.unit, "group": q.group, "from": src,
                      "v": base64.b64encode(y[at].astype(np.float32).tobytes()).decode()})
-    return {"t": base64.b64encode(t[at].astype(np.float64).tobytes()).decode(), "rows": rows, "window": r["window"],
+    return {"t": base64.b64encode(t[at].astype(np.float64).tobytes()).decode(), "rows": rows, "rad": tr["units"].get("pitch") == "rad", "window": r["window"],
             "why": {k: v for k, v in r["why"].items() if k not in {x["key"] for x in rows}}}

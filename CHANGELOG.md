@@ -7,7 +7,7 @@
   down as no landing does), or it was cut in the air, and how high. The report's 3D page shows the same.
 - **The flight's numbers on the map:** *Flight numbers*, under the data box: angle of attack, sideslip, Mach, load factor, turn rate and radius, path angle, dynamic
   pressure and energy height at the cursor. What was recorded is shown as it is; what is worked out from the position and the angles has a ≈, and says from what.
-  A track too noisy for one has no number.
+  A press on a name plots it, as a signal like any other. A track too noisy for one has no number.
 
 ## 1.63.0 – 2026-12-26
 

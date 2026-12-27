@@ -481,6 +481,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       stop();
       if (layer && !w.isDestroyed() && w.imageryLayers.contains(layer)) { w.imageryLayers.remove(layer); w.scene.requestRender(); }
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps  (placeGfx: a ref of its hook, made further down)
   }, [cz, base, theme, ownBorders, onPhoto, countries, mapPlaces, lang, lightMode]);
 
   /* P5: finer ground arrived (terrarium fetched in the background): the tiles asked from now on carry the new
@@ -1496,7 +1497,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
     host.addEventListener("pointermove", move);
     host.addEventListener("pointerleave", leave);
     return () => { host.removeEventListener("pointermove", move); host.removeEventListener("pointerleave", leave); host.removeEventListener("contextmenu", ctx); if (raf) cancelAnimationFrame(raf); };
-  }, [cz]);
+  }, [cz, eventsAt]);
   useEffect(() => { offBy.current = null; setDragged(false); }, [plot.followObject]);
   useEffect(() => { upFresh.current = trackUp && !!plot.followObject; if (cz) updateRef.current(); }, [cz, trackUp, plot.followObject, above]);
   const backToFollow = () => { offBy.current = null; setDragged(false); updateRef.current(); };

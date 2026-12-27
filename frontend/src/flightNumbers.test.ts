@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { valueAt } from "./components/FlightNumbers";
+import { valueAt } from "./flightNumbers";
 
 const d = { t: Float64Array.from([0, 1, 2, 3]) };
 

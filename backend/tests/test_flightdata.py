@@ -119,3 +119,17 @@ def test_a_recorded_one_is_shown_before_a_worked_out_one(tmp_path):
     by = {x["key"]: (x["from"], float(np.nanmedian(np.frombuffer(base64.b64decode(x["v"]), np.float32)))) for x in r["rows"]}
     assert by["alpha"] == ("a.alpha [deg]", 7.5) and by["beta"][0] is None and by["beta"][1] == pytest.approx(2.0, abs=0.1)
     c.delete(f"/api/runs/{run}")
+
+
+def test_one_of_them_as_a_signal():
+    from svcore.analysis import OpError, compute
+    f, true = flight()
+    t = f["t"]
+    src = [(t, f["lat"]), (t, f["lon"]), (t, f["alt"]), *((t, np.degrees(a)) for a in f["attitude"])]
+    tt, y = compute("flightdata", src, {"out": "alpha"})
+    assert len(tt) == len(t)
+    near(y, 6.0, 0.1)
+    near(compute("flightdata", [*src[:3], *((t, a) for a in f["attitude"])], {"out": "beta", "rad": True})[1], 2.0, 0.1)
+    for s, p, says in ((src[:3], {"out": "alpha"}, "roll, pitch and yaw"), (src, {"out": "x"}, "Choose"), (src[:2], {"out": "nz"}, "take latitude"), (src, {"out": "mach", "kind": "ship"}, "wing")):
+        with pytest.raises(OpError, match=says):
+            compute("flightdata", s, p)

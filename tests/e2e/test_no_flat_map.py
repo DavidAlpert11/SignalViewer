@@ -163,7 +163,7 @@ def test_the_lines_choice_and_the_errors_colours_are_obeyed_in_3d(gl):
 def test_the_points_aimed_at_are_numbered_with_the_distance(gl):
     _pair_file(gl)
     _objects(gl, "pair", {"true": THREE["true"], "wp": {"lat": "wp.lat", "lon": "wp.lon", "aim": "waypoint", "color": "#2090d0"}}, primaryObject="true")
-    gl.wait_for_function(f"['1', '2', '3', '4'].every((n) => ({LABELS}).includes(n))", timeout=60000)
+    gl.wait_for_function(f"['1', '2', '3', '4'].every((n) => ({LABELS}).some((x) => x.replace('⚑ ', '').split(' ')[0] === n))", timeout=60000)
     gl.wait_for_function(f"({LABELS}).some((x) => /m straight to wp$/.test(x))", timeout=20000)
 
 

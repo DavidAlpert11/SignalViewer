@@ -32,12 +32,12 @@ export function useMeasured({ cz, widgetRef, scene3 }: GlobeView, { measuring, s
       disableDepthTestDistance: Number.POSITIVE_INFINITY });
     if (measurePts.length === 2) S.measure.add({ positions: measurePts, width: 3, material: cz.Material.fromType("Color", { color: cz.Color.YELLOW }) });
     w.scene.requestRender();
-  }, [cz, measurePts]);
+  }, [cz, measurePts, scene3, widgetRef]);
   useEffect(() => {
     if (!measuring) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") { setMeasurePts([]); setMeasuring(false); } };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [measuring]);
+  }, [measuring, setMeasurePts, setMeasuring]);
   return { measured, measureCoarse };
 }

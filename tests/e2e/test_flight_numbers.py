@@ -28,6 +28,13 @@ def test_the_flights_numbers(gl, env):                                        # 
     gl.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 5 } })")
     gl.wait_for_function("(w) => document.querySelector('[data-fd=alpha] dd').innerText !== w", arg=was, timeout=10000)
     assert gl.evaluate("window.__sv.state().ws.tabs[0].plots[0].flightData") is True
+    # a press on a name plots it: the recorded one itself, a worked out one as a signal made for it
+    gl.locator("[data-fd=alpha] .fd-plot").click()
+    gl.wait_for_function("window.__sv.state().ws.tabs[0].plots.some((p) => p.signals.some((s) => s.sig.endsWith('/6dof.alpha')))", timeout=20000)
+    # (beside a new plot the map is small, its box folded to a chip: the map alone again)
+    gl.evaluate("() => window.__sv.state().commit((ws) => { ws.tabs[0].plots.length = 1; ws.tabs[0].rows = ws.tabs[0].cols = 1; return ws; })")
+    gl.locator("[data-fd=mach] .fd-plot").click(timeout=20000)
+    gl.wait_for_function("window.__sv.state().ws.tabs[0].plots.some((p) => p.signals.some((s) => s.sig === 'derived/sim.mach'))", timeout=20000)
     if os.environ.get("SV_SHOTS"):
         gl.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 100 }, theme: 'dark' })")
         gl.wait_for_timeout(5000); gl.screenshot(path=os.path.join(os.environ["SV_SHOTS"], "numbers.png"))

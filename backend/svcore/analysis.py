@@ -15,6 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.flightdata import FlightDataError, one as flight_number
 from svcore.decimate import minmax_decimate, path_thin
 from svcore.holes import holes, inside, rows_marked
 from svcore.memcache import CACHE as MEMCACHE
@@ -38,12 +39,13 @@ INS = {"ins"}               # IMU navigation: position / velocity from accelerom
 NAVCHECK = {"navcheck"}     # N7: a navigation solution against itself and its IMU (svcore/navcheck.py)
 MISSION = {"mission"}       # IN6: a path against the site file - its coverage (%) or clearance (m) over time (svcore/chain.py)
 BALLISTIC = {"ballistic"}   # N16b: a recording that ends in the air continued to the ground (svcore/ballistic.py)
+FLIGHT = {"flightdata"}     # FD-1: angle of attack, Mach, load factor... from a track and its attitude (svcore/flightdata.py)
 VECTOR = {"vector"}         # ANC: two vectors (dot, cross, angle...), one vector (unit, d/dt), attitudes (svcore/vectors.py)
 MESSAGES = {"messages"}     # MSG1: the messages of a byte stream, one quantity at their times (svcore/bytestream.py)
 # C2 / C2b: the operations that align several sources (a state source held unless `params.hold: false`).
 # A recipe saved before 1.23 has no `hold` and is restored with false (its numbers unchanged); new: true.    # Q102: a vector (2-3 components) smoothed over a window in seconds
 PY = {"py"}                 # T31: the user's own Python operations (params: {"op": "file.py:fn", "args": {...}})
-OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS | NAVCHECK | BALLISTIC | MISSION | VECTOR
+OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS | NAVCHECK | BALLISTIC | FLIGHT | MISSION | VECTOR
 HOLD_OPS = BINARY | MULTI | FORMULA
 # 26.A3: the operations whose result depends on how samples are spaced in time - `params.sampling`
 # "time" (filters across gaps / rate changes as in time; smooth / RMS windows in `seconds`) or "samples"
@@ -119,6 +121,7 @@ class DerivedDef:
             "ins": lambda: _ins_name(n, p),
             "navcheck": lambda: f"{p.get('check', 'navcheck')}.{p.get('part', 'mag')}",
             "ballistic": lambda: _ballistic_name(n, p),
+            "flightdata": lambda: f"{p.get('out', 'alpha')} ({n[0].rsplit('.', 1)[0]})",
             "mission": lambda: f"mission.{p.get('out', 'coverage')}",
             "py": lambda: _py_name(n, p),
         }[self.op]()
@@ -508,6 +511,12 @@ def _compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict
         try:
             return ballistic(signals, params, rep)
         except BallisticError as e:
+            raise OpError(str(e)) from None
+
+    if op == "flightdata":
+        try:
+            return flight_number(signals, params)
+        except FlightDataError as e:
             raise OpError(str(e)) from None
 
     if op == "mission":

@@ -176,6 +176,42 @@ def work_out(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.n
     return {"values": {k: back(y) for k, y in out.items()}, "why": why, "window": window}
 
 
+class FlightDataError(Exception):
+    pass
+
+
+WHY = {"alt": "it needs an altitude", "attitude": "it needs roll, pitch and yaw", "wing": "a vehicle of this kind does not fly by a wing",
+       "noise": "the track is too noisy for it", "short": "the track is too short"}
+
+
+def one(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict[str, Any]) -> Tuple[np.ndarray, np.ndarray]:
+    """the derived signal: params.out of QUANTITIES from latitude, longitude, altitude and maybe roll, pitch, yaw (params.rad: they are in
+    radians; params.kind: the vehicle; params.wind: where the air goes, north and east), at the latitude's samples"""
+    out = str(params.get("out", "alpha"))
+    if out not in {q.key for q in QUANTITIES}:
+        raise FlightDataError("Choose what to make: " + ", ".join(q.key for q in QUANTITIES) + ".")
+    if len(signals) not in (3, 6):
+        raise FlightDataError("The flight's numbers take latitude, longitude, altitude (and roll, pitch, yaw).")
+    t = np.asarray(signals[0][0], dtype=np.float64)
+
+    def on(s: Tuple[np.ndarray, np.ndarray]) -> np.ndarray:
+        ts, y = (np.asarray(x, dtype=np.float64) for x in s)
+        ok = np.isfinite(ts) & np.isfinite(y)
+        return np.interp(t, ts[ok], y[ok], left=np.nan, right=np.nan) if ok.sum() > 1 else np.full(len(t), np.nan)
+    lat, lon, alt = np.asarray(signals[0][1], dtype=np.float64), on(signals[1]), on(signals[2])
+    if np.isfinite(lat).any() and float(np.nanmax(np.abs(lat))) > 90:
+        lat, lon = lat / 1e7, lon / 1e7
+    att = None
+    if len(signals) == 6:
+        to = 1.0 if params.get("rad") else np.pi / 180.0
+        att = tuple(on((s[0], np.unwrap(np.asarray(s[1], dtype=np.float64) * to))) for s in signals[3:])
+    w = params.get("wind") or (0.0, 0.0)
+    r = work_out(t, lat, lon, alt, att, str(params.get("kind") or "aircraft"), (float(w[0]), float(w[1])))      # type: ignore[arg-type]
+    if out not in r["values"]:
+        raise FlightDataError(f"This cannot be worked out here: {WHY.get(r['why'].get(out, ''), 'nothing to work it out from')}.")
+    return t, r["values"][out]
+
+
 def recorded(names: List[str], beside: str) -> Dict[str, str]:
     """the recording's own signals of these quantities, beside the object's position (`6dof.lat` -> `6dof.alpha`): {key: signal name}"""
     head = beside.rsplit(".", 1)[0] + "." if "." in beside else ""

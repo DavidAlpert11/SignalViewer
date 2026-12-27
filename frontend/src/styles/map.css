@@ -82,6 +82,7 @@
 .fd-more .hint { color: color-mix(in srgb, var(--overlay-ink) 62%, transparent); }
 .fd-rows { display: grid; grid-template-columns: 1fr 1fr; gap: 1px var(--sp-3); margin: 0; }
 .fd-rows > div { display: flex; justify-content: space-between; align-items: baseline; gap: var(--sp-2); }
+.fd-rows dt .fd-plot { color: inherit; font-size: inherit; }
 .fd-rows dt { color: color-mix(in srgb, var(--overlay-ink) 62%, transparent); font-size: var(--fs-xs); white-space: nowrap; }
 .fd-rows dd { margin: 0; min-width: 6ch; text-align: end; white-space: nowrap; }
 .globe3d-readout > b { color: var(--overlay-ink); display: inline-flex; align-items: center; gap: var(--sp-1_5); }
