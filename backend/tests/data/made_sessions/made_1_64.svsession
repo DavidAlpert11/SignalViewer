@@ -1,0 +1,1504 @@
+{
+ "format": "signalviewer-session",
+ "version": 3,
+ "saved": "2026-12-27T22:14:14.535278",
+ "ws": {
+  "tabs": [
+   {
+    "id": "tmy6eo5hi0",
+    "name": "",
+    "rows": 1,
+    "cols": 1,
+    "plots": [
+     {
+      "id": "pmy6eo5hi1",
+      "title": "",
+      "signals": [
+       {
+        "sig": "db4f2662/Roll [deg]",
+        "color": "#1F6FC5",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/derivative(Roll [deg] (sa.csv)) [deg∕s]",
+        "color": "#d33",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/|Heading [deg] (sa.csv)| [deg]",
+        "color": "#3a3",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/norm01(Flow [lb∕h] (sa.csv))",
+        "color": "#a3a",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/smooth(Roll [deg] (sa.csv), 10) [deg]",
+        "color": "#aa3",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/highpass(Roll [deg] (sa.csv), 2 Hz) [deg]",
+        "color": "#3aa",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/Heading [deg] (sa.csv) − Heading [deg] (sb.csv)",
+        "color": "#777",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/Heading [deg] (sa.csv) ÷ Heading [deg] (sb.csv)",
+        "color": "#e80",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/min(Roll [deg] (sa.csv), Heading [deg] (sa.csv)… [deg]",
+        "color": "#08e",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       },
+       {
+        "sig": "derived/smooth_0p5s.1",
+        "color": "#555",
+        "width": 2,
+        "scale": 1,
+        "offset": 0
+       }
+      ]
+     }
+    ],
+    "active": 0,
+    "linkX": true
+   }
+  ],
+  "activeTab": "tmy6eo5hi0",
+  "nameColors": {
+   "Roll": "#1F6FC5"
+  }
+ },
+ "derived": [
+  {
+   "name": "derivative(Roll [deg] (sa.csv)) [deg∕s]",
+   "op": "derivative",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "derivative(Heading [deg] (sa.csv)) [deg∕s]",
+   "op": "derivative",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "angle": [
+     360
+    ]
+   }
+  },
+  {
+   "name": "derivative(Flow [lb∕h] (sa.csv)) [(lb∕h)∕s]",
+   "op": "derivative",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "derivative(Roll [deg] (sa.csv)) [deg∕s] (2)",
+   "op": "derivative",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {}
+  },
+  {
+   "name": "∫ Roll [deg] (sa.csv) dt [deg·s]",
+   "op": "integral",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate"
+   }
+  },
+  {
+   "name": "∫ Heading [deg] (sa.csv) dt [deg·s]",
+   "op": "integral",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate"
+   }
+  },
+  {
+   "name": "∫ Flow [lb∕h] (sa.csv) dt (h)",
+   "op": "integral",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate",
+    "per": "h"
+   }
+  },
+  {
+   "name": "∫ Roll [deg] (sa.csv) dt [deg·s] (2)",
+   "op": "integral",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "nan": "propagate"
+   }
+  },
+  {
+   "name": "|Roll [deg] (sa.csv)| [deg]",
+   "op": "abs",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "|Heading [deg] (sa.csv)| [deg]",
+   "op": "abs",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "|Flow [lb∕h] (sa.csv)| [lb∕h]",
+   "op": "abs",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "|Roll [deg] (sa.csv)| [deg] (2)",
+   "op": "abs",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {}
+  },
+  {
+   "name": "−Roll [deg] (sa.csv)",
+   "op": "negate",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "−Heading [deg] (sa.csv)",
+   "op": "negate",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "−Flow [lb∕h] (sa.csv)",
+   "op": "negate",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "−Roll [deg] (sa.csv) (2)",
+   "op": "negate",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {}
+  },
+  {
+   "name": "norm01(Roll [deg] (sa.csv))",
+   "op": "normalize",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "norm01(Heading [deg] (sa.csv))",
+   "op": "normalize",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "norm01(Flow [lb∕h] (sa.csv))",
+   "op": "normalize",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "norm01(Roll [deg] (sa.csv)) (2)",
+   "op": "normalize",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {}
+  },
+  {
+   "name": "2.5×Roll [deg] (sa.csv) − 3",
+   "op": "affine",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "2.5×Heading [deg] (sa.csv) − 3",
+   "op": "affine",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "2.5×Flow [lb∕h] (sa.csv) − 3",
+   "op": "affine",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv)",
+   "op": "affine",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {}
+  },
+  {
+   "name": "smooth(Roll [deg] (sa.csv), 0.35 s) [deg]",
+   "op": "smooth",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "smooth(Heading [deg] (sa.csv), 0.35 s) [deg]",
+   "op": "smooth",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time",
+    "angle": [
+     360
+    ]
+   }
+  },
+  {
+   "name": "smooth(Flow [lb∕h] (sa.csv), 0.35 s) [lb∕h]",
+   "op": "smooth",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "smooth(Roll [deg] (sa.csv), 10) [deg]",
+   "op": "smooth",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "rms(Roll [deg] (sa.csv), 0.35 s) [deg]",
+   "op": "rms",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "rms(Heading [deg] (sa.csv), 0.35 s) [deg]",
+   "op": "rms",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "rms(Flow [lb∕h] (sa.csv), 0.35 s) [lb∕h]",
+   "op": "rms",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "rms(Roll [deg] (sa.csv), 10) [deg]",
+   "op": "rms",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "lowpass(Roll [deg] (sa.csv), 2 Hz) [deg]",
+   "op": "lowpass",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "lowpass(Heading [deg] (sa.csv), 2 Hz) [deg]",
+   "op": "lowpass",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time",
+    "angle": [
+     360
+    ]
+   }
+  },
+  {
+   "name": "lowpass(Flow [lb∕h] (sa.csv), 2 Hz) [lb∕h]",
+   "op": "lowpass",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "lowpass(Roll [deg] (sa.csv), 3 Hz) [deg]",
+   "op": "lowpass",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "cutoff": 3,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "highpass(Roll [deg] (sa.csv), 2 Hz) [deg]",
+   "op": "highpass",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "highpass(Heading [deg] (sa.csv), 2 Hz) [deg]",
+   "op": "highpass",
+   "sources": [
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time",
+    "angle": [
+     360
+    ]
+   }
+  },
+  {
+   "name": "highpass(Flow [lb∕h] (sa.csv), 2 Hz) [lb∕h]",
+   "op": "highpass",
+   "sources": [
+    "db4f2662/Flow [lb/h]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "highpass(Roll [deg] (sa.csv), 3 Hz) [deg]",
+   "op": "highpass",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "cutoff": 3,
+    "sampling": "time"
+   }
+  },
+  {
+   "name": "derivative(Roll [deg] (sa.csv), 5 Hz) [deg∕s]",
+   "op": "derivative",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "update": {
+     "hz": 5
+    }
+   }
+  },
+  {
+   "name": "derivative(Roll [deg] (sa.csv), when Flag (sa.c… [deg∕s]",
+   "op": "derivative",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Flag"
+   ],
+   "params": {
+    "update": {
+     "flag": true
+    },
+    "holes": true
+   }
+  },
+  {
+   "name": "∫ Roll [deg] (sa.csv), 5 Hz dt [deg·s]",
+   "op": "integral",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "update": {
+     "hz": 5
+    },
+    "nan": "propagate"
+   }
+  },
+  {
+   "name": "∫ Roll [deg] (sa.csv), when Flag (sa.csv) dt [deg·s]",
+   "op": "integral",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Flag"
+   ],
+   "params": {
+    "update": {
+     "flag": true
+    },
+    "nan": "propagate",
+    "holes": true
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv) − Heading [deg] (sa.csv)",
+   "op": "sub",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "hold": true,
+    "holes": true,
+    "wrap": 360
+   }
+  },
+  {
+   "name": "Heading [deg] (sa.csv) − Heading [deg] (sb.csv)",
+   "op": "sub",
+   "sources": [
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Heading [deg]"
+   ],
+   "params": {
+    "hold": true,
+    "holes": true,
+    "wrap": 360
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv) − Mode (sa.csv)",
+   "op": "sub",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "alignment": "nearest",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv) + Heading [deg] (sa.csv)",
+   "op": "add",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Heading [deg] (sa.csv) + Heading [deg] (sb.csv)",
+   "op": "add",
+   "sources": [
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Heading [deg]"
+   ],
+   "params": {
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv) + Mode (sa.csv)",
+   "op": "add",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "alignment": "nearest",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv) × Heading [deg] (sa.csv)",
+   "op": "mul",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Heading [deg] (sa.csv) × Heading [deg] (sb.csv)",
+   "op": "mul",
+   "sources": [
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Heading [deg]"
+   ],
+   "params": {
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv) × Mode (sa.csv)",
+   "op": "mul",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "alignment": "nearest",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv) ÷ Heading [deg] (sa.csv)",
+   "op": "div",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Heading [deg] (sa.csv) ÷ Heading [deg] (sb.csv)",
+   "op": "div",
+   "sources": [
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Heading [deg]"
+   ],
+   "params": {
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "Roll [deg] (sa.csv) ÷ Mode (sa.csv)",
+   "op": "div",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "alignment": "nearest",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "|Roll [deg] (sa.csv) − Heading [deg] (sa.csv)| [deg]",
+   "op": "absdiff",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "|Heading [deg] (sa.csv) − Heading [deg] (sb.csv… [deg]",
+   "op": "absdiff",
+   "sources": [
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Heading [deg]"
+   ],
+   "params": {
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "|Roll [deg] (sa.csv) − Mode (sa.csv)|",
+   "op": "absdiff",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "alignment": "nearest",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "mean(Roll [deg] (sa.csv), Heading [deg] (sa.csv… [deg]",
+   "op": "mean",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate",
+    "hold": true,
+    "holes": true,
+    "angle": [
+     null,
+     360,
+     null
+    ]
+   }
+  },
+  {
+   "name": "mean(Roll [deg] (sa.csv), Mode (sa.csv))",
+   "op": "mean",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "nan": "skip",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "sum(Roll [deg] (sa.csv), Heading [deg] (sa.csv)… [deg]",
+   "op": "sum",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate",
+    "hold": true,
+    "holes": true,
+    "angle": [
+     null,
+     360,
+     null
+    ]
+   }
+  },
+  {
+   "name": "sum(Roll [deg] (sa.csv), Mode (sa.csv))",
+   "op": "sum",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "nan": "skip",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "min(Roll [deg] (sa.csv), Heading [deg] (sa.csv)… [deg]",
+   "op": "min",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate",
+    "hold": true,
+    "holes": true,
+    "angle": [
+     null,
+     360,
+     null
+    ]
+   }
+  },
+  {
+   "name": "min(Roll [deg] (sa.csv), Mode (sa.csv))",
+   "op": "min",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "nan": "skip",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "max(Roll [deg] (sa.csv), Heading [deg] (sa.csv)… [deg]",
+   "op": "max",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate",
+    "hold": true,
+    "holes": true,
+    "angle": [
+     null,
+     360,
+     null
+    ]
+   }
+  },
+  {
+   "name": "max(Roll [deg] (sa.csv), Mode (sa.csv))",
+   "op": "max",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "nan": "skip",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "‖Roll [deg] (sa.csv), Heading [deg] (sa.csv), R… [deg]",
+   "op": "norm",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate",
+    "hold": true,
+    "holes": true,
+    "angle": [
+     null,
+     360,
+     null
+    ]
+   }
+  },
+  {
+   "name": "‖Roll [deg] (sa.csv), Mode (sa.csv)‖",
+   "op": "norm",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "nan": "skip",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "rms(Roll [deg] (sa.csv), Heading [deg] (sa.csv)… [deg]",
+   "op": "rmsof",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]",
+    "b3f57ef9/Roll [deg]"
+   ],
+   "params": {
+    "seconds": 0.35,
+    "cutoff": 2,
+    "alignment": "linear",
+    "gain": 2.5,
+    "bias": -3,
+    "expr": "x * 8",
+    "shift": 0.1,
+    "f1": 1,
+    "f2": 10,
+    "rad": false,
+    "nan": "propagate",
+    "hold": true,
+    "holes": true,
+    "angle": [
+     null,
+     360,
+     null
+    ]
+   }
+  },
+  {
+   "name": "rms(Roll [deg] (sa.csv), Mode (sa.csv))",
+   "op": "rmsof",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Mode"
+   ],
+   "params": {
+    "nan": "skip",
+    "hold": true,
+    "holes": true
+   }
+  },
+  {
+   "name": "smooth_0p5s.0",
+   "op": "vecsmooth",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "window": 0.5,
+    "kind": "vector",
+    "alignment": "linear",
+    "axis": 0,
+    "group": "smooth_0p5s",
+    "holes": true
+   }
+  },
+  {
+   "name": "smooth_0p5s.1",
+   "op": "vecsmooth",
+   "sources": [
+    "db4f2662/Roll [deg]",
+    "db4f2662/Heading [deg]"
+   ],
+   "params": {
+    "window": 0.5,
+    "kind": "vector",
+    "alignment": "linear",
+    "axis": 1,
+    "group": "smooth_0p5s",
+    "holes": true
+   }
+  },
+  {
+   "name": "detrend({Roll [deg]})",
+   "op": "expr",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "expr": "detrend(v0)",
+    "text": "detrend({Roll [deg]})",
+    "nan": "propagate",
+    "hold": true
+   }
+  },
+  {
+   "name": "bandpass({Roll [deg]}, 1, 5)",
+   "op": "expr",
+   "sources": [
+    "db4f2662/Roll [deg]"
+   ],
+   "params": {
+    "expr": "bandpass(v0, 1, 5)",
+    "text": "bandpass({Roll [deg]}, 1, 5)",
+    "nan": "propagate",
+    "hold": true
+   }
+  },
+  {
+   "name": "derivative(derivative(Roll [deg] (sa.csv)) [deg… [deg∕s²]",
+   "op": "derivative",
+   "sources": [
+    "derived/derivative(Roll [deg] (sa.csv)) [deg∕s]"
+   ],
+   "params": {}
+  }
+ ],
+ "runs": [
+  {
+   "id": "db4f2662",
+   "path": "sa.csv",
+   "name": "sa.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "A",
+   "color": "#1F6FC5",
+   "relPath": "sa.csv"
+  },
+  {
+   "id": "b3f57ef9",
+   "path": "sb.csv",
+   "name": "sb.csv",
+   "importSettings": {
+    "has_header": true,
+    "header_row": 0,
+    "skip_rows": 0,
+    "delimiter": null,
+    "time_column": "Time",
+    "encoding": "utf-8-sig",
+    "time_pairs": true,
+    "sparse_columns": true,
+    "segment": null
+   },
+   "timeOffset": 0,
+   "tag": "B",
+   "color": "#D55E00",
+   "relPath": "sb.csv"
+  }
+ ],
+ "ui": {
+  "theme": "light",
+  "lang": "en"
+ },
+ "transforms": {
+  "db4f2662/Roll [deg]": {
+   "expr": "smooth_s(2.5*abs(x) - 3, 0.35)",
+   "steps": [
+    {
+     "expr": "abs(x)"
+    },
+    {
+     "scale": 2.5,
+     "offset": -3
+    },
+    {
+     "expr": "smooth_s(x, 0.35)"
+    }
+   ]
+  },
+  "b3f57ef9/Roll [deg]": {
+   "scale": 0.017453292519943,
+   "unit": "rad"
+  },
+  "b3f57ef9/Flow [lb/h]": {
+   "expr": "deriv(x)",
+   "dt": 0.1,
+   "unit": "x"
+  },
+  "derived/derivative(Roll [deg] (sa.csv)) [deg∕s]": {
+   "expr": "lowpass(x, 3)"
+  }
+ },
+ "view": {
+  "ranges": {},
+  "cursor": {
+   "on": false,
+   "dual": false,
+   "t1": null,
+   "t2": null
+  }
+ }
+}

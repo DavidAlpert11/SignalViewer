@@ -29,7 +29,8 @@ or the MCP tools of the same names).
    `stats`.
 6. **Give the user the data.** `signalviewer-cli export FILE --signals "A, B" --out part.csv [--t0 S --t1 S]
    [--rate HZ] [--where "COND" --margin S]` - `.csv`, `.parquet`, `.mat` (one variable per signal + Time), `.h5`;
-   one time base (the first signal's, or `--rate`).
+   one time base (the first signal's, or `--rate`). A signal made from others (a derivative, a filter, a difference, a mean...):
+   `signalviewer-cli operations` lists what can be made, `operations FILE --op lowpass --signals "A" --set cutoff=5 --out made.csv` makes it.
 
 ## Python, when the user works in Python
 
