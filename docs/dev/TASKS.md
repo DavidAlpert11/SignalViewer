@@ -226,6 +226,18 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Open specs
 
+### PAIR-1 Two objects side by side on the map (owner, 2026-12-27) - OPEN, next version; the sketch was shown
+- **One object by default.** The compared one is *None* until a person chooses it (a click on a second object, the list): no numbers of a pair before that. A pair already saved in a session or a
+  template stays; a view the app itself opens on a comparison (`found.ts`: a truth and its solution, a run and its target) keeps the pair it sets.
+- **Chosen: the Relation panel opens as a table** - no box more: reference | difference | compared (alt, speed, climb, heading, roll), over it range, closure, closest in; the reference's data box is hidden
+  meanwhile. The panel's width of today (270 px). Bearing, relative bearing, aspect, horizontal: in the list view, a press away. A press on a row's name plots it for both.
+- **Small map:** one line, `lead · 1.97 km · wing`; its arrow opens the table.
+
+### FD-2 A recorded value and the one worked out (owner, 2026-12-27) - OPEN, next version
+Today a recorded signal beside the position wins and the other is not shown. Wanted: the recorded one stays the value; the worked out one is compared with it quietly, and where the two part by more than
+the noise the row says so (a press plots both). Not called a fault: wind alone parts them. Real case: `gnc_end_to_end` records alpha 4-6.5 deg while its own velocity and attitude say 0. In a pair, a difference with a
+worked out side has a ≈. A signal named otherwise, or not beside the position, can be chosen by hand for a row (kept with the object).
+
 ### ARCH-1 An app this large that stays easy to change (owner, 2026-12-26) - FIRST ROUND DONE for 1.64
 Measured, not felt: the backend has no circle of imports at load and `svcore` never needs `app`; what weighs is a few very large functions and files, imports hidden in functions
 (1,668), and not knowing which of 6,900 tests a change touches. Done: `tools/arch.py` (check in quick_check, `where`, `tests`, `cuts`), 54 -> 21 files of the UI in circles, `Globe3D.tsx` in parts
