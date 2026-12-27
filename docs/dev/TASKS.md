@@ -230,15 +230,32 @@ review: see the Log line of 2026-12-13 "Session D".
 ### 1.65 The next version (owner, 2026-12-27) - PLANNING, not approved; he will send more impressions
 Add each impression here in his words, with what the code says about it. Causes marked *read* were read in the code, not yet reproduced.
 
-**IMP-1 "What happens if it crashed now" stands in the air; it must be on the ground.** *Read:* `fallToGround.ts` `shadowImpact` makes the impact object with `alt: null,
-aim: "impact"`, and `Globe3D.tsx` gives every aim with no height the height the vehicle passed it at (`passHeights`, for waypoints, since 1ae60bb3). An impact is no waypoint: it
-belongs on the terrain (`heightAt` does that when `aim` is not taken). `passHeights` also walks the whole track for every new place, and an impact has a new one each sample. To check with it:
-`svcore/ballistic.py` falls to the FIRST altitude of the track, not to the terrain under the impact - over hills the point itself is wrong, not only its height. Ask: is the fall to
-be worked out to the terrain where there is any? The same for the report's 3D page (`scene3d.py`).
+**IMP-1 "What happens if it crashed now" stands in the air; it must be on the ground** (his words: "the object of 'what happens if it crashed now' is shown in the air, and must be on the ground"). *Reproduced
+2026-12-27* (a level flight at 700 m from the Carmel to the valley): the ✕ is drawn at 700 m at every moment, the ground under it at 505 / 300 / 10 m. *Cause, read:* `shadowImpact` makes it with `alt: null, aim:
+"impact"` and `Globe3D.tsx` gives every aim with no height the one the vehicle passed it at (`passHeights`, meant for waypoints). *A second error, measured with `svcore/ballistic.py`:* the fall ends at the
+track's FIRST altitude, not at the terrain below: at 75 m/s and 700 m it lands after 502 m for the ground at the start (480 m) and after 890 m for the ground there (10 m). **Proposed:** (1) an impact stands on
+the terrain, `passHeights` for waypoints / targets only; (2) the fall is worked out to the terrain where there is any, else to the first altitude as today, and the screen says which; (3) the same in the
+report's 3D page (not checked yet). (2) moves the point of saved sessions: said in the CHANGELOG. He has not answered on (2).
 
-**MAP-1 The map does not move smoothly.** Not measured. Ask him when: playing, following an object, turning / zooming by hand, one object or many, which recording and PC. *Read:* playing sets
-the cursor in the store on every frame (`shell/effects.ts` `usePlayback`), so all that reads the cursor works each frame beside the map (`Globe3D.tsx` `updateRef`); Cesium draws on request.
-First measure (time a frame, who takes it, with a real GPU - this sandbox has none), then plan.
+**MAP-1 The map does not move smoothly** (his words: "the movement in the map is not smooth enough"). *Measured 2026-12-27, no GPU here:* 36,000 samples, playing: the app's own work is about 3 ms a frame (map alone)
+and 4 - 5 ms with a time plot beside it (95 %: up to 14), Cesium's script about 9 ms; a frame at 60 Hz has 16.7. The drawing itself is by software here (67 ms a frame), so it says nothing about his PC. *Computed:* the
+place between two samples is on a straight line, so 5 Hz GPS with 0.3 m of noise is drawn at 13 - 27 m/s for a true 20, and its direction jumps by up to 22 deg (95 %) at a sample; at 50 Hz with no noise 0.3. The camera
+*On the object* takes each of these jumps (read). `Globe3D` renders in React on every frame (`setReadout`). **Two candidates, not told apart yet:** the graphics card (then: lighter effects while moving) or the
+recording's rate (then: a smooth curve between the samples for the picture and the camera only, passing through every sample, never across a hole; numbers stay as recorded). Ask him: when (playing / on the object / dragging and
+zooming).
+
+**MENU-1 A right-click menu stays open over the map** (his words: "right-click on the map, and maybe in general, does not close when you just click on the map, only with Esc"). *Reproduced:* with the menu open a click, a drag and the
+wheel on the map all leave it open; Esc, or a click on the side panel or the top bar, closes it. Time, X-Y, FFT, histogram and spectrogram plots close it. The map's own *Tools* menu has the same fault (reproduced); the *Map* layers
+list listens the same way (read). *Cause:* these close on `mousedown`; Cesium calls `preventDefault` on `pointerdown`, so the browser never sends `mousedown` from the map (the events were recorded: pointerdown, click, no mousedown).
+**Proposed:** the menus listen to `pointerdown` (capture), one shared helper, and the wheel over the map closes too. e2e: click, drag, wheel on the map for the menu, Tools and Map.
+
+**DRV-1 Work done on one file, for all the similar files** (his words: "many similar files; I did an operation on a signal of one of them; now I want to apply it to the rest - does it work? Then to show them as part of the files' link -
+does it work? Should the created signal belong to and stand in the file's tree?"). *Checked with four files:* a NEW signal (derivative) made on A with the links off, then *Change or create > Make also for > Every file*: made for B, C, D; with
+*Link plots* on they join the plot; with it on, adding A's made signal to an empty plot brings all four. *What does not work:* (a) turning the links on afterwards does nothing to what was done before, and nothing says so; (b) a CHANGE in place
+(x2) has no *Make also for*: its menu has edit / remove the last step / original only (another way, read: *Copy the work*, which takes the whole file's work); (c) in the list all made signals are under *Derived*, with names cut before the part that
+tells the files apart. **Proposed:** (1) after an operation, when other files have the signal, the message offers *For the other N files too*; (2) *Make also for* for a change in place; (3) a made signal is listed in the file its sources are of
+(`homeRecording`, already used for colours and tags), marked ƒ, without the file's name; one made from several files stays under *Derived*. Display only: ids stay `derived/...`, sessions and formulas do not change. To decide when building: what closing
+the file does to them, a joined recording, *select all* of a file.
 
 **CMP-1 Comparing two recordings: tolerance, zeros, missing data, a shift in time.** Explained to him, with the proposal, in https://claude.ai/artifact/Y9kvHG5ZrQAuhttXBxnBtB (Hebrew); he has
 not said yes. Keep the automatic answer (`against_noise`: 4 x the noise of A - B, 3 samples in a row, never below 1.5 x the written digits); movstd + 3 sigma of the signal was tried and is worse (it reads motion
@@ -1524,6 +1541,7 @@ app|file|command, file, command}`; per round in `history[k]`: `strategy`, `pick`
 an existing study ranks its sets (the demo's tolerance is the guard); deleting files outside a round folder.
 
 ## Log
+- 2026-12-27 (evening), planning 1.65: IMP-1, MENU-1 and DRV-1 reproduced in the app, MAP-1 measured (spec 1.65); no code of the app changed, no checks run.
 - 2026-12-27 (afternoon), `v1.64.0` moved to 325599d9 and released: three more tests that held only on a fast or a Unix machine (`tests/whole_line.py`); os-check and ci green before the tag. 1.65 opened for planning.
 - 2026-12-27 (noon), the build of `v1.64.0` failed. The app: `command_reader` took `C:\...\python.exe` for the program (`_program_at`); five `/api/events/auto` at once took 29 s for 0.3 s of
   work and held the whole server (`loop_usual._ONE`, one question a file in `autoEvents.ts`; *File* waited for it: `soon`). The tests, new since 1.62.0 and never run on Windows: the recordings' maker
