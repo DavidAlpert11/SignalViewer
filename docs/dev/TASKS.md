@@ -237,6 +237,13 @@ track's FIRST altitude, not at the terrain below: at 75 m/s and 700 m it lands a
 the terrain, `passHeights` for waypoints / targets only; (2) the fall is worked out to the terrain where there is any, else to the first altitude as today, and the screen says which; (3) the same in the
 report's 3D page (not checked yet). (2) moves the point of saved sessions: said in the CHANGELOG. He has not answered on (2).
 
+**IMP-2 The crash point of a glider** (his words, 2026-12-27: "what about the crash point of a vehicle like a glider? It is not ballistic. It also has natural lift, even if there is a fault in the computer"). *Read:* the fall is
+computed with no lift for every kind (`ballistic.py`; the dialog's note says so), and that note also says that at a cut recording's end the point "is where the flight came down" - not true for a winged vehicle. *Computed with it:* from 500 m at
+25 m/s the point is 250 m ahead; a glide at L/D 12 in still air reaches 6 km, 4 minutes; 5 m/s of wind moves it 1.2 km. On a made-up steady glide `estimate_bc` takes the drag of the glide for a falling body's (446 kg/m2) and the point
+comes nearer still (214 m). **Proposed:** for `aircraft` / `uav` (drones, missiles as today): the AREA it can reach in a glide (cut by the terrain, moved by a wind when given), in it the straight glide on the present course, and the no-lift ✕ named as
+what it is (lift lost: a stall, a broken wing). Never one point as the answer: with the controls stuck it may circle or spiral, anywhere inside. The glide ratio: typed; offered from the recording where it glides with the motor off; else an assumption said
+on the screen. The area assumes no thrust: a motor still running takes it further, said there. Limits: a turn at the start and the wind's change with height are not in it. Shares the terrain work of IMP-1. Ask him: a safety area, or the likeliest point.
+
 **MAP-1 The map does not move smoothly** (his words: "the movement in the map is not smooth enough"). *Measured 2026-12-27, no GPU here:* 36,000 samples, playing: the app's own work is about 3 ms a frame (map alone)
 and 4 - 5 ms with a time plot beside it (95 %: up to 14), Cesium's script about 9 ms; a frame at 60 Hz has 16.7. The drawing itself is by software here (67 ms a frame), so it says nothing about his PC. *Computed:* the
 place between two samples is on a straight line, so 5 Hz GPS with 0.3 m of noise is drawn at 13 - 27 m/s for a true 20, and its direction jumps by up to 22 deg (95 %) at a sample; at 50 Hz with no noise 0.3. The camera
