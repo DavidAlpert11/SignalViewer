@@ -37,8 +37,9 @@ beforeAll(async () => {
 });
 const snap = (name: string, v: unknown) => expect(JSON.stringify(v, null, 1) + "\n").toMatchFileSnapshot(`./test/operations_1_64/${name}.json`);
 const inBoth = <T>(f: (l: Lang) => T): Record<string, T> => Object.fromEntries(LANGS.map((l) => { useApp.setState({ lang: l }); return [l, f(l)]; }));
-/** the class of a field is not seen: the fields of the cards have one of their own */
-const html = (el: ReactElement) => renderToStaticMarkup(el).replace(/(<input[^>]*?) class="[^"]*"/g, "$1");
+/** the class of a field and the order of what is written in its tag are not seen */
+const html = (el: ReactElement) => renderToStaticMarkup(el).replace(/<input ([^>]*?)\/>/g, (_m, a: string) =>
+  `<input ${(a.match(/[\w-]+="[^"]*"/g) ?? []).filter((x) => !x.startsWith("class=")).sort().join(" ")}/>`);
 /** what differs from `base`, the rest being the same */
 const part = (s: string, base: string) => {
   let i = 0, j = 0;
@@ -85,7 +86,7 @@ it("the menus, and what each asks for", async () => {
     asked.length = 0;
     if (lang === "en") for (const r of [...(create.items ?? []), ...quick, ...pairs.map((x) => ({ ...x, sep: false, items: undefined }))])
       if (!r.sep && !("cmd" in r && r.cmd && !r.cmd.startsWith("sel-")) && !r.items) { asked.push(`> ${r.label}`); r.run(); await new Promise((d) => setTimeout(d, 0)); await new Promise((d) => setTimeout(d, 0)); }
-    out[`${k}.${lang}`] = { create: rows([create]), quick: rows(quick), pairs: pairs.map((x) => [x.id, x.label]), ...(lang === "en" ? { asked: [...asked] } : {}) };
+    out[`${k}.${lang}`] = { create: rows([create]), quick: rows(quick), pairs: pairs.map((x) => x.label), ...(lang === "en" ? { asked: [...asked] } : {}) };
   }
   asked.length = 0;
   reset([A, B]);

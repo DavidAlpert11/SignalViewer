@@ -652,7 +652,7 @@ class Store:
         timed = re.compile(r"\b(deriv|integ|lowpass|highpass|t)\b")
 
         def is_timed(d: DerivedDef) -> bool:
-            if d.op in with_rule("timed") or d.op in ("integral", "lowpass", "highpass", "vecsmooth", "py"):
+            if d.op in with_rule("timed") or d.op == "py":
                 return True
             return d.op == "expr" and bool(timed.search(str(d.params.get("text") or d.params.get("expr") or "")))
 
@@ -1091,7 +1091,7 @@ class Store:
             self._angles_of(op, sources, params)
         # NC2-F: the integral of a rate per hour counts in hours (lb/h -> lb) - where the unit follows from the sources; kept
         # with the recipe, so a recipe saved before keeps its numbers
-        if op == "integral" and not legacy and "per" not in params and (unit == "auto" or (unit is None and not (name or "").strip())):
+        if op in with_rule("per") and not legacy and "per" not in params and (unit == "auto" or (unit is None and not (name or "").strip())):
             per = rate_time(self._unit_of_signal(sources[0])) if sources else None
             if per:
                 params["per"] = per
@@ -1132,11 +1132,11 @@ class Store:
     def _angles_of(self, op: str, sources: List[str], params: dict) -> None:
         """A source that is an angle going through its wrap here (359 -> 1): written into a NEW recipe, so its derivative, its
         filter and a difference of it have no jump of a turn - a saved recipe keeps its numbers (as `nan`, `hold`)."""
-        from svcore.analysis import ANGLE_OPS, MULTI
-        if op not in ANGLE_OPS and op not in MULTI and op not in ("expr", "sub") or "angle" in params or op == "sub" and "wrap" in params:
+        wraps = op in with_rule("wrap")                  # a difference: `wrap`, the short way round
+        if not (wraps or op == "expr" or op in with_rule("angle") | with_rule("turns")) or "angle" in params or wraps and "wrap" in params:
             return
         per = [self.turn_of(s) for s in sources[:8]]
-        if op == "sub":
+        if wraps:
             if len(per) == 2 and any(per) and len({p for p in per if p}) == 1 and self._unit_of_signal(sources[0]) == self._unit_of_signal(sources[1]):
                 params["wrap"] = 360 if next(p for p in per if p) == 360.0 else "2pi"
         elif any(per):

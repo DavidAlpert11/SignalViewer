@@ -603,10 +603,14 @@ export interface NewerFile { version: number; reads: number }
 
 /** The card of an operation on signals (backend svcore/operations/card.py; GET /api/operations). */
 export type Words = { en: string; he: string };
+export interface OperationPlace { order: number; label: Words | null; title: Words | null; find: Words | null; help: Words | null; command: string }
+export interface OperationOption { key: string; label: Words; kind: string; default: unknown; auto: string | null; unit: string; min: number | null; choices: { value: string; label: Words }[]; hint: Words | null }
 export interface OperationCard {
-  id: string; label: Words; hint: Words | null; takes: "one" | "two" | "many"; order: number; offered: string[]; rules: string[]; editable: boolean; in_place: boolean;
-  options: { key: string; label: Words; kind: string; default: unknown; auto: string | null; unit: string; min: number | null; choices: { value: string; label: Words }[]; hint: Words | null }[];
+  id: string; label: Words; hint: Words | null; needs: Words | null; takes: "one" | "two" | "many"; order: number; reads: string | null; offered: Record<string, OperationPlace>; rules: string[];
+  editable: boolean; formula: boolean; in_place: boolean; change: string | null; components: [number, number] | null; options: OperationOption[];
 }
+/** An operation as a change on the signal itself (transforms.ts) */
+export interface OperationStep { expr?: string; scale?: number; offset?: number; dt?: number; unit?: string }
 
 export async function call<T>(url: string, body?: unknown, method = body === undefined ? "GET" : "POST", signal?: AbortSignal): Promise<T> {
   return (await send(url, body, method, signal)).json() as Promise<T>;
@@ -797,7 +801,8 @@ export const api = {
   /** unit (M3): written after the name; "auto" follows it from the sources; "" none; left out: followed only for a
    *  name made by the server */
   operations: () => call<OperationCard[]>("/api/operations"),
-  operationStep: (op: string, params: Record<string, unknown>) => call<{ step: { expr?: string; scale?: number; offset?: number; dt?: number; unit?: string } | null }>("/api/operations/step", { op, params }),
+  operationStep: (op: string, params: Record<string, unknown>, name = "") =>
+    call<{ step: OperationStep | null; op: string; params: Record<string, unknown> }>("/api/operations/step", { op, params, name }),
   createDerived: (op: string, sources: string[], params: Record<string, unknown>, name?: string, unit?: string) =>
     call<{ id: string; name: string; runs: RunInfo[] }>("/api/derived", { op, sources, params, name: name || null, ...(unit !== undefined ? { unit } : {}) }),
   restoreDerived: (items: { op: string; sources: string[]; params?: unknown; name?: string }[], order?: string[]) =>

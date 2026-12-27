@@ -5,6 +5,7 @@
 import { api, type RunInfo } from "./api";
 import { freeGroup } from "./frames";
 import { actions, useApp } from "./store";
+import { inWords, labelOver, offeredIn, signOf } from "./operations";
 
 export type PairBy = "order" | "names";
 interface Pairing { pairs: [string, string][]; left: string[] }
@@ -161,11 +162,9 @@ const fileLabel = (runs: RunInfo[], rid: string) => (runs.find((r) => r.id === r
 export const signalName = (runs: RunInfo[]) => (id: string) =>
   runs.find((r) => id.startsWith(r.id + "/"))?.signals.find((s) => s.id === id)?.name ?? id.slice(id.indexOf("/") + 1);
 
-const SYMBOL: Record<string, string> = { sub: "−", add: "+", mul: "×", div: "÷", absdiff: "|−|" };
-
 /** The group's name ("IMU − IMU2", "flight_a − flight_b") and each member's (its A's last part, else "x_y"). */
 export function pairNames(pairs: [string, string][], op: string, sides: [string, string], nameOf: (id: string) => string): { group: string; members: string[] } {
-  const group = `${sides[0] || "A"} ${SYMBOL[op] ?? op} ${sides[1] || "B"}`.replace(/\//g, "∕").replace(/\./g, "·");
+  const group = `${sides[0] || "A"} ${signOf(op).replace(/\s/g, "")} ${sides[1] || "B"}`.replace(/\//g, "∕").replace(/\./g, "·");
   const raw = pairs.map(([a, b]) => {
     const la = nameOf(a).replace(/\s*\[[^\]]*\]$/, "").split(".").pop()!, lb = nameOf(b).replace(/\s*\[[^\]]*\]$/, "").split(".").pop()!;
     return (la.toLowerCase() === lb.toLowerCase() ? la : `${la}_${lb}`).replace(/\//g, "∕");
@@ -227,7 +226,7 @@ async function makeOne(op: string, ids: string[]): Promise<void> {
 /** The operations a selection of several signals offers at once (the signal menus' Create signal ▸, Ctrl+K): two -
  *  A − B; two or more - the magnitude and the RMS across them; two files' or two prefixes' same names - A_i − B_i for
  *  every pair (one group, one Undo). `t` the words in the user's language. */
-export function selectionOps(ids: string[], t: (k: "selDiff" | "selNorm" | "selRms" | "selPairs" | "selPairsAdd" | "selPairsMore" | "selByOrder", p?: Record<string, string | number>) => string)
+export function selectionOps(ids: string[], t: (k: "selPairs" | "selPairsAdd" | "selPairsMore" | "selByOrder", p?: Record<string, string | number>) => string)
   : { id: string; label: string; run: () => void }[] {
   const uniq = [...new Set(ids)];
   if (uniq.length < 2) return [];
@@ -236,7 +235,10 @@ export function selectionOps(ids: string[], t: (k: "selDiff" | "selNorm" | "selR
   const fail = (e: unknown) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   const go = (f: () => Promise<unknown>) => () => { f().catch(fail); };
   const out = [];
-  if (uniq.length === 2) out.push({ id: "selDiff", label: t("selDiff", { a: nameOf(uniq[0]), b: nameOf(uniq[1]) }), run: go(() => makeOne("sub", uniq)) });
+  const names = uniq.map(nameOf);
+  const rows = (takes: "two" | "many") => offeredIn("together", takes).map((c) => ({ id: c.id, run: go(() => makeOne(c.id, uniq)),
+    label: takes === "two" ? inWords({ en: c.reads!, he: c.reads! }, { A: names[0], B: names[1] }) : labelOver(c, names) }));
+  if (uniq.length === 2) out.push(...rows("two"));
   // MT6: the pairs - same names in two files / prefixes, one name difference (vx / vx1), or two runs chosen in order
   const sp = selectionPairs(uniq, runs);
   if (sp) {
@@ -248,7 +250,6 @@ export function selectionOps(ids: string[], t: (k: "selDiff" | "selNorm" | "selR
       { id: "selPairsAdd", label: t("selPairsAdd", p) + tail, run: make("add") },
       { id: "selPairsMore", label: t("selPairsMore", p), run: () => useApp.setState({ analysisPairSeed: { A: pairs.map((x) => x[0]), B: pairs.map((x) => x[1]), by: how === "order" ? "order" : "names" }, panel: "analysis" }) });
   }
-  out.push({ id: "selNorm", label: t("selNorm", { n: uniq.length }), run: go(() => makeOne("norm", uniq)) },
-    { id: "selRms", label: t("selRms", { n: uniq.length }), run: go(() => makeOne("rmsof", uniq)) });
+  out.push(...rows("many"));
   return out;
 }

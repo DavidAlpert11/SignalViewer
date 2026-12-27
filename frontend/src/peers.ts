@@ -11,6 +11,7 @@ import { colorLines, newPlotSignal, sameSignalKey } from "./store/selectors";
 import { useApp } from "./store/state";
 import { copyBase, listRecordings, pinnedOf, recordingOf, type Recording } from "./recordings";
 import { inLinkSet } from "./linkSet";
+import { hasRule } from "./operations";
 
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
@@ -22,14 +23,12 @@ const sigOf = (runs: RunInfo[], id: string): SignalInfo | undefined => runs.find
 // The parameters the backend writes into every NEW recipe when they are not given (app/store.py
 // add_derived): C3 `nan`, C2b `hold`, 26.A3 `sampling`, `holes`. A request without them and the stored recipe
 // with them are the same signal (Link operations, "the same again" reusing a signal).
-const NAN_OPS = new Set(["sum", "mean", "min", "max", "norm", "rmsof", "integral", "expr"]);
-const HOLD_OPS = new Set(["add", "sub", "mul", "div", "absdiff", "mean", "sum", "min", "max", "norm", "rmsof", "expr"]);
-const SAMPLING_OPS = new Set(["lowpass", "highpass", "smooth", "rms"]);
+const under = (op: string | undefined, rule: string) => (op === "expr" ? rule !== "sampling" : hasRule(op, rule));     // (a formula is no card's)
 const withDefaults = (op: string | undefined, p: Record<string, unknown>): Record<string, unknown> => ({
   holes: true,
-  ...(op && NAN_OPS.has(op) ? { nan: "propagate" } : {}),
-  ...(op && HOLD_OPS.has(op) ? { hold: true } : {}),
-  ...(op && SAMPLING_OPS.has(op) ? { sampling: "time" } : {}),
+  ...(under(op, "nan") ? { nan: "propagate" } : {}),
+  ...(under(op, "hold") ? { hold: true } : {}),
+  ...(under(op, "sampling") ? { sampling: "time" } : {}),
   ...p,
 });
 

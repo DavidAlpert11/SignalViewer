@@ -14,7 +14,7 @@
 import { shownKeys } from "./keymap";
 import { byRecordingItem, toggleByRecording } from "./lineMenu";
 import { addModelPlace } from "./placeModel";
-import { api, type RunInfo } from "./api";
+import { api, type OperationCard, type OperationPlace, type RunInfo, type Words } from "./api";
 import { dictionaries, translate, type Lang, type TKey } from "./i18n";
 import { actions, activeTab, plotHasContent, setInspectorByUser, useApp, type AppState, type Plot } from "./store";
 import { pickPath } from "./store/selectors";
@@ -23,7 +23,8 @@ import { fuzzyQuery, fuzzyScore, fuzzyText, type FuzzyText } from "./fuzzy";
 import { menuSub, type SubCmd } from "./menuRows";
 import { MENU_COMMANDS } from "./commandsMenus";
 export { menuSub, type SubCmd };
-import { acrossRecordings, quickOpItems, twoLabel, TWO_OPS } from "./quickOps";
+import { acrossRecordings, manyOps, quickOpItems, twoLabel, twoOps } from "./quickOps";
+import { inWords, labelOver, offeredIn, withOperations } from "./operations";
 import { quickLabels } from "./quickLabels";
 import { listRecordings, recordingOf, recordingsOf } from "./recordings";
 import { errorsOf, twoLines } from "./errors";
@@ -65,7 +66,8 @@ type Tr = (k: TKey, p?: Record<string, string | number>) => string;
 
 export interface Command {
   id: string;
-  labelKey: TKey;
+  /** (an operation on signals has its words in its card: operations.ts) */
+  labelKey: TKey | Words;
   /** its group in Ctrl+K (the list's header) */
   group: TKey;
   needs?: Need;
@@ -75,6 +77,8 @@ export interface Command {
   label?: (tr: Tr, c: Ctx) => string;
   /** with `needs`: what else must hold - the need's words say what to do while it does not (DS2) */
   ok?: (c: Ctx) => boolean;
+  /** the words it is found by instead of kw_<id> (an operation's card) */
+  find?: Words | null;
   /** words it is found by beside kw_<id> (both languages; a generated command: the formula functions) */
   words?: string;
   /** its one line of help when it has no hp_<id> */
@@ -163,16 +167,19 @@ const plotType = (c: Ctx, m: "hist" | "contour") => { if (c.plot) actions.setPlo
 /* the quick operations of the selection (quickOps.ts): the same items as the right-click of selected chips / rows,
    run from there - their labels name the signals ("Roll − Pitch") */
 const quick = (c: Ctx) => quickOpItems(c.sel, c.selPlot);
-const MANY = [["sum", "mroSum"], ["mean", "mroMean"], ["norm", "selNorm"], ["rms", "selRms"]] as const;
-const TWO_IDS = TWO_OPS.map(([op, swap]) => `sel-${op}${swap ? "-ba" : ""}`);
 function runQuick(c: Ctx, label: string) {
   const it = quick(c).find((x) => x.label === label && !x.heading);
   if (it) it.run();
 }
-const twoText = (c: Ctx, i: number) => {
-  const lab = quickLabels(c.sel, st().runs);
-  return twoLabel(TWO_OPS[i][0], lab.get(c.sel[0])!, lab.get(c.sel[1])!, TWO_OPS[i][1]);
-};
+const selNames = (c: Ctx) => { const lab = quickLabels(c.sel, st().runs); return c.sel.map((id) => lab.get(id)!); };
+/* one row for each operation offered over a selection (svcore/operations: a card says where, and its words) */
+const operationRow = (c: OperationCard, at: OperationPlace, id: string, needs: Need, text: (x: Ctx) => string): Command =>
+  ({ id, labelKey: at.title ?? c.label, find: at.find ?? c.label, helpOf: (l) => inWords(at.help ?? c.hint ?? at.title ?? c.label, undefined, l), group: "cmdGSel", icon: "Analysis", needs,
+    label: (_tr, x) => text(x), run: (x) => runQuick(x, text(x)) });
+const operationRows = (): Command[] => [
+  ...twoOps().map(({ c, at, cmd, swap }) => operationRow(c, at, cmd, "sel2", (x) => { const [a, b] = selNames(x); return twoLabel(c.id, a, b, swap); })),
+  ...manyOps().map(({ c, at, cmd }) => operationRow(c, at, cmd, "sel3", (x) => labelOver(c, selNames(x)))),
+];
 const pairsText = (c: Ctx, tr: Tr) => {
   const ac = acrossRecordings(c.sel, st().runs)!;
   return tr("selPairs", { a: ac.recs[0].label, b: ac.recs[1].label, n: ac.names.length });
@@ -265,10 +272,7 @@ export const COMMANDS: Command[] = [
   { id: "mrs-overview", labelKey: "mrsCmdOverview", group: "ovTitle", icon: "Plus", run: () => stripCommand("overview") },
   { id: "mrs-tab", labelKey: "mrsCmdTab", group: "bandTitle", icon: "Plus", run: () => stripCommand("tab") },
   /* ---------------------------------------------------------------- the selected signals (Ctrl+click chips or rows) */
-  ...TWO_OPS.map((_op, i): Command => ({ id: TWO_IDS[i], labelKey: `cmd_${TWO_IDS[i]}` as TKey, group: "cmdGSel", icon: "Analysis", needs: "sel2",
-    label: (_tr, c) => twoText(c, i), run: (c) => runQuick(c, twoText(c, i)) })),
-  ...MANY.map(([op, key]): Command => ({ id: `sel-${op}`, labelKey: `cmd_sel-${op}` as TKey, group: "cmdGSel", icon: "Analysis", needs: "sel3",
-    label: (tr, c) => tr(key, { n: c.sel.length }), run: (c) => runQuick(c, translate(st().lang, key, { n: c.sel.length })) })),
+  // (the operations over a selection stand here: operationRows, below)
   { id: "sel-pairs", labelKey: "cmd_sel-pairs", group: "cmdGSel", icon: "Analysis", needs: "pairs",
     label: (tr, c) => (needMet("tworec", c) ? pairsText(c, tr) : namePairs(c, tr)!.label),
     run: (c) => (needMet("tworec", c) ? runQuick(c, pairsText(c, (k, p) => translate(st().lang, k, p))) : namePairs(c)?.run()) },
@@ -431,6 +435,16 @@ export const COMMANDS: Command[] = [
   // DS2: the commands of the chip's, the plot's, the span's, a file's and a row's menus (commandsMenus.ts)
   ...MENU_COMMANDS,
 ];
+/* the operations' rows, before the pairs' - put in when the cards have arrived; those offered on one line are found by their
+   names too, and open its *Create signal* list */
+let rowIds: string[] = [];
+withOperations(() => {
+  const rows = operationRows(), had = new Set(rowIds);
+  const rest = COMMANDS.filter((c) => !had.has(c.id)), at = rest.findIndex((c) => c.id === "sel-pairs");
+  COMMANDS.splice(0, COMMANDS.length, ...rest.slice(0, at), ...rows, ...rest.slice(at));
+  rowIds = rows.map((c) => c.id);
+  COMMANDS.find((c) => c.id === "line-create")!.words = offeredIn("quick").flatMap((c) => { const w = c.offered.quick.find ?? c.label; return [w.en, w.he]; }).join(" ");
+});
 
 /* ------------------------------------------------------------------ the runs that need a few lines */
 const lineSig = (c: Ctx) => {
@@ -482,6 +496,8 @@ const otherLang = (l: Lang): Lang => (l === "he" ? "en" : "he");
 const word = (k: string, l: Lang) => ((dictionaries[l] ?? dictionaries.en) as Record<string, string>)[k] ?? "";
 /** its keywords in both languages ("" when it has none) */
 export const kwText = (id: string) => `${word(`kw_${id}`, "en")} ${word(`kw_${id}`, "he")}`.trim();
+/** its name in a language: a key's words, or its own */
+const nameOf = (c: Command, l: Lang) => (typeof c.labelKey === "string" ? translate(l, c.labelKey) : inWords(c.labelKey, undefined, l));
 
 /** One row of Ctrl+K, as the ranking sees it. */
 export interface Entry {
@@ -505,11 +521,11 @@ export function entryOf(c: Command, lang: Lang, ctx: Ctx = context()): Entry | n
   if (c.when && !c.when(ctx)) return null;
   const tr: Tr = (k, p) => translate(lang, k, p);
   const met = isMet(c, ctx);
-  const label = (met || !c.needs) && c.label ? c.label(tr, ctx) : tr(c.labelKey);
-  const other = translate(otherLang(lang), c.labelKey);
+  const label = (met || !c.needs) && c.label ? c.label(tr, ctx) : nameOf(c, lang);
+  const other = nameOf(c, otherLang(lang));
   return {
     id: c.id, label, group: tr(c.group), keys: c.keys && shownKeys(c.keys), help: word(`hp_${c.id}`, lang) || c.helpOf?.(lang) || undefined,
-    more: `${tr(c.group)} ${kwText(c.id)} ${other} ${c.words ?? ""}`,
+    more: `${tr(c.group)} ${c.find ? `${c.find.en} ${c.find.he}` : kwText(c.id)} ${other} ${c.words ?? ""}`,
     unmet: met ? undefined : tr(needKey(c.needs!)),
     sub: c.sub && met ? () => c.sub!(tr, ctx) : undefined, time: c.time, late: c.late,
     run: () => c.run(ctx),

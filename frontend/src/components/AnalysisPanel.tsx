@@ -1,7 +1,7 @@
 import TrustBadge from "./TrustBadge";
 import { createPairGroup, pairSides, pairSignals, signalName, type PairBy } from "../pairs";
 import { useEffect, useMemo, useState } from "react";
-import { api, type RunInfo } from "../api";
+import { api, type OperationOption, type RunInfo } from "../api";
 import { fileMark, showFileTags, actions, activeTab, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
@@ -15,8 +15,9 @@ import { keep, useKept } from "../kept";
 import FormulaInput from "./FormulaInput";
 import MultiSignalPicker from "./MultiSignalPicker";
 import { resolveFormula } from "../formulaRefs";
-import { card, cardsOf } from "../operations";
-import { clearAllEdits, editInPlace, FX_ONE_OPS, opFormula, stepOf } from "../transforms";
+import { card, cardsOf, hasRule, inWords, recipeOf, signOf, stepOf } from "../operations";
+import OperationFields from "./OperationFields";
+import { clearAllEdits, editInPlace } from "../transforms";
 import { AXES, createFrameGroup, createSmoothGroup, frameGroupName, smoothGroupName, smoothLabels, suggestFrames, type Frame, type FrameSuggestion, type Qty } from "../frames";
 import { groupDerived, memberLabel } from "../signalGroups";
 import { rangeKey, type PreviewLine } from "../store";
@@ -36,26 +37,13 @@ import { parenProblem, VAR_E, VAR_PI, VAR_T, VAR_X } from "../formulaHelp";
 const X_VARS = [VAR_X, VAR_T, VAR_PI, VAR_E];
 
 type Kind = "one" | "two" | "many" | "fx" | "frame" | "vector" | "ins" | "py";   // vector: ANC (VectorSection)   // ins: IMU navigation (svcore/ins.py)   // py: the user's own Python operations (T31)
-// TR19: several pairs at once (pairs.ts)
-const PAIR_OPS = new Set(["sub", "add", "mul", "div", "absdiff"]);
 const KIND_LABEL = { one: "kindOne", two: "kindTwo", many: "kindMany", fx: "formula", frame: "kindFrame", vector: "ancKindVector", ins: "kindIns", py: "kindOne" } as const;
 const KIND_DESC = { one: "kindOneDesc", two: "kindTwoDesc", many: "kindManyDesc", fx: "kindFxDesc", frame: "kindFrameDesc", vector: "ancKindVectorDesc", ins: "kindInsDesc", py: "kindPyDesc" } as const;
 // US-1: the hint folded into the option - "One signal (derivative, filter…)": the list is "Made from", and "One signal"
 // alone read as the result
 const KIND_EX = { one: "kindOneEx", two: "kindTwoEx", many: "kindManyEx", fx: "kindFxEx", py: "kindPyEx" } as const;
-const UNARY: [string, TKey][] = [
-  ["integral", "opIntegral"], ["abs", "opAbs"], ["negate", "opNegate"],
-  ["normalize", "opNormalize"], ["affine", "opAffine"], ["smooth", "opSmooth"], ["rms", "opRms"], ["lowpass", "opLowpass"], ["highpass", "opHighpass"],
-  ["exprx", "opExprX"],
-  // ANC C2: formula functions as operations (a new signal: the formula; an edit: a step of the ƒ change)
-  ["shift", "ancOpShift"], ["unwrap", "ancOpUnwrap"], ["wrap360", "ancOpWrap360"], ["wrap180", "ancOpWrap180"], ["todeg", "ancOpToDeg"], ["torad", "ancOpToRad"], ["demean", "ancOpDemean"], ["detrend", "ancOpDetrend"],
-  ["bandpass", "ancOpBandpass"], ["movstd", "ancOpMovstd"], ["envelope", "ancOpEnvelope"],
-];
-const BINARY: [string, string][] = [["sub", "A − B"], ["add", "A + B"], ["mul", "A × B"], ["div", "A ÷ B"], ["absdiff", "|A − B|"]];
-const MULTI: [string, TKey][] = [["mean", "opMean"], ["sum", "opSum"], ["min", "opMin"], ["max", "opMax"], ["norm", "opNorm"],
-  ["rmsof", "opRmsOf"], ["vecsmooth", "opVecSmooth"]];      // TR19: RMS across the signals      // Q102: 2-3 components of one vector, a window in seconds, one signal each
-// C3b: the several-signal operations with a missing-data choice (svcore/analysis.py NAN_OPS)
-const NAN_MANY = new Set(["mean", "sum", "min", "max", "norm", "rmsof"]);
+/** The first operation of a kind: what Create starts from. */
+const firstOf = (k: "one" | "two" | "many") => cardsOf(k)[0]?.id ?? "";
 // Frame conversion (svcore/analysis.py "frame"): one derived signal per output axis, the three
 // made as one nested group (frames.ts). A vector (velocity...) only rotates; a position also moves
 // its origin, so the frames differ.
@@ -82,7 +70,7 @@ export default function AnalysisPanel() {
 
   const [kind, setKind] = useKept<Kind>("cr.kind", "one");
   const [py, setPy] = useState<PyChoice | null>(null);
-  const [op, setOp] = useKept("cr.op", "derivative");
+  const [op, setOp] = useKept("cr.op", firstOf("one"));
   const [a, setA] = useKept("cr.a", "", true);
   const [b, setB] = useKept("cr.b", "", true);
   const [many, setManyRaw] = useKept<string[]>("cr.many", []);
@@ -96,20 +84,15 @@ export default function AnalysisPanel() {
   const [sideA, setSideA] = useKept<string[]>("cr.sideA", []);
   const [sideB, setSideB] = useKept<string[]>("cr.sideB", []);
   const [pairBy, setPairBy] = useState<PairBy>("names");
-  // 26.A3: smooth / RMS windows in seconds - null = about 10 samples of the chosen signal (until typed)
-  const [windowSecRaw, setWindowSec] = useState<number | null>(null);
-  const [cutoffRaw, setCutoff] = useState<number | null>(null);   // null = 10 Hz, or a tenth of the rate when that is not below half of it
-  const [smoothSec, setSmoothSec] = useState(1);              // vector smoothing window (s)
-  const [smoothLla, setSmoothLla] = useState(false);          // the components are lat / lon [/ alt]
+  // the options typed, by their names in the cards (one window for every operation with a window); none yet: what the card says -
+  // its default, or the signal's own (26.A3: a window of about 10 of its samples; a cut-off of 10 Hz, or a tenth of the rate
+  // when that is not below half of it)
+  const [typed, setTyped] = useState<Record<string, unknown>>({});
   // a derivative / integral of the signal's real updates (owner, 2026-11-03): every sample, its own
   // slower rate, or the samples where another signal (a 0/1 "updated" flag) is 1
   const [upd, setUpd] = useState<"every" | "hz" | "flag">("every");
   const [updHz, setUpdHz] = useState(10);
   const [updFlag, setUpdFlag] = useState("");
-  const [shiftSec, setShiftSec] = useState(0.1);          // ANC: shift(x, s)
-  const [band, setBand] = useState<[number, number]>([1, 10]);   // ANC: bandpass(x, f1, f2)
-  const [gain, setGain] = useState(1);
-  const [bias, setBias] = useState(0);
   const multi = useApp((s) => s.multi);
   const multiSigs = Array.from(new Set(multi.map((m) => m.sig)));
   const [alignment, setAlignment] = useState("linear");
@@ -203,7 +186,7 @@ export default function AnalysisPanel() {
   const pairSeed = useApp((s) => s.analysisPairSeed);
   useEffect(() => {
     if (!pairSeed) return;
-    setKind("two"); setOp("sub"); setPaired(true); setSideA(pairSeed.A); setSideB(pairSeed.B); setPairBy(pairSeed.by);
+    setKind("two"); setOp(firstOf("two")); setPaired(true); setSideA(pairSeed.A); setSideB(pairSeed.B); setPairBy(pairSeed.by);
     useApp.setState({ analysisPairSeed: null });
     // (the setters of kept.ts never change)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -218,14 +201,14 @@ export default function AnalysisPanel() {
     const s = useApp.getState().runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === editReq);
     if (!s || !canEditHowMade(s)) return;
     const p = s.params ?? {}, src = s.sources!, o = s.op!;
-    const num = (k: string) => (typeof p[k] === "number" ? (p[k] as number) : null);
+    const c = card(o);
     if (o === "expr") { setKind("fx"); setOp("expr"); setFx(typeof p.text === "string" ? p.text : String(p.expr ?? "")); }
-    else if (UNARY.some(([v]) => v === o)) {
+    else if (c?.takes === "one") {
       setKind("one"); setOp(o); setBatch(false); setOutput("new"); setA(src[0]);
-      setWindowSec(num("seconds")); setCutoff(num("cutoff")); setGain(num("gain") ?? 1); setBias(num("bias") ?? 0);
+      setTyped(Object.fromEntries(c.options.filter((x) => typeof p[x.key] === "number").map((x) => [x.key, p[x.key]])));
       const u = p.update as { hz?: number; flag?: boolean } | undefined;
       if (u?.hz) { setUpd("hz"); setUpdHz(u.hz); } else if (u?.flag && src[1]) { setUpd("flag"); setUpdFlag(src[1]); } else setUpd("every");
-    } else if (BINARY.some(([v]) => v === o)) { setKind("two"); setPaired(false); setOp(o); setA(src[0]); setB(src[1]); }
+    } else if (c?.takes === "two") { setKind("two"); setPaired(false); setOp(o); setA(src[0]); setB(src[1]); }
     else { setKind("many"); setOp(o); setMany(src); }
     if (typeof p.alignment === "string") setAlignment(p.alignment);
     setNanPolicy(typeof p.nan === "string" && p.nan !== "propagate" && p.nan !== "legacy" ? "skip" : "propagate");
@@ -233,7 +216,7 @@ export default function AnalysisPanel() {
     // (the setters of kept.ts never change)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editReq]);
-  const editable = !!editing && (kind === "fx" || kind === "one" || kind === "two" || kind === "many") && op !== "vecsmooth";
+  const editable = !!editing && (kind === "fx" || kind === "one" || kind === "two" || kind === "many") && !card(op)?.components;
   /** the made signal made again with what the fields say (one Undo: the message's, which puts the old one back) */
   const saveEdit = async () => {
     if (!editing || !editable) return;
@@ -241,7 +224,7 @@ export default function AnalysisPanel() {
     if (kind === "fx") {
       if (!fxRes || fxRes.error) return;
       call = ["expr", { expr: fxRes.expr, text: fx.trim(), alignment, ...(fxRes.pinned ? { pinned: fxRes.pinned } : {}), ...(nanSent !== "propagate" ? { nan: nanSent } : {}) }, fxRes.sources];
-    } else call = derivedCall(kind === "one" ? [a] : kind === "two" ? [a, b] : many);
+    } else call = await derivedCall(kind === "one" ? [a] : kind === "two" ? [a, b] : many);
     const [cOp, cParams, cSources] = call;
     if (!cSources.length || cSources.some((x) => !x)) return;
     const group = editing.item.params?.group;          // a member of a group stays in it
@@ -267,7 +250,7 @@ export default function AnalysisPanel() {
   ];
 
   const switchKind = (k: Kind) => {
-    setKind(k); setOp(k === "one" ? "derivative" : k === "two" ? "sub" : k === "many" ? "mean" : k === "frame" ? "frame" : k === "ins" ? "ins" : k === "vector" ? "vector" : k === "py" ? "py" : "expr");
+    setKind(k); setOp(k === "one" || k === "two" || k === "many" ? firstOf(k) : k === "frame" ? "frame" : k === "ins" ? "ins" : k === "vector" ? "vector" : k === "py" ? "py" : "expr");
     if (k === "frame" && vec.every((x) => !x)) {
       if (frameSugs.length) applySug(frameSugs[0]);       // what the names suggest (T30); the user confirms
       else {                                               // else the active plot's signals, in order, as a start
@@ -285,7 +268,8 @@ export default function AnalysisPanel() {
     return p;
   };
   const fxRes = kind === "fx" && fx.trim() ? resolveFormula(fx, runs, tr) : null;
-  const isX = kind === "one" && op === "exprx";
+  const fields = kind === "one" || kind === "many" ? card(op)?.options ?? [] : [];
+  const isX = fields.some((o) => o.kind === "expression");
   // Q89: other names in the expression are signals of each chosen signal's own file ("sin(x) + Speed")
   const xHomes = isX ? Array.from(new Set((batch ? many : [a]).filter(Boolean).map((id) => homeRun(runs, id)))) : [];
   const xCanon = (() => {
@@ -297,31 +281,38 @@ export default function AnalysisPanel() {
   })();
   const rateOf = (id: string) => runs.flatMap((r) => r.signals).find((s) => s.id === id)?.rate ?? 0;
   const autoSec = (() => { const hz = rateOf(batch ? many[0] ?? "" : a); return hz > 0 ? Number((10 / hz).toPrecision(2)) : 0.1; })();
-  const windowSec = windowSecRaw ?? autoSec;
-  const cutoff = cutoffRaw ?? defaultCutoff(rateOf(batch ? many[0] ?? "" : a));
-  const updOp = op === "integral" || !!card(op)?.options.some((o) => o.kind === "update");
+  /** an option as it stands; the angle's unit is one with the frames' */
+  const value = (o: OperationOption): unknown => o.key === "angle_unit" ? unit : typed[o.key] ?? (o.auto === "window" ? autoSec : o.auto === "cutoff" ? defaultCutoff(rateOf(batch ? many[0] ?? "" : a)) : o.default);
+  const setOption = (key: string, v: unknown) => (key === "angle_unit" ? setUnit(v as "deg" | "rad") : setTyped((was) => ({ ...was, [key]: v })));
+  const updOp = fields.some((o) => o.kind === "update");
   const [updOpen, setUpdOpen] = useState(false);
   const update = !updOp || upd === "every" ? undefined : upd === "hz" ? { hz: updHz } : { flag: true };
-  // C3b: the operations with a missing-data choice (an integral of updates has its own samples: none)
-  const nanOp = kind === "many" ? NAN_MANY.has(op) : kind === "fx" || (kind === "one" && op === "integral" && output === "new" && !update);
+  // C3b: the operations with a missing-data choice (one of updates has its own samples: none)
+  const nanOp = kind === "fx" || ((kind === "many" || (kind === "one" && output === "new" && !update)) && hasRule(op, "nan"));
+  const nanRuns = hasRule(op, "running");                // a missing value reaches all after it: its choice is to bridge it
   // REV B1: a formula bridges an input's gap (a straight line) - "skip" does not apply to it
   const nanFx = kind === "fx";
   const nanSent = nanFx && nanPolicy === "skip" ? "bridge" : nanPolicy;
-  const params = { seconds: windowSec, cutoff, alignment, gain, bias, expr: xCanon?.text ?? xexpr, ...(update ? { update } : {}),
-    ...(nanOp ? { nan: nanSent } : {}), shift: shiftSec, f1: band[0], f2: band[1], rad: unit === "rad" };
+  // what is sent, and kept in the recipe: the whole form as up to 1.64, whatever the operation reads - the same signal made
+  // before and after is the same to Link operations (investigation.ts leaves out what is not read) - and its own options
+  const inForm = (key: string) => { const o = cardsOf("one").flatMap((c) => c.options).find((x) => x.key === key); return o && value(o); };
+  const params = { seconds: inForm("seconds"), cutoff: inForm("cutoff"), alignment, gain: inForm("gain"), bias: inForm("bias"), expr: xCanon?.text ?? xexpr, ...(update ? { update } : {}),
+    ...(nanOp ? { nan: nanSent } : {}), shift: inForm("shift"), f1: inForm("f1"), f2: inForm("f2"), rad: unit === "rad",
+    ...Object.fromEntries(fields.filter((o) => o.kind !== "update" && o.kind !== "expression").map((o) => [o.key, value(o)])) };
   const xProblem = !isX ? null : !xexpr.trim() ? "" : (() => {
     const p = parenProblem(xexpr);
     if (p) return t(p);
     return xCanon?.error ?? null;
   })();
+  // a result for each source, as a group (a vector's components smoothed: frames.ts)
+  const parts = kind === "many" ? card(op)?.components ?? null : null;
+  const own = (key: string) => { const o = fields.find((x) => x.key === key); return o && value(o); };
+  const smoothSec = Number(own("window")), smoothKind = own("kind") === "lla" ? "lla" as const : "vector" as const;
+  const vecSmoothOk = !!parts && many.length >= parts[0] && many.length <= parts[1] && smoothSec > 0;
   const sigName = (id: string) => runs.flatMap((r) => r.signals).find((s) => s.id === id)?.name ?? id;
   /** the operation, its parameters and its sources, for a new signal made from `sources` */
-  const derivedCall = (sources: string[]): [string, Record<string, unknown>, string[]] => {
-    if (kind === "one" && FX_ONE_OPS.has(op)) {                  // ANC C2: the formula of that function
-      const f = opFormula(op, params) ?? "x";
-      return ["expr", { expr: f.replace(/\bx\b/g, "v0"), text: f.replace(/\bx\b/g, `{${sigName(sources[0])}}`) }, [sources[0]]];
-    }
-    if (!isX || !xCanon) return [op, params, update?.flag ? [...sources, updFlag] : sources];
+  const derivedCall = async (sources: string[]): Promise<[string, Record<string, unknown>, string[]]> => {
+    if (!isX || !xCanon) return recipeOf(op, params, update?.flag ? [...sources, updFlag] : sources);
     // x -> v0, {Name} -> v1.. : the named signals of x's own file are sources too
     const home = homeRun(runs, sources[0]);
     const names = xCanon.names;
@@ -387,11 +378,11 @@ export default function AnalysisPanel() {
       finally { setBusy(false); }
       return;
     }
-    if (kind === "many" && op === "vecsmooth") {
+    if (parts) {
       if (!vecSmoothOk) return;
       setBusy(true);
       try {
-        const ids = await createSmoothGroup(many, smoothSec, smoothLla ? "lla" : "vector", name.trim() || undefined, alignment);
+        const ids = await createSmoothGroup(many, smoothSec, smoothKind, name.trim() || undefined, alignment);
         if (addToPlot) actions.addSignals(ids);
         setName(""); setResUnit(""); markUsed();
       } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
@@ -420,7 +411,7 @@ export default function AnalysisPanel() {
     try {
       const madeIds: string[] = [];
       for (const sources of jobs) {
-        const [jOp, jParams, jSources] = kind === "py" ? ["py", pyParams, sources] : derivedCall(sources);
+        const [jOp, jParams, jSources] = kind === "py" ? ["py", pyParams, sources] : await derivedCall(sources);
         // Link operations: Speed of run_a and of run_b both chosen - the second was made with the first
         if (useApp.getState().linkEdits && findDerived(useApp.getState().runs, jOp, jParams, jSources)) continue;
         const r = await api.createDerived(jOp, jSources, jParams, jobs.length === 1 ? name : undefined, jobs.length === 1 ? sentUnit : undefined);
@@ -464,13 +455,13 @@ export default function AnalysisPanel() {
       } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
       return;
     }
-    if (kind === "many" && op === "vecsmooth") {
+    if (parts) {
       if (!vecSmoothOk) return;
       const base = name.trim() || smoothGroupName(smoothSec);
       try {
-        const lbls = smoothLabels(many, smoothLla ? "lla" : "vector");
+        const lbls = smoothLabels(many, smoothKind);
         const lines = await Promise.all(lbls.map(async (lbl, axis) => {
-          const d = await api.previewDerived("vecsmooth", many, { window: smoothSec, kind: smoothLla ? "lla" : "vector", alignment, axis }, r?.[0] ?? null, r?.[1] ?? null);
+          const d = await api.previewDerived("vecsmooth", many, { window: smoothSec, kind: smoothKind, alignment, axis }, r?.[0] ?? null, r?.[1] ?? null);
           return { label: `${base}.${lbl}`, x: d.x, y: d.y };
         }));
         showLines(lines, pvWhere === "separate");
@@ -480,7 +471,7 @@ export default function AnalysisPanel() {
     if (kind === "fx" && (!fxRes || fxRes.error)) return;
     const sources0 = kind === "fx" ? fxRes!.sources : kind === "py" ? pySources : kind === "one" ? [a] : kind === "two" ? [a, b] : many;
     const [pOp, pParams, sources] = kind === "fx" ? ["expr", { expr: fxRes!.expr, text: fx, alignment, ...(nanSent !== "propagate" ? { nan: nanSent } : {}) }, sources0] as const
-      : kind === "py" ? ["py", pyParams, sources0] as const : derivedCall(sources0);
+      : kind === "py" ? ["py", pyParams, sources0] as const : await derivedCall(sources0);
     if (kind === "py" && !py) return;
     if (sources.some((x) => !x)) return;
     try {
@@ -500,8 +491,7 @@ export default function AnalysisPanel() {
     </div>
   );
 
-  const vecSmoothOk = many.length >= 2 && many.length <= 3 && smoothSec > 0;
-  const canCreate = kind === "many" && op === "vecsmooth" ? vecSmoothOk
+  const canCreate = parts ? vecSmoothOk
     : kind === "frame" ? frSrc !== frDst && frameSources.every((x) => !!x) && refOk
     : kind === "py" ? !!py && pySources.length >= py.op.inputs && pySources.every((x) => !!x)
     : kind === "fx" ? !!fxRes && !fxRes.error
@@ -541,10 +531,7 @@ export default function AnalysisPanel() {
           </>}
           {kind !== "fx" && kind !== "frame" && kind !== "ins" && kind !== "vector" && kind !== "py" && <label className="afield"><span>{t("operation")}</span>
             <select value={op} onChange={(e) => setOp(e.target.value)}>
-              {(kind === "one" || kind === "two" || kind === "many") && cardsOf(kind).map((c) => <option key={c.id} value={c.id}>{c.label[lang]}</option>)}
-              {kind === "one" && UNARY.map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}
-              {kind === "two" && BINARY.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              {kind === "many" && MULTI.map(([v, k]) => <option key={v} value={v}>{t(k)}</option>)}
+              {cardsOf(kind).map((c) => <option key={c.id} value={c.id}>{inWords(c.label)}</option>)}
             </select>
           </label>}
 
@@ -567,32 +554,8 @@ export default function AnalysisPanel() {
                 onSubmit={() => { if (canCreate && !busy) void create(); }} />
               {xProblem ? <p className="hint err fx-err">{xProblem}</p>
                 : <p className="hint fx-help">{batch && many.length > 1 ? t("tfExprHintMany", { n: many.length }) : t("tfExprHint")}</p>}</div>}
-            {(op === "smooth" || op === "rms") && (
-              <label className="afield" title={t("windowSecHint")}><span>{t("smoothWindowSec")}</span>
-                <input type="number" className="win-sec" aria-label={t("smoothWindowSec")} min={0} step="any" value={windowSec} onChange={(e) => setWindowSec(+e.target.value > 0 ? +e.target.value : null)} /></label>
-            )}
-            {op === "affine" && (
-              <div className="arow">
-                <label className="afield"><span>k</span><input type="number" step="any" aria-label="k" value={gain} onChange={(e) => setGain(+e.target.value)} /></label>
-                <label className="afield"><span>c</span><input type="number" step="any" aria-label="c" value={bias} onChange={(e) => setBias(+e.target.value)} /></label>
-              </div>
-            )}
-            {op === "shift" && <label className="afield" title={t("ancShiftHint")}><span>{t("ancShiftSec")}</span>
-              <input type="number" className="anc-shift" step="any" aria-label={t("ancShiftSec")} value={shiftSec} onChange={(e) => setShiftSec(+e.target.value)} /></label>}
-            {op === "bandpass" && <div className="arow">
-              <label className="afield"><span>f1 (Hz)</span><input type="number" min={0} step="any" aria-label="f1" value={band[0]} onChange={(e) => setBand([+e.target.value, band[1]])} /></label>
-              <label className="afield"><span>f2 (Hz)</span><input type="number" min={0} step="any" aria-label="f2" value={band[1]} onChange={(e) => setBand([band[0], +e.target.value])} /></label>
-            </div>}
-            {op === "movstd" && <label className="afield" title={t("windowSecHint")}><span>{t("smoothWindowSec")}</span>
-              <input type="number" min={0} step="any" aria-label={t("smoothWindowSec")} value={windowSec} onChange={(e) => setWindowSec(+e.target.value > 0 ? +e.target.value : null)} /></label>}
-            {["unwrap", "wrap360", "wrap180"].includes(op) && <label className="afield"><span>{t("angleUnit")}</span>
-              <select value={unit} onChange={(e) => setUnit(e.target.value as "deg" | "rad")}>
-                <option value="deg">{t("unitDeg")}</option><option value="rad">{t("unitRad")}</option></select></label>}
-            {FX_ONE_OPS.has(op) && <p className="hint anc-op-hint">{t(`ancHint_${op}` as TKey)}</p>}
-            {(op === "lowpass" || op === "highpass") && (
-              <label className="afield" title={t("cutoffHint")}><span>{t("cutoffHz")}</span>
-                <input type="number" min={0} step="any" aria-label={t("cutoffHz")} value={cutoff} onChange={(e) => setCutoff(+e.target.value)} /></label>
-            )}
+            <OperationFields options={fields} value={value} set={setOption} />
+            {card(op)?.hint && <p className="hint anc-op-hint">{inWords(card(op)!.hint!)}</p>}
             {/* RW-1.5: folded - most signals update on every sample; open while another choice is set */}
             {updOp && <details className="upd-more" open={updOpen || upd !== "every"} onToggle={(e) => setUpdOpen((e.target as HTMLDetailsElement).open)}>
               <summary>{t("updMore")}</summary>
@@ -623,18 +586,16 @@ export default function AnalysisPanel() {
                 </select></label>
               {pairing && (sideA.length > 0 || sideB.length > 0) && <div className="hint pair-list">
                 <b>{t("pairsFound", { n: pairing.pairs.length })}</b>
-                <ul>{pairing.pairs.map(([x, y]) => <li key={x + y}>{signalName(runs)(x)} {PAIR_OPS.has(op) ? BINARY.find((o) => o[0] === op)?.[1].replace(/A|B/g, "").trim() : op} {signalName(runs)(y)}</li>)}</ul>
+                <ul>{pairing.pairs.map(([x, y]) => <li key={x + y}>{signalName(runs)(x)} {signOf(op)} {signalName(runs)(y)}</li>)}</ul>
                 {pairing.left.length > 0 && <p className="hint err">{t("pairsLeft", { list: pairing.left.map(signalName(runs)).join(", ") })}</p>}
               </div>}
             </>}
           </>}
 
           {kind === "many" && <MultiSignalPicker options={options} value={many} onChange={setMany} quick={quick} stale={manyUsed} />}
-          {kind === "many" && op === "vecsmooth" && <>
-            <label className="afield"><span>{t("smoothWindowSec")}</span>
-              <input type="number" className="vs-window" aria-label={t("smoothWindowSec")} min={0} step="any" value={smoothSec} onChange={(e) => setSmoothSec(+e.target.value)} /></label>
-            <label className="check"><input type="checkbox" className="vs-lla" checked={smoothLla} onChange={(e) => setSmoothLla(e.target.checked)} />{t("smoothLla")}</label>
-            <p className="hint">{many.length > 3 || (many.length > 0 && many.length < 2) ? t("smoothNeeds") : t("smoothHint")}</p>
+          {parts && <>
+            <OperationFields options={fields} value={value} set={setOption} />
+            <p className="hint">{inWords(many.length > 0 && !(many.length >= parts[0] && many.length <= parts[1]) ? card(op)!.needs! : card(op)!.hint!)}</p>
           </>}
 
           {kind === "frame" && <>
@@ -692,10 +653,10 @@ export default function AnalysisPanel() {
             <div className="afield nan-field"><span>{t("nanTitle")}</span>
               <select aria-label={t("nanTitle")} value={nanPolicy} onChange={(e) => setNanPolicy(e.target.value as typeof nanPolicy)}>
                 <option value="propagate">{t("nanPropagate")}</option>
-                <option value="skip">{t(op === "integral" || nanFx ? "nanBridge" : "nanSkip")}</option>
+                <option value="skip">{t(nanRuns || nanFx ? "nanBridge" : "nanSkip")}</option>
               </select>
               <p className="hint" style={{ fontSize: "var(--fs-s)", margin: "4px 0 0" }}>
-                {t(nanPolicy === "propagate" ? (op === "integral" ? "nanPropagateHintInt" : "nanPropagateHint") : op === "integral" || nanFx ? "nanBridgeHint" : "nanSkipHint")}</p>
+                {t(nanPolicy === "propagate" ? (nanRuns ? "nanPropagateHintInt" : "nanPropagateHint") : nanRuns || nanFx ? "nanBridgeHint" : "nanSkipHint")}</p>
             </div>
           )}
 
@@ -712,7 +673,7 @@ export default function AnalysisPanel() {
               <input value={name} onChange={(e) => setName(e.target.value)}
                 placeholder={kind === "frame" ? frameGroupName(frSrc, frDst, qty) : t("auto")} /></label>
           )}
-          {!editing && (kind === "fx" || ((kind === "one" || kind === "two" || kind === "many") && !batch && output !== "edit" && !pairing && op !== "vecsmooth")) && (
+          {!editing && (kind === "fx" || ((kind === "one" || kind === "two" || kind === "many") && !batch && output !== "edit" && !pairing && !parts)) && (
             <label className="afield res-unit"><span>{t("resultUnit")}</span>
               <input value={resUnit} dir="ltr" onChange={(e) => setResUnit(e.target.value)} placeholder={t("resultUnitAuto")} title={t("resultUnitHint")} /></label>
           )}
@@ -724,7 +685,7 @@ export default function AnalysisPanel() {
                 <option value="none">{t("frameAddNone")}</option>
               </select></label>
           )}
-          {kind === "two" && !paired && (op === "sub" || op === "absdiff") && a && b && <ErrorSegments a={a} b={b} alignment={alignment} />}
+          {kind === "two" && !paired && hasRule(op, "error") && a && b && <ErrorSegments a={a} b={b} alignment={alignment} />}
           {!(kind === "one" && output === "edit") && kind !== "frame" && kind !== "ins" && kind !== "vector" && !editing && <label className="acheck"><input type="checkbox" checked={addToPlot} onChange={(e) => setAddToPlot(e.target.checked)} />{t("addToActivePlot")}</label>}
           {kind === "frame" && (
             <div className="afield"><span>{t("previewWhere")}</span>

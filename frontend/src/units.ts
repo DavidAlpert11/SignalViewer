@@ -110,12 +110,6 @@ const USUAL: [ConvGroup, string, string][] = [
   ["coord", "deg·1e7", "deg"],
 ] as [ConvGroup, string, string][];
 
-/** *Radians → degrees* and back as an operation: of a rate when the signal is one (rad/s → deg/s), of an angle else. */
-export function angleConversion(op: "todeg" | "torad", unit?: string | null): UnitConversion {
-  const c = canonUnit(unit), [from, to] = op === "todeg" ? ["rad", "deg"] : ["deg", "rad"];
-  return c && familyOf(c) === "rate" ? between("rate", `${from}/s`, `${to}/s`) : between("angle", from, to);
-}
-
 /** A full turn in an angle's unit (360, 2π), 0 for anything that is no angle. */
 export const turnIn = (unit: string | null | undefined): number => { const c = canonUnit(unit); return c === "deg" ? 360 : c === "rad" ? 2 * Math.PI : 0; };
 

@@ -106,18 +106,9 @@
    "-"
   ],
   "pairs": [
-   [
-    "selDiff",
-    "Roll [deg] − Pitch [deg]"
-   ],
-   [
-    "selNorm",
-    "Magnitude ‖·‖ of the 2"
-   ],
-   [
-    "selRms",
-    "RMS across the 2"
-   ]
+   "Roll [deg] − Pitch [deg]",
+   "Magnitude ‖·‖ of the 2",
+   "RMS across the 2"
   ],
   "asked": [
    "> Derivative (d/dt)",
@@ -343,18 +334,9 @@
    "-"
   ],
   "pairs": [
-   [
-    "selDiff",
-    "Roll [deg] − Roll [deg]"
-   ],
-   [
-    "selNorm",
-    "Magnitude ‖·‖ of the 2"
-   ],
-   [
-    "selRms",
-    "RMS across the 2"
-   ]
+   "Roll [deg] − Roll [deg]",
+   "Magnitude ‖·‖ of the 2",
+   "RMS across the 2"
   ],
   "asked": [
    "> Derivative (d/dt)",
@@ -576,14 +558,8 @@
    "-"
   ],
   "pairs": [
-   [
-    "selNorm",
-    "Magnitude ‖·‖ of the 3"
-   ],
-   [
-    "selRms",
-    "RMS across the 3"
-   ]
+   "Magnitude ‖·‖ of the 3",
+   "RMS across the 3"
   ],
   "asked": [
    "> Derivative (d/dt)",
@@ -805,26 +781,11 @@
    "-"
   ],
   "pairs": [
-   [
-    "selPairs",
-    "Differences in pairs: a − b (2 pairs)"
-   ],
-   [
-    "selPairsAdd",
-    "Sums in pairs: a + b (2 pairs)"
-   ],
-   [
-    "selPairsMore",
-    "Another operation on the pairs a / b…"
-   ],
-   [
-    "selNorm",
-    "Magnitude ‖·‖ of the 4"
-   ],
-   [
-    "selRms",
-    "RMS across the 4"
-   ]
+   "Differences in pairs: a − b (2 pairs)",
+   "Sums in pairs: a + b (2 pairs)",
+   "Another operation on the pairs a / b…",
+   "Magnitude ‖·‖ of the 4",
+   "RMS across the 4"
   ],
   "asked": [
    "> Derivative (d/dt)",
@@ -1213,18 +1174,9 @@
    "-"
   ],
   "pairs": [
-   [
-    "selDiff",
-    "Roll [deg] − Pitch [deg]"
-   ],
-   [
-    "selNorm",
-    "גודל ‖·‖ של 2 הסיגנלים"
-   ],
-   [
-    "selRms",
-    "RMS על פני 2 הסיגנלים"
-   ]
+   "Roll [deg] − Pitch [deg]",
+   "גודל ‖·‖ של 2 הסיגנלים",
+   "RMS על פני 2 הסיגנלים"
   ]
  },
  "across.he": {
@@ -1294,18 +1246,9 @@
    "-"
   ],
   "pairs": [
-   [
-    "selDiff",
-    "Roll [deg] − Roll [deg]"
-   ],
-   [
-    "selNorm",
-    "גודל ‖·‖ של 2 הסיגנלים"
-   ],
-   [
-    "selRms",
-    "RMS על פני 2 הסיגנלים"
-   ]
+   "Roll [deg] − Roll [deg]",
+   "גודל ‖·‖ של 2 הסיגנלים",
+   "RMS על פני 2 הסיגנלים"
   ]
  },
  "three.he": {
@@ -1371,14 +1314,8 @@
    "-"
   ],
   "pairs": [
-   [
-    "selNorm",
-    "גודל ‖·‖ של 3 הסיגנלים"
-   ],
-   [
-    "selRms",
-    "RMS על פני 3 הסיגנלים"
-   ]
+   "גודל ‖·‖ של 3 הסיגנלים",
+   "RMS על פני 3 הסיגנלים"
   ]
  },
  "pairs.he": {
@@ -1464,26 +1401,11 @@
    "-"
   ],
   "pairs": [
-   [
-    "selPairs",
-    "הפרשים בזוגות: a − b (2 זוגות)"
-   ],
-   [
-    "selPairsAdd",
-    "סכומים בזוגות: a + b (2 זוגות)"
-   ],
-   [
-    "selPairsMore",
-    "פעולה אחרת על הזוגות a / b…"
-   ],
-   [
-    "selNorm",
-    "גודל ‖·‖ של 4 הסיגנלים"
-   ],
-   [
-    "selRms",
-    "RMS על פני 4 הסיגנלים"
-   ]
+   "הפרשים בזוגות: a − b (2 זוגות)",
+   "סכומים בזוגות: a + b (2 זוגות)",
+   "פעולה אחרת על הזוגות a / b…",
+   "גודל ‖·‖ של 4 הסיגנלים",
+   "RMS על פני 4 הסיגנלים"
   ]
  },
  "pairGroups": [

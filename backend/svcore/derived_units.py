@@ -1,8 +1,7 @@
 """The unit of a made (derived) signal, from its operation and its sources' units (student review M3).
 
 Only what follows for sure is given; anything else is None (no unit rather than a wrong one):
-  - an operation that keeps the unit (abs, negate, filters, smooth, min / max / mean / sum of one unit, a - b);
-  - derivative: unit/s, integral: unit·s (m/s -> m);
+  - an operation described by a card (svcore/operations): what its `unit` says;
   - a formula: rad() / deg(), x·pi/180 of degrees (rad) and x·180/pi of radians (deg), a sum / difference of one
     unit, a product or quotient with plain numbers, unit-keeping functions (abs, lowpass, smooth, deriv, integ...).
 """
@@ -12,12 +11,11 @@ from typing import Dict, List, Optional, Sequence
 
 from svcore import units as un
 from svcore.operations import card
+from svcore.operations.card import same_unit as _same
 from svcore.units import per_second, rate_time, times_second
 
 _UNIT = re.compile(r"\s*[\[(]([^\[\]()]*[A-Za-z%°µΩ‰/][^\[\]()]*)[\])]\s*$")   # as frontend/src/units.ts unitOf
 
-KEEP_OPS = {"abs", "negate", "smooth", "lowpass", "highpass", "rms", "mean", "min", "max", "sum", "add", "sub",
-            "absdiff", "rmsof", "norm"}
 KEEP_FUNCS = {"abs", "lowpass", "highpass", "smooth", "smooth_s", "min", "max", "clip", "round", "floor", "ceil",
               "wrap180", "wrap360"}
 
@@ -25,11 +23,6 @@ KEEP_FUNCS = {"abs", "lowpass", "highpass", "smooth", "smooth_s", "min", "max", 
 def unit_of(name: str) -> Optional[str]:
     m = _UNIT.search(name)
     return m.group(1).strip() if m else None
-
-
-def _same(units: Sequence[Optional[str]]) -> Optional[str]:
-    us = set(units)
-    return units[0] if len(us) == 1 and units and units[0] else None
 
 
 def _is_num(n: ast.AST) -> bool:
@@ -135,19 +128,10 @@ def infer_unit(op: str, params: dict, source_units: Sequence[Optional[str]]) -> 
     c = card(op)
     if c:
         return c.unit(units, params)
-    if op in KEEP_OPS:
-        return _same(units)
-    if op == "integral":
-        if units[0] and params.get("per") and params["per"] == rate_time(units[0]):
-            return units[0].rpartition("/")[0]
-        return times_second(units[0]) if units[0] else None
     if op == "frame":                                   # a position is computed in metres and degrees; a vector only turns
         if params.get("qty") == "position":
             return "deg" if params.get("dst") == "lla" and int(params.get("axis", 0) or 0) < 2 else "m"
         return _same(units[:3])
-    if op == "vecsmooth":
-        k = int(params.get("axis", 0) or 0)
-        return units[k] if k < len(units) else None
     if op == "vector":                                  # ANC: svcore/vectors.py
         fn = str(params.get("fn", ""))
         if fn in ("angle", "attangle") or (fn in ("attconv", "attcompose", "atterror") and params.get("out", "euler") == "euler"):
@@ -168,8 +152,6 @@ def infer_unit(op: str, params: dict, source_units: Sequence[Optional[str]]) -> 
         if fn == "integ":
             return times_second(same) if same else None
         return None
-    if op == "affine":                                # a gain / offset: the unit kept only for a plain offset
-        return units[0] if float(params.get("scale", params.get("gain", 1)) or 1) == 1 else None
     if op == "expr":
         try:
             tree = ast.parse(str(params.get("expr", "")).replace("^", "**"), mode="eval")
