@@ -39,13 +39,13 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 
 | | Task | State |
 |---|---|---|
-| 0.1 | The start measured | see *Numbers of the start* |
+| 0.1 | The start measured | done: *Numbers of the start* |
 | 0.2 | This file cut to what is open | done |
-| 0.3 | The card of an operation, one done as the pattern | in work |
-| A | ARCH-3: every operation a card | not started |
-| B | ARCH-2: the study engine | not started |
-| C | TST-1, ARCH-2: build and layers | not started |
-| D | ARCH-2: typed answers of objects and maps | not started |
+| 0.3 | The card of an operation, one done as the pattern | merged b46ee6b2 (`svcore/operations/`, ARCHITECTURE.md *The card of an operation*) |
+| A | ARCH-3: every operation a card | in work since 2026-12-27, branch `claude/v165-A` |
+| B | ARCH-2: the study engine | in work since 2026-12-27, branch `claude/v165-B` |
+| C | TST-1, ARCH-2: build and layers | in work since 2026-12-27, branch `claude/v165-C` |
+| D | ARCH-2: typed answers of objects and maps | in work since 2026-12-27, branch `claude/v165-D` |
 | E | MENU-1 and the small ones of OPEN-1 | not started |
 | I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; not started |
 | W | WCH-1 (What changed, Where they parted) | approved 2026-12-27; not started |
@@ -57,7 +57,13 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 
 **Numbers of the start** (this cloud machine, 4 cores; the end is compared with them):
 
-NUMBERS
+| | 2026-12-27, before 1.65 |
+|---|---|
+| Backend, whole, `-n 4` | 27 min 36 s; 5,727 passed, 40 skipped, 1 failed: `test_demo`'s minute, 61.9 s alone on this machine too. Up to 4 light processes ran beside it now and then: a little long |
+| The same, added up | 105 minutes of one core; 50 tests of 5,768 take 34 %, 300 take 75 %; `test_study_cases` 14 min, `test_sweep_head` 6.6, `test_report_rp1` 4 |
+| tsc / Vitest / mypy / lint / arch | 55 / 34 / 75 / 2 / 5 s; all green (tsc and mypy side by side) |
+| A build on GitHub (1.64.0) | 81 - 90 minutes a system, 70 - 74 of them the backend tests |
+| *derivative* named | in 38 files of the code; an operation added in about 13 |
 
 ## Open beside 1.65
 
@@ -289,6 +295,8 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-27 (night), 1.65 begun: wave 0 done (numbers above; this file cut; the card of an operation, 1,401 answers of 1.64 recorded and the same). The owner approved CMP-1 with two corrections, WCH-1, HIP-1. Checks: the card's backend files 139,
+  Vitest of the area 60, e2e test_update_rate, test_derived_edits, test_link_set, test_fx_quick_ops, test_student_review, test_sweeps_flow (68 passed). Wave 1 started: A, B, C, D side by side.
 - 2026-12-27 (evening), planning 1.65: IMP-1, MENU-1 and DRV-1 reproduced in the app, MAP-1 measured (spec 1.65); no code of the app changed, no checks run.
 - 2026-12-27 (afternoon), `v1.64.0` moved to 325599d9 and released: three more tests that held only on a fast or a Unix machine (`tests/whole_line.py`); os-check and ci green before the tag. 1.65 opened for planning.
 - 2026-12-27 (noon), the build of `v1.64.0` failed. The app: `command_reader` took `C:\...\python.exe` for the program (`_program_at`); five `/api/events/auto` at once took 29 s for 0.3 s of
