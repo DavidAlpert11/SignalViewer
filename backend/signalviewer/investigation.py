@@ -14,7 +14,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from app.reportparts_base import S
-from app.reportparts_investigate import answer_sentence, between, look_first, none_said, nums, short_head, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
+from app.reportparts_investigate import answer_sentence, between, change_said, look_first, none_said, nums, short_head, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
 from app.store import Store
 from svcore import verdicts as vd
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
@@ -365,10 +365,10 @@ def changed(a) -> Tuple[int, Dict[str, Any], List[str]]:
     rows = []
     k = max(1.0, req.k)
     for x in items:
-        if x["status"] not in ("changed", "same") or x.get("skip"):
+        if x["status"] not in ("changed", "same", "unsure") or x.get("skip"):
             continue
         s = x.get("strength")
-        rows.append(vd.row(f"what changed · {x['name']}", vd.FAIL if x["status"] == "changed" else vd.PASS,
+        rows.append(vd.row(f"what changed · {x['name']}", {"changed": vd.FAIL, "unsure": vd.NOT_EVALUATED}.get(x["status"], vd.PASS),
                            run=recs[0].name, signal=x["name"], kind="changed", measured=s, unit="x noise", limit=k,
                            margin=None if s is None else k - s, at=x.get("t"),
                            rule=f"within {k:g} x its usual noise"))
@@ -400,26 +400,26 @@ def changed_lines(inv: Dict[str, Any]) -> List[str]:
     """The table for people: the signals that changed, earliest first, then the compared file's column."""
     b0, b1 = inv["base"]
     out = [f"What changed in {inv['name']} between {tsec(inv['from'])} and {tsec(inv['to'])} s - each signal against its "
-           f"own usual level before ({tsec(b0)} .. {tsec(b1)} s)", CAVEAT_CHANGED, ""]
+           f"own behaviour before ({tsec(b0)} .. {tsec(b1)} s, and all it did earlier)", CAVEAT_CHANGED, ""]
     live = [x for x in inv["items"] if x["status"] == "changed" and not x.get("skip")]
     cmp = inv.get("compared")
     if live:
         out.append(f"Changed, earliest first ({len(live)}):")
-        head = ["#", "signal", "changed at", "from --from", "direction", "stays", "strength"]
+        head = ["#", "signal", "changed at", "from --from", "what", "stays", "how much"]
         if cmp and cmp.get("items"):
             head.append(f"in {cmp['name']}")
         rows = []
         for i, x in enumerate(live):
+            what, size = change_said(x, S["en"])
             r = [str(i + 1), x["name"], _t(x.get("t")), f"{x['rel']:+.3g} s" if x.get("rel") is not None else "-",
-                 "up" if x.get("up") else "down", f"{100 * x.get('stay', 0):.0f} %",
-                 f"{strength(x.get('strength', 0))} x noise"]
+                 what, f"{100 * x.get('stay', 0):.0f} %", size if x.get("kind") in ("scatter", "frozen") or x.get("of") == "steps" else size + " x noise"]
             if cmp and cmp.get("items"):
                 c = cmp["items"].get(x["name"]) or {"status": "missing"}
                 r.append(f"changed at {_t(c.get('t'))}" if c["status"] == "changed" else str(c["status"]))
             rows.append(r)
         out += _table(head, rows)
     else:
-        out.append("Nothing changed: every signal stayed within its usual level.")
+        out.append("Nothing changed: every signal went on as it did before.")
     if cmp is not None and not cmp.get("items"):
         out.append(f"{cmp['name']} could not be lined up ({cmp.get('why', '')}): its column is left out.")
     elif cmp:
@@ -428,6 +428,9 @@ def changed_lines(inv: Dict[str, Any]) -> List[str]:
                    f"(its time = this one's + {cmp['shift']:.6g} s).")
     same = [x["name"] for x in inv["items"] if x["status"] == "same" and not x.get("skip")]
     out += ["", f"The same ({len(same)}): {', '.join(same) if same else 'none'}"]
+    unsure = [x["name"] for x in inv["items"] if x["status"] == "unsure" and not x.get("skip")]
+    if unsure:
+        out.append(f"Cannot tell, too few samples before the moment ({len(unsure)}): {', '.join(unsure)}")
     if inv["skipped"]:
         out.append("Left out: " + ", ".join(f"{n} {_words(k)}" for k, n in inv["skipped"].items()))
     nodata = [x["name"] for x in inv["items"] if x["status"] == "nodata"]

@@ -94,8 +94,10 @@ from where to look first - an order of events, never a cause.
 signalviewer-cli changed FILE --from T0 --to T1 [--compare OTHER [--state NAME]] [--signals "A, B"] --json
 ```
 
-Each signal against its own usual level before `--from`: which left it first up to `--to` (`items`, earliest first:
-`t`, `rel` from `--from`, `up`, `stay`, `strength` in its usual noise), `clusters` of changes close together.
+Each signal against its own behaviour before `--from`: which changed first up to `--to` (`items`, earliest first:
+`t`, `rel` from `--from`, `kind` - level, value, slope (a climb that bent), cycle (left its regular motion), scatter (shakes
+more or less: `times`), frozen (`seconds`) -, `up`, `stay`, `strength` in its usual noise; `of: steps`: it had none; status
+`unsure`: too few samples before to tell), `clusters` of changes close together.
 `--compare OTHER` runs the same on another recording, lined up from its start (or the same state's start), as a
 column beside each signal (`compared.items`): changed there too - not what sets this run apart. Exit 0 something
 changed, 3 nothing did; nothing before `--from` to learn the usual level from is an error (put `--from` later).

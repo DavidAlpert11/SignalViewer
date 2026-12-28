@@ -318,6 +318,7 @@ def tsec(v: Optional[float]) -> str:
     return "—" if v is None else sec(v, 6)
 
 
+SHARE_CAP = 1000.0      # of a reference that stood still (all zeros) there is no percent of its range to say: 3e16 % says nothing
 STRENGTH_CAP = 999.0    # how far beyond its usual noise a change is said, up to this (the screen's cap too): a signal
                         # still before the moment has a noise of ~0 and a ratio of 1e14 that means only "any change"
 
@@ -327,6 +328,23 @@ def strength(v: Optional[float]) -> str:
     if v is None:
         return "—"
     return "> %g" % STRENGTH_CAP if v > STRENGTH_CAP else "%.3g" % v
+
+
+def change_said(x: Dict, S_: Dict[str, Any]) -> Tuple[str, str]:
+    """(what changed, how much) of one changed signal (svcore/firstchange.py `kind`) - the screen's words (changeSaid.ts)."""
+    kind, K, Z = x.get("kind"), S_["wc_kind"], S_["wc_size"]
+    if kind == "scatter":
+        return K["more" if x.get("up") else "less"], Z["scatter"].format(x="%.2g" % x["times"]) if x.get("times") else Z["steps"]
+    if kind == "frozen":
+        return K["frozen"], Z["frozen"].format(s="%.3g" % x["seconds"])
+    size = Z["steps"] if x.get("of") == "steps" else strength(x.get("strength"))
+    if kind == "cycle":
+        return K["cycle"], size
+    if kind == "slope":
+        before, after = x["slopes"]
+        way = "turned" if before * after < 0 and abs(after) > 0.1 * abs(before) else ("" if before > 0 else "drops_") + ("faster" if abs(after) > abs(before) else "slower")
+        return K[way], size
+    return S_["wc_up"] if x.get("up") else S_["wc_down"], size
 
 
 def sec(t: float, sig: int = 4) -> str:
@@ -625,7 +643,7 @@ def changed(p: Part, rids: List[str], arg: str, o: Dict):
             head.append(S_["wc_col_in"].format(name=st.get(other).name))
         rows = []
         for x in shown:
-            r = [x["name"], rel(x["t"]), S_["wc_up"] if x.get("up") else S_["wc_down"], strength(x.get("strength")),
+            r = [x["name"], rel(x["t"]), *change_said(x, S_),
                  "—" if x.get("score") is None else "%d" % round(100 * float(x["score"]))]
             if with_cmp and cmp:
                 c = cmp["items"].get(x["name"]) or {"status": "missing"}
@@ -648,6 +666,9 @@ def changed(p: Part, rids: List[str], arg: str, o: Dict):
             p.say(S_["wc_cmp"].format(name=oname, how=how, s=fmt(cmp.get("shift"))))
     same = [x["name"] for x in items if x["status"] == "same"]
     p.say(S_["wc_same"].format(n=len(same), list=_list(same, 12) if same else "—"))
+    unsure = [x["name"] for x in items if x["status"] == "unsure"]
+    if unsure:
+        p.say(S_["wc_unsure"].format(n=len(unsure), list=_list(unsure, 12)))
     if res["skipped"]:
         p.say(S_["wc_left"].format(list=", ".join("%s: %d" % (S_["pa_skip"].get(k, k), n) for k, n in res["skipped"].items())))
     nodata = [x["name"] for x in items if x["status"] == "nodata"]
@@ -806,7 +827,7 @@ def story_sentence(e: Dict, ref: str, lang: str = "en", tags: Tags = None, rng: 
         back = W["back"].format(t=t4(e["back"])) if e.get("back") is not None else ""
         value, lo_, hi_, extreme = n4s(e["value"], lo, hi, e["extreme"])
         return W["outside" if w.count(e, sig) == 1 else "outside_n"].format(sig=w.said(e, sig), ref=L(ref), value=value, lo=lo_, hi=hi_, extreme=extreme,
-                                   pct=i(_g(100 * e["beyond"], ".0f")), back=back, after=w.after(e, L(ref)))
+                                   share=W["out_share"].format(pct=i(_g(100 * e["beyond"], ".0f")), ref=L(ref)) if e["beyond"] < SHARE_CAP else "", back=back, after=w.after(e, L(ref)))
     if k == "limit":
         until = W["until"].format(t=t4(e["until"])) if e.get("until") is not None else W["to_end"]
         return W["limit" if len(sig) == 1 else "limit_n"].format(sig=w.names(sig), side=W["side"].get(e["side"], e["side"]), value=n4(e["value"]), run=L(e["run"]),
@@ -990,7 +1011,7 @@ def answer_sentence(res: Dict, lang: str = "en", tags: Tags = None) -> str:
     if a["copy"]:
         out = [W["copy"].format(names=w.names(names, 3), at=at)]
     elif len(names) == 1:
-        out = [W["one_digits" if times and a["in"] == "digits" else "one"].format(name=w.names(names), at=at)]
+        out = [W["one_digits" if a["in"] == "digits" else "one"].format(name=w.names(names), at=at)]
         if times:
             out[0] += W["by_" + a["in"]].format(x=i(times))
         out[0] += "."
@@ -1000,6 +1021,9 @@ def answer_sentence(res: Dict, lang: str = "en", tags: Tags = None) -> str:
             out.append(W["farthest"].format(name=w.names([a["signal"]]), by=W["size_" + a["in"]].format(x=i(times))))
         if a.get("stayed"):
             out.append(W["stayed"].format(names=w.names(a["stayed"], 3)))
+    for x in a.get("mayBeEarlier", [])[:3]:              # known only to a window: said, and it ties no one
+        x0, x1 = moments([x["t0"], x["t1"]])
+        out.append(W["may"].format(name=w.names([x["signal"]]), at=w.W["between"].format(a=i(x0), b=i(x1))))
     if a["then"]:
         items = [W["later_about" if g["about"] else "later"].format(names=w.names(g["signals"]), dt=i(_g(g["after"], ".2g" if g["about"] else ".3g")))
                  for g in a["then"]]

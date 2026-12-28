@@ -270,7 +270,8 @@ def test_the_pump_pair_short_and_true():
     tq = r["story"][0]
     assert tq["kind"] == "state" and tq["signals"][0].startswith("motor.torque") and tq["t"] == pytest.approx(3.0)
     assert (tq["a"], tq["b"]) == (pytest.approx(1.0), pytest.approx(1.1)) and tq["otherSwitch"] is None
-    assert [e["signals"][0].split(" [")[0] for e in _kinds(r, "parted")] == ["shaft.speed", "pump.flow", "line.pressure"]
+    # (WCH-1: pump.flow 3.1 .. 4.94 s and line.pressure 4.4 .. 7.16 s overlap: one line, in the order of their middle times)
+    assert [n.split(" [")[0] for e in _kinds(r, "parted") for n in e["signals"]][:3] == ["shaft.speed", "pump.flow", "line.pressure"]
     assert _kinds(r, "outside")[0]["signals"][0].startswith("shaft.speed")
     assert len(r["story"]) <= 8 and not any(x.get("afterCascade") for x in r["ranked"])
     rb = where_parted(st._source(), PartedRequest(runsA=[a], runsB=[b], reference="B"))

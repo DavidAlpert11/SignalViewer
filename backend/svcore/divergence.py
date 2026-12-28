@@ -1682,7 +1682,8 @@ def _times(th: Dict, dt_: np.ndarray, i0: int, i1: int, spike: np.ndarray, sprea
             if mc["over"][seg].any() and not got:
                 got.append(np.where(mc["over"][seg], np.abs(mc["m"][seg]) / n, 0.0))
         best = [float(np.nanmax(x)) for x in got if len(x) and np.isfinite(x).any()]
-    return (_r(max(best)) if best else None), "noise"
+    # (beside arithmetic's own dust there is no noise to count in: "1e15 times its noise" of a pair with none - WCH-1)
+    return (_r(max(best)), "noise") if best and max(best) < 1e6 else (None, "digits" if best else "noise")
 
 
 def only_noise(s: Series, lo: float, hi: float) -> bool:
@@ -1940,25 +1941,52 @@ def chain(ranked: List[Dict], r1: float, min_r: float = 0.5) -> Dict:
     return {"nodes": [x["name"] for x in nodes], "edges": edges}
 
 
+VAGUE = 3.0             # known to a window this many times as wide as two others it overlaps: it does not tie THEM together
+
+
+def _wide(x: Dict) -> float:
+    """How closely a parting is known: its window (t +- its uncertainty), never closer than its own sample period."""
+    return max(2.0 * float(x.get("tUncertainty") or 0.0), 1.0 / (x.get("rate") or 1e9))
+
+
+def surely_after(p: Dict, q: Dict) -> bool:
+    """q parted after p: their windows (t +- `tUncertainty`) do not overlap, and they are not within half the coarser sample
+    period of the two - on the same sample of the coarser one."""
+    per = max(1.0 / (p.get("rate") or 1e9), 1.0 / (q.get("rate") or 1e9))
+    return q["t"] - p["t"] > max(0.5 * per, float(p.get("tUncertainty") or 0.0) + float(q.get("tUncertainty") or 0.0))
+
+
 def ties(ranked: List[Dict]) -> List[Dict]:
-    """The ranked signals in groups of ties: one parted within half the coarser sample period of the group's first (of
-    the two signals') - they fall on the same sample of the coarser one - or within either one's `tUncertainty` (a
-    measured pair's smoothing): their order cannot be told. Never chained
-    on: a noise-free cascade parts one sample after another, and that order is the answer (firstchange.clusters' 3 x
-    the period, chained from one member to the next, made such a cascade one group). Sets each one's `group`."""
-    out: List[Dict] = []
-    first: Optional[Dict] = None
+    """The ranked signals in groups of ties, their order told pair by pair (WCH-1): one joins the group before it when it is
+    surely after none of that group (`surely_after`). A signal known only to a wide window (`vague`: VAGUE x as wide as two
+    others that ARE in order, both inside its window) is a group of its own, last, and no reason to call the others a tie:
+    one 1 Hz signal known to 12 .. 28 s made 19.99 .. 20.01 and 20.05 .. 21.23 "their order cannot be told". Never chained
+    on: a noise-free cascade parts one sample after another, and that order is the answer. Sets each one's `group` (and
+    `vague`)."""
+    vague = []
     for x in ranked:
-        if first is not None:
-            per = max(1.0 / (first.get("rate") or 1e9), 1.0 / (x.get("rate") or 1e9))
-            if x["t"] - first["t"] <= max(0.5 * per, first.get("tUncertainty", 0.0), x.get("tUncertainty", 0.0)):
-                out[-1]["names"].append(x["name"])
-                out[-1]["t1"] = x["t"]
-                x["group"] = len(out) - 1
-                continue
-        first = x
-        out.append({"t0": x["t"], "t1": x["t"], "names": [x["name"]]})
+        x.pop("vague", None)
+        near = [y for y in ranked if y is not x and VAGUE * _wide(y) <= _wide(x) and not surely_after(x, y) and not surely_after(y, x)]
+        near.sort(key=lambda y: float(y["t"]))
+        if any(surely_after(p, near[-1]) for p in near[:-1]):
+            vague.append(x)
+    out: List[Dict] = []
+    members: List[List[Dict]] = []
+    for x in ranked:
+        if any(x is v for v in vague):
+            continue
+        if members and not any(surely_after(p, x) for p in members[-1]):
+            members[-1].append(x)
+            out[-1]["names"].append(x["name"])
+            out[-1]["t1"] = x["t"]
+        else:
+            members.append([x])
+            out.append({"t0": x["t"], "t1": x["t"], "names": [x["name"]]})
         x["group"] = len(out) - 1
+    for x in vague:
+        x["vague"] = True
+        x["group"] = len(out)
+        out.append({"t0": x["t"], "t1": x["t"], "names": [x["name"]], "vague": True})
     return out
 
 

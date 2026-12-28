@@ -288,6 +288,20 @@ def test_partings_closer_than_their_uncertainty_are_one_group():
     assert [g["names"] for g in dv.ties(ranked)] == [["a", "b"], ["c"]]
 
 
+def test_one_vague_signal_does_not_tie_the_others():
+    """WCH-1: a 1 Hz signal known to 12 .. 28 s made 19.99 .. 20.01 and 20.05 .. 21.23 "their order cannot be told"."""
+    ranked = [{"name": "slow", "t": 20.0, "rate": 1.0, "tUncertainty": 8.0}, {"name": "cause", "t": 20.0, "rate": 100.0, "tUncertainty": 0.01},
+              {"name": "effect", "t": 20.64, "rate": 100.0, "tUncertainty": 0.59}]
+    assert [(g["names"], g.get("vague")) for g in dv.ties(ranked)] == [(["cause"], None), (["effect"], None), (["slow"], True)]
+    assert ranked[0]["vague"] and [x["group"] for x in ranked] == [2, 0, 1]
+    # noise free: the 1 Hz one is known to its own second only
+    ranked = [{"name": "slow", "t": 20.0, "rate": 1.0}, {"name": "cause", "t": 20.0, "rate": 100.0}, {"name": "effect", "t": 20.41, "rate": 100.0}]
+    assert [g["names"] for g in dv.ties(ranked)] == [["cause"], ["effect"], ["slow"]]
+    # two that overlap alone are a tie, however wide one is: nothing says which was first
+    ranked = [{"name": "slow", "t": 20.0, "rate": 1.0, "tUncertainty": 8.0}, {"name": "cause", "t": 20.0, "rate": 100.0, "tUncertainty": 0.01}]
+    assert [g["names"] for g in dv.ties(ranked)] == [["slow", "cause"]]
+
+
 def _sig6(a):
     return np.array([float(f"{v:.6g}") for v in a])
 
@@ -510,7 +524,17 @@ def test_the_example_the_signal_nearest_the_parameter_first_the_chain_in_the_mod
     for p, q in zip(r["ranked"], r["ranked"][1:]):
         assert q["follows"]["name"] == p["name"] and (q["follows"]["lag"] is None or q["follows"]["lag"] > 0)
     # the measured ones rise slowly through their threshold: an uncertain time, and ties where they overlap
-    assert all(y["tUncertainty"] > 0.3 for y in r["ranked"][1:]) and len(set(gs)) >= 3
+    assert all(y["tUncertainty"] > 0.3 for y in r["ranked"][1:]) and len(set(gs)) >= 2
+    # WCH-1: the order is told pair by pair - two of one group have windows that overlap, and a new group begins only with one
+    # whose window begins after another's of the group before it ended (three groups were told here, of windows that overlapped)
+    win = lambda x: (x["t"] - x["tUncertainty"], x["t"] + x["tUncertainty"])                                 # noqa: E731
+    for i, p in enumerate(r["ranked"]):
+        for q in r["ranked"][i + 1:]:
+            if q["group"] == p["group"]:
+                assert win(q)[0] <= win(p)[1], (p["name"], q["name"])
+    for g in set(gs) - {0}:
+        first = next(x for x in r["ranked"] if x["group"] == g)
+        assert any(win(first)[0] > win(p)[1] for p in r["ranked"] if p["group"] == g - 1)
     assert {_bare(x["name"]) for x in r["same"]} == {"cmd.current", "ambient.temp"}
     sk = {_bare(x["name"]): x["skip"] for x in r["skipped"]}
     assert sk == {"supply.voltage": "constant", "param.kt": "constantDiffers"}
