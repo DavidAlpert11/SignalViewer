@@ -88,15 +88,10 @@ def _run_tab(pg, name):
 
 
 def _folds(pg):
-    """The Run screen with all of it open - the command and the results' folder with their *Edit* and *Change*, Advanced and
-    the stop conditions of the plan line: the tests click what these hold. A user opens them by their names."""
-    if pg.locator(".sw-run .rn-fold[aria-expanded=false]").count():
-        pg.locator(".sw-run .rn-fold").click()
+    """The Run screen with all of it open - Advanced and the stop conditions of the plan line: the tests click what these hold.
+    A user opens them by their names."""
     if pg.locator(".sw-run .rn-adv-btn").count():                            # (the demo and a table alone have none)
         _more(pg, "Advanced")
-    for b in (".rn-edit", ".rn-results-edit"):
-        if pg.locator(f".sw-run {b}[aria-expanded=false]").count():
-            pg.locator(f".sw-run {b}").click()
     pg.evaluate("document.querySelectorAll('.sw-run .lp-stop-when').forEach(d => { d.open = true })")
 
 
@@ -137,14 +132,13 @@ def _field(pg, sel, value):
 
 
 def _command(pg, whole):
-    """RN-2: the whole command typed - the program goes to its card (cleared first), the rest stays in the command's."""
+    """RN-2: the whole command typed - the program goes to its field (cleared first), the rest stays in the arguments'."""
     _folds(pg)
     if pg.locator(".sw-run .su-program").input_value():
         _field(pg, ".sw-run .su-program", "")
         pg.wait_for_function("document.querySelector('.sw-run .su-program').value === ''")
     _field(pg, ".sw-run .su-command", whole)
     pg.wait_for_function("(window.__svStudy.state().study.launcher?.submit ?? []).length > 0")
-    _folds(pg)                                                               # once given, it closes to the real line
 
 
 def _next_round(pg, view="next"):
