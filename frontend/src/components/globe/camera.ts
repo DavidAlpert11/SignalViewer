@@ -105,6 +105,7 @@ function pointsToFit({ objects, tracks, live, ...v }: GlobeView): import("cesium
       if (Number.isFinite(tr.lat[i]) && Number.isFinite(tr.lon[i]) && Number.isFinite(h)) pts.push(cz.Cartesian3.fromDegrees(tr.lon[i], tr.lat[i], h));
     }
   }
+  if (pts.length) pts.push(...live.down);
   if (!pts.length && !objects.length) {
     // P7: places take part in Fit only when the Map has no objects
     const b = placesBounds(live.places);

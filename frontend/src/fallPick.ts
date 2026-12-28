@@ -1,6 +1,5 @@
 /* FI 5c (owner, 2026-12-10: "it offers only two objects to continue, not all the objects"): which of a map's objects
-   *Where it would land if it fell now* can continue, and why not the others. Every object of the map is listed (all
-   files' objects); one that cannot be continued is still shown, greyed, with its reason - never silently left out.
+   *Where it would come down* is asked for, and why not for the others - said for each when there is none.
    The old rule also dropped every track classed "other" (a name with no truth / navigation / receiver word: the
    ballistics example's `met` and `vacuum`, a simulation run), so only two of its seven objects were offered. */
 import type { MapObject } from "./store/model";

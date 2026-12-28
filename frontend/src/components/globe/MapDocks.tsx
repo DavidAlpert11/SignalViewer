@@ -11,14 +11,16 @@ import { DockCard } from "../MapDock";
 import MapScale from "../MapScale";
 import RelationPanel from "../RelationPanel";
 import TrackKeys from "../TrackKeys";
+import type { Shown } from "./comesDown";
+import { ComesDownBox } from "./ComesDownBox";
 import { DataBox, PointerBox } from "./MapBoxes";
 import type { usePointer } from "./pointer";
 import type { GlobeView } from "./view";
 
 interface Props { view: GlobeView; small: boolean; readout: Readout | null; colors: Record<string, TrackColors>; kindOf: (o: MapObject) => string; arrived: boolean; onAbove: (down: boolean, flat: boolean) => void;
-  /** a square of the plain ground (m); 0: a real one */ gridStep: number; pointer: ReturnType<typeof usePointer>; dispState: Parameters<typeof FlightDisplay>[0]["s"] | null; places: number }
+  /** a square of the plain ground (m); 0: a real one */ gridStep: number; pointer: ReturnType<typeof usePointer>; dispState: Parameters<typeof FlightDisplay>[0]["s"] | null; down: Shown[]; places: number }
 
-export default function MapDocks({ view, small, readout, colors, kindOf, arrived, onAbove, gridStep, pointer: { mouseAt, groundSeen }, dispState, places }: Props) {
+export default function MapDocks({ view, small, readout, colors, kindOf, arrived, onAbove, gridStep, pointer: { mouseAt, groundSeen }, dispState, down, places }: Props) {
   const t = useT(), lang = useApp((s) => s.lang), { cz, widgetRef, plot, objects, allObjs, tracks, clean } = view, plain = plot.ground === "grid";
   const [dockOpen, setDockOpen] = useState<string | null>(null);   // R48-E1: the one card open on a small pane
   const card = { small, openId: dockOpen, setOpenId: setDockOpen };
@@ -34,6 +36,7 @@ export default function MapDocks({ view, small, readout, colors, kindOf, arrived
   return <>
     <div className={`map-dock map-dock-start${small ? " small" : ""}`}>
       {!clean && objects.some((o) => colors[o.id]) && <DockCard id="keys" label={t("mapKeysCard")} {...card}><TrackKeys objects={objects} colors={colors} /></DockCard>}
+      {down.length > 0 && <DockCard id="down" label={t("downTitle")} {...card}><ComesDownBox plotId={plot.id} shown={down} /></DockCard>}
       {readout && showBox && !clean && !(sideBySide && !small) && <DockCard id="data" label={readout.primary.name} {...card}>
         <DataBox view={view} readout={readout} secondaryName={secondaryName} kindOf={kindOf} /></DockCard>}
       {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={onAbove} />}

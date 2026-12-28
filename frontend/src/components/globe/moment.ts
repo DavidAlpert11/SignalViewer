@@ -17,7 +17,7 @@ import type { Drawn, GlobeParts, GlobeView } from "./view";
 type Widget = import("cesium").CesiumWidget;
 
 export interface MomentView extends GlobeView { t: TFn; chosen: string[]; namesOn: boolean; level: boolean;
-  placeOutcomes: (at: number | null) => void; errPrim: MutableRefObject<import("cesium").Primitive | null>;
+  placeOutcomes: (at: number | null) => void; placeDown: (at: number | null) => void; errPrim: MutableRefObject<import("cesium").Primitive | null>;
   setReadout: (r: Readout | null) => void; setEast: (v: boolean) => void; setWhere: (f: (p: { lat: number; lon: number } | null) => { lat: number; lon: number } | null) => void }
 
 /** The moment, and what it is drawn in. */
@@ -44,6 +44,7 @@ export function placeMoment(v: MomentView) {
     if (tr && tr.t.length && d) placeObject(v, now, { o, tr, d });
   }
   live.states = states;
+  v.placeDown(cur.on ? cur.t1 : null);
   placeCamera(v, cz, w, states);
   hideNear(v, cz, w, states);
   placeSun(v, now);

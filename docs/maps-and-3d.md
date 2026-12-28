@@ -471,28 +471,35 @@ place?** to change it (kept beside the recording). Where the origin's altitude d
 are written, above the ground at the corner. With no origin at all the track is drawn on a plain ground squared in metres - the side of a
 square is written on it - and every distance, error and finding is the same.
 
-## Continued to the ground, and where it would land if it fell now (1.50) { #to-the-ground }
+## Where it would come down, and a cut flight continued to the ground { #to-the-ground }
 
-A recording cut short in the air - a crash, a power loss, a logger that stopped - leaves the question where it came
-down; and at any moment of a flight one may ask what losing everything then would mean. The map's ⋯ ▸ **Where it would
-land if it fell now (from every moment)…** answers both, on the map itself: for every sample it flies the track on as
-a body with no lift and no thrust - gravity, and drag by its ballistic coefficient m / (CD0 · S) in kg/m² in the standard atmosphere (ISA) - left empty,
-the coefficient is **estimated from each track itself**: how fast it loses its energy (speed and height) gives its
-drag, and the message says the value found; a track that keeps its energy (a vehicle under thrust) shows none and is
-flown without drag; 0 means no drag - down to the ground below it (or, where the app has no ground heights, to the height the track started from); its velocity is the recorded
-one (vel.n / vel.e / vel.d) or the position's own rate over the last second. The result is an impact point that moves
-with the time (play, or move the cursor - its trail is every such point so far): the shadow of the track. A vehicle
-that still glides or has thrust comes down elsewhere. With several tracks on the map - the physical model, the GPS, a
-navigation solution - it first asks **which objects**: every object of the map, from every open file, a box each - those that can be
-continued ticked (*All* / *None* toggles them in one click); a marked point (target, waypoint, impact), an object with
-no altitude or a prediction itself is listed greyed with the reason beside it. Each chosen object gets a point of its
-own, all in one step (one Undo takes them off; the message's *Undo* also removes the signals made).
-Nothing but the map changes. This one command replaces the menu's earlier separate *Continue to the ground* line: the impact point is all it adds, with no plot of the time to the ground.
+At any moment of a flight one may ask where the vehicle would come down from there. The map's *Tools* ▸ **Where it would come down** (also in the plot's ⋯
+and in Ctrl+K) draws it for every object of the map that has a height, at the moment shown - play, or move the time, and it moves. Nothing is asked and
+nothing is made: the same press takes it off. It is worked out from how the object moved **until that moment**, the same way for an aircraft, a missile or
+a drone (what carries it is read from the track itself), and drawn as an estimate:
+
+- an open ring - **if it goes on as now**. While it comes down steadily: as it sinks now. While it does not: a glide without a motor - as steep as one it
+  already had, else a typical one, 10 m ahead for each metre down (6 - 18);
+- a full line round it - its band: the point may be anywhere in it. In a turn it is a whole circle;
+- a dashed line - as far as it can glide, to any side, without a motor;
+- ✕ - **if nothing carries it from now**: a fall with the drag it shows. One that falls already has only this, with its band. One that was seen to stand in
+  the air has only this too: no glide is assumed for it.
+
+All of them stand on the ground below (where the app has no ground heights: the height the track started from, and it says so). The box beside it says in one
+line how the point was worked out and, in a recording that comes to the ground, **how far the point is from the real landing** - so a flight that
+landed tests the estimate by itself. What is not in it is said there too: a turn or a descent still to come; and no motor is assumed. How far it was off in
+flights whose landing is known: [limitations](limitations.md).
+
+One vehicle that is on the map by several sources (its truth, its navigation solution, its receiver) gets one answer, the first one's. A car and a ship have
+none. An object you do not want it for is hidden with its eye. The report's 3D page shows the same, at the page's time; a PDF or a picture has the two points.
+
+Until 1.64 this command was *Where it would land if it fell now*: only the ✕, as two made signals and an object for each track. In a session saved then they are
+there as they were; now they stand on the ground.
 
 A recording that ends in the air (its last altitude more than 10 m above the start, still moving) has its whole fall under the map's
-*Tools* (*Predicted: …*) and in Ctrl+K (*The predicted fall on the map*) - it is not drawn by itself: the drag from the model's parameters file beside the recording, the fall as a red track on
-the map, and in the report the 6-DOF's section says where and when it lands. Both are predictions under these
-assumptions - a vehicle still flying, gliding or under thrust lands elsewhere ([limitations](limitations.md)).
+*Tools* (*Predicted: …*) and in Ctrl+K (*The predicted fall on the map*) - it is not drawn by itself: the drag from the model's parameters file beside the recording, the fall as a dashed track on
+the map down to the ground below it, and in the report the 6-DOF's section says where and when it lands. It is a prediction for a body with no lift and no
+thrust - a vehicle still flying, gliding or under thrust lands elsewhere.
 
-![The end-to-end example continued to the ground (red tracks) with the moving impact point of *Where it would land if it fell now*, the cursor at 150 s](images/65_fall_shadow.png){ .sv-shot loading=lazy }
+![A glide with the motor stopped, coming down steadily: the ring where it comes down if it goes on as now, its band and as far as it can glide, ✕ if nothing carries it](images/comes_down.png){ .sv-shot loading=lazy }
 

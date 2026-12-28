@@ -86,7 +86,7 @@ def _objects(page, name, objs, **plot):
     """A 3D map of `objs` ({name: {...}}, columns of the file) in the first plot."""
     page.evaluate("""([name, objs, plot]) => { const s = window.__sv.state(), r = s.runs.find((x) => x.name.startsWith(name)).id, ws = structuredClone(s.ws), p = ws.tabs[0].plots[0];
       const sig = (v) => r + '/' + v;
-      Object.assign(p, { mode: '3d', signals: [], objects: Object.entries(objs).map(([id, o]) => ({ kind: 'aircraft', color: '#ff3030', ...o, id, name: id, lat: sig(o.lat), lon: sig(o.lon), ...(o.alt ? { alt: sig(o.alt) } : {}) })) }, plot);
+      Object.assign(p, { mode: '3d', signals: [], objects: Object.entries(objs).map(([id, o]) => ({ kind: 'aircraft', color: '#ff3030', ...o, id, name: id, lat: sig(o.lat), lon: sig(o.lon), ...(o.alt ? { alt: sig(o.alt) } : {}), ...(o.yaw ? { yaw: sig(o.yaw) } : {}) })) }, plot);
       window.__sv.setState({ geoBase: 'offline', ws }); }""", [name, objs, plot])
     page.wait_for_function("window.__svGlobe && document.querySelector('.g3-cam-above')", timeout=90000)
     page.wait_for_selector(".globe3d-readout, .pair-table", timeout=60000)

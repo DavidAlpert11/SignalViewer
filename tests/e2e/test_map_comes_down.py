@@ -55,6 +55,72 @@ def test_a_point_of_a_saved_session_stands_on_the_ground(gl, env):            # 
         assert abs(gl.evaluate(CROSSES)[0][0] - ground) < 60
 
 
+SHOWN = "(window.__svComesDown || []).map((x) => ({ k: x.k, t: x.e.t[x.k], state: x.e.state[x.k], off: x.e.landing?.off[x.k] ?? null, point: x.point.show, cross: x.cross.show, band: x.band.show, area: x.area.show }))"
+
+
+def _glider(env, name="glider.csv"):                                          # noqa: F811
+    """the simulated glide of the backend's tests, put down on the terrain there: where it really lands is known"""
+    import sys
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "backend")
+    sys.path[:0] = [root, os.path.join(root, "tests")]
+    import motion_sims as ms
+    from app import basemap
+    P = ms.glider()
+    la, lo = ms.place(P[-1, 1], P[-1, 2])
+    ground = float(basemap.ground_and_step(np.array([la]), np.array([lo]), fetch=False)[0][0])
+    sig, yaw = ms.recorded(P, 0, alt0=ground)
+    t = sig[0][0]
+    cols = [np.interp(t, s[0], s[1]) for s in sig[:3]] + [np.degrees(np.interp(t, yaw[0], np.unwrap(yaw[1]))) % 360]
+    still = t[-1] + 0.2 * np.arange(1, 51)                                    # it stands there ten seconds
+    np.savetxt(os.path.join(env["data"], name), np.c_[np.r_[t, still], np.array([np.r_[c, np.full(50, c[-1])] for c in cols]).T], delimiter=",", fmt="%.8f",
+               header="time,uav.lat,uav.lon,uav.alt,uav.yaw", comments="")
+    return name
+
+
+@pytest.mark.parametrize("lang, note, landed", [("en", "a turn or a descent still to come is not in it. No motor is assumed", "from where it really landed"),
+                                                ("he", "פנייה או ירידה שעוד יבואו לא נכללות. לא מניחים מנוע", "מהמקום שבו באמת נחת")])
+def test_where_it_would_come_down_moves_with_the_time_and_says_how(gl, env, lang, note, landed):    # noqa: F811
+    """IMP-2: level - a typical glide; coming down - as it sinks now, and the point is near the real landing; at the end - on the ground, nothing drawn"""
+    open_files(gl, _glider(env))
+    _objects(gl, "glider.csv", {"uav": {"lat": "uav.lat", "lon": "uav.lon", "alt": "uav.alt", "yaw": "uav.yaw", "kind": "uav", "color": "#2f7de1"}}, primaryObject="uav", comesDown=True)
+    gl.evaluate("(lang) => window.__sv.setState({ lang })", lang)
+    _at(gl, 60)
+    gl.wait_for_function(f"({SHOWN})[0]?.state === 'holds'", timeout=90000)
+    a = gl.evaluate(SHOWN)[0]
+    assert a["point"] and a["cross"] and a["band"] and a["area"] and 59 < a["t"] <= 60, a       # (what was known then, nothing later)
+    box = gl.locator(".comes-down")
+    assert "10" in box.inner_text() and note in box.inner_text() and landed in box.inner_text()
+    far = a["off"]
+    _at(gl, 420)
+    gl.wait_for_function(f"({SHOWN})[0].state === 'sinks'", timeout=20000)
+    b = gl.evaluate(SHOWN)[0]
+    assert b["off"] < 200 < far, (far, b)
+    at = """(() => { const { widget: w, Cesium: C } = window.__svGlobe; return window.__svComesDown.flatMap((x) => [x.point.position, x.cross.position]).map((p) => { const c = C.Cartographic.fromCartesian(p);
+      return [c.height, w.scene.globe.getHeight(c)]; }); })()"""
+    gl.wait_for_function(f"window.__svGlobe.widget.scene.globe.tilesLoaded && {at}.every(([h, g]) => Math.abs(h - g) < 12)", timeout=90000)       # on the ground that is drawn
+    if SHOTS:
+        gl.wait_for_timeout(3000); gl.screenshot(path=os.path.join(SHOTS, f"comes_down_{lang}.png"))
+    _at(gl, 503)
+    gl.wait_for_function(f"({SHOWN})[0].state === 'ground' && !({SHOWN})[0].point && !({SHOWN})[0].cross && !({SHOWN})[0].band", timeout=20000)
+
+
+def test_the_reports_page_says_the_same_as_the_map(env, tmp_path, gl_browser):    # noqa: F811
+    _post(env, "/api/files/open", {"paths": [os.path.join(env["data"], _glider(env, "page_glider.csv"))]})
+    r = _run_id(env, "page_glider.csv")
+    objs = [{"id": "uav", "name": "uav", "kind": "uav", "color": "#2f7de1", **{k: f"{r}/uav.{k}" for k in ("lat", "lon", "alt", "yaw")}}]
+    ans = _post(env, "/api/objects/estimate", {**{k: objs[0][k] for k in ("lat", "lon", "alt", "yaw")}, "kind": "uav", "points": 1500})
+    path = str(tmp_path / "d.html")
+    _post(env, "/api/export/image", {"path": path, "format": "html", "theme": "light", "plot": {"mode": "3d", "title": "x", "signals": [],
+          "geo": {"objects": objs, "base": "offline", "primary": "uav", "cursor": 420}, "scene": {"objects": objs, "primary": "uav", "cursor": 420, "comesDown": True}}})
+    page = gl_browser.new_context(viewport={"width": 1300, "height": 800}).new_page()
+    page.goto("file://" + path)
+    page.wait_for_function("window.__scene && window.__scene.state.gl && document.querySelector('#labels .downm') && document.querySelector('#labels .downx')", timeout=60000)
+    k = max(i for i, t in enumerate(ans["t"]) if t <= 420)
+    text = page.inner_text("#down")
+    assert f"{ans['landing']['off'][k]} m from where it really landed" in text.replace("\u2066", "").replace("\u2069", "").replace("\u00a0", " ").replace(".0 m", " m") and "No motor is assumed" in text, (text, ans["landing"]["off"][k])
+    page.context.close()
+
+
 def test_the_reports_page_has_it_where_it_is_now(env, tmp_path, gl_browser):  # noqa: F811
     _post(env, "/api/files/open", {"paths": [os.path.join(env["data"], _carmel(env, "page.csv"))]})
     r = _run_id(env, "page.csv")

@@ -26,9 +26,10 @@ export interface GlobeParts { models: Map<string, import("cesium").Model>; lines
   ghosts: import("cesium").PointPrimitiveCollection | null;      // U6: each object at the time under the pointer
   drops: import("cesium").PolylineCollection | null; discs: import("cesium").PointPrimitiveCollection | null; recent: import("cesium").PolylineCollection | null; relief: import("cesium").PolylineCollection | null;   // P9, WA-7
   rings: import("cesium").PointPrimitiveCollection | null;       // N7: the primary and the secondary marked
+  /** words beside a mark, each to stand where nothing else is written (names.ts) */ notes: import("cesium").Label[];
   drawn: Map<string, Drawn>; fitted: boolean }
 export const noParts = (): GlobeParts => ({ models: new Map(), lines: null, parts: null, labels: null, links: null, linkLabels: null, events: null, eventLabels: null, placeLabels: null,
-  measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, relief: null, drawn: new Map(), fitted: false });
+  measure: null, measurePts: null, ghosts: null, rings: null, drops: null, discs: null, recent: null, relief: null, notes: [], drawn: new Map(), fitted: false });
 
 export type Seen = "angle" | "above" | "side";
 
@@ -45,6 +46,7 @@ export interface Live {
   /** a person's own file on a point that does not move (a building): its true size at every distance, and never hidden */ still: Set<string>;
   /** a model's least size on the screen, before what stands beside it is asked; whether one is drawn larger than it is */ basePx: Map<string, number>; larger: boolean; onLarger: (v: boolean) => void;
   /** the pairs that are one vehicle (tracks.ts) */ oneVehicle: Set<string>;
+  /** where the objects would come down now (comesDown.ts): Fit has them in view */ down: Cart[];
   /** the heights of a point aimed at that has none of its own */ aimHeights: Map<string, Float64Array | null>;
   /** where each distance stood last (null: no place), from the start of the next draw */ distanceAt: Map<string, { dx: number; dy: number } | null>;
   /** the dashed line material of each colour, made once (a new material per frame is costly) */ linkMats: Map<string, import("cesium").Material>;
@@ -59,7 +61,7 @@ export interface Live {
   pick: (id: string, second: boolean) => void; focus: () => void;
 }
 export const newLive = (seen: Seen): Live => ({ terrainV: 0, pointerT: null, own: null, measuring: false, places: [], scene: { size: 0, near: () => true }, states: new Map(), from: null, moving: new Map(),
-  ownModels: new WeakMap(), ownReach: new WeakMap(), reaches: new Map(), still: new Set(), basePx: new Map(), larger: false, onLarger: () => {}, oneVehicle: new Set(), aimHeights: new Map(), distanceAt: new Map(),
+  ownModels: new WeakMap(), ownReach: new WeakMap(), reaches: new Map(), still: new Set(), basePx: new Map(), larger: false, onLarger: () => {}, oneVehicle: new Set(), down: [], aimHeights: new Map(), distanceAt: new Map(),
   linkMats: new Map(), offBy: null, upFresh: false, fly: null, ownFlight: false, sunMs: NaN, mapIn: false, tracksRead: false, framed: false, seen, fitFlies: false, dblObj: null, pick: () => {}, focus: () => {} });
 
 export interface GlobeView {

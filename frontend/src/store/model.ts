@@ -112,6 +112,8 @@ export interface Plot {
   /** the map's Tools: a curtain from the reference's track to the ground (absent: on only seen from the side), and its recorded
    *  attitude along the way as outlines (absent: off) */
   curtain?: boolean; attitudeTrack?: boolean;
+  /** IMP-2: where each object would come down from the moment shown, by its motion so far (absent: not drawn) */
+  comesDown?: true;
   /** the vehicles' surfaces, rotors and wheels stand still (absent: turned by the recording, where its names say so) */
   partsStill?: boolean;
   /** the map's Tools: the objects' names (absent: as Settings) and the ring around the chosen object (absent: drawn); `clean`: a

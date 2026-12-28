@@ -15,6 +15,7 @@ import { poleOf, sceneOf } from "../sceneSize";
 import { actions, activeTab, useApp, type MapObject, type Plot } from "../store";
 import { nearestTown } from "./geoMap";
 import { useCameraKeys, useFit, useFlights, useMeeting } from "./globe/camera";
+import { useComesDown } from "./globe/comesDown";
 import { useErrorSurface } from "./globe/errorSurface";
 import { useEventMarks } from "./globe/eventMarks";
 import { useChangeOfCamera, useFollow } from "./globe/follow";
@@ -196,6 +197,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useRelief(view, { curtain, along, canAlong, refObj });
   const { logs, checkModes, events } = useModes(view, refId);
   const placeOutcomes = useOutcomes(view, { refId }), eventsAt = useEventMarks(view, { logs, modes: checkModes, refId });
+  const { place: placeDown, shown: down } = useComesDown(view);
   usePlacesDrawn(view, { placesKey, meshVer, pole, near: scene.near });
   const mark = useRunMark(view), flyTo = useFlights(view);
   const { measured, measureCoarse } = useMeasured(view, { measuring, setMeasuring, measurePts, setMeasurePts });
@@ -212,7 +214,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const fitView = useFit(view, placesKey);
   useMeeting(view, { mark, refId, kindOf, fitView });
   const namesOn = !clean && (plot.showNames ?? mapNames !== "hidden");      // this map's Tools, else Settings (P8)
-  updateRef.current = () => placeMoment({ ...view, t, chosen, namesOn, level, placeOutcomes, errPrim, setReadout, setEast: look.setEast, setWhere: look.setWhere });
+  updateRef.current = () => placeMoment({ ...view, t, chosen, namesOn, level, placeOutcomes, placeDown, errPrim, setReadout, setEast: look.setEast, setWhere: look.setWhere });
   live.pick = (id, second) => pickObject(plot, objects, setChosen, id, second);
   const small = useSmallPane(rootRef);
   useChangeOfCamera(live, plot.followObject);
@@ -258,7 +260,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         onPick={(lat, lon) => flyTo({ lat, lon, range: 1500, pitch: -40 })} /></div>}
       {cz && <Background view={view} />}
       {plot.showProfile && profiled && <HeightProfile key={profiled.id} obj={profiled} plain={plain} />}
-      <MapDocks view={view} small={small} readout={readout} colors={objColors} kindOf={kindOf} arrived={arrived} gridStep={plain ? gridStep : 0} pointer={pointer} dispState={dispState} places={places.length}
+      <MapDocks view={view} small={small} readout={readout} colors={objColors} kindOf={kindOf} arrived={arrived} gridStep={plain ? gridStep : 0} pointer={pointer} dispState={dispState} down={down} places={places.length}
         onAbove={(down, flat) => { setAbove(down); setLevel(flat); }} />
     </div>
   );

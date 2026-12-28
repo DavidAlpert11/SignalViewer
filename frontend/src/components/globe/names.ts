@@ -58,6 +58,21 @@ function placeDistances({ live }: GlobeView, cz: C, w: Widget, G: GlobeParts, pl
   return moved;
 }
 
+/** the words beside a mark (G.notes) stand under it, over it or to its side - the first that is free; true: one moved */
+function placeNotes(cz: C, w: Widget, G: GlobeParts, placed: ScreenBox[]): boolean {
+  let moved = false;
+  for (const l of G.notes) {
+    const p = l.show ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined;
+    if (!p) continue;
+    const wide = l.text.length * 5.8 + 12, h = 18, side = wide / 2 + 18;
+    const box = ([dx, dy]: [number, number]) => ({ x: p.x + dx - wide / 2, y: p.y + dy - h / 2, w: wide, h });
+    const free = ([[0, 24], [0, -24], [side, 0], [-side, 0], [0, 44], [0, -44]] as [number, number][]).find((d) => { const b = box(d); return placed.every((k) => b.x >= k.x + k.w || k.x >= b.x + b.w || b.y >= k.y + k.h || k.y >= b.y + b.h); }) ?? [0, 24];
+    placed.push(box(free as [number, number]));
+    if (l.pixelOffset.x !== free[0] || l.pixelOffset.y !== free[1]) { l.pixelOffset = new cz.Cartesian2(free[0], free[1]); moved = true; }
+  }
+  return moved;
+}
+
 /** OR-D1: a mode's or an event's name takes the first free place around its point - right or left of it, below or above - clear of the
  *  objects' markers and names; with no place free it is hidden (its dot stays, hover names it). True: one changed */
 function placeEvents(cz: C, w: Widget, events: import("cesium").LabelCollection, placed: ScreenBox[], points: Point[]): boolean {
@@ -97,7 +112,8 @@ export function keepApart(view: GlobeView, w: Widget): () => void {
     if (now - last < 150) { if (!again) again = window.setTimeout(() => { again = 0; if (!w.isDestroyed()) w.scene.requestRender(); }, 160); return; }
     last = now;
     const { moved, placed, points } = placeNames(cz, w, G, () => sizeRings(view, w));
-    if (placeDistances(view, cz, w, G, placed, points) || moved) w.scene.requestRender();
+    const far = placeDistances(view, cz, w, G, placed, points), notes = placeNotes(cz, w, G, placed);
+    if (moved || far || notes) w.scene.requestRender();
     if (G.eventLabels?.length && placeEvents(cz, w, G.eventLabels, placed, points)) w.scene.requestRender();
   });
 }

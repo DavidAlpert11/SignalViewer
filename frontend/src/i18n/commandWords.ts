@@ -817,7 +817,7 @@ export const en = {
   "kw_att-beside": "attitudes beside map roll pitch yaw",
   "hp_att-beside": "The objects' attitudes in a plot beside the map.",
   "kw_shadow": "impact fall ground land shadow",
-  "hp_shadow": "Where each track would land if it fell now.",
+  "hp_shadow": "Where each object would come down from the moment shown, by how it moved until then.",
   "kw_plots-showall": "show all reset selected plots",
   "hp_plots-showall": "Each selected plot shows all of its time.",
   "kw_plots-style": "style selected plots lines",

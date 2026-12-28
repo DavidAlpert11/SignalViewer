@@ -97,13 +97,13 @@ export function plotSpec(tab: Tab, saved: Plot, index: number, plotLabel: string
     const modes = plot.showEvents === false ? undefined : (plot.relief ? st.chainOf[refRun]?.res.answer?.modes : undefined) ?? (plot.showEvents ? st.runModes[refRun]?.at : undefined);
     const modesFor = modes?.length ? refObj?.id : undefined;
     return { title: plot.title || plotLabel.replace("{n}", String(index + 1)), caption: plot.caption || "", lang: lang ?? st.lang, mode: "3d", signals: [], geo: geoSpec(plot),
-      scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), kind: shownKind(o, st.runs), kindSet: true, run: runOfId(o.lat, st.runs) ?? undefined, reach: statedReach(o, st.runs), ...(o.hidden ? { hidden: true } : {}),
+      scene: { objects: objs.map((o) => ({ ...trackRequest(o, objs), kind: shownKind(o, st.runs), kindSet: true, run: runOfId(o.lat, st.runs) ?? undefined, reach: statedReach(o, st.runs), ...(o.hidden ? { hidden: true } : {}), ...(plot.comesDown && o.vel ? { vel: o.vel } : {}),
         ...(o.aimFrom ? { aimFrom: nameOf(o.aimFrom) ?? undefined } : {}), ...(o.id === modesFor ? { states: modes!.map((m) => [m.t, m.name]) } : {}) })), follow: nameOf(plot.followObject),
         camera: mapCamera(plot) === "object" ? "centre" : "free", ...(plot.mode === "geo" && !plot.followObject ? { above: true } : {}), ...pairNames(plot),
         // RP 6: the page draws what the map showed - its height profile, the log's events (shown unless turned off)
         // (the curtain and the outlines by the map's one rule, which scene3d.py has too: a choice not made is not sent; a clean picture has none)
         ...(plot.relief ? { relief: true } : {}), ...(plot.clean ? { curtain: false } : plot.curtain !== undefined ? { curtain: plot.curtain } : {}),
-        ...(plot.attitudeTrack && !plot.clean ? { attitudeTrack: true } : {}), ...(plot.showEvents === true ? { eventNames: true } : {}),
+        ...(plot.attitudeTrack && !plot.clean ? { attitudeTrack: true } : {}), ...(plot.comesDown && !plot.clean ? { comesDown: true } : {}), ...(plot.showEvents === true ? { eventNames: true } : {}),
         ...(plot.showProfile ? { profile: true } : {}), ...(plot.showEvents === false ? { events: false } : {}), ...(plot.partsStill ? { partsStill: true } : {}) } };
   }
   const runs = st.runs;
