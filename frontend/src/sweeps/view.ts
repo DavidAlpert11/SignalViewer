@@ -299,12 +299,15 @@ export function presetChoices(t: TFn, s: Study, available: string[], keys: Recor
 /** always in the table, kept in view when it scrolls (SetsTable draws them itself) */
 export const TABLE_FIXED = ["#rank", "#holds"];
 const NOT_IN_TABLE = new Set(["#set", "#row", "#judged", "#apart", "#first", "#unknown", "#neverRan", ...TABLE_FIXED]);
+/** With no goal and no limit yet the results are what there is to look at (an answer of inputs alone said nothing): each of them. */
+const plainResults = (s: Study): string[] => (s.question.goal || s.question.conditions.length ? [] : (s.answer?.sets ?? []).filter((c) => c.group === "output").map((c) => c.name));
+
 /** The columns a table starts with: the parameters, the goal, each condition's worst case and
  *  margin, the scores there are, and how many combinations ran. */
 function defaultTableColumns(s: Study): string[] {
   const sets = (s.answer?.sets ?? []);
   const have = new Set(sets.map((c) => c.name));
-  return [...sets.filter((c) => c.group === "param" || c.group === "scenario").map((c) => c.name), ...(have.has("#goal") ? ["#goal"] : []),
+  return [...sets.filter((c) => c.group === "param" || c.group === "scenario").map((c) => c.name), ...plainResults(s), ...(have.has("#goal") ? ["#goal"] : []),
     ...sets.filter((c) => /^#obj\d+$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.group === "condition" && c.part !== "passed").map((c) => c.name),
     ...["#robustHolds", "#robustGoal", "#robustSeen", "#score", "#pareto", "#front", ...(s.answer?.counts.where ? [] : ["#covered"])].filter((x) => have.has(x))];
@@ -333,7 +336,7 @@ export function tableOptions(t: TFn, s: Study): { id: string; label: string; gro
 /** The columns the table has until *Every column* is pressed (T2: the inputs, what is optimized, what is limited - each once). */
 export function leanTableColumns(s: Study): string[] {
   const sets = (s.answer?.sets ?? []), judged = new Set([s.question.goal?.column, ...s.question.objectives.map((o) => o.column)]), of = s.answer?.conditions ?? [];
-  return [...sets.filter((c) => c.group === "param" || c.group === "scenario").map((c) => c.name), ...sets.filter((c) => c.name === "#goal" || /^#obj[1-9]\d*$/.test(c.name)).map((c) => c.name),
+  return [...sets.filter((c) => c.group === "param" || c.group === "scenario").map((c) => c.name), ...plainResults(s), ...sets.filter((c) => c.name === "#goal" || /^#obj[1-9]\d*$/.test(c.name)).map((c) => c.name),
     ...sets.filter((c) => c.part === "worst" && !judged.has(s.question.conditions[c.condition ?? -1]?.column) && of.length > 0).map((c) => c.name),
     ...sets.filter((c) => c.name === "#robustHolds" || c.name === "#score").map((c) => c.name)];
 }

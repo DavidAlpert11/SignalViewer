@@ -97,7 +97,7 @@ describe("Make also for", () => {
     useApp.setState({ linkRuns: true });
     useApp.getState().commit((ws) => { ws.tabs[0].plots[0].signals = [line("derived/q_euler321.roll")]; return ws; });
     const undo = useApp.getState().past.length;
-    const n = await makeFor(madeTogether(runs, "derived/q_euler321.roll"), ["b", "c"], false);
+    const n = await makeFor(madeTogether(runs, "derived/q_euler321.roll"), ["b", "c"]);
     expect(n).toBe(3);                                                         // b has them already
     expect(created.map((c) => c[2])).toEqual(["q_euler321.roll (c.csv)", "q_euler321.pitch (c.csv)", "q_euler321.yaw (c.csv)"]);
     expect(created[0][1]).toEqual(Q("c"));

@@ -2,11 +2,12 @@
    *Where it would come down* is asked for, and why not for the others - said for each when there is none.
    The old rule also dropped every track classed "other" (a name with no truth / navigation / receiver word: the
    ballistics example's `met` and `vacuum`, a simulation run), so only two of its seven objects were offered. */
+import { shownKind } from "./movingParts";
 import type { MapObject } from "./store/model";
 
 /** why an object cannot be continued: a marked point (target / waypoint / impact), no altitude signal, a prediction
- *  made by this command (or *to the ground*) itself, or its file is not open (its signals are not there) */
-type FallReason = "aim" | "noAlt" | "prediction" | "missing";
+ *  made by this command (or *to the ground*) itself, its file is not open (its signals are not there), or it goes on the ground (a car, a ship) */
+type FallReason = "aim" | "noAlt" | "prediction" | "missing" | "ground";
 interface FallChoice { o: MapObject; label: string; reason: FallReason | null }
 
 export const isPrediction = (o: MapObject) => o.id.includes("-fall-") || o.id.includes("-shadow-");
@@ -26,3 +27,7 @@ export function fallChoices(objs: MapObject[], runs: { id: string; name: string;
     return { o, label, reason };
   });
 }
+
+/** ... and for *Where it would come down*: a car and a ship are there already. */
+export const comesDownChoices = (objs: MapObject[], runs: Parameters<typeof fallChoices>[1]): FallChoice[] =>
+  fallChoices(objs, runs).map((c) => (!c.reason && ["vehicle", "ship"].includes(shownKind(c.o, runs)) ? { ...c, reason: "ground" as const } : c));

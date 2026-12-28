@@ -9,15 +9,15 @@ import { pageWords } from "../../sweeps/pageWords";
 import { viewOf } from "../../sweeps/tableExport";
 import { colLabel, setColumns, shownAxes } from "../../sweeps/view";
 
-/** The parallel plot alone, interactive (HTML): of every set, or `only` those (the table's, S14). */
-export async function exportPlot(t: ReturnType<typeof useT>, study: Study, lang: string, only?: number[]): Promise<string> {
-  const p = await pickPath({ mode: "save", title: t("swExportPlot"), exts: [".html"], defaultName: study.name.replace(/\.[^.]+$/, "") + (only ? "_sets_plot.html" : "_plot.html") });
+/** The parallel plot alone, interactive (HTML): of every set, or `only` those (the table's, S14); `ranges`: with the ranges dragged on the plot. */
+export async function exportPlot(t: ReturnType<typeof useT>, study: Study, lang: string, only?: number[], ranges = false): Promise<string> {
+  const p = await pickPath({ mode: "save", title: t("swExportPlot"), exts: [".html"], defaultName: study.name.replace(/\.[^.]+$/, "") + (only && !ranges ? "_sets_plot.html" : "_plot.html") });
   if (!p) return "";
   const cols = setColumns(study);
   const labels: Record<string, string> = Object.fromEntries([...cols.keys()].map((n) => [n, colLabel(t, study, n)]));
   Object.assign(labels, pageWords(t));
   const r = await sweepApi.report(study.tableId, wireQuestion(study), { format: "plot", path: p, title: study.name, lang, labels, axes: shownAxes(study),
-    view: only ? { ...viewOf(study), filters: {} } : viewOf(study), ...(only ? { only } : {}) });
+    view: only && !ranges ? { ...viewOf(study), filters: {} } : viewOf(study), ...(only ? { only } : {}) });
   useSweeps.getState().journal("export", { path: r.path });
   return t("swSaved", { path: r.path });
 }

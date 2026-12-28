@@ -78,7 +78,7 @@ if (D.nowhere) $("att").textContent = D.nowhere;      // no place, no map: no cr
 const said = (larger) => { const x = [D.nowhere, D.drawn ? S.drawnGround : "", larger ? S.notToScale : ""].filter(Boolean).join(" · ");
   if ($("drawn").textContent !== x) { $("drawn").textContent = x; $("drawn").hidden = !x; if (D.drawn) $("coarse").style.bottom = "34px"; } };
 said(false);
-// one vehicle by two sources: under 20 m apart most of the time, a truth and what measures it 100 (as Globe3D.tsx oneVehicle)
+// one vehicle by two sources: under 20 m apart most of the time, a truth and what measures it 100 (as the app: globe/tracks.ts oneVehicle)
 const pairs = new Map();
 const apart = (p, q) => D.paper && !(p.oneOf && q.oneOf);      // on a plain ground a person made: two objects side by side
 const oneVehicle = (a, b) => {

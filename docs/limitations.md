@@ -33,6 +33,8 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   30 m under it, nothing says, and the fall ends at the height the track started from, as before. So one that starts in the air less than 30 m up is taken to
   start on the ground, and one that really flies within 30 m of sea level over land far below or above it is put wrongly. A vehicle still gliding, controlled or under thrust lands elsewhere. A recording that ends in the air is told by its last
   altitude (more than 10 m above its start) and speed - a log stopped on purpose in flight is taken for one too.
+* The ✕ of something that is still carried (a glider, a drone) is a fall with no drag: its drag as a falling body is not known until it falls. A delay between two recordings is not said when the signal is partly periodic.
+  A regular difference of fewer than ten samples a cycle cannot be told from noise in Compare, and widens a tolerance that is smaller than it.
 * *Where it would come down* (the map's Tools; `/api/objects/estimate`), estimated from the motion so far, reads only positions and the heading, and only up to the
   moment asked about; no thrust is assumed, so a motor still running takes it further than the area. Tried on simulated flights with a
   receiver's noise (20 each) and on this repository's recordings:

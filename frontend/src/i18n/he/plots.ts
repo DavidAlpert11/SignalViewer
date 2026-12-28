@@ -239,7 +239,6 @@ export const he: typeof en = {
   linkEdits: "קישור פעולות",
   linkEditsHint: "פעולות מקושרות: שינוי של סיגנל (ƒ) או סיגנל חדש שנוצר ממנו נעשים על אותו סיגנל בכל הקבצים",
   linkEditsOnNote: "הפעולות מקושרות: שינוי או סיגנל חדש נעשים על אותו סיגנל בכל הקבצים.",
-  linkedMade: "נוצר גם ל-{n} קבצים נוספים (קישור פעולות)",
   // IV4: the link set - the files the links act on
   lsFiles: "קבצים: {which}",
   lsEvery: "כל הקבצים",

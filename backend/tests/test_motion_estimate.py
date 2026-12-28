@@ -194,3 +194,21 @@ def test_the_answer_on_the_examples():
     assert c.post("/api/objects/estimate", json={"lat": "x/a", "lon": "x/b", "alt": "x/c"}).status_code == 404
     assert c.post("/api/objects/estimate", json={"lat": f"{rid}/GGA.lat [deg]", "lon": f"{rid}/GGA.lon [deg]", "alt": f"{rid}/GGA.alt [m]",
                                                  "velocity": [f"{rid}/GGA.alt [m]"]}).status_code == 400
+
+
+@pytest.mark.parametrize("bc", (50, 100, 200))
+def test_a_body_near_its_terminal_speed_still_falls(bc):
+    """It gathers no speed any more, and was taken for a glider: a ring and an area up to 12 km off, seconds before it hit."""
+    from svcore.ballistic import density
+    v, p, t, rows, r = np.array([40.0, 30.0, 0.0]), np.array([0.0, 0.0, 1500.0]), 0.0, [], np.random.default_rng(bc)
+    while p[2] > 0:
+        v = v + (np.array([0, 0, -9.80665]) - float(density(p[2])) * np.linalg.norm(v) * v / (2 * bc)) * .02
+        p, t = p + v * .02, t + .02
+        rows.append((t, *p))
+    a = np.array(rows)[::10]
+    a = np.r_[np.c_[np.arange(-15, 0, .2), np.outer(np.arange(-15, 0, .2), (40, 30, 0)) + (0, 0, 1500)], a]      # (flown level, then let go)
+    a[:, 1:] += .3 * r.normal(size=(len(a), 3))
+    lat, lon = 32 + np.degrees(a[:, 1] / 6378137), 34 + np.degrees(a[:, 2] / 6378137 / np.cos(np.radians(32)))
+    got = me.estimate([(a[:, 0], lat), (a[:, 0], lon), (a[:, 0], a[:, 3])], None, bl.Floor(32.0, 34.0, 0.0))
+    last = (got["t"] > a[-1, 0] - 20) & (got["t"] < a[-1, 0] - 2)
+    assert last.any() and (got["state"][last] == me.STATES.index("falls")).all(), got["state"][last]

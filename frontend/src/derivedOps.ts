@@ -74,7 +74,7 @@ export function announceMade(ids: string[]) {
 /** DRV-1 (owner, 2026-12-27: "now I want to apply it to the rest"): with Link operations off, made in the other files at a press. */
 function offered(ids: string[]): More | undefined {
   const st = useApp.getState(), to = st.linkEdits ? [] : openFor(st.runs, ids);
-  return to.length ? { files: to.length, run: () => { void makeFor(ids, to, false, linkedTo).then((n) => { if (n) sayLinked(ids); }); } } : undefined;
+  return to.length ? { files: to.length, run: () => { void makeFor(ids, to, linkedTo).then((n) => { if (n) sayLinked(ids); }); } } : undefined;
 }
 
 /** DRV-1 (5): the same made signals in the other files (their copies) and in how many files they are. */
@@ -91,7 +91,7 @@ export async function deleteMadeSignals(ids: string[], all = false, undo = false
   let { made: doomed, stepsOn } = dependentsOf(st.runs, ids);
   if (!doomed.length) return;
   const extra = doomed.filter((d) => !ids.includes(d.id)), copies = all ? { ids: [], files: [] } : copiesOf(doomed.map((d) => d.id));
-  const names = (xs: Sig[]) => xs.slice(0, 6).map((d) => named(d.id)).join(", ") + (xs.length > 6 ? "…" : "");
+  const names = (xs: Sig[]) => xs.slice(0, 6).map((d) => `\u2068${named(d.id)}\u2069`).join(", ") + (xs.length > 6 ? "…" : "");
   const ask = [...(all ? [tr("dsDeleteAllAsk", { n: doomed.length, names: names(doomed) })] : []), ...(extra.length ? [tr("dsDeleteAlso", { n: extra.length, names: names(extra) })] : []),
     ...(stepsOn.length ? [tr("dsStepsAlso", { n: stepsOn.length, names: names(stepsOn) })] : [])];
   if (copies.ids.length && (ask.length || !undo)) {

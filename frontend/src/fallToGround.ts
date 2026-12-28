@@ -11,7 +11,7 @@ import { translate } from "./i18n";
 import { unheld } from "./i18n/held";
 import { freeGroup } from "./frames";
 import { detectObjects } from "./objectDetect";
-import { fallChoices } from "./fallPick";
+import { comesDownChoices } from "./fallPick";
 
 /** the recorded velocity of the object whose latitude this is (a candidate's vn / ve / vd), when it has one */
 function velocityOf(latId: string): string[] | null {
@@ -44,7 +44,7 @@ export async function fallOf(plotId: string, o: MapObject, from: number | null, 
   return ids[2];
 }
 
-const WHY = { aim: "fallWhyAim", noAlt: "fallWhyNoAlt", prediction: "fallWhyPrediction", missing: "fallWhyMissing" } as const;
+const WHY = { aim: "fallWhyAim", noAlt: "fallWhyNoAlt", prediction: "fallWhyPrediction", missing: "fallWhyMissing", ground: "fallWhyGround" } as const;
 
 /** *Where it would come down* (IMP-2; until 1.64: *Where it would land if it fell now*, which made two signals and an object for each track - those
  *  of saved sessions stay as they are): drawn on the map, or taken off it, for every object that has a height and moves (globe/comesDown.ts).
@@ -52,7 +52,7 @@ const WHY = { aim: "fallWhyAim", noAlt: "fallWhyNoAlt", prediction: "fallWhyPred
 export function toggleComesDown(plotId: string): void {
   const st = useApp.getState(), L = st.lang, plot = st.ws.tabs.flatMap((t) => t.plots).find((p) => p.id === plotId);
   if (!plot) return;
-  const list = fallChoices(plot.objects ?? [], st.runs);
+  const list = comesDownChoices(plot.objects ?? [], st.runs);
   if (!plot.comesDown && !list.some((c) => !c.reason)) {
     st.toast({ kind: "info", text: [translate(L, "fallNoTrack"), ...list.map((c) => `${c.label}: ${translate(L, WHY[c.reason!])}`)].join("\n") });
     return;

@@ -87,6 +87,32 @@ def test_an_event_in_a_regular_motion_is_found_at_its_moment(event, kinds):
         assert x["status"] == "changed" and x["kind"] in kinds and abs(x["t"] - c) < .3, (s, c, x)
 
 
+@pytest.mark.parametrize("period", (6, 10, 20))
+def test_a_slow_swing_under_more_noise_goes_on_too(period):
+    """Two seconds of a 20 s swing with noise of a tenth of it say little: up to 24 of 40 such windows were "changed", and a step was dated a second early."""
+    wrong = found = 0
+    for s in range(20):
+        r = np.random.default_rng([s, period])
+        t = np.arange(0, 200, .02)
+        y, a = np.sin(2 * np.pi * t / period + r.uniform(0, 6)) + r.choice([.05, .1]) * r.normal(size=len(t)), r.uniform(100, 150)
+        wrong += ask(t, y, a, a + 2)["status"] == "changed"
+        x = ask(t, y + .8 * (t >= a + 1), a, a + 2)
+        found += x["status"] == "changed" and abs(x["t"] - a - 1) < .3
+    assert wrong <= 1 and found >= 16, (wrong, found)
+
+
+@pytest.mark.parametrize("size", (0, .05))
+def test_a_step_inside_the_baseline_is_not_the_first_change(size):
+    """A valve that opened at 10 s, cursors at 24 - 36: the usual level was read from 0 - 12 s, and the valve was "first, at 12 s"."""
+    t = np.arange(0, 60, .05)
+    n = size * np.random.default_rng(2).normal(size=len(t))
+    valve = 5.0 * (t >= 10) + n
+    x = fc.first_change(t, valve, 24, 36, (0, 12))
+    assert x["status"] in ("same", "nodata"), x
+    x = fc.first_change(t, valve - 5.0 * (t >= 30), 24, 36, (0, 12))
+    assert x["status"] == "changed" and abs(x["t"] - 30) < .11, x
+
+
 def test_no_noise_no_times_its_noise():
     x = fc.first_change(T, 1.0 * (T >= 30), A, B, (22.5, 26.0))
     assert x["status"] == "changed" and x["of"] == "steps"

@@ -19,7 +19,9 @@
   - **missing data never passes.** A signal with no data for a part of the time (a hole, empty cells, a recording of it that stopped early) is *cannot tell: 20 % missing*, where it passed with 100 % and was
     called the same; a straight line drawn across the hole is no longer compared as if it were measured. `cli compare` ends with exit code 2 for it. *Allowed outside (%)* covers missing data too;
   - **no tolerance is narrower than the noise** (4 × the noise of the difference, 1.5 × the last written digit): smaller ones are judged by the noise, and it is said;
-  - **a time tolerance** no longer fails the first samples of a run that is a little late, and against a signal of all zeros the difference is given without a percent (it depended on the unit);
+  - **a tolerance is never wider than what the signals shake by from one sample to the next:** a difference that swings is judged as a difference, however regular;
+  - **a run that stops early does not pass:** when it lacks more than 5 % of the golden run's time the command line's answer is *cannot tell* (exit code 2) - not when the two are lined up with `--align` - and any shorter time is said;
+  - **a time tolerance** no longer fails the first samples of a run that is a little late - an error at the start or the end is still found - and against a signal of all zeros the difference is given without a percent (it depended on the unit);
   - a tolerances file you saved keeps its meaning.
 - **Two answers side by side, always:** *the same?* - against the signal's own noise or its written digits, from when and by how much - and *within the tolerance?* A tolerance never hides a difference.
 - **A tolerance in percent of the range** (*Tolerance (% of range)*, `--tol-range`, `"pct_range"`): of how much the reference moves around each moment - narrow where it is quiet, wide where it swings, never widened by
@@ -48,6 +50,12 @@
 - **Fixed - the camera on an object crept upwards while playing** (from 35° to 70° above it in half a minute): it keeps the angle you gave it.
 - **A car or a boat is drawn as one when its name says it** (car1, Boat, a Hebrew name too): on the map, in *+ Add an object* and in the report; the kind you choose yourself stays. Such an object has no point where it would come down.
 - **A template keeps *Where it would come down*** of its maps.
+- **Where it would come down:** a body near its terminal speed is still said to fall (it was taken for a glider seconds before the ground), a noisy height no longer moves the landing it is measured against, missing heading samples are
+  not read as north, and an object it cannot answer for says why.
+- **What changed:** a slow swing under more noise is no change; a step that was there before the event was looked for is not "the first change"; when the event's own signal alone changed, that is said.
+- **Where they parted:** the first sample of a parting is no longer also listed as *a single sample, too short to count*.
+- **Sweeps:** the plot's page (HTML) has the combinations Keep / Exclude left, with the ranges on them; with no goal yet the table shows the results too.
+- **Compare:** *Set a tolerance…* brings its fields into view; *Undo* of proposed tolerances leaves what was typed since.
 - **Fixed - *End to end* threw you back to its map:** going to another tab while its tabs were still being made now leaves you there.
 - **Fixed - Sweeps, *Why?*:** in the moment after a round ended it could list a run that had come back, with no reason beside it.
 - **The plain ground is drawn sharp**, and the box over it says the place in metres.

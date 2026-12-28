@@ -26,9 +26,9 @@ test("the question names the signal and offers the other files, with what more g
   asked.tick.mockResolvedValue(false);
   await deleteMadeSignals(["derived/d (a.csv)"]);
   const [, text, ok, tick] = asked.tick.mock.calls[0];
-  expect(text).toBe("Delete d · A?");
+  expect(text).toBe("Delete \u2068d · A\u2069?");
   expect(ok).toBe("Delete 1 made signal");
-  expect(tick).toEqual({ label: "In the other 2 files too", okLabel: "Delete 4 made signals", note: "Also deleted - made from these (1): only on c · C" });
+  expect(tick).toEqual({ label: "In the other 2 files too", okLabel: "Delete 4 made signals", note: "Also deleted - made from these (1): \u2068only on c · C\u2069" });
   expect(made()).toEqual(["d (b.csv)", "d (c.csv)", "only on c"]);
   expect(toast().action2).toBeUndefined();                                   // he was asked, and said no
 });

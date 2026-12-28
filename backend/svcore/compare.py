@@ -160,12 +160,31 @@ def _runs_of(mask: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     return np.flatnonzero(edge == 1), np.flatnonzero(edge == -1)
 
 
+def _may_be_late(u: np.ndarray, base_u: np.ndarray, other_u: np.ndarray, first: float, last: float, tol_time: float, k: int,
+                 base: np.ndarray, base_k: int, width: np.ndarray) -> np.ndarray:
+    """The samples within `tol_time` of the baseline's ends that a late (or early) run explains, though the baseline has nothing there to be late against: no
+    further from it than it ever moves in so much time, and what the baseline has there is found in the run within `tol_time` too. An
+    error at an end is neither, and is judged as anywhere."""
+    from scipy.ndimage import maximum_filter1d, minimum_filter1d
+    near = (u < first + tol_time) | (u > last - tol_time)
+    v = base[np.isfinite(base)]
+    if not near.any() or len(v) < 2:
+        return near
+    w = min(base_k + 1, len(v))
+    moves = float(np.max(maximum_filter1d(v, w, mode="nearest") - minimum_filter1d(v, w, mode="nearest")))
+    far = np.abs(other_u - base_u) > moves + width
+    fin = np.isfinite(other_u)
+    lo = minimum_filter1d(np.where(fin, other_u, np.inf), 2 * k + 1, mode="nearest") - width
+    hi = maximum_filter1d(np.where(fin, other_u, -np.inf), 2 * k + 1, mode="nearest") + width
+    return near & ~far & (base_u >= lo) & (base_u <= hi)
+
+
 def _judge(u: np.ndarray, base_u: np.ndarray, other_u: np.ndarray, band: Optional[Tuple[np.ndarray, np.ndarray]],
            period: Optional[float], noise: Optional[np.ndarray] = None, edge: Optional[np.ndarray] = None) -> Tuple[Dict, np.ndarray]:
     """maxAbsDiff (and withinPct / pass with a band) over every judging time where both have data, and which samples are
     outside. `noise`: the noise's floor where it IS the band (0 elsewhere) - of very many samples of the same noise a few lie
-    beyond 4 x it: one or two in a row, under CHANCE_X of it, are that. `edge`: the samples a time tolerance cannot judge (the
-    baseline has nothing before its first sample to be late against): outside there is not counted."""
+    beyond 4 x it: one or two in a row, under CHANCE_X of it, are that. `edge`: the samples at the ends that a run a little late
+    explains (`_may_be_late`): outside there is not counted."""
     ok = np.isfinite(base_u) & np.isfinite(other_u)
     if not ok.any():
         return {}, np.zeros(len(u), dtype=bool)
@@ -433,7 +452,8 @@ def compare(series: List[Tuple[str, np.ndarray, np.ndarray]], baseline: str, ali
                 noise = np.where(under & (noise_u >= digits_u), noise_u, 0.0)
                 if tol_k and tol_time:
                     b64 = np.asarray(ref[1] if baseline != "mean" else grid, dtype=np.float64)
-                    edge = (u < b64[0] + tol_time) | (u > b64[-1] - tol_time)
+                    edge = _may_be_late(u, base_u, other_u, b64[0], b64[-1], tol_time, max(1, int(np.ceil(tol_k * len(u) / max(1, len(grid))))),
+                                        wide_v, tol_k, np.maximum(np.maximum(w_lo, w_hi), least))
                 if under.mean() > 0.5 and not tol_k:            # asked for less than two samples of the same thing differ by
                     m["belowNoise"] = float(np.median(noise_u[under]))
             j, bad = _judge(u, base_u, other_u, band, period, noise, edge)

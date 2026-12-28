@@ -20,8 +20,10 @@ export function ComesDownBox({ plotId, shown }: { plotId: string; shown: Shown[]
           {far !== null && <> · <b className="comes-down-off">{t(e.landing!.kind === "impact" ? "downOffHit" : "downOffLanded", { d: fmtDistance(far, lang) })}</b></>}
         </span>;
       })}
+      <details><summary>{t("downHow")}</summary>
       {shown.some(({ e, k }) => k >= 0 && e.area[k]) && <span className="mi-k">{t("downLines")}</span>}
       <span className="mi-k">{t("downNote")}{ground?.by === "first" ? ` ${t("downFirst")}` : isCoarse(ground?.step) ? ` ${t("downCoarse", { d: stepWords(ground!.step!, lang) })}` : ""}</span>
+      </details>
     </div>
   );
 }

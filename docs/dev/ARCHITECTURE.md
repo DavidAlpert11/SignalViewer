@@ -73,7 +73,7 @@ Still outside the cards: `expr`, `frame`, `vector`, `ins`, `relate`, `messages`,
 ## What is held by the machine, not by memory
 
 - `tools/arch_baseline.json`: files that need each other in a circle, imports hidden in functions, functions over 100 lines, files over 1000. They may
-  only go down. Measured 2026-12-26, before / after the first round: 54 / 21 files of the UI in circles; `Globe3D.tsx` 2,087 / 1,790 lines.
+  only go down. Measured 2026-12-26, before / after the first round: 54 / 21 files of the UI in circles; `Globe3D.tsx` 2,087 / 1,790 lines (270 since 1.65: `components/globe/`).
 - `tools/lint_baseline.py`: no new warning. `backend/tests/test_python39.py`: every file can be read by the oldest Python the app is offered for.
 - `docs/dev/study.schema.json`: what a study file is; code and tests read it.
 
@@ -86,5 +86,5 @@ Still outside the cards: `expr`, `frame`, `vector`, `ins`, `relate`, `messages`,
 
 ## Where it is still heavy (the next cuts)
 
-`svcore/launcher.py` 4,200 lines, `svcore/chain.py` 3,250, `svcore/loop.py` 2,840, `api.ts` 1,390; 1,668 imports inside functions
+`svcore/chain.py` 3,250, `svcore/loop.py` 2,840, `api.ts` 1,390; 1,668 imports inside functions
 (a few for the start-up time, most out of habit). Cut when a task passes there: the part that task needs, never a rewrite for its own sake.

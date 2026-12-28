@@ -458,6 +458,9 @@ def _align_auto(store, g, n, pairs: List[Tuple[str, str]]) -> Optional[Dict[str,
     return best
 
 
+UNCOVERED = 5.0          # % of the golden run's time a run may lack (it was stopped a moment sooner) and still pass
+
+
 def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Optional[List[str]] = None,
                 align: Optional[str] = None, align_on: Optional[str] = None, store: Any = None,
                 ids: Optional[Tuple[str, str]] = None) -> Dict[str, Any]:
@@ -548,7 +551,15 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
             msg = f"{os.path.basename(path)} moved by {shift:+.3f} s (given)"
         out["results"].append({"name": "(time alignment)", "status": "info", "message": msg})
     rows = []
-    covers = store.covers([g.id, n.id], [0.0, shift])
+    covers, whole = store.covers([g.id, n.id], [0.0, shift]), store.covers([g.id])
+    # CMP-1 (a): a run that stops early was judged on what there was of it, and passed: 6 s of 60
+    short = 100.0 * (1 - (covers[1] - covers[0]) / (whole[1] - whole[0])) if covers and whole and whole[1] > whole[0] else 0.0
+    # (lined up on purpose, a simulation of one manoeuvre against a whole flight is judged on the manoeuvre: said, and no more)
+    lacks = short > UNCOVERED and align in (None, "", "none")
+    if short > 1:
+        out["uncoveredPct"] = round(short, 1)
+        out["results"].append({"name": "(time covered)", "status": "info", "message": f"{os.path.basename(path)} covers {covers[1] - covers[0]:.6g} of the golden run's {whole[1] - whole[0]:.6g} s"
+                               + (": what would pass cannot be told" if lacks else "")})
     for name in wanted:
         tol = {**tolerances.get("default", {}), **per.get(name, {})}
         if tol.get("skip"):
@@ -601,11 +612,13 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
         res["tol"]["outside_pct"] = allowed                # the share declared allowed outside (not the one measured)
         share = f" ({m['rmsPct']:.2f} % of range)" if m["rmsPct"] is not None else ""       # (an all-zero golden signal has no range)
         say = f"RMS {m['rmsDiff']:.4g}{share}, max |Δ| {m['maxAbsDiff']:.4g}, r {m['correlation']:.3f}"
-        if has_limit(tol):
+        if m.get("within") is not None:                    # (an angle with a time tolerance alone has none: angles take no time tolerance)
             outside = m["outsidePct"]
             # what cannot be told is a check that could not be made: never a silent pass (exit code 2)
             res["status"] = {"pass": "pass", "fail": "fail", "unknown": "error"}[m["within"]]
             res["outsidePct"] = outside
+            if lacks and res["status"] == "pass":
+                res["status"] = "error"
             if outside > 0:
                 lim = " / ".join(x for x in (f"±{tol['abs']}" if tol.get("abs") is not None else "",
                                              f"±{tol['pct']} %" if tol.get("pct") is not None else "",
@@ -618,6 +631,8 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
                 say = (f"a single spike at {b['t']:.6g} s; " if b["count"] == 1 else f"{b['count']} spikes, the first at {b['t']:.6g} s; ") + say
             if m.get("belowNoise") is not None:
                 say += f"; the tolerance is smaller than the noise: judged by the noise, ±{m['belowNoise']:.3g}"
+            if lacks and m["within"] == "pass":
+                say = f"cannot tell: the run covers only {_share(100 - short)} % of the golden run's time; " + say
         else:
             res["status"] = "info"
         if m.get("missingPct"):

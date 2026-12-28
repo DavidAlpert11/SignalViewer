@@ -175,7 +175,7 @@ export const en = {
   wcClimbsFaster: "climbs faster", wcClimbsSlower: "climbs slower", wcFallsFaster: "falls faster", wcFallsSlower: "falls slower", wcTurned: "turned back", wcSlopes: "{a} a second before, {b} after",
   wcTallyUnsure: "{n} cannot be told (too few samples before)", pvVague: "known only roughly",
   wcChainHint: "Who leads whom: the likeliest of each cluster in time order, an arrow where the next one clearly follows it. Leading is not causing.",
-  wcChainEdge: "leads by +{s} s (match {r})",
+  wcChainEdge: "{a} leads {b} by {s} s (match {r})",
   wcNotCauseLikely: "Changes close in time are clusters, the likeliest first (the number: how likely a cause, 0-100 - hover for its parts). Likely is not proof of cause.",
   wcOrder: "Order",
   wcOrderLikely: "Likeliest first",

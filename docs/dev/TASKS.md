@@ -81,6 +81,15 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
   `test_globe3d::zooms_towards_it` - after G2.
 - Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. Core measured again 2026-12-28: 1,637 tests, 96.6 % of the lines, 282 test-seconds; again at the end of wave 2 (`pytest-cov` is needed; 50 minutes beside other work).
 
+**After wave 3** (seen by the fresh readers, not done):
+
+- A track whose heights start at 0 over high ground (heights above the start) is drawn on the map as above the sea - under the ground at its end - while *Where it would come down* reads it rightly: one rule for both (the map's `altRef`; before 1.65 too).
+- *Undo* of objects put on a map leaves the signals made for them (`lla_Pos_enu`, *no height*) in the list. In the comparison table *Δ mean* is of each file's whole signal, the other columns of the time both have: a signal with missing data shows a mean difference with an RMS of 0.
+- A delay is not said for a partly periodic signal. A noise burst of a difference with fewer than ten samples a cycle still reads as noise.
+- Small: *For the other files too* does not plot the copies when *Link plots* is off, and the message can be read as if it did; the list of Compare scrolls under a click; *show the worst failure* opens another signal than the sentence names; `%10` beside `5.99%` in Hebrew; the file menu's
+  tooltip *open a file first* on items that work; the note *the place is not known* can cover an object on a plain ground; car1 / car2 are offered as *sensors in copies*.
+- `compare.metrics()` has tolerance branches the product no longer uses (`test_compare_tolerance.py` tests them); `templates.match_signal` is called by a test only; `/api/objects/drag` by scripts only.
+
 ## Open beside 1.65
 
 Not in this version unless `RUN_1_65.md` says so. The words behind each: the old file (`bd6f0535`), *The managing session's list*.
@@ -311,6 +320,13 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, wave 3 begun early, before the preview: three fresh readers on f485c609 (a user in Hebrew with only the screen; one who recomputed Compare and the landing point; one who read the whole diff). **Fixed:** a tolerance passed a regular
+  swing far outside it (+-2 within +-0.8: the floor took the difference for noise; new since 1.64); a run of 6 s against 60 passed (now *cannot tell* over 5 % missing, command line); a time tolerance let go anything within it of the ends;
+  `compare --tol-time` died on a heading; a falling body near its terminal speed was a glider; a noisy height moved the landing by up to 600 m; a slow noisy swing was "changed"; a step inside the baseline was "first"; the event's own change was "nothing changed";
+  the sweeps' plot page ignored Keep / Exclude; a table with no goal hid the results; *Where it would come down* for a car alone showed nothing; what the reader called dead or stale. The numbers are in the new tests.
+  **Not done, written down:** *After wave 3* below.
+- 2026-12-28, the full run 52271888375 on f485c609: backend green on Linux, macOS, Windows, Python 3.9 and with real programs. 3 browser tests red: one the app's (a file chosen for a template was put back by the server's late suggestion), two the tests' (the wheel: Cesium goes a tenth
+  of the way a picture; a hint's five seconds) - fixed.
 - 2026-12-28, G2 (the map) merged. Checked on a glide of my own (its ratio 8.5, wind and turns unlike the builder's): the ratio found, the point 34 m from the landing 189 s before it, the distance said the same as computed apart; x / y of three
   objects in Hebrew. Its eight remarks: names in the guides and the pictures' script; `comesDown` in templates; pairs of x and y offered in the file's line; no error surface offered on a plain ground; `/api/objects/drag` stays, for scripts;
   `toggleComesDown`; a car or a boat by its name is drawn as one (`namedKind`). In a small map its card folds to one line and covers nothing. Quick check green (2,002), 75 e2e of the map's files green.

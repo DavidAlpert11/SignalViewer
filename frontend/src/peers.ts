@@ -5,14 +5,13 @@
    Used by Link plots (add / remove in every file), Link operations (an edit or a new signal made on
    one file is made on the others) and Add a run with the same work. */
 import { api, type RunInfo, type SignalInfo, type SignalTransform } from "./api";
-import { translate } from "./i18n";
 import type { PlotSignal, Workspace } from "./store/model";
 import { colorLines, newPlotSignal, sameSignalKey } from "./store/selectors";
 import { useApp } from "./store/state";
 import { copyBase, listRecordings, pinnedOf, recordingOf, type Recording } from "./recordings";
 import { inLinkSet } from "./linkSet";
 import { hasRule } from "./operations";
-import { linkBegins, linkedTo, MADE_KEY, sayLinked } from "./madeMessage";
+import { linkBegins, linkedTo, sayLinked } from "./madeMessage";
 
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
@@ -146,7 +145,7 @@ export async function linkMade(ids: string[], announce = true): Promise<number> 
   if (!st.linkEdits) return 0;
   const set = st.ws.linkSet;                                         // IV4: the ticked files only, from a ticked one
   const n = await makeFor(ids.filter((id) => { const h = homeRun(st.runs, id); return !!h && inLinkSet(st.runs, set, h); }),
-    listRecordings(st.runs).filter((r) => inLinkSet(st.runs, set, r.id)).map((r) => r.id), false, linkedTo);
+    listRecordings(st.runs).filter((r) => inLinkSet(st.runs, set, r.id)).map((r) => r.id), linkedTo);
   if (announce && n) sayLinked(ids);
   return n;
 }
@@ -155,7 +154,7 @@ export async function linkMade(ids: string[], announce = true): Promise<number> 
  *  recording is one target - its own run, never its files one by one): those a recording lacks,
  *  made there (copyDerived: their derived sources too); with Link plots the copies join the plots of their originals
  *  (one Undo). Returns how many were made. */
-export async function makeFor(ids: string[], to: string[], announce = true, each?: (id: string, to: string) => void): Promise<number> {
+export async function makeFor(ids: string[], to: string[], each?: (id: string, to: string) => void): Promise<number> {
   const beside = new Map<string, string[]>();
   let n = 0;
   try {
@@ -173,7 +172,6 @@ export async function makeFor(ids: string[], to: string[], announce = true, each
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   }
   if (beside.size && useApp.getState().linkRuns) addBeside(beside);
-  if (announce) announceLinked(n);
   return n;
 }
 
@@ -233,10 +231,6 @@ export function madeTogether(runs: RunInfo[], id: string): string[] {
   if (!g) return [id];
   const home = homeRun(runs, id);
   return (derivedRun(runs)?.signals ?? []).filter((x) => x.params?.group === g && homeRun(runs, x.id) === home).map((x) => x.id);
-}
-
-export function announceLinked(n: number) {
-  if (n) useApp.getState().toast({ kind: "info", key: MADE_KEY, text: translate(useApp.getState().lang, "linkedMade", { n }) });
 }
 
 /** Put each map entry's copies into every plot that shows its original (one undo step). */

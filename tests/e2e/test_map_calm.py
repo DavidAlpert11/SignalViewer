@@ -115,7 +115,7 @@ def test_the_first_map_has_few_controls(pg):
     """The budget of the map's plot (its head, chips and bar), of the bar alone, and every tool by its name in Ctrl+K."""
     run_on_the_map(pg)
     pg.evaluate("window.__sv.setState({ toasts: [] })"); pg.mouse.move(5, 5)
-    pg.wait_for_timeout(6000)                                                     # (what a drag does is said once, for five seconds)
+    pg.wait_for_function("[...document.querySelectorAll('.g3-cam-hint')].every((x) => getComputedStyle(x).opacity === '0')", timeout=60000)      # (what a drag does is said once, for five seconds)
     plot, bar = (pg.evaluate(f"({COUNT})('{s}')") for s in (".plot", ".map-bar"))
     n = pg.locator(".obj-chip").count()                                           # each object: its eye, its name, ×
     print(plot["names"])

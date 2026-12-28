@@ -4,7 +4,7 @@
    the point is an open mark with its band around it. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type Answers, type RunInfo } from "../../api";
-import { fallChoices } from "../../fallPick";
+import { comesDownChoices } from "../../fallPick";
 import { translate, type TKey } from "../../i18n";
 import { angleUnitOf, objectAt, visualOrder } from "../../mapObjects";
 import { shownKind } from "../../movingParts";
@@ -62,8 +62,8 @@ export interface Shown { o: MapObject; e: Estimate; k: number }
 function askable({ plot, objects, tracks, live }: GlobeView, runs: RunInfo[]): MapObject[] {
   if (!plot.comesDown || plot.clean) return [];
   const out: MapObject[] = [];
-  for (const { o, reason } of fallChoices(objects, runs))
-    if (!reason && tracks[o.id] && !["vehicle", "ship"].includes(shownKind(o, runs)) && !out.some((q) => live.oneVehicle.has(`${q.id}|${o.id}`))) out.push(o);
+  for (const { o, reason } of comesDownChoices(objects, runs))
+    if (!reason && tracks[o.id] && !out.some((q) => live.oneVehicle.has(`${q.id}|${o.id}`))) out.push(o);
   return out;
 }
 
@@ -114,7 +114,7 @@ export function useComesDown(view: GlobeView): { place: (at: number | null) => v
     let alive = true;
     void Promise.all(ask.map(async (o) => { const unit = angleUnitOf(o, allObjs), v = o.vel;
       return [o.id, await api.estimate({ lat: o.lat, lon: o.lon, alt: o.alt!, yaw: o.yaw, qw: o.qw, qx: o.qx, qy: o.qy, qz: o.qz, velocity: v && v[2] ? [v[0], v[1], v[2]] : null,
-        angleUnit: unit === "deg" || unit === "rad" ? unit : null, kind: shownKind(o, runs), points: MOMENTS }).catch(() => null)] as const; }))
+        angleUnit: unit === "deg" || unit === "rad" ? unit : null, kind: shownKind(o, runs), points: MOMENTS }).catch((e) => { if (alive) useApp.getState().toast({ kind: "error", text: `${translate(useApp.getState().lang, "downTitle")} · ${o.name}: ${(e as Error).message}` }); return null; })] as const; }))
       .then((r) => { if (alive) setGot(Object.fromEntries(r.filter((x) => x[1])) as Record<string, Estimate>); });
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -137,6 +137,53 @@ def test_a_time_tolerance_holds_from_the_first_sample():
     assert judged(a, late + 4 * ((T > 9) & (T < 10)), {"abs": .01, "time": .06})["within"] == "fail"
 
 
+def test_a_time_tolerance_does_not_hide_an_error_at_the_ends():
+    """Every sample within the tolerance of an end was let go, however wrong: +100 in the first half second passed, and with half the run as the tolerance everything did."""
+    a = 5 * np.cos(3 * T)
+    for at in (T < .5, T > 19.5, (T < .5) | (T > 19.5), T < .03, T >= 0):
+        for t in ({"time": .5}, {"time": .5, "abs": 1}, {"time": 10}):
+            assert judged(a, a + 100 * at, t)["within"] == "fail", (at.sum(), t)
+    for late in (.05, -.05):                                             # ... and a run a little late or early still passes, with noise too
+        assert judged(a + noise(1, .02), 5 * np.cos(3 * (T - late)) + noise(2, .02), {"time": .06})["within"] == "pass"
+    still = 0 * T + 3
+    assert judged(still, still + .5 * (T < .3), {"time": .5, "abs": .1})["within"] == "fail"
+
+
+def test_an_angle_with_a_time_tolerance_alone_is_listed_without_one(tmp_path):
+    """`compare --tol-time` ended in "error: outsidePct" when any signal was a heading, and judged none."""
+    from app.checks import run_compare
+    for n, d in (("g", 0), ("n", 1)):
+        np.savetxt(tmp_path / f"{n}.csv", np.c_[T, (40 * T + d) % 360, WAVE], delimiter=",", header="time,Yaw [deg],speed", comments="", fmt="%.6f")
+    out = run_compare(str(tmp_path / "g.csv"), str(tmp_path / "n.csv"), {"default": {"time": .1}, "signals": {}})
+    assert {r["name"].split(" ")[0]: r["status"] for r in out["results"] if "rmsDiff" in r} == {"Yaw": "info", "speed": "pass"}
+
+
+@pytest.mark.parametrize("step", (.01, .1))
+@pytest.mark.parametrize("period", (1, 2, 5))
+def test_a_swing_is_no_noise_and_a_tolerance_sees_it(period, step):
+    """The floor under a tolerance was 4 x the noise of A - B, and a swing of A - B was read as noise: +-2 passed within +-0.8, +-20 too."""
+    t = np.arange(0, 60, step)
+    a, r = 30 * np.sin(.2 * t), np.random.default_rng(1)
+    for size in (2, 20):
+        x = judged(a + .05 * r.normal(size=len(t)), a + size * np.sin(2 * np.pi * t / period) + .05 * r.normal(size=len(t)), {"abs": .8}, ta=t, tb=t)
+        assert x["within"] == "fail" and (x["withinPct"] < 75 or period / step < 20), (size, x["withinPct"])
+    assert judged(a + .05 * r.normal(size=len(t)), a + .05 * r.normal(size=len(t)), {"abs": .02}, ta=t, tb=t)["within"] == "pass"      # two samples of the same thing still do
+
+
+def test_a_run_that_stopped_early_does_not_pass(tmp_path):
+    """6 s of 60 passed, and the line said nothing of it. A moment shorter is said, and passes."""
+    from app.checks import run_compare
+    np.savetxt(tmp_path / "g.csv", np.c_[T, WAVE], delimiter=",", header="time,speed", comments="", fmt="%.6f")
+    for till, status in ((2, "error"), (19.5, "pass")):
+        k = T < till
+        np.savetxt(tmp_path / "n.csv", np.c_[T[k], WAVE[k]], delimiter=",", header="time,speed", comments="", fmt="%.6f")
+        out = run_compare(str(tmp_path / "g.csv"), str(tmp_path / "n.csv"), {"default": {"abs": .5}, "signals": {}})
+        row = next(r for r in out["results"] if r["name"] == "speed")
+        lined = run_compare(str(tmp_path / "g.csv"), str(tmp_path / "n.csv"), {"default": {"abs": .5}, "signals": {}}, align="0")
+        assert next(r for r in lined["results"] if r["name"] == "speed")["status"] == "pass"        # (one manoeuvre of a flight, on purpose)
+        assert row["status"] == status and any(r["name"] == "(time covered)" for r in out["results"]), (till, row)
+
+
 def test_a_delay_is_said_by_itself():
     course = lambda t: np.interp(t, np.arange(-2, 24), np.random.default_rng(5).normal(size=26).cumsum())      # noqa: E731
     for size in (0, .02):

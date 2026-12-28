@@ -225,8 +225,13 @@ def test_camera_on_the_object_zooms_towards_it(g3multi):
     # zoom in with the wheel away from the middle: the camera still goes towards B
     box = pg.locator(".globe3d-host").bounding_box()
     pg.mouse.move(box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.45)   # (bottom right: the relation box)
-    for _ in range(4):
-        pg.mouse.wheel(0, -400)
+    # (a picture takes a tenth of the way at most, however far the wheel turned since the last one: with a picture a second a person turns it again)
+    for _ in range(20):
+        for _ in range(4):
+            pg.mouse.wheel(0, -400)
+        pg.wait_for_timeout(500)
+        if pg.evaluate(f"{probe}.d < {a['d']} * 0.8"):
+            break
     until(pg, 90000, nearer=f"{probe}.d < {a['d']} * 0.8", in_the_middle=f"{probe}.centre > 0.999")
     b = pg.evaluate(probe)
     assert b["d"] < a["d"] * 0.8 and b["centre"] > 0.999, (a, b)

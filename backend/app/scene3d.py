@@ -321,7 +321,7 @@ def scene_data(store, spec: Dict) -> Dict:
         _moving(store, objs, want)
     seen: Dict = next((o for o in objs if o["name"] == sc.get("primary")), shown[0])
     # WA-7 / the map's Tools: the curtain to the ground and the attitude along the track, each its own choice - as the app's
-    # map has them by itself (Globe3D.tsx): the outlines only when asked, the curtain only from the side unless asked or turned off;
+    # map has them by itself (Globe3D.tsx, globe/relief.ts): the outlines only when asked, the curtain only from the side unless asked or turned off;
     # `relief`: a run the app opened itself - the picture framed from the track's side
     curtain, along = sc.get("curtain"), bool(sc.get("attitudeTrack"))
     relief = _relief(seen) if curtain or along or sc.get("relief") else None

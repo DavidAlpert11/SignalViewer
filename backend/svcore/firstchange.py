@@ -86,6 +86,10 @@ def first_change(t, y, a: float, b: float, base: Tuple[float, float], k: float =
     n = int(np.searchsorted(tt, base[1]) - np.searchsorted(tt, base[0]))
     if n < FEW:
         return {**{key: r[key] for key in ("rate", "spark") if key in r}, "status": "unsure", "why": "few", "n": n}
+    if base[1] < a:
+        was = _changed_before(tt, yy, base, k)
+        if was is not None:                            # (a step at 10 s in a baseline of 0 - 12 s was "the first change, at 12 s")
+            return first_change(t, y, a, b, (was, base[1]), k, persist, discrete)
     found: List[Dict[str, object]] = []
     if r["status"] == "changed":
         r["kind"] = "level"
@@ -122,6 +126,28 @@ def first_change(t, y, a: float, b: float, base: Tuple[float, float], k: float =
     also = [x["kind"] for x in found if x is not first]
     return {"level": level, "noise": float(np.median(np.abs(yb - level)) * 1.4826) or float(np.std(yb)), **out, **first, "status": "changed",
             "rel": float(first["t"]) - a, **({"also": also} if also else {})}     # type: ignore[arg-type]
+
+
+def _changed_before(t: np.ndarray, y: np.ndarray, base: Tuple[float, float], k: float) -> Optional[float]:
+    """The moment inside the baseline from which a signal stands at another level to its end - it had changed before the event was looked for; None: it
+    had not. A step between two quiet levels alone: a swing or a climb is told by its behaviour."""
+    i0, i1 = np.searchsorted(t, base[0]), np.searchsorted(t, base[1])
+    v = y[i0:i1]
+    if len(v) < 2 * FEW:
+        return None
+    level = float(np.median(v))
+    noise = max(behaviour.fast_noise(v), 1e-9 * max(1e-300, float(np.max(np.abs(v)))))
+    off = np.abs(v - level) > k * noise
+    if not off[-FEW:].all():
+        return None
+    j = len(v) - int(np.argmin(off[::-1])) if not off.all() else 0
+    after, before = v[j:], v[:j]
+    if j < FEW or not (np.ptp(after) <= 3 * k * noise and np.ptp(before[-len(after):]) <= 3 * k * noise):
+        return None
+    # at once, and all of it: a swing passes from one side to the other
+    if abs(float(np.median(v[j:j + FEW])) - float(np.median(before[-FEW:]))) < 0.8 * abs(float(np.median(after)) - float(np.median(before))) or np.ptp(before) > 3 * k * noise:
+        return None
+    return float(t[i0 + j])
 
 
 def _middle_stays(t: np.ndarray, y: np.ndarray, r: Dict[str, object], b: float) -> bool:

@@ -89,6 +89,8 @@ def test_where_it_would_come_down_moves_with_the_time_and_says_how(gl, env, lang
     a = gl.evaluate(SHOWN)[0]
     assert a["point"] and a["cross"] and a["band"] and a["area"] and 59 < a["t"] <= 60, a       # (what was known then, nothing later)
     box = gl.locator(".comes-down")
+    assert note not in box.inner_text()                                       # (it covered the vehicle: a press away, its name says that it is an estimate)
+    box.locator("summary").click()
     assert "10" in box.inner_text() and note in box.inner_text() and landed in box.inner_text()
     far = a["off"]
     _at(gl, 420)
