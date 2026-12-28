@@ -57,7 +57,7 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
     for 3 s) gets no glide at all: also a tail-sitter, and an aeroplane that stands still in a strong headwind. A drone that never stands is
     taken for a winged one until its kind is set. The wind needs a heading and a turn; it is one wind for the last 15 minutes, with no
     sideslip - of a vehicle that flies sideways it is wrong or not given (`uav_flight_windy`, made with 9 m/s: 8 after the
-    second turn, but 6 with 1.3 of uncertainty after the first). Until it has been 15 m over the terrain a track is taken to be on the ground.
+    second long turn, but after the first 6 with an uncertainty of 1.3, and 4 m/s off). Until it has been 15 m over the terrain a track is taken to be on the ground.
 * *The chain end to end*, frequency part (GN7): gain and phase margins are given only when the loop's low-frequency gain
   is within 2 dB of 1 (unity feedback assumed); otherwise the response alone is shown. The mixer's signs (GN5) are
   judged only when body rates that follow the mixer were recorded.
