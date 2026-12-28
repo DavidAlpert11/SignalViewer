@@ -360,6 +360,8 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, the three red browser tests of the full run. **Two were the app's:** a path completion that came late opened its list over the folder and took the Esc (`FileBrowser.tsx`); the end-to-end check of a recording remembered a tab the person had already left and went back to it (`found.ts`). **One the test's:** at 10x
+  the recording was over before a slow machine drew 20 pictures. Each has a test that holds the late answer. The first two were not reproduced by slowness alone; their cause is shown by holding the request. Run after the merge at full speed and with `SV_SLOW=6 SV_LAG=300`. Open: `missionSignals` (a site file) still goes to the Mission tab whatever the person did.
 - 2026-12-28, AGT-1 and SWP-1 item 1. **The search goes by the limits:** a smooth estimate per limit and of the goal from all the runs (a Gaussian process, numpy only), chosen one after the other; nothing meets the limits - towards all of them together; some do - the
   expected gain times the chance that every limit holds; some runs elsewhere, more when nothing improves. Measured on 19 problems with a known answer (`backend/tests/steer_cases.py`, `python tools/steer_bench.py`), the same first round and as many runs. Tried with a real C program
   through the server (three winds, a word, crashes, three limits): with limits that cannot be met it said so and named a combination almost as near as the nearest there is (a full scan); with a wider one it found the solution, where 1.64 did not in 8 of 8. That program showed the genetic way

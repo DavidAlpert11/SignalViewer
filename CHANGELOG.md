@@ -2,6 +2,7 @@
 
 ## Next – unreleased
 
+- **Fixed:** in the open dialog, a list of paths that came late opened over the folder and took the Esc meant for the dialog. A long recording's check no longer brings you back to a tab you had already left.
 - **Sweeps, the next runs are chosen by the limits too, not only by the goal** (*near the best* and *genetic*). Until now a search that began with no combination inside the limits had nowhere to go, and stopped
   with nothing to propose. Now every run says how far it is from each limit, the app learns which parameter moves which limit, and the next runs come nearer to all of them together; once some combinations meet
   them, the goal improves inside, along the edge too. Some runs always look elsewhere. On 19 problems with a known answer it reached combinations that meet the limits in all that have one, where the old one stopped in most
