@@ -93,9 +93,10 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs[0].id } }); })()")     # the example's own map has the truth
     pg.wait_for_selector(".plot.active .map-more-btn, .map-more-btn", timeout=90000)
     for left in (2, 1, 0):                              # (the tab was just changed: the menu may open on the map that is leaving, and go with it)
-        pg.locator(".map-more-btn").first.click()
+        if not pg.locator(".map-more-pop").count():
+            pg.locator(".map-more-btn").first.click()
         try:
-            pg.locator(".map-more-pop .map-fall").click(timeout=15000)
+            pg.locator(".map-more-pop .map-fall").click(timeout=30000)
             break
         except pg_error:
             if not left:

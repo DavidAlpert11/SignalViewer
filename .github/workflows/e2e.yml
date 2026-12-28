@@ -47,6 +47,9 @@ jobs:
           [ -n "$TESTS" ] || { echo "no test files for part $PART"; exit 1; }
           # two files at once: more, and a test that waits for the screen waits for the other files (a file's tests share its server)
           python -m pytest -q -n 2 --dist loadfile --durations=15 --junitxml=e2e.xml $TESTS
+      - name: This part's times, in the log too
+        if: ${{ !cancelled() }}
+        run: python tools/layers.py said e2e.xml || true
       - name: The name of this part's times
         id: part
         if: ${{ !cancelled() }}

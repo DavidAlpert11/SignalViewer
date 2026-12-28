@@ -95,3 +95,15 @@ def test_core_runs_the_new_and_the_chosen_and_the_area_whole(tmp_path):
     assert ran("--layer", "core", "--area", "tests/test_none.py")[0] == {"test_quick", "test_new", "test_table[a-1]", "test_long"}
     assert ran("--layer", "system")[0] == {"test_table[a-1]"}
     assert len(ran()[0]) == 5                                          # test_long is in both files
+
+
+def test_the_times_are_read_from_a_log_too(tmp_path, monkeypatch, capsys):
+    (tmp_path / "e2e.xml").write_text('<testsuites><testsuite><testcase classname="tests.e2e.test_a" name="x" time="2.5"/><testcase classname="tests.e2e.test_a" name="y" time="1"/></testsuite></testsuites>')
+    layers.said(str(tmp_path / "e2e.xml"))
+    os.remove(tmp_path / "e2e.xml")
+    (tmp_path / "job.txt").write_text("before\n2026-12-28T05:00:00Z " + capsys.readouterr().out + "after\n")
+    monkeypatch.setattr(layers, "load", lambda: {"measured": {}, "backend": {}, "e2e": {}})
+    kept = {}
+    monkeypatch.setattr(layers, "save", kept.update)
+    layers.times("e2e", str(tmp_path))
+    assert kept["e2e"] == {"test_a": {"s": 3.5}}

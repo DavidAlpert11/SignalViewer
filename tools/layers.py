@@ -11,7 +11,8 @@
   python tools/layers.py part backend 2/4                     the files of one part, the parts equal by measured time (GitHub's jobs)
   python tools/layers.py part e2e 1/8
   python tools/layers.py studies                              the files whose studies run by the tests' own clock (nightly.yml runs them with real programs)
-  python tools/layers.py times e2e DIR                        the files' seconds from the junit files of a run (nightly.yml keeps them)
+  python tools/layers.py times e2e DIR                        the files' seconds from the junit files of a run (nightly.yml keeps them), or from its jobs' logs (*.txt)
+  python tools/layers.py said e2e.xml                         a part's seconds as one line of its log
 
 backend/tests/conftest.py takes its pytest hooks from here.
 """
@@ -152,7 +153,12 @@ def parts(suite, n):
 
 
 def times(suite, folder):
+    """from the junit files of a run, or from its logs (each part says its own there: `said`)"""
     got, took = load(), collections.Counter()
+    for p in glob.glob(os.path.join(folder, "**", "*.txt"), recursive=True):
+        with open(p, encoding="utf-8", errors="replace") as h:
+            for m in re.findall(r"files' seconds: (\{.*\})", h.read()):
+                took.update(json.loads(m))
     for p in glob.glob(os.path.join(folder, "**", "*.xml"), recursive=True):
         for t in xml.etree.ElementTree.parse(p).getroot().iter("testcase"):
             took[next(x for x in t.get("classname").split(".") if x.startswith("test_"))] += float(t.get("time") or 0)
@@ -160,6 +166,14 @@ def times(suite, folder):
         got[suite].setdefault(k, {})["s"] = round(v, 1)
     save(got)
     print(f"{suite}: {len(took)} files, {sum(took.values()) / 60:.0f} minutes")
+
+
+def said(junit):
+    """one line for the log of a run: each file's seconds"""
+    took = collections.Counter()
+    for t in xml.etree.ElementTree.parse(junit).getroot().iter("testcase"):
+        took[next(x for x in t.get("classname").split(".") if x.startswith("test_"))] += float(t.get("time") or 0)
+    print("files' seconds: " + json.dumps({k: round(v, 1) for k, v in took.items()}))
 
 
 def check():
@@ -192,6 +206,8 @@ if __name__ == "__main__":
         print(" ".join(parts(a[1], n)[k - 1]))
     elif a[:1] == ["times"] and len(a) == 3 and a[1] in SUITES:
         times(a[1], a[2])
+    elif a[:1] == ["said"] and len(a) == 2:
+        said(a[1])
     elif a == ["studies"]:
         print(" ".join(f for f in suite_files("backend") if re.search(r"^from study_clock import", open(os.path.join(ROOT, f), encoding="utf-8").read(), re.M)))
     elif a == ["check"]:
