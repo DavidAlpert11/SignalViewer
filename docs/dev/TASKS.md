@@ -325,8 +325,10 @@ Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
   `compare --tol-time` died on a heading; a falling body near its terminal speed was a glider; a noisy height moved the landing by up to 600 m; a slow noisy swing was "changed"; a step inside the baseline was "first"; the event's own change was "nothing changed";
   the sweeps' plot page ignored Keep / Exclude; a table with no goal hid the results; *Where it would come down* for a car alone showed nothing; what the reader called dead or stale. The numbers are in the new tests.
   **Not done, written down:** *After wave 3* below.
-- 2026-12-28, the full run 52271888375 on f485c609: backend green on Linux, macOS, Windows, Python 3.9 and with real programs. 3 browser tests red: one the app's (a file chosen for a template was put back by the server's late suggestion), two the tests' (the wheel: Cesium goes a tenth
-  of the way a picture; a hint's five seconds) - fixed.
+- 2026-12-28, the full run 52271888375 on f485c609: backend green on Linux, macOS, Windows, Python 3.9 and with real programs. 3 browser tests red: one the app's (a file chosen for a template was put back by the server's late suggestion), two the tests' (a hint's five seconds; the wheel on an object, whose cause was
+  found only at the next run) - fixed.
+- 2026-12-28, the full run 52281856844 on ce3e35d5: backend green everywhere, 3 browser tests red. One the app's: lighter effects never came on where a picture takes over a second (those were not counted). Two the tests': the wheel was turned 5 px above the relation box, which
+  other fonts make higher; a field read before it was there. Branch `claude/v165-H` is on GitHub (f1a992f0, from 14a9230a); it waits for the owner's word and its report.
 - 2026-12-28, G2 (the map) merged. Checked on a glide of my own (its ratio 8.5, wind and turns unlike the builder's): the ratio found, the point 34 m from the landing 189 s before it, the distance said the same as computed apart; x / y of three
   objects in Hebrew. Its eight remarks: names in the guides and the pictures' script; `comesDown` in templates; pairs of x and y offered in the file's line; no error surface offered on a plain ground; `/api/objects/drag` stays, for scripts;
   `toggleComesDown`; a car or a boat by its name is drawn as one (`namedKind`). In a small map its card folds to one line and covers nothing. Quick check green (2,002), 75 e2e of the map's files green.
