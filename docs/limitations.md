@@ -26,10 +26,38 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   without one, what differs in their conditions is only in their names. *The sensors against the navigation*
   (`[[chain sensors]]`) draws them against the first navigation solution with a position (else the truth) and puts the
   reference in the sensor's unit by its name, else by its size.
-* *Where it would land if it fell now* and End to end's fall to the ground (1.50) fly a body with no lift and no thrust over a
-  flat Earth to the height the track started from (no terrain, no wind, the drag from one ballistic coefficient): a
+* *Where it would land if it fell now* flies a body with no lift and no thrust over a flat Earth, with no wind and the drag of one ballistic
+  coefficient, to the terrain below it. The heights are the ones on this computer (139 m apart in Israel, 3.7 - 11 km elsewhere until finer ones
+  are kept): where they are more than 1 km apart a hill is not in them. How the track's altitudes stand against the terrain is read from its first
+  sample: within 30 m of the ground there, or within 30 m of 0, it starts on the ground; more than 30 m over it, they are above the sea; more than
+  30 m under it, nothing says, and the fall ends at the height the track started from, as before. So one that starts in the air less than 30 m up is taken to
+  start on the ground, and one that really flies within 30 m of sea level over land far below or above it is put wrongly. End to end's fall to the ground (1.50) still
+  ends at the height the track started from. A
   vehicle still gliding, controlled or under thrust lands elsewhere. A recording that ends in the air is told by its last
   altitude (more than 10 m above its start) and speed - a log stopped on purpose in flight is taken for one too.
+* *Where it would come down*, estimated from the motion so far (`/api/objects/estimate`), reads only positions and the heading, and only up to the
+  moment asked about; no thrust is assumed, so a motor still running takes it further than the area. Tried on simulated flights with a
+  receiver's noise (20 each) and on this repository's recordings:
+
+    | | point off by, 60 / 30 / 10 s before the landing | landing inside the band: all moments / last minute |
+    |---|---|---|
+    | glides, motor stopped | 21 / 13 / 7 m | 83 % / 100 % |
+    | approach under power | 27 / 16 / 9 m | 73 % / 100 % |
+    | missile (its motor still on at 60 s) | 1447 / 6 / 4 m | 94 % / 100 % |
+    | drone that never stands, down at 11° in the last 40 s | 1063 / 232 / 24 m | 29 % / 66 % |
+    | `report_demo` (simulated landing) | 663 / 40 / 83 m | 59 % / 100 % |
+    | `uav_flight` (slows to a stop as it lands) | 2438 / 1078 / 113 m | 26 % / 29 % |
+    | `ballistics/radar_track` | 217 / 200 / 25 m | 94 % / 92 % |
+
+    A turn, a descent, a braking or a motor's burn still to come is not in the track, and there the band does not hold the landing: it says *goes on
+    as now*, not where it will be landed. With 2 m of wandering GPS error and a heading 3° off the errors of a glide grow to 115 / 53 / 41 m, and the band
+    holds 96 % in the last minute. The glide's area held every simulated landing without a motor; it leaves out the height a turn costs, the wind until
+    it is known, and rising air (in 1 m/s of it the area held 73 % of the moments). A level flight cannot show a glide ratio: a typical one, 10 (6 - 18), is used until it
+    comes down steadily; a part throttle or rising air looks like a better glide. One that was seen to stand in the air (2 m/s or less over the ground
+    for 3 s) gets no glide at all: also a tail-sitter, and an aeroplane that stands still in a strong headwind. A drone that never stands is
+    taken for a winged one until its kind is set. The wind needs a heading and a turn; it is one wind for the last 15 minutes, with no
+    sideslip - of a vehicle that flies sideways it is wrong or not given (`uav_flight_windy`, made with 9 m/s: 8 after the
+    second long turn, but after the first 6 with an uncertainty of 1.3, and 4 m/s off). Until it has been 15 m over the terrain a track is taken to be on the ground.
 * *The chain end to end*, frequency part (GN7): gain and phase margins are given only when the loop's low-frequency gain
   is within 2 dB of 1 (unity feedback assumed); otherwise the response alone is shown. The mixer's signs (GN5) are
   judged only when body rates that follow the mixer were recorded.

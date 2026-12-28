@@ -13,6 +13,7 @@ import numpy as np
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app import fall_ground  # noqa: F401 (a fall ends on the terrain from here on)
 from app.common import ABSENT, fail, heavy
 from app.store import store
 from svcore.decimate import path_thin
@@ -277,6 +278,143 @@ def objects_drag(req: DragRequest):
     alt = S["alt"][np.isfinite(S["alt"])]
     r = bl.estimate_bc(S, float(alt[0]) if len(alt) else 0.0)
     return {"found": bool(r["found"]), "bc": float(r["bc"]), "r2": float(r["r2"]), "n": int(r["n"])}
+
+
+class EstimateRequest(BaseModel):
+    """An object as the map holds it."""
+    lat: str
+    lon: str
+    alt: str
+    velocity: Optional[List[str]] = Field(None, description="The recorded velocity north, east, down, for *nothing carries it from now*.")
+    yaw: Optional[str] = Field(None, description="The heading (or the quaternion): only the wind needs it.")
+    qw: Optional[str] = None
+    qx: Optional[str] = None
+    qy: Optional[str] = None
+    qz: Optional[str] = None
+    angleUnit: Optional[Literal["deg", "rad"]] = None
+    kind: str = Field("", description="As set on the map. drone: no glide is offered; vehicle, ship: no answer. Any other changes nothing.")
+    points: int = Field(800, ge=10, le=20000, description="About so many moments, evenly in time; beside them the last two minutes each second and each change of state.")
+
+
+class EstimateGround(BaseModel):
+    """What the ground is taken to be."""
+    by: Literal["terrain", "first"] = Field(description="first: the altitude the track started from - no heights here, or its altitudes cannot be put against them")
+    step: Optional[float] = Field(description="how far apart (m) the terrain's heights are")
+    coarse: bool = Field(description="too far apart to show a hill")
+
+
+class EstimateGlide(BaseModel):
+    """Metres flown for each metre of height lost, and its band."""
+    low: List[Optional[float]]
+    mid: List[Optional[float]]
+    high: List[Optional[float]]
+
+
+class EstimateWind(BaseModel):
+    """Where the air goes, m/s; null until the vehicle has turned enough to show it."""
+    north: List[Optional[float]]
+    east: List[Optional[float]]
+    sd: List[Optional[float]] = Field(description="one standard deviation, in its worse direction")
+
+
+class EstimatePlace(BaseModel):
+    lat: List[Optional[float]]
+    lon: List[Optional[float]]
+    alt: List[Optional[float]] = Field(description="the ground there, in the track's own altitudes")
+
+
+class EstimateBand(BaseModel):
+    """The point's band, seen from the vehicle: between two distances, to both sides of a bearing."""
+    near: List[Optional[int]] = Field(description="m")
+    far: List[Optional[int]] = Field(description="m")
+    bearing: List[Optional[int]] = Field(description="degrees from north")
+    half: List[Optional[int]] = Field(description="degrees to each side; 180: all round")
+
+
+class EstimateLanding(BaseModel):
+    """Where the recording really came to the ground, and how the estimate did against it."""
+    kind: Literal["landed", "impact"]
+    t: float
+    lat: float
+    lon: float
+    off: List[Optional[int]] = Field(description="m: from each moment's point to it")
+    inBand: Optional[float] = Field(description="the share of the moments with a point whose band held it")
+    inArea: Optional[float] = Field(description="the share of the moments with an area that held it")
+
+
+class EstimateAnswer(BaseModel):
+    """One value for each moment `t`, null where there is none."""
+    t: List[float]
+    state: List[Literal["ground", "falls", "sinks", "holds", "hovered", "unknown"]] = Field(
+        description="falls: nothing carries it; sinks: carried, coming down steadily; holds: carried, not coming down; hovered: it stood in the air before - no wing")
+    how: List[Literal["none", "now", "own", "typical", "drag", "noDrag", "pushed"]] = Field(
+        description="what the point rests on: its sinking now, its own earlier one, a typical glide; for a fall the drag it shows, none seen yet, or a motor still on")
+    agl: List[Optional[float]] = Field(description="m over the ground")
+    load: List[Optional[float]] = Field(description="what carries it across its path, over its weight")
+    glide: EstimateGlide
+    wind: EstimateWind
+    point: EstimatePlace = Field(description="it goes on as now, without a motor's help where it is not coming down")
+    band: EstimateBand
+    area: List[Optional[List[int]]] = Field(description="how far (m) it can glide, every 15 degrees from north; no thrust, and no height lost in the turn")
+    cross: EstimatePlace = Field(description="nothing carries it from now")
+    ground: EstimateGround
+    landing: Optional[EstimateLanding]
+
+
+def _estimate(req: EstimateRequest) -> Dict:
+    from app.objecttrack import ObjectTrackRequest, track_of
+    from app.outcomes import _array, of_track
+    from svcore import ballistic as bl, motion_estimate as me
+    tr = track_of(store, ObjectTrackRequest(lat=req.lat, lon=req.lon, yaw=req.yaw, qw=req.qw, qx=req.qx, qy=req.qy, qz=req.qz, points=10_000_000))
+    t, la, lo = (_array(tr[k], np.float64) for k in ("t", "lat", "lon"))
+    assert t is not None and la is not None and lo is not None
+    try:
+        sig = [(t, la), (t, lo), _read(req.alt), *[_read(v) for v in req.velocity or []]]
+    except KeyError:
+        fail(404, "A signal of this object is no longer open.")
+    if len(sig) not in (3, 6):
+        fail(400, "Give the velocity as three signals: north, east, down.")
+    yaw = _array(tr.get("yaw"), np.float32)
+    turn = None if yaw is None else (t, np.radians(yaw) if (req.angleUnit or tr["units"]["yaw"]) == "deg" else yaw)
+    floor = bl.floor_of(sig)
+    end = None
+    try:
+        end = of_track(store, req.lat, req.lon, req.alt, [])["end"]
+    except KeyError:
+        pass                                     # (its recording was closed: no landing is looked for)
+    land = (end["t"], end["lat"], end["lon"]) if end and end["kind"] in ("landed", "impact") else None
+    try:
+        r = me.estimate(sig, turn, floor, req.points, land, wingless=req.kind == "drone")
+    except bl.BallisticError as e:
+        fail(400, str(e))
+    n = 0 if req.kind in ("vehicle", "ship") else len(r["t"])
+
+    def nums(a: np.ndarray, k: int) -> List[Optional[float]]:
+        return [None if not np.isfinite(v) else round(float(v), k) for v in a[:n]]
+
+    def whole(a: np.ndarray) -> List[Optional[int]]:
+        return [None if not np.isfinite(v) else int(round(float(v))) for v in a[:n]]
+    if not n:
+        r = {k: np.zeros((0, 4)) for k in ("ratio", "wind", "point", "band", "cross", "reach")} | {k: np.zeros(0) for k in ("t", "state", "how", "agl", "load", "windSd", "off")}
+    place = lambda a: {"lat": nums(a[:, 0], 6), "lon": nums(a[:, 1], 6), "alt": nums(a[:, 2], 1)}      # noqa: E731
+    share = lambda a: float(np.nanmean(a)) if np.isfinite(a).any() else None                         # noqa: E731
+    p, b = r["point"], r["band"]
+    return {"t": [round(float(v), 3) for v in r["t"]], "state": [me.STATES[int(v)] for v in r["state"]], "how": [me.HOW[int(v)] for v in r["how"]],
+            "agl": nums(r["agl"], 1), "load": nums(r["load"], 2), "glide": {k: nums(r["ratio"][:, i], 1) for i, k in enumerate(("low", "mid", "high"))},
+            "wind": {"north": nums(r["wind"][:, 0], 1), "east": nums(r["wind"][:, 1], 1), "sd": nums(r["windSd"], 1)},
+            "point": place(p), "band": {k: whole(b[:, i]) for i, k in enumerate(("near", "far", "bearing", "half"))},
+            "area": [[int(v) for v in np.round(q)] if np.isfinite(q).all() else None for q in r["reach"][:n]], "cross": place(r["cross"]),
+            "ground": {"by": floor.by, "step": floor.step, "coarse": floor.coarse},
+            "landing": {"kind": end["kind"], "t": land[0], "lat": land[1], "lon": land[2], "off": whole(r["off"]), "inBand": share(r["inBand"]),
+                        "inArea": share(r["inReach"])} if n and end and land and "off" in r else None}
+
+
+@router.post("/api/objects/estimate", response_model=EstimateAnswer)
+async def objects_estimate(req: EstimateRequest):
+    """Where an object would come down, at each moment, from its motion up to that moment alone (svcore/motion_estimate.py): it goes on as
+    now (`point`, its `band`), what it can reach without a motor (`area`), nothing carries it (`cross`). The same for every object; no thrust
+    is assumed. A recording that came to the ground also has the distance from each point to the real place."""
+    return await heavy(_estimate, req)
 
 
 class TimedValues(BaseModel):

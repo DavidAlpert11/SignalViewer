@@ -93,6 +93,108 @@ export interface ErrorStats {
   samples: number | null;
 }
 
+/** One value for each moment `t`, null where there is none. */
+export interface EstimateAnswer {
+  t: number[];
+  /** falls: nothing carries it; sinks: carried, coming down steadily; holds: carried, not coming down; hovered: it stood in the air before - no wing */
+  state: ("ground" | "falls" | "sinks" | "holds" | "hovered" | "unknown")[];
+  /** what the point rests on: its sinking now, its own earlier one, a typical glide; for a fall the drag it shows, none seen yet, or a motor still on */
+  how: ("none" | "now" | "own" | "typical" | "drag" | "noDrag" | "pushed")[];
+  /** m over the ground */
+  agl: (number | null)[];
+  /** what carries it across its path, over its weight */
+  load: (number | null)[];
+  glide: EstimateGlide;
+  wind: EstimateWind;
+  /** it goes on as now, without a motor's help where it is not coming down */
+  point: EstimatePlace;
+  band: EstimateBand;
+  /** how far (m) it can glide, every 15 degrees from north; no thrust, and no height lost in the turn */
+  area: (number[] | null)[];
+  /** nothing carries it from now */
+  cross: EstimatePlace;
+  ground: EstimateGround;
+  landing: EstimateLanding | null;
+}
+
+/** The point's band, seen from the vehicle: between two distances, to both sides of a bearing. */
+export interface EstimateBand {
+  /** m */
+  near: (number | null)[];
+  /** m */
+  far: (number | null)[];
+  /** degrees from north */
+  bearing: (number | null)[];
+  /** degrees to each side; 180: all round */
+  half: (number | null)[];
+}
+
+/** Metres flown for each metre of height lost, and its band. */
+export interface EstimateGlide {
+  low: (number | null)[];
+  mid: (number | null)[];
+  high: (number | null)[];
+}
+
+/** What the ground is taken to be. */
+export interface EstimateGround {
+  /** first: the altitude the track started from - no heights here, or its altitudes cannot be put against them */
+  by: "terrain" | "first";
+  /** how far apart (m) the terrain's heights are */
+  step: number | null;
+  /** too far apart to show a hill */
+  coarse: boolean;
+}
+
+/** Where the recording really came to the ground, and how the estimate did against it. */
+export interface EstimateLanding {
+  kind: "landed" | "impact";
+  t: number;
+  lat: number;
+  lon: number;
+  /** m: from each moment's point to it */
+  off: (number | null)[];
+  /** the share of the moments with a point whose band held it */
+  inBand: number | null;
+  /** the share of the moments with an area that held it */
+  inArea: number | null;
+}
+
+export interface EstimatePlace {
+  lat: (number | null)[];
+  lon: (number | null)[];
+  /** the ground there, in the track's own altitudes */
+  alt: (number | null)[];
+}
+
+/** An object as the map holds it. */
+export interface EstimateRequest {
+  lat: string;
+  lon: string;
+  alt: string;
+  /** The recorded velocity north, east, down, for *nothing carries it from now*. */
+  velocity?: string[] | null;
+  /** The heading (or the quaternion): only the wind needs it. */
+  yaw?: string | null;
+  qw?: string | null;
+  qx?: string | null;
+  qy?: string | null;
+  qz?: string | null;
+  angleUnit?: "deg" | "rad" | null;
+  /** As set on the map. drone: no glide is offered; vehicle, ship: no answer. Any other changes nothing. */
+  kind?: string;
+  /** About so many moments, evenly in time; beside them the last two minutes each second and each change of state. */
+  points?: number;
+}
+
+/** Where the air goes, m/s; null until the vehicle has turned enough to show it. */
+export interface EstimateWind {
+  north: (number | null)[];
+  east: (number | null)[];
+  /** one standard deviation, in its worse direction */
+  sd: (number | null)[];
+}
+
 export interface FamilyMember {
   id: string;
   name: string;
@@ -589,6 +691,7 @@ export interface Answers {
   "POST /api/objects/compare": CompareAnswer;
   "POST /api/objects/detect": DetectAnswer;
   "POST /api/objects/drag": DragAnswer;
+  "POST /api/objects/estimate": EstimateAnswer;
   "POST /api/objects/frames": FramesAnswer;
   "POST /api/objects/held": HeldAnswer;
   "POST /api/objects/similar": SimilarAnswer;
