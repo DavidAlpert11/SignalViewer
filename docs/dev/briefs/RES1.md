@@ -26,7 +26,16 @@ Seen by a reviewer who walked the whole flow (pictures: scratchpad pics/NN.png).
 - The table of the best shows the limits' columns, not the goal alone.
 - Advanced loses *The values to run* (a copy of Columns) and *Study file*.
 
-Not now (after 1.65): comparing two studies; counting the trial's run in round 1.
+## C. What the engine knows now and the screen must say (branch agent/eng1, the manager's; merged before this starts)
+A progress point carries: `outside` {values, best} - the best of all lies outside the ranges or conditions typed now (*x 9 is better (1.0) but outside the range typed now* [Widen] ); `jumps` - results beside each other differ by this part of how
+much the goal changes (*Combinations beside each other give results that jump: the program may give another result for the same inputs, and the best may be a lucky run* [Run the best 3 times more] [Use Monte Carlo]); `spread`. `steady` has `goal` {here, worst} and `sent` / `of`: steady is said only
+when all came back, and with what the goal becomes at the worst of them.
+From steer.py, cheap (0.06 s): `Steer.moves()` - under the distances on Run and in Results: *temp is moved mostly by power (66 %) and cool (27 %)*; a leave-one-out of each estimate - *the estimates foretell temp well, rise poorly*; `promise()` beside *converged*: *one more round is expected to better the goal by
+less than 0.2 % of its range*.
+A round of 152 at once is weaker than four of 38 (nothing of it is known while it is chosen): said once beside the size when it is over 60 and more than one round is asked for, as advice with the numbers, never as a stop.
+Few seeds: *3 of 3 samples: too few to say 95 %* (montecarlo.py). Limits and no goal: among those that meet them the best is the one farthest inside (both engines: sweeps_common._rank, sweep/evaluate.py), said so.
+
+Not now (after 1.65): a goal traded against a limit, a front of several goals aimed at, interactions of two parameters, comparing two studies; counting the trial's run in round 1.
 
 Done when: a test per line; e2e of A1 (switch, run, a value between is tried), A2 (none holds / some hold), A3 (the two buttons say the same after round 1 and after a decision), A4, A5; pictures en / he, light / dark, 1280 / 1920; the fixed sentences
 in older tests are changed only where the sentence changed.
