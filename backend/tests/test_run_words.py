@@ -15,7 +15,8 @@ def _text(*path):
 
 
 def test_every_reason_has_its_words():
-    code = _text("backend", "svcore", "launcher.py")
+    launch = os.path.join("backend", "svcore", "launch")
+    code = "".join(_text(launch, f) for f in sorted(os.listdir(os.path.join(ROOT, launch))) if f.endswith(".py"))
     given = set(re.findall(r'(?:why=|\["why"\] = |\["why"\], x\["reason"\](?:, x\["live"\])? = )\{"code": "(\w+)"', code))
     assert {"bad_file", "exit", "no_file", "stopped", "not_started", "marker", "not_back", "time_limit"} <= given <= set(L.RUN_WHY) and {"far", "unmatched"} <= set(L.RUN_WHY)
     known = set(re.findall(r'"(\w+)"', re.search(r"KNOWN = new Set\(\[(.*?)\]\)", _text("frontend", "src", "sweeps", "runWhy.ts"))[1]))

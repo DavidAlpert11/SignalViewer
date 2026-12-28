@@ -1,11 +1,11 @@
 """Several parts of the page ask what a loop usually does at one moment (its plots, the list, the finding): together they must not take
 longer than one after another. Five at once took 29 s for 0.3 s of work, and nothing else was answered meanwhile (2026-12-27)."""
 import threading
-import time
 
 import numpy as np
 
 from svcore import loop_usual as lu
+from study_clock import no_waiting, time  # noqa: F401
 
 
 def _loop(seed):

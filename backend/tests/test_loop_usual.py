@@ -2,6 +2,7 @@
 the loop: slow, fast, damped or not, at its largest rate (svcore/loop_usual.py)."""
 import numpy as np
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from svcore import loop_usual as lu
 

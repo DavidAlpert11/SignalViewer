@@ -2,11 +2,11 @@
 run a Python script). The study's own command line ran in a process pool whose workers cannot be ended alone: the
 limit had no effect and a hung run held the round for ever."""
 import json
-import time
 
 from svcore import launcher as L
 from svcore import loop
 from svcore import study as S
+from study_clock import no_waiting, time  # noqa: F401
 
 # a = 2 hangs; the others write their row
 RUN = r'''

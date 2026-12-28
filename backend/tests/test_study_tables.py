@@ -3,7 +3,6 @@ demo listed from its work folder - and *I have results*: a study's set-up guesse
 import json
 import os
 import shutil
-import time
 
 from fastapi.testclient import TestClient
 
@@ -11,6 +10,7 @@ from app.main import app
 from svcore import demo
 from svcore import study as S
 from svcore import sweeps_common as C
+from study_clock import no_waiting, time  # noqa: F401
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEMO = os.path.join(ROOT, "examples", "smart_sweep_demo", "demo.svstudy.json")

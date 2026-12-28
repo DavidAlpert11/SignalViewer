@@ -3,6 +3,7 @@ camera, a point aimed at."""
 import numpy as np
 
 from svcore import templates as T
+from study_clock import no_waiting  # noqa: F401
 
 
 def test_template_keeps_the_trail_the_attitude_camera_and_the_aim():

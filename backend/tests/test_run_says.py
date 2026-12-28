@@ -2,6 +2,7 @@
 import json
 
 import pytest
+from study_clock import no_waiting  # noqa: F401
 from test_buttons_send import _edit, _study
 
 from svcore import counted, loop, study_edit, sweeps_common, whole

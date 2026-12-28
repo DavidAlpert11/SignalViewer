@@ -5,9 +5,9 @@ import os
 import subprocess
 import sys
 import threading
-import time
 
 import pytest
+from study_clock import no_waiting, real, time  # noqa: F401
 from fastapi.testclient import TestClient
 from test_buttons_send import _quiet, _study
 
@@ -135,6 +135,7 @@ def test_while_some_are_looked_for_no_screen_says_they_did_not_come_back(tmp_pat
     assert "runs_missing" in codes and "so_far" not in codes
 
 
+@real
 def test_the_app_closed_while_it_waited_for_the_last_results(tmp_path):
     """Every program had ended, and the app was closed (or crashed) in the seconds it waits for what they wrote: the round had no end, nobody
     ended it afterwards, and its results stood on the disk and in no table (the random walk, 1.63: 3 of 26 under load)."""

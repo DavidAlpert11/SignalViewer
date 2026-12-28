@@ -10,6 +10,7 @@ import sys
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from svcore import launcher as L
 from svcore import loop, study_cases

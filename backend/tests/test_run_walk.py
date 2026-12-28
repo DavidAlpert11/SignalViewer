@@ -14,16 +14,17 @@ import shutil
 import subprocess
 import sys
 import threading
-import time
 
 import pandas as pd
 import pytest
+from study_clock import going, no_waiting, time, wall  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app
 from svcore import launcher as L
 from svcore import loop, night, recorded, study_edit, study_lock, sweeps_common, whole
 from svcore import study as S
+from svcore.launch import outside
 
 web = TestClient(app)
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -122,7 +123,7 @@ class Walk:
             p = web.get("/api/sweeps/loop/progress", params={"study_path": self.path}).json()
             if not busy and not p["running"] and not recorded.running(self.study()):
                 return
-            time.sleep(.03)
+            time.sleep(.4)
         s = self.study()
         import sys as _sys
         import traceback
@@ -131,10 +132,12 @@ class Walk:
 
     def orphans(self):
         """The runs a killed app had started: to their end."""
-        home, end = str(self.tmp / "bin"), time.time() + 60
+        home, end = str(self.tmp / "bin"), wall.time() + 60
+        while going(home):
+            time.sleep(.05)
         if not os.path.isdir("/proc"):                                              # (not seen there: given their time)
-            time.sleep(3)
-        while time.time() < end:
+            wall.sleep(3)
+        while wall.time() < end:
             def at(p):
                 try:
                     return os.readlink(f"/proc/{p}/cwd") == home
@@ -142,7 +145,7 @@ class Walk:
                     return False
             if not os.path.isdir("/proc") or not any(at(p) for p in os.listdir("/proc") if p.isdigit()):
                 return
-            time.sleep(.05)
+            wall.sleep(.05)
 
     # ---- the buttons: each gives how many runs its label says (None: it sends none, or says no number)
     def buttons(self):
@@ -190,10 +193,10 @@ class Walk:
         if what == "kill":                                                          # the app's own process, in the middle of a round
             code = f"import sys; sys.path.insert(0, {os.path.dirname(HERE)!r}); from svcore import loop, study as S; loop.run_round(S.load({self.path!r}), clean={clean!r})"
             p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            was, end = self.starts(), time.time() + 20
-            while self.starts() == was and p.poll() is None and time.time() < end:
-                time.sleep(.01)
-            time.sleep(self.rnd.random() * .1)
+            was, end = self.starts(), wall.time() + 20
+            while self.starts() == was and p.poll() is None and wall.time() < end:
+                wall.sleep(.01)
+            wall.sleep(self.rnd.random() * .1)
             if p.poll() is None:
                 p.kill()
             p.wait()
@@ -213,7 +216,7 @@ class Walk:
             r = L.written(s)
             cmd = L.commands_of(s, r, [p for p in r.proposals][:self.rnd.choice([2, 99])])
             for x in cmd["runs"]:
-                subprocess.run(x["command"], cwd=x["cwd"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                outside.run(x["command"], x["cwd"])
             return len(cmd["runs"])
         if what == "rerun":
             r = self.rnd.choice([r for r in s.history if any(p.state == "failed" for p in r.proposals)])

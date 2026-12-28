@@ -2,9 +2,9 @@
 scenarios of feed rate 5 were sent)."""
 import json
 import sys
-import time
 
 import pytest
+from study_clock import no_waiting, time  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app

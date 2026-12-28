@@ -6,10 +6,10 @@ import json
 import os
 import shutil
 import sys
-import time
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting, time  # noqa: F401
 
 from signalviewer.study import main as study_cli
 from svcore import launcher as L

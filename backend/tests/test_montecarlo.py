@@ -7,6 +7,7 @@ import json
 import numpy as np
 import pandas as pd
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from svcore import loop, montecarlo, next_sets, run_pool, scenarios, sweeps_common
 from svcore import study as S

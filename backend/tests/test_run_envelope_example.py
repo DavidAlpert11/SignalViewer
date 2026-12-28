@@ -9,10 +9,12 @@ import shutil
 import sys
 
 import pytest
+from study_clock import no_waiting  # noqa: F401
 from fastapi.testclient import TestClient
 
 from svcore import loop, run_pool, study_templates
 from svcore import study as S
+from svcore.launch import outside
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EX = os.path.join(ROOT, "examples", "run_envelope")
@@ -27,8 +29,7 @@ def _copy(tmp):
 
 
 def _run(script, *args):
-    import subprocess
-    return subprocess.run([sys.executable, os.path.join(EX, script), *map(str, args)], capture_output=True, text=True)
+    return outside.run([sys.executable, os.path.join(EX, script), *map(str, args)], str(EX))
 
 
 def test_pid_run_writes_a_statistics_file_of_the_owners_shape(tmp_path):

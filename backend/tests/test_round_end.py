@@ -7,10 +7,10 @@ results files with empty lines, empty cells, rows of empty cells or a header onl
 import json
 import os
 import sys
-import time
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting, time  # noqa: F401
 from fastapi.testclient import TestClient
 
 from svcore import launcher as L

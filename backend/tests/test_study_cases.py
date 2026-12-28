@@ -6,6 +6,8 @@ import os
 import re
 
 import pytest
+from study_clock import no_waiting  # noqa: F401
+from study_recorder import differ, read, run_case
 
 from signalviewer.study import main as study_cli
 from svcore import loop, study_cases
@@ -13,6 +15,7 @@ from svcore import study as studies
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SRC = os.path.join(ROOT, "examples", "run_envelope")
+WAS = read(os.path.join(os.path.dirname(__file__), "data", "studies_1_64.json.gz"))
 
 
 def test_the_frontend_lists_the_same_cases():
@@ -88,17 +91,14 @@ MODES = ["one_at_a_time", "parallel", "wrapper", "envelope_json"]
 @pytest.mark.parametrize("engine", ENGINES)
 def test_every_engine_with_every_run_mode(tmp_path, engine, mode):
     """SX8's matrix: a case of each run mode, its next round chosen by each engine (with its defaults), two rounds."""
-    r = study_cases.make(mode, SRC, str(tmp_path / "c"))
-    s = studies.load(r["path"])
-    s.next.extra["strategy"] = engine
-    if engine == "manual":
-        s.next.extra["manual"] = {"envelope": {"Kp": "2", "Kd": "12:1:15"}, "pick": {"how": "spread", "n": 6}}
-    studies.save(s)
-    assert study_cli(["loop", r["path"], "--yes", "--local", "--max-rounds", "2"]) == 0
-    s = studies.load(r["path"])
+    left = run_case(f"{engine} x {mode}", str(tmp_path))
+    assert left["exit"] == 0
+    s = studies.load(str(tmp_path / "c" / f"{mode}.svstudy.json"))
     assert [h.round for h in s.history] == [1, 2]
     assert s.history[1].extra.get("strategy") == engine or s.history[1].reason in ("refine", engine)
     assert all(p.state == "done" for h in s.history for p in h.proposals)
+    d = differ(WAS[f"{engine} x {mode}"], left)                      # ... and what it leaves is what it left in 1.64
+    assert not d, "\n".join(map(str, d[:12]))
 
 
 def test_the_table_case_is_a_table_with_empty_cells(tmp_path):
