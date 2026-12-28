@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_template_tabs import pg  # noqa: E402,F401
 from test_features import clear_everything, goto_folder  # noqa: E402
-from test_compare_diff import open_car_runs  # noqa: E402
+from test_story_compare import open_car_runs  # noqa: E402
 
 
 def test_golden_run_proposed_judged_and_reported(pg):
@@ -64,7 +64,7 @@ def test_golden_run_proposed_judged_and_reported(pg):
 def test_a_reference_file_not_open_is_the_baseline_and_runs_ranked(pg):
     """M2 (lecturer's review): Compare against ▸ A reference file… - the instructor's solution, not open - becomes the
     baseline for every run; without a tolerance each run's distance from it is listed, the farthest first."""
-    from test_compare_diff import ROOT
+    from test_features import ROOT
     pg.keyboard.press("Control+o")
     goto_folder(pg, os.path.join(ROOT, "examples"))
     for i, n in enumerate(("run_012.csv", "run_013.csv")):

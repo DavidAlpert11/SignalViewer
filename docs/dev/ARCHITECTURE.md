@@ -74,6 +74,11 @@ Still outside the cards: `expr`, `frame`, `vector`, `ins`, `relate`, `messages`,
 - `tools/arch_baseline.json`: files that need each other in a circle, imports hidden in functions, functions over 100 lines, files over 1000. They may
   only go down. Measured 2026-12-26, before / after the first round: 54 / 21 files of the UI in circles; `Globe3D.tsx` 2,087 / 1,790 lines.
 - `tools/lint_baseline.py`: no new warning. `backend/tests/test_python39.py`: every file can be read by the oldest Python the app is offered for.
+- **A browser test is a story** (`tests/e2e/test_story_*.py`, written with `stories.py`): one thing a person does, the data opened once for each chapter (`story.opens`), many checks (`@story.check`), each
+  reported by itself and each from the chapter's own start - what the one before it changed is put back, after a failure all is opened again. A new check goes into the story of its area; a new story only
+  for a new thing a person does. One check alone: `SV_CHECK="part of its name"`.
+- `tools/mutation_check.py`: may an old browser test go? The UI is built once with a small fault at every place of an area's files, all asleep; one is woken at a time, and the old tests may go only when
+  they catch nothing that the story misses.
 - `docs/dev/study.schema.json`: what a study file is; code and tests read it.
 
 ## Debugging

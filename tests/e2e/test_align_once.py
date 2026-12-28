@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
-from test_parted_story import _parted  # noqa: E402
+from test_story_where_parted import _parted  # noqa: E402
 
 LATER = 1.7
 SHIFTS = """() => { const s = window.__sv.state(), off = Object.fromEntries(s.runs.map((r) => [r.id, r.timeOffset ?? 0]));
