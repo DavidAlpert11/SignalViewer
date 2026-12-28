@@ -40,6 +40,15 @@ def studies(*of):
     (8, [(1, 100, "normal", False, 4), (None, 100)], (1, 4)),
     (7, [(None, 100, "normal", False, 4), (None, 100)], (1, 3)),              # any part: one run at least
     (8, [(3, 100, "normal", False, 2)], (3,)),
+    (8, [(None, 100, "normal", False, 2)] * 3, (2, 1, 1)),                    # whole runs: no core is left over
+    (8, [(None, 100, "normal", False, 3), (None, 100)], (1, 5)),                # a run of 3 no longer fits: the other takes the rest
+    (8, [(None, 100), (None, 100, "free", False, 4)], (8, 0)),
+    (5, [(4, 100), (None, 100, "free", False, 4)], (4, 0)),                   # free never takes more than what is unused
+    (1, [(None, 100, "free", False, 4)], (0,)),
+    (3, [(None, 100, "normal", False, 4)], (1,)),                            # a small computer: one run all the same
+    (3, [(None, 100), (None, 100, "normal", False, 4)], (1, 1)),
+    (2, [(None, 100, "first", False, 4), (None, 100)], (1, 0)),
+    (8, [(None, 100, "normal", False, 4)] * 3, (1, 1, 0)),
 ])
 def test_who_gets_how_many(cores, of, got):
     assert tuple(jobs.allot(studies(*of), cores).values()) == got
@@ -54,6 +63,18 @@ def test_never_more_than_the_cores(tmp_path):
             assert sum(got) <= cores and all(g <= x[1] and (x[0] is None or g <= x[0]) for g, x in zip(got, of))
             if sum(got) < cores:                                             # a core stays idle only when nobody can use it
                 assert all(g == min(x[1], x[0] or x[1]) for g, x in zip(got, of))
+
+
+def test_cores_stay_idle_only_when_no_run_fits():
+    import itertools
+    kinds = [(n, p, per) for n in (0, 1, 30) for p in jobs.PRIORITIES for per in (1, 3)]
+    for cores in (1, 2, 5, 8):
+        for of in itertools.combinations(kinds, 3):
+            x = [{"id": i, "most": None, "left": n, "priority": p, "per": per} for i, (n, p, per) in enumerate(of)]
+            got = jobs.allot(x, cores)
+            used = sum(got[e["id"]] * e["per"] for e in x)
+            assert all(e["per"] > cores - used or got[e["id"]] >= e["left"] for e in x)
+            assert used <= cores or any(got[e["id"]] == 1 and e["per"] > 1 and e["priority"] != "free" for e in x)
 
 
 def _entry(job, **more):

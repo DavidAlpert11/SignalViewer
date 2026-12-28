@@ -107,29 +107,27 @@ def settings() -> Dict[str, Any]:
 
 def allot(studies_: List[Dict[str, Any]], cores: int) -> Dict[str, int]:
     """How many runs each study may have going now: {id: n}. studies_ (the oldest first): {id, most: its own number of runs at
-    once (None: no number), per: cores one run takes (None: 1), left: runs it still has to do, priority, paused}. The cores are
-    divided: `first` takes what it needs; the `normal` ones share what is left evenly, at least one each while there is a core;
-    `free` takes only what nobody else uses (maybe none). A paused one starts nothing. Runs = its cores / cores per run, at
-    least one when it has any."""
+    once (None: no number), per: cores one run takes (None: 1), left: runs it still has to do, priority, paused}. Whole runs are
+    handed out while they fit in the cores: `first` takes what it needs, one study after the other; then the `normal` ones, a run
+    at a time to the one with the fewest cores; then `free`, of what nobody else uses (it may be none). A `first` or `normal`
+    study whose run is larger than what is left, and that has none, gets one all the same: it would otherwise never start on a
+    small computer. A paused one starts nothing."""
     per = {x["id"]: max(1, int(x.get("per") or 1)) for x in studies_}
-    need = {x["id"]: 0 if x.get("paused") else max(0, min(x["left"], x["most"] if x.get("most") else x["left"])) * per[x["id"]] for x in studies_}
+    need = {x["id"]: 0 if x.get("paused") else max(0, min(x["left"], x["most"] if x.get("most") else x["left"])) for x in studies_}
     got = dict.fromkeys(need, 0)
     free = max(0, cores)
     for priority in PRIORITIES:
         of = [x["id"] for x in studies_ if (x.get("priority") if x.get("priority") in PRIORITIES else "normal") == priority]
-        if priority == "first":                           # one after the other, as they began
-            for i in of:
-                got[i] = min(need[i], free)
-                free -= got[i]
-            continue
-        while free:
-            going = [i for i in of if got[i] < need[i]]
-            if not going:
-                break
-            for i in sorted(going, key=lambda i: got[i])[:free]:
-                got[i] += 1
-                free -= 1
-    return {i: max(1, n // per[i]) if n else 0 for i, n in got.items()}
+        for group in ([[i] for i in of] if priority == "first" else [of]):
+            going = [i for i in group if need[i]]
+            while going and free:
+                i = min(going, key=lambda i: got[i] * per[i])
+                if got[i] < need[i] and (per[i] <= free or not got[i] and priority != "free"):
+                    got[i] += 1
+                    free = max(0, free - per[i])
+                else:
+                    going.remove(i)
+    return got
 
 
 def may_run(job: str, own: int) -> int:
