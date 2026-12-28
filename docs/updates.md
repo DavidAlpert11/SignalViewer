@@ -102,8 +102,8 @@ any time in **Settings ▸ Updates**.
 
 Wait until the release's build on GitHub is green. Then:
 
-1. **Publish the GitHub release** (the build prepared it as a draft, with every file and `latest.json` attached). Until
-   it is published, nobody is offered the version online.
+1. **See that the release is out.** The build first shows the packages as a *preview* (nobody is offered it), and when every test passed it publishes the
+   same files as the release by itself. A test failed: it stays a preview, and the fix gets a new number.
 2. **Copy the new file(s) into the updates folder**, exactly as they are on the release page:
     - `SignalViewer-Setup-X.Y.Z.exe` for installed Windows computers;
     - `SignalViewer-X.Y.Z-Windows-x64-portable.zip` for portable Windows computers;
@@ -231,7 +231,7 @@ with the first release after the owner makes the key.
 
 **At every release** nothing changes for him: the tag's build writes `latest.json`, signs it
 (`tools/sign_latest.py --release`, checked with the app's own verifier and an independent one) and attaches
-`latest.json.sig` to the draft release. The build **fails** - nothing is published - when the packages carry a key and
+`latest.json.sig` to the release. The build **fails** - nothing is published - when the packages carry a key and
 the secret is missing, or the secret's key is not in `update_keys.json`. Whoever looks after the folder copies
 `latest.json.sig` with `latest.json` (step 3 above).
 

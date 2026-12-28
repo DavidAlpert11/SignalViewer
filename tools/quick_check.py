@@ -6,8 +6,8 @@ to run: `python tools/arch.py tests`, skill sv-checks).
     python tools/quick_check.py --skip mypy,vitest
     python tools/quick_check.py --ref HEAD~1       # what counts as the change (default: everything since origin/main)
 
-The fast checks: tsc, oxlint (no new warning: tools/lint_baseline.py), arch (tools/arch.py check), layers (tools/layers.py check), Vitest,
-mypy. All of them are told; the tests start only when they are green. Exit code 0 = all green, otherwise the first failing step's code."""
+The fast checks: tsc, oxlint (no new warning: tools/lint_baseline.py), arch (tools/arch.py check), layers (tools/layers.py check),
+types (tools/make_api_types.py --check), Vitest, mypy. All of them are told; the tests start only when they are green. Exit code 0 = all green, otherwise the first failing step's code."""
 import argparse
 import concurrent.futures
 import os
@@ -28,6 +28,7 @@ FAST = [                                                                 # the l
     ("lint", [sys.executable, os.path.join(ROOT, "tools", "lint_baseline.py")], ROOT),
     ("arch", [sys.executable, os.path.join(ROOT, "tools", "arch.py"), "check"], ROOT),
     ("layers", [sys.executable, os.path.join(ROOT, "tools", "layers.py"), "check"], ROOT),
+    ("types", [sys.executable, os.path.join(ROOT, "tools", "make_api_types.py"), "--check"], ROOT),
 ]
 NAMES = [s[0] for s in FAST] + ["pytest"]
 

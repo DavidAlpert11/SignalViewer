@@ -4,6 +4,7 @@
 
 - **Command line - new signals into a file:** `signalviewer-cli operations` lists the operations of *Create signals* (a derivative, filters, a difference, a mean...) and
   makes one of a recording's signals: `operations flight.bin --op lowpass --signals RATE.R --set cutoff=20 --out filtered.csv`. For AI agents it is a tool by itself.
+- **Fixed - Sweeps, a limit on a result named like `a__b`:** it is read again as a limit.
 - **Fixed - Sweeps' plot saved as a page:** the button that resets the zoom read *#resetZoom* when the page was made from the plot itself.
 
 ## 1.64.0 – 2026-12-27

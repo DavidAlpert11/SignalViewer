@@ -347,7 +347,7 @@ The installer needs Inno Setup 6 on the BUILD PC only (free).
 **Ready-made packages** (no Python and no installation needed, except the Windows installer itself) are built by the GitHub
 Actions workflow in `.github/workflows/build.yml` for Windows (x64: the installer, a portable `.zip` and `.7z`), Linux (x64) and macOS (Apple silicon):
 run it manually (*Actions → build → Run workflow*) and download them from the run's artifacts, or push a
-tag such as `v1.0.0` to also get a draft Release with every file and a "which file?" note. Windows: the embeddable-Python
+tag such as `v1.0.0` to also get a Release - a preview first, the same files published when every test passed - with every file and a "which file?" note. Windows: the embeddable-Python
 package described above; Linux / macOS: the PyInstaller folder (`SignalViewer.spec`) - extract it and run
 `SignalViewer/SignalViewer`.
 

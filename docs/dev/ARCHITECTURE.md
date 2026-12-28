@@ -38,6 +38,8 @@ the CLI and the agents read that one answer - a number that two of them work out
 - **A number of the flight:** a row in `QUANTITIES` (`svcore/flightdata.py`), its formula in `solve`, its word `fd_<key>` in `i18n/`. The map's box shows it.
 - **A keyboard command:** a row in `KEY_COMMANDS` (`keymap.ts`): the settings, the help and the tips read it from there.
 - **A setting:** its field in `store/slices/ui.ts`, its row in `SettingsDialog.tsx`; `prefs.ts` keeps it, and the settings file carries it.
+- **An answer of the server:** its model beside the route (`response_model`), then `python tools/make_api_types.py`; the page takes it as `Answers["GET /api/x"]` (objects and maps so far).
+- **A rule the page needs at once:** on both sides, and a row in `tests/data/shared_rule_cases.json`, which both sides' tests read.
 - **A CLI command:** in `signalviewer/cli.py`; it is an agents' tool at once (the MCP server is made from the parser).
 - **A check of a recording:** `svcore/chain.py` and the limits it is judged by in `DEFAULTS`; its words in `app/report_words.py` and `i18n/`.
 

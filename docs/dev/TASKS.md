@@ -42,10 +42,10 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | 0.1 | The start measured | done: *Numbers of the start* |
 | 0.2 | This file cut to what is open | done |
 | 0.3 | The card of an operation, one done as the pattern | merged b46ee6b2 (`svcore/operations/`, ARCHITECTURE.md *The card of an operation*) |
-| A | ARCH-3: every operation a card | in work since 2026-12-27, branch `claude/v165-A` |
-| B | ARCH-2: the study engine | in work since 2026-12-27, branch `claude/v165-B` |
-| C | TST-1, ARCH-2: build and layers | in work since 2026-12-27, branch `claude/v165-C` |
-| D | ARCH-2: typed answers of objects and maps | in work since 2026-12-27, branch `claude/v165-D` |
+| A | ARCH-3: every operation a card | done 2026-12-28: 33 cards, a new operation is one file and its test. Left: *After wave 1* below |
+| B | ARCH-2: the study engine | done 2026-12-28: `launcher.py` is the door of `svcore/launch/`; studies in the tests by a clock of their own (`tests/study_clock.py`), one real run of each kind stays (`test_study_real_runs.py`) |
+| C | TST-1, ARCH-2: build and layers | done here 2026-12-28; the build on GitHub not seen yet: `gh workflow run build.yml --ref main` (three systems, 20 minutes; nothing published), then `nightly.yml` |
+| D | ARCH-2: typed answers of objects and maps | done 2026-12-28: 29 routes, `frontend/src/api.gen.ts`; two rules without a shared table (a distance in words, `comparable`) |
 | E | MENU-1 and the small ones of OPEN-1 | not started |
 | I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; not started |
 | W | WCH-1 (What changed, Where they parted) | approved 2026-12-27; not started |
@@ -57,13 +57,20 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 
 **Numbers of the start** (this cloud machine, 4 cores; the end is compared with them):
 
-| | 2026-12-27, before 1.65 |
-|---|---|
-| Backend, whole, `-n 4` | 27 min 36 s; 5,727 passed, 40 skipped, 1 failed: `test_demo`'s minute, 61.9 s alone on this machine too. Up to 4 light processes ran beside it now and then: a little long |
-| The same, added up | 105 minutes of one core; 50 tests of 5,768 take 34 %, 300 take 75 %; `test_study_cases` 14 min, `test_sweep_head` 6.6, `test_report_rp1` 4 |
-| tsc / Vitest / mypy / lint / arch | 55 / 34 / 75 / 2 / 5 s; all green (tsc and mypy side by side) |
-| A build on GitHub (1.64.0) | 81 - 90 minutes a system, 70 - 74 of them the backend tests |
-| *derivative* named | in 38 files of the code; an operation added in about 13 |
+| | 2026-12-27, before 1.65 | after wave 1 |
+|---|---|---|
+| Backend, whole, `-n 4` | 27 min 36 s; 5,727 passed, 40 skipped, 1 failed: `test_demo`'s minute, 61.9 s alone on this machine too. Up to 4 light processes ran beside it now and then: a little long | **13 min 15 s**; 5,971 passed, 40 skipped, none failed |
+| The same, added up | 105 minutes of one core; 50 tests of 5,768 take 34 %, 300 take 75 %; `test_study_cases` 14 min, `test_sweep_head` 6.6, `test_report_rp1` 4 | 52 minutes; core alone: 1,725 tests in **85 s** |
+| tsc / Vitest / mypy / lint / arch | 55 / 34 / 75 / 2 / 5 s; all green (tsc and mypy side by side) | side by side 68 s |
+| A build on GitHub (1.64.0) | 81 - 90 minutes a system, 70 - 74 of them the backend tests | not seen yet |
+| *derivative* named | in 38 files of the code; an operation added in about 13 | the operation itself in 9 files (18 before, counted the same way); one is added in 1 and its test |
+
+**After wave 1** (found by its agents, not done):
+
+- Old faults: a distance in words differs, *50.3 m* in the report and *50 m* in the app (`story.py fmt_dist`, `mapDefaults.ts fmtDistance`); a height above the start when the first altitude is missing is read
+  differently by the map and by the height profile (read, not reproduced); `test_globe3d.py` waits a fixed 300 ms for the mouse's height.
+- Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
+- Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. `python tools/make_test_map.py` again when wave 2 is merged.
 
 ## Open beside 1.65
 
