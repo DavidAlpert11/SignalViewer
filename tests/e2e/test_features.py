@@ -108,14 +108,9 @@ def env(tmp_path_factory):
     proc.terminate()
 
 
-@pytest.fixture()
-def pg(env, browser):
-    """A fresh context on the shared Chromium (conftest.py): each test starts like a new user."""
-    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US")
-    ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=env["url"])
-    page = ctx.new_page()
-    errors = []
-    page.on("pageerror", lambda e: errors.append(str(e)))
+def new_user(page):
+    """The page as a new user has it: no file open, nothing kept of the work before."""
+    env = page.env
     auto = os.path.join(env["home"], ".signalviewer", "autosave.json")
     for f in (auto, auto.replace("autosave.json", "ui_settings.json"), auto.replace("autosave.json", "sweep_autosave.json")):   # T18: settings too (and Sweeps' studies, S02) - each test starts like a new user
         if os.path.exists(f):
@@ -129,7 +124,18 @@ def pg(env, browser):
             urllib.request.urlopen(urllib.request.Request(f"{env['url']}/api/runs/{r['id']}", method="DELETE"))
     page.goto(env["url"])
     page.wait_for_selector(".app")
+
+
+@pytest.fixture()
+def pg(env, browser):
+    """A fresh context on the shared Chromium (conftest.py): each test starts like a new user."""
+    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, locale="en-US")
+    ctx.grant_permissions(["clipboard-read", "clipboard-write"], origin=env["url"])
+    page = ctx.new_page()
+    page.errors = errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
     page.env = env
+    new_user(page)
     yield page
     ctx.close()
     assert not errors, errors

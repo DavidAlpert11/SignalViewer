@@ -1,4 +1,5 @@
-pytest>=7
+pytest>=9; python_version >= '3.10'   # 9: subtests - each check of a story is reported by itself (tests/e2e/stories.py)
+pytest>=7; python_version < '3.10'    # (the backend tests on the oldest Python)
 httpx
 jsonschema>=4          # tests only: a study file against its contract (docs/dev/study.schema.json)
 httpx2; python_version >= '3.10'
