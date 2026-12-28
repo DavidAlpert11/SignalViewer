@@ -5,6 +5,9 @@
 - **Where it would land if it fell now is worked out to the ground below, not to the height the track started from:** over a valley the point is further ahead, over a
   hill nearer (at 75 m/s and 700 m, from a hill of 480 m over a valley at 10 m: 890 m ahead, it said 502). **The point moves in sessions saved before, too.** Where the
   computer has no heights, or nothing says how the track's altitudes stand against them, it is the starting height as before.
+- **Where it would come down, from its motion so far (API: `/api/objects/estimate`):** for any object with a position over time - at each moment, from what was recorded up to
+  it: the wind once it has turned, whether something carries it, its glide ratio, the point if it goes on as now with a band around it, the area it can
+  reach without a motor, and the point if nothing carries it. A recording that ends on the ground also gets how far each point was from the real landing.
 - **Command line - new signals into a file:** `signalviewer-cli operations` lists the operations of *Create signals* (a derivative, filters, a difference, a mean...) and
   makes one of a recording's signals: `operations flight.bin --op lowpass --signals RATE.R --set cutoff=20 --out filtered.csv`. For AI agents it is a tool by itself.
 - **Fixed - Sweeps, a limit on a result named like `a__b`:** it is read again as a limit.
