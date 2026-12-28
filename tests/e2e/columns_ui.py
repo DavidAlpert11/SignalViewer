@@ -5,6 +5,22 @@ PARTS = {"goal": "More on the goal", "goals": "Several goals", "links": "Linked 
          "tools": "Table tools", "name": "The study's name"}
 
 
+def set_kind(pg, col, kind):
+    """What the column is: its row's circle - in a table too narrow for them, the list."""
+    row = f".sw-goal-table tr[data-col='{col}']"
+    pg.wait_for_selector(f"{row} input[type=radio], {row} select.sw-role")
+    circle = pg.locator(f"{row} input[type=radio][data-k='{kind}']")
+    if circle.count():
+        circle.check()
+    else:
+        pg.locator(f"{row} select.sw-role").select_option(kind)
+
+
+def row_of(pg, col):
+    """The column's row: its `data-role` is what the column is."""
+    return pg.locator(f".sw-goal-table tr[data-col='{col}']")
+
+
 def row_menu(pg, col, item):
     """An item of the column's own menu."""
     pg.locator(f".sw-goal-table tr[data-col='{col}'] .pl-row-menu").click()

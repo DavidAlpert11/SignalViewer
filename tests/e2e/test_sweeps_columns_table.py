@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
-from columns_ui import good, limit, optimize, part, row_menu  # noqa: E402
+from columns_ui import good, limit, optimize, part, row_menu, set_kind  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _field, _flow, _study, _to_sweeps  # noqa: E402
 
@@ -51,7 +51,7 @@ def _paste(pg, text):
 
 
 def _role(pg, name, role):
-    pg.locator(f".pl-cols tr[data-col={name}] select.sw-role").select_option(role)
+    set_kind(pg, name, role)
     pg.wait_for_selector(f".pl-cols tr[data-col={name}][data-role={role}]")
 
 
@@ -74,14 +74,14 @@ def test_a_list_is_typed_with_the_keyboard_and_each_row_stays_in_its_place(pg):
     _is(pg, FOCUS, "height values")
     pg.keyboard.type("1:1:3")
     pg.keyboard.press("Tab")                                                   # its row's menu (a limit on an input is there)
-    _is(pg, FOCUS, "height BUTTON/5")
+    _is(pg, FOCUS, "height BUTTON/10")
     _is(pg, "document.querySelector('.pl-cols tr[data-col=height] .pl-count').innerText", "3")
     # a rename keeps the row and the way of the Tab; a name there already is not taken twice
     pg.locator(".pl-cols tr[data-col=height] .sw-col-name input").focus()
     pg.keyboard.press("Control+a")
     pg.keyboard.type("alt")
     pg.keyboard.press("Tab")
-    _is(pg, FOCUS, "alt SELECT/1")
+    _is(pg, FOCUS, "alt INPUT/1")                               # its circle (a parameter's: the first column of the kinds)
     pg.locator(".pl-new").focus()
     pg.keyboard.type("azimuth")
     pg.keyboard.press("Enter")
@@ -108,15 +108,15 @@ def test_rows_move_by_the_keys_and_the_buttons_and_the_command_follows(pg):
     _is(pg, ORDER, "azimuth,wind,distance")
     _is(pg, FOCUS, "wind values")
     assert _study(pg, "s.start.scenarios.T1.wind") == [0, 7]
-    pg.locator(".pl-cols tr[data-col=wind] select.sw-role").focus()            # anywhere in the row, a list too
+    pg.locator(".pl-cols tr[data-col=wind] input:checked").focus()              # anywhere in the row, a circle too
     pg.keyboard.press("Alt+ArrowUp")
     _is(pg, ORDER, "wind,azimuth,distance")
-    _is(pg, FOCUS, "wind SELECT/1")
+    _is(pg, FOCUS, "wind INPUT/2")
     pg.keyboard.press("Alt+ArrowUp")                                          # the first: stays
-    _is(pg, FOCUS, "wind SELECT/1")
+    _is(pg, FOCUS, "wind INPUT/2")
     row_menu(pg, "azimuth", "Move down")
     _is(pg, ORDER, "wind,distance,azimuth")
-    _is(pg, FOCUS, "azimuth BUTTON/5")
+    _is(pg, FOCUS, "azimuth BUTTON/10")
     pg.keyboard.press("Control+z")
     _is(pg, ORDER, "wind,azimuth,distance")
     pg.keyboard.press("Control+y")
@@ -235,7 +235,7 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     pg.locator(".pl-cols tr[data-col=azimuth] .rl[data-count='7']").wait_for()
     # the assumption asked, the preference from the row's menu
     pg.locator(".pl-cols tr[data-col=payload] [data-assumed='100']").click()
-    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=payload] .sw-role').selectedOptions[0].text === 'assumed 100, may turn out otherwise'")
+    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=payload] .pl-kind-said')?.innerText === 'assumed 100, may turn out otherwise'")
     assert _study(pg, "s.assumed") == {"payload": 100}
     # T12: said beside the values typed as a list while the caret is in them, with its place kept; from there or from the row's menu
     ask, box = pg.locator(".pl-cols tr[data-col=gain] .pl-prefer"), pg.locator(".pl-cols tr[data-col=gain]").bounding_box()
@@ -245,7 +245,7 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     ask.click()
     pg.locator(".dialog.small select").select_option("1")
     pg.locator(".dialog.small .btn.primary").click()
-    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=gain] .sw-role').selectedOptions[0].text === 'parameter, rather 1'")
+    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=gain] .pl-prefer')?.innerText === 'would rather take 1'")
     assert _study(pg, "s.prefer") == {"gain": 1}
     # good when: empty, a limit, a goal, in words - and the whole goal on top
     miss = pg.locator(".pl-cols tr[data-col=miss]")

@@ -10,6 +10,7 @@ pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_big_table import _big_table, _cap  # noqa: E402
 from test_sweeps_flow import _idle, _open_table, _step, _tab  # noqa: E402
+from columns_ui import set_kind  # noqa: E402
 
 NEEDLE_ROW, NEEDLE = 123_457, 40.0          # every other run's error is below ~20
 
@@ -45,8 +46,8 @@ def _no_parameter(pg):
     """The table as it is before any column is chosen: every input an output."""
     _step(pg, "roles")
     for c in ("gain", "rate"):
-        pg.locator(f"select[aria-label='Role of {c}']").select_option("output")
-        pg.wait_for_function(f"document.querySelector(\"select[aria-label='Role of {c}'][data-role='output']\")")
+        set_kind(pg, f"{c}", "output")
+        pg.wait_for_function(f"document.querySelector(\".sw-goal-table tr[data-col='{c}'][data-role='output']\")")
     _step(pg, "raw")
 
 

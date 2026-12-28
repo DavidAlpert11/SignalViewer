@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
-from columns_ui import limit  # noqa: E402
+from columns_ui import limit, row_of, set_kind  # noqa: E402
 from test_features import env, goto_folder, pg  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _checked, _close_studies, _idle, _open_table, _optimize, _panel, _step, _to_sweeps  # noqa: E402
 
@@ -203,7 +203,7 @@ def test_the_chosen_one_is_never_the_star(pg, tmp_path):
     _open_table(pg, tmp_path, "w.csv")
     _step(pg, "roles")
     for c, r in (("azimuth", "param"), ("gain", "param"), ("wind", "hold"), ("payload", "assume"), ("miss", "output")):
-        pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        set_kind(pg, f"{c}", r)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'miss', direction: 'min' }, assumed: { payload: 100 } })")
     limit(pg, "miss", "<=", 25)
     _step(pg, "results")
@@ -268,8 +268,8 @@ def test_tables_measured_in_one_scenario_each(pg, tmp_path):
     pg.wait_for_function("window.__svSweeps.idle()")
     _step(pg, "roles")
     for c, r in (("Kp", "param"), ("wind", "hold"), ("over", "output"), ("fuel", "output")):
-        if pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") != r:
-            pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        if row_of(pg, f"{c}").get_attribute("data-role") != r:
+            set_kind(pg, f"{c}", r)
         pg.wait_for_function("window.__svSweeps.idle()")
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'fuel', direction: 'min' } })")
     limit(pg, "over", "<=", 9)
@@ -337,7 +337,7 @@ def test_the_lowest_is_sensitive_and_another_is_solid(pg, tmp_path):
     _open_table(pg, tmp_path, "two.csv")
     _step(pg, "roles")
     for c, r in (("azimuth", "param"), ("distance", "param"), ("gain", "param"), ("payload", "assume"), ("miss", "output")):
-        pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        set_kind(pg, f"{c}", r)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'miss', direction: 'min' }, assumed: { payload: 100 } })")
     limit(pg, "miss", "<=", 26)
     _step(pg, "results")

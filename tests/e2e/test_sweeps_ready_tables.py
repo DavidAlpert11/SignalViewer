@@ -11,6 +11,7 @@ from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _holding  # noqa: E402
 from test_sweeps_data_columns import _add_table  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _step, _sweep_report, _to_sweeps  # noqa: E402
+from columns_ui import row_of, set_kind  # noqa: E402
 
 LIMIT = "[{column:'overshoot',op:'<=',value:10,mode:'all'}]"
 LIMITS = "{ conditions: %s, goals: [{name:'',combine:'and',conditions:%s,optimize:[]}], goal: {column:'fuel',direction:'min'} }" % (LIMIT, LIMIT)
@@ -42,13 +43,13 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _open_table(pg, tmp_path, "design_A.csv")
     _step(pg, "roles")
     for c, r in {"Kp": "param", "Ki": "param", "wind": "hold", "overshoot": "output", "fuel": "output"}.items():
-        assert pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") == r, c
+        assert row_of(pg, f"{c}").get_attribute("data-role") == r, c
     _step(pg, "raw")
     _add_table(pg, tmp_path, "design_B.csv", 2)
     _add_table(pg, tmp_path, "design_C.csv", 3)
     _idle(pg)
     _step(pg, "roles")
-    assert pg.locator("select[aria-label='Role of _source']").get_attribute("data-role") == "option"      # compared, never a scenario
+    assert row_of(pg, "_source").get_attribute("data-role") == "option"      # compared, never a scenario
     # G12: with no goal the black button sets it, and nothing says "no axes"
     pg.locator(".sw-step-btn[data-flow=results]").click()
     pg.wait_for_selector(".rv-body[data-state=no_goal][data-busy='0']")
@@ -134,7 +135,7 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _to_sweeps(pg)
     # wind left out: every Kp + Ki is one run - no word of scenarios, and where the best was measured
     _step(pg, "roles")
-    pg.locator("select[aria-label='Role of wind']").select_option("ignore")
+    set_kind(pg, "wind", "ignore")
     _idle(pg)
     _step(pg, "results")
     pg.wait_for_selector("[data-testid=sw-best]")

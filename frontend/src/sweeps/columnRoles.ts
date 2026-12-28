@@ -36,6 +36,11 @@ const ROLES: RoleEntry[] = [
 /** The role columns of a screen, in order: a table opened shows them all, the definition leaves identifiers out. */
 export const roleList = (where: "table" | "plan"): RoleEntry[] => (where === "plan" ? ROLES.filter((x) => x.plan) : ROLES);
 
+/** The kinds as circles in each row (owner, 2026-12-28: they were "laid out and one only marks a circle"), in the order
+ *  of their columns. The Monte Carlo seed is none of them: its own row, or the row's menu. Identifiers: a ready table. */
+const CIRCLES: RoleChoice[] = ["param", "hold", "option", "assume", "output", "ident", "ignore"];
+export const kindColumns = (where: "table" | "plan"): RoleEntry[] => CIRCLES.map((r) => ROLES.find((x) => x.r === r)!).filter((x) => where === "table" || x.plan);
+
 /** A role's plain kind: a design choice is a parameter, a working assumption a scenario. */
 export const baseOf = (r: RoleChoice): RoleEntry["base"] => ROLES.find((x) => x.r === r)!.base;
 

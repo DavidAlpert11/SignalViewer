@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { inCommand } from "./midStudy";
 import { emptyQuestion, newGoal, type GoalVariant, type Question } from "./model";
-import { wordsOnly, addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setAssumedValue, setEnvelope, setPlanLimit, setPlanRole, setPrefer, setSource, setLink, planGoal } from "./setup";
+import { columnNames, dropAllColumns, setMonteCarlo, typedForColumns, wordsOnly, addInput, answerKind, askedKinds, dropColumn, isOwnValues, newSetupStudy, planColumns, readiness, renameColumn, setAssumedValue, setEnvelope, setPlanLimit, setPlanRole, setPrefer, setSource, setLink, planGoal } from "./setup";
+import { kindColumns } from "./columnRoles";
 import type { Study } from "./studyTypes";
 import type { TFn } from "../i18n";
 import { en as words } from "../i18n/sweepsColumns";
@@ -125,5 +126,32 @@ describe("W5: what a column carries survives every change of its kind", () => {
     expect(planColumns(option).find((c) => c.name === "mode")).toMatchObject({ role: "option", count: 3 });
     expect(planColumns(setPlanRole(option, "mode", "param")).find((c) => c.name === "mode")).toMatchObject({ role: "param", text: "soft, mid, hard", count: 3 });
     expect([wordsOnly("log 1:10"), wordsOnly("1, 2"), wordsOnly("soft"), wordsOnly("רך, קשה")]).toEqual([false, false, false, true]);
+  });
+});
+
+describe("Delete all columns", () => {
+  const named = () => setPlanRole(setPlanRole(setPlanRole(newSetupStudy("s"), "gain", "param"), "wind", "hold"), "err", "output");
+  it("asks only when values or limits were typed", () => {
+    expect(typedForColumns(named())).toBe(false);
+    expect(typedForColumns(setEnvelope(named(), "gain", "1, 2"))).toBe(true);
+    expect(typedForColumns(setPlanLimit(named(), "err", "<=", 3))).toBe(true);
+  });
+  it("leaves no row and nothing said of one", () => {
+    let s = setEnvelope(setEnvelope(named(), "gain", "1, 2"), "wind", "0, 5");
+    s = setMonteCarlo(setPlanLimit(s, "err", "<=", 3), { on: true });
+    s.search = { ...s.search!, constraints: ["gain < 2"] };
+    const out = dropAllColumns(s);
+    expect(columnNames(out)).toEqual([]);
+    expect(planColumns(out)).toEqual([]);
+    expect(planGoal(out)).toMatchObject({ limits: {}, terms: [], other: [], expr: "" });
+    expect(typedForColumns(out)).toBe(false);
+    for (const k of ["set_aside", "unanswered", "column_order"]) expect(k in out).toBe(false);
+  });
+});
+
+describe("the kinds as columns", () => {
+  it("are in the order asked, identifiers only for a ready table, the Monte Carlo seed never", () => {
+    expect(kindColumns("plan").map((x) => x.r)).toEqual(["param", "hold", "option", "assume", "output", "ignore"]);
+    expect(kindColumns("table").map((x) => x.r)).toEqual(["param", "hold", "option", "assume", "output", "ident", "ignore"]);
   });
 });

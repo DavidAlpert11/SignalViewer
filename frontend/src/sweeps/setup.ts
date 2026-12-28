@@ -1211,6 +1211,24 @@ export function dropColumn(s: Study, name: string): Study {
   return setAside(removeColumn(s, name), name, null);
 }
 
+/** Something was typed for the columns - values, a limit, a goal, a condition: deleting them all is asked first. */
+export function typedForColumns(s: Study): boolean {
+  const g = planGoal(s);
+  return planColumns(s).some((c) => !!c.text) || Object.keys(g.limits).length > 0 || g.terms.length > 0 || g.other.length > 0 || !!g.expr || !!s.search?.constraints?.length;
+}
+
+/** *Delete all columns*: every row, and with them what was said of them (Monte Carlo's seed column, the conditions, the
+ *  goal's other forms) - the study is as before its first column. One edit, so one Undo gives all of it back. */
+export function dropAllColumns(s: Study): Study {
+  s = setMonteCarlo(s, { on: false });
+  for (const n of columnNames(s)) s = dropColumn(s, n);
+  s = setPlanOther(s, []);
+  if (s.tables[0]?.objective) s = setPlanObjective(s, "", planGoal(s).sense);
+  if (s.search?.constraints) delete s.search.constraints;
+  delete s.column_order; delete s.set_aside; delete s.unanswered;
+  return s;
+}
+
 /** The parameters whose best value sits on the edge of the space (its first or last value): the answer may lie
  *  beyond it (the lecturer's review: "the best is at the edge of Kp's range - widen it"). */
 export function atEdge(study: Study | null | undefined, values: Record<string, unknown>): string[] {

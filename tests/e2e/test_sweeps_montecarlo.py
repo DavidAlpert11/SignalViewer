@@ -8,7 +8,7 @@ import json
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from columns_ui import optimize, part  # noqa: E402
+from columns_ui import optimize, part, set_kind  # noqa: E402
 from columns_ui import new_column  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_flow import _open_table  # noqa: E402
@@ -41,7 +41,9 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     _field(pg, ".pl-cols tr[data-col='Kp'] .pl-text", "1:1:3")
     _field(pg, ".pl-cols tr[data-col='wind'] .pl-text", "0, 5")
     # the seed role is offered in the definition too (one role list), but the seed column itself is the app's
-    assert pg.locator(".pl-cols tbody tr select.sw-role", has=pg.locator("option", has_text="Monte Carlo seed")).count() >= 1
+    pg.locator(".pl-cols tr[data-col=err] .pl-row-menu").click()
+    assert pg.locator(".menu.ctx button", has_text="Monte Carlo seed").count() == 1
+    pg.keyboard.press("Escape")
     assert pg.locator(".pl-mc-row").count() == 0
 
     part(pg, "mc")
@@ -112,9 +114,9 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
 
 def _roles(pg):
     for c in ("a", "b"):
-        pg.locator(f"select[aria-label='Role of {c}']").select_option("param")
-    pg.locator("select[aria-label='Role of wind']").select_option("hold")
-    pg.locator("select[aria-label='Role of y']").select_option("output")
+        set_kind(pg, f"{c}", "param")
+    set_kind(pg, "wind", "hold")
+    set_kind(pg, "y", "output")
 
 
 def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_path):
@@ -125,7 +127,7 @@ def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_p
     _idle(pg)
     _flow(pg, "columns")
     # the backend's guess: `seed` is the Monte Carlo seed (not a scenario)
-    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of seed'][data-role='mc_seed']\") !== null")
+    pg.wait_for_function("document.querySelector(\".sw-goal-table tr[data-col='seed'][data-role='mc_seed']\") !== null")
     _roles(pg)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'y', direction: 'min' } })")
     _idle(pg)
@@ -160,7 +162,7 @@ def test_a_table_with_a_seed_column_gives_the_interval_and_the_verdict(pg, tmp_p
     _open_table(pg, tmp_path, "mc_same.csv")
     _idle(pg)
     _flow(pg, "columns")
-    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of seed'][data-role='mc_seed']\") !== null")
+    pg.wait_for_function("document.querySelector(\".sw-goal-table tr[data-col='seed'][data-role='mc_seed']\") !== null")
     _roles(pg)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'y', direction: 'min' } })")
     _idle(pg)
@@ -190,6 +192,6 @@ def test_the_own_format_case_runs_with_monte_carlo(pg):
     _flow(pg, "columns")
     sec = part(pg, "mc").locator(".mc-section")
     assert sec.get_attribute("data-on") == "1"
-    pg.wait_for_function("document.querySelector(\".sw-roles select.sw-role[data-role='mc_seed']\") !== null")
+    pg.wait_for_selector(".sw-roles tr[data-role='mc_seed'] select.sw-role[data-role='mc_seed']")
     assert "set in the goal" in sec.locator(".mc-stat").inner_text()
     pg.screenshot(path="/tmp/wpf_mc_own_format_columns.png")

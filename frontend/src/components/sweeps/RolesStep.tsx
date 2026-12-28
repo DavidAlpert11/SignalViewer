@@ -23,14 +23,15 @@ import DerivedEditor from "./DerivedEditor";
 import OptionsEditor, { OptionsFound } from "./OptionsEditor";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { optionColumns, removeOption } from "../../sweeps/options";
-import { asOption, baseOf, type RoleChoice } from "../../sweeps/columnRoles";
+import { asOption, baseOf, kindColumns, type RoleChoice } from "../../sweeps/columnRoles";
 import { fmtValue, signed } from "../../sweeps/scales";
 import { notify } from "../../sweeps/notify";
 import type { Derived } from "../../sweeps/model";
 import { editStudy } from "../../sweeps/studyStore";
 import { planColumns, planRole, setEnvelope, setPlanRole } from "../../sweeps/setup";
 import { Field } from "./Field";
-import { ResultsOnly, RoleSelect } from "./ColumnCells";
+import { KindCells, KindHead, ResultsOnly, RoleSelect } from "./ColumnCells";
+import { useRoom } from "../../sweeps/useRoom";
 import { AssumeAsk } from "./ColumnValues";
 import { GoalPart, GoalWarnings } from "./GoalsStep";
 import GoalLine from "./GoalLine";
@@ -222,6 +223,8 @@ export function RolesCenter({ study }: { study: Study }) {
     st.setRole(c.name, role);
   };
   const goal = useGoalCells(study);
+  const [roomRef, wide] = useRoom(1110);           // (one kind more than a study's own: identifiers)
+  const kinds = wide ? kindColumns("table").length : 1;
   const changed = cols.some((c) => c.role !== c.guessRole);
   // EV0c: with the study file open, the inputs' envelope beside the values in the data - widening it asks for more runs
   // ... once it is to be run: a ready table has no program, and nothing here speaks of one (people test 13)
@@ -268,7 +271,8 @@ export function RolesCenter({ study }: { study: Study }) {
     return [goal.limitable(c.name) && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: c.name }) },
       ch === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void assume(); } },
       ch === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void prefer(); } },
-      baseOf(ch) === "hold" && { label: t("ecRowValues"), run: () => openPart("scenarios") }];
+      baseOf(ch) === "hold" && { label: t("ecRowValues"), run: () => openPart("scenarios") },
+      wide && ch !== "mc_seed" && { label: t("ecRowSeed"), title: t("swRoleMcSeedTip"), run: () => choose(c, "mc_seed") }];
   };
   return (
     <>
@@ -287,25 +291,31 @@ export function RolesCenter({ study }: { study: Study }) {
       {program && <McWarnings />}
       <GoalWarnings study={study} />
       {goal.bulk}
-      <div className="sw-table-wrap">
+      <div className="sw-table-wrap" ref={roomRef}>
         <table className="sw-table sw-roles sw-goal-table sw-sticky-first">
-          <thead><tr><th>{t("swColumn")}</th><th>{t("swRole")}</th><th>{t("swValuesShort")}</th>{plan && <th title={t("plEnvelopeTip")}>{t("plEnvelope")}</th>}<th className="num">{t("plCount")}</th><th title={t("swOptimizeMoreHint")}>{t("ecGood")}</th><th /></tr></thead>
+          <thead><KindHead where="table" wide={wide} column={cols.find((c) => c.role === "param")?.name}
+            before={<th rowSpan={wide ? 2 : 1} className="pl-name-h">{t("swColumn")}</th>}
+            after={<><th rowSpan={wide ? 2 : 1}>{t("swValuesShort")}</th>{plan && <th rowSpan={wide ? 2 : 1} title={t("plEnvelopeTip")}>{t("plEnvelope")}</th>}<th rowSpan={wide ? 2 : 1} className="num">{t("plCount")}</th><th rowSpan={wide ? 2 : 1} title={t("swOptimizeMoreHint")}>{t("ecGood")}</th><th rowSpan={wide ? 2 : 1} /></>} /></thead>
           <tbody>{cols.map((c) => {
             const role = roleOf(c), ch: RoleChoice = assumed.has(c.name) ? "assume" : optCols.has(c.name) && role === "param" ? "option" : choiceOf(role);
             return (
               <tr key={c.name} data-col={c.name} data-role={ch} aria-selected={goal.chosen(c.name)}
                 className={`${role === "ignore" ? "sw-unused" : ""}${check.has(c.name) ? " sw-to-check" : ""}${goal.mark(c.name)}`}>
                 {goal.name(c.name, c.role !== c.guessRole && <span className="sw-changed"> · {t("swYourChoice")}</span>)}
-                <td className="sw-role-cell" title={c.role === c.guessRole && c.why ? t("swWhyRole", { why: t(`swWhy_${c.why.code}` as TKey, c.why.args) }) : undefined}><RoleSelect name={c.name} value={ch} where="table" said={kindSaid(c, ch)} onChange={(r) => choose(c, r)} />
-                  {ch === "ident" && (
-                    <select className="sw-ident-kind" value={role} aria-label={t("swIdentKind")} onChange={(e) => st.setRole(c.name, e.target.value as Role)}>
-                      <option value="id">{t("swRoleId")}</option><option value="recording">{t("swRoleRecording")}</option>
-                    </select>
-                  )}</td>
+                {wide && ch === "mc_seed"
+                  ? <td className="sw-role-cell" colSpan={kinds}><RoleSelect name={c.name} value={ch} where="table" onChange={(r) => choose(c, r)} /></td>
+                  : <KindCells name={c.name} value={ch} where="table" wide={wide} said={kindSaid(c, ch)} onChange={(r) => choose(c, r)}
+                      why={c.role === c.guessRole && c.why ? t("swWhyRole", { why: t(`swWhy_${c.why.code}` as TKey, c.why.args) }) : undefined} />}
                 <td className="hint sw-range-cell" title={c.kind === "number" ? t("swKindNumber") : t("swKindText")}>{goal.dist(c.name)}
                   <span>{c.values && c.values.length <= 6 ? joined(c.values.map((v) => (c.name === SOURCE ? stem(String(v)) : typeof v === "number" ? signed(String(v)) : v)), ", ")
                     : c.min !== undefined && c.max !== undefined ? marked`${fmtValue(c.min)} – ${fmtValue(c.max)}` : t("swDistinct", { n: c.distinct })}</span>
                   {tellsNothing(c) ? <span className="sw-warn-txt"> · {c.distinct === 0 ? t("swIsEmpty") : c.missing > 0 ? t("swFilledIn", { n: (all - c.missing).toLocaleString(), of: all.toLocaleString() }) : t("swTellsNothing")}</span> : null}
+                  {ch === "ident" && (
+                    <select className="sw-ident-kind" value={role} aria-label={t("swIdentKind")} onChange={(e) => st.setRole(c.name, e.target.value as Role)}>
+                      <option value="id">{t("swRoleId")}</option><option value="recording">{t("swRoleRecording")}</option>
+                    </select>
+                  )}
+                  {wide && kindSaid(c, ch) && <span className="pl-kind-said">{kindSaid(c, ch)}</span>}
                   {ch === "assume" && values(c).length > 1 && q.assumed?.[c.name] === undefined && <AssumeAsk values={values(c)} onPick={(v) => assumeAt(c.name, v)} />}</td>
                 {plan && <td className="pl-envelope" data-col={c.name}>{envelope(c, ch)}</td>}
                 <td className="num pl-count">{baseOf(ch) === "param" || baseOf(ch) === "hold" ? c.distinct.toLocaleString() : ""}</td>
@@ -316,7 +326,7 @@ export function RolesCenter({ study }: { study: Study }) {
           {/* the new columns are outputs too: a goal is set on them here, their formula is at the side */}
           {study.question.derived.map((d) => (
             <tr key={`ƒ${d.name}`} data-col={d.name} data-role="derived" aria-selected={goal.chosen(d.name)} className={goal.mark(d.name).trim()}>
-              {goal.name(d.name)}<td className="hint">ƒ {t("swNewColumn")}</td><td className="hint sw-range-cell">{goal.dist(d.name)}</td>
+              {goal.name(d.name)}<td className="hint" colSpan={kinds}>ƒ {t("swNewColumn")}</td><td className="hint sw-range-cell">{goal.dist(d.name)}</td>
               {plan && <td />}<td /><td className="gw-cell">{goal.good(d.name)}</td><td /></tr>
           ))}</tbody>
         </table>

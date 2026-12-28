@@ -7,7 +7,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from columns_ui import good, limit, optimize, part, weight  # noqa: E402
+from columns_ui import good, limit, optimize, part, set_kind, weight  # noqa: E402
 from test_features import env, goto_folder, menu_item, pg, save_as, open_example  # noqa: E402,F401
 
 # the steps by the names the tests use: "raw" is Data (the one parallel plot), "goals" / "clean" are parts of Columns and
@@ -352,17 +352,17 @@ def test_results_has_no_plot_and_show_in_data_brings_the_line(pg):
 def test_clean_scenarios_and_parameters(pg):
     _fresh(pg)
     _step(pg, "roles")
-    radio = lambda col, role: pg.locator(f"select[aria-label='Role of {col}'][data-role='{role}']").count() == 1
+    radio = lambda col, role: pg.locator(f".sw-goal-table tr[data-col='{col}'][data-role='{role}']").count() == 1
     if not radio("sim_version", "ignore"):                              # the constant one: not used
         pg.locator(".sw-hide-box .btn", has_text="as not used").click()
-    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of sim_version'][data-role='ignore']\") !== null")
+    pg.wait_for_function("document.querySelector(\".sw-goal-table tr[data-col='sim_version'][data-role='ignore']\") !== null")
     for c in ("scenario_wind_mps", "scenario_payload_kg", "scenario_gusts"):
         assert radio(c, "hold")
     for c in ("kp_roll", "ki_roll", "filter_hz"):
         assert radio(c, "param")
     lead = "document.querySelector('.ec-lead').innerText"
     pg.wait_for_function(f"{lead}.startsWith('45 combinations') && {lead}.includes('each in 18 scenarios')")
-    pg.locator("select[aria-label='Role of ki_roll']").select_option("hold")                                                 # what if ki were a scenario
+    set_kind(pg, "ki_roll", "hold")                                                 # what if ki were a scenario
     pg.wait_for_function(f"{lead}.startsWith('15 combinations') && {lead}.includes('each in 54 scenarios')")
     pg.locator(".ec-tools").click(); pg.locator(".menu.ctx button", has_text="Reset to guessed roles").click()
     pg.wait_for_function(f"{lead}.includes('each in 18 scenarios')")
@@ -504,7 +504,7 @@ def test_a_table_with_no_parameter_still_opens(pg, tmp_path):
     _step(pg, "results")
     pg.wait_for_selector(".sw-banner:has-text('No column is a parameter')")
     pg.locator(".sw-banner .btn", has_text="Columns").click()
-    pg.locator("select[aria-label='Role of a']").select_option("param")
+    set_kind(pg, "a", "param")
     pg.wait_for_function("parseInt(document.querySelector('.ec-lead').innerText) === 4")
 
 
@@ -547,9 +547,9 @@ def test_a_sets_recordings_open_in_recordings(pg, tmp_path):
     (tmp_path / "with_recordings.csv").write_text("\n".join(rows) + "\n")
     _open_table(pg, tmp_path, "with_recordings.csv")
     _step(pg, "roles")
-    assert pg.locator("select[aria-label='Role of recording'][data-role='ident']").count() == 1
+    assert pg.locator(".sw-goal-table tr[data-col='recording'][data-role='ident']").count() == 1
     assert pg.locator(".sw-ident-kind").input_value() == "recording"
-    pg.locator("select[aria-label='Role of scenario']").select_option("hold")
+    set_kind(pg, "scenario", "hold")
     _step(pg, "results")
     pg.locator(".sw-table tbody tr").first.click()
     pg.locator(".sw-detail .btn", has_text="recordings in Recordings").click()
@@ -572,9 +572,9 @@ def test_a_runs_recording_found_by_its_number(pg, tmp_path):
     (tmp_path / "by_number.csv").write_text("\n".join(rows) + "\n")
     _open_table(pg, tmp_path, "by_number.csv")
     _step(pg, "roles")
-    pg.locator("select[aria-label='Role of scenario']").select_option("hold")
-    if not pg.locator("select[aria-label='Role of run_id'][data-role='ident']").count() == 1:
-        pg.locator("select[aria-label='Role of run_id']").select_option("ident")
+    set_kind(pg, "scenario", "hold")
+    if not pg.locator(".sw-goal-table tr[data-col='run_id'][data-role='ident']").count() == 1:
+        set_kind(pg, "run_id", "ident")
     pg.locator(".sw-ident-kind").first.select_option("id")
     _step(pg, "results")
     pg.locator(".sw-table tbody tr", has_text="2").first.click()        # gain 2: runs 4, 5, 6
@@ -1313,7 +1313,7 @@ def test_sweeps_runs_tab_pareto_and_clear(pg):
     optimize(pg, "energy_wh", "min")
     part(pg, "goal")
     pg.wait_for_selector(".sw-optimize-now:has-text('energy_wh')")                # (CC3: the "more than one?" hint is the column's tooltip)
-    assert "More than one to optimize?" in pg.locator(".sw-goal-table th[title]").last.get_attribute("title")
+    assert "More than one to optimize?" in pg.locator(".sw-goal-table th[title]:not(.pl-kind)").last.get_attribute("title")
     optimize(pg, "roll_error_deg", "min")
     pg.locator(".sw-rankby select").select_option("pareto")
     pg.wait_for_selector(".sw-optimize-now:has-text('Pareto front of')")

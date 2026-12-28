@@ -981,6 +981,8 @@ changed. How to connect it: [AI agents](agents.md). By hand: [Command line](comm
 
 **The steps** are *Columns and goal*, *Run*, *Data* and *Results* (Alt+1 to Alt+4). What fits is in sight. In *Columns and goal* the other settings are a row of buttons under the table (*Conditions on the inputs*, *Linked parameters*, *Design choices*, *More on the goal* …): a press opens one under the row, another closes it, and *All tools…* at the end of the row has what few need. In *Run*, tabs above the runs and *Advanced* beside *Try one*. In *Data* and *Results* what is needed less often is under *More*. Ctrl+K finds each of them by its name.
 
+**What each column is** is a circle in its row, under *Parameter*, *Scenario*, *Design option*, *Assumption*, *Result* or *Not used*; hover a name, or press its "?", to read what it means and when to choose it. A dashed circle is the app's guess: press it to confirm. A narrow window shows a list instead, and the *Monte Carlo seed* is in the row's ⋯. A row's × deletes the column; *Delete all columns* deletes all of them (it asks first when values or limits were typed). One Undo gives them back.
+
 **Data** says what separates the combinations that meet the limit ("azimuth 60 always meets the limit: 12 of 12"), and draws a line for each one. Drag along an axis to keep a range. This is only for looking: the answer does not change. *More* has the plot's tools and groups. Every run is in the picture, also in a very big table.
 
 ![Data: a line per combination, green where it meets the limits, the best one thick](images/41_sweeps_all_runs.png)

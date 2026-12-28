@@ -9,7 +9,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from columns_ui import part  # noqa: E402
+from columns_ui import part, set_kind  # noqa: E402
 from test_features import env, pg, goto_folder, set_language  # noqa: E402,F401
 from test_sweeps_flow import _tools  # noqa: E402
 from test_sweeps_workspace import _field, _flow, _run_tab  # noqa: E402
@@ -198,7 +198,7 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     pg.wait_for_function(f"({STUDY}.study.tables[0].fill || {{}}).Kf === 0")
     pg.wait_for_selector(".pl-cols tr[data-col='Kf'] .pl-added[data-fill='0']")
     # an input out: what it does to the table of all rounds, said
-    pg.locator(".pl-cols tr[data-col='Kd'] select.sw-role").select_option("ignore")
+    set_kind(pg, "Kd", "ignore")
     pg.wait_for_selector(".pl-changes [data-code=table_removed][data-column=Kd]")
     assert [x["name"] for x in pg.evaluate(f"{STUDY}.study.shared")] == ["Kp", "Ki", "Kf"]
     pg.wait_for_function("window.__svSweeps.doc().columns.find((c) => c.name === 'Kd').role === 'ignore'")

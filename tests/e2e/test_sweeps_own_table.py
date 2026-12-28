@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_flow import _close_studies, _idle, _open_table, _step, _to_sweeps  # noqa: E402
+from columns_ui import row_of  # noqa: E402
 
 
 def _table(folder):
@@ -28,7 +29,7 @@ def test_a_persons_own_table(pg, tmp_path):
         window.__svSweeps.ask({goals: [{name: "", combine: "and", conditions: c, optimize: o}], conditions: c, objectives: o.length > 1 ? o : [], goal: {column: cols[0], direction: "min"}}); }""", list(cols)), _idle(pg))    # noqa: E731
     ask("settling", "fuel [kg]")
     _step(pg, "roles")
-    assert pg.locator("select[aria-label='Role of run #']").input_value() == "ident"
+    assert row_of(pg, "run #").get_attribute("data-role") == "ident"
     pg.wait_for_function("() => document.querySelector('[data-n=\"2\"].sw-warn-txt')?.innerText.includes('2 rows have no result')")
     note = pg.locator("[data-testid=sw-not-numbers]")
     assert "not measured" in note.inner_text()

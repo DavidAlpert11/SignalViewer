@@ -16,3 +16,24 @@
 .rn-results .rn-act { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
 /* T12's link keeps its place under the field, in the row's own padding: a row of one line of controls stays one line tall */
 .pl-cols .pl-prefer { display: block; width: max-content; line-height: 14px; font-size: var(--fs-xs); margin-block-end: -10px; }
+
+/* the kinds as columns of the table (owner, 2026-12-28): a circle in each row, the whole cell pressable */
+.ec-page .pl-kinds-title { text-align: center; border-bottom-color: var(--line-strong); }
+.ec-page .sw-goal-table th.pl-kind { text-align: center; vertical-align: bottom; white-space: normal; line-height: 1.2; font-size: var(--fs-s); padding-inline: 4px; width: 56px; max-width: 68px; cursor: help; }
+.ec-page .sw-goal-table td.pl-kind { text-align: center; padding: 0; }
+.pl-kind label { display: flex; justify-content: center; align-items: center; min-height: 44px; margin: 0; cursor: pointer; }
+.pl-kind label:hover { background: var(--select-soft); }
+.pl-kind input { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--focus); }
+.pl-kind input[data-guess] { border-radius: 50%; outline: 2px dashed var(--warn); outline-offset: 3px; }
+.pl-kind input:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+/* (the second head row's first cell is a kind, not the column's name that stays in view) */
+.sw-sticky-first .pl-kinds-head th:first-child { position: static; }
+.ec-page .sw-goal-table thead { position: sticky; top: 0; z-index: 3; }
+.ec-page .sw-goal-table thead th { position: static; }
+.ec-page .sw-goal-table thead th.pl-name-h { position: sticky; inset-inline-start: 0; }
+.pl-kind-said { display: block; color: var(--muted); font-size: var(--fs-s); white-space: normal; }
+.pl-kinds-help { margin: var(--sp-2) 0 0; border-block-start: 1px solid var(--line); padding-block-start: var(--sp-2); }
+.pl-kinds-help dd { margin: 0 0 var(--sp-1); font-size: var(--fs-s); }
+.ec-page .pl-cols .pl-row-tools { width: 62px; white-space: nowrap; }
+.ec-page .pl-cols .pl-new { min-width: 112px; }
+.pl-row-del:hover, .pl-row-del:focus-visible { color: var(--danger); }

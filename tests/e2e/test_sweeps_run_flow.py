@@ -8,6 +8,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_flow import _to_sweeps  # noqa: E402
+from columns_ui import set_kind  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 for p in (os.path.join(ROOT, "backend"), os.path.join(ROOT, "backend", "tests")):
@@ -305,11 +306,11 @@ def test_words_said_to_be_chosen_stay_a_parameter(pg, tmp_path, way):
     _step(pg, "columns")
     row = pg.locator("tr[data-col='mode']")
     if way == "list":
-        row.locator("select.sw-role").select_option("param")
+        set_kind(pg, "mode", "param")
     else:
         row.get_by_role("button", name="Parameter to tune").click()
     pg.wait_for_function("!window.__svStudy.state().study.unanswered")
-    assert row.locator("select.sw-role").get_attribute("data-role") == "param" and not pg.evaluate("window.__svStudy.state().study.options")
+    assert row.get_attribute("data-role") == "param" and not pg.evaluate("window.__svStudy.state().study.options")
     _step(pg, "next")
     pg.wait_for_function("/Round 1: \\d+ runs/.test(document.querySelector('.rn-answer')?.innerText)")               # counted, the three words among them
     pg.wait_for_selector("text=does not send")                                              # (what this study's command still lacks - and nothing of numbers)
