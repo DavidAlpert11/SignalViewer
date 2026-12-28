@@ -751,13 +751,25 @@ def _said_of(s: studies.Study, up: Upcoming) -> Dict[str, Any]:
 
 
 def _with_new(s: studies.Study, up: Upcoming, page: List[round_edit.Row]) -> List[Dict[str, Any]]:
-    """The page's rows, each with what is new in it (`fresh`) - from the second round on."""
-    got = round_edit.as_json(page)
+    """The page's rows, each with why it was chosen and what is new in it (`fresh`, from the second round on)."""
+    got = _with_why(s, up.study.history[-1], round_edit.as_json(page))
     # (a round that was only written did not run: its values are not among those that did)
     before = [replace(r, proposals=ran) for r in up.study.history[:-1] if r.round not in L.round_choice(s, "left_out") and (ran := [q for q in r.proposals if q.state != "pending"])]
     if not before or up.kind != "new":
         return got
     return [{**d, "fresh": f} for d, f in zip(got, typed_values.what_is_new(s, before, [r.values for r in page], start_names(s)))]
+
+
+def _with_why(s: studies.Study, r: studies.Round, rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """SWP-1: each row with why its combination was chosen (`why`, kept on the round's record - `next_sets._said`), for the
+    Why cell. A run added by hand, or with a value changed, is not the combination that was chosen."""
+    kept = r.extra.get("why")
+    if not kept:
+        return rows
+    names = start_names(s)
+    key = lambda v: tuple(studies.same_cell(v.get(n)) for n in names)          # noqa: E731
+    by = {key(w["values"]): {k: v for k, v in w.items() if k != "values"} for w in kept}
+    return [d if d.get("added") or (got := by.get(key(d["values"]))) is None else {**d, "why": got} for d in rows]
 
 
 def _set_runs(up: Upcoming, rs: List[round_edit.Row], page: set) -> List[List[int]]:
@@ -790,7 +802,7 @@ def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[st
     look = r.round in L.looking(s)                   # (its files may still land: awaited, and not offered again)
     return {"view": "sent", "kind": "sent", "round": r.round, "total": len(pairs), "shown": len(pairs), "offset": offset, "all": len(rs),
             "columns": round_edit.columns(c, r.proposals), "tables": tables if len(tables) > 1 else [],
-            "rows": [{**d, "run": y} for d, (_, y) in zip(round_edit.as_json([x for x, _ in pairs[offset:offset + limit]]), pairs[offset:offset + limit])],
+            "rows": _with_why(c, r, [{**d, "run": y} for d, (_, y) in zip(round_edit.as_json([x for x, _ in pairs[offset:offset + limit]]), pairs[offset:offset + limit])]),
             "live": busy(s) or L.running(s) or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])) or look,
             "status": {k: v for k, v in st.items() if k != "runs"},
             "written": L.only_written(s, r), "again": 0 if look else sum(1 for y in st["runs"] if y["state"] in ("failed", "missing")), "edited": r.extra.get("edited")}

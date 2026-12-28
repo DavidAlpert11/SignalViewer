@@ -315,6 +315,7 @@
      },
      "description": "W4, *Look closer around ★* (svcore/around.py), with `strategy` near. Optional."
     },
+    "run": {"enum": ["round", "converge"], "description": "SWP-1: what the Run screen's button does - one round (absent), or one round after another until a stop condition."},
     "strategy_before": {"type": "string", "description": "T3: the way the study had before `strategy` left; it goes back to it once the last ones are sent (missing: near the best). Optional."},
     "not_typed": {
      "type": "object",

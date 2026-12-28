@@ -5,7 +5,6 @@
    (svcore/loop.py), the store polls it. */
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
-import { Icon } from "../../icons";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { hasGoal } from "../../sweeps/setup";
 import { loopAct } from "../../sweeps/loopAct";
@@ -26,14 +25,6 @@ function useGoal(): { noLoop: boolean; why?: string } {
   return { noLoop: !cmd.length || !goal, why: cmd.length && !goal ? t("lpNeedsGoal") : undefined };
 }
 
-/** Rounds one after another until a stop condition. stopped: why no round can be sent now ("": one can). */
-export function RunUntil({ stopped }: { stopped: string }) {
-  const t = useT();
-  const { noLoop, why } = useGoal();
-  const running = useStudyPanel((s) => !!s.loopProgress?.running);
-  return <button className="btn outline sm lp-run" disabled={!!stopped || noLoop || running} title={stopped || why} onClick={() => { void loopAct(t, "run"); }}><Icon.Reload /> {t("lpRunUntil")}</button>;
-}
-
 /** first: round 1 of a study from nothing (it needs no goal); stopped: why the round cannot be sent now ("": it can); runs: how
  *  many runs the table holds (null: not known yet); left: they are what a stop left of the last round; shown: the proposal the
  *  table shows; tryOne: *Try one*; quiet: something else is the next thing to do (D6: to try one run, to add what it wrote, to
@@ -44,14 +35,17 @@ export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more,
   const lang = useApp((s) => s.lang);
   const p = useStudyPanel((s) => s.loopProgress);
   const { noLoop, why } = useGoal();
+  // SWP-1: the plan line says *until it converges* - the button runs that; a round that was cut off is gone on with first
+  const until = useStudyPanel((s) => s.study?.next?.run === "converge") && !left;
+  const needsGoal = (until || (!first && !left)) && noLoop;
   const n = runs ? fmtInt(runs, lang) : "";
   return (
     <div className="rn-go">
       {p?.running ? <button className="btn outline lp-stop-now" title={t("rvStopTip")} onClick={() => { void loopAct(t, "stop_now"); }}>{t("rvStop")}</button> : <>
         {/* the classes of the two buttons this one was (Send round 1, Next round): the tests and the guide's links know them */}
-        {!none && <button className={`btn ${p?.converged || quiet ? "outline" : "primary"} rc-run lp-next${first ? " su-send-btn" : ""}`} disabled={!!stopped || (!first && !left && noLoop)}
-          data-runs={runs ?? ""} title={stopped || (first || left ? undefined : why)} onClick={() => { void loopAct(t, "next", shown); }}>
-          {!runs ? t("rcRun", { k }) : left ? (runs === 1 ? t("rvGoOnOne") : t("rvGoOn", { n })) : runs === 1 ? t("rnRunOne") : t("rnRunN", { n })}</button>}
+        {!none && <button className={`btn ${p?.converged || quiet ? "outline" : "primary"} rc-run ${until ? "lp-run" : "lp-next"}${first ? " su-send-btn" : ""}`} disabled={!!stopped || needsGoal}
+          data-runs={runs ?? ""} title={stopped || (needsGoal ? why : undefined)} onClick={() => { void loopAct(t, until ? "run" : "next", until ? undefined : shown); }}>
+          {until ? t("plRunUntil") : !runs ? t("rcRun", { k }) : left ? (runs === 1 ? t("rvGoOnOne") : t("rvGoOn", { n })) : runs === 1 ? t("rnRunOne") : t("rnRunN", { n })}</button>}
         {tryOne}
       </>}
       {more}
@@ -90,7 +84,8 @@ export default function LoopSection({ k, stopped, missing, unmatched }: { k: num
   const on = p?.points.filter((x) => x.counted !== false) ?? [], best = on.map((x) => x.best), same = best.length - 1 - best.findIndex((_, i) => best.slice(i).every((v) => v === best.at(-1)));
   const not = p?.points.filter((x) => x.counted === false).map((x) => x.round) ?? [];
   // waiting for the next press says nothing the button does not
-  const said = !!state && state !== "stopped" && state !== "running" && !unmatched && !failedSaid;
+  // (no solution: said with the nearest combination, under the title - ReachSaid)
+  const said = !!state && state !== "stopped" && state !== "running" && state !== "no_solution" && !unmatched && !failedSaid;
   return (
     <section className="lp" aria-label={t("rcRoundN", { k })} data-state={state} data-round={p?.round ?? 0} data-points={p?.points.length ?? 0}>
       {p && !running && <MidStudyNotes p={p} />}
