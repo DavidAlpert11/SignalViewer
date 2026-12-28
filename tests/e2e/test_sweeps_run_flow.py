@@ -312,6 +312,6 @@ def test_words_said_to_be_chosen_stay_a_parameter(pg, tmp_path, way):
     pg.wait_for_function("!window.__svStudy.state().study.unanswered")
     assert row.get_attribute("data-role") == "param" and not pg.evaluate("window.__svStudy.state().study.options")
     _step(pg, "next")
-    pg.wait_for_function("/Round 1: \\d+ runs/.test(document.querySelector('.rn-answer')?.innerText)")               # counted, the three words among them
+    pg.wait_for_function("/Round 1: \\d+ runs/.test(document.querySelector('.rb-said')?.innerText)")               # counted, the three words among them
     pg.wait_for_selector("text=does not send")                                              # (what this study's command still lacks - and nothing of numbers)
     assert "is not a number" not in pg.locator(".sw-study-wrap").inner_text()

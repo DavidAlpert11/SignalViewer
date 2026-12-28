@@ -1,5 +1,5 @@
 """SWP-5 (owner, 2026-12-28: "is a button like *Play* not right, in a clear place?"): the run bar at the bottom of Run - one round button, before it in words what
-the press will do, a press on a dimmed one that goes to what is missing, stop after this round or now, all of it from the keyboard."""
+the press will do, a press on a dimmed one that goes to what is missing, *Stop now* and *Finish this round*, all of it from the keyboard."""
 import json
 import os
 import sys
@@ -64,24 +64,29 @@ def test_one_press_runs_the_round_and_the_bar_says_the_next(pg, tmp_path):
     _open(pg, _made(tmp_path, sleep=2))
     play = pg.locator(".rb .rc-run")
     pg.wait_for_selector(".rb .rc-run[data-runs='3'][aria-disabled=false]")
-    assert _said(pg) == "Round 1: 3 runs" and "2 at once" in pg.locator(".rb-sub").inner_text() and play.inner_text() == "Run 3 runs"
+    assert _said(pg) == "Round 1: 3 runs" and "2 at once" in pg.locator(".rb-sub").inner_text() and play.inner_text() == "Run"
+    assert play.get_attribute("aria-label").startswith("Run 3 runs. Round 1: 3 runs")
+    # said once: the title has no size, *Advanced* no settings, the page no second estimate
+    assert pg.locator(".rn-answer").inner_text() == "Round 1" and pg.locator(".rn-adv-btn").inner_text() == "Advanced" and pg.locator(".rn-time, .rc-missing").count() == 0
     assert pg.locator(".sw-run .rc-run").count() == 1 and pg.locator(".rn-top button").count() == 0               # one place to run from
     disc = pg.locator(".rb-disc").bounding_box()
     assert disc["width"] >= 44 and disc["height"] >= 44
     middle, bar = play.bounding_box(), pg.locator(".rb").bounding_box()
     assert abs(middle["x"] + middle["width"] / 2 - (bar["x"] + bar["width"] / 2)) < 2                           # in the middle of the bar
+    at = pg.locator(".rb-disc").bounding_box()["x"]
     assert bar["y"] + bar["height"] <= pg.viewport_size["height"]
     _shot(pg, "ready-en")
     play.click()
     pg.wait_for_selector(".rb[data-running='1'] .lp-now")
-    assert pg.locator(".rb .lp-stop-now").is_visible() and pg.locator(".rb .rc-run").count() == 0
+    assert pg.locator(".rb .lp-stop-now").inner_text() == "Stop now" and pg.locator(".rb .rc-run, .rb .lp-stop-after").count() == 0   # one round: nothing follows
+    assert abs(pg.locator(".rb-disc").bounding_box()["x"] - at) < 1                                             # the same place
     pg.wait_for_function("window.__svStudy.state().loopProgress?.now?.done >= 1")
     _shot(pg, "running-en")
     pg.wait_for_function(f"window.__svStudy.state().loopProgress?.points.length === 1 && {IDLE}", timeout=60000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)                                            # (its results open by themselves)
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".rb .rc-run[data-runs='3'][aria-disabled=false]")
-    assert _said(pg) == "Round 2: 3 runs" and pg.locator(".rb[data-running='0']").count() == 1
+    assert _said(pg) == "Round 2: 3 runs" and pg.locator(".rn-answer").inner_text() == "Round 2" and pg.locator(".rb[data-running='0']").count() == 1
     _shot(pg, "ended-en")
 
 
@@ -101,7 +106,7 @@ def test_what_is_missing_is_said_and_the_press_goes_there(pg, tmp_path):
     pg.wait_for_selector(".sw-flow[data-flow=columns]")
 
 
-def test_stop_after_this_round_or_now_from_the_keyboard(pg, tmp_path):
+def test_finish_this_round_or_stop_now_from_the_keyboard(pg, tmp_path):
     _open(pg, _made(tmp_path, sleep=3))
     pg.wait_for_selector(".rb .rc-run[data-runs='3'][aria-disabled=false]")
     pg.locator(".rb .lp-run-mode").select_option("converge")
@@ -123,22 +128,22 @@ def test_stop_after_this_round_or_now_from_the_keyboard(pg, tmp_path):
     pg.keyboard.press("Control+Enter")
     pg.wait_for_timeout(500)
     assert pg.evaluate("window.__svStudy.state().loopProgress.running")
+    # two buttons in words, no menu
+    assert [pg.locator(f".rb .{c}").inner_text() for c in ("lp-stop-now", "lp-stop-after")] == ["Stop now", "Finish this round"]
+    _shot(pg, "running-rounds-en")
     pg.locator(".rb .lp-stop-after").focus()
     pg.keyboard.press("Enter")
     pg.wait_for_function("document.querySelector('.rb-stop-said')?.innerText === 'Stops after this round'")
     pg.wait_for_function(IDLE, timeout=60000)
     assert pg.evaluate("window.__svStudy.state().loopProgress.points.map((p) => p.runs)") == [3]          # the round that ran is whole
-    # now: from the small menu beside it
+    # now
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".rb .lp-run[aria-disabled=false]")
     pg.keyboard.press("Control+Enter")
     pg.wait_for_function("window.__svStudy.state().loopProgress?.now?.running > 0")
-    pg.locator(".rb-stop-menu").focus()
+    pg.locator(".rb .lp-stop-now").focus()
     pg.keyboard.press("Enter")
-    assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Stop after this round", "Now"]
-    _shot(pg, "stop-menu-en")
-    pg.locator(".menu.ctx button", has_text="Now").click()
     pg.wait_for_function(IDLE, timeout=30000)
     pg.wait_for_selector(".rn-came-back")
     pg.wait_for_function("document.querySelector('.rb .rc-run')?.innerText.includes('Go on with the missing')")

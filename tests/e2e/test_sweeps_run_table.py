@@ -82,7 +82,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     _each_run(pg)
     pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr').length === 8")
     assert pg.locator(".rt-table th bdi").all_inner_texts() == ["azimuth", "wind"]
-    assert pg.locator(".rc-run").inner_text() == "Run 8 runs" and not os.path.exists(os.path.join(folder, "next"))
+    assert pg.locator(".rc-run").get_attribute("aria-label").startswith("Run 8 runs") and not os.path.exists(os.path.join(folder, "next"))
     pg.wait_for_function("document.querySelector('.su-cmds .su-cmd')?.textContent.includes('-per 1 -perdata 2 azimuth 10 wind 0')")
     # a value changed: said, in the count and in the command under the table - and the envelope stays
     _type(pg, 3, "azimuth", "42")
@@ -162,7 +162,7 @@ def test_a_csv_out_changed_and_in_again_and_the_changes_of_another_proposal(pg):
         pg.click(".dialog-foot .btn.primary")
     read()
     pg.wait_for_selector(".rt-said[data-changed='1'][data-off='4']")
-    assert _cell(pg, 1, "azimuth").input_value() == "55" and pg.locator(".rc-run").inner_text() == "Run 4 runs"
+    assert _cell(pg, 1, "azimuth").input_value() == "55" and pg.locator(".rc-run").get_attribute("aria-label").startswith("Run 4 runs")
     # an unknown column is said, with its line - and nothing changes
     with open(path, "w") as f:
         f.write("azimuth,distance,gust\n1,2,3\n")
@@ -181,7 +181,7 @@ def test_a_csv_out_changed_and_in_again_and_the_changes_of_another_proposal(pg):
     assert pg.evaluate(f"{EDITS} === undefined")
     # Hebrew: the same table, its columns from right to left
     set_language(pg, "he")
-    pg.wait_for_function("document.querySelector('.rc-run').innerText === 'להריץ 8 ריצות'")
+    pg.wait_for_function("document.querySelector('.rc-run').ariaLabel?.startsWith('להריץ 8 ריצות')")
     x = [pg.locator(f".rt-table td[data-col={c}]").first.bounding_box()["x"] for c in ("azimuth", "distance", "wind")]
     assert x[0] > x[1] > x[2]
 

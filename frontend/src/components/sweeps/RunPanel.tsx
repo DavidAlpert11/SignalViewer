@@ -293,8 +293,7 @@ function OtherWays({ table }: { table: TableState }) {
   );
 }
 
-/** The answer: which round and how many runs, what they are, the best so far - and what is missing for it, each a link to
- *  where it is given. */
+/** The answer: which round, what its runs are, the best so far; how many, and what is missing, are the run bar's. */
 function NextRound({ slot, table, stop, tried, onTried, advanced, under }: { /** the run bar's place */ slot: HTMLElement | null; table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | "running" | null) => void; advanced: React.ReactNode; /** Advanced, open under the title */ under: React.ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -322,7 +321,9 @@ function NextRound({ slot, table, stop, tried, onTried, advanced, under }: { /**
   const runs = nx && nx.total > 0 && !running ? c!.runs + (nx.rows.filter((r) => r.off).length - nx.rows.filter((r) => offNow.has(r.n)).length) : null, round = nx?.round || k;
   // nothing but a written round is left to run: it is this round, and its button is beside the line that says so
   const title = written ? t("rvTitleRuns", { k: written.round, n: fmtInt(written.proposals.length, lang) }) : away && running ? t("rvTitleAway") : running ? (p?.starting ? t("rvTitleStarting") : t("rvTitleNow", { k: now?.round ?? k })) : look ? t(look.back ? "rvLookingPart" : "rvLooking", { k: look.round, n: fmtInt(look.back, lang), of: fmtInt(look.sent, lang), s: look.seconds }) : miss.length ? t("rcMissingTitle", { k }) : left ? t(cut?.why === "closed" ? "rvTitleClosed" : cut?.why === "not_started" ? "rvTitleNotStarted" : cut?.why === "disk_full" ? "rvTitleDisk" : "rvTitleStopped", { k: cut?.round ?? round })
-    : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
+    : t("rcRoundN", { k: round });
+  // how big it is: said in the bar, before the button
+  const size = written || miss.length || left || !runs ? "" : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
   const time = before(t, nx?.estimate);
   const back = cut ? { n: cut.back, of: cut.sent } : left && report?.round === round ? { n: report.back, of: report.sent } : null;
   // nothing to run from here: a written round has its own button, late results are looked for, the rest is offered above the runs
@@ -356,10 +357,6 @@ function NextRound({ slot, table, stop, tried, onTried, advanced, under }: { /**
       {!!p?.slept && <p className="card-meta rc-slept" role="note">{t("rvSlept", { a: atTime(p.slept.from, lang), b: atTime(p.slept.to, lang) })}</p>}
       {now?.paused && <Paused now={now} />}
       {again && !written && !left && !look && !miss.length && !unmatched && (outdated || !p?.failed_round) && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
-      {miss.length > 0 && <p className="card-meta rc-missing">{t("rcMissingList")}{" "}
-        {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
-        {setup.length > 0 && miss.includes("command") && ", "}
-        {miss.includes("command") && <button className="linklike rc-to-command" onClick={() => toRunField(".su-program")}>{t("rcMissCommand")}</button>}</p>}
       {elsewhere.slice(0, 3).map((x) => <div key={`${x.code}${x.where?.column ?? ""}`} className="rc-check"><ReadLine check={x} onFix={(y, choice) => { void fixCheck(y, choice); }} />
         <button className="linklike rc-check-go" onClick={() => goFlow("columns")}>{t("rxToColumns")}</button></div>)}
       {r.noValues.scenarios.length > 0 && <p className="card-meta sw-warn rc-no-values">{t("rcNoValues", { list: r.noValues.scenarios.join(", ") })}{" "}
@@ -368,7 +365,7 @@ function NextRound({ slot, table, stop, tried, onTried, advanced, under }: { /**
       <LoopSection k={k} unmatched={unmatched} />
       {typed && <TypedSaid typed={typed} />}
       {!running && <TableChanges />}
-      {slot && createPortal(<RunBar k={round} first={first} said={title} stopped={missed || (stopped && !quiet ? t("rxFixFirst", { why: stopped }) : stopped)} go={go} quiet={quiet} idle={idle}
+      {slot && createPortal(<RunBar k={round} first={first} said={size} stopped={missed || (stopped && !quiet ? t("rxFixFirst", { why: stopped }) : stopped)} go={go} quiet={quiet} idle={idle}
         runs={runs} left={left} shown={known ? nx.proposal : undefined} outline={tryFirst || goalFirst || toAdd} estimate={nx?.estimate}
         tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
         advanced={advanced} more={<MoreMenu table={table} running={running || !!look} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />, slot)}
@@ -376,7 +373,7 @@ function NextRound({ slot, table, stop, tried, onTried, advanced, under }: { /**
   );
 }
 
-/** "6 new combinations near the best × 2 values of wind · 7 at a time: about 57 hours" - as the table holds it: what is sent. */
+/** "6 new combinations near the best × 2 values of wind" - as the table holds it: what is sent (how long: in the run bar). */
 function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -407,8 +404,7 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
     : aimed === "towards" ? t("plTowards", { n }) : inside(a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n })),
     ...(whole && times > 1 && nx.tables.length > 1 ? [times === nx.tables.length ? t("rxTimesTabs", { t: nx.tables.length }) : t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: marked`\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: marked`\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
-  const time = before(t, nx.estimate);
-  return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}{time && <> · <span className="rn-time">{time}</span></>}
+  return <p className="rn-why rc-math" title={a?.mode === "several" && a.of.length ? t("rvAroundFewTip", { n: a.of.length + a.more, list: a.of.map((x) => setWords(x.values)).join(" · ") }) : undefined} data-runs={c.runs} data-sets={c.sets}>{said.join(" × ")}
     {nx.held && <> · <span className="rn-held" data-n={nx.held.runs}>{t(nx.held.runs === 1 ? "rvHeldOne" : "rvHeld", { n: fmtInt(nx.held.runs, lang), k: nx.held.rounds.join(", ") })}</span></>}
     {rest && rest.runs > c.runs && <>{" · "}<button className="linklike rn-run-all" data-runs={rest.runs} onClick={() => {
       editStudy((x) => { const y = writeEdits(x, null); return all === "start" ? setPick(y, { how: "all" }) : chooseWay(y, "left", !!nx.typed); });

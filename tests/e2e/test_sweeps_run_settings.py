@@ -132,22 +132,25 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".rc-run[data-runs][aria-disabled=false]")
     pg.wait_for_selector(".rt-table td.fresh")                                   # what is new, in the table
-    assert pg.locator(".rn-answer").inner_text().startswith("Round 2: ")
+    assert pg.locator(".rn-answer").inner_text() == "Round 2" and pg.locator(".rb-said").inner_text().startswith("Round 2: ")
     pg.wait_for_selector(".rn-program[data-found='1']")
     pg.mouse.move(700, 880)                                                      # (the program's "?" comes with the pointer)
-    measure = """(how) => {
+    measure = """(part) => {
         const root = document.querySelector('.sw-run'), seen = (e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('tbody, option')
-          && !!e.closest('.rc-how') === how;
+          && (e.closest('.rb') ? 'bar' : e.closest('.rc-how') ? 'how' : 'page') === part;
         const all = [...root.querySelectorAll('button, input, select, textarea, a[href], summary')].filter(seen);
         const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0, big = ['', 0];
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
         return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }"""
-    n, words, biggest = pg.evaluate(measure, False)
+    n, words, biggest = pg.evaluate(measure, "page")
     assert len(n) <= 19 and words <= 125 and "rn-answer" in biggest, (n, words, biggest)
     # SWP-3: how to run is all open (the owner, 2026-12-28), and low
-    h, hwords, _big = pg.evaluate(measure, True)
+    h, hwords, _big = pg.evaluate(measure, "how")
     assert len(h) <= 30 and hwords <= 120 and pg.locator(".rc-how").bounding_box()["height"] <= 230, (h, hwords)
+    # SWP-5: the run bar is counted apart too: the choice of the rounds, run, try one, Advanced, More - and little to read
+    b, bwords, _big = pg.evaluate(measure, "bar")
+    assert len(b) <= 5 and bwords <= 30, (b, bwords)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]
@@ -385,9 +388,9 @@ def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     assert pg.locator(".su-results-where [data-results=program]").is_disabled()   # no program folder yet
     assert "No command yet" in pg.locator(".su-cmds").inner_text()                # what is missing - never an empty place
     assert "Not saved yet" in pg.locator(".fo-study").inner_text()
-    pg.locator(".rc-next .rc-to-command").click()                                 # Missing: the command -> the program first
+    pg.locator(".rb-why").click()                                 # Missing: the command -> the program first
     pg.wait_for_function("document.activeElement === document.querySelector('.sw-run .su-program')")
     _command(pg, "Program.exe {{azimuth}}")
     pg.wait_for_function("!document.querySelector('.sw-run .rc-next').dataset.missing.includes('command')")
-    assert pg.locator(".rc-next .rc-to-command").count() == 0
+    assert "the command" not in " ".join(pg.locator(".rb-why").all_inner_texts())
     assert pg.locator(".su-program").input_value() == "Program.exe" and pg.evaluate(CMD) == "{{azimuth}}"

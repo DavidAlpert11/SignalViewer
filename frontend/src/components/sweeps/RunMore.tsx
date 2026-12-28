@@ -13,10 +13,11 @@ export type Tab = "runs" | "rounds" | "map";
 
 export function AdvancedButton({ open, onToggle }: { open: boolean; onToggle: (on: boolean) => void }) {
   const t = useT();
+  // (what is changed there: in the tooltip, and marked on the button)
   const changed = useAdvancedChanged(), said = useAdvancedSaid();
   return (
     <button type="button" className="btn outline rn-adv-btn" aria-expanded={open} data-changed={changed ? "1" : undefined} title={t("rvAdvanced", { said })}
-      onClick={() => onToggle(!open)} onKeyDown={(e) => { if (open && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onToggle(false); } }}>{changed ? t("rvAdvanced", { said: changed }) : t("rvAdvancedPlain")}</button>);
+      onClick={() => onToggle(!open)} onKeyDown={(e) => { if (open && e.key === "Escape") { e.preventDefault(); e.stopPropagation(); onToggle(false); } }}>{t("rvAdvancedPlain")}</button>);
 }
 
 export function MoreMenu({ table, running, any }: { table: TableState; running: boolean; any: boolean }) {
