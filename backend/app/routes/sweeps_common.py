@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from app import prefs
 from app.common import fail
 from svcore import study as studies
-from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_templates, sweeps_common
+from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_templates, sweep, sweeps_common
 
 router = APIRouter()
 
@@ -511,7 +511,6 @@ class FileHeaderReq(BaseModel):
 def setup_file_header(req: FileHeaderReq):
     """SWP-1: Columns' *From a results file* - the names of the line that names the columns of a CSV or Excel file (found
     as when the file is opened: a title above and a line of units are passed over). Only its head is read: no rows are needed."""
-    from svcore import sweep
     path = os.path.abspath(os.path.expanduser(req.path))
     try:
         top = sweep.first_rows(path)

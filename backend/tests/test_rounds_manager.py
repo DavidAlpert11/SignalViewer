@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 from test_night import kill, make, runner, say, started, until
 
 from app.main import app
+from app.routes import system
+from signalviewer import study as cli
 from svcore import launcher as L
 from svcore import loop, night, study_lock
 from svcore import study as S
@@ -169,7 +171,6 @@ def test_the_app_opened_again_shows_the_rounds_and_stops_them(tmp_path):
     assert pr["running"] and pr["runner"] is None and pr["error"] == ""
     assert loop.rounds_running() and [x["round"] for x in loop.running_here()] == [1]
     assert client.post("/api/window/close", json={"rounds": "stop"}).status_code == 200
-    from app.routes import system
     system.WINDOW_STATE["close_ok"] = False
     pr = over(p)
     assert pr["interrupted"]["why"] == "stopped" and pr["interrupted"]["left"] == 4
@@ -266,7 +267,6 @@ def test_the_ceiling_ends_the_run_and_says_why(tmp_path, monkeypatch):
 
 
 def test_the_command_lines_loop_has_the_same_ceiling(tmp_path, monkeypatch, capsys):
-    from signalviewer import study as cli
     monkeypatch.setattr(loop, "MAX_ROUNDS_UNSAID", 2)
     p = make(tmp_path, "1:1:40", workers=2, first=2)
     assert cli.main(["loop", p, "--yes"]) == 0
