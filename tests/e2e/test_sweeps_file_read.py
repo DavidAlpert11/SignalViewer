@@ -28,9 +28,7 @@ def test_the_reading_is_said_and_may_be_chosen(pg, tmp_path):
     assert "The names of the columns are in row 3 of the file" in _plain(note.inner_text()) and "Row 4 of the file has the units" in _plain(note.inner_text())
     assert pg.evaluate("window.__svSweeps.doc().columns.map((c) => c.name)") == ["Sample", "Primer", "Cure", "Repeat", "Peel"]
     assert pg.locator("tr[data-col='Peel']").inner_text().startswith("Peel [N/mm]")
-    pg.locator(".ec-more").click()                                               # the tools that put a table right are in front
-    assert "Table tools" in [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()]
-    pg.keyboard.press("Escape")
+    assert pg.locator(".ec-part-btn[data-part=tools]").is_visible()             # the tools that put a table right have their button
     line.locator("[data-act=file-read]").click()
     rows = pg.locator(".frd-rows tr")
     assert rows.nth(0).inner_text().split()[1:3] == ["Test", "report"] and pg.locator(".frd-rows tr.names").get_attribute("data-row") == "3"

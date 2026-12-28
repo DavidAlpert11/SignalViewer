@@ -259,7 +259,7 @@ export interface SweepsState {
   exportOpen: boolean;
   /** the goal's "More options" open (for this session) */
   goalMore: boolean;
-  /** the part of Columns open on its page (*More*: linked, Monte Carlo, Table tools...), and the column whose *Good when*
+  /** the part of Columns open on its page (under the table: linked, Monte Carlo, Table tools...), and the column whose *Good when*
    *  is being set */
   columnsPart: ColumnsPart | null;
   goodOpen: string | null;

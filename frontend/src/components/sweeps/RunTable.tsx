@@ -18,7 +18,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { planColumns } from "../../sweeps/setup";
 import { chooseWay } from "../../sweeps/nextWay";
 import { addRun, offOf, cellValue, removeRun, setCell, tick, writeEdits } from "../../sweeps/runEdits";
-import { PAGE, useSentRound, type NextTable, type View } from "../../sweeps/roundTable";
+import { PAGE, type NextTable, type View } from "../../sweeps/roundTable";
 import type { RoundRow, RoundTable, RowProblem, RowWhy, SentTable } from "../../sweeps/studyTypes";
 import { goFlow } from "../../sweeps/goFlow";
 import { aroundSaid } from "../../sweeps/around";
@@ -32,8 +32,8 @@ import { saveStudyDialog } from "./StudyPanel";
 export interface TableState {
   view: View; setView: (v: View) => void; sel: number | null; setSel: (n: number | null) => void; page: number; setPage: (p: number) => void;
   next: NextTable; sent: { t: SentTable | null; error: string }; only: "" | "failed"; setOnly: (o: "" | "failed") => void; again: () => void;
-  /** *More*: a row per run instead of a row per set; a run to add, asked for so many times */
-  each: boolean; setEach: (on: boolean) => void; adds: number; askAdd: () => void;
+  /** *Each run alone*: a row per run instead of a row per set */
+  each: boolean; setEach: (on: boolean) => void;
 }
 
 /** The columns in the order of the Columns step (the server's own order for what it does not name). */
@@ -69,22 +69,12 @@ function Why({ why }: { why: RowWhy | undefined }) {
   return <td className="rt-why">{why ? <span data-kind={why.kind}>{whySaid(t, why, lang)}</span> : null}</td>;
 }
 
-/** how: how the round about to be sent is chosen, at the start of the bar (RunPanel). */
+/** how: how the round about to be sent is chosen, at the start of the bar (RunPanel). Which round is shown: the tabs above. */
 export default function RunTable({ s, how, onLimit }: { s: TableState; how: React.ReactNode; onLimit: () => void }) {
   const t = useT();
-  const sentRound = useSentRound();
-  const running = useStudyPanel((x) => !!x.loopProgress?.running);
-  const nx = s.next.t;
-  // the two rounds side by side only while the one sent is shown (*More ▸ The runs of round k*)
-  const which = sentRound > 0 && s.view === "sent" && !running ? (
-    <div className="seg rt-view" role="group" aria-label={t("rtWhich")}>
-      <button data-view="sent" className="on" aria-pressed={true} onClick={() => s.setView("sent")}>{t(s.sent.t?.written ? "rtWritten" : "rtSent", { k: sentRound })}</button>
-      <button data-view="next" aria-pressed={false} onClick={() => s.setView("next")}>
-        {t((nx?.kind === "again" || nx?.kind === "resend") && !s.sent.t?.written ? "rtAgain" : "rtNext", { k: nx?.round ?? sentRound + 1 })}</button>
-    </div>) : null;
   return (
     <section className="rt" data-view={s.view} data-busy={s.view === "next" && s.next.busy ? "1" : "0"} aria-label={t("rtTitle")}>
-      {s.view === "sent" ? <Sent s={s} which={which} onLimit={onLimit} /> : <Next s={s} which={how} />}
+      {s.view === "sent" ? <Sent s={s} onLimit={onLimit} /> : <Next s={s} which={how} />}
     </section>
   );
 }
@@ -125,13 +115,6 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
     input?.focus({ preventScroll: true });
     input?.select();
   }, [tb]);
-  const adds = useRef(s.adds);                                     // *Add a run* of *More*: done here, once
-  useEffect(() => {
-    if (adds.current === s.adds) return;
-    adds.current = s.adds;
-    if (tb?.editable) add();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the request is taken once
-  }, [s.adds]);
   const bar = <div className="rt-head">{which}</div>;
   // V3: the runs that complete combinations a scenario value added since was not sent to - ticked, and unticked for this round
   const more = tb?.complete;
@@ -271,6 +254,8 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
         {which}{tb.kind === "resend" && <b className="rt-title">{t("rtTitleResend")}</b>}
         <span className="card-meta rt-said" data-changed={c.changed} data-added={c.added} data-off={c.off}>{said}</span>
         <span className="spacer" />
+        {(many || each) && <button type="button" className="btn ghost sm rt-each" aria-pressed={each} title={t("rxEachTip")} onClick={() => s.setEach(!each)}>{t("rxEach")}</button>}
+        {ed && <button type="button" className="btn ghost sm rt-add" onClick={() => add()}>+ {t("rvAddRun")}</button>}
         {ed && !!said && <button className="btn ghost rt-back" onClick={() => edit((x) => writeEdits(x, null))}>{t("rtBack")}</button>}
         {tb.kind !== "resend" && <button className="btn ghost rt-export" title={t("rxExportTip")} onClick={() => { void exportCsv(); }}>{t("rxExport")}</button>}
         {ed && <button className="btn ghost rt-import" title={t("rtImportTip")} onClick={() => { void importCsv(); }}>{t("rxImport")}…</button>}
@@ -302,7 +287,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
 /** EV4: the last round sent - each run's state (waiting / running / done / failed, with the reason, / no results), its time
  *  and its own log; the round's check (sent, back, failed, rows of no run, duplicates, outputs no row has); *Re-run
  *  failed* and *Merge again*. Polled while the round runs (read only: nothing written). */
-function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; onLimit: () => void }) {
+function Sent({ s, onLimit }: { s: TableState; onLimit: () => void }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const path = useStudyPanel((x) => x.path);
@@ -315,7 +300,7 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
   const slowRuns = useStudyPanel((x) => x.loopProgress?.now?.slow);
   const slow = new Map((slowRuns ?? []).map((x) => [x.run_id, x]));
   const cols = useOrder(tb?.columns ?? []);
-  if (!tb) return <>{which}<p className="empty-note rt-none nr-none">{error || t("swReading")}</p></>;
+  if (!tb) return <><p className="empty-note rt-none nr-none">{error || t("swReading")}</p></>;
   const rep = tb.status.report, live = tb.live;
   // while it runs the line on top says how it goes: this one only when something is wrong
   const trouble = !!rep && (rep.failed.length > 0 || rep.timed_out > 0 || (rep.missing > 0 && !live) || !!rep.unmatched || !!rep.duplicates || !!rep.merge_error);
@@ -337,7 +322,6 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
   return (
     <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"}>
       <div className="rt-head">
-        {which}
         {live && !trouble ? null : rep ? <p className="card-meta nr-report" role="status">{t(rep.back + rep.failed.length || !s.sent.t?.written ? "nrReport" : "nrReportWritten", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, stopped: rep.stopped ?? 0, missing: rep.missing - (rep.stopped ?? 0), running: rep.running - (rep.running ? waiting : 0) })}
           {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}
           {!!rep.duplicates && <> · {t("nrDuplicates", { n: rep.duplicates })}</>}
@@ -350,7 +334,7 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
         {(tb.again > 0 && tb.all > PAGE || s.only === "failed") && <button className={`btn outline sm rt-only${s.only ? " on" : ""}`} aria-pressed={!!s.only}
           onClick={() => { s.setOnly(s.only ? "" : "failed"); s.setPage(0); }}>{t("rtOnlyFailed", { n: tb.again })}</button>}
         {tb.again > 0 && <button className="btn outline sm nr-rerun" disabled={busy || live} onClick={() => { void act("rerun"); }}>{t("nrRerun", { n: tb.again })}</button>}
-        {/* B2: while the round runs it is *More ▸ Merge now* */}
+        {/* B2: while the round runs it is *More ▸ Read the results now* */}
         {!live && <button className="btn outline sm nr-merge" disabled={busy} title={t("nrMergeTip")} onClick={() => { void act("merge"); }}>{t("nrMergeAgain")}</button>}
       </div>
       <div className="sw-table-wrap rt-wrap">

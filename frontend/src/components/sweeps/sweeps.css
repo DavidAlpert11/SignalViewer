@@ -998,3 +998,22 @@ p.tp-boss-frame { padding: 18px; }
 .sw-ask { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
 .sw-ask-ways { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 .sw-ask-ways [data-now="1"] { border-color: var(--ink-strong); }
+
+/* SWP-1: the parts of Columns in sight, the start of a study with no column, the tabs above the runs */
+.ec-parts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.ec-part-btn[aria-expanded="true"] { border-color: var(--select); color: var(--ink-strong); }
+.ec-part-btn[data-used] { font-weight: 600; }
+.sw-plan-center:has(.bg-begin) .ec-say { min-height: 0; }
+.bg-begin { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 1200px; }
+.bg-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--sp-3); }
+.bg-way { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); }
+.bg-way h2 { margin: 0; font-size: var(--fs-xl); font-weight: 600; color: var(--ink-strong); }
+.bg-way p { margin: 0; flex: 1; }
+.bg-way .btn { align-self: flex-start; }
+.bg-names { width: 100%; min-height: 56px; resize: vertical; font: inherit; padding: var(--sp-2); }
+.bg-example { display: flex; flex-direction: column; gap: var(--sp-1); align-items: flex-start; font-size: var(--fs-s); color: var(--muted); }
+.bg-example table { width: auto; font-size: var(--fs-s); }
+.bg-example th, .bg-example td { padding: 2px var(--sp-4) 2px 0; text-align: start; }
+[dir=rtl] .bg-example th, [dir=rtl] .bg-example td { padding: 2px 0 2px var(--sp-4); }
+.nr-tabbar button { white-space: nowrap; }
+.rn-adv-btn { max-width: 30em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }

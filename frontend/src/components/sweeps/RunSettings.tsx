@@ -1,6 +1,6 @@
 /* How a run is started (the owner, 2026-12-23: "the {{...}} come first and the real line last"): the program in one line, and
    the folder each run starts in and where the results go, in sight; behind *Command* the real line of the selected run
-   with *Edit the command* - each with its help and what is wrong with it beside it; everything else is in Advanced (*More*). Each field is the study
+   with *Edit the command* - each with its help and what is wrong with it beside it; everything else is in *Advanced*. Each field is the study
    file's own launcher block, edited through editStudy - one Undo with the tables. */
 import "../../styles/sweeps_columns.css";
 import { marked } from "../../i18n/drawn";
@@ -26,9 +26,8 @@ import { Example } from "./Example";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
-/** EV2: how each run is started on this PC - one at a time or N in parallel (`local_workers`, 1 = one at a time), a
- *  time limit per run, what happens when one fails (retries, then go on or stop the round), a work folder per run. */
-function RunOptions() {
+/** EV2: how many runs run on this PC at once - one at a time or N (`local_workers`, 1 = one at a time). */
+function HowMany() {
   const t = useT();
   const l = useStudyPanel((x) => x.study?.launcher) ?? {};
   // D4: not set - the server's default (this PC's cores less one, launcher.default_workers); a number typed overrides it
@@ -36,7 +35,6 @@ function RunOptions() {
   const workers = l.local_workers ?? def;
   // In parallel is at least two (a 2-core PC gave 1: the button set one at a time and nothing changed)
   const cores = Math.max(2, def);
-  const of = l.on_fail ?? {}, wd = l.workdir ?? {};
   return (
     <div className="su-run-options">
       <div className="seg su-parallel" role="group" aria-label={t("suWorkers")}>
@@ -51,6 +49,17 @@ function RunOptions() {
           onDone={(v) => editStudy((x) => setRun(x, { where: "pc", workers: n(v) === null ? null : Math.max(1, Math.round(n(v)!)) }))} />
         <FieldHelp field="workers" onPut={(v) => editStudy((x) => setRun(x, { where: "pc", workers: Number(v) }))} /></label>}
       {!l.local_workers && <p className="card-meta su-workers-default" data-n={def}>{t("suWorkersDefaultHint", { n: def })}</p>}
+    </div>
+  );
+}
+
+/** EV2: a run that fails or takes too long - the time limit, how many tries again, then go on or stop the round. */
+function OnFailure() {
+  const t = useT();
+  const l = useStudyPanel((x) => x.study?.launcher) ?? {};
+  const of = l.on_fail ?? {};
+  return (
+    <div className="su-run-options">
       <label className="su-row" title={t("suTimeLimitTip")}>{t("suTimeLimit")}
         <Field num value={l.status?.run_timeout_s ? String(l.status.run_timeout_s) : ""} label={t("suTimeLimit")} className="su-timeout" ph={t("suNone")}
           onDone={(v) => editStudy((x) => setRunOptions(x, { timeout: n(v) }))} />
@@ -58,11 +67,22 @@ function RunOptions() {
       <label className="su-row">{t("suOnFail")}
         <Field num value={String(of.retries ?? 0)} label={t("suRetries")} className="su-retries"
           onDone={(v) => editStudy((x) => setRunOptions(x, { retries: Math.max(0, Math.round(n(v) ?? 0)) }))} /> {t("suRetriesThen")}</label>
-      <div className="seg su-then" role="group" aria-label={t("suOnFail")}>
-        {(["continue", "stop"] as const).map((th) => <button key={th} data-then={th} className={(of.then ?? "continue") === th ? "on" : ""}
-          aria-pressed={(of.then ?? "continue") === th} title={t(th === "stop" ? "suThenStopTip" : "suThenGoOnTip")}
-          onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
-      </div>
+      <div className="su-row">{t("suAfter")}
+        <div className="seg su-then" role="group" aria-label={t("suAfter")}>
+          {(["continue", "stop"] as const).map((th) => <button key={th} data-then={th} className={(of.then ?? "continue") === th ? "on" : ""}
+            aria-pressed={(of.then ?? "continue") === th} title={t(th === "stop" ? "suThenStopTip" : "suThenGoOnTip")}
+            onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
+        </div></div>
+    </div>
+  );
+}
+
+/** EV2: a work folder per run, kept or deleted. */
+function WorkFolder() {
+  const t = useT();
+  const wd = useStudyPanel((x) => x.study?.launcher?.workdir) ?? {};
+  return (
+    <div className="su-run-options">
       <label className="su-check" title={t("suWorkdirTip")}><input type="checkbox" className="su-workdir" checked={!!wd.per_run}
         onChange={(e) => editStudy((x) => setRunOptions(x, { perRun: e.target.checked }))} /> {t("suWorkdir")}</label>
       {wd.per_run && <div className="seg su-keep" role="group" aria-label={t("suWorkdir")}>
@@ -98,7 +118,7 @@ function ByNumber() {
   );
 }
 
-/** Everything a first run does not need, opened from *More*. children: what is of the rounds (RunPanel). */
+/** Everything a first run does not need, opened by its button. children: what is of the rounds (RunPanel). */
 export function Advanced({ children, onClose }: { children?: React.ReactNode; onClose: () => void }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
@@ -113,8 +133,9 @@ export function Advanced({ children, onClose }: { children?: React.ReactNode; on
   return (
     <Opened title={t("rvAdvanced", { said })} className="su-more rn-adv" onClose={onClose}>
       <div className="rn-adv-body">
-        {children}
-        <section aria-label={t("lpWhere")}>
+        {where === "pc" && <section data-group="how-many" aria-label={t("adHowMany")}><h4>{t("adHowMany")}</h4><HowMany /></section>}
+        {where === "pc" && <section data-group="on-fail" aria-label={t("adOnFail")}><h4>{t("adOnFail")}</h4><OnFailure /></section>}
+        <section data-group="where" aria-label={t("lpWhere")}>
           <h4>{t("lpWhere")}</h4>
           <div className="seg su-where">{(["pc", "wrapper", "farm"] as const).map((w) => <button key={w} data-where={w} className={where === w ? "on" : ""} aria-pressed={where === w}
             onClick={() => {
@@ -127,12 +148,10 @@ export function Advanced({ children, onClose }: { children?: React.ReactNode; on
           {where === "wrapper" && <button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button>}
           {where !== "pc" && <RoundEnds farm={where === "farm"} />}
         </section>
-        {where === "pc" && <section aria-label={t("rnEachRun")}><h4>{t("rnEachRun")}</h4><RunOptions /></section>}
-        <section aria-label={t("rnReading")}><h4>{t("rnReading")}</h4><ResultsMore /></section>
-        <section aria-label={t("foStudy")}>
-          {where === "pc" && <><h4>{t("suNum")}</h4><ByNumber /></>}
-          <h4>{t("foStudy")}</h4><StudyPlace />
-        </section>
+        <section data-group="reading" aria-label={t("rnReading")}><h4>{t("rnReading")}</h4><ResultsMore /></section>
+        {children}
+        {where === "pc" && <section data-group="each-run" aria-label={t("rnEachRun")}><h4>{t("rnEachRun")}</h4><WorkFolder /><ByNumber /></section>}
+        <section data-group="study" aria-label={t("foStudy")}><h4>{t("foStudy")}</h4><StudyPlace /></section>
       </div>
     </Opened>
   );

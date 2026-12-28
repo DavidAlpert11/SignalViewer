@@ -21,7 +21,7 @@ SHOTS = os.environ.get("SV_SHOTS")
 def _nothing(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
-    pg.wait_for_selector(".pl-cols .pl-new")
+    pg.wait_for_selector(".bg-names")
 
 
 def _is(pg, expr, value):
@@ -29,9 +29,9 @@ def _is(pg, expr, value):
 
 
 def _type(pg, *lines):
-    """The keyboard only, from the empty row: name, Enter, values, Enter."""
-    pg.locator(".pl-new").click()
-    _is(pg, FOCUS, "new")
+    """The keyboard only, from the empty row (the box of *How do you want to begin?* on a new study): name, Enter, values, Enter."""
+    box = pg.locator(".bg-names") if pg.locator(".bg-names").count() else pg.locator(".pl-new")
+    box.click()
     for name, values in lines:
         pg.keyboard.type(name)
         pg.keyboard.press("Enter")
@@ -42,6 +42,10 @@ def _type(pg, *lines):
 
 
 def _paste(pg, text):
+    if pg.locator(".bg-names").count():                                          # (a new study: its box takes the same text)
+        pg.locator(".bg-names").fill(text)
+        pg.locator(".bg-names").press("Enter")
+        return
     pg.evaluate("""t => { const e = document.querySelector('.pl-new'); e.focus(); const d = new DataTransfer(); d.setData('text/plain', t);
         e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }""", text)
 
@@ -215,8 +219,8 @@ def test_values_are_read_as_people_say_them_and_the_kind_is_asked(pg):
 
 def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     """T2 / T3 (owner, 2026-12-23: the leaner screens): the answer on top with its reason; *Good when* is one cell opened by a
-    press; the value assumed and the value rather taken are said in *What it is*; a part in use is one line on the page and
-    everything rarer at most two presses away; no English line on the Hebrew screen, and not "no values" beside a value."""
+    press; the value assumed and the value rather taken are said in *What it is*; the parts are buttons under the table
+    (SWP-1), one in use saying so; no English line on the Hebrew screen, and not "no values" beside a value."""
     _nothing(pg)
     _paste(pg, "azimuth\t20:20:140\tparameter\nwind\t\tscenario\ngain\t0.6, 1, 1.4\tparameter\t../model/config.xml\npayload\t80, 100, 120\tassumption\nmiss\t\toutput\ntime\t\toutput")
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '63'")
@@ -252,10 +256,12 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     _is(pg, "window.__svStudy.state().study.tables[0].constraints.join()", "miss <= 30")
     assert miss.locator("input[data-op='<=']").input_value() == "30" and miss.locator("select.pg-opt").input_value() == "min"
     assert "miss at most 30, as small as possible." in plain(pg.locator(".pg-now").inner_text())
-    # a part, two presses away; in use: one line
+    # a part, one press under the table; in use: its button says so, and what in its tooltip
     part(pg, "conditions").locator(".pl-cond-text").fill("azimuth * gain < 100")
     pg.locator(".ec-part-close").click()
-    pg.locator(".ec-used[data-part=conditions]", has_text="azimuth * gain < 100").wait_for()
+    used = pg.locator(".ec-part-btn[data-part=conditions][data-used]", has_text="Conditions on the inputs: 1")
+    used.wait_for()
+    assert "azimuth * gain < 100" in used.get_attribute("title")
     # an input with nothing to run: said in its row and on top, in the page's language only
     _field(pg, ".pl-cols tr[data-col=azimuth] .pl-text", "")
     set_language(pg, "he")

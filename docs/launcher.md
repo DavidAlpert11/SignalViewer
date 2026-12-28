@@ -64,7 +64,7 @@ the file.
 **A parameters file per run.** Take a real one (XML or JSON), put `{{Kp}}` in place of each value, save it beside the study and set
 `params_template_file`. The command then gets `{{params_file}}`. In JSON write it with no quotes, `"wind": {{wind}}`: a number is written as a number, a word gets its quotes. Inside a longer text the quotes are yours: `"out": "{{results_dir}}/a.csv"`.
 
-**A program started by its number** (`Program.exe -sweep 7`): write the command as usual, then *Run ▸ More ▸ Advanced ▸ Start each run by its number*.
+**A program started by its number** (`Program.exe -sweep 7`): write the command as usual, then *Run ▸ Advanced ▸ Start each run by its number*.
 Before each round the app writes `permutations/permutations.json` where the program starts, `{"7": "-o ../stat/round_1 -per 7 …"}`, and your program
 reads its own line. `tools/own_exe/program.c` shows how in C.
 
@@ -72,7 +72,7 @@ reads its own line. `tools/own_exe/program.c` shows how in C.
 
 On top: which round and how many runs, what they are, how long they will take when a run was timed before (*Try one*, or an earlier round), and the
 best so far. While some of the values typed have not run it says so ("50 of 234 combinations, spread over all of them"), and *Run all* or *Run all that are left*, with the runs and
-the time, is one press beside it. Beside it are the one main button, **Run 20 runs**, *Try one* and *More*. *Try one* goes to `next/try_run`, so no round and no result changes.
+the time, is one press beside it. Beside it are the one main button, **Run 20 runs**, *Try one* and *Advanced*. *Try one* goes to `next/try_run`, so no round and no result changes.
 
 Under it is the **Program** - typed or *Browse…*. Each run starts in its folder; ✓ *found* says it is there. **Command and results folder** is open until a round came
 back well, and opens by itself when something in it is wrong. Each part has a "?" beside it:
@@ -88,23 +88,21 @@ runs that run now and starts no more; *More ▸ Stop after this round* lets the 
 main button is **Go on with the missing 12**: it runs exactly those. When the first five runs fail the same way the round waits for *Go on anyway* or *Stop*, and a
 run that takes far longer than the others is marked.
 
-***More*** holds the rest, one press each: *Run until a stop condition*, *Rounds so far* (once there are any), the runs of the last round, *Show each run*, *Add a
-run*, *Advanced* and *Start over*. *All tools…* has the map and suggested combinations. **Advanced** has which scenarios each combination runs in (in round 1 also how the rounds after it are chosen), *Other ways to run*, where it runs, how each
-run is started, how the results are read, and where the study file is; its line says what differs from the usual.
+Above the runs are tabs: *Next runs*, *The runs of round N*, *Rounds so far* (once there are any) and *Map* (the map and the suggested combinations). *Add a run* and *Each run alone* are above the table; *More* has only *Start over* and, while a round runs, the two lines above. **Advanced** opens under the title, in named groups: *How many at once*, *If a run fails* (time limit, tries again, then go on or stop), *Where it runs*, *Reading the results*, *How rounds are chosen* (with *Which scenarios each combination runs in* and *Other ways to run*), *Each run* and *Study file*. Its button says what differs from the usual. Tab, Enter and Space reach everything, the arrows move along the tabs, Esc closes what a press opened.
 
 ### The runs about to be sent
 
 The table is one row per combination, a column per input. From the second round on, a value that did not run yet is bold and the last column says what is new (*azimuth
-between two that ran*, or *values you ran before, together for the first time*). A combination's runs (every scenario, every seed) go together: one tick for all of them; *More ▸ Show each run* gives each its own row. The number on the button is what is sent. Before sending you can:
+between two that ran*, or *values you ran before, together for the first time*). A combination's runs (every scenario, every seed) go together: one tick for all of them; *Each run alone*, above the table, gives each its own row. The number on the button is what is sent. Before sending you can:
 
-- type in a cell, untick a combination, copy one, or add one with *More ▸ Add a run*;
+- type in a cell, untick a combination, copy one, or add one with *Add a run*, above the table;
 - **Export the runs** - a CSV with each run's number, its values and the whole command - change it in Excel, and **Import…** it. The columns are found by
   name and the command is made again from the values. A row with no number is a new run; a run that is not in the file is unticked. A wrong line is said
   and nothing changes;
 - go **Back to the proposal**.
 
 The changes are for this round only; *Columns and goal* stays as it is. While the round runs, the same table shows each run's state, time, log and result
-file; *More ▸ The runs of round 1* shows it again later.
+file; the tab *The runs of round 1* shows it again later.
 
 ### How the next round is chosen
 
@@ -133,7 +131,7 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
 - **Scenarios:** *Every scenario for each combination* (the default), *One per combination (sampled)* to spend less, or *Chosen scenarios*. A combination that
   missed some is completed in the next round.
 
-**Round after round by itself.** *Run ▸ More ▸ Run until a stop condition* goes on alone until the first of: a number of rounds or runs, the best improving by less
+**Round after round by itself.** *Run until it converges* (in the line under the title: run *until it converges*) goes on alone until the first of: a number of rounds or runs, the best improving by less
 than so much, the goal reaching a value, or hours. With nothing set it stops when the best is the same for two rounds, 12 rounds at most - or, while nothing meets the limits, when the nearest combination has come no nearer for six rounds: no solution
 found.
 
@@ -202,7 +200,7 @@ Only `name` is required. Roles: `parameter`, `option`, `scenario`, `assumption`,
 
 ## How each run is started on this PC
 
-*Run ▸ More ▸ Advanced ▸ Each run*:
+*Run ▸ Advanced ▸ Each run*:
 
 | | in the study file |
 |---|---|
@@ -226,12 +224,12 @@ a `run_id` column, by a column with the run's number (`per` for a command with `
 
 Emptying deletes only the files of that pattern, only in a folder this study made, and never another study's. Two studies of one program do not mix: a new study gets a folder of its own (`stat/study-2`), and it says so.
 
-**One table from.** *Run ▸ More ▸ Advanced ▸ One table from*: *the app (every file)*; *the wrapper's file*, one file for the whole round; or *my program*, a command that gets `{{results_dir}}` and writes `{{out}}`. It runs once, when the round has
+**One table from.** *Run ▸ Advanced ▸ One table from*: *the app (every file)*; *the wrapper's file*, one file for the whole round; or *my program*, a command that gets `{{results_dir}}` and writes `{{out}}`. It runs once, when the round has
 ended. When it fails the round says what happened, and *Read the results again* tries again.
 
 ## Monte Carlo on the command line
 
-With *Columns and goal ▸ More ▸ Monte Carlo* on ([what it does](common-gains.md#monte-carlo)), the seed is not in `{{param_pairs}}`; it goes by `{{seed}}`:
+With *Columns and goal ▸ Monte Carlo* on ([what it does](common-gains.md#monte-carlo)), the seed is not in `{{param_pairs}}`; it goes by `{{seed}}`:
 
 | placeholder | *One run per seed* | *My program runs them* |
 |---|---|---|
@@ -245,7 +243,7 @@ Program.exe -o {{results_dir}} -mc 1 -seed {{seed}} -per {{run_index}} -perdata 
 
 ## A wrapper on this PC
 
-One command gets the whole round and runs your simulation itself. *Run ▸ More ▸ Advanced ▸ Where it runs ▸ A wrapper on this PC*; *Put the example wrapper beside the study* gives you `sweep_wrapper.py` to copy
+One command gets the whole round and runs your simulation itself. *Run ▸ Advanced ▸ Where it runs ▸ A wrapper on this PC*; *Put the example wrapper beside the study* gives you `sweep_wrapper.py` to copy
 (plain Python):
 
 ```json
@@ -259,7 +257,7 @@ the wrapper's exit code was not 0. The same wrapper runs without the app: `pytho
 
 ## On a farm
 
-*Run ▸ More ▸ Advanced ▸ Where it runs ▸ Farm launcher*. Signal Viewer is never on the compute nodes; it calls your launcher:
+*Run ▸ Advanced ▸ Where it runs ▸ Farm launcher*. Signal Viewer is never on the compute nodes; it calls your launcher:
 
 ```json
 "submit": ["C:/Tools/Launcher/launcher.exe", "--exe", "C:/Sim/sim.exe", "--list", "{{params_files}}"],

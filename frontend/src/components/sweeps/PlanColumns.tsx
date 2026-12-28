@@ -3,7 +3,8 @@
    envelope - the values to run as typed (MATLAB-style: `1:1:15, 18`) and their count; for the outputs (and the inputs)
    what is asked of them - at least, at most, what to optimise and its weight (SM-E17: the goal lives here, on the study
    file's own `constraints` and `objective`); on top how many runs the values make; the goal's rarer parts, the linked
-   parameters and the conditions on the inputs are parts of *More* (ColumnsPage.tsx). Every edit is the study
+   parameters and the conditions on the inputs are parts under the table (ColumnsPage.tsx); a study with no column yet asks how to begin
+   instead (BeginWays.tsx). Every edit is the study
    file's own blocks (sweeps/setup.ts) through editStudy - one Undo with the tables. Only what the runs are: how to
    run them and round 1 are Next runs' (owner, 2026-12-12).
    CO-1 (owner, 2026-12-23: "each time I pressed Enter it put the column somewhere and I had to look for it"): the rows
@@ -22,11 +23,11 @@ import { helpApi, type Check } from "../../sweeps/helpApi";
 import { byColumn, goalSaid, goalWords } from "../../sweeps/goodWords";
 import { optionColumns } from "../../sweeps/options";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { addHeader, pasteHeader } from "../../sweeps/pasteHeader";
+import { addCells, pasteHeader } from "../../sweeps/pasteHeader";
 import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
-import { headerLine, isMany, pasteColumns } from "../../sweeps/pasteColumns";
+import { isMany } from "../../sweeps/pasteColumns";
 import { useSweeps } from "../../sweeps/state";
 import { keyOf } from "../../keys";
 import { useCommands } from "../../sweeps/commands";
@@ -40,7 +41,8 @@ import { baseOf } from "../../sweeps/columnRoles";
 import { scaled, shareOf } from "../../sweeps/objective";
 import { JUDGES, type Judge } from "../../sweeps/model";
 import { GoodCell, ResultsOnly, RoleSelect } from "./ColumnCells";
-import { PageHead, PartCard, RowMenu } from "./ColumnsPage";
+import { PageHead, PartCard, PartsRow, RowMenu } from "./ColumnsPage";
+import BeginWays from "./BeginWays";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
 import { GoalMore, GoalRank, GoalWarnings, McStatSelect } from "./GoalsStep";
 import GoalLine from "./GoalLine";
@@ -102,20 +104,19 @@ export default function PlanColumns() {
     el?.focus();
     if (el instanceof HTMLInputElement) el.select();
   });
+  // begun from *How do you want to begin?* by the keyboard: it goes on at the first value to type
+  const began = useRef(false);
+  useEffect(() => {
+    const none = !!document.querySelector(".bg-begin");
+    if (began.current && !none && document.activeElement === document.body) table.current?.querySelector<HTMLElement>(".pl-text, .pl-new")?.focus();
+    began.current = none;
+  });
   if (!study) return null;
   const cols = planColumns(study), r = readiness(study, guess), mc = mcOf(study);
   const names = columnNames(study);
   const rows = inColumnOrder(study, [...cols, ...(mc ? [{ name: mc.column, seeds: mc }] : [])]);
   const go = (to: Spot) => { next.current = to; redraw((n) => n + 1); };
-  /** Many cells at once, pasted or typed: a header line is a column per name, anything else a line per column. */
-  const many = (text: string) => {
-    const header = headerLine(text);
-    if (header) { void addHeader(t, header); return; }
-    let got = { taken: 0, bad: [] as number[] };
-    editStudy((x) => { const p = pasteColumns(x, text); got = p; return p.study; });
-    if (got.bad.length) notify(t("plPastedBad", { n: String(got.taken), l: got.bad.join(", ") }), "error", 12000);
-    else notify(t("plPasted", { n: String(got.taken) }));
-  };
+  const many = (text: string) => addCells(t, text);
   /** A name typed in the empty row: a new parameter at the end, or the row that has it already. */
   const add = (typed: string): string => {
     const n = typed.trim();
@@ -215,14 +216,16 @@ export default function PlanColumns() {
     : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: marked`\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })
       : <><span className="pl-runs-of">{why}</span>{left !== null && total !== null && left < total && <>{why && " · "}<span className="pl-not-run">{t("ecNotRun", { n: about(left) })}</span></>}</>;
   const unread = cols.some((c) => c.role === "param" && !isOwnValues(c.text));       // said at its field
+  const empty = !rows.length && !own;                                  // no column yet: how to begin, not an empty table
+  const idle = r.missing.includes("params") || r.missing.includes("range");   // nothing to run: *Next* is not the thing to do
   const first = cols.find((c) => isInput(c.role) && !c.text) ?? cols.find((c) => isInput(c.role));
   const parts: PagePart[] = [
-    { id: "goal", group: "goal", title: t("pgMore"), used: study.tables[0]?.aggregate && study.tables[0].aggregate !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${study.tables[0].aggregate}`) }) : own?.question.robust && Object.keys(own.question.robust).length ? t("ecUseGoal") : "",
+    { id: "goal", title: t("pgMore"), tip: t("ecTip_goal"), state: t("ecSet"), used: study.tables[0]?.aggregate && study.tables[0].aggregate !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${study.tables[0].aggregate}`) }) : own?.question.robust && Object.keys(own.question.robust).length ? t("ecUseGoal") : "",
       body: () => <PlanGoalPart own={own} /> },
     ...(own ? [goalsPart(t, own)] : []),
     ...planParts(t, study),
     ...(own ? tableParts(t, own, true) : []),
-    { id: "name", group: "table", title: t("suName"), tool: true, body: () => <NamePart /> },
+    { id: "name", title: t("suName"), tip: t("ecTip_name"), tool: true, body: () => <NamePart /> },
   ];
   const seenIn = (n: string) => found.find((f) => f.name === n);
   const preferOf = async (c: { name: string; text: string }) => {
@@ -248,13 +251,13 @@ export default function PlanColumns() {
   return (
     <div className="sw-study sw-plan ec-page" data-part="setup" data-missing={r.missing.join(" ")}>
       <main className="sw-center sw-plan-center">
-        <PageHead answer={answer} lead={lead} good={<><PlanGoalLine own={own} />{own && <GoalLine study={own} />}</>} parts={parts}
-          primary={<button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>} />
+        <PageHead answer={empty ? t("bgTitle") : answer} lead={empty ? undefined : lead} good={<><PlanGoalLine own={own} />{own && <GoalLine study={own} />}</>}
+          primary={<button className={`btn ${idle ? "outline" : "primary"} pl-to-next`} onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>} />
         {own && <GoalWarnings study={own} />}
         <McWarnings />
         <TableChanges />
         {poolError && !unread && !bare && <PoolProblem error={poolError} />}
-        <PartCard parts={parts} />
+        {empty ? <BeginWays /> : <>
         <div className="pl-header-tools">
           <button type="button" className="btn outline sm pl-paste-header" title={t("plPasteTip")} onClick={() => { void pasteHeader(t); }}>{t("plPaste")}…</button>
           <button type="button" className="btn outline sm pl-copy-header" title={t("plCopyTip")} disabled={!names.length}
@@ -319,6 +322,9 @@ export default function PlanColumns() {
             </tbody>
           </table>
         </div>
+        <PartsRow parts={parts} />
+        </>}
+        <PartCard parts={parts} />
       </main>
     </div>
   );
@@ -367,10 +373,13 @@ function PlanGoalLine({ own }: { own: Table | null }) {
   const g = planGoal(study);
   const goal = own?.question.goals[own.question.active], also = byColumn(t, g.other, columnNames(study));
   const say = goal ? goalSaid(t, goal) : goalWords(t, g.limits, g.terms, also.also, also.rest, g.terms.length ? "" : g.expr, g.sense);
+  // D6: what the program writes is not known yet, so there is nothing to choose from: one run shows it
+  const unknown = !knowsOutputs(study) && !!study.launcher?.submit?.length;
+  // no result column yet: nothing to say a goal of
+  if (!say && !unknown && !own && !planColumns(study).some((c) => c.role === "output")) return null;
   return (
     <p className={`pg-now ec-good${say ? "" : " sw-warn"}`} data-goal={say ? "1" : "0"} role="status">{say ? t("ecGoodSay", { g: say })
-      // D6: what the program writes is not known yet, so there is nothing to choose from: one run shows it
-      : !knowsOutputs(study) && study.launcher?.submit?.length ? <>{t("rxNoOutputs")} <button className="btn outline sm pg-try" onClick={() => { useSweeps.setState({ tryAsked: true }); goFlow("next"); }}>{t("rnTry")}</button></>
+      : unknown ? <>{t("rxNoOutputs")} <button className="btn outline sm pg-try" onClick={() => { useSweeps.setState({ tryAsked: true }); goFlow("next"); }}>{t("rnTry")}</button></>
         : t("ecNoGoalYet")}</p>
   );
 }
@@ -428,12 +437,12 @@ function PlanGoalPart({ own }: { own: Table | null }) {
 function planParts(t: TFn, study: Study): PagePart[] {
   const groups = Object.values(linkGroups(study)), conds = study.search?.constraints ?? [], mc = mcOf(study);
   return [
-    { id: "links", group: "inputs", title: t("plLinked"), used: groups.length ? t("ecUseLinks", { v: joined(groups.map((g) => marked`\u2066${g.join(" ↔ ")}\u2069`), "; ") }) : "", body: () => <LinksPart /> },
-    { id: "conditions", group: "inputs", title: t("plConditions"), used: conds.length ? t("ecUseConditions", { v: marked`\u2066${conds.join("; ")}\u2069` }) : "", body: () => <InputConditions /> },
-    { id: "options", group: "inputs", title: t("swOptions"), used: study.options ? t("ecUseOptions", { v: marked`\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
+    { id: "links", title: t("plLinked"), tip: t("ecTip_links"), state: groups.length, used: groups.length ? t("ecUseLinks", { v: joined(groups.map((g) => marked`\u2066${g.join(" ↔ ")}\u2069`), "; ") }) : "", body: () => <LinksPart /> },
+    { id: "conditions", title: t("plConditions"), tip: t("ecTip_conditions"), state: conds.length, used: conds.length ? t("ecUseConditions", { v: marked`\u2066${conds.join("; ")}\u2069` }) : "", body: () => <InputConditions /> },
+    { id: "options", title: t("swOptions"), tip: t("ecTip_options"), state: study.options ? optionColumns(study.options).length : 0, used: study.options ? t("ecUseOptions", { v: marked`\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
       body: () => <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param" || c.role === "option").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
         onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} /> },
-    { id: "mc", group: "inputs", title: t("mcTitle"), tool: !mc && !study.launcher?.submit?.length, used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
+    { id: "mc", title: t("mcTitle"), tip: t("ecTip_mc"), state: mc?.count ?? 0, tool: !mc && !study.launcher?.submit?.length, used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
   ];
 }
 

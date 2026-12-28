@@ -10,6 +10,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import new_column  # noqa: E402
 from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
 from test_sweeps_workspace import _each_run, _field, _flow, _new_study, _next_round, _plan_col  # noqa: E402
@@ -46,8 +47,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     pg.wait_for_selector("[data-part=setup]")
     _plan_col(pg, "azimuth", "10, 20, 30, 40")
     _plan_col(pg, "wind", "0, 5", role="hold")
-    pg.locator(".pl-new").click()
-    _field(pg, ".pl-new", "miss")
+    new_column(pg, "miss")
     pg.locator(".pl-cols tr[data-col=miss] select[aria-label='Role of miss']").select_option("output")
     pg.wait_for_selector(".pl-cols tr[data-col=miss][data-role=output]")
     _flow(pg, "next")

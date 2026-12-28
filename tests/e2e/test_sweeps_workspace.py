@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from columns_ui import limit, optimize  # noqa: E402
+from columns_ui import new_column  # noqa: E402
 from test_features import env, goto_folder, pg, open_example  # noqa: E402,F401
 from test_sweeps_flow import _checked, _panel, menu_item  # noqa: E402
 
@@ -43,21 +44,46 @@ def _flow(pg, step):
         _folds(pg)
 
 
+def _tab(pg, name):
+    """SWP-1: a tab above the runs - next, sent, rounds or map - pressed."""
+    pg.locator(f".sw-run .nr-tabbar [data-tab={name}]").click()
+    pg.wait_for_selector(f".sw-run .nr-tabbar [data-tab={name}][aria-selected=true]")
+
+
 def _more(pg, line):
-    """T2: a line of the Run screen's *More* pressed (its English words, or a part of them)."""
+    """A thing of the Run screen by its English words (or a pattern), where it is now: *Advanced* beside *Try one*, the tabs
+    above the runs, the table's own buttons - and *More* with what is left in it."""
+    said = getattr(line, "pattern", line)
+    if said.startswith("Advanced"):
+        if pg.locator(".sw-run .rn-adv-btn[aria-expanded=false]").count():
+            pg.locator(".sw-run .rn-adv-btn").click()
+        pg.wait_for_selector(".sw-run .rn-adv")
+        return
+    tab = {"Rounds so far": "rounds", "Map and suggested": "map", "The runs of round": "sent"}
+    for words, name in tab.items():
+        if said.startswith(words):
+            _tab(pg, name)
+            return
+    if said.startswith("Show each run"):
+        if pg.locator(".sw-run .rt-each[aria-pressed=false]").count() or not pg.locator(".sw-run .rt-each").count():
+            pg.locator(".sw-run .rt-each").click()
+        return
+    if said.startswith("Add a run"):
+        pg.locator(".sw-run .rt-add").click()
+        return
     pg.locator(".sw-run .rm-more").click()
     menu_item(pg, line)
     pg.wait_for_selector(".menu.ctx", state="detached")
 
 
 def _run_tab(pg, name):
-    """What is under the answer: the runs, the rounds so far or the map (More, and *Back to the runs*)."""
+    """What is under the answer: the runs, the rounds so far or the map (the tabs above the runs)."""
     if pg.locator(f".nr-tabs[data-tab={name}]").count():
         return
     if name == "runs":
-        pg.locator(".rm-to-runs").click()
+        pg.locator(".sw-run .nr-tabbar :is([data-tab=sent], [data-tab=next])").first.click()
     else:
-        _more(pg, {"rounds": "Rounds so far", "map": "Map and suggested combinations"}[name])
+        _tab(pg, name)
     pg.wait_for_selector(f".nr-tabs[data-tab={name}]")
 
 
@@ -66,9 +92,8 @@ def _folds(pg):
     the stop conditions of the plan line: the tests click what these hold. A user opens them by their names."""
     if pg.locator(".sw-run .rn-fold[aria-expanded=false]").count():
         pg.locator(".sw-run .rn-fold").click()
-    if pg.locator(".sw-run .rm-more").count():                               # (the demo and a table alone have none)
-        if not pg.locator(".sw-run .rn-adv").count():
-            _more(pg, re.compile("Advanced:|מתקדם:"))
+    if pg.locator(".sw-run .rn-adv-btn").count():                            # (the demo and a table alone have none)
+        _more(pg, "Advanced")
     for b in (".rn-edit", ".rn-results-edit"):
         if pg.locator(f".sw-run {b}[aria-expanded=false]").count():
             pg.locator(f".sw-run {b}").click()
@@ -92,8 +117,7 @@ def _new_study(pg):
 
 def _plan_col(pg, name, text, role="param"):
     """EV0c: a column added in Columns (a study run from the app) - its role, its values to run as typed."""
-    pg.locator(".pl-new").click()
-    _field(pg, ".pl-new", name)
+    new_column(pg, name)
     row = f".pl-cols tr[data-col='{name}']"
     pg.wait_for_selector(row)
     if role != "param":
@@ -126,10 +150,8 @@ def _command(pg, whole):
 def _next_round(pg, view="next"):
     """RN-2: the table of This round - the round about to be sent, or the last one sent."""
     _run_tab(pg, "runs")
-    if view == "sent" and not pg.locator(".rt-view").count():
-        _more(pg, "The runs of round")
-    if pg.locator(f".rt-view [data-view={view}]").count():
-        pg.locator(f".rt-view [data-view={view}]").click()
+    if pg.locator(f".sw-run .nr-tabbar [data-tab={view}]").count():
+        _tab(pg, view)
     pg.wait_for_selector(f".rt[data-view={view}]")
 
 
@@ -254,8 +276,8 @@ def test_one_flow_the_tables_in_data_running_in_next_runs(pg):
     assert pg.locator(".sw-flow[data-flow=data] .sw-nav").count() == 0            # nothing to group yet: the whole width
     assert pg.locator(".sw-no-runs .sw-nav-add").count() == 1                     # its first table, from a file
     _flow(pg, "columns")
-    pg.wait_for_selector(".pl-cols")                                             # SM-E17: the columns' table holds the goal too
-    assert pg.locator(".pg-now[data-goal='0']").count() == 1                     # no goal yet: said under it
+    pg.wait_for_selector(".bg-begin")                                            # SWP-1: no column yet: how to begin, no empty table
+    assert pg.locator(".pl-cols, .pg-now").count() == 0                          # ... and no word of a goal before there is a result
     _flow(pg, "results")
     pg.wait_for_selector(".sw-no-runs[data-empty=results]")
     pg.locator(".sw-no-runs .sw-to-columns").click()
@@ -276,8 +298,7 @@ def test_goal_before_any_run(pg):
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
     _plan_col(pg, "k", "1:1:3")
-    pg.locator(".pl-new").click()
-    _field(pg, ".pl-new", "err")
+    new_column(pg, "err")
     pg.locator(".pl-cols tr[data-col='err'] select[aria-label='Role of err']").select_option("output")
     pg.wait_for_selector(".pl-cols tr[data-col='err'][data-role=output]")
     _flow(pg, "next")
@@ -570,7 +591,7 @@ def test_three_equal_starts_each_one_click(pg, tmp_path):
     pg.locator(".menu.ctx button", has_text="New study").click()
     pg.wait_for_selector(".sw-welcome[data-part=new] .ns-back")
     pg.locator(".sw-start-nothing").click()                                      # one click: the definition, empty
-    pg.wait_for_selector(".pl-cols")
+    pg.wait_for_selector(".bg-begin")
 
 
 def test_a_study_with_tables_does_not_need_a_table(pg):

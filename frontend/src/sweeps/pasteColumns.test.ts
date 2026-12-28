@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { swEn } from "./i18n";
 import { swHe } from "../i18n/he/sweeps";
 import { roleList } from "./columnRoles";
-import { headerLine, isMany, parsePaste, pasteColumns, ROLE_WORDS } from "./pasteColumns";
-import { mcOf, newSetupStudy, planColumns, setMonteCarlo } from "./setup";
+import { exampleColumns, headerLine, isMany, namesTyped, parsePaste, pasteColumns, ROLE_WORDS } from "./pasteColumns";
+import { mcOf, newSetupStudy, planColumns, planGoal, setMonteCarlo } from "./setup";
 
 const rows = (text: string) => parsePaste(text).rows.map((r) => [r.name, r.values, r.role]);
 const cols = (s: Parameters<typeof planColumns>[0]) => planColumns(s).map((c) => [c.name, c.role, c.text]);
@@ -44,5 +44,21 @@ describe("CO-1: columns pasted", () => {
     const s = pasteColumns(setMonteCarlo(newSetupStudy("x"), { on: true }), "seed\t1:4\naz\t1").study;
     expect(mcOf(s)?.seeds).toEqual([1, 2, 3, 4]);
     expect(cols(s)).toEqual([["az", "param", "1"]]);
+  });
+});
+
+describe("SWP-1: a study with no column", () => {
+  it("names typed over any lines are a header; anything with a value is not", () => {
+    for (const text of ["Kp, Ki, wind, miss_m", "Kp\tKi\nwind;miss_m\n", "Kp,\nKi,\r\nwind\r\nmiss_m"]) expect(namesTyped(text), text).toEqual(["Kp", "Ki", "wind", "miss_m"]);
+    expect(namesTyped("azimuth\n")).toEqual(["azimuth"]);
+    for (const text of ["", "  ", "wind, 0, 5", "mode = soft, hard", "az\t0:10:180", "12"]) expect(namesTyped(text), text).toBeNull();
+  });
+  it("the example is the finished table: the roles, the values, the limit and what is better", () => {
+    const s = exampleColumns(newSetupStudy("x"));
+    expect(cols(s).slice(0, 3)).toEqual([["angle", "param", "20:5:80"], ["mode", "param", "soft, hard"], ["wind", "hold", "0, 5, 10"]]);
+    expect(planColumns(s).at(-1)).toMatchObject({ name: "miss", role: "output" });
+    expect(planGoal(s).limits).toEqual({ miss: { "<=": 30 } });
+    expect(planGoal(s).terms).toMatchObject([{ column: "miss", direction: "min" }]);
+    expect(s.unanswered ?? []).toEqual([]);                                     // the kinds were said
   });
 });

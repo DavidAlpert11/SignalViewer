@@ -1,6 +1,6 @@
 /* The Run screen of a study run from the app (rules T2, U; the owner, 2026-12-23: he could not find "where each thing goes").
-   From the top: the answer - what the button will run, or the round that runs - with ONE main button, *Try one* and *More*
-   (RunMore); what the rounds so far say, one line each (RoundNotices); the program, and behind it the real line of the run
+   From the top: the answer - what the button will run, or the round that runs - with ONE main button, *Try one*,
+   *Advanced* and *More* (RunMore); what the rounds so far say, one line each (RoundNotices); the program, and behind it the real line of the run
    selected and the results' folder (RunSettings, CommandPreview, Folders), open until a round came back well and when
    something in them is wrong; the runs about to be sent, with how they are chosen above them (RunTable). The demo's
    controls are here too, and a table opened alone gets its study file here, with *Run from the app*. */
@@ -21,7 +21,7 @@ import { ReadLine } from "./FieldHelp";
 import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
 import { writtenRound, noNext } from "../../sweeps/writtenRound";
-import { MoreMenu, type MoreState, type Panel, type Tab } from "./RunMore";
+import { AdvancedButton, MoreMenu, type Tab } from "./RunMore";
 import { CommandRow, TryAnswer } from "./CommandPreview";
 import { fixCheck } from "../../sweeps/fixCheck";
 import { useLastReport } from "../../sweeps/lastReport";
@@ -89,14 +89,13 @@ function useTable(k: { running: boolean; again: boolean; outdated: boolean }): T
   const [only, setOnly] = useState<"" | "failed">("");
   const [n, setN] = useState(0);
   const [each, setEach] = useState(false);
-  const [adds, setAdds] = useState(0);
   const view: View = !sentAny ? "next" : picked ?? (k.running || (k.again && !k.outdated) ? "sent" : "next");
   const setView = (v: View | null) => { setPicked(v); setSel(null); setPage(0); setOnly(""); };
   const [was, setWas] = useState(k.running);
   if (was !== k.running) { setWas(k.running); setView(k.running ? "sent" : null); }        // a round starts: its runs, live; it ended: the next one
   const next = useNextTable(view === "next" ? page : 0, n);
   const sent = useSentTable(view === "sent", view === "sent" ? page : 0, only, n);
-  return { view, setView, sel, setSel, page, setPage, next, sent, only, setOnly, again: () => setN(n + 1), each, setEach, adds, askAdd: () => setAdds(adds + 1) };
+  return { view, setView, sel, setSel, page, setPage, next, sent, only, setOnly, again: () => setN(n + 1), each, setEach };
 }
 
 function OwnRounds() {
@@ -107,24 +106,24 @@ function OwnRounds() {
   // the answer of *Try one*, when it ran, and its place while it runs (what is under it must not move when it comes)
   const [tried, setTried] = useState<{ r: TryRun; at: number } | "running" | null>(null);
   const [tab, setTab] = useState<Tab>("runs");
-  const [open, setOpen] = useState<ReadonlySet<Panel>>(new Set());
-  const show = (p: Panel, on: boolean) => setOpen((x) => { const y = new Set(x); if (on) y.add(p); else y.delete(p); return y; });
-  const more: MoreState = { tab, setTab, open, show };
+  const [advanced, setAdvanced] = useState(false);
+  // closed by its ✕ or Esc: the keyboard is back on the button that opened it
+  const closeAdvanced = () => { (document.activeElement as HTMLElement | null)?.blur(); setAdvanced(false); document.querySelector<HTMLElement>(".sw-run .rn-adv-btn")?.focus(); };
   // Ctrl+K "Scenarios for each proposed point" is in Advanced: opened for it (ScenarioChoice takes the request)
   useEffect(() => {
-    const go = () => { if (takePlace("map")) setTab("map"); if (placeAsked() === "scenarios") setOpen((x) => new Set(x).add("advanced")); };
+    const go = () => { if (takePlace("map")) setTab("map"); if (placeAsked() === "scenarios") setAdvanced(true); };
     go();
     return onPlaceRequest(go);
   }, []);
   const stop = useStopped(k, table);
   return (
     <>
-      <NextRound table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)} more={more} />
-      {open.has("advanced") && <Advanced onClose={() => show("advanced", false)}><RoundsMore k={k} table={table} /></Advanced>}
+      <NextRound table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)}
+        advanced={<AdvancedButton open={advanced} onToggle={(on) => (on ? setAdvanced(true) : closeAdvanced())} />} under={advanced && <Advanced onClose={closeAdvanced}><RoundsMore k={k} table={table} /></Advanced>} />
       {tried === "running" && <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div>}
       {tried && tried !== "running" && <TryAnswer r={tried.r} at={tried.at} onClose={() => setTried(null)} />}
       <RunHow k={k}><SelectedRun k={k} s={table} /></RunHow>
-      <NextTabs table={table} tab={tab} onLimit={() => show("advanced", true)} onRuns={() => setTab("runs")} how={<HowChosen table={table} />} />
+      <NextTabs table={table} tab={tab} setTab={setTab} onLimit={() => setAdvanced(true)} how={<HowChosen table={table} />} />
     </>);
 }
 
@@ -286,7 +285,7 @@ function OtherWays({ table }: { table: TableState }) {
 
 /** The answer: which round and how many runs, what they are, the best so far - and what is missing for it, each a link to
  *  where it is given. */
-function NextRound({ table, stop, tried, onTried, more }: { table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | "running" | null) => void; more: MoreState }) {
+function NextRound({ table, stop, tried, onTried, advanced, under }: { table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | "running" | null) => void; advanced: React.ReactNode; /** Advanced, open under the title */ under: React.ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
@@ -306,7 +305,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
   const known = !!nx && !table.next.busy && nx.total > 0;
   const waiting = running ? undefined : writtenRound(study), written = waiting && (p?.again || nx?.total === 0) ? waiting : undefined;
   const cut = running || written ? null : p?.interrupted ?? null, left = !written && (nx?.kind === "resend" || !!cut);
-  const now = running ? p?.now ?? null : null, sent = useSentRound(), away = useStudyPanel((x) => !!x.away), look = running ? null : p?.looking ?? null;
+  const now = running ? p?.now ?? null : null, away = useStudyPanel((x) => !!x.away), look = running ? null : p?.looking ?? null;
   // (the ticks of this page as they are now: the server's count follows a second later)
   const offNow = nx ? offOf(study, nx) : new Set<number>();
   const typed = !running && !left && (!first && !again || outdated) ? nx?.typed : null;
@@ -328,8 +327,9 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
         </div>
         <RunButtons k={round} none={!!written || !!look || (nx?.kind === "exhausted" && !!nx.rest?.how && !left)} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
           tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
-          more={<MoreMenu s={more} table={table} running={running || !!look} sent={sent} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
+          advanced={advanced} more={<MoreMenu table={table} running={running || !!look} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
       </div>
+      {under}
       {!running && !look && <PlanLine k={round} one={first || !!nx?.start} nx={nx} />}
       {p && !look && <ReachSaid p={p} />}
       {p && !look && <BestChecks p={p} stopped={miss.length > 0 || elsewhere.length > 0} />}
@@ -414,7 +414,7 @@ function AfterThis({ first, typed }: { first: boolean; typed: boolean }) {
   const genetic = useSweeps((s) => s.common.study?.next?.strategy === "genetic");
   const pool = useSweeps((s) => s.common.study?.next?.strategy === "pool");
   return (
-    <section className="rc-after" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
+    <section className="rc-after" data-group="rounds" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
       {first && <div className="su-row"><StrategySelect /><PoolPicked /></div>}
       {!first && pool && <div className="su-row">{t("lpTake")} <PoolHow /></div>}
       <label className="su-check"><input type="checkbox" className="lp-genetic-on" checked={genetic}
@@ -433,7 +433,7 @@ function RoundsMore({ k, table }: { k: number; table: TableState }) {
     <>
       <AfterThis first={first} typed={!!table.next.t?.typed} />
       {options && <section><Branches /></section>}
-      <section className="rc-round-more" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
+      <section className="rc-round-more" data-group="scenarios" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
       <OtherWays table={table} />
     </>
   );

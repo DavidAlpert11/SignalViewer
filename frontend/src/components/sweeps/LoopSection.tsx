@@ -1,6 +1,6 @@
 /* Owner (2026-11-13): Signal Viewer as the manager of the runs - propose the next ones, start them, wait for their results,
    read them, rank, propose again. Here: the answer's buttons - ONE main button (*Run N runs*: round 1 and every next round
-   are the same call; *Go on with the missing N* after a stop), *Try one*, *More*, or *Stop* while it runs (rule T2) -, the
+   are the same call; *Go on with the missing N* after a stop), *Try one*, *Advanced*, *More*, or *Stop* while it runs (rule T2) -, the
    line of the round that runs, its pause (rules U4, U6), and why the rounds ended. The backend runs the loop
    (svcore/loop.py), the store polls it. */
 import { fmtInt, useT } from "../../i18n";
@@ -29,8 +29,8 @@ function useGoal(): { noLoop: boolean; why?: string } {
  *  many runs the table holds (null: not known yet); left: they are what a stop left of the last round; shown: the proposal the
  *  table shows; tryOne: *Try one*; quiet: something else is the next thing to do (D6: to try one run, to add what it wrote, to
  *  say what is best). */
-export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more, quiet, none }: { /** nothing to run but a written round, which has its own button */ none?: boolean; k: number; first: boolean; stopped: string; runs: number | null; left: boolean;
-  shown?: string; tryOne: React.ReactNode; more: React.ReactNode; quiet: boolean }) {
+export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, advanced, more, quiet, none }: { /** nothing to run but a written round, which has its own button */ none?: boolean; k: number; first: boolean; stopped: string; runs: number | null; left: boolean;
+  shown?: string; tryOne: React.ReactNode; advanced: React.ReactNode; more: React.ReactNode; quiet: boolean }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const p = useStudyPanel((s) => s.loopProgress);
@@ -48,6 +48,7 @@ export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more,
           {until ? t("plRunUntil") : !runs ? t("rcRun", { k }) : left ? (runs === 1 ? t("rvGoOnOne") : t("rvGoOn", { n })) : runs === 1 ? t("rnRunOne") : t("rnRunN", { n })}</button>}
         {tryOne}
       </>}
+      {advanced}
       {more}
     </div>
   );

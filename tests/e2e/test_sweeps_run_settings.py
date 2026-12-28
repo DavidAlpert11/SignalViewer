@@ -107,9 +107,11 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     pg.wait_for_function("window.__svStudy.state().study.launcher.results.dir === '{{program_dir}}/stat/round_{{round}}'")
 
 
-def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
+def test_the_run_screen_has_in_sight_what_fits(pg):
     """T2: after a good round - the answer on top, one black button, at most 18 controls of its own and 100 words (11 and 70 before SWP-1: the owner asked for
-    the folders in sight, the plan line - the round's size and *one round / until it converges* - and what was reached of the limits on the screen); each control that left the page is in sight after two presses."""
+    the folders in sight, the plan line - the round's size and *one round / until it converges* - and what was reached of the limits on the screen;
+    SWP-1, 2026-12-28: "why is everything behind *More*?" - the tabs above the runs, *Advanced* and the table's *Add a run* are on the screen); what is left in
+    *More* is what destroys something, and each thing is one press away."""
     _to_sweeps(pg)
     pg.locator(".sw-cases-open").click()
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
@@ -135,10 +137,10 @@ def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
     assert len(n) <= 18 and words <= 100 and "rn-answer" in biggest, (n, words, biggest)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
-    assert 5 <= pg.locator(".menu.ctx button").count() <= 12
+    assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]
     pg.keyboard.press("Escape")
     for line, there, away in [("Advanced:", ".su-where", None), ("Advanced:", ".rc-write", None), ("Advanced:", ".fo-study", ".rn-adv .rm-close"),
-                              ("Rounds so far", ".lp-rounds", ".rm-to-runs"), ("Map and suggested", ".sw-next, .nx-round1", ".rm-to-runs"), ("The runs of round 1", ".nr-merge", ".rt-view [data-view=next]"),
+                              ("Rounds so far", ".lp-rounds", ".nr-tabbar [data-tab=next]"), ("Map and suggested", ".sw-next, .nx-round1", ".nr-tabbar [data-tab=next]"), ("The runs of round 1", ".nr-merge", ".nr-tabbar [data-tab=next]"),
                               ("Show each run", ".rt-table tr[data-n]", None)]:
         _more(pg, line)
         pg.wait_for_selector(f".sw-run {there}")

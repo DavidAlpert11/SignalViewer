@@ -838,7 +838,7 @@ Type them as you say them: `20 to 140 step 20`, `1250, 1500, 1750`, or `20:20:14
 - **Assumed** - say which value you count on. The others show what happens if it turns out otherwise.
 - **Stays** - the same in every run.
 
-*Continue: Columns and goal* shows a row for each. The top line counts the runs: "504 runs, 7 azimuth × 4 distance × 3 gain × 3 payload × 2 wind".
+*Continue: Columns and goal* shows a row for each. A new study with no column asks *How do you want to begin?*: type or paste the names, take them from a CSV or Excel file your program wrote, start from a set-up, or *Start from this example*. The top line counts the runs: "504 runs, 7 azimuth × 4 distance × 3 gain × 3 payload × 2 wind".
 
 The app does not know yet what your program writes. Press **Try one**: it runs once, and *Add them* adds the results it wrote. Before the first run the app asks where to save the study; its rounds are kept beside it. Then, in a result's row: *at most* 30, *Better*: smaller.
 
@@ -979,7 +979,7 @@ changed. How to connect it: [AI agents](agents.md). By hand: [Command line](comm
 
 ### More, when you need it
 
-**The steps** are *Columns and goal*, *Run*, *Data* and *Results* (Alt+1 to Alt+4). What is needed less often is under *More* in each, and what is rarely needed under *More ▸ All tools…*: a plain list. Ctrl+K finds each of them by its name.
+**The steps** are *Columns and goal*, *Run*, *Data* and *Results* (Alt+1 to Alt+4). What fits is in sight. In *Columns and goal* the other settings are a row of buttons under the table (*Conditions on the inputs*, *Linked parameters*, *Design choices*, *More on the goal* …): a press opens one under the row, another closes it, and *All tools…* at the end of the row has what few need. In *Run*, tabs above the runs and *Advanced* beside *Try one*. In *Data* and *Results* what is needed less often is under *More*. Ctrl+K finds each of them by its name.
 
 **Data** says what separates the combinations that meet the limit ("azimuth 60 always meets the limit: 12 of 12"), and draws a line for each one. Drag along an axis to keep a range. This is only for looking: the answer does not change. *More* has the plot's tools and groups. Every run is in the picture, also in a very big table.
 
@@ -992,7 +992,7 @@ What a round that is not counted ran is not sent again by itself: *Run* says how
 
 **Two goals or more** get a weight each and become one score; the picture shows one against the other.
 
-**Design choices** (PID or LQR, each with values of its own): *Columns and goal ▸ More ▸ Design choices*. *Results ▸ More ▸ The design choices, compared* then shows each choice at its own best, and what the others cost. When not every combination ran in every wind, it compares them wind by wind.
+**Design choices** (PID or LQR, each with values of its own): *Columns and goal ▸ Design choices*. *Results ▸ More ▸ The design choices, compared* then shows each choice at its own best, and what the others cost. When not every combination ran in every wind, it compares them wind by wind.
 
 **A table with holes.** An empty column is kept and marked. Empty rows are skipped and counted. When a line has more values than the header the file is refused, with the line's number: nothing is shifted silently.
 

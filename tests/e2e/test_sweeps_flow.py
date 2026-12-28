@@ -364,7 +364,7 @@ def test_clean_scenarios_and_parameters(pg):
     pg.wait_for_function(f"{lead}.startsWith('45 combinations') && {lead}.includes('each in 18 scenarios')")
     pg.locator("select[aria-label='Role of ki_roll']").select_option("hold")                                                 # what if ki were a scenario
     pg.wait_for_function(f"{lead}.startsWith('15 combinations') && {lead}.includes('each in 54 scenarios')")
-    pg.locator(".ec-more").click(); pg.locator(".menu.ctx button", has_text="Reset to guessed roles").click()
+    pg.locator(".ec-tools").click(); pg.locator(".menu.ctx button", has_text="Reset to guessed roles").click()
     pg.wait_for_function(f"{lead}.includes('each in 18 scenarios')")
 
 
