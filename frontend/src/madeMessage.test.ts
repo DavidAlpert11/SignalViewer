@@ -9,6 +9,7 @@ import { actions, useApp } from "./store";
 import { reset, run } from "./test/fixtures";
 
 vi.mock("./components/Overlays", () => ({ confirmAsk: vi.fn(async () => true), prompt: vi.fn(async () => null) }));
+vi.mock("./confirmTick", () => ({ confirmTick: vi.fn(async () => false) }));
 const texts = () => useApp.getState().toasts.map((t) => t.text);
 const tick = () => new Promise((r) => setTimeout(r, 5));
 const create = async (op: string, sources: string[], params: object, name?: string) => {

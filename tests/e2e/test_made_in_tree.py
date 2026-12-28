@@ -122,3 +122,49 @@ def test_one_file_and_a_joined_recording(pg):
     joined = S(pg, "s.runs.find(r => r.format === 'group').name")
     # under the recording, once - not again under its file
     pg.wait_for_function("([f, n]) => { const t = eval(f)(); return (t[n] ?? []).filter(x => x.startsWith('ƒ')).length === 2; }", arg=[TREE, joined], timeout=10000)
+
+
+def test_delete_offers_the_copies_in_the_other_files(pg):
+    """DRV-1 (5): offered, never ticked; the made message's Undo by the same rule."""
+    open_files(pg, "run_a.csv", "run_b.csv", "run_c.csv")
+    pg.evaluate("() => window.__sv.setState({ linkEdits: true, linkRuns: true, toasts: [] })")
+
+    def derivative():
+        pg.locator(".side .sig:not(:has(.made-fx))", has_text="Speed").first.click(button="right")
+        pg.locator(".menu.ctx button[data-cmd='sel-create']").hover()
+        pg.locator(".menu.ctx.sub button", has_text="Derivative").first.click()
+        pg.locator(".toast", has_text="also for 2 other files").wait_for(timeout=10000)
+    derivative()
+    under = {k: ["ƒ derivative(Speed)", *OWN] for k in ("run_a.csv", "run_b.csv", "run_c.csv")}
+    tree_is(pg, under)
+    # Undo of the message: A's alone, nothing asked; the others are said, and offered
+    pg.locator(".toast", has_text="Made").locator("button", has_text="Undo").click()
+    pg.locator(".toast", has_text="Not deleted in the other 2 files").wait_for(timeout=10000)
+    assert pg.locator(".dialog").count() == 0
+    tree_is(pg, {**under, "run_a.csv": OWN})
+    pg.locator(".toast button", has_text="Delete in the other 2 files too").click()
+    tree_is(pg, {k: OWN for k in under})
+    pg.evaluate("() => window.__sv.setState({ toasts: [] })")
+    # Del: the box is not ticked
+    derivative()
+    tree_is(pg, under)
+    row = pg.locator(".side .sig:has(.made-fx)").first
+    row.focus()
+    pg.keyboard.press("Delete")
+    box = pg.locator(".confirm-tick input")
+    box.wait_for()
+    assert not box.is_checked()
+    pg.locator(".dialog .btn.danger").click()
+    tree_is(pg, {**under, "run_a.csv": OWN})
+    pg.keyboard.press("Control+z")
+    tree_is(pg, under)
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 3")
+    # ticked: the three, and one Undo brings the three back
+    row.focus()
+    pg.keyboard.press("Delete")
+    box.check()
+    assert "3" in pg.locator(".dialog .btn.danger").inner_text()
+    pg.locator(".dialog .btn.danger").click()
+    tree_is(pg, {k: OWN for k in under})
+    pg.keyboard.press("Control+z")
+    tree_is(pg, under)

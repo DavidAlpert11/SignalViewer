@@ -3,6 +3,7 @@ import { actions, activeTab, useApp, type MenuItem } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { menuRows } from "../menuRows";
+import type { Tick } from "../confirmTick";
 import { useAway, useEscape } from "./away";
 import { focusBefore, giveFocusBack, keyboardFocused } from "../keys";
 
@@ -213,6 +214,7 @@ export function PromptDialog() {
   useEffect(() => { if (d) setV(d.value); }, [d]);
   useEscape(() => { if (d) { d.resolve(null); useApp.setState({ promptDialog: null }); } }, !!d);
   if (!d) return null;
+  const { tick } = d as { tick?: Tick };
   const done = (val: string | null) => { d.resolve(val); useApp.setState({ promptDialog: null }); };
   return (
     <div className="scrim" onMouseDown={() => done(null)}>
@@ -233,7 +235,9 @@ export function PromptDialog() {
                 {o.off && <span className="prompt-many-why">{o.off}</span>}</label>); })}</span></div>;
           })()
             : (d as { confirmOnly?: boolean }).confirmOnly ? <>{(d as { warn?: string }).warn && <p className="sw-warn confirm-warn" role="alert">{(d as { warn?: string }).warn}</p>}
-              <p className="confirm-text">{d.label}</p></> : <label className="afield"><span>{d.label}</span>
+              <p className="confirm-text">{d.label}</p>
+              {tick && <label className="acheck confirm-tick"><input type="checkbox" checked={v === "1"} onChange={(e) => setV(e.target.checked ? "1" : "")} />
+                <span>{tick.label}{tick.note && <small className="muted confirm-tick-note">{tick.note}</small>}</span></label>}</> : <label className="afield"><span>{d.label}</span>
             {d.options ? <select autoFocus className="prompt-choice" value={v} onChange={(e) => setV(e.target.value)}>
                 {d.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
               : d.multiline ? <textarea autoFocus rows={4} value={v} onChange={(e) => setV(e.target.value)} />
@@ -243,7 +247,7 @@ export function PromptDialog() {
         </div>
         <div className="dialog-foot"><span className="spacer" />
           <button className="btn outline" onClick={() => done(null)}>{t("cancel")}</button>
-          <button className={`btn primary${(d as { danger?: boolean }).danger ? " danger" : ""}`} onClick={() => done(v)}>{(d as { okLabel?: string }).okLabel || t("ok")}</button></div>
+          <button className={`btn primary${(d as { danger?: boolean }).danger ? " danger" : ""}`} onClick={() => done(v)}>{(tick && v === "1" ? tick.okLabel : (d as { okLabel?: string }).okLabel) || t("ok")}</button></div>
       </div>
     </div>
   );

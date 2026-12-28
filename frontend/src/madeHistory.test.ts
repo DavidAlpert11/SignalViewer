@@ -6,7 +6,7 @@ const srv = vi.hoisted(() => ({ made: [] as Made[] }));
 vi.mock("./api", () => {
   const id = (n: string) => `derived/${n}`;
   const has = (x: string) => !x.startsWith("derived/") || srv.made.some((m) => id(m.name) === x);
-  const runs = () => [{ id: "a", name: "a.csv", format: "csv", signals: [{ id: "a/x", name: "x" }, { id: "a/y", name: "y" }] },
+  const runs = () => [{ id: "a", name: "a.csv", path: "/d/a.csv", format: "csv", signals: [{ id: "a/x", name: "x" }, { id: "a/y", name: "y" }] },
     ...(srv.made.length ? [{ id: "derived", name: "derived", format: "derived", signals: srv.made.map((m) => ({ id: id(m.name), ...structuredClone(m) })) }] : [])];
   return { api: {
     listRuns: async () => runs(),
