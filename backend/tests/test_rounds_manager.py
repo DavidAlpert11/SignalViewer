@@ -303,3 +303,31 @@ def test_two_studies_share_the_cores(tmp_path):
     until(lambda: (look(pb)["now"] or {}).get("running") == 2)             # the other takes its part
     ran(pb, "stop_now")
     over(pb)
+
+
+def test_send_and_rerun_failed_are_a_managers_too(tmp_path):
+    """The user cannot know why one kind of press dies with the window: *Send*, the written round and *Re-run failed* go the same way."""
+    p = make(tmp_path, "1:1:4", workers=2, fail=[3])
+    loop.write_next(S.load(p))
+    r = client.post("/api/sweeps/launcher/submit", json={"study_path": p, "confirmed": True})
+    assert r.status_code == 200, r.text
+    assert (r.json()["round"], r.json()["submitted"], r.json()["needs_confirm"]) == (1, 4, False)       # the manager's answer is the call's
+    assert json.load(open(tmp_path / "next" / "round_1" / "submit.json"))["here"]["pid"] != os.getpid()
+    over(p)
+    assert [q.state for q in S.load(p).history[0].proposals].count("done") == 3
+    say(tmp_path, sleep={"3": 60})
+    r = client.post("/api/sweeps/launcher/rerun-failed", json={"study_path": p})
+    assert r.status_code == 200 and r.json()["again"] == 1, r.text
+    pid = of_manager(p)
+    pr = look(p)
+    assert pr["running"] and pr["runner"] is None
+    ran(p, "stop_now")
+    over(p)
+    gone(pid)
+    say(tmp_path)
+    assert client.post("/api/sweeps/launcher/rerun-failed", json={"study_path": p}).status_code == 200
+    over(p)
+    assert {q.state for q in S.load(p).history[0].proposals} == {"done"} and look(p)["points"][0]["runs"] == 4
+    nothing = client.post("/api/sweeps/launcher/rerun-failed", json={"study_path": p})                  # refused: said by the call
+    assert nothing.status_code == 409 and "no failed run" in nothing.json()["detail"]
+    assert listed()["running"] == [] and not study_lock.leftovers(str(tmp_path))

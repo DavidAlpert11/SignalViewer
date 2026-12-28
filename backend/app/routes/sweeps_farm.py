@@ -45,7 +45,7 @@ def launcher_submit(req: SubmitReq):
             out = launcher.submit(s, req.round, dry_run=True)
             out["needs_confirm"] = not req.dry_run
             return out
-        return loop.send(s, lambda: launcher.submit(s, req.round, wait=False, clean=req.clean))
+        return loop.send(s, lambda: launcher.submit(s, req.round, wait=False, clean=req.clean), {"send": "submit", "round": req.round, "clean": req.clean})
     except launcher.LauncherError as e:
         refuse(e)
 
@@ -207,7 +207,7 @@ def launcher_rerun_failed(req: RoundReq):
         fail(400, "The launcher runs only a saved study: save it, then send study_path.")
     s = study_of(req)
     try:
-        return loop.send(s, lambda: launcher.rerun_failed(s, req.round))
+        return loop.send(s, lambda: launcher.rerun_failed(s, req.round), {"send": "rerun", "round": req.round})
     except launcher.LauncherError as e:
         refuse(e)
 

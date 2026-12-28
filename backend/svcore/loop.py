@@ -429,9 +429,63 @@ def refuse_other(s: studies.Study) -> None:
         raise Busy(study_lock.StudyBusy(other))
 
 
-def send(s: studies.Study, start: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+class Refused(L.LauncherError):
+    """What the manager could not start, in the words and the code it said."""
+
+    def __init__(self, text: str, code: Optional[str]):
+        super().__init__(text)
+        self.code = code
+
+
+def _apart(s: studies.Study, measure_fn: Optional[Measure] = None) -> bool:
+    """A process of its own runs it: not a test's study on its own clock (SV_ROUNDS_IN_PROCESS), a measure only this process
+    has, or a recording of this process's."""
+    return (bool(s.path) and not os.environ.get("SV_ROUNDS_IN_PROCESS")
+            and (measure_fn is None or getattr(measure_fn, "__module__", "") == "svcore.demo") and not _recording(s))
+
+
+def _wait_free(s: studies.Study) -> None:
+    """The study is this process's to hand to a manager: a look that holds it for a moment (settle) is waited for; a round
+    this process itself runs is not."""
+    end = outside.tick() + 10
+    while study_lock.held(s.path) and _key(s) not in _SENDING and outside.tick() < end:
+        outside.sleep(0.05)
+    if study_lock.held(s.path):
+        raise L.LauncherError("A round is already running.")
+
+
+def _start_manager(s: studies.Study, ask: Dict[str, Any]) -> bool:
+    """False: a folder no lock can be made in - this process runs it."""
+    try:
+        return manager.start(s.path, ask)
+    except study_lock.StudyBusy as e:
+        raise Busy(e) from None
+    except OSError as e:
+        raise L.LauncherError(f"The rounds could not be started: {e.strerror or e}. Nothing was run.") from None
+
+
+def send(s: studies.Study, start: Callable[[], Dict[str, Any]], ask: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """A round handed over outside the loop (Send, Re-run failed): the study is this program's until the round's runs
-    here have ended."""
+    here have ended. ask: the same as words, for the app - a manager process does it then, and `start`'s answer (or its
+    refusal) is this call's."""
+    if ask is not None and _apart(s):
+        with _LOCK:
+            if busy(s):
+                raise L.LauncherError("A round is already running.")
+            _wait_free(s)
+            path = os.path.abspath(s.path)
+            with _HEAR:                               # (nobody takes what the manager says before this call has its answer)
+                if _start_manager(s, ask):
+                    while True:
+                        going = manager.alive(path)            # (asked first: one that ends between the two is read again)
+                        said = manager.read_state(path) or {}
+                        if "answer" in said:
+                            return said["answer"]
+                        if "refused" in said:
+                            raise Refused(said["refused"], said.get("code"))
+                        if not going:
+                            raise L.LauncherError(ENDED_UNSAID)
+                        outside.sleep(0.05)
     lock = runner(s)
     lock.__enter__()
     k: Optional[int] = None
@@ -444,9 +498,7 @@ def send(s: studies.Study, start: Callable[[], Dict[str, Any]]) -> Dict[str, Any
 
     def end() -> None:
         try:
-            while L.running(s, k):
-                outside.sleep(0.2)
-            _point_of_sent(s, k)
+            _followed(s, k)
         finally:
             _SENDING.discard(_key(s))
             lock.__exit__(None, None, None)
@@ -456,6 +508,33 @@ def send(s: studies.Study, start: Callable[[], Dict[str, Any]]) -> Dict[str, Any
     else:
         end()
     return out
+
+
+def _followed(s: studies.Study, k: Optional[int]) -> None:
+    """The runs handed over, waited for, and their round read with its point."""
+    while L.running(s, k):
+        outside.sleep(0.2)
+    _point_of_sent(s, k)
+
+
+def _job_send(s: studies.Study, ask: Dict[str, Any], said: Dict[str, Any]) -> None:
+    """In the manager: what `send` was asked, its answer told to the app at once, then the runs followed to their end."""
+    key = _key(s)
+    try:
+        st = studies.load(s.path)
+        if ask["send"] == "submit":
+            out = L.submit(st, ask.get("round"), wait=False, clean=ask.get("clean"))
+        else:
+            out = L.rerun_failed(st, ask.get("round"), only=set(ask["only"]) if ask.get("only") else None)
+    except (L.LauncherError, OSError, ValueError) as e:
+        said.update(refused=str(e), code=getattr(e, "code", None))
+        return
+    said["answer"] = out
+    manager.tell(key, said)
+    if out.get("round") and key in _ENTRY:
+        _ENTRY[key]["round"] = out["round"]
+        _list(key, os.path.abspath(L.round_dir(st, L.get_round(studies.load(s.path), out["round"]))))
+    _followed(st, out.get("round"))
 
 
 _SENDING: Set[str] = set()                  # studies whose round was handed over and is not read to its end yet (progress says running)
@@ -1248,7 +1327,7 @@ def run_again(s: studies.Study, rounds: Sequence[int], table: Optional[str] = No
     if len(rounds) == 1 and r is not None:
         want = {studies.same_run(studies.Proposal(table=t, values=v)) for t, v in todo}
         ids = {p.run_id for p in r.proposals if studies.same_run(p) in want}
-        return {**send(s, lambda: L.rerun_failed(s, r.round, only=ids)), "again": len(ids)}
+        return {**send(s, lambda: L.rerun_failed(s, r.round, only=ids), {"send": "rerun", "round": r.round, "only": sorted(ids)}), "again": len(ids)}
     start_background(s, "next", None, manual={"failed": {"rounds": list(rounds), **({"table": table} if table else {})}})
     return {"round": None, "again": len(todo)}
 
@@ -2714,20 +2793,13 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
         if not s.launcher.submit:
             raise L.LauncherError("The study has no launcher command yet: say how one run (or one round) is started "
                                   "- your program, or your launcher - in the panel's Runs section.")
-        apart = (bool(s.path) and not os.environ.get("SV_ROUNDS_IN_PROCESS") and (measure_fn is None or bool(measure))
-                 and not _recording(s))                    # (a recording is this process's: the thread says it)
+        apart = _apart(s, measure_fn)                      # (a recording is this process's: the thread says it)
         ERRORS.pop(_key(s), None)
         _STOP_NEXT.discard(_key(s))
         if apart:
-            if study_lock.held(s.path):                    # a round handed over by Send, still running here
-                raise L.LauncherError("A round is already running.")
-            try:
-                if manager.start(s.path, {**ask, "measure": measure}):
-                    return
-            except study_lock.StudyBusy as e:
-                raise Busy(e) from None
-            except OSError as e:
-                raise L.LauncherError(f"The rounds could not be started: {e.strerror or e}. Nothing was run.") from None
+            _wait_free(s)                                  # (not while a round handed over by Send runs here)
+            if _start_manager(s, {**ask, "measure": measure}):
+                return
         lock = runner(s)
         lock.__enter__()                             # here, not in the thread: the refusal is this call's answer
 
@@ -2774,7 +2846,7 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
     study_lock.take_over(key, asked["token"])
     said = _MANAGING[key] = {"token": asked["token"], "ended": False}
     manager.tell(key, said)
-    listed = _ENTRY[key] = manager.entry(key, who="app", action=ask.get("action"))
+    listed = _ENTRY[key] = manager.entry(key, who="app", action=ask.get("action") or ask.get("send"))
     jobs.ME = listed["id"]
     measure_fn = measures.get(ask.pop("measure", None) or "")
     _RUN[key] = threading.current_thread()
@@ -2785,13 +2857,18 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
             manager.tell(key, {**said, "ended": True, "error": str(e)})
         jobs.write({**listed, "ended_at": outside.now(), "how": "error", "error": str(e)})
         return 1
+    sending = "send" in ask
     typed, per = s.launcher.local_workers, s.launcher.extra.get("cores_per_run")
     listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), at_once=int(typed) if typed else None,
                   cores_per_run=per if isinstance(per, int) and not isinstance(per, bool) and per > 1 else 1,
-                  limit=None if ask.get("action") == "next" else _limit_said(s, ask.get("max_rounds")), left=L.workers(s) or 0)
+                  limit=None if sending or ask.get("action") == "next" else _limit_said(s, ask.get("max_rounds")), left=L.workers(s) or 0,
+                  here=L.workers(s) is not None)
     jobs.write(listed)
     with runner(s):
-        _job(s, measure_fn=measure_fn, **ask)
+        if sending:
+            _job_send(s, ask, said)
+        else:
+            _job(s, measure_fn=measure_fn, **ask)
         how = "paused_alone" if key in _ALONE else None
         if how:
             ERRORS[key] = PAUSED_ALONE
@@ -2799,6 +2876,9 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
         manager.tell(key, {**said, "ended": True, "error": ERRORS.get(key), "slept": SLEPT.get(key), "late": L.LATE.get(key)})
         now = points(studies.load(key))
         _list(key, None)
+        if "refused" in said:                          # nothing was started: it is not something that ran
+            jobs.remove(listed["id"])
+            return 0
         jobs.write({**listed, "ended_at": outside.now(), "error": ERRORS.get(key),
                     "how": how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else (now[-1].get("stop") if now else None) or "done")})
     return 0
