@@ -5,7 +5,7 @@ import { fmtNum } from "../../i18n";
 import { hasOwnAttitude, positionOpen, recordingOf, shownObjects, trackColors, trackRequest, type TrackColors } from "../../mapObjects";
 import { isTarget, movingRun, shownKind } from "../../movingParts";
 import { markNoPosition } from "../../noPosition";
-import { errorAlong, errorColor, pairOf } from "../../relation";
+import { errorAlong, errorColor, mayBeOne, pairOf } from "../../relation";
 import { useApp, type MapObject, type Plot } from "../../store";
 import { labelsOf, runsDataKey, stateColor } from "../../values";
 import { heightAt, type Track3 } from "../globe3dParts";
@@ -45,9 +45,6 @@ export function useTracks({ plot, live, objKey, kindKey, failed }: { plot: Plot;
   }, [objKey, dataVersion, runsKey, failed, plot.partsStill, kindKey]);
   return { tracks, setTracks };
 }
-
-/** XY-1: on a plain ground a person made, a few metres apart is two objects side by side, not one by two sources - unless they are named so. */
-export const mayBeOne = (plot: Plot, a: MapObject, b: MapObject) => plot.ground !== "grid" || !!plot.relief || [a, b].every((o) => ["truth", "navigation", "receiver"].includes(o.cls ?? ""));
 
 /** Which objects are one vehicle, and what each is drawn as. */
 export function useKinds({ plot, objects, tracks, objKey, live }: Pick<GlobeView, "plot" | "objects" | "tracks" | "objKey" | "live">) {

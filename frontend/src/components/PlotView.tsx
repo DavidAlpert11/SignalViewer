@@ -341,7 +341,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     ...(isMap ? [heading(t("mnMap")),
       { cmd: "placeGo", label: `${t("plPanel")}…`, run: () => useApp.setState({ placesPanel: plot.id }) },
       { cmd: "att-beside", label: t("attBeside"), run: () => actions.attitudeBeside(plot.id) },
-      { cmd: "shadow", label: t("shadowMenu"), run: () => { void import("../fallToGround").then((m) => m.shadowImpact(plot.id)); }, disabled: !plot.objects?.some((o) => o.alt) },
+      { cmd: "shadow", label: t("shadowMenu"), run: () => { void import("../fallToGround").then((m) => m.toggleComesDown(plot.id)); }, disabled: !plot.objects?.some((o) => o.alt) },
       SEP] : []),
     { cmd: "plot-view", label: t("mnView"), run: () => {}, items: viewItems() },
     { cmd: "plot-lines", label: t("mnLines"), run: () => {}, items: linesItems() },

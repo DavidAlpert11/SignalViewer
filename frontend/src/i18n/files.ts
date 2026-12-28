@@ -442,6 +442,7 @@ export const en = {
   fndCopies: "Sensors in copies ({n} sets)", fndCopiesHint: "A plot per field with every copy, so a copy that disagrees shows",
   fndEffort: "Actuators and control outputs ({n} signals)", fndEffortHint: "Each in a plot of its own, so a saturation or a chatter shows",
   fndBytes: "Byte columns → Messages", fndBytesHint: "Decode them as messages (the Messages panel)",
+  fndFlat: "{n} pairs of x and y: on a map?", fndFlatOne: "A pair of x and y: on a map?", fndFlatHint: "If they are places: objects that move on a plain ground in metres. You choose which",
   fndEnvelope: "Envelope of {n} runs", fndEnvelopeHint: "The signals the runs share, each as one envelope",
   fndWhy: "Why?", fndWhyTitle: "What the app matched, by name",
   fndNames: "Which names does the app recognise?",

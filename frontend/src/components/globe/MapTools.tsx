@@ -1,6 +1,6 @@
 /* What the map's bar holds beside the camera: what is on now (each a press to take off), and everything else under Tools */
 import { drawFall } from "../../drawFall";
-import { shadowImpact } from "../../fallToGround";
+import { toggleComesDown } from "../../fallToGround";
 import { useT } from "../../i18n";
 import { fallOffers, isFoldedFall } from "../../mapObjects";
 import { pairOf } from "../../relation";
@@ -61,7 +61,7 @@ export function MapExtras({ view, s }: { view: GlobeView; s: ToolsState }) {
       </select></label>}
     <button className={`g3-toggle${measuring ? " on" : ""}`} aria-pressed={measuring} title={t("g3MeasureHint")} onClick={() => s.measure(!measuring)}>{t("g3Measure")}</button>
     <button className={`g3-toggle map-owntime${detached ? " on" : ""}`} aria-pressed={detached} title={t(detached ? "g3TimeSharedHint" : "g3TimeOwnHint")} onClick={s.toggleOwn}>{t("g3TimeOwn")}</button>
-    <button className={`g3-toggle map-down${plot.comesDown ? " on" : ""}`} aria-pressed={!!plot.comesDown} disabled={clean} title={t("downHint")} onClick={() => shadowImpact(plot.id)}>{t("downTitle")}</button>
+    <button className={`g3-toggle map-down${plot.comesDown ? " on" : ""}`} aria-pressed={!!plot.comesDown} disabled={clean} title={t("downHint")} onClick={() => toggleComesDown(plot.id)}>{t("downTitle")}</button>
     {/* the fall a check worked out waits here, off the map's row of objects, until it is asked for */}
     {(plot.objects ?? []).filter(isFoldedFall).map((o) => <button key={o.id} className="g3-toggle map-fall" aria-pressed={false} title={t("fallTip")} onClick={() => actions.toggleObjectHidden(plot.id, o.id, false)}>{t("mapFall", { name: o.name })}</button>)}
     {falls.map((x) => <button key={x.o.id} className="g3-toggle map-fall" aria-pressed={false} title={t("fallTip")} onClick={() => { void drawFall(plot.id, x); }}>{t("mapFall", { name: t("fallName", { name: x.o.name }) })}</button>)}

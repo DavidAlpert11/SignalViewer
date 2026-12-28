@@ -266,7 +266,7 @@ class DragAnswer(BaseModel):
 @router.post("/api/objects/drag", response_model=DragAnswer)
 def objects_drag(req: DragRequest):
     """The drag a track itself shows (svcore/ballistic.estimate_bc): the ballistic coefficient its loss of energy fits,
-    or found = false for a vehicle that keeps its energy (under thrust) - for *Where it would land if it fell now*."""
+    or found = false for a vehicle that keeps its energy (under thrust). For scripts: the app's own screens estimate it by themselves (/api/objects/estimate)."""
     from svcore import ballistic as bl
     if len(req.sources) not in (3, 6):
         fail(400, "Give latitude, longitude and altitude (and the velocity north, east, down).")

@@ -13,7 +13,7 @@ import struct
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, open_files, pg, S  # noqa: E402,F401
+from test_features import env, found_chip, open_files, pg, S  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -173,9 +173,9 @@ def test_x_and_y_alone_go_on_a_plain_ground_and_are_put_on_the_real_map_together
     where the names say so; seen from above, close. Then one origin for all, and which way is up."""
     open_files(pg, _flat(pg))
     assert not S(pg, "s.ws.tabs[0].plots.some((p) => (p.objects ?? []).length)")
-    pg.locator(".plot .mode-btn").first.click()
-    pg.locator(".menu.ctx button", has_text="Map").first.click()
-    pg.locator(".obj-add").first.click()
+    found_chip(pg, "flat").click()                                                                        # the file's line offers it; only the list opens
+    pg.locator(".obj-found").first.wait_for()
+    assert not S(pg, "s.ws.tabs[0].plots.some((p) => (p.objects ?? []).length)")
     row = pg.locator(".obj-found-row", has=pg.locator(".obj-found-name[value='car1']"))
     row.wait_for()
     assert "x right, y up" in row.locator(".obj-found-frame").inner_text() and row.locator(".obj-found-check").is_checked()

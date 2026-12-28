@@ -312,9 +312,9 @@ flight. Nothing is copied; each file keeps its own rate.
   seconds can be typed beside it and *The rest faint* draws the whole track behind. **Whole track** beside the slider
   (pressed to begin with) draws all of each track; moving the slider leaves it. The trail goes into the report: a
   picture draws only the trail set, and the HTML report's map page has the same row under their time slider.
-- **Where it would land if it fell now** (the map plot's ⋯ menu): the track's shadow - for every moment, where a ballistic fall
-  (no lift, no thrust) that began then would reach the ground, an impact point on the map that moves with the time. With
-  several tracks it asks which objects (a box per object). When a recording ends in the air, *Tools* on the map draws the
+- **Where it would come down** (*Tools* on the map, or the plot's ⋯ menu): for every object with a height, from how it moved until the
+  moment shown - the point if it goes on as now, with a band around it; as far as it can glide without a motor; and ✕, if nothing carries
+  it from now. It moves with the time and asks nothing; it is an estimate. When a recording ends in the air, *Tools* on the map draws the
   whole fall if you ask. See [Maps](maps-and-3d.md#to-the-ground).
 - **Attitudes in one place:** the plot type *Attitude* (or the map plot's ⋯ menu ▸ *Attitudes in one place*) draws every object at
   one centre, each as its own kind (aircraft, UAV, multirotor, missile, ship, vehicle), turned only by its roll / pitch /

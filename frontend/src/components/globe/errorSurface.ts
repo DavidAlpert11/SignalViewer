@@ -1,8 +1,7 @@
 /* P9: the surface between a solution and its truth, coloured by the error */
 import { useEffect, useRef, useState } from "react";
-import { errorAlong, errorColor, pairOf } from "../../relation";
+import { errorAlong, errorColor, mayBeOne, pairOf } from "../../relation";
 import { heightAt } from "../globe3dParts";
-import { mayBeOne } from "./tracks";
 import type { GlobeView } from "./view";
 
 export function useErrorSurface({ cz, widgetRef, updateRef, plot, objects, tracks, lightMode }: GlobeView) {

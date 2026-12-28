@@ -86,6 +86,11 @@
  ],
  "_frameless_about": "MT3 (owner, 2026-12-08): x / y / z glued to or joined with one of these words (posx, posX, pos_x, position_y) are a position in metres with no frame: taken as NED (x north, y east, z down), said in the list, changeable in Advanced. A sub-group (pos.x) still needs a frame word.",
  "_aim_about": "N10 (owner, 2026-12-08): a position that is a point aimed at, not a track - a whole segment of the prefix (a number may follow: wp2), or a word after lat / lon / alt (lat_cmd). Its values decide how it is drawn: held between steps -> points on the map (the one in force marked), moving -> a track (a moving target).",
+ "_kind_about": "What an object is drawn as when its own name says it (car1, Boat, a Hebrew word) and nobody chose: frontend movingParts.ts namedKind and app/sites.py named_kind. A rover is not here: it is a receiver's word too.",
+ "kind_words": {
+  "vehicle": ["car", "truck", "jeep", "ugv", "suv", "מכונית", "משאית", "רכב"],
+  "ship": ["ship", "boat", "vessel", "usv", "ספינה", "סירה", "אונייה", "אוניה"]
+ },
  "aim_words": {
   "target": ["target", "tgt", "aim", "goal", "aimpoint"],
   "impact": ["impact", "poi", "impact_point", "ip"],

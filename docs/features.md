@@ -143,10 +143,9 @@ Every feature, area by area. Each one is covered by an automated test that drive
   each loop's time constant fitted from the recording, and the factor to put on each parameter of the model.
   **The model against reality** (`[[chain fidelity]]`): the simulation against the test, measure by measure, the different
   ones first with what in the model to check. The example *a bridge inspection - simulation and field test*.
-- **Where it would land if it fell now (N16b):** the shadow of a track - at every moment, where a ballistic fall that
-  began then would reach the ground: an impact point on the map that moves with the time, for the objects you choose
-  (the map's ⋯); at the end of a recording cut in the air (a crash, a power loss) it is where it came down, and
-  *Tools* on the map draws that whole fall when asked ([Maps](maps-and-3d.md#to-the-ground)).
+- **Where it would come down (N16b, IMP-2):** at every moment, estimated from how each object moved until then: the point if it goes on as
+  now with a band around it, as far as it can glide without a motor, and ✕ if nothing carries it from now; in a recording that landed, how far
+  the point is from the real landing. For a recording cut in the air (a crash, a power loss) *Tools* on the map draws its whole fall when asked ([Maps](maps-and-3d.md#to-the-ground)).
 - **Mark the events as findings (N16c):** ☆ on an event in Checks ▸ Events (or *Mark the warnings*) makes it a finding over
   its time; the report's `[[findings]]` lists them, and the ready report *End to end* has a section for them.
 - **The report's panels sized by dragging** the lines between the library, the text and the preview (kept on this computer).
