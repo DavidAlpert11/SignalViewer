@@ -390,7 +390,7 @@ def test_or_variants_rows_raw_and_plot_only(tmp_path):
     out = c.post("/api/sweep/report", json={"id": r["id"], "question": {"roles": roles}, "format": "plot", "raw": True,
                                             "path": str(tmp_path / "raw"), "axes": ["payload_kg", "range_m"]}).json()
     html = open(out["path"], encoding="utf-8").read()
-    assert "<canvas" in html and 'id="tw"' not in html
+    assert "<canvas" in html and 'id="tb"' in html                             # HIP-1: the lines kept, under the plot (it had no table)
 
 
 def test_the_example_shows_scenarios_parameters_and_outputs():

@@ -36,6 +36,7 @@ class ReportReq(BaseModel):
     maps: Optional[List[Dict[str, Any]]] = None   # S05: every map on screen [{x, y, rest}] (else mapX / mapY)
     iterations: Optional[List[Dict[str, Any]]] = None   # S08: [{n, label, sets, holding, best}] - each merge an iteration
     scatters: Optional[List[Dict[str, Any]]] = None     # S11: every point plot on screen [{x, y}]
+    view: Dict[str, Any] = {}                            # HIP-1: plot: {colorBy, filters, scales, reversed} - as on screen
     only: Optional[List[int]] = None                     # S14: the plot alone of only these sets
     style: Optional[Dict[str, Any]] = None              # S12: the plots' style (colour map, point size, grid...)
     colorBy: Optional[str] = None                        # the colour column of the plots
@@ -54,10 +55,9 @@ def sweep_report(req: ReportReq):
     if not path.lower().endswith(ext):
         path += ext
     if req.raw:                                        # the raw results' plot: the table's runs, no question
-        df = _drawn(_get(req.id)["df"], req.cap)
-        names = [c for c in (req.axes or list(df.columns)) if c in df.columns]
+        whole = _get(req.id)["df"]
         try:
-            atomic_write(path, sweep_report._html(sweep_report.plot_data(df, names), {**req.model_dump(), "axes": names, "plotOnly": True}, []))
+            atomic_write(path, sweep_report.table_page(_drawn(whole, req.cap), len(whole), req.model_dump()))
         except OSError as e:
             fail(400, f"Could not write {path}: {e}")
         return {"path": path, "size": os.path.getsize(path)}
