@@ -69,3 +69,23 @@ def test_the_app_gives_its_own_terrain():
     lat, lon = np.array([32.7288]), np.array([35.1002])                  # the valley east of it
     assert f.by == "terrain" and f.under(lat, lon)[0] == pytest.approx(float(basemap.ground_at(lat, lon, fetch=False)[0]))
     assert f.under(np.array([32.7288]), np.array([35.0475]))[0] - f.under(lat, lon)[0] > 400
+
+
+def test_one_rule_for_the_ground(monkeypatch):
+    """how a recording ended (svcore/outcomes.py) and End to end's fall (svcore/chain.py) stand on the same ground"""
+    from svcore import chain, outcomes
+    monkeypatch.setattr(bl, "GROUND", flat_then_valley)
+    for alt0 in (485.0, 700.0, 0.0, 200.0):
+        t, lo, al = np.arange(3.0), np.array([35.05, 35.09, 35.2]), np.full(3, alt0)
+        ground = flat_then_valley(np.full(3, 32.7), lo)[0]
+        assert np.allclose(outcomes.floor_under(al, ground), bl.Floor(32.7, 35.05, alt0).under(np.full(3, 32.7), lo)), alt0
+        assert len(t) == 3
+    sig = east(700)                                                       # from over the hill to over the valley, 20 m higher at its end
+    sig[2] = (sig[2][0], 700 + 0.1 * sig[2][0])
+    read = dict(zip(("r/lat", "r/lon", "r/alt"), sig)).__getitem__
+    track = {"picks": {k: {"id": f"r/{k}"} for k in ("lat", "lon", "alt")}}
+    end = chain.end_of_recording(track, read, chain.options({}), {})
+    assert end["numbers"]["ground"] == pytest.approx(10) and end["numbers"]["groundBy"] == "terrain" and end["numbers"]["distance"] == pytest.approx(900, abs=15)
+    monkeypatch.setattr(bl, "GROUND", None)
+    end = chain.end_of_recording(track, read, chain.options({}), {})
+    assert end["numbers"]["ground"] == pytest.approx(700) and end["numbers"]["groundBy"] == "first" and end["numbers"]["distance"] < 200

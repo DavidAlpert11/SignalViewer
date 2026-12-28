@@ -11,6 +11,7 @@ from app.main import app
 from svcore import launcher as L
 from svcore import loop, whole
 from svcore import study as S
+from study_clock import time
 from whole_line import ADD
 
 web = TestClient(app)
@@ -130,6 +131,17 @@ def test_a_file_that_cannot_be_read_stays_its_runs_when_others_are_sent_again(tm
     _quiet(path)
     s = S.load(path)
     assert [x["why"]["code"] for x in whole.no_result(s)] == ["bad_file"] and [p.state for p in s.history[0].proposals].count("done") == 11
+
+
+def test_a_run_that_came_back_since_the_last_look_is_not_asked_why(tmp_path):
+    """A round's table is written at the first look after its end: until then *Why?* listed the run that had just come back, with no reason beside it."""
+    path = study(tmp_path, {"A2,4": "nothing", "B4,6": "fail"}, a="2, 3, 4", tables=2)
+    run(path)
+    (tmp_path / "do.json").write_text(json.dumps({"A2,4": "nothing"}))
+    web.post("/api/sweeps/loop/again", json={"study_path": path, "rounds": [1], "table": "T2"})
+    while L.running(S.load(path)) or loop.busy(S.load(path)):             # (nobody looks at the round meanwhile)
+        time.sleep(.1)
+    assert [(x["table"], x["why"]["code"]) for x in whole.no_result(S.load(path))] == [("T1", "no_file")]
 
 
 def test_nothing_is_left_only_when_columns_says_so(tmp_path):

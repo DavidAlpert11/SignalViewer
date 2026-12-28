@@ -220,6 +220,7 @@ function Details({ tpl, all, runs, prefer, onEdit, onCopy, onDeleted, onOpened }
   // again when a file is opened or closed (e.g. "Open run_a.csv" below)
   const [bind, setBind] = useState<Record<string, string>>({});
   const [found, setFound] = useState<Record<string, Record<string, number>>>({});
+  const picked = useRef<{ tpl: string; to: Record<string, string> }>({ tpl: tpl.id, to: {} });      // what a person chose: the suggestion that comes after it leaves it
   const [boundKey, setBoundKey] = useState("");          // for which template + files `bind` was made
   const runKey = data.map((r) => `${r.id}:${r.signals.length}`).join(",");
   const wantKey = `${tpl.id}|${runKey}|${prefer ?? ""}`;
@@ -227,7 +228,8 @@ function Details({ tpl, all, runs, prefer, onEdit, onCopy, onDeleted, onOpened }
     let off = false;
     api.bindTemplate(tpl, all, prefer).then((r) => {
       if (off) return;
-      setBind(r.bind); setFound(Object.fromEntries(r.slots.map((x) => [x.id, x.counts]))); setBoundKey(wantKey);
+      const mine = picked.current.tpl === tpl.id ? picked.current.to : {};
+      setBind({ ...r.bind, ...Object.fromEntries(Object.entries(mine).filter(([, id]) => !id || id === ALL || data.some((x) => x.id === id))) }); setFound(Object.fromEntries(r.slots.map((x) => [x.id, x.counts]))); setBoundKey(wantKey);
     }).catch(() => { if (!off) { setBind({}); setBoundKey(wantKey); } });   // no suggestion: the user chooses
     return () => { off = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -281,7 +283,7 @@ function Details({ tpl, all, runs, prefer, onEdit, onCopy, onDeleted, onOpened }
         return (
           <div key={s.id} className="tpl-slot">
             <span className="tpl-slot-name" title={s.path ?? ""}>{s.file ?? tx(s.name, lang)}{s.formats?.length ? <span className="hint"> · {s.formats.join(", ")}</span> : null}</span>
-            <select value={b} onChange={(ev) => setBind({ ...bind, [s.id]: ev.target.value })} aria-label={tx(s.name, lang)}>
+            <select value={b} onChange={(ev) => { picked.current = { tpl: tpl.id, to: { ...(picked.current.tpl === tpl.id ? picked.current.to : {}), [s.id]: ev.target.value } }; setBind({ ...bind, [s.id]: ev.target.value }); }} aria-label={tx(s.name, lang)}>
               {data.map((r) => <option key={r.id} value={r.id}>{ltr(fileLabel(runs, r.id), lang)}{r.format !== "csv" ? ` (${r.format})` : ""}</option>)}
               <option value={ALL}>{t("tplAllFiles")}</option>
               <option value="">{t("tplNoFile")}</option>

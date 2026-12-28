@@ -145,7 +145,7 @@ export function Advanced({ children, onClose }: { children?: React.ReactNode; on
 
 /** C2-C5 (and C3: a warning, not a hidden default - a farm's round may rightly take days): how a wrapper's or a farm's
  *  round ends - its time limit; for a farm, what its submit command's return means, a failure marker, the queue check
- *  and the cancel command Stop now runs. Each a key of the study's launcher block (svcore/launcher.py farm_settings). */
+ *  and the cancel command Stop now runs. Each a key of the study's launcher block (svcore/launch/basics.py farm_settings). */
 function RoundEnds({ farm }: { farm: boolean }) {
   const t = useT();
   const l = useStudyPanel((x) => x.study?.launcher) ?? {};

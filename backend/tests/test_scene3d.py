@@ -281,3 +281,11 @@ def test_the_colour_from_far_is_one_rule_in_the_app_and_the_report(rid):
     assert v[0] == 1 and v[-1] == 0 and v == sorted(v, reverse=True) and max(a - b for a, b in zip(v, v[1:])) < 0.11
     html = scene3d.build_html(scene3d.scene_data(store, spec3d(rid)), "light", "en", fallback_png=b"x")
     assert '"tintPx":[60.0,120.0]' in html and "ob.tinted" in html
+
+
+def test_where_something_comes_down_is_on_the_ground(rid):
+    """IMP-1: an impact with no height of its own stands on the terrain; another object without one is drawn a little over it."""
+    low, high = obj(rid, "GPS[0]", alt=None, aim="impact"), obj(rid, "POS", alt=None)
+    sd = scene3d.scene_data(store, {"mode": "3d", "title": "", "signals": [], "geo": {"objects": [high, low], "base": "offline"}, "scene": {"objects": [high, low]}})
+    a, b = sd["objects"]
+    assert np.allclose(b["u"], b["g"]) and np.allclose(a["u"] - a["g"], 2.0, atol=0.01)

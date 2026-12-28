@@ -26,16 +26,16 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   without one, what differs in their conditions is only in their names. *The sensors against the navigation*
   (`[[chain sensors]]`) draws them against the first navigation solution with a position (else the truth) and puts the
   reference in the sensor's unit by its name, else by its size.
-* *Where it would land if it fell now* flies a body with no lift and no thrust over a flat Earth, with no wind and the drag of one ballistic
-  coefficient, to the terrain below it. The heights are the ones on this computer (139 m apart in Israel, 3.7 - 11 km elsewhere until finer ones
+* A fall to the ground (the ✕ of *Where it would come down*, a cut recording's predicted fall, and *Where it would land if it fell now* of sessions saved until 1.64) is that of a body with no lift and no thrust over a flat Earth, with no wind and the drag of one ballistic
+  coefficient, down to the terrain below it. The heights are the ones on this computer (139 m apart in Israel, 3.7 - 11 km elsewhere until finer ones
   are kept): where they are more than 1 km apart a hill is not in them. How the track's altitudes stand against the terrain is read from its first
   sample: within 30 m of the ground there, or within 30 m of 0, it starts on the ground; more than 30 m over it, they are above the sea; more than
   30 m under it, nothing says, and the fall ends at the height the track started from, as before. So one that starts in the air less than 30 m up is taken to
-  start on the ground, and one that really flies within 30 m of sea level over land far below or above it is put wrongly. End to end's fall to the ground (1.50) still
-  ends at the height the track started from. A
-  vehicle still gliding, controlled or under thrust lands elsewhere. A recording that ends in the air is told by its last
+  start on the ground, and one that really flies within 30 m of sea level over land far below or above it is put wrongly. A vehicle still gliding, controlled or under thrust lands elsewhere. A recording that ends in the air is told by its last
   altitude (more than 10 m above its start) and speed - a log stopped on purpose in flight is taken for one too.
-* *Where it would come down*, estimated from the motion so far (`/api/objects/estimate`), reads only positions and the heading, and only up to the
+* The ✕ of something that is still carried (a glider, a drone) is a fall with no drag: its drag as a falling body is not known until it falls. A delay between two recordings is not said when the signal is partly periodic.
+  A regular difference of fewer than ten samples a cycle cannot be told from noise in Compare, and widens a tolerance that is smaller than it.
+* *Where it would come down* (the map's Tools; `/api/objects/estimate`), estimated from the motion so far, reads only positions and the heading, and only up to the
   moment asked about; no thrust is assumed, so a motor still running takes it further than the area. Tried on simulated flights with a
   receiver's noise (20 each) and on this repository's recordings:
 
@@ -200,6 +200,8 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * The data-quality summary is of a file as it was opened or read again; a file growing in live mode is not checked again as it grows. A state or event signal (a mode, a message) is checked for missing values only.
 * The list of all events (modes, log events, findings, conditions, limits) is *Checks ▸ Events* of a flight log; for other files ] / [ and the command palette step through the conditions and limits.
 * Tacview export (.acmi): the objects only (not the plots' other signals), 10 samples a second, the whole recording; a recording whose times are not Unix clock seconds starts at 2000-01-01 00:00 UTC in Tacview; an object without its own roll (drawn from its motion) is level. The file is plain text (Tacview also reads it zipped).
+* A plain ground in metres (x / y, or a local position with no origin) is flat and has no place: no map, terrain, heights above the ground or sun of its own. Put on the real map (*Where is it?*), a recorded
+  heading is turned with it, a recorded quaternion is not (it says so). Pairs of x and y are found by name only, and not from the command line or by the agents' tools.
 * Object guesses read names only: an object whose position signals do not share a prefix (`lat`, `lon` alone, or `gpsLat` with `navLon`) is offered through *Advanced…* rather than found; a motion attitude has no roll.
 * Local positions (NED / ENU): the origin is one point - the first valid sample of the origin signals. A PX4 origin that is reset during the flight (`ref_timestamp`) is not followed. A position in cm or mm is found but not added until it is converted to metres (ƒ); bare `x / y / z` with no frame word are not guessed (ROS `pose.position`). ArduPilot's lane quaternions (`XKQ`) are not paired with the lanes - their own roll / pitch / yaw are used.
 * Altitudes are compared as recorded: ArduPilot's POS / GPS / ORGN heights are above sea level, a position converted from ECEF is above the ellipsoid - comparing the two shows the geoid height (about 18 - 20 m in Israel) as a constant vertical error.

@@ -476,7 +476,7 @@ export default function WhatChanged() {
                   <button className="linklike wc-chead fold" aria-expanded={open} onClick={() => toggleC(k)}
                     title={c.t1 > c.t0 ? t("wcClusterSpan", { a: rel(c.t0), b: rel(c.t1) }) : undefined}>
                     <bdi dir="ltr">{rel(c.t0)}</bdi> {t("seconds")} · {k === "skipped" ? t("wcLeftOutGroup", { n: xs.length }) : t(xs.length === 1 ? "wcClusterOne" : "wcClusterN", { n: xs.length })}
-                    {k !== "skipped" && <span className="wc-ctop" dir="ltr"> {top.join(", ")}{xs.length > top.length ? " …" : ""}</span>}
+                    {k !== "skipped" && <>{" "}<span className="wc-ctop" dir="ltr">{top.join(", ")}{xs.length > top.length ? " …" : ""}</span></>}
                   </button>
                   {k !== "skipped" && <span className="wc-score" title={t("wcScoreHint")}>{Math.round(c.best * 100)}</span>}
                   <button className="iconbtn sm wc-ghide" aria-label={t("wcHideGroup")} title={t("wcHideGroup")} onClick={() => hide(c.ids)}><Icon.X /></button>
@@ -556,7 +556,8 @@ const ONSET_ROWS = 18;
 /** The signals with an onset time and how to name them: two files open, the same name comes twice - each
  *  row says its file (its tag, as on the legend). */
 function onsetLabels(runs: RunInfo[], xs: FirstChange[]) {
-  const timed = xs.filter((x) => x.t !== undefined && !x.isEvent);
+  // (the event's own signal is what the others are measured against - unless it alone changed: then it is the answer)
+  const all = xs.filter((x) => x.t !== undefined), others = all.filter((x) => !x.isEvent), timed = others.length ? others : all;
   const ridOf = (x: FirstChange) => x.id.slice(0, x.id.indexOf("/"));
   const multi = new Set(timed.map(ridOf)).size > 1;
   const label = (x: FirstChange) => {
@@ -663,7 +664,7 @@ function Chain({ t, lang, chain, byId, span, onNode }: { t: ReturnType<typeof us
       </svg>
       <ul className="wc-chain-list">
         {chain.edges.slice(0, 6).map((e, k) => (
-          <li key={k}><bdi dir="ltr">{name(e.a)}</bdi> → <bdi dir="ltr">{name(e.b)}</bdi> {t("wcChainEdge", { s: fmtNum(e.lag, lang, 3), r: fmtNum(e.r, lang, 2) })}</li>
+          <li key={k}>{t("wcChainEdge", { a: `\u2068${name(e.a)}\u2069`, b: `\u2068${name(e.b)}\u2069`, s: fmtNum(e.lag, lang, 3), r: fmtNum(e.r, lang, 2) })}</li>
         ))}
       </ul>
     </figure>

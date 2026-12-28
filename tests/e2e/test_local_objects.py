@@ -13,7 +13,7 @@ import struct
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, open_files, pg, S  # noqa: E402,F401
+from test_features import env, found_chip, open_files, pg, S  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -156,3 +156,63 @@ def test_compare_objects_dialog_on_ekf_lanes(pg):
     vt = [t for t in S(pg, "s.ws.tabs") if t["name"] == "Velocity (NED) vs XKF1[0]"][0]
     sp = [p for p in vt["plots"] if p["title"].startswith("speed error")][0]["signals"]
     assert all(abs(_value_at(pg, x["sig"], 100)) < 1e-6 for x in sp)
+
+
+def _flat(pg, name="flat.csv"):
+    import math
+    with open(os.path.join(pg.env["data"], name), "w") as f:
+        f.write("time,car1.x,car1.y,car2.pos_n,car2.pos_e\n")
+        for i in range(300):
+            t = i * 0.2
+            f.write(f"{t:.1f},{20 * math.cos(t / 9):.4f},{10 * math.sin(t / 9):.4f},{5 + t:.4f},{-3 - 0.5 * t:.4f}\n")
+    return name
+
+
+def test_x_and_y_alone_go_on_a_plain_ground_and_are_put_on_the_real_map_together(pg):
+    """XY-1: pairs with no height are offered in + Add an object, never added by themselves; no origin is asked; x to the right and y up, north and east
+    where the names say so; seen from above, close. Then one origin for all, and which way is up."""
+    open_files(pg, _flat(pg))
+    assert not S(pg, "s.ws.tabs[0].plots.some((p) => (p.objects ?? []).length)")
+    found_chip(pg, "flat").click()                                                                        # the file's line offers it; only the list opens
+    pg.locator(".obj-found").first.wait_for()
+    assert not S(pg, "s.ws.tabs[0].plots.some((p) => (p.objects ?? []).length)")
+    row = pg.locator(".obj-found-row", has=pg.locator(".obj-found-name[value='car1']"))
+    row.wait_for()
+    assert "x right, y up" in row.locator(".obj-found-frame").inner_text() and row.locator(".obj-found-check").is_checked()
+    row.locator(".obj-turn").click()
+    assert "x up, y right" in row.locator(".obj-found-frame").inner_text()
+    row.locator(".obj-turn").click()
+    pg.locator(".obj-add-all", has_text="Add all (2)").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].objects?.length === 2")
+    plot = _geo(pg)
+    assert plot["ground"] == "grid" and [o["alt"] for o in plot["objects"]] == [None, None]
+    a, b = plot["objects"]
+    assert abs(_value_at(pg, a["lon"], 0) * 111319.49 - 20) < 0.01 and abs(_value_at(pg, a["lat"], 0)) < 1e-7        # x: to the right
+    assert abs(_value_at(pg, b["lat"], 0) * 110574.28 - 5) < 0.01 and abs(_value_at(pg, b["lon"], 0) * 111319.49 + 3) < 0.01
+    pg.wait_for_function("window.__svGlobe && document.querySelector('.map-scale') && window.__svGlobe.widget.camera.positionCartographic.height < 200", timeout=90000)     # from above, close
+    pg.keyboard.press("Control+z")                                                                        # one step
+    pg.wait_for_function("!window.__sv.state().ws.tabs[0].plots[0].objects?.length && !window.__sv.state().ws.tabs[0].plots[0].ground")
+    pg.keyboard.press("Control+y")
+    pg.locator(".grid-where").click(timeout=60000)
+    pg.locator(".flat-at").fill("47.0, 9.0, 400")
+    pg.locator(".flat-north").fill("90")                                                                  # its up is east
+    pg.locator(".flat-place button[type=submit]").click()
+    pg.wait_for_function("!window.__sv.state().ws.tabs[0].plots[0].ground", timeout=30000)
+    a, b = _geo(pg)["objects"]
+    assert abs((_value_at(pg, a["lat"], 0) - 47) * 111170 + 20) < 0.1 and abs(_value_at(pg, a["lon"], 0) - 9) < 1e-6        # 20 m to the right: now south
+    assert abs((_value_at(pg, b["lon"], 0) - 9) * 76055 - 5) < 0.1                                        # 5 m up: now east
+
+
+def test_by_hand_a_position_in_metres_needs_neither_a_height_nor_an_origin(pg):
+    open_files(pg, _flat(pg, "hand.csv"))
+    pg.locator(".plot .mode-btn").first.click()
+    pg.locator(".menu.ctx button", has_text="Map").first.click()
+    pg.locator(".obj-add").first.click()
+    pg.locator(".obj-found-row", has=pg.locator(".obj-found-name[value='car1']")).locator(".obj-adv").click()
+    pg.wait_for_selector(".obj-dialog")
+    assert pg.locator(".obj-ref").input_value() == "none" and pg.locator(".obj-ref-0").count() == 0
+    pg.locator(".obj-dialog .obj-save").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].objects?.length === 1 && window.__sv.state().ws.tabs[0].plots[0].ground === 'grid'")
+    pg.locator(".obj-chip-main").first.click()                                                            # opened again: as it was
+    pg.wait_for_selector(".obj-dialog")
+    assert pg.locator(".obj-ref").input_value() == "none" and pg.locator(".obj-save").is_enabled()

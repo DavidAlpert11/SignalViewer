@@ -125,6 +125,9 @@ function StarButton({ study, c }: { study: Study; c: Conclusion | null }) {
   return <button className="btn outline sw-star-line sw-main-act" data-testid="sw-star-line" title={t("sfStarTip")} onClick={() => goFlow("results")}><span className="fr-star ok">★</span><bdi dir="ltr">{text}</bdi></button>;
 }
 
+/** The combinations Keep / Exclude left, in the table's order (undefined: all of them): a page of the plot has those, with the ranges dragged on it. */
+const leftOf = (study: Study): number[] | undefined => { const at = study.view.mode === "sets" ? scopedColumns(study).index : null; return at ? [...at] : undefined; };
+
 /** What the plot shows, or the whole table (Data exports what is in front of you). */
 function exportItems(t: TFn, study: Study, tb: StudyTable | undefined, lang: string): MenuItem[] {
   if (!study.answer) return tb ? wholeTableItems(t, study, tb) : [];
@@ -132,7 +135,7 @@ function exportItems(t: TFn, study: Study, tb: StudyTable | undefined, lang: str
   return [
     { label: t("sfExpShown"), disabled: !order.length, run: () => { void exportRuns(t, study, v.mode === "runs" ? { select: runSelection(study) } : { sets: order }, "_selected", t("sfExpShown")); } },
     ...(v.mode === "sets" ? [{ label: t("swExportSetsN", { n }), disabled: !order.length, run: () => { void exportSetTable(t, study, order); } },
-      { label: t("sfExpPlotPage"), run: () => say(exportPlot(t, study, lang)) }] : []),
+      { label: t("sfExpPlotPage"), run: () => say(exportPlot(t, study, lang, leftOf(study), true)) }] : []),
     ...(tb ? wholeTableItems(t, study, tb).filter((_, i) => i === 0 || v.mode === "runs") : []),
   ];
 }

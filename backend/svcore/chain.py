@@ -2514,11 +2514,12 @@ def end_of_recording(track: Dict, read: Reader, o: Dict, model: Dict[str, Any], 
             lin = float(np.mean(found)) if found else 0.0
         except Exception:
             lin = 0.0                                    # the fit is a help: the fall is still predicted without it
-    r = bl.fly(st0, air["ground"], bc, lin=lin)
+    floor = bl.floor_of(sig)                             # the terrain where there is any, else the height it started from (IMP-1)
+    r = bl.fly(st0, floor, bc, lin=lin)
     imp = r["impact"]
     # how it ended, not a fault of the model or the navigation (GEN 8: a run that was stopped in the air is sound all the same)
     return {"element": "end of the recording", "kind": "end", "status": "none", "ids": ids + (vel if len(vel) == 3 else []),
-            "numbers": {**imp, "from": st0["t"], "height": air["height"], "ground": air["ground"], "bc": bc, "lin": lin, "speed0": float(math.hypot(st0["vn"], st0["ve"]))},
+            "numbers": {**imp, "from": st0["t"], "height": air["height"], "ground": imp["alt"], "groundBy": floor.by, "bc": bc, "lin": lin, "speed0": float(math.hypot(st0["vn"], st0["ve"]))},
             "why": [("cut", {"t": st0["t"], "h": air["height"], "fall": imp["fall"], "d": imp["distance"], "v": imp["speed"],
                              "drag": "bc" if bc else "lin" if lin else "none", "bc": bc, "lin": lin})]}
 

@@ -19,7 +19,7 @@ import numpy as np
 
 from svcore import divergence as dv
 from svcore import time_shift
-from svcore.compare import _on, angle_period
+from svcore.compare import _on, _unwrap, angle_period
 from svcore.divergence import Series
 from svcore.holes import holes, inside, share_of
 
@@ -85,9 +85,28 @@ def _verdict(a: Series, b: Series, x: Dict[str, Any]) -> Dict[str, Any]:
     return {"verdict": "same", "why": "level" if x.get("onlyNoise") else "noise" if measured else "digits", **out}
 
 
-def floor(a: Series, b: Series, name: str = "") -> Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
+def shaking(t: np.ndarray, y: np.ndarray, u: np.ndarray, blocks: int = 24) -> np.ndarray:
+    """One signal's noise from sample to sample (one standard deviation) at the times `u`, block by block: by its second differences, and by the calmer
+    ones of them - a value dropped now and then is not its noise. A swing of ten samples or more is none of it."""
+    ok = np.isfinite(t) & np.isfinite(y)
+    t, y = t[ok], y[ok]
+    if len(y) < 5:
+        return np.zeros(len(u))
+    d = np.abs(np.diff(y, 2)) / np.sqrt(6.0)
+    n = max(30, int(np.ceil(len(d) / blocks)))
+    at = [slice(i, min(len(d), i + n)) for i in range(0, len(d), n)]
+    if len(at) > 1 and len(d) - at[-1].start < n // 2:
+        at[-2:] = [slice(at[-2].start, len(d))]
+    # (the quarter of them nearest 0 reaches 0.3186 of a normal noise's deviation, the half 0.6745)
+    s = np.array([min(np.percentile(d[q], 25) / 0.3186, np.median(d[q]) / 0.6745) for q in at])
+    return np.interp(u, [float(t[(q.start + q.stop) // 2]) for q in at], s)
+
+
+def floor(a: Series, b: Series, name: str = "", by_sample: bool = True) -> Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """CMP-1: the least difference between A and B that means anything, moment by moment: (times, 1.5 x the last written
     digit, FLOOR_X x the noise of A - B there - 0 for a noise-free pair, and where the samples are too few to know it).
+    by_sample: no more than the two shake from sample to sample. A difference that swings or wanders reads as "noise" of A - B, and a tolerance
+    under it passed whatever it was: +-2 within +-0.8.
     None when there is nothing to read it from (a constant, no time in common)."""
     p = dv.prepare(a, b, name)
     if "done" in p:
@@ -97,6 +116,8 @@ def floor(a: Series, b: Series, name: str = "") -> Optional[Tuple[np.ndarray, np
     x = dv.expand(p["base"], va, vb, period)
     few = min(int(np.count_nonzero((t >= p["lo"]) & (t <= p["hi"]))) for t in (np.asarray(s[0], dtype=np.float64) for s in (a, b))) < dv.LEAST
     noise = np.zeros(len(u)) if "local" not in x or few else FLOOR_X * np.asarray(x["local"])
+    if by_sample and noise.any():
+        noise = np.minimum(noise, FLOOR_X * np.hypot(*(shaking(np.asarray(s[0], dtype=np.float64), _unwrap(s[1], period) if period else np.asarray(s[1], dtype=np.float64), u) for s in (a, b))))
     return u, np.asarray(x["res"]) / sc, noise / sc
 
 
@@ -164,7 +185,7 @@ def propose(series: Sequence[Series], name: str = "") -> Optional[Dict[str, Any]
     if len(ok) < 2:
         return None
     if len(ok) == 2:
-        got = floor(ok[0], ok[1], name)
+        got = floor(ok[0], ok[1], name, by_sample=False)
         if got is None:
             return None
         return {"abs": round_up(float(np.median(np.maximum(got[1], got[2])))), "by": "noise", "n": 2}

@@ -117,7 +117,7 @@ function alsoChange(changed: string[]): FxAction[] {
 
 /** Make `ids` for the recordings `to` and say how many were made. */
 export async function makeAlso(ids: string[], to: string[]) {
-  const n = await makeFor(ids, to, false);
+  const n = await makeFor(ids, to);
   useApp.getState().toast({ kind: n ? "info" : "error", text: n ? tr("alsoMade", { n }) : tr("alsoCannot") });
 }
 

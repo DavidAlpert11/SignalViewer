@@ -92,8 +92,3 @@ function build(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang, cut?: str
   return keys[fn] ? tr(keys[fn], { a, b }) : null;
 }
 
-/** The label of a signal id when it has one (a derived vector / attitude result), else null. */
-export function labelOfId(runs: RunInfo[], id: string, lang: Lang): string | null {
-  if (!id.startsWith("derived/")) return null;
-  return derivedLabel(runs, runs.find((r) => r.id === "derived")?.signals.find((x) => x.id === id), lang);
-}

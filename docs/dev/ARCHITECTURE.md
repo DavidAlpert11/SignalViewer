@@ -35,6 +35,7 @@ the CLI and the agents read that one answer - a number that two of them work out
 - **An operation on signals:** one file in `svcore/operations/` with its `CARD`, and its test (below). Nothing else: Create, the menus, Ctrl+K, the CLI and *Make also for* find it.
 - **Something drawn on the 3D map:** a hook in `components/globe/<name>.ts` that takes the `GlobeView` (`globe/view.ts`), draws when what it
   depends on changes, and takes away what it drew. One line in `Globe3D.tsx` calls it. `globe/outcomes.ts` is the example, answers from the server included.
+  What moves with the time is placed in `globe/moment.ts`; what the parts tell each other between two drawings is in `live` (`globe/view.ts`).
 - **A number of the flight:** a row in `QUANTITIES` (`svcore/flightdata.py`), its formula in `solve`, its word `fd_<key>` in `i18n/`. The map's box shows it.
 - **A keyboard command:** a row in `KEY_COMMANDS` (`keymap.ts`): the settings, the help and the tips read it from there.
 - **A setting:** its field in `store/slices/ui.ts`, its row in `SettingsDialog.tsx`; `prefs.ts` keeps it, and the settings file carries it.
@@ -72,7 +73,7 @@ Still outside the cards: `expr`, `frame`, `vector`, `ins`, `relate`, `messages`,
 ## What is held by the machine, not by memory
 
 - `tools/arch_baseline.json`: files that need each other in a circle, imports hidden in functions, functions over 100 lines, files over 1000. They may
-  only go down. Measured 2026-12-26, before / after the first round: 54 / 21 files of the UI in circles; `Globe3D.tsx` 2,087 / 1,790 lines.
+  only go down. Measured 2026-12-26, before / after the first round: 54 / 21 files of the UI in circles; `Globe3D.tsx` 2,087 / 1,790 lines (270 since 1.65: `components/globe/`).
 - `tools/lint_baseline.py`: no new warning. `backend/tests/test_python39.py`: every file can be read by the oldest Python the app is offered for.
 - **A browser test is a story** (`tests/e2e/test_story_*.py`, written with `stories.py`): one thing a person does, the data opened once for each chapter (`story.opens`), many checks (`@story.check`), each
   reported by itself and each from the chapter's own start - what the one before it changed is put back, after a failure all is opened again. A new check goes into the story of its area; a new story only
@@ -90,5 +91,5 @@ Still outside the cards: `expr`, `frame`, `vector`, `ins`, `relate`, `messages`,
 
 ## Where it is still heavy (the next cuts)
 
-`svcore/launcher.py` 4,200 lines, `svcore/chain.py` 3,250, `svcore/loop.py` 2,840, `Globe3D.tsx` 1,790, `api.ts` 1,390; 1,668 imports inside functions
+`svcore/chain.py` 3,250, `svcore/loop.py` 2,840, `api.ts` 1,390; 1,668 imports inside functions
 (a few for the start-up time, most out of habit). Cut when a task passes there: the part that task needs, never a rewrite for its own sake.

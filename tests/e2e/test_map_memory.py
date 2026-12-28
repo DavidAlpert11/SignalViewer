@@ -74,8 +74,9 @@ def test_opening_and_closing_a_map_keeps_memory_flat(env, gl_browser, full):
         took = _open_map(pg, ex)
         assert took < DRAW_BUDGET_S
         on = pg.evaluate("window.__svProbe()")
-        # one view; its postRender listeners do not pile up (4 since FI 5b: the names of the map follow the camera; 5: the scale, seen from above)
-        assert on["widgets"] == 1 and on["post"] <= 5, on
+        # one view; its postRender listeners do not pile up (4 since FI 5b: the names of the map follow the camera; 5: the scale, seen from above;
+        # one more in the full mode since MAP-1: how fast the pictures come, globe/ease.ts)
+        assert on["widgets"] == 1 and on["post"] <= (6 if full else 5), on
         if full and i == 0:
             assert pg.evaluate("window.__svGlobe.widget.scene.globe.enableLighting")   # the full mode really ran
         _close_files(pg)

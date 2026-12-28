@@ -417,7 +417,7 @@ export interface TplSignal { limits?: { lo?: number | null; hi?: number | null }
   state?: boolean; tOffset?: number; label?: string; /** UR2: on the plot's right axis */ axis?: "right";
   /** its style, chosen by hand */ lineStyle?: import("./store/model").LineStyle }
 /** what a map's Tools (and a plain 3D plot's bar) draw on it - kept as they are */
-export type TplMapLook = Pick<import("./store/model").Plot, "relief" | "curtain" | "attitudeTrack" | "partsStill" | "relLines" | "relHidden" | "relFolded" | "errorSurface" | "showProfile" | "showReadout"
+export type TplMapLook = Pick<import("./store/model").Plot, "relief" | "curtain" | "attitudeTrack" | "comesDown" | "partsStill" | "relLines" | "relHidden" | "relFolded" | "errorSurface" | "showProfile" | "showReadout"
   | "showEvents" | "display" | "mapUp" | "xyzEqual" | "xyzFlipZ" | "ownBand" | "clean" | "showNames" | "showRings">;
 export interface TplPlot extends TplMapLook { title: string; mode?: string; xSignal?: string | null; xSlot?: string; /** the X signal when it is a made one: its recipe */ xMade?: string; xyAlign?: string; fftWindow?: string; fftMethod?: string;
   fftLog?: boolean; fftFilters?: boolean; specN?: number; caption?: string; ylim?: [number, number] | null; signals: TplSignal[]; objects?: TplObject[];
@@ -966,8 +966,9 @@ export const api = {
   chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string, profile?: string) =>
     call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }).then(sentences),
   /** N10: how often each position changes (a point aimed at holds between steps) */
-  /** the ballistic coefficient a track's own loss of energy fits (found = false: it keeps its energy - under thrust) */
-  objectDrag: (sources: string[]) => call<Answers["POST /api/objects/drag"]>("/api/objects/drag", { sources }),
+  /** IMP-2: where an object would come down from each moment, by its motion up to it (svcore/motion_estimate.py) */
+  estimate: (body: { lat: string; lon: string; alt: string; velocity?: string[] | null; yaw?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: "deg" | "rad" | null; kind?: string; points?: number }) =>
+    call<Answers["POST /api/objects/estimate"]>("/api/objects/estimate", body),
   objectHeld: (objects: string[][]) => call<Answers["POST /api/objects/held"]>("/api/objects/held", { objects }),
   objectPositions: (objects: { lat: string; lon: string }[]) =>
     call<{ objects: { valid: number; total: number }[] }>("/api/object_positions", { objects }),

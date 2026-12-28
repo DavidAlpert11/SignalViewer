@@ -1834,6 +1834,8 @@ def judge(p: Dict, a: Series, b: Series, name: str, r0: float, r1: float, *, spa
         edge = np.diff(np.r_[0, seg.astype(np.int8), 0])
         st_, en_ = np.flatnonzero(edge == 1), np.flatnonzero(edge == -1)
         brief_ = (en_ - st_) < persist
+        if out["status"] == "parted":         # (the sample or two that the parting itself is known to: its beginning, not a glitch before it)
+            brief_ &= u[i_beg + np.minimum(en_, len(seg)) - 1] < out["t"] - float(out.get("tUncertainty") or 0.0) * (1 + 1e-9)
         if brief_.any():
             out["short"] = {"count": int(brief_.sum()), "t": float(u[i_beg + st_[brief_][0]]),
                             "samples": int((en_ - st_)[brief_].max())}

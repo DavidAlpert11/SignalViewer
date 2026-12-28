@@ -71,12 +71,18 @@ class Floor:
         g0 = float(g[0])
         if not math.isfinite(g0):
             return
-        above = float(alt0) - g0
-        if abs(above) <= NEAR or abs(alt0) <= NEAR:
-            self.shift = above
-        elif above < 0:
+        shift = self.shift_of(float(alt0), g0)
+        if shift is None:
             return
+        self.shift = shift
         self.by, self.step, self.level = "terrain", float(step[0]), g0 + self.shift
+
+    @staticmethod
+    def shift_of(alt0: float, ground0: float) -> Optional[float]:
+        """the terrain's height put in the frame of a track that starts at `alt0` over the terrain's `ground0`: what to add to it; None: nothing says
+        (the rule above, one for every ground of the app: also svcore/outcomes.py)"""
+        above = alt0 - ground0
+        return above if abs(above) <= NEAR or abs(alt0) <= NEAR else None if above < 0 else 0.0
 
     @property
     def coarse(self) -> bool:

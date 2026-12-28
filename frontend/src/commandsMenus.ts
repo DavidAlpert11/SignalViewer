@@ -215,7 +215,7 @@ export const MENU_COMMANDS: Command[] = [
   { id: "geo-track", labelKey: "geoTrackShow", group: "plot", needs: "plot", when: (c) => !!handle(c)?.geoTrack, run: (c) => handle(c)?.geoTrack?.() },
   { id: "att-beside", labelKey: "attBeside", group: "objects", needs: "map", run: (c) => actions.attitudeBeside(mapPlot(c)!.id) },
   { id: "shadow", labelKey: "shadowMenu", group: "objects", needs: "map", ok: (c) => !!mapPlot(c)?.objects?.some((o) => o.alt),
-    run: (c) => { const id = mapPlot(c)!.id; void import("./fallToGround").then((m) => m.shadowImpact(id)); } },
+    run: (c) => { const id = mapPlot(c)!.id; void import("./fallToGround").then((m) => m.toggleComesDown(id)); } },
   /* ---------------------------------------------------------------- several plots selected (Ctrl+click their headers) */
   { id: "plots-showall", labelKey: "cmd_plots-showall", group: "plot", icon: "Reset", needs: "plots2", run: () => st().plotSel.forEach((id) => actions.resetPlotZoom(id)) },
   { id: "plots-style", labelKey: "cmd_plots-style", group: "plot", needs: "plots2", run: () => {

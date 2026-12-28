@@ -364,8 +364,10 @@ of the comparison): narrow where it is quiet, wide where it swings. A percent of
 100,000 Pa that moves by 200, or for a signal that crosses 0; this one does. An error in the run judged never widens it.
 
 There are three answers. **Within**, **outside**, and **cannot tell** - when a part of the time has no data in one of the runs
-(more than `outside_pct` allows): that signal is *not evaluated* and the exit code is 2, never a silent pass. Under every
-tolerance there is a floor: 4 × the noise of the difference, or 1.5 × the last written digit. A tolerance smaller than that
+(more than `outside_pct` allows): that signal is *not evaluated* and the exit code is 2, never a silent pass. So is what would pass in a run that lacks more
+than 5 % of the golden run's time (it stopped early) - unless you line the two up with `--align`: then a simulation of one
+manoeuvre is judged on that manoeuvre, and how much of the time it covers is said. Under every
+tolerance there is a floor: 4 × what the two signals shake by from one sample to the next (a difference that swings is no noise), or 1.5 × the last written digit. A tolerance smaller than that
 is judged by the noise, and the line says so. Beside the tolerance each line says whether the two are **the same** at all
 (`noise` in the JSON): a difference far inside the tolerance is still said - *beyond its digits*, *12 × its noise*,
 *0.5 s later, otherwise the same*.

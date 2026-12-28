@@ -11,6 +11,8 @@ import numpy as np
 
 from svcore import chain as ch
 from svcore import chain_path as cp
+from svcore.ballistic import Floor
+from svcore.behaviour import fast_noise
 
 HARD = 6.0                                       # m/s down at the ground: a hard landing is 3, a parachute 5
 LOW = 10.0                                       # m: nearer the ground than this the vehicle was at it
@@ -30,13 +32,14 @@ def crash_message(events: Sequence[Dict]) -> Optional[Tuple[float, str]]:
 
 
 def floor_under(alt: np.ndarray, ground: Optional[np.ndarray]) -> np.ndarray:
-    """the ground under each sample, in the altitude's own frame. A track that starts on the ground takes the terrain's shape from
-    there; one that starts well over it has the terrain itself; below it, the two are not in one frame: level with the start"""
+    """the ground under each sample, in the altitude's own frame - by the one rule for it (ballistic.Floor); where nothing says how the two
+    stand: level with the start"""
     a0 = float(alt[0])
     if ground is None or not np.isfinite(ground).any():
         return np.full(len(alt), a0)
     g = np.interp(np.arange(len(ground)), np.flatnonzero(np.isfinite(ground)), ground[np.isfinite(ground)])
-    return g if a0 > g[0] + 30.0 else a0 + (g - g[0]) if a0 >= g[0] - 30.0 else np.full(len(alt), a0)
+    shift = Floor.shift_of(a0, float(g[0]))
+    return np.full(len(alt), a0) if shift is None else g + shift
 
 
 def the_end(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.ndarray], ground: Optional[np.ndarray] = None,
@@ -57,6 +60,7 @@ def the_end(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
     alt = alt[ok]
     up = alt - floor_under(alt, ground[ok] if ground is not None else None)
     top = int(np.argmax(up))
+    shaky = fast_noise(up)
 
     def rates(tq: float) -> Tuple[float, float]:
         """over the second before `tq` (at least two samples): the sink rate and the speed over the ground, m/s"""
@@ -65,6 +69,10 @@ def the_end(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
         if dt <= 0:
             return 0.0, 0.0
         y, x, h = (np.interp([tq - dt, tq], t, v) for v in (lat, lon, alt))
+        if shaky > 0.3:                          # (two noisy heights a second apart are no sink rate: a line through some seconds)
+            q = (t >= tq - 1.0 - 2 * min(shaky, 2.0)) & (t <= tq)
+            if q.sum() >= 4:
+                h = np.r_[0.0, np.polyfit(t[q] - tq, alt[q], 1)[0] * dt]
         return float(h[0] - h[1]) / dt, float(np.hypot((y[1] - y[0]) * 110540.0, (x[1] - x[0]) * 111320.0 * np.cos(np.radians(y[0])))) / dt
     if said:
         tq = min(max(said[0], float(t[0])), float(t[-1]))
@@ -75,6 +83,13 @@ def the_end(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
     # the ground: where it came to its lowest after the highest point, and what it did in the second before
     low = float(up[top:].min())
     k = top + int(np.argmax(up[top:] <= low + 1.0))
+    if shaky > 0.1:
+        # a height with noise lies under the ground now and then: its lowest is not the ground, and it came within a metre of that only long after it was
+        # down - the ground is the middle of what lies about the lowest
+        near = up[top:][up[top:] <= low + 1.0 + 4 * shaky]
+        ground_ = float(np.median(near)) if len(near) >= 10 else low
+        first = top + int(np.argmax(up[top:] <= low + 1.0 + 4 * shaky))
+        k = first + int(np.argmax(up[first:] <= max(ground_, low) + 1.0))
     sink, speed = rates(float(t[k]))
     # stopped dead and still for a second: that is the ground, whatever the terrain says there (a simulation has a height of its own)
     after = t >= t[k]

@@ -409,6 +409,15 @@ def test_results_filter_keep_exclude_export_and_why(pg):
     save_as(pg, "shown.csv")
     pg.wait_for_selector(".toast:has-text('runs written')")
     assert len(open(os.path.join(pg.env["out"], "shown.csv")).read().splitlines()) - 1 == kept * 18
+    # the plot's page has those that were kept: it opened with all of them
+    pg.locator(".fr-acts .sw-export-menu").click()
+    pg.locator(".menu.ctx button", has_text="Export the plot").click()
+    save_as(pg, "kept_plot.html")
+    pg.wait_for_selector(".toast:has-text('kept_plot.html')")
+    page = pg.context.new_page()
+    page.goto("file://" + os.path.join(pg.env["out"], "kept_plot.html"))
+    page.get_by_text(f"{kept} of {kept} lines").first.wait_for(timeout=20000)
+    page.close()
     pg.locator(".sw-pickbar .btn", has_text="Restore all").click()
     pg.wait_for_function(f"document.querySelectorAll('.sw-table-wrap .sw-table tbody tr').length === {total}")
     # a set that fails says why

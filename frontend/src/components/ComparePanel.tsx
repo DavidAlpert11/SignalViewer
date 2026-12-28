@@ -597,7 +597,7 @@ export default function ComparePanel() {
                 </li>))}
               </ul>}
               <p className="card-meta">{t("judgeNoTol", { base: runName(baseline) })}{" "}
-              <button className="linklike" onClick={() => setSettingsOpen(true)}>{t("judgeSetTol")}</button></p></>}
+              <button className="linklike" onClick={() => { setSettingsOpen(true); requestAnimationFrame(() => document.querySelector(".tol-head")?.scrollIntoView({ block: "center" })); }}>{t("judgeSetTol")}</button></p></>}
           </section>
         )}
 

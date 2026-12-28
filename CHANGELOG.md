@@ -19,7 +19,9 @@
   - **missing data never passes.** A signal with no data for a part of the time (a hole, empty cells, a recording of it that stopped early) is *cannot tell: 20 % missing*, where it passed with 100 % and was
     called the same; a straight line drawn across the hole is no longer compared as if it were measured. `cli compare` ends with exit code 2 for it. *Allowed outside (%)* covers missing data too;
   - **no tolerance is narrower than the noise** (4 × the noise of the difference, 1.5 × the last written digit): smaller ones are judged by the noise, and it is said;
-  - **a time tolerance** no longer fails the first samples of a run that is a little late, and against a signal of all zeros the difference is given without a percent (it depended on the unit);
+  - **a tolerance is never wider than what the signals shake by from one sample to the next:** a difference that swings is judged as a difference, however regular;
+  - **a run that stops early does not pass:** when it lacks more than 5 % of the golden run's time the command line's answer is *cannot tell* (exit code 2) - not when the two are lined up with `--align` - and any shorter time is said;
+  - **a time tolerance** no longer fails the first samples of a run that is a little late - an error at the start or the end is still found - and against a signal of all zeros the difference is given without a percent (it depended on the unit);
   - a tolerances file you saved keeps its meaning.
 - **Two answers side by side, always:** *the same?* - against the signal's own noise or its written digits, from when and by how much - and *within the tolerance?* A tolerance never hides a difference.
 - **A tolerance in percent of the range** (*Tolerance (% of range)*, `--tol-range`, `"pct_range"`): of how much the reference moves around each moment - narrow where it is quiet, wide where it swings, never widened by
@@ -36,12 +38,30 @@
 - **Where they parted orders the signals pair by pair.** One signal known only roughly no longer makes all the others *their order cannot be told*; it is said by itself (*known only to between 12 and 28 s: it may
   have been earlier*). Two whose windows overlap are a tie, always. Each one's window is drawn as a bar on one time axis. No *3e16 % of A's range* and no *1e15 times its noise* against a signal of zeros.
 - **Fixed - small numbers in that page:** they were rounded to six decimals, so 1e-9 was 0. The page now has every digit (and is larger for it).
-- **Where it would land if it fell now is worked out to the ground below, not to the height the track started from:** over a valley the point is further ahead, over a
-  hill nearer (at 75 m/s and 700 m, from a hill of 480 m over a valley at 10 m: 890 m ahead, it said 502). **The point moves in sessions saved before, too.** Where the
+- **Where it would come down, at every moment of a flight** (the map's *Tools*; it replaces *Where it would land if it fell now*): for every object with a height, from how it moved until the moment shown - the
+  point if it goes on as now, with a band around it; how far it can glide without a motor; and ✕, if nothing carries it from now. It moves as you play. One line says how it was worked out, and in a
+  recording that landed, how far the point is from the real landing. It is an estimate and says so: a turn or a descent still to come is not in it, and no motor is assumed. Nothing is asked any more
+  and no signals are made; the report's 3D page shows it too. The points of saved sessions stay. (API: `/api/objects/estimate`.)
+- **A simulation with only x and y can be put on the map:** pairs such as `car1.x` / `car1.y` (also `_x_m`, `pos_n` / `pos_e`, `north` / `east`) are offered in *+ Add an object*, and in the file's *Found in this file* line where nothing else in it has a place - never added by themselves, as an x and a y may be
+  something else. No height: they are on the ground. No origin is asked, for these and for a local NED or ENU: they stand on a plain ground squared in metres, seen from above and close; x to the right and y up, or
+  north and east where the names say so, and one press swaps them. *Where is it?* on the map puts all of them on the real map at once: one origin, and which way is up.
+- **The map moves more smoothly:** between two samples a vehicle - and the camera on it - goes on a smooth curve through every sample, not on straight pieces with a jerk at each one (a 5 Hz receiver with 0.3 m of noise: the
+  direction jumped by up to 26°, now by 6°). Never over a hole in the recording, and every number stays as recorded. On a computer that draws the map slowly, shadows and edge smoothing rest while something moves and are back as it stops.
+- **Fixed - the camera on an object crept upwards while playing** (from 35° to 70° above it in half a minute): it keeps the angle you gave it.
+- **A car or a boat is drawn as one when its name says it** (car1, Boat, a Hebrew name too): on the map, in *+ Add an object* and in the report; the kind you choose yourself stays. Such an object has no point where it would come down.
+- **A template keeps *Where it would come down*** of its maps.
+- **Where it would come down:** a body near its terminal speed is still said to fall (it was taken for a glider seconds before the ground), a noisy height no longer moves the landing it is measured against, missing heading samples are
+  not read as north, and an object it cannot answer for says why.
+- **What changed:** a slow swing under more noise is no change; a step that was there before the event was looked for is not "the first change"; when the event's own signal alone changed, that is said.
+- **Where they parted:** the first sample of a parting is no longer also listed as *a single sample, too short to count*.
+- **Sweeps:** the plot's page (HTML) has the combinations Keep / Exclude left, with the ranges on them; with no goal yet the table shows the results too.
+- **Compare:** *Set a tolerance…* brings its fields into view; *Undo* of proposed tolerances leaves what was typed since.
+- **Fixed - *End to end* threw you back to its map:** going to another tab while its tabs were still being made now leaves you there.
+- **Fixed - Sweeps, *Why?*:** in the moment after a round ended it could list a run that had come back, with no reason beside it.
+- **The plain ground is drawn sharp**, and the box over it says the place in metres.
+- **A fall is worked out to the ground below, not to the height the track started from** - in the points of saved sessions, in the predicted fall of a recording that ends in the air, in the report and
+  from the command line: over a valley the point is further ahead, over a hill nearer (at 75 m/s and 700 m, from a hill of 480 m over a valley at 10 m: 890 m ahead, it said 502). Where the
   computer has no heights, or nothing says how the track's altitudes stand against them, it is the starting height as before.
-- **Where it would come down, from its motion so far (API: `/api/objects/estimate`):** for any object with a position over time - at each moment, from what was recorded up to
-  it: the wind once it has turned, whether something carries it, its glide ratio, the point if it goes on as now with a band around it, the area it can
-  reach without a motor, and the point if nothing carries it. A recording that ends on the ground also gets how far each point was from the real landing.
 - **Command line - new signals into a file:** `signalviewer-cli operations` lists the operations of *Create signals* (a derivative, filters, a difference, a mean...) and
   makes one of a recording's signals: `operations flight.bin --op lowpass --signals RATE.R --set cutoff=20 --out filtered.csv`. For AI agents it is a tool by itself.
 - **Fixed - Sweeps, a limit on a result named like `a__b`:** it is read again as a limit.
@@ -52,6 +72,9 @@
 - **Fixed - a menu stayed open over the map:** a right-click menu, the map's *Tools* and the *Map* layers close when you press anywhere else - on the map too: a click, a drag or the wheel - and with Esc.
   The other lists and small boxes of the app close the same way, and the button of a plot layout closes its own list.
 - **One message for one operation:** with files linked, a new signal said three things in three boxes over the plot; now one says what was made, for how many other files, and that the lines are coloured by recording when that is new.
+- **Fixed - where it would land stood in the air:** the ✕ was drawn at the vehicle's height; it stands on the ground now, in saved sessions too. In the report's 3D page
+  it also stopped after its first sixty places; it moves with the time to the end.
+- **Fixed - Hebrew names on the map:** the dot between two parts of a name (*A · …*) was drawn at the wrong end.
 - **Fixed - the distance on the map lay on the ✕:** *497 m straight to…* stands beside the point it leads to, at every zoom.
 
 ## 1.64.0 – 2026-12-27

@@ -229,6 +229,29 @@ def test_choose_templates_folder(pg):
     pg.wait_for_selector(".tpl-foot code:has-text('.signalviewer')")
 
 
+def test_a_file_chosen_for_a_template_stays_when_the_suggestion_comes_later(pg):
+    """Seen on GitHub's slow machines (2026-12-28): the server's suggestion came after a person had chosen, and the template opened on another file."""
+    open_files(pg, "run_a.csv", "run_b.csv")
+    a, b = (S(pg, f"s.runs.find(r => r.name === '{n}').id") for n in ("run_a.csv", "run_b.csv"))
+    sig(pg, "Speed", 0).click()
+    save_as_template(pg)
+    pg.locator(".tpl-editor input").first.fill("Late view")
+    pg.locator(".tpl-editor .btn.primary").click()
+    pg.wait_for_selector(".tpl-details h3:has-text('Late view')")
+    pg.keyboard.press("Escape")
+    held = []
+    pg.route("**/api/templates/bind", lambda route: held.append(route))
+    template_strip(pg); pg.locator(".tpl-strip-head .linkbtn").click()
+    pg.locator(".tpl-item", has_text="Late view").click()
+    pg.locator(".tpl-slot select").first.select_option(b)
+    assert held and a != b
+    for r in held:
+        r.continue_()
+    pg.locator(".tpl-found").first.wait_for()
+    pg.wait_for_timeout(500)
+    assert pg.locator(".tpl-slot select").first.input_value() == b
+
+
 def test_save_as_template_is_in_the_file_menu_and_made_signals_come_back(pg):
     """US-1 (a first-time user's review): "save my layout for another file" was looked for in File ▾ - the session
     is there, the template was folded at the list's foot; and a template applied to the other file dropped the two made

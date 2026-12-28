@@ -299,3 +299,25 @@ describe("a flat triple in metres (2026-12-25)", () => {
     expect(cand("wind_east_m", "wind_north_m", "wind_up_m")).toBeUndefined();
   });
 });
+
+describe("XY-1: pairs on a flat ground", () => {
+  const run = (...names: string[]) => ({ id: "r", name: "sim.csv", signals: names.map((n) => ({ id: `r/${n}`, name: n })) as never });
+  const flat = (...names: string[]) => detectObjects(run(...names)).flat.map((c) => [c.name, c.pos, c.picks.px!.name, c.picks.py!.name]);
+  it("each way a pair is written: x to the right and y up, unless the names say north and east", () => {
+    expect(flat("t", "car1.x", "car1.y", "car2_x_m", "car2_y_m", "x", "y [m]")).toEqual([["car1", "enu", "car1.x", "car1.y"], ["car2", "enu", "car2_x_m", "car2_y_m"], ["sim", "enu", "x", "y [m]"]]);
+    expect(flat("a.north", "a.east", "b.pos_n", "b.pos_e", "c.ned.x", "c.ned.y", "d.posx", "d.posy")).toEqual([
+      ["a", "ned", "a.north", "a.east"], ["b", "ned", "b.pos_n", "b.pos_e"], ["c", "ned", "c.ned.x", "c.ned.y"], ["d", "enu", "d.posx", "d.posy"]]);
+  });
+  it("is only offered: never among the objects that are added by themselves", () => {
+    const d = detectObjects(run("car1.x", "car1.y"));
+    expect(d.candidates).toEqual([]);
+    expect(detectAll([run("car1.x", "car1.y")]).map((c) => c.flat)).toEqual([true]);
+  });
+  it("another quantity, a third axis, one axis alone, a speed: no pair", () => {
+    expect(flat("acc.x", "acc.y", "imu.gyro_x", "imu.gyro_y", "wind_x", "wind_y", "a.x", "a.y", "a.z", "b.x", "c.x [m/s]", "c.y [m/s]", "e.x_err", "e.y_err")).toEqual([]);
+    expect(flat("POS.x", "vel.north", "vel.east", "a.n", "a.e")).toEqual([]);
+  });
+  it("a length in another unit is found and flagged", () => {
+    expect(detectObjects(run("a.x_cm", "a.y_cm")).flat[0].badUnit).toBe("cm");
+  });
+});

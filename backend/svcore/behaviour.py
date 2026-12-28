@@ -14,6 +14,7 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 PAST = 20               # windows before the baseline that are looked at
+LONGER = (1, 3, 8)      # times the baseline: how much of the course is looked for in the past
 POINTS = 400            # samples of the course that is looked for in the past
 LIKE = 0.03             # a motion goes on when it is within k x this share of its own range of what was foretold ...
 OFF = 0.02              # ... but for this share of the samples
@@ -35,6 +36,21 @@ def fast_noise(y: np.ndarray) -> float:
 
 
 def goes_on(t: np.ndarray, y: np.ndarray, base: Tuple[float, float], b: float, k: float) -> Optional[Dict]:
+    """`_carried_on` by the baseline's own course, and where that says nothing - a slow swing under noise is hardly seen in two seconds of it -
+    by a longer one that ends where it ends."""
+    for longer in LONGER:
+        lo = base[1] - longer * (base[1] - base[0])
+        if longer > 1:                                               # (a drift seen for longer is no swing: a small dip in it would be lost in how far it went)
+            i0, i1 = np.searchsorted(t, lo), np.searchsorted(t, base[1])
+            if i1 - i0 < 20 or np.std(y[i0:i1] - np.polyval(np.polyfit(t[i0:i1] - lo, y[i0:i1], 1), t[i0:i1] - lo)) < SWINGS * fast_noise(y[i0:i1]):
+                continue
+        got = _carried_on(t, y, (lo, base[1]), b, k)
+        if got:
+            return got
+    return None
+
+
+def _carried_on(t: np.ndarray, y: np.ndarray, base: Tuple[float, float], b: float, k: float) -> Optional[Dict]:
     """{goes: True} when the window (base[1], b] is what the same course led to before: the baseline's course is looked for in the past
     (any shift by at least the whole window, a constant offset allowed), and what followed it there is laid on the window.
     {goes: False, t, up, z, stay} when it is not, though two places of the past or more foretold the same. None: no such motion."""

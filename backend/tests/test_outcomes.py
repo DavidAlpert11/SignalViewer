@@ -120,3 +120,16 @@ def test_a_position_made_here_has_its_outcome_and_its_numbers(tmp_path):
     ids = ["derived/" + s.add_derived("affine", [f"{r}/u.{k}"], {"gain": 1, "bias": 0}, f"moved.{k}").name for k in ("lat", "lon", "alt")]
     assert of_track(s, *ids, [])["end"]["kind"] == "impact"
     assert {x["key"] for x in of_object(s, ObjectTrackRequest(lat=ids[0], lon=ids[1], alt=ids[2]), "uav")["rows"]} >= {"mach", "nz"}
+
+
+@pytest.mark.parametrize("noise,rate", ((0, 5), (.5, 5), (1, 5), (1, 1)))
+def test_a_noisy_height_does_not_move_the_landing(noise, rate):
+    """The ground was the lowest height there was: with 1 m of noise the touchdown was found 5 s late at 5 Hz and 20 s late at 1 Hz, 240 - 600 m along the runway."""
+    from svcore import outcomes
+    for seed in range(4):
+        r = np.random.default_rng(seed)
+        t = np.arange(0, 300, 1 / rate)
+        x = np.where(t < 100, 60 * t, 6000 + np.minimum(60 * (t - 100) - 1.3 * (t - 100) ** 2, 700) * (t < 123) + 700 * (t >= 123))
+        h = np.maximum(300 - 3 * t, 0.0) + noise * r.normal(size=len(t))
+        end = outcomes.the_end(t, np.full(len(t), 32.0), 34.0 + np.degrees(x / 6378137 / np.cos(np.radians(32))), h, np.zeros(len(t)))
+        assert end["kind"] == "landed" and abs(end["t"] - 100) < 1.6, (seed, end)

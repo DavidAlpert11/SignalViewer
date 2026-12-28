@@ -11,6 +11,7 @@ import { isEmptyStart, openTemplateNow } from "./smartStart";
 import { getPrefValue, setPref } from "./prefs";
 import { openTemplates } from "./templateMenu";
 import { addable, asAim, candidateObject, byPosition, heldAims, resolveFrames, candidateSource, firstSource, isAdded, objectColors, positionCounts, positionNote, addedSummary } from "./objectAdd";
+import { isUnplaced } from "./flatGround";
 import { setpointPairs } from "./desired";
 import { classOfSegment, detectObjects, parseName, QUAT, type Candidate } from "./objectDetect";
 import { api, type ChainElement, type ChainResult } from "./api";
@@ -27,7 +28,7 @@ import { BYTE_COL } from "./messages";
 import { splitPlain } from "./plainNames";
 import { plotPairsAsked } from "./whichRecordings";
 
-export type FindId = "gnc" | "pairs" | "objects" | "truthnav" | "navcheck" | "angles" | "states" | "copies" | "effort" | "bytes" | "envelope";
+export type FindId = "gnc" | "pairs" | "objects" | "truthnav" | "navcheck" | "angles" | "states" | "copies" | "effort" | "bytes" | "envelope" | "flat";
 export interface Find {
   id: FindId;
   n: number;
@@ -263,10 +264,11 @@ async function endToEnd(run: RunInfo) {
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
   try { ch = await chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))); } catch { ch = null; }
   const mapTab = await drawRunMap(run, ch);
-  // a person who went to another recording meanwhile is not brought back: its tabs are made, and stand
-  let away: string | null = null;
-  const look = () => { const now = useApp.getState(), at = activeTab(now.ws), of = tabRun(at, now.runs); if (mapTab && of && of !== run.id) away = at.id; };
-  await navigationCheck(run, ch, look);
+  // a person who went to another tab meanwhile - of this recording or another - is not brought back: the tabs are made, and stand
+  let away: string | null = null, mine = mapTab, made = false;              // mine: the tab opened here last
+  const here = () => activeTab(useApp.getState().ws).id, look = () => { if (mapTab && here() !== mine) away = here(); };
+  await navigationCheck(run, ch, () => { made = true; look(); });
+  if (made && !away) mine = here();
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
   if (ch && tabs.length) { await turnsDrawn(tabs, ch); if (!away) look(); actions.plotTabs(tabs); }
@@ -512,6 +514,9 @@ export function findIn(run: RunInfo, runs: RunInfo[], onMap: (c: Candidate) => b
   const cands = detectObjects(run).candidates.filter(addable);
   const fresh = cands.filter((c) => !onMap(c));
   if (fresh.length) out.push({ id: "objects", n: fresh.length, why: cut(fresh.map((c) => `${c.name} (${[c.picks.lat?.name ?? c.picks.px?.name, c.picks.lon?.name ?? c.picks.py?.name].filter(Boolean).join(", ")})`)) });
+  // XY-1: pairs of x and y may be places: offered where nothing with a place of its own is found (the two are on no map together)
+  const flat = cands.length ? [] : detectObjects(run).flat.filter((c) => isUnplaced(c) && !onMap(c));
+  if (flat.length) out.push({ id: "flat", n: flat.length, why: cut(flat.map((c) => `${c.name} (${c.picks.px!.name}, ${c.picks.py!.name})`)) });
   const tn = truthNavPairs(cands);
   if (tn.length) out.push({ id: "truthnav", n: tn.length, why: tn.map((p) => `${p.truth.name} ↔ ${p.nav.name}`) });
   // N7: a navigation solution with its IMU (or a velocity of its own): its consistency checks
@@ -546,9 +551,9 @@ const byteColumns = (run: Pick<RunInfo, "signals">) => data(run).filter((s) => B
 export const FIND_LABEL: Record<FindId, TKey> = {
   gnc: "fndGnc",
   pairs: "fndPairs", objects: "fndObjects", truthnav: "fndTruthNav", navcheck: "fndNavCheck", angles: "fndAngles", states: "fndStates", copies: "fndCopies",
-  effort: "fndEffort", bytes: "fndBytes", envelope: "fndEnvelope",
+  effort: "fndEffort", bytes: "fndBytes", envelope: "fndEnvelope", flat: "fndFlat",
 };
-export const findLabel = (t: (k: TKey, p?: Record<string, string | number>) => string, f: Pick<Find, "id" | "n">) => (f.id === "gnc" && f.n === 1 ? t("fndGncOne") : t(FIND_LABEL[f.id], { n: f.n }));
+export const findLabel = (t: (k: TKey, p?: Record<string, string | number>) => string, f: Pick<Find, "id" | "n">) => (f.id === "gnc" && f.n === 1 ? t("fndGncOne") : f.id === "flat" && f.n === 1 ? t("fndFlatOne") : t(FIND_LABEL[f.id], { n: f.n }));
 
 const derivedSignals = () => useApp.getState().runs.find((r) => r.format === "derived")?.signals ?? [];
 /** Every map / 3D plot of every tab. */
@@ -556,6 +561,12 @@ const mapPlots = (): Plot[] => useApp.getState().ws.tabs.flatMap((tb) => tb.plot
 /** The objects not on any map yet (L4: the same first recorded source, through any conversion). */
 export const onSomeMap = (c: Candidate) => mapPlots().some((p) => isAdded(c, p, derivedSignals()));
 const tabMap = (): Plot | undefined => activeTab(useApp.getState().ws).plots.find((p) => p.mode === "geo" || p.mode === "3d");
+
+/** The list of what was found, on the tab's map (an empty map first when the tab has none). */
+export function chooseObjects(why = false) {
+  const plotId = tabMap()?.id ?? actions.addObjectsToMaps([]);
+  if (plotId) useApp.setState({ objectDialog: { plotId, ...(why ? { why: true } : {}) } });
+}
 
 function say(text: string, undo = false) {
   const st = useApp.getState();
@@ -646,6 +657,7 @@ export async function runFind(id: FindId, run: RunInfo) {
     }
     else if (id === "objects") await addFoundObjects(detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)));
     else if (id === "truthnav") { const p = truthNavPairs(detectObjects(run).candidates)[0]; if (p) await compareTruthNav(p); }
+    else if (id === "flat") chooseObjects();        // only a person knows whether an x and a y are a place
     else if (id === "angles") await anglesFromQuaternions(run);
     else if (id === "navcheck") await navigationCheck(run);
     else if (id === "states") showStates(run.signals.filter((s) => s.labels).map((s) => s.id), translate(L, "fndStatesTab"));

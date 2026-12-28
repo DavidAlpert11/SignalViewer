@@ -28,7 +28,11 @@ export default function TolPropose({ runs, rows, windows, tols, setTols }: {
     setTols({ ...tols, signals: { ...tols.signals, ...Object.fromEntries(set.map((p) => [p.name, { ...tols.signals[p.name], abs: p.abs }])) } });
     setGot(null);
     useApp.getState().toast({ kind: "info", text: translate(lang, "tolProposeSet", { n: set.length }),
-      action: { label: t("undo"), run: () => setTols(tols) } });
+      action: { label: t("undo"), run: () => {                      // (what was typed since stays)
+        const now = useApp.getState().compareTol, signals = { ...now.signals };
+        for (const p of set) if (signals[p.name]?.abs === p.abs) { const { abs: _, ...rest } = signals[p.name]; if (Object.keys(rest).length) signals[p.name] = rest; else delete signals[p.name]; }
+        setTols({ ...now, signals });
+      } } });
   };
   const unit = (p: TolProposal) => { const rid = runs.find((r) => all.some((x) => x.id === r && x.signals.some((s) => s.name === p.name))); return rid ? signalUnit(all, `${rid}/${p.name}`) : null; };
   if (!got) return (

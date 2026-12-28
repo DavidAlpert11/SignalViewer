@@ -237,7 +237,9 @@ def estimate(signals: Sequence[Series], yaw: Optional[Series] = None, floor: Opt
     wind, wsd = np.zeros((N, 2)), np.full(N, np.inf)
     f = acc + np.array([0.0, 0.0, G])
     if yaw is not None:
-        (psi,), k3 = _known((yaw[0], np.unwrap(np.nan_to_num(np.asarray(yaw[1], dtype=np.float64)))), g)
+        psi0 = np.asarray(yaw[1], dtype=np.float64)
+        has = np.isfinite(psi0)                                                  # (a missing heading was read as north)
+        (psi,), k3 = _known((np.asarray(yaw[0], dtype=np.float64)[has], np.unwrap(psi0[has])), g)
         psi = np.where(_back(k3, n3) <= known, _back(psi, n3), np.nan)
         wind, wsd = _wind(vmid3, psi, (agl > 5.0) & (np.linalg.norm(f, axis=1) > 0.6 * G))
     knows = wsd < 1.5
@@ -247,8 +249,8 @@ def estimate(signals: Sequence[Series], yaw: Optional[Series] = None, floor: Opt
     along = (np.sum(f[:, :2] * air, axis=1) + f[:, 2] * vmid[:, 2]) / np.maximum(V, 1e-6)
     across = np.sqrt(np.maximum(np.sum(f ** 2, axis=1) - along ** 2, 0.0))
     felt = np.linalg.norm(f, axis=1)
-    loose = np.where(V > 5.0, across - 0.1 * np.abs(along), felt) < 0.35 * G      # (a hard push or drag, seen a little aslant, is no lift)
-    loose &= np.linalg.norm(acc, axis=1) > 0.35 * G
+    unlifted = np.where(V > 5.0, across - 0.1 * np.abs(along), felt) < 0.35 * G   # (a hard push or drag, seen a little aslant, is no lift)
+    loose = unlifted & (np.linalg.norm(acc, axis=1) > 0.35 * G)
     # how fast it comes down, and how fast it loses energy, for each metre through the air
     step = np.nan_to_num(np.linalg.norm(vmid3 - np.c_[W, np.zeros(N)], axis=1)) * DT
     way = np.cumsum(step)
@@ -284,6 +286,9 @@ def estimate(signals: Sequence[Series], yaw: Optional[Series] = None, floor: Opt
     mosts = np.zeros(N)                                                          # the fastest steady loss of energy so far
     most, best, still, for_ = 0.0, 0.0, 0, 0                                     # (best: that of a stretch it came down in)
     falling: Optional[bool] = None
+    shows: Optional[Tuple[float, float]] = None                                  # the drag seen in this fall, and how sure
+    with np.errstate(invalid="ignore", divide="ignore"):
+        dragging = np.where(x > 0, y / np.maximum(x, 1e-9), np.nan)              # what brakes it along its way, as a drag
     stood = np.zeros(N, dtype=bool)
     hovered, flew, low = wingless, False, 15.0 if floor.by == "terrain" else 3.0
     mean_v, seen = 0.0, 0
@@ -303,14 +308,20 @@ def estimate(signals: Sequence[Series], yaw: Optional[Series] = None, floor: Opt
             continue
         if falling is None:
             falling = bool(loose[j])
-        for_ = for_ + 1 if bool(loose[j]) != falling else 0
+        # near its terminal speed it no longer gathers any: with no lift, and braked by the drag this fall has shown, it falls all the same
+        goes = bool(loose[j]) or falling and shows is not None and bool(unlifted[j]) and slope_now[j] < 0 and 0.5 * shows[0] < dragging[j] < 2 * shows[0]
+        for_ = for_ + 1 if goes != falling else 0
         if for_ >= 8:                                                            # 1.6 s of it: a push of the stick is not a fall
-            falling, for_ = not falling, 0
+            falling, for_, shows = not falling, 0, None
         still = still + 1 if gs[j] < 2.0 and slope_now[j] > -3.0 and agl[j] > 5.0 and not falling else 0
         if still >= 15:
             hovered = stood[j] = True
         if falling:
             state[j], shown = 1, None
+            if drag[j]:
+                shows = float(cd[j]), float(csd[j])
+            elif shows is not None and not loose[j]:
+                drag[j], cd[j], csd[j] = True, shows[0], shows[1]
             how[j] = 6 if along[j] > 0.5 else 4 if drag[j] else 5
             continue
         if hovered:

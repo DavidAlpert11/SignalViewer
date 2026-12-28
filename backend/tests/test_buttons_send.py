@@ -70,9 +70,10 @@ def _quiet(path):
     t0 = time.time()
     while time.time() - t0 < 240:
         s = S.load(path)
+        over = not L.running(s) and not loop.busy(s)     # (asked before the look: a round that ends between the two is looked at once more - its table is written then)
         for r in s.history:
             L.status(s, r.round)
-        if not L.running(s) and not loop.busy(s):
+        if over:
             return
         time.sleep(.1)
     raise AssertionError("still running")

@@ -111,9 +111,9 @@ export function wcSignalIds(runs: RunInfo[], rec: string[], names: string[]): { 
 /** What changed's answer as a case keeps it: the signals that changed (every one), the first ten by time with one
  *  sample period as each time's uncertainty, and the names a scope "tab" asked. */
 export function wcSnapshot(items: FirstChange[], names?: string[]): CaseSnapshot {
-  const moved = items.filter((x) => x.status === "changed" && !x.skip);
+  const moved = items.filter((x) => x.status === "changed" && !x.skip), others = moved.filter((x) => !x.isEvent);
   return { at: Date.now(), n: moved.length,
-    top: topOf(moved.filter((x) => x.t !== undefined && !x.isEvent).map((x) => ({ name: x.name, t: x.t!, ...(x.rate ? { u: 1 / x.rate } : {}) }))),
+    top: topOf((others.length ? others : moved).filter((x) => x.t !== undefined).map((x) => ({ name: x.name, t: x.t!, ...(x.rate ? { u: 1 / x.rate } : {}) }))),
     ...(names ? { signals: names } : {}) };
 }
 

@@ -93,11 +93,11 @@ export const isCoarse = (step: number | null | undefined): step is number => (st
 export const stepWords = (m: number, lang = "en") => (m < 1000 ? quantity(String(Math.round(m)), "m", lang) : quantity(m < 9500 ? (m / 1000).toFixed(1) : String(Math.round(m / 1000)), "km", lang));
 
 /** Height above sea level of an object at sample i (its altitude signal, by its reference; without
- *  one, on the ground / the sea). */
+ *  one, on the ground / the sea: a little over it, but where something comes down - on it). */
 export function heightAt(o: MapObject, tr: Track3, i: number): number {
   const g = tr.ground ? tr.ground[i] : 0;
   const ground = Number.isFinite(g) ? g : 0;
-  if (!tr.alt) return ground + (o.kind === "ship" ? 0 : o.kind === "vehicle" ? 0.5 : 2);
+  if (!tr.alt) return ground + (o.aim === "impact" || o.kind === "ship" ? 0 : o.kind === "vehicle" ? 0.5 : 2);
   const a = tr.alt[i];
   if (!Number.isFinite(a)) return NaN;
   if (o.altRef === "agl") return ground + a;
@@ -148,7 +148,8 @@ export function markHeight(alt: number | null, t: number | null, objects: MapObj
 }
 
 /** An object's values at the time (for the data box and the relations). */
-export interface ObjState { id: string; name: string; color: string; pos: import("cesium").Cartesian3; lat: number; lon: number; alt: number;
+export interface ObjState { id: string; name: string; color: string; /** as recorded: every number is of this place */ pos: import("cesium").Cartesian3;
+  /** where it is in the picture, on a smooth curve between the samples (smoothPath.ts): what is drawn of it, and the camera */ drawn: import("cesium").Cartesian3; lat: number; lon: number; alt: number;
   agl: number | null; /** how far apart the ground heights behind `agl` are, where that is coarse */ coarse: number | null; hdg: number | null; pitch: number | null; roll: number | null; gs: number | null; vs: number | null }
 export interface Readout { primary: ObjState; /** the compared object, and the moment shown (null: the end) */ second: ObjState | null; at: number | null; rel: { name: string; color: string; horiz: number; dz: number; slant: number; brg: number;
   closure: number | null; aspect: number | null; side: "L" | "R" | null }[] }
@@ -173,10 +174,10 @@ export const reducedMotion = () => { try { return window.matchMedia("(prefers-re
 
 /** FI 2: how far the camera stands to see a sphere of `radius` m whole in a view of w x h px - the view's angle is 60°
  *  across its wider side (Cesium's rule), the narrower side's is smaller; 15 % room around it, at least 300 m. */
-export function fitRange(radius: number, w: number, h: number): number {
+export function fitRange(radius: number, w: number, h: number, least = 800): number {
   const fov = (60 * Math.PI) / 180, aspect = w > 0 && h > 0 ? w / h : 1;
   const narrow = aspect >= 1 ? 2 * Math.atan(Math.tan(fov / 2) / aspect) : 2 * Math.atan(Math.tan(fov / 2) * aspect);
-  return Math.max((1.15 * radius) / Math.sin(narrow / 2), 800);   // a still object: the ground around it in view, not the camera on it
+  return Math.max((1.15 * radius) / Math.sin(narrow / 2), least);   // a still object: the ground around it in view, not the camera on it
 }
 
 /** A model's least size on the screen, times the object's size setting: over the whole track - and with the camera on it, where

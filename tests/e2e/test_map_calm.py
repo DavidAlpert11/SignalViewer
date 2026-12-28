@@ -12,6 +12,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import until  # noqa: E402
 from test_features import S, env, goto_folder, map_drawn, pg  # noqa: E402,F401
 from test_owner_map import CAM, LABELS, RINGS, run_on_the_map  # noqa: E402
 
@@ -42,7 +43,7 @@ def test_the_curtain_is_the_side_views_stands_on_the_ground_and_a_clean_picture_
     pg.wait_for_function(f"{CAM}.pitch < -88", timeout=20000)
     assert pg.evaluate(RELIEF) == []
     pg.locator(".g3-cam-side").click()
-    pg.wait_for_function(f"{CAM}.pitch > -12 && {SETTLED} && {RELIEF}.length > 30", timeout=60000)
+    until(pg, 150000, from_the_side=f"{CAM}.pitch > -12", ground_there=SETTLED, curtain=f"{RELIEF}.length > 30")      # (all its ground: a minute and more by the processor)
     lines = [x for x in pg.evaluate(RELIEF) if x[0] == 2]
     assert len(lines) > 30 and all(g is None or abs(low - g) < 6 for _, _, low, g in lines), lines[:5]
     assert S(pg, f"{PLOT}.curtain ?? null") is None                              # the view's own, nothing kept
@@ -62,7 +63,7 @@ def test_a_curtain_on_a_ground_still_coarse_is_not_drawn(pg):
     """The world's coarse ground is 80 m off beside the Kinneret while the map arrives: the lines ended in mid-air."""
     run_on_the_map(pg)
     pg.locator(".g3-cam-side").click()
-    pg.wait_for_function(f"{SETTLED} && {RELIEF}.length > 30", timeout=60000)
+    until(pg, 150000, ground_there=SETTLED, curtain=f"{RELIEF}.length > 30")
     pg.evaluate("(() => { const g = window.__svGlobe.widget.scene.globe; window.__h = g.getHeight; g.getHeight = function (c) { const h = window.__h.call(this, c); return h === undefined ? h : h + 80; }; window.__svGlobe.widget.scene.requestRender(); })()")
     pg.wait_for_function(f"{RELIEF}.length === 0", timeout=20000)
     pg.evaluate("(() => { const w = window.__svGlobe.widget; delete w.scene.globe.getHeight; w.scene.requestRender(); })()")
@@ -114,7 +115,7 @@ def test_the_first_map_has_few_controls(pg):
     """The budget of the map's plot (its head, chips and bar), of the bar alone, and every tool by its name in Ctrl+K."""
     run_on_the_map(pg)
     pg.evaluate("window.__sv.setState({ toasts: [] })"); pg.mouse.move(5, 5)
-    pg.wait_for_timeout(6000)                                                     # (what a drag does is said once, for five seconds)
+    pg.wait_for_function("[...document.querySelectorAll('.g3-cam-hint')].every((x) => getComputedStyle(x).opacity === '0')", timeout=60000)      # (what a drag does is said once, for five seconds)
     plot, bar = (pg.evaluate(f"({COUNT})('{s}')") for s in (".plot", ".map-bar"))
     n = pg.locator(".obj-chip").count()                                           # each object: its eye, its name, ×
     print(plot["names"])

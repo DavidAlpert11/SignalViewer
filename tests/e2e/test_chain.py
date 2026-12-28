@@ -4,6 +4,8 @@ names each planted fault in its stage; Settings carry the chain's bounds; Name y
 
     python -m pytest tests/e2e/test_chain.py -q
 """
+import time
+
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -79,9 +81,27 @@ def _answer(pg, value):
     pg.wait_for_function("!window.__sv.state().promptDialog")
 
 
+def test_a_person_who_went_to_another_tab_meanwhile_is_not_brought_back(pg):
+    """Found by GitHub's slow machines (2026-12-28): the check's tabs were still being made, a person went to the recording's own map, and was thrown to *Map*."""
+    open_example(pg, "gncEndToEnd")
+
+    def late(route):
+        time.sleep(0.4)
+        route.continue_()
+    pg.route("**/api/derived", late)                                       # each made signal a little later
+    found_chip(pg, "gnc").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.check === 'map')", timeout=150000)
+    own = S(pg, "s.ws.tabs[0].id")
+    assert not S(pg, "s.ws.tabs.some((t) => t.check === 'navigation')")
+    pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs[0].id } }); })()")
+    pg.wait_for_function("(() => { const s = window.__sv.state(); return ['navigation', 'sensors', 'control'].every((c) => s.ws.tabs.some((t) => t.check === c)) && s.busy === 0; })()", timeout=90000)
+    pg.wait_for_timeout(1000)
+    assert S(pg, "s.ws.activeTab") == own
+
+
 def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     """N16b / N16c: the example ends in the air - End to end does not draw its fall by itself, Tools does when asked; the map's ⋯ ▸
-    *Where it would land if it fell now* asks which tracks and gives a moving impact point; an event marked ☆ is a
+    *Where it would come down* draws its points, which move with the time; an event marked ☆ is a
     finding the ready report lists; the report's panels are sized by dragging the lines between them"""
     open_example(pg, "gncEndToEnd")
     found_chip(pg, "gnc").click()
@@ -111,12 +131,9 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     pg.evaluate(f"window.__sv.setState(s => ({{ ws: {{ ...s.ws, activeTab: s.ws.tabs[{tab}].id }}, cursor: {{ ...s.cursor, on: true, t1: 120 }} }}))")
     plot = pg.locator(".plot").filter(has=pg.locator(".plot-more")).first
     plot.locator(".plot-more").click()
-    pg.get_by_text("Where it would land if it fell now").first.click()
-    pg.locator(".dialog.small .prompt-many").wait_for()                    # several tracks: which of them (all ticked)
-    pg.locator(".dialog.small .btn.primary").click()
-    pg.locator(".dialog.small input:not([type=checkbox])").wait_for()
-    _answer(pg, "")
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact' && o.name.endsWith('lands if it fell now'))))", timeout=60000)
+    pg.get_by_text("Where it would come down, from now").first.click()
+    pg.wait_for_function("(window.__svComesDown || []).some((x) => x.k >= 0 && x.cross.show)", timeout=60000)
+    pg.locator(".map-dock", has_text="Where it would come down").first.wait_for(timeout=10000)      # (a chip on a small map)
     assert not S(pg, "s.ws.tabs.some(t => t.name === 'If it fell now')")       # on the map only: no plot of its own
     # an event marked as a finding, then the ready report lists it
     pg.evaluate("window.__sv.setState({ panel: 'log' })")

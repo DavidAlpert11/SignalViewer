@@ -368,10 +368,10 @@ def test_what_changed_between_the_cursors(story):                              #
     @story.check("who leads whom above the clusters, a press opens the leader's")
     def _():
         pg.wait_for_selector(".wc-chain-list li")
-        lines = pg.locator(".wc-chain-list li").all_inner_texts()
-        m3 = next(x for x in lines if x.startswith("Motor3 → Roll"))
-        assert 0.08 <= float(m3.split("+")[1].split(" s")[0]) <= 0.18 and "causes" not in " ".join(lines)
-        assert any(x.startswith("Wind → ") for x in lines)
+        lines = [plain(x) for x in pg.locator(".wc-chain-list li").all_inner_texts()]
+        m3 = next(x for x in lines if x.startswith("Motor3 leads Roll by "))
+        assert 0.08 <= float(m3.split(" by ")[1].split(" s")[0]) <= 0.18 and "causes" not in " ".join(lines)
+        assert any(x.startswith("Wind leads ") for x in lines)
         before = pg.locator(".wc-cluster.open").count()
         pg.locator(".wc-chain-node").nth(2).click()                    # Motor3's node
         pg.wait_for_function(f"document.querySelectorAll('.wc-cluster.open').length === {before + 1}")

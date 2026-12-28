@@ -3,7 +3,7 @@ import { momentFull } from "../moment";
 import { actions, useApp, type MapObject, type Plot } from "../store";
 import { fmtNum, useT, type TKey } from "../i18n";
 import { altAt, angleUnitOf, fmtDistance, objectAt, trackTime, type ObjTrack } from "../mapObjects";
-import { errorAlong, pairOf, relation, type At } from "../relation";
+import { errorAlong, mayBeOne, pairOf, relation, type At } from "../relation";
 import { findPlace, shownPlaces } from "../places";
 import { fmtHud } from "../mapDefaults";
 import PairTable, { type PairStates } from "./PairTable";
@@ -132,7 +132,7 @@ export default function RelationPanel({ plot, objects, tracks, now }: { plot: Pl
         const tp = tracks[P.id], tq = S && !place ? tracks[S.id] : undefined;
         const alt = (tr: ObjTrack & { alt?: ArrayLike<number> | null }) => (i: number) => (tr.alt ? tr.alt[i] : NaN);
         const e = tp && tq ? errorAlong(tp, alt(tp), tq, alt(tq)) : null;
-        if (!e?.same) return null;
+        if (!e?.same || !mayBeOne(plot, P, S!)) return null;      // (the map draws none for those either)
         return (
           <label className="rel-err" title={t("errSurfaceHint")}>
             <input type="checkbox" checked={plot.errorSurface !== false} onChange={(ev) => actions.updatePlot(plot.id, { errorSurface: ev.target.checked ? undefined : false })} />

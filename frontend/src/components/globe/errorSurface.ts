@@ -1,6 +1,6 @@
 /* P9: the surface between a solution and its truth, coloured by the error */
 import { useEffect, useRef, useState } from "react";
-import { errorAlong, errorColor, pairOf } from "../../relation";
+import { errorAlong, errorColor, mayBeOne, pairOf } from "../../relation";
 import { heightAt } from "../globe3dParts";
 import type { GlobeView } from "./view";
 
@@ -17,7 +17,7 @@ export function useErrorSurface({ cz, widgetRef, updateRef, plot, objects, track
     const tp = P && tracks[P.id], tq = Q && tracks[Q.id];
     if (!P || !Q || !tp || !tq || plot.relPlace) { setErrInfo(null); w.scene.requestRender(); return; }
     const e = errorAlong(tp, (i) => heightAt(P, tp, i), tq, (j) => heightAt(Q, tq, j));
-    if (!e || !e.same) { setErrInfo(null); w.scene.requestRender(); return; }
+    if (!e || !e.same || !mayBeOne(plot, P, Q)) { setErrInfo(null); w.scene.requestRender(); return; }
     const on = !plot.relHidden && plot.errorSurface !== false && !lightMode;
     setErrInfo({ p95: e.p95, shown: on });
     if (on) {

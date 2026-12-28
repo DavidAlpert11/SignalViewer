@@ -1,5 +1,5 @@
 /* The places of the session and the person's own */
-import { type MutableRefObject, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { visualOrder } from "../../mapObjects";
 import { cornerNormals, requestMesh } from "../../placeModel";
 import { placeIconSvg } from "../../places";
@@ -8,7 +8,7 @@ import type { Place } from "../../store";
 import { terrainAt } from "../globe3dParts";
 import type { GlobeView } from "./view";
 
-export function usePlacesDrawn({ cz, widgetRef, clean, lightMode }: GlobeView, { placesRef, placesKey, meshVer, pole, near }: { placesRef: MutableRefObject<Place[]>; placesKey: string; meshVer: number; pole: number; near: (p: Place) => boolean }) {
+export function usePlacesDrawn({ cz, widgetRef, scene3, live, clean, lightMode }: GlobeView, { placesKey, meshVer, pole, near }: { placesKey: string; meshVer: number; pole: number; near: (p: Place) => boolean }) {
   /* P7: the places - a point is its icon on a thin pole from the ground, with its name; a line / an area is
      draped on the ground (ground primitives; in the light mode, for the frame rate, plain lines 2 m over the
      ground the terrain has under each vertex) */
@@ -22,13 +22,13 @@ export function usePlacesDrawn({ cz, widgetRef, clean, lightMode }: GlobeView, {
     for (const g of G.ground) w.scene.primitives.remove(g);
     G.ground = [];
     G.bills = w.scene.primitives.add(new cz.BillboardCollection());
-    G.labels = w.scene.primitives.add(new cz.LabelCollection());
+    G.labels = scene3.current.placeLabels = w.scene.primitives.add(new cz.LabelCollection()) as import("cesium").LabelCollection;
     G.poles = w.scene.primitives.add(new cz.PolylineCollection());
     const font = `600 12px ${getComputedStyle(document.body).fontFamily}`;
     const ground = (lat: number, lon: number) => terrainAt(cz, w, lat, lon) ?? 0;
     const bodies: string[] = [];
     const models: string[] = [];
-    for (const p of placesRef.current) {
+    for (const p of live.places) {
       const col = cz.Color.fromCssColorString(p.color || "#d29922");
       if (p.kind === "point") {
         const h = p.alt ?? ground(p.lat, p.lon);
@@ -120,9 +120,8 @@ export function usePlacesDrawn({ cz, widgetRef, clean, lightMode }: GlobeView, {
     G.labels!.show = !clean;
     (window as unknown as { __svBodiesDrawn?: string[] }).__svBodiesDrawn = bodies;   // for tests
     (window as unknown as { __svModelsDrawn?: string[] }).__svModelsDrawn = models;     // for tests: the 3D models whose mesh is in the scene
-    (window as unknown as { __svPlacesDrawn?: string[] }).__svPlacesDrawn = placesRef.current.map((p) => p.name);   // for tests
+    (window as unknown as { __svPlacesDrawn?: string[] }).__svPlacesDrawn = live.places.map((p) => p.name);   // for tests
     w.scene.requestRender();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, placesKey, lightMode, meshVer, pole, clean]);
-  return placeGfx;
 }
