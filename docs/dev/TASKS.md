@@ -33,6 +33,9 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | Task | Status | What is left |
 |---|---|---|
 | **REL 1.64.0** | RELEASED 2026-12-27: `v1.64.0` on 325599d9; it holds all of 1.63.0, which was never tagged | the owner: approve `pypi` in the build run; copy the packages and `latest.json` into the updates folder |
+| **SWP-1** | **NEXT (owner, 2026-12-28): into 1.65, before the preview**, by a new session. Spec: *SWP-1* under *Open specs* | all of it: only looked into, nothing built |
+| **AGT-1** | proposed by the owner 2026-12-28 (how the agents work); my answer is in *AGT-1*; waits for his word on it | - |
+| 1.65, the full run on GitHub | 52319678412 on 3c2be1e7 (H in): all green but 3 browser tests of part 4/8, see the Log | find whether each is the app's or the test's; fix; run again |
 | **1.65** | **IN WORK since 2026-12-27**, a managing session with agents: `RUN_1_65.md` (order, owners of files, *Done when*); specs in *1.65* below. The letters: the next table | CMP-1: he said yes (its section, *Second proposal*). MAP-1: he said to go by the default |
 
 **1.65, letter by letter** (updated at every merge; branches `claude/v165-<letter>`):
@@ -242,6 +245,36 @@ ONE place (a card) and the screens, the menus, the CLI, the agents, the report a
 **A trial before any decision:** operations on signals (DRV-1 touches them anyway): one card = its name in both languages, what it takes, its options, its units, how it is computed, where it is offered. The measure: a new operation is added in ONE file and its test, and appears in the menu, *Create*, Ctrl+K, the CLI and *Make also for* by itself; no old session changes. It works: the next areas, map objects
 first (IMP-2 and XY-1 touch them). It does not: only this area was touched.
 
+**SWP-1 Sweeps: reaching what is there, and a search that can start from nothing** (owner, 2026-12-28, after running his own exe). He agreed to: all of it into 1.65 in the order below, the preview after it.
+His words, shortened: no choice of folder for a template or a study; the results folder not found; runs per round not controllable (8192, then 2048, then "suddenly 20, with no way back"); the exe must start in its own folder;
+not clear how a round of 20 moves towards the best; *until converged* is behind a menu, and its button had to be found; **"it seems the optimization was only on the result we chose, with no try to choose parameters through the constraints -
+the most important, else it has no chance to converge"**. Second message: buttons were taken away for lack of room, but some things must be found easily.
+
+*Seen in the code 2026-12-28 (3c2be1e7):*
+
+1. **The search is blind to the limits.** `next_sets.next_runs` gets hold / does not hold only. With no combination that holds, `order` is empty, *best* and *edge* find nothing and the round is `exhausted`. Tried: x, y in 0..100, goal the smallest x + y, one limit
+   (inside a circle): 9 runs or 25, none holding -> nothing proposed; 2 of 25 holding -> 110 (the true best about 109.5) after about 90 runs. `genetic._fitness` does use how far the first failed limit is (`failed.by`), not scaled and only the first; the
+   outside optimizer (`loop._state`) is told only `holds`. His own study was not seen: ask for it.
+   *To build:* for every combination, how far each limit is broken, each scaled by its own spread, worst scenario, summed; none holds -> go where that is smallest (refine, step past the end, some spread); some hold -> as today, with the edge.
+   A run with no result is not "far", it is unknown. Each round says, a limit at a time, how far the nearest is. Tests: the three cases above, a limit far from the start, two limits against each other, no solution at all (said so, never "converged").
+2. **Text values break *near the best*.** A parameter with words (`fast, slow`) works in the pool and in genetic; `next_runs` raises ValueError (could not convert string to float). The screen turns such a column into a design option by itself (`wordsOnly`),
+   which is why he says a string cannot be a parameter. *To build:* a word is a value like any other: near the best keeps the words of the best and tries the others; the user says whether it is a parameter or compared.
+3. **Runs per round.** Round 1 takes a grid (no number to set unless *The first* / *Spread* is chosen); later rounds *near* use `next.batch` (20), and the Run screen has no field for it: only `StudyPanel.tsx` (several systems together) has.
+   *To build:* one line above the Run button, always in sight: **each round [20] combinations - chosen [near the best] - run [one round / until converged] - stop when [...]**; the one button does what the line says. A sentence says how the round was chosen; each run has its reason.
+4. **Folders.** *Starts in* is in Advanced (default: the round's own folder): beside the command, offering the exe's folder. The results folder: a line in sight with a folder picker. *Save as...* for a study (today a place is asked only at the first save) and a template
+   (always `study_templates` in the app's folder); the place is shown.
+5. **Columns.** (a) A header line can be pasted and copied in sight (*Paste a header line* is in *More*). A header with tabs pasted in the empty row is read as one column and its values (`pasteColumns.parsePaste`): read it as names. (b) Several names added at once also after a header was
+   pasted. (c) At least / at most / optimize in sight in each row, not behind *+ limit or goal*. (d) Values already take ranges with steps (`1:1:9, 20:5:50`): say so where they are typed; limits on a result are only at least / at most there. (e) Names of the kinds -
+   proposed to him, not answered: Parameter to tune / Scenario (must hold in all) / Design option / Assumption / Result / Not used.
+6. **While a round runs.** Results are worked out again at most every 15 s, less often in a big round (`loop._snapshot`), at the end only when the user's own merge program is used. He says the app is loaded and nearly nothing can be reached. By default all cores but one run (`cores_default`), with no lower priority.
+   Not measured: do that first (his kind of round, the page's answers timed), then lower priority for the runs, a core more left free, and what is blocked with no reason opened.
+
+*Order:* 1, 2, 3, 6, 4, 5. *Done when:* a new user with an exe sets the folder, the round's size and *until converged* without a menu; the three cases of 1 pass; e2e in Hebrew too; a fresh reader's pass.
+
+**AGT-1 How the agents work** (owner, 2026-12-28; his proposal: Opus manages, Sonnet builds - Backend, Frontend, Debugging, QA -, Haiku looks, Fable on demand; 2-3 builders at once, independent review, tools for the routine; agent definitions, CLAUDE.md, docs, hooks; no source code changed). *My answer, waiting for his word:* yes, smaller.
+Builders by task, not by layer (nearly every task here crosses both sides): `builder` (Sonnet, own worktree), `reviewer` (Sonnet, fresh, does not edit), `explorer` (Haiku, read only), `architect` (Fable, on demand). Debugging stays with the builder, then the manager. Hooks only for what must never
+happen (force push, tags, the version, a commit of a build). A short section in CLAUDE.md, the rest in one skill. What stays the owner's: the version, tags, the preview.
+
 **OPEN-1 What else is open** (he asked, 2026-12-27: "before a plan - do you see other open things in the app?"). *Reproduced today on 1.64:* (1) CMP-1 again: 4 s missing of 20, tolerance 5 % or 0.1: `compare` says PASS, 0 % outside, exit 0, no word of what is missing, in the JSON neither - a wrong answer
 shown as right, so it comes first; a difference of 1e-5 beside an all-zero reference is FAIL, 100 % outside. (2) One operation on linked files puts three messages over the plot at once (made / also made / coloured by recording): one message would do. (3) In the crash picture the distance's label lies on the ✕.
 (4) `npm audit`: one high notice, `dompurify` 3.4.16 inside Cesium; whether the app is touched was not checked; an update of the lock file. *From the lists, not checked again:* Sweeps was never declared done (A1, A5: the last signers); fewer controls (B5: a proposal with pictures, his decision); new people on the whole app (B7); editors for `checks.json` / `site.json` / `model.json`
@@ -320,6 +353,8 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, the full run 52319678412 on 3c2be1e7: backend green everywhere, 3 browser tests red, all in part 4/8, not looked into yet: `test_map_smooth::test_playback_redraws_the_map_without_the_panels` (20 draws not reached in 30 s), `test_rl_loading::test_open_dialog_starts_in_a_folder_that_is_there`
+  (Escape did not close the open dialog), `test_whose_answer::test_a_file_that_is_opened...[b-s-a]` (after *Next* the tab was bench.csv, not acceptance.csv: may be the app's). The owner said to put SWP-1 before the preview.
 - 2026-12-28, H (browser tests as stories) merged. The 14 old files were read against the five stories, then faults planted with other seeds than H's: 84 in made / what changed / where they parted found three that only the old tests caught (two in `WhatChanged.tsx`,
   one in `WhereParted.tsx`); each has a check in its story now and is caught. A second sample of 175 (compare 45, what changed 45, where they parted 45, made 40): none only the old tests catch, 105 that neither does. The menus were compared by reading only, beside H's own sample.
   `mutation_check.py` fell when an old test reached none of the chosen files - fixed. On the merged tree: quick check green (1,738), the stories and `test_features` green (136, 128 parts). Not run on it yet: the whole browser suite and the whole backend (the full run on GitHub, next).
