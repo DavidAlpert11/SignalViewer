@@ -23,12 +23,16 @@ say it that way to the user.
 ## A run against a golden run
 
 ```bash
-signalviewer-cli compare GOLDEN RUN... [--signals "A, B"] --tol-pct 2 [--tol-abs X] [--tol-time S] [--allow-outside PCT] --json
+signalviewer-cli compare GOLDEN RUN... [--signals "A, B"] --tol-pct 2 [--tol-abs X] [--tol-range PCT] [--tol-time S] [--allow-outside PCT] --json
 ```
 
 Every signal both runs have, the most different first: RMS and largest difference, correlation, pass / fail. A
 sample passes within the larger of `abs` and `pct` of the golden value; `--tol-time` lets a run be that much early
-or late. Every sample of both runs counts (a 5 ms excursion fails). Per-signal tolerances in a file:
+or late; `--tol-range` (`"pct_range"`) is a percent of how much the golden signal moves around that moment. Three answers in
+`within`: `pass`, `fail`, `unknown` - data missing for `missingPct` % of the time: status `error`, exit code 2; say "cannot
+tell", never "passed". No tolerance is narrower than the noise (`belowNoise`: it was, and the noise judged). Beside it `noise`
+says whether the two are the same at all (`verdict`, `times`, `t` - from when, `delay` - only later in time): report both, a
+pass is not "the same". Every sample of both runs counts (a 5 ms excursion fails). Per-signal tolerances in a file:
 
 ```json
 {"default": {"abs": 0.5}, "signals": {"Speed": {"abs": 1.0}, "RPM": {"pct": 3, "outside_pct": 1}, "Gear": {"skip": true}}}
