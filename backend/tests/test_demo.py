@@ -122,7 +122,7 @@ def _a_run_costs(tmp_path, n=100):
     return (wall.process_time() - t) / n
 
 
-def test_the_demo_converges_in_a_minute_with_10x_fewer_runs(tmp_path, monkeypatch, capsys):
+def test_the_demo_converges_in_a_minute_with_10x_fewer_runs(tmp_path, monkeypatch, capsys, no_waiting):
     """W18's Done when, through the CLI with the default settings (the panel calls the same functions). *In a minute* by the tests' clock (study_clock.py):
     the 30 ms each program takes, so many at once, and every wait of the engine's - not how fast this machine computes, which failed it on a busy or a
     small one (61.9 s against 60). What the engine computes is held beside a unit of the same machine: the simulator's own runs. A real wrapper: test_study_real_runs.py."""
@@ -141,9 +141,11 @@ def test_the_demo_converges_in_a_minute_with_10x_fewer_runs(tmp_path, monkeypatc
     print(f"demo: {took:.1f} s ({programs:.1f} s of its programs), {rounds} rounds, reached at {hit and hit['runs']} runs, saving {p['saving']}x; "
           f"the engine computes {computed / runs / unit:.1f} x a run's own time; {out[-1]}")
     assert code in (0, 3)
-    assert hit is not None and p["saving"] >= 10 and took < 60
-    assert took - programs < rounds                                   # what the engine waits for by itself: 0.2 s a round when this was written
-    assert computed / runs < 10 * unit                                # what it computes for a run: 3.6 x the simulator's own then
+    assert hit is not None and p["saving"] >= 10
+    if no_waiting is not None:                                        # (with SV_REAL_RUNS the wall's clock is this machine's speed)
+        assert took < 60
+        assert took - programs < rounds                               # what the engine waits for by itself: 0.2 s a round when this was written
+        assert computed / runs < 10 * unit                            # what it computes for a run: 3.6 x the simulator's own then
     assert out[-1].startswith("Found the full-grid optimum within 0.5 %")
     # determinism: the same rounds again
     capsys.readouterr()

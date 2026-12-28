@@ -17,7 +17,7 @@ import threading
 
 import pandas as pd
 import pytest
-from study_clock import going, no_waiting, time, wall  # noqa: F401
+from study_clock import going, no_waiting, on_the_wall, time, wall  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -173,6 +173,25 @@ class Walk:
         assert r.status_code in ok, (r.status_code, r.text, self.pressed)
         return r
 
+    def kill(self, clean, ahead):
+        """Its clock, and its programs', as much ahead of the wall's as the one of this test."""
+        code = (f"import sys, time; sys.path.insert(0, {os.path.dirname(HERE)!r}); from svcore import loop, study as S; from svcore.launch import outside; it = outside.Outside; "
+                f"it.now = lambda self: time.time() + {ahead!r}; it.of_file = lambda self, t: t + {ahead!r}; loop.run_round(S.load({self.path!r}), clean={clean!r})")
+        p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env={**os.environ, "WALK_AHEAD": repr(ahead)})
+        was, end = self.starts(), wall.time() + 20
+        while self.starts() == was and p.poll() is None and wall.time() < end:
+            wall.sleep(.01)
+        wall.sleep(self.rnd.random() * .1)
+        if p.poll() is None:
+            p.kill()
+        p.wait()
+        if self.rnd.random() < .5:                                                  # (opened again at once, or when the runs it had started have ended)
+            self.orphans()
+        for memory in (loop._LOOKED, loop._CUT, L.LATE, L._POLLS, L._SEEN):                            # ... and started again: it remembers nothing
+            memory.clear()
+        web.get("/api/sweeps/loop/progress", params={"study_path": self.path})
+        self.orphans()
+
     def press(self, what):
         s = self.study()
         clean = self.rnd.choice([True, False]) if self.clean == "ask" else None
@@ -191,21 +210,8 @@ class Walk:
             time.sleep(self.rnd.random() * .25)
             self.post("/api/sweeps/loop", action="stop_now")
         if what == "kill":                                                          # the app's own process, in the middle of a round
-            code = f"import sys; sys.path.insert(0, {os.path.dirname(HERE)!r}); from svcore import loop, study as S; loop.run_round(S.load({self.path!r}), clean={clean!r})"
-            p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            was, end = self.starts(), wall.time() + 20
-            while self.starts() == was and p.poll() is None and wall.time() < end:
-                wall.sleep(.01)
-            wall.sleep(self.rnd.random() * .1)
-            if p.poll() is None:
-                p.kill()
-            p.wait()
-            if self.rnd.random() < .5:                                              # (opened again at once, or when the runs it had started have ended)
-                self.orphans()
-            for memory in (loop._LOOKED, loop._CUT, L.LATE, L._POLLS, L._SEEN):                        # ... and started again: it remembers nothing
-                memory.clear()
-            web.get("/api/sweeps/loop/progress", params={"study_path": self.path})
-            self.orphans()
+            with on_the_wall() as ahead:
+                self.kill(clean, ahead)
             time.sleep(.5)
         if what == "send_written":
             k = L.written(s).round

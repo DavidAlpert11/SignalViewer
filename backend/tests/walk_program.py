@@ -9,6 +9,10 @@ import time
 here = os.path.dirname(os.path.abspath(__file__))
 
 
+def now():
+    return time.time_ns() + int(float(os.environ.get("WALK_AHEAD", 0)) * 1e9)
+
+
 def add(name, line):
     """One line more, whole: two programs that add to a file at one moment write over each other on Windows."""
     if os.name != "nt":
@@ -38,14 +42,14 @@ n = int(a[2])
 given = {a[3 + 2 * i].rpartition(":")[2]: a[4 + 2 * i] for i in range(n)}
 kind = given.get("controller") or given.get("mode") or ""
 g, wind, rec = float(given["q"] if kind == "LQR" else given["gain"]), float(given["wind"]), str(given.get("record")) == "1"
-stamp = late[5:] or f"{'R' if rec else ''}{number}@{time.time_ns()}"
+stamp = late[5:] or f"{'R' if rec else ''}{number}@{now()}"
 if not late:
     add(os.path.join(here, "starts.log"), json.dumps({"stamp": stamp, "kind": kind, "gain": g, "wind": wind}) + "\n")
 
 
 def ended(how_):
     """The journal's other half: what became of this start (a run that was stopped has no such line)."""
-    add(os.path.join(here, "ends.log"), json.dumps({"number": number, "at": time.time_ns(), "rec": rec, "kind": kind, "gain": g, "wind": wind, "end": how_}) + "\n")
+    add(os.path.join(here, "ends.log"), json.dumps({"number": number, "at": now(), "rec": rec, "kind": kind, "gain": g, "wind": wind, "end": how_}) + "\n")
 
 
 if not late:
@@ -61,10 +65,18 @@ out = os.path.join(here, "..", "out", "ship") if how["own"] else where
 os.makedirs(out, exist_ok=True)
 base = os.path.join(out, ("G%g_W%g%s" % (g, wind, "_" + kind if kind else "")) if how["by_inputs"] else "r_%s" % number)
 miss = "n/a" if g % 7 == 3 else "jam" if g % 7 == 4 else (g - 6) ** 2 + wind
-if how["late"] and os.name != "nt" and not late:                               # the program is over, and a child of it writes the result - up to so many seconds later
-    import subprocess
-    subprocess.Popen([sys.executable, os.path.abspath(__file__), "late=" + stamp, *a], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    sys.exit(0)
+if how["late"] and not late:                          # the program is over, and a child of it writes the result - up to so many seconds later
+    if "NO_PROCESS" in globals():                    # (study_clock.py: run in the test, where nothing can be forked)
+        import subprocess
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "late=" + stamp, *a], start_new_session=True)
+        sys.exit(0)
+    if hasattr(os, "fork"):
+        if os.fork():
+            os._exit(0)
+        os.setsid()
+        for fd in (0, 1, 2):
+            os.dup2(os.open(os.devnull, os.O_RDWR), fd)
+        late = stamp
 if late:
     import random
     time.sleep(random.random() * how["late"])
