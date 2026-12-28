@@ -46,12 +46,12 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | B | ARCH-2: the study engine | done 2026-12-28: `launcher.py` is the door of `svcore/launch/`; studies in the tests by a clock of their own (`tests/study_clock.py`), one real run of each kind stays (`test_study_real_runs.py`) |
 | C | TST-1, ARCH-2: build and layers | done 2026-12-28; seen on GitHub: packages in 15 minutes, the update tests on them green on the three systems, the backend tests red (pytest 9.2, newer pydantic, Windows' line ends: fixed, 5,980 green here with GitHub's own versions). Left: a green run there, then `nightly.yml` once |
 | D | ARCH-2: typed answers of objects and maps | done 2026-12-28: 29 routes, `frontend/src/api.gen.ts`; two rules without a shared table (a distance in words, `comparable`) |
-| E | MENU-1 and the small ones of OPEN-1 | not started |
-| I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; not started |
-| W | WCH-1 (What changed, Where they parted) | approved 2026-12-27; not started |
-| P | HIP-1 (the parallel plot's page) | approved 2026-12-27; not started |
+| E | MENU-1 and the small ones of OPEN-1 | in work since 2026-12-28, branch `claude/v165-E` |
+| I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; as P |
+| W | WCH-1 (What changed, Where they parted) | approved 2026-12-27; as P, after I |
+| P | HIP-1 (the parallel plot's page) | approved 2026-12-27; offered to a second account of the owner (branch `claude/v165-PIW`, P then I then W): ask him before starting it here |
 | G1 | DRV-1 | not started |
-| F | IMP-1, IMP-2: the numbers | not started |
+| F | IMP-1, IMP-2: the numbers | in work since 2026-12-28, branch `claude/v165-F` |
 | G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | not started |
 | H | Tests as stories | not started |
 
