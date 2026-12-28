@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { attitudeOf, derivedAttitude, guessRoles, mapObjectsFor, positionOpen, trackKey, trackOfClass, trackRequest } from "./mapObjects";
+import { visualOrder, attitudeOf, derivedAttitude, guessRoles, mapObjectsFor, positionOpen, trackKey, trackOfClass, trackRequest } from "./mapObjects";
 import { addable, firstSource, isAdded, linkAttitudes, objectSources, whyLines } from "./objectAdd";
 import { detectObjects } from "./objectDetect";
+import { heightAt, type Track3 } from "./components/globe3dParts";
 import type { MapObject, Plot } from "./store";
 import type { SignalInfo } from "./api";
 
@@ -136,5 +137,29 @@ describe("the attitude view takes the maps' objects (owner, 2026-12-09)", () => 
     const far = { tabs: [...ws.tabs, { plots: [{ id: "far", mode: "att" }] }] };
     expect(mapObjectsFor(far, "far").map((o) => o.id)).toEqual(["a", "b", "c"]);
     expect(mapObjectsFor(ws, "nowhere").map((o) => o.id)).toEqual(["a", "b", "c"]);
+  });
+});
+
+describe("names drawn letter by letter (the 3D labels know no direction)", () => {
+  const rev = (x: string) => [...x].reverse().join("");
+  it("keeps the dot between two parts on the side they share", () => {
+    expect(visualOrder("A · נוחת אם נפל")).toBe(`${rev("נוחת אם נפל")} · A`);
+    expect(visualOrder("ימין · A")).toBe(`A · ${rev("ימין")}`);
+    expect(visualOrder("phys · nav · נוחת")).toBe(`${rev("נוחת")} · phys · nav`);
+  });
+  it("a bracket and a number", () => {
+    expect(visualOrder("מטוס 12")).toBe(`12 ${rev("מטוס")}`);
+    expect(visualOrder("גובה (12 m)")).toBe(`(12 m) ${rev("גובה")}`);
+    expect(visualOrder("מטוס (מס 12)")).toBe(`(12 ${rev("מס")}) ${rev("מטוס")}`);
+    expect(visualOrder("XKF1[0] · נופל")).toBe(`${rev("נופל")} · XKF1[0]`);
+    expect(visualOrder("Δ -5 מטר")).toBe(`${rev("מטר")} Δ -5`);
+  });
+});
+
+describe("where something comes down is on the ground (IMP-1)", () => {
+  const tr = { t: new Float64Array([0]), lat: new Float64Array([32]), lon: new Float64Array([35]), alt: null, ground: new Float32Array([505]) } as unknown as Track3;
+  it("an impact with no height of its own; another object is drawn a little over it", () => {
+    expect(heightAt({ aim: "impact", kind: "aircraft" } as MapObject, tr, 0)).toBe(505);
+    expect(heightAt({ kind: "aircraft" } as MapObject, tr, 0)).toBe(507);
   });
 });

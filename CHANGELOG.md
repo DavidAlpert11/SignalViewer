@@ -36,12 +36,20 @@
 - **Where they parted orders the signals pair by pair.** One signal known only roughly no longer makes all the others *their order cannot be told*; it is said by itself (*known only to between 12 and 28 s: it may
   have been earlier*). Two whose windows overlap are a tie, always. Each one's window is drawn as a bar on one time axis. No *3e16 % of A's range* and no *1e15 times its noise* against a signal of zeros.
 - **Fixed - small numbers in that page:** they were rounded to six decimals, so 1e-9 was 0. The page now has every digit (and is larger for it).
-- **Where it would land if it fell now is worked out to the ground below, not to the height the track started from:** over a valley the point is further ahead, over a
-  hill nearer (at 75 m/s and 700 m, from a hill of 480 m over a valley at 10 m: 890 m ahead, it said 502). **The point moves in sessions saved before, too.** Where the
+- **Where it would come down, at every moment of a flight** (the map's *Tools*; it replaces *Where it would land if it fell now*): for every object with a height, from how it moved until the moment shown - the
+  point if it goes on as now, with a band around it; how far it can glide without a motor; and ✕, if nothing carries it from now. It moves as you play. One line says how it was worked out, and in a
+  recording that landed, how far the point is from the real landing. It is an estimate and says so: a turn or a descent still to come is not in it, and no motor is assumed. Nothing is asked any more
+  and no signals are made; the report's 3D page shows it too. The points of saved sessions stay. (API: `/api/objects/estimate`.)
+- **A simulation with only x and y can be put on the map:** pairs such as `car1.x` / `car1.y` (also `_x_m`, `pos_n` / `pos_e`, `north` / `east`) are offered in *+ Add an object* - never added by themselves, as an x and a y may be
+  something else. No height: they are on the ground. No origin is asked, for these and for a local NED or ENU: they stand on a plain ground squared in metres, seen from above and close; x to the right and y up, or
+  north and east where the names say so, and one press swaps them. *Where is it?* on the map puts all of them on the real map at once: one origin, and which way is up.
+- **The map moves more smoothly:** between two samples a vehicle - and the camera on it - goes on a smooth curve through every sample, not on straight pieces with a jerk at each one (a 5 Hz receiver with 0.3 m of noise: the
+  direction jumped by up to 26°, now by 6°). Never over a hole in the recording, and every number stays as recorded. On a computer that draws the map slowly, shadows and edge smoothing rest while something moves and are back as it stops.
+- **Fixed - the camera on an object crept upwards while playing** (from 35° to 70° above it in half a minute): it keeps the angle you gave it.
+- **The plain ground is drawn sharp**, and the box over it says the place in metres.
+- **A fall is worked out to the ground below, not to the height the track started from** - in the points of saved sessions, in the predicted fall of a recording that ends in the air, in the report and
+  from the command line: over a valley the point is further ahead, over a hill nearer (at 75 m/s and 700 m, from a hill of 480 m over a valley at 10 m: 890 m ahead, it said 502). Where the
   computer has no heights, or nothing says how the track's altitudes stand against them, it is the starting height as before.
-- **Where it would come down, from its motion so far (API: `/api/objects/estimate`):** for any object with a position over time - at each moment, from what was recorded up to
-  it: the wind once it has turned, whether something carries it, its glide ratio, the point if it goes on as now with a band around it, the area it can
-  reach without a motor, and the point if nothing carries it. A recording that ends on the ground also gets how far each point was from the real landing.
 - **Command line - new signals into a file:** `signalviewer-cli operations` lists the operations of *Create signals* (a derivative, filters, a difference, a mean...) and
   makes one of a recording's signals: `operations flight.bin --op lowpass --signals RATE.R --set cutoff=20 --out filtered.csv`. For AI agents it is a tool by itself.
 - **Fixed - Sweeps, a limit on a result named like `a__b`:** it is read again as a limit.
@@ -52,6 +60,9 @@
 - **Fixed - a menu stayed open over the map:** a right-click menu, the map's *Tools* and the *Map* layers close when you press anywhere else - on the map too: a click, a drag or the wheel - and with Esc.
   The other lists and small boxes of the app close the same way, and the button of a plot layout closes its own list.
 - **One message for one operation:** with files linked, a new signal said three things in three boxes over the plot; now one says what was made, for how many other files, and that the lines are coloured by recording when that is new.
+- **Fixed - where it would land stood in the air:** the ✕ was drawn at the vehicle's height; it stands on the ground now, in saved sessions too. In the report's 3D page
+  it also stopped after its first sixty places; it moves with the time to the end.
+- **Fixed - Hebrew names on the map:** the dot between two parts of a name (*A · …*) was drawn at the wrong end.
 - **Fixed - the distance on the map lay on the ✕:** *497 m straight to…* stands beside the point it leads to, at every zoom.
 
 ## 1.64.0 – 2026-12-27

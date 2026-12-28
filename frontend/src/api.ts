@@ -966,8 +966,9 @@ export const api = {
   chain: (runId: string, lang: string, opts?: Record<string, number>, model?: string, profile?: string) =>
     call<ChainResult>("/api/chain", { runId, lang, opts, model, profile }).then(sentences),
   /** N10: how often each position changes (a point aimed at holds between steps) */
-  /** the ballistic coefficient a track's own loss of energy fits (found = false: it keeps its energy - under thrust) */
-  objectDrag: (sources: string[]) => call<Answers["POST /api/objects/drag"]>("/api/objects/drag", { sources }),
+  /** IMP-2: where an object would come down from each moment, by its motion up to it (svcore/motion_estimate.py) */
+  estimate: (body: { lat: string; lon: string; alt: string; velocity?: string[] | null; yaw?: string | null; qw?: string | null; qx?: string | null; qy?: string | null; qz?: string | null; angleUnit?: "deg" | "rad" | null; kind?: string; points?: number }) =>
+    call<Answers["POST /api/objects/estimate"]>("/api/objects/estimate", body),
   objectHeld: (objects: string[][]) => call<Answers["POST /api/objects/held"]>("/api/objects/held", { objects }),
   objectPositions: (objects: { lat: string; lon: string }[]) =>
     call<{ objects: { valid: number; total: number }[] }>("/api/object_positions", { objects }),

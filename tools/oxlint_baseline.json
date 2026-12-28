@@ -16,6 +16,9 @@
  "src/components/FFTChart.tsx": {
   "react-hooks(exhaustive-deps)": 3
  },
+ "src/components/Globe3D.tsx": {
+  "react(immutability)": 1
+ },
  "src/components/GuideDialog.tsx": {
   "react(only-export-components)": 1
  },
@@ -38,14 +41,14 @@
  },
  "src/components/MapStory.tsx": {
   "react(immutability)": 1,
-  "react(refs)": 13,
+  "react(refs)": 4,
   "react(set-state-in-effect)": 1
  },
  "src/components/MessagesPanel.tsx": {
   "react(set-state-in-effect)": 2
  },
  "src/components/ObjectDialog.tsx": {
-  "react(set-state-in-effect)": 2
+  "react(set-state-in-effect)": 1
  },
  "src/components/Overlays.tsx": {
   "react(only-export-components)": 7,
@@ -103,6 +106,26 @@
  },
  "src/components/Welcome.tsx": {
   "react(only-export-components)": 2
+ },
+ "src/components/globe/MapDocks.tsx": {
+  "react(refs)": 2
+ },
+ "src/components/globe/camera.ts": {
+  "react(immutability)": 3,
+  "react(refs)": 2
+ },
+ "src/components/globe/follow.ts": {
+  "react(immutability)": 7,
+  "react(purity)": 1,
+  "react(refs)": 2,
+  "react(set-state-in-effect)": 1
+ },
+ "src/components/globe/near.ts": {
+  "react(immutability)": 1,
+  "react(refs)": 11
+ },
+ "src/components/globe/pointer.ts": {
+  "react(refs)": 1
  },
  "src/components/sweeps/Desk.tsx": {
   "react(use-memo)": 1

@@ -11,6 +11,7 @@ import numpy as np
 
 from svcore import chain as ch
 from svcore import chain_path as cp
+from svcore.ballistic import Floor
 
 HARD = 6.0                                       # m/s down at the ground: a hard landing is 3, a parachute 5
 LOW = 10.0                                       # m: nearer the ground than this the vehicle was at it
@@ -30,13 +31,14 @@ def crash_message(events: Sequence[Dict]) -> Optional[Tuple[float, str]]:
 
 
 def floor_under(alt: np.ndarray, ground: Optional[np.ndarray]) -> np.ndarray:
-    """the ground under each sample, in the altitude's own frame. A track that starts on the ground takes the terrain's shape from
-    there; one that starts well over it has the terrain itself; below it, the two are not in one frame: level with the start"""
+    """the ground under each sample, in the altitude's own frame - by the one rule for it (ballistic.Floor); where nothing says how the two
+    stand: level with the start"""
     a0 = float(alt[0])
     if ground is None or not np.isfinite(ground).any():
         return np.full(len(alt), a0)
     g = np.interp(np.arange(len(ground)), np.flatnonzero(np.isfinite(ground)), ground[np.isfinite(ground)])
-    return g if a0 > g[0] + 30.0 else a0 + (g - g[0]) if a0 >= g[0] - 30.0 else np.full(len(alt), a0)
+    shift = Floor.shift_of(a0, float(g[0]))
+    return np.full(len(alt), a0) if shift is None else g + shift
 
 
 def the_end(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.ndarray], ground: Optional[np.ndarray] = None,

@@ -225,8 +225,11 @@ def scene_data(store, spec: Dict) -> Dict:
     reaches = {o.get("name"): o.get("reach") for o in want}        # INS-L: the vehicle's half size (m), where it is known
     hidden = {o.get("name") for o in want if o.get("hidden")}      # P6
     looks = {o.get("name"): o.get("track") for o in want}
+    grounded = {o.get("name") for o in want if o.get("aim") == "impact" and not o.get("alt")}      # IMP-1: where something comes down is on the ground
     measured = {o.get("name") for o in want if o.get("cls") in ("truth", "navigation", "receiver")}
     models: Dict[str, Tuple[Dict, Optional[str]]] = {str(o.get("name")): (o["model"], o.get("run")) for o in want if o.get("model") and not o.get("aim")}
+    grid = nowhere(store, geo, [o for o in want if o.get("lat")])
+    paper = grid and not sc.get("relief")                     # XY-1: a drawing on a plain ground - close on the tracks, from above
     objs: List[Dict] = []
     for o in raw:
         t, lat, lon, alt = (np.asarray(o[k], dtype=np.float64) for k in ("t", "lat", "lon", "alt"))
@@ -248,7 +251,7 @@ def scene_data(store, spec: Dict) -> Dict:
                      "size": float(sizes.get(o["name"]) or 26), "reach": reaches.get(o["name"]) or None,
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
                      "cuts": np.searchsorted(keep, cut),                # after which of its points it has no place until the next one
-                     "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden, "one_of": o["name"] in measured,
+                     "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden, "paper": paper, "one_of": o["name"] in measured,
                      "own_model": _own_model(store, *models[o["name"]]) if o["name"] in models else None})
         objs[-1]["still"] = objs[-1]["own_model"] is not None and stands_still(objs[-1])      # a building: at its true size, always (as the app's map)
     _setpoints(objs)
@@ -258,10 +261,9 @@ def scene_data(store, spec: Dict) -> Dict:
     lat_all = np.concatenate([o["lat"] for o in shown])
     lon_all = np.concatenate([o["lon"] for o in shown])
     box = mapimage._padded((float(lat_all.min()), float(lon_all.min()), float(lat_all.max()), float(lon_all.max())), frac=0.45,
-                          min_m=float(geo.get("minSpan") or 3000.0))        # IN9: a small site (a structure) asks for a near box
+                          min_m=float(geo.get("minSpan") or (10.0 if paper else 3000.0)))        # IN9: a small site (a structure) asks for a near box
     s_, w_, n_, e_ = box
     lat0, lon0 = (s_ + n_) / 2, (w_ + e_) / 2
-    grid = nowhere(store, geo, [o for o in want if o.get("lat")])
     # the terrain: heights above sea level, north row first, west to east (as the picture's pixels)
     glat = np.linspace(n_, s_, GRID)
     glon = np.linspace(w_, e_, GRID)
@@ -289,7 +291,7 @@ def scene_data(store, spec: Dict) -> Dict:
         o["step"] = float(np.nanmax(steps)) if np.isfinite(steps).any() else None       # how far apart the heights under it are: what is read over them says so
         g = np.asarray(got, dtype=np.float64)
         g = np.where(np.isfinite(g), g, float(np.median(H)))
-        u = np.where(np.isfinite(o["alt"]), o["alt"], g + 2.0)
+        u = g.copy() if o["name"] in grounded else np.where(np.isfinite(o["alt"]), o["alt"], g + 2.0)
         if not np.isfinite(o["yaw"]).any():
             o["yaw"] = _course(e, n)                      # no angles at all: it points along its course
         o.update(e=e, n=n, u=u, g=g)
@@ -313,6 +315,8 @@ def scene_data(store, spec: Dict) -> Dict:
         places.append({**p, "e": e, "n": n, "u": u, "g": g, "tris": _solid(p, e, n, g)})
     _layers(store, objs, want, sc, lat0, lon0)
     _outcomes(store, objs, want, str(sc.get("primary") or shown[0]["name"]))
+    if sc.get("comesDown"):
+        _coming_down(store, objs, want, lat0, lon0, grid)
     if not sc.get("partsStill"):                          # (the map's Tools: the parts stand still)
         _moving(store, objs, want)
     seen: Dict = next((o for o in objs if o["name"] == sc.get("primary")), shown[0])
@@ -334,14 +338,14 @@ def scene_data(store, spec: Dict) -> Dict:
     plain = base.replace("+photo", "")
     base = base if grid or plain in mapimage.ATTRIB or mapimage._mine(plain) else "offline"
     return {"title": spec.get("title") or "", "lang": spec.get("lang") or "en", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
-            "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
+            "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base, "paper": paper,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
             "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "eventNames": bool(sc.get("eventNames")), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
             "aspect": min(3.0, max(0.5, float(sc["aspect"]))) if isinstance(sc.get("aspect"), (int, float)) else None,
-            "above": bool(sc.get("above", spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
+            "above": bool(sc.get("above", paper or spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
 
 
@@ -357,7 +361,9 @@ def _apart(o: Dict, q: Dict) -> float:
 
 
 def _one_vehicle(o: Dict, q: Dict) -> bool:
-    """One vehicle by two sources, as Globe3D.tsx oneVehicle has it."""
+    """One vehicle by two sources, as the app's map has it (components/globe/tracks.ts useKinds, mayBeOne)."""
+    if o.get("paper") and not (o.get("one_of") and q.get("one_of")):
+        return False
     return _apart(o, q) < (100 if o.get("one_of") and q.get("one_of") else 20)
 
 
@@ -496,6 +502,59 @@ def _layers(store, objs: List[Dict], want: List[Dict], sc: Dict, lat0: float, lo
                     o["events"].append({"t": te, "kind": kind, "text": str(ev.get("text") or "")[:60]})
         if not any(ev["kind"] == "mode" for ev in o["events"]):     # a log says its modes itself: never twice
             o["events"] += [{"t": float(a), "kind": "mode", "text": str(b)[:60]} for a, b in list(w.get("states") or []) if o["t"][0] <= float(a) <= o["t"][-1]]
+
+
+DOWN_WORDS = {
+    "en": {"title": "Where it would come down", "point": "if it goes on as now", "cross": "if nothing carries it from now",
+           "sinks": "as it sinks now: {g} m ahead for each metre down ({r})", "own": "not coming down: a glide as it had before, {g} m ahead for each metre down ({r})",
+           "typical": "not coming down: a typical glide, {g} m ahead for each metre down ({r}) - its own is not known",
+           "drag": "nothing carries it: it falls, with the drag it shows", "noDrag": "nothing carries it: it falls, no drag seen yet",
+           "pushed": "nothing carries it, a motor still pushes it: the fall if the motor stops now", "hovered": "it stood in the air before, so no glide is assumed: only the ✕",
+           "ground": "on the ground", "unknown": "not enough of its motion yet", "landed": "{d} from where it really landed", "impact": "{d} from where it really hit the ground",
+           "lines": "Full line: the point may be anywhere in it. Dashed: as far as it can glide.",
+           "note": "An estimate: it goes on as now - a turn or a descent still to come is not in it. No motor is assumed."},
+    "he": {"title": "איפה ירד לקרקע", "point": "אם ימשיך כמו עכשיו", "cross": "אם שום דבר לא מחזיק אותו מעכשיו",
+           "sinks": "כמו שהוא יורד עכשיו: {g} מ׳ קדימה על כל מטר ירידה ({r})", "own": "לא יורד עכשיו: גלישה כמו שכבר הייתה לו, {g} מ׳ קדימה על כל מטר ירידה ({r})",
+           "typical": "לא יורד עכשיו: גלישה רגילה, {g} מ׳ קדימה על כל מטר ירידה ({r}) - שלו לא ידועה",
+           "drag": "שום דבר לא מחזיק אותו: הוא נופל, עם הגרר שרואים", "noDrag": "שום דבר לא מחזיק אותו: הוא נופל, גרר עוד לא נראה",
+           "pushed": "שום דבר לא מחזיק אותו ומנוע עוד דוחף: הנפילה אם המנוע ייעצר עכשיו", "hovered": "הוא כבר עמד באוויר, ולכן לא מניחים גלישה: רק ה־✕",
+           "ground": "על הקרקע", "unknown": "עוד אין מספיק מהתנועה שלו", "landed": "{d} מהמקום שבו באמת נחת", "impact": "{d} מהמקום שבו באמת פגע בקרקע",
+           "lines": "קו מלא: הנקודה יכולה להיות בכל מקום בתוכו. קו מקווקו: עד לאן יוכל לגלוש.",
+           "note": "הערכה: הוא ממשיך כמו עכשיו - פנייה או ירידה שעוד יבואו לא נכללות. לא מניחים מנוע."}}
+
+
+# (as many moments as the app's map asks for: one more rarely known would say another distance at the same time)
+def _coming_down(store, objs: List[Dict], want: List[Dict], lat0: float, lon0: float, flat: bool) -> None:
+    """IMP-2: where each object would come down from each moment (`down`), as the app's map draws it (components/globe/comesDown.ts): the
+    answers of /api/objects/estimate, in the scene's metres; one for each vehicle. A bonus, as the layers."""
+    from fastapi import HTTPException
+    from app.routes.objects import EstimateRequest, _estimate
+    by_name = {str(w.get("name")): w for w in want}
+    done: List[Dict] = []
+    for o in objs:
+        w = by_name.get(o["name"]) or {}
+        if o.get("hidden") or o.get("aim") or o["kind"] in ("vehicle", "ship") or not w.get("alt") or any(_one_vehicle(q, o) for q in done):
+            continue
+        vel = w.get("vel") or []
+        try:
+            r = _estimate(EstimateRequest(lat=w["lat"], lon=w["lon"], alt=w["alt"], kind=o["kind"], points=1500, velocity=vel if len(vel) == 3 and all(vel) else None,
+                                          angleUnit=w["angleUnit"] if w.get("angleUnit") in ("deg", "rad") else None, **{k: w.get(k) for k in ("yaw", "qw", "qx", "qy", "qz")}))
+        except (HTTPException, KeyError, ValueError):
+            continue
+        if not r["t"]:
+            continue
+        done.append(o)
+
+        def place(p: Dict) -> List[Optional[List[float]]]:
+            la, lo = (np.array([math.nan if v is None else v for v in p[k]], dtype=np.float64) for k in ("lat", "lon"))
+            e, n = _enu(la, lo, lat0, lon0)
+            g = np.zeros(len(la)) if flat else np.asarray(basemap.ground_at(np.nan_to_num(la, nan=lat0), np.nan_to_num(lo, nan=lon0)), dtype=np.float64)
+            return [[round(float(a), 1), round(float(b), 1), round(float(c), 1)] if math.isfinite(a + b + c) else None for a, b, c in zip(e, n, g)]
+        how = [{"falls": h, "sinks": "sinks", "holds": h}.get(s, s) for s, h in zip(r["state"], r["how"])]
+        b, g_ = r["band"], r["glide"]
+        o["down"] = {"t": r["t"], "how": how, "glide": [[g_["mid"][i], g_["low"][i], g_["high"][i]] for i in range(len(how))], "point": place(r["point"]), "cross": place(r["cross"]),
+                     "band": [None if b["far"][i] is None else [b[k][i] for k in ("near", "far", "bearing", "half")] for i in range(len(how))], "area": r["area"],
+                     "off": r["landing"]["off"] if r["landing"] else None, "end": r["landing"]["kind"] if r["landing"] else None}
 
 
 def _outcomes(store, objs: List[Dict], want: List[Dict], primary: str) -> None:
@@ -711,6 +770,15 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
             ax.scatter([o["e"][a]], [o["n"][a]], [z[a]], s=70 * scale * scale, c=paper, marker=mapimage.AIM_MARK[o["aim"]], edgecolors=o["color"], linewidths=1.8 * scale,
                        zorder=5, depthshade=False, label=o["name"])
             continue
+        if o.get("down"):                              # IMP-2: where it would come down from here - an open ring if it goes on as now, ✕ if nothing carries it
+            w, k = o["down"], int(np.searchsorted(o["down"]["t"], o["t"][a] + 1e-6, side="right")) - 1
+            for q, face, mk in ((w["point"], "none", "o"), (w["cross"], o["color"], "x")):
+                p = q[k] if k >= 0 else None
+                if p is None or (mk == "o" and w["how"][k] in ("drag", "noDrag", "pushed")) or not (sd["extent"][0] <= p[0] <= sd["extent"][1] and sd["extent"][2] <= p[1] <= sd["extent"][3]):
+                    continue                           # (a point further than the picture: not at its edge)
+                ax.plot([o["e"][a], p[0]], [o["n"][a], p[1]], [z[a], p[2] * ex], color=o["color"], lw=0.9 * scale, ls="--", zorder=4)
+                ax.scatter([p[0]], [p[1]], [p[2] * ex], s=60 * scale * scale, facecolors=face, **({"edgecolors": o["color"]} if mk == "o" else {}), marker=mk, linewidths=1.8 * scale, zorder=5, depthshade=False,
+                           label=f"{o['name']}: {DOWN_WORDS['he' if sd['lang'] == 'he' else 'en']['point' if mk == 'o' else 'cross']}")
         tr = mapimage.trail_slice(o["t"], a, sd.get("tail"))    # the trail set in the app: only that part, the rest faint if asked
         if sd.get("tail") is not None and sd.get("tailGhost"):
             ax.plot(*_cut(o, slice(None), o["e"], o["n"], z), color=o["color"], lw=1.0 * scale, alpha=0.3, zorder=2)
@@ -1036,7 +1104,7 @@ def _layer_data(o: Dict) -> Dict:
         out["vec"] = {"e": _r(v["e"], 1), "n": _r(v["n"], 1), "u": _r(v["u"], 1), "vn": _nan_none(v["vn"], 3), "ve": _nan_none(v["ve"], 3), "max": v["max"]}
     if o.get("events"):
         out["events"] = o["events"]
-    for k in ("done", "end"):
+    for k in ("done", "end", "down"):
         if o.get(k):
             out[k] = o[k]
     if o.get("moving"):
@@ -1097,7 +1165,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
         "relief": {k: v if k in ("side", "curtain") else [_r(x, 1) for x in v] for k, v in sd["relief"].items()} if sd.get("relief") else None,
         "above": bool(sd.get("above")), "pole": pole_of(sd["size"]), "reachMost": reach_of(math.inf, sd["size"]) if sd["size"] > 0 else None,
         "attribution": mapimage.attribution_in(" · ".join(a for a in (mapimage.attribution(s) for s in sorted(used or {"offline"})) if a), lang),
-        "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric")},
+        "S": {**STRINGS.get(lang, STRINGS["en"]), "units": sd.get("units", "metric"), "down": DOWN_WORDS["he" if lang == "he" else "en"]},
         "names": sd.get("names", True), "trackWidth": sd.get("trackWidth", 2.5),
         "fallback": _photo(fallback_png if fallback_png is not None else render(sd, "png", theme, 1.4)),
         "objects": [{"name": o["name"], "color": o["color"], "kind": o["kind"], "oneOf": bool(o.get("one_of")), "size": o["size"], **({"model": own[id(o)], **({"still": True} if o.get("still") else {})} if id(o) in own else {"reach": o["reach"]} if o["reach"] else {}), "track": o["track"], "hidden": bool(o.get("hidden")), "t": _r(o["t"], 3),
@@ -1105,7 +1173,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
                      "cuts": np.asarray(o["cuts"]).tolist(),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
-        "profile": bool(sd.get("profile")), "tintPx": TINT_PX,
+        "profile": bool(sd.get("profile")), "paper": bool(sd.get("paper")), "tintPx": TINT_PX,
     }
     step = sd.get("step")
     note = (f"Embedded: three.js r159 (MIT), the ground picture ({', '.join(tex) or 'none'}), terrain {GRID} x {GRID}"

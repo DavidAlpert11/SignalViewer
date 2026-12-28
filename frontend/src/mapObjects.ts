@@ -216,6 +216,14 @@ export function objectAt(tr: ObjTrack, t: number, unit: "auto" | "deg" | "rad" =
 
 
 const RTL = /[\u0590-\u05FF\u0600-\u06FF\u0750-\u077F\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+/** What stands around a number or a Latin word and belongs to the line, not to it: spaces, the dot, comma or dash between two parts, and a
+ *  bracket whose other half is elsewhere. `m`: [all, before, itself, after]. */
+function edges(r: string): [string, string, string] {
+  let [, a, x, b] = r.match(/^((?:[\s·•|,;:]|[–—-](?=\s))*)(.*?)((?:[\s·•|,;:]|(?<=\s)[–—-])*)$/s)!;
+  if (/^[([]/.test(x) && !/[)\]]/.test(x)) { a += x[0]; x = x.slice(1); }
+  if (/[)\]]$/.test(x) && !/[([]/.test(x)) { b = x.slice(-1) + b; x = x.slice(0, -1); }
+  return [a, x, b];
+}
 /** Text in display order for drawing that knows no direction (3D labels draw characters left to
  *  right): a right-to-left text (Hebrew, Arabic) has its runs reversed and the characters of its
  *  RTL runs reversed, while numbers and Latin words keep their own order ("מטוס 12" stays readable). */
@@ -226,10 +234,11 @@ export function visualOrder(text: string): string {
   const mirror: Record<string, string> = { "(": ")", ")": "(", "[": "]", "]": "[", "<": ">", ">": "<" };
   return runs.reverse().map((r) => {
     if (RTL.test(r)) return [...r].reverse().join("");
-    if (/^[\s\p{P}]+$/u.test(r)) return [...r].reverse().map((c) => mirror[c] ?? c).join("");
-    // a number / Latin word keeps its order; the spaces around it change sides
-    const m = r.match(/^(\s*)(.*?)(\s*)$/s)!;
-    return m[3] + m[2] + m[1];
+    const turn = (x: string) => [...x].reverse().map((c) => mirror[c] ?? c).join("");
+    if (/^[\s\p{P}]+$/u.test(r)) return turn(r);
+    // a number / Latin word keeps its order; what is around it changes sides
+    const [a, x, b] = edges(r);
+    return turn(b) + x + turn(a);
   }).join("");
 }
 

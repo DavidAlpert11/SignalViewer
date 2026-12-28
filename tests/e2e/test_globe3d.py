@@ -650,7 +650,8 @@ def test_the_map_from_above_and_the_mouse_readout(g3):
     pg.mouse.move(xy[0], xy[1])
     pg.wait_for_function("window.__svReadout && document.querySelector('.g3-readout')", timeout=30000)
     pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=60000)
-    pg.mouse.move(xy[0] + 1, xy[1]); pg.mouse.move(xy[0], xy[1]); pg.wait_for_timeout(300)   # read again on that ground
+    pg.mouse.move(xy[0] + 1, xy[1]); pg.mouse.move(xy[0], xy[1])                             # read again on that ground
+    pg.wait_for_function("document.querySelector('.g3-readout')?.textContent.includes('ground')", timeout=20000)          # (asked of the server)
     r = pg.evaluate("window.__svReadout")
     # the readout is the ground under the mouse: the globe's own pick there. Near the object, not on it: with
     # finer heights fetched (the network allowed) the sea floor here is 2.6 km down, and the point aimed at 0 m
