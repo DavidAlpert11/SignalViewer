@@ -59,7 +59,8 @@ def test_an_example_in_the_middle_of_building_loses_nothing(pg):
     assert pg.evaluate("window.__svSweeps.idle()") is not None and not pg.evaluate(f"{STUDY}.loopProgress")
     assert "one_at_a_time" in line.inner_text()                               # the example ran a round: it waits in turn
 
-    _on_disk(pg, lambda st: (st.get("draft") or {}).get("name") == "mass, gain")
+    # (the study is on the disk at once, the step it is at a moment later: a reload in between opens it at Data)
+    _on_disk(pg, lambda st: (st.get("draft") or {}).get("name") == "mass, gain" and st.get("step") == "next")
     _reload(pg)                                                              # and in hand, with no file: as it was
     pg.wait_for_function(f"{STUDY}.study?.shared?.[0]?.name === 'mass'")
     assert pg.evaluate(f"{STUDY}.study") == mine
