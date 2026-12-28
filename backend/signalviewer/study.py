@@ -417,6 +417,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
     from svcore import study as studies
     from svcore.sweeps_common import StudyError
     from svcore import loop, night, study_lock
+    from svcore.launch import pace
     import time
     code = EXIT_OK
     rounds = 0
@@ -458,7 +459,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
                     told.append(1)
                     say(f"Round {s.history[-1].round} is paused: its first {p['runs']} runs all failed alike ({p['said'] or 'exit code ' + str(p['exit'])}). "
                         "Go on anyway: study-stop STUDY --go-on. Stop: study-stop STUDY --now.")
-            c, st = night.wait(s, timeout=a.timeout, on_poll=paused)
+            c, st = pace.wait(s, timeout=a.timeout, on_poll=paused)
             if a.max_rounds != 1 and not halted(s):         # V6: nobody is there to press *Run them again*
                 more = loop.try_once_more(_load(a.study), st, a.timeout, paused)
                 if more is not None:

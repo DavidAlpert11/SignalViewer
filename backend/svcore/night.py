@@ -324,15 +324,3 @@ def pump(src: Any, dst: Any) -> threading.Thread:
     th = threading.Thread(target=job, daemon=True, name="run-log")
     th.start()
     return th
-
-
-# ------------------------------------------------------------------ asked of here by those who do not run a round
-
-def wait(s: Any, **kw: Any) -> Any:
-    from svcore.launch import pace
-    return pace.wait(s, **kw)
-
-
-def estimate(s: Any, left: Optional[int] = None) -> Optional[Dict[str, Any]]:
-    from svcore.launch import pace
-    return pace.estimate(s, left)

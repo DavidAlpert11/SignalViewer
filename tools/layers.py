@@ -10,6 +10,7 @@
   python tools/layers.py check                                every test file belongs to a suite that runs; what is new, what is gone
   python tools/layers.py part backend 2/4                     the files of one part, the parts equal by measured time (GitHub's jobs)
   python tools/layers.py part e2e 1/8
+  python tools/layers.py studies                              the files whose studies run by the tests' own clock (nightly.yml runs them with real programs)
   python tools/layers.py times e2e DIR                        the files' seconds from the junit files of a run (nightly.yml keeps them)
 
 backend/tests/conftest.py takes its pytest hooks from here.
@@ -191,6 +192,8 @@ if __name__ == "__main__":
         print(" ".join(parts(a[1], n)[k - 1]))
     elif a[:1] == ["times"] and len(a) == 3 and a[1] in SUITES:
         times(a[1], a[2])
+    elif a == ["studies"]:
+        print(" ".join(f for f in suite_files("backend") if re.search(r"^from study_clock import", open(os.path.join(ROOT, f), encoding="utf-8").read(), re.M)))
     elif a == ["check"]:
         sys.exit(check())
     else:

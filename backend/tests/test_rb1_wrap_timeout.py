@@ -6,7 +6,7 @@ import json
 from svcore import launcher as L
 from svcore import loop
 from svcore import study as S
-from study_clock import no_waiting, time  # noqa: F401
+from study_clock import no_waiting, real, time  # noqa: F401
 
 # a = 2 hangs; the others write their row
 RUN = r'''
@@ -19,6 +19,7 @@ open(p["out"], "w").write("a,y,run_id\n%s,%s,%s\n" % (p["a"], p["a"] * 2, p["run
 '''
 
 
+@real
 def test_a_hung_wrap_run_is_ended_at_its_limit_and_said(tmp_path):
     (tmp_path / "run.py").write_text(RUN)
     d = {"version": 1, "name": "hang", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"y": "output"},

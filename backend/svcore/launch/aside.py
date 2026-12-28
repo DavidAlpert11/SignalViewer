@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from svcore import placeholders as ph
 from svcore import study as studies
-from svcore.launch import basics, places, reading, matching
+from svcore.launch import basics, matching, outside, places, reading
 
 
 def _made_here(s: studies.Study, d: str) -> bool:
@@ -138,7 +138,7 @@ _OLD_NAMES: Set[str] = set()
 
 def old_name() -> str:
     """`old_<date-time>`, a new one each time: twice in one second must not put one copy over the other."""
-    base = "old_" + time.strftime("%Y-%m-%d_%H%M%S")
+    base = "old_" + time.strftime("%Y-%m-%d_%H%M%S", time.localtime(outside.now()))
     name, n = base, 1
     while name in _OLD_NAMES:
         n += 1

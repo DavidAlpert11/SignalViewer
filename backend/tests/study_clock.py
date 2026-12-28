@@ -493,6 +493,8 @@ class Pretend(outside.Outside):
         for p in self.programs:
             if p.thread is not threading.current_thread() and p.thread.name.startswith("program-"):
                 p.thread.join(5)
+        left = [p.args for p in self.programs if p.thread is not threading.current_thread() and p.thread.name.startswith("program-") and p.thread.is_alive()]
+        assert not left, f"a program of this test still works 5 s after it: {left} (mark the test @real, or let the program wait now and then)"
 
 
 # ------------------------------------------------------------------ what a program imports
@@ -588,6 +590,7 @@ def no_waiting(request):
         return
     world = Pretend()
     had = {k: sys.modules[k] for k in ("time", "subprocess")}
+    cwd, argv, path = os.getcwd(), list(sys.argv), list(sys.path)
     sys.modules.update(time=_TIME, subprocess=_SUB)
     threading.Thread.start = lambda self: world.start_thread(self)
     try:
@@ -597,3 +600,5 @@ def no_waiting(request):
     finally:
         threading.Thread.start = _START
         sys.modules.update(had)
+        os.chdir(cwd)                                # (a program works in the test's own process: what it left is not the next test's)
+        sys.argv[:], sys.path[:] = argv, path

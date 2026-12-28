@@ -21,6 +21,10 @@ on:
         description: "Test files (or file::test), with spaces between, instead of the layer's own"
         type: string
         default: ""
+      real:
+        description: "The studies' tests with programs that are processes and the clock of the wall (SV_REAL_RUNS), not the tests' own computer"
+        type: boolean
+        default: false
       ui:
         description: "The caller built the UI (ui.yml): the tests that draw the app's page in a browser run too"
         type: boolean
@@ -61,7 +65,9 @@ jobs:
           TESTS: ${{ inputs.tests }}
           LAYER: ${{ inputs.layer }}
           PART: ${{ matrix.part }}
+          SV_REAL_RUNS: ${{ inputs.real && '1' || '' }}
         run: |
+          [ -z "$SV_REAL_RUNS" ] || TESTS="$(python tools/layers.py studies)"
           # tr: Python on Windows ends a line with \r\n
           [ -n "$TESTS" ] || TESTS="$(python tools/layers.py part backend "$PART" | tr -d '\r')"
           [ -n "$TESTS" ] || { echo "no test files for part $PART"; exit 1; }

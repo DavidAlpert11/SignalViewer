@@ -50,9 +50,9 @@ def done(s: studies.Study) -> bool:
 
 
 def _seconds(s: studies.Study, runs: int) -> Optional[float]:
-    from svcore import night
+    from svcore.launch import pace
     try:
-        return (night.estimate(s, runs) or {}).get("left_s")
+        return (pace.estimate(s, runs) or {}).get("left_s")
     except (OSError, ValueError):
         return None
 

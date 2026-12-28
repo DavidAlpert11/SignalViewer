@@ -297,9 +297,6 @@ def wrap_diff(d: np.ndarray, period: float) -> np.ndarray:
     return (np.asarray(d, dtype=np.float64) + h) % period - h
 
 
-ANGLE_OPS = with_rule("angle")       # an angle that wraps is made continuous first (params.angle)
-
-
 def _turns(angle) -> List[Optional[float]]:
     """params.angle: per source, the period of an angle that goes through its wrap in the recording (360, 2 pi), else None"""
     return [float(x) if x else None for x in angle] if isinstance(angle, (list, tuple)) else []

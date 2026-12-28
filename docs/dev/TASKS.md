@@ -69,6 +69,9 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 
 - Old faults: a distance in words differs, *50.3 m* in the report and *50 m* in the app (`story.py fmt_dist`, `mapDefaults.ts fmtDistance`); a height above the start when the first altitude is missing is read
   differently by the map and by the height profile (read, not reproduced); `test_globe3d.py` waits a fixed 300 ms for the mouse's height.
+- Sweeps, *What varies*: values typed into a column just added can be lost - `ColumnValues.tsx` gives its field `key={shown}`, so an answer of the server that comes while one types builds it anew
+  (`test_sweeps_mid_study.py`, once on a loaded machine; alone green). Not of 1.65.
+- `frontend/src/api.ts` writes the types of the operations' cards by hand though the route declares them: the operations' routes in a file of their own, in `make_api_types.py` AREAS.
 - Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
 - Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. `python tools/make_test_map.py` again when wave 2 is merged.
 

@@ -214,6 +214,17 @@ def changed(ref):
     return out
 
 
+def by_name(f):
+    """The tests of a backend file the map does not know (made after the last measured run): those that name it, and those that know the files that import it."""
+    stem = os.path.basename(os.path.dirname(f) if f.endswith("__init__.py") else f[:-3])
+    word = re.compile(rf"\b{re.escape(stem)}\b")
+    out = {t[8:] for t in sh("git", "ls-files", "-co", "--exclude-standard", "backend/tests").split("\n") if re.search(r"/test_\w+\.py$", t) and os.path.exists(os.path.join(ROOT, t)) and word.search(read(t))}
+    tm = json.load(open(TESTMAP, encoding="utf-8")) if os.path.exists(TESTMAP) else {"tests": [], "files": {}}
+    near = {g for g in sh("git", "ls-files", "-co", "--exclude-standard", "backend").split("\n") if g.endswith(".py") and "/tests/" not in g and g != f
+            and os.path.exists(os.path.join(ROOT, g)) and re.search(rf"^\s*(from|import)\b.*\b{re.escape(stem)}\b", read(g), re.M)}
+    return out | {f"tests/{tm['tests'][t]}" for g in near for t in tm["files"].get(g[8:], {}).get("*", ())}
+
+
 def touched(ref):
     """(the backend test files that know what changed since ref, the changed files of the screen, the e2e files with how closely each knows it)"""
     ch = changed(ref)
@@ -225,7 +236,10 @@ def touched(ref):
         if re.match(r"tests/e2e/test_\w+\.py$", f):
             e2e[f] += 100
         if f.endswith(".py") and f.startswith("backend/") and "/tests/" not in f and os.path.exists(os.path.join(ROOT, f)):
-            known = tm["files"].get(f[8:], {})
+            known = tm["files"].get(f[8:])
+            if known is None:
+                back |= by_name(f)
+                continue
             hit = set()
             for n in ast.walk(ast.parse(read(f))):
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and lines & set(range(n.lineno, (n.end_lineno or n.lineno) + 1)):

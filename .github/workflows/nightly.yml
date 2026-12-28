@@ -63,6 +63,15 @@ jobs:
       systems: '["ubuntu-22.04"]'
       python: "3.9"
 
+  studies-with-real-programs:
+    # every other run of them is on the tests' own computer (backend/tests/study_clock.py), which cannot show two programs at one moment, a full pipe or a lost child
+    needs: ui
+    uses: ./.github/workflows/tests.yml
+    with:
+      systems: '["ubuntu-22.04"]'
+      parts: '["1/1"]'
+      real: true
+
   e2e:
     needs: ui
     uses: ./.github/workflows/e2e.yml
