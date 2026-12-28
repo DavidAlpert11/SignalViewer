@@ -104,6 +104,13 @@ export default function PlanColumns() {
     el?.focus();
     if (el instanceof HTMLInputElement) el.select();
   });
+  // begun from *How do you want to begin?* by the keyboard: it goes on at the first value to type
+  const began = useRef(false);
+  useEffect(() => {
+    const none = !!document.querySelector(".bg-begin");
+    if (began.current && !none && document.activeElement === document.body) table.current?.querySelector<HTMLElement>(".pl-text, .pl-new")?.focus();
+    began.current = none;
+  });
   if (!study) return null;
   const cols = planColumns(study), r = readiness(study, guess), mc = mcOf(study);
   const names = columnNames(study);

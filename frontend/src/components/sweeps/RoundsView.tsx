@@ -39,12 +39,22 @@ export default function NextTabs({ table, tab, setTab, onLimit, how }: { table: 
   ];
   return (
     <div className="nr-tabs card" data-tab={tab}>
-      <div className="sw-center-tabs nr-tabbar" role="tablist">
-        {tabs.map((x) => <button key={x.id} type="button" role="tab" data-tab={x.id} aria-selected={x.on} className={x.on ? "on" : ""} title={"title" in x ? x.title : undefined} onClick={x.go}>{x.label}</button>)}
+      <div className="sw-center-tabs nr-tabbar" role="tablist" onKeyDown={tabKeys}>
+        {tabs.map((x) => <button key={x.id} type="button" role="tab" data-tab={x.id} aria-selected={x.on} tabIndex={x.on ? 0 : -1} className={x.on ? "on" : ""} title={"title" in x ? x.title : undefined} onClick={x.go}>{x.label}</button>)}
       </div>
       {tab === "rounds" ? <><BestRun /><Rounds /></> : tab === "runs" ? <RunTable s={table} how={how} onLimit={onLimit} /> : <NextMap />}
     </div>
   );
+}
+
+/** The arrows, Home and End move along the tabs, and show the one moved to (right to left in Hebrew). */
+function tabKeys(e: React.KeyboardEvent<HTMLElement>) {
+  const all = [...e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')], at = all.indexOf(e.target as HTMLElement);
+  const ahead = document.documentElement.dir === "rtl" ? "ArrowLeft" : "ArrowRight";
+  const to = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : e.key === "ArrowLeft" || e.key === "ArrowRight" ? (at + (e.key === ahead ? 1 : -1) + all.length) % all.length : -1;
+  if (at < 0 || to < 0) return;
+  e.preventDefault(); e.stopPropagation();
+  all[to].focus(); all[to].click();
 }
 
 /** How a round's sets were chosen: its record (EV5 writes `strategy`), else round 1 = the start grid, later = the loop. */

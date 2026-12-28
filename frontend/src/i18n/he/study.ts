@@ -346,7 +346,7 @@ export const he: typeof en = {
   suWorkers: "במקביל",
   suOneAtATime: "אחת בכל פעם", suParallel: "במקביל",
   suTimeLimit: "זמן מרבי לריצה (שניות)", suTimeLimitTip: "שומר של האפליקציה, לא פרמטר של התוכנית שלכם: ריצה שעדיין רצה אחרי הזמן הזה נעצרת על ידי Signal Viewer (התהליך שלה נסגר) ונספרת כנכשלה; היומן אומר זאת, ו'בכישלון' קובע אם לנסות שוב. התוכנית שלכם לא מקבלת את הזמן הזה.", suNone: "אין",
-  suOnFail: "אם ריצה נכשלת: לנסות שוב", suRetries: "ניסיונות חוזרים", suRetriesThen: "פעמים, ואז",
+  suOnFail: "לנסות שוב", suRetries: "ניסיונות חוזרים", suRetriesThen: "פעמים", suAfter: "ואחר כך",
   suThenGoOn: "להמשיך", suThenStop: "לעצור את הסבב",
  suPartsMore: "מה עוד אפשר לשים בפקודה",
   suPart_column: "הערך של הקלט {n} בריצה הזו", 

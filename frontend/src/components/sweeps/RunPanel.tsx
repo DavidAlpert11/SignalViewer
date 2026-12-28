@@ -107,6 +107,8 @@ function OwnRounds() {
   const [tried, setTried] = useState<{ r: TryRun; at: number } | "running" | null>(null);
   const [tab, setTab] = useState<Tab>("runs");
   const [advanced, setAdvanced] = useState(false);
+  // closed by its ✕ or Esc: the keyboard is back on the button that opened it
+  const closeAdvanced = () => { setAdvanced(false); document.querySelector<HTMLElement>(".sw-run .rn-adv-btn")?.focus(); };
   // Ctrl+K "Scenarios for each proposed point" is in Advanced: opened for it (ScenarioChoice takes the request)
   useEffect(() => {
     const go = () => { if (takePlace("map")) setTab("map"); if (placeAsked() === "scenarios") setAdvanced(true); };
@@ -117,7 +119,7 @@ function OwnRounds() {
   return (
     <>
       <NextRound table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)}
-        advanced={<AdvancedButton open={advanced} onToggle={setAdvanced} />} under={advanced && <Advanced onClose={() => setAdvanced(false)}><RoundsMore k={k} table={table} /></Advanced>} />
+        advanced={<AdvancedButton open={advanced} onToggle={(on) => (on ? setAdvanced(true) : closeAdvanced())} />} under={advanced && <Advanced onClose={closeAdvanced}><RoundsMore k={k} table={table} /></Advanced>} />
       {tried === "running" && <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div>}
       {tried && tried !== "running" && <TryAnswer r={tried.r} at={tried.at} onClose={() => setTried(null)} />}
       <RunHow k={k}><SelectedRun k={k} s={table} /></RunHow>
@@ -412,7 +414,7 @@ function AfterThis({ first, typed }: { first: boolean; typed: boolean }) {
   const genetic = useSweeps((s) => s.common.study?.next?.strategy === "genetic");
   const pool = useSweeps((s) => s.common.study?.next?.strategy === "pool");
   return (
-    <section className="rc-after" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
+    <section className="rc-after" data-group="rounds" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
       {first && <div className="su-row"><StrategySelect /><PoolPicked /></div>}
       {!first && pool && <div className="su-row">{t("lpTake")} <PoolHow /></div>}
       <label className="su-check"><input type="checkbox" className="lp-genetic-on" checked={genetic}
@@ -431,7 +433,7 @@ function RoundsMore({ k, table }: { k: number; table: TableState }) {
     <>
       <AfterThis first={first} typed={!!table.next.t?.typed} />
       {options && <section><Branches /></section>}
-      <section className="rc-round-more" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
+      <section className="rc-round-more" data-group="scenarios" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
       <OtherWays table={table} />
     </>
   );

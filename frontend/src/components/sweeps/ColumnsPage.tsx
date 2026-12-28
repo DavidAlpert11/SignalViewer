@@ -25,6 +25,15 @@ export function PageHead({ answer, lead, good, primary }: { answer: ReactNode; l
   );
 }
 
+/** The part closed by its ✕ or Esc: the keyboard is back on the button that opened it (a part few need has none once
+ *  closed: on *All tools…*). */
+function closePart() {
+  const id = useSweeps.getState().columnsPart;
+  openPart(null);
+  if (id) requestAnimationFrame(() => (document.querySelector<HTMLElement>(`.ec-part-btn[data-part="${id}"]`) ?? document.querySelector<HTMLElement>(".ec-tools"))?.focus());
+}
+const onEsc = (e: React.KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && useSweeps.getState().columnsPart) { e.preventDefault(); e.stopPropagation(); closePart(); } };
+
 /** The parts in sight. A part few need (`tool`) has a button only while it is in use or open; else it is a line of *All tools…*.
  *  more: lines of *All tools…* that are no part (the guessed roles back). */
 export function PartsRow({ parts, more = [] }: { parts: PagePart[]; more?: MenuItem[] }) {
@@ -33,7 +42,7 @@ export function PartsRow({ parts, more = [] }: { parts: PagePart[]; more?: MenuI
   const shown = (p: PagePart) => !p.tool || !!p.used || p.id === open;
   const rest: MenuItem[] = [...parts.filter((p) => !shown(p)).map((p) => ({ label: p.title, title: p.tip, run: () => openPart(p.id) })), ...more];
   return (
-    <div className="ec-parts" role="group" aria-label={t("ecParts")}>
+    <div className="ec-parts" role="group" aria-label={t("ecParts")} onKeyDown={onEsc}>
       {parts.filter(shown).map((p) => (
         <button key={p.id} className="btn outline sm ec-part-btn" data-part={p.id} data-used={p.used ? "1" : undefined} aria-expanded={p.id === open}
           title={p.used ? `${p.tip}\n${p.used}` : p.tip} onClick={() => openPart(p.id === open ? null : p.id)}>
@@ -64,9 +73,9 @@ export function PartCard({ parts }: { parts: PagePart[] }) {
   useEffect(() => () => openPart(null), []);             // leaving the step closes it
   if (!part) return null;
   return (
-    <section className="ec-part" data-part={part.id} aria-label={part.title} onKeyDown={(e) => { if (e.key === "Escape" && !e.defaultPrevented) openPart(null); }}>
+    <section className="ec-part" data-part={part.id} aria-label={part.title} onKeyDown={onEsc}>
       <div className="ec-part-head"><h2>{part.title}</h2>{part.mark}
-        <button className="iconbtn ec-part-close" aria-label={t("close")} title={t("close")} onClick={() => openPart(null)}><Icon.X width={14} height={14} /></button></div>
+        <button className="iconbtn ec-part-close" aria-label={t("close")} title={t("close")} onClick={closePart}><Icon.X width={14} height={14} /></button></div>
       <div className="ec-part-body" ref={box}>{part.body()}</div>
     </section>
   );

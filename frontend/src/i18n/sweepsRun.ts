@@ -14,7 +14,7 @@ export const en = {
   rxResults: "Results",
   rxChange: "Change",
   rxFolderPick: "The folder the program is run from",
-  rxAfterTitle: "The rounds after this one",
+  rxAfterTitle: "How rounds are chosen",
   rxSets: "{sets} combinations",
   rxOneSet: "1 combination",
   rxTimesTabs: "{t} tables",
@@ -223,4 +223,5 @@ export const en = {
   plGenetic: "Choose the rounds by a genetic algorithm",
   rvAdvancedPlain: "Advanced",
   rvMap: "Map", rvNext: "Next runs",
+  adHowMany: "How many at once", adOnFail: "If a run fails",
 };

@@ -16,7 +16,7 @@ export const he: typeof en = {
   rxResults: "תוצאות",
   rxChange: "לשנות",
   rxFolderPick: "התיקייה שמריצים ממנה את התוכנית",
-  rxAfterTitle: "הסבבים שאחרי זה",
+  rxAfterTitle: "איך נבחרים הסבבים",
   rxSets: "{sets} צירופים",
   rxOneSet: "צירוף אחד",
   rxTimesTabs: "{t} טבלאות",
@@ -223,4 +223,5 @@ export const he: typeof en = {
   plGenetic: "לבחור את הסבבים באלגוריתם גנטי",
   rvAdvancedPlain: "מתקדם",
   rvMap: "מפה", rvNext: "הריצות הבאות",
+  adHowMany: "כמה ריצות יחד", adOnFail: "אם ריצה נכשלת",
 };

@@ -347,7 +347,7 @@ export const en = {
   suWorkers: "At the same time",
   suOneAtATime: "One at a time", suParallel: "In parallel",
   suTimeLimit: "Time limit per run (s)", suTimeLimitTip: "A watchdog of the app, not a parameter of your program: a run still going after this long is stopped by Signal Viewer (its process ended) and counted as failed; the log says so, and On failure decides whether it is tried again. Your program is not told this time.", suNone: "none",
-  suOnFail: "If a run fails: try again", suRetries: "Tries again", suRetriesThen: "times, then",
+  suOnFail: "Try again", suRetries: "Tries again", suRetriesThen: "times", suAfter: "After that",
   suThenGoOn: "go on", suThenStop: "stop the round",
  suPartsMore: "More you can put in the command",
   suPart_column: "this run's value of the input {n}", 

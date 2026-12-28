@@ -88,8 +88,7 @@ runs that run now and starts no more; *More ▸ Stop after this round* lets the 
 main button is **Go on with the missing 12**: it runs exactly those. When the first five runs fail the same way the round waits for *Go on anyway* or *Stop*, and a
 run that takes far longer than the others is marked.
 
-Above the runs are tabs: *Next runs*, *The runs of round N*, *Rounds so far* (once there are any) and *Map* (the map and the suggested combinations). *Add a run* and *Each run alone* are above the table; *More* has only *Start over* and, while a round runs, the two lines above. **Advanced** has which scenarios each combination runs in (in round 1 also how the rounds after it are chosen), *Other ways to run*, where it runs, how each
-run is started, how the results are read, and where the study file is; its button says what differs from the usual.
+Above the runs are tabs: *Next runs*, *The runs of round N*, *Rounds so far* (once there are any) and *Map* (the map and the suggested combinations). *Add a run* and *Each run alone* are above the table; *More* has only *Start over* and, while a round runs, the two lines above. **Advanced** opens under the title, in named groups: *How many at once*, *If a run fails* (time limit, tries again, then go on or stop), *Where it runs*, *Reading the results*, *How rounds are chosen* (with *Which scenarios each combination runs in* and *Other ways to run*), *Each run* and *Study file*. Its button says what differs from the usual. Tab, Enter and Space reach everything, the arrows move along the tabs, Esc closes what a press opened.
 
 ### The runs about to be sent
 
