@@ -1,9 +1,10 @@
-/* The command field of Next runs (the owner, 2026-12-23: "if I open a brace, let it show me what I can put there"):
-   a few wrapping lines of one line of text, as Field's area - and, from the first `{`, the list of what can stand
-   there, by its name and by what it means. Arrows and Enter / Tab take one, Esc closes the list, the mouse works too. */
+/* The arguments of the command (the owner, 2026-12-23: "if I open a brace, let it show me what I can put there";
+   2026-12-28: the line that is edited is always open): one line of text that wraps, each {{...}} a coloured word behind
+   what is typed - and, from the first `{`, the list of what can stand there, by its name and by what it means. Arrows and
+   Enter / Tab take one, Esc closes the list, the mouse works too. */
 import { useId, useRef, useState } from "react";
 import { useT, type TKey } from "../../i18n";
-import { complete, completionAt, insertItems, matching, type InsertItem } from "../../sweeps/commandPresets";
+import { complete, completionAt, insertItems, matching, pieces, type InsertItem } from "../../sweeps/commandPresets";
 import { useStudyPanel } from "../../sweeps/studyStore";
 import { Example } from "./Example";
 
@@ -14,12 +15,15 @@ export function CommandField({ value, onDone, label, ex, onCaret }: { value: str
   const ref = useRef<HTMLTextAreaElement>(null);
   const [typed, setTyped] = useState<string | null>(null);        // what follows the brace; null: no list
   const [at, setAt] = useState(0);
+  const [live, setLive] = useState({ of: value, text: value });    // what is in the field now (the colours follow it)
+  if (live.of !== value) setLive({ of: value, text: value });
   const said = (x: InsertItem) => (x.column ? t("suInsValue", { n: x.name }) : t(`suIns_${x.name}` as TKey));
   const items = typed === null || !study ? [] : matching(insertItems(study), typed, said);
   const open = items.length > 0;
   const look = () => {
     const el = ref.current;
     const c = el && el.selectionStart === el.selectionEnd ? completionAt(el.value, el.selectionStart) : null;
+    if (el) setLive({ of: value, text: el.value });
     setTyped(c ? c.typed : null);
     setAt(0);
   };
@@ -29,6 +33,7 @@ export function CommandField({ value, onDone, label, ex, onCaret }: { value: str
     const r = complete(el.value, el.selectionStart, x.name);
     el.value = r.text;
     el.setSelectionRange(r.caret, r.caret);
+    setLive({ of: value, text: r.text });
     setTyped(null);
   };
   const key = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
@@ -40,8 +45,9 @@ export function CommandField({ value, onDone, label, ex, onCaret }: { value: str
     if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); }
   };
   return (
-    <div className="su-cmd-field">
-      <textarea ref={ref} key={value} rows={2} className="su-in num su-command su-area" defaultValue={value} aria-label={label} dir="ltr" spellCheck={false}
+    <div className="su-cmd-field" dir="ltr">
+      <div className="cf-marks num" aria-hidden="true">{pieces(live.text).map((x, i) => (x.name ? <mark key={i}>{x.text}</mark> : <span key={i}>{x.text}</span>))} </div>
+      <textarea ref={ref} key={value} rows={1} className="su-in num su-command" defaultValue={value} aria-label={label} title={t("suCompleteHint")} spellCheck={false}
         role="combobox" aria-autocomplete="list" aria-expanded={open} aria-controls={`${id}-list`} aria-activedescendant={open ? `${id}-${at}` : undefined}
         onInput={look} onClick={look} onKeyDown={key}
         onBlur={(e) => { setTyped(null); onCaret([e.target.selectionStart, e.target.selectionEnd]); const v = e.target.value.replace(/\s*\n\s*/g, " "); if (v !== value) onDone(v); }} />
@@ -51,7 +57,6 @@ export function CommandField({ value, onDone, label, ex, onCaret }: { value: str
           ref={(el) => { if (el && i === at) el.scrollIntoView({ block: "nearest" }); }}
           onMouseDown={(e) => { e.preventDefault(); take(x); }}><code dir="ltr">{`{{${x.name}}}`}</code><span className="hint">{said(x)}</span></li>)}
       </ul>}
-      <p className="hint su-complete-hint">{t("suCompleteHint")}</p>
     </div>
   );
 }

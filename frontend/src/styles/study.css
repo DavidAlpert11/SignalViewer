@@ -143,7 +143,6 @@
 .su-foot, .su-body { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-1) var(--sp-3) 0; }
 .su-foot { flex-direction: row; flex-wrap: wrap; align-items: end; }
 /* SM-E3: the full commands of a few runs, under Run settings' command */
-.su-cmd-acts { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
 .su-parts { width: 100%; border-collapse: collapse; font-size: var(--fs-s); }
 .su-parts th, .su-parts td { padding: var(--sp-1) 0; border-top: 1px solid var(--line); vertical-align: top; text-align: start; font-weight: normal; }
 .su-parts th { padding-inline-end: var(--sp-2); white-space: nowrap; }
@@ -353,18 +352,10 @@
 .fo-path { font-family: var(--mono); font-size: var(--fs-s); overflow-wrap: anywhere; text-align: left; color: var(--ink); }
 .fo-clean-say { overflow-wrap: anywhere; }
 /* SM-E19: the command's helpers - Start from, Insert, My commands - above its field */
-.su-cmd-field { position: relative; }
-.su-cmd-field .su-area { width: 100%; }
 .su-complete { position: absolute; inset-inline: 0; z-index: 20; margin: 2px 0 0; padding: 4px; list-style: none; max-height: 220px; overflow: auto;
   background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-m); }
 .su-complete li { display: flex; flex-direction: column; gap: 1px; padding: 4px 6px; border-radius: var(--r-s); cursor: pointer; }
 .su-complete li.on, .su-complete li:hover { background: var(--panel-2); }
-.su-ready { display: flex; flex-direction: column; gap: 4px; }
-.su-ready-cmd { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 6px 8px; text-align: start; cursor: pointer; color: var(--ink);
-  background: none; border: 1px solid var(--line); border-radius: var(--r-m); font: inherit; font-size: var(--fs-s); }
-.su-ready-cmd:hover { border-color: var(--line-strong); background: var(--panel-2); }
-.su-ready-cmd code { text-align: left; overflow-wrap: anywhere; color: var(--muted); }
-.su-cmd-tools { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 
 /* MS-1: what a change in the middle of a study does to the earlier rounds (above the round's buttons) */
 .ms-notes { display: flex; flex-direction: column; gap: 6px; margin: var(--sp-1) 0; padding: 8px 10px; border: 1px solid var(--line); border-inline-start: 3px solid var(--warn); border-radius: var(--r-xs); background: var(--panel-2); }
@@ -386,19 +377,6 @@
 .rn-value > p { margin: 0; overflow-wrap: anywhere; }
 .rn-act { display: flex; justify-content: flex-end; align-items: center; gap: var(--sp-1); min-height: 28px; }
 @media (max-width: 760px) { .rn-row { grid-template-columns: minmax(0, 1fr); } .rn-act { justify-content: flex-start; } }
-.rn-field { display: flex; align-items: center; gap: var(--sp-2); }
-.rn-field .su-in { flex: 1; min-width: 0; }
-.rn-found.ok { flex: none; color: var(--ok); font-size: var(--fs-s); }
-.fo-resolved code { font-family: var(--mono); color: var(--ink); overflow-wrap: anywhere; }
-.rn-edit-box, .rn-results-form { display: flex; flex-direction: column; gap: var(--sp-1_5); padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel-2); }
-.rn-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-1_5) var(--sp-2); }
-.rn-two .su-row { flex-wrap: nowrap; }
-.rn-two .su-row .su-in { flex: 1; }
-.rn-two .su-row:only-child { grid-column: 1 / -1; }
-.rn-results .seg { flex-wrap: wrap; align-self: flex-start; }
-.rn-command .su-in.su-area { min-height: 3.6em; }
-.rc-how > .su-ready { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: var(--sp-1_5); margin: var(--sp-1) 0 var(--sp-1_5); }
-.rc-how > .su-ready > .card-meta { grid-column: 1 / -1; }
 .rn-adv-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--sp-3) var(--sp-5); padding: var(--sp-2) 0 var(--sp-1); }
 .rn-adv-body > section { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1_5); min-width: 0; }
 .rn-adv-body h4 { margin: 0; font-size: var(--fs-m); color: var(--ink-strong); }
@@ -524,18 +502,12 @@
 .pl-envelope:focus-within .pl-prefer { visibility: visible; }
 .rt-table .fresh, .rt-table .fresh input { font-weight: 600; color: var(--ink-strong); }
 
-/* T2: the answer on top, its buttons at the end; the program's line; what *More* opened */
+/* T2: the answer on top, its buttons at the end; what *More* opened */
 .rn-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-3) var(--sp-5); flex-wrap: wrap; }
 .rn-said { flex: 1 1 22em; min-width: 0; }
 .rn-answer { margin: 0; font-size: var(--fs-readout); font-weight: 600; line-height: 1.25; color: var(--ink-strong); }
 .rn-why { margin: var(--sp-0_5) 0 0; font-size: var(--fs-xl); line-height: 1.45; color: var(--ink); }
 .rn .rc-next .rl, .rn .rc-next .card-meta { font-size: var(--fs-base); }
-.rn-program > .rn-field { flex-wrap: wrap; min-height: 32px; }
-.rn-program .rn-field .su-program { flex: 0 1 380px; }
-.rn-program .rn-label { min-height: 0; }
-.rn-program > p { margin: var(--sp-1) 0; }
-/* found: its help comes with the pointer or the keyboard */
-.rn-program[data-found="1"]:not(:hover):not(:focus-within) .fh-open { visibility: hidden; }
 .rx-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); vertical-align: middle; }
 .rn-around { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
 .rt-complete { align-self: flex-start; }

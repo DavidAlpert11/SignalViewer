@@ -11,9 +11,6 @@
 /* (the fields need the room the words had) */
 .ec-page .pl-cols .gw-cell { width: 30%; min-width: 250px; }
 .ec-page .pl-cols .pl-envelope { width: 26%; }
-.rn-starts { align-items: center; flex-wrap: wrap; }
-.su-starts-at { overflow-wrap: anywhere; font-size: var(--fs-xs); }
-.rn-results .rn-act { display: inline-flex; flex-wrap: wrap; gap: var(--sp-1); }
 /* T12's link keeps its place under the field, in the row's own padding: a row of one line of controls stays one line tall */
 .pl-cols .pl-prefer { display: block; width: max-content; line-height: 14px; font-size: var(--fs-xs); margin-block-end: -10px; }
 

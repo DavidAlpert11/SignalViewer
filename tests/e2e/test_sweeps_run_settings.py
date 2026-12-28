@@ -1,6 +1,6 @@
-"""SM-E19 (owner, 2026-12-22) / RN-2: the Run screen's three rows - the program, the real line, the results; the folder
-resolved by the server, and the command's helpers: a ready command, a placeholder put in at the caret, the way to a
-saved set-up."""
+"""SM-E19 (owner, 2026-12-22) / RN-2 / SWP-3: the Run screen's command and results - the line that is edited, the real line
+under it, the results' folder resolved by the server, and the command's helpers: a line to start from, ready arguments, a
+placeholder put in at the caret, the way to a saved set-up."""
 import json
 import os
 
@@ -15,7 +15,7 @@ SUBMIT = "JSON.stringify(window.__svStudy.state().study.launcher.submit)"
 
 
 def _menu(pg, button, text):
-    pg.locator(f".su-cmd-tools {button}").click()
+    pg.locator(f".su-args {button}").click()
     pg.locator(".menu.ctx button", has_text=text).first.click()
 
 
@@ -25,8 +25,8 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
     pg.wait_for_selector(".sw-flow[data-flow=next] .sw-run .rc-next")
     side = pg.locator(".sw-run")
-    # three rows, over the whole width; the program with its folder in one field, found
-    boxes = [pg.locator(f".rn-{c}").bounding_box() for c in ("program", "command", "results")]
+    # the command, what a run becomes, the results, over the whole width; the program with its folder in one field, found
+    boxes = [pg.locator(c).bounding_box() for c in (".rn-program", ".su-becomes", ".rn-results")]
     assert boxes[0]["y"] < boxes[1]["y"] < boxes[2]["y"]
     assert pg.locator(".su-program").input_value().endswith("bin/program.py")
     pg.wait_for_selector(".rn-program[data-found='1']")
@@ -38,8 +38,8 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     assert side.locator(".rc-run").count() == 1 and side.locator(".btn.primary").count() == 1    # one main button
     assert not side.locator(".rc-write").is_visible()                              # the rest is behind More
     assert not pg.locator(".su-where").is_visible() and not pg.locator(".lp-run").is_visible()
-    # the {{...}} only behind Edit the command; the table is wholly in sight, nothing over it; no example to press by mistake
-    assert pg.locator(".su-command, .su-parts, .sw-run .sw-try").count() == 0
+    # the line is open to edit, what each {{...}} became is not; the table is wholly in sight, nothing over it; no example to press by mistake
+    assert pg.locator(".su-command").is_visible() and pg.locator(".su-parts, .sw-run .sw-try").count() == 0
     pg.wait_for_selector(".rt-table tbody tr")
     top = pg.locator(".rt-wrap").bounding_box()
     under = pg.evaluate("([x, y]) => !!document.elementFromPoint(x, y)?.closest('.rt-wrap')", [top["x"] + top["width"] / 2, top["y"] + top["height"] - 6])
@@ -64,22 +64,30 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     _command(pg, "Program.exe -x 1")
     pg.wait_for_function(f"{SUBMIT} === '[\"Program.exe\",\"-x\",\"1\"]'")
     pg.wait_for_selector(".rn-program[data-found='0']")
-    # Start from: a ready command made from the study's columns, the program's word kept and selected
-    _menu(pg, ".su-pre", "One flag per variable")
-    pg.wait_for_function(f"{CMD} === '-o {{{{results_dir}}}} --azimuth {{{{azimuth}}}} --distance {{{{distance}}}} --wind {{{{wind}}}}'")
+    # no argument left: Start from, a whole line around the program there is
+    _field(pg, ".sw-run .su-command", "")
+    pg.locator(".su-ready-cmd[data-preset=params_file]").click()
+    pg.wait_for_function(f"{CMD} === '{{{{params_file}}}}'")
     assert pg.locator(".su-program").input_value() == "Program.exe"
-    assert "Ctrl+Z brings yours back" in pg.locator(".toast").last.inner_text()
+    # a ready argument in, at the caret, and out again; the study's own columns by name
+    pg.locator(".sw-run .su-command").evaluate("e => { e.focus(); e.setSelectionRange(0, 0) }")
+    pg.locator(".su-arg[data-arg=results_dir]").click()
+    pg.wait_for_function(f"{CMD} === '-o {{{{results_dir}}}} {{{{params_file}}}}'")
+    pg.locator(".su-arg[data-arg=params_file]").click()
+    pg.wait_for_function(f"{CMD} === '-o {{{{results_dir}}}}'")
+    pg.locator(".su-arg[data-arg=by_name]").click()
+    pg.wait_for_function(f"{CMD} === '-o {{{{results_dir}}}} --azimuth {{{{azimuth}}}} --distance {{{{distance}}}} --wind {{{{wind}}}}'")
     # Insert: at the caret, with its spaces
     pg.locator(".sw-run .su-command").evaluate("e => { e.focus(); e.setSelectionRange(0, 0) }")
     _menu(pg, ".su-ins", "The run's number")
     pg.wait_for_function(f"{CMD}.startsWith('{{{{run_index}}}} -o {{{{results_dir}}}}')")
-    pg.locator(".su-cmd-tools .su-ins").click()                                   # a column's value, from the submenu
+    pg.locator(".su-args .su-ins").click()                                   # a column's value, from the submenu
     pg.locator(".menu.ctx button", has_text="One input").hover()
     assert pg.locator(".menu.ctx button", has_text="{{program_dir}}").count() == 0     # not a name a command knows
     pg.locator(".menu.ctx button", has_text="The value of wind").click()
     pg.wait_for_function(f"{CMD}.startsWith('{{{{run_index}}}} {{{{wind}}}} -o')")
     # how another study runs: the saved set-ups, a line of the tools away
-    pg.locator(".su-cmd-tools .su-from-setup").click()
+    pg.locator(".su-args .su-from-setup").click()
     pg.wait_for_selector(".su-setup .su-setup-list")
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".su-setup", state="detached")
@@ -97,7 +105,7 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     assert pg.locator(".fo-resolved > code").inner_text() == os.path.join("bin", "stat", "round_1")
     assert os.path.join("stat", "round_1") in pg.locator(".fo-resolved > code").get_attribute("title").splitlines()[1]     # as the command gets it
     assert pg.evaluate("window.__svStudy.state().study.launcher.results.dir") == "{{program_dir}}/stat/round_{{round}}"
-    assert pg.locator(".su-results-sub").input_value() == "stat"
+    assert pg.locator(".su-results-dir").input_value() == "{{program_dir}}/stat/round_{{round}}"
     pg.wait_for_selector(".fo-clean[data-files='0']")                             # what emptying would delete, under the pointer
     assert "stat_*.csv" in pg.locator(".fo-clean").get_attribute("title") and pg.locator(".su-clean").is_visible()
     pg.locator(".su-results-where [data-results=study]").click()
@@ -108,7 +116,8 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
 
 
 def test_the_run_screen_has_in_sight_what_fits(pg):
-    """T2: after a good round - the answer on top, one black button, at most 27 controls of its own and 140 words (18 and 100 before the tabs, *Advanced* and the table's two buttons; 11 and 70 before SWP-1: the owner asked for
+    """T2: after a good round - the answer on top, one black button, and outside *how to run* at most 19 controls and 125 words (SWP-3: how to run is
+    all open and counted apart; before it, SWP-1's table tools had left the screen at 27 and 139 of the 18 and 100 here) (11 and 70 before SWP-1: the owner asked for
     the folders in sight, the plan line - the round's size and *one round / until it converges* - and what was reached of the limits on the screen;
     SWP-1, 2026-12-28: "why is everything behind *More*?" - the tabs above the runs, *Advanced* and the table's *Add a run* are on the screen); what is left in
     *More* is what destroys something, and each thing is one press away."""
@@ -116,25 +125,29 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
     pg.locator(".sw-cases-open").click()
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
     pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
-    pg.wait_for_selector(".rn-fold[aria-expanded=true]")                         # before the first round: the real line is in sight
+    pg.wait_for_selector(".su-cmds .su-cmd")                                     # before the first round: the real line is in sight
     pg.locator(".rc-run").click()
     pg.wait_for_function("window.__svStudy.state().loopProgress?.points.length === 1 && !window.__svStudy.state().loopProgress.running", timeout=90000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".rc-run[data-runs]:enabled")
-    pg.wait_for_selector(".rn-fold[aria-expanded=false]")
     pg.wait_for_selector(".rt-table td.fresh")                                   # what is new, in the table
     assert pg.locator(".rn-answer").inner_text().startswith("Round 2: ")
     pg.wait_for_selector(".rn-program[data-found='1']")
     pg.mouse.move(700, 880)                                                      # (the program's "?" comes with the pointer)
-    n, words, biggest = pg.evaluate("""() => {
-        const root = document.querySelector('.sw-run'), seen = (e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('tbody, option');
+    measure = """(how) => {
+        const root = document.querySelector('.sw-run'), seen = (e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('tbody, option')
+          && !!e.closest('.rc-how') === how;
         const all = [...root.querySelectorAll('button, input, select, textarea, a[href], summary')].filter(seen);
         const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0, big = ['', 0];
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
-        return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }""")
-    assert len(n) <= 27 and words <= 140 and "rn-answer" in biggest, (n, words, biggest)
+        return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }"""
+    n, words, biggest = pg.evaluate(measure, False)
+    assert len(n) <= 19 and words <= 125 and "rn-answer" in biggest, (n, words, biggest)
+    # SWP-3: how to run is all open (the owner, 2026-12-28), and low
+    h, hwords, _big = pg.evaluate(measure, True)
+    assert len(h) <= 30 and hwords <= 120 and pg.locator(".rc-how").bounding_box()["height"] <= 230, (h, hwords)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]
@@ -149,11 +162,10 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
     _more(pg, "Add a run")
     pg.wait_for_selector(".rt-said[data-added='1']")
     pg.keyboard.press("Escape")
-    pg.locator(".rn-fold").click()
-    assert pg.locator(".rn-edit").is_visible() and pg.locator(".rn-results-edit").is_visible()
+    assert pg.locator(".su-command").is_visible() and pg.locator(".su-results-dir").is_visible()
     pg.wait_for_selector(".su-cmd, .su-cmd-none")                                # (the run just added has no values yet: it says so)
     pg.locator(".rn-program .su-program").focus()
-    assert pg.locator(".rn-program .rn-field:not(.rn-starts) .fh-open").is_visible()
+    assert pg.locator(".rn-program .fh-open").is_visible()
     _run_tab(pg, "runs")
 
 

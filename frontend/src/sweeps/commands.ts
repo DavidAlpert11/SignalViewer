@@ -1,7 +1,10 @@
 /* SM-E3: the commands of a study's first runs, for Next runs (the program, the command, the folders) and Columns (the files of its variables).
    SM-E19: asked without a command too (the folders the round writes to are known before one is typed), and once for
    the several places that show the same answer (the summary, the command, the folders). */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { inputNames } from "./commandPresets";
+import { splitProgram } from "./program";
+import { runWhere } from "./setup";
 import { studyApi } from "./studyApi";
 import { useStudyPanel } from "./studyStore";
 import type { CommandPreview as Preview, Study } from "./studyTypes";
@@ -16,7 +19,7 @@ const askOnce = (id: string, ask: () => Promise<Preview>): Promise<Preview> => {
   if (had) return had.answer;
   const answer = ask();
   kept.unshift({ id, answer });
-  kept.length = Math.min(kept.length, 4);
+  kept.length = Math.min(kept.length, 6);
   return answer;
 };
 /** Asked again by the next request (a tried run, a round that came back: the files in the folders changed). */
@@ -25,8 +28,9 @@ export const forgetCommands = (): void => { kept.length = 0; };
 /** The commands of the first runs as the server would start them, asked again when what they depend on changes.
  *  round: the round whose folders are answered (the next one to run). No command yet: `runs` is empty. one (RN-2): one
  *  run of the table - of the round about to be sent or of the last one; tag: what else its answer depends on. */
-export function useCommands(on = true, round?: number, one?: { view: "next" | "sent"; run?: number; tag: string }): { key: string; hasCmd: boolean; p: Preview | null; error: string | null } {
-  const study = useStudyPanel((x) => x.study);
+export function useCommands(on = true, round?: number, one?: { view: "next" | "sent"; run?: number; tag: string }, as?: (s: Study) => Study): { key: string; hasCmd: boolean; p: Preview | null; error: string | null } {
+  const mine = useStudyPanel((x) => x.study);
+  const study = useMemo(() => (mine && as ? as(mine) : mine), [mine, as]);
   const path = useStudyPanel((x) => x.path);
   const [out, setOut] = useState<{ p: Preview | null; error: string | null }>({ p: null, error: null });
   const hasCmd = !!study?.launcher?.submit?.length;
@@ -44,6 +48,21 @@ export function useCommands(on = true, round?: number, one?: { view: "next" | "s
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds what the answer depends on
   }, [key, path]);
   return { key, hasCmd, ...out };
+}
+
+/** The study with a command that names every placeholder a ready argument uses: what each becomes is asked for at once. */
+function everyName(s: Study): Study {
+  const words = splitProgram(s.launcher?.submit ?? []).program;
+  const names = runWhere(s) === "pc" ? ["results_dir", "results_file", "params_file", "run_index", "param_pairs", ...inputNames(s)] : ["results_dir", "params_files", "envelope"];
+  const { by_number: _b, ...launcher } = s.launcher ?? {};
+  // {{params_file}} is made of a template: any one does for its name (the command line writes the study's own when it is sent)
+  return { ...s, launcher: { ...launcher, params_template: launcher.params_template || "{}", submit: [...(words.length ? words : ["x"]), ...names.map((n) => `{{${n}}}`)] } };
+}
+
+/** What each {{...}} is in run 1 of round `round`, by its name; {} until it is known. */
+export function useSample(round: number): Record<string, string> {
+  const { p } = useCommands(true, round, undefined, everyName);
+  return useMemo(() => Object.fromEntries((p?.runs[0]?.parts ?? []).map((x) => [x.name, x.value])), [p]);
 }
 
 /** A file pattern after its folder, with the folder's own separator. */

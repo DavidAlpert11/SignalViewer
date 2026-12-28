@@ -1,9 +1,9 @@
 /* SM-E19 (owner, 2026-12-22: "ready options for the command, so the user need not remember the format"): the helpers of
-   Next runs' command field - ready commands made from the study (its columns, its program word), the placeholders
+   Next runs' command field - whole lines to start from, ready arguments pressed in and out, the placeholders
    by what they mean, put in at the caret. Pure: the screen is
    components/sweeps/CommandTools.tsx. Nothing here turns a pasted command into placeholders by itself. */
 import { splitProgram } from "./program";
-import { joinCommand, planColumns, runWhere, setByNumber, setRun, splitCommand } from "./setup";
+import { joinCommand, planColumns, runWhere, setRun, splitCommand } from "./setup";
 import type { Study } from "./studyTypes";
 
 /** The study's input columns, in Columns' order (what a run is given). */
@@ -16,33 +16,74 @@ export const programWord = (command: string): string => {
   return !program.length || program[0].includes("study_cli") ? "Program.exe" : joinCommand(program);          // (the examples' own runner)
 };
 
-export type PresetId = "pairs" | "pairs_mc" | "flags" | "params_file" | "python" | "by_number";
-export interface Preset { id: PresetId; command: string; byNumber?: boolean }
+export type PresetId = "pairs" | "params_file" | "wrapper";
+export interface Preset { id: PresetId; command: string; where: "pc" | "wrapper" }
 
 const PAIRS = "-per {{run_index}} -perdata {{param_count}} {{param_pairs}}";
 /** A column's name as a placeholder can carry it (no braces). */
 const plain = (n: string): boolean => !/[{}]/.test(n) && n.trim() === n && n !== "";
 
-/** The ready commands for this study, for a program run on this PC: made from its columns and its program word. */
+/** *Start from*: the whole lines of the usual cases, made from the study's program word - values as arguments (with the
+ *  seed of a Monte Carlo study), a parameters file, a wrapper that runs the whole round itself. */
 export function presets(s: Study): Preset[] {
   const prog = programWord(joinCommand(s.launcher?.submit ?? []));
-  const names = inputNames(s);
-  const out: Preset[] = [{ id: "pairs", command: `${prog} -o {{results_dir}} ${PAIRS}` }];
-  // {{seed}} is a name only a study with Monte Carlo knows
-  if (s.monte_carlo) out.push({ id: "pairs_mc", command: `${prog} -o {{results_dir}} -mc 1 -seed {{seed}} ${PAIRS}` });
-  if (names.length >= 1 && names.length <= 12 && names.every(plain))
-    out.push({ id: "flags", command: `${prog} -o {{results_dir}} ${names.map((n) => `--${n.replace(/\s+/g, "_")} {{${n}}}`).join(" ")}` });
-  out.push({ id: "params_file", command: `${prog} {{params_file}}` });
-  out.push({ id: "python", command: "python {{study_dir}}/sim.py {{params_file}}" });
-  out.push({ id: "by_number", command: `${prog} -o {{results_dir}} ${PAIRS}`, byNumber: true });
+  const mc = s.monte_carlo ? "-mc 1 -seed {{seed}} " : "";               // {{seed}} is a name only Monte Carlo knows
+  return [
+    { id: "pairs", command: `${prog} -o {{results_dir}} ${mc}${PAIRS}`, where: "pc" },
+    { id: "params_file", command: `${prog} {{params_file}}`, where: "pc" },
+    { id: "wrapper", command: `${prog} --list {{params_files}}`, where: "wrapper" },
+  ];
+}
+
+/** A ready line taken: it replaces the command, and says who runs it (this PC, or a wrapper). */
+export const applyPreset = (s: Study, p: Preset): Study => setRun(s, { where: p.where, command: p.command });
+
+export type ReadyId = "results_dir" | "results_file" | "by_name" | "pairs" | "in_order" | "params_file" | "run_index" | "params_files" | "envelope";
+export interface Ready { id: ReadyId; piece: string }
+
+/** The ready arguments pressed into the line at the caret: what a program of this study is usually given. */
+export function readyArgs(s: Study): Ready[] {
+  const out: Ready[] = [{ id: "results_dir", piece: "-o {{results_dir}}" }];
+  if (runWhere(s) !== "pc") return [...out, { id: "params_files", piece: "--list {{params_files}}" }, { id: "envelope", piece: "{{envelope}}" }];
+  const names = inputNames(s).filter(plain);
+  const at = (n: string) => `{{${n}}}`;
+  out.push({ id: "results_file", piece: "-o {{results_file}}" });
+  if (names.length) out.push({ id: "by_name", piece: joinCommand(names.flatMap((n) => [`--${n.replace(/\s+/g, "_")}`, at(n)])) });
+  out.push({ id: "pairs", piece: "{{param_pairs}}" });
+  if (names.length) out.push({ id: "in_order", piece: joinCommand(names.map(at)) });
+  out.push({ id: "params_file", piece: "{{params_file}}" }, { id: "run_index", piece: "{{run_index}}" });
   return out;
 }
 
-/** A ready command taken: it replaces the command (the program's own way stays this PC's); by number also sets that. */
-export function applyPreset(s: Study, p: Preset): Study {
-  const x = setRun(s, { where: "pc", command: p.command });
-  return p.byNumber ? setByNumber(x, { on: true }) : x;
+const NAME = /\{\{\s*([^{}]*?)\s*\}\}/g;
+const namesIn = (word: string): string[] => [...word.matchAll(NAME)].map((m) => m[1]);
+/** an option before a value (`-o`, `--wind`), not one that carries a placeholder of its own */
+const isFlag = (w: string | undefined): boolean => !!w && /^-/.test(w) && !w.includes("{{");
+/** The words of the line that are this argument: for each of its placeholders, where it stands (with the option before
+ *  it). null: one of them is not in the line. A value by its name and a value in its order are told apart by the option. */
+function wordsOf(words: string[], r: Ready): Set<number> | null {
+  const out = new Set<number>();
+  for (const name of namesIn(r.piece)) {
+    const i = words.findIndex((w, k) => namesIn(w).includes(name)
+      && (r.id === "by_name" ? isFlag(words[k - 1]) || /^-.*=/.test(w) : r.id === "in_order" ? !isFlag(words[k - 1]) && !/^-/.test(w) : true));
+    if (i < 0) return null;
+    out.add(i);
+    // the option before it goes with it - but the one before all the pairs is not theirs
+    if (r.id !== "pairs" && r.id !== "in_order" && isFlag(words[i - 1])) out.add(i - 1);
+  }
+  return out;
 }
+export const inLine = (rest: string, r: Ready): boolean => wordsOf(splitCommand(rest), r) !== null;
+export function takeOut(rest: string, r: Ready): string {
+  const words = splitCommand(rest), at = wordsOf(words, r);
+  return at ? joinCommand(words.filter((_w, i) => !at.has(i))) : rest;
+}
+/** What an argument looks like in a run: each placeholder by its value there; one with no value yet stays. */
+export const looksLike = (piece: string, values: Record<string, string>): string => piece.replace(NAME, (m, n: string) => values[n] ?? m);
+
+/** The line cut into what is a placeholder and what is not (the field's coloured words). */
+export const pieces = (text: string): { text: string; name: boolean }[] =>
+  text.split(/(\{\{[^{}]*\}\})/).filter(Boolean).map((t) => ({ text: t, name: /^\{\{[^{}]*\}\}$/.test(t) }));
 
 /** Text put into a command at the caret (or in place of the selection), a space kept on each side of it. Returns the
  *  new text and where the caret goes (after what was put in). */

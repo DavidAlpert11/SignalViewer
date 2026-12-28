@@ -1,25 +1,20 @@
-/* How a run is started (the owner, 2026-12-23: "the {{...}} come first and the real line last"): the program in one line, and
-   the folder each run starts in and where the results go, in sight; behind *Command* the real line of the selected run
-   with *Edit the command* - each with its help and what is wrong with it beside it; everything else is in *Advanced*. Each field is the study
-   file's own launcher block, edited through editStudy - one Undo with the tables. */
+/* How a run is started (the owner, 2026-12-28: "the line one edits first, and under it how a single run looks"): the
+   command, the folder each run starts in and where the results go, all open - each with its help and what is wrong with it
+   beside it; everything else is in *Advanced*. Each field is the study file's own launcher block, edited through
+   editStudy - one Undo with the tables. */
 import "../../styles/sweeps_columns.css";
-import { marked } from "../../i18n/drawn";
+import "../../styles/sweeps_command.css";
 import { Field } from "./Field";
 import { ResultsRow, StudyPlace } from "./Folders";
-import { ReadyCommands } from "./CommandTools";
 import { FieldHelp } from "./FieldHelp";
-import { FieldChecks } from "./CommandPreview";
 import { Opened } from "./Opened";
-import { useState } from "react";
 import { useT } from "../../i18n";
 import { useAdvancedSaid } from "../../sweeps/advancedSaid";
-import { useCheck } from "../../sweeps/useHelp";
 import { pickPath } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { useCommands } from "../../sweeps/commands";
-import { folderOf, programFile, programFolder, programShort, programText, restText, sameFolder, setProgram, setStartsIn } from "../../sweeps/program";
-import type { Study } from "../../sweeps/studyTypes";
+import { folderOf, programFile, programFolder, sameFolder, setStartsIn } from "../../sweeps/program";
 import { notify, notifyError } from "../../sweeps/notify";
 import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, portableFolder, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 import { Example } from "./Example";
@@ -239,102 +234,54 @@ function MergeHow() {
   );
 }
 
-/** Where each run starts, beside the command: the round's own folder, the program's (named), or one chosen. The study's one
- *  `launcher.workdir.folder`. exe: the program's own folder as the server found it; full: the start folder as it resolved it. */
-function StartsIn({ study, exe, full, home }: { study: Study; exe: string; full: string; home: string }) {
-  const t = useT();
-  const folder = programFolder(study), wd = study.launcher?.workdir;
-  const own = exe || folderOf(programFile(study));
-  const at = folder ? full || folder : "";
-  const choice = wd?.per_run ? "" : wd?.in_program && !folder ? "program" : !folder ? "round" : own && sameFolder(at, own) ? "program" : "other";
-  const start = (to: string, resolved: string) => editStudy((x) => setStartsIn(x, to, resolved, own));
-  const pick = async () => {
-    const p = await pickPath({ mode: "folder", title: t("siChooseTitle"), startIn: at || own || home || undefined });
-    if (p) start(home ? portableFolder(p, home) : p, p);
-  };
-  return (
-    <div className="rn-field rn-starts">
-      <span className="rn-label" title={t("suProgramFolderTip")}>{t("rnStartsIn")}</span>
-      {/* one list: the chosen folder is said beside it */}
-      <select className="su-starts" aria-label={t("rnStartsIn")} data-choice={choice} value={choice}
-        onChange={(e) => { const to = e.target.value; if (to === "round") start("", ""); else if (to === "program") start(home ? portableFolder(own, home) : own, own); else if (to === "pick") void pick(); }}>
-        {!choice && <option value="">–</option>}
-        <option value="round">{t("siRound")}</option>
-        {(own || choice === "program") && <option value="program">{t("siProgram")}{own ? ` (${own.replace(/[\\/]+$/, "").split(/[\\/]/).pop()})` : ""}</option>}
-        {choice === "other" && <option value="other">{t("siOther")}</option>}
-        <option value="pick">{t("siChoose")}</option>
-      </select>
-      {wd?.per_run ? <span className="hint">{t("siEach")}</span>
-        : choice !== "round" && (at || own) && <code className="su-starts-at" dir="ltr" title={at || own}><bdi>{at || own}</bdi></code>}
-      <FieldHelp field="program_folder" />
-    </div>
-  );
-}
-
-/** The program: one field; its folder is where each run starts. The server says whether it is there. */
-function ProgramRow({ k, fold }: { k: number; fold: React.ReactNode }) {
+/** Where each run starts: the round's own folder, the program's (named), or one chosen - and under the list the folder it
+ *  means. The study's one `launcher.workdir.folder`. */
+function StartsIn({ k }: { k: number }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const path = useStudyPanel((x) => x.path);
   const { p } = useCommands(true, k);
-  const pc = runWhere(study) === "pc", home = path ? p?.folders?.study_dir ?? "" : "";
-  const text = programText(study), found = text ? p?.program?.found : undefined;
-  const browse = async () => {
-    const file = await pickPath({ mode: "open", title: t("rnProgramPick"), exts: [""] });      // any file: a program has any ending, or none
-    if (file) editStudy((x) => setProgram(x, /\s/.test(file) ? `"${file}"` : file, home));
+  const exe = p?.program?.found ? folderOf(p.program.path) : "", full = p?.folders?.program_dir ?? "", home = path ? p?.folders?.study_dir ?? "" : "";
+  const folder = programFolder(study), wd = study.launcher?.workdir;
+  const own = exe || folderOf(programFile(study));
+  const at = folder ? full || folder : "";
+  const choice = wd?.per_run ? "" : wd?.in_program && !folder ? "program" : !folder ? "round" : own && sameFolder(at, own) ? "program" : "other";
+  // (not saved yet: the round's folder is not known)
+  const means = wd?.per_run ? "" : choice === "round" ? (path ? p?.folders?.start ?? "" : "") : at || own;
+  const start = (to: string, resolved: string) => editStudy((x) => setStartsIn(x, to, resolved, own));
+  const pick = async () => {
+    const got = await pickPath({ mode: "folder", title: t("siChooseTitle"), startIn: at || own || home || undefined });
+    if (got) start(home ? portableFolder(got, home) : got, got);
   };
-  const cwd = p?.runs[0]?.cwd ?? "";
   return (
-    <div className="rn-program" data-found={found === true ? "1" : found === false ? "0" : ""} role="group" aria-label={t("rxProgram")}>
-      <div className="rn-field">
-        <span className="rn-label">{t("rxProgram")}</span>
-        <Field num value={text} shown={programShort(text)} label={t("rxProgram")} className="su-program" onDone={(v) => editStudy((x) => setProgram(x, v))} />
-          {pc ? <Example say="program" text="C:/Tools/bin/Program.exe" /> : <Example say="launcher" text="sbatch" />}
-        {pc && found && <span className="rn-found ok" title={`${t("rnFound")} ${cwd}`}>✓ {t("rxFound")}</span>}
-        <FieldHelp field="program" />
-        <button className="btn outline fo-browse" onClick={() => { void browse(); }}>{t("foBrowse")}</button>
-        <span className="spacer" />{fold}</div>
-        {pc && <StartsIn study={study} exe={p?.program?.found ? folderOf(p.program.path) : ""} full={p?.folders?.program_dir ?? ""} home={home} />}
-        {!text && <p className="card-meta">{t("rnProgramHint")}</p>}
-        {!!text && !pc && <p className="card-meta">{t(runWhere(study) === "wrapper" ? "lpWrapper" : "lpFarm")}</p>}
-        <FieldChecks fields={["program", "program_folder"]} k={k} />
-        {/* the checks look for it once the study has a place; until then the command's own answer says it */}
-        {!path && pc && found === false && <p className="rl error rn-found" role="note">{t("rnNotFound", { p: marked`\u2068${p?.program?.path ?? ""}\u2069` })}</p>}
+    <div className="rn-row rn-starts">
+      <span className="rn-label" title={t("suProgramFolderTip")}>{t("rnStartsIn")} <FieldHelp field="program_folder" /></span>
+      <div className="rn-value">
+        <select className="su-starts" aria-label={t("rnStartsIn")} data-choice={choice} value={choice}
+          onChange={(e) => { const to = e.target.value; if (to === "round") start("", ""); else if (to === "program") start(home ? portableFolder(own, home) : own, own); else if (to === "pick") void pick(); }}>
+          {!choice && <option value="">–</option>}
+          <option value="round">{t("siRound")}</option>
+          {(own || choice === "program") && <option value="program">{t("siProgram")}{own ? ` (${own.replace(/[\\/]+$/, "").split(/[\\/]/).pop()})` : ""}</option>}
+          {choice === "other" && <option value="other">{t("siOther")}</option>}
+          <option value="pick">{t("siChoose")}</option>
+        </select>
+        {wd?.per_run ? <span className="hint">{t("siEach")}</span>
+          : !!means && <code className="su-starts-at" dir="ltr" title={means}><bdi>{means}</bdi></code>}
+      </div>
     </div>
   );
 }
 
-/** Whether the real line or the results' folder has something wrong: then they are in sight. */
-function useWrong(k: number): boolean {
-  const study = useStudyPanel((x) => x.study);
-  const checks = useCheck(k)?.checks;
-  const { p, error, hasCmd } = useCommands(true, k);
-  if (!study) return false;
-  const f = p?.folders, dir = study.launcher?.results;
-  return !hasCmd || !restText(study) || !resultsTold(study) || !!error || !!f?.error || !!f?.moved?.length || !!p?.unsent.length || !!p?.warnings.length
-    || (!!p?.problems.length && p.program?.found !== false) || !!p?.sources.some((x) => !x.exists || x.count === 0)
-    || (dir?.clean === "always" && !!f?.clean && (f.clean.files > 0 || !f.clean.allowed)) || !!checks?.some((c) => c.level === "error" && IN_FOLD.has(c.where?.field ?? ""));
-}
-const IN_FOLD = new Set(["command", "results_folder", "results_pattern"]);
-
-/** How to run (the study's launcher): the program's line, where runs start and where results go; the command - open until a
- *  round came back well, and by itself when something in it is wrong. children: the command of the run selected. */
+/** How to run (the study's launcher), all of it open: the command (children: CommandRow), where runs start, where the
+ *  results go. */
 export function RunHow({ k, children }: { k: number; children: React.ReactNode }) {
-  const t = useT();
   const study = useStudyPanel((x) => x.study);
-  // (not known yet, on opening: rounds in the study's file say it - else it opened, closed, and the page jumped)
-  const well = useStudyPanel((x) => !x.loopProgress ? !!x.study?.history?.length : !!x.loopProgress.points.length && !x.loopProgress.error && !x.loopProgress.again);
-  const running = useStudyPanel((x) => !!x.loopProgress?.running);
-  const wrong = useWrong(k) && !running, usual = wrong || (!well && !running);
-  const [mine, setMine] = useState<{ on: boolean; usual: boolean } | null>(null);       // opened or closed by hand - until what is usual changes
-  const open = mine && mine.usual === usual ? mine.on : usual;
   if (!study) return null;
   return (
     <section className="card rc-how">
-      <ProgramRow k={k} fold={<button className="btn ghost rn-fold" aria-expanded={open} data-wrong={wrong ? "1" : undefined} onClick={() => setMine({ on: !open, usual })}>{t("rnCommandFold")} {open ? "▴" : "▾"}</button>} />
-      {open && children}
+      {children}
+      {runWhere(study) === "pc" && <StartsIn k={k} />}
       <ResultsRow k={k} />
-      <ReadyCommands />
     </section>
   );
 }

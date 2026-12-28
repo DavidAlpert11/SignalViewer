@@ -1,7 +1,7 @@
 /* SM-E19: the helpers of Run settings' command field - ready commands made from the study, a placeholder put in at the
    caret. */
 import { describe, expect, it } from "vitest";
-import { applyPreset, inputNames, insertAt, insertItems, presets, programWord } from "./commandPresets";
+import { applyPreset, inLine, inputNames, insertAt, insertItems, looksLike, pieces, presets, programWord, readyArgs, takeOut } from "./commandPresets";
 import { newSetupStudy, runWhere, setParam, setRun, setScenario } from "./setup";
 import type { Study } from "./studyTypes";
 
@@ -21,26 +21,50 @@ describe("Start from", () => {
     expect(programWord('"C:/My Tools/sim.exe" -x 1')).toBe('"C:/My Tools/sim.exe"');
     expect(programWord("python sim.py -x 1")).toBe("python sim.py");
     const p = presets(study('"C:/My Tools/sim.exe" -x 1'));
-    expect(p[0]).toEqual({ id: "pairs", command: `"C:/My Tools/sim.exe" ${PAIRS}` });
+    expect(p[0]).toEqual({ id: "pairs", command: `"C:/My Tools/sim.exe" ${PAIRS}`, where: "pc" });
   });
-  it("is made from the study's columns, in Columns' order", () => {
-    const s = study();
-    expect(inputNames(s)).toEqual(["azimuth", "distance", "wind"]);
-    const p = presets(s);
-    expect(p.map((x) => x.id)).toEqual(["pairs", "flags", "params_file", "python", "by_number"]);        // no Monte Carlo: no {{seed}}
-    expect(p[1].command).toBe("Program.exe -o {{results_dir}} --azimuth {{azimuth}} --distance {{distance}} --wind {{wind}}");
-    expect(p[2].command).toBe("Program.exe {{params_file}}");
-    expect(presets({ ...s, monte_carlo: { count: 5 } } as Study).map((x) => x.id)).toContain("pairs_mc");
-    expect(presets(newSetupStudy("empty")).map((x) => x.id)).not.toContain("flags");                  // no columns yet
+  it("is the three usual cases, the seed in the first for a Monte Carlo study", () => {
+    const p = presets(study());
+    expect(p.map((x) => x.id)).toEqual(["pairs", "params_file", "wrapper"]);
+    expect(p[1].command).toBe("Program.exe {{params_file}}");
+    expect(p[2].command).toBe("Program.exe --list {{params_files}}");
+    expect(presets({ ...study(), monte_carlo: { count: 5 } } as Study)[0].command).toContain("-seed {{seed}}");
   });
-  it("replaces the command; by number also sets that", () => {
+  it("replaces the command and says who runs it", () => {
     const s = study("old.exe 1");
     const p = presets(s);
-    const a = applyPreset(s, p[0]);
-    expect(a.launcher?.submit).toEqual(["old.exe", "-o", "{{results_dir}}", "-per", "{{run_index}}", "-perdata", "{{param_count}}", "{{param_pairs}}"]);
-    expect(a.launcher?.by_number).toBeUndefined();
-    expect(applyPreset(s, p[p.length - 1]).launcher?.by_number).toBeTruthy();
+    expect(applyPreset(s, p[0]).launcher?.submit).toEqual(["old.exe", "-o", "{{results_dir}}", "-per", "{{run_index}}", "-perdata", "{{param_count}}", "{{param_pairs}}"]);
+    expect(runWhere(applyPreset(s, p[2]))).toBe("wrapper");
     expect(runWhere(applyPreset(setRun(s, { where: "wrapper" }), p[0]))).toBe("pc");
+  });
+});
+
+describe("ready arguments", () => {
+  const all = () => readyArgs(study());
+  const of = (id: string) => all().find((x) => x.id === id)!;
+  it("are made from the study's columns", () => {
+    expect(inputNames(study())).toEqual(["azimuth", "distance", "wind"]);
+    expect(all().map((x) => x.id)).toEqual(["results_dir", "results_file", "by_name", "pairs", "in_order", "params_file", "run_index"]);
+    expect(of("by_name").piece).toBe("--azimuth {{azimuth}} --distance {{distance}} --wind {{wind}}");
+    expect(of("in_order").piece).toBe("{{azimuth}} {{distance}} {{wind}}");
+    expect(readyArgs(newSetupStudy("empty")).map((x) => x.id)).not.toContain("by_name");
+    expect(readyArgs(setRun(study(), { where: "wrapper" })).map((x) => x.id)).toEqual(["results_dir", "params_files", "envelope"]);
+  });
+  it("are marked when in the line, and pressed again come out with their option", () => {
+    expect(inLine("--out {{results_dir}} -x", of("results_dir"))).toBe(true);
+    expect(inLine("-o {{results_file}}", of("results_dir"))).toBe(false);
+    expect(takeOut("-x --out {{results_dir}} -y", of("results_dir"))).toBe("-x -y");
+    expect(takeOut("-v {{param_pairs}}", of("pairs"))).toBe("-v");
+    expect(takeOut("-per {{run_index}} {{params_file}}", of("run_index"))).toBe("{{params_file}}");
+    const named = of("by_name"), order = of("in_order");
+    expect([inLine(named.piece, named), inLine(named.piece, order)]).toEqual([true, false]);
+    expect([inLine(order.piece, named), inLine(order.piece, order)]).toEqual([false, true]);
+    expect(takeOut(`-v ${named.piece}`, named)).toBe("-v");
+    expect(takeOut("-v", named)).toBe("-v");
+  });
+  it("show what they look like for a run, and are cut into words and placeholders", () => {
+    expect(looksLike("-o {{results_dir}} {{x}}", { results_dir: "C:/r" })).toBe("-o C:/r {{x}}");
+    expect(pieces("-o {{results_dir}} -x")).toEqual([{ text: "-o ", name: false }, { text: "{{results_dir}}", name: true }, { text: " -x", name: false }]);
   });
 });
 

@@ -9,7 +9,7 @@ pytest.importorskip("playwright.sync_api")
 from columns_ui import new_column  # noqa: E402
 from test_features import env, goto_folder, pg, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
-from test_sweeps_workspace import _command, _field, _flow, _folds, _more, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _command, _field, _flow, _more, _to_sweeps  # noqa: E402
 
 CMD = "(document.querySelector('.sw-run .su-command')?.value ?? '')"
 
@@ -26,7 +26,6 @@ def test_a_brace_offers_what_can_be_put_in_and_ready_commands_are_in_sight(pg):
     # the program's own field is selected: typing replaces it
     pg.wait_for_function("(() => { const e = document.querySelector('.sw-run .su-program'); return document.activeElement === e && e.value === 'Program.exe' && e.selectionEnd === 11 })()")
     _field(pg, ".sw-run .su-program", "My.exe")
-    pg.locator(".rn-edit").click()                                           # given: one line, until it is edited
     pg.wait_for_function(f"{CMD}.startsWith('-o {{{{results_dir}}}} -per')")
     box = pg.locator(".sw-run .su-command")
     box.fill("")
@@ -120,7 +119,7 @@ def test_how_another_study_runs_is_taken_with_its_folders(pg):
     pg.locator(".menu.ctx button", has_text="New study").click()
     pg.locator(".sw-start-nothing").click()
     _flow(pg, "next")
-    pg.locator(".su-cmd-tools .su-from-setup").click()                        # the one set-up: a study's file, only how it runs
+    pg.locator(".su-args .su-from-setup").click()                        # the one set-up: a study's file, only how it runs
     pg.locator(".su-setup .su-setup-file").click()
     goto_folder(pg, os.path.dirname(path))
     pg.locator(".dialog .fs-row", has_text=os.path.basename(path)).first.click()
@@ -129,8 +128,7 @@ def test_how_another_study_runs_is_taken_with_its_folders(pg):
         pg.locator(f".su-setup-part[data-part={part}] input").uncheck()
     pg.locator(".su-setup-take").click()
     pg.locator(".su-setup").wait_for(state="detached", timeout=60000)          # (taken: until then the screen behind it is the one of before)
-    pg.wait_for_selector(".sw-run .rn-edit, .sw-run .su-command")
-    _folds(pg)
+    pg.wait_for_selector(".sw-run .su-command")
     pg.wait_for_function(f"{CMD}.includes('{{{{param_pairs}}}}')")
     st = pg.evaluate("window.__svStudy.state().study")
     assert os.path.normpath(st["launcher"]["workdir"]["folder"]) == os.path.join(os.path.dirname(path), "bin")

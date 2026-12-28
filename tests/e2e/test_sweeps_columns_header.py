@@ -101,7 +101,7 @@ def test_the_program_folder_the_results_folder_and_save_as_in_hebrew(pg, tmp_pat
     pg.locator(".ss-go").click()
     pg.wait_for_selector(".pl-cols tr[data-col=azimuth]")
     _flow(pg, "next")
-    starts = pg.locator(".rn-program .su-starts")
+    starts = pg.locator(".su-starts")
     pg.wait_for_selector(".su-starts[data-choice=program]")                    # in sight: the program's own folder, named
     assert os.path.basename(folder) in starts.locator("option:checked").inner_text()
     word = "window.__svStudy.state().study.launcher.submit[1]"

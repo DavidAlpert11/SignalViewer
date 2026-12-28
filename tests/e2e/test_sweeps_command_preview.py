@@ -24,6 +24,7 @@ def test_run_settings_show_the_full_command_of_real_runs(pg):
     pg.wait_for_function("window.__svStudy.state().study.launcher.results.dir === 'stat2/round_{{round}}'")
     pg.wait_for_function("/stat2.round_1 -mc/.test(document.querySelector('.su-cmds .su-cmd').textContent)")
     # what each {{...}} became, and the other runs
+    pg.locator(".su-parts-open").click()
     assert pg.locator(".su-parts tr[data-part=param_count] td code").first.inner_text() == "3"
     assert "how many name / value pairs" in pg.locator(".su-parts tr[data-part=param_count]").inner_text()
     _each_run(pg)
