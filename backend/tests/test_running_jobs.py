@@ -1,4 +1,5 @@
 """SWP-1: the list of what runs in the background and the rule that shares the cores (svcore/launch/jobs.py)."""
+import itertools
 import json
 import os
 
@@ -46,7 +47,6 @@ def test_who_gets_how_many(cores, of, got):
 
 
 def test_never_more_than_the_cores(tmp_path):
-    import itertools
     kinds = [(m, n, p) for m in (None, 2) for n in (0, 1, 30) for p in jobs.PRIORITIES]
     for cores in (1, 2, 5, 16):
         for of in itertools.combinations(kinds, 3):
