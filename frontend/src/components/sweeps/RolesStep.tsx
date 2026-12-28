@@ -272,7 +272,7 @@ export function RolesCenter({ study }: { study: Study }) {
       ch === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void assume(); } },
       ch === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void prefer(); } },
       baseOf(ch) === "hold" && { label: t("ecRowValues"), run: () => openPart("scenarios") },
-      wide && ch !== "mc_seed" && { label: t("ecRowSeed"), title: t("swRoleMcSeedTip"), run: () => choose(c, "mc_seed") }];
+      wide && ch !== "mc_seed" && c.name !== SOURCE && { label: t("ecRowSeed"), title: t("swRoleMcSeedTip"), run: () => choose(c, "mc_seed") }];
   };
   return (
     <>
