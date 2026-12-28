@@ -475,7 +475,8 @@ def no_result(s: studies.Study, table: Optional[str] = None, rounds: Optional[Se
         runs = [x for x in last.values() if x.state != "done"]
     else:
         runs = [x for td in tds if td.raw is not None and td.rows is not None and td.counting is not None for _, x in counted.missing(td.raw, td.counting, td.rows, every=True)]
-    return why_missing(s, [x for x in runs if rounds is None or x.round in rounds])
+    # (the round's table is written at the first look after its end: a run back since then has its result, and is not asked why)
+    return [x for x in why_missing(s, [x for x in runs if rounds is None or x.round in rounds]) if x.get("state") != "done"]
 
 
 def other_tables(s: studies.Study, t: studies.TableSpec) -> List[Dict[str, Any]]:
