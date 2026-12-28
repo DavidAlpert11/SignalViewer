@@ -9,7 +9,7 @@ import type { RoundPick, RoundTable } from "../../sweeps/studyTypes";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
 import { Example } from "./Example";
-import { PoolHow, RoundSize, StopWhen, StrategySelect } from "./NextChoice";
+import { RoundSize, StopWhen, StrategySelect } from "./NextChoice";
 
 const HOWS: { how: RoundPick["how"] | "grid"; key: "tkGrid" | "tkFirst" | "tkSpread" | "tkWhere" | "tkAll"; tip: "tkGridTip" | "tkFirstTip" | "tkSpreadTip" | "tkWhereTip" | "tkAllTip" }[] = [
   { how: "grid", key: "tkGrid", tip: "tkGridTip" }, { how: "first", key: "tkFirst", tip: "tkFirstTip" }, { how: "spread", key: "tkSpread", tip: "tkSpreadTip" },
@@ -38,7 +38,7 @@ function TakeFromEnvelope() {
       {pick && how !== "all" && <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={how === "where" ? "∞" : undefined}
         onDone={(v) => setTake({ ...pick, n: v.trim() && Number.isFinite(+v) ? Math.max(1, Math.round(+v)) : null })} />}
       {pick && how !== "all" && <span>{t("plCombos")}</span>}
-      {!!grid && grid.sets > 0 && grid.runs > 0 && <span className="rn-plan-count" data-sets={grid.sets}>{t("plCount", { n: fmtInt(grid.sets, lang) })}</span>}
+      {!!grid && grid.sets > 0 && grid.runs > 0 && <span className="rn-plan-count" data-sets={grid.sets}>{t("plComboCount", { n: fmtInt(grid.sets, lang) })}</span>}
       {pick && how !== "all" && how !== "where" && <Example say="howMany" text="20" />}
       {pick && how !== "all" && how !== "where" && <FieldHelp field="round_size" onPut={(v) => setTake({ ...pick, n: Number(v) })} />}
     </span>
@@ -58,14 +58,13 @@ export default function PlanLine({ k, one, nx }: { k: number; one: boolean; nx: 
     <div className="rn-plan" data-run={run}>
       {one ? <><span className="rn-plan-head">{t("plRound", { k })}</span><TakeFromEnvelope /></> : <>
         <span className="rn-plan-head">{t("plEach")}</span>
-        {size && <span className="rn-plan-part"><RoundSize /> {t("plCombos")},</span>}
+        {size && <span className="rn-plan-part"><RoundSize said={`${t("plCombos")},`} /></span>}
         <span className="rn-plan-part">{t("plChosen")} <StrategySelect typed={typed} left={nx?.left} around={nx?.around !== undefined} /></span>
-        {way === "pool" && !typed?.on && <PoolHow />}
       </>}
       <span className="rn-plan-part"><span aria-hidden="true">·</span> {t("plRun")}
         <select className="lp-run-mode" value={run} aria-label={t("plRun")} onChange={(e) => editStudy((s) => setNext(s, { run: e.target.value as "round" | "converge" }))}>
           <option value="round">{t(one ? "plThisRound" : "plOneRound")}</option><option value="converge">{t("plUntil")}</option></select></span>
-      {run === "converge" && <><span aria-hidden="true">·</span><StopWhen /></>}
+      {run === "converge" && <span className="rn-plan-part"><span aria-hidden="true">·</span><StopWhen /></span>}
     </div>
   );
 }

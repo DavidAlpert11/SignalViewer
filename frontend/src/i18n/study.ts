@@ -218,7 +218,7 @@ export const en = {
   lpBranchRule: "Stop a choice when its best is worse than the best choice's by more than",
   lpBranchRulePct: "%",
   lpBranchRuleRounds: "for rounds in a row",
-  lpChosenBy: "The next round: chosen by", lpBy_pool: "the next of the values typed", lpBy_left: "all the typed combinations that are left", lpBy_near: "near the best, in finer steps", lpBy_external: "my optimizer", lpBy_manual: "values typed for this round", lpBy_genetic: "genetic",
+  lpChosenBy: "The next round: chosen by", lpBy_pool: "the next of the values typed", lpBy_left: "all the typed combinations that are left", lpBy_near: "by the limits and the goal (recommended)", lpBy_external: "my optimizer", lpBy_manual: "values typed for this round", lpBy_genetic: "genetic",
   lpByHint_pool: "The next combinations not run yet - all the values in order, or a spread of them.",
   lpByHint_left: "Every combination typed in Columns that no round was sent for yet; when they are very many, the next spread of them.",
   lpByHint_near: "Around the best combinations, their edges and gaps - best under ~200 runs a round.",

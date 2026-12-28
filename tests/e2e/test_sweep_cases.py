@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_flow import _panel  # noqa: E402
-from test_sweeps_workspace import _folds, _run_tab, _to_sweeps  # noqa: E402
+from test_sweeps_workspace import _more, _folds, _run_tab, _to_sweeps  # noqa: E402
 
 
 def _open_case(pg, case, again=False):
@@ -205,9 +205,12 @@ def test_each_choice_says_what_it_does_and_no_example_takes_the_place_of_the_stu
     """SX9: a hint beside each way of choosing the next round and each run setting. I2: no *Try it* on the Run screen - an
     example opened from there took the place of the study; the "?" of a field says what goes in it."""
     _open_case(pg, "one_at_a_time")
-    for by in ("genetic", "external"):
-        pg.locator(".lp-strategy").select_option(by)
-        pg.wait_for_selector(f".lp-choice[data-strategy={by}] .lp-choice-hint")
+    if not pg.locator(".lp-genetic-on").count():                             # genetic is chosen in Advanced
+        _more(pg, "Advanced:")
+    pg.locator(".lp-genetic-on").check()
+    pg.wait_for_selector(".lp-choice[data-strategy=genetic] .lp-choice-hint")
+    pg.locator(".lp-strategy").select_option("external")
+    pg.wait_for_selector(".lp-choice[data-strategy=external] .lp-choice-hint")
     assert pg.locator(".su-parallel button[data-par=one]").get_attribute("title")
     assert pg.locator(".sw-run .sw-try").count() == 0
     pg.locator(".sw-run .fh-open[data-help=time_limit]").click()             # (how many at a time is not asked where runs go one by one)

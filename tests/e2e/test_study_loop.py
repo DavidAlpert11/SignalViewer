@@ -324,6 +324,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='a'] .pl-text\")?.value === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
     _flow(pg, "next")
     pg.locator(".lp-strategy").select_option("pool")
+    pg.locator(".lp-run-mode").select_option("converge")
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
     _field(pg, ".lp-stop-rounds", "1")
     pg.wait_for_function("window.__svStudy.state().study.next.stop?.max_rounds === 1")
@@ -337,10 +338,11 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     assert pg.locator(".lp").get_attribute("data-points") == "3"
     assert "its rounds are done" in pg.locator(".lp-state").inner_text()
     # EV6: a round bred by the genetic algorithm, its settings in the study's own `next.genetic`
-    pg.locator(".lp-strategy").select_option("genetic")
+    pg.locator(".lp-genetic-on").check()                                       # genetic is Advanced's
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
     _field(pg, ".lp-gen-seed", "7")
     pg.wait_for_function("window.__svStudy.state().study.next.genetic?.seed === 7")
+    pg.locator(".lp-run-mode").select_option("round")
     pg.locator(".lp-next").click()
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()

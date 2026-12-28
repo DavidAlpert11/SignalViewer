@@ -372,13 +372,14 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
     : "";
   const l = nx.left, mine = nx.way === "left";
   // SWP-1: with limits, by what "near" is chosen - towards them, or for a better goal inside them
-  const aimed = way !== "near" || !reach || a?.mode === "one" ? "" : !reach.meets ? t("plTowards", { n }) : study.tables.some((x) => x.objective?.expr) ? t("plInside", { n }) : "";
+  const aimed = way !== "near" || !reach || a?.mode === "one" ? "" : !reach.meets ? "towards" : study.tables.some((x) => x.objective?.expr) ? "inside" : "";
   const rest = !all || nx.kind !== "new" || mine ? null : all === "start" ? (pool && !pool.estimated && pool.runs !== null && pool.runs <= MANY_RUNS ? { runs: pool.runs, all: true, of: 0, sets: 0 } : null) : l?.sets ? { runs: l.runs + (nx.complete?.ticked ? nx.complete.runs : 0), all: l.all, of: l.rest.sets, sets: l.sets } : null;
   // the ticks and changes are this list's: all of it is all of it, and that is said (the number is what starts)
   const own = c.changed || c.added ? t("rvNoChanges") : c.off ? t("rvUntickedToo") : "";
   const leftSaid = mine && l ? (l.all ? t("rvLeftOf", { n }) : t("rvLeftSome", { n, of: fmtInt(l.rest.sets, lang) })) : "";
+  const inside = (x: string) => (aimed === "inside" ? t("plInside", { said: x }) : x);
   const said = [part || leftSaid ? part || leftSaid : a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: marked`\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
-    : aimed || (a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n })),
+    : aimed === "towards" ? t("plTowards", { n }) : inside(a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n })),
     ...(whole && times > 1 && nx.tables.length > 1 ? [times === nx.tables.length ? t("rxTimesTabs", { t: nx.tables.length }) : t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: marked`\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: marked`\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const time = before(t, nx.estimate);
@@ -401,7 +402,24 @@ function TypedSaid({ typed }: { typed: NonNullable<NextTable["typed"]> }) {
 function PoolPicked() {
   const t = useT();
   const pool = useSweeps((s) => s.common.study?.next?.strategy === "pool");
-  return pool ? <><PoolHow /> <RoundSize /> {t("plCombos")}</> : null;
+  return pool ? <><PoolHow /> <RoundSize said={t("plCombos")} /></> : null;
+}
+
+/** Advanced: how the rounds after this one are chosen. Before round 1 the list is here (the plan line is round 1's); the
+ *  genetic algorithm is turned on here, and its numbers are here. */
+function AfterThis({ first, typed }: { first: boolean; typed: boolean }) {
+  const t = useT();
+  const genetic = useSweeps((s) => s.common.study?.next?.strategy === "genetic");
+  const pool = useSweeps((s) => s.common.study?.next?.strategy === "pool");
+  return (
+    <section className="rc-after" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
+      {first && <div className="su-row"><StrategySelect /><PoolPicked /></div>}
+      {!first && pool && <div className="su-row">{t("lpTake")} <PoolHow /></div>}
+      <label className="su-check"><input type="checkbox" className="lp-genetic-on" checked={genetic}
+        onChange={(e) => editStudy((x) => chooseWay(x, e.target.checked ? "genetic" : "near", typed))} /> {t("plGenetic")}</label>
+      {(first || genetic) && <NextChoice all />}
+    </section>
+  );
 }
 
 /** Advanced, of the rounds: how the ones after round 1 are chosen, in which scenarios. */
@@ -411,8 +429,7 @@ function RoundsMore({ k, table }: { k: number; table: TableState }) {
   const options = useSweeps((s) => !!s.common.study?.options);
   return (
     <>
-      {first && <section className="rc-after" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
-        <div className="su-row"><StrategySelect /><PoolPicked /></div><NextChoice all /></section>}
+      <AfterThis first={first} typed={!!table.next.t?.typed} />
       {options && <section><Branches /></section>}
       <section className="rc-round-more" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
       <OtherWays table={table} />

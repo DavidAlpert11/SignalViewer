@@ -412,6 +412,36 @@
 .rc-sofar { min-height: 1.5em; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 .rn-go { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); }
 .rn-go .rc-run { font-weight: 600; }
+/* SWP-1: the plan line, what was reached of the limits, and why each combination was chosen */
+.rn-plan, .rn-plan-part { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-1_5); }
+.rn-plan { column-gap: var(--sp-2); }
+.rn-plan-head { font-weight: 600; color: var(--ink-strong); }
+.rn-plan .lp-size { width: 5em; }
+.rn-plan select { max-width: 100%; }
+.rn-plan-part > .fh-open { visibility: hidden; }                /* the "?" comes with the pointer, as the program's */
+.rn-plan-part:hover > .fh-open, .rn-plan-part:focus-within > .fh-open { visibility: visible; }
+.lp-stop-name { display: flex; align-items: center; gap: var(--sp-1); }
+.rn-plan .lp-stop-when > summary { list-style: none; padding: 3px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-s); font-weight: 400; color: var(--ink); }
+.rn-plan .lp-stop-when > summary::-webkit-details-marker { display: none; }
+.rn-plan-part:has(.lp-stop-when[open]), .rn-plan .lp-stop-when[open] { flex-basis: 100%; }
+.rn-plan-part:has(.lp-stop-when[open]) > [aria-hidden] { display: none; }
+.rn-plan .lp-stop-when[open] > summary { display: inline-block; }
+.rn-reach { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
+.rn-reach p { margin: 0; }
+.rn-reach-head { font-weight: 600; color: var(--ink-strong); }
+.rn-reach.none .rn-reach-head { color: var(--warn); }
+.rn-reach-trend { font-weight: 400; color: var(--muted); }
+.rn-reach-limits { display: grid; grid-template-columns: fit-content(22em) 110px minmax(0, max-content); gap: 2px var(--sp-2); margin: 0; padding: 0; list-style: none; max-width: 100%; }
+.rn-reach-limits li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.rn-reach-name { overflow-wrap: anywhere; }
+.rn-reach-limits li.blocks .rn-reach-name, .rn-reach-blocks { font-weight: 600; }
+.rn-reach-bar { display: block; height: 6px; border-radius: 3px; background: var(--line); }
+.rn-reach-bar i { display: block; height: 100%; border-radius: 3px; background: var(--warn); }
+.rn-reach-rounds > summary { cursor: pointer; color: var(--muted); }
+.rn-reach-rounds ol { display: flex; flex-wrap: wrap; gap: 2px var(--sp-3); margin: var(--sp-1) 0 0; padding: 0; list-style: none; }
+.rt-table th.rt-why { text-align: start; }
+.rt-table td.rt-why { white-space: normal; min-width: 15em; }
+.rt-table.has-why .rt-state { width: auto; }
 .tk { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1_5); }
 .tk .tk-n, .rn .lp-take-n { width: 5em; }
 .tk .tk-where { width: 18em; }
