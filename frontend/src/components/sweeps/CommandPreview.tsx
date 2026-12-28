@@ -11,8 +11,8 @@ import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useCommands } from "../../sweeps/commands";
-import { restText, setRest, wholeCommand } from "../../sweeps/program";
-import { addSeed } from "../../sweeps/commandPresets";
+import { restText, setRest, splitProgram, wholeCommand } from "../../sweeps/program";
+import { addSeed, shownStudy } from "../../sweeps/commandPresets";
 import { CommandText } from "./CommandText";
 import { runWhere, setResults, setSource, setSources } from "../../sweeps/setup";
 import { newOutputs } from "../../sweeps/tried";
@@ -44,14 +44,33 @@ function Unsent({ names, k }: { names: string[]; k: number }) {
   </>;
 }
 
+/** SWP-4 (owner: "nowhere did I see how run 1 will look"): the line while the table has no run - values not typed yet are
+ *  sample ones, and said; never a field, only a line to read and copy. */
+function SampleLine({ k, copy }: { k: number; copy: (text: string) => void }) {
+  const t = useT();
+  const study = useStudyPanel((x) => x.study)!;
+  const { p } = useCommands(true, k, undefined, shownStudy, true);
+  const run = p?.runs[0];
+  if (!run) return <p className="card-meta su-cmd-none">{t("swReading")}</p>;
+  const given = p.sampled ?? [], names = marked`\u2068${given.map((x) => x.name).join(", ")}\u2069`;
+  const values = [...new Set(given.map((x) => x.value))];
+  const label = p.no_columns ? t("rxForExampleNames") : !given.length ? t("rxForExampleRun")
+    : t(given.length === 1 ? "rxForExample1" : "rxForExample", { c: names, v: values.join(", ") });
+  return <>
+    <span className="rn-becomes su-sample-label">{label}</span>
+    <code className="su-cmd su-sample" dir="ltr"><CommandText text={run.command_text} dim={!splitProgram(study.launcher?.submit ?? []).program.length} /></code>
+    <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => copy(run.command_text)}><Icon.Copy width={13} height={13} /></button>
+  </>;
+}
+
 /** The command: the line that is edited, the ready arguments, and under them what the run selected in the table becomes -
  *  the real line as it is started, with what is wrong. *What each one became* opens the {{...}} and their values there.
  *  n: the run's number (undefined: the round's first); off: it is unticked; tag: what the runs were made of (asked again
  *  when it changes); say: why there is no run to show. */
-export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: View; n?: number; off?: boolean; tag: string; say?: string }) {
+export function CommandRow({ k, view, n, off, tag, say, none }: { k: number; view: View; n?: number; off?: boolean; tag: string; say?: string; none?: boolean }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
-  const { p, error, hasCmd } = useCommands(!say, k, { view, run: n, tag });
+  const { p, error, hasCmd } = useCommands(!say && !none, k, { view, run: n, tag });
   const caret = useRef<[number, number] | null>(null);
   const [parts, setParts] = useState(false);
   const where = runWhere(study);
@@ -64,7 +83,9 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
       <tr key={x.name} data-part={x.name}><th scope="row"><code dir="ltr">{`{{${x.name}}}`}</code></th>
         <td><code dir="ltr"><CommandText text={x.value} /></code><span className="hint">{word(x)}</span></td></tr>))}</tbody></table>);
   const rest = run?.parts.filter((x) => !x.used) ?? [];
-  const there = hasCmd && !say && !error && run;
+  // (nothing after the program yet: the example's run is shown, and said as one)
+  const bare = !restText(study);
+  const there = hasCmd && !bare && !say && !none && !error && run;
   const label = !there ? "" : p && !p.per_run ? t("rxRoundBecomes") : t(view === "sent" ? "rxRunSent" : "rxBecomes", { n: String(run.run_index ?? n ?? 1) });
   return (
     <div className="rn-row rn-command su-cmds" data-runs={p?.runs.length ?? 0} data-run={run?.run_index ?? ""} data-view={view} role="group" aria-label={t("rnCmdTitle")}>
@@ -78,9 +99,9 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
             <code className={`su-cmd${off ? " off" : ""}`} dir="ltr" tabIndex={0}><CommandText text={run.command_text} /></code>
             <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => { void copy(run.command_text); }}><Icon.Copy width={13} height={13} /></button>
             <button className="linklike su-parts-open" aria-expanded={parts} onClick={() => setParts(!parts)}>{t("rxParts")} {parts ? "▴" : "▾"}</button>
-          </> : !hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")}</p>
-            : say ? <p className="card-meta su-cmd-none">{say}</p>
-              : error ? <p className="card-meta su-cmd-error" role="note"><bdi>{error}</bdi></p>
+          </> : say ? <p className="card-meta su-cmd-none">{say}</p>
+            : hasCmd && error ? <><p className="card-meta su-cmd-error" role="note"><bdi>{error}</bdi></p><SampleLine k={k} copy={(x) => { void copy(x); }} /></>
+              : !hasCmd || none || bare ? <SampleLine k={k} copy={(x) => { void copy(x); }} />
                 : <p className="card-meta su-cmd-none">{t("swReading")}</p>}
         </div>
         {there && p && <>

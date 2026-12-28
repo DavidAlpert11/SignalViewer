@@ -123,7 +123,6 @@ export const en = {
   hx_ex_at_most: "{n}: only results with {column} <= {n} are good",
   hx_ex_role: "azimuth is chosen; the wind must hold in all its values; miss is a result",
   hx_ex_optimize: "{column}: smallest",
-  hx_ex_results_folder: "stat, in the program's folder: stat/round_1, stat/round_2 ...",
   hx_ex_stop_target: "{column} of 5",
   hx_ex_seeds: "20, or 1:20",
   hxOpen: "What goes here?",

@@ -75,7 +75,7 @@ export const studyApi = {
   submit: (study_path: string, confirmed: boolean, clean?: boolean, round?: number) =>
     call<LauncherSubmitResult>("/api/sweeps/launcher/submit", { study_path, confirmed, ...(round !== undefined ? { round } : {}), ...(clean !== undefined ? { clean } : {}) }),
   /** SM-E3: the whole command of a few real runs (the study as it is now; nothing written or started) */
-  commands: (req: StudyReq & { round?: number; view?: "next" | "sent"; run?: number; place?: string }) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
+  commands: (req: StudyReq & { round?: number; view?: "next" | "sent"; run?: number; place?: string; fill?: boolean }) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
   /** SM-E4: one run started now, apart from every round (the saved study) */
   tryRun: (study_path: string, view: "next" | "sent", run?: number) => call<TryRun>("/api/sweeps/launcher/try", { study_path, view, ...(run ? { run } : {}) }),
   /** collect false (EV4's live table): read only - nothing written */

@@ -36,7 +36,7 @@ export function savePlace(s: Study): string {
 /** The commands of the first runs as the server would start them, asked again when what they depend on changes.
  *  round: the round whose folders are answered (the next one to run). No command yet: `runs` is empty. one (RN-2): one
  *  run of the table - of the round about to be sent or of the last one; tag: what else its answer depends on. */
-export function useCommands(on = true, round?: number, one?: { view: "next" | "sent"; run?: number; tag: string }, as?: (s: Study) => Study): { key: string; hasCmd: boolean; p: Preview | null; error: string | null; place: string } {
+export function useCommands(on = true, round?: number, one?: { view: "next" | "sent"; run?: number; tag: string }, as?: (s: Study) => Study, fill = false): { key: string; hasCmd: boolean; p: Preview | null; error: string | null; place: string } {
   const mine = useStudyPanel((x) => x.study);
   const study = useMemo(() => (mine && as ? as(mine) : mine), [mine, as]);
   const path = useStudyPanel((x) => x.path);
@@ -44,13 +44,13 @@ export function useCommands(on = true, round?: number, one?: { view: "next" | "s
   const [out, setOut] = useState<{ p: Preview | null; error: string | null; place: string }>({ p: null, error: null, place: "" });
   const hasCmd = !!study?.launcher?.submit?.length;
   const place = !path && study ? savePlace(study) : "";
-  const key = on && study ? `${place}|${round ?? ""}|${one ? `${one.view}|${one.run ?? ""}|${one.tag}|` : ""}${keyOf(study)}` : "";
+  const key = on && study ? `${fill}|${place}|${round ?? ""}|${one ? `${one.view}|${one.run ?? ""}|${one.tag}|` : ""}${keyOf(study)}` : "";
   useEffect(() => {
     if (!key || !study) { setOut({ p: null, error: null, place: "" }); return; }
     let live = true;
     const timer = window.setTimeout(() => {
       const id = `${path}|${key}`;
-      askOnce(id, () => studyApi.commands({ study, ...(path ? { study_path: path } : {}), ...(place ? { place } : {}), ...(round ? { round } : {}), ...(one ? { view: one.view, ...(one.run ? { run: one.run } : {}) } : {}) }))
+      askOnce(id, () => studyApi.commands({ study, ...(path ? { study_path: path } : {}), ...(place ? { place } : {}), ...(fill ? { fill } : {}), ...(round ? { round } : {}), ...(one ? { view: one.view, ...(one.run ? { run: one.run } : {}) } : {}) }))
         .then((p) => { if (live) setOut({ p, error: null, place }); })
         .catch((e: unknown) => { if (live) setOut({ p: null, error: e instanceof Error ? e.message : String(e), place }); });
     }, 300);
@@ -71,6 +71,6 @@ function everyName(s: Study): Study {
 
 /** What each {{...}} is in run 1 of round `round`, by its name; {} until it is known. */
 export function useSample(round: number): Record<string, string> {
-  const { p } = useCommands(true, round, undefined, everyName);
+  const { p } = useCommands(true, round, undefined, everyName, true);
   return useMemo(() => Object.fromEntries((p?.runs[0]?.parts ?? []).map((x) => [x.name, x.value])), [p]);
 }

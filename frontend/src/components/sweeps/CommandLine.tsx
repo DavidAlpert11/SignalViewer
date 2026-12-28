@@ -9,6 +9,7 @@ import { fixCheck } from "../../sweeps/fixCheck";
 import { useCheck } from "../../sweeps/useHelp";
 import { programShort, programText, restText, setProgram, setRest } from "../../sweeps/program";
 import { runWhere } from "../../sweeps/setup";
+import { exampleArgs } from "../../sweeps/commandPresets";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { CommandField } from "./CommandField";
 import { Example } from "./Example";
@@ -27,7 +28,7 @@ export function CommandLine({ k, onCaret }: { k: number; onCaret: (at: [number, 
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
   const path = useStudyPanel((x) => x.path);
-  const { p } = useCommands(true, k);
+  const { p } = useCommands(true, k, undefined, undefined, true);       // (also before every value is typed)
   const where = runWhere(study), pc = where === "pc", home = path ? p?.folders?.study_dir ?? "" : "";
   const text = programText(study), found = text ? p?.program?.found : undefined;
   const browse = async () => {
@@ -46,7 +47,7 @@ export function CommandLine({ k, onCaret }: { k: number; onCaret: (at: [number, 
           <button className="btn outline sm fo-browse" onClick={() => { void browse(); }}>{t("foBrowse")}</button>
         </span>
         <CommandField onCaret={onCaret} value={restText(study)} label={t("rxArgs")}
-          ex={pc ? "-o {{results_dir}} {{param_pairs}}" : "--list {{params_files}}"} onDone={(v) => editStudy((x) => setRest(x, v))} />
+          ex={pc ? exampleArgs(study) : "--list {{params_files}}"} onDone={(v) => editStudy((x) => setRest(x, v))} />
       </div>
       {!text && <p className="card-meta">{t("rnProgramHint")}</p>}
       {!!text && !pc && <p className="card-meta">{t(where === "wrapper" ? "lpWrapper" : "lpFarm")}</p>}

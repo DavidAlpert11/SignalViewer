@@ -18,9 +18,9 @@ describe("the example's text", () => {
     expect(clean("\u2066Program.exe\u2069 -o \u200estat")).toBe("Program.exe -o stat");
     expect(clean(valuesInWords(he, "20:20:100").text)).toBe(valuesInWords(he, "20:20:100").text);
   });
-  it("is the line as typed for a command, and the server's text elsewhere", () => {
-    const a = { field: "command", code: "command", what: "", mistake: "", example: "P -o stat/round_1", put: "P -o {{results_dir}}" };
-    expect(exampleOf(en, a).text).toBe("P -o stat/round_1");
+  it("is what is put - the written form of a command - and the server's text where nothing is put", () => {
+    const a = { field: "command", code: "command", what: "", mistake: "", example: "P -o {{results_dir}}", becomes: "P -o /r/round_1", put: "P -o {{results_dir}}" };
+    expect(exampleOf(en, a).text).toBe("P -o {{results_dir}}");
     expect(exampleOf(en, { ...a, field: "file", code: "file", example: "x.xml", put: "x.xml" }).text).toBe("x.xml");
   });
 });

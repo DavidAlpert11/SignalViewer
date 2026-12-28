@@ -29,6 +29,16 @@ const plain = (n: string): boolean => !/[{}]/.test(n) && n.trim() === n && n !==
  *  a Monte Carlo study, the pairs. */
 export const exampleArgs = (s: Study): string => ["-o {{results_dir}}", PER, ...(s.monte_carlo ? [SEED] : []), PAIRS].join(" ");
 
+/** The study whose run 1 is shown before there is one in the table: its own command, or - with nothing after the program -
+ *  the whole example (a wrapper's: the list of its parameter files). */
+export function shownStudy(s: Study): Study {
+  const submit = s.launcher?.submit ?? [];
+  if (splitProgram(submit).rest.length) return s;
+  const { by_number: _b, ...launcher } = s.launcher ?? {};
+  const args = runWhere(s) === "pc" ? exampleArgs(s) : "-o {{results_dir}} --list {{params_files}}";
+  return { ...s, launcher: { ...launcher, submit: splitCommand(`${programWord(joinCommand(submit))} ${args}`) } };
+}
+
 /** *Start from*: the whole lines of the usual cases, made from the study's program word - values as arguments (with the
  *  seed of a Monte Carlo study), a parameters file, a wrapper that runs the whole round itself. */
 export function presets(s: Study): Preset[] {

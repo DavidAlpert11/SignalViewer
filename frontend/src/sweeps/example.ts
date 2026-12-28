@@ -20,8 +20,7 @@ export function valuesInWords(t: TFn, short: string): { text: string; or?: strin
 /** The example of a field's help (svcore/field_help.py) as one text to put in. */
 export function exampleOf(t: TFn, a: FieldHelpAnswer): { text: string; or?: string } {
   if (a.code === "values" && a.put !== null) return valuesInWords(t, String(a.put));
-  // (the command as one types it: what is put by the "?" is the kept form, with its {{...}})
-  return { text: a.code === "command" || a.put === null ? a.example : String(a.put) };
+  return { text: a.put === null ? a.example : String(a.put) };
 }
 
 /** A study of one input at one value: the help's example is then made of that value (the start screen has no study yet). */

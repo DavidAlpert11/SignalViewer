@@ -21,7 +21,7 @@
 .su-arg { padding: 1px var(--sp-2); border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-s); line-height: 1.6; cursor: pointer; }
 .su-arg:hover:not(:disabled) { background: var(--panel-2); }
 .su-arg[aria-pressed="true"] { border-color: var(--select); background: var(--select-soft); }
-.su-arg[aria-pressed="true"] > .su-arg-name::before, .su-arg[aria-pressed="true"]:not(:has(.su-arg-name))::before { content: "✓ "; }
+.su-arg[aria-pressed="true"] > :is(.su-arg-name, .su-arg-written)::before, .su-arg[aria-pressed="true"]:not(:has(.su-arg-name, .su-arg-written))::before { content: "✓ "; }
 .su-arg:disabled { opacity: .5; cursor: default; }
 .su-arg.more { border-style: dashed; }
 .su-args .linklike { font-size: var(--fs-s); }
@@ -40,10 +40,9 @@
 .su-whole-filled { color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .su-whole .su-whole-filled { flex: 1 1 8em; }
 .su-whole-use { flex: none; font-size: var(--fs-s); order: 0; }
-.su-ready-cmd { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-2); max-width: 100%; padding: 2px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-s);
+.su-ready-cmd { display: inline-flex; align-items: baseline; gap: var(--sp-2); max-width: 100%; padding: 2px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-s);
   background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; text-align: start; }
 .su-ready-cmd:hover { background: var(--panel-2); }
-.su-ready-cmd > .su-whole-filled { flex-basis: 100%; text-align: left; }
 .su-ready-cmd code { color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 26em; min-width: 0; }
 
 .su-becomes { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
@@ -68,3 +67,13 @@
 @media (max-width: 760px) { .rc-how > .rn-row { grid-template-columns: minmax(0, 1fr); } }
 /* found: its help comes with the pointer or the keyboard */
 .rn-program[data-found="1"]:not(:hover):not(:focus-within) .fh-open { visibility: hidden; }
+/* SWP-4: what is written and what it becomes - the second is a line to read, never a box one would take for a field */
+.su-becomes > .su-cmd { border: 0; background: transparent; padding-inline: 0; }
+.su-cmd-dim { color: var(--muted); opacity: .7; }
+.su-arg-written { display: block; font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.25; white-space: nowrap; }
+.su-whole { flex-wrap: wrap; row-gap: 0; }
+.su-whole-becomes { flex-basis: 100%; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.su-whole-becomes .card-meta { font-size: var(--fs-xs); }
+.su-starts-run { min-width: 0; }
+.fh-becomes { overflow-wrap: anywhere; font-size: var(--fs-s); }
+.fh-box[data-fit="clip"] { overflow: auto; }

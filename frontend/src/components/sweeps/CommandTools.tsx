@@ -39,11 +39,12 @@ function withExample(s: Study): Study {
 /** A run's words in short: a long one (a folder) is cut in its middle. */
 const shortened = (words: string[], max: number): string => words.map((w) => cutMiddle(w, max)).join(" ");
 /** The whole example's arguments as run 1 of round k gets them; "" until the server said. */
-function useFilled(k: number): { short: string; whole: string } {
-  const run = useCommands(true, k, undefined, withExample).p?.runs[0];
-  if (!run) return { short: "", whole: "" };
+function useFilled(k: number): { short: string; whole: string; sample: boolean } {
+  const p = useCommands(true, k, undefined, withExample, true).p;
+  const run = p?.runs[0];
+  if (!run) return { short: "", whole: "", sample: false };
   const words = shellPieces(run.command_text).filter((w) => w.trim()).slice(splitProgram(run.command).program.length);
-  return { short: shortened(words, 24), whole: words.join(" ") };
+  return { short: shortened(words, 24), whole: words.join(" "), sample: !!p.sampled?.length };
 }
 
 /** One small line: the whole command's arguments, what they become in run 1, and the press that writes them. */
@@ -57,7 +58,8 @@ function WholeExample({ k, rest, use }: { k: number; rest: string; use: () => vo
       <span className="card-meta">{t("rxWhole")}</span>
       <button type="button" className="linklike su-whole-use" disabled={rest === args} title={t("rxUseItTip")} onClick={use}>{t("rxUseIt")}</button>
       <code className="su-whole-args" dir="ltr" title={args}>{args}</code>
-      {filled.short && <span className="su-whole-filled" dir="ltr" title={filled.whole}><CommandText text={filled.short} /></span>}
+      {filled.short && <p className="su-whole-becomes"><span className="card-meta">{t(filled.sample ? "rxForExampleRun" : "rxBecomes", { n: "1" })}</span>{" "}
+        <span className="su-whole-filled" dir="ltr" title={filled.whole}><CommandText text={filled.short} /></span></p>}
     </div>
   );
 }
@@ -68,7 +70,6 @@ export function ReadyArgs({ k, caret, onCaret }: { k: number; caret: () => [numb
   const t = useT();
   const study = useStudyPanel((x) => x.study);
   const sample = useSample(k);
-  const filled = useFilled(k);
   if (!study) return null;
   const pc = runWhere(study) === "pc";
   const rest = restText(study);
@@ -84,7 +85,7 @@ export function ReadyArgs({ k, caret, onCaret }: { k: number; caret: () => [numb
   };
   // what it becomes, once every name of it is known
   const becomes = (r: Ready): string => { const v = looksLike(r.piece, sample); return v.includes("{{") ? "" : cutMiddle(shortened(shellPieces(v).filter((w) => w.trim()), 20), 26); };
-  const tip = (r: Ready) => `${r.piece}\n${t("rxArgSample", { v: looksLike(r.piece, sample) })}\n${t(inLine(rest, r) ? "rxArgOut" : "rxArgIn")}`;
+  const tip = (r: Ready) => `${t(`rxArg_${r.id}` as TKey)}\n${r.piece}\n${t("rxArgSample", { v: looksLike(r.piece, sample) })}\n${t(inLine(rest, r) ? "rxArgOut" : "rxArgIn")}`;
   // a menu under its button (the click's own place would cover the button)
   const row = (x: InsertItem): MenuItem => ({ label: x.column ? t("suInsValue", { n: x.name }) : t(`suIns_${x.name}` as TKey), keys: `{{${x.name}}}`,
     run: () => { const r = putIn(`{{${x.name}}}`); write(r.text, r.caret); select(r.caret, r.caret); } });
@@ -102,14 +103,14 @@ export function ReadyArgs({ k, caret, onCaret }: { k: number; caret: () => [numb
         <span className="card-meta">{t("rxStartFrom")}</span>
         {presets(study).map((p) => <button key={p.id} className="su-ready-cmd" data-preset={p.id} title={p.command}
           onClick={() => { takePreset(p); if (splitProgram(now().launcher?.submit ?? []).program.length) notify(t("rxStarted")); onCaret(null); }}>
-          <span>{t(`rxStart_${p.id}` as TKey)}</span><code dir="ltr">{p.command}</code>
-          {p.id === "pairs" && filled.short && <span className="su-whole-filled" dir="ltr" title={filled.whole}><CommandText text={filled.short} /></span>}</button>)}
+          <span>{t(`rxStart_${p.id}` as TKey)}</span><code dir="ltr">{p.command}</code></button>)}
       </div>}
       <div className="su-args" role="toolbar" aria-label={t("rxArgs")}>
         <span className="card-meta">{t("rxArgs")}</span>
         {readyArgs(study).map((r) => <button key={r.id} className="su-arg" data-arg={r.id} aria-pressed={inLine(rest, r)} title={tip(r)}
-          onClick={() => press(r)}><span className="su-arg-name">{t(`rxArg_${r.id}` as TKey)}</span>
-          {becomes(r) && <span className="su-arg-as" dir="ltr"><CommandText text={becomes(r)} /></span>}</button>)}
+          aria-label={`${t(`rxArg_${r.id}` as TKey)}: ${r.piece}`} onClick={() => press(r)}>
+          <span className="su-arg-written" dir="ltr">{cutMiddle(r.piece, 26)}</span>
+          {becomes(r) && <span className="su-arg-as" dir="ltr"><span aria-hidden="true">→ </span><CommandText text={becomes(r)} /></span>}</button>)}
         <button className="su-arg more su-ins" aria-haspopup="menu" title={t("suInsTip")} onClick={insert}>{t("suIns")} ▾</button>
         <span className="spacer" />
         {!study.launcher?.submit?.length && pc && <button className="linklike su-paste" onClick={() => useSweeps.setState({ pasteOpen: true })}>{t("rxPasteLine")}</button>}

@@ -150,7 +150,7 @@ function SelectedRun({ k, s }: { k: number; s: TableState }) {
   // nothing to show the command of: said in the table; here only that it follows
   const none = next && nx && ["none", "exhausted", "ask", "running"].includes(nx.kind);
   const tag = next ? `${nx?.proposal ?? ""}|${JSON.stringify(row?.values ?? nx?.counts ?? "")}` : `${s.sent.t?.round ?? ""}`;
-  return <CommandRow k={k} view={s.view} n={row?.n} off={!!row?.off} tag={tag} say={none ? t("rnCmdNoRun") : wrong ? t("rnCmdBadRow", { n: row!.n }) : undefined} />;
+  return <CommandRow k={k} view={s.view} n={row?.n} off={!!row?.off} tag={tag} none={!!none} say={!none && wrong ? t("rnCmdBadRow", { n: row!.n }) : undefined} />;
 }
 
 /** D4 / D5: why the round cannot be sent now, "" when it can - what is not given yet (`miss`), an error of the study's

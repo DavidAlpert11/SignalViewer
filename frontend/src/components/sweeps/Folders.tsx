@@ -30,15 +30,15 @@ const AS = { study: asStudy, program: asProgram, one: asOne };
 /** One of the ready folders, with the whole path it means. */
 function ReadyFolder({ c, k, on, disabled, title, onPick }: { c: keyof typeof AS; k: number; on: boolean; disabled: boolean; title: string; onPick: () => void }) {
   const t = useT();
-  const { p, place } = useCommands(!disabled, k, undefined, AS[c]);
+  const { p, place } = useCommands(!disabled, k, undefined, AS[c], true);
   const study = useStudyPanel((x) => x.study)!;
   const L = AS[c](study).launcher?.results;
   const w = writes(p?.folders, place, L?.dir, L?.pattern ?? "*.csv");
   const path = w.path || (w.beside && t("rxBeside", { p: iso(w.beside) }));
   return (
-    <button data-results={c} className="su-arg" aria-pressed={on} disabled={disabled} title={path ? `${title}\n${path}` : title} onClick={onPick}>
+    <button data-results={c} className="su-arg" aria-pressed={on} disabled={disabled} title={[title, L?.dir, path].filter(Boolean).join("\n")} onClick={onPick}>
       <span className="su-arg-name">{t(`rxFo_${c}`)}</span>
-      {w.path && <span className="su-arg-as" dir="ltr"><bdi dir="ltr">{cutMiddle(w.path, 28)}</bdi></span>}
+      {w.path && <span className="su-arg-as" dir="ltr"><span aria-hidden="true">→ </span><bdi dir="ltr">{cutMiddle(w.path, 28)}</bdi></span>}
     </button>
   );
 }
@@ -49,7 +49,7 @@ export function ResultsRow({ k }: { k: number }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useStudyPanel((x) => x.study);
-  const { p, place } = useCommands(true, k);
+  const { p, place } = useCommands(true, k, undefined, undefined, true);
   const came = useStudyPanel((x) => (x.loopProgress?.runs.done ?? 0) > 0);          // (results were read there: that is where it writes)
   if (!study) return null;
   const L = study.launcher ?? {};

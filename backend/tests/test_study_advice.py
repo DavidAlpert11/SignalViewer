@@ -121,7 +121,8 @@ def test_every_field_has_help_of_the_studys_own():
         assert h["what"] and h["example"] and h["mistake"] and "{column}" not in h["what"]
     h = field_help.help_for(d, "values", "azimuth")
     assert h["put"] == "20:10:60" and se.set_values(d, "azimuth", h["put"]) and "azimuth" in h["what"]
-    assert field_help.help_for(d, "command")["example"] == LINE.replace("-per 7", "-per 1")
+    h = field_help.help_for(d, "command")                       # written as one writes it; what it becomes is apart
+    assert h["example"] == h["put"] and h["example"].endswith("-o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}")
 
 
 def test_the_routes():

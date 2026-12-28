@@ -1,7 +1,7 @@
 /* SM-E19: the helpers of Run settings' command field - ready commands made from the study, a placeholder put in at the
    caret. */
 import { describe, expect, it } from "vitest";
-import { addSeed, applyPreset, cutMiddle, exampleArgs, inLine, insertArg, isolated, shellPieces, inputNames, insertAt, insertItems, looksLike, pieces, presets, programWord, readyArgs, roundWrites, takeOut } from "./commandPresets";
+import { addSeed, applyPreset, cutMiddle, exampleArgs, inLine, insertArg, isolated, shellPieces, inputNames, insertAt, insertItems, looksLike, pieces, presets, programWord, readyArgs, roundWrites, shownStudy, takeOut } from "./commandPresets";
 import { newSetupStudy, runWhere, setParam, setRun, setScenario } from "./setup";
 import type { Study } from "./studyTypes";
 
@@ -90,6 +90,11 @@ describe("a whole command", () => {
     expect(addSeed("-mc 1 -x")).toBe("-mc 1 -x -seed {{seed}}");
     expect(insertArg(line, "-per {{run_index}}", null).text).toBe("-o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}");
     expect(insertArg(line, "-x", 0).text).toBe(`-x ${line}`);
+  });
+  it("is what is shown as run 1 while nothing follows the program", () => {
+    expect(shownStudy(study()).launcher?.submit?.join(" ")).toBe(`Program.exe ${PAIRS}`);
+    expect(shownStudy(study("p.exe")).launcher?.submit?.join(" ")).toBe(`p.exe ${PAIRS}`);
+    expect(shownStudy(study("p.exe -x 1")).launcher?.submit).toEqual(["p.exe", "-x", "1"]);
   });
   it("is cut into words that join back to it, each isolated", () => {
     const line = 'p.exe -o "C:\\my runs\\r 1" \'a b\' 2 ]עצכעג 1';

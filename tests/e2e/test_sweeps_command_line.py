@@ -104,7 +104,7 @@ def test_what_a_run_becomes_the_results_folder_and_how_high_it_all_is(pg):
     pg.evaluate("document.activeElement?.blur()")
     pg.mouse.move(700, 880)
     h = pg.locator(".rc-how").bounding_box()["height"]
-    assert h <= 235, h
+    assert h <= 290, h          # (SWP-4: the owner asked for what each thing is written as and what it becomes, a line each)
     _shot(pg, "en_python")
     # a parameters file, and an error
     _field(pg, ".sw-run .su-command", "{{params_file}}")
@@ -121,7 +121,7 @@ def test_the_command_and_the_results_in_hebrew(pg):
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".su-cmds[data-run='1'] .su-cmd")
     assert pg.locator(".rn-becomes").inner_text().startswith("ריצה 1")
-    assert pg.locator(ARG.format("results_dir") + " .su-arg-name").inner_text() == "תיקיית התוצאות"
+    assert pg.locator(ARG.format("results_dir")).get_attribute("title").startswith("תיקיית התוצאות\n")
     assert pg.locator(".rn-results .rn-label").inner_text().startswith("התוצאות נכתבות אל")
     for sel in (".su-command", ".su-program", ".su-cmds .su-cmd", ".su-results-dir"):      # code reads left to right
         assert pg.locator(sel).evaluate("e => getComputedStyle(e).direction") == "ltr", sel

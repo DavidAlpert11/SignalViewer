@@ -149,7 +149,7 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
     # SWP-3: how to run is all open (the owner, 2026-12-28), and low
     h, hwords, _big = pg.evaluate(measure, True)
     tall = pg.locator(".rc-how").bounding_box()["height"]
-    assert len(h) <= 30 and hwords <= 120 and tall <= 230, (len(h), hwords, tall, h)
+    assert len(h) <= 30 and hwords <= 120 and tall <= 270, (len(h), hwords, tall, h)        # (SWP-4: written and becomes, a line each)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]
@@ -385,7 +385,7 @@ def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     pg.wait_for_selector(".sw-run .rc-next[data-missing~=command]")
     assert pg.locator(".rc-how .sw-error").count() == 0                           # nothing is red before a word is typed
     assert pg.locator(".su-results-where [data-results=program]").is_disabled()   # no program folder yet
-    assert "No command yet" in pg.locator(".su-cmds").inner_text()                # what is missing - never an empty place
+    pg.wait_for_selector(".su-cmds .su-sample")                                  # never an empty place: an example's run 1
     assert "Not saved yet" in pg.locator(".fo-study").inner_text()
     pg.locator(".rc-next .rc-to-command").click()                                 # Missing: the command -> the program first
     pg.wait_for_function("document.activeElement === document.querySelector('.sw-run .su-program')")

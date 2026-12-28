@@ -123,7 +123,6 @@ export const he: typeof en = {
   hx_ex_at_most: "{n}: רק תוצאות שבהן {column} הוא לכל היותר {n} טובות",
   hx_ex_role: "azimuth - בוחרים אותו; wind - חייב לעמוד בכל הערכים; miss - תוצאה",
   hx_ex_optimize: "{column}: הקטן ביותר",
-  hx_ex_results_folder: "stat, בתיקיית התוכנית: stat/round_1, stat/round_2 ...",
   hx_ex_stop_target: "{column} של 5",
   hx_ex_seeds: "20, או 1:20",
   hxOpen: "מה כותבים כאן?",
