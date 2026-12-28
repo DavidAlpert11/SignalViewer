@@ -68,10 +68,20 @@ for f in test_report_parts test_report_doc; do python -m pytest -q tests/e2e/$f.
 | Sweeps | test_sweeps_*.py, test_needle, test_settings |
 | Maps / 3D | test_globe3d, test_map_objects, test_needle |
 | Plots, cursors, legend | test_features (-k), test_plot_*, test_cursor_labels, test_needle |
-| What changed / Investigate | test_what_changed, test_features -k investigate |
+| What changed / Where they parted / Investigate | test_story_what_changed, test_story_where_parted, test_align_once, test_shift_screen, test_features -k investigate |
+| Compare, tolerances, similar signals | test_story_compare, test_judge_a_run |
+| Made signals (tree, menus, Make also for, steps, delete) | test_story_made, test_fx_quick_ops, test_link_set |
+| Menus and lists that open and close | test_story_menus_close, test_plot_menus, test_span_menu |
 | Anything that changes what is on screen by default | also the views that gain or lose room (CLAUDE.md, the T08 story) |
 
 `grep -ln "<a selector or word you changed>" tests/e2e/*.py` finds the rest.
+
+**Stories** (`tests/e2e/test_story_*.py`; how: the head of `stories.py`): a new check of these areas goes into its story, not into a new file. Working on one check: `SV_CHECK="part of its name" python -m
+pytest -q tests/e2e/test_story_compare.py`. When a story replaces older files, they go only after the mutation check, which must end with *only the old tests 0* (10 - 20 minutes an area; three runs side by
+side, nothing beside them; do not edit the tests meanwhile), and the commit lists them:
+```bash
+python tools/mutation_check.py --code src/components/WhereParted.tsx src/parted.ts --new test_story_where_parted --old test_where_parted test_parted_story --old-ref 14a9230 -n 40 --keep /tmp/mut
+```
 
 ## 4. End of a round (before a version) - the whole suite, one file at a time (~35 min)
 

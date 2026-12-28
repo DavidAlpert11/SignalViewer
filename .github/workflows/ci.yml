@@ -54,7 +54,7 @@ jobs:
       parts: '["1/1"]'
       tests: >-
         tests/e2e/test_fresh_user.py tests/e2e/test_workflows.py tests/e2e/test_file_help_menus.py
-        tests/e2e/test_judge_a_run.py tests/e2e/test_compare_tolerances.py tests/e2e/test_compare_diff.py
+        tests/e2e/test_judge_a_run.py tests/e2e/test_story_compare.py
         tests/e2e/test_trust_badges.py tests/e2e/test_data_quality.py tests/e2e/test_event_navigation.py
         tests/e2e/test_less_clutter.py tests/e2e/test_missing_choice.py tests/e2e/test_heuristics.py
         tests/e2e/test_template_tabs.py tests/e2e/test_plot_style.py tests/e2e/test_aligned_plots.py

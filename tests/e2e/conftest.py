@@ -8,6 +8,7 @@ A browser that crashed is launched again for the next test, so one crash cannot 
     gl_browser  - software WebGL flags (the 3D view, the offline 3D page)
 Set SV_CHROMIUM=/path/to/chrome to use an existing browser binary.
 """
+import collections
 import json
 import os
 import re
@@ -60,6 +61,19 @@ def empty_start(home) -> None:
             got = json.load(f)
     with open(p, "w", encoding="utf-8") as f:
         json.dump({"sv3.openView": "empty", **got}, f)
+
+
+_told = collections.Counter()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_logreport(report):
+    """A story's own seconds are what is left beside its checks': together they were counted twice (the parts of the suite are made equal by them)."""
+    if type(report).__name__ == "SubtestReport":
+        _told[report.nodeid] += report.duration
+    elif report.when == "call":
+        report.duration = max(0, report.duration - _told.pop(report.nodeid, 0))
+
 
 PLAIN = ["--no-sandbox"]
 GL = ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
