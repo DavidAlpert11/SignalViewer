@@ -55,3 +55,7 @@ time, beside builders only what is needed. The full suites once, at the end of t
 `.claude/hooks/guard.py` (`.claude/settings.json`) stops three things for everyone, agents too: a force push, creating a tag (a
 release or a preview makes one), a change of the version. It needs `python3` on the PATH. Its tests:
 `backend/tests/test_agent_guard.py`. The owner asked for a release: he, or a session he told so, takes the hook out for that commit.
+
+## A stronger model
+Owner, 2026-12-28: for a complex task, or where a mistake costs most, the manager may give the reviewer (or the architect) a
+stronger model (`model: opus` or `fable` in the call). Used so for the rounds' manager process: processes, locks, stopping. Say in one line why.
