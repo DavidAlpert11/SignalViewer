@@ -50,7 +50,8 @@ While working, only these (owner, 2026-11-21: push first, then check, fix forwar
 suite once at the end of the round (§4).
 
 Build the UI first (`cd frontend && npm run build`) and **do not edit `frontend/src` while e2e runs** - `run.py`
-rebuilds on a changed source and the fixture times out (*Connection refused*). One file per process:
+rebuilds on a changed source and the fixture times out (*Connection refused*). The guide's pages count too (`docs/GUIDE.md`,
+`docs/updates.md`, `docs/naming.md`). To go on working meanwhile, run them in a worktree nobody edits (`git worktree add --detach ../sv-e2e`). One file per process:
 
 ```bash
 for f in test_report_parts test_report_doc; do python -m pytest -q tests/e2e/$f.py; done

@@ -46,13 +46,13 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | B | ARCH-2: the study engine | done 2026-12-28: `launcher.py` is the door of `svcore/launch/`; studies in the tests by a clock of their own (`tests/study_clock.py`), one real run of each kind stays (`test_study_real_runs.py`) |
 | C | TST-1, ARCH-2: build and layers | done 2026-12-28; seen on GitHub: packages in 15 minutes, the update tests on them green on the three systems, the backend tests red (pytest 9.2, newer pydantic, Windows' line ends: fixed, 5,980 green here with GitHub's own versions). The second run: 4 of about 18,000 red, all of the tests' own, fixed. Left: a green `nightly.yml` |
 | D | ARCH-2: typed answers of objects and maps | done 2026-12-28: 29 routes, `frontend/src/api.gen.ts`; two rules without a shared table (a distance in words, `comparable`) |
-| E | MENU-1 and the small ones of OPEN-1 | in work since 2026-12-28, branch `claude/v165-E` |
+| E | MENU-1 and the small ones of OPEN-1 | done 2026-12-28 |
 | I | CMP-1 (*Second proposal* and his two corrections) | done 2026-12-28, as P. Left: *After wave 1*, Compare |
 | W | WCH-1 (What changed, Where they parted) | done 2026-12-28, as P |
 | P | HIP-1 (the parallel plot's page) | done 2026-12-28 by a second account, checked and merged here |
-| G1 | DRV-1 | not started |
-| F | IMP-1, IMP-2: the numbers | in work since 2026-12-28, branch `claude/v165-F` |
-| G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | not started |
+| G1 | DRV-1 | free since E is merged; the owner is asked whether the second account takes it (`claude/v165-G1`) |
+| F | IMP-1, IMP-2: the numbers | done 2026-12-28: `svcore/motion_estimate.py`, `POST /api/objects/estimate`, the fall to the terrain (`ballistic.Floor`). Never tried on a real landing: none in the repository. Drawn by G2 |
+| G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | next here, branch `claude/v165-G2`: hooks first, then the landing point, x / y objects, smooth motion |
 | H | Tests as stories | not started |
 
 **Numbers of the start** (this cloud machine, 4 cores; the end is compared with them):
@@ -305,6 +305,9 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, E and F merged. F checked here on simulations of my own (four glides, other ratios, speeds and winds: 4 - 18 m off at 10 s before the ground; the ratio within its band). Left by E: *Undo* of the one message takes away the signal of
+  the chosen file only (G1 decides); Hebrew map names with a middle dot are drawn with it at the wrong end. By F: `chain.end_of_recording` and `outcomes.floor_under` have ground rules of their own (G2). e2e runs in a worktree nobody edits
+  (`run.py` rebuilds when a source - also `docs/updates.md`, `GUIDE.md`, `naming.md` - changes): three runs were lost to that today.
 - 2026-12-28, P, I, W (a second account, branch `claude/v165-PIW`) merged after a check of its own: made-up recordings with planted faults, old code beside new (a jump in the quiet part, 20 % missing, 3e-5 in a noise-free pair;
   5 of 5 planted changes at their moment, the old code 4 of 5 and three of them late). Backend 2,728 green (core and what the change touches), 82 e2e of the area green. The first `nightly.yml` on GitHub: nearly the whole e2e green there at its first run;
   what was red were the tests' own (a file name in both suites, equal extremes, a browser started inside another, a missing package), repaired.
