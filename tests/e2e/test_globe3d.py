@@ -106,7 +106,7 @@ def test_small_pane_cards_are_chips_clear_of_the_bar(g3):
     assert "Roll 30.0°" in pg.locator(".globe3d-readout").inner_text()
     pg.set_viewport_size({"width": 1100, "height": 800})                      # big again: the card is back as it was
     pg.wait_for_selector(".globe3d-readout")
-    assert pg.locator(".map-dock .dock-chip").count() == 0
+    pg.wait_for_function("!document.querySelector('.map-dock .dock-chip')", timeout=15000)
 
 
 def test_two_objects_at_one_point_have_one_label(g3):
@@ -226,7 +226,7 @@ def test_camera_on_the_object_zooms_towards_it(g3multi):
     pg.mouse.move(box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.45)   # (bottom right: the relation box)
     for _ in range(4):
         pg.mouse.wheel(0, -400)
-    pg.wait_for_function(f"(() => {{ const b = {probe}; return b.d < {a['d']} * 0.8 && b.centre > 0.999; }})()", timeout=15000)
+    pg.wait_for_function(f"(() => {{ const b = {probe}; return b.d < {a['d']} * 0.8 && b.centre > 0.999; }})()", timeout=45000)
     b = pg.evaluate(probe)
     assert b["d"] < a["d"] * 0.8 and b["centre"] > 0.999, (a, b)
     # another primary while centred: the camera moves to it

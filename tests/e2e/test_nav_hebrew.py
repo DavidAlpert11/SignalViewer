@@ -70,7 +70,8 @@ def test_the_ground_under_the_mouse_is_the_elevation_datas(drawn):
     pg = drawn
     open_files(pg, LEFT, clear=False)
     pg.wait_for_selector(".globe3d", timeout=120000)
-    b = pg.locator(".globe3d").first.bounding_box()
+    pg.wait_for_function("(() => { const r = document.querySelector('.globe3d')?.getBoundingClientRect(); return !!r && r.width > 100 && r.height > 100; })()", timeout=60000)
+    b = pg.evaluate("(() => { const r = document.querySelector('.globe3d').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()")
     seen = []
     for k in range(40):                                  # from the first frame on: the whole world's one tile stands in for the ground
         pg.mouse.move(b["x"] + b["width"] * (0.3 + 0.01 * (k % 20)), b["y"] + b["height"] * 0.65)

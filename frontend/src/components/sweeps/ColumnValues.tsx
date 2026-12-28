@@ -65,6 +65,8 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
   const draft = drafts.get(draftKey(name)) ?? null;
   const shown = draft ?? value;
   const text = live ?? shown;
+  // the study's value changed under the field (an answer of the server, an Undo): shown, but never in place of what is being typed
+  useEffect(() => { if (live === null && input.current && input.current.value !== shown) input.current.value = shown; }, [shown, live]);
   const reading = useReading(text, words, live !== null);
   // a list short enough to be seen whole in its field says itself: a line under it only when it adds something
   const plain = !!reading && !reading.ask && !reading.error && (reading.kind === "list" || reading.kind === "text") && !/\d\s*:\s*[-+.\d]/.test(text) && text.length <= FITS && (isOwnValues(text) || !/\d/.test(text));
@@ -84,7 +86,8 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
     read(x, words).then((r) => {
       const now = useStudyPanel.getState().study;
       const col = now && planColumns(now).find((c) => c.name === name);
-      if (mine !== turn.current || col?.text !== was) return;          // typed again, or changed (an Undo): this is late
+      if (mine !== turn.current) return;                               // typed again: this is late
+      if (col?.text !== was) { setLive(null); return; }                // changed meanwhile (an Undo): the field shows what is kept
       if (r.text !== null) write(r.text);
       else if (r.choice) {                                             // words: a choice among them, said - the column's kind changes under the person's eyes
         setLive(null);
@@ -97,7 +100,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
   const put = (x: string) => { turn.current++; if (x === value) { drafts.delete(draftKey(name)); setLive(null); redraw(); } else write(x); onDone(); };
   return (
     <>
-      <input key={shown} ref={input} className={`su-in pl-text${none ? " warn" : ""}`} defaultValue={shown} aria-label={label} dir="ltr"
+      <input ref={input} className={`su-in pl-text${none ? " warn" : ""}`} defaultValue={shown} aria-label={label} dir="ltr"
         onChange={(e) => { turn.current++; setLive(e.target.value); }}
         onBlur={(e) => { const v = e.target.value; if (live !== null) afterPress(() => commit(v)); }}
         onKeyDown={(e) => { if (e.key === "Enter") { e.currentTarget.blur(); if (!e.ctrlKey && !e.metaKey) onEnter(); } }} />

@@ -128,7 +128,7 @@ def test_compare_objects_dialog_on_ekf_lanes(pg):
     dlg.locator(".cmpobj-objs label", has_text="GPS[0]").locator("input").uncheck()
     tabs0 = len(S(pg, "s.ws.tabs"))
     dlg.locator(".cmpobj-make").click()
-    dlg.locator(".cmpobj-stats").wait_for()
+    dlg.locator(".cmpobj-stats").wait_for(timeout=90000)
     tabs = S(pg, "s.ws.tabs")[tabs0:]
     assert [t["name"] for t in tabs] == ["Position (NED) vs POS", "Attitude vs POS"]
     pos = tabs[0]

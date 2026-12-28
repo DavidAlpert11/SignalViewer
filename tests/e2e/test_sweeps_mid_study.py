@@ -132,6 +132,24 @@ def test_an_input_added_after_rounds_asks_its_value(pg):
     assert tried and all(x["values"]["Kf"] == 0 for x in tried)
 
 
+def test_what_is_typed_is_not_lost_when_the_study_changes_under_it(pg):
+    """An answer of the server that gave the column a value while its values were typed built the field anew: what was typed was gone (seen on slow machines)."""
+    _two_rounds(pg, "ms_typed")
+    _what_varies(pg)
+    from test_sweeps_workspace import _plan_col
+    _plan_col(pg, "Kf", "0, 1")
+    f = pg.locator(".pl-cols tr[data-col='Kf'] .pl-text")
+    f.fill("0, 1, 2")
+    study = "(t) => { const w = window.__svSweeps, s = w.state(), x = structuredClone(s.common.study); x.search.params.Kf.text = t; w.setState({ common: { ...s.common, study: x } }); }"
+    pg.evaluate(study, "5, 6")
+    pg.wait_for_timeout(300)
+    assert f.input_value() == "0, 1, 2"
+    f.press("Enter")
+    pg.wait_for_function(f"{STUDY}.study.search.params.Kf.text === '0, 1, 2'")
+    pg.evaluate(study, "7, 8")                                          # nothing typed: the field follows the study
+    pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='Kf'] .pl-text\").value === '7, 8'")
+
+
 def test_one_editor_after_the_rounds_with_the_table_open(pg):
     """SF-3: with the study's table open the Columns step is the study's own editor, as before round 1 (it was another
     screen, with no + Column, no File and another order): what the program wrote, an input added - its value then asked

@@ -69,14 +69,11 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 
 - Old faults: a distance in words differs, *50.3 m* in the report and *50 m* in the app (`story.py fmt_dist`, `mapDefaults.ts fmtDistance`); a height above the start when the first altitude is missing is read
   differently by the map and by the height profile (read, not reproduced); `test_globe3d.py` waits a fixed 300 ms for the mouse's height.
-- Sweeps, *What varies*: values typed into a column just added can be lost - `ColumnValues.tsx` gives its field `key={shown}`, so an answer of the server that comes while one types builds it anew
-  (`test_sweeps_mid_study.py`, once on a loaded machine; alone green). Not of 1.65.
 - `frontend/src/api.ts` writes the types of the operations' cards by hand though the route declares them: the operations' routes in a file of their own, in `make_api_types.py` AREAS.
 - Compare (found while checking CMP-1 on made-up recordings): a delay is not said for a signal that is nearly periodic, also when another signal of the same recording gave it (try that one's delay on it); a percent of the
   range widens about half a stretch before the signal begins to swing; the parallel plot's page rounds a range's end in its chip (*1 - 203* where 203 is out).
 - Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
-- Tests: the studies' own clock can jump while the test itself works, on a loaded machine (`study_clock.py`: patience 2 s; seen once on GitHub, `test_round_end` halfway, now `@real`). A second one: raise the patience, do not mark test after test.
-- Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. `python tools/make_test_map.py` again when wave 2 is merged.
+- Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. Core measured again 2026-12-28: 1,637 tests, 96.6 % of the lines, 282 test-seconds; again at the end of wave 2 (`pytest-cov` is needed; 50 minutes beside other work).
 
 ## Open beside 1.65
 

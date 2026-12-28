@@ -965,6 +965,7 @@ export const sweepsIdle = () => !askPending && !runsPending && !tabPending && !u
   idle: sweepsIdle,
   saved: () => !savePending,
   state: () => useSweeps.getState(),
+  setState: useSweeps.setState,
   doc: () => useSweeps.getState().saved(),          // the active study as a .svsweep document (the examples are made from it)
   show: (part: Part) => useSweeps.setState({ part }),
   ask: (p: Partial<Question>) => useSweeps.getState().setQuestion(p),

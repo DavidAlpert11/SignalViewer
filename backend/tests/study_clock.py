@@ -39,6 +39,9 @@ _START = threading.Thread.start
 _MINE = threading.local()                            # the program a thread is
 
 
+PATIENCE = 20.0                                      # s of the wall's: a slow machine that works for so long is still at work (2 let the clock run ahead of it: 67 s "of the study" for 25)
+
+
 def _tick():
     """The time a file written now gets: the kernel's own tick, a little behind the clock."""
     return _time.clock_gettime(5) if sys.platform == "linux" else _time.time() // .016 * .016              # (5: CLOCK_REALTIME_COARSE)
@@ -417,7 +420,7 @@ class Pretend(outside.Outside):
             self.wakes[wake] += 1
             self.asleep.add(me)
         try:
-            quiet, seen, tick, patience = 0, None, 0.0, _time.monotonic() + 2 + 10 * max(0, wake - self.now())
+            quiet, seen, tick, patience = 0, None, 0.0, _time.monotonic() + PATIENCE + 10 * max(0, wake - self.now())
             while not there():
                 if self.now() >= wake:
                     return False
