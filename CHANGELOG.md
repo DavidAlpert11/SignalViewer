@@ -9,6 +9,7 @@
   **change on the signal itself** (×2, a unit, a filter), which had no way to the other files; *Make also for* does it later, for a file, some or all.
 - **Deleting a made signal says where else it is:** the question offers *In the other 3 files too* - never ticked by itself - and names what more would go there. *Undo* of the message that made it takes away this
   file's alone, at once, says that the others were not deleted, and offers to delete them.
+- **In the menu itself, beside *Derivative*:** *Degrees → radians* (or back) for an angle, and *× a number…* - as new signals. *Magnitude ‖·‖ of the 3* is no longer pushed into *More with these*.
 - **A signal you made stands in its file's list**, first under the file, marked ƒ - with the same menu, *Del*, rename, drag and selection as before. *Derived* keeps only what was made from several files. Closing
   the file takes its made signals with it (Undo brings both back), as it did; in a joined recording they stand under the recording.
 - **Sweeps' parallel plot as a page is a tool of its own** (*Export the plot*, *HTML with parallel plot*): the values of the line under the pointer, a table of the lines kept

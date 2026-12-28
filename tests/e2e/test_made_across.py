@@ -147,3 +147,26 @@ def test_a_change_on_the_signal_itself_for_the_other_files(pg):
     pg.locator(".menu.ctx.sub button", has_text="B · ").first.click()
     pg.wait_for_function(scale, arg=[[f"{r[k]}/Speed" for k in "ab"], 2])
     pg.wait_for_function(scale, arg=[[f"{r['c']}/Speed"], 1])
+
+
+def test_the_common_operations_of_an_angle_are_in_the_menu(pg):
+    """DRV-1 (6): degrees to radians and x a number beside Derivative, as new signals."""
+    import numpy as np
+    t = np.arange(0, 5, 0.01)
+    np.savetxt(os.path.join(pg.env["data"], "angle.csv"), np.column_stack([t, 90 * np.sin(t)]), delimiter=",", header="Time,Roll [deg]", comments="")
+    open_files(pg, "angle.csv")
+
+    def choose(text):
+        pg.locator(".side .sig:not(:has(.made-fx))", has_text="Roll").first.click(button="right")
+        pg.locator(".menu.ctx button[data-cmd='sel-create']").hover()
+        pg.locator(".menu.ctx.sub button", has_text=text).first.click()
+    choose("Degrees → radians")
+    pg.wait_for_function("(window.__sv.state().runs.find(r => r.format === 'derived')?.signals ?? []).length === 1")
+    choose("× a number")
+    pg.locator(".dialog input").fill("2.5")
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("(window.__sv.state().runs.find(r => r.format === 'derived')?.signals ?? []).length === 2")
+    assert [m["name"] for m in _made(pg)] == ["rad(Roll) [rad]", "2.5×Roll [deg]"]
+    # what is drawn is the angle in radians
+    peak = pg.evaluate("async () => (await (await fetch('/api/stats/window', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ signals: ['derived/rad(Roll) [rad]'], t0: 0, t1: 5 }) })).json())")
+    assert abs(list(peak["stats"].values())[0]["max"] - np.pi / 2) < 1e-4, peak

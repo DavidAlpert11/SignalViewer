@@ -150,6 +150,7 @@ export const he: typeof en = {
   dsStepsAlso: "גם השלב על הסיגנלים האלה משתמש באחד מהם ויוסר ({n}): {names}",
   dsInPlot: "בגרף {n}",
   dsSeveralHint: "סיגנלים שנוצרו מכמה קבצים. סיגנל שנוצר מקובץ אחד מופיע תחת הקובץ שלו.",
+  csNotNumber: "\"{v}\" אינו מספר - יש לכתוב למשל 2, 0.5 או -1.",
   dsTipFile: "קובץ: {list}",
   dsTipFrom: "נוצר מתוך: {list}",
   dsTipOp: "פעולה: {op}",

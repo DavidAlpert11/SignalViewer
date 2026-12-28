@@ -612,7 +612,7 @@ export interface NewerFile { version: number; reads: number }
 
 /** The card of an operation on signals (backend svcore/operations/card.py; GET /api/operations). */
 export type Words = { en: string; he: string };
-export interface OperationPlace { order: number; label: Words | null; title: Words | null; find: Words | null; help: Words | null; command: string }
+export interface OperationPlace { order: number; label: Words | null; title: Words | null; find: Words | null; help: Words | null; command: string; fits?: string[]; ask?: { key: string; label: Words } | null; main?: boolean }
 export interface OperationOption { key: string; label: Words; kind: string; default: unknown; auto: string | null; unit: string; min: number | null; choices: { value: string; label: Words }[]; hint: Words | null }
 export interface OperationCard {
   id: string; label: Words; hint: Words | null; needs: Words | null; takes: "one" | "two" | "many"; order: number; reads: string | null; offered: Record<string, OperationPlace>; rules: string[];

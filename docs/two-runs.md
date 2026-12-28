@@ -291,9 +291,11 @@ Two runs need the same plots and the same signals made from them. Three things k
   told so, with **Link it and add its N signals**.
 - **Make also for ▸** (a made signal's menu, the Inspector, Ctrl+K): the same signal for *one file*, *Chosen
   files…* or *Every file*.
-- With two or more recordings open, **a made signal's name ends with its recording's letter** - `true_q → Euler
-  3-2-1 · roll · A`, its copy `… · B`; the copy shares the original's line style, and hiding a recording hides the
-  lines made from it too.
+- **Links off:** the message after an operation - a new signal or a change on a signal - offers *For the other 3 files too*; a change
+  made earlier goes to other files from its ƒ, *The change also for*.
+- With two or more recordings open, **a made signal carries its recording's badge** before ƒ and its short name - *[A] ƒ true_q → Euler
+  3-2-1 · roll*, its copy *[B]*; in the list it stands under its file. The copy shares the original's line style, and hiding a recording hides
+  the lines made from it too.
 
 **A made signal can be changed in place**, like a file's signal: right-click it ▸ *Change or create ▸ Change this
 signal…* (or *Create signals* on it ▸ *Change this signal*), and filter, scale or offset it. Each change is a **step** on top of

@@ -20,7 +20,10 @@
      "he": "נגזרת"
     },
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    },
    "change": {
     "order": 30,
@@ -28,7 +31,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -78,7 +84,10 @@
      "he": "אינטגרל אינטגרציה מצטבר"
     },
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    },
    "change": {
     "order": 40,
@@ -86,7 +95,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -138,7 +150,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [],
@@ -170,7 +185,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [],
@@ -212,7 +230,31 @@
   "takes": "one",
   "order": 60,
   "reads": "{A}",
-  "offered": {},
+  "offered": {
+   "quick": {
+    "order": 40,
+    "label": {
+     "en": "× a number…",
+     "he": "× מספר…"
+    },
+    "title": null,
+    "find": {
+     "en": "multiply by a number scale gain times",
+     "he": "כפל במספר הגבר"
+    },
+    "help": null,
+    "command": "",
+    "fits": [],
+    "ask": {
+     "key": "gain",
+     "label": {
+      "en": "Multiply by",
+      "he": "לכפול ב"
+     }
+    },
+    "main": false
+   }
+  },
   "rules": [],
   "editable": true,
   "formula": false,
@@ -268,7 +310,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -359,7 +404,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -411,7 +459,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -693,7 +744,25 @@
   "takes": "one",
   "order": 160,
   "reads": null,
-  "offered": {},
+  "offered": {
+   "quick": {
+    "order": 30,
+    "label": null,
+    "title": null,
+    "find": {
+     "en": "to degrees",
+     "he": "למעלות"
+    },
+    "help": null,
+    "command": "",
+    "fits": [
+     "rad",
+     "rad/s"
+    ],
+    "ask": null,
+    "main": false
+   }
+  },
   "rules": [],
   "editable": false,
   "formula": true,
@@ -716,7 +785,25 @@
   "takes": "one",
   "order": 170,
   "reads": null,
-  "offered": {},
+  "offered": {
+   "quick": {
+    "order": 30,
+    "label": null,
+    "title": null,
+    "find": {
+     "en": "to radians",
+     "he": "לרדיאנים"
+    },
+    "help": null,
+    "command": "",
+    "fits": [
+     "deg",
+     "deg/s"
+    ],
+    "ask": null,
+    "main": false
+   }
+  },
   "rules": [],
   "editable": false,
   "formula": true,
@@ -914,7 +1001,10 @@
      "en": "A new signal: the first selected minus the second.",
      "he": "סיגנל חדש: הראשון שנבחר פחות השני."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    },
    "swapped": {
     "order": 20,
@@ -931,7 +1021,10 @@
      "en": "A new signal: the second minus the first.",
      "he": "סיגנל חדש: השני פחות הראשון."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    },
    "together": {
     "order": 10,
@@ -939,7 +1032,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -981,7 +1077,10 @@
      "en": "A new signal: their sum.",
      "he": "סיגנל חדש: הסכום שלהם."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -1021,7 +1120,10 @@
      "en": "A new signal: their product.",
      "he": "סיגנל חדש: המכפלה שלהם."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -1061,7 +1163,10 @@
      "en": "A new signal: their ratio.",
      "he": "סיגנל חדש: היחס ביניהם."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -1101,7 +1206,10 @@
      "en": "A new signal: the absolute difference.",
      "he": "סיגנל חדש: ההפרש המוחלט."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -1145,7 +1253,10 @@
      "en": "A new signal: their mean at each moment.",
      "he": "סיגנל חדש: הממוצע שלהם בכל רגע."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -1190,7 +1301,10 @@
      "en": "A new signal: the sum of the selected.",
      "he": "סיגנל חדש: סכום הנבחרים."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -1283,7 +1397,10 @@
      "en": "A new signal: the vector's length.",
      "he": "סיגנל חדש: אורך הווקטור."
     },
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": true
    },
    "together": {
     "order": 20,
@@ -1291,7 +1408,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [
@@ -1336,7 +1456,10 @@
      "en": "A new signal: their RMS at each moment.",
      "he": "סיגנל חדש: ה-RMS שלהם בכל רגע."
     },
-    "command": "sel-rms"
+    "command": "sel-rms",
+    "fits": [],
+    "ask": null,
+    "main": false
    },
    "together": {
     "order": 30,
@@ -1344,7 +1467,10 @@
     "title": null,
     "find": null,
     "help": null,
-    "command": ""
+    "command": "",
+    "fits": [],
+    "ask": null,
+    "main": false
    }
   },
   "rules": [

@@ -45,7 +45,9 @@ export interface MenuItem { label: string; icon?: string; run: () => void; disab
    *  it is disabled, so a greyed item teaches what to do */
   why?: string;
   /** DS1: the id of the same action in the command registry (commands.ts) - drawn as data-cmd; Ctrl+K finds it */
-  cmd?: string }
+  cmd?: string;
+  /** DRV-1: stays in the menu itself when its rows do not all fit (menuRows.ts fitRows) */
+  main?: boolean }
 export interface PickerRequest {
   mode: "open" | "save" | "folder";     // folder: choose a folder (only folders are listed)
   title: string;

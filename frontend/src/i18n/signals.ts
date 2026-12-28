@@ -149,6 +149,7 @@ export const en = {
   dsStepsAlso: "The step on these signals names one of them and is removed too ({n}): {names}",
   dsInPlot: "in plot {n}",
   dsSeveralHint: "Signals made from several files. One made from a single file is listed under it.",
+  csNotNumber: "\"{v}\" is not a number - write one like 2, 0.5 or -1.",
   dsTipFile: "File: {list}",
   dsTipFrom: "Made from: {list}",
   dsTipOp: "Operation: {op}",

@@ -48,6 +48,8 @@ const part = (s: string, base: string) => {
   while (i > 0 && s[i] !== "<") i--;
   return s.slice(i, s.length - j);
 };
+/** offered beside the derivative since 1.65 (DRV-1 (6)): not in what 1.64 showed, everything else is as it was */
+const SINCE = ["× a number…", "× מספר…", "Degrees → radians", "מעלות ← רדיאנים"];
 const rows = (items: MenuItem[] | undefined): unknown[] => (items ?? []).map((m) => (m.items ? { cmd: m.cmd, label: m.label, items: rows(m.items) } : m.sep ? "-" : { cmd: m.cmd, label: m.label }));
 
 it("Create: the list of operations and the fields of each", async () => {
@@ -82,7 +84,9 @@ it("the menus, and what each asks for", async () => {
   const out: Record<string, unknown> = {};
   for (const lang of LANGS) for (const [k, ids] of Object.entries(pick)) {
     reset([A, B]); useApp.setState({ lang });
-    const create = createSignalItem(ids), quick = quickOpItems(ids), pairs = selectionOps(ids, (w, p) => translate(lang, w, p));
+    const now = createSignalItem(ids), create = { ...now, items: now.items!.filter((x) => !SINCE.includes(x.label)) };
+    expect(now.items!.length - create.items.length).toBe(k === "three" ? 1 : 2);             // (three: one of them is no angle)
+    const quick = quickOpItems(ids), pairs = selectionOps(ids, (w, p) => translate(lang, w, p));
     asked.length = 0;
     if (lang === "en") for (const r of [...(create.items ?? []), ...quick, ...pairs.map((x) => ({ ...x, sep: false, items: undefined }))])
       if (!r.sep && !("cmd" in r && r.cmd && !r.cmd.startsWith("sel-")) && !r.items) { asked.push(`> ${r.label}`); r.run(); await new Promise((d) => setTimeout(d, 0)); await new Promise((d) => setTimeout(d, 0)); }

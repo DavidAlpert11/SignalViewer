@@ -532,8 +532,13 @@ one of its edges to zoom, double-click it to show everything (Backspace undoes a
 - **Keep the files together** with the two link buttons at the top of the file list: **Link plots**
   (a signal added or removed in one file is added or removed in all of them) and **Link operations**
   (a change on a signal, or a new signal made from it, is made on the same signal of every file).
-  Each one is on or off by itself. *Files: every file ▾* under them chooses the files they act on; a made signal's *Make also for ▸*
-  makes it for one file, chosen files or every file ([Work that repeats on your other files](two-runs.md#work-that-repeats-on-your-other-files)).
+  Each one is on or off by itself. *Files: every file ▾* under them chooses the files they act on. With **Link operations** off, the message after
+  an operation offers *For the other 3 files too* - for a new signal and for a change on a signal; later, a made signal's *Make also for ▸*, and
+  *The change also for* under a changed signal's ƒ, do it for one file, chosen files or every file ([Work that repeats on your other files](two-runs.md#work-that-repeats-on-your-other-files)).
+
+- **A signal you made** stands first under the file it is made from, marked ƒ, with the menu, *Del*, rename and drag of any signal; one made from
+  several files stands under **Derived**. In the plots, a saved picture and the report it carries its file's badge or name. Deleting it offers its
+  copies *In the other 3 files too* - never ticked by itself.
 
 ## 8. Create signals
 
