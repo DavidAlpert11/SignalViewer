@@ -1,8 +1,7 @@
 /* The Run screen of a study run from the app (rules T2, U; the owner, 2026-12-23: he could not find "where each thing goes").
    From the top: the answer - what the button will run, or the round that runs - with ONE main button, *Try one*,
    *Advanced* and *More* (RunMore); what the rounds so far say, one line each (RoundNotices); the program, and behind it the real line of the run
-   selected and the results' folder (RunSettings, CommandPreview, Folders), open until a round came back well and when
-   something in them is wrong; the runs about to be sent, with how they are chosen above them (RunTable). The demo's
+   selected and the results' folder (RunSettings, CommandPreview, Folders), always open; the runs about to be sent, with how they are chosen above them (RunTable). The demo's
    controls are here too, and a table opened alone gets its study file here, with *Run from the app*. */
 import { joined, marked } from "../../i18n/drawn";
 import { onStudy } from "../../sweeps/keptStudies";

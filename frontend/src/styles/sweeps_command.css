@@ -1,0 +1,53 @@
+/* SWP-3: how a run is started - the command's line and what it becomes, where runs start, where results go. All open,
+   and low: the runs' table stays in sight under it. */
+.rc-how > .rn-row { grid-template-columns: 7.5em minmax(0, 1fr); padding: var(--sp-0_5) 0; }
+.rn-program { display: flex; flex-direction: column; gap: var(--sp-1); }
+.rn-program > p { margin: 0; }
+.rn-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-1) var(--sp-2); }
+.rn-prog { display: flex; align-items: center; gap: var(--sp-1_5); flex: 0 1 26em; min-width: 16em; }
+.rn-prog .su-program { flex: 1; min-width: 0; }
+.rn-found.ok { flex: none; color: var(--ok); font-size: var(--fs-s); }
+.rn-line .su-cmd-field { flex: 1 1 24em; min-width: 0; }
+/* the placeholders as coloured words: the same text drawn behind the field's own, only their backgrounds in sight */
+.su-cmd-field { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); text-align: left; }
+.su-cmd-field > .cf-marks, .su-cmd-field > .su-in.su-command { grid-area: 1 / 1; margin: 0; padding: var(--sp-1) var(--sp-1_5); border-width: 1px; border-style: solid;
+  font-family: var(--mono); font-size: var(--fs-s); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; letter-spacing: normal; }
+.su-cmd-field > .cf-marks { color: transparent; border-color: transparent; border-radius: var(--r-s); background: var(--panel); pointer-events: none; user-select: none; }
+.cf-marks mark { color: transparent; background: var(--info-soft); box-shadow: 0 0 0 1px var(--info); border-radius: var(--r-xs); }
+.su-cmd-field > .su-in.su-command { background: transparent; border-color: var(--line); resize: none; overflow: hidden; min-height: 0; }
+
+.su-args, .su-ready, .su-results-where { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.su-arg { padding: 1px var(--sp-2); border: 1px solid var(--line-strong); border-radius: 999px; background: var(--panel); color: var(--ink); font: inherit; font-size: var(--fs-s); line-height: 1.6; cursor: pointer; }
+.su-arg:hover:not(:disabled) { background: var(--panel-2); }
+.su-arg[aria-pressed="true"] { border-color: var(--select); background: var(--select-soft); }
+.su-arg[aria-pressed="true"]::before { content: "✓ "; }
+.su-arg:disabled { opacity: .5; cursor: default; }
+.su-arg.more { border-style: dashed; }
+.su-args .linklike { font-size: var(--fs-s); }
+.su-ready-cmd { display: inline-flex; align-items: baseline; gap: var(--sp-2); max-width: 100%; padding: 2px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-s);
+  background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; text-align: start; }
+.su-ready-cmd:hover { background: var(--panel-2); }
+.su-ready-cmd code { color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 26em; min-width: 0; }
+
+.su-becomes { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); }
+.su-becomes > p { margin: 0; }
+.rn-becomes { flex: none; font-size: var(--fs-s); color: var(--muted); }
+.su-becomes > .su-cmd { flex: 1 1 24em; min-width: 0; max-height: 3.4em; padding-block: 1px; }
+.su-parts-open { flex: none; font-size: var(--fs-s); }
+.su-parts-box { display: flex; flex-direction: column; gap: var(--sp-1_5); padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel-2); max-height: 260px; overflow: auto; }
+
+.rn-starts .rn-value { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: var(--sp-1) var(--sp-2); }
+.rn-starts select { max-width: 100%; }
+.su-starts-at { overflow-wrap: anywhere; font-size: var(--fs-xs); color: var(--muted); text-align: left; }
+
+.fo-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
+.fo-line .su-results-dir { flex: 1 1 20em; width: auto; }
+.fo-line .su-row { flex-wrap: nowrap; font-size: var(--fs-s); }
+.fo-files .su-results-pattern { width: 8em; }
+.fo-under { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-3); }
+.fo-under > p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.fo-resolved code { font-family: var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+
+@media (max-width: 760px) { .rc-how > .rn-row { grid-template-columns: minmax(0, 1fr); } }
+/* found: its help comes with the pointer or the keyboard */
+.rn-program[data-found="1"]:not(:hover):not(:focus-within) .fh-open { visibility: hidden; }
