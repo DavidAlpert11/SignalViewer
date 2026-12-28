@@ -168,7 +168,7 @@ def first_changes(src: Source, sig_ids: List[str], run_ids: List[str], a: float,
                   base: Optional[Tuple[float, float]] = None, k: float = 4.0, persist: int = 3) -> List[dict]:
     """Investigation step 4: for these signals (and every numeric signal of these files), when each
     first left its usual range around the event [a, b] - candidates in time order."""
-    from svcore.firstchange import default_baseline, first_change, fit_baseline
+    from svcore.firstchange import default_baseline, first_change, fit_baseline, reach_back
     fit = base is None                      # the default one is fitted to each signal's data
     base = base or default_baseline(a, b)
     more = [f"{rid}/{n}" for rid in run_ids for n in (src.signals(rid) or {})]
@@ -179,7 +179,7 @@ def first_changes(src: Source, sig_ids: List[str], run_ids: List[str], a: float,
             t, y = src.signal(sid)
         except (KeyError, ValueError):
             continue
-        own = fit_baseline(base, a, float(np.min(t))) if fit and len(t) else base
+        own = reach_back(t, fit_baseline(base, a, float(np.min(t)))) if fit and len(t) else base
         r = first_change(t, y, a, b, own, k, persist, _state_like(src, sid))
         out.append({"id": sid, "name": name, "base": [float(own[0]), float(own[1])], **r})
     changed = sorted([x for x in out if x["status"] == "changed"], key=lambda x: x["t"])
