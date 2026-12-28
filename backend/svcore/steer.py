@@ -434,7 +434,7 @@ class Steer:
         """The most that one more run is expected to better the goal, times the chance that every limit holds there - as a part of how
         much the goal changes over the space."""
         if self.goal is None or not self.any:
-            return math.inf
+            return 0.0
         cand = Candidates(self.space, self.words, {tuple(float(v) for v in r) for r in self.space.snap(self.runs.x)}, self.rng)
         have: Set[Tuple[float, ...]] = set()
         top = self.runs.x[self.order[:5]]

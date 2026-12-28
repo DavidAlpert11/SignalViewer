@@ -313,10 +313,11 @@ def until_converged(c: Case, seed: int, check: Any, most: int = 40) -> Dict[str,
         same = len(v) >= need and v[-1] is not None and len(set(v[-need:])) == 1
         if same and (check in (False, "three") or check is True and state["last"]):
             return []
-        if check == "promise":
-            if same and promise_of(s, frames) < 0.002:
+        if check in ("promise", "wide"):
+            more = next((i for i in range(1, len(v)) if v[-1 - i] != v[-1]), len(v)) - 3        # rounds more than two with the same best
+            if same and (more >= 5 or promise_of(s, frames) < 0.002):
                 return []
-            return by_near(s, frames, k, rng)
+            return (by_near_checked if same and check == "wide" else by_near)(s, frames, k, rng)
         state["last"] = same
         state["checks"] += same
         return (by_near_checked if same else by_near)(s, frames, k, rng)

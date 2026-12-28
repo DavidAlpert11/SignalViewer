@@ -840,7 +840,7 @@ Type them as you say them: `20 to 140 step 20`, `1250, 1500, 1750`, or `20:20:14
 
 *Continue: Columns and goal* shows a row for each. The top line counts the runs: "504 runs, 7 azimuth × 4 distance × 3 gain × 3 payload × 2 wind".
 
-The app does not know yet what your program writes. Press **Try one**: it runs once, and *Add them* adds the results it wrote. Before the first run the app asks where to save the study; its rounds are kept beside it. Then press *+ limit or goal* beside a result: *At most* 30, *Better*: Minimize.
+The app does not know yet what your program writes. Press **Try one**: it runs once, and *Add them* adds the results it wrote. Before the first run the app asks where to save the study; its rounds are kept beside it. Then, in a result's row: *at most* 30, *Better*: smaller.
 
 New columns go in the last row: a name, Enter, its values, Enter. Rows can also be pasted from Excel. While you are in a field its example stands beside it, and the "?" says more.
 

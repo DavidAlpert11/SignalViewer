@@ -33,7 +33,7 @@ from svcore.atomic import atomic_write, read_text
 from svcore.launch import outside, pace
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import around, branches, next_sets, night, ran_before, reach, round_edit, steady, study_lock, sweeps_common, typed_left, typed_values, whole
+from svcore import around, branches, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -1461,22 +1461,43 @@ def _steady_round(s: studies.Study, of: Any, save: bool, cap: Optional[int]) -> 
                            {"strategy": steady.KEY, steady.KEY: steady.record(got, names)}, save=save, cap=cap)
 
 
+MORE_ROUNDS = 5                  # so many rounds more at most before *converged*
+EXPECTED = 0.002                 # a better goal is expected still: by so much of what the goal changes over the space
+
+
 def check_due(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> bool:
-    """SWP-2: before *converged* is said, one round looks at the other places (`next.stop.check: false`: not wanted) - where the app
-    chooses the runs, and the last round was not such a one."""
+    """SWP-2: the best stayed for two rounds - is one more round worth it before *converged* is said? Yes while the estimates expect a
+    better goal somewhere, MORE_ROUNDS times at most; those rounds look elsewhere too. Measured (tools/steer_bench.py, five hard cases): the best missed in 16
+    of 60 without it, 5 with it; a case that is easy stays as short. Not where the app does not choose the runs, where the user said
+    himself what is little (`converge_pct`), or does not want it (`next.stop.check: false`)."""
     rules = next_settings(s)["stop"] or {}
-    return rules.get("check") is not False and next_settings(s)["strategy"] in ("near", "genetic") and branches.tree(s) is None \
-        and bool(pts) and not pts[-1].get("check")
+    if rules.get("check") is False or rules.get("converge_pct") or next_settings(s)["strategy"] not in ("near", "genetic") or branches.tree(s) is not None:
+        return False
+    pts = judged_points(pts, s)
+    same = 0
+    for p in reversed(pts):
+        if p.get("values") != pts[-1].get("values"):
+            break
+        same += bool(p.get("check"))
+    if same >= MORE_ROUNDS:
+        return False
+    try:
+        kn = next_sets.known_of(s, start_names(s))
+    except sweeps_common.StudyError:
+        return False
+    return steer.Steer(kn.space, kn.space.words, kn.runs).promise() >= EXPECTED
 
 
 def checked(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The last round that looked elsewhere, while its answer stands (the best is still the one of before it): {round, sets, runs}."""
-    at = next((i for i in range(len(pts) - 1, 0, -1) if pts[i].get("check")), None)
-    if at is None or pts[-1].get("values") is None or any(p.get("values") != pts[-1]["values"] for p in pts[at - 1:]):
+    """The rounds that looked elsewhere since the best was found, none of them better: {rounds, sets, runs}; None: there was none."""
+    if not pts or pts[-1].get("values") is None:
         return None
-    r = next((r for r in s.history if r.round == pts[at]["round"]), None)
+    since = next((i + 1 for i in range(len(pts) - 1, -1, -1) if pts[i].get("values") != pts[-1]["values"]), 0)
+    ks = {p["round"] for p in pts[since + 1:] if p.get("check")}
+    mine = [r for r in s.history if r.round in ks]
     names = start_names(s)
-    return None if r is None else {"round": r.round, "sets": len({tuple(studies.same_cell(p.values.get(n)) for n in names) for p in r.proposals}), "runs": len(r.proposals)}
+    return {"rounds": sorted(ks), "sets": sum(len({tuple(studies.same_cell(p.values.get(n)) for n in names) for p in r.proposals}) for r in mine),
+            "runs": sum(len(r.proposals) for r in mine)} if mine else None
 
 
 WHY_KEPT = 200                  # a round's combinations whose reason is kept in the study file (the first ones)
@@ -2537,7 +2558,7 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
         branches.apply_rule(s, counted_points(s), s.tables[0].objective.sense if s.tables else "min")     # SX3: drop a branch
         s = studies.load(s.path)
         why = stop_reason(s, counted_points(s), (s.history[-1].round if s.history else 0) - start, t0)
-        elsewhere = why == "converged" and check_due(s, counted_points(s)) and s.history[-1].round - start < limit
+        elsewhere = why == "converged" and s.history[-1].round - start < limit and check_due(s, counted_points(s))
         if why and not elsewhere:
             if rules is not None or why == "no_solution":
                 mark(s, stop=why)

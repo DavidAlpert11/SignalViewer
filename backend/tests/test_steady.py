@@ -81,3 +81,34 @@ def test_a_steady_best_says_so():
 def test_nothing_that_meets_the_limits_nothing_to_check():
     s = _study({"a": "0:4:120", "b": "0:0.5:2"})
     assert steady.look(s, kn=_kn(s, [{"a": 120.0, "b": 1.5}]))["error"] == "no_best"
+
+
+# ------------------------------------------------------------------ the round before *converged*
+
+def _points(*best, check=()):
+    return [{"round": i + 1, "values": {"a": b}, "best": b, "runs": 1, "goal": "g", **({"check": True} if i in check else {})} for i, b in enumerate(best)]
+
+
+def test_converged_is_not_said_while_a_better_one_is_expected(monkeypatch):
+    from svcore import loop, steer
+    s = _study({"a": "0:4:120", "b": "0:0.5:2"})
+    monkeypatch.setattr(next_sets, "rank", lambda st, fr=None, **k: C.rank(st, {"T1": _run(GRID)}, **k))
+    pts = _points(5, 4, 4, 4)
+    monkeypatch.setattr(steer.Steer, "promise", lambda self: 0.1)
+    assert loop.check_due(s, pts)
+    assert not loop.check_due(s, _points(5, *[4] * 8, check=range(3, 8)))                       # five such rounds, and no more
+    monkeypatch.setattr(steer.Steer, "promise", lambda self: 0.0)
+    assert not loop.check_due(s, pts)                                                            # nothing better is expected: it ends at once
+    monkeypatch.setattr(steer.Steer, "promise", lambda self: 0.1)
+    for stop in ({"check": False}, {"converge_pct": 1, "converge_rounds": 2}):                   # not wanted; said himself what is little
+        s.next.extra["stop"] = stop
+        assert not loop.check_due(s, pts)
+
+
+def test_what_was_checked_is_said_while_the_best_stands():
+    from svcore import loop
+    s = _study({"a": "0:4:120", "b": "0:0.5:2"})
+    for k in range(1, 6):
+        S.add_round(s, S.Round(round=k, proposals=[S.Proposal(run_id=f"{k}{i}", table="T1", values={"a": float(k), "b": float(i)}) for i in range(3)]))
+    assert loop.checked(s, _points(5, 4, 4, 4, 4, check=(3, 4))) == {"rounds": [4, 5], "sets": 6, "runs": 6}
+    assert loop.checked(s, _points(5, 4, 4, 4, 3, check=(3, 4))) is None                         # the check found a better one

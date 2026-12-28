@@ -8,7 +8,10 @@
   them, the goal improves inside, along the edge too. Some runs always look elsewhere. On 19 problems with a known answer it reached combinations that meet the limits in all that have one, where the old one stopped in most
   (`tools/steer_bench.py`). *My optimizer* is told the same distances.
 - **Sweeps says how near you are:** after every round, how many combinations meet every limit, how far the nearest is from each, and whether it came nearer. No solution is said as that, never as *converged*.
-- **Sweeps, a parameter can be words** (`soft, hard`): round 1's grid, *near the best* and *genetic* search over them like any other value.
+- **Sweeps, a parameter can be words** (`soft, hard`): round 1's grid, *near the best* and *genetic* search over them like any other value. Words typed for a parameter stay a parameter; it becomes a design option only when you say so.
+- **Sweeps, Columns and goal:** *Paste a header line* and *Copy the header* above the table; a header line pasted or typed in the empty row adds a column per name; *at least*, *at most* and *Better* are in each result's row.
+  The kinds have clearer names: parameter to tune, scenario (must hold in all), design option (each at its own best), result, not used.
+- **Sweeps, folders in sight on the Run screen:** where each run starts (the round's folder, the program's own, or one you choose) and where the results go, with *Browse* and *Open*. *Save as…* for a study, and a template of one saved in the folder you choose.
 - **A signal you made says which file it is of, everywhere the same way:** the file's badge, ƒ and its short name - *[B] ƒ derivative(Speed)*, not *derivative(Speed (like_a.c…*. In the legend, the lists, the
   Inspector and the messages; a saved picture and the report write the file after the name, as for a signal of the file itself. Made from two files: *Speed A − Speed B*, a badge for each. The tooltip says the
   file, the sources and the operation. Stored names do not change: sessions and formulas stay as they are.

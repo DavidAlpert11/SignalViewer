@@ -171,6 +171,18 @@ def _next(a: argparse.Namespace) -> int:
             print(f"Round {m['round']}: more samples for the best {m['candidates']} combination{'s' * (m['candidates'] != 1)} -> {m['runs']} runs "
                   "(pending; study submit runs them).")
         return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
+    if getattr(a, "elsewhere", False) or getattr(a, "steady", False):          # SWP-2
+        from svcore import launcher
+        try:
+            m = loop.propose(s, manual={"elsewhere": True} if a.elsewhere else {"steady": True})
+        except (StudyError, launcher.LauncherError) as e:
+            return _err(str(e))
+        if a.json:
+            print(json.dumps(m, ensure_ascii=False, default=float))
+        else:
+            print("Nothing is left to check there: it was all run." if m["exhausted"] else
+                  f"Round {m['round']}: {m['candidates']} combinations -> {m['runs']} runs (pending; study submit runs them).")
+        return EXIT_EXHAUSTED if m["exhausted"] else EXIT_OK
     if getattr(a, "complete", False):                # rule V: only what completes combinations a scenario value added since was not sent for
         from svcore import launcher
         try:
@@ -430,7 +442,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
     from svcore.launch import pace
     import time
     code = EXIT_OK
-    rounds = 0
+    rounds, elsewhere = 0, False
     t0 = time.time()
     say = _say(a)
     halted = lambda s: bool(loop._STOP.get(loop._key(s)))            # noqa: E731 - study-stop, from another program
@@ -448,10 +460,17 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             else:
                 with loop.to_send():
                     prop = loop.propose(s, manual={"complete": True}) if a.complete and not rounds else None
-                    if prop is None or prop["exhausted"]:
+                    if elsewhere:
+                        prop = loop.propose(s, manual={"elsewhere": True})
+                    elif prop is None or prop["exhausted"]:
                         prop = loop.propose_next(s, a.strategy)
             if _held(prop):
                 say(_held(prop))
+            if elsewhere and prop["exhausted"]:              # nowhere else is left: the best stands
+                loop.mark(s, stop="converged")
+                ended.append("converged")
+                say(f"Stopped: {STOP_WORDS['converged']}.")
+                return code
             if prop["exhausted"] or not prop["runs"]:
                 say("Nothing else is left to propose." if prop.get("held") else "Nothing left to propose - every combination the conditions allow was run: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
                     "or choose another way (study-set --strategy).")
@@ -501,11 +520,15 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             ended.append("stopped")
             return code
         why = loop.stop_reason(s, loop.counted_points(s), rounds, t0)
-        if why:
+        elsewhere = why == "converged" and not (a.max_rounds and rounds >= a.max_rounds) and loop.check_due(s, loop.counted_points(s))
+        if elsewhere:
+            say("The best stayed for two rounds, and a better one is still expected: one round more, a part of it in other places.")
+        elif why:
             ended.append(why)
             if loop.next_settings(s)["stop"] is not None or why == "no_solution":
                 loop.mark(s, stop=why)
-            say(f"Stopped: {STOP_WORDS.get(why, why)}.")
+            more = loop.checked(s, loop.counted_points(s)) if why == "converged" else None
+            say(f"Stopped: {STOP_WORDS.get(why, why)}" + (f"; {more['sets']} more combinations were checked, a part of them elsewhere, none better" if more else "") + ".")
             return code
     return code
 
@@ -740,6 +763,10 @@ def add_commands(sub, prefix: str = "") -> None:
             p.add_argument("--not", dest="without", metavar="INPUT,...", help="with --around: inputs that are not moved (kept for the next time; "
                            "--not \"\": all are moved again)")
             p.add_argument("--dry-run", action="store_true", help="with --around or --left: only say what it would run")
+            p.add_argument("--elsewhere", action="store_true", help="instead: a round that checks that no other place is better - a part of it far "
+                           "from everything tried, a part in the other good places")
+            p.add_argument("--steady", action="store_true", help="instead: is the best steady? Each parameter a little to both sides (5 %% unless "
+                           "next.steady says otherwise), then some together; the answer is in study-show")
             p.add_argument("--samples", action="store_true", help="instead: Monte Carlo - a round of more samples (the "
                            "next seeds) for the leading sets only, to tell the best from the runner-up")
         if name in ("next", "loop"):
