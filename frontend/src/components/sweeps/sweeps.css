@@ -509,6 +509,7 @@
 .sw-merge-head { display: flex; justify-content: space-between; gap: 8px; border: 0; background: none; padding: 0; font: inherit; color: var(--ink-strong); cursor: pointer; text-align: start; }
 .sw-merge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
 .sw-merge-ways, .sw-join-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.sw-join-keys { gap: 4px; max-height: 58px; overflow: auto; }
 .sw-merge input[type="radio"] { flex: none; width: auto; margin: 0; }
 .sw-tabs-name { margin-inline-start: auto; align-self: center; max-width: 45%; color: var(--muted); padding-inline: 8px; }
 .sw-table tr.sw-picked-row { background: color-mix(in srgb, var(--focus) 18%, transparent); outline: 1px solid var(--focus); }

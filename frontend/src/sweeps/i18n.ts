@@ -9,7 +9,8 @@ export const swEn = {
   // Save beside the study's name in the top row, and File ▾'s templates and exports
   svSave: "Save", svSaveTip: "Save (Ctrl+S)", svNever: "not saved", svSaved: "saved", svAt: "saved {time}", svSince: "changed since {time}", svChanged: "changed, not saved",
   svRename: "Rename the study", svName: "Name", svRenameHint: "Click to rename",
-  fmTitle: "Templates and files for others", fmFromTpl: "Start from a template…", fmFromTplWhat: "Takes its columns, goal or how it runs into this study.",
+  fmTitle: "Templates and files for others", fmFromTpl: "Start from a template…", fmFromTplWhat: "Columns, goal or run settings, into this study.",
+  fmTplInFile: "Templates in a file", swExportAnswerWhat: "Every combination and what was computed for it.",
   fmExportMore: "The table, the answer, the charts…",
   // Data's merge card, and several tables opened at once
   swMergeCard: "{n} tables: merge into one", swMergeWhich: "The tables to merge",

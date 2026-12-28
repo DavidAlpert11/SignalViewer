@@ -264,6 +264,8 @@ def test_tables_measured_in_one_scenario_each(pg, tmp_path):
     for i, n in enumerate("AB"):
         pg.locator(".dialog .fs-row", has_text=f"design_{n}.csv").click(modifiers=["Control"] if i else [])
     pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".prompt-choice")                                        # several at once: *together* is offered
+    pg.locator(".dialog-foot .btn.primary").click()
     pg.wait_for_selector(".tp-chip >> nth=1")                                    # (the first opens alone, then both together)
     pg.wait_for_function("window.__svSweeps.idle()")
     _step(pg, "roles")

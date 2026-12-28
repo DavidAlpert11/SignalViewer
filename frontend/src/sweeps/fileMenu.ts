@@ -239,11 +239,11 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
     { label: t("fmTitle"), heading: true, run: () => {} },
     { label: t("swSaveTemplate"), what: t(on ? "ssSaveTplWhat" : "ssSaveTplTableWhat"), run: () => { void saveTemplate(t); } },
     { label: t("fmFromTpl"), what: t("fmFromTplWhat"), run: () => useSweeps.setState({ templatesOpen: true }) },
-    ...(study && !on ? [
+    ...(study && !on ? [{ label: t("fmTplInFile"), run: () => {}, items: [
       { label: t("ssTplFile"), what: t("ssTplFileWhat"), run: () => { void saveTemplateFile(t, study); } },
       { label: t("ssTplLoad"), what: t("ssTplLoadWhat"), run: () => { void loadTemplateFile(t); } },
-    ] : []),
-    ...(study && !on ? [{ label: t("swExportAnswer"), what: t("swExportAnswerHint"), disabled: !study.answer, run: () => { void exportAnswer(); } }] : []),
+    ] }] : []),
+    ...(study && !on ? [{ label: t("swExportAnswer"), what: t("swExportAnswerWhat"), disabled: !study.answer, run: () => { void exportAnswer(); } }] : []),
     // TB5: several exports at once - the table, the runs kept, the answer, the charts, Confluence - into one folder
     { label: t("swExportMenu"), what: t(study ? "ssSaveExportWhat" : "ssSaveExportNone"), run: () => useSweeps.setState({ exportOpen: true }) },
   ];

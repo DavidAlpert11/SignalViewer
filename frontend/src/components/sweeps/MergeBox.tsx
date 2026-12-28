@@ -7,7 +7,6 @@ import { useT } from "../../i18n";
 import { getPref, setPref } from "../../prefs";
 import { sweepApi, type MergeSpec } from "../../sweeps/api";
 import { notify, notifyError } from "../../sweeps/notify";
-import { togetherOf } from "../../sweeps/readyTables";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { mergeable } from "../../sweeps/mergeable";
 
@@ -16,10 +15,10 @@ const FOLDED = "sv3.swMergeFold";
 export default function MergeCard({ study }: { study: Study }) {
   const studies = useSweeps((s) => s.studies), active = useSweeps((s) => s.active);
   const all = mergeable(studies, active);
-  return all.length < 2 ? null : <Card key={study.tableId} study={study} all={all} />;
+  return all.length < 2 ? null : <Card key={study.tableId} all={all} />;
 }
 
-function Card({ study, all }: { study: Study; all: ReturnType<typeof mergeable> }) {
+function Card({ all }: { all: ReturnType<typeof mergeable> }) {
   const t = useT();
   const local = all.filter((x) => !x.path).length;
   // ticked: this tab's own; another tab's when this one alone has nothing to merge with - a press changes either
@@ -27,9 +26,7 @@ function Card({ study, all }: { study: Study; all: ReturnType<typeof mergeable> 
   const ticked = (x: (typeof all)[number]) => (!x.path || local < 2) !== flip.includes(x.table.id);
   const parts = all.filter(ticked);
   const [folded, setFolded] = useState(() => getPref(FOLDED) === "true");
-  // already one under the other: the other way is what there is to ask for
-  const [chosen, setHow] = useState<"concat" | "join" | null>(null);
-  const how = chosen ?? (togetherOf(study) ? "join" : "concat");
+  const [how, setHow] = useState<"concat" | "join">("concat");
   const [keys, setKeys] = useState<string[]>([]);
   const [addSource, setAddSource] = useState(true);
   const [source, setSource] = useState("_source");
@@ -90,8 +87,6 @@ function Card({ study, all }: { study: Study; all: ReturnType<typeof mergeable> 
             </label>
           )}
           <label className="acheck"><input type="checkbox" checked={dedupe} onChange={(e) => setDedupe(e.target.checked)} /> {t("tpDbOnce")}</label>
-        </div>
-        <div className="sw-merge-row">
           <button className="btn outline sm sw-merge-go" disabled={busy || parts.length < 2 || !!pv?.error || (how === "join" && !keys.length) || (how === "concat" && addSource && !source.trim())}
             onClick={create}>{t("swCreateMerged")}</button>
           {parts.length < 2 ? <span className="hint">{t("swMergeTickTwo")}</span> : pv && (pv.error ? <span className="sw-warn">{pv.error}</span> : (

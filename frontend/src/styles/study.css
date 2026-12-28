@@ -580,6 +580,15 @@
 /* the study's Save, its state and *Save as* beside its name in the top row */
 .sw-save-state { font-size: var(--fs-s); color: var(--muted); white-space: nowrap; }
 .sw-save-state.unsaved { color: var(--warn); }
+/* (the search gives way to them: the tables' pills keep their names) */
+@media (max-width: 1599px) {
+  header.topbar:has(.sw-save) > .top-center > .search-trigger { width: 36px; min-width: 36px; }
+  header.topbar:has(.sw-save) > .top-center > .search-trigger > span { display: none; }
+  .top-center .sw-work-name { max-width: 130px; }
+}
+@media (min-width: 1200px) and (max-width: 1599px) { header.topbar:has(.sw-save) > .top-start { min-width: 470px; } }
+/* a narrow window: *Save* and its state stay; *Save as* is in File ▾ and the name is shorter */
+@media (max-width: 1099px) { .top-center .sw-save-as { display: none; } .top-center .sw-work-name { max-width: 90px; } }
 .dialog.su-setup { width: min(860px, calc(100vw - 32px)); }
 .su-setup-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 300px; max-height: 60vh; }
 .su-setup-list { overflow: auto; padding: var(--sp-3); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-2); }

@@ -57,11 +57,11 @@ export const en = {
   ssBuildRun1Wait: "Shown here once the program and each name's values are filled.",
   ssBuildRemove: "Remove {name}",
   // Save ▾
-  ssSaveTplWhat: "The columns, the goal and how it runs, with no results: start another study from it.",
-  ssTplFile: "The template to a file…", ssTplFileWhat: "One file to send to others; it is kept in the templates too.", ssTplLoad: "A template from a file…", ssTplLoadWhat: "Its columns, goal and limits, put to this table.",
-  ssSaveTplTableWhat: "What each column is, the goal and the plots, with no results: for the next table like this one.",
-  ssSaveExportWhat: "Files for others: the table, the best, the charts.",
-  ssSaveExportNone: "The columns and the goal, for Excel. The table, the best and the charts: once there are results.",
+  ssSaveTplWhat: "Columns, goal, how it runs; no results.",
+  ssTplFile: "The template to a file…", ssTplFileWhat: "One file to send to others.", ssTplLoad: "A template from a file…", ssTplLoadWhat: "Its columns, goal and limits, on this table.",
+  ssSaveTplTableWhat: "Columns, goal, plots; no results.",
+  ssSaveExportWhat: "The table, the best, the charts.",
+  ssSaveExportNone: "The columns and the goal, for Excel.",
 
   // the one set-up, taken into the study in hand
   ssSetupTitle: "Take from a template",

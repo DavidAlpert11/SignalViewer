@@ -30,7 +30,7 @@ export default function SweepsWorkName() {
   };
   return (
     <>
-      <button className={`work-name sw-work-name${said.unsaved ? " unsaved" : ""}`} onClick={() => { void rename(); }} title={`${path || t("wsUntitled")}\n${t("svRenameHint")}`}
+      <button className={`work-name sw-work-name${said.unsaved ? " unsaved" : ""}`} onClick={() => { void rename(); }} title={`${name}\n${path || t("wsUntitled")}\n${t("svRenameHint")}`}
         aria-label={`${name} - ${t("svRenameHint")}`}>
         <span className="work-name-text">{name}</span>{said.unsaved && <span className="work-dot" aria-hidden="true">●</span>}
       </button>

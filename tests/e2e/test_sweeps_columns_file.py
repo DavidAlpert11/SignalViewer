@@ -1,12 +1,13 @@
 """SM-E15 / rule Q: *From a template…* reads all that Columns' *Load / save* and Next runs' *My commands* read - the user's
 columns file (and says the line that is wrong in one), a columns file and another study's file from anywhere, a saved
-command, a study template; and Save ▾ ▸ Export writes the columns as a CSV that comes back the same."""
+command, a study template; and File ▾ ▸ Export writes the columns as a CSV that comes back the same."""
 import json
 import os
 
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from test_sweeps_flow import _files  # noqa: E402
 from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
 from test_sweeps_workspace import _flow  # noqa: E402
@@ -25,7 +26,7 @@ def _kept(pg, kind, name, text):
 
 
 def _from(pg, setup=None, file=None):
-    pg.locator(".sa-open").click(); pg.locator(".sa-row[data-save=from]").click()
+    _files(pg, "Start from a template…")
     if setup:
         pg.locator(f".sw-tpl-item[data-setup='{setup}']").first.click()
         return
@@ -98,8 +99,7 @@ def test_every_kind_that_was_saved_is_taken_from_one_place(pg):
     _undo(pg)
     pg.wait_for_function("(c) => " + SUBMIT + " === c", arg=command)
     # 6 a study template (this one, kept), into the study after its columns changed
-    pg.locator(".sa-open").click()
-    pg.locator(".sa-row[data-save=template]").click()
+    _files(pg, "Save as a template…")
     save_as(pg, "Whole.svstudy.json", os.path.join(pg.env["home"], ".signalviewer", "study_templates"))
     pg.wait_for_selector(".toast:has-text('Whole')")
     _flow(pg, "columns")
@@ -122,8 +122,7 @@ def test_the_columns_as_a_csv_and_back(pg):
     _open_case(pg, "bin_xml")
     _flow(pg, "columns")
     assert pg.locator(".pl-file[data-source]").count() == 1                      # the one with a file: a small word under its name
-    pg.locator(".sa-open").click()
-    pg.locator(".sa-row[data-save=export]").click()                              # before any result: the columns are there to take
+    _files(pg, "Export…")                                                        # before any result: the columns are there to take
     assert pg.locator(".sw-exp-row[data-kind=table] input").is_disabled() and pg.locator(".sw-exp-row[data-kind=columns] input").is_checked()
     pg.locator(".sw-exp-go").click()
     goto_folder(pg, pg.env["out"])

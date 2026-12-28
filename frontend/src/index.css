@@ -397,6 +397,7 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .menu .menu-label { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; }
 .menu button.has-why:disabled { opacity: .7; }
 .menu .menu-why { color: var(--muted); font-size: 0.85em; white-space: normal; max-width: 34ch; }
+.menu .menu-label > .menu-why { display: block; }
 .menu.ctx { position: fixed; top: auto; inset-inline-end: auto; z-index: 80; }
 .menu.ctx.long { max-height: calc(100vh - 16px); overflow-y: auto; }
 /* T21b: a submenu beside its item (the other side when there is no room) */

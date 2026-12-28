@@ -221,6 +221,8 @@ def test_tables_of_one_scenario_each(wide, tmp_path):
     for i, n in enumerate("AB"):
         pg.locator(".dialog .fs-row", has_text=f"design_{n}.csv").click(modifiers=["Control"] if i else [])
     pg.click(".dialog-foot .btn.primary")
+    pg.wait_for_selector(".prompt-choice")                                        # several at once: *together* is offered
+    pg.locator(".dialog-foot .btn.primary").click()
     pg.wait_for_selector(".tp-chip >> nth=1")
     pg.wait_for_function("window.__svSweeps.idle()")
     _step(pg, "roles")

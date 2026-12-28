@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from columns_ui import good, limit, optimize, part, set_kind, weight  # noqa: E402
-from test_features import env, goto_folder, menu_item, pg, save_as, open_example  # noqa: E402,F401
+from test_features import env, goto_folder, menu_item, menu_item as file_row, pg, save_as, open_example  # noqa: E402,F401
 
 # the steps by the names the tests use: "raw" is Data (the one parallel plot), "goals" / "clean" are parts of Columns and
 # goal, "report" is Results with its journal unfolded (TR7: the report itself is the top row's)
@@ -31,17 +31,20 @@ def _to_sweeps(pg):
     pg.wait_for_selector(".sw-welcome, .sw-study-wrap")
 
 
+def _files(pg, row):
+    """SWP-3: templates and exports are rows of the top row's File ▾, under a title of their own (some in a submenu)."""
+    pg.locator(".topbar .file-menu-btn").click()
+    file_row(pg, row)
+
+
 def _bar_menu(pg, button, item):
     """CC2: the area's Open / Study / Clear menus are one File ▾ in the top row (`button` names the old menu, kept
-    for reading the tests); the study's resets are in its Clear ▸. H2: the templates are in the area's bar (Save ▾, and
-    From a template… beside it)."""
+    for reading the tests); the study's resets are in its Clear ▸."""
     if item == "Templates…":
-        pg.locator(".sa-open").click()
-        pg.locator(".sa-row[data-save=from]").click()
+        _files(pg, "Start from a template…")
         return
     if "as a template" in item:
-        pg.locator(".sa-open").click()
-        pg.locator(".sa-row[data-save=template]").click()
+        _files(pg, "Save as a template…")
         return
     pg.locator(".topbar .file-menu-btn").click()
     pg.locator(".menu.ctx button").first.wait_for()
@@ -1245,7 +1248,7 @@ def test_four_steps_five_tabs_and_the_goal_as_one_table(pg):
     goal is one table - a limit on a column is a filter on it (an output in every scenario, a parameter too), emptied
     it is gone; what to optimize beside it; the results: parameter sets, all runs, charts, report; undo beside Keep."""
     _fresh(pg)
-    names = lambda: [x.split("\n")[-1][1:].strip() if x[0].isdigit() and "\n" not in x else x.split("\n")[-1] for x in pg.locator(".sw-step-btn").all_inner_texts()]
+    names = lambda: pg.locator(".sw-step-btn .sw-step-name").all_inner_texts()
     assert names() == ["Columns and goal", "Data", "Results"]
     _tab(pg, "next")
     assert names() == ["Columns and goal", "Run", "Data", "Results"] and pg.locator(".sw-kind").count() == 6
