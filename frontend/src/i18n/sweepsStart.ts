@@ -46,11 +46,9 @@ export const en = {
   // Build it with me
   ssBuildTitle: "Build the command with me",
   ssBuildProgram: "1. The program",
- 
   ssBrowse: "Browse…",
   ssPickProgram: "Your program",
   ssBuildNames: "2. What it gets, a name on each line",
- 
   ssBuildStyle: "3. How it takes them",
   ssStylePairs: "name value name value",
   ssStyleFlags: "--name value",
@@ -59,21 +57,16 @@ export const en = {
   ssBuildRun1Wait: "Shown here once the program and each name's values are filled.",
   ssBuildRemove: "Remove {name}",
   // Save ▾
-  ssSave: "Save", ssSaveTip: "The study, a template, or files for others - and when it was last saved",
-  ssSaveStudy: "The study", ssSaveStudyWhat: "Everything, with the rounds: go on with it tomorrow.",
-  ssSaveTpl: "A template", ssSaveTplWhat: "The columns, the goal and how it runs, with no results: start another study from it.",
+  ssSaveTplWhat: "The columns, the goal and how it runs, with no results: start another study from it.",
   ssTplFile: "The template to a file…", ssTplFileWhat: "One file to send to others; it is kept in the templates too.", ssTplLoad: "A template from a file…", ssTplLoadWhat: "Its columns, goal and limits, put to this table.",
   ssSaveTplTableWhat: "What each column is, the goal and the plots, with no results: for the next table like this one.",
-  ssSaveExport: "Export…", ssSaveExportWhat: "Files for others: the table, the best, the charts.",
+  ssSaveExportWhat: "Files for others: the table, the best, the charts.",
   ssSaveExportNone: "The columns and the goal, for Excel. The table, the best and the charts: once there are results.",
-  ssSavedItself: "Kept by itself in {name} at {time}",
-  ssSavedAt: "Saved at {time} in {name}", ssSavedAs: "Saved in {name}", ssSavedNot: "Not saved in a file yet",
-  ssSavedSince: "changed since", ssSavedKept: "Kept for the next start; no file of its own yet",
+
   // the one set-up, taken into the study in hand
-  ssSetup: "From a template…", ssSetupTip: "Take columns, a goal or how it runs into this study - from a template, another study or a columns file",
   ssSetupTitle: "Take from a template",
   ssSetupMine: "Mine", ssSetupLab: "The lab's", ssSetupExample: "Examples", ssSetupFile: "From a file…", ssSetupFilePick: "A study, a template, a columns file or a saved command",
-  ssSetupNone: "No template yet: Save ▾, then A template.",
+  ssSetupNone: "No template yet: File ▾, then Save as a template…",
   ssSetupPick: "Choose one on the side to see what is in it.",
   ssPart_columns: "Columns", ssPart_goal: "Goal", ssPart_run: "Run",
   ssPartNot: "not in it",
@@ -100,7 +93,7 @@ export const en = {
   ssLostKeep: "Keep it", ssLostOut: "Take it out of the study",
   ssOpenLost: "what happens to {name}", ssIntoGo: "Write it into the study", ssIntoDone: "The new line is in the study. The goal and the rounds are as they were; Ctrl+Z brings the old line back.",
   ssIntoKept: "{names}: still in the study and the line does not send it, so no round goes until it is added to the line.",
-  ssColumnsCsv: "The columns and the goal (CSV, to edit in Excel and take back with From a template…)", ssColumnsCsvNone: "for a study that runs a program", ssExpNeedsTable: "once a table of results is open",
+  ssColumnsCsv: "The columns and the goal (CSV, to edit in Excel and take back with Start from a template…)", ssColumnsCsvNone: "for a study that runs a program", ssExpNeedsTable: "once a table of results is open",
   ssGoOnWith: "Go on with {name}",
   ssFolderTables: "{name}: {n} tables, each with its own tick above.", ssFolderRuns: "{name}: one table, made of a file for each run ({n} files).",
   ssFolderAsOne: "Make it one table", ssFolderAsTables: "Each file is a table",

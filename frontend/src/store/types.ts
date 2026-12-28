@@ -44,6 +44,8 @@ export interface MenuItem { label: string; icon?: string; run: () => void; disab
   /** DS1: why it is greyed or what it needs ("Ctrl+click another chip") - its tooltip, and a muted second line while
    *  it is disabled, so a greyed item teaches what to do */
   why?: string;
+  /** a muted second line, whether it is greyed or not: what is in the file it writes or reads */
+  what?: string;
   /** DS1: the id of the same action in the command registry (commands.ts) - drawn as data-cmd; Ctrl+K finds it */
   cmd?: string;
   /** DRV-1: stays in the menu itself when its rows do not all fit (menuRows.ts fitRows) */

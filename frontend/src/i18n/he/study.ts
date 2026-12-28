@@ -2,9 +2,9 @@
 import type { en } from "../study";
 
 export const he: typeof en = {
-  stplExample: "{n} (דוגמה)", stplLab: "{n} (מעבדה)", stplNone: "אין עדיין תבנית: במחקר פתוח, שמירה ▾ ואז תבנית",
-  stplSave: "שמירת המחקר כתבנית…", stplName: "שם תבנית המחקר (העמודות, המטרה, איך מריצים - בלי הסבבים)",
-  stplSaved: "נשמר כתבנית המחקר \"{n}\": קובץ ▾ מחקר חדש ▸ מתבנית, או מתבנית… במחקר פתוח.",
+  stplExample: "{n} (דוגמה)", stplLab: "{n} (מעבדה)", stplNone: "אין עדיין תבנית: במחקר פתוח, קובץ ▾ ואז שמירה כתבנית…",
+  stplName: "שם תבנית המחקר (העמודות, המטרה, איך מריצים - בלי הסבבים)",
+  stplSaved: "נשמר כתבנית המחקר \"{n}\": קובץ ▾ מחקר חדש ▸ מתבנית, או התחלה מתבנית… במחקר פתוח.",
   // SX8
   csTry: "לנסות עם דוגמה",
   csTryHint: "מודל PID קטן שמובנה באפליקציה: בוחרים מקרה, לוחצים על הכפתורים שלו ורואים שזה עובד - ואז שמים את התוכנית שלכם במקומו.",
@@ -349,7 +349,7 @@ export const he: typeof en = {
   suOnFail: "לנסות שוב", suRetries: "ניסיונות חוזרים", suRetriesThen: "פעמים", suAfter: "ואחר כך",
   suThenGoOn: "להמשיך", suThenStop: "לעצור את הסבב",
  suPartsMore: "מה עוד אפשר לשים בפקודה",
-  suPart_column: "הערך של הקלט {n} בריצה הזו", 
+  suPart_column: "הערך של הקלט {n} בריצה הזו",
   suTryBusy: "רץ…", suTryTip: "מפעיל רק את הריצה הזו, עכשיו, ומראה מה קרה. היא נכתבת לתיקייה משלה (next/try_run): שום סבב ושום תוצאה לא משתנים.",
   suTryOk: "הריצה הסתיימה בהצלחה ({s} שנ').", suTryFail: "הריצה נכשלה: קוד יציאה {c} ({s} שנ').", suTryTime: "הריצה נעצרה אחרי {l} שנ'.",
   suTryStart: "לא היה אפשר להפעיל את התוכנית.",
@@ -386,9 +386,7 @@ export const he: typeof en = {
   suNumIn: "התוכנית קוראת את הפקודה שלה מרשומה {k} בקובץ {f}:",
   suMoreParallel: "{n} במקביל",
   suInProgram: "להתחיל בתיקייה של התוכנית", suInProgramTip: "כל ריצה מתחילה בתיקייה שבה התוכנית נמצאת (למשל תיקיית bin שלה) - לתוכנות שקוראות קבצים שלידן. הפקודה צריכה לכלול את הנתיב המלא של התוכנית. כבוי: כל ריצה מתחילה בתיקיית הסבב.",
-
   suCmdCopy: "העתקה", suCmdCopied: "הפקודה הועתקה.", suCmdStart: "מתחילה בתיקייה",
-
   suWorkdir: "תיקיית עבודה לכל ריצה", suWorkdirTip: "כל ריצה מתחילה בתיקייה משלה (round_k/work/<run_id>) - לתוכנות שכותבות קבצים לידן.",
   suKeep: "לשמור אותה", suDelete: "למחוק אחרי",
   suResultsTold: "התוכנית שלכם יודעת את התיקייה הזו מהריצה: {{results_dir}} (או הקובץ המדויק, {{results_file}}) בשורת הפקודה שלה או בקובץ הפרמטרים שלה - הדוגמה כותבת \"out_dir\": \"{{results_dir}}\" לתוך ה-JSON של כל ריצה. האפליקציה קוראת את התיקייה; היא לא מעבירה אליה קבצים.",
@@ -552,7 +550,7 @@ export const he: typeof en = {
   nrBy_start: "כמה מהערכים של כל עמודה", nrBy_near: "ליד הטוב ביותר", nrBy_left: "הצירופים שהוקלדו ועוד לא רצו", nrBy_pool: "הבאים מהערכים שהוקלדו", nrBy_genetic: "גנטי",
   nrBy_external: "האופטימייזר שלי", nrBy_manual: "ערכים שהוקלדו לסבב", nrBy_sets: "הצירופים שנבחרו (מוצעים)",
   nrNone: "עוד לא רץ אף סבב: את סבב 1 מריצים מהכפתור שלמעלה.",
-  nrTable: "טבלה", nrState: "מצב", 
+  nrTable: "טבלה", nrState: "מצב",
   nrState_submitted: "רצה", nrState_done: "הסתיימה", nrState_failed: "נכשלה", nrState_missing: "אין תוצאות", nrState_unmatched: "לא הותאמה", nrState_far: "לא נספרת",
   rwRound: "סבב", rwRun: "הרצה", rwRunId: "מזהה הרצה", rwState: "מצב", rwMatched: "הותאמה", rwNotRun: "לא הורצה", rwForeign: "של אף הרצה",
   nrState_stopped: "נעצרה לפני שהסתיימה", nrState_not_started: "לא התחילה: הסבב נעצר",
@@ -608,12 +606,10 @@ export const he: typeof en = {
   rcRun: "להריץ את סבב {k}",
   rcMissingList: "חסר:",
   rcWhich: "באילו מצבים כל צירוף רץ",
-
   rcOther: "דרכים אחרות להריץ",
   lpStartOverBtn: "להתחיל מחדש…",
   glNeedFirst: "סבב 1 יכול לרוץ בלי מטרה; כדי לדרג את הסבבים הבאים צריך מטרה.",
   rsNoCommand: "עדיין אין פקודה",
-
   lpSaidRounds: "אחרי {n} סבבים",
   lpSaidRuns: "אחרי {n} ריצות",
   lpSaidPct: "כשהשיפור קטן מ-{p}% ב-{n} סבבים",
@@ -635,7 +631,6 @@ export const he: typeof en = {
   foResultsTip_study: "תיקייה של המחקר הזה בלבד ליד קובץ המחקר, ובתוכה אחת לכל סבב (stat/<שם המחקר>/round_1 …).",
   foTakenBy: "{p} שייכת למחקר אחר ({by}), ולכן נשארת כמו שהיא. המחקר הזה כותב אל {to}.",
   foTakenFiles: "ב-{p} כבר יש קבצים שהמחקר הזה לא כתב, ולכן היא נשארת כמו שהיא. המחקר הזה כותב אל {to}.",
-
   foResultsTip_program: "תת-תיקייה של תיקיית התוכנית, אחת לכל סבב (stat/round_1 …): לתוכנית שכותבת יחסית למקום שבו היא מתחילה.",
   foNeedsProgram: "קודם תנו את תיקיית התוכנית.",
   foArg: "- הפקודה מקבלת אותה בתור",
@@ -684,12 +679,10 @@ export const he: typeof en = {
   cpNoValue: "אין ערך עבור {c}", cpBefore: "נעשה לפני ש-{c} הייתה קיימת",
   dmGoalMark: "המטרה השתנתה כאן", dmEarlierGoal: "מטרה קודמת",
   // RN-2: Next runs over the whole width - the three cards, the round's bar, the table of its runs
-
   rnProgramPick: "בחירת התוכנית שלכם (exe או סקריפט)",
   rnProgramHint: "ה-exe או הסקריפט שלכם. כל ריצה מתחילה בתיקייה שבה הוא נמצא.",
   rnFound: "נמצאה. כל ריצה מתחילה ב-",
   rnNotFound: "לא נמצאה: {p}",
-
   rnAdvUsual: "כרגיל - במחשב הזה, {n} ריצות במקביל, בלי מגבלת זמן",
   rnSaidStop: "ריצה שנכשלה עוצרת את הסבב",
   rnSaidRelative: "נתיב תוצאות יחסי",
@@ -697,17 +690,13 @@ export const he: typeof en = {
   rnReading: "קריאת התוצאות",
   rnStartsIn: "מתחילה בתיקייה",
   rnStartsInPh: "התיקייה של הסבב",
-
   rnSets: "צירופים",
-
   rnTry: "לנסות אחת",
   rnRunN: "להריץ {n} ריצות",
   rnRunOne: "להריץ ריצה אחת",
   rnBlocked: "יש בטבלה ריצה שאי אפשר לשלוח כמו שהיא - השורה שלה אומרת למה.",
   rnCmdTitle: "הפקודה",
-
   rnCmdNone: "אין עדיין פקודה: בחרו את התוכנית, ואחריה את מה שבא אחריה - כאן תופיע הפקודה של כל ריצה.",
-
   rnCmdNoRun: "הפקודה תופיע כאן ברגע שתהיה ריצה בטבלה.",
   rnCmdBadRow: "תקנו את ריצה {n} בטבלה כדי לראות את הפקודה שלה.",
   rtTitle: "הריצות שעומדות לרוץ",

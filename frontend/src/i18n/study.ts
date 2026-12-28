@@ -1,9 +1,9 @@
 /* Sweeps -> Common parameters: the study of several tables, the next runs, the launcher, the loop and the
    smart-sweep demo - English and Hebrew. */
 export const en = {
-  stplExample: "{n} (example)", stplLab: "{n} (lab)", stplNone: "No template yet: in an open study, Save ▾, then A template",
-  stplSave: "Save the study as a template…", stplName: "The study template's name (its columns, goal, how it runs - not its rounds)",
-  stplSaved: "Saved as the study template \"{n}\": File ▾ New study ▸ From a template, or From a template… in an open study.",
+  stplExample: "{n} (example)", stplLab: "{n} (lab)", stplNone: "No template yet: in an open study, File ▾, then Save as a template…",
+  stplName: "The study template's name (its columns, goal, how it runs - not its rounds)",
+  stplSaved: "Saved as the study template \"{n}\": File ▾ New study ▸ From a template, or Start from a template… in an open study.",
   // SX8: the guided examples of Run from the app (sweeps/cases.ts) and their checklist (CaseChecklist.tsx)
   csTry: "Try it with an example",
   csTryHint: "A small PID model built into the app: pick a case, press its buttons and see it work - then put your own program in its place.",
@@ -350,7 +350,7 @@ export const en = {
   suOnFail: "Try again", suRetries: "Tries again", suRetriesThen: "times", suAfter: "After that",
   suThenGoOn: "go on", suThenStop: "stop the round",
  suPartsMore: "More you can put in the command",
-  suPart_column: "this run's value of the input {n}", 
+  suPart_column: "this run's value of the input {n}",
   suTryBusy: "Running…", suTryTip: "Starts only this run, now, and shows what happened. It goes to a folder of its own (next/try_run): no round and no result changes.",
   suTryOk: "The run ended well ({s} s).", suTryFail: "The run failed: exit code {c} ({s} s).", suTryTime: "The run was stopped after {l} s.",
   suTryStart: "The program could not be started.",
@@ -387,9 +387,7 @@ export const en = {
   suNumIn: "The program reads its command from entry {k} of {f}:",
   suMoreParallel: "{n} in parallel",
   suInProgram: "Start in the program's own folder", suInProgramTip: "Each run starts in the folder the program is in (e.g. its bin folder) - for programs that read files beside themselves. The command must give the program's full path. Off: each run starts in the round's folder.",
-
   suCmdCopy: "Copy", suCmdCopied: "The command was copied.", suCmdStart: "Starts in",
-
   suWorkdir: "A work folder per run", suWorkdirTip: "Each run starts in its own folder (round_k/work/<run_id>) - for programs that write files beside themselves.",
   suKeep: "keep it", suDelete: "delete it after",
   suResultsTold: "Your program learns this folder from the run: {{results_dir}} (or the exact file, {{results_file}}) in its command line or in its parameters file - the example writes \"out_dir\": \"{{results_dir}}\" into each run's JSON. The app reads the folder; it does not move files there.",
@@ -558,7 +556,7 @@ export const en = {
   nrBy_start: "a few of each column's values", nrBy_near: "near the best", nrBy_left: "the typed combinations that were left", nrBy_pool: "the next of the values typed", nrBy_genetic: "genetic",
   nrBy_external: "my optimizer", nrBy_manual: "values typed for the round", nrBy_sets: "the combinations chosen (suggested)",
   nrNone: "No round has run yet: round 1 is run from the button above.",
-  nrTable: "Table", nrState: "State", 
+  nrTable: "Table", nrState: "State",
   nrState_submitted: "running", nrState_done: "done", nrState_failed: "failed", nrState_missing: "no results", nrState_unmatched: "not matched", nrState_far: "not counted",
   rwRound: "round", rwRun: "run", rwRunId: "run id", rwState: "state", rwMatched: "matched", rwNotRun: "not run", rwForeign: "of no run",
   nrState_stopped: "stopped before it ended", nrState_not_started: "not started: the round was stopped",
@@ -614,12 +612,10 @@ export const en = {
   rcRun: "Run round {k}",
   rcMissingList: "Missing:",
   rcWhich: "Which scenarios each combination runs in",
-
   rcOther: "Other ways to run",
   lpStartOverBtn: "Start over…",
   glNeedFirst: "Round 1 can run without a goal; ranking the next rounds needs one.",
   rsNoCommand: "No command yet",
-
   lpSaidRounds: "after {n} rounds",
   lpSaidRuns: "after {n} runs",
   lpSaidPct: "when better by less than {p} % in {n} rounds",
@@ -641,7 +637,6 @@ export const en = {
   foResultsTip_study: "A folder of this study's own beside the study file, one inside it for each round (stat/<study name>/round_1 …).",
   foTakenBy: "{p} belongs to another study ({by}), so it is left as it is. This study writes to {to}.",
   foTakenFiles: "{p} already holds files this study did not write, so it is left as it is. This study writes to {to}.",
-
   foResultsTip_program: "A sub-folder of the program folder, one per round (stat/round_1 …): for a program that writes relative to where it starts.",
   foNeedsProgram: "Give the program folder first.",
   foArg: "- the command gets it as",
@@ -690,12 +685,10 @@ export const en = {
   cpNoValue: "no value for {c}", cpBefore: "made before {c} existed",
   dmGoalMark: "the goal changed here", dmEarlierGoal: "an earlier goal",
   // RN-2: Next runs over the whole width - the three cards, the round's bar, the table of its runs
-
   rnProgramPick: "Choose your program (an exe, a script)",
   rnProgramHint: "Your exe or script. Each run starts in the folder it is in.",
   rnFound: "Found. Each run starts in",
   rnNotFound: "Not found: {p}",
-
   rnAdvUsual: "the usual - on this PC, {n} runs at a time, no time limit",
   rnSaidStop: "a failed run stops the round",
   rnSaidRelative: "a relative results path",
@@ -703,17 +696,13 @@ export const en = {
   rnReading: "Reading the results",
   rnStartsIn: "Starts in",
   rnStartsInPh: "the round's own folder",
-
   rnSets: "combinations",
-
   rnTry: "Try one",
   rnRunN: "Run {n} runs",
   rnRunOne: "Run 1 run",
   rnBlocked: "A run in the table cannot be sent as it is - its row says why.",
   rnCmdTitle: "The command",
-
   rnCmdNone: "No command yet: give the program, then what follows it - each run's command is shown here.",
-
   rnCmdNoRun: "The command is shown here once there is a run in the table.",
   rnCmdBadRow: "Correct run {n} in the table to see its command.",
   rtTitle: "The runs about to be sent",

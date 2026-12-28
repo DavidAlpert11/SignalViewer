@@ -193,15 +193,14 @@
 .sw-nav-sub { margin: 0; padding: 0 0 0 var(--sp-3); list-style: none; display: flex; flex-direction: column; gap: var(--sp-0_5); }
 .sw-nav-row { display: flex; align-items: center; gap: var(--sp-0_5); min-width: 0; }
 .sw-nav-add { align-self: flex-start; margin-top: var(--sp-1); }
-.sw-nav .sw-merge, .sw-nav .sw-hide-box { margin: var(--sp-2) var(--sp-1) 0; }
+.sw-nav .sw-hide-box { margin: var(--sp-2) var(--sp-1) 0; }
 @media (max-width: 899px) { .sw-ws { grid-template-columns: minmax(0, 1fr) !important; } .sw-nav, .sw-ws > .resizer { display: none; } }
 /* a table's remove: at full contrast, red on hover (owner, 2026-11-16: "the delete button is not easy to find") */
 .sw-rm { color: var(--ink); }
 .sw-rm:hover, .sw-rm:focus-visible { color: var(--danger); background: var(--danger-soft); }
 
 /* PLAN 2026-11-16 §7a: one way through a study - the steps above every part, the Next runs step */
-.sw-flow > .sw-ws, .sw-flow > .sw-study, .sw-flow > .sw-nextstep, .sw-flow > .sw-together, .sw-flow > .sw-flow-empty { flex: 1; min-height: 0; }
-.sw-flow .sw-step-btn:disabled { opacity: .55; cursor: default; }
+.sw-flow-main > .sw-ws, .sw-flow-main > .sw-study, .sw-flow-main > .sw-nextstep, .sw-flow-main > .sw-together, .sw-flow-main > .sw-flow-empty { flex: 1; min-height: 0; }
 .sw-together { display: flex; flex-direction: column; min-height: 0; }
 .sw-together-tabs { padding: var(--sp-2) var(--sp-3) 0; background: var(--bg); }
 .sw-together > .cp-panel { flex: 1; min-height: 0; }
@@ -578,13 +577,9 @@
   background: var(--panel-2); border-radius: var(--r-m); }
 .dialog.ss-paste-dialog { width: min(880px, calc(100vw - 32px)); }
 .ss-paste-dialog .sw-way { border: 0; box-shadow: none; overflow: auto; }
-.sa-tools { flex: none; display: flex; align-items: center; gap: var(--sp-1); margin-inline-start: var(--sp-2); }
-.sa-box { position: fixed; z-index: 1000; max-width: calc(100vw - 16px); padding: var(--sp-1); display: flex; flex-direction: column; }
-.sa-row { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-s); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
-.sa-row:hover:not(:disabled), .sa-row:focus-visible { background: var(--panel-2); }
-.sa-row:disabled { opacity: .6; cursor: default; }
-.sa-row .hint { font-size: var(--fs-s); line-height: 1.4; }
-.sa-when { color: var(--ink); }
+/* the study's Save, its state and *Save as* beside its name in the top row */
+.sw-save-state { font-size: var(--fs-s); color: var(--muted); white-space: nowrap; }
+.sw-save-state.unsaved { color: var(--warn); }
 .dialog.su-setup { width: min(860px, calc(100vw - 32px)); }
 .su-setup-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); min-height: 300px; max-height: 60vh; }
 .su-setup-list { overflow: auto; padding: var(--sp-3); border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; gap: var(--sp-2); }

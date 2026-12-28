@@ -189,6 +189,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       log: saved?.log ?? [], iterations: saved?.iterations ?? [],
       ...(saved?.name ? { savedAs: saved.name } : {}),
       ...(saved?.studyTable ? { studyTable: saved.studyTable } : {}),
+      ...(saved?.file ? { file: saved.file } : {}),
       tables: [{ id: r.id, name: r.name, recipe: r.recipe ?? (r.path ? { path: r.path } : {}), opened: r, merged: !!r.recipe && "merge" in r.recipe }],
       use: 0, shown: 0, picked: [], ...extra };
     // the table always opens; with no parameter column yet, the columns come first - say which they are
