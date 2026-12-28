@@ -49,6 +49,7 @@ import { saveStudyDialog } from "./StudyPanel";
 import ConvergenceChart from "./ConvergenceChart";
 import LoopSection, { NowLine, Paused, RunButtons } from "./LoopSection";
 import PlanLine from "./PlanLine";
+import BestChecks from "./BestChecks";
 import ReachSaid from "./ReachSaid";
 import NextChoice, { Branches, PoolHow, RoundSize, StrategySelect } from "./NextChoice";
 import ScenarioChoice from "./ScenarioChoice";
@@ -331,6 +332,7 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
       </div>
       {!running && !look && <PlanLine k={round} one={first || !!nx?.start} nx={nx} />}
       {p && !look && <ReachSaid p={p} />}
+      {p && !look && <BestChecks p={p} stopped={miss.length > 0 || elsewhere.length > 0} />}
       <RoundNotices table={table} report={report} unmatched={unmatched} />
       {!!p?.slept && <p className="card-meta rc-slept" role="note">{t("rvSlept", { a: atTime(p.slept.from, lang), b: atTime(p.slept.to, lang) })}</p>}
       {now?.paused && <Paused now={now} onGoOn={() => { void loopAct(t, "go_on"); }} onStop={() => { void loopAct(t, "stop_now"); }} />}

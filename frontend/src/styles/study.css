@@ -426,6 +426,10 @@
 .rn-plan-part:has(.lp-stop-when[open]), .rn-plan .lp-stop-when[open] { flex-basis: 100%; }
 .rn-plan-part:has(.lp-stop-when[open]) > [aria-hidden] { display: none; }
 .rn-plan .lp-stop-when[open] > summary { display: inline-block; }
+.rn-checks p, .rn-checks ul { margin: 0; }
+.rn-checks { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
+.rn-checks ul { padding-inline-start: var(--sp-4); }
+.rn-offer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .rn-reach { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
 .rn-reach p { margin: 0; }
 .rn-reach-head { font-weight: 600; color: var(--ink-strong); }

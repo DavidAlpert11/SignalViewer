@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import statistics
+import time
 from typing import Any, Dict, List, Optional
 
 from svcore import night
@@ -36,7 +37,28 @@ def _took(rec_times: Dict[str, Any], codes: Dict[str, Any]) -> List[float]:
     return [float(t[1]) - float(t[0]) for k, t in rec_times.items() if t and t[0] and t[1] and codes.get(k, 0) == 0]
 
 
+_NOW: Dict[str, Any] = {}               # a big round's last look: {its folder: (when, how long it took, the answer)}
+
+
 def now_of(s: Any) -> Optional[Dict[str, Any]]:
+    """`_now_of`, asked by the page every second: of a big round (a look takes long) the same answer for a while - four times what the
+    look took - as long as the round runs."""
+    if not s.history:
+        return None
+    r = processes.running_round(s)
+    key = os.path.abspath(basics.round_dir(s, r)) if r is not None else ""
+    if key and (had := _NOW.get(key)) is not None and time.perf_counter() - had[0] < 4 * had[1]:
+        return had[2]
+    t0 = time.perf_counter()
+    out = _now_of(s)
+    took = time.perf_counter() - t0
+    _NOW.clear()
+    if key and took > results.LOOK_LONG_S:
+        _NOW[key] = (time.perf_counter(), took, out)
+    return out
+
+
+def _now_of(s: Any) -> Optional[Dict[str, Any]]:
     """The round that runs - the last one, or an earlier one whose failed runs are sent again: {round, sent, done, failed, running, waiting, known, paused, slow, estimate}. known False:
     a farm's or a wrapper's runs - what runs and what waits is not seen from here."""
     if not s.history:

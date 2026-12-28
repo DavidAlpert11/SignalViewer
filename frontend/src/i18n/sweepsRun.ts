@@ -214,5 +214,12 @@ export const en = {
   plWhyLimits: "towards {limit}: {now} in the nearest, expected here: {expected}",
   plWhyEdge: "at the edge of {limit}", plWhyEdgeExpected: "at the edge of {limit}, expected here: {expected}",
   plNotMet: "not met", plAtLimit: "exactly at the limit", plNoneKnown: "No combination is known in all its scenarios.",
+  // SWP-2: before the best is chosen
+  bcBefore: "Before you choose it:", bcAskSteady: "Is it steady? {n} runs", bcAskElsewhere: "Check elsewhere: {n} runs",
+  bcSteadyTip: "Moves each parameter a little to both sides, then some together, in every scenario: {list}", bcElsewhereTip: "One round, a part of it far from everything tried and in the other good places: is something better there?",
+  bcChecked: "{n} more combinations were checked, a part of them elsewhere: none is better.",
+  bcSteady: "Steady: every one of {of} small changes still meets the limits.", bcNotSteady: "Not steady: {n} of {of} small changes still meet the limits.", bcUnknown: "({n} gave no result.)",
+  bcBreaks: "{col} {by} already breaks {limit}", bcFails: "{col} {by}: no result there",
+  bcInstead: "Expected to bear these changes: {set} - goal {v} (the best: {best}). Not checked yet.", bcNoInstead: "No combination that ran is expected to bear these changes.",
   plGenetic: "Choose the rounds by a genetic algorithm",
 };

@@ -2911,6 +2911,21 @@ def _changes_or_none(s: studies.Study) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _offer(s: studies.Study, ranked: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """SWP-2: what can be checked of the best before it is chosen: {steady: runs of that round (0: its answer is there), change, still,
+    elsewhere: runs of the round in other places}. None: there is no best, or the study's runs are not chosen this way."""
+    if not s.history or branches.tree(s) is not None or not s.launcher.submit or not any(r["feasible"] for r in ranked.get("rows") or []) or not ranked.get("limits"):
+        return None
+    try:
+        from svcore.run_pool import scenario_combos
+        names = start_names(s)
+        got = steady.look(s, None, next_sets.known_of(s, names, ranking=ranked))
+        per = scenario_combos(s)
+    except (sweeps_common.StudyError, ValueError):
+        return None
+    return {"steady": len(got["sets"]) * per, "change": got["change"], "still": got["still"], "why_not": got["error"], "elsewhere": max(1, int(s.next.batch)) * per}
+
+
 def _steady_said(s: studies.Study, ranked: Dict[str, Any], pts: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     a = steady.answer(s, ranked)
     if a is None:
@@ -2985,7 +3000,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "changes": None if running_now else _changes_or_none(s),
             "table_changes": [] if running_now else _table_changes_or_none(s),
             "failed_round": None if running_now or look else _failed_round(s),        # V2, V5: the last round's failed runs, for its one line
-            "reach": reach.of(ranked), "checked": checked(s, pts), "steady": _steady_said(s, ranked, pts), "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
+            "reach": reach.of(ranked), "checked": checked(s, pts), "steady": _steady_said(s, ranked, pts), "offer": None if running_now else _offer(s, ranked), "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
             "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
                          "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s),

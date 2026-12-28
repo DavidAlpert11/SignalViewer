@@ -223,7 +223,7 @@ export type CleanWhen = "ask" | "always" | "never";
 /** manual: a new envelope by hand ({envelope, pick}), or exactly these sets ({sets}: Next runs' suggestions run as they are) */
 export interface LoopMore { strategy?: Strategy;
   /** RN-2: the proposal the table showed (another one now is refused, not sent in its place) */
-  shown?: string; manual?: { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
+  shown?: string; manual?: { steady: true } | { elsewhere: true } | { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */
   | { missing: true | Record<string, number | string | null>[] }
   /** *Run them again*: the runs that were sent and gave no result - all of them, or of these sets */
@@ -304,7 +304,17 @@ export interface Reach {
   closest: { values: Values; total: number; round: number; limits: LimitReach[]; /** the limit that keeps it out most */ blocks: number | null } | null;
   rounds: { round: number; sets: number; /** in this round */ here: number; /** up to it */ meets: number; total: number | null; nearer: boolean | null }[];
 }
+/** SWP-2 (backend svcore/steady.py): a round of small changes around `values`. breaks: the change of one parameter that leaves a limit (limit null: no
+ *  result there), the most sensitive first; instead: a combination already run that is expected to bear them */
+export interface SteadySaid {
+  round: number; values: Values; best: boolean; score: number | null; of: number; sent: number; holds: number; unknown: number; steady: boolean; change: Record<string, number>;
+  breaks: { column: string; by: number; at: number; limit: string | null }[]; instead?: { values: Values; score: number; chance: number } | null;
+}
 export interface LoopProgress {
+  /** SWP-2: the rounds that looked elsewhere since the best was found, none better */ checked?: { rounds: number[]; sets: number; runs: number } | null;
+  steady?: SteadySaid | null;
+  /** what can be checked of the best: the runs of each such round (steady 0: they all ran) */
+  offer?: { steady: number; change: Record<string, number>; still: string[]; why_not: string | null; elsewhere: number } | null;
   /** Run was pressed and the round is still being made: what is there is the one before it */ starting?: boolean;
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "no_solution" | "target" | "max_rounds" | "max_runs" | "time"; error: string;

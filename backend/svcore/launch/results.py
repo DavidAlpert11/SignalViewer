@@ -7,6 +7,7 @@ import glob
 import json
 import os
 import threading
+import time
 from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -871,6 +872,9 @@ def end_round(s: studies.Study, k: Optional[int], reason: str, detail: str = "")
     return rec
 
 
+LOOK_LONG_S, LOOK_REST, LOOK_MOST_S = 0.1, 10, 10.0          # a look longer than this is followed by a pause of so many times it, at most so long
+
+
 def wait(s: studies.Study, k: Optional[int] = None, timeout: Optional[float] = None, poll: float = 0.5,
          on_poll: Optional[Callable[[Dict[str, Any]], None]] = None) -> Tuple[int, Dict[str, Any]]:
     """Until every run of the round is done or failed: 0 all done, 4 some failed, 5 timed out. The time limit is
@@ -879,7 +883,9 @@ def wait(s: studies.Study, k: Optional[int] = None, timeout: Optional[float] = N
     t0 = outside.now()
     limit = timeout if timeout is not None else s.launcher.status.timeout_s
     while True:
+        looked = time.perf_counter()
         st = status(s, k)
+        looked = time.perf_counter() - looked
         if on_poll:
             on_poll(st)
         if st["timed_out"]:
@@ -889,4 +895,11 @@ def wait(s: studies.Study, k: Optional[int] = None, timeout: Optional[float] = N
             return (4 if st["counts"]["failed"] or st["counts"]["missing"] else 0), st
         if limit and outside.now() - t0 > limit:
             return 5, st
+        # a look at thousands of results takes a while, and the app answers nobody meanwhile: the next one waits so much longer, but
+        # not past the end of the runs
+        rest = min(LOOK_MOST_S, LOOK_REST * looked) if looked > LOOK_LONG_S else poll
         outside.sleep(poll)
+        rest -= poll
+        while rest > 0 and processes.running(s, k):
+            outside.sleep(poll)
+            rest -= poll

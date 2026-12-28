@@ -614,10 +614,11 @@ def _idle(runs: steer.Runs, rounds: np.ndarray) -> int:
     return int((np.unique(rounds) > first).sum())
 
 
-def known_of(s: studies.Study, names: Sequence[str], frames: Optional[Dict[str, pd.DataFrame]] = None, refine: bool = True) -> Known:
+def known_of(s: studies.Study, names: Sequence[str], frames: Optional[Dict[str, pd.DataFrame]] = None, refine: bool = True,
+             ranking: Optional[Dict[str, Any]] = None) -> Known:
     """The study's runs against its limits and its goal (svcore/steer.py): near the best, the genetic algorithm and an outside
-    optimizer all learn from this one."""
-    ranking = rank(s, frames, asked=False, detail=True)      # (rule V: a scenario added since is completed beside this round)
+    optimizer all learn from this one. ranking: the detailed ranking, when it was worked out already."""
+    ranking = ranking or rank(s, frames, asked=False, detail=True)      # (rule V: a scenario added since is completed beside this round)
     rows = ranking["rows"]
     code = Space(s, names, np.zeros((0, len(names))), refine=refine, linked=True)
     pts = np.array([[code.code(k, r["values"].get(c)) for k, c in enumerate(names)] for r in rows], float).reshape(-1, len(names))
