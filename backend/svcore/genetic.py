@@ -193,5 +193,5 @@ def next_sets(s: studies.Study, k: int, names: List[str]) -> Tuple[pd.DataFrame,
             sets = pd.DataFrame([{n: kn.space.value(j, v) for j, (n, v) in enumerate(zip(names, p.x))} for p in got], columns=names)
             extra["why"] = [{"values": v, **near._said(p, kn, names)["why"]} for v, p in zip(sets.to_dict("records"), got)][:WHY_KEPT]
         else:
-            sets = litter
+            sets = litter.head(want)
     return sets[names].reset_index(drop=True), extra

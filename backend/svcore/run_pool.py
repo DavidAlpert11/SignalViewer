@@ -62,6 +62,12 @@ def parse_values(text: str) -> List[Any]:
     return out
 
 
+def mistyped(vals: Sequence[Any]) -> bool:
+    """Words that are numbers with something left on them: `20, 40x`, `20 m`. (`soft, hard`, `1, 2, auto`, `2stroke` are words.)"""
+    words = [v for v in vals if isinstance(v, str)]
+    return any(re.match(r"[-+.]?\d[\d.]*\s+\S", w) for w in words) or len(words) < len(vals) and any(w[:1].isdigit() for w in words)
+
+
 def _is_num(x: str) -> bool:
     try:
         float(x)

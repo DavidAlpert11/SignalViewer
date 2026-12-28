@@ -98,8 +98,10 @@ def _values(study: Dict[str, Any], c: Dict[str, Any], say: Any) -> None:
         r: Dict[str, Any] = {"ask": None, "error": None}   # read when typed; kept as values
     else:
         r = values_reader.read(c["text"], words=c["role"] == "option" or c["asked"])
-        if r.get("choice"):                                  # words alone (`soft, hard`): a parameter is searched over them too (SWP-1)
-            r = values_reader.read(c["text"], words=True)
+        if r["error"] and r["error"]["code"] in ("not_numbers", "units"):         # words (`soft, hard`): a parameter is searched over them too (SWP-1)
+            as_words = values_reader.read(c["text"], words=True)
+            if not as_words["error"] and not run_pool.mistyped(as_words["values"]):
+                r = as_words
     if r["error"]:
         fix = {"code": "put_values", "args": {"column": n, "values": r["error"]["fix"]}} if r["error"]["fix"] else None
         say("values", "error", here, fix, column=n, why=r["error"]["text"], reading=r["error"]["code"], reading_args=r["error"]["args"])

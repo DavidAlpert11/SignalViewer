@@ -462,7 +462,7 @@ def _numbers_to_run(s: studies.Study, names: Sequence[str]) -> None:
             a = run_pool.axis_of(n, p)
         except run_pool.PoolError as e:
             raise L.LauncherError(str(e)) from None
-        if a.values is not None and a.values.dtype == object and any(isinstance(v, float) or v[:1].isdigit() for v in a.values):
+        if a.values is not None and a.values.dtype == object and run_pool.mistyped(a.values):
             raise L.LauncherError(f"{n} has values that are not numbers beside numbers ({', '.join(map(str, a.values[:4]))}): correct them in Columns "
                                   "and goal, or use words alone.")
 
@@ -575,16 +575,42 @@ _PROPOSED: Dict[str, Any] = {}              # the last proposals by what they we
 _PROPOSED_LOCK = threading.Lock()
 
 
-def _proposed(c: studies.Study, strategy: Optional[str]) -> Dict[str, Any]:
-    """`propose` on a copy, its answer kept for the same study and the same tables."""
-    if strategy == "external":                                       # (its own answer is kept beside the round)
-        return propose(c, save=False, cap=round_edit.BUILD_CAP)
+def _made_of(c: studies.Study, **more: Any) -> str:
+    """What a ranking or a proposal is made of: the study as it is and its tables' files as they are."""
     d = studies.to_dict(c)
     d.pop("workspace", None)
     d.pop("launcher", None)
     d.get("next", {}).pop(round_edit.KEY, None)
     files = [(f, os.path.getmtime(f), os.path.getsize(f)) for t in c.tables for f in c.table_files(t)]
-    key = round_edit.key_of({"study": d, "folder": c.folder, "files": files, "own": os.path.exists(os.path.join(c.folder, "my_optimizer.py"))})
+    return round_edit.key_of({"study": d, "folder": c.folder, "files": files, **more})
+
+
+_RANKED: Dict[str, Dict[str, Any]] = {}     # the last rankings the progress was read from (read only)
+
+
+def _ranking(s: studies.Study) -> Dict[str, Any]:
+    """The ranking for the progress. The page asks every second while a round runs, and what it is made of changes when results
+    are read, not before: worked out again only then."""
+    try:
+        key = _made_of(s, launcher=studies.to_dict(s).get("launcher"))
+    except OSError:                                                  # (a table is being written now)
+        return sweeps_common.rank(s, detail=True)
+    with _PROPOSED_LOCK:
+        had = _RANKED.get(key)
+    if had is None:
+        had = sweeps_common.rank(s, detail=True)
+        with _PROPOSED_LOCK:
+            while len(_RANKED) >= 2:
+                _RANKED.pop(next(iter(_RANKED)))
+            _RANKED[key] = had
+    return had
+
+
+def _proposed(c: studies.Study, strategy: Optional[str]) -> Dict[str, Any]:
+    """`propose` on a copy, its answer kept for the same study and the same tables."""
+    if strategy == "external":                                       # (its own answer is kept beside the round)
+        return propose(c, save=False, cap=round_edit.BUILD_CAP)
+    key = _made_of(c, own=os.path.exists(os.path.join(c.folder, "my_optimizer.py")))
     with _PROPOSED_LOCK:
         had = _PROPOSED.get(key)
     if had is None:
@@ -1840,7 +1866,7 @@ def measure(s: studies.Study) -> Dict[str, Any]:
     best = next((x for x in rk["rows"] if x["feasible"]), None)
     out = {"round": s.history[-1].round if s.history else 0, "runs": done,
            "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
-           "gap_pct": None, "at": outside.now(), "goal": goal_of(s), "goal_own": _own_names(goal_of(s), s), **reach.point(rk)}
+           "gap_pct": None, "at": outside.now(), "goal": goal_of(s), "goal_own": _own_names(goal_of(s), s), **reach.point(rk, s)}
     if rk.get("monteCarlo") is not None:
         # MC: a round of more samples only is not a round the best "stayed" (convergence skips it); while the leaders
         # can still be told apart by more samples the loop has not converged
@@ -2608,7 +2634,7 @@ def tried(s: studies.Study, ranked: Optional[Dict[str, Any]] = None) -> List[Dic
     the ranking it was read from."""
     feas: Dict[tuple, bool] = {}
     try:
-        rk = sweeps_common.rank(s, detail=ranked is not None)
+        rk = _ranking(s)
         if ranked is not None:
             ranked.update(rk)
         for row in rk["rows"]:

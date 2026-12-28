@@ -22,6 +22,21 @@ from contextlib import contextmanager
 from typing import Any, Dict, Iterator, Optional, Sequence
 
 
+def behind(pid: int = 0) -> None:
+    """The runs give way to the app and to whatever else is open: they take every free moment of the processor, not the ones the
+    screen needs (SWP-1, the owner: nothing could be reached while a round ran). pid 0: this process. On Windows a run is
+    started that way (`start`); a pool's worker says it of itself."""
+    try:
+        if os.name != "nt":
+            os.setpriority(os.PRIO_PROCESS, pid, 10)
+        elif not pid:
+            import ctypes
+            k = ctypes.windll.kernel32                      # type: ignore[attr-defined]
+            k.SetPriorityClass(k.GetCurrentProcess(), 0x00004000)
+    except (OSError, AttributeError):                        # (it ended already, or is not ours: it runs as it is)
+        pass
+
+
 class Outside:
     """This computer."""
 
@@ -42,8 +57,10 @@ class Outside:
 
     def start(self, args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False) -> subprocess.Popen:
         # tree: its own session (start_new_session) - the wrapper and its runs are ended together
-        return subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
-                                start_new_session=tree and os.name != "nt")
+        proc = subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
+                                start_new_session=tree and os.name != "nt", creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+        behind(proc.pid)
+        return proc
 
     def run(self, args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
         if out is not None:
@@ -51,7 +68,7 @@ class Outside:
         return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, shell=False, timeout=timeout)
 
     def pool(self, workers: int) -> cf.Executor:
-        return cf.ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"))       # the same on every OS; safe from a server thread
+        return cf.ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"), initializer=behind)       # the same on every OS; safe from a server thread
 
 
 _IT = Outside()

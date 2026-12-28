@@ -156,3 +156,68 @@ def test_each_round_says_how_many_meet_and_whether_the_nearest_came_nearer():
     assert [(r["round"], r["sets"], r["meets"], r["total"], r["nearer"]) for r in got["rounds"]] == [(1, 2, 0, 3.0, None), (2, 1, 0, 3.0, False), (3, 2, 0, 1.0, True)]
     assert got["closest"]["blocks"] == 0 and got["closest"]["limits"][0] == {"limit": "y < 5", "by": 2.0, "far": 1.0, "in": {"wind": 4}} and got["unknown"] == 1
     assert reach.of({"limits": [], "rows": [row(1, 3.0, 1)]}) is None
+
+
+# ------------------------------------------------------------------ what a second reader found (2026-12-28)
+
+def _away(limit, ys, params=None):
+    s = _study([limit], params or {"a": "0:1:9"})
+    rk = C.rank(s, {"T1": pd.DataFrame([{"a": float(i), "y": float(y), "cost": 1.0} for i, y in enumerate(ys)])}, detail=True)
+    return rk, [next(r["away"]["margins"][0] for r in rk["rows"] if r["values"]["a"] == i) for i in range(len(ys))]
+
+
+def test_a_combination_that_failed_in_one_scenario_is_not_near():
+    rows = [{"a": float(a), "wind": w, "y": y, "cost": 1.0, "state": st} for a, w, y, st in
+            [(2, 0, 1.0, "done"), (2, 1, np.nan, "failed"), (8, 0, 9.0, "done"), (8, 1, 9.0, "done"), (9, 0, 12.0, "done"), (9, 1, np.nan, "failed")]]
+    s = _study(["y < 5"], {"a": "0:1:9"}, {"wind": [0, 1]})
+    s.tables[0].roles["state"] = "ignore"
+    rk = C.rank(s, {"T1": pd.DataFrame(rows)}, detail=True)
+    away = {r["values"]["a"]: r["away"] for r in rk["rows"]}
+    assert math.isnan(away[2]["total"]) and math.isnan(away[2]["margins"][0])          # met in one wind, not known in the other
+    assert math.isnan(away[9]["total"]) and away[9]["margins"] == [7.0]                # broken in one is broken
+    assert reach.of(rk)["closest"]["values"] == {"a": 8.0} and steer.order_of(next_sets.known_of(s, ["a"], {"T1": pd.DataFrame(rows)}).runs)[0] != 0
+
+
+def test_every_kind_of_limit_says_how_far():
+    assert _away("0 < y < 10", [-3, 4, 12])[1] == [3.0, -4.0, 2.0]
+    assert _away("y < 5 or y > 9", [4, 6, 8, 12])[1] == [-1.0, 1.0, 1.0, -3.0]
+    assert _away("not y > 3", [1, 5])[1] == [-2.0, 2.0]
+    assert _away("y == 3", [3, 4, 5])[1] == [-1.5, 1.0, 2.0]
+    rk, m = _away("y != 0", [0, 2])
+    assert m == [1.0, -1.0] and rk["limits"][0]["flag"]
+    # a strict limit exactly at its value is broken, and it is said so
+    rk, m = _away("y < 1", [1, 1, 2])
+    assert 0 < m[0] < 1e-6 and "y < 1: exactly at it" in " ".join(reach.lines(reach.of(rk)))
+
+
+def test_the_genetic_round_keeps_its_size_when_every_run_failed(monkeypatch):
+    s = _study(["y < 5"], {"a": "0:1:50", "b": "0:1:50"}, batch=10)
+    f = {"T1": pd.DataFrame([{"a": float(i), "b": 1.0, "y": np.nan, "cost": np.nan} for i in range(5)])}
+    rank = C.rank
+    monkeypatch.setattr(next_sets, "rank", lambda st, fr=None, **k: rank(st, f, **k))
+    assert len(genetic.next_sets(s, 2, ["a", "b"])[0]) == 10
+
+
+def test_no_solution_is_said_again_only_after_as_many_rounds_more():
+    pts = [{"meets": 0, "away": 1.0, "asked": "x"} for _ in range(9)]
+    assert reach.stuck(pts)
+    pts[-1]["stop"] = "no_solution"
+    assert not reach.stuck([*pts, pts[0]]) and reach.stuck([*pts, *pts[:8]])
+    assert not reach.stuck([*pts[:8], {"meets": 0, "away": 5.0, "asked": "another limit"}])
+
+
+def test_narrow_conditions_and_a_log_range_are_searched_to_their_end():
+    s = _study(["y < 5"], {"a": "0:0.01:100", "b": "0:0.01:100"})
+    s.search.constraints = ["a == b"]
+    out = next_sets.next_runs(s, {"T1": _run([{"a": 1.0, "b": 1.0}])})
+    assert len(out["candidates"]) == 8 and all(c["values"]["a"] == c["values"]["b"] for c in out["candidates"])
+    s = _study(["y < 5"], {"a": "log 1:1000000"}, batch=30)
+    out = next_sets.next_runs(s, {"T1": pd.DataFrame([{"a": 10.0, "y": 7.0, "cost": 1.0}])})
+    got = [c["values"]["a"] for c in out["candidates"]]
+    assert len(got) == 30 and min(got) < 100 and max(got) > 1e5
+
+
+def test_words_and_mistakes():
+    from svcore.run_pool import mistyped, parse_values
+    assert not any(mistyped(parse_values(x)) for x in ("soft, hard", "1, 2, auto", "2stroke, 4stroke"))
+    assert all(mistyped(parse_values(x)) for x in ("20, 40x", "20 m, 40 m"))

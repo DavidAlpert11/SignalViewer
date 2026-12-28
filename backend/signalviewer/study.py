@@ -237,7 +237,7 @@ def _next(a: argparse.Namespace) -> int:
     if a.json:
         print(json.dumps(r, ensure_ascii=False, default=float))
     elif r["exhausted"]:
-        print(_held(r) or "Nothing left to propose: every combination of the search space was run.")
+        print(_held(r) or "Nothing left to propose: every combination that the ranges and the conditions allow was run (or the conditions leave too few to find).")
     else:
         if _held(r):
             print(_held(r))
@@ -453,7 +453,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             if _held(prop):
                 say(_held(prop))
             if prop["exhausted"] or not prop["runs"]:
-                say("Nothing else is left to propose." if prop.get("held") else "Nothing left to propose - every combination was run: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
+                say("Nothing else is left to propose." if prop.get("held") else "Nothing left to propose - every combination the conditions allow was run: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
                     "or choose another way (study-set --strategy).")
                 ended.append("exhausted")
                 return EXIT_EXHAUSTED

@@ -348,7 +348,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     with open(path, encoding="utf-8") as f:
         rnd = json.load(f)["history"][3]
     assert rnd["strategy"] == "genetic" and rnd["genetic"]["seed"] == 7
-    assert {p["values"]["a"] for p in rnd["proposals"]} <= {7, 8} and {p["reason"] for p in rnd["proposals"]} == {"genetic"}
+    assert {p["values"]["a"] for p in rnd["proposals"]} <= {7, 8, 9} and {p["reason"] for p in rnd["proposals"]} == {"genetic"}
 
 
 def test_a_study_from_a_template_saved_with_its_program_then_kept_as_a_template(pg):

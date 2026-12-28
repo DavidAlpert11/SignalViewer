@@ -106,7 +106,7 @@ def test_a_parameter_of_words_is_sent_as_its_words_never_as_0(tmp_path):
     assert {p.values["azimuth"] for p in s.history[-1].proposals} == {"low", "high"}
 
 
-@pytest.mark.parametrize("p, said", [({}, "has no values to run yet"), ({"text": "low, 20x"}, "not (a )?number")])
+@pytest.mark.parametrize("p, said", [({}, "has no values to run yet"), ({"text": "10, 20x"}, "not numbers|without the unit")])
 def test_a_parameter_with_no_values_or_a_mistake_in_them_is_never_sent_as_0(tmp_path, p, said):
     s = _azimuth(tmp_path, p)
     with pytest.raises(L.LauncherError, match=said):

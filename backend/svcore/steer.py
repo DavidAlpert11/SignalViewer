@@ -29,6 +29,7 @@ FIT_MAX = 240                   # runs an estimate's lengths are learned from
 MODEL_MAX = 480                 # ... and it is made of (the nearest to the goal, and a spread of the others)
 STEPS = 100                     # so many choices one after the other; a bigger round takes several each time
 CANDIDATES = 3000
+SEARCHES = 10                   # x 100,000 places looked at for the last combinations of a bigger one
 ENUMERATE = 200_000             # a space of at most so many combinations is looked through to its end
 
 
@@ -47,8 +48,7 @@ class Pick:
     x: Tuple[float, ...]
     kind: str                           # limits (towards them) / best (a better goal inside) / explore
     base: int                           # the run it is compared with: the best, or the closest; -1 none
-    margins: List[float] = field(default_factory=list)      # expected, over the scales
-    unsure: List[float] = field(default_factory=list)
+    margins: List[float] = field(default_factory=list)      # expected, over the scales; nan: every run says the same of that limit
     goal: Optional[float] = None
     chance: float = 0.0                 # that every limit holds there
 
@@ -275,6 +275,8 @@ class Candidates:
         lone = ~move.any(axis=1)
         move[np.flatnonzero(lone), self.rng.integers(self.d, size=int(lone.sum()))] = True
         by = self.rng.normal(size=(n, self.d)) * self.rng.choice(np.asarray(wide), size=n)[:, None]
+        alike = self.rng.random(n) < 0.1                    # some with one step for all of them: along a condition like `a == b`
+        by[alike] = by[alike, :1]
         out = self.value(np.clip(np.where(move, u + by, u), 0, 1))
         for k in np.flatnonzero(self.words):                # a word changes to another word, now and then
             v = self.space.params[k]["values"]
@@ -292,6 +294,9 @@ class Candidates:
                 elif p["values"] is not None:
                     i = int(np.abs(p["values"] - c[k]).argmin())
                     to = [p["values"][j] for j in (i - 1, i + 1) if 0 <= j < len(p["values"])]
+                elif p["log"]:
+                    r = 1 + p["step"] / p["lo"]
+                    to = [c[k] / r, c[k] * r, c[k] / r ** 4, c[k] * r ** 4]
                 else:
                     h = max(self.space.min_step(k), 1e-4 * (p["hi"] - p["lo"]))
                     to = [c[k] - h, c[k] + h, c[k] - 4 * h, c[k] + 4 * h]
@@ -311,14 +316,23 @@ class Candidates:
         for k, p in enumerate(self.space.params):
             if k in linked:
                 continue
-            n *= len(p["values"]) if p["values"] is not None else math.floor((p["hi"] - p["lo"]) / p["step"] + 1e-9) + 1 if p["step"] > 0 else math.inf
+            n *= len(self._axis(p)) if p["values"] is not None or p["step"] > 0 and (p["hi"] - p["lo"]) / p["step"] < 1e7 else math.inf
         return n
+
+    @staticmethod
+    def _axis(p: Dict[str, Any]) -> np.ndarray:
+        """Every value of a parameter that has a step."""
+        if p["values"] is not None:
+            return np.asarray(p["values"], float)
+        if p["log"]:
+            r = 1 + p["step"] / p["lo"]
+            return p["lo"] * r ** np.arange(int(math.log(p["hi"] / p["lo"]) / math.log(r) + 1e-9) + 1)
+        return p["lo"] + p["step"] * np.arange(int((p["hi"] - p["lo"]) / p["step"] + 1e-9) + 1)
 
     def all(self, have: Set[Tuple[float, ...]]) -> np.ndarray:
         """Every one left in a space small enough to look through."""
         linked = {k: g[0] for g in self.space.links for k in g[1:]}
-        axes = [p["values"] if p["values"] is not None else p["lo"] + p["step"] * np.arange(int((p["hi"] - p["lo"]) / p["step"] + 1e-9) + 1)
-                for p in self.space.params]
+        axes = [self._axis(p) for p in self.space.params]
         free = [k for k in range(self.d) if k not in linked]
         g = np.stack([m.ravel() for m in np.meshgrid(*[axes[k] for k in free], indexing="ij")], axis=1)
         x = np.empty((len(g), self.d))
@@ -378,7 +392,7 @@ class Steer:
         self.any = bool(runs.holds.any())
         u = _units(space, self.words, runs.x)
         self.u = u
-        self.limits: List[Optional[Estimate]] = []
+        self.limits: List[Optional[Estimate]] = []           # None: every run says the same of it
         for k in range(runs.margins.shape[1]):
             at = _for_model(runs, self.order, np.isfinite(runs.margins[:, k]), self.rng)
             v = bend(runs.margins[at, k]) if len(at) else np.zeros(0)
@@ -403,9 +417,12 @@ class Steer:
         e = self.fails.at(u)
         return np.maximum(log_chance(-e.mean / np.sqrt(e.sd ** 2 + 0.2)), -14.0)
 
+    def _known(self) -> List[Estimate]:
+        return [e for e in self.limits if e is not None]
+
     def expect(self, x: np.ndarray) -> Tuple[np.ndarray, List[Expected], Optional[Expected]]:
         u = _units(self.space, self.words, x)
-        return u, [e.at(u) for e in self.limits if e is not None], self.goal.at(u) if self.goal is not None else None
+        return u, [e.at(u) for e in self._known()], self.goal.at(u) if self.goal is not None else None
 
     def choose(self, want: int, taken: Set[Tuple[float, ...]], only: Optional[np.ndarray] = None, explore: float = 0.15,
                strangers: int = 0) -> List[Pick]:
@@ -432,7 +449,16 @@ class Steer:
         got = self._pick(x, want, explore) if len(x) else []
         if len(got) < want:                 # the last ones of a small or narrow space
             have |= {p.x for p in got}
-            left = cand.all(have) if cand.size() <= ENUMERATE else cand.fresh(cand.anywhere(max(20_000, 20 * want)), have)
+            if cand.size() <= ENUMERATE:
+                left = cand.all(have)
+            else:                                            # narrow conditions in a wide space (`a == b`): a long look for the few that they leave
+                near = self.runs.x[self.order[:50]]
+                found = [cand.fresh(np.vstack([cand.beside(near), cand.around(near, 50_000, (0.3, 0.1, 0.01, 0.001))]), have)]
+                for _ in range(SEARCHES):
+                    found.append(cand.fresh(cand.anywhere(100_000), have))
+                    if sum(map(len, found)) >= 4 * (want - len(got)):
+                        break
+                left = np.vstack(found)
             if len(left):
                 got += self._pick(left, want - len(got), explore)
         return got
@@ -502,7 +528,9 @@ class Steer:
             at = [int(np.argmax(s))] if each == 1 else self._apart_few(s, u, min(each, want - len(out)))
             for i in at:
                 free[i] = False
-                out.append(Pick(tuple(float(v) for v in x[i]), kind, base, [float(unbend(e.mean[i:i + 1])[0]) for e in lim], [float(e.sd[i]) for e in lim],
+                said = iter(lim)
+                here = [float(unbend(next(said).mean[i:i + 1])[0]) if e is not None else math.nan for e in self.limits]
+                out.append(Pick(tuple(float(v) for v in x[i]), kind, base, here,
                                 None if goal is None else float(self.goal_at + self.goal_by * unbend(goal.mean[i:i + 1])[0]), float(np.exp(min(0.0, ok[i])))))
             i = at[0]
             for e in [*lim, *([goal] if goal is not None else [])]:
