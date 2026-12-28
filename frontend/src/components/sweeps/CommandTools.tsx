@@ -43,7 +43,7 @@ function useFilled(k: number): { short: string; whole: string } {
   const run = useCommands(true, k, undefined, withExample).p?.runs[0];
   if (!run) return { short: "", whole: "" };
   const words = shellPieces(run.command_text).filter((w) => w.trim()).slice(splitProgram(run.command).program.length);
-  return { short: shortened(words, 34), whole: words.join(" ") };
+  return { short: shortened(words, 24), whole: words.join(" ") };
 }
 
 /** One small line: the whole command's arguments, what they become in run 1, and the press that writes them. */
@@ -55,9 +55,9 @@ function WholeExample({ k, rest, use }: { k: number; rest: string; use: () => vo
   return (
     <div className="su-whole" role="group" aria-label={t("rxWhole")}>
       <span className="card-meta">{t("rxWhole")}</span>
-      <code className="su-whole-args" dir="ltr">{args}</code>
-      {filled.short && <span className="su-whole-filled" dir="ltr" title={filled.whole}><CommandText text={filled.short} /></span>}
       <button type="button" className="linklike su-whole-use" disabled={rest === args} title={t("rxUseItTip")} onClick={use}>{t("rxUseIt")}</button>
+      <code className="su-whole-args" dir="ltr" title={args}>{args}</code>
+      {filled.short && <span className="su-whole-filled" dir="ltr" title={filled.whole}><CommandText text={filled.short} /></span>}
     </div>
   );
 }
@@ -83,7 +83,7 @@ export function ReadyArgs({ k, caret, onCaret }: { k: number; caret: () => [numb
     else { const x = putIn(r.piece, true); write(x.text, x.caret); }
   };
   // what it becomes, once every name of it is known
-  const becomes = (r: Ready): string => { const v = looksLike(r.piece, sample); return v.includes("{{") ? "" : cutMiddle(shortened(shellPieces(v).filter((w) => w.trim()), 24), 36); };
+  const becomes = (r: Ready): string => { const v = looksLike(r.piece, sample); return v.includes("{{") ? "" : cutMiddle(shortened(shellPieces(v).filter((w) => w.trim()), 20), 26); };
   const tip = (r: Ready) => `${r.piece}\n${t("rxArgSample", { v: looksLike(r.piece, sample) })}\n${t(inLine(rest, r) ? "rxArgOut" : "rxArgIn")}`;
   // a menu under its button (the click's own place would cover the button)
   const row = (x: InsertItem): MenuItem => ({ label: x.column ? t("suInsValue", { n: x.name }) : t(`suIns_${x.name}` as TKey), keys: `{{${x.name}}}`,

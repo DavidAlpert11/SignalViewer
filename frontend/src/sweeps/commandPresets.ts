@@ -119,8 +119,8 @@ export function addSeed(rest: string): string {
 /** A command line as text cut into its words (quoted ones whole) and what is between them: joined again it is the line
  *  itself. Each word is drawn on its own (CommandText), so a Hebrew name does not reorder its neighbours. */
 export const shellPieces = (text: string): string[] => text.match(/\s+|(?:"(?:\\.|[^"\\])*"?|'[^']*'?|[^\s"'])+/g) ?? [];
-/** The same for a place that takes plain text only: each word in its own direction. */
-export const isolated = (text: string): string => shellPieces(text).map((w) => (/^\s+$/.test(w) ? w : `\u2068${w}\u2069`)).join("");
+/** The same for a place that takes plain text only: each word on its own, left to right. */
+export const isolated = (text: string): string => shellPieces(text).map((w) => (/^\s+$/.test(w) ? w : `\u2066${w}\u2069`)).join("");
 /** A long text with its middle cut out, more of its end kept (a path ends with what tells it apart). */
 export function cutMiddle(text: string, max: number): string {
   const c = [...text];

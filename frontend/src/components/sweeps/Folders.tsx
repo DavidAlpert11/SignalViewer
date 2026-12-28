@@ -38,7 +38,7 @@ function ReadyFolder({ c, k, on, disabled, title, onPick }: { c: keyof typeof AS
   return (
     <button data-results={c} className="su-arg" aria-pressed={on} disabled={disabled} title={path ? `${title}\n${path}` : title} onClick={onPick}>
       <span className="su-arg-name">{t(`rxFo_${c}`)}</span>
-      {w.path && <span className="su-arg-as" dir="ltr"><bdi>{cutMiddle(w.path, 40)}</bdi></span>}
+      {w.path && <span className="su-arg-as" dir="ltr"><bdi dir="ltr">{cutMiddle(w.path, 28)}</bdi></span>}
     </button>
   );
 }
@@ -101,9 +101,9 @@ export function ResultsRow({ k }: { k: number }) {
           </span>
           {/* the whole path the round the button runs writes to - said before anything runs */}
           {w.path ? <p className="card-meta fo-resolved" data-round={f?.round}>{t("rxFoRound", { k: String(f?.round ?? k) })} <code dir="ltr"
-            title={f && f.results_arg !== f.results_dir ? `${f.results_dir}\n${t("foArg")} ${f.results_arg}` : f?.results_dir}><bdi>{w.path}</bdi></code>
+            title={f && f.results_arg !== f.results_dir ? `${f.results_dir}\n${t("foArg")} ${f.results_arg}` : f?.results_dir}><bdi dir="ltr">{w.path}</bdi></code>
             {there !== null && <>{" · "}{t("rxFoThere", { n: fmtInt(there, lang) })}</>}{w.later && <>{" · "}<span className="fo-later">{t("rxFoLater")}</span></>}</p>
-            : !f?.error && w.beside && <p className="card-meta fo-resolved" data-round={k}>{t("rxFoRound", { k: String(f?.round ?? k) })} <code dir="ltr"><bdi>{w.beside}</bdi></code>{" · "}{t("rxFoLater")}</p>}
+            : !f?.error && w.beside && <p className="card-meta fo-resolved" data-round={k}>{t("rxFoRound", { k: String(f?.round ?? k) })} <code dir="ltr"><bdi dir="ltr">{w.beside}</bdi></code>{" · "}{t("rxFoLater")}</p>}
         </div>
         {/* E1: the folder is another study's, or holds files nobody marked: left as it is, and said */}
         {f?.moved?.map((m) => <p key={m.what} className="card-meta fo-moved" role="note" data-what={m.what}>

@@ -40,23 +40,24 @@ export function useCommands(on = true, round?: number, one?: { view: "next" | "s
   const mine = useStudyPanel((x) => x.study);
   const study = useMemo(() => (mine && as ? as(mine) : mine), [mine, as]);
   const path = useStudyPanel((x) => x.path);
-  const [out, setOut] = useState<{ p: Preview | null; error: string | null }>({ p: null, error: null });
+  // (the place goes with the answer it was asked with: an older answer is never read as the new place's)
+  const [out, setOut] = useState<{ p: Preview | null; error: string | null; place: string }>({ p: null, error: null, place: "" });
   const hasCmd = !!study?.launcher?.submit?.length;
   const place = !path && study ? savePlace(study) : "";
   const key = on && study ? `${place}|${round ?? ""}|${one ? `${one.view}|${one.run ?? ""}|${one.tag}|` : ""}${keyOf(study)}` : "";
   useEffect(() => {
-    if (!key || !study) { setOut({ p: null, error: null }); return; }
+    if (!key || !study) { setOut({ p: null, error: null, place: "" }); return; }
     let live = true;
     const timer = window.setTimeout(() => {
       const id = `${path}|${key}`;
       askOnce(id, () => studyApi.commands({ study, ...(path ? { study_path: path } : {}), ...(place ? { place } : {}), ...(round ? { round } : {}), ...(one ? { view: one.view, ...(one.run ? { run: one.run } : {}) } : {}) }))
-        .then((p) => { if (live) setOut({ p, error: null }); })
-        .catch((e: unknown) => { if (live) setOut({ p: null, error: e instanceof Error ? e.message : String(e) }); });
+        .then((p) => { if (live) setOut({ p, error: null, place }); })
+        .catch((e: unknown) => { if (live) setOut({ p: null, error: e instanceof Error ? e.message : String(e), place }); });
     }, 300);
     return () => { live = false; window.clearTimeout(timer); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds what the answer depends on
   }, [key, path]);
-  return { key, hasCmd, place, ...out };
+  return { key, hasCmd, ...out };
 }
 
 /** The study with a command that names every placeholder a ready argument uses: what each becomes is asked for at once. */

@@ -95,7 +95,7 @@ describe("a whole command", () => {
     const line = 'p.exe -o "C:\\my runs\\r 1" \'a b\' 2 ]עצכעג 1';
     expect(shellPieces(line).join("")).toBe(line);
     expect(shellPieces(line).filter((w) => w.trim())).toEqual(["p.exe", "-o", '"C:\\my runs\\r 1"', "'a b'", "2", "]עצכעג", "1"]);
-    expect(isolated("a 1")).toBe("\u2068a\u2069 \u20681\u2069");
+    expect(isolated("a 1")).toBe("\u2066a\u2069 \u20661\u2069");
     expect(cutMiddle("short", 10)).toBe("short");
     expect(cutMiddle("D:/work/stat/study/round_1", 13)).toBe("D:/w…/round_1");
   });

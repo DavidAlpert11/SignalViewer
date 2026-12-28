@@ -91,7 +91,7 @@ def test_what_a_run_becomes_the_results_folder_and_how_high_it_all_is(pg):
     assert pg.locator(".su-results-dir").input_value() == pg.evaluate(f"{STUDY}.launcher.results.dir")
     pg.locator(".su-results-where [data-results=one]").click()
     pg.wait_for_function(f"{STUDY}.launcher.results.dir === '{{{{study_dir}}}}/stat'")
-    pg.wait_for_function("/Round 1: .*stat.*files .*csv.*0 there now/.test(document.querySelector('.fo-resolved')?.innerText.replace(/[\\u2066-\\u2069]/g, ''))")
+    pg.wait_for_function("/Round 1 writes: .*stat.*csv.*0 there now/.test(document.querySelector('.fo-resolved')?.innerText.replace(/[\\u2066-\\u2069]/g, ''))")
     pg.keyboard.press("Control+z")
     pg.wait_for_function(f"{STUDY}.launcher.results.dir !== '{{{{study_dir}}}}/stat'")
     _field(pg, ".su-results-dir", "answers")
@@ -121,7 +121,7 @@ def test_the_command_and_the_results_in_hebrew(pg):
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".su-cmds[data-run='1'] .su-cmd")
     assert pg.locator(".rn-becomes").inner_text().startswith("ריצה 1")
-    assert pg.locator(ARG.format("results_dir")).inner_text() == "תיקיית התוצאות"
+    assert pg.locator(ARG.format("results_dir") + " .su-arg-name").inner_text() == "תיקיית התוצאות"
     assert pg.locator(".rn-results .rn-label").inner_text().startswith("התוצאות נכתבות אל")
     for sel in (".su-command", ".su-program", ".su-cmds .su-cmd", ".su-results-dir"):      # code reads left to right
         assert pg.locator(sel).evaluate("e => getComputedStyle(e).direction") == "ltr", sel
