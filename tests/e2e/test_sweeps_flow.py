@@ -1313,7 +1313,7 @@ def test_sweeps_runs_tab_pareto_and_clear(pg):
     optimize(pg, "energy_wh", "min")
     part(pg, "goal")
     pg.wait_for_selector(".sw-optimize-now:has-text('energy_wh')")                # (CC3: the "more than one?" hint is the column's tooltip)
-    assert "More than one to optimize?" in pg.locator(".sw-goal-table th[title]").last.get_attribute("title")
+    assert "More than one to optimize?" in pg.locator(".sw-goal-table th[title]:not(.pl-kind)").last.get_attribute("title")
     optimize(pg, "roll_error_deg", "min")
     pg.locator(".sw-rankby select").select_option("pareto")
     pg.wait_for_selector(".sw-optimize-now:has-text('Pareto front of')")

@@ -88,7 +88,7 @@ def test_limits_are_in_the_row_and_words_are_a_parameter(pg):
     pg.wait_for_selector(".pl-cols tr[data-col=fuel] .sw-weight")
     _shot(pg, "en_columns")
     set_language(pg, "he")
-    pg.wait_for_function("document.querySelector('.pl-kinds-head th').innerText === 'פרמטר' && document.querySelector('.pl-cols tr[data-col=mode] input[data-kind=param]').checked")
+    pg.wait_for_function("document.querySelector('.pl-kinds-head th').innerText === 'פרמטר' && document.querySelector('.pl-cols tr[data-col=mode] input[data-k=param]').checked")
     _shot(pg, "he_columns")
     set_language(pg, "en")
 

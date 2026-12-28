@@ -28,7 +28,7 @@ def _six(pg):
 
 
 def _circle(pg, col, kind):
-    return row_of(pg, col).locator(f"input[type=radio][data-kind={kind}]")
+    return row_of(pg, col).locator(f"input[type=radio][data-k={kind}]")
 
 
 def _is_kind(pg, col, kind):
@@ -47,15 +47,15 @@ def test_one_press_on_a_circle_and_the_arrows_move_in_the_row(pg):
     assert heads.all_inner_texts() == ["Parameter", "Scenario", "Design option", "Assumption", "Result", "Not used"]
     assert pg.locator(".pl-cols select.sw-role").count() == 0
     # the whole cell is pressable
-    row_of(pg, "controller").locator("td.pl-kind[data-kind=option] label").click(position={"x": 5, "y": 5})
+    row_of(pg, "controller").locator("td.pl-kind[data-k=option] label").click(position={"x": 5, "y": 5})
     _is_kind(pg, "controller", "option")
     pg.wait_for_function(f"{STUDY}.options?.column === 'controller'")
-    row_of(pg, "note").locator("td.pl-kind[data-kind=ignore] label").click()
+    row_of(pg, "note").locator("td.pl-kind[data-k=ignore] label").click()
     _is_kind(pg, "note", "ignore")
     # the arrows move in the row's own group, and it is one stop of Tab between the name and the values
     row_of(pg, "gain").locator(".sw-col-name input").focus()
     pg.keyboard.press("Tab")
-    assert pg.evaluate("document.activeElement.dataset.kind") == "param"
+    assert pg.evaluate("document.activeElement.dataset.k") == "param"
     pg.keyboard.press("ArrowRight")
     _is_kind(pg, "gain", "hold")
     pg.keyboard.press("ArrowLeft")
@@ -84,7 +84,7 @@ def test_a_guess_is_dashed_until_pressed(pg):
     _field(pg, ".pl-cols tr[data-col=mass] .pl-text", "1, 2")
     guess = _circle(pg, "mass", "param")
     pg.wait_for_selector(".pl-cols tr[data-col=mass] input[data-guess]")
-    assert row_of(pg, "mass").locator("input:checked").count() == 0 and "not confirmed" in row_of(pg, "mass").locator("td.pl-kind[data-kind=param] label").get_attribute("title")
+    assert row_of(pg, "mass").locator("input:checked").count() == 0 and "not confirmed" in row_of(pg, "mass").locator("td.pl-kind[data-k=param] label").get_attribute("title")
     _shot(pg, "en_1440_dark_guess")
     guess.click()
     pg.wait_for_function(f"!({STUDY}.unanswered ?? []).includes('mass')")
@@ -170,13 +170,13 @@ def test_a_ready_table_has_the_same_circles(pg):
     pg.wait_for_selector(".sw-roles .pl-kinds-head")
     assert pg.locator(".pl-kinds-head th").all_inner_texts() == ["Parameter", "Scenario", "Design option", "Assumption", "Result", "Identifier", "Not used"]
     assert pg.locator(".sw-roles select.sw-role").count() == 0
-    row_of(pg, "ki_roll").locator("td.pl-kind[data-kind=hold] label").click()
+    row_of(pg, "ki_roll").locator("td.pl-kind[data-k=hold] label").click()
     pg.wait_for_selector(".sw-roles tr[data-col=ki_roll][data-role=hold]")
     # the Monte Carlo seed has no circle: it is in the row's menu, and then the row says so in a list, back to any other
     row_of(pg, "ki_roll").locator(".pl-row-menu").click()
     pg.locator(".menu.ctx button", has_text="Monte Carlo seed").click()
     pg.locator(".sw-roles tr[data-col=ki_roll] select.sw-role").select_option("param")
-    pg.wait_for_selector(".sw-roles tr[data-col=ki_roll][data-role=param] input[data-kind=param]:checked")
+    pg.wait_for_selector(".sw-roles tr[data-col=ki_roll][data-role=param] input[data-k=param]:checked")
     assert pg.locator(".sw-roles .pl-row-del").count() == 0                          # a file's columns are not deleted
     for w, theme in ((1280, "light"), (1920, "dark"), (1440, "dark")):
         pg.set_viewport_size({"width": w, "height": 760})

@@ -42,7 +42,7 @@ export function KindHead({ where, wide, column, before, after }: { where: "table
   return (
     <>
       <tr>{before}<th className="pl-kinds-title" colSpan={kinds.length}>{t("swRole")} {help}</th>{after}</tr>
-      <tr className="pl-kinds-head">{kinds.map((k) => <th key={k.r} scope="col" className="pl-kind" data-kind={k.r} title={meaning(k.r)}>{t(k.short)}</th>)}</tr>
+      <tr className="pl-kinds-head">{kinds.map((k) => <th key={k.r} scope="col" className="pl-kind" data-k={k.r} title={meaning(k.r)}>{t(k.short)}</th>)}</tr>
     </>
   );
 }
@@ -59,8 +59,8 @@ export function KindCells<R extends RoleChoice>({ name, value, where, wide, aske
       {kindColumns(where).map((k) => {
         const on = k.r === value, title = [meaning(k.r), on && asked ? t("ecKindGuess") : "", on ? why : ""].filter(Boolean).join("\n");
         return (
-          <td key={k.r} className="pl-kind" data-kind={k.r}><label title={title}>
-            <input type="radio" name={group} data-kind={k.r} data-guess={on && asked ? "1" : undefined} className={`sw-role-${k.base}`}
+          <td key={k.r} className="pl-kind" data-k={k.r}><label title={title}>
+            <input type="radio" name={group} data-k={k.r} data-guess={on && asked ? "1" : undefined} className={`sw-role-${k.base}`}
               checked={on && !asked} onChange={() => onChange(k.r as R)} aria-label={`${t("swRoleOf", { c: name })}: ${t(k.one)}`} />
           </label></td>
         );

@@ -9,7 +9,7 @@ def set_kind(pg, col, kind):
     """What the column is: its row's circle - in a table too narrow for them, the list."""
     row = f".sw-goal-table tr[data-col='{col}']"
     pg.wait_for_selector(f"{row} input[type=radio], {row} select.sw-role")
-    circle = pg.locator(f"{row} input[type=radio][data-kind='{kind}']")
+    circle = pg.locator(f"{row} input[type=radio][data-k='{kind}']")
     if circle.count():
         circle.check()
     else:
