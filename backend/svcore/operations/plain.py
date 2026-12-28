@@ -35,6 +35,7 @@ CARDS = (
          # a gain / offset: the unit kept only for a plain offset
          unit=lambda u, p: u[0] if float(p.get("scale", p.get("gain", 1)) or 1) == 1 else None,
          options=(Option("gain", {"en": "k", "he": "k"}, default=1), Option("bias", {"en": "c", "he": "c"}, default=0)),
+         offered={"quick": Place(40, {"en": "× a number…", "he": "× מספר…"}, find={"en": "multiply by a number scale gain times", "he": "כפל במספר הגבר"}, ask=("gain", {"en": "Multiply by", "he": "לכפול ב"}))},
          step=lambda p: {"scale": 1 if p.get("gain") is None else p["gain"], "offset": 0 if p.get("bias") is None else p["bias"]}),
     Card(id="exprx", label={"en": "Expression in x…", "he": "ביטוי ב-x…"}, takes="one", order=110,
          options=(Option("expr", {"en": "Expression in x (and t)", "he": "ביטוי ב-x (וב-t)"}, kind="expression", default="x * 8"),),

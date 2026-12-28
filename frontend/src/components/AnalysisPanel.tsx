@@ -2,13 +2,15 @@ import TrustBadge from "./TrustBadge";
 import { createPairGroup, pairSides, pairSignals, signalName, type PairBy } from "../pairs";
 import { useEffect, useMemo, useState } from "react";
 import { api, type OperationOption, type RunInfo } from "../api";
-import { fileMark, showFileTags, actions, activeTab, useApp } from "../store";
+import { fileMark, showFileTags, signalName as shownName, actions, activeTab, useApp } from "../store";
 import { useT, type TKey } from "../i18n";
 import { Icon } from "../icons";
 import { announceMade, deleteMadeSignals, deleteAllDerived } from "../derivedOps";
 import { canEditHowMade } from "../fxActions";
 import { defaultCutoff } from "../filterDefaults";
 import SignalPicker from "./SignalPicker";
+import { FileTag } from "./FileTag";
+import { copyBase, homeRecording } from "../recordings";
 import AttFields, { VecFields } from "./AttFields";
 import { emptyAtt, type AttState } from "../attState";
 import { keep, useKept } from "../kept";
@@ -64,8 +66,8 @@ export default function AnalysisPanel() {
 
   const tagged = showFileTags(runs);         // T46: which file a signal is from, at a glance
   const options = useMemo(() => runs.flatMap((r) => r.signals.map((s) => ({
-    id: s.id, label: r.format === "derived" ? `ƒ ${s.name}` : s.name, group: r.format === "derived" ? undefined : r.name,
-    ...(tagged && r.format !== "derived" ? { tag: fileMark(runs, r.id)?.tag, color: fileMark(runs, r.id)?.color } : {}),
+    id: s.id, label: r.format === "derived" ? `ƒ ${shownName(runs, s.id, false)}` : s.name, group: r.format === "derived" ? undefined : r.name,
+    ...(tagged ? { tag: fileMark(runs, s.id)?.tag, color: fileMark(runs, s.id)?.color } : {}),
   }))), [runs, tagged]);
 
   const [kind, setKind] = useKept<Kind>("cr.kind", "one");
@@ -718,11 +720,11 @@ export default function AnalysisPanel() {
           )}
           <h3 className="alist-head">{t("derivedSignals")}{!!derivedRun?.signals.length && <> <span className="ph-count">{derivedRun.signals.length}</span></>}</h3>
           {!derivedRun?.signals.length && <div className="empty-state" title={t("noDerived")}><p>{t("noDerivedShort")}</p></div>}
-          {groupDerived(derivedRun?.signals ?? []).map((g) => {
+          {groupDerived(derivedRun?.signals ?? [], (s) => homeRecording(runs, s.id)).map((g) => {
             const row = (s: NonNullable<typeof derivedRun>["signals"][number], deep: boolean) => (
               <div key={s.id} className={`dsig${deep ? " deep" : ""}${s.valid === false ? " broken" : ""}`}>
                 <div className="dsig-main">
-                  <button className="dsig-name" onClick={() => actions.toggleSignal(s.id)} title={`${s.name}\n${t("addToActivePlot")}`}>{deep ? memberLabel(s.name, g.key) : s.name}</button>
+                  <button className="dsig-name" onClick={() => actions.toggleSignal(s.id)} title={`${s.name}\n${t("addToActivePlot")}`}>{!deep && <FileTag runs={runs} sig={s.id} />}{deep ? memberLabel(copyBase(runs, s.name), g.key) : shownName(runs, s.id, false)}</button>
                   {!deep && conventionLine(s, lang) && <span className="dsig-formula dsig-conv">{conventionLine(s, lang)}</span>}
                   {!deep && s.formula && s.formula !== s.name && <span className="dsig-formula">{s.formula}</span>}
                   {s.valid === false && <span className="dsig-formula">{t("derivedBroken")}</span>}
@@ -733,19 +735,19 @@ export default function AnalysisPanel() {
               </div>
             );
             if (!g.key) return row(g.items[0], false);
-            const open = openGroups[g.key] ?? false;
+            const gk = g.items[0].id, open = openGroups[gk] ?? false;                 // (two files' groups have one name)
             const ids = g.items.map((s) => s.id);
             // "N pos LLA→NED(lat, lon, alt)" -> "pos LLA→NED(lat, lon, alt)": the conversion, not one axis
             const f0 = g.items[0].formula ?? "", a0 = memberLabel(g.items[0].name, g.key);
             const groupFormula = f0.startsWith(a0 + " ") ? f0.slice(a0.length + 1) : f0;
             return (
-              <div key={`g:${g.key}`} className="dsig-group">
+              <div key={`g:${gk}`} className="dsig-group">
                 <div className={`dsig grp${open ? "" : " closed"}${g.items.some((s) => s.valid === false) ? " broken" : ""}`}>
-                  <button className="iconbtn chev-btn" aria-expanded={open} aria-label={g.key} onClick={() => setOpenGroups({ ...openGroups, [g.key]: !open })}>
+                  <button className="iconbtn chev-btn" aria-expanded={open} aria-label={g.key} onClick={() => setOpenGroups({ ...openGroups, [gk]: !open })}>
                     <Icon.Chevron className="chev" /></button>
                   <div className="dsig-main">
                     <button className="dsig-name" onClick={() => actions.addSignals(ids)} title={t("addGroupToPlot")}>
-                      {g.key} <span className="dsig-axes">{g.items.map((s) => memberLabel(s.name, g.key)).join(", ")}</span></button>
+                      <FileTag runs={runs} sig={gk} />{g.key} <span className="dsig-axes">{g.items.map((s) => memberLabel(copyBase(runs, s.name), g.key)).join(", ")}</span></button>
                     {groupFormula && <span className="dsig-formula">{groupFormula}</span>}
                     {conventionLine(g.items[0], lang) && <span className="dsig-formula dsig-conv">{conventionLine(g.items[0], lang)}</span>}
                   </div>

@@ -113,3 +113,14 @@ def test_two_signals_are_asked_for_when_one_is_given():
                 store.add_derived(op, [one], {})
     finally:
         store.remove(rid)
+
+
+def test_a_name_that_ends_with_its_signal_in_brackets_still_gets_its_unit(tmp_path):
+    """DRV-1 (6): "rad(Roll)" was read as if "Roll" were its unit, so the radians were not said."""
+    from app.store import Store
+    (tmp_path / "a.csv").write_text("Time,Roll [deg]\n0,1\n1,2\n2,3\n")
+    s = Store()
+    sid = f"{s.open_file(str(tmp_path / 'a.csv')).id}/Roll [deg]"
+    params = {"expr": "rad(v0)", "text": "rad({Roll [deg]})"}
+    assert s.add_derived("expr", [sid], params, "rad(Roll)", unit="auto").name == "rad(Roll) [rad]"
+    assert s.add_derived("expr", [sid], params, "mine (mrad)", unit="auto").name == "mine (mrad)"      # a unit someone wrote stays

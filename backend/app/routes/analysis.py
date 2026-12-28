@@ -56,6 +56,11 @@ class OptionOut(BaseModel):
     hint: Optional[WordsOut] = None
 
 
+class AskOut(BaseModel):
+    key: str
+    label: WordsOut
+
+
 class PlaceOut(BaseModel):
     order: int
     label: Optional[WordsOut] = None
@@ -63,6 +68,9 @@ class PlaceOut(BaseModel):
     find: Optional[WordsOut] = None
     help: Optional[WordsOut] = None
     command: str = ""
+    fits: List[str] = []
+    ask: Optional[AskOut] = None
+    main: bool = False
 
 
 class CardOut(BaseModel):

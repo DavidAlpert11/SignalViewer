@@ -1,6 +1,6 @@
-import { fileLabel, fileMark, onTimeAxis, rangeKey, recordingLook, shownPlot, showFileTags, signalName, tabBandLanes, useApp, type Plot, type Tab } from "./store";
+import { fileLabel, fileMark, fileMarks, onTimeAxis, rangeKey, recordingLook, shownPlot, showFileTags, signalName, tabBandLanes, useApp, type Plot, type Tab } from "./store";
 import type { RunInfo } from "./api";
-import { recordingOf } from "./recordings";
+import { homeRecording } from "./recordings";
 import { laneInPlot, laneName } from "./stripRows";
 import { translate, type Lang } from "./i18n";
 import { lineLook, setpointsIn } from "./desired";
@@ -59,9 +59,10 @@ function pairNames(plot: Plot) {
 /** A line's name on a page, as the legend says it (RP, 1.58): with two or more recordings open, the recording's tag and
  *  name after the signal's ("Speed · A run_a.csv"; a file of a joined recording: the joined recording's). */
 export function pageLabel(runs: RunInfo[], sig: string): string {
-  const mark = showFileTags(runs) ? fileMark(runs, sig) : null;
-  if (!mark?.tag) return signalName(runs, sig);
-  return `${signalName(runs, sig, false)} · ${mark.tag} ${fileLabel(runs, recordingOf(runs, sig) ?? sig.split("/")[0])}`;
+  // (DRV-1: a made signal as its file's own; one made of several files: each of them)
+  const marks = showFileTags(runs) ? fileMarks(runs, sig).filter((m) => m.tag) : [];
+  if (!marks.length) return signalName(runs, sig);
+  return `${signalName(runs, sig, false)} · ${marks.map((m) => `${m.tag} ${fileLabel(runs, m.id)}`).join(", ")}`;
 }
 
 /** What a page says under a plot besides its caption (RP, 1.58): the recordings hidden with the eye (not drawn - said,
@@ -70,7 +71,7 @@ export function pageLabel(runs: RunInfo[], sig: string): string {
 function pageNotes(plot: Plot, lang: Lang): string {
   const st = useApp.getState(), runs = st.runs;
   const name = (rid: string) => { const m = fileMark(runs, rid); return `${m?.tag ? `${m.tag} ` : ""}${fileLabel(runs, rid)}`; };
-  const recs = (sigs: string[]) => [...new Set(sigs.map((s) => recordingOf(runs, s)).filter((r): r is string => !!r))];
+  const recs = (sigs: string[]) => [...new Set(sigs.map((s) => homeRecording(runs, s)).filter((r): r is string => !!r))];
   const hidden = recs([...plot.signals.map((s) => s.sig), ...(plot.xSignal ? [plot.xSignal] : [])]).filter((r) => st.hiddenRecs.includes(r));
   const hl = st.highlightRec[plot.id];
   const out: string[] = [];

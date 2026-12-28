@@ -31,13 +31,14 @@ export function flatSub(items: MenuItem[]): MenuItem[] {
 }
 
 /** Rows that fit: the first `room` clickable rows stay, the rest go into one named submenu (`more`) at the end, its
- *  nested lists made named groups. Headings and separators stay with the rows they belong to. */
+ *  nested lists made named groups. A row marked `main` stays, whatever its place. Headings and separators stay with the rows they belong to. */
 export function fitRows(items: MenuItem[], room: number, more: MenuItem): MenuItem[] {
   if (clickable(items).length <= room) return items;
   const keep: MenuItem[] = [], rest: MenuItem[] = [];
   let n = 0;
+  let left = items.filter((x) => x.main).length;                 // the places kept for those still to come
   for (const it of items) {
-    if (n < room - 1) { keep.push(it); if (!it.heading && !it.sep) n++; } else rest.push(it);
+    if (it.main) { keep.push(it); n++; left--; } else if (n < room - 1 - left) { keep.push(it); if (!it.heading && !it.sep) n++; } else rest.push(it);
   }
   while (keep.length && keep[keep.length - 1].heading) rest.unshift(keep.pop()!);
   while (rest.length && rest[0].sep) rest.shift();

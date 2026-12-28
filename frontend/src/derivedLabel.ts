@@ -6,7 +6,8 @@
 import type { RunInfo, SignalInfo } from "./api";
 import { translate, type TKey } from "./i18n";
 import { findSets, setName, type VecSet } from "./vectorSets";
-import { copyBase, madeTag } from "./recordings";
+import { copyBase, madeTag, shortMade } from "./recordings";
+import { nameShown } from "./units";
 import { apart, conventionLine } from "./conventions";
 
 type Lang = "en" | "he";
@@ -30,14 +31,16 @@ function setsIn(runs: RunInfo[], sources: string[], sizes: number[]): VecSet[] |
   return out;
 }
 
-/** The label of a derived signal: a "vector" op's readable label (null: not one, renamed by the user, or its sources
- *  gone - its name is read). IV3: with two or more recordings open, every made signal's label ends with its recording's
- *  tag, the original's and its copies' alike ("q → Euler 3-2-1 · roll · A", "derivative(Speed) · B"; a copy's stored
- *  name "… (run_b.csv)" is read without the file). */
+/** The label of a derived signal with its recording's tag, for a place with no badge: "q → Euler 3-2-1 · roll · A",
+ *  "derivative(Speed) · B" (IV3: two or more recordings open). Null: its stored name reads as it is. */
 export function derivedLabel(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang): string | null {
-  const own = told(runs, s, lang, build(runs, s, lang));
-  const tag = s ? madeTag(runs, s.id) : "";
-  return tag ? `${own ?? copyBase(runs, s!.name)} · ${tag}` : own;
+  if (!s) return null;
+  const own = madeShort(runs, s, lang), tag = madeTag(runs, s.id);
+  return tag ? `${own} · ${tag}` : own === s.name ? null : own;
+}
+/** DRV-1: the short name, beside the file's badge: a "vector" op's readable label, else the name without its files. */
+export function madeShort(runs: RunInfo[], s: SignalInfo, lang: Lang): string {
+  return told(runs, s, lang, build(runs, s, lang)) ?? shortMade(runs, s.transform?.unit ? { ...s, name: nameShown(s) } : s);
 }
 /** Two results that would read alike and were not made alike (a quaternion read in one sense and in the other): each says its own. */
 function told(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang, own: string | null): string | null {
@@ -53,7 +56,7 @@ export function derivedParts(runs: RunInfo[], s: SignalInfo | undefined, lang: L
   const whole = build(runs, s, lang, CUT);
   if (!whole) return null;
   const [group, comp] = whole.split(` · ${CUT}`);
-  return { group, comp: derivedLabel(runs, s, lang)!.slice(group.length + 3) || comp };
+  return { group, comp: madeShort(runs, s!, lang).slice(group.length + 3) || comp };
 }
 
 function build(runs: RunInfo[], s: SignalInfo | undefined, lang: Lang, cut?: string): string | null {

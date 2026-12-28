@@ -42,7 +42,7 @@ CARDS = (
          compute=_of(lambda y: np.max(y, axis=0), lambda y: np.nanmax(y, axis=0)), name=_named("max"), unit=same_unit, rules=RULES),
     Card(id="norm", label={"en": "Vector magnitude (‖·‖)", "he": "גודל וקטור (‖·‖)"}, takes="many", order=50,
          compute=_of(lambda y: np.sqrt(np.sum(y * y, axis=0)), lambda y: np.sqrt(np.nansum(y * y, axis=0)), True), name=lambda n, p: f"‖{', '.join(n)}‖", unit=same_unit,
-         offered={"selection": Place(30, {"en": "Magnitude ‖·‖ of the {n}", "he": "גודל ‖·‖ של {n} הסיגנלים"}, title={"en": "Magnitude ‖·‖ of the selected", "he": "גודל ‖·‖ של הנבחרים"}, find={"en": "magnitude norm length vector", "he": "גודל נורמה אורך וקטור"}, help={"en": "A new signal: the vector's length.", "he": "סיגנל חדש: אורך הווקטור."}), "together": Place(20)}, rules=RULES),
+         offered={"selection": Place(30, {"en": "Magnitude ‖·‖ of the {n}", "he": "גודל ‖·‖ של {n} הסיגנלים"}, title={"en": "Magnitude ‖·‖ of the selected", "he": "גודל ‖·‖ של הנבחרים"}, find={"en": "magnitude norm length vector", "he": "גודל נורמה אורך וקטור"}, help={"en": "A new signal: the vector's length.", "he": "סיגנל חדש: אורך הווקטור."}, main=True), "together": Place(20)}, rules=RULES),
     # TR19: RMS across the signals
     Card(id="rmsof", label={"en": "RMS across (√ mean of squares)", "he": "RMS על פני הסיגנלים (√ ממוצע הריבועים)"}, takes="many", order=60,
          compute=_of(lambda y: np.sqrt(np.mean(y * y, axis=0)), lambda y: np.sqrt(np.nanmean(y * y, axis=0))), name=_named("rms"), unit=same_unit,

@@ -58,7 +58,7 @@ operations on two and on several. Every file of the folder is found by itself, a
 | `name`, `unit` | the result's name and unit; no unit when it is not known for sure | the store, `derived_units.py`, a menu's row ("Roll − Pitch") |
 | `formula` | instead of the three: a new signal of it is this formula in x, kept as `expr` | `recipe`: `POST /api/operations/step`, `operations.ts` `recipeOf`, the CLI |
 | `step` | the same as a change ON the signal: a text in x with `{option}`, or `{expr, scale, offset, dt, unit}`; none: only a new signal | `operations.ts` `stepOf`, the Change dialog |
-| `offered` | where it stands beside Create, in what order and with what words: `quick`, `selection`, `swapped`, `together`, `change` (card.py says what each is) | `offeredIn` |
+| `offered` | where it stands beside Create, in what order and with what words: `quick`, `selection`, `swapped`, `together`, `change` (card.py says what each is); `fits`: only for a signal in one of these units; `ask`: an option asked for by a press; `main`: stays when the menu has no room for all | `offeredIn` |
 | `rules` | what the engine does around it: `nan`, `running`, `hold`, `sampling`, `angle`, `wrapback`, `turns`, `wrap`, `per`, `timed`, `error` | `analysis.py`, the store, `peers.ts`, Create |
 | `components` | one result for each source, made as a group | Create, the CLI |
 

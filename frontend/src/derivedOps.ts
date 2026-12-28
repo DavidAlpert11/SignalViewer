@@ -3,15 +3,19 @@
    delete (with what was made from it, asked first; one Undo puts all of it back), rename (the
    plots and the signals made from it follow). Changing how one is made: Create signals, filled in (fxActions.ts). */
 import { api, type RunInfo } from "./api";
-import { activeTab, plotNumber, useApp } from "./store";
+import { activeTab, plotNumber, signalName, useApp } from "./store";
 import { translate } from "./i18n";
 import { commitWithMade, inTurn, madeSettled, recipeOf, refreshMade } from "./madeHistory";
 import { confirmAsk, prompt } from "./components/Overlays";
-import { forgetMade, sayMade } from "./madeMessage";
+import { confirmTick } from "./confirmTick";
+import { forgetMade, linkedTo, sayLinked, sayMade, type More } from "./madeMessage";
+import { makeFor, openFor, sameElsewhere } from "./peers";
 import type { Workspace } from "./store/model";
 
 type Sig = RunInfo["signals"][number];
 const tr = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
+/** DRV-1: a signal in a message - its short name and its file's tag. */
+const named = (id: string) => signalName(useApp.getState().runs, id);
 const madeSignals = (): Sig[] => useApp.getState().runs.find((r) => r.format === "derived")?.signals ?? [];
 
 /** IV1: the signals a step on `s` names - {Name}: of its own file (on a made signal: another made signal),
@@ -64,24 +68,44 @@ export function announceMade(ids: string[]) {
   const made = withDependents(ids);
   if (!made.length) return;
   const all = made.map((s) => s.id);
-  sayMade(all, [made.length === 1 ? tr("dsMade", { name: made[0].name }) : tr("dsMadeN", { n: made.length }), ...whereDrawn(all)],
-    () => { void deleteMadeSignals(all); });
+  sayMade(all, [made.length === 1 ? tr("dsMade", { name: named(made[0].id) }) : tr("dsMadeN", { n: made.length }), ...whereDrawn(all)],
+    () => { void deleteMadeSignals(all, false, true); }, offered(all));
 }
+/** DRV-1 (owner, 2026-12-27: "now I want to apply it to the rest"): with Link operations off, made in the other files at a press. */
+function offered(ids: string[]): More | undefined {
+  const st = useApp.getState(), to = st.linkEdits ? [] : openFor(st.runs, ids);
+  return to.length ? { files: to.length, run: () => { void makeFor(ids, to, false, linkedTo).then((n) => { if (n) sayLinked(ids); }); } } : undefined;
+}
+
+/** DRV-1 (5): the same made signals in the other files (their copies) and in how many files they are. */
+const copiesOf = (ids: string[]) => sameElsewhere(useApp.getState().runs, ids.filter((id) => id.startsWith("derived/")));
 
 /** Every made signal deleted: asked, by name and count (one press took 41 away, 2026-12-25); its Undo as of any other delete. */
 export const deleteAllDerived = () => deleteMadeSignals(madeSignals().map((s) => s.id), true);
 
-export async function deleteMadeSignals(ids: string[], all = false) {
+/** Delete made signals with what was made from them. DRV-1 (5): their copies in other files are offered, never taken by
+ *  themselves - a box in the question, not ticked. `undo` (the message's Undo of what was just made): one press, so nothing is asked
+ *  for the copies alone; the message that follows says they stay and offers them by the same rule. */
+export async function deleteMadeSignals(ids: string[], all = false, undo = false) {
   const st = useApp.getState();
-  const { made: doomed, stepsOn } = dependentsOf(st.runs, ids);
+  let { made: doomed, stepsOn } = dependentsOf(st.runs, ids);
   if (!doomed.length) return;
-  const extra = doomed.filter((d) => !ids.includes(d.id));
-  const names = (xs: Sig[]) => xs.slice(0, 6).map((d) => d.name).join(", ") + (xs.length > 6 ? "…" : "");
+  const extra = doomed.filter((d) => !ids.includes(d.id)), copies = all ? { ids: [], files: [] } : copiesOf(doomed.map((d) => d.id));
+  const names = (xs: Sig[]) => xs.slice(0, 6).map((d) => named(d.id)).join(", ") + (xs.length > 6 ? "…" : "");
   const ask = [...(all ? [tr("dsDeleteAllAsk", { n: doomed.length, names: names(doomed) })] : []), ...(extra.length ? [tr("dsDeleteAlso", { n: extra.length, names: names(extra) })] : []),
     ...(stepsOn.length ? [tr("dsStepsAlso", { n: stepsOn.length, names: names(stepsOn) })] : [])];
-  if (ask.length && !(await confirmAsk(tr("dsDeleteTitle"), ask.join("\n"), tr("dsDeleteN", { n: doomed.length }), true))) return;
+  if (copies.ids.length && (ask.length || !undo)) {
+    const every = dependentsOf(st.runs, [...ids, ...copies.ids]), one = new Set([...doomed.map((d) => d.id), ...copies.ids]);
+    const more = every.made.filter((d) => !one.has(d.id)), steps = every.stepsOn.filter((x) => !stepsOn.includes(x));
+    const note = [...(more.length ? [tr("dsDeleteAlso", { n: more.length, names: names(more) })] : []), ...(steps.length ? [tr("dsStepsAlso", { n: steps.length, names: names(steps) })] : [])].join("\n");
+    const got = await confirmTick(tr("dsDeleteTitle"), [tr("dsDeleteThese", { names: names(doomed.filter((d) => ids.includes(d.id))) }), ...ask].join("\n"), tr("dsDeleteN", { n: doomed.length }),
+      { label: tr(copies.files.length === 1 ? "dsInOther" : "dsInOthers", { n: copies.files.length }), okLabel: tr("dsDeleteN", { n: every.made.length }), ...(note ? { note } : {}) });
+    if (got === null) return;
+    if (got) ({ made: doomed, stepsOn } = every);
+  } else if (ask.length && !(await confirmAsk(tr("dsDeleteTitle"), ask.join("\n"), tr("dsDeleteN", { n: doomed.length }), true))) return;
   const gone = new Set(doomed.map((d) => d.id));
   forgetMade(gone);
+  const first = named(doomed[0].id);                       // (read before it is gone)
   const items = doomed.map(recipeOf), order = madeSignals().map((s) => s.name);
   // IV1: back with them - their own steps, and the steps on a file's signals that name them (removed below)
   const edits = Object.fromEntries([...doomed, ...stepsOn].filter((s) => s.transform).map((s) => [s.id, s.transform!]));
@@ -112,8 +136,11 @@ export async function deleteMadeSignals(ids: string[], all = false) {
   }, { back, again: remove });
   useApp.setState({ listSel: useApp.getState().listSel.filter((id) => !gone.has(id)) });
   await inTurn(remove);
+  // (an Undo is one press: what stays in the other files is said, and offered)
+  const stay = undo ? copies.ids.filter((id) => !gone.has(id)) : [], said = all ? tr("derivedAllDeleted", { n: doomed.length }) : doomed.length === 1 ? tr("dsDeletedOne", { name: first }) : tr("dsDeletedN", { n: doomed.length });
   st.toast({ kind: "info", undoesWs: true,
-    text: all ? tr("derivedAllDeleted", { n: doomed.length }) : doomed.length === 1 ? tr("dsDeletedOne", { name: doomed[0].name }) : tr("dsDeletedN", { n: doomed.length }),
+    text: stay.length ? `${said} ${tr(copies.files.length === 1 ? "dsStaysOne" : "dsStays", { n: copies.files.length })}` : said,
+    ...(stay.length ? { ms: 15000, action2: { label: tr(copies.files.length === 1 ? "dsDeleteThere" : "dsDeleteThereN", { n: copies.files.length }), run: () => { void deleteMadeSignals(stay, false, true); } } } : {}),
     action: { label: tr("undo"), run: async () => { useApp.getState().undo(); await madeSettled(); } } });
 }
 

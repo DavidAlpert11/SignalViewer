@@ -2,13 +2,11 @@ import { shownKeys } from "../keymap";
 import { addCursorNumbersToReport } from "../reportDoc";
 import { momentText, stretchText } from "../moment";
 import { countRender } from "../perf";
-import { tagStyle } from "../tagInk";
-import type { RunInfo } from "../api";
 import { restoreView, setFindingStatus } from "../investigation";
 import type { FindingStatus } from "../store";
 import { Fragment, useEffect, useState } from "react";
 import { api, type LimitResult, type Stats, latest } from "../api";
-import { fileMark, plotNumber, shownPlot, showFileTags, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
+import { plotNumber, shownPlot, actions, activeTab, rangeKey, signalName, TRACE_COLORS, useApp, type PlotSignal, type LineStyle, LINE_STYLES } from "../store";
 import { recordingOf } from "../recordings";
 import { setpointsIn } from "../desired";
 import { fmtInt, fmtNum, useT, type TKey } from "../i18n";
@@ -24,6 +22,7 @@ import { getPref, setPref } from "../prefs";
 import MomentInput from "./MomentInput";
 import StepInfo from "./StepInfo";
 import FxSection from "./FxSection";
+import { FileTag, MadeMark } from "./FileTag";
 import type { GlanceStat } from "../store/model";
 import { freqOf, sharedStem, shownStats } from "../shownStats";
 
@@ -387,7 +386,7 @@ export default function Inspector() {
                     const v1 = a === null ? null : a * s.scale + s.offset;
                     const v2 = b === null ? null : b * s.scale + s.offset;
                     const labels = labelsOf(runs, s.sig);
-                    const name = <td className="vals-name" title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} /><bdi>{shared ? `…${rowName(s).slice(shared)}` : rowName(s)}</bdi></span></td>;
+                    const name = <td className="vals-name" title={signalName(runs, s.sig) + (unitOf(signalName(runs, s.sig, false)) ? ` [${unitOf(signalName(runs, s.sig, false))}]` : "")}><span><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} /><MadeMark runs={runs} sig={s.sig} /><bdi>{shared ? `…${rowName(s).slice(shared)}` : rowName(s)}</bdi></span></td>;
                     if (labels) {        // text values: the text at each cursor; a difference means nothing here
                       const l1 = labelText(labels, a) ?? fmtNum(a, lang), l2 = labelText(labels, b) ?? fmtNum(b, lang);
                       return (
@@ -457,7 +456,7 @@ export default function Inspector() {
                         onClick={() => actions.goToTime(at + off)}>{fmtNum(x, lang, 4)}</button></td>);
                   return (
                     <tbody key={s.sig + s.color} title={st ? `${t("count")}: ${fmtInt(st.samples, lang)}` : ""}>
-                      <tr className="name-row"><td colSpan={3}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} /><bdi>{s.label || signalName(runs, s.sig, false)}</bdi>
+                      <tr className="name-row"><td colSpan={3}><span className="sw" style={{ background: s.color }} /><FileTag runs={runs} sig={s.sig} /><MadeMark runs={runs} sig={s.sig} /><bdi>{s.label || signalName(runs, s.sig, false)}</bdi>
                         {st?.weighting === "time" && <span className="stats-tw" data-gaps={st.gaps ?? 0} title={t("statsTimeWeighted", { n: st.gaps ?? 0 })}>⏱</span>}
                         {!labelsOf(runs, s.sig) && !s.sig.startsWith("derived/") && <button className="iconbtn sm stats-pin" title={t("glPinTo")} aria-label={`${t("glPinTo")}: ${s.label || signalName(runs, s.sig, false)}`}
                           onClick={(e) => pinMenu(e, s.sig.slice(s.sig.indexOf("/") + 1))}><Icon.Star width={12} height={12} /></button>}</td></tr>
@@ -618,11 +617,5 @@ export default function Inspector() {
       </div>
     </aside>
   );
-}
-
-/** T46: the file's tag before a signal name when several files are open. */
-function FileTag({ runs, sig }: { runs: RunInfo[]; sig: string }) {
-  const m = showFileTags(runs) ? fileMark(runs, sig) : null;
-  return m ? <span className="file-tag" style={tagStyle(m.color, { marginInlineEnd: 4 })}>{m.tag}</span> : null;
 }
 

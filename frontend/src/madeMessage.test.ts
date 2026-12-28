@@ -9,6 +9,7 @@ import { actions, useApp } from "./store";
 import { reset, run } from "./test/fixtures";
 
 vi.mock("./components/Overlays", () => ({ confirmAsk: vi.fn(async () => true), prompt: vi.fn(async () => null) }));
+vi.mock("./confirmTick", () => ({ confirmTick: vi.fn(async () => false) }));
 const texts = () => useApp.getState().toasts.map((t) => t.text);
 const tick = () => new Promise((r) => setTimeout(r, 5));
 const create = async (op: string, sources: string[], params: object, name?: string) => {
@@ -31,7 +32,7 @@ test("the menu's operation: what was made, for how many other files, the colours
   derivative().run();
   await vi.waitFor(() => expect(useApp.getState().ws.tabs[0].plots[0].signals).toHaveLength(3));
   await tick();
-  expect(texts()).toEqual(['Made "derivative(Speed)" · also for 2 other files · lines coloured by recording']);
+  expect(texts()).toEqual(['Made "derivative(Speed) · A" · also for 2 other files · lines coloured by recording']);
   expect(useApp.getState().toasts[0].action?.label).toBe("Undo");
 });
 
@@ -42,7 +43,7 @@ test("the colours are said only when they are new", async () => {
   derivative().run();
   await vi.waitFor(() => expect(useApp.getState().ws.tabs[0].plots[0].signals).toHaveLength(5));
   await tick();
-  expect(texts()).toEqual(['Made "derivative(Speed)" · also for 2 other files']);
+  expect(texts()).toEqual(['Made "derivative(Speed) · A" · also for 2 other files']);
 });
 
 test("announced before the other files are made (the quick operations): the same message grows; files are counted, not signals", async () => {
@@ -62,7 +63,7 @@ test("links off: the signal alone; a colour notice of an earlier act is not take
   derivative().run();
   await vi.waitFor(() => expect(texts().some((x) => x.startsWith("Made"))).toBe(true));
   await tick();
-  expect(texts().at(-1)).toBe('Made "derivative(Speed)".');
+  expect(texts().at(-1)).toBe('Made "derivative(Speed) · A".');
 });
 
 test("Undo takes it away, and nothing of it is said of a signal made again under its name", async () => {
@@ -73,12 +74,12 @@ test("Undo takes it away, and nothing of it is said of a signal made again under
   expect(texts().some((x) => x.startsWith("Made"))).toBe(false);
   useApp.setState({ linkEdits: false });
   derivative().run();
-  await vi.waitFor(() => expect(texts()).toContain('Made "derivative(Speed)".'));
+  await vi.waitFor(() => expect(texts()).toContain('Made "derivative(Speed) · A".'));
 });
 
 test("in Hebrew the signal's name keeps its own direction inside the message", async () => {
   useApp.setState({ lang: "he" });
   createSignalItem("a/Speed").items![0].run();
   await vi.waitFor(() => expect(texts()[0]).toContain("גם לעוד 2 קבצים"));
-  expect(drawn(texts()[0])).toMatch(/[\u2066-\u2068]derivative\(Speed\)\u2069/);
+  expect(drawn(texts()[0])).toMatch(/[\u2066-\u2068]derivative\(Speed\) · A\u2069/);
 });

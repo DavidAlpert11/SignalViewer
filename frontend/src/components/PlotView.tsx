@@ -2,7 +2,8 @@ import { pandasCode } from "../pandasCode";
 import { momentText, momentFull, isClockTime } from "../moment";
 import { shownKind } from "../movingParts";
 import { matlabCode } from "../matlabCode";
-import { tagStyle } from "../tagInk";
+import { FileTag, MadeMark } from "./FileTag";
+import { madeTip } from "../madeTip";
 import { copyText } from "../errorReport";
 import { PairIcon } from "./RelationPanel";
 import { loadGlobe } from "../mapPreload";
@@ -11,7 +12,7 @@ import { lazyPreload } from "../lazyPreload";
 import TrustBadge, { AngleGuessBadge, AttitudeSourceBadge } from "./TrustBadge";
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { canAddNextTo, canSpan, mergeKind, PLOT_ID_MIME } from "../store/actions/layout";
-import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCells, gridCells, nextPlotSel, tabBandLanes, fileMark, pickPath, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
+import { plotHasContent, actions, onTimeAxis, shownPlot, isHiddenRec, coveredCells, gridCells, nextPlotSel, tabBandLanes, fileMarks, pickPath, showFileTags, signalName, useApp, type MenuItem, type Plot, type PlotMode, type Tab } from "../store";
 import { fmtNum, translate, useT } from "../i18n";
 import { api, latest } from "../api";
 import { exportRange, placesSpec, plotSpec } from "../plotSpec";
@@ -62,7 +63,7 @@ import { compareObjects, errorSignals, pairOf } from "../relation";
 import { laneMenuItems } from "../lanes";
 import { addFoundObjects, allFilesFresh, manyFiles } from "../found";
 import { lineLook, setpointsIn } from "../desired";
-import { listRecordings, recordingsOf } from "../recordings";
+import { homeRecording, listRecordings, recordingsOf } from "../recordings";
 import OccChart from "./OccChart";
 import { copyForConfluence, dragOutEnd, dragOutStart, sendToConfluence } from "../clip";
 import { addToReport } from "../reportDoc";
@@ -446,7 +447,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
       items: modes.map(([m, label]) => ({ label, checked: modeShown === m,
         run: () => { if (m !== modeShown) actions.setPlotMode(plot.id, m); } })) } });
   };
-  const allSignals = runs.flatMap((r) => r.signals.map((s) => ({ id: s.id, label: s.name, group: r.format === "derived" ? undefined : r.name })));
+  const allSignals = runs.flatMap((r) => r.signals.map((s) => ({ id: s.id, label: r.format === "derived" ? `ƒ ${signalName(runs, s.id)}` : s.name, group: r.format === "derived" ? undefined : r.name })));
 
   // T20: dropping on a plot's right or bottom edge splits it (a new plot there with the signal)
   const edgeOf = (e: React.DragEvent): "right" | "bottom" | null => {
@@ -592,19 +593,19 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             }
             // T46: with several files the chip shows the file's tag (in its colour) instead of the
             // long " · file.csv" - the part that told files apart was cut off; the tooltip has it all
-            const mark = tagged ? fileMark(runs, s.sig) : null;
-            const run = runs.find((r) => r.id === s.sig.split("/")[0]);
+            const tags = tagged && fileMarks(runs, s.sig).some((m) => m.tag);
+            const run = runs.find((r) => r.id === s.sig.split("/")[0]), from = runs.find((r) => r.id === (homeRecording(runs, s.sig) ?? run?.id));
             // lecturer review 3.9: the same signal from several files (six students' Pos) - the tag's letter alone
             // makes the reader look the file up; the chip says the file's short name beside it
-            const bare = (x: string) => x.slice(x.indexOf("/") + 1);
-            const fileShort = mark && run && !s.label && plot.signals.some((o) => o.sig !== s.sig && bare(o.sig) === bare(s.sig))
+            const bare = (x: string) => signalName(runs, x, false);
+            const fileShort = tags && from && from.format !== "derived" && !s.label && plot.signals.some((o) => o.sig !== s.sig && bare(o.sig) === bare(s.sig))
               // UAT: a file joined into a recording says the recording's name ("gusty", not "gusty_6dof")
-              ? shortFileName((runs.find((g) => g.format === "group" && g.group?.members.includes(run.id)) ?? run).name) : null;
+              ? shortFileName((runs.find((g) => g.format === "group" && g.group?.members.includes(from.id)) ?? from).name) : null;
             return (
               <span key={s.sig} className={`${side ? "lrow" : "chip"}${sel ? " sel" : ""}${isHiddenRec(runs, hiddenRecs, s.sig) ? " rec-hidden" : ""}`} role={side ? "listitem" : "button"} tabIndex={0} draggable
                 onMouseEnter={() => useApp.setState({ legendFocus: { plotId: plot.id, sig: s.sig } })}
                 onMouseLeave={() => { if (useApp.getState().legendFocus?.plotId === plot.id) useApp.setState({ legendFocus: null }); }}
-                title={`${s.label || signalName(runs, s.sig)}${run && run.format !== "derived" && run.path ? `\n${run.path}` : ""}${run?.format === "derived" && gridNote(s.sig, runs, lang) ? `\n${gridNote(s.sig, runs, lang)}` : ""}\n\n${t("chipHint")}`}
+                title={`${s.label || signalName(runs, s.sig)}${run && run.format !== "derived" && run.path ? `\n${run.path}` : ""}${run?.format === "derived" ? `\n${madeTip(runs, s.sig, lang)}\n${gridNote(s.sig, runs, lang)}`.trimEnd() : ""}\n\n${t("chipHint")}`}
                 onDragStart={(e) => { e.dataTransfer.setData(CHIP_MIME, JSON.stringify({ plotId: plot.id, sig: s.sig })); e.dataTransfer.effectAllowed = "copyMove"; }}
                 onDragOver={(e) => { if (e.dataTransfer.types.includes(CHIP_MIME)) { e.preventDefault(); e.stopPropagation(); } }}
                 onDrop={(e) => onDrop(e, "y", s.sig)}
@@ -624,10 +625,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                   return <span className={`sw${lk.dashed ? ` dashed ls-${lk.style}` : ""}`} style={lk.dashed ? { color: ink(s.color, theme), opacity: lk.faded ? 0.75 : 1 } : { background: ink(s.color, theme) }} />; })()}
                 {(() => { const tf = run?.signals.find((x) => x.id === s.sig)?.transform;      // MR9; IV1: a made signal's steps too
                   return tf && <span className="tf-badge chip-fx" title={fxTitle(tf)}>ƒ</span>; })()}
-                {mark && <span className="file-tag" style={tagStyle(mark.color)} title={run?.name}>{mark.tag}</span>}
+                <FileTag runs={runs} sig={s.sig} /><MadeMark runs={runs} sig={s.sig} />
                 {/* NC-7: with values, a delta or the window's statistics beside it the name keeps up to 14 letters - which line
                     it is comes before a number about it ("Fl…", "Temp o…", and with the statistics on no name at all) */}
-                {(() => { const nm = s.label || signalName(runs, s.sig, !mark); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}><Named name={nm} /></span>; })()}
+                {(() => { const nm = s.label || signalName(runs, s.sig, !tags); return <span className="nm" style={side ? undefined : nm.length <= 14 ? { flex: "none" } : { minWidth: "7.5em" }}><Named name={nm} /></span>; })()}
                 {fileShort && <bdi className="chip-file" dir="ltr">{fileShort}</bdi>}
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}

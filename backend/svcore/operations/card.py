@@ -75,6 +75,9 @@ class Place:
     title: Optional[Words] = None           # Ctrl+K, while nothing it can act on is selected. None: the card's label
     find: Optional[Words] = None            # the other words Ctrl+K finds it by
     help: Optional[Words] = None            # Ctrl+K's one line. None: the card's hint
+    fits: Tuple[str, ...] = ()              # only for signals known to be in one of these units (radians for "to degrees")
+    ask: Optional[Tuple[str, Words]] = None    # an option asked for by a press there: its key, and the words of the question
+    main: bool = False                      # stays in the menu itself when the menu has no room for all its rows
     command: str = ""                       # its id in Ctrl+K where that is not sel-<id> (kept: the last ones used are saved by it)
 
 

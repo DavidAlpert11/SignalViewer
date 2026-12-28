@@ -94,7 +94,7 @@ export const MENU_COMMANDS: Command[] = [
   { id: "fx-made", labelKey: "mrfEditMade", group: "cmdGLine", needs: "linemade", run: (c) => fx(c, "made") },
   { id: "fx-delete", labelKey: "mrfDelete", group: "cmdGLine", needs: "linemade", run: (c) => fx(c, "delete") },
   // IV3: Make also for ▸ - its files, in place
-  { id: "fx-also", labelKey: "alsoFor", group: "cmdGLine", needs: "linemade", run: () => {},
+  { id: "fx-also", labelKey: "alsoFor", group: "cmdGLine", needs: "lineworked", run: () => {},
     sub: (_tr, c) => menuSub("fx-also", fxGroups([c.line!.sig]).flatMap((g) => g.actions.find((a) => a.id === "also")?.items ?? [])) },
   { id: "glance-pin", labelKey: "cmd_glance-pin", group: "cmdGLine", needs: "line", run: () => {}, sub: (t, c) => {
     const name = c.line!.sig.slice(c.line!.sig.indexOf("/") + 1);

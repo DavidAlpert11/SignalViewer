@@ -1012,7 +1012,7 @@ table.vals.dualtbl th:first-child { width: 26%; }
 .fx-quick button { height: 24px; min-width: 26px; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--r-s); background: var(--bg); color: var(--ink); cursor: pointer; font-size: var(--fs-sm); }
 .fx-quick button:hover { border-color: var(--line-strong); }
 .fx-help, .fx-err { font-size: var(--fs-sm); margin: 2px 0 0; }
-.confirm-text { margin: 0 0 8px; line-height: 1.55; overflow-wrap: anywhere; }
+.confirm-text { white-space: pre-line; margin: 0 0 8px; line-height: 1.55; overflow-wrap: anywhere; }
 .confirm-warn { margin: 0 0 8px; color: var(--warn); }
 .gridpick { z-index: 90; }
 .link-edits { position: relative; height: var(--ctl-h); }
@@ -1167,6 +1167,10 @@ table.cmp-sub tr.base td { color: var(--muted); }
 .sig-wrap .sig { flex: 1; min-width: 0; }
 .sig-pick { margin-inline-start: 10px; flex: none; }
 .sig.pickable.deep { padding-inline-start: 18px; }
+.confirm-tick { align-items: flex-start; margin-top: 12px; }
+.confirm-tick-note { display: block; margin-top: 2px; }
+/* DRV-1: a signal made here (its name follows); a change made on a signal is the framed ƒ */
+.made-fx { flex: none; margin-inline-end: 4px; font-style: italic; font-weight: 600; color: var(--muted); }
 .tf-badge { margin-inline-start: auto; font-style: italic; font-weight: 700; color: var(--accent, var(--ink-strong)); border: 1px solid var(--line-strong); border-radius: var(--r-s); padding: 0 5px; font-size: var(--fs-s); }
 .pick-actions { display: flex; align-items: center; gap: var(--sp-2); padding: 8px 10px; border-top: 1px solid var(--line); background: var(--panel-2); }
 .pick-count { flex: 1; font-weight: 600; color: var(--ink-strong); }

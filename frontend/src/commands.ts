@@ -60,7 +60,7 @@ import type { Icon } from "./icons";
  *  chips or rows - one or more, exactly two, three or more, the same signals of two recordings), two cursors, two
  *  files, a plot with two lines / two recordings. Unmet: the command is listed greyed with what to do. */
 export type Need = "line" | "plot" | "plotc" | "file" | "sel1" | "sel2" | "sel3" | "tworec" | "pairs" | "twofiles" | "span" | "twolines" | "tworecplot" | "plots2"
-  | "selmany" | "selvec" | "linechanged" | "linemade" | "threerecplot" | "map";
+  | "selmany" | "selvec" | "linechanged" | "linemade" | "lineworked" | "threerecplot" | "map";
 
 type Tr = (k: TKey, p?: Record<string, string | number>) => string;
 
@@ -149,6 +149,7 @@ export function needMet(n: Need | undefined, c: Ctx): boolean {
     case "selvec": return c.sel.length >= 3;
     case "linechanged": return !!c.line && !!st().runs.some((r) => r.signals.some((s) => s.id === c.line!.sig && s.transform));
     case "linemade": return !!c.line && c.line.sig.startsWith("derived/");
+    case "lineworked": return !!c.line && (needMet("linechanged", c) || needMet("linemade", c));
     case "threerecplot": return !!c.plot && plotRecs(c.plot).length >= 3;
     case "map": return !!c.plot && isMapPlot(c.plot) || !!activeTab(st().ws)?.plots.some((p) => isMapPlot(p) && (p.objects?.length ?? 0) > 0);
   }

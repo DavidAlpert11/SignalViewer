@@ -1,10 +1,13 @@
 import type { RunInfo } from "./api";
 import { signalName } from "./pairs";
-import { copyBase, homeRecording, listRecordings } from "./recordings";
+import { homeRecording, listRecordings, shortMade } from "./recordings";
 
-/** A signal's name; a made signal's copy for another file without that file (IV3: "x (run_b.csv)" is the same signal
- *  as "x" of file A - they pair across recordings by name). */
-export const madeName = (runs: RunInfo[]) => { const nm = signalName(runs); return (id: string) => (id.startsWith("derived/") ? copyBase(runs, nm(id)) : nm(id)); };
+/** A signal's name; a made signal's without the files its stored name holds (IV3: "x (run_b.csv)" is the same signal as
+ *  "x" of file A - they pair across recordings by name). */
+export const madeName = (runs: RunInfo[]) => {
+  const nm = signalName(runs), made = new Map(runs.find((r) => r.format === "derived")?.signals.map((s) => [s.id, s]));
+  return (id: string) => { const s = made.get(id); return s ? shortMade(runs, s) : nm(id); };
+};
 
 /** What each signal is called in the items and the results: its name without the unit, with its recording's tag when
  *  the selection spans two or more recordings ("Roll·A"). A dot would read as a group: shown as "·". */

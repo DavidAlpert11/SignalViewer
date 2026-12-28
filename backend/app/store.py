@@ -1119,7 +1119,9 @@ class Store:
         # M3 (student review): the result's unit, written after its name as a file's header writes it ("x [rad]"):
         # given, or followed from the operation and its sources' units ("auto"; also for a name made here).
         # A name given by a caller without unit= (a template, a session) is kept exactly - others refer to it.
-        if not legacy and unit != "" and not unit_of(base):
+        # ("rad(Roll)": what stands in the brackets is the signal it is made of, not a unit)
+        of_source = unit_of(base) in {re.sub(r"\s*\[[^\[\]]*\]\s*$", "", s.partition("/")[2]) for s in sources}
+        if not legacy and unit != "" and (of_source or not unit_of(base)):
             want = unit.strip() if unit and unit != "auto" else None
             if want is None and (unit == "auto" or not (name or "").strip()):
                 want = infer_unit(op, params, [self._unit_of_signal(s) for s in sources])

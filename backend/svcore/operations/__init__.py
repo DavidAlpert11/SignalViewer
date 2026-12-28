@@ -80,7 +80,8 @@ def public() -> List[Dict[str, Any]]:
     return [{"id": c.id, "label": c.label, "hint": c.hint, "needs": c.needs, "takes": c.takes, "order": c.order,
              # what it makes of its sources' names: "{A} − {B}", "mean({A})" with the names, a comma between them, for {A}
              "reads": c.name(["{A}", "{B}"] if c.takes == "two" else ["{A}"], {}) or None,
-             "offered": {k: {"order": p.order, "label": p.label, "title": p.title, "find": p.find, "help": p.help, "command": p.command} for k, p in c.offered.items()},
+             "offered": {k: {"order": p.order, "label": p.label, "title": p.title, "find": p.find, "help": p.help, "command": p.command,
+                             "fits": list(p.fits), "ask": p.ask and {"key": p.ask[0], "label": p.ask[1]}, "main": p.main} for k, p in c.offered.items()},
              "rules": sorted(c.rules), "editable": c.editable and c.compute is not None, "formula": c.formula is not None, "in_place": c.step is not None, "change": _change(c),
              "components": c.components and list(c.components),
              "options": [{"key": o.key, "label": o.label, "kind": o.kind, "default": o.default, "auto": o.auto, "unit": o.unit, "min": o.min,

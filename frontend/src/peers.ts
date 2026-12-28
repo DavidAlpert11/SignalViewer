@@ -4,7 +4,7 @@
      from the peers of its sources, all in one other file (derivative(Speed) of run_a <-> of run_b).
    Used by Link plots (add / remove in every file), Link operations (an edit or a new signal made on
    one file is made on the others) and Add a run with the same work. */
-import { api, type RunInfo, type SignalInfo } from "./api";
+import { api, type RunInfo, type SignalInfo, type SignalTransform } from "./api";
 import { translate } from "./i18n";
 import type { PlotSignal, Workspace } from "./store/model";
 import { colorLines, newPlotSignal, sameSignalKey } from "./store/selectors";
@@ -186,6 +186,36 @@ export function alsoTargets(runs: RunInfo[], id: string): { rec: Recording; has:
   return listRecordings(runs).filter((r) => r.id !== homeRec)
     .map((rec) => { const has = !!mapTo(runs, id, rec.id); return { rec, has, can: has || canMake(runs, id, rec.id) }; });
 }
+/** DRV-1: the other files made signals can be made for: each with whether one of them is missing there and can be made. */
+export interface OtherFile { rec: Recording; need: boolean; can: boolean }
+export function otherFiles(runs: RunInfo[], ids: string[]): OtherFile[] {
+  const out = new Map<string, OtherFile>();
+  for (const id of ids) for (const x of alsoTargets(runs, id)) {
+    const e = out.get(x.rec.id) ?? { rec: x.rec, need: false, can: false };
+    if (!x.has) { e.need = true; e.can ||= x.can; }
+    out.set(x.rec.id, e);
+  }
+  return [...out.values()];
+}
+/** The files where these can be made and are not yet. */
+export const openFor = (runs: RunInfo[], ids: string[]): string[] => otherFiles(runs, ids).filter((x) => x.need && x.can).map((x) => x.rec.id);
+
+/** DRV-1: a change on a signal itself, for the same signal of another file: could it be made there - every {Name} it reads is in that file
+ *  (on a made signal {Name} is another made one, of this file: never carried). */
+export function canCarry(runs: RunInfo[], tf: SignalTransform | null | undefined, to: string): boolean {
+  const own = runOf(to);
+  return [...String(tf?.expr ?? "").matchAll(/\{([^{}]+)\}/g)].every(([, x]) => x.trim().startsWith("@") || own !== DERIVED && !!sigOf(runs, `${own}/${x.trim()}`));
+}
+/** The same signals in every other recording (the made ones: their copies), where `ok`, and in how many files; those of `ids` left out. */
+export function sameElsewhere(runs: RunInfo[], ids: string[], ok: (there: SignalInfo, of: string) => boolean = () => true): { ids: string[]; files: string[]; of: Map<string, string> } {
+  const of = new Map<string, string>(), files = new Set<string>();
+  for (const id of ids) for (const x of alsoTargets(runs, id)) {
+    const there = x.has ? mapTo(runs, id, x.rec.id) : null, s = there && !ids.includes(there) && !of.has(there) ? sigOf(runs, there) : undefined;
+    if (s && ok(s, id)) { of.set(s.id, id); files.add(x.rec.id); }
+  }
+  return { ids: [...of.keys()], files: [...files], of };
+}
+
 /** Could `id` be made in file `to`: every free source there, a derived one made there or makeable. */
 function canMake(runs: RunInfo[], id: string, to: string, depth = 0): boolean {
   if (runOf(id) !== DERIVED) return !!mapTo(runs, id, to);

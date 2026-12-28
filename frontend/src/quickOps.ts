@@ -125,9 +125,9 @@ export function quickOpItems(sel: string[], plotId?: string, room?: number): Men
     out.push(...pairOpItems(a, b, plotId));   // ANC C4 / C5: delay and correlation, frequency response A -> B
   } else {
     const names = ids.map((id) => lab.get(id)!);
-    for (const { c, cmd } of manyOps()) {
+    for (const { c, cmd, at } of manyOps()) {
       const sym = readsOf(c.id, names);
-      out.push({ cmd, label: labelOver(c, names), run: go(() => makeOne(c.id, ids, sym.length <= 60 ? fix(sym) : undefined, plotId)) });
+      out.push({ cmd, ...(at.main ? { main: true } : {}), label: labelOver(c, names), run: go(() => makeOne(c.id, ids, sym.length <= 60 ? fix(sym) : undefined, plotId)) });
     }
     // the baseline: the first chosen, or any other one
     out.push({ cmd: "sel-difffrom", label: tr("mroDiffFrom"), run: () => {}, items: ids.map((base, i) => ({
