@@ -45,6 +45,8 @@ _HEAR = threading.RLock()                 # what a manager left is taken once
 _MANAGING: Dict[str, Dict[str, Any]] = {}  # in the manager process: study -> what it tells the app (manager.tell)
 _ENTRY: Dict[str, Dict[str, Any]] = {}     # ... -> its line in the list of what runs (jobs.py)
 _ALONE: Set[str] = set()                   # ... its paused round was stopped: nobody was there
+_WAITS: Dict[str, Tuple[Any, float]] = {}  # ... its paused round: (the pause, when somebody was last there), awake time when both were so
+_LIST_LOCK = threading.RLock()             # ... the line is written by two threads
 ENTRY_EVERY_S = 2.0
 MAX_ROUNDS_UNSAID = 30                     # one press never goes on for ever: a study that sets no number of rounds, runs or hours
 Measure = Callable[[studies.Study], Dict[str, Any]]
@@ -105,6 +107,7 @@ def _hear_stop(s: studies.Study, ended: threading.Event) -> None:
             t = outside.now()
             if slept(looked, t):
                 SLEPT[_key(s)] = {"from": looked, "to": t}
+                _WAITS.pop(_key(s), None)                  # (a clock that goes on in sleep: the hour is counted from the wake)
                 if _key(s) in _MANAGING:
                     _MANAGING[_key(s)]["slept"] = SLEPT[_key(s)]
                     manager.tell(_key(s), _MANAGING[_key(s)])
@@ -129,7 +132,21 @@ def _hear_stop(s: studies.Study, ended: threading.Event) -> None:
 
 def _list(key: str, rdir: Optional[str]) -> None:
     """The manager's line in the list: the round's counts from its journal (cheap), and - D - a round that paused after its
-    first failures is ended when nobody has been there to answer for an hour."""
+    first failures is ended when nobody has been there to answer for an hour. Not once the line says how it ended."""
+    with _LIST_LOCK:
+        if not _ENTRY[key].get("ended_at"):
+            _listed(key, rdir)
+
+
+def _list_ended(key: str, **how: Any) -> None:
+    """The line's last word."""
+    with _LIST_LOCK:
+        _list(key, None)
+        _ENTRY[key].update(how)
+        jobs.write(_ENTRY[key])
+
+
+def _listed(key: str, rdir: Optional[str]) -> None:
     e = _ENTRY[key]
     if rdir:
         j, rec = night.read(rdir), L._read_record(rdir)
@@ -147,7 +164,13 @@ def _list(key: str, rdir: Optional[str]) -> None:
         e.update(left=0, running=0, stuck=None)
     jobs.write(e)
     paused, alone = e.get("stuck"), float(os.environ.get("SV_PAUSE_ALONE_S") or 3600)
-    if paused and key not in _ALONE and outside.now() - max(float(paused["at"]), jobs.seen_at()) > alone:
+    if not paused:
+        _WAITS.pop(key, None)
+        return
+    since = (paused.get("at"), jobs.somebody_at())
+    if _WAITS.get(key, (None, 0.0))[0] != since:           # counted in time the computer was awake, from the last of the two
+        _WAITS[key] = (since, outside.tick())
+    if key not in _ALONE and outside.tick() - _WAITS[key][1] > alone:
         _ALONE.add(key)
         _STOP[key] = True
         try:
@@ -175,6 +198,18 @@ def _snapshot(s: studies.Study, back: int) -> int:
         return back
 
 
+def _going_round(s: studies.Study) -> Optional[int]:
+    """The round Stop now is for: the one whose runs go here, else the last one that was sent and has not ended - a farm's
+    has no runs of ours, and is waited for all the same (its `cancel` command is run)."""
+    r = L.running_round(s)
+    if r is not None:
+        return r.round
+    if not s.history:
+        return None
+    rec = L._read_record(L.round_dir(s, s.history[-1]))
+    return s.history[-1].round if rec.get("started") and not rec.get("ended") else None
+
+
 def _hear_asked(s: studies.Study, asked_now: set) -> None:
     how = study_lock.stop_asked(s.path)
     if how == "go_on":
@@ -188,12 +223,13 @@ def _hear_asked(s: studies.Study, asked_now: set) -> None:
         if how == "now":
             try:
                 st = studies.load(s.path)
-                k = st.history[-1].round if st.history else 0
-                if _key(s) in _MANAGING and not L.running(st):
-                    _STOP_NEXT.add(_key(s))
-                if L.running(st) and k not in asked_now:         # a round that was just being sent too, once its runs are going
+                k = _going_round(st)
+                if k is None:
+                    if _key(s) in _MANAGING:                  # a round that is still being made: ended as soon as it is sent
+                        _STOP_NEXT.add(_key(s))
+                elif k not in asked_now:
                     asked_now.add(k)
-                    L.stop_now(st)
+                    L.stop_now(st, k)
             except (OSError, ValueError, L.LauncherError):
                 pass
 
@@ -455,7 +491,8 @@ def _wait_free(s: studies.Study) -> None:
 def _start_manager(s: studies.Study, ask: Dict[str, Any]) -> bool:
     """False: a folder no lock can be made in - this process runs it."""
     try:
-        return manager.start(s.path, ask)
+        with _HEAR:                        # (nobody takes what is being written for what an old manager left)
+            return manager.start(s.path, ask)
     except study_lock.StudyBusy as e:
         raise Busy(e) from None
     except OSError as e:
@@ -595,12 +632,25 @@ def _hear_manager(path: str) -> bool:
         if st.get("late"):
             L.LATE[path] = {int(k): v for k, v in st["late"].items()}
         if not st.get("ended"):
-            log = st.get("log") or ""
-            ERRORS[path] = ENDED_UNSAID + (f" Its output ends with:\n{log}" if "Traceback" in log else "")
+            _unsaid(path, st)
             study_lock.clear_dead(path)
             _LOOKED.pop(path, None)
             settle(path)
     return False
+
+
+def _unsaid(path: str, st: Dict[str, Any]) -> None:
+    """A manager that is over and whose state does not say how: on a full disk its last word could not be written beside the
+    study - the list's line may have it; else the disk, else: it ended without a word."""
+    e = jobs.read(jobs.id_of(path)) or {}
+    if e.get("ended_at") and e.get("how") != "died" and st.get("pid") in (None, e.get("pid")) and float(e.get("began") or 0) >= float(st.get("at") or 0) - 1:
+        if e.get("error"):
+            ERRORS[path] = e["error"]
+    elif night._free(os.path.dirname(path)) < night.NO_ROOM:
+        ERRORS[path] = night.disk_full(os.path.dirname(path))
+    else:
+        log = st.get("log") or ""
+        ERRORS[path] = ENDED_UNSAID + (f" Its output ends with:\n{log}" if "Traceback" in log else "")
 
 
 # ------------------------------------------------------------------ one round
@@ -2828,7 +2878,7 @@ def _job(s: studies.Study, action: str, max_rounds: Optional[int], measure_fn: O
         ERRORS[_key(st)] = night.disk_said(e, st.folder)
 
 
-def manage(path: str, measures: Dict[str, Measure]) -> int:
+def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
     """The manager process (`study _manage STUDY`): what the app asked, run as its own thread would have. measures: those
     the app may ask for by name (the demo's)."""
     if manager.PYTHONPATH_WAS in os.environ:           # the runs see the app's environment, not this process's way in
@@ -2839,10 +2889,13 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
     key = os.path.abspath(path)
     asked = manager.read_state(key) or {}
     ask = dict(asked.get("ask") or {})
-    if not ask:
+    if not ask or asked.get("token") != token:          # (another one was started since: the study is that one's)
         return 2
-    study_lock.take_over(key, asked["token"])
-    said = _MANAGING[key] = {"token": asked["token"], "ended": False}
+    try:
+        study_lock.take_over(key, token)
+    except study_lock.StudyBusy:
+        return 2
+    said = _MANAGING[key] = {"token": token, "at": asked.get("at"), "pid": os.getpid(), "ended": False}
     manager.tell(key, said)
     listed = _ENTRY[key] = manager.entry(key, who="app", action=ask.get("action") or ask.get("send"))
     jobs.ME = listed["id"]
@@ -2853,7 +2906,7 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
     except (OSError, ValueError) as e:
         with study_lock.running(key):
             manager.tell(key, {**said, "ended": True, "error": str(e)})
-        jobs.write({**listed, "ended_at": outside.now(), "how": "error", "error": str(e)})
+        _list_ended(key, ended_at=outside.now(), how="error", error=str(e), unseen=jobs.unseen())
         return 1
     sending = "send" in ask
     typed, per = s.launcher.local_workers, s.launcher.extra.get("cores_per_run")
@@ -2873,12 +2926,13 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
         # said before the lock is let go: who finds no runner finds the last word
         manager.tell(key, {**said, "ended": True, "error": ERRORS.get(key), "slept": SLEPT.get(key), "late": L.LATE.get(key)})
         now = points(studies.load(key))
-        _list(key, None)
         if "refused" in said:                          # nothing was started: it is not something that ran
-            jobs.remove(listed["id"])
+            with _LIST_LOCK:
+                listed["ended_at"] = outside.now()
+                jobs.remove(listed["id"])
             return 0
-        jobs.write({**listed, "ended_at": outside.now(), "error": ERRORS.get(key), "unseen": jobs.unseen(),
-                    "how": how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else (now[-1].get("stop") if now else None) or "done")})
+        _list_ended(key, ended_at=outside.now(), error=ERRORS.get(key), unseen=jobs.unseen(),
+                    how=how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else (now[-1].get("stop") if now else None) or "done"))
     return 0
 
 
@@ -2901,12 +2955,13 @@ def stop(s: studies.Study, now: bool = False) -> None:
     """Stop after the round that is running (its runs finish; nothing new is sent); now: its runs are ended too."""
     if stop_elsewhere(s, now) is None:               # another program's loop hears it through its lock
         _STOP[_key(s)] = True
-        if now and L.running(s):
-            L.stop_now(s)
-        elif now and busy(s):
+        if not now:
+            return
+        k = _going_round(s)
+        if k is None and busy(s):
             _STOP_NEXT.add(_key(s))
-        elif now:
-            L.stop_now(s)
+        else:
+            L.stop_now(s, k)
 
 
 def reset(s: studies.Study, path: Optional[str] = None) -> None:

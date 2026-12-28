@@ -88,7 +88,7 @@ def forget_asked(job: str) -> None:
 
 def alive(e: Dict[str, Any]) -> bool:
     pid = int(e.get("pid") or 0)
-    if not pid or not study_lock._pid_alive(pid):
+    if not pid or study_lock.other_boot(e.get("boot")) or not study_lock._pid_alive(pid):
         return False
     born = study_lock._born(pid)
     return not (born and e.get("born") and born != e["born"])
@@ -287,27 +287,35 @@ class Turns:
 
 # ------------------------------------------------------------------ is somebody looking?
 
-_SEEN = [0.0]
+_SEEN: Dict[str, float] = {}
 
 
-def seen() -> None:
-    """An open page of the app asked for something: somebody is there (kept only while something is listed)."""
-    if time.time() - _SEEN[0] < SEEN_EVERY_S or not os.path.isdir(folder()):
-        return
-    _SEEN[0] = time.time()
+def seen(active: bool = False) -> None:
+    """An open page of the app asked for something (`page`); active: somebody pressed a key or moved the pointer in it in the
+    last hour (`somebody`). Kept only while something is listed."""
+    for name in ("page", "somebody") if active else ("page",):
+        if time.time() - _SEEN.get(name, 0.0) < SEEN_EVERY_S or not os.path.isdir(folder()):
+            continue
+        _SEEN[name] = time.time()
+        try:
+            with open(os.path.join(folder(), name), "w", encoding="utf-8") as f:
+                f.write("")
+        except OSError:
+            pass
+
+
+def _when(name: str) -> float:
     try:
-        with open(os.path.join(folder(), "page"), "w", encoding="utf-8") as f:
-            f.write("")
+        return os.path.getmtime(os.path.join(folder(), name))
     except OSError:
-        pass
+        return 0.0
 
 
 def unseen() -> bool:
-    return time.time() - seen_at() > UNSEEN_S
+    """No page is open: what ends now is told when one opens."""
+    return time.time() - _when("page") > UNSEEN_S
 
 
-def seen_at() -> float:
-    try:
-        return os.path.getmtime(os.path.join(folder(), "page"))
-    except OSError:
-        return 0.0
+def somebody_at() -> float:
+    """When somebody was last there, by an open page."""
+    return _when("somebody")

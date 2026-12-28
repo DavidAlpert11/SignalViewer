@@ -15,13 +15,15 @@ import datetime
 import json
 import os
 import socket
+import subprocess
 import sys
 import threading
 import time
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from svcore.atomic import atomic_write, read_text
+from svcore.launch import outside
 
 CODE = "study_busy"                       # the refusal's code (the page says it in the user's language)
 WRITE_WAIT_S = 5.0
@@ -87,6 +89,39 @@ def _pid_alive(pid: int) -> bool:
     return True
 
 
+_BOOT: List[Optional[str]] = []
+_BORN: Dict[int, Tuple[float, Optional[str]]] = {}      # macOS: a process asked about a moment ago (asking starts `ps`)
+
+
+def _say(args: List[str]) -> Optional[str]:
+    try:
+        out = subprocess.run(args, capture_output=True, text=True, timeout=10, env={**os.environ, "LC_ALL": "C"}, **outside.quiet())
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return out.stdout.strip() or None
+
+
+def boot() -> Optional[str]:
+    """This start of the computer, as the system names it: what was written before it is of a process that is gone, whoever
+    has its number now. None: the system does not say (Windows: a process's start time there names it for ever)."""
+    if not _BOOT:
+        got = None
+        if sys.platform == "darwin":
+            got = _say(["sysctl", "-n", "kern.boottime"])
+        elif sys.platform.startswith("linux"):
+            try:
+                got = read_text("/proc/sys/kernel/random/boot_id").strip() or None
+            except OSError:
+                pass
+        _BOOT.append(got)
+    return _BOOT[0]
+
+
+def other_boot(said: Any) -> bool:
+    """`said` (a lock's, a list entry's `boot`) is of an earlier start of the computer."""
+    return bool(said and boot() and said != boot())
+
+
 def _born(pid: int) -> Optional[str]:
     """When the process started, as the system says it: a process number is given again after a restart. None: not
     known here (then the number alone decides)."""
@@ -102,6 +137,11 @@ def _born(pid: int) -> Optional[str]:
                 return str(t[0].value) if k32.GetProcessTimes(h, *[ctypes.byref(x) for x in t]) else None
             finally:
                 k32.CloseHandle(h)
+        if sys.platform == "darwin":
+            had = _BORN.get(pid)
+            if had is None or time.monotonic() - had[0] > 2.0:
+                had = _BORN[pid] = (time.monotonic(), _say(["ps", "-o", "lstart=", "-p", str(pid)]))
+            return had[1]
         with open(f"/proc/{pid}/stat", encoding="utf-8", errors="replace") as f:
             return f.read().rpartition(")")[2].split()[19]
     except (OSError, IndexError, ValueError):
@@ -126,6 +166,8 @@ def _dead(file: str, info: Dict[str, Any]) -> bool:
             return False
     if info.get("host") != host():
         return False
+    if other_boot(info.get("boot")):
+        return True
     pid = int(info["pid"])
     if pid == os.getpid():
         return _HELD.get(file) != info.get("token")
@@ -187,10 +229,10 @@ def entered(study_path: str) -> bool:
 
 def take_over(study_path: str, token: str) -> None:
     """In the manager: the lock the app took for it is its own now (the same token, so a stop already asked is heard).
-    Raises StudyBusy when the lock is not that one any more."""
+    Raises StudyBusy when the lock is not that one any more, or a manager has it already."""
     file = lock_file(study_path)
     info = _read(file) or {}
-    if info.get("token") != token:
+    if info.get("token") != token or info.get("by") == MANAGER:
         raise StudyBusy({**info, "file": file})
     atomic_write(file, json.dumps({**info, "by": MANAGER, "pid": os.getpid(), "born": _born(os.getpid()),
                                    "app": {"pid": info.get("pid"), "born": info.get("born")}}))
@@ -245,7 +287,7 @@ def acquire(study_path: str, round_: Optional[int] = None) -> str:
     """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes."""
     file = lock_file(study_path)
     token = f"{os.getpid()}-{time.time_ns()}"
-    info = {"by": who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "token": token,
+    info = {"by": who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "boot": boot(), "token": token,
             "since": datetime.datetime.now().isoformat(timespec="seconds"), "round": round_}
     for _ in range(100):
         try:

@@ -74,7 +74,7 @@ def times(rdir: str) -> Dict[str, List[Optional[float]]]:
 
 def _alive(r: Dict[str, Any]) -> bool:
     pid = r.get("pid")
-    if not pid or r.get("t1") or not study_lock._pid_alive(int(pid)):
+    if not pid or r.get("t1") or study_lock.other_boot(r.get("boot")) or not study_lock._pid_alive(int(pid)):
         return False
     born = study_lock._born(int(pid))
     return not (born and r.get("born") and born != r["born"])
@@ -87,7 +87,7 @@ SENDING: Dict[str, int] = {}            # round folder -> the thread that is sen
 
 def here() -> Dict[str, Any]:
     """Who runs a round's runs, for its record."""
-    return {"pid": os.getpid(), "host": study_lock.host(), "born": study_lock._born(os.getpid())}
+    return {"pid": os.getpid(), "host": study_lock.host(), "born": study_lock._born(os.getpid()), "boot": study_lock.boot()}
 
 
 def _gone(s: Any, rdir: str, rec: Dict[str, Any]) -> bool:

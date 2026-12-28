@@ -885,7 +885,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["_manage"]:       # the app's own manager process (svcore/launch/manager.py): not a command of the user's
         demo, loop = _loops()
-        return loop.manage(argv[1], {"demo": demo.measure})
+        return loop.manage(argv[1], argv[2] if len(argv) > 2 else "", {"demo": demo.measure})
     a = parser().parse_args(argv)
     return a.fn(a)
 

@@ -42,9 +42,13 @@ WINDOW_NOTE = {"browserReason": "", "mode": ""}   # mode: window / app-window / 
 SERVER_START = f"{os.getpid()}-{time.time_ns()}"
 
 
+class Ping(BaseModel):
+    active: bool = False             # a key or a pointer in this page in the last hour
+
+
 @router.post("/api/ping")
-def ping():
-    jobs.seen()                      # SWP-1: a manager of rounds asks whether somebody is there (a paused round)
+def ping(req: Optional[Ping] = None):
+    jobs.seen(bool(req and req.active))      # SWP-1: a manager of rounds asks whether somebody is there (a paused round)
     WATCHDOG["last"] = time.time()
     WATCHDOG["bye"] = None
     return {"ok": True, "start": SERVER_START}       # RB-1: a page that outlived a restart sees another id

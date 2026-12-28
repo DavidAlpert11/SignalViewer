@@ -52,17 +52,20 @@ def start(path: str, ask: Dict[str, Any]) -> bool:
         return False
     study_lock.handing(path)
     try:
-        atomic_write(state_file(path), json.dumps({"token": study_lock._HELD[file], "ask": ask, "ended": False}))
+        token = study_lock._HELD[file]
+        atomic_write(state_file(path), json.dumps({"token": token, "at": time.time(), "ask": ask, "ended": False}))
         env = processes._cli_env()
         cwd = None
         if not getattr(sys, "frozen", False):
             env[PYTHONPATH_WAS] = os.environ.get("PYTHONPATH", "")
             cwd = env["PYTHONPATH"].split(os.pathsep)[0]          # (`-m` looks in the folder it starts in first)
-        own: Dict[str, Any] = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NEW_PROCESS_GROUP}     # type: ignore[attr-defined]
-                               if sys.platform == "win32" else {"start_new_session": True})      # it goes on when the app ends
+        own: Dict[str, Any] = {**outside.quiet(), "stdin": subprocess.DEVNULL}          # (no window of its own, nothing to read)
+        if sys.platform == "win32":
+            own["creationflags"] = own.get("creationflags", 0) | subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NEW_PROCESS_GROUP     # type: ignore[attr-defined]
+        else:
+            own["start_new_session"] = True          # it goes on when the app ends
         with open(state_file(path, "rounds.log"), "wb") as log:
-            proc = subprocess.Popen([*basics.study_cli(), "_manage", path], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
-                                    stdout=log, stderr=subprocess.STDOUT, **own)
+            proc = subprocess.Popen([*basics.study_cli(), "_manage", path, token], cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, **own)
     except OSError:
         study_lock.handed(path, gone=True)
         _remove(path)
@@ -87,7 +90,7 @@ def _watch(path: str, proc: subprocess.Popen) -> None:
 def entry(path: str, **more: Any) -> Dict[str, Any]:
     """The manager's own line in the list of what runs (jobs.py), written as it starts."""
     path = os.path.abspath(path)
-    e = {"id": jobs.id_of(path), "study": path, "pid": os.getpid(), "born": study_lock._born(os.getpid()), "host": study_lock.host(),
+    e = {"id": jobs.id_of(path), "study": path, "pid": os.getpid(), "born": study_lock._born(os.getpid()), "boot": study_lock.boot(), "host": study_lock.host(),
          "began": time.time(), "at_once": None, "cores_per_run": 1, "priority": "normal", "paused": False, **more}
     jobs.forget_asked(e["id"])
     jobs.write(e)
@@ -130,6 +133,8 @@ def ended(path: str) -> Optional[Dict[str, Any]]:
         return None
     if not st.get("ended"):
         st["log"] = basics._tail(state_file(path, "rounds.log"))
+    if study_lock.held(path) or study_lock.runner(path) is not None:      # one was started while it was read: this is its, not an old one's
+        return None
     _remove(path)
     return st
 
