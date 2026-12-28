@@ -1,7 +1,8 @@
 import { api, type OperationStep as Step, type RunInfo, type SignalTransform } from "./api";
 import { useApp } from "./store";
 import { translate } from "./i18n";
-import { withEditPeers } from "./peers";
+import { canCarry, sameElsewhere, withEditPeers } from "./peers";
+import { forOthers } from "./madeMessage";
 import { signalUnit } from "./units";
 import { displayX } from "./xRefs";
 
@@ -14,13 +15,20 @@ export function describeTransform(tf?: SignalTransform | null): string {
   return `y = ${f}` + (tf.dt ? `,  t ${tf.dt > 0 ? "+" : "−"} ${Math.abs(tf.dt)}` : "") + (tf.unit ? `  [${tf.unit}]` : "");
 }
 
-/** Apply (or clear with null) the same change on many signals; one toast offers Undo. */
+/** DRV-1: a change made on one file's signals, offered for the same signals of the other files (with Link operations on they
+ *  have it already). `ok`: where it can be made; `run` makes it there, as this one was made;
+ *  `offer` false: this is that press. */
+function forTheRest(offer: boolean, ids: string[], ok: (there: RunInfo["signals"][number], of: string) => boolean, run: (ids: string[]) => Promise<unknown>) {
+  const st = useApp.getState(), rest = st.linkEdits || !offer ? null : sameElsewhere(st.runs, ids, ok);
+  return rest?.ids.length ? { ms: 15000, action2: { label: forOthers(rest.files.length), run: () => { run(rest.ids).catch((e) => useApp.getState().toast({ kind: "error", text: String((e as Error).message) })); } } } : {};
+}
 /** The made signals computed from one of `ids` whose unit shown is another one now. */
 function unitDependents(before: RunInfo[], after: RunInfo[], ids: string[]): string[] {
   const turned = ids.filter((id) => (signalUnit(before, id) ?? "") !== (signalUnit(after, id) ?? ""));
   return (after.find((r) => r.format === "derived")?.signals ?? []).filter((d) => d.sources?.some((x) => turned.includes(x))).map((d) => d.name);
 }
-export async function applyTransform(ids: string[], tf: SignalTransform | null) {
+/** Apply (or clear with null) the same change on many signals; one toast offers Undo. */
+export async function applyTransform(ids: string[], tf: SignalTransform | null, offer = true) {
   ids = withEditPeers(ids);                                   // Link operations: the other files too
   const st = useApp.getState();
   const L = st.lang;
@@ -32,6 +40,7 @@ export async function applyTransform(ids: string[], tf: SignalTransform | null) 
       // NC2-A: what was made from it is computed again from the new unit, under the name (and the unit) it had
       + ((made) => (made.length ? " " + translate(L, "tfMadeFollow", { list: made.slice(0, 4).join(", ") + (made.length > 4 ? "…" : "") }) : ""))(unitDependents(st.runs, r.runs, ids)),
     ...(unitDependents(st.runs, r.runs, ids).length ? { ms: 15000 } : {}),
+    ...forTheRest(offer, ids, (x) => (tf ? canCarry(r.runs, tf, x.id) && !sameChange(x.transform, tf) : !!x.transform), (there) => applyTransform(there, tf, false)),
     action: { label: translate(L, "undo"), run: async () => bump((await api.setTransformSpecs(r.previous)).runs) },
   });
 }
@@ -68,18 +77,24 @@ function composeTransform(prev: SignalTransform | undefined | null, step: Step):
   return { expr: prev?.expr, scale: k1 * k2, offset: k2 * c1 + c2, dt, ...(step.unit ?? prev?.unit ? { unit: step.unit ?? prev?.unit } : {}) };
 }
 
-async function setSpecs(specs: Record<string, SignalTransform | null>, message: string) {
+/** Two changes that do the same (the steps they were made of are only how they are listed). */
+export const sameChange = (a?: SignalTransform | null, b?: SignalTransform | null): boolean => {
+  const key = (t?: SignalTransform | null) => (t ? JSON.stringify([t.expr || "x", t.scale ?? 1, t.offset ?? 0, t.dt ?? 0, t.unit ?? ""]) : "");
+  return key(a) === key(b);
+};
+
+export async function setSpecs(specs: Record<string, SignalTransform | null>, message: string, more: object = {}) {
   const st = useApp.getState();
   const r = await api.setTransformSpecs(specs);
   const bump = (runs: typeof r.runs) => useApp.setState({ runs, dataVersion: useApp.getState().dataVersion + 1 });
   bump(r.runs);
-  st.toast({ kind: "info", text: message,
+  st.toast({ kind: "info", text: message, ...more,
     action: { label: translate(st.lang, "undo"), run: async () => bump((await api.setTransformSpecs(r.previous)).runs) } });
 }
 
 /** Edit many signals in place with the same step. IV1: a derived signal too - the step goes on top of its recipe
  *  (the backend applies it after the recipe is computed), never a copy. */
-export async function editInPlace(ids: string[], step: Step) {
+export async function editInPlace(ids: string[], step: Step, offer = true) {
   const st = useApp.getState();
   const all = st.runs.flatMap((r) => r.signals);
   const targets = withEditPeers(ids);                                 // each composes on its own edit
@@ -89,7 +104,7 @@ export async function editInPlace(ids: string[], step: Step) {
     return [id, { ...composeTransform(prev, step), steps: [...stepsOf(prev), step] } as SignalTransform];
   }));
   if (!targets.length) return;
-  await setSpecs(specs, translate(st.lang, "tfApplied", { n: targets.length }));
+  await setSpecs(specs, translate(st.lang, "tfApplied", { n: targets.length }), forTheRest(offer, targets, (x) => canCarry(st.runs, step, x.id), (there) => editInPlace(there, step, false)));
 }
 
 /* ---- MR9: the steps of a change (fxActions.ts: the legend's ƒ, the file list and the Inspector) ---------------- */
@@ -135,22 +150,24 @@ export function describeSteps(tf?: SignalTransform | null): string[] {
 }
 
 /** Remove the last step of each signal's change (one Undo for all of them). */
-export async function removeLastStep(ids: string[]) {
+export async function removeLastStep(ids: string[], offer = true) {
   const st = useApp.getState();
   const all = st.runs.flatMap((r) => r.signals);
   const targets = withEditPeers(ids).filter((id) => all.find((s) => s.id === id)?.transform);
   if (!targets.length) return;
   await setSpecs(Object.fromEntries(targets.map((id) => [id, withoutLastStep(all.find((s) => s.id === id)?.transform)])),
-    translate(st.lang, "mrfStepRemoved", { n: targets.length }));
+    translate(st.lang, "mrfStepRemoved", { n: targets.length }),
+    // (there too the last step is the one that was removed here)
+    forTheRest(offer, targets, (x, of) => sameChange(x.transform, all.find((s) => s.id === of)?.transform), (there) => removeLastStep(there, false)));
 }
 
 /** Back to the original: every step of each signal's change removed (one Undo for all of them). */
-export async function backToOriginal(ids: string[]) {
+export async function backToOriginal(ids: string[], offer = true) {
   const st = useApp.getState();
   const all = st.runs.flatMap((r) => r.signals);
   const targets = withEditPeers(ids).filter((id) => all.find((s) => s.id === id)?.transform);
   if (!targets.length) return;
-  await setSpecs(Object.fromEntries(targets.map((id) => [id, null])), translate(st.lang, "tfRemoved", { n: targets.length }));
+  await setSpecs(Object.fromEntries(targets.map((id) => [id, null])), translate(st.lang, "tfRemoved", { n: targets.length }), forTheRest(offer, targets, (x) => !!x.transform, (there) => backToOriginal(there, false)));
 }
 
 /** One action: every in-place edit removed (Undo brings them all back). */

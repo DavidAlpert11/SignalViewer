@@ -5,7 +5,8 @@
 - **A signal you made says which file it is of, everywhere the same way:** the file's badge, ƒ and its short name - *[B] ƒ derivative(Speed)*, not *derivative(Speed (like_a.c…*. In the legend, the lists, the
   Inspector and the messages; a saved picture and the report write the file after the name, as for a signal of the file itself. Made from two files: *Speed A − Speed B*, a badge for each. The tooltip says the
   file, the sources and the operation. Stored names do not change: sessions and formulas stay as they are.
-- **Many similar files - an operation on one, then for the rest at a press:** when other open files have the signal too, the message that says what was made offers *For the other 3 files too*.
+- **Many similar files - an operation on one, then for the rest at a press:** when other open files have the signal too, the message that says what was made offers *For the other 3 files too*. The same after a
+  **change on the signal itself** (×2, a unit, a filter), which had no way to the other files; *Make also for* does it later, for a file, some or all.
 - **A signal you made stands in its file's list**, first under the file, marked ƒ - with the same menu, *Del*, rename, drag and selection as before. *Derived* keeps only what was made from several files. Closing
   the file takes its made signals with it (Undo brings both back), as it did; in a joined recording they stand under the recording.
 - **Sweeps' parallel plot as a page is a tool of its own** (*Export the plot*, *HTML with parallel plot*): the values of the line under the pointer, a table of the lines kept

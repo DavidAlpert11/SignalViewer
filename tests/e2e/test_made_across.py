@@ -121,3 +121,29 @@ def test_the_message_offers_the_other_files(pg):
     tree_is(pg, {f"run_{x}.csv": ["ƒ derivative(Speed)", *OWN] for x in "abc"})
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 3")     # Link plots: beside it
     assert [b for b, _c in _chips(pg)] == ["A", "B", "C"]
+
+
+def test_a_change_on_the_signal_itself_for_the_other_files(pg):
+    """DRV-1 (2): x2 on A's Speed: the message offers B and C; later, *The change also for* in the ƒ's submenu."""
+    open_files(pg, "run_a.csv", "run_b.csv", "run_c.csv")
+    pg.evaluate("() => window.__sv.setState({ linkEdits: false, linkRuns: false, toasts: [] })")
+    r = {x["name"][4]: x["id"] for x in S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => ({ id: r.id, name: r.name }))")}
+    scale = "([ids, n]) => window.__sv.state().runs.flatMap(r => r.signals).filter(s => ids.includes(s.id)).every(s => (s.transform?.scale ?? 1) === n)"
+
+    def change(k, times):
+        pg.evaluate("id => window.__sv.setState({ transformTargets: [id] })", f"{r[k]}/Speed")
+        dlg = pg.locator(".tf-dialog")
+        dlg.locator(".arow input").first.fill(str(times))
+        dlg.locator(".dialog-foot .btn.primary").click()
+        dlg.wait_for(state="detached")
+    change("a", 2)
+    pg.locator(".toast button", has_text="For the other 2 files too").click()
+    pg.wait_for_function(scale, arg=[[f"{r[k]}/Speed" for k in "abc"], 2])
+    pg.locator(".toast button", has_text="Undo").last.click()                 # what that press did, not A's own
+    pg.wait_for_function(scale, arg=[[f"{r[k]}/Speed" for k in "bc"], 1])
+    pg.wait_for_function(scale, arg=[[f"{r['a']}/Speed"], 2])
+    pg.locator(".side .sig", has_text="Speed").first.click(button="right")
+    pg.locator(".menu.ctx:not(.sub) button[data-cmd='fx-edit']").hover()
+    pg.locator(".menu.ctx.sub button", has_text="B · ").first.click()
+    pg.wait_for_function(scale, arg=[[f"{r[k]}/Speed" for k in "ab"], 2])
+    pg.wait_for_function(scale, arg=[[f"{r['c']}/Speed"], 1])

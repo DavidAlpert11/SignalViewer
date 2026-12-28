@@ -56,7 +56,7 @@ export const en = {
   mnCompareHead: "Compare", plotNoMergeTargetShort: "No plot of the same kind",
   need_selmany: "Ctrl-click two or more signals in the list, or their chips",
   need_selvec: "Ctrl-click the signals of the vector, quaternion or rotation matrix in the list (3 / 4 / 9) - or make it in Create signals ▸ Vectors and attitudes",
-  need_linechanged: "a changed signal (ƒ on its chip) selected", need_linemade: "a made signal (Create signals) selected",
+  need_linechanged: "a changed signal (ƒ on its chip) selected", need_linemade: "a made signal (Create signals) selected", need_lineworked: "a made or changed signal selected",
   need_threerecplot: "a plot that shows three or more recordings", need_map: "a map or 3D view with objects on this tab",
   need_cursor: "the cursor on (C)",
   // FINB: the Help menu's rows (TopBar, at start) - the other cmd_ labels are in commandWords.ts

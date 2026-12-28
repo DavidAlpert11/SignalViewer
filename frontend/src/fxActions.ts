@@ -7,11 +7,11 @@
 import type { RunInfo, SignalTransform } from "./api";
 import { translate, type TKey } from "./i18n";
 import { useApp, type MenuItem } from "./store";
-import { backToOriginal, describeSteps, removeLastStep, shortTransform } from "./transforms";
+import { backToOriginal, describeSteps, removeLastStep, sameChange, setSpecs, shortTransform } from "./transforms";
 import { deleteMadeSignals } from "./derivedOps";
 import { card } from "./operations";
-import { madeTogether, makeFor, otherFiles } from "./peers";
-import type { Recording } from "./recordings";
+import { canCarry, madeTogether, makeFor, otherFiles, sameElsewhere } from "./peers";
+import { homeRecording, listRecordings, type Recording } from "./recordings";
 
 type Sig = RunInfo["signals"][number];
 export interface FxAction { id: "edit" | "last" | "original" | "made" | "also" | "delete"; label: string; run: () => void; danger?: boolean; disabled?: boolean;
@@ -46,6 +46,7 @@ export function fxGroups(ids: string[]): FxGroup[] {
         { id: "edit", label: tr("mrfEdit"), run: () => useApp.setState({ transformTargets: changed }) },
         { id: "last", label: tr("mrfRemoveLast"), run: () => { void removeLastStep(changed).catch(fail); } },
         { id: "original", label: tr("mrfOriginal"), run: () => { void backToOriginal(changed).catch(fail); } },
+        ...alsoChange(changed),
       ] });
   }
   const made = uniq.filter((id) => id.startsWith("derived/") && findSig(runs, id));
@@ -66,7 +67,9 @@ export function fxGroups(ids: string[]): FxGroup[] {
 /** The same actions as menu items: a change's as a submenu "ƒ Changed: ×57.3, −3 ▸", a made signal's in the menu. */
 export function fxMenuItems(ids: string[]): MenuItem[] {
   return fxGroups(ids).flatMap((g): MenuItem[] => g.kind === "changed"
-    ? [{ cmd: "fx-edit", label: g.title, run: () => {}, items: g.actions.map((a) => ({ cmd: `fx-${a.id}`, label: a.label, run: a.run })) }]
+    ? [{ cmd: "fx-edit", label: g.title, run: () => {}, items: g.actions.flatMap((a): MenuItem[] => (a.items
+      ? [{ label: "", run: () => {}, sep: true }, { label: a.label, run: () => {}, heading: true }, ...a.items.filter((x) => !x.sep)]      // (one level of submenu)
+      : [{ cmd: `fx-${a.id}`, label: a.label, run: a.run }])) }]
     : g.actions.map((a) => ({ cmd: `fx-${a.id}`, label: a.label, run: a.run, danger: a.danger, disabled: a.disabled, ...(a.items ? { items: a.items } : {}),
       ...(a.id === "delete" ? { keys: "Del" } : {}) })));
 }
@@ -91,6 +94,25 @@ function fileItems(files: FileRow[], words: { title: string; ok: string; none: s
     { cmd: "fx-also", label: tr("alsoChosen"), run: () => useApp.setState({ pickFiles: { title: words.title, ok: words.ok,
       items: files.map((f) => ({ id: f.id, label: f.label, disabled: !!f.why, note: f.why ?? f.note })), checked: files.filter((f) => !f.why && !f.note).map((f) => f.id), run: go } }), disabled: !open.length, why: words.none },
     { cmd: "fx-also", label: tr("alsoEvery"), run: () => go(open), disabled: !open.length, why: words.none }];
+}
+
+/** DRV-1 (2): *The change also for ▸* - the same signal of another file gets this signal's change, as it is here (one Undo). A signal
+ *  there with a change of its own: said beside its file, and it is replaced; *Chosen files…* starts without those. */
+function alsoChange(changed: string[]): FxAction[] {
+  const runs = useApp.getState().runs, tfOf = (id: string) => findSig(runs, id)?.transform;
+  const files = listRecordings(runs).flatMap((rec): (FileRow & { to: Map<string, string> })[] => {
+    const all = sameElsewhere(runs, changed, (x) => homeRecording(runs, x.id) === rec.id);
+    if (!all.ids.length) return [];
+    const need = [...all.of].filter(([there, of]) => !sameChange(tfOf(there), tfOf(of))), to = new Map(need.filter(([there, of]) => canCarry(runs, tfOf(of), there)));
+    return [{ id: rec.id, label: fileRow(rec), to, ...(!to.size ? { why: tr(need.length ? "mrfAlsoCannot" : "mrfAlsoHas") } : {}),
+      ...([...to.keys()].some((x) => tfOf(x)) ? { note: tr("mrfAlsoOther") } : {}) }];
+  });
+  if (!files.length) return [];
+  const go = (ids: string[]) => {
+    const here = files.filter((f) => ids.includes(f.id) && f.to.size);
+    void setSpecs(Object.fromEntries(here.flatMap((f) => [...f.to].map(([there, of]) => [there, tfOf(of)!]))), tr("mrfAlsoDone", { n: here.length })).catch(fail);
+  };
+  return [{ id: "also", label: tr("mrfAlso"), run: () => {}, disabled: files.every((f) => f.why), items: fileItems(files, { title: tr("mrfAlsoTitle"), ok: tr("mrfAlsoMake"), none: tr("mrfAlsoNone") }, go) }];
 }
 
 /** Make `ids` for the recordings `to` and say how many were made. */
