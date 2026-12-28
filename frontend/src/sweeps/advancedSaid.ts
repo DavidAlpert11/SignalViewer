@@ -13,7 +13,7 @@ function useSaid(): string[] {
     pc && l.local_workers ? (w > 1 ? t("suMoreParallel", { n: String(w) }) : t("suOneAtATime")) : "",
     pc && l.status?.run_timeout_s ? `${t("suTimeLimit")}: ${l.status.run_timeout_s}` : "",
     pc && l.on_fail?.retries ? `${t("suOnFail")}: ${l.on_fail.retries}` : "", pc && l.on_fail?.then === "stop" ? t("rnSaidStop") : "",
-    pc && l.workdir?.per_run ? t("suWorkdir") : "", pc && l.by_number ? t("suNum") : "", pc && l.results?.relative ? t("rnSaidRelative") : "",
+    pc && l.workdir?.per_run ? t("suWorkdir") : "", pc && l.windows === "shown" ? t("suWindowsShown") : "", pc && l.by_number ? t("suNum") : "", pc && l.results?.relative ? t("rnSaidRelative") : "",
     (l.merge?.by ?? "app") !== "app" ? `${t("suMerge")}: ${t(`suMerge_${l.merge!.by!}`)}` : "", !pc && l.status?.timeout_s ? `${t("suRoundLimit")}: ${l.status.timeout_s}` : ""].filter(Boolean);
 }
 

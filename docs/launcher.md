@@ -212,6 +212,7 @@ Only `name` is required. Roles: `parameter`, `option`, `scenario`, `assumption`,
 | *Time limit per run (s)* - past it the run is stopped and counts as failed | `status.run_timeout_s` |
 | *If a run fails: try again* N times, then *go on* / *stop the round* | `on_fail: {"retries": 2, "then": "stop"}` |
 | *Starts in* - the program's folder unless you type another | `workdir: {"folder": "C:/Tools/bin"}` |
+| *The program's window*: in the background (no window opens; what it prints is in the run's log) / shown, for a program that asks something on the screen | `windows: "shown"` |
 | *A work folder per run* - for a program that writes beside itself | `workdir: {"per_run": true, "keep": false}` |
 | *Results folder in the command*: full path / relative | `results.relative` |
 

@@ -390,6 +390,8 @@ export const en = {
 
   suCmdCopy: "Copy", suCmdCopied: "The command was copied.", suCmdStart: "Starts in",
 
+  suWindows: "The program's window", suWindowsHide: "in the background", suWindowsShow: "shown", suWindowsShown: "windows shown",
+  suWindowsTip: "In the background: no window opens or closes while runs go; what the program prints is in each run's log. Shown: for a program that asks something on the screen.",
   suWorkdir: "A work folder per run", suWorkdirTip: "Each run starts in its own folder (round_k/work/<run_id>) - for programs that write files beside themselves.",
   suKeep: "keep it", suDelete: "delete it after",
   suResultsTold: "Your program learns this folder from the run: {{results_dir}} (or the exact file, {{results_file}}) in its command line or in its parameters file - the example writes \"out_dir\": \"{{results_dir}}\" into each run's JSON. The app reads the folder; it does not move files there.",

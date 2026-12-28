@@ -166,7 +166,7 @@ def end_leftovers(rdir: str, keys: Any) -> int:
             continue
         try:
             if os.name == "nt":
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(r["pid"])], capture_output=True, timeout=10)
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(r["pid"])], capture_output=True, timeout=10, **outside.quiet())
             else:
                 os.kill(int(r["pid"]), 15)
                 for _ in range(30):
