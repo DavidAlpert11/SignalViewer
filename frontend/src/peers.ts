@@ -12,6 +12,7 @@ import { useApp } from "./store/state";
 import { copyBase, listRecordings, pinnedOf, recordingOf, type Recording } from "./recordings";
 import { inLinkSet } from "./linkSet";
 import { hasRule } from "./operations";
+import { linkBegins, linkedTo, MADE_KEY, sayLinked } from "./madeMessage";
 
 export const DERIVED = "derived";
 const runOf = (id: string) => id.slice(0, id.indexOf("/"));
@@ -131,8 +132,8 @@ export async function copyDerived(id: string, to: string, made: Map<string, stri
 }
 
 /** Link operations: a new derived signal `id` is made for every other file too. With Link plots
- *  the copies join every plot the original is in. Returns how many were made; `announce: false`
- *  leaves the message to the caller (one for a whole batch - see linkMade). */
+ *  the copies join every plot the original is in. Returns how many were made (said in "Made X": madeMessage.ts);
+ *  `announce: false` leaves the message to the caller (one for a whole batch - see linkMade). */
 export async function linkNewDerived(id: string, announce = true): Promise<number> {
   return linkMade([id], announce);
 }
@@ -141,17 +142,20 @@ export async function linkNewDerived(id: string, announce = true): Promise<numbe
  *  every other file, the copies into the plots beside their originals as ONE Undo step, one message. */
 export async function linkMade(ids: string[], announce = true): Promise<number> {
   const st = useApp.getState();
+  linkBegins(ids);
   if (!st.linkEdits) return 0;
   const set = st.ws.linkSet;                                         // IV4: the ticked files only, from a ticked one
-  return makeFor(ids.filter((id) => { const h = homeRun(st.runs, id); return !!h && inLinkSet(st.runs, set, h); }),
-    listRecordings(st.runs).filter((r) => inLinkSet(st.runs, set, r.id)).map((r) => r.id), announce);
+  const n = await makeFor(ids.filter((id) => { const h = homeRun(st.runs, id); return !!h && inLinkSet(st.runs, set, h); }),
+    listRecordings(st.runs).filter((r) => inLinkSet(st.runs, set, r.id)).map((r) => r.id), false, linkedTo);
+  if (announce && n) sayLinked(ids);
+  return n;
 }
 
 /** IV3: make the derived signals `ids` again for the recordings `to` (Make also for ▸, Link operations; a joined
  *  recording is one target - its own run, never its files one by one): those a recording lacks,
  *  made there (copyDerived: their derived sources too); with Link plots the copies join the plots of their originals
  *  (one Undo). Returns how many were made. */
-export async function makeFor(ids: string[], to: string[], announce = true): Promise<number> {
+export async function makeFor(ids: string[], to: string[], announce = true, each?: (id: string, to: string) => void): Promise<number> {
   const beside = new Map<string, string[]>();
   let n = 0;
   try {
@@ -162,7 +166,7 @@ export async function makeFor(ids: string[], to: string[], announce = true): Pro
       for (const rid of to) {
         if (recordingOf(useApp.getState().runs, rid) === homeRec || mapTo(useApp.getState().runs, id, rid)) continue;   // its own, or there already
         const c = await copyDerived(id, rid);
-        if (c) { beside.set(id, [...(beside.get(id) ?? []), c]); n++; }
+        if (c) { beside.set(id, [...(beside.get(id) ?? []), c]); n++; each?.(id, rid); }
       }
     }
   } catch (e) {
@@ -202,7 +206,7 @@ export function madeTogether(runs: RunInfo[], id: string): string[] {
 }
 
 export function announceLinked(n: number) {
-  if (n) useApp.getState().toast({ kind: "info", text: translate(useApp.getState().lang, "linkedMade", { n }) });
+  if (n) useApp.getState().toast({ kind: "info", key: MADE_KEY, text: translate(useApp.getState().lang, "linkedMade", { n }) });
 }
 
 /** Put each map entry's copies into every plot that shows its original (one undo step). */

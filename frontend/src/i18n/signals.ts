@@ -143,6 +143,10 @@ export const en = {
   dsInPlot: "in plot {n}",
   dsMade: "Made \"{name}\".",
   dsMadeN: "Made {n} signals.",
+  // OPEN-1: in the same message, the files Link operations made it for and the plot's new colours
+  dsAlsoOne: "also for one other file",
+  dsAlsoFor: "also for {n} other files",
+  dsByRecording: "lines coloured by recording",
   dsDeletedOne: "\"{name}\" deleted (and taken out of every plot).",
   dsDeletedN: "{n} made signals deleted (and taken out of every plot).",
   dsRename: "Rename",

@@ -7,6 +7,7 @@ import { activeTab, plotNumber, useApp } from "./store";
 import { translate } from "./i18n";
 import { commitWithMade, inTurn, madeSettled, recipeOf, refreshMade } from "./madeHistory";
 import { confirmAsk, prompt } from "./components/Overlays";
+import { forgetMade, sayMade } from "./madeMessage";
 import type { Workspace } from "./store/model";
 
 type Sig = RunInfo["signals"][number];
@@ -51,22 +52,20 @@ function mapRefs(ws: Workspace, f: (id: string) => string | null): Workspace {
   return walk(ws) as Workspace;
 }
 
-/** "Made X" with an Undo that deletes what was just made and takes it out of the plots (a made signal
- *  lives on the server, so the workspace undo alone would leave it in the list). */
-const MADE_KEY = "made-signal";   // the "Made X" message: one at a time, gone once a made signal is deleted (its Undo would find nothing)
-
-/** NC2-G: " · in plot 6" - where the new signal went, when there are several plots it could have gone to */
-function whereDrawn(ids: string[]): string {
+/** NC2-G: "in plot 6" - where the new signal went, when there are several plots it could have gone to */
+function whereDrawn(ids: string[]): string[] {
   const tab = activeTab(useApp.getState().ws), plots = tab.plots, at = plots.filter((p) => p.signals.some((s) => ids.includes(s.sig))).map((p) => plotNumber(tab, p));
-  return plots.length > 1 && at.length === 1 ? ` · ${tr("dsInPlot", { n: at[0] })}` : "";
+  return plots.length > 1 && at.length === 1 ? [tr("dsInPlot", { n: at[0] })] : [];
 }
 
+/** "Made X" with an Undo that deletes what was just made and takes it out of the plots (a made signal lives on the server,
+ *  so the workspace undo alone would leave it in the list). What the other files got is in the same message (madeMessage.ts). */
 export function announceMade(ids: string[]) {
   const made = withDependents(ids);
   if (!made.length) return;
-  useApp.getState().toast({ kind: "info", ms: 9000, key: MADE_KEY,
-    text: (made.length === 1 ? tr("dsMade", { name: made[0].name }) : tr("dsMadeN", { n: made.length })) + whereDrawn(made.map((s) => s.id)),
-    action: { label: tr("undo"), run: () => { void deleteMadeSignals(made.map((s) => s.id)); } } });
+  const all = made.map((s) => s.id);
+  sayMade(all, [made.length === 1 ? tr("dsMade", { name: made[0].name }) : tr("dsMadeN", { n: made.length }), ...whereDrawn(all)],
+    () => { void deleteMadeSignals(all); });
 }
 
 /** Every made signal deleted: asked, by name and count (one press took 41 away, 2026-12-25); its Undo as of any other delete. */
@@ -82,7 +81,7 @@ export async function deleteMadeSignals(ids: string[], all = false) {
     ...(stepsOn.length ? [tr("dsStepsAlso", { n: stepsOn.length, names: names(stepsOn) })] : [])];
   if (ask.length && !(await confirmAsk(tr("dsDeleteTitle"), ask.join("\n"), tr("dsDeleteN", { n: doomed.length }), true))) return;
   const gone = new Set(doomed.map((d) => d.id));
-  useApp.setState((x) => ({ toasts: x.toasts.filter((t) => t.key !== MADE_KEY) }));
+  forgetMade(gone);
   const items = doomed.map(recipeOf), order = madeSignals().map((s) => s.name);
   // IV1: back with them - their own steps, and the steps on a file's signals that name them (removed below)
   const edits = Object.fromEntries([...doomed, ...stepsOn].filter((s) => s.transform).map((s) => [s.id, s.transform!]));
