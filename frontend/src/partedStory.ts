@@ -154,7 +154,9 @@ export class Story {
         const [lo, hi] = (e.refRange as number[]) ?? [NaN, NaN];
         const [value, l, h, extreme] = this.ns([e.value, lo, hi, e.extreme]);
         return this.tr(this.count(e) === 1 ? "stOutside" : "stOutsideMany", { names: this.said(e), ref: this.ref, value, lo: l, hi: h,
-          extreme, pct: this.n(Math.round(100 * Number(e.beyond)), 6) })
+          extreme,
+          // of a reference that stood still there is no percent of its range to say (the report's SHARE_CAP)
+          share: Number(e.beyond) < 1000 ? this.tr("stOutShare", { pct: this.n(Math.round(100 * Number(e.beyond)), 6), ref: this.ref }) : "" })
           + (typeof e.back === "number" ? this.tr("stBack", { t: this.s(e.back) }) : "") + this.after(e);
       }
       case "limit":

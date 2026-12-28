@@ -18,6 +18,13 @@
 - **A delay is said by itself:** *0.5 s later, otherwise the same* - not *300 × its noise*. Also said: a single spike.
 - **Tolerances learned from good runs:** *Compare ▸ Settings ▸ Propose tolerances from these files* - for each signal the largest difference between any two of them; nothing is set until you accept.
 - **Fixed - a shift in time between two files** is said with two signals too (it took four), and its ± now holds the true shift.
+- **What changed compares behaviour, not only the level.** *What changes in the answers you get* (also in the report and `signalviewer-cli changed`):
+  - a regular motion that only goes on - a slow swing, a cycle, a square wave - is no change; it could be ranked first;
+  - found now, and said in words: a climb that got faster or slower, a signal that shakes more or less, one that froze, one that left its regular motion;
+  - a slow signal is judged on enough samples of its past; with too few it is *cannot tell*;
+  - no "times its noise" for a signal that had none.
+- **Where they parted orders the signals pair by pair.** One signal known only roughly no longer makes all the others *their order cannot be told*; it is said by itself (*known only to between 12 and 28 s: it may
+  have been earlier*). Two whose windows overlap are a tie, always. Each one's window is drawn as a bar on one time axis. No *3e16 % of A's range* and no *1e15 times its noise* against a signal of zeros.
 - **Fixed - small numbers in that page:** they were rounded to six decimals, so 1e-9 was 0. The page now has every digit (and is larger for it).
 - **Fixed - Sweeps' plot saved as a page:** the button that resets the zoom read *#resetZoom* when the page was made from the plot itself.
 

@@ -188,8 +188,13 @@ export interface RunInfo {
   fileTime?: number;                     // Q123: when the version shown was saved to the disk (epoch s)
   readAt?: number;                       // Q123: when the app read it (epoch s)
 }
+/** WCH-1: what changed in its behaviour (svcore/firstchange.py): the level, a state's value, the course of a climb, a regular motion
+ *  it left, how much it shakes, whether it moves at all */
+export type ChangeKind = "level" | "value" | "slope" | "cycle" | "scatter" | "frozen";
+interface ChangeHow { kind?: ChangeKind; /** scatter: times its usual */ times?: number | null; /** frozen: how long */ seconds?: number;
+  /** slope: before, after */ slopes?: [number, number]; /** "steps": no noise before, `strength` is no count of it */ of?: "steps" }
 /** Investigation step 4: one signal around a moment (svcore/firstchange.py). */
-export interface FirstChange { id: string; name: string; status: "changed" | "same" | "nodata"; t?: number; rel?: number; up?: boolean;
+export interface FirstChange extends ChangeHow { id: string; name: string; status: "changed" | "same" | "unsure" | "nodata"; t?: number; rel?: number; up?: boolean;
   base?: [number, number];                // the usual level was read here (the default one fits each signal's data)
   strength?: number; rate?: number; spark?: (number | null)[];
   /** Q131: the usual level and noise (the cluster's plot puts every signal on one axis by them) */
@@ -1304,7 +1309,7 @@ export interface PartedAt { t?: number; d: number; ratio: number; threshold?: nu
 export interface PartedSignal {
   name: string; idA: string; idB: string; t?: number; tA?: number; up?: boolean; tUncertainty?: number;
   by?: string; regime?: string; thresholdFrom?: string; stay?: number; threshold?: number; noise?: number; range?: number;
-  rate?: number; group?: number; follows?: { name: string; lag: number | null; r: number } | null;
+  rate?: number; group?: number; /** WCH-1: known only to a window wide enough to hold others that are in order */ vague?: boolean; follows?: { name: string; lag: number | null; r: number } | null;
   peak?: PartedAt; atEnd?: PartedAt; atEvent?: PartedAt | null; heat?: (number | null)[];
   sparkA?: { t: number[]; y: (number | null)[] }; sparkB?: { t: number[]; y: (number | null)[] };
   /** IV9: the threshold crossed at the parting; a consequence of the singular angles; after the cascade; a signal the
@@ -1331,7 +1336,7 @@ export interface DivergenceResult {
   cols: number; settings: { k: number; floor: number; persist: number };
   ranked: PartedSignal[]; already: PartedSignal[]; same: PartedSignal[];
   skipped: { name: string; skip: string; a?: number | string | null; b?: number | string | null }[];
-  nodata: string[]; groups: { t0: number; t1: number; names: string[] }[];
+  nodata: string[]; groups: { t0: number; t1: number; names: string[]; vague?: boolean }[];
   heatScale: { log: boolean; lo: number; hi: number; cap: number };
   chain: { nodes: string[]; edges: { a: string; b: string; lag: number | null; r: number }[] } | null;
   onlyA: string[]; onlyB: string[];
@@ -1368,7 +1373,7 @@ export interface TimeShift {
   drift?: { start: number; end: number; t0: number; t1: number; rate: number; signals: string[] };
 }
 export interface FirstChangeCompare { recording?: string[]; compare?: string[]; align?: CompareAlign; state?: string | null }
-export interface ComparedChange { id?: string; status: "changed" | "same" | "nodata" | "missing"; t?: number; rel?: number; up?: boolean;
+export interface ComparedChange extends ChangeHow { id?: string; status: "changed" | "same" | "unsure" | "nodata" | "missing"; t?: number; rel?: number; up?: boolean;
   strength?: number; stay?: number; skip?: string }
 export interface ComparedRecording { runs: string[]; align: CompareAlign; shift: number | null; why?: "nostate" | "nostart";
   state?: { name: string; value: number | null; text: string | null }; items: Record<string, ComparedChange> }

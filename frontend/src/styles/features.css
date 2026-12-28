@@ -252,7 +252,7 @@
 .wc-row > input { grid-column: 1; grid-row: 1; }
 .wc-row > .wc-name { grid-column: 2 / 6; grid-row: 1; }
 .wc-row > .wc-spark { grid-column: 2; grid-row: 2; }
-.wc-row > .up, .wc-row > .down { grid-column: 3; grid-row: 2; white-space: nowrap; }
+.wc-row > .wc-what { grid-column: 3; grid-row: 2; }
 .wc-row > .wc-rel { grid-column: 4; grid-row: 2; white-space: nowrap; }
 .wc-row > .wc-rate { grid-column: 5; grid-row: 2; text-align: end; }
 .wc-row .wc-hide { grid-column: 6; grid-row: 1; opacity: 0; } .wc-row:hover .wc-hide, .wc-row .wc-hide:focus-visible { opacity: 0.8; }
@@ -725,6 +725,12 @@
 .pv-sig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pv-name { text-align: start; max-width: 220px; }   /* already short (shortName): wraps rather than cut at its end */
 .pv-when { white-space: nowrap; }
+/* WCH-1: when each parted as a bar on one time axis (left to right in Hebrew too, as every time axis) */
+.pv-lane { display: block; position: relative; direction: ltr; width: 150px; height: 9px; margin: 3px 0 0; margin-inline-start: auto; border-inline: 1px solid var(--line-strong); background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.pv-win { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; background: var(--select); }
+.pv-lane.vague .pv-win { background: none; border: 1px dashed var(--muted); }
+.pv-vague { display: block; }
+.wc-what.other { color: var(--ink); } .wc-obar.other, .wc-odot.other { background: var(--select); }
 .pv-size .up { color: var(--danger); } .pv-size .down { color: var(--focus); }
 .pv-tie td { font-size: var(--fs-2xs); color: var(--muted); border-inline-start: 2px solid var(--amber); }
 .pv-tieblock .pv-row td:first-child { border-inline-start: 2px solid var(--amber); }

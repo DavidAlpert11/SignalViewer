@@ -430,8 +430,9 @@ recordings with nothing different tell no story. When both runs have the attitud
 their attitudes is ranked as a signal of its own. The example `examples/nav_fault` (a fault in the navigation model of
 the second run) shows most kinds. An order of events, never a cause.
 
-`changed FILE --from T0 --to T1` ranks the signals by when they left their own usual level (learnt before `--from`)
-up to `--to`; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
+`changed FILE --from T0 --to T1` ranks the signals by when their behaviour changed (learnt before `--from`), up to `--to`, and says
+what each did: *rose*, *climbs faster*, *shakes more*, *froze*, *left its regular motion*. A swing that only goes on has not changed; with
+too few samples before `--from` it is *cannot tell*; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
 start, `--state`), and shows its answer beside each signal.
 
 Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it. How the
