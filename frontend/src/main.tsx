@@ -27,7 +27,7 @@ import { noteRecordings } from "./moment";
 import { setRunNames } from "./desired";
 import { watchSiteModels } from "./siteModels";
 import { loadPrefs, setPref } from "./prefs";
-import { loadOperations } from "./operations";
+import { loadOperations, toldMissing } from "./operations";
 import { loadMyPlaces } from "./places";
 import { loadMapPrefs } from "./mapDefaults";
 import { applySettings } from "./settings";
@@ -80,6 +80,7 @@ void Promise.allSettled([loadPrefs(), loadOperations()]).then(async () => {
   // UR23: a Hebrew start waits for its words (a local chunk, milliseconds) - no English first frame; a switch to Hebrew
   // fetches them at once; an English start fetches them a few seconds later, for a Hebrew report or export
   await loadLang(useApp.getState().lang).catch(() => undefined);
+  toldMissing();
   useApp.subscribe((st, prev) => { if (st.lang !== prev.lang) void loadLang(st.lang); });
   window.setTimeout(() => { void loadLang("he"); }, 4000);
   void maybeShowWhatsNew();    // DS1: What's new, once after an update (never for a new user, never under automation)

@@ -90,6 +90,24 @@ def test_a_preview_waits_for_the_core_and_a_release_for_everything():
     assert {k for k, j in jobs.items() if j.get("permissions", {}).get("contents") == "write"} == {"preview", "release"}
 
 
+def _plan(tmp_path, event, typed="", ticked="false", ref="v1.65.0", code=None):
+    """The step `plan` as GitHub runs it, in a folder with the version `code` (None: ours) -> (exit code, what it gives, what it says)."""
+    import shutil
+    import subprocess
+    yaml = pytest.importorskip("yaml")
+    doc = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8"))
+    step = next(s for s in doc["jobs"]["plan"]["steps"] if s.get("id") == "plan")
+    (tmp_path / "backend" / "app").mkdir(parents=True)
+    for f in ("build.bat", "backend/app/version.py"):
+        shutil.copy(os.path.join(ROOT, f), tmp_path / f)
+    if code:
+        (tmp_path / "backend" / "app" / "version.py").write_text(f'"""the version"""\n__version__ = "{code}"\n', encoding="utf-8")
+    env = {**os.environ, "EVENT": event, "TYPED": typed, "PREVIEW": ticked, "GITHUB_REF_NAME": ref, "GITHUB_SHA": "abcdef0123456789", "GITHUB_OUTPUT": str(tmp_path / "o")}
+    p = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, env=env, capture_output=True, text=True)
+    out = tmp_path / "o"
+    return p.returncode, dict(ln.split("=", 1) for ln in out.read_text().splitlines()) if out.exists() else {}, p.stdout
+
+
 @pytest.mark.skipif(os.name == "nt", reason="the step runs on Linux: bash")
 @pytest.mark.parametrize("event, typed, ticked, want", [
     ("push", "", "false", ("1.65.0", "release", "v1.65.0")),
@@ -99,15 +117,18 @@ def test_a_preview_waits_for_the_core_and_a_release_for_everything():
 ])
 def test_what_a_run_may_publish(tmp_path, event, typed, ticked, want):
     import re
-    import subprocess
-    yaml = pytest.importorskip("yaml")
-    doc = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8"))
-    step = next(s for s in doc["jobs"]["plan"]["steps"] if s.get("id") == "plan")
-    env = {**os.environ, "EVENT": event, "TYPED": typed, "PREVIEW": ticked, "GITHUB_REF_NAME": "v1.65.0", "GITHUB_SHA": "abcdef0123456789", "GITHUB_OUTPUT": str(tmp_path / "o")}
-    subprocess.run(["bash", "-e", "-c", step["run"]], cwd=ROOT, env=env, check=True, capture_output=True)
-    got = dict(ln.split("=", 1) for ln in (tmp_path / "o").read_text().splitlines())
+    code, got, _ = _plan(tmp_path, event, typed, ticked, code="1.65.0")
     here = re.search(r"^set VERSION=([0-9.]+)", open(os.path.join(ROOT, "build.bat"), encoding="utf-8").read(), re.M)[1]
-    assert (got["version"], got["publish"], got["tag"]) == (want[0] or here, *want[1:])
+    assert code == 0 and (got["version"], got["publish"], got["tag"]) == (want[0] or here, *want[1:])
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the step runs on Linux: bash")
+@pytest.mark.parametrize("ref, code, says", [("v1.65.0-rc1", "1.65.0", "three numbers"), ("v1.65", "1.65.0", "three numbers"), ("vnext", "1.65.0", "three numbers"),
+                                             ("v1.65.1", "1.65.0", "the code says 1.65.0")])
+def test_a_wrong_tag_builds_nothing(tmp_path, ref, code, says):
+    """No draft waits for a look any more: a tag that is no version, or not the code's, would be offered to every installed copy."""
+    exit_code, got, out = _plan(tmp_path, "push", ref=ref, code=code)
+    assert exit_code == 1 and not got and says in out
 
 
 # ------------------------------------------------------------------ tools/release_page.py: `gh` played by a page in memory

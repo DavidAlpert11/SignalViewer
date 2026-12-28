@@ -68,3 +68,29 @@ it("a signal made by it can be edited, and made for another file", () => {
   expect(canEditHowMade(made as never)).toBe(true);
   expect(alsoTargets(runs, "derived/m").map((x) => [x.rec.id, x.has, x.can])).toEqual([["b", false, true]]);
 });
+it("the cards that did not come are asked for again, and said when they never do", async () => {
+  const { api } = await import("./api");
+  const { loadOperations, setOperations, toldMissing, cardsOf } = await import("./operations");
+  const had = [...cardsOf("one"), ...cardsOf("two"), ...cardsOf("many")], real = api.operations;
+  const log = console.error;
+  let asked = 0;
+  try {
+    console.error = () => {};
+    setOperations([]);
+    api.operations = async () => { if (++asked < 3) throw new Error("no answer"); return had; };
+    await loadOperations([0, 0]);
+    expect([asked, cardsOf("one").length > 0]).toEqual([3, true]);
+    const n = useApp.getState().toasts.length;
+    toldMissing();
+    expect(useApp.getState().toasts.length).toBe(n);
+    setOperations([]);
+    api.operations = async () => { throw new Error("no answer"); };
+    await loadOperations([0, 0]);
+    toldMissing();
+    expect(useApp.getState().toasts.at(-1)?.text).toContain("could not be read");
+  } finally { api.operations = real; console.error = log; setOperations(had); }
+});
+it("the report prints of a made signal only what its card reads", async () => {
+  const { recipeParams } = await import("./investigation");
+  expect(recipeParams("soften", { strength: 5, cutoff: 10, gain: 1 })).toEqual({ strength: 5 });
+});

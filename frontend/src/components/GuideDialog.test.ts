@@ -57,7 +57,7 @@ describe("UG: the pages inside the app", () => {
       "Questions trainees ask"];
     expect(h).toEqual(want);
     // a step's sub-list stays inside its step
-    const steps = out.find((n) => isValidElement(n) && n.type === "ol" && text(n).includes("Publish the GitHub release"));
+    const steps = out.find((n) => isValidElement(n) && n.type === "ol" && text(n).includes("See that the release is out"));
     expect(text(steps)).toContain("SignalViewer-Setup-X.Y.Z.exe");
   });
   // the walk (WB): a link to a part of the same page scrolls there - so every such link has its heading

@@ -71,6 +71,12 @@ jobs:
           [ -n "$V" ] || V="$(sed -n 's/^set VERSION=\([0-9.]*\).*/\1/p' build.bat | head -1)"
           [ -n "$V" ] || V=dev
           case "$V" in *[!0-9A-Za-z.-]*) echo "a version is letters, digits, points and dashes: $V"; exit 1;; esac
+          # a pushed tag goes out by itself when all is green: it must be a version, and the one the code says it is
+          HERE="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' backend/app/version.py)"
+          if [ "$EVENT" = push ]; then
+            [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::A release's tag is v and three numbers (v1.65.0), not $GITHUB_REF_NAME: nothing is built. A preview: Run workflow, with preview ticked."; exit 1; }
+            [ "$V" = "$HERE" ] || { echo "::error::The tag says $V and the code says $HERE (backend/app/version.py): nothing is built. Set the version (skill sv-release), and tag that commit."; exit 1; }
+          fi
           PUBLISH=no; TAG=""
           if [ "$EVENT" = push ]; then PUBLISH=release; TAG="$GITHUB_REF_NAME"
           elif [ "$PREVIEW" = true ]; then PUBLISH=preview; TAG="preview-$V-${GITHUB_SHA:0:7}"; fi

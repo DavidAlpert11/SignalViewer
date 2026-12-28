@@ -1,15 +1,22 @@
 /* ARCH-3: the operations on signals as the backend describes them (svcore/operations: a card each), read once before the
    UI starts - the menus, Create, the Change dialog, Ctrl+K and Make also for ask here and name no operation themselves. */
 import { api, type OperationCard, type OperationStep, type Words } from "./api";
-import { say, type Lang } from "./i18n";
+import { say, translate, type Lang } from "./i18n";
 import { useApp } from "./store/state";
 
 let cards: OperationCard[] = [];
 const readers: (() => void)[] = [];
 
-/** Before the first drawing (main.tsx). A failure leaves the app with no operation to offer, and says so in the console. */
-export async function loadOperations(): Promise<void> {
-  try { setOperations(await api.operations()); } catch (e) { console.error("operations", e); }
+/** Before the first drawing (main.tsx). Without them the app has no operation to offer: asked again twice, then it is said (`toldMissing`). */
+export async function loadOperations(waits = [300, 1000]): Promise<void> {
+  try { setOperations(await api.operations()); } catch (e) {
+    if (!waits.length) { console.error("operations", e); return; }
+    await new Promise((r) => setTimeout(r, waits[0]));
+    await loadOperations(waits.slice(1));
+  }
+}
+export function toldMissing() {
+  if (!cards.length) useApp.getState().toast({ kind: "error", text: translate(useApp.getState().lang, "operationsMissing") });
 }
 /** (the unit tests: test/setup.ts) */
 export const setOperations = (c: OperationCard[]) => { cards = c; readers.forEach((f) => f()); };

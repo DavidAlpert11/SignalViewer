@@ -97,3 +97,19 @@ def test_the_ui_tests_read_the_same_cards():
         kept = {c["id"]: c for c in json.load(f)}
     now = {c["id"]: c for c in json.loads(json.dumps(operations.public()))}
     assert kept == {k: now[k] for k in kept if k in now}, "a card was changed: make the file again (this test's first lines)"
+
+
+def test_two_signals_are_asked_for_when_one_is_given():
+    """The name was made before the count was looked at: an IndexError, a 500 on the screen."""
+    from app.store import store
+    from svcore.analysis import OpError
+    rid = store.open_file(os.path.join(ROOT, "examples", "run_012.csv")).id
+    try:
+        one = f"{rid}/{next(iter(store.get(rid).run.signals))}"
+        for op in ("add", "sub", "div"):
+            r = client.post("/api/derived", json={"op": op, "sources": [one], "params": {}})
+            assert r.status_code == 400 and "exactly two signals" in r.text, (op, r.status_code, r.text)
+            with pytest.raises(OpError):
+                store.add_derived(op, [one], {})
+    finally:
+        store.remove(rid)

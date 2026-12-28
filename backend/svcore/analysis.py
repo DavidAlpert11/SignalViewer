@@ -78,6 +78,8 @@ class DerivedDef:
         p = self.params
         c = card(self.op)
         if c:
+            if c.takes == "two" and len(n) < 2:
+                raise OpError("This operation needs exactly two signals.")
             return c.name(n, p)
         return {
             "expr": lambda: str(p.get("text") or p.get("expr")),

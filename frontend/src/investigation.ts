@@ -6,6 +6,7 @@ import { translate, type TKey } from "./i18n";
 import { activeTab, onTimeAxis, fileLabel, rangeKey, uid, useApp, type FindingStatus, type JournalStep, type SavedView, type StepKind, type CursorState, type Workspace } from "./store";
 import { forgetPlotsBeside } from "./components/rail";
 import type { RunInfo } from "./api";
+import { card } from "./operations";
 import { canPart, type PartedCase } from "./parted";
 import type { WcSettings } from "./investigationKinds";
 
@@ -91,18 +92,13 @@ export const nameValues = (p: Record<string, unknown>) => Object.entries(p).filt
 
 /** US-1: a made signal's parameters as the report prints them - only those its operation reads. The Create panel
  *  sends its whole form with every operation (a subtraction carried cutoff=10, gain=1, expr=x * 8, f1=1, rad=false…),
- *  and the backend adds its defaults (hold, nan, sampling): neither says how THIS signal was made. An operation not
- *  listed here keeps everything. */
+ *  and the backend adds its defaults (hold, nan, sampling): neither says how THIS signal was made. What an
+ *  operation reads is on its card; one without a card (a frame, Python) keeps everything. */
 const FORM = ["seconds", "cutoff", "alignment", "gain", "bias", "expr", "shift", "f1", "f2", "rad"];
-const READS: Record<string, string[]> = {
-  derivative: [], integral: [], abs: [], negate: [], normalize: [], affine: ["gain", "bias"], smooth: ["seconds"], rms: ["seconds"],
-  lowpass: ["cutoff"], highpass: ["cutoff"], exprx: ["expr"], expr: ["expr"],
-  add: ["alignment"], sub: ["alignment"], mul: ["alignment"], div: ["alignment"], absdiff: ["alignment"],
-  sum: ["alignment"], mean: ["alignment"], min: ["alignment"], max: ["alignment"], norm: ["alignment"], rmsof: ["alignment"],
-};
 const DEFAULTS: Record<string, unknown> = { hold: true, nan: "propagate", sampling: "time", holes: true, alignment: "linear" };
 export function recipeParams(op: string | undefined, p: Record<string, unknown>): Record<string, unknown> {
-  const reads = op ? READS[op] : undefined;
+  const c = card(op);
+  const reads = op === "expr" ? ["expr"] : c && [...c.options.map((o) => o.key), ...(c.takes === "one" ? [] : ["alignment"])];
   return Object.fromEntries(Object.entries(p).filter(([k, v]) => DEFAULTS[k] !== v && (!reads || !FORM.includes(k) || reads.includes(k))));
 }
 
