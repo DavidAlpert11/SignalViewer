@@ -281,6 +281,8 @@ the study goes beside the study's name with its state (*saved 12:40* / *not save
 
 **SWP-4 What the owner saw on his own screen** (2026-12-28; `briefs/SWP4.md`). INTO 1.65: a whole command as an example (`-o -per -perdata`), what the arguments and the results folder really become, the parts of Columns laid out as cards with no *All tools…*, save / load the columns beside the table, Hebrew names in a command read in order.
 
+**SWP-5 One clear place to run from** (owner, 2026-12-28; `briefs/SWP5.md`). INTO 1.65: a bar at the bottom of the Run step with a large ▶ / ⏸ / ⏹ in its middle, what a press does in words beside it, progress while it runs.
+
 **HPC-1 A window of what runs, as on a farm** (owner, 2026-12-28: "like an HPC, with priorities and cores divided - perhaps a runs window for the app's own runs"). INTO 1.65, the second part of agent/swp1-process. A window *Runs* (status bar, Ctrl+K, in every area): a row a study - state (running, waiting, paused, ended and why), round, done of all, time left, **cores**, **priority** (first / normal / when free), Pause / Go on,
 Stop, Show, Results; above it *This computer: 7 of 8 cores for runs*, changeable. No service behind it: each manager reads the one list and the one settings file before it starts a run and takes what is its own. *first* takes what it needs, *normal* ones share the rest, *when free* takes what nobody uses. What a study has set itself (runs at a time) is its most. *He added:* the number of **runs at once** is changed for each job while it runs (one value with the study's own), beside **cores per run** for a program that uses several itself.
 

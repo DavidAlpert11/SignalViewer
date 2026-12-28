@@ -308,6 +308,8 @@ export const useSweeps = create<SweepsState>((set, get) => {
       const failed: { name: string; why: string }[] = [];
       let step: FlowStep | undefined;
       set({ restoring: true, busy: true });
+      let over = () => {};
+      reopening = new Promise<void>((r) => { over = r; });
       try {
         const { doc, damaged } = await lastRun();
         step = doc?.step;
@@ -326,6 +328,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       restored = true;
       // where one was: the study is there now, and its step
       if (step) { const m = await import("./goFlow"); m.goFlow(step); }
+      over();
       return failed;
     },
     openRows: async (name, columns, rows) => {
@@ -925,6 +928,10 @@ const placeOf = (st: SweepsState): FlowAt => {
 /** What the first screen offers of the last run: its name ("" - nothing), and how many rounds it had. */
 export async function lastStudyName(): Promise<string> { return (await lastStudies())[0]?.replace(/\.(svstudy\.json|svsweep|csv|tsv|txt|xlsx?|parquet|pq)$/i, "") ?? ""; }
 let restoreStarted = false;
+let reopening: Promise<void> = Promise.resolve();
+/** The last run's work is all open again (at once, when nothing is being opened). A study taken from *Back to…* before that got
+ *  the table of the one it replaced: it was not known yet whose it was, so it stayed, and the next start opened at Data. */
+export const reopened = (): Promise<void> => reopening;
 let restored = false;
 let savePending = false;
 let lastSaved = "";
