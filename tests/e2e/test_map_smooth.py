@@ -26,11 +26,14 @@ def three(pg):
 def test_playback_redraws_the_map_without_the_panels(three):
     """N6: during playback the panels and the plot's head are not rendered again each frame."""
     pg = three
-    pg.evaluate("window.__sv.setState({ playSpeed: 10, cursor: { ...window.__sv.state().cursor, on: true } })")
+    # playback runs by the clock: at 10x the 120 s recording was over in 12 s, and a machine that draws slower than 1.7 a second never
+    # reached 20 pictures. At 1x it lasts longer than the wait below
+    pg.evaluate("window.__sv.setState({ playSpeed: 1, cursor: { ...window.__sv.state().cursor, on: true } })")
     pg.keyboard.press("Home")
     pg.evaluate("window.__svRenders = {}")
     pg.evaluate("window.__sv.setState({ playing: true })")
-    pg.wait_for_function("(window.__svRenders.Timeline || 0) > 20", timeout=30000)
+    # until there are 20 pictures or the recording is over: how fast this machine draws is not what is checked here
+    pg.wait_for_function("(window.__svRenders.Timeline || 0) > 20 || !window.__sv.state().playing", timeout=150000)
     pg.evaluate("window.__sv.setState({ playing: false })")
     r = pg.evaluate("window.__svRenders")
     pg.evaluate("window.__svRenders = undefined")

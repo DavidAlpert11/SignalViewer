@@ -299,7 +299,7 @@
 "test_compare_pairs": {"s":0.0,"tests":{"test_pair_signals_named_differently":"c"}},
 "test_compare_tolerance": {"s":0.0,"tests":{"test_band_is_the_larger_of_abs_and_pct":"c","test_time_tolerance_as_the_simulink_data_inspector":""}},
 "test_compare_trace": {"s":0.0,"tests":{"test_no_tolerance_no_band_and_no_trace_unless_asked":"","test_time_tolerance_widens_the_band_where_the_baseline_moves":"c","test_trace_band_and_the_stretch_outside":"c"}},
-"test_compat_157": {"s":0.3,"tests":{"test_every_1_57_session_restores_its_files_with_their_tags_and_colours":"c","test_the_1_57_user_templates_resolve_as_they_did":"c"}},
+"test_compat_157_api": {"s":0.3,"tests":{"test_every_1_57_session_restores_its_files_with_their_tags_and_colours":"c","test_the_1_57_user_templates_resolve_as_they_did":"c"}},
 "test_concurrency": {"s":5.3,"tests":{"test_a_report_never_holds_a_plots_slot":"","test_heavy_computations_run_a_few_at_a_time":"","test_the_list_holds_while_signals_are_made":""}},
 "test_conditions": {"s":0.0,"tests":{"test_a_state_text_in_a_file_without_that_signal_is_missing_not_a_wrong_state":"c","test_find_on_a_line_rises_falls_changes_missing":"c","test_hysteresis_in_above_out_below":"c","test_names_and_text_states":"","test_numbers_written_with_an_exponent_are_numbers_not_names":"","test_store_evaluates_in_each_file_and_says_what_is_missing":"c","test_stretches_plain_merge_and_min":"c"}},
 "test_confluence": {"s":3.3,"tests":{"test_confluence_cloud_gets_a_link":"","test_confluence_errors_say_what_to_do":"c","test_is_cloud":"","test_send_the_whole_report":"c","test_send_to_confluence_attaches_and_adds_the_macro_once":"c","test_sv_offline_sends_nothing":"c","test_where_on_the_page":"c"}},

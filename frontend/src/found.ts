@@ -264,16 +264,22 @@ async function endToEnd(run: RunInfo) {
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
   try { ch = await chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))); } catch { ch = null; }
   const mapTab = await drawRunMap(run, ch);
-  // a person who went to another tab meanwhile - of this recording or another - is not brought back: the tabs are made, and stand
-  let away: string | null = null, mine = mapTab, made = false;              // mine: the tab opened here last
-  const here = () => activeTab(useApp.getState().ws).id, look = () => { if (mapTab && here() !== mine) away = here(); };
-  await navigationCheck(run, ch, () => { made = true; look(); });
-  if (made && !away) mine = here();
+  // a person who went to another tab meanwhile - of this recording or another - is not brought back: the tabs are made, and stand.
+  // Where they are is asked right before tabs are made, not remembered from earlier: they may have gone on from there
+  const here = () => activeTab(useApp.getState().ws).id;
+  let mine = mapTab ?? here(), moved = false;                               // mine: where the app left them
+  const theirs = () => { moved ||= here() !== mine; return moved ? here() : null; };
+  let kept: string | null = null, made = false;
+  await navigationCheck(run, ch, () => { made = true; kept = theirs(); });
+  if (kept) actions.switchTab(kept);
+  else if (made) mine = here();
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
-  if (ch && tabs.length) { await turnsDrawn(tabs, ch); if (!away) look(); actions.plotTabs(tabs); }
+  if (ch && tabs.length) await turnsDrawn(tabs, ch);
+  const go = theirs() ?? mapTab;
+  if (ch && tabs.length) actions.plotTabs(tabs);
   else endToEndByNames(run);
-  if (away ?? mapTab) actions.switchTab((away ?? mapTab)!);
+  if (go) actions.switchTab(go);
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
   if (ch?.site?.places.length) actions.addPlaces(ch.site.places, "session", true);
   if (ch?.site?.error) useApp.getState().toast({ kind: "error", text: translate(L, "gncSiteError", { e: ch.site.error }) });

@@ -128,3 +128,34 @@ def test_a_file_beside_plots_of_ones_own_says_its_answer_and_leaves_them(pg, thr
     assert "sortie" in say.inner_text() and S(pg, "s.ws.activeTab") == "mine"
     say.locator("button", has_text=re.compile("Show")).first.click()
     _brought(pg, "sortie.csv", 2)
+
+
+def test_a_check_still_being_worked_out_does_not_bring_the_person_back_to_a_tab_they_left(pg, three):
+    """The tabs of a long run's check come one after another. A person went to another tab while the first was made, and then
+    to the run's map: when the rest came they were thrown back to the tab they had left (*Next*, and another file's tab)."""
+    shutil.copy(three / "acceptance.csv", os.path.join(pg.env["data"], "acceptance.csv"))
+    _drawn(pg, "short")
+    held, free = [], []
+    pg.route("**/api/derived", lambda route: route.continue_() if free else held.append(route))        # what the check works out waits here
+
+    def next_held():
+        for _ in range(1200):
+            if held:
+                return held.pop(0)
+            pg.wait_for_timeout(100)
+        raise AssertionError("the check asked for nothing more")
+
+    open_files(pg, "acceptance.csv", clear=False)
+    first = next_held()                                                # the map is drawn, its navigation is being worked out
+    pg.evaluate("window.__sv.state().commit(ws => { ws.tabs.push({ id: 'mine', name: 'Mine', rows: 1, cols: 1, active: 0, linkX: true, plots: [{ id: 'pm', title: '', signals: [] }] }); ws.activeTab = 'mine'; return ws; })")
+    req = first
+    while "unwrap" not in (req.request.post_data or ""):               # ... up to the turning angles, before the stages' tabs
+        req.continue_()
+        req = next_held()
+    there = S(pg, "s.ws.tabs.find(t => t.check === 'map').id")
+    pg.evaluate("id => window.__sv.setState({ ws: { ...window.__sv.state().ws, activeTab: id } })", there)
+    free.append(True)
+    for r in [req, *held]:
+        r.continue_()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'control')", timeout=120000)
+    assert S(pg, "s.ws.activeTab") == there
