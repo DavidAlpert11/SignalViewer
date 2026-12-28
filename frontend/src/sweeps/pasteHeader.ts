@@ -8,7 +8,7 @@ import type { TFn } from "../i18n";
 import { studyApi } from "./studyApi";
 import { notify, notifyError } from "./notify";
 import { headerLine, namesTyped, pasteColumns } from "./pasteColumns";
-import { addColumns, columnNames, headerNames, type PlanRole } from "./setup";
+import { addColumns, addInput, columnNames, headerNames, type PlanRole } from "./setup";
 import { editStudy, useStudyPanel } from "./studyStore";
 
 /** The names added as columns (those there already keep what they are), their kinds guessed; how many came. */
@@ -38,10 +38,13 @@ export function addCells(t: TFn, text: string): void {
   else notify(t("plPasted", { n: String(got.taken) }));
 }
 
-/** The names typed in the box of *How do you want to begin?*: names alone, over any lines, are a header; else as pasted. */
+/** The names typed in the box of *How do you want to begin?*: names alone, over any lines, are a header; else as pasted.
+ *  One name is no header (its guess would always be a result): as typed in the table's empty row, a parameter to ask about. */
 export function addTyped(t: TFn, text: string): void {
   const names = namesTyped(text);
-  if (names) void addHeader(t, names); else addCells(t, text);
+  if (names?.length === 1) editStudy((x) => addInput(x, names[0]));
+  else if (names) void addHeader(t, names);
+  else addCells(t, text);
 }
 
 /** A CSV or an Excel file the program wrote: its header becomes the columns; its rows are not joined. */
