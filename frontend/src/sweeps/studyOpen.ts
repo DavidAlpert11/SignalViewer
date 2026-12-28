@@ -1,5 +1,6 @@
 /* W14 / W18: a study file to open in the Sweeps area's *Common parameters* panel, asked from outside the
    area (the welcome screen's cards, a file opened from outside). The panel takes it when it shows. */
+import { showRunsPage } from "./runsPage";
 import { useApp } from "../store";
 
 let pending: { path: string; demo: boolean } | null = null;
@@ -8,6 +9,7 @@ const listeners = new Set<() => void>();
 /** Open this .svstudy.json as the Sweeps area's study (demo: the smart-sweep demo's view). */
 export function requestStudy(path: string, demo = false): void {
   pending = { path, demo };
+  showRunsPage(false);
   useApp.setState({ area: "sweeps" });
   for (const f of listeners) f();
 }
@@ -34,6 +36,7 @@ const placeListeners = new Set<() => void>();
 
 export function requestPlace(p: string): void {
   place = p;
+  showRunsPage(false);
   useApp.setState({ area: "sweeps" });
   for (const f of placeListeners) f();
 }

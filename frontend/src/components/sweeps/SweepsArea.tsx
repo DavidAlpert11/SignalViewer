@@ -17,6 +17,7 @@
      Checked                    what was checked, one line; opened: the values, the limits, the strip of what is computed
      SetDetail                  one set on the right: why it fails, its runs, its recordings
    State: sweeps/state.ts. Styles: ./sweeps.css (its own file, to restyle the area alone). */
+import { showRunsPage, useRunsPage } from "../../sweeps/runsPage";
 import { Words } from "../../i18n";
 import { KIND_WORDS, RECORDING_WORDS } from "../../sweeps/i18n";
 import DemoGuide from "../DemoGuide";
@@ -24,7 +25,7 @@ import CaseChecklist from "./CaseChecklist";
 import StartScreen from "./StartScreen";
 import PasteCommand from "./PasteCommand";
 import SetupDialog from "./SetupDialog";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from "react";
 import PanelResizer from "../PanelResizer";
 import { usePanelWidth } from "../panelWidth";
 import { useApp } from "../../store";
@@ -129,7 +130,7 @@ registerArea("sweeps", {
       ...(on ? [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
     ];
     // *All tools…* of each step, and what Results' *More* has, by name
-    const tool = (id: string, label: string, run: () => void) => ({ id: `sw-tool-${id}`, label, group: g, run });
+    const tool = (id: string, label: string, run: () => void) => ({ id: `sw-tool-${id}`, label, group: g, run: () => { showRunsPage(false); run(); } });
     const part = (id: ColumnsPart) => () => { goFlow("columns"); openPart(id); };
     const plan = on || (!!study && !study.recordings) ? [tool("mc", t("mcTitle"), part("mc")), ...(study ? [tool("table", t("swTableTools"), part("tools")), tool("scenario-values", t("ecScenarioValues"), part("scenarios"))] : []),
       ...(on ? [tool("study-name", t("suName"), part("name")), tool("paste-header", `${t("plPaste")}…`, () => { goFlow("columns"); void pasteHeader(t); })] : []),
@@ -144,7 +145,7 @@ registerArea("sweeps", {
       { id: "sw-export", label: t("swExportMenu"), group: g, run: () => useSweeps.setState({ exportOpen: true }) },
       { id: "sw-start-over", label: t("swStartOver"), group: g, run: st.resetStudy },
       ...runCommands(t, t("runCommands")),
-      ...stepsNow().map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), keys: `Alt+${i + 1}`, run: () => goFlow(s) })),
+      ...stepsNow().map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), keys: `Alt+${i + 1}`, run: () => { showRunsPage(false); goFlow(s); } })),
     ];
   },
 });
@@ -185,8 +186,23 @@ export default function SweepsScreen() {
   }, []);
   const common = useStudyPanel((s) => s.open);
   const part = useSweeps((s) => s.part);
+  const runs = useRunsPage((s) => s.on);
+  if (runs && part !== "new") return <><SweepsDialogs /><RunsArea rail={!!common || !!study} /></>;
   if (part === "new" || (!common && !study)) return <><SweepsDialogs /><SweepsWelcome /></>;
   return <><SweepsDialogs /><StudyFlow /></>;
+}
+
+const RunsPage = lazy(() => import("../RunsPage"));
+
+/** SWP-1: the Runs page - beside the steps of the study in hand, when there is one. */
+function RunsArea({ rail }: { rail: boolean }) {
+  return (
+    <div className="sw-study-wrap sw-flow" data-flow="runs">
+      <div className="notices sw-notices"><Toasts /></div>
+      {rail && <FlowNav />}
+      <div className="sw-flow-main"><Suspense fallback={null}><RunsPage back={!rail} /></Suspense></div>
+    </div>
+  );
 }
 
 /** A study open (a table, a study file, or both): its steps and the one shown (PLAN 2026-11-16 §7a). */

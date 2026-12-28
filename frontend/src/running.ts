@@ -1,9 +1,10 @@
 /* SWP-1: what runs in the background on this computer (backend svcore/launch/jobs.py) - asked for while the page is open,
-   shown by the status bar's line (components/RunningInBackground) and the Runs window. The page only looks and says what the
+   shown by the status bar's line (components/RunningInBackground) and the Runs page of the Sweeps area. The page only looks and says what the
    user wants; the rounds are processes of their own. */
 import { create } from "zustand";
 import { translate, type TKey } from "./i18n";
 import { requestStudy } from "./sweeps/studyOpen";
+import { showRunsPage, useRunsPage } from "./sweeps/runsPage";
 import { notify } from "./sweeps/notify";
 import { useApp } from "./store";
 
@@ -12,12 +13,15 @@ export interface Job {
   id: string; study: string; name?: string; demo?: boolean; state?: "running" | "waiting" | "paused" | "stuck";
   round?: number; sent?: number; done?: number; failed?: number; left?: number; running?: number; ends_at?: number | null;
   at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean;
-  may?: number; shared?: boolean; here?: boolean;
+  may?: number; shared?: boolean; here?: boolean; began?: number; first_round?: number; limit?: { rounds?: number; runs?: number; hours?: number } | null;
   how?: string; error?: string | null; ended_at?: number; unseen?: boolean;
 }
 export interface Running { running: Job[]; ended: Job[]; computer: { cores: number; set: boolean; of: number }; used: number }
 
-export const useRunning = create<{ data: Running | null; open: boolean }>(() => ({ data: null, open: false }));
+export interface RunLine { run_id: string; run_index: number; values: Record<string, unknown>; seconds: number | null; log: boolean; reason?: string }
+export interface RunDetail { round: number; going: RunLine[]; failed: RunLine[] }
+
+export const useRunning = create<{ data: Running | null }>(() => ({ data: null }));
 
 const say = (key: TKey, vars?: Record<string, string | number>) => translate(useApp.getState().lang, key, vars);
 export const nameOf = (j: Job): string => j.name || j.study.replace(/^.*[\\/]/, "").replace(/\.svstudy\.json$/i, "");
@@ -59,13 +63,13 @@ function announce({ running, ended }: Running): void {
 }
 
 let timer = 0;
-/** Asked every 10 s, and every 2 s while the window is open. */
+/** Asked every 10 s, and every 1.5 s while the Runs page is shown. */
 export function watchRunning(): void {
   if (timer) return;
   let last = 0;
   const tick = () => {
     const now = Date.now();
-    if (now - last < (useRunning.getState().open ? 1500 : 9500)) return;
+    if (now - last < (useRunsPage.getState().on ? 1400 : 9500)) return;
     last = now;
     void refreshRunning();
   };
@@ -74,8 +78,22 @@ export function watchRunning(): void {
 }
 
 export function openRuns(): void {
-  useRunning.setState({ open: true });
+  showRunsPage(true);
+  useApp.setState({ area: "sweeps" });
   void refreshRunning();
+}
+
+/** A line opened: what runs in it now. null: it could not be asked (it is asked again). */
+export async function runDetail(id: string): Promise<RunDetail | null> {
+  try { const r = await fetch(`/api/sweeps/running/detail?id=${encodeURIComponent(id)}`); return r.ok ? await r.json() as RunDetail : null; }
+  catch { return null; }
+}
+export async function runLog(j: Job, run: string): Promise<string> {
+  try {
+    const r = await fetch(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(j.study)}&run_id=${encodeURIComponent(run)}`);
+    const got = await r.json();
+    return String(r.ok ? got.text : got.detail);
+  } catch (e) { return (e as Error).message; }
 }
 
 async function act(to: string, body: unknown): Promise<void> {
@@ -88,18 +106,20 @@ async function act(to: string, body: unknown): Promise<void> {
 export const changeRun = (j: Job, what: { at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean }) => act("running/set", { id: j.id, what });
 export const computerCores = (cores: number | null) => act("running/cores", { cores });
 export const dismissRun = (j: Job) => act("running/seen", { ids: [j.id] });
+export const clearEnded = (ended: Job[]) => act("running/seen", { ids: ended.map((j) => j.id) });
 export const stopRun = (j: Job, now: boolean) => act("loop", { study_path: j.study, action: now ? "stop_now" : "stop" });
 export const goOnAnyway = (j: Job) => act("loop", { study_path: j.study, action: "go_on" });
 
 const same = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();
 /** The study of a run opened on Run, or on Results. */
 export async function showStudy(j: Job, step: "next" | "results"): Promise<void> {
-  useRunning.setState({ open: false });
+  showRunsPage(false);
   const [{ showStudyTab, useStudyPanel }, { goFlow }] = await Promise.all([import("./sweeps/studyStore"), import("./sweeps/goFlow")]);
   if (same(useStudyPanel.getState().path, j.study)) useApp.setState({ area: "sweeps" });
   else requestStudy(j.study, !!j.demo);
   for (let i = 0; i < 150; i++) {               // the area may have to be loaded, and the study read
     await new Promise((f) => window.setTimeout(f, 100));
+    if (useRunsPage.getState().on || useApp.getState().area !== "sweeps") return;       // gone elsewhere meanwhile: a click is never undone
     const p = useStudyPanel.getState();
     if (same(p.path, j.study) && p.study && !p.busy) {
       if (!j.demo) { showStudyTab(); goFlow(step); }

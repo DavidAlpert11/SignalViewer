@@ -1,5 +1,5 @@
-"""SWP-1: the Runs window - two studies run at once, each by a process of its own: the runs at once changed while one runs (seen in the round's own
-lines), pause and go on, priority, the computer's cores, stop, and the page closed and opened again."""
+"""SWP-1: the Runs page - two studies run at once, each by a process of its own: the computer's cores drawn, the runs at once changed while one runs
+(seen in the round's own lines), a line opened, pause and go on, priority, stop, the ended ones cleared, and the page closed and opened again."""
 import json
 import os
 import sys
@@ -62,18 +62,26 @@ def test_two_studies_from_the_runs_window(pg, tmp_path):
         pg.keyboard.press("Control+k")                                        # from every area, by its name too
         pg.keyboard.type("Runs in the background")
         pg.keyboard.press("Enter")
-        win = pg.locator(".runs-window")
+        win = pg.locator(".runs-page")
         win.wait_for()
         a, b = win.locator(".rnw-row[data-name=aim]"), win.locator(".rnw-row[data-name=drag]")
         a.wait_for()
         b.wait_for()
 
-        win.locator(".rnw-cores").fill("6")                                   # room for both, on any computer
-        win.locator(".rnw-cores").press("Enter")
+        win.locator(".rn-cores-n").fill("6")                                  # room for both, on any computer
+        win.locator(".rn-cores-n").press("Enter")
         a.locator(".rnw-atonce").fill("3")                                    # taken from the next run that starts
         a.locator(".rnw-atonce").press("Enter")
         _until(pg, lambda: _lines(aim)[0] == 3)
         assert S.load(aim).launcher.local_workers == 3                        # one value: the study's own
+
+        win.locator(".rn-used[data-used='4']").wait_for()                     # the computer, drawn: aim's three squares and drag's one
+        assert win.locator(".rn-core.used").count() == 4 and win.locator(".rn-core.free").count() == 2
+        a.locator(".rn-twist").click()                                        # a line opened: what runs in it now, with its values and log
+        a.locator(".rn-open .rn-runs li").nth(2).wait_for()
+        a.locator(".rn-open .rn-log-btn").first.click()
+        a.locator(".rn-open .rn-log").wait_for()
+        a.locator(".rn-twist").click()
 
         a.locator(".rnw-pause").click()
         win.locator(".rnw-row[data-name=aim][data-state=paused]").wait_for()
@@ -85,13 +93,14 @@ def test_two_studies_from_the_runs_window(pg, tmp_path):
         _until(pg, lambda: _lines(aim)[1] > started)
 
         b.locator("[data-priority=free]").click()                             # drag takes only what nobody uses
-        win.locator(".rnw-cores").fill("1")
-        win.locator(".rnw-cores").press("Enter")
+        win.locator(".rn-cores-n").fill("1")
+        win.locator(".rn-cores-n").press("Enter")
         win.locator(".rnw-row[data-name=drag][data-state=waiting]").wait_for(timeout=20000)
         _until(pg, lambda: _lines(drag)[0] == 0 and _lines(aim)[0] == 1)
         b.locator("[data-priority=first]").click()                            # ... and first: before aim
         _until(pg, lambda: _lines(drag)[0] == 1 and _lines(aim)[0] == 0)
 
+        a.locator(".rnw-stop-menu").click()
         a.locator(".rnw-stop-now").click()
         win.locator(".rnw-row[data-name=aim][data-state=ended][data-how=stopped]").wait_for(timeout=30000)
 
@@ -101,18 +110,19 @@ def test_two_studies_from_the_runs_window(pg, tmp_path):
         said.wait_for()
         said.locator("button", has_text="Show").click()
         pg.wait_for_selector(".sw-flow[data-flow=next]", timeout=30000)
-        pg.locator(".status-runs").click()
-        b = pg.locator(".runs-window .rnw-row[data-name=drag]")
+        pg.locator(".sw-runs-btn:has(.sw-runs-n)").click()                   # its own place in the rail, with how many run
+        b = pg.locator(".runs-page .rnw-row[data-name=drag]")
+        b.locator(".rnw-stop-menu").click()
         b.locator(".rnw-stop").click()                                        # Stop after this round
+        b.locator(".rnw-stop-menu").click()
         b.locator(".rnw-stop-now").click()
-        pg.wait_for_selector(".runs-window .rnw-row[data-name=drag][data-state=ended]", timeout=30000)
-        assert "ended: stopped" in plain(pg.locator(".runs-window").inner_text())
+        pg.wait_for_selector(".runs-page .rnw-row[data-name=drag][data-state=ended]", timeout=30000)
+        assert "ended: stopped" in plain(pg.locator(".runs-page").inner_text())
         pg.wait_for_selector(".status-runs", state="detached")
-        for row in ("drag", "aim"):
-            pg.locator(f".runs-window .rnw-row[data-name={row}] .rnw-dismiss").click()
-            pg.wait_for_selector(f".runs-window .rnw-row[data-name={row}]", state="detached")
-        pg.keyboard.press("Escape")
-        pg.wait_for_selector(".runs-window", state="detached")
+        pg.locator(".rn-clear").click()
+        pg.locator(".runs-page .rn-none").wait_for()                          # nothing runs: said, with the way to Run
+        pg.locator(".rn-go-run").click()
+        pg.wait_for_selector(".sw-flow[data-flow=next]")
     finally:
         pg.evaluate("() => fetch('/api/sweeps/running/cores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.status)")
         pg.evaluate("() => fetch('/api/sweeps/rounds-stop', { method: 'POST' }).then((r) => r.status)")

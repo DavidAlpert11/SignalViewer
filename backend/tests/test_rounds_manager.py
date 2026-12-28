@@ -380,3 +380,16 @@ def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):
     ran(p)
     over(p)
     assert jobs.entries()[0]["unseen"] is False
+
+
+def test_a_line_opened_says_what_runs_and_what_failed(tmp_path):
+    p = make(tmp_path, workers=2, fail=[1], sleep={"3": 60, "4": 60})
+    ran(p)
+    e = until(lambda: next((x for x in listed()["running"] if x.get("done") == 1 and x.get("running") == 2), None))
+    assert (e["first_round"], e["failed"]) == (1, 1)
+    got = client.get("/api/sweeps/running/detail", params={"id": e["id"]}).json()
+    assert got["round"] == 1 and sorted(x["values"]["a"] for x in got["going"]) == [3, 4] and all(x["log"] and x["seconds"] >= 0 for x in got["going"])
+    assert [(x["values"]["a"], "licence" in x["reason"]) for x in got["failed"]] == [(1, True)]
+    assert client.get("/api/sweeps/running/detail", params={"id": "nothing"}).status_code == 404
+    ran(p, "stop_now")
+    over(p)

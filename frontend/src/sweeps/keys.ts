@@ -6,6 +6,7 @@
  *   Ctrl+Enter   the step's main button (Run round N, Plan round N, Set the goal ...)
  * A key presses the control that is on screen - the same click, with its confirmations and its disabled state -
  * so nothing here knows what a step does. */
+import { showRunsPage } from "./runsPage";
 import { keyOf, OVERLAY } from "../keys";
 import { goFlow, stepsNow } from "./goFlow";
 
@@ -29,6 +30,7 @@ export function sweepsKey(e: KeyboardEvent): boolean {
   if (digit) {
     const to = stepsNow()[Number(digit) - 1];
     if (!to) return false;
+    showRunsPage(false);
     goFlow(to);
     return true;
   }

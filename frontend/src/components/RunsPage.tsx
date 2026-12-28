@@ -1,0 +1,257 @@
+/* SWP-1: Runs - the job manager of what runs in the background: the computer's cores drawn, then a line a study (what
+   runs, what waits, what ended) with its runs at once, cores per run, priority, pause, stop; a line opens to the runs going
+   now. A change is taken from the next run that starts. */
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { fmtInt, useT, type Lang, type TFn, type TKey } from "../i18n";
+import { useApp } from "../store";
+import { Icon } from "../icons";
+import { atTime, howLong } from "../sweeps/roundNow";
+import { showRunsPage } from "../sweeps/runsPage";
+import { changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning,
+  type Job, type Priority, type RunDetail, type RunLine } from "../running";
+import "../styles/runs_page.css";
+
+const COLOURS = ["var(--info)", "var(--amber)", "var(--role-output)", "var(--role-mc)", "var(--ok)", "var(--warn)"];
+/** A study's mark: its colour and its letter (never the colour alone), by the order they began. */
+interface Mark { letter: string; colour: string }
+const marksOf = (jobs: Job[]): Map<string, Mark> => new Map([...jobs].sort((a, b) => (a.began ?? 0) - (b.began ?? 0))
+  .map((j, i) => [j.id, { letter: String.fromCharCode(65 + (i % 26)), colour: COLOURS[i % COLOURS.length] }]));
+const tint = (m: Mark): CSSProperties => ({ "--job": m.colour } as CSSProperties);
+const Chip = ({ m }: { m: Mark }) => <span className="rn-mark" style={tint(m)}>{m.letter}</span>;
+
+/** A whole number from 1, typed or stepped: said when the field is left or Enter is pressed (""): null. What is being typed
+ *  stays while the page refreshes. */
+function Count({ value, label, ph, cls, disabled, onDone }: { value: number | null | undefined; label: string; ph?: string; cls: string; disabled?: boolean; onDone: (v: number | null) => void }) {
+  const [text, setText] = useState<string | null>(null);
+  const done = () => {
+    if (text === null) return;
+    const v = text.trim() ? Math.max(1, Math.round(Number(text))) : null;
+    setText(null);
+    if (v !== (value ?? null) && (v === null || Number.isFinite(v))) onDone(v);
+  };
+  return <input type="number" min={1} step={1} className={`rn-num ${cls}`} aria-label={label} title={label} placeholder={ph} disabled={disabled}
+    value={text ?? value ?? ""} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); }} />;
+}
+
+/** The computer: a square a core (more than 64: a bar) - whose it is, free, or not for runs. */
+function Computer({ jobs, marks }: { jobs: Job[]; marks: Map<string, Mark> }) {
+  const t = useT();
+  const data = useRunning((s) => s.data)!;
+  const c = data.computer;
+  const taken = jobs.map((j) => ({ j, n: (j.running ?? 0) * (j.cores_per_run ?? 1) })).filter((x) => x.n > 0);
+  const used = taken.reduce((a, x) => a + x.n, 0);
+  const free = Math.max(0, c.cores - used), off = Math.max(0, c.of - Math.max(c.cores, used)), all = used + free + off;
+  const said = `${t("rnwUsed", { n: used })}, ${t("rnwFreeCores", { n: free })}`;
+  const parts = [...taken.map((x) => ({ key: x.j.id, n: x.n, m: marks.get(x.j.id)!, kind: "used", title: nameOf(x.j) })),
+    { key: "free", n: free, m: null, kind: "free", title: t("rnwFreeCores", { n: free }) }, { key: "off", n: off, m: null, kind: "off", title: t("rnwNotForRuns", { n: off }) }];
+  return (
+    <section className="rn-computer" aria-label={t("rnwComputer")}>
+      <div className="rn-computer-row">
+        {all <= 64 ? <div className="rn-cores" role="img" aria-label={said}>
+          {parts.flatMap((p) => Array.from({ length: p.n }, (_, i) => <span key={`${p.key}-${i}`} className={`rn-core ${p.kind}`} title={p.title}
+            style={p.m ? tint(p.m) : undefined}>{p.m?.letter}</span>))}</div>
+          : <div className="rn-bar" role="img" aria-label={said}>{parts.map((p) => p.n > 0 && <span key={p.key} className={`rn-core ${p.kind}`} title={p.title}
+            style={{ ...(p.m ? tint(p.m) : {}), flexGrow: p.n }}>{p.m?.letter}</span>)}</div>}
+        <span className="rn-computer-set">{t("rnwComputer")}{" "}
+          <Count cls="rn-cores-n" label={t("rnwCoresLabel")} value={c.cores} onDone={(v) => { void computerCores(v); }} />{" "}{t("rnwCoresOf", { of: c.of })}</span>
+        <span className="rn-used" data-used={used} data-free={free}>{said}</span>
+      </div>
+      {!!jobs.length && <ul className="rn-legend">{jobs.map((j) => <li key={j.id}><Chip m={marks.get(j.id)!} /><bdi>{nameOf(j)}</bdi></li>)}</ul>}
+    </section>
+  );
+}
+
+const PRIORITIES: { p: Priority; key: TKey; tip: TKey }[] = [
+  { p: "first", key: "rnwFirst", tip: "rnwFirstTip" }, { p: "normal", key: "rnwNormal", tip: "rnwNormalTip" }, { p: "free", key: "rnwFree", tip: "rnwFreeTip" }];
+
+function Progress({ j, lang, t }: { j: Job; lang: Lang; t: TFn }) {
+  const sent = j.sent ?? 0, done = j.done ?? 0, failed = j.failed ?? 0, pct = (n: number) => `${sent ? (100 * n) / sent : 0}%`;
+  return (
+    <span className="rn-cell rn-progress">
+      <span className="rn-track" aria-hidden="true"><span className="rn-ok" style={{ width: pct(done) }} /><span className="rn-failed" style={{ width: pct(failed) }} /></span>
+      <span className="rn-said rnw-done">{t("rnwDone", { done: fmtInt(done, lang), of: fmtInt(sent, lang) })}{failed ? ` · ${t("rnwFailed", { n: fmtInt(failed, lang) })}` : ""}</span>
+    </span>
+  );
+}
+
+/** "2", or "2 of 5" when this press has a number of rounds. */
+function roundSaid(t: TFn, j: Job): string {
+  const k = j.round ?? 0, of = j.limit?.rounds;
+  return of && j.first_round ? t("rnwRoundOf", { k, of: j.first_round - 1 + of }) : k ? String(k) : "";
+}
+
+/** A line's name, state, progress and round - the same for what runs and what ended. */
+function Head({ j, m, state }: { j: Job; m: Mark | undefined; state: React.ReactNode }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  return (
+    <>
+      <span className="rn-cell rn-name">{m && <Chip m={m} />}<b title={j.study}><bdi>{nameOf(j)}</bdi></b></span>
+      <span className="rn-cell rn-state">{state}</span>
+      <Progress j={j} lang={lang} t={t} />
+      <span className="rn-cell rn-round">{roundSaid(t, j)}</span>
+    </>
+  );
+}
+
+const Act = ({ cls, label, icon: I, onClick }: { cls: string; label: string; icon: typeof Icon.Play; onClick: () => void }) =>
+  <button className={`iconbtn ${cls}`} title={label} aria-label={label} onClick={onClick}><I /></button>;
+
+function RunList({ j, runs, failed }: { j: Job; runs: RunLine[]; failed?: boolean }) {
+  const t = useT();
+  const [log, setLog] = useState<{ id: string; text: string } | null>(null);
+  return (
+    <ul className={`rn-runs${failed ? " failed" : ""}`}>
+      {runs.map((r) => (
+        <li key={r.run_id} data-run={r.run_index}>
+          <span className="rn-run-n">{t("rnwRun", { n: r.run_index })}</span>
+          <code dir="ltr">{Object.entries(r.values).map(([k, v]) => `${k} ${v}`).join("  ")}</code>
+          {r.seconds !== null && <span>{howLong(t, r.seconds)}</span>}
+          {r.reason && <span className="rn-why" dir="auto">{r.reason}</span>}
+          {r.log && <button className="linklike rn-log-btn" aria-expanded={log?.id === r.run_id}
+            onClick={() => { if (log?.id === r.run_id) setLog(null); else void runLog(j, r.run_id).then((text) => setLog({ id: r.run_id, text })); }}>{t("rnwLog")}</button>}
+          {log?.id === r.run_id && <pre className="rn-log" dir="ltr">{log.text}</pre>}
+        </li>))}
+    </ul>
+  );
+}
+
+/** A line opened: the runs going now and the last ones that failed, asked for while it is open. */
+function Open({ j }: { j: Job }) {
+  const t = useT();
+  const [d, setD] = useState<RunDetail | null>(null);
+  useEffect(() => {
+    let on = true;
+    const ask = () => { void runDetail(j.id).then((x) => { if (on && x) setD(x); }); };
+    ask();
+    const h = window.setInterval(ask, 2000);
+    return () => { on = false; window.clearInterval(h); };
+  }, [j.id]);
+  return (
+    <div className="rn-open">
+      {!d ? <p className="hint">{t("loading")}</p> : <>
+        <h3>{t("rnwGoing", { n: d.going.length })}</h3>
+        <RunList j={j} runs={d.going} />
+        {!!d.failed.length && <><h3>{t("rnwLastFailed")}</h3><RunList j={j} runs={d.failed} failed /></>}
+      </>}
+    </div>
+  );
+}
+
+function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const [open, setOpen] = useState(false);
+  const stop = useRef<HTMLDetailsElement>(null);
+  const state = j.state ?? "running";
+  const left = j.ends_at && state === "running" ? Math.max(0, j.ends_at - now / 1000) : null;
+  const stopNow = (at_once: boolean) => { stop.current?.removeAttribute("open"); void stopRun(j, at_once); };
+  return (
+    <li className="rn-row rnw-row" data-id={j.id} data-state={state} data-name={nameOf(j)}>
+      <div className="rn-line">
+        <button className="iconbtn rn-twist" aria-expanded={open} title={t("rnwOpenLine")} aria-label={t("rnwOpenLine")} onClick={() => setOpen(!open)}>
+          <span aria-hidden="true">{open ? "▾" : "▸"}</span></button>
+        <Head j={j} m={m} state={<span className={`rn-badge ${state}`}>{t(`rnwSt_${state}` as TKey)}</span>} />
+        <span className="rn-cell rn-time">{left !== null && <><span>{t("rnwLeft", { time: howLong(t, left) })}</span><span className="hint">{t("rnwEndsAt", { at: atTime(j.ends_at!, lang) })}</span></>}</span>
+        <span className="rn-cell rn-set">
+          <span className="rn-set-fields" dir="ltr">
+            <Count cls="rnw-atonce" label={t("rnwAtOnce")} value={j.at_once} ph={j.may != null ? String(j.may) : ""} disabled={!j.here} onDone={(v) => { void changeRun(j, { at_once: v }); }} />
+            <span aria-hidden="true">×</span>
+            <Count cls="rnw-per" label={t("rnwPerRun")} value={j.cores_per_run ?? 1} disabled={!j.here} onDone={(v) => { void changeRun(j, { cores_per_run: v ?? 1 }); }} />
+          </span>
+          {j.shared && j.here && j.may != null && <span className="hint rnw-may" data-may={j.may}>{t("rnwShared", { n: j.may })}</span>}
+          {!j.here && <span className="hint">{t("rnwNotHere")}</span>}
+        </span>
+        <span className="rn-cell rn-priority">
+          <span className="seg rnw-priority" role="radiogroup" aria-label={t("rnwPriority")}>
+            {PRIORITIES.map((x) => <button key={x.p} role="radio" aria-checked={(j.priority ?? "normal") === x.p} data-priority={x.p} title={t(x.tip)}
+              className={(j.priority ?? "normal") === x.p ? "on" : ""} disabled={!j.here} onClick={() => { void changeRun(j, { priority: x.p }); }}>{t(x.key)}</button>)}
+          </span>
+        </span>
+        <span className="rn-cell rn-acts">
+          {j.here && <Act cls="rnw-pause" label={t(j.paused ? "rnwGoOn" : "rnwPause")} icon={j.paused ? Icon.Play : Icon.Pause} onClick={() => { void changeRun(j, { paused: !j.paused }); }} />}
+          <details className="rn-stop" ref={stop}>
+            <summary className="iconbtn rnw-stop-menu" title={t("rnwStop")} aria-label={t("rnwStop")}><Icon.Stop /><span aria-hidden="true">▾</span></summary>
+            <div className="menu rn-stop-list">
+              <button className="rnw-stop" onClick={() => stopNow(false)}>{t("rnwStopAfter")}</button>
+              <button className="rnw-stop-now" onClick={() => stopNow(true)}>{t("rnwStopNow")}</button>
+            </div>
+          </details>
+          <Act cls="rnw-show" label={t("rnwShow")} icon={Icon.Eye} onClick={() => { void showStudy(j, "next"); }} />
+          <Act cls="rnw-results" label={t("rnwResults")} icon={Icon.Star} onClick={() => { void showStudy(j, "results"); }} />
+        </span>
+      </div>
+      {state === "stuck" && <p className="rn-note rnw-waits">{t("pausedWaits")}{" "}<button className="btn outline sm rnw-anyway" onClick={() => { void goOnAnyway(j); }}>{t("rnwGoAnyway")}</button></p>}
+      {open && <Open j={j} />}
+    </li>
+  );
+}
+
+function Ended({ j }: { j: Job }) {
+  const t = useT();
+  return (
+    <li className="rn-row rnw-row ended" data-id={j.id} data-state="ended" data-how={j.how} data-name={nameOf(j)}>
+      <div className="rn-line">
+        <span className="rn-twist" />
+        <Head j={j} m={undefined} state={<span className="rn-badge ended">{t("rnwEnded", { why: endedWhy(j) })}</span>} />
+        <span className="rn-gap" />
+        <span className="rn-cell rn-acts">
+          <Act cls="rnw-show" label={t("rnwShow")} icon={Icon.Eye} onClick={() => { void showStudy(j, "next"); }} />
+          <Act cls="rnw-results" label={t("rnwResults")} icon={Icon.Star} onClick={() => { void showStudy(j, "results"); }} />
+          <Act cls="rnw-dismiss" label={t("rnwDismiss")} icon={Icon.X} onClick={() => { void dismissRun(j); }} />
+        </span>
+      </div>
+      {j.error && <p className="rn-note" dir="auto">{j.error.split("\n")[0]}</p>}
+    </li>
+  );
+}
+
+const ORDER = { running: 0, waiting: 1, paused: 1, stuck: 1 } as const;
+
+/** What runs, then what waits - kept in place while a field or a menu of the list is in use. */
+function useOrdered(jobs: Job[]): [Job[], { onFocus: () => void; onBlur: (e: React.FocusEvent) => void }] {
+  const [held, setHeld] = useState<string[] | null>(null);
+  const byState = [...jobs].sort((a, b) => ORDER[a.state ?? "running"] - ORDER[b.state ?? "running"] || (a.began ?? 0) - (b.began ?? 0));
+  const at = (j: Job) => { const i = held!.indexOf(j.id); return i < 0 ? held!.length : i; };
+  const shown = held ? [...byState].sort((a, b) => at(a) - at(b)) : byState;
+  return [shown, { onFocus: () => setHeld((h) => h ?? shown.map((j) => j.id)),
+    onBlur: (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHeld(null); } }];
+}
+
+export default function RunsPage({ back }: { back: boolean }) {
+  const t = useT();
+  const data = useRunning((s) => s.data);
+  useEffect(watchRunning, []);
+  // the time left goes on between two answers
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const h = window.setInterval(() => setNow(Date.now()), 2000); return () => window.clearInterval(h); }, []);
+  const [running, keep] = useOrdered(data?.running ?? []);
+  const ended = data?.ended ?? [];
+  const marks = marksOf(data?.running ?? []);
+  return (
+    <div className="runs-page">
+      <header className="rn-head">
+        {back && <button className="btn ghost rn-back" onClick={() => showRunsPage(false)}>{t("rnwBack")}</button>}
+        <h1>{t("rnwTitle")}</h1>
+      </header>
+      {data && <Computer jobs={running} marks={marks} />}
+      {data && !running.length && !ended.length && <div className="rn-none">
+        <p className="rn-none-say">{t("rnwNothing")}</p>
+        <p className="hint">{t("rnwWhatIsHere")}</p>
+        <button className="btn primary rn-go-run" onClick={() => { showRunsPage(false); void import("../sweeps/goFlow").then((m) => m.goFlow("next")); }}>{t("rnwToRun")}</button>
+      </div>}
+      {!!(running.length || ended.length) && <div className="rn-table">
+        <div className="rn-line rn-titles" aria-hidden="true">
+          <span className="rn-twist" /><span className="rn-cell rn-name">{t("rnwColStudy")}</span><span className="rn-cell rn-state">{t("rnwColState")}</span>
+          <span className="rn-cell rn-progress">{t("rnwColDone")}</span><span className="rn-cell rn-round">{t("rnwColRound")}</span><span className="rn-cell rn-time">{t("rnwColTime")}</span>
+          <span className="rn-cell rn-set">{t("rnwColAtOnce")}</span><span className="rn-cell rn-priority">{t("rnwPriority")}</span><span className="rn-cell rn-acts" />
+        </div>
+        <ul className="rn-list" {...keep}>{running.map((j) => <Line key={j.id} j={j} m={marks.get(j.id)!} now={now} />)}</ul>
+        {!!ended.length && <>
+          <p className="rn-ended-head"><b>{t("rnwEndedHead")}</b><button className="btn outline sm rn-clear" onClick={() => { void clearEnded(ended); }}>{t("rnwClear")}</button></p>
+          <ul className="rn-list">{ended.map((j) => <Ended key={j.id} j={j} />)}</ul>
+        </>}
+      </div>}
+    </div>
+  );
+}

@@ -14,6 +14,8 @@ import { onStudy } from "../../sweeps/keptStudies";
 import { railWords, type RailFacts } from "../../sweeps/railState";
 import { readiness } from "../../sweeps/setup";
 import { useSweeps } from "../../sweeps/state";
+import { showRunsPage, useRunsPage } from "../../sweeps/runsPage";
+import { openRuns, useRunning } from "../../running";
 import "./frame.css";
 
 const TITLE: Record<FlowStep, TKey> = { data: "swStepData", columns: "swStepColumns", results: "swStepResults", next: "swCenterNext" };
@@ -57,6 +59,7 @@ export default function FlowNav() {
   const cur = useFlowStep();
   const steps = flowSteps(useSweeps(runStepOf));
   const said = railWords(useFacts());
+  const runs = useRunsPage((s) => s.on), going = useRunning((s) => s.data?.running.length ?? 0);
   const [folded, setFolded] = useState(() => getPref(FOLDED) === "true");
   const fold = () => { setPref(FOLDED, !folded); setFolded(!folded); };
   const foldSaid = t(folded ? "rlOpen" : "rlFold");
@@ -67,13 +70,19 @@ export default function FlowNav() {
         const all = `${i + 1} ${flowTitle(t, s)}${state ? ` · ${state}` : ""}`;
         return (
           <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
-            className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} title={`${all} (Alt+${i + 1})`} aria-label={all} aria-keyshortcuts={`Alt+${i + 1}`}
-            onClick={() => { if (s === "results") closeOpen(); goFlow(s); }}>
+            className={`sw-step-btn${s === cur && !runs ? " on" : ""}`} aria-current={s === cur && !runs ? "step" : undefined} title={`${all} (Alt+${i + 1})`} aria-label={all} aria-keyshortcuts={`Alt+${i + 1}`}
+            onClick={() => { showRunsPage(false); if (s === "results") closeOpen(); goFlow(s); }}>
             <I /><span className="sw-step-head"><span className="sw-step-n">{i + 1}</span><b className="sw-step-name">{flowTitle(t, s)}</b></span>
             {state && <span className="sw-step-state">{state}</span>}
           </button>
         );
       })}
+      {/* SWP-1: what runs in the background, apart from the study's steps */}
+      <button className={`sw-runs-btn${runs ? " on" : ""}`} aria-current={runs ? "page" : undefined} title={t("rnwOpen")} aria-label={going ? `${t("rnwTitle")} (${going})` : t("rnwTitle")}
+        onClick={() => { if (runs) showRunsPage(false); else openRuns(); }}>
+        <Icon.Play /><span className="sw-step-head"><b className="sw-step-name">{t("rnwTitle")}</b></span>
+        {going > 0 && <span className="sw-runs-n">{fmtInt(going, lang)}</span>}
+      </button>
       <span className="spacer" />
       <button className="sw-rail-fold" title={foldSaid} aria-label={foldSaid} aria-pressed={folded} onClick={fold}>
         {folded ? <Icon.Expand /> : <Icon.Collapse />}</button>

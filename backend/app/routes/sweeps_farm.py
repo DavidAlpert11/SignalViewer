@@ -436,6 +436,39 @@ def running_cores(req: CoresReq):
     return jobs.view()
 
 
+FAILED_SHOWN = 5
+
+
+@router.get("/api/sweeps/running/detail")
+def running_detail(id: str):
+    """What runs now in a study of the list (a line of the Runs page opened): {round, going, failed: the last few} - each run
+    with its number, its inputs, how long, and whether it has a log. Read only."""
+    e = jobs.read(id)
+    if e is None:
+        fail(404, "This study is not in the list any more.")
+    s = study_of(StudyReq(study_path=e["study"]))
+    if not s.history:
+        return {"round": 0, "going": [], "failed": []}
+    try:
+        r = launcher.running_round(s) or s.history[-1]
+        st = launcher.status(s, r.round, collect=False, save=False)
+    except (launcher.LauncherError, OSError, ValueError) as err:
+        fail(409, str(err))
+    values = {p.run_id: p.values for p in r.proposals}
+    rdir = launcher.round_dir(s, r)
+
+    def why(x: Dict[str, Any]) -> str:
+        """What it said last (the round's own word for it comes when the round has ended)."""
+        lines = [ln for ln in launcher._tail(launcher.run_log(rdir, x["run_id"]), 5).splitlines() if ln and not ln.startswith("$ ")] if x["log"] else []
+        return str(x.get("reason") or (lines[-1][:200] if lines else f"exit code {x['code']}"))
+
+    def said(x: Dict[str, Any]) -> Dict[str, Any]:
+        return {"run_id": x["run_id"], "run_index": x["run_index"], "values": values.get(x["run_id"], {}), "seconds": x["seconds"],
+                "log": bool(x["log"])}
+    return {"round": r.round, "going": [said(x) for x in st["runs"] if x["state"] == "submitted" and x["live"] == "running"],
+            "failed": [{**said(x), "reason": why(x)} for x in [x for x in st["runs"] if x["state"] == "failed" or x["live"] == "failed"][-FAILED_SHOWN:]]}
+
+
 class SeenReq(BaseModel):
     ids: List[str]                         # ended ones that were told
 

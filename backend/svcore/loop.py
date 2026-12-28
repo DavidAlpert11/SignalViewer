@@ -2913,7 +2913,8 @@ def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
     listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), at_once=int(typed) if typed else None,
                   cores_per_run=per if isinstance(per, int) and not isinstance(per, bool) and per > 1 else 1,
                   limit=None if sending or ask.get("action") == "next" else _limit_said(s, ask.get("max_rounds")), left=L.workers(s) or 0,
-                  here=L.workers(s) is not None, workers=L.workers(s), demo=s.demo is not None)
+                  here=L.workers(s) is not None, workers=L.workers(s), demo=s.demo is not None,
+                  first_round=(s.history[-1].round if s.history else 0) + 1)
     jobs.write(listed)
     with runner(s):
         if sending:
