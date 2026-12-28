@@ -135,7 +135,7 @@ def allot(studies_: List[Dict[str, Any]], cores: int) -> Dict[str, int]:
 def may_run(job: str, own: int) -> int:
     """`allot` for this study, from the list and the settings. own: the runs at once its round was started with (the study's
     number, or the default). Alone and nothing said of the computer's cores, its own number is kept as it is."""
-    live = [e for e in entries() if not e.get("ended_at")]
+    live = [e for e in entries() if not e.get("ended_at") and e.get("host") == study_lock.host()]      # (this processor's)
     computer = settings()
     said = [{"id": e["id"], "most": e.get("at_once"), "per": e.get("cores_per_run"), "priority": e.get("priority"),
              "paused": e.get("paused") or e["id"] != job and e.get("stuck"),        # (a round waiting for an answer needs no core)

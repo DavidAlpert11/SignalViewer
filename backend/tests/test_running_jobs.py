@@ -1,8 +1,10 @@
 """SWP-1: the list of what runs in the background and the rule that shares the cores (svcore/launch/jobs.py)."""
 import json
+import os
 
 import pytest
 
+from svcore import study_lock
 from svcore.launch import jobs
 
 
@@ -55,7 +57,7 @@ def test_never_more_than_the_cores(tmp_path):
 
 
 def _entry(job, **more):
-    jobs.write({"id": job, "study": job, "pid": 0, "host": "elsewhere", "began": len(jobs.entries()), "left": 100, "priority": "normal", **more})
+    jobs.write({"id": job, "study": job, "pid": os.getpid(), "host": study_lock.host(), "began": len(jobs.entries()), "left": 100, "priority": "normal", **more})
 
 
 def test_one_study_keeps_its_number_two_share_the_computers_cores(tmp_path, monkeypatch):
