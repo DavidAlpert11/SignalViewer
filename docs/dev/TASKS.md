@@ -271,6 +271,8 @@ the most important, else it has no chance to converge"**. Second message: button
 
 *Order:* 1, 2, 3, 6, 4, 5. *Done when:* a new user with an exe sets the folder, the round's size and *until converged* without a menu; the three cases of 1 pass; e2e in Hebrew too; a fresh reader's pass.
 
+**SWP-1, what is in sight** (owner, 2026-12-28, with a picture of an empty *Columns and goal*): "the screen is almost empty, so why are all the options hidden in *More*?" It overrides rule T2 for Columns and Run: what fits is in sight, a menu holds only what is rare. Brief: `briefs/SWP1_in_sight.md`, branch agent/swp1-sight.
+
 **SWP-2 Before it says "converged", and after it** (owner, 2026-12-28: "how not to get stuck on a local solution", "a round for robustness too"; he agreed to both, **into 1.65**, after the rest of SWP-1, in this order).
 1. *A check round.* When the best has stayed (`loop.converged` / the stop rule), one more round runs before *converged* is said: a part of it in places nobody tried, a part from the other good places found, each by itself (`steer.py`). Better found: the search goes on from there. Not found: *converged; 20 more combinations checked elsewhere, none better* - how
    many and where, never "this is the best". A button *Check elsewhere* for such a round at any time. Measure on `steer_cases.py`: how often the rule stops too early without it and with it (seen: 9 % from the best on *failed runs*, seed 7), and what it costs. It does not help enough: tell him.

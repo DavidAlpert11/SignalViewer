@@ -527,8 +527,8 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             ended.append(why)
             if loop.next_settings(s)["stop"] is not None or why == "no_solution":
                 loop.mark(s, stop=why)
-            more = loop.checked(s, loop.counted_points(s)) if why == "converged" else None
-            say(f"Stopped: {STOP_WORDS.get(why, why)}" + (f"; {more['sets']} more combinations were checked, a part of them elsewhere, none better" if more else "") + ".")
+            looked = loop.checked(s, loop.counted_points(s)) if why == "converged" else None
+            say(f"Stopped: {STOP_WORDS.get(why, why)}" + (f"; {looked['sets']} more combinations were checked, a part of them elsewhere, none better" if looked else "") + ".")
             return code
     return code
 

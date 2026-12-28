@@ -15,10 +15,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
-from svcore import next_sets, steer
+from svcore import next_sets, run_pool, steer
 from svcore import study as studies
 from svcore import sweeps_common
 from svcore.around import _is_list, _k
+from svcore.sweep.derived import DerivedError, row_formula
 
 KEY = "steady"
 RUNS = 16
@@ -67,7 +68,6 @@ def _around(space: next_sets.Space, at: np.ndarray, by: np.ndarray, runs: int) -
 
 
 def _conditions(space: next_sets.Space, x: np.ndarray) -> np.ndarray:
-    from svcore.sweep.derived import DerivedError, row_formula
     ok = np.ones(len(x), bool)
     for c in space.constraints:
         try:
@@ -77,21 +77,16 @@ def _conditions(space: next_sets.Space, x: np.ndarray) -> np.ndarray:
     return ok
 
 
-def look(s: studies.Study, of: Any = None, kn: Optional[next_sets.Known] = None) -> Dict[str, Any]:
-    """What the round would run: {values, change: {name: by}, sets: [{name: value}], still: [names that do not move], error}."""
-    from svcore.loop import start_names
-    names = start_names(s)
-    out: Dict[str, Any] = {"values": None, "change": {}, "sets": [], "still": [], "error": None}
-    try:
-        kn = kn or next_sets.known_of(s, names)
-    except sweeps_common.StudyError:
-        return {**out, "error": "no_best"}
+def look(s: studies.Study, kn: next_sets.Known, of: Any = None) -> Dict[str, Any]:
+    """What the round would run: {values, change: {name: by}, sets: [{name: value}], still: [names that do not move],
+    per: runs of one combination, error}."""
+    names = kn.space.names
+    out: Dict[str, Any] = {"values": None, "change": {}, "sets": [], "still": [], "per": run_pool.scenario_combos(s), "error": None}
     row = next((r for r in kn.rows if (r["feasible"] if of in (None, "best") else all(_k(r["values"].get(n)) == _k(of.get(n)) for n in names))), None)
     if row is None:
         return {**out, "error": "no_best"}
     at = np.array([kn.space.code(j, row["values"][n]) for j, n in enumerate(names)], float)
     by = np.array([change_of(s, kn.space, j, float(at[j])) for j in range(len(names))])
-    from svcore import run_pool
     ran = {tuple(_k(v) for v in t) for t in run_pool.taken_sets(s, names)}
     sets = [{n: kn.space.value(j, v) for j, (n, v) in enumerate(zip(names, x))} for x in _around(kn.space, at, by, RUNS)]
     new = [x for x in sets if tuple(_k(x[n]) for n in names) not in ran]
@@ -136,15 +131,10 @@ def answer(s: studies.Study, ranked: Dict[str, Any]) -> Optional[Dict[str, Any]]
             "score": me["score"], "of": len(back), "sent": len(got), "holds": holds, "unknown": unknown, "breaks": breaks, "steady": holds == len(back), "change": said["change"]}
 
 
-def instead(s: studies.Study, kn: Optional[next_sets.Known] = None) -> Optional[Dict[str, Any]]:
+def instead(s: studies.Study, kn: next_sets.Known) -> Optional[Dict[str, Any]]:
     """The best combination already run that is expected to bear the changes: {values, score, chance}; None: no such one. By the
     estimates of the limits, at each of the places a round around it would run."""
-    from svcore.loop import start_names
-    names = start_names(s)
-    try:
-        kn = kn or next_sets.known_of(s, names)
-    except sweeps_common.StudyError:
-        return None
+    names = kn.space.names
     engine = steer.Steer(kn.space, kn.space.words, kn.runs)
     for i in [i for i in engine.order if kn.runs.holds[i]][:200]:
         at = kn.runs.x[i]

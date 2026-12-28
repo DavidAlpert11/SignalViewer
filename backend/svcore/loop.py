@@ -1460,7 +1460,10 @@ def _steady_round(s: studies.Study, of: Any, save: bool, cap: Optional[int]) -> 
     k, names = max((r.round for r in s.history), default=0) + 1, start_names(s)
     if branches.tree(s) is not None:
         raise L.LauncherError("This check does not go with design choices yet.")
-    got = steady.look(s, of if isinstance(of, dict) else None)
+    try:
+        got = steady.look(s, next_sets.known_of(s, names), of if isinstance(of, dict) else None)
+    except sweeps_common.StudyError:
+        got = {"error": "no_best"}
     if got["error"]:
         raise L.LauncherError("No combination meets every limit yet: there is nothing to check." if got["error"] == "no_best" else
                               "No parameter can move a little: each is a word, or a list of the values it can be. Give one a tolerance.")
@@ -1485,7 +1488,7 @@ def check_due(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> bool:
     rules = next_settings(s)["stop"] or {}
     if rules.get("check") is False or rules.get("converge_pct") or next_settings(s)["strategy"] not in ("near", "genetic") or branches.tree(s) is not None:
         return False
-    pts = judged_points(pts, s)
+    pts = judged_points(list(pts), s)
     same = 0
     for p in reversed(pts):
         if p.get("values") != pts[-1].get("values"):
@@ -1954,7 +1957,7 @@ def measure(s: studies.Study) -> Dict[str, Any]:
         out["steady"] = True                         # (a round beside the search: convergence skips it)
         a = steady.answer(s, rk)
         if a is not None and not a["steady"]:
-            out["instead"] = steady.instead(s)
+            out["instead"] = steady.instead(s, next_sets.known_of(s, start_names(s)))
     if rk.get("monteCarlo") is not None:
         # MC: a round of more samples only is not a round the best "stayed" (convergence skips it); while the leaders
         # can still be told apart by more samples the loop has not converged
@@ -2917,12 +2920,11 @@ def _offer(s: studies.Study, ranked: Dict[str, Any]) -> Optional[Dict[str, Any]]
     if not s.history or branches.tree(s) is not None or not s.launcher.submit or not any(r["feasible"] for r in ranked.get("rows") or []) or not ranked.get("limits"):
         return None
     try:
-        from svcore.run_pool import scenario_combos
         names = start_names(s)
-        got = steady.look(s, None, next_sets.known_of(s, names, ranking=ranked))
-        per = scenario_combos(s)
+        got = steady.look(s, next_sets.known_of(s, names, ranking=ranked))
     except (sweeps_common.StudyError, ValueError):
         return None
+    per = got["per"]
     return {"steady": len(got["sets"]) * per, "change": got["change"], "still": got["still"], "why_not": got["error"], "elsewhere": max(1, int(s.next.batch)) * per}
 
 

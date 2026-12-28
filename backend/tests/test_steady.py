@@ -28,7 +28,7 @@ GRID = [{"a": float(a), "b": b} for a in (20, 40, 60, 80, 96) for b in (0.5, 1.0
 
 def test_each_parameter_a_little_to_both_sides_then_together():
     s = _study({"a": "0:4:120", "b": "0:0.5:2"})
-    got = steady.look(s, kn=_kn(s, GRID))
+    got = steady.look(s, _kn(s, GRID))
     assert got["values"] == {"a": 96.0, "b": 1.0} and got["change"] == {"a": 5.0, "b": pytest.approx(0.05)}        # 5 % of 96, a whole number stays whole
     alone = [x for x in got["sets"] if (x["a"] != 96) != (x["b"] != 1)]
     assert sorted((x["a"], round(x["b"], 3)) for x in alone) == [(91, 1), (96, 0.95), (96, 1.05), (101, 1)]
@@ -37,20 +37,20 @@ def test_each_parameter_a_little_to_both_sides_then_together():
 
 def test_a_word_and_a_typed_list_stay_and_a_tolerance_of_ones_own_wins():
     s = _study({"a": "0:4:120", "b": "0.5, 1, 1.5"})
-    assert steady.look(s, kn=_kn(s, GRID))["still"] == ["b"]
+    assert steady.look(s, _kn(s, GRID))["still"] == ["b"]
     s = _study({"a": "0:4:120", "b": "0.5, 1, 1.5"}, pct=10, tol={"b": {"mode": "abs", "value": 0.2}})
-    assert steady.look(s, kn=_kn(s, GRID))["change"] == {"a": 10.0, "b": 0.2}
+    assert steady.look(s, _kn(s, GRID))["change"] == {"a": 10.0, "b": 0.2}
 
 
 def test_nothing_goes_past_the_range_or_a_condition():
     s = _study({"a": "0:4:96", "b": "0:0.5:2"})
     s.search.constraints = ["b <= 1"]
-    got = steady.look(s, kn=_kn(s, [r for r in GRID if r["b"] <= 1]))
+    got = steady.look(s, _kn(s, [r for r in GRID if r["b"] <= 1]))
     assert all(x["a"] <= 96 and x["b"] <= 1 for x in got["sets"]) and got["sets"]
 
 
 def _answered(s, rows):
-    got = steady.look(s, kn=_kn(s, rows))
+    got = steady.look(s, _kn(s, rows))
     S.add_round(s, S.Round(round=1, extra={"strategy": "steady", "steady": steady.record(got, ["a", "b"])}))
     every = _run([*rows, *got["sets"]])
     s2 = S.from_dict(S.Study, {**S.to_dict(s), "history": []})
@@ -80,7 +80,7 @@ def test_a_steady_best_says_so():
 
 def test_nothing_that_meets_the_limits_nothing_to_check():
     s = _study({"a": "0:4:120", "b": "0:0.5:2"})
-    assert steady.look(s, kn=_kn(s, [{"a": 120.0, "b": 1.5}]))["error"] == "no_best"
+    assert steady.look(s, _kn(s, [{"a": 120.0, "b": 1.5}]))["error"] == "no_best"
 
 
 # ------------------------------------------------------------------ the round before *converged*
