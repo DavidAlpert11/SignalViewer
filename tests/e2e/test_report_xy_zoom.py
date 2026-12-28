@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"
 from app import report as R  # noqa: E402
 from app.store import Store  # noqa: E402
 
-pw = pytest.importorskip("playwright.sync_api")
+pytest.importorskip("playwright.sync_api")
 
 
 @pytest.fixture()
@@ -32,43 +32,40 @@ def scales(pg):
     return pg.evaluate("() => { const u = window.__svPage.plots()[0].u; return [u.scales.x.min, u.scales.x.max, u.scales.y.min, u.scales.y.max]; }")
 
 
-def test_xy_zoom_both_axes(page_file):
-    with pw.sync_playwright() as p:
-        exe = os.environ.get("SV_CHROMIUM")
-        b = p.chromium.launch(**({"executable_path": exe} if exe else {}))
-        pg = b.new_page(viewport={"width": 1100, "height": 800})
-        pg.goto(page_file.as_uri())
-        pg.wait_for_function("() => window.__svPage && window.__svPage.plots()[0] && window.__svPage.plots()[0].u")
-        full = scales(pg)
-        assert full[0] < -95 and full[1] > 95 and full[2] < -45 and full[3] > 45
-        box = pg.locator(".u-over").first.bounding_box()
-        # a box in the upper-right quarter: both axes to it
-        pg.mouse.move(box["x"] + box["width"] * 0.55, box["y"] + box["height"] * 0.1)
-        pg.mouse.down()
-        pg.mouse.move(box["x"] + box["width"] * 0.9, box["y"] + box["height"] * 0.45, steps=8)
-        pg.mouse.up()
-        z = scales(pg)
-        assert z[0] > 0 and z[1] - z[0] < 0.5 * (full[1] - full[0]), z
-        assert z[2] > 0 and z[3] - z[2] < 0.5 * (full[3] - full[2]), z          # y zoomed too (was: back to auto)
-        # the wheel: both axes around the pointer
-        pg.mouse.move(box["x"] + box["width"] * 0.7, box["y"] + box["height"] * 0.3)
-        pg.keyboard.down("Control"); pg.mouse.wheel(0, -100); pg.keyboard.up("Control")
-        pg.wait_for_timeout(100)
-        w = scales(pg)
-        assert w[1] - w[0] < z[1] - z[0] and w[3] - w[2] < z[3] - z[2]
-        # Alt + wheel: x only (as in the app: Shift the values, Alt the x axis)
-        pg.keyboard.down("Alt"); pg.mouse.wheel(0, 100); pg.keyboard.up("Alt")
-        pg.wait_for_timeout(100)
-        sh = scales(pg)
-        assert sh[1] - sh[0] > w[1] - w[0] and abs((sh[3] - sh[2]) - (w[3] - w[2])) < 1e-9
-        # double click: everything again
-        pg.mouse.dblclick(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
-        pg.wait_for_timeout(100)
-        assert scales(pg) == pytest.approx(full)
-        b.close()
+def test_xy_zoom_both_axes(page_file, browser):
+    pg = browser.new_page(viewport={"width": 1100, "height": 800})
+    pg.goto(page_file.as_uri())
+    pg.wait_for_function("() => window.__svPage && window.__svPage.plots()[0] && window.__svPage.plots()[0].u")
+    full = scales(pg)
+    assert full[0] < -95 and full[1] > 95 and full[2] < -45 and full[3] > 45
+    box = pg.locator(".u-over").first.bounding_box()
+    # a box in the upper-right quarter: both axes to it
+    pg.mouse.move(box["x"] + box["width"] * 0.55, box["y"] + box["height"] * 0.1)
+    pg.mouse.down()
+    pg.mouse.move(box["x"] + box["width"] * 0.9, box["y"] + box["height"] * 0.45, steps=8)
+    pg.mouse.up()
+    z = scales(pg)
+    assert z[0] > 0 and z[1] - z[0] < 0.5 * (full[1] - full[0]), z
+    assert z[2] > 0 and z[3] - z[2] < 0.5 * (full[3] - full[2]), z          # y zoomed too (was: back to auto)
+    # the wheel: both axes around the pointer
+    pg.mouse.move(box["x"] + box["width"] * 0.7, box["y"] + box["height"] * 0.3)
+    pg.keyboard.down("Control"); pg.mouse.wheel(0, -100); pg.keyboard.up("Control")
+    pg.wait_for_timeout(100)
+    w = scales(pg)
+    assert w[1] - w[0] < z[1] - z[0] and w[3] - w[2] < z[3] - z[2]
+    # Alt + wheel: x only (as in the app: Shift the values, Alt the x axis)
+    pg.keyboard.down("Alt"); pg.mouse.wheel(0, 100); pg.keyboard.up("Alt")
+    pg.wait_for_timeout(100)
+    sh = scales(pg)
+    assert sh[1] - sh[0] > w[1] - w[0] and abs((sh[3] - sh[2]) - (w[3] - w[2])) < 1e-9
+    # double click: everything again
+    pg.mouse.dblclick(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
+    pg.wait_for_timeout(100)
+    assert scales(pg) == pytest.approx(full)
+    pg.close()
 
 
-def test_time_and_fft_zoom_the_values_too(tmp_path):
+def test_time_and_fft_zoom_the_values_too(tmp_path, browser):
     """Z1 (owner, 2026-11-22: "I still cannot zoom on the y axis, only x - fix it everywhere"): a time plot - an up /
     down drag zooms its values (the time stays), the wheel over the value axis too, a sideways drag the time; an FFT -
     a box zooms both axes; a double click shows everything."""
@@ -84,45 +81,42 @@ def test_time_and_fft_zoom_the_values_too(tmp_path):
     page = tmp_path / "y.html"
     page.write_text(R.build_html(s, req), encoding="utf-8")
     sc = "(i) => { const u = window.__svPage.plots()[i].u; return [u.scales.x.min, u.scales.x.max, u.scales.y.min, u.scales.y.max]; }"
-    with pw.sync_playwright() as p:
-        exe = os.environ.get("SV_CHROMIUM")
-        b = p.chromium.launch(**({"executable_path": exe} if exe else {}))
-        pg = b.new_page(viewport={"width": 1100, "height": 1100})
-        pg.goto(page.as_uri())
-        pg.wait_for_function("() => window.__svPage && window.__svPage.plots().length === 2 && window.__svPage.plots()[1].u")
-        full = pg.evaluate(sc, 0)
-        box = pg.locator(".u-over").nth(0).bounding_box()
-        # up / down: the values only
-        pg.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.2)
-        pg.mouse.down(); pg.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5, steps=8); pg.mouse.up()
-        pg.wait_for_timeout(150)
-        z = pg.evaluate(sc, 0)
-        assert z[0:2] == pytest.approx(full[0:2]) and z[3] - z[2] < 0.6 * (full[3] - full[2]) and z[2] > 0, (full, z)
-        # sideways: the time, the values stay as zoomed
-        pg.mouse.move(box["x"] + box["width"] * 0.2, box["y"] + box["height"] * 0.5)
-        pg.mouse.down(); pg.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5, steps=8); pg.mouse.up()
-        pg.wait_for_timeout(150)
-        x = pg.evaluate(sc, 0)
-        assert x[1] - x[0] < 0.5 * (full[1] - full[0]) and x[2:4] == pytest.approx(z[2:4])
-        # the wheel goes on down the page, over an axis too; with Ctrl, over the value axis: the values only
-        pg.mouse.move(box["x"] - 20, box["y"] + box["height"] * 0.5)
-        pg.mouse.wheel(0, 1)
-        pg.wait_for_timeout(150)
-        assert pg.evaluate(sc, 0) == pytest.approx(x)
-        pg.keyboard.down("Control"); pg.mouse.wheel(0, 100); pg.keyboard.up("Control")
-        pg.wait_for_timeout(150)
-        w = pg.evaluate(sc, 0)
-        assert w[3] - w[2] > x[3] - x[2] and w[0:2] == pytest.approx(x[0:2])
-        # a double click: everything
-        pg.mouse.dblclick(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
-        pg.wait_for_timeout(150)
-        assert pg.evaluate(sc, 0) == pytest.approx(full)
-        # the FFT: a box zooms both axes
-        f0 = pg.evaluate(sc, 1)
-        fb = pg.locator(".u-over").nth(1).bounding_box()
-        pg.mouse.move(fb["x"] + fb["width"] * 0.05, fb["y"] + fb["height"] * 0.3)
-        pg.mouse.down(); pg.mouse.move(fb["x"] + fb["width"] * 0.4, fb["y"] + fb["height"] * 0.7, steps=8); pg.mouse.up()
-        pg.wait_for_timeout(150)
-        f1 = pg.evaluate(sc, 1)
-        assert f1[1] - f1[0] < 0.6 * (f0[1] - f0[0]) and f1[3] - f1[2] < f0[3] - f0[2], (f0, f1)
-        b.close()
+    pg = browser.new_page(viewport={"width": 1100, "height": 1100})
+    pg.goto(page.as_uri())
+    pg.wait_for_function("() => window.__svPage && window.__svPage.plots().length === 2 && window.__svPage.plots()[1].u")
+    full = pg.evaluate(sc, 0)
+    box = pg.locator(".u-over").nth(0).bounding_box()
+    # up / down: the values only
+    pg.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.2)
+    pg.mouse.down(); pg.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5, steps=8); pg.mouse.up()
+    pg.wait_for_timeout(150)
+    z = pg.evaluate(sc, 0)
+    assert z[0:2] == pytest.approx(full[0:2]) and z[3] - z[2] < 0.6 * (full[3] - full[2]) and z[2] > 0, (full, z)
+    # sideways: the time, the values stay as zoomed
+    pg.mouse.move(box["x"] + box["width"] * 0.2, box["y"] + box["height"] * 0.5)
+    pg.mouse.down(); pg.mouse.move(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5, steps=8); pg.mouse.up()
+    pg.wait_for_timeout(150)
+    x = pg.evaluate(sc, 0)
+    assert x[1] - x[0] < 0.5 * (full[1] - full[0]) and x[2:4] == pytest.approx(z[2:4])
+    # the wheel goes on down the page, over an axis too; with Ctrl, over the value axis: the values only
+    pg.mouse.move(box["x"] - 20, box["y"] + box["height"] * 0.5)
+    pg.mouse.wheel(0, 1)
+    pg.wait_for_timeout(150)
+    assert pg.evaluate(sc, 0) == pytest.approx(x)
+    pg.keyboard.down("Control"); pg.mouse.wheel(0, 100); pg.keyboard.up("Control")
+    pg.wait_for_timeout(150)
+    w = pg.evaluate(sc, 0)
+    assert w[3] - w[2] > x[3] - x[2] and w[0:2] == pytest.approx(x[0:2])
+    # a double click: everything
+    pg.mouse.dblclick(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
+    pg.wait_for_timeout(150)
+    assert pg.evaluate(sc, 0) == pytest.approx(full)
+    # the FFT: a box zooms both axes
+    f0 = pg.evaluate(sc, 1)
+    fb = pg.locator(".u-over").nth(1).bounding_box()
+    pg.mouse.move(fb["x"] + fb["width"] * 0.05, fb["y"] + fb["height"] * 0.3)
+    pg.mouse.down(); pg.mouse.move(fb["x"] + fb["width"] * 0.4, fb["y"] + fb["height"] * 0.7, steps=8); pg.mouse.up()
+    pg.wait_for_timeout(150)
+    f1 = pg.evaluate(sc, 1)
+    assert f1[1] - f1[0] < 0.6 * (f0[1] - f0[0]) and f1[3] - f1[2] < f0[3] - f0[2], (f0, f1)
+    pg.close()

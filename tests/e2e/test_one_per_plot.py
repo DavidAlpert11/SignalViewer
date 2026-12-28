@@ -113,7 +113,7 @@ def test_a_template_takes_the_conditions_to_the_next_flight(pg):
     """Conditions made while looking into one flight go with a template saved from it; opening the
     template on another flight's file (a fresh start, nothing else open) adds them, counted there."""
     import shutil
-    from test_conditions import _new, _panel
+    from conditions_common import _new, _panel
     demo = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "investigate")
     for f in ("heavy_payload.csv", "light_payload.csv"):
         if not os.path.exists(os.path.join(pg.env["data"], f)):

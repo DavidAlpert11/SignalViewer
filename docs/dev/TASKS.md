@@ -47,9 +47,9 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | C | TST-1, ARCH-2: build and layers | done 2026-12-28; seen on GitHub: packages in 15 minutes, the update tests on them green on the three systems, the backend tests red (pytest 9.2, newer pydantic, Windows' line ends: fixed, 5,980 green here with GitHub's own versions). The second run: 4 of about 18,000 red, all of the tests' own, fixed. Left: a green `nightly.yml` |
 | D | ARCH-2: typed answers of objects and maps | done 2026-12-28: 29 routes, `frontend/src/api.gen.ts`; two rules without a shared table (a distance in words, `comparable`) |
 | E | MENU-1 and the small ones of OPEN-1 | in work since 2026-12-28, branch `claude/v165-E` |
-| I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; as P |
-| W | WCH-1 (What changed, Where they parted) | approved 2026-12-27; as P, after I |
-| P | HIP-1 (the parallel plot's page) | approved 2026-12-27; offered to a second account of the owner (branch `claude/v165-PIW`, P then I then W): ask him before starting it here |
+| I | CMP-1 (*Second proposal* and his two corrections) | done 2026-12-28, as P. Left: *After wave 1*, Compare |
+| W | WCH-1 (What changed, Where they parted) | done 2026-12-28, as P |
+| P | HIP-1 (the parallel plot's page) | done 2026-12-28 by a second account, checked and merged here |
 | G1 | DRV-1 | not started |
 | F | IMP-1, IMP-2: the numbers | in work since 2026-12-28, branch `claude/v165-F` |
 | G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | not started |
@@ -72,6 +72,8 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 - Sweeps, *What varies*: values typed into a column just added can be lost - `ColumnValues.tsx` gives its field `key={shown}`, so an answer of the server that comes while one types builds it anew
   (`test_sweeps_mid_study.py`, once on a loaded machine; alone green). Not of 1.65.
 - `frontend/src/api.ts` writes the types of the operations' cards by hand though the route declares them: the operations' routes in a file of their own, in `make_api_types.py` AREAS.
+- Compare (found while checking CMP-1 on made-up recordings): a delay is not said for a signal that is nearly periodic, also when another signal of the same recording gave it (try that one's delay on it); a percent of the
+  range widens about half a stretch before the signal begins to swing; the parallel plot's page rounds a range's end in its chip (*1 - 203* where 203 is out).
 - Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
 - Tests: the studies' own clock can jump while the test itself works, on a loaded machine (`study_clock.py`: patience 2 s; seen once on GitHub, `test_round_end` halfway, now `@real`). A second one: raise the patience, do not mark test after test.
 - Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. `python tools/make_test_map.py` again when wave 2 is merged.
@@ -306,6 +308,9 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, P, I, W (a second account, branch `claude/v165-PIW`) merged after a check of its own: made-up recordings with planted faults, old code beside new (a jump in the quiet part, 20 % missing, 3e-5 in a noise-free pair;
+  5 of 5 planted changes at their moment, the old code 4 of 5 and three of them late). Backend 2,728 green (core and what the change touches), 82 e2e of the area green. The first `nightly.yml` on GitHub: nearly the whole e2e green there at its first run;
+  what was red were the tests' own (a file name in both suites, equal extremes, a browser started inside another, a missing package), repaired.
 - 2026-12-28, wave 1 of 1.65 merged (A, B, C, D). Whole backend 5,971 green in 13 min 15 s (before the fixes that follow); Vitest 1,768, tsc, mypy, lint, arch, `mkdocs --strict` green. 27 e2e files, 192 tests (fx_quick_ops, derived_edits, signal_pairs, missing_choice, object_frames, discoverability, globe3d, sweeps_flow, link_set, update_rate, study_demo / loop / envelope, sweeps_run_flow / undo_results / two_programs / mid_study / run_settings / start_clean / example, map_objects / vectors / places_story_export, object_relations / templates, local_objects, student_review): green, one of mid_study only alone (*After wave 1*).
   Two fresh readers: 38,456 computations of the old and the new engine the same; fixed after them: a tag that is no version (or not the code's) builds nothing; operations that did not come are asked for again and said; and in the tests -
   the study runs that must be real, a night of them all with real programs, files the map of tests does not know. One gap closed was shown by a planted fault: missed before, caught now.

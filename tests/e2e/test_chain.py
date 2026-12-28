@@ -7,6 +7,7 @@ names each planted fault in its stage; Settings carry the chain's bounds; Name y
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from playwright.sync_api import Error as pg_error  # noqa: E402
 from test_features import S, env, found_chip, open_example, pg  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
@@ -91,8 +92,14 @@ def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     assert not S(pg, "s.runs.some(r => r.format === 'derived' && r.signals.some(x => x.name.includes('fall.')))")
     pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs[0].id } }); })()")     # the example's own map has the truth
     pg.wait_for_selector(".plot.active .map-more-btn, .map-more-btn", timeout=90000)
-    pg.locator(".map-more-btn").first.click()
-    pg.locator(".map-more-pop .map-fall").click()
+    for left in (2, 1, 0):                              # (the tab was just changed: the menu may open on the map that is leaving, and go with it)
+        pg.locator(".map-more-btn").first.click()
+        try:
+            pg.locator(".map-more-pop .map-fall").click(timeout=15000)
+            break
+        except pg_error:
+            if not left:
+                raise
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground' && !o.hidden)))", timeout=60000)
     pg.locator(".map-more-pop .map-fall").wait_for(state="detached")
     pg.keyboard.press("Escape")

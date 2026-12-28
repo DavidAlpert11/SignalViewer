@@ -201,7 +201,7 @@ def test_a_click_on_a_candidate_opens_it_in_a_plot_of_its_own(pg):
 
 
 def test_steps_so_far_grouped_by_kind_ticked_a_group_at_a_time(pg):
-    from test_conditions import _new
+    from conditions_common import _new
     _around_first_error(pg)                                                 # a "what changed first" step
     pg.locator(".wc-head .iconbtn").click()
     _new(pg, "Roll error", "abs(Roll - DesRoll) > 5")

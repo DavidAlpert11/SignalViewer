@@ -3,15 +3,14 @@
 import json
 import os
 import re
-import sys
 
 import pytest
 
 from maps_recorder import answers, record
 
 WAS = os.path.join(os.path.dirname(__file__), "data", "objects_maps_1_64.json")
-# written down on Linux: of two moments with one largest value (a drawn line keeps the extremes) another system's last digit chooses the other (the value itself is held)
-TIES, TIME_OF_LARGEST = sys.platform != "linux", re.compile(r"\.t_max_abs$|\.(errors|values)\..*\.t\[\d+\]$")
+# written down on Linux: of two moments with one largest value (a drawn line keeps the extremes) another system's, or another numpy's, last digit chooses the other (the value itself is held)
+TIME_OF_LARGEST = re.compile(r"\.t_max_abs$|\.(errors|values)\..*\.t\[\d+\]$")
 
 
 def _differs(a, b, at=""):
@@ -28,7 +27,7 @@ def _differs(a, b, at=""):
         if len(a) != len(b):
             return f"{at}: {len(a)} were, {len(b)} are"
         return next((d for i, (x, y) in enumerate(zip(a, b)) for d in [_differs(x, y, f"{at}[{i}]")] if d), "")
-    if TIES and TIME_OF_LARGEST.search(at):
+    if TIME_OF_LARGEST.search(at):
         return ""
     if isinstance(a, float):
         return "" if b == pytest.approx(a, rel=1e-6, abs=1e-6) else f"{at}: {a!r} was, {b!r} is"

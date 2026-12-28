@@ -53,7 +53,7 @@ def test_quiet_run_hide_and_show(pg):
 
 
 def test_rows_and_a_combined_selection_saved_as_a_condition(pg):
-    from test_conditions import _new, _panel
+    from conditions_common import _new, _panel
     open_files(pg, "heavy_payload.csv")
     pg.wait_for_selector(".ov-row .ov-phase")
     _panel(pg)

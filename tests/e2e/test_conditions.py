@@ -7,18 +7,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import S, span_action, env, menu_item, open_files, pg, sig  # noqa: E402,F401
-
-
-def _panel(pg):
-    pg.click("nav.rail button[aria-label='Investigate']")
-    pg.wait_for_selector(".investigate")
-
-
-def _new(pg, name, text):
-    pg.click(".cond-new")
-    pg.fill(".cond-name-in", name)
-    pg.fill(".cond-editor [aria-label='When']", text)
-    pg.wait_for_function("/stretch/.test(document.querySelector('.cond-preview').textContent)")
+from conditions_common import _new, _panel  # noqa: E402
 
 
 def test_write_a_condition_and_step_to_it(pg):

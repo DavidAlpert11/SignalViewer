@@ -6,7 +6,7 @@ and the report's investigation sections.
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_conditions import _new, _panel  # noqa: E402
+from conditions_common import _new, _panel  # noqa: E402
 from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
 
 
