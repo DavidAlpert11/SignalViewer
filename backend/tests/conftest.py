@@ -14,8 +14,10 @@ for _k in ("http_proxy", "https_proxy", "HTTP_PROXY", "HTTPS_PROXY", "all_proxy"
 os.environ["no_proxy"] = os.environ["NO_PROXY"] = "127.0.0.1,localhost,::1"
 
 # T38: the tests' error log goes to a temporary folder, not the developer's ~/.signalviewer/logs
+import shutil  # noqa: E402
 import sys  # noqa: E402
 import tempfile  # noqa: E402
+import time  # noqa: E402
 
 os.environ.setdefault("SV_LOG_DIR", tempfile.mkdtemp(prefix="sv-test-logs-"))
 
@@ -64,3 +66,38 @@ def _the_app_is_left_empty():
             app_store.store.remove_derived(name, edit=True)
         for rid in list(app_store.store.runs):
             app_store.store.remove(rid)
+
+
+@pytest.fixture(scope="session")
+def _matrix_made(tmp_path_factory):
+    """The matrix of recordings (tools/recordings/make.py, a quarter of a minute of simulation) made once a run, whichever process asks first."""
+    base = tmp_path_factory.getbasetemp()
+    d = (base.parent if os.environ.get("PYTEST_XDIST_WORKER") else base) / "matrix-made"
+    done, failed = d / "done", d / "failed"
+    try:
+        d.mkdir()
+    except FileExistsError:                                          # another process makes it
+        end = time.monotonic() + 300
+        while not done.exists():
+            assert not failed.exists() and time.monotonic() < end, f"the recordings were not made in {d}"
+            time.sleep(.1)
+        return d / "files"
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools", "recordings"))
+    import make
+    (d / "files").mkdir()
+    was, make.H = make.H, str(d / "files")
+    try:
+        make.main()
+        done.touch()
+    except BaseException:
+        failed.touch()
+        raise
+    finally:
+        make.H = was
+    return d / "files"
+
+
+@pytest.fixture(scope="module")
+def matrix_folder(_matrix_made, tmp_path_factory):
+    """A test file's own copy of it: what one writes beside a recording no other sees."""
+    return shutil.copytree(_matrix_made, tmp_path_factory.mktemp("matrix") / "files")

@@ -175,13 +175,9 @@ def _fit(a: np.ndarray, b: np.ndarray, use: np.ndarray, reach: int) -> Tuple[flo
     best = (0.0, 0.0, 0)
     n = len(a)
     for lag in range(-reach, reach + 1):
-        x = np.roll(a, lag)
-        ok = use.copy()
-        if lag > 0:
-            ok[:lag] = False
-        elif lag < 0:
-            ok[n + lag:] = False
-        u, v = x[ok], b[ok]
+        i, j = max(lag, 0), max(n + min(lag, 0), 0)            # (where b has a point of a's, so much later)
+        ok = use[i:j]
+        u, v = a[i - lag:j - lag][ok], b[i:j][ok]
         if len(u) < 200:
             continue
         u, v = u - u.mean(), v - v.mean()
@@ -202,9 +198,11 @@ def foretold(a: np.ndarray, b: np.ndarray, out: np.ndarray, ep: Tuple[int, int],
     if use.sum() < 0.3 * n or not np.std(a[use]) > 0:
         return {"state": "unlearnt"}
     r2, k, lag = _fit(a, b, use, reach)
+    if r2 < LEARNT:
+        return {"state": "unlearnt", "learnt": r2}
     half = np.cumsum(use) <= use.sum() / 2
     parts = [_fit(a, b, use & h, reach) for h in (half, ~half)]
-    if r2 < LEARNT or any(p[0] < 0.6 * LEARNT or p[1] * k <= 0 or not 0.5 < p[1] / k < 2.0 for p in parts):
+    if any(p[0] < 0.6 * LEARNT or p[1] * k <= 0 or not 0.5 < p[1] / k < 2.0 for p in parts):
         return {"state": "unlearnt", "learnt": r2}
     x = np.roll(a, lag)
     base_a, base_b = float(np.mean(x[use])), float(np.mean(b[use]))

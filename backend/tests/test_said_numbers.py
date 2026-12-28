@@ -14,7 +14,6 @@ from app.reportparts_chain import run_chain
 from app.store import Store
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools", "recordings"))
-import make  # noqa: E402
 import variants  # noqa: E402
 
 N = r"(-?\d+(?:\.\d+)?(?:e[-+]?\d+)?)"
@@ -22,13 +21,8 @@ FEW = [0, 7, 14, 19, 22, 31] if not os.environ.get("SV_ALL") else list(range(30)
 
 
 @pytest.fixture(scope="module")
-def matrix(tmp_path_factory):
-    d = tmp_path_factory.mktemp("matrix")
-    was, make.H = make.H, str(d)
-    try:
-        make.main()
-    finally:
-        make.H = was
+def matrix(matrix_folder):
+    d = matrix_folder
     return {p.name[:2]: str(p) for p in sorted(d.rglob("*.*")) if p.is_file() and p.name[:2].isdigit()}
 
 
