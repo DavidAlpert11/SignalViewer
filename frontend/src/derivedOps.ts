@@ -3,7 +3,7 @@
    delete (with what was made from it, asked first; one Undo puts all of it back), rename (the
    plots and the signals made from it follow). Changing how one is made: Create signals, filled in (fxActions.ts). */
 import { api, type RunInfo } from "./api";
-import { activeTab, plotNumber, useApp } from "./store";
+import { activeTab, plotNumber, signalName, useApp } from "./store";
 import { translate } from "./i18n";
 import { commitWithMade, inTurn, madeSettled, recipeOf, refreshMade } from "./madeHistory";
 import { confirmAsk, prompt } from "./components/Overlays";
@@ -12,6 +12,8 @@ import type { Workspace } from "./store/model";
 
 type Sig = RunInfo["signals"][number];
 const tr = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
+/** DRV-1: a signal in a message - its short name and its file's tag. */
+const named = (id: string) => signalName(useApp.getState().runs, id);
 const madeSignals = (): Sig[] => useApp.getState().runs.find((r) => r.format === "derived")?.signals ?? [];
 
 /** IV1: the signals a step on `s` names - {Name}: of its own file (on a made signal: another made signal),
@@ -64,7 +66,7 @@ export function announceMade(ids: string[]) {
   const made = withDependents(ids);
   if (!made.length) return;
   const all = made.map((s) => s.id);
-  sayMade(all, [made.length === 1 ? tr("dsMade", { name: made[0].name }) : tr("dsMadeN", { n: made.length }), ...whereDrawn(all)],
+  sayMade(all, [made.length === 1 ? tr("dsMade", { name: named(made[0].id) }) : tr("dsMadeN", { n: made.length }), ...whereDrawn(all)],
     () => { void deleteMadeSignals(all); });
 }
 
@@ -76,12 +78,13 @@ export async function deleteMadeSignals(ids: string[], all = false) {
   const { made: doomed, stepsOn } = dependentsOf(st.runs, ids);
   if (!doomed.length) return;
   const extra = doomed.filter((d) => !ids.includes(d.id));
-  const names = (xs: Sig[]) => xs.slice(0, 6).map((d) => d.name).join(", ") + (xs.length > 6 ? "…" : "");
+  const names = (xs: Sig[]) => xs.slice(0, 6).map((d) => named(d.id)).join(", ") + (xs.length > 6 ? "…" : "");
   const ask = [...(all ? [tr("dsDeleteAllAsk", { n: doomed.length, names: names(doomed) })] : []), ...(extra.length ? [tr("dsDeleteAlso", { n: extra.length, names: names(extra) })] : []),
     ...(stepsOn.length ? [tr("dsStepsAlso", { n: stepsOn.length, names: names(stepsOn) })] : [])];
   if (ask.length && !(await confirmAsk(tr("dsDeleteTitle"), ask.join("\n"), tr("dsDeleteN", { n: doomed.length }), true))) return;
   const gone = new Set(doomed.map((d) => d.id));
   forgetMade(gone);
+  const first = named(doomed[0].id);                       // (read before it is gone)
   const items = doomed.map(recipeOf), order = madeSignals().map((s) => s.name);
   // IV1: back with them - their own steps, and the steps on a file's signals that name them (removed below)
   const edits = Object.fromEntries([...doomed, ...stepsOn].filter((s) => s.transform).map((s) => [s.id, s.transform!]));
@@ -113,7 +116,7 @@ export async function deleteMadeSignals(ids: string[], all = false) {
   useApp.setState({ listSel: useApp.getState().listSel.filter((id) => !gone.has(id)) });
   await inTurn(remove);
   st.toast({ kind: "info", undoesWs: true,
-    text: all ? tr("derivedAllDeleted", { n: doomed.length }) : doomed.length === 1 ? tr("dsDeletedOne", { name: doomed[0].name }) : tr("dsDeletedN", { n: doomed.length }),
+    text: all ? tr("derivedAllDeleted", { n: doomed.length }) : doomed.length === 1 ? tr("dsDeletedOne", { name: first }) : tr("dsDeletedN", { n: doomed.length }),
     action: { label: tr("undo"), run: async () => { useApp.getState().undo(); await madeSettled(); } } });
 }
 

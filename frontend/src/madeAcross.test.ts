@@ -37,7 +37,7 @@ describe("labels", () => {
     expect(derivedLabel(runs, of("q_euler321.roll"), "en")).toBe("q → Euler 3-2-1 · roll · A");
     expect(derivedLabel(runs, of("q_euler321.roll (b.csv)"), "en")).toBe("q → Euler 3-2-1 · roll · B");
     expect(derivedLabel(runs, of("q_euler321.roll (b.csv)"), "he")).toBe("q ← אוילר 3-2-1 · גלגול · B");
-    expect(derivedParts(runs, of("q_euler321.yaw (b.csv)"), "en")).toEqual({ group: "q → Euler 3-2-1", comp: "yaw · B" });
+    expect(derivedParts(runs, of("q_euler321.yaw (b.csv)"), "en")).toEqual({ group: "q → Euler 3-2-1", comp: "yaw" });
     expect(signalName(runs, "derived/derivative(Speed) (b.csv)")).toBe("derivative(Speed) · B");
     expect(signalName(runs, "derived/derivative(Speed)")).toBe("derivative(Speed) · A");
     expect(signalName(runs, "derived/my roll")).toBe("my roll · A");          // a user's name wins; the tag still tells

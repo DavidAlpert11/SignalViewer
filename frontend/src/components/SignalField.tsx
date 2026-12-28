@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { fileMark, useApp } from "../store";
+import { fileMark, signalName, useApp } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { signalUnit } from "../units";
@@ -36,8 +36,8 @@ export default function SignalField({ value, onChange, ariaLabel, placeholder, n
     for (const r of [...ordered, ...runs.filter((x) => x.format === "derived")]) {
       for (const s of r.signals) {
         if (filter && !filter(s, r)) continue;
-        out.push({ id: s.id, label: s.name, group: many || r.format === "derived" ? r.name : undefined,
-          tag: many ? fileMark(runs, r.id)?.tag : undefined, color: many ? fileMark(runs, r.id)?.color : undefined });
+        const mark = many ? fileMark(runs, s.id) : null;
+        out.push({ id: s.id, label: r.format === "derived" ? `ƒ ${signalName(runs, s.id, false)}` : s.name, group: many || r.format === "derived" ? r.name : undefined, tag: mark?.tag, color: mark?.color });
       }
     }
     return out;

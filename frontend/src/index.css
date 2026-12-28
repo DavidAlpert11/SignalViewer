@@ -1167,6 +1167,8 @@ table.cmp-sub tr.base td { color: var(--muted); }
 .sig-wrap .sig { flex: 1; min-width: 0; }
 .sig-pick { margin-inline-start: 10px; flex: none; }
 .sig.pickable.deep { padding-inline-start: 18px; }
+/* DRV-1: a signal made here (its name follows); a change made on a signal is the framed ƒ */
+.made-fx { flex: none; margin-inline-end: 4px; font-style: italic; font-weight: 600; color: var(--muted); }
 .tf-badge { margin-inline-start: auto; font-style: italic; font-weight: 700; color: var(--accent, var(--ink-strong)); border: 1px solid var(--line-strong); border-radius: var(--r-s); padding: 0 5px; font-size: var(--fs-s); }
 .pick-actions { display: flex; align-items: center; gap: var(--sp-2); padding: 8px 10px; border-top: 1px solid var(--line); background: var(--panel-2); }
 .pick-count { flex: 1; font-weight: 600; color: var(--ink-strong); }

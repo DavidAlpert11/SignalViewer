@@ -353,7 +353,7 @@ function plotRefItem(body: string, opts: string[], raw: string, lang: Lang): Doc
   const sp = setpointsIn(ruled.signals);
   const lines = ys.map((id, k) => {
     const s = shownAs(id) ?? ruled.signals[k], lk = lineLook(s, sp);
-    return { id, label: signalName(st.runs, id), color: s.color, width: s.width ?? DEFAULT_LINE_WIDTH, scale: 1, offset: 0, state: isState(id), tOffset: 0,
+    return { id, label: id.startsWith("derived/") ? pageLabel(st.runs, id) : signalName(st.runs, id), color: s.color, width: s.width ?? DEFAULT_LINE_WIDTH, scale: 1, offset: 0, state: isState(id), tOffset: 0,
       ...(lk.dashed && !xy ? { style: lk.style } : {}) };
   });
   const title = (xy ? ids.slice(1) : ids).map((id) => signalName(st.runs, id, false)).filter((v, i, a) => a.indexOf(v) === i).join(", ");

@@ -35,16 +35,17 @@ export function groupByPrefix<T>(items: T[], name: (t: T) => string, min = GROUP
 /**
  * Derived signals made together (the three axes of a frame conversion) carry params.group and
  * are named "<group>.<axis>": they are listed as ONE nested entry, at the place of the first
- * member. Every other derived signal stays on its own (key "").
+ * member (`fileOf`, DRV-1: those of one file - a copy for another file has the same group name). Every other derived signal stays on its own (key "").
  */
-export function groupDerived<T extends { params?: Record<string, unknown> }>(items: T[]): SigGroup<T>[] {
+export function groupDerived<T extends { params?: Record<string, unknown> }>(items: T[], fileOf?: (t: T) => string | null): SigGroup<T>[] {
   const out: SigGroup<T>[] = [];
   const at = new Map<string, SigGroup<T>>();
   for (const t of items) {
     const g = groupOf(t);
     if (!g) { out.push({ key: "", items: [t] }); continue; }
-    let e = at.get(g);
-    if (!e) { e = { key: g, items: [] }; at.set(g, e); out.push(e); }
+    const k = `${fileOf?.(t) ?? ""}|${g}`;
+    let e = at.get(k);
+    if (!e) { e = { key: g, items: [] }; at.set(k, e); out.push(e); }
     e.items.push(t);
   }
   return out;

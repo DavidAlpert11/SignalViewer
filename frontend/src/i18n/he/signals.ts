@@ -142,6 +142,9 @@ export const he: typeof en = {
   dsDeleteAlso: "יימחקו גם הסיגנלים שנבנו מהם ({n}): {names}",
   dsStepsAlso: "גם השלב על הסיגנלים האלה משתמש באחד מהם ויוסר ({n}): {names}",
   dsInPlot: "בגרף {n}",
+  dsTipFile: "קובץ: {list}",
+  dsTipFrom: "נוצר מתוך: {list}",
+  dsTipOp: "פעולה: {op}",
   dsMade: "נוצר \"{name}\".",
   dsMadeN: "נוצרו {n} סיגנלים.",
   // OPEN-1

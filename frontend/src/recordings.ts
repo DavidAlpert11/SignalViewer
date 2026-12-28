@@ -36,14 +36,14 @@ export const pinnedOf = (s?: SignalInfo): Set<number> =>
  *  made signal changes, so an answer is kept as long as its list. homeRecording / homeFile are asked per line on every
  *  colour pass, legend, signal list and hidden-recording check: without this a made signal of made signals walked its
  *  sources (each a search of the list) on every one - once per PATH to the files, exponential in the depth. */
-interface PerRuns { made: Map<string, SignalInfo>; home: Map<string, string | null>; file: Map<string, string | null>; count?: number }
+interface PerRuns { made: Map<string, SignalInfo>; home: Map<string, string | null>; file: Map<string, string | null>; of: Map<string, string[]>; count?: number }
 const perRuns = new WeakMap<RunInfo[], PerRuns>();
 function memoOf(runs: RunInfo[]): PerRuns {
   let m = perRuns.get(runs);
   if (!m) {
     const made = new Map<string, SignalInfo>();
     for (const x of runs.find((r) => r.format === "derived")?.signals ?? []) if (!made.has(x.id)) made.set(x.id, x);
-    m = { made, home: new Map(), file: new Map() };
+    m = { made, home: new Map(), file: new Map(), of: new Map() };
     perRuns.set(runs, m);
   }
   return m;
@@ -77,6 +77,57 @@ export function copyBase(runs: RunInfo[], name: string): string {
   if (!name.endsWith(")")) return name;
   for (const r of runs) if (r.format !== "derived" && name.endsWith(` (${r.name})`)) return name.slice(0, -r.name.length - 3);
   return name;
+}
+
+/** DRV-1: every recording a signal is made from, in the list's order: its home alone when it has one (a pinned baseline says
+ *  nothing), else each of them ("Speed A - Speed B": A, B). */
+export function recordingsMadeFrom(runs: RunInfo[], id: string): string[] {
+  const home = homeRecording(runs, id);
+  if (home) return [home];
+  const order = new Map(runs.map((r, i) => [r.id, i]));
+  return [...leavesOf(runs, id)].sort((a, b) => order.get(a)! - order.get(b)!);
+}
+/** The recordings of all its sources, the pinned ones too. */
+function leavesOf(runs: RunInfo[], id: string): Set<string> {
+  const { of, made } = memoOf(runs);
+  const got = of.get(id);
+  if (got) return new Set(got);
+  if (!id.startsWith("derived/")) { const r = recordingOf(runs, id); return new Set(r ? [r] : []); }
+  of.set(id, []);                                                       // a source that leads back here: nothing more
+  const out = new Set((made.get(id)?.sources ?? []).flatMap((x) => [...leavesOf(runs, x)]));
+  of.set(id, [...out]);
+  return out;
+}
+
+const fileNames = (r: RunInfo) => [...new Set([r.name, r.path?.split(/[\\/]+/).pop() ?? ""])].filter(Boolean);
+/** DRV-1: a made signal's name as a person reads it - without the files its stored name holds ("derivative(Speed (like_a.csv))
+ *  (like_b.csv)" -> "derivative(Speed)": the badge says the file); one made of several recordings says which is which:
+ *  "Speed A − Speed B". The stored name and the id stay (formulas, sessions). */
+export function shortMade(runs: RunInfo[], s: SignalInfo): string {
+  const files = runs.filter((r) => r.format !== "derived").flatMap((r) => fileNames(r).map((f) => ({ f: ` (${f})`, id: r.id })));
+  const filesIn = (name: string) => {
+    const at: { from: number; to: number; id: string }[] = [];
+    for (let i = name.indexOf(" ("); i >= 0; i = name.indexOf(" (", i + 1)) {
+      const hit = files.find((x) => name.startsWith(x.f, i));
+      if (hit) at.push({ from: i, to: i + hit.f.length, id: hit.id });
+    }
+    return at;
+  };
+  // "Speed (a.csv) − Speed (b.csv)" ends with its second source's file, not with the file a copy was made for
+  const stored = s.name, several = leavesOf(runs, s.id).size > 1;
+  const name = several && filesIn(stored).length === s.sources?.length ? stored : copyBase(runs, stored), at = filesIn(name);
+  if (!at.length) return name;
+  const tagOf = (rec: string | null) => runs.find((r) => r.id === rec)?.tag ?? "";
+  // the k-th file named is the k-th source's (a copy keeps the names of the original's files); else by the file's name,
+  // and in a copy, whose names are not its own, not at all
+  const inOrder = at.length === s.sources?.length;
+  let out = "", from = 0;
+  at.forEach((x, k) => {
+    const tag = !several ? "" : inOrder ? tagOf(homeRecording(runs, s.sources![k])) : name === stored ? tagOf(recordingOf(runs, x.id)) : "";
+    out += name.slice(from, x.from) + (tag ? ` ${tag}` : "");
+    from = x.to;
+  });
+  return out + name.slice(from);
 }
 
 /** How many recordings are open (listRecordings' count, without their labels). */

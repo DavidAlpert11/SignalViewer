@@ -1,7 +1,7 @@
 import { canonX, displayX, sharedSignalOptions } from "../xRefs";
 import { linkedExtra } from "../peers";
 import { useMemo, useState } from "react";
-import { useApp } from "../store";
+import { signalName, useApp } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
@@ -22,6 +22,7 @@ export default function TransformDialog() {
   const targets = useApp((s) => s.transformTargets) ?? [];
   const runs = useApp((s) => s.runs);
   const sigs = useMemo(() => runs.flatMap((r) => r.signals).filter((s) => targets.includes(s.id)), [runs, targets]);
+  const nameOf = (id: string, name: string) => (id.startsWith("derived/") ? signalName(runs, id) : name);      // DRV-1: a made one by its short name and tag
   // start from the current change when every target shares the same one
   const shared: SignalTransform | null = useMemo(() => {
     const keys = new Set(sigs.map((s) => JSON.stringify(s.transform ?? null)));
@@ -112,11 +113,11 @@ export default function TransformDialog() {
           {sigs.length === 1 && <p className="hint tf-everywhere"><b>{t("tfEverywhere", { name: sigs[0].name })}</b></p>}
           {num(scale, 1) === 0 && !!sigs.length && <p className="hint warn tf-constant" role="alert">{t("tfConstant", { name: sigs[0].name, v: String(num(offset, 0)) })}</p>}
           {sigs.length <= 1
-            ? <div className="tf-targets">{sigs.map((s) => s.name).join(", ")}</div>
+            ? <div className="tf-targets">{sigs.map((s) => nameOf(s.id, s.name)).join(", ")}</div>
             : <div className="msp-chips tf-chips">
                 {/* every target, each removable: the same change is made on each of them, x being that signal */}
                 {sigs.map((s) => (
-                  <span key={s.id} className="msp-chip" title={s.id}>{s.name}
+                  <span key={s.id} className="msp-chip" title={s.id}>{nameOf(s.id, s.name)}
                     <button type="button" aria-label={`${t("remove")}: ${s.name}`}
                       onClick={() => useApp.setState({ transformTargets: targets.filter((id) => id !== s.id) })}><Icon.X width={10} height={10} /></button></span>
                 ))}

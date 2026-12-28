@@ -141,6 +141,9 @@ export const en = {
   dsDeleteAlso: "Also deleted - made from these ({n}): {names}",
   dsStepsAlso: "The step on these signals names one of them and is removed too ({n}): {names}",
   dsInPlot: "in plot {n}",
+  dsTipFile: "File: {list}",
+  dsTipFrom: "Made from: {list}",
+  dsTipOp: "Operation: {op}",
   dsMade: "Made \"{name}\".",
   dsMadeN: "Made {n} signals.",
   // OPEN-1: in the same message, the files Link operations made it for and the plot's new colours

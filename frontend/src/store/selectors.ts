@@ -6,9 +6,9 @@ import { dataRuns, runLabels } from "../names";
 import { labelsOf } from "../values";
 import { nameShown, withoutUnit } from "../units";
 import { LEGACY_FILE_COLORS, LEGACY_TRACE_COLORS, MAX_PLOTS, TRACE_COLORS, type LineStyle, type Plot, type PlotSignal, type Tab, type Workspace } from "./model";
-import { copyBase, homeRecording, listRecordings, recordingOf } from "../recordings";
+import { copyBase, homeRecording, listRecordings, recordingsMadeFrom } from "../recordings";
 import { useApp } from "./state";
-import { derivedLabel } from "../derivedLabel";
+import { derivedLabel, madeShort } from "../derivedLabel";
 import type { CursorState, PickerRequest, PlayMode, Range } from "./types";
 
 export const activeTab = (ws: Workspace) => ws.tabs.find((t) => t.id === ws.activeTab) ?? ws.tabs[0];
@@ -140,7 +140,8 @@ export function signalName(runs: RunInfo[], sig: string, withFile = true): strin
   if (!run) return name;
   // WA: a vector / attitude result is read by its label ("q → Euler 3-2-1 · roll"), its name stays for formulas
   const s = run.signals.find((x) => x.id === sig);
-  if (run.format === "derived") return derivedLabel(runs, s, useApp.getState().lang) ?? (s?.transform?.unit ? nameShown(s) : name);
+  // (DRV-1: `withFile` false - the file is said beside it, by its badge)
+  if (run.format === "derived") return s ? (withFile ? derivedLabel(runs, s, useApp.getState().lang) : null) ?? madeShort(runs, s, useApp.getState().lang) : name;
   const shown = s?.transform?.unit ? nameShown(s) : name;    // NC2-E: rad/s shown as rpm
   return withFile && dataRuns(runs).length > 1 ? `${shown} · ${fileLabel(runs, rid)}` : shown;
 }
@@ -149,13 +150,18 @@ export function signalName(runs: RunInfo[], sig: string, withFile = true): strin
 
 /* ------------------------------------------------------------ file identity (T46) */
 /** The colour and tag of the recording a signal (or run id) belongs to - a file inside a joined recording shows the
- *  joined one's (MR: one recording, one colour and one tag); null for derived signals. THE helper for a run's mark. */
+ *  joined one's (MR: one recording, one colour and one tag); DRV-1: a made signal's, the one recording it is made from;
+ *  null when it is made from several (fileMarks). THE helper for a run's mark. */
 export function fileMark(runs: RunInfo[], sigOrRun: string): { tag: string; color: string } | null {
-  const rid = recordingOf(runs, sigOrRun) ?? sigOrRun.split("/")[0];
+  const rid = homeRecording(runs, sigOrRun) ?? sigOrRun.split("/")[0];
   const r = runs.find((x) => x.id === rid);
   if (!r || r.format === "derived" || !r.color) return null;
   return { tag: r.tag ?? "", color: r.color };
 }
+
+/** DRV-1: the marks of a signal, one for each recording it is made from (one of a file: its own). */
+export const fileMarks = (runs: RunInfo[], sig: string): { id: string; tag: string; color: string }[] => recordingsMadeFrom(runs, sig)
+  .flatMap((id) => { const m = fileMark(runs, id); return m ? [{ id, ...m }] : []; });
 
 /** FR4: what makes two files' signals "the same signal" for the colour rule - the name without the file
  *  and without a unit one file writes after it (a model's "ATT.Roll" and its log's "ATT.Roll [deg]"). */

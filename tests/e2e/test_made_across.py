@@ -34,7 +34,8 @@ def _euler(pg, n):
 
 
 def _chips(pg):
-    return pg.locator(".plot").first.locator(".nm").all_inner_texts()
+    """Each line of the legend as (its files' badges, its name): DRV-1, the badge says the file, the name does not."""
+    return [tuple(x) for x in pg.evaluate("() => [...document.querySelector('.plot').querySelectorAll('.chip, .lrow')].map(e => [[...e.querySelectorAll('.file-tag')].map(b => b.textContent).join(''), e.querySelector('.nm').textContent.replace(/[\u2066-\u2069]/g, '')])")]
 
 
 def _tags(pg):
@@ -56,7 +57,8 @@ def test_link_operations_make_euler_angles_for_every_file(pg):
     pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 13")
     chips = _chips(pg)
     for t in (tags["anc.csv"][1], tags["anc_b.csv"][1], tags["anc_c.csv"][1]):
-        assert any(c.endswith(f"roll · {t}") for c in chips), (t, chips)
+        assert any(b == t and c.endswith("· roll") for b, c in chips), (t, chips)
+    assert not any(".csv" in c for _b, c in chips), chips
     # colours follow the recording (IV1's rule, a plot of three recordings)
     lines = {x["sig"]: x["color"].upper() for x in S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots[0].signals.map(x => ({ sig: x.sig, color: x.color }))")}
     for m in made:
@@ -97,7 +99,7 @@ def test_make_also_for_a_file_and_chosen_files(pg):
     dlg.locator(".pick-files-go").click()
     pg.wait_for_function("() => window.__sv.state().runs.find(r => r.format === 'derived').signals.length === 9", timeout=30000)
     c = tags["anc_c.csv"][1]
-    pg.wait_for_function(f"() => [...document.querySelectorAll('.plot .nm')].some(e => e.textContent.endsWith('roll · {c}'))")
+    pg.wait_for_function("c => [...document.querySelectorAll('.plot .lrow, .plot .chip')].some(e => e.querySelector('.file-tag')?.textContent === c && /roll[\u2066-\u2069]*$/.test(e.querySelector('.nm').textContent))", arg=c)
     # Ctrl+K finds it
     pg.keyboard.press("Escape")
     pg.keyboard.press("Control+k")

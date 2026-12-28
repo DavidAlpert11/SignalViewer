@@ -8,7 +8,7 @@
 import { api, type RunInfo, type SignalInfo } from "./api";
 import { actions, activeTab, fileMark, sameSignalKey, signalName, useApp, type StripRow, type Workspace } from "./store";
 import { translate, type TKey } from "./i18n";
-import { listRecordings, recordingOf, recordingsOf } from "./recordings";
+import { homeRecording, listRecordings, recordingOf, recordingsOf } from "./recordings";
 import { getPrefValue, setPref } from "./prefs";
 
 export type StripKind = "overview" | "tab";
@@ -76,7 +76,7 @@ export function laneInPlot(runs: RunInfo[], lane: string, plotSigs: string[]): s
 export function laneName(runs: RunInfo[], lane: string, beside: string[]): string {
   const name = signalName(runs, lane, false);
   const tag = fileMark(runs, lane)?.tag;
-  return tag && recordingsOf(runs, [...beside, lane]).length > 1 ? `${name} · ${tag}` : name;
+  return tag && new Set([...beside, lane].map((x) => homeRecording(runs, x)).filter(Boolean)).size > 1 ? `${name} · ${tag}` : name;
 }
 
 /** The runs whose states the tab strip offers: one per recording (a joined recording, not its files again). */
