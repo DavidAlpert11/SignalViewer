@@ -1,0 +1,20 @@
+# The documentation site built with MkDocs, called by docs.yml (which publishes it) and nightly.yml (which only asks that it builds).
+name: site
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - run: pip install "mkdocs==1.6.1" "mkdocs-material==9.7.7"    # B9: the Material theme (mkdocs.yml)
+      - run: mkdocs build --strict -d site     # a broken link or a missing page fails the build
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: site }

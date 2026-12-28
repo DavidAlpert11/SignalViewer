@@ -3,7 +3,8 @@ httpx
 jsonschema>=4          # tests only: a study file against its contract (docs/dev/study.schema.json)
 httpx2; python_version >= '3.10'
 playwright>=1.40      # end-to-end tests: python -m playwright install chromium
-pytest-xdist>=3      # the whole e2e suite in parallel: pytest tests/e2e -n 4 --dist loadfile (~30 min -> a fraction)
+pytest-xdist>=3.2    # the tests on all cores: backend -n auto --dist worksteal, e2e -n 2 --dist loadfile (worksteal: 3.2)
+pytest-cov>=5         # tools/make_test_map.py: which lines each test runs - the core layer is chosen by it, arch.py tests knows by it
 pypdf>=4              # tests only: read report PDFs back (a plot missing from the PDF once passed unnoticed)
 pyinstaller>=6
 mypy==2.5.0; python_version >= '3.10'   # type check of the backend (T36): see [tool.mypy] in pyproject.toml. Pinned (BF): a newer mypy found

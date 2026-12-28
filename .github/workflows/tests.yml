@@ -1,0 +1,68 @@
+# The backend tests, called by the other workflows: a layer of them (tools/layers.py) on the systems asked for, in parts equal by the
+# time measured for each file, each part on all the cores of its machine.
+name: tests
+on:
+  workflow_call:
+    inputs:
+      systems:
+        description: "A JSON list of runners"
+        type: string
+        default: '["windows-latest", "macos-latest", "ubuntu-22.04"]'
+      python: { type: string, default: "3.11" }
+      layer:
+        description: "core (one part) or all"
+        type: string
+        default: all
+      parts:
+        description: "A JSON list: which part of how many"
+        type: string
+        default: '["1/4", "2/4", "3/4", "4/4"]'
+      tests:
+        description: "Test files (or file::test), with spaces between, instead of the layer's own"
+        type: string
+        default: ""
+      ui:
+        description: "The caller built the UI (ui.yml): the tests that draw the app's page in a browser run too"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ inputs.layer }} ${{ matrix.part }} (${{ matrix.os }}, ${{ inputs.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.systems) }}
+        part: ${{ fromJSON(inputs.parts) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ inputs.python }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/download-artifact@v7
+        if: inputs.ui
+        with: { name: ui, path: frontend/dist }
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+      - name: Tests
+        env:
+          TESTS: ${{ inputs.tests }}
+          LAYER: ${{ inputs.layer }}
+          PART: ${{ matrix.part }}
+        run: |
+          # tr: Python on Windows ends a line with \r\n
+          [ -n "$TESTS" ] || TESTS="$(python tools/layers.py part backend "$PART" | tr -d '\r')"
+          [ -n "$TESTS" ] || { echo "no test files for part $PART"; exit 1; }
+          python -m pytest -q -n auto --dist worksteal --durations=15 --layer "$LAYER" $TESTS

@@ -1,6 +1,6 @@
 ---
 name: sv-release
-description: Prepare a Signal Viewer release (the owner tags) - the version in five files, CHANGELOG with highlights, the README / docs review against the CHANGELOG, the validation page, pictures, the whole e2e suite, ci, the commands the owner runs to tag and to delete old branches, and his two steps after the build (publish the release, copy the file into the updates folder). Use when the owner asks for a release or a new version.
+description: Prepare a Signal Viewer release (the owner tags) - the version in five files, CHANGELOG with highlights, the README / docs review against the CHANGELOG, the validation page, pictures, the whole e2e suite, ci, the commands the owner runs to tag and to delete old branches, what the build does by itself (a preview, then the same files as the release), and his one step after it (copy the files into the updates folder). Use when the owner asks for a release or a new version.
 ---
 
 # Preparing a release
@@ -8,8 +8,10 @@ description: Prepare a Signal Viewer release (the owner tags) - the version in f
 The owner tags; an agent prepares. Never change the version unless the owner asks for a release. Rules: `/CLAUDE.md`
 "Releasing". Steps:
 
-0. **ci by hand first** (Actions -> ci -> Run workflow, or `[ci]` in the last commit message).
-1. **Checks** - the whole e2e suite one file at a time (skill `sv-checks` §4) and `tools/quick_check.py`, green.
+0. **The last night was green** (Actions -> nightly: the whole backend on three systems and on Python 3.9, the checks, the numbers, the whole
+   e2e, the site). Commits after it: `gh workflow run nightly` once more (about half an hour). A red one is fixed before the tag: the tag's
+   build would stay a preview for the same reason.
+1. **Checks here** - `python tools/quick_check.py --all`, green; the e2e files of the last changes (skill `sv-checks`).
 2. **The version** (X.Y.Z) in: `build.bat` (`set VERSION=`), `backend/app/version.py`, `CITATION.cff` (`version`,
    `date-released`), `installer/SignalViewer.iss` (`AppVersion`), `server.json` (the MCP Registry entry: `version`, `packages[].version`), `installer/version_info.txt` (four places: the two
    tuples `(X, Y, Z, 0)` and two strings), `docs/install.md` (the installer's file name).
@@ -30,27 +32,33 @@ The owner tags; an agent prepares. Never change the version unless the owner ask
 5. **The validation page** - `python tools/make_validation_doc.py` (a test checks the page names this version).
 6. **Pictures** when the interface changed - skill `sv-media`; the live reports on the site: `python tools/make_live_reports.py` (FD).
 7. **TASKS.md / ROADMAP.md** - the release row, the log line (which e2e ran), tasks ticked.
-8. **Commit** small ("Release X.Y.Z prepared: …"), the last message with `[ci]` so ci runs on the push; push to main
+8. **Commit** small ("Release X.Y.Z prepared: …"), the last message pushed with the night's run after it (step 0); push to main
    only when the owner says so (CLAUDE.md "Publishing").
 9. **Give the owner the commands** (a cloud session cannot tag a release or delete remote branches for him):
 
 ```bash
 git checkout main && git pull origin main
-git tag vX.Y.Z && git push origin vX.Y.Z           # the build workflow makes every package; then publish the Release on GitHub
+git tag vX.Y.Z && git push origin vX.Y.Z           # the build does the rest: a preview page, and when all is green the release
 git push origin --delete <each old branch>          # first check: git rev-list --count origin/main..origin/<branch> is 0
 ```
 
-If the tag's build fails (Windows / macOS only, typically), fix on main and tell the owner to move the tag.
+10. **What the tag's build does by itself (TST-1, owner 2026-12-27) - tell him:**
+    - **After about 15 minutes: a preview.** The packages open and the core tests passed: the page *Signal Viewer X.Y.Z (preview)* stands on
+      GitHub, marked *Pre-release*, with every file. He may share its link. No installed copy is offered it (no `latest.json`).
+    - **After about 45 minutes, all green: the release.** The same files - nothing is built again -, `latest.json` (and `.sig`) made then, the
+      word preview gone, *Latest*, PyPI. **There is no draft to publish any more.** From that minute the online check offers the version.
+    - **Red: it stays a preview**, and GitHub mails him. A job that failed by chance (the network, a runner): *Re-run failed jobs* on the run's
+      page - the same files go on from there. A real fault: fix on main and a **new number** (X.Y.Z+1); never move the tag: the page
+      refuses the files of another commit. A preview nobody should take: delete it on its page.
 
-10. **The owner's routine once the tag's build is green (UP, owner 2026-12-16) - tell him these two steps, in this
-    order, nothing else:**
-    1. **Publish the GitHub release** (the draft the build made). The build already attached every file and
-       `latest.json` (tools/make_latest_json.py: the four packages' names, sizes and sha256) - never write or edit
-       `latest.json` by hand. The app's online check reads `releases/latest/download/latest.json`, so a draft is never
-       offered; publishing is what offers the version online.
+11. **The owner's steps (UP, owner 2026-12-16) - one, once the page no longer says *preview*:**
+    1. Nothing to publish; look that the release page says *Latest*. PyPI: if the repository's environment `pypi` asks for an approval
+       (Settings ▸ Environments), the run waits for his press on *Review deployments*; without that rule it goes by itself (1.64.0 went up 40 minutes after its
+       build: it waited). It is on only while the
+       repository variable `PYPI_PUBLISH` is `true`.
     2. **Copy the new file(s) for his machines into the lab's updates folder** (the network share), as they are on the
        release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), the Windows portable's `-Windows-x64-portable.zip`
-       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones; a release made before the key existed has no `.sig`): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig`. No script. These are the three steps of docs/updates.md *At every release* (the one place they are written; docs/install.md links there) - keep the three in step.
+       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones; a release made before the key existed has no `.sig`): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig`. **Never from a preview**: it has no `latest.json`, and a folder offers what lies in it. No script. These are the steps of docs/updates.md *At every release* (the one place they are written; docs/install.md links there) - keep them in step.
 
     **A required update (FINB):** only if the owner asks for one - a line starting with `**Required update**` in the
     version's CHANGELOG section before the tag; the release job (`make_latest_json.py --changelog CHANGELOG.md`) then
@@ -70,3 +78,15 @@ If the tag's build fails (Windows / macOS only, typically), fix on main and tell
     The build itself proves the update: each OS updates the built package to a copy of itself one version higher, and
     on Windows the installer upgrades the installed app (build.yml, *Update test* steps). A red *Update test* is a
     release blocker like any other test.
+
+## A preview without a tag
+
+`gh workflow run build --ref BRANCH` builds and tests everything and publishes nothing; the packages are in the run's Artifacts (for whoever is
+signed in to GitHub). With `-f preview=true` they also go on a public pre-release page of their own (tag `preview-<version>-<commit>`): it never
+becomes the release, and is deleted with its tag when it is old (`gh release delete TAG --cleanup-tag`). Sharing is the owner's step: ask first.
+
+## What it costs
+
+Standard runners are free for a public repository; at most 20 jobs run at once (5 of them macOS). A night: about 270 runner minutes, half an
+hour by the clock (an estimate from the runs of December 2026: the backend 70 - 85 minutes a system in one process; e2e 125) - only when main moved.
+A build: about 200 minutes.

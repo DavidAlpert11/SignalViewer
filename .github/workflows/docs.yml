@@ -7,7 +7,7 @@ on:
   push:
     branches: [main]
     # docs/dev is not on the site (mkdocs.yml exclude_docs): the work queue's updates publish nothing
-    paths: ["docs/**", "!docs/dev/**", "mkdocs.yml", "overrides/**", "tools/mkdocs_hooks.py", ".github/workflows/docs.yml",
+    paths: ["docs/**", "!docs/dev/**", "mkdocs.yml", "overrides/**", "tools/mkdocs_hooks.py", ".github/workflows/docs.yml", ".github/workflows/site.yml",
             "examples/**/*report*.html"]
   workflow_dispatch:
 permissions:
@@ -19,15 +19,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: ubuntu-22.04
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with: { python-version: "3.11" }
-      - run: pip install "mkdocs==1.6.1" "mkdocs-material==9.7.7"    # B9: the Material theme (mkdocs.yml)
-      - run: mkdocs build --strict -d site     # a broken link or a missing page fails the build
-      - uses: actions/upload-pages-artifact@v5
-        with: { path: site }
+    uses: ./.github/workflows/site.yml
   deploy:
     needs: build
     runs-on: ubuntu-22.04
