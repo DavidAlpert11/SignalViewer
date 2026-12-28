@@ -139,10 +139,11 @@ def rows(store, rids: Sequence[str]) -> List[Dict[str, Any]]:
     out = []
     sh = float((c.get("shift") or {}).get("seconds") or 0.0)   # the test moved by sh onto the reference's clock
     for r in c["out"]["results"]:
-        if r.get("status") not in ("pass", "fail"):
+        cannot = r.get("within") == "unknown"                  # CMP-1: data missing - not evaluated, never left out
+        if r.get("status") not in ("pass", "fail") and not cannot:
             continue
         lim = r.get("tol", {}).get("abs")
-        out.append(vd.row("%s ≈ %s" % (r["name"], store.get(c["ref"]).name), r["status"], run=test, signal=r.get("as") or r["name"],
+        out.append(vd.row("%s ≈ %s" % (r["name"], store.get(c["ref"]).name), vd.NOT_EVALUATED if cannot else r["status"], run=test, signal=r.get("as") or r["name"],
                           kind="fidelity", criterion="|%s - reference| ≤ %s" % (r["name"], vd.fmt(lim)) if lim is not None else r["name"],
                           measured=r.get("maxAbsDiff"), limit=lim, margin=(lim - r["maxAbsDiff"]) if lim is not None and r.get("maxAbsDiff") is not None else None,
                           # A3: where the largest difference is, on the TEST's own clock (the row names the test's run)
@@ -177,7 +178,7 @@ def fidelity(p: Part, rids: List[str], arg: str, o: Dict):
         p.say("*%s*" % w["err"].format(e=errs[0].get("message")))
         return
     got = [r for r in c["out"]["results"] if r.get("rmsPct") is not None]
-    mark = {"pass": "✔", "fail": "✖", "info": ""}
+    mark = {"pass": "✔", "fail": "✖", "info": "", "error": "?"}
     lines = []
     for r in got[:o.get("top", 30)]:
         tol = r.get("tol") or {}

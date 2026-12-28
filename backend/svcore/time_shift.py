@@ -32,6 +32,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore.compare import _unwrap, angle_period, refine, shift_curve
+from svcore.divergence import _noise
 
 Series = Tuple[np.ndarray, np.ndarray]
 VOTERS = 24         # signals whose own best match is read (the parted first, then some that stayed the same)
@@ -312,6 +313,12 @@ def _refine(a: Series, b: Series, s0: float, h: float) -> Optional[float]:
     return 0.5 * (lo_ + hi_) if min(f1, f2) <= SHARP * min(miss(s0 - h), miss(s0 + h)) else None
 
 
+def place(a: Series, b: Series, later: float, step: float) -> float:
+    """One signal's shift placed between the curve's grid points where its match is sharp (`_refine`), else as it is."""
+    fine = _refine(a, b, later, step)
+    return later if fine is None else fine
+
+
 NOISE_LEFT = 1.5    # ... or down to the runs' own noise: what is left is within this many times it ...
 NOISE_GAIN = 0.5    # ... and at most half of what it was
 
@@ -319,15 +326,15 @@ NOISE_GAIN = 0.5    # ... and at most half of what it was
 def explains(a: Series, b: Series, later: float) -> bool:
     """Whether moving A `later` s later takes their difference away: down to EXPLAIN of what it was - or down to the two
     runs' own noise, which no shift takes away (CMP-1: two noisy signals half a second apart were not said to be)."""
-    from svcore.divergence import _noise
-    gain, left = _rms_gain(a, b, later)
-    if gain <= EXPLAIN:
+    taken, left = gain(a, b, later)
+    ya, yb = np.asarray(a[1], dtype=np.float64), np.asarray(b[1], dtype=np.float64)
+    if taken <= EXPLAIN:
         return True
-    noise = float(np.hypot(*(_noise(y[np.isfinite(y)]) for y in (np.asarray(s[1], dtype=np.float64) for s in (a, b)))))
-    return gain <= NOISE_GAIN and left <= NOISE_LEFT * noise
+    noise = float(np.hypot(_noise(ya[np.isfinite(ya)]), _noise(yb[np.isfinite(yb)])))
+    return taken <= NOISE_GAIN and left <= NOISE_LEFT * noise
 
 
-def _rms_gain(a: Series, b: Series, later: float) -> Tuple[float, float]:
+def gain(a: Series, b: Series, later: float) -> Tuple[float, float]:
     """How much of A - B a shift removes: (the RMS of A - B with A moved `later` s later over the RMS as it is, the RMS
     that is left) - on B's samples where both have data either way (an angle the short way round)."""
     ta, ya = np.asarray(a[0], dtype=np.float64), np.asarray(a[1], dtype=np.float64)

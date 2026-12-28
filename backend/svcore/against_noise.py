@@ -8,16 +8,22 @@ report and Investigate give one answer); and, when enough runs are open, how far
   different   beyond its noise: `times` it (`of` "noise"; "digits": noise-free, times its last written digit)
   same        within it - "nothing seen", with what was looked at, never "proved equal"
   usual       beyond its noise, but no further than the other runs open are from each other (`repeats`)
-  unknown     it cannot be told: `why` says what is missing
+  unknown     it cannot be told: `why` says what is missing ("missing": data, for `missing` % of the time - CMP-1)
+
+`delay`, on a difference: B is A, only later (`delay`). `missing`: % of the time with no data in one of them.
 
 A person's own tolerance (svcore/tolerances.py) is another question - is it good enough - and stays beside this."""
-from typing import Any, Dict, Optional, Sequence
+from typing import Any, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 
 from svcore import divergence as dv
+from svcore import time_shift
 from svcore.divergence import Series
+from svcore.holes import share_of
 
+FLOOR_X = 4.0               # a tolerance's floor: this many times the noise (the engine's own k), or 1.5 x the last written digit
+LINED_UP = 1e-3             # a noise-free pair moved together: under this share of what their difference was
 CHANCE = 0.01               # the chance, for one more run of the same kind, to lie as far from the others (`repeats`)
 
 
@@ -25,6 +31,33 @@ def verdict(a: Series, b: Series, name: str = "", item: Optional[Dict[str, Any]]
     """{verdict, why, times, of, t, tUncertainty, up, noise}: B against A, on the time both have. `item`: the answer of
     `divergence.part_one` on them when it is known already."""
     x = dv.part_one(a, b, name, -np.inf, np.inf) if item is None else item
+    lost = share_of([np.array([[g["t0"], g["t1"]] for g in x["gaps"]])], *x["overlap"]) if x.get("gaps") and "overlap" in x else None
+    v = _verdict(a, b, x)
+    if v["verdict"] == "different" and v["why"] in ("noise", "digits"):
+        late = delay(a, b, name)
+        if late:
+            v["delay"] = late
+    return with_missing(v, lost[0] if lost else None)
+
+
+def delay(a: Series, b: Series, name: str = "") -> Optional[Dict[str, Any]]:
+    """CMP-1 (e): B is A some time later (or earlier), and that is the difference: {later (s), uncertainty, left - the verdict
+    once they are lined up}. A delay is said by itself, never as "300 x its noise". None when no one shift is clear
+    (svcore/time_shift.py: a periodic shape has several, a flat one none) or it does not take the difference away."""
+    v = time_shift.vote(name, a, b)
+    if "later" not in v or abs(v["later"]) <= max(time_shift.TOL * v["uncertainty"], v["floor"]):
+        return None
+    later = time_shift.place(a, b, v["later"], v["step"])
+    if not time_shift.explains(a, b, later):
+        return None
+    moved = (np.asarray(a[0], dtype=np.float64) + later, a[1])
+    left = _verdict(moved, b, dv.part_one(moved, b, name, -np.inf, np.inf))
+    if left["verdict"] == "different" and left.get("of") == "digits" and time_shift.gain(a, b, later)[0] < LINED_UP:
+        left = {"verdict": "same", "why": "digits"}        # (a shift is not known to the last digit: what that leaves is no difference)
+    return {"later": float("%.6g" % later), "uncertainty": float("%.3g" % v["uncertainty"]), "left": left}
+
+
+def _verdict(a: Series, b: Series, x: Dict[str, Any]) -> Dict[str, Any]:
     st = x["status"]
     if st == "nodata":
         return {"verdict": "unknown", "why": "nodata"}
@@ -49,6 +82,28 @@ def verdict(a: Series, b: Series, name: str = "", item: Optional[Dict[str, Any]]
     if x.get("wanders"):
         return {"verdict": "unknown", "why": "wanders", **out}
     return {"verdict": "same", "why": "level" if x.get("onlyNoise") else "noise" if measured else "digits", **out}
+
+
+def floor(a: Series, b: Series, name: str = "") -> Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    """CMP-1: the least difference between A and B that means anything, moment by moment: (times, 1.5 x the last written
+    digit, FLOOR_X x the noise of A - B there - 0 for a noise-free pair, and where the samples are too few to know it).
+    None when there is nothing to read it from (a constant, no time in common)."""
+    p = dv.prepare(a, b, name)
+    if "done" in p:
+        return None
+    period, u, va, vb, _, _ = p["_lined"]
+    sc = p.get("scale", 1.0)
+    x = dv.expand(p["base"], va, vb, period)
+    few = min(int(np.count_nonzero((t >= p["lo"]) & (t <= p["hi"]))) for t in (np.asarray(s[0], dtype=np.float64) for s in (a, b))) < dv.LEAST
+    noise = np.zeros(len(u)) if "local" not in x or few else FLOOR_X * np.asarray(x["local"])
+    return u, np.asarray(x["res"]) / sc, noise / sc
+
+
+def with_missing(v: Dict[str, Any], pct: Optional[float]) -> Dict[str, Any]:
+    """The verdict of a pair with no data for `pct` % of the time: "the same" only of what was there is not the same."""
+    if not pct:
+        return v
+    return {**v, "missing": pct, **({"verdict": "unknown", "why": "missing"} if v["verdict"] in ("same", "usual") else {})}
 
 
 def _one_step(a: Series, b: Series, item: Dict[str, Any]) -> bool:

@@ -5,7 +5,7 @@ A hole is a step far longer than the signal's own: a receiver that lost its fix 
 decide - a slow signal has no holes for being slow, and one logged when it changes has long steps often: those are its
 usual; neither has one sent in bursts, or only when it changes. In a picture a hole is a NaN between its two samples (as the reading of a table with a slower signal's empty cells
 already writes it, time_pairs), so every drawing breaks there; a readout inside it has no value."""
-from typing import Optional, Sequence, Tuple
+from typing import List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -25,6 +25,13 @@ def _limit(d: np.ndarray) -> float:
     some = d if len(d) <= _SCREEN else d[np.linspace(0, len(d) - 1, _SCREEN // 4).astype(np.int64)]
     usual, tail = float(np.median(some)), float(np.percentile(some, 95))
     return max(STEPS * usual, TAIL * tail) if 0 < usual and tail <= STEADY * usual else np.inf
+
+
+def longest_step(t: np.ndarray) -> float:
+    """The longest step between the samples `t` that is still no hole; endless for a signal that keeps no rate."""
+    d = np.diff(np.asarray(t, dtype=np.float64))
+    d = d[np.isfinite(d)]
+    return _limit(d) if len(d) else np.inf
 
 
 def _on_change(y: np.ndarray, i: np.ndarray) -> np.ndarray:
@@ -126,3 +133,16 @@ def silent(t: np.ndarray, y: np.ndarray, t0: float, t1: float) -> Tuple[Tuple[fl
     if ok.all() and len(np.unique(y)) < 3:               # a state is written when it changes
         return ()
     return tuple((round(float(a), 3), round(float(b), 3)) for a, b in hs)
+
+
+def share_of(hs: Sequence[np.ndarray], lo: float, hi: float) -> Optional[Tuple[float, List[List[float]]]]:
+    """Of the time [lo, hi], how much (%) falls in any of these holes, and where - None when none does."""
+    at = np.concatenate([np.asarray(h, dtype=np.float64).reshape(-1, 2) for h in hs]) if len(hs) else np.zeros((0, 2))
+    at = np.clip(at, lo, hi)
+    out: List[List[float]] = []
+    for a, b in sorted((float(a), float(b)) for a, b in at if b > a):
+        if out and a <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return (100.0 * sum(b - a for a, b in out) / (hi - lo), out) if out and hi > lo else None

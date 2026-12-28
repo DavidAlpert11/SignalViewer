@@ -1020,8 +1020,15 @@ def noise_said(v: Dict, lang: str = "en") -> str:
     """One signal's verdict (svcore/against_noise.py) in a table's cell."""
     from app.reportparts_base import S
     W = S.get(lang, S["en"])["st"]["cell"]
+    iso = _iso(lang)
+    late = v.get("delay")
+    if late:                                             # CMP-1: a delay by itself, not how large it made the difference
+        said = W["delay" if late["later"] > 0 else "delay_early"].format(t=iso("%.3g" % abs(late["later"])), u=iso("%.2g" % late["uncertainty"]))
+        return said + (W["delay_same"] if late["left"]["verdict"] == "same" else W["delay_left"].format(x=noise_said(late["left"], lang)))
+    if v["why"] == "missing":
+        return W["unknown_missing"].format(p=iso("%.2g" % v["missing"]))
     if v["verdict"] in ("different", "usual") and v.get("times") and v.get("of") == "noise":
-        x = W["times"].format(x=_iso(lang)(_times_said(v["times"])))
+        x = W["times"].format(x=iso(_times_said(v["times"])))
         return W["usual"].format(x=x) if v["verdict"] == "usual" else x
     key = "%s_%s" % (v["verdict"], v["why"])
     return W.get(key) or W[v["verdict"]]

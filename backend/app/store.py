@@ -12,7 +12,7 @@ from contextlib import contextmanager
 import time
 import uuid
 from dataclasses import dataclass, field
-from typing import Dict, Iterator, List, Optional, Set, Tuple
+from typing import Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -862,6 +862,21 @@ class Store:
         raw = lr.run.get_signal_data(name)
         spec = self.transforms.get(sig_id)
         return self._transformed(sig_id, raw, spec) if spec and set(spec) - {"unit"} else raw   # (a unit alone: same values)
+
+    def covers(self, run_ids: Sequence[str], later: Sequence[float] = ()) -> Optional[Tuple[float, float]]:
+        """The time all these files cover (CMP-1): from where most signals of each have begun to where most have not ended -
+        a signal that stops before is missing there. The middle signal's, not the first and last sample of any: one stray
+        time in a file says nothing about the others. `later`: seconds added to each file's time."""
+        ends = []
+        for k, rid in enumerate(run_ids):
+            r = self.get(rid).run
+            own = [(float(t[0]) + off, float(t[-1]) + off) for t, _, off in (r.signal_parts(n) for n in r.signals) if len(t) >= 20]
+            if not own:
+                return None
+            add = float(later[k]) if later else 0.0
+            ends.append((float(np.median([a for a, _ in own])) + add, float(np.median([b for _, b in own])) + add))
+        lo, hi = max(a for a, _ in ends), min(b for _, b in ends)
+        return (lo, hi) if hi > lo else None
 
     def signal_parts(self, sig_id: str) -> Tuple[np.ndarray, np.ndarray, float]:
         """P1: (time, data, offset) with signal(sig_id) == (time + offset, data) - the run's time offset
