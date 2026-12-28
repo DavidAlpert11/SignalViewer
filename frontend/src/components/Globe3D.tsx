@@ -236,7 +236,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   if (failed) return null;
   const tools: ToolsState = { trackUp, above, level, along, canAlong, curtain, namesOn, showBox: plot.showReadout !== false, dispOn, measuring, measure, dragged, backToFollow, detached, toggleOwn, events, falls };
   return (
-    <div ref={rootRef} className={`globe3d${detached ? " own-time" : ""}${lightMode ? " light-mode" : ""}`} onDoubleClick={() => { const id = live.dblObj; live.dblObj = null;
+    <div ref={rootRef} className={`globe3d${plain && !plot.relief ? " plain" : ""}${detached ? " own-time" : ""}${lightMode ? " light-mode" : ""}`} onDoubleClick={() => { const id = live.dblObj; live.dblObj = null;
         if (id && objects.some((o) => o.id === id)) actions.setMapCamera(plot.id, id); else fitFree(); }} tabIndex={-1} onKeyDown={onKey}
       onPointerDownCapture={(e) => { if (!(e.target as HTMLElement).closest("button, select, input, a")) rootRef.current?.focus({ preventScroll: true }); }}>
       <div ref={hostRef} className={`globe3d-host${arrived ? "" : " arriving"}`} />

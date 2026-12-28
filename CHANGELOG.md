@@ -30,6 +30,10 @@
   point if it goes on as now, with a band around it; how far it can glide without a motor; and ✕, if nothing carries it from now. It moves as you play. One line says how it was worked out, and in a
   recording that landed, how far the point is from the real landing. It is an estimate and says so: a turn or a descent still to come is not in it, and no motor is assumed. Nothing is asked any more
   and no signals are made; the report's 3D page shows it too. The points of saved sessions stay. (API: `/api/objects/estimate`.)
+- **A simulation with only x and y can be put on the map:** pairs such as `car1.x` / `car1.y` (also `_x_m`, `pos_n` / `pos_e`, `north` / `east`) are offered in *+ Add an object* - never added by themselves, as an x and a y may be
+  something else. No height: they are on the ground. No origin is asked, for these and for a local NED or ENU: they stand on a plain ground squared in metres, seen from above and close; x to the right and y up, or
+  north and east where the names say so, and one press swaps them. *Where is it?* on the map puts all of them on the real map at once: one origin, and which way is up.
+- **The plain ground is drawn sharp**, and the box over it says the place in metres.
 - **A fall is worked out to the ground below, not to the height the track started from** - in the points of saved sessions, in the predicted fall of a recording that ends in the air, in the report and
   from the command line: over a valley the point is further ahead, over a hill nearer (at 75 m/s and 700 m, from a hill of 480 m over a valley at 10 m: 890 m ahead, it said 502). Where the
   computer has no heights, or nothing says how the track's altitudes stand against them, it is the starting height as before.

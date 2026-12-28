@@ -228,6 +228,8 @@ def scene_data(store, spec: Dict) -> Dict:
     grounded = {o.get("name") for o in want if o.get("aim") == "impact" and not o.get("alt")}      # IMP-1: where something comes down is on the ground
     measured = {o.get("name") for o in want if o.get("cls") in ("truth", "navigation", "receiver")}
     models: Dict[str, Tuple[Dict, Optional[str]]] = {str(o.get("name")): (o["model"], o.get("run")) for o in want if o.get("model") and not o.get("aim")}
+    grid = nowhere(store, geo, [o for o in want if o.get("lat")])
+    paper = grid and not sc.get("relief")                     # XY-1: a drawing on a plain ground - close on the tracks, from above
     objs: List[Dict] = []
     for o in raw:
         t, lat, lon, alt = (np.asarray(o[k], dtype=np.float64) for k in ("t", "lat", "lon", "alt"))
@@ -249,7 +251,7 @@ def scene_data(store, spec: Dict) -> Dict:
                      "size": float(sizes.get(o["name"]) or 26), "reach": reaches.get(o["name"]) or None,
                      "track": looks.get(o["name"]) if looks.get(o["name"]) in ("dash", "points") else None, "t": d[0], "lat": d[1], "lon": d[2], "alt": d[3],
                      "cuts": np.searchsorted(keep, cut),                # after which of its points it has no place until the next one
-                     "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden, "one_of": o["name"] in measured,
+                     "roll": d[4], "pitch": d[5], "yaw": d[6], "own": o["yaw"] is not None, "hidden": o["name"] in hidden, "paper": paper, "one_of": o["name"] in measured,
                      "own_model": _own_model(store, *models[o["name"]]) if o["name"] in models else None})
         objs[-1]["still"] = objs[-1]["own_model"] is not None and stands_still(objs[-1])      # a building: at its true size, always (as the app's map)
     _setpoints(objs)
@@ -259,10 +261,9 @@ def scene_data(store, spec: Dict) -> Dict:
     lat_all = np.concatenate([o["lat"] for o in shown])
     lon_all = np.concatenate([o["lon"] for o in shown])
     box = mapimage._padded((float(lat_all.min()), float(lon_all.min()), float(lat_all.max()), float(lon_all.max())), frac=0.45,
-                          min_m=float(geo.get("minSpan") or 3000.0))        # IN9: a small site (a structure) asks for a near box
+                          min_m=float(geo.get("minSpan") or (10.0 if paper else 3000.0)))        # IN9: a small site (a structure) asks for a near box
     s_, w_, n_, e_ = box
     lat0, lon0 = (s_ + n_) / 2, (w_ + e_) / 2
-    grid = nowhere(store, geo, [o for o in want if o.get("lat")])
     # the terrain: heights above sea level, north row first, west to east (as the picture's pixels)
     glat = np.linspace(n_, s_, GRID)
     glon = np.linspace(w_, e_, GRID)
@@ -337,14 +338,14 @@ def scene_data(store, spec: Dict) -> Dict:
     plain = base.replace("+photo", "")
     base = base if grid or plain in mapimage.ATTRIB or mapimage._mine(plain) else "offline"
     return {"title": spec.get("title") or "", "lang": spec.get("lang") or "en", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
-            "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base,
+            "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base, "paper": paper,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
             "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "eventNames": bool(sc.get("eventNames")), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
             "aspect": min(3.0, max(0.5, float(sc["aspect"]))) if isinstance(sc.get("aspect"), (int, float)) else None,
-            "above": bool(sc.get("above", spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
+            "above": bool(sc.get("above", paper or spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
 
 
@@ -360,7 +361,9 @@ def _apart(o: Dict, q: Dict) -> float:
 
 
 def _one_vehicle(o: Dict, q: Dict) -> bool:
-    """One vehicle by two sources, as Globe3D.tsx oneVehicle has it."""
+    """One vehicle by two sources, as the app's map has it (components/globe/tracks.ts useKinds, mayBeOne)."""
+    if o.get("paper") and not (o.get("one_of") and q.get("one_of")):
+        return False
     return _apart(o, q) < (100 if o.get("one_of") and q.get("one_of") else 20)
 
 
@@ -1170,7 +1173,7 @@ def build_html(sd: Dict, theme: str = "light", lang: str = "en", fallback_png: O
                      "cuts": np.asarray(o["cuts"]).tolist(),
                      "roll": _nan_none(o["roll"], 2), "pitch": _nan_none(o["pitch"], 2), "yaw": _nan_none(o["yaw"], 2),
                      **_layer_data(o)} for o in sd["objects"]],
-        "profile": bool(sd.get("profile")), "tintPx": TINT_PX,
+        "profile": bool(sd.get("profile")), "paper": bool(sd.get("paper")), "tintPx": TINT_PX,
     }
     step = sd.get("step")
     note = (f"Embedded: three.js r159 (MIT), the ground picture ({', '.join(tex) or 'none'}), terrain {GRID} x {GRID}"

@@ -1,4 +1,5 @@
 /* What is written over the 3D map: the reference's numbers, the position under the pointer, what is measured, what a ring means */
+import { plainXY } from "../../flatGround";
 import { fmtNum, useT } from "../../i18n";
 import { fmtCoord, fmtHud } from "../../mapDefaults";
 import { derivedAttitude, fmtDistance } from "../../mapObjects";
@@ -15,10 +16,11 @@ export function DataBox({ view: { plot, objects, allObjs, live }, readout, secon
   return (
     <div className="globe3d-readout" dir={lang === "he" ? "rtl" : "ltr"} aria-live="off">
       <b><i className="hud-dot" style={{ background: readout.primary.color }} />{readout.primary.name}</b>
-      <span><bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi></span>
-      <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.alt, "height", lang)}</bdi>
+      <span>{plot.ground === "grid" ? (() => { const p = plainXY(readout.primary.lat, readout.primary.lon); return <bdi dir="ltr" className="num" title={t("flatXY")}>→ {fmtDistance(p.x, lang)} &nbsp; ↑ {fmtDistance(p.y, lang)}</bdi>; })()
+        : <bdi dir="ltr" className="num">{fmtNum(readout.primary.lat, lang, 7)}°, {fmtNum(readout.primary.lon, lang, 7)}°</bdi>}</span>
+      {(plot.ground !== "grid" || primaryObj?.alt) && <span><span className="mi-k">{t("globeAlt")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.alt, "height", lang)}</bdi>
         {readout.primary.agl !== null && <> · {readout.primary.coarse === null ? <span className="mi-k">{t("globeAgl")}</span> : "≈"} <bdi dir="ltr" className="num">{fmtHud(readout.primary.agl, "height", lang)}</bdi>
-          {readout.primary.coarse !== null && <> <span className="mi-k">{t("terrainOver", { d: stepWords(readout.primary.coarse, lang) })}</span></>}</>}</span>
+          {readout.primary.coarse !== null && <> <span className="mi-k">{t("terrainOver", { d: stepWords(readout.primary.coarse, lang) })}</span></>}</>}</span>}
       {/* with no angles of its own the heading and the pitch are the way's, not measured: said where they are read */}
       {readout.primary.hdg !== null && <span>{(() => { const o = objects.find((x) => x.id === readout.primary.id); return o && derivedAttitude(o, allObjs) ? <span className="mi-k hud-motion" title={t("objAttFromMotion")}>{t("g3FromMotion")} </span> : null; })()}<span className="mi-k">{t("g3Hdg")}</span> <bdi dir="ltr" className="num">{fmtHud((readout.primary.hdg + 360) % 360, "angle", lang)}</bdi>
         {readout.primary.pitch !== null && <> · <span className="mi-k">{t("g3Pitch")}</span> <bdi dir="ltr" className="num">{fmtHud(readout.primary.pitch, "angle", lang)}</bdi></>}

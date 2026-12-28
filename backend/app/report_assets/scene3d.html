@@ -80,10 +80,12 @@ const said = (larger) => { const x = [D.nowhere, D.drawn ? S.drawnGround : "", l
 said(false);
 // one vehicle by two sources: under 20 m apart most of the time, a truth and what measures it 100 (as Globe3D.tsx oneVehicle)
 const pairs = new Map();
+const apart = (p, q) => D.paper && !(p.oneOf && q.oneOf);      // on a plain ground a person made: two objects side by side
 const oneVehicle = (a, b) => {
   const key = [D.objects.indexOf(a.o), D.objects.indexOf(b.o)].sort().join();
   if (!pairs.has(key)) {
     const p = a.o, q = b.o, d = [];
+    if (apart(p, q)) { pairs.set(key, false); return false; }
     for (let i = 0, j = 0; i < p.t.length; i++) { while (j < q.t.length - 1 && q.t[j + 1] <= p.t[i]) j++;
       if (p.t[i] >= q.t[0] && p.t[i] <= q.t[q.t.length - 1]) { const k = Math.min(q.t.length - 1, j + 1), f = q.t[k] > q.t[j] ? (p.t[i] - q.t[j]) / (q.t[k] - q.t[j]) : 0, at = (r) => q[r][j] + (q[r][k] - q[r][j]) * f;
         d.push(Math.hypot(at("e") - p.e[i], at("n") - p.n[i], at("u") - p.u[i])); } }
@@ -478,7 +480,7 @@ if (!webgl()) {
     errInfo = null;
     if (!key) return;
     const P = D.objects[rel.pair.p], Q = D.objects[rel.pair.s];
-    if (!P || !Q) return;
+    if (!P || !Q || apart(P, Q)) return;
     const at = (o, t) => { const k = idxAt(o, t), k2 = Math.min(o.t.length - 1, k + 1), f = o.t[k2] > o.t[k] ? Math.min(1, Math.max(0, (t - o.t[k]) / (o.t[k2] - o.t[k]))) : 0;
       return [o.e[k] + (o.e[k2] - o.e[k]) * f, o.n[k] + (o.n[k2] - o.n[k]) * f, o.u[k] + (o.u[k2] - o.u[k]) * f]; };
     const step = Math.max(1, Math.floor(P.t.length / 600)), rows = [], next = (i) => [...P.cut].filter((k) => k < i).length;

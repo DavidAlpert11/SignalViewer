@@ -108,6 +108,11 @@
 .comes-down-x { margin-inline-start: auto; border: 0; background: none; color: inherit; font: inherit; font-size: var(--fs-m); line-height: 1; cursor: pointer; padding: 0 var(--sp-1); }
 .comes-down-off { white-space: nowrap; }
 
+/* XY-1: a plain ground has no north, and asks where it is */
+.globe3d.plain .map-north { font-size: 0; } .globe3d.plain .map-north i { font-size: var(--fs-xs); }
+.flat-place .field { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.flat-place .dialog-body { padding: var(--sp-3) var(--sp-4); }
+
 /* M1: the map's background - a glass button top-end, its picker under it */
 .map-layers { position: absolute; top: var(--sp-2); bottom: var(--sp-2); inset-inline-end: var(--sp-2); z-index: 4;
   display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1_5); pointer-events: none; }   /* full height: the popover below scrolls inside the plot */

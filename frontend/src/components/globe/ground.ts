@@ -86,6 +86,8 @@ function useMapTiles({ cz, widgetRef, live, tracks, lightMode }: GlobeView, look
     w.scene.backgroundColor = new cz.Color(0, 0, 0, 0);
     const land = getComputedStyle(document.documentElement).getPropertyValue("--map-land").trim();
     w.scene.globe.baseColor = cz.Color.fromCssColorString(base === "land" && !plain ? (dark ? "#1c2630" : "#8fa2a6") : land || (dark ? "#232c2b" : "#dfe4da"));     // (what is seen until the map's own tiles come)
+    // (a drawing's lines are thin: sampled at their own size, with no graphics card too - a tile of it is drawn here, nothing is fetched for it)
+    w.scene.globe.maximumScreenSpaceError = plain ? 1 : lightMode ? 4 : 2;
     if (plain) {
       w.imageryLayers.addImageryProvider(gridProvider(cz, gridStep, dark));
       live.mapIn = true;

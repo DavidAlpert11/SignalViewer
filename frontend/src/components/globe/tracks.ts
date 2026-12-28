@@ -46,8 +46,11 @@ export function useTracks({ plot, live, objKey, kindKey, failed }: { plot: Plot;
   return { tracks, setTracks };
 }
 
+/** XY-1: on a plain ground a person made, a few metres apart is two objects side by side, not one by two sources - unless they are named so. */
+export const mayBeOne = (plot: Plot, a: MapObject, b: MapObject) => plot.ground !== "grid" || !!plot.relief || [a, b].every((o) => ["truth", "navigation", "receiver"].includes(o.cls ?? ""));
+
 /** Which objects are one vehicle, and what each is drawn as. */
-export function useKinds({ objects, tracks, objKey, live }: Pick<GlobeView, "objects" | "tracks" | "objKey" | "live">) {
+export function useKinds({ plot, objects, tracks, objKey, live }: Pick<GlobeView, "plot" | "objects" | "tracks" | "objKey" | "live">) {
   /* a track coloured by a mode or a value (as on the map) */
   const allRuns = useApp((s) => s.runs);
   /** the pairs that are one vehicle: under 20 m apart most of the time; a truth and what measures it, of one recording, also when
@@ -58,11 +61,11 @@ export function useKinds({ objects, tracks, objKey, live }: Pick<GlobeView, "obj
     list.forEach((a, i) => list.slice(i + 1).forEach((b) => {
       const ta = tracks[a.id], tb = tracks[b.id];
       const e = errorAlong(ta, (k) => heightAt(a, ta, k), tb, (k) => heightAt(b, tb, k));
-      if (e && (e.same || (e.median < 100 && own(a) && own(a) === own(b)))) { out.add(`${a.id}|${b.id}`); out.add(`${b.id}|${a.id}`); }
+      if (e && mayBeOne(plot, a, b) && (e.same || (e.median < 100 && own(a) && own(a) === own(b)))) { out.add(`${a.id}|${b.id}`); out.add(`${b.id}|${a.id}`); }
     }));
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tracks, objKey]);
+  }, [tracks, objKey, plot.ground]);
   live.oneVehicle = oneVehicle;
   /** a "target" that goes where the vehicle goes is where it was told to be: the vehicle's own shape - a ball there would cover it */
   const setpoints = objects.filter((o) => !o.kindSet && isTarget(o.name) && objects.some((q) => oneVehicle.has(`${o.id}|${q.id}`))).map((o) => o.id).join("|");
@@ -87,7 +90,8 @@ export function useTrackColors({ plot, objects, tracks, lightMode }: GlobeView):
     if (lightMode && P && Q && pr.secondary && !plot.relHidden && !plot.relPlace && plot.errorSurface !== false && !out[pr.secondary]) {
       const alt = (tr: Track3) => (i: number) => (tr.alt ? tr.alt[i] : NaN);
       const e = errorAlong(Q, alt(Q), P, alt(P), Q.t.length);
-      if (e?.same) {
+      const [a, b] = [pr.primary, pr.secondary].map((id) => objects.find((o) => o.id === id));
+      if (e?.same && a && b && mayBeOne(plot, a, b)) {
         const at: (string | null)[] = new Array(Q.t.length).fill(null);
         for (const r of e.rows) at[r.i] = errorColor(e.p95 > 0 ? r.d / e.p95 : 0);
         out[pr.secondary] = { at, key: [], ramp: { lo: 0, hi: e.p95, colors: [errorColor(0), errorColor(0.5), errorColor(1)] } };

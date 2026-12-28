@@ -471,6 +471,11 @@ place?** to change it (kept beside the recording). Where the origin's altitude d
 are written, above the ground at the corner. With no origin at all the track is drawn on a plain ground squared in metres - the side of a
 square is written on it - and every distance, error and finding is the same.
 
+**Only x and y, or metres with no origin.** In *+ Add an object* a pair such as `car1.x` / `car1.y` is offered as an object with no height, on the ground. It is not added by itself: an x and a y may be something else. x goes to the
+right and y up, as on paper; `north` / `east` and `ned` names are read as they say, and *swap* turns a pair the other way. Neither such a pair nor a local NED / ENU position needs an origin: an empty map becomes a plain ground in metres,
+seen from above, close on the tracks. By hand (*Add one by hand…*) the same: the third axis and the origin may stay empty. What has a real place cannot stand on the same map with what has none; there an origin is asked, as before.
+**Where is it?** beside the size of a square moves everything on that ground to the real map in one step: the latitude, longitude and height of its (0, 0), and where its up points.
+
 ## Where it would come down, and a cut flight continued to the ground { #to-the-ground }
 
 At any moment of a flight one may ask where the vehicle would come down from there. The map's *Tools* ▸ **Where it would come down** (also in the plot's ⋯

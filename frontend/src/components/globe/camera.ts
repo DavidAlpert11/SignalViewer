@@ -81,10 +81,13 @@ export function useFit(v: GlobeView, placesKey: string) {
     const flat = live.seen === "side";
     const refTrack = plot.relief || flat ? tracks[pairOf(plot).primary ?? ""] ?? (flat ? Object.values(tracks)[0] : undefined) : undefined, side = refTrack ? sideOf(refTrack) : null;
     // the owner, 2026-12-24: every map can be seen from above (north up) - by the bar's camera, and so opens one saved flat
+    // XY-1: on a plain ground it opens as a drawing on paper, close on the tracks (a run the app opened itself: from its side)
+    const paper = plot.ground === "grid" && !plot.relief;
+    if (paper && !live.fitFlies) live.seen = "above";
     const above = live.seen === "above";
     w.camera.flyToBoundingSphere(bs, { duration: live.fitFlies && !reducedMotion() ? 1.2 : 0,
       offset: new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : flat ? -8 : side === null ? -35 : -24),
-        above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side))) });
+        above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, paper ? 5 : undefined) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side))) });
     scene3.current.fitted = live.framed = true;
     fitView.current = cz.Matrix4.clone(w.camera.viewMatrix);
     live.fitFlies = true;                              // P9: every later Fit flies there

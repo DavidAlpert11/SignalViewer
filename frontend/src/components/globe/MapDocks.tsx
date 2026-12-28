@@ -14,6 +14,7 @@ import TrackKeys from "../TrackKeys";
 import type { Shown } from "./comesDown";
 import { ComesDownBox } from "./ComesDownBox";
 import { DataBox, PointerBox } from "./MapBoxes";
+import PlainNote from "./PlainNote";
 import type { usePointer } from "./pointer";
 import type { GlobeView } from "./view";
 
@@ -42,7 +43,7 @@ export default function MapDocks({ view, small, readout, colors, kindOf, arrived
       {cz && arrived && widgetRef.current && <MapScale cz={cz} widget={widgetRef.current} onAbove={onAbove} />}
     </div>
     <div className={`map-dock map-dock-end${small ? " small" : ""}`}>
-      {plain && gridStep > 0 && !clean && <div className="geo-readout grid-note" role="note">{t("mapPlain", { d: fmtDistance(gridStep, lang) })}</div>}
+      {plain && gridStep > 0 && !clean && <PlainNote plot={plot} step={gridStep} />}
       {mouseAt && !clean && !plain && <PointerBox mouseAt={mouseAt} groundSeen={groundSeen} />}
       {dispState && !clean && <DockCard id="fd" label={t("g3Display")} {...card}><div className="g3-fd"><FlightDisplay s={dispState} /></div></DockCard>}
       {!clean && (allObjs.length > 1 || (allObjs.length > 0 && places > 0)) && <DockCard id="rel" label={pairNow && pairRange !== undefined ? <>{pairNow.p.name} · <bdi dir="ltr">{fmtDistance(pairRange, lang)}</bdi> · {pairNow.s.name}</> : t("relPanel")} {...card}>
