@@ -428,8 +428,9 @@ def rounds_running():
 
 @router.get("/api/sweeps/loop/progress")
 def loop_progress(study_path: str):
+    late = loop.late_of(study_path)
     s = study_of(StudyReq(study_path=study_path))
-    return loop.progress(s)
+    return loop.progress(s, late)
 
 
 @router.post("/api/sweeps/loop/progress")

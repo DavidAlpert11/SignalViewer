@@ -334,10 +334,10 @@ def _error_now(s: studies.Study) -> str:
     return text
 
 
-def _looking(s: studies.Study) -> Optional[Dict[str, Any]]:
+def _looking(s: studies.Study, late: Dict[int, float]) -> Optional[Dict[str, Any]]:
     """The last round, while results of it may still land: {round, sent, back, seconds}. Until then nothing is said to have given no result."""
     last = last_said(s)
-    at = L.looking(s).get(last["round"]) if last else None
+    at = late.get(last["round"]) if last else None
     return {"round": last["round"], "sent": last["sent"], "back": last["back"], "seconds": int(at)} if last and at is not None else None
 
 
@@ -3138,7 +3138,15 @@ def _steady_said(s: studies.Study, ranked: Dict[str, Any], pts: Sequence[Dict[st
     return {**a, "instead": next((p.get("instead") for p in reversed(pts) if p.get("round") == a["round"]), None)}
 
 
-def progress(s: studies.Study) -> Dict[str, Any]:
+def late_of(path: str) -> Dict[int, float]:
+    """The rounds whose results are still looked for - asked BEFORE the study is read, for `progress`: what stops being looked for is in the
+    study by then (another request may read the last results while this answer is made)."""
+    path = os.path.abspath(path)
+    _hear_manager(path)
+    return L.looking(studies.Study(path=path))
+
+
+def progress(s: studies.Study, late: Optional[Dict[int, float]] = None) -> Dict[str, Any]:
     """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
     mine = busy(s)                       # first: what a manager that is over left is taken before the answer is made
     pts = counted_points(s)
@@ -3164,7 +3172,8 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     if changed and said in ("converged", "target"):
         said = None
     done = converged(pts, s) and not changed
-    look = None if running_now else _looking(s)
+    late = {**(late or {}), **L.looking(s)}
+    look = None if running_now else _looking(s, late)
     reason = ("running" if running_now else said if said else "exhausted" if last and last.get("exhausted")
               else "converged" if done else "error" if _error_now(s) and not look else "stopped" if pts else "")
     target_was = target_of(s)[1]
@@ -3183,7 +3192,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
     return {"study": s.name, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
-            "last": last_said(s), "error": "" if look else _error_now(s), "arriving": bool(L.looking(s)), "looking": look,      # the page looks again by itself, and says so
+            "last": last_said(s), "error": "" if look else _error_now(s), "arriving": bool(late), "looking": look,      # the page looks again by itself, and says so
             "written": None if running_now else L.written_now(s),       # a round nobody sent, and how many of its results are there all the same
             "again": nothing_back(s),            # the next press sends the last round again (none of it came back)
             "outdated": not running_now and outdated(s),             # ... made anew: its columns are not the study's any more
