@@ -3,7 +3,7 @@
 import type { TKey } from "./i18n";
 
 export const KEY_ROWS: [string, TKey][] = [
-  ["Ctrl+K", "hCommands"], ["Ctrl+O", "openFiles"], ["Ctrl+S", "saveSession"], ["Ctrl+Shift+O", "openSession"],
+  ["Ctrl+K", "hCommands"], ["Ctrl+J", "hLetters"], ["F6 · Shift+F6", "hNextPart"], ["Ctrl+O", "openFiles"], ["Ctrl+S", "saveSession"], ["Ctrl+Shift+O", "openSession"],
   ["Ctrl+Z", "undo"], ["Ctrl+Y", "redo"],
   // KB-1: Space fits the view (as MATLAB's SDI; Settings can give it back to the cursor), the cursor is C
   ["Space · R", "hFitView"], ["Y", "hFitValues"], ["T", "hFitTime"], ["+ / −", "hZoomTime"], ["Ctrl+← →", "hPanTime"],

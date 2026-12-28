@@ -14,6 +14,7 @@ import { escapeTaken } from "./components/Overlays";
 import { isPressable, isTyping, keyboardFocused, keyOf, overlayCount, overlayOpen, watchFocus } from "./keys";
 import { getPrefValue, setPref } from "./prefs";
 import { asBuilt } from "./keymap";
+import { nextPart, showLetters } from "./letters";
 import { translate } from "./i18n";
 import { setInspectorByUser } from "./store";
 
@@ -57,6 +58,9 @@ function act(e: KeyboardEvent): void {
   // ... but the command palette is a launcher: the file chords act from it, and it gives way to what they open
   const held = over && !(st.paletteOpen && overlayCount() <= 1);
   if (mod && k === "k") { e.preventDefault(); if (!over || st.paletteOpen) useApp.setState({ paletteOpen: true, paletteMode: "all" }); return; }
+  // KEY-1: a letter on every control in sight - in every area, from a field and over a dialog too (letters.ts)
+  if (mod && !e.shiftKey && !e.altKey && k === "j") { e.preventDefault(); showLetters(true); return; }
+  if (k === "F6" && !mod && !e.altKey) { e.preventDefault(); if (!over) nextPart(e.shiftKey ? -1 : 1); return; }
   // T24: quick open - recent files and folders, favourites (Ctrl+P is the editors' "go to file")
   if (rec && mod && k === "p" && !e.shiftKey) { e.preventDefault(); if (!held) useApp.setState({ paletteOpen: true, paletteMode: "open" }); return; }
   if (rec && mod && k === "o" && e.shiftKey) { e.preventDefault(); if (!held) { useApp.setState({ paletteOpen: false }); openSession(); } return; }

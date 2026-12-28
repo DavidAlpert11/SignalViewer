@@ -225,6 +225,7 @@ export const en = {
   hGutterDo: "Resize rows and columns (double-click: equal)",
   hHelp: "Help",
   hCommands: "Commands and signals",
+  hLetters: "A letter on every button: type it to press", hNextPart: "The next / previous part of the window",
   hCursor: "Cursor on / off",
   hFitView: "Fit the view: all the data again, time and values (the map and 3D: everything in view)",
   hFitValues: "Fit the values axis only (the time window stays)", hFitTime: "Fit the time axis only (the values axis stays)",

@@ -1,0 +1,5 @@
+/* KEY-1: the letters over the controls (components/LettersLayer.tsx): above dialogs, menus and messages, and never in the pointer's way */
+.letters { position: fixed; inset: 0; z-index: 2000; pointer-events: none; }
+.letters kbd { position: absolute; min-width: 16px; padding: 0 3px; text-align: center; font: 700 11px/15px var(--mono); color: var(--amber-ink); background: var(--amber);
+  border: 1px solid var(--amber-ink); border-radius: var(--r-s); box-shadow: 0 1px 3px rgba(0, 0, 0, .35); }
+.letters .done { opacity: .45; }

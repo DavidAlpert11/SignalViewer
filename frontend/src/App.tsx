@@ -28,6 +28,7 @@ import { AxisDialog, ContextMenu, ModalFocus, PromptDialog } from "./components/
 import UnsavedDialog from "./components/UnsavedDialog";
 import RoundsCloseDialog from "./components/RoundsCloseDialog";
 import Tour from "./components/Tour";
+import LettersLayer from "./components/LettersLayer";
 import TabChoiceDialog from "./components/TabChoice";
 import Welcome from "./components/Welcome";
 import CompareBand from "./components/CompareBand";
@@ -179,6 +180,7 @@ export default function App() {
       <Jobs />
       <ContextMenu />
       <ModalFocus />
+      <LettersLayer />
       <PromptDialog />
       <UnsavedDialog />
       <RoundsCloseDialog />

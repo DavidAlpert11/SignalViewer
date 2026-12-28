@@ -6,8 +6,8 @@ import { DESKTOP_ROWS, KEY_ROWS, keyRows } from "./shortcutRows";
 /* DS1 (f): every key the app reacts to (shortcuts.ts, Sweeps' keys.ts) is on the shortcuts sheet (Help ▸ Keyboard shortcuts, ?) */
 // a key as the code reads it (through keyOf) -> the words its row shows
 const SHOWN: Record<string, string> = {
-  " ": "Space", "?": "?", F1: "F1", F5: "F5", ",": "Ctrl+,", "=": "Ctrl+Plus", "+": "+ / −", "-": "Ctrl+Minus", _: "Ctrl+Minus", "0": "Ctrl+0",
-  PageDown: "PgDn", PageUp: "PgUp", Tab: "Ctrl+Tab", r: "R", z: "Ctrl+Z", y: "Ctrl+Y", k: "Ctrl+K", p: "P", o: "Ctrl+O", s: "Ctrl+S",
+  " ": "Space", "?": "?", F1: "F1", F5: "F5", F6: "F6", ",": "Ctrl+,", "=": "Ctrl+Plus", "+": "+ / −", "-": "Ctrl+Minus", _: "Ctrl+Minus", "0": "Ctrl+0",
+  PageDown: "PgDn", PageUp: "PgUp", Tab: "Ctrl+Tab", r: "R", z: "Ctrl+Z", y: "Ctrl+Y", k: "Ctrl+K", j: "Ctrl+J", p: "P", o: "Ctrl+O", s: "Ctrl+S",
   c: "C", d: "D", m: "M", n: "N", t: "T", l: "L", i: "I", b: "Ctrl+B", "]": "]", "[": "[", Backspace: "Backspace", ArrowLeft: "←", ArrowRight: "→", Home: "Home", End: "End",
   Delete: "Delete", Escape: "Esc", Enter: "Ctrl+Enter",
 };

@@ -17,7 +17,7 @@ export const KEY_COMMANDS: readonly [string, TKey, string][] = [
   ["solo", "soloPlot", "M"], ["link", "linkX", "L"], ["inspector", "hInspectorKey", "I"], ["data", "hDataPanel", "Ctrl+B"],
   ["undo", "undo", "Ctrl+Z"], ["redo", "redo", "Ctrl+Y"],
   ["open", "openFiles", "Ctrl+O"], ["quickOpen", "quickOpen", "Ctrl+P"], ["save", "saveSession", "Ctrl+S"], ["openSession", "openSession", "Ctrl+Shift+O"],
-  ["refresh", "refreshAll", "F5"], ["settings", "settings", "Ctrl+,"],
+  ["letters", "hLetters", "Ctrl+J"], ["refresh", "refreshAll", "F5"], ["settings", "settings", "Ctrl+,"],
 ];
 const BUILT = new Map(KEY_COMMANDS.map(([id, , key]) => [id, key]));
 

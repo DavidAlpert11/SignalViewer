@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **The whole app from the keyboard: Ctrl+J puts a letter on every button in sight**, and typing it presses the button - in every area, in an open dialog or menu, from inside a field, and on a Hebrew keyboard. A button keeps its letter where it can (*Run*: R), rows of a list have two.
+  **F6 / Shift+F6** go from part to part of the window. Ctrl+J can be changed in *Settings ▸ Keyboard*. In Sweeps, Ctrl+K has what one runs most (the round, until it converges, try one, stop, is it steady, check elsewhere), and the steps and the main button say their keys (Alt+1-4, Ctrl+Enter).
+- **Sweeps, before you choose the best:** *Is it steady?* moves each parameter a little to both sides and says what breaks first, at about what change, and which combination should bear it; *Check elsewhere* looks whether another place is better. *Until it converges* ends only when no better goal is expected.
+- **Sweeps, one line says what the next round does:** how many combinations, how they are chosen, one round or until it converges - and one button does what the line says. Under it: how many combinations meet every limit, or how far the nearest is from each; and in the table why each run was chosen.
+- **Sweeps while a big round runs:** the app answers at once again - the runs give way to it, and it looks at thousands of results less often.
 - **Fixed:** in the open dialog, a list of paths that came late opened over the folder and took the Esc meant for the dialog. A long recording's check no longer brings you back to a tab you had already left.
 - **Sweeps, the next runs are chosen by the limits too, not only by the goal** (*near the best* and *genetic*). Until now a search that began with no combination inside the limits had nowhere to go, and stopped
   with nothing to propose. Now every run says how far it is from each limit, the app learns which parameter moves which limit, and the next runs come nearer to all of them together; once some combinations meet

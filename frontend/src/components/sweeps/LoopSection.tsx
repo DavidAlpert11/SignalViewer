@@ -44,7 +44,7 @@ export function RunButtons({ k, first, stopped, runs, left, shown, tryOne, more,
       {p?.running ? <button className="btn outline lp-stop-now" title={t("rvStopTip")} onClick={() => { void loopAct(t, "stop_now"); }}>{t("rvStop")}</button> : <>
         {/* the classes of the two buttons this one was (Send round 1, Next round): the tests and the guide's links know them */}
         {!none && <button className={`btn ${p?.converged || quiet ? "outline" : "primary"} rc-run ${until ? "lp-run" : "lp-next"}${first ? " su-send-btn" : ""}`} disabled={!!stopped || needsGoal}
-          data-runs={runs ?? ""} title={stopped || (needsGoal ? why : undefined)} onClick={() => { void loopAct(t, until ? "run" : "next", until ? undefined : shown); }}>
+          data-runs={runs ?? ""} aria-keyshortcuts="Control+Enter" title={stopped || (needsGoal ? why : "Ctrl+Enter")} onClick={() => { void loopAct(t, until ? "run" : "next", until ? undefined : shown); }}>
           {until ? t("plRunUntil") : !runs ? t("rcRun", { k }) : left ? (runs === 1 ? t("rvGoOnOne") : t("rvGoOn", { n })) : runs === 1 ? t("rnRunOne") : t("rnRunN", { n })}</button>}
         {tryOne}
       </>}

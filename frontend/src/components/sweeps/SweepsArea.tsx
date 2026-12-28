@@ -75,6 +75,7 @@ import { fromFolder } from "../../folderSummary";
 import { fromRecordings } from "../../sweeps/strip";
 import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy, saveStudyAsNew } from "../../sweeps/fileMenu";
 import { saveTemplate } from "../../sweeps/setups";
+import { runCommands } from "../../sweeps/runCommands";
 import "./sweeps.css";
 
 /** the middle (plot, tables) never narrower than this when a panel is dragged wider */
@@ -135,7 +136,8 @@ registerArea("sweeps", {
         { id: "sw-export-answer", label: t("swExportAnswer"), group: g, run: () => { void exportAnswer(); } }]),
       { id: "sw-export", label: t("swExportMenu"), group: g, run: () => useSweeps.setState({ exportOpen: true }) },
       { id: "sw-start-over", label: t("swStartOver"), group: g, run: st.resetStudy },
-      ...stepsNow().map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), run: () => goFlow(s) })),
+      ...runCommands(t, t("runCommands")),
+      ...stepsNow().map((s, i) => ({ id: `sw-step-${s}`, label: `${i + 1} ${flowTitle(t, s)}`, group: t("swSteps"), keys: `Alt+${i + 1}`, run: () => goFlow(s) })),
     ];
   },
 });

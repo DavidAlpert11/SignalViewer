@@ -215,6 +215,7 @@ export const he: typeof en = {
   plWhyLimits: "אל {limit}: בקרוב ביותר {now}, צפוי כאן: {expected}",
   plWhyEdge: "בקצה של {limit}", plWhyEdgeExpected: "בקצה של {limit}, צפוי כאן: {expected}",
   plNotMet: "לא עומד", plAtLimit: "בדיוק על הגבול", plNoneKnown: "אין אף צירוף שידוע בכל המצבים שלו.",
+  runCommands: "הרצה",
   bcBefore: "לפני שבוחרים בו:", bcAskSteady: "כמה הוא יציב? {n} ריצות", bcAskElsewhere: "לבדוק במקומות אחרים: {n} ריצות",
   bcSteadyTip: "מזיז כל פרמטר מעט לשני הצדדים, ואז כמה יחד, בכל המצבים: {list}", bcElsewhereTip: "סבב אחד, חלק ממנו רחוק מכל מה שנוסה ובאזורים הטובים האחרים: יש שם משהו טוב יותר?",
   bcChecked: "נבדקו עוד {n} צירופים, חלק מהם במקומות אחרים: אף אחד לא טוב יותר.",

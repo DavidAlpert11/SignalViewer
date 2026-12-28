@@ -35,7 +35,7 @@ export default function FlowNav() {
     <nav className="sw-steps page-head" aria-label={t("swSteps")}>
       {steps.map((s, i) => (
         <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
-          className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} onClick={() => { if (s === "results") closeOpen(); goFlow(s); }}>
+          className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} title={`${flowTitle(t, s)} (Alt+${i + 1})`} aria-keyshortcuts={`Alt+${i + 1}`} onClick={() => { if (s === "results") closeOpen(); goFlow(s); }}>
           <span className="sw-step-n">{i + 1}</span><b className="sw-step-name" data-name={flowTitle(t, s)}>{flowTitle(t, s)}</b></button>
       ))}
       <BackToStudy />
