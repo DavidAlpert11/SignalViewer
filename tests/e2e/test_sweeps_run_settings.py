@@ -102,7 +102,7 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     pg.locator(".su-results-where [data-results=program]").click()
     there = os.path.join("bin_xml", "bin", "stat", "round_1")
     pg.wait_for_function("p => document.querySelector('.fo-resolved > code')?.title.split('\\n')[0].endsWith(p)", arg=there)
-    assert pg.locator(".fo-resolved > code").inner_text() == os.path.join("bin", "stat", "round_1")
+    assert pg.locator(".fo-resolved > code").inner_text().endswith(os.path.join(there, "stat_*.csv"))          # the whole path, a file's name in it
     assert os.path.join("stat", "round_1") in pg.locator(".fo-resolved > code").get_attribute("title").splitlines()[1]     # as the command gets it
     assert pg.evaluate("window.__svStudy.state().study.launcher.results.dir") == "{{program_dir}}/stat/round_{{round}}"
     assert pg.locator(".su-results-dir").input_value() == "{{program_dir}}/stat/round_{{round}}"
@@ -110,7 +110,7 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     assert "stat_*.csv" in pg.locator(".fo-clean").get_attribute("title") and pg.locator(".su-clean").is_visible()
     pg.locator(".su-results-where [data-results=study]").click()
     # E1: a folder of the study's own beside it - stat/<the study's name>/round_1
-    pg.wait_for_function(r"/bin_xml[\\/]stat[\\/][^\\/]+[\\/]round_1$/.test(document.querySelector('.fo-resolved > code')?.innerText)")
+    pg.wait_for_function(r"/bin_xml[\\/]stat[\\/][^\\/]+[\\/]round_1[\\\\/]stat_\*\.csv$/.test(document.querySelector('.fo-resolved > code')?.innerText)")
     pg.keyboard.press("Control+z")                                                # one Undo per choice
     pg.wait_for_function("window.__svStudy.state().study.launcher.results.dir === '{{program_dir}}/stat/round_{{round}}'")
 
@@ -141,13 +141,15 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
         const all = [...root.querySelectorAll('button, input, select, textarea, a[href], summary')].filter(seen);
         const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0, big = ['', 0];
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
+          if (e.closest('.su-arg-as, .su-whole-args, .su-whole-filled')) continue;       // (SWP-4: the examples the owner asked to see are values, not text to read)
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
         return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }"""
     n, words, biggest = pg.evaluate(measure, False)
     assert len(n) <= 19 and words <= 125 and "rn-answer" in biggest, (n, words, biggest)
     # SWP-3: how to run is all open (the owner, 2026-12-28), and low
     h, hwords, _big = pg.evaluate(measure, True)
-    assert len(h) <= 30 and hwords <= 120 and pg.locator(".rc-how").bounding_box()["height"] <= 230, (h, hwords)
+    tall = pg.locator(".rc-how").bounding_box()["height"]
+    assert len(h) <= 30 and hwords <= 120 and tall <= 270, (len(h), hwords, tall, h)        # (SWP-4: written and becomes, a line each)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]
@@ -383,7 +385,7 @@ def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     pg.wait_for_selector(".sw-run .rc-next[data-missing~=command]")
     assert pg.locator(".rc-how .sw-error").count() == 0                           # nothing is red before a word is typed
     assert pg.locator(".su-results-where [data-results=program]").is_disabled()   # no program folder yet
-    assert "No command yet" in pg.locator(".su-cmds").inner_text()                # what is missing - never an empty place
+    pg.wait_for_selector(".su-cmds .su-sample")                                  # never an empty place: an example's run 1
     assert "Not saved yet" in pg.locator(".fo-study").inner_text()
     pg.locator(".rc-next .rc-to-command").click()                                 # Missing: the command -> the program first
     pg.wait_for_function("document.activeElement === document.querySelector('.sw-run .su-program')")

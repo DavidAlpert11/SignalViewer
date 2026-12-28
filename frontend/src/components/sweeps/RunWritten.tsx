@@ -8,6 +8,7 @@ import { isUnsaved, launcherCommand, sendToLauncher, useStudyPanel } from "../..
 import { confirmAsk } from "../Overlays";
 import { saveStudyDialog } from "./StudyPanel";
 import type { TableState } from "./RunTable";
+import { isolated } from "../../sweeps/commandPresets";
 
 let confirmedThisSession = false;                // W17: the launcher command is shown once per session
 
@@ -26,7 +27,7 @@ export default function RunWritten({ table, k, n, there, main }: { table: TableS
       // again whenever there is one
       const warn = cmd.warnings?.length ? t("cpSendWarnings", { list: cmd.warnings.join(" ") }) : undefined;
       if (!confirmedThisSession || warn) {
-        if (!(await confirmAsk(t("cpSendTitle", { k }), t("cpSendText", { cwd: cmd.cwd, out: cmd.results_dir || cmd.cwd, n: cmd.submitted, cmd: cmd.command_text ?? cmd.command.join(" ") }), t("cpSendOk"), false, warn))) return;
+        if (!(await confirmAsk(t("cpSendTitle", { k }), t("cpSendText", { cwd: cmd.cwd, out: cmd.results_dir || cmd.cwd, n: cmd.submitted, cmd: isolated(cmd.command_text ?? cmd.command.join(" ")) }), t("cpSendOk"), false, warn))) return;
         confirmedThisSession = true;
       }
       const clean = cmd.there ? false : await askClean(t, false, k);                 // (what is there is his: it stays)

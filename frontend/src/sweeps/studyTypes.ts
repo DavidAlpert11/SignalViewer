@@ -427,6 +427,8 @@ export interface OnePlace { code: "one_file" | "fixed_folder" | "same_command"; 
 export interface CommandPreview {
   one_place?: OnePlace | null;
   folders?: RunFolders;
+  /** SWP-4 (asked with `fill`): the columns that had no value and the one shown for each; no_columns: the sample's own */
+  sampled?: { name: string; value: string }[]; no_columns?: boolean;
   round: number; per_run: boolean; problems: string[]; unsent: string[]; warnings: string[];
   /** SM-E8: each file of launcher.sources as the program finds it; count: how many such fields an XML has (null: not looked) */
   sources: { name: string; file: string; path: string; exists: boolean; count: number | null; value: string | null }[];

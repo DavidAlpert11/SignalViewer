@@ -279,7 +279,7 @@ function StartsIn({ k }: { k: number }) {
           <option value="pick">{t("siChoose")}</option>
         </select>
         {wd?.per_run ? <span className="hint">{t("siEach")}</span>
-          : !!means && <code className="su-starts-at" dir="ltr" title={means}><bdi>{means}</bdi></code>}
+          : !!means && <span className="su-starts-run"><span className="card-meta">{t("rxStartsAt")}</span> <code className="su-starts-at" dir="ltr" title={means}><bdi>{means}</bdi></code></span>}
       </div>
     </div>
   );
