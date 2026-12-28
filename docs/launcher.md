@@ -187,8 +187,8 @@ each round's *Read the results now*, *Re-run failed* and log. A table of older r
 
 ## What can I save?
 
-*Save ▾* has **The study**, **A template** and **Export…** ([going on tomorrow](GUIDE.md#how-do-i-go-on-tomorrow)). A template keeps the scripts it runs from its folder too. *Export…* also writes **the columns and the goal as a CSV** to edit
-in Excel; *Save ▾ ▸ From a template… ▸ From a file…* takes it back and says which line is wrong when one is:
+**Save** is beside the study's name; **File ▾** has **Save as a template…** and **Export…** ([going on tomorrow](GUIDE.md#how-do-i-go-on-tomorrow)). A template keeps the scripts it runs from its folder too. *Export…* also writes **the columns and the goal as a CSV** to edit
+in Excel; *File ▾ ▸ Start from a template… ▸ From a file…* takes it back and says which line is wrong when one is:
 
 ```text
 name,role,values,file,link,at_least,at_most,optimize,weight
@@ -212,6 +212,7 @@ Only `name` is required. Roles: `parameter`, `option`, `scenario`, `assumption`,
 | *Time limit per run (s)* - past it the run is stopped and counts as failed | `status.run_timeout_s` |
 | *If a run fails: try again* N times, then *go on* / *stop the round* | `on_fail: {"retries": 2, "then": "stop"}` |
 | *Starts in* - the program's folder unless you type another | `workdir: {"folder": "C:/Tools/bin"}` |
+| *The program's window*: in the background (no window opens; what it prints is in the run's log) / shown, for a program that asks something on the screen | `windows: "shown"` |
 | *A work folder per run* - for a program that writes beside itself | `workdir: {"per_run": true, "keep": false}` |
 | *Results folder in the command*: full path / relative | `results.relative` |
 

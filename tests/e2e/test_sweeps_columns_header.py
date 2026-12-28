@@ -148,8 +148,8 @@ def test_the_program_folder_the_results_folder_and_save_as_in_hebrew(pg, tmp_pat
     save_as(pg, "two.svstudy.json", str(tmp_path))
     pg.wait_for_function("(window.__svStudy.state().path || '').endsWith('two.svstudy.json')")
     # ... and a template in a folder of the user's choice: where it went is said
-    pg.locator(".sa-open").click()
-    pg.locator(".sa-row[data-save=template]").click()
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="שמירה כתבנית").click()
     save_as(pg, "shared.svstudy.json", str(results))
     pg.wait_for_selector(".toast:has-text('shared')")
     assert os.path.isfile(results / "shared.svstudy.json") and "answers" in plain(pg.locator(".toast", has_text="shared").inner_text())

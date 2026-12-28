@@ -114,6 +114,8 @@ export interface Study {
   recordings?: boolean;
   /** SF-1: the name of the file the study was saved as or opened from (without its ending); `name` is the table worked on */
   savedAs?: string;
+  /** a table's own file: where *Save* writes, when it did, and what was in it then (saveState.ts) */
+  file?: { path: string; at?: number; sig: string };
   /** a template whose columns this table has, offered when it opened */
   offer: string | null;
   /** the tables merged into this one, in order (their file names) */
@@ -226,6 +228,8 @@ export interface SavedStudy {
   use?: number;
   /** SF-1: the study's own name (the file it was saved as); older files have none */
   name?: string;
+  /** in the autosave only: the file this table was saved to (Study.file) */
+  file?: { path: string; at?: number; sig: string };
   /** which table of the open study file it is (C11) - in the autosave and in a study put aside only (savedHere) */
   studyTable?: string;
 }
@@ -530,7 +534,9 @@ export function savedOf(s: Study): SavedStudy {
 }
 /** A table as the area itself keeps it (the autosave, a study put aside): also which table of the study it is - a file
  *  the user saves is opened on its own, so it never says that. */
-export const savedHere = (s: Study): SavedStudy => ({ ...savedOf(s), ...(s.studyTable ? { studyTable: s.studyTable } : {}) });
+export const savedHere = (s: Study): SavedStudy => ({ ...savedOf(s), ...(s.studyTable ? { studyTable: s.studyTable } : {}), ...(s.file ? { file: s.file } : {}) });
+/** What a table's file holds, apart from how it is looked at: a difference is *changed since* (saveState.ts). */
+export const fileSig = (s: Study): string => { const d = savedOf(s); return JSON.stringify([d.columns, d.question, d.merged, d.tables, d.use, d.name]); };
 
 /** The column of tables a merge adds is a design choice (compared value by value), never a scenario: into the Design
  *  choices with the merged table, out of them with a table that has no such column. A tree of the user's own stays. */

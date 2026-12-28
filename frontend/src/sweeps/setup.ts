@@ -324,7 +324,7 @@ export function setRun(s: Study, p: { where?: RunWhere; command?: string; worker
 
 /** EV2: how each run is started on this PC - a time limit, what happens when one fails, a work folder per run. A
  *  value left out is not changed; null (or 0 retries, no work folder) takes the key away (the study as before). */
-export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: number; then?: "continue" | "stop"; perRun?: boolean; keep?: boolean; inProgram?: boolean; folder?: string }): Study {
+export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: number; then?: "continue" | "stop"; perRun?: boolean; keep?: boolean; inProgram?: boolean; folder?: string; shown?: boolean }): Study {
   const l = { ...(s.launcher ?? {}) };
   if (o.timeout !== undefined) {
     const st = { ...(l.status ?? {}) };
@@ -335,6 +335,7 @@ export function setRunOptions(s: Study, o: { timeout?: number | null; retries?: 
     const f = { ...(l.on_fail ?? {}), ...(o.retries !== undefined ? { retries: Math.max(0, Math.round(o.retries)) } : {}), ...(o.then ? { then: o.then } : {}) };
     if (!f.retries && f.then !== "stop") delete l.on_fail; else l.on_fail = f;
   }
+  if (o.shown !== undefined) { if (o.shown) l.windows = "shown"; else delete l.windows; }
   if (o.inProgram !== undefined) { if (o.inProgram) l.workdir = { in_program: true }; else delete l.workdir; }   // one start folder: not with per_run
   if (o.folder !== undefined) { if (o.folder.trim()) l.workdir = { folder: o.folder.trim() }; else delete l.workdir; }   // SM-E9: one start folder too
   if (o.perRun !== undefined || o.keep !== undefined) {

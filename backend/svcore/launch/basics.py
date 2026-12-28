@@ -123,7 +123,7 @@ def run_settings(s: studies.Study) -> Dict[str, Any]:
             "per_run": bool(wd.get("per_run")), "keep": wd.get("keep", True) is not False,
             "in_program": bool(wd.get("in_program")) and not wd.get("per_run"),
             "folder": wd["folder"].strip() if isinstance(wd.get("folder"), str) and not wd.get("per_run") else "",
-            "relative": s.launcher.results.extra.get("relative") is True}
+            "relative": s.launcher.results.extra.get("relative") is True, "shown": ex.get("windows") == "shown"}
 
 
 def program_dir(s: studies.Study) -> str:

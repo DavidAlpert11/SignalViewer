@@ -72,6 +72,19 @@ function OnFailure() {
   );
 }
 
+/** A run's own windows (the owner, 2026-12-28: they opened and closed all the time): hidden, unless the program asks something. */
+function Windows() {
+  const t = useT();
+  const shown = useStudyPanel((x) => x.study?.launcher?.windows) === "shown";
+  return (
+    <div className="su-row" title={t("suWindowsTip")}>{t("suWindows")}
+      <div className="seg su-windows" role="group" aria-label={t("suWindows")}>
+        {[false, true].map((s) => <button key={String(s)} data-windows={s ? "shown" : "hidden"} className={shown === s ? "on" : ""} aria-pressed={shown === s}
+          onClick={() => editStudy((x) => setRunOptions(x, { shown: s }))}>{t(s ? "suWindowsShow" : "suWindowsHide")}</button>)}
+      </div></div>
+  );
+}
+
 /** EV2: a work folder per run, kept or deleted. */
 function WorkFolder() {
   const t = useT();
@@ -145,7 +158,7 @@ export function Advanced({ children, onClose }: { children?: React.ReactNode; on
         </section>
         <section data-group="reading" aria-label={t("rnReading")}><h4>{t("rnReading")}</h4><ResultsMore /></section>
         {children}
-        {where === "pc" && <section data-group="each-run" aria-label={t("rnEachRun")}><h4>{t("rnEachRun")}</h4><WorkFolder /><ByNumber /></section>}
+        {where === "pc" && <section data-group="each-run" aria-label={t("rnEachRun")}><h4>{t("rnEachRun")}</h4><Windows /><WorkFolder /><ByNumber /></section>}
         <section data-group="study" aria-label={t("foStudy")}><h4>{t("foStudy")}</h4><StudyPlace /></section>
       </div>
     </Opened>

@@ -41,6 +41,8 @@ export interface LauncherBlock extends Extra {
   /** EV2: run_timeout_s - a run stopped after that long (failed, the log says so) */
   status?: { failed_glob?: string; timeout_s?: number | null; run_timeout_s?: number | null };
   local_workers?: number | null;
+  /** a run's own windows: hidden (absent), or seen as they open */
+  windows?: "hidden" | "shown";
   /** EV2: retry a failed run N times, then go on or stop the round */
   on_fail?: { retries?: number; then?: "continue" | "stop" };
   /** EV2: each run in its own folder (round_k/work/<run_id>), kept or deleted after */

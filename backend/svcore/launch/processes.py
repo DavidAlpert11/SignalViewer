@@ -68,7 +68,7 @@ def _end(proc: subprocess.Popen) -> None:
     if proc.pid in _TREES and proc.poll() is None:
         try:
             if os.name == "nt":
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=10, shell=False)
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=10, shell=False, **outside.quiet())
             else:
                 os.killpg(proc.pid, signal.SIGTERM)    # its own session (start_new_session): the wrapper and its runs
         except (OSError, subprocess.TimeoutExpired):
@@ -101,7 +101,7 @@ def _note(log: str, text: str) -> None:
 
 
 def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, timeout: Optional[float],
-                 env: Optional[Dict[str, str]] = None, tree: bool = False) -> int:
+                 env: Optional[Dict[str, str]] = None, tree: bool = False, shown: bool = False) -> int:
     """An external command as a process of its own (no shell), registered so that Stop now can end it; stopped after
     `timeout` seconds (TIMED_OUT). Its output goes to its own log (EV4: `logs/<run>.log`, shown per run); submit.log
     says how it ended, with the end of its log when it failed. tree (C6, a wrapper): the processes it starts end with it."""
@@ -119,7 +119,7 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         times = basics._TIMES.setdefault(rdir, {})
         times[key] = [outside.now(), None]
         try:
-            proc = outside.start(args, cwd, env, tree)
+            proc = outside.start(args, cwd, env, tree, **({"shown": True} if shown else {}))
         except OSError as e:
             if kept:
                 night.write(rdir, run=key, t0=times[key][0])
@@ -182,7 +182,7 @@ def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str,
         # RB-1: the study's own command line (`{{study_cli}} wrap script.py`) as a process of its own when a run has a
         # time limit - with the script's own children, so the limit ends all of it
         cli = _is_cli(args)
-        code = _run_process(args, cwd, log, rdir, key, cfg["timeout"], env=_cli_env() if cli else None, tree=cli)
+        code = _run_process(args, cwd, log, rdir, key, cfg["timeout"], env=_cli_env() if cli else None, tree=cli, shown=cfg["shown"])
         if code == 0 or stop.is_set():
             break
         if attempt < cfg["retries"]:

@@ -1,17 +1,26 @@
-/* The one stepper of every study - 1 Columns and goal · 2 Run · 3 Data · 4 Results (a ready table: without Run) -
-   above a table and above a study file alike (sweeps/flow.ts reads the step from both). One slim line, a number and a
-   name (rule T): what a step holds now is said on the step itself, and the table's size in the status line. */
-import { useT, type TFn, type TKey } from "../../i18n";
+/* The one stepper of every study - 1 Columns and goal · 2 Run · 3 Data · 4 Results (a ready table: without Run) - a rail at
+   the side of the page, as Recordings' tool rail (styles: .rail), above a table and above a study file alike
+   (sweeps/flow.ts reads the step from both). Each step says its state in a word (sweeps/railState.ts). It folds to icons,
+   and stays so. */
+import { useState } from "react";
+import { fmtInt, useT, type TFn, type TKey } from "../../i18n";
+import { Icon } from "../../icons";
+import { getPref, setPref } from "../../prefs";
+import { useApp } from "../../store";
 import { flowStep, flowSteps, type FlowStep } from "../../sweeps/flow";
 import { goFlow, runStepOf } from "../../sweeps/goFlow";
+import { heldOf } from "../../sweeps/coverage";
+import { onStudy } from "../../sweeps/keptStudies";
+import { railWords, type RailFacts } from "../../sweeps/railState";
+import { readiness } from "../../sweeps/setup";
 import { useSweeps } from "../../sweeps/state";
-import SaveMenu from "./SaveMenu";
-import BackToStudy from "./BackToStudy";
 import "./frame.css";
 
 const TITLE: Record<FlowStep, TKey> = { data: "swStepData", columns: "swStepColumns", results: "swStepResults", next: "swCenterNext" };
+const ICON: Record<FlowStep, keyof typeof Icon> = { columns: "Table", next: "Send", data: "Data", results: "Star" };
 export const flowTitle = (t: TFn, s: FlowStep) => t(TITLE[s]);
 export { goFlow };
+const FOLDED = "sv3.swRailFolded";
 
 /** The step shown now. */
 export function useFlowStep(): FlowStep {
@@ -23,23 +32,51 @@ export function useFlowStep(): FlowStep {
   return flowStep({ part, table: step ? { step, center: center ?? "lines" } : null, common, systems });
 }
 
+/** What the rail says, from what is on screen: a table beside the study says nothing of the study's rounds. */
+function useFacts(): RailFacts {
+  const table = useSweeps((s) => s.studies[s.active]);
+  const common = useSweeps((s) => s.common);
+  const on = useSweeps(onStudy);
+  const loop = on ? (common.demo ? common.demoProgress : common.loopProgress) : null;
+  const q = table?.question, goal = q?.goals[q.active];
+  const planned = on && !common.demo ? common.study : null;
+  return {
+    running: loop?.running ? loop.round : 0, rounds: loop?.round ?? 0,
+    runs: table ? table.answer?.counts.rows ?? table.rows : null,
+    meet: table?.answer && !table.evaluating && q!.conditions.length ? heldOf(table) : null,
+    goal: table ? !!goal && goal.optimize.length + goal.conditions.length > 0 : null,
+    todo: !table && planned ? readiness(planned).missing.length > 0 : null,
+  };
+}
+
 /** Results asked for by its own button: the answer - not the combination that was opened over it. */
 const closeOpen = () => { const st = useSweeps.getState(); if (st.studies[st.active]?.view.pinned !== null && st.studies[st.active]) st.setView({ pinned: null }); };
 
 export default function FlowNav() {
-  const t = useT();
+  const t = useT(), lang = useApp((s) => s.lang);
   const cur = useFlowStep();
   const steps = flowSteps(useSweeps(runStepOf));
-  // UX5.3: the area's page head (shell/PanelFrame.tsx's anatomy): its title where a page has its own, then the steps
+  const said = railWords(useFacts());
+  const [folded, setFolded] = useState(() => getPref(FOLDED) === "true");
+  const fold = () => { setPref(FOLDED, !folded); setFolded(!folded); };
+  const foldSaid = t(folded ? "rlOpen" : "rlFold");
   return (
-    <nav className="sw-steps page-head" aria-label={t("swSteps")}>
-      {steps.map((s, i) => (
-        <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
-          className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} title={`${flowTitle(t, s)} (Alt+${i + 1})`} aria-keyshortcuts={`Alt+${i + 1}`} onClick={() => { if (s === "results") closeOpen(); goFlow(s); }}>
-          <span className="sw-step-n">{i + 1}</span><b className="sw-step-name" data-name={flowTitle(t, s)}>{flowTitle(t, s)}</b></button>
-      ))}
-      <BackToStudy />
-      <SaveMenu />
+    <nav className={`rail sw-steps${folded ? " folded" : ""}`} aria-label={t("swSteps")}>
+      {steps.map((s, i) => {
+        const I = Icon[ICON[s]], word = said[s], state = word ? t(word.key, { n: fmtInt(word.n ?? 0, lang) }) : "";
+        const all = `${i + 1} ${flowTitle(t, s)}${state ? ` · ${state}` : ""}`;
+        return (
+          <button key={s} data-step={s === "data" ? "raw" : s === "columns" ? "roles" : s} data-flow={s}
+            className={`sw-step-btn${s === cur ? " on" : ""}`} aria-current={s === cur ? "step" : undefined} title={`${all} (Alt+${i + 1})`} aria-label={all} aria-keyshortcuts={`Alt+${i + 1}`}
+            onClick={() => { if (s === "results") closeOpen(); goFlow(s); }}>
+            <I /><span className="sw-step-head"><span className="sw-step-n">{i + 1}</span><b className="sw-step-name">{flowTitle(t, s)}</b></span>
+            {state && <span className="sw-step-state">{state}</span>}
+          </button>
+        );
+      })}
+      <span className="spacer" />
+      <button className="sw-rail-fold" title={foldSaid} aria-label={foldSaid} aria-pressed={folded} onClick={fold}>
+        {folded ? <Icon.Expand /> : <Icon.Collapse />}</button>
     </nav>
   );
 }

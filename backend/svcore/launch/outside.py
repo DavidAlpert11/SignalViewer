@@ -37,6 +37,22 @@ def behind(pid: int = 0) -> None:
         pass
 
 
+def quiet(shown: bool = False) -> Dict[str, Any]:
+    """How a program is started so that nothing jumps up on the screen (the owner, 2026-12-28: a window a run opened and closed
+    all the time). Windows gives a console program started by an app with no console a window of its own: here it has a
+    console without one, and a program with windows is asked to start hidden. Its input is empty, so a `pause` at its end
+    goes on instead of waiting for a key nobody can press. shown: as it was, with its windows. Elsewhere: nothing jumps up."""
+    if shown:
+        return {}
+    how: Dict[str, Any] = {"stdin": subprocess.DEVNULL}
+    if os.name == "nt":
+        si = subprocess.STARTUPINFO()                       # type: ignore[attr-defined]
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW       # type: ignore[attr-defined]
+        si.wShowWindow = subprocess.SW_HIDE                 # type: ignore[attr-defined]
+        how.update(startupinfo=si, creationflags=subprocess.CREATE_NO_WINDOW)      # type: ignore[attr-defined]
+    return how
+
+
 class Outside:
     """This computer."""
 
@@ -55,17 +71,19 @@ class Outside:
     def of_file(self, mtime: float) -> float:
         return mtime
 
-    def start(self, args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False) -> subprocess.Popen:
+    def start(self, args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False, shown: bool = False) -> subprocess.Popen:
         # tree: its own session (start_new_session) - the wrapper and its runs are ended together
+        how = quiet(shown)
+        flags = how.pop("creationflags", subprocess.CREATE_NEW_CONSOLE if shown and os.name == "nt" else 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)    # type: ignore[attr-defined]
         proc = subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
-                                start_new_session=tree and os.name != "nt", creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))
+                                start_new_session=tree and os.name != "nt", creationflags=flags, **how)
         behind(proc.pid)
         return proc
 
     def run(self, args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
         if out is not None:
-            return subprocess.run(list(args), cwd=cwd, stdout=out, stderr=subprocess.STDOUT, shell=False, timeout=timeout)
-        return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, shell=False, timeout=timeout)
+            return subprocess.run(list(args), cwd=cwd, stdout=out, stderr=subprocess.STDOUT, shell=False, timeout=timeout, **quiet())
+        return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, shell=False, timeout=timeout, **quiet())
 
     def pool(self, workers: int) -> cf.Executor:
         return cf.ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"), initializer=behind)       # the same on every OS; safe from a server thread

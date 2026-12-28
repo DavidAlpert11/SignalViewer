@@ -740,6 +740,13 @@
      "minimum": 1,
      "description": "Runs at once on this PC (1 = one at a time). A4: not set, a study run per run here (submit_mode run, no wrapper, no submit_returns / poll / cancel) runs cores - 1 (at least 1)"
     },
+    "windows": {
+     "enum": [
+      "hidden",
+      "shown"
+     ],
+     "description": "Whether a run's own windows are seen (Windows): hidden (default) - the runs work in the background, what they print is in each run's log; shown - for a program that asks something on the screen"
+    },
     "on_fail": {
      "type": "object",
      "description": "EV2: a failed run tried again `retries` times, then the round goes on or stops",
