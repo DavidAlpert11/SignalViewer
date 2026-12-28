@@ -53,7 +53,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | G1 | DRV-1 | done 2026-12-28 by the second account (c4ca415d), checked and merged here. Left: *After wave 1*, Made signals |
 | F | IMP-1, IMP-2: the numbers | done 2026-12-28: `svcore/motion_estimate.py`, `POST /api/objects/estimate`, the fall to the terrain (`ballistic.Floor`). Never tried on a real landing: none in the repository. Drawn by G2 |
 | G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | done 2026-12-28: checked and merged; its report: `briefs/G2_report.md`, all eight remarks answered (the Log). Left: the owner tries it on a computer with a graphics card, playing with the camera on an object; never tried on a real landing |
-| H | Tests as stories | given to the second account 2026-12-28, branch `claude/v165-H`: do not start it here |
+| H | Tests as stories | done 2026-12-28 by the second account (b1e88504), checked and merged here: five stories in place of 14 files (70 tests), `tools/mutation_check.py`. Left: the other areas, one at a time; the parallel plot's page (P) was left as it was |
 
 **Numbers of the start** (this cloud machine, 4 cores; the end is compared with them):
 
@@ -320,6 +320,9 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, H (browser tests as stories) merged. The 14 old files were read against the five stories, then faults planted with other seeds than H's: 84 in made / what changed / where they parted found three that only the old tests caught (two in `WhatChanged.tsx`,
+  one in `WhereParted.tsx`); each has a check in its story now and is caught. A second sample of 175 (compare 45, what changed 45, where they parted 45, made 40): none only the old tests catch, 105 that neither does. The menus were compared by reading only, beside H's own sample.
+  `mutation_check.py` fell when an old test reached none of the chosen files - fixed. On the merged tree: quick check green (1,738), the stories and `test_features` green (136, 128 parts). Not run on it yet: the whole browser suite and the whole backend (the full run on GitHub, next).
 - 2026-12-28, the full run 52291127666 on 31af925c: one test red of all (`test_gap_is_a_gap`, the lone fix on the map), the test's own: the autosave of its case before brought back a file of the same name, and on a slow machine that one was put on the map. Each case begins as a new user now. **The preview waits for the
   owner's yes** (asked 2026-12-28).
 - 2026-12-28, the full run 52287105356 on 646d1bc3: 27 jobs green, 3 red, one test each; the wheel and the lighter effects green. Two the tests' own, fixed: `start_clean` went on before the set-up's window had closed (failed here every time with `SV_SLOW=6 SV_LAG=300`, passes now);
@@ -332,7 +335,7 @@ Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 - 2026-12-28, the full run 52271888375 on f485c609: backend green on Linux, macOS, Windows, Python 3.9 and with real programs. 3 browser tests red: one the app's (a file chosen for a template was put back by the server's late suggestion), two the tests' (a hint's five seconds; the wheel on an object, whose cause was
   found only at the next run) - fixed.
 - 2026-12-28, the full run 52281856844 on ce3e35d5: backend green everywhere, 3 browser tests red. One the app's: lighter effects never came on where a picture takes over a second (those were not counted). Two the tests': the wheel was turned 5 px above the relation box, which
-  other fonts make higher; a field read before it was there. Branch `claude/v165-H` is on GitHub (f1a992f0, from 14a9230a); it waits for the owner's word and its report.
+  other fonts make higher; a field read before it was there.
 - 2026-12-28, G2 (the map) merged. Checked on a glide of my own (its ratio 8.5, wind and turns unlike the builder's): the ratio found, the point 34 m from the landing 189 s before it, the distance said the same as computed apart; x / y of three
   objects in Hebrew. Its eight remarks: names in the guides and the pictures' script; `comesDown` in templates; pairs of x and y offered in the file's line; no error surface offered on a plain ground; `/api/objects/drag` stays, for scripts;
   `toggleComesDown`; a car or a boat by its name is drawn as one (`namedKind`). In a small map its card folds to one line and covers nothing. Quick check green (2,002), 75 e2e of the map's files green.

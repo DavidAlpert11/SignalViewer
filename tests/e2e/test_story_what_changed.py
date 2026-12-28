@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(ROOT, "backend", "tests"))
 from test_planted_events import planted  # noqa: E402
 
 DEMO = os.path.join(ROOT, "examples", "investigate")
+ASKS = ("/api/firstchange", "/api/condition/suggest")                          # what the section asks the server
 COUNTED = "document.querySelector('.wc-section .wc-chead') && window.__sv.state().busy === 0"
 
 
@@ -336,6 +337,19 @@ def test_what_changed_between_the_cursors(story):                              #
         pg.wait_for_selector(".wc-chead")
         assert pg.input_value(".wc-cmp") == "" and pg.locator(".wc-cmpcol").count() == 0
 
+    @story.check("another recording asked about: the first one's answer is not shown as its own meanwhile")
+    def _():
+        held = []
+        pg.route("**" + ASKS[0], held.append)
+        with pg.expect_request("**" + ASKS[0]):
+            pg.select_option(".wc-rec", run("light_payload.csv"))
+        for x in (".wc-tally", ".wc-cluster"):
+            pg.locator(x).first.wait_for(state="detached", timeout=5000)
+        for r in held:
+            r.continue_()
+        pg.unroute("**" + ASKS[0])
+        pg.wait_for_selector(".wc-tally")
+
     @story.check("the likeliest cluster first and open, a plot beside it, a tab of its own, the investigation")
     def _():
         pg.wait_for_selector(".wc-cluster.open .wc-cplot svg")
@@ -349,7 +363,9 @@ def test_what_changed_between_the_cursors(story):                              #
         first.locator(".wc-chead").focus()                                      # the keyboard: down to the next cluster, open it
         pg.keyboard.press("ArrowDown"); pg.keyboard.press("ArrowRight")
         pg.wait_for_function("document.querySelectorAll('.wc-cluster.open').length === 2")
-        tabs = S(pg, "s.ws.tabs.length")
+        tabs, asked = S(pg, "s.ws.tabs.length"), []
+        note = lambda r: asked.append(r.url) if r.url.endswith(ASKS) else None         # noqa: E731
+        pg.on("request", note)
         first.locator(".wc-open-tab").click()
         pg.wait_for_function(f"window.__sv.state().ws.tabs.length === {tabs + 1}")
         assert S(pg, "s.ws.tabs[s.ws.tabs.length - 1].plots.length") == n
@@ -358,6 +374,9 @@ def test_what_changed_between_the_cursors(story):                              #
         r = S(pg, "Object.values(s.ranges).slice(-1)[0]")
         assert r[0] < 38.0 and r[1] > 39.24                                        # from before the gust
         # the section drawn anew beside the plots asks nothing again: the same likeliest cluster, one journal line
+        pg.wait_for_selector(".side.investigate .wc-chead")
+        pg.remove_listener("request", note)
+        assert asked == []
         assert "Wind" in pg.locator(".wc-cluster").first.locator(".wc-chead").inner_text()
         assert S(pg, "s.journal.filter(j => j.text.startsWith('What changed around')).length") == 1
         journal = S(pg, "s.journal.length")

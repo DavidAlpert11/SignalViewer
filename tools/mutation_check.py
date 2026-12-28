@@ -131,8 +131,8 @@ class Check:
         with concurrent.futures.ThreadPoolExecutor(a.jobs) as pool:
             for who, tree, t in [("old", self.old_tree, t) for t in a.old] + [("new", ROOT, t) for t in a.new]:
                 to = os.path.join(self.keep, f"reached-{who}-{os.path.basename(t)}.jsonl")
-                if os.path.exists(to):
-                    os.remove(to)
+                with open(to, "w", encoding="utf-8"):                           # empty: a test that reaches none of the files writes nothing
+                    pass
                 runs[pool.submit(self.pytest, tree, [self.path(t)], 1800, SV_REACHED=to)] = (who, t, to)
         got = {"asked": asked, "seconds": {"old": 0, "new": 0}, "old": {}, "new": []}
         by, story = collections.defaultdict(dict), set()                        # (dict: in the order they ran; some old tests lean on it)

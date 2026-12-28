@@ -126,6 +126,9 @@ def test_where_two_runs_parted(story):                                         #
         assert [x.get_attribute("data-name") for x in pg.locator(".pv-already li").all()] == ORDER
         head = pg.inner_text(".pv-look")
         assert "same" not in head and "Nothing new parted: 5 signals were already apart at the start." in head
+        cursors("on: false, dual: false, t1: null, t2: null")                           # nobody marked a moment: the first cursor of a span is none
+        pg.select_option(".pv-range", "event")
+        pg.wait_for_selector(".pv-why")
 
     @story.check("up to a marked moment: none marked, by the cursor, by a press on the heat map")
     def _():
