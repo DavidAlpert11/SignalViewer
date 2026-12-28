@@ -462,7 +462,7 @@ def _numbers_to_run(s: studies.Study, names: Sequence[str]) -> None:
             a = run_pool.axis_of(n, p)
         except run_pool.PoolError as e:
             raise L.LauncherError(str(e)) from None
-        if a.values is not None and a.values.dtype == object and run_pool.mistyped(a.values):
+        if a.values is not None and a.values.dtype == object and run_pool.mistyped(a.values.tolist()):
             raise L.LauncherError(f"{n} has values that are not numbers beside numbers ({', '.join(map(str, a.values[:4]))}): correct them in Columns "
                                   "and goal, or use words alone.")
 

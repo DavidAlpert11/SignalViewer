@@ -33,8 +33,8 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | Task | Status | What is left |
 |---|---|---|
 | **REL 1.64.0** | RELEASED 2026-12-27: `v1.64.0` on 325599d9; it holds all of 1.63.0, which was never tagged | the owner: approve `pypi` in the build run; copy the packages and `latest.json` into the updates folder |
-| **SWP-1** | **NEXT (owner, 2026-12-28): into 1.65, before the preview**, by a new session. Spec: *SWP-1* under *Open specs* | all of it: only looked into, nothing built |
-| **AGT-1** | proposed by the owner 2026-12-28 (how the agents work); my answer is in *AGT-1*; waits for his word on it | - |
+| **SWP-1** | **IN WORK (2026-12-28), a managing session**. Item 1 (the search by the limits) done: `svcore/steer.py`, `how_far.py`, `reach.py`. Being built: the Run screen (`briefs/SWP1_run.md`, branch agent/swp1-run), columns and folders (`briefs/SWP1_columns.md`, agent/swp1-columns), the three red browser tests (agent/red3) | the app beside a big round measured on a quiet computer; a fresh reader; the full suites; pictures |
+| **AGT-1** | done 2026-12-28, as he asked: `.claude/agents/` (explorer, builder, reviewer, architect), the guard hook, skill `sv-agents`, CLAUDE.md *The agents* | - |
 | 1.65, the full run on GitHub | 52319678412 on 3c2be1e7 (H in): all green but 3 browser tests of part 4/8, see the Log | find whether each is the app's or the test's; fix; run again |
 | **1.65** | **IN WORK since 2026-12-27**, a managing session with agents: `RUN_1_65.md` (order, owners of files, *Done when*); specs in *1.65* below. The letters: the next table | CMP-1: he said yes (its section, *Second proposal*). MAP-1: he said to go by the default |
 
@@ -352,6 +352,12 @@ review: see the Log line of 2026-12-13 "Session D".
 ## Log
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
+
+- 2026-12-28, AGT-1 and SWP-1 item 1. **The search goes by the limits:** a smooth estimate per limit and of the goal from all the runs (a Gaussian process, numpy only), chosen one after the other; nothing meets the limits - towards all of them together; some do - the
+  expected gain times the chance that every limit holds; some runs elsewhere, more when nothing improves. Measured on 19 problems with a known answer (`backend/tests/steer_cases.py`, `python tools/steer_bench.py`), the same first round and as many runs. Tried with a real C program
+  through the server (three winds, a word, crashes, three limits): with limits that cannot be met it said so and named a combination almost as near as the nearest there is (a full scan); with a wider one it found the solution, where 1.64 did not in 8 of 8. That program showed the genetic way
+  stuck in a second valley: more strangers when nothing improves; it is still weaker than *near the best* there. A reviewer found 11 faults (a combination that failed in one scenario was 0 away; a genetic round of 8 times its size), all fixed with tests.
+  Changed on purpose: near / genetic / external choose other combinations than 1.64, so round 2 of the recorded studies is not compared any more (`test_study_cases.py`). Seen once under load, passes alone: `test_extras::test_windows_on_arm_says_so` (pyarrow.compute).
 
 - 2026-12-28, the full run 52319678412 on 3c2be1e7: backend green everywhere, 3 browser tests red, all in part 4/8, not looked into yet: `test_map_smooth::test_playback_redraws_the_map_without_the_panels` (20 draws not reached in 30 s), `test_rl_loading::test_open_dialog_starts_in_a_folder_that_is_there`
   (Escape did not close the open dialog), `test_whose_answer::test_a_file_that_is_opened...[b-s-a]` (after *Next* the tab was bench.csv, not acceptance.csv: may be the app's). Run once here (the three files, no slowdown) all three passed: play them slow (`SV_SLOW=6 SV_LAG=300`).

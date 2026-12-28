@@ -3388,3 +3388,5 @@ The spec: TASKS.md, Open specs, SX; the session prompt: `docs/dev/SX_SESSION_PRO
 - [x] SF-6: the rounds' table follows the columns, an outside table joined or compared, a run again with a recording (rules K, N, O, T1), the page for the boss (one maker on the server).
 - [ ] SF-7: people test (four passes), signatures on the built app (seven of eight), guides; left: `HANDOFF_SWEEPS.md`.
 - [x] SF-8: Results follow how the owner concludes (rules T, W): lowest and solid, assumptions, a preferred value, a choice with its reason; one headline decided by the server; at most five rows above the picture.
+- [x] AGT-1 (2026-12-28): four agents, the guard hook (force push, tag, version), skill `sv-agents`.
+- [ ] SWP-1 (2026-12-28), his findings on Sweeps: [x] 1 the search by the limits (`steer.py`; 19 cases, `tools/steer_bench.py`); [ ] 2 words, 3 runs per round, 4 folders, 5 columns, 6 the app while a round runs.

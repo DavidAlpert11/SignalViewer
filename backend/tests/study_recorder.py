@@ -193,7 +193,7 @@ def left(path):
         st = L.status(S.load(path), r.round, collect=False, save=False)
         out["files"][f"round {r.round}: its state"] = plain({k: st[k] for k in ("counts", "finished", "duplicates", "runs", "report")})
     # (said since 1.65, SWP-1: how many combinations meet every limit, how far the nearest is - test_steer.py)
-    out["files"]["points"] = plain([{k: v for k, v in p.items() if k not in ("meets", "away")} for p in loop.points(s)])
+    out["files"]["points"] = plain([{k: v for k, v in p.items() if k not in ("meets", "away", "asked")} for p in loop.points(s)])
     out["tree"].sort()
     return out
 
