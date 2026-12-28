@@ -546,6 +546,43 @@ def margin_of(part: str) -> Optional[str]:
     return None
 
 
+def margins(part: str, value: Callable[[str], np.ndarray]) -> Optional[np.ndarray]:
+    """By how much a condition is broken (+) or met (-), per row; None: it only says yes or no. A range (`0 < y < 10`) and `and`: the
+    worst of its parts, `or`: the best of them, `==`: how far apart the two are. value: the rows' values of an expression."""
+    def of(node: ast.AST) -> Optional[np.ndarray]:
+        if isinstance(node, ast.BoolOp):
+            parts = [of(x) for x in node.values]
+            if any(p is None for p in parts):
+                return None
+            return (np.maximum if isinstance(node.op, ast.And) else np.fmin).reduce(np.array(parts))
+        if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            m = of(node.operand)
+            return None if m is None else -m
+        if not isinstance(node, ast.Compare):
+            return None
+        sides = [value(ast.unparse(x)) for x in (node.left, *node.comparators)]
+        out = []
+        for op, a, b in zip(node.ops, sides, sides[1:]):
+            if isinstance(op, (ast.Lt, ast.LtE)):
+                out.append(a - b)
+            elif isinstance(op, (ast.Gt, ast.GtE)):
+                out.append(b - a)
+            elif isinstance(op, ast.Eq):
+                d = np.abs(a - b)
+                off = d[np.isfinite(d) & (d > 0)]
+                out.append(np.where(d == 0, -float(np.median(off)) if len(off) else -1.0, d))
+            else:
+                return None
+        return np.maximum.reduce(np.array(out))
+    return of(parse_rows(part).body)
+
+
+def yes_or_no(expr: str) -> bool:
+    """A condition with no "how much": a flag, `!=`."""
+    nodes = list(ast.walk(parse_rows(expr).body))
+    return any(isinstance(x, (ast.NotEq, ast.In, ast.NotIn)) for x in nodes) or not any(isinstance(x, ast.Compare) for x in nodes)
+
+
 def _truth(v) -> np.ndarray:
     """A value as true / false: not zero and a number (a missing value is false)."""
     a = np.asarray(v, dtype=np.float64)

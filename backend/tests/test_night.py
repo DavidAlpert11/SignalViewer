@@ -83,7 +83,10 @@ def until(f, s=40):
 
 
 def kill(proc):
-    os.killpg(proc.pid, signal.SIGKILL)                       # a power cut: the runs go with it
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=20)
+    else:
+        os.killpg(proc.pid, signal.SIGKILL)                   # a power cut: the runs go with it
     proc.wait(20)
 
 

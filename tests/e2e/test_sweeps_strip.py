@@ -102,12 +102,10 @@ def test_a_round_is_ticked_and_the_sentence_follows(pg, tmp_path):
 
 
 def _dot(pg):
-    """What the work's name says and what the Save menu says: the same, once the tables are in the file."""
+    """What the work's name shows and what is said beside *Save*: the same, once the tables are in the file."""
     pg.wait_for_timeout(1500)
     dot = pg.locator(".sw-work-name .work-dot").count() > 0
-    pg.locator(".sa-open").click()
-    since = "changed since" in pg.locator(".sa-box").inner_text()
-    pg.keyboard.press("Escape")
+    since = "changed since" in pg.locator(".sw-save-state").inner_text()
     return dot, since
 
 

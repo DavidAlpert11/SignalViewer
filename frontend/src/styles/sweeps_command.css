@@ -23,7 +23,6 @@
 .su-arg[aria-pressed="true"]::before { content: "✓ "; }
 .su-arg:disabled { opacity: .5; cursor: default; }
 .su-arg.more { border-style: dashed; }
-.su-args .linklike { font-size: var(--fs-s); }
 .su-ready-cmd { display: inline-flex; align-items: baseline; gap: var(--sp-2); max-width: 100%; padding: 2px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-s);
   background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; text-align: start; }
 .su-ready-cmd:hover { background: var(--panel-2); }

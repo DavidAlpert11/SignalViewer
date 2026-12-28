@@ -20,7 +20,6 @@ and J - then per S the best L. The reference with plain loops lives in the tests
 """
 from __future__ import annotations
 
-import ast
 import os
 import difflib
 import re
@@ -36,7 +35,7 @@ from svcore import objective as goals
 from svcore import study as studies
 from svcore.sweep.columns import describe
 from svcore import formula
-from svcore.formula import FormulaError, margin_of, parse_rows, split_and
+from svcore.formula import FormulaError, margin_of, split_and, yes_or_no
 from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.io import read_any
 
@@ -446,43 +445,6 @@ class _Checked:
     margins: np.ndarray       # rows x parts: by how much each is broken (+) or met (-); a part with no "how much" (or, ==): 1 / -1; nan unknown
 
 
-def _margins(df: pd.DataFrame, node: ast.AST) -> Optional[np.ndarray]:
-    """By how much a condition is broken (+) or met (-), per row; None: it only says yes or no. A range (`0 < y < 10`) and `and`: the
-    worst of its parts, `or`: the best of them, `==`: how far apart the two are."""
-    def value(x: ast.AST) -> np.ndarray:
-        return np.broadcast_to(np.asarray(_eval(df, ast.unparse(x), "Constraint"), float), (len(df),))
-    if isinstance(node, ast.BoolOp):
-        parts = [_margins(df, x) for x in node.values]
-        if any(p is None for p in parts):
-            return None
-        return (np.maximum if isinstance(node.op, ast.And) else np.fmin).reduce(np.array(parts))
-    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-        m = _margins(df, node.operand)
-        return None if m is None else -m
-    if not isinstance(node, ast.Compare):
-        return None
-    sides = [value(x) for x in (node.left, *node.comparators)]
-    out = []
-    for op, a, b in zip(node.ops, sides, sides[1:]):
-        if isinstance(op, (ast.Lt, ast.LtE)):
-            out.append(a - b)
-        elif isinstance(op, (ast.Gt, ast.GtE)):
-            out.append(b - a)
-        elif isinstance(op, ast.Eq):
-            d = np.abs(a - b)
-            off = d[np.isfinite(d) & (d > 0)]
-            out.append(np.where(d == 0, -float(np.median(off)) if len(off) else -1.0, d))
-        else:
-            return None
-    return np.maximum.reduce(np.array(out))
-
-
-def yes_or_no(expr: str) -> bool:
-    """A condition with no "how much": a flag, `!=`."""
-    return any(isinstance(x, (ast.NotEq, ast.In, ast.NotIn)) for x in ast.walk(parse_rows(expr).body)) or not any(
-        isinstance(x, ast.Compare) for x in ast.walk(parse_rows(expr).body))
-
-
 def check(df: pd.DataFrame, constraints: Sequence[str], far: bool = False) -> _Checked:
     """far: `margins` too (what the choice of the next runs goes by)."""
     parts = [p for c in constraints for p in _parts(c)]
@@ -504,7 +466,7 @@ def check(df: pd.DataFrame, constraints: Sequence[str], far: bool = False) -> _C
         if m is not None and broken.any():
             by[broken] = _eval(df.loc[broken], m, "Constraint")
         if far:
-            d = _margins(df, parse_rows(p).body)
+            d = formula.margins(p, lambda x: np.broadcast_to(np.asarray(_eval(df, x, "Constraint"), float), (n,)))
             d = np.where(holds, -1.0, 1.0) if d is None else d
             d = np.where(np.isnan(d), np.where(holds, -1.0, 1.0) * how_far.spread(d), d)
             tiny = 1e-9 * how_far.spread(d)                     # exactly at a limit that must be passed (`errors < 1`, 1 error): broken, by next to nothing

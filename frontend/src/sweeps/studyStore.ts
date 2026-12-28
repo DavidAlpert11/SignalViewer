@@ -7,7 +7,7 @@
 import { marked } from "../i18n/drawn";
 import { pollWait } from "./pollWait";
 import { changes, chosenEntry, withEntry } from "./journal";
-import { studyTables, emptyCommon, recipeFiles, reread, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
+import { studyTables, emptyCommon, recipeFiles, reread, registerCounts, registerInHand, registerSetupHistory, lastIsOpen, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { registerStudyInHand } from "./api";
 import { studyApi } from "./studyApi";
@@ -129,6 +129,7 @@ export function closeStudy(): void {
 }
 /** *Back to my study*: what is in hand now waits (an example: only when it was changed), and that one is as it was left. */
 export async function backTo(id: string): Promise<void> {
+  await lastIsOpen();
   const k = useSweeps.getState().kept.find((x) => x.id === id);
   if (!k) return;
   useSweeps.setState((st) => ({ kept: st.kept.filter((x) => x.id !== id) }));

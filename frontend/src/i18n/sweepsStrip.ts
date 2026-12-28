@@ -151,7 +151,6 @@ export const en = {
   tpDtApartTip: "Each table is answered by itself: its own best",
   tpDtPool: "As one table",
   tpDtPoolTip: "All the rows are one answer: one best over all of them",
-  tpDtSide: "Side by side on key columns",
   tpDtEach: "Each table by itself",
   tpDtRepeated: "These keys repeat in {name}: only the last row of each is taken, {rows} rows are left out.",
   tpWhyTitle: "Runs without a result",

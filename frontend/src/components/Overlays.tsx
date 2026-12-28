@@ -135,11 +135,12 @@ export function ContextMenu() {
     }
   };
   // DS1: a greyed item says why (`why`: its tooltip and a muted second line); `cmd` names it in the registry
-  const body = (it: MenuItem) => it.why && it.disabled
-    ? <span className="menu-label">{it.label}<small className="menu-why">{it.why}</small></span> : it.label;
+  const under = (it: MenuItem) => (it.why && it.disabled ? it.why : it.what);
+  const body = (it: MenuItem) => under(it)
+    ? <span className="menu-label">{it.label}<small className="menu-why">{under(it)}</small></span> : it.label;
   const leaf = (it: MenuItem, i: number) => it.sep ? <div key={i} className="menu-sep" /> : (
     <button key={i} role={it.checked === undefined ? "menuitem" : "menuitemradio"} aria-checked={it.checked}
-      disabled={it.disabled} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "") + (it.why && it.disabled ? " has-why" : "")}
+      disabled={it.disabled} className={(it.danger ? "danger" : "") + (it.checked ? " checked" : "") + (under(it) ? " has-why" : "")}
       title={it.title ?? it.why} data-cmd={it.cmd}
       onClick={() => { useApp.setState({ menu: null }); it.run(); }}>
       {it.checked !== undefined && <span className="menu-check" aria-hidden="true">{it.checked ? "✓" : ""}</span>}
