@@ -8,7 +8,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, goto_folder, menu_item, open_files, pg, save_as  # noqa: E402,F401
+from test_features import S, frames, env, goto_folder, menu_item, open_files, pg, save_as  # noqa: E402,F401
 from test_fx_quick_ops import _anc_file, _chip_menu, _id, _made, _plot, _select_chips, _sub, _undo_toast  # noqa: E402
 
 
@@ -109,7 +109,15 @@ def test_steps_on_euler_angles_made_from_a_quaternion(pg):
     own = {x["sig"]: x["color"] for x in _plot0(pg)}
     b = [_id(pg, "anc_b.csv", n) for n in ("ATT.Roll", "ATT.Pitch")]
     pg.evaluate("ids => window.__sv.setState({ panel: 'data', listSel: ids, listSelUsed: false })", b)
-    pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first.click(button="right")
+    # (DRV-1: the five made signals stand under the first file, so the second one's rows are further down)
+    pg.locator(".side .tree").hover()
+    row = pg.locator(".sig-wrap:has(.sig-pick:checked) .sig").first
+    for _ in range(20):
+        frames(pg)
+        if row.count() and row.bounding_box()["y"] + 30 < pg.evaluate("document.querySelector('.side .tree').getBoundingClientRect().bottom"):
+            break
+        pg.mouse.wheel(0, 120)
+    row.click(button="right")
     menu_item(pg, "Plot the 2 selected")
     pg.wait_for_function("ids => ids.every(id => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.some(x => x.sig === id))", arg=b)
     colour = {r["id"]: r["color"] for r in S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => ({ id: r.id, color: r.color }))")}

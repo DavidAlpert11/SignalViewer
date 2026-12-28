@@ -142,6 +142,7 @@ export const he: typeof en = {
   dsDeleteAlso: "יימחקו גם הסיגנלים שנבנו מהם ({n}): {names}",
   dsStepsAlso: "גם השלב על הסיגנלים האלה משתמש באחד מהם ויוסר ({n}): {names}",
   dsInPlot: "בגרף {n}",
+  dsSeveralHint: "סיגנלים שנוצרו מכמה קבצים. סיגנל שנוצר מקובץ אחד מופיע תחת הקובץ שלו.",
   dsTipFile: "קובץ: {list}",
   dsTipFrom: "נוצר מתוך: {list}",
   dsTipOp: "פעולה: {op}",

@@ -10,7 +10,7 @@ import { GROUP_MIN, HEURISTIC_SEPS, LOG_FORMATS, groupByPrefix, groupDerived, me
 import { nameShown, signalUnit, withoutUnit } from "../units";
 import { sparkPath, sparkVersion, useSpark } from "../sparks";
 import type { RunInfo, SignalInfo, SignalQuality } from "../api";
-import { fileMark, showFileTags, actions, activeTab, fileLabel, isHiddenRec, useApp } from "../store";
+import { fileMark, showFileTags, actions, activeTab, fileLabel, isHiddenRec, signalName, useApp } from "../store";
 import { fmtInt, fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { targetPlots } from "../pairing";
@@ -39,7 +39,9 @@ import { addToGroup, groupNames, groupTree, removeFromGroup, renameGroup, ungrou
 import type { MenuItem } from "../store";
 import { askJoin, chooseFilesFor, joinFiles, leaveRecording, renameGroup as renameRecGroup, splitGroup } from "../recGroups";
 import { chooseLinkSet, linkedRecordings } from "../linkSet";
-import { joinHintOf, listRecordings, recordingOf } from "../recordings";
+import { copyBase, homeRecording, joinHintOf, listRecordings, madeByHome, recordingOf, recordingsMadeFrom } from "../recordings";
+import { FileTag, MadeMark } from "./FileTag";
+import { madeTip } from "../madeTip";
 import { moveRecording } from "../recOrder";
 
 const REC_MIME = "application/x-sv-recording";       // LY4: a recording's row dragged by its grip
@@ -48,8 +50,8 @@ const REC_MIME = "application/x-sv-recording";       // LY4: a recording's row d
 type Row =
   | { kind: "run"; run: RunInfo; closed: boolean; h: number; depth?: number }
   | { kind: "parts"; run: RunInfo; members: string[]; closed: boolean; h: number }
-  | { kind: "group"; runId: string; key: string; ids: string[]; closed: boolean; h: number; depth?: number; label?: string }
-  | { kind: "sig"; sig: SignalInfo; depth: number; h: number; group?: string; ugroup?: string; label?: string }
+  | { kind: "group"; runId: string; key: string; ids: string[]; closed: boolean; h: number; depth?: number; label?: string; name?: string }
+  | { kind: "sig"; sig: SignalInfo; depth: number; h: number; ugroup?: string; label?: string }
   | { kind: "uroot"; closed: boolean; n: number; h: number }
   | { kind: "ugroup"; node: GroupNode; closed: boolean; h: number };
 const H_RUN = 30, H_GROUP = 26, H_SIG = 26, OVERSCAN = 10;
@@ -332,11 +334,7 @@ export default function DataPanel() {
     for (const r of runs) if (r.format !== "derived" && r.format !== "group") { if (r.signals.some((x) => seen.has(withoutUnit(x.name)))) return true; r.signals.forEach((x) => seen.add(withoutUnit(x.name))); }
     return false;
   }, [runs]);
-  const fileOfSig = (id: string) => {
-    const rid = id.slice(0, id.indexOf("/"));
-    if (rid === "derived") return "ƒ";
-    return dataFiles > 1 ? fileLabel(runs, rid) : null;
-  };
+  const fileOfSig = (id: string) => (dataFiles > 1 ? recordingsMadeFrom(runs, id).map((r) => fileLabel(runs, id.startsWith("derived/") ? r : id.slice(0, id.indexOf("/")))).join(", ") : null);
   const tab = activeTab(ws);
   const activePlot = tab.plots[tab.active];
   // U7: the signals on the active tab's plots (their groups start open)
@@ -392,11 +390,14 @@ export default function DataPanel() {
   // WA: a vector / attitude result is found by its label too
   const labelOf = (x: SignalInfo) => (x.id.startsWith("derived/") ? derivedLabel(runs, x, lang) : null);
   const anyExact = !!q.trim() && runs.some((r) => r.signals.some((x) => exactMatch(x.name, q) || exactMatch(labelOf(x) ?? "", q)));
-  const filtered = runs.map((r) => ({
-    run: r,
-    sigs: !q.trim() ? r.signals : r.signals.filter((x) => (anyExact ? exactMatch(x.name, q) || exactMatch(labelOf(x) ?? "", q)
-      : match(x.name, q) || (!!labelOf(x) && match(labelOf(x)!, q)))),
-  }));
+  const found = (sigs: SignalInfo[]) => (!q.trim() ? sigs : sigs.filter((x) => (anyExact ? exactMatch(x.name, q) || exactMatch(labelOf(x) ?? "", q)
+    : match(x.name, q) || (!!labelOf(x) && match(labelOf(x)!, q)))));
+  // DRV-1: a made signal is listed in the file it is made from; one made from several files stays under Derived
+  const homes = useMemo(() => madeByHome(runs), [runs]);
+  const filtered = runs.map((r) => {
+    const made = found(r.format === "derived" ? homes.get(null) ?? [] : homes.get(r.id) ?? []), own = r.format === "derived" ? [] : found(r.signals);
+    return { run: r, own, made, sigs: [...made, ...own] };
+  }).filter((f) => f.run.format !== "derived" || f.made.length > 0);
   const anyMatch = filtered.some((f) => f.sigs.length);
 
   const rows = useMemo(() => {
@@ -419,7 +420,7 @@ export default function DataPanel() {
       if (!rootClosed) tree.forEach(walk);
     }
     // MR6: a joined recording lists its files under it (folded) - they are not listed again at the top
-    const sigsOf = new Map(filtered.map((f) => [f.run.id, f.sigs]));
+    const sigsOf = new Map(filtered.map((f) => [f.run.id, f.sigs])), madeOf = new Map(filtered.map((f) => [f.run.id, f.made]));
     const partOf = new Map<string, string>();
     for (const r of runs) if (r.format === "group") for (const m of r.group?.members ?? []) partOf.set(m, r.id);
     const hasMatch = (r: RunInfo): boolean => !!sigsOf.get(r.id)?.length || (r.format === "group" && (r.group?.members ?? []).some((m) => !!sigsOf.get(m)?.length));
@@ -431,22 +432,32 @@ export default function DataPanel() {
       out.push({ kind: "parts", run: g, members, closed: !open, h: H_GROUP });
       if (open) for (const m of members) { const r = runs.find((x) => x.id === m); if (r) addRun(r, sigsOf.get(m) ?? [], 1); }
     };
-    const addRun = (run: RunInfo, sigs: SignalInfo[], d0: number) => {
+    // made signals: those made together (a vector's components, a frame conversion's axes) as one group, by its readable label (WA)
+    const addMade = (runId: string, made: SignalInfo[], d0: number) => {
+      for (const g of groupDerived(made)) {
+        const key = `ƒ|${g.key}`, gk = `${runId}|${key}`, open = searching ? !sClosed[`g:${gk}`] : groupOpen[gk] ?? true;
+        if (!g.key) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: d0, h: H_SIG, label: signalName(runs, sig.id, false) })); continue; }
+        out.push({ kind: "group", runId, key, ids: g.items.map((x) => x.id), closed: !open, h: H_GROUP, ...(d0 ? { depth: d0 } : {}), label: derivedParts(runs, g.items[0], lang)?.group ?? g.key, name: g.key });
+        if (open) g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG, label: derivedParts(runs, sig, lang)?.comp ?? memberLabel(copyBase(runs, sig.name), g.key) }));
+      }
+    };
+    const addRun = (run: RunInfo, all: SignalInfo[], d0: number) => {
       const closedRun = searching ? !!sClosed[`r:${run.id}`] : !!closed[run.id];
       out.push({ kind: "run", run, closed: closedRun, h: H_RUN, ...(d0 ? { depth: d0 } : {}) });
       if (run.format === "group" && !closedRun) addParts(run);
       if (closedRun) return;
-      // derived signals made together (a frame conversion's axes) are always nested
-      const derived = run.format === "derived";
+      const made = madeOf.get(run.id) ?? [], sigs = all.slice(made.length);        // (made first: filtered, above)
+      addMade(run.id, made, d0);
+      if (run.format === "derived") return;
       const log = LOG_FORMATS.has(run.format);
-      const many = !derived && run.signals.length > 200;
+      const many = run.signals.length > 200;
       // U7: a flight log's groups (more than 40 signals) start closed, except those with signals on
       // the tab's plots - what is plotted shows, the rest is a click away (a 73-signal log listed
       // every one of its groups open)
-      const some = !derived && run.signals.length > 40;
+      const some = run.signals.length > 40;
       // N1: "." and "/" nest at any depth, whatever the number of signals (not in a flight log, whose
       // message.field names keep their grouping); a group with a plotted signal starts open
-      const tree = derived || log ? null : nameTree(sigs, (x) => x.name);
+      const tree = log ? null : nameTree(sigs, (x) => x.name);
       if (tree) {
         const walk = (es: TreeEntry<SignalInfo>[], depth: number) => {
           for (const e of es) {
@@ -462,20 +473,18 @@ export default function DataPanel() {
         return;
       }
       const seps = log ? undefined : HEURISTIC_SEPS;
-      const groups = derived ? groupDerived(sigs) : groupByPrefix(sigs, (s) => s.name, GROUP_MIN, seps);
+      const groups = groupByPrefix(sigs, (s) => s.name, GROUP_MIN, seps);
       if (!groups) { sigs.forEach((sig) => out.push({ kind: "sig", sig, depth: d0, h: H_SIG })); return; }
       for (const g of groups) {
         const gk = `${run.id}|${g.key}`;
         // searching opens every matching group (the user may close it); otherwise big files start collapsed
         const open = searching ? !sClosed[`g:${gk}`] : groupOpen[gk] ?? (!many && !(some && !g.items.some((x) => onTab.has(x.id))));
         if (!g.key) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: d0, h: H_SIG })); continue; }
-        // WA: a vector / attitude result's group and members read by their labels (the names stay in the tooltip)
-        const parts = derived ? derivedParts(runs, g.items[0], lang) : null;
-        out.push({ kind: "group", runId: run.id, key: g.key, ids: g.items.map((x) => x.id), closed: !open, h: H_GROUP, ...(d0 ? { depth: d0 } : {}), ...(parts ? { label: parts.group } : {}) });
+        out.push({ kind: "group", runId: run.id, key: g.key, ids: g.items.map((x) => x.id), closed: !open, h: H_GROUP, ...(d0 ? { depth: d0 } : {}) });
         if (!open) continue;
         // a big group nests again by the rest of the name (IMU[0] > Acc > X...)
-        const subs = derived ? null : subGroups(g.key, g.items, (x) => x.name, seps);
-        if (!subs) { g.items.forEach((sig) => { const lb = parts && derivedParts(runs, sig, lang); out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG, group: derived ? g.key : undefined, ...(lb ? { label: lb.comp } : {}) }); }); continue; }
+        const subs = subGroups(g.key, g.items, (x) => x.name, seps);
+        if (!subs) { g.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG })); continue; }
         for (const sg of subs) {
           if (!sg.key) { sg.items.forEach((sig) => out.push({ kind: "sig", sig, depth: 1 + d0, h: H_SIG })); continue; }
           const sk = `${gk}|${sg.key}`;
@@ -492,7 +501,7 @@ export default function DataPanel() {
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runs, q, closed, groupOpen, sClosed, ws.sigGroups, onTabKey]);
+  }, [runs, q, closed, groupOpen, sClosed, ws.sigGroups, onTabKey, lang]);
 
   const offsets = useMemo(() => {
     const o = new Array(rows.length + 1);
@@ -579,6 +588,7 @@ export default function DataPanel() {
       </div>
     );
   };
+  const count = (r: RunInfo) => (r.format === "derived" ? homes.get(null)?.length ?? 0 : r.signals.length + (homes.get(r.id)?.length ?? 0));
   const renderRow = (row: Row) => {
     if (row.kind === "parts") return partsRow(row);
     if (row.kind === "run") {
@@ -609,7 +619,7 @@ export default function DataPanel() {
             e.preventDefault();
             void moveRecording(from, recIds.indexOf(run.id));         // takes the place of the row it was dropped on
           }}
-          title={run.format === "derived" ? "" : `${run.path}\n${fmtInt(run.samples, lang)} · ${stretchText(run.start, run.end, lang)}${
+          title={run.format === "derived" ? t("dsSeveralHint") : `${run.path}\n${fmtInt(run.samples, lang)} · ${stretchText(run.start, run.end, lang)}${
             fileTimeLines(run, lang, newerOnDisk[run.id]).map((x) => "\n" + x).join("")}${run.description ? "\n\n" + run.description : ""}${
             plainFiles.length > 1 && run.format !== "group" ? "\n\n" + t("mrjNeedTwo") : ""}`}>
           <Icon.Chevron className="chev" />
@@ -674,7 +684,7 @@ export default function DataPanel() {
                   onClick={(e) => { e.stopPropagation(); reloadRun(run.id); }}>↻ {shortClock(run.fileTime!, lang)}</button>
               : <span className="run-ftime" title={tip} aria-label={tip}>{t("ftShort", { time: shortClock(run.fileTime!, lang) })}</span>;
           })()}
-          <span className="run-meta" title={t("nSignals", { n: fmtInt(run.signals.length, lang) })}>{fmtInt(run.signals.length, lang)}</span>
+          <span className="run-meta" title={t("nSignals", { n: fmtInt(count(run), lang) })}>{fmtInt(count(run), lang)}</span>
           {run.format !== "derived" && <span className="run-acts">
             {/* LY4: shown / hidden in every plot and strip (UI only, not saved) - always visible while hidden */}
             {(() => { const rec = recordingOf(runs, run.id) ?? run.id;
@@ -766,7 +776,7 @@ export default function DataPanel() {
             { cmd: "grp-select", label: t(allSel ? "unselectGroup" : "selectGroup", { n: row.ids.length }), run: () => toggleMany(row.ids) },
             { cmd: "sel-style", label: t("styleLines"), run: () => useApp.setState({ styleDialog: { name: String(row.label ?? row.key.split("|").pop()), sigs: row.ids } }) },
             // L9: every leaf under the group that has partners (nav1.att -> roll / pitch / yaw of nav2, truth...)
-            { cmd: "sel-similar", label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: row.runId, ids: row.ids } }) },
+            { cmd: "sel-similar", label: t("simMenu"), run: () => useApp.setState({ similarDialog: { runId: row.ids[0].slice(0, row.ids[0].indexOf("/")), ids: row.ids } }) },
           ])}>
           <Icon.Chevron className="chev" />
           {picked.length > 0 && (
@@ -774,12 +784,12 @@ export default function DataPanel() {
               ref={(el) => { if (el) el.indeterminate = nSel > 0 && !allSel; }}
               onClick={(e) => e.stopPropagation()} onChange={() => toggleMany(row.ids)} />
           )}
-          <span className="nm" title={row.label !== undefined && !row.key.startsWith("~") ? row.key : undefined}>{row.label ?? row.key.split("|").pop()}</span><span className="run-meta">{nSel > 0 && !allSel ? `${fmtInt(nSel, lang)}/` : ""}{fmtInt(row.ids.length, lang)}</span>
+          <span className="nm" title={row.label !== undefined && !row.key.startsWith("~") ? row.name ?? row.key : undefined}>{row.label ?? row.key.split("|").pop()}</span><span className="run-meta">{nSel > 0 && !allSel ? `${fmtInt(nSel, lang)}/` : ""}{fmtInt(row.ids.length, lang)}</span>
         </div>
       );
     }
     const s = row.sig;
-    const color = colorOf.get(s.id);
+    const color = colorOf.get(s.id), made = s.id.startsWith("derived/");
     // checkboxes only while there is a selection (Ctrl / Shift + click, or "select all shown")
     const picking = picked.length > 0;
     const button = (
@@ -810,13 +820,15 @@ export default function DataPanel() {
           if (colorOf.has(s.id)) actions.toggleSignal(s.id); else actions.addSignalLinked(s.id);
         }}
         onContextMenu={(e) => sigMenu(e, s, row.ugroup)}
-        title={`${s.formula ?? s.name}${rateLine(s, lang)}${gridNote(s.id, runs, lang) ? `\n${gridNote(s.id, runs, lang)}` : ""}\n${t("listSelHint")}`} aria-label={s.name}>
+        title={`${made ? `${madeTip(runs, s.id, lang)}\n` : ""}${s.formula ?? s.name}${rateLine(s, lang)}${gridNote(s.id, runs, lang) ? `\n${gridNote(s.id, runs, lang)}` : ""}\n${t("listSelHint")}`} aria-label={made ? signalName(runs, s.id) : s.name}>
         <span className="dot" style={color ? { background: color } : undefined} />
+        {made && !row.ugroup && !homeRecording(runs, s.id) && <FileTag runs={runs} sig={s.id} />}
+        <MadeMark runs={runs} sig={s.id} />
         <span className="nm">{(() => {
-          const label = nameOnly(row.label ?? (row.group ? memberLabel(s.name, row.group) : nameShown(s)));
+          const label = made ? squareOff(row.label ?? signalName(runs, s.id, false)) : nameOnly(row.label ?? nameShown(s));
           // W9: a flight log's row outside its group (a search lists them flat) - its message part dimmed
           const dot = label.lastIndexOf(".");
-          const fromLog = !row.group && row.label === undefined && dot > 0 && FLIGHT_FORMATS.has(runs.find((r) => r.id === s.id.split("/")[0])?.format ?? "");
+          const fromLog = row.label === undefined && dot > 0 && FLIGHT_FORMATS.has(runs.find((r) => r.id === s.id.split("/")[0])?.format ?? "");
           return fromLog ? <><span className="nm-grp">{label.slice(0, dot + 1)}</span><Highlight text={label.slice(dot + 1)} q={q} /></>
             : <Highlight text={label} q={q} />;
         })()}</span>
@@ -1006,6 +1018,8 @@ export default function DataPanel() {
 
 /* ----------------------------------------------------------------- T22: unit, rate, picture */
 const nameOnly = withoutUnit;
+/** A made signal's unit is in square brackets: "derivative(Speed)" ends with a name, not a unit. */
+const squareOff = (s: string) => s.replace(/\s*\[[^[\]]*\]$/, "");
 function fmtRate(hz: number, lang: "en" | "he"): string {
   if (hz >= 1000) return `${fmtNum(hz / 1000, lang, 2)} kHz`;
   return `${fmtNum(hz >= 10 ? Math.round(hz) : hz, lang, hz >= 10 ? 4 : 2)} Hz`;

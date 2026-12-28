@@ -5,6 +5,8 @@
 - **A signal you made says which file it is of, everywhere the same way:** the file's badge, ƒ and its short name - *[B] ƒ derivative(Speed)*, not *derivative(Speed (like_a.c…*. In the legend, the lists, the
   Inspector and the messages; a saved picture and the report write the file after the name, as for a signal of the file itself. Made from two files: *Speed A − Speed B*, a badge for each. The tooltip says the
   file, the sources and the operation. Stored names do not change: sessions and formulas stay as they are.
+- **A signal you made stands in its file's list**, first under the file, marked ƒ - with the same menu, *Del*, rename, drag and selection as before. *Derived* keeps only what was made from several files. Closing
+  the file takes its made signals with it (Undo brings both back), as it did; in a joined recording they stand under the recording.
 - **Sweeps' parallel plot as a page is a tool of its own** (*Export the plot*, *HTML with parallel plot*): the values of the line under the pointer, a table of the lines kept
   (sorted by a press on a column), *Keep* / *Exclude* / *Step back* / *Restore all*, an axis moved by a drag of its name, reversed, on a log scale, the lines kept as a CSV, and a link that opens the page
   as it is now. It opens as the plot was on the screen: colour, ranges, scales and directions - also a range on a hidden axis or on a text column, which were lost. A page that holds a sample of a big table says so.

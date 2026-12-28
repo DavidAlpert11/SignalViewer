@@ -2504,8 +2504,10 @@ def test_linked_operations_and_a_run_with_the_same_work(pg):
     edits = lambda run: S(pg, f"Object.fromEntries(s.runs.find(r => r.name === '{run}').signals.filter(x => x.transform).map(x => [x.name, x.transform.expr]))")
     derived = lambda: sorted(S(pg, "(s.runs.find(r => r.format === 'derived')?.signals ?? []).map(x => x.name)"))
     plotted = lambda: sorted(S(pg, "s.ws.tabs.find(t => t.id === s.ws.activeTab).plots[0].signals.map(x => x.sig.split('/')[0] === 'derived' ? x.sig : s.runs.find(r => r.id === x.sig.split('/')[0]).name + ':' + x.sig.split('/').pop())"))
+    # (the file's own signal: what is made of it stands above it, DRV-1)
+    own = lambda name, run=None: pg.locator(".sig:not(:has(.made-fx))", has_text=name).nth(run or 0)
     def change(name, expr, run=None):
-        sig(pg, name, run).click(button="right"); menu_item(pg, "Change this signal")
+        own(name, run).click(button="right"); menu_item(pg, "Change this signal")
         pg.wait_for_selector(".tf-dialog")
         pg.locator(".tf-dialog select").first.select_option("custom")
         pg.locator(".tf-dialog [aria-label='Expression in x (and t)']").fill(expr)
@@ -2518,7 +2520,7 @@ def test_linked_operations_and_a_run_with_the_same_work(pg):
         pg.click(".fs-dialog .dialog-foot .btn.primary")
         pg.wait_for_function(f"document.querySelector('.sw-dialog select').value.endsWith({json.dumps(name)})")
     def derivative(name, run=None):
-        sig(pg, name, run).click(button="right")
+        own(name, run).click(button="right")
         pg.locator(".menu.ctx button", has_text="Create signal").click()
         menu_item(pg, "Derivative")
 

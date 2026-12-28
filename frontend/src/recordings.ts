@@ -71,6 +71,16 @@ export function homeRecording(runs: RunInfo[], id: string): string | null {
   return madeHome(runs, id, memoOf(runs).home, (x) => recordingOf(runs, x));
 }
 
+/** DRV-1: the made signals by the recording each is listed under (homeRecording); `null`: made from several, or their file is closed. */
+export function madeByHome(runs: RunInfo[]): Map<string | null, SignalInfo[]> {
+  const out = new Map<string | null, SignalInfo[]>();
+  for (const s of runs.find((r) => r.format === "derived")?.signals ?? []) {
+    const home = homeRecording(runs, s.id), at = out.get(home);
+    if (at) at.push(s); else out.set(home, [s]);
+  }
+  return out;
+}
+
 /** IV3: a made signal's name without the file a copy of it was made for - "q_euler321.roll (run_b.csv)" ->
  *  "q_euler321.roll" (peers.ts peerName adds " (<file name>)" to a copy's stored name); the name itself otherwise. */
 export function copyBase(runs: RunInfo[], name: string): string {

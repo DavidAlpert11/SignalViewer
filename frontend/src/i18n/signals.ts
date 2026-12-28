@@ -141,6 +141,7 @@ export const en = {
   dsDeleteAlso: "Also deleted - made from these ({n}): {names}",
   dsStepsAlso: "The step on these signals names one of them and is removed too ({n}): {names}",
   dsInPlot: "in plot {n}",
+  dsSeveralHint: "Signals made from several files. One made from a single file is listed under it.",
   dsTipFile: "File: {list}",
   dsTipFrom: "Made from: {list}",
   dsTipOp: "Operation: {op}",
