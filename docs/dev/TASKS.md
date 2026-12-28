@@ -50,9 +50,9 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | I | CMP-1 (*Second proposal* and his two corrections) | done 2026-12-28, as P. Left: *After wave 1*, Compare |
 | W | WCH-1 (What changed, Where they parted) | done 2026-12-28, as P |
 | P | HIP-1 (the parallel plot's page) | done 2026-12-28 by a second account, checked and merged here |
-| G1 | DRV-1 | free since E is merged; the owner is asked whether the second account takes it (`claude/v165-G1`) |
+| G1 | DRV-1 | in work since 2026-12-28 by the second account, branch `claude/v165-G1`: do not start it here |
 | F | IMP-1, IMP-2: the numbers | done 2026-12-28: `svcore/motion_estimate.py`, `POST /api/objects/estimate`, the fall to the terrain (`ballistic.Floor`). Never tried on a real landing: none in the repository. Drawn by G2 |
-| G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | next here, branch `claude/v165-G2`: hooks first, then the landing point, x / y objects, smooth motion |
+| G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | in work here since 2026-12-28, branch `claude/v165-G2`: hooks first, then the landing point, x / y objects, smooth motion |
 | H | Tests as stories | not started |
 
 **Numbers of the start** (this cloud machine, 4 cores; the end is compared with them):
