@@ -2,8 +2,9 @@
 
 Genes are value indices on the envelope's grid - one per digit of the pool (`run_pool`: a parameter, or a linked
 group moving together) - so every child is a set of the envelope. The parents are the sets run so far, ranked as
-the table ranks them: sets that hold (by their score) before sets that fail (by how far they fail - the ranking's
-`failed.by`, summed over the tables; a table not run counts as failing far). Each round:
+the table ranks them: sets that hold (by their score) before sets that fail, by how far they are from all the limits
+together (svcore/how_far.py: each on its own scale, in its worst scenario). A set with no result is unknown: a parent only when
+there is nothing else. Each round:
 
     population   the best `population` sets so far are the parents (default: the round's size, `next.batch`)
     elite        the best `elite` of them each give one child by mutation alone (a step or two around the best)
@@ -11,6 +12,10 @@ the table ranks them: sets that hold (by their score) before sets that fail (by 
                  moves 1-2 steps along its values)
     replaced     a child already tried, already bred this round, or refused by the conditions on the inputs is
                  bred again (more genes moved each try, and farther once the near values are all tried)
+    strangers    a few from anywhere in the envelope stand beside the children: a value or a word no parent has. More of
+                 them with every round that brought nothing better - the way out of a valley that never meets the limits
+    chosen       up to LITTER children are bred for each run of the round (2 in a big one); the ones to run are those the estimates of the
+                 limits and the goal promise most (svcore/steer.py, SWP-1), some of them far from everything tried
 
 Seeded (`seed` + the round's number): the same study gives the same rounds. Several systems: genes are the shared
 parameters; `loop.round_from_sets` expands each child to every table's scenarios.
@@ -22,10 +27,13 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore import run_pool
+from svcore import next_sets as near
+from svcore import run_pool, steer
 from svcore import study as studies
 from svcore import sweeps_common
 
+LITTER = 8
+WHY_KEPT = 200                 # as loop.WHY_KEPT
 DEFAULTS = {"mutation": 0.3, "elite": 2, "seed": 0}
 FAR = 1e12                                    # how far a table that was not run (or gave no `by`) fails
 
@@ -46,9 +54,13 @@ def settings(s: studies.Study) -> Dict[str, Any]:
 
 
 def _fitness(row: Dict[str, Any]) -> Tuple[int, float]:
-    """Smaller is better: (0, rank) for a set that holds, (1, how far it fails) for one that does not."""
+    """Smaller is better: (0, rank) for a set that holds, (1, how far it is from the limits) for one that does not, (2, 0)
+    when that is not known."""
     if row.get("feasible") and row.get("rank") is not None:
         return 0, float(row["rank"])
+    if row.get("away") is not None:
+        d = float(row["away"]["total"])
+        return (2, 0.0) if np.isnan(d) else (1, d)
     by = 0.0
     for p in row.get("tables", []):
         if p.get("status") == "pass":
@@ -96,6 +108,7 @@ def breed(pool: run_pool.Pool, par: np.ndarray, want: int, cfg: Dict[str, Any], 
     """`want` children of the parents (best first): new, held by the conditions, each a set of the envelope."""
     radix = np.array([int(r or 1) for r in pool.radix], dtype=np.int64)
     n, d = par.shape
+    words = np.array([(v := pool.axes[axes[0]].values) is not None and v.dtype == object for axes in pool.digits], bool)
     pop = par[:max(2, int(cfg["population"]))] if n else par
     m = len(pop)
     seen: Set[int] = set()
@@ -108,6 +121,8 @@ def breed(pool: run_pool.Pool, par: np.ndarray, want: int, cfg: Dict[str, Any], 
             hit[rng.integers(d)] = True                   # a child always moves at least one gene
         step = rng.integers(1, reach + 1, size=d) * rng.choice(np.array([-1, 1]), size=d)
         g[hit] = np.clip(g[hit] + step[hit], 0, radix[hit] - 1)
+        for j in np.flatnonzero(hit & words):                # a word has no neighbours: any of them
+            g[j] = rng.integers(radix[j])
         return g
 
     def pick() -> np.ndarray:
@@ -154,16 +169,29 @@ def next_sets(s: studies.Study, k: int, names: List[str]) -> Tuple[pd.DataFrame,
                                  "with no step - give it one (start:step:end) or choose the next round another way.")
     cfg = settings(s)
     want = max(1, int(s.next.batch))
+    kn: Any = None
     try:
-        rows = sweeps_common.rank(s)["rows"]
+        kn = near.known_of(s, names, refine=False)
+        rows = kn.rows
     except sweeps_common.StudyError:
         rows = []
-    par, _ = parents(pool, rows)
+    par, fit = parents(pool, rows)
+    known = sum(1 for f in fit if f[0] < 2)
+    par = par[:known] if known else par
     rng = np.random.default_rng([cfg["seed"], k])
     extra: Dict[str, Any] = {"strategy": "genetic", "genetic": dict(cfg), "parents": int(min(len(par), cfg["population"]))}
     if not len(par):
         sets = pool.pick("spread", want)["sets"]
         extra["first_generation"] = True
     else:
-        sets = breed(pool, par, want, cfg, rng)
+        litter = breed(pool, par, max(2 * want, min(LITTER * want, 240)), cfg, rng)
+        if kn is not None and known:
+            coded = np.array([[kn.space.code(j, v) for j, v in enumerate(x)] for x in litter[names].itertuples(index=False, name=None)], float).reshape(-1, len(names))
+            taken = {tuple(kn.space.code(j, v) for j, v in enumerate(t)) for t in pool.taken}
+            got = steer.Steer(kn.space, kn.space.words, kn.runs, seed=cfg["seed"] + k).choose(want, taken, only=coded, explore=near.explore_of(s, kn),
+                                                                                              strangers=max(20, len(coded) // 3) * (1 + 2 * kn.idle))
+            sets = pd.DataFrame([{n: kn.space.value(j, v) for j, (n, v) in enumerate(zip(names, p.x))} for p in got], columns=names)
+            extra["why"] = [{"values": v, **near._said(p, kn, names)["why"]} for v, p in zip(sets.to_dict("records"), got)][:WHY_KEPT]
+        else:
+            sets = litter
     return sets[names].reset_index(drop=True), extra

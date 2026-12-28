@@ -237,13 +237,14 @@ def _next(a: argparse.Namespace) -> int:
     if a.json:
         print(json.dumps(r, ensure_ascii=False, default=float))
     elif r["exhausted"]:
-        print(_held(r) or "Nothing left to propose at the smallest step of the search space.")
+        print(_held(r) or "Nothing left to propose: every combination of the search space was run.")
     else:
         if _held(r):
             print(_held(r))
         c = r["counts"]
         print(f"Round {r['round']}: {c['candidates']} candidate values -> {c['runs']} runs "
-              f"(refine {c['refine']}, boundary {c['boundary']}, gap {c['gap']}); written: {', '.join(r['files'])}")
+              f"(towards the limits {c['limits']}, near the best {c['refine']}, at the edge of a limit {c['boundary']}, "
+              f"far from everything tried {c['explore']}, missing in a table {c['gap']}); written: {', '.join(r['files'])}")
     return EXIT_EXHAUSTED if r["exhausted"] else EXIT_OK
 
 
@@ -358,6 +359,15 @@ def studies_load(path: str):
     return _load(path)
 
 
+def _reached(s: Any) -> List[str]:
+    """After a round: how many combinations meet every limit, or how far the nearest is from each."""
+    from svcore import reach, sweeps_common
+    try:
+        return reach.lines(reach.of(sweeps_common.rank(s, detail=True)))
+    except sweeps_common.StudyError:
+        return []
+
+
 def _print_status(st: dict, say: Callable[[str], None] = print) -> None:
     c = st["counts"]
     say(f"Round {st['round']}: done {c['done']}, failed {c['failed']}, running {c['submitted']}, missing {c['missing']}"
@@ -443,7 +453,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             if _held(prop):
                 say(_held(prop))
             if prop["exhausted"] or not prop["runs"]:
-                say("Nothing else is left to propose." if prop.get("held") else "Nothing left to propose at the smallest step: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
+                say("Nothing else is left to propose." if prop.get("held") else "Nothing left to propose - every combination was run: type finer or wider values (study-set --column NAME=param:START:STEP:END), "
                     "or choose another way (study-set --strategy).")
                 ended.append("exhausted")
                 return EXIT_EXHAUSTED
@@ -483,6 +493,8 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
         # one: the best unchanged for two rounds) - --max-rounds only caps it
         s = loop.keep_scales(_load(a.study))
         loop.append_point(s, loop.measure(s))
+        for line in _reached(s):
+            say(line)
         if halted(s):
             loop.mark(s, stop="stopped")
             say("Stopped: asked by study-stop.")
@@ -491,7 +503,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
         why = loop.stop_reason(s, loop.counted_points(s), rounds, t0)
         if why:
             ended.append(why)
-            if loop.next_settings(s)["stop"] is not None:
+            if loop.next_settings(s)["stop"] is not None or why == "no_solution":
                 loop.mark(s, stop=why)
             say(f"Stopped: {STOP_WORDS.get(why, why)}.")
             return code
@@ -501,7 +513,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
 END_WORDS = {"runs_ended": "every run's program ended", "results_in": "every run's result came back",
              "time_limit": "its time limit (status.timeout_s)", "queue_gone": "its runs left the farm's queue",
              "stopped": "Stop now"}
-STOP_WORDS = {"converged": "the best no longer improves", "target": "the goal's value was reached",
+STOP_WORDS = {"converged": "the best no longer improves", "no_solution": "no solution was found - no combination meets every limit, and the last rounds came no nearer", "target": "the goal's value was reached",
               "max_rounds": "the rounds the study allows were run", "max_runs": "the runs the study allows were run",
               "time": "the time the study allows is over"}
 

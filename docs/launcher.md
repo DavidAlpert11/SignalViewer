@@ -114,22 +114,28 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
 |---|---|---|
 | **the next of the values typed** | the combinations not run yet, in order or spread | `"strategy": "pool"` |
 | **all that are left** | every combination typed that was not sent yet | `"strategy": "left"` |
-| **near the best, in finer steps** | around the best combinations, their edges and gaps | `"strategy": "near"` |
+| **near the best, in finer steps** | by the limits and the goal together: towards the limits while nothing meets them, then a better goal inside them (below) | `"strategy": "near"` |
 | **around ★, finer steps** | the best with one input moved at a time, half way to what was run beside it; untick an input to leave it (*Look closer around ★* in Results opens it) | `"strategy": "near", "around": {"of": "best", "not": ["gain"]}` |
-| **genetic** | new combinations made from the best ones | `"strategy": "genetic"` |
+| **genetic** | new combinations made from the best ones, or from those nearest to the limits | `"strategy": "genetic"` |
 | **my optimizer** | the combinations a program of yours writes | `"strategy": "external"` |
 | **values typed for this round** | ranges typed for one round | `"strategy": "manual"` |
 
 - Values you changed in *Columns and goal* since the last round are what the next one runs (*the values I typed*), and the screen says what changed.
 - No way of choosing goes outside the range you typed. *Near the best* goes to finer steps between the values of a range (`20 to 100 step 20`); a list (`10, 20,
   40`) keeps to its values. Only *around ★* goes between the values of a list, when you tick that input. When nothing is left, *Type finer values* leads to the columns.
-- **My optimizer** gets `{{state}}` (a JSON with every run, the goal and what was tried) and writes `{{out}}` (a CSV, a column per parameter). It runs only when you
+- **How the limits lead the search** (*near the best* and *genetic*): every run says how far it is from each limit - in its worst scenario, each limit on its own scale - and from
+  all the runs the app learns which parameter moves which limit. While no combination meets them all, the next ones are chosen to come nearer to all of them together; the goal decides only between equals.
+  Once some do, the goal improves inside the limits, along their edge too, where the best often is. A few runs of every round go far from everything tried, more of them when nothing improves
+  (`next.explore`, 0.15). A run that failed is not known, not far. A parameter of words (`soft, hard`) is searched like any other. After each round the app says how many meet every limit, and how far
+  the nearest is from each. No solution: that is said, with the nearest combination and the limit that keeps it out - never *converged*.
+- **My optimizer** gets `{{state}}` (a JSON with every run, how far it is from each limit - `distance`, `limits` -, the goal and what was tried) and writes `{{out}}` (a CSV, a column per parameter). It runs only when you
   press *Ask my optimizer*. `examples/run_envelope/my_optimizer.py` and `optuna_optimizer.py` are ones to copy.
 - **Scenarios:** *Every scenario for each combination* (the default), *One per combination (sampled)* to spend less, or *Chosen scenarios*. A combination that
   missed some is completed in the next round.
 
 **Round after round by itself.** *Run ▸ More ▸ Run until a stop condition* goes on alone until the first of: a number of rounds or runs, the best improving by less
-than so much, the goal reaching a value, or hours. With nothing set it stops when the best is the same for two rounds, 12 rounds at most.
+than so much, the goal reaching a value, or hours. With nothing set it stops when the best is the same for two rounds, 12 rounds at most - or, while nothing meets the limits, when the nearest combination has come no nearer for six rounds: no solution
+found.
 
 ### Several outputs with weights
 

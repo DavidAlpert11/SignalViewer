@@ -1,0 +1,94 @@
+"""SWP-1: what the rounds so far say of the limits - after every round: how many combinations meet all of them, how far the
+nearest one is from each, whether it came nearer since the round before; and when a search that found nothing has nothing
+more to learn (`stuck`). Read off the ranking (`sweeps_common.rank(detail=True)`), nothing is kept."""
+from __future__ import annotations
+
+import math
+from typing import Any, Dict, List, Optional, Sequence
+
+NEARER = 0.01                   # the nearest has come nearer: by one part in a hundred at least
+STUCK_ROUNDS = 6                # so many rounds with none nearer, and
+STUCK_FROM = 8                  # so many rounds in all: no solution was found
+
+
+def _num(x: Any) -> Optional[float]:
+    return float(x) if x is not None and math.isfinite(x) else None
+
+
+def nearest(rows: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The combination nearest to all the limits together (None: not one is known)."""
+    known = [r for r in rows if _num(r["away"]["total"]) is not None]
+    return min(known, key=lambda r: (not r["feasible"], r["away"]["total"])) if known else None
+
+
+def _each(r: Dict[str, Any], limits: Sequence[Dict[str, Any]], many: bool) -> List[Dict[str, Any]]:
+    a = r["away"]
+    return [{"limit": x["limit"], **({"table": x["table"]} if many else {}), "by": _num(b), "far": _num(f), **({"in": w} if w else {})}
+            for x, b, f, w in zip(limits, a["margins"], a["far"], a["where"])]
+
+
+def of(ranked: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """{meets, sets, unknown, closest: {values, total, round, limits: [{limit, by, far, in}], blocks}, rounds: [{round, sets,
+    meets, total, nearer}]}; None: the study has no limit. `by` is in the limit's own units (+ broken, - met). `meets` and
+    `total` of a round count all the rounds up to it; `nearer`: true / false against the round before, None for the first.
+    blocks: the limit that keeps the closest one out - the farthest on its own scale."""
+    rows, limits = ranked.get("rows") or [], ranked.get("limits") or []
+    if not limits or not rows or "away" not in rows[0]:
+        return None
+    many = len({x["table"] for x in limits}) > 1
+    rounds: List[Dict[str, Any]] = []
+    meets, best = 0, None
+    for k in sorted({r["away"]["round"] for r in rows}):
+        mine = [r for r in rows if r["away"]["round"] == k]
+        meets += sum(1 for r in mine if r["feasible"])
+        got = nearest(mine)
+        d = None if got is None else 0.0 if got["feasible"] else float(got["away"]["total"])
+        was = best
+        if d is not None and (best is None or d < best):
+            best = d
+        rounds.append({"round": k, "sets": len(mine), "meets": meets, "here": sum(1 for r in mine if r["feasible"]), "total": best,
+                       "nearer": None if len(rounds) == 0 or best is None else was is None or best < was * (1 - NEARER)})
+    top = nearest(rows)
+    closest = None
+    if top is not None:
+        each = _each(top, limits, many)
+        worst = max(range(len(each)), key=lambda i: each[i]["far"] or 0.0)
+        closest = {"values": top["values"], "total": 0.0 if top["feasible"] else float(top["away"]["total"]), "round": top["away"]["round"], "limits": each,
+                   "blocks": None if top["feasible"] or not each[worst]["far"] else worst}
+    return {"meets": meets, "sets": len(rows), "unknown": sum(1 for r in rows if not r["feasible"] and _num(r["away"]["total"]) is None),
+            "closest": closest, "rounds": rounds}
+
+
+def lines(r: Optional[Dict[str, Any]]) -> List[str]:
+    """The same in words, for the command line."""
+    if r is None or not r["rounds"]:
+        return []
+    now, top = r["rounds"][-1], r["closest"]
+    if r["meets"]:
+        return [f"{r['meets']} of {r['sets']} combinations meet every limit ({now['here']} of them from round {now['round']})."]
+    out = [f"None of {r['sets']} combinations meets every limit yet."]
+    if top is not None:
+        def each(x: Dict[str, Any]) -> str:
+            return x["limit"] + ": " + ("not known" if x["by"] is None else f"{abs(x['by']):.4g} over" if x["far"] else "met")
+        out.append("The nearest (" + ", ".join(f"{k} {v:g}" if isinstance(v, (int, float)) else f"{k} {v}" for k, v in top["values"].items()) + "): "
+                   + "; ".join(map(each, top["limits"])) + "."
+                   + {None: "", True: " Nearer than the round before.", False: " No nearer than the round before."}[now["nearer"]])
+        if top["blocks"] is not None and len(top["limits"]) > 1:
+            out.append(f"What keeps it out most: {top['limits'][top['blocks']]['limit']}.")
+    return out
+
+
+def point(ranked: Dict[str, Any]) -> Dict[str, Any]:
+    """What a round's progress point keeps of it."""
+    r = of(ranked)
+    return {} if r is None else {"meets": r["meets"], "away": None if r["closest"] is None else r["closest"]["total"]}
+
+
+def stuck(pts: Sequence[Dict[str, Any]]) -> bool:
+    """Nothing meets the limits, and the nearest has not come nearer for STUCK_ROUNDS rounds: said as *no solution found*,
+    never as converged. The next press goes on all the same."""
+    if len(pts) < STUCK_FROM or any(p.get("meets") != 0 for p in pts):
+        return False
+    d = [math.inf if p.get("away") is None else float(p["away"]) for p in pts]
+    was = min(d[:-STUCK_ROUNDS])
+    return not min(d) < was * (1 - NEARER) if math.isfinite(was) else not math.isfinite(min(d))

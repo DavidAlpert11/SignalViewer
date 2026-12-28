@@ -33,7 +33,7 @@ from svcore.atomic import atomic_write, read_text
 from svcore.launch import outside, pace
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import around, branches, next_sets, night, ran_before, round_edit, study_lock, sweeps_common, typed_left, typed_values, whole
+from svcore import around, branches, next_sets, night, ran_before, reach, round_edit, study_lock, sweeps_common, typed_left, typed_values, whole
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -451,7 +451,8 @@ def start_round(s: studies.Study, save: bool = True, cap: Optional[int] = None) 
 
 
 def _numbers_to_run(s: studies.Study, names: Sequence[str]) -> None:
-    """The start grid is made of numbers: a parameter with no values, or with words, was sent as 0 without a word."""
+    """A parameter with no values was sent as 0 without a word. Words alone are its values (SWP-1); numbers and words mixed
+    (`20, 40x`) are a mistake."""
     from svcore import run_pool
     for n in names:
         p = s.search.params.get(n)
@@ -461,10 +462,9 @@ def _numbers_to_run(s: studies.Study, names: Sequence[str]) -> None:
             a = run_pool.axis_of(n, p)
         except run_pool.PoolError as e:
             raise L.LauncherError(str(e)) from None
-        if a.values is not None and a.values.dtype == object:
-            raise L.LauncherError(f"{n} has values that are not numbers ({', '.join(map(str, a.values[:4]))}), and round 1's start "
-                                  "grid takes numbers only: choose another way beside Round 1 takes (the first, a "
-                                  "spread, all of it), or correct the values in Columns and goal.")
+        if a.values is not None and a.values.dtype == object and any(isinstance(v, float) or v[:1].isdigit() for v in a.values):
+            raise L.LauncherError(f"{n} has values that are not numbers beside numbers ({', '.join(map(str, a.values[:4]))}): correct them in Columns "
+                                  "and goal, or use words alone.")
 
 
 def start_sets(s: studies.Study) -> Any:
@@ -484,8 +484,10 @@ def start_sets(s: studies.Study) -> Any:
     else:
         _numbers_to_run(s, names)
         space = next_sets.Space(s, names, np.zeros((0, len(names))))
-        grid = space.grid([plan.count(n) for n in names])
+        grid = space.grid([len(space.params[j]["words"]) if words else plan.count(n) for j, (n, words) in enumerate(zip(names, space.words))])     # (every word)
         grid = grid[space.allowed(grid)]
+        if any(space.words):
+            grid = space.frame(grid).to_numpy(dtype=object)
     if not len(grid):
         raise L.LauncherError("The envelope gives no set to run: every set was run already, or the conditions on the "
                               "inputs (or the 'where') leave none - widen the envelope or change the condition.")
@@ -888,13 +890,13 @@ def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
         return next_sets.next_runs(s, write=True)
     if up.kind != "new":
         return {"study": s.name, "round": up.round, "written": False, "folder": "", "files": [], "candidates": [], "runs": [],
-                "counts": {"candidates": 0, "runs": 0, "refine": 0, "boundary": 0, "gap": 0}, "pending": 0, "exhausted": True, "around": around.look(s)}
+                "counts": {"candidates": 0, "runs": 0, **dict.fromkeys(COUNTED, 0)}, "pending": 0, "exhausted": True, "around": around.look(s)}
     rs = edited(s, up)
     apart = _held(up, rs) if rs is not None else None
     if rs is not None and apart and all(x.off for x in rs):          # K7: only what a round not counted ran already
         return {"study": s.name, "round": up.round, "written": False, "folder": "", "files": [], "candidates": [], "runs": [],
-                "counts": {"candidates": 0, "runs": 0, "refine": 0, "boundary": 0, "gap": 0}, "pending": 0, "exhausted": True, "held": apart}
-    if rs is None and up.runs and not one and not studies.round_choice(s, "not_counted") and next_settings(s)["strategy"] == "near" and not up.extra.get("branches") and not up.extra.get("completed") and up.runs[0].reason in ("refine", "boundary", "gap"):
+                "counts": {"candidates": 0, "runs": 0, **dict.fromkeys(COUNTED, 0)}, "pending": 0, "exhausted": True, "held": apart}
+    if rs is None and up.runs and not one and not studies.round_choice(s, "not_counted") and next_settings(s)["strategy"] == "near" and not up.extra.get("branches") and not up.extra.get("completed") and up.runs[0].reason in COUNTED:
         return next_sets.next_runs(s, write=True)    # its own notes on each set
     if rs is None:
         p = propose(s)
@@ -921,7 +923,7 @@ def _write_next(s: studies.Study, shown: Optional[str]) -> Dict[str, Any]:
         v = {n: v.get(n) for n in names}
         seen.setdefault(tuple(map(str, v.values())), {"values": v, "reason": x["reason"], "note": ""})
     return {"study": s.name, "round": r.round, "written": True, "folder": r.folder, "files": files, "candidates": list(seen.values()), "runs": runs,
-            "counts": {"candidates": len(seen), "runs": p["runs"], **{w: sum(1 for c in seen.values() if c["reason"] == w) for w in ("refine", "boundary", "gap")}},
+            "counts": {"candidates": len(seen), "runs": p["runs"], **{w: sum(1 for c in seen.values() if c["reason"] == w) for w in COUNTED}},
             "pending": 0, "exhausted": False, **({"held": apart} if apart else {}), **({"around": up.extra["around"]} if "around" in up.extra else {})}
 
 
@@ -1390,17 +1392,26 @@ def _chosen_round(s: studies.Study, strategy: Optional[str] = None, manual: Opti
     if how == "near":
         r = next_sets.next_runs(s, write=save, held=True)
         if not save and r["runs"]:
-            studies.add_round(s, studies.Round(round=k, folder=r["folder"], extra={"strategy": "near", "around": r["around"]}, proposals=[studies.Proposal(
+            studies.add_round(s, studies.Round(round=k, folder=r["folder"], extra={"strategy": "near", "around": r["around"], **_whys(r)}, proposals=[studies.Proposal(
                 run_id=x["run_id"], table=x["table"], values=x["values"], reason=x["reason"], state="pending") for x in r["runs"]]))
         if r["written"]:
             s2 = studies.load(s.path)
-            s2.history[-1].extra.update(strategy="near", around=r["around"])
+            s2.history[-1].extra.update(strategy="near", around=r["around"], **_whys(r))
             studies.save(s2)
         return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"], "files": r["files"]}
     names, sets, extra = _engine(s, how, manual, k)
     if not len(sets):
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
     return round_from_sets(s, k, names, sets, REASONS[how], extra, save=save, cap=cap)
+
+
+WHY_KEPT = 200                  # a round's combinations whose reason is kept in the study file (the first ones)
+
+
+def _whys(r: Dict[str, Any]) -> Dict[str, Any]:
+    """Why each combination of the round was chosen, beside its values - for the table of the runs."""
+    got = [{"values": c["values"], **c["why"]} for c in (r.get("candidates") or [])[:WHY_KEPT] if c.get("why")]
+    return {"why": got} if got else {}
 
 
 def _around_round(s: studies.Study, b: Dict[str, Any], save: bool, cap: Optional[int]) -> Dict[str, Any]:
@@ -1424,6 +1435,7 @@ def _typed(s: studies.Study) -> Any:
         return None
 
 
+COUNTED = ("limits", "refine", "boundary", "explore", "gap")          # near the best says how many of each
 REASONS = {"pool": "pool", "left": "pool", "manual": "manual", "external": "external", "genetic": "genetic", "near": "refine"}
 
 
@@ -1441,7 +1453,7 @@ def _engine(s: studies.Study, how: str, manual: Optional[Dict[str, Any]], k: int
                 if key not in seen:
                     seen.add(key)
                     rows.append(row)
-            return names, rows, {"strategy": "near"}
+            return names, rows, {"strategy": "near", **_whys(r)}
         if how == "external":
             sets, extra = external_sets(s, k, names)
         elif how == "left":                              # T3: every typed combination not sent yet
@@ -1555,10 +1567,19 @@ def _state(s: studies.Study, k: int, names: List[str], want: int) -> Dict[str, A
     from svcore import run_pool
     pool = run_pool.of_study(s)
     try:
-        rows = sweeps_common.rank(s)["rows"]
+        ranked = sweeps_common.rank(s, detail=True)
     except sweeps_common.StudyError:
-        rows = []
+        ranked = {"rows": [], "limits": []}
+    rows = ranked["rows"]
+
+    def number(x: Any) -> Optional[float]:
+        return float(x) if x is not None and np.isfinite(x) else None
+    sign = [1.0 if t.objective.sense == "min" else -1.0 for t in s.tables]
     return {
+        # SWP-1: every limit with its scale (one unit of `far`), and per run how far it is from each - `by` in the limit's
+        # own units (+ broken, - met), `far` over the scale, in its worst scenario; `distance`: all together (0: holds).
+        # null: not known (the run failed, or gave no such result) - not far
+        "limits": ranked["limits"],
         "study": s.name, "round": k, "want": want, "names": names,
         "envelope": {n: (s.search.params[n].extra.get("text") if n in s.search.params else "") or "" for n in names},
         "params": [{"name": a.name, **({"values": [x if isinstance(x, str) else float(x) for x in a.values]} if a.values is not None
@@ -1567,7 +1588,11 @@ def _state(s: studies.Study, k: int, names: List[str], want: int) -> Dict[str, A
         "goal": [{"table": t.id, "objective": {"expr": t.objective.expr, "sense": t.objective.sense}, "constraints": list(t.constraints)}
                  for t in s.tables],
         "runs": [{"values": r["values"], "holds": bool(r["feasible"]), "score": r["score"],
-                  "tables": {x["table"]: x["status"] for x in r.get("tables", [])}} for r in rows],
+                  "tables": {x["table"]: x["status"] for x in r.get("tables", [])}, "failed": r["away"]["failed"],
+                  "distance": number(r["away"]["total"]),
+                  "limits": [{"by": number(b), "far": number(f), **({"in": w} if w else {})}
+                             for b, f, w in zip(r["away"]["margins"], r["away"]["far"], r["away"]["where"])],
+                  "goals": [number(g * k_) for g, k_ in zip(r["away"]["goals"], sign)]} for r in rows],
         "tried": [list(x) for x in sorted(pool.taken, key=str)],
     }
 
@@ -1809,13 +1834,13 @@ def measure(s: studies.Study) -> Dict[str, Any]:
     """After a round: runs done so far and the best value found (no reference: the loop's own view)."""
     done = sum(1 for r in s.history for p in r.proposals if p.state == "done")
     try:
-        rk = sweeps_common.rank(s)
+        rk = sweeps_common.rank(s, detail=True)
     except sweeps_common.StudyError:
         rk = {"rows": []}
     best = next((x for x in rk["rows"] if x["feasible"]), None)
     out = {"round": s.history[-1].round if s.history else 0, "runs": done,
            "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
-           "gap_pct": None, "at": outside.now(), "goal": goal_of(s), "goal_own": _own_names(goal_of(s), s)}
+           "gap_pct": None, "at": outside.now(), "goal": goal_of(s), "goal_own": _own_names(goal_of(s), s), **reach.point(rk)}
     if rk.get("monteCarlo") is not None:
         # MC: a round of more samples only is not a round the best "stayed" (convergence skips it); while the leaders
         # can still be told apart by more samples the loop has not converged
@@ -2337,15 +2362,18 @@ def named_values(values: Optional[Dict[str, Any]], s: Optional[studies.Study]) -
     return {names.get(k, k): v for k, v in values.items()}
 
 
-STOP_STATES = ("converged", "target", "max_rounds", "max_runs", "exhausted", "time", "stopped")
+STOP_STATES = ("converged", "no_solution", "target", "max_rounds", "max_runs", "exhausted", "time", "stopped")
 
 
 def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: float) -> Optional[str]:
     """EV5 `next.stop` - the first that holds: max_rounds (rounds this run of the loop), max_runs (runs done in all),
     converge_rounds / converge_pct (the best better by less than pct % over that many rounds; 0 %: unchanged),
     target (the goal's value reached with every condition held), hours. No `next.stop`: today's rule (the best
-    unchanged for two rounds)."""
+    unchanged for two rounds). With no end of the user's (rounds, runs, hours): no combination meets the limits and the
+    nearest comes no nearer (`reach.stuck`) - no solution found, never "converged"."""
     rules = next_settings(s)["stop"]
+    if not any((rules or {}).get(x) for x in ("max_rounds", "max_runs", "hours")) and reach.stuck(judged_points(pts, s)):
+        return "no_solution"
     if rules is None:
         return "converged" if converged(pts, s) else None
     num = lambda k: float(rules[k]) if isinstance(rules.get(k), (int, float)) and not isinstance(rules.get(k), bool) and rules[k] > 0 else None   # noqa: E731
@@ -2425,7 +2453,7 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
         s = studies.load(s.path)
         why = stop_reason(s, counted_points(s), (s.history[-1].round if s.history else 0) - start, t0)
         if why:
-            if rules is not None:
+            if rules is not None or why == "no_solution":
                 mark(s, stop=why)
             return 0
     if rules is not None and points(s):
@@ -2580,7 +2608,7 @@ def tried(s: studies.Study, ranked: Optional[Dict[str, Any]] = None) -> List[Dic
     the ranking it was read from."""
     feas: Dict[tuple, bool] = {}
     try:
-        rk = sweeps_common.rank(s)
+        rk = sweeps_common.rank(s, detail=ranked is not None)
         if ranked is not None:
             ranked.update(rk)
         for row in rk["rows"]:
@@ -2831,7 +2859,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "changes": None if running_now else _changes_or_none(s),
             "table_changes": [] if running_now else _table_changes_or_none(s),
             "failed_round": None if running_now or look else _failed_round(s),        # V2, V5: the last round's failed runs, for its one line
-            "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
+            "reach": reach.of(ranked), "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
             "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
                          "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s),

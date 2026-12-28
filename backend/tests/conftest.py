@@ -4,6 +4,9 @@ loopback names (see LocalOnlyMiddleware), so the tests add that one name on purp
 import os
 
 os.environ.setdefault("SV_ALLOWED_HOSTS", "testserver")
+# a worker per core (`-n auto`), each with one numpy thread: with four each, small matrices took ten times as long
+for _k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):
+    os.environ.setdefault(_k, "1")
 # P5: no test touches the real network (the ground now fetches elevation when allowed); a test that wants
 # the online path removes this with monkeypatch and fakes urlopen
 os.environ.setdefault("SV_OFFLINE", "1")

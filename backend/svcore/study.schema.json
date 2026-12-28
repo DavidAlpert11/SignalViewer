@@ -1059,8 +1059,10 @@
         },
         "reason": {
          "enum": [
+          "limits",
           "refine",
           "boundary",
+          "explore",
           "gap",
           "start",
           "pool",

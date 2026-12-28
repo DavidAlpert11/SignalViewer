@@ -24,14 +24,16 @@ import datetime
 import hashlib
 import itertools
 import os
+from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import pandas as pd
 
-from svcore import counted, ran_before
+from svcore import counted, ran_before, steer
 from svcore import study as studies
 from svcore.around import agreed
+from svcore.how_far import spread
 from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.analysis import best_set
 from svcore.sweep.evaluate import Prepared
@@ -59,11 +61,23 @@ def _typed(name: str, p: studies.SearchParam) -> studies.SearchParam:
         return p
     if a.values is None:
         return studies.SearchParam(min=a.lo, max=a.hi, log=a.log, extra=p.extra)
-    try:
-        vals = [float(v) for v in a.values]
-    except (TypeError, ValueError):                 # text values (a mode, a name): not a numeric axis
+    if a.values.dtype == object:                    # words (a mode, a name): `words_of`
         return p
+    vals = [float(v) for v in a.values]
     return studies.SearchParam(min=min(vals), max=max(vals), values=vals, extra=p.extra) if vals else p
+
+
+def words_of(name: str, p: studies.SearchParam) -> List[Any]:
+    """The values of a parameter that holds words (`soft, hard`; `1, 2, auto`) in the order typed; [] for one of numbers.
+    A word is known to the search by its place here, and one is as far from the next as from the last."""
+    if not str(p.extra.get("text") or "").strip():
+        return []
+    from svcore import run_pool
+    try:
+        a = run_pool.axis_of(name, p)
+    except run_pool.PoolError:
+        return []
+    return list(dict.fromkeys(a.values.tolist())) if a.values is not None and a.values.dtype == object else []
 
 
 REFINE = (8, 10, 5, 4, 2)   # near the best goes down to about an eighth of a typed range's step - the first part that keeps
@@ -93,12 +107,12 @@ class Space:
     """The allowed values per shared parameter: bounds, the smallest step (or a list), integer, log scale. refine: near
     the best's (between the values of a typed range, D2); else what was typed (round 1's grid)."""
 
-    def __init__(self, s: studies.Study, names: Sequence[str], tried: np.ndarray, refine: bool = False):
+    def __init__(self, s: studies.Study, names: Sequence[str], tried: np.ndarray, refine: bool = False, linked: Optional[bool] = None):
         self.names = list(names)
         self.params: List[Dict[str, Any]] = []
         self.constraints = [*s.search.constraints, *input_limits(s, self.names)]
-        self.links: List[List[int]] = []        # refine: the parameters that move together, value k of each
-        if refine:
+        self.links: List[List[int]] = []        # refine (or `linked`): the parameters that move together, value k of each
+        if refine if linked is None else linked:
             group: Dict[str, List[int]] = {}
             for k, n in enumerate(self.names):
                 link = str((s.search.params.get(n) or studies.SearchParam()).extra.get("link") or "")
@@ -107,12 +121,19 @@ class Space:
             self.links = [g for g in group.values() if len(g) > 1]
         for k, n in enumerate(self.names):
             p = _typed(n, s.search.params.get(n) or studies.SearchParam())
+            words = words_of(n, p)
+            if words:
+                self.params.append({"lo": 0.0, "hi": float(len(words) - 1), "step": 1.0, "values": np.arange(len(words), dtype=float),
+                                    "more": np.zeros(0), "int": True, "log": False, "words": words})
+                continue
             if refine:
                 p = _refined(p)
             col = tried[:, k] if len(tried) else np.array([])
             # W4: what the user agreed to in *Look closer* is inside, whatever was typed (never in round 1's grid)
             more = agreed(s, n) if refine or len(tried) else []
             vals = np.array(sorted({*p.values, *more}), float) if p.values else None
+            if vals is not None and any(k in g for g in self.links):       # value k of each: in the order typed, up beside down
+                vals = np.array(list(dict.fromkeys([*(p.values or []), *more])), float)
             # a list of values with no bounds is its own range: at 0..1 round 1 of "10, 20" had no set to run (CO-1)
             seen = vals if vals is not None else col
             lo = p.min if p.min is not None else (float(np.nanmin(seen)) if len(seen) else 0.0)
@@ -125,6 +146,30 @@ class Space:
                 step = max(1.0, round(step))
             self.params.append({"lo": float(lo), "hi": float(hi), "step": float(step or 0), "values": vals,
                                 "more": np.array(more, float), "int": bool(p.integer), "log": bool(p.log) and lo > 0})
+
+    @property
+    def words(self) -> List[bool]:
+        return ["words" in p for p in self.params]
+
+    def code(self, k: int, v: Any) -> float:
+        """A value of parameter k as the search holds it: the number, or a word's place (nan: not a value of it)."""
+        words = self.params[k].get("words")
+        if words is None:
+            return float(v) if _is_number(v) else np.nan
+        return next((float(i) for i, w in enumerate(words) if w == v or str(w) == str(v)), np.nan)
+
+    def value(self, k: int, c: float) -> Any:
+        """The other way: the number, or the word."""
+        words = self.params[k].get("words")
+        return float(c) if words is None else words[int(c)]
+
+    def frame(self, pts: np.ndarray) -> pd.DataFrame:
+        """The combinations with their words, as the conditions read them."""
+        df = pd.DataFrame(pts, columns=self.names)
+        for k, p in enumerate(self.params):
+            if "words" in p:
+                df[self.names[k]] = np.array([self.value(k, c) if np.isfinite(c) else None for c in pts[:, k]], dtype=object)
+        return df
 
     def snap(self, x: np.ndarray) -> np.ndarray:
         """Each coordinate onto its allowed values (rounded to 12 digits so equal values compare equal)."""
@@ -174,7 +219,7 @@ class Space:
     def min_step(self, k: int) -> float:
         p = self.params[k]
         if p["values"] is not None:
-            return float(np.min(np.diff(p["values"]))) if len(p["values"]) > 1 else 1.0
+            return float(np.min(np.abs(np.diff(p["values"])))) if len(p["values"]) > 1 else 1.0
         return p["step"] or 1e-9
 
     def allowed(self, pts: np.ndarray) -> np.ndarray:
@@ -187,7 +232,7 @@ class Space:
             for a in at[1:]:
                 ok &= a == at[0]
         if self.constraints and len(pts):
-            df = pd.DataFrame(pts, columns=self.names)
+            df = self.frame(pts)
             for c in self.constraints:
                 try:
                     ok &= row_formula(df, c) != 0
@@ -538,32 +583,89 @@ def _is_number(v: Any) -> bool:
         return False
 
 
+EXPLORE = 0.15                 # the part of a round that goes far from everything tried; more of it while the rounds bring nothing better
+MOST_EXPLORE = 0.5
+
+
+@dataclass
+class Known:
+    """What a study's runs so far say, as the choice of the next ones reads it (`known_of`)."""
+    space: Space
+    rows: List[Dict[str, Any]]               # the ranking's rows that are in the space, in its order
+    runs: steer.Runs
+    limits: List[Dict[str, Any]]
+    ranking: Dict[str, Any]
+    idle: int = 0                            # the last rounds that brought nothing better (nothing nearer to the limits)
+
+
+def _idle(runs: steer.Runs, rounds: np.ndarray) -> int:
+    """How many of the last rounds in a row brought nothing better."""
+    if not len(rounds):
+        return 0
+    best = steer.order_of(runs)[0]
+    near = steer.closeness(runs)
+    as_good = runs.holds & (runs.goal <= runs.goal[best]) if runs.holds[best] else near <= near[best] * 1.01
+    first = rounds[as_good].min() if as_good.any() else rounds.min()
+    return int((np.unique(rounds) > first).sum())
+
+
+def known_of(s: studies.Study, names: Sequence[str], frames: Optional[Dict[str, pd.DataFrame]] = None, refine: bool = True) -> Known:
+    """The study's runs against its limits and its goal (svcore/steer.py): near the best, the genetic algorithm and an outside
+    optimizer all learn from this one."""
+    ranking = rank(s, frames, asked=False, detail=True)      # (rule V: a scenario added since is completed beside this round)
+    rows = ranking["rows"]
+    code = Space(s, names, np.zeros((0, len(names))), refine=refine, linked=True)
+    pts = np.array([[code.code(k, r["values"].get(c)) for k, c in enumerate(names)] for r in rows], float).reshape(-1, len(names))
+    # D1: a set outside the range typed now (or off the list) stays where it was run, and out of this: moved to the edge
+    # with its score, the round went around a value nobody measured
+    ins = Space(s, names, pts, refine=refine, linked=True).inside(pts)
+    rows, pts = [r for r, x in zip(rows, ins) if x], np.round(pts[ins], 12)
+    scale = np.array([x["scale"] for x in ranking["limits"]], float)
+    away = [r["away"] for r in rows]
+    margins = np.array([a["margins"] for a in away], float).reshape(len(rows), len(scale)) / scale
+    goals = np.array([a["goals"] for a in away], float).reshape(len(rows), len(ranking["tables"]))
+    if ranking["mode"] == "pareto" and len(rows):             # several goals: each on its own spread, weighted as the ranking weighs them
+        w = np.array([float(s.combine.weights.get(t["id"], 1.0)) for t in ranking["tables"]])
+        goals = goals / np.array([spread(goals[:, j]) for j in range(goals.shape[1])])
+        goal = (goals * w).sum(axis=1) / max(float(w.sum()), 1e-12)
+    else:
+        goal = goals.max(axis=1) if len(rows) else np.zeros(0)
+    runs = steer.Runs(pts, margins, goal, np.array([r["feasible"] for r in rows], bool), np.array([a["failed"] for a in away], bool))
+    return Known(Space(s, names, pts, refine=refine, linked=True), rows, runs, ranking["limits"], ranking,
+                 _idle(runs, np.array([a["round"] for a in away], int)))
+
+
+def explore_of(s: studies.Study, kn: Known) -> float:
+    """The part of the round that looks elsewhere: the study's own (`next.explore`), else EXPLORE - and more with every round
+    that brought nothing better, so that one area does not hold the search."""
+    share = s.next.extra.get("explore")
+    if isinstance(share, (int, float)):
+        return min(1.0, max(0.0, float(share)))
+    return min(MOST_EXPLORE, EXPLORE * (1 + max(0, kn.idle - 1) / 2))
+
+
 def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, write: bool = False,
               round_no: Optional[int] = None, held: bool = False) -> Dict[str, Any]:
-    """The /api/sweeps/next-runs shape (tests/fixtures/sweeps/next_runs.json). write=True: the round's files
+    """The /api/sweeps/next-runs shape (tests/fixtures/sweeps/next_runs.json): *near the best*, by the limits and the goal
+    together (svcore/steer.py, SWP-1). write=True: the round's files
     in `next.folder`, the proposals appended to the study's history, the study saved (as `study next`).
     K7: a set that came back in a round not counted is taken - its place is not chosen again, its result not used - so the round
     goes on to the next places. held: those it would have chosen are at the end all the same, for the caller to say (loop.py)."""
     tds = load_tables(s, frames)
     S = tds[0].shared
-    ranking = rank(s, frames, asked=False)               # (rule V: a scenario added since is completed beside this round)
+    kn = known_of(s, S, frames)
+    rows, space, pts = kn.rows, kn.space, kn.runs.x
     k = round_no if round_no is not None else (max((r.round for r in s.history), default=0) + 1)
-    rows = ranking["rows"]
-    pts = np.array([[np.nan if r["values"][c] is None else float(r["values"][c]) for c in S] for r in rows], float) \
-        if rows else np.zeros((0, len(S)))
-    # D1: a set outside the range typed now (or off the list) stays where it was run, and out of this: moved to the edge
-    # with its score, the round went around a value nobody measured
-    ins = Space(s, S, pts, refine=True).inside(pts)
-    rows, pts = [r for r, x in zip(rows, ins) if x], np.round(pts[ins], 12)
-    space = Space(s, S, pts, refine=True)
+
+    def key_of(values: Dict[str, Any], td: TableData) -> Point:
+        got = [(space.code(j, values.get(_own_name(td, c), values.get(c)))) for j, c in enumerate(S)]
+        return tuple(round(x, 12) for x in got)
     pend = s.pending()
-    pend_pts = {tuple(round(float(p.values.get(_own_name(td, c), p.values.get(c, np.nan))), 12) for c in S)
-                for p in pend for td in tds if td.spec.id == p.table}
+    pend_pts = {key_of(p.values, td) for p in pend for td in tds if td.spec.id == p.table}
     ran = {} if ran_before.again_on() else ran_before.sent(s)
-    ran_pts = {tuple(round(float(dict(v)[c]), 12) for c in cols) for (table, v), cols in
-               ((k, [_own_name(td, c) for c in S]) for k in ran for td in tds if td.spec.id == k[0]) if all(_is_number(dict(v).get(c)) for c in cols)}
+    ran_pts = {q for (table, v) in ran for td in tds if td.spec.id == table for q in [key_of(dict(v), td)] if np.isfinite(q).all()}
     want = max(1, int(s.next.batch))
-    chosen: List[Tuple[Point, str, str, List[str]]] = []
+    chosen: List[Dict[str, Any]] = []                    # {key, reason, note, tables, why}
     bases: Dict[int, None] = {}                          # W4: the combinations it goes around, to be said
 
     if not len(pts):
@@ -572,38 +674,28 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
         for x in g0[space.allowed(g0)]:
             key = tuple(round(float(v), 12) for v in x)
             if key not in pend_pts | ran_pts and len(chosen) < want:
-                chosen.append((key, "start", "a coarse grid to start from", []))
+                chosen.append({"key": key, "reason": "start", "note": "a coarse grid to start from", "tables": []})
     else:
-        # the study's sets as the engine's: one row of shared values each, holding = feasible in every table
-        g = Grid(None, pd.DataFrame(pts, columns=S))
-        feasible = np.array([r["feasible"] for r in rows], bool)
-        rank_no = np.array([r["rank"] if r["rank"] is not None else 1 << 30 for r in rows], float)
-        sense = 1.0 if ranking["mode"] == "pareto" or tds[0].spec.objective.sense == "min" else -1.0
-        value = np.array([sense * r["score"] if r["score"] is not None else np.inf for r in rows], float)
-        order = [int(i) for i in np.argsort(rank_no, kind="stable") if feasible[i]]
-        status = [[p["status"] for p in r["tables"]] for r in rows]
-        partial = np.array([int("pass" in st and "fail" in st) for st in status])
-        missing = [{"set": int(i), "tables": [p["table"] for p in rows[i]["tables"] if p["status"] == "not_run"]}
-                   for i in np.argsort(rank_no, kind="stable")
-                   if 0 < sum(x == "not_run" for x in status[i]) < len(tds) and tuple(pts[i]) not in pend_pts]
+        # a combination run in some tables only: completed first, up to its share of the round (`next.mix.gap`)
         mix = s.next.mix or {"refine": 0.5, "boundary": 0.3, "gap": 0.2}
-        kinds = ["best", "edge", "missing"]
         tot = sum(max(0.0, float(v)) for v in mix.values()) or 1.0
-        shares = {kd: int(round(want * max(0.0, float(mix.get(REASON[kd], 0))) / tot)) for kd in kinds}
-        def asked(taken: set) -> List[Dict[str, Any]]:
-            return propose(g, feasible.astype(int), kinds, want, order=order, value=value, partial=partial, missing=missing,
-                           split="manual", shares=shares, space=space, taken=sorted(taken), top=8)["suggestions"]
-
-        def at(x: Dict[str, Any]) -> Point:
-            return tuple(round(float(x["params"][c]), 12) for c in S)
-        found = sorted(asked(pend_pts | ran_pts), key=lambda x: kinds.index(x["kind"]))
+        short = [i for i, r in enumerate(rows) if 0 < sum(p["status"] == "not_run" for p in r["tables"]) < len(tds) and tuple(pts[i]) not in pend_pts]
+        gaps = [{"key": tuple(float(x) for x in pts[i]), "reason": "gap", "tables": [p["table"] for p in rows[i]["tables"] if p["status"] == "not_run"],
+                 "note": "run in " + ", ".join(p["table"] for p in rows[i]["tables"] if p["status"] != "not_run")
+                 + " but not in " + ", ".join(p["table"] for p in rows[i]["tables"] if p["status"] == "not_run")} for i in short]
+        first = gaps[:max(0, int(round(want * max(0.0, float(mix.get("gap", 0))) / tot)))]
+        engine = steer.Steer(space, space.words, kn.runs, seed=k)
+        explore = explore_of(s, kn)
+        # more than asked when some of them came back in a round not counted: those are said, and others take their place
+        got = engine.choose(want - len(first), pend_pts | ran_pts, explore=explore)
+        chosen = [*first, *(_said(p, kn, S) for p in got)]
+        chosen += gaps[len(first):len(first) + want - len(chosen)]
         if held and ran_pts:
-            found += [x for x in asked(pend_pts) if at(x) in ran_pts]
-        for x in found:
-            key = at(x)
-            chosen.append((key, REASON[x["kind"]], _note(x, rows, rank_no), x.get("tables", [])))
-            if x["kind"] != "missing" and key not in ran_pts:
-                bases.update(dict.fromkeys(i for i in (x["from"], x.get("pair")) if i is not None))
+            again = steer.Steer(space, space.words, kn.runs, seed=k).choose(want, pend_pts, explore=explore)
+            have = {c["key"] for c in chosen}
+            chosen += [_said(p, kn, S) for p in again if p.x in ran_pts and p.x not in have]
+        bases.update(dict.fromkeys(p.base for p in got if p.kind != "explore" and p.base >= 0))
+        bases.update(dict.fromkeys(engine.order[:min(AROUND_SAID, len(got))] if bases else []))
 
     # the runs: each candidate in each table (a gap only in the tables that miss it), in the table's scenarios as the
     # study's `next.scenarios` says (svcore/scenarios.py: every scenario unless chosen or sampled)
@@ -612,25 +704,26 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
     plans = scenarios.plan(s, frames, tds=tds)
     per_table = {td.spec.id: scenarios.runs_of(plans[td.spec.id], st, len(chosen), k) for td in tds}
     runs: List[Dict[str, Any]] = []
-    for i, (key, reason, note, tables) in enumerate(chosen):
+    for i, x in enumerate(chosen):
+        x["values"] = {c: space.value(j, v) for j, (c, v) in enumerate(zip(S, x["key"]))}
         for td in tds:
-            if reason == "gap" and td.spec.id not in tables:
+            if x["reason"] == "gap" and td.spec.id not in x["tables"]:
                 continue
-            base = {_own_name(td, c): _py(v) for c, v in zip(S, key)}
+            base = {_own_name(td, c): v for c, v in x["values"].items()}
             for combo in per_table[td.spec.id][i]:
                 vals = dict(base)
                 for c, v in combo.items():
                     vals[_own_name(td, str(c))] = _py(v)
                 runs.append({"run_id": run_id(s.name, k, td.spec.id, vals), "table": td.spec.id, "round": k,
-                             "reason": reason, "values": vals})
+                             "reason": x["reason"], "values": vals, **({"why": x["why"]} if x.get("why") else {})})
     runs = list({r["run_id"]: r for r in reversed(runs)}.values())[::-1]         # (its files and its counts too)
     folder = s.next.folder.replace("{{round}}", str(k))
     out = {
         "study": s.name, "round": k, "written": False, "folder": folder, "files": [],
-        "candidates": [{"values": {c: _py(v) for c, v in zip(S, key)}, "reason": reason, "note": note} for key, reason, note, _ in chosen],
+        "candidates": [{w: x[w] for w in ("values", "reason", "note", "why") if w in x} for x in chosen],
         "runs": runs,
         "counts": {"candidates": len(chosen), "runs": len(runs),
-                   **{r: sum(1 for c in chosen if c[1] == r) for r in ("refine", "boundary", "gap")}},
+                   **{r: sum(1 for c in chosen if c["reason"] == r) for r in ("refine", "boundary", "gap", "limits", "explore")}},
         "pending": len(pend), "exhausted": not chosen,
         "around": {"mode": "several", "of": [{"values": rows[i]["values"], "rank": rows[i]["rank"]}
                                              for i in sorted(bases, key=lambda i: rows[i]["rank"] or 1 << 30)[:AROUND_SAID]], "more": max(0, len(bases) - AROUND_SAID)},
@@ -641,23 +734,61 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
     return out
 
 
-def _note(x: Dict[str, Any], rows: List[Dict[str, Any]], rank_no: np.ndarray) -> str:
-    """Why, in words (the study's history and the panel show it)."""
-    i = x["from"]
-    r = int(rank_no[i]) if rank_no[i] < (1 << 30) else None
-    if x["kind"] == "missing":
-        return ("run in " + ", ".join(p["table"] for p in rows[i]["tables"] if p["status"] != "not_run")
-                + " but not in " + ", ".join(x.get("tables", [])))
-    if x["kind"] == "edge":
-        why = next((f"{p['table']}: {p['failed']['constraint']}" for p in rows[x["to"]]["tables"]
-                    if p["status"] == "fail" and p.get("failed")), "fails")
-        return f"the edge between rank {r} and a value that fails ({why})"
-    if x.get("vertex"):
-        return f"the parabola through the best value and its two neighbours on {x['param']} has its minimum here"
-    if "pair" in x:
-        return "between two of the best values"
-    d = float(x["params"][x["param"]]) - float(rows[i]["values"][x["param"]])
-    return f"refine around rank {r}: {x['param']} {'+' if d > 0 else '-'}{abs(d):g}"
+EDGE = 0.35                    # a limit expected within so much of its scale is an edge
+
+
+def _said(p: steer.Pick, kn: Known, names: Sequence[str]) -> Dict[str, Any]:
+    """Why this combination, in words (the study's history and the panel show it) and as numbers (`why`, the page's own
+    words in both languages). kind: limits / best / edge / explore; limit: the one it is about; now, expected: that limit's
+    distance (its own units, + broken) of the combination it is compared with, and what is expected here."""
+    m, scale = np.array(p.margins, float), [x["scale"] for x in kn.limits]
+    known = [j for j in range(len(kn.limits)) if np.ptp(kn.runs.margins[:, j][np.isfinite(kn.runs.margins[:, j])] if np.isfinite(kn.runs.margins[:, j]).any() else np.zeros(1)) > 0]
+    full = np.full(len(kn.limits), np.nan)
+    full[known[:len(m)]] = m[:len(known)]
+    base = kn.rows[p.base] if p.base >= 0 else None
+    why: Dict[str, Any] = {"kind": p.kind, "chance": round(p.chance, 3)}
+    if base is not None:
+        why["from"] = base["values"]
+        now = np.array(base["away"]["margins"], float) / np.array(scale) if scale else np.zeros(0)
+        moved = [(abs(p.x[j] - kn.runs.x[p.base][j]) / max(1e-12, kn.space.params[j]["hi"] - kn.space.params[j]["lo"]), j) for j in range(len(names))]
+        why["moves"] = [names[j] for d, j in sorted(moved, reverse=True) if d > 1e-9][:3]
+    else:
+        now = np.full(len(scale), np.nan)
+    if p.goal is not None and kn.ranking["mode"] != "pareto":
+        why["goal"] = float(p.goal if kn.ranking["tables"][0]["sense"] == "min" else -p.goal)
+    if p.kind == "best" and np.isfinite(full).any() and np.nanmax(full) > -EDGE:
+        why["kind"] = "edge"
+    j = -1
+    if why["kind"] == "limits" and np.isfinite(now).any():
+        j = int(np.nanargmax(now))
+    elif why["kind"] == "edge":
+        j = int(np.nanargmax(full))
+    if j >= 0:
+        why["limit"] = kn.limits[j]["limit"]
+        if len(kn.ranking["tables"]) > 1:
+            why["table"] = kn.limits[j]["table"]
+        if np.isfinite(now[j]):
+            why["now"] = float(now[j] * scale[j])
+        if np.isfinite(full[j]):
+            why["expected"] = float(full[j] * scale[j])
+    reason = {"limits": "limits", "best": "refine", "edge": "boundary", "explore": "explore"}[why["kind"]]
+    return {"key": p.x, "reason": reason, "note": note_of(why), "tables": [], "why": why}
+
+
+def note_of(why: Dict[str, Any]) -> str:
+    kind, limit = why["kind"], why.get("limit", "")
+
+    def by(v: float) -> str:
+        return f"{abs(v):.3g} " + ("over" if v > 0 else "inside")
+    if kind == "explore":
+        return "far from every combination tried: is there something better here?"
+    if kind == "limits":
+        at = f"{limit}: {by(why['now'])} in the closest so far" + (f", {by(why['expected'])} expected here" if "expected" in why else "") if "now" in why else "the limits"
+        return f"towards the limits ({at})"
+    if kind == "edge":
+        return f"at the edge of a limit, where the best often is ({limit}" + (f": {by(why['expected'])} expected)" if "expected" in why else ")")
+    moves = ", ".join(why.get("moves", []))
+    return "a better value is expected here" + (f" ({moves} moved from the best)" if moves else "")
 
 
 # ------------------------------------------------------------------ the kinds' budget

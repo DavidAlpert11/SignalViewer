@@ -89,7 +89,7 @@ def test_the_loop_through_the_cli_finds_the_fine_grid_optimum_within_4_rounds(tm
         rnd = s.history[-1]
         assert rnd.round == k and len({tuple(sorted(p.values.items())) for p in rnd.proposals}) == len(rnd.proposals)
         for p in rnd.proposals:
-            assert p.reason in ("refine", "boundary", "gap") and p.state == "pending"
+            assert p.reason in ("limits", "refine", "boundary", "explore", "gap") and p.state == "pending"
             v = p.values
             assert all(_on_grid(v[n], lo, st) and lo - 1e-9 <= v[n] <= lo + 20 * st + 1e-9 for n, (lo, st) in FINE.items())
             assert v["Kp"] + v["Kd"] < 7.5                                    # the constraint on S

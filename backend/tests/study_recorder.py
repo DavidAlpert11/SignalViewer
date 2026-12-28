@@ -192,7 +192,8 @@ def left(path):
                 out["files"][f"round {r.round}: its log"] = sorted(x for x in plain.text(h.read()).splitlines() if x)
         st = L.status(S.load(path), r.round, collect=False, save=False)
         out["files"][f"round {r.round}: its state"] = plain({k: st[k] for k in ("counts", "finished", "duplicates", "runs", "report")})
-    out["files"]["points"] = plain(loop.points(s))
+    # (said since 1.65, SWP-1: how many combinations meet every limit, how far the nearest is - test_steer.py)
+    out["files"]["points"] = plain([{k: v for k, v in p.items() if k not in ("meets", "away")} for p in loop.points(s)])
     out["tree"].sort()
     return out
 
@@ -232,7 +233,8 @@ def run_case(name, folder):
         got = left(path)
         if mode != "one_at_a_time":
             got = any_order(got)
-        return {"exit": code, "said": [re.sub(r"\d+(\.\d+)? (s|min)\b", "<time>", x) for x in Plain(os.path.dirname(path)).text(said).splitlines()], **got}
+        return {"exit": code, "said": [re.sub(r"\d+(\.\d+)? (s|min)\b", "<time>", x) for x in Plain(os.path.dirname(path)).text(said).splitlines()
+                                      if not re.search(r"meets? every limit|^The nearest \(|^What keeps it out", x)], **got}
     launcher, more, then = WAYS[name]
     path, said = study(folder, launcher, more), []
 

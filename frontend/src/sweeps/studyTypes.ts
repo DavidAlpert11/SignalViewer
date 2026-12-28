@@ -6,7 +6,7 @@ import type { Concluded } from "./model";
 
 /** mc_seed (MC): the Monte Carlo seed column (svcore/montecarlo.py) */
 export type Role = "shared" | "scenario" | "local" | "output" | "ignore" | "mc_seed";
-export type Reason = "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic" | "missing" | "samples";
+export type Reason = "limits" | "explore" | "refine" | "boundary" | "gap" | "start" | "pool" | "manual" | "external" | "genetic" | "missing" | "samples";
 export type RunState = "pending" | "submitted" | "done" | "failed" | "partly done";
 import type { OptionNode } from "./options";
 import type { StudyObjective } from "./objective";
@@ -294,10 +294,18 @@ export interface Estimate { basis: "test_run" | "rounds" | "this_round"; per_run
 /** results: a goal of several results - each one's own value for this combination */
 export interface BestSoFar { values: Values; score: number; results?: Record<string, number> | null }
 export type RoundNow = NonNullable<LoopProgress["now"]>;
+/** by: in the limit's own units (+ over, - met; null: not known), far: over its scale (0: met), in: the scenario it is worst in */
+export interface LimitReach { limit: string; table?: string; by: number | null; far: number | null; in?: Values }
+export interface Reach {
+  meets: number; sets: number; unknown: number;
+  closest: { values: Values; total: number; round: number; limits: LimitReach[]; /** the limit that keeps it out most */ blocks: number | null } | null;
+  rounds: { round: number; sets: number; /** in this round */ here: number; /** up to it */ meets: number; total: number | null; nearer: boolean | null }[];
+}
 export interface LoopProgress {
   /** Run was pressed and the round is still being made: what is there is the one before it */ starting?: boolean;
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
-  state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
+  state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "no_solution" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
+  /** SWP-1: how many combinations meet every limit, how far the nearest is from each (backend svcore/reach.py); null: no limit */ reach?: Reach | null;
   /** U4: the round that runs now - waiting is not running. known false: a farm's or a wrapper's runs, only `running` is told */
   now?: { round: number; sent: number; done: number; failed: number; running: number; waiting: number; known: boolean;
     /** U6: five first failures alike - it waits for *Go on anyway* (loop action go_on) or Stop */

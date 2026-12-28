@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore import counted, ready_tables
+from svcore import counted, how_far, ready_tables
 from svcore import objective as goals
 from svcore import study as studies
 from svcore.sweep.columns import describe
@@ -442,6 +442,7 @@ class _Checked:
     by: np.ndarray            # by how much that part is broken (nan unknown)
     parts: List[str]
     empty: np.ndarray         # the first broken part is broken because a value it reads is empty (MS-1)
+    margins: np.ndarray       # rows x parts: by how much each is broken (+) or met (-); a part with no "how much" (or, ==): 1 / -1; nan unknown
 
 
 def check(df: pd.DataFrame, constraints: Sequence[str]) -> _Checked:
@@ -451,6 +452,7 @@ def check(df: pd.DataFrame, constraints: Sequence[str]) -> _Checked:
     first = np.full(n, -1)
     by = np.full(n, np.nan)
     empty = np.zeros(n, bool)
+    margins = np.full((n, len(parts)), np.nan)
     for k, p in enumerate(parts):
         v = np.asarray(_eval(df, p, "Constraint"), dtype=float)
         # MS-1: an empty value does not meet a limit (NaN != 0 is true: a run with no `noise` passed `noise < 1`) -
@@ -460,10 +462,12 @@ def check(df: pd.DataFrame, constraints: Sequence[str]) -> _Checked:
         first[broken] = k
         empty[broken & np.isnan(v)] = True
         m = _margin_expr(p)
-        if m is not None and broken.any():
-            by[broken] = _eval(df.loc[broken], m, "Constraint")
+        far = _eval(df, m, "Constraint") if m is not None else np.where(np.isfinite(v), np.where(holds, -1.0, 1.0), np.nan)
+        margins[:, k] = np.where(np.isfinite(v), far, np.nan)
+        if m is not None:
+            by[broken] = np.asarray(far, float)[broken]
         ok &= holds
-    return _Checked(ok, first, by, parts, empty)
+    return _Checked(ok, first, by, parts, empty, margins)
 
 
 NO_GOAL = -2                  # _Checked.first of a run that meets the limits and has no value for the goal
@@ -521,6 +525,8 @@ def _key(df: pd.DataFrame, cols: Sequence[str], tol: Dict[str, float]) -> pd.Dat
 class TableAnswer:
     """Per value of S in this table: status, score, the best local choice, the deciding scenario, the failure."""
     by_s: Dict[tuple, Dict[str, Any]]
+    limits: List[str] = field(default_factory=list)          # each limit as it is read
+    scales: List[float] = field(default_factory=list)        # what "far" is counted in, per limit (svcore/how_far.py)
 
 
 def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False, alone: bool = True) -> TableAnswer:
@@ -554,15 +560,16 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     # MS-1: a run with no value for the goal cannot be ranked - it does not hold (it was "feasible" with a score of
     # NaN, above real values), and says why
     blank = chk.ok & np.isnan(np.asarray(j, dtype=float))
-    chk = _Checked(chk.ok & ~blank, np.where(blank, NO_GOAL, chk.first), chk.by, chk.parts, chk.empty | blank)
+    chk = _Checked(chk.ok & ~blank, np.where(blank, NO_GOAL, chk.first), chk.by, chk.parts, chk.empty | blank, chk.margins)
     S, L, E = td.shared, td.local, td.scenarios
     # MS-1: a run with no value for an input of the study (made before the input was added, no `fill` given) is not
     # a set of it: kept, never the best - "Kf = null" was shown as the best set
     early = sub[td.late].isna().any(axis=1).to_numpy() if td.late else np.zeros(len(sub), bool)
     if early.any():
-        chk = _Checked(chk.ok & ~early, np.where(early, NO_INPUT, chk.first), chk.by, chk.parts, chk.empty | early)
+        chk = _Checked(chk.ok & ~early, np.where(early, NO_INPUT, chk.first), chk.by, chk.parts, chk.empty | early, chk.margins)
     if none.any():
-        chk = _Checked(chk.ok & ~none, np.where(none, NO_RESULT, chk.first), np.where(none, np.nan, chk.by), chk.parts, chk.empty & ~none)
+        chk = _Checked(chk.ok & ~none, np.where(none, NO_RESULT, chk.first), np.where(none, np.nan, chk.by), chk.parts, chk.empty & ~none,
+                       np.where(none[:, None], np.nan, chk.margins))
     keys = _key(sub, S, tol)
     scen = sub[E] if E else pd.DataFrame(index=sub.index)
     # every active scenario combination of the table
@@ -594,6 +601,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     frame["__by"] = chk.by
     frame["__empty"] = chk.empty
     frame["__label"] = sub.index.to_numpy()
+    margins = {f"__m{i}": chk.margins[:, i] for i in range(len(chk.parts))}
+    frame = pd.concat([frame, pd.DataFrame({**margins, "__goal": np.where(none, np.nan, np.asarray(j, float))})], axis=1)     # (of the runs that break a limit too)
     lcols = ["__L_" + c for c in L]
     gcols = list(S) + lcols
     mc = td.mc_st
@@ -621,6 +630,9 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     if full is not None:                        # MC: each sample's group, as the reduced frame numbers them
         full["__g"] = full.groupby(gcols, sort=False, dropna=False).ngroup()
     n_g = int(frame["__g"].max()) + 1
+    if full is None and every is not frame:
+        every["__g"] = every.groupby(gcols, sort=False, dropna=False).ngroup()
+    away = _away(every, len(chk.parts), n_g, mc.chance if mc is not None else None, spec.aggregate)
     g_s = frame.groupby("__g")["__s"].first().to_numpy()
     n = np.bincount(frame["__g"], minlength=n_g)                                  # scenarios run
     n_ok = np.bincount(frame["__g"], weights=frame["__ok"].astype(float), minlength=n_g)
@@ -653,6 +665,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     n_bad = (n_combo - n_full) + (n - n_ok)
     groups = pd.DataFrame({"g": np.arange(n_g), "s": g_s, "r": rank_g, "bad": n_bad})
     best_g = groups.sort_values(["s", "r", "bad", "g"], kind="stable").drop_duplicates("s").set_index("s")["g"]
+    d_all = how_far.total(how_far.far(away.margin, away.scale))                      # a set's own choice of locals: the one nearest to the limits
+    near_g = groups.assign(d=np.where(np.isnan(d_all), np.inf, d_all)).sort_values(["s", "r", "d", "bad", "g"], kind="stable").drop_duplicates("s").set_index("s")["g"]
     first_bad = frame[~frame["__ok"]].sort_values(["__g", "__cid"], kind="stable").drop_duplicates("__g").set_index("__g")
     present = np.zeros((n_g, n_combo), bool)
     present[frame["__g"].to_numpy()[whole], frame["__cid"].to_numpy()[whole]] = True
@@ -719,7 +733,50 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
                 failed = {"scenario": combo_rows[miss], "constraint": "not run", "by": None, "code": "not_run"}
             by_s[skey] = {"status": "fail", "score": None, "local": None, "worst": None, "failed": failed, "runs": runs, "_rank": np.inf,
                           **cover}
-    return TableAnswer(by_s)
+        ng = int(near_g.loc[sid])
+        by_s[skey]["_limits"] = {"margin": away.margin[ng], "goal": float(away.goal[ng]), "failed": bool(away.lost[ng]),
+                                 "round": int(away.round[ng]), "at": [combo_rows[c] if E and c >= 0 else None for c in away.at[ng]]}
+    return TableAnswer(by_s, [formula.readable(p) for p in chk.parts], [float(x) for x in away.scale])
+
+
+@dataclass
+class _Away:
+    """Per set (with its locals): each limit's margin at its worst scenario, and where that is; the goal, also of a set that breaks a limit."""
+    margin: np.ndarray
+    at: np.ndarray
+    goal: np.ndarray
+    lost: np.ndarray                    # one of its runs gave no result
+    round: np.ndarray                   # the first round it was run in
+    scale: np.ndarray
+
+
+def _away(every: pd.DataFrame, parts: int, n_g: int, chance: Optional[float], aggregate: str) -> _Away:
+    """every: a row per run (its set `__g`, scenario `__cid`, margins `__m0`..., `__goal`). chance: Monte Carlo - the margin
+    that so many of the samples keep."""
+    cols = [f"__m{i}" for i in range(parts)]
+    g = every["__g"].to_numpy()
+    part = every[["__g", "__cid", "__goal", *cols]]
+    if chance is not None:
+        by = part.groupby(["__g", "__cid"], sort=False)
+        mean = by[["__goal"]].mean()
+        part = (mean.join(by[cols].quantile(min(1.0, max(0.0, chance)), interpolation="higher")) if cols else mean).reset_index()
+    pg, pc = part["__g"].to_numpy(), part["__cid"].to_numpy()
+    margin, where = np.full((n_g, parts), np.nan), np.full((n_g, parts), -1)
+    for i, c in enumerate(cols):
+        v = part[c].to_numpy(dtype=float)
+        order = np.lexsort((np.where(np.isnan(v), np.inf, -v), pg))          # each set's worst first
+        first = order[np.concatenate([[True], np.diff(pg[order]) != 0])]
+        margin[pg[first], i] = v[first]
+        where[pg[first], i] = np.where(np.isnan(v[first]), -1, pc[first])
+    goal = part.groupby("__g")["__goal"]
+    got = goal.mean() if aggregate == "mean" else goal.median() if aggregate == "median" else goal.quantile(0.9) if aggregate == "p90"         else goal.min() if aggregate == "best" else goal.max()
+    out = np.full(n_g, np.nan)
+    out[got.index.to_numpy(dtype=int)] = got.to_numpy(dtype=float)
+    lost = np.bincount(g, weights=every["__none"].astype(float), minlength=n_g) > 0
+    rounds = np.full(n_g, np.inf)
+    np.minimum.at(rounds, g, pd.to_numeric(every["__round"], errors="coerce").fillna(0).to_numpy(dtype=float))
+    rounds = np.where(np.isfinite(rounds), rounds, 0).astype(int)
+    return _Away(margin, where, out, lost | (~np.isfinite(margin)).any(axis=1), rounds, how_far.scales(margin, rounds))
 
 
 def _worst_of(frame: pd.DataFrame, cols: List[str]) -> pd.DataFrame:
@@ -794,12 +851,12 @@ def pareto_mask(scores: np.ndarray) -> np.ndarray:
     return keep
 
 
-def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, asked: bool = True) -> Dict[str, Any]:
+def rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, asked: bool = True, detail: bool = False) -> Dict[str, Any]:
     """The ranked table (the /api/sweeps/common shape, tests/fixtures/sweeps/common.json). With a study's rounds also
     `computed_on` and `warnings` (svcore/counted.computed_on; `uncounted_better` {round, values, score, best}: a round the
     user took out would give a better set). asked False: judged by the scenarios that were run, as if no value had been added
-    since (what near the best goes by while they are completed)."""
-    out = _rank(s, frames, asked=asked)
+    since (what near the best goes by while they are completed). detail: each row's `away` too (`_away_of`), and `limits`."""
+    out = _rank(s, frames, asked=asked, detail=detail)
     if "warnings" in out:
         out["warnings"] += _uncounted_better(s, frames, out)
     return out
@@ -865,7 +922,8 @@ def _never_sent(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any
     return whole.never_sent(whole.lacking_values(levels, never), len(short), sum(all(p["covered"] == p["combos"] for p in r["tables"]) for r in rows), ahead, len(held), best is not None, proves)
 
 
-def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = (), asked: bool = True) -> Dict[str, Any]:
+def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = (), asked: bool = True,
+          detail: bool = False) -> Dict[str, Any]:
     t0 = time.perf_counter()
     tds = load_tables(s, frames, also)
     if not asked:
@@ -925,8 +983,11 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
             feas[i]["pareto"] = bool(front[i]) if mode == "pareto" else bool(front[i])
     samples = [{p["table"]: p.pop("_samples", None) for p in r["tables"]} for r in rows]
     for r in rows:
+        if detail:
+            r["away"] = _away_of(r, answers)
         for p in r["tables"]:
             p.pop("_rank", None)
+            p.pop("_limits", None)
     order = sorted(range(len(rows)), key=lambda i: (rows[i]["rank"] is None, rows[i]["rank"] or 0))
     rows = [rows[i] for i in order]
     mc_out = _monte_carlo(s, tds, rows, [samples[i] for i in order], mode) if not also else None
@@ -946,8 +1007,31 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
         "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
         "seconds": round(time.perf_counter() - t0, 4),
         **({"monteCarlo": mc_out} if mc_out is not None else {}),
+        **({"limits": [{"table": td.spec.id, "limit": x, "scale": k} for td, a in zip(tds, answers) for x, k in zip(a.limits, a.scales)]} if detail else {}),
         **on,
     }
+
+
+def _away_of(r: Dict[str, Any], answers: List[TableAnswer]) -> Dict[str, Any]:
+    """SWP-1: how far a combination is from every limit of every table, for the choice of the next runs and for the page.
+    margins: in each limit's own units (+ broken, - met, nan unknown); far: over its scale; total: all of them together (nan:
+    one is not known); goals: per table, smaller is better, also where a limit is broken."""
+    margins: List[float] = []
+    where: List[Any] = []
+    goal: List[float] = []
+    lost = False
+    rounds: List[int] = []
+    for a, p in zip(answers, r["tables"]):
+        x = p.get("_limits")
+        margins += [float(v) for v in x["margin"]] if x else [np.nan] * len(a.limits)
+        where += x["at"] if x else [None] * len(a.limits)
+        goal.append(x["goal"] if x else np.nan)
+        lost = lost or bool(x and x["failed"])
+        rounds += [x["round"]] if x else []
+    scale = np.array([k for a in answers for k in a.scales], float)
+    f = how_far.far(np.array(margins, float)[None, :], scale)
+    return {"margins": margins, "far": f[0].tolist(), "total": float(how_far.total(f)[0]), "where": where, "goals": goal, "failed": lost,
+            "round": min(rounds, default=0)}
 
 
 def own_results(tds: List[TableData], rows: List[Dict[str, Any]]) -> Optional[Dict[str, float]]:

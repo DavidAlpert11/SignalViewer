@@ -2,6 +2,12 @@
 
 ## Next – unreleased
 
+- **Sweeps, the next runs are chosen by the limits too, not only by the goal** (*near the best* and *genetic*). Until now a search that began with no combination inside the limits had nowhere to go, and stopped
+  with nothing to propose. Now every run says how far it is from each limit, the app learns which parameter moves which limit, and the next runs come nearer to all of them together; once some combinations meet
+  them, the goal improves inside, along the edge too. Some runs always look elsewhere. On 19 problems with a known answer it reached combinations that meet the limits in all that have one, where the old one stopped in most
+  (`tools/steer_bench.py`). *My optimizer* is told the same distances.
+- **Sweeps says how near you are:** after every round, how many combinations meet every limit, how far the nearest is from each, and whether it came nearer. No solution is said as that, never as *converged*.
+- **Sweeps, a parameter can be words** (`soft, hard`): round 1's grid, *near the best* and *genetic* search over them like any other value.
 - **A signal you made says which file it is of, everywhere the same way:** the file's badge, ƒ and its short name - *[B] ƒ derivative(Speed)*, not *derivative(Speed (like_a.c…*. In the legend, the lists, the
   Inspector and the messages; a saved picture and the report write the file after the name, as for a signal of the file itself. Made from two files: *Speed A − Speed B*, a badge for each. The tooltip says the
   file, the sources and the operation. Stored names do not change: sessions and formulas stay as they are.

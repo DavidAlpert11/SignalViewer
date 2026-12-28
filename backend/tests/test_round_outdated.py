@@ -93,12 +93,22 @@ def test_a_round_with_results_is_never_made_again(tmp_path):
     assert not loop.outdated(s)
 
 
-@pytest.mark.parametrize("p, said", [({}, "has no values to run yet"), ({"text": "low, high"}, "not (a )?number")])
-def test_a_parameter_without_numbers_is_never_sent_as_0(tmp_path, p, said):
+def _azimuth(tmp_path, p):
     def change(d):
         d["start"].pop("pick")
         d["search"]["params"]["azimuth"] = p
-    s = _edit(_case(tmp_path, "bin_xml"), change)
+    return _edit(_case(tmp_path, "bin_xml"), change)
+
+
+def test_a_parameter_of_words_is_sent_as_its_words_never_as_0(tmp_path):
+    s = _azimuth(tmp_path, {"text": "low, high"})                  # (SWP-1: a word is a value like any other)
+    loop.start_round(s)
+    assert {p.values["azimuth"] for p in s.history[-1].proposals} == {"low", "high"}
+
+
+@pytest.mark.parametrize("p, said", [({}, "has no values to run yet"), ({"text": "low, 20x"}, "not (a )?number")])
+def test_a_parameter_with_no_values_or_a_mistake_in_them_is_never_sent_as_0(tmp_path, p, said):
+    s = _azimuth(tmp_path, p)
     with pytest.raises(L.LauncherError, match=said):
         loop.command_preview(s)
     with pytest.raises(L.LauncherError, match=said):

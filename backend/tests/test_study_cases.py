@@ -97,7 +97,12 @@ def test_every_engine_with_every_run_mode(tmp_path, engine, mode):
     assert [h.round for h in s.history] == [1, 2]
     assert s.history[1].extra.get("strategy") == engine or s.history[1].reason in ("refine", engine)
     assert all(p.state == "done" for h in s.history for p in h.proposals)
-    d = differ(WAS[f"{engine} x {mode}"], left)                      # ... and what it leaves is what it left in 1.64
+    was = WAS[f"{engine} x {mode}"]
+    if engine in ("near", "genetic", "external"):                   # (SWP-1: other combinations are chosen since 1.65, so round 2's names and numbers are others)
+        assert len(was["tree"]) == len(left["tree"])
+        assert [k for k in was["files"] if "round_1" in k] == [k for k in left["files"] if "round_1" in k]
+        was, left = ({"said": x["said"], "files": {k: v for k, v in x["files"].items() if "round_1/" in k or "round 1:" in k}} for x in (was, left))
+    d = differ(was, left)                                            # ... and what it leaves is what it left in 1.64
     assert not d, "\n".join(map(str, d[:12]))
 
 

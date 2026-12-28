@@ -45,7 +45,7 @@ from svcore.atomic import atomic_write, read_text
 STUDY_VERSION = 1
 STUDY_SUFFIX = ".svstudy.json"
 ROLES = ("shared", "scenario", "local", "output", "ignore", "mc_seed")     # mc_seed: the Monte Carlo seed (svcore/montecarlo.py)
-REASONS = ("refine", "boundary", "gap", "start")
+REASONS = ("limits", "refine", "boundary", "explore", "gap", "start")
 ROUND_CHOICES = study_merge.ROUND_CHOICES       # not_counted, by_number, left_out, gone_on_without
 RUN_STATES = ("pending", "submitted", "done", "failed", "partly done")
 

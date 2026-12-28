@@ -1,11 +1,13 @@
 """An optimizer of your own for Signal Viewer's study loop (ask / tell) - plain Python, standard library only.
 
 Signal Viewer runs it once per round:   python my_optimizer.py {{state}} {{out}}
-  {{state}}  JSON: the envelope (each parameter's values, or min / max), every run so far (values, holds, score),
-             the conditions, the goal, `want` (how many sets the round wants) and the sets already tried.
+  {{state}}  JSON: the envelope (each parameter's values, or min / max), every run so far (values, holds, score,
+             `distance`: how far it is from all the limits together, `limits`: from each one), the limits, the conditions,
+             the goal, `want` (how many sets the round wants) and the sets already tried.
   {{out}}    the sets to run next: a CSV with a column per parameter (JSON - a list of sets - works too).
 The app snaps every set to the envelope (unless `snap: false`), drops sets already tried and expands each one to the
-scenarios. Here: around the best set that holds, a step or two along each parameter, then random sets to fill up.
+scenarios. Here: around the best sets that hold - while none does, around those nearest to the limits - a step or two along each
+parameter for most of the round, then random sets to fill up.
 Replace `propose` with your own method (a model, a Bayesian optimizer, an expert rule)."""
 import csv
 import json
@@ -20,6 +22,8 @@ def propose(state):
     good = [r for r in state["runs"] if r["holds"] and r["score"] is not None]
     sense = (state["goal"][0]["objective"]["sense"] if state["goal"] else "min")
     good.sort(key=lambda r: r["score"], reverse=sense == "max")
+    if not good:                                                      # none meets the limits: the nearest ones
+        good = sorted((r for r in state["runs"] if r.get("distance") is not None), key=lambda r: r["distance"])
     tried = {tuple(t) for t in state["tried"]}
     out, seen = [], set()
 
@@ -28,6 +32,8 @@ def propose(state):
         if "values" in a:
             vals = a["values"]
             i = min(range(len(vals)), key=lambda j: abs(vals[j] - v) if not isinstance(v, str) else (vals[j] != v))
+            if isinstance(v, str):                                    # a word: any other
+                return rng.choice(vals)
             return vals[max(0, min(len(vals) - 1, i + steps))]
         span = (a["max"] - a["min"]) * 0.05 * steps
         return min(a["max"], max(a["min"], v + span))
@@ -38,12 +44,14 @@ def propose(state):
             seen.add(key)
             out.append(s)
 
-    for best in good[:3]:                                             # around the best three
-        for n in names:
-            for steps in (-2, -1, 1, 2):
-                s = dict(best["values"])
-                s[n] = value_near(n, s[n], steps)
-                add(s)
+    moves = [(best, n, steps) for best in good[:3] for n in names for steps in (-2, -1, 1, 2)]    # around the best three
+    rng.shuffle(moves)
+    for best, n, steps in moves:
+        if len(out) >= max(1, want * 3 // 4):
+            break
+        s = {m: best["values"][m] for m in names}
+        s[n] = value_near(n, s[n], steps)
+        add(s)
     for _ in range(50 * want):                                        # then random sets of the envelope
         if len(out) >= want:
             break
