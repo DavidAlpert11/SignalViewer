@@ -394,7 +394,10 @@ class Pretend(outside.Outside):
             if not waits or name in (_WAITS[0], _WAITS[2]):
                 g = f
                 while g is not None:
-                    if g.f_code.co_filename == subprocess.__file__:
+                    code = getattr(g, "f_code", None)
+                    if not hasattr(code, "co_filename"):          # (a frame of another thread that ended as it was looked at - seen once, on Windows with 3.11: it works)
+                        return True
+                    if code.co_filename == subprocess.__file__:
                         return True
                     g = g.f_back
             if not waits:

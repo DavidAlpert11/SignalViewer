@@ -128,6 +128,7 @@ def test_how_another_study_runs_is_taken_with_its_folders(pg):
     for part in ("columns", "goal"):
         pg.locator(f".su-setup-part[data-part={part}] input").uncheck()
     pg.locator(".su-setup-take").click()
+    pg.locator(".su-setup").wait_for(state="detached", timeout=60000)          # (taken: until then the screen behind it is the one of before)
     pg.wait_for_selector(".sw-run .rn-edit, .sw-run .su-command")
     _folds(pg)
     pg.wait_for_function(f"{CMD}.includes('{{{{param_pairs}}}}')")

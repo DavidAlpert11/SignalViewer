@@ -320,6 +320,8 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, the full run 52287105356 on 646d1bc3: 27 jobs green, 3 red, one test each; the wheel and the lighter effects green. Two the tests' own, fixed: `start_clean` went on before the set-up's window had closed (failed here every time with `SV_SLOW=6 SV_LAG=300`, passes now);
+  the studies' clock read a frame of a thread that was just ending (Windows, once). **To watch, not explained:** `test_own_model::test_a_template_brings_the_pair...` - a template saved by its name was not shown in the list within 30 s; six runs here on a slowed browser passed. A second time: read it as the app's.
 - 2026-12-28, wave 3 begun early, before the preview: three fresh readers on f485c609 (a user in Hebrew with only the screen; one who recomputed Compare and the landing point; one who read the whole diff). **Fixed:** a tolerance passed a regular
   swing far outside it (+-2 within +-0.8: the floor took the difference for noise; new since 1.64); a run of 6 s against 60 passed (now *cannot tell* over 5 % missing, command line); a time tolerance let go anything within it of the ends;
   `compare --tol-time` died on a heading; a falling body near its terminal speed was a glider; a noisy height moved the landing by up to 600 m; a slow noisy swing was "changed"; a step inside the baseline was "first"; the event's own change was "nothing changed";
