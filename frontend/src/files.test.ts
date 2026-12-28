@@ -100,6 +100,12 @@ describe("a reload's restore (PF-1): never over work done while it was on its wa
     expect(s.runs.map((r) => r.id)).toEqual(["r1"]);
     expect(s.toasts.some((t) => /Restored/.test(t.text))).toBe(false);
   });
+  test("changed before the restore even began, while the last work was asked for: it stays too", async () => {
+    const since = useApp.getState().wsRev;
+    useApp.getState().commit((w) => { w.tabs[0].plots[0].signals = [{ sig: "r1/ATT.Yaw [deg]", color: "#111111", width: 1.5, scale: 1, offset: 0 }]; return w; });
+    expect(await applyState(saved(), { resume: true, announce: false, since })).toBe(false);
+    expect(useApp.getState().ws.tabs[0].plots[0].signals.map((x) => x.sig)).toEqual(["r1/ATT.Yaw [deg]"]);
+  });
   test("a session opened by hand replaces the workspace whatever was done before (not a reload's restore)", async () => {
     const { api } = await import("./api");
     vi.mocked(api.restore).mockImplementationOnce(async () => {

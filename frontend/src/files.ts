@@ -466,7 +466,7 @@ export function currentState() {
 
 /** Re-open the files of a saved state (keeping their ids), recreate derived
  *  signals from formulas, and drop references to anything that is missing. */
-/** PF-1: may a reload's restore still replace the workspace? Only one nobody touched since the restore began: with
+/** PF-1: may a reload's restore still replace the workspace? Only one nobody touched since the page opened (the last work is asked of the server first, and what was done meanwhile was replaced): with
  *  big files it ends seconds after the window is usable, and it used to replace what was done meanwhile - the plots
  *  and the undo steps. (The window is veiled until then - shell/effects.ts; this is the rule for what still gets
  *  through: a key, a file sent from outside.) */
@@ -475,10 +475,10 @@ export function restoreStillFits(revAtStart: number, revNow: number): boolean {
 }
 
 /** Returns false when a reload's restore (`resume`) was not applied: the workspace was changed while it was on its way. */
-export async function applyState(state: any, opts: { announce?: boolean; resume?: boolean } = {}): Promise<boolean | void> {
+export async function applyState(state: any, opts: { announce?: boolean; resume?: boolean; /** the workspace's revision when the page opened: what was done since is kept */ since?: number } = {}): Promise<boolean | void> {
   if (!state?.ws) return;
   const st = useApp.getState();
-  const revAtStart = st.wsRev;
+  const revAtStart = opts.since ?? st.wsRev;
   st.set({ busy: st.busy + 1 });
   try {
     // T18 / UX-1: theme, language and text size are the user's (Settings, else the computer's) - a session (the

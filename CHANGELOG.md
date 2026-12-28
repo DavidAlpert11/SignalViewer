@@ -46,6 +46,7 @@
   makes one of a recording's signals: `operations flight.bin --op lowpass --signals RATE.R --set cutoff=20 --out filtered.csv`. For AI agents it is a tool by itself.
 - **Fixed - Sweeps, a limit on a result named like `a__b`:** it is read again as a limit.
 - **Fixed - Sweeps, a study with rounds that was just opened:** its table opens by itself a moment later, and what you were typing in *Columns* or *Run* then disappeared; an answer that came in the middle of the typing did the same.
+- **Fixed - a page loaded again:** what you did in its first moments, before the last work was back, was replaced by it. It stays now, and the last work is offered in *File*.
 - **Fixed - Windows, several runs at a time:** a line of the round's log could be lost when two runs wrote theirs at one moment.
 - **Fixed - Sweeps' plot saved as a page:** the button that resets the zoom read *#resetZoom* when the page was made from the plot itself.
 - **Fixed - a menu stayed open over the map:** a right-click menu, the map's *Tools* and the *Map* layers close when you press anywhere else - on the map too: a click, a drag or the wheel - and with Esc.

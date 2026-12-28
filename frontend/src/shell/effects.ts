@@ -95,6 +95,7 @@ export function useServerPing() {
 export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
   const restored = useRef(false);
   useEffect(() => {
+    const since = useApp.getState().wsRev;
     (async () => {
       try {
         const { state, damaged } = await api.getAutosave();
@@ -111,7 +112,7 @@ export function useRestoreAndAutosave(): React.MutableRefObject<boolean> {
           // meanwhile (plots, undo steps): the app is veiled until the work is back; work that changed all the same
           // (a key) is kept, and the last work stays offered (File ▾, Ctrl+K) as on a fresh start
           useApp.setState({ restoring: true });
-          if ((await applyState(state, { resume: true })) === false) useApp.setState({ lastWork: files.length ? { state, files } : null });
+          if ((await applyState(state, { resume: true, since })) === false) useApp.setState({ lastWork: files.length ? { state, files } : null });
         } else useApp.setState({ runs: open, lastWork: files.length ? { state, files } : null });
       } finally {
         restored.current = true;
