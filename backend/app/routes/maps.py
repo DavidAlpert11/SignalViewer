@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from fastapi.responses import Response
 
-from app.common import fail
+from app.common import ABSENT, fail
 
 router = APIRouter()
 
@@ -444,9 +444,9 @@ class Place(BaseModel):
     points: List[Tuple[float, float]] = Field([], description="line / area: [lat, lon] each")
     icon: Literal["pin", "airfield", "target", "antenna", "flag", "home", "camera"] = "pin"
     color: str = ""
-    model: PlaceModel = Field(None, description="a point only: a 3D model standing at the point")
+    model: PlaceModel = Field(ABSENT, description="a point only: a 3D model standing at the point")
     note: str = ""
-    view: PlaceView = Field(None, description="a saved view")
+    view: PlaceView = Field(ABSENT, description="a saved view")
     hidden: bool = Field(False, description="not drawn (its eye in the Places panel)")
 
 

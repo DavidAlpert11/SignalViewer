@@ -2,12 +2,16 @@
 (maps_recorder.py wrote it down from 1.64): the words, the numbers, whole numbers whole, what is absent absent."""
 import json
 import os
+import re
+import sys
 
 import pytest
 
 from maps_recorder import answers, record
 
 WAS = os.path.join(os.path.dirname(__file__), "data", "objects_maps_1_64.json")
+# written down on Linux: of two moments with one largest error another system's last digit chooses the other (the error itself is held)
+TIES, TIME_OF_LARGEST = sys.platform != "linux", re.compile(r"\.t_max_abs$|\.errors\..*\.t\[\d+\]$")
 
 
 def _differs(a, b, at=""):
@@ -24,10 +28,12 @@ def _differs(a, b, at=""):
         if len(a) != len(b):
             return f"{at}: {len(a)} were, {len(b)} are"
         return next((d for i, (x, y) in enumerate(zip(a, b)) for d in [_differs(x, y, f"{at}[{i}]")] if d), "")
+    if TIES and TIME_OF_LARGEST.search(at):
+        return ""
     if isinstance(a, float):
         return "" if b == pytest.approx(a, rel=1e-6, abs=1e-6) else f"{at}: {a!r} was, {b!r} is"
-    if isinstance(a, str) and a.startswith(("<folder>", "File not found: <folder>", "Folder not found: <folder>")):
-        a, b = a.replace("\\", "/"), b.replace("\\", "/")
+    if isinstance(a, str) and a.startswith(("<folder>", "<examples>", "File not found: <folder>", "Folder not found: <folder>")):
+        a, b = (re.sub(r"\\+", "/", x) for x in (a, b))
     return "" if a == b else f"{at}: {a!r} was, {b!r} is"
 
 

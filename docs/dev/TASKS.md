@@ -44,7 +44,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | 0.3 | The card of an operation, one done as the pattern | merged b46ee6b2 (`svcore/operations/`, ARCHITECTURE.md *The card of an operation*) |
 | A | ARCH-3: every operation a card | done 2026-12-28: 33 cards, a new operation is one file and its test. Left: *After wave 1* below |
 | B | ARCH-2: the study engine | done 2026-12-28: `launcher.py` is the door of `svcore/launch/`; studies in the tests by a clock of their own (`tests/study_clock.py`), one real run of each kind stays (`test_study_real_runs.py`) |
-| C | TST-1, ARCH-2: build and layers | done here 2026-12-28; the build on GitHub not seen yet: `gh workflow run build.yml --ref main` (three systems, 20 minutes; nothing published), then `nightly.yml` |
+| C | TST-1, ARCH-2: build and layers | done 2026-12-28; seen on GitHub: packages in 15 minutes, the update tests on them green on the three systems, the backend tests red (pytest 9.2, newer pydantic, Windows' line ends: fixed, 5,980 green here with GitHub's own versions). Left: a green run there, then `nightly.yml` once |
 | D | ARCH-2: typed answers of objects and maps | done 2026-12-28: 29 routes, `frontend/src/api.gen.ts`; two rules without a shared table (a distance in words, `comparable`) |
 | E | MENU-1 and the small ones of OPEN-1 | not started |
 | I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; not started |
@@ -62,7 +62,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | Backend, whole, `-n 4` | 27 min 36 s; 5,727 passed, 40 skipped, 1 failed: `test_demo`'s minute, 61.9 s alone on this machine too. Up to 4 light processes ran beside it now and then: a little long | **13 min 15 s**; 5,971 passed, 40 skipped, none failed |
 | The same, added up | 105 minutes of one core; 50 tests of 5,768 take 34 %, 300 take 75 %; `test_study_cases` 14 min, `test_sweep_head` 6.6, `test_report_rp1` 4 | 52 minutes; core alone: 1,725 tests in **85 s** |
 | tsc / Vitest / mypy / lint / arch | 55 / 34 / 75 / 2 / 5 s; all green (tsc and mypy side by side) | side by side 68 s |
-| A build on GitHub (1.64.0) | 81 - 90 minutes a system, 70 - 74 of them the backend tests | not seen yet |
+| A build on GitHub (1.64.0) | 81 - 90 minutes a system, 70 - 74 of them the backend tests | packages for the three systems 14 min 46 s after the start (run 52220327625, 2026-12-28) |
 | *derivative* named | in 38 files of the code; an operation added in about 13 | the operation itself in 9 files (18 before, counted the same way); one is added in 1 and its test |
 
 **After wave 1** (found by its agents, not done):

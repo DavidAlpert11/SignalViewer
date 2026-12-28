@@ -6,9 +6,11 @@ The moment between the fallback's two renames (Windows; a file system without an
 logon guard: its recover.sh is run here for real; recover.ps1 is checked as text."""
 import json
 import os
+import pathlib
 import plistlib
 import subprocess
 import sys
+import tempfile
 
 import pytest
 
@@ -242,8 +244,13 @@ def _fake_winreg(reg):
 RUN = r"Software\Microsoft\Windows\CurrentVersion\RunOnce"
 
 
-def test_the_windows_runonce_guard_is_set_and_removed(tmp_path, monkeypatch):
+def test_the_windows_runonce_guard_is_set_and_removed(monkeypatch):
     """Windows' guard on any OS: the value names recover.ps1 (written beside the journal) and goes away after."""
+    with tempfile.TemporaryDirectory(prefix="sv") as short:      # (pytest's own folder is too long for RunOnce when several processes run the tests)
+        _runonce_guard(pathlib.Path(short), monkeypatch)
+
+
+def _runonce_guard(tmp_path, monkeypatch):
     reg = {}
     monkeypatch.setitem(sys.modules, "winreg", _fake_winreg(reg))
     monkeypatch.setattr(sys, "platform", "win32")

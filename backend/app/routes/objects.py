@@ -13,7 +13,7 @@ import numpy as np
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from app.common import fail, heavy
+from app.common import ABSENT, fail, heavy
 from app.store import store
 from svcore.decimate import path_thin
 
@@ -39,7 +39,7 @@ class RoleSignal(BaseModel):
     word: str
     exact: bool = Field(description="the role's own word, not another one for it")
     via: str = Field("", description="the sub-group or the paired group")
-    unit: NamedUnit = Field(None)
+    unit: NamedUnit = Field(ABSENT)
 
 
 class AlmostRole(BaseModel):
@@ -89,8 +89,8 @@ class FoundObject(BaseModel):
     frameGuess: bool = Field(False, description="the names do not say the frame")
     aim: str = Field("", description="a point aimed at: target, impact, waypoint or command")
     badUnit: str = Field("", description="a position in metres written in another unit")
-    lane: FilterLane = Field(None)
-    origin: ObjectOrigin = Field(None)
+    lane: FilterLane = Field(ABSENT)
+    origin: ObjectOrigin = Field(ABSENT)
     frameBy: str = Field("", description="what then said the frame: values or site")
     by: str = Field("", description="names: the recording's names file says this object")
     addable: bool = Field(description="*Add all* would add it")

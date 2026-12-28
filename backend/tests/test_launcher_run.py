@@ -172,3 +172,20 @@ def test_the_loop_route_stop_now(tmp_path):
     assert r.status_code == 200
     bad = TestClient(app).post("/api/sweeps/loop", json={"study_path": s.path, "action": "halt"})
     assert bad.status_code == 400 and "stop_now" in bad.json()["detail"]
+
+
+def test_what_is_put_at_the_door_is_put_in_its_part_and_taken_back():
+    """`launcher.X = y` reaches the part that has X; undone either way - set back (pytest up to 9.1) or deleted (9.2, which left the suite red after its first test)."""
+    from svcore import launcher
+    from svcore.launch import results
+    was = results.LOOK_S
+    launcher.LOOK_S = 1
+    launcher.LOOK_S = 2
+    assert results.LOOK_S == launcher.LOOK_S == 2
+    del launcher.LOOK_S
+    assert results.LOOK_S == 1
+    del launcher.LOOK_S
+    assert results.LOOK_S == was
+    launcher.LOOK_S = 3
+    launcher.LOOK_S = was
+    assert results.LOOK_S == was

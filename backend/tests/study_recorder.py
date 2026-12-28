@@ -97,13 +97,13 @@ WAYS = {
 
 def study(folder, launcher, more):
     for name, text in (("one.py", PROGRAM), ("words.py", WORDS), ("samples.py", SAMPLES), ("list.py", LIST), ("merge.py", MERGE)):
-        with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+        with open(os.path.join(folder, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
     d = {"version": 1, "name": "recorded", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"y": "output"}, "objective": {"expr": "y", "sense": "min"}}],
          "shared": [{"name": "a"}], "search": {"params": {"a": {"text": "1:1:9"}}}, "start": {"grid": 5, "scenarios": {"T1": {}}, "pick": {"how": "first", "n": 5}},
          "next": {"strategy": "pool", "pick": {"how": "first", "n": 3}}, "launcher": {k: v for k, v in launcher.items() if v is not None}, **more}
     path = os.path.join(folder, "recorded.svstudy.json")
-    with open(path, "w", encoding="utf-8") as f:
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
         json.dump(d, f)
     return path
 
@@ -258,8 +258,14 @@ def differ(was, now, at=()):
     """What is not the same: [(where, was, now)]. Another system's last digit is no difference."""
     if isinstance(was, dict) and isinstance(now, dict):
         return [(at, "gone" if k in was else "new", k) for k in was.keys() ^ now.keys()] + [d for k in was.keys() & now.keys() for d in differ(was[k], now[k], (*at, k))]
+    if at and str(at[-1]).endswith("its log") and was != now and sorted(map(str, was)) == sorted(map(str, now)):       # (of runs side by side, another writes first)
+        return []
     if isinstance(was, list) and isinstance(now, list) and len(was) == len(now):
         return [d for i, (a, b) in enumerate(zip(was, now)) for d in differ(a, b, (*at, i))]
+    if at[-2:] == ("failed_before", "command"):                 # (the sum of a command that has this machine's Python in it)
+        return [] if re.fullmatch(r"[0-9a-f]+", str(was)) and re.fullmatch(r"[0-9a-f]+", str(now)) else [(at, was, now)]
+    if os.name == "nt" and "before" in at and at[-1] == 0:          # (a result's size: its program ends a line with \\r\\n here)
+        return [] if type(was) is type(now) else [(at, was, now)]
     x, y = (re.split(r"([-+]?\d+\.\d+(?:e[-+]?\d+)?)", str(t)) for t in (was, now))
     same = type(was) is type(now) and len(x) == len(y) and all(p == q or i % 2 and abs(float(p) - float(q)) <= 1e-6 * abs(float(p)) + 1e-9 for i, (p, q) in enumerate(zip(x, y)))
     return [] if same else [(at, was, now)]

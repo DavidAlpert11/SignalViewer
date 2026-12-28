@@ -21,6 +21,9 @@ from app.store import LoadedRun, LoadError, _stat, store
 from svcore.bin_loader import bin_signal_names
 from svcore.load_common import LoadCancelled, set_asker_gone
 
+# a field of an answer that is left out when there is nothing to say (`Field(ABSENT)`, with response_model_exclude_unset): never sent as null
+ABSENT: Any = None
+
 
 def _log_signal_names(path: str):
     # the same file already open and unchanged: its names, without reading the log again

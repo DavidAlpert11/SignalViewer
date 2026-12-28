@@ -72,7 +72,7 @@ from __future__ import annotations
 
 import sys
 from types import FunctionType, ModuleType
-from typing import TYPE_CHECKING, Any, Dict
+from typing import TYPE_CHECKING, Any, Dict, List
 
 from svcore.launch import aside, basics, calls, collected, matching, places, processes, reading, results, sending
 
@@ -104,6 +104,7 @@ def _own(part: ModuleType) -> Dict[str, ModuleType]:
 
 
 _HOME = {k: p for part in (basics, places, calls, processes, reading, matching, aside, collected, results, sending) for k, p in _own(part).items()}
+_WAS: Dict[str, List[Any]] = {}              # what a part had before something else was put there through the door
 
 
 class _Door(ModuleType):
@@ -115,7 +116,16 @@ class _Door(ModuleType):
     def __setattr__(self, name: str, value: Any) -> None:
         if name not in _HOME and not name.startswith("__"):
             raise AttributeError(f"no part of the launcher has {name!r}: put here, it would change nothing")
-        setattr(_HOME[name], name, value) if name in _HOME else super().__setattr__(name, value)
+        if name not in _HOME:
+            return super().__setattr__(name, value)
+        _WAS.setdefault(name, []).append(getattr(_HOME[name], name))
+        setattr(_HOME[name], name, value)
+
+    def __delattr__(self, name: str) -> None:
+        """What was put here is taken back: the part has what it had before (pytest 9.2 undoes a patch this way, as the name is not in this module's own dict)."""
+        if not _WAS.get(name):
+            raise AttributeError(f"nothing was put at {name!r} here")
+        setattr(_HOME[name], name, _WAS[name].pop())
 
 
 sys.modules[__name__].__class__ = _Door
