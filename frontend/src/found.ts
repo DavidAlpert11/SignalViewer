@@ -264,10 +264,11 @@ async function endToEnd(run: RunInfo) {
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
   try { ch = await chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))); } catch { ch = null; }
   const mapTab = await drawRunMap(run, ch);
-  // a person who went to another recording meanwhile is not brought back: its tabs are made, and stand
-  let away: string | null = null;
-  const look = () => { const now = useApp.getState(), at = activeTab(now.ws), of = tabRun(at, now.runs); if (mapTab && of && of !== run.id) away = at.id; };
-  await navigationCheck(run, ch, look);
+  // a person who went to another tab meanwhile - of this recording or another - is not brought back: the tabs are made, and stand
+  let away: string | null = null, mine = mapTab, made = false;              // mine: the tab opened here last
+  const here = () => activeTab(useApp.getState().ws).id, look = () => { if (mapTab && here() !== mine) away = here(); };
+  await navigationCheck(run, ch, () => { made = true; look(); });
+  if (made && !away) mine = here();
   if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
   if (ch && tabs.length) { await turnsDrawn(tabs, ch); if (!away) look(); actions.plotTabs(tabs); }

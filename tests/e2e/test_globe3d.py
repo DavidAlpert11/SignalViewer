@@ -12,7 +12,7 @@ import urllib.request
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from conftest import empty_start  # noqa: E402
+from conftest import empty_start, until  # noqa: E402
 from test_features import menu_item, env, frames  # noqa: E402,F401
 
 
@@ -218,7 +218,8 @@ def test_camera_on_the_object_zooms_towards_it(g3multi):
       const pos = C.Cartesian3.fromDegrees(34.51, 32.5, 500);
       const dir = C.Cartesian3.normalize(C.Cartesian3.subtract(pos, w.camera.positionWC, new C.Cartesian3()), new C.Cartesian3());
       return { d: C.Cartesian3.distance(w.camera.positionWC, pos), centre: C.Cartesian3.dot(dir, w.camera.directionWC) }; })()"""
-    pg.wait_for_function(f"{probe}.centre > 0.999", timeout=15000)          # the camera's flight to B has ended
+    # the camera's flight to B has ended: B in the middle, and as far as it was a second ago (half way there it is in the middle too)
+    pg.wait_for_function(f"(() => {{ const b = {probe}, t = performance.now(), w = window.__was; if (!w || Math.abs(w.d - b.d) > 1) {{ window.__was = {{ d: b.d, t }}; return false; }} return t - w.t > 1000 && b.centre > 0.999; }})()", timeout=60000)
     a = pg.evaluate(probe)
     assert a["centre"] > 0.999, a                                              # B in the middle
     # zoom in with the wheel away from the middle: the camera still goes towards B
@@ -226,7 +227,7 @@ def test_camera_on_the_object_zooms_towards_it(g3multi):
     pg.mouse.move(box["x"] + box["width"] * 0.8, box["y"] + box["height"] * 0.45)   # (bottom right: the relation box)
     for _ in range(4):
         pg.mouse.wheel(0, -400)
-    pg.wait_for_function(f"(() => {{ const b = {probe}; return b.d < {a['d']} * 0.8 && b.centre > 0.999; }})()", timeout=45000)
+    until(pg, 90000, nearer=f"{probe}.d < {a['d']} * 0.8", in_the_middle=f"{probe}.centre > 0.999")
     b = pg.evaluate(probe)
     assert b["d"] < a["d"] * 0.8 and b["centre"] > 0.999, (a, b)
     # another primary while centred: the camera moves to it

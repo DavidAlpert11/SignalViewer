@@ -52,7 +52,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | P | HIP-1 (the parallel plot's page) | done 2026-12-28 by a second account, checked and merged here |
 | G1 | DRV-1 | done 2026-12-28 by the second account (c4ca415d), checked and merged here. Left: *After wave 1*, Made signals |
 | F | IMP-1, IMP-2: the numbers | done 2026-12-28: `svcore/motion_estimate.py`, `POST /api/objects/estimate`, the fall to the terrain (`ballistic.Floor`). Never tried on a real landing: none in the repository. Drawn by G2 |
-| G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | built 2026-12-28, branch `claude/v165-G2` (367a0d92, on GitHub): **to be checked and merged**; its report and its eight remarks for the manager: `briefs/G2_report.md`. A trial merge had no conflict |
+| G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | done 2026-12-28: checked and merged; its report: `briefs/G2_report.md`, all eight remarks answered (the Log). Left: the owner tries it on a computer with a graphics card, playing with the camera on an object; never tried on a real landing |
 | H | Tests as stories | given to the second account 2026-12-28, branch `claude/v165-H`: do not start it here |
 
 **Numbers of the start** (this cloud machine, 4 cores; the end is compared with them):
@@ -75,8 +75,8 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 - Made signals (G1's own list): *For the other files too* after *Change this signal* replaces another change that was there, with no warning (*Undo* brings it back); with one file open `derivative(Speed)` and
   `derivative(RPM)` probably count as one signal for the colour (`sameSignalKey`; read, not seen on the screen; so before G1).
 - Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
-- To watch: `test_reasons_walk[1]` on Windows, once in four nights - a run that ran and wrote nothing was counted *not run* (back 2, failed 2, not run 1 of 5 sent). Not reproduced; the studies' own clock is
-  weaker there. A second time: read it as a fault of the count, not of the test.
+- `test_reasons_walk[1]` on Windows, once in four nights (a run that ran and wrote nothing counted *not run*): probably the same as macOS' of 2026-12-28 - the tests' wait (`_quiet`) returned between a round's end and the look
+  that writes its table; it looks once more now. A second time: read it as a fault of the count.
 - The slow machines of GitHub are played here: `SV_SLOW=4 SV_LAG=150 pytest tests/e2e/...` (`conftest.slowed`). Red there only, three nights in a row: the curtain of `test_map_calm`, the wheel of
   `test_globe3d::zooms_towards_it` - after G2.
 - Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. Core measured again 2026-12-28: 1,637 tests, 96.6 % of the lines, 282 test-seconds; again at the end of wave 2 (`pytest-cov` is needed; 50 minutes beside other work).
@@ -311,6 +311,12 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, G2 (the map) merged. Checked on a glide of my own (its ratio 8.5, wind and turns unlike the builder's): the ratio found, the point 34 m from the landing 189 s before it, the distance said the same as computed apart; x / y of three
+  objects in Hebrew. Its eight remarks: names in the guides and the pictures' script; `comesDown` in templates; pairs of x and y offered in the file's line; no error surface offered on a plain ground; `/api/objects/drag` stays, for scripts;
+  `toggleComesDown`; a car or a boat by its name is drawn as one (`namedKind`). In a small map its card folds to one line and covers nothing. Quick check green (2,002), 75 e2e of the map's files green.
+- 2026-12-28, the nightly 52261921862 (on 14a9230a) read: 8 red. Two were the app's: *End to end* brought a person who had gone to another tab back to its map (seen as `test_chain`'s fall), and *Why?* listed a run that had just come back (macOS).
+  Six the tests': the files dialog (8 s), the curtain twice, the wheel on an object (measured during the camera's flight), the words under the map, the comparison's table - they wait for the end now, and `conftest.until` names what did not come.
+  The parts' times brought up to date from its logs.
 - 2026-12-28, the managing session is handed over (`RUN_1_65.md`, *For the managing session that goes on from here*). On main: waves 0 and 1, E, F, G1, P, I, W. The whole backend on it: 6,052 green, 36 skipped; 303 e2e of G1's areas green.
   Open runs: nightly 52261921862 on 14a9230a - to be read (parts 2/8 and 7/8 of the browser suite and backend 1/4 on macOS were red when this was written, not looked at).
 - 2026-12-28, G1 merged. Driven here in Hebrew with four similar files: made on one, one press for the other three, each of its own file; the delete asks and does not tick the others. It found why a plot emptied on a slow server: a page

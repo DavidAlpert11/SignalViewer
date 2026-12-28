@@ -204,7 +204,7 @@ def test_second_pass_go_to_worst_menu_corner_lines_wording(pg):
     assert more["y"] - head["y"] < 12 and (head["x"] + head["width"]) - (more["x"] + more["width"]) < 14, (head, more)
     pg.locator(".rel-panel .rel-compare-open").click()
     pg.locator(".cmpobj-make").click()
-    pg.locator(".cmpobj-stats").wait_for()
+    pg.locator(".cmpobj-stats").wait_for(timeout=90000)
     go = pg.locator(".cmpobj-goto").first
     t = float(go.inner_text())
     go.click()

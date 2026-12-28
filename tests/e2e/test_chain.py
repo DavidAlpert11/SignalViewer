@@ -4,6 +4,8 @@ names each planted fault in its stage; Settings carry the chain's bounds; Name y
 
     python -m pytest tests/e2e/test_chain.py -q
 """
+import time
+
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -77,6 +79,24 @@ def _answer(pg, value):
     d.locator("input, textarea").first.fill(value)
     d.locator(".btn.primary").click()
     pg.wait_for_function("!window.__sv.state().promptDialog")
+
+
+def test_a_person_who_went_to_another_tab_meanwhile_is_not_brought_back(pg):
+    """Found by GitHub's slow machines (2026-12-28): the check's tabs were still being made, a person went to the recording's own map, and was thrown to *Map*."""
+    open_example(pg, "gncEndToEnd")
+
+    def late(route):
+        time.sleep(0.4)
+        route.continue_()
+    pg.route("**/api/derived", late)                                       # each made signal a little later
+    found_chip(pg, "gnc").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.check === 'map')", timeout=150000)
+    own = S(pg, "s.ws.tabs[0].id")
+    assert not S(pg, "s.ws.tabs.some((t) => t.check === 'navigation')")
+    pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs[0].id } }); })()")
+    pg.wait_for_function("(() => { const s = window.__sv.state(); return ['navigation', 'sensors', 'control'].every((c) => s.ws.tabs.some((t) => t.check === c)) && s.busy === 0; })()", timeout=90000)
+    pg.wait_for_timeout(1000)
+    assert S(pg, "s.ws.activeTab") == own
 
 
 def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):

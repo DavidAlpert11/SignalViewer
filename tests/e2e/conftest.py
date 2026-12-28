@@ -41,6 +41,14 @@ def settings_section(pg, sec: str) -> None:
     pg.evaluate("document.querySelectorAll('.settings-body details.set-sub').forEach((d) => { d.open = true; })")
 
 
+def until(pg, timeout: int = 60000, **is_so) -> None:
+    """Waits until every one of these is true in the page, and names the ones that are not (a wait of three things joined by && that ran out said nothing)."""
+    try:
+        pg.wait_for_function(" && ".join(f"({x})" for x in is_so.values()), timeout=timeout)
+    except pw.TimeoutError:
+        raise AssertionError(f"not after {timeout / 1000:g} s: " + ", ".join(k for k, x in is_so.items() if not pg.evaluate(f"!!({x})")) + f"; {pg.url}") from None
+
+
 def empty_start(home) -> None:
     """WA-5: a file opens drawn since 2026-12-24; the tests build their own plots, so theirs opens on the empty one
     (test_open_drawn.py is about the drawn start). Call it on a test's home before its page loads."""

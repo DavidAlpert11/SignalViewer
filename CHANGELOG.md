@@ -48,6 +48,8 @@
 - **Fixed - the camera on an object crept upwards while playing** (from 35° to 70° above it in half a minute): it keeps the angle you gave it.
 - **A car or a boat is drawn as one when its name says it** (car1, Boat, a Hebrew name too): on the map, in *+ Add an object* and in the report; the kind you choose yourself stays. Such an object has no point where it would come down.
 - **A template keeps *Where it would come down*** of its maps.
+- **Fixed - *End to end* threw you back to its map:** going to another tab while its tabs were still being made now leaves you there.
+- **Fixed - Sweeps, *Why?*:** in the moment after a round ended it could list a run that had come back, with no reason beside it.
 - **The plain ground is drawn sharp**, and the box over it says the place in metres.
 - **A fall is worked out to the ground below, not to the height the track started from** - in the points of saved sessions, in the predicted fall of a recording that ends in the air, in the report and
   from the command line: over a valley the point is further ahead, over a hill nearer (at 75 m/s and 700 m, from a hill of 480 m over a valley at 10 m: 890 m ahead, it said 502). Where the
