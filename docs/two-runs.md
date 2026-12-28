@@ -73,7 +73,9 @@ the left; an uncertain time reads as the range it lies in (*between 2.46 and 4.2
 
 - **parted** - *shaft.speed parted (B above A); then pump.flow (4.02 s), line.pressure, tank.level* - a signal's
   difference stayed beyond its threshold; the ones that follow before the next event share its line. *parted together
-  (their order cannot be told)*: the samples cannot say which came first.
+  (their order cannot be told)*: the samples cannot say which came first. The order is told pair by pair: one came after another when the windows their
+  times are known to do not overlap (the bars in the ranking). A signal known only to a wide window has its own line
+  and ties no one: *it may have been earlier*.
 - **left everything the reference did** - its value went beyond the whole range the reference ever had (the line
   says how far, as a share of that range, and when it came back inside). Only the first big one is in the brief
   account: the later ones are the same departure.

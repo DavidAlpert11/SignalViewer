@@ -11,13 +11,22 @@ samples against the run). The descriptive numbers (RMS, mean, std, correlation, 
 the baseline's own samples, all of them. Only the drawn difference trace is decimated. Before C1
 everything ran on the baseline's samples strided down to `max_points` (200k in the CLI, 20k-50k in
 the UI list), so a short excursion - or one between two samples of a slow golden run - passed.
+
+CMP-1 - what a tolerance says (svcore/tolerances.py `judge` gives the three answers):
+  - where a run has no data (svcore/holes.py) nothing is compared: a straight line across a hole is no sample. How much of
+    the time that is comes with the row (`missingPct`), and such a row never passes by itself;
+  - no tolerance is narrower than what two samples of the same thing differ by (`floor`, from svcore/against_noise.py);
+  - `tol_range`: a percent of how much the BASELINE moves in the stretch around each moment (a tenth of the comparison) -
+    never of the run judged, whose large error would widen its own band; where it is still, the floor;
+  - an all-zero baseline has no range: the difference is given, no percent (it depended on the unit).
 """
 
 import re
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore import holes as holes_
 from svcore.analysis import align_to
 
 # F16: headings / yaw wrap at 0/360 - 359 deg vs 1 deg is 2 deg apart, not 358. An angle is a signal whose
@@ -99,55 +108,88 @@ def _union(a: np.ndarray, b: np.ndarray) -> np.ndarray:
     return np.union1d(a, b)
 
 
-def _widen(v: np.ndarray, tol_abs: Optional[float], tol_pct: Optional[float]) -> np.ndarray:
-    """The allowed difference at a baseline value: the larger of abs and pct x |value| (SDI)."""
+STRETCH = 0.1           # `tol_range`: the baseline's range is read over this share of the comparison, around each moment
+BRIEF = 3               # fewer samples in a row than this is a spike (as svcore/divergence.py `persist`)
+CHANCE_X = 2.0          # ... and within this many times the noise's floor a sample or two is the noise's own chance (its SPIKE)
+
+Floor = Tuple[np.ndarray, np.ndarray, np.ndarray]                     # times, the digits' floor, the noise's floor
+
+
+def _width(v: np.ndarray, tol_abs: Optional[float], tol_pct: Optional[float], range_: Optional[np.ndarray]) -> np.ndarray:
+    """The allowed difference at a baseline value: the larger of abs, pct x |value| (SDI) and the share of its range."""
     w = np.zeros(len(v))
     if tol_abs is not None:
         w = np.maximum(w, abs(tol_abs))
     if tol_pct is not None:
         w = np.maximum(w, np.abs(v) * abs(tol_pct) / 100.0)
+    if range_ is not None:
+        w = np.fmax(w, range_)
     return w
 
 
-def _judge_band(grid: np.ndarray, base_g: np.ndarray, u: np.ndarray, base_u: np.ndarray,
-                tol_abs: Optional[float], tol_pct: Optional[float], tol_k: int,
-                period: Optional[float]) -> Optional[Tuple[np.ndarray, np.ndarray]]:
-    """The allowed difference (low, high) relative to the baseline at the judging times `u`. With a
-    time tolerance the baseline's lowest / highest within +-tol_k of ITS OWN samples (the SDI rule,
-    as before C1) is interpolated to `u`; angles have no time tolerance (as before)."""
-    if tol_abs is None and tol_pct is None and (not tol_k or period):
-        return None
-    if tol_k > 0 and not period:
-        from scipy.ndimage import maximum_filter1d, minimum_filter1d
-        lo_g = minimum_filter1d(np.where(np.isfinite(base_g), base_g, np.inf), 2 * tol_k + 1, mode="nearest")
-        hi_g = maximum_filter1d(np.where(np.isfinite(base_g), base_g, -np.inf), 2 * tol_k + 1, mode="nearest")
-        if u is grid:
-            lo_u, hi_u = lo_g, hi_g
-        else:
-            fin = np.isfinite(lo_g) & np.isfinite(hi_g)
-            lo_u = np.interp(u, grid[fin], lo_g[fin]) if fin.any() else np.full(len(u), np.nan)
-            hi_u = np.interp(u, grid[fin], hi_g[fin]) if fin.any() else np.full(len(u), np.nan)
-        lo_u = np.fmin(lo_u, base_u)
-        hi_u = np.fmax(hi_u, base_u)
-        return lo_u - _widen(lo_u, tol_abs, tol_pct) - base_u, hi_u + _widen(hi_u, tol_abs, tol_pct) - base_u
-    w = _widen(base_u, tol_abs, tol_pct)
-    return -w, w
+def range_around(t: np.ndarray, v: np.ndarray, period: Optional[float] = None) -> np.ndarray:
+    """How much `v` moves (its highest less its lowest) in the stretch around each of its samples: STRETCH of the whole."""
+    from scipy.ndimage import maximum_filter1d, minimum_filter1d
+    if period:
+        v = _unwrap(v, period)
+    ok = np.isfinite(v)
+    if not ok.any() or len(t) < 2:
+        return np.zeros(len(v))
+    step = float(np.median(np.diff(t)))
+    k = max(1, int(round(0.5 * STRETCH * float(t[-1] - t[0]) / step))) if step > 0 else 1
+    k = min(k, len(v))
+    r = maximum_filter1d(np.where(ok, v, -np.inf), 2 * k + 1, mode="nearest") - minimum_filter1d(np.where(ok, v, np.inf), 2 * k + 1, mode="nearest")
+    r = np.where(np.isfinite(r), r, 0.0)
+    return np.minimum(r, period) if period else r
+
+
+def _envelope(t: np.ndarray, v: np.ndarray, tol_k: int, u: np.ndarray, at_u: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """The baseline's lowest / highest within +-tol_k of ITS OWN samples (the SDI rule), at the times `u`."""
+    from scipy.ndimage import maximum_filter1d, minimum_filter1d
+    lo = minimum_filter1d(np.where(np.isfinite(v), v, np.inf), 2 * tol_k + 1, mode="nearest")
+    hi = maximum_filter1d(np.where(np.isfinite(v), v, -np.inf), 2 * tol_k + 1, mode="nearest")
+    fin = np.isfinite(lo) & np.isfinite(hi)
+    if not fin.any():
+        return at_u, at_u
+    return np.fmin(np.interp(u, t[fin], lo[fin]), at_u), np.fmax(np.interp(u, t[fin], hi[fin]), at_u)
+
+
+def _runs_of(mask: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """The runs of True: their first samples and the ones after their last."""
+    edge = np.diff(np.r_[0, mask.astype(np.int8), 0])
+    return np.flatnonzero(edge == 1), np.flatnonzero(edge == -1)
 
 
 def _judge(u: np.ndarray, base_u: np.ndarray, other_u: np.ndarray, band: Optional[Tuple[np.ndarray, np.ndarray]],
-           period: Optional[float]) -> Dict:
-    """maxAbsDiff (and withinPct / pass with a band) over every judging time where both have data."""
+           period: Optional[float], noise: Optional[np.ndarray] = None, edge: Optional[np.ndarray] = None) -> Tuple[Dict, np.ndarray]:
+    """maxAbsDiff (and withinPct / pass with a band) over every judging time where both have data, and which samples are
+    outside. `noise`: the noise's floor where it IS the band (0 elsewhere) - of very many samples of the same noise a few lie
+    beyond 4 x it: one or two in a row, under CHANCE_X of it, are that. `edge`: the samples a time tolerance cannot judge (the
+    baseline has nothing before its first sample to be late against): outside there is not counted."""
     ok = np.isfinite(base_u) & np.isfinite(other_u)
     if not ok.any():
-        return {}
-    d = _wrap(other_u[ok] - base_u[ok], period) if period else other_u[ok] - base_u[ok]
-    k = int(np.argmax(np.abs(d)))
-    res: Dict = {"maxAbsDiff": float(np.abs(d[k])), "maxAt": float(u[ok][k]), "judgedSamples": int(ok.sum())}
-    if band is not None:
-        inside = (d >= band[0][ok]) & (d <= band[1][ok])
-        res["withinPct"] = float(inside.mean() * 100.0)
-        res["pass"] = bool(inside.all())
-    return res
+        return {}, np.zeros(len(u), dtype=bool)
+    d = np.where(ok, _wrap(other_u - base_u, period) if period else other_u - base_u, np.nan)
+    k = int(np.nanargmax(np.abs(d)))
+    res: Dict = {"maxAbsDiff": float(np.abs(d[k])), "maxAt": float(u[k]), "judgedSamples": int(ok.sum())}
+    if band is None:
+        return res, np.zeros(len(u), dtype=bool)
+    bad = ok & ~((d >= band[0]) & (d <= band[1]))
+    if edge is not None:
+        ok = ok & ~(bad & edge)
+        bad &= ~edge
+    st, en = _runs_of(bad)
+    if noise is not None and len(st):
+        for i0, i1 in zip(st[en - st < BRIEF], en[en - st < BRIEF]):
+            if (np.abs(d[i0:i1]) <= CHANCE_X * noise[i0:i1]).all():
+                bad[i0:i1] = False
+        st, en = _runs_of(bad)
+    n = int(ok.sum())
+    res["withinPct"] = 100.0 - 100.0 * int(bad.sum()) / n if n else 100.0
+    res["pass"] = not bad.any()
+    if len(st) and (en - st < BRIEF).all():                      # nothing but spikes: said as that
+        res["brief"] = {"count": len(st), "t": float(u[st[0]]), "samples": int((en - st).max())}
+    return res, bad
 
 
 def metrics(base: np.ndarray, other: np.ndarray, tol_abs: Optional[float], tol_pct: Optional[float],
@@ -169,18 +211,21 @@ def metrics(base: np.ndarray, other: np.ndarray, tol_abs: Optional[float], tol_p
     if period:                  # the shapes without the 0/360 jumps, for the range and the correlation
         b, o = _unwrap(b, period), _unwrap(o, period)
     # error is relative to the baseline's range (an angle: at most one turn); a constant baseline uses its magnitude
-    span = float(np.ptp(b)) or float(np.max(np.abs(b))) or 1.0
+    # - and one that is all zeros has neither: no percent (CMP-1: of 1.0 it depended on the unit)
+    span = float(np.ptp(b)) or float(np.max(np.abs(b)))
     if period:
         span = min(span, period)
+    rms = float(np.sqrt(np.mean(d * d)))
+    pct = rms / span * 100.0 if span > 0 else 0.0 if rms == 0 else None
     res = {
         "valid": True,
         "samples": int(ok.sum()),
-        "rmsDiff": float(np.sqrt(np.mean(d * d))),
+        "rmsDiff": rms,
         "maxAbsDiff": float(np.max(np.abs(d))),
         "meanDiff": float(np.mean(d)),
         "stdDiff": float(np.std(d)),
-        "rmsPct": float(np.sqrt(np.mean(d * d)) / span * 100.0),
-        "matchPct": float(max(0.0, 100.0 - np.sqrt(np.mean(d * d)) / span * 100.0)),
+        "rmsPct": pct,
+        "matchPct": None if pct is None else max(0.0, 100.0 - pct),
         "correlation": float(np.corrcoef(b, o)[0, 1]) if np.std(b) > 0 and np.std(o) > 0 else (1.0 if np.allclose(b, o) else 0.0),
     }
     if lo_b is not None and hi_b is not None:
@@ -213,17 +258,18 @@ PROFILE_BINS = 32
 
 
 def difference_trace(grid: np.ndarray, base: np.ndarray, other: np.ndarray,
-                     band: Optional[Tuple[np.ndarray, np.ndarray]], period: Optional[float], points: int) -> Dict:
+                     band: Optional[Tuple[np.ndarray, np.ndarray]], period: Optional[float], points: int,
+                     bad: Optional[np.ndarray] = None, only: Optional[Sequence[float]] = None) -> Dict:
     """U5 (SDI-style difference view): run - baseline over time with the tolerance band (`band`: the
-    allowed difference low / high at each `grid` time, see `_judge_band`) and the stretches outside
-    it. C1: `grid` is the full judging grid; the stretches outside are found on all of it and only the
+    allowed difference low / high at each `grid` time) and the stretches outside
+    it (`bad`: the samples `_judge` counted). `only`: [t0, t1] - the curve of these times alone (a zoomed plot). C1: `grid` is the full judging grid; the stretches outside are found on all of it and only the
     curve is reduced to about `points` buckets (each keeps its lowest and highest difference, so a
     spike stays)."""
     ok = np.isfinite(base) & np.isfinite(other)
     d = np.where(ok, _wrap(other - base, period) if period else other - base, np.nan)
     out: List[List[float]] = []
     if band is not None:
-        bad = ok & ((d < band[0]) | (d > band[1]))
+        bad = ok & ((d < band[0]) | (d > band[1])) if bad is None else bad
         edges = np.flatnonzero(np.diff(np.concatenate([[0], bad.astype(np.int8), [0]])))
         # stretches a hair apart (noise around the band's edge) are one: the gap must be at least
         # 0.2 % of the comparison to count - else a noisy signal listed hundreds of slivers
@@ -234,14 +280,16 @@ def difference_trace(grid: np.ndarray, base: np.ndarray, other: np.ndarray,
                 out[-1][1] = t_b
             else:
                 out.append([t_a, t_b])
-    n = len(grid)
-    k = max(1, int(np.ceil(n / max(points, 1))))
+    first, n = 0, len(grid)
+    if only is not None:                                             # (a sample more either side: the line reaches the edges)
+        first, n = max(0, int(np.searchsorted(grid, only[0])) - 1), min(n, int(np.searchsorted(grid, only[1], "right")) + 1)
+    k = max(1, int(np.ceil(max(n - first, 0) / max(points, 1))))
     t_out: List[float] = []
     d_out: List[Optional[float]] = []
     lo_out: List[Optional[float]] = []
     hi_out: List[Optional[float]] = []
     r = lambda v: float(f"{v:.6g}") if np.isfinite(v) else None   # noqa: E731
-    for i in range(0, n, k):
+    for i in range(first, n, k):
         sl = slice(i, min(n, i + k))
         seg = d[sl]
         fin = np.isfinite(seg)
@@ -306,11 +354,27 @@ def _mean_on(u: np.ndarray, series: List[Tuple[str, np.ndarray, np.ndarray]], al
     return out
 
 
+def _absent(files: Optional[Tuple[float, float]], signals: Sequence[Tuple[np.ndarray, np.ndarray]]) -> List[np.ndarray]:
+    """Where a signal has not begun yet, or stopped already, inside the time both files cover: by its own rate, as a hole."""
+    out = []
+    for t, y in signals:
+        x = np.asarray(t, dtype=np.float64)[np.isfinite(np.asarray(y, dtype=np.float64))]
+        if files is None or len(x) < holes_.LEAST:
+            continue
+        step = holes_.longest_step(x)
+        out += [np.array([[a, b]]) for a, b in ((files[0], float(x[0])), (float(x[-1]), files[1])) if b - a > step]
+    return out
+
+
 def compare(series: List[Tuple[str, np.ndarray, np.ndarray]], baseline: str, alignment: str = "linear",
             tol_abs: Optional[float] = None, tol_pct: Optional[float] = None, max_points: int = 200_000,
-            tol_time: Optional[float] = None, trace: int = 0) -> Dict:
+            tol_time: Optional[float] = None, trace: int = 0, tol_range: Optional[float] = None,
+            floor: Optional[Callable[[Tuple[np.ndarray, np.ndarray], Tuple[np.ndarray, np.ndarray]], Optional[Floor]]] = None,
+            files: Optional[Tuple[float, float]] = None, trace_of: Optional[Sequence[float]] = None) -> Dict:
     """series: [(signal id, time, data)]; baseline: a signal id from series, or "mean". trace > 0: each
-    row also has its difference over time with the tolerance band (U5, `difference_trace`).
+    row also has its difference over time with the tolerance band (U5, `difference_trace`; `trace_of`: of [t0, t1] alone).
+    `floor` (baseline, run): the least difference that means anything (`against_noise.floor`), under every tolerance.
+    `files`: the time both files cover - a signal that begins late or stops early in one of them is missing there.
 
     max_points: kept for callers; since C1 nothing that is judged or reported is reduced (the CLI and
     the UI give the same numbers whatever they pass) - only the drawn trace is, to about `trace`."""
@@ -329,29 +393,57 @@ def compare(series: List[Tuple[str, np.ndarray, np.ndarray]], baseline: str, ali
     def base_at(u: np.ndarray) -> np.ndarray:
         return _mean_on(u, series, alignment, period) if baseline == "mean" else _on(u, ref[1], ref[2], alignment, period)
     base = base_at(grid)
-    tol_k = 0
-    if tol_time and tol_time > 0 and len(grid) > 1:
+    own_holes = {sid: holes_.holes(t, y) for sid, t, y in series}
+    base_holes = own_holes[ref[0]] if baseline != "mean" else np.zeros((0, 2))
+    base = np.where(holes_.inside(base_holes, grid), np.nan, base)
+    limited = tol_abs is not None or tol_pct is not None or tol_range is not None or bool(tol_time and tol_time > 0 and not period)
+    tol_k, wide, wide_v = 0, grid, base
+    if tol_time and tol_time > 0 and len(grid) > 1 and not period:         # (angles have no time tolerance)
         step = float(np.median(np.diff(grid)))
         tol_k = int(np.ceil(tol_time / step)) if step > 0 else 0
+        if baseline != "mean":                         # the baseline just outside the overlap counts too, where it has any
+            wide = _grid(ref[1], lo - tol_time, hi + tol_time)
+            wide_v = np.where(holes_.inside(base_holes, wide), np.nan, base_at(wide))
+    around = range_around(grid, base, period) * abs(tol_range) / 100.0 if tol_range is not None else None
     rows = []
     for sid, t, y in series:
         if baseline != "mean" and sid == ref[0]:
             continue
-        other = _on(grid, t, y, alignment, period)
+        mine = own_holes[sid]
+        other = np.where(holes_.inside(mine, grid), np.nan, _on(grid, t, y, alignment, period))
         # descriptive numbers on the baseline's own samples (all of them); the band only via _judge
         m = metrics(base, other, None, None, period)
         if m.get("valid"):
             t64 = np.asarray(t, dtype=np.float64)
             own = t64[np.searchsorted(t64, lo, "left"):np.searchsorted(t64, hi, "right")]
             u = _union(grid, own)
-            base_u = base if u is grid else base_at(u)
-            other_u = other if u is grid else _on(u, t, y, alignment, period)
-            band = _judge_band(grid, base, u, base_u, tol_abs, tol_pct, tol_k, period)
-            j = _judge(u, base_u, other_u, band, period)
+            base_u = base if u is grid else np.where(holes_.inside(base_holes, u), np.nan, base_at(u))
+            other_u = other if u is grid else np.where(holes_.inside(mine, u), np.nan, _on(u, t, y, alignment, period))
+            band = noise = edge = None
+            if limited:
+                got = floor((ref[1], ref[2]) if baseline != "mean" else (grid, base), (t, y)) if floor is not None else None
+                digits_u = np.interp(u, got[0], got[1]) if got is not None else np.zeros(len(u))
+                noise_u = np.interp(u, got[0], got[2]) if got is not None else np.zeros(len(u))
+                least = np.maximum(digits_u, noise_u)
+                range_u = None if around is None else np.interp(u, grid, around)
+                lo_u, hi_u = _envelope(wide, wide_v, tol_k, u, base_u) if tol_k else (base_u, base_u)
+                w_lo, w_hi = (_width(v, tol_abs, tol_pct, range_u) for v in (lo_u, hi_u))
+                band = (lo_u - np.maximum(w_lo, least) - base_u, hi_u + np.maximum(w_hi, least) - base_u)
+                under = noise_u > np.fmin(w_lo, w_hi)
+                noise = np.where(under & (noise_u >= digits_u), noise_u, 0.0)
+                if tol_k and tol_time:
+                    b64 = np.asarray(ref[1] if baseline != "mean" else grid, dtype=np.float64)
+                    edge = (u < b64[0] + tol_time) | (u > b64[-1] - tol_time)
+                if under.mean() > 0.5 and not tol_k:            # asked for less than two samples of the same thing differ by
+                    m["belowNoise"] = float(np.median(noise_u[under]))
+            j, bad = _judge(u, base_u, other_u, band, period, noise, edge)
             m.update(j)
+            lost = holes_.share_of([base_holes, mine, *_absent(files, [ref[1:], (t, y)] if baseline != "mean" else [(t, y)])], *(files or (lo, hi)))
+            if lost is not None:
+                m["missingPct"], m["missing"] = lost
             m["profile"] = diff_profile(base, other, period=period)
             if trace > 0:
-                m["trace"] = difference_trace(u, base_u, other_u, band, period, trace)
+                m["trace"] = difference_trace(u, base_u, other_u, band, period, trace, bad if band is not None else None, trace_of)
         rows.append({"id": sid, **m})
     return {"overlap": [lo, hi], "gridPoints": int(len(grid)), "baseline": baseline if baseline == "mean" else ref[0], "rows": rows,
             **({"angle": period} if period else {})}

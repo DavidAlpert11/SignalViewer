@@ -535,7 +535,8 @@ class ExportTableReq(BaseModel):
     title: str = ""
     axes: List[str] = []
     labels: Dict[str, str] = {}
-    view: Dict[str, Any] = {}            # html: {colorBy, filters, zoom} - the plot as it was on screen
+    lang: str = "en"
+    view: Dict[str, Any] = {}            # html: {colorBy, filters, scales, reversed, zoom} - the plot as it was on screen
     question: Optional[Dict[str, Any]] = None   # S2c: the table as the study's recipe edits it (+ the recipe beside it)
     recipe: Optional[Dict[str, Any]] = None     # what to write in <file>.recipe.json (how the table was made)
     cap: Optional[int] = None                   # html: the most runs in the page (Settings; 0 = all), a sample above it
@@ -577,12 +578,9 @@ def sweep_export_table(req: ExportTableReq):
             if req.recipe is not None:
                 atomic_write(path + ".recipe.json", json.dumps(req.recipe, indent=1, default=str))
             return {"path": path, "rows": int(len(df))}
+        of = len(df)
         df = _drawn(df, req.cap)
-        names = [c for c in (req.axes or list(df.columns)) if c in df.columns]
-        a = sweep_report.plot_data(df, names)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(sweep_report._html(a, {"axes": names, "plotOnly": True, "title": req.title, "labels": req.labels,
-                                            "init": sweep_report.init_view(a, req.view)}, []))
+        atomic_write(path, sweep_report.table_page(df, of, {"axes": req.axes, "title": req.title, "labels": req.labels, "lang": req.lang, "view": req.view}))
     except OSError as e:
         fail(400, f"Could not write {path}: {e}")
     return {"path": path, "rows": int(len(df))}

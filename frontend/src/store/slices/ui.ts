@@ -258,6 +258,8 @@ export interface UiSlice {
   /** U1: the "which tabs?" dialog (UI only) */
   /** Review C4: the plot Compare's row clicks flip through (made by the first click; never the user's other plots) */
   comparePlot: string | null;
+  /** CMP-1: the comparison whose difference stands under its plot (CompareBand.tsx) - what the last press in Compare showed */
+  compareDiff: { plotId: string; signals: string[]; baseline: string; alignment: string; tolerances: import("../../api").Tolerances; windows: Record<string, [number, number]> | null } | null;
   tabChoice: { tpl: import("../../api").Template; all: import("../../api").Template[]; bind: Record<string, string>;
     /** MR8: the recordings chosen before (whichRecordings.ts) - the tabs open on them */
     on?: import("../../whichRecordings").RecordingChoice } | null;
@@ -476,6 +478,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   offlineForced: false,
   tabChoice: null,
   comparePlot: null,
+  compareDiff: null,
   gutters: {},
   xViews: {},
   stripLanes: [],

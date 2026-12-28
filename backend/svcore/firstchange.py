@@ -5,6 +5,9 @@ baseline); its first change is the first sample, from the end of the baseline to
 event, that is
 more than k times that noise from the usual level and stays there for `persist` samples. A signal
 that is flat in the baseline counts any change; a state (few distinct values) counts a new value.
+WCH-1: what is compared is the behaviour, not the level alone (`kind`): a climb that bends, a signal that shakes more or less,
+one that froze; a regular motion that only goes on is no change (svcore/behaviour.py); and with too few samples before the
+event to know what is usual the answer is "cannot tell" (status "unsure").
 The result is a list of CANDIDATES in time order - earlier is not proof of cause.
 
 lag: the normalised cross-correlation of two signals in a window, on one time grid: the shift of B
@@ -14,6 +17,8 @@ signal - the lag is then not one number).
 from typing import Dict, List, Optional, Tuple, TypedDict
 
 import numpy as np
+
+from svcore import behaviour
 
 
 def _f(a) -> np.ndarray:
@@ -55,9 +60,79 @@ def fit_baseline(base: Tuple[float, float], a: float, start: float) -> Tuple[flo
     return (start, a)                       # all there is before the span
 
 
+FEW = 8                 # samples of the baseline under which a noise is not known: it cannot be told
+ENOUGH = 20             # a slow signal's baseline reaches further back until it has so many
+
+
+def reach_back(t, base: Tuple[float, float]) -> Tuple[float, float]:
+    """The default baseline of a slow signal (WCH-1): 3.5 s of a 1 Hz signal are 4 samples - it begins ENOUGH samples before its
+    end, where the recording has them."""
+    t = _f(t)
+    i1 = int(np.searchsorted(t, base[1]))
+    i0 = int(np.searchsorted(t, base[0]))
+    return base if i1 - i0 >= ENOUGH or i1 < 1 else (min(base[0], float(t[max(0, i1 - ENOUGH)])), base[1])
+
+
 def first_change(t, y, a: float, b: float, base: Tuple[float, float], k: float = 4.0, persist: int = 3,
                  discrete: bool = False) -> Dict[str, object]:
+    """The first change of a signal's behaviour (`kind`: level / value (a state) / slope / cycle / scatter / frozen), {status: changed /
+    same / unsure / nodata, t, rel, up, strength (in times the noise; of: "steps" for a baseline with none), stay, ...}."""
     t, y = _f(t), _f(y)
+    r = _level(t, y, a, b, base, k, persist, discrete)
+    if r["status"] == "nodata" or r.get("skip") or discrete:
+        return {**r, "kind": "value"} if r["status"] == "changed" else r
+    ok = np.isfinite(y)
+    tt, yy = (t, y) if ok.all() else (t[ok], y[ok])
+    n = int(np.searchsorted(tt, base[1]) - np.searchsorted(tt, base[0]))
+    if n < FEW:
+        return {**{key: r[key] for key in ("rate", "spark") if key in r}, "status": "unsure", "why": "few", "n": n}
+    found: List[Dict[str, object]] = []
+    if r["status"] == "changed":
+        r["kind"] = "level"
+        found.append(r)
+    shakes = behaviour.scatter(tt, yy, base, b)
+    bends = behaviour.slope(tt, yy, base, b, k)
+    stands = behaviour.frozen(tt, yy, base, b)
+    if shakes and found and _middle_stays(tt, yy, r, b):
+        found.clear()                                  # its samples left the level only by shaking: the middle of them did not
+    if bends:
+        # the course is what is compared, not where a climb has got to: the level's own time was its lead over a flat line
+        found = [{"kind": "level" if bends["step"] else "slope", "t": bends["t"], "tUncertainty": bends["tUncertainty"], "up": bends["up"],
+                  "strength": bends["z"], "stay": bends["stay"], "slopes": [bends["before"], bends["after"]]}]
+    motion = behaviour.goes_on(tt, yy, base, b, k)
+    if motion and (motion["goes"] or not bends):       # a regular motion: only leaving it is a change, wherever it has swung to
+        found = [] if motion["goes"] else [{"kind": "cycle", "t": motion["t"], "up": motion["up"], "strength": motion["z"], "stay": motion["stay"]}]
+    if shakes:
+        found.append({"kind": "scatter", "t": shakes["t"], "tUncertainty": shakes["tUncertainty"], "up": shakes["up"], "strength": shakes["z"],
+                      "times": shakes["ratio"] if np.isfinite(shakes["ratio"]) else None, "stay": shakes["stay"]})
+    if stands:
+        found.append({"kind": "frozen", "t": stands["t"], "up": False, "strength": k * stands["n"] / max(1, stands["before"]), "stay": stands["stay"],
+                      "value": stands["value"], "seconds": stands["seconds"]})
+    out = {key: v for key, v in r.items() if key in ("rate", "spark") or (key in ("strength", "of") and (found or r["status"] == "same"))}
+    if not found:
+        return {**out, "status": "same"}
+    # what is said is the earliest - and of those at one moment the most telling: a step shakes the block it is in, too
+    start = min(float(x["t"]) for x in found)                         # type: ignore[arg-type]
+    at_once = [x for x in found if float(x["t"]) - start <= max(float(x.get("tUncertainty") or 0.0), 0.02 * (b - base[1]))]    # type: ignore[arg-type]
+    course = [float(x["t"]) for x in at_once if x["kind"] not in ("frozen", "scatter")]     # type: ignore[arg-type]
+    first = min(at_once, key=lambda x: 1 if x["kind"] not in ("frozen", "scatter") else 2 if x["kind"] == "scatter"
+                else 0 if all(float(x["t"]) <= c for c in course) else 3)     # type: ignore[arg-type]    # (it stopped, and so left its course)
+    yb = yy[np.searchsorted(tt, base[0]):np.searchsorted(tt, base[1])]
+    level = float(np.median(yb))
+    also = [x["kind"] for x in found if x is not first]
+    return {"level": level, "noise": float(np.median(np.abs(yb - level)) * 1.4826) or float(np.std(yb)), **out, **first, "status": "changed",
+            "rel": float(first["t"]) - a, **({"also": also} if also else {})}     # type: ignore[arg-type]
+
+
+def _middle_stays(t: np.ndarray, y: np.ndarray, r: Dict[str, object], b: float) -> bool:
+    """Whether the signal's middle after a level change is within 2 x the noise of the level it had."""
+    ys = y[np.searchsorted(t, float(r["t"])):np.searchsorted(t, b, "right")]       # type: ignore[arg-type]
+    return len(ys) > 0 and abs(float(np.median(ys)) - float(r["level"])) < 2 * float(r["noise"])    # type: ignore[arg-type]
+
+
+def _level(t: np.ndarray, y: np.ndarray, a: float, b: float, base: Tuple[float, float], k: float, persist: int,
+           discrete: bool) -> Dict[str, object]:
+    """When the signal left the level (or the value, or the steady line) it had in the baseline."""
     out: Dict[str, object] = {"status": "nodata"}
     if len(t) < 2:
         return out
@@ -105,6 +180,7 @@ def first_change(t, y, a: float, b: float, base: Tuple[float, float], k: float =
             # steps - one step is k + 1 times the noise, as a new state's (a floor of span * 1e-3 made it 1e14 x)
             step = written_step(y, level)
             span = float(np.nanmax(np.abs(ys - level))) if len(ys) else 0.0
+            out["of"] = "steps"                                # (WCH-1: there is no noise to count in, and it is not said)
             noise = step / (k + 1) if step > 0 else max(span * 1e-3, 1e-12)
         dev = (ys - usual) / noise
         # NC-4: a slow drift under noise (a tank warming up) leaves any level in the end, and led the answer "what changed
@@ -409,5 +485,5 @@ def compared_column(items: List[Dict], names: List[str]) -> Dict[str, Dict[str, 
         if x is None:
             out[n] = {"status": "missing"}
             continue
-        out[n] = {k: x[k] for k in ("id", "status", "t", "rel", "up", "strength", "stay", "skip") if k in x}
+        out[n] = {k: x[k] for k in ("id", "status", "t", "rel", "up", "strength", "stay", "skip", "kind", "times", "seconds", "slopes", "of") if k in x}
     return out

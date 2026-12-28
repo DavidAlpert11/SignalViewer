@@ -5,6 +5,8 @@ import { pickPath } from "../../store";
 import type { useT } from "../../i18n";
 import { sweepApi } from "../../sweeps/api";
 import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
+import { pageWords } from "../../sweeps/pageWords";
+import { viewOf } from "../../sweeps/tableExport";
 import { colLabel, setColumns, shownAxes } from "../../sweeps/view";
 
 /** The parallel plot alone, interactive (HTML): of every set, or `only` those (the table's, S14). */
@@ -13,8 +15,9 @@ export async function exportPlot(t: ReturnType<typeof useT>, study: Study, lang:
   if (!p) return "";
   const cols = setColumns(study);
   const labels: Record<string, string> = Object.fromEntries([...cols.keys()].map((n) => [n, colLabel(t, study, n)]));
-  Object.assign(labels, { "#shown": t("swShown", { n: "{n}", of: "{of}" }), "#clear": t("swRepClear"), "#hint": t("swRepHtmlHint"), "#colour": t("swColourByThis"), "#resetZoom": t("swResetZoom") });
-  const r = await sweepApi.report(study.tableId, wireQuestion(study), { format: "plot", path: p, title: study.name, lang, labels, axes: shownAxes(study), ...(only ? { only } : {}) });
+  Object.assign(labels, pageWords(t));
+  const r = await sweepApi.report(study.tableId, wireQuestion(study), { format: "plot", path: p, title: study.name, lang, labels, axes: shownAxes(study),
+    view: only ? { ...viewOf(study), filters: {} } : viewOf(study), ...(only ? { only } : {}) });
   useSweeps.getState().journal("export", { path: r.path });
   return t("swSaved", { path: r.path });
 }

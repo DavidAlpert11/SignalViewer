@@ -359,6 +359,17 @@ tolerances) lets a run be that much early or late: the golden value's band at ea
 and highest value within ± that time, then widened by `abs` / `pct` - as the Simulink Data Inspector. Without any tolerance the
 differences are only listed.
 
+`"pct_range"` (`--tol-range PCT`) is a percent of how much the golden signal moves around each moment (its range over a tenth
+of the comparison): narrow where it is quiet, wide where it swings. A percent of the value says little for a pressure of
+100,000 Pa that moves by 200, or for a signal that crosses 0; this one does. An error in the run judged never widens it.
+
+There are three answers. **Within**, **outside**, and **cannot tell** - when a part of the time has no data in one of the runs
+(more than `outside_pct` allows): that signal is *not evaluated* and the exit code is 2, never a silent pass. Under every
+tolerance there is a floor: 4 × the noise of the difference, or 1.5 × the last written digit. A tolerance smaller than that
+is judged by the noise, and the line says so. Beside the tolerance each line says whether the two are **the same** at all
+(`noise` in the JSON): a difference far inside the tolerance is still said - *beyond its digits*, *12 × its noise*,
+*0.5 s later, otherwise the same*.
+
 Every sample counts (since 1.23): pass / fail, the share outside and the largest difference are judged
 on **all** the samples of both runs inside their overlap - the run's own samples against the golden
 curve there, and the golden samples against the run - so a 5 ms excursion in two million samples, or
@@ -436,8 +447,9 @@ recordings with nothing different tell no story. When both runs have the attitud
 their attitudes is ranked as a signal of its own. The example `examples/nav_fault` (a fault in the navigation model of
 the second run) shows most kinds. An order of events, never a cause.
 
-`changed FILE --from T0 --to T1` ranks the signals by when they left their own usual level (learnt before `--from`)
-up to `--to`; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
+`changed FILE --from T0 --to T1` ranks the signals by when their behaviour changed (learnt before `--from`), up to `--to`, and says
+what each did: *rose*, *climbs faster*, *shakes more*, *froze*, *left its regular motion*. A swing that only goes on has not changed; with
+too few samples before `--from` it is *cannot tell*; `--compare OTHER` runs the same on another recording, lined up from its start (or from the same state's
 start, `--state`), and shows its answer beside each signal.
 
 Earlier is a candidate, not a cause: where two runs parted shows how a change spread, not what caused it. How the

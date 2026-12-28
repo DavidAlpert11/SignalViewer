@@ -464,12 +464,35 @@ function tieWindow(rows: PartedSignal[], t0: number, t1: number, range: { t0: nu
   return { a: num(Math.max(range.t0, lo)), b: num(Math.min(range.t1, hi)) };
 }
 
+/** WCH-1: the time axis the bars of the ranking share: from the first window to the last, of those that are placed (a signal known only
+ *  to a wide window reaches past its ends); null when there is nothing to lay out. */
+function whenLane(res: DivergenceResult): { a: number; b: number } | null {
+  const xs = res.ranked.filter((x) => x.t !== undefined), placed = xs.filter((x) => !x.vague);
+  const win = (placed.length ? placed : xs).flatMap((x) => [x.t! - (x.tUncertainty ?? 0), x.t! + (x.tUncertainty ?? 0)]);
+  if (!win.length || xs.length < 2) return null;
+  const a = Math.max(res.range.t0, Math.min(...win)), b = Math.min(res.range.t1, Math.max(...win)), pad = Math.max((b - a) * 0.06, 1e-3);
+  return { a: a - pad, b: b + pad };
+}
+
+/** When a signal parted, drawn: the window it is known to, as a bar on the axis they all share. Bars that overlap: their order cannot be told. */
+function WhenBar({ lane, x }: { lane: { a: number; b: number } | null; x: PartedSignal }) {
+  if (!lane || x.t === undefined) return null;
+  const u = x.tUncertainty ?? 0, at = (v: number) => Math.max(0, Math.min(100, (100 * (v - lane.a)) / (lane.b - lane.a)));
+  const l = at(x.t - u), r = at(x.t + u);
+  return (
+    <span className={`pv-lane${x.vague ? " vague" : ""}`} aria-hidden="true" data-from={l.toFixed(1)} data-to={r.toFixed(1)}>
+      <i className="pv-win" style={{ left: `${l}%`, width: `max(3px, ${r - l}%)` }} />
+    </span>
+  );
+}
+
 /** The ranking: earliest first, ties as one block; a row in one click (A, B and A − B on the plots). */
 function Ranking({ t, lang, blocks, sort, setSort, res, runs, A, B, tags, onRow, sel, setSel }: { t: T; lang: Lang; blocks: ReturnType<typeof rankBlocks>;
   sort: PartedSort; setSort: (x: PartedSort) => void; res: DivergenceResult;
   runs: RunInfo[]; A: Target | null; B: Target | null; tags: Tags; onRow: (x: PartedSignal) => void; sel: string | null; setSel: (n: string | null) => void }) {
   let k = 0;
   const st = new Story(t, lang, "A");
+  const lane = whenLane(res);
   const num = (v: number, d = 4) => fmtNum(v, lang, d);
   // a name of 200 characters: its middle left out, the whole in the row's tooltip; two different names never alike
   const all = blocks.flatMap((bl) => bl.rows.map((x) => x.name));
@@ -510,7 +533,9 @@ function Ranking({ t, lang, blocks, sort, setSort, res, runs, A, B, tags, onRow,
                       x.drift ? t("pvNoteDrift") : "", x.copy ? t("pvNoteCopy") : "", x.fromStart ? t("pvNoteFromStart") : "", shortNote(t, lang, x)].filter(Boolean).join("; ")}</span>}
                   </td>
                   {/* IV9: an uncertain time as the range it lies in */}
-                  <td className="num pv-when">{u > 0 ? plainOf(st.when(x.t ?? 0, u, res.range.t0, res.range.t1)) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}</td>
+                  <td className="num pv-when">{u > 0 ? plainOf(st.when(x.t ?? 0, u, res.range.t0, res.range.t1)) : <bdi dir="ltr">{fmtSec(x.t ?? 0, lang)}</bdi>}
+                    {x.vague && <span className="hint pv-vague">{t("pvVague")}</span>}
+                    <WhenBar lane={lane} x={x} /></td>
                   <td className="num pv-times" data-ratio={pk?.ratio ?? ""} title={pk ? [pk.t !== undefined ? t("pvPeakAt", { t: fmtSec(pk.t, lang) }) : "",
                     typeof pk.threshold === "number" ? t("pvPeakThreshold", { v: num(pk.threshold, 3) }) : ""].filter(Boolean).join("\n") : undefined}>
                     {pk && Number.isFinite(pk.ratio) ? <bdi dir="ltr">{t("pvTimesShort", { x: num(Math.min(pk.ratio, RATIO_CAP), 2) })}</bdi> : "–"}</td>

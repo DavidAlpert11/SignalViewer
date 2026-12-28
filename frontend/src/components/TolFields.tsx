@@ -1,4 +1,4 @@
-/* 26.U5: a tolerance's fields (abs / % / time / allowed outside) - every signal's in Compare's
+/* 26.U5: a tolerance's fields (abs / % / % of the range there / time / allowed outside) - every signal's in Compare's
    settings, a signal's own under its comparison (empty there: every signal's, shown greyed). */
 import { useEffect, useState } from "react";
 import type { TolEntry } from "../api";
@@ -6,7 +6,8 @@ import { useT } from "../i18n";
 
 const FIELDS = [
   { k: "abs", label: "tolAbs", hint: "" },
-  { k: "pct", label: "tolPct", hint: "" },
+  { k: "pct", label: "tolPct", hint: "tolPctHint" },
+  { k: "pct_range", label: "tolRange", hint: "tolRangeHint" },
   { k: "time", label: "tolTime", hint: "tolTimeHint" },
   { k: "outside_pct", label: "tolOutside", hint: "tolOutsideHint" },
 ] as const;

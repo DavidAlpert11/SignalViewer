@@ -16,12 +16,14 @@ import base64
 import csv
 import io
 import json
+import os
+import re
 from datetime import datetime
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
-from app.report import ReportNeedsExtra, _bidi, _pyplot, missing
+from app.report import ASSETS, ReportNeedsExtra, _bidi, _pyplot, missing
 from app.sweep_transfer import GRID, INK, INK2          # R48-Z5: ink and grid are defined once, in the Across report
 from svcore import sweep
 from svcore.sweep.numbers import number
@@ -474,7 +476,7 @@ def build(p, q: Dict, a: Dict, req: Dict) -> str:
             keep = [int(i) for i in req["only"] if 0 <= int(i) < n]
             a = {**a, "data": {k: np.asarray(v)[keep] for k, v in a["data"].items()}}
         with open(path, "w", encoding="utf-8") as f:
-            f.write(_html(a, {**req, "sections": [], "summary": [], "notes": "", "plotOnly": True}, []))
+            f.write(_html(a, {**req, "sections": [], "summary": [], "notes": "", "plotOnly": True, "init": init_view(a, req.get("view") or {})}, []))
         return path
     figs = figures(p, q, a, req)
     if fmt == "html":
@@ -608,22 +610,27 @@ def _pdf(a: Dict, req: Dict, figs: List[Tuple[str, str, bytes]], path: str):
 
 # ----------------------------------------------------------------------------- interactive HTML
 def _col_json(a: Dict, name: str) -> Dict:
+    """A column for the page, every digit of it: the page writes what was kept to a CSV (HIP-1)."""
     v = np.asarray(a["data"][name])
-    if v.dtype.kind in "fiu":
-        f = v.astype(float)
-        return {"kind": "num", "v": [None if not np.isfinite(x) else round(float(x), 6) for x in f]}
-    labels = sorted({str(x) for x in v})
+    if v.dtype.kind in "iu":
+        return {"kind": "num", "v": v.tolist()}
+    if v.dtype.kind == "f":
+        # a float32 as it reads (0.1), not as its float64 neighbour (0.10000000149011612)
+        full = [float(str(x)) for x in v] if v.dtype.itemsize < 8 else v.tolist()
+        return {"kind": "num", "v": [x if np.isfinite(x) else None for x in full]}
+    there = [x is not None and x == x for x in v]                    # (a missing text is no text of its own)
+    labels = sorted({str(x) for x, ok in zip(v, there) if ok})
     try:
         labels = sorted(labels, key=float)
     except ValueError:
         pass
     at = {x: i for i, x in enumerate(labels)}
-    return {"kind": "cat", "labels": labels, "v": [at[str(x)] for x in v]}
+    return {"kind": "cat", "labels": labels, "v": [at[str(x)] if ok else None for x, ok in zip(v, there)]}
 
 
 def init_view(a: Dict, view: Dict) -> Dict:
     """The plot as it was on screen, for the page to start from: the colour column, the filters (a
-    category's values as its labels' places) and the zoom."""
+    category's values as its labels' places), each axis's scale and direction, and the zoom."""
     view = view or {}
     filters: Dict[str, List[List[float]]] = {}
     for name, f in (view.get("filters") or {}).items():
@@ -632,15 +639,17 @@ def init_view(a: Dict, view: Dict) -> Dict:
         c = _col_json(a, name)
         if f.get("kind") == "ranges":
             filters[name] = [[float(lo), float(hi)] for lo, hi in f.get("ranges") or []]
+        elif c["kind"] == "cat":                                    # (the page's own codes are not the app's: by the labels)
+            at = {x: i for i, x in enumerate(c["labels"])}
+            filters[name] = [[at[str(v)], at[str(v)]] for v in f.get("labels") or f.get("values") or [] if str(v) in at]
         elif f.get("kind") == "values":
-            if c["kind"] == "cat":
-                at = {x: i for i, x in enumerate(c["labels"])}
-                filters[name] = [[at[str(v)], at[str(v)]] for v in f.get("values") or [] if str(v) in at]
-            else:
-                filters[name] = [[float(v), float(v)] for v in f.get("values") or [] if isinstance(v, (int, float))]
+            filters[name] = [[float(v), float(v)] for v in f.get("values") or [] if isinstance(v, (int, float))]
     color = view.get("colorBy")
     z = view.get("zoom") or {}
+    kinds = {"log": "log", "category": "category", "ordinal": "category"}
     return {"filters": filters, "colorBy": color if color in a["data"] else None,
+            "scales": {n: kinds[k] for n, k in (view.get("scales") or {}).items() if n in a["data"] and k in kinds},
+            "reversed": [n for n, on in (view.get("reversed") or {}).items() if on and n in a["data"]],
             "zoom": {"k": float(z.get("k", 1)), "x": float(z.get("x", 0)), "y": float(z.get("y", 0))}}
 
 
@@ -649,136 +658,67 @@ def _esc(s: str) -> str:
 
 
 def plot_data(df, names: List[str]) -> Dict:
-    """Runs (rows of the table) in the shape `_html` draws: for the plot of the raw results."""
+    """Runs (rows of the table) in the shape `_html` draws: for the plot of the raw results. `ids`: each one's row in
+    its table, as the app counts them (a sample's too)."""
     import pandas as pd
-    d = {n: df[n].to_numpy() if pd.api.types.is_numeric_dtype(df[n]) else df[n].astype(str).to_numpy() for n in names}
+    d = {n: df[n].to_numpy() if pd.api.types.is_numeric_dtype(df[n]) else df[n].astype(str).where(df[n].notna(), None).to_numpy(dtype=object) for n in names}
     n = len(df)
     d["#holds"] = np.ones(n); d["#rank"] = np.full(n, np.nan)
-    return {"columns": [{"name": x} for x in names + ["#holds", "#rank"]], "data": d}
+    return {"columns": [{"name": x} for x in names + ["#holds", "#rank"]], "data": d, "ids": [int(i) for i in df.index]}
+
+
+# the page's words, where the caller gives none (the app sends them in the user's language): never a button that reads "#keep"
+WORDS = {
+    "#shown": "{n} of {of} lines", "#clear": "Clear the filters", "#colour": "Colour the lines by this", "#resetZoom": "Reset zoom",
+    "#hint": "Drag on an axis to keep a range (Shift: another). Click a name to colour by it, drag it to move the axis, ▾ for more. Click a line or a row to mark it.",
+    "#keep": "Keep", "#keepHint": "Show only the lines the filters keep (the axes fit them); Restore brings back the rest",
+    "#exclude": "Exclude", "#excludeHint": "Hide the lines the filters keep, show the rest", "#back": "Step back", "#restore": "Restore all ({n})",
+    "#csv": "Save as CSV", "#csvHint": "The lines of the table below, every digit",
+    "#link": "Copy link", "#linkHint": "The address opens this page as it is now, for whoever can open this file", "#linkDone": "Copied", "#linkBar": "The link is in the address bar",
+    "#axisMenu": "The axis {name}", "#reverse": "Reverse the axis", "#unreverse": "Normal direction", "#log": "Log scale", "#linear": "Linear scale",
+    "#noLog": "No value above 0", "#left": "Move left", "#right": "Move right", "#clearAxis": "Keep everything on this axis",
+    "#run": "Run", "#rows": "{n} of {of} rows", "#more": "{n} more", "#table": "The lines kept",
+    "#sampled": "This page holds a sample: {n} of the table's {of} runs. Its counts, its table and its CSV are of the sample."}
+
+
+def table_page(df, of: int, req: Dict) -> str:
+    """A table's runs as the page: its axes, and the columns the view needs that are no axis (a filter, the colour).
+    `of`: the whole table's rows, when `df` is a sample of them."""
+    view = req.get("view") or {}
+    names = [c for c in (req.get("axes") or list(df.columns)) if c in df.columns]
+    more = [c for c in dict.fromkeys([*(view.get("filters") or {}), view.get("colorBy")]) if c in df.columns and c not in names]
+    a = plot_data(df, names + more)
+    return _html(a, {**req, "axes": names, "plotOnly": True, "of": of, "init": init_view(a, view)}, [])
 
 
 def _html(a: Dict, req: Dict, figs: List[Tuple[str, str, bytes]]) -> str:
+    """The page (report_assets/sweep_plot.html). `plotOnly`: the plot and the table of its lines, no answer;
+    `of`: how many runs the table has, when the page holds a sample."""
     L = req.get("labels") or {}
     lang = req.get("lang", "en")
+    only = bool(req.get("plotOnly"))
+    axes = [x for x in (req.get("axes") or []) if x in a["data"]]
     names = [m["name"] for m in a["columns"] if m["name"] not in ("#complete", "#partial")]
-    data = {"cols": {n: {**_col_json(a, n), "label": L.get(n, n)} for n in names},
-            "axes": [x for x in (req.get("axes") or []) if x in a["data"]],
-            "table": [c for c in (req.get("columns") or []) if c in a["data"]],
-            "rows": rows_of(a, req) if req.get("rows") is not None else None,
-            "n": int(len(a["data"]["#holds"])), "ui": {k: L.get(k, k) for k in ("#shown", "#clear", "#hint", "#best", "#colour", "#holdsKey", "#resetZoom")},
-            "init": req.get("init") or {}}
+    ui = {k: L.get(k) or w for k, w in WORDS.items()}
+    n = int(len(a["data"]["#holds"]))
+    data = {"cols": {c: {**_col_json(a, c), "label": L.get(c, c)} for c in names},
+            "axes": axes, "table": axes if only else [c for c in (req.get("columns") or []) if c in a["data"]],
+            "rows": rows_of(a, req) if req.get("rows") is not None else None, "ids": a.get("ids"), "judged": bool(a.get("conditions")),
+            "plotOnly": only, "n": n, "ui": ui, "init": req.get("init") or {}}
     sec = "".join(f"<h2>{_esc(s.get('title', ''))}</h2><ul>{''.join(f'<li>{_esc(x)}</li>' for x in s.get('items') or [])}</ul>"
                   for s in _sections(req))
     summary = "".join(f"<tr><td>{_esc(k)}</td><td>{_esc(v)}</td></tr>" for k, v in (req.get("summary") or []))
     imgs = "".join(f"<h2>{_esc(title)}</h2><img alt='' src='data:image/png;base64,{base64.b64encode(png).decode()}'>" if png else f"<p>{_esc(title)}</p>"
                    for k, title, png in figs if k != "plot")          # the plot itself is interactive
     notes = "".join(f"<p>{_esc(x)}</p>" for x in (req.get("notes") or "").split("\n") if x.strip())
-    if req.get("plotOnly"):
-        data["table"] = []
-    page = _PAGE
-    if req.get("plotOnly"):                            # no answer, no table: the plot and its filters
-        page = page.replace("<h2>{{answer}}</h2><table>{{summary}}</table>", "").replace("<h2>{{best}}</h2><div id=\"tw\"><table id=\"tb\"></table></div>", "<table id=\"tb\" hidden></table>")
-    return (page.replace("{{lang}}", lang).replace("{{dir}}", "rtl" if lang == "he" else "ltr")
-            .replace("{{title}}", _esc(req.get("title") or "Sweeps"))
-            .replace("{{subtitle}}", _esc(f"{req.get('subtitle', '')} · {datetime.now().strftime('%Y-%m-%d %H:%M')}"))
-            .replace("{{notes}}", notes).replace("{{answer}}", _esc(L.get("#answer", "Answer"))).replace("{{summary}}", summary)
-            .replace("{{plotTitle}}", _esc(L.get("#plot", ""))).replace("{{sections}}", sec).replace("{{images}}", imgs)
-            .replace("{{best}}", _esc(L.get("#best", "")))
-            .replace("{{data}}", json.dumps(data, ensure_ascii=False).replace("</", "<\\/")))
-
-
-_PAGE = r"""<!doctype html><html lang="{{lang}}" dir="{{dir}}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{{title}}</title><style>
-body{font-family:system-ui,"Segoe UI",sans-serif;margin:28px auto;max-width:1200px;padding:0 20px;color:#1f2328}
-h1{margin:0 0 4px}h2{margin:28px 0 8px;font-size:1.15rem}.muted{color:#667}
-table{border-collapse:collapse;font-size:13px}th,td{border-bottom:1px solid #e3e6ea;padding:5px 9px;text-align:start;white-space:nowrap}
-th{background:#f4f6f8;position:sticky;top:0}td.n{text-align:end;font-variant-numeric:tabular-nums}
-.ok{color:#1a7f37}.bad{color:#c62828}img{max-width:100%;border:1px solid #e3e6ea;border-radius:8px}
-#wrap{position:relative;border:1px solid #e3e6ea;border-radius:8px}canvas{display:block;width:100%;cursor:crosshair}
-.ax{position:absolute;top:6px;transform:translateX(-50%);font-size:12px;border:1px solid transparent;border-radius:5px;background:#fff;
-padding:1px 6px;cursor:pointer;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
-.ax:hover{border-color:#ccd}.ax.on{color:#e8961e}.bar{display:flex;gap:12px;align-items:center;margin:8px 0;flex-wrap:wrap}
-button.b{border:1px solid #ccd;background:#fff;border-radius:6px;padding:4px 10px;cursor:pointer}
-#tw{max-height:460px;overflow:auto;border:1px solid #e3e6ea;border-radius:8px}
-</style></head><body>
-<h1>{{title}}</h1><p class="muted">{{subtitle}}</p>{{notes}}
-<h2>{{answer}}</h2><table>{{summary}}</table>
-{{sections}}
-<h2>{{plotTitle}}</h2>
-<div class="bar"><span id="count" class="muted"></span><button class="b" id="clear"></button><span class="muted" id="hint"></span><span id="key"></span>
-<span style="flex:1"></span><button class="b" id="zin" aria-label="+">+</button><button class="b" id="zout" aria-label="-">&minus;</button><button class="b" id="zreset"></button></div>
-<div id="wrap"><canvas id="cv" height="420"></canvas></div>
-<h2>{{best}}</h2><div id="tw"><table id="tb"></table></div>
-{{images}}
-<script>
-const D={{data}};
-const cv=document.getElementById('cv'),wrap=document.getElementById('wrap'),ctx=cv.getContext('2d');
-const T=40,B=34,PX=60,H=420,N=D.n;let W=900,filters={},colorBy='#holds',brush=null,pan=null;
-const I=D.init||{};if(I.filters)filters=JSON.parse(JSON.stringify(I.filters));if('colorBy' in I&&I.colorBy)colorBy=I.colorBy;
-let Z=Object.assign({k:1,x:0,y:0},I.zoom||{});
-const rtl=document.dir==='rtl';
-document.getElementById('clear').textContent=D.ui['#clear'];document.getElementById('hint').textContent=D.ui['#hint'];
-document.getElementById('zreset').textContent=D.ui['#resetZoom']||'Reset zoom';
-function toPlot(x,y){return[(x-Z.x)/Z.k,(y-Z.y)/Z.k]}
-function zoomAt(f,x,y){const k=Math.max(1,Math.min(40,Z.k*f));Z.x=x-(x-Z.x)*k/Z.k;Z.y=y-(y-Z.y)*k/Z.k;Z.k=k;if(k===1){Z.x=0;Z.y=0}draw()}
-function col(n){return D.cols[n]}
-const RG={};function range(n){if(RG[n])return RG[n];let lo=Infinity,hi=-Infinity;for(const v of col(n).v)if(v!=null){if(v<lo)lo=v;if(v>hi)hi=v}if(!(hi>lo)){lo-=1;hi+=1}return RG[n]=[lo,hi]}
-function scale(n){const c=col(n);if(c.kind==='cat'){const k=c.labels.length;return v=>v==null?NaN:(v+.5)/k}const[lo,hi]=range(n);return v=>v==null?NaN:(v-lo)/(hi-lo)}
-function inv(n,t){const[lo,hi]=range(n);return lo+t*(hi-lo)}
-function keeps(i){for(const n in filters){const v=col(n).v[i];if(v==null)return false;if(!filters[n].some(([a,b])=>v>=a&&v<=b))return false}return true}
-function ax(i){const k=D.axes.length;return k<2?W/2:PX+i*(W-2*PX)/(k-1)}
-function ramp(t){const S=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];if(!isFinite(t))return'#999';const x=Math.max(0,Math.min(1,t))*4,i=Math.min(3,Math.floor(x)),f=x-i;return'rgb('+S[i].map((a,k)=>Math.round(a+(S[i+1][k]-a)*f)).join(',')+')'}
-const PAL=['#2f6fd0','#e8961e','#8e5cd9','#1a9e6a','#d64550','#2bb0b8','#b08a2e'];
-function colour(i){if(!colorBy)return'#e8961e';const c=col(colorBy),v=c.v[i];if(colorBy==='#holds'||colorBy==='#pareto')return v===1?'#e8961e':'#8a96a6';
- if(c.kind==='cat')return v==null?'#999':PAL[v%PAL.length];return ramp(scale(colorBy)(v))}
-// the lines in two layers (left out, kept) drawn a few ms a frame in a shuffled order, put together under the
-// axes, filters and the brush - which alone are redrawn while a brush is dragged (1.29, as in the app)
-const ORD=new Int32Array(N);for(let i=0;i<N;i++)ORD[i]=i;{let s=1;for(let i=N-1;i>0;i--){s=(Math.imul(s,1664525)+1013904223)>>>0;const j=s%(i+1),t=ORD[i];ORD[i]=ORD[j];ORD[j]=t}}
-let keep=new Uint8Array(N),shown=0,lay=[],job=0;
-function refilter(){shown=0;for(let i=0;i<N;i++){keep[i]=keeps(i)?1:0;shown+=keep[i]}
- document.getElementById('count').textContent=D.ui['#shown'].replace('{n}',shown).replace('{of}',N);rows(keep);layers()}
-function layers(){const my=++job;W=wrap.clientWidth;const LD=N>20000?1:(window.devicePixelRatio||1),h=H-T-B;
- const mk=()=>{const c=document.createElement('canvas');c.width=Math.round(W*LD);c.height=Math.round(H*LD);const x=c.getContext('2d');x.setTransform(LD*Z.k,0,0,LD*Z.k,LD*Z.x,LD*Z.y);return[c,x]};
- const[bc,bx]=mk(),[fc,fx]=mk();lay=[bc,fc];
- const sc=D.axes.map(scale),xs=D.axes.map((_,k)=>ax(k)),vs=D.axes.map(n=>col(n).v);
- const yy=(k,i)=>{const t=sc[k](vs[k][i]);return isFinite(t)?T+(1-t)*h:H-10};
- bx.globalAlpha=N-shown>60000?.07:.15;fx.globalAlpha=shown>100000?.06:shown>20000?.12:shown>3000?.3:shown>300?.55:.85;
- const bk=new Map(),out=[];for(const i of ORD){if(keep[i]){const c=colour(i);let b=bk.get(c);if(!b)bk.set(c,b=[]);b.push(i)}else out.push(i)}
- const ps=[[bx,'#ccd',out],...[...bk].map(([c,r])=>[fx,c,r])];let p=0,at=0;cv.dataset.drawing='1';
- const step=()=>{if(my!==job)return;const t0=performance.now();
-  while(p<ps.length){const[x,c,r]=ps[p];if(at>=r.length){p++;at=0;continue}x.strokeStyle=c;x.beginPath();const e=Math.min(r.length,at+500);
-   for(let j=at;j<e;j++){const i=r[j];x.moveTo(xs[0],yy(0,i));for(let k=1;k<xs.length;k++)x.lineTo(xs[k],yy(k,i))}
-   x.stroke();x.getImageData(0,0,1,1);at=e;if(performance.now()-t0>8)break}
-  if(p>=ps.length)cv.dataset.drawing='0';show();if(p<ps.length)requestAnimationFrame(step)};
- if(D.axes.length>1)step();else{cv.dataset.drawing='0';show()}}
-function show(){const dpr=window.devicePixelRatio||1,w=Math.round(W*dpr),hh=Math.round(H*dpr);if(cv.width!==w||cv.height!==hh){cv.width=w;cv.height=hh}cv.style.height=H+'px';
- ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,hh);for(const l of lay)ctx.drawImage(l,0,0,w,hh);
- ctx.setTransform(dpr*Z.k,0,0,dpr*Z.k,dpr*Z.x,dpr*Z.y);
- const h=H-T-B,sc=D.axes.map(scale);
- ctx.globalAlpha=1;ctx.font='11px system-ui';ctx.fillStyle='#667';
- D.axes.forEach((n,k)=>{const x=ax(k);ctx.strokeStyle='#889';ctx.beginPath();ctx.moveTo(x,T);ctx.lineTo(x,T+h);ctx.stroke();const c=col(n);ctx.textAlign='right';
-  if(c.kind==='cat')c.labels.forEach((l,j)=>ctx.fillText(l,x-4,T+(1-(j+.5)/c.labels.length)*h+4));else{ctx.fillText(fmt(inv(n,1)),x-4,T+8);ctx.fillText(fmt(inv(n,0)),x-4,T+h)}
-  (filters[n]||[]).forEach(([a,b])=>{const s=sc[k];const y1=T+(1-s(a))*h,y2=T+(1-s(b))*h;ctx.fillStyle='rgba(232,150,30,.25)';ctx.fillRect(x-6,Math.min(y1,y2),12,Math.abs(y2-y1)||2);ctx.fillStyle='#667'});
-  if(brush&&brush.k===k){ctx.fillStyle='rgba(47,111,208,.25)';ctx.fillRect(x-7,Math.min(brush.y0,brush.y1),14,Math.abs(brush.y1-brush.y0));ctx.fillStyle='#667'}});
- names()}
-const draw=layers;
-function fmt(v){if(v==null||!isFinite(v))return'–';const a=Math.abs(v);return a&&(a>=1e6||a<1e-3)?v.toExponential(2):String(+v.toPrecision(4))}
-function names(){wrap.querySelectorAll('.ax').forEach(e=>e.remove());D.axes.forEach((n,k)=>{const b=document.createElement('button');b.className='ax'+(colorBy===n?' on':'');b.textContent=col(n).label;b.title=D.ui['#colour'];
- b.style.left=(Z.x+ax(k)*Z.k)+'px';b.onclick=()=>{colorBy=colorBy===n?'#holds':n;layers()};wrap.appendChild(b)})}
-function cell(n,i){const c=col(n),v=c.v[i];if(n==='#holds')return v===1?'<td class="ok">✓</td>':'<td class="bad">✗</td>';if(c.kind==='cat')return'<td>'+(v==null?'–':c.labels[v])+'</td>';return'<td class="n">'+fmt(v)+'</td>'}
-function rows(keep){const r=D.cols['#rank'].v;let idx=[];
- if(D.rows)idx=D.rows.filter(i=>keep[i]);else{for(let i=0;i<N;i++)if(keep[i])idx.push(i);
- idx.sort((a,b)=>(r[a]??1e18)-(r[b]??1e18)||D.cols['#holds'].v[b]-D.cols['#holds'].v[a])}
- const cols=D.table.includes('#holds')?D.table:[...D.table,'#holds'];document.getElementById('tb').innerHTML='<tr>'+cols.map(n=>'<th>'+col(n).label+'</th>').join('')+'</tr>'+idx.slice(0,300).map(i=>'<tr>'+cols.map(n=>cell(n,i)).join('')+'</tr>').join('')}
-cv.onpointerdown=e=>{const r=cv.getBoundingClientRect(),[x,y]=toPlot(e.clientX-r.left,e.clientY-r.top);for(let k=0;k<D.axes.length;k++)if(Math.abs(x-ax(k))<12/Z.k){brush={k,y0:y,y1:y,add:e.shiftKey};cv.setPointerCapture(e.pointerId);return}
- if(Z.k>1){pan={x0:e.clientX,y0:e.clientY,zx:Z.x,zy:Z.y};cv.setPointerCapture(e.pointerId)}};
-cv.onpointermove=e=>{if(pan){Z.x=pan.zx+e.clientX-pan.x0;Z.y=pan.zy+e.clientY-pan.y0;draw();return}if(!brush)return;const r=cv.getBoundingClientRect();brush.y1=Math.max(T,Math.min(H-B,toPlot(0,e.clientY-r.top)[1]));show()};
-cv.onpointerup=()=>{if(pan){pan=null;return}if(!brush)return;const b=brush;brush=null;const n=D.axes[b.k],h=H-T-B;if(Math.abs(b.y1-b.y0)<3){delete filters[n];refilter();return}
- const t0=1-(Math.min(b.y0,b.y1)-T)/h,t1=1-(Math.max(b.y0,b.y1)-T)/h,c=col(n);let rg;
- if(c.kind==='cat'){const k=c.labels.length;const lo=Math.ceil(t1*k-.5),hi=Math.floor(t0*k-.5);rg=[lo,hi]}else rg=[inv(n,t1),inv(n,t0)];
- filters[n]=b.add&&filters[n]?[...filters[n],rg]:[rg];refilter()};
-document.getElementById('clear').onclick=()=>{filters={};refilter()};window.onresize=layers;
-cv.addEventListener('wheel',e=>{e.preventDefault();const r=cv.getBoundingClientRect();zoomAt(e.deltaY<0?1.2:1/1.2,e.clientX-r.left,e.clientY-r.top)},{passive:false});
-document.getElementById('zin').onclick=()=>zoomAt(1.25,W/2,H/2);document.getElementById('zout').onclick=()=>zoomAt(0.8,W/2,H/2);
-document.getElementById('zreset').onclick=()=>{Z={k:1,x:0,y:0};layers()};refilter();
-</script></body></html>"""
+    of = req.get("of") or n
+    slots = {"lang": lang, "dir": "rtl" if lang == "he" else "ltr", "title": _esc(req.get("title") or "Sweeps"),
+             "subtitle": _esc(" · ".join(x for x in (req.get("subtitle"), datetime.now().strftime("%Y-%m-%d %H:%M")) if x)),
+             "notes": notes, "answer": "" if only else f"<h2>{_esc(L.get('#answer', 'Answer'))}</h2><table>{summary}</table>",
+             "plotTitle": _esc(L.get("#plot", "")), "sections": sec, "images": imgs, "tableTitle": _esc(ui["#table"] if only else L.get("#best", "")),
+             "sampled": f"<p class='note'>{_esc(ui['#sampled'].replace('{n}', f'{n:,}').replace('{of}', f'{of:,}'))}</p>" if of > n else "",
+             "data": json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")}
+    with open(os.path.join(ASSETS, "sweep_plot.html"), encoding="utf-8") as f:
+        page = f.read()
+    # one pass: a title or a value that reads like a slot stays what it is
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: slots[m[1]], page)

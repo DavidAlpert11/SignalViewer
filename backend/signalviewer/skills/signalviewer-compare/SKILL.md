@@ -23,12 +23,16 @@ say it that way to the user.
 ## A run against a golden run
 
 ```bash
-signalviewer-cli compare GOLDEN RUN... [--signals "A, B"] --tol-pct 2 [--tol-abs X] [--tol-time S] [--allow-outside PCT] --json
+signalviewer-cli compare GOLDEN RUN... [--signals "A, B"] --tol-pct 2 [--tol-abs X] [--tol-range PCT] [--tol-time S] [--allow-outside PCT] --json
 ```
 
 Every signal both runs have, the most different first: RMS and largest difference, correlation, pass / fail. A
 sample passes within the larger of `abs` and `pct` of the golden value; `--tol-time` lets a run be that much early
-or late. Every sample of both runs counts (a 5 ms excursion fails). Per-signal tolerances in a file:
+or late; `--tol-range` (`"pct_range"`) is a percent of how much the golden signal moves around that moment. Three answers in
+`within`: `pass`, `fail`, `unknown` - data missing for `missingPct` % of the time: status `error`, exit code 2; say "cannot
+tell", never "passed". No tolerance is narrower than the noise (`belowNoise`: it was, and the noise judged). Beside it `noise`
+says whether the two are the same at all (`verdict`, `times`, `t` - from when, `delay` - only later in time): report both, a
+pass is not "the same". Every sample of both runs counts (a 5 ms excursion fails). Per-signal tolerances in a file:
 
 ```json
 {"default": {"abs": 0.5}, "signals": {"Speed": {"abs": 1.0}, "RPM": {"pct": 3, "outside_pct": 1}, "Gear": {"skip": true}}}
@@ -90,8 +94,10 @@ from where to look first - an order of events, never a cause.
 signalviewer-cli changed FILE --from T0 --to T1 [--compare OTHER [--state NAME]] [--signals "A, B"] --json
 ```
 
-Each signal against its own usual level before `--from`: which left it first up to `--to` (`items`, earliest first:
-`t`, `rel` from `--from`, `up`, `stay`, `strength` in its usual noise), `clusters` of changes close together.
+Each signal against its own behaviour before `--from`: which changed first up to `--to` (`items`, earliest first:
+`t`, `rel` from `--from`, `kind` - level, value, slope (a climb that bent), cycle (left its regular motion), scatter (shakes
+more or less: `times`), frozen (`seconds`) -, `up`, `stay`, `strength` in its usual noise; `of: steps`: it had none; status
+`unsure`: too few samples before to tell), `clusters` of changes close together.
 `--compare OTHER` runs the same on another recording, lined up from its start (or the same state's start), as a
 column beside each signal (`compared.items`): changed there too - not what sets this run apart. Exit 0 something
 changed, 3 nothing did; nothing before `--from` to learn the usual level from is an error (put `--from` later).

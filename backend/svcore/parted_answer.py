@@ -12,7 +12,8 @@ FOLLOWERS = 3               # named in the sentence; the rest are counted (the t
 def answer(res: Dict[str, Any]) -> Dict[str, Any]:
     """{kind: "first" | "shift" | "already" | "none", ...}. first: signals (the earliest, alone or together), t0, t1 (the window they
     left in), exact (one known moment), signal and times / of (the one farthest out, in its noise), stayed (of several:
-    those still apart most of the time after), fromStart, then [{signals, after, about}], more; left: how many signals
+    those still apart most of the time after), fromStart, then [{signals, after, about}], more, mayBeEarlier
+    [{signal, t0, t1}] (known only to a window that began before the first left: its order cannot be told); left: how many signals
     cannot be judged ({few, unrelated, wanders})."""
     ranked = [x for x in res.get("ranked") or [] if not x.get("pseudo") and not x.get("artefact") and x.get("drift") != "walk"]
     judged = [x for x in ranked if not x.get("few")]
@@ -27,6 +28,9 @@ def answer(res: Dict[str, Any]) -> Dict[str, Any]:
         before = len(res.get("already") or [])
         return {"kind": "already" if before else "none", "already": before, **({"walks": walks} if walks else {}), **out}
     groups: Dict[int, List[Dict[str, Any]]] = {}
+    # WCH-1: known only to a wide window (`divergence.ties`): it does not decide who came first, and it is said that it may have
+    unplaced = [x for x in judged if x.get("vague")]
+    judged = [x for x in judged if not x.get("vague")] or judged
     for x in judged:
         groups.setdefault(x["group"], []).append(x)
     order = [groups[k] for k in sorted(groups)]
@@ -41,7 +45,12 @@ def answer(res: Dict[str, Any]) -> Dict[str, Any]:
     for later in order[1:]:
         unc = max(x.get("tUncertainty") or 0.0 for x in later + first)
         then.append({"signals": [x["name"] for x in later], "after": later[0]["t"] - at, "about": unc > 0})
-    names = sum(len(g["signals"]) for g in then)
+
+    def window(x: Dict[str, Any]) -> List[float]:            # (it changed after its sample before: 19 .. 20 s of a 1 Hz signal)
+        u = x.get("tUncertainty") or 0.0
+        return [max(lo, x["t"] - max(u, 1.0 / (x.get("rate") or 1e9))), min(hi, x["t"] + u)]
+    may = [{"signal": x["name"], "t0": window(x)[0], "t1": window(x)[1]} for x in unplaced if window(x)[0] <= t0]
+    names = len(unplaced) - len(may) + sum(len(g["signals"]) for g in then)
     told: List[Dict[str, Any]] = []
     n = 0
     for g in then:
@@ -53,4 +62,4 @@ def answer(res: Dict[str, Any]) -> Dict[str, Any]:
             "signal": top["name"], "times": top.get("times"), "in": top.get("timesOf", "noise"),
             "fromStart": all(x.get("fromStart") for x in first), "copy": all(x.get("copy") for x in first),
             **({"stayed": stayed} if 0 < len(stayed) < len(first) else {}),
-            "then": told, "more": names - n, **out}
+            "then": told, "more": names - n, **({"mayBeEarlier": may} if may else {}), **out}

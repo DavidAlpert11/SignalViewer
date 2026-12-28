@@ -1,7 +1,7 @@
 // T1: judge.ts - the baseline proposed, the verdict per file (26.U4)
 import { expect, test } from "vitest";
 import type { CompareAllRow } from "./api";
-import { proposeBaseline, runDistances, setGolden, verdicts } from "./judge";
+import { proposeBaseline, runDistances, setGolden, verdicts, verdictText } from "./judge";
 
 const r = (id: string, name: string) => ({ id, name, path: `/d/${name}` });
 
@@ -36,4 +36,17 @@ test("M2: against a reference - the run that differs most first, with or without
   expect(d[0].rmsPct).toBeCloseTo(40);
   expect(d[0].worst).toBe("Rate");
   expect(d.map((x) => [x.differ, x.signals])).toEqual([[2, 2], [0, 2], [0, 2]]);     // the others: nothing beyond their noise
+});
+
+test("CMP-1: a file whose data is missing is never said to be within; against all zeros a difference still counts", () => {
+  const rows = [
+    { name: "A", diffs: [{ run: "x", pass: true, within: "pass", rmsPct: 1, rmsDiff: 1 }] },
+    { name: "Gap", diffs: [{ run: "x", pass: null, within: "unknown", missingPct: 20, rmsPct: 0, rmsDiff: 0 }] },
+    { name: "Zero", diffs: [{ run: "x", rmsPct: null, rmsDiff: 5, noise: { verdict: "different", why: "digits" } }] },
+  ] as unknown as CompareAllRow[];
+  const v = verdicts(rows, "base", ["base", "x"])[0];
+  expect([v.judged, v.failed.length, v.unknown]).toEqual([1, 0, 1]);
+  const say = (k: string, p?: Record<string, string | number>) => `${k}:${JSON.stringify(p)}`;
+  expect(verdictText(say as never, v)).toBe('judgePassAll:{"of":1} · judgeUnknownN:{"n":1}');
+  expect(runDistances(rows, "base", ["base", "x"])[0]).toMatchObject({ signals: 3, differ: 1, worst: "Zero" });
 });

@@ -252,7 +252,7 @@
 .wc-row > input { grid-column: 1; grid-row: 1; }
 .wc-row > .wc-name { grid-column: 2 / 6; grid-row: 1; }
 .wc-row > .wc-spark { grid-column: 2; grid-row: 2; }
-.wc-row > .up, .wc-row > .down { grid-column: 3; grid-row: 2; white-space: nowrap; }
+.wc-row > .wc-what { grid-column: 3; grid-row: 2; }
 .wc-row > .wc-rel { grid-column: 4; grid-row: 2; white-space: nowrap; }
 .wc-row > .wc-rate { grid-column: 5; grid-row: 2; text-align: end; }
 .wc-row .wc-hide { grid-column: 6; grid-row: 1; opacity: 0; } .wc-row:hover .wc-hide, .wc-row .wc-hide:focus-visible { opacity: 0.8; }
@@ -490,6 +490,21 @@
 .diff-out-mark { fill: var(--danger); }
 .diff-zero { stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
 .diff-line { fill: none; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.diff-line-out { fill: none; stroke: var(--danger); stroke-width: 2; stroke-linejoin: round; }
+.diff-cursor { stroke: var(--amber); stroke-width: 1; stroke-dasharray: 4 3; }
+/* CMP-1: the difference under the plot itself, on its time axis (CompareBand.tsx); left to right in Hebrew too, as the plot */
+.cmp-band { position: relative; flex: none; direction: ltr; min-height: 176px; padding: 0 0 4px; border-top: 1px solid var(--line); }
+.diff-chart.wide { margin: 0; }
+.diff-chart.wide figcaption { flex-wrap: nowrap; height: 20px; margin: 0; padding: 2px 34px 0 14px; overflow: hidden; white-space: nowrap; }
+.diff-chart.wide svg { border: 0; border-radius: 0; }
+.diff-chart.wide .diff-readout { flex-wrap: nowrap; margin: 0; }
+.diff-chart.wide .diff-outs { display: flex; gap: 0 var(--sp-3); margin: 0; padding: 0 14px; height: 18px; overflow: hidden; white-space: nowrap; }
+.cmp-band > .cmp-band-close.iconbtn.sm { position: absolute; top: 0; inset-inline-end: 8px; }
+.cmp-said td { padding-top: 0; white-space: normal; } .cmp-said p { margin: 0 0 2px; font-size: var(--fs-s); }
+[dir="rtl"] .cmp-band > .cmp-band-close.iconbtn.sm { inset-inline-end: auto; left: 8px; }
+[dir="rtl"] .diff-chart.wide figcaption, [dir="rtl"] .diff-chart.wide .diff-outs { direction: rtl; }
+.diff-chart.wide figcaption { padding-inline-end: 34px; }
+.sim-unsure { margin-inline-start: 6px; color: var(--warn); font-weight: 700; } .pf.unsure { color: var(--warn); }
 .diff-hover { stroke: var(--muted); stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .diff-tick { font-size: var(--fs-2xs); fill: var(--axis); font-variant-numeric: tabular-nums; }
 /* 26.U2: the plots' crosshair - a quiet line in the theme's axis colour (uPlot's own is a fixed grey) */
@@ -710,6 +725,12 @@
 .pv-sig { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .pv-name { text-align: start; max-width: 220px; }   /* already short (shortName): wraps rather than cut at its end */
 .pv-when { white-space: nowrap; }
+/* WCH-1: when each parted as a bar on one time axis (left to right in Hebrew too, as every time axis) */
+.pv-lane { display: block; position: relative; direction: ltr; width: 150px; height: 9px; margin: 3px 0 0; margin-inline-start: auto; border-inline: 1px solid var(--line-strong); background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
+.pv-win { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; background: var(--select); }
+.pv-lane.vague .pv-win { background: none; border: 1px dashed var(--muted); }
+.pv-vague { display: block; }
+.wc-what.other { color: var(--ink); } .wc-obar.other, .wc-odot.other { background: var(--select); }
 .pv-size .up { color: var(--danger); } .pv-size .down { color: var(--focus); }
 .pv-tie td { font-size: var(--fs-2xs); color: var(--muted); border-inline-start: 2px solid var(--amber); }
 .pv-tieblock .pv-row td:first-child { border-inline-start: 2px solid var(--amber); }

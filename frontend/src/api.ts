@@ -187,8 +187,13 @@ export interface RunInfo {
   fileTime?: number;                     // Q123: when the version shown was saved to the disk (epoch s)
   readAt?: number;                       // Q123: when the app read it (epoch s)
 }
+/** WCH-1: what changed in its behaviour (svcore/firstchange.py): the level, a state's value, the course of a climb, a regular motion
+ *  it left, how much it shakes, whether it moves at all */
+export type ChangeKind = "level" | "value" | "slope" | "cycle" | "scatter" | "frozen";
+interface ChangeHow { kind?: ChangeKind; /** scatter: times its usual */ times?: number | null; /** frozen: how long */ seconds?: number;
+  /** slope: before, after */ slopes?: [number, number]; /** "steps": no noise before, `strength` is no count of it */ of?: "steps" }
 /** Investigation step 4: one signal around a moment (svcore/firstchange.py). */
-export interface FirstChange { id: string; name: string; status: "changed" | "same" | "nodata"; t?: number; rel?: number; up?: boolean;
+export interface FirstChange extends ChangeHow { id: string; name: string; status: "changed" | "same" | "unsure" | "nodata"; t?: number; rel?: number; up?: boolean;
   base?: [number, number];                // the usual level was read here (the default one fits each signal's data)
   strength?: number; rate?: number; spark?: (number | null)[];
   /** Q131: the usual level and noise (the cluster's plot puts every signal on one axis by them) */
@@ -261,15 +266,20 @@ export interface SignalQuality { name: string; n: number; rate: number | null; m
 export interface RunQuality { signals: SignalQuality[]; count: Record<"missing" | "gaps" | "duplicates" | "backwards" | "rateChanges", number> & { frozen?: number };
   checked: number; withIssues: number; sorted: boolean }
 /** 26.U5: a tolerance (signalviewer-cli compare's --tolerances file): abs in the signal's unit, pct of the
- *  baseline's value, time in seconds, outside_pct the share of samples allowed outside; `as` (the run's
+ *  baseline's value, pct_range of how much the baseline moves around each moment (CMP-1), time in seconds, outside_pct the share of samples allowed outside; `as` (the run's
  *  name) and keys of later versions are kept as written */
-export interface TolEntry { abs?: number; pct?: number; time?: number; outside_pct?: number; skip?: boolean; [key: string]: unknown }
+export type Within = "pass" | "fail" | "unknown";
+/** CMP-1: what stands beside a comparison: data missing (% of the time), a tolerance under the noise (judged by the noise: this
+ *  much), nothing but spikes outside */
+export interface CompareSaid { within?: Within | null; missingPct?: number | null; belowNoise?: number | null; brief?: { count: number; t: number; samples: number } | null }
+export interface TolEntry { abs?: number; pct?: number; pct_range?: number; time?: number; outside_pct?: number; skip?: boolean; [key: string]: unknown }
+export interface TolProposal { name: string; abs: number; by: "runs" | "noise"; n: number }
 export interface Tolerances { default: TolEntry; signals: Record<string, TolEntry> }
 export interface DiffTrace { t: number[]; d: (number | null)[]; lo?: (number | null)[]; hi?: (number | null)[]; out: [number, number][] }
-export interface CompareRow { id: string; valid: boolean; matchPct?: number; samples?: number; rmsDiff?: number; maxAbsDiff?: number; meanDiff?: number; rmsPct?: number; correlation?: number; withinPct?: number; pass?: boolean; outsidePct?: number; trace?: DiffTrace;
+export interface CompareRow extends CompareSaid { id: string; valid: boolean; matchPct?: number | null; samples?: number; rmsDiff?: number; maxAbsDiff?: number; meanDiff?: number; rmsPct?: number | null; correlation?: number; withinPct?: number; pass?: boolean; outsidePct?: number; trace?: DiffTrace;
   /** CC20: the RMS difference over the baseline's own sample-to-sample noise (none for a noiseless signal) */ }
 export interface CompareFileStats { run: string; mean: number | null; std: number | null; min: number | null; max: number | null; rms: number | null }
-export interface CompareDiff { run: string; noise?: NoiseVerdict | null; rmsDiff: number; rmsPct: number; maxAbsDiff: number; meanDiff: number; stdDiff: number; correlation: number; withinPct?: number | null; pass?: boolean | null; outsidePct?: number | null }
+export interface CompareDiff extends CompareSaid { run: string; noise?: NoiseVerdict | null; rmsDiff: number; /** null: against all zeros there is no percent */ rmsPct: number | null; maxAbsDiff: number; meanDiff: number; stdDiff: number; correlation: number; withinPct?: number | null; pass?: boolean | null; outsidePct?: number | null }
 /** RE2: what the report's ready-made parts would find in the open files (backend/app/reportparts.py scan) */
 /** N16: one element of the chain (svcore/chain.py): a loop, a sensor, a model datum, a solution, a mixer output */
 export interface FlightData {
@@ -373,7 +383,7 @@ export interface CompareAllRow {
   meanSpread?: number | null; stdSpread?: number | null; worstRmsDiff?: number | null; worstRmsPct?: number | null;
   /** against the signal's own noise: the verdict that speaks for the row (each file's: `diffs`) */
   noise?: NoiseVerdict | null;
-  worstMaxAbs?: number | null; minCorrelation?: number | null; pass?: boolean | null;
+  worstMaxAbs?: number | null; minCorrelation?: number | null; pass?: boolean | null; within?: Within | null;
   matchPct?: number | null; profile?: (number | null)[] | null;
   /** 26.U5: the tolerance it is judged by, its own entry's key (null: every signal's), left out */
   tol?: TolEntry; tolKey?: string | null; skipped?: boolean;
@@ -918,8 +928,11 @@ export const api = {
   trashPath: (path: string) => call<{ path: string; trash: string }>("/api/fs/delete", { path }),
   setFavourites: (paths: string[]) => call<{ favourites: { path: string; exists: boolean }[] }>("/api/fs/favourites", { paths }, "PUT"),
   compare: (signals: string[], baseline: string, alignment: string, tolerances: Tolerances,
-    windows?: Record<string, [number, number]> | null, trace = 0) =>
-    call<{ overlap: [number, number]; gridPoints: number; baseline: string; rows: CompareRow[]; tol: TolEntry }>("/api/compare", { signals, baseline, alignment, tolerances, windows: windows ?? null, trace }),
+    windows?: Record<string, [number, number]> | null, trace = 0, traceOf?: [number, number] | null) =>
+    call<{ overlap: [number, number]; gridPoints: number; baseline: string; rows: CompareRow[]; tol: TolEntry }>("/api/compare", { signals, baseline, alignment, tolerances, windows: windows ?? null, trace, traceOf: traceOf ?? null }),
+  /** CMP-1: the tolerance these good runs teach, for each signal ({run id: its name there}) - to accept */
+  proposeTolerances: (runs: string[], names: Record<string, string>[], windows?: Record<string, [number, number]> | null) =>
+    call<{ proposed: TolProposal[] }>("/api/compare/propose", { runs, names, windows: windows ?? null }),
   runQuality: (id: string) => call<RunQuality>(`/api/runs/${id}/quality`),
   loadTolerances: (path: string) => call<{ path: string; tolerances: Tolerances }>("/api/compare/tolerances/load", { path }),
   saveTolerances: (path: string, tolerances: Tolerances) => call<{ path: string }>("/api/compare/tolerances/save", { path, tolerances }),
@@ -1300,7 +1313,7 @@ export interface PartedAt { t?: number; d: number; ratio: number; threshold?: nu
 export interface PartedSignal {
   name: string; idA: string; idB: string; t?: number; tA?: number; up?: boolean; tUncertainty?: number;
   by?: string; regime?: string; thresholdFrom?: string; stay?: number; threshold?: number; noise?: number; range?: number;
-  rate?: number; group?: number; follows?: { name: string; lag: number | null; r: number } | null;
+  rate?: number; group?: number; /** WCH-1: known only to a window wide enough to hold others that are in order */ vague?: boolean; follows?: { name: string; lag: number | null; r: number } | null;
   peak?: PartedAt; atEnd?: PartedAt; atEvent?: PartedAt | null; heat?: (number | null)[];
   sparkA?: { t: number[]; y: (number | null)[] }; sparkB?: { t: number[]; y: (number | null)[] };
   /** IV9: the threshold crossed at the parting; a consequence of the singular angles; after the cascade; a signal the
@@ -1327,7 +1340,7 @@ export interface DivergenceResult {
   cols: number; settings: { k: number; floor: number; persist: number };
   ranked: PartedSignal[]; already: PartedSignal[]; same: PartedSignal[];
   skipped: { name: string; skip: string; a?: number | string | null; b?: number | string | null }[];
-  nodata: string[]; groups: { t0: number; t1: number; names: string[] }[];
+  nodata: string[]; groups: { t0: number; t1: number; names: string[]; vague?: boolean }[];
   heatScale: { log: boolean; lo: number; hi: number; cap: number };
   chain: { nodes: string[]; edges: { a: string; b: string; lag: number | null; r: number }[] } | null;
   onlyA: string[]; onlyB: string[];
@@ -1364,7 +1377,7 @@ export interface TimeShift {
   drift?: { start: number; end: number; t0: number; t1: number; rate: number; signals: string[] };
 }
 export interface FirstChangeCompare { recording?: string[]; compare?: string[]; align?: CompareAlign; state?: string | null }
-export interface ComparedChange { id?: string; status: "changed" | "same" | "nodata" | "missing"; t?: number; rel?: number; up?: boolean;
+export interface ComparedChange extends ChangeHow { id?: string; status: "changed" | "same" | "unsure" | "nodata" | "missing"; t?: number; rel?: number; up?: boolean;
   strength?: number; stay?: number; skip?: string }
 export interface ComparedRecording { runs: string[]; align: CompareAlign; shift: number | null; why?: "nostate" | "nostart";
   state?: { name: string; value: number | null; text: string | null }; items: Record<string, ComparedChange> }

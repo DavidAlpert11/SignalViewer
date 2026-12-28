@@ -12,7 +12,6 @@ from app.common import atomic_write, fail
 from app.routes.data import _windowed
 from app.store import store
 from svcore.compare import auto_shift
-from svcore.compare import compare as compare_runs
 from svcore.ops import compute_signal_stats
 from svcore import reportparts as rp
 from svcore.sync import suggest as sync_suggest_fn
@@ -38,6 +37,7 @@ class CompareRequest(BaseModel):
     tolTime: Optional[float] = None  # 1.21: seconds a run may be early / late (Simulink Data Inspector)
     windows: Optional[Dict[str, List[float]]] = None    # T10b: per run [t0, t1] - compared on time since t0
     trace: int = 0                   # U5: > 0 - each run's difference over time (about this many points) with the band
+    traceOf: Optional[List[float]] = None         # CMP-1: the trace of [t0, t1] alone (a zoomed plot)
     tolerances: Optional[Dict[str, Any]] = None   # 26.U5: cli compare's tolerances file (replaces tolAbs / tolPct / tolTime)
 
 
@@ -49,19 +49,11 @@ def _tolerances(req) -> Dict[str, Any]:
         fail(400, f"Tolerances: {e}.")
 
 
-def _judged(r: Dict[str, Any], t: Dict[str, Any]) -> Dict[str, Any]:
-    """compare_runs' result with each row's pass by the tolerance rule (outside_pct, skip) - as cli compare."""
-    for row in r["rows"]:
-        if not row.get("valid"):
-            continue
-        ok, outside = tolmod.judge(row, t)
-        if ok is None:
-            row.pop("pass", None)
-        else:
-            row["pass"], row["outsidePct"] = ok, outside
-    r["tol"] = t
-    return r
-
+def _files(ids: List[str], windows: Optional[Dict[str, List[float]]]) -> Optional[Tuple[float, float]]:
+    """The time the files of these signals (or runs) all cover; None over segments - each has its own times - and for a made
+    signal, which is no file's."""
+    rids = list(dict.fromkeys(i.split("/")[0] for i in ids))
+    return store.covers(rids) if not windows and all(r in store.runs for r in rids) else None
 
 
 @router.post("/api/compare")
@@ -70,9 +62,8 @@ def compare(req: CompareRequest):
         series = [(sid, *_windowed(sid, req.windows)) for sid in req.signals]
         base = req.baseline if req.baseline in req.signals else req.signals[0]
         t = tolmod.for_signal(_tolerances(req), base.split("/", 1)[-1])     # the row's name is the baseline's
-        lim = (t.get("abs"), t.get("pct"), t.get("time")) if not t.get("skip") else (None, None, None)
-        return _judged(compare_runs(series, req.baseline, req.alignment, lim[0], lim[1], tol_time=lim[2],
-                                    trace=min(max(req.trace, 0), 4000)), t)
+        return tolmod.compared(series, req.baseline, t, req.alignment, base.split("/", 1)[-1], _files(req.signals, req.windows),
+                               min(max(req.trace, 0), 4000), req.traceOf)
     except KeyError:
         fail(404, "One of the chosen signals is no longer open.")
     except ValueError as e:
@@ -117,6 +108,7 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
     _pair_by_tolerances(present, tol, ca.baselineRun if ca.baselineRun in ca.runs else ca.runs[0])
     groups = [g for key, g in present.items() if len(g) >= 2 and not _time_vector(key, g)]
     out: list = []
+    covers = _files(ca.runs, ca.windows)
     for k, sigs in enumerate(groups):
         rids = list(sigs)
         name = sigs.get(ca.baselineRun) or sigs[rids[0]]
@@ -139,10 +131,8 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
             return (t, un.convert(np.asarray(y, dtype=np.float64), h["b"], h["a"])) if h["how"] == "converted" else (t, y)
         unit_note = next(({"how": k, **{x: h[x] for x in ("a", "b")}} for k in ("different", "one", "converted")
                           for rid, h in how.items() if h["how"] == k and rid not in paired), None)
-        lim = (stol.get("abs"), stol.get("pct"), stol.get("time")) if not stol.get("skip") else (None, None, None)
         try:
-            r = _judged(compare_runs([(sid, *win(sid)) for sid in ids], base, ca.alignment, lim[0], lim[1],
-                                     int(max(2_000, min(ca.points, 200_000))), tol_time=lim[2]), stol)
+            r = tolmod.compared([(sid, *win(sid)) for sid in ids], base, stol, ca.alignment, name, covers)
         except (ValueError, IndexError) as e:       # IndexError: no sample inside a run's segment
             out.append({"name": name, "runs": rids, "sigs": sigs, "error": str(e) or "No samples in the segment."})
             continue
@@ -159,10 +149,17 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
             period = st.get("circular") or period
             files.append({"run": rid, "mean": st.get("mean"), "std": st.get("std"), "min": st.get("min"),
                           "max": st.get("max"), "rms": st.get("rms")})
+        for x in r["rows"]:
+            rid = x["id"].split("/")[0]
+            if rid in said:
+                said[rid] = against_noise.with_missing(said[rid], x.get("missingPct"))
         diffs = [{"run": x["id"].split("/")[0], "noise": said.get(x["id"].split("/")[0]), **{kk: x.get(kk) for kk in
-                  ("rmsDiff", "rmsPct", "matchPct", "maxAbsDiff", "meanDiff", "stdDiff", "correlation", "withinPct", "pass", "outsidePct")}}
+                  ("rmsDiff", "rmsPct", "matchPct", "maxAbsDiff", "meanDiff", "stdDiff", "correlation", "withinPct", "pass", "outsidePct", "within", "missingPct", "belowNoise", "brief")}}
                  for x in r["rows"] if x.get("valid")]
-        worst = max((x for x in r["rows"] if x.get("valid")), key=lambda x: x["rmsPct"], default=None)
+        # against an all-zero baseline there is no percent: any difference is before those that have one
+        share = lambda d: np.inf if d["rmsPct"] is None else d["rmsPct"]                                       # noqa: E731
+        worst = max((x for x in r["rows"] if x.get("valid")), key=share, default=None)
+        within = [d["within"] for d in diffs if d.get("within")]
         means = [f["mean"] for f in files if f["mean"] is not None]
         stds = [f["std"] for f in files if f["std"] is not None]
         out.append({
@@ -170,13 +167,15 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
             "meanSpread": rp.circular_spread(means, period) if means else None,   # an angle: the short way round
             "stdSpread": (max(stds) - min(stds)) if stds else None,
             "worstRmsDiff": max((d["rmsDiff"] for d in diffs), default=None),
-            "worstRmsPct": max((d["rmsPct"] for d in diffs), default=None),
-            "matchPct": min((d["matchPct"] for d in diffs), default=None),          # the least similar file
+            "worstRmsPct": max(diffs, key=share)["rmsPct"] if diffs else None,
+            "matchPct": max(diffs, key=share)["matchPct"] if diffs else None,       # the least similar file
             "noise": against_noise.worst(list(said.values())),                      # different / same / unknown, and by how much
             "profile": worst.get("profile") if worst else None,                     # where it diverges
             "worstMaxAbs": max((d["maxAbsDiff"] for d in diffs), default=None),
             "minCorrelation": min((d["correlation"] for d in diffs), default=None),
-            "pass": all(d["pass"] for d in diffs if d.get("pass") is not None) if any(d.get("pass") is not None for d in diffs) else None,
+            # CMP-1: three answers - one file that cannot be told makes the row one, unless another is outside
+            "within": next((w for w in ("fail", "unknown", "pass") if w in within), None),
+            "pass": None if not within else False if "fail" in within else None if "unknown" in within else True,
             # 26.U5: the tolerance this signal is judged by, and the entry of its own (None: the default)
             "tol": stol, "tolKey": tkey, "skipped": bool(stol.get("skip")),
             "files": files, "diffs": diffs, "units": unit_note,
@@ -184,9 +183,39 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
         })
         if progress:
             progress((k + 1) / max(1, len(groups)), name)
-    out.sort(key=lambda x: -(x.get("worstRmsPct") or -1))
+    out.sort(key=lambda x: -(np.inf if x.get("worstRmsPct") is None and (x.get("worstRmsDiff") or 0) > 0 else x.get("worstRmsPct") or -1))
     return out
 
+
+
+class ProposeRequest(BaseModel):
+    runs: List[str]                                     # the good runs
+    names: List[Dict[str, str]]                         # each signal of the list: {run id: its name there}
+    windows: Optional[Dict[str, List[float]]] = None
+
+
+@router.post("/api/compare/propose")
+def compare_propose(req: ProposeRequest):
+    """CMP-1 (d): for each signal the tolerance these runs teach (svcore/against_noise.py `propose`): [{name, abs, by, n}] -
+    nothing is set: the person accepts. A state with texts, and a signal in another unit in one of them, has none."""
+    out = []
+    try:
+        for sigs in req.names:
+            ids = [f"{rid}/{sigs[rid]}" for rid in req.runs if rid in sigs]
+            if len(ids) < 2 or any(store.labels(i) for i in ids):
+                continue
+            name = ids[0].split("/", 1)[1]
+            if any(un.match(name, sigs[i.split("/")[0]], rp.units_of(i.split("/")[0]))["how"] in ("converted", "different") for i in ids):
+                continue
+            try:
+                got = against_noise.propose([_windowed(i, req.windows) for i in ids], name)
+            except (ValueError, IndexError):
+                got = None
+            if got:
+                out.append({"name": name, **got})
+    except KeyError:
+        fail(404, "One of the chosen files is no longer open.")
+    return {"proposed": out}
 
 
 def _against_noise(name: str, series: Dict[str, Tuple[np.ndarray, np.ndarray]], base: str,

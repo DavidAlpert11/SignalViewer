@@ -1032,7 +1032,7 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
         if not names:
             continue
         xs = [by[n] for n in names if n in by]
-        lines.append({"t": min((x["t"] for x in xs), default=g["t0"]), "kind": "parted", "signals": names, "group": gi,
+        lines.append({"t": min((x["t"] for x in xs), default=g["t0"]), "kind": "parted", "signals": names, "group": gi, **({"vague": True} if g.get("vague") else {}),
                       "tUncertainty": max((x.get("tUncertainty") or 0.0) for x in xs) if xs else 0.0,
                       # together: the window all of them left in (the answer's own: svcore/parted_answer.py)
                       **({"between": [min(x["t"] - (x.get("tUncertainty") or 0.0) for x in xs), max(x["t"] + (x.get("tUncertainty") or 0.0) for x in xs)]}
@@ -1081,7 +1081,7 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
             if len(kept) < len(e["signals"]) and e["kind"] == "parted":
                 keep = [i for i, n in enumerate(e["signals"]) if n in kept]
                 e = {**e, "signals": kept, "up": [e["up"][i] for i in keep]}
-        if e["kind"] in ("parted", "state", "copy") and first:   # the first parting, whichever line tells it
+        if e["kind"] in ("parted", "state", "copy") and first and not e.get("vague"):   # the first parting, whichever line tells it
             e["first"] = True
             first = False
         if late:
@@ -1133,6 +1133,9 @@ def account(events: List[Dict], ranked: List[Dict], groups_: List[Dict], cas: Op
                 sg.setdefault("artefacts", []).append({"t": e["t"], "kind": e["kind"], "signals": e["signals"]})
                 e["brief"], e["explained"] = False, "singular"
                 continue
+        if e["kind"] == "parted" and e.get("vague"):     # known only to a wide window: its own line, never "then" (WCH-1)
+            e["brief"] = True
+            continue
         if e["kind"] == "parted":
             if head is None:
                 head = e

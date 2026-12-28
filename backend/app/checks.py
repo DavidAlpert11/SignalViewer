@@ -40,6 +40,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
+from app.reportparts_investigate import noise_said
 from svcore.limits import check_limits
 from svcore.naming import SignalNameError, resolve_signal_name
 from svcore import requirements as req
@@ -383,7 +384,8 @@ def junit_xml(files: List[Dict[str, Any]]) -> str:
 # --- T58: a run against a golden run -------------------------------------------------------
 
 def load_tolerances(path: Optional[str], tol_abs: Optional[float], tol_pct: Optional[float],
-                    allow_outside: Optional[float] = None, tol_time: Optional[float] = None) -> Dict[str, Any]:
+                    allow_outside: Optional[float] = None, tol_time: Optional[float] = None,
+                    tol_range: Optional[float] = None) -> Dict[str, Any]:
     """{"default": {"abs": 0.5, "pct": 2}, "signals": {"Speed": {"abs": 1}, "Gear": {"skip": true}}}
     - the command line's --tol-abs / --tol-pct / --allow-outside are the default when given.
     T65: "outside_pct" (default 0) is the share of samples, in %, that may be outside the tolerance
@@ -405,6 +407,8 @@ def load_tolerances(path: Optional[str], tol_abs: Optional[float], tol_pct: Opti
         dflt["abs"] = tol_abs
     if tol_pct is not None:
         dflt["pct"] = tol_pct
+    if tol_range is not None:
+        dflt["pct_range"] = tol_range             # CMP-1: % of how much the golden signal moves around each moment
     if allow_outside is not None:
         dflt["outside_pct"] = allow_outside
     if tol_time is not None:
@@ -470,8 +474,8 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
         (cross-correlation, like the app's *Align*; align_on names the golden signal to use, else
         the best-correlated of the compared signals). The shift used is the first result row."""
     from app.store import Store
-    from svcore.compare import compare as compare_runs
-    from svcore.tolerances import judge
+    from svcore import against_noise
+    from svcore.tolerances import compared, has_limit
     out: Dict[str, Any] = {"file": path, "golden": golden, "results": []}
     if store is not None and ids is not None:            # TM6: the two runs already open (the report's [[fidelity]])
         g, n = store.get(ids[0]), store.get(ids[1])
@@ -544,6 +548,7 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
             msg = f"{os.path.basename(path)} moved by {shift:+.3f} s (given)"
         out["results"].append({"name": "(time alignment)", "status": "info", "message": msg})
     rows = []
+    covers = store.covers([g.id, n.id], [0.0, shift])
     for name in wanted:
         tol = {**tolerances.get("default", {}), **per.get(name, {})}
         if tol.get("skip"):
@@ -575,10 +580,9 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
         if gain != 1.0 or off != 0.0:
             yb = np.asarray(yb, dtype=np.float64) * gain + off
             res["gain"], res["offset"] = gain, off
+        pair = [(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)) for t, y in ((ta, ya), (tb, yb))]
         try:
-            r = compare_runs([("g/" + name, np.asarray(ta, dtype=np.float64), np.asarray(ya, dtype=np.float64)),
-                              ("n/" + name, np.asarray(tb, dtype=np.float64), np.asarray(yb, dtype=np.float64))],
-                             "g/" + name, "linear", tol.get("abs"), tol.get("pct"), tol_time=tol.get("time"))
+            r = compared([("g/" + name, *pair[0]), ("n/" + name, *pair[1])], "g/" + name, {**tol, "outside_pct": allowed}, name=name, files=covers)
         except (ValueError, IndexError) as e:
             res.update(status="error", message=str(e) or "no samples to compare")
             rows.append(res)
@@ -589,27 +593,41 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
             rows.append(res)
             continue
         res.update({k: m.get(k) for k in ("rmsDiff", "rmsPct", "maxAbsDiff", "maxAt", "meanDiff", "correlation", "withinPct")})
+        res.update({k: m[k] for k in ("within", "missingPct", "missing", "belowNoise", "brief") if k in m})
+        # CMP-1 (f): the same or not, against the signal's own noise - beside the tolerance, never hidden by it
+        res["noise"] = against_noise.with_missing(against_noise.verdict(pair[0], pair[1], name), m.get("missingPct"))
         res["overlap"] = r["overlap"]
-        res["tol"] = {k: tol[k] for k in ("abs", "pct", "time") if tol.get(k) not in (None, "")}   # TM6: the row's limit
+        res["tol"] = {k: tol[k] for k in ("abs", "pct", "pct_range", "time") if tol.get(k) not in (None, "")}   # TM6: the row's limit
         res["tol"]["outside_pct"] = allowed                # the share declared allowed outside (not the one measured)
-        say = f"RMS {m['rmsDiff']:.4g} ({m['rmsPct']:.2f} % of range), max |Δ| {m['maxAbsDiff']:.4g}, r {m['correlation']:.3f}"
-        if "pass" in m:
-            ok, outside = judge(m, {**tol, "outside_pct": allowed})       # 26.U5: the Compare panel's rule
-            assert ok is not None and outside is not None
-            res["status"] = "pass" if ok else "fail"
+        share = f" ({m['rmsPct']:.2f} % of range)" if m["rmsPct"] is not None else ""       # (an all-zero golden signal has no range)
+        say = f"RMS {m['rmsDiff']:.4g}{share}, max |Δ| {m['maxAbsDiff']:.4g}, r {m['correlation']:.3f}"
+        if has_limit(tol):
+            outside = m["outsidePct"]
+            # what cannot be told is a check that could not be made: never a silent pass (exit code 2)
+            res["status"] = {"pass": "pass", "fail": "fail", "unknown": "error"}[m["within"]]
             res["outsidePct"] = outside
-            if not m["pass"]:
+            if outside > 0:
                 lim = " / ".join(x for x in (f"±{tol['abs']}" if tol.get("abs") is not None else "",
                                              f"±{tol['pct']} %" if tol.get("pct") is not None else "",
+                                             f"±{tol['pct_range']} % of its range there" if tol.get("pct_range") is not None else "",
                                              f"±{tol['time']} s" if tol.get("time") else "") if x)
                 also = f", {allowed:g} % allowed" if allowed is not None else ""
                 say = f"{_share(outside)} % of samples outside {lim}{also}; " + say
+            if m.get("brief"):
+                b = m["brief"]
+                say = (f"a single spike at {b['t']:.6g} s; " if b["count"] == 1 else f"{b['count']} spikes, the first at {b['t']:.6g} s; ") + say
+            if m.get("belowNoise") is not None:
+                say += f"; the tolerance is smaller than the noise: judged by the noise, ±{m['belowNoise']:.3g}"
         else:
             res["status"] = "info"
-        res["message"] = say
+        if m.get("missingPct"):
+            say = f"{'cannot tell: ' if res['status'] == 'error' else ''}{_share(m['missingPct'])} % of the time has no data in one of them; " + say
+        res["message"] = say if res["noise"]["why"] == "missing" else say + "; " + noise_said(res["noise"])
         rows.append(res)
     def rank(x: dict) -> float:                        # errors first, then the most different
         v = x.get("rmsPct")
+        if v is None and (x.get("rmsDiff") or 0) > 0:
+            return -1e17                               # against all zeros: no percent, and nothing is further
         return -float(v) if v is not None else (-1e18 if x["status"] == "error" else 1.0)
     rows.sort(key=rank)
     if not out.get("shift"):                     # IV10: not lined up as asked - a shift in time is one of the differences

@@ -6,18 +6,27 @@ The file (the format `cli compare --tolerances` has read since T58):
      "signals": {"Speed": {"abs": 1}, "Gear": {"skip": true}, "ATT.Roll": {"as": "roll_deg"}}}
   abs          allowed |difference|, in the signal's unit
   pct          allowed difference in % of the baseline's value
+  pct_range    allowed difference in % of how much the BASELINE moves around that moment (its range over a tenth of the
+               comparison): narrow where it is quiet, wide where it swings - never of the run judged (CMP-1)
   time         seconds a run may be early or late (the baseline's band is its lowest / highest within +-time)
   outside_pct  share of samples (%) that may be outside and still pass (default 0: every sample)
   skip         leave the signal out of the judgement
   as           the other file's name for this signal (y in the simulation, pitch_deg in the measurement): Compare and
                cli compare pair them
   gain, offset the paired signal on the baseline's scale: other * gain + offset (Compare's *Pair signals*; M2)
+Several limits: the widest of them. None is narrower than what two samples of the same thing differ by (4 x the noise of
+the difference, 1.5 x the last written digit): a tolerance under that would judge the noise.
+Three answers (`judge`): within, outside, and cannot tell - where data is missing for more than outside_pct allows.
 A signal's entry is merged over the default. Keys are signal names, with or without their unit."""
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Sequence, Tuple
 
+import numpy as np
+
+from svcore import against_noise
+from svcore.compare import compare
 from svcore.naming import without_unit
 
-NUMBERS = ("abs", "pct", "time", "outside_pct")
+NUMBERS = ("abs", "pct", "pct_range", "time", "outside_pct")
 
 
 def _entry(v: Any, where: str) -> Dict[str, Any]:
@@ -85,17 +94,44 @@ def for_signal(tol: Dict[str, Any], name: str, key: Optional[str] = None) -> Dic
 
 
 def has_limit(t: Dict[str, Any]) -> bool:
-    return t.get("abs") is not None or t.get("pct") is not None or bool(t.get("time"))
+    return any(t.get(k) not in (None, "") for k in ("abs", "pct", "pct_range")) or bool(t.get("time"))
 
 
+
+def compared(series: Sequence[Tuple[str, np.ndarray, np.ndarray]], baseline: str, t: Dict[str, Any], alignment: str = "linear",
+             name: str = "", files: Optional[Tuple[float, float]] = None, trace: int = 0,
+             trace_of: Optional[Sequence[float]] = None) -> Dict[str, Any]:
+    """`compare` of one signal judged by its tolerance `t`: the one way the Compare panel and `cli compare` do it. Each row
+    has `within` ("pass" / "fail" / "unknown"; none without a limit), `pass` (true / false, none when it cannot be told) and
+    `outsidePct`."""
+    k = {} if t.get("skip") else {key: float(t[key]) for key in ("abs", "pct", "pct_range", "time") if t.get(key) not in (None, "")}
+    r = compare(list(series), baseline, alignment, k.get("abs"), k.get("pct"), tol_time=k.get("time"), tol_range=k.get("pct_range"),
+                floor=lambda a, b: against_noise.floor(a, b, name), files=files, trace=trace, trace_of=trace_of)
+    for row in r["rows"]:
+        if not row.get("valid"):
+            continue
+        ok, outside = judge(row, t)
+        row.pop("pass", None)
+        if outside is not None:
+            row["outsidePct"], row["within"] = outside, "unknown" if ok is None else "pass" if ok else "fail"
+            if ok is not None:
+                row["pass"] = ok
+    r["tol"] = t
+    return r
 
 
 def judge(row: Dict[str, Any], t: Dict[str, Any]) -> Tuple[Optional[bool], Optional[float]]:
     """(pass, % of samples outside) of one compared run (a row of svcore.compare.compare made with t's
     abs / pct / time): pass when every sample is within, or all but outside_pct % of them (T65).
-    (None, None) without a limit or when the row has no verdict."""
+    (None, None) without a limit or when the row has no verdict; (None, %) when it cannot be told (CMP-1): nothing
+    outside in what there is, but data is missing for more of the time than outside_pct allows."""
     if t.get("skip") or not has_limit(t) or "pass" not in row or row.get("withinPct") is None:
         return None, None
     outside = 100.0 - float(row["withinPct"])
-    allowed = t.get("outside_pct")
-    return bool(row["pass"]) or (allowed is not None and outside <= float(allowed) + 1e-9), outside
+    allowed = float(t["outside_pct"]) if t.get("outside_pct") not in (None, "") else None
+    if not row["pass"] and (allowed is None or outside > allowed + 1e-9):
+        return False, outside
+    lost = float(row.get("missingPct") or 0.0)
+    if lost and lost + outside * (1.0 - lost / 100.0) > (allowed or 0.0) + 1e-9:
+        return None, outside
+    return True, outside

@@ -1,6 +1,7 @@
 import { joined, marked } from "../i18n/drawn";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { momentText } from "../moment";
+import { changeSign, changeSize, changeWord } from "../changeSaid";
 import { api, type ChangeChain, type ChangeCluster, type ComparedChange, type ComparedRecording, type CompareAlign, type FirstChange,
   type LagResult, type RunInfo } from "../api";
 import { pathThin } from "../thin";
@@ -240,6 +241,7 @@ export default function WhatChanged() {
   // counter, a heartbeat) is left out whatever its status, so it is counted there only
   const changed = (items ?? []).filter((x) => x.status === "changed" && !x.skip);
   const same = (items ?? []).filter((x) => x.status === "same" && !x.skip);
+  const unsure = (items ?? []).filter((x) => x.status === "unsure" && !x.skip);
   const nodata = (items ?? []).filter((x) => x.status === "nodata" && !x.skip);
   // the filter: every word in the name (or the file's), in any case
   const words = filter.toLowerCase().split(/\s+/).filter(Boolean);
@@ -339,7 +341,8 @@ export default function WhatChanged() {
                     <Spark v={x.spark ?? []} up={!!x.up} />
                     <button className="linklike wc-name" dir="ltr" title={`${signalName(runs, x.id)} - ${t("occDifferAdd")}`}
                       onClick={(e) => (e.ctrlKey || e.metaKey ? actions.addSignals([x.id]) : actions.addSignalsToOneNewPlot([x.id]))}>{x.name}</button>
-                    <span className={x.up ? "up" : "down"} dir="ltr">{x.up ? "↑" : "↓"} {t("occTimes", { x: fmtNum(Math.min(x.strength ?? 0, 999), lang, 2) })}</span>
+                    <span className={`wc-what ${changeTone(x)}`} data-kind={x.kind} title={x.kind === "slope" && x.slopes ? t("wcSlopes", { a: fmtNum(x.slopes[0], lang, 3), b: fmtNum(x.slopes[1], lang, 3) }) : undefined}>
+                      {changeSign(x)} {changeWord(t, x)} {changeSize(t, lang, x)}</span>
                     <span className="wc-rel"><bdi dir="ltr">{(x.rel! >= 0 ? "+" : "") + fmtNum(x.rel!, lang, 3)}</bdi> {t("seconds")}</span>
                     <span className="muted wc-rate"><bdi>{multiRun ? `${fileLabel(runs, x.id.slice(0, x.id.indexOf("/")))} · ` : ""}</bdi>{x.rate ? <bdi dir="ltr">{fmtNum(x.rate, lang, 3)} Hz</bdi> : ""}</span>
                     <Why t={t} x={x} lang={lang} />
@@ -350,7 +353,7 @@ export default function WhatChanged() {
   const analysed = rec ? [...rec.members, ...(cmpRec && compared ? cmpRec.members : [])] : [];
   const multiRun = new Set((items ?? []).map((x) => x.id.slice(0, x.id.indexOf("/")))).size > 1;
   const summary = shown.length ? onsetSummary(t, lang, runs, shown, span, changed.length) : null;
-  const tally = items ? ([[changed.length, "wcTallyChanged"], [same.length, "wcTallySame"], [leftOut.length, "wcTallyLeftOut"], [nodata.length, "wcTallyNoData"]] as const)
+  const tally = items ? ([[changed.length, "wcTallyChanged"], [same.length, "wcTallySame"], [unsure.length, "wcTallyUnsure"], [leftOut.length, "wcTallyLeftOut"], [nodata.length, "wcTallyNoData"]] as const)
     .filter(([n]) => n > 0).map(([n, k]) => t(k, { n })).join(" · ") : "";
   return (
     <section className="wc-section">
@@ -424,7 +427,7 @@ export default function WhatChanged() {
           <div className={`card wc-verdict${summary ? " warn" : ""}`}>
             {summary && <p className="card-title wc-sum">{summary}</p>}
             {tally && !noRoom && <p className="card-meta wc-tally" data-total={items.length} data-changed={changed.length} data-same={same.length}
-              data-left={leftOut.length} data-nodata={nodata.length}>{t(items.length === 1 ? "wcTallyOne" : "wcTally", { n: items.length, list: tally })}</p>}
+              data-left={leftOut.length} data-nodata={nodata.length} data-unsure={unsure.length}>{t(items.length === 1 ? "wcTallyOne" : "wcTally", { n: items.length, list: tally })}</p>}
             <details className="wc-how">
               <summary>{t("wcHowRead")}</summary>
               <p className="wc-warn">{t(order === "likely" ? "wcNotCauseLikely" : "wcNotCause")}{coarse > 0.02 ? ` ${t("wcResolution", { ms: fmtNum(coarse * 1000, lang, 3) })}` : ""}</p>
@@ -529,6 +532,9 @@ export default function WhatChanged() {
   );
 }
 
+/** its colour: a level that rose or fell; the other kinds have no up */
+const changeTone = (x: FirstChange) => (x.kind === "scatter" || x.kind === "frozen" ? "other" : x.up ? "up" : "down");
+
 /** MR7: the compared recording's answer for one row - its own column (↑ 18× · +0.2 s / no change / not there). */
 function CmpCell({ t, lang, who, c }: { t: ReturnType<typeof useT>; lang: Lang; who: string; c: ComparedChange | undefined }) {
   const st = c?.status ?? "missing";
@@ -536,8 +542,8 @@ function CmpCell({ t, lang, who, c }: { t: ReturnType<typeof useT>; lang: Lang; 
     // (no dir="ltr" on the cell: in Hebrew it put "no change" before the name)
     <span className={`wc-cmpcol ${st === "changed" ? "changed" : "same"}`} data-status={st}>
       <bdi>{who}</bdi>: {st === "changed" && c
-        ? <><bdi dir="ltr">{c.up ? "↑" : "↓"} {t("occTimes", { x: fmtNum(Math.min(c.strength ?? 0, 999), lang, 2) })} · {(c.rel! >= 0 ? "+" : "") + fmtNum(c.rel!, lang, 3)}</bdi> {t("seconds")}</>
-        : st === "same" ? t("wcOtherSame") : st === "nodata" ? t("mrwNoData") : t("mrwMissing")}
+        ? <><span>{changeSign(c)} {changeWord(t, c)} {changeSize(t, lang, c)}</span> · <bdi dir="ltr">{(c.rel! >= 0 ? "+" : "") + fmtNum(c.rel!, lang, 3)}</bdi> {t("seconds")}</>
+        : st === "same" ? t("wcOtherSame") : st === "unsure" ? t("nzUnknown") : st === "nodata" ? t("mrwNoData") : t("mrwMissing")}
     </span>
   );
 }
@@ -594,12 +600,12 @@ function Onsets({ t, lang, xs, span, order, onRow }: { t: ReturnType<typeof useT
           return (
             <li key={x.id}>
               <button className="wc-orow" onClick={() => onRow(x.id)}
-                title={`${label(x)} · ${rel(x.t!)} s · ${x.up ? t("wcUp") : t("wcDown")}${x.score !== undefined ? ` · ${Math.round(x.score * 100)}` : ""}`}>
+                title={`${label(x)} · ${rel(x.t!)} s · ${changeWord(t, x)}${x.score !== undefined ? ` · ${Math.round(x.score * 100)}` : ""}`}>
                 <bdi className="wc-oname" dir="ltr">{label(x)}</bdi>
                 <span className="wc-otrack">
                   <i className="wc-ospan" style={{ insetInlineStart: pct(span.a), width: `calc(100% - ${pct(span.a)})` }} />
-                  <i className={`wc-obar ${x.up ? "up" : "down"}`} style={{ insetInlineStart: pct(x.t!), width: `calc(100% - ${pct(x.t!)})`, opacity: a }} />
-                  <i className={`wc-odot ${x.up ? "up" : "down"}`} style={{ insetInlineStart: pct(x.t!), opacity: a }} />
+                  <i className={`wc-obar ${changeTone(x)}`} style={{ insetInlineStart: pct(x.t!), width: `calc(100% - ${pct(x.t!)})`, opacity: a }} />
+                  <i className={`wc-odot ${changeTone(x)}`} style={{ insetInlineStart: pct(x.t!), opacity: a }} />
                 </span>
                 <span className="wc-ot num">{rel(x.t!)}</span>
               </button>
