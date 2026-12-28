@@ -17,6 +17,7 @@
 - **Sweeps, what is there is in sight, not behind *More*:** a new study begins with *How do you want to begin?* - paste or type the names, take them from a results file, a template, or a small example; the conditions, linked parameters and design choices are buttons under the columns; the next runs, the last round's, the rounds so far
   and the map are tabs; *Advanced* is a button, its fields in named groups.
 - **Sweeps, Columns and goal:** *Paste a header line* and *Copy the header* above the table; a header line pasted or typed in the empty row adds a column per name; *at least*, *at most* and *Better* are in each result's row.
+  What a column is, is marked by a circle under the kind's name, all kinds in sight; an × deletes a column, *Delete all columns* all of them (Undo gives them back).
   The kinds have clearer names: parameter to tune, scenario (must hold in all), design option (each at its own best), result, not used.
 - **Sweeps, folders in sight on the Run screen:** where each run starts (the round's folder, the program's own, or one you choose) and where the results go, with *Browse* and *Open*. *Save as…* for a study, and a template of one saved in the folder you choose.
 - **A signal you made says which file it is of, everywhere the same way:** the file's badge, ƒ and its short name - *[B] ƒ derivative(Speed)*, not *derivative(Speed (like_a.c…*. In the legend, the lists, the
