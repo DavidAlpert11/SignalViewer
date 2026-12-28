@@ -338,6 +338,9 @@ the setting at once, in the app and in the pages and pictures made after.
   solar time at an equinox (from the west, as the ground is shaded) (`scene3d.sun_position`, NOAA's low-precision formulas, ~0.5°). The app: sky
   atmosphere, lighting, fog; soft model shadows only while the camera is on an object.
 - **In space**: a drop line and a dark disc under each object; its last 10 s brighter over the whole track.
+- **Between two samples** a vehicle is drawn, and the camera on it looks, on a smooth curve through every sample (a parabola's slope at each; what stands still stands). A hole or a long gap is not bridged with a curve. The
+  numbers - the box, distances, exports - are the recording's: the straight line between the two samples, as before. A receiver that gives a place once a second may be drawn a little beside the straight track line in a tight turn.
+- **Lighter while it moves**: where the pictures come slower than 40 a second, shadows and the smoothing of edges (4 samples a pixel) rest while the time or the camera moves, and are back 0.4 s after it stops.
 - **Flights**: every camera change eases there over ~1.2 s (none with the system's *reduce motion*).
 - **On it**: On the object zoomed all the way in (to its body, 15 m at most) hides its own model (and any beside it) -
   the view from the object, turned by a drag (Cockpit until 2026-11-16).

@@ -16,6 +16,7 @@ import { actions, activeTab, useApp, type MapObject, type Plot } from "../store"
 import { nearestTown } from "./geoMap";
 import { useCameraKeys, useFit, useFlights, useMeeting } from "./globe/camera";
 import { useComesDown } from "./globe/comesDown";
+import { useLighter } from "./globe/ease";
 import { useErrorSurface } from "./globe/errorSurface";
 import { useEventMarks } from "./globe/eventMarks";
 import { useChangeOfCamera, useFollow } from "./globe/follow";
@@ -215,6 +216,8 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useMeeting(view, { mark, refId, kindOf, fitView });
   const namesOn = !clean && (plot.showNames ?? mapNames !== "hidden");      // this map's Tools, else Settings (P8)
   updateRef.current = () => placeMoment({ ...view, t, chosen, namesOn, level, placeOutcomes, placeDown, errPrim, setReadout, setEast: look.setEast, setWhere: look.setWhere });
+  live.redraw = () => updateRef.current();
+  useLighter(view);
   live.pick = (id, second) => pickObject(plot, objects, setChosen, id, second);
   const small = useSmallPane(rootRef);
   useChangeOfCamera(live, plot.followObject);

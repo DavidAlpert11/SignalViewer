@@ -131,8 +131,8 @@ export function useComesDown(view: GlobeView): { place: (at: number | null) => v
       const k = answerAt(it.e.t, at), now = live.states.get(it.o.id);
       if (k !== it.k) { it.k = k; changed = true; draw(viewRef.current, cz, w, it); }
       it.way.show = it.point.show && !!now; it.fall.show = it.cross.show && !!now;
-      if (now && it.way.show) it.way.positions = [now.pos, it.point.position];
-      if (now && it.fall.show) it.fall.positions = [now.pos, it.cross.position];
+      if (now && it.way.show) it.way.positions = [now.drawn, it.point.position];
+      if (now && it.fall.show) it.fall.positions = [now.drawn, it.cross.position];
     }
     if (changed) live.down = items.current.flatMap((it) => [it.point.show && it.point.position, it.cross.show && it.cross.position].filter((p) => !!p));
     if (changed) setKs(Object.fromEntries(items.current.map((it) => [it.o.id, it.k])));

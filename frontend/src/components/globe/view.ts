@@ -55,6 +55,8 @@ export interface Live {
   /** N6: a change of camera mode or of the object it is on flies there (FLY_MS) instead of jumping */ fly: { t0: number; fresh: boolean; raf: number; start: { pos: Cart; dir: Cart; up: Cart } | null } | null;
   /** P7: a flight set the camera free itself - no blend from the old mode */ ownFlight: boolean;
   sunMs: number;
+  /** MAP-1 (ease.ts): when the time or the camera moved last (performance.now), whether the effects are lighter for it now, and the scene drawn again */ movedAt: number; lighter: boolean; redraw: () => void;
+  /** the moment drawn last */ shownT: number | null;
   /** the map's own tiles have been here once; the tracks were read; the camera stands where it begins (on them, or there is nothing to fit) */ mapIn: boolean; tracksRead: boolean; framed: boolean;
   /** how the next Fit looks at the tracks, and whether it flies there (P9: every one but the first) */ seen: Seen; fitFlies: boolean;
   /** the object a double-click was on (Cesium's handler runs first) */ dblObj: string | null;
@@ -62,7 +64,7 @@ export interface Live {
 }
 export const newLive = (seen: Seen): Live => ({ terrainV: 0, pointerT: null, own: null, measuring: false, places: [], scene: { size: 0, near: () => true }, states: new Map(), from: null, moving: new Map(),
   ownModels: new WeakMap(), ownReach: new WeakMap(), reaches: new Map(), still: new Set(), basePx: new Map(), larger: false, onLarger: () => {}, oneVehicle: new Set(), down: [], aimHeights: new Map(), distanceAt: new Map(),
-  linkMats: new Map(), offBy: null, upFresh: false, fly: null, ownFlight: false, sunMs: NaN, mapIn: false, tracksRead: false, framed: false, seen, fitFlies: false, dblObj: null, pick: () => {}, focus: () => {} });
+  linkMats: new Map(), offBy: null, upFresh: false, fly: null, ownFlight: false, sunMs: NaN, movedAt: -1e9, lighter: false, redraw: () => {}, shownT: null, mapIn: false, tracksRead: false, framed: false, seen, fitFlies: false, dblObj: null, pick: () => {}, focus: () => {} });
 
 export interface GlobeView {
   /** CesiumJS, once it is loaded */ cz: C | null;

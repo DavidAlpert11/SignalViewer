@@ -6,6 +6,7 @@ import { altAt, angleUnitOf, bearing, fmtDistance, groundDistance, objectAt, tra
 import { anglesAt, statedReach } from "../../movingParts";
 import { pairOf, relation, type At } from "../../relation";
 import { reachOf, standsStill } from "../../sceneSize";
+import { smoothAt } from "../../smoothPath";
 import { mapGhost, mapSpan, recordingExtent, useApp, withTailPreview, type MapObject } from "../../store";
 import { sunInEast, sunMoment } from "../../sun";
 import { indexSpan } from "../chartUtil";
@@ -32,6 +33,7 @@ export function placeMoment(v: MomentView) {
   if (!cz || !w || w.isDestroyed() || !S.lines || !S.labels) return;
   const st = useApp.getState(), own = live.own;
   const cur = own !== null ? { ...st.cursor, on: true, t1: own } : st.cursor;
+  if (cur.t1 !== live.shownT) { live.shownT = cur.t1; live.movedAt = performance.now(); }
   v.placeOutcomes(cur.on ? cur.t1 : null);
   const drawn = withTailPreview(plot, st.tailPreview);       // N5: the slider dragged
   const span = mapSpan(drawn, { playMode: st.playMode, windowSec: st.windowSec, cursor: cur, end: recordingExtent(st.runs)?.[1] ?? null });   // MT1: the view's own trail
@@ -155,26 +157,28 @@ function placeObject(v: MomentView, now: Now, one: One) {
   };
   const pitch = rad(tr.pitch, "pitch"), roll = rad(tr.roll, "roll");
   const pos = cz.Cartesian3.fromDegrees(p.lon, p.lat, h);
+  // MAP-1: the picture between two samples - a point aimed at jumps from place to place, as it was given
+  const curve = o.aim ? null : smoothAt(tr, (i) => heightAt(o, tr, i), lo, hi, tNow), drawn = curve ? cz.Cartesian3.fromDegrees(curve[1], curve[0], curve[2]) : pos;
   const hdg = cz.Math.toRadians(p.heading ?? 0);
-  if (m) placeModel(v, now, one, m, { pos, hdg, pitch, roll, t: tNow });
+  if (m) placeModel(v, now, one, m, { pos: drawn, hdg, pitch, roll, t: tNow });
   const g = tr.ground ? lerp(tr.ground[lo], tr.ground[hi]) : NaN;
   const agl = Number.isFinite(g) && plot.ground !== "grid" ? h - g : null;      // (no place: no ground is known)
-  if (d.label) { d.label.position = pos; d.named = namesOn; d.label.show = d.named && !d.joined; }
+  if (d.label) { d.label.position = drawn; d.named = namesOn; d.label.show = d.named && !d.joined; }
   const { gs, vs } = ratesAt(o, tr, tNow);
-  states.set(o.id, { id: o.id, name: o.name, color: o.color, pos, lat: p.lat, lon: p.lon, alt: h, agl, coarse: isCoarse(tr.groundStep) ? tr.groundStep : null, hdg: p.heading,
+  states.set(o.id, { id: o.id, name: o.name, color: o.color, pos, drawn, lat: p.lat, lon: p.lon, alt: h, agl, coarse: isCoarse(tr.groundStep) ? tr.groundStep : null, hdg: p.heading,
     pitch: tr.pitch ? cz.Math.toDegrees(pitch) : null, roll: tr.roll ? cz.Math.toDegrees(roll) : null, gs, vs });
   // P9: the drop line to the ground and the disc under it; the last 10 s
   if (d.drop && d.disc) {
-    const gp = cz.Cartesian3.fromDegrees(p.lon, p.lat, Number.isFinite(g) ? g : 0);
+    const gp = cz.Cartesian3.fromDegrees(curve?.[1] ?? p.lon, curve?.[0] ?? p.lat, Number.isFinite(g) ? g : 0);
     const up = !clean && (agl === null || agl > 3);
-    d.drop.positions = [pos, gp]; d.drop.show = up; d.disc.position = gp; d.disc.show = up;
+    d.drop.positions = [drawn, gp]; d.drop.show = up; d.disc.position = gp; d.disc.show = up;
   }
   if (d.recent) {
     let a = 0, b = d.idx.length;
     while (a < b && tr.t[d.idx[a]] < tNow - 10) a++;
     while (b > a && tr.t[d.idx[b - 1]] > tNow) b--;
     for (let k = b - 1; k > a; k--) if (d.cuts.has(k - 1)) { a = k; break; }      // (since its last hole)
-    const seg = [...d.pos.slice(a, b), pos];
+    const seg = [...d.pos.slice(a, b), drawn];
     d.recent.show = !clean && seg.length > 1 && !(tail < 0);      // N5: no trail - no glow behind it either
     if (seg.length > 1) d.recent.positions = seg;
   }
@@ -209,7 +213,7 @@ function placeRelations(v: MomentView, now: Now) {
   drawLinks(v, now, primary, related, lined);
   // P9: the error surface is metres wide - drawn while the camera is within 3 km of the reference (from
   // further it is under a pixel, and a see-through surface is not free on a slow graphics card)
-  if (errPrim.current) errPrim.current.show = !clean && !!primary && cz.Cartesian3.distance(w.camera.positionWC, primary.pos) < 3000;
+  if (errPrim.current) errPrim.current.show = !clean && !!primary && cz.Cartesian3.distance(w.camera.positionWC, primary.drawn) < 3000;
   v.setReadout(primary ? { primary, rel, second: states.get(pair.secondary ?? "") ?? null, at: cur.on ? cur.t1 : null } : null);
 }
 
@@ -241,8 +245,8 @@ function drawLinks({ live, plot, objects, allObjs, tracks, clean, t }: MomentVie
   };
   const link = (a: ObjState, b: ObjState, color: string, text: string) => {
     const id = `distance ${a.id} ${b.id}`, at = live.distanceAt.get(id);
-    S.links?.add({ positions: [a.pos, b.pos], width: 2, material: linkMat(cz.Color.fromCssColorString(color)) });
-    S.linkLabels?.add({ id, show: at !== null, pixelOffset: new cz.Cartesian2(at?.dx ?? 0, at?.dy ?? 0), position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text, horizontalOrigin: cz.HorizontalOrigin.CENTER,
+    S.links?.add({ positions: [a.drawn, b.drawn], width: 2, material: linkMat(cz.Color.fromCssColorString(color)) });
+    S.linkLabels?.add({ id, show: at !== null, pixelOffset: new cz.Cartesian2(at?.dx ?? 0, at?.dy ?? 0), position: cz.Cartesian3.midpoint(a.drawn, b.drawn, new cz.Cartesian3()), text, horizontalOrigin: cz.HorizontalOrigin.CENTER,
       font: `600 12px ${family}`, fillColor: cz.Color.WHITE, outlineColor: cz.Color.fromCssColorString("#0b1118"),
       outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, disableDepthTestDistance: Number.POSITIVE_INFINITY });
   };
@@ -276,7 +280,7 @@ function placeRings({ plot, clean, chosen }: MomentView, { cz, S, states }: Now)
   const amber = cz.Color.fromCssColorString(amberOf());
   for (const id of clean || plot.showRings === false ? [] : new Set([plot.followObject, ...chosen])) {
     const q = id ? states.get(id) : undefined;
-    if (q) S.rings?.add({ id: `ring-${id}`, position: q.pos, show: false, color: cz.Color.TRANSPARENT, outlineColor: amber, outlineWidth: 1.5,
+    if (q) S.rings?.add({ id: `ring-${id}`, position: q.drawn, show: false, color: cz.Color.TRANSPARENT, outlineColor: amber, outlineWidth: 1.5,
       disableDepthTestDistance: Number.POSITIVE_INFINITY });
   }
 }

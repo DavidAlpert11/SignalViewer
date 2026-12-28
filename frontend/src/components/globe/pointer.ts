@@ -54,7 +54,7 @@ export function usePointer({ cz, widgetRef, live, plot, objects }: GlobeView, { 
       if (!last || w.isDestroyed()) return;
       // L7: what the ring of the object under the pointer means
       let near: ObjState | null = null, dmin = 26;
-      for (const q of live.states.values()) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, q.pos), d = s ? Math.hypot(s.x - last.x, s.y - last.y) : Infinity; if (d < dmin) { dmin = d; near = q; } }
+      for (const q of live.states.values()) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, q.drawn), d = s ? Math.hypot(s.x - last.x, s.y - last.y) : Infinity; if (d < dmin) { dmin = d; near = q; } }
       let ev: string | null = null, emin = 11;
       for (const e of eventsAt.current) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, e.pos), d = s ? Math.hypot(s.x - last.x, s.y - last.y) : Infinity; if (d < emin) { emin = d; ev = e.text; } }
       const at = last;

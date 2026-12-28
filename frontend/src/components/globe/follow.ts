@@ -15,10 +15,18 @@ export const sitAt = (live: Live, id: string) => live.still.has(id) ? 0 : Math.m
 // behind the object); dragged off the object while on it - the camera keeps that far from it until *Back to following*
 const trackUpOf = (v: GlobeView) => v.plot.mapUp === "track";
 const aimPoint = (cz: C, live: Live, q: ObjState) => (live.offBy
-  ? cz.Matrix4.multiplyByPoint(cz.Transforms.eastNorthUpToFixedFrame(q.pos), new cz.Cartesian3(live.offBy.e, live.offBy.n, 0), new cz.Cartesian3()) : q.pos);
-function turned(cz: C, live: Live, trackUp: boolean, q: ObjState, cam: import("cesium").Camera, range: number) {
-  const h = trackUp && q.hdg !== null ? cz.Math.toRadians(q.hdg) : cam.heading,
-    p = Math.max(-1.569, live.upFresh ? -1.569 : cam.pitch);                   // (-89.9°: from exactly above, Cesium forgets the heading)
+  ? cz.Matrix4.multiplyByPoint(cz.Transforms.eastNorthUpToFixedFrame(q.drawn), new cz.Cartesian3(live.offBy.e, live.offBy.n, 0), new cz.Cartesian3()) : q.drawn);
+/** How the camera looks at the object it is on, in the object's own axes. Its `heading` and `pitch` are in the axes of the place under the CAMERA:
+ *  read there and put back at the object they were off by the curve of the Earth between the two - a few hundredths of a degree, at every picture: while
+ *  playing, half a minute raised the camera from 35 to 70 degrees above a vehicle 3.8 km away. */
+export function looksAt(p: { x: number; y: number; z: number }, up: { x: number; y: number }): { heading: number; pitch: number } {
+  const far = Math.hypot(p.x, p.y, p.z), flat = Math.hypot(p.x, p.y);
+  return { heading: flat > 2e-3 * far ? Math.atan2(-p.x, -p.y) : Math.atan2(up.x, up.y), pitch: Math.asin(Math.max(-1, Math.min(1, -p.z / far))) };
+}
+function turned(cz: C, live: Live, trackUp: boolean, q: ObjState, cam: import("cesium").Camera, range: number, onIt: boolean) {
+  const now = onIt ? looksAt(cam.position, cam.up) : cam;
+  const h = trackUp && q.hdg !== null ? cz.Math.toRadians(q.hdg) : now.heading,
+    p = Math.max(-1.569, live.upFresh ? -1.569 : now.pitch);                   // (-89.9°: from exactly above, Cesium forgets the heading)
   live.upFresh = false;
   return new cz.HeadingPitchRange(h, p, range);
 }
@@ -40,8 +48,8 @@ export function placeCamera(v: GlobeView, cz: C, w: Widget, states: Map<string, 
     // the distance kept on the object is the camera's in the object's frame (a jump of the time moves the
     // frame with it); entering, the distance to it
     const onIt = !cz.Matrix4.equals(cam.transform, cz.Matrix4.IDENTITY);
-    const range = Math.max(live.still.has(fs.id) ? 1.15 * (live.reaches.get(fs.id) ?? 1) : Math.min(1, sitAt(live, fs.id) / 2), onIt ? cz.Cartesian3.magnitude(cam.position) : cam.positionCartographic ? cz.Cartesian3.distance(cam.positionWC, fs.pos) : 2000);
-    cam.lookAt(aimPoint(cz, live, fs), turned(cz, live, trackUp, fs, cam, range));
+    const range = Math.max(live.still.has(fs.id) ? 1.15 * (live.reaches.get(fs.id) ?? 1) : Math.min(1, sitAt(live, fs.id) / 2), onIt ? cz.Cartesian3.magnitude(cam.position) : cam.positionCartographic ? cz.Cartesian3.distance(cam.positionWC, fs.drawn) : 2000);
+    cam.lookAt(aimPoint(cz, live, fs), turned(cz, live, trackUp, fs, cam, range, onIt));
   }
   if (!follow) {
     cam.lookAtTransform(cz.Matrix4.IDENTITY);
@@ -81,16 +89,16 @@ function blend({ live, plot, updateRef }: GlobeView, cz: C, cam: import("cesium"
  *  vehicle would fill the view */
 export function hideNear({ live, plot, scene3 }: GlobeView, cz: C, w: Widget, states: Map<string, ObjState>) {
   const S = scene3.current, cam = w.camera, fs = plot.followObject ? states.get(plot.followObject) : undefined;
-  const ck = fs && cz.Cartesian3.distance(cam.positionWC, fs.pos) < sitAt(live, fs.id) ? fs : null;
+  const ck = fs && cz.Cartesian3.distance(cam.positionWC, fs.drawn) < sitAt(live, fs.id) ? fs : null;
   for (const [id, q] of states) {
     const m = S.models.get(id);
-    if (m && ck) m.show = !(id === ck.id || cz.Cartesian3.distance(q.pos, ck.pos) < sitAt(live, ck.id) * 4 / 3);
+    if (m && ck) m.show = !(id === ck.id || cz.Cartesian3.distance(q.drawn, ck.drawn) < sitAt(live, ck.id) * 4 / 3);
     const dr = S.drawn.get(id);
     if (dr?.label && ck && id === ck.id) dr.named = dr.label.show = false;
   }
   // P9: the models' shadows only while the camera is on an object: from far they are a pixel, and the shadow
   // pass is the effects' largest cost
-  const nearCam = !!fs;
+  const nearCam = !!fs && !live.lighter;
   if (w.scene.shadowMap.enabled !== nearCam) w.scene.shadowMap.enabled = nearCam;
 }
 
@@ -154,7 +162,7 @@ export function useFollow(v: GlobeView, { hostRef, above }: { hostRef: RefObject
     const off = w.scene.postRender.addEventListener(() => {
       const fs = live.states.get(id);
       if (!fs) return;
-      const near = cz.Cartesian3.distance(w.camera.positionWC, fs.pos) < sitAt(live, id);
+      const near = cz.Cartesian3.distance(w.camera.positionWC, fs.drawn) < sitAt(live, id);
       if (near !== was) { const first = was === null; was = near; setSitting(near); if (!first) updateRef.current(); }
     });
     return () => { off(); setSitting(false); };

@@ -12,12 +12,12 @@ function sizeModels({ cz, scene3, live }: Sized, w: Widget): boolean {
   if (!cz) return false;
   const c = w.camera, H = w.canvas.clientHeight, tan = Math.tan(((c.frustum as import("cesium").PerspectiveFrustum).fovy ?? 0.7) / 2);
   const at = new Map<string, import("cesium").Cartesian2>();
-  for (const [id, q] of live.states) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, q.pos); if (s) at.set(id, s); }
+  for (const [id, q] of live.states) { const s = cz.SceneTransforms.worldToWindowCoordinates(w.scene, q.drawn); if (s) at.set(id, s); }
   let changed = false, larger = false;
   for (const [id, m] of scene3.current.models) {
     const base = live.basePx.get(id), q = live.states.get(id), seen = at.has(id);
     if (base === undefined || !q || !seen || !m.show) continue;
-    const real = 2 * (live.reaches.get(id) ?? 0) * (H / Math.max(1e-6, 2 * cz.Cartesian3.distance(c.positionWC, q.pos) * tan));
+    const real = 2 * (live.reaches.get(id) ?? 0) * (H / Math.max(1e-6, 2 * cz.Cartesian3.distance(c.positionWC, q.drawn) * tan));
     const px = base ? Math.round(drawnPx(base, real, gapOf(id, at, live.oneVehicle))) : 0;
     if (Math.abs(m.minimumPixelSize - px) >= 1) { m.minimumPixelSize = px; changed = true; }
     larger ||= isLarger(px, real);
