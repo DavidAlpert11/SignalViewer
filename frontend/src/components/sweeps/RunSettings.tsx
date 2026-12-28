@@ -1,7 +1,8 @@
 /* How a run is started (the owner, 2026-12-23: "the {{...}} come first and the real line last"): the program in one line, and
-   behind *Command and results folder* the real line of the selected run with *Edit the command*, and where the results go -
-   each with its help and what is wrong with it beside it; everything else is in Advanced (*More*). Each field is the study
+   the folder each run starts in and where the results go, in sight; behind *Command* the real line of the selected run
+   with *Edit the command* - each with its help and what is wrong with it beside it; everything else is in Advanced (*More*). Each field is the study
    file's own launcher block, edited through editStudy - one Undo with the tables. */
+import "../../styles/sweeps_columns.css";
 import { marked } from "../../i18n/drawn";
 import { Field } from "./Field";
 import { ResultsRow, StudyPlace } from "./Folders";
@@ -17,9 +18,10 @@ import { pickPath } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { useCommands } from "../../sweeps/commands";
-import { programFolder, programShort, programText, restText, setProgram } from "../../sweeps/program";
+import { folderOf, programFile, programFolder, programShort, programText, restText, sameFolder, setProgram, setStartsIn } from "../../sweeps/program";
+import type { Study } from "../../sweeps/studyTypes";
 import { notify, notifyError } from "../../sweeps/notify";
-import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, portableFolder, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 import { Example } from "./Example";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
@@ -61,13 +63,6 @@ function RunOptions() {
           aria-pressed={(of.then ?? "continue") === th} title={t(th === "stop" ? "suThenStopTip" : "suThenGoOnTip")}
           onClick={() => editStudy((x) => setRunOptions(x, { then: th }))}>{t(th === "stop" ? "suThenStop" : "suThenGoOn")}</button>)}
       </div>
-      <label className="su-row" title={t("suProgramFolderTip")}>{t("rnStartsIn")}
-        <Field num value={programFolder({ launcher: l } as Parameters<typeof programFolder>[0])} label={t("rnStartsIn")} className="su-program-folder" ph={t("rnStartsInPh")}
-          onDone={(v) => editStudy((x) => setRunOptions(x, { folder: v }))} />
-        <FieldHelp field="program_folder" /></label>
-      {/* the program folder does the same: shown only where a study already says it */}
-      {wd.in_program && !wd.per_run && !wd.folder && <label className="su-check" title={t("suInProgramTip")}><input type="checkbox" className="su-in-program" checked
-        onChange={() => editStudy((x) => setRunOptions(x, { inProgram: false }))} /> {t("suInProgram")}</label>}
       <label className="su-check" title={t("suWorkdirTip")}><input type="checkbox" className="su-workdir" checked={!!wd.per_run}
         onChange={(e) => editStudy((x) => setRunOptions(x, { perRun: e.target.checked }))} /> {t("suWorkdir")}</label>
       {wd.per_run && <div className="seg su-keep" role="group" aria-label={t("suWorkdir")}>
@@ -225,6 +220,38 @@ function MergeHow() {
   );
 }
 
+/** Where each run starts, beside the command: the round's own folder, the program's (named), or one chosen. The study's one
+ *  `launcher.workdir.folder`. exe: the program's own folder as the server found it; full: the start folder as it resolved it. */
+function StartsIn({ study, exe, full, home }: { study: Study; exe: string; full: string; home: string }) {
+  const t = useT();
+  const folder = programFolder(study), wd = study.launcher?.workdir;
+  const own = exe || folderOf(programFile(study));
+  const at = folder ? full || folder : "";
+  const choice = wd?.per_run ? "" : wd?.in_program && !folder ? "program" : !folder ? "round" : own && sameFolder(at, own) ? "program" : "other";
+  const start = (to: string, resolved: string) => editStudy((x) => setStartsIn(x, to, resolved, own));
+  const pick = async () => {
+    const p = await pickPath({ mode: "folder", title: t("siChooseTitle"), startIn: at || own || home || undefined });
+    if (p) start(home ? portableFolder(p, home) : p, p);
+  };
+  return (
+    <div className="rn-field rn-starts">
+      <span className="rn-label" title={t("suProgramFolderTip")}>{t("rnStartsIn")}</span>
+      {/* one list: the chosen folder is said beside it */}
+      <select className="su-starts" aria-label={t("rnStartsIn")} data-choice={choice} value={choice}
+        onChange={(e) => { const to = e.target.value; if (to === "round") start("", ""); else if (to === "program") start(home ? portableFolder(own, home) : own, own); else if (to === "pick") void pick(); }}>
+        {!choice && <option value="">–</option>}
+        <option value="round">{t("siRound")}</option>
+        {(own || choice === "program") && <option value="program">{t("siProgram")}{own ? ` (${own.replace(/[\\/]+$/, "").split(/[\\/]/).pop()})` : ""}</option>}
+        {choice === "other" && <option value="other">{t("siOther")}</option>}
+        <option value="pick">{t("siChoose")}</option>
+      </select>
+      {wd?.per_run ? <span className="hint">{t("siEach")}</span>
+        : choice !== "round" && (at || own) && <code className="su-starts-at" dir="ltr" title={at || own}><bdi>{at || own}</bdi></code>}
+      <FieldHelp field="program_folder" />
+    </div>
+  );
+}
+
 /** The program: one field; its folder is where each run starts. The server says whether it is there. */
 function ProgramRow({ k, fold }: { k: number; fold: React.ReactNode }) {
   const t = useT();
@@ -248,6 +275,7 @@ function ProgramRow({ k, fold }: { k: number; fold: React.ReactNode }) {
         <FieldHelp field="program" />
         <button className="btn outline fo-browse" onClick={() => { void browse(); }}>{t("foBrowse")}</button>
         <span className="spacer" />{fold}</div>
+        {pc && <StartsIn study={study} exe={p?.program?.found ? folderOf(p.program.path) : ""} full={p?.folders?.program_dir ?? ""} home={home} />}
         {!text && <p className="card-meta">{t("rnProgramHint")}</p>}
         {!!text && !pc && <p className="card-meta">{t(runWhere(study) === "wrapper" ? "lpWrapper" : "lpFarm")}</p>}
         <FieldChecks fields={["program", "program_folder"]} k={k} />
@@ -270,8 +298,8 @@ function useWrong(k: number): boolean {
 }
 const IN_FOLD = new Set(["command", "results_folder", "results_pattern"]);
 
-/** How to run (the study's launcher): the program's line; the command and the results' folder - open until a round came back
- *  well, and by themselves when something in them is wrong. children: the command of the run selected. */
+/** How to run (the study's launcher): the program's line, where runs start and where results go; the command - open until a
+ *  round came back well, and by itself when something in it is wrong. children: the command of the run selected. */
 export function RunHow({ k, children }: { k: number; children: React.ReactNode }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);
@@ -284,9 +312,9 @@ export function RunHow({ k, children }: { k: number; children: React.ReactNode }
   if (!study) return null;
   return (
     <section className="card rc-how">
-      <ProgramRow k={k} fold={<button className="btn ghost rn-fold" aria-expanded={open} data-wrong={wrong ? "1" : undefined} onClick={() => setMine({ on: !open, usual })}>{t("rvFold")} {open ? "▴" : "▾"}</button>} />
+      <ProgramRow k={k} fold={<button className="btn ghost rn-fold" aria-expanded={open} data-wrong={wrong ? "1" : undefined} onClick={() => setMine({ on: !open, usual })}>{t("rnCommandFold")} {open ? "▴" : "▾"}</button>} />
       {open && children}
-      {open && <ResultsRow k={k} />}
+      <ResultsRow k={k} />
       <ReadyCommands />
     </section>
   );

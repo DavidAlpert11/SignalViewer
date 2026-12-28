@@ -13,7 +13,8 @@ import { objectiveOf, termsOf, type Term } from "./objective";
 import type { CleanWhen, GeneticSettings, MergeBy, RoundPick, StopRules, Strategy, SearchParam, SetAside, StartBlock, Study, StudyTable } from "./studyTypes";
 
 type Scale = "linear" | "log" | "values";
-interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number }
+interface ParamRow { name: string; min: number | null; max: number | null; step: number | null; scale: Scale; values: number[]; count: number;
+  /** a parameter of words (`soft, hard`): how many - searched like numbers (svcore/next_sets.words_of) */ words?: number }
 interface ScenarioRow { name: string; values: (number | string)[] }
 
 const DEFAULT_COUNT = 4;
@@ -50,11 +51,16 @@ export function params(s: Study): ParamRow[] {
     const p: SearchParam = s.search?.params?.[name] ?? {};
     // SX2: a study file may keep only the envelope as typed (`text`, as the examples do) - read from it, so Next runs
     // and Columns agree with the server (svcore/envelope.py reads the same text)
-    if (!p.values?.length && p.min == null && p.max == null && p.text?.trim()) {
+    if (!p.values?.length && p.min == null && p.max == null && p.text?.trim() && !wordsOnly(p.text.trim())) {
       const r = paramFromText(name, p.text.trim(), countOf(s, name));
       return { ...r, count: r.scale === "values" ? Math.min(countOf(s, name), r.values.length) : countOf(s, name) };
     }
     const values = p.values ?? [];
+    const said = p.text?.trim() ?? "";
+    if (!values.length && p.min == null && wordsOnly(said)) {
+      const n = parseValues(said).length;
+      return { name, min: null, max: null, step: null, scale: "values", values: [], words: n, count: Math.min(countOf(s, name), n) };
+    }
     return { name, min: p.min ?? null, max: p.max ?? null, step: p.step ?? null, scale: values.length ? "values" : p.log ? "log" : "linear",
       values, count: values.length ? Math.min(countOf(s, name), values.length) : countOf(s, name) };
   });
@@ -649,7 +655,7 @@ interface Readiness {
 
 /** The values a parameter can take in the envelope (its list, or its range by its step); null: a continuous range. */
 const fineCount = (p: ParamRow): number | null =>
-  p.scale === "values" ? p.values.length : p.min !== null && p.max !== null && p.step ? Math.floor((p.max - p.min) / p.step + 1e-9) + 1 : null;
+  p.scale === "values" ? p.words ?? p.values.length : p.min !== null && p.max !== null && p.step ? Math.floor((p.max - p.min) / p.step + 1e-9) + 1 : null;
 
 /** CO-1: the scenarios with no values to run, which no run is sent with. One whose values are in the study's results
  *  is not one of them: the rounds take them from there (svcore/scenarios.plan). `guess`: what the table was seen to
@@ -674,7 +680,7 @@ export function readiness(s: Study, guess?: Pick<FromTable, "scenarios"> | null)
   if (!ps.length) missing.push("params");
   // text that is no number yet ("20-80": in which step?) is no value either - but a design choice's values are words
   const words = new Set(optionColumns(s.options));
-  const bare = ps.filter((p) => (p.scale !== "values" ? p.min === null || p.max === null || !(p.max > p.min) : !p.values.length && !words.has(p.name))).map((p) => p.name);
+  const bare = ps.filter((p) => (p.scale !== "values" ? p.min === null || p.max === null || !(p.max > p.min) : !p.values.length && !p.words && !words.has(p.name))).map((p) => p.name);
   if (bare.length) missing.push("range");
   if (!s.launcher?.submit?.length) missing.push("command");
   // a table that is there keeps its scenarios' values in its file, not in the study: only the server can count its runs
@@ -931,16 +937,15 @@ export function setAsked(s: Study, name: string, on: boolean): Study {
   if (left.length) s.unanswered = left; else delete s.unanswered;
   return s;
 }
-/** Words alone, one after another (`soft, hard`): no range to look along - a choice among them (svcore/values_reader `choice`). */
+/** Words alone, one after another (`soft, hard`): no range to look along - a parameter is searched over them as over numbers,
+ *  a design choice answers each (svcore/values_reader `choice`). */
 export function wordsOnly(text: string): boolean {
   const parts = text.split(",").map((x) => x.trim()).filter(Boolean);
   return parts.length > 1 && parts.every((x) => /^(\p{L}|_)/u.test(x) && !/^(log|range)\s+[-+.\d]/i.test(x));
 }
-/** What a column is, said by the user: the question about it is answered, also when it stays what it was. An input the user chooses, of words, is a design
- *  choice: "you choose it" left `soft, hard` refused as no number. */
+/** What a column is, said by the user: the question about it is answered, also when it stays what it was. */
 export function answerKind(s: Study, name: string, role: PlanRole): Study {
-  const text = role === "param" ? planColumns(s).find((c) => c.name === name)?.text ?? "" : "";
-  return setAsked(setPlanRole(s, name, wordsOnly(text) ? "option" : role), name, false);
+  return setAsked(setPlanRole(s, name, role), name, false);
 }
 /** A new input typed by its name alone: its kind is still to be asked. */
 export const addInput = (s: Study, name: string): Study => setAsked(setPlanRole(s, name, "param"), name, true);

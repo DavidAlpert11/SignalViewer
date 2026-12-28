@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { programText, readProgram, restText, setProgram, setRest, splitProgram, studyPlace } from "./program";
+import { programText, readProgram, restText, setProgram, setRest, setStartsIn, splitProgram, studyPlace } from "./program";
 import { newSetupStudy, setRun, setRunOptions } from "./setup";
 import type { Study } from "./studyTypes";
 
@@ -73,5 +73,22 @@ describe("where a study is first saved", () => {
     expect(of(["Program.exe"], "C:\\bin")).toEqual({ name: "Program", folder: "C:\\bin" });
     expect(of(["python", "sim.py"], "/w/p/src")).toEqual({ name: "sim", folder: "/w/p" });
     expect(of(["{{study_cli}}", "wrap", "{{study_dir}}/a.py"]).name).toBeUndefined();
+  });
+});
+
+describe("Starts in (SWP-1)", () => {
+  it("the round's folder: a program named by its file name gets its whole path, so it is still found", () => {
+    const s = setStartsIn(study("Program.exe -o x", "C:/Tools/bin"), "", "", "C:/Tools/bin");
+    expect(has(s)).toEqual({ submit: ["C:/Tools/bin/Program.exe", "-o", "x"], folder: undefined });
+    expect(has(setStartsIn(s, "C:/Tools/bin", "C:/Tools/bin", "C:/Tools/bin"))).toEqual({ submit: ["Program.exe", "-o", "x"], folder: "C:/Tools/bin" });
+  });
+  it("another folder keeps the program's whole path; a script of python's too", () => {
+    expect(has(setStartsIn(study("Program.exe -o x", "C:/Tools/bin"), "D:/work", "D:/work", "C:/Tools/bin")))
+      .toEqual({ submit: ["C:/Tools/bin/Program.exe", "-o", "x"], folder: "D:/work" });
+    expect(has(setStartsIn(study("python /sim/run.py -a"), "/sim", "/sim", "/sim"))).toEqual({ submit: ["python", "run.py", "-a"], folder: "/sim" });
+  });
+  it("a program that is no file (on the PATH, or the study's own runner) is left as typed", () => {
+    expect(has(setStartsIn(study("matlab -batch run"), "D:/w", "D:/w", ""))).toEqual({ submit: ["matlab", "-batch", "run"], folder: "D:/w" });
+    expect(has(setStartsIn(study("{{study_dir}}/bin/P.exe"), "{{study_dir}}", "/s", "/s/bin"))).toEqual({ submit: ["{{study_dir}}/bin/P.exe"], folder: "{{study_dir}}" });
   });
 });

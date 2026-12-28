@@ -9,11 +9,12 @@ import { helpApi, type ReadValues } from "../../sweeps/helpApi";
 import { saidText } from "../../sweeps/helpText";
 import { afterPress } from "../../sweeps/afterPress";
 import { inCommand, roundsText, typed } from "../../sweeps/midStudy";
-import { isOwnValues, planColumns, setEnvelope, setFill } from "../../sweeps/setup";
+import { isOwnValues, planColumns, setEnvelope, setFill, wordsOnly } from "../../sweeps/setup";
 import type { MidStudy } from "../../sweeps/studyTypes";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { editBy, sayKind } from "../../sweeps/useHelp";
-import { notify, notifyError } from "../../sweeps/notify";
+import { sayKind } from "../../sweeps/useHelp";
+import { notifyError } from "../../sweeps/notify";
+import { roleName } from "../../sweeps/columnRoles";
 import { Field } from "./Field";
 import { ReadLine } from "./FieldHelp";
 import { Example } from "./Example";
@@ -67,7 +68,8 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
   const text = live ?? shown;
   // the study's value changed under the field (an answer of the server, an Undo): shown, but never in place of what is being typed
   useEffect(() => { if (live === null && input.current && input.current.value !== shown) input.current.value = shown; }, [shown, live]);
-  const reading = useReading(text, words, live !== null);
+  const said = words || wordsOnly(text);                  // words one after another are values of any input
+  const reading = useReading(text, said, live !== null);
   // a list short enough to be seen whole in its field says itself: a line under it only when it adds something
   const plain = !!reading && !reading.ask && !reading.error && (reading.kind === "list" || reading.kind === "text") && !/\d\s*:\s*[-+.\d]/.test(text) && text.length <= FITS && (isOwnValues(text) || !/\d/.test(text));
   const write = (x: string) => {
@@ -89,10 +91,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
       if (mine !== turn.current) return;                               // typed again: this is late
       if (col?.text !== was) { setLive(null); return; }                // changed meanwhile (an Undo): the field shows what is kept
       if (r.text !== null) write(r.text);
-      else if (r.choice) {                                             // words: a choice among them, said - the column's kind changes under the person's eyes
-        setLive(null);
-        void editBy([{ do: "values", name, values: r.choice }]).then((ok) => { if (ok) notify(t("ecWordsOption", { c: marked`\u2068${name}\u2069` })); });
-      }
+      else if (r.choice) write(r.choice);                             // words: values of the column, whatever its kind
       else if (!held) write(x);                                        // kept as typed: no round goes until it is answered
       else { drafts.set(draftKey(name), x); setLive(null); redraw(); }
     }).catch(notifyError);
@@ -120,7 +119,7 @@ export function KindAsk({ name }: { name: string }) {
   return (
     <span className="rl warning ec-kind" role="group" data-ask="kind">{t("ecKindAsk")}{" "}
       {(["param", "hold"] as const).map((r) => <button key={r} type="button" className="btn outline sm" data-kind={r}
-        onClick={() => sayKind(t, name, r)}>{t(r === "param" ? "ecKindParam" : "ecKindHold")}</button>)}</span>
+        onClick={() => sayKind(name, r)}>{t(roleName(r).one)}</button>)}</span>
   );
 }
 

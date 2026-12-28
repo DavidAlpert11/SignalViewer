@@ -73,7 +73,7 @@ import { onPlaceRequest, onStudyRequest, placeAsked, requestPlace, takePlace, ta
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
 import { fromRecordings } from "../../sweeps/strip";
-import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy } from "../../sweeps/fileMenu";
+import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy, saveStudyAsNew } from "../../sweeps/fileMenu";
 import { saveTemplate } from "../../sweeps/setups";
 import "./sweeps.css";
 
@@ -113,6 +113,7 @@ registerArea("sweeps", {
       { id: "sw-redo", label: t("redo"), group: g, icon: "redo" as const, keys: "Ctrl+Y", run: redoStudy },
       ...open,
       { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
+      { id: "sw-save-study-as", label: t("swSaveStudyAs"), group: g, icon: "save" as const, run: () => { void saveStudyAsNew(t); } },
       { id: "sw-save-template", label: t(on ? "stplSave" : "swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
       { id: "sw-templates", label: t(on ? "ssSetupTitle" : "swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
       ...(on && !useStudyPanel.getState().demo ? [{ id: "sw-paste-line", label: `${t("ssRunPaste")}…`, group: g, run: () => useSweeps.setState({ pasteOpen: true }) }] : []),

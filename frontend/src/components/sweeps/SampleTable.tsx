@@ -1,5 +1,6 @@
 /* What a results table looks like: the "?" beside *Open files* - a few rows of the example table, and what each kind of
    column is, by its colour. */
+import { roleName } from "../../sweeps/columnRoles";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
@@ -42,8 +43,8 @@ export default function SampleTable() {
           </table>
         </div>
         <ul className="ss-sample-kinds">
-          <li><b className="sw-th-param">■ {t("hxKind_param")}</b>: {t("ssSampleParam")}</li>
-          <li><b className="sw-th-hold">■ {t("hxKind_hold")}</b>: {t("ssSampleHold")}</li>
+          <li><b className="sw-th-param">■ {t(roleName("param").short)}</b>: {t("ssSampleParam")}</li>
+          <li><b className="sw-th-hold">■ {t(roleName("hold").short)}</b>: {t("ssSampleHold")}</li>
           <li><b className="sw-th-output">■ {t("ssSampleOut")}</b>: {t("ssSampleOutput")}</li>
         </ul>
         <p className="hint">{t("ssSampleNote")}</p>

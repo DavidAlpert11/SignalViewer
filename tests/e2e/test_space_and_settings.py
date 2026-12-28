@@ -226,8 +226,7 @@ def test_sweeps_steps_from_the_keyboard(pg):
     assert pg.evaluate(flow) == "results"
     pg.keyboard.press("Alt+Digit1")
     pg.wait_for_function(f"{flow} === 'columns'")
-    pg.locator(".gw-open").first.click()                                           # Good when: a number is typed here
-    box = pg.locator(".gw-box input[data-op='<=']")
+    box = pg.locator(".gw-inline input[data-op='<=']").first                        # Good when: a number is typed here
     box.click(); pg.keyboard.press("3")
     pg.wait_for_timeout(300)
     assert pg.evaluate(flow) == "columns" and box.input_value() == "3"

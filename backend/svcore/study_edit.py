@@ -25,6 +25,9 @@ ROLES = ("param", "option", "output", "hold", "assume", "mc_seed", "ignore")
 ROLE_WORDS = {
     "param": "param", "parameter": "param", "input": "param", "choose": "param", "chosen": "param", "option": "option", "output": "output", "result": "output",
     "hold": "hold", "scenario": "hold", "assume": "assume", "assumption": "assume", "mc_seed": "mc_seed", "seed": "mc_seed", "ignore": "ignore", "unused": "ignore",
+    # the names the page says (the older ones above are read too)
+    "parameter to tune": "param", "design option": "option", "design option (each at its own best)": "option", "scenario (must hold in all)": "hold",
+    "not used": "ignore",
 }
 UNANSWERED = "unanswered"
 RESULTS = {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "ask", "format": "csv_row"}
@@ -41,7 +44,7 @@ TEXTS = {
     "no_column": "There is no column '{name}' (there are: {known}).",
     "column_exists": "There is a column '{name}' already.",
     "bad_name": "'{name}' cannot be a column's name: use letters, digits and _ (no {{ }} , ; or quotes).",
-    "bad_role": "'{role}' is not a kind of column: parameter, option, output, scenario, assumption, seed or ignore.",
+    "bad_role": "'{role}' is not a kind of column: parameter, design option, result, scenario, assumption, seed or not used.",
     "no_values_here": "'{name}' is a result: it has no values to run.",
     "values": "{name}: {why}",
     "bad_number": "'{value}' is not a number.",
@@ -329,10 +332,13 @@ def _name_ok(name: Any) -> str:
     return n
 
 
-def _read_values(name: str, text: str, words: bool) -> str:
+def _read_values(name: str, text: str, words: bool, choice: bool = False) -> str:
     """The values as the app keeps them. A question (which step?) is refused here with the question's own words: a
-    script answers it by typing the step, the page asked it already."""
+    script answers it by typing the step, the page asked it already. choice: words alone (`soft, hard`) are values here -
+    a parameter is searched over them as over numbers (next_sets.words_of)."""
     r = values_reader.read(text, words=words)
+    if r["text"] is None and choice and r.get("choice"):
+        return r["choice"]
     if r["text"] is None:
         said = r["error"] or r["ask"]
         more = "" if r["error"] else " " + " | ".join(c["text"] for c in said["choices"])
@@ -419,10 +425,8 @@ def add_column(d: Study, name: str, role: Optional[str] = None, values: str = ""
     elif r == "mc_seed":
         _seed(d, name, text)
     else:
-        if text and role and r == "param" and values_reader.read(text).get("choice"):
-            r = "option"
         if text:
-            text = _read_values(name, text, words=r != "param" or role is None)
+            text = _read_values(name, text, words=r != "param" or role is None, choice=r == "param")
         _write_values(d, name, r, text)
         if r == "assume":
             _table(d).setdefault("assume", []).append(name)
@@ -549,8 +553,6 @@ def _aside(d: Study, n: str, own: Dict[str, Any]) -> None:
 def set_role(d: Study, name: str, role: str) -> Study:
     """What a column is; its values go with it between an input's kinds, its place stays. Saying it answers D5."""
     was, r = column(d, name), role_of(role)
-    if r == "param" and was["text"] and values_reader.read(was["text"]).get("choice"):        # words the user chooses are a choice among them (as set_values)
-        r = "option"
     d = copy.deepcopy(d)
     _answered(d, name)
     if was["role"] == r:
@@ -558,7 +560,7 @@ def set_role(d: Study, name: str, role: str) -> Study:
     order, own = [x["name"] for x in columns(d)], _carried(d, was)
     text = own.get("values", "") or (was["text"] if was["role"] == "mc_seed" else "")
     if r == "param" and text:
-        text = _read_values(name, re.sub(r"(?i)^range\s+", "", text), words=False)
+        text = _read_values(name, re.sub(r"(?i)^range\s+", "", text), words=False, choice=True)
     _drop_everywhere(d, name)
     if r in ("output", "ignore"):
         _table(d).setdefault("roles", {})[name] = r
@@ -589,12 +591,7 @@ def set_values(d: Study, name: str, values: str) -> Study:
     if c["role"] == "mc_seed":
         _seed(d, name, str(values or "").strip())
         return d
-    if c["role"] == "param" and not c["asked"] and (words := values_reader.read(str(values or "")).get("choice")):
-        # words are no range to look along: a choice among them is a design choice, each answered at its own best - the one way to have a word for an input
-        d = set_role(set_values(d, name, ""), name, "option")
-        _write_values(d, name, "option", words)
-        return _template(d)
-    text = _read_values(name, values, words=c["role"] != "param" or c["asked"]) if str(values or "").strip() else ""
+    text = _read_values(name, values, words=c["role"] != "param" or c["asked"], choice=c["role"] == "param") if str(values or "").strip() else ""
     _write_values(d, name, c["role"], text)
     return _template(d)
 

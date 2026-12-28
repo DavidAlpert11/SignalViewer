@@ -6,12 +6,13 @@
 import { marked } from "../../i18n/drawn";
 import { useState } from "react";
 import { fmtInt, useT } from "../../i18n";
-import { useApp } from "../../store";
+import { pickPath, useApp } from "../../store";
 import { copyText } from "../../errorReport";
-import { notify } from "../../sweeps/notify";
+import { notify, notifyError } from "../../sweeps/notify";
+import { helpApi } from "../../sweeps/helpApi";
 import { useCommands } from "../../sweeps/commands";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { inProgram, perRound, programSub, resultsChoice, resultsRead, resultsTold, setResults, setResultsChoice, type ResultsChoice } from "../../sweeps/setup";
+import { inProgram, perRound, programSub, portableFolder, resultsChoice, resultsRead, resultsTold, setResults, setResultsChoice, type ResultsChoice } from "../../sweeps/setup";
 import { programFolder } from "../../sweeps/program";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
@@ -46,8 +47,19 @@ export function ResultsRow({ k }: { k: number }) {
     setTyped(c === "other");
     if (c !== "other") editStudy((x) => setResultsChoice(x, c, sub.sub));
   };
-  // not saved yet: the study's own folder is not known, the program's is
-  const where = f?.results_dir && (f.saved || under(f.results_dir, f.program_dir)) ? f.results_dir : "";
+  const pick = async () => {
+    const got = await pickPath({ mode: "folder", title: t("foPick"), startIn: f?.results_dir || f?.study_dir || undefined });
+    if (!got) return;
+    const to = portableFolder(got, f?.saved ? f.study_dir : "");
+    setTyped(false);
+    editStudy((x) => setResults(x, { dir: told ? perRound(to) : to }));
+  };
+  const show = async () => {
+    try { notify(t("foOpened", { path: marked`\u2066${(await helpApi.openFolder(where)).folder}\u2069` })); } catch (e) { notifyError(e); }
+  };
+  // not saved yet: the study's own folder is not known, the program's is (and a whole path)
+  const full = /^([A-Za-z]:|[\\/])/.test(r.dir ?? "");                  // a whole path typed or chosen: known without the study's
+  const where = f?.results_dir && (f.saved || full || under(f.results_dir, f.program_dir)) ? f.results_dir : "";
   const short = !f || !where ? "" : shortFolder(where, f.program_dir) ?? shortFolder(where, f.study_dir) ?? where;
   // what emptying deletes: always under the pointer; a line of its own when there is something to delete, or it may not be
   const say = clean === "never" ? t("suCleanTip_never") : f?.saved && f.clean ? (f.clean.allowed ? t("foCleanSay", { p: iso(r.pattern || "*.csv"), n: fmtInt(f.clean.files, lang) }) : f.clean.reason)
@@ -95,7 +107,10 @@ export function ResultsRow({ k }: { k: number }) {
             </div></div>}
         </div>}
       </div>
-      <span className="rn-act"><button className="btn outline sm rn-results-edit" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "rxEditDone" : "rxChange")}</button></span>
+      <span className="rn-act">
+        <button className="btn outline sm rn-results-pick" title={t("foPick")} onClick={() => { void pick(); }}>{t("foBrowse")}</button>
+        <button className="btn outline sm rn-results-open" title={t("foOpenTip")} disabled={!where} onClick={() => { void show(); }}>{t("foOpen")}</button>
+        <button className="btn outline sm rn-results-edit" aria-expanded={open} onClick={() => setOpen(!open)}>{t(open ? "rxEditDone" : "rxChange")}</button></span>
     </div>
   );
 }

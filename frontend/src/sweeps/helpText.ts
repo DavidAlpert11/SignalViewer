@@ -1,6 +1,7 @@
 /* The page's words for what the server's readers, checks and help say (helpApi.ts `Said`): by area and code, in the page's
    language. A code with no words here shows the server's English - never nothing. Keys: `hx_<area>_<code>` in
    i18n/sweepsHelp.ts. Said through <ReadLine> beside a field, or by these where it goes into a line of its own. */
+import { roleName } from "./columnRoles";
 import { marked } from "../i18n/drawn";
 import { dictionaries, type TFn, type TKey } from "../i18n";
 import { useApp } from "../store";
@@ -62,7 +63,7 @@ export function fixButtons(t: TFn, c: Check): { label: string; choice?: string }
   switch (c.fix?.code) {
     case "put_values": return [{ label: t("hxPutValues", { values: held(String(a.values)) }), choice: String(a.values) }];
     case "choose_values": return (a.choices as { text: string; step?: number; count: number }[]).map((x) => ({ label: stepLabel(t, x), choice: x.text }));
-    case "choose_kind": return (a.choices as ("param" | "hold")[]).map((k) => ({ label: t(`hxKind_${k}`), choice: k }));
+    case "choose_kind": return (a.choices as ("param" | "hold")[]).map((k) => ({ label: t(roleName(k).one), choice: k }));
     case "unlink": return [{ label: t("hxUnlink") }];
     case "paste_command": return [{ label: t("hxPaste") }];
     case "add_columns": return [{ label: t("hxAddColumns", { names: held((a.names as string[]).join(", ")) }) }];

@@ -369,9 +369,7 @@ def test_a_study_from_a_template_saved_with_its_program_then_kept_as_a_template(
     pg.wait_for_function("!!window.__svStudy.state().path && !window.__svStudy.state().fromTemplate")
     assert os.path.isfile(os.path.join(folder, "pid_run.py"))                        # the program it runs, beside it
     _bar_menu(pg, "Study", "Save the study as a template")
-    dlg = pg.locator(".dialog.small", has_text="study template")
-    dlg.locator("input").fill("My PID")
-    dlg.locator(".btn.primary").click()
+    save_as(pg, "My PID.svstudy.json", os.path.join(pg.env["home"], ".signalviewer", "study_templates"))
     pg.wait_for_selector(".toast:has-text('My PID')")
     tpl = os.path.join(pg.env["home"], ".signalviewer", "study_templates", "My PID.svstudy.json")
     with open(tpl, encoding="utf-8") as f:

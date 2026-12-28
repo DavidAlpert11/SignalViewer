@@ -47,7 +47,10 @@ export const helpApi = {
     call<{ study: Study; command: string[]; command_text: string; refused?: Said }>("/api/sweeps/read-command", r),
   check: (study: Study, study_path?: string) => call<Checked>("/api/sweeps/check", { study, study_path }),
   fieldHelp: (study: Study | null, field: string, column = "") => call<FieldHelpAnswer>("/api/sweeps/field-help", { study, field, column }),
-  setups: () => call<{ setups: { name: string; path: string; has: string[]; kind: string; whose: "mine" | "lab" | "example" }[] }>("/api/sweeps/setups"),
+  setups: () => call<{ setups: { name: string; path: string; has: string[]; kind: string; whose: "mine" | "lab" | "example" }[]; folder: string }>("/api/sweeps/setups"),
+  /** a study template in the folder chosen: the file's name is the template's */
+  saveSetup: (path: string, study: Study, study_path?: string) => call<{ path: string; name: string }>("/api/sweeps/setups/save", { path, study, study_path: study_path ?? "" }),
+  openFolder: (path: string) => call<{ folder: string }>("/api/sweeps/open-folder", { path }),
   setupParts: (r: { study?: Study; path?: string }) => call<SetupParts>("/api/sweeps/setup/parts", r),
   setupTake: (r: { study: Study; path: string; parts: string[] }) => call<Checked & { study: Study; taken: string[]; not_taken: string[]; error?: Said }>("/api/sweeps/setup/take", r),
   edit: (r: { study?: Study; study_path?: string; name?: string; edits: Record<string, unknown>[] }) => call<Edited>("/api/sweeps/edit", r),

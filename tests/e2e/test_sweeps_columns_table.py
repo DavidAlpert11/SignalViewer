@@ -241,15 +241,16 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     ask.click()
     pg.locator(".dialog.small select").select_option("1")
     pg.locator(".dialog.small .btn.primary").click()
-    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=gain] .sw-role').selectedOptions[0].text === 'you choose it, rather 1'")
+    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=gain] .sw-role').selectedOptions[0].text === 'parameter, rather 1'")
     assert _study(pg, "s.prefer") == {"gain": 1}
     # good when: empty, a limit, a goal, in words - and the whole goal on top
-    miss = pg.locator(".pl-cols tr[data-col=miss] .gw-open")
-    assert miss.inner_text() == "+ limit or goal"
+    miss = pg.locator(".pl-cols tr[data-col=miss]")
+    assert miss.locator(".gw-inline input").count() == 2 and miss.locator(".gw-inline select.pg-opt").is_visible() and pg.locator(".gw-open.none").count() == 0
     limit(pg, "miss", "<=", 30)
     optimize(pg, "miss", "min")
     pg.locator(".ec-answer").click()
-    _is(pg, "document.querySelector('.pl-cols tr[data-col=miss] .gw-open').innerText", "at most 30, as small as possible")
+    _is(pg, "window.__svStudy.state().study.tables[0].constraints.join()", "miss <= 30")
+    assert miss.locator("input[data-op='<=']").input_value() == "30" and miss.locator("select.pg-opt").input_value() == "min"
     assert "miss at most 30, as small as possible." in plain(pg.locator(".pg-now").inner_text())
     # a part, two presses away; in use: one line
     part(pg, "conditions").locator(".pl-cond-text").fill("azimuth * gain < 100")
@@ -283,43 +284,37 @@ def test_a_change_of_kind_keeps_the_file_and_nothing_moves_under_the_pointer(pg)
     _flow(pg, "next")
     pg.wait_for_function(f"{cmd}?.includes(' ../model/config.xml:payload 80')")
     _flow(pg, "columns")
-    # 23: no row moves
+    # an input's limit is set from its row's menu; typed at once, with no field chosen, it is in At most
     tops = "[...document.querySelectorAll('.pl-cols tr[data-col]')].map((r) => Math.round(r.getBoundingClientRect().top)).join()"
     was = pg.evaluate(tops)
-    pg.locator(".pl-cols tr[data-col=miss] .gw-open").click()
-    pg.wait_for_selector(".pl-cols tr[data-col=miss] .gw-box")
-    assert pg.evaluate(tops) == was
-    assert pg.evaluate("document.activeElement.matches('.gw-box')")            # 22: what is better is not known: neither
+    row_menu(pg, "kp", "Limit or goal")
+    pg.wait_for_function("document.activeElement.matches('.pl-cols tr[data-col=kp] .gw-box')")          # 22: neither is guessed
+    assert pg.evaluate(tops) == was                                            # 23: no row moves
     if SHOTS:
         for lang in ("he", "en"):
             set_language(pg, lang)
-            pg.locator(".pl-cols tr[data-col=miss] .gw-open").click() if not pg.locator(".gw-box").count() else None
             _shot(pg, f"{lang}_good_open")
-    # K5: typed at once, with no field chosen: it is in At most, whole, the cursor after it - from the cell and from the row's menu
-    pg.keyboard.press("Escape")
-    row_menu(pg, "kp", "Limit or goal")
-    pg.wait_for_function("document.activeElement.matches('.pl-cols tr[data-col=kp] .gw-box')")
-    pg.keyboard.type("10")
-    assert pg.locator(".gw-box input[data-op='<=']").input_value() == "10" and pg.locator(".gw-box input[data-op='>=']").input_value() == ""
-    pg.keyboard.press("Escape")
-    pg.locator(".pl-cols tr[data-col=miss] .gw-open").click()
-    pg.wait_for_selector(".pl-cols tr[data-col=miss] .gw-box")
     pg.keyboard.type("10")
     most = pg.locator(".gw-box input[data-op='<=']")
     assert most.input_value() == "10" and most.evaluate("(e) => e === document.activeElement && e.selectionStart === 2 && e.selectionEnd === 2")
     assert pg.locator(".gw-box input[data-op='>=']").input_value() == ""
-    good(pg, "miss").locator("input[data-op='<=']").fill("30")
-    pg.locator(".pl-cols tr[data-col=fuel] .gw-open").click(timeout=5000)     # one press: written, and the next one open
-    pg.wait_for_selector(".pl-cols tr[data-col=fuel] .gw-box")
-    pg.wait_for_function("window.__svStudy.state().study.tables[0].constraints.join() === 'miss <= 30'")
-    pg.keyboard.press("Escape")
-    optimize(pg, "miss", "min")
-    pg.keyboard.press("Escape")
+    pg.keyboard.press("Enter")                                                 # Enter closes it, the cell has the focus
     pg.wait_for_selector(".gw-box", state="detached")
-    pg.locator(".pl-cols tr[data-col=miss] .gw-open").click()
-    pg.wait_for_function("document.activeElement.matches('.gw-box input[data-op=\"<=\"]')")      # 22: smaller is better
-    pg.keyboard.press("Enter")                                                                   # Enter closes it, the cell has the focus
-    pg.wait_for_function("document.activeElement.matches('.gw-open')")
+    pg.wait_for_function("!!document.activeElement.closest('.pl-cols tr[data-col=kp]')")
+    pg.wait_for_function("window.__svStudy.state().study.tables[0].constraints.join() === 'kp <= 10'")
+    # a result's fields are in its row: what is typed in one is written by one press into the next
+    good(pg, "miss").locator("input[data-op='<=']").fill("30")
+    good(pg, "fuel").locator("input[data-op='<=']").click(timeout=5000)
+    pg.wait_for_function("window.__svStudy.state().study.tables[0].constraints.join() === 'kp <= 10,miss <= 30'")
+    assert pg.locator(".pl-cols tr[data-col=fuel] input[data-op='<=']").evaluate("(e) => e === document.activeElement")
+    # the weight shows once two results have a better
+    optimize(pg, "miss", "min")
+    assert pg.locator(".pl-cols .sw-weight").count() == 0
+    optimize(pg, "fuel", "max")
+    pg.wait_for_selector(".pl-cols tr[data-col=fuel] .sw-weight")
+    assert pg.locator(".pl-cols .sw-weight").count() == 2
+    optimize(pg, "fuel", "")
+    pg.wait_for_selector(".pl-cols .sw-weight", state="detached")
     pg.locator(".ec-answer").click()
     pg.keyboard.type("12")
     pg.wait_for_timeout(300)

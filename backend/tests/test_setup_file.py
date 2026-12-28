@@ -79,3 +79,36 @@ def test_what_was_saved_before_opens(tmp_path):
     (tmp_path / "column_templates").mkdir()
     (tmp_path / "column_templates" / "Bad.csv").write_text("name,role\nx,speed\n")                  # listed, to be told what is wrong in it
     assert [x["has"] for x in sf.listing(str(tmp_path)) if x["name"] == "Bad"] == [[]]
+
+
+def test_the_kinds_of_a_columns_file_are_read_by_their_new_names_and_the_old():
+    """SWP-1: the names the page says now are read too; the older words still are (a file written before opens as it did)."""
+    text = ("name,role,values\n"
+            "a,parameter to tune,\"soft, hard\"\nb,scenario (must hold in all),\"0, 5\"\nc,design option,\"A, B\"\n"
+            "d,assumption,1\ne,result,\nf,not used,\ng,parameter,\"1, 2\"\nh,output,\n")
+    d, _ = sf.read_columns(text)
+    assert [(c["name"], c["role"]) for c in se.columns(d)] == [("a", "param"), ("b", "hold"), ("c", "option"), ("d", "assume"), ("e", "output"),
+                                                                        ("f", "ignore"), ("g", "param"), ("h", "output")]
+
+
+def test_a_template_is_saved_where_the_user_chose_and_a_folder_is_opened(tmp_path, monkeypatch):
+    """SWP-1: the file's name is the template's; *Open* beside the results opens the folder, or the one it will be in."""
+    from fastapi.testclient import TestClient
+
+    from app import main
+    from app.routes import sweeps_help
+    opened = []
+    monkeypatch.setattr(sweeps_help, "reveal_folder", opened.append)
+    api = TestClient(main.app)
+    study = se.add_column(se.new_study("s"), "Kp", "parameter", "1, 2")
+    study["history"] = [{"round": 1, "proposals": []}]
+    path = tmp_path / "mine" / "My PID.svstudy.json"
+    r = api.post("/api/sweeps/setups/save", json={"path": str(path), "study": study})
+    assert r.status_code == 200, r.text
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    assert saved["template"]["name"] == "My PID" and "history" not in saved
+    assert api.get("/api/sweeps/setups").json()["folder"].endswith("study_templates")
+    assert api.post("/api/sweeps/open-folder", json={"path": str(tmp_path / "mine")}).status_code == 200
+    assert api.post("/api/sweeps/open-folder", json={"path": str(tmp_path / "mine" / "round_1")}).status_code == 200
+    assert opened == [str(tmp_path / "mine")] * 2
+    assert api.post("/api/sweeps/open-folder", json={"path": str(tmp_path / "no" / "such")}).status_code == 400

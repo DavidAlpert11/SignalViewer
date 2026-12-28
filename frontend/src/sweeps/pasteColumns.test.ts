@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { swEn } from "./i18n";
 import { swHe } from "../i18n/he/sweeps";
 import { roleList } from "./columnRoles";
-import { isMany, parsePaste, pasteColumns, ROLE_WORDS } from "./pasteColumns";
+import { headerLine, isMany, parsePaste, pasteColumns, ROLE_WORDS } from "./pasteColumns";
 import { mcOf, newSetupStudy, planColumns, setMonteCarlo } from "./setup";
 
 const rows = (text: string) => parsePaste(text).rows.map((r) => [r.name, r.values, r.role]);
@@ -10,7 +10,19 @@ const cols = (s: Parameters<typeof planColumns>[0]) => planColumns(s).map((c) =>
 
 describe("CO-1: columns pasted", () => {
   it("one cell is a name typed; several lines or a tab are many columns", () => {
-    expect([isMany("azimuth"), isMany("azimuth\r\n"), isMany("a, b"), isMany("a\tb"), isMany("a\nb")]).toEqual([false, false, false, true, true]);
+    expect([isMany("azimuth"), isMany("azimuth\r\n"), isMany("a, b"), isMany("a\tb"), isMany("a\nb"), isMany("a = 1")]).toEqual([false, false, true, true, true, true]);
+  });
+  it("a line of names alone is a header: a column per name (SWP-1)", () => {
+    expect(headerLine("azimuth,distance,wind,miss_m\r\n")).toEqual(["azimuth", "distance", "wind", "miss_m"]);
+    expect(headerLine("azimuth\t\"miss m\"\tseed\tresult\t")).toEqual(["azimuth", "miss m", "seed", "result"]);
+    expect(headerLine("a; b; a")).toEqual(["a", "b"]);
+    // a name with its values, its role or its file; one name; several lines: a line per column, as before
+    for (const line of ["az, 0, 5", "az\t0:10:180", "az\t20 to 80 step 5", "az\t0, 5\tscenario", "miss_m, output", "miss_m\t\toutput", "wind, calm, gusty, scenario",
+      "gain\tlow\t../model/config.xml", "mode = soft, hard", "azimuth", "a, b\nc, d"]) expect(headerLine(line), line).toBeNull();
+  });
+  it("words are a parameter's values as numbers are (SWP-1)", () => {
+    const s = pasteColumns(newSetupStudy("x"), "mode\tsoft, hard\nkind\ttext\tparameter").study;
+    expect(cols(s)).toEqual([["mode", "param", "soft, hard"]]);
   });
   it("reads Excel's cells, commas and =, with a role in either language", () => {
     expect(rows('azimuth\t0:10:180\r\nwind\t0, 5\tScenario\r\nwind2\tתרחיש\t0\t5\r\n\r\nmiss_m\t\tOutput\r\n')).toEqual([

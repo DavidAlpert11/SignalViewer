@@ -20,7 +20,7 @@ WORDS: Dict[str, Tuple[str, str]] = {
     "values": ("The values of {column} to run: a list, or from - to with a step.", "20-80 alone does not say in which step to go."),
     "scenario_values": ("Every value of {column} the answer must hold in; each chosen combination is run in all of them.", "One value alone means the answer is known for that value only."),
     "name": ("The input's name, exactly as the program knows it.", "Another spelling than the program's: it would not know the value is for it."),
-    "role": ("Is {column} yours to choose, or must the answer hold in all its values, or is it a result the program writes?", "A wind is seldom chosen: it is there, and the answer must hold in it."),
+    "role": ("What is {column}? A parameter to tune (one best value is looked for), a scenario (must hold in all), a design option (each at its own best), or a result your program writes.", "A wind is seldom chosen: it is there, and the answer must hold in it."),
     "file": ("Only when {column} is a field inside a file the program reads: that file, as the program is given it.", "Left empty for an input sent by its name alone."),
     "at_least": ("The least {column} that is still good. Judges the results; it does not change what is run.", "To change what is run, change the values to run."),
     "at_most": ("The most {column} that is still good. Judges the results; it does not change what is run.", "To change what is run, change the values to run."),

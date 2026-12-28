@@ -11,7 +11,11 @@ import { newSetupStudy } from "./setup";
 import { notify, notifyError } from "./notify";
 import { useSweeps } from "./state";
 import { studyApi } from "./studyApi";
-import { editStudy, saveStudyTemplate, startFromStudy, startFromTemplate, useStudyPanel } from "./studyStore";
+import { sweepApi } from "./api";
+import { pickPath } from "../store";
+import { folderOf, sameFolder } from "./program";
+import { STUDY_EXT } from "./studyFile";
+import { editStudy, startFromStudy, startFromTemplate, useStudyPanel } from "./studyStore";
 
 export type Setup = { name: string; path: string; has: string[]; kind: string; whose: "mine" | "lab" | "example" };
 export type Part = SetupParts["has"][number];
@@ -52,18 +56,27 @@ export async function takeSetup(t: TFn, s: Setup, parts: Part[]): Promise<boolea
   return true;
 }
 
-/** Save ▾ A template: of the study run from the app, else of the table's roles, goal and plots. */
+/** Save ▾ A template: of the study run from the app - into the folder chosen (the app's templates folder is offered) -
+ *  else of the table's roles, goal and plots, kept by name. Where it was saved is said. */
 export async function saveTemplate(t: TFn): Promise<void> {
   const st = useSweeps.getState(), table = st.studies[st.active], common = st.common;
-  const whole = onStudy(st) && !!common.study && !common.demo;
-  if (!whole && !table) return;
-  const name = (await prompt(t(whole ? "stplSave" : "swSaveTemplate"), t(whole ? "stplName" : "swTemplateName"), whole ? common.study!.name ?? "" : table.name.replace(/\.[^.]+$/, "")))?.trim();
-  if (!name) return;
+  const study = onStudy(st) && !common.demo ? common.study : null;
   try {
-    const there = whole ? await studyApi.templates().then((r) => r.templates.some((x) => x.kind === "mine" && x.name === name)).catch(() => false) : st.templates.some((x) => x.name === name);
-    if (there && !(await confirmAsk(t("swTplReplace"), t("swTplReplaceAsk", { n: name })))) return;
-    if (whole) await saveStudyTemplate(name); else await st.saveTemplate(name);
-    notify(t(whole ? "stplSaved" : "swTemplateSaved", { n: name }));
+    if (study) {
+      const home = (await helpApi.setups()).folder;
+      const path = await pickPath({ mode: "save", title: t("ssTplPick"), exts: [STUDY_EXT], defaultName: (study.name || "study") + STUDY_EXT, startIn: home });
+      if (!path) return;
+      const saved = await helpApi.saveSetup(path, study, common.path || undefined);
+      const listed = sameFolder(folderOf(saved.path), home);
+      notify(t(listed ? "ssTplAt" : "ssTplElsewhere", { n: marked`\u2068${saved.name}\u2069`, path: marked`\u2066${saved.path}\u2069` }), "info", 12000);
+      return;
+    }
+    if (!table) return;
+    const name = (await prompt(t("swSaveTemplate"), t("swTemplateName"), table.name.replace(/\.[^.]+$/, "")))?.trim();
+    if (!name) return;
+    if (st.templates.some((x) => x.name === name) && !(await confirmAsk(t("swTplReplace"), t("swTplReplaceAsk", { n: name })))) return;
+    await st.saveTemplate(name);
+    notify(t("swTplSavedIn", { n: marked`\u2068${name}\u2069`, path: marked`\u2066${(await sweepApi.templates()).folder}\u2069` }), "info", 9000);
   } catch (e) { notifyError(e); }
 }
 

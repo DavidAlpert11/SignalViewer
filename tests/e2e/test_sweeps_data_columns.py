@@ -241,7 +241,7 @@ def test_goal_rows_edited_together_and_the_column_search(pg):
     box = pg.locator(".sw-cond").last.locator("input[aria-label='Column']")
     box.click(); box.fill("over pct")
     pg.wait_for_selector(".sw-complete-list li:has-text('overshoot_pct')")
-    assert "output" in pg.locator(".sw-complete-list li").first.inner_text().lower()
+    assert "results" in pg.locator(".sw-complete-list li").first.inner_text().lower()
     box.press("Enter")
     pg.wait_for_function("[...document.querySelectorAll(\".sw-cond input[aria-label='Column']\")].at(-1)?.value === 'overshoot_pct'")
 

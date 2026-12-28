@@ -38,13 +38,17 @@ def test_failures_that_differ_in_their_numbers_are_one(tmp_path, monkeypatch):
     assert whole._alike({"why": {"code": "exit", "said": said[0]}}) == whole._alike({"why": {"code": "exit", "said": said[1]}})
 
 
-def test_words_are_a_choice_whichever_is_said_first():
-    """The values typed first and "you choose it" after: 'soft' is not a number."""
+def test_words_are_a_parameter_whichever_is_said_first():
+    """SWP-1: words typed for a parameter stay one, searched like numbers; a design option is the user's own choice."""
     d = study_edit.apply(study_edit.new_study(), [{"do": "add", "name": "mode", "values": "soft, mid, hard"}, {"do": "add", "name": "Kp", "role": "parameter", "values": "1, 2"}])
     assert next(c for c in study_edit.columns(d) if c["name"] == "mode")["asked"]
     for one in (study_edit.set_role(d, "mode", "parameter"), study_edit.apply(study_edit.new_study(), [{"do": "add", "name": "mode", "role": "parameter", "values": "soft, mid, hard"}])):
         c = next(c for c in study_edit.columns(one) if c["name"] == "mode")
-        assert (c["role"], c["text"], c["count"]) == ("option", "soft, mid, hard", 3) and set(one["options"]["values"]) == {"soft", "mid", "hard"}
+        assert (c["role"], c["text"], c["count"]) == ("param", "soft, mid, hard", 3) and "options" not in one
+        picked = study_edit.set_role(one, "mode", "design option (each at its own best)")
+        assert set(picked["options"]["values"]) == {"soft", "mid", "hard"}
+        back = study_edit.set_role(picked, "mode", "parameter to tune")
+        assert "options" not in back and study_edit.column(back, "mode")["text"] == "soft, mid, hard"
 
 
 def test_a_study_of_several_tables_counts_what_failed_as_tried(tmp_path):

@@ -14,8 +14,8 @@ import { addOption, type OptionNode } from "./options";
 export type RoleChoice = "param" | "option" | "output" | "hold" | "assume" | "mc_seed" | "ident" | "ignore";
 
 interface RoleEntry {
-  /** `one`: the word for one column (the row's list) */
-  r: RoleChoice; key: TKey; one: TKey; tip: TKey;
+  /** `one`: the word for one column (the row's list, in full); `short`: the same where there is no room. The one table of the kinds' names. */
+  r: RoleChoice; key: TKey; one: TKey; short: TKey; tip: TKey;
   /** the role's plain kind (its header colour; what the study file / the table holds under it) */
   base: "param" | "output" | "hold" | "mc" | "id" | "ignore";
   /** offered in the definition of a study run from the app (PlanColumns) */
@@ -23,14 +23,14 @@ interface RoleEntry {
 }
 
 const ROLES: RoleEntry[] = [
-  { r: "param", key: "swRoleParam", one: "swOneParam", tip: "swRoleParamTip", base: "param", plan: true },
-  { r: "option", key: "swRoleOption", one: "swRoleOption", tip: "swRoleOptionTip", base: "param", plan: true },
-  { r: "output", key: "swRoleOutput", one: "swOneOutput", tip: "swRoleOutputTip", base: "output", plan: true },
-  { r: "hold", key: "swRoleHold", one: "swOneHold", tip: "swRoleHoldTip", base: "hold", plan: true },
-  { r: "assume", key: "swRoleAssume", one: "swRoleAssume", tip: "swRoleAssumeTip", base: "hold", plan: true },
-  { r: "mc_seed", key: "swRoleMcSeed", one: "swRoleMcSeed", tip: "swRoleMcSeedTip", base: "mc", plan: true },
-  { r: "ident", key: "swRoleIdent", one: "swOneIdent", tip: "swRoleIdentTip", base: "id", plan: false },
-  { r: "ignore", key: "swRoleIgnore", one: "swRoleIgnore", tip: "swRoleIgnoreTip", base: "ignore", plan: true },
+  { r: "param", key: "swRoleParam", one: "swOneParam", short: "knParam", tip: "swRoleParamTip", base: "param", plan: true },
+  { r: "option", key: "swRoleOption", one: "swRoleOption", short: "knOption", tip: "swRoleOptionTip", base: "param", plan: true },
+  { r: "output", key: "swRoleOutput", one: "swOneOutput", short: "knOutput", tip: "swRoleOutputTip", base: "output", plan: true },
+  { r: "hold", key: "swRoleHold", one: "swOneHold", short: "knHold", tip: "swRoleHoldTip", base: "hold", plan: true },
+  { r: "assume", key: "swRoleAssume", one: "swRoleAssume", short: "knAssume", tip: "swRoleAssumeTip", base: "hold", plan: true },
+  { r: "mc_seed", key: "swRoleMcSeed", one: "swRoleMcSeed", short: "swRoleMcSeed", tip: "swRoleMcSeedTip", base: "mc", plan: true },
+  { r: "ident", key: "swRoleIdent", one: "swOneIdent", short: "swOneIdent", tip: "swRoleIdentTip", base: "id", plan: false },
+  { r: "ignore", key: "swRoleIgnore", one: "swRoleIgnore", short: "swRoleIgnore", tip: "swRoleIgnoreTip", base: "ignore", plan: true },
 ];
 
 /** The role columns of a screen, in order: a table opened shows them all, the definition leaves identifiers out. */
@@ -45,3 +45,5 @@ export function asOption(tree: OptionNode | null | undefined, column: string, va
   const first = tree ? Object.keys(tree.values)[0] : undefined;
   return tree && first !== undefined ? addOption(tree, column, values, [[tree.column, first]]) : addOption(tree, column, values);
 }
+/** A role's names, from the one table: in full (lists, buttons) and short. */
+export const roleName = (r: RoleChoice): { one: TKey; short: TKey } => ROLES.find((x) => x.r === r)!;
