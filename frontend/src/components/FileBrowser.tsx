@@ -176,8 +176,10 @@ export default function FileBrowser() {
   const suggExts = folderMode ? [".\u0000none"] : picker?.exts;
   useEffect(() => {
     const bare = (x: string) => x.replace(/[\\/]+$/, "");
-    if (!open || bare(typed) === bare(path)) { setSugg([]); return; }     // the folder shown: the list says it all
+    // counted before the return: an answer still on its way for what was typed is dropped too, or it opened its list over the
+    // folder that Enter had listed meanwhile (and the next Esc closed only that list)
     const my = ++completeSeq.current;
+    if (!open || bare(typed) === bare(path)) { setSugg([]); return; }     // the folder shown: the list says it all
     const h = window.setTimeout(() => {
       api.completePath(typed, path || null, suggExts)
         .then((r) => { if (my === completeSeq.current) { setSugg(r.items); setSuggAt(-1); } })

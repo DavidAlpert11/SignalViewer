@@ -10,7 +10,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, goto_folder, open_files, pg, sig  # noqa: E402,F401
+from test_features import S, env, frames, goto_folder, open_files, pg, sig  # noqa: E402,F401
 
 
 def test_open_dialog_starts_in_a_folder_that_is_there(pg):
@@ -30,6 +30,29 @@ def test_open_dialog_starts_in_a_folder_that_is_there(pg):
                          timeout=20000)
     pg.locator(".dialog .dialog-body .fs-row", has_text="here.csv").wait_for()
     assert "not found" not in pg.locator(".dialog").first.inner_text()
+
+
+def test_a_late_completion_does_not_open_the_list_over_the_folder(pg):
+    """The completion asked for a typed path is answered after Enter listed that folder: its list is not opened over it (it took
+    the Esc meant for the dialog)."""
+    lab = os.path.join(pg.env["out"], "rl_late", "lab")
+    os.makedirs(lab, exist_ok=True)
+    held = []
+    pg.keyboard.press("Control+o")
+    pg.wait_for_function("document.querySelector('.crumbs input') && document.querySelector('.crumbs input').value !== ''")
+    pg.route("**/api/fs/complete", lambda route: held.append(route))
+    with pg.expect_request("**/api/fs/complete"):
+        pg.fill(".crumbs input", lab)
+    with pg.expect_response("**/api/fs/list"):
+        pg.press(".crumbs input", "Enter")
+    pg.wait_for_function("document.querySelectorAll('.dialog .dialog-body .fs-row').length === 0")          # the empty folder is listed
+    with pg.expect_response("**/api/fs/complete") as late:
+        held[0].continue_()
+    late.value.finished()
+    frames(pg)
+    assert not pg.locator("#fs-complete").count()
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".dialog .crumbs", state="detached")
 
 
 def test_copy_as_matlab_code(pg):

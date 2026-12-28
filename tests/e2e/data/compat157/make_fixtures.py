@@ -193,7 +193,7 @@ def portable(out):
 
 def record_backend(app_root, F=HERE):
     """In a process of its own (`--backend`): what the 1.57.0 backend's session restore and template resolve give for
-    these files - expect.json's `restore` / `resolve` (backend/tests/test_compat_157.py)."""
+    these files - expect.json's `restore` / `resolve` (backend/tests/test_compat_157_api.py)."""
     import glob
     os.environ["HOME"] = tempfile.mkdtemp()
     sys.path.insert(0, os.path.join(app_root, "backend"))
