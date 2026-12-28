@@ -1,0 +1,45 @@
+"""ARCH-2: the routes of the map's objects and of the map answer with declared types exactly what they answered without them
+(maps_recorder.py wrote it down from 1.64): the words, the numbers, whole numbers whole, what is absent absent."""
+import json
+import os
+
+import pytest
+
+from maps_recorder import answers, record
+
+WAS = os.path.join(os.path.dirname(__file__), "data", "objects_maps_1_64.json")
+
+
+def _differs(a, b, at=""):
+    """Where two answers differ, or "" (another computer's last digits, and its slashes, are no difference)."""
+    if isinstance(a, bool) or a is None or isinstance(b, bool) or b is None:
+        return "" if a is b else f"{at}: {a!r} was, {b!r} is"
+    if type(a) is not type(b):
+        return f"{at}: {a!r} was, {b!r} is"
+    if isinstance(a, dict):
+        if set(a) != set(b):
+            return f"{at}: fields {sorted(set(a) ^ set(b))}"
+        return next((d for k in a for d in [_differs(a[k], b[k], f"{at}.{k}")] if d), "")
+    if isinstance(a, list):
+        if len(a) != len(b):
+            return f"{at}: {len(a)} were, {len(b)} are"
+        return next((d for i, (x, y) in enumerate(zip(a, b)) for d in [_differs(x, y, f"{at}[{i}]")] if d), "")
+    if isinstance(a, float):
+        return "" if b == pytest.approx(a, rel=1e-6, abs=1e-6) else f"{at}: {a!r} was, {b!r} is"
+    if isinstance(a, str) and a.startswith(("<folder>", "File not found: <folder>", "Folder not found: <folder>")):
+        a, b = a.replace("\\", "/"), b.replace("\\", "/")
+    return "" if a == b else f"{at}: {a!r} was, {b!r} is"
+
+
+def test_every_answer_is_as_in_1_64():
+    with open(WAS, encoding="utf-8") as f:
+        was = json.load(f)
+    now = answers(record())
+    assert set(was) <= set(now)
+    wrong = []
+    for key, (status, w) in was.items():
+        s, n = now[key]
+        d = f": status {status} was, {s} is" if s != status else "" if status == 422 else _differs(w, n)      # (422: the words are pydantic's own)
+        if d:
+            wrong.append(key + d)
+    assert not wrong, "\n".join(wrong[:20])

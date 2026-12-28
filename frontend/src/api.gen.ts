@@ -1,0 +1,604 @@
+/* Made by tools/make_api_types.py from the server's declared types (backend/app/routes: objects.py, maps.py). Do not edit by hand. */
+
+/** A name that almost gave a role, and why it did not. */
+export interface AlmostRole {
+  id: string;
+  name: string;
+  role: string;
+  /** spelling, suffix, glued or noframe */
+  why: string;
+  detail: string;
+}
+
+export interface AreaRemoved {
+  removed: number;
+  /** bytes */
+  freed: number;
+}
+
+export interface ClassReason {
+  word?: string;
+  known?: string;
+  names?: boolean;
+}
+
+export interface CompareAnswer {
+  reference: string;
+  frame: string;
+  stats: ErrorStats[];
+  /** by quantity: why the reference cannot be compared in it */
+  reasons: Record<string, string>;
+  /** by quantity */
+  left_out: Record<string, LeftOut[]>;
+  /** by quantity, object and component; absent for points = 0 */
+  values?: Record<string, Record<string, Record<string, TimedValues>>>;
+  /** by quantity, object and component; absent for points = 0 */
+  errors?: Record<string, Record<string, Record<string, TimedValues>>>;
+  /** the file written, when one was asked for */
+  csv?: string;
+}
+
+export interface CompareRequest {
+  /** The files the objects are in (several: an object named "file:name" where two files share a name); absent: every open file. */
+  runs?: string[] | null;
+  /** The reference object's name (as /api/objects/detect gives it), e.g. "POS". */
+  reference: string;
+  /** The objects compared with it; absent: every other object. */
+  objects?: string[] | null;
+  /** Any of position, velocity, attitude. */
+  what?: string[];
+  /** ned, enu, ecef, lla (north / east / up) or track (along / cross / up). */
+  frame?: string;
+  /** Values and errors decimated to about this many points each for display (0: none returned); the statistics are always on the full data. */
+  points?: number;
+  /** Also write the errors (full resolution, one time base) to this .csv file. */
+  csv?: string | null;
+}
+
+export interface DetectAnswer {
+  files: FileObjects[];
+}
+
+export interface DetectRequest {
+  /** Open files (run ids) to look in; absent: every open file except the derived one. */
+  runs?: string[] | null;
+  /** Also the objects *Add all* would not add (a local position with no origin, one in cm...). */
+  all?: boolean;
+}
+
+export interface DragAnswer {
+  found: boolean;
+  /** kg / m2 */
+  bc: number;
+  r2: number;
+  /** the samples it was fitted on */
+  n: number;
+}
+
+export interface DragRequest {
+  /** Latitude, longitude, altitude signal ids (and the velocity north, east, down). */
+  sources: string[];
+}
+
+/** One error of one object against the reference, on the full data. */
+export interface ErrorStats {
+  object: string;
+  qty: string;
+  comp: string;
+  rms: number | null;
+  mean: number | null;
+  max_abs: number | null;
+  p95_abs: number | null;
+  t_max_abs: number | null;
+  samples: number | null;
+}
+
+export interface FamilyMember {
+  id: string;
+  name: string;
+  /** the segment that differs */
+  seg: string;
+  unit: string;
+  cls: string | null;
+}
+
+export interface FileObjects {
+  run: string;
+  name: string;
+  objects: FoundObject[];
+  incomplete: PartOfObject[];
+  nearMisses: AlmostRole[];
+}
+
+export interface FilterLane {
+  ekf: string;
+  n: number;
+}
+
+export interface FoundObject {
+  key: string;
+  runId: string;
+  prefix: string;
+  name: string;
+  /** truth, navigation, receiver or other */
+  cls: string;
+  clsWhy: ClassReason;
+  pos: "lla" | "ned" | "enu" | "ecef";
+  /** the signal of each role */
+  picks: Record<string, RoleSignal>;
+  attitude: "angles" | "quaternion" | "none";
+  /** a position with its altitude, and an attitude */
+  full: boolean;
+  missing: string[];
+  nearMisses: AlmostRole[];
+  /** the names do not say the frame */
+  frameGuess?: boolean;
+  /** a point aimed at: target, impact, waypoint or command */
+  aim?: string;
+  /** a position in metres written in another unit */
+  badUnit?: string;
+  lane?: FilterLane;
+  origin?: ObjectOrigin;
+  /** what then said the frame: values or site */
+  frameBy?: string;
+  /** names: the recording's names file says this object */
+  by?: string;
+  /** *Add all* would add it */
+  addable: boolean;
+}
+
+export interface FramesAnswer {
+  /** null: its values cannot be read */
+  frames: ("ecef" | "enu" | "ned" | null)[];
+  /** what said it */
+  by: ("values" | "site")[];
+}
+
+export interface FramesRequest {
+  /** Each: the x, y, z signal ids of a position whose names give no frame. */
+  objects: string[][];
+  /** Per object: its origin is the site file's beside its recording. */
+  site?: boolean[] | null;
+}
+
+export interface GroundAt {
+  ground: number | null;
+  step: number | null;
+}
+
+export interface GroundOnline {
+  on?: boolean;
+}
+
+export interface HeightProfile {
+  t: number[];
+  /** the distance along the track, m */
+  d: number[];
+  alt: (number | null)[] | null;
+  ground: (number | null)[] | null;
+  agl: (number | null)[] | null;
+  length_m: number;
+  /** how far apart the ground's heights are */
+  step_m: number | null;
+  /** why the ground is coarse or missing, and what to do */
+  why: string;
+}
+
+export interface HeldAnswer {
+  objects: (HeldCount | null)[];
+}
+
+export interface HeldCount {
+  n: number;
+  changes: number;
+}
+
+export interface HeldRequest {
+  /** Each: the latitude and longitude signal ids of a position. */
+  objects: string[][];
+}
+
+export interface KeepBody {
+  src: string;
+  bounds: number[];
+  zmin?: number;
+  zmax?: number;
+  name?: string;
+}
+
+export interface KeepEstimate {
+  src: string;
+  bounds: number[];
+  zmin: number;
+  zmax: number;
+  maxZoom: number;
+  tiles: number;
+  have: number;
+  bytes: number;
+  allowed: boolean;
+  reason: string;
+  tooMany: boolean;
+  limit: number;
+  network: boolean;
+}
+
+/** The download of an area; none was started: `running` alone. */
+export interface KeepProgress {
+  running: boolean;
+  id?: string;
+  name?: string;
+  src?: string;
+  total?: number;
+  done?: number;
+  failed?: number;
+  stopped?: boolean;
+  error?: string;
+}
+
+export interface KeepStarted {
+  id: string;
+  name: string;
+  src: string;
+  bounds: number[];
+  zmin: number;
+  zmax: number;
+  tiles: number;
+  created: string;
+  estimate: KeepEstimate;
+}
+
+export interface KeptArea {
+  id: string;
+  name: string;
+  src: string;
+  bounds: number[];
+  zmin: number;
+  zmax: number;
+  tiles: number;
+  created: string;
+  /** its tiles on the disk now */
+  present: number;
+  bytes: number;
+}
+
+export interface KeptAreas {
+  areas: KeptArea[];
+}
+
+export interface LayerReach {
+  down: boolean;
+}
+
+export interface LeftOut {
+  object: string;
+  why: string;
+  code: string;
+}
+
+/** A place or an airport the offline map names. */
+export interface MapName {
+  /** longitude */
+  x: number;
+  /** latitude */
+  y: number;
+  /** in English */
+  n: string;
+  /** in Hebrew */
+  h: string;
+  /** its rank; 1: the most important */
+  r: number;
+  /** 1: an airport */
+  a?: number;
+}
+
+export interface MapNames {
+  places: MapName[];
+  attribution: string;
+}
+
+export interface MyMap {
+  id: string;
+  kind: "mbtiles" | "xyz" | "tms";
+  path?: string;
+  url?: string;
+  name: string;
+  /** of a file's tiles */
+  format?: string;
+  minzoom: number;
+  maxzoom: number;
+  /** south, west, north, east */
+  bounds: [number, number, number, number] | null;
+  attribution: string;
+  /** its layer: my:<id> */
+  src: string;
+  ok: boolean;
+  problem: string;
+  localOnly: boolean;
+}
+
+export interface MyMapAdded {
+  id: string;
+  kind: "mbtiles" | "xyz" | "tms";
+  path?: string;
+  url?: string;
+  name: string;
+  /** of a file's tiles */
+  format?: string;
+  minzoom: number;
+  maxzoom: number;
+  /** south, west, north, east */
+  bounds: [number, number, number, number] | null;
+  attribution: string;
+  /** its layer: my:<id> */
+  src: string;
+  ok: boolean;
+  problem: string;
+  localOnly: boolean;
+  /** a server's answer; null: not asked */
+  reachable?: boolean | null;
+}
+
+export interface MyMapBody {
+  kind: string;
+  path?: string;
+  url?: string;
+  name?: string;
+  maxzoom?: number | null;
+  attribution?: string;
+}
+
+export interface MyMaps {
+  maps: MyMap[];
+}
+
+export interface MyPlaces {
+  places: Place[];
+  path: string;
+}
+
+export interface NamedUnit {
+  unit: string;
+  /** suffix or brackets: where the name says it */
+  from: string;
+}
+
+/** Where local metres start on the Earth: three signals (`ids`), or the place the site file says (`at`). */
+export interface ObjectOrigin {
+  ids?: string[];
+  at?: number[];
+  via: string;
+  /** own, known, sibling or site */
+  rule: string;
+  /** the site stands above its origin */
+  above?: boolean;
+  frame?: string;
+  /** the log may reset it */
+  moves?: boolean;
+}
+
+/** A prefix with some position, not enough for an object. */
+export interface PartOfObject {
+  runId: string;
+  prefix: string;
+  has: string[];
+  missing: string[];
+}
+
+export interface PhotoHere {
+  src: string | null;
+  name: string;
+}
+
+/** A named point, line or area on every Map (the airfield, the range, the ground station), or a saved camera view (svcore/places.py `clean`). */
+export interface Place {
+  id: string;
+  name: string;
+  kind: "point" | "line" | "area" | "view";
+  /** a point's position; a line's / area's first point; a view's camera */
+  lat: number;
+  lon: number;
+  /** metres above sea level (a point: the ground there when made; a view: the camera's) */
+  alt?: number;
+  /** an area only: metres above sea level of its top - a BODY (a building, a bridge deck); `alt` is then its base (none: from the ground up) */
+  top?: number;
+  /** line / area: [lat, lon] each */
+  points?: [number, number][];
+  icon?: "pin" | "airfield" | "target" | "antenna" | "flag" | "home" | "camera";
+  color?: string;
+  /** a point only: a 3D model standing at the point */
+  model?: PlaceModel;
+  note?: string;
+  /** a saved view */
+  view?: PlaceView;
+  /** not drawn (its eye in the Places panel) */
+  hidden?: boolean;
+}
+
+/** A 3D mesh model (OBJ / STL file on this machine) standing at a point place: the place's lat / lon / alt are the file's point (0, 0, 0). */
+export interface PlaceModel {
+  file: string;
+  /** degrees clockwise seen from above (0) */
+  heading?: number;
+  /** file units to metres (1) */
+  scale?: number;
+  /** the file's up axis (z) */
+  up?: "z" | "y";
+  /** a structure to keep away from: every recording's distance from it is judged, as a site file's model (siteModels.ts) */
+  site?: boolean;
+  /** the distance to keep from it, metres (none: 3) */
+  clearance?: number;
+}
+
+export interface PlaceParsed {
+  ok: boolean;
+  lat?: number;
+  lon?: number;
+}
+
+export interface PlaceView {
+  /** degrees */
+  heading: number;
+  /** degrees (down < 0) */
+  pitch: number;
+  /** metres */
+  range: number;
+}
+
+export interface PlacesBody {
+  places?: Record<string, unknown>[];
+}
+
+export interface PlacesFile {
+  path: string;
+  places?: Record<string, unknown>[];
+  title?: string;
+}
+
+export interface PlacesKept {
+  places: Place[];
+}
+
+export interface PlacesRead {
+  places: Place[];
+  /** left out: no valid position, or too many */
+  skipped: number;
+  /** from a site file */
+  site?: boolean;
+}
+
+export interface PlacesWritten {
+  path: string;
+  places: number;
+}
+
+export interface ProfileBody {
+  lat: string;
+  lon: string;
+  alt?: string | null;
+  units?: string;
+  altRef?: string;
+  n?: number;
+}
+
+/** Four signals of a recording that are a quaternion (svcore/quats.py). */
+export interface QuatFound {
+  /** as written */
+  names: string[];
+  stem: string;
+  scalarBy: "names" | "data" | null;
+  /** the scalar is the last of the four */
+  qlast: boolean | null;
+  /** given reference -> body; null: nothing in the recording shows it */
+  rev: boolean | null;
+  /** what showed it */
+  by: "gyro" | "velocity" | null;
+  fit?: number;
+  /** the velocity in body axes in this sense */
+  forward?: number[];
+  /** ... and in the other */
+  other?: number[];
+  /** how often all four turn their sign over (the same attitude) */
+  flips: number;
+}
+
+export interface QuaternionsAnswer {
+  quaternions: QuatFound[];
+}
+
+/** The signal chosen for a role of an object, and why. */
+export interface RoleSignal {
+  role: string;
+  id: string;
+  name: string;
+  /** prefix, subgroup, known (a flight-log group paired with this one) or names (the recording's names file) */
+  rule: string;
+  word: string;
+  /** the role's own word, not another one for it */
+  exact: boolean;
+  /** the sub-group or the paired group */
+  via?: string;
+  unit?: NamedUnit;
+}
+
+export interface SignalFamily {
+  key: string;
+  /** what is compared, with * for the segment that differs */
+  leaf: string;
+  how: "instance" | "number" | "class" | "edit" | "leaf";
+  members: FamilyMember[];
+  unitsDiffer: boolean;
+}
+
+export interface SimilarAnswer {
+  families: SignalFamily[];
+}
+
+export interface SimilarRequest {
+  /** The open file (run id). */
+  run: string;
+  /** Also a segment 1-2 letters apart, or the same last name under different parents. */
+  loose?: boolean;
+}
+
+export interface TerrainVersion {
+  version: number;
+}
+
+export interface TimedValues {
+  t: (number | null)[];
+  y: (number | null)[];
+}
+
+export interface TrackVectors {
+  t: number[];
+  lat: number[];
+  lon: number[];
+  alt: (number | null)[] | null;
+  vn: number[];
+  ve: number[];
+  max: number;
+}
+
+export interface VectorsBody {
+  lat: string;
+  lon: string;
+  vn: string;
+  ve: string;
+  alt?: string | null;
+  units?: string;
+  altRef?: string;
+  n?: number;
+}
+
+/** What each route answers. */
+export interface Answers {
+  "DELETE /api/mymaps/{mid}": MyMaps;
+  "DELETE /api/tiles/areas/{area_id}": AreaRemoved;
+  "GET /api/basemap/places": MapNames;
+  "GET /api/ground": GroundAt;
+  "GET /api/mymaps": MyMaps;
+  "GET /api/photo/here": PhotoHere;
+  "GET /api/places": MyPlaces;
+  "GET /api/places/parse": PlaceParsed;
+  "GET /api/runs/{run_id}/quaternions": QuaternionsAnswer;
+  "GET /api/terrain/version": TerrainVersion;
+  "GET /api/tiles/areas": KeptAreas;
+  "GET /api/tiles/keep/progress": KeepProgress;
+  "GET /api/tiles/reach": LayerReach;
+  "POST /api/mymaps": MyMapAdded;
+  "POST /api/objects/compare": CompareAnswer;
+  "POST /api/objects/detect": DetectAnswer;
+  "POST /api/objects/drag": DragAnswer;
+  "POST /api/objects/frames": FramesAnswer;
+  "POST /api/objects/held": HeldAnswer;
+  "POST /api/objects/similar": SimilarAnswer;
+  "POST /api/places/export": PlacesWritten;
+  "POST /api/places/import": PlacesRead;
+  "POST /api/profile": HeightProfile;
+  "POST /api/tiles/keep": KeepStarted;
+  "POST /api/tiles/keep/estimate": KeepEstimate;
+  "POST /api/tiles/keep/stop": KeepProgress;
+  "POST /api/vectors": TrackVectors;
+  "PUT /api/places": PlacesKept;
+  "PUT /api/terrain/online": GroundOnline;
+}

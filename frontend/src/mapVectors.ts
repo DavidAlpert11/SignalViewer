@@ -1,10 +1,10 @@
 /* F6: an object's two signals (north, east) as arrows along its track - the places and values from the backend
    (/api/vectors: evenly along the distance, on the track's own times), for the map. */
 import { useEffect, useState } from "react";
-import { call } from "./api";
+import { call, type Answers } from "./api";
 import type { MapObject } from "./store";
 
-interface Vectors { t: number[]; lat: number[]; lon: number[]; alt: number[] | null; vn: number[]; ve: number[]; max: number }
+type Vectors = Answers["POST /api/vectors"];
 
 /** The arrows of each object that has its two signals, by object id (refetched when its signals change). */
 export function useVectors(objects: MapObject[], n = 40): Record<string, Vectors> {

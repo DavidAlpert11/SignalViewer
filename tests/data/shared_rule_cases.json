@@ -1,0 +1,171 @@
+{
+"_about": "ARCH-2: the rules written twice - in Python for the server, in TypeScript because the page needs them at once - and what each must answer. Read by backend/tests/test_shared_rules.py and frontend/src/sharedRules.test.ts. An example is added by hand; a change of a rule changes it here first.",
+"thin": [
+  {"name": "fewer than asked: every one", "cols": [[0.0, 3.272, 6.184, 8.415, 9.719, 9.954, 9.093, 7.231, 4.573, 1.411]], "most": 20, "keep": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]},
+  {"name": "one spike up, one down", "cols": [[0.0, 3.272, 6.184, 8.415, 9.719, 9.954, 9.093, 7.231, 4.573, 1.411, -1.906, -5.013, -7.568, -9.29, -9.99, -9.589, -8.133, -5.782, -2.794, 0.501, -70, 6.57, 8.675, 9.825, 9.894, 8.873, 6.876, 4.121, 0.913, -2.395, -5.44, -7.886, -9.464, -10.0, -9.435, -7.831, -5.366, 99.5, 1.001, 4.202, 6.94, 8.913, 9.906, 9.808, 8.631, 6.503, 3.659, 0.413, -2.879, -5.854, -8.184, -9.614, -9.985, -9.257, -7.51, -4.936, -1.819, 1.499, 4.651, 7.292]], "most": 20, "keep": [0, 5, 11, 12, 20, 23, 24, 33, 35, 36, 37, 47, 48, 52, 59]},
+  {"name": "two columns: the extremes of each", "cols": [[0.0, 3.272, 6.184, 8.415, 9.719, 9.954, 9.093, 7.231, 4.573, 1.411, -1.906, -5.013, -7.568, -9.29, -9.99, -9.589, -8.133, -5.782, -2.794, 0.501, -70, 6.57, 8.675, 9.825, 9.894, 8.873, 6.876, 4.121, 0.913, -2.395, -5.44, -7.886, -9.464, -10.0, -9.435, -7.831, -5.366, 99.5, 1.001, 4.202, 6.94, 8.913, 9.906, 9.808, 8.631, 6.503, 3.659, 0.413, -2.879, -5.854, -8.184, -9.614, -9.985, -9.257, -7.51, -4.936, -1.819, 1.499, 4.651, 7.292], [29.5, 29.0, 28.5, 28.0, 27.5, 27.0, 26.5, 26.0, 25.5, 25.0, 24.5, 24.0, 23.5, 23.0, 22.5, 22.0, 21.5, 21.0, 20.5, 20.0, 19.5, 19.0, 18.5, 18.0, 17.5, 17.0, 16.5, 16.0, 15.5, 15.0, 14.5, 14.0, 13.5, 13.0, 12.5, 12.0, 11.5, 11.0, 10.5, 10.0, 9.5, 9.0, 8.5, 8.0, 7.5, 7.0, 6.5, 6.0, 5.5, 5.0, 4.5, 4.0, 3.5, 3.0, 2.5, 2.0, 1.5, 1.0, 0.5, 0.0]], "most": 24, "keep": [0, 5, 14, 15, 20, 24, 29, 30, 33, 37, 44, 45, 52, 59]},
+  {"name": "a column that does not change", "cols": [[1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]], "most": 12, "keep": [0, 13, 14, 27, 28, 39]},
+  {"name": "equal extremes: the first of them", "cols": [[0, 5, 5, 1, 1, 0, 0, 5, 5, 1, 1, 0, 0, 5, 5, 1, 1, 0, 0, 5, 5, 1, 1, 0, 0, 5, 5, 1, 1, 0, 0, 5, 5, 1, 1, 0, 0, 5, 5, 1, 1, 0, 0, 5, 5, 1, 1, 0]], "most": 16, "keep": [0, 1, 11, 12, 13, 23, 24, 25, 35, 36, 37, 47]},
+  {"name": "a rest shorter than a chunk", "cols": [[0.0, 3.272, 6.184, 8.415, 9.719, 9.954, 9.093, 7.231, 4.573, 1.411, -1.906, -5.013, -7.568, -9.29, -9.99, -9.589, -8.133, -5.782, -2.794, 0.501, -70, 6.57, 8.675, 9.825, 9.894, 8.873, 6.876, 4.121, 0.913, -2.395, -5.44, -7.886, -9.464, -10.0, -9.435, -7.831, -5.366, 99.5, 1.001, 4.202, 6.94, 8.913, 9.906, 9.808, 8.631, 6.503, 3.659, 0.413, -2.879, -5.854, -8.184, -9.614, -9.985]], "most": 16, "keep": [0, 5, 13, 14, 20, 24, 27, 28, 33, 37, 41, 42, 52]},
+  {"name": "nothing asked: every one", "cols": [[0.0, 3.272, 6.184, 8.415, 9.719, 9.954, 9.093, 7.231]], "most": 0, "keep": [0, 1, 2, 3, 4, 5, 6, 7]},
+  {"name": "no more than one chunk gives", "cols": [[0.0, 3.272, 6.184, 8.415]], "most": 1, "keep": [0, 1, 2, 3]},
+  {"name": "a hole of ten samples", "cols": [[0.0, 3.272, 6.184, 8.415, 9.719, 9.954, 9.093, 7.231, 4.573, 1.411, -1.906, -5.013, -7.568, -9.29, -9.99, -9.589, -8.133, -5.782, -2.794, 0.501, -70, 6.57, 8.675, 9.825, 9.894, null, null, null, null, null, null, null, null, null, null, -7.831, -5.366, 99.5, 1.001, 4.202, 6.94, 8.913, 9.906, 9.808, 8.631, 6.503, 3.659, 0.413, -2.879, -5.854, -8.184, -9.614, -9.985, -9.257, -7.51, -4.936, -1.819, 1.499, 4.651, 7.292]], "most": 20, "keep": [0, 5, 11, 12, 20, 23, 24, 25, 35, 36, 37, 47, 48, 52, 59]}
+],
+"families": [
+  {"name": "class words", "names": ["phys.lat", "phys.att.roll [deg]", "nav.lat", "nav.att.roll [deg]", "gps.lat", "motor.rpm"], "loose": false, "families": [["0|*.lat|class|*", "*.lat", "class", [["phys.lat", "phys", "", "truth"], ["nav.lat", "nav", "", "navigation"], ["gps.lat", "gps", "", "receiver"]], false, "phys.lat"], ["0|*.att.roll|class|*", "*.att.roll", "class", [["phys.att.roll [deg]", "phys", "deg", "truth"], ["nav.att.roll [deg]", "nav", "deg", "navigation"]], false, "phys.att.roll [deg]"]]},
+  {"name": "lanes and numbers", "names": ["ATT.Roll [deg]", "XKF1[0].Roll [deg]", "XKF1[1].Roll [deg]", "nav1.att.roll", "nav2.att.roll", "ekf_2.v", "ekf_3.v", "truth.Roll [deg]", "nav.Roll [deg]"], "loose": false, "families": [["0|*.Roll|instance|XKF1[*]", "XKF1[*].Roll", "instance", [["XKF1[0].Roll [deg]", "XKF1[0]", "deg", null], ["XKF1[1].Roll [deg]", "XKF1[1]", "deg", null]], false, "XKF1[0].Roll [deg]"], ["0|*.Roll|class|*", "*.Roll", "class", [["truth.Roll [deg]", "truth", "deg", "truth"], ["nav.Roll [deg]", "nav", "deg", "navigation"]], false, "truth.Roll [deg]"], ["0|*.att.roll|number|nav*", "nav*.att.roll", "number", [["nav1.att.roll", "nav1", "", "navigation"], ["nav2.att.roll", "nav2", "", "navigation"]], false, "nav1.att.roll"], ["0|*.v|number|ekf*", "ekf*.v", "number", [["ekf_2.v", "ekf_2", "", "navigation"], ["ekf_3.v", "ekf_3", "", "navigation"]], false, "ekf_2.v"]]},
+  {"name": "units that differ", "names": ["nav.alt [m]", "gps.alt [ft]"], "loose": false, "families": [["0|*.alt|class|*", "*.alt", "class", [["nav.alt [m]", "nav", "m", "navigation"], ["gps.alt [ft]", "gps", "ft", "receiver"]], true, "nav.alt [m]"]]},
+  {"name": "not a family", "names": ["a.x", "a.y", "motor.rpm", "battery.rpm", "flat"], "loose": false, "families": []},
+  {"name": "looser", "names": ["imu_a.gx", "imu_b.gx", "a.b.roll", "c.roll", "nav.lat", "gps.lat"], "loose": true, "families": [["0|*.gx|edit|*", "*.gx", "edit", [["imu_a.gx", "imu_a", "", null], ["imu_b.gx", "imu_b", "", null]], false, "imu_a.gx"], ["0|*.lat|class|*", "*.lat", "class", [["nav.lat", "nav", "", "navigation"], ["gps.lat", "gps", "", "receiver"]], false, "nav.lat"], ["leaf|roll", "*.roll", "leaf", [["a.b.roll", "a.b", "", null], ["c.roll", "c", "", null]], false, "a.b.roll"]]},
+  {"name": "the same without looser", "names": ["imu_a.gx", "imu_b.gx", "a.b.roll", "c.roll"], "loose": false, "families": []}
+],
+"angleWrap": [
+  {"name": "XKF1[0].Yaw [deg]", "wrap": 360},
+  {"name": "ATTITUDE.yaw [rad]", "wrap": "2pi"},
+  {"name": "nav.att.yaw", "wrap": "ask"},
+  {"name": "nav.alt [m]", "wrap": null},
+  {"name": "x.heading [m]", "wrap": null},
+  {"name": "a/b_roll[2]", "wrap": null},
+  {"name": "roll [°]", "wrap": 360},
+  {"name": "rollrate [deg]", "wrap": null},
+  {"name": "psi [Radians]", "wrap": "2pi"}
+],
+"relation": [
+  {"name": "a chaser closing from behind", "t": [0, 1], "p": {"lat": [32, 32.0005], "lon": [35, 35], "alt": [1000, 1000], "hdg": [0, 0]}, "s": {"lat": [32.01, 32.0102], "lon": [35.001, 35.001], "alt": [1100, 1100], "hdg": [10, 10]}, "at0": {"horiz": 1113.0800743, "slant": 1117.5543676, "dalt": 100.0, "bearing": 4.8702056, "relBearing": 4.8702056, "closure": 33.0106796, "tca": 33.3346279, "hdgDiff": 10.0, "aspect": 5.1292641}},
+  {"name": "head-on, across north", "t": [0, 2], "p": {"lat": [32, 32.001], "lon": [35, 35], "alt": [500, 510], "hdg": [355, 355]}, "s": {"lat": [32.02, 32.018], "lon": [34.99, 34.991], "alt": [450, 450], "hdg": [175, 175]}, "at0": {"horiz": 2410.7868379, "slant": 2411.3148049, "dalt": -50.0, "bearing": 336.927084, "relBearing": -18.072916, "closure": 171.1450737, "tca": 13.8111457, "hdgDiff": 180.0, "aspect": 161.9217841}},
+  {"name": "drawing apart", "t": [0, 1], "p": {"lat": [-10, -10], "lon": [179.9, 179.9], "alt": [0, 0], "hdg": [90, 90]}, "s": {"lat": [-10.01, -10.02], "lon": [179.95, 179.96], "alt": [20, 20], "hdg": [270, 270]}, "at0": {"horiz": 5592.3745257, "slant": 5592.4020568, "dalt": 20.0, "bearing": 101.4117367, "relBearing": 11.4117367, "closure": -1347.7982097, "tca": null, "hdgDiff": 180.0, "aspect": 168.5969502}},
+  {"name": "no altitude", "t": [0, 1], "p": {"lat": [60, 60.001], "lon": [10, 10], "alt": null, "hdg": [45, 45]}, "s": {"lat": [60.01, 60.01], "lon": [10.02, 10.02], "alt": null, "hdg": [300, 300]}, "at0": {"horiz": 1576.8169844, "slant": null, "dalt": null, "bearing": 45.035222, "relBearing": 0.035222, "closure": 76.6594027, "tca": 10.0015204, "hdgDiff": 105.0, "aspect": 105.0525433}}
+],
+"sun": [
+  {"name": "noon in June, Haifa", "unix": 1781951400, "lat": 32.8, "lon": 35, "elevation": 75.74},
+  {"name": "morning in January", "unix": 1767942000, "lat": 32.8, "lon": 35, "elevation": 22.15},
+  {"name": "night", "unix": 1781992800, "lat": 32.8, "lon": 35, "elevation": -33.57},
+  {"name": "south of the equator", "unix": 1782000000, "lat": -34, "lon": -58, "elevation": -38.47},
+  {"name": "the north in winter", "unix": 1766318400, "lat": 70, "lon": 20, "elevation": -4.57}
+],
+"spacing": [
+  {"m": 30, "en": "30 m", "he": "30 מ׳"},
+  {"m": 138.7, "en": "139 m", "he": "139 מ׳"},
+  {"m": 999.4, "en": "999 m", "he": "999 מ׳"},
+  {"m": 1000, "en": "1.0 km", "he": "1.0 ק״מ"},
+  {"m": 3710, "en": "3.7 km", "he": "3.7 ק״מ"},
+  {"m": 9400, "en": "9.4 km", "he": "9.4 ק״מ"},
+  {"m": 9600, "en": "10 km", "he": "10 ק״מ"},
+  {"m": 11132, "en": "11 km", "he": "11 ק״מ"}
+],
+"tint": [
+  {"px": 0, "tint": 1.0},
+  {"px": 60, "tint": 1.0},
+  {"px": 75, "tint": 0.84375},
+  {"px": 90, "tint": 0.5},
+  {"px": 109, "tint": 0.0885092593},
+  {"px": 120, "tint": 0.0},
+  {"px": 500, "tint": 0.0}
+],
+"up": [
+  {"file": "a.obj", "up": "z"},
+  {"file": "b.STL", "up": "z"},
+  {"file": "c.gltf", "up": "y"},
+  {"file": "D.GLB", "up": "y"},
+  {"file": "folder.glb/x.obj", "up": "z"},
+  {"file": "none", "up": "z"}
+],
+"metres": [
+  {"name": "at the origin", "origin": [32, 35, 0], "east": 0, "north": 0, "at": [32.0, 35.0]},
+  {"name": "500 m away, on a hill", "origin": [32.6, 35.3, 850], "east": 500, "north": -300, "at": [32.597295157752, 35.305325657509]},
+  {"name": "the north", "origin": [69.5, 19, 10], "east": -1200, "north": 2500, "at": [69.522410306807, 18.969309432461]},
+  {"name": "south and west", "origin": [-34.6, -58.4, 25], "east": 250.5, "north": 75.25, "at": [-34.59932166694, -58.397269175491]}
+],
+"tile": [
+  {"name": "Haifa", "lat": 32.8, "lon": 35, "z": 12, "xy": [2446, 1652]},
+  {"name": "the whole world", "lat": 10, "lon": 10, "z": 0, "xy": [0, 0]},
+  {"name": "beyond the map's end", "lat": 89, "lon": 180, "z": 5, "xy": [31, 0]},
+  {"name": "the south west", "lat": -89, "lon": -180, "z": 5, "xy": [0, 31]},
+  {"name": "the zero", "lat": 0, "lon": 0, "z": 1, "xy": [1, 1]}
+],
+"held": [
+  {"name": "a waypoint: 3 steps in 300", "n": 300, "changes": 3, "held": true},
+  {"name": "a moving target", "n": 300, "changes": 250, "held": false},
+  {"name": "one sample", "n": 1, "changes": 0, "held": true},
+  {"name": "never moved", "n": 50, "changes": 0, "held": true},
+  {"name": "half the samples", "n": 100, "changes": 50, "held": false}
+],
+"columnRef": [
+  {"name": "miss", "ref": "miss"},
+  {"name": "miss distance", "ref": "col(\"miss distance\")"},
+  {"name": "miss [m]", "ref": "col(\"miss [m]\")"},
+  {"name": "miss.x", "ref": "col(\"miss.x\")"},
+  {"name": "miss #2", "ref": "col(\"miss #2\")"},
+  {"name": "סטייה", "ref": "סטייה"},
+  {"name": "סטייה מרבית", "ref": "col(\"סטייה מרבית\")"},
+  {"name": "מח\"ש", "ref": "col(\"מח\\\"ש\")"},
+  {"name": "it's", "ref": "col(\"it's\")"},
+  {"name": "a-b", "ref": "col(\"a-b\")"},
+  {"name": "2nd miss", "ref": "col(\"2nd miss\")"},
+  {"name": "class", "ref": "col(\"class\")"},
+  {"name": "e", "ref": "col(\"e\")"},
+  {"name": "pi", "ref": "col(\"pi\")"},
+  {"name": "a__b", "ref": "a__b"},
+  {"name": "50%", "ref": "col(\"50%\")"},
+  {"name": "back\\slash", "ref": "col(\"back\\\\slash\")"},
+  {"name": "x<y", "ref": "col(\"x<y\")"},
+  {"name": "é", "ref": "é"},
+  {"name": "ﬁt", "ref": "col(\"ﬁt\")"},
+  {"name": "_x9", "ref": "_x9"}
+],
+"limit": [
+  {"name": "miss <= 3", "limit": ["miss", "<=", 3]},
+  {"name": "3 >= miss", "limit": ["miss", "<=", 3]},
+  {"name": "miss > -2.5e3", "limit": ["miss", ">", -2500.0]},
+  {"name": "miss == 0", "limit": ["miss", "==", 0]},
+  {"name": "a__b <= 3", "limit": ["a__b", "<=", 3]},
+  {"name": "__a <= 3", "limit": null},
+  {"name": "miss != 1", "limit": ["miss", "!=", 1]},
+  {"name": "(miss < 5)", "limit": ["miss", "<", 5]},
+  {"name": "miss distance [m] < 5", "limit": ["miss distance [m]", "<", 5]},
+  {"name": "col(\"a <= 3 b\") > 3", "limit": ["a <= 3 b", ">", 3]},
+  {"name": "4 < col('x y')", "limit": ["x y", ">", 4]},
+  {"name": "a - b < 5", "limit": null},
+  {"name": "a * 2 < 5", "limit": null},
+  {"name": "a < b", "limit": null},
+  {"name": "abs(a) < 5", "limit": null},
+  {"name": "a + b", "limit": null},
+  {"name": "a < 5 and b < 3", "limit": null},
+  {"name": "סטייה מרבית >= 5", "limit": ["סטייה מרבית", ">=", 5]},
+  {"name": "miss #2 <= 5", "limit": ["miss #2", "<=", 5]}
+],
+"rename": [
+  {"name": "a <= 3 and b > a_2", "names": {"a": "b", "b": "a"}, "now": "b <= 3 and a > a_2"},
+  {"name": "miss <= 3", "names": {"miss": "miss [m]"}, "now": "col(\"miss [m]\") <= 3"},
+  {"name": "miss distance < 5", "names": {"miss distance": "miss"}, "now": "miss < 5"},
+  {"name": "abs(a) + col(\"a\") > 1", "names": {"a": "x y"}, "now": "abs(col(\"x y\")) + col(\"x y\") > 1"},
+  {"name": "a < 3", "names": {"b": "c"}, "now": "a < 3"},
+  {"name": "abs(abs) > 1", "names": {"abs": "k"}, "now": "abs(k) > 1"}
+],
+"groups": [
+  {"name": "every run came back but two", "params": ["p", "k"], "columns": {"p": [1, 2, 3, 4, 5, 6], "k": [0.5, 0.25, -0.125, null, 1000000, 3], "#holds": [1, 0, 1, 0, 0, 0], "#pareto": [1, 0, 0, 0, 0, 0], "#complete": [1, 1, 1, 0, 1, 0]}, "suggested": ["p=2|k=0.25"], "ids": ["p=1|k=0.5", "p=2|k=0.25", "p=3|k=-0.125", "p=4|k=", "p=5|k=1000000", "p=6|k=3"], "auto": {"all": [0, 1, 2, 3, 4, 5], "holds": [0, 2], "pareto": [0], "error": [3, 5], "fails": [1, 4], "suggested": [1]}, "of": [{"group": {"rule": {"p": {"kind": "ranges", "ranges": [[4, 1.5]]}}, "frozen": false}, "sets": [1, 2, 3]}, {"group": {"rule": {"k": {"kind": "values", "values": [0.25, 1000000]}, "gone": {"kind": "ranges", "ranges": [[0, 1]]}}, "frozen": false}, "sets": [1, 4]}, {"group": {"ids": ["p=2|k=0.25", "p=9|k=1", "p=4|k="], "frozen": true}, "sets": [1, 3]}, {"group": {"rule": {"k": {"kind": "ranges", "ranges": [[-1, 0], [2, 4]]}, "p": {"kind": "ranges", "ranges": [[3, 6]]}}, "frozen": false}, "sets": [2, 5]}, {"group": {"rule": {}, "frozen": false}, "sets": [0, 1, 2, 3, 4, 5]}], "firstTwo": {"union": [1, 2, 3, 4], "intersect": [1], "minus": [2, 3]}},
+  {"name": "judged by some scenarios, and one never ran", "params": ["p", "k"], "columns": {"p": [1, 2, 3, 4, 5, 6], "k": [0.5, 0.25, -0.125, null, 1000000, 3], "#holds": [1, 0, 1, 0, 0, 0], "#pareto": [1, 0, 0, 0, 0, 0], "#complete": [1, 0, 1, 0, 1, 0], "#judged": [1, 1, 1, 0, 1, 0], "#neverRan": [0, 0, 0, 0, 0, 1]}, "suggested": ["p=2|k=0.25"], "ids": ["p=1|k=0.5", "p=2|k=0.25", "p=3|k=-0.125", "p=4|k=", "p=5|k=1000000", "p=6|k=3"], "auto": {"all": [0, 1, 2, 3, 4, 5], "holds": [0, 2], "pareto": [0], "error": [3], "fails": [1, 4], "suggested": [1]}, "of": [{"group": {"rule": {"p": {"kind": "ranges", "ranges": [[4, 1.5]]}}, "frozen": false}, "sets": [1, 2, 3]}, {"group": {"rule": {"k": {"kind": "values", "values": [0.25, 1000000]}, "gone": {"kind": "ranges", "ranges": [[0, 1]]}}, "frozen": false}, "sets": [1, 4]}, {"group": {"ids": ["p=2|k=0.25", "p=9|k=1", "p=4|k="], "frozen": true}, "sets": [1, 3]}, {"group": {"rule": {"k": {"kind": "ranges", "ranges": [[-1, 0], [2, 4]]}, "p": {"kind": "ranges", "ranges": [[3, 6]]}}, "frozen": false}, "sets": [2, 5]}, {"group": {"rule": {}, "frozen": false}, "sets": [0, 1, 2, 3, 4, 5]}], "firstTwo": {"union": [1, 2, 3, 4], "intersect": [1], "minus": [2, 3]}}
+],
+"axes": [
+  {"name": "ned", "axes": ["north", "east", "down"]},
+  {"name": "enu", "axes": ["east", "north", "up"]},
+  {"name": "ecef", "axes": ["x", "y", "z"]},
+  {"name": "lla", "axes": ["north", "east", "up"]},
+  {"name": "track", "axes": ["along", "cross", "up"]}
+],
+"addable": [
+  {"name": "latitude and longitude", "object": {"pos": "lla"}, "addable": true},
+  {"name": "from the Earth's centre", "object": {"pos": "ecef"}, "addable": true},
+  {"name": "local, with an origin", "object": {"pos": "ned", "origin": {"ids": ["a", "b", "c"], "via": "ref", "rule": "own"}}, "addable": true},
+  {"name": "local, with none", "object": {"pos": "enu"}, "addable": false},
+  {"name": "in centimetres", "object": {"pos": "ned", "origin": {"ids": ["a", "b", "c"], "via": "ref", "rule": "own"}, "badUnit": "cm"}, "addable": false},
+  {"name": "its frame read from the values, no origin", "object": {"pos": "enu", "frameGuess": true, "frameBy": "values"}, "addable": false},
+  {"name": "... and with one", "object": {"pos": "enu", "frameGuess": true, "frameBy": "site", "origin": {"ids": ["a", "b", "c"], "via": "ref", "rule": "own"}}, "addable": true}
+],
+"height": [
+  {"name": "above the sea", "ref": "msl", "ground": [120, 121.5, 125, 130, 128], "alt": [150, 160, 155, 170, 165], "height": [150.0, 160.0, 155.0, 170.0, 165.0]},
+  {"name": "above the ground under it", "ref": "agl", "ground": [120, 121.5, 125, 130, 128], "alt": [10, 12.5, 0, 40, 37], "height": [130.0, 134.0, 125.0, 170.0, 165.0]},
+  {"name": "above where it began", "ref": "home", "ground": [120, 121.5, 125, 130, 128], "alt": [0, 10, 20, 15, -2], "height": [120.0, 130.0, 140.0, 135.0, 118.0]},
+  {"name": "a height missing on the way", "ref": "home", "ground": [120, 121.5, 125, 130, 128], "alt": [0, null, 20, 15, 1], "height": [120.0, null, 140.0, 135.0, 121.0]}
+]
+}

@@ -3,6 +3,7 @@
    Every change goes through `commit`, which records it for Undo / Redo.
    Signals are referenced by stable ids "<runId>/<name>", never by index.
 ---------------------------------------------------------------------------- */
+import type { Place, PlaceModel } from "../api.gen";
 
 export interface PlotSignal { sig: string; color: string; width: number; scale: number; offset: number; label?: string; state?: boolean; tOffset?: number;
   /** T47: on the plot's second value axis (right); absent = the left axis */
@@ -361,29 +362,11 @@ export type GlanceStat = "min" | "max" | "mean" | "first" | "final" | "range";
 export interface GlanceItem { name: string; stat: GlanceStat; label?: string }
 /** D14: a search kept as a chip over the signal list (the text typed in its search box). */
 export interface PinnedSearch { q: string; label?: string }
-/** P7 (1.26): a named point, line or area on every Map (the airfield, the range, the ground station), or a
- *  saved camera view. In the session (`Workspace.places`) or in My places (the app's places.json). */
-export type PlaceKind = "point" | "line" | "area" | "view";
-export type PlaceIcon = "pin" | "airfield" | "target" | "antenna" | "flag" | "home" | "camera";
+/* P7 (1.26): a place, in the session (`Workspace.places`) or in My places (the app's places.json): the server's own type - what it reads is
+   what is saved */
+export type { Place, PlaceModel };
+export type PlaceIcon = NonNullable<Place["icon"]>;
 export const PLACE_ICONS: PlaceIcon[] = ["pin", "airfield", "target", "antenna", "flag", "home", "camera"];
-/** A 3D mesh model (OBJ / STL file on this machine) standing at a point place: the place's lat / lon / alt are the
- *  file's point (0, 0, 0). heading: degrees clockwise seen from above (0); scale: file units to metres (1); up: the file's up axis ("z"). */
-export interface PlaceModel { file: string; heading?: number; scale?: number; up?: "z" | "y";
-  /** a structure to keep away from: every recording's distance from it is judged, as a site file's model (siteModels.ts) */
-  site?: boolean;
-  /** the distance to keep from it, metres (none: 3) */
-  clearance?: number }
-export interface Place {
-  id: string; name: string; kind: PlaceKind;
-  lat: number; lon: number;          // a point's position; a line's / area's first point; a view's camera
-  alt?: number;                      // metres above sea level (a point: the ground there when made; a view: the camera's)
-  top?: number;                      // an area only: metres above sea level of its top - a BODY (a building, a bridge deck); `alt` is then its base (none: from the ground up)
-  icon?: PlaceIcon; color?: string; note?: string;
-  points?: [number, number][];       // line / area: [lat, lon] each
-  view?: { heading: number; pitch: number; range: number };   // a saved view: degrees, degrees (down < 0), metres
-  hidden?: boolean;                  // not drawn (its eye in the Places panel)
-  model?: PlaceModel;                // a point only: a 3D model standing at the point (see PlaceModel)
-}
 /** ANC C3a: a group of signals defined as a quaternion or a rotation matrix. `order`: the names (no recording) in the
  *  order written; qlast: the quaternion's scalar is the last; rev: given reference -> body (a passive quaternion, a
  *  matrix column by column or of the transpose). */

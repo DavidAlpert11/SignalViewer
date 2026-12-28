@@ -164,7 +164,7 @@ export async function errorSignals(P: MapObject, S: MapObject, all: MapObject[],
 }
 
 export type CompareFrame = "ned" | "enu" | "ecef" | "lla" | "track";
-const AXES: Record<CompareFrame, string[]> = { ned: ["north", "east", "down"], enu: ["east", "north", "up"], ecef: ["x", "y", "z"],
+export const AXES: Record<CompareFrame, string[]> = { ned: ["north", "east", "down"], enu: ["east", "north", "up"], ecef: ["x", "y", "z"],
   lla: ["north", "east", "up"], track: ["along", "cross", "up"] };
 /** An axis in the reader's words; x / y / z, lat / lon stay as they are. */
 const axisWord = (l: string): string => { const k = `ax${l[0].toUpperCase()}${l.slice(1)}`, w = tr(k); return w === k ? l : w; };
