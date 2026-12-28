@@ -966,7 +966,7 @@ What each column is, is guessed. *Not right? Fix it* leads to the columns. Table
 
 ### How do I go on tomorrow?
 
-*Save ▾ ▸ The study* writes it all to one file. New rounds and your choice go into it by themselves; a dot beside its name says that something else changed since. The next time, the app's first page offers *Go on with* it, and Sweeps' start screen lists the studies opened lately. To start another study with the same columns, goal and command: *Save ▾ ▸ A template*, then *From a template ▾*. *Save ▾ ▸ From a template…* takes parts of one into the study you have open.
+*Save*, beside the study's name in the top row (Ctrl+S), writes it all to one file and says when it last did (*saved 12:40*, *changed since 12:40*, *not saved*); *Save as…* asks where, and a press on the name renames. New rounds and your choice go into it by themselves; a dot beside its name says that something else changed since. The next time, the app's first page offers *Go on with* it, and Sweeps' start screen lists the studies opened lately. To start another study with the same columns, goal and command: *File ▾ ▸ Save as a template…*, then *From a template ▾* on the start screen. *File ▾ ▸ Start from a template…* takes parts of one into the study you have open.
 
 Saving asks before it replaces a file: *Replace*, or type another name. A study with rounds that you replace is kept beside the new one, as `name (before)`.
 

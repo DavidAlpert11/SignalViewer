@@ -13,6 +13,7 @@ from conftest import plain  # noqa: E402
 from columns_ui import optimize  # noqa: E402
 from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _flow, _to_sweeps  # noqa: E402
+from test_sweeps_flow import _files  # noqa: E402
 
 STUDY = "window.__svStudy.state()"
 # writes one file by its own number, as a program of the user's does; its folder is where it is started from
@@ -77,16 +78,12 @@ def test_a_pasted_line_up_to_the_first_round(pg):
     st = pg.evaluate(f"{STUDY}.study")
     assert st["launcher"]["submit"][1:] == ["sim.py", "-o", "{{results_dir}}", "-per", "{{run_index}}", "-perdata", "{{param_count}}", "{{param_pairs}}"]
     assert os.path.normpath(st["launcher"]["workdir"]["folder"]) == folder and st["search"]["params"]["azimuth"]["text"] == "20:20:80"
-    # Save ▾ says what is in each, and when it was last saved
-    pg.locator(".sa-open").click()
-    assert pg.locator(".sa-row").evaluate_all("els => els.map((e) => e.dataset.save)") == ["study", "template", "export", "from"]
-    assert "Not saved" in pg.locator(".sa-row[data-save=study]").inner_text()
-    pg.locator(".sa-row[data-save=study]").click()
+    # Save beside the study's name says whether it is saved, and when
+    assert pg.locator(".sw-save-state").inner_text() == "not saved"
+    pg.locator(".sw-save").click()
     save_as(pg, "line.svstudy.json", pg.env["out"])
     pg.wait_for_function(f"({STUDY}.path || '').endsWith('line.svstudy.json')")
-    pg.locator(".sa-open").click()
-    pg.wait_for_selector(".sa-when:has-text('Saved at')")
-    pg.keyboard.press("Escape")
+    pg.wait_for_function("/^saved \\d\\d:\\d\\d$/.test(document.querySelector('.sw-save-state').innerText)")
     _flow(pg, "next")
     pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
     pg.locator(".rc-run").click()
@@ -139,14 +136,13 @@ def test_a_template_is_taken_by_its_parts_and_undone(pg):
     pg.locator(".ss-input[data-input=azimuth] [data-kind=stays]").click()
     pg.locator(".ss-go").click()
     pg.wait_for_selector(".pl-cols tr[data-col=azimuth]")
-    pg.locator(".sa-open").click()
-    pg.locator(".sa-row[data-save=template]").click()
+    _files(pg, "Save as a template…")
     save_as(pg, "Mine.svstudy.json", os.path.join(pg.env["home"], ".signalviewer", "study_templates"))
     pg.wait_for_selector(".toast:has-text('Mine')")
     pg.evaluate("window.__svStudy.edit((s) => ({ ...s, shared: [{ name: 'gain' }], column_order: ['gain'], search: { params: { gain: { text: '1, 2', values: [1, 2] } }, constraints: [] } }))")
     pg.wait_for_selector(".pl-cols tr[data-col=gain]")
     before = pg.evaluate(f"{STUDY}.study")
-    pg.locator(".sa-open").click(); pg.locator(".sa-row[data-save=from]").click()
+    _files(pg, "Start from a template…")
     pg.locator(".sw-tpl-item[data-setup=Mine]").click()
     does = pg.locator(".su-setup-does")
     pg.wait_for_selector(".su-goes")
@@ -161,6 +157,12 @@ def test_a_template_is_taken_by_its_parts_and_undone(pg):
     assert pg.evaluate(f"{STUDY}.study") == before
 
 
+def _together(pg):
+    """Several tables picked at once: *together* is offered, one study of them all."""
+    pg.wait_for_selector(".prompt-choice")
+    pg.locator(".dialog-foot .btn.primary").click()
+
+
 def test_several_tables_in_one_dialog_are_one_study(pg, tmp_path):
     for k in "ABC":
         (tmp_path / f"design_{k}.csv").write_bytes(f"Kp,wind,fuel\n1,0,{8 if k == 'A' else 7}\n2,0,9\n".encode())
@@ -171,6 +173,7 @@ def test_several_tables_in_one_dialog_are_one_study(pg, tmp_path):
         pg.locator(".dialog .fs-item", has_text=f"design_{k}.csv").locator(".fs-tick").check()
     pg.wait_for_selector(".dialog-foot .btn.primary:has-text('(3)')")
     pg.click(".dialog-foot .btn.primary")
+    _together(pg)
     pg.wait_for_function("window.__svSweeps.doc()?.tables?.length === 4")
     assert pg.locator(".sw-pills .sw-tbl-pill").count() == 1                       # one study, not three
     pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 3")  # put together, a chip each
@@ -295,12 +298,10 @@ def test_an_assumption_on_the_first_screen_and_where_one_was_after_a_reload(pg):
     pg.locator(".ss-go").click()
     pg.wait_for_selector(".pl-cols tr[data-col=wind]")
     assert pg.evaluate(f"{STUDY}.study.assumed") == {"wind": 5}
-    pg.locator(".sa-open").click()
-    pg.locator(".sa-row[data-save=study]").click()
+    pg.locator(".sw-save").click()
     save_as(pg, "wing.svstudy.json", pg.env["out"])
     pg.wait_for_function(f"({STUDY}.path || '').endsWith('wing.svstudy.json')")
-    pg.locator(".sa-open").click()
-    pg.locator(".sa-row[data-save=from]").click()                             # a file dialog opens beside the study
+    _files(pg, "Start from a template…")                                      # a file dialog opens beside the study
     pg.locator(".su-setup-file").click()
     pg.wait_for_function("p => document.querySelector('.crumbs input')?.value === p", arg=pg.env["out"])
     pg.keyboard.press("Escape"); pg.keyboard.press("Escape")
@@ -390,11 +391,12 @@ def test_a_tables_tab_beside_a_study_has_nothing_of_the_study(pg, tmp_path):
     for k in "AB":
         pg.locator(".dialog .fs-item", has_text=f"design_{k}.csv").locator(".fs-tick").check()
     pg.click(".dialog-foot .btn.primary")
+    _together(pg)
     pg.wait_for_function("document.querySelectorAll('.tp-chip[data-chip*=design_]').length === 2", timeout=15000)
     steps = "Array.from(document.querySelectorAll('.sw-step-btn')).map((e) => e.dataset.flow).join()"
     assert pg.evaluate(steps) == "columns,data,results"
     assert pg.locator(".sw-tbl-pill").count() == 2 and "round" not in pg.locator("footer.status").inner_text()
-    assert pg.locator(".sw-work-name").count() == 0
+    assert pg.locator(".sw-save-state").inner_text() == "not saved"               # its own Save, not the study's
     for s in ("columns", "data", "results"):
         pg.locator(f".sw-step-btn[data-flow={s}]").click()
         pg.wait_for_selector(f".sw-flow[data-flow={s}]")

@@ -203,7 +203,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     assert pg.locator(".pl-cols tr[data-col=a] .pl-count").inner_text() == "21"
     _plan_col(pg, "wind", "0, 5", role="hold")
     pg.wait_for_function("document.querySelector('[data-part=setup]').dataset.missing === 'command'")
-    assert pg.locator(".sw-step-btn[data-flow=columns]").inner_text().split() == ["1", "Columns", "and", "goal"]      # T: a step is its number and name
+    assert pg.locator(".sw-step-btn[data-flow=columns] .sw-step-head").inner_text().split() == ["1Columns", "and", "goal"]   # a step is its number and name
     assert _study(pg, "s.start") == {"grid": {"a": 4, "b": 4}, "scenarios": {"T1": {"wind": [0, 5]}}}
     assert _study(pg, "s.tables[0].objective") == {"expr": "", "sense": "min"}
     _flow(pg, "next")

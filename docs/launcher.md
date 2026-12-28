@@ -187,8 +187,8 @@ each round's *Read the results now*, *Re-run failed* and log. A table of older r
 
 ## What can I save?
 
-*Save ▾* has **The study**, **A template** and **Export…** ([going on tomorrow](GUIDE.md#how-do-i-go-on-tomorrow)). A template keeps the scripts it runs from its folder too. *Export…* also writes **the columns and the goal as a CSV** to edit
-in Excel; *Save ▾ ▸ From a template… ▸ From a file…* takes it back and says which line is wrong when one is:
+**Save** is beside the study's name; **File ▾** has **Save as a template…** and **Export…** ([going on tomorrow](GUIDE.md#how-do-i-go-on-tomorrow)). A template keeps the scripts it runs from its folder too. *Export…* also writes **the columns and the goal as a CSV** to edit
+in Excel; *File ▾ ▸ Start from a template… ▸ From a file…* takes it back and says which line is wrong when one is:
 
 ```text
 name,role,values,file,link,at_least,at_most,optimize,weight

@@ -1,25 +1,42 @@
-/* COH-7: the Sweeps area's work name in the top row, as Recordings' (TopBar WorkName): the study file's name with a
-   dot while it has unsaved changes; a click saves it. Shown only while the study needs a file of its own - a single
-   table is its own file and is autosaved. Loaded lazily with the area. */
-import { onStudy } from "../../sweeps/keptStudies";
+/* The study's name in the Sweeps area's top row, and beside it *Save* with its state in words and *Save as…* (COH-7,
+   SWP-3): a study run from the app is its study file, a table alone its .svsweep. A press on the name renames. Loaded
+   lazily with the area. */
+import { useApp } from "../../store";
 import { useT } from "../../i18n";
-import { useSweeps } from "../../sweeps/state";
-import { isUnsaved, studyFileName, studyNeedsFile } from "../../sweeps/studyStore";
-import { saveStudyDialog } from "./StudyPanel";
+import { saveStudy, saveStudyAsNew, savesStudyFile } from "../../sweeps/fileMenu";
+import { saveSaid, type Saving } from "../../sweeps/saveState";
+import { fileSig, useSweeps } from "../../sweeps/state";
+import { editStudy, isUnsaved, studyFileName } from "../../sweeps/studyStore";
+import { prompt } from "../Overlays";
+
+const stem = (s: string) => s.replace(/\.[a-z0-9]{2,8}$/i, "");
 
 export default function SweepsWorkName() {
-  const t = useT();
-  const common = useSweeps((s) => s.common);
-  useSweeps((s) => s.studies.length);          // a second table makes the study need its file
-  if (!useSweeps(onStudy) || !studyNeedsFile(common)) return null;      // (a table beside the study: its tab is its name)
-  const unsaved = isUnsaved(common);
-  const name = studyFileName(common) || t("wsUntitled");
-  const tip = `${common.path || t("wsUntitled")}${unsaved ? ` · ${t("wsUnsaved")}` : ""}\n${t("swSaveStudyHint")}`;
+  const t = useT(), lang = useApp((s) => s.lang);
+  const st = useSweeps();
+  const table = st.studies[st.active], c = st.common;
+  const whole = savesStudyFile(st);
+  if (whole ? c.demo : !table) return null;
+  const name = whole ? c.study?.name || studyFileName(c) || t("wsUntitled") : table!.savedAs || stem(table!.name);
+  const saving: Saving = whole ? { file: !!c.path, changed: isUnsaved(c), at: c.savedAt }
+    : { file: !!table!.file, changed: !!table!.file && table!.file.sig !== fileSig(table!), at: table!.file?.at };
+  const said = saveSaid(saving, lang), words = t(said.key, { time: said.time });
+  const path = whole ? c.path : table!.file?.path;
+  const rename = async () => {
+    const next = (await prompt(t("svRename"), t("svName"), name))?.trim();
+    if (!next || next === name) return;
+    if (whole) editStudy((s) => ({ ...s, name: next }));
+    else useSweeps.setState((x) => ({ studies: x.studies.map((s) => (s.tableId === table!.tableId ? { ...s, savedAs: next } : s)) }));
+  };
   return (
-    <><button className={`work-name sw-work-name${unsaved ? " unsaved" : ""}`} onClick={() => { void saveStudyDialog(t, false, true); }} title={tip}
-      aria-label={`${name}${unsaved ? `, ${t("wsUnsaved")}` : ""} - ${t("swSaveStudyHint")}`}>
-      <span className="work-name-text">{name}</span>{unsaved && <span className="work-dot" aria-hidden="true">●</span>}
-    </button>
-    <button className="btn ghost sm sw-save-as" title={t("swSaveStudyAs")} onClick={() => { void saveStudyDialog(t, true, true); }}>{t("swSaveAsShort")}</button></>
+    <>
+      <button className={`work-name sw-work-name${said.unsaved ? " unsaved" : ""}`} onClick={() => { void rename(); }} title={`${name}\n${path || t("wsUntitled")}\n${t("svRenameHint")}`}
+        aria-label={`${name} - ${t("svRenameHint")}`}>
+        <span className="work-name-text">{name}</span>{said.unsaved && <span className="work-dot" aria-hidden="true">●</span>}
+      </button>
+      <button className="btn outline sm sw-save" title={t("svSaveTip")} onClick={() => { void saveStudy(t); }}>{t("svSave")}</button>
+      <span className={`sw-save-state${said.unsaved ? " unsaved" : ""}`} role="status">{words}</span>
+      <button className="btn ghost sm sw-save-as" title={t("swSaveStudyAs")} onClick={() => { void saveStudyAsNew(t); }}>{t("swSaveAsShort")}</button>
+    </>
   );
 }

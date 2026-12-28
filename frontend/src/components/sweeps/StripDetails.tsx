@@ -1,6 +1,6 @@
 /* The strip's *Details* (L5, M5, O): a row per round or table with its tick (Shift+click: a range; the head: all), when,
    how it was chosen, what came back, its best, what changed; a round's *Merge now* / *Re-run failed* / log; the best
-   against the runs; how ready tables go together, the double rows and the join on key columns. */
+   against the runs; how ready tables go together and the double rows (merging them is Data's card: MergeBox). */
 import { joined } from "../../i18n/drawn";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fmtInt, useT } from "../../i18n";
@@ -20,7 +20,6 @@ import { stripApi, type Chip, type Doubles, type Show, type StripAnswer } from "
 import { said } from "../../sweeps/conclusion";
 import ConvergenceChart from "./ConvergenceChart";
 import { saveStudyDialog } from "./StudyPanel";
-import MergeBox from "./MergeBox";
 import { TableActs, TableName } from "./TableParts";
 
 export default function StripDetails({ s, study, place, onAsk, top }: { s: StripAnswer; study: Study; place: "data" | "results"; onAsk: (a: Asked) => void; /** what it is computed on, and all that is not as it should be */ top?: ReactNode }) {
@@ -96,7 +95,6 @@ export default function StripDetails({ s, study, place, onAsk, top }: { s: Strip
           </tr>))}</tbody></table></div>}
       {own && all.some((c) => c.as === "join") && <StudyDoubles s={s} study={study} />}
       {s.kind === "tables" && togetherOf(study) && <ReadyTogether study={study} />}
-      {s.kind === "tables" && study.tables.length > 1 && <details className="tp-side"><summary>{t("tpDtSide")}</summary><MergeBox study={study} /></details>}
       {s.kind === "study" && p && p.points.length > 0 && <div className="tp-chart"><ConvergenceChart p={p} /></div>}
     </div>
   );

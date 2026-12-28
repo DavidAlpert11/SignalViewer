@@ -2,11 +2,12 @@
    first, outputs last - and the question asked of it.
 
    This file is layout only. The pieces, each its own file:
-     FlowNav                    the steps of every study: 1 Columns and goal, 2 Run, 3 Data, 4 Results (a ready table:
+     FlowNav                    the rail of steps of every study: 1 Columns and goal, 2 Run, 3 Data, 4 Results (a ready table:
                                 without Run, until asked for)
      RolesStep, GoalsStep       Columns and goal of a ready table; PlanColumns: of a study that runs (its definition)
      NextStep                   Run: the proposal (NextRunsView) and running it (RunPanel)
-     DataStep                   Data: the one parallel plot and the table of its lines (PlotToolbar, ParallelPlot, AxisMenu,
+     MergeBox                   above Data, with two tables open or more: merge them into one
+    DataStep                   Data: the one parallel plot and the table of its lines (PlotToolbar, ParallelPlot, AxisMenu,
                                 SetsTable, RawStep); at the side the tables (Navigator), the groups, what is shown now
      AnswerFrame                the top of a step: what was asked, the answer, its reason, the buttons, *More*
      ResultsStep                Results: the answer (sweeps/conclusion.ts), the one picture (OnePicture) with the lines that
@@ -49,6 +50,7 @@ import { NowShown } from "./DataParts";
 import GroupsPanel from "./GroupsPanel";
 import ResultsCenter from "./ResultsStep";
 import DataSide from "./DataSide";
+import MergeCard from "./MergeBox";
 import { useStudySide } from "../../sweeps/studySide";
 import NextStep from "./NextStep";
 import { RolesCenter } from "./RolesStep";
@@ -89,6 +91,11 @@ registerArea("sweeps", {
     if (sweepsKey(e)) return true;          // KB-1: the steps, the step's tabs, its main button (sweeps/keys.ts)
     if (!(e.ctrlKey || e.metaKey)) return false;
     const k = keyOf(e);
+    if (k === "s" && !e.shiftKey && !e.altKey) {                    // what *Save* in the top row does
+      if (!st.studies[st.active] && !useStudyPanel.getState().open) return false;
+      void saveStudy(tNow);
+      return true;
+    }
     const undo = k === "z" && !e.shiftKey, redo = k === "y" || (k === "z" && e.shiftKey);
     // one Undo for the area (C4): the newest step, in a table or in the study file
     // (a table closed can be brought back from the start page too)
@@ -113,10 +120,10 @@ registerArea("sweeps", {
       { id: "sw-undo", label: t("undo"), group: g, icon: "undo" as const, keys: "Ctrl+Z", run: undoStudy },
       { id: "sw-redo", label: t("redo"), group: g, icon: "redo" as const, keys: "Ctrl+Y", run: redoStudy },
       ...open,
-      { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
+      { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, keys: "Ctrl+S", run: () => { void saveStudy(t); } },
       { id: "sw-save-study-as", label: t("swSaveStudyAs"), group: g, icon: "save" as const, run: () => { void saveStudyAsNew(t); } },
-      { id: "sw-save-template", label: t(on ? "stplSave" : "swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
-      { id: "sw-templates", label: t(on ? "ssSetupTitle" : "swTemplates"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
+      { id: "sw-save-template", label: t("swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
+      { id: "sw-templates", label: t("fmFromTpl"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
       ...(on && !useStudyPanel.getState().demo ? [{ id: "sw-paste-line", label: `${t("ssRunPaste")}…`, group: g, run: () => useSweeps.setState({ pasteOpen: true }) }] : []),
       ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy }] : []),
       ...(on ? [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),
@@ -227,9 +234,13 @@ function StudyFlow() {
     <div className="sw-study-wrap sw-flow" data-flow={step}>
       <div className="notices sw-notices"><Toasts /></div>
       <FlowNav />
-      <DemoGuide area="sweeps" />
-      <CaseChecklist />
-      {body}
+      <div className="sw-flow-main">
+        <BackToStudy />
+        <DemoGuide area="sweeps" />
+        <CaseChecklist />
+        {step === "data" && study && part !== "about" && <MergeCard study={study} />}
+        {body}
+      </div>
     </div>
     </Words.Provider>
   );

@@ -87,7 +87,7 @@ function act(e: KeyboardEvent): void {
     e.preventDefault(); useApp.setState({ panel: st.panel === "data" ? null : "data", panelChosen: true }); return;
   }
   // Sweeps' Ctrl+Enter (the step's main button) also from a field: what was typed is taken first, as a click outside does
-  if (!rec && typing && !over && mod && k === "Enter") {
+  if (!rec && typing && !over && mod && (k === "Enter" || k === "s")) {      // (Ctrl+S too: what was typed is saved)
     (e.target as HTMLElement | null)?.blur?.();
     if (areaKey(st.area, e)) e.preventDefault();
     return;
