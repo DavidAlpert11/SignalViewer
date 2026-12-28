@@ -139,7 +139,9 @@ class Space:
             lo = p.min if p.min is not None else (float(np.nanmin(seen)) if len(seen) else 0.0)
             hi = p.max if p.max is not None else (float(np.nanmax(seen)) if len(seen) else 1.0)
             step = p.step
-            if vals is None and not step:
+            if vals is None and not step and p.log and lo > 0:         # a log range with no step: 256 parts of it, each the same ratio
+                step = float(lo) * ((float(hi) / float(lo)) ** (1 / 256) - 1)
+            elif vals is None and not step:
                 u = np.unique(col)
                 step = float(np.min(np.diff(u))) / 8 if len(u) > 1 else (hi - lo) / 64 or 1.0
             if p.integer and step:
@@ -741,10 +743,7 @@ def _said(p: steer.Pick, kn: Known, names: Sequence[str]) -> Dict[str, Any]:
     """Why this combination, in words (the study's history and the panel show it) and as numbers (`why`, the page's own
     words in both languages). kind: limits / best / edge / explore; limit: the one it is about; now, expected: that limit's
     distance (its own units, + broken) of the combination it is compared with, and what is expected here."""
-    m, scale = np.array(p.margins, float), [x["scale"] for x in kn.limits]
-    known = [j for j in range(len(kn.limits)) if np.ptp(kn.runs.margins[:, j][np.isfinite(kn.runs.margins[:, j])] if np.isfinite(kn.runs.margins[:, j]).any() else np.zeros(1)) > 0]
-    full = np.full(len(kn.limits), np.nan)
-    full[known[:len(m)]] = m[:len(known)]
+    full, scale = np.array(p.margins, float), [x["scale"] for x in kn.limits]
     base = kn.rows[p.base] if p.base >= 0 else None
     why: Dict[str, Any] = {"kind": p.kind, "chance": round(p.chance, 3)}
     if base is not None:

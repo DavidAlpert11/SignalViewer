@@ -15,6 +15,10 @@ The manager (the session itself) owns the result: understands, decides, splits, 
 | reviewer (Sonnet, fresh) | every significant change, before the merge | a text, a test alone |
 | architect (Fable) | one hard decision, a bug that survived two serious attempts | anything else; tell the owner in one line why |
 
+A session that was open before an agent's file existed does not know it (*Agent type not found*): use a general agent with the same
+model and `isolation: worktree`, and begin its brief with *Your role is written in `.claude/agents/builder.md`: read it and follow it*. A worktree
+starts from GitHub's main, not from your commit: the brief names the commit to `git reset --hard` to.
+
 Split by task, never by backend / frontend. At most **3 builders** at once, only on tasks that share no file. The files usual to
 collide: `frontend/src/sweeps/i18n.ts`, `i18n/study.ts` and its Hebrew, `study.css`, `loop.py`. Two tasks need one: one after the
 other, or you add the lines yourself.
