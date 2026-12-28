@@ -445,3 +445,22 @@ def test_an_exactly_shifted_copy_is_lined_up_exactly(rel):
     s = _parted(a, b, align="aligned")["timeShift"]
     assert s["later"] == pytest.approx(12.345, abs=1e-6) and s["explains"] == "all"
     assert not _parted(a, b, align="shift", shiftBy=s["shift"])["ranked"]
+
+
+@pytest.mark.parametrize("noise", (0.0, 0.02, 0.1))
+@pytest.mark.parametrize("signals", (2, 4))
+def test_the_uncertainty_holds_the_true_shift(noise, signals):
+    """CMP-1: 0.498 +- 0.0006 was said of 0.5, and with two noisy signals no shift at all. Over many pairs: always said, and
+    the truth within twice what is said."""
+    from svcore.time_shift import between
+    t, knots = np.arange(0, 60, .02), np.arange(-5, 70, 1.0)
+    for seed in range(8):
+        rng, true, pairs = np.random.default_rng(seed), .5 + .013 * seed, []
+        for k in range(signals):
+            walk = np.random.default_rng(1000 + 10 * seed + k).normal(size=len(knots)).cumsum()
+            a, b = np.interp(t, knots, walk), np.interp(t - true, knots, walk)
+            pairs.append((f"s{k}", (t, a + noise * rng.normal(size=len(t))), (t, b + noise * rng.normal(size=len(t)))))
+        got = between(pairs)
+        assert got is not None, seed
+        assert abs(got["later"] - true) <= 2 * got["uncertainty"] + 1e-6, (seed, got["later"], got["uncertainty"])
+        assert got["uncertainty"] < 0.02                                       # no wider than a sample

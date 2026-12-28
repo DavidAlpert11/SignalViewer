@@ -109,7 +109,7 @@ def vote(name: str, a: Series, b: Series) -> Dict:
             return {**out, "abstain": "periodic"}
     if abs(lags[k]) >= 0.95 * float(np.max(np.abs(lags[ok]))):
         return {**out, "abstain": "edge"}                # the best may lie beyond the shifts tried
-    frac, den = refine(mse, k)
+    frac, den = _bottom(mse, k)
     later = float(lags[k] + frac * step)
     best = float(mse[k])
     if abs(k - zero) > 1 and not best <= EXPLAIN * float(mse[zero]):
@@ -125,6 +125,22 @@ def vote(name: str, a: Series, b: Series) -> Dict:
     same_grid = len(ta) == len(tb) and np.allclose(ta, tb, rtol=0, atol=1e-9 * max(1.0, abs(float(tb[-1]))))
     coarse = max(float(np.median(np.diff(ta))), float(np.median(np.diff(tb))))
     return {**out, "later": later, "uncertainty": unc, "step": step, "floor": 0.0 if same_grid else coarse}
+
+
+def _bottom(mse: np.ndarray, k: int) -> Tuple[float, float]:
+    """`compare.refine` read where the misfit has risen to twice its least, not on the minimum's two neighbours: with
+    noise those three points are the noise's own - a minimum placed by them, and a curvature (so an uncertainty) of
+    theirs, was off by four times what it said (CMP-1). A match without noise is read on its neighbours, as before."""
+    m, n = 1, len(mse)
+    while k - m - 1 >= 0 and k + m + 1 < n and min(mse[k - m], mse[k + m]) < 2 * mse[k] and np.isfinite(mse[k - m - 1]) and np.isfinite(mse[k + m + 1]):
+        m += 1
+    if m < 2:
+        return refine(mse, k)
+    x = np.arange(-m, m + 1, dtype=np.float64)
+    c2, c1, _ = np.polyfit(x, mse[k - m:k + m + 1], 2)
+    if not c2 > 0:
+        return refine(mse, k)
+    return float(np.clip(-c1 / (2 * c2), -m, m)), float(2 * c2)
 
 
 def _groups(votes: Sequence[Dict]) -> List[Dict]:
@@ -240,12 +256,15 @@ def estimate(pairs: Sequence[Tuple[str, Series, Series]], lo: float, hi: float) 
             later = float(np.median(fine))
             if len(fine) >= 3:                       # their scatter says how sure (two may agree by chance)
                 unc = max(min(unc, 1.4826 * float(np.median(np.abs(np.array(fine) - later)))), 1e-9 * max(1.0, abs(later)))
+        else:                                        # noisy: how far its signals are from each other counts whole
+            unc = max(unc, 0.5 * (first["spread"][1] - first["spread"][0]))
     return {"later": _r(later), "uncertainty": _r(unc, 3), "signals": signals,
             "groups": [{"later": _r(g["later"]), "uncertainty": _r(g["uncertainty"], 3), "signals": g["signals"],
                         "shifted": bool(g["shifted"])} for g in groups],
             "abstained": abstained, **({"drift": dr} if dr else {})}
 
 
+SHARP = 0.05        # a match placed between samples: its misfit under this share of the misfit one grid step to either side
 REFINE_ITER = 48    # the golden-section steps that place a shift between the grid's points (0.618^48 of the bracket)
 
 
@@ -254,7 +273,10 @@ def _refine(a: Series, b: Series, s0: float, h: float) -> Optional[float]:
     its samples by straight lines; every sample of the overlap counts): the largest correlation, found by golden section
     within one step `h` of the curve's grid either way. The curve places a minimum between its grid points by a parabola
     - 17 ms off on 5 Hz data, and an exactly shifted copy lined up by it still parted; at the true shift of a copy the
-    match is exact. None when it cannot be read (fewer than 8 samples overlap, no variation)."""
+    match is exact. None when it cannot be read (fewer than 8 samples overlap, no variation), and with noise: a straight
+    line between two noisy samples has less noise than either, so the best match is drawn to a shift that falls between
+    samples (0.5065 for a true 0.5 at 50 Hz). Only a match that is SHARP - far better than a step to either side - is
+    placed by it; else the curve's own minimum stands (CMP-1)."""
     ta, ya = np.asarray(a[0], dtype=np.float64), np.asarray(a[1], dtype=np.float64)
     tb, yb = np.asarray(b[0], dtype=np.float64), np.asarray(b[1], dtype=np.float64)
     ok_a, ok_b = np.isfinite(ya), np.isfinite(yb)
@@ -287,27 +309,42 @@ def _refine(a: Series, b: Series, s0: float, h: float) -> Optional[float]:
             lo_, x1, f1 = x1, x2, f2
             x2 = lo_ + g * (hi_ - lo_)
             f2 = miss(x2)
-    return 0.5 * (lo_ + hi_)
+    return 0.5 * (lo_ + hi_) if min(f1, f2) <= SHARP * min(miss(s0 - h), miss(s0 + h)) else None
 
 
-def _rms_gain(a: Series, b: Series, later: float) -> float:
-    """How much of A - B a shift removes: the RMS of A - B with A moved `later` s later, over the RMS as it is - on
-    B's samples where both have data either way (an angle the short way round)."""
+NOISE_LEFT = 1.5    # ... or down to the runs' own noise: what is left is within this many times it ...
+NOISE_GAIN = 0.5    # ... and at most half of what it was
+
+
+def explains(a: Series, b: Series, later: float) -> bool:
+    """Whether moving A `later` s later takes their difference away: down to EXPLAIN of what it was - or down to the two
+    runs' own noise, which no shift takes away (CMP-1: two noisy signals half a second apart were not said to be)."""
+    from svcore.divergence import _noise
+    gain, left = _rms_gain(a, b, later)
+    if gain <= EXPLAIN:
+        return True
+    noise = float(np.hypot(*(_noise(y[np.isfinite(y)]) for y in (np.asarray(s[1], dtype=np.float64) for s in (a, b)))))
+    return gain <= NOISE_GAIN and left <= NOISE_LEFT * noise
+
+
+def _rms_gain(a: Series, b: Series, later: float) -> Tuple[float, float]:
+    """How much of A - B a shift removes: (the RMS of A - B with A moved `later` s later over the RMS as it is, the RMS
+    that is left) - on B's samples where both have data either way (an angle the short way round)."""
     ta, ya = np.asarray(a[0], dtype=np.float64), np.asarray(a[1], dtype=np.float64)
     tb, yb = np.asarray(b[0], dtype=np.float64), np.asarray(b[1], dtype=np.float64)
     lo, hi = max(ta[0], ta[0] + later), min(ta[-1], ta[-1] + later)
     m = (tb >= lo) & (tb <= hi)
     if m.sum() < 8:
-        return 1.0
+        return 1.0, np.inf
     before = np.interp(tb[m], ta, ya) - yb[m]
     after = np.interp(tb[m] - later, ta, ya) - yb[m]
-    rb = float(np.sqrt(np.nanmean(before ** 2)))
-    return float(np.sqrt(np.nanmean(after ** 2))) / rb if rb > 0 else 1.0
+    rb, ra = float(np.sqrt(np.nanmean(before ** 2))), float(np.sqrt(np.nanmean(after ** 2)))
+    return (ra / rb if rb > 0 else 1.0), ra
 
 
 def between(pairs: Sequence[Tuple[str, Series, Series]]) -> Optional[Dict]:
     """IV10 for a comparison that has no judge of its own (Compare, `cli compare`, [[differences]]): `estimate`'s
-    shifted group, kept only when moving A by it takes each signal's own RMS of A - B down to EXPLAIN of what it is,
+    shifted group, kept only when moving A by it takes each signal's own difference away (`explains`),
     in at least MIN_SUPPORT of them (the shapes' match is not enough by itself: the values must come together). The
     same answer as `estimate` with `signals` the confirmed ones; None otherwise."""
     if not pairs:
@@ -318,7 +355,7 @@ def between(pairs: Sequence[Tuple[str, Series, Series]]) -> Optional[Dict]:
     if est is None or not any(g["shifted"] and len(g["signals"]) >= MIN_SUPPORT for g in est["groups"]):
         return None
     by = {n: (a, b) for n, a, b in pairs}
-    ok = [n for n in est["signals"] if n in by and _rms_gain(*by[n], est["later"]) <= EXPLAIN]
+    ok = [n for n in est["signals"] if n in by and explains(*by[n], est["later"])]
     if len(ok) < MIN_SUPPORT:
         return None
     return {**est, "signals": ok}
