@@ -593,6 +593,9 @@ class time:                                          # noqa: N801 - it stands wh
 
 @pytest.fixture(autouse=True)
 def no_waiting(request):
+    # the rounds' manager in this process (loop.start_background): these tests change what it does, or its clock
+    patch = request.getfixturevalue("monkeypatch")
+    patch.setenv("SV_ROUNDS_IN_PROCESS", "1")
     if getattr(request.function, "real_runs", False) or os.environ.get("SV_REAL_RUNS"):
         yield None
         return

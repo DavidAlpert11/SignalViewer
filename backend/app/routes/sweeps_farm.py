@@ -391,6 +391,13 @@ def rounds_stop():
     return {"rounds": loop.running_here()}
 
 
+@router.post("/api/sweeps/rounds-release")
+def rounds_release():
+    """U2 *Go on in the background*: the app closes; the rounds go on, and an app opened again shows them."""
+    loop.let_go()
+    return {"rounds": loop.running_here()}
+
+
 @router.get("/api/sweeps/rounds-running")
 def rounds_running():
     """U2: the rounds this app runs now, for the question before it closes."""

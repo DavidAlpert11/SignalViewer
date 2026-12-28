@@ -819,6 +819,10 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     from .cli import _utf8_streams    # Windows consoles: UTF-8 output (the 1.26.0 CI failure)
     _utf8_streams()
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["_manage"]:       # the app's own manager process (svcore/launch/manager.py): not a command of the user's
+        from svcore import loop
+        return loop.manage(argv[1])
     a = parser().parse_args(argv)
     return a.fn(a)
 

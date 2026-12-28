@@ -12,6 +12,7 @@ Each finished round adds a point to `loop_progress.json` next to the study (runs
 panel draws the convergence from it, and a loop can be stopped and started again later from where it was.
 
 One program runs a study at a time (E2, svcore/study_lock.py): the app and the command line refuse each other (`Busy`).
+The app's Next round / Run runs the loop in a process of its own (`manage`, svcore/launch/manager.py): the app only looks.
 """
 from __future__ import annotations
 
@@ -30,7 +31,7 @@ import pandas as pd
 
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
-from svcore.launch import outside, pace
+from svcore.launch import manager, outside, pace
 from svcore import objective as goals
 from svcore import study as studies
 from svcore import around, branches, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
@@ -40,6 +41,8 @@ _LOCK = threading.Lock()
 _RUN: Dict[str, threading.Thread] = {}
 _STOP: Dict[str, bool] = {}
 _STOP_NEXT: Set[str] = set()              # Stop now pressed while the round was still being written: ended as soon as it is sent
+_HEAR = threading.RLock()                 # what a manager left is taken once
+_MANAGING: Dict[str, Dict[str, Any]] = {}  # in the manager process: study -> what it tells the app (manager.tell)
 Measure = Callable[[studies.Study], Dict[str, Any]]
 
 
@@ -61,11 +64,13 @@ class Busy(L.LauncherError):
 def runner(s: studies.Study) -> Iterator[None]:
     """This program runs the study (E2); refused while another one does. While it does, a stop asked by another
     program (study_lock.ask_stop) is heard as this one's own Stop / Stop now."""
-    first = bool(s.path) and not study_lock.held(s.path)
+    first = bool(s.path) and not study_lock.entered(s.path)
     try:
         lock = study_lock.running(s.path)
         lock.__enter__()
     except study_lock.StudyBusy as e:
+        if study_lock.who() == "app" and study_lock.manager(s.path):      # the app's own rounds: not "another program"
+            raise L.LauncherError("A round is already running.") from None
         raise Busy(e) from None
     ended = threading.Event()
     if first:
@@ -96,6 +101,9 @@ def _hear_stop(s: studies.Study, ended: threading.Event) -> None:
             t = outside.now()
             if slept(looked, t):
                 SLEPT[_key(s)] = {"from": looked, "to": t}
+                if _key(s) in _MANAGING:
+                    _MANAGING[_key(s)]["slept"] = SLEPT[_key(s)]
+                    manager.tell(_key(s), _MANAGING[_key(s)])
             looked = t
             rdir = next((d for d, th in list(L._RUNNING.items()) if th.is_alive() and d.startswith(os.path.abspath(s.folder) + os.sep)), None)
             watch = night.WATCHES.get(rdir) if rdir else None
@@ -135,13 +143,18 @@ def _hear_asked(s: studies.Study, asked_now: set) -> None:
     how = study_lock.stop_asked(s.path)
     if how == "go_on":
         study_lock.answered(s.path)
-        go_on_anyway(s)
+        try:
+            go_on_anyway(studies.load(s.path))           # (as it is now: the round was made after the runner took the study)
+        except (OSError, ValueError):
+            pass
     elif how is not None:
         _STOP[_key(s)] = True
         if how == "now":
             try:
                 st = studies.load(s.path)
                 k = st.history[-1].round if st.history else 0
+                if _key(s) in _MANAGING and not L.running(st):
+                    _STOP_NEXT.add(_key(s))
                 if L.running(st) and k not in asked_now:         # a round that was just being sent too, once its runs are going
                     asked_now.add(k)
                     L.stop_now(st)
@@ -151,10 +164,12 @@ def _hear_asked(s: studies.Study, asked_now: set) -> None:
 
 def go_on_anyway(s: studies.Study) -> bool:
     """U6: a round that paused after its first failures goes on, and does not pause for them again. False: none was paused."""
+    rdir = os.path.abspath(L.round_dir(s, s.history[-1])) if s.history else ""
+    if s.path and study_lock.manager(s.path) and not night.read(rdir)["paused"]:     # the app's own: it is known here
+        return False
     other = study_lock.ask_stop(s.path, go_on=True) if s.path else None
     if other is not None:
         return True
-    rdir = os.path.abspath(L.round_dir(s, s.history[-1])) if s.history else ""
     watch = night.WATCHES.get(rdir)
     if watch is None or watch.paused is None:
         return False
@@ -321,11 +336,12 @@ def interrupted(s: studies.Study) -> Optional[Dict[str, Any]]:
 
 
 def running_here() -> List[Dict[str, Any]]:
-    """U2: the rounds this program runs now, for the question before it closes: {study, name, round, sent, done, left}."""
+    """U2: the rounds this app runs now, for the question before it closes: {study, name, round, sent, done, left, ends_at,
+    background: they can go on without the app}."""
     out = []
-    for path, th in list(_RUN.items()):
-        if not th.is_alive() and not any(t.is_alive() and d.startswith(os.path.dirname(path) + os.sep) for d, t in list(L._RUNNING.items())):
-            continue
+    apart = manager.listed()
+    here = [p for p, th in list(_RUN.items()) if th.is_alive() or any(t.is_alive() and d.startswith(os.path.dirname(p) + os.sep) for d, t in list(L._RUNNING.items()))]
+    for path in dict.fromkeys([*here, *apart]):
         try:
             s = studies.load(path)
             n = pace.now_of(s)
@@ -333,16 +349,18 @@ def running_here() -> List[Dict[str, Any]]:
             n, s = None, studies.Study()
         out.append({"study": path, "name": s.name or os.path.basename(path).replace(studies.STUDY_SUFFIX, ""), "round": n["round"] if n else 0,
                     "sent": n["sent"] if n else 0, "done": n["done"] if n else 0, "left": n["running"] + n["waiting"] if n else 0,
-                    "ends_at": ((n or {}).get("estimate") or {}).get("ends_at")})
+                    "ends_at": ((n or {}).get("estimate") or {}).get("ends_at"), "background": path in apart})
     return out
 
 
 def rounds_running() -> bool:
-    return any(th.is_alive() for th in [*_RUN.values(), *L._RUNNING.values()])
+    return any(th.is_alive() for th in [*_RUN.values(), *L._RUNNING.values()]) or bool(manager.listed())
 
 
 def stop_all(wait_s: float = 30.0) -> None:
     """U2 *Stop, go on later*: every round here ended now, and its end written - the next press runs what is missing."""
+    for path in manager.listed():
+        study_lock.ask_stop(path, now=True)
     for path, th in list(_RUN.items()):
         if th.is_alive():
             _STOP[path] = True
@@ -353,6 +371,11 @@ def stop_all(wait_s: float = 30.0) -> None:
     end = outside.now() + wait_s
     while rounds_running() and outside.now() < end:
         outside.sleep(0.1)
+
+
+def let_go() -> None:
+    """U2 *Go on in the background*: the app closes, the rounds of its manager processes go on."""
+    manager.let_go()
 
 
 def stop_elsewhere(s: studies.Study, now: bool = False) -> Optional[Dict[str, Any]]:
@@ -431,7 +454,35 @@ def _point_between(s: studies.Study, k: int) -> None:
 
 def busy(s: studies.Study) -> bool:
     th = _RUN.get(_key(s))
-    return bool(th and th.is_alive())
+    return bool(th and th.is_alive()) or bool(s.path) and _hear_manager(os.path.abspath(s.path))
+
+
+ENDED_UNSAID = ("The rounds stopped unexpectedly: the program that manages them ended (it was closed by the system, or the "
+                "computer ran out of memory). What came back is kept - press Run again: only the runs that are missing are run.")
+
+
+def _hear_manager(path: str) -> bool:
+    """Whether the app's manager runs the study; when it is over, what it left is taken: its error, a sleep, results it
+    still awaited - and one that ended without a word is said, and its round ended."""
+    if manager.alive(path):
+        return True
+    with _HEAR:
+        st = manager.ended(path)
+        if st is None:
+            return False
+        if st.get("error"):
+            ERRORS[path] = st["error"]
+        if st.get("slept"):
+            SLEPT[path] = st["slept"]
+        if st.get("late"):
+            L.LATE[path] = {int(k): v for k, v in st["late"].items()}
+        if not st.get("ended"):
+            log = st.get("log") or ""
+            ERRORS[path] = ENDED_UNSAID + (f" Its output ends with:\n{log}" if "Traceback" in log else "")
+            study_lock.clear_dead(path)
+            _LOOKED.pop(path, None)
+            settle(path)
+    return False
 
 
 # ------------------------------------------------------------------ one round
@@ -2544,6 +2595,9 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
     asked = L.results_settings(s)["dir"] and L.results_settings(s)["clean"] == "ask"
     elsewhere = False                                # the next round is the one before *converged* (check_due)
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
+        if s.path and study_lock.stop_asked(s.path) in ("after", "now"):      # asked between two looks of `_hear_stop`
+            _STOP[_key(s)] = True
+            break
         pts = counted_points(s)
         # MC adaptive: while the leaders are not told apart, the next round gives them more samples
         # (RN-2: the first round of the press is the one the user changed by hand, when there is one)
@@ -2586,37 +2640,89 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
 def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = None, measure_fn: Optional[Measure] = None,
                      clean: Optional[bool] = None, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None,
                      shown: Optional[str] = None) -> None:
-    """The panel's Next round / Run until converged, in a thread; the panel polls progress()."""
+    """The panel's Next round / Run until converged, in a process of its own (`manage`); the panel polls progress().
+    In a thread of this process: a test's study on its own clock (SV_ROUNDS_IN_PROCESS), or a measure only this process has."""
+    from svcore import demo, recorded
+    ask = {"action": action, "max_rounds": max_rounds, "clean": clean, "strategy": strategy, "manual": manual, "shown": shown}
     with _LOCK:
         if busy(s):
             raise L.LauncherError("A round is already running.")
         if not s.launcher.submit:
             raise L.LauncherError("The study has no launcher command yet: say how one run (or one round) is started "
                                   "- your program, or your launcher - in the panel's Runs section.")
+        apart = (bool(s.path) and not os.environ.get("SV_ROUNDS_IN_PROCESS") and measure_fn in (None, demo.measure)
+                 and not recorded.running(s))              # (a recording is this process's: the thread says it)
+        ERRORS.pop(_key(s), None)
+        _STOP_NEXT.discard(_key(s))
+        if apart:
+            if study_lock.held(s.path):                    # a round handed over by Send, still running here
+                raise L.LauncherError("A round is already running.")
+            try:
+                if manager.start(s.path, {**ask, "measure": "demo" if measure_fn else None}):
+                    return
+            except study_lock.StudyBusy as e:
+                raise Busy(e) from None
+            except OSError as e:
+                raise L.LauncherError(f"The rounds could not be started: {e.strerror or e}. Nothing was run.") from None
         lock = runner(s)
         lock.__enter__()                             # here, not in the thread: the refusal is this call's answer
 
         def job() -> None:
-            st = s
             try:
-                st = studies.load(s.path)
-                if action == "next":
-                    _STOP[_key(st)] = False
-                    out = run_round(st, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual, shown=shown)
-                    if out.get("code") == 3:
-                        mark(studies.load(s.path), exhausted=True)
-                else:
-                    run_until(st, max_rounds, measure_fn=measure_fn, clean=clean, strategy=strategy)
-            except Exception as e:      # noqa: BLE001 - shown in the panel, not lost in a thread
-                ERRORS[_key(st)] = night.disk_said(e, st.folder)
+                _job(s, measure_fn=measure_fn, **ask)
             finally:
                 lock.__exit__(None, None, None)
 
-        ERRORS.pop(_key(s), None)
-        _STOP_NEXT.discard(_key(s))
         th = threading.Thread(target=job, daemon=True, name="sweep-loop")
         _RUN[_key(s)] = th
         th.start()
+
+
+def _job(s: studies.Study, action: str, max_rounds: Optional[int], measure_fn: Optional[Measure], clean: Optional[bool],
+         strategy: Optional[str], manual: Optional[Dict[str, Any]], shown: Optional[str]) -> None:
+    st = s
+    try:
+        st = studies.load(s.path)
+        if action == "next":
+            _STOP[_key(st)] = False
+            out = run_round(st, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual, shown=shown)
+            if out.get("code") == 3:
+                mark(studies.load(s.path), exhausted=True)
+        else:
+            run_until(st, max_rounds, measure_fn=measure_fn, clean=clean, strategy=strategy)
+    except Exception as e:      # noqa: BLE001 - shown in the panel, not lost in a thread
+        ERRORS[_key(st)] = night.disk_said(e, st.folder)
+
+
+def manage(path: str) -> int:
+    """The manager process (`study _manage STUDY`): what the app asked, run as its own thread would have."""
+    from svcore import demo
+    if manager.PYTHONPATH_WAS in os.environ:           # the runs see the app's environment, not this process's way in
+        was = os.environ.pop(manager.PYTHONPATH_WAS)
+        os.environ.pop("PYTHONPATH", None)
+        if was:
+            os.environ["PYTHONPATH"] = was
+    key = os.path.abspath(path)
+    asked = manager.read_state(key) or {}
+    ask = dict(asked.get("ask") or {})
+    if not ask:
+        return 2
+    study_lock.take_over(key, asked["token"])
+    said = _MANAGING[key] = {"token": asked["token"], "ended": False}
+    manager.tell(key, said)
+    measure_fn = demo.measure if ask.pop("measure", None) == "demo" else None
+    _RUN[key] = threading.current_thread()
+    try:
+        s = studies.load(key)
+    except (OSError, ValueError) as e:
+        with study_lock.running(key):
+            manager.tell(key, {**said, "ended": True, "error": str(e)})
+        return 1
+    with runner(s):
+        _job(s, measure_fn=measure_fn, **ask)
+        # said before the lock is let go: who finds no runner finds the last word
+        manager.tell(key, {**said, "ended": True, "error": ERRORS.get(key), "slept": SLEPT.get(key), "late": L.LATE.get(key)})
+    return 0
 
 
 ERRORS: Dict[str, str] = {}
@@ -2705,9 +2811,16 @@ def _now_or_none(s: studies.Study) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _other(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """E2: the command line (or another window) runs the study - never the app's own manager."""
+    if not s.path or study_lock.manager(s.path):
+        return None
+    return study_lock.runner(s.path)
+
+
 def live_counts(s: studies.Study, now: Optional[Dict[str, Any]] = None) -> Dict[str, int]:
     states = [p.state for r in s.history for p in r.proposals]
-    other = study_lock.runner(s.path) if s.path else None       # E2: the command line (or another window) runs it
+    other = _other(s)
     running_now = busy(s) or L.running(s) or other is not None
     live = {"done": states.count("done"), "running": states.count("submitted") + states.count("pending") if running_now else 0,       # (a stopped round's: they never ran)
             "failed": states.count("failed"), "waiting": 0}
@@ -2937,10 +3050,11 @@ def _steady_said(s: studies.Study, ranked: Dict[str, Any], pts: Sequence[Dict[st
 
 def progress(s: studies.Study) -> Dict[str, Any]:
     """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
+    mine = busy(s)                       # first: what a manager that is over left is taken before the answer is made
     pts = counted_points(s)
     last = pts[-1] if pts else None
-    other = study_lock.runner(s.path) if s.path else None       # E2: the command line (or another window) runs it
-    running_now = busy(s) or L.running(s) or _key(s) in _SENDING or other is not None
+    other = _other(s)
+    running_now = mine or L.running(s) or _key(s) in _SENDING or other is not None
     # MS-1: the goal of now against the goal each round was judged by. Changed since the last round: that round's best
     # is another goal's number - not "the best", not "the answer"; the next round judges by the new one
     now = goal_of(s)
@@ -2986,7 +3100,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "runs": live_counts(s, round_now),
             "now": round_now, "so_far": so_far(s, round_now, ranked) if round_now else None,         # U4, U5: the round that runs
             "interrupted": None if running_now else interrupted(s),                                   # U1: what to go on with
-            "estimate": None if running_now else pace.estimate(s, 0), "slept": SLEPT.get(_key(s)),    # what one run takes, by the last round or the test run
+            "estimate": None if running_now else pace.estimate(s, 0), "slept": SLEPT.get(_key(s)) or (manager.read_state(s.path) or {}).get("slept") if s.path else None,    # what one run takes, by the last round or the test run
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
                         # MS-1: judged by the goal of now; the first round of another goal than the round before
                         "current": current[i], "new_goal": i > 0 and not no_goal(pts[i - 1].get("goal")) and not goal_same(_goal_at(pts[i - 1]), _goal_at(p), s),

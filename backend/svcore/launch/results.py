@@ -657,7 +657,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
     x.find()
     x.judge()
     x.count()
-    if collect and x.rec and x.finished and not x.ended and (x.fin or x.late or x.stopped):
+    if collect and x.rec and x.finished and not x.ended and (x.fin or x.late or x.stopped) and not processes.managed(s, x.rdir):
         # B1: the round has just ended - its merge, once (end_round is idempotent); then read again from what it made
         why = x.why_ended()
         x.rec = end_round(s, r.round, why, x.raw_how if why == "results_in" and x.raw_how else ("rows" if why == "results_in" else ""))
