@@ -169,6 +169,7 @@ export const en = {
   rnwFreeTip: "Uses only the cores nobody else uses - it may wait.",
   rnwPause: "Pause", rnwGoOn: "Go on", rnwStopAfter: "Stop after this round", rnwStopNow: "Stop now", rnwShow: "Show", rnwResults: "Results",
   rnwDismiss: "Dismiss", rnwGoAnyway: "Go on anyway",
+  pausedWaits: "It waits for your answer. After an hour with no key and no click in the app, it is stopped; what came back is kept.",
   rnwStillOne: "Still running in the background: {name}", rnwStillMany: "{n} studies are still running in the background",
   rnwEndedNote: "{name} ended: {why}", rnwShowResults: "Show results",
   rcWillRound: "Go on in the background - goes on without the app: this round. Open the app at any time to see it or stop it.",

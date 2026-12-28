@@ -2,6 +2,7 @@
    restore + autosave, the server ping, playback, live follow / polling, data pushed from Python, the
    files dropped on the window, the named conditions and the flight-log data. Each hook is mounted once,
    by App. */
+import { someoneThere, watchActivity } from "./activity";
 import { useEffect, useRef, useState } from "react";
 import { keepArea } from "../areas";
 import { pageOnScreen } from "../components/rail";
@@ -72,7 +73,8 @@ export function useAreaKept() {
 /** tell the local server a tab is open (in browser mode it stops when none is) */
 export function useServerPing() {
   useEffect(() => {
-    const ping = () => { fetch("/api/ping", { method: "POST" }).then((r) => r.json()).then((r: { start?: string }) => serverSeen(r.start)).catch(() => {}); };
+    const unwatch = watchActivity();
+    const ping = () => { fetch("/api/ping", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active: someoneThere() }) }).then((r) => r.json()).then((r: { start?: string }) => serverSeen(r.start)).catch(() => {}); };
     ping();
     const h = window.setInterval(ping, 5000);
     // the tab is going away: the server (browser mode) may stop soon. Without this it had to judge
@@ -86,7 +88,7 @@ export function useServerPing() {
       const st = useApp.getState();
       st.toast({ kind: "info", text: translate(st.lang, "browserFallback", { reason: n.browserReason }), ms: 30000 });
     }).catch(() => {});
-    return () => { window.clearInterval(h); window.removeEventListener("pagehide", bye); };
+    return () => { window.clearInterval(h); window.removeEventListener("pagehide", bye); unwatch(); };
   }, []);
 }
 

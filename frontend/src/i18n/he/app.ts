@@ -167,6 +167,7 @@ export const he: typeof en = {
   rnwFreeTip: "משתמש רק בליבות שאף אחד לא משתמש בהן - ייתכן שימתין.",
   rnwPause: "להשהות", rnwGoOn: "להמשיך", rnwStopAfter: "לעצור אחרי הסבב", rnwStopNow: "לעצור עכשיו", rnwShow: "להציג", rnwResults: "תוצאות",
   rnwDismiss: "להסיר", rnwGoAnyway: "להמשיך בכל זאת",
+  pausedWaits: "ממתין לתשובה שלך. אחרי שעה בלי שום הקשה או לחיצה בתוכנה הסבב נעצר; מה שחזר נשמר.",
   rnwStillOne: "עדיין רץ ברקע: {name}", rnwStillMany: "{n} מחקרים עדיין רצים ברקע",
   rnwEndedNote: "{name} הסתיים: {why}", rnwShowResults: "להציג תוצאות",
   rcWillRound: "להמשיך ברקע - ימשיך בלי התוכנה: את הסבב הזה. אפשר לפתוח אותה בכל עת כדי לראות או לעצור.",

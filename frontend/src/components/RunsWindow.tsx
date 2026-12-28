@@ -40,6 +40,7 @@ function Row({ j, now }: { j: Job; now: number }) {
         <span className="rnw-done">{t("rnwDone", { done: fmtInt(j.done ?? 0, lang), of: fmtInt(j.sent ?? 0, lang) })}</span>
         {left !== null && state === "running" && <span>{t("rnwLeft", { time: howLong(t, left) })}</span>}
       </div>
+      {state === "stuck" && <p className="rnw-error rnw-waits">{t("pausedWaits")}</p>}
       <div className="rnw-set">
         <label>{t("rnwAtOnce")} <Count cls="rnw-atonce" label={t("rnwAtOnce")} value={j.at_once} ph={t("rnwRule")} disabled={!j.here} onDone={(v) => { void changeRun(j, { at_once: v }); }} /></label>
         <span aria-hidden="true">×</span>
