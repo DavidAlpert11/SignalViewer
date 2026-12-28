@@ -634,7 +634,7 @@ export const en = {
   fallBc: "Ballistic coefficient m / (CD0 · S), kg/m² - empty: estimated from each track; 0: no drag",
   fallBad: "The ballistic coefficient must be a number ≥ 0.", fallNoTrack: "No track with an altitude on this map to continue.", fallName: "{name} · to the ground",
   shadowMenu: "Where it would land if it fell now (from every moment)…", shadowTitle: "Where it would land if it fell now",
-  shadowNote: "For every moment of the recording: where a ballistic fall that began then (no lift, no thrust) would reach the height the track started from, in the standard atmosphere. An impact point on the map that moves with the time - play, or move the cursor. At the end of a recording cut in the air it is where the flight came down.",
+  shadowNote: "For every moment of the recording: where a ballistic fall that began then (no lift, no thrust) would reach the ground below it - or, where the app has no ground heights, the height the track started from - in the standard atmosphere. An impact point on the map that moves with the time - play, or move the cursor. A vehicle that still glides or has thrust comes down elsewhere.",
   shadowName: "{name} · lands if it fell now",
   shadowDragFound: "{name}: drag estimated from its track - {bc} kg/m²", shadowDragNone: "{name}: its track shows no drag (it keeps its energy) - flown without drag",
   shadowDone: "{n} track(s): the red point on the map is where each would land if it fell at the moment shown",

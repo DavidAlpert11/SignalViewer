@@ -41,7 +41,7 @@ from app.filecheck import (LoadError, SUPPORTED_EXTS, TEXT_EXTS, _can_csv, _csv_
                            _text_with_zero_block, check_file, sniff_kind)
 from svcore.transforms import REF, apply_transform, normalize_transform, ref_run, transform_refs  # noqa: F401
 from app.livewatch import SETTLE_MAX, SETTLE_QUIET, TIME_SLACK, UPLOAD_DIR, LiveWatcher, _stat, run_format  # noqa: F401
-from app import userreaders
+from app import fall_ground, userreaders  # noqa: F401  (fall_ground: the terrain a fall ends on, in the command line and the reports too)
 from svcore.operations import with_rule
 from svcore.analysis import HOLD_OPS, NAN_OPS, SAMPLING_OPS, DerivedDef, OpError, compute, is_discrete
 from svcore.memcache import CACHE as MEMCACHE, own_bytes

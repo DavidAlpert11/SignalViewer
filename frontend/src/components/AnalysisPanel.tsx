@@ -26,7 +26,7 @@ import PyOpsSection, { type PyChoice } from "./PyOpsSection";
 import InsSection from "./InsSection";
 import VectorSection from "./VectorSection";
 import ErrorSegments from "./ErrorSegments";
-import { announceLinked, findDerived, homeRun, linkNewDerived } from "../peers";
+import { findDerived, homeRun, linkNewDerived } from "../peers";
 import { canonX, displayX, sharedSignalOptions } from "../xRefs";
 import ExprInput from "./ExprInput";
 import { conventionLine } from "../conventions";
@@ -408,7 +408,6 @@ export default function AnalysisPanel() {
     const jobs: string[][] = kind === "py" ? [pySources] : kind === "one" ? (batch ? batchSigs.map((s) => [s]) : [[a]]) : kind === "two" ? [[a, b]] : [many];
     if (!jobs.length || jobs.some((j) => j.some((s) => !s))) return;
     setBusy(true);
-    let linked = 0;
     try {
       const madeIds: string[] = [];
       for (const sources of jobs) {
@@ -419,10 +418,9 @@ export default function AnalysisPanel() {
         useApp.setState({ runs: r.runs });
         warnEmpty(r.id, r.runs);
         if (addToPlot) actions.addSignal(r.id);
-        linked += await linkNewDerived(r.id, false);
+        await linkNewDerived(r.id, false);
         madeIds.push(r.id);
       }
-      announceLinked(linked);
       announceMade(madeIds);
       setName(""); setResUnit("");
       markUsed();

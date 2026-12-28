@@ -479,10 +479,10 @@ land if it fell now (from every moment)…** answers both, on the map itself: fo
 a body with no lift and no thrust - gravity, and drag by its ballistic coefficient m / (CD0 · S) in kg/m² in the standard atmosphere (ISA) - left empty,
 the coefficient is **estimated from each track itself**: how fast it loses its energy (speed and height) gives its
 drag, and the message says the value found; a track that keeps its energy (a vehicle under thrust) shows none and is
-flown without drag; 0 means no drag - down to the height the track started from; its velocity is the recorded
+flown without drag; 0 means no drag - down to the ground below it (or, where the app has no ground heights, to the height the track started from); its velocity is the recorded
 one (vel.n / vel.e / vel.d) or the position's own rate over the last second. The result is an impact point that moves
-with the time (play, or move the cursor - its trail is every such point so far): the shadow of the track. At the end
-of a cut recording it is where the flight came down. With several tracks on the map - the physical model, the GPS, a
+with the time (play, or move the cursor - its trail is every such point so far): the shadow of the track. A vehicle
+that still glides or has thrust comes down elsewhere. With several tracks on the map - the physical model, the GPS, a
 navigation solution - it first asks **which objects**: every object of the map, from every open file, a box each - those that can be
 continued ticked (*All* / *None* toggles them in one click); a marked point (target, waypoint, impact), an object with
 no altitude or a prediction itself is listed greyed with the reason beside it. Each chosen object gets a point of its
