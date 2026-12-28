@@ -50,7 +50,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | I | CMP-1 (*Second proposal* and his two corrections) | done 2026-12-28, as P. Left: *After wave 1*, Compare |
 | W | WCH-1 (What changed, Where they parted) | done 2026-12-28, as P |
 | P | HIP-1 (the parallel plot's page) | done 2026-12-28 by a second account, checked and merged here |
-| G1 | DRV-1 | in work since 2026-12-28 by the second account, branch `claude/v165-G1`: do not start it here |
+| G1 | DRV-1 | done 2026-12-28 by the second account (c4ca415d), checked and merged here. Left: *After wave 1*, Made signals |
 | F | IMP-1, IMP-2: the numbers | done 2026-12-28: `svcore/motion_estimate.py`, `POST /api/objects/estimate`, the fall to the terrain (`ballistic.Floor`). Never tried on a real landing: none in the repository. Drawn by G2 |
 | G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | in work here since 2026-12-28, branch `claude/v165-G2`: hooks first, then the landing point, x / y objects, smooth motion |
 | H | Tests as stories | not started |
@@ -72,6 +72,8 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 - `frontend/src/api.ts` writes the types of the operations' cards by hand though the route declares them: the operations' routes in a file of their own, in `make_api_types.py` AREAS.
 - Compare (found while checking CMP-1 on made-up recordings): a delay is not said for a signal that is nearly periodic, also when another signal of the same recording gave it (try that one's delay on it); a percent of the
   range widens about half a stretch before the signal begins to swing; the parallel plot's page rounds a range's end in its chip (*1 - 203* where 203 is out).
+- Made signals (G1's own list): *For the other files too* after *Change this signal* replaces another change that was there, with no warning (*Undo* brings it back); with one file open `derivative(Speed)` and
+  `derivative(RPM)` probably count as one signal for the colour (`sameSignalKey`; read, not seen on the screen; so before G1).
 - Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
 - To watch: `test_reasons_walk[1]` on Windows, once in four nights - a run that ran and wrote nothing was counted *not run* (back 2, failed 2, not run 1 of 5 sent). Not reproduced; the studies' own clock is
   weaker there. A second time: read it as a fault of the count, not of the test.
@@ -309,6 +311,9 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, G1 merged. Driven here in Hebrew with four similar files: made on one, one press for the other three, each of its own file; the delete asks and does not tick the others. It found why a plot emptied on a slow server: a page
+  loaded again measured *was it touched* from the restore's beginning and not from the page's opening - fixed (`applyState` `since`). The third and fourth nightly: from 15 red to 8, one real fault each night (a new column's typing; a line of
+  the round's log on Windows).
 - 2026-12-28, E and F merged. F checked here on simulations of my own (four glides, other ratios, speeds and winds: 4 - 18 m off at 10 s before the ground; the ratio within its band). Left by E: *Undo* of the one message takes away the signal of
   the chosen file only (G1 decides); Hebrew map names with a middle dot are drawn with it at the wrong end. By F: `chain.end_of_recording` and `outcomes.floor_under` have ground rules of their own (G2). e2e runs in a worktree nobody edits
   (`run.py` rebuilds when a source - also `docs/updates.md`, `GUIDE.md`, `naming.md` - changes): three runs were lost to that today.
