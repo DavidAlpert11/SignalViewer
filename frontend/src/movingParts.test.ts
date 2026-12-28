@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { anglesAt, isTarget, movingRun, shownKind } from "./movingParts";
+import { anglesAt, isTarget, movingRun, namedKind, shownKind } from "./movingParts";
 import type { MapObject } from "./store/model";
 
 const obj = (id: string, lat: string, more: Partial<MapObject> = {}) => ({ id, name: id, kind: "uav", color: "#000", lat, lon: lat, ...more }) as MapObject;
@@ -30,5 +30,15 @@ describe("an object named a target", () => {
     const o = obj("Target", "r/a", { kind: "aircraft" });
     expect(shownKind(o, [])).toBe("target");
     expect(shownKind({ ...o, kindSet: true }, [])).toBe("aircraft");
+  });
+});
+
+describe("an object named a car or a boat", () => {
+  it("is drawn as one, unless a person chose its kind", () => {
+    expect(["car1", "Car.ned", "simTruck", "lead_car", "הרכב", "UGV 2"].map(namedKind)).toEqual(Array(6).fill("vehicle"));
+    expect(["Boat", "usv1", "ספינה 3"].map(namedKind)).toEqual(Array(3).fill("ship"));
+    expect(["cargo", "carrier", "rover", "GPS[0]", "Oscar", "מרכבה", undefined].map(namedKind)).toEqual(Array(7).fill(null));
+    expect(shownKind(obj("car1", "r/a", { kind: "aircraft" }), [])).toBe("vehicle");
+    expect(shownKind(obj("car1", "r/a", { kind: "aircraft", kindSet: true }), [])).toBe("aircraft");
   });
 });

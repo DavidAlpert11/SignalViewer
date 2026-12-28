@@ -431,3 +431,5 @@ export function errorColor(q: number): string {
   const v = c[k].map((a, i) => Math.round(a + (c[k + 1][i] - a) * f));
   return `rgb(${v[0]}, ${v[1]}, ${v[2]})`;
 }
+/** XY-1: on a plain ground a person made, a few metres apart is two objects side by side, not one by two sources - unless they are named so. */
+export const mayBeOne = (plot: Pick<Plot, "ground" | "relief">, a: MapObject, b: MapObject) => plot.ground !== "grid" || !!plot.relief || [a, b].every((o) => ["truth", "navigation", "receiver"].includes(o.cls ?? ""));

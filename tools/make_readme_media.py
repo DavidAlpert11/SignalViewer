@@ -1522,41 +1522,23 @@ def img_64_chain_report(b, app):
     shot(pg, "64_chain_report"); ctx.close()
 
 
-def img_65_fall_shadow(b, app):
-    """N16b (owner, 2026-12-09: "the log was cut - complete the flight to the crash"; "a shadow track: what would happen if
-    a ballistic flight began now"): the end-to-end example ends in the air - End to end continues it to the ground (the red
-    track); the map's *Where it would land if it fell now* adds the moving impact point, the cursor at 150 s."""
+def img_comes_down(b, app):
+    """IMP-2 (owner, 2026-12-27): *Where it would come down* - the simulated glide of the backend's tests (its landing is known), the motor
+    stopped, coming down steadily."""
+    sys.path[:0] = [os.path.join(ROOT, "tests", "e2e")]
+    from test_map_comes_down import _glider
     ctx, pg = page(b, app)
-    pg.locator(".topbar .menubar-btn", has_text="Help").click()
-    pg.locator(".menu.ctx button", has_text="Examples").click()
-    pg.locator(".menu.ctx.sub button", has_text="guidance, control and navigation - end to end").click()
-    chip = pg.locator(".found-chip.found-gnc")
-    for _ in range(300):                                      # RW-1.12: more than two chips are folded into "n ▸"
-        if chip.count() and chip.is_visible(): break
-        fold = pg.locator(".found-bar .found-fold[aria-expanded='false']")
-        if fold.count(): fold.first.click()
-        pg.wait_for_timeout(200)
-    chip.click()
-    # (1.63: the fall is drawn only when asked - the map's Tools)
-    pg.wait_for_function("Object.keys(window.__sv.state().chainOf).length && document.querySelector('.run-answer') && window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=150000)
-    pg.wait_for_timeout(1500)
-    pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: s.ws.tabs[0].id } }); })()")
-    pg.locator(".map-more-btn").first.click(timeout=90000)
-    pg.locator(".map-more-pop .map-fall").click()
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.name === '6dof · to the ground' && !o.hidden)))", timeout=90000)
+    open_api(pg, app, _glider({"data": app.data}))
+    pg.wait_for_function("document.querySelector('.obj-suggest-add')", timeout=30000)
+    pg.locator(".obj-suggest-add").click()
+    pg.wait_for_function("window.__svGlobe && window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=90000)
+    pg.locator(".map-more-btn").first.click()
+    pg.locator(".map-more-pop .map-down").click()
     pg.keyboard.press("Escape")
-    pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => p.mode === 'geo' || p.mode === '3d'));
-      window.__sv.setState({ ws: { ...s.ws, activeTab: t.id }, cursor: { ...s.cursor, on: true, t1: 150 }, panel: null }); }""")
-    pg.locator(".plot").filter(has=pg.locator(".plot-more")).first.locator(".plot-more").click()
-    menu_item(pg, "Where it would land if it fell now")
-    d = pg.locator(".dialog.small"); d.locator(".prompt-many").wait_for(); d.locator(".btn.primary").click()     # which tracks: all
-    d.locator("input:not([type=checkbox])").wait_for(); d.locator(".btn.primary").click()                        # no drag
-    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact')))", timeout=60000)
-    pg.evaluate("""() => { const s = window.__sv.state(); const t = s.ws.tabs.find((t) => t.plots.some(p => (p.objects || []).some(o => o.aim === 'impact')));
-      window.__sv.setState({ ws: { ...s.ws, activeTab: t.id } }); }""")
-    pg.evaluate("window.__sv.setState({ soloPlot: true })")          # the map alone: the falls are small beside three plots
-    pg.wait_for_timeout(1500); pg.keyboard.press("Space"); pg.wait_for_timeout(3500)
-    shot(pg, "65_fall_shadow"); ctx.close()
+    pg.evaluate("(() => { const s = window.__sv.state(); window.__sv.setState({ panel: null, soloPlot: true, cursor: { ...s.cursor, on: true, t1: 375 } }); })()")
+    pg.wait_for_function("(window.__svComesDown || []).some((x) => x.point.show && x.cross.show)", timeout=60000)
+    pg.wait_for_timeout(4000)
+    shot(pg, "comes_down"); ctx.close()
 
 
 def img_62_folder_table(b, app):

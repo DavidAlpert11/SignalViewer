@@ -53,6 +53,10 @@ def test_a_target_is_no_missile():
     from app.sites import is_target
     assert all(is_target(n) for n in ("Target", "tgt", "Target.ned", "simTarget", "מטרה"))
     assert not any(is_target(n) for n in ("Physics", "Targeted pod", "SIM", ""))
+    # a car or a boat by its name - the same names as frontend/src/movingParts.test.ts
+    from app.sites import named_kind
+    assert {named_kind(n) for n in ("car1", "Car.ned", "simTruck", "lead_car", "הרכב", "UGV 2")} == {"vehicle"} and {named_kind(n) for n in ("Boat", "usv1", "ספינה 3")} == {"ship"}
+    assert {named_kind(n) for n in ("cargo", "carrier", "rover", "GPS[0]", "Oscar", "מרכבה", "")} == {None}
 
 
 def test_the_miss_is_marked_where_the_vehicle_was():

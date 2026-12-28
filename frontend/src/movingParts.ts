@@ -3,6 +3,7 @@
 import { recordingOf } from "./mapObjects";
 import type { MovingParts } from "./api";
 import type { MapObject, ObjectKind } from "./store/model";
+import NAMES from "../../backend/svcore/object_names.json";
 
 
 type Runs = Parameters<typeof recordingOf>[1];
@@ -20,9 +21,17 @@ export function movingRun(o: MapObject, all: MapObject[], runs: Runs = []): stri
 /** An object named a target (target, tgt, Target.ned, מטרה): it is what the vehicle flies at, not one of its kind (backend sites.py `is_target`). */
 export const isTarget = (name: string | undefined): boolean => /(^|[^a-z])(target|tgt)([^a-z]|$)|מטרה/i.test((name ?? "").replace(/([a-z])([A-Z])/g, "$1 $2"));
 
+/** What an object's own name says it is (car1, Boat.ned, הרכב): a car is not drawn as an aircraft (backend sites.py `named_kind`, one table). */
+export function namedKind(name: string | undefined): "target" | "vehicle" | "ship" | null {
+  if (isTarget(name)) return "target";
+  const words = ((name ?? "").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().match(/[a-z]+|[א-ת]+/g) ?? []).flatMap((w) => [w, w.replace(/^ה/, "")]);
+  return (["vehicle", "ship"] as const).find((k) => words.some((w) => NAMES.kind_words[k].includes(w))) ?? null;
+}
+
 export function shownKind(o: Pick<MapObject, "kind" | "kindSet" | "lat"> & { name?: string }, runs: { id: string; vehicle?: string; signals?: { id: string; sources?: string[] }[] }[]): ObjectKind {
   if (o.kind !== "aircraft" || o.kindSet) return o.kind;
-  if (isTarget(o.name)) return "target";
+  const said = namedKind(o.name);
+  if (said) return said;
   return (runs.find((r) => r.id === recordingOf(o.lat, runs.map((x) => ({ id: x.id, signals: x.signals ?? [] }))))?.vehicle as ObjectKind | undefined) ?? "aircraft";
 }
 

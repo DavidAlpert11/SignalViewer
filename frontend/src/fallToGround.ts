@@ -4,7 +4,7 @@
    drag by its ballistic coefficient - given, or estimated from the track's own loss of energy - in the standard
    atmosphere (backend/svcore/ballistic.py, operation "ballistic"). Three derived
    signals (lat, lon, alt: made again with the file, kept in the session) and an object of their own on the map.
-   And the command *Where it would come down* (shadowImpact), from any moment by the motion so far. */
+   And the command *Where it would come down* (toggleComesDown), from any moment by the motion so far. */
 import { api } from "./api";
 import { actions, useApp, type MapObject } from "./store";
 import { translate } from "./i18n";
@@ -49,7 +49,7 @@ const WHY = { aim: "fallWhyAim", noAlt: "fallWhyNoAlt", prediction: "fallWhyPred
 /** *Where it would come down* (IMP-2; until 1.64: *Where it would land if it fell now*, which made two signals and an object for each track - those
  *  of saved sessions stay as they are): drawn on the map, or taken off it, for every object that has a height and moves (globe/comesDown.ts).
  *  None that can: the message says why for each. */
-export function shadowImpact(plotId: string): void {
+export function toggleComesDown(plotId: string): void {
   const st = useApp.getState(), L = st.lang, plot = st.ws.tabs.flatMap((t) => t.plots).find((p) => p.id === plotId);
   if (!plot) return;
   const list = fallChoices(plot.objects ?? [], st.runs);

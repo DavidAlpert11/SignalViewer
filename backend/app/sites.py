@@ -5,6 +5,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from svcore import site as st_
+from svcore.objects import NAMES
 
 
 def set_models(store, models: List[Dict[str, Any]]) -> int:
@@ -42,6 +43,15 @@ def is_target(name: str) -> bool:
     return bool(_TARGET.search(re.sub(r"([a-z])([A-Z])", r"\1 \2", name or "")))
 
 
+def named_kind(name: str) -> Optional[str]:
+    """What an object's own name says it is (car1, Boat.ned): "target", "vehicle", "ship" or None (frontend movingParts.namedKind, one table)."""
+    if is_target(name):
+        return "target"
+    words = re.findall(r"[a-z]+|[א-ת]+", re.sub(r"([a-z])([A-Z])", r"\1 \2", name or "").lower())
+    words += [w[1:] for w in words if w.startswith("ה")]
+    return next((k for k in ("vehicle", "ship") if set(words) & set(NAMES["kind_words"][k])), None)
+
+
 def vehicle_drawn(store, rid: str, lat: str = "", name: str = "") -> Dict[str, Any]:
     """The recording's own vehicle as every scene draws it, the app's map and a report's: the kind or the 3D file a person chose
     for it on a map (store.drawn; the object at `lat`, else the recording's first), else the site file's word and size (INS-L), else
@@ -51,8 +61,9 @@ def vehicle_drawn(store, rid: str, lat: str = "", name: str = "") -> Dict[str, A
     v = st_.vehicle_beside(run.beside or run.file_path)
     mine = [o for o in getattr(store, "drawn", None) or [] if o["run"] == rid]
     own: Dict[str, Any] = next((o for o in mine if o.get("lat") == lat), {})
-    if not own and is_target(name):
-        return {"kind": "target", "reach": None, "run": rid}
+    said = None if own else named_kind(name)
+    if said:
+        return {"kind": said, "reach": None, "run": rid}
     own = own or (mine[0] if mine else {})
     return {"kind": own.get("kind") or v.get("kind") or vehicle_of(list(run.signals)), "reach": v.get("reach"), "run": rid,
             **({"model": own["model"]} if own.get("model") else {})}
