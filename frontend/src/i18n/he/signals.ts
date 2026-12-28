@@ -149,6 +149,8 @@ export const he: typeof en = {
   dsMade: "נוצר \"{name}\".",
   dsMadeN: "נוצרו {n} סיגנלים.",
   // OPEN-1
+  dsForOther: "גם לקובץ האחר",
+  dsForOthers: "גם ל-{n} הקבצים האחרים",
   dsAlsoOne: "גם לעוד קובץ אחד",
   dsAlsoFor: "גם לעוד {n} קבצים",
   dsByRecording: "הקווים צבועים לפי הקלטה",

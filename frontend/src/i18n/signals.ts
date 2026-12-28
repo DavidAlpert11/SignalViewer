@@ -148,6 +148,8 @@ export const en = {
   dsMade: "Made \"{name}\".",
   dsMadeN: "Made {n} signals.",
   // OPEN-1: in the same message, the files Link operations made it for and the plot's new colours
+  dsForOther: "For the other file too",
+  dsForOthers: "For the other {n} files too",
   dsAlsoOne: "also for one other file",
   dsAlsoFor: "also for {n} other files",
   dsByRecording: "lines coloured by recording",

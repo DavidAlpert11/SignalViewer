@@ -10,7 +10,8 @@ import { useApp, type MenuItem } from "./store";
 import { backToOriginal, describeSteps, removeLastStep, shortTransform } from "./transforms";
 import { deleteMadeSignals } from "./derivedOps";
 import { card } from "./operations";
-import { alsoTargets, madeTogether, makeFor } from "./peers";
+import { madeTogether, makeFor, otherFiles } from "./peers";
+import type { Recording } from "./recordings";
 
 type Sig = RunInfo["signals"][number];
 export interface FxAction { id: "edit" | "last" | "original" | "made" | "also" | "delete"; label: string; run: () => void; danger?: boolean; disabled?: boolean;
@@ -75,23 +76,21 @@ export function fxMenuItems(ids: string[]): MenuItem[] {
 function alsoAction(made: string[]): FxAction[] {
   const runs = useApp.getState().runs;
   const ids = Array.from(new Set(made.flatMap((id) => madeTogether(runs, id))));
-  const recs = new Map<string, { label: string; need: boolean; can: boolean }>();
-  for (const id of ids) for (const x of alsoTargets(runs, id)) {
-    const e = recs.get(x.rec.id) ?? { label: `${x.rec.tag ? `${x.rec.tag} · ` : ""}${x.rec.label}`, need: false, can: false };
-    if (!x.has) { e.need = true; e.can ||= x.can; }
-    recs.set(x.rec.id, e);
-  }
-  if (!recs.size) return [];
-  const go = (to: string[]) => { void makeAlso(ids, to); };
-  const open = [...recs].filter(([, e]) => e.need && e.can).map(([id]) => id);
-  const items: MenuItem[] = [...recs].map(([id, e]) => ({ cmd: "fx-also", label: e.label, run: () => go([id]), disabled: !e.need || !e.can,
-    why: !e.need ? tr("alsoHas") : tr("alsoCannot") }));
-  items.push({ label: "", run: () => {}, sep: true },
-    { cmd: "fx-also", label: tr("alsoChosen"), run: () => useApp.setState({ pickFiles: { title: tr("alsoTitle"), ok: tr("alsoMake"),
-      items: [...recs].map(([id, e]) => ({ id, label: e.label, disabled: !e.need || !e.can, note: !e.need ? tr("alsoHas") : !e.can ? tr("alsoCannot") : undefined })),
-      checked: open, run: go } }), disabled: !open.length, why: tr("alsoNone") },
-    { cmd: "fx-also", label: tr("alsoEvery"), run: () => go(open), disabled: !open.length, why: tr("alsoNone") });
-  return [{ id: "also", label: tr("alsoFor"), run: () => {}, items, disabled: !open.length }];
+  const files = otherFiles(runs, ids).map(({ rec, need, can }): FileRow => ({ id: rec.id, label: fileRow(rec), ...(!need || !can ? { why: tr(need ? "alsoCannot" : "alsoHas") } : {}) }));
+  return files.length ? [{ id: "also", label: tr("alsoFor"), run: () => {}, items: fileItems(files, { title: tr("alsoTitle"), ok: tr("alsoMake"), none: tr("alsoNone") }, (to) => { void makeAlso(ids, to); }),
+    disabled: files.every((f) => f.why) }] : [];
+}
+
+/** The other files as rows of a submenu, then *Chosen files…* and *Every file*. `why`: that file cannot (greyed); `note`: said beside it. */
+interface FileRow { id: string; label: string; why?: string; note?: string }
+const fileRow = (r: Recording) => `${r.tag ? `${r.tag} · ` : ""}${r.label}`;
+function fileItems(files: FileRow[], words: { title: string; ok: string; none: string }, go: (to: string[]) => void): MenuItem[] {
+  const open = files.filter((f) => !f.why).map((f) => f.id);
+  return [...files.map((f): MenuItem => ({ cmd: "fx-also", label: f.label, run: () => go([f.id]), disabled: !!f.why, why: f.why, ...(f.note ? { title: f.note } : {}) })),
+    { label: "", run: () => {}, sep: true },
+    { cmd: "fx-also", label: tr("alsoChosen"), run: () => useApp.setState({ pickFiles: { title: words.title, ok: words.ok,
+      items: files.map((f) => ({ id: f.id, label: f.label, disabled: !!f.why, note: f.why ?? f.note })), checked: files.filter((f) => !f.why && !f.note).map((f) => f.id), run: go } }), disabled: !open.length, why: words.none },
+    { cmd: "fx-also", label: tr("alsoEvery"), run: () => go(open), disabled: !open.length, why: words.none }];
 }
 
 /** Make `ids` for the recordings `to` and say how many were made. */

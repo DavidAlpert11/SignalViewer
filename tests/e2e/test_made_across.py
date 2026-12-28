@@ -105,3 +105,19 @@ def test_make_also_for_a_file_and_chosen_files(pg):
     pg.keyboard.press("Control+k")
     pg.locator(".palette-input").fill("make also for")
     pg.locator(".dialog-body[role=listbox]", has_text="Make also for").wait_for(timeout=5000)
+
+
+def test_the_message_offers_the_other_files(pg):
+    """DRV-1 (1): made on one of several similar files with the links off - one press makes it for the rest, each in its file."""
+    from test_made_in_tree import OWN, tree_is
+    open_files(pg, "run_a.csv", "run_b.csv", "run_c.csv")
+    pg.evaluate("() => window.__sv.setState({ linkEdits: false, linkRuns: true, toasts: [] })")
+    pg.locator(".side .sig", has_text="Speed").first.click(button="right")
+    pg.locator(".menu.ctx button[data-cmd='sel-create']").hover()
+    pg.locator(".menu.ctx.sub button", has_text="Derivative").first.click()
+    pg.locator(".toast button", has_text="For the other 2 files too").click()
+    pg.locator(".toast", has_text="also for 2 other files").wait_for(timeout=10000)
+    assert pg.locator(".toast button", has_text="For the other").count() == 0
+    tree_is(pg, {f"run_{x}.csv": ["ƒ derivative(Speed)", *OWN] for x in "abc"})
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals.length === 3")     # Link plots: beside it
+    assert [b for b, _c in _chips(pg)] == ["A", "B", "C"]

@@ -10,14 +10,19 @@ import { useApp } from "./store/state";
 export const MADE_KEY = "made-signal";
 const RULE = "mrc-rule";
 interface Made { /** the other files it was made for */ files: Set<string>; coloured: boolean; /** a colour notice already up before it: not of this operation */ before?: string }
+/** DRV-1: the other files it can be made for too (Link operations off), and what makes it there. */
+export interface More { files: number; run: () => void }
 const parts = new Map<string, Made>();                         // by the made signal's id, while it is new
-let up: { ids: string[]; said: string[]; undo: () => void } | null = null;
+let up: { ids: string[]; said: string[]; undo: () => void; more?: More } | null = null;
 
 const notice = () => useApp.getState().toasts.find((t) => t.key === RULE && t.words?.key === "mrcByRecording");
 const part = (id: string): Made => {
   if (!parts.has(id)) parts.set(id, { files: new Set(), coloured: false, before: notice()?.id });
   return parts.get(id)!;
 };
+
+/** "For the other 3 files too" */
+export const forOthers = (n: number) => translate(useApp.getState().lang, n === 1 ? "dsForOther" : "dsForOthers", { n });
 
 function show() {
   if (!up) return;
@@ -31,13 +36,14 @@ function show() {
   const L = useApp.getState().lang, tr = (k: TKey, v?: Record<string, number>) => translate(L, k, v);
   const all = [...up.said, ...(n ? [tr(n === 1 ? "dsAlsoOne" : "dsAlsoFor", { n })] : []), ...(mine.some((m) => m.coloured) ? [tr("dsByRecording")] : [])];
   // (joined, not added up: in Hebrew each piece keeps the way its names are read)
-  useApp.getState().toast({ kind: "info", ms: 9000, key: MADE_KEY, action: { label: tr("undo"), run: up.undo },
+  const more = n ? undefined : up.more;                       // (made there now: said above, not offered again)
+  useApp.getState().toast({ kind: "info", ms: more ? 15000 : 9000, key: MADE_KEY, ...(more ? { action2: { label: forOthers(more.files), run: more.run } } : {}), action: { label: tr("undo"), run: up.undo },
     text: all.length > 1 ? joined([changed(all[0], (s) => s.replace(/\.$/, "")), ...all.slice(1)], " · ") : all[0] });
 }
 
-/** The operation made these (`said`: what it says of them, piece by piece); what the other files got before or gets after is in the same message. */
-export function sayMade(ids: string[], said: string[], undo: () => void) {
-  up = { ids, said, undo };
+/** The operation made these (`said`: what it says of them, piece by piece; `more`: the other files it can be made for); what the other files got before or gets after is in the same message. */
+export function sayMade(ids: string[], said: string[], undo: () => void, more?: More) {
+  up = { ids, said, undo, more };
   for (const id of [...parts.keys()]) if (!ids.includes(id)) parts.delete(id);
   show();
   window.setTimeout(() => { if (up?.ids === ids && notice()) show(); }, 0);      // the colour rule's notice comes after the change

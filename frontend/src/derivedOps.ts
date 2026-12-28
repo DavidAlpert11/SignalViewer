@@ -7,7 +7,8 @@ import { activeTab, plotNumber, signalName, useApp } from "./store";
 import { translate } from "./i18n";
 import { commitWithMade, inTurn, madeSettled, recipeOf, refreshMade } from "./madeHistory";
 import { confirmAsk, prompt } from "./components/Overlays";
-import { forgetMade, sayMade } from "./madeMessage";
+import { forgetMade, linkedTo, sayLinked, sayMade, type More } from "./madeMessage";
+import { makeFor, openFor } from "./peers";
 import type { Workspace } from "./store/model";
 
 type Sig = RunInfo["signals"][number];
@@ -67,7 +68,12 @@ export function announceMade(ids: string[]) {
   if (!made.length) return;
   const all = made.map((s) => s.id);
   sayMade(all, [made.length === 1 ? tr("dsMade", { name: named(made[0].id) }) : tr("dsMadeN", { n: made.length }), ...whereDrawn(all)],
-    () => { void deleteMadeSignals(all); });
+    () => { void deleteMadeSignals(all); }, offered(all));
+}
+/** DRV-1 (owner, 2026-12-27: "now I want to apply it to the rest"): with Link operations off, made in the other files at a press. */
+function offered(ids: string[]): More | undefined {
+  const st = useApp.getState(), to = st.linkEdits ? [] : openFor(st.runs, ids);
+  return to.length ? { files: to.length, run: () => { void makeFor(ids, to, false, linkedTo).then((n) => { if (n) sayLinked(ids); }); } } : undefined;
 }
 
 /** Every made signal deleted: asked, by name and count (one press took 41 away, 2026-12-25); its Undo as of any other delete. */

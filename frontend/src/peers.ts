@@ -186,6 +186,20 @@ export function alsoTargets(runs: RunInfo[], id: string): { rec: Recording; has:
   return listRecordings(runs).filter((r) => r.id !== homeRec)
     .map((rec) => { const has = !!mapTo(runs, id, rec.id); return { rec, has, can: has || canMake(runs, id, rec.id) }; });
 }
+/** DRV-1: the other files made signals can be made for: each with whether one of them is missing there and can be made. */
+export interface OtherFile { rec: Recording; need: boolean; can: boolean }
+export function otherFiles(runs: RunInfo[], ids: string[]): OtherFile[] {
+  const out = new Map<string, OtherFile>();
+  for (const id of ids) for (const x of alsoTargets(runs, id)) {
+    const e = out.get(x.rec.id) ?? { rec: x.rec, need: false, can: false };
+    if (!x.has) { e.need = true; e.can ||= x.can; }
+    out.set(x.rec.id, e);
+  }
+  return [...out.values()];
+}
+/** The files where these can be made and are not yet. */
+export const openFor = (runs: RunInfo[], ids: string[]): string[] => otherFiles(runs, ids).filter((x) => x.need && x.can).map((x) => x.rec.id);
+
 /** Could `id` be made in file `to`: every free source there, a derived one made there or makeable. */
 function canMake(runs: RunInfo[], id: string, to: string, depth = 0): boolean {
   if (runOf(id) !== DERIVED) return !!mapTo(runs, id, to);
