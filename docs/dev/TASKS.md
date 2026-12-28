@@ -305,6 +305,9 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, wave 1 of 1.65 merged (A, B, C, D). Whole backend 5,971 green in 13 min 15 s (before the fixes that follow); Vitest 1,768, tsc, mypy, lint, arch, `mkdocs --strict` green. 27 e2e files, 192 tests (fx_quick_ops, derived_edits, signal_pairs, missing_choice, object_frames, discoverability, globe3d, sweeps_flow, link_set, update_rate, study_demo / loop / envelope, sweeps_run_flow / undo_results / two_programs / mid_study / run_settings / start_clean / example, map_objects / vectors / places_story_export, object_relations / templates, local_objects, student_review): green, one of mid_study only alone (*After wave 1*).
+  Two fresh readers: 38,456 computations of the old and the new engine the same; fixed after them: a tag that is no version (or not the code's) builds nothing; operations that did not come are asked for again and said; and in the tests -
+  the study runs that must be real, a night of them all with real programs, files the map of tests does not know. One gap closed was shown by a planted fault: missed before, caught now.
 - 2026-12-27 (night), 1.65 begun: wave 0 done (numbers above; this file cut; the card of an operation, 1,401 answers of 1.64 recorded and the same). The owner approved CMP-1 with two corrections, WCH-1, HIP-1. Checks: the card's backend files 139,
   Vitest of the area 60, e2e test_update_rate, test_derived_edits, test_link_set, test_fx_quick_ops, test_student_review, test_sweeps_flow (68 passed). Wave 1 started: A, B, C, D side by side.
 - 2026-12-27 (evening), planning 1.65: IMP-1, MENU-1 and DRV-1 reproduced in the app, MAP-1 measured (spec 1.65); no code of the app changed, no checks run.
