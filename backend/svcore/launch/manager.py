@@ -89,6 +89,7 @@ def entry(path: str, **more: Any) -> Dict[str, Any]:
     path = os.path.abspath(path)
     e = {"id": jobs.id_of(path), "study": path, "pid": os.getpid(), "born": study_lock._born(os.getpid()), "host": study_lock.host(),
          "began": time.time(), "at_once": None, "cores_per_run": 1, "priority": "normal", "paused": False, **more}
+    jobs.forget_asked(e["id"])
     jobs.write(e)
     return e
 

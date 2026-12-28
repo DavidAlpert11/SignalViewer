@@ -131,8 +131,6 @@ def _list(key: str, rdir: Optional[str]) -> None:
     """The manager's line in the list: the round's counts from its journal (cheap), and - D - a round that paused after its
     first failures is ended when nobody has been there to answer for an hour."""
     e = _ENTRY[key]
-    old = jobs.read(e["id"]) or {}
-    e.update({k: old[k] for k in ("at_once", "priority", "paused") if k in old})     # (what the user says of it is his)
     if rdir:
         j, rec = night.read(rdir), L._read_record(rdir)
         codes = {k: r["code"] for k, r in j["runs"].items() if r.get("code") is not None}
@@ -2862,7 +2860,7 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
     listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), at_once=int(typed) if typed else None,
                   cores_per_run=per if isinstance(per, int) and not isinstance(per, bool) and per > 1 else 1,
                   limit=None if sending or ask.get("action") == "next" else _limit_said(s, ask.get("max_rounds")), left=L.workers(s) or 0,
-                  here=L.workers(s) is not None)
+                  here=L.workers(s) is not None, workers=L.workers(s))
     jobs.write(listed)
     with runner(s):
         if sending:

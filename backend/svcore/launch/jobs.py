@@ -1,9 +1,10 @@
 """SWP-1: what runs in the background on this computer, and how its studies share the processor.
 
 `<app folder>/running/<id>.json`, one per study, is written by the study's manager process (svcore/launch/manager.py): who and
-since when, the round's counts (cheap to read: nobody works them out again), how it ended. An ended one stays until it has been
-told once. `at_once` (null: by the rule - the study's `local_workers`), `cores_per_run`, `priority` and `paused` are what the user
-says of it; `running_settings.json` beside the folder says how many cores of this computer are for runs.
+since when, the round's counts (cheap to read: nobody works them out again), how it ended. An ended one stays until it is
+dismissed. What the user says of it while it runs - `at_once` (null: by the rule), `cores_per_run`, `priority`, `paused` - is
+in `<id>.asked`, which the manager never writes (`change`); the first two are saved in the study too, one value. The
+`running_settings.json` beside the folder says how many cores of this computer are for runs.
 
 How many runs a study may have going is asked before each run starts (`slot`), and answered by one pure function (`allot`):
 runs that go on are never cut, a change is taken from the next run that starts."""
@@ -17,6 +18,7 @@ import time
 from contextlib import contextmanager
 from typing import Any, Dict, Iterator, List, Optional
 
+from svcore import study as studies
 from svcore import study_lock
 from svcore.atomic import atomic_write, read_text
 from svcore.launch import basics
@@ -38,12 +40,25 @@ def _file(job: str) -> str:
     return os.path.join(folder(), f"{job}.json")
 
 
-def read(job: str) -> Optional[Dict[str, Any]]:
+def _json(path: str) -> Dict[str, Any]:
     try:
-        d = json.loads(read_text(_file(job)))
-        return d if isinstance(d, dict) and d.get("id") == job else None
+        d = json.loads(read_text(path))
     except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _asked(job: str) -> str:
+    return os.path.join(folder(), f"{job}.asked")
+
+
+def read(job: str) -> Optional[Dict[str, Any]]:
+    """One study's entry, with what the user said of it since."""
+    d = _json(_file(job))
+    if d.get("id") != job:
         return None
+    said = _json(_asked(job))
+    return {**d, **said, **({"by_rule": True} if "at_once" in said and said["at_once"] is None else {})}
 
 
 def write(entry: Dict[str, Any]) -> None:
@@ -55,8 +70,17 @@ def write(entry: Dict[str, Any]) -> None:
 
 
 def remove(job: str) -> None:
+    for f in (_file(job), _asked(job)):
+        try:
+            os.unlink(f)
+        except OSError:
+            pass
+
+
+def forget_asked(job: str) -> None:
+    """A study that starts anew is not paused, and has no priority from before."""
     try:
-        os.unlink(_file(job))
+        os.unlink(_asked(job))
     except OSError:
         pass
 
@@ -130,23 +154,89 @@ def allot(studies_: List[Dict[str, Any]], cores: int) -> Dict[str, int]:
     return got
 
 
-def may_run(job: str, own: int) -> int:
-    """`allot` for this study, from the list and the settings. own: the runs at once its round was started with (the study's
-    number, or the default). Alone and nothing said of the computer's cores, its own number is kept as it is."""
-    live = [e for e in entries() if not e.get("ended_at") and e.get("host") == study_lock.host()]      # (this processor's)
+def _live() -> List[Dict[str, Any]]:
+    return [e for e in entries() if not e.get("ended_at") and e.get("host") == study_lock.host()]      # (this processor's)
+
+
+def _shares(live: List[Dict[str, Any]], me: Optional[str] = None, own: int = 0) -> Dict[str, int]:
+    """`allot` for the studies that run, with the computer's cores. me, own: the study that asks, and the runs at once its
+    round was started with. One study alone, and nothing said of the computer's cores: its own number is kept as it is."""
     computer = settings()
-    said = [{"id": e["id"], "most": e.get("at_once"), "per": e.get("cores_per_run"), "priority": e.get("priority"),
-             "paused": e.get("paused") or e["id"] != job and e.get("stuck"),        # (a round waiting for an answer needs no core)
-             "left": max(e.get("left") or 0, own) if e["id"] == job else e.get("left") or 0} for e in live]
-    if not any(x["id"] == job for x in said):
-        return own
+    said = [{"id": e["id"], "most": e.get("at_once"), "per": e.get("cores_per_run"), "priority": e.get("priority"), "left": e.get("left") or 0,
+             "paused": e.get("paused") or e["id"] != me and e.get("stuck")} for e in live]      # (a round waiting for an answer needs no core)
+    for x, e in zip(said, live):
+        if x["id"] == me:                                      # (the number may have been raised since the round began)
+            x["left"] = max(x["left"], x["most"] or own)
     cores = computer["cores"]
-    mine = next(x for x in said if x["id"] == job)
-    if mine["most"]:
-        mine["left"] = max(mine["left"], mine["most"])         # (the number may have been raised since the round began)
-    if not computer["set"] and not any(x["left"] for x in said if x["id"] != job):
-        cores = max(cores, (mine["most"] or own) * max(1, int(mine["per"] or 1)))
-    return allot(said, cores)[job]
+    wanting = [(x, e) for x, e in zip(said, live) if x["left"]]
+    if not computer["set"] and len(wanting) == 1:
+        x, e = wanting[0]
+        kept = 0 if e.get("by_rule") else x["most"] or (own if x["id"] == me else e.get("workers") or 0)
+        cores = max(cores, kept * max(1, int(x["per"] or 1)))
+    return allot(said, cores)
+
+
+def may_run(job: str, own: int) -> int:
+    """How many runs this study may have going now, from the list and the settings."""
+    return _shares(_live(), job, own).get(job, own)
+
+
+def view() -> Dict[str, Any]:
+    """The list as a person reads it: {running, ended, computer: {cores, set, of}, used}. Each running one with its `state`
+    (running | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now)
+    and `shared` (other studies run beside it)."""
+    all_ = entries()
+    live = [e for e in all_ if not e.get("ended_at")]
+    may = _shares([e for e in live if e.get("host") == study_lock.host()])
+    running = [{**e, "may": may.get(e["id"]), "shared": len(live) > 1,
+                "state": "paused" if e.get("paused") else "stuck" if e.get("stuck") else
+                "waiting" if e.get("here") and e.get("left") and not e.get("running") and not may.get(e["id"]) else "running"} for e in live]
+    computer = settings()
+    return {"running": running, "ended": [e for e in all_ if e.get("ended_at")], "computer": {**computer, "of": os.cpu_count() or 1},
+            "used": sum((e.get("running") or 0) * max(1, int(e.get("cores_per_run") or 1)) for e in running)}
+
+
+class Unknown(ValueError):
+    """No study of that id is in the list."""
+
+
+def change(job: str, what: Dict[str, Any]) -> None:
+    """What the user says of a study while it runs: {at_once: n | None (by the rule), cores_per_run: n, priority, paused}.
+    Taken from the next run that starts; runs that go on are never cut. The first two are saved in the study too."""
+    e = read(job)
+    if e is None:
+        raise Unknown(f"No study '{job}' is running (study-running lists them).")
+    for k, v in what.items():
+        whole = isinstance(v, int) and not isinstance(v, bool) and v >= 1
+        if not (k == "at_once" and (v is None or whole) or k == "cores_per_run" and whole
+                or k == "priority" and v in PRIORITIES or k == "paused" and isinstance(v, bool)):
+            raise ValueError(f"{k} = {v!r}: at_once and cores_per_run are numbers from 1, priority one of {', '.join(PRIORITIES)}.")
+    atomic_write(_asked(job), json.dumps({**_json(_asked(job)), **what}))
+    if {"at_once", "cores_per_run"} & what.keys() and os.path.isfile(e["study"]):
+        _keep_in_study(e["study"], what)
+
+
+def _keep_in_study(path: str, what: Dict[str, Any]) -> None:
+    s = studies.load(path)
+    lau = s.launcher
+    # ("by the rule" in a study that runs per run here only because it says a number keeps the number: without one it would
+    # start one command for the whole round)
+    if "at_once" in what and (what["at_once"] is not None or lau.submit_mode == "run"):
+        lau.local_workers = what["at_once"]
+    if "cores_per_run" in what:
+        if what["cores_per_run"] > 1:
+            lau.extra["cores_per_run"] = what["cores_per_run"]
+        else:
+            lau.extra.pop("cores_per_run", None)
+    studies.save(s)
+
+
+def set_computer(cores: Optional[int]) -> None:
+    """The computer's cores for runs; None: the default again (every core but one)."""
+    if cores is not None and (not isinstance(cores, int) or isinstance(cores, bool) or cores < 1):
+        raise ValueError(f"The computer's cores for runs: a number from 1, not {cores!r}.")
+    os.makedirs(os.path.dirname(settings_file()), exist_ok=True)
+    atomic_write(settings_file(), json.dumps({"cores": cores}))
 
 
 def pool_size(own: int) -> int:

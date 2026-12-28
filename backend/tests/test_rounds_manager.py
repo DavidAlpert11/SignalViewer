@@ -3,6 +3,7 @@ The real way - processes and the clock of the wall, as test_study_real_runs.py: 
 import json
 import os
 import signal
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -218,7 +219,8 @@ def test_the_list_says_what_runs_and_how_it_ended(tmp_path):
     over(p)
     got = until(lambda: listed()["ended"])
     assert [(x["id"], x["how"], x["running"]) for x in got] == [(e["id"], "stopped", 0)] and not listed()["running"]
-    assert client.post("/api/sweeps/running/seen", json={"ids": [e["id"]]}).json() == {"running": [], "ended": []}
+    left = client.post("/api/sweeps/running/seen", json={"ids": [e["id"]]}).json()
+    assert left["running"] == [] == left["ended"]
 
 
 def test_two_studies_each_with_its_own_manager(tmp_path):
@@ -331,3 +333,39 @@ def test_send_and_rerun_failed_are_a_managers_too(tmp_path):
     nothing = client.post("/api/sweeps/launcher/rerun-failed", json={"study_path": p})                  # refused: said by the call
     assert nothing.status_code == 409 and "no failed run" in nothing.json()["detail"]
     assert listed()["running"] == [] and not study_lock.leftovers(str(tmp_path))
+
+
+def journal(tmp_path, k=1):
+    """[(started, ended)] of the runs, from the round's own lines."""
+    return sorted((r["t0"], r.get("t1")) for r in night.read(str(tmp_path / "next" / f"round_{k}"))["runs"].values() if r.get("t0"))
+
+
+def test_the_number_at_once_a_pause_and_go_on_are_taken_while_it_runs(tmp_path):
+    p = make(tmp_path, "1:1:40", workers=1, first=40, all=0.5)
+    ran(p)
+    e = until(lambda: next((x for x in listed()["running"] if x.get("running") == 1), None))
+    assert (e["state"], e["may"], e["shared"], e["here"]) == ("running", 1, False, True)
+
+    def set_(**what):
+        r = client.post("/api/sweeps/running/set", json={"id": e["id"], "what": what})
+        assert r.status_code == 200, r.text
+        return r.json()["running"][0]
+    set_(at_once=3)
+    assert S.load(p).launcher.local_workers == 3                            # one value: the study's too
+    until(lambda: (look(p)["now"] or {}).get("running") == 3)
+    assert set_(paused=True)["state"] == "paused"
+    until(lambda: (look(p)["now"] or {}).get("running") == 0)                # what ran has ended, nothing new starts
+    n = len(journal(tmp_path))
+    time.sleep(2)
+    assert len(journal(tmp_path)) == n and look(p)["running"]
+    set_(paused=False, at_once=2, cores_per_run=2, priority="first")
+    s = S.load(p)
+    assert (s.launcher.local_workers, s.launcher.extra["cores_per_run"]) == (2, 2)
+    until(lambda: len(journal(tmp_path)) > n)
+    assert client.post("/api/sweeps/running/set", json={"id": "nothing", "what": {"paused": True}}).status_code == 404
+    assert client.post("/api/sweeps/running/set", json={"id": e["id"], "what": {"at_once": 0}}).status_code == 409
+    assert client.post("/api/sweeps/running/cores", json={"cores": 5}).json()["computer"]["cores"] == 5
+    ran(p, "stop_now")
+    over(p)
+    starts = [a for a, _ in journal(tmp_path)]
+    assert max(sum(1 for a, b in journal(tmp_path) if a <= t < (b or 1e18)) for t in starts) == 3

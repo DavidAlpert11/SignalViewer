@@ -401,11 +401,39 @@ def rounds_release():
 
 @router.get("/api/sweeps/running")
 def running_list():
-    """What runs in the background on this computer (svcore/launch/jobs.py), and what ended and was not told yet - each as
-    its manager last wrote it."""
+    """What runs in the background on this computer (svcore/launch/jobs.py `view`), and what ended and was not dismissed."""
     jobs.seen()
-    all_ = jobs.entries()
-    return {"running": [e for e in all_ if not e.get("ended_at")], "ended": [e for e in all_ if e.get("ended_at")]}
+    return jobs.view()
+
+
+class ChangeReq(BaseModel):
+    id: str
+    what: Dict[str, Any]                   # {at_once | cores_per_run | priority | paused}
+
+
+@router.post("/api/sweeps/running/set")
+def running_set(req: ChangeReq):
+    """Changed while it runs: taken from the next run that starts."""
+    try:
+        jobs.change(req.id, req.what)
+    except jobs.Unknown as e:
+        fail(404, str(e))
+    except (OSError, ValueError) as e:
+        fail(409, str(e))
+    return jobs.view()
+
+
+class CoresReq(BaseModel):
+    cores: Optional[int] = None            # None: the default again
+
+
+@router.post("/api/sweeps/running/cores")
+def running_cores(req: CoresReq):
+    try:
+        jobs.set_computer(req.cores)
+    except (OSError, ValueError) as e:
+        fail(409, str(e))
+    return jobs.view()
 
 
 class SeenReq(BaseModel):
