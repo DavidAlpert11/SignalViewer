@@ -7,6 +7,7 @@ import { useT } from "../../i18n";
 import { helpApi, type Check, type FieldHelpAnswer, type ReadValues, type Said } from "../../sweeps/helpApi";
 import { fixButtons, helpText, readText, saidText, stepLabel, type Area } from "../../sweeps/helpText";
 import { useStudyPanel } from "../../sweeps/studyStore";
+import { useAway } from "../Overlays";
 
 /** The "?" of a field. field: one of svcore/field_help.py WORDS; column: whose field it is; onPut: writes the example; more: what else is said there. */
 export function FieldHelp({ field, column, more, onPut }: { field: string; column?: string; more?: ReactNode; onPut?: (put: string) => void }) {
@@ -16,7 +17,6 @@ export function FieldHelp({ field, column, more, onPut }: { field: string; colum
   return (
     <>
       <button ref={btn} type="button" className={`fh-open${at ? " on" : ""}`} data-help={field} aria-label={`${t("hxOpen")} ${column ?? ""}`.trim()} title={t("hxOpen")} aria-expanded={!!at}
-        onMouseDown={(e) => e.stopPropagation()}
         onClick={(e) => { e.preventDefault(); e.stopPropagation(); setAt(at ? null : e.currentTarget.getBoundingClientRect()); }}>?</button>
       {at && <HelpBox field={field} column={column ?? ""} more={more} at={at} of={btn} onPut={onPut} onClose={() => setAt(null)} />}
     </>
@@ -33,13 +33,13 @@ function HelpBox({ field, column, more, at, of, onPut, onClose }: { field: strin
     helpApi.fieldHelp(useStudyPanel.getState().study, field, column).then((x) => { if (live) setA(x); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
   }, [field, column]);
+  useAway(() => [box.current, of.current], onClose);
   useEffect(() => {
-    const off = (e: Event) => { if (!box.current?.contains(e.target as Node)) onClose(); };
     // closed when its field scrolls away from it - not by any scroll (the end of the one that brought the field into view)
     const gone = () => { const b = of.current?.getBoundingClientRect(); if (!b || Math.abs(b.top - at.top) > 8 || Math.abs(b.left - at.left) > 8) onClose(); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    window.addEventListener("mousedown", off); window.addEventListener("keydown", esc, true); window.addEventListener("scroll", gone, true);
-    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc, true); window.removeEventListener("scroll", gone, true); };
+    window.addEventListener("keydown", esc, true); window.addEventListener("scroll", gone, true);
+    return () => { window.removeEventListener("keydown", esc, true); window.removeEventListener("scroll", gone, true); };
   }, [onClose, at, of]);
   const w = 340, up = at.bottom > window.innerHeight - 260;
   const left = Math.max(8, Math.min(at.left + at.width / 2 - w / 2, window.innerWidth - w - 8));

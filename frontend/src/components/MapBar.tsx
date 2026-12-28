@@ -4,6 +4,7 @@ import { useT, type TKey } from "../i18n";
 import { pairOf } from "../relation";
 import { RelationToggle } from "./RelationPanel";
 import MapStory from "./MapStory";
+import { useAway } from "./Overlays";
 
 /* M6: a small picture of what each camera does - drawn in the text colour, no hard-coded colours */
 function CamIcon({ m }: { m: "free" | "object" | "above" | "side" }) {
@@ -36,14 +37,7 @@ export default function MapBar({ plot, objects, onZoom, onFit, className, object
   const t = useT();
   const [more, setMore] = useState(false);
   const moreRef = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!more) return;
-    const away = (e: MouseEvent) => { if (!moreRef.current?.contains(e.target as Node)) setMore(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") setMore(false); };
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc); };
-  }, [more]);
+  useAway(() => [moreRef.current], () => setMore(false), more, true);
   // the data box sits under the bar, however many rows the bar takes (Hebrew, a narrow plot: three) - it
   // was at a fixed 84 px and covered the bar's last row
   const barRef = useRef<HTMLDivElement>(null);

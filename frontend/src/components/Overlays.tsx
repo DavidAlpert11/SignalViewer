@@ -8,30 +8,61 @@ import { focusBefore, giveFocusBack, keyboardFocused } from "../keys";
 /** Escape closes a dialog wherever the keyboard focus is (not only inside the dialog). */
 // Esc closes only the LAST opened of the open dialogs: a dialog opened from another one (ƒ beside a
 // signal opens the change dialog over the map-object dialog) used to close both at once
-const escStack: { current: () => void }[] = [];
+const escStack: { current: () => void; first: boolean }[] = [];
 let escListening = false;
 function onEscape(e: KeyboardEvent) {
   if (e.key !== "Escape" || !escStack.length) return;
   e.stopPropagation();
   escStack[escStack.length - 1].current();
 }
+/** An open menu or list has Escape before anything the page does with it (a field in a dialog keeps its own first). */
+function onEscapeFirst(e: KeyboardEvent) {
+  if (escStack[escStack.length - 1]?.first) onEscape(e);
+}
 
 /** true while a dialog takes Escape - the app's own Escape (notices, selection) then waits */
 export const escapeTaken = () => escStack.length > 0;
 
-export function useEscape(close: () => void, active = true) {
+export function useEscape(close: () => void, active = true, first = false) {
   const ref = useRef(close);
   useEffect(() => { ref.current = close; }, [close]);   // the newest close, without re-stacking
   useEffect(() => {
     if (!active) return;
-    const entry = { current: () => ref.current() };
+    const entry = { current: () => ref.current(), first };
     escStack.push(entry);
-    if (!escListening) { window.addEventListener("keydown", onEscape); escListening = true; }
+    if (!escListening) { window.addEventListener("keydown", onEscapeFirst, true); window.addEventListener("keydown", onEscape); escListening = true; }
     return () => {
       const i = escStack.indexOf(entry);
       if (i >= 0) escStack.splice(i, 1);
     };
-  }, [active]);
+  }, [active, first]);
+}
+
+/* ------------------------------------------------------------ closed by a press outside (MENU-1) */
+const LAYER = ".scrim, .menu.ctx, .popover";
+
+/** What stands open over the page - a menu, a list, a small box - closes at a press anywhere outside `inside` (itself, and
+ *  the button that shuts it). The press is `pointerdown`, before anyone has it: the 3D map cancels it, so the browser never
+ *  sends `mousedown` from there, and a dialog keeps its own `mousedown` to itself. The press goes on to what it was for.
+ *  A press in what was opened from it (a dialog, a menu) is no press outside. `menu`: over the plots and gone as easily -
+ *  the wheel outside it closes it too, and so does Escape. */
+export function useAway(inside: () => (Element | null | undefined)[], close: (e?: Event) => void, active = true, menu = false) {
+  const now = useRef({ inside, close });
+  useEffect(() => { now.current = { inside, close }; });
+  useEffect(() => {
+    if (!active) return;
+    const under = new Set(document.querySelectorAll(LAYER));
+    const away = (e: Event) => {
+      const at = e.target;
+      if (!(at instanceof Element) || now.current.inside().some((x) => x?.contains(at))) return;
+      const layer = at.closest(LAYER);
+      if (!layer || under.has(layer)) now.current.close(e);
+    };
+    window.addEventListener("pointerdown", away, true);
+    if (menu) window.addEventListener("wheel", away, { capture: true, passive: true });
+    return () => { window.removeEventListener("pointerdown", away, true); window.removeEventListener("wheel", away, true); };
+  }, [active, menu]);
+  useEscape(close, active && menu, true);
 }
 
 /* ------------------------------------------------------------ dialog focus (F18) */
@@ -95,6 +126,8 @@ export function openMenu(e: React.MouseEvent, items: MenuItem[]) {
   useApp.setState({ menu: r && r.height > 0 && r.height < 80 ? { x: r.left, y: r.bottom + 4, items } : { x: e.clientX, y: e.clientY, items } });
 }
 
+const closeMenu = () => useApp.setState({ menu: null });
+
 export function ContextMenu() {
   const menu = useApp((s) => s.menu);
   const ref = useRef<HTMLDivElement>(null);
@@ -103,6 +136,7 @@ export function ContextMenu() {
   const [sub, setSub] = useState<number | null>(null);       // the open submenu (T21b)
   const [subFlip, setSubFlip] = useState({ side: false, up: 0 });
   useEffect(() => { setSub(null); }, [menu]);
+  useAway(() => [ref.current], closeMenu, !!menu, true);
   // a submenu that would leave the window opens on the other side / higher
   useEffect(() => {
     const el = subRef.current;
@@ -118,14 +152,7 @@ export function ContextMenu() {
     // KB-1: the focus goes back to what opened the menu when it closes with nothing else taking it (Esc, a click away)
     const at = document.activeElement as HTMLElement | null;
     const opener = at && at !== document.body ? { el: at, kb: keyboardFocused(at) } : null;
-    const close = () => useApp.setState({ menu: null });
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    // capture phase: dialogs stop mousedown from bubbling, so a menu opened inside a dialog
-    // (the template library's "New") must still close when clicking anywhere outside it
-    const outside = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) close(); };
-    window.addEventListener("mousedown", outside, true);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("blur", close);
+    window.addEventListener("blur", closeMenu);
     // keep inside the window
     const el = ref.current;
     const w = el?.offsetWidth ?? 220, h = el?.offsetHeight ?? 200;
@@ -133,7 +160,7 @@ export function ContextMenu() {
     // FI 14: the keyboard in the menu at once - its first item focused, the arrows move from there
     el?.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true });
     return () => {
-      window.removeEventListener("mousedown", outside, true); window.removeEventListener("keydown", onKey); window.removeEventListener("blur", close);
+      window.removeEventListener("blur", closeMenu);
       window.setTimeout(() => giveFocusBack(opener), 0);          // (after the Enter that chose an item: it must not press the opener)
     };
   }, [menu]);

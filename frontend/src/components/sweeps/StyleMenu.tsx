@@ -1,13 +1,13 @@
 /* How the plots look (S12): the colour map, a point's size and opacity, the grid and its minor
    lines, the numbers on a map's cells - one style for the study's maps, point plots and *Which
    parameter matters*, kept with it and used by the report. Only the choices a plot uses are shown. */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { CMAPS, rampCssOf, type Cmap } from "../../sweeps/colors";
 import type { PlotStyle } from "../../sweeps/model";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { styleOf } from "../../sweeps/view";
-import { useEscape } from "../Overlays";
+import { useAway, useEscape } from "../Overlays";
 
 type Part = "cmap" | "points" | "grid" | "numbers";
 
@@ -16,12 +16,7 @@ export default function StyleMenu({ study, parts }: { study: Study; parts: Part[
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEscape(() => setOpen(false), open);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
-    window.addEventListener("mousedown", away);
-    return () => window.removeEventListener("mousedown", away);
-  }, [open]);
+  useAway(() => [box.current], () => setOpen(false), open);
   const st = styleOf(study);
   const set = (p: Partial<PlotStyle>) => useSweeps.getState().setView({ style: { ...(study.view.style ?? {}), ...p } });
   return (

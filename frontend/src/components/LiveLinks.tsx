@@ -9,6 +9,7 @@ import { mavlinkConnect, mavlinkDisconnect } from "../mavlink";
 import { getPref, setPref } from "../prefs";
 import { pickPath, useApp } from "../store";
 import type { Structure } from "../store/model";
+import { useAway } from "./Overlays";
 
 /* LM-1: the live links in one place - File ▾ → Live links and settings… (and the pills beside Live). One form connects
    any link: what the messages are (bytes, a structure of the library, MAVLink, a structure file) and the connection;
@@ -187,12 +188,11 @@ export default function LiveLinks({ onClose }: { onClose: () => void }) {
   const mav = useApp((s) => s.mavlink);
   const link = useApp((s) => s.rawlink);
   const mavOn = !!mav?.running, linkOn = !!link?.running;
+  useAway(() => [box.current], onClose);
   useEffect(() => {
-    const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) onClose(); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };   // also when no control inside has focus
-    window.addEventListener("mousedown", off);
     window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc); };
+    return () => window.removeEventListener("keydown", esc);
   }, [onClose]);
   const rtl = document.documentElement.dir === "rtl";
   // taller than the window: scroll inside, so "Listen" stays reachable

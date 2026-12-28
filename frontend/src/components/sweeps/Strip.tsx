@@ -5,7 +5,7 @@
 import { joined } from "../../i18n/drawn";
 import { setSaid } from "../../sweeps/conclusion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { useEscape } from "../Overlays";
+import { openMenu, useAway, useEscape } from "../Overlays";
 import { said as saidBy } from "../../sweeps/conclusion";
 import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp, type MenuItem } from "../../store";
@@ -20,7 +20,6 @@ import { bestNumber, bestOfNew, noneNew, chipKey, chipName, chipState, cutText, 
 import { setScreen, useScreen, useStripDetails } from "../../sweeps/screen";
 import type { Chip, Cut, StripAnswer } from "../../sweeps/stripApi";
 import { noStar, partOf } from "../../sweeps/coverage";
-import { openMenu } from "../Overlays";
 import StripField from "./StripField";
 import StripTable from "./StripTable";
 import StripDetails from "./StripDetails";
@@ -40,12 +39,7 @@ export default function Strip({ study, place, got, lacking, notes = [], told = [
   const [asked, setAsked] = useState<Asked[]>([]);
   // over the page: a press beside it, Escape or another step closes it
   const box = useRef<HTMLElement>(null), shut = useCallback(() => useStripDetails.setState({ open: false }), []);
-  useEffect(() => {
-    if (!open) return;
-    const off = (e: MouseEvent) => { const at = e.target as Element; if (at.closest?.(".fr") && !box.current?.contains(at)) shut(); };
-    window.addEventListener("mousedown", off);
-    return () => window.removeEventListener("mousedown", off);
-  }, [open, shut]);
+  useAway(() => [box.current], (e) => { if ((e?.target as Element | null)?.closest(".fr")) shut(); }, open);
   useEffect(() => shut, [shut]);
   useEscape(shut, open);
   if (!s) return <section className="tp-strip" data-place={place} data-busy={busy ? "1" : "0"} aria-label={t("tpLabel")}>{!busy && error && <span className="hint">{error}</span>}

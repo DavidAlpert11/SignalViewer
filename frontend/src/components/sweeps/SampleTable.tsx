@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
+import { useAway } from "../Overlays";
 
 const SAMPLE: { name: string; role: "hold" | "param" | "output" }[] = [
   { name: "scenario_wind_mps", role: "hold" }, { name: "kp_roll", role: "param" }, { name: "scenario_gusts", role: "hold" },
@@ -18,18 +19,18 @@ const ROWS = [
 export default function SampleTable() {
   const t = useT();
   const [at, setAt] = useState<DOMRect | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null), btn = useRef<HTMLButtonElement>(null);
+  useAway(() => [box.current, btn.current], () => setAt(null), !!at);
   useEffect(() => {
     if (!at) return;
-    const off = (e: Event) => { if (!box.current?.contains(e.target as Node)) setAt(null); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setAt(null); } };
-    window.addEventListener("mousedown", off); window.addEventListener("keydown", esc, true);
-    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc, true); };
+    window.addEventListener("keydown", esc, true);
+    return () => window.removeEventListener("keydown", esc, true);
   }, [at]);
   const w = Math.min(760, window.innerWidth - 16);
   return <>
-    <button type="button" className={`fh-open ss-sample-open${at ? " on" : ""}`} aria-label={t("ssSample")} title={t("ssSample")} aria-expanded={!!at}
-      onMouseDown={(e) => e.stopPropagation()} onClick={(e) => setAt(at ? null : e.currentTarget.getBoundingClientRect())}>?</button>
+    <button ref={btn} type="button" className={`fh-open ss-sample-open${at ? " on" : ""}`} aria-label={t("ssSample")} title={t("ssSample")} aria-expanded={!!at}
+      onClick={(e) => setAt(at ? null : e.currentTarget.getBoundingClientRect())}>?</button>
     {at && createPortal(
       <div className="popover fh-box ss-sample" ref={box} role="dialog" aria-label={t("ssSample")}
         style={{ top: at.bottom + 6, width: w, left: Math.max(8, Math.min(at.left + at.width / 2 - w / 2, window.innerWidth - w - 8)) }}>
