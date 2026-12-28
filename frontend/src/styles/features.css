@@ -727,7 +727,7 @@
 .pv-when { white-space: nowrap; }
 /* WCH-1: when each parted as a bar on one time axis (left to right in Hebrew too, as every time axis) */
 .pv-lane { display: block; position: relative; direction: ltr; width: 150px; height: 9px; margin: 3px 0 0; margin-inline-start: auto; border-inline: 1px solid var(--line-strong); background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat; }
-.pv-win { position: absolute; top: 1px; bottom: 1px; border-radius: 2px; background: var(--select); }
+.pv-win { position: absolute; top: 1px; bottom: 1px; border-radius: var(--r-xs); background: var(--select); }
 .pv-lane.vague .pv-win { background: none; border: 1px dashed var(--muted); }
 .pv-vague { display: block; }
 .wc-what.other { color: var(--ink); } .wc-obar.other, .wc-odot.other { background: var(--select); }

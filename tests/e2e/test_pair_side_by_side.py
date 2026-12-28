@@ -30,6 +30,7 @@ def test_one_object_until_a_second_is_chosen_then_side_by_side(gl, env):      # 
     gl.wait_for_selector(".pair-table")
     cells = lambda k: [x.strip() for x in gl.locator(f"[data-pair={k}] td").all_inner_texts()]      # noqa: E731
     gl.wait_for_function("document.querySelector('[data-pair=globeAlt] .pair-d').innerText === '+40.0'")
+    gl.wait_for_function("['g3Hdg', 'g3Roll', 'g3Gs'].every(k => document.querySelectorAll(`[data-pair=${k}] td`).length === 3) && document.querySelector('[data-pair=g3Roll] .pair-d').innerText === '+10.0'")
     assert cells("globeAlt") == ["500.0 m", "+40.0", "540.0 m"] and cells("g3Hdg")[0] == "0.0°" and cells("g3Hdg")[2] == "180.0°" and cells("g3Roll")[1] == "+10.0"
     assert cells("g3Gs")[0].startswith("50.") and cells("g3Gs")[2].startswith("40.")
     top = gl.locator(".pair-top").inner_text()

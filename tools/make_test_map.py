@@ -36,10 +36,11 @@ PHASES = ("setup", "call", "teardown")
 START = .03                                                              # what a test costs beside its own time (pytest, the report)
 # in core whatever they add, beside SECONDS: every way of choosing the next round with every way of running it, each pair once
 # ... and what must never break, a few seconds each: nothing is sent when offline, no other page calls the app, old sessions open, a save that fails loses
-# nothing, no point is left out of a picture, every operation answers as it did
+# nothing, no point is left out of a picture, every operation answers as it did - and the rules of the screen's own files, which no changed line of Python leads to
 ALWAYS = ("backend/tests/test_study_cases.py::test_every_engine_with_every_run_mode[", *(f"backend/tests/test_{f}" for f in (
     "offline_switch.py::", "local_only.py::", "needle.py::", "compat_157.py::", "session_beside.py::", "operations_sessions.py::", "operations_same.py::",
-    "state_hold.py::test_old_session", "atomic_write.py::test_session_save", "updates.py::test_online_gated", "confluence.py::test_sv_offline", "elevation_sources.py::")))
+    "state_hold.py::test_old_session", "atomic_write.py::test_session_save", "updates.py::test_online_gated", "confluence.py::test_sv_offline", "elevation_sources.py::",
+    "design_tokens.py::", "hebrew_glossary.py::")))
 SYSTEM = re.compile(r"/test_(updates?|package|release)_\w*\.py::")        # beside every test that started a program
 
 

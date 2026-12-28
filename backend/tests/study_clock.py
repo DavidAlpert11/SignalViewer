@@ -57,10 +57,10 @@ def _cpu(thread):
 
 
 def _runs(thread):
-    """Told to go on, and not on a processor yet (Linux says it): it works."""
+    """Told to go on, and not on a processor yet, or waiting for the disk (Linux says both): it works."""
     try:
         with open(f"/proc/self/task/{thread.native_id}/stat", "rb") as f:
-            return f.read().rpartition(b") ")[2][:1] == b"R"
+            return f.read().rpartition(b") ")[2][:1] in (b"R", b"D")
     except OSError:
         return False
 

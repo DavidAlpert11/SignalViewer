@@ -459,7 +459,9 @@ def test_merge_now_while_the_round_ends_never_runs_two_merges_at_once(tmp_path):
     a.join(30)
     b.join(30)
     assert not errors
-    lines = (tmp_path / "merges.txt").read_text().split()
+    t0 = time.time()
+    while len(lines := (tmp_path / "merges.txt").read_text().split()) % 2 and time.time() - t0 < 20:       # (one more look may merge once more: to its end)
+        time.sleep(0.1)
     assert lines == ["start", "end"] * (len(lines) // 2) and len(lines) >= 2     # one after the other, never two at once
     st = L.status(S.load(s.path))
     assert st["report"]["ended"]["reason"] == "results_in" and not st["report"]["partial"]

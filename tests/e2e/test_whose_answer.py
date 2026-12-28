@@ -62,6 +62,17 @@ def _brought(pg, name, n):
 
 
 def _one(pg, name, n):
+    """Everything on the screen is of `name` - the parts come one after another: looked at again until they are, or said as they stay."""
+    for left in range(40, -1, -1):
+        try:
+            return _seen_one(pg, name, n)
+        except AssertionError:
+            if not left:
+                raise
+            pg.wait_for_timeout(250)
+
+
+def _seen_one(pg, name, n):
     got = pg.evaluate(SEEN)
     others = [w for k, w in WORD.items() if k != name]
     stem = name[:-4]
