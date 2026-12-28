@@ -260,7 +260,7 @@ async function itsRuns(my: number): Promise<void> {
   const { path } = await studyApi.wholeTable(s.path, s.study.tables[0].id);
   if (!isDoc(my)) return;
   const at = stepNow();
-  await showStudyFile(path, s.study.tables[0].id);
+  await showStudyFile(path, s.study.tables[0].id, true);
   const now = flowAsked();
   // Run and Columns are the study's with a table or without; a step clicked meanwhile wins
   if (isDoc(my)) goFlow(now.n !== was && now.to ? now.to : at);
@@ -480,15 +480,16 @@ let askedBy = "";                        // the table whose own edit is being wr
 
 /** A file of the study's tables (a round's results) shown in the Data step: the open table read from it, or opened
  *  now as that study table (its roles and goal, C11). The navigator's rounds and the first results (SF1). */
-async function showStudyFile(file: string, table?: string): Promise<void> {
+/** `stay`: it opens by itself - the step the person is on stays, not for a moment another. */
+async function showStudyFile(file: string, table?: string, stay = false): Promise<void> {
   const st = useSweeps.getState();
   const i = st.studies.findIndex((s) => s.path === file || s.tables.some((tb) => recipeFiles(tb.recipe).includes(file)));
   if (i < 0) {
-    await st.open(file, undefined, table);
+    await st.open(file, undefined, table, stay);
     if (table) applyStudyTable(useSweeps.getState().active, table);
   }
   useSweeps.setState({ active: i < 0 ? useSweeps.getState().active : i, part: "table" });
-  useSweeps.getState().setView({ step: "raw" });
+  if (!stay) useSweeps.getState().setView({ step: "raw" });
 }
 
 /** EV0f: a system's one table (every round's runs, a `round` column) shown in the Data step - written again from its

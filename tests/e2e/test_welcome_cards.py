@@ -250,8 +250,7 @@ def test_the_examples_menu_in_hebrew(pg):
     import re
     assert all(re.search("[֐-׿]", text) for text in texts), texts
     assert len(set(texts)) == 28                                           # no two alike
-    box = pg.locator(".menu.ctx.sub").bounding_box()
-    assert box["y"] >= 0 and box["y"] + box["height"] <= 900 and box["x"] >= 0, box      # the whole list on screen
+    pg.wait_for_function("(() => { const r = document.querySelector('.menu.ctx.sub').getBoundingClientRect(); return r.y >= 0 && r.bottom <= 900 && r.x >= 0; })()")      # the whole list on screen
     pg.locator(".menu.ctx.sub button").nth(15).click()                     # the CAN bus (the sixteenth entry)
     pg.wait_for_selector(".demo-guide[data-demo='canBus'] .demo-next", timeout=30000)
     assert re.search("[֐-׿]", pg.locator(".demo-guide .demo-text").inner_text())

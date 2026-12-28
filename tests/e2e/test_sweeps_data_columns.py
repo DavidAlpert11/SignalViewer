@@ -243,7 +243,7 @@ def test_goal_rows_edited_together_and_the_column_search(pg):
     pg.wait_for_selector(".sw-complete-list li:has-text('overshoot_pct')")
     assert "output" in pg.locator(".sw-complete-list li").first.inner_text().lower()
     box.press("Enter")
-    assert box.input_value() == "overshoot_pct"
+    pg.wait_for_function("[...document.querySelectorAll(\".sw-cond input[aria-label='Column']\")].at(-1)?.value === 'overshoot_pct'")
 
 
 def test_show_holds_and_the_ticked_ones_run_again(pg):

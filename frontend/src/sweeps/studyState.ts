@@ -246,7 +246,7 @@ export interface SweepsState {
   active: number;
   busy: boolean;
   error: string;
-  open: (path: string, saved?: SavedStudy, /** the table of the study in hand it is */ studyTable?: string) => Promise<void>;
+  open: (path: string, saved?: SavedStudy, /** the table of the study in hand it is */ studyTable?: string, /** it opens by itself: on the step the person is on */ stay?: boolean) => Promise<void>;
   /** the templates dialog is open */
   templatesOpen: boolean;
   /** *How the file is read* is open (components/sweeps/FileRead.tsx) */

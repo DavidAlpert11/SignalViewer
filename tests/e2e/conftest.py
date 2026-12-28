@@ -63,6 +63,32 @@ def _playwright():
         yield p
 
 
+def slowed(browser, times, lag):
+    """SV_SLOW=6: every page as on a machine so many times slower; SV_LAG=300: every answer of the server so many ms later - what fails only on GitHub's machines
+    fails here."""
+    if times <= 1 and not lag:
+        return browser
+
+    def slow(new):
+        def made(*a, **kw):
+            pg = new(*a, **kw)
+            cdp = pg.context.new_cdp_session(pg)
+            cdp.send("Emulation.setCPUThrottlingRate", {"rate": times})
+            if lag:
+                cdp.send("Network.enable")
+                cdp.send("Network.emulateNetworkConditions", {"offline": False, "latency": lag, "downloadThroughput": -1, "uploadThroughput": -1})
+            return pg
+        return made
+    new_context = browser.new_context
+
+    def context(*a, **kw):
+        ctx = new_context(*a, **kw)
+        ctx.new_page = slow(ctx.new_page)
+        return ctx
+    browser.new_context, browser.new_page = context, slow(browser.new_page)
+    return browser
+
+
 class _Browsers:
     def __init__(self, p):
         self.p, self.live = p, {}
@@ -73,7 +99,7 @@ class _Browsers:
         if b is None or not b.is_connected():
             exe = os.environ.get("SV_CHROMIUM")
             b = self.p.chromium.launch(args=list(args), **({"executable_path": exe} if exe else {}))
-            self.live[key] = b
+            self.live[key] = slowed(b, float(os.environ.get("SV_SLOW") or 1), float(os.environ.get("SV_LAG") or 0))
         return b
 
     def close(self):

@@ -142,7 +142,7 @@ def test_made_signal_renamed_deleted_and_grouped_from_the_list(pg):
     sig(pg, "twice").click(button="right")
     menu_item(pg, "Rename")
     pg.locator(".dialog input").first.fill("doubled"); pg.keyboard.press("Enter")
-    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals[0].sig === 'derived/doubled'")
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].signals[0]?.sig === 'derived/doubled'")
     # a group, nested by its name
     sig(pg, "doubled").click(button="right")
     pg.locator(".menu.ctx button", has_text="Add to a group").first.hover()

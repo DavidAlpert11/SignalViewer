@@ -6,7 +6,7 @@
    Every change to the roles or the question asks the server again (debounced); a change to the
    view only redraws. */
 import { heldOf } from "./coverage";
-import { PLAN_PARTS, flowStep, type FlowAt, type FlowStep } from "./flow";
+import { PLAN_PARTS, flowGo, flowStep, type FlowAt, type FlowStep } from "./flow";
 import { columnsOf, landed, named } from "./heldSets";
 import { freeColor, freeze, fromBrush, groupMask, setIds, upgradeGroups, type Group } from "./groups";
 import { create } from "zustand";
@@ -171,7 +171,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       .catch((e) => set({ error: (e as Error).message }));
   };
   /** a table the server opened, as a new study: the user's remembered roles, or a saved study's */
-  const add = (r: SweepOpened, kept?: SavedStudy, extra?: Partial<Study>) => {
+  const add = (r: SweepOpened, kept?: SavedStudy, extra?: Partial<Study>, stay = false) => {
     const saved = kept && savedNow(kept, r);
     const mem = getPrefValue<Record<string, { role: Role; scale: Scale }>>(memoryKey(r.columns)) ?? {};
     const from = saved ? Object.fromEntries(saved.columns.map((c) => [c.name, c])) : mem;
@@ -193,6 +193,14 @@ export const useSweeps = create<SweepsState>((set, get) => {
       use: 0, shown: 0, picked: [], ...extra };
     // the table always opens; with no parameter column yet, the columns come first - say which they are
     if (!columns.some((c) => c.role === "param")) study.view = { ...study.view, left: "columns" };
+    // a study's table opens by itself while the person is on another step (Columns, Run): it opens on that step - for a moment on Data, the page
+    // was built anew and what was being typed on it was gone
+    if (stay) {
+      const now = get(), shown = now.studies[now.active]?.view;
+      const at = { common: now.common.open, systems: now.common.study?.tables.length ?? 0 };
+      const step = flowStep({ ...at, part: now.part, table: shown ? { step: shown.step, center: shown.center } : null });
+      study.view = { ...study.view, ...flowGo({ ...at, part: "table", table: { step: study.view.step, center: study.view.center } }, step)?.view };
+    }
     if (!saved) study.offer = get().templates.find((t) => fits(t, columns))?.name ?? null;
     set((st) => ({ studies: [...st.studies, study], active: st.studies.length, busy: false, closed: study.studyTable ? st.closed : withoutClosed(st.closed, r.path) }));
     if (Object.keys(from).length) refreshSummary();
@@ -206,7 +214,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     get().evaluate();
   };
   /** open a table as a new study (and merge what a saved study merged); throws what went wrong */
-  const openOne = async (path: string, saved?: SavedStudy, studyTable?: string) => {
+  const openOne = async (path: string, saved?: SavedStudy, studyTable?: string, stay = false) => {
     if (!get().templates.length) await get().loadTemplates();
     if (saved?.tables?.length) {
       // a study saved with its tables (2026-11-02): each made again from its recipe, the one in use last
@@ -226,7 +234,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
       return;
     }
     const r = await sweepApi.open(path);
-    add(r, saved, studyTable ? { studyTable } : undefined);      // (the study's own from its first moment on screen)
+    add(r, saved, studyTable ? { studyTable } : undefined, stay);      // (the study's own from its first moment on screen)
     for (const m of saved?.merged ?? []) await get().merge(m.path, m.prefer);
     await keptByRun(saved);
   };
@@ -254,7 +262,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
     busy: false,
     error: "",
 
-    open: async (path, saved, studyTable) => {
+    open: async (path, saved, studyTable, stay) => {
       // the same file again: its tab, with the goal, the limits and the decision it has - never a second one beside it that has none
       const there = saved || studyTable ? -1 : get().studies.findIndex((s) => !s.studyTable && samePath(s.path, path));
       if (there >= 0) {
@@ -274,7 +282,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
         // what was set on this file before its tab was closed, or before the app was: it is the file's
         if (!saved && !studyTable) { await lastRun().catch(() => null); }
         const left = saved || studyTable ? undefined : closedOf(get().closed, path);
-        await openOne(path, saved ?? left, studyTable);
+        await openOne(path, saved ?? left, studyTable, stay);
         if (left) {
           const lang = useApp.getState().lang;
           useApp.getState().toast({ kind: "info", key: FILE_NOTICE, ms: 12000, text: translate(lang, "swBackAsLeft", { name: get().studies[get().active].name }), action: { label: translate(lang, "swStartOver"), run: () => get().resetStudy() } });

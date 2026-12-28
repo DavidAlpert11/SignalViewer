@@ -143,6 +143,7 @@ def test_the_table_and_the_csv_hold_what_was_kept(opened):
     pg.click("#more")
     assert pg.locator("#tb tbody tr").count() == N and not pg.locator("#more").is_visible()
     drag(pg, "terrain", 0, .5)
+    pg.wait_for_function("window.__svPlotPage.kept().length === 200")
     word = df.terrain[kept(pg)[0]]
     assert sorted(kept(pg)) == df.index[df.terrain == word].tolist() and word in pg.locator("#chips").inner_text()
     pg.locator("#tb th", has_text="tau").click(); pg.locator("#tb th", has_text="tau").click()

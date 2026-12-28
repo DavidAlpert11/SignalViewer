@@ -150,6 +150,19 @@ def test_what_is_typed_is_not_lost_when_the_study_changes_under_it(pg):
     pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='Kf'] .pl-text\").value === '7, 8'")
 
 
+def test_the_page_stays_while_the_studys_table_opens_by_itself(pg):
+    """A study with rounds opens its table by itself a moment later. The Columns step was left for Data and come back to: the page was built anew, what was being
+    typed was gone and the caret with it."""
+    _two_rounds(pg, "ms_opens")
+    _what_varies(pg)
+    pg.locator(".pl-new").click()
+    pg.evaluate("window.__field = document.querySelector('.pl-new')")
+    pg.keyboard.type("K")
+    pg.wait_for_function("window.__svSweeps.state().studies.length === 1 && !!window.__svSweeps.state().studies[0].answer", timeout=60000)
+    pg.keyboard.type("f")
+    assert pg.evaluate("window.__field.isConnected && document.activeElement === window.__field && window.__field.value") == "Kf"
+
+
 def test_one_editor_after_the_rounds_with_the_table_open(pg):
     """SF-3: with the study's table open the Columns step is the study's own editor, as before round 1 (it was another
     screen, with no + Column, no File and another order): what the program wrote, an input added - its value then asked

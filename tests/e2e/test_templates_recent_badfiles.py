@@ -19,7 +19,11 @@ def test_templates_in_file_panel_for_csv(pg):
     assert strip.locator(".chipbtn").count() >= 1               # at least "Quick look"
     strip.locator(".chipbtn").first.click(button="right")         # T48: right-click = the library on it
     pg.wait_for_selector(".tpl-lib .tpl-details")
-    pg.keyboard.press("Escape")
+    for _ in range(20):                                            # (the library may be on the screen a moment before it listens to the keyboard)
+        pg.keyboard.press("Escape")
+        if not pg.locator(".tpl-lib").count():
+            break
+        pg.wait_for_timeout(250)
     strip.locator(".chipbtn").first.click()                       # a click opens it at once (one file)
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.signals.length))")
     template_strip(pg)                                            # 26.U3: folded once something is plotted
