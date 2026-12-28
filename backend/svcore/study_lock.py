@@ -29,6 +29,8 @@ WRITE_STALE_S = 15.0                      # a save takes milliseconds: a write l
 _HELD: Dict[str, str] = {}                # lock file -> token, held by this process
 _IN: Dict[str, int] = {}                  # lock file -> how many blocks of this process are inside `running`
 _TAKE = threading.Lock()                  # one thread at a time takes or lets go
+_HANDING: set = set()                     # lock files this process took for a manager it starts, until the manager has them
+MANAGER = "rounds"                        # `by` of the app's manager process (svcore/launch/manager.py)
 _GUARD = threading.Lock()
 _WRITE: Dict[str, Any] = {}               # study path -> this process's own lock (threads)
 _DEPTH = threading.local()
@@ -44,7 +46,7 @@ class StudyBusy(RuntimeError):
 
 
 def busy_text(info: Dict[str, Any]) -> str:
-    who = "the command line" if info.get("by") == "cli" else "another Signal Viewer window"
+    who = "the command line" if info.get("by") == "cli" else "Signal Viewer (in the background)" if info.get("by") == MANAGER else "another Signal Viewer window"
     far = info.get("host") not in (None, host())
     what = f"round {info['round']} of this study" if info.get("round") else "this study"
     text = (f"Not started: {who} is running {what} (process {info.get('pid')} on {info.get('host')}, since "
@@ -176,6 +178,69 @@ def held(study_path: str) -> bool:
     return lock_file(study_path) in _HELD
 
 
+def entered(study_path: str) -> bool:
+    """A block of this process is inside `running` for the study."""
+    return lock_file(study_path) in _IN
+
+
+# ------------------------------------------------------------------ the app's manager process: the lock passes to it
+
+def take_over(study_path: str, token: str) -> None:
+    """In the manager: the lock the app took for it is its own now (the same token, so a stop already asked is heard).
+    Raises StudyBusy when the lock is not that one any more."""
+    file = lock_file(study_path)
+    info = _read(file) or {}
+    if info.get("token") != token:
+        raise StudyBusy({**info, "file": file})
+    atomic_write(file, json.dumps({**info, "by": MANAGER, "pid": os.getpid(), "born": _born(os.getpid()),
+                                   "app": {"pid": info.get("pid"), "born": info.get("born")}}))
+    _HELD[file] = token
+
+
+def handing(study_path: str) -> None:
+    """In the app: the lock just taken is for a manager being started."""
+    _HANDING.add(lock_file(study_path))
+
+
+def handed(study_path: str, gone: bool) -> bool:
+    """In the app: the manager has the lock (forgotten here) - or it ended before it took it (`gone`: let go). True: nothing
+    more to hand over."""
+    file = lock_file(study_path)
+    with _TAKE:
+        if file not in _HANDING:
+            return True
+        info = _read(file) or {}
+        if info.get("token") == _HELD.get(file) and info.get("pid") == os.getpid():
+            if not gone:
+                return False
+            release(file)
+        _HELD.pop(file, None)
+        _HANDING.discard(file)
+    return True
+
+
+def manager(study_path: str) -> Optional[Dict[str, Any]]:
+    """A manager process of this app's rounds runs the study now - started by this app, or by one that has closed (another
+    open app's is `runner`'s "another window"). None: there is none."""
+    file = lock_file(study_path)
+    info = _read(file)
+    if not info or info.get("by") != MANAGER or not info.get("pid") or info.get("pid") == os.getpid() or _dead(file, info):
+        return None
+    app = info.get("app") or {}
+    if app.get("pid") != os.getpid():
+        if info.get("host") != host() or (app.get("pid") and _pid_alive(int(app["pid"])) and _born(int(app["pid"])) == app.get("born")):
+            return None
+    return info
+
+
+def clear_dead(study_path: str) -> None:
+    """A lock whose process is gone, taken away."""
+    file = lock_file(study_path)
+    info = _read(file)
+    if info and info.get("pid") and file not in _HELD and _dead(file, info):
+        _remove_dead(file, info)
+
+
 def acquire(study_path: str, round_: Optional[int] = None) -> str:
     """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes."""
     file = lock_file(study_path)
@@ -269,6 +334,8 @@ def ask_stop(study_path: str, now: bool = False, go_on: bool = False) -> Optiona
     (loop.runner). Who was asked; None: no other program runs it. The request names the run it is for, so one that came
     too late never stops the next."""
     info = runner(study_path)
+    if info is None and lock_file(study_path) in _HANDING:        # the app's own manager, just being started
+        info = _read(lock_file(study_path))
     if info is None:
         return None
     token = (_read(lock_file(study_path)) or {}).get("token")

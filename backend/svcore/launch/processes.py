@@ -276,7 +276,8 @@ def _run_quick(args: List[str], rdir: str, what: str, timeout: float = 60.0) -> 
 
 
 def running(s: studies.Study, k: Optional[int] = None) -> bool:
-    """Whether this program runs runs of round k; None: of any round (an earlier one's failed runs sent again too)."""
+    """Whether runs of round k run now, here or in the app's manager process; None: of any round (an earlier one's failed runs
+    sent again too)."""
     if k is None:
         return running_round(s) is not None
     try:
@@ -284,12 +285,27 @@ def running(s: studies.Study, k: Optional[int] = None) -> bool:
     except basics.LauncherError:
         return False
     th = basics._RUNNING.get(os.path.abspath(rdir))
-    return bool(th and th.is_alive())
+    return bool(th and th.is_alive()) or managed(s, rdir)
+
+
+def managed(s: studies.Study, rdir: str, info: Optional[Dict[str, Any]] = None) -> bool:
+    """The round's runs are the app's manager's (another process): it has the study, sent the round and has not ended it."""
+    info = info or (study_lock.manager(s.path) if s.path else None)
+    if info is None:
+        return False
+    rec = basics._read_record(rdir)
+    return bool(rec.get("started") and not rec.get("ended") and (rec.get("here") or {}).get("pid") == info["pid"])
 
 
 def running_round(s: studies.Study) -> Optional[studies.Round]:
     """The round whose runs run now; None: none does, or it cannot be told from here."""
-    return next((r for r in reversed(s.history) if running(s, r.round)), None)
+    info = study_lock.manager(s.path) if s.path else None
+
+    def runs(r: studies.Round) -> bool:
+        rdir = basics.round_dir(s, r)
+        th = basics._RUNNING.get(os.path.abspath(rdir))
+        return bool(th and th.is_alive()) or (info is not None and managed(s, rdir, info))
+    return next((r for r in reversed(s.history) if runs(r)), None)
 
 
 _POLLS: Dict[str, Dict[str, Any]] = {}          # round folder -> the queue check: last asked, runs gone since when

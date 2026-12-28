@@ -1,0 +1,141 @@
+"""The manager of a study's rounds as a process of its own (SWP-1, the owner: the app only looks). What loads a computer while
+rounds go - choosing, matching thousands of result files, merging, ranking - is not done by a thread of the app's server but by
+`study _manage STUDY`, started here, below normal priority, which takes the study's lock over and runs the same loop
+(svcore/loop.py `manage`). The app knows it by the lock file, and hears what it could not read elsewhere from
+`.<study file>.rounds`: what to do (before), and how it ended (after: the error, a sleep, results still awaited)."""
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import threading
+import time
+from typing import Any, Dict, List, Optional, Set
+
+from svcore import study_lock
+from svcore.atomic import atomic_write, read_text
+from svcore.launch import basics, jobs, outside, processes
+
+PYTHONPATH_WAS = "SV_MANAGER_PYTHONPATH"       # the app's own, put back in the manager: the runs' environment is as before
+_MINE: Dict[str, subprocess.Popen] = {}        # study path -> the manager this app started
+_FOUND: Set[str] = set()                       # studies whose manager was seen running (of this app, or of one that closed)
+_LEFT: Set[str] = set()                        # ... that the user let go on in the background: the app closes without them
+
+
+def state_file(path: str, kind: str = "rounds") -> str:
+    d, name = os.path.split(os.path.abspath(path))
+    return os.path.join(d, f".{name}.{kind}")
+
+
+def read_state(path: str) -> Optional[Dict[str, Any]]:
+    try:
+        d = json.loads(read_text(state_file(path)))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def tell(path: str, state: Dict[str, Any]) -> None:
+    try:
+        atomic_write(state_file(path), json.dumps(state, default=str))
+    except OSError:
+        pass
+
+
+def start(path: str, ask: Dict[str, Any]) -> bool:
+    """Take the study's lock and start its manager, which takes the lock over. Raises study_lock.StudyBusy (another program
+    has the study) and OSError (it could not be started). False: a folder no lock can be made in - nothing was started."""
+    path = os.path.abspath(path)
+    file = study_lock.acquire(path)
+    if not file:
+        return False
+    study_lock.handing(path)
+    try:
+        atomic_write(state_file(path), json.dumps({"token": study_lock._HELD[file], "ask": ask, "ended": False}))
+        env = processes._cli_env()
+        cwd = None
+        if not getattr(sys, "frozen", False):
+            env[PYTHONPATH_WAS] = os.environ.get("PYTHONPATH", "")
+            cwd = env["PYTHONPATH"].split(os.pathsep)[0]          # (`-m` looks in the folder it starts in first)
+        own: Dict[str, Any] = ({"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NEW_PROCESS_GROUP}     # type: ignore[attr-defined]
+                               if sys.platform == "win32" else {"start_new_session": True})      # it goes on when the app ends
+        with open(state_file(path, "rounds.log"), "wb") as log:
+            proc = subprocess.Popen([*basics.study_cli(), "_manage", path], cwd=cwd, env=env, stdin=subprocess.DEVNULL,
+                                    stdout=log, stderr=subprocess.STDOUT, **own)
+    except OSError:
+        study_lock.handed(path, gone=True)
+        _remove(path)
+        raise
+    outside.behind(proc.pid)
+    _MINE[path] = proc
+    _FOUND.add(path)
+    _LEFT.discard(path)
+    threading.Thread(target=_watch, args=(path, proc), daemon=True, name="sweep-manager").start()
+    return True
+
+
+def _watch(path: str, proc: subprocess.Popen) -> None:
+    while proc.poll() is None:
+        if study_lock.handed(path, gone=False):
+            proc.wait()                                  # (reaped: a zombie would pass for a runner)
+            break
+        time.sleep(0.05)
+    study_lock.handed(path, gone=True)
+
+
+def entry(path: str, **more: Any) -> Dict[str, Any]:
+    """The manager's own line in the list of what runs (jobs.py), written as it starts."""
+    path = os.path.abspath(path)
+    e = {"id": jobs.id_of(path), "study": path, "pid": os.getpid(), "born": study_lock._born(os.getpid()), "host": study_lock.host(),
+         "began": time.time(), "at_once": None, "cores_per_run": 1, "priority": "normal", "paused": False, **more}
+    jobs.write(e)
+    return e
+
+
+def alive(path: str) -> bool:
+    """The app's manager of this study runs now."""
+    path = os.path.abspath(path)
+    proc = _MINE.get(path)
+    if proc is not None:
+        if proc.poll() is None:
+            return True
+        study_lock.handed(path, gone=True)
+        if _MINE.get(path) is proc:
+            del _MINE[path]
+    if study_lock.manager(path) is None:
+        return False
+    _FOUND.add(path)
+    return True
+
+
+def listed() -> List[str]:
+    """The studies whose manager runs now and that the app's closing is still asked about."""
+    return [p for p in list(_FOUND) if p not in _LEFT and alive(p)]
+
+
+def let_go() -> None:
+    """*Go on in the background*: the app closes without them."""
+    _LEFT.update(listed())
+
+
+def ended(path: str) -> Optional[Dict[str, Any]]:
+    """What a manager that is over left to be said, once: {ended: False} - it ended without saying how (killed, no memory),
+    with the end of its output as `log`. None: nothing is left, or somebody runs the study."""
+    if study_lock.held(path) or study_lock.runner(path) is not None:
+        return None
+    st = read_state(path)
+    if st is None:
+        return None
+    if not st.get("ended"):
+        st["log"] = basics._tail(state_file(path, "rounds.log"))
+    _remove(path)
+    return st
+
+
+def _remove(path: str) -> None:
+    for kind in ("rounds", "rounds.log"):
+        try:
+            os.unlink(state_file(path, kind))
+        except OSError:
+            pass

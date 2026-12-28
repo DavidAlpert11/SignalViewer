@@ -49,6 +49,9 @@ def _no_pause_after_equal_failures(request, monkeypatch):
     """Rule U6: a round whose first five runs fail alike waits for an answer - in a test that runs such a round in its own
     thread nobody is there to give one, and it would wait for ever. test_night.py tests the pause itself."""
     from svcore import night
+    # the rounds' manager in this process (loop.start_background): what is patched here, a process of its own would not see.
+    # test_rounds_manager.py takes it away: the real way
+    monkeypatch.setenv("SV_ROUNDS_IN_PROCESS", "1")
     if request.module.__name__.rpartition(".")[2] != "test_night":
         monkeypatch.setattr(night, "SAME_FAILURES", 10**9)
     # a program that writes no result at all is waited for 5 s: the tests of late results wait (test_late_results.py, the walk)

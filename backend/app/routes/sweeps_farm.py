@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from app.common import fail
 from app.routes.sweeps_common import StudyReq, study_of, study_or_demo_work
 from svcore import demo, launcher, loop, sweeps_common
+from svcore.launch import jobs
 from svcore import study as studies
 
 router = APIRouter()
@@ -389,6 +390,34 @@ def rounds_stop():
     """U2 *Stop, go on later*: every round this app runs is ended now, its end written; the next press runs what is missing."""
     loop.stop_all()
     return {"rounds": loop.running_here()}
+
+
+@router.post("/api/sweeps/rounds-release")
+def rounds_release():
+    """U2 *Go on in the background*: the app closes; the rounds go on, and an app opened again shows them."""
+    loop.let_go()
+    return {"rounds": loop.running_here()}
+
+
+@router.get("/api/sweeps/running")
+def running_list():
+    """What runs in the background on this computer (svcore/launch/jobs.py), and what ended and was not told yet - each as
+    its manager last wrote it."""
+    jobs.seen()
+    all_ = jobs.entries()
+    return {"running": [e for e in all_ if not e.get("ended_at")], "ended": [e for e in all_ if e.get("ended_at")]}
+
+
+class SeenReq(BaseModel):
+    ids: List[str]                         # ended ones that were told
+
+
+@router.post("/api/sweeps/running/seen")
+def running_seen(req: SeenReq):
+    for e in jobs.entries():
+        if e.get("ended_at") and e["id"] in req.ids:
+            jobs.remove(e["id"])
+    return running_list()
 
 
 @router.get("/api/sweeps/rounds-running")
