@@ -19,8 +19,9 @@ import numpy as np
 
 from svcore import divergence as dv
 from svcore import time_shift
+from svcore.compare import _on, angle_period
 from svcore.divergence import Series
-from svcore.holes import share_of
+from svcore.holes import holes, inside, share_of
 
 FLOOR_X = 4.0               # a tolerance's floor: this many times the noise (the engine's own k), or 1.5 x the last written digit
 LINED_UP = 1e-3             # a noise-free pair moved together: under this share of what their difference was
@@ -152,6 +153,43 @@ def against_others(said: Dict[str, Dict[str, Any]], series: Dict[str, Series], b
             said[r]["repeats"] = got
             if got["times"] <= got["limit"]:
                 said[r]["verdict"] = "usual"
+
+
+def propose(series: Sequence[Series], name: str = "") -> Optional[Dict[str, Any]]:
+    """CMP-1 (d): a tolerance for one signal, learned from runs a person calls good: {abs, by, n} - rounded up to two digits, to
+    accept or change. `by` "runs" (three or more): the largest difference between any two of them at one moment - each of them
+    passes against any other. "noise" (two: whether they are alike is the question itself): the floor, 4 x the usual noise of
+    their difference (where it is louder the floor itself is wider). None with no time in common; 0 where they are equal (then the written digits judge)."""
+    ok = [(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)) for t, y in series if len(t) > 1]
+    if len(ok) < 2:
+        return None
+    if len(ok) == 2:
+        got = floor(ok[0], ok[1], name)
+        if got is None:
+            return None
+        return {"abs": round_up(float(np.median(np.maximum(got[1], got[2])))), "by": "noise", "n": 2}
+    lo, hi = max(t[0] for t, _ in ok), min(t[-1] for t, _ in ok)
+    if hi <= lo:
+        return None
+    u = np.unique(np.concatenate([t[(t >= lo) & (t <= hi)] for t, _ in ok]))
+    period = angle_period(name, [y for _, y in ok])
+    first = None
+    low, high = np.full(len(u), np.inf), np.full(len(u), -np.inf)
+    for t, y in ok:
+        v = np.where(inside(holes(t, y), u), np.nan, _on(u, t, y, "linear", period))
+        first = v if first is None else first
+        v = v if not period else (v - first + period / 2) % period - period / 2             # an angle: the short way round
+        low, high = np.fmin(low, v), np.fmax(high, v)
+    apart = (high - low)[np.isfinite(high - low)]
+    return {"abs": round_up(float(apart.max())), "by": "runs", "n": len(ok)} if len(apart) else None
+
+
+def round_up(v: float) -> float:
+    """`v` at two digits, never less: 0.8412 is 0.85."""
+    if not v > 0:
+        return 0.0
+    step = 10.0 ** (np.floor(np.log10(v)) - 1)
+    return float("%.6g" % (np.ceil(v / step - 1e-9) * step))
 
 
 def worst(vs: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:

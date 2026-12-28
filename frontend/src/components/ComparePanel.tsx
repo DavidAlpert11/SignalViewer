@@ -6,15 +6,16 @@ import { moveFile } from "../sync";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type CompareAllRow, type CompareRow, type ParamDiff, type TolEntry, type Tolerances } from "../api";
 import TolFields from "./TolFields";
+import TolPropose from "./TolPropose";
 import ComparePairs from "./ComparePairs";
 import { appendToDoc } from "../reportDoc";
 import { actions, activeTab, colorLines, fileLabel, fileMark, newPlotSignal, fitLayout, pickPath, placePlot, tabFullMessage, TRACE_COLORS, uid, useApp } from "../store";
-import { isGolden, openReference, proposeBaseline, rememberTolerances, reportVerdict, runDistances, setGolden, verdicts } from "../judge";
+import { isGolden, openReference, proposeBaseline, rememberTolerances, reportVerdict, runDistances, setGolden, verdicts, verdictText } from "../judge";
 import { DATA_EXTS } from "../values";
 import { fmtNum, translate, useT } from "../i18n";
 import { startJob } from "../files";
 import { Icon } from "../icons";
-import { bucketOf, noiseText, rankOf, type NoiseBucket } from "../noise";
+import { bucketOf, noiseText, rankOf, type NoiseBucket, type NoiseVerdict } from "../noise";
 import { exactMatch } from "../fuzzy";
 import { showSegmentPlot, type SegmentChoice, type SegWindow } from "../segments";
 import { signalUnit } from "../units";
@@ -35,7 +36,7 @@ const cache = new Map<string, { signals: CompareAllRow[]; shifts: Shifts }>();
 /** The backend's reason for a comparison that cannot be made, in the app's language (the one known sentence has its own string). */
 const NO_OVERLAP = "The runs do not overlap in time.";
 const reasonText = (t: (k: "cmpNoOverlap") => string, msg: string) => (msg.startsWith(NO_OVERLAP) ? t("cmpNoOverlap") : msg);
-const hasLimit = (e: TolEntry) => e.abs !== undefined || e.pct !== undefined || !!e.time;
+const hasLimit = (e: TolEntry) => e.abs !== undefined || e.pct !== undefined || e.pct_range !== undefined || !!e.time;
 
 /** Where in time the difference is: the SHAPE of the difference profile. A uniform
  *  difference is a flat line (not a full block that would look like a large error). */
@@ -268,18 +269,23 @@ export default function ComparePanel() {
   /* ------------------------------ detail ------------------------------ */
   // C13: the signal of file `rid` in the row `name` (a .mat's "ATT.Roll" is the log's "ATT.Roll [deg]")
   const sidIn = (rid: string, name: string) => `${rid}/${sim?.find((x) => x.name === name)?.sigs?.[rid] ?? name}`;
+  // CMP-1: the plot the lines are in - their difference stands under it (none for a segment: its lines are on the segment's own time)
+  const shownIn = useRef<string | null>(null);
   const detail = async (name: string, runsOf: string[]) => {
     setSignal(name);
     setBusy(true);
     try {
       const base = baseline !== "mean" && runsOf.includes(baseline) ? sidIn(baseline, name) : "mean";
-      const r = await api.compare(runsOf.map((c) => sidIn(c, name)), base, alignment, tols, segment?.windows, 600);
+      const own = !!segment && !segment.span, signals = runsOf.map((c) => sidIn(c, name));
+      const r = await api.compare(signals, base, alignment, tols, segment?.windows, own ? 600 : 0);
       setRows(r.rows);
-    } catch (e) { useApp.getState().toast({ kind: "error", text: reasonText(t, String((e as Error).message)) }); setRows(null); }
+      if (!own && shownIn.current) useApp.setState({ compareDiff: { plotId: shownIn.current, signals, baseline: base, alignment, tolerances: tols, windows: null } });
+    } catch (e) { useApp.setState({ compareDiff: null }); useApp.getState().toast({ kind: "error", text: reasonText(t, String((e as Error).message)) }); setRows(null); }
     finally { setBusy(false); }
   };
   const showInPlot = (name: string, runsOf: string[], newPlot: boolean) => {
-    if (segment && !segment.span) { showSegmentPlot(name, runsOf, segment, newPlot, runColor, sim?.find((x) => x.name === name)?.sigs); return; }
+    shownIn.current = null;
+    if (segment && !segment.span) { useApp.setState({ compareDiff: null }); showSegmentPlot(name, runsOf, segment, newPlot, runColor, sim?.find((x) => x.name === name)?.sigs); return; }
     let full = false, made: string | null = null;
     const mine = useApp.getState().comparePlot;
     useApp.getState().commit((ws) => {
@@ -303,6 +309,7 @@ export default function ComparePanel() {
         const at = placePlot(tab, { id: uid("p"), title: name, signals });
         if (at < 0) { full = true; return ws; }
         tab.active = at;
+        shownIn.current = tab.plots[at].id;
         return ws;
       }
       // its own tab: the user's tab keeps its plots and their layout (a fifth plot would turn 4 x 1 into 2 x 3)
@@ -312,7 +319,7 @@ export default function ComparePanel() {
       made = plot.id;
       return ws;
     });
-    if (made) useApp.setState({ comparePlot: made });
+    if (made) { shownIn.current = made; useApp.setState({ comparePlot: made }); }
     if (full) tabFullMessage();
   };
   const pick = (x: CompareAllRow, e: React.MouseEvent) => {
@@ -321,6 +328,16 @@ export default function ComparePanel() {
     detail(x.name, rs);
   };
   const current = sim?.find((x) => x.name === signal);
+  const noiseOf = (r: CompareRow) => current?.diffs?.find((d) => d.run === r.id.split("/")[0])?.noise;
+  // from when: where it left its noise (a delay is there all along)
+  const since = (v?: NoiseVerdict | null) => (v?.verdict === "different" && v.t !== undefined && !v.delay
+    ? ` · ${t(v.why === "brief" ? "cmpAt" : "cmpFrom", { t: marked`\u2066${momentText(v.t, lang, 5)}\u2069` })}` : "");
+  const withinText = (r: CompareRow) => [
+    r.within === "unknown" ? t("cmpWithinUnknown", { p: fmtNum(r.missingPct ?? 0, lang, 2) }) : r.within === "pass" ? t("cmpWithinYes") : t("cmpWithinNo", { p: fmtNum(r.outsidePct ?? 0, lang, 3) }),
+    r.within === "fail" && r.missingPct ? t("cmpAlsoMissing", { p: fmtNum(r.missingPct, lang, 2) }) : "",
+    r.within === "fail" && r.brief ? t(r.brief.count === 1 ? "cmpSpike" : "cmpSpikes", { n: r.brief.count, t: marked`\u2066${momentText(r.brief.t, lang, 5)}\u2069` }) : "",
+    r.belowNoise ? t("cmpBelowNoise", { x: marked`\u2066±${fmtNum(r.belowNoise, lang, 3)}${detailUnit ? ` ${detailUnit}` : ""}\u2069` }) : "",
+  ].filter(Boolean).join(" · ");
   const detailUnit = rows?.length ? signalUnit(allRuns, rows[0].id) : null;
   const detailRuns = current?.runs ?? active;
   // 26.U5: a changed tolerance judges the signal on screen again (after typing stops)
@@ -555,15 +572,15 @@ export default function ComparePanel() {
 
         {/* ---------------- 26.U4: the verdict - per file, pass / fail against the baseline ---------------- */}
         {sim && baseline !== "mean" && active.length >= 2 && (simKey === key || !tolSet) && (
-          <section className={`card judge-verdict${vs ? (vs.some((v) => v.failed.length) ? " fail bad" : " pass ok") : ""}`} aria-label={t("judgeHead", { base: runName(baseline) })}>
+          <section className={`card judge-verdict${vs ? (vs.some((v) => v.failed.length) ? " fail bad" : vs.some((v) => v.unknown) ? " unsure" : " pass ok") : ""}`} aria-label={t("judgeHead", { base: runName(baseline) })}>
             <h3 className="card-title">{t("judgeHead", { base: runName(baseline) })}</h3>
             {vs ? <>
               <ul className="card-list">{vs.map((v) => (
-                <li key={v.run} className={v.failed.length ? "fail" : "pass"}>
-                  <span className={v.failed.length ? "sim-fail" : "sim-pass"} aria-hidden="true">{v.failed.length ? "✗" : "✓"}</span>
+                <li key={v.run} className={v.failed.length ? "fail" : v.unknown ? "unsure" : "pass"}>
+                  <span className={v.failed.length ? "sim-fail" : v.unknown ? "sim-unsure" : "sim-pass"} aria-hidden="true">{v.failed.length ? "✗" : v.unknown ? "?" : "✓"}</span>
                   <span className="run-dot" style={{ background: runColor(v.run) }} />
                   <b className="nm">{runName(v.run)}</b>
-                  <span className="jv-text">{v.failed.length ? t("judgeFailN", { n: v.failed.length, of: v.judged }) : t("judgePassAll", { of: v.judged })}</span>
+                  <span className="jv-text">{verdictText(t, v)}</span>
                 </li>))}
               </ul>
               <div className="card-next">
@@ -647,6 +664,7 @@ export default function ComparePanel() {
                       {/* U5: with a tolerance, every row says pass / fail */}
                       {x.pass === false && <span className="sim-fail" aria-label={t("fail")} title={t("fail")}>✗</span>}
                       {x.pass === true && <span className="sim-pass" aria-label={t("pass")} title={t("pass")}>✓</span>}
+                      {x.within === "unknown" && <span className="sim-unsure" aria-label={t("cmpWithinUnknownShort")} title={t("cmpWithinUnknownShort")}>?</span>}
                       {x.skipped && <span className="sim-skip">{t("tolSkipped")}</span>}
                       {x.tolKey && !x.skipped && <span className="sim-own" title={t("tolOwn")} aria-label={t("tolOwn")}>±</span>}</span>
                     <span className={`sim-pct ${b}`} title={`${noiseText(t, lang, x.noise, true)}\n${t("simNoiseHint")}`}>{noiseText(t, lang, x.noise)}</span>
@@ -683,22 +701,27 @@ export default function ComparePanel() {
                   <tr className="name-row"><td colSpan={tolSet ? 4 : 3}>
                     <span className="run-dot" style={{ background: runColor(r.id.split("/")[0]) }} />
                     <span className="nm">{runName(r.id.split("/")[0])}</span>
-                    {/* the difference against the signal's own noise - the same words as its row in the list */}
-                    <span className="muted noise-said"> · {noiseText(t, lang, current?.diffs?.find((d) => d.run === r.id.split("/")[0])?.noise, true)}</span>
                     {baseline !== "mean" && !segment && <button className="iconbtn sm act" title={t("alignInTime")} aria-label={t("alignInTime")} onClick={() => align(r.id)}><Icon.Link /></button>}
                   </td></tr>
                   <tr>
-                    <td className="num" title={r.rmsPct !== undefined ? t("rmsPctOfRange", { p: fmtNum(r.rmsPct, lang, 3) }) : undefined}>
+                    <td className="num" title={r.rmsPct === null ? t("cmpNoPercent") : r.rmsPct !== undefined ? t("rmsPctOfRange", { p: fmtNum(r.rmsPct, lang, 3) }) : undefined}>
                       {fmtNum(r.rmsDiff, lang, 3)}</td>
                     <td className="num">{fmtNum(r.maxAbsDiff, lang, 3)}</td>
                     <td className="num">{fmtNum(r.correlation, lang, 4)}</td>
-                    {tolSet && <td className="num">{r.pass === undefined ? <span className="muted">—</span>
+                    {tolSet && <td className="num">{r.within === "unknown" ? <span className="pf unsure">?</span> : r.pass === undefined ? <span className="muted">—</span>
                       : <span className={`pf ${r.pass ? "ok" : "bad"}`} title={r.outsidePct ? t("outsideShare", { pct: fmtNum(r.outsidePct, lang, 3) }) : undefined}>{fmtNum(r.withinPct, lang, 3)}%</span>}</td>}
                   </tr>
+                  {/* CMP-1 (f): two answers, always both - the same or not (its own noise, its written digits), and within the
+                      tolerance or not: a tolerance never hides a difference */}
+                  <tr className="cmp-said"><td colSpan={tolSet ? 4 : 3}>
+                    <p className="noise-said"><span className="muted">{t("cmpSameQ")}</span> {noiseText(t, lang, noiseOf(r), true)}{since(noiseOf(r))}</p>
+                    {r.within && <p className="within-said"><span className="muted">{t("cmpWithinQ")}</span> {withinText(r)}</p>}
+                  </td></tr>
                 </tbody>
               ))}
             </table>
-            {/* U5: where and why it fails - the difference over time with the tolerance band */}
+            {/* U5: where and why it fails - the difference over time with the tolerance band: under the plot (CompareBand), here
+                only for a segment, whose lines are on the segment's own time */}
             <DiffChart segment={!!segment} unit={detailUnit} traces={rows.filter((r) => r.trace).map((r) => ({ id: r.id, color: runColor(r.id.split("/")[0]),
               name: runName(r.id.split("/")[0]), trace: r.trace! }))} />
             {(() => {
@@ -743,6 +766,7 @@ export default function ComparePanel() {
             <button className="btn outline sm" onClick={saveTols} disabled={!tolSet && !Object.keys(tols.signals).length}>{t("tolSave")}</button>
             {(tolSet || Object.keys(tols.signals).length > 0) && <button className="linklike" onClick={() => setTols({ default: {}, signals: {} })}>{t("tolClear")}</button>}
           </div>
+          {sim && simKey === key && <TolPropose key={`${active.join()}|${JSON.stringify(segment?.windows ?? null)}`} runs={active} rows={sim} windows={segment?.windows ?? null} tols={tols} setTols={setTols} />}
           <label className="afield"><span>{t("alignment")}</span>
             <select value={alignment} onChange={(e) => setAlignment(e.target.value)}>
               <option value="linear">{t("alignLinear")}</option><option value="nearest">{t("alignNearest")}</option>

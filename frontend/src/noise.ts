@@ -9,6 +9,10 @@ export interface NoiseVerdict {
   /** how many times its noise ("digits": its last written digit - a noise-free pair) */
   times?: number | null; of?: "noise" | "digits"; t?: number; tUncertainty?: number;
   /** five runs or more: this run's distance in times the usual distance of the others from each other */
+  /** CMP-1: this run is the other some seconds later (negative: earlier), and what is left once they are lined up */
+  delay?: { later: number; uncertainty: number; left: NoiseVerdict };
+  /** % of the time with no data in one of the two */
+  missing?: number;
   repeats?: { times: number; limit: number; n: number };
 }
 export type NoiseBucket = "diff" | "usual" | "unsure" | "same";
@@ -30,6 +34,14 @@ const WHY: Record<string, TKey> = {
 /** The verdict in a few words; `full`: with its reason, and with several runs how far the others are apart. */
 export function noiseText(t: (k: TKey, p?: Record<string, string | number>) => string, lang: Lang, v: NoiseVerdict | null | undefined, full = false): string {
   if (!v) return t("nzUnknown");
+  const num = (x: string) => marked`\u2066${x}\u2069`;
+  const late = v.delay;
+  if (late) {                                            // a delay is said by itself, not by how large a difference it makes
+    const said = t(late.later > 0 ? "nzLater" : "nzEarlier", { s: num(fmtNum(Number(Math.abs(late.later).toPrecision(3)), lang, 6)) });
+    if (!full) return said;
+    return `${said} (± ${num(fmtNum(Number(late.uncertainty.toPrecision(2)), lang, 6))}) · ${late.left.verdict === "same" ? t("nzElseSame") : t("nzLinedUp", { x: noiseText(t, lang, late.left) })}`;
+  }
+  if (v.why === "missing") return t(full ? "nzMissing" : "nzMissingShort", { p: num(fmtNum(Number((v.missing ?? 0).toPrecision(2)), lang, 4)) });
   const why = WHY[`${v.verdict}_${v.why}`];
   if (v.verdict === "different" || v.verdict === "usual") {
     const said = v.times && v.of === "noise" ? t("nzTimes", { x: marked`\u2066${timesText(v.times, lang)}\u2069` }) : t(why ?? "nzDigits");

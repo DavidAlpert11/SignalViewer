@@ -25,6 +25,14 @@ describe("a difference against its own noise", () => {
     expect(say({ verdict: "usual", why: "noise", times: 30, of: "noise", repeats: { times: 1.1, limit: 4.6, n: 5 } }, true))
       .toBe("30 × its noise · 1.1 × what the other 5 runs differ by among themselves");
   });
+  it("CMP-1: a delay is said by itself, and missing data is never the same", () => {
+    const late: NoiseVerdict = { verdict: "different", why: "noise", times: 300, of: "noise", delay: { later: 0.5, uncertainty: 0.0021, left: { verdict: "same", why: "noise" } } };
+    expect(say(late)).toBe("0.5 s later");
+    expect(say(late, true)).toBe("0.5 s later (± 0.0021) · otherwise the same");
+    expect(say({ ...late, delay: { later: -0.5, uncertainty: 0.0021, left: { verdict: "different", why: "noise", times: 8, of: "noise" } } }, true)).toBe("0.5 s earlier (± 0.0021) · lined up: 8 × its noise");
+    const gone: NoiseVerdict = { verdict: "unknown", why: "missing", missing: 20.05 };
+    expect([say(gone), say(gone, true), bucketOf(gone)]).toEqual(["20% missing", "cannot tell: 20% of the time has no data in one of them", "unsure"]);
+  });
   it("differences first, then what cannot be told", () => {
     const vs: NoiseVerdict[] = [{ verdict: "same", why: "noise" }, { verdict: "unknown", why: "short" }, { verdict: "different", why: "noise" }];
     expect([...vs].sort((a, b) => rankOf(a) - rankOf(b)).map(bucketOf)).toEqual(["diff", "unsure", "same"]);

@@ -30,6 +30,7 @@ import RoundsCloseDialog from "./components/RoundsCloseDialog";
 import Tour from "./components/Tour";
 import TabChoiceDialog from "./components/TabChoice";
 import Welcome from "./components/Welcome";
+import CompareBand from "./components/CompareBand";
 import PlotGrid from "./components/PlotGrid";
 import { RAIL_W, pageOnScreen, panelDef } from "./components/rail";
 import { useShortcuts } from "./shortcuts";
@@ -157,6 +158,7 @@ export default function App() {
           {!runs.length || startOpen ? <div className="stage-body"><Welcome /></div> : (
             <PlotGrid />
           )}
+          {runs.length > 0 && !startOpen && <CompareBand />}
           {runs.length > 0 && <PreviewPlots />}
           {/* one place for every notice - the start card and the messages - above the timeline,
               instead of a card over the plots and messages over the timeline's controls */}

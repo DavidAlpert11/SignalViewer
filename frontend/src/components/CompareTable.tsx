@@ -63,12 +63,12 @@ export default function CompareTable() {
   const exportCsv = async () => {
     const path = await pickPath({ mode: "save", title: t("exportResults"), exts: [".csv"], defaultName: "comparison.csv" });
     if (!path) return;
-    const lines = ["signal,file,is_baseline,mean,std,min,max,mean_diff,std_diff,rms_diff,max_abs_diff,correlation,within_tol_pct,pass"];
+    const lines = ["signal,file,is_baseline,mean,std,min,max,mean_diff,std_diff,rms_diff,max_abs_diff,correlation,within_tol_pct,pass,within,missing_pct"];
     for (const x of rows) for (const f of x.files ?? []) {
       const d = x.diffs?.find((y) => y.run === f.run);
       const base = x.baseline === f.run;
       lines.push([`"${x.name}"`, `"${file(f.run)}"`, base, f.mean, f.std, f.min, f.max, d?.meanDiff ?? "", d?.stdDiff ?? "", d?.rmsDiff ?? "",
-        d?.maxAbsDiff ?? "", d?.correlation ?? "", d?.withinPct ?? "", d?.pass ?? ""].join(","));
+        d?.maxAbsDiff ?? "", d?.correlation ?? "", d?.withinPct ?? "", d?.pass ?? "", d?.within ?? "", d?.missingPct ?? ""].join(","));
     }
     const r = await api.saveText(path, lines.join("\n"));
     useApp.getState().toast({ kind: "info", text: translate(lang, "savedTo", { path: r.path }) });
@@ -106,11 +106,11 @@ export default function CompareTable() {
                     <td className="num">{x.runs?.length ?? "—"}</td>
                     {x.error ? <td colSpan={5} className="muted">{x.error}</td> : <>
                       <td className="num">{n(x.meanSpread)}</td><td className="num">{n(x.stdSpread)}</td>
-                      <td className="num" style={heat((x.worstRmsPct ?? 0) / maxPct)} title={`${n(x.worstRmsPct, 3)} %`}>{n(x.worstRmsDiff)}</td>
+                      <td className="num" style={heat((x.worstRmsPct ?? 0) / maxPct)} title={x.worstRmsPct === null || x.worstRmsPct === undefined ? t("cmpNoPercent") : `${n(x.worstRmsPct, 3)} %`}>{n(x.worstRmsDiff)}</td>
                       <td className="num">{n(x.worstMaxAbs)}</td>
                       <td className="num" style={heat(x.minCorrelation === null || x.minCorrelation === undefined ? 0 : (1 - x.minCorrelation) * 2)}>{n(x.minCorrelation, 4)}</td>
                     </>}
-                    {data.tol && <td>{x.pass === null || x.pass === undefined ? "" : <span className={`pf ${x.pass ? "ok" : "bad"}`}>{x.pass ? t("pass") : t("fail")}</span>}</td>}
+                    {data.tol && <td>{x.within === "unknown" ? <span className="pf unsure">{t("cmpWithinUnknownShort")}</span> : x.pass === null || x.pass === undefined ? "" : <span className={`pf ${x.pass ? "ok" : "bad"}`}>{x.pass ? t("pass") : t("fail")}</span>}</td>}
                     <td><button className="btn outline sm" onClick={(e) => { e.stopPropagation(); plotRow(x); }}>{t("plotIt")}</button></td>
                   </tr>,
                   isOpen && (
@@ -128,7 +128,8 @@ export default function CompareTable() {
                                 <td className="num">{n(f.mean)}</td><td className="num">{n(f.std)}</td><td className="num">{n(f.min)}</td><td className="num">{n(f.max)}</td>
                                 <td className="num">{d ? n(d.meanDiff) : "—"}</td><td className="num">{d ? n(d.stdDiff) : "—"}</td><td className="num">{d ? n(d.rmsDiff) : "—"}</td>
                                 <td className="num">{d ? n(d.maxAbsDiff) : "—"}</td><td className="num">{d ? n(d.correlation, 4) : "—"}</td>
-                                {data.tol && <td>{d && d.withinPct !== undefined && d.withinPct !== null ? <span className={`pf ${d.pass ? "ok" : "bad"}`}>{n(d.withinPct, 3)}%</span> : ""}</td>}
+                                {data.tol && <td>{d && d.withinPct !== undefined && d.withinPct !== null ? <span className={`pf ${d.within === "unknown" ? "unsure" : d.pass ? "ok" : "bad"}`}
+                                  title={d.within === "unknown" ? t("cmpWithinUnknown", { p: n(d.missingPct, 2) }) : undefined}>{d.within === "unknown" ? "?" : `${n(d.withinPct, 3)}%`}</span> : ""}</td>}
                               </tr>
                             );
                           })}

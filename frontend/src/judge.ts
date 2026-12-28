@@ -9,7 +9,7 @@ import { api, type CompareAllRow, type Tolerances } from "./api";
 import { getPrefValue, setPref } from "./prefs";
 import { fileLabel, uid, useApp, type ReportVerdict } from "./store";
 import { openPaths } from "./files";
-import { translate, fmtNum } from "./i18n";
+import { translate, fmtNum, type TKey } from "./i18n";
 
 export interface Golden { path: string; name: string; tolerances?: Tolerances | null; at: number }
 const KEY = "sv.goldenRuns";
@@ -78,7 +78,7 @@ export async function judgeAgainst(runId: string, golden: Golden) {
 }
 
 /** Per file against the baseline: the signals judged, those outside (worst first). */
-interface FileVerdict { run: string; judged: number; failed: { name: string; outsidePct: number | null; maxAbs: number }[] }
+interface FileVerdict { run: string; /** CMP-1: signals that cannot be told (data missing): neither within nor outside */ unknown: number; judged: number; failed: { name: string; outsidePct: number | null; maxAbs: number }[] }
 export function verdicts(rows: CompareAllRow[], baseline: string, active: string[]): FileVerdict[] {
   // M2 (lecturer's review): the runs that differ most from the reference first - a class graded against a solution
   const worst = (v: FileVerdict) => v.failed.length / Math.max(v.judged, 1);
@@ -87,8 +87,15 @@ export function verdicts(rows: CompareAllRow[], baseline: string, active: string
       .map((d) => ({ name: x.name, pass: d.pass!, outsidePct: d.outsidePct ?? null, maxAbs: d.maxAbsDiff })));
     const failed = per.filter((p) => !p.pass).sort((a, b) => (b.outsidePct ?? 0) - (a.outsidePct ?? 0))
       .map(({ name, outsidePct, maxAbs }) => ({ name, outsidePct, maxAbs }));
-    return { run: rid, judged: per.length, failed };
+    const unknown = rows.reduce((n, x) => n + (x.diffs ?? []).filter((d) => d.run === rid && d.within === "unknown").length, 0);
+    return { run: rid, judged: per.length, failed, unknown };
   }).sort((a, b) => worst(b) - worst(a) || (b.failed[0]?.outsidePct ?? 0) - (a.failed[0]?.outsidePct ?? 0));
+}
+
+/** One file's verdict in words: outside, else within - and how many cannot be told, never silently left out. */
+export function verdictText(t: (k: TKey, p?: Record<string, string | number>) => string, v: Pick<FileVerdict, "judged" | "failed" | "unknown">): string {
+  const said = v.failed.length ? t("judgeFailN", { n: v.failed.length, of: v.judged }) : v.judged ? t("judgePassAll", { of: v.judged }) : "";
+  return [said, v.unknown ? t("judgeUnknownN", { n: v.unknown }) : ""].filter(Boolean).join(" · ");
 }
 
 /** M2: each run against the reference without tolerances - how many signals differ beyond their own noise (`differ`), its
@@ -97,10 +104,11 @@ export function verdicts(rows: CompareAllRow[], baseline: string, active: string
 interface RunDistance { run: string; rmsPct: number; worst: string; signals: number; differ: number }
 export function runDistances(rows: CompareAllRow[], baseline: string, active: string[]): RunDistance[] {
   return active.filter((rid) => rid !== baseline).map((rid) => {
-    const per = rows.flatMap((x) => (x.diffs ?? []).filter((d) => d.run === rid && Number.isFinite(d.rmsPct)).map((d) => ({ name: x.name, pct: d.rmsPct, differ: bucketOf(d.noise) === "diff" })));
+    const per = rows.flatMap((x) => (x.diffs ?? []).filter((d) => d.run === rid && Number.isFinite(d.rmsDiff ?? d.rmsPct)).map((d) => ({ name: x.name, pct: d.rmsPct ?? null, differ: bucketOf(d.noise) === "diff" })));
     const far = per.filter((p) => p.differ);
-    const top = far.reduce<{ name: string; pct: number } | null>((m, p) => (!m || p.pct > m.pct ? p : m), null);
-    return { run: rid, rmsPct: per.length ? per.reduce((a, p) => a + p.pct, 0) / per.length : NaN, worst: top?.name ?? "", signals: per.length, differ: far.length };
+    const top = far.reduce<{ name: string; pct: number | null } | null>((m, p) => (!m || (p.pct ?? 0) > (m.pct ?? 0) ? p : m), null);
+    const share = per.flatMap((p) => (p.pct === null ? [] : [p.pct]));          // (against an all-zero signal there is no percent)
+    return { run: rid, rmsPct: share.length ? share.reduce((a, p) => a + p, 0) / share.length : 0, worst: top?.name ?? "", signals: per.length, differ: far.length };
   }).filter((d) => d.signals > 0).sort((a, b) => b.rmsPct - a.rmsPct);
 }
 
@@ -112,9 +120,9 @@ export async function openReference(path: string, chosen: string[]) {
   if (g) useApp.setState({ compareJudge: { baseline: g.id, runs: [...chosen.filter((r) => r !== g.id), g.id] }, panel: "compare" });
 }
 
-const tolText = (x: CompareAllRow) => {
+const tolText = (x: CompareAllRow, lang: "en" | "he") => {
   const t = x.tol ?? {};
-  return [t.abs !== undefined ? `±${t.abs}` : "", t.pct !== undefined ? `±${t.pct} %` : "", t.time ? `±${t.time} s` : "",
+  return [t.abs !== undefined ? `±${t.abs}` : "", t.pct !== undefined ? `±${t.pct} %` : "", t.pct_range !== undefined ? `±${t.pct_range} % ${translate(lang, "tolRangeShort")}` : "", t.time ? `±${t.time} s` : "",
     t.outside_pct ? `≤ ${t.outside_pct} % out` : ""].filter(Boolean).join(" / ");
 };
 
@@ -124,16 +132,16 @@ export function reportVerdict(rows: CompareAllRow[], baseline: string, active: s
   const t = (k: Parameters<typeof translate>[1], p?: Record<string, string | number>) => translate(lang, k, p);
   const others = active.filter((r) => r !== baseline);
   const vs = verdicts(rows, baseline, active);
-  const summary = vs.map((v) => `${fileLabel(runs, v.run)}: ${v.failed.length
-    ? t("judgeFailN", { n: v.failed.length, of: v.judged }) : t("judgePassAll", { of: v.judged })}`);
-  const judged = rows.filter((x) => (x.diffs ?? []).some((d) => d.pass !== null && d.pass !== undefined));
+  const summary = vs.map((v) => `${fileLabel(runs, v.run)}: ${verdictText(t, v)}`);
+  const judged = rows.filter((x) => (x.diffs ?? []).some((d) => (d.pass !== null && d.pass !== undefined) || d.within === "unknown"));
   judged.sort((a, b) => Number(a.pass ?? true) - Number(b.pass ?? true));        // failures first
   return {
     title: t("judgeReportTitle", { base: fileLabel(runs, baseline) }),
     summary,
     head: [t("signal"), t("tolerance"), ...others.map((r) => fileLabel(runs, r))],
-    rows: judged.map((x) => [x.name, tolText(x), ...others.map((rid) => {
+    rows: judged.map((x) => [x.name, tolText(x, lang), ...others.map((rid) => {
       const d = x.diffs?.find((y) => y.run === rid);
+      if (d?.within === "unknown") return t("cmpWithinUnknown", { p: fmtNum(d.missingPct ?? 0, lang, 2) });
       if (!d || d.pass === null || d.pass === undefined) return "–";
       return `${d.pass ? "✓" : "✗"} ${fmtNum(d.outsidePct ?? 0, lang, 3)} % ${t("judgeOutside")} · max |Δ| ${fmtNum(d.maxAbsDiff, lang, 4)}`;
     })]),

@@ -188,6 +188,36 @@ def compare_table(ca: "CompareAllRequest", progress=None) -> list:
 
 
 
+class ProposeRequest(BaseModel):
+    runs: List[str]                                     # the good runs
+    names: List[Dict[str, str]]                         # each signal of the list: {run id: its name there}
+    windows: Optional[Dict[str, List[float]]] = None
+
+
+@router.post("/api/compare/propose")
+def compare_propose(req: ProposeRequest):
+    """CMP-1 (d): for each signal the tolerance these runs teach (svcore/against_noise.py `propose`): [{name, abs, by, n}] -
+    nothing is set: the person accepts. A state with texts, and a signal in another unit in one of them, has none."""
+    out = []
+    try:
+        for sigs in req.names:
+            ids = [f"{rid}/{sigs[rid]}" for rid in req.runs if rid in sigs]
+            if len(ids) < 2 or any(store.labels(i) for i in ids):
+                continue
+            name = ids[0].split("/", 1)[1]
+            if any(un.match(name, sigs[i.split("/")[0]], rp.units_of(i.split("/")[0]))["how"] in ("converted", "different") for i in ids):
+                continue
+            try:
+                got = against_noise.propose([_windowed(i, req.windows) for i in ids], name)
+            except (ValueError, IndexError):
+                got = None
+            if got:
+                out.append({"name": name, **got})
+    except KeyError:
+        fail(404, "One of the chosen files is no longer open.")
+    return {"proposed": out}
+
+
 def _against_noise(name: str, series: Dict[str, Tuple[np.ndarray, np.ndarray]], base: str,
                    labels: Dict[str, Dict[int, str]]) -> Dict[str, Dict[str, Any]]:
     """Each run's verdict against the baseline run (svcore/against_noise.py): beyond the signal's own noise or not, or that

@@ -199,3 +199,22 @@ def test_a_saved_file_keeps_its_meaning():
     assert tol.for_signal(t, "y") == {"pct": 2.0} and tol.for_signal(t, "x") == {"pct": 2.0, "pct_range": 5.0}
     with pytest.raises(ValueError, match="pct_range"):
         tol.parse({"default": {"pct_range": -1}})
+
+
+# ------------------------------------------------------------------ (d) learned from good runs
+def test_a_tolerance_learned_from_good_runs_passes_each_of_them():
+    runs = [(T, WAVE * (1 + .01 * k) + noise(k, .05)) for k in range(4)]
+    got = an.propose(runs, "x")
+    assert got["by"] == "runs" and got["n"] == 4 and .3 < got["abs"] < .7
+    for i, a in enumerate(runs):
+        for b in runs[i + 1:]:
+            assert judged(a[1], b[1], {"abs": got["abs"]})["within"] == "pass"
+    assert judged(WAVE, WAVE * 1.1, {"abs": got["abs"]})["within"] == "fail"
+    # two alone: whether they are alike is the question - the noise, not their difference
+    two = an.propose([(T, WAVE + noise(1, .1)), (T, WAVE + noise(2, .1) + 5)], "x")
+    assert two["by"] == "noise" and two["abs"] == pytest.approx(4 * .1 * 2 ** .5, rel=.4)
+    # a heading over 0 / 360, and equal runs
+    turn = [(T, (355 + 10 * np.sin(T) + k) % 360) for k in range(3)]
+    assert an.propose(turn, "ATT.Yaw [deg]")["abs"] == pytest.approx(2, abs=.11)
+    assert an.propose([(T, WAVE)] * 3, "x")["abs"] == 0
+    assert [an.round_up(v) for v in (.8412, .85, 123.4, 0)] == [.85, .85, 130, 0]

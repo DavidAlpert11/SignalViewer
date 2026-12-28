@@ -1,18 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { momentText, momentFull, stretchText } from "../moment";
 import type { DiffTrace } from "../api";
 import { actions, useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { ink, useSize } from "./chartUtil";
 
-const H = 132, PADL = 40, PADR = 8, PADT = 6, PADB = 18;
+const PANEL_H = 132, WIDE_H = 150, PADT = 6, PADB = 18;
 
 /** U5 (owner, 2026-11-07, as the Simulink Data Inspector): under the overlay, each run's difference
  *  from the baseline over time, the tolerance band shaded around zero and the stretches outside it
  *  in red - where and by how much a signal fails. A click puts the cursor there (the overlay plot
  *  follows); off in a segment comparison, whose times are since each segment's start. */
-export default function DiffChart({ traces, segment, unit }: { traces: { id: string; color: string; name: string; trace: DiffTrace }[]; segment: boolean;
-  /** CC20 (RW7 leftover): the signal's unit - the difference is in it */ unit?: string | null }) {
+export default function DiffChart({ traces, segment, unit, wide }: { traces: { id: string; color: string; name: string; trace: DiffTrace }[]; segment: boolean;
+  /** CC20 (RW7 leftover): the signal's unit - the difference is in it */ unit?: string | null;
+  /** CMP-1: under the plot itself (CompareBand) - its drawing area's place in the chart, and the times it shows */
+  wide?: { left: number; width: number; view: [number, number] } }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const theme = useApp((s) => s.theme);
@@ -21,12 +23,15 @@ export default function DiffChart({ traces, segment, unit }: { traces: { id: str
   const box = useRef<HTMLDivElement>(null);         // always there: its width is the chart's
   // 26.U2: drawn at its real width - a stretched viewBox stretched the axis numbers with it
   const W = Math.max(240, useSize(box).w || 320);
+  const H = wide ? WIDE_H : PANEL_H, PADL = wide ? wide.left : 40, PADR = wide ? Math.max(0, W - wide.left - wide.width) : 8;
+  const cursor = useApp((s) => s.cursor);
+  const clip = useId();
   const key = traces.map((x) => x.id).join("|");
   // a new signal picked in the list: its difference comes into view (it sits under the list)
-  useEffect(() => { box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [key]);
+  useEffect(() => { if (!wide) box.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [key]);
   const all = traces.filter((x) => x.trace.t.length > 1).map((x) => ({ ...x, color: ink(x.color, theme) }));
   if (!all.length) return <div className="diff-wrap" ref={box} />;
-  const t0 = Math.min(...all.map((x) => x.trace.t[0])), t1 = Math.max(...all.map((x) => x.trace.t[x.trace.t.length - 1]));
+  const t0 = wide ? wide.view[0] : Math.min(...all.map((x) => x.trace.t[0])), t1 = wide ? wide.view[1] : Math.max(...all.map((x) => x.trace.t[x.trace.t.length - 1]));
   const vals = all.flatMap((x) => [...x.trace.d, ...(x.trace.lo ?? []), ...(x.trace.hi ?? [])]).filter((v): v is number => v !== null && Number.isFinite(v));
   let y0 = Math.min(0, ...vals), y1 = Math.max(0, ...vals);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
@@ -51,23 +56,39 @@ export default function DiffChart({ traces, segment, unit }: { traces: { id: str
     return t0 + ((x - PADL) / (W - PADL - PADR)) * (t1 - t0);
   };
   const outs = all.flatMap((x) => x.trace.out.map((o) => ({ ...x, o })));
+  const seen = outs.filter(({ o }) => o[1] >= t0 && o[0] <= t1);
+  const wideOut = (o: [number, number]) => { const a = X(o[0]), b = X(o[1]), w = Math.max(b - a, 3); return { x: (a + b - w) / 2, width: w }; };
+  const readout = hx !== null && hx >= t0 && hx <= t1 ? (
+    <span className="diff-readout" aria-live="off"><bdi dir="ltr">t = {momentFull(hx, lang, 5)}</bdi>
+      {all.map((x) => { const v = x.trace.d[nearest(x.trace.t, hx)];
+        return <span key={x.id}><span className="run-dot" style={{ background: x.color }} /> <bdi dir="ltr">{v === null || v === undefined || !Number.isFinite(v) ? "–" : (v >= 0 ? "+" : "") + fmtNum(v, lang, 4)}</bdi></span>; })}
+    </span>) : null;
   return (
-    <div className="diff-wrap" ref={box}><figure className="diff-chart">
+    <div className="diff-wrap" ref={box}><figure className={`diff-chart${wide ? " wide" : ""}`}>
       <figcaption>{t("diffTitle")}{unit ? <span className="muted"> [{unit}]</span> : null}{band ? <span className="muted"> · {t("diffBand")}</span> : null}
+        {wide && readout}
         {outs.length > 0 && <span className="diff-out-n">{t("diffOutN", { n: outs.length })}</span>}</figcaption>
       <svg ref={ref} viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label={t("diffTitle")}
         onMouseMove={(e) => setHx(timeAt(e.clientX))} onMouseLeave={() => setHx(null)}
         onClick={(e) => { if (!segment) useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: timeAt(e.clientX), active: 1 } }); }}
         style={{ cursor: segment ? "default" : "crosshair" }}>
+        {wide && <defs><clipPath id={`${clip}a`}><rect x={PADL} y={0} width={Math.max(0, W - PADL - PADR)} height={H} /></clipPath></defs>}
+        <defs><clipPath id={`${clip}o`}>{seen.map(({ o }, i) => <rect key={i} {...wideOut(o)} y={0} height={H} />)}</clipPath></defs>
+        <g clipPath={wide ? `url(#${clip}a)` : undefined}>
         {band && <path className="diff-band" d={band} />}
         {band && first.hi && <path className="diff-band-edge" d={line(first.t, first.hi)} />}
         {band && first.lo && <path className="diff-band-edge" d={line(first.t, first.lo)} />}
         {/* 26.U2: outside the tolerance - a faint shade over the height (the lines stay readable) and a
             solid mark along the bottom, so where it fails reads at a glance */}
-        {outs.map(({ o }, i) => <rect key={i} className="diff-out" x={X(o[0])} y={PADT} width={Math.max(1.5, X(o[1]) - X(o[0]))} height={H - PADT - PADB} />)}
-        {outs.map(({ o }, i) => <rect key={`m${i}`} className="diff-out-mark" x={X(o[0])} y={H - PADB - 4} width={Math.max(2, X(o[1]) - X(o[0]))} height={4} />)}
+        {seen.map(({ o }, i) => <rect key={i} className="diff-out" x={X(o[0])} y={PADT} width={Math.max(1.5, X(o[1]) - X(o[0]))} height={H - PADT - PADB} />)}
+        {seen.map(({ o }, i) => <rect key={`m${i}`} className="diff-out-mark" x={X(o[0])} y={H - PADB - 4} width={Math.max(2, X(o[1]) - X(o[0]))} height={4} />)}
         <line className="diff-zero" x1={PADL} x2={W - PADR} y1={Y(0)} y2={Y(0)} />
         {all.map((x) => <path key={x.id} className="diff-line" d={line(x.trace.t, x.trace.d)} style={{ stroke: x.color }} />)}
+        {/* CMP-1: what leaves the band, in red */}
+        {seen.length > 0 && <g clipPath={`url(#${clip}o)`}>{all.map((x) => <path key={x.id} className="diff-line-out" d={line(x.trace.t, x.trace.d)} />)}</g>}
+        {wide && cursor.on && [cursor.t1, cursor.dual ? cursor.t2 : null].map((c, i) => c !== null && c >= t0 && c <= t1
+          && <line key={`c${i}`} className={`diff-cursor c${i + 1}`} x1={X(c)} x2={X(c)} y1={PADT} y2={H - PADB} />)}
+        </g>
         {hx !== null && hx >= t0 && hx <= t1 && <line className="diff-hover" x1={X(hx)} x2={X(hx)} y1={PADT} y2={H - PADB} />}
         {hx !== null && hx >= t0 && hx <= t1 && all.map((x) => {                // 26.U2: each run's difference there
           const i = nearest(x.trace.t, hx), v = x.trace.d[i];
@@ -80,12 +101,7 @@ export default function DiffChart({ traces, segment, unit }: { traces: { id: str
         <text className="diff-tick" x={PADL} y={H - 4} textAnchor="start">{momentText(t0, lang, 5)}</text>
         <text className="diff-tick" x={W - PADR} y={H - 4} textAnchor="end">{momentFull(t1, lang, 5)}</text>
       </svg>
-      {hx !== null && hx >= t0 && hx <= t1 && (
-        <div className="diff-readout" aria-live="off"><bdi dir="ltr">t = {momentFull(hx, lang, 5)}</bdi>
-          {all.map((x) => { const v = x.trace.d[nearest(x.trace.t, hx)];
-            return <span key={x.id}><span className="run-dot" style={{ background: x.color }} /> <bdi dir="ltr">{v === null || v === undefined || !Number.isFinite(v) ? "–" : (v >= 0 ? "+" : "") + fmtNum(v, lang, 4)}</bdi></span>; })}
-        </div>
-      )}
+      {!wide && readout}
       {outs.length > 0 && (
         <ul className="diff-outs">
           {outs.slice(0, 6).map(({ o, name, color }, i) => (

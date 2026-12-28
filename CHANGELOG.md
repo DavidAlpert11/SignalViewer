@@ -5,6 +5,19 @@
 - **Sweeps' parallel plot as a page is a tool of its own** (*Export the plot*, *HTML with parallel plot*): the values of the line under the pointer, a table of the lines kept
   (sorted by a press on a column), *Keep* / *Exclude* / *Step back* / *Restore all*, an axis moved by a drag of its name, reversed, on a log scale, the lines kept as a CSV, and a link that opens the page
   as it is now. It opens as the plot was on the screen: colour, ranges, scales and directions - also a range on a hidden axis or on a text column, which were lost. A page that holds a sample of a big table says so.
+- **Compare answers three ways: within, outside, cannot tell** - in the panel, in the report and in `signalviewer-cli compare`. *What changes in the answers you get:*
+  - **missing data never passes.** A signal with no data for a part of the time (a hole, empty cells, a recording of it that stopped early) is *cannot tell: 20 % missing*, where it passed with 100 % and was
+    called the same; a straight line drawn across the hole is no longer compared as if it were measured. `cli compare` ends with exit code 2 for it. *Allowed outside (%)* covers missing data too;
+  - **no tolerance is narrower than the noise** (4 × the noise of the difference, 1.5 × the last written digit): smaller ones are judged by the noise, and it is said;
+  - **a time tolerance** no longer fails the first samples of a run that is a little late, and against a signal of all zeros the difference is given without a percent (it depended on the unit);
+  - a tolerances file you saved keeps its meaning.
+- **Two answers side by side, always:** *the same?* - against the signal's own noise or its written digits, from when and by how much - and *within the tolerance?* A tolerance never hides a difference.
+- **A tolerance in percent of the range** (*Tolerance (% of range)*, `--tol-range`, `"pct_range"`): of how much the reference moves around each moment - narrow where it is quiet, wide where it swings, never widened by
+  the error itself.
+- **A press on a signal in Compare shows the difference at once**, under the two lines and on their time axis: the allowed band shaded, what leaves it in red; it follows the zoom.
+- **A delay is said by itself:** *0.5 s later, otherwise the same* - not *300 × its noise*. Also said: a single spike.
+- **Tolerances learned from good runs:** *Compare ▸ Settings ▸ Propose tolerances from these files* - for each signal the largest difference between any two of them; nothing is set until you accept.
+- **Fixed - a shift in time between two files** is said with two signals too (it took four), and its ± now holds the true shift.
 - **Fixed - small numbers in that page:** they were rounded to six decimals, so 1e-9 was 0. The page now has every digit (and is larger for it).
 - **Fixed - Sweeps' plot saved as a page:** the button that resets the zoom read *#resetZoom* when the page was made from the plot itself.
 
