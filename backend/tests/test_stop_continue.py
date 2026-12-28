@@ -52,7 +52,7 @@ def _stop_in_the_middle(s):
     t0 = time.time()
     th.start()
     rdir = L.round_dir(s, s.history[-1])
-    while time.time() - t0 < 60 and len([f for f in os.listdir(os.path.join(rdir, "results"))] if os.path.isdir(
+    while time.time() - t0 < 60 and len([f for f in os.listdir(os.path.join(rdir, "results")) if f != "round_1_runs.json"] if os.path.isdir(     # (SM-E7: not a result)
             os.path.join(rdir, "results")) else []) < 2:
         time.sleep(0.05)
     time.sleep(0.5)                                   # two runs back, the next two in the middle of their 3 s
