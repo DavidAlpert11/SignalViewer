@@ -52,7 +52,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | P | HIP-1 (the parallel plot's page) | done 2026-12-28 by a second account, checked and merged here |
 | G1 | DRV-1 | done 2026-12-28 by the second account (c4ca415d), checked and merged here. Left: *After wave 1*, Made signals |
 | F | IMP-1, IMP-2: the numbers | done 2026-12-28: `svcore/motion_estimate.py`, `POST /api/objects/estimate`, the fall to the terrain (`ballistic.Floor`). Never tried on a real landing: none in the repository. Drawn by G2 |
-| G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | in work here since 2026-12-28, branch `claude/v165-G2`: hooks first, then the landing point, x / y objects, smooth motion |
+| G2 | The map: hooks, IMP drawn, XY-1, MAP-1 | built 2026-12-28, branch `claude/v165-G2` (367a0d92, on GitHub): **to be checked and merged**; its report and its eight remarks for the manager: `briefs/G2_report.md`. A trial merge had no conflict |
 | H | Tests as stories | given to the second account 2026-12-28, branch `claude/v165-H`: do not start it here |
 
 **Numbers of the start** (this cloud machine, 4 cores; the end is compared with them):
@@ -311,6 +311,8 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, the managing session is handed over (`RUN_1_65.md`, *For the managing session that goes on from here*). On main: waves 0 and 1, E, F, G1, P, I, W. The whole backend on it: 6,052 green, 36 skipped; 303 e2e of G1's areas green.
+  Open runs: nightly 52261921862 on 14a9230a - to be read (parts 2/8 and 7/8 of the browser suite and backend 1/4 on macOS were red when this was written, not looked at).
 - 2026-12-28, G1 merged. Driven here in Hebrew with four similar files: made on one, one press for the other three, each of its own file; the delete asks and does not tick the others. It found why a plot emptied on a slow server: a page
   loaded again measured *was it touched* from the restore's beginning and not from the page's opening - fixed (`applyState` `since`). The third and fourth nightly: from 15 red to 8, one real fault each night (a new column's typing; a line of
   the round's log on Windows).
