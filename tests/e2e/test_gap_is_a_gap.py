@@ -10,6 +10,7 @@ import urllib.request
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from conftest import empty_start  # noqa: E402
 from test_features import env, pg  # noqa: E402,F401
 from test_globe3d import AT_OBJECT  # noqa: E402
 
@@ -83,9 +84,14 @@ def test_the_map_has_no_track_and_no_vehicle_there(env, gl_browser, tmp_path, lo
     try:
         for r in json.loads(urllib.request.urlopen(env["url"] + "/api/runs").read()):
             urllib.request.urlopen(urllib.request.Request(env["url"] + f"/api/runs/{r['id']}", method="DELETE"))
+        for f in ("autosave.json", "ui_settings.json"):       # (each case a new user: the work of the case before came back, with its file of the same name)
+            if os.path.exists(os.path.join(env["home"], ".signalviewer", f)):
+                os.remove(os.path.join(env["home"], ".signalviewer", f))
+        empty_start(env["home"])
         page.goto(env["url"])
         page.wait_for_selector(".app")
         rid = _open(page, _file(str(tmp_path), lone))
+        assert page.evaluate("window.__sv.state().runs.filter((r) => r.format !== 'derived').length") == 1
         page.evaluate(f"""window.__sv.setState({{ geoBase: 'offline', cursor: {{ ...window.__sv.state().cursor, on: true, t1: 20 }},
           ws: (() => {{ const ws = structuredClone(window.__sv.state().ws), p = ws.tabs[0].plots[0]; p.mode = '3d';
           p.objects = [{{ id: 'g', name: 'G', kind: 'drone', color: '#ff3030', lat: '{rid}/gnss.lat', lon: '{rid}/gnss.lon', alt: '{rid}/gnss.alt' }}]; return ws; }})() }})""")
