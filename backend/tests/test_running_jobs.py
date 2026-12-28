@@ -7,8 +7,8 @@ from svcore.launch import jobs
 
 
 def studies(*of):
-    """(most, left[, priority[, paused]]) -> what `allot` takes, named a, b, ... in the order they began."""
-    return [{"id": "abcd"[i], "most": x[0], "left": x[1], "priority": x[2] if len(x) > 2 else "normal", "paused": len(x) > 3 and x[3]}
+    """(most, left[, priority[, paused[, cores per run]]]) -> what `allot` takes, named a, b, ... in the order they began."""
+    return [{"id": "abcd"[i], "most": x[0], "left": x[1], "priority": x[2] if len(x) > 2 else "normal", "paused": len(x) > 3 and x[3], "per": x[4] if len(x) > 4 else None}
             for i, x in enumerate(of)]
 
 
@@ -34,6 +34,10 @@ def studies(*of):
     (8, [(None, 100, "first", True), (None, 100, "free")], (0, 8)),
     (16, [(None, 0), (None, 100)], (0, 16)),                                 # between its rounds
     (4, [], ()),
+    (8, [(None, 100, "normal", False, 4)], (2,)),                             # a run that takes 4 cores counts as 4
+    (8, [(1, 100, "normal", False, 4), (None, 100)], (1, 4)),
+    (7, [(None, 100, "normal", False, 4), (None, 100)], (1, 3)),              # any part: one run at least
+    (8, [(3, 100, "normal", False, 2)], (3,)),
 ])
 def test_who_gets_how_many(cores, of, got):
     assert tuple(jobs.allot(studies(*of), cores).values()) == got
@@ -57,7 +61,7 @@ def _entry(job, **more):
 def test_one_study_keeps_its_number_two_share_the_computers_cores(tmp_path, monkeypatch):
     monkeypatch.setattr(jobs, "folder", lambda: str(tmp_path / "running"))
     monkeypatch.setattr("svcore.launch.basics.cores_default", lambda: 7)
-    _entry("a", typed=12)
+    _entry("a", at_once=12)
     assert jobs.may_run("a", 12) == 12 and jobs.may_run("not listed", 3) == 3
     _entry("b")
     assert (jobs.may_run("a", 12), jobs.may_run("b", 7)) == (4, 3)
@@ -68,5 +72,9 @@ def test_one_study_keeps_its_number_two_share_the_computers_cores(tmp_path, monk
     assert (jobs.may_run("a", 12), jobs.may_run("b", 7)) == (1, 1)
     _entry("b", ended_at=1.0)
     assert jobs.may_run("a", 12) == 2                                        # what the user said of the computer is kept
-    _entry("a", typed=12, cores=1)
-    assert jobs.may_run("a", 12) == 1
+    _entry("a", at_once=1)
+    assert jobs.may_run("a", 12) == 1                                        # changed while it runs: taken at once
+    _entry("b", ended_at=1.0)
+    (tmp_path / "running_settings.json").unlink()
+    _entry("a", at_once=20)
+    assert jobs.may_run("a", 12) == 20

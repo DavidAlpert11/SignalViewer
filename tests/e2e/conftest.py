@@ -12,6 +12,7 @@ import collections
 import json
 import os
 import re
+import sys
 
 import pytest
 
@@ -61,6 +62,16 @@ def empty_start(home) -> None:
             got = json.load(f)
     with open(p, "w", encoding="utf-8") as f:
         json.dump({"sv3.openView": "empty", **got}, f)
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _no_rounds_left(tmp_path_factory):
+    """SWP-1: rounds are run by a process of their own, which goes on when a test's app is closed: asked to stop."""
+    yield
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
+    from svcore import study_lock
+    for study in tmp_path_factory.getbasetemp().rglob("*.svstudy.json"):
+        study_lock.ask_stop(str(study), now=True)
 
 
 _told = collections.Counter()

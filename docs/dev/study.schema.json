@@ -740,6 +740,11 @@
      "minimum": 1,
      "description": "Runs at once on this PC (1 = one at a time). A4: not set, a study run per run here (submit_mode run, no wrapper, no submit_returns / poll / cancel) runs cores - 1 (at least 1)"
     },
+    "cores_per_run": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Cores one run uses (default 1): where studies running at once share the processor, a run counts as this many"
+    },
     "on_fail": {
      "type": "object",
      "description": "EV2: a failed run tried again `retries` times, then the round goes on or stops",

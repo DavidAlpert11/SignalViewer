@@ -2,10 +2,11 @@
 
 `<app folder>/running/<id>.json`, one per study, is written by the study's manager process (svcore/launch/manager.py): who and
 since when, the round's counts (cheap to read: nobody works them out again), how it ended. An ended one stays until it has been
-told once. Its `cores` (null: by the rule), `priority` and `paused` are what the user says of it; `running_settings.json` beside
-the folder says how many cores of this computer are for runs.
+told once. `at_once` (null: by the rule - the study's `local_workers`), `cores_per_run`, `priority` and `paused` are what the user
+says of it; `running_settings.json` beside the folder says how many cores of this computer are for runs.
 
-How many runs a study may have going is asked before each run starts (`slot`), and answered by one pure function (`allot`)."""
+How many runs a study may have going is asked before each run starts (`slot`), and answered by one pure function (`allot`):
+runs that go on are never cut, a change is taken from the next run that starts."""
 from __future__ import annotations
 
 import hashlib
@@ -105,11 +106,13 @@ def settings() -> Dict[str, Any]:
 
 
 def allot(studies_: List[Dict[str, Any]], cores: int) -> Dict[str, int]:
-    """How many runs each study may have going now: {id: n}. studies_ (the oldest first): {id, most: its own number (None: no
-    number), left: runs it still has to do, priority, paused}. `first` takes what it needs up to its own number; the
-    `normal` ones share what is left evenly, at least one each while there is a core; `free` takes only what nobody else
-    uses (maybe none). A paused one starts nothing."""
-    need = {x["id"]: 0 if x.get("paused") else max(0, min(x["left"], x["most"] if x.get("most") else x["left"])) for x in studies_}
+    """How many runs each study may have going now: {id: n}. studies_ (the oldest first): {id, most: its own number of runs at
+    once (None: no number), per: cores one run takes (None: 1), left: runs it still has to do, priority, paused}. The cores are
+    divided: `first` takes what it needs; the `normal` ones share what is left evenly, at least one each while there is a core;
+    `free` takes only what nobody else uses (maybe none). A paused one starts nothing. Runs = its cores / cores per run, at
+    least one when it has any."""
+    per = {x["id"]: max(1, int(x.get("per") or 1)) for x in studies_}
+    need = {x["id"]: 0 if x.get("paused") else max(0, min(x["left"], x["most"] if x.get("most") else x["left"])) * per[x["id"]] for x in studies_}
     got = dict.fromkeys(need, 0)
     free = max(0, cores)
     for priority in PRIORITIES:
@@ -126,53 +129,71 @@ def allot(studies_: List[Dict[str, Any]], cores: int) -> Dict[str, int]:
             for i in sorted(going, key=lambda i: got[i])[:free]:
                 got[i] += 1
                 free -= 1
-    return got
+    return {i: max(1, n // per[i]) if n else 0 for i, n in got.items()}
 
 
 def may_run(job: str, own: int) -> int:
-    """`allot` for this study, from the list and the settings. own: the runs at once its study says (or the default). Alone
-    and nothing said of the computer's cores, its own number is kept as it is."""
+    """`allot` for this study, from the list and the settings. own: the runs at once its round was started with (the study's
+    number, or the default). Alone and nothing said of the computer's cores, its own number is kept as it is."""
     live = [e for e in entries() if not e.get("ended_at")]
     computer = settings()
-    said = [{"id": e["id"], "most": e.get("cores") or e.get("typed"), "priority": e.get("priority"),
+    said = [{"id": e["id"], "most": e.get("at_once"), "per": e.get("cores_per_run"), "priority": e.get("priority"),
              "paused": e.get("paused") or e["id"] != job and e.get("stuck"),        # (a round waiting for an answer needs no core)
              "left": max(e.get("left") or 0, own) if e["id"] == job else e.get("left") or 0} for e in live]
     if not any(x["id"] == job for x in said):
         return own
     cores = computer["cores"]
+    mine = next(x for x in said if x["id"] == job)
+    if mine["most"]:
+        mine["left"] = max(mine["left"], mine["most"])         # (the number may have been raised since the round began)
     if not computer["set"] and not any(x["left"] for x in said if x["id"] != job):
-        cores = max(cores, own)
+        cores = max(cores, (mine["most"] or own) * max(1, int(mine["per"] or 1)))
     return allot(said, cores)[job]
+
+
+def pool_size(own: int) -> int:
+    """How many threads a round's pool has: in a manager as many as the computer could ever allow, so that the number can grow
+    while it runs - each start waits for its turn (`slot`)."""
+    return own if ME is None else max(own, os.cpu_count() or 1, settings()["cores"])
 
 
 # ------------------------------------------------------------------ in the manager process
 
 ME: Optional[str] = None           # the manager's own entry; None: this process is in no list and takes what it was given
 _GOING = 0
-_LOCK = threading.Lock()
+_COND = threading.Condition()
 _LAST = [0.0, 0]                   # when the list was read, and what it said
 
 
-@contextmanager
-def slot(own: int, stop: threading.Event) -> Iterator[None]:
-    """A run's turn: waits until the study may start one more (or Stop)."""
-    global _GOING
-    if ME is None:
-        yield
-        return
-    while True:
-        with _LOCK:
-            if time.monotonic() - _LAST[0] >= LOOK_S:
-                _LAST[:] = [time.monotonic(), may_run(ME, own)]
-            if _GOING < _LAST[1] or stop.is_set():
-                _GOING += 1
-                break
-        stop.wait(0.2)
-    try:
-        yield
-    finally:
-        with _LOCK:
-            _GOING -= 1
+class Turns:
+    """The turns of a round's runs: they start in their order, as many at once as the study may have going now."""
+
+    def __init__(self, own: int) -> None:
+        self.own, self.next = own, 0
+
+    @contextmanager
+    def slot(self, i: int, stop: threading.Event) -> Iterator[None]:
+        """The i-th run's turn: waited for (or Stop)."""
+        global _GOING
+        if ME is None:                                   # (the pool has `own` threads, and takes its runs in order)
+            yield
+            return
+        with _COND:
+            while not stop.is_set():
+                if time.monotonic() - _LAST[0] >= LOOK_S:
+                    _LAST[:] = [time.monotonic(), may_run(ME, self.own)]
+                if self.next == i and _GOING < _LAST[1]:
+                    break
+                _COND.wait(0.2)
+            _GOING += 1
+            self.next = i + 1
+            _COND.notify_all()
+        try:
+            yield
+        finally:
+            with _COND:
+                _GOING -= 1
+                _COND.notify_all()
 
 
 # ------------------------------------------------------------------ is somebody looking?

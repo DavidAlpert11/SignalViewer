@@ -344,7 +344,9 @@ class _Look:
         self.rec = rec = night.settle(s, r, rdir, basics._read_record(rdir))             # U1: its runner is gone - the round is stopped
         self.codes: Dict[str, int] = rec.get("exit_codes") or {}
         going = bool(rec) and not rec.get("finished")
-        self.times = {**(rec.get("times") or {}), **(night.times(rdir) if going else {}), **basics._TIMES.get(key, {})}
+        # what this process keeps of a folder is of the runs it sent itself: a round in it sent since by another (the app's manager) is not that one
+        ours = (rec.get("here") or {}).get("pid") in (None, os.getpid())
+        self.times = {**(rec.get("times") or {}), **(night.times(rdir) if going else {}), **(basics._TIMES.get(key, {}) if ours else {})}
         self.live_codes = {k2: x.get("code") for k2, x in night.read(rdir)["runs"].items()} if going else {}
         timeout = basics.round_timeout(s)
         # past the round's time limit: what has not come back is missing (a farm's submit has returned long before - C3)
@@ -357,7 +359,7 @@ class _Look:
         self.wrapper = rec.get("run_as") == "wrapper" if "run_as" in rec or not rec else (
             s.launcher.run_as == "wrapper" and not s.launcher.local_workers and rec.get("mode") == "round")
         self.queued = farm["returns"] == "queued"
-        self.stopped = bool(rec.get("stopped_at")) or bool(basics._STOPS.get(key) and basics._STOPS[key].is_set())
+        self.stopped = bool(rec.get("stopped_at")) or ours and bool(basics._STOPS.get(key) and basics._STOPS[key].is_set())
         self.closed = bool(self.fin and (self.stopped or rec.get("merge_error")))
         self.ended: Optional[Dict[str, Any]] = rec["ended"] if isinstance(rec.get("ended"), dict) else None
         self.by_time: Set[str] = set()                         # the runs only the time limit ended

@@ -132,7 +132,7 @@ def _list(key: str, rdir: Optional[str]) -> None:
     first failures is ended when nobody has been there to answer for an hour."""
     e = _ENTRY[key]
     old = jobs.read(e["id"]) or {}
-    e.update({k: old[k] for k in ("cores", "priority", "paused") if k in old})     # (what the user says of it is his)
+    e.update({k: old[k] for k in ("at_once", "priority", "paused") if k in old})     # (what the user says of it is his)
     if rdir:
         j, rec = night.read(rdir), L._read_record(rdir)
         codes = {k: r["code"] for k, r in j["runs"].items() if r.get("code") is not None}
@@ -505,6 +505,8 @@ def _hear_manager(path: str) -> bool:
     still awaited - and one that ended without a word is said, and its round ended."""
     if manager.alive(path):
         return True
+    if study_lock.who() != "app":                # a command that only looks leaves it for the app to say
+        return False
     with _HEAR:
         st = manager.ended(path)
         if st is None:
@@ -2783,8 +2785,9 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
             manager.tell(key, {**said, "ended": True, "error": str(e)})
         jobs.write({**listed, "ended_at": outside.now(), "how": "error", "error": str(e)})
         return 1
-    typed = s.launcher.local_workers
-    listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), typed=int(typed) if typed else None,
+    typed, per = s.launcher.local_workers, s.launcher.extra.get("cores_per_run")
+    listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), at_once=int(typed) if typed else None,
+                  cores_per_run=per if isinstance(per, int) and not isinstance(per, bool) and per > 1 else 1,
                   limit=None if ask.get("action") == "next" else _limit_said(s, ask.get("max_rounds")), left=L.workers(s) or 0)
     jobs.write(listed)
     with runner(s):

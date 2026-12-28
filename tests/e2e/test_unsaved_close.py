@@ -144,7 +144,6 @@ def test_the_window_close_while_rounds_run_offers_the_background(pg):
     """SWP-1: the rounds are a process of their own - the app can close and leave them going. The default stays *Keep running*."""
     pg.route("**/api/sweeps/rounds-running", lambda route: route.fulfill(json={"rounds": [
         {"study": "s.svstudy.json", "name": "night", "round": 2, "sent": 12, "done": 5, "left": 7, "ends_at": None, "background": True}]}))
-    open_files(pg, "run_a.csv")
     assert pg.evaluate("window.__svCloseRequest()") is False
     dlg = pg.locator(".rounds-close")
     dlg.wait_for()

@@ -378,17 +378,19 @@ def _run_pool(x: _Sent) -> None:
 def _in_pool(x: _Sent) -> Dict[str, int]:
     codes: Dict[str, int] = {}
     stop = basics._STOPS[x.key]
-    with outside.pool(x.workers or 1) as ex:
+    with outside.pool(jobs.pool_size(x.workers or 1)) as ex:
         basics._POOLS[x.key] = ex                     # Stop now ends its workers (the runs in them)
 
-        def one(a: List[str], wd: str) -> int:
-            """A run handed to the pool when the study may start one more (jobs.slot)."""
-            with jobs.slot(x.workers or 1, stop):
+        order = jobs.Turns(x.workers or 1)
+
+        def one(i: int, a: List[str], wd: str) -> int:
+            """A run handed to the pool when the study may start one more (jobs.Turns)."""
+            with order.slot(i, stop):
                 if stop.is_set():
                     raise cf.CancelledError
                 return ex.submit(processes._pool_job, a, wd, x.log).result()
-        turns = cf.ThreadPoolExecutor(max_workers=x.workers or 1)
-        futs = {turns.submit(one, a, wd): (p.run_id if p else tid) for (a, p, tid), wd in zip(x.jobs, x.starts)}
+        turns = cf.ThreadPoolExecutor(max_workers=jobs.pool_size(x.workers or 1))
+        futs = {turns.submit(one, i, a, wd): (p.run_id if p else tid) for i, ((a, p, tid), wd) in enumerate(zip(x.jobs, x.starts))}
         try:
             for f in cf.as_completed(futs):
                 try:
@@ -408,14 +410,16 @@ def _each_a_process(x: _Sent, cfg: Dict[str, Any]) -> Dict[str, int]:
     """EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)."""
     codes: Dict[str, int] = {}
     stop = basics._STOPS[x.key]
-    with cf.ThreadPoolExecutor(max_workers=x.workers) as ex:
-        def one(a: List[str], key: str, wd: str) -> int:
+    with cf.ThreadPoolExecutor(max_workers=jobs.pool_size(x.workers or 1)) as ex:
+        order = jobs.Turns(x.workers or 1)
+
+        def one(i: int, a: List[str], key: str, wd: str) -> int:
             watch = night.WATCHES.get(x.key)
             if watch is not None:
                 watch.gate()                          # U6: the round is paused - no core is taken meanwhile
-            with jobs.slot(x.workers or 1, stop):
+            with order.slot(i, stop):
                 return processes._attempts(a, x.key, x.log, key, cfg, stop, wd)
-        futs = {ex.submit(one, a, p.run_id if p else tid, wd): (p.run_id if p else tid) for (a, p, tid), wd in zip(x.jobs, x.starts)}
+        futs = {ex.submit(one, i, a, p.run_id if p else tid, wd): (p.run_id if p else tid) for i, ((a, p, tid), wd) in enumerate(zip(x.jobs, x.starts))}
         for f in cf.as_completed(futs):
             try:
                 codes[futs[f]] = f.result()

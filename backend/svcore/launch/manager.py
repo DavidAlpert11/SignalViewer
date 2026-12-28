@@ -88,7 +88,7 @@ def entry(path: str, **more: Any) -> Dict[str, Any]:
     """The manager's own line in the list of what runs (jobs.py), written as it starts."""
     path = os.path.abspath(path)
     e = {"id": jobs.id_of(path), "study": path, "pid": os.getpid(), "born": study_lock._born(os.getpid()), "host": study_lock.host(),
-         "began": time.time(), "cores": None, "priority": "normal", "paused": False, **more}
+         "began": time.time(), "at_once": None, "cores_per_run": 1, "priority": "normal", "paused": False, **more}
     jobs.write(e)
     return e
 

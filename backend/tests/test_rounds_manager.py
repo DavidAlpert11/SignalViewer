@@ -212,8 +212,8 @@ def test_the_list_says_what_runs_and_how_it_ended(tmp_path):
     p = make(tmp_path, workers=2, sleep={"3": 60, "4": 60})
     ran(p)
     e = until(lambda: next((x for x in listed()["running"] if x.get("done") == 2 and x.get("running") == 2), None))
-    assert (e["study"], e["name"], e["round"], e["sent"], e["left"], e["who"], e["priority"], e["cores"], e["paused"]) == (p, "night", 1, 6, 4, "app", "normal", None, False)
-    assert e["limit"] is None and e["typed"] == 2
+    assert (e["study"], e["name"], e["round"], e["sent"], e["left"], e["who"], e["priority"], e["cores_per_run"], e["paused"]) == (p, "night", 1, 6, 4, "app", "normal", 1, False)
+    assert e["limit"] is None and e["at_once"] == 2
     ran(p, "stop_now")
     over(p)
     got = until(lambda: listed()["ended"])
