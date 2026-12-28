@@ -9,7 +9,7 @@
 
    A line that cannot be read is said by its number; the rest is taken. Pure functions. */
 import { baseOf } from "./columnRoles";
-import { mcOf, parseValues, planRole, readSeeds, setAsked, setEnvelope, setMonteCarlo, setPlanRole, setSource, wordsOnly, type PlanRole } from "./setup";
+import { headerNames, mcOf, parseValues, planRole, readSeeds, setAsked, setEnvelope, setMonteCarlo, setPlanLimit, setPlanRole, setPlanTerm, setSource, wordsOnly, type PlanRole } from "./setup";
 import type { Study } from "./studyTypes";
 
 interface PastedRow { line: number; name: string; values: string; role: PlanRole | null; file: string }
@@ -52,6 +52,29 @@ export function headerLine(text: string): string[] | null {
   const role = (c: string) => !!roleOf(c) && !ALSO_NAMES.has(c.toLowerCase());
   if (role(cells[1]) || role(cells[cells.length - 1])) return null;
   return [...new Set(cells)];
+}
+
+/** Names and nothing else, over one line or several (what the box of *How do you want to begin?* takes): each once; else null. */
+export function namesTyped(text: string): string[] | null {
+  const all = text.replace(/\r/g, "").split("\n").map((l) => l.replace(/[\t,;\s]+$/, "").trim()).filter(Boolean).join(",");
+  const many = headerLine(all);
+  if (many) return many;
+  const one = headerNames(all);
+  return one.length === 1 && !all.includes("=") && !NOT_A_NAME.test(one[0]) ? one : null;
+}
+
+/** The finished table shown on a study with no column (BeginWays): what each column is, the values to run, what is asked. */
+export const EXAMPLE_COLUMNS = [
+  { name: "angle", role: "param", values: "20:5:80", shown: "20 to 80 step 5" },
+  { name: "mode", role: "param", values: "soft, hard" },
+  { name: "wind", role: "hold", values: "0, 5, 10" },
+  { name: "miss", role: "output", values: "" },
+] as const;
+export const EXAMPLE_AT_MOST = 30;
+export function exampleColumns(s: Study): Study {
+  const said = { param: "parameter", hold: "scenario", output: "output" };
+  s = pasteColumns(s, EXAMPLE_COLUMNS.map((c) => `${c.name}\t${said[c.role]}\t${c.values}`).join("\n")).study;
+  return setPlanTerm(setPlanLimit(s, "miss", "<=", EXAMPLE_AT_MOST), "miss", { direction: "min" });
 }
 
 /** The pasted lines; `bad`: the numbers (1 = the first) of those that name no column. Empty lines are passed over. */

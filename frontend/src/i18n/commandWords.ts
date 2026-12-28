@@ -178,7 +178,7 @@ export const en = {
   "how_link-tabs": "Keep the same time window on every tab",
   "how_link-tabs_s": "Link time ▾ in the plot bar ▸ …and every tab: a tab you switch to opens on the same time and cursors.",
   "how_every-scenario": "Run each set in every scenario, or in fewer",
-  "how_every-scenario_s": "Sweeps ▸ Run ▸ More ▸ Advanced ▸ Which scenarios each set runs in. Every scenario for each set (the default): the worst case and the mean are over all of them. The line under it says the cost. One per set (sampled) or Chosen scenarios ▸ to run fewer.",
+  "how_every-scenario_s": "Sweeps ▸ Run ▸ Advanced ▸ Which scenarios each set runs in. Every scenario for each set (the default): the worst case and the mean are over all of them. The line under it says the cost. One per set (sampled) or Chosen scenarios ▸ to run fewer.",
   "how_sweep-command": "Run my program many times: which command do I write?",
   "how_sweep-command_s": "Sweeps ▸ Run my program ▸ Paste a line that works: the line as you type it in the terminal. The app marks what changes from run to run: the results folder, the run's number, the values. No line at hand: Build it with me.",
   "how_sweep-xml": "Change a value that is in an XML file, in every run",

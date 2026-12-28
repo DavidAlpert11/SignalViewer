@@ -1,6 +1,6 @@
 /* How a run is started (the owner, 2026-12-23: "the {{...}} come first and the real line last"): the program in one line, and
    the folder each run starts in and where the results go, in sight; behind *Command* the real line of the selected run
-   with *Edit the command* - each with its help and what is wrong with it beside it; everything else is in Advanced (*More*). Each field is the study
+   with *Edit the command* - each with its help and what is wrong with it beside it; everything else is in *Advanced*. Each field is the study
    file's own launcher block, edited through editStudy - one Undo with the tables. */
 import "../../styles/sweeps_columns.css";
 import { marked } from "../../i18n/drawn";
@@ -98,7 +98,7 @@ function ByNumber() {
   );
 }
 
-/** Everything a first run does not need, opened from *More*. children: what is of the rounds (RunPanel). */
+/** Everything a first run does not need, opened by its button. children: what is of the rounds (RunPanel). */
 export function Advanced({ children, onClose }: { children?: React.ReactNode; onClose: () => void }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study);

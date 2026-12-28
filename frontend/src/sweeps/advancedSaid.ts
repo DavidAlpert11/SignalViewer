@@ -1,4 +1,4 @@
-/* What the Run screen's Advanced holds that is not as usual, in a few words - in its line of *More* and on its title. */
+/* What the Run screen's Advanced holds that is not as usual, in a few words - on its button and its title. */
 import { useT } from "../i18n";
 import { defaultWorkers, runWhere } from "./setup";
 import { useStudyPanel } from "./studyStore";
@@ -17,10 +17,15 @@ function useSaid(): string[] {
     (l.merge?.by ?? "app") !== "app" ? `${t("suMerge")}: ${t(`suMerge_${l.merge!.by!}`)}` : "", !pc && l.status?.timeout_s ? `${t("suRoundLimit")}: ${l.status.timeout_s}` : ""].filter(Boolean);
 }
 
-/** What Advanced holds that is not the usual, in its line of *More*. */
+/** What Advanced holds that is not the usual, said on its button; "": all as usual. */
+export function useAdvancedChanged(): string {
+  return useSaid().join(" · ");
+}
+
+/** The same, and when all is as usual what that is: its title. */
 export function useAdvancedSaid(): string {
   const t = useT();
   const def = defaultWorkers(useStudyPanel((x) => x.loopProgress?.launcher?.default_workers));
-  const said = useSaid();
-  return said.length ? said.join(" · ") : t("rnAdvUsual", { n: def });
+  const changed = useAdvancedChanged();
+  return changed || t("rnAdvUsual", { n: def });
 }

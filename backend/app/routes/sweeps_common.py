@@ -503,6 +503,24 @@ def setup_from_header(req: FromHeaderReq):
     return {"roles": guess_from_names(list(dict.fromkeys(names)))}
 
 
+class FileHeaderReq(BaseModel):
+    path: str
+
+
+@router.post("/api/sweeps/setup/file-header")
+def setup_file_header(req: FileHeaderReq):
+    """SWP-1: Columns' *From a results file* - the names of the line that names the columns of a CSV or Excel file (found
+    as when the file is opened: a title above and a line of units are passed over). Only its head is read: no rows are needed."""
+    from svcore import sweep
+    path = os.path.abspath(os.path.expanduser(req.path))
+    try:
+        top = sweep.first_rows(path)
+    except Exception as e:                  # noqa: BLE001 - whatever the reader says of the file
+        fail(400, f"{path}: the column names could not be read ({e}). Choose a CSV or Excel file with the names on a line of their own.")
+    row = top["rows"][top["header"] - 1] if 0 < top["header"] <= len(top["rows"]) else []
+    return {"names": list(dict.fromkeys(c.strip() for c in row if c.strip()))}
+
+
 class RunsReq(StudyReq):
     table: str
     rows: List[int]

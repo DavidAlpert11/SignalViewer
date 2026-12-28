@@ -1,4 +1,4 @@
-/* What *More* of the Run screen opened (RunMore), with its way back. */
+/* What a button of the Run screen opened under the title, with its way back. */
 import { useT } from "../../i18n";
 import { Icon } from "../../icons";
 

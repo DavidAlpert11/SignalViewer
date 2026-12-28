@@ -1,8 +1,7 @@
-/* EV0e (owner, 2026-12-12: "everything about running in Next runs") / T2: under the answer - the runs of the round, before it is
-   sent and while it runs (RunTable) -, or what *More* chose in their place: *Rounds so far*, one row per round sent (chosen
-   by, sent, back, failed, the best so far), its runs opened in Data (the system's one table, filtered to that round - EV0f),
-   and the convergence chart; *Map*: the suggested sets and the maps they are marked on (a table open), or what round 1 will
-   run. */
+/* EV0e (owner, 2026-12-12: "everything about running in Next runs") / SWP-1: under the answer - tabs above the runs: *Next
+   runs* and *The runs of round N* (RunTable), *Rounds so far*, one row per round sent (chosen by, sent, back, failed, the best
+   so far), its runs opened in Data (the system's one table, filtered to that round - EV0f), and the convergence chart; *Map*:
+   the suggested sets and the maps they are marked on (a table open), or what round 1 will run. */
 import { noResultSaid } from "../../sweeps/stripText";
 import { useEffect, useState, type ReactNode } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
@@ -13,7 +12,8 @@ import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
-import { onlyWritten } from "../../sweeps/writtenRound";
+import { onlyWritten, writtenRound } from "../../sweeps/writtenRound";
+import { useSentRound, type View } from "../../sweeps/roundTable";
 import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain, ProposeSide } from "./NextRunsView";
@@ -21,13 +21,27 @@ import { Round1Count } from "./RunPanel";
 import BestRun from "./BestRun";
 import RunTable, { type TableState } from "./RunTable";
 
-/** tab: what *More* chose; onRuns: back to the runs; onLimit: to a run's time limit; how: how the round is chosen, above its runs. */
-export default function NextTabs({ table, tab, onRuns, onLimit, how }: { table: TableState; tab: Tab; onRuns: () => void; onLimit: () => void; how: ReactNode }) {
+/** onLimit: to a run's time limit; how: how the round is chosen, above its runs. */
+export default function NextTabs({ table, tab, setTab, onLimit, how }: { table: TableState; tab: Tab; setTab: (t: Tab) => void; onLimit: () => void; how: ReactNode }) {
   const t = useT();
+  const study = useStudyPanel((x) => x.study);
+  const sent = useSentRound();
+  const running = useStudyPanel((x) => !!x.loopProgress?.running);
+  const any = useStudyPanel((x) => !!x.study?.history?.length || !!x.loopProgress?.points.length);
+  const runs = (view: View) => () => { setTab("runs"); if (table.view !== view) table.setView(view); };
+  const on = (view: View) => tab === "runs" && table.view === view;
+  const tabs = [
+    // (while a round runs there is no next one to compose yet)
+    ...(!running || table.view === "next" ? [{ id: "next", on: on("next"), label: t("rvNext"), go: runs("next") }] : []),
+    ...(sent ? [{ id: "sent", on: on("sent"), label: study && writtenRound(study)?.round === sent ? t("rtWritten", { k: sent }) : t("rvSentRuns", { k: sent }), go: runs("sent") }] : []),
+    ...(any ? [{ id: "rounds", on: tab === "rounds", label: t("rvRounds"), go: () => setTab("rounds") }] : []),
+    { id: "map", on: tab === "map", label: t("rvMap"), title: t("nrTabMap"), go: () => setTab("map") },
+  ];
   return (
     <div className="nr-tabs card" data-tab={tab}>
-      {tab !== "runs" && <div className="rm-head"><b className="card-title">{t(tab === "rounds" ? "rvRounds" : "nrTabMap")}</b><span className="spacer" />
-        <button className="btn outline rm-to-runs" onClick={onRuns}>{t("rvToRuns")}</button></div>}
+      <div className="sw-center-tabs nr-tabbar" role="tablist">
+        {tabs.map((x) => <button key={x.id} type="button" role="tab" data-tab={x.id} aria-selected={x.on} className={x.on ? "on" : ""} title={"title" in x ? x.title : undefined} onClick={x.go}>{x.label}</button>)}
+      </div>
       {tab === "rounds" ? <><BestRun /><Rounds /></> : tab === "runs" ? <RunTable s={table} how={how} onLimit={onLimit} /> : <NextMap />}
     </div>
   );

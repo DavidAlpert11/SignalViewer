@@ -199,7 +199,7 @@ export const en = {
   demoEnv1: "Your program here is pid_run.py: it reads one run's JSON and writes statistics_<n>.csv. Columns and goal holds the values to run (Kd 1:1:15, 18 · Kp 1, 2 · Ki 1:0.01:5, three winds: 38,496 runs) and what is asked of the results: overshoot < 5, phase margin > 45, least energy. Next: round 1 - 20 combinations spread over them, 60 runs, three at a time.",
   demoEnv1Line: "A program per run, statistics files, the values typed in Columns and goal. Next: round 1 - 60 runs.",
   demoEnv1Act: "Run round 1",
-  demoEnv2: "Round 1 came back and was checked (Run ▸ More ▸ The runs of round 1). Each next round is made by the genetic algorithm from the best combinations so far. Next: run until a stop condition - five more rounds.",
+  demoEnv2: "Round 1 came back and was checked (Run ▸ The runs of round 1). Each next round is made by the genetic algorithm from the best combinations so far. Next: run until it converges - five more rounds.",
   demoEnv2Line: "Round 1 is back and checked. Next: genetic rounds until the stop condition.",
   demoEnv2Act: "Run until a stop condition",
   demoEnvDone: "Six rounds in one table. Results starts with the best; Data draws a line for each combination and can colour them by round. Your own program: Run ▸ Program.",

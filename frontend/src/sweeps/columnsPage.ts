@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 import { choose } from "../components/Overlays";
 import { useSweeps, type ColumnsPart } from "./state";
 
-/** A rarer part: its name in *More*, what it says while in use ("": it is not), its fields. */
-export interface PagePart { id: ColumnsPart; group: "goal" | "inputs" | "table"; title: string; used?: string; /** rarely needed: under *All tools…* (in use, its own line opens it) */ tool?: boolean; mark?: ReactNode; body: () => ReactNode }
+/** A part of the step: its name on its button, what it is for, what it says while in use ("": it is not) and that in a word or a number, its fields. */
+export interface PagePart { id: ColumnsPart; title: string; tip: string; used?: string; state?: string | number; /** few need it: under *All tools…* while not in use */ tool?: boolean; mark?: ReactNode; body: () => ReactNode }
 
 export const openPart = (id: ColumnsPart | null): void => useSweeps.setState({ columnsPart: id });
 

@@ -53,7 +53,7 @@ export const en = {
   rxWhy_far: "came back with {column} = {back}, and was sent {sent}",
   rxWhy_unmatched: "came back with other inputs than it was sent",
   rxRuns: "Runs",
-  rxEach: "Show each run",
+  rxEach: "Each run alone",
   rxEachTip: "A row per run instead of a row per combination: to change or untick a single run",
   rxTickSet: "Runs {list} will be sent",
   rxPartly: "{n} of {of} will run",
@@ -115,7 +115,6 @@ export const en = {
   rvSentRuns: "The runs of round {k}",
   rvAddRun: "Add a run",
   rvAdvanced: "Advanced: {said}",
-  rvToRuns: "Back to the runs",
   rvFold: "Command and results folder",
   rvNew: "What is new",
   rvNew_between: "{list} between two that ran",
@@ -222,4 +221,6 @@ export const en = {
   bcBreaks: "{col} {by} already breaks {limit}", bcFails: "{col} {by}: no result there",
   bcInstead: "Expected to bear these changes: {set} - goal {v} (the best: {best}). Not checked yet.", bcNoInstead: "No combination that ran is expected to bear these changes.",
   plGenetic: "Choose the rounds by a genetic algorithm",
+  rvAdvancedPlain: "Advanced",
+  rvMap: "Map", rvNext: "Next runs",
 };

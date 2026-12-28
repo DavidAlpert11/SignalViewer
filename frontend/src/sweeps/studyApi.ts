@@ -23,6 +23,7 @@ export const studyApi = {
   fromTable: (id: string, roles: Record<string, string>) => call<FromTable>("/api/sweeps/setup/from-table", { id, roles }),
   /** EV0c: Columns' *Paste a header line* - each name's role guessed from the name (param / hold / output / ignore) */
   fromHeader: (names: string[]) => call<{ roles: Record<string, string> }>("/api/sweeps/setup/from-header", { names }),
+  fileHeader: (path: string) => call<{ names: string[] }>("/api/sweeps/setup/file-header", { path }),
   tables: (study_path: string, since?: number | null) =>
     call<StudyTables>(`/api/sweeps/study/tables?study_path=${encodeURIComponent(study_path)}${since ? `&since=${since}` : ""}`),
   /** study: the one in hand, when it is not saved as it is (its names are the table's) */

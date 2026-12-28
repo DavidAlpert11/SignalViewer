@@ -1,41 +1,50 @@
 /* Columns, leaner (T2 10-11, T3 9 and 12; owner, 2026-12-23): the shape of the step, one for a study's own editor
-   (PlanColumns) and a ready table (RolesStep). On top the answer in large - how many runs - with its reason and what is good;
-   one black button; everything rarer under *More*, each part on the page only while it is open. A part that is in use says
-   so in one line, so nothing that changes the runs or the answer is out of sight. No side panel. */
+   (PlanColumns) and a ready table (RolesStep). On top the answer in large - how many runs - with its reason and what is good,
+   and one black button. SWP-1 (owner, 2026-12-28: "the screen is almost empty - why is everything behind *More*?"): the
+   parts are a row of buttons under the table, each with its state; a press opens one right under the row, another closes it.
+   Only what few need is behind *All tools…*, the row's last button. No side panel. */
 import { useEffect, useRef, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import type { MenuItem } from "../../store";
 import { useSweeps } from "../../sweeps/state";
 import { openPart, type PagePart } from "../../sweeps/columnsPage";
-import { allTools } from "../../sweeps/more";
 import { openUnder } from "./exportMenus";
 import { Icon } from "../../icons";
 
-/** answer: the largest text; lead: its reason; good: the goal in words, or that there is none; more: *More*'s own lines that
- *  are no part (a header pasted, a template). */
-export function PageHead({ answer, lead, good, primary, parts, more = [] }: { answer: ReactNode; lead?: ReactNode; good: ReactNode; primary: ReactNode; parts: PagePart[]; more?: { group: PagePart["group"]; item: MenuItem; /** rarely needed: under *All tools…* */ tool?: boolean }[] }) {
-  const t = useT();
-  const line = (p: PagePart): MenuItem => ({ label: p.title, run: () => openPart(p.id) });
-  const items = (): MenuItem[] => [...(["goal", "inputs", "table"] as const).flatMap((g) => {
-    const mine = [...more.filter((x) => x.group === g && !x.tool).map((x) => x.item), ...parts.filter((p) => p.group === g && !p.tool).map(line)];
-    return mine.length ? [{ label: t(g === "goal" ? "ecMoreGoal" : g === "inputs" ? "ecMoreInputs" : "ecMoreTable"), heading: true, run: () => {} }, ...mine] : [];
-  }), ...allTools(t, [...parts.filter((p) => p.tool).map(line), ...more.filter((x) => x.tool).map((x) => x.item)])];
-  const used = parts.filter((p) => p.used);
+/** answer: the largest text; lead: its reason; good: the goal in words, or that there is none. */
+export function PageHead({ answer, lead, good, primary }: { answer: ReactNode; lead?: ReactNode; good?: ReactNode; primary: ReactNode }) {
   return (
     <header className="ec-head">
       <div className="ec-say">
         <h1 className="ec-answer">{answer}</h1>
         {lead && <p className="ec-lead">{lead}</p>}
         {good}
-        {used.map((p) => <p key={p.id} className="ec-used" data-part={p.id}><button className="linklike" onClick={() => openPart(p.id)}>{p.used}</button></p>)}
       </div>
-      <div className="ec-acts">{primary}
-        <button className="btn outline ec-more" aria-haspopup="menu" onClick={(e) => openUnder(e, items())}>{t("ecMore")} ▾</button></div>
+      <div className="ec-acts">{primary}</div>
     </header>
   );
 }
 
-/** The part open now, between the answer and the table. The parts are folds of their own in other places: here open, with
+/** The parts in sight. A part few need (`tool`) has a button only while it is in use or open; else it is a line of *All tools…*.
+ *  more: lines of *All tools…* that are no part (the guessed roles back). */
+export function PartsRow({ parts, more = [] }: { parts: PagePart[]; more?: MenuItem[] }) {
+  const t = useT();
+  const open = useSweeps((x) => x.columnsPart);
+  const shown = (p: PagePart) => !p.tool || !!p.used || p.id === open;
+  const rest: MenuItem[] = [...parts.filter((p) => !shown(p)).map((p) => ({ label: p.title, title: p.tip, run: () => openPart(p.id) })), ...more];
+  return (
+    <div className="ec-parts" role="group" aria-label={t("ecParts")}>
+      {parts.filter(shown).map((p) => (
+        <button key={p.id} className="btn outline sm ec-part-btn" data-part={p.id} data-used={p.used ? "1" : undefined} aria-expanded={p.id === open}
+          title={p.used ? `${p.tip}\n${p.used}` : p.tip} onClick={() => openPart(p.id === open ? null : p.id)}>
+          {p.used && p.state ? `${p.title}: ${p.state}` : p.title}</button>
+      ))}
+      {rest.length > 0 && <button className="btn ghost sm ec-tools" aria-haspopup="menu" onClick={(e) => openUnder(e, rest)}>{t("frAllTools")} ▾</button>}
+    </div>
+  );
+}
+
+/** The part open now, under the row of parts. The parts are folds of their own in other places: here open, with
  *  the card's title in place of theirs. */
 export function PartCard({ parts }: { parts: PagePart[] }) {
   const t = useT();
