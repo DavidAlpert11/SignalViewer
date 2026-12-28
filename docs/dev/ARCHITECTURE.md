@@ -86,5 +86,5 @@ Still outside the cards: `expr`, `frame`, `vector`, `ins`, `relate`, `messages`,
 
 ## Where it is still heavy (the next cuts)
 
-`svcore/launcher.py` 4,200 lines, `svcore/chain.py` 3,250, `svcore/loop.py` 2,840, `Globe3D.tsx` 1,790, `api.ts` 1,390; 1,668 imports inside functions
+`svcore/launcher.py` 4,200 lines, `svcore/chain.py` 3,250, `svcore/loop.py` 2,840, `api.ts` 1,390; 1,668 imports inside functions
 (a few for the start-up time, most out of habit). Cut when a task passes there: the part that task needs, never a rewrite for its own sake.

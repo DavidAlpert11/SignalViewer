@@ -3,7 +3,7 @@
    goes on as now, its band, the area it can reach without a motor, and the cross - nothing carries it from now. Never drawn as sure:
    the point is an open mark with its band around it. */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type Answers } from "../../api";
+import { api, type Answers, type RunInfo } from "../../api";
 import { fallChoices } from "../../fallPick";
 import { translate, type TKey } from "../../i18n";
 import { angleUnitOf, objectAt, visualOrder } from "../../mapObjects";
@@ -59,11 +59,11 @@ interface Item { o: MapObject; e: Estimate; k: number; point: import("cesium").B
 export interface Shown { o: MapObject; e: Estimate; k: number }
 
 /** The objects it is asked for: every one drawn that has a height, one for each vehicle (its truth, not also the solution and the receiver of it). */
-function askable({ plot, objects, tracks, live }: GlobeView, runs: Parameters<typeof fallChoices>[1]): MapObject[] {
+function askable({ plot, objects, tracks, live }: GlobeView, runs: RunInfo[]): MapObject[] {
   if (!plot.comesDown || plot.clean) return [];
   const out: MapObject[] = [];
   for (const { o, reason } of fallChoices(objects, runs))
-    if (!reason && tracks[o.id] && !["vehicle", "ship"].includes(o.kind) && !out.some((q) => live.oneVehicle.has(`${q.id}|${o.id}`))) out.push(o);
+    if (!reason && tracks[o.id] && !["vehicle", "ship"].includes(shownKind(o, runs)) && !out.some((q) => live.oneVehicle.has(`${q.id}|${o.id}`))) out.push(o);
   return out;
 }
 
