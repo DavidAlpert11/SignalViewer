@@ -48,9 +48,11 @@ run button waits, and a button beside the line puts it right.
 | `{{params_file}}` | the run's parameters file, for a program that reads one |
 | `{{run_id}}`, `{{round}}`, `{{round_dir}}`, `{{study_dir}}` | the run's short name, the round's number, the round's folder, the study's folder |
 
-In *Run ▸ Edit the command*, type `{` to see what can be put in and what it means. *Start from ▾* has ready commands made of your own columns
-(names and values, one flag per variable, a parameters file, a Python script); *Insert ▾* puts one placeholder in; *From another study…*
-takes how another study runs. Under the field stands what each `{{…}}` became in the selected run.
+In *Run ▸ Command* the line is always open: the program, and what follows it. Under it are ready arguments, pressed to put one in at the
+cursor and pressed again to take it out (*results folder*, *each value by name*, *name value pairs*, *a parameters file (JSON)*, *run number* …);
+while there is no argument yet, *Start from:* has whole lines (values as arguments; a parameters file; a wrapper that runs the whole round). Type `{`
+to see what can be put in and what it means; *Insert ▾* holds the rarer ones; *From another study…* takes how another study runs. Under the line
+stands what the selected run becomes, and *What each one became* opens what each `{{…}}` is in it.
 
 - Each value is one argument, whatever is in it: spaces and quotes never split it and never reach a shell. Numbers keep their full precision, and
   whole numbers are written `30`, not `30.0`.
@@ -74,12 +76,14 @@ On top: which round and how many runs, what they are, how long they will take wh
 best so far. While some of the values typed have not run it says so ("50 of 234 combinations, spread over all of them"), and *Run all* or *Run all that are left*, with the runs and
 the time, is one press beside it. Beside it are the one main button, **Run 20 runs**, *Try one* and *Advanced*. *Try one* goes to `next/try_run`, so no round and no result changes.
 
-Under it is the **Program** - typed or *Browse…*. Each run starts in its folder; ✓ *found* says it is there. **Command and results folder** is open until a round came
-back well, and opens by itself when something in it is wrong. Each part has a "?" beside it:
+Under it, all open, each part with a "?" beside it:
 
-1. **Run 1** - the whole real command of the run selected in the table, with a copy button and *Edit the command*.
-2. **Results** - the folder that will really be read, and which files. *Change*: *Next to the study*, *In the program folder* or *Other…*; the files' names
-   (`*.csv`); and whether the folder is emptied before a round (*Ask* / *Always* / *Never*).
+1. **Command** - the program (typed or *Browse…*; ✓ *found* says it is there) and what follows it, the ready arguments, and *Run 1 becomes:* - the
+   whole real command of the run selected in the table, with a copy button and *What each one became*.
+2. **Starts in** - the folder each run starts in (the program's, unless you choose another), and under the list the folder it means.
+3. **Results go to** - the folder as the study keeps it, the files' names (`*.csv`), whether it is emptied before a round (*Ask* / *Always* /
+   *Never*), *Browse…* and *Open*; under it the ready ones (*beside the study, a folder a round*, *the program's folder*, *one folder for all
+   rounds*) and the folder that will really be read, with how many files are there now.
 
 What would make the round fail is said at its field, and the run button is grey until it is right.
 
