@@ -39,7 +39,9 @@ _START = threading.Thread.start
 _MINE = threading.local()                            # the program a thread is
 
 
-PATIENCE = 20.0                                      # s of the wall's: a slow machine that works for so long is still at work (2 let the clock run ahead of it: 67 s "of the study" for 25)
+# s of the wall's: a slow machine that works for so long is still at work (2 let the clock run ahead of it: 67 s "of the study" for 25). Where the system
+# does not say what a thread does (Windows, macOS: no /proc) one held by a lock looks as if it worked, and every wait would last this long: 2 there
+PATIENCE = 20.0 if os.path.isdir("/proc/self/task") else 2.0
 
 
 def _tick():
