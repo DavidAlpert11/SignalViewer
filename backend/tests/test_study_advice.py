@@ -6,6 +6,7 @@ import os
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app

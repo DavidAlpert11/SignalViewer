@@ -1,0 +1,1963 @@
+{
+ "order": [
+  "open",
+  "quickopen",
+  "savesession",
+  "exportrec",
+  "opensession",
+  "lastwork",
+  "retarget-current",
+  "retarget-session",
+  "clearall",
+  "mrj-join",
+  "link-set",
+  "clear",
+  "live",
+  "refreshall",
+  "file-rename",
+  "file-tag",
+  "file-desc",
+  "file-timeaxis",
+  "file-quality",
+  "file-samework",
+  "file-clear",
+  "file-replace",
+  "file-remove",
+  "templates",
+  "tplSave",
+  "tplCollection",
+  "evNext",
+  "evPrev",
+  "compare",
+  "messages",
+  "report",
+  "auto-report",
+  "area-recordings",
+  "area-sweeps",
+  "replay",
+  "rdplot",
+  "rd-leave-out",
+  "files-beside",
+  "rdtab",
+  "rdcursor",
+  "rdpdf",
+  "rddocx",
+  "rdhtml",
+  "confluence",
+  "investigate",
+  "runs-parted",
+  "cases",
+  "matrix",
+  "instruments",
+  "case-templates",
+  "cases-check",
+  "analysis",
+  "mrs-overview",
+  "mrs-tab",
+  "sel-sub",
+  "sel-sub-ba",
+  "sel-add",
+  "sel-mul",
+  "sel-div",
+  "sel-absdiff",
+  "sel-sum",
+  "sel-mean",
+  "sel-norm",
+  "sel-rms",
+  "sel-pairs",
+  "sel-newplots",
+  "sel-hist",
+  "sel-decode",
+  "sel-clear",
+  "line-props",
+  "line-states",
+  "line-step",
+  "line-axis",
+  "line-asx",
+  "line-newplot",
+  "line-change",
+  "line-create",
+  "line-remove",
+  "plot-rename",
+  "plot-caption",
+  "plot-axis",
+  "plot-legend",
+  "plot-byrec",
+  "plot-highlight",
+  "plot-error",
+  "plot-copy",
+  "plot-clear",
+  "plot-add-beside",
+  "plot-add-below",
+  "ly-remove-plot",
+  "mode-step",
+  "mode-hist",
+  "mode-contour",
+  "reset",
+  "zoomback",
+  "link",
+  "link-tabs",
+  "goto-time",
+  "plots-remove",
+  "plots-clear",
+  "linky",
+  "restyle-lines",
+  "sppairs",
+  "moveplot-left",
+  "moveplot-right",
+  "moveplot-up",
+  "moveplot-down",
+  "soloplot",
+  "span-note",
+  "span-similar",
+  "span-changed",
+  "cursor-rates",
+  "cursor",
+  "dual",
+  "tab",
+  "duptab",
+  "clearplots",
+  "tab-rename",
+  "closetab",
+  "cmpsimilar",
+  "syncalign",
+  "cmpobjects",
+  "placeGo",
+  "placeAdd",
+  "placeModel",
+  "naming",
+  "caps",
+  "howto",
+  "whatsnew",
+  "settings",
+  "startpage",
+  "sw-scenarios",
+  "keys",
+  "guide",
+  "help",
+  "text1",
+  "text2",
+  "text3",
+  "text4",
+  "text5",
+  "presenter",
+  "upg-check",
+  "upg-guide",
+  "about",
+  "tips-again",
+  "undo",
+  "redo",
+  "inspector",
+  "theme",
+  "lang",
+  "line-find",
+  "line-up",
+  "line-down",
+  "line-moveto",
+  "line-copyto",
+  "line-tonewplot",
+  "line-samefrom",
+  "line-display",
+  "line-lane",
+  "fx-edit",
+  "fx-last",
+  "fx-original",
+  "fx-made",
+  "fx-delete",
+  "fx-also",
+  "glance-pin",
+  "sel-ops",
+  "sel-difffrom",
+  "sel-diffrec",
+  "sel-quat-angle",
+  "sel-delay",
+  "sel-frf",
+  "vec-unit",
+  "vec-deriv",
+  "vec-integ",
+  "vec-toQuat",
+  "vec-toDcm",
+  "vec-toRotvec",
+  "vec-toEuler",
+  "vec-toEulerOther",
+  "vec-toAxisAngle",
+  "vec-qCont",
+  "vec-qPos",
+  "vec-define",
+  "vec-dot",
+  "vec-cross",
+  "vec-angle",
+  "vec-diff",
+  "vec-along",
+  "vec-across",
+  "vec-proj",
+  "vec-compare",
+  "sel-plot",
+  "sel-plotmore",
+  "sel-oneper",
+  "sel-fft",
+  "sel-contour",
+  "sel-asx",
+  "sel-similar",
+  "sel-change",
+  "sel-create",
+  "sel-lane",
+  "sel-readas",
+  "sel-group",
+  "sel-ungroup",
+  "sel-style",
+  "sel-rename",
+  "grp-select",
+  "grp-rename",
+  "grp-new",
+  "grp-ungroup",
+  "span-fft",
+  "span-hist",
+  "span-xy",
+  "span-step",
+  "span-zoom",
+  "span-compare",
+  "span-more",
+  "before-after",
+  "note",
+  "plot-showall",
+  "plot-view",
+  "plot-lines",
+  "plot-this",
+  "plot-share",
+  "plot-copyimg",
+  "plot-csv",
+  "plot-pandas",
+  "plot-matlab",
+  "plot-png",
+  "plot-pnghi",
+  "plot-svg",
+  "plot-html",
+  "plot-flight",
+  "plot-error-all",
+  "plot-reclines",
+  "plot-instead",
+  "plot-band",
+  "plot-envelope",
+  "plot-moveto",
+  "plot-copyto",
+  "plot-addlines",
+  "plot-size",
+  "plot-winstats",
+  "run-line",
+  "map-along",
+  "make-attconv",
+  "make-eulerrates",
+  "make-bodyrates",
+  "make-attrates",
+  "make-course",
+  "make-nogravity",
+  "map-clean",
+  "map-curtain",
+  "map-names",
+  "map-rings",
+  "map-relation",
+  "map-data",
+  "map-profile",
+  "map-events",
+  "map-third",
+  "map-owntime",
+  "map-measure",
+  "map-fall",
+  "map-parts",
+  "g3-remove",
+  "geo-track",
+  "att-beside",
+  "shadow",
+  "plots-showall",
+  "plots-style",
+  "plots-legend",
+  "plots-move",
+  "plots-selclear",
+  "obj-primary",
+  "obj-secondary",
+  "obj-errors",
+  "obj-follow",
+  "obj-edit",
+  "obj-mark",
+  "file-timeorder",
+  "file-up",
+  "file-down",
+  "file-sync-cursor",
+  "file-split",
+  "mrj-add",
+  "mrj-leave",
+  "file-found",
+  "files-selclear",
+  "fn-shift",
+  "fn-unwrap",
+  "fn-demean",
+  "fn-detrend",
+  "fn-bandpass",
+  "fn-movmin",
+  "fn-movmax",
+  "fn-movstd",
+  "fn-deadband",
+  "fn-ratelimit",
+  "fn-hyst",
+  "fn-zcr",
+  "fn-envelope",
+  "fn-hypot",
+  "fn-norm3",
+  "fn-dot",
+  "fn-angle3",
+  "fn-cross_x",
+  "fn-cross_y",
+  "fn-cross_z",
+  "fn-quat_norm",
+  "fn-quat_angle",
+  "fn-rises",
+  "fn-falls",
+  "fn-changes",
+  "fn-missing"
+ ],
+ "en": [
+  [
+   {
+    "id": "sel-sub",
+    "label": "A − B (difference)",
+    "group": "Selected signals",
+    "help": "A new signal: the first selected minus the second.",
+    "more": "Selected signals difference subtract minus delta a-b error הפרש חיסור פחות מינוס שגיאה A − B (הפרש) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-sub-ba",
+    "label": "B − A (difference)",
+    "group": "Selected signals",
+    "help": "A new signal: the second minus the first.",
+    "more": "Selected signals difference subtract minus delta b-a reverse הפרש חיסור הפוך B − A (הפרש) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-add",
+    "label": "A + B (sum)",
+    "group": "Selected signals",
+    "help": "A new signal: their sum.",
+    "more": "Selected signals add sum plus חיבור סכום פלוס A + B (סכום) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-mul",
+    "label": "A × B (product)",
+    "group": "Selected signals",
+    "help": "A new signal: their product.",
+    "more": "Selected signals multiply product times כפל מכפלה A × B (מכפלה) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-div",
+    "label": "A ÷ B (ratio)",
+    "group": "Selected signals",
+    "help": "A new signal: their ratio.",
+    "more": "Selected signals divide ratio quotient חילוק יחס מנה A ÷ B (יחס) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-absdiff",
+    "label": "|A − B| (absolute difference)",
+    "group": "Selected signals",
+    "help": "A new signal: the absolute difference.",
+    "more": "Selected signals absolute difference abs הפרש מוחלט ערך מוחלט |A − B| (הפרש מוחלט) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-sum",
+    "label": "Sum of the selected",
+    "group": "Selected signals",
+    "help": "A new signal: the sum of the selected.",
+    "more": "Selected signals sum total add סכום סך הכול חיבור סכום הנבחרים ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-mean",
+    "label": "Mean of the selected",
+    "group": "Selected signals",
+    "help": "A new signal: their mean at each moment.",
+    "more": "Selected signals mean average ממוצע ממוצע הנבחרים ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-norm",
+    "label": "Magnitude ‖·‖ of the selected",
+    "group": "Selected signals",
+    "help": "A new signal: the vector's length.",
+    "more": "Selected signals magnitude norm length vector גודל נורמה אורך וקטור גודל ‖·‖ של הנבחרים ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-rms",
+    "label": "RMS across the selected",
+    "group": "Selected signals",
+    "help": "A new signal: their RMS at each moment.",
+    "more": "Selected signals rms root mean square שורש ממוצע ריבועים RMS על פני הנבחרים ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-pairs",
+    "label": "A − B in pairs (two recordings, or names that pair up)",
+    "group": "Selected signals",
+    "help": "A − B for each pair of the same names, one group.",
+    "more": "Selected signals pairs recordings same signals each זוגות הקלטות אותם סיגנלים כל אחד A − B בזוגות (שתי הקלטות, או שמות שמתחלקים לזוגות) ",
+    "unmet": "select signals that pair up: the same signals of two recordings, or vx, vy, vz with vx1, vy1, vz1 (Ctrl+click)"
+   },
+   {
+    "id": "sel-newplots",
+    "label": "Each selected signal in a new plot",
+    "group": "Selected signals",
+    "help": "One plot per signal.",
+    "more": "Selected signals each new plot separate plots כל אחד גרף חדש גרפים נפרדים כל סיגנל נבחר בגרף חדש ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-hist",
+    "label": "Histogram of the selected",
+    "group": "Selected signals",
+    "help": "Their histogram in a new plot.",
+    "more": "Selected signals histogram distribution היסטוגרמה התפלגות היסטוגרמה של הנבחרים ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-decode",
+    "label": "Decode the selected as messages…",
+    "group": "Selected signals",
+    "help": "Read the bytes as messages.",
+    "more": "Selected signals decode messages bytes פענוח הודעות בתים פענוח הנבחרים כהודעות… ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-clear",
+    "label": "Clear the selection",
+    "group": "Selected signals",
+    "help": "Nothing selected.",
+    "more": "Selected signals clear selection unselect deselect ניקוי בחירה ביטול בחירה ניקוי הבחירה ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-ops",
+    "label": "Operations on the selected ▸",
+    "group": "Selected signals",
+    "help": "Every operation on the selected signals.",
+    "more": "Selected signals operations quick several selected all פעולות מהירות כמה נבחרים כל פעולות על הנבחרים ◂ ",
+    "unmet": "Ctrl-click two or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-difffrom",
+    "label": "Each selected minus one of them ▸",
+    "group": "Selected signals",
+    "help": "Each selected minus the one you choose.",
+    "more": "Selected signals difference from baseline each minus הפרש מבסיס כל אחד פחות כל נבחר פחות אחד מהם ◂ ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-diffrec",
+    "label": "Each recording minus the first (in pairs)",
+    "group": "Selected signals",
+    "help": "Each recording's signals minus the first recording's.",
+    "more": "Selected signals difference recording first pairs runs הפרש הקלטה ראשונה זוגות ריצות כל הקלטה פחות הראשונה (בזוגות) ",
+    "unmet": "select the same signals in two recordings (Ctrl+click)"
+   },
+   {
+    "id": "sel-quat-angle",
+    "label": "Angle between two quaternions",
+    "group": "Vectors and attitudes",
+    "help": "Select the same number of two quaternions (q1 of each): one angle between the attitudes, whatever their signs.",
+    "more": "Vectors and attitudes quaternion error angle attitude difference compare q -q sign קווטרניון זווית שגיאה הפרש יחס מצב השוואה סימן הזווית בין שני קווטרניונים ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-delay",
+    "label": "Delay and correlation",
+    "group": "Selected signals",
+    "help": "How much B follows A, and how alike they are (r).",
+    "more": "Selected signals delay lag latency correlation follows leads shift time offset cross correlation xcorr cross-correlation השהיה פיגור עיכוב מתאם עוקב מקדים הזזה היסט זמן קורלציה צולבת פיגור השהיה ומתאם ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-frf",
+    "label": "Frequency response A → B",
+    "group": "Selected signals",
+    "help": "Gain, phase and coherence from A to B in a new tab.",
+    "more": "Selected signals frequency response transfer function bode gain phase coherence תגובת תדר פונקציית תמסורת בודה הגבר פאזה קוהרנטיות תגובת תדר A → B ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-plot",
+    "label": "Plot the selected",
+    "group": "Selected signals",
+    "help": "The selected into the active plot.",
+    "more": "Selected signals plot add show selected גרף הוספה הצגה נבחרים הצגת הנבחרים בגרף ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-plotmore",
+    "label": "Other ways to plot the selected ▸",
+    "group": "Selected signals",
+    "help": "Each in a new plot, one per plot, a histogram, a spectrum.",
+    "more": "Selected signals plot each new one per plot histogram spectrum גרף כל אחד חדש אחד לכל גרף היסטוגרמה ספקטרום דרכים אחרות להציג את הנבחרים ◂ ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-oneper",
+    "label": "One selected signal into each plot",
+    "group": "Selected signals",
+    "help": "The first into the first plot, the second into the second…",
+    "more": "Selected signals one per plot each plot spread אחד לכל גרף פיזור סיגנל נבחר אחד לכל גרף ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-fft",
+    "label": "Spectrum of the selected",
+    "group": "Selected signals",
+    "help": "Their spectrum in a new plot.",
+    "more": "Selected signals spectrum fft frequency power spectrum psd fourier frequency analysis ספקטרום תדר fft ספקטרום הספק פורייה ניתוח תדר תדרים ספקטרום של הנבחרים ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-contour",
+    "label": "Contours of the 3 selected (Z over X and Y)",
+    "group": "Selected signals",
+    "help": "Z over X and Y in a new plot.",
+    "more": "Selected signals contour map z over x y קווי גובה מפה z מעל x y קווי גובה של 3 הנבחרים (Z מעל X ו-Y) ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-asx",
+    "label": "Use the selected as the X axis (X-Y plot)",
+    "group": "Selected signals",
+    "help": "An X-Y plot against the selected.",
+    "more": "Selected signals x axis x-y xy against scatter versus vs ציר x גרף x-y מול פיזור מול הנבחר כציר X (גרף X-Y) ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-similar",
+    "label": "Compare similar signals of the selected…",
+    "group": "Selected signals",
+    "help": "Signals of the same name in other segments, side by side.",
+    "more": "Selected signals similar same name segment compare דומה אותו שם מקטע השוואה השוואת סיגנלים דומים לנבחרים… ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-change",
+    "label": "Change the selected…",
+    "group": "Selected signals",
+    "help": "Scale, offset, unit, filter - the signals themselves.",
+    "more": "Selected signals change scale offset unit filter transform smooth smoothing moving average lowpass low-pass units convert conversion שינוי קנה מידה היסט יחידה מסנן המרה החלקה ממוצע נע מסנן סינון יחידות המרה שינוי הנבחרים… ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-create",
+    "label": "Create signals from the selected ▸",
+    "group": "Selected signals",
+    "help": "A derivative, an integral or another operation.",
+    "more": "Selected signals create derivative integral new signal integrate integration cumulative יצירה נגזרת אינטגרל סיגנל חדש אינטגרציה מצטבר יצירת סיגנלים מהנבחרים ◂ ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-lane",
+    "label": "Where the selected's state lane is shown ▸",
+    "group": "Selected signals",
+    "help": "A lane on the tab or on every tab without a plot first.",
+    "more": "Selected signals state lane tab every tab רצועת מצבים לשונית כל הלשוניות איפה מוצגת רצועת המצבים של הנבחרים ◂ ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-readas",
+    "label": "Read the selected as states or values ▸",
+    "group": "Selected signals",
+    "help": "Held as states, or a value between samples.",
+    "more": "Selected signals read as state value held interpolated קריאה כמצב ערך מוחזק אינטרפולציה קריאת הנבחרים כמצבים או כערכים ◂ ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-group",
+    "label": "Put the selected in a group ▸",
+    "group": "Selected signals",
+    "help": "Into a group of your own in the signal list.",
+    "more": "Selected signals group put collect folder קבוצה הכנסה איסוף תיקייה הכנסת הנבחרים לקבוצה ◂ ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-ungroup",
+    "label": "Take the selected out of a group ▸",
+    "group": "Selected signals",
+    "help": "Out of one of your groups.",
+    "more": "Selected signals ungroup take out of group remove הוצאה מקבוצה הסרה הוצאת הנבחרים מקבוצה ◂ ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-style",
+    "label": "Style the selected lines…",
+    "group": "Selected signals",
+    "help": "One colour or the palette, a width, a style.",
+    "more": "Selected signals style colour width dash lines עיצוב צבע עובי מקווקו קווים עיצוב הקווים הנבחרים… ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   },
+   {
+    "id": "sel-rename",
+    "label": "Rename",
+    "group": "Selected signals",
+    "help": "A new name for the made signal.",
+    "more": "Selected signals rename made signal name שינוי שם סיגנל שנוצר שינוי שם ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   }
+  ],
+  [
+   {
+    "id": "sel-sub",
+    "label": "Roll − Pitch",
+    "group": "Selected signals",
+    "help": "A new signal: the first selected minus the second.",
+    "more": "Selected signals difference subtract minus delta a-b error הפרש חיסור פחות מינוס שגיאה A − B (הפרש) "
+   },
+   {
+    "id": "sel-sub-ba",
+    "label": "Pitch − Roll",
+    "group": "Selected signals",
+    "help": "A new signal: the second minus the first.",
+    "more": "Selected signals difference subtract minus delta b-a reverse הפרש חיסור הפוך B − A (הפרש) "
+   },
+   {
+    "id": "sel-add",
+    "label": "Roll + Pitch",
+    "group": "Selected signals",
+    "help": "A new signal: their sum.",
+    "more": "Selected signals add sum plus חיבור סכום פלוס A + B (סכום) "
+   },
+   {
+    "id": "sel-mul",
+    "label": "Roll × Pitch",
+    "group": "Selected signals",
+    "help": "A new signal: their product.",
+    "more": "Selected signals multiply product times כפל מכפלה A × B (מכפלה) "
+   },
+   {
+    "id": "sel-div",
+    "label": "Roll ÷ Pitch",
+    "group": "Selected signals",
+    "help": "A new signal: their ratio.",
+    "more": "Selected signals divide ratio quotient חילוק יחס מנה A ÷ B (יחס) "
+   },
+   {
+    "id": "sel-absdiff",
+    "label": "|Roll − Pitch|",
+    "group": "Selected signals",
+    "help": "A new signal: the absolute difference.",
+    "more": "Selected signals absolute difference abs הפרש מוחלט ערך מוחלט |A − B| (הפרש מוחלט) "
+   },
+   {
+    "id": "sel-sum",
+    "label": "Sum of the selected",
+    "group": "Selected signals",
+    "help": "A new signal: the sum of the selected.",
+    "more": "Selected signals sum total add סכום סך הכול חיבור סכום הנבחרים ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-mean",
+    "label": "Mean of the selected",
+    "group": "Selected signals",
+    "help": "A new signal: their mean at each moment.",
+    "more": "Selected signals mean average ממוצע ממוצע הנבחרים ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-norm",
+    "label": "Magnitude ‖·‖ of the selected",
+    "group": "Selected signals",
+    "help": "A new signal: the vector's length.",
+    "more": "Selected signals magnitude norm length vector גודל נורמה אורך וקטור גודל ‖·‖ של הנבחרים ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-rms",
+    "label": "RMS across the selected",
+    "group": "Selected signals",
+    "help": "A new signal: their RMS at each moment.",
+    "more": "Selected signals rms root mean square שורש ממוצע ריבועים RMS על פני הנבחרים ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-pairs",
+    "label": "A − B in pairs (two recordings, or names that pair up)",
+    "group": "Selected signals",
+    "help": "A − B for each pair of the same names, one group.",
+    "more": "Selected signals pairs recordings same signals each זוגות הקלטות אותם סיגנלים כל אחד A − B בזוגות (שתי הקלטות, או שמות שמתחלקים לזוגות) ",
+    "unmet": "select signals that pair up: the same signals of two recordings, or vx, vy, vz with vx1, vy1, vz1 (Ctrl+click)"
+   },
+   {
+    "id": "sel-newplots",
+    "label": "Each selected signal in a new plot",
+    "group": "Selected signals",
+    "help": "One plot per signal.",
+    "more": "Selected signals each new plot separate plots כל אחד גרף חדש גרפים נפרדים כל סיגנל נבחר בגרף חדש "
+   },
+   {
+    "id": "sel-hist",
+    "label": "Histogram of the selected",
+    "group": "Selected signals",
+    "help": "Their histogram in a new plot.",
+    "more": "Selected signals histogram distribution היסטוגרמה התפלגות היסטוגרמה של הנבחרים "
+   },
+   {
+    "id": "sel-decode",
+    "label": "Decode the selected as messages…",
+    "group": "Selected signals",
+    "help": "Read the bytes as messages.",
+    "more": "Selected signals decode messages bytes פענוח הודעות בתים פענוח הנבחרים כהודעות… "
+   },
+   {
+    "id": "sel-clear",
+    "label": "Clear the selection",
+    "group": "Selected signals",
+    "help": "Nothing selected.",
+    "more": "Selected signals clear selection unselect deselect ניקוי בחירה ביטול בחירה ניקוי הבחירה "
+   },
+   {
+    "id": "sel-ops",
+    "label": "Operations on the selected ▸",
+    "group": "Selected signals",
+    "help": "Every operation on the selected signals.",
+    "more": "Selected signals operations quick several selected all פעולות מהירות כמה נבחרים כל פעולות על הנבחרים ◂ "
+   },
+   {
+    "id": "sel-difffrom",
+    "label": "Each selected minus one of them ▸",
+    "group": "Selected signals",
+    "help": "Each selected minus the one you choose.",
+    "more": "Selected signals difference from baseline each minus הפרש מבסיס כל אחד פחות כל נבחר פחות אחד מהם ◂ ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-diffrec",
+    "label": "Each recording minus the first (in pairs)",
+    "group": "Selected signals",
+    "help": "Each recording's signals minus the first recording's.",
+    "more": "Selected signals difference recording first pairs runs הפרש הקלטה ראשונה זוגות ריצות כל הקלטה פחות הראשונה (בזוגות) ",
+    "unmet": "select the same signals in two recordings (Ctrl+click)"
+   },
+   {
+    "id": "sel-quat-angle",
+    "label": "Angle between two quaternions",
+    "group": "Vectors and attitudes",
+    "help": "Select the same number of two quaternions (q1 of each): one angle between the attitudes, whatever their signs.",
+    "more": "Vectors and attitudes quaternion error angle attitude difference compare q -q sign קווטרניון זווית שגיאה הפרש יחס מצב השוואה סימן הזווית בין שני קווטרניונים ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-delay",
+    "label": "Delay and correlation",
+    "group": "Selected signals",
+    "help": "How much B follows A, and how alike they are (r).",
+    "more": "Selected signals delay lag latency correlation follows leads shift time offset cross correlation xcorr cross-correlation השהיה פיגור עיכוב מתאם עוקב מקדים הזזה היסט זמן קורלציה צולבת פיגור השהיה ומתאם "
+   },
+   {
+    "id": "sel-frf",
+    "label": "Frequency response A → B",
+    "group": "Selected signals",
+    "help": "Gain, phase and coherence from A to B in a new tab.",
+    "more": "Selected signals frequency response transfer function bode gain phase coherence תגובת תדר פונקציית תמסורת בודה הגבר פאזה קוהרנטיות תגובת תדר A → B "
+   },
+   {
+    "id": "sel-plot",
+    "label": "Plot the selected",
+    "group": "Selected signals",
+    "help": "The selected into the active plot.",
+    "more": "Selected signals plot add show selected גרף הוספה הצגה נבחרים הצגת הנבחרים בגרף "
+   },
+   {
+    "id": "sel-plotmore",
+    "label": "Other ways to plot the selected ▸",
+    "group": "Selected signals",
+    "help": "Each in a new plot, one per plot, a histogram, a spectrum.",
+    "more": "Selected signals plot each new one per plot histogram spectrum גרף כל אחד חדש אחד לכל גרף היסטוגרמה ספקטרום דרכים אחרות להציג את הנבחרים ◂ "
+   },
+   {
+    "id": "sel-oneper",
+    "label": "One selected signal into each plot",
+    "group": "Selected signals",
+    "help": "The first into the first plot, the second into the second…",
+    "more": "Selected signals one per plot each plot spread אחד לכל גרף פיזור סיגנל נבחר אחד לכל גרף "
+   },
+   {
+    "id": "sel-fft",
+    "label": "Spectrum of the selected",
+    "group": "Selected signals",
+    "help": "Their spectrum in a new plot.",
+    "more": "Selected signals spectrum fft frequency power spectrum psd fourier frequency analysis ספקטרום תדר fft ספקטרום הספק פורייה ניתוח תדר תדרים ספקטרום של הנבחרים "
+   },
+   {
+    "id": "sel-contour",
+    "label": "Contours of the 3 selected (Z over X and Y)",
+    "group": "Selected signals",
+    "help": "Z over X and Y in a new plot.",
+    "more": "Selected signals contour map z over x y קווי גובה מפה z מעל x y קווי גובה של 3 הנבחרים (Z מעל X ו-Y) ",
+    "unmet": "Ctrl-click three or more signals in the list, or their chips"
+   },
+   {
+    "id": "sel-asx",
+    "label": "Use the selected as the X axis (X-Y plot)",
+    "group": "Selected signals",
+    "help": "An X-Y plot against the selected.",
+    "more": "Selected signals x axis x-y xy against scatter versus vs ציר x גרף x-y מול פיזור מול הנבחר כציר X (גרף X-Y) "
+   },
+   {
+    "id": "sel-similar",
+    "label": "Compare similar signals of the selected…",
+    "group": "Selected signals",
+    "help": "Signals of the same name in other segments, side by side.",
+    "more": "Selected signals similar same name segment compare דומה אותו שם מקטע השוואה השוואת סיגנלים דומים לנבחרים… "
+   },
+   {
+    "id": "sel-change",
+    "label": "Change the selected…",
+    "group": "Selected signals",
+    "help": "Scale, offset, unit, filter - the signals themselves.",
+    "more": "Selected signals change scale offset unit filter transform smooth smoothing moving average lowpass low-pass units convert conversion שינוי קנה מידה היסט יחידה מסנן המרה החלקה ממוצע נע מסנן סינון יחידות המרה שינוי הנבחרים… "
+   },
+   {
+    "id": "sel-create",
+    "label": "Create signals from the selected ▸",
+    "group": "Selected signals",
+    "help": "A derivative, an integral or another operation.",
+    "more": "Selected signals create derivative integral new signal integrate integration cumulative יצירה נגזרת אינטגרל סיגנל חדש אינטגרציה מצטבר יצירת סיגנלים מהנבחרים ◂ "
+   },
+   {
+    "id": "sel-lane",
+    "label": "Where the selected's state lane is shown ▸",
+    "group": "Selected signals",
+    "help": "A lane on the tab or on every tab without a plot first.",
+    "more": "Selected signals state lane tab every tab רצועת מצבים לשונית כל הלשוניות איפה מוצגת רצועת המצבים של הנבחרים ◂ "
+   },
+   {
+    "id": "sel-readas",
+    "label": "Read the selected as states or values ▸",
+    "group": "Selected signals",
+    "help": "Held as states, or a value between samples.",
+    "more": "Selected signals read as state value held interpolated קריאה כמצב ערך מוחזק אינטרפולציה קריאת הנבחרים כמצבים או כערכים ◂ "
+   },
+   {
+    "id": "sel-group",
+    "label": "Put the selected in a group ▸",
+    "group": "Selected signals",
+    "help": "Into a group of your own in the signal list.",
+    "more": "Selected signals group put collect folder קבוצה הכנסה איסוף תיקייה הכנסת הנבחרים לקבוצה ◂ "
+   },
+   {
+    "id": "sel-ungroup",
+    "label": "Take the selected out of a group ▸",
+    "group": "Selected signals",
+    "help": "Out of one of your groups.",
+    "more": "Selected signals ungroup take out of group remove הוצאה מקבוצה הסרה הוצאת הנבחרים מקבוצה ◂ "
+   },
+   {
+    "id": "sel-style",
+    "label": "Style the selected lines…",
+    "group": "Selected signals",
+    "help": "One colour or the palette, a width, a style.",
+    "more": "Selected signals style colour width dash lines עיצוב צבע עובי מקווקו קווים עיצוב הקווים הנבחרים… "
+   },
+   {
+    "id": "sel-rename",
+    "label": "Rename",
+    "group": "Selected signals",
+    "help": "A new name for the made signal.",
+    "more": "Selected signals rename made signal name שינוי שם סיגנל שנוצר שינוי שם ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   }
+  ],
+  [
+   {
+    "id": "sel-sub",
+    "label": "A − B (difference)",
+    "group": "Selected signals",
+    "help": "A new signal: the first selected minus the second.",
+    "more": "Selected signals difference subtract minus delta a-b error הפרש חיסור פחות מינוס שגיאה A − B (הפרש) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-sub-ba",
+    "label": "B − A (difference)",
+    "group": "Selected signals",
+    "help": "A new signal: the second minus the first.",
+    "more": "Selected signals difference subtract minus delta b-a reverse הפרש חיסור הפוך B − A (הפרש) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-add",
+    "label": "A + B (sum)",
+    "group": "Selected signals",
+    "help": "A new signal: their sum.",
+    "more": "Selected signals add sum plus חיבור סכום פלוס A + B (סכום) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-mul",
+    "label": "A × B (product)",
+    "group": "Selected signals",
+    "help": "A new signal: their product.",
+    "more": "Selected signals multiply product times כפל מכפלה A × B (מכפלה) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-div",
+    "label": "A ÷ B (ratio)",
+    "group": "Selected signals",
+    "help": "A new signal: their ratio.",
+    "more": "Selected signals divide ratio quotient חילוק יחס מנה A ÷ B (יחס) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-absdiff",
+    "label": "|A − B| (absolute difference)",
+    "group": "Selected signals",
+    "help": "A new signal: the absolute difference.",
+    "more": "Selected signals absolute difference abs הפרש מוחלט ערך מוחלט |A − B| (הפרש מוחלט) ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-sum",
+    "label": "Sum of the 3",
+    "group": "Selected signals",
+    "help": "A new signal: the sum of the selected.",
+    "more": "Selected signals sum total add סכום סך הכול חיבור סכום הנבחרים "
+   },
+   {
+    "id": "sel-mean",
+    "label": "Mean of the 3",
+    "group": "Selected signals",
+    "help": "A new signal: their mean at each moment.",
+    "more": "Selected signals mean average ממוצע ממוצע הנבחרים "
+   },
+   {
+    "id": "sel-norm",
+    "label": "Magnitude ‖·‖ of the 3",
+    "group": "Selected signals",
+    "help": "A new signal: the vector's length.",
+    "more": "Selected signals magnitude norm length vector גודל נורמה אורך וקטור גודל ‖·‖ של הנבחרים "
+   },
+   {
+    "id": "sel-rms",
+    "label": "RMS across the 3",
+    "group": "Selected signals",
+    "help": "A new signal: their RMS at each moment.",
+    "more": "Selected signals rms root mean square שורש ממוצע ריבועים RMS על פני הנבחרים "
+   },
+   {
+    "id": "sel-pairs",
+    "label": "A − B in pairs (two recordings, or names that pair up)",
+    "group": "Selected signals",
+    "help": "A − B for each pair of the same names, one group.",
+    "more": "Selected signals pairs recordings same signals each זוגות הקלטות אותם סיגנלים כל אחד A − B בזוגות (שתי הקלטות, או שמות שמתחלקים לזוגות) ",
+    "unmet": "select signals that pair up: the same signals of two recordings, or vx, vy, vz with vx1, vy1, vz1 (Ctrl+click)"
+   },
+   {
+    "id": "sel-newplots",
+    "label": "Each selected signal in a new plot",
+    "group": "Selected signals",
+    "help": "One plot per signal.",
+    "more": "Selected signals each new plot separate plots כל אחד גרף חדש גרפים נפרדים כל סיגנל נבחר בגרף חדש "
+   },
+   {
+    "id": "sel-hist",
+    "label": "Histogram of the selected",
+    "group": "Selected signals",
+    "help": "Their histogram in a new plot.",
+    "more": "Selected signals histogram distribution היסטוגרמה התפלגות היסטוגרמה של הנבחרים "
+   },
+   {
+    "id": "sel-decode",
+    "label": "Decode the selected as messages…",
+    "group": "Selected signals",
+    "help": "Read the bytes as messages.",
+    "more": "Selected signals decode messages bytes פענוח הודעות בתים פענוח הנבחרים כהודעות… "
+   },
+   {
+    "id": "sel-clear",
+    "label": "Clear the selection",
+    "group": "Selected signals",
+    "help": "Nothing selected.",
+    "more": "Selected signals clear selection unselect deselect ניקוי בחירה ביטול בחירה ניקוי הבחירה "
+   },
+   {
+    "id": "sel-ops",
+    "label": "Operations on the selected ▸",
+    "group": "Selected signals",
+    "help": "Every operation on the selected signals.",
+    "more": "Selected signals operations quick several selected all פעולות מהירות כמה נבחרים כל פעולות על הנבחרים ◂ "
+   },
+   {
+    "id": "sel-difffrom",
+    "label": "Each selected minus one of them ▸",
+    "group": "Selected signals",
+    "help": "Each selected minus the one you choose.",
+    "more": "Selected signals difference from baseline each minus הפרש מבסיס כל אחד פחות כל נבחר פחות אחד מהם ◂ "
+   },
+   {
+    "id": "sel-diffrec",
+    "label": "Each recording minus the first (in pairs)",
+    "group": "Selected signals",
+    "help": "Each recording's signals minus the first recording's.",
+    "more": "Selected signals difference recording first pairs runs הפרש הקלטה ראשונה זוגות ריצות כל הקלטה פחות הראשונה (בזוגות) ",
+    "unmet": "select the same signals in two recordings (Ctrl+click)"
+   },
+   {
+    "id": "sel-quat-angle",
+    "label": "Angle between two quaternions",
+    "group": "Vectors and attitudes",
+    "help": "Select the same number of two quaternions (q1 of each): one angle between the attitudes, whatever their signs.",
+    "more": "Vectors and attitudes quaternion error angle attitude difference compare q -q sign קווטרניון זווית שגיאה הפרש יחס מצב השוואה סימן הזווית בין שני קווטרניונים ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-delay",
+    "label": "Delay and correlation",
+    "group": "Selected signals",
+    "help": "How much B follows A, and how alike they are (r).",
+    "more": "Selected signals delay lag latency correlation follows leads shift time offset cross correlation xcorr cross-correlation השהיה פיגור עיכוב מתאם עוקב מקדים הזזה היסט זמן קורלציה צולבת פיגור השהיה ומתאם ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-frf",
+    "label": "Frequency response A → B",
+    "group": "Selected signals",
+    "help": "Gain, phase and coherence from A to B in a new tab.",
+    "more": "Selected signals frequency response transfer function bode gain phase coherence תגובת תדר פונקציית תמסורת בודה הגבר פאזה קוהרנטיות תגובת תדר A → B ",
+    "unmet": "Ctrl-click two signals in the list, or their chips"
+   },
+   {
+    "id": "sel-plot",
+    "label": "Plot the selected",
+    "group": "Selected signals",
+    "help": "The selected into the active plot.",
+    "more": "Selected signals plot add show selected גרף הוספה הצגה נבחרים הצגת הנבחרים בגרף "
+   },
+   {
+    "id": "sel-plotmore",
+    "label": "Other ways to plot the selected ▸",
+    "group": "Selected signals",
+    "help": "Each in a new plot, one per plot, a histogram, a spectrum.",
+    "more": "Selected signals plot each new one per plot histogram spectrum גרף כל אחד חדש אחד לכל גרף היסטוגרמה ספקטרום דרכים אחרות להציג את הנבחרים ◂ "
+   },
+   {
+    "id": "sel-oneper",
+    "label": "One selected signal into each plot",
+    "group": "Selected signals",
+    "help": "The first into the first plot, the second into the second…",
+    "more": "Selected signals one per plot each plot spread אחד לכל גרף פיזור סיגנל נבחר אחד לכל גרף "
+   },
+   {
+    "id": "sel-fft",
+    "label": "Spectrum of the selected",
+    "group": "Selected signals",
+    "help": "Their spectrum in a new plot.",
+    "more": "Selected signals spectrum fft frequency power spectrum psd fourier frequency analysis ספקטרום תדר fft ספקטרום הספק פורייה ניתוח תדר תדרים ספקטרום של הנבחרים "
+   },
+   {
+    "id": "sel-contour",
+    "label": "Contours of the 3 selected (Z over X and Y)",
+    "group": "Selected signals",
+    "help": "Z over X and Y in a new plot.",
+    "more": "Selected signals contour map z over x y קווי גובה מפה z מעל x y קווי גובה של 3 הנבחרים (Z מעל X ו-Y) "
+   },
+   {
+    "id": "sel-asx",
+    "label": "Use the selected as the X axis (X-Y plot)",
+    "group": "Selected signals",
+    "help": "An X-Y plot against the selected.",
+    "more": "Selected signals x axis x-y xy against scatter versus vs ציר x גרף x-y מול פיזור מול הנבחר כציר X (גרף X-Y) "
+   },
+   {
+    "id": "sel-similar",
+    "label": "Compare similar signals of the selected…",
+    "group": "Selected signals",
+    "help": "Signals of the same name in other segments, side by side.",
+    "more": "Selected signals similar same name segment compare דומה אותו שם מקטע השוואה השוואת סיגנלים דומים לנבחרים… "
+   },
+   {
+    "id": "sel-change",
+    "label": "Change the selected…",
+    "group": "Selected signals",
+    "help": "Scale, offset, unit, filter - the signals themselves.",
+    "more": "Selected signals change scale offset unit filter transform smooth smoothing moving average lowpass low-pass units convert conversion שינוי קנה מידה היסט יחידה מסנן המרה החלקה ממוצע נע מסנן סינון יחידות המרה שינוי הנבחרים… "
+   },
+   {
+    "id": "sel-create",
+    "label": "Create signals from the selected ▸",
+    "group": "Selected signals",
+    "help": "A derivative, an integral or another operation.",
+    "more": "Selected signals create derivative integral new signal integrate integration cumulative יצירה נגזרת אינטגרל סיגנל חדש אינטגרציה מצטבר יצירת סיגנלים מהנבחרים ◂ "
+   },
+   {
+    "id": "sel-lane",
+    "label": "Where the selected's state lane is shown ▸",
+    "group": "Selected signals",
+    "help": "A lane on the tab or on every tab without a plot first.",
+    "more": "Selected signals state lane tab every tab רצועת מצבים לשונית כל הלשוניות איפה מוצגת רצועת המצבים של הנבחרים ◂ "
+   },
+   {
+    "id": "sel-readas",
+    "label": "Read the selected as states or values ▸",
+    "group": "Selected signals",
+    "help": "Held as states, or a value between samples.",
+    "more": "Selected signals read as state value held interpolated קריאה כמצב ערך מוחזק אינטרפולציה קריאת הנבחרים כמצבים או כערכים ◂ "
+   },
+   {
+    "id": "sel-group",
+    "label": "Put the selected in a group ▸",
+    "group": "Selected signals",
+    "help": "Into a group of your own in the signal list.",
+    "more": "Selected signals group put collect folder קבוצה הכנסה איסוף תיקייה הכנסת הנבחרים לקבוצה ◂ "
+   },
+   {
+    "id": "sel-ungroup",
+    "label": "Take the selected out of a group ▸",
+    "group": "Selected signals",
+    "help": "Out of one of your groups.",
+    "more": "Selected signals ungroup take out of group remove הוצאה מקבוצה הסרה הוצאת הנבחרים מקבוצה ◂ "
+   },
+   {
+    "id": "sel-style",
+    "label": "Style the selected lines…",
+    "group": "Selected signals",
+    "help": "One colour or the palette, a width, a style.",
+    "more": "Selected signals style colour width dash lines עיצוב צבע עובי מקווקו קווים עיצוב הקווים הנבחרים… "
+   },
+   {
+    "id": "sel-rename",
+    "label": "Rename",
+    "group": "Selected signals",
+    "help": "A new name for the made signal.",
+    "more": "Selected signals rename made signal name שינוי שם סיגנל שנוצר שינוי שם ",
+    "unmet": "Ctrl-click signals in the list, or their chips, first"
+   }
+  ]
+ ],
+ "he": [
+  [
+   {
+    "id": "sel-sub",
+    "label": "A − B (הפרש)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הראשון שנבחר פחות השני.",
+    "more": "הסיגנלים שנבחרו difference subtract minus delta a-b error הפרש חיסור פחות מינוס שגיאה A − B (difference) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-sub-ba",
+    "label": "B − A (הפרש)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: השני פחות הראשון.",
+    "more": "הסיגנלים שנבחרו difference subtract minus delta b-a reverse הפרש חיסור הפוך B − A (difference) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-add",
+    "label": "A + B (סכום)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הסכום שלהם.",
+    "more": "הסיגנלים שנבחרו add sum plus חיבור סכום פלוס A + B (sum) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-mul",
+    "label": "A × B (מכפלה)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: המכפלה שלהם.",
+    "more": "הסיגנלים שנבחרו multiply product times כפל מכפלה A × B (product) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-div",
+    "label": "A ÷ B (יחס)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: היחס ביניהם.",
+    "more": "הסיגנלים שנבחרו divide ratio quotient חילוק יחס מנה A ÷ B (ratio) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-absdiff",
+    "label": "|A − B| (הפרש מוחלט)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: ההפרש המוחלט.",
+    "more": "הסיגנלים שנבחרו absolute difference abs הפרש מוחלט ערך מוחלט |A − B| (absolute difference) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-sum",
+    "label": "סכום הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: סכום הנבחרים.",
+    "more": "הסיגנלים שנבחרו sum total add סכום סך הכול חיבור Sum of the selected ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-mean",
+    "label": "ממוצע הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הממוצע שלהם בכל רגע.",
+    "more": "הסיגנלים שנבחרו mean average ממוצע Mean of the selected ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-norm",
+    "label": "גודל ‖·‖ של הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: אורך הווקטור.",
+    "more": "הסיגנלים שנבחרו magnitude norm length vector גודל נורמה אורך וקטור Magnitude ‖·‖ of the selected ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-rms",
+    "label": "RMS על פני הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: ה-RMS שלהם בכל רגע.",
+    "more": "הסיגנלים שנבחרו rms root mean square שורש ממוצע ריבועים RMS across the selected ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-pairs",
+    "label": "A − B בזוגות (שתי הקלטות, או שמות שמתחלקים לזוגות)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "A − B לכל זוג של אותם שמות, קבוצה אחת.",
+    "more": "הסיגנלים שנבחרו pairs recordings same signals each זוגות הקלטות אותם סיגנלים כל אחד A − B in pairs (two recordings, or names that pair up) ",
+    "unmet": "בחרו סיגנלים שמתחלקים לזוגות: אותם סיגנלים בשתי הקלטות, או vx, vy, vz עם vx1, vy1, vz1 (Ctrl+לחיצה)"
+   },
+   {
+    "id": "sel-newplots",
+    "label": "כל סיגנל נבחר בגרף חדש",
+    "group": "הסיגנלים שנבחרו",
+    "help": "גרף לכל סיגנל.",
+    "more": "הסיגנלים שנבחרו each new plot separate plots כל אחד גרף חדש גרפים נפרדים Each selected signal in a new plot ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-hist",
+    "label": "היסטוגרמה של הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "ההיסטוגרמה שלהם בגרף חדש.",
+    "more": "הסיגנלים שנבחרו histogram distribution היסטוגרמה התפלגות Histogram of the selected ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-decode",
+    "label": "פענוח הנבחרים כהודעות…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "קריאת הבתים כהודעות.",
+    "more": "הסיגנלים שנבחרו decode messages bytes פענוח הודעות בתים Decode the selected as messages… ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-clear",
+    "label": "ניקוי הבחירה",
+    "group": "הסיגנלים שנבחרו",
+    "help": "שום דבר לא נבחר.",
+    "more": "הסיגנלים שנבחרו clear selection unselect deselect ניקוי בחירה ביטול בחירה Clear the selection ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-ops",
+    "label": "פעולות על הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל הפעולות על הסיגנלים הנבחרים.",
+    "more": "הסיגנלים שנבחרו operations quick several selected all פעולות מהירות כמה נבחרים כל Operations on the selected ▸ ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-difffrom",
+    "label": "כל נבחר פחות אחד מהם ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל נבחר פחות זה שתבחרו.",
+    "more": "הסיגנלים שנבחרו difference from baseline each minus הפרש מבסיס כל אחד פחות Each selected minus one of them ▸ ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-diffrec",
+    "label": "כל הקלטה פחות הראשונה (בזוגות)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הסיגנלים של כל הקלטה פחות אלה של הראשונה.",
+    "more": "הסיגנלים שנבחרו difference recording first pairs runs הפרש הקלטה ראשונה זוגות ריצות Each recording minus the first (in pairs) ",
+    "unmet": "בחרו את אותם סיגנלים בשתי הקלטות (Ctrl+לחיצה)"
+   },
+   {
+    "id": "sel-quat-angle",
+    "label": "הזווית בין שני קווטרניונים",
+    "group": "וקטורים וזוויות מצב",
+    "help": "בוחרים אותו מספר משני קווטרניונים (q1 של כל אחד): זווית אחת בין יחסי המצב, בלי תלות בסימן.",
+    "more": "וקטורים וזוויות מצב quaternion error angle attitude difference compare q -q sign קווטרניון זווית שגיאה הפרש יחס מצב השוואה סימן Angle between two quaternions ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-delay",
+    "label": "השהיה ומתאם",
+    "group": "הסיגנלים שנבחרו",
+    "help": "בכמה B עוקב אחרי A, וכמה הם דומים (r).",
+    "more": "הסיגנלים שנבחרו delay lag latency correlation follows leads shift time offset cross correlation xcorr cross-correlation השהיה פיגור עיכוב מתאם עוקב מקדים הזזה היסט זמן קורלציה צולבת פיגור Delay and correlation ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-frf",
+    "label": "תגובת תדר A → B",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הגבר, פאזה וקוהרנטיות מ-A ל-B בלשונית חדשה.",
+    "more": "הסיגנלים שנבחרו frequency response transfer function bode gain phase coherence תגובת תדר פונקציית תמסורת בודה הגבר פאזה קוהרנטיות Frequency response A → B ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-plot",
+    "label": "הצגת הנבחרים בגרף",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הנבחרים לגרף הפעיל.",
+    "more": "הסיגנלים שנבחרו plot add show selected גרף הוספה הצגה נבחרים Plot the selected ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-plotmore",
+    "label": "דרכים אחרות להציג את הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל אחד בגרף חדש, אחד לכל גרף, היסטוגרמה, ספקטרום.",
+    "more": "הסיגנלים שנבחרו plot each new one per plot histogram spectrum גרף כל אחד חדש אחד לכל גרף היסטוגרמה ספקטרום Other ways to plot the selected ▸ ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-oneper",
+    "label": "סיגנל נבחר אחד לכל גרף",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הראשון לגרף הראשון, השני לשני…",
+    "more": "הסיגנלים שנבחרו one per plot each plot spread אחד לכל גרף פיזור One selected signal into each plot ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-fft",
+    "label": "ספקטרום של הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הספקטרום שלהם בגרף חדש.",
+    "more": "הסיגנלים שנבחרו spectrum fft frequency power spectrum psd fourier frequency analysis ספקטרום תדר fft ספקטרום הספק פורייה ניתוח תדר תדרים Spectrum of the selected ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-contour",
+    "label": "קווי גובה של 3 הנבחרים (Z מעל X ו-Y)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "Z מעל X ו-Y בגרף חדש.",
+    "more": "הסיגנלים שנבחרו contour map z over x y קווי גובה מפה z מעל x y Contours of the 3 selected (Z over X and Y) ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-asx",
+    "label": "הנבחר כציר X (גרף X-Y)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "גרף X-Y מול הנבחר.",
+    "more": "הסיגנלים שנבחרו x axis x-y xy against scatter versus vs ציר x גרף x-y מול פיזור מול Use the selected as the X axis (X-Y plot) ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-similar",
+    "label": "השוואת סיגנלים דומים לנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנלים באותו שם במקטעים אחרים, זה לצד זה.",
+    "more": "הסיגנלים שנבחרו similar same name segment compare דומה אותו שם מקטע השוואה Compare similar signals of the selected… ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-change",
+    "label": "שינוי הנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "קנה מידה, היסט, יחידה, מסנן - הסיגנלים עצמם.",
+    "more": "הסיגנלים שנבחרו change scale offset unit filter transform smooth smoothing moving average lowpass low-pass units convert conversion שינוי קנה מידה היסט יחידה מסנן המרה החלקה ממוצע נע מסנן סינון יחידות המרה Change the selected… ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-create",
+    "label": "יצירת סיגנלים מהנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "נגזרת, אינטגרל או פעולה אחרת.",
+    "more": "הסיגנלים שנבחרו create derivative integral new signal integrate integration cumulative יצירה נגזרת אינטגרל סיגנל חדש אינטגרציה מצטבר Create signals from the selected ▸ ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-lane",
+    "label": "איפה מוצגת רצועת המצבים של הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "רצועה בלשונית או בכל הלשוניות, בלי גרף קודם.",
+    "more": "הסיגנלים שנבחרו state lane tab every tab רצועת מצבים לשונית כל הלשוניות Where the selected's state lane is shown ▸ ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-readas",
+    "label": "קריאת הנבחרים כמצבים או כערכים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "מוחזק כמצבים, או ערך בין הדגימות.",
+    "more": "הסיגנלים שנבחרו read as state value held interpolated קריאה כמצב ערך מוחזק אינטרפולציה Read the selected as states or values ▸ ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-group",
+    "label": "הכנסת הנבחרים לקבוצה ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "לקבוצה משלכם ברשימת הסיגנלים.",
+    "more": "הסיגנלים שנבחרו group put collect folder קבוצה הכנסה איסוף תיקייה Put the selected in a group ▸ ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-ungroup",
+    "label": "הוצאת הנבחרים מקבוצה ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "מחוץ לאחת הקבוצות שלכם.",
+    "more": "הסיגנלים שנבחרו ungroup take out of group remove הוצאה מקבוצה הסרה Take the selected out of a group ▸ ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-style",
+    "label": "עיצוב הקווים הנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "צבע אחד או הפלטה, עובי, סגנון.",
+    "more": "הסיגנלים שנבחרו style colour width dash lines עיצוב צבע עובי מקווקו קווים Style the selected lines… ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-rename",
+    "label": "שינוי שם",
+    "group": "הסיגנלים שנבחרו",
+    "help": "שם חדש לסיגנל שנוצר.",
+    "more": "הסיגנלים שנבחרו rename made signal name שינוי שם סיגנל שנוצר Rename ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   }
+  ],
+  [
+   {
+    "id": "sel-sub",
+    "label": "Roll − Pitch",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הראשון שנבחר פחות השני.",
+    "more": "הסיגנלים שנבחרו difference subtract minus delta a-b error הפרש חיסור פחות מינוס שגיאה A − B (difference) "
+   },
+   {
+    "id": "sel-sub-ba",
+    "label": "Pitch − Roll",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: השני פחות הראשון.",
+    "more": "הסיגנלים שנבחרו difference subtract minus delta b-a reverse הפרש חיסור הפוך B − A (difference) "
+   },
+   {
+    "id": "sel-add",
+    "label": "Roll + Pitch",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הסכום שלהם.",
+    "more": "הסיגנלים שנבחרו add sum plus חיבור סכום פלוס A + B (sum) "
+   },
+   {
+    "id": "sel-mul",
+    "label": "Roll × Pitch",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: המכפלה שלהם.",
+    "more": "הסיגנלים שנבחרו multiply product times כפל מכפלה A × B (product) "
+   },
+   {
+    "id": "sel-div",
+    "label": "Roll ÷ Pitch",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: היחס ביניהם.",
+    "more": "הסיגנלים שנבחרו divide ratio quotient חילוק יחס מנה A ÷ B (ratio) "
+   },
+   {
+    "id": "sel-absdiff",
+    "label": "|Roll − Pitch|",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: ההפרש המוחלט.",
+    "more": "הסיגנלים שנבחרו absolute difference abs הפרש מוחלט ערך מוחלט |A − B| (absolute difference) "
+   },
+   {
+    "id": "sel-sum",
+    "label": "סכום הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: סכום הנבחרים.",
+    "more": "הסיגנלים שנבחרו sum total add סכום סך הכול חיבור Sum of the selected ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-mean",
+    "label": "ממוצע הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הממוצע שלהם בכל רגע.",
+    "more": "הסיגנלים שנבחרו mean average ממוצע Mean of the selected ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-norm",
+    "label": "גודל ‖·‖ של הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: אורך הווקטור.",
+    "more": "הסיגנלים שנבחרו magnitude norm length vector גודל נורמה אורך וקטור Magnitude ‖·‖ of the selected ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-rms",
+    "label": "RMS על פני הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: ה-RMS שלהם בכל רגע.",
+    "more": "הסיגנלים שנבחרו rms root mean square שורש ממוצע ריבועים RMS across the selected ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-pairs",
+    "label": "A − B בזוגות (שתי הקלטות, או שמות שמתחלקים לזוגות)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "A − B לכל זוג של אותם שמות, קבוצה אחת.",
+    "more": "הסיגנלים שנבחרו pairs recordings same signals each זוגות הקלטות אותם סיגנלים כל אחד A − B in pairs (two recordings, or names that pair up) ",
+    "unmet": "בחרו סיגנלים שמתחלקים לזוגות: אותם סיגנלים בשתי הקלטות, או vx, vy, vz עם vx1, vy1, vz1 (Ctrl+לחיצה)"
+   },
+   {
+    "id": "sel-newplots",
+    "label": "כל סיגנל נבחר בגרף חדש",
+    "group": "הסיגנלים שנבחרו",
+    "help": "גרף לכל סיגנל.",
+    "more": "הסיגנלים שנבחרו each new plot separate plots כל אחד גרף חדש גרפים נפרדים Each selected signal in a new plot "
+   },
+   {
+    "id": "sel-hist",
+    "label": "היסטוגרמה של הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "ההיסטוגרמה שלהם בגרף חדש.",
+    "more": "הסיגנלים שנבחרו histogram distribution היסטוגרמה התפלגות Histogram of the selected "
+   },
+   {
+    "id": "sel-decode",
+    "label": "פענוח הנבחרים כהודעות…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "קריאת הבתים כהודעות.",
+    "more": "הסיגנלים שנבחרו decode messages bytes פענוח הודעות בתים Decode the selected as messages… "
+   },
+   {
+    "id": "sel-clear",
+    "label": "ניקוי הבחירה",
+    "group": "הסיגנלים שנבחרו",
+    "help": "שום דבר לא נבחר.",
+    "more": "הסיגנלים שנבחרו clear selection unselect deselect ניקוי בחירה ביטול בחירה Clear the selection "
+   },
+   {
+    "id": "sel-ops",
+    "label": "פעולות על הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל הפעולות על הסיגנלים הנבחרים.",
+    "more": "הסיגנלים שנבחרו operations quick several selected all פעולות מהירות כמה נבחרים כל Operations on the selected ▸ "
+   },
+   {
+    "id": "sel-difffrom",
+    "label": "כל נבחר פחות אחד מהם ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל נבחר פחות זה שתבחרו.",
+    "more": "הסיגנלים שנבחרו difference from baseline each minus הפרש מבסיס כל אחד פחות Each selected minus one of them ▸ ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-diffrec",
+    "label": "כל הקלטה פחות הראשונה (בזוגות)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הסיגנלים של כל הקלטה פחות אלה של הראשונה.",
+    "more": "הסיגנלים שנבחרו difference recording first pairs runs הפרש הקלטה ראשונה זוגות ריצות Each recording minus the first (in pairs) ",
+    "unmet": "בחרו את אותם סיגנלים בשתי הקלטות (Ctrl+לחיצה)"
+   },
+   {
+    "id": "sel-quat-angle",
+    "label": "הזווית בין שני קווטרניונים",
+    "group": "וקטורים וזוויות מצב",
+    "help": "בוחרים אותו מספר משני קווטרניונים (q1 של כל אחד): זווית אחת בין יחסי המצב, בלי תלות בסימן.",
+    "more": "וקטורים וזוויות מצב quaternion error angle attitude difference compare q -q sign קווטרניון זווית שגיאה הפרש יחס מצב השוואה סימן Angle between two quaternions ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-delay",
+    "label": "השהיה ומתאם",
+    "group": "הסיגנלים שנבחרו",
+    "help": "בכמה B עוקב אחרי A, וכמה הם דומים (r).",
+    "more": "הסיגנלים שנבחרו delay lag latency correlation follows leads shift time offset cross correlation xcorr cross-correlation השהיה פיגור עיכוב מתאם עוקב מקדים הזזה היסט זמן קורלציה צולבת פיגור Delay and correlation "
+   },
+   {
+    "id": "sel-frf",
+    "label": "תגובת תדר A → B",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הגבר, פאזה וקוהרנטיות מ-A ל-B בלשונית חדשה.",
+    "more": "הסיגנלים שנבחרו frequency response transfer function bode gain phase coherence תגובת תדר פונקציית תמסורת בודה הגבר פאזה קוהרנטיות Frequency response A → B "
+   },
+   {
+    "id": "sel-plot",
+    "label": "הצגת הנבחרים בגרף",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הנבחרים לגרף הפעיל.",
+    "more": "הסיגנלים שנבחרו plot add show selected גרף הוספה הצגה נבחרים Plot the selected "
+   },
+   {
+    "id": "sel-plotmore",
+    "label": "דרכים אחרות להציג את הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל אחד בגרף חדש, אחד לכל גרף, היסטוגרמה, ספקטרום.",
+    "more": "הסיגנלים שנבחרו plot each new one per plot histogram spectrum גרף כל אחד חדש אחד לכל גרף היסטוגרמה ספקטרום Other ways to plot the selected ▸ "
+   },
+   {
+    "id": "sel-oneper",
+    "label": "סיגנל נבחר אחד לכל גרף",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הראשון לגרף הראשון, השני לשני…",
+    "more": "הסיגנלים שנבחרו one per plot each plot spread אחד לכל גרף פיזור One selected signal into each plot "
+   },
+   {
+    "id": "sel-fft",
+    "label": "ספקטרום של הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הספקטרום שלהם בגרף חדש.",
+    "more": "הסיגנלים שנבחרו spectrum fft frequency power spectrum psd fourier frequency analysis ספקטרום תדר fft ספקטרום הספק פורייה ניתוח תדר תדרים Spectrum of the selected "
+   },
+   {
+    "id": "sel-contour",
+    "label": "קווי גובה של 3 הנבחרים (Z מעל X ו-Y)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "Z מעל X ו-Y בגרף חדש.",
+    "more": "הסיגנלים שנבחרו contour map z over x y קווי גובה מפה z מעל x y Contours of the 3 selected (Z over X and Y) ",
+    "unmet": "Ctrl+לחיצה על שלושה סיגנלים או יותר ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-asx",
+    "label": "הנבחר כציר X (גרף X-Y)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "גרף X-Y מול הנבחר.",
+    "more": "הסיגנלים שנבחרו x axis x-y xy against scatter versus vs ציר x גרף x-y מול פיזור מול Use the selected as the X axis (X-Y plot) "
+   },
+   {
+    "id": "sel-similar",
+    "label": "השוואת סיגנלים דומים לנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנלים באותו שם במקטעים אחרים, זה לצד זה.",
+    "more": "הסיגנלים שנבחרו similar same name segment compare דומה אותו שם מקטע השוואה Compare similar signals of the selected… "
+   },
+   {
+    "id": "sel-change",
+    "label": "שינוי הנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "קנה מידה, היסט, יחידה, מסנן - הסיגנלים עצמם.",
+    "more": "הסיגנלים שנבחרו change scale offset unit filter transform smooth smoothing moving average lowpass low-pass units convert conversion שינוי קנה מידה היסט יחידה מסנן המרה החלקה ממוצע נע מסנן סינון יחידות המרה Change the selected… "
+   },
+   {
+    "id": "sel-create",
+    "label": "יצירת סיגנלים מהנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "נגזרת, אינטגרל או פעולה אחרת.",
+    "more": "הסיגנלים שנבחרו create derivative integral new signal integrate integration cumulative יצירה נגזרת אינטגרל סיגנל חדש אינטגרציה מצטבר Create signals from the selected ▸ "
+   },
+   {
+    "id": "sel-lane",
+    "label": "איפה מוצגת רצועת המצבים של הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "רצועה בלשונית או בכל הלשוניות, בלי גרף קודם.",
+    "more": "הסיגנלים שנבחרו state lane tab every tab רצועת מצבים לשונית כל הלשוניות Where the selected's state lane is shown ▸ "
+   },
+   {
+    "id": "sel-readas",
+    "label": "קריאת הנבחרים כמצבים או כערכים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "מוחזק כמצבים, או ערך בין הדגימות.",
+    "more": "הסיגנלים שנבחרו read as state value held interpolated קריאה כמצב ערך מוחזק אינטרפולציה Read the selected as states or values ▸ "
+   },
+   {
+    "id": "sel-group",
+    "label": "הכנסת הנבחרים לקבוצה ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "לקבוצה משלכם ברשימת הסיגנלים.",
+    "more": "הסיגנלים שנבחרו group put collect folder קבוצה הכנסה איסוף תיקייה Put the selected in a group ▸ "
+   },
+   {
+    "id": "sel-ungroup",
+    "label": "הוצאת הנבחרים מקבוצה ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "מחוץ לאחת הקבוצות שלכם.",
+    "more": "הסיגנלים שנבחרו ungroup take out of group remove הוצאה מקבוצה הסרה Take the selected out of a group ▸ "
+   },
+   {
+    "id": "sel-style",
+    "label": "עיצוב הקווים הנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "צבע אחד או הפלטה, עובי, סגנון.",
+    "more": "הסיגנלים שנבחרו style colour width dash lines עיצוב צבע עובי מקווקו קווים Style the selected lines… "
+   },
+   {
+    "id": "sel-rename",
+    "label": "שינוי שם",
+    "group": "הסיגנלים שנבחרו",
+    "help": "שם חדש לסיגנל שנוצר.",
+    "more": "הסיגנלים שנבחרו rename made signal name שינוי שם סיגנל שנוצר Rename ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   }
+  ],
+  [
+   {
+    "id": "sel-sub",
+    "label": "A − B (הפרש)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הראשון שנבחר פחות השני.",
+    "more": "הסיגנלים שנבחרו difference subtract minus delta a-b error הפרש חיסור פחות מינוס שגיאה A − B (difference) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-sub-ba",
+    "label": "B − A (הפרש)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: השני פחות הראשון.",
+    "more": "הסיגנלים שנבחרו difference subtract minus delta b-a reverse הפרש חיסור הפוך B − A (difference) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-add",
+    "label": "A + B (סכום)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הסכום שלהם.",
+    "more": "הסיגנלים שנבחרו add sum plus חיבור סכום פלוס A + B (sum) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-mul",
+    "label": "A × B (מכפלה)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: המכפלה שלהם.",
+    "more": "הסיגנלים שנבחרו multiply product times כפל מכפלה A × B (product) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-div",
+    "label": "A ÷ B (יחס)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: היחס ביניהם.",
+    "more": "הסיגנלים שנבחרו divide ratio quotient חילוק יחס מנה A ÷ B (ratio) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-absdiff",
+    "label": "|A − B| (הפרש מוחלט)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: ההפרש המוחלט.",
+    "more": "הסיגנלים שנבחרו absolute difference abs הפרש מוחלט ערך מוחלט |A − B| (absolute difference) ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-sum",
+    "label": "סכום 3",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: סכום הנבחרים.",
+    "more": "הסיגנלים שנבחרו sum total add סכום סך הכול חיבור Sum of the selected "
+   },
+   {
+    "id": "sel-mean",
+    "label": "ממוצע 3",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: הממוצע שלהם בכל רגע.",
+    "more": "הסיגנלים שנבחרו mean average ממוצע Mean of the selected "
+   },
+   {
+    "id": "sel-norm",
+    "label": "גודל ‖·‖ של 3 הסיגנלים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: אורך הווקטור.",
+    "more": "הסיגנלים שנבחרו magnitude norm length vector גודל נורמה אורך וקטור Magnitude ‖·‖ of the selected "
+   },
+   {
+    "id": "sel-rms",
+    "label": "RMS על פני 3 הסיגנלים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנל חדש: ה-RMS שלהם בכל רגע.",
+    "more": "הסיגנלים שנבחרו rms root mean square שורש ממוצע ריבועים RMS across the selected "
+   },
+   {
+    "id": "sel-pairs",
+    "label": "A − B בזוגות (שתי הקלטות, או שמות שמתחלקים לזוגות)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "A − B לכל זוג של אותם שמות, קבוצה אחת.",
+    "more": "הסיגנלים שנבחרו pairs recordings same signals each זוגות הקלטות אותם סיגנלים כל אחד A − B in pairs (two recordings, or names that pair up) ",
+    "unmet": "בחרו סיגנלים שמתחלקים לזוגות: אותם סיגנלים בשתי הקלטות, או vx, vy, vz עם vx1, vy1, vz1 (Ctrl+לחיצה)"
+   },
+   {
+    "id": "sel-newplots",
+    "label": "כל סיגנל נבחר בגרף חדש",
+    "group": "הסיגנלים שנבחרו",
+    "help": "גרף לכל סיגנל.",
+    "more": "הסיגנלים שנבחרו each new plot separate plots כל אחד גרף חדש גרפים נפרדים Each selected signal in a new plot "
+   },
+   {
+    "id": "sel-hist",
+    "label": "היסטוגרמה של הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "ההיסטוגרמה שלהם בגרף חדש.",
+    "more": "הסיגנלים שנבחרו histogram distribution היסטוגרמה התפלגות Histogram of the selected "
+   },
+   {
+    "id": "sel-decode",
+    "label": "פענוח הנבחרים כהודעות…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "קריאת הבתים כהודעות.",
+    "more": "הסיגנלים שנבחרו decode messages bytes פענוח הודעות בתים Decode the selected as messages… "
+   },
+   {
+    "id": "sel-clear",
+    "label": "ניקוי הבחירה",
+    "group": "הסיגנלים שנבחרו",
+    "help": "שום דבר לא נבחר.",
+    "more": "הסיגנלים שנבחרו clear selection unselect deselect ניקוי בחירה ביטול בחירה Clear the selection "
+   },
+   {
+    "id": "sel-ops",
+    "label": "פעולות על הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל הפעולות על הסיגנלים הנבחרים.",
+    "more": "הסיגנלים שנבחרו operations quick several selected all פעולות מהירות כמה נבחרים כל Operations on the selected ▸ "
+   },
+   {
+    "id": "sel-difffrom",
+    "label": "כל נבחר פחות אחד מהם ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל נבחר פחות זה שתבחרו.",
+    "more": "הסיגנלים שנבחרו difference from baseline each minus הפרש מבסיס כל אחד פחות Each selected minus one of them ▸ "
+   },
+   {
+    "id": "sel-diffrec",
+    "label": "כל הקלטה פחות הראשונה (בזוגות)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הסיגנלים של כל הקלטה פחות אלה של הראשונה.",
+    "more": "הסיגנלים שנבחרו difference recording first pairs runs הפרש הקלטה ראשונה זוגות ריצות Each recording minus the first (in pairs) ",
+    "unmet": "בחרו את אותם סיגנלים בשתי הקלטות (Ctrl+לחיצה)"
+   },
+   {
+    "id": "sel-quat-angle",
+    "label": "הזווית בין שני קווטרניונים",
+    "group": "וקטורים וזוויות מצב",
+    "help": "בוחרים אותו מספר משני קווטרניונים (q1 של כל אחד): זווית אחת בין יחסי המצב, בלי תלות בסימן.",
+    "more": "וקטורים וזוויות מצב quaternion error angle attitude difference compare q -q sign קווטרניון זווית שגיאה הפרש יחס מצב השוואה סימן Angle between two quaternions ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-delay",
+    "label": "השהיה ומתאם",
+    "group": "הסיגנלים שנבחרו",
+    "help": "בכמה B עוקב אחרי A, וכמה הם דומים (r).",
+    "more": "הסיגנלים שנבחרו delay lag latency correlation follows leads shift time offset cross correlation xcorr cross-correlation השהיה פיגור עיכוב מתאם עוקב מקדים הזזה היסט זמן קורלציה צולבת פיגור Delay and correlation ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-frf",
+    "label": "תגובת תדר A → B",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הגבר, פאזה וקוהרנטיות מ-A ל-B בלשונית חדשה.",
+    "more": "הסיגנלים שנבחרו frequency response transfer function bode gain phase coherence תגובת תדר פונקציית תמסורת בודה הגבר פאזה קוהרנטיות Frequency response A → B ",
+    "unmet": "Ctrl+לחיצה על שני סיגנלים ברשימה, או על השבבים שלהם"
+   },
+   {
+    "id": "sel-plot",
+    "label": "הצגת הנבחרים בגרף",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הנבחרים לגרף הפעיל.",
+    "more": "הסיגנלים שנבחרו plot add show selected גרף הוספה הצגה נבחרים Plot the selected "
+   },
+   {
+    "id": "sel-plotmore",
+    "label": "דרכים אחרות להציג את הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "כל אחד בגרף חדש, אחד לכל גרף, היסטוגרמה, ספקטרום.",
+    "more": "הסיגנלים שנבחרו plot each new one per plot histogram spectrum גרף כל אחד חדש אחד לכל גרף היסטוגרמה ספקטרום Other ways to plot the selected ▸ "
+   },
+   {
+    "id": "sel-oneper",
+    "label": "סיגנל נבחר אחד לכל גרף",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הראשון לגרף הראשון, השני לשני…",
+    "more": "הסיגנלים שנבחרו one per plot each plot spread אחד לכל גרף פיזור One selected signal into each plot "
+   },
+   {
+    "id": "sel-fft",
+    "label": "ספקטרום של הנבחרים",
+    "group": "הסיגנלים שנבחרו",
+    "help": "הספקטרום שלהם בגרף חדש.",
+    "more": "הסיגנלים שנבחרו spectrum fft frequency power spectrum psd fourier frequency analysis ספקטרום תדר fft ספקטרום הספק פורייה ניתוח תדר תדרים Spectrum of the selected "
+   },
+   {
+    "id": "sel-contour",
+    "label": "קווי גובה של 3 הנבחרים (Z מעל X ו-Y)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "Z מעל X ו-Y בגרף חדש.",
+    "more": "הסיגנלים שנבחרו contour map z over x y קווי גובה מפה z מעל x y Contours of the 3 selected (Z over X and Y) "
+   },
+   {
+    "id": "sel-asx",
+    "label": "הנבחר כציר X (גרף X-Y)",
+    "group": "הסיגנלים שנבחרו",
+    "help": "גרף X-Y מול הנבחר.",
+    "more": "הסיגנלים שנבחרו x axis x-y xy against scatter versus vs ציר x גרף x-y מול פיזור מול Use the selected as the X axis (X-Y plot) "
+   },
+   {
+    "id": "sel-similar",
+    "label": "השוואת סיגנלים דומים לנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "סיגנלים באותו שם במקטעים אחרים, זה לצד זה.",
+    "more": "הסיגנלים שנבחרו similar same name segment compare דומה אותו שם מקטע השוואה Compare similar signals of the selected… "
+   },
+   {
+    "id": "sel-change",
+    "label": "שינוי הנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "קנה מידה, היסט, יחידה, מסנן - הסיגנלים עצמם.",
+    "more": "הסיגנלים שנבחרו change scale offset unit filter transform smooth smoothing moving average lowpass low-pass units convert conversion שינוי קנה מידה היסט יחידה מסנן המרה החלקה ממוצע נע מסנן סינון יחידות המרה Change the selected… "
+   },
+   {
+    "id": "sel-create",
+    "label": "יצירת סיגנלים מהנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "נגזרת, אינטגרל או פעולה אחרת.",
+    "more": "הסיגנלים שנבחרו create derivative integral new signal integrate integration cumulative יצירה נגזרת אינטגרל סיגנל חדש אינטגרציה מצטבר Create signals from the selected ▸ "
+   },
+   {
+    "id": "sel-lane",
+    "label": "איפה מוצגת רצועת המצבים של הנבחרים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "רצועה בלשונית או בכל הלשוניות, בלי גרף קודם.",
+    "more": "הסיגנלים שנבחרו state lane tab every tab רצועת מצבים לשונית כל הלשוניות Where the selected's state lane is shown ▸ "
+   },
+   {
+    "id": "sel-readas",
+    "label": "קריאת הנבחרים כמצבים או כערכים ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "מוחזק כמצבים, או ערך בין הדגימות.",
+    "more": "הסיגנלים שנבחרו read as state value held interpolated קריאה כמצב ערך מוחזק אינטרפולציה Read the selected as states or values ▸ "
+   },
+   {
+    "id": "sel-group",
+    "label": "הכנסת הנבחרים לקבוצה ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "לקבוצה משלכם ברשימת הסיגנלים.",
+    "more": "הסיגנלים שנבחרו group put collect folder קבוצה הכנסה איסוף תיקייה Put the selected in a group ▸ "
+   },
+   {
+    "id": "sel-ungroup",
+    "label": "הוצאת הנבחרים מקבוצה ◂",
+    "group": "הסיגנלים שנבחרו",
+    "help": "מחוץ לאחת הקבוצות שלכם.",
+    "more": "הסיגנלים שנבחרו ungroup take out of group remove הוצאה מקבוצה הסרה Take the selected out of a group ▸ "
+   },
+   {
+    "id": "sel-style",
+    "label": "עיצוב הקווים הנבחרים…",
+    "group": "הסיגנלים שנבחרו",
+    "help": "צבע אחד או הפלטה, עובי, סגנון.",
+    "more": "הסיגנלים שנבחרו style colour width dash lines עיצוב צבע עובי מקווקו קווים Style the selected lines… "
+   },
+   {
+    "id": "sel-rename",
+    "label": "שינוי שם",
+    "group": "הסיגנלים שנבחרו",
+    "help": "שם חדש לסיגנל שנוצר.",
+    "more": "הסיגנלים שנבחרו rename made signal name שינוי שם סיגנל שנוצר Rename ",
+    "unmet": "קודם Ctrl+לחיצה על סיגנלים ברשימה, או על השבבים שלהם"
+   }
+  ]
+ ]
+}

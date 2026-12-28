@@ -8,7 +8,6 @@ or grows (live mode), and sessions save only the formula, never the arrays.
 
 import itertools
 import re
-import warnings
 from dataclasses import dataclass, field
 from contextvars import ContextVar
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -19,24 +18,19 @@ from svcore.flightdata import FlightDataError, one as flight_number
 from svcore.decimate import minmax_decimate, path_thin
 from svcore.holes import holes, inside, rows_marked
 from svcore.memcache import CACHE as MEMCACHE
-from svcore.operations import OpError, card, ids, with_rule
-from svcore.operations.card import Given
-from svcore.operations.updates import said as _upd_name
-from svcore.ops import (FilterError, apply_filter, compute_fft, compute_welch, cumulative_trapezoid, missing_stretches, moving_average,
-                        nearest_indices, on_updates, uniform_samples)
+from svcore.operations import Card, Given, OpError, card, ids, with_rule
+from svcore.operations.card import overlap as _overlap
+from svcore.ops import compute_fft, compute_welch, missing_stretches, nearest_indices, uniform_samples
+from svcore.ops import time_moving_average  # noqa: F401  (read from here by formula.py and ins.py)
+from svcore.ops import unwrapped as _unwrap
 
 # C3: the operations a missing-data policy (`params.nan`) applies to, and the policies. A recipe saved
 # before 1.23 has no `nan` and is restored as "legacy" (its numbers unchanged); new ones get "propagate".
-NAN_OPS = with_rule("nan") | {"sum", "mean", "min", "max", "norm", "rmsof", "integral", "expr"}
+NAN_OPS = with_rule("nan") | {"expr"}
 NAN_POLICIES = ("propagate", "skip", "legacy", "bridge")
 
-PER = {"h": 3600.0, "min": 60.0}       # NC2-F: an integral of a rate per hour / minute (its param "per"): lb/h -> lb
-UNARY = ids("one") | {"integral", "abs", "negate", "normalize", "smooth", "rms", "lowpass", "highpass", "affine"}
 FORMULA = {"expr"}
-BINARY = ids("two") | {"add", "sub", "mul", "div", "absdiff"}
-MULTI = ids("many") | {"mean", "sum", "min", "max", "norm", "rmsof"}     # rmsof (TR19): RMS across the signals
 FRAME = {"frame"}
-VECSMOOTH = {"vecsmooth"}
 RELATE = {"relate"}         # N7: two map objects compared (svcore/relate.py)
 INS = {"ins"}               # IMU navigation: position / velocity from accelerometers + attitude (+ GPS) (svcore/ins.py)
 NAVCHECK = {"navcheck"}     # N7: a navigation solution against itself and its IMU (svcore/navcheck.py)
@@ -45,28 +39,21 @@ BALLISTIC = {"ballistic"}   # N16b: a recording that ends in the air continued t
 FLIGHT = {"flightdata"}     # FD-1: angle of attack, Mach, load factor... from a track and its attitude (svcore/flightdata.py)
 VECTOR = {"vector"}         # ANC: two vectors (dot, cross, angle...), one vector (unit, d/dt), attitudes (svcore/vectors.py)
 MESSAGES = {"messages"}     # MSG1: the messages of a byte stream, one quantity at their times (svcore/bytestream.py)
-# C2 / C2b: the operations that align several sources (a state source held unless `params.hold: false`).
-# A recipe saved before 1.23 has no `hold` and is restored with false (its numbers unchanged); new: true.    # Q102: a vector (2-3 components) smoothed over a window in seconds
 PY = {"py"}                 # T31: the user's own Python operations (params: {"op": "file.py:fn", "args": {...}})
-OPS = UNARY | BINARY | MULTI | FORMULA | FRAME | VECSMOOTH | PY | RELATE | MESSAGES | INS | NAVCHECK | BALLISTIC | FLIGHT | MISSION | VECTOR
-HOLD_OPS = BINARY | MULTI | FORMULA
+OPS = ids() | FORMULA | FRAME | PY | RELATE | MESSAGES | INS | NAVCHECK | BALLISTIC | FLIGHT | MISSION | VECTOR
+# C2 / C2b: the operations that align several sources (a state source held unless `params.hold: false`).
+# A recipe saved before 1.23 has no `hold` and is restored with false (its numbers unchanged); new: true.
+HOLD_OPS = with_rule("hold") | FORMULA
 # 26.A3: the operations whose result depends on how samples are spaced in time - `params.sampling`
 # "time" (filters across gaps / rate changes as in time; smooth / RMS windows in `seconds`) or "samples"
 # (before 1.23; a recipe restored without `sampling` gets it, so its numbers stay what they were)
-SAMPLING_OPS = with_rule("sampling") | {"lowpass", "highpass", "smooth", "rms"}
+SAMPLING_OPS = with_rule("sampling")
 # set by app/pyops.py: runs an operation in the worker process (svcore does not import app)
 PY_RUNNER: Optional[Callable[[str, List[Tuple[np.ndarray, np.ndarray]], Dict], Tuple[np.ndarray, np.ndarray]]] = None
 
 
 _DERIVED_SERIAL = itertools.count(1)
 
-
-
-def _window_name(p: Dict) -> str:
-    """A smooth / RMS window as it reads: "0.5 s" (26.A3), or a count of samples (saved before 1.23)."""
-    if p.get("seconds") is not None and p.get("sampling") != "samples":
-        return f"{float(p['seconds']):g} s"
-    return str(p.get("window", 10))
 
 @dataclass
 class DerivedDef:
@@ -91,31 +78,12 @@ class DerivedDef:
         p = self.params
         c = card(self.op)
         if c:
+            if c.takes == "two" and len(n) < 2:
+                raise OpError("This operation needs exactly two signals.")
             return c.name(n, p)
         return {
-            "integral": lambda: f"∫ {n[0]}{_upd_name(n, p)} dt" + ({"h": " (h)", "min": " (min)"}.get(str(p.get("per")), "")),
-            "abs": lambda: f"|{n[0]}|",
-            "negate": lambda: f"−{n[0]}",
-            "normalize": lambda: f"norm01({n[0]})",
-            "smooth": lambda: f"smooth({n[0]}, {_window_name(p)})",
-            "rms": lambda: f"rms({n[0]}, {_window_name(p)})",
-            "lowpass": lambda: f"lowpass({n[0]}, {p.get('cutoff')} Hz)",
-            "highpass": lambda: f"highpass({n[0]}, {p.get('cutoff')} Hz)",
             "expr": lambda: str(p.get("text") or p.get("expr")),
-            "affine": lambda: _affine_name(n[0], float(p.get("gain", 1) or 0), float(p.get("bias", 0) or 0)),
-            "add": lambda: f"{n[0]} + {n[1]}",
-            "sub": lambda: f"{n[0]} − {n[1]}",
-            "mul": lambda: f"{n[0]} × {n[1]}",
-            "div": lambda: f"{n[0]} ÷ {n[1]}",
-            "absdiff": lambda: f"|{n[0]} − {n[1]}|",
-            "mean": lambda: f"mean({', '.join(n)})",
-            "sum": lambda: f"sum({', '.join(n)})",
-            "min": lambda: f"min({', '.join(n)})",
-            "max": lambda: f"max({', '.join(n)})",
-            "norm": lambda: f"‖{', '.join(n)}‖",
-            "rmsof": lambda: f"rms({', '.join(n)})",
             "frame": lambda: frame_name(n[:3], p),
-            "vecsmooth": lambda: vecsmooth_name(n, p),
             "vector": lambda: _vector_name(n, p),
             "relate": lambda: _relate_name(n, p),
             "messages": lambda: _messages_name(n, p),
@@ -177,34 +145,11 @@ def _messages_name(n: List[str], p: Dict) -> str:
     return messages_name(n, p)
 
 
-def _update_of(params: Dict, signals: List[Tuple[np.ndarray, np.ndarray]], t: np.ndarray):
-    """A derivative / integral's updates (owner, 2026-11-03): {"hz": rate} or {"flag": true} with the
-    flag the second source (on this signal's samples, nearest). None: every sample."""
-    u = params.get("update") or {}
-    if u.get("flag"):
-        if len(signals) != 2:
-            raise OpError("Choose the signal that is 1 when this one updates.")
-        tf, yf = signals[1]
-        return None, align_to(t, _f64(tf), _f64(yf), "nearest")
-    if u.get("hz") is not None:
-        hz = float(u["hz"] or 0)
-        if not hz > 0:
-            raise OpError("Enter the signal's rate, above 0 Hz.")
-        return hz, None
-    return None
-
-
 def _py_name(n: List[str], p: Dict) -> str:
     """'despike(Speed, limit=3)': the function's name (not its file), the sources, the arguments."""
     fn = str(p.get("op", "py")).rsplit(":", 1)[-1]
     args = [f"{k}={v}" for k, v in (p.get("args") or {}).items()]
     return f"{fn}({', '.join(list(n) + args)})"
-
-
-def _affine_name(name: str, k: float, c: float) -> str:
-    g = "" if k == 1 else ("−" if k == -1 else f"{k:g}×")
-    b = "" if c == 0 else (f" + {c:g}" if c > 0 else f" − {-c:g}")
-    return f"{g}{name}{b}"
 
 
 def _f64(a) -> np.ndarray:
@@ -352,9 +297,6 @@ def wrap_diff(d: np.ndarray, period: float) -> np.ndarray:
     return (np.asarray(d, dtype=np.float64) + h) % period - h
 
 
-ANGLE_OPS = with_rule("angle") | {"lowpass", "highpass", "smooth"}       # an angle that wraps is made continuous first (params.angle)
-
-
 def _turns(angle) -> List[Optional[float]]:
     """params.angle: per source, the period of an angle that goes through its wrap in the recording (360, 2 pi), else None"""
     return [float(x) if x else None for x in angle] if isinstance(angle, (list, tuple)) else []
@@ -388,7 +330,6 @@ def _compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict
     rep: Dict = {} if report is None else report
     if policy == "bridge":                            # the gaps drawn over first, then as "skip" (integ() bridges too)
         signals, policy = bridge_gaps(signals, states, rep), "skip"
-    align = _aligner(params, states, rep)
     if op not in OPS:
         raise OpError(f"Unknown operation: {op}")
     if op == "py":
@@ -412,76 +353,11 @@ def _compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict
             typed = str(params.get("text") or "")
             said = syntax_message_for(typed) if typed and ("Syntax error" in str(e) or "ends too early" in str(e)) else None
             raise OpError(said or str(e)) from None
-    if op in UNARY:
-        flagged = op in ("derivative", "integral") and (params.get("update") or {}).get("flag")
-        if len(signals) != (2 if flagged else 1):
-            raise OpError("Choose the signal that is 1 when this one updates." if flagged else "This operation needs exactly one signal.")
-        t, y = _f64(signals[0][0]), _f64(signals[0][1])
-        if len(t) < 2:
-            raise OpError("The signal is too short.")
-        turn = (_turns(params.get("angle")) or [None])[0] if op in ANGLE_OPS else None
-        if turn:
-            y = _unwrap(y, turn)
-            rep["angle"] = "unwrapped"
-        c = card(op)
-        if c:
-            t, r = c.compute([(t, y), *signals[1:]], Given(params, rep, policy, align_to))
-            return t, _f64(wrap_like(r, _f64(signals[0][1]), turn) if turn and "wrapback" in c.rules else r)
-        upd = _update_of(params, signals, t) if op == "integral" else None
-        if upd is not None:
-            hz, flag = upd
-            try:
-                return t, on_updates(t, y, op, hz, flag) / (PER.get(str(params.get("per")), 1.0) if op == "integral" else 1.0)
-            except ValueError as e:
-                raise OpError(str(e)) from None
-        if op == "integral":
-            r = cumulative_trapezoid(t, y, policy, rep) / PER.get(str(params.get("per")), 1.0)
-            if rep.get("missing") or rep.get("bridged"):
-                rep["nan"] = policy
-        elif op == "abs":
-            r = np.abs(y)
-        elif op == "negate":
-            r = -y
-        elif op == "normalize":
-            lo, hi = np.nanmin(y), np.nanmax(y)
-            r = (y - lo) / (hi - lo) if hi > lo else np.zeros_like(y)
-        elif op == "affine":
-            r = y * float(params.get("gain", 1)) + float(params.get("bias", 0))
-        elif op in ("smooth", "rms"):
-            # 26.A3: a window in seconds (the same at any rate, never across a gap); in samples only as
-            # saved before 1.23 (or given so)
-            sec = params.get("seconds")
-            if sec is not None and params.get("sampling") != "samples":
-                if not float(sec) > 0:
-                    raise OpError("Enter a window above 0 s.")
-                r = (time_moving_average(t, y, float(sec)) if op == "smooth"
-                     else np.sqrt(np.maximum(time_moving_average(t, y * y, float(sec)), 0)))
-            elif op == "smooth":
-                r = moving_average(y, int(params.get("window", 10)))
-            else:
-                r = np.sqrt(np.maximum(moving_average(y * y, int(params.get("window", 10))), 0))
-        else:
-            cutoff = float(params.get("cutoff") or 0)
-            if cutoff <= 0:
-                raise OpError("Enter a cut-off frequency above 0 Hz.")
-            how: Dict[str, Any] = {}
-            try:
-                r = apply_filter(t, y, op, cutoff, sampling="samples" if params.get("sampling") == "samples" else "time", info=how)
-            except FilterError as e:
-                raise OpError(str(e)) from None
-            if how.get("gaps") or how.get("resampled"):
-                rep["filter"] = how                          # what a trust badge can say (26.U6)
-        if turn and op in ("smooth", "lowpass"):
-            r = wrap_like(r, _f64(signals[0][1]), turn)
-        return t, _f64(r)
-
-    if op in MULTI and any(_turns(params.get("angle"))):
-        rep["angle"] = "wrapped"                                 # a mean of 359 and 1 is 180: said, not done behind the back
+    c = card(op)
+    if c:
+        return _of_card(c, signals, params, states, policy, rep)
     if op == "frame":
         return _frame(signals, params, rep)
-
-    if op == "vecsmooth":
-        return _vecsmooth(signals, params)
 
     if op == "vector":
         return _vector(signals, params, rep)
@@ -531,49 +407,51 @@ def _compute(op: str, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict
         except StreamError as e:
             raise OpError(str(e)) from None
 
-    if op in BINARY:
-        if len(signals) != 2:
-            raise OpError("This operation needs exactly two signals.")
-        (ta, ya), (tb, yb) = signals
-        ta, ya = _f64(ta), _f64(ya)
-        period = wrap_period(params.get("wrap")) if op == "sub" else None
-        if period:                                    # L9: angles - B read between its samples the short way round
-            yb = _unwrap(_f64(yb), period)
-        t, base, i0, i1 = _held_base([(ta, ya), (tb, yb)], states, params, "The two signals do not overlap in time.")
-        a = ya[i0:i1] if base == 0 else align(t, ta, ya, 0)
-        b = _f64(yb)[i0:i1] if base == 1 else align(t, tb, yb, 1)
-        with np.errstate(divide="ignore", invalid="ignore"):
-            r = {"add": lambda: a + b, "sub": lambda: a - b, "mul": lambda: a * b,
-                 "div": lambda: np.where(b != 0, a / np.where(b == 0, 1, b), np.nan),
-                 "absdiff": lambda: np.abs(a - b)}[op]()
-        if period:
-            r = wrap_diff(r, period)
-        return t, r
+    raise OpError(f"Unknown operation: {op}")
 
-    if len(signals) < 2:
+
+def _of_card(c: Card, signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict, states: Optional[Sequence[bool]], policy: str,
+             rep: Dict) -> Tuple[np.ndarray, np.ndarray]:
+    """An operation described by a card (svcore/operations): what its rules ask for around its own computing."""
+    given = Given(params, rep, policy, align_to)
+    assert c.compute is not None                       # (OPS: only those that are computed)
+    if c.takes == "one":
+        flagged = any(o.kind == "update" for o in c.options) and (params.get("update") or {}).get("flag")
+        if len(signals) != (2 if flagged else 1):
+            raise OpError("Choose the signal that is 1 when this one updates." if flagged else "This operation needs exactly one signal.")
+        t, y = _f64(signals[0][0]), _f64(signals[0][1])
+        if len(t) < 2:
+            raise OpError("The signal is too short.")
+        turn = (_turns(params.get("angle")) or [None])[0] if "angle" in c.rules else None
+        if turn:
+            y = _unwrap(y, turn)
+            rep["angle"] = "unwrapped"
+        t, r = c.compute([(t, y), *signals[1:]], given)
+        return t, _f64(wrap_like(r, _f64(signals[0][1]), turn) if turn and "wrapback" in c.rules else r)
+    if "turns" in c.rules and any(_turns(params.get("angle"))):
+        rep["angle"] = "wrapped"                                 # a mean of 359 and 1 is 180: said, not done behind the back
+    rows = [(_f64(ts), _f64(ys)) for ts, ys in signals]
+    if "hold" not in c.rules:                          # (it lines its sources up itself)
+        return c.compute(rows, given)
+    two = c.takes == "two"
+    if two and len(rows) != 2:
+        raise OpError("This operation needs exactly two signals.")
+    if len(rows) < 2:
         raise OpError("Choose at least two signals.")
-    t, base, i0, i1 = _held_base(signals, states, params, "The signals do not overlap in time.")
-    stack = np.vstack([_f64(ys)[i0:i1] if k == base else align(t, ts, ys, k) for k, (ts, ys) in enumerate(signals)])
-    if policy == "propagate":                         # C3: a missing input makes the sample missing
-        with np.errstate(invalid="ignore"):
-            r = {"mean": lambda: np.mean(stack, axis=0), "sum": lambda: np.sum(stack, axis=0),
-                 "min": lambda: np.min(stack, axis=0), "max": lambda: np.max(stack, axis=0),
-                 "norm": lambda: np.sqrt(np.sum(stack * stack, axis=0)),
-                 "rmsof": lambda: np.sqrt(np.mean(stack * stack, axis=0))}[op]()
-        return t, r
-    # "skip" / "legacy": the missing inputs are left out (all missing: missing) - the rule before 1.23
-    with np.errstate(invalid="ignore"), warnings.catch_warnings():
-        warnings.simplefilter("ignore", RuntimeWarning)          # all-NaN columns: NaN, said below
-        r = {"mean": lambda: np.nanmean(stack, axis=0), "sum": lambda: np.nansum(stack, axis=0),
-             "min": lambda: np.nanmin(stack, axis=0), "max": lambda: np.nanmax(stack, axis=0),
-             "norm": lambda: np.sqrt(np.nansum(stack * stack, axis=0)),
-             "rmsof": lambda: np.sqrt(np.nanmean(stack * stack, axis=0))}[op]()
-    fin = np.isfinite(stack)
-    if op in ("sum", "norm") and policy == "skip":    # nansum of nothing is 0: keep it missing (legacy: as it was)
-        r = np.where(fin.any(axis=0), r, np.nan)
-    skipped = int((~fin.all(axis=0) & fin.any(axis=0)).sum())
-    if skipped:
-        rep.update(nan=policy, skipped=skipped)
+    period = wrap_period(params.get("wrap")) if "wrap" in c.rules else None
+    if period:                                         # L9: angles - B read between its samples the short way round
+        rows[1] = (rows[1][0], _unwrap(rows[1][1], period))
+    align = _aligner(params, states, rep)
+    t, base, i0, i1 = _held_base(rows, states, params, f"The {'two ' if two else ''}signals do not overlap in time.")
+    ys = [y[i0:i1] if k == base else align(t, ts, y, k) for k, (ts, y) in enumerate(rows)]
+    t, r = c.compute([(t, y) for y in ys], given)
+    if period:
+        r = wrap_diff(r, period)
+    if "nan" in c.rules and policy != "propagate":     # the missing inputs were left out (all missing: missing) - said
+        fin = np.isfinite(np.vstack(ys))
+        skipped = int((~fin.all(axis=0) & fin.any(axis=0)).sum())
+        if skipped:
+            rep.update(nan=policy, skipped=skipped)
     return t, r
 
 
@@ -622,13 +500,6 @@ def frame_name(n: List[str], p: Dict) -> str:
     lbl = AXES.get(dst, ("?", "?", "?"))[int(p.get("axis", 0)) % 3]
     pos = " pos" if p.get("qty") == "position" else ""
     return f"{lbl}{pos} {src.upper()}→{dst.upper()}({', '.join(n[:3])})"
-
-
-def _unwrap(y: np.ndarray, period: float) -> np.ndarray:
-    out = y.copy()
-    ok = np.isfinite(y)
-    out[ok] = np.unwrap(y[ok], period=period)
-    return out
 
 
 def _continuous_quat(q: np.ndarray) -> np.ndarray:
@@ -690,15 +561,6 @@ def ecef_to_lla(x, y, z):
 def _swap(v: np.ndarray) -> np.ndarray:
     """NED <-> ENU (the same swap both ways)."""
     return np.vstack([v[1], v[0], -v[2]])
-
-
-def _overlap(signals: List[Tuple[np.ndarray, np.ndarray]]) -> np.ndarray:
-    """The first signal's samples inside the time all sources share - the output time base."""
-    t_base = _f64(signals[0][0])
-    t0, t1 = max(s[0][0] for s in signals), min(s[0][-1] for s in signals)
-    if t1 <= t0:
-        raise OpError("The signals do not overlap in time.")
-    return t_base[np.searchsorted(t_base, t0, "left"):np.searchsorted(t_base, t1, "right")]
 
 
 def _reference(params: Dict, ecef: np.ndarray, src: str, ref_sigs=None) -> Tuple[float, float, float]:
@@ -896,81 +758,6 @@ def _vector(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict, rep: Dic
     except vec.VectorError as e:
         raise OpError(str(e)) from None
     return t, np.asarray(out[axis], dtype=np.float64)
-
-
-# ------------------------------------------------------------------- vector smoothing
-# Q102 (owner, 2026-10-26): a noisy position or velocity smoothed as a whole - its 2-3 components
-# on one time base, each a moving average over a window in SECONDS (the same smoothing whatever the
-# sample rate), centred (no lag). As with "frame", one derived signal per component (params.axis).
-# params["kind"] "lla": the sources are latitude, longitude (degrees) [, altitude]; the longitude
-# is unwrapped first so a track across +-180 is not averaged through 0. A window never reaches
-# across a gap in the data (a step over 10x the usual one): the two sides are smoothed apart.
-# Angles (attitude) are not smoothed here - an average of angles or quaternions needs other maths.
-
-
-def vecsmooth_name(n: List[str], p: Dict) -> str:
-    axis = int(p.get("axis", 0) or 0)
-    me = n[axis] if 0 <= axis < len(n) else "?"
-    return f"smooth({me}, {float(p.get('window', 0) or 0):g} s)"
-
-
-def time_moving_average(t: np.ndarray, y: np.ndarray, window: float) -> np.ndarray:
-    """Centred moving average over `window` seconds: each sample is the mean of the valid samples
-    within +-window/2 of it, inside its own stretch of data (gaps over 10x the usual step split the
-    stretches). Missing samples stay missing."""
-    t, y = _f64(t), _f64(y)
-    out = np.full(len(y), np.nan)
-    if len(y) == 0:
-        return out
-    d = np.diff(t)
-    pos = d[d > 0]
-    step = float(np.median(pos)) if len(pos) else 0.0
-    cuts = np.flatnonzero(d > 10 * step) + 1 if step > 0 else np.array([], dtype=int)
-    half = window / 2.0
-    for a, b in zip(np.r_[0, cuts], np.r_[cuts, len(y)]):
-        ts, ys = t[a:b], y[a:b]
-        ok = np.isfinite(ys)
-        if not ok.any():
-            continue
-        base = float(np.mean(ys[ok]))                       # centred values: no precision lost on
-        vals = np.where(ok, ys - base, 0.0)                 # big numbers (ECEF ~6e6 m)
-        cs = np.r_[0.0, np.cumsum(vals)]
-        cc = np.r_[0, np.cumsum(ok)]
-        eps = 1e-6 * step                                   # samples exactly at +-half count on both sides
-        lo = np.searchsorted(ts, ts - half - eps, "left")
-        hi = np.searchsorted(ts, ts + half + eps, "right")
-        cnt = cc[hi] - cc[lo]
-        with np.errstate(invalid="ignore", divide="ignore"):
-            seg = (cs[hi] - cs[lo]) / cnt + base
-        out[a:b] = np.where(ok & (cnt > 0), seg, np.nan)
-    return out
-
-
-def _vecsmooth(signals: List[Tuple[np.ndarray, np.ndarray]], params: Dict) -> Tuple[np.ndarray, np.ndarray]:
-    kind = params.get("kind", "vector")
-    if kind not in ("vector", "lla"):
-        raise OpError("Choose what is smoothed: a vector (position or velocity components) or latitude / longitude.")
-    if not 1 <= len(signals) <= 3 or (kind == "lla" and len(signals) < 2):
-        raise OpError("Vector smoothing takes the 2 or 3 components of one vector"
-                      + (" (latitude, longitude, and the altitude if there is one)." if kind == "lla" else "."))
-    try:
-        window = float(params.get("window") or 0)
-    except (TypeError, ValueError):
-        window = 0.0
-    if not np.isfinite(window) or window <= 0:
-        raise OpError("Enter a smoothing window above 0 seconds.")
-    axis = params.get("axis", 0)
-    if axis not in range(len(signals)):
-        raise OpError(f"The output component must be 0 to {len(signals) - 1}.")
-    rows = [(_f64(ts), _f64(ys)) for ts, ys in signals]
-    if kind == "lla":
-        rows[1] = (rows[1][0], _unwrap(rows[1][1], 360.0))
-    t = _overlap(rows)
-    y = align_to(t, rows[axis][0], rows[axis][1], params.get("alignment", "linear"))
-    out = time_moving_average(t, y, window)
-    if kind == "lla" and axis == 1:                          # back to -180..180
-        out = (out + 180.0) % 360.0 - 180.0
-    return t, out
 
 
 # ----------------------------------------------------------------------------- FFT

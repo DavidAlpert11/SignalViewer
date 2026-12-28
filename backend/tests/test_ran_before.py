@@ -3,6 +3,7 @@ runs a night is wasted. They stay possible to run, said and unticked; nobody sen
 import json
 
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from signalviewer.cli import main
 from svcore import loop, ran_before, typed_left

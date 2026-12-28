@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { apart, conventionLine } from "./conventions";
 import { derivedLabel } from "./derivedLabel";
-import { angleConversion, signalUnit, turnIn } from "./units";
-import { opToStep } from "./transforms";
+import { signalUnit, turnIn } from "./units";
 import { setAround } from "./vectorSets";
 import { turnSeen, valueAt } from "./components/chartUtil";
 import type { RunInfo, SignalInfo } from "./api";
@@ -73,10 +72,5 @@ describe("an angle that wraps, and its units, are one rule and one table", () =>
     expect(turnSeen([0, 700, 10], 360)).toBe(0);                         // a crank angle over two turns
     expect(turnIn("m")).toBe(0);
   });
-  it("radians to degrees through the unit table: a rate into a rate", () => {
-    expect(angleConversion("todeg", "rad/s").to).toBe("deg/s");
-    expect(opToStep("torad", { unit: "dps" })).toEqual({ scale: angleConversion("torad").scale, unit: "rad/s" });
-    expect(opToStep("todeg", {})!.unit).toBe("deg");
-    expect(opToStep("todeg", {})!.scale).toBeCloseTo(180 / Math.PI, 10);
-  });
+  // (radians to degrees, a rate into a rate: an operation's card, backend/tests/test_operations.py)
 });

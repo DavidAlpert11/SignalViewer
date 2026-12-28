@@ -1,9 +1,9 @@
 """One state for a run and one round that runs, from one function, on every screen (a second signer, 2026-12-25): a stopped run was "failed (143)" on Run,
 "Failed 14" in Rounds so far and "did not come back" in Results; round 1's runs sent again showed "Round 3 is running, 2 of 2 done"."""
 import threading
-import time
 
 import pytest
+from study_clock import no_waiting, time  # noqa: F401
 from fastapi.testclient import TestClient
 from test_results_kept import PROGRAM, _quiet, _study
 

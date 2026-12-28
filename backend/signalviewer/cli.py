@@ -2007,6 +2007,17 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--from-zero", action="store_true", help="time from 0 at the first row")
     p.add_argument("--alignment", default="linear", choices=["linear", "nearest"], help="how other signals meet the time base (as in the app)")
     p.set_defaults(fn=cmd_export)
+    p = sub.add_parser("operations", help="the operations that make a signal from others (derivative, filters, a mean...): list them, "
+                       "one's options, or make one into a file",
+                       description="The operations of *Create signals*. Alone: the list. With an id: its options. With a recording, "
+                                   "--op, --signals and --out: the new signals in a file.")
+    p.add_argument("file", nargs="?", help="the recording to make it of; without --op: an operation's id, for its options")
+    p.add_argument("--op", metavar="ID", help="the operation's id, as the list gives it")
+    p.add_argument("--signals", help="comma-separated names: one operation of one signal makes a new signal from each; of two: A, B")
+    p.add_argument("--set", action="append", metavar="KEY=VALUE", help="one of its options (repeat for more); left out: as Create signals starts")
+    p.add_argument("--out", help="target .csv, .parquet, .mat or .h5")
+    p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    p.set_defaults(fn=lambda a: __import__("signalviewer.operate", fromlist=["cmd_operations"]).cmd_operations(a))
     p = sub.add_parser("report", help="a report: one per file from a template, the automatic report (--auto), or one you wrote (--doc)")
     p.add_argument("files", nargs="*", help="data files (wildcards allowed)")
     p.add_argument("--template", help="template name, id, or a .json file (see: templates)")

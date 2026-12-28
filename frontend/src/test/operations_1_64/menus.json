@@ -1,0 +1,1555 @@
+{
+ "one.en": {
+  "create": [
+   {
+    "label": "Create signal",
+    "items": [
+     {
+      "label": "Derivative (d/dt)"
+     },
+     {
+      "label": "Integral (∫ dt)"
+     },
+     "-",
+     {
+      "label": "Other operations…"
+     }
+    ]
+   }
+  ],
+  "quick": [],
+  "pairs": [],
+  "asked": [
+   "> Derivative (d/dt)",
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> Integral (∫ dt)",
+   {
+    "op": "integral",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> Other operations…"
+  ]
+ },
+ "two.en": {
+  "create": [
+   {
+    "label": "New signals from the 2 selected",
+    "items": [
+     {
+      "label": "Derivative (d/dt)"
+     },
+     {
+      "label": "Integral (∫ dt)"
+     },
+     "-",
+     {
+      "label": "Roll [deg] − Pitch [deg]"
+     },
+     {
+      "label": "Magnitude ‖·‖ of the 2"
+     },
+     {
+      "label": "RMS across the 2"
+     },
+     "-",
+     {
+      "label": "Other operations…"
+     }
+    ]
+   }
+  ],
+  "quick": [
+   {
+    "label": "With the 2 selected"
+   },
+   {
+    "cmd": "sel-sub",
+    "label": "Roll − Pitch"
+   },
+   {
+    "cmd": "sel-sub-ba",
+    "label": "Pitch − Roll"
+   },
+   {
+    "cmd": "sel-add",
+    "label": "Roll + Pitch"
+   },
+   {
+    "cmd": "sel-mul",
+    "label": "Roll × Pitch"
+   },
+   {
+    "cmd": "sel-div",
+    "label": "Roll ÷ Pitch"
+   },
+   {
+    "cmd": "sel-absdiff",
+    "label": "|Roll − Pitch|"
+   },
+   {
+    "cmd": "sel-delay",
+    "label": "Delay and correlation"
+   },
+   {
+    "cmd": "sel-frf",
+    "label": "Frequency response Roll → Pitch"
+   },
+   "-"
+  ],
+  "pairs": [
+   "Roll [deg] − Pitch [deg]",
+   "Magnitude ‖·‖ of the 2",
+   "RMS across the 2"
+  ],
+  "asked": [
+   "> Derivative (d/dt)",
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> Integral (∫ dt)",
+   {
+    "op": "integral",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "integral",
+    "sources": [
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> Roll [deg] − Pitch [deg]",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> Magnitude ‖·‖ of the 2",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> RMS across the 2",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> Other operations…",
+   "> With the 2 selected",
+   "> Roll − Pitch",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "Roll − Pitch",
+    "unit": "auto"
+   },
+   "> Pitch − Roll",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Pitch [deg]",
+     "a/Roll [deg]"
+    ],
+    "params": {},
+    "name": "Pitch − Roll",
+    "unit": "auto"
+   },
+   "> Roll + Pitch",
+   {
+    "op": "add",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "Roll + Pitch",
+    "unit": "auto"
+   },
+   "> Roll × Pitch",
+   {
+    "op": "mul",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "Roll × Pitch",
+    "unit": "auto"
+   },
+   "> Roll ÷ Pitch",
+   {
+    "op": "div",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "Roll ÷ Pitch",
+    "unit": "auto"
+   },
+   "> |Roll − Pitch|",
+   {
+    "op": "absdiff",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "|Roll − Pitch|",
+    "unit": "auto"
+   },
+   "> Delay and correlation",
+   "> Frequency response Roll → Pitch",
+   "> Roll [deg] − Pitch [deg]",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> Magnitude ‖·‖ of the 2",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> RMS across the 2",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   }
+  ]
+ },
+ "across.en": {
+  "create": [
+   {
+    "label": "New signals from the 2 selected",
+    "items": [
+     {
+      "label": "Derivative (d/dt)"
+     },
+     {
+      "label": "Integral (∫ dt)"
+     },
+     "-",
+     {
+      "label": "Roll [deg] − Roll [deg]"
+     },
+     {
+      "label": "Magnitude ‖·‖ of the 2"
+     },
+     {
+      "label": "RMS across the 2"
+     },
+     "-",
+     {
+      "label": "Other operations…"
+     }
+    ]
+   }
+  ],
+  "quick": [
+   {
+    "label": "With the 2 selected"
+   },
+   {
+    "cmd": "sel-sub",
+    "label": "Roll·A − Roll·B"
+   },
+   {
+    "cmd": "sel-sub-ba",
+    "label": "Roll·B − Roll·A"
+   },
+   {
+    "cmd": "sel-add",
+    "label": "Roll·A + Roll·B"
+   },
+   {
+    "cmd": "sel-mul",
+    "label": "Roll·A × Roll·B"
+   },
+   {
+    "cmd": "sel-div",
+    "label": "Roll·A ÷ Roll·B"
+   },
+   {
+    "cmd": "sel-absdiff",
+    "label": "|Roll·A − Roll·B|"
+   },
+   {
+    "cmd": "sel-delay",
+    "label": "Delay and correlation"
+   },
+   {
+    "cmd": "sel-frf",
+    "label": "Frequency response Roll·A → Roll·B"
+   },
+   "-"
+  ],
+  "pairs": [
+   "Roll [deg] − Roll [deg]",
+   "Magnitude ‖·‖ of the 2",
+   "RMS across the 2"
+  ],
+  "asked": [
+   "> Derivative (d/dt)",
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "derivative",
+    "sources": [
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> Integral (∫ dt)",
+   {
+    "op": "integral",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "integral",
+    "sources": [
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> Roll [deg] − Roll [deg]",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> Magnitude ‖·‖ of the 2",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> RMS across the 2",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> Other operations…",
+   "> With the 2 selected",
+   "> Roll·A − Roll·B",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {},
+    "name": "Roll·A − Roll·B",
+    "unit": "auto"
+   },
+   "> Roll·B − Roll·A",
+   {
+    "op": "sub",
+    "sources": [
+     "b/Roll [deg]",
+     "a/Roll [deg]"
+    ],
+    "params": {},
+    "name": "Roll·B − Roll·A",
+    "unit": "auto"
+   },
+   "> Roll·A + Roll·B",
+   {
+    "op": "add",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {},
+    "name": "Roll·A + Roll·B",
+    "unit": "auto"
+   },
+   "> Roll·A × Roll·B",
+   {
+    "op": "mul",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {},
+    "name": "Roll·A × Roll·B",
+    "unit": "auto"
+   },
+   "> Roll·A ÷ Roll·B",
+   {
+    "op": "div",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {},
+    "name": "Roll·A ÷ Roll·B",
+    "unit": "auto"
+   },
+   "> |Roll·A − Roll·B|",
+   {
+    "op": "absdiff",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {},
+    "name": "|Roll·A − Roll·B|",
+    "unit": "auto"
+   },
+   "> Delay and correlation",
+   "> Frequency response Roll·A → Roll·B",
+   "> Roll [deg] − Roll [deg]",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> Magnitude ‖·‖ of the 2",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   "> RMS across the 2",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   }
+  ]
+ },
+ "three.en": {
+  "create": [
+   {
+    "label": "New signals from the 3 selected",
+    "items": [
+     {
+      "label": "Derivative (d/dt)"
+     },
+     {
+      "label": "Integral (∫ dt)"
+     },
+     "-",
+     {
+      "label": "Magnitude ‖·‖ of the 3"
+     },
+     {
+      "label": "RMS across the 3"
+     },
+     "-",
+     {
+      "label": "Other operations…"
+     }
+    ]
+   }
+  ],
+  "quick": [
+   {
+    "label": "With the 3 selected"
+   },
+   {
+    "cmd": "sel-sum",
+    "label": "Sum of the 3"
+   },
+   {
+    "cmd": "sel-mean",
+    "label": "Mean of the 3"
+   },
+   {
+    "cmd": "sel-norm",
+    "label": "Magnitude ‖·‖ of the 3"
+   },
+   {
+    "cmd": "sel-rms",
+    "label": "RMS across the 3"
+   },
+   {
+    "cmd": "sel-difffrom",
+    "label": "Difference of each from",
+    "items": [
+     {
+      "label": "Roll (the first)"
+     },
+     {
+      "label": "Pitch"
+     },
+     {
+      "label": "Speed"
+     }
+    ]
+   },
+   "-"
+  ],
+  "pairs": [
+   "Magnitude ‖·‖ of the 3",
+   "RMS across the 3"
+  ],
+  "asked": [
+   "> Derivative (d/dt)",
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Speed [m/s]"
+    ],
+    "params": {}
+   },
+   "> Integral (∫ dt)",
+   {
+    "op": "integral",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "integral",
+    "sources": [
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "integral",
+    "sources": [
+     "a/Speed [m/s]"
+    ],
+    "params": {}
+   },
+   "> Magnitude ‖·‖ of the 3",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "a/Speed [m/s]"
+    ],
+    "params": {}
+   },
+   "> RMS across the 3",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "a/Speed [m/s]"
+    ],
+    "params": {}
+   },
+   "> Other operations…",
+   "> With the 3 selected",
+   "> Sum of the 3",
+   {
+    "op": "sum",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "a/Speed [m/s]"
+    ],
+    "params": {},
+    "name": "sum(Roll, Pitch, Speed)",
+    "unit": "auto"
+   },
+   "> Mean of the 3",
+   {
+    "op": "mean",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "a/Speed [m/s]"
+    ],
+    "params": {},
+    "name": "mean(Roll, Pitch, Speed)",
+    "unit": "auto"
+   },
+   "> Magnitude ‖·‖ of the 3",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "a/Speed [m/s]"
+    ],
+    "params": {},
+    "name": "‖Roll, Pitch, Speed‖",
+    "unit": "auto"
+   },
+   "> RMS across the 3",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "a/Speed [m/s]"
+    ],
+    "params": {},
+    "name": "rms(Roll, Pitch, Speed)",
+    "unit": "auto"
+   },
+   "> Magnitude ‖·‖ of the 3",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "a/Speed [m/s]"
+    ],
+    "params": {}
+   },
+   "> RMS across the 3",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "a/Speed [m/s]"
+    ],
+    "params": {}
+   }
+  ]
+ },
+ "pairs.en": {
+  "create": [
+   {
+    "label": "New signals from the 4 selected",
+    "items": [
+     {
+      "label": "Derivative (d/dt)"
+     },
+     {
+      "label": "Integral (∫ dt)"
+     },
+     "-",
+     {
+      "label": "Differences in pairs: a − b (2 pairs)"
+     },
+     {
+      "label": "Sums in pairs: a + b (2 pairs)"
+     },
+     {
+      "label": "Another operation on the pairs a / b…"
+     },
+     {
+      "label": "Magnitude ‖·‖ of the 4"
+     },
+     {
+      "label": "RMS across the 4"
+     },
+     "-",
+     {
+      "label": "Other operations…"
+     }
+    ]
+   }
+  ],
+  "quick": [
+   {
+    "label": "With the 4 selected"
+   },
+   {
+    "cmd": "sel-sum",
+    "label": "Sum of the 4"
+   },
+   {
+    "cmd": "sel-mean",
+    "label": "Mean of the 4"
+   },
+   {
+    "cmd": "sel-norm",
+    "label": "Magnitude ‖·‖ of the 4"
+   },
+   {
+    "cmd": "sel-rms",
+    "label": "RMS across the 4"
+   },
+   {
+    "cmd": "sel-difffrom",
+    "label": "Difference of each from",
+    "items": [
+     {
+      "label": "Roll·A (the first)"
+     },
+     {
+      "label": "Pitch·A"
+     },
+     {
+      "label": "Roll·B"
+     },
+     {
+      "label": "Pitch·B"
+     }
+    ]
+   },
+   {
+    "cmd": "sel-pairs",
+    "label": "Differences in pairs: A − B (2 pairs)"
+   },
+   {
+    "cmd": "sel-diffrec",
+    "label": "Difference from A (2 signals)"
+   },
+   "-"
+  ],
+  "pairs": [
+   "Differences in pairs: a − b (2 pairs)",
+   "Sums in pairs: a + b (2 pairs)",
+   "Another operation on the pairs a / b…",
+   "Magnitude ‖·‖ of the 4",
+   "RMS across the 4"
+  ],
+  "asked": [
+   "> Derivative (d/dt)",
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "derivative",
+    "sources": [
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "derivative",
+    "sources": [
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "derivative",
+    "sources": [
+     "b/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> Integral (∫ dt)",
+   {
+    "op": "integral",
+    "sources": [
+     "a/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "integral",
+    "sources": [
+     "a/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "integral",
+    "sources": [
+     "b/Roll [deg]"
+    ],
+    "params": {}
+   },
+   {
+    "op": "integral",
+    "sources": [
+     "b/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> Differences in pairs: a − b (2 pairs)",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {
+     "group": "a − b"
+    },
+    "name": "a − b.Roll"
+   },
+   {
+    "op": "sub",
+    "sources": [
+     "a/Pitch [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {
+     "group": "a − b"
+    },
+    "name": "a − b.Pitch"
+   },
+   "> Sums in pairs: a + b (2 pairs)",
+   {
+    "op": "add",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {
+     "group": "a + b"
+    },
+    "name": "a + b.Roll"
+   },
+   {
+    "op": "add",
+    "sources": [
+     "a/Pitch [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {
+     "group": "a + b"
+    },
+    "name": "a + b.Pitch"
+   },
+   "> Another operation on the pairs a / b…",
+   "> Magnitude ‖·‖ of the 4",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "b/Roll [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> RMS across the 4",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "b/Roll [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> Other operations…",
+   "> With the 4 selected",
+   "> Sum of the 4",
+   {
+    "op": "sum",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "b/Roll [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "sum(Roll·A, Pitch·A, Roll·B, Pitch·B)",
+    "unit": "auto"
+   },
+   "> Mean of the 4",
+   {
+    "op": "mean",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "b/Roll [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "mean(Roll·A, Pitch·A, Roll·B, Pitch·B)",
+    "unit": "auto"
+   },
+   "> Magnitude ‖·‖ of the 4",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "b/Roll [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "‖Roll·A, Pitch·A, Roll·B, Pitch·B‖",
+    "unit": "auto"
+   },
+   "> RMS across the 4",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "b/Roll [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {},
+    "name": "rms(Roll·A, Pitch·A, Roll·B, Pitch·B)",
+    "unit": "auto"
+   },
+   "> Differences in pairs: A − B (2 pairs)",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {
+     "group": "A − B"
+    },
+    "name": "A − B.Roll"
+   },
+   {
+    "op": "sub",
+    "sources": [
+     "a/Pitch [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {
+     "group": "A − B"
+    },
+    "name": "A − B.Pitch"
+   },
+   "> Difference from A (2 signals)",
+   {
+    "op": "sub",
+    "sources": [
+     "b/Roll [deg]",
+     "a/Roll [deg]"
+    ],
+    "params": {
+     "group": "B − A"
+    },
+    "name": "B − A.Roll"
+   },
+   {
+    "op": "sub",
+    "sources": [
+     "b/Pitch [deg]",
+     "a/Pitch [deg]"
+    ],
+    "params": {
+     "group": "B − A"
+    },
+    "name": "B − A.Pitch"
+   },
+   "> Differences in pairs: a − b (2 pairs)",
+   {
+    "op": "sub",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {
+     "group": "a − b"
+    },
+    "name": "a − b.Roll"
+   },
+   {
+    "op": "sub",
+    "sources": [
+     "a/Pitch [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {
+     "group": "a − b"
+    },
+    "name": "a − b.Pitch"
+   },
+   "> Sums in pairs: a + b (2 pairs)",
+   {
+    "op": "add",
+    "sources": [
+     "a/Roll [deg]",
+     "b/Roll [deg]"
+    ],
+    "params": {
+     "group": "a + b"
+    },
+    "name": "a + b.Roll"
+   },
+   {
+    "op": "add",
+    "sources": [
+     "a/Pitch [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {
+     "group": "a + b"
+    },
+    "name": "a + b.Pitch"
+   },
+   "> Another operation on the pairs a / b…",
+   "> Magnitude ‖·‖ of the 4",
+   {
+    "op": "norm",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "b/Roll [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {}
+   },
+   "> RMS across the 4",
+   {
+    "op": "rmsof",
+    "sources": [
+     "a/Roll [deg]",
+     "a/Pitch [deg]",
+     "b/Roll [deg]",
+     "b/Pitch [deg]"
+    ],
+    "params": {}
+   }
+  ]
+ },
+ "one.he": {
+  "create": [
+   {
+    "label": "יצירת סיגנל",
+    "items": [
+     {
+      "label": "נגזרת (d/dt)"
+     },
+     {
+      "label": "אינטגרל (∫ dt)"
+     },
+     "-",
+     {
+      "label": "פעולות נוספות…"
+     }
+    ]
+   }
+  ],
+  "quick": [],
+  "pairs": []
+ },
+ "two.he": {
+  "create": [
+   {
+    "label": "סיגנלים חדשים מ-2 הנבחרים",
+    "items": [
+     {
+      "label": "נגזרת (d/dt)"
+     },
+     {
+      "label": "אינטגרל (∫ dt)"
+     },
+     "-",
+     {
+      "label": "Roll [deg] − Pitch [deg]"
+     },
+     {
+      "label": "גודל ‖·‖ של 2 הסיגנלים"
+     },
+     {
+      "label": "RMS על פני 2 הסיגנלים"
+     },
+     "-",
+     {
+      "label": "פעולות נוספות…"
+     }
+    ]
+   }
+  ],
+  "quick": [
+   {
+    "label": "עם 2 הנבחרים"
+   },
+   {
+    "cmd": "sel-sub",
+    "label": "Roll − Pitch"
+   },
+   {
+    "cmd": "sel-sub-ba",
+    "label": "Pitch − Roll"
+   },
+   {
+    "cmd": "sel-add",
+    "label": "Roll + Pitch"
+   },
+   {
+    "cmd": "sel-mul",
+    "label": "Roll × Pitch"
+   },
+   {
+    "cmd": "sel-div",
+    "label": "Roll ÷ Pitch"
+   },
+   {
+    "cmd": "sel-absdiff",
+    "label": "|Roll − Pitch|"
+   },
+   {
+    "cmd": "sel-delay",
+    "label": "השהיה ומתאם"
+   },
+   {
+    "cmd": "sel-frf",
+    "label": "תגובת תדר Roll ← Pitch"
+   },
+   "-"
+  ],
+  "pairs": [
+   "Roll [deg] − Pitch [deg]",
+   "גודל ‖·‖ של 2 הסיגנלים",
+   "RMS על פני 2 הסיגנלים"
+  ]
+ },
+ "across.he": {
+  "create": [
+   {
+    "label": "סיגנלים חדשים מ-2 הנבחרים",
+    "items": [
+     {
+      "label": "נגזרת (d/dt)"
+     },
+     {
+      "label": "אינטגרל (∫ dt)"
+     },
+     "-",
+     {
+      "label": "Roll [deg] − Roll [deg]"
+     },
+     {
+      "label": "גודל ‖·‖ של 2 הסיגנלים"
+     },
+     {
+      "label": "RMS על פני 2 הסיגנלים"
+     },
+     "-",
+     {
+      "label": "פעולות נוספות…"
+     }
+    ]
+   }
+  ],
+  "quick": [
+   {
+    "label": "עם 2 הנבחרים"
+   },
+   {
+    "cmd": "sel-sub",
+    "label": "Roll·A − Roll·B"
+   },
+   {
+    "cmd": "sel-sub-ba",
+    "label": "Roll·B − Roll·A"
+   },
+   {
+    "cmd": "sel-add",
+    "label": "Roll·A + Roll·B"
+   },
+   {
+    "cmd": "sel-mul",
+    "label": "Roll·A × Roll·B"
+   },
+   {
+    "cmd": "sel-div",
+    "label": "Roll·A ÷ Roll·B"
+   },
+   {
+    "cmd": "sel-absdiff",
+    "label": "|Roll·A − Roll·B|"
+   },
+   {
+    "cmd": "sel-delay",
+    "label": "השהיה ומתאם"
+   },
+   {
+    "cmd": "sel-frf",
+    "label": "תגובת תדר Roll·A ← Roll·B"
+   },
+   "-"
+  ],
+  "pairs": [
+   "Roll [deg] − Roll [deg]",
+   "גודל ‖·‖ של 2 הסיגנלים",
+   "RMS על פני 2 הסיגנלים"
+  ]
+ },
+ "three.he": {
+  "create": [
+   {
+    "label": "סיגנלים חדשים מ-3 הנבחרים",
+    "items": [
+     {
+      "label": "נגזרת (d/dt)"
+     },
+     {
+      "label": "אינטגרל (∫ dt)"
+     },
+     "-",
+     {
+      "label": "גודל ‖·‖ של 3 הסיגנלים"
+     },
+     {
+      "label": "RMS על פני 3 הסיגנלים"
+     },
+     "-",
+     {
+      "label": "פעולות נוספות…"
+     }
+    ]
+   }
+  ],
+  "quick": [
+   {
+    "label": "עם 3 הנבחרים"
+   },
+   {
+    "cmd": "sel-sum",
+    "label": "סכום 3"
+   },
+   {
+    "cmd": "sel-mean",
+    "label": "ממוצע 3"
+   },
+   {
+    "cmd": "sel-norm",
+    "label": "גודל ‖·‖ של 3 הסיגנלים"
+   },
+   {
+    "cmd": "sel-rms",
+    "label": "RMS על פני 3 הסיגנלים"
+   },
+   {
+    "cmd": "sel-difffrom",
+    "label": "ההפרש של כל אחד מ-",
+    "items": [
+     {
+      "label": "Roll (הראשון)"
+     },
+     {
+      "label": "Pitch"
+     },
+     {
+      "label": "Speed"
+     }
+    ]
+   },
+   "-"
+  ],
+  "pairs": [
+   "גודל ‖·‖ של 3 הסיגנלים",
+   "RMS על פני 3 הסיגנלים"
+  ]
+ },
+ "pairs.he": {
+  "create": [
+   {
+    "label": "סיגנלים חדשים מ-4 הנבחרים",
+    "items": [
+     {
+      "label": "נגזרת (d/dt)"
+     },
+     {
+      "label": "אינטגרל (∫ dt)"
+     },
+     "-",
+     {
+      "label": "הפרשים בזוגות: a − b (2 זוגות)"
+     },
+     {
+      "label": "סכומים בזוגות: a + b (2 זוגות)"
+     },
+     {
+      "label": "פעולה אחרת על הזוגות a / b…"
+     },
+     {
+      "label": "גודל ‖·‖ של 4 הסיגנלים"
+     },
+     {
+      "label": "RMS על פני 4 הסיגנלים"
+     },
+     "-",
+     {
+      "label": "פעולות נוספות…"
+     }
+    ]
+   }
+  ],
+  "quick": [
+   {
+    "label": "עם 4 הנבחרים"
+   },
+   {
+    "cmd": "sel-sum",
+    "label": "סכום 4"
+   },
+   {
+    "cmd": "sel-mean",
+    "label": "ממוצע 4"
+   },
+   {
+    "cmd": "sel-norm",
+    "label": "גודל ‖·‖ של 4 הסיגנלים"
+   },
+   {
+    "cmd": "sel-rms",
+    "label": "RMS על פני 4 הסיגנלים"
+   },
+   {
+    "cmd": "sel-difffrom",
+    "label": "ההפרש של כל אחד מ-",
+    "items": [
+     {
+      "label": "Roll·A (הראשון)"
+     },
+     {
+      "label": "Pitch·A"
+     },
+     {
+      "label": "Roll·B"
+     },
+     {
+      "label": "Pitch·B"
+     }
+    ]
+   },
+   {
+    "cmd": "sel-pairs",
+    "label": "הפרשים בזוגות: A − B (2 זוגות)"
+   },
+   {
+    "cmd": "sel-diffrec",
+    "label": "הפרש מ-A (2 סיגנלים)"
+   },
+   "-"
+  ],
+  "pairs": [
+   "הפרשים בזוגות: a − b (2 זוגות)",
+   "סכומים בזוגות: a + b (2 זוגות)",
+   "פעולה אחרת על הזוגות a / b…",
+   "גודל ‖·‖ של 4 הסיגנלים",
+   "RMS על פני 4 הסיגנלים"
+  ]
+ },
+ "pairGroups": [
+  {
+   "op": "sub",
+   "sources": [
+    "a/Roll [deg]",
+    "b/Roll [deg]"
+   ],
+   "params": {
+    "group": "A − B"
+   },
+   "name": "A − B.Roll"
+  },
+  {
+   "op": "sub",
+   "sources": [
+    "a/Pitch [deg]",
+    "b/Pitch [deg]"
+   ],
+   "params": {
+    "group": "A − B"
+   },
+   "name": "A − B.Pitch"
+  },
+  {
+   "op": "add",
+   "sources": [
+    "a/Roll [deg]",
+    "b/Roll [deg]"
+   ],
+   "params": {
+    "group": "A + B"
+   },
+   "name": "A + B.Roll"
+  },
+  {
+   "op": "add",
+   "sources": [
+    "a/Pitch [deg]",
+    "b/Pitch [deg]"
+   ],
+   "params": {
+    "group": "A + B"
+   },
+   "name": "A + B.Pitch"
+  },
+  {
+   "op": "mul",
+   "sources": [
+    "a/Roll [deg]",
+    "b/Roll [deg]"
+   ],
+   "params": {
+    "group": "A × B"
+   },
+   "name": "A × B.Roll"
+  },
+  {
+   "op": "mul",
+   "sources": [
+    "a/Pitch [deg]",
+    "b/Pitch [deg]"
+   ],
+   "params": {
+    "group": "A × B"
+   },
+   "name": "A × B.Pitch"
+  },
+  {
+   "op": "div",
+   "sources": [
+    "a/Roll [deg]",
+    "b/Roll [deg]"
+   ],
+   "params": {
+    "group": "A ÷ B"
+   },
+   "name": "A ÷ B.Roll"
+  },
+  {
+   "op": "div",
+   "sources": [
+    "a/Pitch [deg]",
+    "b/Pitch [deg]"
+   ],
+   "params": {
+    "group": "A ÷ B"
+   },
+   "name": "A ÷ B.Pitch"
+  },
+  {
+   "op": "absdiff",
+   "sources": [
+    "a/Roll [deg]",
+    "b/Roll [deg]"
+   ],
+   "params": {
+    "group": "A |−| B"
+   },
+   "name": "A |−| B.Roll"
+  },
+  {
+   "op": "absdiff",
+   "sources": [
+    "a/Pitch [deg]",
+    "b/Pitch [deg]"
+   ],
+   "params": {
+    "group": "A |−| B"
+   },
+   "name": "A |−| B.Pitch"
+  }
+ ],
+ "pairNames": [
+  {
+   "group": "A − B",
+   "members": [
+    "a∕Roll_b∕Roll"
+   ]
+  },
+  {
+   "group": "A + B",
+   "members": [
+    "a∕Roll_b∕Roll"
+   ]
+  },
+  {
+   "group": "A × B",
+   "members": [
+    "a∕Roll_b∕Roll"
+   ]
+  },
+  {
+   "group": "A ÷ B",
+   "members": [
+    "a∕Roll_b∕Roll"
+   ]
+  },
+  {
+   "group": "A |−| B",
+   "members": [
+    "a∕Roll_b∕Roll"
+   ]
+  }
+ ]
+}

@@ -6,9 +6,9 @@ import os
 import random
 import sys
 import threading
-import time
 
 import pytest
+from study_clock import no_waiting, real, time  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -291,6 +291,7 @@ def test_two_readers_at_once_never_write_a_round_twice(tmp_path, monkeypatch):
     assert seen and len(t) == 6 and t["run_id"].is_unique, len(t)
 
 
+@real
 def test_a_run_that_ended_after_the_app_was_killed_is_read(tmp_path, monkeypatch):
     """The walk: the app was killed and opened again while a program it had started still ran - its result, there a moment later, was in no table."""
     import subprocess

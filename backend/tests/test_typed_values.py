@@ -5,10 +5,10 @@ import glob
 import io
 import json
 import os
-import time
 
 import pandas as pd
 import pytest
+from study_clock import no_waiting, time  # noqa: F401
 
 from svcore import launcher as L
 from svcore import loop

@@ -1,5 +1,6 @@
 /* CC22: the map's own parts that know nothing of React: the Web-Mercator projection, and the offline map's country borders
    and place names (loaded once). */
+import type { Answers, MapName } from "../api";
 import type { Country } from "../worldCountries";
 
 /* --------------------------------------------------------------- projection */
@@ -12,10 +13,10 @@ export const my = (lat: number) => {
 
 let countriesP: Promise<Country[]> | null = null;
 export const loadCountries = () => (countriesP ??= import("../worldCountries").then((m) => m.COUNTRIES));
-/** Place / airport names for the offline map (x lon, y lat, n English, h Hebrew, r rank: 1 = most important). */
-export interface Place { x: number; y: number; n: string; h: string; r: number; a?: number }
+/** Place / airport names for the offline map. */
+export type Place = MapName;
 let placesP: Promise<Place[]> | null = null;
-export const loadPlaces = () => (placesP ??= fetch("/api/basemap/places").then((r) => r.json()).then((d) => d.places as Place[]).catch(() => []));
+export const loadPlaces = () => (placesP ??= fetch("/api/basemap/places").then((r) => r.json()).then((d: Answers["GET /api/basemap/places"]) => d.places).catch(() => []));
 
 /* --------------------------------------------------------------- country borders (FI 5b) */
 /** A country's ring in Web-Mercator world units (0..1), with its box. */

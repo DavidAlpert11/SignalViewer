@@ -5,9 +5,9 @@ import os
 import subprocess
 import sys
 import textwrap
-import time
 
 import pytest
+from study_clock import no_waiting, real, time  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app import prefs
@@ -165,6 +165,7 @@ def test_help_is_made_of_the_study(place, capsys):
     assert main(["study-help", "nosuch"]) == 1
 
 
+@real
 @pytest.mark.parametrize("now", [False, True])
 def test_stop_a_loop_of_another_program(place, capsys, now):
     """ai.md: a loop could only be stopped by the program that ran it."""

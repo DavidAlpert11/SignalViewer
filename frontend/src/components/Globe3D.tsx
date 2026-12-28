@@ -22,7 +22,7 @@ import { countRender } from "../perf";
 import { runsDataKey } from "../values";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "cesium/Build/Cesium/Widgets/CesiumWidget/CesiumWidget.css";
-import { api, type MovingParts } from "../api";
+import { api, type Answers, type MovingParts } from "../api";
 import { modelFields, useMeshVersion } from "../placeModel";
 import { actions, activeTab, mapGhost, mapSpan, pickPath, recordingExtent, useApp, withTailPreview, type MapObject, type Plot } from "../store";
 import { sunInEast, sunMoment } from "../sun";
@@ -489,7 +489,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useEffect(() => {
     if (!cz || offline) return;
     const h = window.setInterval(() => {
-      void fetch("/api/terrain/version").then((r) => (r.ok ? r.json() : null)).then((d: { version: number } | null) => {
+      void fetch("/api/terrain/version").then((r) => (r.ok ? r.json() : null)).then((d: Answers["GET /api/terrain/version"] | null) => {
         if (d) terrainV.current = d.version;
       }).catch(() => {});
     }, 4000);

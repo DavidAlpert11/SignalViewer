@@ -1,0 +1,62 @@
+# The browser tests, called by the other workflows: the files named, or the whole suite in parts. Needs the caller's UI (ui.yml).
+name: e2e
+on:
+  workflow_call:
+    inputs:
+      parts:
+        description: "A JSON list: which part of how many"
+        type: string
+        default: '["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]'
+      tests:
+        description: "Test files, with spaces between, instead of a part"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: e2e ${{ matrix.part }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.parts) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7       # the UI of THIS commit (v7: Node 24, as in build.yml)
+        with: { name: ui, path: frontend/dist }
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Install Python dependencies and Chromium
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+          python -m playwright install --with-deps chromium
+      - name: End-to-end tests
+        env:
+          TESTS: ${{ inputs.tests }}
+          PART: ${{ matrix.part }}
+        run: |
+          [ -n "$TESTS" ] || TESTS="$(python tools/layers.py part e2e "$PART")"
+          [ -n "$TESTS" ] || { echo "no test files for part $PART"; exit 1; }
+          # two files at once: more, and a test that waits for the screen waits for the other files (a file's tests share its server)
+          python -m pytest -q -n 2 --dist loadfile --durations=15 --junitxml=e2e.xml $TESTS
+      - name: The name of this part's times
+        id: part
+        if: ${{ !cancelled() }}
+        env:
+          PART: ${{ matrix.part }}
+        run: echo "name=e2e-times-${PART%%/*}" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v6        # `python tools/layers.py times e2e <folder>`: the parts equal by what the files really take
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ steps.part.outputs.name }}
+          path: e2e.xml
+          retention-days: 7
+          if-no-files-found: ignore

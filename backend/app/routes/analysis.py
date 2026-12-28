@@ -56,17 +56,31 @@ class OptionOut(BaseModel):
     hint: Optional[WordsOut] = None
 
 
+class PlaceOut(BaseModel):
+    order: int
+    label: Optional[WordsOut] = None
+    title: Optional[WordsOut] = None
+    find: Optional[WordsOut] = None
+    help: Optional[WordsOut] = None
+    command: str = ""
+
+
 class CardOut(BaseModel):
     """An operation on signals as the menus and Create read it (svcore/operations/card.py says what each field is)."""
     id: str
     label: WordsOut
     hint: Optional[WordsOut] = None
+    needs: Optional[WordsOut] = None
     takes: str
     order: int
-    offered: List[str]
+    reads: Optional[str] = None
+    offered: Dict[str, PlaceOut]
     rules: List[str]
     editable: bool
+    formula: bool
     in_place: bool
+    change: Optional[str] = None
+    components: Optional[Tuple[int, int]] = None
     options: List[OptionOut]
 
 
@@ -78,16 +92,19 @@ def operations_list():
 class StepRequest2(BaseModel):
     op: str
     params: dict = {}               # as for a new signal, and `unit`: the unit of the signal it is made on
+    name: str = ""                  # the signal a new one is made of: a formula names it
 
 
 @router.post("/api/operations/step")
 def operation_step(req: StepRequest2):
-    """The operation as a change made on the signal itself: {"step": {expr | scale | offset | dt | unit}}, null when there is none."""
+    """`step`: the operation as a change made on the signal itself {expr | scale | offset | dt | unit}, null when there is none.
+    `op`, `params`: what a new signal of it is kept as (POST /api/derived) - for one that is a formula, the formula."""
     c = operations.card(req.op)
     if c is None:
         fail(400, f"Unknown operation: {req.op}")
     try:
-        return {"step": c.step(req.params) if c.step else None}
+        op, params = operations.recipe(c, req.params, req.name)
+        return {"step": operations.step(c, req.params), "op": op, "params": params}
     except OpError as e:
         fail(400, str(e))
 

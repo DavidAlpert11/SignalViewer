@@ -5,9 +5,9 @@ import json
 import os
 import sys
 import threading
-import time
 
 import pytest
+from study_clock import no_waiting, real, time  # noqa: F401
 
 from svcore import launcher as L
 from svcore import loop
@@ -74,6 +74,7 @@ def test_results_file_dir_and_the_envelope_json(tmp_path):
     assert os.path.isfile(r0["results_file"])
 
 
+@real
 def test_a_time_limit_per_run_stops_it_and_says_so(tmp_path):
     s = _study(tmp_path, sleep=True, status={"run_timeout_s": 1.5})
     t0 = time.time()

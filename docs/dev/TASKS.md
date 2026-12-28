@@ -42,10 +42,10 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | 0.1 | The start measured | done: *Numbers of the start* |
 | 0.2 | This file cut to what is open | done |
 | 0.3 | The card of an operation, one done as the pattern | merged b46ee6b2 (`svcore/operations/`, ARCHITECTURE.md *The card of an operation*) |
-| A | ARCH-3: every operation a card | in work since 2026-12-27, branch `claude/v165-A` |
-| B | ARCH-2: the study engine | in work since 2026-12-27, branch `claude/v165-B` |
-| C | TST-1, ARCH-2: build and layers | in work since 2026-12-27, branch `claude/v165-C` |
-| D | ARCH-2: typed answers of objects and maps | in work since 2026-12-27, branch `claude/v165-D` |
+| A | ARCH-3: every operation a card | done 2026-12-28: 33 cards, a new operation is one file and its test. Left: *After wave 1* below |
+| B | ARCH-2: the study engine | done 2026-12-28: `launcher.py` is the door of `svcore/launch/`; studies in the tests by a clock of their own (`tests/study_clock.py`), one real run of each kind stays (`test_study_real_runs.py`) |
+| C | TST-1, ARCH-2: build and layers | done here 2026-12-28; the build on GitHub not seen yet: `gh workflow run build.yml --ref main` (three systems, 20 minutes; nothing published), then `nightly.yml` |
+| D | ARCH-2: typed answers of objects and maps | done 2026-12-28: 29 routes, `frontend/src/api.gen.ts`; two rules without a shared table (a distance in words, `comparable`) |
 | E | MENU-1 and the small ones of OPEN-1 | not started |
 | I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; not started |
 | W | WCH-1 (What changed, Where they parted) | approved 2026-12-27; not started |
@@ -57,13 +57,23 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 
 **Numbers of the start** (this cloud machine, 4 cores; the end is compared with them):
 
-| | 2026-12-27, before 1.65 |
-|---|---|
-| Backend, whole, `-n 4` | 27 min 36 s; 5,727 passed, 40 skipped, 1 failed: `test_demo`'s minute, 61.9 s alone on this machine too. Up to 4 light processes ran beside it now and then: a little long |
-| The same, added up | 105 minutes of one core; 50 tests of 5,768 take 34 %, 300 take 75 %; `test_study_cases` 14 min, `test_sweep_head` 6.6, `test_report_rp1` 4 |
-| tsc / Vitest / mypy / lint / arch | 55 / 34 / 75 / 2 / 5 s; all green (tsc and mypy side by side) |
-| A build on GitHub (1.64.0) | 81 - 90 minutes a system, 70 - 74 of them the backend tests |
-| *derivative* named | in 38 files of the code; an operation added in about 13 |
+| | 2026-12-27, before 1.65 | after wave 1 |
+|---|---|---|
+| Backend, whole, `-n 4` | 27 min 36 s; 5,727 passed, 40 skipped, 1 failed: `test_demo`'s minute, 61.9 s alone on this machine too. Up to 4 light processes ran beside it now and then: a little long | **13 min 15 s**; 5,971 passed, 40 skipped, none failed |
+| The same, added up | 105 minutes of one core; 50 tests of 5,768 take 34 %, 300 take 75 %; `test_study_cases` 14 min, `test_sweep_head` 6.6, `test_report_rp1` 4 | 52 minutes; core alone: 1,725 tests in **85 s** |
+| tsc / Vitest / mypy / lint / arch | 55 / 34 / 75 / 2 / 5 s; all green (tsc and mypy side by side) | side by side 68 s |
+| A build on GitHub (1.64.0) | 81 - 90 minutes a system, 70 - 74 of them the backend tests | not seen yet |
+| *derivative* named | in 38 files of the code; an operation added in about 13 | the operation itself in 9 files (18 before, counted the same way); one is added in 1 and its test |
+
+**After wave 1** (found by its agents, not done):
+
+- Old faults: a distance in words differs, *50.3 m* in the report and *50 m* in the app (`story.py fmt_dist`, `mapDefaults.ts fmtDistance`); a height above the start when the first altitude is missing is read
+  differently by the map and by the height profile (read, not reproduced); `test_globe3d.py` waits a fixed 300 ms for the mouse's height.
+- Sweeps, *What varies*: values typed into a column just added can be lost - `ColumnValues.tsx` gives its field `key={shown}`, so an answer of the server that comes while one types builds it anew
+  (`test_sweeps_mid_study.py`, once on a loaded machine; alone green). Not of 1.65.
+- `frontend/src/api.ts` writes the types of the operations' cards by hand though the route declares them: the operations' routes in a file of their own, in `make_api_types.py` AREAS.
+- Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
+- Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. `python tools/make_test_map.py` again when wave 2 is merged.
 
 ## Open beside 1.65
 
@@ -295,6 +305,9 @@ review: see the Log line of 2026-12-13 "Session D".
 
 Older lines: `git show bd6f0535:docs/dev/TASKS.md`.
 
+- 2026-12-28, wave 1 of 1.65 merged (A, B, C, D). Whole backend 5,971 green in 13 min 15 s (before the fixes that follow); Vitest 1,768, tsc, mypy, lint, arch, `mkdocs --strict` green. 27 e2e files, 192 tests (fx_quick_ops, derived_edits, signal_pairs, missing_choice, object_frames, discoverability, globe3d, sweeps_flow, link_set, update_rate, study_demo / loop / envelope, sweeps_run_flow / undo_results / two_programs / mid_study / run_settings / start_clean / example, map_objects / vectors / places_story_export, object_relations / templates, local_objects, student_review): green, one of mid_study only alone (*After wave 1*).
+  Two fresh readers: 38,456 computations of the old and the new engine the same; fixed after them: a tag that is no version (or not the code's) builds nothing; operations that did not come are asked for again and said; and in the tests -
+  the study runs that must be real, a night of them all with real programs, files the map of tests does not know. One gap closed was shown by a planted fault: missed before, caught now.
 - 2026-12-27 (night), 1.65 begun: wave 0 done (numbers above; this file cut; the card of an operation, 1,401 answers of 1.64 recorded and the same). The owner approved CMP-1 with two corrections, WCH-1, HIP-1. Checks: the card's backend files 139,
   Vitest of the area 60, e2e test_update_rate, test_derived_edits, test_link_set, test_fx_quick_ops, test_student_review, test_sweeps_flow (68 passed). Wave 1 started: A, B, C, D side by side.
 - 2026-12-27 (evening), planning 1.65: IMP-1, MENU-1 and DRV-1 reproduced in the app, MAP-1 measured (spec 1.65); no code of the app changed, no checks run.

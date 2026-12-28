@@ -4,7 +4,7 @@ from typing import List
 import numpy as np
 
 from svcore.operations import updates
-from svcore.operations.card import Card, Given, Series, num
+from svcore.operations.card import Card, Given, Place, Series, num
 from svcore.units import per_second
 
 
@@ -26,6 +26,6 @@ CARD = Card(
     unit=lambda u, p: per_second(u[0]) if u[0] else None,
     options=(updates.UPDATE,),
     step=lambda p: {"expr": f"deriv(x, {num(p['hz'])})" if p.get("hz") else "deriv(x)"},
-    offered=frozenset({"quick"}),
+    offered={"quick": Place(10, find={"en": "derivative", "he": "נגזרת"}), "change": Place(30)},
     rules=frozenset({"angle", "timed"}),
 )

@@ -3,6 +3,7 @@ one of a kind that left the others (svcore/stopped.py). Measured before it went 
 and loops that follow; planted ones of random place and size found."""
 import numpy as np
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from svcore import stopped as sp
 

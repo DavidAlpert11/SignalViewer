@@ -105,8 +105,10 @@ function singularTail(k: string, tail: string): string | null {
 }
 
 const HE_LETTER = /[\u05d0-\u05ea]/, HE_FIRST = /^[^A-Za-z0-9\u05d0-\u05ea]*[\u05d0-\u05ea]/;
-export function translate(lang: Lang, key: TKey, vars?: Record<string, string | number>): string {
-  let s = saidKeys(key, (dictionaries[lang] ?? dictionaries.en)[key] ?? dictionaries.en[key] ?? key);
+export const translate = (lang: Lang, key: TKey, vars?: Record<string, string | number>): string =>
+  say(lang, saidKeys(key, (dictionaries[lang] ?? dictionaries.en)[key] ?? dictionaries.en[key] ?? key), vars);
+/** A text of the app's that is not in the dictionaries (an operation's card has its own words) drawn by the same rules. */
+export function say(lang: Lang, s: string, vars?: Record<string, string | number>): string {
   // a menu path in Hebrew reads right to left: its step points left (◂), as the submenus open (WC; "▸" is not
   // mirrored by the bidi algorithm). Before the {vars}: a signal's or file's own name keeps its characters.
   if (lang === "he") s = s.replaceAll("▸", "◂");

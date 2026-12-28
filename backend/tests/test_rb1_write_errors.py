@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.common import write_error_text  # noqa: E402
 from app.main import app  # noqa: E402
+from study_clock import no_waiting  # noqa: F401
 
 client = TestClient(app, raise_server_exceptions=False)
 

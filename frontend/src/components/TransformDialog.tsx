@@ -10,13 +10,11 @@ import type { SignalTransform } from "../api";
 import ExprInput from "./ExprInput";
 import { parenProblem, VAR_E, VAR_PI, VAR_T, VAR_X } from "../formulaHelp";
 import { substituteParams } from "../formulaRefs";
+import { changeIs, changeText, inWords, offeredIn } from "../operations";
 import { conversionsFrom, signalUnit, type ConvGroup, type UnitConversion } from "../units";
 import type { TKey } from "../i18n";
 
 const TF_VARS = [VAR_X, VAR_T, VAR_PI, VAR_E];
-
-type Fn = "none" | "abs" | "negate" | "deriv" | "integ" | "smooth" | "lowpass" | "highpass" | "custom";
-const PRESET: Record<string, Fn> = { "abs(x)": "abs", "-x": "negate", "deriv(x)": "deriv", "integ(x)": "integ" };
 
 /** Change many signals THEMSELVES at once (no new signals): function, scale, offset, time shift. */
 export default function TransformDialog() {
@@ -30,12 +28,12 @@ export default function TransformDialog() {
     return keys.size === 1 ? sigs[0]?.transform ?? null : null;
   }, [sigs]);
   const init = displayX(shared?.expr ?? "", runs);                  // {@id:Name} shown as {file:Name}
-  // 26.A3: Smooth is a window in seconds (smooth_s); an old smooth(x, n) - samples - shows as its formula
-  const m = /^(smooth_s|lowpass|highpass)\(x, *([\d.]+)\)$/.exec(init);
-  const [fn, setFn] = useState<Fn>(!init ? "none" : PRESET[init] ?? (m ? ((m[1] === "smooth_s" ? "smooth" : m[1]) as Fn) : "custom"));
-  const [n, setN] = useState(m && m[1] === "smooth_s" ? m[2] : "0.1");
-  const [fc, setFc] = useState(m && m[1] !== "smooth_s" ? m[2] : "10");
-  const [custom, setCustom] = useState(init && !PRESET[init] && !m ? init : "x");
+  // an operation offered here (its card: svcore/operations) by its id, or "none" / "custom" (26.A3: Smooth is a window in
+  // seconds, smooth_s; an old smooth(x, n) - samples - shows as its formula)
+  const is = changeIs(init), ops = offeredIn("change");
+  const [fn, setFn] = useState(!init ? "none" : is?.op ?? "custom");
+  const [typed, setTyped] = useState<Record<string, string>>(is?.typed ?? {});
+  const [custom, setCustom] = useState(init && !is ? init : "x");
   const [scale, setScale] = useState(String(shared?.scale ?? 1));
   const [offset, setOffset] = useState(String(shared?.offset ?? 0));
   const [dt, setDt] = useState(String(shared?.dt ?? 0));
@@ -51,9 +49,8 @@ export default function TransformDialog() {
   const close = () => useApp.setState({ transformTargets: null });
   useEscape(close);
 
-  const expr = fn === "none" ? "" : fn === "abs" ? "abs(x)" : fn === "negate" ? "-x" : fn === "deriv" ? "deriv(x)"
-    : fn === "integ" ? "integ(x)" : fn === "smooth" ? `smooth_s(x, ${n})` : fn === "lowpass" ? `lowpass(x, ${fc})`
-    : fn === "highpass" ? `highpass(x, ${fc})` : custom.trim();
+  const chosen = ops.find((c) => c.id === fn);
+  const expr = chosen ? changeText(chosen, typed) : fn === "none" ? "" : custom.trim();
   const num = (v: string, d: number) => (v.trim() === "" || !Number.isFinite(Number(v)) ? d : Number(v));
   const spec: SignalTransform = { expr, scale: num(scale, 1), offset: num(offset, 0), dt: num(dt, 0), ...(unit.trim() ? { unit: unit.trim() } : {}) };
   /** A unit conversion on top of what the fields say: y = k·(scale·f + offset) + c, and the new unit. */
@@ -128,20 +125,14 @@ export default function TransformDialog() {
             <select value={fn} onChange={(e) => {
               // switching to "custom" starts from the chosen function, ready to edit
               if (e.target.value === "custom" && fn !== "custom" && expr) setCustom(expr);
-              setFn(e.target.value as Fn);
+              setFn(e.target.value);
             }}>
               <option value="none">{t("tfNone")}</option>
-              <option value="abs">{t("opAbs")} — abs(x)</option>
-              <option value="negate">{t("opNegate")} — −x</option>
-              <option value="deriv">{t("opDerivative")}</option>
-              <option value="integ">{t("opIntegral")}</option>
-              <option value="smooth">{t("opSmooth")}</option>
-              <option value="lowpass">{t("opLowpass")}</option>
-              <option value="highpass">{t("opHighpass")}</option>
+              {ops.map((c) => <option key={c.id} value={c.id}>{inWords(c.offered.change.label ?? c.label)}</option>)}
               <option value="custom">{t("tfCustom")}</option>
             </select></label>
-          {fn === "smooth" && <label className="afield" title={t("windowSecHint")}><span>{t("smoothWindowSec")}</span><input inputMode="decimal" value={n} onChange={(e) => setN(e.target.value)} /></label>}
-          {(fn === "lowpass" || fn === "highpass") && <label className="afield" title={t("cutoffHint")}><span>{t("cutoffHz")}</span><input inputMode="decimal" value={fc} onChange={(e) => setFc(e.target.value)} /></label>}
+          {chosen?.options.filter((o) => chosen.change!.includes(`{${o.key}}`)).map((o) => <label key={o.key} className="afield" title={o.hint ? inWords(o.hint) : undefined}><span>{inWords(o.label)}</span>
+            <input inputMode="decimal" value={typed[o.key] ?? String(o.default ?? "")} onChange={(e) => setTyped({ ...typed, [o.key]: e.target.value })} /></label>)}
           {fn === "custom" && <div className="afield"><span>{t("tfExpr")}</span>
             <ExprInput value={custom} onChange={setCustom} vars={TF_VARS} params={tfParams} placeholder="x * 9.81" ariaLabel={t("tfExpr")}
               signals={signalOpts}

@@ -5,9 +5,9 @@ program that fails (C7: merge_error). Every test is bounded: wait() gets a time 
 import json
 import os
 import sys
-import time
 
 import pytest
+from study_clock import no_waiting, real, time  # noqa: F401
 
 from svcore import launcher as L
 from svcore import loop
@@ -135,6 +135,7 @@ def test_a_round_mode_submit_that_failed_fails_its_runs(tmp_path):
     assert code == 4 and st["counts"]["failed"] == 4 and all(x["code"] == 3 for x in st["runs"])
 
 
+@real
 def test_the_queue_check_turns_a_run_gone_from_the_queue_into_missing(tmp_path):
     """C4: a run whose job is still in the queue waits; once it has left with no result, it is missing."""
     queue = tmp_path / "queue.txt"
@@ -180,6 +181,7 @@ def test_stop_now_on_a_farm_cancels_and_ends_the_round(tmp_path):
     assert code == 4 and st["finished"] and st["counts"]["missing"] == 1 and st["counts"]["done"] == 3
 
 
+@real
 def test_stop_now_ends_a_wrapper_and_the_runs_it_started(tmp_path):
     """C6: the wrapper is a registered process - Stop now ends it and its own runs; the round ends at once."""
     s = _wrapper(tmp_path, sleep=30, cancel=[sys.executable, "-c", APPEND, str(tmp_path / "cancelled.txt"), "{{table}}"])
@@ -214,6 +216,7 @@ def test_stop_now_ends_a_wrapper_and_the_runs_it_started(tmp_path):
             pytest.fail("the wrapper's own run outlived Stop now")
 
 
+@real
 def test_study_cli_wrap_is_a_process_with_the_round_time_limit(tmp_path):
     """C6: `{{study_cli}} wrap` runs as a process of its own (not inside the app): the round's time limit ends it."""
     (tmp_path / "slow.py").write_text("import time\n\ndef main(argv=None):\n    time.sleep(60)\n    return 0\n")

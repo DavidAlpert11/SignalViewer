@@ -20,6 +20,8 @@ describe("DS1 (1): every command has its words in both languages", () => {
     for (const c of COMMANDS)
       for (const l of ["en", "he"] as const)
         for (const k of [c.labelKey, `kw_${c.id}`, `hp_${c.id}`]) {
+          if (typeof k !== "string") { if (!k[l]?.trim() || !c.find?.[l]?.trim() || !c.helpOf?.(l)?.trim()) missing.push(`${l}:${c.id} (its card)`); continue; }   // (ARCH-3)
+          if (typeof c.labelKey !== "string") continue;
           if (k !== c.labelKey && (k.startsWith("kw_") ? c.words : c.helpOf)) continue;   // (a formula function: its own words)
           if (!words(l)[k]?.trim()) missing.push(`${l}:${k}`);
         }

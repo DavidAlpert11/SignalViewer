@@ -6,7 +6,6 @@ on the rounds as they are, not on a point of an earlier round)."""
 import json
 import os
 import sys
-import time
 import threading
 
 import pandas as pd
@@ -14,6 +13,7 @@ import pandas as pd
 from svcore import launcher as L
 from svcore import loop
 from svcore import study as S
+from study_clock import no_waiting, real, time  # noqa: F401
 
 # one run: slow while the study's folder holds `slow` (the round stopped in its middle), then writes its row
 PROGRAM = r'''
@@ -61,6 +61,7 @@ def _stop_in_the_middle(s):
     return said, time.time() - t0, th
 
 
+@real
 def test_stop_now_ends_the_study_command_line_pool_at_once(tmp_path):
     s = _study(tmp_path)
     said, took, th = _stop_in_the_middle(s)
@@ -75,6 +76,7 @@ def test_stop_now_ends_the_study_command_line_pool_at_once(tmp_path):
     assert rep["no_result_count"] == 12 - back and len(pd.read_csv(os.path.join(rdir, "collected_T1.csv")).query("state != 'not_run'")) == back
 
 
+@real
 def test_after_a_stopped_round_the_loop_sends_what_did_not_run_then_goes_on(tmp_path):
     s = _study(tmp_path, cli=False, n=6)                               # an external program: the thread pool
     _stop_in_the_middle(s)

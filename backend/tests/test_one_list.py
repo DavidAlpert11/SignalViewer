@@ -21,13 +21,8 @@ SOME = NAMES if os.environ.get("SV_ALL") else ("02_", "05_", "07_", "12_", "15_"
 
 
 @pytest.fixture(scope="module")
-def matrix(tmp_path_factory):
-    d = tmp_path_factory.mktemp("matrix")
-    was, make.H = make.H, str(d)
-    try:
-        make.main()
-    finally:
-        make.H = was
+def matrix(matrix_folder):
+    d = matrix_folder
     return {n: next(str(p) for p in sorted(d.rglob("%s*" % n)) if p.is_file()) for n in NAMES}
 
 

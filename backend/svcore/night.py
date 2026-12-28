@@ -16,17 +16,15 @@ import json
 import os
 import re
 import shutil
-import statistics
 import subprocess
 import threading
-import time
 from typing import Any, Dict, List, Optional, Set
 
 from svcore import study_lock
+from svcore.launch import basics, outside
 
 JOURNAL = "runs.jsonl"
 SAME_FAILURES = 5                       # so many first failures alike, and nothing good yet: the round pauses
-SLOW_TIMES, SLOW_FROM = 5.0, 5          # a run this many times the median of at least so many is marked
 NO_ROOM = 5_000_000                     # bytes free: a run that failed with less was the disk's fault
 LOG_HEAD = LOG_TAIL = 1_000_000         # U7: a run's log keeps its first and its last part
 _LOCK = threading.Lock()
@@ -94,14 +92,13 @@ def here() -> Dict[str, Any]:
 
 def _gone(s: Any, rdir: str, rec: Dict[str, Any]) -> bool:
     """The round was sent from a PC's own pool (or wrapper) and nobody runs it any more. A farm's round is not ours to end."""
-    from svcore import launcher as L
     own = rec.get("here")
     if rec.get("finished") or rec.get("ended") or not rec.get("started"):
         return False
-    if own is None and not (L.workers(s) or rec.get("run_as") == "wrapper"):
+    if own is None and not (basics.workers(s) or rec.get("run_as") == "wrapper"):
         return False
     key = os.path.abspath(rdir)
-    th = L._RUNNING.get(key)
+    th = basics._RUNNING.get(key)
     if key in SENDING or (th is not None and th.is_alive()):
         return False
     if s.path and study_lock.runner(s.path) is not None:                 # another program has the study: its round
@@ -116,29 +113,28 @@ def _gone(s: Any, rdir: str, rec: Dict[str, Any]) -> bool:
 def settle(s: Any, r: Any, rdir: str, rec: Dict[str, Any]) -> Dict[str, Any]:
     """The round's record, ended for a runner that is gone: the codes and times its lines tell, `stopped_at` when a run
     never ended - what has no result is then sent again, and only that. In memory also when it cannot be written."""
-    from svcore import launcher as L
     if not _gone(s, rdir, rec):
         return rec
     j = read(rdir)
     codes = {**(rec.get("exit_codes") or {}), **{k: v["code"] for k, v in j["runs"].items() if v.get("code") is not None}}
     last = max([float(rec["started"]), *(float(v[t]) for v in j["runs"].values() for t in ("t0", "t1") if v.get(t))])
     want = {p.table for p in r.proposals} if rec.get("mode") == "round" else {p.run_id for p in r.proposals}
-    whole = want <= set(codes) and L.STOPPED not in codes.values()
+    whole = want <= set(codes) and basics.STOPPED not in codes.values()
     rec = {**rec, "exit_codes": codes, "times": {**(rec.get("times") or {}), **{k: [v.get("t0"), v.get("t1")] for k, v in j["runs"].items() if v.get("t1")}},
-           "finished": last, "timed_out": sorted(k for k, c in codes.items() if c == L.TIMED_OUT),
+           "finished": last, "timed_out": sorted(k for k, c in codes.items() if c == basics.TIMED_OUT),
            # the runs that had started: a file one of them left may be half of one
            "cut": sorted(k for k, v in j["runs"].items() if v.get("code") is None),
            **({} if whole else {"stopped_at": last, "interrupted": {"at": last, "why": rec.get("halted") or "closed"}})}
     try:
-        with L._RECORD_LOCK:
-            now = L._read_record(rdir)
+        with basics._RECORD_LOCK:
+            now = basics._read_record(rdir)
             if now.get("finished") or now.get("ended"):                  # ended by its own runner after all
                 return now
-            L._write_record(rdir, rec)
+            basics._write_record(rdir, rec)
     except OSError:
         pass
     try:
-        L._note(rdir, f"round {r.round}: the program that ran it is gone; " + ("every run had ended" if whole else "what has no result is not run"))
+        basics._note(rdir, f"round {r.round}: the program that ran it is gone; " + ("every run had ended" if whole else "what has no result is not run"))
     except OSError:                                                      # the disk is full still
         pass
     return rec
@@ -176,7 +172,7 @@ def end_leftovers(rdir: str, keys: Any) -> int:
                 for _ in range(30):
                     if not _alive(r):
                         break
-                    time.sleep(0.1)
+                    outside.sleep(0.1)
                 else:
                     os.kill(int(r["pid"]), 9)
             n += 1
@@ -231,13 +227,12 @@ class Watch:
 
     def gate(self) -> None:
         """Before a run starts: waits while the round is paused (Stop ends the wait)."""
-        while self.paused is not None and not self.stop.wait(0.2):
+        while self.paused is not None and not outside.wait(self.stop, 0.2):
             pass
 
     def ended(self, key: str, code: int, said: str) -> int:
         """After a run: its code, STOPPED when it was the disk that failed it (then it is sent again with the others)."""
-        from svcore import launcher as L
-        if code in (L.STOPPED,) or self.stop.is_set():
+        if code in (basics.STOPPED,) or self.stop.is_set():
             return code
         with self.lock:
             if code == 0:
@@ -246,7 +241,7 @@ class Watch:
             if _free(self.rdir) < NO_ROOM:
                 self.halted = "disk_full"
                 self.stop.set()
-                return L.STOPPED
+                return basics.STOPPED
             if self.first:
                 why = f"{code}|{alike(said)}"
                 self.words = {said} if not self.alike or self.alike[-1] != why else {*self.words, said}
@@ -254,7 +249,7 @@ class Watch:
                 self.first = len(set(self.alike)) == 1
                 self.failed = [*self.failed, key] if len(self.alike) > 1 else [key]
                 if len(self.alike) >= SAME_FAILURES and self.paused is None and not self._one_value():
-                    self.paused = {"why": "same_failure", "runs": len(self.alike), "said": said, "exit": code, "at": time.time(),
+                    self.paused = {"why": "same_failure", "runs": len(self.alike), "said": said, "exit": code, "at": outside.now(),
                                    "differ": len(self.words) > 1}         # (told: alike but for the numbers in the message)
                     write(self.rdir, paused=self.paused)
         return code
@@ -274,26 +269,6 @@ class Watch:
 
 
 WATCHES: Dict[str, Watch] = {}
-
-
-def wait(s: Any, **kw: Any) -> Any:
-    """launcher.wait - and when the disk is full under it (nothing can be read or kept any more), the round's runs end too: no
-    pool goes on behind a loop that has stopped."""
-    from svcore import launcher as L
-    try:
-        return L.wait(s, **kw)
-    except OSError as e:
-        key = os.path.abspath(L.round_dir(s, s.history[-1])) if s.history else ""
-        if not is_full(e) or key not in WATCHES:
-            raise
-        WATCHES[key].halted = "disk_full"
-        WATCHES[key].stop.set()
-        for proc in list(L._PROCS.get(key, {}).values()):
-            L._end(proc)
-        th = L._RUNNING.get(key)
-        if th is not None:
-            th.join(10)
-        raise
 
 
 def _free(folder: str) -> int:
@@ -335,9 +310,9 @@ def pump(src: Any, dst: Any) -> threading.Thread:
                 if len(tail) > LOG_TAIL:
                     left_out += len(tail) - LOG_TAIL
                     del tail[: len(tail) - LOG_TAIL]
-                if time.monotonic() - shown > 1.0:
+                if outside.tick() - shown > 1.0:
                     show()
-                    shown = time.monotonic()
+                    shown = outside.tick()
             if at is not None:
                 show()
         except (OSError, ValueError):                    # the disk is full, or the log was closed: the run still ends
@@ -349,100 +324,3 @@ def pump(src: Any, dst: Any) -> threading.Thread:
     th = threading.Thread(target=job, daemon=True, name="run-log")
     th.start()
     return th
-
-
-# ------------------------------------------------------------------ U4: how long, how many
-
-def _took(rec_times: Dict[str, Any], codes: Dict[str, Any]) -> List[float]:
-    return [float(t[1]) - float(t[0]) for k, t in rec_times.items() if t and t[0] and t[1] and codes.get(k, 0) == 0]
-
-
-def now_of(s: Any) -> Optional[Dict[str, Any]]:
-    """The round that runs - the last one, or an earlier one whose failed runs are sent again: {round, sent, done, failed, running, waiting, known, paused, slow, estimate}. known False:
-    a farm's or a wrapper's runs - what runs and what waits is not seen from here."""
-    from svcore import launcher as L
-    if not s.history:
-        return None
-    r = L.running_round(s) or s.history[-1]
-    rdir = L.round_dir(s, r)
-    st = L.status(s, r.round, collect=False, save=False)
-    j = read(rdir)
-    known = any(k in {p.run_id for p in r.proposals} for k in j["runs"]) or bool(L.workers(s))
-    open_ = [x for x in st["runs"] if x["state"] == "submitted"]
-    going = [x for x in open_ if x["live"] == "running"]
-    # its program ended and no result is there (its state says so at the round's end only): it does not wait any more
-    ended = [x for x in open_ if x["live"] not in ("running", "queued", "submitted", "pending")]
-    open_ = [x for x in open_ if x not in ended]
-    took = [t[1] - t[0] for k, t in times(rdir).items() if t[0] and t[1] and j["runs"][k].get("code") == 0]
-    mid = statistics.median(took) if len(took) >= SLOW_FROM else None
-    slow = [{"run_index": x["run_index"], "run_id": x["run_id"], "seconds": x["seconds"], "median_s": round(mid, 2)}
-            for x in going if mid and x["seconds"] and x["seconds"] > SLOW_TIMES * mid]
-    out: Dict[str, Any] = {"round": r.round, "sent": len(st["runs"]), "done": st["counts"]["done"], "failed": st["counts"]["failed"] + st["counts"]["missing"] + sum(1 for x in ended if (j["runs"].get(x["run_id"]) or {}).get("code")),
-                           "running": len(going) if known else len(open_), "waiting": len(open_) - len(going) if known else 0, "known": known,
-                           "paused": j["paused"], "slow": slow}
-    out["estimate"] = estimate(s, len(open_), going if known else None)
-    return out
-
-
-def estimate(s: Any, left: Optional[int] = None, going: Optional[List[Dict[str, Any]]] = None) -> Optional[Dict[str, Any]]:
-    """{basis: this_round | rounds | test_run, per_run_s, at_once, left_s, ends_at}; None without a basis. left: how many runs
-    there are to do (None: only what one takes); going: those that run now, with their seconds."""
-    from svcore import launcher as L
-    at_once = L.workers(s)
-    per, basis = None, ""
-    rounds = list(s.history)
-    if going is not None or left is not None:
-        for i, r in enumerate(reversed(rounds)):
-            rdir = L.round_dir(s, r)
-            rec = L._read_record(rdir)
-            now = i == 0 and going is not None
-            j = read(rdir) if now else None
-            got = _took(times(rdir), {k: v.get("code") for k, v in j["runs"].items()}) if j else _took(rec.get("times") or {}, rec.get("exit_codes") or {})
-            if now and len(got) < min(3, len(r.proposals)):
-                continue
-            if got:
-                per, basis = statistics.fmean(got), "this_round" if now else "rounds"
-                break
-        if per is None and rounds and going is None and left and not at_once:              # a farm, a wrapper: by its pace so far
-            rec = L._read_record(L.round_dir(s, rounds[-1]))
-            done = len(rounds[-1].proposals) - left
-            if done >= 3 and rec.get("started") and not rec.get("finished"):
-                gone = time.time() - float(rec["started"])
-                left_s = left * gone / done
-                return {"basis": "this_round", "per_run_s": None, "at_once": None, "left_s": round(left_s), "ends_at": round(time.time() + left_s)}
-    if per is None:
-        t = tried(s)
-        if t is None:
-            return None
-        per, basis = t, "test_run"
-    out: Dict[str, Any] = {"basis": basis, "per_run_s": round(per, 3), "at_once": at_once, "left_s": None, "ends_at": None}
-    if left is not None and at_once:
-        have = [max(per - float(x["seconds"] or 0), 0.1 * per) for x in going or []]
-        waits = left - len(have)
-        # the runs share the workers: never less than one whole run when some still wait
-        out["left_s"] = round(max((sum(have) + waits * per) / at_once, per if waits > 0 else 0, *have, 0))
-        out["ends_at"] = round(time.time() + out["left_s"])
-    return out
-
-
-TRIED = "try.json"
-
-
-def keep_tried(s: Any, seconds: float) -> None:
-    """How long the test run took, beside its folder: the first estimate there is."""
-    from svcore import launcher as L
-    try:
-        with open(os.path.join(s.folder, os.path.dirname(L.TRY_FOLDER), TRIED), "w", encoding="utf-8") as f:
-            json.dump({"seconds": seconds, "command": list(s.launcher.submit), "at": time.time()}, f)
-    except OSError:
-        pass
-
-
-def tried(s: Any) -> Optional[float]:
-    from svcore import launcher as L
-    try:
-        with open(os.path.join(s.folder, os.path.dirname(L.TRY_FOLDER), TRIED), encoding="utf-8") as f:
-            d = json.load(f)
-        return float(d["seconds"]) if d.get("command") == list(s.launcher.submit) else None
-    except (OSError, ValueError, KeyError, TypeError):
-        return None

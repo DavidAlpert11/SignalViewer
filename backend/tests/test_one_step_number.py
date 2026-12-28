@@ -8,6 +8,7 @@ import sys
 import numpy as np
 import pandas as pd
 import pytest
+from study_clock import no_waiting  # noqa: F401
 
 from app.departures import kept
 from app.reportparts import _chain_files, expand_all

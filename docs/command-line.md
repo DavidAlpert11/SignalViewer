@@ -39,6 +39,23 @@ holds (Investigate's language; a `Segment` column numbers them), `--from-zero` s
 Signal names may be written without their unit and in any case (`ATT.Roll` for *ATT.Roll [deg]*)
 when that is one signal; a name that is not there gets the closest names.
 
+## Make signals: `operations`
+
+```bash
+signalviewer-cli operations                                # the operations of Create signals, by their ids
+signalviewer-cli operations lowpass                        # one's options and what each starts from
+signalviewer-cli operations flight.bin --op lowpass --signals "RATE.R,RATE.P" --set cutoff=20 --out filtered.csv
+signalviewer-cli operations run.csv --op sub --signals "Speed,Command" --out error.parquet    # Speed - Command
+signalviewer-cli operations run.csv --op derivative --signals Speed --set update=10 --out accel.csv
+```
+
+The same operations as *Create signals* in the app, with the same names, units and numbers. An operation of one signal makes
+a new signal from each of `--signals`; of two, the first is A and the second B; of several, one signal from all of them.
+`--set` gives an option (repeat it for more); one left out is what *Create signals* starts from: a window of 10 samples, a
+cut-off of 10 Hz or, for a slow signal, a tenth of its rate. `update=10` takes only the updates of a signal that is
+logged faster than it changes, `update=NAME` those where another signal is 1.
+`--out` is as for `export`; `--json` lists what was made with its settings.
+
 ## Explore: `info`, `overview`, `stats`, `when`, `plot`
 
 ```bash

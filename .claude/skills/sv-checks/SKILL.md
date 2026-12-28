@@ -21,9 +21,28 @@ when the call ends: `setsid nohup ... &`. Never `pkill -f <pattern>` in a comman
 ## 2. Always
 
 ```bash
-python tools/quick_check.py          # tsc, oxlint baseline, Vitest, backend pytest, mypy - stops at the first failure (~4 min)
+python tools/quick_check.py          # tsc, oxlint, arch, layers, Vitest, mypy side by side; green: the tests, core + what the change touches
+python tools/quick_check.py --all    # the same with the whole backend: before a merge of several changes, at the end of a round
 ```
-It runs long: start it in the background and read its log; mypy must say `Success`.
+Start it in the background and read its log. `--ref HEAD~1`: what counts as the change (default: all since origin/main).
+
+**The layers of the backend tests** (`tools/layers.py`; every run on all cores, `-n auto --dist worksteal`):
+
+| Layer | What | When |
+|---|---|---|
+| core | the tests that add most lines per second, chosen by a measured run; a test that run did not know is in core | every change (`pytest --layer core`) |
+| the area | the test files that know what changed (`python tools/arch.py tests` names them, the e2e files too) | every change (quick_check adds them) |
+| all | every test | `quick_check.py --all`; every night on three systems (`nightly.yml`); a release (`build.yml`) |
+| system | the tests that start real programs, the updates, the packages (inside all; some are in core) | a change to those (`pytest --layer system`) |
+
+`tools/test_layers.json` (the layers, each file's seconds) and `tools/test_map.json` (which test knows which function) are made by one
+recorded run at the end of a round, never by hand: `python tools/make_test_map.py --keep DIR` (all of the backend with coverage, about
+twice a plain run; a run cut off goes on with the same DIR). `python tools/layers.py check` fails when a test file is one pytest never reads.
+A test must pass beside any other and in any order: no fixed port, no file outside `tmp_path`, no state left in the app.
+
+**On GitHub, by hand:** `gh workflow run os-check -f os=windows-latest -f tests="backend/tests/test_x.py"` (some tests on one system, minutes;
+no tests: all, in four parts), `gh workflow run nightly --ref BRANCH` (everything), `gh workflow run build --ref BRANCH` (the packages too;
+publishes nothing). The jobs live once, in `ui / checks / tests / e2e / site .yml`; the others call them.
 
 ## 3. The e2e files that touch the change
 
@@ -59,6 +78,9 @@ for f in test_report_parts test_report_doc; do python -m pytest -q tests/e2e/$f.
 rm -rf /tmp/pytest-of-*
 for f in tests/e2e/test_*.py; do echo "$(basename $f): $(python -m pytest -q "$f" 2>&1 | tail -1)"; done > /tmp/e2e_full.log
 ```
+Or on GitHub, in eight parts beside each other: the nightly run (`gh workflow run nightly --ref BRANCH`). Its artifacts `e2e-times-*` hold what
+each file took: download them into a folder and `python tools/layers.py times e2e FOLDER` makes the parts equal.
+
 Run in the background. A file that fails under load is re-run alone before it is called a failure; say both in the
 TASKS.md log.
 

@@ -8,9 +8,7 @@ import { actions, useApp, type MenuItem } from "./store";
 import { announceLinked, findDerived, linkNewDerived } from "./peers";
 import { selectionOps } from "./pairs";
 import { announceMade } from "./derivedOps";
-import { inWords, offeredIn } from "./operations";
-
-const QUICK = [["integral", "opIntegral"]] as const;           // not described by a card yet (operations.ts)
+import { inWords, offeredIn, recipeOf } from "./operations";
 
 /** The "Create signal ▸" item for one signal or several; quick results go into `plotId` (default: the active plot). */
 export function createSignalItem(sig: string | string[], plotId?: string): MenuItem {
@@ -20,8 +18,9 @@ export function createSignalItem(sig: string | string[], plotId?: string): MenuI
     const made: string[] = [];
     try {
       for (const id of ids) {
-        if (useApp.getState().linkEdits && findDerived(useApp.getState().runs, op, {}, [id])) continue;   // made with a linked one
-        const r = await api.createDerived(op, [id], {});
+        const [rOp, params, sources] = await recipeOf(op, {}, [id]);
+        if (useApp.getState().linkEdits && findDerived(useApp.getState().runs, rOp, params, sources)) continue;   // made with a linked one
+        const r = await api.createDerived(rOp, sources, params);
         useApp.setState({ runs: r.runs });
         made.push(r.id);
       }
@@ -40,7 +39,6 @@ export function createSignalItem(sig: string | string[], plotId?: string): MenuI
     label: ids.length > 1 ? translate(L, "createSignalMenuMany", { n: ids.length }) : translate(L, "createSignalMenu"), run: () => {},
     items: [
       ...offeredIn("quick").map((c) => ({ label: inWords(c.label), run: () => { void make(c.id); } })),
-      ...QUICK.map(([op, key]) => ({ label: translate(L, key), run: () => { void make(op); } })),
       // TR19: of the selection together - A − B, pairs, magnitude, RMS across
       ...(ids.length > 1 ? [{ label: "", run: () => {}, sep: true }, ...selectionOps(ids, (k, p) => translate(L, k, p)).map((o) => ({ label: o.label, run: o.run }))] : []),
       { label: "", run: () => {}, sep: true },

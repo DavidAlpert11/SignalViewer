@@ -1,5 +1,6 @@
 """Investigation step 5: what tells runs apart - constant signals and numbers in the file name."""
 from app.store import Store
+from study_clock import no_waiting  # noqa: F401
 
 
 def test_constants_and_name_numbers(tmp_path):

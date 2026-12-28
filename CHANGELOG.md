@@ -26,6 +26,9 @@
 - **Where they parted orders the signals pair by pair.** One signal known only roughly no longer makes all the others *their order cannot be told*; it is said by itself (*known only to between 12 and 28 s: it may
   have been earlier*). Two whose windows overlap are a tie, always. Each one's window is drawn as a bar on one time axis. No *3e16 % of A's range* and no *1e15 times its noise* against a signal of zeros.
 - **Fixed - small numbers in that page:** they were rounded to six decimals, so 1e-9 was 0. The page now has every digit (and is larger for it).
+- **Command line - new signals into a file:** `signalviewer-cli operations` lists the operations of *Create signals* (a derivative, filters, a difference, a mean...) and
+  makes one of a recording's signals: `operations flight.bin --op lowpass --signals RATE.R --set cutoff=20 --out filtered.csv`. For AI agents it is a tool by itself.
+- **Fixed - Sweeps, a limit on a result named like `a__b`:** it is read again as a limit.
 - **Fixed - Sweeps' plot saved as a page:** the button that resets the zoom read *#resetZoom* when the page was made from the plot itself.
 
 ## 1.64.0 – 2026-12-27

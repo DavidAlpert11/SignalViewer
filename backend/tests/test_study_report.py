@@ -4,6 +4,7 @@ import os
 from fastapi.testclient import TestClient
 
 from app.main import app
+from study_clock import no_waiting  # noqa: F401
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DRONES = os.path.join(ROOT, "examples", "drones", "drones.svstudy.json")

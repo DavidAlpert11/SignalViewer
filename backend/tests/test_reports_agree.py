@@ -21,13 +21,8 @@ CLEAR = re.compile(r"no problem|nothing departs|no unusual|stands out: nothing|n
 
 
 @pytest.fixture(scope="module")
-def matrix(tmp_path_factory):
-    d = tmp_path_factory.mktemp("matrix")
-    was, make.H = make.H, str(d)
-    try:
-        make.main()
-    finally:
-        make.H = was
+def matrix(matrix_folder):
+    d = matrix_folder
     return {n: next(str(p) for p in sorted(d.rglob("%s*" % n)) if p.is_file()) for n in ALL}
 
 

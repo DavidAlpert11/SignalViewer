@@ -2,6 +2,7 @@
    is in both: `he` is typed by `en`, so tsc enforces it. */
 export const en = {
   addTab: "New tab",
+  operationsMissing: "The operations on signals (derivative, filters...) could not be read, so none is offered. Reload the page; if it comes back, start Signal Viewer again.",
   quickOpen: "Quick open: recent files and folders, favourites",
   quickOpenNone: "No recent files or folders yet.",
   pinFolder: "Add this folder to the favourites",

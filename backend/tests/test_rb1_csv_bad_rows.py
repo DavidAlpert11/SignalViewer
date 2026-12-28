@@ -1,6 +1,7 @@
 """RB-1: CSV rows with more or fewer values than the header are left out by the parser - now counted (droppedRows,
 badRows) so the file's note says it; they vanished with droppedRows = 0."""
 from svcore import csv_loader
+from study_clock import no_waiting  # noqa: F401
 
 
 def _load(path):

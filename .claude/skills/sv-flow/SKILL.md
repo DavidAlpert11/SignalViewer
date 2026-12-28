@@ -46,7 +46,7 @@ Never run the whole e2e suite per task (~30 min).
 - A test for the behaviour (backend pytest; e2e for a UI flow when possible).
 - `CHANGELOG.md` `## Next – unreleased`: one user-facing line. `ROADMAP.md`: tick / notes. `TASKS.md`: Current
   state row, Status, a Log line (date, what, which checks ran).
-- `python tools/quick_check.py` (tsc, Vitest, pytest, mypy - ~4 min; start it in the background, read the log).
+- `python tools/quick_check.py` (the fast checks side by side, then core + what the change touches: ~3 min; `--all`: everything, only at the end of a round).
 - Commit small: one task, or one coherent part of it. The message says what and why, in English.
 
 ## 4. Push, then verify (owner, 2026-11-21)

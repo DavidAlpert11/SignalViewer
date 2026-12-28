@@ -1,0 +1,77 @@
+# Everything, once a night when main moved: the whole backend on three systems and on the oldest Python, the checks and the numbers, the
+# whole browser suite, the documentation site - so the day of a release only confirms. Red: GitHub mails the run's own failure notice to the
+# person whose schedule it is (whoever last changed the cron line below); no issue is opened. By hand: Actions -> nightly -> Run workflow.
+#
+# What a night costs is written in skill sv-release; on a public repository standard runners are free. GitHub stops a schedule after 60 days
+# with no commit in the repository (one press on Actions -> nightly brings it back).
+name: nightly
+on:
+  schedule:
+    - cron: "17 0 * * *"        # UTC; not on the hour, when every schedule in the world starts
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+jobs:
+  moved:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read             # the runs before this one
+    outputs:
+      go: ${{ steps.look.outputs.go }}
+    steps:
+      - id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the commit the last nightly saw (a night that found nothing new counts: it saw the same one). Cut off: not seen
+          LAST="$(gh run list -R "$GITHUB_REPOSITORY" --workflow nightly.yml --branch "$GITHUB_REF_NAME" --status completed --limit 20 \
+            --json headSha,conclusion,databaseId --jq "[.[] | select(.conclusion != \"cancelled\" and .databaseId != $GITHUB_RUN_ID)][0].headSha // \"\"")"
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$LAST" = "$GITHUB_SHA" ]; then GO=no; else GO=yes; fi
+          echo "last: ${LAST:-none}; now: $GITHUB_SHA; run: $GO"
+          echo "go=$GO" >> "$GITHUB_OUTPUT"
+
+  ui:
+    needs: moved
+    if: needs.moved.outputs.go == 'yes'
+    uses: ./.github/workflows/ui.yml
+
+  checks:
+    needs: moved
+    if: needs.moved.outputs.go == 'yes'
+    uses: ./.github/workflows/checks.yml
+    with: { numbers: true }
+
+  site:
+    needs: moved
+    if: needs.moved.outputs.go == 'yes'
+    uses: ./.github/workflows/site.yml
+
+  backend:
+    needs: ui
+    uses: ./.github/workflows/tests.yml
+
+  backend-oldest-python:
+    needs: ui
+    uses: ./.github/workflows/tests.yml
+    with:
+      systems: '["ubuntu-22.04"]'
+      python: "3.9"
+
+  studies-with-real-programs:
+    # every other run of them is on the tests' own computer (backend/tests/study_clock.py), which cannot show two programs at one moment, a full pipe or a lost child
+    needs: ui
+    uses: ./.github/workflows/tests.yml
+    with:
+      systems: '["ubuntu-22.04"]'
+      parts: '["1/1"]'
+      real: true
+
+  e2e:
+    needs: ui
+    uses: ./.github/workflows/e2e.yml

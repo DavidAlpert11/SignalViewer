@@ -6,10 +6,10 @@ import importlib.util
 import itertools
 import json
 import os
-import time
 
 import numpy as np
 import pytest
+from study_clock import no_waiting, time, wall  # noqa: F401
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -112,20 +112,40 @@ def test_the_convergence_rule():
                                    "9,261 x 12 = 111,132 runs (≈ 110× fewer).")
 
 
-def test_the_demo_converges_in_a_minute_with_10x_fewer_runs(tmp_path, monkeypatch, capsys):
-    """W18's Done when, through the CLI with the default settings (the panel calls the same functions)."""
+def _a_run_costs(tmp_path, n=100):
+    """The processor time of one run of the simulator on this machine."""
+    p = tmp_path / "unit.json"
+    p.write_text(json.dumps({"run_id": "unit", "table": "A", "Kp": 2.0, "Ki": 0.5, "Kd": 0.8, "wind": 5, "out": str(tmp_path / "unit.csv"), "sim": SIM, "sleep_ms": 0}))
+    t = wall.process_time()
+    for _ in range(n):
+        study_cli(["demo-sim", str(p)])
+    return (wall.process_time() - t) / n
+
+
+def test_the_demo_converges_in_a_minute_with_10x_fewer_runs(tmp_path, monkeypatch, capsys, no_waiting):
+    """W18's Done when, through the CLI with the default settings (the panel calls the same functions). *In a minute* by the tests' clock (study_clock.py):
+    the 30 ms each program takes, so many at once, and every wait of the engine's - not how fast this machine computes, which failed it on a busy or a
+    small one (61.9 s against 60). What the engine computes is held beside a unit of the same machine: the simulator's own runs. A real wrapper: test_study_real_runs.py."""
     monkeypatch.setenv("HOME", str(tmp_path))
-    t0 = time.perf_counter()
+    unit = _a_run_costs(tmp_path)
+    t0, c0 = time.time(), wall.process_time()
     code = study_cli(["demo", DEMO, "--json"])
-    took = time.perf_counter() - t0
+    took, computed = time.time() - t0, wall.process_time() - c0
     out = capsys.readouterr().out.splitlines()
     p = json.loads(next(x for x in out if x.startswith("{")))
     hit = next((x for x in p["points"] if x["gap_pct"] is not None and x["gap_pct"] <= p["tolerance_pct"]), None)
-    print(f"demo: {took:.1f} s on {os.cpu_count()} CPUs, {len(p['points'])} rounds, reached at {hit and hit['runs']} runs, "
-          f"saving {p['saving']}x; {out[-1]}")
+    runs, rounds = p["points"][-1]["runs"], len(p["points"])
+    with open(DEMO, encoding="utf-8") as f:
+        command = json.load(f)["launcher"]["submit"]
+    programs = runs * .03 / int(command[command.index("--workers") + 1])
+    print(f"demo: {took:.1f} s ({programs:.1f} s of its programs), {rounds} rounds, reached at {hit and hit['runs']} runs, saving {p['saving']}x; "
+          f"the engine computes {computed / runs / unit:.1f} x a run's own time; {out[-1]}")
     assert code in (0, 3)
-    # a minute on a developer's machine; a shared CI runner (3 CPUs, macOS) is slower - the guard is for a regression
-    assert hit is not None and p["saving"] >= 10 and took < (300 if os.environ.get("CI") else 60)
+    assert hit is not None and p["saving"] >= 10
+    if no_waiting is not None:                                        # (with SV_REAL_RUNS the wall's clock is this machine's speed)
+        assert took < 60
+        assert took - programs < rounds                               # what the engine waits for by itself: 0.2 s a round when this was written
+        assert computed / runs < 10 * unit                            # what it computes for a run: 3.6 x the simulator's own then
     assert out[-1].startswith("Found the full-grid optimum within 0.5 %")
     # determinism: the same rounds again
     capsys.readouterr()

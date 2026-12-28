@@ -6,17 +6,40 @@
    "he": "נגזרת (d/dt)"
   },
   "hint": null,
+  "needs": null,
   "takes": "one",
   "order": 10,
-  "offered": [
-   "quick"
-  ],
+  "reads": "derivative({A})",
+  "offered": {
+   "quick": {
+    "order": 10,
+    "label": null,
+    "title": null,
+    "find": {
+     "en": "derivative",
+     "he": "נגזרת"
+    },
+    "help": null,
+    "command": ""
+   },
+   "change": {
+    "order": 30,
+    "label": null,
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
   "rules": [
    "angle",
    "timed"
   ],
   "editable": true,
+  "formula": false,
   "in_place": true,
+  "change": "deriv(x)",
+  "components": null,
   "options": [
    {
     "key": "update",
@@ -30,6 +53,1376 @@
     "unit": "",
     "min": null,
     "choices": [],
+    "hint": null
+   }
+  ]
+ },
+ {
+  "id": "integral",
+  "label": {
+   "en": "Integral (∫ dt)",
+   "he": "אינטגרל (∫ dt)"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 20,
+  "reads": "∫ {A} dt",
+  "offered": {
+   "quick": {
+    "order": 20,
+    "label": null,
+    "title": null,
+    "find": {
+     "en": "integral integrate integration cumulative",
+     "he": "אינטגרל אינטגרציה מצטבר"
+    },
+    "help": null,
+    "command": ""
+   },
+   "change": {
+    "order": 40,
+    "label": null,
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [
+   "nan",
+   "per",
+   "running",
+   "timed"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": "integ(x)",
+  "components": null,
+  "options": [
+   {
+    "key": "update",
+    "label": {
+     "en": "Updates of the signal",
+     "he": "עדכוני הסיגנל"
+    },
+    "kind": "update",
+    "default": null,
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [],
+    "hint": null
+   }
+  ]
+ },
+ {
+  "id": "abs",
+  "label": {
+   "en": "Absolute value",
+   "he": "ערך מוחלט"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 30,
+  "reads": "|{A}|",
+  "offered": {
+   "change": {
+    "order": 10,
+    "label": {
+     "en": "Absolute value — abs(x)",
+     "he": "ערך מוחלט — abs(x)"
+    },
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": "abs(x)",
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "negate",
+  "label": {
+   "en": "Negate",
+   "he": "היפוך סימן"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 40,
+  "reads": "−{A}",
+  "offered": {
+   "change": {
+    "order": 20,
+    "label": {
+     "en": "Negate — −x",
+     "he": "היפוך סימן — −x"
+    },
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": "-x",
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "normalize",
+  "label": {
+   "en": "Normalize to 0–1",
+   "he": "נרמול ל-0–1"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 50,
+  "reads": "norm01({A})",
+  "offered": {},
+  "rules": [],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "affine",
+  "label": {
+   "en": "Gain and offset (k·x + c)",
+   "he": "הגבר והיסט (k·x + c)"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 60,
+  "reads": "{A}",
+  "offered": {},
+  "rules": [],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "gain",
+    "label": {
+     "en": "k",
+     "he": "k"
+    },
+    "kind": "number",
+    "default": 1,
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [],
+    "hint": null
+   },
+   {
+    "key": "bias",
+    "label": {
+     "en": "c",
+     "he": "c"
+    },
+    "kind": "number",
+    "default": 0,
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [],
+    "hint": null
+   }
+  ]
+ },
+ {
+  "id": "smooth",
+  "label": {
+   "en": "Smooth (moving average)",
+   "he": "החלקה (ממוצע נע)"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 70,
+  "reads": "smooth({A}, 10)",
+  "offered": {
+   "change": {
+    "order": 50,
+    "label": null,
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [
+   "angle",
+   "sampling",
+   "wrapback"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": "smooth_s(x, {seconds})",
+  "components": null,
+  "options": [
+   {
+    "key": "seconds",
+    "label": {
+     "en": "Window (s)",
+     "he": "חלון (ש׳)"
+    },
+    "kind": "number",
+    "default": 0.1,
+    "auto": "window",
+    "unit": "s",
+    "min": 0,
+    "choices": [],
+    "hint": {
+     "en": "A centred average over this many seconds: the same at any sample rate, and never across a gap in the data.",
+     "he": "ממוצע ממורכז על פני מספר השניות הזה: אותו דבר בכל קצב דגימה, ואף פעם לא על פני פער בנתונים."
+    }
+   }
+  ]
+ },
+ {
+  "id": "rms",
+  "label": {
+   "en": "Moving RMS",
+   "he": "RMS נע"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 80,
+  "reads": "rms({A}, 10)",
+  "offered": {},
+  "rules": [
+   "sampling"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "seconds",
+    "label": {
+     "en": "Window (s)",
+     "he": "חלון (ש׳)"
+    },
+    "kind": "number",
+    "default": 0.1,
+    "auto": "window",
+    "unit": "s",
+    "min": 0,
+    "choices": [],
+    "hint": {
+     "en": "A centred average over this many seconds: the same at any sample rate, and never across a gap in the data.",
+     "he": "ממוצע ממורכז על פני מספר השניות הזה: אותו דבר בכל קצב דגימה, ואף פעם לא על פני פער בנתונים."
+    }
+   }
+  ]
+ },
+ {
+  "id": "lowpass",
+  "label": {
+   "en": "Low-pass filter",
+   "he": "מסנן מעביר נמוכים"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 90,
+  "reads": "lowpass({A}, None Hz)",
+  "offered": {
+   "change": {
+    "order": 60,
+    "label": null,
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [
+   "angle",
+   "sampling",
+   "timed",
+   "wrapback"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": "lowpass(x, {cutoff})",
+  "components": null,
+  "options": [
+   {
+    "key": "cutoff",
+    "label": {
+     "en": "Cut-off (Hz)",
+     "he": "תדר קטעון (Hz)"
+    },
+    "kind": "number",
+    "default": 10,
+    "auto": "cutoff",
+    "unit": "Hz",
+    "min": 0,
+    "choices": [],
+    "hint": {
+     "en": "The -3 dB (half-power) point of the filtered signal. 4th-order Butterworth, run forward and backward (no delay); it is designed for the two passes, so the result is at -3 dB here, not -6 dB.",
+     "he": "נקודת ‎-3 dB (חצי הספק) של הסיגנל המסונן. Butterworth מסדר 4, מורץ קדימה ואחורה (ללא השהיה); הוא מתוכנן לשני המעברים, כך שהתוצאה כאן ב־‎-3 dB ולא ב־‎-6 dB."
+    }
+   }
+  ]
+ },
+ {
+  "id": "highpass",
+  "label": {
+   "en": "High-pass filter",
+   "he": "מסנן מעביר גבוהים"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 100,
+  "reads": "highpass({A}, None Hz)",
+  "offered": {
+   "change": {
+    "order": 70,
+    "label": null,
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [
+   "angle",
+   "sampling",
+   "timed"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": true,
+  "change": "highpass(x, {cutoff})",
+  "components": null,
+  "options": [
+   {
+    "key": "cutoff",
+    "label": {
+     "en": "Cut-off (Hz)",
+     "he": "תדר קטעון (Hz)"
+    },
+    "kind": "number",
+    "default": 10,
+    "auto": "cutoff",
+    "unit": "Hz",
+    "min": 0,
+    "choices": [],
+    "hint": {
+     "en": "The -3 dB (half-power) point of the filtered signal. 4th-order Butterworth, run forward and backward (no delay); it is designed for the two passes, so the result is at -3 dB here, not -6 dB.",
+     "he": "נקודת ‎-3 dB (חצי הספק) של הסיגנל המסונן. Butterworth מסדר 4, מורץ קדימה ואחורה (ללא השהיה); הוא מתוכנן לשני המעברים, כך שהתוצאה כאן ב־‎-3 dB ולא ב־‎-6 dB."
+    }
+   }
+  ]
+ },
+ {
+  "id": "exprx",
+  "label": {
+   "en": "Expression in x…",
+   "he": "ביטוי ב-x…"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "one",
+  "order": 110,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "expr",
+    "label": {
+     "en": "Expression in x (and t)",
+     "he": "ביטוי ב-x (וב-t)"
+    },
+    "kind": "expression",
+    "default": "x * 8",
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [],
+    "hint": null
+   }
+  ]
+ },
+ {
+  "id": "shift",
+  "label": {
+   "en": "Shift in time (s)",
+   "he": "הזזה בזמן (s)"
+  },
+  "hint": {
+   "en": "The values moved later by the shift (negative: earlier). As a change on the signal it is its time shift.",
+   "he": "הערכים מוזזים מאוחר יותר בהזזה (שלילי: מוקדם יותר). כשינוי על הסיגנל זו הזזת הזמן שלו."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 120,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "shift",
+    "label": {
+     "en": "Shift by (s)",
+     "he": "הזזה ב־(s)"
+    },
+    "kind": "number",
+    "default": 0.1,
+    "auto": null,
+    "unit": "s",
+    "min": null,
+    "choices": [],
+    "hint": {
+     "en": "Positive: later (the curve moves right); negative: earlier.",
+     "he": "חיובי: מאוחר יותר (העקומה זזה ימינה); שלילי: מוקדם יותר."
+    }
+   }
+  ]
+ },
+ {
+  "id": "unwrap",
+  "label": {
+   "en": "Unwrap an angle",
+   "he": "פתיחת זווית (unwrap)"
+  },
+  "hint": {
+   "en": "Jumps of more than half a turn (179 → −179) removed, so the angle is continuous.",
+   "he": "קפיצות של יותר מחצי סיבוב (179 ← ‎−179) מוסרות, כך שהזווית רציפה."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 130,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "angle_unit",
+    "label": {
+     "en": "Angles in",
+     "he": "יחידת זווית"
+    },
+    "kind": "choice",
+    "default": "deg",
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [
+     {
+      "value": "deg",
+      "label": {
+       "en": "degrees",
+       "he": "מעלות"
+      }
+     },
+     {
+      "value": "rad",
+      "label": {
+       "en": "radians",
+       "he": "רדיאנים"
+      }
+     }
+    ],
+    "hint": null
+   }
+  ]
+ },
+ {
+  "id": "wrap360",
+  "label": {
+   "en": "Wrap an angle to 0 … 360°",
+   "he": "גלגול זווית ל־0 … 360°"
+  },
+  "hint": {
+   "en": "A heading as 0 … 360 (−90 becomes 270).",
+   "he": "כיוון כ־0 … 360 (‎−90 נעשה 270)."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 140,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "angle_unit",
+    "label": {
+     "en": "Angles in",
+     "he": "יחידת זווית"
+    },
+    "kind": "choice",
+    "default": "deg",
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [
+     {
+      "value": "deg",
+      "label": {
+       "en": "degrees",
+       "he": "מעלות"
+      }
+     },
+     {
+      "value": "rad",
+      "label": {
+       "en": "radians",
+       "he": "רדיאנים"
+      }
+     }
+    ],
+    "hint": null
+   }
+  ]
+ },
+ {
+  "id": "wrap180",
+  "label": {
+   "en": "Wrap an angle to ±180°",
+   "he": "גלגול זווית ל־‎±180°"
+  },
+  "hint": {
+   "en": "An angle as −180 … 180 (270 becomes −90).",
+   "he": "זווית כ־‎−180 … 180 (270 נעשה ‎−90)."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 150,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "angle_unit",
+    "label": {
+     "en": "Angles in",
+     "he": "יחידת זווית"
+    },
+    "kind": "choice",
+    "default": "deg",
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [
+     {
+      "value": "deg",
+      "label": {
+       "en": "degrees",
+       "he": "מעלות"
+      }
+     },
+     {
+      "value": "rad",
+      "label": {
+       "en": "radians",
+       "he": "רדיאנים"
+      }
+     }
+    ],
+    "hint": null
+   }
+  ]
+ },
+ {
+  "id": "todeg",
+  "label": {
+   "en": "Radians → degrees",
+   "he": "רדיאנים ← מעלות"
+  },
+  "hint": {
+   "en": "The angle, or the rate, times 180/π.",
+   "he": "הזווית, או הקצב, כפול 180/π."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 160,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "torad",
+  "label": {
+   "en": "Degrees → radians",
+   "he": "מעלות ← רדיאנים"
+  },
+  "hint": {
+   "en": "The angle, or the rate, times π/180.",
+   "he": "הזווית, או הקצב, כפול π/180."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 170,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "demean",
+  "label": {
+   "en": "Remove the mean",
+   "he": "הורדת הממוצע"
+  },
+  "hint": {
+   "en": "The signal minus its mean over the whole record.",
+   "he": "הסיגנל פחות הממוצע שלו על כל ההקלטה."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 180,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "detrend",
+  "label": {
+   "en": "Remove the trend (straight line)",
+   "he": "הורדת המגמה (קו ישר)"
+  },
+  "hint": {
+   "en": "The signal minus its straight-line fit against time (a drift taken out).",
+   "he": "הסיגנל פחות הקו הישר המותאם לו לאורך הזמן (סחיפה מוסרת)."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 190,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "bandpass",
+  "label": {
+   "en": "Band-pass filter",
+   "he": "מסנן מעביר פס"
+  },
+  "hint": {
+   "en": "Keeps f1 … f2 Hz (Butterworth, zero phase, never across a gap).",
+   "he": "שומר על f1 … f2 הרץ (באטרוורת', בלי השהיה, אף פעם לא על פני פער)."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 200,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "f1",
+    "label": {
+     "en": "f1",
+     "he": "f1"
+    },
+    "kind": "number",
+    "default": 1,
+    "auto": null,
+    "unit": "Hz",
+    "min": 0,
+    "choices": [],
+    "hint": null
+   },
+   {
+    "key": "f2",
+    "label": {
+     "en": "f2",
+     "he": "f2"
+    },
+    "kind": "number",
+    "default": 10,
+    "auto": null,
+    "unit": "Hz",
+    "min": 0,
+    "choices": [],
+    "hint": null
+   }
+  ]
+ },
+ {
+  "id": "movstd",
+  "label": {
+   "en": "Moving standard deviation (noise)",
+   "he": "סטיית תקן נעה (רעש)"
+  },
+  "hint": {
+   "en": "The standard deviation within the window around each sample - where the noise grows.",
+   "he": "סטיית התקן בחלון סביב כל דגימה - איפה הרעש גדל."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 210,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": [
+   {
+    "key": "seconds",
+    "label": {
+     "en": "Window (s)",
+     "he": "חלון (ש׳)"
+    },
+    "kind": "number",
+    "default": 0.1,
+    "auto": "window",
+    "unit": "s",
+    "min": 0,
+    "choices": [],
+    "hint": {
+     "en": "A centred average over this many seconds: the same at any sample rate, and never across a gap in the data.",
+     "he": "ממוצע ממורכז על פני מספר השניות הזה: אותו דבר בכל קצב דגימה, ואף פעם לא על פני פער בנתונים."
+    }
+   }
+  ]
+ },
+ {
+  "id": "envelope",
+  "label": {
+   "en": "Envelope (Hilbert)",
+   "he": "מעטפת (הילברט)"
+  },
+  "hint": {
+   "en": "The envelope of an oscillation around 0 - remove the mean first if it is not.",
+   "he": "המעטפת של תנודה סביב 0 - קודם להוריד את הממוצע אם היא לא כזו."
+  },
+  "needs": null,
+  "takes": "one",
+  "order": 220,
+  "reads": null,
+  "offered": {},
+  "rules": [],
+  "editable": false,
+  "formula": true,
+  "in_place": true,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "sub",
+  "label": {
+   "en": "A − B",
+   "he": "A − B"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "two",
+  "order": 10,
+  "reads": "{A} − {B}",
+  "offered": {
+   "selection": {
+    "order": 10,
+    "label": null,
+    "title": {
+     "en": "A − B (difference)",
+     "he": "A − B (הפרש)"
+    },
+    "find": {
+     "en": "difference subtract minus delta a-b error",
+     "he": "הפרש חיסור פחות מינוס שגיאה"
+    },
+    "help": {
+     "en": "A new signal: the first selected minus the second.",
+     "he": "סיגנל חדש: הראשון שנבחר פחות השני."
+    },
+    "command": ""
+   },
+   "swapped": {
+    "order": 20,
+    "label": null,
+    "title": {
+     "en": "B − A (difference)",
+     "he": "B − A (הפרש)"
+    },
+    "find": {
+     "en": "difference subtract minus delta b-a reverse",
+     "he": "הפרש חיסור הפוך"
+    },
+    "help": {
+     "en": "A new signal: the second minus the first.",
+     "he": "סיגנל חדש: השני פחות הראשון."
+    },
+    "command": ""
+   },
+   "together": {
+    "order": 10,
+    "label": null,
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [
+   "error",
+   "hold",
+   "wrap"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "add",
+  "label": {
+   "en": "A + B",
+   "he": "A + B"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "two",
+  "order": 20,
+  "reads": "{A} + {B}",
+  "offered": {
+   "selection": {
+    "order": 30,
+    "label": null,
+    "title": {
+     "en": "A + B (sum)",
+     "he": "A + B (סכום)"
+    },
+    "find": {
+     "en": "add sum plus",
+     "he": "חיבור סכום פלוס"
+    },
+    "help": {
+     "en": "A new signal: their sum.",
+     "he": "סיגנל חדש: הסכום שלהם."
+    },
+    "command": ""
+   }
+  },
+  "rules": [
+   "hold"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "mul",
+  "label": {
+   "en": "A × B",
+   "he": "A × B"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "two",
+  "order": 30,
+  "reads": "{A} × {B}",
+  "offered": {
+   "selection": {
+    "order": 40,
+    "label": null,
+    "title": {
+     "en": "A × B (product)",
+     "he": "A × B (מכפלה)"
+    },
+    "find": {
+     "en": "multiply product times",
+     "he": "כפל מכפלה"
+    },
+    "help": {
+     "en": "A new signal: their product.",
+     "he": "סיגנל חדש: המכפלה שלהם."
+    },
+    "command": ""
+   }
+  },
+  "rules": [
+   "hold"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "div",
+  "label": {
+   "en": "A ÷ B",
+   "he": "A ÷ B"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "two",
+  "order": 40,
+  "reads": "{A} ÷ {B}",
+  "offered": {
+   "selection": {
+    "order": 50,
+    "label": null,
+    "title": {
+     "en": "A ÷ B (ratio)",
+     "he": "A ÷ B (יחס)"
+    },
+    "find": {
+     "en": "divide ratio quotient",
+     "he": "חילוק יחס מנה"
+    },
+    "help": {
+     "en": "A new signal: their ratio.",
+     "he": "סיגנל חדש: היחס ביניהם."
+    },
+    "command": ""
+   }
+  },
+  "rules": [
+   "hold"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "absdiff",
+  "label": {
+   "en": "|A − B|",
+   "he": "|A − B|"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "two",
+  "order": 50,
+  "reads": "|{A} − {B}|",
+  "offered": {
+   "selection": {
+    "order": 60,
+    "label": null,
+    "title": {
+     "en": "|A − B| (absolute difference)",
+     "he": "|A − B| (הפרש מוחלט)"
+    },
+    "find": {
+     "en": "absolute difference abs",
+     "he": "הפרש מוחלט ערך מוחלט"
+    },
+    "help": {
+     "en": "A new signal: the absolute difference.",
+     "he": "סיגנל חדש: ההפרש המוחלט."
+    },
+    "command": ""
+   }
+  },
+  "rules": [
+   "error",
+   "hold"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "mean",
+  "label": {
+   "en": "Mean",
+   "he": "ממוצע"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "many",
+  "order": 10,
+  "reads": "mean({A})",
+  "offered": {
+   "selection": {
+    "order": 20,
+    "label": {
+     "en": "Mean of the {n}",
+     "he": "ממוצע {n}"
+    },
+    "title": {
+     "en": "Mean of the selected",
+     "he": "ממוצע הנבחרים"
+    },
+    "find": {
+     "en": "mean average",
+     "he": "ממוצע"
+    },
+    "help": {
+     "en": "A new signal: their mean at each moment.",
+     "he": "סיגנל חדש: הממוצע שלהם בכל רגע."
+    },
+    "command": ""
+   }
+  },
+  "rules": [
+   "hold",
+   "nan",
+   "turns"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "sum",
+  "label": {
+   "en": "Sum",
+   "he": "סכום"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "many",
+  "order": 20,
+  "reads": "sum({A})",
+  "offered": {
+   "selection": {
+    "order": 10,
+    "label": {
+     "en": "Sum of the {n}",
+     "he": "סכום {n}"
+    },
+    "title": {
+     "en": "Sum of the selected",
+     "he": "סכום הנבחרים"
+    },
+    "find": {
+     "en": "sum total add",
+     "he": "סכום סך הכול חיבור"
+    },
+    "help": {
+     "en": "A new signal: the sum of the selected.",
+     "he": "סיגנל חדש: סכום הנבחרים."
+    },
+    "command": ""
+   }
+  },
+  "rules": [
+   "hold",
+   "nan",
+   "turns"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "min",
+  "label": {
+   "en": "Minimum",
+   "he": "מינימום"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "many",
+  "order": 30,
+  "reads": "min({A})",
+  "offered": {},
+  "rules": [
+   "hold",
+   "nan",
+   "turns"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "max",
+  "label": {
+   "en": "Maximum",
+   "he": "מקסימום"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "many",
+  "order": 40,
+  "reads": "max({A})",
+  "offered": {},
+  "rules": [
+   "hold",
+   "nan",
+   "turns"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "norm",
+  "label": {
+   "en": "Vector magnitude (‖·‖)",
+   "he": "גודל וקטור (‖·‖)"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "many",
+  "order": 50,
+  "reads": "‖{A}‖",
+  "offered": {
+   "selection": {
+    "order": 30,
+    "label": {
+     "en": "Magnitude ‖·‖ of the {n}",
+     "he": "גודל ‖·‖ של {n} הסיגנלים"
+    },
+    "title": {
+     "en": "Magnitude ‖·‖ of the selected",
+     "he": "גודל ‖·‖ של הנבחרים"
+    },
+    "find": {
+     "en": "magnitude norm length vector",
+     "he": "גודל נורמה אורך וקטור"
+    },
+    "help": {
+     "en": "A new signal: the vector's length.",
+     "he": "סיגנל חדש: אורך הווקטור."
+    },
+    "command": ""
+   },
+   "together": {
+    "order": 20,
+    "label": null,
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [
+   "hold",
+   "nan",
+   "turns"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "rmsof",
+  "label": {
+   "en": "RMS across (√ mean of squares)",
+   "he": "RMS על פני הסיגנלים (√ ממוצע הריבועים)"
+  },
+  "hint": null,
+  "needs": null,
+  "takes": "many",
+  "order": 60,
+  "reads": "rms({A})",
+  "offered": {
+   "selection": {
+    "order": 40,
+    "label": {
+     "en": "RMS across the {n}",
+     "he": "RMS על פני {n} הסיגנלים"
+    },
+    "title": {
+     "en": "RMS across the selected",
+     "he": "RMS על פני הנבחרים"
+    },
+    "find": {
+     "en": "rms root mean square",
+     "he": "שורש ממוצע ריבועים"
+    },
+    "help": {
+     "en": "A new signal: their RMS at each moment.",
+     "he": "סיגנל חדש: ה-RMS שלהם בכל רגע."
+    },
+    "command": "sel-rms"
+   },
+   "together": {
+    "order": 30,
+    "label": null,
+    "title": null,
+    "find": null,
+    "help": null,
+    "command": ""
+   }
+  },
+  "rules": [
+   "hold",
+   "nan",
+   "turns"
+  ],
+  "editable": true,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": null,
+  "options": []
+ },
+ {
+  "id": "vecsmooth",
+  "label": {
+   "en": "Smooth a vector (window in s)",
+   "he": "החלקת וקטור (חלון בשניות)"
+  },
+  "hint": {
+   "en": "Each component: a centred average over the window, in seconds (the same at any sample rate); never across a gap in the data. One new signal per component.",
+   "he": "כל רכיב: ממוצע ממורכז על פני החלון, בשניות (אותה החלקה בכל קצב דגימה); אף פעם לא על פני פער בנתונים. סיגנל חדש לכל רכיב."
+  },
+  "needs": {
+   "en": "Choose the 2 or 3 components of one vector (a position or a velocity).",
+   "he": "בחרו 2 או 3 רכיבים של וקטור אחד (מיקום או מהירות)."
+  },
+  "takes": "many",
+  "order": 70,
+  "reads": "smooth({A}, 0 s)",
+  "offered": {},
+  "rules": [
+   "timed"
+  ],
+  "editable": false,
+  "formula": false,
+  "in_place": false,
+  "change": null,
+  "components": [
+   2,
+   3
+  ],
+  "options": [
+   {
+    "key": "window",
+    "label": {
+     "en": "Window (s)",
+     "he": "חלון (ש׳)"
+    },
+    "kind": "number",
+    "default": 1,
+    "auto": null,
+    "unit": "s",
+    "min": 0,
+    "choices": [],
+    "hint": null
+   },
+   {
+    "key": "kind",
+    "label": {
+     "en": "Latitude / longitude [/ altitude]",
+     "he": "רוחב / אורך [/ גובה]"
+    },
+    "kind": "toggle",
+    "default": "vector",
+    "auto": null,
+    "unit": "",
+    "min": null,
+    "choices": [
+     {
+      "value": "lla",
+      "label": {
+       "en": "Latitude / longitude [/ altitude]",
+       "he": "רוחב / אורך [/ גובה]"
+      }
+     }
+    ],
     "hint": null
    }
   ]

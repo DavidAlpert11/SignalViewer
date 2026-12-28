@@ -489,6 +489,46 @@ def moving_average(data: np.ndarray, window: int) -> np.ndarray:
     return out
 
 
+def time_moving_average(t: np.ndarray, y: np.ndarray, window: float) -> np.ndarray:
+    """Centred moving average over `window` seconds: each sample is the mean of the valid samples
+    within +-window/2 of it, inside its own stretch of data (gaps over 10x the usual step split the
+    stretches). Missing samples stay missing."""
+    t, y = np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64)
+    out = np.full(len(y), np.nan)
+    if len(y) == 0:
+        return out
+    d = np.diff(t)
+    pos = d[d > 0]
+    step = float(np.median(pos)) if len(pos) else 0.0
+    cuts = np.flatnonzero(d > 10 * step) + 1 if step > 0 else np.array([], dtype=int)
+    half = window / 2.0
+    for a, b in zip(np.r_[0, cuts], np.r_[cuts, len(y)]):
+        ts, ys = t[a:b], y[a:b]
+        ok = np.isfinite(ys)
+        if not ok.any():
+            continue
+        base = float(np.mean(ys[ok]))                       # centred values: no precision lost on
+        vals = np.where(ok, ys - base, 0.0)                 # big numbers (ECEF ~6e6 m)
+        cs = np.r_[0.0, np.cumsum(vals)]
+        cc = np.r_[0, np.cumsum(ok)]
+        eps = 1e-6 * step                                   # samples exactly at +-half count on both sides
+        lo = np.searchsorted(ts, ts - half - eps, "left")
+        hi = np.searchsorted(ts, ts + half + eps, "right")
+        cnt = cc[hi] - cc[lo]
+        with np.errstate(invalid="ignore", divide="ignore"):
+            seg = (cs[hi] - cs[lo]) / cnt + base
+        out[a:b] = np.where(ok & (cnt > 0), seg, np.nan)
+    return out
+
+
+def unwrapped(y: np.ndarray, period: float) -> np.ndarray:
+    """An angle made continuous: no jump of a turn (its missing samples stay missing)."""
+    out = y.copy()
+    ok = np.isfinite(y)
+    out[ok] = np.unwrap(y[ok], period=period)
+    return out
+
+
 def missing_stretches(time: np.ndarray, data: np.ndarray, cap: int = 200) -> List[List[float]]:
     """C3: the stretches with no value, as [[time of the first missing sample, of the last]] (at most `cap`)."""
     bad = ~np.isfinite(np.asarray(data, dtype=np.float64))

@@ -1,0 +1,105 @@
+"""What the study engine takes from outside: the time, and programs run. One object, the real one unless another is put in its
+place (`use`) - so a study can be run with a clock that does not wait and programs that are not processes (tests/study_clock.py).
+The engine asks `outside.now()`, `outside.start(...)`, never `time` or `subprocess` itself.
+
+    now, tick     the time of day (kept in the records; `date`: in words); a clock for how long
+    sleep, wait   some seconds; an event, for so many seconds at most
+    of_file       a file's time as this clock says it: what is compared with `now`
+    start         a program as a process of its own, its output to be read (run in `processes._run_process`)
+    run           a program to its end: its code (output to an open file), or its code and what it said
+    pool          runs of the study's own command line, so many at once, in processes of this program
+"""
+from __future__ import annotations
+
+import concurrent.futures as cf
+import datetime
+import multiprocessing
+import os
+import subprocess
+import threading
+import time
+from contextlib import contextmanager
+from typing import Any, Dict, Iterator, Optional, Sequence
+
+
+class Outside:
+    """This computer."""
+
+    def now(self) -> float:
+        return time.time()
+
+    def tick(self) -> float:
+        return time.monotonic()
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def wait(self, event: threading.Event, seconds: float) -> bool:
+        return event.wait(seconds)
+
+    def of_file(self, mtime: float) -> float:
+        return mtime
+
+    def start(self, args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False) -> subprocess.Popen:
+        # tree: its own session (start_new_session) - the wrapper and its runs are ended together
+        return subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
+                                start_new_session=tree and os.name != "nt")
+
+    def run(self, args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
+        if out is not None:
+            return subprocess.run(list(args), cwd=cwd, stdout=out, stderr=subprocess.STDOUT, shell=False, timeout=timeout)
+        return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, shell=False, timeout=timeout)
+
+    def pool(self, workers: int) -> cf.Executor:
+        return cf.ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"))       # the same on every OS; safe from a server thread
+
+
+_IT = Outside()
+
+
+@contextmanager
+def use(other: Outside) -> Iterator[Outside]:
+    """Another clock and other programs, for as long as the block lasts."""
+    global _IT
+    was, _IT = _IT, other
+    try:
+        yield other
+    finally:
+        _IT = was
+
+
+def now() -> float:
+    return _IT.now()
+
+
+def date() -> str:
+    """The time of day as the study's rounds have it."""
+    return datetime.datetime.fromtimestamp(now()).isoformat(timespec="seconds")
+
+
+def tick() -> float:
+    return _IT.tick()
+
+
+def sleep(seconds: float) -> None:
+    _IT.sleep(seconds)
+
+
+def wait(event: threading.Event, seconds: float) -> bool:
+    return _IT.wait(event, seconds)
+
+
+def of_file(mtime: float) -> float:
+    return _IT.of_file(mtime)
+
+
+def start(args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False) -> subprocess.Popen:
+    return _IT.start(args, cwd, env, tree)
+
+
+def run(args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
+    return _IT.run(args, cwd, out, timeout)
+
+
+def pool(workers: int) -> cf.Executor:
+    return _IT.pool(workers)

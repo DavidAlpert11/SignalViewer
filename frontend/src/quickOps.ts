@@ -14,12 +14,8 @@ import type * as VectorOps from "./vectorOps";
 import { pairOpItems } from "./pairOps";
 import { madeName, quickLabels } from "./quickLabels";
 import { fitRows } from "./menuRows";
+import { hasRule, labelOver, offeredIn, readsOf } from "./operations";
 
-export const TWO_OPS = [["sub", false], ["sub", true], ["add", false], ["mul", false], ["div", false], ["absdiff", false]] as const;
-const SYM: Record<string, string> = { sub: "−", add: "+", mul: "×", div: "÷" };
-const MANY_OPS = [["sum", "mroSum"], ["mean", "mroMean"], ["norm", "selNorm"], ["rmsof", "selRms"]] as const;
-
-/** "A − B" for an operation on two labels (`swap`: B − A). */
 /* FINB: the vector / quaternion / rotation operations (vectorOps.ts, vectorSets.ts) are not in the start-up bundle - loaded
    on idle after the start (and by any caller that awaits loadVectorOps); a menu opened before that gets its vector rows
    the moment the chunk arrives (quickOpItems). */
@@ -38,10 +34,13 @@ export const quatAngles = (pairs: [string, string][]): (() => Promise<void>) | n
   return ops && sets.length ? () => ops.plotErrorAngles(sets) : null;
 };
 
-export function twoLabel(op: string, a: string, b: string, swap = false): string {
-  const [x, y] = swap ? [b, a] : [a, b];
-  return op === "absdiff" ? `|${x} − ${y}|` : `${x} ${SYM[op]} ${y}`;
-}
+/** The rows over two signals, in order: A − B, B − A (the same operation, its two swapped), A + B... - each the command it is in Ctrl+K. */
+export const twoOps = () => [...offeredIn("selection", "two").map((c) => ({ c, swap: false, at: c.offered.selection })), ...offeredIn("swapped", "two").map((c) => ({ c, swap: true, at: c.offered.swapped }))]
+  .sort((a, b) => a.at.order - b.at.order).map((x) => ({ ...x, cmd: x.at.command || `sel-${x.c.id}${x.swap ? "-ba" : ""}` }));
+/** The rows over three and more: a sum, a mean... */
+export const manyOps = () => offeredIn("selection", "many").map((c) => ({ c, at: c.offered.selection, cmd: c.offered.selection.command || `sel-${c.id}` }));
+/** "A − B" for an operation on two labels (`swap`: B − A). */
+export const twoLabel = (op: string, a: string, b: string, swap = false): string => readsOf(op, swap ? [b, a] : [a, b]);
 
 /** The same signals from two or more recordings: each recording's signals in the order of the first one's names, when
  *  every recording has each name once and nothing else. Null otherwise. */
@@ -119,17 +118,16 @@ export function quickOpItems(sel: string[], plotId?: string, room?: number): Men
   if (ids.length === 2) {
     const [a, b] = ids, la = lab.get(a)!, lb = lab.get(b)!;
     out.push(...quatAngleItem(ids));
-    for (const [op, swap] of TWO_OPS) {
-      const text = twoLabel(op, la, lb, swap);
-      out.push({ cmd: `sel-${op}${swap ? "-ba" : ""}`, label: text, run: go(() => makeOne(op, swap ? [b, a] : [a, b], fix(text), plotId)) });
+    for (const { c, swap, cmd } of twoOps()) {
+      const text = twoLabel(c.id, la, lb, swap);
+      out.push({ cmd, label: text, run: go(() => makeOne(c.id, swap ? [b, a] : [a, b], fix(text), plotId)) });
     }
     out.push(...pairOpItems(a, b, plotId));   // ANC C4 / C5: delay and correlation, frequency response A -> B
   } else {
-    const n = ids.length;
-    const list = ids.map((id) => lab.get(id)!).join(", ");
-    for (const [op, key] of MANY_OPS) {
-      const sym = op === "norm" ? `‖${list}‖` : `${op === "rmsof" ? "rms" : op}(${list})`;
-      out.push({ cmd: `sel-${op === "rmsof" ? "rms" : op}`, label: tr(key, { n }), run: go(() => makeOne(op, ids, sym.length <= 60 ? fix(sym) : undefined, plotId)) });
+    const names = ids.map((id) => lab.get(id)!);
+    for (const { c, cmd } of manyOps()) {
+      const sym = readsOf(c.id, names);
+      out.push({ cmd, label: labelOver(c, names), run: go(() => makeOne(c.id, ids, sym.length <= 60 ? fix(sym) : undefined, plotId)) });
     }
     // the baseline: the first chosen, or any other one
     out.push({ cmd: "sel-difffrom", label: tr("mroDiffFrom"), run: () => {}, items: ids.map((base, i) => ({
@@ -163,9 +161,8 @@ export function quickOpItems(sel: string[], plotId?: string, room?: number): Men
 export function gridNote(sigId: string, runs: RunInfo[], lang: Parameters<typeof translate>[0]): string {
   if (!sigId.startsWith("derived/")) return "";
   const s = runs.find((r) => r.format === "derived")?.signals.find((x) => x.id === sigId);
-  if (!s?.sources || s.sources.length < 2 || !GRID_OPS.has(s.op ?? "")) return "";
+  if (!s?.sources || s.sources.length < 2 || !(s.op === "vector" || hasRule(s.op, "hold"))) return "";
   const ip = s.quality?.interpolated;
   return translate(lang, "mroGrid", { name: signalName(runs)(s.sources[0]) })
     + (ip ? ` ${translate(lang, ip.method === "nearest" ? "mroGridNearest" : "mroGridLinear")}` : "");
 }
-const GRID_OPS = new Set(["sub", "add", "mul", "div", "absdiff", "sum", "mean", "min", "max", "norm", "rmsof", "vector"]);

@@ -32,35 +32,42 @@ the CLI and the agents read that one answer - a number that two of them work out
 
 ## Adding a thing: the shortest way
 
-- **An operation on signals:** one file in `svcore/operations/` with its `CARD`, and its test (below).
+- **An operation on signals:** one file in `svcore/operations/` with its `CARD`, and its test (below). Nothing else: Create, the menus, Ctrl+K, the CLI and *Make also for* find it.
 - **Something drawn on the 3D map:** a hook in `components/globe/<name>.ts` that takes the `GlobeView` (`globe/view.ts`), draws when what it
   depends on changes, and takes away what it drew. One line in `Globe3D.tsx` calls it. `globe/outcomes.ts` is the example, answers from the server included.
 - **A number of the flight:** a row in `QUANTITIES` (`svcore/flightdata.py`), its formula in `solve`, its word `fd_<key>` in `i18n/`. The map's box shows it.
 - **A keyboard command:** a row in `KEY_COMMANDS` (`keymap.ts`): the settings, the help and the tips read it from there.
 - **A setting:** its field in `store/slices/ui.ts`, its row in `SettingsDialog.tsx`; `prefs.ts` keeps it, and the settings file carries it.
+- **An answer of the server:** its model beside the route (`response_model`), then `python tools/make_api_types.py`; the page takes it as `Answers["GET /api/x"]` (objects and maps so far).
+- **A rule the page needs at once:** on both sides, and a row in `tests/data/shared_rule_cases.json`, which both sides' tests read.
 - **A CLI command:** in `signalviewer/cli.py`; it is an agents' tool at once (the MCP server is made from the parser).
 - **A check of a recording:** `svcore/chain.py` and the limits it is judged by in `DEFAULTS`; its words in `app/report_words.py` and `i18n/`.
 
 ### The card of an operation
 
-A card (`svcore/operations/card.py`) holds all the app knows of an operation on signals; `derivative.py` is the pattern. Every file of the folder is found
-by itself, and nothing outside it names the operation:
+A card (`svcore/operations/card.py`) holds all the app knows of an operation on signals; `derivative.py` is the pattern of one, `pairs.py` and `across.py` of
+operations on two and on several. Every file of the folder is found by itself, and nothing outside it names an operation:
 
 | Field | What it says | Who reads it |
 |---|---|---|
 | `id` | the `op` of a recipe: sessions hold it, never renamed | all |
-| `label`, `hint` | its words, en and he together (not in `i18n/`: a card is one file) | Create, the menus, Ctrl+K, the CLI |
-| `takes`, `order` | one signal, two or many; its place in the list | Create, `_compute` |
-| `options` | key in `params`, words, unit, default, smallest; `auto`: a default the panel works out; `kind`: a control of its own | Create, the CLI |
-| `compute(signals, given)` | float64 series in, a series out; `given`: params, report, missing-data policy, `align`; a refusal is an `OpError` in plain words | `svcore/analysis.py` |
-| `name`, `unit` | the result's name and unit; no unit when it is not known for sure | the store, `derived_units.py` |
-| `step(params)` | the same as a change ON the signal: `{expr, scale, offset, dt, unit}`; none: only a new signal | `POST /api/operations/step`, `transforms.ts` `stepOf` |
-| `offered` | where it stands beside Create: `quick` = *Create signal* of the menus | `operations.ts` `offeredIn` |
-| `rules` | what the engine does around it: `nan`, `hold`, `sampling`, `angle`, `wrapback`, `timed` | `analysis.py`, the store, `peers.ts` |
+| `label`, `hint`, `needs` | its words, en and he together (not in `i18n/`: a card is one file; drawn by `i18n` `say`, as the dictionaries' are) | Create, the menus, Ctrl+K, the CLI |
+| `takes`, `order` | one signal, two or many; its place in the list | Create, `_of_card` |
+| `options` | key in `params`, words, unit, default, smallest; `auto`: the signal's own start; `kind`: number, choice, toggle, or a control of the panel's own | `OperationFields.tsx`, the CLI |
+| `compute(signals, given)` | float64 series in, a series out - two and many already lined up (rule `hold`); `given`: params, report, missing-data policy, `align`; a refusal is an `OpError` in plain words | `svcore/analysis.py` `_of_card` |
+| `name`, `unit` | the result's name and unit; no unit when it is not known for sure | the store, `derived_units.py`, a menu's row ("Roll − Pitch") |
+| `formula` | instead of the three: a new signal of it is this formula in x, kept as `expr` | `recipe`: `POST /api/operations/step`, `operations.ts` `recipeOf`, the CLI |
+| `step` | the same as a change ON the signal: a text in x with `{option}`, or `{expr, scale, offset, dt, unit}`; none: only a new signal | `operations.ts` `stepOf`, the Change dialog |
+| `offered` | where it stands beside Create, in what order and with what words: `quick`, `selection`, `swapped`, `together`, `change` (card.py says what each is) | `offeredIn` |
+| `rules` | what the engine does around it: `nan`, `running`, `hold`, `sampling`, `angle`, `wrapback`, `turns`, `wrap`, `per`, `timed`, `error` | `analysis.py`, the store, `peers.ts`, Create |
+| `components` | one result for each source, made as a group | Create, the CLI |
 
 The UI reads the cards once, before its first drawing (`GET /api/operations`, typed; `frontend/src/operations.ts`), so a menu never waits. Its unit tests read
-`src/test/operations.json` (`test_operations.py` says when it is old). `tests/data/operations_1_64.json` holds what each operation answered before it had a card
-(1,401 answers: name, params, unit, report, values, refusals); `test_operations_same.py` holds the code to it.
+`src/test/operations.json` (`test_operations.py` says when it is old; a new card need not be in it). What 1.64 answered is kept and held to:
+`tests/data/operations_1_64.json` (1,581 answers: name, params, unit, report, values, refusals), `operation_steps_1_64.json` (each change and formula as text), `made_sessions/`
+(sessions of 1.62 and 1.64 and their numbers), `src/test/operations_1_64/` (what Create, the menus, Ctrl+K and the Change dialog show and ask for).
+Still outside the cards: `expr`, `frame`, `vector`, `ins`, `relate`, `messages`, `py`, `mission`...; and two tables of the UI: `investigation.ts` `READS` (which params a report prints), `store/actions/plots.ts`
+(`isDifferenceOf`, `KEEPS_SIZE`: the right axis).
 
 ## What is held by the machine, not by memory
 

@@ -21,6 +21,8 @@ ONE = [("derivative", UPD), ("integral", [*UPD, {"nan": "skip"}, {"nan": "bridge
        ("highpass", [{"cutoff": 2}, {"cutoff": 0}])]
 TWO = [("sub", [{}, {"wrap": 360}, {"wrap": "2pi"}, {"wrap": 90}]), *[(o, [{}, {"alignment": "nearest"}, {"hold": False}]) for o in ("add", "mul", "div", "absdiff")]]
 MANY = [(o, [{}, {"nan": "skip"}, {"nan": "legacy"}, {"nan": "bridge"}, {"alignment": "nearest"}]) for o in ("mean", "sum", "min", "max", "norm", "rmsof")]
+MANY += [("vecsmooth", [{}, {"window": 1}, {"window": 1, "axis": 1}, {"window": 0.6, "axis": 1, "kind": "lla"}, {"window": 1, "axis": 2, "alignment": "nearest"}, {"window": 0}]),
+         *[(o, [{"hold": False}, {"holes": False}, {"angle": [360, None]}]) for o in ("mean", "min", "norm")]]
 SINGLE = [["even [m/s]"], ["uneven"], ["holes [deg]"], ["heading [deg]"], ["rate [lb/h]"], ["const"], ["mode"]]
 PAIRS = [["even [m/s]", "uneven"], ["heading [deg]", "holes [deg]"], ["even [m/s]", "const"], ["even [m/s]", "mode"], ["mode", "even [m/s]"], ["heading [deg]", "heading2 [deg]"]]
 SETS = [["even [m/s]", "uneven", "const"], ["holes [deg]", "heading [deg]", "even [m/s]"], ["even [m/s]", "mode"], ["even [m/s]"]]
