@@ -116,5 +116,14 @@ use Signal Viewer (`signalviewer-cli skills install`, the plugin in `.claude-plu
 when it changes what a user's agent should do, update the skill that covers it (`tests/test_agent_skills.py` checks
 every command and flag a skill names, and runs its *Try it* lines).
 
+## The agents (owner, 2026-12-28)
+A session that manages works with four agents (`.claude/agents/`; how: skill `sv-agents`): **explorer** (finds, read only), **builder**
+(one task end to end in its own worktree, commits on its own branch), **reviewer** (fresh eyes on a diff, does not edit), **architect**
+(one hard decision, rarely).
+- The manager owns the result: reads every diff, runs the checks itself, and only it merges and pushes. A report is a claim, not proof.
+- Work is split by task, not by layer; at most 3 builders, on tasks that share no file; who owns which files is written first.
+- Every brief: goal and why, *Done when*, files owned and not to touch, where to start reading, checks to run, what is known.
+- `.claude/hooks/guard.py` stops a force push, a tag and a change of the version. Those, pull requests and previews are the owner's.
+
 ## Releasing
 The owner tags; an agent prepares - never change the version unless he asks for a release. The steps: skill `sv-release`.
