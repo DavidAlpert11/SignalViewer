@@ -189,6 +189,8 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    the app). A choice that is not solid has *What is known of it* in place of *Why it can be trusted*: say so before
    they send it. The whole report of the study, its set-up and rounds: `--full`.
 8. Stop a loop that runs elsewhere (the app, another terminal): `study-stop STUDY` (after its round), `--now` (at once).
+   What the app runs in the background: `study-running` lists it; `study-running ID --priority free --pause` (also
+   `--runs`, `--cores-per-run`, `--go-on`, `--stop-now`) changes how it runs.
 
 9. A night of runs: a round that was cut off (the app or the PC closed) goes on with the missing runs only - the same
    `study-loop` again. Its first five runs failed alike: it is paused (`study-loop` says so on stderr) - show the user the

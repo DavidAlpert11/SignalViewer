@@ -644,7 +644,7 @@ def cmd_stop(a: argparse.Namespace) -> int:
     who = loop.stop_elsewhere(s, a.now)
     out: Dict[str, Any] = {"study": s.path, "asked": who is not None, "runner": who, "now": bool(a.now)}
     if who:
-        lines = [f"Asked {'the app' if who['by'] == 'app' else 'the command line'} (process {who['pid']} on {who['host']}) to stop "
+        lines = [f"Asked {'the command line' if who['by'] == 'cli' else 'the app'} (process {who['pid']} on {who['host']}) to stop "
                  + ("now: its runs are ended, what did not run is sent first next time." if a.now else "after this round.")]
     elif a.now and s.history and s.launcher.extra.get("cancel"):
         out.update(launcher.stop_now(s))                   # a farm's runs wait with no program of ours
