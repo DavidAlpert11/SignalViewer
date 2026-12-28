@@ -14,6 +14,7 @@ SV_REAL_RUNS=1 runs every test of every file that way, as they all were."""
 import bisect
 import collections
 import concurrent.futures as cf
+import contextlib
 import io
 import itertools
 import os
@@ -44,9 +45,11 @@ def _tick():
 
 
 def _cpu(thread):
+    """The processor time a thread has had. (Not time.pthread_getcpuclockid: asked of a thread that just ended it brings the process down.)"""
     try:
-        return _time.clock_gettime(_time.pthread_getcpuclockid(thread.ident))
-    except (AttributeError, OSError):                # (Windows, macOS: not told)
+        with open(f"/proc/self/task/{thread.native_id}/schedstat", "rb") as f:
+            return f.read().split()[0]
+    except (OSError, IndexError):                    # (Windows, macOS: not told)
         return None
 
 
@@ -175,7 +178,7 @@ class Program:
         had = set(sys.modules)
         sys.path.insert(0, home)
         try:
-            exec(_CODE[key], {"__name__": "__main__", "__file__": path or "<string>", "__builtins__": __builtins__})
+            exec(_CODE[key], {"__name__": "__main__", "__file__": path or "<string>", "__builtins__": __builtins__, "NO_PROCESS": True})
         finally:
             if home in sys.path:
                 sys.path.remove(home)
@@ -189,14 +192,14 @@ class Program:
     # ---- its life
     def _go(self):
         _MINE.program = self
-        code = 1
+        code = None
         try:
             self.globals = (self.cwd, [""], Said(self, self._to(self.stdout), sys.stdout), Said(self, self._to(self.stderr or self.stdout), sys.stderr), list(sys.path))
             self.resume()
             try:
                 code = self.run()
                 code = 0 if code is None else int(code)
-            except SystemExit as e:
+            except SystemExit as e:                  # (one that ends by itself as it is being stopped has ended by itself)
                 code = e.code if isinstance(e.code, int) else 0 if e.code is None else 1
                 if e.code is not None and not isinstance(e.code, int):
                     sys.stderr.write(f"{e.code}\n")
@@ -204,9 +207,10 @@ class Program:
                 pass
             except BaseException:                    # noqa: BLE001 - as Python says it of a program that failed
                 sys.stderr.write(traceback.format_exc())
+                code = 1
             self.pause()
         finally:
-            self.returncode = self.stopped if self.stopped is not None else code
+            self.returncode = code if code is not None else self.stopped if self.stopped is not None else 1
             for p in {id(x): x for x in (self.stdout, self.stderr) if isinstance(x, Pipe)}.values():
                 p.end()
             self.over.set()
@@ -328,22 +332,42 @@ class Pretend(outside.Outside):
     def __init__(self):
         self.lock = threading.Lock()
         self.turned = threading.Condition(self.lock)
-        self.began = _time.time()
-        self.jumped, self.at, self.jumps = 0.0, [0.0], [0.0]             # so far; when (by the wall), and how much in all from then on
+        self.went = [(_tick(), _time.time(), SLOWER)]                    # from when on (by the wall) it is what time, and goes so much slower
         self.wakes, self.moved = collections.Counter(), 0
         self.turn, self.programs, self.still, self.asleep = Turn(), [], {}, set()
         self.me, self.others = threading.current_thread(), set(threading.enumerate())
 
     # ---- the time
+    @staticmethod
+    def _by(wall, went):
+        at, time, slower = went
+        return time + max(0.0, wall - at) / slower
+
     def now(self):
-        return self.began + (_time.time() - self.began) / SLOWER + self.jumped
+        return self._by(_time.time(), self.went[-1])
 
     tick = now
 
     def of_file(self, mtime):
-        if mtime < self.began:
-            return mtime
-        return self.began + (mtime + .01 - self.began) / SLOWER + self.jumps[bisect.bisect_right(self.at, mtime + 1e-6) - 1]       # (.01: the kernel's tick is behind)
+        i = bisect.bisect_right(self.went, (mtime + 1e-6, float("inf"))) - 1
+        return self._by(mtime + .01, self.went[i]) if i >= 0 else mtime             # (.01: the kernel's tick is behind)
+
+    def _goes(self, time, slower):
+        """(under the lock)"""
+        self.went.append((_tick(), time, slower))
+        self.moved += 1
+        self.turned.notify_all()
+
+    @contextlib.contextmanager
+    def on_the_wall(self):
+        """It goes as the wall's does, and does not jump: a process of its own takes part. How far ahead of the wall's it is."""
+        with self.lock:
+            self._goes(self.now(), 1.)
+        try:
+            yield self.now() - _time.time()
+        finally:
+            with self.lock:
+                self._goes(self.now(), SLOWER)
 
     def stir(self):
         with self.turned:
@@ -405,15 +429,12 @@ class Pretend(outside.Outside):
                 quiet = quiet + 1 if seen == self.moved and not self._busy() else 0
                 seen, tick = self.moved, tick if quiet else _tick()
                 given_up = _time.monotonic() > patience                 # (somebody works for very long, or waits for a real process: time goes on all the same)
+                if self.went[-1][2] == 1.:
+                    continue
                 if given_up or quiet >= 3 and _tick() > tick:           # (what was written before the jump is told from what is written after it)
                     with self.lock:
-                        first = min(self.wakes)
-                        if first == wake and seen == self.moved and (by := wake - self.now()) > 0:
-                            self.jumped += by
-                            self.at.append(_tick())
-                            self.jumps.append(self.jumped)
-                            self.moved += 1
-                            self.turned.notify_all()
+                        if min(self.wakes) == wake and seen == self.moved and self.now() < wake:
+                            self._goes(wake, SLOWER)
                     quiet = 0
             return True
         finally:
@@ -536,6 +557,12 @@ def going(folder):
     """How many programs work in this folder now, of those that are no processes."""
     world = _world()
     return sum(not p.over.is_set() and os.path.realpath(p.cwd) == os.path.realpath(folder) for p in getattr(world, "programs", []) if hasattr(p, "cwd"))
+
+
+def on_the_wall():
+    """While a process of its own takes part: the clock the study sees goes as the wall's. Gives how far it is ahead of the wall's."""
+    world = _world()
+    return world.on_the_wall() if isinstance(world, Pretend) else contextlib.nullcontext(0.0)
 
 
 wall = _time                                         # the clock of the wall, for a test that waits for a process of its own
