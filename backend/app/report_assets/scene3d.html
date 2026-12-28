@@ -317,8 +317,8 @@ if (!webgl()) {
     // RP 6: the points it held (an aim: a new position = a new point, numbered), its line from the object aiming
     let held = null, aimGeo = null, aimMesh = null;
     if (o.aim) {
-      held = [0];
-      for (let i = 1; i < o.t.length && held.length < 60; i++) { const j = held[held.length - 1]; if (Math.hypot(o.e[i] - o.e[j], o.n[i] - o.n[j]) > 0.5) held.push(i); }
+      held = [0];               // (where something comes down moves all the time: only where it is now)
+      for (let i = 1; o.aim !== "impact" && i < o.t.length && held.length < 60; i++) { const j = held[held.length - 1]; if (Math.hypot(o.e[i] - o.e[j], o.n[i] - o.n[j]) > 0.5) held.push(i); }
       aimGeo = lineGeo(2); const am = lineMat(o.color, 1.6, 8, 6); mats.push(am);
       aimMesh = new T.Mesh(aimGeo, am); aimMesh.frustumCulled = false; aimMesh.renderOrder = 2; am.depthTest = false; scene.add(aimMesh);
     }
@@ -713,7 +713,8 @@ if (!webgl()) {
       const kNow = idxAt(o, t);
       let cur = -1;
       ob.held.forEach((j, n) => { if (o.t[j] > t + 1e-9) return; cur = n; });
-      ob.held.forEach((j, n) => { if (o.t[j] > t + 1e-9) return;
+      if (o.aim === "impact") { const s2 = toScreen(...posAt(o, t)); if (cur >= 0 && s2[2] < 1) put("aimn on", s2[0], s2[1], AIMC.impact).style.background = o.color; }
+      else ob.held.forEach((j, n) => { if (o.t[j] > t + 1e-9) return;
         const s2 = toScreen(o.e[j], o.u[j] * ex, -o.n[j]); if (s2[2] >= 1) return;
         const d = put(n === cur ? "aimn on" : "aimn", s2[0], s2[1], n === cur ? AIMC[o.aim] : String(n + 1)); d.style.background = o.color;
         // PT-1: what became of it, once it is behind (the app's globe/outcomes.ts tagText)

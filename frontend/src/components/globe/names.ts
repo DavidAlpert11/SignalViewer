@@ -1,6 +1,7 @@
 /* W9: what is written on the map keeps apart - an object's name first, then a distance, then a mode, then the log's events (declutter.ts):
    checked a few times a second after a frame, not every frame */
 import { joinNames, placeLabels, type PlacedLabel } from "../../declutter";
+import { visualOrder } from "../../mapObjects";
 import type { C } from "../globe3dParts";
 import { distanceBox, distancePlace, type ScreenBox } from "./distancePlace";
 import { sizeRings } from "./sizes";
@@ -18,7 +19,7 @@ function placeNames(cz: C, w: Widget, G: GlobeParts, resize: () => boolean) {
     const p = d.label && d.named ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, d.label.position) : undefined;
     if (p) { named.push({ d, p }); points.push(p); }
   }
-  const said = joinNames(named.map(({ d, p }) => ({ ...p, name: d.name ?? "" })));
+  const said = joinNames(named.map(({ d, p }) => ({ ...p, name: d.name ?? "" }))).map((x) => (x === null ? null : visualOrder(x) || " "));
   named.forEach(({ d }, i) => {
     const l = d.label!, text = said[i];
     d.joined = text === null;

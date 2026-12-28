@@ -16,7 +16,8 @@ const family = () => getComputedStyle(document.body).fontFamily;
 function pointsOf({ objects, tracks, live }: GlobeView, cz: C, o: MapObject, tr: Track3, refId: string | null | undefined): Drawn {
   const hs = Float64Array.from({ length: tr.t.length }, (_, i) => heightAt(o, tr, i));
   // a point aimed at with no height of its own: at the height the vehicle passed it - on the ground far below, every one looked missed
-  const ref = o.aim && !o.alt ? objects.find((x) => x.id === (o.aimFrom ?? refId)) : undefined, rt = ref && tracks[ref.id];
+  // - but where something comes down is on the ground (IMP-1)
+  const ref = o.aim && o.aim !== "impact" && !o.alt ? objects.find((x) => x.id === (o.aimFrom ?? refId)) : undefined, rt = ref && tracks[ref.id];
   if (ref && rt) passHeights(ref, rt, tr, hs);
   live.aimHeights.set(o.id, ref && rt ? hs : null);
   const idx: number[] = [], pos: Cart[] = [];
@@ -90,7 +91,7 @@ function drawMarks({ plot }: GlobeView, cz: C, w: Widget, S: GlobeParts, { o, tr
   d.label = labels.add({ position: pos[0] ?? cz.Cartesian3.ZERO, text: visualOrder(o.name) || " ", font, fillColor: cz.Color.WHITE, show: false,
     outlineColor: cz.Color.fromCssColorString("#0b1118"), outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE,
     pixelOffset: new cz.Cartesian2(22, -22), disableDepthTestDistance: Number.POSITIVE_INFINITY });
-  d.name = visualOrder(o.name);
+  d.name = o.name;
 }
 
 export function useTrackLines(view: GlobeView, { colors, refId }: { colors: Record<string, TrackColors>; refId: string | null | undefined }) {

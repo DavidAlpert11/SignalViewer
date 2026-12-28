@@ -93,11 +93,11 @@ export const isCoarse = (step: number | null | undefined): step is number => (st
 export const stepWords = (m: number, lang = "en") => (m < 1000 ? quantity(String(Math.round(m)), "m", lang) : quantity(m < 9500 ? (m / 1000).toFixed(1) : String(Math.round(m / 1000)), "km", lang));
 
 /** Height above sea level of an object at sample i (its altitude signal, by its reference; without
- *  one, on the ground / the sea). */
+ *  one, on the ground / the sea: a little over it, but where something comes down - on it). */
 export function heightAt(o: MapObject, tr: Track3, i: number): number {
   const g = tr.ground ? tr.ground[i] : 0;
   const ground = Number.isFinite(g) ? g : 0;
-  if (!tr.alt) return ground + (o.kind === "ship" ? 0 : o.kind === "vehicle" ? 0.5 : 2);
+  if (!tr.alt) return ground + (o.aim === "impact" || o.kind === "ship" ? 0 : o.kind === "vehicle" ? 0.5 : 2);
   const a = tr.alt[i];
   if (!Number.isFinite(a)) return NaN;
   if (o.altRef === "agl") return ground + a;

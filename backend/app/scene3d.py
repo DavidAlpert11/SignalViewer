@@ -225,6 +225,7 @@ def scene_data(store, spec: Dict) -> Dict:
     reaches = {o.get("name"): o.get("reach") for o in want}        # INS-L: the vehicle's half size (m), where it is known
     hidden = {o.get("name") for o in want if o.get("hidden")}      # P6
     looks = {o.get("name"): o.get("track") for o in want}
+    grounded = {o.get("name") for o in want if o.get("aim") == "impact" and not o.get("alt")}      # IMP-1: where something comes down is on the ground
     measured = {o.get("name") for o in want if o.get("cls") in ("truth", "navigation", "receiver")}
     models: Dict[str, Tuple[Dict, Optional[str]]] = {str(o.get("name")): (o["model"], o.get("run")) for o in want if o.get("model") and not o.get("aim")}
     objs: List[Dict] = []
@@ -289,7 +290,7 @@ def scene_data(store, spec: Dict) -> Dict:
         o["step"] = float(np.nanmax(steps)) if np.isfinite(steps).any() else None       # how far apart the heights under it are: what is read over them says so
         g = np.asarray(got, dtype=np.float64)
         g = np.where(np.isfinite(g), g, float(np.median(H)))
-        u = np.where(np.isfinite(o["alt"]), o["alt"], g + 2.0)
+        u = g.copy() if o["name"] in grounded else np.where(np.isfinite(o["alt"]), o["alt"], g + 2.0)
         if not np.isfinite(o["yaw"]).any():
             o["yaw"] = _course(e, n)                      # no angles at all: it points along its course
         o.update(e=e, n=n, u=u, g=g)
