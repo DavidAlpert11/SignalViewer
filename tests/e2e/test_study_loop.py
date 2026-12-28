@@ -194,7 +194,7 @@ def test_the_results_folder_emptied_when_asked(pg):
     before = {n for n in os.listdir(place) if n.endswith(".csv")}
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)            # it goes there by itself first
     _flow(pg, "next")
-    pg.locator(".rc-run:enabled").click()
+    pg.locator(".rc-run[aria-disabled=false]").click()
     dlg = pg.locator(".dialog.small", has_text="Empty before round 2?")
     dlg.wait_for()
     assert "files (*.csv)" in dlg.inner_text()

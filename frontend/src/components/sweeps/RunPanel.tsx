@@ -1,12 +1,13 @@
 /* The Run screen of a study run from the app (rules T2, U; the owner, 2026-12-23: he could not find "where each thing goes").
-   From the top: the answer - what the button will run, or the round that runs - with ONE main button, *Try one*,
-   *Advanced* and *More* (RunMore); what the rounds so far say, one line each (RoundNotices); the program, and behind it the real line of the run
+   From the top: the answer - what the button will run, or the round that runs; its ONE main button, *Try one*,
+   *Advanced* and *More* are in the bar at the bottom (RunBar) -; what the rounds so far say, one line each (RoundNotices); the program, and behind it the real line of the run
    selected and the results' folder (RunSettings, CommandPreview, Folders), always open; the runs about to be sent, with how they are chosen above them (RunTable). The demo's
    controls are here too, and a table opened alone gets its study file here, with *Run from the app*. */
 import { joined, marked } from "../../i18n/drawn";
 import { onStudy } from "../../sweeps/keptStudies";
 import LoopAnswer from "./LoopAnswer";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
@@ -46,7 +47,9 @@ import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
 import { saveStudyDialog } from "./StudyPanel";
 import ConvergenceChart from "./ConvergenceChart";
-import LoopSection, { NowLine, Paused, RunButtons } from "./LoopSection";
+import LoopSection, { Paused } from "./LoopSection";
+import RunBar from "./RunBar";
+import { missingWord } from "../../sweeps/runBar";
 import PlanLine from "./PlanLine";
 import BestChecks from "./BestChecks";
 import ReachSaid from "./ReachSaid";
@@ -115,14 +118,22 @@ function OwnRounds() {
     return onPlaceRequest(go);
   }, []);
   const stop = useStopped(k, table);
+  // the bar stays at the bottom while the page over it scrolls
+  const [slot, setSlot] = useState<HTMLDivElement | null>(null);
+  const answer = useRef<HTMLDivElement>(null);
+  // asked for on the bar, shown on the page: brought into sight
+  useEffect(() => { if (advanced) document.querySelector(".sw-run .rn-adv")?.scrollIntoView({ block: "nearest" }); }, [advanced]);
+  useEffect(() => { if (tried) answer.current?.scrollIntoView({ block: "nearest" }); }, [tried]);
   return (
     <>
-      <NextRound table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)}
+      <div className="rb-page">
+      <NextRound slot={slot} table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)}
         advanced={<AdvancedButton open={advanced} onToggle={(on) => (on ? setAdvanced(true) : closeAdvanced())} />} under={advanced && <Advanced onClose={closeAdvanced}><RoundsMore k={k} table={table} /></Advanced>} />
-      {tried === "running" && <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div>}
-      {tried && tried !== "running" && <TryAnswer r={tried.r} at={tried.at} onClose={() => setTried(null)} />}
+      {tried && <div ref={answer}>{tried === "running" ? <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div> : <TryAnswer r={tried.r} at={tried.at} onClose={() => setTried(null)} />}</div>}
       <RunHow k={k}><SelectedRun k={k} s={table} /></RunHow>
       <NextTabs table={table} tab={tab} setTab={setTab} onLimit={() => setAdvanced(true)} how={<HowChosen table={table} />} />
+      </div>
+      <div className="rb-slot" ref={setSlot} />
     </>);
 }
 
@@ -155,7 +166,7 @@ function SelectedRun({ k, s }: { k: number; s: TableState }) {
 
 /** D4 / D5: why the round cannot be sent now, "" when it can - what is not given yet (`miss`), an error of the study's
  *  checks (`elsewhere`: those whose field is not on this screen, said here with their fix), a run that cannot be sent. */
-interface Stop { miss: string[]; stopped: string; quiet: boolean; elsewhere: Check[] }
+interface Stop { miss: string[]; stopped: string; quiet: boolean; elsewhere: Check[]; /** of an error whose field is on this screen */ field?: string }
 const SAID_AS_MISSING = new Set(["no_command", "no_inputs", "no_values"]);
 const HERE = new Set(["command", "program", "program_folder"]);
 function useStopped(k: number, table: TableState): Stop {
@@ -171,7 +182,7 @@ function useStopped(k: number, table: TableState): Stop {
   const used = nx?.kind === "exhausted" && !table.next.busy;                   // said in the table, with what to do
   const stopped = miss.length ? t("rcMissingTitle", { k }) : first ? saidText(t, "check", first)
     : known && (nx.problem_count > 0 || !nx.counts.runs) ? (nx.problem_count > 0 ? t("rnBlocked") : nx.held && nx.held.runs === nx.total ? t("rvAllHeld", { k: nx.held.rounds.join(", ") }) : t("rtNoneTicked")) : used ? nx.unsent ? t("rtUnsent", { k: nx.unsent.round, n: nx.unsent.runs }) : aroundSaid(t, nx.around) || (nx.rest ? t(nx.rest.how === "typed" ? "rtRestTyped" : "rtRest", { n: nx.rest.n }) : t("rtExhausted")) : none;
-  return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0 || ((used || !!none) && table.view === "next"), elsewhere };
+  return { miss, stopped, quiet: miss.length > 0 || elsewhere.length > 0 || ((used || !!none) && table.view === "next"), elsewhere, field: elsewhere.length ? undefined : errors[0]?.where?.field };
 }
 
 /** SM-E4: one run started now, apart from every round - the row selected, else the first. What it did is said under its
@@ -284,7 +295,7 @@ function OtherWays({ table }: { table: TableState }) {
 
 /** The answer: which round and how many runs, what they are, the best so far - and what is missing for it, each a link to
  *  where it is given. */
-function NextRound({ table, stop, tried, onTried, advanced, under }: { table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | "running" | null) => void; advanced: React.ReactNode; /** Advanced, open under the title */ under: React.ReactNode }) {
+function NextRound({ slot, table, stop, tried, onTried, advanced, under }: { /** the run bar's place */ slot: HTMLElement | null; table: TableState; stop: Stop; tried: TryRun | null; onTried: (r: TryRun | "running" | null) => void; advanced: React.ReactNode; /** Advanced, open under the title */ under: React.ReactNode }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useSweeps((s) => s.common.study)!;
@@ -314,19 +325,28 @@ function NextRound({ table, stop, tried, onTried, advanced, under }: { table: Ta
     : !runs ? t("rcRoundN", { k: round }) : runs === 1 ? t("rvTitleOne", { k: round }) : t("rvTitleRuns", { k: round, n: fmtInt(runs, lang) });
   const time = before(t, nx?.estimate);
   const back = cut ? { n: cut.back, of: cut.sent } : left && report?.round === round ? { n: report.back, of: report.sent } : null;
+  // nothing to run from here: a written round has its own button, late results are looked for, the rest is offered above the runs
+  const idle = written ? t("rbWritten", { k: written.round }) : look ? title : nx?.kind === "exhausted" && !!nx.rest?.how && !left ? stopped : undefined;
+  const missed = missingWord(t, miss, r.noValues.params);
+  // the press of a button that cannot run: to what is missing, never nothing
+  const go = () => {
+    if (idle !== undefined) toRunField(written ? ".rc-send" : look ? ".rn-answer" : ".rt-wrap");
+    else if (setup.length || elsewhere.length) goFlow("columns");
+    else if (miss.length) toRunField(".su-program");
+    else if (stop.field && HERE.has(stop.field)) toRunField(stop.field === "command" ? ".su-command" : ".su-program");
+    else if (stopped) toRunField(".rt-wrap");
+    else goFlow("columns");                                   // no goal
+  };
   return (
     <section className="rc-next" data-missing={miss.join(" ")} data-round={k}>
       <div className="rn-top">
         <div className="rn-said">
           <h1 className="rn-answer">{title}</h1>
-          {look ? null : running ? now && <NowLine now={now} />
+          {look || running ? null
             : left && cut?.why === "not_started" ? <p className="rn-why rn-not-started" role="alert">{cut.said}</p>
             : left ? back && <p className="rn-why rn-came-back">{t("rvBack", { n: fmtInt(back.n, lang), of: fmtInt(back.of, lang) })}{cut?.why === "disk_full" ? `. ${t("rvMakeRoom")}` : time && ` · ${time}`}</p>
               : !setup.length && !!c?.runs && <RoundMath nx={nx!} all={!stopped && (first || goal) && !tryFirst ? first || !!nx!.start ? "start" : "left" : null} />}
         </div>
-        <RunButtons k={round} none={!!written || !!look || (nx?.kind === "exhausted" && !!nx.rest?.how && !left)} first={first} stopped={stopped} runs={runs} left={left} shown={known ? nx.proposal : undefined} quiet={tryFirst || goalFirst || toAdd}
-          tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
-          advanced={advanced} more={<MoreMenu table={table} running={running || !!look} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
       </div>
       {under}
       {!running && !look && <PlanLine k={round} one={first || !!nx?.start} nx={nx} />}
@@ -334,7 +354,7 @@ function NextRound({ table, stop, tried, onTried, advanced, under }: { table: Ta
       {p && !look && <BestChecks p={p} stopped={miss.length > 0 || elsewhere.length > 0} />}
       <RoundNotices table={table} report={report} unmatched={unmatched} />
       {!!p?.slept && <p className="card-meta rc-slept" role="note">{t("rvSlept", { a: atTime(p.slept.from, lang), b: atTime(p.slept.to, lang) })}</p>}
-      {now?.paused && <Paused now={now} onGoOn={() => { void loopAct(t, "go_on"); }} onStop={() => { void loopAct(t, "stop_now"); }} />}
+      {now?.paused && <Paused now={now} />}
       {again && !written && !left && !look && !miss.length && !unmatched && (outdated || !p?.failed_round) && <p className="card-meta rc-again" data-outdated={outdated ? "1" : "0"}>{t(outdated ? "rcOutdated" : "rcAgain", { k })}</p>}
       {miss.length > 0 && <p className="card-meta rc-missing">{t("rcMissingList")}{" "}
         {setup.length > 0 && <button className="linklike rc-setup" onClick={() => goFlow("columns")}>{setup.map((m) => (m === "params" ? t("rcMissParams") : t("rcMissRange", { list: r.noValues.params.join(", ") }))).join(", ")}</button>}
@@ -345,9 +365,13 @@ function NextRound({ table, stop, tried, onTried, advanced, under }: { table: Ta
       {r.noValues.scenarios.length > 0 && <p className="card-meta sw-warn rc-no-values">{t("rcNoValues", { list: r.noValues.scenarios.join(", ") })}{" "}
         <button className="linklike" onClick={() => goFlow("columns")}>{t("rcNoValuesGo")}</button></p>}
       {!goal && !toAdd && <GoalNeeded first={first} outputs={!tryFirst} main={goalFirst} />}
-      <LoopSection k={k} stopped={stopped} missing={quiet} unmatched={unmatched} />
+      <LoopSection k={k} unmatched={unmatched} />
       {typed && <TypedSaid typed={typed} />}
       {!running && <TableChanges />}
+      {slot && createPortal(<RunBar k={round} first={first} said={title} stopped={missed || (stopped && !quiet ? t("rxFixFirst", { why: stopped }) : stopped)} go={go} quiet={quiet} idle={idle}
+        runs={runs} left={left} shown={known ? nx.proposal : undefined} outline={tryFirst || goalFirst || toAdd} estimate={nx?.estimate}
+        tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
+        advanced={advanced} more={<MoreMenu table={table} running={running || !!look} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />, slot)}
     </section>
   );
 }

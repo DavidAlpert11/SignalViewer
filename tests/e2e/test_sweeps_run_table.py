@@ -189,7 +189,7 @@ def test_a_csv_out_changed_and_in_again_and_the_changes_of_another_proposal(pg):
 def test_my_optimizer_is_asked_by_a_press_and_a_later_round_is_shown(pg):
     _open_case(pg, "next_optimizer")
     _flow(pg, "next")
-    pg.wait_for_selector(".rc-run[data-runs]:enabled")
+    pg.wait_for_selector(".rc-run[data-runs][aria-disabled=false]")
     pg.locator(".rc-run").click()
     dlg = pg.locator(".dialog.small")
     pg.wait_for_function("window.__svStudy.state().loopProgress?.points.length === 1 && !window.__svStudy.state().loopProgress.running", timeout=120000)

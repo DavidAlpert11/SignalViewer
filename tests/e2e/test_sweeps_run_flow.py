@@ -43,7 +43,7 @@ def _step(pg, flow):
 def _round(pg, n):
     """One more round from Run, back in the table."""
     _step(pg, "next")
-    pg.locator(".rn-go .rc-run:not([disabled])").first.click()
+    pg.locator(".rn-go .rc-run[aria-disabled=false]").first.click()
     pg.wait_for_timeout(500)
     if pg.locator(".dialog-foot .btn.primary").count():                 # the rename is saved with it
         pg.locator(".dialog-foot .btn.primary").click()
@@ -130,7 +130,7 @@ def test_a_written_round_a_stop_and_a_start_over(pg, tmp_path):
     (tmp_path / "slow").write_text("")
     pg.wait_for_selector("[data-testid=sw-places]")                          # (its results open by themselves)
     _step(pg, "next")
-    pg.locator(".rn-go .rc-run:not([disabled])").click()
+    pg.locator(".rn-go .rc-run[aria-disabled=false]").click()
     pg.wait_for_function("window.__svStudy.state().loopProgress?.now?.running > 0", timeout=30000)
     pg.locator(".lp-stop-now").click()
     pg.wait_for_function("!window.__svStudy.state().loopProgress.running", timeout=30000)
@@ -150,7 +150,7 @@ def test_a_written_round_a_stop_and_a_start_over(pg, tmp_path):
         shown = _plain(pg.locator(".app").inner_text())
         assert "★" not in shown and "combinations" not in shown.split("Results")[-1][:300], (flow, shown[:900])
     _step(pg, "next")
-    pg.locator(".rn-go .rc-run:not([disabled])").click()
+    pg.locator(".rn-go .rc-run[aria-disabled=false]").click()
     pg.wait_for_function("window.__svStudy.state().loopProgress?.now?.running > 0", timeout=30000)
     pg.locator(".lp-stop-now").click()
     pg.wait_for_function("!window.__svStudy.state().loopProgress.running", timeout=30000)
@@ -181,7 +181,7 @@ def test_the_screen_stays_where_the_person_went_while_a_round_comes_in(pg, tmp_p
     pg.route("**/api/sweeps/whole-table", late)
     calls = []
     pg.on("response", lambda r: calls.append(r.url) if "whole-table" in r.url else None)
-    pg.locator(".rn-go .rc-run:not([disabled])").first.click()
+    pg.locator(".rn-go .rc-run[aria-disabled=false]").first.click()
     pg.wait_for_function("window.__svStudy.state().loopProgress?.points.length === 2 && !window.__svStudy.state().loopProgress.running", timeout=60000)
     end = time.time() + 30
     while not calls and time.time() < end:                                     # (the round's rows came: its table is read, and Results is about to open)
@@ -200,7 +200,7 @@ def test_a_result_that_lands_late_is_read_by_itself(pg, tmp_path):
     pg.evaluate("p => window.__svRequestStudy(p)", path)
     pg.wait_for_function("window.__svStudy.state().study")
     _step(pg, "next")
-    pg.locator(".rn-go .rc-run:not([disabled])").first.click()
+    pg.locator(".rn-go .rc-run[aria-disabled=false]").first.click()
     pg.wait_for_function("window.__svStudy.state().loopProgress?.arriving && !window.__svStudy.state().loopProgress.running", timeout=60000)
     pg.wait_for_selector(".rn-answer:has-text('nothing came back yet - still looking')")
     said = pg.locator(".sw-study-wrap").inner_text()
@@ -271,7 +271,7 @@ def test_a_round_over_before_the_page_asked_opens_results(pg, tmp_path):
     pg.evaluate("p => window.__svRequestStudy(p)", path)
     pg.wait_for_function("window.__svStudy.state().study")
     _step(pg, "next")
-    pg.wait_for_selector(".rn-go .rc-run:not([disabled])")
+    pg.wait_for_selector(".rn-go .rc-run[aria-disabled=false]")
     seen = []
 
     def over():

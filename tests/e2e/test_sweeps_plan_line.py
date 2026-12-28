@@ -74,7 +74,7 @@ def test_the_number_stays_and_until_it_converges_runs_to_its_end(pg):
     # before round 1: the line says what it takes and that it runs this round
     plan = pg.locator(".rn-plan")
     assert plan.locator(".tk-how").input_value() == "first" and plan.locator(".tk-n").input_value() == "4"
-    assert plan.locator(".lp-run-mode").input_value() == "round" and pg.locator(".lp-stop-when").count() == 0
+    assert pg.locator(".lp-run-mode").input_value() == "round" and pg.locator(".lp-stop-when").count() == 0
     assert pg.locator(".rn-reach").count() == 0
     _shot(pg, "before-en")
     _press(pg, ".su-send-btn")

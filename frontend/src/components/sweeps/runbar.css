@@ -1,0 +1,31 @@
+/* SWP-5: the run bar (RunBar.tsx) at the bottom of the Run step: the page scrolls over it and ends above it. */
+.rn > .sw-center:has(.rb-slot) { padding: 0; gap: 0; overflow: hidden; }
+.rn > .sw-center > .sw-run:has(> .rb-slot) { gap: 0; }
+.rn .sw-run > .rb-page { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-2); padding: 10px 12px; }
+.rb-page > * { flex: none; }
+
+.rb.rn-go { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--sp-4);
+  min-height: 68px; padding: var(--sp-1_5) var(--sp-4); background: var(--panel); border-top: 1px solid var(--line-strong); }
+.rb-words { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; text-align: end; }
+.rb-said { font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
+.rb-sub { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 var(--sp-2); color: var(--muted); font-variant-numeric: tabular-nums; }
+.rb-sub > * + *:not(.rb-mode)::before { content: "· "; }
+.rb-why { color: var(--warn); text-align: end; white-space: normal; }
+.rb-mode { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.rb-mode select { max-width: 100%; }
+.rb-mid { display: flex; align-items: center; justify-content: center; gap: var(--sp-3); }
+/* the round button and its word are one press; the disc alone is painted */
+.rb .rb-play.btn { display: inline-flex; align-items: center; gap: var(--sp-2); height: auto; min-height: 52px; padding: 2px var(--sp-2); border: 0; border-radius: 28px;
+  background: none; color: var(--ink-strong); font-size: var(--fs-xl); font-weight: 600; white-space: nowrap; }
+.rb .rb-play.btn:hover { background: var(--panel-2); opacity: 1; }
+.rb .rb-play.btn[aria-disabled=true] { opacity: .45; cursor: pointer; }
+.rb-disc { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--select); color: var(--ink-strong); }
+.rb .rb-play.primary .rb-disc { background: var(--select); color: var(--select-ink); }
+.rb .rb-disc svg { width: 26px; height: 26px; }
+.rb-stop-both { display: inline-flex; align-items: center; }
+.rb-side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.rb-far { color: var(--ink); font-variant-numeric: tabular-nums; flex-basis: 100%; }
+.rb-progress { position: absolute; top: -1px; inset-inline: 0; height: 3px; background: var(--line); }
+.rb-progress i { display: block; height: 100%; background: var(--select); transition: width .3s; }
+/* a narrow window: the words shorten, the button stays */
+@media (max-width: 1100px) { .rb.rn-go { gap: var(--sp-2); padding-inline: var(--sp-2); } .rb-long { display: none; } .rb .rb-play.btn { font-size: var(--fs-base); } }

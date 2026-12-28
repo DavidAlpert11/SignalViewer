@@ -22,8 +22,7 @@ export function AdvancedButton({ open, onToggle }: { open: boolean; onToggle: (o
 export function MoreMenu({ table, running, any }: { table: TableState; running: boolean; any: boolean }) {
   const t = useT();
   const items: MenuItem[] = [
-    ...(running ? [{ label: t("lpStopAfter"), title: t("lpStopAfterHint"), run: () => { void loopAct(t, "stop"); } },
-      { label: t("nrMergeNow"), title: t("nrMergeNowTip"), run: () => { void mergeRound(t).then(table.again); } }] : []),
+    ...(running ? [{ label: t("nrMergeNow"), title: t("nrMergeNowTip"), run: () => { void mergeRound(t).then(table.again); } }] : []),
     ...(any ? [{ label: t("lpStartOverBtn"), title: t("lpResetHint"), disabled: running, run: () => { void loopAct(t, "reset"); } }] : []),
   ];
   if (!items.length) return null;
