@@ -369,3 +369,14 @@ def test_the_number_at_once_a_pause_and_go_on_are_taken_while_it_runs(tmp_path):
     over(p)
     starts = [a for a, _ in journal(tmp_path)]
     assert max(sum(1 for a, b in journal(tmp_path) if a <= t < (b or 1e18)) for t in starts) == 3
+
+
+def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):
+    p = make(tmp_path, "1:1:3")
+    loop.start_background(S.load(p), "next")                     # nobody asks: no page
+    until(lambda: not loop.busy(S.load(p)))
+    assert jobs.entries()[0]["unseen"] is True
+    client.get("/api/sweeps/running")                            # a page is there
+    ran(p)
+    over(p)
+    assert jobs.entries()[0]["unseen"] is False

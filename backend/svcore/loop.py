@@ -2860,7 +2860,7 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
     listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), at_once=int(typed) if typed else None,
                   cores_per_run=per if isinstance(per, int) and not isinstance(per, bool) and per > 1 else 1,
                   limit=None if sending or ask.get("action") == "next" else _limit_said(s, ask.get("max_rounds")), left=L.workers(s) or 0,
-                  here=L.workers(s) is not None, workers=L.workers(s))
+                  here=L.workers(s) is not None, workers=L.workers(s), demo=s.demo is not None)
     jobs.write(listed)
     with runner(s):
         if sending:
@@ -2877,7 +2877,7 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
         if "refused" in said:                          # nothing was started: it is not something that ran
             jobs.remove(listed["id"])
             return 0
-        jobs.write({**listed, "ended_at": outside.now(), "error": ERRORS.get(key),
+        jobs.write({**listed, "ended_at": outside.now(), "error": ERRORS.get(key), "unseen": jobs.unseen(),
                     "how": how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else (now[-1].get("stop") if now else None) or "done")})
     return 0
 

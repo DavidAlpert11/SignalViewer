@@ -25,7 +25,8 @@ from svcore.launch import basics
 
 PRIORITIES = ("first", "normal", "free")
 LOOK_S = 1.0                      # the list is read at most so often while runs wait for their turn
-SEEN_EVERY_S = 30.0
+SEEN_EVERY_S = 5.0
+UNSEEN_S = 25.0                   # no open page for so long (the page asks every 10 s): what ends now is told when one opens
 
 
 def folder() -> str:
@@ -107,7 +108,7 @@ def entries() -> List[Dict[str, Any]]:
         if not e.get("ended_at") and e.get("host") == study_lock.host() and not alive(e):
             e = read(e["id"]) or e                        # (it may have written its end as it left)
             if not e.get("ended_at"):
-                e.update(ended_at=time.time(), how="died")
+                e.update(ended_at=time.time(), how="died", unseen=unseen())
                 write(e)
         out.append(e)
     return sorted(out, key=lambda e: e.get("began") or 0)
@@ -299,6 +300,10 @@ def seen() -> None:
             f.write("")
     except OSError:
         pass
+
+
+def unseen() -> bool:
+    return time.time() - seen_at() > UNSEEN_S
 
 
 def seen_at() -> float:
