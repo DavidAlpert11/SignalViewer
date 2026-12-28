@@ -934,7 +934,6 @@ p.tp-boss-frame { padding: 18px; }
 .ec-say .ec-good.sw-warn { color: var(--warn); }
 .ec-say .sw-goal-count .sw-answer-n { font-size: inherit; font-weight: inherit; color: inherit; }
 .ec-say .sw-goal-count b { color: var(--ink); }
-.ec-used { margin: var(--sp-0_5) 0 0; }
 .ec-acts { display: flex; gap: var(--sp-2); flex: none; }
 .ec-part { border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); padding: var(--sp-3) var(--sp-5) var(--sp-4); max-width: 760px; }
 .ec-part-head { display: flex; align-items: center; gap: var(--sp-2); }
