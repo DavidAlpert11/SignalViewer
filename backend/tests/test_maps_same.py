@@ -10,8 +10,8 @@ import pytest
 from maps_recorder import answers, record
 
 WAS = os.path.join(os.path.dirname(__file__), "data", "objects_maps_1_64.json")
-# written down on Linux: of two moments with one largest error another system's last digit chooses the other (the error itself is held)
-TIES, TIME_OF_LARGEST = sys.platform != "linux", re.compile(r"\.t_max_abs$|\.errors\..*\.t\[\d+\]$")
+# written down on Linux: of two moments with one largest value (a drawn line keeps the extremes) another system's last digit chooses the other (the value itself is held)
+TIES, TIME_OF_LARGEST = sys.platform != "linux", re.compile(r"\.t_max_abs$|\.(errors|values)\..*\.t\[\d+\]$")
 
 
 def _differs(a, b, at=""):

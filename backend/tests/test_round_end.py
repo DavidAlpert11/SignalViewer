@@ -10,7 +10,7 @@ import sys
 
 import pandas as pd
 import pytest
-from study_clock import no_waiting, time  # noqa: F401
+from study_clock import no_waiting, real, time  # noqa: F401
 from fastapi.testclient import TestClient
 
 from svcore import launcher as L
@@ -188,6 +188,7 @@ def test_merge_now_on_a_queued_round_then_its_final_merge(tmp_path, capsys):
     assert _merges(tmp_path) == 3
 
 
+@real
 def test_a_round_stopped_halfway_then_merged(tmp_path):
     """A local round stopped while two of its four runs still run: Merge now gives the two that came back and lists
     the other two."""

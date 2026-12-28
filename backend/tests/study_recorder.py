@@ -9,6 +9,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 
@@ -272,8 +273,11 @@ def differ(was, now, at=()):
 
 
 def record(name):
-    with tempfile.TemporaryDirectory(prefix="sv-studies-") as d:
+    d = tempfile.mkdtemp(prefix="sv-studies-")
+    try:
         return run_case(name, os.path.realpath(d))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)               # (Windows may hold a file of it a moment longer: no fault of the study's)
 
 
 def read(path):

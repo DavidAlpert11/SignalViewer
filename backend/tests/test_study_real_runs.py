@@ -18,6 +18,7 @@ REAL = {
         "test_a_real_run_leaves_what_it_left_in_1_64": "an own program, one run at a time, a failed one sent again; a farm's queue, asked; a wrapper",
         "test_the_studys_own_command_line_in_real_processes": "the pool of processes of {{study_cli}}, to its end"},
     "test_launcher_run.py": {"test_a_time_limit_per_run_stops_it_and_says_so": "a run ended at its time limit, two at a time"},
+    "test_round_end.py": {"test_a_round_stopped_halfway_then_merged": "merged while two of four runs still work"},
     "test_rb1_wrap_timeout.py": {"test_a_hung_wrap_run_is_ended_at_its_limit_and_said": "a run of {{study_cli}} wrap ended at its own limit, with its child"},
     "test_launcher_ends.py": {
         "test_the_queue_check_turns_a_run_gone_from_the_queue_into_missing": "a farm: results that come later, a run that waits in the queue and leaves it",

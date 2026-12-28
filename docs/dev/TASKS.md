@@ -44,7 +44,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | 0.3 | The card of an operation, one done as the pattern | merged b46ee6b2 (`svcore/operations/`, ARCHITECTURE.md *The card of an operation*) |
 | A | ARCH-3: every operation a card | done 2026-12-28: 33 cards, a new operation is one file and its test. Left: *After wave 1* below |
 | B | ARCH-2: the study engine | done 2026-12-28: `launcher.py` is the door of `svcore/launch/`; studies in the tests by a clock of their own (`tests/study_clock.py`), one real run of each kind stays (`test_study_real_runs.py`) |
-| C | TST-1, ARCH-2: build and layers | done 2026-12-28; seen on GitHub: packages in 15 minutes, the update tests on them green on the three systems, the backend tests red (pytest 9.2, newer pydantic, Windows' line ends: fixed, 5,980 green here with GitHub's own versions). Left: a green run there, then `nightly.yml` once |
+| C | TST-1, ARCH-2: build and layers | done 2026-12-28; seen on GitHub: packages in 15 minutes, the update tests on them green on the three systems, the backend tests red (pytest 9.2, newer pydantic, Windows' line ends: fixed, 5,980 green here with GitHub's own versions). The second run: 4 of about 18,000 red, all of the tests' own, fixed. Left: a green `nightly.yml` |
 | D | ARCH-2: typed answers of objects and maps | done 2026-12-28: 29 routes, `frontend/src/api.gen.ts`; two rules without a shared table (a distance in words, `comparable`) |
 | E | MENU-1 and the small ones of OPEN-1 | in work since 2026-12-28, branch `claude/v165-E` |
 | I | CMP-1 (*Second proposal* and his two corrections) | approved 2026-12-27; as P |
@@ -73,6 +73,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
   (`test_sweeps_mid_study.py`, once on a loaded machine; alone green). Not of 1.65.
 - `frontend/src/api.ts` writes the types of the operations' cards by hand though the route declares them: the operations' routes in a file of their own, in `make_api_types.py` AREAS.
 - Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
+- Tests: the studies' own clock can jump while the test itself works, on a loaded machine (`study_clock.py`: patience 2 s; seen once on GitHub, `test_round_end` halfway, now `@real`). A second one: raise the patience, do not mark test after test.
 - Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. `python tools/make_test_map.py` again when wave 2 is merged.
 
 ## Open beside 1.65
