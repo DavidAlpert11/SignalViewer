@@ -9,7 +9,8 @@ practical steps are the skills `sv-checks`, `sv-ui` (anything a user sees) and `
 
 - First: `git log -1 --oneline`. The brief names the commit to start from; if you are not on it, `git reset --hard <it>` (your
   worktree is new and holds nothing). Make your branch: `git switch -c agent/<task>`. `frontend/node_modules` is not there: link it,
-  `ln -s "$(git worktree list | head -1 | cut -d' ' -f1)/frontend/node_modules" frontend/node_modules`; never commit the link.
+  `ln -s "$(git worktree list | head -1 | cut -d' ' -f1)/frontend/node_modules" frontend/node_modules`; never commit the link, and never run `npm ci` / `npm install` or
+  delete anything through it: it is everybody's.
 - Touch only the files the brief says are yours. Something needed elsewhere: say so in the report, do not do it.
 - Read the code you change and every caller of it. Extend what is there; one way to do a thing.
 - A test for each behaviour you add or change. A failing check is yours to fix, by its cause: never skip or weaken a test.
