@@ -1,4 +1,4 @@
-"""T2: the ways of the Columns screen - *Good when* is a cell opened by a press, the rarer parts are lines of *More*, what is
+"""T2: the ways of the Columns screen - *Good when* is a cell opened by a press, the other parts are buttons under the table, what is
 set once for a column is in its row's menu. The tests go through these, so a change of the way is a change here."""
 PARTS = {"goal": "More on the goal", "goals": "Several goals", "links": "Linked parameters", "conditions": "Conditions on the inputs",
          "options": "Design choices", "mc": "Monte Carlo", "scenarios": "Scenario values that count", "new": "New columns",
@@ -42,12 +42,22 @@ def weight(pg, col, value):
     box.press("Enter")
 
 
+def new_column(pg, name):
+    """A column named: in the box of *How do you want to begin?* on a study with none, else in the table's empty row."""
+    pg.wait_for_selector(".bg-names, .pl-new")
+    box = pg.locator(".bg-names") if pg.locator(".bg-names").count() else pg.locator(".pl-new")
+    box.click()
+    box.fill(name)
+    box.press("Enter")
+
+
 def part(pg, name):
-    """A rarer part on the page (*More* ▸ its name)."""
+    """A rarer part on the page: its button under the table, else *All tools…*."""
     if not pg.locator(f".ec-part[data-part={name}]").count():
-        pg.locator(".ec-more").click()
-        if not pg.locator(".menu.ctx button", has_text=PARTS[name]).count():      # (rarely needed: under *All tools…*)
-            pg.locator(".menu.ctx [data-cmd=sw-all-tools]").click()
-        pg.locator(".menu.ctx button", has_text=PARTS[name]).first.click()
+        if pg.locator(f".ec-part-btn[data-part={name}]").count():
+            pg.locator(f".ec-part-btn[data-part={name}]").click()
+        else:
+            pg.locator(".ec-tools").click()
+            pg.locator(".menu.ctx button", has_text=PARTS[name]).first.click()
         pg.wait_for_selector(f".ec-part[data-part={name}]")
     return pg.locator(f".ec-part[data-part={name}]")

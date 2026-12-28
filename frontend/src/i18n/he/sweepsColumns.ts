@@ -119,5 +119,5 @@ export const he: typeof en = {
   bgTemplateGo: "לבחור הגדרה",
   bgExample: "דוגמה",
   bgExampleGo: "להתחיל מהדוגמה",
-  bgAtMost: "לכל היותר {v}",
+  bgAtMost: "לכל היותר {v}", bgSmaller: "עדיף קטן יותר", bgExRange: "20 עד 80 בקפיצות של 5",
 };

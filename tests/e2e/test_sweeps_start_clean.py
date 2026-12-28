@@ -6,6 +6,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import new_column  # noqa: E402
 from test_features import env, goto_folder, pg, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
 from test_sweeps_workspace import _command, _field, _flow, _folds, _more, _to_sweeps  # noqa: E402
@@ -16,8 +17,7 @@ CMD = "(document.querySelector('.sw-run .su-command')?.value ?? '')"
 def test_a_brace_offers_what_can_be_put_in_and_ready_commands_are_in_sight(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
-    pg.locator(".pl-new").click()
-    _field(pg, ".pl-new", "azimuth")
+    new_column(pg, "azimuth")
     pg.wait_for_selector(".pl-cols tr[data-col=azimuth]")
     _flow(pg, "next")
     assert "Program.exe -o {{results_dir}}" in pg.locator(".su-ready-cmd[data-preset=pairs]").inner_text()   # nothing to remember

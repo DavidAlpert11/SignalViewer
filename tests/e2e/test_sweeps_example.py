@@ -6,6 +6,7 @@ import json
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import new_column  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _field, _to_sweeps  # noqa: E402
 
@@ -38,11 +39,9 @@ def test_the_example_stays_is_copied_and_put_in(pg):
     pg.locator(".ss-back").first.click()
     # Columns: the values cell
     pg.locator(".sw-start-nothing").click()
-    pg.locator(".pl-new").click()
     for n in ("azimuth", "wind"):
-        _field(pg, ".pl-new", n)
+        new_column(pg, n)
         pg.wait_for_selector(f".pl-cols tr[data-col={n}]")
-        pg.locator(".pl-new").click()
     cell = pg.locator(".pl-cols tr[data-col=azimuth] .pl-text")
     top = pg.locator(".pl-cols tr[data-col=wind]").bounding_box()["y"]
     cell.click()

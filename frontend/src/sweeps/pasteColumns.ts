@@ -65,7 +65,7 @@ export function namesTyped(text: string): string[] | null {
 
 /** The finished table shown on a study with no column (BeginWays): what each column is, the values to run, what is asked. */
 export const EXAMPLE_COLUMNS = [
-  { name: "angle", role: "param", values: "20:5:80", shown: "20 to 80 step 5" },
+  { name: "angle", role: "param", values: "20:5:80" },
   { name: "mode", role: "param", values: "soft, hard" },
   { name: "wind", role: "hold", values: "0, 5, 10" },
   { name: "miss", role: "output", values: "" },

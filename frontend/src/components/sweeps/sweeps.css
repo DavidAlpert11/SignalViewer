@@ -1003,6 +1003,7 @@ p.tp-boss-frame { padding: 18px; }
 .ec-parts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .ec-part-btn[aria-expanded="true"] { border-color: var(--select); color: var(--ink-strong); }
 .ec-part-btn[data-used] { font-weight: 600; }
+.sw-plan-center:has(.bg-begin) .ec-say { min-height: 0; }
 .bg-begin { display: flex; flex-direction: column; gap: var(--sp-4); max-width: 1200px; }
 .bg-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--sp-3); }
 .bg-way { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-5); border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); }

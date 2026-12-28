@@ -38,7 +38,7 @@ def _names(pg, names):
 
 def test_a_header_pasted_names_added_and_the_header_copied(pg):
     _nothing(pg)
-    assert pg.locator(".pl-paste-header").is_visible() and pg.locator(".pl-copy-header").is_disabled()
+    assert pg.locator(".bg-names").is_visible() and pg.locator(".pl-paste-header, .pl-cols").count() == 0
     _paste(pg, "Kp,Ki,wind,miss_m\r\n")
     _names(pg, "Kp,Ki,wind,miss_m")
     assert pg.evaluate(f"{STUDY}.tables[0].roles.miss_m") == "output"          # each name's kind is guessed

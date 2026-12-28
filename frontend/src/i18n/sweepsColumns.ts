@@ -120,5 +120,5 @@ export const en = {
   bgTemplateGo: "Choose a set-up",
   bgExample: "Example",
   bgExampleGo: "Start from this example",
-  bgAtMost: "at most {v}",
+  bgAtMost: "at most {v}", bgSmaller: "smaller is better", bgExRange: "20 to 80 step 5",
 };

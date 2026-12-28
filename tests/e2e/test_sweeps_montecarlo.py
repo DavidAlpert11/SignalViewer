@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from columns_ui import optimize, part  # noqa: E402
+from columns_ui import new_column  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_flow import _open_table  # noqa: E402
 from test_sweeps_workspace import _field, _flow, _folds, _idle, _to_sweeps  # noqa: E402
@@ -35,10 +36,7 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
-    pg.locator(".pl-paste-header").click()
-    dlg = pg.locator(".dialog.small", has_text="header line")
-    dlg.locator("input").fill("Kp,Kd,wind,err")
-    dlg.locator(".btn.primary").click()
+    new_column(pg, "Kp,Kd,wind,err")
     pg.wait_for_selector(".pl-cols tr[data-col='err']")
     _field(pg, ".pl-cols tr[data-col='Kp'] .pl-text", "1:1:3")
     _field(pg, ".pl-cols tr[data-col='wind'] .pl-text", "0, 5")

@@ -13,6 +13,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from columns_ui import limit, optimize, part  # noqa: E402
+from columns_ui import new_column  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _checked, _tools  # noqa: E402
 from test_sweeps_workspace import _each_run, _command, _next_round, _field, _flow, _folds, _idle, _run_tab, _to_sweeps  # noqa: E402
@@ -67,10 +68,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
     pg.wait_for_selector("[data-part=setup]")
-    pg.locator(".pl-paste-header").click()
-    dlg = pg.locator(".dialog.small", has_text="header line")
-    dlg.locator("input").fill(HEADER)
-    dlg.locator(".btn.primary").click()
+    new_column(pg, HEADER)
     pg.wait_for_selector(".pl-cols tr[data-col='phase_margin'][data-role=output]")
     for name, role in (("Kp", "param"), ("Kd", "param"), ("wind", "hold"), ("energy", "output")):
         assert pg.locator(f".pl-cols tr[data-col='{name}']").get_attribute("data-role") == role, name

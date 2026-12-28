@@ -39,8 +39,8 @@ export default function BeginWays() {
         <table>
           <thead><tr><th>{t("swColumn")}</th><th>{t("swRole")}</th><th>{t("plEnvelope")}</th><th>{t("ecGood")}</th></tr></thead>
           <tbody>{EXAMPLE_COLUMNS.map((c) => (
-            <tr key={c.name}><td><bdi dir="ltr">{c.name}</bdi></td><td>{role(c.role)}</td><td>{c.values && <bdi dir="ltr">{"shown" in c ? c.shown : c.values}</bdi>}</td>
-              <td>{c.role === "output" && joined([t("bgAtMost", { v: EXAMPLE_AT_MOST }), t("gwSmaller")], ", ")}</td></tr>))}</tbody>
+            <tr key={c.name}><td><bdi dir="ltr">{c.name}</bdi></td><td>{role(c.role)}</td><td>{c.name === "angle" ? <bdi>{t("bgExRange")}</bdi> : c.values && <bdi dir="ltr">{c.values}</bdi>}</td>
+              <td>{c.role === "output" && joined([t("bgAtMost", { v: EXAMPLE_AT_MOST }), t("bgSmaller")], ", ")}</td></tr>))}</tbody>
         </table>
         <button type="button" className="btn outline sm bg-example-go" onClick={() => editStudy(exampleColumns)}>{t("bgExampleGo")}</button>
       </section>

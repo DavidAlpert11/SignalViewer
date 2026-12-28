@@ -108,7 +108,7 @@ function OwnRounds() {
   const [tab, setTab] = useState<Tab>("runs");
   const [advanced, setAdvanced] = useState(false);
   // closed by its ✕ or Esc: the keyboard is back on the button that opened it
-  const closeAdvanced = () => { setAdvanced(false); document.querySelector<HTMLElement>(".sw-run .rn-adv-btn")?.focus(); };
+  const closeAdvanced = () => { (document.activeElement as HTMLElement | null)?.blur(); setAdvanced(false); document.querySelector<HTMLElement>(".sw-run .rn-adv-btn")?.focus(); };
   // Ctrl+K "Scenarios for each proposed point" is in Advanced: opened for it (ScenarioChoice takes the request)
   useEffect(() => {
     const go = () => { if (takePlace("map")) setTab("map"); if (placeAsked() === "scenarios") setAdvanced(true); };

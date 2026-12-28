@@ -29,6 +29,7 @@ export function PageHead({ answer, lead, good, primary }: { answer: ReactNode; l
  *  closed: on *All tools…*). */
 function closePart() {
   const id = useSweeps.getState().columnsPart;
+  (document.activeElement as HTMLElement | null)?.blur();              // what is being typed there is written first
   openPart(null);
   if (id) requestAnimationFrame(() => (document.querySelector<HTMLElement>(`.ec-part-btn[data-part="${id}"]`) ?? document.querySelector<HTMLElement>(".ec-tools"))?.focus());
 }

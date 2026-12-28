@@ -137,8 +137,9 @@ def test_the_number_stays_and_until_it_converges_runs_to_its_end(pg):
     saved = json.load(open(path, encoding="utf-8"))
     assert saved["next"]["run"] == "converge" and [len(r["proposals"]) for r in saved["history"]][2:] == [7, 7]
     # the last round sent says why, too
-    pg.locator(".rm-more").click()
-    pg.locator(".menu.ctx button", has_text="The runs of round 4").click()
+    tab = pg.locator(".nr-tabbar [data-tab=sent]")
+    assert tab.inner_text() == "The runs of round 4"
+    tab.click()
     pg.wait_for_selector(".nr-runs td.rt-why span[data-kind]")
     _shot(pg, "sent-en")
     # (limits in a Hebrew sentence keep their own direction)

@@ -1,5 +1,6 @@
 """A calmer *More* (the owner, 2026-12-25): what people used is in front, the rest one press further under *All tools…* - and the command
-palette finds each by its name. Nothing is gone, and what cannot apply to the study in hand is in neither."""
+palette finds each by its name. Nothing is gone, and what cannot apply to the study in hand is in neither. SWP-1 (2026-12-28):
+in *Columns and goal* and *Run* what fits is in sight - the parts as buttons under the table, the tabs above the runs."""
 import pytest
 
 pytest.importorskip("playwright.sync_api")
@@ -23,6 +24,16 @@ def _menu(pg, button):
         pg.keyboard.press("Escape")
     pg.wait_for_selector(".menu.ctx", state="detached")
     return front[:-1], all_
+
+
+def _row(pg):
+    """(the parts' buttons under Columns' table, the lines of its *All tools…*)"""
+    front = [x.strip() for x in pg.locator(".ec-part-btn").all_inner_texts()]
+    pg.locator(".ec-tools").click()
+    rest = [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()]
+    pg.keyboard.press("Escape")
+    pg.wait_for_selector(".menu.ctx", state="detached")
+    return front, rest
 
 
 def _palette(pg, name, there):
@@ -50,7 +61,8 @@ def test_more_has_what_people_need_and_all_tools_the_rest(pg):
     _palette(pg, "Table tools", ".ec-part[data-part=tools]")
     _palette(pg, "Monte Carlo", ".ec-part[data-part=mc]")
     _palette(pg, "Scenario values that count", ".ec-part[data-part=scenarios]")
-    front, rest = _menu(pg, ".ec-more")
+    pg.locator(".ec-part-close").click()                                           # (a part few need has its button only while open)
+    front, rest = _row(pg)
     assert rest == ["Monte Carlo", "Scenario values that count", "Table tools"] and not set(rest) & set(front)
     part(pg, "tools")
     # no scenario, no assumption, no table to decide by: *Decide* is one of the rest
@@ -62,23 +74,26 @@ def test_more_has_what_people_need_and_all_tools_the_rest(pg):
     assert "Decide, in full" not in front and rest[0] == "Decide, in full", (front, rest)
 
 
-def test_a_study_that_runs_a_program_has_monte_carlo_in_front(pg):
+def test_a_study_that_runs_a_program_has_monte_carlo_in_sight(pg):
     _open_case(pg, "next_near")
     _flow(pg, "columns")
-    front, rest = _menu(pg, ".ec-more")
-    assert "Monte Carlo" in front and {"The study's name", "Scenario values that count", "Paste a header line…"} & set(rest) and "The study's name" in rest, (front, rest)
+    front, rest = _row(pg)
+    assert {"Conditions on the inputs", "Linked parameters", "Design choices", "Monte Carlo", "More on the goal"} <= set(front), front
+    assert "The study's name" in rest and not set(rest) & set(front), (front, rest)
     assert not [x for x in front + rest if x.startswith("Template")]                 # (both are where *Save* is)
     _palette(pg, "The study's name", ".ec-part[data-part=name]")
 
 
-def test_run_has_its_rounds_in_front_once_there_are_any(pg):
+def test_run_has_its_tabs_in_sight_once_there_are_rounds(pg):
     _open_case(pg, "next_near")
     _flow(pg, "next")
-    front, rest = _menu(pg, ".rm-more")
-    assert "Rounds so far" not in front and rest == ["Map and suggested combinations"]
+    tabs = lambda: [x.strip() for x in pg.locator(".nr-tabbar [role=tab]").all_inner_texts()]
+    assert tabs() == ["Next runs", "Map"] and pg.locator(".rm-more").count() == 0        # nothing to start over yet
     _round(pg, 1)
     _flow(pg, "next")
-    front, rest = _menu(pg, ".rm-more")
-    assert front.index("Rounds so far") <= 1 and rest == ["Map and suggested combinations"]
+    pg.wait_for_selector(".nr-tabbar [data-tab=rounds]")
+    assert tabs() == ["Next runs", "The runs of round 1", "Rounds so far", "Map"], tabs()
+    front = [x.strip() for x in pg.locator(".rm-more").all_inner_texts()]
+    assert front == ["More ▾"]
     _flow(pg, "columns")
     _palette(pg, "Map and suggested", ".nr-tabs[data-tab=map]")
