@@ -31,7 +31,7 @@ import pandas as pd
 
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
-from svcore.launch import manager, outside, pace
+from svcore.launch import jobs, manager, outside, pace
 from svcore import objective as goals
 from svcore import study as studies
 from svcore import around, branches, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
@@ -43,6 +43,10 @@ _STOP: Dict[str, bool] = {}
 _STOP_NEXT: Set[str] = set()              # Stop now pressed while the round was still being written: ended as soon as it is sent
 _HEAR = threading.RLock()                 # what a manager left is taken once
 _MANAGING: Dict[str, Dict[str, Any]] = {}  # in the manager process: study -> what it tells the app (manager.tell)
+_ENTRY: Dict[str, Dict[str, Any]] = {}     # ... -> its line in the list of what runs (jobs.py)
+_ALONE: Set[str] = set()                   # ... its paused round was stopped: nobody was there
+ENTRY_EVERY_S = 2.0
+MAX_ROUNDS_UNSAID = 30                     # one press never goes on for ever: a study that sets no number of rounds, runs or hours
 Measure = Callable[[studies.Study], Dict[str, Any]]
 
 
@@ -95,7 +99,7 @@ def _hear_stop(s: studies.Study, ended: threading.Event) -> None:
     and what another program asks."""
     from svcore.awake import Awake, slept
     asked_now: set = set()
-    awake, looked, shot, back = Awake(), outside.now(), outside.tick(), -1
+    awake, looked, shot, back, listed = Awake(), outside.now(), outside.tick(), -1, 0.0
     try:
         while not outside.wait(ended, STOP_POLL_S):
             t = outside.now()
@@ -116,8 +120,42 @@ def _hear_stop(s: studies.Study, ended: threading.Event) -> None:
                 back = _snapshot(s, back)
                 shot = outside.tick() + 20 * (outside.tick() - t0)        # a big round: seldom enough not to be in the way
             _hear_asked(s, asked_now)
+            if _key(s) in _ENTRY and outside.tick() - listed > ENTRY_EVERY_S:
+                listed = outside.tick()
+                _list(_key(s), rdir)
     finally:
         awake.let_go()
+
+
+def _list(key: str, rdir: Optional[str]) -> None:
+    """The manager's line in the list: the round's counts from its journal (cheap), and - D - a round that paused after its
+    first failures is ended when nobody has been there to answer for an hour."""
+    e = _ENTRY[key]
+    old = jobs.read(e["id"]) or {}
+    e.update({k: old[k] for k in ("cores", "priority", "paused") if k in old})     # (what the user says of it is his)
+    if rdir:
+        j, rec = night.read(rdir), L._read_record(rdir)
+        codes = {k: r["code"] for k, r in j["runs"].items() if r.get("code") is not None}
+        sent = len(rec.get("commands") or [])
+        done = sum(c == 0 for c in codes.values())
+        took = [r["t1"] - r["t0"] for r in j["runs"].values() if r.get("t0") and r.get("t1") and r.get("code") == 0]
+        going = sum(1 for r in j["runs"].values() if r.get("t0") and not r.get("t1"))
+        left = max(0, sent - len(codes))
+        e.update(sent=sent, done=done, failed=len(codes) - done, left=left, running=going, stuck=j["paused"],
+                 ends_at=outside.now() + left * sum(took) / len(took) / max(1, going) if took and left else None)
+        k = re.search(r"(\d+)$", rdir)
+        e["round"] = int(k[1]) if k else e.get("round")
+    else:
+        e.update(left=0, running=0, stuck=None)
+    jobs.write(e)
+    paused, alone = e.get("stuck"), float(os.environ.get("SV_PAUSE_ALONE_S") or 3600)
+    if paused and key not in _ALONE and outside.now() - max(float(paused["at"]), jobs.seen_at()) > alone:
+        _ALONE.add(key)
+        _STOP[key] = True
+        try:
+            L.stop_now(studies.load(key))
+        except (OSError, ValueError, L.LauncherError):
+            pass
 
 
 def _snapshot(s: studies.Study, back: int) -> int:
@@ -349,7 +387,8 @@ def running_here() -> List[Dict[str, Any]]:
             n, s = None, studies.Study()
         out.append({"study": path, "name": s.name or os.path.basename(path).replace(studies.STUDY_SUFFIX, ""), "round": n["round"] if n else 0,
                     "sent": n["sent"] if n else 0, "done": n["done"] if n else 0, "left": n["running"] + n["waiting"] if n else 0,
-                    "ends_at": ((n or {}).get("estimate") or {}).get("ends_at"), "background": path in apart})
+                    "ends_at": ((n or {}).get("estimate") or {}).get("ends_at"), "background": path in apart,
+                    "limit": (jobs.read(jobs.id_of(path)) or {}).get("limit") if path in apart else None})
     return out
 
 
@@ -2135,6 +2174,8 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     unwatched = _UNWATCHED.get()
     s = studies.load(s.path)
     study_lock.say_round(s.path, s.history[-1].round)
+    if _key(s) in _ENTRY:
+        _ENTRY[_key(s)]["round"] = s.history[-1].round
     mine = s.next.extra.pop(round_edit.KEY, None) is not None    # the changes were this round's only
     mine |= s.next.extra.pop(typed_values.DECLINED, None) is not None
     mine |= isinstance(s.next.extra.get(whole.KEY), dict) and s.next.extra.pop(whole.KEY) is not None
@@ -2143,6 +2184,8 @@ def _send(s: studies.Study, p: Dict[str, Any], on_poll: Any, measure_fn: Optiona
     if typed_values.keep(s) or mine:
         studies.save(s)
     _start(s, clean, rerun)
+    if _key(s) in _ENTRY:                          # at once: the other studies count its runs
+        _list(_key(s), os.path.abspath(L.round_dir(s, s.history[-1])))
     if _key(s) in _STOP_NEXT:
         _STOP_NEXT.discard(_key(s))
         L.stop_now(s)
@@ -2575,6 +2618,20 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
     return None
 
 
+def round_limit(s: studies.Study, max_rounds: Optional[int] = None) -> int:
+    """The most rounds one press (or one `study loop`) makes: asked for, the study's own `next.stop.max_rounds` (or the demo's),
+    and - when the study sets no number of rounds, runs or hours - MAX_ROUNDS_UNSAID."""
+    rules = next_settings(s)["stop"] or {}
+    said = {k for k in ("max_rounds", "max_runs", "hours") if isinstance(rules.get(k), (int, float)) and rules[k] > 0}
+    if max_rounds:
+        return max_rounds
+    if "max_rounds" in said:
+        return int(rules["max_rounds"])
+    if said:
+        return 1000
+    return s.demo.max_rounds if s.demo and not rules else MAX_ROUNDS_UNSAID
+
+
 def run_until(s: studies.Study, max_rounds: Optional[int] = None, on_round=None, measure_fn: Optional[Measure] = None,
               clean: Optional[bool] = None, strategy: Optional[str] = None) -> int:
     with runner(s):
@@ -2587,8 +2644,7 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
     left to propose (3), stopped by hand or the round limit (0); runs that failed (4) or a round that timed out (5) are
     said, and the loop goes on. The last progress point says which condition stopped it (`stop`)."""
     rules = next_settings(s)["stop"]
-    limit = max_rounds or (int(rules["max_rounds"]) if rules and isinstance(rules.get("max_rounds"), (int, float)) and rules["max_rounds"] > 0
-                           else 1000 if rules else (s.demo.max_rounds if s.demo else 12))
+    limit = round_limit(s, max_rounds)
     code = 0
     _STOP[_key(s)] = False
     start = s.history[-1].round if s.history else 0
@@ -2637,7 +2693,8 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
             if rules is not None or why == "no_solution":
                 mark(s, stop=why)
             return 0
-    if rules is not None and points(s):
+    capped = limit == MAX_ROUNDS_UNSAID and not max_rounds and (s.history[-1].round if s.history else 0) - start >= limit
+    if (rules is not None or capped) and points(s):
         mark(s, stop="stopped" if _STOP.get(_key(s)) else "max_rounds")
     return code
 
@@ -2715,6 +2772,8 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
     study_lock.take_over(key, asked["token"])
     said = _MANAGING[key] = {"token": asked["token"], "ended": False}
     manager.tell(key, said)
+    listed = _ENTRY[key] = manager.entry(key, who="app", action=ask.get("action"))
+    jobs.ME = listed["id"]
     measure_fn = measures.get(ask.pop("measure", None) or "")
     _RUN[key] = threading.current_thread()
     try:
@@ -2722,12 +2781,35 @@ def manage(path: str, measures: Dict[str, Measure]) -> int:
     except (OSError, ValueError) as e:
         with study_lock.running(key):
             manager.tell(key, {**said, "ended": True, "error": str(e)})
+        jobs.write({**listed, "ended_at": outside.now(), "how": "error", "error": str(e)})
         return 1
+    typed = s.launcher.local_workers
+    listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), typed=int(typed) if typed else None,
+                  limit=None if ask.get("action") == "next" else _limit_said(s, ask.get("max_rounds")), left=L.workers(s) or 0)
+    jobs.write(listed)
     with runner(s):
         _job(s, measure_fn=measure_fn, **ask)
+        how = "paused_alone" if key in _ALONE else None
+        if how:
+            ERRORS[key] = PAUSED_ALONE
         # said before the lock is let go: who finds no runner finds the last word
         manager.tell(key, {**said, "ended": True, "error": ERRORS.get(key), "slept": SLEPT.get(key), "late": L.LATE.get(key)})
+        now = points(studies.load(key))
+        _list(key, None)
+        jobs.write({**listed, "ended_at": outside.now(), "error": ERRORS.get(key),
+                    "how": how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else (now[-1].get("stop") if now else None) or "done")})
     return 0
+
+
+PAUSED_ALONE = ("The round paused after its first runs failed alike, nobody answered for an hour, and it was stopped. What came "
+                "back is kept: mend the program, then press Run again.")
+
+
+def _limit_said(s: studies.Study, max_rounds: Optional[int]) -> Dict[str, Any]:
+    """When *until it converges* ends at the latest: {rounds} (and the study's {runs} / {hours})."""
+    rules = next_settings(s)["stop"] or {}
+    n = round_limit(s, max_rounds)
+    return {**({"rounds": n} if n < 1000 else {}), **{w: rules[k] for k, w in (("max_runs", "runs"), ("hours", "hours")) if rules.get(k)}}
 
 
 ERRORS: Dict[str, str] = {}

@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Set
 
 from svcore import study_lock
 from svcore.atomic import atomic_write, read_text
-from svcore.launch import basics, outside, processes
+from svcore.launch import basics, jobs, outside, processes
 
 PYTHONPATH_WAS = "SV_MANAGER_PYTHONPATH"       # the app's own, put back in the manager: the runs' environment is as before
 _MINE: Dict[str, subprocess.Popen] = {}        # study path -> the manager this app started
@@ -82,6 +82,15 @@ def _watch(path: str, proc: subprocess.Popen) -> None:
             break
         time.sleep(0.05)
     study_lock.handed(path, gone=True)
+
+
+def entry(path: str, **more: Any) -> Dict[str, Any]:
+    """The manager's own line in the list of what runs (jobs.py), written as it starts."""
+    path = os.path.abspath(path)
+    e = {"id": jobs.id_of(path), "study": path, "pid": os.getpid(), "born": study_lock._born(os.getpid()), "host": study_lock.host(),
+         "began": time.time(), "cores": None, "priority": "normal", "paused": False, **more}
+    jobs.write(e)
+    return e
 
 
 def alive(path: str) -> bool:

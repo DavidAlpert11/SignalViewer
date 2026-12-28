@@ -12,21 +12,28 @@ from app.main import app
 from svcore import launcher as L
 from svcore import loop, night, study_lock
 from svcore import study as S
-from svcore.launch import manager
+from svcore.launch import jobs, manager
 
 client = TestClient(app)
 
 
 @pytest.fixture(autouse=True)
 def nothing_left(tmp_path, monkeypatch):
-    """No manager of a test outlives it."""
+    """No manager of a test outlives it, and each test has a list of what runs of its own."""
     monkeypatch.delenv("SV_ROUNDS_IN_PROCESS", raising=False)
+    home = str(tmp_path / "home")
+    monkeypatch.setenv("HOME", home)                       # (the managers' too)
+    monkeypatch.setenv("USERPROFILE", home)
     yield
-    p = str(tmp_path / "night.svstudy.json")
-    info = study_lock._read(study_lock.lock_file(p))
-    if info and info.get("pid") not in (None, os.getpid()) and study_lock._pid_alive(info["pid"]):
-        study_lock.ask_stop(p, now=True)
-        until(lambda: not study_lock._pid_alive(info["pid"]) or not manager.alive(p))
+    for p in [str(x) for x in tmp_path.rglob("*.svstudy.json")]:
+        info = study_lock._read(study_lock.lock_file(p))
+        if info and info.get("pid") not in (None, os.getpid()) and study_lock._pid_alive(info["pid"]):
+            study_lock.ask_stop(p, now=True)
+            until(lambda: not study_lock._pid_alive(info["pid"]) or not manager.alive(p))
+
+
+def listed():
+    return client.get("/api/sweeps/running").json()
 
 
 def look(p):
@@ -199,3 +206,100 @@ def test_the_runs_see_the_apps_own_environment(tmp_path, monkeypatch):
     log = next((tmp_path / "next" / "round_1" / "logs").glob("*.log")).read_text()
     assert "path=mine\n" in log
     assert json.load(open(tmp_path / "next" / "round_1" / "submit.json"))["here"]["pid"] != os.getpid()
+
+
+def test_the_list_says_what_runs_and_how_it_ended(tmp_path):
+    p = make(tmp_path, workers=2, sleep={"3": 60, "4": 60})
+    ran(p)
+    e = until(lambda: next((x for x in listed()["running"] if x.get("done") == 2 and x.get("running") == 2), None))
+    assert (e["study"], e["name"], e["round"], e["sent"], e["left"], e["who"], e["priority"], e["cores"], e["paused"]) == (p, "night", 1, 6, 4, "app", "normal", None, False)
+    assert e["limit"] is None and e["typed"] == 2
+    ran(p, "stop_now")
+    over(p)
+    got = until(lambda: listed()["ended"])
+    assert [(x["id"], x["how"], x["running"]) for x in got] == [(e["id"], "stopped", 0)] and not listed()["running"]
+    assert client.post("/api/sweeps/running/seen", json={"ids": [e["id"]]}).json() == {"running": [], "ended": []}
+
+
+def test_two_studies_each_with_its_own_manager(tmp_path):
+    a, b = [(tmp_path / n) for n in ("a", "b")]
+    a.mkdir()
+    b.mkdir()
+    pa, pb = make(a, workers=2, sleep={"3": 60, "4": 60}), make(b, workers=2, sleep={"5": 60, "6": 60})
+    ran(pa)
+    ran(pb)
+    both = until(lambda: (lambda x: x if len(x) == 2 and all(e.get("done") for e in x) else None)(listed()["running"]))
+    assert {e["study"] for e in both} == {pa, pb} and len({e["pid"] for e in both}) == 2
+    assert {x["study"] for x in client.get("/api/sweeps/rounds-running").json()["rounds"]} == {pa, pb}
+    ran(pa, "stop_now")
+    over(pa)
+    assert look(pb)["running"] and [e["study"] for e in listed()["running"]] == [pb]
+    # "the app gone and back": a new process reads the list and finds the one that runs, and the other's end
+    new = runner(pa, "from svcore.launch import jobs; import json; print(json.dumps([[e['study'], e.get('how')] for e in jobs.entries()]))")
+    assert new.wait(60) == 0
+    assert sorted(json.loads(new.stdout.read().splitlines()[-1])) == sorted([[pa, "stopped"], [pb, None]])
+    os.kill(next(e["pid"] for e in listed()["running"]), signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
+    over(pb)
+    assert sorted((x["study"], x["how"]) for x in listed()["ended"]) == sorted([(pa, "stopped"), (pb, "died")])
+    assert "stopped unexpectedly" in look(pb)["error"] and look(pa)["error"] == ""
+
+
+def test_until_it_converges_never_goes_on_for_ever(tmp_path):
+    p = make(tmp_path, "1:1:200", workers=2, first=2)
+    s = S.load(p)
+    assert loop.round_limit(s) == loop.MAX_ROUNDS_UNSAID == 30 and loop.round_limit(s, 3) == 3
+    s.next.extra["stop"] = {"max_rounds": 45}
+    assert loop.round_limit(s) == 45
+    s.next.extra["stop"] = {"hours": 2}
+    assert loop.round_limit(s) == 1000
+
+
+def test_the_ceiling_ends_the_run_and_says_why(tmp_path, monkeypatch):
+    monkeypatch.setattr(loop, "MAX_ROUNDS_UNSAID", 2)
+    monkeypatch.setenv("SV_ROUNDS_IN_PROCESS", "1")                        # (the number is changed here)
+    p = make(tmp_path, "1:1:40", workers=2, first=2)
+    ran(p, "run")
+    pr = over(p)
+    assert [x["round"] for x in pr["points"]] == [1, 2] and pr["state"] == "max_rounds"
+
+
+def test_the_command_lines_loop_has_the_same_ceiling(tmp_path, monkeypatch, capsys):
+    from signalviewer import study as cli
+    monkeypatch.setattr(loop, "MAX_ROUNDS_UNSAID", 2)
+    p = make(tmp_path, "1:1:40", workers=2, first=2)
+    assert cli.main(["loop", p, "--yes"]) == 0
+    assert "the rounds the study allows were run" in capsys.readouterr().out
+    assert len(S.load(p).history) == 2 and loop.points(S.load(p))[-1]["stop"] == "max_rounds"
+
+
+def test_a_paused_round_that_nobody_answers_is_stopped(tmp_path, monkeypatch):
+    monkeypatch.setenv("SV_PAUSE_ALONE_S", "3")
+    p = make(tmp_path, "1:1:12", workers=2, fail="all")
+    ran(p)
+    pr = over(p)
+    assert pr["error"] == loop.PAUSED_ALONE and pr["interrupted"]["left"] >= 6
+    assert [(x["how"], x["error"]) for x in listed()["ended"]] == [("paused_alone", loop.PAUSED_ALONE)]
+
+
+def test_two_studies_share_the_cores(tmp_path):
+    a, b = [(tmp_path / n) for n in ("a", "b")]
+    a.mkdir()
+    b.mkdir()
+    os.makedirs(jobs.folder())
+    with open(jobs.settings_file(), "w") as f:
+        json.dump({"cores": 2}, f)
+    pa, pb = make(a, "1:1:40", workers=4, sleep={}, all=0.6), make(b, "1:1:40", workers=4, all=0.6)
+    for p in (pa, pb):
+        d = json.load(open(p))
+        d["next"]["pick"]["n"] = d["start"]["pick"]["n"] = 40
+        d["start"]["pick"]["how"] = "first"
+        json.dump(d, open(p, "w"))
+    ran(pa)
+    until(lambda: (look(pa)["now"] or {}).get("running") == 2)             # alone: what the computer has, not its 4
+    ran(pb)
+    until(lambda: (look(pb)["now"] or {}).get("running") == 1 and (look(pa)["now"] or {}).get("running") == 1)
+    ran(pa, "stop_now")
+    over(pa)
+    until(lambda: (look(pb)["now"] or {}).get("running") == 2)             # the other takes its part
+    ran(pb, "stop_now")
+    over(pb)

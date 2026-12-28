@@ -446,15 +446,16 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
     from svcore.launch import pace
     import time
     code = EXIT_OK
-    rounds, elsewhere = 0, False
+    rounds, elsewhere, limit = 0, False, a.max_rounds
     t0 = time.time()
     say = _say(a)
     halted = lambda s: bool(loop._STOP.get(loop._key(s)))            # noqa: E731 - study-stop, from another program
-    while a.max_rounds is None or rounds < a.max_rounds:
+    while limit is None or rounds < limit:
         # MS-1: as the app's round does - a weighted goal's scales measured once and kept, the stop target tied to its goal
         try:
             loop.before_round(_load(a.study))                     # the app's own gate: an error of the study, or no program here, sends nothing
             s = loop.keep_target(loop.keep_scales(_load(a.study)))
+            limit = limit or loop.round_limit(s)              # (never for ever: MAX_ROUNDS_UNSAID)
             # EV8: the next round as the study chooses it (next.strategy: pool / near / genetic / external), or --strategy
             # B2: a round ended by Stop now - what did not run is sent again first (as run_round); MC adaptive: while
             # the leaders are not told apart, more samples for them, else the study's strategy (loop.propose_next)
@@ -524,7 +525,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             ended.append("stopped")
             return code
         why = loop.stop_reason(s, loop.counted_points(s), rounds, t0)
-        elsewhere = why == "converged" and not (a.max_rounds and rounds >= a.max_rounds) and loop.check_due(s, loop.counted_points(s))
+        elsewhere = why == "converged" and rounds < limit and loop.check_due(s, loop.counted_points(s))
         if elsewhere:
             say("The best stayed for two rounds, and a better one is still expected: one round more, a part of it in other places.")
         elif why:
@@ -534,6 +535,10 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             looked = loop.checked(s, loop.counted_points(s)) if why == "converged" else None
             say(f"Stopped: {STOP_WORDS.get(why, why)}" + (f"; {looked['sets']} more combinations were checked, a part of them elsewhere, none better" if looked else "") + ".")
             return code
+    if not a.max_rounds:                                  # the study said no number: the ceiling ended it, and it is said
+        loop.mark(_load(a.study), stop="max_rounds")
+        ended.append("max_rounds")
+        say(f"Stopped: {STOP_WORDS['max_rounds']}.")
     return code
 
 

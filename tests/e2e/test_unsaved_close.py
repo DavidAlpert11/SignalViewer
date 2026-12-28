@@ -138,3 +138,23 @@ def test_a_reload_keeps_the_session_name_and_the_unsaved_mark(pg):
     pg.reload()
     pg.wait_for_selector(".run-head")
     pg.wait_for_function("(window.__sv.state().sessionPath || '').endsWith('keepname.svsession') && " + _UNSAVED)
+
+
+def test_the_window_close_while_rounds_run_offers_the_background(pg):
+    """SWP-1: the rounds are a process of their own - the app can close and leave them going. The default stays *Keep running*."""
+    pg.route("**/api/sweeps/rounds-running", lambda route: route.fulfill(json={"rounds": [
+        {"study": "s.svstudy.json", "name": "night", "round": 2, "sent": 12, "done": 5, "left": 7, "ends_at": None, "background": True}]}))
+    open_files(pg, "run_a.csv")
+    assert pg.evaluate("window.__svCloseRequest()") is False
+    dlg = pg.locator(".rounds-close")
+    dlg.wait_for()
+    assert "5 of 12 done" in dlg.inner_text()
+    assert "rounds-keep" in pg.evaluate("document.activeElement.className")
+    pg.set_viewport_size({"width": 1024, "height": 640})                   # the window's smallest: every button inside the dialog
+    box = dlg.bounding_box()
+    for b in dlg.locator(".dialog-foot .btn").all():
+        r = b.bounding_box()
+        assert box["x"] <= r["x"] and r["x"] + r["width"] <= box["x"] + box["width"]
+    with pg.expect_request("**/api/sweeps/rounds-release"), pg.expect_request("**/api/window/close"):
+        dlg.locator(".rounds-background").click()
+    pg.wait_for_selector(".rounds-close", state="detached")

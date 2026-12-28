@@ -152,6 +152,8 @@ export const he: typeof en = {
   rcCloseKeep: "להמשיך להריץ",
   rcCloseStop: "לעצור ולהמשיך אחר כך",
   rcCloseStopping: "עוצר…",
+  rcCloseBack: "להמשיך ברקע",
+  rcCloseBackHint: "להמשיך ברקע: Signal Viewer נסגר לגמרי והריצות ממשיכות. פתיחה מחדש מראה אותן ומאפשרת לעצור.",
   unsavedTitle: "לשמור את השינויים בעבודה?",
   unsavedText: "הגרפים והתצוגות השתנו מאז שהסשן נשמר לאחרונה. הם נשמרים להפעלה הבאה (שמירה אוטומטית), אבל לא בקובץ סשן.",
   unsavedSave: "שמירה…",

@@ -16,7 +16,7 @@ from svcore import montecarlo, night
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore.atomic import atomic_write
-from svcore.launch import outside, basics, places, calls, processes, reading, aside, collected, results
+from svcore.launch import outside, basics, jobs, places, calls, processes, reading, aside, collected, results
 
 
 def _to_send(s: studies.Study, k: Optional[int]) -> studies.Round:
@@ -380,12 +380,17 @@ def _in_pool(x: _Sent) -> Dict[str, int]:
     stop = basics._STOPS[x.key]
     with outside.pool(x.workers or 1) as ex:
         basics._POOLS[x.key] = ex                     # Stop now ends its workers (the runs in them)
-        futs = {ex.submit(processes._pool_job, a, wd, x.log): (p.run_id if p else tid) for (a, p, tid), wd in zip(x.jobs, x.starts)}
+
+        def one(a: List[str], wd: str) -> int:
+            """A run handed to the pool when the study may start one more (jobs.slot)."""
+            with jobs.slot(x.workers or 1, stop):
+                if stop.is_set():
+                    raise cf.CancelledError
+                return ex.submit(processes._pool_job, a, wd, x.log).result()
+        turns = cf.ThreadPoolExecutor(max_workers=x.workers or 1)
+        futs = {turns.submit(one, a, wd): (p.run_id if p else tid) for (a, p, tid), wd in zip(x.jobs, x.starts)}
         try:
             for f in cf.as_completed(futs):
-                if stop.is_set():
-                    for g in futs:
-                        g.cancel()
                 try:
                     codes[futs[f]] = f.result()
                 except cf.CancelledError:
@@ -394,6 +399,7 @@ def _in_pool(x: _Sent) -> Dict[str, int]:
                     codes[futs[f]] = basics.STOPPED if stop.is_set() else 1    # (or Stop now ended it)
                 night.write(x.rdir, run=futs[f], t1=outside.now(), code=codes[futs[f]])
         finally:
+            turns.shutdown()
             basics._POOLS.pop(x.key, None)
     return codes
 
@@ -403,8 +409,13 @@ def _each_a_process(x: _Sent, cfg: Dict[str, Any]) -> Dict[str, int]:
     codes: Dict[str, int] = {}
     stop = basics._STOPS[x.key]
     with cf.ThreadPoolExecutor(max_workers=x.workers) as ex:
-        futs = {ex.submit(processes._attempts, a, x.key, x.log, p.run_id if p else tid, cfg, stop, wd): (p.run_id if p else tid)
-                for (a, p, tid), wd in zip(x.jobs, x.starts)}
+        def one(a: List[str], key: str, wd: str) -> int:
+            watch = night.WATCHES.get(x.key)
+            if watch is not None:
+                watch.gate()                          # U6: the round is paused - no core is taken meanwhile
+            with jobs.slot(x.workers or 1, stop):
+                return processes._attempts(a, x.key, x.log, key, cfg, stop, wd)
+        futs = {ex.submit(one, a, p.run_id if p else tid, wd): (p.run_id if p else tid) for (a, p, tid), wd in zip(x.jobs, x.starts)}
         for f in cf.as_completed(futs):
             try:
                 codes[futs[f]] = f.result()

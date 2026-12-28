@@ -153,6 +153,8 @@ export const en = {
   rcCloseKeep: "Keep running",
   rcCloseStop: "Stop, go on later",
   rcCloseStopping: "Stopping…",
+  rcCloseBack: "Go on in the background",
+  rcCloseBackHint: "Go on in the background: Signal Viewer closes completely and the runs go on. Open it again to see them or stop them.",
   unsavedTitle: "Save the changes to this work?",
   unsavedText: "Your plots and views changed since the session was last saved. They are kept for the next start (autosave), but not in a session file.",
   unsavedSave: "Save…",
