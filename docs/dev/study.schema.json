@@ -740,10 +740,19 @@
      "minimum": 1,
      "description": "Runs at once on this PC (1 = one at a time). A4: not set, a study run per run here (submit_mode run, no wrapper, no submit_returns / poll / cancel) runs cores - 1 (at least 1)"
     },
+<<<<<<< HEAD
     "cores_per_run": {
      "type": "integer",
      "minimum": 1,
      "description": "Cores one run uses (default 1): where studies running at once share the processor, a run counts as this many"
+=======
+    "windows": {
+     "enum": [
+      "hidden",
+      "shown"
+     ],
+     "description": "Whether a run's own windows are seen (Windows): hidden (default) - the runs work in the background, what they print is in each run's log; shown - for a program that asks something on the screen"
+>>>>>>> origin/main
     },
     "on_fail": {
      "type": "object",

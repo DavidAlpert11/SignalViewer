@@ -288,6 +288,8 @@ describe("EV2: how each run is started", () => {
     s = setRunOptions(s, { timeout: 60, retries: 2, then: "stop", perRun: true, keep: false });
     expect(s.launcher?.status?.run_timeout_s).toBe(60);
     expect(s.launcher?.on_fail).toEqual({ retries: 2, then: "stop" });
+    expect(setRunOptions(s, { shown: true }).launcher?.windows).toBe("shown");
+    expect(setRunOptions(setRunOptions(s, { shown: true }), { shown: false }).launcher).not.toHaveProperty("windows");
     expect(s.launcher?.workdir).toEqual({ per_run: true, keep: false });
     // SM-E1: one start folder - the program's own takes the work folder per run away, and back
     expect(setRunOptions(s, { inProgram: true }).launcher?.workdir).toEqual({ in_program: true });

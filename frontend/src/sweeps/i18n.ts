@@ -2,6 +2,19 @@
    Recordings does not meet in i18n.ts. Merged into the dictionaries there (the same TKey, tsc still
    checks that Hebrew has every English key). */
 export const swEn = {
+  // the steps' rail (FlowNav): a word under a step
+  rlNoGoal: "no goal yet", rlGoal: "goal set", rlTodo: "to fill in", rlReady: "ready", rlRunning: "round {n} runs",
+  rlRound1: "1 round", rlRounds: "{n} rounds", rlRun1: "1 run", rlRuns: "{n} runs", rlMeet1: "1 meets the limits", rlMeet: "{n} meet the limits",
+  rlFold: "Fold the steps to icons", rlOpen: "Show the steps' names",
+  // Save beside the study's name in the top row, and File ▾'s templates and exports
+  svSave: "Save", svSaveTip: "Save (Ctrl+S)", svNever: "not saved", svSaved: "saved", svAt: "saved {time}", svSince: "changed since {time}", svChanged: "changed, not saved",
+  svRename: "Rename the study", svName: "Name", svRenameHint: "Click to rename",
+  fmTitle: "Templates and files for others", fmFromTpl: "Start from a template…", fmFromTplWhat: "Columns, goal or run settings, into this study.",
+  fmTplInFile: "Templates in a file", swExportAnswerWhat: "Every combination and what was computed for it.",
+  fmExportMore: "The table, the answer, the charts…",
+  // Data's merge card, and several tables opened at once
+  swMergeCard: "{n} tables: merge into one", swMergeWhich: "The tables to merge",
+  smTitle: "{n} tables", smAsk: "How to open them", smTogether: "Together: one study of them all", smApart: "Each by itself: a tab each",
   ecNoGoalYet: "No goal yet: in a result's row, type a limit or choose what is better.",
   gwLeast: "at least", gwMost: "at most", gwBetter: "better:", rnCommandFold: "Command", gwSmaller: "smaller", gwLarger: "larger",
   plCopyHeader: "Copy the header", plCopyTip: "The columns' names as one line, for your program to write as its results' first line",
@@ -13,7 +26,7 @@ export const swEn = {
   siEach: "a folder of each run's own (More > Advanced)", siUnknown: "Type the program first: then its folder is known.",
   foOpen: "Open", foOpenTip: "Open the folder of the results", foPick: "The folder the results go to", foOpened: "Opened {path}",
   swSaveStudyAs: "Save the study as…", swSaveAsShort: "Save as…", ssTplPick: "Save the study as a template", ssTplAt: "Saved as the template \"{n}\" in {path}",
-  ssTplElsewhere: "Saved as the template \"{n}\" in {path}. To use it: From a template…, then From a file.",
+  ssTplElsewhere: "Saved as the template \"{n}\" in {path}. To use it: File ▾ Start from a template…, then From a file.",
   swTplSavedIn: "Template saved: {n} ({path})",
   swRobustDist: "Distribution of {c}",
   swRobustDistHint: "How the value spreads inside the band (Robust design, Run area): normal = the band is ±2σ.",
@@ -205,7 +218,7 @@ export const swEn = {
   swStLimit1: "1 limit",
   swOptimizeNowPareto: "Now: the {n} combinations that meet the limits are ranked by the Pareto front of {list} - the {p} on the front first, each by how close it is to the ideal (best on every objective) - then the next front.",
   swClear: "Clear",
-  swFileHint: "A new study, a table, a folder or a saved study; save the study, a template, its report; clear",
+  swFileHint: "A new study, a table, a folder or a saved study; save the study, templates and exports, its report; clear",
   swClearHint: "Clear this study's work, or close every study",
   swClearCharts: "Groups, charts, filters and ticks",
   swClearGoal: "The goal and the results (the columns stay)",
@@ -352,11 +365,11 @@ export const swEn = {
   swZoomIn: "Zoom in (or the mouse wheel)",
   swZoomOut: "Zoom out",
   swMergeTitle: "Merge",
-  swMergeTickTwo: "Tick two tables or more in the list to merge them into a new table. The tables you merge stay as they are.",
+  swMergeTickTwo: "Tick two tables or more. The tables stay as they are.",
   swMergedNew: "A new table: the {n} tables merged. You are working on it now.",
   swMergeHow: "How",
-  swMergeConcat: "Add the rows (one under the other)",
-  swMergeJoin: "Join on key columns (side by side)",
+  swMergeConcat: "Rows one under the other",
+  swMergeJoin: "Side by side, by key columns",
   swJoinKeys: "Key columns (in every table):",
   swAddSource: "Add source column",
   swAddSourceHint: "A column with the name of the table each row came from - to tell apart two runs of the same parameters (another version, another simulation)",
@@ -932,7 +945,7 @@ export const swEn = {
   swJournalShow: "Put this line back in the report",
   // COH-7: the study file's unsaved state in the top row and the close prompt
   swStudyUnsaved: "The study {name} changed since it was last saved. It is kept for the next start, but not in its file.",
-  swSaveStudyHint: "Click to save the study",
+
   // COH-5: the [[sweep]] part's finding for the report's "What to look at"
   swRepHl: "Sweeps - {name}: {h} of {n} combinations meet the limits",
   swReportToDocHint: "What the journal shows here is what the report tells of the process. File ▾ ▸ Report… puts the answer into the report (Report, in the top row) - beside the rest of the work; save it there as a page, PDF or Word",

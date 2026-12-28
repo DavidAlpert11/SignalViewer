@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from columns_ui import good, part, set_kind  # noqa: E402
+from test_sweeps_flow import _files  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _add_ready, _holding, _panel, _ranking, _tab  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _fresh, _open_table, _step, _to_sweeps  # noqa: E402
@@ -28,9 +29,9 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     _close_studies(pg)
     _open_table(pg, tmp_path, "sim.csv")
     _add_table(pg, tmp_path, "hw.csv", 2)
-    # side by side on key columns: in the strip's Details
-    pg.locator(".tp-details-btn").click()
-    pg.locator(".tp-side summary").click()
+    # side by side on key columns: Data's merge card, in sight with two tables
+    pg.locator(".sw-merge").wait_for()
+    pg.locator(".sw-merge input[value=join]").check()
     boxes = pg.locator(".tp-merge-tables input")
     boxes.nth(0).uncheck()
     assert "Tick two tables" in pg.locator(".sw-merge").inner_text()
@@ -38,7 +39,7 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     for key in ("gain", "wind"):
         pg.locator(".sw-join-keys .sw-pill", has_text=key).click()
     pg.wait_for_selector(".sw-merge-preview:has-text('6 rows')")                 # an outer join: every key once
-    pg.locator(".sw-merge .btn", has_text="Create merged table").click()
+    pg.locator(".sw-merge-go").click()
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('sim + hw (2)')")   # it is on the screen, Details closed
     pg.locator(".tp-details-btn").click()
     pg.wait_for_function("document.querySelectorAll('.sw-table-item').length === 4")
@@ -71,11 +72,9 @@ def test_source_column_and_closing_tables(pg):
     _fresh(pg)
     ex = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "sweeps"))
     _add_table(pg, ex, "drone_tuning_refine.csv", 2)
-    pg.locator(".tp-details-btn").click()
-    pg.locator(".tp-side summary").click()
-    pg.locator(".sw-merge select").select_option("concat")
+    pg.locator(".sw-merge input[value=concat]").check()
     pg.locator(".sw-source-name").fill("version")
-    pg.locator(".sw-merge .btn", has_text="Create merged table").click()
+    pg.locator(".sw-merge-go").click()
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('drone_tuning + drone_tuning_refine (2)')")
     from test_sweeps_flow import _tab
     _tab(pg, "runs")
@@ -135,13 +134,13 @@ def test_template_file_saved_and_loaded_with_its_summary(pg, tmp_path):
     _fresh(pg)
     _step(pg, "roles")
     set_kind(pg, "ki_roll", "hold")
-    pg.locator(".sa-open").click(); pg.locator("[data-save=tplfile]").click()
+    _files(pg, "The template to a file…")
     save_as(pg, "drone_tpl.json")
     pg.wait_for_selector(".toast:has-text('drone_tpl.json')")
     assert os.path.isfile(os.path.join(pg.env["out"], "drone_tpl.json"))
     pg.locator(".ec-tools").click(); pg.locator(".menu.ctx button", has_text="Reset to guessed roles").click()
     pg.wait_for_function("document.querySelector(\".sw-goal-table tr[data-col='ki_roll'][data-role='param']\") !== null")
-    pg.locator(".sa-open").click(); pg.locator("[data-save=tplload]").click()
+    _files(pg, "A template from a file…")
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .fs-row", has_text="drone_tpl.json").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".toast:has-text('Template applied:'):has-text('columns matched')")

@@ -22,15 +22,25 @@
 .fr-gap { flex: 1; }
 @media (max-width: 1099px) { .fr-two { grid-template-columns: minmax(0, 1fr); } .fr-head { flex-direction: column; } .fr-acts { max-width: none; justify-content: flex-start; } }
 
-/* the steps: one slim line, a number and a name */
-.sw-steps.page-head { height: 40px; padding: 0 12px 0 14px; gap: 18px; align-items: stretch; flex: none; }
-[dir="rtl"] .sw-steps.page-head { padding: 0 14px 0 12px; }
-.sw-steps .sw-step-btn { flex: none; min-width: 0; height: 40px; padding: 2px 2px 0; gap: 8px; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; color: var(--muted); }
-.sw-steps .sw-step-btn:hover { color: var(--ink-strong); }
-.sw-steps .sw-step-btn.on { color: var(--ink-strong); font-weight: 600; border-bottom-color: var(--ink-strong); box-shadow: none; }
-.sw-steps .sw-step-btn .sw-step-n { all: unset; font-size: var(--fs-s); font-weight: 400; font-variant-numeric: tabular-nums; }
-.sw-steps .sa-tools { margin-inline-start: auto; align-self: center; }
-.sw-steps .sw-panel-toggle { align-self: center; }
+/* the steps: a rail at the side, as Recordings' (.rail in index.css) - wider, for a step's name and its word */
+.sw-study-wrap.sw-flow { flex-direction: row; }
+.sw-flow-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.rail.sw-steps { flex: none; width: 112px; min-height: 0; overflow-y: auto; }
+.rail.sw-steps button { width: 104px; flex: none; }
+.rail.sw-steps .sw-step-btn { padding: 8px 4px; text-align: center; }
+.sw-step-head { display: block; font-size: var(--fs-s); line-height: 1.25; }
+.sw-step-head .sw-step-n { margin-inline-end: 4px; font-variant-numeric: tabular-nums; }
+.sw-step-name { font-weight: inherit; }
+.rail button.on .sw-step-name { font-weight: 600; }
+.sw-step-state { font-size: var(--fs-2xs); line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rail.sw-steps .sw-rail-fold { min-height: 32px; margin-bottom: 8px; justify-content: center; }
+.rail.sw-steps .sw-rail-fold svg { width: 14px; height: 14px; }
+[dir="rtl"] .sw-rail-fold svg { transform: scaleX(-1); }
+.rail.sw-steps.folded { width: 52px; }
+.rail.sw-steps.folded button { width: 44px; }
+.rail.sw-steps.folded .sw-step-name, .rail.sw-steps.folded .sw-step-state { display: none; }
+.rail.sw-steps.folded .sw-step-head { font-size: var(--fs-2xs); }
+.rail.sw-steps.folded .sw-step-head .sw-step-n { margin: 0; }
 
 /* what was checked: one quiet line; opened, what it is made of */
 .ck { margin-bottom: 8px; }
@@ -123,7 +133,7 @@
 .tp-boss-mine label { display: flex; flex-direction: column; gap: 3px; color: var(--muted); }
 .tp-boss-mine label.wide { flex: 1; }
 /* the step's own buttons: a white face with a thin line, one of them black (T) */
-.fr-acts .btn.outline, .sw-steps .btn.outline, .fr-bar > .btn.outline, .sw-ticked .btn.outline { background: var(--raised); border: 1px solid var(--line-strong); }
+.fr-acts .btn.outline, .fr-bar > .btn.outline, .sw-ticked .btn.outline { background: var(--raised); border: 1px solid var(--line-strong); }
 .fr-acts .btn.outline:hover, .fr-bar > .btn.outline:hover { border-color: var(--ink-strong); }
 .fr-acts { flex: none; flex-wrap: nowrap; max-width: none; }
 .cho-way input[type="radio"], .rd-way input[type="radio"] { flex: none; width: auto; margin: 0; }
@@ -141,9 +151,6 @@
 .rd-setup h2:not(:first-child) { margin-top: 10px; }
 .fr-star.open { color: var(--ink-strong); }
 .fr-from { font-size: var(--fs-xl); font-weight: 400; color: var(--muted); margin-inline-start: 6px; }
-/* the name's place is that of its bold: the steps never shift when another is on */
-.sw-step-name { display: inline-flex; flex-direction: column; font-weight: inherit; }
-.sw-step-name::after { content: attr(data-name); height: 0; visibility: hidden; font-weight: 600; overflow: hidden; }
 /* W: ✓ the chosen one, ★ the best - in the tables beside the number, never in place of it */
 .fr-star.check { color: var(--ink-strong); }
 .sw-sets-table tr[data-best] td.st-1::before { content: "★ "; color: var(--ok); }
@@ -203,8 +210,6 @@
 .rv-other { margin-inline-start: 22px; color: var(--muted); }
 .rv-chosen .rv-other.rv-beaten { display: inline; color: var(--warn); font-weight: 600; }
 .fr-worth p { margin: 6px 0 0; color: var(--ink); }
-.sw-steps .sw-back { margin-inline-start: auto; align-self: center; border: 0; padding: 0; background: none; }
-.sw-steps .sw-back + .sa-tools { margin-inline-start: 0; }
 .fr-fig .smt + .fr-figbar { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 8px; }
 .fr-fig .smt ~ .op { min-height: 200px; }
 .smt th, .smt td { padding: 3px 36px 3px 0; } [dir="rtl"] .smt th, [dir="rtl"] .smt td { padding: 3px 0 3px 36px; }

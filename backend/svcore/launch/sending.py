@@ -76,7 +76,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     old = {f: basics._stat(f) for f in places._result_files(s, out_dir)}      # (a file of an earlier try that could not be deleted)
     t0 = outside.now()
     code = processes._run_process(run["command"], run["cwd"], os.path.join(rdir, "submit.log"), os.path.abspath(rdir), "try", limit,
-                        env=processes._cli_env() if processes._is_cli(run["command"]) else None, tree=True)
+                        env=processes._cli_env() if processes._is_cli(run["command"]) else None, tree=True, shown=basics.run_settings(s)["shown"])
     took = outside.now() - t0
     if nums and was is not None:
         atomic_write(nums["file"], was)            # the bytes as they were (text mode doubled Windows' line ends)
@@ -361,7 +361,7 @@ def _run_wrapper(x: _Sent) -> None:
             codes[tid] = basics.STOPPED
             continue
         left = None if limit is None else max(0.1, limit - (outside.now() - x.record["started"]))
-        codes[tid] = processes._run_process(a, x.rdir, x.log, x.key, tid, left, env=processes._cli_env() if processes._is_cli(a) else None, tree=True)
+        codes[tid] = processes._run_process(a, x.rdir, x.log, x.key, tid, left, env=processes._cli_env() if processes._is_cli(a) else None, tree=True, shown=basics.run_settings(x.s)["shown"])
     _finish(x, codes)
 
 
