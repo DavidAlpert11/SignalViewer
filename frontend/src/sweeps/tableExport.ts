@@ -6,7 +6,9 @@ import { sweepApi } from "./api";
 import { useSweeps, wireQuestion, type Study, type StudyTable } from "./state";
 import { hasFilter } from "./filters";
 import { filterParts } from "./tabs";
-import { shownAxes } from "./view";
+import { modeColumns, scaleOf, shownAxes } from "./view";
+import { wireFilters } from "./selection";
+import { pageWords } from "./pageWords";
 import { NO_ZOOM } from "./zoom";
 import { notify, notifyError } from "./notify";
 
@@ -21,17 +23,29 @@ export function rolesOf(s: Study, tb: StudyTable) {
   return new Map(tb.opened.columns.map((c) => [c.name, c.role]));
 }
 
+/** The study's lines as they are on screen, for a page: their colour, the ranges dragged on them (a text column's by its
+ *  labels), each axis's scale and direction. */
+export function viewOf(study: Study) {
+  const v = study.view, { cols } = modeColumns(study);
+  const p = study.answer ? filterParts(study) : null;
+  const on = p ? { ...p.both, ...(v.mode === "runs" ? p.runs : p.sets) } : v.filters;
+  return { colorBy: v.colorBy, filters: wireFilters(cols, Object.fromEntries(Object.entries(on).filter(([, f]) => hasFilter(f)))),
+    scales: Object.fromEntries(shownAxes(study).map((a) => [a, scaleOf(study, a, cols.get(a))])), reversed: v.reversed };
+}
+
 /** A table's parallel plot as it is on screen, for its page (HTML): the table's own columns, their colour, the ranges
- *  dragged on them, the zoom. */
+ *  dragged on them, their scales and directions, the zoom. */
 function plotOf(study: Study, tb: StudyTable) {
   const st = useSweeps.getState(), raw = st.rawViews[tb.id];
-  if (tb.id !== study.tableId) return { axes: raw?.axes ?? defaultAxes(study, tb), view: { colorBy: raw?.colorBy ?? null, filters: {}, zoom: st.zooms[tb.id] ?? NO_ZOOM } };
-  const own = new Set(tb.opened.columns.map((c) => c.name)), v = study.view;
+  const rawView = { colorBy: raw?.colorBy ?? null, filters: {}, scales: raw?.scales ?? {}, reversed: raw?.reversed ?? {} };
+  if (tb.id !== study.tableId) return { axes: raw?.axes ?? defaultAxes(study, tb), view: { ...rawView, zoom: st.zooms[tb.id] ?? NO_ZOOM } };
+  const own = new Set(tb.opened.columns.map((c) => c.name));
   const p = study.answer ? filterParts(study) : null;
-  const filters = Object.fromEntries(Object.entries(p ? { ...p.both, ...p.runs } : v.filters).filter(([c, f]) => own.has(c) && hasFilter(f)));
+  // the page holds the table's runs: the runs' own ranges with those of the inputs, whichever lines are on screen
+  const filters = p ? wireFilters(new Map([...modeColumns(study).cols].filter(([c]) => own.has(c))), Object.fromEntries(Object.entries({ ...p.both, ...p.runs }).filter(([c, f]) => own.has(c) && hasFilter(f)))) : {};
   const shown = study.answer ? shownAxes(study).filter((a) => own.has(a)) : raw?.axes ?? [];
-  const colorBy = study.answer ? v.colorBy : raw?.colorBy ?? null;
-  return { axes: shown.length > 1 ? shown : defaultAxes(study, tb), view: { colorBy: colorBy && own.has(colorBy) ? colorBy : null, filters,
+  const on = study.answer ? viewOf(study) : rawView;
+  return { axes: shown.length > 1 ? shown : defaultAxes(study, tb), view: { ...on, colorBy: on.colorBy && own.has(on.colorBy) ? on.colorBy : null, filters,
     zoom: st.zooms[study.answer ? resZoom(study) : tb.id] ?? NO_ZOOM } };
 }
 
@@ -63,7 +77,7 @@ export async function writeTable(t: TFn, study: Study, tb: StudyTable, p: string
     const plot = ext === "html" ? plotOf(study, tb) : null;
     const r = await sweepApi.exportTable(tb.id, p, ext, !plot ? edited : {
       title: tb.name, axes: plot.axes, cap: useApp.getState().sweepLines,   // as many rows as the app draws (1.29)
-      labels: { "#shown": t("swShown", { n: "{n}", of: "{of}" }), "#clear": t("swRepClear"), "#hint": t("swRepHtmlHint"), "#colour": t("swColourByThis"), "#resetZoom": t("swResetZoom") },
+      labels: pageWords(t), lang: useApp.getState().lang,
       view: plot.view });
     st.journal("export", { path: r.path, n: r.rows });
     return r;

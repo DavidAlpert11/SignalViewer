@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+- **Sweeps' parallel plot as a page is a tool of its own** (*Export the plot*, *HTML with parallel plot*): the values of the line under the pointer, a table of the lines kept
+  (sorted by a press on a column), *Keep* / *Exclude* / *Step back* / *Restore all*, an axis moved by a drag of its name, reversed, on a log scale, the lines kept as a CSV, and a link that opens the page
+  as it is now. It opens as the plot was on the screen: colour, ranges, scales and directions - also a range on a hidden axis or on a text column, which were lost. A page that holds a sample of a big table says so.
+- **Fixed - small numbers in that page:** they were rounded to six decimals, so 1e-9 was 0. The page now has every digit (and is larger for it).
 - **Fixed - Sweeps' plot saved as a page:** the button that resets the zoom read *#resetZoom* when the page was made from the plot itself.
 
 ## 1.64.0 – 2026-12-27
