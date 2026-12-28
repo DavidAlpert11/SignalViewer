@@ -71,8 +71,11 @@ def test_one_press_on_a_circle_and_the_arrows_move_in_the_row(pg):
     assert row_of(pg, "gain").locator(".pl-text").input_value() == "0.6, 1, 1.4"
     # the "?" beside the group's title says what each one means and when to choose it
     pg.locator(".pl-kinds-title .fh-open").click()
+    pg.wait_for_selector(".pl-kinds-help dd")                                        # (after the server's own words)
     said = pg.locator(".pl-kinds-help dd").all_inner_texts()
     assert len(said) == 6 and all("Choose it" in x for x in said)
+    pg.set_viewport_size({"width": 1280, "height": 760})
+    _shot(pg, "en_1280_help")
     pg.keyboard.press("Escape")
     pg.locator(".pl-kinds-help").wait_for(state="detached")
 
@@ -85,7 +88,7 @@ def test_a_guess_is_dashed_until_pressed(pg):
     guess = _circle(pg, "mass", "param")
     pg.wait_for_selector(".pl-cols tr[data-col=mass] input[data-guess]")
     assert row_of(pg, "mass").locator("input:checked").count() == 0 and "not confirmed" in row_of(pg, "mass").locator("td.pl-kind[data-k=param] label").get_attribute("title")
-    _shot(pg, "en_1440_dark_guess")
+    _shot(pg, "en_1440_guess")
     guess.click()
     pg.wait_for_function(f"!({STUDY}.unanswered ?? []).includes('mass')")
     assert guess.is_checked() and row_of(pg, "mass").locator("input[data-guess]").count() == 0
