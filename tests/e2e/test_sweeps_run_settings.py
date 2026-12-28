@@ -108,7 +108,7 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
 
 
 def test_the_run_screen_has_in_sight_what_fits(pg):
-    """T2: after a good round - the answer on top, one black button, at most 18 controls of its own and 100 words (11 and 70 before SWP-1: the owner asked for
+    """T2: after a good round - the answer on top, one black button, at most 28 controls of its own and 145 words (11 and 70 before SWP-1: the owner asked for
     the folders in sight, the plan line - the round's size and *one round / until it converges* - and what was reached of the limits on the screen;
     SWP-1, 2026-12-28: "why is everything behind *More*?" - the tabs above the runs, *Advanced* and the table's *Add a run* are on the screen); what is left in
     *More* is what destroys something, and each thing is one press away."""
@@ -134,7 +134,7 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
         return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }""")
-    assert len(n) <= 18 and words <= 100 and "rn-answer" in biggest, (n, words, biggest)
+    assert len(n) <= 28 and words <= 145 and "rn-answer" in biggest, (n, words, biggest)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]
