@@ -13,6 +13,7 @@ import { notifyError } from "../../sweeps/notify";
 import { OPEN_WORDS, openOf, wireAnswers, type Answer } from "../../sweeps/startLine";
 import { InputAnswer, OpenLine } from "./StartInputs";
 import { Example } from "./Example";
+import { CommandText } from "./CommandText";
 
 const PROGRAM_EXTS = [".exe", ".bat", ".cmd", ".py", ".sh", ".jar", ".m", ""];
 
@@ -85,8 +86,8 @@ export default function StartBuild({ onDone, onBack }: { onDone: () => void; onB
         </div>
         <div className="ss-build-out">
           <b>{t("ssBuildLine")}</b>
-          {now?.b.refused ? <p className="rl error" role="alert">{now.b.refused.text}</p> : <pre className="ss-line-out" dir="ltr">{now?.b.command_text ?? "…"}</pre>}
-          {named.length > 0 && <><b>{t("ssBuildRun1")}</b>{now?.run1 ? <pre className="ss-run1" dir="ltr">{now.run1}</pre> : <span className="hint">{t("ssBuildRun1Wait")}</span>}</>}
+          {now?.b.refused ? <p className="rl error" role="alert">{now.b.refused.text}</p> : <pre className="ss-line-out" dir="ltr"><CommandText text={now?.b.command_text ?? "…"} /></pre>}
+          {named.length > 0 && <><b>{t("ssBuildRun1")}</b>{now?.run1 ? <pre className="ss-run1" dir="ltr"><CommandText text={now.run1} /></pre> : <span className="hint">{t("ssBuildRun1Wait")}</span>}</>}
         </div>
       </div>
       <div className="ss-go-row">

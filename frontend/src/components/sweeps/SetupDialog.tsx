@@ -1,6 +1,7 @@
 /* E5: a set-up taken into the study in hand - a template, another study, a columns file, a saved command: what is in it by
    part (Columns / Goal / Run, ticked), what goes, comes and changes, what happens to the rounds. One Undo. */
 import { joined, marked } from "../../i18n/drawn";
+import { isolated } from "../../sweeps/commandPresets";
 import { useEffect, useState } from "react";
 import { pickPath } from "../../store";
 import { useT, type TFn, type TKey } from "../../i18n";
@@ -18,7 +19,7 @@ const names = (xs: string[]) => marked`\u2068${xs.join(", ")}\u2069`;
 /** What a part holds, in one line. */
 function partText(t: TFn, p: SetupParts, part: Part): string {
   if (part === "columns") return joined(p.columns.map((c) => (c.text ? marked`\u2068${c.name} (${c.text})\u2069` : marked`\u2068${c.name}\u2069`)), ", ");
-  if (part === "run") return (p.run.command as string[] | undefined)?.length ? marked`\u2066${(p.run.command as string[]).join(" ")}\u2069` : t("ssSetupNoCommand");
+  if (part === "run") return (p.run.command as string[] | undefined)?.length ? marked`\u2066${isolated((p.run.command as string[]).join(" "))}\u2069` : t("ssSetupNoCommand");
   const g = p.goal as { optimize?: { column: string; direction: string }[]; formula?: string; limits?: string[]; requirements?: string[] };
   const best = [...(g.optimize ?? []).map((o) => t(o.direction === "max" ? "ssMax" : "ssMin", { name: marked`\u2068${o.column}\u2069` })), ...(g.formula ? [marked`\u2066${g.formula}\u2069`] : [])];
   const limits = [...(g.limits ?? []), ...(g.requirements ?? [])].map((x) => marked`\u2066${x}\u2069`);

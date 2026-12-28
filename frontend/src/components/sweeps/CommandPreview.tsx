@@ -11,7 +11,9 @@ import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useCommands } from "../../sweeps/commands";
-import { wholeCommand } from "../../sweeps/program";
+import { restText, setRest, wholeCommand } from "../../sweeps/program";
+import { addSeed } from "../../sweeps/commandPresets";
+import { CommandText } from "./CommandText";
 import { runWhere, setResults, setSource, setSources } from "../../sweeps/setup";
 import { newOutputs } from "../../sweeps/tried";
 import { editBy, useCheck } from "../../sweeps/useHelp";
@@ -29,10 +31,17 @@ type Part = Preview["runs"][number]["parts"][number];
 /** the built-in placeholders with words of their own (suPart_<name>) */
 const WORDS = new Set(["param_pairs", "param_count", "results_dir", "results_file", "run_index", "run_id", "seed", "mc_index", "mc_count", "round", "table", "round_dir", "study_dir", "study_cli", "params_file", "params_files", "envelope", "sim_exe"]);
 
+/** The inputs no run is given that the study's check does not say; a Monte Carlo study's seed has its press. */
 function Unsent({ names, k }: { names: string[]; k: number }) {
+  const t = useT();
   const said = useCheck(k)?.checks.find((c) => c.code === "unsent")?.args?.columns;
+  const mc = useStudyPanel((x) => x.study?.monte_carlo);
   const rest = names.filter((n) => !Array.isArray(said) || !said.includes(n));
-  return rest.length ? <ReadLine said={{ code: "unsent", args: { columns: rest } }} area="check" /> : null;
+  const seed = !!mc && names.includes(mc.column ?? "seed");
+  return <>
+    {!!rest.length && <ReadLine said={{ code: "unsent", args: { columns: rest } }} area="check" />}
+    {seed && <button type="button" className="btn outline sm su-add-seed" onClick={() => editStudy((x) => setRest(x, addSeed(restText(x))))}>{t("rxAddSeed")}</button>}
+  </>;
 }
 
 /** The command: the line that is edited, the ready arguments, and under them what the run selected in the table becomes -
@@ -53,7 +62,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
   const table = (list: Part[]) => (
     <table className="su-parts"><tbody>{list.map((x) => (
       <tr key={x.name} data-part={x.name}><th scope="row"><code dir="ltr">{`{{${x.name}}}`}</code></th>
-        <td><code dir="ltr">{x.value}</code><span className="hint">{word(x)}</span></td></tr>))}</tbody></table>);
+        <td><code dir="ltr"><CommandText text={x.value} /></code><span className="hint">{word(x)}</span></td></tr>))}</tbody></table>);
   const rest = run?.parts.filter((x) => !x.used) ?? [];
   const there = hasCmd && !say && !error && run;
   const label = !there ? "" : p && !p.per_run ? t("rxRoundBecomes") : t(view === "sent" ? "rxRunSent" : "rxBecomes", { n: String(run.run_index ?? n ?? 1) });
@@ -66,7 +75,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
         <div className="su-becomes">
           {there ? <>
             <span className="rn-becomes">{label}{(view === "sent" || off) && <span className="card-meta"> {t(view === "sent" ? (written ? "rxWasWritten" : "rxWasSent") : "rxNotTicked")}</span>}</span>
-            <code className={`su-cmd${off ? " off" : ""}`} dir="ltr" tabIndex={0}>{run.command_text}</code>
+            <code className={`su-cmd${off ? " off" : ""}`} dir="ltr" tabIndex={0}><CommandText text={run.command_text} /></code>
             <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => { void copy(run.command_text); }}><Icon.Copy width={13} height={13} /></button>
             <button className="linklike su-parts-open" aria-expanded={parts} onClick={() => setParts(!parts)}>{t("rxParts")} {parts ? "▴" : "▾"}</button>
           </> : !hasCmd ? <p className="card-meta su-cmd-none">{t("rnCmdNone")}</p>
@@ -76,7 +85,7 @@ export function CommandRow({ k, view, n, off, tag, say }: { k: number; view: Vie
         </div>
         {there && p && <>
           {run.numbers && <div className="su-cmd-number"><span className="card-meta">{t("suNumIn", { k: run.numbers.key, f: marked`\u2068${run.numbers.file.startsWith(run.cwd) ? run.numbers.file.slice(run.cwd.length).replace(/^[\\/]/, "") : run.numbers.file}\u2069` })}</span>
-            <code className="su-cmd" dir="ltr">{run.numbers.value}</code></div>}
+            <code className="su-cmd" dir="ltr"><CommandText text={run.numbers.value} /></code></div>}
           {[...(p.program?.found === false ? [] : p.problems), ...p.warnings].map((x) => <p key={x} className="rl error su-cmd-problem" role="note"><bdi>{x}</bdi></p>)}
           {p.per_run && !!p.sources.length && !run.parts.some((x) => x.name === "param_pairs" && x.used)
             && <p className="rl error su-sources-nopairs" role="note">{t("suSourcesNoPairs")}</p>}

@@ -1,5 +1,6 @@
 """W17 / W18: hand a study's runs to the user's launcher application, and the smart-sweep demo.
 The shapes are the W0 contract (tests/fixtures/sweeps/)."""
+import os
 from typing import Any, Dict, List, NoReturn, Optional
 
 from fastapi import APIRouter, HTTPException
@@ -53,6 +54,7 @@ class CommandsReq(StudyReq):
     round: Optional[int] = None            # the round whose folders are answered (default: the last round, or round 1)
     view: Optional[str] = None             # RN-2: one run of the table - "next" (the round about to be sent) | "sent" (the last)
     run: Optional[int] = None              # ... by its number (default: the first)
+    place: str = ""                        # SWP-4: a study with no file yet - the file it would first be saved as
 
 
 @router.post("/api/sweeps/launcher/commands")
@@ -61,10 +63,14 @@ def launcher_commands(req: CommandsReq):
     too) - and (SM-E19) the folders of the round, resolved: answered without a command too (`runs` is then empty).
     Read only: nothing is written, saved or started."""
     s = study_of(req)
-    if req.study is not None and not req.study_path:
-        s.path = ""                        # not saved: its folder is not known (study_of gives it a place to count from)
+    unsaved = req.study is not None and not req.study_path
+    if unsaved:
+        s.path = os.path.abspath(req.place) if req.place else ""      # not saved, and no place for it yet: its folder is not known
     try:
-        return loop.command_preview(s, req.round, req.view, req.run)
+        out = loop.command_preview(s, req.round, req.view, req.run)
+        if unsaved and out.get("folders"):
+            out["folders"]["saved"] = False                              # (the folders are where the first save would put them)
+        return out
     except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
         fail(409, str(e))
 

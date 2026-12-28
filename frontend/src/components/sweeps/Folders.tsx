@@ -1,8 +1,8 @@
 /* SM-E19 (owner, 2026-12-22: "where do I change the study dir / the results dir; if a path is relative to bin, where
    is it defined, and will the app clean it") / SWP-3 (2026-12-28: always open, and under it how it is read): where a
    study's runs write. The folder is a field, with the files' names and whether it is emptied before a round beside it;
-   under it the ready ones - beside the study / in the program folder / one for all rounds - and the folder as the server
-   resolves it for the round. Each is the study file's own key (launcher.results), edited through editStudy - one Undo.
+   under it the ready ones - beside the study / in the program folder / one for all rounds - and, always, the whole path
+   the round writes, a file's name in it (SWP-4: "one sees only what is typed"), each ready one with its own. Each is the study file's own key (launcher.results), edited through editStudy - one Undo.
    The study file's own place is said in Advanced. */
 import { marked } from "../../i18n/drawn";
 import { fmtInt, useT } from "../../i18n";
@@ -11,6 +11,8 @@ import { copyText } from "../../errorReport";
 import { notify, notifyError } from "../../sweeps/notify";
 import { helpApi } from "../../sweeps/helpApi";
 import { useCommands } from "../../sweeps/commands";
+import { cutMiddle, roundWrites as writes } from "../../sweeps/commandPresets";
+import type { Study } from "../../sweeps/studyTypes";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { perRound, programSub, portableFolder, resultsChoice, resultsRead, resultsTold, setResults, setResultsChoice } from "../../sweeps/setup";
 import { programFolder } from "../../sweeps/program";
@@ -20,10 +22,26 @@ import { FieldHelp } from "./FieldHelp";
 const iso = (s: string): string => marked`\u2068${s}\u2069`;      // a path inside a sentence: it must not flip the sentence
 
 const ONE_FOLDER = "{{study_dir}}/stat";          // every round writes here (not a folder a round)
-const norm = (p: string): string => p.replace(/\\/g, "/").replace(/\/+$/, "");
-const under = (p: string, dir: string): boolean => !!dir && norm(p).startsWith(`${norm(dir)}/`);
-/** A folder by the last name of the one it is in: `bin/stat/round_1` (the whole path is under the pointer). */
-const shortFolder = (p: string, dir: string): string | null => (under(p, dir) ? p.slice(norm(dir).lastIndexOf("/") + 1) : null);
+const asStudy = (s: Study): Study => setResultsChoice(s, "study", programSub(s.launcher?.results?.dir).sub);
+const asProgram = (s: Study): Study => setResultsChoice(s, "program", programSub(s.launcher?.results?.dir).sub);
+const asOne = (s: Study): Study => setResults(s, { dir: ONE_FOLDER, relative: false });
+const AS = { study: asStudy, program: asProgram, one: asOne };
+
+/** One of the ready folders, with the whole path it means. */
+function ReadyFolder({ c, k, on, disabled, title, onPick }: { c: keyof typeof AS; k: number; on: boolean; disabled: boolean; title: string; onPick: () => void }) {
+  const t = useT();
+  const { p, place } = useCommands(!disabled, k, undefined, AS[c]);
+  const study = useStudyPanel((x) => x.study)!;
+  const L = AS[c](study).launcher?.results;
+  const w = writes(p?.folders, place, L?.dir, L?.pattern ?? "*.csv");
+  const path = w.path || (w.beside && t("rxBeside", { p: iso(w.beside) }));
+  return (
+    <button data-results={c} className="su-arg" aria-pressed={on} disabled={disabled} title={path ? `${title}\n${path}` : title} onClick={onPick}>
+      <span className="su-arg-name">{t(`rxFo_${c}`)}</span>
+      {w.path && <span className="su-arg-as" dir="ltr"><bdi>{cutMiddle(w.path, 40)}</bdi></span>}
+    </button>
+  );
+}
 
 /** Where the results go: the folder as the study says it, always a field, with the files and what happens before a round
  *  beside it; under it the ready ones, and the folder it means for the round the button runs. */
@@ -31,7 +49,7 @@ export function ResultsRow({ k }: { k: number }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const study = useStudyPanel((x) => x.study);
-  const { p } = useCommands(true, k);
+  const { p, place } = useCommands(true, k);
   const came = useStudyPanel((x) => (x.loopProgress?.runs.done ?? 0) > 0);          // (results were read there: that is where it writes)
   if (!study) return null;
   const L = study.launcher ?? {};
@@ -52,10 +70,8 @@ export function ResultsRow({ k }: { k: number }) {
   const show = async () => {
     try { notify(t("foOpened", { path: marked`\u2066${(await helpApi.openFolder(where)).folder}\u2069` })); } catch (e) { notifyError(e); }
   };
-  // not saved yet: the study's own folder is not known, the program's is (and a whole path)
-  const full = /^([A-Za-z]:|[\\/])/.test(r.dir ?? "");                  // a whole path typed or chosen: known without the study's
-  const where = f?.results_dir && (f.saved || full || under(f.results_dir, f.program_dir)) ? f.results_dir : "";
-  const short = !f || !where ? "" : shortFolder(where, f.program_dir) ?? shortFolder(where, f.study_dir) ?? where;
+  const w = writes(f, place, r.dir, r.dir ? r.pattern || "*.csv" : (r.pattern ?? (L.results?.glob ?? "").split(/[\\/]/).pop() ?? ""));
+  const where = w.path && !w.later ? f!.results_dir : "";
   // what emptying deletes: always under the pointer; a line of its own when there is something to delete, or it may not be
   const say = clean === "never" ? t("suCleanTip_never") : f?.saved && f.clean ? (f.clean.allowed ? t("foCleanSay", { p: iso(r.pattern || "*.csv"), n: fmtInt(f.clean.files, lang) }) : f.clean.reason)
     : t("foCleanStatic", { p: iso(r.pattern || "*.csv") });
@@ -80,15 +96,14 @@ export function ResultsRow({ k }: { k: number }) {
         </div>
         <div className="fo-under">
           <span className="su-results-where" role="group" aria-label={label} data-choice={choice}>
-            {(["study", "program", "one"] as const).map((c) => <button key={c} data-results={c} className="su-arg" aria-pressed={choice === c}
-              disabled={c === "program" && !program} title={c === "program" && !program ? t("foNeedsProgram") : t(c === "one" ? "rxFoOneTip" : `foResultsTip_${c}`)}
-              onClick={() => choose(c)}>{t(`rxFo_${c}`)}</button>)}
+            {(["study", "program", "one"] as const).map((c) => <ReadyFolder key={c} c={c} k={k} on={choice === c} disabled={c === "program" && !program}
+              title={c === "program" && !program ? t("foNeedsProgram") : t(c === "one" ? "rxFoOneTip" : `foResultsTip_${c}`)} onPick={() => choose(c)} />)}
           </span>
-          {/* the folder as the server resolves it for the round the button runs - said before anything runs */}
-          {where ? <p className="card-meta fo-resolved" data-round={f?.round}>{t("rxFoRound", { k: String(f?.round ?? k) })} <code dir="ltr"
-            title={f && f.results_arg !== where ? `${where}\n${t("foArg")} ${f.results_arg}` : where}><bdi>{short}</bdi></code>
-            {" · "}{t("rxFoFilesSay", { p: iso(r.pattern || "*.csv") })}{there !== null && <>{" · "}{t("rxFoThere", { n: fmtInt(there, lang) })}</>}</p>
-            : !f?.error && <p className="card-meta fo-resolved" data-round={k}>{f?.results_dir && t("rxBeside", { p: iso(under(f.results_dir, f.study_dir) ? f.results_dir.slice(norm(f.study_dir).length + 1) : f.results_dir) })}</p>}
+          {/* the whole path the round the button runs writes to - said before anything runs */}
+          {w.path ? <p className="card-meta fo-resolved" data-round={f?.round}>{t("rxFoRound", { k: String(f?.round ?? k) })} <code dir="ltr"
+            title={f && f.results_arg !== f.results_dir ? `${f.results_dir}\n${t("foArg")} ${f.results_arg}` : f?.results_dir}><bdi>{w.path}</bdi></code>
+            {there !== null && <>{" · "}{t("rxFoThere", { n: fmtInt(there, lang) })}</>}{w.later && <>{" · "}<span className="fo-later">{t("rxFoLater")}</span></>}</p>
+            : !f?.error && w.beside && <p className="card-meta fo-resolved" data-round={k}>{t("rxFoRound", { k: String(f?.round ?? k) })} <code dir="ltr"><bdi>{w.beside}</bdi></code>{" · "}{t("rxFoLater")}</p>}
         </div>
         {/* E1: the folder is another study's, or holds files nobody marked: left as it is, and said */}
         {f?.moved?.map((m) => <p key={m.what} className="card-meta fo-moved" role="note" data-what={m.what}>
