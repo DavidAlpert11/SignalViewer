@@ -37,7 +37,7 @@ export function CommandLine({ k, onCaret }: { k: number; onCaret: (at: [number, 
   const cwd = p?.runs[0]?.cwd ?? "";
   return (
     <div className="rn-program" data-found={found === true ? "1" : found === false ? "0" : ""}>
-      <div className="rn-line">
+      <div className="rn-line" dir="ltr">       {/* a command reads left to right, in Hebrew too */}
         <span className="rn-prog">
           <Field num value={text} shown={programShort(text)} label={t("rxProgram")} className="su-program" onDone={(v) => editStudy((x) => setProgram(x, v))} />
           {pc ? <Example say="program" text="C:/Tools/bin/Program.exe" /> : <Example say="launcher" text="sbatch" />}

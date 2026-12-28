@@ -55,7 +55,8 @@ function everyName(s: Study): Study {
   const words = splitProgram(s.launcher?.submit ?? []).program;
   const names = runWhere(s) === "pc" ? ["results_dir", "results_file", "params_file", "run_index", "param_pairs", ...inputNames(s)] : ["results_dir", "params_files", "envelope"];
   const { by_number: _b, ...launcher } = s.launcher ?? {};
-  return { ...s, launcher: { ...launcher, submit: [...(words.length ? words : ["x"]), ...names.map((n) => `{{${n}}}`)] } };
+  // {{params_file}} is made of a template: any one does for its name (the command line writes the study's own when it is sent)
+  return { ...s, launcher: { ...launcher, params_template: launcher.params_template || "{}", submit: [...(words.length ? words : ["x"]), ...names.map((n) => `{{${n}}}`)] } };
 }
 
 /** What each {{...}} is in run 1 of round `round`, by its name; {} until it is known. */

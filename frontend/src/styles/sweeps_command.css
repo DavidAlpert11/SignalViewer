@@ -1,6 +1,6 @@
 /* SWP-3: how a run is started - the command's line and what it becomes, where runs start, where results go. All open,
    and low: the runs' table stays in sight under it. */
-.rc-how > .rn-row { grid-template-columns: 7.5em minmax(0, 1fr); padding: var(--sp-0_5) 0; }
+.rc-how > .rn-row { grid-template-columns: 9em minmax(0, 1fr); padding: var(--sp-0_5) 0; }
 .rn-program { display: flex; flex-direction: column; gap: var(--sp-1); }
 .rn-program > p { margin: 0; }
 .rn-line { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--sp-1) var(--sp-2); }

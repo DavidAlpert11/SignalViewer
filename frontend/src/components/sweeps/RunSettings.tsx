@@ -246,7 +246,8 @@ function StartsIn({ k }: { k: number }) {
   const own = exe || folderOf(programFile(study));
   const at = folder ? full || folder : "";
   const choice = wd?.per_run ? "" : wd?.in_program && !folder ? "program" : !folder ? "round" : own && sameFolder(at, own) ? "program" : "other";
-  const means = wd?.per_run ? "" : choice === "round" ? p?.folders?.start ?? "" : at || own;
+  // (not saved yet: the round's folder is not known)
+  const means = wd?.per_run ? "" : choice === "round" ? (path ? p?.folders?.start ?? "" : "") : at || own;
   const start = (to: string, resolved: string) => editStudy((x) => setStartsIn(x, to, resolved, own));
   const pick = async () => {
     const got = await pickPath({ mode: "folder", title: t("siChooseTitle"), startIn: at || own || home || undefined });
