@@ -701,7 +701,9 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
             have = {c["key"] for c in chosen}
             chosen += [_said(p, kn, S) for p in again if p.x in ran_pts and p.x not in have]
         bases.update(dict.fromkeys(p.base for p in got if p.kind != "explore" and p.base >= 0))
-        bases.update(dict.fromkeys(engine.order[:min(AROUND_SAID, len(got))] if bases else []))
+        # (while some meet the limits only those are the best; none does: the nearest ones)
+        good = [i for i in engine.order if kn.runs.holds[i]] if engine.any else engine.order
+        bases.update(dict.fromkeys(good[:min(AROUND_SAID, len(got))] if bases else []))
 
     # the runs: each candidate in each table (a gap only in the tables that miss it), in the table's scenarios as the
     # study's `next.scenarios` says (svcore/scenarios.py: every scenario unless chosen or sampled)

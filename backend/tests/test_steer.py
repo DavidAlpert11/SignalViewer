@@ -236,3 +236,10 @@ def test_linked_ranges_stay_together_as_the_screen_writes_them(how, monkeypatch)
         monkeypatch.setattr(next_sets, "rank", lambda st, fr=None, **k: rank(st, f, **k))
         got = genetic.next_sets(s, 2, ["a", "b"])[0].to_dict("records")
     assert len(got) == 8 and all(x["a"] == x["b"] for x in got)
+
+
+def test_the_best_it_goes_around_are_those_that_meet_the_limits():
+    s = _study(["y < 25"], {"a": "0:0.5:10", "b": "0:0.5:10"})
+    f = {"T1": _run([{"a": a, "b": b} for a in (0.0, 3.0, 6.0, 9.0) for b in (1.0, 4.0, 7.0, 10.0)])}
+    met = int((f["T1"]["y"] < 25).sum())
+    assert 0 < met < 5 and len(next_sets.next_runs(s, f)["around"]["of"]) == met
