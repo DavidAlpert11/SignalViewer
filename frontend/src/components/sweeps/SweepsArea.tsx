@@ -120,7 +120,7 @@ registerArea("sweeps", {
       { id: "sw-undo", label: t("undo"), group: g, icon: "undo" as const, keys: "Ctrl+Z", run: undoStudy },
       { id: "sw-redo", label: t("redo"), group: g, icon: "redo" as const, keys: "Ctrl+Y", run: redoStudy },
       ...open,
-      { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, run: () => { void saveStudy(t); } },
+      { id: "sw-save-study", label: t("swSaveStudy"), group: g, icon: "save" as const, keys: "Ctrl+S", run: () => { void saveStudy(t); } },
       { id: "sw-save-study-as", label: t("swSaveStudyAs"), group: g, icon: "save" as const, run: () => { void saveStudyAsNew(t); } },
       { id: "sw-save-template", label: t("swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
       { id: "sw-templates", label: t("fmFromTpl"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
