@@ -109,8 +109,12 @@ def cmd_rank(a: argparse.Namespace) -> int:
 
 def _runner(path: str):
     """E2: this command runs (or writes a round of) the study - refused while the app or another command does."""
-    from svcore import loop
-    return loop.runner(_load(path))
+    return _loops()[1].runner(_load(path))
+
+
+def _loops():
+    from svcore import demo, loop
+    return demo, loop
 
 
 def _held(m: dict) -> str:
@@ -821,8 +825,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     _utf8_streams()
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["_manage"]:       # the app's own manager process (svcore/launch/manager.py): not a command of the user's
-        from svcore import loop
-        return loop.manage(argv[1])
+        demo, loop = _loops()
+        return loop.manage(argv[1], {"demo": demo.measure})
     a = parser().parse_args(argv)
     return a.fn(a)
 

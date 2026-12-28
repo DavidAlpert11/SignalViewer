@@ -940,12 +940,17 @@ class NotReady(L.LauncherError):
         self.info = {"checks": checks}
 
 
+def _recording(s: studies.Study) -> Optional[Exception]:
+    """A recording of the study's runs goes on in this process: the refusal of a round."""
+    from svcore import recorded
+    return recorded.RecordError("recording") if recorded.running(s) else None
+
+
 def before_round(s: studies.Study, sets_given: bool = False, runs: bool = True) -> studies.Study:
     """The one gate of every round, the page's and study-loop's: refused while the study has an error, and only then its
     folders are taken and marked (D4 / E1: each run its own place, the study its own folders)."""
-    from svcore import recorded
-    if recorded.running(s):
-        raise recorded.RecordError("recording")
+    if (refused := _recording(s)) is not None:
+        raise refused
     L.refuse_one_place(s)
     refuse_errors(s, sets_given, runs)
     return L.ready_to_send(s)
@@ -2642,23 +2647,23 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
                      shown: Optional[str] = None) -> None:
     """The panel's Next round / Run until converged, in a process of its own (`manage`); the panel polls progress().
     In a thread of this process: a test's study on its own clock (SV_ROUNDS_IN_PROCESS), or a measure only this process has."""
-    from svcore import demo, recorded
-    ask = {"action": action, "max_rounds": max_rounds, "clean": clean, "strategy": strategy, "manual": manual, "shown": shown}
+    measure = "demo" if getattr(measure_fn, "__module__", "") == "svcore.demo" else None
+    ask: Dict[str, Any] = {"action": action, "max_rounds": max_rounds, "clean": clean, "strategy": strategy, "manual": manual, "shown": shown}
     with _LOCK:
         if busy(s):
             raise L.LauncherError("A round is already running.")
         if not s.launcher.submit:
             raise L.LauncherError("The study has no launcher command yet: say how one run (or one round) is started "
                                   "- your program, or your launcher - in the panel's Runs section.")
-        apart = (bool(s.path) and not os.environ.get("SV_ROUNDS_IN_PROCESS") and measure_fn in (None, demo.measure)
-                 and not recorded.running(s))              # (a recording is this process's: the thread says it)
+        apart = (bool(s.path) and not os.environ.get("SV_ROUNDS_IN_PROCESS") and (measure_fn is None or bool(measure))
+                 and not _recording(s))                    # (a recording is this process's: the thread says it)
         ERRORS.pop(_key(s), None)
         _STOP_NEXT.discard(_key(s))
         if apart:
             if study_lock.held(s.path):                    # a round handed over by Send, still running here
                 raise L.LauncherError("A round is already running.")
             try:
-                if manager.start(s.path, {**ask, "measure": "demo" if measure_fn else None}):
+                if manager.start(s.path, {**ask, "measure": measure}):
                     return
             except study_lock.StudyBusy as e:
                 raise Busy(e) from None
@@ -2694,9 +2699,9 @@ def _job(s: studies.Study, action: str, max_rounds: Optional[int], measure_fn: O
         ERRORS[_key(st)] = night.disk_said(e, st.folder)
 
 
-def manage(path: str) -> int:
-    """The manager process (`study _manage STUDY`): what the app asked, run as its own thread would have."""
-    from svcore import demo
+def manage(path: str, measures: Dict[str, Measure]) -> int:
+    """The manager process (`study _manage STUDY`): what the app asked, run as its own thread would have. measures: those
+    the app may ask for by name (the demo's)."""
     if manager.PYTHONPATH_WAS in os.environ:           # the runs see the app's environment, not this process's way in
         was = os.environ.pop(manager.PYTHONPATH_WAS)
         os.environ.pop("PYTHONPATH", None)
@@ -2710,7 +2715,7 @@ def manage(path: str) -> int:
     study_lock.take_over(key, asked["token"])
     said = _MANAGING[key] = {"token": asked["token"], "ended": False}
     manager.tell(key, said)
-    measure_fn = demo.measure if ask.pop("measure", None) == "demo" else None
+    measure_fn = measures.get(ask.pop("measure", None) or "")
     _RUN[key] = threading.current_thread()
     try:
         s = studies.load(key)
