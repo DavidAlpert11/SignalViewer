@@ -10,6 +10,7 @@ import { borderProvider, globeNames, mapWithBorders, type Rect } from "./globeBo
 import type { Country } from "../worldCountries";
 import MapLayers from "./MapLayers";
 import HeightProfile from "./HeightProfile";
+import { distanceBox, distancePlace } from "./globe/distancePlace";
 import { useErrorSurface } from "./globe/errorSurface";
 import { useEventMarks } from "./globe/eventMarks";
 import { useMeasured } from "./globe/measure";
@@ -662,15 +663,17 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
         placed.push(r);
         if (l.pixelOffset.y !== dy) { l.pixelOffset = new cz.Cartesian2(22, dy); moved = true; }
       }
-      // a distance on a line gives way to the names (two objects at one point: the relation box says it)
+      // a distance on a line gives way to the names and to what the line joins (globe/distancePlace.ts)
+      const joined = [...points];
+      for (const d of G.drawn.values()) { const q = d.mark?.show && !d.named ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, d.mark.position) : undefined; if (q) joined.push(q); }
       for (let k = 0; G.linkLabels && k < G.linkLabels.length; k++) {
         const l = G.linkLabels.get(k), p = String(l.id ?? "").startsWith("distance ") ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined;
         if (!p) continue;
-        const wpx = l.text.length * 6.4, x0 = p.x - wpx / 2, free = !points.some((q) => Math.hypot(q.x - p.x, q.y - p.y) < 20)
-          && !placed.some((b) => x0 < b.x + b.w && b.x < x0 + wpx && p.y - 12 < b.y + b.h && b.y < p.y + 4);
-        if (free) placed.push({ x: x0, y: p.y - 12, w: wpx, h: 16 });            // (the modes' names keep off it)
-        if (free) crowded.current.delete(String(l.id)); else crowded.current.add(String(l.id));
-        if (l.show !== free) { l.show = free; moved = true; }
+        const wpx = l.text.length * 6.4, at = distancePlace(p, wpx, joined, placed);
+        distanceAt.current.set(String(l.id), at);
+        if (at) placed.push(distanceBox(p, wpx, at.dx, at.dy));                  // (the modes' names keep off it)
+        if (l.show !== !!at) { l.show = !!at; moved = true; }
+        if (at && (l.pixelOffset.x !== at.dx || l.pixelOffset.y !== at.dy)) { l.pixelOffset = new cz.Cartesian2(at.dx, at.dy); moved = true; }
       }
       if (moved) w.scene.requestRender();
       if (!G.eventLabels || !G.eventLabels.length) return;
@@ -1266,8 +1269,9 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
       }
     }
     const link = (a: ObjState, b: ObjState, color: string, text: string) => {
+      const id = `distance ${a.id} ${b.id}`, at = distanceAt.current.get(id);
       S.links?.add({ positions: [a.pos, b.pos], width: 2, material: linkMat(cz.Color.fromCssColorString(color)) });
-      S.linkLabels?.add({ id: `distance ${a.id} ${b.id}`, show: !crowded.current.has(`distance ${a.id} ${b.id}`), position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text, horizontalOrigin: cz.HorizontalOrigin.CENTER,
+      S.linkLabels?.add({ id, show: at !== null, pixelOffset: new cz.Cartesian2(at?.dx ?? 0, at?.dy ?? 0), position: cz.Cartesian3.midpoint(a.pos, b.pos, new cz.Cartesian3()), text, horizontalOrigin: cz.HorizontalOrigin.CENTER,
         font: `600 12px ${getComputedStyle(document.body).fontFamily}`, fillColor: cz.Color.WHITE, outlineColor: cz.Color.fromCssColorString("#0b1118"),
         outlineWidth: 3, style: cz.LabelStyle.FILL_AND_OUTLINE, disableDepthTestDistance: Number.POSITIVE_INFINITY });
     };
@@ -1312,7 +1316,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   // behind the object); dragged off the object while on it - the camera keeps that far from it until *Back to following*
   const trackUp = plot.mapUp === "track";
   const upFresh = useRef(false);
-  const crowded = useRef(new Set<string>());             // the distances that would lie on a name (hidden from the start of the next draw)
+  const distanceAt = useRef(new Map<string, { dx: number; dy: number } | null>());      // where each distance stood last (null: no place), from the start of the next draw
   const offBy = useRef<{ e: number; n: number } | null>(null);
   const [dragged, setDragged] = useState(false);
   const aimPoint = (q: ObjState) => (offBy.current
