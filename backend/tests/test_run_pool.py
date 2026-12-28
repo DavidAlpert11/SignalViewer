@@ -135,3 +135,14 @@ def test_a_start_block_with_only_a_pick_keeps_the_demos_scenarios():
     s = S.loads(json.dumps(d))
     assert s.start_plan().scenarios == d["demo"]["scenarios"] and s.start_plan().extra["pick"]["n"] == 2
     assert R.of_study(s).count() == {"sets": 3, "runs": 18, "remaining": 3, "remaining_runs": 18, "estimated": False, "raw": 3}
+
+
+def test_every_line_of_the_rounds_log_is_kept_when_runs_say_theirs_at_once(tmp_path):
+    """On Windows two that add to a file at one moment write over each other: a run's line was missing from submit.log (GitHub, 61 lines of which 60 came)."""
+    import concurrent.futures as cf
+    from svcore.launch import processes
+    log = str(tmp_path / "submit.log")
+    with cf.ThreadPoolExecutor(16) as pool:
+        list(pool.map(lambda i: processes._note(log, f"line {i}\n"), range(800)))
+    with open(log, encoding="utf-8") as f:
+        assert sorted(f.read().split("\n")[:-1]) == sorted(f"line {i}" for i in range(800))

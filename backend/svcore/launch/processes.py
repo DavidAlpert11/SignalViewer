@@ -16,6 +16,7 @@ from svcore import study as studies
 from svcore.launch import outside, basics, calls
 
 
+_LOG_LOCK = threading.Lock()
 GONE_GRACE_S = 2.0                   # a result written just before its job left the queue may still be on its way
 
 
@@ -93,6 +94,12 @@ def _cli_env() -> Dict[str, str]:
     return env
 
 
+def _note(log: str, text: str) -> None:
+    """Something said in the round's log. One at a time: on Windows two runs that add to a file at one moment write over each other, and a line was lost."""
+    with _LOG_LOCK, open(log, "a", encoding="utf-8") as lf:
+        lf.write(text)
+
+
 def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, timeout: Optional[float],
                  env: Optional[Dict[str, str]] = None, tree: bool = False) -> int:
     """An external command as a process of its own (no shell), registered so that Stop now can end it; stopped after
@@ -102,13 +109,12 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
     plog = basics.run_log(os.path.dirname(log), key)
     os.makedirs(os.path.dirname(plog), exist_ok=True)
     kept = rdir in night.WATCHES                     # a round's run: its start and end in the round's lines (U1)
-    with open(log, "a", encoding="utf-8") as lf, open(plog, "a", encoding="utf-8") as pf:
+    with open(plog, "a", encoding="utf-8") as pf:
         if stop is not None and stop.is_set():
-            lf.write(f"run {key}: not started (stopped)\n")
+            _note(log, f"run {key}: not started (stopped)\n")
             return basics.STOPPED
-        lf.write(f"$ {basics.command_text(args)}\n")
+        _note(log, f"$ {basics.command_text(args)}\n")
         pf.write(f"$ {basics.command_text(args)}\n")
-        lf.flush()
         pf.flush()
         times = basics._TIMES.setdefault(rdir, {})
         times[key] = [outside.now(), None]
@@ -118,7 +124,7 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
             if kept:
                 night.write(rdir, run=key, t0=times[key][0])
                 night.write(rdir, run=key, t1=outside.now(), code=127)
-            lf.write(f"could not start: {e}\n")
+            _note(log, f"could not start: {e}\n")
             pf.write(f"could not start: {e}\n")
             times[key][1] = outside.now()
             return 127
@@ -139,7 +145,7 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
             _end(proc)
             pumped.join(2)
             pf.seek(0, os.SEEK_END)
-            lf.write(f"run {key}: ran longer than {timeout:g} s (its time limit) - stopped, counted as failed\n")
+            _note(log, f"run {key}: ran longer than {timeout:g} s (its time limit) - stopped, counted as failed\n")
             pf.write(f"ran longer than {timeout:g} s (the run's time limit) - stopped\n")
             code = basics.TIMED_OUT
             return code
@@ -153,11 +159,11 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
             basics._PROCS.get(rdir, {}).pop(key, None)
             _TREES.discard(proc.pid)
             if stop is not None and stop.is_set() and proc.returncode not in (0, None):
-                lf.write(f"run {key}: stopped (Stop now)\n")
+                _note(log, f"run {key}: stopped (Stop now)\n")
             elif code not in (0, None, basics.TIMED_OUT, basics.STOPPED):
                 pf.flush()
-                lf.write(f"run {key}: exit {code}; its log ({os.path.relpath(plog, os.path.dirname(log))}) ends with:\n"
-                         f"{basics._tail(plog)}\n")
+                _note(log, f"run {key}: exit {code}; its log ({os.path.relpath(plog, os.path.dirname(log))}) ends with:\n"
+                           f"{basics._tail(plog)}\n")
 
 
 def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str, Any], stop: threading.Event, start: str) -> int:
@@ -180,16 +186,14 @@ def _attempts(args: Sequence[str], rdir: str, log: str, key: str, cfg: Dict[str,
         if code == 0 or stop.is_set():
             break
         if attempt < cfg["retries"]:
-            with open(log, "a", encoding="utf-8") as lf:
-                lf.write(f"run {key}: failed (exit {code}) - trying again ({attempt + 1} of {cfg['retries']})\n")
+            _note(log, f"run {key}: failed (exit {code}) - trying again ({attempt + 1} of {cfg['retries']})\n")
     if cfg["per_run"] and not cfg["keep"]:
         shutil.rmtree(cwd, ignore_errors=True)
     if watch is not None:
         code = watch.ended(key, code, _last_said(basics.run_log(rdir, key)) if code not in (0, basics.STOPPED) else "")
     if code not in (0, basics.STOPPED) and cfg["then"] == "stop" and not stop.is_set():
         stop.set()
-        with open(log, "a", encoding="utf-8") as lf:
-            lf.write(f"run {key} failed: the round stops here (If a run fails: stop the round) - what has not started is not run\n")
+        _note(log, f"run {key} failed: the round stops here (If a run fails: stop the round) - what has not started is not run\n")
     return code
 
 
