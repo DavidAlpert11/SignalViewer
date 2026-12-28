@@ -1,0 +1,204 @@
+/* The camera of the 3D map moved by a press: to a place, over everything, by the keys; and what the rest of the app asks of it */
+import { type MutableRefObject, useEffect, useRef } from "react";
+import type { RunMark } from "../../api";
+import { mapCameraNow, mapFly, mapLook, mapObjectAt, mapSeen, type FlyTarget } from "../../globeBridge";
+import { keyIs } from "../../keymap";
+import { keyOf, registerFit } from "../../keys";
+import { objectAt } from "../../mapObjects";
+import { placesBounds } from "../../places";
+import { pairOf } from "../../relation";
+import { depthOf, sideOf, sideRange } from "../../relief";
+import { actions, useApp, type MapObject } from "../../store";
+import { pathThin } from "../../thin";
+import { fitRange, heightAt, reducedMotion, terrainAt, type Track3 } from "../globe3dParts";
+import { sitAt } from "./follow";
+import type { GlobeView, Seen } from "./view";
+
+/** P7 (P9.3 makes every camera change fly): the one camera flight of this view - to a place, a saved view, a typed position. A flight
+ *  leaves On the object for Free (the user then looks around). */
+export function useFlights({ cz, widgetRef, live, plot }: GlobeView) {
+  const flyTo = (to: FlyTarget) => {
+    const w = widgetRef.current;
+    if (!cz || !w) return;
+    if (plot.followObject) {
+      live.ownFlight = true;
+      actions.setMapCamera(plot.id, null);
+    }
+    w.camera.lookAtTransform(cz.Matrix4.IDENTITY);
+    const duration = reducedMotion() ? 0 : 1.2;
+    const rad = cz.Math.toRadians;
+    if (to.range === 0 && to.heading !== undefined) {
+      // a saved view: the camera where it was, looking where it looked
+      w.camera.flyTo({ destination: cz.Cartesian3.fromDegrees(to.lon, to.lat, to.alt ?? 1000), orientation: { heading: rad(to.heading), pitch: rad(to.pitch ?? -35), roll: 0 }, duration });
+    } else {
+      const h = to.alt ?? terrainAt(cz, w, to.lat, to.lon) ?? 0;
+      const s = live.scene, around = s.size > 0 && s.near(to) ? Math.min(1500, Math.max(20, 1.2 * s.size)) : 1500;      // INS-L: a small site's place from near by
+      w.camera.flyToBoundingSphere(new cz.BoundingSphere(cz.Cartesian3.fromDegrees(to.lon, to.lat, h), 1), { duration,
+        offset: new cz.HeadingPitchRange(to.heading !== undefined ? rad(to.heading) : w.camera.heading, rad(to.pitch ?? -35), to.range ?? around) });
+    }
+    (window as unknown as { __svFly?: FlyTarget }).__svFly = to;          // for tests
+    w.scene.requestRender();
+  };
+  const flyRef2 = useRef(flyTo);
+  flyRef2.current = flyTo;
+  useEffect(() => {
+    if (!cz) return;
+    mapFly.set(plot.id, (to) => flyRef2.current(to));
+    mapCameraNow.set(plot.id, () => {
+      const w = widgetRef.current, c = w?.camera.positionCartographic;
+      if (!w || !c) return null;
+      return { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude), alt: c.height, heading: cz.Math.toDegrees(w.camera.heading),
+        pitch: cz.Math.toDegrees(w.camera.pitch), range: 0 };
+    });
+    mapLook.set(plot.id, () => {
+      const w = widgetRef.current;
+      if (!w) return null;
+      const mid = new cz.Cartesian2(w.canvas.clientWidth / 2, w.canvas.clientHeight / 2), ray = w.camera.getPickRay(mid);
+      const at = (ray && w.scene.globe.pick(ray, w.scene)) || w.camera.pickEllipsoid(mid), c = at && cz.Cartographic.fromCartesian(at);
+      return c ? { lat: cz.Math.toDegrees(c.latitude), lon: cz.Math.toDegrees(c.longitude) } : null;
+    });
+    mapObjectAt.set(plot.id, (id) => { const q = live.states.get(id); return q ? { lat: q.lat, lon: q.lon, alt: Number.isFinite(q.alt) ? q.alt : null } : null; });
+    return () => { mapFly.delete(plot.id); mapCameraNow.delete(plot.id); mapLook.delete(plot.id); mapObjectAt.delete(plot.id); };
+  }, [cz, plot.id, live, widgetRef]);
+  return flyTo;
+}
+
+/** fit the camera to the tracks the first time they arrive - and whenever `fitted` is taken back */
+export function useFit(v: GlobeView, placesKey: string) {
+  const { cz, widgetRef, scene3, live, plot, objects, tracks } = v;
+  const fitView = useRef<import("cesium").Matrix4 | null>(null);
+  useEffect(() => {
+    const w = widgetRef.current;
+    if (!cz || !w || scene3.current.fitted) return;
+    const pts = pointsToFit(v);
+    if (!pts.length) { live.framed ||= live.tracksRead; return; }
+    const bs = cz.BoundingSphere.fromPoints(pts);
+    // the whole flight framed, from the south - FI 2: at the distance the narrower of the view's two angles needs (a
+    // wide, short plot sees 33° up and down: 2.6 radii cut a drive's far end), and no farther than that - a 1.5 km
+    // floor left a small flight a speck
+    // WA-7: a run read in space is seen from its side, low - its heights and its curtain show; from the south otherwise
+    // - and any track by the bar's Side view, nearly level: its heights are read as on paper
+    const flat = live.seen === "side";
+    const refTrack = plot.relief || flat ? tracks[pairOf(plot).primary ?? ""] ?? (flat ? Object.values(tracks)[0] : undefined) : undefined, side = refTrack ? sideOf(refTrack) : null;
+    // the owner, 2026-12-24: every map can be seen from above (north up) - by the bar's camera, and so opens one saved flat
+    const above = live.seen === "above";
+    w.camera.flyToBoundingSphere(bs, { duration: live.fitFlies && !reducedMotion() ? 1.2 : 0,
+      offset: new cz.HeadingPitchRange(above ? 0 : side ?? 0, cz.Math.toRadians(above ? -90 : flat ? -8 : side === null ? -35 : -24),
+        above || side === null ? fitRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight) : sideRange(bs.radius, w.canvas.clientWidth, w.canvas.clientHeight, depthOf(refTrack!, side))) });
+    scene3.current.fitted = live.framed = true;
+    fitView.current = cz.Matrix4.clone(w.camera.viewMatrix);
+    live.fitFlies = true;                              // P9: every later Fit flies there
+    w.scene.requestRender();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cz, tracks, objects.length ? "" : placesKey]);
+  return fitView;
+}
+
+function pointsToFit({ objects, tracks, live, ...v }: GlobeView): import("cesium").Cartesian3[] {
+  const cz = v.cz!;
+  const pts: import("cesium").Cartesian3[] = [];
+  for (const o of objects) {
+    const tr = tracks[o.id];
+    if (!tr) continue;
+    for (const i of pathThin([tr.lat, tr.lon], tr.t.length, 400)) {       // the extremes in view
+      const h = heightAt(o, tr, i);
+      if (Number.isFinite(tr.lat[i]) && Number.isFinite(tr.lon[i]) && Number.isFinite(h)) pts.push(cz.Cartesian3.fromDegrees(tr.lon[i], tr.lat[i], h));
+    }
+  }
+  if (!pts.length && !objects.length) {
+    // P7: places take part in Fit only when the Map has no objects
+    const b = placesBounds(live.places);
+    if (b) for (const [la, lo] of [[b[0], b[1]], [b[2], b[3]], [b[0], b[3]], [b[2], b[1]]]) pts.push(cz.Cartesian3.fromDegrees(lo, la, 0));
+  }
+  return pts;
+}
+
+/* a run whose answer is how it met its target opens on that moment: the two where they were nearest, large enough to see what is between
+   them - the whole track is one press on Fit away. Once, and only while nobody moved the camera or the time. */
+export function useMeeting({ cz, widgetRef, scene3, live, plot, objects, tracks }: GlobeView, { mark, refId, kindOf, fitView }: { mark: RunMark | null; refId: string | null | undefined;
+  kindOf: (o: MapObject) => string; fitView: MutableRefObject<import("cesium").Matrix4 | null> }) {
+  const met = useRef(false);
+  useEffect(() => {
+    const w = widgetRef.current;
+    if (!cz || !w || met.current || !plot.relief || !mark?.target || mark.t === null || !scene3.current.fitted || !fitView.current) return;
+    const P = objects.find((o) => o.id === refId), T = objects.find((o) => o.id !== refId && (o.aim === "target" || kindOf(o) === "target"));
+    const tp = P && tracks[P.id], tt = T && tracks[T.id];
+    if (!P || !T || !tp || !tt) return;
+    met.current = true;
+    if (useApp.getState().cursor.on || !cz.Matrix4.equalsEpsilon(w.camera.viewMatrix, fitView.current, 1e-6)) return;
+    const place = (o: MapObject, tr: Track3) => {
+      let i = 0;
+      while (i < tr.t.length - 1 && tr.t[i + 1] <= mark.t!) i++;
+      const p = objectAt(tr, mark.t!, "deg"), h = (o.aim && !o.alt ? live.aimHeights.get(o.id)?.[i] : undefined) ?? heightAt(o, tr, i);
+      return p && Number.isFinite(h) ? cz.Cartesian3.fromDegrees(p.lon, p.lat, h) : null;
+    };
+    const a = place(P, tp), b = place(T, tt);
+    if (!a || !b) return;
+    useApp.setState({ cursor: { ...useApp.getState().cursor, on: true, t1: mark.t, active: 1 } });
+    const d = cz.Cartesian3.distance(a, b), side = sideOf(tp);
+    w.camera.flyToBoundingSphere(new cz.BoundingSphere(cz.Cartesian3.midpoint(a, b, new cz.Cartesian3()), Math.max(1.6 * d, 30)), { duration: 0,
+      offset: new cz.HeadingPitchRange(side ?? 0, cz.Math.toRadians(-14), fitRange(Math.max(1.6 * d, 30), w.canvas.clientWidth, w.canvas.clientHeight)) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cz, tracks, mark, refId]);
+}
+
+/** Fit, zoom and the view's keys. */
+export function useCameraKeys(v: GlobeView, { above, level, refit, setChosen }: { above: boolean; level: boolean; refit: () => void; setChosen: (c: string[]) => void }) {
+  const { cz, widgetRef, scene3, updateRef, live, plot, objects } = v;
+  /** Fit everything (the bar's button, a double-click): the camera Free again, every track in view */
+  const fitFree = (view: Seen = above ? "above" : level ? "side" : "angle") => { live.seen = view; if (plot.followObject) actions.setMapCamera(plot.id, null); refit(); };
+  // the app's Space / R reach this view's own "fit everything" when it is the active plot (keys.ts)
+  const fitRef = useRef<() => void>(() => {});
+  fitRef.current = () => fitFree();
+  useEffect(() => registerFit(plot.id, () => fitRef.current()), [plot.id]);
+  useEffect(() => { mapSeen.set(plot.id, fitFree); return () => { mapSeen.delete(plot.id); }; });
+  /** + / − of the map bar: towards / away from what the camera is on (the followed object, else the ground) */
+  const zoom3d = (dir: 1 | -1) => {
+    const w = widgetRef.current, cz0 = cz;
+    if (!w || !cz0) return;
+    const fs = plot.followObject ? scene3.current.drawn.get(plot.followObject) : undefined;
+    const c = w.camera, h = c.positionCartographic?.height ?? 1000;
+    const d = fs && fs.label ? cz0.Cartesian3.distance(c.positionWC, fs.label.position) : h;
+    // on the object: towards it, down to its middle - never past it (the wheel stops at its surface)
+    c.zoomIn(fs ? (dir > 0 ? Math.max(0, Math.min(d * 0.35, d - Math.min(1.5, sitAt(live, plot.followObject!) / 2))) : -d * 0.35) : dir * Math.max(5, d * 0.35));
+    updateRef.current();
+  };
+  /** The view's keys while it has the focus: arrows - On the object: look around
+   *  it (← left, ↑ up), Free: move over the ground; + / − zoom; F the camera on the object / Free; 0 Fit
+   *  everything, T the same from above; Q / Shift+Q the next / previous primary, X swaps them. Shift+arrows still step the cursor. */
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const w = widgetRef.current, k = keyOf(e), kl = k, cur = pairOf(plot);          // KB-1: the same keys on a Hebrew layout
+    const arrow = !e.shiftKey && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp" || k === "ArrowDown");
+    if (arrow && w && cz) {
+      const c = w.camera;
+      if (plot.followObject) {
+        // orbiting the object: the camera going right turns the look left; going down turns it up
+        const a = cz.Math.toRadians(k === "ArrowLeft" || k === "ArrowRight" ? 10 : 5);
+        if (k === "ArrowLeft") c.rotateRight(a); else if (k === "ArrowRight") c.rotateLeft(a);
+        else if (k === "ArrowUp") c.rotateDown(a); else c.rotateUp(a);
+      } else {
+        // over the ground, along the camera's heading, a sixth of its height a step
+        const hd = c.heading, f = k === "ArrowUp" ? 1 : k === "ArrowDown" ? -1 : 0, r = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0;
+        const local = new cz.Cartesian3(f * Math.sin(hd) + r * Math.cos(hd), f * Math.cos(hd) - r * Math.sin(hd), 0);
+        const dir = cz.Matrix4.multiplyByPointAsVector(cz.Transforms.eastNorthUpToFixedFrame(c.positionWC), local, new cz.Cartesian3());
+        c.move(cz.Cartesian3.normalize(dir, dir), Math.max(20, (c.positionCartographic?.height ?? 1000) / 6));
+      }
+      w.scene.requestRender();
+      updateRef.current();
+    } else if (k === "+" || k === "=") zoom3d(1);
+    else if (k === "-" || k === "_") zoom3d(-1);
+    else if (k === "0" || (k === " " && keyIs("fitView", "Space"))) fitFree();          // Space fits, as on a time plot
+    else if (kl === "t" && objects.length) fitFree(above ? "angle" : "above");
+    else if (kl === "f" && objects.length) actions.setMapCamera(plot.id, plot.followObject ? null : (objects.some((o) => o.id === cur.primary) ? cur.primary : objects[0].id));
+    else if (kl === "q" && objects.length > 1) {
+      const i = objects.findIndex((o) => o.id === cur.primary);
+      const next = objects[(i + (e.shiftKey ? -1 : 1) + objects.length) % objects.length].id;
+      actions.setObjectPair(plot.id, next, next === cur.secondary ? cur.primary : cur.secondary);
+      setChosen([next]);
+    } else if (kl === "x" && objects.length > 1 && cur.secondary) actions.setObjectPair(plot.id, cur.secondary, cur.primary);
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  return { fitFree, zoom3d, onKey };
+}

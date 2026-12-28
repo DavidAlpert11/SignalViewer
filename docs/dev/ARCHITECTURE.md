@@ -35,6 +35,7 @@ the CLI and the agents read that one answer - a number that two of them work out
 - **An operation on signals:** one file in `svcore/operations/` with its `CARD`, and its test (below). Nothing else: Create, the menus, Ctrl+K, the CLI and *Make also for* find it.
 - **Something drawn on the 3D map:** a hook in `components/globe/<name>.ts` that takes the `GlobeView` (`globe/view.ts`), draws when what it
   depends on changes, and takes away what it drew. One line in `Globe3D.tsx` calls it. `globe/outcomes.ts` is the example, answers from the server included.
+  What moves with the time is placed in `globe/moment.ts`; what the parts tell each other between two drawings is in `live` (`globe/view.ts`).
 - **A number of the flight:** a row in `QUANTITIES` (`svcore/flightdata.py`), its formula in `solve`, its word `fd_<key>` in `i18n/`. The map's box shows it.
 - **A keyboard command:** a row in `KEY_COMMANDS` (`keymap.ts`): the settings, the help and the tips read it from there.
 - **A setting:** its field in `store/slices/ui.ts`, its row in `SettingsDialog.tsx`; `prefs.ts` keeps it, and the settings file carries it.
