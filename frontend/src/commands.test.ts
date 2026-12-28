@@ -232,6 +232,7 @@ const NOT_COMMANDS_FILES: Record<string, string> = {
   "components/HealthRow.tsx": "a health row's own menu",
   "components/CompareSimilarDialog.tsx": "a dialog's own choice",
   "components/ComparePanel.tsx": "the Compare panel's own list",
+  "components/TolPropose.tsx": "a part of the Compare panel: Undo on the message of the tolerances it set",
   "components/ChannelCompare.tsx": "the channel comparison's own list",
   "components/AddStream.tsx": "the add-stream dialog's own list",
 };
