@@ -40,8 +40,7 @@ export default function RoundsCloseDialog() {
           {roundsAsk.rounds.map((r) => <p key={r.study} className="confirm-text">{t("rcCloseRound", { name: r.name, k: r.round, done: r.done, sent: r.sent, left: r.left })}
             {r.ends_at ? ` ${t("rcCloseEnds", { at: at(r.ends_at) })}` : ""}</p>)}
           <p className="hint">{t(roundsAsk.ending ? "rcCloseEndHint" : "rcCloseHint")}</p>
-          {apart && <p className="hint">{t("rcCloseBackHint")}</p>}
-          {apart && roundsAsk.rounds.map((r) => <p key={r.study} className="hint rounds-will"><bdi>{r.name}</bdi>: {will(r as Apart)}</p>)}
+          {apart && [...new Set(roundsAsk.rounds.map((r) => will(r as Apart)))].map((line) => <p key={line} className="hint rounds-will">{line}</p>)}
         </div>
         <div className="dialog-foot">
           <button className="btn outline" disabled={stopping} onClick={() => answer(null)}>{t("cancel")}</button>
