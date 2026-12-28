@@ -7,7 +7,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, goto_folder, pg, set_language  # noqa: E402,F401
+from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
 from test_sweeps_workspace import _flow  # noqa: E402
 
@@ -100,8 +100,7 @@ def test_every_kind_that_was_saved_is_taken_from_one_place(pg):
     # 6 a study template (this one, kept), into the study after its columns changed
     pg.locator(".sa-open").click()
     pg.locator(".sa-row[data-save=template]").click()
-    pg.locator(".dialog.small input").fill("Whole")
-    pg.locator(".dialog.small .btn.primary").click()
+    save_as(pg, "Whole.svstudy.json", os.path.join(pg.env["home"], ".signalviewer", "study_templates"))
     pg.wait_for_selector(".toast:has-text('Whole')")
     _flow(pg, "columns")
     _from(pg, "Drone")

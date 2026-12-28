@@ -110,3 +110,31 @@ export function studyPlace(s: Study): { folder?: string; name?: string } {
   const up = dir.replace(/[\\/][^\\/]*$/, "");
   return { name, folder: /[\\/]./.test(up) ? up : dir };         // (never the disk's root)
 }
+
+/** The file the command starts, when it names it by a whole path: the program, or python's script; else "". */
+export function programFile(s: Study): string {
+  const words = splitProgram(s.launcher?.submit ?? []).program, w = words[fileAt(words)] ?? "";
+  return absolute(w) && !w.includes("{{") ? w : "";
+}
+const clean = (p: string): string => p.replace(/\\/g, "/").replace(/\/+$/, "");
+export const sameFolder = (a: string, b: string): boolean => {
+  const x = clean(a), y = clean(b);
+  return /^[A-Za-z]:/.test(x) ? x.toLowerCase() === y.toLowerCase() : x === y;
+};
+export const folderOf = (file: string): string => (/[\\/]/.test(file) ? clean(file).replace(/\/[^/]*$/, "") || "/" : "");
+
+/** *Starts in*: the folder each run starts in ("": the round's own). `folder` as the study keeps it, `full` as a whole
+ *  path; `exe`: the program's own folder, where it is known. A program named by its file name alone is found from its own
+ *  folder only: started elsewhere it is written with its whole path. */
+export function setStartsIn(s: Study, folder: string, full: string, exe: string): Study {
+  const { program, rest } = splitProgram(s.launcher?.submit ?? []);
+  const words = [...program];
+  const i = fileAt(words), w = words[i];
+  const now = programFolder(s), home = exe || (/\{\{/.test(now) ? "" : now);
+  if (w && RUNS.test(w) && !w.includes("{{")) {
+    const file = absolute(w) ? w : home ? `${clean(home)}/${w}` : w;
+    words[i] = absolute(file) && folder && sameFolder(folderOf(file), full) ? base(file) : file;
+  }
+  const x = words.join("\n") === program.join("\n") ? s : setRun(s, { command: joinCommand([...words, ...rest]) });
+  return setRunOptions(x, { folder });              // (one start folder: a folder of each run's own, or the older flag, goes)
+}

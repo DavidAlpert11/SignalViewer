@@ -170,6 +170,12 @@ export async function openStudyPath(p: string): Promise<void> {
 /** A study's own name: its file's, without the ending. */
 const studyName = (p: string) => p.split(/[\\/]/).pop()!.replace(/\.svsweep$/i, "");
 
+/** *Save the study as…*: always asks where (a study file of its own; a table alone is asked every time anyway). */
+export async function saveStudyAsNew(t: TFn) {
+  const st = useSweeps.getState(), cp = useStudyPanel.getState();
+  if (onStudy(st) && (!st.studies.length || !!cp.path || fileKind(cp.study, st.studies.length) === "svstudy")) await saveStudyDialog(t, true, true);
+  else await saveStudy(t);
+}
 export async function saveStudy(t: TFn) {
   const st = useSweeps.getState(), cp = useStudyPanel.getState();
   // C10: one Save - the study file when the study needs one (C5 `fileKind`); one table with a guessed Set up
@@ -209,8 +215,10 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
   // what is kept of the study: the study itself, a report (a template: Save ▾ in the area's bar) - COH-5: one Report…, into the report document
   // ([[sweep]]: a study file's answer while one is open, else the table's)
   const studyReport: MenuItem = { label: t("swReportMenu"), run: () => { void putInReport(); } };
-  const kept: MenuItem[] = !study ? (common ? [{ label: t("swSaveStudy"), run: () => saveStudy(t) }, studyReport] : []) : [
+  const saveAs: MenuItem = { label: t("swSaveStudyAs"), run: () => { void saveStudyAsNew(t); } };
+  const kept: MenuItem[] = !study ? (common ? [{ label: t("swSaveStudy"), run: () => saveStudy(t) }, saveAs, studyReport] : []) : [
     { label: t("swSaveStudy"), run: () => saveStudy(t) },
+    saveAs,
     on ? studyReport : { ...studyReport, disabled: !study.answer },
     ...(on ? [] : [{ label: t("swExportAnswer"), disabled: !study.answer, run: () => { void exportAnswer(); } }]),
     // TB5: several exports at once - the table, the runs kept, the answer, the charts, Confluence - into one folder

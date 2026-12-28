@@ -184,7 +184,7 @@ export const en = {
   "how_sweep-xml": "Change a value that is in an XML file, in every run",
   "how_sweep-xml_s": "In the line, write it with its file: ../model/config.xml:distance 1500. Later: Columns and goal, the row's ⋯ ▸ The file it is a field of…. The app never changes the file.",
   "how_sweep-values": "Choose the values to run, and say what is good",
-  "how_sweep-values_s": "Sweeps ▸ Columns and goal. Values: 20 to 140 step 20, or 1, 1.4, 1.8. What it is: you choose it, must hold in every value (the wind), or assumed. Beside a result press + limit or goal.",
+  "how_sweep-values_s": "Sweeps ▸ Columns and goal. Values: 20 to 140 step 20, or 1, 1.4, 1.8. What it is: a parameter to tune, a scenario (must hold in all, e.g. the wind), a design option or an assumption. A result's row has at least, at most and better.",
   "how_sweep-spread": "Run all the combinations, or only a spread of them",
   "how_sweep-spread_s": "Sweeps ▸ Run: the main button runs them all. For fewer, choose Spread above the table and how many. After it, Results offers to run those that are left, with the time.",
   "how_sweep-failed": "Some runs failed: what now?",

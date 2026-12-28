@@ -293,7 +293,7 @@ def test_a_round_over_before_the_page_asked_opens_results(pg, tmp_path):
 
 
 @pytest.mark.parametrize("way", ["list", "button"])
-def test_words_said_to_be_chosen_are_a_design_choice(pg, tmp_path, way):
+def test_words_said_to_be_chosen_stay_a_parameter(pg, tmp_path, way):
     """Values typed first, "you choose it" after: "'soft' is not a number", and the round could not run."""
     from test_results_kept import _study
 
@@ -307,9 +307,9 @@ def test_words_said_to_be_chosen_are_a_design_choice(pg, tmp_path, way):
     if way == "list":
         row.locator("select.sw-role").select_option("param")
     else:
-        row.get_by_role("button", name="I choose it").click()
-    pg.wait_for_function("window.__svStudy.state().study.options?.column === 'mode'")
-    assert row.locator("select.sw-role").get_attribute("data-role") == "option" and "Option now" in _plain(pg.locator(".toast").first.inner_text())
+        row.get_by_role("button", name="Parameter to tune").click()
+    pg.wait_for_function("!window.__svStudy.state().study.unanswered")
+    assert row.locator("select.sw-role").get_attribute("data-role") == "param" and not pg.evaluate("window.__svStudy.state().study.options")
     _step(pg, "next")
     pg.wait_for_function("/Round 1: \\d+ runs/.test(document.querySelector('.rn-answer')?.innerText)")               # counted, the three words among them
     pg.wait_for_selector("text=does not send")                                              # (what this study's command still lacks - and nothing of numbers)

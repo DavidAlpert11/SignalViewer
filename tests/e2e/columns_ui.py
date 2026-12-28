@@ -12,8 +12,10 @@ def row_menu(pg, col, item):
 
 
 def good(pg, col):
-    """The column's *Good when* opened: its limits, its direction, its weight."""
+    """The column's *Good when*: a result's fields in its row; an input's two limits, opened."""
     row = f".sw-goal-table tr[data-col='{col}']"
+    if pg.locator(f"{row} .gw-inline").count():
+        return pg.locator(f"{row} .gw-inline")
     if not pg.locator(f"{row} .gw-box").count():
         if pg.locator(f"{row} .gw-open").count():
             pg.locator(f"{row} .gw-open").click()

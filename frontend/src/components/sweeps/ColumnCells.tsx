@@ -8,6 +8,7 @@ import { useSweeps } from "../../sweeps/state";
 import { afterPress } from "../../sweeps/afterPress";
 import { goodWords, type Asked } from "../../sweeps/goodWords";
 import { baseOf, roleList, type RoleChoice } from "../../sweeps/columnRoles";
+import "../../styles/sweeps_columns.css";
 
 /** What the column is; under each kind, one line that says what it means (a line of the list that cannot be chosen).
  *  said: the chosen kind with its value ("assumed 100, may turn out otherwise"). asked (D5): nobody said it yet - the list shows a question, and any choice is an answer. */
@@ -18,7 +19,8 @@ export function RoleSelect<R extends RoleChoice>({ name, value, where, disabled,
     <select className={`sw-role sw-role-${baseOf(value)}`} aria-label={t("swRoleOf", { c: name })} value={asked ? "?" : value} disabled={disabled} data-role={value} data-asked={asked ? "1" : undefined}
       title={t(list.find((x) => x.r === value)!.tip)} onChange={(e) => onChange(e.target.value as R)}>
       {asked && <option value="?" disabled>{t("ecKindWhich")}</option>}
-      {list.map(({ r, one, tip }) => <Fragment key={r}><option value={r} title={t(tip)}>{said && r === value ? said : t(one)}</option>
+      {/* the chosen one in short: the closed list is a narrow cell; in the open list the others are said in full */}
+      {list.map(({ r, one, short, tip }) => <Fragment key={r}><option value={r} title={t(tip)}>{r !== value || asked ? t(one) : said ?? t(short)}</option>
         <option className="sw-role-say" value={`?${r}`} disabled>{`\u2003${t(where === "table" && r === "output" ? "ecSayTable_output" : `ecSay_${r}`)}`}</option></Fragment>)}
     </select>
   );
@@ -55,7 +57,7 @@ export function OptimizeSelect({ col, value, onChange }: { col: string; value: "
   const t = useT();
   return (
     <select aria-label={t("swOptimizeOf", { c: col })} value={value} className="pg-opt" onChange={(e) => onChange(e.target.value as "" | "min" | "max")}>
-      <option value="">–</option><option value="min">{t("swMinimize")}</option><option value="max">{t("swMaximize")}</option>
+      <option value="">–</option><option value="min">{t("gwSmaller")}</option><option value="max">{t("gwLarger")}</option>
     </select>
   );
 }
@@ -71,29 +73,62 @@ export function WeightBox({ col, weight, share, onSet }: { col: string; weight: 
   );
 }
 
-/** *Good when*: what is asked of a column, in words; a press opens its fields over the cell (nothing on the page moves) -
- *  at least, at most, smallest or largest, the weight. An input has the limits only (from its row's menu): it judges, it
- *  does not change what runs. */
-export function GoodCell({ col, ask, input, weights, met, onLimit, onDirection, onWeight, onDrop }: { col: string; ask: Asked; input?: boolean; weights?: number[]; met: (op: ">=" | "<=") => Met | undefined;
-  onLimit: (op: ">=" | "<=", text: string) => void; onDirection: (d: "" | "min" | "max") => void; onWeight: (w: number) => void; onDrop: (i: number) => void }) {
+type GoodProps = { col: string; ask: Asked; input?: boolean; weights?: number[]; met: (op: ">=" | "<=") => Met | undefined;
+  onLimit: (op: ">=" | "<=", text: string) => void; onDirection: (d: "" | "min" | "max") => void; onWeight: (w: number) => void; onDrop: (i: number) => void };
+
+/** *Good when*: a result has its fields in the row, in sight - at least, at most, better smaller or larger, and the weight
+ *  once two results or more have a better. An input has the limits only, rarely set (from its row's menu): in words. */
+export function GoodCell(p: GoodProps) { return p.input ? <GoodWords {...p} /> : <GoodFields {...p} />; }
+
+/** what the fields cannot hold ("below 4"): said here all the same; it is written under More on the goal */
+function AlsoSaid({ ask, onDrop }: Pick<GoodProps, "ask" | "onDrop">) {
+  const t = useT();
+  return <>{ask.also?.map((x) => <span key={x.i} className="gw-also">{x.words} <button type="button" className="iconbtn sm" aria-label={t("swRemove")} title={t("swRemove")} onClick={() => onDrop(x.i)}>×</button></span>)}</>;
+}
+
+function Limits({ col, ask, met, onLimit }: Pick<GoodProps, "col" | "ask" | "met" | "onLimit">) {
+  const t = useT();
+  return <>{([">=", "<="] as const).map((op) => <label key={op}><span>{t(op === ">=" ? "gwLeast" : "gwMost")}</span> <LimitBox col={col} op={op} value={ask.limits[op] ?? null} met={met(op)} className="pg-limit" onSet={(v) => onLimit(op, v)} /></label>)}</>;
+}
+
+function GoodFields({ col, ask, weights, met, onLimit, onDirection, onWeight, onDrop }: GoodProps) {
+  const t = useT();
+  const open = useSweeps((x) => x.goodOpen === col), box = useRef<HTMLDivElement>(null);
+  // *Limit or goal…* of a row's menu: the cursor goes to the row's own fields
+  useEffect(() => {
+    if (!open) return;
+    box.current?.querySelector<HTMLElement>("input[data-op='<=']")?.focus();
+    useSweeps.setState({ goodOpen: null });
+  }, [open]);
+  const many = !!weights && weights.length > 1 && ask.weight !== undefined;
+  return (
+    <div className="gw-inline" ref={box} role="group" aria-label={t("ecGoodOf", { c: col })}>
+      <Limits col={col} ask={ask} met={met} onLimit={onLimit} />
+      <label><span>{t("gwBetter")}</span> <OptimizeSelect col={col} value={ask.direction ?? ""} onChange={onDirection} /></label>
+      {many && <label><span>{t("swWeight")}</span> <WeightBox col={col} weight={ask.weight!} share={ask.share ?? 0} onSet={onWeight} /></label>}
+      <AlsoSaid ask={ask} onDrop={onDrop} />
+    </div>
+  );
+}
+
+/** An input's limit: a press on its words opens its two fields over the cell (nothing on the page moves). */
+function GoodWords({ col, ask, met, onLimit, onDrop }: GoodProps) {
   const t = useT();
   const open = useSweeps((x) => x.goodOpen === col), home = useRef<HTMLSpanElement>(null), box = useRef<HTMLDivElement>(null);
-  const words = goodWords(t, ask), small = ask.direction === "min";
+  const words = goodWords(t, ask);
   const shut = useCallback((back = false) => {
     if (box.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
     if (useSweeps.getState().goodOpen === col) useSweeps.setState({ goodOpen: null });
-    if (back) home.current?.parentElement?.querySelector<HTMLElement>(".gw-open")?.focus();
+    // back to what opened it: the words, or - nothing to say yet - the row's menu
+    if (back) (home.current?.parentElement?.querySelector<HTMLElement>(".gw-open") ?? home.current?.closest("tr")?.querySelector<HTMLElement>(".pl-row-menu"))?.focus();
   }, [col]);
   useEffect(() => {
     if (!open) return;
-    // where a limit is most likely typed: at most, of what is better small; else nowhere - which of the two is not guessed
-    const at = small ? box.current?.querySelector<HTMLElement>("input[data-op='<=']") : null;
-    (at ?? box.current)?.focus({ preventScroll: true });
+    box.current?.focus({ preventScroll: true });           // which of the two is not guessed
     const since = performance.now();                       // (the press that opened it is still on its way up to the window)
     const away = (e: Event) => { if (e.timeStamp > since && e.target instanceof Node && e.target.isConnected && !box.current?.contains(e.target)) shut(); };          // (what is typed is written first)
     window.addEventListener("click", away);
     return () => window.removeEventListener("click", away);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- where the cursor starts is asked once, on opening
   }, [open, shut]);
   // over its cell, wherever that is now
   useLayoutEffect(() => {
@@ -111,11 +146,11 @@ export function GoodCell({ col, ask, input, weights, met, onLimit, onDirection, 
     window.addEventListener("scroll", put, true); window.addEventListener("resize", put);
     return () => { o.disconnect(); window.removeEventListener("scroll", put, true); window.removeEventListener("resize", put); };
   });
-  const n = (["<=", ">="] as const).map(met).find((x) => x !== undefined), many = !!weights && weights.length > 1 && ask.weight !== undefined;
+  const n = (["<=", ">="] as const).map(met).find((x) => x !== undefined);
   return (
     <>
       <span ref={home} hidden />
-      {(words || !input) && <button type="button" className={`gw-open${words ? "" : " none"}`} aria-expanded={open} aria-label={`${t("ecGoodOf", { c: col })}: ${words || t("ecGoodAdd")}`} onClick={() => useSweeps.setState({ goodOpen: open ? null : col })}>{words || t("ecGoodAdd")}</button>}
+      {words && <button type="button" className="gw-open" aria-expanded={open} aria-label={`${t("ecGoodOf", { c: col })}: ${words}`} onClick={() => useSweeps.setState({ goodOpen: open ? null : col })}>{words}</button>}
       {n && !open && <MetSay met={n} />}
       {n && open && <span className="hint sw-limit-held" aria-hidden="true">{"\u00a0"}</span>}
       {/* (preventDefault: the same Enter would press the button the focus goes back to, and open it again) */}
@@ -125,11 +160,8 @@ export function GoodCell({ col, ask, input, weights, met, onLimit, onDirection, 
           if (e.target === box.current && /^[\d.-]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) box.current.querySelector<HTMLInputElement>("input[data-op='<=']")?.select();
           if (e.key === "Escape" || (e.key === "Enter" && e.target instanceof HTMLInputElement)) { e.preventDefault(); e.stopPropagation(); shut(true); }
         }}>
-        {([">=", "<="] as const).map((op) => <label key={op}>{t(op === ">=" ? "swLimitMin" : "swLimitMax")} <LimitBox col={col} op={op} value={ask.limits[op] ?? null} met={met(op)} className="pg-limit" onSet={(v) => onLimit(op, v)} /></label>)}
-        {!input && <label>{t("ecGoodBetter")} <OptimizeSelect col={col} value={ask.direction ?? ""} onChange={onDirection} /></label>}
-        {!input && many && <label>{t("swWeight")} <WeightBox col={col} weight={ask.weight!} share={ask.share ?? 0} onSet={onWeight} /></label>}
-        {/* what these fields cannot hold ("below 4"): said here all the same; it is written under More on the goal */}
-        {ask.also?.map((x) => <span key={x.i} className="gw-also">{x.words} <button type="button" className="iconbtn sm" aria-label={t("swRemove")} title={t("swRemove")} onClick={() => onDrop(x.i)}>×</button></span>)}
+        <Limits col={col} ask={ask} met={met} onLimit={onLimit} />
+        <AlsoSaid ask={ask} onDrop={onDrop} />
       </div>}
     </>
   );

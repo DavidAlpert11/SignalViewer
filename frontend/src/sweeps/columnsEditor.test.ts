@@ -116,10 +116,14 @@ describe("W5: what a column carries survives every change of its kind", () => {
     expect(Object.keys(out.set_aside ?? {})).toEqual(["d"]);
     expect("set_aside" in dropColumn(out, "d")).toBe(false);
   });
-  it("words the user chooses are a design choice, whichever is said first (fifth signer)", () => {
+  it("words are a parameter like numbers, and a design option only when the user says so (SWP-1)", () => {
     let s = setEnvelope(addInput(newSetupStudy("s"), "mode"), "mode", "soft, mid, hard");
     s = answerKind(s, "mode", "param");
-    expect(planColumns(s).find((c) => c.name === "mode")).toMatchObject({ role: "option", text: "soft, mid, hard", count: 3 });
+    expect(planColumns(s).find((c) => c.name === "mode")).toMatchObject({ role: "param", text: "soft, mid, hard", count: 3 });
+    expect(readiness(s)).toMatchObject({ runs: 3, fullRuns: 3, noValues: { params: [] } });          // counted, and nothing left to type
+    const option = setPlanRole(structuredClone(s), "mode", "option");
+    expect(planColumns(option).find((c) => c.name === "mode")).toMatchObject({ role: "option", count: 3 });
+    expect(planColumns(setPlanRole(option, "mode", "param")).find((c) => c.name === "mode")).toMatchObject({ role: "param", text: "soft, mid, hard", count: 3 });
     expect([wordsOnly("log 1:10"), wordsOnly("1, 2"), wordsOnly("soft"), wordsOnly("רך, קשה")]).toEqual([false, false, false, true]);
   });
 });

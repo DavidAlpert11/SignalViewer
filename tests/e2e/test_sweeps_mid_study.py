@@ -176,7 +176,7 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     for sel in (".pl-new", ".pg-now[data-goal='1']", ".sw-best-line"):
         assert pg.locator(sel).count() >= 1, sel
     # one truth: the study's own "overshoot < 4" in its column's cell and in the goal on top
-    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=overshoot] .gw-open')?.innerText === 'below 4'")
+    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=overshoot] .gw-also')?.firstChild?.textContent === 'below 4'")
     assert "below 4" in pg.locator(".pg-now").inner_text() and pg.locator(".toast", has_text="start clean").count() == 0
     assert part(pg, "tools").locator(".ec-results-only").count() == 1                      # the next rounds cannot use it
     part(pg, "goal").locator(".sw-optimize-now").wait_for()

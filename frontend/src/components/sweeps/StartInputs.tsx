@@ -1,6 +1,7 @@
 /* D5: an input's row on the start screen - its values to run (as people say them, understood beside the box) and who
    sets it: *It is chosen* / *Must hold in all* / it stays as it is. The app never picks; what is open is said by the
    way on. Used under a pasted line (StartCommand) and in *Build it with me* (StartBuild). */
+import { roleName } from "../../sweeps/columnRoles";
 import { useEffect, useMemo } from "react";
 import { useT, type TFn } from "../../i18n";
 import type { ReadValues } from "../../sweeps/helpApi";
@@ -23,7 +24,7 @@ export function InputAnswer({ name, value, answer, onAnswer, now, first }: { nam
     if (reading && reading.typed.trim() === typed.trim() && (answer?.count ?? null) !== countOf(reading)) onAnswer({ ...answer, count: countOf(reading) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when what was understood changes
   }, [reading]);
-  const kinds: [Kind, string][] = [["param", t("hxKind_param")], ["hold", t("hxKind_hold")], ["assume", t("ssKindAssume")], ...(value !== undefined ? [["stays", t("ssKeep", { value })] as [Kind, string]] : [])];
+  const kinds: [Kind, string][] = [["param", t(roleName("param").one)], ["hold", t(roleName("hold").one)], ["assume", t(roleName("assume").one)], ...(value !== undefined ? [["stays", t("ssKeep", { value })] as [Kind, string]] : [])];
   const explain = !!first && !!now && !answer?.kind;
   const say = (k: Kind) => t(k === "stays" ? "ssSayStays" : (`ecSay_${k}` as "ecSay_param"));
   const choose = (k: Kind) => onAnswer(k === "stays" ? { kind: k } : { ...answer, kind: k });

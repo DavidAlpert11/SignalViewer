@@ -15,17 +15,18 @@
    program wrote that nobody named, its new columns, how many sets meet a limit, and what only the results use. */
 import { joined, marked, undrawn } from "../../i18n/drawn";
 import { onlyWritten } from "../../sweeps/writtenRound";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { helpApi, type Check } from "../../sweeps/helpApi";
 import { byColumn, goalSaid, goalWords } from "../../sweeps/goodWords";
 import { optionColumns } from "../../sweeps/options";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { pasteHeader } from "../../sweeps/pasteHeader";
+import { addHeader, pasteHeader } from "../../sweeps/pasteHeader";
+import { copyText } from "../../errorReport";
 import { notify } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
-import { isMany, pasteColumns } from "../../sweeps/pasteColumns";
+import { headerLine, isMany, pasteColumns } from "../../sweeps/pasteColumns";
 import { useSweeps } from "../../sweeps/state";
 import { keyOf } from "../../keys";
 import { useCommands } from "../../sweeps/commands";
@@ -33,7 +34,7 @@ import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
 import { sayKind } from "../../sweeps/useHelp";
 import { addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
-  knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, type PlanRole , wordsOnly } from "../../sweeps/setup";
+  knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
 import { baseOf } from "../../sweeps/columnRoles";
 import { scaled, shareOf } from "../../sweeps/objective";
@@ -58,6 +59,9 @@ import { Field } from "./Field";
 import { SourceCell } from "./CommandPreview";
 import { TreeEditor } from "./OptionsEditor";
 import { Example } from "./Example";
+
+/** what the values field takes, said at its column */
+const TAKES = ["20 to 80 step 5", "10, 20, 40", "soft, hard"];
 
 /** an input: its envelope (values to run) is typed here */
 const isInput = (r: PlanRole) => baseOf(r) === "param" || baseOf(r) === "hold";
@@ -103,9 +107,19 @@ export default function PlanColumns() {
   const names = columnNames(study);
   const rows = inColumnOrder(study, [...cols, ...(mc ? [{ name: mc.column, seeds: mc }] : [])]);
   const go = (to: Spot) => { next.current = to; redraw((n) => n + 1); };
+  /** Many cells at once, pasted or typed: a header line is a column per name, anything else a line per column. */
+  const many = (text: string) => {
+    const header = headerLine(text);
+    if (header) { void addHeader(t, header); return; }
+    let got = { taken: 0, bad: [] as number[] };
+    editStudy((x) => { const p = pasteColumns(x, text); got = p; return p.study; });
+    if (got.bad.length) notify(t("plPastedBad", { n: String(got.taken), l: got.bad.join(", ") }), "error", 12000);
+    else notify(t("plPasted", { n: String(got.taken) }));
+  };
   /** A name typed in the empty row: a new parameter at the end, or the row that has it already. */
   const add = (typed: string): string => {
     const n = typed.trim();
+    if (isMany(n)) { many(n); return ""; }
     if (n && names.includes(n)) notify(t("plNameThere", { n: marked`\u2068${n}\u2069` }));
     else if (n) editStudy((x) => addInput(x, n));
     return n;
@@ -146,10 +160,7 @@ export default function PlanColumns() {
     const text = undrawn(e.clipboardData.getData("text"));
     if (!isMany(text)) return;
     e.preventDefault();
-    let got = { taken: 0, bad: [] as number[] };
-    editStudy((x) => { const p = pasteColumns(x, text); got = p; return p.study; });
-    if (got.bad.length) notify(t("plPastedBad", { n: String(got.taken), l: got.bad.join(", ") }), "error", 12000);
-    else notify(t("plPasted", { n: String(got.taken) }));
+    many(text);
     go("new");
   };
   const src = study.launcher?.sources ?? {};
@@ -196,10 +207,9 @@ export default function PlanColumns() {
   const product = counts.reduce<number>((a, n) => a * (n ?? 0), 1), times = mc && pool?.runs ? pool.runs / product : 1;
   const why = varied.length > (mc ? 0 : 1) && pool && !pool.estimated && pool.runs !== null && Number.isInteger(times) && (times === 1 || times === mc?.count) && product * times === pool.runs
     ? marked`\u2066${[...varied.map((c, i) => `${fmtInt(counts[i]!, lang)} ${c.name}`), ...(times > 1 ? [`${fmtInt(times, lang)} ${mc!.column}`] : [])].join(" × ")}\u2069` : "";
-  const kindless = r.noValues.params.filter((n) => wordsOnly(cols.find((c) => c.name === n)?.text ?? ""));       // (words, and nobody said whether they are chosen)
-  const stepless = r.noValues.params.filter((n) => !kindless.includes(n) && cols.find((c) => c.name === n)?.text?.trim());       // (typed, and a range with no step: 50-70)
-  const bare = r.noValues.params.filter((n) => !stepless.includes(n) && !kindless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns, reading = !pool && !poolError && r.fullRuns === 0;          // (design choices: how many is the server's to say)
-  const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? (kindless.length ? t("ecAnsNoKind", { c: marked`\u2068${kindless.join(", ")}\u2069` }) : stepless.length ? t("ecAnsNoStep", { c: marked`\u2068${stepless.join(", ")}\u2069` }) : t("ecAnsNoValues")) : total === null ? t("ecAnsOpen")
+  const stepless = r.noValues.params.filter((n) => cols.find((c) => c.name === n)?.text?.trim());       // (typed, and a range with no step: 50-70)
+  const bare = r.noValues.params.filter((n) => !stepless.includes(n)).join(", "), total = pool ? pool.runs : r.fullRuns, reading = !pool && !poolError && r.fullRuns === 0;          // (design choices: how many is the server's to say)
+  const answer = r.missing.includes("params") ? t("ecAnsNothing") : r.missing.includes("range") ? (stepless.length ? t("ecAnsNoStep", { c: marked`\u2068${stepless.join(", ")}\u2069` }) : t("ecAnsNoValues")) : total === null ? t("ecAnsOpen")
     : <><span className="pl-in-envelope">{reading ? "…" : about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
   const lead = r.missing.includes("range") && bare ? t("ecAnsType", { list: marked`\u2068${bare}\u2069` })
     : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: marked`\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })
@@ -225,7 +235,7 @@ export default function PlanColumns() {
       if (v !== undefined) editStudy((x) => f(x, v));
     };
     return [
-      (c.role === "param" || c.role === "output") && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: c.name }) },
+      c.role === "param" && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: c.name }) },
       isInput(c.role) && { label: t("ecRowFile"), run: () => setFiling(c.name) },
       c.role === "assume" && vals.length > 1 && { label: t("ecRowAssume"), run: () => { void pick(t("ecAssumeAsk"), t("ecAssumeWhy"), assumedAt(c.name), (x, v) => setAssumedValue(x, c.name, v))(); } },
       c.role === "param" && vals.length > 1 && { label: t("ecRowPrefer"), run: () => { void preferOf(c); } },
@@ -239,18 +249,23 @@ export default function PlanColumns() {
     <div className="sw-study sw-plan ec-page" data-part="setup" data-missing={r.missing.join(" ")}>
       <main className="sw-center sw-plan-center">
         <PageHead answer={answer} lead={lead} good={<><PlanGoalLine own={own} />{own && <GoalLine study={own} />}</>} parts={parts}
-          primary={<button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>}
-          more={[{ group: "table", tool: true, item: { label: `${t("plPaste")}…`, run: () => { void pasteHeader(t); } } }]} />
+          primary={<button className="btn primary pl-to-next" onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>} />
         {own && <GoalWarnings study={own} />}
         <McWarnings />
         <TableChanges />
         {poolError && !unread && !bare && <PoolProblem error={poolError} />}
         <PartCard parts={parts} />
+        <div className="pl-header-tools">
+          <button type="button" className="btn outline sm pl-paste-header" title={t("plPasteTip")} onClick={() => { void pasteHeader(t); }}>{t("plPaste")}…</button>
+          <button type="button" className="btn outline sm pl-copy-header" title={t("plCopyTip")} disabled={!names.length}
+            onClick={() => { const line = names.join(","); void copyText(line).then((ok) => notify(ok ? t("plCopied", { line: marked`\u2066${line}\u2069` }) : t("plCopyFailed"), ok ? "info" : "error")); }}>{t("plCopyHeader")}</button>
+        </div>
         <div className="sw-table-wrap">
           <table ref={table} className="sw-table sw-roles sw-goal-table sw-sticky-first pl-cols" onKeyDown={onKeys}>
             <thead><tr><th>{t("swColumn")}</th>
               <th>{t("swRole")} <FieldHelp field="role" column={first?.name} /></th>
-              <th>{t("plEnvelope")} <FieldHelp field="values" column={first?.name} onPut={first && !first.text ? (v) => editStudy((x) => setEnvelope(x, first.name, v)) : undefined} /></th>
+              <th>{t("plEnvelope")} <FieldHelp field="values" column={first?.name} onPut={first && !first.text ? (v) => editStudy((x) => setEnvelope(x, first.name, v)) : undefined} />
+                <span className="hint pl-takes" title={t("plTakes")}>{TAKES.map((x, i) => <Fragment key={x}>{i > 0 && " · "}<bdi dir="ltr">{x}</bdi></Fragment>)}</span></th>
               <th className="num">{t("plCount")}</th>
               <th>{t("ecGood")} <FieldHelp field="at_most" column={cols.find((c) => c.role === "output")?.name} /></th><th /></tr></thead>
             <tbody>
@@ -268,7 +283,7 @@ export default function PlanColumns() {
                     {isInput(c.role) && (filing === c.name ? <FileSpot name={c.name} all={inputs} found={found} onLeave={() => setFiling(null)} />
                       : src[c.name] && <button type="button" tabIndex={-1} className={`linklike pl-file${seenIn(c.name)?.exists === false || seenIn(c.name)?.count === 0 ? " sw-error" : ""}`} data-source={c.name} title={src[c.name]} onClick={() => setFiling(c.name)}>{t("ecInFile", { f: marked`\u2066${src[c.name].split(/[\\/]/).pop()}\u2069` })}</button>)}</td>
                   <td className="sw-role-cell"><RoleSelect name={c.name} value={c.role} where="plan" asked={asks(c)} said={kindSaid(c)}
-                    onChange={(role) => sayKind(t, c.name, role)} /></td>
+                    onChange={(role) => sayKind(c.name, role)} /></td>
                   <td className="pl-envelope">{isInput(c.role)
                     ? <><ValuesCell name={c.name} value={c.text} words={c.role !== "param" || asked.has(c.name)} held={baseOf(c.role) === "hold"} label={t("plEnvelope")} none={lacks(c) ? t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun") : ""}
                         onEnter={() => go("new")} onDone={() => go({ row: i, cell: VALUES })}
@@ -295,6 +310,7 @@ export default function PlanColumns() {
                   e.preventDefault();
                   const n = add(box.value);
                   box.value = "";
+                  if (!n) { go("new"); return; }
                   const s = useStudyPanel.getState().study!, row = columnNames(s).indexOf(n), role = planColumns(s).find((c) => c.name === n)?.role;
                   go({ row, cell: role && isInput(role) ? VALUES : ROLE });
                 }} /></td><td colSpan={5} className="hint pl-new-hint">{t("plNewHint")}</td></tr>
@@ -326,7 +342,6 @@ function FileSpot({ onLeave, ...cell }: { name: string; all: string[]; found: Pa
 function TableRows({ table, study, names, ownName }: { table: Table; study: Study; names: string[]; ownName: Record<string, string> }) {
   const t = useT();
   const goal = useGoalCells(table);
-  const limit = (n: string, o: string) => <td className="pl-row-tools"><RowMenu name={n} items={[goal.limitable(o) && { label: t("ecRowLimit"), run: () => useSweeps.setState({ goodOpen: o }) }]} /></td>;
   const range = (n: string) => { const c = table.columns.find((x) => x.name === n); return c?.min !== undefined && c.max !== undefined ? t("ecInRuns", { lo: fmtValue(c.min), hi: fmtValue(c.max) }) : t("plWritten"); };
   return (
     <>
@@ -335,11 +350,11 @@ function TableRows({ table, study, names, ownName }: { table: Table; study: Stud
         <tr key={`also ${n}`} data-col={n} data-role="output" data-also="1" className={goal.mark(o).trim()}>
           <td className="sw-col-name"><span className="sw-ellipsis" title={n}>{n}</span></td>
           <td className="sw-role-cell"><RoleSelect name={n} value="output" where="plan" onChange={(role) => editStudy((x) => answerKind(x, n, role as PlanRole))} /></td>
-          <td className="pl-envelope hint">{range(o)}</td><td /><td className="gw-cell">{goal.good(o)}</td>{limit(n, o)}</tr>); })}
+          <td className="pl-envelope hint">{range(o)}</td><td /><td className="gw-cell">{goal.good(o)}</td><td /></tr>); })}
       {table.question.derived.filter((d) => !study.tables[0].roles?.[d.name]).map((d) => (
         <tr key={`ƒ${d.name}`} data-col={d.name} data-role="derived" className={goal.mark(d.name).trim()}>
           <td className="sw-col-name"><span className="sw-ellipsis" title={d.name}>ƒ {d.name}</span></td>
-          <td className="hint">{t("swNewColumn")}{d.kind !== "row" && <> <ResultsOnly /></>}</td><td className="pl-envelope hint">{goal.dist(d.name)}</td><td /><td className="gw-cell">{goal.good(d.name)}</td>{limit(d.name, d.name)}</tr>
+          <td className="hint">{t("swNewColumn")}{d.kind !== "row" && <> <ResultsOnly /></>}</td><td className="pl-envelope hint">{goal.dist(d.name)}</td><td /><td className="gw-cell">{goal.good(d.name)}</td><td /></tr>
       ))}
     </>
   );
@@ -356,7 +371,7 @@ function PlanGoalLine({ own }: { own: Table | null }) {
     <p className={`pg-now ec-good${say ? "" : " sw-warn"}`} data-goal={say ? "1" : "0"} role="status">{say ? t("ecGoodSay", { g: say })
       // D6: what the program writes is not known yet, so there is nothing to choose from: one run shows it
       : !knowsOutputs(study) && study.launcher?.submit?.length ? <>{t("rxNoOutputs")} <button className="btn outline sm pg-try" onClick={() => { useSweeps.setState({ tryAsked: true }); goFlow("next"); }}>{t("rnTry")}</button></>
-        : t("pgNoGoal")}</p>
+        : t("ecNoGoalYet")}</p>
   );
 }
 

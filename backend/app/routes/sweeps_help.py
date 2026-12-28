@@ -1,15 +1,17 @@
 """SF-2: what a person types, understood in one place - values, a pasted command, the study's checks, a field's help, the
 saved set-up taken in parts, a study edited. The page sends text or its study as it is now and gets a study and messages
 back (each with a code it translates by); the command line calls the same functions of svcore. Nothing here runs a
-program or writes a file. What cannot be understood is an answer (`error` / `refused`), not a failed request."""
+program; the one thing written is a template where the user chose to keep it (/setups/save). What cannot be understood is
+an answer (`error` / `refused`), not a failed request."""
 import os
 from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter
 from pydantic import BaseModel
 
-from app.common import fail
-from svcore import command_reader, field_help, rounds_reader, setup_file, study_advice, study_edit, table_match, values_reader
+from app.common import fail, reveal_folder
+from svcore import command_reader, field_help, rounds_reader, setup_file, study_advice, study_edit, study_templates, table_match, values_reader
+from svcore import study as studies
 
 router = APIRouter()
 TEXT_MAX = 100_000
@@ -148,7 +150,12 @@ def setups():
     """Every set-up there is, in one list (the user's own of all three kinds, the lab's, the examples)."""
     from app import prefs
     from app.routes.sweeps_common import _example_studies
-    return {"setups": setup_file.listing(prefs.APP_DIR, _example_studies(), prefs.lab_sub("study_templates") or "")}
+    mine = os.path.join(prefs.APP_DIR, "study_templates")      # the user's own: a template is saved there unless another folder is chosen
+    try:
+        os.makedirs(mine, exist_ok=True)                       # (the save dialog opens in it)
+    except OSError:
+        pass
+    return {"setups": setup_file.listing(prefs.APP_DIR, _example_studies(), prefs.lab_sub("study_templates") or ""), "folder": mine}
 
 
 @router.post("/api/sweeps/setup/parts")
@@ -252,3 +259,40 @@ def table_doubles(req: DoublesReq):
         return {"study": d, "doubles": table_match.joined(d, req.study_path, req.table, req.without)[1] or None}
     except table_match.MatchError as e:
         return {"refused": e.as_dict()}
+
+
+class SaveSetupReq(BaseModel):
+    path: str                               # the file chosen: its name is the template's
+    study: Dict[str, Any]
+    study_path: str = ""
+
+
+@router.post("/api/sweeps/setups/save")
+def save_setup(req: SaveSetupReq):
+    """A study template in the folder the user chose (study_templates.save: the study without its rounds)."""
+    path = os.path.abspath(os.path.expanduser(req.path))
+    name = os.path.basename(path)
+    name = name[: -len(studies.STUDY_SUFFIX)] if name.lower().endswith(studies.STUDY_SUFFIX) else name
+    home = os.path.dirname(os.path.abspath(req.study_path)) if req.study_path else None
+    try:
+        return {"path": study_templates.save(os.path.dirname(path), name, _study(req.study), home), "name": name}
+    except study_templates.TemplateError as e:
+        fail(400, str(e))
+    except OSError as e:
+        fail(400, f"The template could not be saved: {e}")
+
+
+class FolderReq(BaseModel):
+    path: str
+
+
+@router.post("/api/sweeps/open-folder")
+def open_folder(req: FolderReq):
+    """*Open* beside *Results go to*: the folder in the system's file manager; not made yet (no round ran): the one it
+    will be in."""
+    path = os.path.abspath(os.path.expanduser(req.path))
+    folder = path if os.path.isdir(path) else os.path.dirname(path)
+    if not req.path or not os.path.isdir(folder):
+        fail(400, f"There is no folder {path} yet: it is made when a round runs.")
+    reveal_folder(folder)
+    return {"folder": folder}

@@ -108,8 +108,7 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
 
 
 def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
-    """T2: after a good round - the answer on top, one black button, at most 11 controls of its own and 70 words (with the steps' row
-    of 5: the page's 16); each control that left the page is in sight after two presses."""
+    """T2: after a good round - the answer on top, one black button, at most 16 controls of its own and 75 words; each control that left the page is in sight after two presses."""
     _to_sweeps(pg)
     pg.locator(".sw-cases-open").click()
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
@@ -132,7 +131,8 @@ def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
         return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }""")
-    assert len(n) <= 11 and words <= 70 and "rn-answer" in biggest, (n, words, biggest)
+    # (11 and 70 before SWP-1; the owner asked for *Starts in* and *Results go to*, with their picker and *Open*, in sight)
+    assert len(n) <= 16 and words <= 75 and "rn-answer" in biggest, (n, words, biggest)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert 5 <= pg.locator(".menu.ctx button").count() <= 12
@@ -151,7 +151,7 @@ def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
     assert pg.locator(".rn-edit").is_visible() and pg.locator(".rn-results-edit").is_visible()
     pg.wait_for_selector(".su-cmd, .su-cmd-none")                                # (the run just added has no values yet: it says so)
     pg.locator(".rn-program .su-program").focus()
-    assert pg.locator(".rn-program .fh-open").is_visible()
+    assert pg.locator(".rn-program .rn-field:not(.rn-starts) .fh-open").is_visible()
     _run_tab(pg, "runs")
 
 
