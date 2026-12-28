@@ -6,7 +6,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
-from columns_ui import limit  # noqa: E402
+from columns_ui import limit, row_of, set_kind  # noqa: E402
 from test_features import env, goto_folder, pg  # noqa: E402,F401
 from test_sweeps_flow import _bar_menu, _close_studies, _idle, _open_table, _step, _to_sweeps  # noqa: E402
 
@@ -62,8 +62,8 @@ def _table(pg, folder, name, text, roles, ask):
     _open_table(pg, folder, name)
     _step(pg, "roles")
     for c, r in roles.items():
-        if pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") != r:
-            pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        if row_of(pg, f"{c}").get_attribute("data-role") != r:
+            set_kind(pg, f"{c}", r)
     pg.evaluate("(q) => window.__svSweeps.ask(q)", ask)
 
 
@@ -225,8 +225,8 @@ def test_tables_of_one_scenario_each(wide, tmp_path):
     pg.wait_for_function("window.__svSweeps.idle()")
     _step(pg, "roles")
     for c, r in (("Kp", "param"), ("wind", "hold"), ("over", "output"), ("fuel", "output")):
-        if pg.locator(f"select[aria-label='Role of {c}']").get_attribute("data-role") != r:
-            pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        if row_of(pg, f"{c}").get_attribute("data-role") != r:
+            set_kind(pg, f"{c}", r)
         pg.wait_for_function("window.__svSweeps.idle()")
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'fuel', direction: 'min' } })")
     limit(pg, "over", "<=", 9)

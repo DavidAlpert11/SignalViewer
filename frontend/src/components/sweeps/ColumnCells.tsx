@@ -2,12 +2,13 @@
    its optimisation, its weight"): the cells of a column's row, the same in both screens of the Columns step - a table
    opened (RolesStep) and the definition before any run (PlanColumns). The role is one list, so there is room for what is
    asked of the column beside it. */
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef } from "react";
-import { useT } from "../../i18n";
+import { Fragment, useCallback, useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useT, type TKey } from "../../i18n";
 import { useSweeps } from "../../sweeps/state";
 import { afterPress } from "../../sweeps/afterPress";
 import { goodWords, type Asked } from "../../sweeps/goodWords";
-import { baseOf, roleList, type RoleChoice } from "../../sweeps/columnRoles";
+import { baseOf, kindColumns, roleList, type RoleChoice } from "../../sweeps/columnRoles";
+import { FieldHelp } from "./FieldHelp";
 import "../../styles/sweeps_columns.css";
 
 /** What the column is; under each kind, one line that says what it means (a line of the list that cannot be chosen).
@@ -23,6 +24,48 @@ export function RoleSelect<R extends RoleChoice>({ name, value, where, disabled,
       {list.map(({ r, one, short, tip }) => <Fragment key={r}><option value={r} title={t(tip)}>{r !== value || asked ? t(one) : said ?? t(short)}</option>
         <option className="sw-role-say" value={`?${r}`} disabled>{`\u2003${t(where === "table" && r === "output" ? "ecSayTable_output" : `ecSay_${r}`)}`}</option></Fragment>)}
     </select>
+  );
+}
+
+/** A kind said in full, with when to choose it (its column's tooltip and the "?"). */
+function useMeaning(where: "table" | "plan") {
+  const t = useT();
+  return (r: RoleChoice) => { const x = roleList(where).find((k) => k.r === r)!; return `${t(x.one)}: ${t(where === "table" && r === "output" ? "ecSayTable_output" : `ecSay_${r}`)}. ${t(`ecWhen_${r}` as TKey)}`; };
+}
+
+/** The head of the kinds: the group's title with its "?", over one column per kind. `after`: the head's other cells. */
+export function KindHead({ where, wide, column, before, after }: { where: "table" | "plan"; wide: boolean; column?: string; before: ReactNode; after: ReactNode }) {
+  const t = useT();
+  const kinds = kindColumns(where), meaning = useMeaning(where);
+  const help = <FieldHelp field="role" column={column} more={<dl className="pl-kinds-help" aria-label={t("ecKindsHelp")}>{kinds.map((k) => <dd key={k.r}>{meaning(k.r)}</dd>)}</dl>} />;
+  if (!wide) return <tr>{before}<th>{t("swRole")} {help}</th>{after}</tr>;
+  return (
+    <>
+      <tr>{before}<th className="pl-kinds-title" colSpan={kinds.length}>{t("swRole")} {help}</th>{after}</tr>
+      <tr className="pl-kinds-head">{kinds.map((k) => <th key={k.r} scope="col" className="pl-kind" data-kind={k.r} title={meaning(k.r)}>{t(k.short)}</th>)}</tr>
+    </>
+  );
+}
+
+/** The row's cells of *What it is*: a circle per kind (one radio group a row, the arrows move in it), or in a narrow table
+ *  the list. asked: nobody confirmed the kind - no circle is on, the guess is drawn dashed, and pressing it answers. */
+export function KindCells<R extends RoleChoice>({ name, value, where, wide, asked, said, why, onChange, children }:
+  { name: string; value: R; where: "table" | "plan"; wide: boolean; asked?: boolean; said?: string; why?: string; onChange: (r: R) => void; children?: ReactNode }) {
+  const t = useT();
+  const group = useId(), meaning = useMeaning(where);
+  if (!wide) return <td className="sw-role-cell" title={why}><RoleSelect name={name} value={value} where={where} asked={asked} said={said} onChange={onChange} />{children}</td>;
+  return (
+    <>
+      {kindColumns(where).map((k) => {
+        const on = k.r === value, title = [meaning(k.r), on && asked ? t("ecKindGuess") : "", on ? why : ""].filter(Boolean).join("\n");
+        return (
+          <td key={k.r} className="pl-kind" data-kind={k.r}><label title={title}>
+            <input type="radio" name={group} data-kind={k.r} data-guess={on && asked ? "1" : undefined} className={`sw-role-${k.base}`}
+              checked={on && !asked} onChange={() => onChange(k.r as R)} aria-label={`${t("swRoleOf", { c: name })}: ${t(k.one)}`} />
+          </label></td>
+        );
+      })}
+    </>
   );
 }
 

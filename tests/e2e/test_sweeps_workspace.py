@@ -8,7 +8,7 @@ import re
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from columns_ui import limit, optimize  # noqa: E402
+from columns_ui import limit, optimize, set_kind  # noqa: E402
 from columns_ui import new_column  # noqa: E402
 from test_features import env, goto_folder, pg, open_example  # noqa: E402,F401
 from test_sweeps_flow import _checked, _panel, menu_item  # noqa: E402
@@ -121,7 +121,7 @@ def _plan_col(pg, name, text, role="param"):
     row = f".pl-cols tr[data-col='{name}']"
     pg.wait_for_selector(row)
     if role != "param":
-        pg.locator(f"{row} select[aria-label='Role of {name}']").select_option(role)
+        set_kind(pg, name, role)
         pg.wait_for_selector(f"{row}[data-role={role}]")
     _field(pg, f"{row} .pl-text", text)
     pg.wait_for_function(f"document.querySelector({json.dumps(row + ' .pl-text')}).value === {json.dumps(text)}")
@@ -299,7 +299,7 @@ def test_goal_before_any_run(pg):
     pg.wait_for_selector("[data-part=setup]")
     _plan_col(pg, "k", "1:1:3")
     new_column(pg, "err")
-    pg.locator(".pl-cols tr[data-col='err'] select[aria-label='Role of err']").select_option("output")
+    set_kind(pg, "err", "output")
     pg.wait_for_selector(".pl-cols tr[data-col='err'][data-role=output]")
     _flow(pg, "next")
     pg.wait_for_selector(".sw-run .rc-next .rc-goal[data-goal='0'] .rc-to-goal")

@@ -8,7 +8,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from columns_ui import good, part  # noqa: E402
+from columns_ui import good, part, set_kind  # noqa: E402
 from test_features import env, goto_folder, pg, save_as  # noqa: E402,F401
 from test_sweeps_flow import _add_ready, _holding, _panel, _ranking, _tab  # noqa: E402
 from test_sweeps_flow import _bar_menu, _close_studies, _fresh, _open_table, _step, _to_sweeps  # noqa: E402
@@ -49,7 +49,7 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     pg.wait_for_function("document.querySelector('.sw-tbl-pill.on').innerText.includes('sim + hw (2)')")
     pg.wait_for_function("document.querySelector('footer.status').innerText.includes('6 runs · 5 columns')")
     _step(pg, "roles")
-    pg.wait_for_selector("select[aria-label='Role of roll [hw.csv]'][data-role='output']")
+    pg.wait_for_selector(".sw-goal-table tr[data-col='roll [hw.csv]'][data-role='output']")
     # saved and opened again: every table, the merged one in use
     _bar_menu(pg, "Study", "Save the study")
     save_as(pg, "joined.svsweep")
@@ -134,18 +134,18 @@ def test_new_column_completion_preview_and_edit(pg):
 def test_template_file_saved_and_loaded_with_its_summary(pg, tmp_path):
     _fresh(pg)
     _step(pg, "roles")
-    pg.locator("select[aria-label='Role of ki_roll']").select_option("hold")
+    set_kind(pg, "ki_roll", "hold")
     pg.locator(".sa-open").click(); pg.locator("[data-save=tplfile]").click()
     save_as(pg, "drone_tpl.json")
     pg.wait_for_selector(".toast:has-text('drone_tpl.json')")
     assert os.path.isfile(os.path.join(pg.env["out"], "drone_tpl.json"))
     pg.locator(".ec-tools").click(); pg.locator(".menu.ctx button", has_text="Reset to guessed roles").click()
-    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of ki_roll'][data-role='param']\") !== null")
+    pg.wait_for_function("document.querySelector(\".sw-goal-table tr[data-col='ki_roll'][data-role='param']\") !== null")
     pg.locator(".sa-open").click(); pg.locator("[data-save=tplload]").click()
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .fs-row", has_text="drone_tpl.json").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".toast:has-text('Template applied:'):has-text('columns matched')")
-    pg.wait_for_function("document.querySelector(\"select[aria-label='Role of ki_roll'][data-role='hold']\") !== null")
+    pg.wait_for_function("document.querySelector(\".sw-goal-table tr[data-col='ki_roll'][data-role='hold']\") !== null")
 
 
 def test_a_text_column_is_a_scenario(pg):

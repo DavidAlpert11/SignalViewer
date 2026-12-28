@@ -34,13 +34,14 @@ import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
 import { usePool } from "../../sweeps/pool";
 import { sayKind } from "../../sweeps/useHelp";
-import { addInput, answerKind, askedKinds, badLinks, columnNames, dropColumn, dropScales, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
+import { addInput, answerKind, askedKinds, badLinks, columnNames, dropAllColumns, dropColumn, typedForColumns, dropScales, inColumnOrder, isOwnValues, linkGroups, mcOf, moveColumn, paramNames, parseValues, planColumns, planGoal, readiness, renameColumn, seedsText, setAggregate,
   knowsOutputs, setAssumedValue, setEnvelope, setLink, setPrefer, setMonteCarlo, setPlanLimit, setPlanObjective, setPlanOther, setPlanTerm, type PlanRole } from "../../sweeps/setup";
 import MonteCarloSection, { McWarnings } from "./MonteCarloSection";
-import { baseOf } from "../../sweeps/columnRoles";
+import { baseOf, kindColumns } from "../../sweeps/columnRoles";
 import { scaled, shareOf } from "../../sweeps/objective";
 import { JUDGES, type Judge } from "../../sweeps/model";
-import { GoodCell, ResultsOnly, RoleSelect } from "./ColumnCells";
+import { GoodCell, KindCells, KindHead, ResultsOnly, RoleSelect } from "./ColumnCells";
+import { useRoom } from "../../sweeps/useRoom";
 import { PageHead, PartCard, PartsRow, RowMenu } from "./ColumnsPage";
 import BeginWays from "./BeginWays";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
@@ -56,7 +57,8 @@ import { metOf } from "../../sweeps/coverage";
 import { simpleLimit } from "../../sweeps/limits";
 import { fmtValue } from "../../sweeps/scales";
 import type { Study as Table } from "../../sweeps/state";
-import { chooseMany } from "../Overlays";
+import { chooseMany, confirmAsk } from "../Overlays";
+import { Icon } from "../../icons";
 import { Field } from "./Field";
 import { SourceCell } from "./CommandPreview";
 import { TreeEditor } from "./OptionsEditor";
@@ -78,7 +80,9 @@ function Cell({ value, onDone, onEnter, label, className }: { value: string; onD
 
 /** Where the focus goes once the table is drawn: a row's cell (`nth` control of the cell), or the empty row. */
 type Spot = "new" | { row: number; cell: number; nth?: number };
-const NAME = 0, ROLE = 1, VALUES = 2, TOOLS = 5;
+const NAME = 0, ROLE = 1;                  // the kinds are a cell each from ROLE on; the values come after them
+/** the table's width from which the kinds are columns, beside the values and what is good */
+const KINDS_ROOM = 1040;
 const CONTROLS = "input, select, textarea, button";
 
 export default function PlanColumns() {
@@ -89,6 +93,8 @@ export default function PlanColumns() {
   const path = useStudyPanel((x) => x.path);
   const table = useRef<HTMLTableElement>(null), next = useRef<Spot | null>(null);
   const [, redraw] = useState(0);
+  const [roomRef, wide] = useRoom(KINDS_ROOM);
+  const kinds = wide ? kindColumns("plan").length : 1, VALUES = ROLE + kinds, TOOLS = VALUES + 3, ALL = TOOLS + 1;
   const [filing, setFiling] = useState<string | null>(null);            // the column whose file is being typed (its row's menu)
   // EV1: the envelope counted by the server (linked parameters, the conditions, what was proposed) - never listed here
   const { pool, error: poolError } = usePool(study, path);
@@ -99,7 +105,9 @@ export default function PlanColumns() {
     const to = next.current, body = table.current?.tBodies[0];
     next.current = null;
     if (!to || !body) return;
-    const at = to === "new" ? null : body.rows[to.row]?.matches("[data-col]") ? body.rows[to.row].cells[to.cell] : null;
+    const row = to !== "new" && body.rows[to.row]?.matches("[data-col]") ? body.rows[to.row] : null;
+    // the kinds: the circle that is on (or the list)
+    const at = row && to !== "new" ? (to.cell === ROLE ? row.querySelector("input[type=radio]:checked, input[type=radio][data-guess]")?.closest("td") : null) ?? row.cells[to.cell] : null;
     const el = at?.querySelectorAll<HTMLElement>(CONTROLS)[typeof to === "object" ? to.nth ?? 0 : 0] ?? body.querySelector<HTMLElement>(".pl-new");
     el?.focus();
     if (el instanceof HTMLInputElement) el.select();
@@ -142,6 +150,17 @@ export default function PlanColumns() {
     const now = columnNames(useStudyPanel.getState().study!), to = at.row + by;
     if (to >= 0 && to < now.length) editStudy((x) => moveColumn(x, now[at.row], by));
     go({ ...at, row: Math.max(0, Math.min(now.length - 1, to)) });
+  };
+  /** The row's ×: the column and what was said of it, at once; the keyboard is on the × that took its place. */
+  const remove = (name: string, row: number) => {
+    editStudy((x) => dropColumn(x, name));
+    notify(t("plDeleted", { c: marked`\u2068${name}\u2069` }));
+    go({ row, cell: TOOLS, nth: 1 });
+  };
+  const removeAll = async () => {
+    if (typedForColumns(study) && !(await confirmAsk(t("plDeleteAllAsk"), t("plDeleteAllText"), t("plDeleteAll"), true))) return;
+    editStudy(dropAllColumns);
+    notify(t("plDeletedAll"));
   };
   const onKeys = (e: React.KeyboardEvent<HTMLElement>) => {
     const el = e.target as HTMLElement, k = keyOf(e.nativeEvent);
@@ -214,7 +233,7 @@ export default function PlanColumns() {
     : <><span className="pl-in-envelope">{reading ? "…" : about(total)}</span> {t(total === 1 ? "ecAnsRun" : "ecAnsRuns")}</>;
   const lead = r.missing.includes("range") && bare ? t("ecAnsType", { list: marked`\u2068${bare}\u2069` })
     : !r.missing.includes("params") && total === null ? t("ecAnsOpenWhy", { list: marked`\u2068${varied.filter((_, i) => counts[i] === null).map((c) => c.name).join(", ")}\u2069` })
-      : <><span className="pl-runs-of">{why}</span>{left !== null && total !== null && left < total && <>{why && " · "}<span className="pl-not-run">{t("ecNotRun", { n: about(left) })}</span></>}</>;
+      : <><span className="pl-runs-of">{why && <bdi dir="ltr">{why}</bdi>}</span>{left !== null && total !== null && left < total && <>{why && " · "}<span className="pl-not-run">{t("ecNotRun", { n: about(left) })}</span></>}</>;
   const unread = cols.some((c) => c.role === "param" && !isOwnValues(c.text));       // said at its field
   const empty = !rows.length && !own;                                  // no column yet: how to begin, not an empty table
   const idle = r.missing.includes("params") || r.missing.includes("range");   // nothing to run: *Next* is not the thing to do
@@ -245,7 +264,7 @@ export default function PlanColumns() {
       !!own && baseOf(c.role) === "hold" && { label: t("ecRowValues"), run: () => openPart("scenarios") },
       { label: t("ecRowUp"), keys: "Alt+↑", disabled: i === 0, run: () => move({ row: i, cell: TOOLS }, -1) },
       { label: t("ecRowDown"), keys: "Alt+↓", disabled: i === rows.length - 1, run: () => move({ row: i, cell: TOOLS }, 1) },
-      { label: t("ecRowRemove"), danger: true, run: () => editStudy((x) => dropColumn(x, c.name)) },
+      wide && { label: t("ecRowSeed"), title: t("swRoleMcSeedTip"), run: () => sayKind(c.name, "mc_seed") },
     ];
   };
   return (
@@ -262,21 +281,22 @@ export default function PlanColumns() {
           <button type="button" className="btn outline sm pl-paste-header" title={t("plPasteTip")} onClick={() => { void pasteHeader(t); }}>{t("plPaste")}…</button>
           <button type="button" className="btn outline sm pl-copy-header" title={t("plCopyTip")} disabled={!names.length}
             onClick={() => { const line = names.join(","); void copyText(line).then((ok) => notify(ok ? t("plCopied", { line: marked`\u2066${line}\u2069` }) : t("plCopyFailed"), ok ? "info" : "error")); }}>{t("plCopyHeader")}</button>
+          <button type="button" className="btn outline sm pl-delete-all" disabled={!rows.length} onClick={() => { void removeAll(); }}>{t("plDeleteAll")}</button>
         </div>
-        <div className="sw-table-wrap">
+        <div className="sw-table-wrap" ref={roomRef}>
           <table ref={table} className="sw-table sw-roles sw-goal-table sw-sticky-first pl-cols" onKeyDown={onKeys}>
-            <thead><tr><th>{t("swColumn")}</th>
-              <th>{t("swRole")} <FieldHelp field="role" column={first?.name} /></th>
-              <th>{t("plEnvelope")} <FieldHelp field="values" column={first?.name} onPut={first && !first.text ? (v) => editStudy((x) => setEnvelope(x, first.name, v)) : undefined} />
+            <thead><KindHead where="plan" wide={wide} column={first?.name}
+              before={<th rowSpan={wide ? 2 : 1} className="pl-name-h">{t("swColumn")}</th>}
+              after={<><th rowSpan={wide ? 2 : 1}>{t("plEnvelope")} <FieldHelp field="values" column={first?.name} onPut={first && !first.text ? (v) => editStudy((x) => setEnvelope(x, first.name, v)) : undefined} />
                 <span className="hint pl-takes" title={t("plTakes")}>{TAKES.map((x, i) => <Fragment key={x}>{i > 0 && " · "}<bdi dir="ltr">{x}</bdi></Fragment>)}</span></th>
-              <th className="num">{t("plCount")}</th>
-              <th>{t("ecGood")} <FieldHelp field="at_most" column={cols.find((c) => c.role === "output")?.name} /></th><th /></tr></thead>
+              <th rowSpan={wide ? 2 : 1} className="num">{t("plCount")}</th>
+              <th rowSpan={wide ? 2 : 1}>{t("ecGood")} <FieldHelp field="at_most" column={cols.find((c) => c.role === "output")?.name} /></th><th rowSpan={wide ? 2 : 1} /></>} /></thead>
             <tbody>
               {rows.map((c, i) => ("seeds" in c ? (
                 /* MC: the seed column is the app's - its values are Monte Carlo's seeds (at the side), never typed here */
                 <tr key="mc" className="pl-mc-row" data-col={c.name} data-role="mc_seed" title={t("mcSeedRowHint")}>
                   <td className="sw-col-name"><span className="sw-ellipsis">{c.name}</span></td>
-                  <td className="sw-role-cell"><RoleSelect name={c.name} value="mc_seed" where="plan" disabled onChange={() => {}} /></td>
+                  <td className="sw-role-cell" colSpan={kinds}><RoleSelect name={c.name} value="mc_seed" where="plan" disabled onChange={() => {}} /></td>
                   <td className="pl-envelope hint pl-mc-seeds">{t("mcSeedRow", { seeds: "" })}<bdi dir="ltr">{seedsText(c.seeds.seeds)}</bdi></td>
                   <td className="num pl-count">{fmtInt(c.seeds.count, lang)}</td><td /><td /></tr>
               ) : (
@@ -285,8 +305,7 @@ export default function PlanColumns() {
                     onEnter={() => go({ row: i, cell: isInput(c.role) ? VALUES : NAME })} />
                     {isInput(c.role) && (filing === c.name ? <FileSpot name={c.name} all={inputs} found={found} onLeave={() => setFiling(null)} />
                       : src[c.name] && <button type="button" tabIndex={-1} className={`linklike pl-file${seenIn(c.name)?.exists === false || seenIn(c.name)?.count === 0 ? " sw-error" : ""}`} data-source={c.name} title={src[c.name]} onClick={() => setFiling(c.name)}>{t("ecInFile", { f: marked`\u2066${src[c.name].split(/[\\/]/).pop()}\u2069` })}</button>)}</td>
-                  <td className="sw-role-cell"><RoleSelect name={c.name} value={c.role} where="plan" asked={asks(c)} said={kindSaid(c)}
-                    onChange={(role) => sayKind(c.name, role)} /></td>
+                  <KindCells name={c.name} value={c.role} where="plan" wide={wide} asked={asks(c)} said={kindSaid(c)} onChange={(role) => sayKind(c.name, role)} />
                   <td className="pl-envelope">{isInput(c.role)
                     ? <><ValuesCell name={c.name} value={c.text} words={c.role !== "param" || asked.has(c.name)} held={baseOf(c.role) === "hold"} label={t("plEnvelope")} none={lacks(c) ? t(baseOf(c.role) === "hold" ? "plNotSent" : "plNoValuesRun") : ""}
                         onEnter={() => go("new")} onDone={() => go({ row: i, cell: VALUES })}
@@ -294,6 +313,8 @@ export default function PlanColumns() {
                       {/* T12: of values typed as a list - with the caret in them, or once one is preferred. Its place is kept: nothing moves */}
                       {c.role === "param" && !asks(c) && !c.text.includes(":") && (study.prefer?.[c.name] !== undefined || parseValues(c.text).length > 1) && <button type="button" tabIndex={-1} className="linklike pl-prefer" data-on={study.prefer?.[c.name] !== undefined ? "1" : "0"}
                         title={t("ecPreferWhy")} onMouseDown={(e) => e.preventDefault()} onClick={() => { void preferOf(c); }}>{study.prefer?.[c.name] !== undefined ? t("ecPrefers", { v: study.prefer[c.name] }) : t("ecPreferAsk")}</button>}
+                      {/* what the list said in its closed cell: the value assumed, or preferred (typed values say it by their link) */}
+                      {wide && kindSaid(c) && !(c.role === "param" && !asks(c) && !c.text.includes(":")) && <span className="hint pl-kind-said">{kindSaid(c)}</span>}
                       {asks(c) && <KindAsk name={c.name} />}
                       {c.role === "assume" && (countOf(c) ?? 0) > 1 && assumedAt(c.name) === undefined && <AssumeAsk values={parseValues(c.text)} onPick={(v) => editStudy((x) => setAssumedValue(x, c.name, v))} />}
                       {c.role === "param" && g.limits[c.name] && <span className="hint pl-limit-says">{t("ecLimitOnInput", { c: marked`\u2068${c.name}\u2069` })}</span>}
@@ -301,7 +322,8 @@ export default function PlanColumns() {
                     : <span className="hint">{(c.role === "output" && span(c.name)) || t(c.role === "output" ? "plWritten" : "plNotUsed")}</span>}</td>
                   <td className="num pl-count">{isInput(c.role) ? (countOf(c) === null ? (c.text ? t("plContinuous") : "–") : fmtInt(countOf(c)!, lang)) : ""}</td>
                   <td className="gw-cell">{good(c)}</td>
-                  <td className="pl-row-tools"><RowMenu name={c.name} items={menuOf(c, i)} /></td>
+                  <td className="pl-row-tools"><RowMenu name={c.name} items={menuOf(c, i)} />
+                    <button type="button" className="iconbtn sm pl-row-del" aria-label={t("plDelCol", { c: c.name })} title={t("plDelCol", { c: c.name })} onClick={() => remove(c.name, i)}><Icon.X width={13} height={13} /></button></td>
                 </tr>
               )))}
               <tr key="new" className="pl-new-row"><td className="sw-col-name"><input className="su-in pl-new" aria-label={t("plNewColumn")} placeholder={t("ecNewRow")} dir="ltr"
@@ -316,9 +338,9 @@ export default function PlanColumns() {
                   if (!n) { go("new"); return; }
                   const s = useStudyPanel.getState().study!, row = columnNames(s).indexOf(n), role = planColumns(s).find((c) => c.name === n)?.role;
                   go({ row, cell: role && isInput(role) ? VALUES : ROLE });
-                }} /></td><td colSpan={5} className="hint pl-new-hint">{t("plNewHint")}</td></tr>
-              {own && <TableRows table={own} study={study} names={alsoWritten(study, own, names)} ownName={ownName} />}
-              {!cols.length && <tr><td colSpan={6} className="hint pl-empty">{t("plEmpty")}</td></tr>}
+                }} /></td><td colSpan={ALL - 1} className="hint pl-new-hint">{t("plNewHint")}</td></tr>
+              {own && <TableRows table={own} study={study} names={alsoWritten(study, own, names)} ownName={ownName} wide={wide} />}
+              {!cols.length && <tr><td colSpan={ALL} className="hint pl-empty">{t("plEmpty")}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -345,22 +367,23 @@ function FileSpot({ onLeave, ...cell }: { name: string; all: string[]; found: Pa
 
 /** The rows the study's table adds: the columns its program wrote that nobody named, then the new columns. Their limits
  *  and goal are set on the table, which writes them into the study's goal (studyStore.followTableGoals). */
-function TableRows({ table, study, names, ownName }: { table: Table; study: Study; names: string[]; ownName: Record<string, string> }) {
+function TableRows({ table, study, names, ownName, wide }: { table: Table; study: Study; names: string[]; ownName: Record<string, string>; wide: boolean }) {
   const t = useT();
   const goal = useGoalCells(table);
+  const kinds = wide ? kindColumns("plan").length : 1;
   const range = (n: string) => { const c = table.columns.find((x) => x.name === n); return c?.min !== undefined && c.max !== undefined ? t("ecInRuns", { lo: fmtValue(c.min), hi: fmtValue(c.max) }) : t("plWritten"); };
   return (
     <>
-      {names.length > 0 && <tr className="pl-also"><td colSpan={6} className="hint">{t("ecAlso")}</td></tr>}
+      {names.length > 0 && <tr className="pl-also"><td colSpan={kinds + 5} className="hint">{t("ecAlso")}</td></tr>}
       {names.map((n) => { const o = ownName[n] ?? n; return (
         <tr key={`also ${n}`} data-col={n} data-role="output" data-also="1" className={goal.mark(o).trim()}>
           <td className="sw-col-name"><span className="sw-ellipsis" title={n}>{n}</span></td>
-          <td className="sw-role-cell"><RoleSelect name={n} value="output" where="plan" onChange={(role) => editStudy((x) => answerKind(x, n, role as PlanRole))} /></td>
+          <KindCells name={n} value="output" where="plan" wide={wide} onChange={(role) => editStudy((x) => answerKind(x, n, role as PlanRole))} />
           <td className="pl-envelope hint">{range(o)}</td><td /><td className="gw-cell">{goal.good(o)}</td><td /></tr>); })}
       {table.question.derived.filter((d) => !study.tables[0].roles?.[d.name]).map((d) => (
         <tr key={`ƒ${d.name}`} data-col={d.name} data-role="derived" className={goal.mark(d.name).trim()}>
           <td className="sw-col-name"><span className="sw-ellipsis" title={d.name}>ƒ {d.name}</span></td>
-          <td className="hint">{t("swNewColumn")}{d.kind !== "row" && <> <ResultsOnly /></>}</td><td className="pl-envelope hint">{goal.dist(d.name)}</td><td /><td className="gw-cell">{goal.good(d.name)}</td><td /></tr>
+          <td className="hint" colSpan={kinds}>{t("swNewColumn")}{d.kind !== "row" && <> <ResultsOnly /></>}</td><td className="pl-envelope hint">{goal.dist(d.name)}</td><td /><td className="gw-cell">{goal.good(d.name)}</td><td /></tr>
       ))}
     </>
   );

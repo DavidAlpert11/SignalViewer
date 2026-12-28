@@ -7,7 +7,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from columns_ui import part  # noqa: E402
+from columns_ui import part, set_kind  # noqa: E402
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweeps_flow import _open_table, _panel  # noqa: E402
 from test_sweeps_workspace import _flow  # noqa: E402
@@ -32,16 +32,16 @@ def _setup(pg, tmp_path):
     pg.wait_for_function("window.__svSweeps.idle()", timeout=30000)
     _flow(pg, "columns")
     for c in ("controller", "filter_type", "kp", "fa", "fb", "q"):           # the guess may differ: say what they are
-        pg.locator(f"select[aria-label='Role of {c}']").select_option("param")
-    pg.locator("select[aria-label='Role of wind']").select_option("hold")
+        set_kind(pg, f"{c}", "param")
+    set_kind(pg, "wind", "hold")
     pg.wait_for_function("document.querySelector('.sw-opt-found code')?.innerText === 'controller: PID (kp, filter_type: A (fa) / B (fb)) / LQR (q)'")     # SX8: said by itself, on the page
     pg.locator(".sw-opt-found [data-answer=yes]").click()
     pg.wait_for_selector(".sw-opt-found", state="detached")
     part(pg, "options")
     pg.wait_for_selector(".sw-opt-level[data-option=controller] .sw-opt-level[data-option=filter_type]")
     # the option columns show their role as Option (compare)
-    assert pg.locator("select[aria-label='Role of controller'][data-role='option']").count() == 1
-    assert pg.locator("select[aria-label='Role of filter_type'][data-role='option']").count() == 1
+    assert pg.locator(".sw-goal-table tr[data-col='controller'][data-role='option']").count() == 1
+    assert pg.locator(".sw-goal-table tr[data-col='filter_type'][data-role='option']").count() == 1
 
 
 def test_options_recognised_and_answered_branch_by_branch(pg, tmp_path):
@@ -83,7 +83,7 @@ def test_a_suggestion_waits_on_the_page_and_no_takes_it_away(pg, tmp_path):
     _open_table(pg, tmp_path, "controllers.csv")
     _flow(pg, "columns")
     for c in ("controller", "filter_type", "kp", "fa", "fb", "q"):
-        pg.locator(f"select[aria-label='Role of {c}']").select_option("param")
+        set_kind(pg, f"{c}", "param")
     line = pg.locator(".ec-page .sw-opt-found")
     line.wait_for()
     if os.environ.get("SV_SHOTS"):

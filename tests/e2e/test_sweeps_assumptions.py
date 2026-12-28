@@ -5,6 +5,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, open_example  # noqa: E402,F401
+from columns_ui import set_kind  # noqa: E402
 
 V = "[data-testid=across]"
 # TR23: the tab shows the decision view (the saved page's own) - read through its frame
@@ -86,14 +87,14 @@ def test_paired_by_index(pg):
 def test_the_columns_step_role(pg):
     _open(pg)
     pg.locator(".sw-step-btn[data-step='roles']").click()
-    radio = pg.locator("select[aria-label='Role of air_temp_c'][data-role='assume']")
+    radio = pg.locator(".sw-goal-table tr[data-col='air_temp_c'][data-role='assume']")
     assert radio.count() == 1
-    pg.locator("select[aria-label='Role of air_temp_c']").select_option("hold")             # a scenario only: no longer an assumption
+    set_kind(pg, "air_temp_c", "hold")             # a scenario only: no longer an assumption
     pg.wait_for_function("JSON.stringify(window.__svSweeps.doc().question.assume) === '[\"payload_kg\",\"wind_mps\"]'")
     assert pg.evaluate("window.__svSweeps.doc().columns.find(c => c.name === 'air_temp_c').role") == "hold"
-    pg.locator("select[aria-label='Role of air_temp_c']").select_option("assume")
+    set_kind(pg, "air_temp_c", "assume")
     pg.wait_for_function("window.__svSweeps.doc().question.assume.length === 3")
-    pg.locator("select[aria-label='Role of wind_mps']").select_option("param")               # another role: out of the assumptions
+    set_kind(pg, "wind_mps", "param")               # another role: out of the assumptions
     pg.wait_for_function("JSON.stringify(window.__svSweeps.doc().question.assume) === '[\"payload_kg\",\"air_temp_c\"]'")
     pg.locator(".sw-step-btn[data-step='results']").click()
     pg.wait_for_selector(f"{V} .sw-across-assume b >> nth=1", state="attached")

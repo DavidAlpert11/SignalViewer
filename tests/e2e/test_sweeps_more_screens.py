@@ -11,6 +11,7 @@ pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
 from test_features import env, pg  # noqa: E402,F401
 from test_sweeps_flow import _close_studies, _fresh, _idle, _open_table, _panel, _step, _to_sweeps  # noqa: E402
+from columns_ui import set_kind  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 RINA = os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests", "data", "rina")
@@ -40,7 +41,7 @@ def _design(pg, tmp_path, objectives=("fuel",)):
     _open_table(pg, tmp_path, "design_A.csv")
     _step(pg, "roles")
     for c, r in (("Kp", "param"), ("Ki", "param"), ("wind", "hold")):
-        pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        set_kind(pg, f"{c}", r)
     objs = ", ".join(f"{{ column: '{o}', direction: 'min', weight: 1 }}" for o in objectives)
     pg.evaluate("window.__svSweeps.ask({ split: 'wind', goal: { column: 'fuel', direction: 'min' } })")
     _idle(pg)
@@ -166,7 +167,7 @@ def test_no_raw_name_in_the_tools_and_an_empty_chart_says_why(pg, tmp_path):
     _open_table(pg, tmp_path, "d_A.csv")
     for c, r in (("a", "param"), ("b", "param"), ("y", "output")):
         _step(pg, "roles")
-        pg.locator(f"select[aria-label='Role of {c}']").select_option(r)
+        set_kind(pg, f"{c}", r)
     pg.evaluate("window.__svSweeps.ask({ goal: { column: 'y', direction: 'min' } })")
     _results(pg)
     _panel(pg, "Charts and maps")

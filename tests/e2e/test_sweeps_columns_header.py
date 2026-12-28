@@ -13,6 +13,7 @@ from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E
 from test_sweeps_columns_table import _nothing, _paste  # noqa: E402
 from test_sweeps_start_line import _program  # noqa: E402
 from test_sweeps_workspace import _field, _flow, _to_sweeps  # noqa: E402
+from columns_ui import row_of, set_kind  # noqa: E402
 
 STUDY = "window.__svStudy.state().study"
 NAMES = "[...document.querySelectorAll('.pl-cols tr[data-col]')].map((r) => r.dataset.col).join()"
@@ -65,15 +66,16 @@ def test_limits_are_in_the_row_and_words_are_a_parameter(pg):
     # words typed for a parameter stay a parameter: counted and searched, no design option made by itself
     _field(pg, ".pl-cols tr[data-col=mode] .pl-text", "soft, hard")
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '4'")
-    assert pg.locator(".pl-cols tr[data-col=mode] select.sw-role").get_attribute("data-role") == "param"
+    assert row_of(pg, "mode").get_attribute("data-role") == "param"
     assert pg.evaluate(f"!{STUDY}.options && {STUDY}.search.params.mode.text === 'soft, hard'")
-    offered = pg.locator(".pl-cols tr[data-col=mode] select.sw-role option").all_inner_texts()
-    assert "Design option (each at its own best)" in offered and "Scenario (must hold in all)" in offered
-    assert any("its own best" in x for x in offered) and any("one best value" in x for x in offered)          # what each means
+    heads = pg.locator(".pl-kinds-head th")                                        # a column per kind, in order, each with its meaning
+    assert heads.all_inner_texts() == ["Parameter", "Scenario", "Design option", "Assumption", "Result", "Not used"]
+    said = [heads.nth(i).get_attribute("title") for i in range(6)]
+    assert "one best value" in said[0] and "its own best" in said[2] and all("Choose it" in x for x in said)
     # ... and a design option when the user says so
-    pg.locator(".pl-cols tr[data-col=mode] select.sw-role").select_option("option")
+    set_kind(pg, "mode", "option")
     pg.wait_for_function(f"{STUDY}.options?.column === 'mode'")
-    pg.locator(".pl-cols tr[data-col=mode] select.sw-role").select_option("param")
+    set_kind(pg, "mode", "param")
     pg.wait_for_function(f"!{STUDY}.options && {STUDY}.search.params.mode.text === 'soft, hard'")
     # a result's limit typed in its row: no press first
     row = pg.locator(".pl-cols tr[data-col=miss]")
@@ -86,7 +88,7 @@ def test_limits_are_in_the_row_and_words_are_a_parameter(pg):
     pg.wait_for_selector(".pl-cols tr[data-col=fuel] .sw-weight")
     _shot(pg, "en_columns")
     set_language(pg, "he")
-    pg.wait_for_function("document.querySelector('.pl-cols tr[data-col=mode] .sw-role').selectedOptions[0].text === 'פרמטר'")
+    pg.wait_for_function("document.querySelector('.pl-kinds-head th').innerText === 'פרמטר' && document.querySelector('.pl-cols tr[data-col=mode] input[data-kind=param]').checked")
     _shot(pg, "he_columns")
     set_language(pg, "en")
 
