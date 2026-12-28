@@ -4,7 +4,7 @@ import { useT, type TKey } from "../i18n";
 import { pairOf } from "../relation";
 import { RelationToggle } from "./RelationPanel";
 import MapStory from "./MapStory";
-import { useAway } from "./Overlays";
+import { useAway } from "./away";
 
 /* M6: a small picture of what each camera does - drawn in the text colour, no hard-coded colours */
 function CamIcon({ m }: { m: "free" | "object" | "above" | "side" }) {

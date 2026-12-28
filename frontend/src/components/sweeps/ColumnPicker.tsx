@@ -6,7 +6,7 @@
 import { useRef, useState } from "react";
 import { useT } from "../../i18n";
 import MultiSignalPicker, { type MultiOption } from "../MultiSignalPicker";
-import { useAway, useEscape } from "../Overlays";
+import { useAway, useEscape } from "../away";
 
 const POP_W = 360, POP_MIN_H = 360;
 

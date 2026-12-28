@@ -12,7 +12,7 @@ import { saveTemplate } from "../../sweeps/setups";
 import { useSweeps } from "../../sweeps/state";
 import { loadTemplateFile, saveTemplateFile } from "../../sweeps/templateFile";
 import { isUnsaved, studyFileName, studyNeedsFile } from "../../sweeps/studyStore";
-import { useAway } from "../Overlays";
+import { useAway } from "../away";
 
 /** "Saved at 12:40 in my_study.svstudy.json - changed since". */
 function savedLine(t: TFn, lang: string): string {

@@ -9,7 +9,7 @@ import { mavlinkConnect, mavlinkDisconnect } from "../mavlink";
 import { getPref, setPref } from "../prefs";
 import { pickPath, useApp } from "../store";
 import type { Structure } from "../store/model";
-import { useAway } from "./Overlays";
+import { useAway } from "./away";
 
 /* LM-1: the live links in one place - File ▾ → Live links and settings… (and the pills beside Live). One form connects
    any link: what the messages are (bytes, a structure of the library, MAVLink, a structure file) and the connection;

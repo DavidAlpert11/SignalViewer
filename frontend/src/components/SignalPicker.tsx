@@ -3,7 +3,7 @@ import { tagStyle } from "../tagInk";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { fuzzySort } from "../fuzzy";
-import { useAway } from "./Overlays";
+import { useAway } from "./away";
 
 export interface PickOption { id: string; label: string; group?: string; tag?: string; color?: string }   // tag / color: T46 file mark
 

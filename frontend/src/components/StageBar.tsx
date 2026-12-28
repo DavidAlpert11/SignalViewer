@@ -1,6 +1,7 @@
 import { shownKeys } from "../keymap";
 import { countRender } from "../perf";
-import { openMenu, useAway } from "./Overlays";
+import { openMenu } from "./Overlays";
+import { useAway } from "./away";
 import { useEffect, useRef, useState } from "react";
 import { actions, activeTab, gridCells, MAX_PLOTS, rangeKey, useApp } from "../store";
 import { foldedTab, isFolded } from "../foldedTab";

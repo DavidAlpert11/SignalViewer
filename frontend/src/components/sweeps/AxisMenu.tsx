@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useT } from "../../i18n";
 import type { Col, Filter, Scale } from "../../sweeps/model";
 import { fmtValue, labelOf, makeScale } from "../../sweeps/scales";
-import { useAway } from "../Overlays";
+import { useAway } from "../away";
 
 const SCALES: { s: Scale; key: "swScaleLinear" | "swScaleLog" | "swScaleCategory" | "swScaleOrdinal" }[] =
   [{ s: "linear", key: "swScaleLinear" }, { s: "log", key: "swScaleLog" }, { s: "category", key: "swScaleCategory" }, { s: "ordinal", key: "swScaleOrdinal" }];

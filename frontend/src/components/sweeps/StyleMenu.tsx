@@ -7,7 +7,7 @@ import { CMAPS, rampCssOf, type Cmap } from "../../sweeps/colors";
 import type { PlotStyle } from "../../sweeps/model";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { styleOf } from "../../sweeps/view";
-import { useAway, useEscape } from "../Overlays";
+import { useAway, useEscape } from "../away";
 
 type Part = "cmap" | "points" | "grid" | "numbers";
 

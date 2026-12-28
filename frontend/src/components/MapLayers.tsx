@@ -7,7 +7,7 @@ import { removeMyMap, tileAt, useLayerDown, useMyMaps } from "../mapLayers";
 import { softwareWebGL } from "./globe3dParts";
 import KeepAreaDialog, { type AreaOf } from "./KeepAreaDialog";
 import MyMapDialog from "./MyMapDialog";
-import { useAway } from "./Overlays";
+import { useAway } from "./away";
 
 /* M1: the map's background, chosen in one place - a button in the map's top-end corner (2D and 3D) opening a
    picker: a thumbnail of each layer at the place on screen (the offline map drawn here; an online layer only from

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
-import { useAway } from "../Overlays";
+import { useAway } from "../away";
 
 const SAMPLE: { name: string; role: "hold" | "param" | "output" }[] = [
   { name: "scenario_wind_mps", role: "hold" }, { name: "kp_roll", role: "param" }, { name: "scenario_gusts", role: "hold" },

@@ -5,7 +5,8 @@
 import { joined } from "../../i18n/drawn";
 import { setSaid } from "../../sweeps/conclusion";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { openMenu, useAway, useEscape } from "../Overlays";
+import { openMenu } from "../Overlays";
+import { useAway, useEscape } from "../away";
 import { said as saidBy } from "../../sweeps/conclusion";
 import { fmtInt, useT } from "../../i18n";
 import { pickPaths, useApp, type MenuItem } from "../../store";

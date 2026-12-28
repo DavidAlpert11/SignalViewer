@@ -7,7 +7,7 @@ import { useT } from "../../i18n";
 import { helpApi, type Check, type FieldHelpAnswer, type ReadValues, type Said } from "../../sweeps/helpApi";
 import { fixButtons, helpText, readText, saidText, stepLabel, type Area } from "../../sweeps/helpText";
 import { useStudyPanel } from "../../sweeps/studyStore";
-import { useAway } from "../Overlays";
+import { useAway } from "../away";
 
 /** The "?" of a field. field: one of svcore/field_help.py WORDS; column: whose field it is; onPut: writes the example; more: what else is said there. */
 export function FieldHelp({ field, column, more, onPut }: { field: string; column?: string; more?: ReactNode; onPut?: (put: string) => void }) {

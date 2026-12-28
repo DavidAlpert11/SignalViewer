@@ -11,7 +11,7 @@ import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { useAway, useEscape } from "../Overlays";
+import { useAway, useEscape } from "../away";
 import { assumeWords, besideWords } from "./resultsHead";
 
 const TICKS = 5;                             // more ticked than this: a list to run, not a choice
