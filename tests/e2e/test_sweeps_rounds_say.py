@@ -11,7 +11,7 @@ pytest.importorskip("playwright.sync_api")
 from test_features import env, open_example, pg  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
 from test_sweeps_flow import _idle, _panel  # noqa: E402
-from test_sweeps_workspace import _flow, _run_tab  # noqa: E402
+from test_sweeps_workspace import _flow, _more, _run_tab  # noqa: E402
 
 STUDY = "window.__svStudy.state()"
 
@@ -56,7 +56,7 @@ def test_near_the_best_round_after_round(pg):
     pg.locator(".fr-back").first.click()
     # 7, 9: a round written and not sent is said on Run; its values did not run; its dialog keeps its paths inside
     _flow(pg, "next")
-    pg.locator(".rn-adv-btn[aria-expanded=false]").click()
+    _more(pg, "Advanced")
     pg.locator(".rc-write").click()
     pg.wait_for_function(f"{STUDY}.study.history.length === 2")
     pg.wait_for_selector(".rc-written")
@@ -166,7 +166,7 @@ def test_run_the_written_files_runs_that_round_and_no_file_of_another_is_lost(pg
     _round(pg, 1)
     folder = os.path.dirname(pg.evaluate(f"{STUDY}.path"))
     _flow(pg, "next")
-    pg.locator(".rn-adv-btn[aria-expanded=false]").click()
+    _more(pg, "Advanced")
     pg.locator(".rc-write").click()
     pg.wait_for_function(f"{STUDY}.study.history.length === 2")
     pg.wait_for_selector(".rc-run:enabled")
@@ -178,7 +178,7 @@ def test_run_the_written_files_runs_that_round_and_no_file_of_another_is_lost(pg
     assert len(had) > 12
     _flow(pg, "next")
     if not pg.locator(".rc-send").count():
-        pg.locator(".rn-adv-btn").click()
+        _more(pg, "Advanced")
     assert "Round 2 is written, not sent" in _plain(pg.locator(".rc-written").inner_text())
     pg.locator(".rc-send").click()
     pg.locator(".dialog .confirm-text").wait_for()
@@ -242,7 +242,7 @@ def test_a_round_after_one_that_was_only_written(pg):
     _open_case(pg, "next_near")
     _round(pg, 1)
     _flow(pg, "next")
-    pg.locator(".rn-adv-btn[aria-expanded=false]").click()
+    _more(pg, "Advanced")
     pg.locator(".rc-write").click()
     pg.wait_for_selector(".rc-written")
     pg.locator(".rc-run:enabled").click()
