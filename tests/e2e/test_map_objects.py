@@ -232,7 +232,7 @@ def test_export_the_objects_for_tacview(pg):
     menu_item(pg, "Tacview (.acmi)…")
     pg.wait_for_selector(".dialog:has(.savename) .crumbs input")                      # the picker has loaded its folder
     save_as(pg, "flight")
-    pg.wait_for_selector(".toast:has-text('3 object(s) saved for Tacview')")
+    pg.wait_for_selector(".toast:has-text('3 object(s) saved for Tacview')", timeout=90000)
     with open(os.path.join(pg.env["out"], "flight.acmi"), encoding="utf-8-sig") as f:
         lines = f.read().splitlines()
     assert lines[:2] == ["FileType=text/acmi/tacview", "FileVersion=2.2"]

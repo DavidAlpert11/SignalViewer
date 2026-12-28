@@ -73,6 +73,10 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 - Compare (found while checking CMP-1 on made-up recordings): a delay is not said for a signal that is nearly periodic, also when another signal of the same recording gave it (try that one's delay on it); a percent of the
   range widens about half a stretch before the signal begins to swing; the parallel plot's page rounds a range's end in its chip (*1 - 203* where 203 is out).
 - Operations: `store/actions/plots.ts` (KEEPS_SIZE) and the pairs' rows still name operations; `createSmoothGroup` is made for one operation only.
+- To watch: `test_reasons_walk[1]` on Windows, once in four nights - a run that ran and wrote nothing was counted *not run* (back 2, failed 2, not run 1 of 5 sent). Not reproduced; the studies' own clock is
+  weaker there. A second time: read it as a fault of the count, not of the test.
+- The slow machines of GitHub are played here: `SV_SLOW=4 SV_LAG=150 pytest tests/e2e/...` (`conftest.slowed`). Red there only, three nights in a row: the curtain of `test_map_calm`, the wheel of
+  `test_globe3d::zooms_towards_it` - after G2.
 - Tests: what is heavy now is the product's own work - a whole report 5 - 15 s, `departures`, the pictures. Core measured again 2026-12-28: 1,637 tests, 96.6 % of the lines, 282 test-seconds; again at the end of wave 2 (`pytest-cov` is needed; 50 minutes beside other work).
 
 ## Open beside 1.65

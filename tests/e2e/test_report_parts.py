@@ -57,6 +57,7 @@ def test_a_ready_report_made_of_parts(demo):
     assert "guessed" in ref.locator("option:checked").inner_text()          # the truth guessed as the reference
     # RP-1: exactly these are offered for two recordings with the chain (no *Several runs*, no *Lab sheet* without a
     # checks file, no *Recordings and Sweeps*)
+    pg.wait_for_function("document.querySelectorAll('.rd-parts .rd-ready .rd-lib-item').length >= 4")      # (they come after the parts)
     assert [x.split(" - ")[0] for x in lib.locator(".rd-ready .rd-lib-item").all_inner_texts()] == ["Automatic report", "Debrief: departures and what came with them", "Flight end to end", "Comparison of the files"]
     # ... and what the files do not have is one line, not closed folds saying "0 byte streams"
     assert lib.locator(".rd-cat-messages, .rd-cat-sweep").count() == 0

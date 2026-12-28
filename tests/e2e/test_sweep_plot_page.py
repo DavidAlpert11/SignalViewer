@@ -62,6 +62,7 @@ def drag(pg, name, f0, f1):
     """A range on an axis, from f0 to f1 of its height (0: its top)."""
     pg.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")       # (a table that grew brings a scroll bar, and the plot its new width)
     ready(pg)
+    pg.locator("#cv").scroll_into_view_if_needed()                          # (a press on *Show all* under the table scrolls to it, where the page is longer)
     b = pg.locator("#cv").bounding_box()
     x = at(pg, name, 0)[0]
     pg.mouse.move(x, b["y"] + 40 + 346 * f0); pg.mouse.down(); pg.mouse.move(x, b["y"] + 40 + 346 * f1, steps=4); pg.mouse.up()
