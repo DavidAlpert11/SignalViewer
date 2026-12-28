@@ -221,3 +221,18 @@ def test_words_and_mistakes():
     from svcore.run_pool import mistyped, parse_values
     assert not any(mistyped(parse_values(x)) for x in ("soft, hard", "1, 2, auto", "2stroke, 4stroke"))
     assert all(mistyped(parse_values(x)) for x in ("20, 40x", "20 m, 40 m"))
+
+
+@pytest.mark.parametrize("how", ["near", "genetic"])
+def test_linked_ranges_stay_together_as_the_screen_writes_them(how, monkeypatch):
+    s = _study(["y < 5"], {"a": "1:0.01:5", "b": "1:0.01:5"})
+    for n in "ab":                                             # (bounds and a step beside the text)
+        s.search.params[n] = S.SearchParam(min=1.0, max=5.0, step=0.01, extra={"text": "1:0.01:5", "link": "g"})
+    f = {"T1": _run([{"a": v, "b": v} for v in (1.0, 2.5, 4.0)])}
+    if how == "near":
+        got = [c["values"] for c in next_sets.next_runs(s, f)["candidates"]]
+    else:
+        rank = C.rank
+        monkeypatch.setattr(next_sets, "rank", lambda st, fr=None, **k: rank(st, f, **k))
+        got = genetic.next_sets(s, 2, ["a", "b"])[0].to_dict("records")
+    assert len(got) == 8 and all(x["a"] == x["b"] for x in got)

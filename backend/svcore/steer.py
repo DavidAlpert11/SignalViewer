@@ -29,6 +29,7 @@ FIT_MAX = 240                   # runs an estimate's lengths are learned from
 MODEL_MAX = 480                 # ... and it is made of (the nearest to the goal, and a spread of the others)
 STEPS = 100                     # so many choices one after the other; a bigger round takes several each time
 CANDIDATES = 3000
+PLACE = 0.12                    # so near the best (a part of the space's diagonal) is the same place
 SEARCHES = 10                   # x 100,000 places looked at for the last combinations of a bigger one
 ENUMERATE = 200_000             # a space of at most so many combinations is looked through to its end
 
@@ -424,10 +425,27 @@ class Steer:
         u = _units(self.space, self.words, x)
         return u, [e.at(u) for e in self._known()], self.goal.at(u) if self.goal is not None else None
 
+    def chance(self, x: np.ndarray) -> np.ndarray:
+        """log of the chance that every limit holds, and a result comes, at each of x."""
+        u, lim, _ = self.expect(x)
+        return self._chance(lim, len(x)) + self._gives(u)
+
+    def promise(self) -> float:
+        """The most that one more run is expected to better the goal, times the chance that every limit holds there - as a part of how
+        much the goal changes over the space."""
+        if self.goal is None or not self.any:
+            return math.inf
+        cand = Candidates(self.space, self.words, {tuple(float(v) for v in r) for r in self.space.snap(self.runs.x)}, self.rng)
+        have: Set[Tuple[float, ...]] = set()
+        top = self.runs.x[self.order[:5]]
+        x = cand.fresh(np.vstack([cand.beside(top), cand.around(top, 1500, (0.3, 0.1, 0.03, 0.01)), cand.anywhere(1500)]), have)
+        return float(np.exp(self._score(x).max())) if len(x) else 0.0
+
     def choose(self, want: int, taken: Set[Tuple[float, ...]], only: Optional[np.ndarray] = None, explore: float = 0.15,
-               strangers: int = 0) -> List[Pick]:
+               strangers: int = 0, elsewhere: bool = False) -> List[Pick]:
         """`want` new combinations. only: choose among these (the genetic algorithm's children) and so many `strangers` from
-        anywhere; fewer than asked among them: the rest from the whole space."""
+        anywhere; fewer than asked among them: the rest from the whole space. elsewhere (SWP-2, the round before
+        *converged*): half of them go on as always, a quarter where nobody tried, a quarter in the other good places, each once."""
         want = int(want)
         cand = Candidates(self.space, self.words, taken | {tuple(float(v) for v in r) for r in self.space.snap(self.runs.x)}, self.rng)
         have: Set[Tuple[float, ...]] = set()
@@ -446,7 +464,7 @@ class Steer:
                         s = self._score(x)
                         more = cand.around(x[np.argsort(-s, kind="stable")[:12]], many // 5, wide)
                         x = np.vstack([x, cand.fresh(more, have)])
-        got = self._pick(x, want, explore) if len(x) else []
+        got = self._pick(x, want, explore, elsewhere) if len(x) else []
         if len(got) < want:                 # the last ones of a small or narrow space
             have |= {p.x for p in got}
             if cand.size() <= ENUMERATE:
@@ -484,7 +502,7 @@ class Steer:
             out = out + np.maximum(0.0, unbend(e.mean)) ** 2
         return np.sqrt(out)
 
-    def _pick(self, x: np.ndarray, want: int, explore: float) -> List[Pick]:
+    def _pick(self, x: np.ndarray, want: int, explore: float, elsewhere: bool = False) -> List[Pick]:
         u, lim, goal = self.expect(x)
         gives = self._gives(u)
         num, wd = ~self.words, self.words
@@ -498,14 +516,18 @@ class Steer:
         if blind:
             explore = max(explore, 1.0 if not lim else 0.5)
         free = np.ones(len(x), bool)
+        base = self.order[0] if self.order else -1
+        place = PLACE * math.sqrt(u.shape[1])
+        other = _apart(u, self.u[base:base + 1], wd)[:, 0] > place if elsewhere and base >= 0 else None      # not the best's own place
         out: List[Pick] = []
         each = max(1, math.ceil(want / STEPS))
         turn = 0
-        base = self.order[0] if self.order else -1
         broken = self._broken(lim, len(x))
         while len(out) < want and free.any():
             t = (turn + 0.5) * explore
             role = "explore" if math.floor(t + explore / 2) > math.floor(t - explore / 2) else "aim"
+            if other is not None:
+                role = ("aim", "explore", "aim", "place")[turn % 4]
             ok = self._chance(lim, len(x)) + gives
             if role == "explore":
                 s = np.log(np.maximum(np.minimum(lone, wall), 1e-12)) + gives + (0.05 * np.maximum(ok, -20) if lim else 0.0)
@@ -522,7 +544,7 @@ class Steer:
                 else:
                     s = ok + log_gain(0.0, goal.mean, goal.sd)
                 kind = "best"
-            s = np.where(free, s, -np.inf)
+            s = np.where(free & other if other is not None and role == "place" and (free & other).any() else free, s, -np.inf)
             if not np.isfinite(s).any():
                 break
             at = [int(np.argmax(s))] if each == 1 else self._apart_few(s, u, min(each, want - len(out)))
@@ -536,6 +558,8 @@ class Steer:
             for e in [*lim, *([goal] if goal is not None else [])]:
                 e.known(i)
             r = _apart(u, u[at], wd)
+            if other is not None and role == "place":         # one look at a place, then the next place
+                other &= r.min(axis=1) > place / 2
             lone = np.minimum(lone, r.min(axis=1))
             if self.fails is not None:                        # if this one fails, so do those beside it: not all of the round there
                 gives = gives + np.log(1 - (1 - math.exp(gives[i])) * np.exp(-0.5 * (r[:, 0] / (0.06 * math.sqrt(u.shape[1]))) ** 2) + 1e-9)

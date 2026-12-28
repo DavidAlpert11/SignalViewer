@@ -121,6 +121,9 @@ class Space:
             self.links = [g for g in group.values() if len(g) > 1]
         for k, n in enumerate(self.names):
             p = _typed(n, s.search.params.get(n) or studies.SearchParam())
+            if any(k in g for g in self.links) and not p.values and p.step and p.min is not None and p.max is not None:      # value k of each: a range as its values
+                count = int((p.max - p.min) / p.step + 1e-9) + 1
+                p = studies.SearchParam(min=p.min, max=p.max, values=[float(v) for v in np.round(p.min + p.step * np.arange(count), 12)], extra=p.extra)
             words = words_of(n, p)
             if words:
                 self.params.append({"lo": 0.0, "hi": float(len(words) - 1), "step": 1.0, "values": np.arange(len(words), dtype=float),
@@ -647,12 +650,12 @@ def explore_of(s: studies.Study, kn: Known) -> float:
 
 
 def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None, write: bool = False,
-              round_no: Optional[int] = None, held: bool = False) -> Dict[str, Any]:
+              round_no: Optional[int] = None, held: bool = False, elsewhere: bool = False) -> Dict[str, Any]:
     """The /api/sweeps/next-runs shape (tests/fixtures/sweeps/next_runs.json): *near the best*, by the limits and the goal
     together (svcore/steer.py, SWP-1). write=True: the round's files
     in `next.folder`, the proposals appended to the study's history, the study saved (as `study next`).
     K7: a set that came back in a round not counted is taken - its place is not chosen again, its result not used - so the round
-    goes on to the next places. held: those it would have chosen are at the end all the same, for the caller to say (loop.py)."""
+    goes on to the next places. elsewhere (SWP-2): the round that checks that no other place is better (steer.choose). held: those it would have chosen are at the end all the same, for the caller to say (loop.py)."""
     tds = load_tables(s, frames)
     S = tds[0].shared
     kn = known_of(s, S, frames)
@@ -689,7 +692,7 @@ def next_runs(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = None
         engine = steer.Steer(space, space.words, kn.runs, seed=k)
         explore = explore_of(s, kn)
         # more than asked when some of them came back in a round not counted: those are said, and others take their place
-        got = engine.choose(want - len(first), pend_pts | ran_pts, explore=explore)
+        got = engine.choose(want - len(first), pend_pts | ran_pts, explore=explore, elsewhere=elsewhere)
         chosen = [*first, *(_said(p, kn, S) for p in got)]
         chosen += gaps[len(first):len(first) + want - len(chosen)]
         if held and ran_pts:

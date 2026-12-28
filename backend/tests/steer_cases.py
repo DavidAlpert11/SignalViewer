@@ -295,6 +295,51 @@ def by_near(s: S.Study, frames: Dict[str, pd.DataFrame], k: int, rng: np.random.
     return [x["values"] for x in next_sets.next_runs(s, frames, round_no=k)["candidates"]]
 
 
+def by_near_checked(s: S.Study, frames: Dict[str, pd.DataFrame], k: int, rng: np.random.Generator) -> List[Row]:
+    from svcore import next_sets
+    return [x["values"] for x in next_sets.next_runs(s, frames, round_no=k, elsewhere=True)["candidates"]]
+
+
+def until_converged(c: Case, seed: int, check: Any, most: int = 40) -> Dict[str, Any]:
+    """The loop as the app runs it, to its end (the best the same for two rounds): {rounds, runs, gap, checks}. check: with the
+    round that looks elsewhere before *converged* is said (SWP-2)."""
+    state: Dict[str, Any] = {"checks": 0, "last": False, "seen": []}
+
+    def choose(s: S.Study, frames: Dict[str, pd.DataFrame], k: int, rng: np.random.Generator) -> List[Row]:
+        best = _best_so_far(c, frames["T1"])
+        state["seen"].append(best)
+        v = state["seen"]
+        need = 4 if check == "three" else 3
+        same = len(v) >= need and v[-1] is not None and len(set(v[-need:])) == 1
+        if same and (check in (False, "three") or check is True and state["last"]):
+            return []
+        if check == "promise":
+            if same and promise_of(s, frames) < 0.002:
+                return []
+            return by_near(s, frames, k, rng)
+        state["last"] = same
+        state["checks"] += same
+        return (by_near_checked if same else by_near)(s, frames, k, rng)
+    p = play(c, choose, seed, rounds=most)
+    return {"rounds": len(p.best), "runs": p.runs, "gap": p.gap(c), "checks": state["checks"], "closest": p.closest[-1]}
+
+
+def promise_of(s: S.Study, frames: Dict[str, pd.DataFrame]) -> float:
+    from svcore import next_sets, steer
+    kn = next_sets.known_of(s, [p.name for p in s.shared], frames)
+    return steer.Steer(kn.space, kn.space.words, kn.runs).promise()
+
+
+def _best_so_far(c: Case, df: pd.DataFrame) -> Optional[float]:
+    best = None
+    for _, g in df.groupby(list(c.params), sort=False):
+        rows = [None if r["state"] == "failed" else r for r in g.to_dict("records")]
+        if meets(c, rows):
+            v = max(r[c.goal] for r in rows if r is not None)
+            best = v if best is None or v < best else best
+    return best
+
+
 def by_genetic(s: S.Study, frames: Dict[str, pd.DataFrame], k: int, rng: np.random.Generator) -> List[Row]:
     from svcore import genetic, next_sets, sweeps_common
     was = sweeps_common.rank

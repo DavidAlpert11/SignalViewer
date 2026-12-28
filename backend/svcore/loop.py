@@ -33,7 +33,7 @@ from svcore.atomic import atomic_write, read_text
 from svcore.launch import outside, pace
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import around, branches, next_sets, night, ran_before, reach, round_edit, study_lock, sweeps_common, typed_left, typed_values, whole
+from svcore import around, branches, next_sets, night, ran_before, reach, round_edit, steady, study_lock, sweeps_common, typed_left, typed_values, whole
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -1313,7 +1313,7 @@ def propose(s: studies.Study, strategy: Optional[str] = None, manual: Optional[D
     them (`held` {runs, sets, rounds}; nothing else: exhausted), unless `ran_before.again`. In a preview they are marked, for
     the table to show. Runs or combinations given by hand (manual) are sent as given."""
     p = _propose(s, strategy, manual, save, cap)
-    if p["exhausted"] or (manual and not {around.KEY, "complete"} & manual.keys()) or not studies.round_choice(s, "not_counted"):
+    if p["exhausted"] or (manual and not {around.KEY, "complete", "elsewhere"} & manual.keys()) or not studies.round_choice(s, "not_counted"):
         return p
     now = studies.load(s.path) if save and s.path else s
     r = now.history[-1]
@@ -1404,6 +1404,12 @@ def _chosen_round(s: studies.Study, strategy: Optional[str] = None, manual: Opti
     if not manual and not strategy and next_settings(s)["strategy"] != "left" and (typed := _typed(s)) is not None:      # D1: what was typed since the last round wins
         k = max((r.round for r in s.history), default=0) + 1
         return round_from_sets(s, k, start_names(s), typed, "pool", {"strategy": "typed"}, save=save, cap=cap)
+    if manual and steady.KEY in manual:              # SWP-2: is it steady? - around one combination, and nothing else
+        return _steady_round(s, manual[steady.KEY], save, cap)
+    if manual and manual.get("elsewhere"):           # SWP-2: is another place better?
+        if branches.tree(s) is not None:
+            raise L.LauncherError("Checking elsewhere does not go with design choices yet: each branch is searched by itself.")
+        return _near_round(s, max((r.round for r in s.history), default=0) + 1, save, elsewhere=True)
     how = "manual" if manual else (strategy or next_settings(s)["strategy"])
     if how == "manual" and not manual:
         # SX2: the envelope edited in Next runs (next.manual); a parameter it does not name runs as in the space
@@ -1416,19 +1422,61 @@ def _chosen_round(s: studies.Study, strategy: Optional[str] = None, manual: Opti
     if branches.tree(s) is not None:
         return _propose_branches(s, how, manual, k, save, cap)
     if how == "near":
-        r = next_sets.next_runs(s, write=save, held=True)
-        if not save and r["runs"]:
-            studies.add_round(s, studies.Round(round=k, folder=r["folder"], extra={"strategy": "near", "around": r["around"], **_whys(r)}, proposals=[studies.Proposal(
-                run_id=x["run_id"], table=x["table"], values=x["values"], reason=x["reason"], state="pending") for x in r["runs"]]))
-        if r["written"]:
-            s2 = studies.load(s.path)
-            s2.history[-1].extra.update(strategy="near", around=r["around"], **_whys(r))
-            studies.save(s2)
-        return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"], "files": r["files"]}
+        return _near_round(s, k, save)
     names, sets, extra = _engine(s, how, manual, k)
     if not len(sets):
         return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
     return round_from_sets(s, k, names, sets, REASONS[how], extra, save=save, cap=cap)
+
+
+def _near_round(s: studies.Study, k: int, save: bool, elsewhere: bool = False) -> Dict[str, Any]:
+    """The next-sets engine's round (near the best; elsewhere: the one that checks the other places, `check` in its record)."""
+    r = next_sets.next_runs(s, write=save, held=not elsewhere, elsewhere=elsewhere)
+    extra = {"strategy": "near", **({"check": True} if elsewhere else {"around": r["around"]}), **_whys(r)}
+    if not save and r["runs"]:
+        studies.add_round(s, studies.Round(round=k, folder=r["folder"], extra=extra, proposals=[studies.Proposal(
+            run_id=x["run_id"], table=x["table"], values=x["values"], reason=x["reason"], state="pending") for x in r["runs"]]))
+    if r["written"]:
+        s2 = studies.load(s.path)
+        s2.history[-1].extra.update(extra)
+        studies.save(s2)
+    return {"round": r["round"], "candidates": r["counts"]["candidates"], "runs": r["counts"]["runs"], "exhausted": r["exhausted"], "files": r["files"]}
+
+
+def _steady_round(s: studies.Study, of: Any, save: bool, cap: Optional[int]) -> Dict[str, Any]:
+    """SWP-2: the round of svcore/steady.py around the best (or a combination given)."""
+    k, names = max((r.round for r in s.history), default=0) + 1, start_names(s)
+    if branches.tree(s) is not None:
+        raise L.LauncherError("This check does not go with design choices yet.")
+    got = steady.look(s, of if isinstance(of, dict) else None)
+    if got["error"]:
+        raise L.LauncherError("No combination meets every limit yet: there is nothing to check." if got["error"] == "no_best" else
+                              "No parameter can move a little: each is a word, or a list of the values it can be. Give one a tolerance.")
+    if not got["sets"]:                              # all of them ran in earlier rounds: the answer is there
+        s.history[-1].extra[steady.KEY] = steady.record(got, names)
+        if save:
+            studies.save(s)
+        return {"round": k, "candidates": 0, "runs": 0, "exhausted": True}
+    return round_from_sets(s, k, names, [[x[n] for n in names] for x in got["sets"]], steady.KEY,
+                           {"strategy": steady.KEY, steady.KEY: steady.record(got, names)}, save=save, cap=cap)
+
+
+def check_due(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> bool:
+    """SWP-2: before *converged* is said, one round looks at the other places (`next.stop.check: false`: not wanted) - where the app
+    chooses the runs, and the last round was not such a one."""
+    rules = next_settings(s)["stop"] or {}
+    return rules.get("check") is not False and next_settings(s)["strategy"] in ("near", "genetic") and branches.tree(s) is None \
+        and bool(pts) and not pts[-1].get("check")
+
+
+def checked(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    """The last round that looked elsewhere, while its answer stands (the best is still the one of before it): {round, sets, runs}."""
+    at = next((i for i in range(len(pts) - 1, 0, -1) if pts[i].get("check")), None)
+    if at is None or pts[-1].get("values") is None or any(p.get("values") != pts[-1]["values"] for p in pts[at - 1:]):
+        return None
+    r = next((r for r in s.history if r.round == pts[at]["round"]), None)
+    names = start_names(s)
+    return None if r is None else {"round": r.round, "sets": len({tuple(studies.same_cell(p.values.get(n)) for n in names) for p in r.proposals}), "runs": len(r.proposals)}
 
 
 WHY_KEPT = 200                  # a round's combinations whose reason is kept in the study file (the first ones)
@@ -1867,6 +1915,13 @@ def measure(s: studies.Study) -> Dict[str, Any]:
     out = {"round": s.history[-1].round if s.history else 0, "runs": done,
            "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
            "gap_pct": None, "at": outside.now(), "goal": goal_of(s), "goal_own": _own_names(goal_of(s), s), **reach.point(rk, s)}
+    if s.history and s.history[-1].extra.get("check"):
+        out["check"] = True
+    if s.history and s.history[-1].extra.get("strategy") == steady.KEY:
+        out["steady"] = True                         # (a round beside the search: convergence skips it)
+        a = steady.answer(s, rk)
+        if a is not None and not a["steady"]:
+            out["instead"] = steady.instead(s)
     if rk.get("monteCarlo") is not None:
         # MC: a round of more samples only is not a round the best "stayed" (convergence skips it); while the leaders
         # can still be told apart by more samples the loop has not converged
@@ -2367,7 +2422,7 @@ def judged_points(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) 
     while the leaders are still being told apart by more samples (mc_open)."""
     if pts and pts[-1].get("mc_open"):
         return []
-    return [p for p in same_goal(pts, s) if not p.get("samples") and p.get("counted") is not False]
+    return [p for p in same_goal(pts, s) if not p.get("samples") and not p.get("steady") and p.get("counted") is not False]
 
 
 def converged(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) -> bool:
@@ -2451,12 +2506,13 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
     # `study loop --clean` does: its earlier rounds are collected already, and left there they came back as the next
     # round's rows - SM-E19)
     asked = L.results_settings(s)["dir"] and L.results_settings(s)["clean"] == "ask"
+    elsewhere = False                                # the next round is the one before *converged* (check_due)
     while (s.history[-1].round if s.history else 0) - start < limit and not _STOP.get(_key(s)):
         pts = counted_points(s)
         # MC adaptive: while the leaders are not told apart, the next round gives them more samples
         # (RN-2: the first round of the press is the one the user changed by hand, when there is one)
         by_hand = (s.history[-1].round if s.history else 0) == start and round_edit.block(s) is not None
-        manual = {"samples": True, "adaptive": True} if not by_hand and samples_due(s, pts) else None
+        manual = {"samples": True, "adaptive": True} if not by_hand and samples_due(s, pts) else {"elsewhere": True} if elsewhere else None
         if asked and (s.history[-1].round if s.history else 0) > start:
             if L.per_round(s) and clean is None and (pv := clean_preview(s))["files"]:
                 raise L.LauncherError(f"Round {pv['round']} was not started: its results folder "
@@ -2471,6 +2527,9 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
         s = studies.load(s.path)
         if on_round:
             on_round(out)
+        if out["code"] == 3 and elsewhere:           # nowhere else is left: the best stands
+            mark(s, stop="converged")
+            return 0
         if out["code"] == 3:
             mark(s, exhausted=True, stop="exhausted")
             return 3
@@ -2478,7 +2537,8 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
         branches.apply_rule(s, counted_points(s), s.tables[0].objective.sense if s.tables else "min")     # SX3: drop a branch
         s = studies.load(s.path)
         why = stop_reason(s, counted_points(s), (s.history[-1].round if s.history else 0) - start, t0)
-        if why:
+        elsewhere = why == "converged" and check_due(s, counted_points(s)) and s.history[-1].round - start < limit
+        if why and not elsewhere:
             if rules is not None or why == "no_solution":
                 mark(s, stop=why)
             return 0
@@ -2818,6 +2878,13 @@ def _changes_or_none(s: studies.Study) -> Optional[Dict[str, Any]]:
         return None
 
 
+def _steady_said(s: studies.Study, ranked: Dict[str, Any], pts: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    a = steady.answer(s, ranked)
+    if a is None:
+        return None
+    return {**a, "instead": next((p.get("instead") for p in reversed(pts) if p.get("round") == a["round"]), None)}
+
+
 def progress(s: studies.Study) -> Dict[str, Any]:
     """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
     pts = counted_points(s)
@@ -2873,7 +2940,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
                         # MS-1: judged by the goal of now; the first round of another goal than the round before
                         "current": current[i], "new_goal": i > 0 and not no_goal(pts[i - 1].get("goal")) and not goal_same(_goal_at(pts[i - 1]), _goal_at(p), s),
-                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
+                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted", "check", "steady") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
             # (SX3: the best has no value of another branch's parameters)
             "best": None if best is None or last is None else {"values": {k: v for k, v in best.items() if v is not None}, "score": score,
                                                                 "results": ranked.get("best_results") if top is not None else None},
@@ -2885,7 +2952,7 @@ def progress(s: studies.Study) -> Dict[str, Any]:
             "changes": None if running_now else _changes_or_none(s),
             "table_changes": [] if running_now else _table_changes_or_none(s),
             "failed_round": None if running_now or look else _failed_round(s),        # V2, V5: the last round's failed runs, for its one line
-            "reach": reach.of(ranked), "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
+            "reach": reach.of(ranked), "checked": checked(s, pts), "steady": _steady_said(s, ranked, pts), "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
             "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,
                          "local_workers": s.launcher.local_workers, "run_as": s.launcher.run_as or None, "results": reads(s),
