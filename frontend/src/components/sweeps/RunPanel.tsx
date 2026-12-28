@@ -14,14 +14,12 @@ import { Icon } from "../../icons";
 import { useSweeps } from "../../sweeps/state";
 import { hasGoal, knowsOutputs, mcSamples, pickOf, planColumns, readiness, round1Parts, setPick } from "../../sweeps/setup";
 import { MANY_RUNS, usePool } from "../../sweeps/pool";
-import type { RoundPick, RoundTable as NextTable } from "../../sweeps/studyTypes";
+import type { RoundTable as NextTable } from "../../sweeps/studyTypes";
 import type { Check } from "../../sweeps/helpApi";
 import { useStudyPanel, demoAction, editStudy, isUnsaved, roundChoice, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
-import { Field } from "./Field";
-import { FieldHelp, ReadLine } from "./FieldHelp";
+import { ReadLine } from "./FieldHelp";
 import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
-import { Opened } from "./Opened";
 import { writtenRound, noNext } from "../../sweeps/writtenRound";
 import { MoreMenu, type MoreState, type Panel, type Tab } from "./RunMore";
 import { CommandRow, TryAnswer } from "./CommandPreview";
@@ -49,10 +47,11 @@ import { confirmAsk } from "../Overlays";
 import { notify, notifyError } from "../../sweeps/notify";
 import { saveStudyDialog } from "./StudyPanel";
 import ConvergenceChart from "./ConvergenceChart";
-import LoopSection, { NowLine, Paused, RunButtons, RunUntil } from "./LoopSection";
-import NextChoice, { Branches, PoolTake, StopWhen, StrategySelect } from "./NextChoice";
+import LoopSection, { NowLine, Paused, RunButtons } from "./LoopSection";
+import PlanLine from "./PlanLine";
+import ReachSaid from "./ReachSaid";
+import NextChoice, { Branches, PoolHow, RoundSize, StrategySelect } from "./NextChoice";
 import ScenarioChoice from "./ScenarioChoice";
-import { Example } from "./Example";
 
 /** The round the main button runs, and whether it is round 1 of a study from nothing. */
 function useRound(): { k: number; first: boolean; running: boolean; again: boolean } {
@@ -120,7 +119,6 @@ function OwnRounds() {
   return (
     <>
       <NextRound table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)} more={more} />
-      {open.has("until") && <Opened title={t("rxStopTitle")} className="rc-until" onClose={() => show("until", false)}><RunUntil stopped={stop.stopped} /><StopWhen /></Opened>}
       {open.has("advanced") && <Advanced onClose={() => show("advanced", false)}><RoundsMore k={k} table={table} /></Advanced>}
       {tried === "running" && <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div>}
       {tried && tried !== "running" && <TryAnswer r={tried.r} at={tried.at} onClose={() => setTried(null)} />}
@@ -129,20 +127,19 @@ function OwnRounds() {
     </>);
 }
 
-/** Above the runs: how they are chosen - round 1 from the values typed, a later one by its strategy, with what the way needs. */
+/** Above the runs: what the way chosen for the next round still needs (the choice itself is in the plan line), and what is
+ *  worth saying of round 1's. */
 function HowChosen({ table }: { table: TableState }) {
   const study = useSweeps((s) => s.common.study)!;
   const { first, again, running } = useRound();
   const outdated = useSweeps((s) => !!s.common.loopProgress?.outdated);
-  const [many, setMany] = useState(false);
   const setup = readiness(study, useSweeps((s) => s.common.guess)).missing.some((m) => m !== "command");
   const nx = table.next.t;
   if (running || setup || table.view === "sent" || nx?.kind === "resend") return null;     // a round sent again is not chosen anew
   // every round before was left out: this is the start again, not "near the best"
-  if (first || nx?.start) return <><TakeFromEnvelope /><TakeNotes /></>;
-  if (again && !outdated) return null;
-  const typed = nx?.typed;
-  return <><StrategySelect typed={typed} left={nx?.left} around={nx?.around !== undefined} onMany={() => setMany(true)} />{many && !typed?.on && <PoolTake />}{!typed?.on && <NextChoice />}{nx?.around?.mode === "one" && !typed?.on && <AroundInputs a={nx.around} />}</>;
+  if (first || nx?.start) return <TakeNotes />;
+  if ((again && !outdated) || nx?.typed?.on) return null;
+  return <><NextChoice />{nx?.around?.mode === "one" && <AroundInputs a={nx.around} />}</>;
 }
 
 /** The command of the row selected in the table (the first one when none is). */
@@ -332,6 +329,8 @@ function NextRound({ table, stop, tried, onTried, more }: { table: TableState; s
           tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
           more={<MoreMenu s={more} table={table} running={running || !!look} sent={sent} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />
       </div>
+      {!running && !look && <PlanLine k={round} one={first || !!nx?.start} nx={nx} />}
+      {p && !look && <ReachSaid p={p} />}
       <RoundNotices table={table} report={report} unmatched={unmatched} />
       {!!p?.slept && <p className="card-meta rc-slept" role="note">{t("rvSlept", { a: atTime(p.slept.from, lang), b: atTime(p.slept.to, lang) })}</p>}
       {now?.paused && <Paused now={now} onGoOn={() => { void loopAct(t, "go_on"); }} onStop={() => { void loopAct(t, "stop_now"); }} />}
@@ -359,6 +358,7 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
   const study = useSweeps((s) => s.common.study)!;
   const path = useSweeps((s) => s.common.path);
   const { pool } = usePool(study, path, pickOf(study));
+  const reach = useSweeps((s) => s.common.loopProgress?.reach);
   // the runs that complete earlier combinations have a line of their own, above the table
   const extra = nx.complete?.ticked && !nx.counts.off && !nx.counts.added && nx.counts.sets > nx.complete.n ? nx.complete : null;
   const c = { ...nx.counts, sets: nx.counts.sets - (extra?.n ?? 0) }, per = c.sets ? (nx.total - (extra?.runs ?? 0) - (nx.held?.runs ?? 0)) / c.sets : 0, seeds = mcSamples(study, pool?.scenarios), times = per / Math.max(1, seeds);
@@ -371,12 +371,15 @@ function RoundMath({ nx, all }: { nx: NextTable; all: "start" | "left" | null })
   const part = !sized ? "" : nx.way === "start" ? (c.sets >= of! ? t("rvAllOf", { n }) : t(pick === "spread" ? "rvSpreadOf" : pick === "first" ? "rvFirstOf" : pick === "where" ? "rvWhereOf" : "rvGridOf", sized))
     : "";
   const l = nx.left, mine = nx.way === "left";
+  // SWP-1: with limits, by what "near" is chosen - towards them, or for a better goal inside them
+  const aimed = way !== "near" || !reach || a?.mode === "one" ? "" : !reach.meets ? "towards" : study.tables.some((x) => x.objective?.expr) ? "inside" : "";
   const rest = !all || nx.kind !== "new" || mine ? null : all === "start" ? (pool && !pool.estimated && pool.runs !== null && pool.runs <= MANY_RUNS ? { runs: pool.runs, all: true, of: 0, sets: 0 } : null) : l?.sets ? { runs: l.runs + (nx.complete?.ticked ? nx.complete.runs : 0), all: l.all, of: l.rest.sets, sets: l.sets } : null;
   // the ticks and changes are this list's: all of it is all of it, and that is said (the number is what starts)
   const own = c.changed || c.added ? t("rvNoChanges") : c.off ? t("rvUntickedToo") : "";
   const leftSaid = mine && l ? (l.all ? t("rvLeftOf", { n }) : t("rvLeftSome", { n, of: fmtInt(l.rest.sets, lang) })) : "";
+  const inside = (x: string) => (aimed === "inside" ? t("plInside", { said: x }) : x);
   const said = [part || leftSaid ? part || leftSaid : a?.mode === "one" && a.values ? (!a.best ? t("rvAroundThis", { n, set: marked`\u2066${setWords(a.values)}\u2069` }) : c.sets === 1 ? t("rvAroundOne") : t("rvAround", { n }))
-    : a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n }),
+    : aimed === "towards" ? t("plTowards", { n }) : inside(a?.mode === "several" && way === "near" && a.of.length + a.more > 1 ? t("rvAroundFew", { n, m: a.of.length + a.more }) : way === "near" ? t("rvNear", { n }) : way === "pool" ? t("rvPool", { n }) : way === "typed" ? t("rvTyped", { n }) : c.sets === 1 ? t("rxOneSet") : t("rxSets", { sets: n })),
     ...(whole && times > 1 && nx.tables.length > 1 ? [times === nx.tables.length ? t("rxTimesTabs", { t: nx.tables.length }) : t("rxTimesTables", { n: fmtInt(times, lang), t: nx.tables.length })] : whole && times > 1 && held.length ? [held.length === 1 ? t("rxTimesCol", { n: fmtInt(times, lang), col: marked`\u2068${held[0]}\u2069` }) : t("rxTimesMany", { n: fmtInt(times, lang), cols: marked`\u2068${held.join(", ")}\u2069` })] : []),
     ...(whole && seeds > 1 ? [t("rxTimesSeeds", { n: fmtInt(seeds, lang) })] : [])];
   const time = before(t, nx.estimate);
@@ -395,6 +398,30 @@ function TypedSaid({ typed }: { typed: NonNullable<NextTable["typed"]> }) {
   return <p className="rl rx-typed" role="status" data-on={typed.on ? "1" : "0"}>{t(typed.on ? "rxChanged" : "rxChangedNot", { list })}</p>;
 }
 
+/** Of *the next of the values typed*: how many, and which. */
+function PoolPicked() {
+  const t = useT();
+  const pool = useSweeps((s) => s.common.study?.next?.strategy === "pool");
+  return pool ? <><PoolHow /> <RoundSize said={t("plCombos")} /></> : null;
+}
+
+/** Advanced: how the rounds after this one are chosen. Before round 1 the list is here (the plan line is round 1's); the
+ *  genetic algorithm is turned on here, and its numbers are here. */
+function AfterThis({ first, typed }: { first: boolean; typed: boolean }) {
+  const t = useT();
+  const genetic = useSweeps((s) => s.common.study?.next?.strategy === "genetic");
+  const pool = useSweeps((s) => s.common.study?.next?.strategy === "pool");
+  return (
+    <section className="rc-after" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
+      {first && <div className="su-row"><StrategySelect /><PoolPicked /></div>}
+      {!first && pool && <div className="su-row">{t("lpTake")} <PoolHow /></div>}
+      <label className="su-check"><input type="checkbox" className="lp-genetic-on" checked={genetic}
+        onChange={(e) => editStudy((x) => chooseWay(x, e.target.checked ? "genetic" : "near", typed))} /> {t("plGenetic")}</label>
+      {(first || genetic) && <NextChoice all />}
+    </section>
+  );
+}
+
 /** Advanced, of the rounds: how the ones after round 1 are chosen, in which scenarios. */
 function RoundsMore({ k, table }: { k: number; table: TableState }) {
   const t = useT();
@@ -402,40 +429,11 @@ function RoundsMore({ k, table }: { k: number; table: TableState }) {
   const options = useSweeps((s) => !!s.common.study?.options);
   return (
     <>
-      {first && <section className="rc-after" aria-label={t("rxAfterTitle")}><h4>{t("rxAfterTitle")}</h4>
-        <div className="su-row"><StrategySelect /><PoolTake /></div><NextChoice all /></section>}
+      <AfterThis first={first} typed={!!table.next.t?.typed} />
       {options && <section><Branches /></section>}
       <section className="rc-round-more" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
       <OtherWays table={table} />
     </>
-  );
-}
-
-const HOWS: { how: RoundPick["how"] | "grid"; key: "tkGrid" | "tkFirst" | "tkSpread" | "tkWhere" | "tkAll"; tip: "tkGridTip" | "tkFirstTip" | "tkSpreadTip" | "tkWhereTip" | "tkAllTip" }[] = [
-  { how: "grid", key: "tkGrid", tip: "tkGridTip" }, { how: "first", key: "tkFirst", tip: "tkFirstTip" }, { how: "spread", key: "tkSpread", tip: "tkSpreadTip" },
-  { how: "where", key: "tkWhere", tip: "tkWhereTip" }, { how: "all", key: "tkAll", tip: "tkAllTip" },
-];
-const setTake = (p: RoundPick | null) => editStudy((x) => setPick(x, p));
-
-/** EV1: what round 1 takes from the envelope - the start grid (as before), or the first n / a spread n / where a
- *  condition holds / all of it; the count of what that is comes from the server (the envelope is never listed here). */
-function TakeFromEnvelope() {
-  const t = useT();
-  const pick = pickOf(useSweeps((s) => s.common.study)!);
-  const how = pick?.how ?? "grid";
-  const choose = (h: RoundPick["how"] | "grid") => setTake(h === "grid" ? null : { how: h, n: h === "where" ? null : pick?.n ?? 20, where: pick?.where ?? "" });
-  return (
-    <span className="tk" data-how={how}>
-      <select className="tk-how" value={how} aria-label={t("tkTake")} title={t(HOWS.find((h) => h.how === how)!.tip)} onChange={(e) => choose(e.target.value as RoundPick["how"] | "grid")}>
-        {HOWS.map((h) => <option key={h.key} value={h.how}>{t(h.key)}</option>)}</select>
-      {how === "where" && <Field num value={pick?.where ?? ""} label={t("tkWhere")} className="tk-where" onDone={(v) => setTake({ ...pick!, where: v.trim() })} />}
-      {how === "where" && <Example say="where" field="conditions" />}
-      {how === "where" && <FieldHelp field="conditions" />}
-      {pick && how !== "all" && <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={how === "where" ? "∞" : undefined}
-        onDone={(v) => setTake({ ...pick, n: v.trim() && Number.isFinite(+v) ? Math.max(1, Math.round(+v)) : null })} />}
-      {pick && how !== "all" && how !== "where" && <Example say="howMany" text="20" />}
-      {pick && how !== "all" && how !== "where" && <FieldHelp field="round_size" onPut={(v) => setTake({ ...pick, n: Number(v) })} />}
-    </span>
   );
 }
 

@@ -1,6 +1,6 @@
 /* Rule T2: what the Run screen does not need at first is behind one *More*: a line each (at most twelve), and what a line
    opens is in sight at once - so every control is two presses away. Beside the runs: the rounds so far, the map; under
-   the answer: until a stop condition, Advanced. */
+   the answer: Advanced. */
 import { useT } from "../../i18n";
 import type { MenuItem } from "../../store/types";
 import { useAdvancedSaid } from "../../sweeps/advancedSaid";
@@ -11,7 +11,7 @@ import { openMenu } from "../Overlays";
 import type { TableState } from "./RunTable";
 
 export type Tab = "runs" | "rounds" | "map";
-export type Panel = "until" | "advanced";
+export type Panel = "advanced";
 export interface MoreState { tab: Tab; setTab: (t: Tab) => void; open: ReadonlySet<Panel>; show: (p: Panel, on: boolean) => void }
 
 export function MoreMenu({ s, table, running, sent, any }: { s: MoreState; table: TableState; running: boolean; sent: number; any: boolean }) {
@@ -22,7 +22,6 @@ export function MoreMenu({ s, table, running, sent, any }: { s: MoreState; table
   const items: MenuItem[] = [
     ...(running ? [{ label: t("lpStopAfter"), title: t("lpStopAfterHint"), run: () => { void loopAct(t, "stop"); } },
       { label: t("nrMergeNow"), title: t("nrMergeNowTip"), run: () => { void mergeRound(t).then(table.again); } }] : []),
-    { label: t("rvUntil"), disabled: running, run: () => s.show("until", true) },
     ...(any ? [{ label: t("rvRounds"), checked: s.tab === "rounds" || undefined, run: () => s.setTab("rounds") }] : []),
     ...(sent ? [{ label: t("rvSentRuns", { k: sent }), checked: (s.tab === "runs" && table.view === "sent") || undefined, run: runs(() => table.setView("sent")) }] : []),
     { label: "", sep: true, run: () => {} },

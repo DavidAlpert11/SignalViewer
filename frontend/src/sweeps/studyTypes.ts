@@ -93,6 +93,8 @@ export interface Study extends Extra {
     strategy?: Strategy; strategy_before?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
     /** EV6: the genetic algorithm (absent: population = batch, mutation 0.3, elite 2, seed 0) */
     genetic?: GeneticSettings;
+    /** SWP-1: what the Run screen's button does after round 1 - one round, or round after round until a stop condition (absent: one) */
+    run?: "round" | "converge";
     /** SX3: the branches of the design choices stopped (by hand, or by the rule - `why`), by label */
     branches?: Record<string, { stopped?: boolean; why?: string }>;
     /** SX3: a branch stopped when its best is worse than the best branch's by more than pct % for `rounds` rounds */
@@ -295,7 +297,8 @@ export interface Estimate { basis: "test_run" | "rounds" | "this_round"; per_run
 export interface BestSoFar { values: Values; score: number; results?: Record<string, number> | null }
 export type RoundNow = NonNullable<LoopProgress["now"]>;
 /** by: in the limit's own units (+ over, - met; null: not known), far: over its scale (0: met), in: the scenario it is worst in */
-export interface LimitReach { limit: string; table?: string; by: number | null; far: number | null; in?: Values }
+/** flag: the limit says only yes or no */
+export interface LimitReach { limit: string; table?: string; by: number | null; far: number | null; flag?: boolean; in?: Values }
 export interface Reach {
   meets: number; sets: number; unknown: number;
   closest: { values: Values; total: number; round: number; limits: LimitReach[]; /** the limit that keeps it out most */ blocks: number | null } | null;
@@ -431,9 +434,12 @@ export interface EditedRuns { round: number; proposal: string; set?: Record<stri
 /** why a run cannot be sent as it is */
 export interface RowProblem { code: "empty" | "number" | "whole" | "same"; column?: string; value?: string; other?: number }
 export type RoundRun = LauncherStatusResult["runs"][number];
+/** SWP-1: why a combination was chosen (svcore/next_sets.py `_said`; near the best and genetic only). limit: the one it is about;
+ *  now / expected: that limit's distance (its own units, + broken) of the combination it started from, and what is expected here */
+export interface RowWhy { kind: "limits" | "best" | "edge" | "explore"; limit?: string; table?: string; now?: number; expected?: number; chance?: number; goal?: number; moves?: string[]; from?: Values }
 /** a run of the round: its values by the inputs' common names; was: the changed ones as proposed; run (sent): its state */
 export interface RoundRow { n: number; table: string; values: Record<string, number | string | null>; changed?: string[]; was?: Record<string, number | string | null>;
-  added?: boolean; off?: boolean;
+  added?: boolean; off?: boolean; why?: RowWhy;
   /** K7: it came back in this round, which is not counted: off until ticked */
   ran?: number; problem?: RowProblem; run?: RoundRun;
   /** its values no earlier round ran, and where they lie among those that ran ({}: only together are they new) */

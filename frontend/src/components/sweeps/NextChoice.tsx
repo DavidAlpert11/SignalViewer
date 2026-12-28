@@ -17,13 +17,14 @@ import { isAround } from "../../sweeps/around";
 import { chooseWay, type Way } from "../../sweeps/nextWay";
 import { stopSaid } from "../../sweeps/loopAct";
 
-const CHOICES: Strategy[] = ["pool", "left", "near", "genetic", "external", "manual"];
+/** The plan line's ways, the one to take when not sure first. *genetic* is Advanced's: listed only while the study uses it. */
+const CHOICES: Strategy[] = ["near", "pool", "left", "external", "manual", "genetic"];
 const num = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
-/** What chooses the next round - one list (RN-2: in the round's bar; before round 1 in Advanced). typed (D1): values were
- *  typed since the last round - *the values I typed* is a choice too, and the one taken unless another is chosen.
- *  left: the combinations typed that have not run, and their runs (null: not known); onMany: *How many combinations…*, for the way that asks it (rule T2: the numbers are out of sight until asked for). */
-export function StrategySelect({ typed, onMany, around, left }: { typed?: { on: boolean } | null; onMany?: () => void; around?: boolean; left?: RoundTable["left"] }) {
+/** What chooses the next round - one list (the plan line; before round 1 in Advanced). typed (D1): values were typed since
+ *  the last round - *the values I typed* is a choice too, and the one taken unless another is chosen. left: the combinations
+ *  typed that have not run, and their runs (null: not known). */
+export function StrategySelect({ typed, around, left }: { typed?: { on: boolean } | null; around?: boolean; left?: RoundTable["left"] }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const on: Strategy = useStudyPanel((x) => x.study?.next?.strategy) ?? "near";
@@ -32,29 +33,40 @@ export function StrategySelect({ typed, onMany, around, left }: { typed?: { on: 
   const whose = useStudyPanel((x) => isAround(x.study) && x.study!.next!.around!.of !== "best");
   const choose = (v: string) => editStudy((s) => chooseWay(s, v as Way, !!typed));
   return (
-    <select className="lp-strategy" value={typed?.on ? "typed" : star ? "around" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => { if (e.target.value === "many") onMany?.(); else choose(e.target.value); }}>
+    <select className="lp-strategy" value={typed?.on ? "typed" : star ? "around" : on} aria-label={t("lpChosenBy")} title={typed?.on ? undefined : t(`lpByHint_${on}`)} onChange={(e) => choose(e.target.value)}>
+      {CHOICES.filter((c) => (c !== "left" || on === "left" || !!left?.sets) && (c !== "genetic" || on === "genetic")).map((c) => <option key={c} value={c}>{c === "left" && left?.sets ? !left.all ? t("rvLeftSome", { n: fmtInt(left.sets, lang), of: fmtInt(left.rest.sets, lang) }) : t("rvByLeft", { sets: fmtInt(left.rest.sets, lang), runs: fmtInt(left.rest.runs, lang) }) : t(`lpBy_${c}`)}</option>)}
       {typed && <option value="typed">{t("rxTyped")}</option>}
-      {CHOICES.filter((c) => c !== "left" || on === "left" || !!left?.sets).map((c) => <option key={c} value={c}>{c === "left" && left?.sets ? !left.all ? t("rvLeftSome", { n: fmtInt(left.sets, lang), of: fmtInt(left.rest.sets, lang) }) : t("rvByLeft", { sets: fmtInt(left.rest.sets, lang), runs: fmtInt(left.rest.runs, lang) }) : t(`lpBy_${c}`)}</option>)}
       {around && (whose ? <><option value="around">{t("rvByAroundThis")}</option><option value="star">{t("rvByAround")}</option></> : <option value="around">{t("rvByAround")}</option>)}
-      {onMany && on === "pool" && !typed?.on && <option value="many">{t("rvHowMany")}</option>}
     </select>
   );
 }
 
-/** How much of the envelope's next part a round takes. */
-export function PoolTake() {
+/** Of *the next of the values typed*: the first ones, or spread over them. */
+export function PoolHow() {
   const t = useT();
   const next = useStudyPanel((x) => x.study?.next) ?? {};
   const pick = next.pick ?? null;
-  if (next.strategy !== "pool") return null;
+  return (
+    <select className="lp-take-how" value={pick?.how === "spread" ? "spread" : "first"} aria-label={t("lpTake")}
+      onChange={(e) => editStudy((x) => setNext(x, { pick: { how: e.target.value as "first" | "spread", n: pick?.n ?? next.batch ?? 20 } }))}>
+      <option value="first">{t("tkFirst")}</option><option value="spread">{t("tkSpread")}</option></select>
+  );
+}
+
+/** How many combinations a round takes: `next.pick.n` for the next of the values typed, else `next.batch`. */
+/** said: the word after the number (the "?" goes after it). */
+export function RoundSize({ said }: { said: string }) {
+  const t = useT();
+  const next = useStudyPanel((x) => x.study?.next) ?? {};
+  const pool = next.strategy === "pool", pick = next.pick ?? null;
+  const n = (pool ? pick?.n : null) ?? next.batch ?? 20;
+  const write = (v: number) => editStudy((x) => setNext(x, pool ? { pick: { how: pick?.how === "spread" ? "spread" : "first", n: v } } : { batch: v }));
   return (
     <>
-      <select className="lp-take-how" value={pick?.how === "spread" ? "spread" : "first"} aria-label={t("lpTake")}
-          onChange={(e) => editStudy((x) => setNext(x, { pick: { how: e.target.value as "first" | "spread", n: pick?.n ?? next.batch ?? 20 } }))}>
-          <option value="first">{t("tkFirst")}</option><option value="spread">{t("tkSpread")}</option></select>
-        <Field num value={String(pick?.n ?? next.batch ?? 20)} label={t("lpTakeHowMany")} className="lp-take-n"
-          onDone={(v) => editStudy((x) => setNext(x, { pick: { how: pick?.how === "spread" ? "spread" : "first", n: Math.max(1, Math.round(num(v) ?? 20)) } }))} /> {t("rnSets")}
-        <FieldHelp field="round_size" onPut={(v) => editStudy((x) => setNext(x, { pick: { how: pick?.how === "spread" ? "spread" : "first", n: Number(v) } }))} />
+      <Field num value={String(n)} label={t("lpTakeHowMany")} className={`lp-size${pool ? " lp-take-n" : ""}`}
+        onDone={(v) => write(Math.max(1, Math.round(num(v) ?? n)))} />
+      <span>{said}</span>
+      <FieldHelp field="round_size" onPut={(v) => write(Number(v))} />
     </>
   );
 }
@@ -71,7 +83,7 @@ export default function NextChoice({ all }: { all?: boolean }) {
     <label className="su-row">{t(label)}
       <Field num value={gen[k] != null ? String(gen[k]) : ""} label={t(label)} className={`lp-gen-${k}`} ph={ph}
         onDone={(v) => { const x = num(v); editStudy((s) => setNext(s, { genetic: { [k]: x === null ? null : fix(x) } })); }} /></label>);
-  if (!all && (on === "near" || on === "pool" || on === "left")) return null;
+  if (!all && (on === "near" || on === "pool" || on === "left" || on === "genetic")) return null;     // (genetic's numbers are Advanced's)
   return (
     <div className="lp-choice" data-strategy={on}>
       <p className="card-meta lp-choice-hint">{t(`lpByHint_${on}`)}</p>
@@ -93,18 +105,18 @@ export default function NextChoice({ all }: { all?: boolean }) {
   );
 }
 
-/** EV5: when *Run until a stop condition* stops - one line that says it, opened to change it (SM-E19: it was six
+/** EV5: when rounds after rounds stop - said in words in the plan line, opened to change it (SM-E19: it was six
  *  fields in a column). */
 export function StopWhen() {
   const t = useT();
   const stop = useStudyPanel((x) => x.study?.next?.stop);
   const stopField = (k: keyof StopRules, label: TKey, cls: string) => (
-    <label className="su-row">{t(label)}
+    <div className="su-row"><span className="lp-stop-name">{t(label)}{k === "target" && <FieldHelp field="stop_target" />}</span>
       <Field num value={stop?.[k] != null ? String(stop[k]) : ""} label={t(label)} className={cls} ph={t("suNone")}
-        onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} />{k === "target" && <FieldHelp field="stop_target" />}</label>);
+        onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} /></div>);
   return (
     <details className="lp-stop-when">
-      <summary>{t("lpStopWhen")}: <span className="lp-stop-said">{stopSaid(t, stop)}</span></summary>
+      <summary title={t("lpStopWhen")}>{t("plStop")} <span className="lp-stop-said">{stopSaid(t, stop)}</span> <span aria-hidden="true">▾</span></summary>
       <div className="lp-stop-fields">
         {stopField("max_rounds", "lpStopRounds", "lp-stop-rounds")}
         {stopField("max_runs", "lpStopRuns", "lp-stop-runs")}

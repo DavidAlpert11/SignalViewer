@@ -63,14 +63,12 @@ def _run_tab(pg, name):
 
 def _folds(pg):
     """The Run screen with all of it open - the command and the results' folder with their *Edit* and *Change*, Advanced and
-    the stop conditions of *More*: the tests click what these hold. A user opens them by their names."""
+    the stop conditions of the plan line: the tests click what these hold. A user opens them by their names."""
     if pg.locator(".sw-run .rn-fold[aria-expanded=false]").count():
         pg.locator(".sw-run .rn-fold").click()
     if pg.locator(".sw-run .rm-more").count():                               # (the demo and a table alone have none)
         if not pg.locator(".sw-run .rn-adv").count():
             _more(pg, re.compile("Advanced:|מתקדם:"))
-        if not pg.locator(".sw-run .rc-until").count() and not pg.evaluate("!!window.__svStudy.state().loopProgress?.running"):
-            _more(pg, re.compile("Run until a stop condition|להריץ עד תנאי עצירה…"))
     for b in (".rn-edit", ".rn-results-edit"):
         if pg.locator(f".sw-run {b}[aria-expanded=false]").count():
             pg.locator(f".sw-run {b}").click()
@@ -198,7 +196,11 @@ def test_start_from_nothing_types_the_set_up(pg):
     pg.wait_for_selector(".sw-run .rc-math[data-sets='16'][data-runs='32']:has-text('16 of 105 combinations')")   # (how many of all: once they are counted)
     assert pg.locator(".sw-run .su-send-btn").is_enabled()
     assert _study(pg, "s.launcher.submit") == ["python", "sim.py", "{{params_file}}"]
+    pg.locator(".lp-run-mode").select_option("converge")
     assert pg.locator(".lp-run").is_disabled()                                   # no goal: no loop (round 1 alone runs)
+    pg.evaluate("document.activeElement?.blur()")
+    pg.keyboard.press("Control+z")                                              # the choice is the study's: one Undo takes it back
+    pg.wait_for_function("!window.__svStudy.state().study.next?.run")
     pg.keyboard.press("Control+z")                                              # the one Undo: the command goes
     pg.wait_for_function("window.__svStudy.state().study.launcher.submit.length === 0")
     assert pg.get_attribute(".sw-run .rc-next", "data-missing") == "command"

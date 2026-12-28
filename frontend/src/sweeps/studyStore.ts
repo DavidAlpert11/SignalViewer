@@ -5,6 +5,7 @@
    is asked with the copy as it is now (unsaved edits included), relative paths read against the saved file's
    folder. */
 import { marked } from "../i18n/drawn";
+import { pollWait } from "./pollWait";
 import { changes, chosenEntry, withEntry } from "./journal";
 import { studyTables, emptyCommon, recipeFiles, reread, registerCounts, registerInHand, registerSetupHistory, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
@@ -862,7 +863,7 @@ export async function rerunRound(round: number): Promise<number> { const my = do
 export async function runLost(rounds: number[], table?: string): Promise<number> { const my = doc; return followed(await studyApi.runLost(get().path, rounds, table), my); }
 function followed({ again }: { again: number }, my: typeof doc): number {
   void (async () => {
-    do { await new Promise((r) => window.setTimeout(r, 600)); if (!isDoc(my)) return; await refreshLoop(); } while (isDoc(my) && get().loopProgress?.running);
+    do { await new Promise((r) => window.setTimeout(r, pollWait(answerTook))); if (!isDoc(my)) return; await refreshLoop(); } while (isDoc(my) && get().loopProgress?.running);
     if (!isDoc(my)) return;
     await lookAtFile();
     await followWholeTables();
@@ -997,7 +998,7 @@ export async function refreshLoop(): Promise<void> {
   const my = doc;
   if (!watching && get().study && fileStamp) watch();         // a study put back (Clear all's Undo): its file is followed again
   try {
-    const p = await studyApi.loopProgress(get().path);
+    const p = await askProgress(get().path);
     if (!isDoc(my)) return;
     // the file's own; what is not saved in it yet (a study back from waiting: gone on without a value) is said as it is here, as Results do
     if (!p.running && isUnsaved() && get().study?.history?.length) {
@@ -1025,6 +1026,14 @@ let missed = 0, missedSaid = "", cameSince = false;
 const MISSES_SAID = 3;
 const LATE_MS = 3000;
 let roundError = "";                      // what was said of the last round: gone when it is no longer so
+let answerTook = 0;                       // ms the last progress answer took (pollWait)
+/** The loop's progress, timed. */
+async function askProgress(path: string): Promise<LoopProgress> {
+  const t0 = performance.now();
+  const p = await studyApi.loopProgress(path);
+  answerTook = performance.now() - t0;
+  return p;
+}
 function pollLoop(pause = 0): void {
   window.clearTimeout(loopPoll);
   if (!landed) landed = cameBack(get().loopProgress);
@@ -1032,7 +1041,7 @@ function pollLoop(pause = 0): void {
   loopPoll = window.setTimeout(async () => {
     try {
       const soFar = get().loopProgress?.so_far?.at, doneWas = doneNow(get().loopProgress);
-      const p = await studyApi.loopProgress(get().path);
+      const p = await askProgress(get().path);
       if (!isDoc(my)) return;
       const before = landed;
       landed = p.running ? cameBack(p) : "";
@@ -1079,7 +1088,7 @@ function pollLoop(pause = 0): void {
       if (get().loopProgress?.running !== false) pollLoop();
       else if (get().loopProgress?.arriving) pollLoop(LATE_MS);
     }
-  }, pause || (missed ? Math.min(600 * 2 ** missed, 10000) : 600));
+  }, missed && !pause ? Math.min(600 * 2 ** missed, 10000) : Math.max(pause, pollWait(answerTook)));
 }
 
 export function closePanel(): void {

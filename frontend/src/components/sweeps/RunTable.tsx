@@ -19,11 +19,12 @@ import { planColumns } from "../../sweeps/setup";
 import { chooseWay } from "../../sweeps/nextWay";
 import { addRun, offOf, cellValue, removeRun, setCell, tick, writeEdits } from "../../sweeps/runEdits";
 import { PAGE, useSentRound, type NextTable, type View } from "../../sweeps/roundTable";
-import type { RoundRow, RoundTable, RowProblem, SentTable } from "../../sweeps/studyTypes";
+import type { RoundRow, RoundTable, RowProblem, RowWhy, SentTable } from "../../sweeps/studyTypes";
 import { goFlow } from "../../sweeps/goFlow";
 import { aroundSaid } from "../../sweeps/around";
 import { mergeRound } from "../../sweeps/mergeRound";
 import { useRunWhy } from "../../sweeps/runWhy";
+import { whySaid } from "../../sweeps/rowWhy";
 import { howLong } from "../../sweeps/roundNow";
 import { saveStudyDialog } from "./StudyPanel";
 
@@ -60,6 +61,13 @@ function bySet(t: RoundTable): SetRows[] {
 const numbers = (ns: number[]): string => (ns.length > 3 && ns.at(-1)! - ns[0] === ns.length - 1 ? `${ns[0]}-${ns.at(-1)}` : ns.length > 4 ? `${ns.slice(0, 3).join(", ")}, … ${ns.at(-1)}` : ns.join(", "));
 
 const cellText = (v: number | string | null | undefined): string => (v === null || v === undefined ? "" : String(v));
+
+/** SWP-1: why a combination was chosen - a cell of its own when the round's rows have it. */
+function Why({ why }: { why: RowWhy | undefined }) {
+  const t = useT();
+  const lang = useApp((x) => x.lang);
+  return <td className="rt-why">{why ? <span data-kind={why.kind}>{whySaid(t, why, lang)}</span> : null}</td>;
+}
 
 /** how: how the round about to be sent is chosen, at the start of the bar (RunPanel). */
 export default function RunTable({ s, how, onLimit }: { s: TableState; how: React.ReactNode; onLimit: () => void }) {
@@ -195,6 +203,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
   const open = (g: SetRows) => each || g.rows.length < 2 || g.rows.some((r) => r.problem);
   // the runs' numbers where one is spoken of by its number; what is new from the second round on
   const nums = each || tb.problem_count > 0, news = tb.rows.some((r) => r.fresh || r.ran !== undefined);
+  const whys = tb.rows.some((r) => r.why);
   const isNew = (rows: RoundRow[], c: string) => rows.some((r) => r.fresh?.[c]);
   const whatIsNew = (rows: RoundRow[]) => {
     const ran = rows.find((r) => r.ran !== undefined)?.ran;
@@ -226,6 +235,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
               onFocus={() => s.setSel(r.n)} onKeyDown={down}
               onBlur={(e) => { const text = e.target.value; if (text.trim() !== v) edit((y) => setCell(y, tb, r, x.name, cellValue(text))); }} /></td>);
       })}
+      {whys && <Why why={inSet ? undefined : r.why} />}
       <td className="rt-state"><span className={r.problem ? "sw-error" : r.changed || r.added ? "sw-warn-txt" : ""}>
         {r.problem ? why(r.problem) : r.off && r.ran === undefined ? t("rtStOff") : r.added ? t("rtStAdded") : r.changed ? t("rtStChanged") : tb.kind === "resend" ? t("rtStResend") : whatIsNew([r])}</span>
         {ed && <span className="rt-acts">
@@ -250,6 +260,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
               <input key={v} dir="ltr" defaultValue={v} aria-label={t("rxSetCell", { c: x.name, list })} onFocus={() => s.setSel(first.n)} onKeyDown={down}
                 onBlur={(e) => { const text = e.target.value; if (text.trim() !== v) edit((y) => ns.reduce((z, n) => setCell(z, tb, tb.rows.find((r) => r.n === n) ?? { n, table: first.table, values: {} }, x.name, cellValue(text)), y)); }} /></td>);
         })}
+        {whys && <Why why={g.rows.find((r) => r.why)?.why} />}
         <td className="rt-state"><span className={g.rows.some((r) => r.changed) ? "sw-warn-txt" : ""}>{gone === ns.length && g.rows.every((r) => r.ran === undefined) ? t("rtStOff") : gone && g.rows.every((r) => r.ran === undefined) ? t("rxPartly", { n: ns.length - gone, of: ns.length })
           : g.rows.some((r) => r.changed) ? t("rtStChanged") : tb.kind === "resend" ? t("rtStResend") : whatIsNew(g.rows)}</span></td>
       </tr>);
@@ -271,12 +282,13 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
         <button key={p.n} className="linklike" onClick={() => { s.setPage(Math.floor(p.at / PAGE)); s.setSel(p.n); }}>{t("rtRun", { n: p.n })}: {why(p)}</button>))}
         {tb.problem_count > 3 && <span>{t("rtMoreBad", { n: tb.problem_count - 3 })}</span>}</p>}
       <div className="sw-table-wrap rt-wrap">
-        <table className="sw-table rt-table">
+        <table className={`sw-table rt-table${whys ? " has-why" : ""}`}>
           <thead><tr>
             {ed && <th className="rt-tick"><input type="checkbox" aria-label={t("rtTickAll")} title={t("rtTickAll")} checked={!off} ref={(el) => { if (el) el.indeterminate = off > 0 && off < tb.rows.length; }}
               onChange={() => edit((x) => tb.rows.reduce((y, r) => (out.has(r.n) === !!off ? tick(y, tb, r.n, !!off) : y), x))} /></th>}
             {nums && <th className="rt-runs">{many ? t("rxRuns") : "#"}</th>}{tb.tables.length > 0 && <th>{t("nrTable")}</th>}
             {cols.map((x) => <th key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{x.name}</bdi></th>)}
+            {whys && <th className="rt-why">{t("plWhy")}</th>}
             <th className="rt-state" aria-label={t("nrState")}>{news ? t("rvNew") : ""}</th></tr></thead>
           <tbody>{groups.map((g) => (
             <Fragment key={g.key}>{!each && g.rows.length > 1 && setRow(g)}{open(g) && g.rows.map((r) => oneRun(r, !each && g.rows.length > 1))}</Fragment>))}</tbody>
@@ -320,7 +332,8 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
     if (log?.run === run) { setLog(null); return; }
     try { setLog({ run, text: (await studyApi.runLog(path, run)).text }); } catch (e) { notifyError(e); }
   };
-  const wide = 4 + (tb.tables.length ? 1 : 0) + cols.length;
+  const whys = tb.rows.some((r) => r.why);
+  const wide = 4 + (tb.tables.length ? 1 : 0) + cols.length + (whys ? 1 : 0);
   return (
     <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"}>
       <div className="rt-head">
@@ -341,10 +354,10 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
         {!live && <button className="btn outline sm nr-merge" disabled={busy} title={t("nrMergeTip")} onClick={() => { void act("merge"); }}>{t("nrMergeAgain")}</button>}
       </div>
       <div className="sw-table-wrap rt-wrap">
-        <table className="sw-table rt-table">
+        <table className={`sw-table rt-table${whys ? " has-why" : ""}`}>
           <thead><tr><th className="num">#</th>{tb.tables.length > 0 && <th>{t("nrTable")}</th>}
             {cols.map((x) => <th key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{x.name}</bdi></th>)}
-            <th>{t("nrState")}</th><th className="num">{t("nrTime")}</th><th className="rt-state">{t("rtLogResult")}</th></tr></thead>
+            {whys && <th className="rt-why">{t("plWhy")}</th>}<th>{t("nrState")}</th><th className="num">{t("nrTime")}</th><th className="rt-state">{t("rtLogResult")}</th></tr></thead>
           <tbody>{tb.rows.map((r) => {
             const run = r.run!, now = run.live ?? run.state;
             // its program ended, and while the round runs its file is still awaited
@@ -354,6 +367,7 @@ function Sent({ s, which, onLimit }: { s: TableState; which: React.ReactNode; on
                 <tr data-n={r.n} data-run={run.run_id} data-state={run.state} data-live={st} aria-selected={s.sel === r.n} className={s.sel === r.n ? "sel" : ""} onClick={() => s.setSel(r.n)}>
                   <td className="num">{r.n}</td>{tb.tables.length > 0 && <td>{r.table}</td>}
                   {cols.map((x) => <td key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{cellText(r.values[x.name]) || "–"}</bdi></td>)}
+                  {whys && <Why why={r.why} />}
                   <td className={bad ? "sw-error" : st === "done" ? "rt-done" : st === "file" ? "card-meta" : ""}>{t(st === "file" ? "rvWaitsFile" : `nrState_${st}` as TKey)}{slow.has(run.run_id) && <> <span className="sw-warn-txt rt-slow">{t("rvSlow", { t: howLong(t, slow.get(run.run_id)!.seconds), m: howLong(t, slow.get(run.run_id)!.median_s) })}</span> <button className="linklike rt-limit" onClick={onLimit}>{t("rvLimit")}</button></>}{run.code && st !== "stopped" && st !== "not_started" ? ` (${run.code})` : ""}{(run.reason || run.why) && st !== "stopped" && st !== "not_started" ? <span className="nr-reason" dir="auto">: {why(run)}</span> : null}</td>
                   <td className="num">{run.seconds != null ? <bdi dir="ltr">{fmtNum(run.seconds, lang, 3)} s</bdi> : ""}</td>
                   <td className="rt-state">{run.log && <button className="linklike nr-log" aria-expanded={log?.run === run.run_id} onClick={() => { void showLog(run.run_id); }}>{t("nrShowLog")}</button>}{" "}

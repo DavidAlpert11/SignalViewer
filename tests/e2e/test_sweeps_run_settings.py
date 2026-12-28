@@ -108,7 +108,8 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
 
 
 def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
-    """T2: after a good round - the answer on top, one black button, at most 16 controls of its own and 75 words; each control that left the page is in sight after two presses."""
+    """T2: after a good round - the answer on top, one black button, at most 18 controls of its own and 100 words (11 and 70 before SWP-1: the owner asked for
+    the folders in sight, the plan line - the round's size and *one round / until it converges* - and what was reached of the limits on the screen); each control that left the page is in sight after two presses."""
     _to_sweeps(pg)
     pg.locator(".sw-cases-open").click()
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
@@ -131,13 +132,12 @@ def test_the_run_screen_is_lean_and_the_rest_is_two_presses_away(pg):
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
         return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }""")
-    # (11 and 70 before SWP-1; the owner asked for *Starts in* and *Results go to*, with their picker and *Open*, in sight)
-    assert len(n) <= 16 and words <= 75 and "rn-answer" in biggest, (n, words, biggest)
+    assert len(n) <= 18 and words <= 100 and "rn-answer" in biggest, (n, words, biggest)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert 5 <= pg.locator(".menu.ctx button").count() <= 12
     pg.keyboard.press("Escape")
-    for line, there, away in [("Run until", ".lp-run", ".rc-until .rm-close"), ("Advanced:", ".su-where", None), ("Advanced:", ".rc-write", None), ("Advanced:", ".fo-study", ".rn-adv .rm-close"),
+    for line, there, away in [("Advanced:", ".su-where", None), ("Advanced:", ".rc-write", None), ("Advanced:", ".fo-study", ".rn-adv .rm-close"),
                               ("Rounds so far", ".lp-rounds", ".rm-to-runs"), ("Map and suggested", ".sw-next, .nx-round1", ".rm-to-runs"), ("The runs of round 1", ".nr-merge", ".rt-view [data-view=next]"),
                               ("Show each run", ".rt-table tr[data-n]", None)]:
         _more(pg, line)
