@@ -31,3 +31,25 @@ The top of the page keeps the title (*Round 1: 24 runs*) and the choice of the r
 e2e: a study that can run - one press on ▶ runs the round, the bar shows progress and ⏹, ends as ▶ again with the next round's words; a study that misses values - what is
 missing is said by the button and the press goes there; stop after this round and now; keyboard only; the last row of a long table of runs can be scrolled above the
 bar. Vitest for the words of the bar. Pictures looked at: cannot run, ready, running, ended; en / he, light / dark, 1280 / 1920.
+
+# The second part: how big a round is, and how many rounds (owner, 2026-12-28: "this seems important to me, and a good idea")
+
+His words: "Say I want a round to be counted once X permutations or runs ran. For example 152 permutations (and there are 3 scenarios, so times 3) - 7 can run at once, because we set
+it so - then I want the runs to go and to be filled all the time so that there are always 7 active ... and then the round has ended. That is, the values to run are set by this. And
+perhaps one can also set: run X rounds, with so and so many runs in each."
+
+Measured on a program of 0.25 s, 152 runs, 7 at once: 7 were active 91 % of the time, 6 another 7 % (the start of a program, the end of the round). So the
+filling is there; what is missing is saying it, and choosing it. What to build, in the words before the button:
+- **One line that is the whole plan, read as a sentence:** *A round: [152] [combinations ▾] × 3 scenarios = 456 runs · [7] at once, always full · run [this round / [5] rounds / until it
+  converges]* and under it, small: *5 rounds = 2,280 runs, about 50 min*.
+- The number is of **combinations** or of **runs**, chosen beside it. Of runs: as many whole combinations as make at least that number (456 -> 152; 500 -> 167 = 501), and the line says
+  what it came to. The study keeps combinations (`next.batch`, `start.pick.n`) - the runs are a way of typing it (a new optional `next.batch_in: "runs"` only so that the field shows what he typed).
+- The same number holds for round 1 and for those after it, unless he sets round 1 apart (today: two numbers in two places, `start.pick` and `next.batch`; round 1's default *A few of each column's
+  values* stays a choice, but typing a number means that number). Fewer left than asked: said (*only 90 combinations are left*).
+- **[N] rounds**: exactly N rounds one after another, each chosen by the results of those before it, with no stop for convergence (a target and hours still stop, if set). `next.run: "rounds"` and
+  `next.rounds: N` in both schemas; the same from the command line (`study loop --rounds N`), in study_advice and in the skill's text. The manager's list says *round 2 of 5*.
+- *At once* here is the one number there is (`local_workers`, also in the window *Runs*), changeable while it runs.
+- A typed number never resets the way the runs are chosen, and the other way round.
+backend: loop.py's choice of the limit is `round_limit` / `_run_until`; loop.py is also being worked on in agent/swp1-process - keep the change there small, in a commit of its own.
+Done when: a test that a round of 152 combinations and 3 scenarios sends 456 runs, that 7 are active whenever 7 are left to run (from the journal `runs.jsonl`: never fewer for longer
+than a start takes), that `rounds: 3` makes exactly 3 rounds also when nothing gets better; e2e that types 152, sees 456, switches to runs, sees the same; runs 2 small rounds with one press.

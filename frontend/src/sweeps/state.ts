@@ -931,7 +931,7 @@ let restoreStarted = false;
 let reopening: Promise<void> = Promise.resolve();
 /** The last run's work is all open again (at once, when nothing is being opened). A study taken from *Back to…* before that got
  *  the table of the one it replaced: it was not known yet whose it was, so it stayed, and the next start opened at Data. */
-export const reopened = (): Promise<void> => reopening;
+export const lastIsOpen = (): Promise<void> => reopening;
 let restored = false;
 let savePending = false;
 let lastSaved = "";
