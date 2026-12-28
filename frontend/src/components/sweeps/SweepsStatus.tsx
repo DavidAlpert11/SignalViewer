@@ -7,6 +7,7 @@ import { useApp } from "../../store";
 import { hasLimits } from "../../sweeps/setup";
 import { useStudy, useSweeps } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
+import RunningInBackground from "../RunningInBackground";
 
 export default function SweepsStatus() {
   const t = useT();
@@ -26,7 +27,7 @@ export default function SweepsStatus() {
   // (a study's: runs, one sent again being one - the rows of the table have each send)
   const c = table?.answer && !table.evaluating ? table.answer.computed_on : undefined;
   const all = c?.sent !== undefined ? c.sent + (c.tables ?? []).reduce((n, x) => n + x.rows, 0) : table?.rows ?? 0, inIt = c?.sent !== undefined ? c.runs : used;
-  if (!st && !s) return <footer className="status" role="status"><span>{t("swStatusNone")}</span></footer>;
+  if (!st && !s) return <footer className="status" role="status"><span>{t("swStatusNone")}</span><span style={{ flex: 1 }} /><RunningInBackground /></footer>;
   return (
     <footer className="status" role="status">
       {table && <span>{on && st?.name ? <bdi>{mine ? t("csTitle", { name: t(`csT_${mine}` as TKey) }) : st.name}</bdi>
@@ -37,6 +38,8 @@ export default function SweepsStatus() {
       {(st?.tables.length ?? 0) > 1 && <span>{t("swStatusTables", { n: st!.tables.length })}</span>}
       {(st?.tables.length ?? 0) > 1 && res && <span>{hasLimits(st!) ? t("swStatusStudyHold", { n: fmtInt(res.counts.feasible, lang), of: fmtInt(res.counts.values, lang) }) : t("swStNoGoal", { of: fmtInt(res.counts.values, lang) })}</span>}
       {s?.evaluating && <span>{t("swReading")}</span>}
+      <span style={{ flex: 1 }} />
+      <RunningInBackground />
     </footer>
   );
 }

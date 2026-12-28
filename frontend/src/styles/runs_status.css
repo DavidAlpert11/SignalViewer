@@ -1,0 +1,2 @@
+/* SWP-1: the status bar's line of what runs in the background (the window's own look loads with the window). */
+.status .status-runs { white-space: nowrap; color: var(--ink); max-width: 40ch; overflow: hidden; text-overflow: ellipsis; }

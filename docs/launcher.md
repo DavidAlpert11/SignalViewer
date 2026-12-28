@@ -136,7 +136,7 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
   missed some is completed in the next round.
 
 **Round after round by itself.** *Run until it converges* (in the line under the title: run *until it converges*) goes on alone until the first of: a number of rounds or runs, the best improving by less
-than so much, the goal reaching a value, or hours. With nothing set it stops when the best is the same for two rounds, 12 rounds at most - or, while nothing meets the limits, when the nearest combination has come no nearer for six rounds: no solution
+than so much, the goal reaching a value, or hours. With nothing set it stops when the best is the same for two rounds, 30 rounds at most - or, while nothing meets the limits, when the nearest combination has come no nearer for six rounds: no solution
 found.
 
 ### Several outputs with weights

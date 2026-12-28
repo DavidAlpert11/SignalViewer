@@ -6,6 +6,7 @@ import { cursorDecimals, cursorTime, cursorTimeText } from "../values";
 import { fmtInt, useT } from "../i18n";
 import { effectiveBase, isOnlineBase, isOwnBase } from "../mapBase";
 import { useLayerDown } from "../mapLayers";
+import RunningInBackground from "./RunningInBackground";
 
 export default function StatusBar() {
   countRender("StatusBar");
@@ -51,6 +52,7 @@ export default function StatusBar() {
         {d.shown < d.total ? t("statusReduced") : t("allPoints")}</span>}
       {busy > 0 && <span>{t("loading")}</span>}
       <span style={{ flex: 1 }} />
+      <RunningInBackground />
       {/* 26.U8: the event ] / [ went to, while the cursor is on it */}
       {eventAt && cursor.on && cursor.t1 === eventAt.t && (
         <span className={`ev-at ${eventAt.level}`} title={t("hEvents")}>◆ {eventAt.n}/{eventAt.of} · {eventAt.text}</span>
