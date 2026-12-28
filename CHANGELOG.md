@@ -2,6 +2,9 @@
 
 ## Next – unreleased
 
+- **Where it would land if it fell now is worked out to the ground below, not to the height the track started from:** over a valley the point is further ahead, over a
+  hill nearer (at 75 m/s and 700 m, from a hill of 480 m over a valley at 10 m: 890 m ahead, it said 502). **The point moves in sessions saved before, too.** Where the
+  computer has no heights, or nothing says how the track's altitudes stand against them, it is the starting height as before.
 - **Command line - new signals into a file:** `signalviewer-cli operations` lists the operations of *Create signals* (a derivative, filters, a difference, a mean...) and
   makes one of a recording's signals: `operations flight.bin --op lowpass --signals RATE.R --set cutoff=20 --out filtered.csv`. For AI agents it is a tool by itself.
 - **Fixed - Sweeps, a limit on a result named like `a__b`:** it is read again as a limit.

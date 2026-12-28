@@ -13,6 +13,7 @@ import numpy as np
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from app import fall_ground  # noqa: F401 (a fall ends on the terrain from here on)
 from app.common import ABSENT, fail, heavy
 from app.store import store
 from svcore.decimate import path_thin

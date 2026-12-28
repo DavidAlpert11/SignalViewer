@@ -305,8 +305,9 @@ def test_the_route():
 
 # ------------------------------------------------------------------------------------------------ N16b
 
-def test_a_ballistic_fall_lands_where_physics_says():
+def test_a_ballistic_fall_lands_where_physics_says(monkeypatch):
     from svcore import ballistic as bl
+    monkeypatch.setattr(bl, "GROUND", None)              # level ground, as physics' own example (the terrain: test_fall_ground.py)
     # 100 m up, 20 m/s north, level: no drag - t = sqrt(2h/g), x = v t
     s = {"t": 10.0, "lat": 32.0, "lon": 35.0, "alt": 100.0, "vn": 20.0, "ve": 0.0, "vd": 0.0}
     r = bl.fly(s, 0.0)

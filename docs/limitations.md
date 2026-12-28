@@ -26,8 +26,13 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   without one, what differs in their conditions is only in their names. *The sensors against the navigation*
   (`[[chain sensors]]`) draws them against the first navigation solution with a position (else the truth) and puts the
   reference in the sensor's unit by its name, else by its size.
-* *Where it would land if it fell now* and End to end's fall to the ground (1.50) fly a body with no lift and no thrust over a
-  flat Earth to the height the track started from (no terrain, no wind, the drag from one ballistic coefficient): a
+* *Where it would land if it fell now* flies a body with no lift and no thrust over a flat Earth, with no wind and the drag of one ballistic
+  coefficient, to the terrain below it. The heights are the ones on this computer (139 m apart in Israel, 3.7 - 11 km elsewhere until finer ones
+  are kept): where they are more than 1 km apart a hill is not in them. How the track's altitudes stand against the terrain is read from its first
+  sample: within 30 m of the ground there, or within 30 m of 0, it starts on the ground; more than 30 m over it, they are above the sea; more than
+  30 m under it, nothing says, and the fall ends at the height the track started from, as before. So one that starts in the air less than 30 m up is taken to
+  start on the ground, and one that really flies within 30 m of sea level over land far below or above it is put wrongly. End to end's fall to the ground (1.50) still
+  ends at the height the track started from. A
   vehicle still gliding, controlled or under thrust lands elsewhere. A recording that ends in the air is told by its last
   altitude (more than 10 m above its start) and speed - a log stopped on purpose in flight is taken for one too.
 * *The chain end to end*, frequency part (GN7): gain and phase margins are given only when the loop's low-frequency gain
