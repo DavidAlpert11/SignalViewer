@@ -31,6 +31,10 @@
 - **Fixed - Sweeps, a limit on a result named like `a__b`:** it is read again as a limit.
 - **Fixed - Sweeps, *What varies*:** values being typed into a column just added could disappear when the app answered in the middle of the typing.
 - **Fixed - Sweeps' plot saved as a page:** the button that resets the zoom read *#resetZoom* when the page was made from the plot itself.
+- **Fixed - a menu stayed open over the map:** a right-click menu, the map's *Tools* and the *Map* layers close when you press anywhere else - on the map too: a click, a drag or the wheel - and with Esc.
+  The other lists and small boxes of the app close the same way, and the button of a plot layout closes its own list.
+- **One message for one operation:** with files linked, a new signal said three things in three boxes over the plot; now one says what was made, for how many other files, and that the lines are coloured by recording when that is new.
+- **Fixed - the distance on the map lay on the ✕:** *497 m straight to…* stands beside the point it leads to, at every zoom.
 
 ## 1.64.0 – 2026-12-27
 

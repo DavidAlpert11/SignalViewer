@@ -12,6 +12,7 @@ import { saveTemplate } from "../../sweeps/setups";
 import { useSweeps } from "../../sweeps/state";
 import { loadTemplateFile, saveTemplateFile } from "../../sweeps/templateFile";
 import { isUnsaved, studyFileName, studyNeedsFile } from "../../sweeps/studyStore";
+import { useAway } from "../away";
 
 /** "Saved at 12:40 in my_study.svstudy.json - changed since". */
 function savedLine(t: TFn, lang: string): string {
@@ -28,24 +29,25 @@ function savedLine(t: TFn, lang: string): string {
 export default function SaveMenu() {
   const t = useT();
   const [at, setAt] = useState<DOMRect | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
   const table = useSweeps((s) => !!s.studies[s.active]), common = useSweeps((s) => s.common);
   const on = useSweeps(onStudy);
   if ((!table && !common.open) || common.demo) return null;
   return (
     <span className="sa-tools">
-      <button className="btn outline sm sa-open" aria-haspopup="menu" aria-expanded={!!at} title={t("ssSaveTip")} onMouseDown={(e) => e.stopPropagation()}
+      <button className="btn outline sm sa-open" aria-haspopup="menu" aria-expanded={!!at} title={t("ssSaveTip")} ref={btn}
         onClick={(e) => setAt(at ? null : e.currentTarget.getBoundingClientRect())}>{t("ssSave")} ▾</button>
-      {at && <SaveBox at={at} table={table} whole={on} onClose={() => setAt(null)} />}
+      {at && <SaveBox at={at} of={btn} table={table} whole={on} onClose={() => setAt(null)} />}
     </span>
   );
 }
 
-function SaveBox({ at, table, whole, onClose }: { at: DOMRect; table: boolean; whole: boolean; onClose: () => void }) {
+function SaveBox({ at, of, table, whole, onClose }: { at: DOMRect; of: React.RefObject<HTMLButtonElement | null>; table: boolean; whole: boolean; onClose: () => void }) {
   const t = useT(), lang = useApp((s) => s.lang);
   const box = useRef<HTMLDivElement>(null);
+  useAway(() => [box.current, of.current], onClose);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>("button")?.focus();
-    const off = (e: Event) => { if (!box.current?.contains(e.target as Node)) onClose(); };
     const keys = (e: KeyboardEvent) => {
       if (e.key === "Escape") { e.stopPropagation(); onClose(); return; }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -53,8 +55,8 @@ function SaveBox({ at, table, whole, onClose }: { at: DOMRect; table: boolean; w
       const rows = [...box.current!.querySelectorAll<HTMLElement>("button:not(:disabled)")], i = rows.indexOf(document.activeElement as HTMLElement);
       rows[(i + (e.key === "ArrowDown" ? 1 : -1) + rows.length) % rows.length]?.focus();
     };
-    window.addEventListener("mousedown", off); window.addEventListener("keydown", keys, true);
-    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", keys, true); };
+    window.addEventListener("keydown", keys, true);
+    return () => window.removeEventListener("keydown", keys, true);
   }, [onClose]);
   const w = 340, start = lang === "he" ? at.left : at.right - w;
   const row = (id: string, title: string, what: string, run: () => void, off = false, extra?: string) => (

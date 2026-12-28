@@ -7,6 +7,7 @@ import { removeMyMap, tileAt, useLayerDown, useMyMaps } from "../mapLayers";
 import { softwareWebGL } from "./globe3dParts";
 import KeepAreaDialog, { type AreaOf } from "./KeepAreaDialog";
 import MyMapDialog from "./MyMapDialog";
+import { useAway } from "./away";
 
 /* M1: the map's background, chosen in one place - a button in the map's top-end corner (2D and 3D) opening a
    picker: a thumbnail of each layer at the place on screen (the offline map drawn here; an online layer only from
@@ -40,15 +41,12 @@ export default function MapLayers({ where, areaOf, plain = false }: {
   const sel = chosen === "offline" ? "auto" : chosen;
   const noLink = useLayerDown(shown, !isOwnBase(shown));      // the offline map stands in for an unreachable layer
 
+  useAway(() => [rootRef.current, popRef.current], () => setOpen(false), open, true);
   useEffect(() => {
     if (!open) return;
-    const away = (e: MouseEvent) => { if (!rootRef.current?.contains(e.target as Node) && !popRef.current?.contains(e.target as Node)) setOpen(false); };
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } };
     const moved = () => setOpen(false);                          // (its place is the button's: a resized window closes it)
-    document.addEventListener("mousedown", away);
-    document.addEventListener("keydown", esc, true);
     window.addEventListener("resize", moved);
-    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("keydown", esc, true); window.removeEventListener("resize", moved); };
+    return () => window.removeEventListener("resize", moved);
   }, [open]);
   // LM-1: the picker is sized by the WINDOW, not by the plot (in a 2x2 pane it showed 3 of 8 backgrounds): drawn on the
   // page under its button, as tall as the window allows - moved up when the button is low on the screen

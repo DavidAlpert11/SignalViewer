@@ -3,36 +3,10 @@ import { actions, activeTab, useApp, type MenuItem } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { menuRows } from "../menuRows";
+import { useAway, useEscape } from "./away";
 import { focusBefore, giveFocusBack, keyboardFocused } from "../keys";
 
-/** Escape closes a dialog wherever the keyboard focus is (not only inside the dialog). */
-// Esc closes only the LAST opened of the open dialogs: a dialog opened from another one (ƒ beside a
-// signal opens the change dialog over the map-object dialog) used to close both at once
-const escStack: { current: () => void }[] = [];
-let escListening = false;
-function onEscape(e: KeyboardEvent) {
-  if (e.key !== "Escape" || !escStack.length) return;
-  e.stopPropagation();
-  escStack[escStack.length - 1].current();
-}
-
-/** true while a dialog takes Escape - the app's own Escape (notices, selection) then waits */
-export const escapeTaken = () => escStack.length > 0;
-
-export function useEscape(close: () => void, active = true) {
-  const ref = useRef(close);
-  useEffect(() => { ref.current = close; }, [close]);   // the newest close, without re-stacking
-  useEffect(() => {
-    if (!active) return;
-    const entry = { current: () => ref.current() };
-    escStack.push(entry);
-    if (!escListening) { window.addEventListener("keydown", onEscape); escListening = true; }
-    return () => {
-      const i = escStack.indexOf(entry);
-      if (i >= 0) escStack.splice(i, 1);
-    };
-  }, [active]);
-}
+export { escapeTaken, useEscape } from "./away";
 
 /* ------------------------------------------------------------ dialog focus (F18) */
 const FOCUSABLE = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
@@ -95,6 +69,8 @@ export function openMenu(e: React.MouseEvent, items: MenuItem[]) {
   useApp.setState({ menu: r && r.height > 0 && r.height < 80 ? { x: r.left, y: r.bottom + 4, items } : { x: e.clientX, y: e.clientY, items } });
 }
 
+const closeMenu = () => useApp.setState({ menu: null });
+
 export function ContextMenu() {
   const menu = useApp((s) => s.menu);
   const ref = useRef<HTMLDivElement>(null);
@@ -103,6 +79,7 @@ export function ContextMenu() {
   const [sub, setSub] = useState<number | null>(null);       // the open submenu (T21b)
   const [subFlip, setSubFlip] = useState({ side: false, up: 0 });
   useEffect(() => { setSub(null); }, [menu]);
+  useAway(() => [ref.current], closeMenu, !!menu, true);
   // a submenu that would leave the window opens on the other side / higher
   useEffect(() => {
     const el = subRef.current;
@@ -118,14 +95,7 @@ export function ContextMenu() {
     // KB-1: the focus goes back to what opened the menu when it closes with nothing else taking it (Esc, a click away)
     const at = document.activeElement as HTMLElement | null;
     const opener = at && at !== document.body ? { el: at, kb: keyboardFocused(at) } : null;
-    const close = () => useApp.setState({ menu: null });
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
-    // capture phase: dialogs stop mousedown from bubbling, so a menu opened inside a dialog
-    // (the template library's "New") must still close when clicking anywhere outside it
-    const outside = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) close(); };
-    window.addEventListener("mousedown", outside, true);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("blur", close);
+    window.addEventListener("blur", closeMenu);
     // keep inside the window
     const el = ref.current;
     const w = el?.offsetWidth ?? 220, h = el?.offsetHeight ?? 200;
@@ -133,7 +103,7 @@ export function ContextMenu() {
     // FI 14: the keyboard in the menu at once - its first item focused, the arrows move from there
     el?.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true });
     return () => {
-      window.removeEventListener("mousedown", outside, true); window.removeEventListener("keydown", onKey); window.removeEventListener("blur", close);
+      window.removeEventListener("blur", closeMenu);
       window.setTimeout(() => giveFocusBack(opener), 0);          // (after the Enter that chose an item: it must not press the opener)
     };
   }, [menu]);

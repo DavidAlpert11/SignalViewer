@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { useT } from "../../i18n";
 import type { Col, Filter, Scale } from "../../sweeps/model";
 import { fmtValue, labelOf, makeScale } from "../../sweeps/scales";
+import { useAway } from "../away";
 
 const SCALES: { s: Scale; key: "swScaleLinear" | "swScaleLog" | "swScaleCategory" | "swScaleOrdinal" }[] =
   [{ s: "linear", key: "swScaleLinear" }, { s: "log", key: "swScaleLog" }, { s: "category", key: "swScaleCategory" }, { s: "ordinal", key: "swScaleOrdinal" }];
@@ -19,11 +20,11 @@ interface AxisMenuProps {
 export default function AxisMenu(p: AxisMenuProps) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
+  useAway(() => [box.current], p.onClose);
   useEffect(() => {
-    const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) p.onClose(); };
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") p.onClose(); };
-    window.addEventListener("mousedown", off); window.addEventListener("keydown", esc);
-    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc); };
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
   }, [p]);
   const sc = makeScale(p.col, p.scale);
   const places = sc.places;

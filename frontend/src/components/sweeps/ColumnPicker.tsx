@@ -3,10 +3,10 @@
    names one by one), grouped by role, with the groups as one-click choices. One control for it in
    the area: it replaced "Show columns" and "+ axis". The order of what was chosen is kept; new
    columns go at the end. */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useT } from "../../i18n";
 import MultiSignalPicker, { type MultiOption } from "../MultiSignalPicker";
-import { useEscape } from "../Overlays";
+import { useAway, useEscape } from "../away";
 
 const POP_W = 360, POP_MIN_H = 360;
 
@@ -19,12 +19,7 @@ export default function ColumnPicker({ options, value, onChange, presets, label 
   const [open, setOpen] = useState<{ top?: number; bottom?: number; left: number; maxHeight: number } | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEscape(() => setOpen(null), !!open);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(null); };
-    window.addEventListener("mousedown", away);
-    return () => window.removeEventListener("mousedown", away);
-  }, [open]);
+  useAway(() => [box.current], () => setOpen(null), !!open);
   // keep the order on screen: what stays keeps its place, what is new is added after it
   const change = (ids: string[]) => {
     const want = new Set(ids);

@@ -1,6 +1,7 @@
 import { shownKeys } from "../keymap";
 import { countRender } from "../perf";
 import { openMenu } from "./Overlays";
+import { useAway } from "./away";
 import { useEffect, useRef, useState } from "react";
 import { actions, activeTab, gridCells, MAX_PLOTS, rangeKey, useApp } from "../store";
 import { foldedTab, isFolded } from "../foldedTab";
@@ -25,13 +26,12 @@ function GridPicker({ rows, cols, anchor, onPick, onClose, solo, onSolo, drops }
   solo?: boolean; onSolo?: () => void; drops?: (r: number, c: number) => number }) {
   const t = useT();
   const box = useRef<HTMLDivElement>(null);
+  useAway(() => [box.current?.parentElement], onClose);           // (its button is beside it)
   useEffect(() => {
-    const off = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) onClose(); };
     // F18: Esc closes it wherever the focus is (it worked only with the focus inside)
     const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
-    window.addEventListener("mousedown", off);
     window.addEventListener("keydown", esc, true);
-    return () => { window.removeEventListener("mousedown", off); window.removeEventListener("keydown", esc, true); };
+    return () => window.removeEventListener("keydown", esc, true);
   }, [onClose]);
   // fixed, so the toolbar (which scrolls horizontally) does not clip it
   const rtl = document.documentElement.dir === "rtl";

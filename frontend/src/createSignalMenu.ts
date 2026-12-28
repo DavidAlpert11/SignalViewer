@@ -5,7 +5,7 @@
 import { api } from "./api";
 import { translate } from "./i18n";
 import { actions, useApp, type MenuItem } from "./store";
-import { announceLinked, findDerived, linkNewDerived } from "./peers";
+import { findDerived, linkNewDerived } from "./peers";
 import { selectionOps } from "./pairs";
 import { announceMade } from "./derivedOps";
 import { inWords, offeredIn, recipeOf } from "./operations";
@@ -29,10 +29,8 @@ export function createSignalItem(sig: string | string[], plotId?: string): MenuI
     }
     if (made.length === 1) actions.addSignal(made[0], plotId);
     else if (made.length) actions.addSignals(made, plotId);      // one undo step for all of them
-    let linked = 0;
-    for (const id of made) linked += await linkNewDerived(id, false);   // Link operations: the other files too
-    announceLinked(linked);
-    announceMade(made);
+    for (const id of made) await linkNewDerived(id, false);   // Link operations: the other files too
+    announceMade(made);                                       // (one message: madeMessage.ts)
     if (ids.length > 1) useApp.setState({ listSelUsed: true });
   };
   return {

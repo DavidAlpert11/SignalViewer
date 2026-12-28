@@ -51,7 +51,7 @@ def test_link_operations_make_euler_angles_for_every_file(pg):
     names = sorted(m["name"] for m in made)
     assert any(n.endswith("euler321.roll (anc_b.csv)") for n in names) and any(n.endswith("euler321.roll (anc_c.csv)") for n in names), names
     # one message for the batch
-    pg.locator(".toast", has_text="Also made for 6 more files").wait_for(timeout=10000)
+    pg.locator(".toast", has_text="also for 2 other files").wait_for(timeout=10000)
     # the copies joined the plot beside the originals; the labels tell A, B and C apart
     pg.wait_for_function("() => window.__sv.state().ws.tabs.find(t => t.id === window.__sv.state().ws.activeTab).plots[0].signals.length === 13")
     chips = _chips(pg)

@@ -3,6 +3,7 @@ import { tagStyle } from "../tagInk";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { fuzzySort } from "../fuzzy";
+import { useAway } from "./away";
 
 export interface PickOption { id: string; label: string; group?: string; tag?: string; color?: string }   // tag / color: T46 file mark
 
@@ -44,12 +45,7 @@ export default function SignalPicker({ value, options, onChange, placeholder, ar
   const shown = matches.slice(0, LIMIT);
 
   useEffect(() => { setSel(0); }, [q, open]);
-  useEffect(() => {
-    if (!open) return;
-    const onDoc = (e: MouseEvent) => { if (!boxRef.current?.contains(e.target as Node)) setOpen(false); };
-    document.addEventListener("mousedown", onDoc);
-    return () => document.removeEventListener("mousedown", onDoc);
-  }, [open]);
+  useAway(() => [boxRef.current], () => setOpen(false), open);
   useEffect(() => { listRef.current?.querySelector(".pick-item.on")?.scrollIntoView({ block: "nearest" }); }, [sel]);
 
   const number = onNumber && q.trim() && Number.isFinite(Number(q)) ? Number(q) : null;

@@ -11,7 +11,7 @@ import { setsExact } from "../../sweeps/exactSets";
 import { notifyError } from "../../sweeps/notify";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { useEscape } from "../Overlays";
+import { useAway, useEscape } from "../away";
 import { assumeWords, besideWords } from "./resultsHead";
 
 const TICKS = 5;                             // more ticked than this: a list to run, not a choice
@@ -42,10 +42,8 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
   useEscape(close);
   useEffect(() => {
     first.current?.focus();
-    const off = (e: MouseEvent) => { if (!box.current?.parentElement?.contains(e.target as Node)) close(); };
-    window.addEventListener("mousedown", off);
-    return () => window.removeEventListener("mousedown", off);
-  }, [close]);
+  }, []);
+  useAway(() => [box.current?.parentElement], close);
   useEffect(() => {
     if (pinned === null) { setRow(null); return; }
     let live = true;

@@ -144,6 +144,10 @@ export const he: typeof en = {
   dsInPlot: "בגרף {n}",
   dsMade: "נוצר \"{name}\".",
   dsMadeN: "נוצרו {n} סיגנלים.",
+  // OPEN-1
+  dsAlsoOne: "גם לעוד קובץ אחד",
+  dsAlsoFor: "גם לעוד {n} קבצים",
+  dsByRecording: "הקווים צבועים לפי הקלטה",
   dsDeletedOne: "\"{name}\" נמחק (והוסר מכל הגרפים).",
   dsDeletedN: "{n} סיגנלים שנוצרו נמחקו (והוסרו מכל הגרפים).",
   dsRename: "שינוי שם",
