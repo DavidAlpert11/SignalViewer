@@ -96,8 +96,9 @@ export const en = {
   ecEachOne: "each run at one {h} of {n}",
   ecEachSome: "each run at some of the {n} of {h}",
   // SWP-1: the parts under the table, and how a study with no column begins
-  ecParts: "More settings of this step",
-  ecSet: "set",
+  
+  
+  ecAdd_goal: "Set more on the goal", ecAdd_goals: "Add another goal", ecAdd_links: "Link two parameters", ecAdd_conditions: "Add a condition", ecAdd_options: "Add a design choice", ecAdd_mc: "Set up Monte Carlo", ecAdd_scenarios: "Choose the values", ecAdd_new: "Add a computed column", ecAdd_tools: "Open the table tools", ecAdd_name: "Name the study",
   ecTip_goal: "How a combination is judged over its runs, other conditions, a formula to optimise",
   ecTip_goals: "Several goals for this table: choose the one that is on",
   ecTip_links: "Parameters that move together, value by value",

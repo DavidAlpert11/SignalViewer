@@ -1,12 +1,12 @@
 /* Columns, leaner (T2 10-11, T3 9 and 12; owner, 2026-12-23): the shape of the step, one for a study's own editor
    (PlanColumns) and a ready table (RolesStep). On top the answer in large - how many runs - with its reason and what is good,
-   and one black button. SWP-1 (owner, 2026-12-28: "the screen is almost empty - why is everything behind *More*?"): the
-   parts are a row of buttons under the table, each with its state; a press opens one right under the row, another closes it.
-   Only what few need is behind *All tools…*, the row's last button. No side panel. */
-import { useEffect, useRef, type ReactNode } from "react";
+   and one black button. SWP-4 (owner, 2026-12-28: "would it not be better that they are already laid out, in order?"): the
+   parts are cards in a grid under the table, all in sight - one in use shows its content, another its name, what it is for
+   and the one button that opens it in its place. No row of buttons and no menu. No side panel. */
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useT } from "../../i18n";
 import type { MenuItem } from "../../store";
-import { useSweeps } from "../../sweeps/state";
+import { useSweeps, type ColumnsPart } from "../../sweeps/state";
 import { openPart, type PagePart } from "../../sweeps/columnsPage";
 import { openUnder } from "./exportMenus";
 import { Icon } from "../../icons";
@@ -25,41 +25,37 @@ export function PageHead({ answer, lead, good, primary }: { answer: ReactNode; l
   );
 }
 
-/** The part closed by its ✕ or Esc: the keyboard is back on the button that opened it (a part few need has none once
- *  closed: on *All tools…*). */
-function closePart() {
-  const id = useSweeps.getState().columnsPart;
-  (document.activeElement as HTMLElement | null)?.blur();              // what is being typed there is written first
-  openPart(null);
-  if (id) requestAnimationFrame(() => (document.querySelector<HTMLElement>(`.ec-part-btn[data-part="${id}"]`) ?? document.querySelector<HTMLElement>(".ec-tools"))?.focus());
-}
-const onEsc = (e: React.KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && useSweeps.getState().columnsPart) { e.preventDefault(); e.stopPropagation(); closePart(); } };
+/** The keyboard kept in a card whose button came or went, once it is drawn. */
+const inCard = (id: ColumnsPart, ...what: string[]) => requestAnimationFrame(() => what.map((w) => document.querySelector<HTMLElement>(`.ec-part[data-part="${id}"] ${w}`)).find(Boolean)?.focus());
 
-/** The parts in sight. A part few need (`tool`) has a button only while it is in use or open; else it is a line of *All tools…*.
- *  more: lines of *All tools…* that are no part (the guessed roles back). */
-export function PartsRow({ parts, more = [] }: { parts: PagePart[]; more?: MenuItem[] }) {
+/** The cards of the step, in the order given. Open: the part is in use, or it was asked for (its button, a row's menu,
+ *  a formula's way here) - and it stays open while the step is, until its ✕ or Esc (one not in use). */
+export function PartCards({ parts }: { parts: PagePart[] }) {
   const t = useT();
-  const open = useSweeps((x) => x.columnsPart);
-  const shown = (p: PagePart) => !p.tool || !!p.used || p.id === open;
-  const rest: MenuItem[] = [...parts.filter((p) => !shown(p)).map((p) => ({ label: p.title, title: p.tip, run: () => openPart(p.id) })), ...more];
+  const asked = useSweeps((x) => x.columnsPart);
+  const [open, setOpen] = useState<ReadonlySet<ColumnsPart>>(new Set());
+  const more = parts.filter((p) => (p.used || p.id === asked) && !open.has(p.id));
+  if (more.length) setOpen(new Set([...open, ...more.map((p) => p.id)]));
+  useEffect(() => () => openPart(null), []);             // leaving the step closes what was asked for
+  useEffect(() => { if (asked) document.querySelector(`.ec-part[data-part="${asked}"]`)?.scrollIntoView({ block: "nearest" }); }, [asked]);
+  const close = (id: ColumnsPart) => {
+    (document.activeElement as HTMLElement | null)?.blur();              // what is being typed there is written first
+    setOpen((was) => new Set([...was].filter((x) => x !== id)));
+    if (useSweeps.getState().columnsPart === id) openPart(null);
+    // (what was typed may have put it in use: then it stays, and the keyboard is on its name)
+    inCard(id, ".ec-part-btn", "h2");
+  };
   return (
-    <div className="ec-parts" role="group" aria-label={t("ecParts")} onKeyDown={onEsc}>
-      {parts.filter(shown).map((p) => (
-        <button key={p.id} className="btn outline sm ec-part-btn" data-part={p.id} data-used={p.used ? "1" : undefined} aria-expanded={p.id === open}
-          title={p.used ? `${p.tip}\n${p.used}` : p.tip} onClick={() => openPart(p.id === open ? null : p.id)}>
-          {p.used && p.state ? `${p.title}: ${p.state}` : p.title}</button>
-      ))}
-      {rest.length > 0 && <button className="btn ghost sm ec-tools" aria-haspopup="menu" onClick={(e) => openUnder(e, rest)}>{t("frAllTools")} ▾</button>}
+    <div className="ec-cards-room">
+      <div className="ec-cards">
+        {parts.map((p) => <PartCard key={p.id} part={p} open={open.has(p.id) || !!p.used || p.id === asked} close={p.used ? undefined : () => close(p.id)} closeLabel={t("close")} />)}
+      </div>
     </div>
   );
 }
 
-/** The part open now, under the row of parts. The parts are folds of their own in other places: here open, with
- *  the card's title in place of theirs. */
-export function PartCard({ parts }: { parts: PagePart[] }) {
-  const t = useT();
-  const id = useSweeps((x) => x.columnsPart);
-  const part = parts.find((p) => p.id === id);
+/** One card. The parts are folds of their own in other places: here open, with the card's title in place of theirs. */
+function PartCard({ part, open, close, closeLabel }: { part: PagePart; open: boolean; close?: () => void; closeLabel: string }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current;
@@ -68,16 +64,17 @@ export function PartCard({ parts }: { parts: PagePart[] }) {
     all();
     const o = new MutationObserver(all);
     o.observe(el, { attributes: true, subtree: true, childList: true, attributeFilter: ["open"] });
-    el.closest(".ec-part")?.scrollIntoView({ block: "nearest" });
     return () => o.disconnect();
-  }, [id]);
-  useEffect(() => () => openPart(null), []);             // leaving the step closes it
-  if (!part) return null;
+  }, [open]);
+  const esc = (e: React.KeyboardEvent) => { if (e.key === "Escape" && !e.defaultPrevented && open && close) { e.preventDefault(); e.stopPropagation(); close(); } };
   return (
-    <section className="ec-part" data-part={part.id} aria-label={part.title} onKeyDown={onEsc}>
-      <div className="ec-part-head"><h2>{part.title}</h2>{part.mark}
-        <button className="iconbtn ec-part-close" aria-label={t("close")} title={t("close")} onClick={closePart}><Icon.X width={14} height={14} /></button></div>
-      <div className="ec-part-body" ref={box}>{part.body()}</div>
+    <section className="ec-part" data-part={part.id} data-open={open ? "1" : "0"} data-used={part.used ? "1" : undefined} aria-label={part.title} onKeyDown={esc}>
+      <div className="ec-part-head"><h2 tabIndex={-1} title={part.used || part.tip}>{part.title}</h2>{part.mark}
+        {open && close && <button className="iconbtn ec-part-close" aria-label={closeLabel} title={closeLabel} onClick={close}><Icon.X width={14} height={14} /></button>}</div>
+      {open ? <div className="ec-part-body" ref={box}>{part.body()}</div> : <>
+        <p className="hint ec-part-for">{part.tip}</p>
+        <button type="button" className="btn outline sm ec-part-btn" onClick={() => { openPart(part.id); inCard(part.id, "h2"); }}>{part.add}</button>
+      </>}
     </section>
   );
 }

@@ -1,10 +1,5 @@
-"""T2: the ways of the Columns screen - *Good when* is a cell opened by a press, the other parts are buttons under the table, what is
+"""T2: the ways of the Columns screen - *Good when* is a cell opened by a press, the other parts are cards under the table, what is
 set once for a column is in its row's menu. The tests go through these, so a change of the way is a change here."""
-PARTS = {"goal": "More on the goal", "goals": "Several goals", "links": "Linked parameters", "conditions": "Conditions on the inputs",
-         "options": "Design choices", "mc": "Monte Carlo", "scenarios": "Scenario values that count", "new": "New columns",
-         "tools": "Table tools", "name": "The study's name"}
-
-
 def set_kind(pg, col, kind):
     """What the column is: its row's circle - in a table too narrow for them, the list."""
     row = f".sw-goal-table tr[data-col='{col}']"
@@ -68,12 +63,10 @@ def new_column(pg, name):
 
 
 def part(pg, name):
-    """A rarer part on the page: its button under the table, else *All tools…*."""
-    if not pg.locator(f".ec-part[data-part={name}]").count():
-        if pg.locator(f".ec-part-btn[data-part={name}]").count():
-            pg.locator(f".ec-part-btn[data-part={name}]").click()
-        else:
-            pg.locator(".ec-tools").click()
-            pg.locator(".menu.ctx button", has_text=PARTS[name]).first.click()
-        pg.wait_for_selector(f".ec-part[data-part={name}]")
-    return pg.locator(f".ec-part[data-part={name}]")
+    """A part of the step: its card under the table, opened by its button when it is not in use."""
+    card = pg.locator(f".ec-part[data-part={name}]")
+    card.wait_for()
+    if card.get_attribute("data-open") == "0":
+        card.locator(".ec-part-btn").click()
+        pg.wait_for_selector(f".ec-part[data-part={name}][data-open='1']")
+    return card

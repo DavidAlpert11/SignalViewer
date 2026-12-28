@@ -138,7 +138,7 @@ def test_template_file_saved_and_loaded_with_its_summary(pg, tmp_path):
     save_as(pg, "drone_tpl.json")
     pg.wait_for_selector(".toast:has-text('drone_tpl.json')")
     assert os.path.isfile(os.path.join(pg.env["out"], "drone_tpl.json"))
-    pg.locator(".ec-tools").click(); pg.locator(".menu.ctx button", has_text="Reset to guessed roles").click()
+    pg.locator(".sw-reset-roles").click()
     pg.wait_for_function("document.querySelector(\".sw-goal-table tr[data-col='ki_roll'][data-role='param']\") !== null")
     _files(pg, "A template from a file…")
     goto_folder(pg, pg.env["out"])

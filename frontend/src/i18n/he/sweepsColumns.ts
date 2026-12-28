@@ -95,8 +95,9 @@ export const he: typeof en = {
   ecHoldWhere: "כל אחד ב-{h} שבו נמדד",
   ecEachOne: "כל אחד נמדד בערך אחד של {h}, מתוך {n}",
   ecEachSome: "כל אחד נמדד רק בחלק מ-{n} הערכים של {h}",
-  ecParts: "עוד הגדרות של השלב",
-  ecSet: "מוגדר",
+  
+  
+  ecAdd_goal: "עוד הגדרות למטרה", ecAdd_goals: "להוסיף מטרה", ecAdd_links: "לקשור שני פרמטרים", ecAdd_conditions: "להוסיף תנאי", ecAdd_options: "להוסיף בחירת תכן", ecAdd_mc: "להגדיר מונטה קרלו", ecAdd_scenarios: "לבחור את הערכים", ecAdd_new: "להוסיף עמודה מחושבת", ecAdd_tools: "לפתוח את כלי הטבלה", ecAdd_name: "לתת שם למחקר",
   ecTip_goal: "איך צירוף נשפט על פני הריצות שלו, תנאים נוספים, נוסחה למיטוב",
   ecTip_goals: "כמה מטרות לטבלה הזו: בוחרים איזו פעילה",
   ecTip_links: "פרמטרים שזזים יחד, ערך מול ערך",

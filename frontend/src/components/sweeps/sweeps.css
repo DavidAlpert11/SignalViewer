@@ -927,13 +927,6 @@ p.tp-boss-frame { padding: 18px; }
 .ec-say .sw-goal-count .sw-answer-n { font-size: inherit; font-weight: inherit; color: inherit; }
 .ec-say .sw-goal-count b { color: var(--ink); }
 .ec-acts { display: flex; gap: var(--sp-2); flex: none; }
-.ec-part { border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); padding: var(--sp-3) var(--sp-5) var(--sp-4); max-width: 760px; }
-.ec-part-head { display: flex; align-items: center; gap: var(--sp-2); }
-.ec-part-head h2 { margin: 0; font-size: var(--fs-base); font-weight: 600; }
-.ec-part-close { margin-inline-start: auto; }
-.ec-part-body > details { border: 0; padding: 0; margin: 0; background: none; }
-.ec-part-body > details > summary { display: none; }
-.ec-part-body textarea, .ec-part-body .sw-field input { max-width: 420px; }
 .ec-page .sw-table-wrap { flex: none; border-radius: var(--r-l); }
 .ec-page .sw-goal-table { font-size: var(--fs-base); }
 .ec-page .sw-goal-table th { background: var(--panel); color: var(--muted); font-weight: 500; }
