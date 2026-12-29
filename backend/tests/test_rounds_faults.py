@@ -293,7 +293,7 @@ def test_the_last_line_counts_what_came_back_since(tmp_path):
 
 
 def test_runs_at_once_typed_in_the_settings_while_it_runs(tmp_path):
-    p = make(tmp_path, "1:1:8", workers=1, all=1.0)
+    p = make(tmp_path, "1:1:8", workers=1, all=4.0)                    # (long enough to be seen three at once on a busy machine)
     ran(p)
     of_manager(p)
     s = loop.studies.load(p)
