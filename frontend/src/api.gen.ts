@@ -1,4 +1,4 @@
-/* Made by tools/make_api_types.py from the server's declared types (backend/app/routes: objects.py, maps.py). Do not edit by hand. */
+/* Made by tools/make_api_types.py from the server's declared types (backend/app/routes: objects.py, maps.py, sweeps_far.py). Do not edit by hand. */
 
 /** A name that almost gave a role, and why it did not. */
 export interface AlmostRole {
@@ -202,6 +202,58 @@ export interface FamilyMember {
   seg: string;
   unit: string;
   cls: string | null;
+}
+
+export interface FarChecked {
+  steps: FarStep[];
+  ok: boolean;
+}
+
+export interface FarComputer {
+  name: string;
+  ssh: string;
+  command: string;
+  folders: FarFolder[];
+  checked: Record<string, unknown>;
+}
+
+/** One folder both computers see: its path here, and there. */
+export interface FarFolder {
+  here: string;
+  there: string;
+}
+
+export interface FarList {
+  computers: FarComputer[];
+}
+
+export interface FarName {
+  name: string;
+}
+
+export interface FarReq {
+  name?: string;
+  ssh: string;
+  command: string;
+  here: string;
+  there: string;
+  study_path?: string | null;
+}
+
+export interface FarStep {
+  key: string;
+  ok: boolean;
+  code: string;
+  values: Record<string, unknown>;
+  text: string;
+}
+
+export interface FarStudy {
+  study_path: string;
+}
+
+export interface FarTaken {
+  taken: boolean;
 }
 
 export interface FileObjects {
@@ -675,6 +727,7 @@ export interface VectorsBody {
 /** What each route answers. */
 export interface Answers {
   "DELETE /api/mymaps/{mid}": MyMaps;
+  "DELETE /api/sweeps/computers": FarList;
   "DELETE /api/tiles/areas/{area_id}": AreaRemoved;
   "GET /api/basemap/places": MapNames;
   "GET /api/ground": GroundAt;
@@ -683,6 +736,7 @@ export interface Answers {
   "GET /api/places": MyPlaces;
   "GET /api/places/parse": PlaceParsed;
   "GET /api/runs/{run_id}/quaternions": QuaternionsAnswer;
+  "GET /api/sweeps/computers": FarList;
   "GET /api/terrain/version": TerrainVersion;
   "GET /api/tiles/areas": KeptAreas;
   "GET /api/tiles/keep/progress": KeepProgress;
@@ -698,6 +752,9 @@ export interface Answers {
   "POST /api/places/export": PlacesWritten;
   "POST /api/places/import": PlacesRead;
   "POST /api/profile": HeightProfile;
+  "POST /api/sweeps/computers": FarList;
+  "POST /api/sweeps/computers/check": FarChecked;
+  "POST /api/sweeps/computers/take-back": FarTaken;
   "POST /api/tiles/keep": KeepStarted;
   "POST /api/tiles/keep/estimate": KeepEstimate;
   "POST /api/tiles/keep/stop": KeepProgress;

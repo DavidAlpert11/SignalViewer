@@ -53,11 +53,12 @@ def busy_text(info: Dict[str, Any]) -> str:
     what = f"round {info['round']} of this study" if info.get("round") else "this study"
     text = (f"Not started: {who} is running {what} (process {info.get('pid')} on {info.get('host')}, since "
             f"{str(info.get('since') or '').replace('T', ' ')}). Wait for it to end, or stop it there.")
-    return text + (f" If that computer no longer runs it, delete {info.get('file')}." if far else "")
+    return text + (f" If that computer no longer runs it (it is off): Take it back in the Runs window, or delete {info.get('file')}." if far else "")
 
 
 def host() -> str:
-    return socket.gethostname()
+    """This computer's name. SV_HOST: another one (two programs of one computer that stand for two; two computers of one name)."""
+    return os.environ.get("SV_HOST") or socket.gethostname()
 
 
 def who() -> str:
@@ -313,11 +314,12 @@ def clear_dead(study_path: str) -> None:
         _remove_dead(file, info)
 
 
-def acquire(study_path: str, round_: Optional[int] = None) -> str:
-    """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes."""
+def acquire(study_path: str, round_: Optional[int] = None, token: Optional[str] = None, by: Optional[str] = None) -> str:
+    """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes. token, by: of a
+    manager another computer asked for (launch/remote.py), which is known there by them."""
     file = lock_file(study_path)
-    token = f"{os.getpid()}-{time.time_ns()}"
-    info = {"by": who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "boot": boot(), "at": time.time(), "token": token,
+    token = token or f"{os.getpid()}-{time.time_ns()}"
+    info = {"by": by or who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "boot": boot(), "at": time.time(), "token": token,
             "since": datetime.datetime.now().isoformat(timespec="seconds"), "round": round_}
     for _ in range(100):
         try:
@@ -446,10 +448,12 @@ def writing(study_path: str) -> Iterator[None]:
     file = os.path.join(d, f".{name}.saving")
     with mine:
         made = False
+        mark = {"pid": os.getpid(), "host": host(), "token": str(time.time_ns())}
+        far: List[Any] = [None, True]                        # another computer's lock: its token, and it was the same one all along
         end = time.time() + WRITE_WAIT_S
         while time.time() < end:
             try:
-                made = _create(file, {"pid": os.getpid(), "host": host(), "token": str(time.time_ns())})
+                made = _create(file, mark)
             except PermissionError:
                 if not os.path.exists(file) and not os.access(d, os.W_OK):
                     break
@@ -458,6 +462,10 @@ def writing(study_path: str) -> Iterator[None]:
             if made:
                 break
             info = _read(file)
+            if info and info.get("host") not in (None, host()):       # (its clock, and the folder's, are not this one's: only waited for)
+                far = [info.get("token"), far[1] and far[0] in (None, info.get("token"))]
+                time.sleep(0.01)
+                continue
             try:
                 old = info is not None and time.time() - os.path.getmtime(file) > WRITE_STALE_S
             except OSError:
@@ -466,6 +474,14 @@ def writing(study_path: str) -> Iterator[None]:
                 _remove_dead(file, info)
             else:
                 time.sleep(0.01)
+        if not made and far[0] and far[1]:                   # held by one save for the whole wait: that computer is gone
+            left = _read(file)
+            if left and left.get("token") == far[0]:
+                _remove_dead(file, left)
+                try:
+                    made = _create(file, mark)
+                except OSError:
+                    pass
         depth[path] = 1
         try:
             yield

@@ -613,6 +613,8 @@ signalviewer-cli study-running                                    # what the app
 signalviewer-cli study-running ID --priority free --runs 2        # also --pause, --go-on, --cores-per-run, --stop-now
 signalviewer-cli study-running aim --history                      # what ran in the last 30 days (with these words in its name or folder)
 signalviewer-cli study-running --at-end-run "C:/Tools/mail_me.bat" --yes   # run when a study ends (it gets SV_STUDY, SV_STUDY_NAME, SV_ENDED, SV_BEST; ended after a minute; on Windows write them in quotes: 'C:/Tools/mail_me.bat "%SV_STUDY%"'); --notices off: no notice of the system
+signalviewer-cli study-computers add labpc --ssh me@labpc --here "Z:/lab" --there /mnt/lab     # another computer that can run studies (see below)
+signalviewer-cli study-loop tune.svstudy.json --on labpc --yes    # its rounds run there; study-running shows them, study-stop stops them
 signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
 ```
 
@@ -623,6 +625,17 @@ assumed input is counted on, and a value you would rather take: `study-set --set
 A round whose program was killed, or whose PC was switched off, is a stopped round the next time the study is asked about:
 `study-loop` then runs exactly the runs that have no result. A round whose first five runs all fail alike pauses and waits:
 `study-stop STUDY --go-on` lets it go on, `--now` ends it.
+
+**Runs on another computer (new: try it on a small round first).** The study is in a folder both computers see (a network share), and Signal
+Viewer of the same version is installed there. The rounds are started by your own SSH and go on there by themselves; everything after that goes through the
+folder, so no port is opened. Signal Viewer never asks for a password or a key and never keeps one: set up an SSH key, and connect
+once yourself in a terminal so that your SSH knows the computer. `study-computers add` checks, one by one, and says what is missing: the computer is
+reached; Signal Viewer is there (`--command`: how its command line is started there, default `signalviewer-cli study`); a file written in
+`--here` is seen there in `--there`; a program started there goes on after the link closes; the clocks. `study-computers check labpc tune.svstudy.json`
+also says which files of the study are not found there: paths inside the study's folder just work, a full path is read there as it is
+written. A study says only the name `labpc`; its address and command are in this computer's own list. A later start, and a
+test run, are on this computer only. If that computer is switched off in the middle: after two minutes without a sign of life
+`study-computers take-back tune.svstudy.json --yes` makes the study this computer's again, and the next round runs what is missing.
 
 Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's
 table) has the page's `computed_on` and `warnings`, and `conclusion`: what the best was judged on, whether it is solid, what an assumption or a preferred value does to it, and what was chosen.

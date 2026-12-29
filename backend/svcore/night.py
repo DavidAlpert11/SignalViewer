@@ -106,7 +106,7 @@ def _gone(s: Any, rdir: str, rec: Dict[str, Any]) -> bool:
     if own is None or own.get("pid") == os.getpid() and own.get("born") in (None, study_lock._born(os.getpid())):
         return True
     if own.get("host") != study_lock.host():                             # cannot be looked up from here; its lock is gone
-        return not os.path.exists(study_lock.lock_file(s.path)) if s.path else False
+        return (study_lock.held(s.path) or not os.path.exists(study_lock.lock_file(s.path))) if s.path else False      # (or it is ours now: taken to end the round)
     return not _alive(own)
 
 

@@ -610,6 +610,7 @@
      },
      "description": "T1: what makes the program record, and where. Optional."
     },
+    "run_on": {"type": "string", "description": "RMT-1: the name of the computer its rounds run on, as this computer's own list has it (its address and command are only there); missing: this one"},
     "template_auto": {
      "type": "boolean",
      "description": "The parameters' template is generated and follows the columns; false: the user wrote it"

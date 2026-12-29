@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from app.common import fail
 from app.routes.sweeps_common import StudyReq, study_of, study_or_demo_work
 from svcore import demo, launcher, loop, study_lock, sweeps_common
-from svcore.launch import jobs
+from svcore.launch import jobs, remote
 from svcore import study as studies
 from svcore import study_edit
 from svcore.launch import sample
@@ -445,13 +445,18 @@ def rounds_release():
     return {"rounds": loop.running_here()}
 
 
+def _runs() -> dict:
+    """This computer's, and what was started from here on others (`computers`)."""
+    return {**jobs.view(), "computers": remote.view()}
+
+
 @router.get("/api/sweeps/running")
 def running_list(lang: str = "", visible: bool = True):
     """What runs in the background on this computer (svcore/launch/jobs.py `view`), and what ended and was not dismissed. lang:
     the page's, for what is said when no page is in sight; visible: this one is."""
     jobs.seen(visible=visible)
     jobs.speak(lang)
-    return jobs.view()
+    return _runs()
 
 
 class ChangeReq(BaseModel):
@@ -468,7 +473,7 @@ def running_set(req: ChangeReq):
         fail(404, str(e))
     except (OSError, ValueError) as e:
         fail(409, str(e))
-    return jobs.view()
+    return _runs()
 
 
 class CoresReq(BaseModel):
@@ -481,7 +486,7 @@ def running_cores(req: CoresReq):
         jobs.set_computer(req.cores)
     except (OSError, ValueError) as e:
         fail(409, str(e))
-    return jobs.view()
+    return _runs()
 
 
 @router.get("/api/sweeps/running/history")
@@ -507,7 +512,7 @@ def running_told(req: ToldReq):
         jobs.set_told(req.tell, req.command)
     except (OSError, ValueError) as e:
         fail(409, str(e))
-    return jobs.view()
+    return _runs()
 
 
 FAILED_SHOWN = 5
@@ -517,10 +522,10 @@ FAILED_SHOWN = 5
 def running_detail(id: str):
     """What runs now in a study of the list (a line of the Runs page opened): {round, going, failed: the last few} - each run
     with its number, its inputs, how long, and whether it has a log. Read only."""
-    e = jobs.read(id)
-    if e is None:
+    path = remote.of_id(id) or (jobs.read(id) or {}).get("study")
+    if path is None:
         fail(404, "This study is not in the list any more.")
-    s = study_of(StudyReq(study_path=e["study"]))
+    s = study_of(StudyReq(study_path=path))
     if not s.history:
         return {"round": 0, "going": [], "failed": []}
     try:
@@ -550,6 +555,8 @@ class SeenReq(BaseModel):
 
 @router.post("/api/sweeps/running/seen")
 def running_seen(req: SeenReq):
+    if not req.keep:
+        remote.dismiss(req.ids)
     for e in jobs.entries():
         if e.get("ended_at") and e["id"] in req.ids:
             if req.keep:
