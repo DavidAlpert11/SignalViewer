@@ -209,3 +209,21 @@ def test_a_study_of_before_says_which_edits_it_knows_by_row_only(pg, tmp_path):
     _step(pg, "results")
     pg.wait_for_selector(f"{side}:has-text('its run is not in the table any more')")
     assert "Kp 1.26" in pg.locator(side).inner_text()
+
+
+def test_a_ready_table_saves_its_columns_and_loads_them_on_another(pg, tmp_path):
+    """FIN-1 A4: *Save these columns...* and *Load columns...* stand in a ready table's Columns too."""
+    _write(tmp_path)
+    _to_sweeps(pg)
+    _close_studies(pg)
+    _open_table(pg, tmp_path, "design_A.csv")
+    _step(pg, "roles")
+    set_kind(pg, "Ki", "ignore")
+    pg.locator(".ec-page .pl-save-columns").click()
+    pg.locator(".dialog input").fill("my columns")
+    pg.locator(".dialog-foot .btn.primary").click()
+    pg.wait_for_selector(".toast:has-text('my columns')")
+    set_kind(pg, "Ki", "param")
+    pg.locator(".ec-page .pl-load-columns").click()
+    pg.locator(".sw-tpl .sw-tpl-item", has_text="my columns").dblclick()
+    pg.wait_for_function("document.querySelector('.sw-goal-table tr[data-col=\"Ki\"]').dataset.role === 'ignore'")

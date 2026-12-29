@@ -9,6 +9,8 @@ import type { MenuItem } from "../../store";
 import { useSweeps, type ColumnsPart } from "../../sweeps/state";
 import { openPart, type PagePart } from "../../sweeps/columnsPage";
 import { openUnder } from "./exportMenus";
+import { openSetup, saveTemplate } from "../../sweeps/setups";
+import { onStudy } from "../../sweeps/keptStudies";
 import { Icon } from "../../icons";
 
 /** answer: the largest text; lead: its reason; good: the goal in words, or that there is none. */
@@ -77,6 +79,17 @@ function PartCard({ part, open, close, closeLabel }: { part: PagePart; open: boo
       </>}
     </section>
   );
+}
+
+/** A ready table's *Save / Load columns* (FIN-1 A4): the table's roles and goal kept by name, and put on another - the
+ *  set-ups of a study run from the app where this table is that study's. */
+export function KeepColumns() {
+  const t = useT();
+  const whole = useSweeps((s) => onStudy(s) && !!s.common.study && !s.common.demo);
+  return <>
+    <button type="button" className="btn outline sm pl-save-columns" onClick={() => { if (whole) openSetup("save"); else void saveTemplate(t); }}>{t("plSaveColumns")}</button>
+    <button type="button" className="btn outline sm pl-load-columns" onClick={() => openSetup("load")}>{t("plLoadColumns")}</button>
+  </>;
 }
 
 /** The menu at the end of a row: what is set once for a column. */
