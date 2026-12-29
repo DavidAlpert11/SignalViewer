@@ -299,7 +299,7 @@ def test_runs_at_once_typed_in_the_settings_while_it_runs(tmp_path):
     s = loop.studies.load(p)
     s.launcher.local_workers = 3
     loop.studies.save(s)
-    until(lambda: next(x for x in jobs.view()["running"] if x["study"] == os.path.abspath(p)).get("running") == 3, 20)
+    until(lambda: [x.get("running") for x in jobs.view()["running"] if x["study"] == os.path.abspath(p)] == [3], 20)         # (its line is written a moment after it starts)
     client.post("/api/sweeps/running/set", json={"id": jobs.id_of(p), "what": {"at_once": 2}})
     assert loop.studies.load(p).launcher.local_workers == 2 and jobs.read(jobs.id_of(p))["at_once"] == 2
     client.post("/api/sweeps/loop", json={"study_path": p, "action": "stop_now"})
