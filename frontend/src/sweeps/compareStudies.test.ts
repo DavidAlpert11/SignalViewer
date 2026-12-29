@@ -40,7 +40,7 @@ describe("which is better", () => {
     expect(firstLimitText(t, { ...d, by_first: { ...d.by_first!, sides: [null, { missing: ["temp"] }] } }, 1)).toBe("no column temp");
   });
   it("every other reason is a sentence, in Hebrew too", () => {
-    for (const r of [{ code: "goal", first: "min cost", this: "min mass" }, { code: "direction", first: "min cost", this: "max cost" }, { code: "no_goal", first: true }, { code: "no_goal", both: true }, { code: "systems" }, { code: "scaled" }, { code: "samples" },
+    for (const r of [{ code: "goal", first: "min cost", this: "min mass" }, { code: "direction", first: "min cost", this: "max cost" }, { code: "no_goal", first: true }, { code: "no_goal", both: true }, { code: "systems" }, { code: "front" }, { code: "scaled" }, { code: "samples" },
       { code: "scenarios", name: "wind", first: "0, 5", this: "5, 10" }, { code: "judged", first: "worst", this: "mean" }] as Reason[])
       for (const f of [t, he]) { const [x] = whyTexts(f, made({}, { 1: [r] }), 1); expect(x.length).toBeGreaterThan(8); expect(x).not.toMatch(/stc|undefined|\{/); }
   });

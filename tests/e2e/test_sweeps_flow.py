@@ -1318,7 +1318,10 @@ def test_sweeps_runs_tab_pareto_and_clear(pg):
     pg.wait_for_selector(".sw-optimize-now:has-text('energy_wh')")                # (CC3: the "more than one?" hint is the column's tooltip)
     assert "More than one to optimize?" in pg.locator(".sw-goal-table th[title]:not(.pl-kind)").last.get_attribute("title")
     optimize(pg, "roll_error_deg", "min")
-    pg.locator(".sw-rankby select").select_option("pareto")
+    # one best or the whole front: a ready table's page has the choice too, once
+    assert pg.locator("[data-testid=sw-front]").count() == 1 and pg.locator("[data-testid=sw-front] [data-act='one-best']").get_attribute("aria-pressed") == "true"
+    pg.click("[data-testid=sw-front] [data-act=front]")
+    pg.wait_for_function("window.__svSweeps.doc()?.question.rankBy === 'pareto'")
     pg.wait_for_selector(".sw-optimize-now:has-text('Pareto front of')")
     pg.locator(".sw-rankby .btn").click()
     pg.wait_for_selector(".sw-pane select >> nth=0")

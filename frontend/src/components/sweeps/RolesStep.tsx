@@ -33,7 +33,7 @@ import { Field } from "./Field";
 import { KindCells, KindHead, ResultsOnly, RoleSelect } from "./ColumnCells";
 import { useRoom } from "../../sweeps/useRoom";
 import { AssumeAsk } from "./ColumnValues";
-import { GoalPart, GoalWarnings } from "./GoalsStep";
+import { GoalPart, GoalWarnings, TableFront } from "./GoalsStep";
 import GoalLine from "./GoalLine";
 import { KeepColumns, PageHead, PartCards, RowMenu } from "./ColumnsPage";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
@@ -279,7 +279,7 @@ export function RolesCenter({ study }: { study: Study }) {
       <PageHead answer={<><span className="ec-runs" data-n={rows}>{all !== rows ? t("swNOfM", { n: rows.toLocaleString(), of: all.toLocaleString() }) : rows.toLocaleString()}</span> {t(rows === 1 ? "ecAnsRun" : "ecAnsRuns")}</>}
         lead={!ps ? t("ecNoInput") : <>{t("ecCombos", { n: sets.toLocaleString(), p: marked`\u2066${ps}\u2069` })}{sm.combos > 1 && <>, {!part ? t("ecEachIn", { n: sm.combos.toLocaleString() }) : t(once ? "ecEachOne" : "ecEachSome", { n: part.scenarios.toLocaleString(), h: part.holds.join(" + ") })}</>}
           {sm.missing > 0 && !part && <span className="sw-warn-txt"> · {t("ecNotMeasured", { n: sm.missing.toLocaleString() })}</span>}{noRes > 0 && <span className="sw-warn-txt" data-n={noRes}> · {t(noRes === 1 ? "ecNoResult1" : "ecNoResult", { n: noRes.toLocaleString() })}</span>}{out && <span className="sw-warn-txt" data-out="1"> · {out}</span>}</>}
-        good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<GoalLine study={study} link={false} /></>}
+        good={<>{goalSaid(t, g) && <p className="pg-now ec-good" data-goal="1" role="status">{t("ecGoodSay", { g: goalSaid(t, g) })}</p>}<TableFront study={study} /><GoalLine study={study} link={false} /></>}
         primary={<button className="btn primary ec-next" onClick={() => goFlow("results")}>{flowTitle(t, "results")} {lang === "he" ? "←" : "→"}</button>} />
       <NotNumbersNote study={study} />
       <FileReadNote study={study} />

@@ -810,13 +810,14 @@ def _pareto(pg):
     pg.locator(".sw-step-btn[data-step='roles']").click(); pg.wait_for_timeout(500)
     optimize(pg, "energy_wh", "min"); pg.wait_for_timeout(700)
     optimize(pg, "roll_error_deg", "min"); pg.wait_for_timeout(700)
-    pg.locator(".sw-rankby select").select_option("pareto"); pg.wait_for_timeout(900)
+    pg.click("[data-testid=sw-front] [data-act=front]"); pg.wait_for_timeout(900)
 
 
 def img_30_sweeps_pareto(b, app):
     """Sweeps: two objectives - the Pareto front, the balanced set starred."""
     ctx, pg = page(b, app)
     _pareto(pg)
+    part(pg, "goal")
     pg.locator(".sw-rankby .btn").click(); pg.wait_for_timeout(1500)
     shot(pg, "30_sweeps_pareto"); ctx.close()
 

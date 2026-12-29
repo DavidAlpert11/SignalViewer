@@ -1,7 +1,8 @@
 """FIN-1 C5, B5, B3, B6: what the search's estimates (svcore/steer.py) know of a study's runs, in numbers for Results. Worked out here once; the page
 only words it.
 
-* matters   which parameter moves the goal, and each limit: every parameter's part, the largest first
+* matters   which parameter moves the goal ("#goal"; of several goals weighed into one: "#score"; of a whole front: each goal by itself),
+            and each limit: every parameter's part, the largest first
 * alike     with noise in the results: the combinations whose goal cannot be told from the best one's, by the estimate's own error
 * costs     what a limit costs: loosened by one round step, what the goal is expected to become, and a few combinations that would check it
 * together  two parameters of which one matters only with the other, or that change each other's effect a lot
@@ -11,11 +12,12 @@ from __future__ import annotations
 
 import math
 import re
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 from svcore import branches, montecarlo, next_sets, steer
+from svcore import objective as objectives
 from svcore import study as studies
 
 FEWEST = 8                    # fewer combinations with a result: nothing is said
@@ -33,20 +35,24 @@ LEARN = 100                   # combinations an estimate's lengths are learned f
 
 
 def about(s: studies.Study, ranked: Optional[Dict[str, Any]] = None) -> Optional[Dict[str, Any]]:
-    """{matters: [{of, table?, by: [{name, part}], why}], alike, costs, together}; None: the app does not search this study, or has no goal and no limit."""
+    """{matters: [{of, goal?, table?, by: [{name, part}], why}], alike, costs, together}; None: the app does not search this study, or has no goal and no limit."""
     if branches.tree(s) is not None or not s.search.params:
         return None
     names = [p.name for p in s.shared]
     try:
         kn = next_sets.known_of(s, names, ranking=ranked)
-        return Knows(kn, names, mc=montecarlo.settings(s) is not None).said()
+        terms = objectives.terms(s.tables[0].objective)
+        return Knows(kn, names, mc=montecarlo.settings(s) is not None, score=bool(terms), front=[str(t["column"]) for t in terms] if objectives.front_of(s) else []).said()
     except (ValueError, KeyError, ArithmeticError):
         return None
 
 
 class Knows:
-    def __init__(self, kn: next_sets.Known, names: List[str], mc: bool = False):
-        self.kn, self.names, self.mc = kn, names, mc
+    def __init__(self, kn: next_sets.Known, names: List[str], mc: bool = False, score: bool = False, front: Sequence[str] = ()):
+        """score: the goal is several outputs weighed into one number. front: the goals of a whole front, by name."""
+        self.kn, self.names, self.mc, self.front = kn, names, mc, list(front)
+        self.weighed = score
+        self.of = "#score" if score or kn.ranking["mode"] == "pareto" else "#goal"
         self.enough = len(kn.rows) >= FEWEST
         self.one = kn.ranking["mode"] != "pareto" and len(kn.ranking["tables"]) == 1       # one goal of one table: a number a person knows
         self.goal: Optional[steer.Estimate] = None              # of the goal as it is (the search's own presses the far values together)
@@ -71,15 +77,25 @@ class Knows:
         if not limits and not has_goal:
             return None
         if not self.enough:
-            of = [{"of": "#goal"}] * has_goal + [self._limit(k) for k in range(len(limits))]
+            of = self._goals() * has_goal + [self._limit(k) for k in range(len(limits))]
             return {"matters": [{**x, "by": [], "why": "few"} for x in of], "alike": None, "costs": None, "together": None}
         at = self._places()
-        matters = [{"of": "#goal", **self._parts(self.goal, self.goal_share, at)}] if has_goal else []
+        matters: List[Dict[str, Any]] = []
+        if has_goal:
+            own = [self._estimate(y)[1] for y in self.kn.runs.goals.T] if self.front and self.kn.runs.goals is not None else [self.goal]
+            matters = [{**x, **self._parts(e, e.foretells() if e is not None else None, at)} for x, e in zip(self._goals(), own)]
         for k, e in enumerate(self.limits):
             matters.append({**self._limit(k), **self._parts(e, e.foretells() if e is not None else None, at)})
         alike = self._alike() if has_goal and self.one and not self.mc else None
         costs = self._costs() if has_goal and self.one and not self.mc else None
-        return {"matters": matters, "alike": alike, "costs": costs, "together": self._together(at) if has_goal else None}
+        return {"matters": matters, "alike": alike, "costs": costs, "together": self._together(at) if has_goal and not self.front else None}
+
+    def _goals(self) -> List[Dict[str, Any]]:
+        return [{"of": c, "goal": True} for c in self.front] or [{"of": self.of}]
+
+    def _shown(self, v: float) -> float:
+        """The goal as Results shows it: a score is 1 where every output is at its best (evaluate.run_score)."""
+        return 1.0 - v if self.weighed else v if self.kn.ranking["tables"][0]["sense"] == "min" else -v
 
     def _limit(self, k: int) -> Dict[str, Any]:
         x = self.kn.limits[k]
@@ -157,10 +173,9 @@ class Knows:
         sd = e.sd * np.sqrt(np.maximum(x.var + x.var[-1] - 2 * cov, 0.0))
         by = (x.mean - x.mean[-1])[:-1]
         near = [int(i) for i in np.argsort(by, kind="stable") if at[i] != best and by[i] <= Z * sd[i]]
-        sign = 1.0 if self.kn.ranking["tables"][0]["sense"] == "min" else -1.0
         error = e.sd * math.sqrt(math.exp(e.p[-1]))
-        return {"values": self.kn.rows[best]["values"], "goal": sign * float(runs.goal[best]), "error": float(f"{error:.3g}"), "of": int(len(at)), "count": len(near),
-                "others": [{"values": self.kn.rows[at[i]]["values"], "goal": sign * float(runs.goal[at[i]])} for i in near[:ALIKE_MOST]]}
+        return {"values": self.kn.rows[best]["values"], "goal": self._shown(float(runs.goal[best])), "error": float(f"{error:.3g}"), "of": int(len(at)), "count": len(near),
+                "others": [{"values": self.kn.rows[at[i]]["values"], "goal": self._shown(float(runs.goal[at[i]]))} for i in near[:ALIKE_MOST]]}
 
     # ---------------------------------------------- what a limit costs
     def _costs(self) -> Optional[Dict[str, Any]]:
@@ -208,8 +223,7 @@ class Knows:
             if gain < least or out is not None and gain <= out["gain"]:
                 continue
             pick = self._few(x, goal, np.flatnonzero(ok))
-            sign = 1.0 if kn.ranking["tables"][0]["sense"] == "min" else -1.0
-            out = {**self._limit(k), **{w: step[w] for w in ("column", "from", "to")}, "now": sign * now, "then": sign * (seen if measured else then), "gain": gain,
+            out = {**self._limit(k), **{w: step[w] for w in ("column", "from", "to")}, "now": self._shown(now), "then": self._shown(seen if measured else then), "gain": gain,
                    "measured": measured, "sets": [] if measured else [{c: kn.space.value(j, float(v)) for j, (c, v) in enumerate(zip(self.names, x[i]))} for i in pick]}
         return out
 

@@ -157,7 +157,7 @@ export const en = {
   rnwTitle: "Runs", rnwOpen: "Runs in the background", rnwNothing: "Nothing runs now.",
   rnwComputer: "This computer:", rnwCoresLabel: "Cores for runs", rnwCoresOf: "of {of} cores for runs", rnwUsed: "{n} in use",
   rnwSt_running: "running", rnwSt_waiting: "waiting for a core", rnwSt_paused: "paused", rnwSt_stuck: "waiting for an answer",
-  rnwEnded: "ended: {why}", rnwEnd_converged: "the best no longer improves", rnwEnd_no_solution: "no solution was found",
+  rnwEnded: "ended: {why}", rnwEnd_converged: "the best no longer improves", rnwEnd_converged_front: "the front stopped growing", rnwEnd_no_solution: "no solution was found",
   rnwEnd_target: "the goal's value was reached", rnwEnd_max_rounds: "its rounds were done", rnwEnd_max_runs: "its runs were done",
   rnwEnd_time: "its time was over", rnwEnd_exhausted: "every combination was run", rnwEnd_stopped: "stopped", rnwEnd_error: "an error",
   rnwEnd_died: "it ended unexpectedly", rnwEnd_paused_alone: "it paused, and nobody answered for an hour", rnwEnd_done: "finished", rnwEnd_sent: "handed to the farm; its results are awaited",

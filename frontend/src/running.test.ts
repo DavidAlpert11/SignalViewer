@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { translate, type TFn } from "./i18n";
-import { bySystem, endedSince, ranWith, refreshRunning, type Job, type Running } from "./running";
+import { bySystem, endedSince, endedWhy, ranWith, refreshRunning, type Job, type Running } from "./running";
 import { useApp } from "./store";
 import { commandSaid } from "./sweeps/jobWords";
 
@@ -65,4 +65,10 @@ test("an end is said once: not by a page out of sight, and not again after the s
   data = { ...data };
   expect((await said()).length).toBe(3);
   expect(bySystem(job("b", { system: "asked", ended_at: now - 60 }))).toBe(false);
+});
+
+test("a study that looked for a whole front ended when the front stopped growing", () => {
+  expect(endedWhy(job("a", { how: "converged" }))).toBe("the best no longer improves");
+  expect(endedWhy(job("a", { how: "converged", front: true }))).toBe("the front stopped growing");
+  expect(endedWhy(job("a", { how: "max_rounds", front: true }))).toBe("its rounds were done");
 });

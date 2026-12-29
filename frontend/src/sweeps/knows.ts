@@ -36,6 +36,10 @@ export function barsOf(by: Knows["matters"][number]["by"]): { bars: { name: stri
   return { bars, rest: by.filter((x) => !bars.includes(x)).map((x) => x.name) };
 }
 
+/** An entry that is of the goal itself: one result, or the score several are weighed into (`isScore`). */
+export const ofGoal = (of: string): boolean => of === "#goal" || of === "#score";
+export const isScore = (k: Knows): boolean => k.matters.some((m) => m.of === "#score");
+
 const iso = (v: string) => marked`\u2068${v}\u2069`;
 export const whyNoBars = (t: TFn, why: Knows["matters"][number]["why"]): string => t(why === "few" ? "kwFew" : why === "same" ? "kwSame" : "kwWeak");
 
@@ -45,10 +49,10 @@ export function togetherSaid(t: TFn, k: Knows, goal: string): string {
   return !x ? "" : t(x.only ? "kwOnly" : "kwBoth", { a: iso(x.a), b: iso(x.b), goal: iso(goal) });
 }
 
-/** "4.05, and 6 others cannot be told from it." */
+/** "4.05, and 6 others cannot be told from it." - of a score: "The score 0.87, and ..." */
 export function alikeSaid(t: TFn, lang: Lang, k: Knows): string {
-  const x = k.alike;
-  return !x ? "" : t(x.count === 0 ? "kwAlike0" : x.count === 1 ? "kwAlike1" : "kwAlike", { best: iso(fmtNum(x.goal, lang, 4)), n: fmtInt(x.count, lang) });
+  const x = k.alike, score = t("cc_score"), said = isScore(k) ? `${score[0].toUpperCase()}${score.slice(1)} ` : "";
+  return !x ? "" : t(x.count === 0 ? "kwAlike0" : x.count === 1 ? "kwAlike1" : "kwAlike", { best: said + iso(fmtNum(x.goal, lang, 4)), n: fmtInt(x.count, lang) });
 }
 
 /** "Loosening temp from 150 to 155 is expected to give cost 3.1 instead of 3.4 (an estimate; 6 combinations to check)." */

@@ -643,7 +643,7 @@ def known_of(s: studies.Study, names: Sequence[str], frames: Optional[Dict[str, 
     away = [r["away"] for r in rows]
     margins = np.array([a["margins"] for a in away], float).reshape(len(rows), len(scale)) / scale
     goals = np.array([a["goals"] for a in away], float).reshape(len(rows), -1 if rows else len(ranking["tables"]))
-    several = None
+    several = None                                            # (several systems: by the weighted sum, whatever the front of their goals)
     if goals.shape[1] > len(ranking["tables"]):               # the whole front of one table's goals: the weights only choose the star
         several, goal = goals, np.array([a["scores"][0] for a in away], float)
     elif ranking["mode"] == "pareto" and len(rows):             # several goals: each on its own spread, weighted as the ranking weighs them
@@ -652,7 +652,6 @@ def known_of(s: studies.Study, names: Sequence[str], frames: Optional[Dict[str, 
         every = np.array([r["away"]["goals"] for r in ranking["rows"]], float).reshape(len(held), goals.shape[1])
         goals = goals / together_scale(every[held] if held.sum() > 1 else every)
         goal = (goals * w).sum(axis=1) / max(float(w.sum()), 1e-12)
-        several = goals[:, w > 0] if (w > 0).sum() > 1 else None        # (a goal of no weight is not one)
     else:
         goal = goals.max(axis=1) if len(rows) else np.zeros(0)
     runs = steer.Runs(pts, margins, goal, np.array([r["feasible"] for r in rows], bool), np.array([a["failed"] for a in away], bool), several)

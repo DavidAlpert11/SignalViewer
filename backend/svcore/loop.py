@@ -2230,7 +2230,7 @@ def goal_of(s: studies.Study) -> str:
     mc = montecarlo.settings(s)
     if mc is not None:
         more.append(f"mc={mc.statistic}@{mc.chance:g}")
-    if len(s.tables) == 1 and goals.whole_front(s.tables[0].objective):
+    if goals.front_of(s):
         more.append("combine=front")
     if len(s.tables) > 1:
         w = {k: v for k, v in sorted(s.combine.weights.items()) if v != 1}

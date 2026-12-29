@@ -155,7 +155,7 @@ export const he: typeof en = {
   rnwTitle: "ריצות", rnwOpen: "ריצות ברקע", rnwNothing: "אין ריצות כרגע.",
   rnwComputer: "המחשב הזה:", rnwCoresLabel: "ליבות לריצות", rnwCoresOf: "מתוך {of} ליבות לריצות", rnwUsed: "{n} בשימוש",
   rnwSt_running: "רץ", rnwSt_waiting: "ממתין לליבה", rnwSt_paused: "מושהה", rnwSt_stuck: "ממתין לתשובה",
-  rnwEnded: "הסתיים: {why}", rnwEnd_converged: "הטוב ביותר כבר לא משתפר", rnwEnd_no_solution: "לא נמצא פתרון",
+  rnwEnded: "הסתיים: {why}", rnwEnd_converged: "הטוב ביותר כבר לא משתפר", rnwEnd_converged_front: "החזית הפסיקה לגדול", rnwEnd_no_solution: "לא נמצא פתרון",
   rnwEnd_target: "ערך המטרה הושג", rnwEnd_max_rounds: "הסבבים הסתיימו", rnwEnd_max_runs: "מספר הריצות הסתיים",
   rnwEnd_time: "הזמן נגמר", rnwEnd_exhausted: "כל הצירופים רצו", rnwEnd_stopped: "נעצר", rnwEnd_error: "שגיאה",
   rnwEnd_died: "הסתיים באופן לא צפוי", rnwEnd_paused_alone: "הושהה, ואף אחד לא ענה במשך שעה", rnwEnd_done: "הסתיים", rnwEnd_sent: "נמסר לחווה, והתוצאות עוד לא חזרו",

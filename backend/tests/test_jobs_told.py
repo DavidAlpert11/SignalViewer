@@ -389,6 +389,16 @@ def test_a_path_a_windows_command_would_read_as_more_than_a_path(tmp_path, monke
     assert told.command("exit 0", {**e, "study": "C:\\a"}) is None
 
 
+def test_a_whole_front_stopped_growing():
+    s = S.from_dict(S.Study, {"version": 1, "name": "a", "tables": [{"id": "T1", "paths": []}]})
+    last = {"round": 3, "values": {"x": 1}, "best": 0.5, "at": 9.0}
+    e = {"study": "a", "how": "converged", "began": 1.0, "first_round": 1}
+    got = told.summary(e, s, {**last, "front": {"n": 4, "grew": 1, "by": 0.0}})
+    assert got["front"] is True and "front" not in told.summary(e, s, last) and "front" in told._KEPT
+    assert "the front stopped growing" in told.words({**e, **got}, "en")[0] and "החזית הפסיקה לגדול" in told.words({**e, **got}, "he")[0]
+    assert "the best no longer improves" in told.words(e, "en")[0] and "its rounds were done" in told.words({**e, **got, "how": "max_rounds"}, "en")[0]
+
+
 def test_no_combination_met_the_limits_is_said(tmp_path):
     p = make(tmp_path, "1:1:3")
     s = S.load(p)
