@@ -64,7 +64,7 @@ This file is the door: the code is in ``svcore/launch/``, in three parts that le
 
 * what to run:     ``basics`` (the round, its record, the settings), ``places`` (where results go), ``calls`` (commands, files, the program)
 * running it:      ``processes`` (a run as a process, Stop now, the farm's queue), ``sending`` (a round sent, started and ended; last of all)
-* what came back:  ``reading``, ``matching``, ``aside``, ``collected``, ``results`` (each run's state, the round's end and report)
+* what came back:  ``reading``, ``matching``, ``aside``, ``collected``, ``results`` (each run's state, the round's end and report), ``trial`` (a tried run counted in its round)
 
 ``launcher.X`` is the X of the part that has it, now and not as it was when this was loaded: also when a test puts something else there.
 """
@@ -74,7 +74,7 @@ import sys
 from types import FunctionType, ModuleType
 from typing import TYPE_CHECKING, Any, Dict, List
 
-from svcore.launch import aside, basics, calls, collected, matching, places, processes, reading, results, sending
+from svcore.launch import aside, basics, calls, collected, matching, places, processes, reading, results, sending, trial
 
 if TYPE_CHECKING:
     from svcore.launch.aside import *        # noqa: F403
@@ -87,6 +87,7 @@ if TYPE_CHECKING:
     from svcore.launch.reading import *      # noqa: F403
     from svcore.launch.results import *      # noqa: F403
     from svcore.launch.sending import *      # noqa: F403
+    from svcore.launch.trial import *        # noqa: F403
     # the names with _ are said one by one
     from svcore.launch.aside import _aside, _move_aside  # noqa: F401
     from svcore.launch.basics import _PROCS, _RUNNING, _STOPS, _TIMES, _inside, _read_record, _rel, _stat, _tail  # noqa: F401
@@ -103,7 +104,7 @@ def _own(part: ModuleType) -> Dict[str, ModuleType]:
             and not (isinstance(v, (FunctionType, type)) and v.__module__ != part.__name__) and getattr(v, "__module__", None) != "typing"}
 
 
-_HOME = {k: p for part in (basics, places, calls, processes, reading, matching, aside, collected, results, sending) for k, p in _own(part).items()}
+_HOME = {k: p for part in (basics, places, calls, processes, reading, matching, aside, collected, results, trial, sending) for k, p in _own(part).items()}
 _WAS: Dict[str, List[Any]] = {}              # what a part had before something else was put there through the door
 
 

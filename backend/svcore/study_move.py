@@ -156,7 +156,7 @@ def plan(was: str, target: str, mine: Dict[str, Any], rounds: str = "") -> Tuple
 def _without_rounds(d: Dict[str, Any], old: studies.Study) -> None:
     """The study as it was before its first round."""
     home = old.folder
-    for k in ("history", "recordings", "tables_not_counted", *studies.ROUND_CHOICES):
+    for k in ("history", "recordings", "tables_not_counted", *studies.ROUND_CHOICES, *studies.ROUND_SAID):
         d.pop(k, None)
     nx = d.get("next")
     if isinstance(nx, dict):

@@ -1014,13 +1014,14 @@ def edited(s: studies.Study, up: Upcoming) -> Optional[List[round_edit.Row]]:
     return round_edit.rows(up.study, up.runs, round_edit.block(s) if fits else None)
 
 
-def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: int = 100, only: str = "", ask: bool = False) -> Dict[str, Any]:
+def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: int = 100, only: str = "", ask: bool = False,
+                runs: Optional[Sequence[int]] = None) -> Dict[str, Any]:
     """RN-2, the table of Next runs: a page of the round about to be sent (view next: its runs with the user's changes,
     what is wrong with them) or of the last one sent (view sent: each run's state, as launcher.status reads it, and
-    the round's report). Nothing is written (ask: my optimizer is run, in the round's folder). only: failed."""
+    the round's report). Nothing is written (ask: my optimizer is run, in the round's folder). only: failed; runs: only these, by their numbers (sent)."""
     offset, limit = max(0, offset), max(1, min(500, limit))
     if view == "sent":
-        return _sent_table(s, offset, limit, only)
+        return _sent_table(s, offset, limit, only, runs)
     out: Dict[str, Any] = {"view": "next", "kind": "none", "round": (s.history[-1].round if s.history else 0) + 1, "total": 0, "shown": 0, "offset": 0,
                            "rows": [], "columns": [], "tables": [], "error": "", "proposal": "", "editable": False, "stale": 0, "problems": [],
                            "last": 0, "problem_count": 0, "counts": {"runs": 0, "sets": 0, "changed": 0, "added": 0, "off": 0}, "cap": round_edit.EDIT_CAP,
@@ -1157,14 +1158,14 @@ def _changes_of(b: Dict[str, Any]) -> int:
     return len(b.get("set") or {}) + len(b.get("off") or []) + len(b.get("add") or [])
 
 
-def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[str, Any]:
+def _sent_table(s: studies.Study, offset: int, limit: int, only: str, runs: Optional[Sequence[int]] = None) -> Dict[str, Any]:
     going = busy(s) or L.running(s)                    # first: a round that ends while this is worked out is asked about once more, not left as it was a moment before
     r = L.running_round(s) or s.history[-1]            # (an earlier round's runs sent again: they are what runs)
     st = L.status(s, r.round, collect=False, save=False)
     c = replace(s, history=list(s.history))
     studies.assign_run_indices(c)
     rs = round_edit.rows(c, r.proposals, None)
-    pairs = [(x, y) for x, y in zip(rs, st["runs"]) if only != "failed" or y["state"] in ("failed", "missing")]
+    pairs = [(x, y) for x, y in zip(rs, st["runs"]) if (only != "failed" or y["state"] in ("failed", "missing")) and (runs is None or x.n in runs)]
     tables = sorted({x.table for x in rs})
     look = r.round in L.looking(s)                   # (its files may still land: awaited, and not offered again)
     return {"view": "sent", "kind": "sent", "round": r.round, "total": len(pairs), "shown": len(pairs), "offset": offset, "all": len(rs),

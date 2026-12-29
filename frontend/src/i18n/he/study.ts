@@ -796,4 +796,10 @@ export const he: typeof en = {
   stcW_judge_worst: "המצב הגרוע שלו", stcW_judge_mean: "הממוצע על פני המצבים", stcW_judge_median: "החציון על פני המצבים", stcW_judge_p90: "ה-90 % על פני המצבים", stcW_judge_best: "המצב הטוב שלו",
   stcW_way_near: "לפי הגבולות והמטרה", stcW_way_genetic: "גנטי", stcW_way_pool: "הבאים מהערכים שהוקלדו", stcW_way_left: "כל מה שנשאר", stcW_way_external: "האופטימיזציה שלי", stcW_way_manual: "ביד",
   stcW_worst: "הגרועה שבהן", stcW_mean: "הממוצע שלהן", stcW_median: "החציון שלהן", stcW_p90: "ה-90 % שלהן",
+  // FIN-1 B2, C6: the tried run counted in its round, a round's note, a run's star
+  ctGo: "לספור אותה בסבב {k}", ctTip: "הריצה הזו לא תרוץ שוב כשסבב {k} יישלח: התוצאה שלה תילקח כמו שהיא. אם הפקודה, התוכנית או הערכים ישתנו עד אז, היא תרוץ שוב.",
+  ctCounted: "היא נספרת בסבב {k}: הריצה הזו לא תרוץ שוב.", ctNot: "לא לספור אותה", ctWas: "ריצה {n} נוסתה קודם ולא רצה שוב.", ctAgain: "ריצה {n} נוסתה קודם ורצה שוב. מה השתנה מאז: {what}.",
+  ctNotInRound: "הריצה שנוסתה לא נמצאת בסבב הזה, ולכן לא נספרה.", ctPlace: "ריצה {n} נוסתה קודם ורצה שוב: אי אפשר היה לשים את התוצאה שלה בסבב בבטחה.",
+  ctWhat_command: "הפקודה", ctWhat_program: "התוכנית", ctWhat_values: "הערכים", ctWhat_files: "קובצי הקלט של התוכנית", ctWhat_read: "איך קוראים את התוצאות",
+  ctNote: "הערה", ctNoteOf: "הערה לסבב {k}", ctNotePh: "למה הסבב הזה", ctStar: "כוכב", ctStarRun: "לסמן את ריצה {n} בכוכב", ctUnstarRun: "להסיר את הכוכב מריצה {n}", ctStarredOnly: "רק עם כוכב ({n})", ctStarred: "ריצות עם כוכב", ctRunOf: "ריצה {n}, סבב {k}",
 };

@@ -708,6 +708,25 @@ export function setRoundChoice(key: RoundChoice, round: number, on: boolean): vo
   });
 }
 export const roundChoice = (s: Study | null, key: RoundChoice): number[] => (Array.isArray(s?.[key]) ? (s[key] as number[]) : []);
+/** FIN-1 C6: a round's note, a run's star: one Undo step each, beside the rounds as the choices are. */
+export function setRoundNote(round: number, text: string): void {
+  editStudy((s) => {
+    const now = { ...s.round_notes }, v = text.trim();
+    if (v) now[round] = v; else delete now[round];
+    if (Object.keys(now).length) s.round_notes = now; else delete s.round_notes;
+    return s;
+  });
+}
+export const starredOf = (s: Study | null, round: number): number[] => { const v = s?.starred?.[round]; return Array.isArray(v) ? v : []; };
+export function setStar(round: number, run: number, on: boolean): void {
+  editStudy((s) => {
+    const was = starredOf(s, round).filter((n) => n !== run), runs = on ? [...was, run].sort((a, b) => a - b) : was;
+    const now = { ...s.starred };
+    if (runs.length) now[round] = runs; else delete now[round];
+    if (Object.keys(now).length) s.starred = now; else delete s.starred;
+    return s;
+  });
+}
 export const setNotCounted = (round: number, on: boolean): void => setRoundChoice("not_counted", round, on);
 export const setByNumber = (round: number, on: boolean): void => setRoundChoice("by_number", round, on);
 export const setLeftOut = (round: number, on: boolean): void => setRoundChoice("left_out", round, on);

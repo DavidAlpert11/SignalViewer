@@ -1066,6 +1066,11 @@
       },
       "description": "The program file the round ran (for `python x.py` the script), no folder: a round of another one is said. Optional."
      },
+     "trial": {
+      "type": "array",
+      "description": "FIN-1 B2: runs tried before the round (Try one) that were to be counted in it: counted, or run again and why (what changed since; not_in_round; place). Optional.",
+      "items": {"type": "object", "properties": {"run": {"type": "integer"}, "counted": {"type": "boolean"}, "why": {"type": ["string", "array"], "items": {"type": "string"}}}, "additionalProperties": true}
+     },
      "proposals": {
       "type": "array",
       "items": {
@@ -1203,6 +1208,16 @@
   "my_conclusion": {
    "type": "string",
    "description": "K6: what the user wrote under the decision (Page for the boss > My conclusion), in their own words: on that page, in the full report and from study-report. A table opened alone keeps its own in its .svsweep (view.conclusion). Optional."
+  },
+  "round_notes": {
+   "type": "object",
+   "additionalProperties": {"type": "string"},
+   "description": "FIN-1 C6: the user's short note of a round (why it was made), by the round's number: in Rounds so far and the report. Kept here, never in `history`; Start over clears it. Optional."
+  },
+  "starred": {
+   "type": "object",
+   "additionalProperties": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+   "description": "FIN-1 C6: the runs the user starred, by the round's number: {\"1\": [3, 5]} (run numbers). Optional."
   },
   "tables_not_counted": {
    "type": "array",

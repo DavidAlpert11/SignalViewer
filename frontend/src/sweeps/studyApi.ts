@@ -84,7 +84,7 @@ export const studyApi = {
    *  run for it - else nothing is written or started */
   round: (req: StudyReq, page: { offset: number; limit: number }, ask = false) => call<RoundTable>("/api/sweeps/round", { ...req, ...page, ...(ask ? { ask } : {}) }),
   /** the last round sent: a page of its runs with their states (failed: only those that failed or gave nothing) */
-  roundSent: (study_path: string, page: { offset: number; limit: number }, only: "" | "failed") => call<SentTable>("/api/sweeps/round", { study_path, view: "sent", ...page, only }),
+  roundSent: (study_path: string, page: { offset: number; limit: number }, only: "" | "failed", runs?: number[]) => call<SentTable>("/api/sweeps/round", { study_path, view: "sent", ...page, only, ...(runs ? { runs } : {}) }),
   roundExport: (req: StudyReq, path: string) => call<{ path: string; rows: number }>("/api/sweeps/round/export", { ...req, path }),
   roundImport: (req: StudyReq, path: string) => call<{ edits: EditedRuns }>("/api/sweeps/round/import", { ...req, path }),
   /** EV1: the envelope's counts, and what a round would take from it */
@@ -94,6 +94,8 @@ export const studyApi = {
   /** SM-E3: the whole command of a few real runs (the study as it is now; nothing written or started) */
   commands: (req: StudyReq & { round?: number; view?: "next" | "sent"; run?: number; place?: string; fill?: boolean }) => call<CommandPreview>("/api/sweeps/launcher/commands", req),
   /** SM-E4: one run started now, apart from every round (the saved study) */
+  /** FIN-1 B2: the tried run is not run again when its round is sent (on), or is as any other */
+  countTried: (study_path: string, id: string, on: boolean) => call<{ id: string; round: number; count: boolean }>("/api/sweeps/launcher/try/count", { study_path, id, on }),
   tryRun: (study_path: string, view: "next" | "sent", run?: number) => call<TryRun>("/api/sweeps/launcher/try", { study_path, view, ...(run ? { run } : {}) }),
   /** collect false (EV4's live table): read only - nothing written */
   /** B7: a round whose rows came back with other inputs - counted by the runs' numbers, left out, or neither (saved in the study) */

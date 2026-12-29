@@ -12,7 +12,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { Icon } from "../../icons";
-import { editStudy, setNotCounted, isUnsaved, reqOf, useStudyPanel } from "../../sweeps/studyStore";
+import { editStudy, setNotCounted, setStar, starredOf, isUnsaved, reqOf, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notify, notifyError } from "../../sweeps/notify";
 import { planColumns } from "../../sweeps/setup";
@@ -31,7 +31,7 @@ import { saveStudyDialog } from "./StudyPanel";
 /** What the bar and the table share: which round is shown, its row, its page. */
 export interface TableState {
   view: View; setView: (v: View) => void; sel: number | null; setSel: (n: number | null) => void; page: number; setPage: (p: number) => void;
-  next: NextTable; sent: { t: SentTable | null; error: string }; only: "" | "failed"; setOnly: (o: "" | "failed") => void; again: () => void;
+  next: NextTable; sent: { t: SentTable | null; error: string }; only: "" | "failed" | "starred"; setOnly: (o: "" | "failed" | "starred") => void; again: () => void;
   /** *Each run alone*: a row per run instead of a row per set */
   each: boolean; setEach: (on: boolean) => void;
 }
@@ -285,6 +285,14 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
   );
 }
 
+/** FIN-1 C6: a run's star - to find it again (*Starred only*, Rounds so far). */
+export function Star({ round, run, on }: { round: number; run: number; on: boolean }) {
+  const t = useT();
+  const label = t(on ? "ctUnstarRun" : "ctStarRun", { n: String(run) });
+  return <button type="button" className={`iconbtn sm rt-star-btn${on ? " on" : ""}`} aria-pressed={on} title={label} aria-label={label}
+    onClick={(e) => { e.stopPropagation(); setStar(round, run, !on); }}><Icon.Star width={14} height={14} /></button>;
+}
+
 /** EV4: the last round sent - each run's state (waiting / running / done / failed, with the reason, / no results), its time
  *  and its own log; the round's check (sent, back, failed, rows of no run, duplicates, outputs no row has); *Re-run
  *  failed* and *Merge again*. Polled while the round runs (read only: nothing written). */
@@ -298,6 +306,7 @@ function Sent({ s, onLimit }: { s: TableState; onLimit: () => void }) {
   const why = useRunWhy();
   // U6: a run that takes far longer than the others is marked, not ended
   const waiting = useStudyPanel((x) => x.loopProgress?.now?.waiting ?? 0);              // waiting is not running (U4)
+  const starred = useStudyPanel((x) => (tb ? starredOf(x.study, tb.round).join(",") : "")), stars = starred ? starred.split(",").map(Number) : [];
   const slowRuns = useStudyPanel((x) => x.loopProgress?.now?.slow);
   const slow = new Map((slowRuns ?? []).map((x) => [x.run_id, x]));
   const cols = useOrder(tb?.columns ?? []);
@@ -319,7 +328,7 @@ function Sent({ s, onLimit }: { s: TableState; onLimit: () => void }) {
     try { setLog({ run, text: (await studyApi.runLog(path, run)).text }); } catch (e) { notifyError(e); }
   };
   const whys = tb.rows.some((r) => r.why);
-  const wide = 4 + (tb.tables.length ? 1 : 0) + cols.length + (whys ? 1 : 0);
+  const wide = 5 + (tb.tables.length ? 1 : 0) + cols.length + (whys ? 1 : 0);
   return (
     <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"}>
       <div className="rt-head">
@@ -332,15 +341,17 @@ function Sent({ s, onLimit }: { s: TableState; onLimit: () => void }) {
           {!!rep.skipped?.rows && <span className="nr-skipped"> · {t("nrSkipped", { n: rep.skipped.rows })} <bdi dir="ltr" className="mono">{rep.skipped.where.map((w) => `${w.file.split(/[\\/]/).pop() ?? w.file}: ${w.lines.join(", ")}`).join("; ")}</bdi></span>}</p>
           : <p className="card-meta cp-run-states" role="status">{t("cpRunsCount", { k: tb.round, done: tb.status.counts.done, sub: tb.status.counts.submitted, failed: tb.status.counts.failed, missing: tb.status.counts.missing })}</p>}
         <span className="spacer" />
-        {(tb.again > 0 && tb.all > PAGE || s.only === "failed") && <button className={`btn outline sm rt-only${s.only ? " on" : ""}`} aria-pressed={!!s.only}
-          onClick={() => { s.setOnly(s.only ? "" : "failed"); s.setPage(0); }}>{t("rtOnlyFailed", { n: tb.again })}</button>}
+        {(tb.again > 0 && tb.all > PAGE || s.only === "failed") && <button className={`btn outline sm rt-only${s.only === "failed" ? " on" : ""}`} aria-pressed={s.only === "failed"}
+          onClick={() => { s.setOnly(s.only === "failed" ? "" : "failed"); s.setPage(0); }}>{t("rtOnlyFailed", { n: tb.again })}</button>}
+        {(stars.length > 0 || s.only === "starred") && <button className={`btn outline sm rt-starred${s.only === "starred" ? " on" : ""}`} aria-pressed={s.only === "starred"}
+          onClick={() => { s.setOnly(s.only === "starred" ? "" : "starred"); s.setPage(0); }}>{t("ctStarredOnly", { n: stars.length })}</button>}
         {tb.again > 0 && <button className="btn outline sm nr-rerun" disabled={busy || live} onClick={() => { void act("rerun"); }}>{t("nrRerun", { n: tb.again })}</button>}
         {/* B2: while the round runs it is *More ▸ Read the results now* */}
         {!live && <button className="btn outline sm nr-merge" disabled={busy} title={t("nrMergeTip")} onClick={() => { void act("merge"); }}>{t("nrMergeAgain")}</button>}
       </div>
       <div className="sw-table-wrap rt-wrap">
         <table className={`sw-table rt-table${whys ? " has-why" : ""}`}>
-          <thead><tr><th className="num">#</th>{tb.tables.length > 0 && <th>{t("nrTable")}</th>}
+          <thead><tr><th className="rt-star" aria-label={t("ctStar")} /><th className="num">#</th>{tb.tables.length > 0 && <th>{t("nrTable")}</th>}
             {cols.map((x) => <th key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{x.name}</bdi></th>)}
             {whys && <th className="rt-why">{t("plWhy")}</th>}<th>{t("nrState")}</th><th className="num">{t("nrTime")}</th><th className="rt-state">{t("rtLogResult")}</th></tr></thead>
           <tbody>{tb.rows.map((r) => {
@@ -350,7 +361,7 @@ function Sent({ s, onLimit }: { s: TableState; onLimit: () => void }) {
             return (
               <Fragment key={run.run_id}>
                 <tr data-n={r.n} data-run={run.run_id} data-state={run.state} data-live={st} aria-selected={s.sel === r.n} className={s.sel === r.n ? "sel" : ""} onClick={() => s.setSel(r.n)}>
-                  <td className="num">{r.n}</td>{tb.tables.length > 0 && <td>{r.table}</td>}
+                  <td className="rt-star"><Star round={tb.round} run={r.n} on={stars.includes(r.n)} /></td><td className="num">{r.n}</td>{tb.tables.length > 0 && <td>{r.table}</td>}
                   {cols.map((x) => <td key={x.name} className={x.numeric ? "num" : ""}><bdi dir="ltr">{cellText(r.values[x.name]) || "–"}</bdi></td>)}
                   {whys && <Why why={r.why} />}
                   <td className={bad ? "sw-error" : st === "done" ? "rt-done" : st === "file" ? "card-meta" : ""}>{t(st === "file" ? "rvWaitsFile" : `nrState_${st}` as TKey)}{slow.has(run.run_id) && <> <span className="sw-warn-txt rt-slow">{t("rvSlow", { t: howLong(t, slow.get(run.run_id)!.seconds), m: howLong(t, slow.get(run.run_id)!.median_s) })}</span> <button className="linklike rt-limit" onClick={onLimit}>{t("rvLimit")}</button></>}{run.code && st !== "stopped" && st !== "not_started" ? ` (${run.code})` : ""}{(run.reason || run.why) && st !== "stopped" && st !== "not_started" ? <span className="nr-reason" dir="auto">: {why(run)}</span> : null}</td>

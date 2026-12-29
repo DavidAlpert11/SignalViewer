@@ -4,11 +4,11 @@
    the suggested sets and the maps they are marked on (a table open), or what round 1 will run. */
 import { noResultSaid } from "../../sweeps/stripText";
 import { useEffect, useState, type ReactNode } from "react";
-import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
+import { fmtInt, fmtNum, useT, type TFn, type TKey } from "../../i18n";
 import type { Tab } from "./RunMore";
 import { useApp } from "../../store";
 import { useStudy, useSweeps } from "../../sweeps/state";
-import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
+import { setRoundNote, showStudyTable, starredOf, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
@@ -18,8 +18,9 @@ import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain, ProposeSide } from "./NextRunsView";
 import { Round1Count } from "./RunPanel";
+import { Field } from "./Field";
 import BestRun from "./BestRun";
-import RunTable, { type TableState } from "./RunTable";
+import RunTable, { Star, type TableState } from "./RunTable";
 
 /** onLimit: to a run's time limit; how: how the round is chosen, above its runs. */
 export default function NextTabs({ table, tab, setTab, onLimit, how }: { table: TableState; tab: Tab; setTab: (t: Tab) => void; onLimit: () => void; how: ReactNode }) {
@@ -74,6 +75,14 @@ function chosenBy(h: StudyRound | undefined, k: number): TKey {
   return k === 1 ? "nrBy_start" : "nrBy_near";
 }
 
+/** FIN-1 B2: a run tried before the round and asked to be counted in it - it was, or it was run again, and why. */
+function trialSaid(t: TFn, x: NonNullable<StudyRound["trial"]>[number]): string {
+  const n = String(x.run);
+  if (x.counted) return t("ctWas", { n });
+  if (!Array.isArray(x.why)) return t(x.why === "not_in_round" ? "ctNotInRound" : "ctPlace", { n });
+  return t("ctAgain", { n, what: x.why.map((w) => t(`ctWhat_${w}` as TKey)).join(", ") });
+}
+
 /** A change, short and with no powers of ten: -0.00024. */
 const shortNum = (v: number): string => (Math.abs(v) >= 1e-6 && Math.abs(v) < 1e6 ? String(+v.toPrecision(3)) : v.toExponential(1));
 
@@ -107,7 +116,7 @@ function Rounds() {
       <div className="sw-table-wrap">
         <table className="sw-table lp-rounds">
           <thead><tr><th>{t("nrRound")}</th><th>{t("nrChosen")}</th><th className="num">{t("nrCame")}</th>
-            <th className="num">{t("tpDtFailed")}</th><th className="num">{t(weighted ? "nrScoreThen" : "nrBestThen")}</th><th className="num">{t("lpChange")}</th><th /></tr></thead>
+            <th className="num">{t("tpDtFailed")}</th><th className="num">{t(weighted ? "nrScoreThen" : "nrBestThen")}</th><th className="num">{t("lpChange")}</th><th>{t("ctNote")}</th><th /></tr></thead>
           <tbody>{ks.map((k) => {
             const h = study.history?.find((x) => x.round === k);
             const pt = p?.points.find((x) => x.round === k);
@@ -128,20 +137,37 @@ function Rounds() {
               <tr key={k} data-round={k} data-samples={pt?.samples || h?.strategy === "samples" ? "1" : undefined}
                 className={pt?.samples || h?.strategy === "samples" ? "nr-samples" : undefined}>
                 <td>{k}{pt?.counted === false && <span className="hint nr-not-counted"> · {t("tpNotCounted")}</span>}</td>
-                <td>{t(chosenBy(h, k))}</td>
+                <td>{t(chosenBy(h, k))}{h?.trial?.map((x) => <span key={x.run} className="hint nr-trial" data-counted={x.counted ? "1" : "0"}>{trialSaid(t, x)}</span>)}</td>
                 <td className="num">{h && onlyWritten(h) ? <span className="hint">{t("nrOnlyWritten", { n: fmtInt(props.length, lang) })}</span> : h ? t("rvBack", { n: fmtInt(on?.back ?? back, lang), of: fmtInt(props.length, lang) }) : pt ? fmtInt(pt.runs, lang) : "–"}</td>
                 <td className={`num${out.failed ? " sw-error" : ""}`}>{h ? noResultSaid(t, out) : "–"}</td>
                 <td className="num">{best === null ? "–" : fmtNum(say(best), lang, weighted ? 4 : 5)}</td>
                 <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{newGoal ? <span className="hint" title={t("nrNewGoalHint")}>{t("nrNewGoal")}</span> : d === null ? "" : d === 0 ? t("lpSame") : shortNum(weighted ? -d : d)}</td>
+                <td className="nr-note"><Field value={typeof study.round_notes?.[k] === "string" ? study.round_notes[k] : ""} label={t("ctNoteOf", { k: String(k) })} ph={t("ctNotePh")} onDone={(v) => setRoundNote(k, v)} /></td>
                 <td><button className="linklike nr-open" disabled={!f} onClick={() => { if (f) void showStudyTable(f.table, k).catch(notifyError); }}>{t("nrOpen")}</button></td>
               </tr>
             );
           })}</tbody>
         </table>
       </div>
+      <Starred open={(k) => { const f = files[k]; return f ? () => { void showStudyTable(f.table, k).catch(notifyError); } : undefined; }} />
       {p && p.points.length > 0 && <ConvergenceChart p={p} />}
     </div>
   );
+}
+
+/** FIN-1 C6: the starred runs of every round, with their values: found again however many rounds came since. */
+function Starred({ open }: { open: (round: number) => (() => void) | undefined }) {
+  const t = useT();
+  const study = useStudyPanel((s) => s.study);
+  const runs = (study?.history ?? []).flatMap((h) => starredOf(study, h.round).map((n) => ({ k: h.round, n, values: h.proposals.find((x) => x.run_index === n)?.values })).filter((x) => x.values));
+  if (!runs.length) return null;
+  return (
+    <div className="nr-starred"><b>{t("ctStarred")}</b>
+      <ul>{runs.map((x) => {
+        const go = open(x.k);
+        return <li key={`${x.k}|${x.n}`} data-run={x.n}><Star round={x.k} run={x.n} on /> {t("ctRunOf", { n: String(x.n), k: String(x.k) })}: <bdi dir="ltr">{Object.entries(x.values!).filter(([, v]) => v !== null).map(([c, v]) => `${c} = ${String(v)}`).join(", ")}</bdi>
+          {go && <> <button className="linklike" onClick={go}>{t("nrOpen")}</button></>}</li>;
+      })}</ul></div>);
 }
 
 /** The maps with the suggested sets (a table of the study open), or what round 1 will run. */

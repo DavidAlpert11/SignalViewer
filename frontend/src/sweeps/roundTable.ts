@@ -2,7 +2,7 @@
    it is now, a page at a time, nothing written) and the last round sent (its runs' states, polled while it runs). */
 import { useEffect, useMemo, useState } from "react";
 import { studyApi } from "./studyApi";
-import { useStudyPanel } from "./studyStore";
+import { starredOf, useStudyPanel } from "./studyStore";
 import type { RoundTable, SentTable, Study } from "./studyTypes";
 
 export const PAGE = 100;
@@ -44,22 +44,25 @@ export function useNextTable(page: number, again = 0): NextTable {
 }
 
 /** The last round sent: read again every 1.5 s while it runs. again: a number that changes when it must be read anew. */
-export function useSentTable(on: boolean, page: number, only: "" | "failed", again: number): { t: SentTable | null; error: string } {
+export function useSentTable(on: boolean, page: number, only: "" | "failed" | "starred", again: number): { t: SentTable | null; error: string } {
   const path = useStudyPanel((x) => x.path);
   const running = useStudyPanel((x) => !!x.loopProgress?.running);
   const at = useStudyPanel((x) => `${x.study?.history?.length ?? 0}|${x.loopProgress?.points.length ?? 0}`);
   const [out, setOut] = useState<{ t: SentTable | null; error: string }>({ t: null, error: "" });
+  // (the stars are the page's, saved or not: it says which runs)
+  const round = out.t?.round ?? 0;
+  const stars = useStudyPanel((x) => (only === "starred" ? starredOf(x.study, round).join(",") : ""));
   const live = running || !!out.t?.live;
   useEffect(() => {
     if (!on || !path) return;
     let here = true, timer = 0;
     const tick = async () => {
-      try { const t = await studyApi.roundSent(path, { offset: page * PAGE, limit: PAGE }, only); if (here) setOut({ t, error: "" }); }
+      try { const t = await studyApi.roundSent(path, { offset: page * PAGE, limit: PAGE }, only === "failed" ? only : "", only === "starred" ? stars.split(",").filter(Boolean).map(Number) : undefined); if (here) setOut({ t, error: "" }); }
       catch (e) { if (here) setOut((o) => ({ t: o.t, error: e instanceof Error ? e.message : String(e) })); }
       if (here && live) timer = window.setTimeout(() => { void tick(); }, 1500);
     };
     void tick();
     return () => { here = false; window.clearTimeout(timer); };
-  }, [on, path, page, only, live, at, again]);
+  }, [on, path, page, only, stars, live, at, again]);
   return out;
 }

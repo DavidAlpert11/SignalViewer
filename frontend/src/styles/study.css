@@ -475,6 +475,13 @@
 .su-cmd.off { color: var(--muted); }
 .su-tried { background: var(--panel); }
 .su-tried p { margin: 0; }
+.nr-trial { display: block; }
+.nr-note .su-in { width: 100%; min-width: 180px; }
+.nr-starred ul { margin: var(--sp-1) 0 0; padding: 0; list-style: none; }
+.rt-table th.rt-star, .rt-table td.rt-star { width: 28px; padding-inline: var(--sp-1); }
+.rt-star-btn { color: var(--muted); }
+.rt-star-btn.on { color: var(--amber); }
+.rt-star-btn.on svg { fill: currentColor; }
 .su-tried-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 /* D3: a set's row, and its runs one by one under it */
 .rt-table .rt-runs { text-align: start; width: 1%; }

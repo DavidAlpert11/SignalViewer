@@ -802,4 +802,10 @@ export const en = {
   stcW_judge_worst: "its worst scenario", stcW_judge_mean: "the mean of the scenarios", stcW_judge_median: "the median of the scenarios", stcW_judge_p90: "the 90 % of the scenarios", stcW_judge_best: "its best scenario",
   stcW_way_near: "by the limits and the goal", stcW_way_genetic: "genetic", stcW_way_pool: "the next of the values typed", stcW_way_left: "all that are left", stcW_way_external: "my own optimizer", stcW_way_manual: "by hand",
   stcW_worst: "the worst of them", stcW_mean: "their mean", stcW_median: "their median", stcW_p90: "their 90 %",
+  // FIN-1 B2, C6: the tried run counted in its round, a round's note, a run's star
+  ctGo: "Count it in round {k}", ctTip: "This run is not run again when round {k} is sent: its result is taken as it is. If the command, the program or the values change before that, it is run again.",
+  ctCounted: "It counts in round {k}: this run will not be run again.", ctNot: "Do not count it", ctWas: "Run {n} was tried before and not run again.", ctAgain: "Run {n} was tried before and run again. Changed since: {what}.",
+  ctNotInRound: "The run that was tried is not in this round, so it was not counted.", ctPlace: "Run {n} was tried before and run again: its result could not be put in the round for sure.",
+  ctWhat_command: "the command", ctWhat_program: "the program", ctWhat_values: "the values", ctWhat_files: "the program's input files", ctWhat_read: "how results are read",
+  ctNote: "Note", ctNoteOf: "Note of round {k}", ctNotePh: "Why this round", ctStar: "Star", ctStarRun: "Star run {n}", ctUnstarRun: "Remove the star of run {n}", ctStarredOnly: "Starred only ({n})", ctStarred: "Starred runs", ctRunOf: "Run {n}, round {k}",
 };

@@ -107,11 +107,28 @@ def launcher_try(req: TryReq):
         fail(409, str(e))
 
 
+class CountReq(StudyReq):
+    id: str                                # which try (its answer's `count.id`)
+    on: bool = True
+
+
+@router.post("/api/sweeps/launcher/try/count")
+def launcher_try_count(req: CountReq):
+    """FIN-1 B2 *Count it in round 1*: the tried run is not run again when its round is sent; on false: it is, as any other."""
+    if req.study is not None:
+        fail(400, "The launcher runs only a saved study: save it, then send study_path.")
+    try:
+        return launcher.count_tried(study_of(req), req.id, req.on)
+    except (launcher.LauncherError, OSError) as e:
+        fail(409, str(e))
+
+
 class RoundTableReq(StudyReq):
     view: str = "next"                     # "next": the round about to be sent, with the user's changes | "sent": the last one
     offset: int = 0
     limit: int = 100
     only: str = ""                         # sent: "failed" - the runs that failed or gave no result
+    runs: Optional[List[int]] = None       # sent: only the runs of these numbers (the starred ones: the page has them, saved or not)
     ask: bool = False                      # my optimizer run now for the round (its answer is kept, and sent)
 
 
@@ -125,7 +142,7 @@ def round_table(req: RoundTableReq):
     if req.study is not None and not req.study_path:
         s.path = ""
     try:
-        return loop.round_table(s, req.view, req.offset, req.limit, req.only, req.ask)
+        return loop.round_table(s, req.view, req.offset, req.limit, req.only, req.ask, req.runs)
     except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
         fail(409, str(e))
 

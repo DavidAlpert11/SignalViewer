@@ -25,7 +25,7 @@ from svcore.atomic import atomic_write
 from svcore.launch import places
 
 DROP = ("history", "recordings", "workspace", "view", "demo", "template", "ready_tables", "tables_not_counted", "table_doubles", "chosen", "my_conclusion",
-        *studies.ROUND_CHOICES)     # a choice about a round goes with the rounds
+        *studies.ROUND_CHOICES, *studies.ROUND_SAID)     # a choice about a round goes with the rounds
 MAX_FILE = 1_000_000
 _REF = re.compile(r"\{\{study_dir\}\}[/\\]([^\s\"'{}<>|]+)")
 
