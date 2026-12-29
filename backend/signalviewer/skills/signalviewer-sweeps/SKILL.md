@@ -104,7 +104,10 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - Farm: `--run-on farm` writes `launcher.submit_returns: "done"` (a farm's launcher that returns when its runs are
      done); without a farm key a command per run would run as a pool on this PC.
    - The stop: `--stop-rounds N`, `--stop-converge N [--stop-converge-pct P]`, `--stop-target X`, `--stop-runs N`,
-     `--stop-hours H`, or `--no-stop`. The judge: `--judge mean`. Design choices: `--options auto|tree.json|none`,
+     `--stop-hours H`, or `--no-stop`. A set number instead: `study-loop STUDY --rounds 5` (exactly 5 rounds, also
+     when nothing gets better; a target and hours still stop) or `--total-runs 2000` (the last round smaller); saved in
+     the study with `--set next.run=rounds --set next.rounds=5` (or `runs`, `next.runs`). Several smaller rounds find
+     more than one big one (152 runs: 4 rounds of 38 beat 1 of 152). The judge: `--judge mean`. Design choices: `--options auto|tree.json|none`,
      `--drop-branch "controller=LQR"`, `--branch-rule 20,3`. Any other field: `--set next.genetic.population=40` - a field no study has, a wrong kind
      of value or a path into a list is refused (exit 1, the file unchanged) with the flag to use.
    - Scenarios for each proposed point (every engine): `--scenarios all` (the default: each point in every

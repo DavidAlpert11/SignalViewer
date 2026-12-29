@@ -41,6 +41,7 @@ export const he: typeof en = {
   hx_changes_by_itself: "מתעדכן מעצמו",
   hx_check_no_inputs: "עדיין שום דבר לא משתנה: צריך עמודה שבוחרים אותה (שם וערכים להריץ).",
   hx_check_no_values: "ל-{column} עדיין אין ערכים להריץ, למשל 20, 40, 60.",
+  hx_check_big_round: "כמה סבבים קטנים מוצאים יותר מסבב גדול אחד: {rounds} סבבים של {size} צירופים במקום סבבים של {n}.",
   hx_check_not_sent: "ל-{column} עדיין אין ערכים: היא לא תישלח.",
   hx_check_values: "{column}: {why}",
   hx_check_which_step: "{column}: מ-{start} עד {end} - באיזו קפיצה?",

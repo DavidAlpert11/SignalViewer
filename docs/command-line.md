@@ -576,6 +576,7 @@ signalviewer-cli study-example one_at_a_time --out try --json             # one 
 signalviewer-cli study-show  try/one_at_a_time.svstudy.json --json        # the space, round 1, the engine, the run, the stop, the best
 signalviewer-cli study-set   try/one_at_a_time.svstudy.json --strategy genetic --stop-rounds 3 --workers 4
 signalviewer-cli study-loop  try/one_at_a_time.svstudy.json --yes --local --timeout 600   # round after round, to the stop
+signalviewer-cli study-loop  drones.svstudy.json --yes --rounds 5                  # exactly 5 rounds (--total-runs 2000: runs in all)
 signalviewer-cli study-pool  drones.svstudy.json --pick first --n 20     # how many the values make; what round 1 takes
 signalviewer-cli study-submit drones.svstudy.json [--yes] [--clean]      # sends the round (--clean: empties its results folder)
 signalviewer-cli study-merge drones.svstudy.json [--round K]             # Read the results now: what has come back (a running round too); its check

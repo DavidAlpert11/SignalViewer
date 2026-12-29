@@ -315,7 +315,10 @@
      },
      "description": "W4, *Look closer around ★* (svcore/around.py), with `strategy` near. Optional."
     },
-    "run": {"enum": ["round", "converge"], "description": "SWP-1: what the Run screen's button does - one round (absent), or one round after another until a stop condition."},
+    "run": {"enum": ["round", "converge", "rounds", "runs"], "description": "SWP-1 / SWP-5: what one press of Run does - one round (absent), `rounds` rounds, `runs` runs in all, or round after round until a stop condition (converge)."},
+    "rounds": { "type": "integer", "minimum": 1, "description": "SWP-5, `run: rounds`: exactly so many rounds (a target and hours still stop)" },
+    "runs": { "type": "integer", "minimum": 1, "description": "SWP-5, `run: runs`: so many runs in all, the last round smaller (whole combinations)" },
+    "batch_in": { "enum": ["runs"], "description": "SWP-5: `batch` was typed as a number of runs (the page shows runs; absent: combinations)" },
     "strategy_before": {"type": "string", "description": "T3: the way the study had before `strategy` left; it goes back to it once the last ones are sent (missing: near the best). Optional."},
     "not_typed": {
      "type": "object",
