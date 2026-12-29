@@ -131,6 +131,7 @@ export function Advanced({ children, onClose }: { children?: React.ReactNode; on
           {where !== "pc" && <p className="card-meta">{t(where === "wrapper" ? "suWrapperHint" : "suFarmHint")}</p>}
           {where === "wrapper" && <button className="btn outline sm su-wrapper-copy" onClick={() => { void copyWrapper(); }}>{t("suWrapperCopy")}</button>}
           {where !== "pc" && <RoundEnds farm={where === "farm"} />}
+          <RunOn place="advanced" />
         </section>
         <section data-group="reading" aria-label={t("rnReading")}><h4>{t("rnReading")}</h4><ResultsMore /></section>
         {children}
@@ -261,7 +262,9 @@ function StartsIn({ k }: { k: number }) {
 }
 
 /** RMT-1: which computer runs the rounds. The study says only a name; how that computer is reached is this computer's own. */
-function RunOn() {
+/** place: on the page only for whoever has another computer (or a study that names one); till then it is added in *Advanced*, *Where it runs* -
+ *  a line everybody would see took the runs' table out of sight. */
+function RunOn({ place }: { place: "page" | "advanced" }) {
   const t = useT();
   const on = useStudyPanel((x) => x.study?.launcher?.run_on);
   const path = useStudyPanel((x) => x.path);
@@ -273,6 +276,7 @@ function RunOn() {
   const c = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
   const choose = (to: string) => editStudy((x) => { const l = { ...(x.launcher ?? {}) }; if (to) l.run_on = to; else delete l.run_on; return { ...x, launcher: l }; });
   const lost = !!c && !!path && !folderFor(c.folders, path);
+  if ((place === "page") !== (all.length > 0 || !!name)) return null;
   return (
     <div className="rn-row rn-on">
       <span className="rn-label">{t("farRunOn")}</span>
@@ -308,7 +312,7 @@ export function RunHow({ k, children }: { k: number; children: React.ReactNode }
       {children}
       {runWhere(study) === "pc" && <StartsIn k={k} />}
       <ResultsRow k={k} />
-      <RunOn />
+      <RunOn place="page" />
     </section>
   );
 }

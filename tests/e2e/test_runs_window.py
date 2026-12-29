@@ -250,7 +250,9 @@ def test_on_another_computer(pg, tmp_path, server):  # noqa: F811
     aim = _study(share / "a", "aim")
     try:
         _open(pg, aim)
-        on = pg.locator(".su-run-on")
+        assert pg.locator(".su-run-on").count() == 0                                  # one computer: the page has no line for it
+        pg.locator(".sw-run .rn-adv-btn").click()
+        on = pg.locator(".rn-adv [data-group=where] .su-run-on")
         on.scroll_into_view_if_needed()
         _shots(pg, "run_on_here")
         on.select_option(label="Add a computer…")
@@ -272,6 +274,10 @@ def test_on_another_computer(pg, tmp_path, server):  # noqa: F811
         _shots(pg, "add_checked")
         win.locator(".fa-add").click()
         win.wait_for(state="detached")
+        on = pg.locator(".rc-how .su-run-on")                                         # from now on it stands beside the command
+        on.wait_for()
+        assert pg.locator(".rn-adv .su-run-on").count() == 0
+        pg.locator(".sw-run .rn-adv-btn").click()
         assert on.input_value() == "lab pc" and "small round first" in plain(pg.locator(".su-run-on-said").inner_text())
         _shots(pg, "run_on_there")
 
