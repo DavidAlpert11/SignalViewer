@@ -42,6 +42,9 @@ git tag vX.Y.Z && git push origin vX.Y.Z           # the build does the rest: a 
 git push origin --delete <each old branch>          # first check: git rev-list --count origin/main..origin/<branch> is 0
 ```
 
+   He may also make the tag on GitHub's site (*Draft a new release* > *Publish*, his usual way): the empty page becomes the preview by itself
+   (since 1.65.1; the build of 1.65.0 refused it). Until then, a quarter of an hour, that page is *Latest* with no files.
+
 10. **What the tag's build does by itself (TST-1, owner 2026-12-27) - tell him:**
     - **After about 15 minutes: a preview.** The packages open and the core tests passed: the page *Signal Viewer X.Y.Z (preview)* stands on
       GitHub, marked *Pre-release*, with every file. He may share its link. No installed copy is offered it (no `latest.json`).

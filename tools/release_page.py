@@ -7,7 +7,10 @@
       the page's files must be the folder's, byte for byte (GitHub's own sha256); latest.json (and its .sig) go up, and only then the page
       becomes the release and the latest one. Nothing is uploaded again, nothing was built again.
 
-A release that is out is never touched: what is wrong in it is fixed by a new number."""
+The tag may also be made on GitHub's site, with a published page and no file on it (the owner's way): that page becomes the preview, and what he
+wrote on it stays.
+
+A release that is out - one with files - is never touched: what is wrong in it is fixed by a new number."""
 import argparse
 import hashlib
 import json
@@ -85,16 +88,19 @@ def preview(a):
         tag_is_here(a)
     old = page(a.tag, a.repo)
     files = [os.path.join(a.folder, n) for n in names]
-    if old and not old["isPrerelease"] and not old["isDraft"]:
+    if old and old["assets"] and not old["isPrerelease"] and not old["isDraft"]:
         sys.exit(f"{a.tag} is already a release: its files stay as they are. A change gets a new number.")
     if old and START in old["body"] and f"commit {a.commit}" not in old["body"]:
         sys.exit(f"{a.tag} already shows a preview of another commit, and somebody may have it: give the change a new number "
                  "(or delete that page on GitHub first, and start this run again).")
-    notes = notes_file(PREVIEW.format(commit=a.commit) + WHICH.format(v=a.version, repo=a.repo, tag=a.tag))
+    text = PREVIEW.format(commit=a.commit) + WHICH.format(v=a.version, repo=a.repo, tag=a.tag)
+    said = old["body"].replace("\r\n", "\n") if old else ""
+    notes = notes_file(said if START in said else text + (f"\n{said}" if said.strip() else ""))      # (its own words are there already: this run was started again)
     title = f"Signal Viewer {a.version} (preview)"
-    if old:                                                              # the whole run was started again: the page shows the files of this one
-        gh("release", "upload", a.tag, *files, "--clobber", "-R", a.repo)
+    if old:                                                              # made on the site with the tag, or the whole run was started again: the page shows the files of this one
+        # a preview first, then its files: a page with files and no such mark is a release, and an upload cut off would leave one
         gh("release", "edit", a.tag, "--prerelease", "--draft=false", "--title", title, "--notes-file", notes, "-R", a.repo)
+        gh("release", "upload", a.tag, *files, "--clobber", "-R", a.repo)
     else:
         gh("release", "create", a.tag, *files, "--prerelease", "--target", a.commit, "--title", title, "--notes-file", notes, "--generate-notes", "-R", a.repo)
     print(f"{a.tag}: a preview with {len(names)} files")

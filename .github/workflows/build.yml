@@ -1,7 +1,7 @@
 # One build, two marks (TST-1, owner 2026-12-27): the packages for Windows, Linux and macOS are made once, beside the tests. When they open and
 # the core tests passed they are a PREVIEW to share (about a quarter of an hour); when every test passed, the SAME files are the release.
 #
-#   Release:       push a tag such as v1.3.0. Core + packing green -> a pre-release on GitHub with every file, the word preview on the page only and
+#   Release:       push a tag such as v1.3.0 (or make it on the site: its empty page becomes the preview). Core + packing green -> a pre-release on GitHub with every file, the word preview on the page only and
 #                  no latest.json (no installed app is offered it). All green -> the same files become the release, latest.json made and signed
 #                  then, PyPI then. Red -> it stays a preview, and the fix gets a new number. (tools/release_page.py)
 #   Run manually:  Actions -> build -> Run workflow: everything is built and tested and NOTHING is published; the files are in the run's

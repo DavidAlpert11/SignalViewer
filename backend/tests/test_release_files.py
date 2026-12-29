@@ -215,6 +215,23 @@ def test_what_is_released_is_never_touched_and_a_moved_tag_publishes_nothing(pag
     assert page.at["isPrerelease"]
 
 
+@pytest.mark.parametrize("wrote", ["", "What I wrote.\r\n"])
+def test_an_empty_page_made_on_the_site_with_the_tag_becomes_the_preview(page, wrote):
+    """1.65.0: the owner makes the tag on GitHub's site, which publishes a page with no file. It was taken for a release that is out."""
+    page.at = {"isDraft": False, "isPrerelease": False, "assets": [], "body": wrote}
+    page.run("preview")
+    assert page.at["isPrerelease"] and len(page.at["assets"]) == 4 and "This is a preview" in page.at["body"] and wrote.strip() in page.at["body"]
+    assert page.did[-2:] == [("release", "edit"), ("release", "upload")]       # no moment in which it is a release with some of its files
+    before = page.at["body"]
+    page.run("preview")                                                       # started again: nothing is written twice, nothing is lost
+    assert page.at["body"] == before
+    (page.out / "latest.json").write_text("{}")
+    page.run("release")
+    assert not page.at["isPrerelease"] and "preview" not in page.at["body"].lower() and wrote.strip() in page.at["body"]
+    with pytest.raises(SystemExit, match="already a release"):
+        page.run("preview")
+
+
 def test_installer_records_its_source_folder():
     iss = open(os.path.join(ROOT, "installer", "SignalViewer.iss"), "rb").read()
     assert iss.startswith(b"\xef\xbb\xbf")                           # Inno Setup reads it as ANSI without the BOM
