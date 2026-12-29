@@ -207,6 +207,31 @@ def listing(folder: str, examples: List[str], lab: Optional[str] = None) -> List
     return out + sorted(mine, key=lambda e: e["name"].lower())
 
 
+def left_out(study: Dict[str, Any], saved: str, study_folder: str = "") -> Dict[str, Any]:
+    """What a template does not hold of the study it was saved from, and what in it is only this computer's (B1):
+    {results: [its results files], rounds: how many, only_here: [full paths]}."""
+    with open(saved, encoding="utf-8") as f:
+        d = json.load(f)
+    files = (d.get("template") or {}).get("files") or {}
+    only: List[str] = []
+
+    def walk(v: Any) -> None:
+        if isinstance(v, str):
+            if full_path(v.strip()) and v.strip() not in only:
+                only.append(v.strip())
+        elif isinstance(v, (list, dict)):
+            for x in (v.values() if isinstance(v, dict) else v):
+                walk(x)
+    walk({k: v for k, v in d.items() if k != "template"})
+    results: List[str] = []
+    for i, t in enumerate(study.get("tables") or []):
+        for p in (t.get("paths") or []) if isinstance(t, dict) else []:
+            if p != NEW_PATHS.format(t.get("id") or f"T{i + 1}") and "round_" not in p:
+                results.append(os.path.basename(p))
+    results += [os.path.basename(str(x["path"])) for x in study.get("ready_tables") or [] if isinstance(x, dict) and x.get("path")]
+    return {"results": list(dict.fromkeys(n for n in results if n not in files)), "rounds": len(study.get("history") or []), "only_here": only}
+
+
 def start(path: str) -> Dict[str, Any]:
     """A new study from a template: {study (no rounds, no workspace - and no file yet), files: the companions}."""
     try:

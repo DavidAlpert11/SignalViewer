@@ -258,3 +258,13 @@ def test_a_new_study_saved_beside_one_with_rounds_counts_none_of_them(tmp_path):
     # alone in a folder it keeps the plain names
     alone = studies.save_edits(str(tmp_path / "other" / "beta.svstudy.json"), new, None)
     assert alone["study"]["tables"][0]["paths"] == ["next/round_*/collected_T1.csv"]
+
+
+def test_saving_a_template_says_what_is_not_in_it_and_what_only_this_computer_has(tmp_path):
+    d = _run_study(tmp_path / "old")
+    d["launcher"]["sim_exe"] = "C:/tools/sim.exe"
+    d["launcher"]["submit"] = ["{{sim_exe}}"]
+    home = str(tmp_path / "old")
+    path = study_templates.save(str(tmp_path / "tpl"), "t", d, home)
+    got = study_templates.left_out(d, path, home)
+    assert got["results"] == ["results_old.csv"] and got["rounds"] == 1 and got["only_here"] == ["C:/tools/sim.exe"]

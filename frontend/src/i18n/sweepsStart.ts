@@ -117,5 +117,6 @@ export const en = {
   svMissing1: "1 file is missing", svMissingN: "{n} files are missing",
   svNotFound: "{name} was not found at {full}", svLocate: "Locate", svLeaveOut: "Leave it out",
   svLocateTitle: "The folder with the missing files", svFound: "Found {n} of {of}. Save the study to keep it.", svNoneFound: "None of the missing files is in {folder}.",
+  svNotIn: "Not in it: {list}.", svOnlyHere: "Only on this computer: {list}", svRounds1: "its round", svRoundsN: "its {n} rounds",
   svTypo: "not known. Did you mean {meant}?", svTypoThere: "{meant} is set already.", svUse: "Use {meant}", svKeep: "Keep it",
 };

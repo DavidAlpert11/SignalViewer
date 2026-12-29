@@ -340,6 +340,12 @@ def _parts(a: argparse.Namespace, has: List[str]) -> List[str]:
     return want
 
 
+def _left_lines(left: Dict[str, Any]) -> List[str]:
+    """What a saved template does not hold, and what in it only this computer has."""
+    gone = [*left["results"], *([f"its {left['rounds']} rounds"] if left["rounds"] else [])]
+    return ([f"Not in it: {', '.join(gone)}."] if gone else []) + ([f"Only on this computer: {', '.join(left['only_here'])}"] if left["only_here"] else [])
+
+
 def cmd_setup(a: argparse.Namespace) -> int:
     from svcore import setup_file
     from .study_agents import change_file
@@ -360,7 +366,9 @@ def cmd_setup(a: argparse.Namespace) -> int:
         d = _read(a.names[0])
         which = _parts(a, setup_file.has(d))
         path = setup_file.save(os.path.join(prefs.APP_DIR, "study_templates"), a.names[1], d, which, os.path.dirname(os.path.abspath(a.names[0])))
-        _out(a, {"path": path, "name": a.names[1], "has": which}, [f"Saved: {a.names[1]} ({', '.join(which)}), {path}"])
+        from svcore import study_templates
+        left = study_templates.left_out(d, path, os.path.dirname(os.path.abspath(a.names[0])))
+        _out(a, {"path": path, "name": a.names[1], "has": which, "left": left}, [f"Saved: {a.names[1]} ({', '.join(which)}), {path}", *_left_lines(left)])
     else:
         s = _setup(a.names[1])
         which = _parts(a, s["has"])
