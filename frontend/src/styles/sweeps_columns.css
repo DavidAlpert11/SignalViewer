@@ -57,3 +57,5 @@
   .pl-kind label { min-height: 36px; }
   .ec-page.sw-center, .ec-page .sw-plan-center { padding-block-start: var(--sp-4); gap: var(--sp-2); }
 }
+/* SWP-4: *Save these columns…* has no list beside it */
+.su-setup-body[data-one] { grid-template-columns: minmax(0, 1fr); }

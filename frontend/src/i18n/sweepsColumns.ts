@@ -99,6 +99,8 @@ export const en = {
   
   
   ecAdd_goal: "Set more on the goal", ecAdd_goals: "Add another goal", ecAdd_links: "Link two parameters", ecAdd_conditions: "Add a condition", ecAdd_options: "Add a design choice", ecAdd_mc: "Set up Monte Carlo", ecAdd_scenarios: "Choose the values", ecAdd_new: "Add a computed column", ecAdd_tools: "Open the table tools", ecAdd_name: "Name the study",
+  plSaveColumns: "Save these columns…",
+  plLoadColumns: "Load columns…",
   ecTip_goal: "How a combination is judged over its runs, other conditions, a formula to optimise",
   ecTip_goals: "Several goals for this table: choose the one that is on",
   ecTip_links: "Parameters that move together, value by value",

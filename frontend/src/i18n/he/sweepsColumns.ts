@@ -98,6 +98,8 @@ export const he: typeof en = {
   
   
   ecAdd_goal: "עוד הגדרות למטרה", ecAdd_goals: "להוסיף מטרה", ecAdd_links: "לקשור שני פרמטרים", ecAdd_conditions: "להוסיף תנאי", ecAdd_options: "להוסיף בחירת תכן", ecAdd_mc: "להגדיר מונטה קרלו", ecAdd_scenarios: "לבחור את הערכים", ecAdd_new: "להוסיף עמודה מחושבת", ecAdd_tools: "לפתוח את כלי הטבלה", ecAdd_name: "לתת שם למחקר",
+  plSaveColumns: "שמירת העמודות האלה…",
+  plLoadColumns: "טעינת עמודות…",
   ecTip_goal: "איך צירוף נשפט על פני הריצות שלו, תנאים נוספים, נוסחה למיטוב",
   ecTip_goals: "כמה מטרות לטבלה הזו: בוחרים איזו פעילה",
   ecTip_links: "פרמטרים שזזים יחד, ערך מול ערך",

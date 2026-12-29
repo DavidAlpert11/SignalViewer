@@ -29,6 +29,7 @@ import { notify } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
 import { isMany } from "../../sweeps/pasteColumns";
 import { useSweeps } from "../../sweeps/state";
+import { openSetup } from "../../sweeps/setups";
 import { keyOf } from "../../keys";
 import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
@@ -282,6 +283,8 @@ export default function PlanColumns() {
           <button type="button" className="btn outline sm pl-copy-header" title={t("plCopyTip")} disabled={!names.length}
             onClick={() => { const line = names.join(","); void copyText(line).then((ok) => notify(ok ? t("plCopied", { line: marked`\u2066${line}\u2069` }) : t("plCopyFailed"), ok ? "info" : "error")); }}>{t("plCopyHeader")}</button>
           <button type="button" className="btn outline sm pl-delete-all" disabled={!rows.length} onClick={() => { void removeAll(); }}>{t("plDeleteAll")}</button>
+          <button type="button" className="btn outline sm pl-save-columns" disabled={!names.length} onClick={() => openSetup("save")}>{t("plSaveColumns")}</button>
+          <button type="button" className="btn outline sm pl-load-columns" onClick={() => openSetup("load")}>{t("plLoadColumns")}</button>
         </div>
         <div className="sw-table-wrap" ref={roomRef}>
           <table ref={table} className="sw-table sw-roles sw-goal-table sw-sticky-first pl-cols" onKeyDown={onKeys}>

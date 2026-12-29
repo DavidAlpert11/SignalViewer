@@ -76,3 +76,7 @@
 .su-starts-run { min-width: 0; }
 .fh-becomes { overflow-wrap: anywhere; font-size: var(--fs-s); }
 .fh-box[data-fit="clip"] { overflow: auto; }
+.su-args > .su-arg { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; }
+.su-arg-written { font-family: inherit; }
+.su-arg-written > bdi { font-family: var(--mono); }
+.su-arg-written > .su-arg-name { display: inline; }
