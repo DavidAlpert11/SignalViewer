@@ -41,7 +41,7 @@
 - **Sweeps, *What ran*:** the last 30 days on the Runs page - when, how long, how many runs and failures, how it ended and the best - searchable (`study-running --history`).
 - **Sweeps, compare studies:** tick two or three in *All my studies*, or File ▾ *Compare with another study…*: which gave the better answer (or why that cannot be said), what differs in them, the best of each with every result and limit,
   and all their combinations on one picture; a press puts it in the report. On the command line: `study-compare`.
-- **Sweeps, *Try one* can be counted:** after a good try, *Count it in round 1* - its result is in the round and the run is not run again; run again, and said, when the command, the program or the values changed since.
+- **Sweeps, *Try one* can be counted:** after a good try, *Count it in round 1* - its result is in the round and the run is not run again; run again, and said, when the command, the values, the program or a file beside it changed since. The page says what waits to be counted, also after a restart.
 - **Sweeps, a note to a round and a star on a run:** why a round was made, typed in *Rounds so far* and seen in the report; starred runs are found again with *Starred only*.
 - **Fixed: Sweeps, Results could stand on *Finding the best…* for minutes after a limit was changed,** and choosing the next round was slow: the many small calculations waited for one another. The same six estimates take 0.7 s in place of 46.
 - **Fixed: Sweeps, *Run* pressed right after a round ended could say *the rounds stopped unexpectedly* and run nothing.** The process of the round before, still closing, let go of the study the new one was about to take.
