@@ -500,6 +500,7 @@ def read(text: str, folder: str = "", corrections: Sequence[Dict[str, Any]] = ()
         ask.append({"code": "kinds", "args": {"names": [c["name"] for c in cols]},
                     "text": "For each input that will vary: is it chosen, or must the answer hold in all its values?"})
     return {**blank, "program": {"words": cmd[:n], "name": re.split(r"[\\/]", cmd[prog_i])[-1], **where}, "command": cmd, "command_text": join(cmd), "columns": cols,
+            "own_argument": [r.name for r in inputs if not r.pair] if paired else [],
             "results": _results(out_row, number, where["folder"]), "understood": understood, "unsure": unsure, "ask": ask}
 
 
@@ -524,7 +525,16 @@ def to_study(reading: Dict[str, Any], answers: Optional[Dict[str, Dict[str, Any]
         a = (answers or {}).get(c["name"]) or {}
         d = _input(d, c["name"], a.get("role"), a.get("values"), c["value"], c["file"] or "")
         d = _assumed(d, c["name"], a)
-    return _with_run(d, reading["command"], reading["program"]["folder"], reading["results"])
+    d = _with_run(d, reading["command"], reading["program"]["folder"], reading["results"])
+    # an input the line gives an argument of its own (`-per {{per}}`) is not sent once more among the pairs
+    lch, mine = d["launcher"], {c["name"] for c in reading["columns"]}
+    was = lch.get("pairs_exclude") or []
+    out = [*(n for n in ([was] if isinstance(was, str) else was) if n not in mine), *(reading.get("own_argument") or [])]
+    if out:
+        lch["pairs_exclude"] = out
+    else:
+        lch.pop("pairs_exclude", None)
+    return d
 
 
 def _assumed(d: se.Study, name: str, a: Dict[str, Any]) -> se.Study:
@@ -543,8 +553,10 @@ def _input(d: se.Study, name: str, role: Optional[str], values: Any, now: Any, f
         if role:
             d = se.set_role(d, name, role)
         if values not in (None, ""):
-            d = se.set_values(d, name, typed)
+            d = se.set_values(d, name, typed, words=isinstance(now, str))
         return se.set_file(d, name, file) if file else d
+    if role == "param" and isinstance(now, str):         # the line has a word here (`material steel`): words are its values, also one alone
+        return se.set_role(se.add_column(d, name, None, typed, file), name, role)
     return se.add_column(d, name, role or None, typed, file)
 
 
