@@ -766,4 +766,12 @@ export const en = {
   rtExhausted: "Nothing is left to run: every combination of the values typed was run.",
   rtOnlyFailed: "Only those with no result ({n})",
   rtLogResult: "Log and result file",
+  // FIN-1 C5, B5, B3, B6: what the estimates know, in Results (sweeps/knows.ts)
+  kwTitle: "What moves", kwOf: "The goal or a limit", kwFew: "Not enough runs yet to say which parameter matters.", kwWeak: "The runs do not show which parameter matters.", kwSame: "Every run gave the same here: there is nothing to compare.",
+  kwRest: "Hardly anything: {list}.", kwBar: "{name}: {pct} % of how much {what} changes over the values typed",
+  kwOnly: "{a} matters only together with {b}.", kwBoth: "How much {a} changes {goal} depends on {b}.",
+  kwAlike: "{best}, and {n} others cannot be told from it.", kwAlike1: "{best}, and 1 other cannot be told from it.", kwAlike0: "{best} is better than the others by more than the results jump.",
+  kwAlikeTip: "Between combinations that are almost the same the results jump by about {error}. A difference smaller than that says nothing.", kwShow: "Show them", kwShown: "Ticked in the list: the best and {n} more",
+  kwCost: "Loosening {name} from {from} to {to} is expected to give {goal} {then} instead of {now} (an estimate; {n} combinations to check).", kwCostRan: "With the limit of {name} at {to} instead of {from} there is {goal} {then} already, instead of {now}.",
+  kwCheck: "Check it", kwCheckTip: "Runs these {n} combinations now. Your limit stays as it is.", kwSent: "Sent: {n} combinations that check the limit",
 };

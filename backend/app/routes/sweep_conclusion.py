@@ -7,7 +7,8 @@ from pydantic import BaseModel
 
 from app.common import fail
 from app.routes.sweep import _answer, _get, _jsonable
-from svcore import counted, sweep
+from app.routes.sweeps_common import StudyReq, study_of
+from svcore import counted, sweep, what_matters
 from svcore.sweep import conclusion as concluding
 
 router = APIRouter()
@@ -26,7 +27,6 @@ def _of(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], Any, A
     p, a = _answer(req.id, asked)
     s, t = counted.study_and_table(_get(req.id).get("path") or "", req.question.get("study")) or (None, None)
     if s is not None and t is not None and req.study is not None:
-        from app.routes.sweeps_common import StudyReq, study_of
         own = t.id
         now = study_of(StudyReq(study=req.study, study_path=s.path))
         mine = next((x for x in now.tables if x.id == own), None)
@@ -54,6 +54,12 @@ def concluded(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], 
     if s is not None and len(p.df) <= NEAR_ROWS:
         concluding.look_closer(s, out, p.counting.twins if p.counting is not None else None)
     return p, a, q, s, t, out
+
+
+@router.post("/api/sweeps/study/knows")
+def study_knows(req: StudyReq) -> Optional[Dict[str, Any]]:
+    """FIN-1: what the search's estimates know of the study's runs (svcore/what_matters.py). The page asks once for an answer, never while a round runs."""
+    return _jsonable(what_matters.about(study_of(req)))
 
 
 class WhatIfReq(ConclusionReq):

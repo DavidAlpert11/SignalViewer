@@ -528,3 +528,14 @@ export interface TryRun {
   warnings?: { code: string; was_round?: number }[];
   elsewhere?: Elsewhere | null;
 }
+
+/** FIN-1 C5, B5, B3, B6 (svcore/what_matters.py): numbers only - the words are sweeps/knows.ts */
+export interface Knows {
+  /** which parameter moves the goal ("#goal") and each limit, the largest first; none: why */
+  matters: { of: string; table?: string; by: { name: string; part: number }[]; why: "few" | "weak" | "same" | null }[];
+  /** the combinations that cannot be told from the best, by the estimate's own error; null: the results do not jump */
+  alike: { values: Values; goal: number; error: number; of: number; count: number; others: { values: Values; goal: number }[] } | null;
+  /** the limit that holds the best back most, one round step looser; measured: runs that are there already say so */
+  costs: { of: string; table?: string; column: string; from: number; to: number; now: number; then: number; gain: number; measured: boolean; sets: Record<string, string | number>[] } | null;
+  together: { a: string; b: string; part: number; only: boolean } | null;
+}

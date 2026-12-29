@@ -208,7 +208,13 @@ def test_what_the_engine_knows_and_the_small_things(pg, tmp_path):
     _results(pg)
     worth = pg.locator("[data-testid=sw-worth]")
     worth.wait_for()
-    assert "overshoot <= 10 is moved mostly by " in plain(worth.inner_text()) and "The estimates foretell: " in plain(worth.inner_text())
+    assert "The estimates foretell: " in plain(worth.inner_text())
+    # FIN-1: what moves a limit is the bars' now, and not said a second time in words
+    matters = pg.locator("[data-testid=sw-matters]")
+    matters.wait_for()
+    matters.locator("[data-act=matters-of]").select_option(label="overshoot <= 10")
+    assert matters.get_attribute("data-of") == "overshoot <= 10" and matters.locator(".km-bars li, .km-none").count() >= 1
+    assert "is moved mostly by" not in plain(pg.locator(".fr-side").inner_text())
     assert pg.locator("[data-testid=sw-places] th", has_text="overshoot").count() == 1          # the limit's column beside the goal
     _shot(pg, "c_results")
     pg.locator(".sw-step-btn[data-flow=next]").click()
@@ -223,3 +229,62 @@ def test_what_the_engine_knows_and_the_small_things(pg, tmp_path):
     assert pg.evaluate("window.__sv.state().ws.report.doc.text").startswith("# know\n")
     assert pg.locator(".rd-lib details.rd-cat").first.get_attribute("class").split()[1] == "rd-cat-sweep"
     _shot(pg, "b_report")
+
+
+NOISY = '''def answer(kp, kd):
+    shake = ((kp * 7919.3 + kd * 104729.7) * 1.618) % 1 - .5                       # the program's own scatter, the same for the same inputs
+    return round(9 - 2 * kp - 1.5 * kd * (kp > 2) + 1.6 * shake, 3), round(4 * kp + 3 * kd, 3)
+'''
+
+
+def _many(folder, name):
+    """One round of 72 combinations of a program whose results jump, held back by its limit."""
+    _study(folder, limit=14, name=name)
+    (folder / "bin" / "model.py").write_text(NOISY)
+    ns, f = {}, folder / f"{name}.svstudy.json"
+    exec(NOISY, ns)
+    s = json.loads(f.read_text())
+    s["search"]["params"] = {"kp": {"text": "0:0.05:4"}, "kd": {"text": "0:0.05:3"}}
+    runs, rows = [], []
+    for i in range(72):
+        kp, kd = round(round((i * 0.7548776662 % 1) * 80) * .05, 2), round(round((i * 0.5698402909 % 1) * 60) * .05, 2)
+        settle, over = ns["answer"](kp, kd)
+        runs.append({"run_id": f"r{i + 1}", "run_index": i + 1, "table": "T1", "values": {"kp": kp, "kd": kd}, "reason": "start", "state": "done"})
+        rows.append(f"{kp},{kd},{settle},{over},r{i + 1},1,done\n")
+    (folder / "next" / "round_1" / "collected_T1.csv").write_text("kp,kd,settle,overshoot,run_id,round,state\n" + "".join(rows))
+    s["history"][0]["proposals"] = runs
+    f.write_text(json.dumps(s))
+
+
+def test_what_the_estimates_know_in_one_card(pg, tmp_path):
+    """FIN-1 C5, B5, B3: a bar a parameter, for the goal and for a limit; the ones that cannot be told from the best, ticked by a press; what the
+    limit costs, and the runs that check it - the limit stays."""
+    folder = tmp_path / "w"
+    _many(folder, "cost")
+    _open(pg, folder, "cost")
+    _results(pg)
+    card = pg.locator("[data-testid=sw-matters]")
+    card.wait_for()
+    assert card.locator(".km-bars li").first.get_attribute("data-param") == "kp" and card.locator(".km-bars li").count() == 2
+    wide = [x.bounding_box()["width"] for x in card.locator(".km-bar").all()]
+    assert wide[0] > wide[1] > 0
+    _shot(pg, "f_matters")
+    card.locator("[data-act=matters-of]").select_option(label="overshoot <= 14")
+    assert card.locator(".km-bars li").count() == 2 and card.get_attribute("data-of") == "overshoot <= 14"
+    said = plain(card.locator("[data-km=alike]").inner_text())
+    m = re.search(r"[\d.]+, and (\d+) others? cannot be told from it", said)
+    assert m, said
+    cost = plain(card.locator("[data-km=cost]").inner_text())
+    assert re.search(r"Loosening overshoot from 14 to 15 is expected to give settle [\d.]+ instead of [\d.]+ \(an estimate; 6 combinations to check\)", cost), cost
+    # the others are ticked in the list there is
+    card.locator("[data-act=show-alike]").click()
+    pg.wait_for_selector(".sw-sets-table")
+    assert pg.evaluate("(() => { const s = window.__svSweeps.state(); return s.studies[s.active].view.rerun.length; })()") == int(m[1]) + 1
+    _shot(pg, "f_alike")
+    pg.evaluate("window.__svSweeps.state().setView({ rerun: [] })")
+    # checked: a round of those six, over the limit that stays as it was
+    pg.locator("[data-act=check-cost]").click()
+    _ran(pg, 2)
+    got = pg.evaluate("window.__svStudy.state().study.history[1].proposals.map(p => 4 * p.values.kp + 3 * p.values.kd)")
+    assert len(got) == 6 and max(got) > 14 and max(got) <= 15 + 1e-6, got
+    assert pg.evaluate("window.__svStudy.state().study.tables[0].constraints") == ["overshoot <= 14"]
