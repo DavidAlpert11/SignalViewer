@@ -184,7 +184,7 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     # an input added: what it was in the rounds that ran without it, asked in its row; one Undo each
     _field(pg, ".pl-new", "Kf")
     _field(pg, ".pl-cols tr[data-col='Kf'] .pl-text", "0 to 2 step 1")
-    pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='Kf'] .pl-text\")?.value === '0:1:2'")
+    pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='Kf'] .pl-read-as\")?.dataset.readAs === '0:1:2'")     # the words stay in the field (RES-1)
     ask = pg.locator(".pl-cols tr[data-col='Kf'] .pl-added")
     ask.wait_for()
     assert "Rounds 1-2 ran without" in ask.inner_text()
