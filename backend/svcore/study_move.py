@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import filecmp
+import glob
 import json
 import os
 import shutil
@@ -218,3 +219,66 @@ def preview(was: str, target: str, mine: Dict[str, Any]) -> Dict[str, Any]:
     runs = [r for x in d.get("history") or [] for r in x.get("proposals") or []]
     return {"rounds": len(d.get("history") or []), "done": sum(r.get("state") == "done" for r in runs), "files": len(p.copies),
             "bytes": p.size(), "other_folder": os.path.normcase(os.path.dirname(os.path.abspath(was))) != os.path.normcase(os.path.dirname(os.path.abspath(target)))}
+
+
+# ------------------------------------------------------------------ A7: a file that is not where the study says
+
+def _wild(p: str) -> bool:
+    return any(c in p for c in "*?[")
+
+
+def missing(s: studies.Study) -> List[Dict[str, str]]:
+    """The files the study names that are not there: [{table, path (as the study says it), full, name}]. A pattern counts
+    when runs came back and no file of the table is found."""
+    if s.demo is not None:
+        return []
+    came = any(p.state in ("done", "partly done") for r in s.history for p in r.proposals)
+    out: List[Dict[str, str]] = []
+
+    def say(table: str, p: str) -> None:
+        full = _full(p, s.folder)
+        out.append({"table": table, "path": p, "full": full, "name": os.path.basename(full)})
+
+    for t in s.tables:
+        have = bool(s.table_files(t))
+        for p in t.paths:
+            if _wild(p):
+                if came and not have:
+                    say(t.id, p)
+            elif not os.path.isfile(_full(p, s.folder)):
+                say(t.id, p)
+    for x in s.extra.get("ready_tables") or []:
+        if isinstance(x, dict) and x.get("path") and not os.path.isfile(_full(str(x["path"]), s.folder)):
+            say(str(x.get("table") or (s.tables[0].id if s.tables else "")), str(x["path"]))
+    return out
+
+
+def not_found(gone: List[Dict[str, str]]) -> str:
+    """The missing files in words."""
+    first = gone[0]
+    more = f" (and {len(gone) - 1} more)" if len(gone) > 1 else ""
+    return f"{first['name']} was not found at {first['full']}{more}. Locate it (choose its folder), or leave it out of the study."
+
+
+def _found_in(full: str, folder: str) -> str:
+    """The file (or pattern) `full` as it is under `folder`: by the longest end of its path that is there; "" when none."""
+    parts = [x for x in full.replace("\\", "/").split("/") if x]
+    last = next((i for i, x in enumerate(parts) if _wild(x)), len(parts) - 1)        # a pattern keeps its wildcard folders
+    for i in range(last + 1):
+        cand = os.path.join(folder, *parts[i:])
+        if (glob.glob(cand) if _wild(cand) else os.path.isfile(cand)):
+            return cand.replace("\\", "/")
+    return ""
+
+
+def locate(d: Dict[str, Any], study_path: str, folder: str) -> Tuple[Dict[str, Any], int]:
+    """Every missing file that is in `folder` named from there: (the study, how many were found)."""
+    s = studies.loads(json.dumps(d), os.path.abspath(study_path) if study_path else "")
+    home = s.folder
+    new: Dict[str, str] = {}
+    for x in missing(s):
+        if at := _found_in(x["full"], os.path.abspath(folder)):
+            new[x["path"]] = studies.near_path(at, home) if study_path else at
+    out = copy.deepcopy(d)
+    _paths(out, lambda p: [new.get(p, p)])
+    return out, len(new)

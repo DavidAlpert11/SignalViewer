@@ -134,3 +134,45 @@ def test_a_saved_view_names_its_table_from_beside_itself(tmp_path, monkeypatch):
     saved = json.loads((tmp_path / "v.svsweep").read_text(encoding="utf-8"))
     assert saved["path"] == "t.csv" and saved["tables"][0]["recipe"]["path"] == "t.csv"
     assert saved["tables"][0]["recipe"]["merged"][0]["path"] == "/far/away/u.csv"
+
+
+def test_a_missing_file_is_named_found_and_the_numbers_are_back(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import prefs
+    from app.main import app
+    monkeypatch.setattr(prefs, "APP_DIR", str(tmp_path / "home"))
+    home = tmp_path / "proj"
+    d = _run_study(home)
+    d.pop("history"), d.pop("next"), d.pop("launcher")
+    d["tables"][0]["paths"] = ["data/results_old.csv", "extra.csv"]
+    _write(str(home / "x.svstudy.json"), json.dumps(d))
+    c = TestClient(app, base_url="http://127.0.0.1")
+    path = str(home / "x.svstudy.json")
+    r = c.post("/api/sweeps/study/open", json={"study_path": path}).json()
+    full = str(home / "data" / "results_old.csv").replace("\\", "/")
+    assert [(m["table"], m["name"]) for m in r["missing"]] == [("T1", "results_old.csv"), ("T1", "extra.csv")] and r["missing"][0]["full"] == full
+    said = c.post("/api/sweeps/common", json={"study_path": path}).json()
+    assert f"results_old.csv was not found at {full} (and 1 more)" in said["detail"] and "has no rows" not in said["detail"]
+    # one folder chosen finds all of its files, by name; the rest stays said
+    moved = tmp_path / "elsewhere"
+    _write(str(moved / "results_old.csv"), "Kp,wind,miss\n1,0,3\n2,0,1\n")
+    got = c.post("/api/sweeps/study/locate", json={"study_path": path, "study": r["study"], "folder": str(moved)}).json()
+    assert got["found"] == 1 and [m["name"] for m in got["missing"]] == ["extra.csv"]
+    assert got["study"]["tables"][0]["paths"] == ["../elsewhere/results_old.csv", "extra.csv"]
+    got["study"]["tables"][0]["paths"].remove("extra.csv")                              # Leave it out
+    assert c.post("/api/sweeps/common", json={"study_path": path, "study": got["study"]}).json()["rows"]
+
+
+def test_the_rounds_files_of_a_moved_folder_are_found_by_their_pattern(tmp_path):
+    from svcore import study_move
+    d = _run_study(tmp_path / "proj")
+    d["tables"][0]["paths"] = ["next/round_*/collected_T1.csv"]
+    path = str(tmp_path / "proj" / "x.svstudy.json")
+    s = studies.loads(json.dumps(d), path)
+    assert [m["path"] for m in study_move.missing(s)] == ["next/round_*/collected_T1.csv"]        # runs came back, no file
+    s.history = []
+    assert study_move.missing(s) == []                                                             # ... none yet: nothing to miss
+    _write(str(tmp_path / "moved" / "round_1" / "collected_T1.csv"), "a\n1\n")
+    got, found = study_move.locate(d, path, str(tmp_path / "moved"))
+    assert found == 1 and got["tables"][0]["paths"] == ["../moved/round_*/collected_T1.csv"]

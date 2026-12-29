@@ -433,7 +433,27 @@ def open_study(req: StudyReq):
     s = study_of(req)
     if req.study_path and s.path:
         prefs.add_recent_study(s.path)
-    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp}
+    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp, "missing": study_move.missing(s)}
+
+
+@router.post("/api/sweeps/study/missing")
+def study_missing(req: StudyReq):
+    """The files the study (as it is in hand) names that are not there (svcore/study_move.py)."""
+    return {"missing": study_move.missing(study_of(req))}
+
+
+class LocateReq(BaseModel):
+    study_path: str = ""
+    study: Dict[str, Any]
+    folder: str                            # where to look for the missing files
+
+
+@router.post("/api/sweeps/study/locate")
+def study_locate(req: LocateReq):
+    """*Locate...*: every missing file that is in the folder chosen is named from there - the study (not saved), how many
+    were found, and those still missing."""
+    d, found = study_move.locate(req.study, req.study_path, req.folder)
+    return {"study": d, "found": found, "missing": study_move.missing(study_of(StudyReq(study_path=req.study_path or None, study=d)))}
 
 
 @router.get("/api/sweeps/study/changed")
