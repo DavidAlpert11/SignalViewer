@@ -281,6 +281,8 @@ the study goes beside the study's name with its state (*saved 12:40* / *not save
 
 **SWP-4 What the owner saw on his own screen** (2026-12-28; `briefs/SWP4.md`). INTO 1.65: a whole command as an example (`-o -per -perdata`), what the arguments and the results folder really become, the parts of Columns laid out as cards with no *All tools…*, save / load the columns beside the table, Hebrew names in a command read in order.
 
+**FIN-1 What was put off, and ideas of similar tools** (owner, 2026-12-29; `briefs/FIN1.md`). INTO 1.65: known rough edges; comparing studies, the trial's run counted, what a limit costs, several goals, how sure the best is; told when it ends, start later or after another, a hopeless run stopped early, what ran; the runs on another computer (RMT-1). Then the end and the release.
+
 **SAVE-1 Nothing lost, nothing carried along in silence** (brainstorm, 2026-12-28; `briefs/SAVE1.md`). INTO 1.65: a template without the old results and choices, Save as that asks about the rounds, relative paths, a missing file said and located, a typo in a study file named, all studies searchable, a study packed to send.
 
 **SWP-5 One clear place to run from** (owner, 2026-12-28; `briefs/SWP5.md`). INTO 1.65: a bar at the bottom of the Run step with a large ▶ / ⏸ / ⏹ in its middle, what a press does in words beside it, progress while it runs.
