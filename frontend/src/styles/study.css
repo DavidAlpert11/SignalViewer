@@ -235,11 +235,6 @@
 .su-send .card-next { display: flex; flex-wrap: wrap; gap: var(--sp-1_5); margin-top: var(--sp-1); }
 .rc-goal { margin: 0; }
 /* SX2: the space, read only in Next runs; a round's envelope by hand */
-.rc-space { display: flex; flex-direction: column; gap: var(--sp-1); padding-top: var(--sp-1_5); border-top: 1px solid var(--line); }
-.rc-space-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-s); }
-.rc-space-list li.hold b { color: var(--sw-hold); }
-.rc-space-list code { font-family: var(--mono); overflow-wrap: anywhere; }
-.rc-space .rc-space-edit { margin-inline-start: auto; }
 .lp-hand { display: flex; flex-direction: column; gap: var(--sp-1); margin: var(--sp-1) 0; }
 .lp-hand-table { border-collapse: collapse; width: 100%; }
 .lp-hand-table th { text-align: start; font-weight: 600; padding-inline-end: var(--sp-2); white-space: nowrap; width: 1%; }

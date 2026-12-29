@@ -254,8 +254,6 @@ export const en = {
   lpHandReset: "Back to the values in Columns", lpHandRound: "This round: {runs} runs ({sets} combinations × {combos} scenarios)",
   lpWidenTitle: "Add to the values to run?", lpWidenText: "{name}: {text} goes beyond the values to run ({space}). Add it to them in Columns? (Otherwise the round keeps the values it had.)",
   lpWidenOk: "Add it",
-  rcSpace: "The values to run", rcSpaceHint: "Every value that may be run - written once, in Columns. Each round takes from it.",
-  rcSpaceRuns: "{runs} runs in all", rcSpaceEdit: "Edit in Columns",
   lpState_target: "reached the target", lpState_max_rounds: "stopped: its rounds are done", lpState_max_runs: "stopped: its runs are done", lpState_time: "stopped: its time is up",
   lpState_running: "running",
   lpState_exhausted: "nothing left to try",

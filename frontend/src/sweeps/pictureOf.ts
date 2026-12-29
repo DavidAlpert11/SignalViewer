@@ -100,7 +100,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
     }
     const rows = objs.flatMap((o, k) => { const v = at(k); return v ? [{ name: o.column, down: o.direction === "min", values: v.values, ok, limits: limitsOf(s, o.column),
       marks: [...(mine ? [check(v.values[mine.set], 0)] : []), ...places.map((p): Mark => (p.n === 1 ? star(v.values[p.set], 0) : { kind: "num", n: String(p.n), x: v.values[p.set], y: 0, text: val(v.values[p.set]) }))] }] : []; });
-    return { title: pictureSaid(t, c.head?.picture_title ?? []), note: "", picture: { kind: "rows", rows } };
+    return { title: pictureSaid(t, c.head?.picture_title ?? []), note: "", picture: { kind: "rows", rows, legend: legendOf(t, s) } };
   }
 
   // one goal: along the input that moves the best most - or the one asked about

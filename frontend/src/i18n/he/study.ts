@@ -255,8 +255,6 @@ export const he: typeof en = {
   lpHandReset: "חזרה לערכים שבעמודות", lpHandRound: "הסבב הזה: {runs} ריצות ({sets} צירופים × {combos} מצבים)",
   lpWidenTitle: "להוסיף לערכים להריץ?", lpWidenText: "{name}: {text} יוצא מהערכים להריץ ({space}). להרחיב אותם בעמודות כדי לכלול אותו? (אחרת הסבב נשאר בתוך הערכים שבעמודות.)",
   lpWidenOk: "להרחיב",
-  rcSpace: "הערכים להריץ", rcSpaceHint: "כל ערך שאפשר להריץ - נכתב פעם אחת, בעמודות. כל סבב לוקח מהם.",
-  rcSpaceRuns: "{runs} ריצות בסך הכול", rcSpaceEdit: "עריכה בעמודות",
   lpState_target: "הגיעה ליעד", lpState_max_rounds: "נעצרה: הסבבים הסתיימו", lpState_max_runs: "נעצרה: הריצות הסתיימו", lpState_time: "נעצרה: הזמן נגמר",
   lpState_running: "רצה",
   lpState_exhausted: "לא נשאר מה לנסות",

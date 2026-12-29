@@ -166,6 +166,7 @@ export const he: typeof en = {
   rbRoundOf: "סבב {k}",
   // FIN-1 A: faults and rough edges
   rnwRoundMost: "{k} מתוך {of} לכל היותר",
+  rnTrySaves: "לנסות אחת (שומר קודם את המחקר)",
   rxAll: "כולה", rxLess: "פחות",
   rbPause: "להשהות",
   rbGoOn: "להמשיך",
