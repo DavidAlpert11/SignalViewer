@@ -129,6 +129,10 @@ def test_the_states_of_a_table():
                 objectives=[{"column": "miss", "direction": "min", "weight": 1}, {"column": "other", "direction": "min", "weight": 1}])
     assert "owest" not in two["head"]["text"] and two["lead"] is None and two["head"]["picture_title"][0]["text"] == "miss against other"
 
+    # the whole front asked for: the places (the list, and the numbers on the picture) are its combinations - 2 of the 3 had no number, and one that had was not on it
+    front = table([(a, b, 0, 10. * a + b, 5. - a) for a in range(3) for b in range(2)], cols=("a", "b", "wind", "miss", "other"), rankBy="pareto",
+                  objectives=[{"column": "miss", "direction": "min", "weight": 1}, {"column": "other", "direction": "min", "weight": 1}])
+    assert sorted((x["values"]["a"], x["values"]["b"]) for x in front["places"]) == [(0, 0), (1, 0), (2, 0)] and [x["n"] for x in front["places"]] == [1, 2, 3] and front["places"][0]["star"]
 
 def test_each_limited_output_stands_beside_the_goal(tmp_path):
     """K9: a limit was set on the time too - what it is there is said, not looked for."""

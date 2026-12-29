@@ -222,6 +222,7 @@ def test_every_run_wrote_the_same_file(tmp_path):
     assert tried["matched"] == 1 and tried["one_name"] == {"file": "results.csv", "fix": [{"at": 3, "arg": "{{results_dir}}/run_{{run_index}}"}]}
     with pytest.raises(L.LauncherError):
         loop.run_round(S.load(path))
+    assert loop.progress(S.load(path))["looking"] is None                                            # (known at once: not a minute of "still looking")
     f = whole.failures(S.load(path))
     assert f["one_file"] == {"file": "results.csv", "own_folder": False, "fix": [{"at": 3, "arg": "{{results_dir}}/run_{{run_index}}"}]}, f
     raw = json.loads(open(path).read())

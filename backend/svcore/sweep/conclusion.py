@@ -40,6 +40,7 @@ from svcore.sweep.grid import Grid
 from svcore.sweep.numbers import in_order
 
 PLACES, NEAREST = 3, 5
+FRONT_PLACES = 12                     # of a whole front: so many are numbered, in the list and on the picture
 NEAR = .05                                    # of a limit: what is left is little
 COLUMNS = 12                                 # scenarios side by side in the small table
 ALIKE = .9                                   # tables with nearly as many combinations are alike
@@ -371,6 +372,12 @@ def _judged(r: _Read, on: Dict[str, Any], i: int) -> Dict[str, Any]:
 
 
 def _places(r: _Read, best: int) -> List[Dict[str, Any]]:
+    d = r.a["data"]
+    if r.q.get("rankBy") == "pareto" and "#pareto" in d and "#apart" not in d and np.asarray(d["#pareto"])[best] == 1:
+        # the whole front is what was asked for: its combinations are the places, not the best of each area
+        front = np.flatnonzero((np.asarray(d["#pareto"]) == 1) & np.isfinite(r.rank))
+        order = [best, *(int(i) for i in front[np.argsort(r.rank[front], kind="stable")] if i != best)]
+        return [{**_place(r, i, n), "separate": None, "area": None} for n, i in enumerate(order[:FRONT_PLACES], 1)]
     at: List[Tuple[int, Optional[str], Optional[int]]] = [(best, None, None)]
     if r.by is not None and r.by.stepped and r.limits and r.holds[best]:
         lab, closed = r.by.areas()

@@ -15,6 +15,7 @@ export const he: typeof en = {
   rvChoose: "לבחור…", rvChooseWhy: "למה, במשפט אחד", rvChooseThis: "זה הצירוף", rvChooseOpen: "זה שפתוח", rvChooseLine: "זה שבשורה הזאת", rvCloserN: "לבדוק מקרוב סביב {mark} ({n} ריצות)", rvCloserTip: "הסבב הבא, ליד הטוב ביותר: נקבע במסך ההרצה, עוד לא נשלח כלום",
   rvRunNear: "להריץ אותם: {n} ריצות", rvRunNear1: "להריץ אותו: ריצה אחת", rvNbSent: "נשלחו: {n} שכנים",
   rvRecordAgain: "להריץ שוב עם הקלטה", rvAgainBeside: "להריץ שוב אותו ואת השכנים", rvAgainSent: "{n} צירופים נשלחו שוב",
+  rvFrontOf: "כל החזית: {n} צירופים", rvFrontOf1: "כל החזית: צירוף אחד", rvFrontFirst: "כל החזית: {n} צירופים, {k} הראשונים",
   rvBetween: "להריץ ביניהם", rvChangeLimit: "לשנות את הגבול", rvRunMissing: "להריץ את {n} החסרות", rvRunMissing1: "להריץ אותה שוב",
   rvFurther: "להעמיק", rvShowBest: "להראות את {b} בנתונים", rvOpenBest: "כל הריצות של {b}", rvTheSoFar: "הטוב ביותר עד עכשיו",
   rvWhyOthers: "למה {n} לא בתוך הגבולות", rvGoals: "המטרות זו מול זו", rvChoices: "בחירות התכן זו מול זו", rvSplit: "כל {c} בנפרד", rvTradeOff: "הפשרה בין המטרות",
