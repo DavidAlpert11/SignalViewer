@@ -53,7 +53,7 @@ INK_LEFT = """(name) => {
 
 
 def _wait_round(pg, n):
-    pg.wait_for_function(f"document.querySelector('.lp')?.dataset.points === '{n}' && document.querySelector('.lp').dataset.state !== 'running'",
+    pg.wait_for_function(f"(() => {{ const p = window.__svStudy.state().loopProgress; return p?.points.length === {n} && !p.running; }})()",
                          timeout=240000)
 
 
