@@ -45,23 +45,25 @@ function Unsent({ names, k }: { names: string[]; k: number }) {
   </>;
 }
 
-/** The line as it is started, three lines of it in sight; more than that: one press opens the whole (FIN-1 A10). */
-function Line({ className, children }: { className: string; children: React.ReactNode }) {
+/** The line as it is started, three lines of it in sight (FIN-1 A10): `open` shows the whole; `onCut` says there is more.
+ *  Without `open` the line has its own press for that. */
+function Line({ className, open, onCut, children }: { className: string; open?: boolean; onCut?: (cut: boolean) => void; children: React.ReactNode }) {
   const t = useT();
   const box = useRef<HTMLElement>(null);
-  const [all, setAll] = useState(false), [cut, setCut] = useState(false);
+  const [own, setOwn] = useState(false), [cut, setCut] = useState(false);
+  const all = open ?? own;
   useEffect(() => {
     const el = box.current;
     if (!el || all) return;
-    const look = () => setCut(el.scrollHeight > el.clientHeight + 2);
+    const look = () => { const c = el.scrollHeight > el.clientHeight + 2; setCut(c); onCut?.(c); };
     look();
     const o = new ResizeObserver(look);
     o.observe(el);
     return () => o.disconnect();
-  }, [children, all]);
+  }, [children, all, onCut]);
   return <>
     <code ref={box} className={`${className}${all ? " all" : ""}`} dir="ltr" tabIndex={0}>{children}</code>
-    {(cut || all) && <button type="button" className="linklike su-cmd-all" aria-expanded={all} onClick={() => setAll(!all)}>{t(all ? "rxLess" : "rxAll")} {all ? "▴" : "▾"}</button>}
+    {open === undefined && (cut || all) && <button type="button" className="linklike su-cmd-all" aria-expanded={all} onClick={() => setOwn(!all)}>{t(all ? "rxLess" : "rxAll")} {all ? "▴" : "▾"}</button>}
   </>;
 }
 
@@ -94,6 +96,7 @@ export function CommandRow({ k, view, n, off, tag, say, none }: { k: number; vie
   const { p, error, hasCmd } = useCommands(!say && !none, k, { view, run: n, tag });
   const caret = useRef<[number, number] | null>(null);
   const [parts, setParts] = useState(false);
+  const [cut, setCut] = useState(false);                              // one press opens both: the whole line and its parts
   const where = runWhere(study);
   const run = p?.runs[0];
   const written = !!study.history?.some((r) => r.round === k && onlyWritten(r));
@@ -117,9 +120,9 @@ export function CommandRow({ k, view, n, off, tag, say, none }: { k: number; vie
         <div className="su-becomes">
           {there ? <>
             <span className="rn-becomes">{label}{(view === "sent" || off) && <span className="card-meta"> {t(view === "sent" ? (written ? "rxWasWritten" : "rxWasSent") : "rxNotTicked")}</span>}</span>
-            <Line className={`su-cmd${off ? " off" : ""}`}><CommandText text={run.command_text} /></Line>
+            <Line className={`su-cmd${off ? " off" : ""}`} open={parts} onCut={setCut}><CommandText text={run.command_text} /></Line>
             <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => { void copy(run.command_text); }}><Icon.Copy width={13} height={13} /></button>
-            <button className="linklike su-parts-open" aria-expanded={parts} onClick={() => setParts(!parts)}>{t("rxParts")} {parts ? "▴" : "▾"}</button>
+            <button className="linklike su-parts-open" aria-expanded={parts} onClick={() => setParts(!parts)}>{t(cut ? "rxAllParts" : "rxParts")} {parts ? "▴" : "▾"}</button>
           </> : say ? <p className="card-meta su-cmd-none">{say}</p>
             : hasCmd && error ? <><p className="card-meta su-cmd-error" role="note"><bdi>{error}</bdi></p><SampleLine k={k} copy={(x) => { void copy(x); }} /></>
               : !hasCmd || none || bare ? <SampleLine k={k} copy={(x) => { void copy(x); }} />

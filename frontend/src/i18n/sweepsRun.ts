@@ -166,7 +166,7 @@ export const en = {
   // FIN-1 A: faults and rough edges
   rnwRoundMost: "{k} of at most {of}",
   rnTrySaves: "Try one (saves the study first)",
-  rxAll: "All of it", rxLess: "Less",
+  rxAll: "All of it", rxLess: "Less", rxAllParts: "All of it, and what each became",
   rbPause: "Pause",
   rbGoOn: "Go on",
   rbNoPause: "Pause works where the runs are started one by one on this computer.",

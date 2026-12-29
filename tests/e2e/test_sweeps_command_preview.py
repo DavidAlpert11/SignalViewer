@@ -64,13 +64,13 @@ def test_a_long_run_line_is_opened_whole_by_a_press(pg):
     _flow(pg, "next")
     pg.wait_for_selector(".su-cmds[data-run='1']")
     _command(pg, "python -o {{results_dir}} " + " ".join(f"--option_number_{i} {i}" for i in range(60)))
-    pg.locator(".su-cmd-all").wait_for()
+    pg.locator(".su-parts-open", has_text="All of it").wait_for()                 # the one press says so
     assert pg.locator(".sw-run .su-try").inner_text() == "Try one (saves the study first)"         # A11: edited, so the press saves
     _each_run(pg)
     assert pg.locator(".rc-space").count() == 0                                   # ... and no copy of Columns in Advanced
     cut = "(() => { const e = document.querySelector('.su-becomes > .su-cmd'); return e.scrollHeight - e.clientHeight })()"
     assert pg.evaluate(cut) > 2
-    pg.locator(".su-cmd-all").click()
+    pg.locator(".su-parts-open").click()
     assert pg.evaluate(cut) <= 2
-    pg.locator(".su-cmd-all").click()
+    pg.locator(".su-parts-open").click()
     assert pg.evaluate(cut) > 2

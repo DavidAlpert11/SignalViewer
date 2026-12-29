@@ -167,7 +167,7 @@ export const he: typeof en = {
   // FIN-1 A: faults and rough edges
   rnwRoundMost: "{k} מתוך {of} לכל היותר",
   rnTrySaves: "לנסות אחת (שומר קודם את המחקר)",
-  rxAll: "כולה", rxLess: "פחות",
+  rxAll: "כולה", rxLess: "פחות", rxAllParts: "כולה, ולמה הפך כל אחד",
   rbPause: "להשהות",
   rbGoOn: "להמשיך",
   rbNoPause: "השהיה אפשרית כשהריצות מתחילות אחת אחת במחשב הזה.",
