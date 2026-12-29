@@ -35,7 +35,7 @@ import { useRoom } from "../../sweeps/useRoom";
 import { AssumeAsk } from "./ColumnValues";
 import { GoalPart, GoalWarnings } from "./GoalsStep";
 import GoalLine from "./GoalLine";
-import { PageHead, PartCard, PartsRow, RowMenu } from "./ColumnsPage";
+import { PageHead, PartCards, RowMenu } from "./ColumnsPage";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
 import { partOf } from "../../sweeps/coverage";
 import { goalSaid } from "../../sweeps/goodWords";
@@ -252,10 +252,10 @@ export function RolesCenter({ study }: { study: Study }) {
   const values = (c: StudyColumn) => c.values ?? [];
   const mcCol = cols.find((c) => c.role === "mc_seed" && !removed.has(c.name));
   const parts: PagePart[] = [
-    { id: "goal", title: t("pgMore"), tip: t("ecTip_goal"), state: t("ecSet"), used: g.judge && g.judge !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${g.judge}`) }) : q.robust && Object.keys(q.robust).length ? t("ecUseGoal") : "", body: () => <GoalPart study={study} /> },
+    { id: "goal", title: t("pgMore"), tip: t("ecTip_goal"), add: t("ecAdd_goal"), used: g.judge && g.judge !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${g.judge}`) }) : q.robust && Object.keys(q.robust).length ? t("ecUseGoal") : "", body: () => <GoalPart study={study} /> },
+    { id: "options", title: t("swOptions"), tip: t("ecTip_options"), add: t("ecAdd_options"), used: tree ? t("ecUseOptions", { v: marked`\u2068${optionColumns(tree).map((c) => colLabel(t, study, c)).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
+    { id: "mc", title: t("mcTitle"), tip: t("ecTip_mc"), add: t("ecAdd_mc"), used: mcCol ? marked`${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
     goalsPart(t, study),
-    { id: "options", title: t("swOptions"), tip: t("ecTip_options"), state: tree ? optionColumns(tree).length : 0, used: tree ? t("ecUseOptions", { v: marked`\u2068${optionColumns(tree).map((c) => colLabel(t, study, c)).join(", ")}\u2069` }) : "", body: () => <OptionsEditor study={study} /> },
-    { id: "mc", title: t("mcTitle"), tip: t("ecTip_mc"), state: t("ecSet"), tool: !mcCol && !program, used: mcCol ? marked`${t("mcTitle")}: \u2068${mcCol.name}\u2069` : "", body: () => <MonteCarloSection table={study} /> },
     ...tableParts(t, study),
   ];
   const kindSaid = (c: StudyColumn, ch: RoleChoice) => { const v = q.assumed?.[c.name], p = q.prefer?.[c.name];
@@ -291,6 +291,9 @@ export function RolesCenter({ study }: { study: Study }) {
       {program && <McWarnings />}
       <GoalWarnings study={study} />
       {goal.bulk}
+      <div className="pl-header-tools">
+        <button type="button" className="btn outline sm sw-reset-roles" disabled={!changed} onClick={st.resetRoles}>{t("swResetGuessed")}</button>
+      </div>
       <div className="sw-table-wrap" ref={roomRef}>
         <table className="sw-table sw-roles sw-goal-table sw-sticky-first">
           <thead><KindHead where="table" wide={wide} column={cols.find((c) => c.role === "param")?.name}
@@ -331,8 +334,7 @@ export function RolesCenter({ study }: { study: Study }) {
           ))}</tbody>
         </table>
       </div>
-      <PartsRow parts={parts} more={changed ? [{ label: t("swResetGuessed"), run: st.resetRoles }] : []} />
-      <PartCard parts={parts} />
+      <PartCards parts={parts} />
     </>
   );
 }

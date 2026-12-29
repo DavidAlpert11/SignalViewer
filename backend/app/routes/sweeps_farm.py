@@ -66,7 +66,8 @@ def launcher_commands(req: CommandsReq):
     """SM-E3: the whole command of a few real runs, for Run settings - the panel's study as it is now (unsaved edits
     too) - and (SM-E19) the folders of the round, resolved: answered without a command too (`runs` is then empty).
     Read only: nothing is written, saved or started."""
-    sampled, no_columns = [], False
+    sampled: List[Dict[str, str]] = []
+    no_columns = False
     if req.fill and req.study is not None:
         try:
             study, sampled, no_columns = sample.filled(req.study)

@@ -180,7 +180,6 @@ def test_one_editor_after_the_rounds_with_the_table_open(pg):
     assert "below 4" in pg.locator(".pg-now").inner_text() and pg.locator(".toast", has_text="start clean").count() == 0
     assert part(pg, "tools").locator(".ec-results-only").count() == 1                      # the next rounds cannot use it
     part(pg, "goal").locator(".sw-optimize-now").wait_for()
-    pg.locator(".ec-part-close").click()
     _shot(pg, "en_after_rounds")
     # an input added: what it was in the rounds that ran without it, asked in its row; one Undo each
     _field(pg, ".pl-new", "Kf")

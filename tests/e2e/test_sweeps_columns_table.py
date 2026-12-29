@@ -219,8 +219,8 @@ def test_values_are_read_as_people_say_them_and_the_kind_is_asked(pg):
 
 def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     """T2 / T3 (owner, 2026-12-23: the leaner screens): the answer on top with its reason; *Good when* is one cell opened by a
-    press; the value assumed and the value rather taken are said in *What it is*; the parts are buttons under the table
-    (SWP-1), one in use saying so; no English line on the Hebrew screen, and not "no values" beside a value."""
+    press; the value assumed and the value rather taken are said in *What it is*; the parts are cards under the table
+    (SWP-4), one in use open; no English line on the Hebrew screen, and not "no values" beside a value."""
     _nothing(pg)
     _paste(pg, "azimuth\t20:20:140\tparameter\nwind\t\tscenario\ngain\t0.6, 1, 1.4\tparameter\t../model/config.xml\npayload\t80, 100, 120\tassumption\nmiss\t\toutput\ntime\t\toutput")
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.innerText === '63'")
@@ -256,12 +256,12 @@ def test_the_lean_screen_good_when_what_it_is_and_more(pg):
     _is(pg, "window.__svStudy.state().study.tables[0].constraints.join()", "miss <= 30")
     assert miss.locator("input[data-op='<=']").input_value() == "30" and miss.locator("select.pg-opt").input_value() == "min"
     assert "miss at most 30, as small as possible." in plain(pg.locator(".pg-now").inner_text())
-    # a part, one press under the table; in use: its button says so, and what in its tooltip
+    # a part, one press under the table; in use: its card stays open with what was said, marked, and what in its title's tooltip
     part(pg, "conditions").locator(".pl-cond-text").fill("azimuth * gain < 100")
-    pg.locator(".ec-part-close").click()
-    used = pg.locator(".ec-part-btn[data-part=conditions][data-used]", has_text="Conditions on the inputs: 1")
+    pg.locator(".ec-answer").click()
+    used = pg.locator(".ec-part[data-part=conditions][data-used]")
     used.wait_for()
-    assert "azimuth * gain < 100" in used.get_attribute("title")
+    assert "azimuth * gain < 100" in used.locator("h2").get_attribute("title") and used.locator(".ec-part-close, .ec-part-btn").count() == 0
     # an input with nothing to run: said in its row and on top, in the page's language only
     _field(pg, ".pl-cols tr[data-col=azimuth] .pl-text", "")
     set_language(pg, "he")

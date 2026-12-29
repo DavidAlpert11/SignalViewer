@@ -84,7 +84,7 @@ export function ReadyArgs({ k, caret, onCaret }: { k: number; caret: () => [numb
     else { const x = putIn(r.piece, true); write(x.text, x.caret); }
   };
   // what it becomes, once every name of it is known
-  const becomes = (r: Ready): string => { const v = looksLike(r.piece, sample); return v.includes("{{") ? "" : cutMiddle(shortened(shellPieces(v).filter((w) => w.trim()), 20), 26); };
+  const becomes = (r: Ready): string => { const v = looksLike(r.piece, sample); return v.includes("{{") ? "" : cutMiddle(shortened(shellPieces(v).filter((w) => w.trim()), 16), 20); };
   const tip = (r: Ready) => `${t(`rxArg_${r.id}` as TKey)}\n${r.piece}\n${t("rxArgSample", { v: looksLike(r.piece, sample) })}\n${t(inLine(rest, r) ? "rxArgOut" : "rxArgIn")}`;
   // a menu under its button (the click's own place would cover the button)
   const row = (x: InsertItem): MenuItem => ({ label: x.column ? t("suInsValue", { n: x.name }) : t(`suIns_${x.name}` as TKey), keys: `{{${x.name}}}`,
@@ -109,7 +109,8 @@ export function ReadyArgs({ k, caret, onCaret }: { k: number; caret: () => [numb
         <span className="card-meta">{t("rxArgs")}</span>
         {readyArgs(study).map((r) => <button key={r.id} className="su-arg" data-arg={r.id} aria-pressed={inLine(rest, r)} title={tip(r)}
           aria-label={`${t(`rxArg_${r.id}` as TKey)}: ${r.piece}`} onClick={() => press(r)}>
-          <span className="su-arg-written" dir="ltr">{cutMiddle(r.piece, 26)}</span>
+          <span className="su-arg-written">{(r.id === "envelope") && <span className="su-arg-name">{t(`rxArg_${r.id}` as TKey)} </span>}
+            <bdi dir="ltr">{cutMiddle(r.piece, r.id === "envelope" ? 10 : 19)}</bdi></span>
           {becomes(r) && <span className="su-arg-as" dir="ltr"><span aria-hidden="true">→ </span><CommandText text={becomes(r)} /></span>}</button>)}
         <button className="su-arg more su-ins" aria-haspopup="menu" title={t("suInsTip")} onClick={insert}>{t("suIns")} ▾</button>
         <span className="spacer" />

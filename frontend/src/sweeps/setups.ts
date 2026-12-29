@@ -1,6 +1,7 @@
 /* H2 / E5: the one set-up - a template (the columns, the goal, how it runs) saved, started from, or taken into the study
    in hand part by part. What was saved before is in the same list: a columns file, a saved command
    (svcore/setup_file.py; /api/sweeps/setups). */
+import { create } from "zustand";
 import { marked } from "../i18n/drawn";
 import { onStudy } from "./keptStudies";
 import { useApp } from "../store";
@@ -16,6 +17,13 @@ import { pickPath } from "../store";
 import { folderOf, sameFolder } from "./program";
 import { STUDY_EXT } from "./studyFile";
 import { editStudy, startFromStudy, startFromTemplate, useStudyPanel } from "./studyStore";
+
+/** SWP-4: what the set-up dialog was opened for - to take from one, to keep the columns made here (*Save these columns…*),
+ *  or to load saved ones (*Load columns…*): the same set-ups, the columns (and their limits) ticked. */
+export const useSetupAsk = create<{ mode: "take" | "save" | "load" }>(() => ({ mode: "take" }));
+export const openSetup = (mode: "save" | "load"): void => { useSetupAsk.setState({ mode }); useSweeps.setState({ templatesOpen: true }); };
+/** The parts a columns set-up is ticked with: the columns and what is asked of them; never how it runs. */
+export const columnParts = (has: Part[]): Part[] => has.filter((p) => p !== "run");
 
 export type Setup = { name: string; path: string; has: string[]; kind: string; whose: "mine" | "lab" | "example" };
 export type Part = SetupParts["has"][number];
@@ -44,10 +52,10 @@ export async function startFromSetup(s: Setup): Promise<void> {
 
 /** The ticked parts of a set-up in place of the study's own: one Undo, nothing saved. The scripts of a template that says
  *  how to run are written beside the study when it is saved. */
-export async function takeSetup(t: TFn, s: Setup, parts: Part[]): Promise<boolean> {
+export async function takeSetup(t: TFn, s: Setup, parts: Part[], missing = false): Promise<boolean> {
   const study = useStudyPanel.getState().study;
   if (!study) return false;
-  const r = await helpApi.setupTake({ study, path: s.path, parts });
+  const r = await helpApi.setupTake({ study, path: s.path, parts, ...(missing ? { missing } : {}) });
   if (r.error) { notify(setupError(t, r.error), "error", 12000); return false; }
   if (useStudyPanel.getState().study !== study) return false;                 // edited meanwhile: what was shown is not so any more
   editStudy(() => r.study);
@@ -85,4 +93,18 @@ export async function deleteSetup(s: Setup): Promise<void> {
   if (s.kind === "columns") await studyApi.columnsDelete(s.name);
   else if (s.kind === "command") await studyApi.commandDelete(s.name);
   else await studyApi.deleteTemplate(s.path);
+}
+
+/** *Save these columns…*: a set-up of these parts alone, in the folder chosen (the app's templates folder is offered). */
+export async function saveColumns(t: TFn, parts: Part[]): Promise<boolean> {
+  const { study, path: at } = useStudyPanel.getState();
+  if (!study) return false;
+  try {
+    const home = (await helpApi.setups()).folder;
+    const path = await pickPath({ mode: "save", title: t("ssSaveColumns"), exts: [STUDY_EXT], defaultName: (study.name || "columns") + STUDY_EXT, startIn: home });
+    if (!path) return false;
+    const saved = await helpApi.saveSetup(path, study, at || undefined, parts);
+    notify(t("ssColumnsAt", { n: marked`\u2068${saved.name}\u2069`, path: marked`\u2066${saved.path}\u2069` }), "info", 12000);
+    return true;
+  } catch (e) { notifyError(e); return false; }
 }

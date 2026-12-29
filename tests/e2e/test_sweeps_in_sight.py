@@ -1,11 +1,12 @@
 """SWP-1 (owner, 2026-12-28: "the screen is almost empty - so why are all the options hidden in a *More* button?"): a study
-with no column asks how to begin (each way), the parts of *Columns and goal* are buttons under the table, *Run* has its
+with no column asks how to begin (each way), the parts of *Columns and goal* are cards under the table, *Run* has its
 tabs and *Advanced* on the screen - by the mouse and by the keyboard alone, in English and in Hebrew."""
 import os
 
 import pytest
 
 pytest.importorskip("playwright.sync_api")
+from columns_ui import part  # noqa: E402
 from test_features import env, goto_folder, pg, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
 from test_sweeps_rounds_say import _round  # noqa: E402
@@ -39,7 +40,7 @@ def _shots(pg, name, high=(1280, 1920)):
 
 def test_a_new_study_asks_how_to_begin_and_takes_names_typed(pg):
     _new(pg)
-    assert pg.locator(".pl-cols, .pl-new, .pg-now, .ec-parts, .pl-paste-header").count() == 0
+    assert pg.locator(".pl-cols, .pl-new, .pg-now, .ec-cards, .pl-paste-header").count() == 0
     assert pg.locator(".sw-plan .btn.primary").count() == 0                       # nothing to run: *Next* is not the black button
     assert pg.locator(".ec-answer").inner_text() == "How do you want to begin?"
     _shots(pg, "begin-en")
@@ -47,7 +48,7 @@ def test_a_new_study_asks_how_to_begin_and_takes_names_typed(pg):
     pg.locator(".bg-add").click()
     pg.wait_for_function(f"{NAMES} === 'Kp,Ki,wind,miss_m'")
     assert pg.evaluate(f"{STUDY}.tables[0].roles.miss_m") == "output"              # each name's kind is guessed
-    assert pg.locator(".bg-begin").count() == 0 and pg.locator(".ec-parts").is_visible()
+    assert pg.locator(".bg-begin").count() == 0 and pg.locator(".ec-cards").is_visible()
 
 
 def test_a_results_file_gives_its_names_and_no_rows(pg):
@@ -83,6 +84,56 @@ def test_the_example_starts_the_table(pg):
     pg.wait_for_selector(".bg-begin")
 
 
+def test_the_parts_are_cards_in_a_grid_all_in_sight(pg):
+    """SWP-4: every part a card in its order, no row of buttons and no menu; 3 across on a wide screen, 2 on a small one, the
+    first one within it with six columns; one press opens it in its place."""
+    _new(pg)
+    pg.locator(".bg-names").fill("a, b, c, d, miss, load")
+    pg.locator(".bg-add").click()
+    pg.wait_for_function("document.querySelectorAll('.pl-cols tr[data-col]').length === 6")
+    assert pg.locator(".ec-tools, .ec-parts").count() == 0
+    order = pg.locator(".ec-part").evaluate_all("e => e.map((x) => x.dataset.part)")
+    assert order == ["goal", "links", "conditions", "options", "mc", "name"], order
+    assert pg.locator(".ec-part[data-open='0'] .ec-part-btn").count() == pg.locator(".ec-part[data-open='0']").count() >= 5
+    for width, height, across in ((1280, 760, 2), (1920, 1080, 3)):
+        pg.set_viewport_size({"width": width, "height": height})
+        pg.wait_for_timeout(400)
+        xs = {round(x) for x in pg.locator(".ec-part").evaluate_all("e => e.map((x) => x.getBoundingClientRect().left)")}
+        assert len(xs) == across, (width, xs)
+        assert pg.locator(".ec-part").first.bounding_box()["y"] < height, width
+    _shots(pg, "cards-en")
+    part(pg, "conditions")
+    part(pg, "mc")
+    assert pg.locator(".ec-part[data-part=conditions][data-open='1']").count() == 1       # opening one does not close another
+    set_language(pg, "he")
+    _shots(pg, "cards-he")
+
+
+def test_the_parts_are_cards_in_a_grid_all_in_sight(pg):
+    """SWP-4: every part a card in its order, no row of buttons and no menu; 3 across on a wide screen, 2 on a small one, the
+    first one within it with six columns; one press opens it in its place."""
+    _new(pg)
+    pg.locator(".bg-names").fill("a, b, c, d, miss, load")
+    pg.locator(".bg-add").click()
+    pg.wait_for_function("document.querySelectorAll('.pl-cols tr[data-col]').length === 6")
+    assert pg.locator(".ec-tools, .ec-parts").count() == 0
+    order = pg.locator(".ec-part").evaluate_all("e => e.map((x) => x.dataset.part)")
+    assert order == ["goal", "links", "conditions", "options", "mc", "name"], order
+    assert pg.locator(".ec-part[data-open='0'] .ec-part-btn").count() == pg.locator(".ec-part[data-open='0']").count() >= 5
+    for width, height, across in ((1280, 760, 2), (1920, 1080, 3)):
+        pg.set_viewport_size({"width": width, "height": height})
+        pg.wait_for_timeout(400)
+        xs = {round(x) for x in pg.locator(".ec-part").evaluate_all("e => e.map((x) => x.getBoundingClientRect().left)")}
+        assert len(xs) == across, (width, xs)
+        assert pg.locator(".ec-part").first.bounding_box()["y"] < height, width
+    _shots(pg, "cards-en")
+    part(pg, "conditions")
+    part(pg, "mc")
+    assert pg.locator(".ec-part[data-part=conditions][data-open='1']").count() == 1       # opening one does not close another
+    set_language(pg, "he")
+    _shots(pg, "cards-he")
+
+
 def test_the_start_and_a_part_with_the_keyboard_alone(pg):
     _new(pg)
     pg.locator(".bg-names").focus()
@@ -91,25 +142,23 @@ def test_the_start_and_a_part_with_the_keyboard_alone(pg):
     pg.wait_for_function("document.activeElement.matches('.pl-cols tr[data-col=Kp] .pl-text')")   # on to the first value
     pg.keyboard.type("1, 2, 3")
     pg.keyboard.press("Enter")
-    for _ in range(60):
+    for _ in range(90):                                                            # (the table, then the cards' buttons in their order)
         pg.keyboard.press("Tab")
-        if pg.evaluate("document.activeElement.matches('.ec-part-btn[data-part=conditions]')"):
+        if pg.evaluate("document.activeElement.matches('.ec-part[data-part=conditions] .ec-part-btn')"):
             break
     else:
         raise AssertionError("the parts are not reached by Tab")
     pg.keyboard.press("Enter")
-    pg.wait_for_selector(".ec-part[data-part=conditions]")
+    pg.wait_for_function("document.activeElement.matches('.ec-part[data-part=conditions] h2')")    # opened: the keyboard is in it
     pg.keyboard.press("Escape")                                                     # closed, the focus back on its button
-    pg.wait_for_selector(".ec-part", state="detached")
-    pg.wait_for_function("document.activeElement.matches('.ec-part-btn[data-part=conditions]')")
+    pg.wait_for_selector(".ec-part[data-part=conditions][data-open='0']")
+    pg.wait_for_function("document.activeElement.matches('.ec-part[data-part=conditions] .ec-part-btn')")
     pg.keyboard.press("Space")
-    pg.wait_for_selector(".ec-part[data-part=conditions]")
-    pg.locator(".ec-part textarea").fill("Kp < 3")
-    pg.locator(".ec-part textarea").press("Escape")
-    pg.wait_for_function("document.activeElement.matches('.ec-part-btn[data-part=conditions]')")
-    used = pg.locator(".ec-part-btn[data-part=conditions][data-used]")
-    used.wait_for()
-    assert used.inner_text() == "Conditions on the inputs: 1"
+    pg.wait_for_selector(".ec-part[data-part=conditions][data-open='1']")
+    pg.locator(".ec-part[data-part=conditions] textarea").fill("Kp < 3")
+    pg.locator(".ec-part[data-part=conditions] textarea").press("Escape")           # written: in use now, it stays
+    pg.wait_for_selector(".ec-part[data-part=conditions][data-used][data-open='1']")
+    assert pg.locator(".ec-part[data-part=conditions] textarea").input_value() == "Kp < 3"
 
 
 def test_in_hebrew_the_start_and_the_table_read_right_to_left(pg):
@@ -121,7 +170,7 @@ def test_in_hebrew_the_start_and_the_table_read_right_to_left(pg):
     _shots(pg, "begin-he")
     pg.locator(".bg-example-go").click()
     pg.wait_for_function(f"{NAMES} === 'angle,mode,wind,miss'")
-    pg.wait_for_selector(".ec-parts")
+    pg.wait_for_selector(".ec-cards")
     for name in ("miss", "load", "gain"):
         if name != "miss":
             pg.locator(".pl-new").fill(name)
