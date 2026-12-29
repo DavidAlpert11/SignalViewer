@@ -169,7 +169,7 @@ export async function bringBack(k: KeptStudy, reopening = false): Promise<void> 
   useSweeps.getState().studies.forEach((t, i) => {
     const spec = k.study.tables.find((x) => x.id === t.studyTable);
     if (!t.studyTable || !spec) return;
-    taken.set(t.tableId, { roles: studyTableRoles(k.study, spec, t.columns), goal: goalKey(k.study, spec) });
+    taken.set(t.tableId, { roles: studyTableRoles(k.study, spec, t.columns), goal: goalKey(k.study, lookedFor(k.study, spec)) });
     if (writeTable(i, t.studyTable)) stale.add(t.tableId);
   });
   const shown = k.studies[k.active], at = shown ? useSweeps.getState().studies.findIndex((t) => t.path === shown.path && t.studyTable === shown.studyTable) : -1;
@@ -358,10 +358,17 @@ export function applyStudyTable(index: number, tableId: string): void {
   useSweeps.getState().evaluate();
 }
 
+/** The table's goal as it is gone by: with several tables no whole front is looked for, whatever its file says (svcore/objective.py front_of). */
+export const lookedFor = (study: Study, t: StudyTable): StudyTable => {
+  if (study.tables.length < 2 || !t.objective?.front) return t;
+  const { front: _front, ...objective } = t.objective;
+  return { ...t, objective };
+};
+
 /** The study written into an open table of it; true when that changed the table. A3: after an edit of the study only
  *  what the edit changed is written - a role set on the table by hand, a goal only the table can say, stay. */
 function writeTable(index: number, tableId: string): boolean {
-  const study = get().study, spec = study?.tables.find((x) => x.id === tableId);
+  const study = get().study, own = study?.tables.find((x) => x.id === tableId), spec = study && own && lookedFor(study, own);
   const st = useSweeps.getState(), t = st.studies[index];
   if (!study || !spec || !t) return false;
   const last = taken.get(t.tableId);
@@ -389,7 +396,7 @@ function writeTable(index: number, tableId: string): boolean {
     const mine = (o: Record<string, number | string> | undefined) => Object.fromEntries(Object.entries(o ?? {}).map(([c, v]) => [back[c] ?? c, v] as const).filter(([c]) => have.has(c)));
     if (study.assumed || last) question.assumed = mine(study.assumed); else delete question.assumed;
     if (study.prefer) question.prefer = mine(study.prefer); else delete question.prefer;
-    remember(t.tableId, question, { constraints: spec.constraints, objective: spec.objective, aggregate: spec.aggregate, drop: spec.drop });
+    remember(t.tableId, question, { constraints: spec.constraints, objective: own!.objective, aggregate: spec.aggregate, drop: spec.drop });
     if (JSON.stringify(question) === JSON.stringify(t.question)) question = t.question;
   }
   const changed = question !== t.question || columns.some((c, i) => c !== t.columns[i]);

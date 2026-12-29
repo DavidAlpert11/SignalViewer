@@ -38,6 +38,12 @@ def whole_front(o: studies.Objective) -> bool:
     return o.extra.get("front") is True and bool(terms(o))
 
 
+def front_of(s: studies.Study) -> bool:
+    """The study looks for a whole front: only one of one table does. With several tables the word in the file is not gone by, anywhere -
+    how their goals go together is the study's own choice (`combine`)."""
+    return len(s.tables) == 1 and whole_front(s.tables[0].objective)
+
+
 def scale_of(t: Term) -> Optional[Tuple[float, float]]:
     lo, hi = t.get("lo"), t.get("hi")
     if isinstance(lo, (int, float)) and isinstance(hi, (int, float)) and hi > lo:
@@ -119,9 +125,10 @@ def describe(o: studies.Objective) -> List[Dict[str, Any]]:
             for t, w in zip(ts, shares(ts))]
 
 
-def label(o: studies.Objective) -> str:
-    """The goal in words: `min energy`, or `min miss_m x2 + max margin x1`."""
+def label(o: studies.Objective, front: bool = False) -> str:
+    """The goal in words: `min energy`, or `min miss_m x2 + max margin x1` - what a score is of. front (`front_of` the study): what is
+    looked for, `the front of min miss_m, max margin`."""
     ts = terms(o)
     if ts:
-        return ("the front of " if whole_front(o) else "") + (", " if whole_front(o) else " + ").join(f"{'max' if t.get('direction') == 'max' else 'min'} {t['column']}" + ("" if whole_front(o) else f" x{t.get('weight', 1):g}") for t in ts)
+        return ("the front of " if front else "") + (", " if front else " + ").join(f"{'max' if t.get('direction') == 'max' else 'min'} {t['column']}" + ("" if front else f" x{t.get('weight', 1):g}") for t in ts)
     return f"{'min' if o.sense == 'min' else 'max'} {readable(o.expr)}" if o.expr else ""

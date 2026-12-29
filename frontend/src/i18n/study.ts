@@ -789,7 +789,7 @@ export const en = {
   stcFirstBetter: "By the limits of {a}, {who} is better: {list}",
   stcLimits: "The limits differ: {name} was allowed {first} in {a} and {other} in {b}", stcLimitOnly: "Only {who} has a limit on {name}: {value}. {other} has none", stcGoals: "The goals differ: {first} in {a}, {other} in {b}",
   stcNoGoals: "No goal is set in them", stcNoGoal: "{who} has no goal", stcScenarios: "They ran in other scenarios: {name} {first} in {a}, {other} in {b}", stcJudged: "The goal is judged in another way: {first} in {a}, {other} in {b}",
-  stcWhy_systems: "They are not about the same systems", stcWhy_scaled: "Several results are weighed together, in each study on a scale of its own", stcWhy_samples: "Their random samples are judged in another way",
+  stcWhy_systems: "They are not about the same systems", stcWhy_front: "One looks for the whole front, the other for one best", stcWhy_scaled: "Several results are weighed together, in each study on a scale of its own", stcWhy_samples: "Their random samples are judged in another way",
   stcPicture: "All on one picture", stcAlong: "Along", stcPicMet: "Full: meets the limits", stcPicBroken: "Hollow: breaks one", stcPicBest: "Ringed: the best", stcPicMissing: "Not drawn, no value of the goal: {list}",
   stcPic_systems: "No picture: a study here is about several systems.", stcPic_goal: "No picture: the goals are not the same.", stcPic_scaled: "No picture: each study's score is on a scale of its own.", stcPic_params: "No picture: no parameter is in all of them.",
   stcG_program: "the program", stcG_params: "the parameters", stcG_fixed: "the fixed values", stcG_conditions: "the conditions on the inputs", stcG_scenarios: "the scenarios", stcG_limits: "the limits", stcG_goal: "the goal",

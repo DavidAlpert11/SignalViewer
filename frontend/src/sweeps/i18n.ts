@@ -229,7 +229,6 @@ export const swEn = {
   swClearedAll: "{n} studies closed.",
   swRunsLoading: "Reading every run…",
   swOptimizeMoreHint: "More than one to optimize? Choose Optimize on another row too: the combinations are ranked by both, and their trade-off is shown as a Pareto front.",
-  swRankBy: "Rank the combinations that meet the limits by",
   swRankScore: "The weighted score (the weights in the table)",
   swRankPareto: "The Pareto front, then the closest to the ideal",
   swShowPareto: "Show the Pareto front",

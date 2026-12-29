@@ -342,7 +342,7 @@ def _never_sent(p: Prepared, q: Dict, by: List[Dict], g: Optional[np.ndarray], m
         ok &= r["so_far"] if "so_far" in r else r["ok"]
     key = None
     if score is not None and len(q.get("objectives") or []) >= 2:
-        sc = run_score(p, [{**o, "judge": o.get("judge") or judge} for o in q["objectives"]], ok | np.isfinite(rank)) if q.get("scoreRuns") else None
+        sc = run_score(p, [{**o, "judge": o.get("judge") or judge} for o in q["objectives"]], q) if q.get("scoreRuns") else None
         key = -sc[0] if sc is not None else None
     elif g is not None:
         key = -g if maximize else g
@@ -533,14 +533,18 @@ def judged_runs(p: Prepared, raw: np.ndarray, maximize: bool, judge: Any = None)
     return set_aggregate(pd.Series(sgn * p.mc.worst(red["value"], "max")), p.mc.sets, p.n_sets, op)
 
 
-def run_score(p: Prepared, objs: List[Dict], holds: np.ndarray) -> Optional[Tuple[np.ndarray, List[List[float]]]]:
+def run_score(p: Prepared, objs: List[Dict], q: Dict) -> Optional[Tuple[np.ndarray, List[List[float]]]]:
     """SM-E17: a study table's weighted score as the study's loop ranks by it (svcore/objective.py): the weighted sum in
     each run, judged over the set's runs - 1 is the best on every output. (score, each output's [lo, hi]); None when an
     objective is no column of the runs (a per-set column: the loop cannot rank by it either)."""
     from svcore import objective as goals
     if len(objs) < 2 or any(o.get("column") not in p.df.columns for o in objs):
         return None
-    ok = holds.astype(bool)[p.set_id]
+    # a scale that is not kept: over the runs that meet the limits, each by itself - as the loop measures it (objective.filled), one star
+    ok = np.ones(len(p.df), bool)
+    for c in q.get("conditions") or []:
+        r = _run_meets(p, c)
+        ok &= _condition(p, c)["ok"][p.set_id] if r is None else r
     total = np.zeros(len(p.df))
     scales: List[List[float]] = []
     for o, w in zip(objs, goals.shares(objs)):
@@ -980,7 +984,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
     group = weighed(p) if len(objs) >= 2 else None         # a front, and the balanced one on it, is of those that may be weighed together
     front, score, level, dist, knee = _objectives(p, objs, holds, group=group)
     # SM-E17: a study's table ranks as the study's loop does - one formula, so Results and the next round agree
-    by_run = run_score(p, objs, holds) if q.get("scoreRuns") else None
+    by_run = run_score(p, objs, q) if q.get("scoreRuns") else None
     if by_run is not None:
         score = np.where(np.isfinite(score), by_run[0], np.nan)
     if front is not None:

@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from signalviewer.cli import main
+from signalviewer import study_compare_text
+from svcore import objective as goals
 from svcore import study as studies
 from svcore import study_compare, study_lock, sweeps_common
 
@@ -151,6 +153,59 @@ def test_max_goals_and_goals_that_differ(tmp_path):
     assert [w["code"] for w in m["verdict"]["why"]["1"]] == ["direction"] and m["verdict"]["better"] is None and m["picture"]["why"] == "goal"
     g = both(a, make(tmp_path, "g", goal="temp", sense="max"))
     assert [w["code"] for w in g["verdict"]["why"]["1"]] == ["goal"]
+
+
+def _weighed(keep=None, whole=False, w=1):
+    """Two results to make smaller; keep: the scale of each, as the study has it."""
+    terms = [{"column": c, "direction": "min", "weight": w if c == "cost" else 1, **({"lo": keep[0], "hi": keep[1]} if keep else {})} for c in ("cost", "temp")]
+    made = goals.expression(terms)
+    return {"expr": made, "sense": "min", "terms": terms, "made": made, **({"front": True} if whole else {})}
+
+
+def _two(folder, a, b, **more):
+    out = []
+    for name, o, k in (("a", a, 1), ("b", b, 100)):              # (b's results are a hundred times worse)
+        p = make(folder, name, cost=lambda p, g, w: k * (p + g), temp=lambda p, g, w: k * (200 - p - w), limits=(), **more)
+        d = json.loads(open(p).read())
+        d["tables"][0]["objective"] = o
+        open(p, "w").write(json.dumps(d))
+        out.append(p)
+    return out
+
+
+def test_scores_are_held_against_each_other_only_on_one_kept_scale(tmp_path):
+    d = both(*_two(tmp_path / "1", _weighed(), _weighed()))                      # none kept: each is measured on its own runs
+    assert d["verdict"]["why"] == {"1": [{"code": "scaled"}]} and d["verdict"]["better"] is None and d["picture"]["why"] == "scaled"
+    d = both(*_two(tmp_path / "2", _weighed((0, 1000)), _weighed((0, 999))))
+    assert d["verdict"]["why"] == {"1": [{"code": "scaled"}]} and d["picture"]["why"] == "scaled"
+    d = both(*_two(tmp_path / "3", _weighed((0, 1000)), _weighed((0, 1000))))
+    assert d["verdict"]["why"] == {} and d["verdict"]["better"] == 0 and d["picture"]["why"] == ""
+    # by the first one's limits: no more than by its own
+    p, q = _two(tmp_path / "4", _weighed(), _weighed())
+    e = json.loads(open(p).read())
+    e["tables"][0]["constraints"] = ["temp <= 1000"]
+    open(p, "w").write(json.dumps(e))
+    d = both(p, q)
+    assert {x["code"] for x in d["verdict"]["why"]["1"]} == {"scaled", "limits"} and d["by_first"]["better"] is None and d["by_first"]["compared"] == [0]
+
+
+def test_a_whole_front_against_one_best_says_so_and_its_numbers_are_the_score(tmp_path):
+    keep = (0, 1000)
+    d = both(*_two(tmp_path / "1", _weighed(keep, whole=True), _weighed(keep)))
+    assert d["verdict"]["why"] == {"1": [{"code": "front"}]} and d["verdict"]["better"] is None
+    assert "one looks for the whole front, the other for one best" in "\n".join(study_compare_text.lines(d))
+    assert text(d, "goal") == ["the front of min cost, min temp", "min cost x1 + min temp x1"]
+    # none meets the limit: the closest one's number is the score, as by the weights
+    pair = [make(tmp_path / "2", name, limits=("temp <= -5",)) for name in ("a", "b")]
+    for f, whole in zip(pair, (True, False)):
+        e = json.loads(open(f).read())
+        e["tables"][0]["objective"] = _weighed(keep, whole=whole)
+        open(f, "w").write(json.dumps(e))
+    d = both(*pair)
+    a, b = (x["best"] for x in d["studies"])
+    assert not a["meets"] and a["goal"] == b["goal"] and 0 < a["goal"] < 1 and a["goal_name"] == "min cost x1 + min temp x1"
+    mine, its = d["picture"]["params"]["power"]
+    assert mine == its
 
 
 def test_other_scenarios_are_not_held_against_each_other(tmp_path):

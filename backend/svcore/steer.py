@@ -46,7 +46,7 @@ class Runs:
     goal: np.ndarray                    # smaller is better, also of those that break a limit; NaN unknown
     holds: np.ndarray
     failed: np.ndarray                  # gave no result, in one scenario at least
-    goals: Optional[np.ndarray] = None  # several goals that are not one score: a column each, smaller is better; `goal` is then their weighted sum
+    goals: Optional[np.ndarray] = None  # the whole front is looked for: its goals, a column each, smaller is better; `goal` is then their weighted sum
 
 
 @dataclass

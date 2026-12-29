@@ -31,7 +31,7 @@ TITLE = "Signal Viewer"
 
 # (the page has the same words: i18n/app.ts rnwEnd_*; this process has no page)
 WORDS = {
-    "en": {"converged": "the best no longer improves", "no_solution": "no solution was found", "target": "the goal's value was reached",
+    "en": {"converged": "the best no longer improves", "converged_front": "the front stopped growing", "no_solution": "no solution was found", "target": "the goal's value was reached",
            "max_rounds": "its rounds were done", "max_runs": "its runs were done", "time": "its time was over",
            "exhausted": "every combination was run", "stopped": "stopped", "error": "an error", "died": "it ended unexpectedly",
            "paused_alone": "it paused, and nobody answered for an hour", "done": "finished",
@@ -39,7 +39,7 @@ WORDS = {
            "gone": "{name} did not begin: its folder was moved, renamed or deleted while it waited. Nothing ran.",
            "none_met": "No combination met the limits.",
            "ended": "{name} ended: {why}", "stuck": "{name} is paused: its first runs failed alike. It waits for your answer.", "best": "Best: {best}"},
-    "he": {"converged": "הטוב ביותר כבר לא משתפר", "no_solution": "לא נמצא פתרון", "target": "ערך המטרה הושג",
+    "he": {"converged": "הטוב ביותר כבר לא משתפר", "converged_front": "החזית הפסיקה לגדול", "no_solution": "לא נמצא פתרון", "target": "ערך המטרה הושג",
            "max_rounds": "הסבבים הסתיימו", "max_runs": "מספר הריצות הסתיים", "time": "הזמן נגמר",
            "exhausted": "כל הצירופים רצו", "stopped": "נעצר", "error": "שגיאה", "died": "הסתיים באופן לא צפוי",
            "paused_alone": "הושהה, ואף אחד לא ענה במשך שעה", "done": "הסתיים",
@@ -74,7 +74,7 @@ def over(e: Dict[str, Any], s: Optional[studies.Study], last: Optional[Dict[str,
     except Exception:          # noqa: BLE001
         pass
     try:
-        jobs.note(e["id"], e.get("began"), told=True)
+        jobs.note(e["id"], e.get("began"), told=True, **({"front": True} if e.get("front") else {}))
     except Exception:          # noqa: BLE001
         pass
 
@@ -90,7 +90,7 @@ def paused(e: Dict[str, Any]) -> None:
 def _say(e: Dict[str, Any]) -> None:
     if not e["notice"] and not e["command"]:
         return
-    few = ("id", "study", "name", "began", "how", "gone", "best", "none_met", "notice", "command")
+    few = ("id", "study", "name", "began", "how", "gone", "best", "none_met", "front", "notice", "command")
     env, cwd = manager.way_in()
     env[ENTRY] = json.dumps({k: e.get(k) for k in few})
     subprocess.Popen([*basics.study_cli(), "_told"], cwd=cwd, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **manager.of_its_own())
@@ -115,7 +115,7 @@ def main() -> int:
 
 KEPT_DAYS = 30
 KEPT_LINES = 2000                         # an evening of short rounds never makes it grow without end
-_KEPT = ("id", "pid", "study", "name", "began", "ended_at", "how", "error", "action", "runs", "failed_runs", "rounds", "best", "none_met")
+_KEPT = ("id", "pid", "study", "name", "began", "ended_at", "how", "error", "action", "runs", "failed_runs", "rounds", "best", "none_met", "front")
 
 
 def history_file() -> str:
@@ -183,7 +183,7 @@ def words(e: Dict[str, Any], lang: str) -> List[str]:
     name = f"\u2068{_line(e.get('name') or os.path.basename(e.get('study') or ''))}\u2069"        # (a name in the other direction does not turn the sentence)
     how = e.get("how") or "done"
     whole = "gone" if how == "not_begun" and e.get("gone") else how
-    head = w[whole].format(name=name) if whole in ("stuck", "not_begun", "gone") else w["ended"].format(name=name, why=w.get(how) or w["done"])
+    head = w[whole].format(name=name) if whole in ("stuck", "not_begun", "gone") else w["ended"].format(name=name, why=w.get(f"{how}_front" if e.get("front") else how) or w.get(how) or w["done"])
     return [head, w["best"].format(best=f"\u2068{_line(e['best'])}\u2069") if e.get("best") else w["none_met"] if e.get("none_met") else ""]
 
 
@@ -303,8 +303,8 @@ def _end(proc: subprocess.Popen) -> None:
 # ------------------------------------------------------------------ what it did
 
 def summary(e: Dict[str, Any], s: Optional[studies.Study], last: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """{runs, failed_runs, rounds, best, none_met}: what this press ran, over all its rounds, the best it left in words ("" - none), and
-    whether there is none because no combination met the limits."""
+    """{runs, failed_runs, rounds, best, none_met, front?}: what this press ran, over all its rounds, the best it left in words ("" - none), and
+    whether there is none because no combination met the limits. front: its last round's point has one - that is what stopped growing."""
     if s is None or not e.get("first_round"):                 # (it cannot be read, or it had not begun)
         return {"runs": 0, "failed_runs": 0, "rounds": 0, "best": ""}
     began, first = float(e.get("began") or 0), int(e["first_round"])
@@ -328,7 +328,7 @@ def summary(e: Dict[str, Any], s: Optional[studies.Study], last: Optional[Dict[s
         at = ", ".join(f"{k} = {_short(v)}" for k, v in last["values"].items() if v is not None)
         expr = s.tables[0].objective.expr if len(s.tables) == 1 else ""
         best = (f"{expr} = {_short(last['best'])}, " if expr and last.get("best") is not None else "") + at
-    return {"runs": done + failed, "failed_runs": failed, "rounds": rounds, "best": best, "none_met": none_met}
+    return {"runs": done + failed, "failed_runs": failed, "rounds": rounds, "best": best, "none_met": none_met, **({"front": True} if last and last.get("front") else {})}
 
 
 def _short(v: Any) -> str:

@@ -190,7 +190,28 @@ export function GoalWarnings({ study }: { study: Study }) {
   );
 }
 
-/** By what the combinations that hold are ranked now; with several to optimise, how together, and their trade-off. */
+/** Two results or more to optimise: one best by the weights, or the whole front - beside the goal, of a study (PlanColumns) and of a ready
+ *  table (TableFront). `alone`: of a table no study is made of - it ranks what is there, and there are no next runs. */
+export function FrontChoice({ all, alone, onChoose }: { all: boolean; alone?: boolean; onChoose: (all: boolean) => void }) {
+  const t = useT();
+  const tip = (on: boolean) => (alone ? t(on ? "swRankPareto" : "swRankScore") : t(on ? "frAllTip" : "frOneTip"));
+  return (
+    <div className="pg-front" data-testid="sw-front"><span id="pg-front">{t("frAsk")}</span>
+      <div className="seg" role="group" aria-labelledby="pg-front">{([false, true] as const).map((on) => <button type="button" key={String(on)} data-act={on ? "front" : "one-best"} className={all === on ? "on" : ""} aria-pressed={all === on}
+        title={tip(on)} onClick={() => onChoose(on)}>{t(on ? "frAll" : "frOne")}</button>)}</div>
+      {all && !alone && <span className="hint">{t("frAllSay")}</span>}</div>
+  );
+}
+
+/** The same choice on a table's own Columns page (written into its study's file, where it is of one). */
+export function TableFront({ study }: { study: Study }) {
+  const together = useSweeps((s) => !!study.studyTable && (s.common.study?.tables.length ?? 0) > 1);       // (several tables: their goals are combined as the study says)
+  const g = study.question.goals[study.question.active];
+  if (together || g.optimize.length < 2) return null;
+  return <FrontChoice all={g.rankBy === "pareto"} alone={!study.studyTable} onChoose={(on) => useSweeps.getState().updateGoal({ rankBy: on ? "pareto" : undefined })} />;
+}
+
+/** By what the combinations that hold are ranked now; with several to optimise, their trade-off. */
 export function GoalRank({ study }: { study: Study }) {
   const t = useT();
   const st = useSweeps.getState();
@@ -204,14 +225,8 @@ export function GoalRank({ study }: { study: Study }) {
         {study.studyTable && frozen && <> <button className="linklike sw-rescale" title={t("swRescaleHint")}
           onClick={() => st.updateGoal({ optimize: g.optimize.map(({ lo: _l, hi: _h, ...o }) => o) })}>{t("swRescale")}</button></>}</p>
       {g.optimize.length >= 2 && (
-        // several to optimize (owner, 2026-11-03): how they are ranked together, and their trade-off
+        // several to optimize (owner, 2026-11-03): their trade-off (how they are ranked together: beside the goal, FrontChoice)
         <div className="sw-row sw-rankby">
-          {/* (of a study: said beside its goal, for its next runs too - PlanColumns) */}
-          {!study.studyTable && <label>{t("swRankBy")}{" "}
-            <select value={g.rankBy ?? "score"} aria-label={t("swRankBy")} onChange={(e) => st.updateGoal({ rankBy: e.target.value === "pareto" ? "pareto" : undefined })}>
-              <option value="score">{t("swRankScore")}</option>
-              <option value="pareto">{t("swRankPareto")}</option>
-            </select></label>}
           <button className="btn sm" onClick={() => showPareto(study)}>{t("swShowPareto")}</button>
         </div>
       )}

@@ -783,7 +783,7 @@ export const he: typeof en = {
   stcFirstBetter: "לפי הגבולות של {a}, {who} טוב יותר: {list}",
   stcLimits: "הגבולות שונים: ל-{name} הותר {first} ב-{a} ו-{other} ב-{b}", stcLimitOnly: "רק ב-{who} יש גבול על {name}: {value}. ב-{other} אין", stcGoals: "המטרות שונות: {first} ב-{a}, {other} ב-{b}",
   stcNoGoals: "לא נקבעה בהם מטרה", stcNoGoal: "ב-{who} אין מטרה", stcScenarios: "הם רצו במצבים אחרים: {name} {first} ב-{a}, {other} ב-{b}", stcJudged: "המטרה נשפטת בדרך אחרת: {first} ב-{a}, {other} ב-{b}",
-  stcWhy_systems: "הם לא על אותן מערכות", stcWhy_scaled: "כמה תוצאות נשקלות יחד, בכל מחקר בקנה מידה משלו", stcWhy_samples: "הדגימות האקראיות שלהם נשפטות בדרך אחרת",
+  stcWhy_systems: "הם לא על אותן מערכות", stcWhy_front: "אחד מחפש את כל החזית, והשני אחד הכי טוב", stcWhy_scaled: "כמה תוצאות נשקלות יחד, בכל מחקר בקנה מידה משלו", stcWhy_samples: "הדגימות האקראיות שלהם נשפטות בדרך אחרת",
   stcPicture: "כולם בתמונה אחת", stcAlong: "לאורך", stcPicMet: "מלא: עומד בגבולות", stcPicBroken: "חלול: חורג מאחד", stcPicBest: "בטבעת: הטוב ביותר", stcPicMissing: "לא מצוירים, אין ערך למטרה: {list}",
   stcPic_systems: "אין תמונה: מחקר כאן הוא על כמה מערכות.", stcPic_goal: "אין תמונה: המטרות לא אותה מטרה.", stcPic_scaled: "אין תמונה: הציון של כל מחקר בקנה מידה משלו.", stcPic_params: "אין תמונה: אין פרמטר שנמצא בכולם.",
   stcG_program: "התוכנית", stcG_params: "הפרמטרים", stcG_fixed: "הערכים הקבועים", stcG_conditions: "התנאים על הקלטים", stcG_scenarios: "המצבים", stcG_limits: "הגבולות", stcG_goal: "המטרה",

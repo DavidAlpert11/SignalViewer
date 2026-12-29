@@ -5,7 +5,7 @@ import { fmtNum, useT } from "../../i18n";
 import { joined } from "../../i18n/drawn";
 import { useApp } from "../../store";
 import { movedBy } from "../../sweeps/knownSaid";
-import { alikeSaid, barsOf, costSaid, rowsOf, togetherSaid, whyNoBars } from "../../sweeps/knows";
+import { alikeSaid, barsOf, costSaid, isScore, ofGoal, rowsOf, togetherSaid, whyNoBars } from "../../sweeps/knows";
 import { notify } from "../../sweeps/notify";
 import { setScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
@@ -14,10 +14,10 @@ import type { Knows } from "../../sweeps/studyTypes";
 
 export default function WhatMatters({ study, k, onCheck }: { study: Study; k: Knows; /** sends the runs that check a loosened limit; none: nothing can be sent now */ onCheck?: (sets: Record<string, string | number>[]) => void }) {
   const t = useT(), lang = useApp((s) => s.lang), [pick, setPick] = useState("");
-  const goalName = study.question.goal?.column, goal = !goalName || goalName === "#score" ? t("cc_score") : goalName;
-  const key = (m: Knows["matters"][number]) => `${m.of}|${m.table ?? ""}`, name = (m: Knows["matters"][number]) => (m.of === "#goal" ? goal : m.table ? `${m.of} (${m.table})` : m.of);
+  const goalName = study.question.goal?.column, goal = isScore(k) || !goalName || goalName === "#score" ? t("cc_score") : goalName;
+  const key = (m: Knows["matters"][number]) => `${m.of}|${m.table ?? ""}`, name = (m: Knows["matters"][number]) => (ofGoal(m.of) ? goal : m.table ? `${m.of} (${m.table})` : m.of);
   const m = k.matters.find((x) => key(x) === pick) ?? k.matters[0], { bars, rest } = barsOf(m.by);
-  const said = m.of === "#goal" ? togetherSaid(t, k, goal) : "", alike = alikeSaid(t, lang, k), cost = costSaid(t, lang, k, goal);
+  const said = ofGoal(m.of) ? togetherSaid(t, k, goal) : "", alike = alikeSaid(t, lang, k), cost = costSaid(t, lang, k, goal);
   const show = () => {
     const rows = rowsOf(study.answer!, useStudyPanel.getState().study, study.studyTable, [k.alike!.values, ...k.alike!.others.map((x) => x.values)]);
     useSweeps.getState().setView({ rerun: rows, show: "all", tableSort: null });

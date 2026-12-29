@@ -36,7 +36,7 @@ def reason(w: Dict[str, Any], a: str, b: str) -> str:
     if code in ("goal", "direction", "judged"):
         what = {"goal": "the goals differ", "direction": "the goal goes the other way", "judged": "the goal is judged in another way"}[code]
         return f"{what}: {w['first']} in {a}, {w['this']} in {b}"
-    return {"no_goal": "a goal is not set" + ("" if w.get("both") else f" in {a if w.get('first') else b}"), "systems": "they are not about the same systems",
+    return {"no_goal": "a goal is not set" + ("" if w.get("both") else f" in {a if w.get('first') else b}"), "systems": "they are not about the same systems", "front": "one looks for the whole front, the other for one best",
             "scaled": "several results are weighed together, each study on a scale of its own", "samples": "their random samples are judged in another way"}.get(code, code)
 
 

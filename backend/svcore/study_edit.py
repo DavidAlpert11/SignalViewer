@@ -716,6 +716,8 @@ def set_goal(d: Study, terms: Any = None, front: Optional[bool] = None) -> Study
     d = copy.deepcopy(d)
     t = _table(d)
     whole = objective.whole_front(_objective(d)) if front is None else bool(front)
+    if front and len(d.get("tables") or []) > 1:
+        raise EditError("bad_args", do="goal", why="a front is of a study with one table - with several, their goals are combined as the study says (combine)")
     if terms is None and front is not None:
         terms = goal_terms(d)
         if whole and len(terms) < 2:

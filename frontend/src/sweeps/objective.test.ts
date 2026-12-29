@@ -3,6 +3,7 @@ import { objectiveOf, termsOf, type Term } from "./objective";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { dropScales, newSetupStudy, renameColumn, setFront, setPlanTerm } from "./setup";
 import { emptyQuestion, materialize } from "./model";
+import { lookedFor } from "./studyStore";
 
 const T: Term[] = [{ column: "a", direction: "min", weight: 3 }, { column: "b", direction: "max", weight: 1 }];
 
@@ -33,6 +34,11 @@ describe("several outputs to optimise, one number (SM-E17)", () => {
     expect(of(setPlanTerm(structuredClone(s), "a", { direction: "" }))).toEqual({ expr: "b", sense: "max" });      // one goal: no front
     const back = setFront(structuredClone(s), false);
     expect("front" in of(back)!).toBe(false);
+    // with several tables no front is looked for, whatever the file says: the page goes by the weights, as the loop does
+    const two = { ...s, tables: [s.tables[0], { ...s.tables[0], id: "T2" }] };
+    expect(lookedFor(s, s.tables[0])).toBe(s.tables[0]);
+    expect(studyToGoal(lookedFor(two, two.tables[0])).question.rankBy).toBeUndefined();
+    expect(two.tables[0].objective?.front).toBe(true);
     expect(studyToGoal(back.tables[0], studyToGoal(s.tables[0]).question).question.rankBy).toBeUndefined();
   });
   it("carries a formula column as its formula", () => {

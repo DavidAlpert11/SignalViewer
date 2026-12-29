@@ -18,7 +18,7 @@ export interface Job {
   round?: number; sent?: number; done?: number; failed?: number; left?: number; running?: number; ends_at?: number | null;
   at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean;
   may?: number; shared?: boolean; here?: boolean; began?: number; first_round?: number; limit?: { rounds?: number; runs?: number; hours?: number } | null;
-  how?: string; error?: string | null; ended_at?: number; unseen?: boolean; stopping?: boolean; action?: string;
+  how?: string; /** it looked for a whole front */ front?: boolean; error?: string | null; ended_at?: number; unseen?: boolean; stopping?: boolean; action?: string;
   /** the system was asked to say its end, said it, or could not */ system?: "asked" | "shown" | "not";
   /** it waited, and its folder was moved or deleted */ gone?: boolean;
   /** the user's command at its end went wrong: it took too long, or how it ended */ command_said?: { late?: number; code?: number; text?: string; /** Windows: the path could not be given */ no_path?: boolean };
@@ -33,7 +33,7 @@ export const useRunning = create<{ data: Running | null }>(() => ({ data: null }
 
 const say = (key: TKey, vars?: Record<string, string | number>) => translate(useApp.getState().lang, key, vars);
 export const nameOf = (j: Job): string => j.name || j.study.replace(/^.*[\\/]/, "").replace(/\.svstudy\.json$/i, "");
-export const endedWhy = (j: Job): string => say(`rnwEnd_${j.how || "done"}` as TKey);
+export const endedWhy = (j: Job): string => say(`rnwEnd_${j.how === "converged" && j.front ? "converged_front" : j.how || "done"}` as TKey);
 /** Why one that waited did not begin. */
 export const notBegun = (j: Job): string => say(j.gone ? "rnwNotBegunGone" : "rnwNotBegunDied");
 
@@ -131,7 +131,7 @@ export async function runDetail(id: string): Promise<RunDetail | null> {
   catch { return null; }
 }
 /** What ran in the last 30 days, the newest first; null: it could not be asked. */
-export interface Ran { id: string; study: string; name?: string; began?: number; ended_at: number; how?: string; error?: string; action?: string; runs?: number; failed_runs?: number; rounds?: number; best?: string; /** no combination met the limits */ none_met?: boolean }
+export interface Ran { id: string; study: string; name?: string; began?: number; ended_at: number; how?: string; error?: string; action?: string; runs?: number; failed_runs?: number; rounds?: number; best?: string; /** no combination met the limits */ none_met?: boolean; front?: boolean }
 export async function whatRan(): Promise<Ran[] | null> {
   try { const r = await fetch("/api/sweeps/running/history"); return r.ok ? ((await r.json()) as { history: Ran[] }).history : null; } catch { return null; }
 }

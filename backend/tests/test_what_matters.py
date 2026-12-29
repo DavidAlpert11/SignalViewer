@@ -5,10 +5,11 @@ import json
 import time
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from steer_cases import Case, by_near, known_best, play, study_of
-from svcore import next_sets, steer
+from svcore import next_sets, objective, steer
 from svcore import study as studies
 from svcore import what_matters as W
 
@@ -43,6 +44,45 @@ def test_the_parameter_that_moves_the_goal_most_comes_first_and_a_word_is_a_para
     s, frames = _after(c, 2)
     out = W.about(s, next_sets.rank(s, frames, asked=False, detail=True))
     assert out["matters"][0]["by"][0]["name"] == "mode" and out["matters"][1]["by"][0]["name"] == "x"
+
+
+def _weighed(whole, tables=1, n=60):
+    """g = x exactly, t = 10 - x + y: of g only x moves, of their sum with equal weights only y does."""
+    rng = np.random.default_rng(4)
+    df = pd.DataFrame({"x": np.round(rng.random(n) * 10, 1), "y": np.round(rng.random(n) * 10, 1)}).drop_duplicates()
+    df["g"], df["t"], df["load"] = df.x, 10 - df.x + df.y, df.x + df.y
+    terms = [{"column": c, "direction": "min", "weight": 1, "lo": 0, "hi": 20} for c in ("g", "t")]
+    made = objective.expression(terms)
+    t = {"id": "T1", "paths": [], "roles": dict.fromkeys(("g", "t", "load"), "output"), "constraints": ["load <= 12"],
+         "objective": {"expr": made, "sense": "min", "terms": terms, "made": made, **({"front": True} if whole else {})}}
+    s = studies.from_dict(studies.Study, {"version": 1, "name": "x", "shared": [{"name": "x"}, {"name": "y"}], "tables": [{**t, "id": f"T{k + 1}"} for k in range(tables)],
+                                          "search": {"params": {k: {"text": "0:0.1:10"} for k in "xy"}}, "launcher": {"submit": ["x"], "submit_mode": "run"}})
+    return s, next_sets.rank(s, {x.id: df for x in s.tables}, asked=False, detail=True)
+
+
+def test_several_results_are_the_score_by_name_and_a_front_is_said_goal_by_goal():
+    s, ranked = _weighed(False)
+    out = W.about(s, ranked)
+    assert [m["of"] for m in out["matters"]] == ["#score", "load <= 12"] and out["matters"][0]["by"][0]["name"] == "y" and out["matters"][0]["by"][0]["part"] > 0.95
+    s, ranked = _weighed(True)
+    out = W.about(s, ranked)
+    assert [(m["of"], m.get("goal")) for m in out["matters"]] == [("g", True), ("t", True), ("load <= 12", None)]
+    g, t, _ = out["matters"]
+    assert g["by"][0]["name"] == "x" and g["by"][0]["part"] > 0.98 and {b["name"] for b in t["by"] if b["part"] > 0.3} == {"x", "y"}
+    assert out["alike"] is out["costs"] is out["together"] is None
+    s, ranked = _weighed(True, tables=2)                         # with several tables no front is looked for
+    assert W.about(s, ranked)["matters"][0]["of"] == "#score"
+    assert [m["of"] for m in W.about(*_weighed(True, n=5))["matters"]] == ["g", "t", "load <= 12"]
+
+
+def test_a_score_is_the_number_results_shows():
+    x, rng = _draw(4, 80, 2)
+    k = _known(x, x.sum(axis=1) + 0.2 * rng.normal(size=80))
+    was = k.said()["alike"]
+    k.weighed = True
+    now = k.said()["alike"]
+    assert now["goal"] == pytest.approx(1 - was["goal"]) and now["count"] == was["count"] > 0
+    assert [o["goal"] for o in now["others"]] == pytest.approx([1 - o["goal"] for o in was["others"]])
 
 
 def test_it_says_why_it_says_nothing():

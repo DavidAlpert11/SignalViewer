@@ -864,7 +864,7 @@ def _same_objective(s: studies.Study) -> bool:
 
 
 def combine_mode(s: studies.Study) -> str:
-    if len(s.tables) == 1 and goals.whole_front(s.tables[0].objective):
+    if goals.front_of(s):
         return "pareto"
     if s.combine.mode in ("minworst", "pareto"):
         return s.combine.mode
@@ -996,7 +996,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     from svcore.whole import plans_runs
     ready = len(tds) == 1 and not plans_runs(s)
     aimless = [j for j, td in enumerate(tds) if not td.spec.objective.expr.strip() and not goals.terms(td.spec.objective)]   # limits only, no goal
-    by_front = len(tds) == 1 and goals.whole_front(tds[0].spec.objective)
+    by_front = goals.front_of(s)
     answers = [answer_table(td, tol, partial_ok, ready, detail or j in aimless, by_front) for j, td in enumerate(tds)]
     values = list(dict.fromkeys(k for a in answers for k in a.by_s))
     try:
@@ -1054,7 +1054,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
         "study": s.name, "mode": mode, "shared": S,
         "tables": [{"id": td.spec.id, "name": td.spec.name or td.spec.id, "files": td.files, "rows": int(len(td.df)),
                     "objective": formula.readable(td.spec.objective.expr), "sense": td.spec.objective.sense,
-                    **({"goal": goals.label(td.spec.objective)} if goals.terms(td.spec.objective) else {})} for td in tds],
+                    **({"goal": goals.label(td.spec.objective, by_front)} if goals.terms(td.spec.objective) else {})} for td in tds],
         "mapping": mapping,
         "rows": rows,
         "counts": {"values": len(rows), "feasible": len(feas)}, "best_results": own_results(tds, rows),
@@ -1125,7 +1125,7 @@ def computed_on(tds: List[TableData]) -> Dict[str, Any]:
     if not kept:
         return {}
     name = [("" if len(tds) == 1 else f"{td.spec.name or td.spec.id}: ") for td in tds]
-    said = [n + goals.label(td.spec.objective) for n, td in zip(name, tds) if goals.label(td.spec.objective)]
+    said = [n + goals.label(td.spec.objective, len(tds) == 1 and goals.whole_front(td.spec.objective)) for n, td in zip(name, tds) if goals.label(td.spec.objective)]
     return counted.computed_on(kept, "; ".join(said), [n + formula.readable(c) for n, td in zip(name, tds) for c in td.spec.constraints])
 
 
@@ -1298,7 +1298,7 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
     out.append(f"<h2>{L('tables')}</h2><table><tr><th></th><th>{L('table')}</th><th>{L('goal')}</th><th>{L('limits')}</th>"
                f"<th>{L('over')}</th></tr>")
     for t in s.tables:
-        goal = goals.label(t.objective)
+        goal = goals.label(t.objective, goals.front_of(s))
         out.append(f"<tr><td>{e(t.id)}</td><td>{e(t.name or t.id)}</td><td><code>{e(goal)}</code></td>"
                    f"<td><code>{e('; '.join(map(formula.readable, t.constraints)))}</code></td><td>{e(t.aggregate)}</td></tr>")
     out.append("</table>")

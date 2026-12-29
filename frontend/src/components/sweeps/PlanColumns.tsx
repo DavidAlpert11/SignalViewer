@@ -46,7 +46,7 @@ import { useRoom } from "../../sweeps/useRoom";
 import { PageHead, PartCards, RowMenu } from "./ColumnsPage";
 import BeginWays from "./BeginWays";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
-import { GoalMore, GoalRank, GoalWarnings, McStatSelect } from "./GoalsStep";
+import { FrontChoice, GoalMore, GoalRank, GoalWarnings, McStatSelect } from "./GoalsStep";
 import GoalLine from "./GoalLine";
 import { AddedAsk, AssumeAsk, KindAsk, TableChanges, ValuesCell } from "./ColumnValues";
 import { FieldHelp, ReadLine } from "./FieldHelp";
@@ -271,7 +271,7 @@ export default function PlanColumns() {
   return (
     <div className="sw-study sw-plan ec-page" data-part="setup" data-missing={r.missing.join(" ")}>
       <main className="sw-center sw-plan-center">
-        <PageHead answer={empty ? t("bgTitle") : answer} lead={empty ? undefined : lead} good={<><PlanGoalLine own={own} /><FrontChoice />{own && <GoalLine study={own} />}</>}
+        <PageHead answer={empty ? t("bgTitle") : answer} lead={empty ? undefined : lead} good={<><PlanGoalLine own={own} /><PlanFront />{own && <GoalLine study={own} />}</>}
           primary={<button className={`btn ${idle ? "outline" : "primary"} pl-to-next`} onClick={() => goFlow("next")}>{t("pgToNext")} {lang === "he" ? "←" : "→"}</button>} />
         {own && <GoalWarnings study={own} />}
         <McWarnings />
@@ -410,17 +410,10 @@ function PlanGoalLine({ own }: { own: Table | null }) {
 }
 
 /** Two results or more to optimise: one best by the weights, or the whole front - what the next runs look for, and when they stop. */
-function FrontChoice() {
-  const t = useT();
-  const objective = useStudyPanel((x) => x.study!.tables[0]?.objective);
-  if (termsOf(objective).length < 2) return null;
-  const all = !!objective?.front;
-  return (
-    <div className="pg-front" data-testid="sw-front"><span id="pg-front">{t("frAsk")}</span>
-      <div className="seg" role="group" aria-labelledby="pg-front">{([false, true] as const).map((on) => <button type="button" key={String(on)} data-act={on ? "front" : "one-best"} className={all === on ? "on" : ""} aria-pressed={all === on}
-        title={t(on ? "frAllTip" : "frOneTip")} onClick={() => editStudy((x) => setFront(x, on))}>{t(on ? "frAll" : "frOne")}</button>)}</div>
-      {all && <span className="hint">{t("frAllSay")}</span>}</div>
-  );
+function PlanFront() {
+  const objective = useStudyPanel((x) => x.study!.tables[0]?.objective), one = useStudyPanel((x) => x.study!.tables.length === 1);
+  if (!one || termsOf(objective).length < 2) return null;             // (several tables: their goals are combined as the study says)
+  return <FrontChoice all={!!objective?.front} onChoose={(on) => editStudy((x) => setFront(x, on))} />;
 }
 
 /** What the server could not count, in the page's language: its checks of the conditions and the links; else its own words. */

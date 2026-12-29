@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { translate, type TFn } from "../i18n";
-import { alikeSaid, barsOf, costSaid, rowsOf, togetherSaid, whyNoBars } from "./knows";
+import { alikeSaid, barsOf, costSaid, isScore, ofGoal, rowsOf, togetherSaid, whyNoBars } from "./knows";
 import type { Answer } from "./model";
 import type { Knows, Study } from "./studyTypes";
 
@@ -21,6 +21,11 @@ describe("what the estimates know (FIN-1)", () => {
     expect(plain(alikeSaid(t, "en", a(1)))).toBe("4.05, and 1 other cannot be told from it.");
     expect(plain(alikeSaid(t, "en", a(0)))).toContain("better than the others by more");
     expect(alikeSaid(t, "en", knows({}))).toBe("");
+    const score = { ...a(6), matters: [{ of: "#score", by: [], why: null }] } as Knows;                    // several results weighed into one: under its own name
+    expect(isScore(score) && !isScore(a(6))).toBe(true);
+    expect(["#goal", "#score", "cost", "temp <= 150"].map(ofGoal)).toEqual([true, true, false, false]);
+    expect(plain(alikeSaid(t, "en", score))).toBe("The score 4.05, and 6 others cannot be told from it.");
+    expect(plain(alikeSaid(he, "he", score))).toMatch(/^הציון 4\.05, /);
   });
   it("says what a limit costs, in as many digits as show it", () => {
     expect(plain(costSaid(t, "en", knows({ costs: cost }), "cost"))).toBe("Loosening temp from 150 to 155 is expected to give cost 3.1 instead of 3.4 (an estimate; 6 combinations to check).");

@@ -257,7 +257,7 @@ def _single(x: Side) -> Dict[str, Cell]:
 
 def _goal_text(x: Side) -> Cell:
     assert x.s is not None
-    said = [(f"{t.name or t.id}: " if len(x.s.tables) > 1 else "") + goals.label(t.objective) for t in x.s.tables if goals.label(t.objective)]
+    said = [(f"{t.name or t.id}: " if len(x.s.tables) > 1 else "") + goals.label(t.objective, goals.front_of(x.s)) for t in x.s.tables if goals.label(t.objective)]
     return _cell("; ".join(said)) if said else _cell("", "no_goal")
 
 
@@ -339,7 +339,7 @@ def _goal_of(x: Side, row: Dict[str, Any]) -> Optional[float]:
         return None
     if row["score"] is not None:
         return float(row["score"])
-    v = row["away"]["goals"][0] if len(x.s.tables) == 1 else np.nan
+    v = row["away"]["scores"][0] if len(x.s.tables) == 1 else np.nan
     return float(v * _sign(x.s)) if np.isfinite(v) else None
 
 
@@ -409,7 +409,12 @@ def _names(sides: List[Side]) -> Dict[str, List[str]]:
 # ------------------------------------------------------------------ which is better
 
 def _tables_alike(a: studies.Study, b: studies.Study) -> bool:
-    return len(a.tables) == len(b.tables) and sweeps_common.combine_mode(a) == sweeps_common.combine_mode(b)
+    return len(a.tables) == len(b.tables) and (len(a.tables) == 1 or sweeps_common.combine_mode(a) == sweeps_common.combine_mode(b))
+
+
+def _one_scale(o: studies.Objective, u: studies.Objective) -> bool:
+    """Two scores may be held against each other: every output's scale is kept, the same in both - one that is not is measured on each study's own runs."""
+    return not goals.terms(o) or o.expr == u.expr and all(goals.scale_of(t) for x in (o, u) for t in goals.terms(x))
 
 
 def _why_not(a: Side, b: Side) -> List[Dict[str, Any]]:
@@ -421,11 +426,13 @@ def _why_not(a: Side, b: Side) -> List[Dict[str, Any]]:
         return [{"code": "no_goal", "both": not _has_goal(x) and not _has_goal(y), "first": not _has_goal(x)}]
     if not _tables_alike(x, y):
         return [{"code": "systems"}]
+    if goals.front_of(x) != goals.front_of(y):
+        out.append({"code": "front"})
     for t, u in zip(x.tables, y.tables):
         if goals.same(t.objective) != goals.same(u.objective):
             turned = goals.same(replace(t.objective, sense="min")) == goals.same(replace(u.objective, sense="min"))
             out.append({"code": "direction" if turned else "goal", "first": goals.label(t.objective), "this": goals.label(u.objective)})
-        elif goals.terms(t.objective) and t.objective.expr != u.objective.expr or len(x.tables) > 1 and sweeps_common.combine_mode(x) == "pareto":
+        elif not _one_scale(t.objective, u.objective) or len(x.tables) > 1 and sweeps_common.combine_mode(x) == "pareto":
             out.append({"code": "scaled"})                 # each study's score is on a scale of its own results
         if t.aggregate != u.aggregate:
             out.append({"code": "judged", "first": t.aggregate, "this": u.aggregate})
@@ -518,7 +525,7 @@ def _picture(sides: List[Side]) -> Dict[str, Any]:
         return {**out, "why": "systems"}
     if not all(_has_goal(x.s) and goals.same(x.s.tables[0].objective) == goals.same(first.tables[0].objective) for x in xs if x.s):
         return {**out, "why": "goal"}
-    if goals.terms(first.tables[0].objective) and any(x.s and x.s.tables[0].objective.expr != first.tables[0].objective.expr for x in xs):
+    if any(x.s and not _one_scale(first.tables[0].objective, x.s.tables[0].objective) for x in xs):
         return {**out, "why": "scaled"}
     names = [c for c in xs[0].tds[0].shared if all(c in x.tds[0].shared and pd.api.types.is_numeric_dtype(x.tds[0].df[c]) for x in xs)]
     if not names:

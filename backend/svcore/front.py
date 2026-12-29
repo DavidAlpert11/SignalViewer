@@ -68,9 +68,10 @@ def growth(goals: np.ndarray, holds: np.ndarray, rounds: np.ndarray) -> Optional
     if not on.any():
         return None
     corner, ok = np.full(g.shape[1], 1 + BEYOND), holds & np.isfinite(g).all(axis=1)
-    last, was, now = 0, 0.0, 0.0
+    last: Optional[int] = None                                # (a ready table's runs are of round 0)
+    was = now = 0.0
     for r in np.unique(rounds[ok]):
         now = volume(g[ok & (rounds <= r)], corner)
-        if not last or now > was * (1 + GROWS):               # (against the front as it last grew: many small steps are a growth too)
+        if last is None or now > was * (1 + GROWS):               # (against the front as it last grew: many small steps are a growth too)
             last, was = int(r), now
     return {"n": int(on.sum()), "grew": last, "by": round(now / was - 1, 4) if was > 0 else 0.0}
