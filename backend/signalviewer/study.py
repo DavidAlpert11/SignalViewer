@@ -56,7 +56,11 @@ def _load(path: str):
     from svcore import study as studies
     try:
         loop.settle(path)                      # U1: a round whose runner is gone is stopped, the moment it is asked about
-        return studies.load(path)
+        s = studies.load(path)
+        from svcore import study_check
+        for line in study_check.typo_notes(path):
+            print(f"note: {line}", file=sys.stderr)
+        return s
     except (OSError, ValueError) as e:
         raise SystemExit(_err(f"The study '{path}' could not be read: {e}"))
 

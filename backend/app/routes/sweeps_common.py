@@ -13,7 +13,8 @@ from pydantic import BaseModel
 from app import prefs
 from app.common import fail
 from svcore import study as studies
-from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_templates, sweep, sweeps_common
+from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_check, study_move, study_templates, sweep, sweeps_common
+from svcore.atomic import read_text
 
 router = APIRouter()
 
@@ -130,6 +131,8 @@ class SaveReq(BaseModel):
     template: Optional[str] = None          # EV7: a study started from this template - its files written beside it
     base: Optional[Dict[str, Any]] = None   # E2: the study as it was read from this file - what others wrote since is kept
     prefer: Optional[str] = None            # a setting changed on both sides: "mine" | "theirs" (none: asked, nothing written)
+    was: Optional[str] = None               # Save as: the study's file until now
+    rounds: Optional[str] = None            # ... and what of its rounds goes along: "take" | "leave" | "none"
 
 
 @router.post("/api/sweeps/study/save")
@@ -142,7 +145,7 @@ def save_study(req: SaveReq):
     try:
         if req.prefer not in (None, "mine", "theirs"):
             fail(400, "prefer: mine or theirs.")
-        out = studies.save_edits(path, req.study, req.base, req.prefer)
+        out = studies.save_edits(path, req.study, req.base, req.prefer, was=req.was or "", rounds=req.rounds or "")
         written = study_templates.write_companions(req.template, os.path.dirname(out["path"])) if req.template and out["saved"] else []
         if out["saved"]:
             prefs.add_recent_study(out["path"])
@@ -151,6 +154,22 @@ def save_study(req: SaveReq):
         fail(400, str(e))
     except (OSError, ValueError) as e:
         fail(400, f"The study could not be saved: {e}")
+
+
+class SaveAsReq(BaseModel):
+    was: str                                # the study's file
+    path: str                               # where *Save as* would write it
+    study: Dict[str, Any]
+
+
+@router.post("/api/sweeps/study/save-as/preview")
+def save_as_preview(req: SaveAsReq):
+    """The question of *Save as* into another folder: {rounds, done, files, bytes, other_folder} (svcore/study_move.py)."""
+    path = req.path if req.path.endswith(studies.STUDY_SUFFIX) else req.path + studies.STUDY_SUFFIX
+    try:
+        return study_move.preview(req.was, path, req.study)
+    except (OSError, ValueError) as e:
+        fail(400, f"The study could not be read: {e}")
 
 
 # ------------------------------------------------------------------ EV7: study templates
@@ -181,7 +200,7 @@ class StudyTemplateSaveReq(BaseModel):
 def study_template_save(req: StudyTemplateSaveReq):
     folder = os.path.dirname(os.path.abspath(req.study_path)) if req.study_path else None
     try:
-        path = study_templates.save(_study_templates_dir(), req.name, req.study, folder)
+        path = study_templates.save(_study_templates_dir(), req.name, req.study, folder, req.study_path or "")
     except study_templates.TemplateError as e:
         fail(400, str(e))
     except OSError as e:
@@ -415,7 +434,30 @@ def open_study(req: StudyReq):
     s = study_of(req)
     if req.study_path and s.path:
         prefs.add_recent_study(s.path)
-    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp}
+    typos: List[Dict[str, str]] = []
+    if req.study_path and req.study is None:
+        typos = study_check.typos(studies.parse(read_text(req.study_path), req.study_path))     # as typed, before defaults
+    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp, "missing": study_move.missing(s), "typos": typos}
+
+
+@router.post("/api/sweeps/study/missing")
+def study_missing(req: StudyReq):
+    """The files the study (as it is in hand) names that are not there (svcore/study_move.py)."""
+    return {"missing": study_move.missing(study_of(req))}
+
+
+class LocateReq(BaseModel):
+    study_path: str = ""
+    study: Dict[str, Any]
+    folder: str                            # where to look for the missing files
+
+
+@router.post("/api/sweeps/study/locate")
+def study_locate(req: LocateReq):
+    """*Locate...*: every missing file that is in the folder chosen is named from there - the study (not saved), how many
+    were found, and those still missing."""
+    d, found = study_move.locate(req.study, req.study_path, req.folder)
+    return {"study": d, "found": found, "missing": study_move.missing(study_of(StudyReq(study_path=req.study_path or None, study=d)))}
 
 
 @router.get("/api/sweeps/study/changed")

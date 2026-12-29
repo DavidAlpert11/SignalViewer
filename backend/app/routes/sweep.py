@@ -20,6 +20,7 @@ from app.common import atomic_write, b64, fail
 from app.filecheck import SUPPORTED_EXTS
 from app.routes.fs import EXAMPLES
 from svcore import next_sets, sweep
+from svcore import study as studies
 from svcore.sweep.encode import category_labels
 from svcore.sweep.recordings import RecordingsError, find_recordings
 
@@ -905,12 +906,38 @@ class TextReq(BaseModel):
     text: Optional[str] = None
 
 
+def _near_tables(text: str, path: str) -> str:
+    """A .svsweep as it is written: its tables inside its folder or beside it are named from there (as a study file's are:
+    studies.near_path); the page reads them beside the file again. A text that is no study is written as it is."""
+    try:
+        d = json.loads(text)
+        home = os.path.dirname(path)
+        if not isinstance(d, dict) or d.get("kind") != "signalviewer-sweep":
+            return text
+
+        def near(v: Any) -> Any:
+            if isinstance(v, dict):
+                return {k: studies.near_path(x, home) if k == "path" else near(x) for k, x in v.items()}
+            return [near(x) for x in v] if isinstance(v, list) else v
+
+        if "path" in d:
+            d["path"] = studies.near_path(d["path"], home)
+        if isinstance(d.get("tables"), list):
+            d["tables"] = [{**t, "recipe": near(t["recipe"])} if isinstance(t, dict) and "recipe" in t else t for t in d["tables"]]
+        return json.dumps(d, indent=1, ensure_ascii=False)
+    except ValueError:
+        return text
+
+
 @router.post("/api/sweep/save-text")
 def sweep_save_text(req: TextReq):
     """A study (.svsweep) or a report (.html) the page made."""
     path = os.path.abspath(os.path.expanduser(req.path))
+    text = req.text or ""
+    if path.lower().endswith(".svsweep"):
+        text = _near_tables(text, path)
     try:
-        atomic_write(path, req.text or "")        # O3: a study saved again is replaced whole or not at all
+        atomic_write(path, text)        # O3: a study saved again is replaced whole or not at all
     except OSError as e:
         fail(400, f"Could not write {path}: {e}")
     if path.lower().endswith(".svsweep"):

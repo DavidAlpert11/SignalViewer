@@ -251,6 +251,10 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         files = s.table_files(t) if frames is None or t.id not in frames else []
         df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files, _with_round)
         if df.empty:
+            from svcore import study_move
+            gone = [x for x in study_move.missing(s) if x["table"] == t.id] if frames is None else []
+            if gone:
+                raise StudyError(study_move.not_found(gone))
             if s.history or s.start is not None:           # (a study that runs a program: where the file would be tells a person nothing)
                 raise StudyError(NO_RESULTS)
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")
