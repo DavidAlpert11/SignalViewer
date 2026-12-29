@@ -829,7 +829,7 @@ def round_plan(s: studies.Study, rounds: Optional[int] = None, runs: Optional[in
         return "runs", runs
     kind = s.next.extra.get("run")
     n = s.next.extra.get(kind) if kind in ("rounds", "runs") else None
-    return (kind, n) if isinstance(n, int) and n > 0 else None
+    return (str(kind), n) if isinstance(n, int) and n > 0 else None
 
 
 def combos_left(s: studies.Study, plan: Optional[Tuple[str, int]], start: int) -> Optional[int]:
