@@ -905,7 +905,7 @@ In *Columns and goal*, the row's *⋯ ▸ A value you would rather take…*. Not
 
 ### How do I show it to my boss?
 
-Choose first; until then the page says *No recommendation yet*. Then *Results ▸ Export ▾ ▸ Page for the boss*: what you chose and why, why it can be trusted, what would change it, what next, and one picture. When your choice is not solid, *What is known of it* stands in place of *Why it can be trusted*.
+Choose first; until then the page says *No recommendation yet*. Then *Results ▸ Export ▾ ▸ One-page summary*: what you chose and why, why it can be trusted, what would change it, what next, and one picture. When your choice is not solid, *What is known of it* stands in place of *Why it can be trusted*.
 
 Write *Your name* and *My conclusion*. The conclusion is kept with the study and is in *The whole report* too. *With how it was done* adds the question and the first ten. *Save ▾* makes HTML, PDF or Word of the same page. If the answer or your choice changes later, Results says that the saved page is from before.
 

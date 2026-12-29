@@ -65,7 +65,9 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
   const [live, setLive] = useState<string | null>(null);
   const [, redraw] = useReducer((n: number) => n + 1, 0);
   const draft = drafts.get(draftKey(name)) ?? null;
-  const shown = draft ?? value;
+  // words typed (*0.5 to 2 step 0.5*) stay in the field; what they were read as is said beside it
+  const words_ = useStudyPanel((x) => (held ? undefined : x.study?.search?.params?.[name]?.typed));
+  const shown = draft ?? words_ ?? value;
   const text = live ?? shown;
   // the study's value changed under the field (an answer of the server, an Undo): shown, but never in place of what is being typed
   useEffect(() => { if (live === null && input.current && input.current.value !== shown) input.current.value = shown; }, [shown, live]);
@@ -73,13 +75,17 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
   const reading = useReading(text, said, live !== null);
   // a list short enough to be seen whole in its field says itself: a line under it only when it adds something
   const plain = !!reading && !reading.ask && !reading.error && (reading.kind === "list" || reading.kind === "text") && !/\d\s*:\s*[-+.\d]/.test(text) && text.length <= FITS && (isOwnValues(text) || !/\d/.test(text));
-  const write = (x: string) => {
+  const write = (x: string, typedAs?: string) => {
     drafts.delete(draftKey(name));
-    editStudy((s) => setEnvelope(s, name, x));
+    editStudy((s) => {
+      const next = setEnvelope(s, name, x), p = next.search?.params?.[name];
+      if (p && !held && typedAs && typedAs.trim() !== x) p.typed = typedAs.trim();
+      return next;
+    });
     setLive(null);
     // the same values said otherwise ("0,5" for "0, 5"): no edit - the field shows them as they are kept
     const now = useStudyPanel.getState().study, col = now && planColumns(now).find((c) => c.name === name);
-    if (input.current && col) input.current.value = col.text;
+    if (input.current && col) input.current.value = now?.search?.params?.[name]?.typed ?? col.text;
   };
   const commit = (x: string) => {
     if (x === shown) { setLive(null); return; }
@@ -91,7 +97,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
       const col = now && planColumns(now).find((c) => c.name === name);
       if (mine !== turn.current) return;                               // typed again: this is late
       if (col?.text !== was) { setLive(null); return; }                // changed meanwhile (an Undo): the field shows what is kept
-      if (r.text !== null) write(r.text);
+      if (r.text !== null) write(r.text, x);
       else if (r.choice) write(r.choice);                             // words: values of the column, whatever its kind
       else if (!held) write(x);                                        // kept as typed: no round goes until it is answered
       else { drafts.set(draftKey(name), x); setLive(null); redraw(); }
@@ -107,7 +113,8 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
       {seen ? <Example say="seen" text={seen} /> : choices ? <Example say="option" text="A, B" /> : <Example say={held ? "scenario" : "values"} field="values" column={name} />}
       {/* a choice is pressed with the caret still in the field: leaving it would write the text the choice replaces */}
       {!!text.trim() && reading && !reading.choice && !plain && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
-      {!held && !said && !draft && <SearchedSaid name={name} text={text} />}
+      {words_ && live === null && !draft && <span className="hint pl-read-as" data-read-as={value}>{t("plReadAs", { v: marked`\u2066${value}\u2069` })}</span>}
+      {!held && !said && !draft && <SearchedSaid name={name} text={words_ && live === null ? value : text} />}
       {/* (while something is typed, what was understood is said - not that there is nothing) */}
       {none && !text.trim() && <span className="sw-warn pl-no-values">{none}</span>}
       {draft !== null && value && <span className="sw-warn pl-not-taken">{t("ecNotTaken", { v: marked`\u2068${value}\u2069` })}</span>}

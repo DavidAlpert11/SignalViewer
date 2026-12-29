@@ -244,6 +244,9 @@ export const en = {
   lpPromise: "one more round is expected to better the goal by less than {pct} % of its range", lpHardly: "Hardly anything is expected of another round: {said}.",
   bcGoalThere: "{goal} at the worst of them is {worst} (here {here}).",
   mcFew: "{n} samples each: too few to say that {pct} % of them meet the limits (at least {need}).",
+  plNearerChart: "How far the nearest is from the limits, round by round",
+  rxAtLeast: "at least", rxAtMost: "at most", rxBetter: "better:", rxSmaller: "smaller", rxLarger: "larger",
+  plReadAs: "read as {v}",
   lpStopFirst: "It stops at the first of these that comes true, or when nothing is left to run.",
   lpStopDefault: "Nothing set: it stops when the best is the same for two rounds (30 rounds at most).",
   lpSaidCap: "{n} rounds at most",
@@ -559,7 +562,7 @@ export const en = {
   // --- EV0d: the Goal step before any run
   // --- EV0e: Next runs' tabs
   nrTabMap: "Map and suggested combinations",
-  nrRound: "Round", nrChosen: "Chosen by", nrSent: "Sent", nrBack: "Back",
+  nrRound: "Round", nrChosen: "Chosen by", 
   nrOnlyWritten: "{n} written, not sent", nrBestThen: "best up to then", nrScoreThen: "best score up to then (1 = best)",
   nrNewGoal: "another goal", nrNewGoalHint: "The goal changed before this round: its best measures something else, so it is not compared with the round before.",
   brShort: "The best of the runs that came back",
@@ -570,6 +573,7 @@ export const en = {
   brNoObjective: "meets every limit (nothing to optimise)", brRound: "found in round {k}", brHold: "{n} of {of} combinations meet the limits",
   brShow: "See it in Results", brOpenAll: "Open every round's runs",
   nrOpen: "Open its runs",
+  nrCame: "Runs", nrBy_complete: "the missing runs", nrBy_steady: "around the best: is it steady?", nrBy_check: "is another place better?", nrBy_around: "a closer look around one", nrBy_hand: "rows changed by hand",
   nrBy_start: "a few of each column's values", nrBy_near: "near the best", nrBy_left: "the typed combinations that were left", nrBy_pool: "the next of the values typed", nrBy_genetic: "genetic",
   nrBy_external: "my optimizer", nrBy_manual: "values typed for the round", nrBy_sets: "the combinations chosen (suggested)",
   nrNone: "No round has run yet: round 1 is run from the button above.",

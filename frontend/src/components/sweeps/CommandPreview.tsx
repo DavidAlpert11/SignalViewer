@@ -16,6 +16,7 @@ import { addSeed, shownStudy } from "../../sweeps/commandPresets";
 import { CommandText } from "./CommandText";
 import { runWhere, setResults, setSource, setSources } from "../../sweeps/setup";
 import { newOutputs } from "../../sweeps/tried";
+import { termsOf } from "../../sweeps/objective";
 import { editBy, useCheck } from "../../sweeps/useHelp";
 import type { View } from "../../sweeps/roundTable";
 import { goFlow } from "../../sweeps/goFlow";
@@ -160,6 +161,29 @@ export function SourceCell({ name, all, found, focus }: { name: string; all: str
   );
 }
 
+/** RES-1: an output just taken from the tried run - its limit and *better* right there (the same edits as Columns). */
+function AddedGood({ name }: { name: string }) {
+  const t = useT();
+  const goal = useStudyPanel((x) => x.study?.tables[0]?.objective);
+  const [lim, setLim] = useState({ most: "", least: "" });
+  const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+  const limit = (key: "most" | "least", v: string) => {
+    const now = { ...lim, [key]: v };
+    setLim(now);
+    void editBy([{ do: "limits", name, at_least: num(now.least), at_most: num(now.most) }]);
+  };
+  const terms = termsOf(goal), mine = terms.find((x) => x.column === name)?.direction ?? "";
+  const better = (d: string) => void editBy([{ do: "goal", terms: [...terms.filter((x) => x.column !== name), ...(d ? [{ column: name, direction: d }] : [])] }]);
+  return (
+    <p className="su-row su-added-good" data-added={name}><bdi dir="ltr"><b>{name}</b></bdi>
+      <label>{t("rxAtLeast")} <Field num value={lim.least} label={`${name} ${t("rxAtLeast")}`} className="su-least" onDone={(v) => limit("least", v)} /></label>
+      <label>{t("rxAtMost")} <Field num value={lim.most} label={`${name} ${t("rxAtMost")}`} className="su-most" onDone={(v) => limit("most", v)} /></label>
+      <label>{t("rxBetter")} <select value={mine} onChange={(e) => better(e.target.value)}>
+        <option value="">–</option><option value="min">{t("rxSmaller")}</option><option value="max">{t("rxLarger")}</option></select></label>
+    </p>
+  );
+}
+
 /** SM-E4: what the tried run did - how it ended, the outputs it wrote that the study does not have yet (*Add them*), and,
  *  folded, what it printed and the rows the app read. */
 export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: () => void }) {
@@ -177,7 +201,8 @@ export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: 
         <button className="iconbtn sm su-tried-close" title={t("rxClose")} aria-label={t("rxClose")} onClick={onClose}><Icon.X width={12} height={12} /></button></div>
       {!!wrote.length && <p className="su-tried-new" data-n={wrote.length}>{t("rxWrote", { list: joined(wrote.map((c) => marked`\u2068${c.name} ${c.value}\u2069`), ", ") })}{" "}
         <button className="btn primary sm su-tried-add" title={t("rxAddThemTip")} onClick={() => { void add(); }}>{t("rxAddThem")}</button></p>}
-      {!wrote.length && added && <p className="su-tried-added">{t("rxAdded", { list: marked`\u2068${added}\u2069` })}</p>}
+      {!wrote.length && added && <><p className="su-tried-added">{t("rxAdded", { list: marked`\u2068${added}\u2069` })}</p>
+        {added.split(", ").map((name) => <AddedGood key={name} name={name} />)}</>}
       {r.warnings?.filter((w) => w.code === "program_changed" && w.was_round).map((w) => <p key={w.code} className="rl warning su-tried-program" role="note">{t("tpProgramTry", { was_round: w.was_round! })}</p>)}
       {!r.matched && (r.elsewhere
         ? <p className="rl warning su-tried-elsewhere">{t("rvWroteTo", { d: marked`\u2068${r.elsewhere.folder}\u2069` })}{" "}

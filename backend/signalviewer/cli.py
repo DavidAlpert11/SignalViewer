@@ -1458,7 +1458,7 @@ def cmd_sweep(a) -> int:
         from svcore.sweep.conclusion import conclusion, lines_of
         whose = (counted.study_and_table(own) if own else None) or (None, None)
         told = conclusion(p, ans, q, *whose)
-        if a.page:                                  # J16: the page for the boss, by the app's own maker
+        if a.page:                                  # J16: the one-page summary, by the app's own maker
             from app import boss_file
             from svcore.sweep import boss_page
             file = boss_page.stem(os.path.basename(paths[0])) if len(paths) == 1 else " + ".join(boss_page.stem(os.path.basename(x)) for x in paths)
@@ -2193,7 +2193,7 @@ def build_parser() -> argparse.ArgumentParser:
                    "and each option's best child (auto: recognised in the table - columns empty where another has certain values)")
     p.add_argument("--group", action="append", metavar="NAME=FORMULA", help="a group of sets (a formula over the "
                    "parameters and outputs): its count, how many meet the limits, its best, its outputs beside All's")
-    p.add_argument("--page", metavar="FILE", help="also write the page for the boss, the same as the app's (.html, .pdf or .docx)")
+    p.add_argument("--page", metavar="FILE", help="also write the one-page summary, the same as the app's (.html, .pdf or .docx)")
     p.add_argument("--lang", choices=["en", "he"], default="en", help="that page's language")
     p.add_argument("--export", metavar="FILE.csv", help="every set as a table: parameters, outputs, holds, goal, "
                    "rank, a column per group")

@@ -351,7 +351,7 @@ def _write_values(d: Study, name: str, role: str, text: str) -> None:
     if role in ("param", "option"):
         ps = d.setdefault("search", {}).setdefault("params", {})
         old = ps.get(name) or {}
-        p = {k: v for k, v in old.items() if k not in ("min", "max", "step", "values", "text", "log")}
+        p = {k: v for k, v in old.items() if k not in ("min", "max", "step", "values", "text", "log", "typed")}
         if text:
             p["text"] = text
             ax = run_pool.axis_of(name, studies.SearchParam(extra={"text": text}))        # read as the pool reads it

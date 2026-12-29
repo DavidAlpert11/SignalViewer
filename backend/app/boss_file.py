@@ -1,4 +1,4 @@
-"""The page for the boss (svcore/sweep/boss_page.py) as a file: HTML as it is; PDF - this very page printed by a browser of the
+"""The one-page summary (svcore/sweep/boss_page.py) as a file: HTML as it is; PDF - this very page printed by a browser of the
 computer (Edge is on every Windows), and with none by the report's engine; Word by the report's engine. The last two take the
 picture as a PNG made here from the page's own SVG, so nothing is drawn twice."""
 import base64
@@ -54,7 +54,7 @@ def _printed(page: Page, out: str) -> bool:
                 b.write(a.read())
         return True
     except (ImportError, OSError) as e:
-        log.info("the page for the boss is made by the report's engine: %s", e)
+        log.info("the one-page summary is made by the report's engine: %s", e)
         return False
 
 

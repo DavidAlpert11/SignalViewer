@@ -79,6 +79,7 @@ export function setParam(s: Study, old: string, r: ParamRow): Study {
   if (!name) return s;
   const sp: SearchParam = { ...(s.search?.params?.[old] ?? {}) };
   delete sp.text;                       // EV0c: the values as typed belong to the edit that typed them (setEnvelope)
+  delete sp.typed;                      // ... and so do the words they were typed in
   if (r.scale === "values") { sp.values = r.values; delete sp.min; delete sp.max; delete sp.step; sp.log = false; }
   else { sp.min = r.min; sp.max = r.max; sp.step = r.step; sp.log = r.scale === "log"; delete sp.values; }
   const search = { ...(s.search ?? { params: {} }), params: { ...(s.search?.params ?? {}) } };

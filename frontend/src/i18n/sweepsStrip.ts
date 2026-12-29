@@ -1,5 +1,5 @@
 /* The strip on top of Data and Results (components/sweeps/Strip.tsx and its parts), the best taken elsewhere, how sure it is,
-   the page for the boss: tp* */
+   the one-page summary: tp* */
 export const en = {
   tpLabel: "What is computed",
   tpRound: "Round {k}",
@@ -243,7 +243,7 @@ export const en = {
   tpSureTable: "The ones beside it",
   tpSureHolds: "meets the limits",
   tpSureFails: "does not meet the limits",
-  tpBoss: "Page for the boss",
+  tpBoss: "One-page summary",
   tpBossTip: "One page: the question, the answer, how sure it is, the first ten and your conclusion. Save it or print it.",
   tpBossMine: "My conclusion",
   tpBossPh: "For example: use Kp 2.6. Check it at wind 10 before the flight.",

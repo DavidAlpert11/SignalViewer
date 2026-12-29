@@ -40,7 +40,7 @@ def sweep_conclusion(req: ConclusionReq):
 
 
 def concluded(req: ConclusionReq) -> Tuple[Any, Dict[str, Any], Dict[str, Any], Any, Any, Dict[str, Any]]:
-    """The answer, whose it is, and its conclusion with how to go on - what the page and the page for the boss both tell."""
+    """The answer, whose it is, and its conclusion with how to go on - what the page and the one-page summary both tell."""
     p, a, q, s, t = _of(req)
     out = concluding.conclusion(p, a, q, s, t)
     ready = p.counting.ready if p.counting is not None else []

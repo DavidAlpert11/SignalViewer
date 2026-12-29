@@ -1,4 +1,4 @@
-"""The page for the boss (rule T; J16): made by svcore/sweep/boss_page.py for the screen, its file and the command line alike."""
+"""The one-page summary (rule T; J16): made by svcore/sweep/boss_page.py for the screen, its file and the command line alike."""
 import datetime
 from typing import Any, Dict, Optional
 
