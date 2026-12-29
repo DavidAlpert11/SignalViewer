@@ -45,7 +45,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   return (
     <div className="fr-card pl-card" data-testid="sw-places">
       <h2 title={places?.some((p) => p.separate === "unknown") ? t("rvJoinUnknown") : undefined}>{title}</h2>
-      <table className="pl-table">
+      <div className="pl-wrap"><table className="pl-table">
         <thead><tr><th />{wide ? <th /> : params.map((p) => <th key={p.name}><bdi dir="ltr">{p.name === src ? t("tpDtTable") : p.name}</bdi></th>)}{goal && <th><bdi dir="ltr">{study.question.goal?.column === "#score" ? t("cc_score") : study.question.goal?.column}</bdi></th>}{more.map((x) => <th key={x.name}><bdi dir="ltr">{x.name}</bdi></th>)}{score && <th title={t("rvScoreTip")}>{t("swScoreCol")}</th>}</tr></thead>
         {mine && <tbody data-place="chosen" data-chosen="1" onClick={() => open(mine.set)}>
           <tr className="best mine"><td title={t("rvChosenMark")}>✓</td>{cells(mine.set)}{goal && <td className="num">{val(mine.goal)}</td>}{more.map((x) => <td key={x.name} className="num">{val(x.col.values[mine.set])}</td>)}{score && <td className="num">{val(score.values[mine.set])}</td>}</tr>
@@ -62,7 +62,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
             <tr className="muted"><td title={t("rvNoRank")}>–</td>{cells(i)}{goal && <td className="num">{val(goal.values[i])}</td>}{more.map((x) => <td key={x.name} className="num">{cellOf(x.col, i)}</td>)}{score && <td className="num">{val(score.values[i])}</td>}</tr>
             <tr className="pl-say"><td /><td colSpan={span}>{t(over ? "rvPartOver" : "rvPartOpen", { at: said(t, c!.partly![i]) })}</td></tr>
           </tbody>))}
-      </table>
+      </table></div>
       {places?.length === 1 && one?.stands === "solid" && (one.area ?? 0) > 1 && <p className="fr-note">{t("rvArea", { n: fmtInt(one.area! - 1, lang) })}</p>}
       {(cut > 0 || (all && places && places.length > FIRST)) && <button className="linklike pl-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t("rhPlacesLess") : t("rhPlacesMore", { n: cut })} {all ? "▴" : "▾"}</button>}
       <button className="linklike pl-all" data-act="all" onClick={() => setScreen(study.tableId, { panel: "list" })}>{t("rvAll", { n: fmtInt(a.counts.sets, lang) })}</button>

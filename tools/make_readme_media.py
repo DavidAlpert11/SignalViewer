@@ -247,6 +247,23 @@ def sweeps_fresh(pg):
     no_toasts(pg)
 
 
+def more_of(pg, item):
+    """A line of Results' or Data's *More*, or of its *All tools...*."""
+    pg.wait_for_selector(".fr-answer"); pg.wait_for_function("window.__svSweeps.idle()")
+    pg.locator(".fr-acts [data-act=more]").click()
+    if not pg.locator(".menu.ctx button", has_text=item).count():
+        pg.locator(".menu.ctx [data-cmd=sw-all-tools]").click()
+    pg.locator(".menu.ctx button", has_text=item).first.click()
+
+
+def tools_of(pg):
+    """Data's plot with its tools (they are behind *More*)."""
+    pg.wait_for_selector(".fr-answer"); pg.wait_for_function("window.__svSweeps.idle()")
+    if not pg.locator(".sw-plotbar").count():
+        pg.locator(".fr-acts [data-act=more]").click(); pg.locator(".menu.ctx [data-cmd=sw-tools]").click()
+    pg.wait_for_selector(".sw-plotbar")
+
+
 def img_25_sweeps_data(b, app):
     """Sweeps / Data: the example's two sweeps as two tables and a third, merged with a source column;
     the merge box and Continue with in the side panel, the merged table's parallel plot."""
@@ -254,9 +271,12 @@ def img_25_sweeps_data(b, app):
     sweeps_fresh(pg)
     pg.locator(".sw-examples").click(); pg.locator(".menu.ctx button", has_text="two sweeps, merged").click()
     pg.wait_for_function("document.querySelectorAll('.tp-chip').length === 2")
+    pg.locator(".sw-step-btn[data-step='raw']").click()
+    tools_of(pg)
     pg.locator(".sw-line-per [data-tab=runs]").click()
-    pg.wait_for_selector(".pp canvas"); pg.locator(".pp-axis-name", has_text="_source").first.click()
-    pg.locator(".sw-axis-menu button", has_text="Colour the lines by this").click(); pg.keyboard.press("Escape")
+    if pg.locator(".sw-every").count():
+        pg.locator(".sw-every").click()                                  # every column of the table, the merge's source one too
+    pg.wait_for_selector(".pp canvas")
     pg.wait_for_timeout(600)
     shot(pg, "25_sweeps_data"); ctx.close()
 
@@ -277,6 +297,7 @@ def img_26_sweeps_split(b, app):
         pg.locator(f".sw-goal-table tr[data-col='{col}'] .sw-limit-met").first.wait_for()
     optimize(pg, "energy_wh", "min")
     pg.locator(".sw-step-btn[data-step='results']").click()
+    more_of(pg, "scenario_payload_kg by itself")
     bar = pg.locator(".sw-split-bar"); bar.wait_for()
     bar.locator(".sw-pill").nth(2).click()
     bar.locator(".linklike", has_text="Best combination per value").click()

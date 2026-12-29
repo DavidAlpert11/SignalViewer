@@ -86,6 +86,28 @@ def pytest_runtest_logreport(report):
         report.duration = max(0, report.duration - _told.pop(report.nodeid, 0))
 
 
+STANDS = """() => { const s = window.__svStudy?.state?.(), p = s?.loopProgress; if (!s?.study) return null;
+  return { error: s.error, unsaved: JSON.stringify(s.study) !== s.saved, step: document.querySelector('.sw-step-btn.on')?.dataset.flow, rounds: s.study.history?.length,
+    loop: p && { running: p.running, starting: p.starting, begin: p.begin, state: p.state, error: p.error, round: p.round, points: p.points?.length, now: p.now, runs: p.runs, runner: p.runner },
+    toasts: [...document.querySelectorAll('.toast')].map((x) => x.innerText), dialog: document.querySelector('[role=dialog]')?.innerText, bar: document.querySelector('.rb')?.innerText }; }"""
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """A test of Sweeps that failed says where the study stood: a wait that ran out on GitHub's machine only said that it did."""
+    rep = (yield).get_result()
+    pg = getattr(item, "funcargs", {}).get("pg")
+    if call.when != "call" or not rep.failed or pg is None:
+        return
+    try:
+        stood = pg.evaluate(STANDS)
+        if stood:
+            rep.sections.append(("where the study stood", json.dumps(stood, ensure_ascii=False)[:6000]))
+            rep.sections.append(("what ran", json.dumps(pg.evaluate("() => fetch('/api/sweeps/running').then((r) => r.json())"), ensure_ascii=False)[:4000]))
+    except Exception:          # noqa: BLE001 - the page is gone: the failure itself is what is told
+        pass
+
+
 PLAIN = ["--no-sandbox"]
 GL = ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
 

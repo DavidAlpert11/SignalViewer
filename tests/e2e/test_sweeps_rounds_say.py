@@ -25,6 +25,15 @@ def _settled(pg):
     pg.wait_for_selector(".sw-flow[data-flow=results] .rv-body[data-busy='0']:not([data-state=wait])", timeout=90000)
 
 
+def _press(pg):
+    """The main button, and its question about the folder when there is one - which comes a moment after the press."""
+    k = pg.evaluate(f"{STUDY}.loopProgress?.points.length ?? 0")
+    pg.locator(".rc-run[aria-disabled=false]").click()
+    pg.wait_for_function(f"!!document.querySelector('.dialog') || {STUDY}.loopProgress?.running || ({STUDY}.loopProgress?.points.length ?? 0) > {k}", timeout=60000)
+    if pg.locator(".dialog").count():
+        pg.locator(".dialog-foot .btn.primary").click()
+
+
 def _round(pg, n):
     """The round on the screen sent by the main button; back when Results has it."""
     pg.locator(".rc-run[aria-disabled=false]").click()
@@ -116,9 +125,7 @@ def test_the_details_say_what_changed_in_the_goal(pg):
     pg.evaluate("window.__svStudy.edit((s) => { s.tables[0].constraints = [...s.tables[0].constraints, 'settling_time <= 0.9']; return s; })")
     _flow(pg, "next")
     pg.wait_for_selector(".rc-run[aria-disabled=false]")
-    pg.locator(".rc-run[aria-disabled=false]").click()
-    if pg.locator(".dialog").count():
-        pg.locator(".dialog-foot .btn.primary").click()
+    _press(pg)
     pg.wait_for_function(f"!{STUDY}.loopProgress?.running && {STUDY}.loopProgress?.points.length === 2", timeout=120000)
     _settled(pg)
     pg.locator(".tp-details-btn, button:has-text('Details')").first.click()
@@ -133,9 +140,7 @@ def test_a_round_gone_on_with_is_whole_on_every_screen(pg):
     _flow(pg, "next")
     pg.evaluate("window.__svStudy.edit((s) => { s.launcher.local_workers = 1; return s; })")
     pg.wait_for_selector(".rc-run[aria-disabled=false]")
-    pg.locator(".rc-run[aria-disabled=false]").click()
-    if pg.locator(".dialog").count():
-        pg.locator(".dialog-foot .btn.primary").click()
+    _press(pg)
     pg.wait_for_function(f"{STUDY}.loopProgress?.running && {STUDY}.loopProgress.now?.round === 2 && {STUDY}.loopProgress.now.done >= 2", timeout=60000)
     pg.locator(".lp-stop-now").click()
     pg.wait_for_function(f"{STUDY}.loopProgress?.interrupted && !{STUDY}.loopProgress.running", timeout=60000)

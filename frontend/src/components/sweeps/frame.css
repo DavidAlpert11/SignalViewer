@@ -84,6 +84,7 @@
 
 .pl-card { padding: 14px 0 12px; }
 .pl-card h2 { padding: 0 20px 6px; }
+.pl-wrap { overflow-x: auto; }
 .pl-table { width: 100%; border-collapse: collapse; }
 .pl-table th { font-weight: 400; color: var(--muted); text-align: end; padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
 .pl-table td.num { white-space: nowrap; }

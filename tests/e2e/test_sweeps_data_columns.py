@@ -297,6 +297,9 @@ def test_split_by_a_condition_and_the_best_set_per_value(pg):
     _panel(pg, "scenario_payload_kg by itself")
     bar = pg.locator(".sw-split-bar")
     bar.wait_for()
+    # the table of the good places has a column a limit: wider than its card it scrolls there, never out of the window
+    wide = pg.evaluate("(() => { const c = document.querySelector('.pl-card').getBoundingClientRect(), w = document.querySelector('.pl-card .pl-wrap').getBoundingClientRect(); return [w.left - c.left, c.right - w.right]; })()")
+    assert min(wide) >= 0 and pg.evaluate("document.documentElement.scrollWidth <= innerWidth"), wide
     values = bar.locator(".sw-pill").all_inner_texts()
     assert values[0] == "All together" and len(values) >= 3
     bar.locator(".sw-pill").nth(1).click()
