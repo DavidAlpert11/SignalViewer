@@ -42,7 +42,8 @@ def _open(pg, path):
 
 
 def _said(pg):
-    return "".join(c for c in pg.locator(".rb-said").inner_text() if c not in "\u2066\u2067\u2068\u2069")
+    """The runs the bar's sentence comes to."""
+    return pg.locator(".rb-said").get_attribute("data-runs")
 
 
 def _shot(pg, name):
@@ -64,7 +65,7 @@ def test_one_press_runs_the_round_and_the_bar_says_the_next(pg, tmp_path):
     _open(pg, _made(tmp_path, sleep=2))
     play = pg.locator(".rb .rc-run")
     pg.wait_for_selector(".rb .rc-run[data-runs='3'][aria-disabled=false]")
-    assert _said(pg) == "Round 1: 3 runs" and "2 at once" in pg.locator(".rb-sub").inner_text() and play.inner_text() == "Run"
+    assert _said(pg) == "3" and pg.locator(".rb .rb-workers").input_value() == "2" and play.inner_text() == "Run"
     assert play.get_attribute("aria-label").startswith("Run 3 runs. Round 1: 3 runs")
     # said once: the title has no size, *Advanced* no settings, the page no second estimate
     assert pg.locator(".rn-answer").inner_text() == "Round 1" and pg.locator(".rn-adv-btn").inner_text() == "Advanced" and pg.locator(".rn-time, .rc-missing").count() == 0
@@ -86,7 +87,7 @@ def test_one_press_runs_the_round_and_the_bar_says_the_next(pg, tmp_path):
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)                                            # (its results open by themselves)
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".rb .rc-run[data-runs='3'][aria-disabled=false]")
-    assert _said(pg) == "Round 2: 3 runs" and pg.locator(".rn-answer").inner_text() == "Round 2" and pg.locator(".rb[data-running='0']").count() == 1
+    assert _said(pg) == "3" and pg.locator(".rn-answer").inner_text() == "Round 2" and pg.locator(".rb[data-running='0']").count() == 1
     _shot(pg, "ended-en")
 
 
@@ -116,25 +117,31 @@ def test_a_missing_command_leads_to_its_field(pg, tmp_path):
 def test_finish_this_round_or_stop_now_from_the_keyboard(pg, tmp_path):
     _open(pg, _made(tmp_path, sleep=3))
     pg.wait_for_selector(".rb .rc-run[data-runs='3'][aria-disabled=false]")
-    pg.locator(".rb .lp-run-mode").select_option("converge")
+    pg.locator(".rb .lp-run-mode [value=converge]").check()
     pg.wait_for_selector(".rb .lp-run[aria-disabled=false]")
     # the order of the keyboard: the words, the button, the rest
-    pg.locator(".rb .lp-run-mode").focus()
+    pg.locator(".rb .rc-run").focus()
+    pg.keyboard.press("Shift+Tab")
+    assert pg.evaluate("!!document.activeElement.closest('.rb-words')")
     pg.keyboard.press("Tab")
     assert pg.evaluate("document.activeElement.matches('.rb .rc-run')")
     pg.keyboard.press("Tab")
-    assert pg.evaluate("document.activeElement.matches('.rb .su-try')")
+    assert pg.evaluate("!!document.activeElement.closest('.rb-side')")
     _show(pg)
     assert _letter(pg, ".rb .rc-run") and _letter(pg, ".rb .rn-adv-btn")
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".letters", state="detached")
-    # Ctrl+Enter runs; while running it does nothing but what the button in its place does (there is no pause yet)
+    # Ctrl+Enter runs; while running it pauses and goes on
     pg.keyboard.press("Control+Enter")
     pg.wait_for_selector(".rb .lp-stop-after")
     pg.wait_for_function("window.__svStudy.state().loopProgress?.now?.running > 0")
+    pg.wait_for_selector(".rb .rb-pause[aria-disabled=false]")
     pg.keyboard.press("Control+Enter")
-    pg.wait_for_timeout(500)
-    assert pg.evaluate("window.__svStudy.state().loopProgress.running")
+    pg.wait_for_selector(".rb .rb-resume")
+    pg.wait_for_selector(".rb-state[data-state=paused]")
+    _shot(pg, "paused-en")
+    pg.keyboard.press("Control+Enter")
+    pg.wait_for_selector(".rb .rb-pause[aria-disabled=false]")
     # two buttons in words, no menu
     assert [pg.locator(f".rb .{c}").inner_text() for c in ("lp-stop-now", "lp-stop-after")] == ["Stop now", "Finish this round"]
     _shot(pg, "running-rounds-en")
@@ -154,6 +161,57 @@ def test_finish_this_round_or_stop_now_from_the_keyboard(pg, tmp_path):
     pg.wait_for_function(IDLE, timeout=30000)
     pg.wait_for_selector(".rn-came-back")
     pg.wait_for_function("document.querySelector('.rb .rc-run')?.innerText.includes('Go on with the missing')")
+
+
+def test_a_round_of_152_combinations_typed_then_runs_then_two_rounds(pg, tmp_path):
+    def three(d):
+        d["start"]["scenarios"] = {"T1": {"wind": [0, 5, 10]}}
+        d["search"]["params"]["a"] = {"text": "1:1:400"}
+        d["launcher"]["params_template"] = d["launcher"]["params_template"].replace('"a": {{a}}', '"a": {{a}}, "wind": {{wind}}')
+        d["launcher"]["local_workers"] = 7
+    _open(pg, _made(tmp_path, sleep=0.05, change=three))
+    pg.wait_for_selector(".rb .rc-run[data-runs='9']")
+    st = "window.__svStudy.state().study"
+    size = pg.locator(".rb .lp-size")
+    size.fill("152")
+    size.press("Enter")
+    pg.wait_for_selector(".rb-said[data-runs='456']")
+    assert pg.evaluate(f"[{st}.start.pick.n, {st}.next.batch]") == [152, 152]                 # one number for round 1 and after
+    pg.wait_for_function("document.querySelector('.rb-plan').innerText.includes('× 3 scenarios')")
+    pg.locator(".rb .rb-unit").select_option("runs")
+    pg.wait_for_function("document.querySelector('.rb .lp-size').value === '456'")
+    assert pg.evaluate(f"[{st}.next.batch, {st}.next.batch_in]") == [152, "runs"] and _said(pg) == "456"
+    size.fill("500")
+    size.press("Enter")
+    pg.wait_for_selector(".rb-said[data-runs='501']")
+    assert size.input_value() == "500" and "167 combinations" in pg.locator(".rb-said").inner_text()
+    # more than one round and a big one: smaller ones are offered
+    pg.locator(".rb .lp-run-mode [value=rounds]").check()
+    pg.wait_for_selector(".rb-smaller")
+    assert pg.locator(".rb-smaller").inner_text() == "Make it 20 rounds of 42"
+    _shot(pg, "advice-en")
+    pg.locator(".rb .lp-run-mode [value=runs]").check()
+    pg.locator(".rb .rb-runs-n").fill("2000")
+    pg.locator(".rb .rb-runs-n").press("Enter")
+    pg.wait_for_selector(".rb-total[data-runs='2000']")
+    # two small rounds with one press
+    pg.locator(".rb .rb-unit").select_option("combos")
+    size.fill("2")
+    size.press("Enter")
+    pg.locator(".rb .rb-rounds-n").fill("2")
+    pg.locator(".rb .rb-rounds-n").press("Enter")
+    pg.wait_for_function(f"{st}.next.run === 'rounds' && {st}.next.rounds === 2")
+    pg.wait_for_selector(".rb-total[data-runs='12']")
+    assert pg.locator(".rb-smaller").count() == 0
+    pg.wait_for_selector(".rb .lp-run[aria-disabled=false]")
+    assert pg.locator(".rb .lp-run").get_attribute("aria-label").startswith("Run 2 rounds")
+    _shot(pg, "rounds-ready-en")
+    set_language(pg, "he")
+    _shot(pg, "rounds-ready-he")
+    set_language(pg, "en")
+    pg.keyboard.press("Control+Enter")
+    pg.wait_for_function(f"window.__svStudy.state().loopProgress?.points.length === 2 && {IDLE}", timeout=90000)
+    assert pg.evaluate("window.__svStudy.state().loopProgress.points.map((p) => p.runs)") == [6, 12]
 
 
 def test_the_last_row_of_a_long_table_is_above_the_bar(pg, tmp_path):

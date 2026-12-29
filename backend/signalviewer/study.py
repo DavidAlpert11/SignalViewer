@@ -7,7 +7,7 @@
     python -m signalviewer.study submit drones.svstudy.json [--round K] [--yes] [--clean | --no-clean]
     python -m signalviewer.study wait   drones.svstudy.json [--round K] [--timeout S]
     python -m signalviewer.study merge  drones.svstudy.json [--round K]          # merge the round's results now; its report
-    python -m signalviewer.study loop   drones.svstudy.json [--yes] [--max-rounds N] [--local] [--strategy genetic] [--clean | --no-clean]
+    python -m signalviewer.study loop   drones.svstudy.json [--yes] [--max-rounds N] [--rounds N | --total-runs N] [--local] [--strategy genetic] [--clean | --no-clean]
     python -m signalviewer.study demo   examples/smart_sweep_demo/demo.svstudy.json [--max-rounds N]
     python -m signalviewer.study demo-sim params.json                          # one run of the demo simulator
     python -m signalviewer.study wrap   sweep_wrapper.py --list params_files.txt [...]   # any Python script, here
@@ -423,7 +423,8 @@ def cmd_loop(a: argparse.Namespace) -> int:
     if not a.yes:                            # E3: as study submit - it runs the programs the study file names
         s = _load(a.study)
         print("study loop runs this command, round after round, until the study's stop"
-              + (f" (at most {a.max_rounds} rounds)" if a.max_rounds else "") + f", in {s.folder}:\n  "
+              + (f" (at most {a.max_rounds} rounds)" if a.max_rounds else "")
+              + (f" ({a.rounds} rounds)" if a.rounds else f" ({a.total_runs} runs in all)" if a.total_runs else "") + f", in {s.folder}:\n  "
               + (" ".join(s.launcher.submit) or "(the study has no command yet)"), file=sys.stderr if a.json else sys.stdout)
         if not _agreed(a):
             return EXIT_ERROR
@@ -452,6 +453,8 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
     import time
     code = EXIT_OK
     rounds, elsewhere, limit = 0, False, a.max_rounds
+    began: Optional[int] = None                    # the study's last round before this loop: "runs in all" counts from it
+    plan = None                                    # SWP-5: so many rounds, or so many runs in all
     t0 = time.time()
     say = _say(a)
     halted = lambda s: bool(loop._STOP.get(loop._key(s)))            # noqa: E731 - study-stop, from another program
@@ -460,7 +463,15 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
         try:
             loop.before_round(_load(a.study))                     # the app's own gate: an error of the study, or no program here, sends nothing
             s = loop.keep_target(loop.keep_scales(_load(a.study)))
-            limit = limit or loop.round_limit(s)              # (never for ever: MAX_ROUNDS_UNSAID)
+            plan = loop.round_plan(s, a.rounds, a.total_runs)
+            limit = limit or loop.round_limit(s, a.rounds or (100_000 if a.total_runs else None))    # (never for ever: MAX_ROUNDS_UNSAID)
+            began = (s.history[-1].round if s.history else 0) if began is None else began
+            most = loop.combos_left(s, plan, began)
+            if most == 0:
+                loop.mark(s, stop="max_runs")
+                ended.append("max_runs")
+                say(f"Stopped: {STOP_WORDS['max_runs']}.")
+                return code
             # EV8: the next round as the study chooses it (next.strategy: pool / near / genetic / external), or --strategy
             # B2: a round ended by Stop now - what did not run is sent again first (as run_round); MC adaptive: while
             # the leaders are not told apart, more samples for them, else the study's strategy (loop.propose_next)
@@ -468,7 +479,7 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             if prop is not None:
                 say(f"Round {prop['round']} was stopped: its {prop['runs']} runs that did not run are sent again.")
             else:
-                with loop.to_send():
+                with loop.to_send(), loop.at_most(most):
                     prop = loop.propose(s, manual={"complete": True}) if a.complete and not rounds else None
                     if elsewhere:
                         prop = loop.propose(s, manual={"elsewhere": True})
@@ -529,18 +540,18 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
             say("Stopped: asked by study-stop.")
             ended.append("stopped")
             return code
-        why = loop.stop_reason(s, loop.counted_points(s), rounds, t0)
+        why = loop.stop_reason(s, loop.counted_points(s), rounds, t0, plan)
         elsewhere = why == "converged" and rounds < limit and loop.check_due(s, loop.counted_points(s))
         if elsewhere:
             say("The best stayed for two rounds, and a better one is still expected: one round more, a part of it in other places.")
         elif why:
             ended.append(why)
-            if loop.next_settings(s)["stop"] is not None or why == "no_solution":
+            if loop.next_settings(s)["stop"] is not None or why == "no_solution" or plan:
                 loop.mark(s, stop=why)
             looked = loop.checked(s, loop.counted_points(s)) if why == "converged" else None
             say(f"Stopped: {STOP_WORDS.get(why, why)}" + (f"; {looked['sets']} more combinations were checked, a part of them elsewhere, none better" if looked else "") + ".")
             return code
-    if not a.max_rounds:                                  # the study said no number: the ceiling ended it, and it is said
+    if not a.max_rounds and not plan:                     # the study said no number: the ceiling ended it, and it is said
         loop.mark(_load(a.study), stop="max_rounds")
         ended.append("max_rounds")
         say(f"Stopped: {STOP_WORDS['max_rounds']}.")
@@ -869,6 +880,11 @@ def add_commands(sub, prefix: str = "") -> None:
             p.add_argument("--timeout", type=float, help="seconds per round (default: the study's status.timeout_s)")
         if name in ("loop", "demo"):
             p.add_argument("--max-rounds", type=int, help="stop after this many rounds")
+        if name == "loop":
+            how = p.add_mutually_exclusive_group()
+            how.add_argument("--rounds", type=int, metavar="N", help="exactly N rounds, also when the best no longer improves "
+                             "(a target and hours still stop; default: the study's next.run)")
+            how.add_argument("--total-runs", type=int, metavar="N", help="N runs in all, the last round smaller (whole combinations)")
         if name == "loop":
             p.add_argument("--complete", action="store_true", help="first a round of only the runs that complete combinations which were "
                            "never sent a scenario value added since")

@@ -1,67 +1,154 @@
-/* SWP-1: the plan line - one sentence of controls under the answer's title: what a round takes and how it is chosen, and
-   when rounds go on by themselves (chosen beside the button, RunBar), when to stop. What a chosen way still needs (a condition is
-   here; a command, a list by hand) stays above the runs (RunPanel's HowChosen). */
-import { fmtInt, useT } from "../../i18n";
+/* SWP-5 (owner, 2026-12-28: "should all these settings not be close to the play button?"): the plan, in the run bar, read as a
+   sentence - before the button what a round is (*A round: [152] [combinations] × 3 scenarios = 456 runs · chosen [..] · [7] at
+   once*), after it how many rounds (*this round | [5] rounds | [2000] runs in all | until it converges*). What a chosen way still
+   needs room for (a condition, a command, a list by hand) stays above the runs (RunPanel's HowChosen). */
+import { useState } from "react";
+import { fmtInt, useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { pickOf, readiness, setPick } from "../../sweeps/setup";
-import type { RoundPick, RoundTable } from "../../sweeps/studyTypes";
+import { defaultWorkers, mcSamples, pickOf, round1Parts, runWhere, setNext, setPick, setRun } from "../../sweeps/setup";
+import { usePool } from "../../sweeps/pool";
+import { BIG_ROUND, combosFor, differs, endOf, laterSize, smaller, sizeOf, withLater, withSize, type End } from "../../sweeps/plan";
+import { howLong, timeOf } from "../../sweeps/roundNow";
+import { changeRun, type Job } from "../../running";
+import type { Estimate, RoundPick, RoundTable } from "../../sweeps/studyTypes";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
-import { Example } from "./Example";
-import { RoundSize, StopWhen, StrategySelect } from "./NextChoice";
+import { StopWhen, StrategySelect } from "./NextChoice";
 
-const HOWS: { how: RoundPick["how"] | "grid"; key: "tkGrid" | "tkFirst" | "tkSpread" | "tkWhere" | "tkAll"; tip: "tkGridTip" | "tkFirstTip" | "tkSpreadTip" | "tkWhereTip" | "tkAllTip" }[] = [
+const HOWS: { how: RoundPick["how"] | "grid"; key: TKey; tip: TKey }[] = [
   { how: "grid", key: "tkGrid", tip: "tkGridTip" }, { how: "first", key: "tkFirst", tip: "tkFirstTip" }, { how: "spread", key: "tkSpread", tip: "tkSpreadTip" },
   { how: "where", key: "tkWhere", tip: "tkWhereTip" }, { how: "all", key: "tkAll", tip: "tkAllTip" },
 ];
-const setTake = (p: RoundPick | null) => editStudy((x) => setPick(x, p));
+const whole = (v: string): number | null => (v.trim() && Number.isFinite(+v) ? Math.max(1, Math.round(+v)) : null);
 
-/** EV1: what round 1 takes from the envelope - the start grid (as before), or the first n / a spread n / where a
- *  condition holds / all of it. */
-function TakeFromEnvelope() {
-  const t = useT();
-  const lang = useApp((s) => s.lang);
+export interface PlanProps {
+  /** round 1, chosen as round 1 is (from the values typed) */ first: boolean;
+  nx: RoundTable | null | undefined;
+  /** how many runs the press sends (null: not counted) */ runs: number | null;
+  estimate: Estimate | null | undefined;
+}
+
+/** Runs per combination (scenarios x seeds), its parts, and what round 1 takes. */
+function usePer() {
   const study = useStudyPanel((s) => s.study)!;
-  const pick = pickOf(study);
-  const how = pick?.how ?? "grid";
-  // the grid says how many it is; it has no number to type
-  const grid = how === "grid" ? readiness(study) : null;
-  const choose = (h: RoundPick["how"] | "grid") => setTake(h === "grid" ? null : { how: h, n: h === "where" ? null : pick?.n ?? 20, where: pick?.where ?? "" });
+  const path = useStudyPanel((s) => s.path);
+  const { pool } = usePool(study, path, pickOf(study));
+  const seeds = mcSamples(study, pool?.scenarios);
+  const per = Math.max(1, pool?.combos ?? 1);
+  return { per, scen: round1Parts(1, per, seeds, true).combos, seeds, pool };
+}
+
+/** How many at once - the one number there is (`local_workers`, also on the Runs page); while a round runs it is told to the
+ *  manager, and taken from the next run that starts. */
+export function AtOnce({ job, running }: { job?: Job; running: boolean }) {
+  const t = useT();
+  const study = useStudyPanel((s) => s.study)!;
+  const loop = useStudyPanel((s) => s.loopProgress);
+  const def = defaultWorkers(loop?.launcher?.default_workers);
+  if (runWhere(study) !== "pc" || (running && job && !job.here)) return null;
+  const value = (running ? job?.at_once : null) ?? study.launcher?.local_workers ?? null;
   return (
-    <span className="tk" data-how={how}>
-      <select className="tk-how" value={how} aria-label={t("tkTake")} title={t(HOWS.find((h) => h.how === how)!.tip)} onChange={(e) => choose(e.target.value as RoundPick["how"] | "grid")}>
-        {HOWS.map((h) => <option key={h.key} value={h.how}>{t(h.key)}</option>)}</select>
-      {how === "where" && <Field num value={pick?.where ?? ""} label={t("tkWhere")} className="tk-where" onDone={(v) => setTake({ ...pick!, where: v.trim() })} />}
-      {how === "where" && <Example say="where" field="conditions" />}
-      {how === "where" && <FieldHelp field="conditions" />}
-      {pick && how !== "all" && <Field num value={pick.n ? String(pick.n) : ""} label={t("tkN")} className="tk-n" ph={how === "where" ? "∞" : undefined}
-        onDone={(v) => setTake({ ...pick, n: v.trim() && Number.isFinite(+v) ? Math.max(1, Math.round(+v)) : null })} />}
-      {pick && how !== "all" && <span>{t("plCombos")}</span>}
-      {!!grid && grid.sets > 0 && grid.runs > 0 && <span className="rn-plan-count" data-sets={grid.sets}>{t("plComboCount", { n: fmtInt(grid.sets, lang) })}</span>}
-      {pick && how !== "all" && how !== "where" && <Example say="howMany" text="20" />}
-      {pick && how !== "all" && how !== "where" && <FieldHelp field="round_size" onPut={(v) => setTake({ ...pick, n: Number(v) })} />}
+    <span className="rb-at-once">
+      <Field num value={value ? String(value) : ""} ph={String(def)} label={t("rnwAtOnce")} className="rb-workers"
+        onDone={(v) => { const n = whole(v); if (running && job) void changeRun(job, { at_once: n }); else editStudy((x) => setRun(x, { where: "pc", workers: n })); }} />
+      <span>{t("rbAlwaysFull")}</span>
     </span>
   );
 }
 
-/** k, one: the round the button runs, and whether it is chosen as round 1 is (from the values typed). */
-export default function PlanLine({ k, one, nx }: { k: number; one: boolean; nx: RoundTable | null | undefined }) {
+/** Before the button: what a round is and how it is chosen. */
+export function PlanSentence({ first, nx, runs }: PlanProps) {
   const t = useT();
-  const next = useStudyPanel((x) => x.study?.next) ?? {};
-  const run = next.run === "converge" ? "converge" : "round";
-  const way = next.strategy ?? "near";
-  const typed = nx?.typed;
-  // a way with no size of its own (all that are left, a list by hand, what was typed, one combination looked at closer)
-  const size = !typed?.on && nx?.around?.mode !== "one" && (way === "near" || way === "genetic" || way === "external" || way === "pool");
+  const lang = useApp((s) => s.lang);
+  const study = useStudyPanel((s) => s.study)!;
+  const { per, scen, seeds } = usePer();
+  const next = study.next ?? {};
+  const way = next.strategy ?? "near", end = endOf(study);
+  const pick = pickOf(study), how = pick?.how ?? "grid";
+  const unit = next.batch_in === "runs" ? "runs" : "combos";
+  // (a number typed as runs is shown as typed while it still makes that many combinations)
+  const [typed, setTyped] = useState<number | null>(null);
+  const [kept, setKept] = useState(false);
+  const typedOn = !!nx?.typed?.on;
+  const hasSize = first ? !!pick && how !== "all" : !typedOn && nx?.around?.mode !== "one" && (way === "near" || way === "genetic" || way === "external" || way === "pool");
+  const size = sizeOf(study, first);
+  const apart = first && hasSize && (kept || differs(study));
+  const field = (n: number) => String(unit === "combos" ? n : typed !== null && combosFor(typed, unit, per) === n ? typed : n * per);
+  const sets = nx && nx.total > 0 ? nx.counts.sets : null;
+  const n = (v: number) => fmtInt(v, lang);
+  const write = (v: string, to: (n: number) => void) => { const x = whole(v); if (x === null) return; setTyped(x); to(combosFor(x, unit, per)); };
+  const only = hasSize && size !== null && sets !== null && nx!.kind === "new" && !nx!.counts.off && !nx!.counts.added && sets < size ? sets : null;
+  const advice = smaller(end, first ? laterSize(study) : size ?? 0, next.rounds ?? 0);
+  // round 1 has a number of its own, or none: the rounds after it are typed beside it
+  const after = first && end !== "round" && (apart || !hasSize);
   return (
-    <div className="rn-plan" data-run={run}>
-      {one ? <><span className="rn-plan-head">{t("plRound", { k })}</span><TakeFromEnvelope /></> : <>
-        <span className="rn-plan-head">{t("plEach")}</span>
-        {size && <span className="rn-plan-part"><RoundSize said={`${t("plCombos")},`} /></span>}
-        <span className="rn-plan-part">{t("plChosen")} <StrategySelect typed={typed} left={nx?.left} around={nx?.around !== undefined} /></span>
-      </>}
-      {run === "converge" && <span className="rn-plan-part"><span aria-hidden="true">·</span><StopWhen /></span>}
+    <div className="rn-plan rb-plan" data-run={end}>
+      <span className={first ? "rb-line tk" : "rb-line"} data-how={first ? how : undefined}>
+        <span className="rn-plan-head">{apart ? t("plRound", { k: 1 }) : t("rbARound")}</span>
+        {first && <select className="tk-how" value={how} aria-label={t("tkTake")} title={t(HOWS.find((h) => h.how === how)!.tip)}
+          onChange={(e) => { const h = e.target.value as RoundPick["how"] | "grid"; editStudy((x) => setPick(x, h === "grid" ? null : { how: h, n: h === "where" ? null : pick?.n ?? laterSize(study), where: pick?.where ?? "" })); }}>
+          {HOWS.map((h) => <option key={h.how} value={h.how}>{t(h.key)}</option>)}</select>}
+        {hasSize ? <>
+          <Field num value={size === null ? "" : field(size)} ph={how === "where" && first ? "∞" : undefined} label={t("lpTakeHowMany")} className={`lp-size${first ? " tk-n" : ""}${way === "pool" && !first ? " lp-take-n" : ""}`}
+            onDone={(v) => { if (first && !v.trim()) editStudy((x) => setPick(x, { ...pick!, n: null })); else write(v, (c) => editStudy((x) => withSize(x, c, { first, apart }))); }} />
+          <select className="rb-unit" value={unit} aria-label={t("rbUnit")} onChange={(e) => { setTyped(null); editStudy((x) => setNext(x, { batchIn: e.target.value as "combos" | "runs" })); }}>
+            <option value="combos">{t("plCombos")}</option><option value="runs">{t("rbRuns")}</option></select>
+          <FieldHelp field="round_size" onPut={(v) => write(v, (c) => editStudy((x) => withSize(x, c, { first, apart })))} />
+        </> : sets !== null && <span className="rn-plan-count" data-sets={sets}>{t("plComboCount", { n: n(sets) })}</span>}
+        {scen > 1 && <span className="rb-times">{t("rbTimes", { n: n(scen) })}</span>}
+        {seeds > 1 && <span className="rb-times">{t("rbSeeds", { n: n(seeds) })}</span>}
+        {runs !== null && <span className="rb-said" data-runs={runs}>= {unit === "runs" && sets !== null ? `${t("plComboCount", { n: n(sets) })}, ` : ""}{runs === 1 ? t("rbRunOne") : t("rbRunsN", { n: n(runs) })}</span>}
+      </span>
+      <span className="rb-line">
+        {!first && <span className="rb-way">{t("plChosen")} <StrategySelect typed={nx?.typed} left={nx?.left} around={nx?.around !== undefined} /></span>}
+        <AtOnce running={false} />
+        {first && hasSize && (end !== "round" || apart) && <label className="rb-apart"><input type="checkbox" checked={apart}
+          onChange={(e) => { setKept(e.target.checked); if (!e.target.checked && size !== null) editStudy((x) => withLater(x, size)); }} /> {t("rbApart")}</label>}
+        {after && <label className="rb-after">{t("rbAfter")} <Field num value={String(laterSize(study))} label={t("rbAfter")} className="rb-after-n"
+          onDone={(v) => { const x = whole(v); if (x !== null) editStudy((s) => withLater(s, x)); }} /></label>}
+      </span>
+      {only !== null && <span className="rb-line rb-only" data-only={only}>{only === 1 ? t("rbOnlyOne") : t("rbOnly", { n: n(only) })}</span>}
+      {advice && <span className="rb-line rb-advice">{t("rbSmallerFind", { n: BIG_ROUND })}{" "}
+        <button type="button" className="linklike rb-smaller" onClick={() => editStudy((x) => {
+          const y = first ? withSize(x, advice.size, { first, apart: false }) : withLater(x, advice.size);
+          return advice.rounds ? setNext(y, { rounds: advice.rounds }) : y;
+        })}>{advice.rounds ? t("rbMakeRounds", { k: n(advice.rounds), n: n(advice.size) }) : t("rbMakeSize", { n: n(advice.size) })}</button></span>}
+    </div>
+  );
+}
+
+const ENDS: End[] = ["round", "rounds", "runs", "converge"];
+
+/** After the button: how many rounds one press makes - four equal choices -, what else stops them, and what they come to. */
+export function RoundsChoice({ first, runs, estimate }: Omit<PlanProps, "nx">) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const study = useStudyPanel((s) => s.study)!;
+  const { per } = usePer();
+  const next = study.next ?? {};
+  const end = endOf(study);
+  const later = laterSize(study) * per, round = runs ?? later;
+  const def = { rounds: next.rounds ?? 5, runs: next.runs ?? Math.max(1, later * 10) };
+  const choose = (e: End, v?: number) => editStudy((s) => setNext(s, { run: e, ...(e === "rounds" ? { rounds: v ?? def.rounds } : e === "runs" ? { runs: v ?? def.runs } : {}) }));
+  const total = end === "rounds" ? round + (def.rounds - 1) * later : end === "runs" ? def.runs : null;
+  // (one round: what the server expects of it, when a run was timed before)
+  const time = total ? timeOf(t, estimate, total) : end === "round" && estimate?.left_s ? howLong(t, estimate.left_s) : "";
+  return (
+    <div className="rb-ends">
+      <span className="lp-run-mode" role="radiogroup" aria-label={t("plRun")}>
+        <span className="rb-long">{t("plRun")}</span>
+        {ENDS.map((e) => <label key={e} className={`rb-end${end === e ? " on" : ""}`} data-run={e}>
+          <input type="radio" name="rb-end" value={e} checked={end === e} onChange={() => choose(e)} />
+          {(e === "rounds" || e === "runs") && <Field num value={String(def[e])} label={t(e === "rounds" ? "rbRounds" : "rbInAll")} className={`rb-${e}-n`}
+            onDone={(v) => { const x = whole(v); if (x !== null) choose(e, x); }} />}
+          <span>{t(e === "round" ? (first ? "plThisRound" : "plOneRound") : e === "rounds" ? "rbRounds" : e === "runs" ? "rbInAll" : "plUntil")}</span>
+        </label>)}
+      </span>
+      {end !== "round" && <StopWhen only={end === "converge" ? undefined : ["target", "hours"]} />}
+      {total === null && time && <span className="rb-time">{time}</span>}
+      {total !== null && <span className="rb-total" data-runs={total}>{end === "rounds" ? t("rbTotal", { k: fmtInt(def.rounds, lang), n: fmtInt(total, lang) }) : t("rbTotalRuns", { k: fmtInt(Math.ceil(total / Math.max(1, later)), lang), n: fmtInt(total, lang) })}
+        {time && `, ${time}`}</span>}
     </div>
   );
 }

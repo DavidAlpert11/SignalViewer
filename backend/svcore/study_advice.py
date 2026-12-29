@@ -41,7 +41,10 @@ TEXTS = {
     "goal_names": "'{expr}' uses {names}, and there is no such column.",
     "no_outputs": "What the program writes is not known yet: a test run finds it.",
     "no_goal": "Nothing says what is a good result yet: smallest, largest, or a limit.",
+    "big_round": "Several smaller rounds find more than one big one: {rounds} rounds of {size} combinations instead of rounds of {n}.",
 }
+
+BIG_ROUND = 60                                      # combinations: over this, and more than one round asked for, it is said
 
 
 def check(study: Dict[str, Any], path: str = "") -> List[Dict[str, Any]]:
@@ -69,6 +72,9 @@ def check(study: Dict[str, Any], path: str = "") -> List[Dict[str, Any]]:
         _expression(say, e, {c["name"] for c in inputs}, "conditions", "condition_names", "error")
     _command(s, study, names, path, say)
     _goal(study, cols, say)
+    size = s.next.batch                              # SWP-5: advice, never a stop (152 runs found more as 4 x 38 than as 1 x 152)
+    if s.next.extra.get("run") in ("rounds", "runs", "converge") and size > BIG_ROUND:
+        say("big_round", "info", {"field": "next.batch"}, rounds=4, size=-(-size // 4), n=size)
     rank = {x: i for i, x in enumerate(LEVELS)}
     return sorted(out, key=lambda x: rank[x["level"]])
 

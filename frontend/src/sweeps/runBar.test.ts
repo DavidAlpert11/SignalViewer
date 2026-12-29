@@ -13,6 +13,8 @@ test("the button says what the press will run", () => {
   expect(playWord(t, { ...at, left: true, runs: 3 }, "en")).toBe("Go on with the missing 3");
   expect(playWord(t, { ...at, until: true }, "en")).toBe("Run until it converges");
   expect(playWord(t, { ...at, idle: true }, "en")).toBe("Run");
+  expect(playWord(t, { ...at, until: true, rounds: 5 }, "en")).toBe("Run 5 rounds");
+  expect(playWord(t, { ...at, until: true, inAll: 2000 }, "en")).toBe("Run 2,000 runs in all");
 });
 
 test("one thing missing is said: what Columns lacks, then the command", () => {

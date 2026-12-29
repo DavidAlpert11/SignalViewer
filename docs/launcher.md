@@ -74,9 +74,13 @@ reads its own line. `tools/own_exe/program.c` shows how in C.
 
 ## The Run step
 
-On top: which round and how many runs, what they are, how long they will take when a run was timed before (*Try one*, or an earlier round), and the
-best so far. While some of the values typed have not run it says so ("50 of 234 combinations, spread over all of them"), and *Run all* or *Run all that are left*, with the runs and
-the time, is one press beside it. Beside it are the one main button, **Run 20 runs**, *Try one* and *Advanced*. *Try one* goes to `next/try_run`, so no round and no result changes.
+At the bottom, always in sight, is the run bar. Its round button is in the middle: **Run**; while rounds run **Pause** / **Go on**, with *Stop now*
+and, where more rounds would follow, *Finish this round*. Before it the plan reads as a sentence: *A round: 152 combinations × 3 scenarios =
+456 runs*, how they are chosen and how many run *at once, always full* (the number of the round may be typed as runs). After it: *this round*, *5
+rounds* (exactly that many), *2000 runs in all* (the last round smaller) or *until it converges*, what else stops it, how long it will take, *Try one*
+and *Advanced*. *Try one* goes to `next/try_run`, so no round and no result changes. A button that cannot run is dimmed: a press goes to what is
+missing. Above the command: which round, what its runs are, the best so far, and *Run all* / *Run all that are left* while some of the values typed have
+not run.
 
 Under it, all open, each part with a "?" beside it:
 
@@ -87,7 +91,7 @@ Under it, all open, each part with a "?" beside it:
    *Never*), *Browse…* and *Open*; under it the ready ones (*beside the study, a folder a round*, *the program's folder*, *one folder for all
    rounds*), each with its path, and *Round 1 writes:* with the whole path and a file's name, also before the study is saved.
 
-What would make the round fail is said at its field, and the run button is grey until it is right.
+What would make the round fail is said at its field, and the run button is dimmed until it is right.
 
 **While a round runs** one line says how many runs are done, how many run now and when it ends (by the runs that ended), and under it the best so far. *Stop* ends the
 runs that run now and starts no more; *More ▸ Stop after this round* lets the round finish, and *More ▸ Read the results now* takes in what has come back so far while it goes on. After a stop - or when the app was closed, or the disk was full - the
@@ -137,7 +141,7 @@ Round 1 takes all the values, *the first*, a *spread*, *a few of each column's v
 - **Scenarios:** *Every scenario for each combination* (the default), *One per combination (sampled)* to spend less, or *Chosen scenarios*. A combination that
   missed some is completed in the next round.
 
-**Round after round by itself.** *Run until it converges* (in the line under the title: run *until it converges*) goes on alone until the first of: a number of rounds or runs, the best improving by less
+**Round after round by itself.** *Until it converges* (in the run bar) goes on alone until the first of: a number of rounds or runs, the best improving by less
 than so much, the goal reaching a value, or hours. With nothing set it stops when the best is the same for two rounds, 30 rounds at most - or, while nothing meets the limits, when the nearest combination has come no nearer for six rounds: no solution
 found.
 
