@@ -8,6 +8,7 @@ import { requestStudy } from "./sweeps/studyOpen";
 import { showRunsPage, useRunsPage } from "./sweeps/runsPage";
 import { notify } from "./sweeps/notify";
 import { useApp } from "./store";
+import type { FarView } from "./far";
 
 export type Priority = "first" | "normal" | "free";
 export interface Begins { at?: number; after?: string; name?: string }
@@ -22,7 +23,8 @@ export interface Job {
   /** it waited, and its folder was moved or deleted */ gone?: boolean;
   /** the user's command at its end went wrong: it took too long, or how it ended */ command_said?: { late?: number; code?: number; text?: string; /** Windows: the path could not be given */ no_path?: boolean };
 }
-export interface Running { running: Job[]; ended: Job[]; computer: { cores: number; set: boolean; of: number; /** a notice of the system when a study ends with no page in sight */ tell: boolean; /** the user's own command then */ command: string }; used: number }
+export interface Running { running: Job[]; ended: Job[]; computer: { cores: number; set: boolean; of: number; /** a notice of the system when a study ends with no page in sight */ tell: boolean; /** the user's own command then */ command: string }; used: number;
+  /** the other computers of the list, and what was started on them from here (far.ts) */ computers?: FarView[] }
 
 export interface RunLine { run_id: string; run_index: number; values: Record<string, unknown>; seconds: number | null; log: boolean; reason?: string }
 export interface RunDetail { round: number; going: RunLine[]; failed: RunLine[] }
@@ -68,9 +70,11 @@ export const bySystem = (j: Job, now = Date.now() / 1000): boolean => j.system =
 /** What ended and was not told yet: while no page was open (the first look), or since the last look. */
 export function endedSince(was: Running | null, now: Running): Job[] {
   if (!was) return now.ended.filter((x) => x.unseen);
-  const ran = new Set(was.running.map((x) => x.id));
-  return now.ended.filter((x) => ran.has(x.id));
+  const ran = new Set([...was.running, ...runsOf(was)].map((x) => x.id));
+  return [...now.ended, ...(now.computers ?? []).flatMap((c) => c.ended)].filter((x) => ran.has(x.id));
 }
+/** What runs on the other computers. */
+export const runsOf = (d: Running): Job[] => (d.computers ?? []).flatMap((c) => c.running);
 
 function stillRuns({ running: all }: Running): void {
   const running = all.filter((x) => !x.begin);              // (one that waits to begin: the status line says it)

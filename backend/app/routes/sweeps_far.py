@@ -74,10 +74,7 @@ def far_list():
 @router.post("/api/sweeps/computers/check", response_model=FarChecked)
 def far_check(req: FarReq):
     """The checks, one after the other; seconds, as SSH takes."""
-    try:
-        return remote.check(req.ssh, req.command, req.here, req.there, req.study_path or "")
-    except ValueError as e:
-        fail(409, str(e))
+    return remote.check(req.ssh, req.command, req.here, req.there, req.study_path or "", req.name)
 
 
 @router.post("/api/sweeps/computers", response_model=FarList)

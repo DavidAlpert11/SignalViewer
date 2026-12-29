@@ -76,6 +76,11 @@ WORDS = {
     "no_program_answer": "The command there gave no answer: {said}",
     "same_name": "It calls itself {host}, as this computer does: two computers of one name cannot take turns with a study.",
     "same_host": "It calls itself {host}, as {name} of your list does: two computers of one name cannot take turns with a study.",
+    "bad_name": "A name of one line, up to 60 letters.",
+    "bad_address": "The address is a name, an IP address or user@host, as you would write after ssh.",
+    "bad_command": "Say how Signal Viewer's command line is started there, e.g. signalviewer-cli study.",
+    "bad_folder": "The folder, here and as that computer sees it: each a full path.",
+    "not_in": "The study is not in {here}: give the folder that holds it, or one above it.",
     # the folder and the study there
     "folder_here": "There is no folder {path} here that can be written.",
     "folder": "A file written here in {here} is not seen there in {path}.",
@@ -142,19 +147,25 @@ def _full(p: str) -> bool:
     return p.startswith("/") or bool(re.match(r"[A-Za-z]:[\\/]", p)) or p.startswith("\\\\")
 
 
+class Mistyped(ValueError):
+    """What to type instead; `step`, `code`: the check it belongs to, for the page."""
+
+    def __init__(self, step: str, code: str, **values: Any) -> None:
+        super().__init__(words(code, **values))
+        self.step, self.code, self.info = step, code, values
+
+
 def asked(name: str, ssh: str, command: str, here: str, there: str) -> Dict[str, str]:
-    """What the user typed, as it is used; ValueError: what to type instead."""
+    """What the user typed, as it is used. Raises Mistyped."""
     d = {k: _text(v) for k, v in (("name", name), ("ssh", ssh), ("command", command), ("here", here), ("there", there))}
-    if any(re.search(r"[\x00-\x1f\x7f]", v) for v in d.values()):
-        raise ValueError("One line for each.")
-    if not d["name"] or len(d["name"]) > 60:
-        raise ValueError("Give the computer a name (up to 60 letters).")
+    if any(re.search(r"[\x00-\x1f\x7f]", v) for v in d.values()) or not d["name"] or len(d["name"]) > 60:
+        raise Mistyped("reached", "bad_name")
     if d["ssh"].startswith("-") or not re.fullmatch(r"[\w.@:/\[\]%+\\-]+", d["ssh"]):
-        raise ValueError("The address: a name, an IP address or user@host, as you would write after ssh.")
+        raise Mistyped("reached", "bad_address")
     if not d["command"]:
-        raise ValueError("Say how Signal Viewer's command line is started there, e.g. signalviewer-cli study.")
+        raise Mistyped("there", "bad_command")
     if not os.path.isabs(d["here"]) or not _full(d["there"]):
-        raise ValueError("The folder, here and as that computer sees it: each a full path.")
+        raise Mistyped("folder", "bad_folder")
     d["here"] = os.path.abspath(d["here"])
     return d
 
@@ -168,9 +179,8 @@ def save(name: str, ssh: str, command: str, here: str, there: str) -> None:
     seen = _CHECKED.get((d["ssh"], d["command"], d["here"], d["there"]))
     if seen is None:
         raise ValueError("Check it first.")
-    same = next((c for c in computers() if c["name"].casefold() != d["name"].casefold() and c["checked"].get("host") == seen["host"]), None)
-    if same:
-        raise ValueError(words("same_host", host=seen["host"], name=same["name"]))
+    if same := _namesake(d["name"], seen["host"]):
+        raise ValueError(words("same_host", host=seen["host"], name=same))
     file = _own("computers.json")
     os.makedirs(os.path.dirname(file), exist_ok=True)
     with study_lock.writing(file):
@@ -179,6 +189,11 @@ def save(name: str, ssh: str, command: str, here: str, there: str) -> None:
         folders = [f for f in (old or {}).get("folders", []) if os.path.normcase(f["here"]) != os.path.normcase(d["here"])]
         new = {"name": old["name"] if old else d["name"], "ssh": d["ssh"], "command": d["command"], "folders": [*folders, {"here": d["here"], "there": d["there"]}], "checked": seen}
         _put(file, {"computers": [new if c is old else c for c in all_] + ([] if old else [new])})
+
+
+def _namesake(name: str, host: Any) -> Optional[str]:
+    """Another computer of the list that calls itself the same: its dead lock would pass for this one's."""
+    return next((c["name"] for c in computers() if c["name"].casefold() != name.strip().casefold() and c["checked"].get("host") == host), None)
 
 
 def remove(name: str) -> bool:
@@ -542,13 +557,9 @@ NOT_REACHED = ("no_ssh", "ssh", "late", "unknown_host", "no_answer", "host_key",
 NEEDED = ("reached", "there", "folder", "stays")       # without these a study cannot run there
 
 
-def check(ssh: str, command: str, here: str, there: str, study_path: str = "") -> Dict[str, Any]:
+def check(ssh: str, command: str, here: str, there: str, study_path: str = "", name: str = "") -> Dict[str, Any]:
     """{steps: [{key, ok, code, values, text}], ok}: one after the other - reached, there (the program, its version), folder (a file written
     here is read there), program (the study's files there), stays (a program goes on after the link closes), clock."""
-    d = asked("x", ssh, command, here, there)
-    folders = [{"here": d["here"], "there": d["there"]}]
-    if study_path and path_there(folders, study_path) is None:
-        raise ValueError(f"The study is not in {d['here']}: give the folder that holds it, or one above it.")
     steps: List[Dict[str, Any]] = []
 
     def say(key: str, ok: bool, code: str = "", **values: Any) -> bool:
@@ -558,6 +569,14 @@ def check(ssh: str, command: str, here: str, there: str, study_path: str = "") -
     def done() -> Dict[str, Any]:
         return {"steps": steps, "ok": all(any(x["key"] == k and x["ok"] for x in steps) for k in NEEDED)}
 
+    try:
+        d = asked(name or "x", ssh, command, here, there)
+        folders = [{"here": d["here"], "there": d["there"]}]
+        if study_path and path_there(folders, study_path) is None:
+            raise Mistyped("folder", "not_in", here=d["here"])
+    except Mistyped as e:
+        say(e.step, False, e.code, **e.info)
+        return done()
     got = ask_there(d["ssh"], d["command"], {"do": "hello"})
     him = got.get("answer") or {}
     why = got.get("code") or "no_program_answer"
@@ -573,6 +592,9 @@ def check(ssh: str, command: str, here: str, there: str, study_path: str = "") -
         return done()
     if him.get("host") == study_lock.host():
         say("there", False, "same_name", host=him.get("host"))
+        return done()
+    if name and (same := _namesake(name, him.get("host"))):
+        say("there", False, "same_host", host=him.get("host"), name=same)
         return done()
     say("there", True, version=him.get("version"), host=him.get("host"), platform=him.get("platform"), cores=him.get("cores"))
 

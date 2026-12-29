@@ -82,7 +82,7 @@ def cmd_computers(a: argparse.Namespace) -> int:
         d = {"ssh": a.ssh or had.get("ssh") or "", "command": a.command or had.get("command") or "signalviewer-cli study"}
         first = next((f for f in had.get("folders") or [] if not a.study or remote.path_there([f], a.study)), None) or {"here": "", "there": ""}
         d.update(here=a.here or first["here"], there=a.there or first["there"])
-        got = remote.check(**d, study_path=a.study or "")
+        got = remote.check(**d, study_path=a.study or "", name=a.name)
         if a.what == "add" and got["ok"]:
             remote.save(a.name, **d)
         if a.json:

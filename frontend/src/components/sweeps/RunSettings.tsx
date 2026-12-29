@@ -8,6 +8,7 @@ import { Field } from "./Field";
 import { ResultsRow } from "./Folders";
 import { FieldHelp } from "./FieldHelp";
 import { Opened } from "./Opened";
+import { useState } from "react";
 import { useT } from "../../i18n";
 import { useAdvancedSaid } from "../../sweeps/advancedSaid";
 import { pickPath } from "../../store";
@@ -18,6 +19,9 @@ import { folderOf, programFile, programFolder, sameFolder, setStartsIn } from ".
 import { notify, notifyError } from "../../sweeps/notify";
 import { BY_NUMBER, commandText, farmKeys, joinCommand, portableFolder, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 import { Example } from "./Example";
+import { AddComputer } from "./AddComputer";
+import { folderFor } from "../../far";
+import { useRunning } from "../../running";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
 
@@ -256,6 +260,40 @@ function StartsIn({ k }: { k: number }) {
   );
 }
 
+/** RMT-1: which computer runs the rounds. The study says only a name; how that computer is reached is this computer's own. */
+function RunOn() {
+  const t = useT();
+  const on = useStudyPanel((x) => x.study?.launcher?.run_on);
+  const path = useStudyPanel((x) => x.path);
+  const all = useRunning((s) => s.data?.computers) ?? [];
+  const [open, setOpen] = useState<"add" | "look" | null>(null);
+  const name = typeof on === "string" ? on.trim() : "";
+  const c = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  const choose = (to: string) => editStudy((x) => { const l = { ...(x.launcher ?? {}) }; if (to) l.run_on = to; else delete l.run_on; return { ...x, launcher: l }; });
+  const lost = !!c && !!path && !folderFor(c.folders, path);
+  return (
+    <div className="rn-row rn-on">
+      <span className="rn-label">{t("farRunOn")}</span>
+      <div className="rn-value">
+        <div className="fr-line">
+          <select className="su-run-on" aria-label={t("farRunOn")} value={c?.name ?? name} onChange={(e) => { if (e.target.value === ADD) setOpen("add"); else choose(e.target.value); }}>
+            <option value="">{t("farHerePc")}</option>
+            {all.map((x) => <option key={x.name} value={x.name}>{x.name}</option>)}
+            {!!name && !c && <option value={name}>{name}</option>}
+            <option value={ADD}>{t("farAddMore")}</option>
+          </select>
+          {!!name && <button className="btn outline sm su-run-on-check" onClick={() => setOpen(c ? "look" : "add")}>{t(c ? "farCheckIt" : "farAddIt")}</button>}
+        </div>
+        {!!name && (!c ? <p className="sw-error su-run-on-said" role="note">{t("farNotListed", { name })}</p>
+          : lost ? <p className="sw-error su-run-on-said" role="note">{t("farNoFolder", { name })}</p>
+          : <p className="card-meta su-run-on-said">{t("farNew")} {t("farOnlyHere")}</p>)}
+      </div>
+      {open && <AddComputer of={open === "look" ? c : undefined} path={path} onClose={() => setOpen(null)} onDone={(n_) => { setOpen(null); choose(n_); }} />}
+    </div>
+  );
+}
+const ADD = "\n";                   // (no computer's name)
+
 /** How to run (the study's launcher), all of it open: the command (children: CommandRow), where runs start, where the
  *  results go. */
 export function RunHow({ k, children }: { k: number; children: React.ReactNode }) {
@@ -266,6 +304,7 @@ export function RunHow({ k, children }: { k: number; children: React.ReactNode }
       {children}
       {runWhere(study) === "pc" && <StartsIn k={k} />}
       <ResultsRow k={k} />
+      <RunOn />
     </section>
   );
 }

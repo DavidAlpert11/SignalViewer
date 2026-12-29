@@ -1,0 +1,18 @@
+/* RMT-1: Run on, and Add a computer. Logical properties: it mirrors in Hebrew by itself. */
+.fa-dialog { width: min(620px, 94vw); }
+.fa-form .dialog-pad > .hint:first-child { margin: 0 0 var(--sp-3); }
+.fa-form { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.fa-form .dialog-pad { overflow: auto; min-height: 0; }
+.fa-form .dialog-foot { flex: none; }
+.fa-two { display: grid; grid-template-columns: 1fr 2fr; gap: 0 var(--sp-3); }
+.fa-line { display: flex; gap: var(--sp-2); align-items: center; }
+.fa-line .btn { flex: none; }
+.fa-steps { list-style: none; margin: var(--sp-2) 0 0; padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--bg); }
+.fa-steps li { display: flex; gap: var(--sp-2); padding: 2px 0; overflow-wrap: anywhere; }
+.fa-steps li[data-state="wait"], .fa-steps li[data-state="off"] { color: var(--muted); }
+.fa-mark { flex: none; width: 1.2em; text-align: center; font-weight: 700; }
+.fa-steps li[data-state="ok"] .fa-mark { color: var(--ok); }
+.fa-steps li[data-state="no"] .fa-mark { color: var(--danger); }
+.fa-steps li[data-state="warn"] .fa-mark { color: var(--warn); }
+.fr-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
+.fr-line select { max-width: 100%; }

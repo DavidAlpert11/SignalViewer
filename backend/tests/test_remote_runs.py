@@ -147,7 +147,7 @@ def failed(got):
     return bad[0]["key"], bad[0]["code"]
 
 
-def test_the_checks_pass_and_only_then_it_is_added(far):
+def test_the_checks_pass_and_only_then_it_is_added(far, tmp_path):
     p = study(far["share"] / "a")
     listed()
     ask = {"name": "Lab", "ssh": "labpc", "command": COMMAND, "here": str(far["share"]), "there": str(far["mnt"]), "study_path": p}
@@ -159,6 +159,7 @@ def test_the_checks_pass_and_only_then_it_is_added(far):
     c = client.post("/api/sweeps/computers", json=ask).json()["computers"]
     assert [x["name"] for x in c] == ["Lab"] and c[0]["checked"]["host"] == "labpc"
     assert not [f for f in os.listdir(far["share"]) if f.startswith(".sv-check")]
+    assert failed(check(far, name="Lab 2")) == ("there", "same_host") and check(far, str(tmp_path / "x.svstudy.json"))["steps"][0]["code"] == "not_in"
     assert client.request("DELETE", "/api/sweeps/computers", json={"name": "lab"}).json()["computers"] == []
 
 
