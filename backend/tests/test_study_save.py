@@ -3,6 +3,8 @@ typed mistake."""
 import json
 import os
 
+import pytest
+
 from svcore import setup_file, study_templates
 from svcore import study as studies
 from svcore import study_edit as se
@@ -239,3 +241,20 @@ def test_a_choice_that_is_read_safely_does_not_stop_a_file_from_opening(tmp_path
     path = str(tmp_path / "s.svstudy.json")
     _write(path, json.dumps({**_plain_study(), "column_order": "wind", "not_counted": 3, "assumed": "x"}))
     assert studies.load(path).extra["column_order"] == "wind"
+
+
+def test_a_new_study_saved_beside_one_with_rounds_counts_none_of_them(tmp_path):
+    from svcore import sweeps_common
+    old = _run_study(tmp_path)
+    _write(str(tmp_path / "next" / "round_1" / "collected_T1.csv"), "Kp,wind,miss,run_id,round\n1,0,3,r1,1\n")
+    _write(str(tmp_path / "alpha.svstudy.json"), json.dumps(old))
+    path = study_templates.save(str(tmp_path / "tpl"), "t", old, str(tmp_path))
+    new = study_templates.start(path)["study"]
+    out = studies.save_edits(str(tmp_path / "beta.svstudy.json"), new, None)
+    s = studies.load(out["path"])
+    assert s.table_files(s.tables[0]) == [] and s.tables[0].paths == ["next/Alpha/round_*/collected_T1.csv"]
+    with pytest.raises(sweeps_common.StudyError, match="has no rows"):
+        sweeps_common.rank(s)
+    # alone in a folder it keeps the plain names
+    alone = studies.save_edits(str(tmp_path / "other" / "beta.svstudy.json"), new, None)
+    assert alone["study"]["tables"][0]["paths"] == ["next/round_*/collected_T1.csv"]

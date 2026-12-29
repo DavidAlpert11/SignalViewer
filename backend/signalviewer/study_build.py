@@ -283,7 +283,9 @@ def cmd_new(a: argparse.Namespace) -> int:
         d = se.new_study(name)
     d = studies.portable({**d, "name": d.get("name") or name}, path)
     text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
-    studies.loads(text, path)
+    made = studies.own_folders(studies.loads(text, path), os.path.abspath(path))
+    d = {**d, **{k: studies.to_dict(made)[k] for k in ("tables", "next", "launcher")}}
+    text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
     os.makedirs(here, exist_ok=True)
     if home and home.endswith(studies.STUDY_SUFFIX):
         from svcore import study_templates

@@ -669,6 +669,8 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
             from svcore import launcher
             s.path = target
             s = launcher.claimed(s)[0]
+        if base is None and not kept:
+            s = own_folders(s, target)
         if plan is not None:                                  # first the files: a study never points at what is not there
             from svcore import study_move
             study_move.carry_out(plan)
@@ -677,6 +679,17 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
             from svcore import launcher
             launcher.mark_folders(s)
         return {"path": target, "saved": True, "conflicts": [], "study": to_dict(s), **({"kept": kept} if kept else {})}
+
+
+def own_folders(s: Study, target: str) -> Study:
+    """A study with no round yet, reading where a new one does, about to be written beside another's rounds: it takes
+    folders of its own, so it never counts them (A1; launcher.claimed, which a round's send asks too)."""
+    from svcore import study_templates
+    if s.history or not all(p == study_templates.NEW_PATHS.format(t.id) for t in s.tables for p in t.paths):
+        return s
+    from svcore import launcher
+    s.path = target
+    return launcher.claimed(s)[0]
 
 
 def _keep_old(target: str, new: Study) -> Optional[str]:
