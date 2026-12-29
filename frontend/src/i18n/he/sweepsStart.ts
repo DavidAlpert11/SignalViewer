@@ -80,6 +80,8 @@ export const he: typeof en = {
   ssLeft_rounds: "הסבבים שלה", ssLeft_clean: "ריקון תיקיית התוצאות", ssLeft_results_folder: "תיקיית התוצאות שלה (נתיב מלא)",
   ssLeft_round_by_hand: "סבב שהוקלד ביד", ssLeft_branches: "אפשרויות שנעצרו", ssLeft_edited_runs: "שינויים בריצות של סבב אחד",
   ssTake: "לקחת", ssTaken: "נלקח מ-{name}: {list}. ‏Ctrl+Z מחזיר את שלך.",
+  // FIN-1 A: faults and rough edges
+  ssNotCome: "לא הגיע: {list}.", ssNotCome_link: "הקישור בין {x}", ssNotCome_condition: "התנאי {x}", ssNotCome_choices: "בחירות התכן של {x}",
   ssDelete: "מחיקת התבנית הזו", ssDeleteAsk: "למחוק את התבנית {name}?",
   ssErr_unreadable: "אי אפשר לקרוא את {path}.", ssErr_not_a_setup: "{name} אינו תבנית: מתאימים מחקר, תבנית, קובץ עמודות או פקודה שמורה.",
   ssErr_line: "שורה {line} בקובץ העמודות לא מובנת ({word}).",

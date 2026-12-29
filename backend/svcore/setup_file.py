@@ -26,6 +26,7 @@ from svcore import study as studies
 from svcore import study_check
 from svcore import study_edit as se
 from svcore import study_templates, values_reader
+from svcore.sweep.options import tree_columns
 
 PARTS = ("columns", "goal", "run")
 Study = Dict[str, Any]
@@ -264,7 +265,9 @@ def _left(setup: Study) -> List[str]:
 
 def add_missing(study: Study, setup: Study, which: Sequence[str]) -> Dict[str, Any]:
     """SWP-4 (*Add the missing ones*): the set-up's columns the study does not have, at its end - kind, values, file -
-    and, with the goal ticked, what is asked of them. Nothing of the study's own changes: {study, added: [names]}."""
+    and, with the goal ticked, what is asked of them. Its links, conditions on the inputs and design choices come too
+    where the columns they name are here (_also). Nothing of the study's own changes: {study, added: [names],
+    not_come: [{kind: link | condition | choices, text}]}."""
     d = copy.deepcopy(study)
     have = {c["name"] for c in se.columns(d)}
     new = [c for c in se.columns(setup) if c["name"] not in have]
@@ -293,7 +296,50 @@ def add_missing(study: Study, setup: Study, which: Sequence[str]) -> Dict[str, A
         mine = se.goal_terms(d)
         if terms and (mine or not (d["tables"][0].get("objective") or {}).get("expr")):       # a formula written by hand stays
             d = se.set_goal(d, [*mine, *terms])
-    return {"study": se._template(d), "added": names}
+    d, not_come = _also(d, setup)
+    return {"study": se._template(d), "added": names, "not_come": not_come}
+
+
+def _also(d: Study, setup: Study) -> "tuple[Study, List[Dict[str, str]]]":
+    """What of the set-up stands between columns (FIN-1 A3): a link and the design choices need every column they name
+    to be a parameter here, a condition every column; one that would change what the study has of its own stays out."""
+    out: List[Dict[str, str]] = []
+    have = {c["name"]: c for c in se.columns(d)}
+    params = {n for n, c in have.items() if c["role"] in ("param", "option")}
+    groups: Dict[str, List[str]] = {}
+    for c in se.columns(setup):
+        if c["link"]:
+            groups.setdefault(c["link"], []).append(c["name"])
+    for g, names in groups.items():
+        if len({have[n]["link"] for n in names if n in have}) == 1 and all(n in have and have[n]["link"] for n in names):
+            continue                                                             # they move together here already
+        if all(n in params and not have[n]["link"] for n in names):
+            d = se.set_link(d, names, g if all(x["link"] != g for x in have.values()) else None)
+        else:
+            out.append({"kind": "link", "text": " + ".join(names)})
+    mine = list((d.get("search") or {}).get("constraints") or [])
+    more = []
+    for line in (setup.get("search") or {}).get("constraints") or []:
+        if line in mine:
+            continue
+        if set(se.names_in(line)) <= set(have):
+            more.append(line)
+        else:
+            out.append({"kind": "condition", "text": line})
+    if more:
+        d = se.set_conditions(d, [*mine, *more], on="inputs")
+    tree = setup.get("options")
+    if isinstance(tree, dict) and tree != d.get("options"):
+        opts, owned = tree_columns(tree)
+        if not isinstance(d.get("options"), dict) and opts | owned <= params:
+            d["options"] = copy.deepcopy(tree)
+            for n in opts:                                                       # its branches follow the values here
+                text = have[n]["text"]
+                if text:
+                    se.option_values(d["options"], n, text)
+        else:
+            out.append({"kind": "choices", "text": ", ".join(c for c in [x["name"] for x in se.columns(setup)] if c in opts)})
+    return d, out
 
 
 def take(study: Study, setup: Study, which: Sequence[str], home: str = "", name: str = "") -> Dict[str, Any]:

@@ -85,6 +85,8 @@ export const en = {
   ssLeft_rounds: "its rounds", ssLeft_clean: "emptying the results folder", ssLeft_results_folder: "its results folder (a full path)",
   ssLeft_round_by_hand: "a round typed by hand", ssLeft_branches: "branches stopped", ssLeft_edited_runs: "changes to one round's runs",
   ssTake: "Take it", ssTaken: "Taken from {name}: {list}. Ctrl+Z brings yours back.",
+  // FIN-1 A: faults and rough edges
+  ssNotCome: "Did not come: {list}.", ssNotCome_link: "the link of {x}", ssNotCome_condition: "the condition {x}", ssNotCome_choices: "the design choices of {x}",
   ssDelete: "Delete this template", ssDeleteAsk: "Delete the template {name}?",
   ssErr_unreadable: "{path} could not be read.", ssErr_not_a_setup: "{name} is no template: a study, a template, a columns file or a saved command is.",
   ssErr_line: "Line {line} of the columns file is not understood ({word}).",
