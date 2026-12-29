@@ -33,7 +33,7 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 | Task | Status | What is left |
 |---|---|---|
 | **REL 1.64.0** | RELEASED 2026-12-27: `v1.64.0` on 325599d9; it holds all of 1.63.0, which was never tagged | the owner: approve `pypi` in the build run; copy the packages and `latest.json` into the updates folder |
-| **SWP-1** | **IN WORK (2026-12-28), a managing session**. Item 1 (the search by the limits) done: `svcore/steer.py`, `how_far.py`, `reach.py`. Being built: the Run screen (`briefs/SWP1_run.md`, branch agent/swp1-run), columns and folders (`briefs/SWP1_columns.md`, agent/swp1-columns), the three red browser tests (agent/red3) | SWP-2 (a check round before *converged*, *is it steady?*); the app beside a big round measured on a quiet computer; a fresh reader; the full suites; pictures |
+| **SWP-1 ... SWP-5, HPC-1, KEY-1, SAVE-1, RES-1** | built and on main (2026-12-29); the managing session handed over: `briefs/HANDOFF_1_65.md` | **FIN-1** (`briefs/FIN1.md`): what was put off, ideas of similar tools, another computer, the end |
 | **AGT-1** | done 2026-12-28, as he asked: `.claude/agents/` (explorer, builder, reviewer, architect), the guard hook, skill `sv-agents`, CLAUDE.md *The agents* | - |
 | 1.65, the full run on GitHub | 52319678412 on 3c2be1e7 (H in): all green but 3 browser tests of part 4/8, see the Log | find whether each is the app's or the test's; fix; run again |
 | **1.65** | **IN WORK since 2026-12-27**, a managing session with agents: `RUN_1_65.md` (order, owners of files, *Done when*); specs in *1.65* below. The letters: the next table | CMP-1: he said yes (its section, *Second proposal*). MAP-1: he said to go by the default |
