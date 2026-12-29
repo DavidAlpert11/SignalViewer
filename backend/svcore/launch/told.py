@@ -17,6 +17,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from typing import Any, Dict, List, Optional
 
 from svcore import launcher, night, study_lock
@@ -145,19 +146,25 @@ def keep(e: Dict[str, Any]) -> None:
     moment: one writes at a time. A file that cannot be read now is not written again from nothing: the line is added at its end."""
     line = {k: e.get(k) for k in _KEPT if e.get(k) not in (None, "")}
     line["error"] = _line(str(e["error"]).splitlines()[0]) if e.get("error") else ""
+    for k in range(20):                                      # (Windows: a moment in which others read or replace it, and it can be neither replaced nor added to)
+        try:
+            os.makedirs(os.path.dirname(history_file()), exist_ok=True)
+            with study_lock.writing(history_file()):
+                _add(line)
+            return
+        except OSError:
+            time.sleep(0.05 * (k < 19))
+
+
+def _add(line: Dict[str, Any]) -> None:
     try:
-        os.makedirs(os.path.dirname(history_file()), exist_ok=True)
-        with study_lock.writing(history_file()):
-            try:
-                had = _kept()
-                if line.get("began") is not None and any((x.get("id"), x.get("began")) == (line.get("id"), line["began"]) for x in had):
-                    return
-                atomic_write(history_file(), "".join(json.dumps(x, ensure_ascii=False, default=str) + "\n" for x in [*had, line][-KEPT_LINES:]))
-            except OSError:                                   # (Windows: somebody reads it at this moment, and it can be neither read nor replaced)
-                with open(history_file(), "a", encoding="utf-8") as f:
-                    f.write("\n" + json.dumps(line, ensure_ascii=False, default=str) + "\n")
-    except OSError:
-        pass
+        had = _kept()
+        if line.get("began") is not None and any((x.get("id"), x.get("began")) == (line.get("id"), line["began"]) for x in had):
+            return
+        atomic_write(history_file(), "".join(json.dumps(x, ensure_ascii=False, default=str) + "\n" for x in [*had, line][-KEPT_LINES:]))
+    except OSError:                                          # read by somebody this moment: added at its end
+        with open(history_file(), "a", encoding="utf-8") as f:
+            f.write("\n" + json.dumps(line, ensure_ascii=False, default=str) + "\n")
 
 
 def history(words_: str = "") -> List[Dict[str, Any]]:

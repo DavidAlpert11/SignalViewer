@@ -14,7 +14,7 @@ import shutil
 import threading
 import time
 from contextlib import contextmanager
-from typing import IO, Iterator, Optional, Union
+from typing import IO, Callable, Dict, Iterator, Optional, Union
 
 
 def _tmp_for(path: str) -> str:
@@ -40,7 +40,12 @@ def read_text(path: str, encoding: str = "utf-8", errors: str = "strict") -> str
     raise AssertionError("unreachable")
 
 
+BEFORE_REPLACE: Dict[str, Callable[[], None]] = {}       # file -> asked at the last moment before it is replaced: is it still this program's to write?
+
+
 def _replace(tmp: str, path: str) -> None:
+    if BEFORE_REPLACE and (ask := BEFORE_REPLACE.get(os.path.realpath(path))) is not None:
+        ask()
     # Windows: a reader (an antivirus scan, a viewer) holding the target makes the rename fail for a
     # moment - a few short retries before giving up
     for k in range(5):

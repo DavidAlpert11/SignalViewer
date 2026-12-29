@@ -30,7 +30,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from svcore import study as studies
-from svcore import study_files, study_lock
+from svcore import atomic, study_files, study_lock
 from svcore.atomic import atomic_write, read_text
 from svcore.launch import basics, calls, jobs, manager, outside, processes
 
@@ -939,6 +939,7 @@ def live_on(path: str, token: str, entry: Dict[str, Any]) -> None:
         if lost and study_lock.held(path):               # (else: let go of by the manager itself, as it ended)
             _lost(path, entry)
     study_lock.STILL_MINE[os.path.realpath(path)] = still
+    atomic.BEFORE_REPLACE[os.path.realpath(path)] = still    # (a computer may fall asleep between that and the write)
     outside.BEFORE.append(still)
 
     def go() -> None:
