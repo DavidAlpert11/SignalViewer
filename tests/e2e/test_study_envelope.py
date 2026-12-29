@@ -102,8 +102,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _folds(pg)
     pg.locator(".sw-run .su-where [data-where='pc']").click()
     _folds(pg)
-    pg.locator(".su-parallel [data-par=many]").click()
-    _field(pg, ".su-workers", "3")
+    _field(pg, ".rb-workers", "3")
     _command(pg, f"{sys.executable} {{{{study_dir}}}}/my_program.py {{{{params_file}}}}")
     L = "window.__svStudy.state().study.launcher"
     pg.wait_for_function(f"{L}.local_workers === 3 && {L}.submit.length === 3")

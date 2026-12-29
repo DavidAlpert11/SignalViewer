@@ -154,7 +154,6 @@
 .su-tried-rows th, .su-tried-rows td { padding: 0 var(--sp-2) 0 0; text-align: left; white-space: nowrap; }
 .su-wide { display: flex; flex-direction: column; gap: var(--sp-1); flex: 1; min-width: 240px; color: var(--muted); font-size: var(--fs-s); }
 .su-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; color: var(--muted); }
-.su-row .su-workers { width: 6em; }
 /* EV2: how each run is started */
 .su-run-options { display: flex; flex-direction: column; gap: var(--sp-1_5); }
 .su-run-options .seg { flex-wrap: wrap; }

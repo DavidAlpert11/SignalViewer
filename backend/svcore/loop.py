@@ -3076,7 +3076,8 @@ def _limit_said(s: studies.Study, max_rounds: Optional[int]) -> Dict[str, Any]:
     rules = next_settings(s)["stop"] or {}
     n, plan = round_limit(s, max_rounds), round_plan(s)
     said = {w: rules[k] for k, w in (("max_runs", "runs"), ("hours", "hours")) if rules.get(k) and not (plan and w == "runs")}
-    return {**({"rounds": n} if n < 1000 else {}), **({"runs": plan[1]} if plan and plan[0] == "runs" else {}), **said}
+    most = {} if plan and plan[0] == "rounds" else {"most": True}       # (FIN-1 A2: not so many rounds, at most so many)
+    return {**({"rounds": n, **most} if n < 1000 else {}), **({"runs": plan[1]} if plan and plan[0] == "runs" else {}), **said}
 
 
 ERRORS: Dict[str, str] = {}

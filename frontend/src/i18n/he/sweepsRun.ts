@@ -164,6 +164,8 @@ export const he: typeof en = {
   rbRunRounds: "להריץ {n} סבבים",
   rbRunInAll: "להריץ {n} ריצות בסך הכול",
   rbRoundOf: "סבב {k}",
+  // FIN-1 A: faults and rough edges
+  rnwRoundMost: "{k} מתוך {of} לכל היותר",
   rbPause: "להשהות",
   rbGoOn: "להמשיך",
   rbNoPause: "השהיה אפשרית כשהריצות מתחילות אחת אחת במחשב הזה.",
@@ -291,5 +293,5 @@ export const he: typeof en = {
   plGenetic: "לבחור את הסבבים באלגוריתם גנטי",
   rvAdvancedPlain: "מתקדם",
   rvMap: "מפה", rvNext: "הריצות הבאות",
-  adHowMany: "כמה ריצות יחד", adOnFail: "אם ריצה נכשלת",
+  adOnFail: "אם ריצה נכשלת",
 };

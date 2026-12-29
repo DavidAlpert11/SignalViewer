@@ -147,9 +147,8 @@ def test_how_each_run_is_started(pg):
     from test_sweeps_workspace import _field
     L = "window.__svStudy.state().study.launcher"
     _folds(pg)
-    pg.locator(".su-parallel [data-par=one]").click()
+    _field(pg, ".rb-workers", "1")                                                 # one at a time: typed in the run bar
     pg.wait_for_function(f"{L}.local_workers === 1")
-    assert pg.locator(".su-workers").count() == 0                                  # one at a time: no count
     _field(pg, ".su-timeout", "30")
     pg.wait_for_function(f"{L}.status.run_timeout_s === 30")
     _field(pg, ".su-retries", "2")
@@ -158,8 +157,8 @@ def test_how_each_run_is_started(pg):
     pg.locator(".su-workdir").check()
     pg.locator(".su-keep [data-keep=delete]").click()
     pg.wait_for_function(f"JSON.stringify({L}.workdir) === JSON.stringify({{per_run: true, keep: false}})")
-    pg.locator(".su-parallel [data-par=many]").click()
-    pg.wait_for_function(f"{L}.local_workers > 1")
+    _field(pg, ".rb-workers", "3")
+    pg.wait_for_function(f"{L}.local_workers === 3")
 
 
 def test_the_results_folder_emptied_when_asked(pg):

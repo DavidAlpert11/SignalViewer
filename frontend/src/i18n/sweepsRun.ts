@@ -163,6 +163,8 @@ export const en = {
   rbRunRounds: "Run {n} rounds",
   rbRunInAll: "Run {n} runs in all",
   rbRoundOf: "round {k}",
+  // FIN-1 A: faults and rough edges
+  rnwRoundMost: "{k} of at most {of}",
   rbPause: "Pause",
   rbGoOn: "Go on",
   rbNoPause: "Pause works where the runs are started one by one on this computer.",
@@ -292,5 +294,5 @@ export const en = {
   plGenetic: "Choose the rounds by a genetic algorithm",
   rvAdvancedPlain: "Advanced",
   rvMap: "Map", rvNext: "Next runs",
-  adHowMany: "How many at once", adOnFail: "If a run fails",
+  adOnFail: "If a run fails",
 };
