@@ -462,6 +462,18 @@ def running_cores(req: CoresReq):
     return jobs.view()
 
 
+@router.get("/api/sweeps/running/history")
+def running_history():
+    """What ran in the last 30 days, the newest first - also what was dismissed from the list."""
+    return {"history": loop.told.history()}
+
+
+@router.get("/api/sweeps/running/there")
+def running_there(study: str):
+    """Whether the file of a study that ran is still where it was."""
+    return {"there": os.path.isfile(study)}
+
+
 class ToldReq(BaseModel):
     tell: Optional[bool] = None            # a notice of the operating system when a study ends with no page open; None: as it is
     command: Optional[str] = None          # the user's own command, run when a study ends ("": none)

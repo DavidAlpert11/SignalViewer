@@ -198,7 +198,8 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    user every `not in it` and `only on this computer` line it prints.
 8. Stop a loop that runs elsewhere (the app, another terminal): `study-stop STUDY` (after its round), `--now` (at once).
    What the app runs in the background: `study-running` lists it; `study-running ID --priority free --pause` (also
-   `--runs`, `--cores-per-run`, `--go-on`, `--stop-now`) changes how it runs. `study-running --notices off`: no notice when a study
+   `--runs`, `--cores-per-run`, `--go-on`, `--stop-now`) changes how it runs. `study-running --history`: what ran in the last 30 days
+   and how it ended (`study-running aim --history`: with *aim* in its name or folder). `study-running --notices off`: no notice when a study
    ends; `--at-end-run "COMMAND" --yes`: a command of the user's run when one ends - only when they ask for it, in their words.
 
 9. A night of runs: a round that was cut off (the app or the PC closed) goes on with the missing runs only - the same

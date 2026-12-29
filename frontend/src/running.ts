@@ -111,6 +111,23 @@ export async function runDetail(id: string): Promise<RunDetail | null> {
   try { const r = await fetch(`/api/sweeps/running/detail?id=${encodeURIComponent(id)}`); return r.ok ? await r.json() as RunDetail : null; }
   catch { return null; }
 }
+/** What ran in the last 30 days, the newest first; null: it could not be asked. */
+export interface Ran { id: string; study: string; name?: string; began?: number; ended_at: number; how?: string; error?: string; action?: string; runs?: number; failed_runs?: number; rounds?: number; best?: string }
+export async function whatRan(): Promise<Ran[] | null> {
+  try { const r = await fetch("/api/sweeps/running/history"); return r.ok ? ((await r.json()) as { history: Ran[] }).history : null; } catch { return null; }
+}
+/** Those with every word in their name or folder. */
+export function ranWith(ran: Ran[], words: string): Ran[] {
+  const ask = words.toLowerCase().split(/\s+/).filter(Boolean);
+  return ran.filter((x) => { const text = `${x.name ?? ""} ${x.study}`.toLowerCase(); return ask.every((w) => text.includes(w)); });
+}
+/** Opened, when its file is still there; else said. */
+export async function openRan(x: Ran): Promise<void> {
+  let there = true;
+  try { there = ((await (await fetch(`/api/sweeps/running/there?study=${encodeURIComponent(x.study)}`)).json()) as { there: boolean }).there; } catch { /* opening it says it */ }
+  if (there) await showStudy(x, "results");
+  else notify(say("rnwRanGone", { path: `\u2066${x.study}\u2069` }), "error");
+}
 export async function runLog(j: Job, run: string): Promise<string> {
   try {
     const r = await fetch(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(j.study)}&run_id=${encodeURIComponent(run)}`);

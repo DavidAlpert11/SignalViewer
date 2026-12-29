@@ -32,6 +32,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from typing import Any, Callable, Dict, List, Optional
 
 from svcore import study_check                      # (nothing but the standard library)
@@ -450,7 +451,6 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
     from svcore.sweeps_common import StudyError
     from svcore import loop, night, study_lock
     from svcore.launch import pace
-    import time
     code = EXIT_OK
     rounds, elsewhere, limit = 0, False, a.max_rounds
     began: Optional[int] = None                    # the study's last round before this loop: "runs in all" counts from it
@@ -778,6 +778,19 @@ def cmd_running(a: argparse.Namespace) -> int:
                     _loops()[1].study_lock.ask_stop(e["study"], a.stop_now)
     except ValueError as e2:
         return _err(str(e2))
+    if a.history:
+        ran = _loops()[1].told.history(a.id or "")
+        if a.json:
+            print(json.dumps({"history": ran}, ensure_ascii=False, default=str))
+            return EXIT_OK
+        for x in ran:
+            at, took = float(x["ended_at"]), max(0, float(x["ended_at"]) - float(x.get("began") or x["ended_at"]))
+            print(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(at))}  {x.get('name')}: {x.get('how')}, {took / 60:.0f} min, {x.get('runs') or 0} runs"
+                  + (f" ({x['failed_runs']} failed)" if x.get("failed_runs") else "") + (f", best {x['best']}" if x.get("best") else "")
+                  + (f" - {x['error']}" if x.get("error") else "") + f"  [{x.get('study')}]")
+        if not ran:
+            print("Nothing ran in the last 30 days" + (f" with {a.id} in its name or folder." if a.id else "."))
+        return EXIT_OK
     out = jobs.view()
     if a.json:
         print(json.dumps(out, ensure_ascii=False, default=str))
@@ -915,6 +928,7 @@ def add_commands(sub, prefix: str = "") -> None:
     p.add_argument("--stop", action="store_true", help="stop after the round")
     p.add_argument("--stop-now", action="store_true", help="end its runs now")
     p.add_argument("--computer-cores", metavar="N|default", help="the cores of this computer that are for runs (default: every core but one)")
+    p.add_argument("--history", action="store_true", help="what ran in the last 30 days: when, how long, how it ended, the best (ID: words of its name or folder)")
     p.add_argument("--notices", choices=["on", "off"], help="a notice of the operating system when a study ends and the app is closed")
     p.add_argument("--at-end-run", metavar="COMMAND", help="a command run when a study ends (not when you stop it); it is told SV_STUDY, SV_STUDY_NAME, "
                                                            "SV_ENDED, SV_BEST. Needs --yes; \"\": none")

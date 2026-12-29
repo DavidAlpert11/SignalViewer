@@ -17,8 +17,9 @@ import sys
 import tempfile
 from typing import Any, Dict, List, Optional
 
-from svcore import launcher, night
+from svcore import launcher, night, study_lock
 from svcore import study as studies
+from svcore.atomic import atomic_write, read_text
 from svcore.launch import basics, jobs, manager, outside, processes
 
 COMMAND_S = 60.0                          # the user's command is ended after so long
@@ -48,6 +49,7 @@ def over(e: Dict[str, Any], s: Optional[studies.Study], last: Optional[Dict[str,
     the names of now). by_user: he pressed Stop, and knows. Never raises."""
     try:
         e = {**e, **summary(e, s, last)}
+        keep(e)
         if by_user or e.get("how") in ("stopped", "sent"):       # (a farm's round: its results are awaited, nothing has ended)
             return
         computer = jobs.settings()
@@ -84,6 +86,51 @@ def main() -> int:
         if said:
             jobs.note(e["id"], e["began"], command_said=said)
     return 0
+
+
+# ------------------------------------------------------------------ what ran (C4)
+
+KEPT_DAYS = 30
+KEPT_LINES = 2000                         # an evening of short rounds never makes it grow without end
+_KEPT = ("id", "study", "name", "began", "ended_at", "how", "error", "action", "runs", "failed_runs", "rounds", "best")
+
+
+def history_file() -> str:
+    return os.path.join(os.path.dirname(jobs.folder()), "running_history.jsonl")
+
+
+def _kept() -> List[Dict[str, Any]]:
+    """The lines of the last days, the oldest first; one cut off by a crash is left out."""
+    out = []
+    try:
+        for text in read_text(history_file()).splitlines():
+            try:
+                x = json.loads(text)
+            except ValueError:
+                continue
+            if isinstance(x, dict) and isinstance(x.get("ended_at"), (int, float)) and outside.now() - x["ended_at"] < KEPT_DAYS * 86400:
+                out.append(x)
+    except OSError:
+        pass
+    return out[-KEPT_LINES:]
+
+
+def keep(e: Dict[str, Any]) -> None:
+    """One more line, also after the study is dismissed from the list. Several managers may end at one moment: one writes at a time."""
+    line = {k: e.get(k) for k in _KEPT if e.get(k) not in (None, "")}
+    line["error"] = _line(str(e["error"]).splitlines()[0]) if e.get("error") else ""
+    try:
+        os.makedirs(os.path.dirname(history_file()), exist_ok=True)
+        with study_lock.writing(history_file()):
+            atomic_write(history_file(), "".join(json.dumps(x, ensure_ascii=False, default=str) + "\n" for x in [*_kept(), line][-KEPT_LINES:]))
+    except OSError:
+        pass
+
+
+def history(words_: str = "") -> List[Dict[str, Any]]:
+    """What ran in the last 30 days, the newest first. words_: only those with every one of these words in their name or folder."""
+    ask = words_.lower().split()
+    return [x for x in sorted(_kept(), key=lambda x: -float(x["ended_at"])) if all(w in f"{x.get('name') or ''} {x.get('study') or ''}".lower() for w in ask)]
 
 
 # ------------------------------------------------------------------ the notice of the operating system
@@ -185,30 +232,30 @@ def _end(proc: subprocess.Popen) -> None:
 # ------------------------------------------------------------------ what it did
 
 def summary(e: Dict[str, Any], s: Optional[studies.Study], last: Optional[Dict[str, Any]]) -> Dict[str, Any]:
-    """{runs, failed_runs, best}: what this press ran, over all its rounds, and the best it left in words ("" - none)."""
+    """{runs, failed_runs, rounds, best}: what this press ran, over all its rounds, and the best it left in words ("" - none)."""
     if s is None:
-        return {"runs": 0, "failed_runs": 0, "best": ""}
-    began = float(e.get("began") or 0)
-    done = failed = 0
+        return {"runs": 0, "failed_runs": 0, "rounds": 0, "best": ""}
+    began, first = float(e.get("began") or 0), int(e.get("first_round") or 1)
+    done = failed = rounds = 0
     for r in s.history:
-        if r.round < (e.get("first_round") or 1) - 1:         # (the round before the first may be one that was gone on with)
+        if r.round < first - 1:
             continue
-        lines = night.read(launcher.round_dir(s, r))["runs"]
-        for p in r.proposals:
-            run = lines.get(p.run_id)
-            if run is None and (lines or r.round < (e.get("first_round") or 1)) or run and float(run.get("t0") or 0) < began:
-                continue
-            code = (run or {}).get("code")
-            if p.state == "failed" or code not in (None, 0):
-                failed += 1
-            elif p.state == "done" or code == 0:
-                done += 1
+        lines = night.read(launcher.round_dir(s, r))
+        if r.round < first and float(lines["sent"] or 0) < began:         # the round before the first may be one that was gone on with
+            continue
+        code = {p.run_id: (lines["runs"].get(p.run_id) or {}).get("code") for p in r.proposals}
+        bad = {p.run_id for p in r.proposals if p.state == "failed" or p.state != "done" and code[p.run_id] not in (None, 0)}
+        good = sum(p.run_id not in bad and (p.state == "done" or code[p.run_id] == 0) for p in r.proposals)
+        if r.round < first:                                   # ... of it, only what this press ran
+            good -= int(e.get("had") or 0)
+            bad = {k for k in bad if float((lines["runs"].get(k) or {}).get("t0") or 0) >= began}
+        done, failed, rounds = done + max(0, good), failed + len(bad), rounds + (good > 0 or bool(bad))
     best = ""
     if last and last.get("values") and float(last.get("at") or 0) >= began:
         at = ", ".join(f"{k} = {_short(v)}" for k, v in last["values"].items() if v is not None)
         expr = s.tables[0].objective.expr if len(s.tables) == 1 else ""
         best = (f"{expr} = {_short(last['best'])}, " if expr and last.get("best") is not None else "") + at
-    return {"runs": done + failed, "failed_runs": failed, "best": best}
+    return {"runs": done + failed, "failed_runs": failed, "rounds": rounds, "best": best}
 
 
 def _short(v: Any) -> str:

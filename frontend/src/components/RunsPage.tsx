@@ -8,8 +8,8 @@ import { Icon } from "../icons";
 import { atTime, howLong } from "../sweeps/roundNow";
 import { showRunsPage } from "../sweeps/runsPage";
 import { commandSaid, roundOf, stateWord, stoppingWords } from "../sweeps/jobWords";
-import { changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning, whenEnds,
-  type Job, type Priority, type RunDetail, type RunLine } from "../running";
+import { changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, openRan, ranWith, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning, whatRan, whenEnds,
+  type Job, type Priority, type Ran, type RunDetail, type RunLine } from "../running";
 import "../styles/runs_page.css";
 
 const COLOURS = ["var(--info)", "var(--amber)", "var(--role-output)", "var(--role-mc)", "var(--ok)", "var(--warn)"];
@@ -220,6 +220,44 @@ function Ended({ j }: { j: Job }) {
   );
 }
 
+/** What ran in the last 30 days: asked for when it is opened, and again when something ends. */
+function WhatRan({ ended }: { ended: number }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const [open, setOpen] = useState(false);
+  const [ran, setRan] = useState<Ran[] | null>(null);
+  const [words, setWords] = useState("");
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let on = true;
+    void whatRan().then((x) => { if (on && x) setRan(x); });
+    return () => { on = false; };
+  }, [open, ended]);
+  const found = ranWith(ran ?? [], words), shown = all ? found : found.slice(0, RAN_SHOWN);
+  return (
+    <details className="rq-ran" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><b>{t("rnwRan")}</b> <span className="hint">{t("rnwRanDays")}</span></summary>
+      {ran && !ran.length && <p className="hint rq-ran-none">{t("rnwRanNone")}</p>}
+      {!!ran?.length && <>
+        <input type="search" className="rq-ran-find" value={words} placeholder={t("rnwRanFind")} aria-label={t("rnwRanFind")} onChange={(e) => setWords(e.target.value)} />
+        {found.length ? <div className="rq-ran-scroll"><table className="rq-ran-table">
+          <thead><tr><th>{t("rnwColStudy")}</th><th>{t("rnwRanWhen")}</th><th>{t("rnwRanLong")}</th><th>{t("rnwRanRuns")}</th><th>{t("rnwRanHow")}</th><th>{t("rnwRanBest")}</th></tr></thead>
+          <tbody>{shown.map((x) => <tr key={`${x.id}-${x.ended_at}`} data-name={nameOf(x)} data-how={x.how}>
+            <td><button className="linklike rq-ran-open" title={x.study} onClick={() => { void openRan(x); }}><bdi>{nameOf(x)}</bdi></button></td>
+            <td>{atTime(x.ended_at, lang)}</td>
+            <td>{x.began ? howLong(t, Math.max(0, x.ended_at - x.began)) : ""}</td>
+            <td>{fmtInt(x.runs ?? 0, lang)}{x.failed_runs ? ` · ${t("rnwFailed", { n: fmtInt(x.failed_runs, lang) })}` : ""}</td>
+            <td title={x.error || undefined}>{endedWhy(x)}</td>
+            <td className="rq-ran-best"><bdi dir="ltr" title={x.best}>{x.best}</bdi></td></tr>)}</tbody></table></div>
+          : <p className="hint">{t("rnwRanNotFound")}</p>}
+        {found.length > shown.length && <button className="linklike rq-ran-all" onClick={() => setAll(true)}>{t("rnwRanAll", { n: fmtInt(found.length, lang) })}</button>}
+      </>}
+    </details>
+  );
+}
+const RAN_SHOWN = 50;
+
 const ORDER = { running: 0, waiting: 1, paused: 1, stuck: 1 } as const;
 
 /** What runs, then what waits - kept in place while a field or a menu of the list is in use. */
@@ -266,6 +304,7 @@ export default function RunsPage({ back }: { back: boolean }) {
           <ul className="rq-list">{ended.map((j) => <Ended key={j.id} j={j} />)}</ul>
         </>}
       </div>}
+      {data && <WhatRan ended={Math.max(0, ...ended.map((j) => j.ended_at ?? 0))} />}
     </div>
   );
 }

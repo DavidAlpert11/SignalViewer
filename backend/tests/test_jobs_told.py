@@ -178,3 +178,62 @@ def test_on_windows_a_name_cannot_go_on_the_command_line():
 def test_every_end_has_its_words():
     assert set(told.WORDS["en"]) == set(told.WORDS["he"])
     assert told.words({"study": "/a/b", "how": "something new"}, "en") == ["\u2068b\u2069 ended: finished", ""]
+
+
+# ------------------------------------------------------------------ C4: what ran
+
+def test_what_ran_stays_after_it_was_dismissed(tmp_path, capsys):
+    p = make(tmp_path, "1:1:8", workers=2, first=3, fail=[2])
+    named(p, "aim")
+    s = S.load(p)
+    s.next.extra.update(run="rounds", rounds=2)
+    S.save(s)
+    ran(p, "run")
+    over(p)
+    e = until(lambda: listed()["ended"])[0]
+    client.post("/api/sweeps/running/seen", json={"ids": [e["id"]]})
+    assert not listed()["ended"]
+    x, = until(lambda: client.get("/api/sweeps/running/history").json()["history"])
+    points = loop.points(S.load(p))
+    assert (x["name"], x["study"], x["how"], x["rounds"], x["failed_runs"]) == ("aim", os.path.abspath(p), "max_rounds", 2, 1)
+    assert x["runs"] == sum(len(r.proposals) for r in S.load(p).history) and len(points) == 2
+    assert x["best"] == "y = 0, a = 6" and x["ended_at"] >= x["began"]
+    ran(p, "run")                                                        # the next press counts its own runs only
+    over(p)
+    new = until(lambda: (lambda h: h if len(h) == 2 else None)(client.get("/api/sweeps/running/history").json()["history"]))[0]
+    assert new["runs"] == sum(len(r.proposals) for r in S.load(p).history) - x["runs"]
+    assert client.get("/api/sweeps/running/there", params={"study": p}).json()["there"] is True
+    assert client.get("/api/sweeps/running/there", params={"study": p + "x"}).json()["there"] is False
+    from signalviewer import study as cli
+    assert cli.main(["running", "--history", "AIM"]) == 0 and "aim: max_rounds" in capsys.readouterr().out
+    assert cli.main(["running", "--history", "nothing"]) == 0 and "Nothing ran" in capsys.readouterr().out
+
+
+def test_a_round_gone_on_with_counts_only_the_runs_of_the_press(tmp_path):
+    p = make(tmp_path, workers=2, sleep={"3": 60, "4": 60})
+    ran(p)
+    until(lambda: (loop.progress(S.load(p))["now"] or {}).get("done") == 2)
+    ran(p, "stop_now")
+    over(p)
+    from test_night import say
+    say(tmp_path)
+    ran(p)
+    over(p)
+    new, old = until(lambda: (lambda h: h if len(h) == 2 else None)(told.history()))
+    assert (old["how"], old["runs"] - old["failed_runs"]) == ("stopped", 2) and (new["how"], new["runs"], new.get("failed_runs")) == ("done", 4, 0)
+
+
+def test_managers_that_end_together_all_keep_their_line_and_old_ones_go(tmp_path, monkeypatch):
+    import subprocess
+    jobs._set()                                                          # (the folder)
+    with open(told.history_file(), "w") as f:
+        f.write(json.dumps({"id": "old", "study": "o", "ended_at": time.time() - 31 * 86400}) + "\n" + json.dumps({"id": "new", "study": "n", "ended_at": time.time() - 86400}) + "\n{cut off")
+    code = "import sys, time\nfrom svcore.launch import told\nfor i in range(15): told.keep({'id': sys.argv[1] + str(i), 'study': 's', 'ended_at': time.time()})"
+    backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    for q in [subprocess.Popen([sys.executable, "-c", code, k], cwd=backend) for k in "abcd"]:
+        assert q.wait(60) == 0
+    ids = [x["id"] for x in told.history()]
+    assert len(ids) == 61 and len(set(ids)) == 61 and "old" not in ids and ids[-1] == "new"
+    monkeypatch.setattr(told, "KEPT_LINES", 10)
+    told.keep({"id": "last", "study": "s", "ended_at": time.time()})
+    assert len(told.history()) == 10 and told.history()[0]["id"] == "last"
