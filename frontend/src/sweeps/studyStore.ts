@@ -19,7 +19,7 @@ import { materialize, upgradeQuestion } from "./model";
 import { asObjective, scaled, termsOf } from "./objective";
 import { goalUnder, mcQuestion, mcWriteBack, newSetupStudy, setMonteCarlo, setupFromResults } from "./setup";
 import { notify, notifyError } from "./notify";
-import { flowAsked, goFlow, goFlowAfter, stepNow } from "./goFlow";
+import { askedNew, flowAsked, goFlow, goFlowAfter, stepNow } from "./goFlow";
 import { PLAN_PARTS } from "./flow";
 import { useApp } from "../store";
 import { translate, type TFn } from "../i18n";
@@ -265,7 +265,9 @@ async function itsRuns(my: number): Promise<void> {
   await showStudyFile(path, s.study.tables[0].id, true);
   const now = flowAsked();
   // Run and Columns are the study's with a table or without; a step clicked meanwhile wins
-  if (isDoc(my)) goFlow(now.n !== was && now.to ? now.to : at);
+  if (!isDoc(my)) return;
+  if (now.n !== was && now.part === "new") useSweeps.setState({ part: "new" });
+  else goFlow(now.n !== was && now.to ? now.to : at);
 }
 
 /** Tables open since the last start that are this study's own (its rounds' files, its one table) are its again: which
@@ -295,7 +297,7 @@ export function showStudyTab(): void {
 }
 
 /** *New study* (C6): the choice between *I have results* and *Start from nothing*. */
-export function chooseNewStudy(): void { markPlace(false); useSweeps.setState({ part: "new" }); }
+export function chooseNewStudy(): void { markPlace(false); askedNew(); useSweeps.setState({ part: "new" }); }
 
 /** *Start from nothing*: a study of one system, typed in Set up. */
 export function startFromNothing(): void {

@@ -31,6 +31,8 @@ export function runMore(): void {
  *  then puts the screen back can see the user moved meanwhile, and keep where that click took it (a click is never undone). */
 const asked = { n: 0, to: null as FlowStep | null, part: null as Part | null };
 export const flowAsked = (): { n: number; to: FlowStep | null; part: Part | null } => ({ ...asked });
+/** *New study…* is such a place too: it was left for the results of a round that came in while it opened. */
+export function askedNew(): void { asked.n += 1; asked.to = null; asked.part = "new"; }
 
 /** Go to a step (a no-op when it has nothing to show yet). */
 export function goFlow(to: FlowStep): void {

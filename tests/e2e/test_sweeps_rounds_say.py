@@ -205,6 +205,27 @@ def test_an_example_opened_again_keeps_the_rounds_run_in_it(pg):
     pg.wait_for_function(f"{STUDY}.path === {mine!r} && {STUDY}.study?.history.length === 1")
 
 
+def test_new_study_pressed_while_a_rounds_first_results_open_stays(pg):
+    """The round's table came in over *New study…* that was pressed meanwhile, and took the person back (seen once, on a slow machine)."""
+    _open_case(pg, "next_near")
+    held = []
+    pg.route("**/api/sweeps/study/whole*", lambda r: held.append(r))                # the table's answer waits in our hand
+    pg.locator(".rc-run[aria-disabled=false]").click()
+    deadline = 1200
+    while not held and deadline:
+        pg.wait_for_timeout(100)
+        deadline -= 1
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="New study").click()
+    pg.locator(".sw-cases-open").wait_for()
+    pg.unroute("**/api/sweeps/study/whole*")
+    for r in held:
+        r.continue_()
+    pg.wait_for_function("window.__svSweeps.idle() && !!window.__svSweeps.col('#rank')")         # the table came in ...
+    pg.locator(".toast[data-key=sv-round-in], .toast", has_text="Round 1").first.wait_for()
+    assert pg.locator(".sw-cases-open").count() == 1                                              # ... and the page asked for stays
+
+
 def test_names_with_a_space_and_a_unit_in_a_study_run_from_the_app(pg, tmp_path):
     """B5: an input "peak load" and a result "miss [m]" - sent, read back, limited, aimed at, and a next round around the best."""
     (tmp_path / "prog.py").write_text(
