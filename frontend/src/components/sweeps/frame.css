@@ -237,3 +237,8 @@
 .tp-chips { min-height: 32px; }
 .rv-chosen .rv-why { display: inline-block; max-width: 46ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .sw-opt-each { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+
+/* RES-1 A4: over the headline - why the rounds stopped, and a better one than the choice */
+.rv-ended { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-block: 6px 8px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--warn-soft); color: var(--ink); }
+.rv-ended-why { font-weight: 600; color: var(--ink-strong); }
+.rv-ended-better .btn { margin-inline-start: 4px; }

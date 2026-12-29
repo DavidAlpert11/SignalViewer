@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
-import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type ConclusionPlace, type SetValues, type WhatIf } from "../../sweeps/conclusion";
+import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, setSaid, useConclusion, val, type Conclusion, type ConclusionPlace, type SetValues, type WhatIf } from "../../sweeps/conclusion";
 import { TOLD } from "../../sweeps/coverage";
 import { closerWay, leftWords } from "../../sweeps/around";
 import { lacking, missingWords, runMissing } from "../../sweeps/missing";
@@ -22,6 +22,7 @@ import { cellOf, labelOf } from "../../sweeps/scales";
 import { SOURCE, tableOf } from "../../sweeps/readyTables";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { resultsTools } from "../../sweeps/resultsMore";
+import { betterSaid, betterThanMine, keepMine, stoppedSaid, takeBetter } from "../../sweeps/stoppedSaid";
 import { rerunCount } from "../../sweeps/split";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { chipName } from "../../sweeps/stripText";
@@ -59,6 +60,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   useRunsOnScreen(study);                    // the charts of a line per run
   const strip = useStrip(study), { c, busy, error } = useConclusion(study);
   const failed = useStudyPanel((x) => (fileOf(study) ? x.loopProgress?.failed_round ?? null : null));
+  const loop = useStudyPanel((x) => (fileOf(study) ? x.loopProgress : null));
   const { panel, line, along = "", page, choosing } = useScreen(study.tableId);
   // *What if…?*: of this answer only - its combinations are numbers of one answer
   const [what, setWhat] = useState<{ at: unknown; w: WhatIf } | null>(null);
@@ -161,10 +163,17 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const splitOn = split && study.view.splitValue !== null && study.view.splitValue !== undefined && <span role="status">{t("rvSplitNow", { c: q.split!, v: val(study.view.splitValue) })} <button className="linklike" onClick={() => st.setView({ splitValue: null })}>{t("rvSplitAll")}</button></span>;
   // at most two lines under the headline; what is worth knowing and decides nothing is at the side
   const now = pageKey(study, c), old = page && c && (page.key !== now.key ? t("rhPageChanged") : page.recorded < now.recorded ? t("rhPageRecorded") : "");
+  const ended = stoppedSaid(t, loop), mine = betterSaid(t, lang, c), better = betterThanMine(c);
+  const banner = (ended || mine) && <div className="rv-ended" role="status" data-testid="sw-ended">
+    {ended && <span className="rv-ended-why">{ended}</span>}
+    {mine && <span className="rv-ended-better">{mine} <bdi className="rv-ended-set">{setSaid(better!.values)}</bdi>{" "}
+      <button className="btn outline sm" data-act="take-better" onClick={() => { void takeBetter(study, c!).catch(notifyError); }}>{t("lpTakeIt")}</button>{" "}
+      <button className="btn ghost sm" data-act="keep-mine" onClick={() => keepMine(study, c!)}>{t("lpKeepMine")}</button></span>}
+  </div>;
   const [one, two] = head.lines, worth = [...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (
-    <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
-      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns table={study.studyTable} key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
+    <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} banner={banner} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
+      lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={mine ? undefined : two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns table={study.studyTable} key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>
       <ReadAsks study={study} />
       <div className="rv-body" data-state={state} data-panel={whole ? center : panel} data-busy={busy || study.evaluating ? 1 : 0}>
         {whole ? <section className="rv-whole"><div className="fr-bar"><span className="fr-gap" /><button className="btn ghost sm fr-back" data-act="picture" onClick={() => st.setView({ center: "lines" })}>{t("rvBackToPicture")}</button></div>

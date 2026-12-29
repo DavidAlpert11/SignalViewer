@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { markOf, placeOf, standsSaid, starUnder, type Conclusion } from "./conclusion";
 import { translate, type TFn } from "../i18n";
+import type { Concluded } from "./model";
 
 const t: TFn = (k, v) => translate("en", k, v);
 const place = (n: number) => ({ n, set: n }) as never;
@@ -37,14 +38,14 @@ describe("a best that is not final (the server's `n`: \"open\")", () => {
 });
 
 describe("how sure, counted one way (RES-1 A5)", () => {
-  const item = (code: string, k?: number) => ({ code, args: k === undefined ? { lim: "one" } : { k, lim: "one" }, text: "" });
+  const item = (code: string, k?: number): Concluded => ({ code, args: k === undefined ? { lim: "one" } : { k, lim: "one" } as Concluded["args"], text: "" });
   it("says what met, what broke and what was not run", () => {
-    const x = { code: "sure", args: { all: 4, items: [item("nb_ran_fail_1"), item("nb_unrun", 3)] }, text: "" };
+    const x: Concluded = { code: "sure", args: { all: 4, items: [item("nb_ran_fail_1"), item("nb_unrun", 3)] }, text: "" };
     expect(standsSaid(t, { short: x })).toBe("4 neighbours: 1 ran and breaks the limit, 3 not run yet");
   });
   it("in Hebrew too", () => {
     const he: TFn = (k, v) => translate("he", k, v);
-    const x = { code: "sure", args: { all: 4, items: [item("nb_all")] }, text: "" };
+    const x: Concluded = { code: "sure", args: { all: 4, items: [item("nb_all")] }, text: "" };
     expect(standsSaid(he, { short: x }).replace(/[\u2066-\u2069]/g, "")).toBe("4 שכנים: כולם בתוך הגבול");
   });
 });
