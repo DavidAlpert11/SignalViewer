@@ -24,6 +24,8 @@ import DemoGuide from "../DemoGuide";
 import CaseChecklist from "./CaseChecklist";
 import StartScreen from "./StartScreen";
 import PasteCommand from "./PasteCommand";
+import StudyAsk from "./StudyAsk";
+import StudyChecks from "./StudyChecks";
 import SetupDialog from "./SetupDialog";
 import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from "react";
 import PanelResizer from "../PanelResizer";
@@ -252,6 +254,7 @@ function StudyFlow() {
       <FlowNav />
       <div className="sw-flow-main">
         <BackToStudy />
+        {common && !demo && <StudyChecks step={step} />}
         <DemoGuide area="sweeps" />
         <CaseChecklist />
         {step === "data" && study && part !== "about" && <MergeCard study={study} />}
@@ -317,6 +320,7 @@ function SweepsDialogs() {
   const whole = useSweeps((s) => onStudy(s) && !!s.common.study && !s.common.demo);
   return <>
     {/* a study run from the app takes a set-up by its parts; a table opened alone, its own kind of templates */}
+    <StudyAsk />
     {templatesOpen && whole && <SetupDialog onClose={() => useSweeps.setState({ templatesOpen: false })} />}
     {pasteOpen && whole && <PasteCommand onClose={() => useSweeps.setState({ pasteOpen: false })} />}
     {readAsOpen && study && <FileReadDialog study={study} onClose={() => useSweeps.setState({ readAsOpen: false })} />}

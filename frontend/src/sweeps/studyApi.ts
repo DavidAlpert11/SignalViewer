@@ -3,7 +3,7 @@
 import { call } from "../api";
 import type { FromTable } from "./setup";
 import type { ConclusionHead } from "./model";
-import type { NoResult, CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, StartedOver, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq } from "./studyTypes";
+import type { NoResult, CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, StartedOver, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq, MissingFile, Typo } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -13,6 +13,9 @@ export interface StudyTables {
     rounds: { round: number | null; rows: number; new: boolean; files: { path: string; rows: number | null; mtime: number | null; new: boolean; error?: string }[] }[] }[];
   history: { round: number; date: string; folder: string; runs: number; done: number; failed: number; pending: number }[];
 }
+
+/** what of a study's rounds *Save as* takes to another folder */
+export type Rounds = "take" | "leave" | "none";
 
 /** EV7: a study template (not a table template: the setup of a study run from the app, and the scripts it runs) */
 interface StudyTemplate { name: string; kind: "example" | "lab" | "mine"; path: string; saved: string }
@@ -28,12 +31,19 @@ export const studyApi = {
     call<StudyTables>(`/api/sweeps/study/tables?study_path=${encodeURIComponent(study_path)}${since ? `&since=${since}` : ""}`),
   /** study: the one in hand, when it is not saved as it is (its names are the table's) */
   wholeTable: (study_path: string, table: string, study?: Study) => call<{ path: string }>("/api/sweeps/whole-table", { study_path, table, ...(study ? { study } : {}) }),
-  open: (study_path: string) => call<{ path: string; study: Study; stamp?: string }>("/api/sweeps/study/open", { study_path }),
+  open: (study_path: string) => call<{ path: string; study: Study; stamp?: string; typos?: Typo[] }>("/api/sweeps/study/open", { study_path }),
   /** E2: `base` - the study as this page read it: what another program wrote since is kept. A setting changed on both
    *  sides: nothing is written and `conflicts` names it, until `prefer` says whose */
-  save: (path: string, study: Study, more: { template?: string; base?: Study; prefer?: "mine" | "theirs" } = {}) =>
+  save: (path: string, study: Study, more: { template?: string; base?: Study; prefer?: "mine" | "theirs"; was?: string; rounds?: Rounds } = {}) =>
     call<{ path: string; saved?: boolean; conflicts?: string[]; study?: Study; written: string[]; stamp?: string; /** the study with rounds that was there: kept as this file */ kept?: string }>("/api/sweeps/study/save", { path, study,
-      ...(more.template ? { template: more.template } : {}), ...(more.base ? { base: more.base } : {}), ...(more.prefer ? { prefer: more.prefer } : {}) }),
+      ...(more.template ? { template: more.template } : {}), ...(more.base ? { base: more.base } : {}), ...(more.prefer ? { prefer: more.prefer } : {}),
+      ...(more.was ? { was: more.was } : {}), ...(more.rounds ? { rounds: more.rounds } : {}) }),
+  /** *Save as* into another folder: the rounds there are and what taking them along would copy */
+  saveAsPreview: (was: string, path: string, study: Study) =>
+    call<{ rounds: number; done: number; files: number; bytes: number; other_folder: boolean }>("/api/sweeps/study/save-as/preview", { was, path, study }),
+  missing: (study_path: string, study: Study) => call<{ missing: MissingFile[] }>("/api/sweeps/study/missing", { study_path: study_path || undefined, study }),
+  /** *Locate…*: the missing files that are in the folder chosen are named from there (nothing saved) */
+  locate: (study_path: string, study: Study, folder: string) => call<{ study: Study; found: number; missing: MissingFile[] }>("/api/sweeps/study/locate", { study_path, study, folder }),
   /** E2: was the file written since `stamp` (of open / save) */
   changed: (study_path: string, stamp: string) =>
     call<{ stamp: string; changed: boolean; missing: boolean }>(`/api/sweeps/study/changed?study_path=${encodeURIComponent(study_path)}&stamp=${encodeURIComponent(stamp)}`),

@@ -101,4 +101,13 @@ export const he: typeof en = {
   ssTablesIn: "{n} טבלאות, יחד במחקר אחד: מעל הטבלה מסמנים על אילו מהן לחשב.",
   ssTablesApart: "אחת מ-{n} הטבלאות כבר הייתה פתוחה, ולכן כל אחת בכרטיסייה משלה.",
   ssTableFailed: "{name} לא נוספה: {why}",
+  svRoundsTitle: "במחקר הזה יש סבבים",
+  svRoundsText: "{n} סבבים, {done} ריצות הסתיימו. מה עובר לתיקייה החדשה?",
+  svTake: "לקחת את הסבבים (מעתיק {size})", svTakeWhat: "התוצאות וקבצי התוכנית מועתקים. התיקייה הישנה לא משתנה.",
+  svLeave: "להשאיר במקומם ולקרוא אותם משם", svLeaveWhat: "המחקר החדש קורא מהתיקייה הישנה. סבבים חדשים נכתבים ליד המחקר החדש.",
+  svNone: "להתחיל בלי סבבים", svNoneWhat: "קבצי התוכנית מועתקים. בלי תוצאות.",
+  svMissing1: "קובץ אחד חסר", svMissingN: "{n} קבצים חסרים",
+  svNotFound: "{name} לא נמצא ב-{full}", svLocate: "לאתר", svLeaveOut: "להשאיר בחוץ",
+  svLocateTitle: "התיקייה עם הקבצים החסרים", svFound: "נמצאו {n} מתוך {of}. שמירה של המחקר תקבע את זה.", svNoneFound: "אף אחד מהקבצים החסרים לא נמצא ב-{folder}.",
+  svTypo: "לא מוכר. התכוונת ל-{meant}?", svTypoThere: "{meant} כבר מוגדר.", svUse: "להשתמש ב-{meant}", svKeep: "להשאיר כמו שהוא",
 };

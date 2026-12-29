@@ -9,7 +9,9 @@ import { fmtNum, useT, type TFn } from "../../i18n";
 import { pickPath, useApp } from "../../store";
 import { Icon } from "../../icons";
 import { choose } from "../Overlays";
-import { studyApi } from "../../sweeps/studyApi";
+import { studyApi, type Rounds } from "../../sweeps/studyApi";
+import { ask } from "../../sweeps/studyAsk";
+import { fmtBytes } from "../../linkText";
 import { defaultWorkers, resultsRead, runWhere, setRun, type RunWhere } from "../../sweeps/setup";
 import {
   editStudy, isUnsaved, reqOf, saveStudyAs, useStudyPanel, noRunsYet } from "../../sweeps/studyStore";
@@ -29,6 +31,16 @@ const say = (text: string, kind: "info" | "error" = "info") => useApp.getState()
 const fmtVals = (v: Record<string, number | string> | null | undefined, lang: "en" | "he") =>
   v ? Object.entries(v).map(([k, x]) => `${k} = ${typeof x === "number" ? fmtNum(x, lang) : x}`).join(", ") : "";
 
+/** The question of *Save as* for a study with rounds, into another folder: what to take (null: cancelled; undefined:
+ *  nothing to ask). */
+async function askRounds(t: TFn, lang: "en" | "he", was: string, path: string, study: Study): Promise<Rounds | null | undefined> {
+  const pre = await studyApi.saveAsPreview(was, path, study);
+  if (!pre.rounds || !pre.other_folder) return undefined;
+  return (await ask({ title: t("svRoundsTitle"), text: t("svRoundsText", { n: pre.rounds, done: pre.done }), value: "take", ok: t("svSave"),
+    answers: [{ value: "take", label: t("svTake", { size: fmtBytes(pre.bytes, lang) }), what: t("svTakeWhat") }, { value: "leave", label: t("svLeave"), what: t("svLeaveWhat") },
+      { value: "none", label: t("svNone"), what: t("svNoneWhat") }] })) as Rounds | null;
+}
+
 /** Save the study; it has no file yet (or `as`: true, another file): asked where. "run": asked by a run that needs it. */
 export async function saveStudyDialog(t: TFn, as: boolean | "run" = false, /** *Save* was pressed: not a round that needs its file */ pressed = as === true): Promise<boolean> {
   const st = useStudyPanel.getState();
@@ -40,9 +52,18 @@ export async function saveStudyDialog(t: TFn, as: boolean | "run" = false, /** *
     if (!p) return false;
     path = p;
   }
-  const ask = async (keys: string[]) => (await choose(t("smgTitle"), t("smgText", { what: conflictWords(t as never, useStudyPanel.getState().study!, keys).join(", ") }),
+  // SAVE-1 A3: the study has rounds and goes to another folder - what goes with it is the user's to say
+  let rounds: Rounds | undefined;
+  if (st.path && st.study && path !== st.path && !st.demo) {
+    try {
+      const said = await askRounds(t, useApp.getState().lang, st.path, path, st.study);
+      if (said === null) return false;
+      rounds = said;
+    } catch (e) { say((e as Error).message, "error"); return false; }
+  }
+  const askConflict = async (keys: string[]) => (await choose(t("smgTitle"), t("smgText", { what: conflictWords(t as never, useStudyPanel.getState().study!, keys).join(", ") }),
     [{ value: "mine", label: t("smgMine") }, { value: "theirs", label: t("smgTheirs") }], "mine")) as "mine" | "theirs" | null;
-  try { if (!(await saveStudyAs(path, ask, !pressed && path === st.path))) return false; say(t("savedTo" as never, { path })); return true; }
+  try { if (!(await saveStudyAs(path, askConflict, !pressed && path === st.path, rounds))) return false; say(t("savedTo" as never, { path })); return true; }
   catch (e) { say((e as Error).message, "error"); return false; }
 }
 

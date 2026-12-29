@@ -1001,3 +1001,17 @@ p.tp-boss-frame { padding: 18px; }
 [dir=rtl] .bg-example th, [dir=rtl] .bg-example td { padding: 2px 0 2px var(--sp-4); }
 .nr-tabbar button { white-space: nowrap; }
 .rn-adv-btn { max-width: 30em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+
+/* SAVE-1: a question with its answers in sight, the missing files and a typed mistake */
+.sv-ask .dialog-body { padding: 8px 18px; }
+.sv-answers { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sv-answer { display: flex; gap: var(--sp-2); align-items: flex-start; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-m); cursor: pointer; }
+.sv-answer.on { border-color: var(--focus); background: color-mix(in srgb, var(--focus) 10%, var(--panel)); }
+.sv-answer > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.sv-checks { display: flex; flex-direction: column; gap: var(--sp-2); padding: 8px 12px 0; }
+.sv-check { border: 1px solid var(--line-strong); border-inline-start: 3px solid var(--warn); border-radius: var(--r-m); background: var(--panel); padding: 8px 12px; }
+.sv-check p { margin: 0; overflow-wrap: anywhere; }
+.sv-check ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 22vh; overflow: auto; }
+.sv-check li, .sv-check.one { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; }
+.sv-check li + li { margin-top: 4px; }
+.sv-check .sv-acts { display: flex; gap: var(--sp-2); }

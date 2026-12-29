@@ -108,4 +108,14 @@ export const en = {
   ssTablesIn: "{n} tables, together in one study: above the table, tick which of them to compute on.",
   ssTablesApart: "One of the {n} tables was open already, so each is in a tab of its own.",
   ssTableFailed: "{name} was not added: {why}",
+  // SAVE-1: Save as into another folder, a missing file, a typed mistake
+  svRoundsTitle: "This study has rounds",
+  svRoundsText: "{n} rounds, {done} runs done. What goes to the new folder?",
+  svTake: "Take the rounds along (copies {size})", svTakeWhat: "The results and the program's files are copied. The old folder is not changed.",
+  svLeave: "Leave them where they are and read them there", svLeaveWhat: "The new study reads the old folder. New rounds go beside the new study.",
+  svNone: "Start without rounds", svNoneWhat: "The program's files are copied. No results.",
+  svMissing1: "1 file is missing", svMissingN: "{n} files are missing",
+  svNotFound: "{name} was not found at {full}", svLocate: "Locate", svLeaveOut: "Leave it out",
+  svLocateTitle: "The folder with the missing files", svFound: "Found {n} of {of}. Save the study to keep it.", svNoneFound: "None of the missing files is in {folder}.",
+  svTypo: "not known. Did you mean {meant}?", svTypoThere: "{meant} is set already.", svUse: "Use {meant}", svKeep: "Keep it",
 };
