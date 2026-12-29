@@ -531,9 +531,7 @@ def show(path: str) -> Dict[str, Any]:
     from svcore import branches, loop, run_pool
     from svcore import launcher as L
     from svcore import study as studies
-    from svcore.objective import label as goal_label
-    from svcore.objective import terms as goal_terms
-    from svcore.objective import whole_front
+    from svcore.objective import label as goal_label, terms as goal_terms, whole_front
     from svcore.sweep.headline import before
     from svcore.sweep.options import path_label
     loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
