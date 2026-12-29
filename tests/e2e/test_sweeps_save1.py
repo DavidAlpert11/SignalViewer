@@ -3,6 +3,7 @@ result, a missing file is located and the numbers come back, a typed mistake is 
 import json
 import os
 import shutil
+import zipfile
 
 import pytest
 
@@ -133,3 +134,71 @@ def test_a_typed_mistake_is_said_until_answered(pg, made):
     line.locator(".sv-use").click()
     line.wait_for(state="detached")
     pg.wait_for_function(f"{STUDY}.study.tables[0].constraints.length === 1 && !('constrains' in {STUDY}.study.tables[0])")
+
+
+def test_a_study_is_packed_to_one_zip_and_found_again_among_all(pg, made, tmp_path):
+    out = tmp_path / "send"
+    out.mkdir()
+    _open(pg, made)
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="Pack the study to send").click()
+    ask = pg.locator(".sv-ask")
+    ask.wait_for()
+    assert ask.locator("[data-answer]").count() == 2 and "Without the results" in plain(ask.inner_text())
+    _pic(pg, "pack_en")
+    ask.locator(".sv-ask-ok").click()
+    save_as(pg, "strip.zip", str(out))
+    pg.wait_for_selector(".toast-text:has-text('Packed')")
+    with zipfile.ZipFile(out / "strip.zip") as z:
+        assert {"strip.svstudy.json", "next/round_2/collected_T1.csv"} <= set(z.namelist())
+    _to_sweeps(pg)
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="New study").click()
+    pg.locator(".sw-all-studies").click()
+    box = pg.locator(".sv-all")
+    box.locator("input").fill("no-such-thing")
+    box.locator(".empty-note").wait_for()
+    box.locator("input").fill(made.name)
+    _pic(pg, "all_studies_en")
+    box.locator(".sv-all-row", has_text="strip").first.click()
+    pg.wait_for_function("(p) => window.__svStudy.state().path.includes(p)", arg=made.name)
+
+
+def test_the_new_dialogs_in_hebrew(pg, made, tmp_path):
+    new = tmp_path / "new_he"
+    new.mkdir()
+    path = made / "strip.svstudy.json"
+    d = _on_disk(path)
+    d["tables"][0]["constrains"] = []
+    d["tables"][0]["paths"].append("gone.csv")
+    path.write_text(json.dumps(d))
+    _open(pg, made)
+    set_language(pg, "he")
+    pg.locator(".sv-typo").wait_for()
+    pg.locator(".sw-step-btn[data-flow=data]").click()
+    pg.locator(".sv-missing").wait_for()
+    _pic(pg, "missing_and_typo_he")
+    pg.locator(".sw-save-as").click()
+    save_as(pg, "strip.svstudy.json", str(new))
+    pg.locator(".sv-ask").wait_for()
+    _pic(pg, "save_as_rounds_he")
+    pg.locator(".sv-ask .dialog-foot .btn.outline").click()
+    pg.locator(".sv-ask").wait_for(state="detached")
+    assert not (new / "strip.svstudy.json").exists()                                           # cancelled: nothing written
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="לארוז").click()
+    pg.locator(".sv-ask").wait_for()
+    _pic(pg, "pack_he")
+    pg.keyboard.press("Escape")
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="שמירה").filter(has_text="תבנית").first.click()
+    pg.locator(".dialog:has(.savename) .savename input").fill("he-1.svstudy.json")
+    pg.click(".dialog:has(.savename) .dialog-foot .btn.primary")
+    pg.wait_for_selector(".toast-text:has-text('אין בה')")
+    _pic(pg, "template_saved_he")
+    pg.locator(".topbar .file-menu-btn").click()
+    pg.locator(".menu.ctx button", has_text="מחקר חדש").click()
+    _pic(pg, "start_he")
+    pg.locator(".sw-all-studies").click()
+    pg.locator(".sv-all").wait_for()
+    _pic(pg, "all_studies_he")

@@ -150,7 +150,8 @@ def _only_here(d: Dict[str, Any]) -> List[str]:
 
 def _said(files: Dict[str, str], texts: Dict[str, str], d: Dict[str, Any], gone: List[Dict[str, Any]], path: str, target: str) -> Dict[str, Any]:
     keep = {k: v for k, v in files.items() if not target or os.path.abspath(v) != os.path.abspath(target)}
-    return {"files": len(keep) + len(texts) + 1, "bytes": sum(os.path.getsize(v) for v in keep.values()) + sum(map(len, texts.values())),
+    return {"files": len(keep) + len(texts) + 1,                      # (the study file is one of them)
+            "bytes": sum(os.path.getsize(v) for v in keep.values()) + sum(map(len, texts.values())) + len(json.dumps(d, indent=2, ensure_ascii=False).encode()),
             "not_in": gone, "only_here": _only_here(d)}
 
 
