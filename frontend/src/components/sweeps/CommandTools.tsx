@@ -109,8 +109,8 @@ export function ReadyArgs({ k, caret, onCaret }: { k: number; caret: () => [numb
         <span className="card-meta">{t("rxArgs")}</span>
         {readyArgs(study).map((r) => <button key={r.id} className="su-arg" data-arg={r.id} aria-pressed={inLine(rest, r)} title={tip(r)}
           aria-label={`${t(`rxArg_${r.id}` as TKey)}: ${r.piece}`} onClick={() => press(r)}>
-          <span className="su-arg-written">{(r.id === "in_order" || r.id === "envelope") && <span className="su-arg-name">{t(`rxArg_${r.id}` as TKey)} </span>}
-            <bdi dir="ltr">{cutMiddle(r.piece, r.id === "in_order" || r.id === "envelope" ? 10 : 19)}</bdi></span>
+          <span className="su-arg-written">{(r.id === "envelope") && <span className="su-arg-name">{t(`rxArg_${r.id}` as TKey)} </span>}
+            <bdi dir="ltr">{cutMiddle(r.piece, r.id === "envelope" ? 10 : 19)}</bdi></span>
           {becomes(r) && <span className="su-arg-as" dir="ltr"><span aria-hidden="true">→ </span><CommandText text={becomes(r)} /></span>}</button>)}
         <button className="su-arg more su-ins" aria-haspopup="menu" title={t("suInsTip")} onClick={insert}>{t("suIns")} ▾</button>
         <span className="spacer" />

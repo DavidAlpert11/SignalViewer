@@ -51,8 +51,10 @@ run button waits, and a button beside the line puts it right.
 In *Run ▸ Command* the line is always open: the program, and what follows it. Under it are ready arguments, pressed to put one in at the
 cursor and pressed again to take it out (*results folder*, *each value by name*, *name value pairs*, *a parameters file (JSON)*, *run number* …);
 while there is no argument yet, *Start from:* has whole lines (values as arguments; a parameters file; a wrapper that runs the whole round). Type `{`
-to see what can be put in and what it means; *Insert ▾* holds the rarer ones; *From another study…* takes how another study runs. Under the line
-stands what the selected run becomes, and *What each one became* opens what each `{{…}}` is in it.
+to see what can be put in and what it means; *Insert ▾* holds the rarer ones; *From another study…* takes how another study runs. Each ready argument
+says as you write it and, under that, what it becomes. Under the line stands what the selected run becomes - also before any value is typed, with
+sample values that are said as such - and *What each one became* opens what each `{{…}}` is in it. Once something is typed, *Example of a whole
+command* (with *Use it*) stays at hand. The "?" of a field shows what to write and, apart, what it becomes.
 
 - Each value is one argument, whatever is in it: spaces and quotes never split it and never reach a shell. Numbers keep their full precision, and
   whole numbers are written `30`, not `30.0`.
@@ -83,7 +85,7 @@ Under it, all open, each part with a "?" beside it:
 2. **Starts in** - the folder each run starts in (the program's, unless you choose another), and under the list the folder it means.
 3. **Results go to** - the folder as the study keeps it, the files' names (`*.csv`), whether it is emptied before a round (*Ask* / *Always* /
    *Never*), *Browse…* and *Open*; under it the ready ones (*beside the study, a folder a round*, *the program's folder*, *one folder for all
-   rounds*) and the folder that will really be read, with how many files are there now.
+   rounds*), each with its path, and *Round 1 writes:* with the whole path and a file's name, also before the study is saved.
 
 What would make the round fail is said at its field, and the run button is grey until it is right.
 
