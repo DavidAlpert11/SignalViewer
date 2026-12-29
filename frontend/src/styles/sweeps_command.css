@@ -71,8 +71,6 @@
 .su-cmd-dim { color: var(--muted); opacity: .7; }
 .su-arg-written { display: block; font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.25; white-space: nowrap; }
 .su-whole { flex-wrap: wrap; row-gap: 0; }
-.su-whole-becomes { flex-basis: 100%; margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.su-whole-becomes .card-meta { font-size: var(--fs-xs); }
 .su-starts-run { min-width: 0; }
 .fh-becomes { overflow-wrap: anywhere; font-size: var(--fs-s); }
 .fh-box[data-fit="clip"] { overflow: auto; }

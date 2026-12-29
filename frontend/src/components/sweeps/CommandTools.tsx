@@ -58,8 +58,8 @@ function WholeExample({ k, rest, use }: { k: number; rest: string; use: () => vo
       <span className="card-meta">{t("rxWhole")}</span>
       <button type="button" className="linklike su-whole-use" disabled={rest === args} title={t("rxUseItTip")} onClick={use}>{t("rxUseIt")}</button>
       <code className="su-whole-args" dir="ltr" title={args}>{args}</code>
-      {filled.short && <p className="su-whole-becomes"><span className="card-meta">{t(filled.sample ? "rxForExampleRun" : "rxBecomes", { n: "1" })}</span>{" "}
-        <span className="su-whole-filled" dir="ltr" title={filled.whole}><CommandText text={filled.short} /></span></p>}
+      {/* on the same line, as under each argument: *Run 1 becomes* is said once, of the line above */}
+      {filled.short && <span className="su-whole-filled" dir="ltr" title={`${t(filled.sample ? "rxForExampleRun" : "rxBecomes", { n: "1" })} ${filled.whole}`}>→ <CommandText text={filled.short} /></span>}
     </div>
   );
 }

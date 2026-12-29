@@ -157,7 +157,7 @@ def test_why_it_stopped_is_said_over_the_headline(pg, tmp_path):
     _study(folder, name="stop")
     _open(pg, folder, "stop")
     pg.locator(".sw-step-btn[data-flow=next]").click()
-    pg.locator(".lp-run-mode").select_option("converge")
+    pg.locator(".lp-run-mode [data-run=converge] input").check()
     pg.wait_for_selector(".lp-run:not([disabled])")
     pg.locator(".lp-run").click()
     pg.wait_for_function("window.__svStudy.state().loopProgress?.converged === true && !window.__svStudy.state().loopProgress.running", timeout=180000)

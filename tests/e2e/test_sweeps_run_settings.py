@@ -38,12 +38,19 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     assert side.locator(".rc-run").count() == 1 and side.locator(".btn.primary").count() == 1    # one main button
     assert not side.locator(".rc-write").is_visible()                              # the rest is behind More
     assert not pg.locator(".su-where").is_visible() and not pg.locator(".lp-run").is_visible()
-    # the line is open to edit, what each {{...}} became is not; the table is wholly in sight, nothing over it; no example to press by mistake
+    # the line is open to edit, what each {{...}} became is not; no example to press by mistake
     assert pg.locator(".su-command").is_visible() and pg.locator(".su-parts, .sw-run .sw-try").count() == 0
+    # the runs begin in sight, under the example's own steps and all of the command (the owner: always open), and the bar never covers them:
+    # scrolled to the end the whole table is above it
     pg.wait_for_selector(".rt-table tbody tr")
+    page = pg.locator(".rb-page").bounding_box()
+    second = pg.locator(".rt-table tbody tr").nth(1).bounding_box()
+    assert second["y"] + second["height"] <= page["y"] + page["height"]
+    pg.locator(".rb-page").evaluate("(e) => { e.scrollTop = e.scrollHeight; }")
     top = pg.locator(".rt-wrap").bounding_box()
     under = pg.evaluate("([x, y]) => !!document.elementFromPoint(x, y)?.closest('.rt-wrap')", [top["x"] + top["width"] / 2, top["y"] + top["height"] - 6])
-    assert under and top["y"] + top["height"] <= pg.viewport_size["height"]
+    assert under and top["y"] + top["height"] <= page["y"] + page["height"]
+    pg.locator(".rb-page").evaluate("(e) => { e.scrollTop = 0; }")
     # the help of a field: what goes there, an example, put in with one press - one Undo
     pg.locator(".rn-results .fh-open").first.click()
     pg.wait_for_selector(".fh-box .fh-what")
