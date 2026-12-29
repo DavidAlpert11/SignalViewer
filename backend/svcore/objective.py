@@ -6,6 +6,9 @@ In the study file: `objective: {expr, sense: "min", terms: [{column, direction, 
 made from the terms: the sum of weight x the output scaled between lo (best) and hi (worst), 0 is the best on every one.
 `made` is the expression as it was made: when `expr` was written by hand since, it is the goal and the terms are not.
 
+`front: true` beside them (FIN-1 B4): not one best by the weights but the whole front - every combination that none is better than in
+everything (svcore/front.py). The weights then only say which of the front has the star; an app that does not know the word goes by them.
+
 lo / hi are measured once - over the runs that meet the limits - and kept: scaled again every round, the best score would
 move by itself and the loop would never settle. Not measured yet (before round 1's results): filled for one ranking only."""
 from __future__ import annotations
@@ -28,6 +31,11 @@ def terms(o: studies.Objective) -> List[Term]:
     if not isinstance(t, list) or len(t) < 2 or o.extra.get("made") != o.expr:
         return []
     return t if all(isinstance(x, dict) and x.get("column") for x in t) else []
+
+
+def whole_front(o: studies.Objective) -> bool:
+    """Several outputs to optimise, and what is looked for is their front, not the one best by the weights."""
+    return o.extra.get("front") is True and bool(terms(o))
 
 
 def scale_of(t: Term) -> Optional[Tuple[float, float]]:
@@ -115,5 +123,5 @@ def label(o: studies.Objective) -> str:
     """The goal in words: `min energy`, or `min miss_m x2 + max margin x1`."""
     ts = terms(o)
     if ts:
-        return " + ".join(f"{'max' if t.get('direction') == 'max' else 'min'} {t['column']} x{t.get('weight', 1):g}" for t in ts)
+        return ("the front of " if whole_front(o) else "") + (", " if whole_front(o) else " + ").join(f"{'max' if t.get('direction') == 'max' else 'min'} {t['column']}" + ("" if whole_front(o) else f" x{t.get('weight', 1):g}") for t in ts)
     return f"{'min' if o.sense == 'min' else 'max'} {readable(o.expr)}" if o.expr else ""

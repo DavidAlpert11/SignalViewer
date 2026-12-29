@@ -538,12 +538,14 @@ class TableAnswer:
     flags: List[bool] = field(default_factory=list)          # it says only yes or no
 
 
-def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False, alone: bool = True, detail: bool = False) -> TableAnswer:
+def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False, alone: bool = True, detail: bool = False,
+                 by_front: bool = False) -> TableAnswer:
     """partial_ok (SC: the study chose or sampled its scenarios - `next.scenarios`): a set that did not run every
     scenario is judged over the ones it ran (said: covered of combos, the missing listed); otherwise it cannot hold
     ("not run"), as always.
     alone: one ready table is judged where each set was measured, as Results judges it (whole.judged_on); of several systems
-    each must have run a set in all its scenarios - one that did not is not run there."""
+    each must have run a set in all its scenarios - one that did not is not run there.
+    by_front: the whole front of its goals is looked for - each of them by itself as well."""
     spec = td.spec
     # the runs with no result after the others: their set does not hold
     df = pd.concat([td.df, td.none], ignore_index=True, sort=False) if len(td.none) else td.df
@@ -559,6 +561,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     chk = check(sub, spec.constraints, detail)
     objective = goals.filled(spec.objective, sub, chk.ok, lambda d, e: _eval(d, e, "Objective"))    # SM-E17: the weights' scales
     obj = objective.expr.strip()
+    several = goals.terms(objective) if by_front else []        # the front: each goal by itself too
     if not obj and not spec.constraints:
         raise StudyError(f"Table '{spec.name or spec.id}' has no goal yet. In Columns and goal, choose what to minimise or "
                          "maximise, or give a limit (at most / at least) the runs must meet.")
@@ -611,7 +614,9 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     frame["__empty"] = chk.empty
     frame["__label"] = sub.index.to_numpy()
     margins = {f"__m{i}": chk.margins[:, i] for i in range(len(chk.parts))}
-    frame = pd.concat([frame, pd.DataFrame({**margins, "__goal": np.where(none, np.nan, np.asarray(j, float))})], axis=1)     # (of the runs that break a limit too)
+    each = {f"__t{i}": np.where(none, np.nan, (-1.0 if x.get("direction") == "max" else 1.0) * _eval(sub, str(x.get("expr") or formula.ref(str(x["column"]))), "Objective"))
+            for i, x in enumerate(several)}
+    frame = pd.concat([frame, pd.DataFrame({**margins, "__goal": np.where(none, np.nan, np.asarray(j, float)), **each})], axis=1)     # (of the runs that break a limit too)
     lcols = ["__L_" + c for c in L]
     gcols = list(S) + lcols
     mc = td.mc_st
@@ -642,7 +647,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     if full is None and every is not frame:
         every["__g"] = every.groupby(gcols, sort=False, dropna=False).ngroup()
     away = _away(every, len(chk.parts), n_g, mc.chance if mc is not None else None, spec.aggregate, 0 if partial_ok else n_combo,
-                 mc.statistic if mc is not None else "mean") if detail else None
+                 mc.statistic if mc is not None else "mean", len(several)) if detail or several else None
     g_s = frame.groupby("__g")["__s"].first().to_numpy()
     n = np.bincount(frame["__g"], minlength=n_g)                                  # scenarios run
     n_ok = np.bincount(frame["__g"], weights=frame["__ok"].astype(float), minlength=n_g)
@@ -746,7 +751,7 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
         if away is None:
             continue
         ng = int(near_g.loc[sid])
-        by_s[skey]["_limits"] = {"margin": away.margin[ng], "goal": float(away.goal[ng]), "failed": bool(away.lost[ng]), "total": float(away.total[ng]),
+        by_s[skey]["_limits"] = {"margin": away.margin[ng], "goal": float(away.goal[ng]), "goals": away.goals[ng].tolist(), "failed": bool(away.lost[ng]), "total": float(away.total[ng]),
                                  "round": int(away.round[ng]), "at": [combo_rows[c] if E and c >= 0 else None for c in away.at[ng]]}
     return TableAnswer(by_s, [formula.readable(p) for p in chk.parts], [float(x) for x in away.scale] if away is not None else [],
                        [yes_or_no(p) for p in chk.parts] if away is not None else [])
@@ -758,6 +763,7 @@ class _Away:
     margin: np.ndarray
     at: np.ndarray
     goal: np.ndarray
+    goals: np.ndarray                   # each goal by itself, where the whole front is looked for (smaller is better); else no column
     lost: np.ndarray                    # one of its runs gave no result
     round: np.ndarray                   # the first round it was run in
     scale: np.ndarray
@@ -765,16 +771,17 @@ class _Away:
 
 
 def _away(every: pd.DataFrame, parts: int, n_g: int, chance: Optional[float], aggregate: str, combos: int = 0,
-          statistic: str = "mean") -> _Away:
+          statistic: str = "mean", several: int = 0) -> _Away:
     """every: a row per run (its set `__g`, scenario `__cid`, margins `__m0`..., `__goal`). chance: Monte Carlo - the margin
     that so many of the samples keep. combos: the scenarios each must have run (0: those it ran are enough).
     statistic: how the samples' goal is judged - as the ranking does, else the search looked for another best than the one it is shown."""
     cols = [f"__m{i}" for i in range(parts)]
     g = every["__g"].to_numpy()
-    part = every[["__g", "__cid", "__goal", *cols]]
+    aims = ["__goal", *(f"__t{i}" for i in range(several))]
+    part = every[["__g", "__cid", *aims, *cols]]
     if chance is not None:
         by = part.groupby(["__g", "__cid"], sort=False)
-        stat = by[["__goal"]]
+        stat = by[aims]
         mean = stat.median() if statistic == "median" else stat.quantile(0.9) if statistic == "p90" else stat.max() if statistic == "worst" else stat.mean()
         part = (mean.join(by[cols].quantile(min(1.0, max(0.0, chance)), interpolation="higher")) if cols else mean).reset_index()
     pg, pc = part["__g"].to_numpy(), part["__cid"].to_numpy()
@@ -785,9 +792,9 @@ def _away(every: pd.DataFrame, parts: int, n_g: int, chance: Optional[float], ag
         first = order[np.concatenate([[True], np.diff(pg[order]) != 0])]
         margin[pg[first], i] = v[first]
         where[pg[first], i] = np.where(np.isnan(v[first]), -1, pc[first])
-    goal = part.groupby("__g")["__goal"]
+    goal = part.groupby("__g")[aims]
     got = goal.mean() if aggregate == "mean" else goal.median() if aggregate == "median" else goal.quantile(0.9) if aggregate == "p90"         else goal.min() if aggregate == "best" else goal.max()
-    out = np.full(n_g, np.nan)
+    out = np.full((n_g, len(aims)), np.nan)
     out[got.index.to_numpy(dtype=int)] = got.to_numpy(dtype=float)
     empty = every[cols].isna().any(axis=1) if cols else pd.Series(False, index=every.index)
     lost = np.bincount(g, weights=(every["__none"].astype(bool) | empty).astype(float), minlength=n_g) > 0
@@ -800,7 +807,7 @@ def _away(every: pd.DataFrame, parts: int, n_g: int, chance: Optional[float], ag
     np.minimum.at(rounds, g, pd.to_numeric(every["__round"], errors="coerce").fillna(0).to_numpy(dtype=float))
     rounds = np.where(np.isfinite(rounds), rounds, 0).astype(int)
     scale = how_far.scales(margin, rounds)
-    return _Away(margin, where, out, lost, rounds, scale, np.where(short, np.nan, how_far.total(how_far.far(margin, scale))))
+    return _Away(margin, where, out[:, 0], out[:, 1:], lost, rounds, scale, np.where(short, np.nan, how_far.total(how_far.far(margin, scale))))
 
 
 def _worst_of(frame: pd.DataFrame, cols: List[str]) -> pd.DataFrame:
@@ -857,6 +864,8 @@ def _same_objective(s: studies.Study) -> bool:
 
 
 def combine_mode(s: studies.Study) -> str:
+    if len(s.tables) == 1 and goals.whole_front(s.tables[0].objective):
+        return "pareto"
     if s.combine.mode in ("minworst", "pareto"):
         return s.combine.mode
     return "minworst" if _same_objective(s) else "pareto"
@@ -952,6 +961,27 @@ def together_scale(goals: np.ndarray) -> np.ndarray:
     return np.array([how_far.spread(goals[:, j]) for j in range(goals.shape[1])])
 
 
+def _scored(s: studies.Study, tds: List[TableData], feas: List[Dict[str, Any]], mode: str, by_front: bool) -> Tuple[np.ndarray, np.ndarray]:
+    """Each combination that holds gets its score; (which come first together, what they are ordered by)."""
+    sc = np.array([[p["_rank"] for p in r["tables"]] for r in feas], dtype=float)      # minimised
+    if mode == "minworst":
+        key = sc.max(axis=1)
+        sign = 1.0 if tds[0].spec.objective.sense == "min" else -1.0
+        for r, k in zip(feas, key):
+            r["score"] = float(sign * k)
+        return key == key.min(), key
+    if by_front:                                       # (the star: the one of the front that is the best by the weights)
+        for r, k in zip(feas, sc[:, 0]):
+            r["score"] = float(k)
+        return pareto_mask(np.array([r["tables"][0]["_limits"]["goals"] for r in feas], float)), sc[:, 0]
+    norm = (sc - sc.min(axis=0)) / together_scale(sc)
+    w = np.array([float(s.combine.weights.get(td.spec.id, 1.0)) for td in tds])
+    key = (norm * w).sum(axis=1) / max(w.sum(), 1e-12)
+    for r, k in zip(feas, key):
+        r["score"] = round(float(k), 6)
+    return pareto_mask(sc), key
+
+
 def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = (), asked: bool = True,
           detail: bool = False) -> Dict[str, Any]:
     t0 = time.perf_counter()
@@ -966,7 +996,8 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     from svcore.whole import plans_runs
     ready = len(tds) == 1 and not plans_runs(s)
     aimless = [j for j, td in enumerate(tds) if not td.spec.objective.expr.strip() and not goals.terms(td.spec.objective)]   # limits only, no goal
-    answers = [answer_table(td, tol, partial_ok, ready, detail or j in aimless) for j, td in enumerate(tds)]
+    by_front = len(tds) == 1 and goals.whole_front(tds[0].spec.objective)
+    answers = [answer_table(td, tol, partial_ok, ready, detail or j in aimless, by_front) for j, td in enumerate(tds)]
     values = list(dict.fromkeys(k for a in answers for k in a.by_s))
     try:
         values.sort()
@@ -990,20 +1021,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
                      "incomplete": any(p["status"] != "not_run" and p["covered"] < p["combos"] and (p["missing"] or not p.get("failed_in")) for p in per)})
     feas = [r for r in rows if r["feasible"]]
     if feas:
-        sc = np.array([[p["_rank"] for p in r["tables"]] for r in feas], dtype=float)      # minimised
-        norm = (sc - sc.min(axis=0)) / together_scale(sc)
-        w = np.array([float(s.combine.weights.get(td.spec.id, 1.0)) for td in tds])
-        if mode == "minworst":
-            key = sc.max(axis=1)
-            sign = 1.0 if tds[0].spec.objective.sense == "min" else -1.0
-            for r, k in zip(feas, key):
-                r["score"] = float(sign * k)
-            front = key == key.min()
-        else:
-            front = pareto_mask(sc)
-            key = (norm * w).sum(axis=1) / max(w.sum(), 1e-12)
-            for r, k in zip(feas, key):
-                r["score"] = round(float(k), 6)
+        front, key = _scored(s, tds, feas, mode, by_front)
         # (a ready table: those measured in every scenario first - only among them is the first one the best, C4)
         late = [not partial_ok and ready and r["incomplete"] for r in feas]
         first = _run_first(tds[0]) if len(tds) == 1 else {}          # equals: the one that ran first, as Results has it (svcore/sweep/evaluate.py) - one star
@@ -1053,10 +1071,11 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
 def _away_of(r: Dict[str, Any], answers: List[TableAnswer]) -> Dict[str, Any]:
     """SWP-1: how far a combination is from every limit of every table, for the choice of the next runs and for the page.
     margins: in each limit's own units (+ broken, - met, nan unknown); far: over its scale; total: all of them together (nan:
-    one is not known); goals: per table, smaller is better, also where a limit is broken."""
+    one is not known); goals: per table - of a whole front per output -, scores: per table; smaller is better, also where a limit is broken."""
     margins: List[float] = []
     where: List[Any] = []
     goal: List[float] = []
+    scores: List[float] = []
     lost = False
     totals: List[float] = []
     rounds: List[int] = []
@@ -1064,13 +1083,14 @@ def _away_of(r: Dict[str, Any], answers: List[TableAnswer]) -> Dict[str, Any]:
         x = p.get("_limits")
         margins += [float(v) for v in x["margin"]] if x else [np.nan] * len(a.limits)
         where += x["at"] if x else [None] * len(a.limits)
-        goal.append(x["goal"] if x else np.nan)
+        goal += (x["goals"] or [x["goal"]]) if x else [np.nan]
+        scores.append(x["goal"] if x else np.nan)
         lost = lost or bool(x and x["failed"])
         totals.append(x["total"] if x else np.nan)
         rounds += [x["round"]] if x else []
     scale = np.array([k for a in answers for k in a.scales], float)
     f = how_far.far(np.array(margins, float)[None, :], scale)
-    return {"margins": margins, "far": f[0].tolist(), "total": float(np.sqrt(np.sum(np.square(totals)))), "where": where, "goals": goal, "failed": lost,
+    return {"margins": margins, "far": f[0].tolist(), "total": float(np.sqrt(np.sum(np.square(totals)))), "where": where, "goals": goal, "scores": scores, "failed": lost,
             "round": min(rounds, default=0)}
 
 

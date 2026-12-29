@@ -46,7 +46,7 @@ export function areaRoles(study: Record<string, StudyRole>, was: Record<string, 
 // ------------------------------------------------------------------ the Goal step <-> the study table
 
 /** What of a question the study cannot hold - shown as *this table only* in the Goal step. */
-type TableOnly = "atLeast" | "only" | "in" | "where" | "setColumn" | "or" | "rankBy"
+type TableOnly = "atLeast" | "only" | "in" | "where" | "setColumn" | "or"
   | "aggregate" | "robust" | "split" | "exclude" | "goals";
 
 interface GoalWrite {
@@ -110,10 +110,9 @@ export function goalToStudy(question: Question, values: Record<string, (string |
       return t === null ? [] : [{ column: o.column, direction: o.direction, weight: o.weight, ...(o.lo !== undefined && o.hi !== undefined ? { lo: o.lo, hi: o.hi } : {}),
         ...(t.startsWith("(") ? { expr: t } : {}) }];
     });
-    objective = objectiveOf(terms);
+    objective = objectiveOf(terms, q.rankBy === "pareto");
     if (terms.length) aggregate = q.goal?.judge ?? "worst";
   }
-  if (q.rankBy === "pareto") say("rankBy");
   if (q.robust && Object.keys(q.robust).length) say("robust");
   if (q.split) say("split");
   if (q.exclude.length) say("exclude");
@@ -212,6 +211,7 @@ export function studyToGoal(t: Pick<StudyTable, "constraints" | "objective" | "a
   const judge = t.aggregate && t.aggregate !== "worst" ? t.aggregate : undefined;
   goals[q.active] = { ...g, conditions: [...conditions, ...own], combine: any ? "or" : "and", optimize, judge };
   if (!judge) delete goals[q.active].judge;
+  if (terms.length) { if (t.objective?.front) goals[q.active].rankBy = "pareto"; else delete goals[q.active].rankBy; }
   const holdValues = { ...q.holdValues };
   for (const [c, out] of Object.entries(t.drop ?? {})) {
     if (!values[c]) continue;

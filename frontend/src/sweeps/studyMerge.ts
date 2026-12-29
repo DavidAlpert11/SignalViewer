@@ -25,7 +25,7 @@ export function same(a: unknown, b: unknown): boolean {
 
 /** What the user said of a goal: the scales the engine measured (lo, hi, and expr made from them) are not an edit. */
 const goal = (o: unknown): unknown => (isDict(o) && Array.isArray(o.terms) && o.terms.length && (!o.made || o.made === o.expr)
-  ? (o.terms as Dict[]).map((t) => [t.column, t.direction, t.weight, t.expr]) : o);
+  ? [...(o.terms as Dict[]).map((t) => [t.column, t.direction, t.weight, t.expr]), ...(o.front ? ["front"] : [])] : o);
 /** `target_goal` is written by the engine for the target typed: not an edit. */
 const stop = (o: unknown): unknown => { if (!isDict(o)) return o; const { target_goal: _t, ...rest } = o; void _t; return rest; };
 

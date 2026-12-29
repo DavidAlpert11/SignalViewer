@@ -77,6 +77,8 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - Columns, goal and limits: `signalviewer-cli study-set STUDY --column miss=output --goal miss:min --condition "time <= 25"`
      (`--column azimuth=param:20:5:80`, `--column wind=hold:0,5,10`, `--rename A=B`, `--remove A`, `--file A=config.xml`,
      `--link A,B`, `--only-where "distance > azimuth * 10"`; several goals with weights: `--goal miss:min:3 --goal time:min`).
+     Several goals: one best by the weights is the default; `--best front` looks for the whole front instead - several good trade-offs,
+     none better than another in everything (the runs spread along it, the weights only choose the star; `--best one` goes back).
      The answer has `checks` (each a `code`, a `level` and its words), `ready` and `counts`. `study-help FIELD --study STUDY
      --column C` says what goes in a field, with an example of the study's own.
    - Before any round: `signalviewer-cli study-preview STUDY --json` - the sets, the exact commands, the folders, what is

@@ -200,17 +200,18 @@ export function GoalRank({ study }: { study: Study }) {
     <>
       <p className="hint sw-optimize-now" aria-live="polite">{optimizeNow(t, g, study)}
         {/* what the next runs are proposed by: this goal, the score with these weights (svcore/objective.py) */}
-        {study.studyTable && g.optimize.length > 0 && <> {t(g.optimize.length > 1 ? "swDrivesNextScore" : "swDrivesNext")}</>}
+        {study.studyTable && g.optimize.length > 0 && <> {t(g.optimize.length > 1 && g.rankBy !== "pareto" ? "swDrivesNextScore" : "swDrivesNext")}</>}
         {study.studyTable && frozen && <> <button className="linklike sw-rescale" title={t("swRescaleHint")}
           onClick={() => st.updateGoal({ optimize: g.optimize.map(({ lo: _l, hi: _h, ...o }) => o) })}>{t("swRescale")}</button></>}</p>
       {g.optimize.length >= 2 && (
         // several to optimize (owner, 2026-11-03): how they are ranked together, and their trade-off
         <div className="sw-row sw-rankby">
-          <label>{t("swRankBy")}{" "}
+          {/* (of a study: said beside its goal, for its next runs too - PlanColumns) */}
+          {!study.studyTable && <label>{t("swRankBy")}{" "}
             <select value={g.rankBy ?? "score"} aria-label={t("swRankBy")} onChange={(e) => st.updateGoal({ rankBy: e.target.value === "pareto" ? "pareto" : undefined })}>
               <option value="score">{t("swRankScore")}</option>
               <option value="pareto">{t("swRankPareto")}</option>
-            </select></label>
+            </select></label>}
           <button className="btn sm" onClick={() => showPareto(study)}>{t("swShowPareto")}</button>
         </div>
       )}

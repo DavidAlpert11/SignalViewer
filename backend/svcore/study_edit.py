@@ -709,11 +709,17 @@ def set_conditions(d: Study, lines: Sequence[str], on: str = "results") -> Study
     return d
 
 
-def set_goal(d: Study, terms: Any) -> Study:
+def set_goal(d: Study, terms: Any = None, front: Optional[bool] = None) -> Study:
     """What to optimise: [{column, direction: min | max, weight?}], or {expr, sense} for a formula; [] or None: nothing.
-    An output kept in the goal keeps the scale it was measured on."""
+    An output kept in the goal keeps the scale it was measured on. front: the whole front of several outputs is looked for, not the one
+    best by the weights (None: as it was; without `terms`: only this changes)."""""
     d = copy.deepcopy(d)
     t = _table(d)
+    whole = objective.whole_front(_objective(d)) if front is None else bool(front)
+    if terms is None and front is not None:
+        terms = goal_terms(d)
+        if whole and len(terms) < 2:
+            raise EditError("bad_args", do="goal", why="a front needs two results or more to optimise")
     if isinstance(terms, dict):
         expr, sense = str(terms.get("expr") or "").strip(), terms.get("sense") or "min"
         if sense not in ("min", "max"):
@@ -737,7 +743,7 @@ def set_goal(d: Study, terms: Any) -> Study:
             else {"expr": "", "sense": "min"}
     else:
         made = objective.expression(out)
-        t["objective"] = {"expr": made, "sense": "min", "terms": out, "made": made}
+        t["objective"] = {"expr": made, "sense": "min", "terms": out, "made": made, **({"front": True} if whole else {})}
     return d
 
 
@@ -885,7 +891,7 @@ ACTS: Dict[str, Tuple[Callable[..., Study], Tuple[str, ...]]] = {
     "between": (set_between, ("names", "on")),
     "order": (set_order, ("names",)),
     "limits": (set_limits, ("name", "at_least", "at_most")),
-    "goal": (set_goal, ("terms",)),
+    "goal": (set_goal, ("terms", "front")),
     "judge": (set_judge, ("judge",)),
     "conditions": (set_conditions, ("lines", "on")),
 }

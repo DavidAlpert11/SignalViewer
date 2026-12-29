@@ -361,6 +361,8 @@ export interface LoopProgress {
   points: { round: number; runs: number; best: number | null; gap_pct: number | null; goal?: string | null;
     /** MS-1: judged by the goal of now; the first round of another goal than the round before (absent: older servers) */
     current?: boolean; new_goal?: boolean;
+    /** the whole front of several goals: how many are on it, the last round that made it grow, what the rounds since added (a part of it) */
+    front?: { n: number; grew: number; by: number };
     /** false: the round is not in the calculation */
     counted?: boolean;
     /** MC: a round of more samples for the leaders only; the leaders not told apart yet; the paired verdict */

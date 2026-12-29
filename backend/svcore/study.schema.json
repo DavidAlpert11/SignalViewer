@@ -94,6 +94,10 @@
        "made": {
         "type": "string",
         "description": "SM-E17: expr as it was made from terms; when expr is another one it was written by hand, and terms are not read"
+       },
+       "front": {
+        "type": "boolean",
+        "description": "FIN-1 B4: true - of several terms the whole front is looked for (every combination none is better than in everything), and the weights only choose which of it has the star; absent: one best, by the weights"
        }
       },
       "required": [],

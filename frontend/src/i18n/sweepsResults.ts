@@ -30,7 +30,7 @@ export const en = {
   rvMeets: "meets every limit", rvMeets1: "meets the limit", rvBreaks: "breaks one", rvBreaks1: "breaks it",
   rvBroken: "breaks {limit} ({v})",
   rvCopyCommand: "Copy the command",
-  rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.",
+  rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}",
   rvTitleAssume: "{goal} when {c} turns out otherwise",
   rvChosenFor: "{c} (judged with {v})",
   // the list of places

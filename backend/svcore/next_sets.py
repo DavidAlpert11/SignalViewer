@@ -30,7 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 import pandas as pd
 
-from svcore import counted, ran_before, steer
+from svcore import counted, front, ran_before, steer
 from svcore import study as studies
 from svcore.around import agreed
 from svcore.sweep.derived import DerivedError, row_formula
@@ -604,11 +604,22 @@ class Known:
     ranking: Dict[str, Any]
     idle: int = 0                            # the last rounds that brought nothing better (nothing nearer to the limits)
 
+    def front(self) -> Optional[Dict[str, Any]]:
+        """Of several goals that are not one score: the front, and when it last grew (front.growth)."""
+        return None if self.runs.goals is None else front.growth(self.runs.goals, self.runs.holds, _rounds(self.rows))
+
+
+def _rounds(rows: Sequence[Dict[str, Any]]) -> np.ndarray:
+    return np.array([r["away"]["round"] for r in rows], int)
+
 
 def _idle(runs: steer.Runs, rounds: np.ndarray) -> int:
     """How many of the last rounds in a row brought nothing better."""
     if not len(rounds):
         return 0
+    along = None if runs.goals is None else front.growth(runs.goals, runs.holds, rounds)
+    if along is not None:                                    # several goals: nothing better is a front that did not grow
+        return int((np.unique(rounds) > along["grew"]).sum())
     best = steer.order_of(runs)[0]
     near = steer.closeness(runs)
     as_good = runs.holds & (runs.goal <= runs.goal[best]) if runs.holds[best] else near <= near[best] * 1.01
@@ -631,18 +642,22 @@ def known_of(s: studies.Study, names: Sequence[str], frames: Optional[Dict[str, 
     scale = np.array([x["scale"] for x in ranking["limits"]], float)
     away = [r["away"] for r in rows]
     margins = np.array([a["margins"] for a in away], float).reshape(len(rows), len(scale)) / scale
-    goals = np.array([a["goals"] for a in away], float).reshape(len(rows), len(ranking["tables"]))
-    if ranking["mode"] == "pareto" and len(rows):             # several goals: each on its own spread, weighted as the ranking weighs them
+    goals = np.array([a["goals"] for a in away], float).reshape(len(rows), -1 if rows else len(ranking["tables"]))
+    several = None
+    if goals.shape[1] > len(ranking["tables"]):               # the whole front of one table's goals: the weights only choose the star
+        several, goal = goals, np.array([a["scores"][0] for a in away], float)
+    elif ranking["mode"] == "pareto" and len(rows):             # several goals: each on its own spread, weighted as the ranking weighs them
         w = np.array([float(s.combine.weights.get(t["id"], 1.0)) for t in ranking["tables"]])
         held = np.array([r["feasible"] for r in ranking["rows"]], bool)            # (as the ranking weighs them: over all that hold)
         every = np.array([r["away"]["goals"] for r in ranking["rows"]], float).reshape(len(held), goals.shape[1])
         goals = goals / together_scale(every[held] if held.sum() > 1 else every)
         goal = (goals * w).sum(axis=1) / max(float(w.sum()), 1e-12)
+        several = goals[:, w > 0] if (w > 0).sum() > 1 else None        # (a goal of no weight is not one)
     else:
         goal = goals.max(axis=1) if len(rows) else np.zeros(0)
-    runs = steer.Runs(pts, margins, goal, np.array([r["feasible"] for r in rows], bool), np.array([a["failed"] for a in away], bool))
+    runs = steer.Runs(pts, margins, goal, np.array([r["feasible"] for r in rows], bool), np.array([a["failed"] for a in away], bool), several)
     return Known(Space(s, names, pts, refine=refine, linked=True), rows, runs, ranking["limits"], ranking,
-                 _idle(runs, np.array([a["round"] for a in away], int)))
+                 _idle(runs, _rounds(rows)))
 
 
 def explore_of(s: studies.Study, kn: Known) -> float:

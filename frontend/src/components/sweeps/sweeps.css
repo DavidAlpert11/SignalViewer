@@ -215,6 +215,7 @@
 .sw-weight { display: inline-flex; gap: 5px; align-items: center; } .sw-weight input { width: 56px; }
 .sw-goal-side { display: flex; flex-direction: column; gap: 8px; }
 .pg-now { margin: 0; }
+.pg-front { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .sw-goal-tabs { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .sw-goal-tabs button[role="tab"] { height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 14px; background: none; color: var(--ink); font: inherit; cursor: pointer; }
 .sw-goal-tabs button[role="tab"].on { border-color: var(--select); background: var(--select-soft); font-weight: 600; }

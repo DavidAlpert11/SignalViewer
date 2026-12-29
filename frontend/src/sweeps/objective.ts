@@ -10,7 +10,8 @@ export interface Term { column: string; direction: "min" | "max"; weight: number
   lo?: number; hi?: number;
   /** a formula column: its formula, in brackets */
   expr?: string }
-export interface StudyObjective { expr: string; sense: "min" | "max"; terms?: Term[]; made?: string }
+export interface StudyObjective { expr: string; sense: "min" | "max"; terms?: Term[]; made?: string;
+  /** the whole front of the terms is looked for, not the one best by their weights (absent: one best) */ front?: boolean }
 
 const NONE: StudyObjective = { expr: "", sense: "min" };
 const short = (v: number) => String(+v.toPrecision(6));
@@ -31,11 +32,11 @@ export function expression(terms: Term[]): string {
 }
 
 /** What to optimise as the study keeps it: nothing, one column (as always), or the weighted sum. */
-export function objectiveOf(terms: Term[]): StudyObjective {
+export function objectiveOf(terms: Term[], front?: boolean): StudyObjective {
   if (!terms.length) return { ...NONE };
   if (terms.length === 1) return { expr: terms[0].expr?.replace(/^\((.*)\)$/s, "$1") ?? ref(terms[0].column), sense: terms[0].direction };
   const made = expression(terms);
-  return { expr: made, sense: "min", terms, made };
+  return { expr: made, sense: "min", terms, made, ...(front ? { front } : {}) };
 }
 
 /** A question's objective from a term, and back (the table's Goal has no word for a term's formula: the column's). */

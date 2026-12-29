@@ -1081,7 +1081,14 @@ export function setPlanTerm(s: Study, column: string, o: { direction?: "" | "min
   if (o.direction === "") terms = terms.filter((x) => x.column !== column);
   else if (o.direction && !terms.some((x) => x.column === column)) terms = [...terms, { column, direction: o.direction, weight: 1 }];
   terms = terms.map((x) => (x.column !== column ? x : { ...x, ...(o.direction ? { direction: o.direction } : {}), ...(o.weight !== undefined ? { weight: Math.max(0, o.weight) } : {}) }));
-  s.tables = [{ ...t, objective: objectiveOf(terms) }, ...s.tables.slice(1)];
+  s.tables = [{ ...t, objective: objectiveOf(terms, t.objective?.front) }, ...s.tables.slice(1)];
+  return s;
+}
+
+/** Of several results to optimise: the whole front, or one best by the weights. */
+export function setFront(s: Study, on: boolean): Study {
+  const t = firstTable(s), terms = termsOf(t?.objective);
+  if (t && terms.length) s.tables = [{ ...t, objective: objectiveOf(terms, on) }, ...s.tables.slice(1)];
   return s;
 }
 
@@ -1094,7 +1101,7 @@ export function setAggregate(s: Study, j: Judge): Study {
 
 /** SM-E17: the scales measured again, on the runs there are now (the next round measures those that have none). */
 export function dropScales(s: Study): Study {
-  s.tables = s.tables.map((t) => { const ts = termsOf(t.objective); return ts.length ? { ...t, objective: objectiveOf(ts.map(({ lo: _l, hi: _h, ...x }) => x)) } : t; });
+  s.tables = s.tables.map((t) => { const ts = termsOf(t.objective); return ts.length ? { ...t, objective: objectiveOf(ts.map(({ lo: _l, hi: _h, ...x }) => x), t.objective?.front) } : t; });
   return s;
 }
 
@@ -1110,7 +1117,7 @@ export function goalUnder<T extends Pick<StudyTable, "constraints" | "objective"
   if (g.drop) out.drop = Object.fromEntries(Object.entries(g.drop).map(([k, v]) => [names[k] ?? k, v]));
   if (g.objective) {
     const ts = termsOf(g.objective);
-    out.objective = ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: names[x.column] ?? x.column, ...(x.expr ? { expr: renameNames(x.expr, names) } : {}) })))
+    out.objective = ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: names[x.column] ?? x.column, ...(x.expr ? { expr: renameNames(x.expr, names) } : {}) })), g.objective.front)
       : { ...g.objective, expr: renameNames(g.objective.expr, names) };
   }
   return out;
@@ -1201,7 +1208,7 @@ export function renameColumn(s: Study, from: string, to: string): Study {
       return { ...rest, ...(rename ? { rename } : {}), ...(t.fill ? { fill: maps(t.fill) } : {}), ...(t.only ? { only: maps(t.only) } : {}),
         roles: key(t.roles), drop: key(t.drop), constraints: t.constraints?.map(say), ...(t.assume ? { assume: t.assume.map((a) => (a === from ? n : a)) } : {}),
         ...(t.params_template ? { params_template: tell(t.params_template) } : {}),
-        ...(t.objective ? { objective: ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: x.column === from ? n : x.column, ...(x.expr ? { expr: say(x.expr) } : {}) }))) : { ...t.objective, expr: say(t.objective.expr) } } : {}) };
+        ...(t.objective ? { objective: ts.length ? objectiveOf(ts.map((x) => ({ ...x, column: x.column === from ? n : x.column, ...(x.expr ? { expr: say(x.expr) } : {}) })), t.objective.front) : { ...t.objective, expr: say(t.objective.expr) } } : {}) };
     }),
     ...(s.options ? { options: tree(s.options) } : {}),
     ...(l ? { launcher: { ...l, ...(l.sources ? { sources: key(l.sources) } : {}), ...(l.submit ? { submit: l.submit.map(tell) } : {}), ...(l.params_template ? { params_template: tell(l.params_template) } : {}) } } : {}),
