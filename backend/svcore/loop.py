@@ -31,7 +31,7 @@ import pandas as pd
 
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
-from svcore.launch import jobs, manager, outside, pace
+from svcore.launch import jobs, manager, outside, pace, told
 from svcore import objective as goals
 from svcore import study as studies
 from svcore import around, branches, estimates, how_far, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
@@ -46,6 +46,7 @@ _MANAGING: Dict[str, Dict[str, Any]] = {}  # in the manager process: study -> wh
 _ENTRY: Dict[str, Dict[str, Any]] = {}     # ... -> its line in the list of what runs (jobs.py)
 _ALONE: Set[str] = set()                   # ... its paused round was stopped: nobody was there
 _WAITS: Dict[str, Tuple[Any, float]] = {}  # ... its paused round: (the pause, when somebody was last there), awake time when both were so
+_SAID: Dict[str, Any] = {}                 # ... the pause that was told
 _LIST_LOCK = threading.RLock()             # ... the line is written by two threads
 ENTRY_EVERY_S = 2.0
 MAX_ROUNDS_UNSAID = 30                     # one press never goes on for ever: a study that sets no number of rounds, runs or hours
@@ -195,6 +196,9 @@ def _listed(key: str, rdir: Optional[str]) -> None:
         _WAITS.pop(key, None)
         return
     since = (paused.get("at"), jobs.somebody_at())
+    if _SAID.get(key) != paused.get("at"):
+        _SAID[key] = paused.get("at")
+        told.paused(e)
     if _WAITS.get(key, (None, 0.0))[0] != since:           # counted in time the computer was awake, from the last of the two
         _WAITS[key] = (since, outside.tick())
     if key not in _ALONE and outside.tick() - _WAITS[key][1] > alone:
@@ -3004,11 +3008,7 @@ def _job(s: studies.Study, action: str, max_rounds: Optional[int], measure_fn: O
 def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
     """The manager process (`study _manage STUDY`): what the app asked, run as its own thread would have. measures: those
     the app may ask for by name (the demo's)."""
-    if manager.PYTHONPATH_WAS in os.environ:           # the runs see the app's environment, not this process's way in
-        was = os.environ.pop(manager.PYTHONPATH_WAS)
-        os.environ.pop("PYTHONPATH", None)
-        if was:
-            os.environ["PYTHONPATH"] = was
+    manager.as_the_app()
     key = os.path.abspath(path)
     asked = manager.read_state(key) or {}
     ask = dict(asked.get("ask") or {})
@@ -3030,6 +3030,7 @@ def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
         with study_lock.running(key):
             manager.tell(key, {**said, "ended": True, "error": str(e)})
         _list_ended(key, ended_at=outside.now(), how="error", error=str(e), unseen=jobs.unseen())
+        told.over(listed, None, None)
         return 1
     sending = "send" in ask
     typed, per = s.launcher.local_workers, s.launcher.extra.get("cores_per_run")
@@ -3057,7 +3058,23 @@ def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
             return 0
         _list_ended(key, ended_at=outside.now(), error=ERRORS.get(key), unseen=jobs.unseen(),
                     how=how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else "sent" if sending and _still_out(key) else (now[-1].get("stop") if now else None) or "done"))
+    _over(listed, by_user=bool(_STOP.get(key)) and not how)
     return 0
+
+
+def _over(e: Dict[str, Any], by_user: bool = False) -> None:
+    """The study's rounds ended, as its line says: told, with the best they left."""
+    s: Optional[studies.Study] = None
+    last: Optional[Dict[str, Any]] = None
+    try:
+        s = studies.load(e["study"])
+        last = next((dict(p, values=named_values(p.get("values"), s)) for p in points(s)[-1:]), None)
+    except (OSError, ValueError):
+        pass
+    told.over(e, s, last, by_user)
+
+
+jobs.FOUND_DEAD = _over
 
 
 PAUSED_ALONE = ("The round paused after its first runs failed alike, nobody answered for an hour, and it was stopped. What came "

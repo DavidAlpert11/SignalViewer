@@ -4,7 +4,8 @@
 since when, the round's counts (cheap to read: nobody works them out again), how it ended. An ended one stays until it is
 dismissed. What the user says of it while it runs - `at_once` (null: by the rule), `cores_per_run`, `priority`, `paused` - is
 in `<id>.asked`, which the manager never writes (`change`); the first two are saved in the study too, one value. The
-`running_settings.json` beside the folder says how many cores of this computer are for runs.
+`running_settings.json` beside the folder is the computer's own: how many of its cores are for runs, and what happens when a study
+ends (told.py) - never a study file's to say.
 
 How many runs a study may have going is asked before each run starts (`slot`), and answered by one pure function (`allot`):
 runs that go on are never cut, a change is taken from the next run that starts."""
@@ -16,7 +17,7 @@ import os
 import threading
 import time
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from svcore import study as studies
 from svcore import study_lock
@@ -86,6 +87,32 @@ def forget_asked(job: str) -> None:
         pass
 
 
+def note(job: str, began: Any, **what: Any) -> bool:
+    """Something more said in an ended line, if it is still there and still the same one. True: it was."""
+    with study_lock.writing(_file(job)):
+        e = _json(_file(job))
+        if e.get("id") != job or not e.get("ended_at") or str(e.get("began")) != str(began):
+            return False
+        write({**e, **what})
+    return True
+
+
+def _died(e: Dict[str, Any]) -> Dict[str, Any]:
+    """The line of a process that is gone: ended here - by one of those who find it at the same moment - and told."""
+    with study_lock.writing(_file(e["id"])):
+        now = read(e["id"]) or e                          # (it may have written its end as it left)
+        if now.get("ended_at") or now.get("pid") != e.get("pid"):
+            return now
+        now.update(ended_at=time.time(), how="died", unseen=True)      # (when it died nobody knows: the next page says it)
+        write(now)
+    if FOUND_DEAD is not None:
+        FOUND_DEAD(now)
+    return now
+
+
+FOUND_DEAD: Optional[Callable[[Dict[str, Any]], None]] = None       # what else is done of one that died: told, kept (loop.py says it)
+
+
 def alive(e: Dict[str, Any]) -> bool:
     pid = int(e.get("pid") or 0)
     if not pid or study_lock.other_boot(e.get("boot")) or not study_lock._pid_alive(pid):
@@ -106,28 +133,48 @@ def entries() -> List[Dict[str, Any]]:
         if e is None:
             continue
         if not e.get("ended_at") and e.get("host") == study_lock.host() and not alive(e):
-            e = read(e["id"]) or e                        # (it may have written its end as it left)
-            if not e.get("ended_at"):
-                e.update(ended_at=time.time(), how="died", unseen=unseen())
-                write(e)
+            e = _died(e)
         out.append(e)
     return sorted(out, key=lambda e: e.get("began") or 0)
 
 
-# ------------------------------------------------------------------ the computer's cores
+# ------------------------------------------------------------------ the computer's settings: its cores, what happens at an end
 
 def settings_file() -> str:
     return os.path.join(os.path.dirname(folder()), "running_settings.json")
 
 
 def settings() -> Dict[str, Any]:
-    """{cores: the computer's cores for runs; set: the user said how many}. Default: every core but one."""
-    try:
-        n = json.loads(read_text(settings_file())).get("cores")
-    except (OSError, ValueError, AttributeError):
-        n = None
+    """{cores: the computer's cores for runs (default: every core but one); set: the user said how many; tell: a notice of the
+    operating system when a study ends (default: yes); command: the user's own, run when one ends ("": none); lang: the page's}"""
+    d = _json(settings_file())
+    n, line = d.get("cores"), d.get("command")
     ok = isinstance(n, int) and not isinstance(n, bool) and n >= 1
-    return {"cores": n if ok else basics.cores_default(), "set": ok}
+    return {"cores": n if ok else basics.cores_default(), "set": ok, "tell": d.get("tell") is not False, "command": line if isinstance(line, str) else "",
+            "lang": "he" if d.get("lang") == "he" else "en"}
+
+
+def _set(**what: Any) -> None:
+    """One of them written; the others stay as they are."""
+    os.makedirs(os.path.dirname(settings_file()), exist_ok=True)
+    with study_lock.writing(settings_file()):
+        atomic_write(settings_file(), json.dumps({**_json(settings_file()), **what}))
+
+
+def set_told(tell: Optional[bool] = None, command: Optional[str] = None) -> None:
+    """What happens when a study ends. None: as it is."""
+    if command is not None and ("\n" in command.strip() or "\0" in command or len(command) > 4000):
+        raise ValueError("The command at a study's end: one line.")
+    _set(**({} if tell is None else {"tell": bool(tell)}), **({} if command is None else {"command": command.strip()}))
+
+
+def speak(lang: str) -> None:
+    """The page's language, for what is said without a page."""
+    if lang in ("en", "he") and lang != settings()["lang"]:
+        try:
+            _set(lang=lang)
+        except OSError:
+            pass
 
 
 def allot(studies_: List[Dict[str, Any]], cores: int) -> Dict[str, int]:
@@ -262,8 +309,7 @@ def set_computer(cores: Optional[int]) -> None:
     """The computer's cores for runs; None: the default again (every core but one)."""
     if cores is not None and (not isinstance(cores, int) or isinstance(cores, bool) or cores < 1):
         raise ValueError(f"The computer's cores for runs: a number from 1, not {cores!r}.")
-    os.makedirs(os.path.dirname(settings_file()), exist_ok=True)
-    atomic_write(settings_file(), json.dumps({"cores": cores}))
+    _set(cores=cores)
 
 
 def pool_size(own: int) -> int:
@@ -318,12 +364,13 @@ _SEEN: Dict[str, float] = {}
 
 def seen(active: bool = False) -> None:
     """An open page of the app asked for something (`page`); active: somebody pressed a key or moved the pointer in it in the
-    last hour (`somebody`). Kept only while something is listed."""
+    last hour (`somebody`)."""
     for name in ("page", "somebody") if active else ("page",):
-        if time.time() - _SEEN.get(name, 0.0) < SEEN_EVERY_S or not os.path.isdir(folder()):
+        if time.time() - _SEEN.get(name, 0.0) < SEEN_EVERY_S:
             continue
         _SEEN[name] = time.time()
         try:
+            os.makedirs(folder(), exist_ok=True)            # (before the first study ever: how that one ends is told once too)
             with open(os.path.join(folder(), name), "w", encoding="utf-8") as f:
                 f.write("")
         except OSError:

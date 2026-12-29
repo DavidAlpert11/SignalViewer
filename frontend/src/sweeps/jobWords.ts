@@ -12,3 +12,8 @@ export const moreFollow = (j: Job): boolean => !!j.limit && !(j.limit.rounds && 
 export const stateWord = (t: TFn, j: Job): string => t(`rnwSt_${j.state ?? "running"}` as TKey);
 /** *Stop after this round* was asked and has not come yet. */
 export const stoppingWords = (t: TFn, j: Job): string => (j.stopping ? t(j.state === "paused" ? "rnwStoppingPaused" : "rnwStopping") : "");
+/** The user's command at a study's end went wrong, in a line. */
+export function commandSaid(t: TFn, c: NonNullable<Job["command_said"]>): string {
+  if (c.late) return t("rnwCommandLate", { n: c.late });
+  return `${c.code === undefined ? t("rnwCommandNot") : t("rnwCommandCode", { n: c.code })}${c.text ? ` \u2068${c.text}\u2069` : ""}`;
+}

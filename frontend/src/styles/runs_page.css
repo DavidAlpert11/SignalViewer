@@ -13,6 +13,10 @@
 .rq-core.off { border-style: dashed; background: repeating-linear-gradient(45deg, transparent 0 3px, var(--line-strong) 3px 5px); }
 .rq-computer-set { display: inline-flex; align-items: center; gap: 6px; }
 .rq-used { color: var(--muted); }
+.rq-ends { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.rq-tell, .rq-command { display: inline-flex; align-items: center; gap: 6px; }
+.rq-command { flex: 0 1 460px; min-width: 260px; }
+.rq-command input { flex: 1; min-width: 0; }
 .rq-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; margin: 8px 0 0; padding: 0; }
 .rq-legend li, .rq-name { display: inline-flex; align-items: center; gap: 6px; }
 .rq-mark { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: var(--r-s); font-size: var(--fs-2xs); font-weight: 700;

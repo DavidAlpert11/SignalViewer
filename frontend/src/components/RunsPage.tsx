@@ -7,8 +7,8 @@ import { useApp } from "../store";
 import { Icon } from "../icons";
 import { atTime, howLong } from "../sweeps/roundNow";
 import { showRunsPage } from "../sweeps/runsPage";
-import { roundOf, stateWord, stoppingWords } from "../sweeps/jobWords";
-import { changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning,
+import { commandSaid, roundOf, stateWord, stoppingWords } from "../sweeps/jobWords";
+import { changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning, whenEnds,
   type Job, type Priority, type RunDetail, type RunLine } from "../running";
 import "../styles/runs_page.css";
 
@@ -32,6 +32,22 @@ function Count({ value, label, ph, cls, disabled, onDone }: { value: number | nu
   };
   return <input type="number" min={1} step={1} className={`rq-num ${cls}`} aria-label={label} title={label} placeholder={ph} disabled={disabled}
     value={text ?? value ?? ""} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); }} />;
+}
+
+/** When a study ends: a notice, and the user's own command (typed: taken when the field is left or Enter is pressed). */
+function WhenEnds({ tell, command }: { tell: boolean; command: string }) {
+  const t = useT();
+  const [text, setText] = useState<string | null>(null);
+  const done = () => { if (text !== null && text.trim() !== command) void whenEnds({ command: text.trim() }); setText(null); };
+  return (
+    <div className="rq-ends">
+      <label className="rq-tell" title={t("rnwTellTip")}><input type="checkbox" checked={tell} onChange={(e) => { void whenEnds({ tell: e.target.checked }); }} /> {t("rnwTell")}</label>
+      <label className="rq-command"><span>{t("rnwCommand")}</span>
+        <input type="text" dir="ltr" spellCheck={false} value={text ?? command} placeholder={t("rnwCommandNone")} title={t("rnwCommandTip")} aria-describedby="rq-command-gets"
+          onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); if (e.key === "Escape") setText(null); }} /></label>
+      <span className="hint" id="rq-command-gets">{t("rnwCommandGets")} <bdi dir="ltr">SV_STUDY, SV_STUDY_NAME, SV_ENDED, SV_BEST</bdi></span>
+    </div>
+  );
 }
 
 /** The computer: a square a core (more than 64: a bar) - whose it is, free, or not for runs. */
@@ -58,6 +74,7 @@ function Computer({ jobs, marks }: { jobs: Job[]; marks: Map<string, Mark> }) {
         <span className="rq-used" data-used={used} data-free={free}>{said}</span>
       </div>
       {!!jobs.length && <ul className="rq-legend">{jobs.map((j) => <li key={j.id}><Chip m={marks.get(j.id)!} /><bdi>{nameOf(j)}</bdi></li>)}</ul>}
+      <WhenEnds tell={c.tell} command={c.command} />
     </section>
   );
 }
@@ -198,6 +215,7 @@ function Ended({ j }: { j: Job }) {
         </span>
       </div>
       {j.error && <p className="rq-note" dir="auto">{j.error.split("\n")[0]}</p>}
+      {j.command_said && <p className="rq-note rnw-command-said">{commandSaid(t, j.command_said)}</p>}
     </li>
   );
 }

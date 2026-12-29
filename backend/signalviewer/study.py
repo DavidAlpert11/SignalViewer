@@ -747,6 +747,10 @@ def cmd_running(a: argparse.Namespace) -> int:
     try:
         if a.computer_cores is not None:
             jobs.set_computer(None if a.computer_cores == "default" else int(a.computer_cores))
+        if a.at_end_run and not a.yes:
+            return _err("This command will be run on this computer whenever a study ends: add --yes to set it.")
+        if a.notices or a.at_end_run is not None:
+            jobs.set_told(None if a.notices is None else a.notices == "on", a.at_end_run)
         what: Dict[str, object] = {}
         if a.runs is not None:
             what["at_once"] = None if a.runs == "rule" else int(a.runs)
@@ -780,6 +784,7 @@ def cmd_running(a: argparse.Namespace) -> int:
         return EXIT_OK
     c = out["computer"]
     print(f"This computer: {c['cores']} of {c['of']} cores for runs; {out['used']} used now.")
+    print(f"When a study ends: a notice {'on' if c['tell'] else 'off'}" + (f", then: {c['command']}" if c["command"] else "") + ".")
     for e in out["running"]:
         print(f"  {e['id']}  {e.get('name')}: {e['state']}, round {e.get('round') or 0}, {e.get('done') or 0} of {e.get('sent') or 0} done, "
               f"runs at once {e.get('at_once') or 'by the rule'} x {e.get('cores_per_run') or 1} core(s), priority {e.get('priority')}")
@@ -910,6 +915,10 @@ def add_commands(sub, prefix: str = "") -> None:
     p.add_argument("--stop", action="store_true", help="stop after the round")
     p.add_argument("--stop-now", action="store_true", help="end its runs now")
     p.add_argument("--computer-cores", metavar="N|default", help="the cores of this computer that are for runs (default: every core but one)")
+    p.add_argument("--notices", choices=["on", "off"], help="a notice of the operating system when a study ends and the app is closed")
+    p.add_argument("--at-end-run", metavar="COMMAND", help="a command run when a study ends (not when you stop it); it is told SV_STUDY, SV_STUDY_NAME, "
+                                                           "SV_ENDED, SV_BEST. Needs --yes; \"\": none")
+    p.add_argument("--yes", action="store_true", help="with --at-end-run: it may be run")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     p = add("pool")
     p.add_argument("study", help="the .svstudy.json file")
@@ -944,6 +953,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if argv[:1] == ["_manage"]:       # the app's own manager process (svcore/launch/manager.py): not a command of the user's
         demo, loop = _loops()
         return loop.manage(argv[1], argv[2] if len(argv) > 2 else "", {"demo": demo.measure})
+    if argv[:1] == ["_told"]:         # what is said when a study ends (svcore/launch/told.py)
+        return _loops()[1].told.main()
     a = parser().parse_args(argv)
     return a.fn(a)
 

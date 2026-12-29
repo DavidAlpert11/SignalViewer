@@ -424,9 +424,11 @@ def rounds_release():
 
 
 @router.get("/api/sweeps/running")
-def running_list():
-    """What runs in the background on this computer (svcore/launch/jobs.py `view`), and what ended and was not dismissed."""
+def running_list(lang: str = ""):
+    """What runs in the background on this computer (svcore/launch/jobs.py `view`), and what ended and was not dismissed. lang:
+    the page's, for what is said when no page is open."""
     jobs.seen()
+    jobs.speak(lang)
     return jobs.view()
 
 
@@ -455,6 +457,20 @@ class CoresReq(BaseModel):
 def running_cores(req: CoresReq):
     try:
         jobs.set_computer(req.cores)
+    except (OSError, ValueError) as e:
+        fail(409, str(e))
+    return jobs.view()
+
+
+class ToldReq(BaseModel):
+    tell: Optional[bool] = None            # a notice of the operating system when a study ends with no page open; None: as it is
+    command: Optional[str] = None          # the user's own command, run when a study ends ("": none)
+
+
+@router.post("/api/sweeps/running/told")
+def running_told(req: ToldReq):
+    try:
+        jobs.set_told(req.tell, req.command)
     except (OSError, ValueError) as e:
         fail(409, str(e))
     return jobs.view()
@@ -503,7 +519,7 @@ def running_seen(req: SeenReq):
     for e in jobs.entries():
         if e.get("ended_at") and e["id"] in req.ids:
             if req.keep:
-                jobs.write({**e, "unseen": False})
+                jobs.note(e["id"], e.get("began"), unseen=False)
             else:
                 jobs.remove(e["id"])
     return running_list()
