@@ -8,6 +8,7 @@ once, and nothing here - no such program, no screen, a command that hangs - can 
 file somebody else may have written: it is handed over by an environment variable or as an argument, never put into a script."""
 from __future__ import annotations
 
+import ctypes
 import html
 import json
 import os
@@ -149,13 +150,12 @@ def keep(e: Dict[str, Any]) -> None:
         with study_lock.writing(history_file()):
             try:
                 had = _kept()
-            except OSError:
+                if line.get("began") is not None and any((x.get("id"), x.get("began")) == (line.get("id"), line["began"]) for x in had):
+                    return
+                atomic_write(history_file(), "".join(json.dumps(x, ensure_ascii=False, default=str) + "\n" for x in [*had, line][-KEPT_LINES:]))
+            except OSError:                                   # (Windows: somebody reads it at this moment, and it can be neither read nor replaced)
                 with open(history_file(), "a", encoding="utf-8") as f:
                     f.write("\n" + json.dumps(line, ensure_ascii=False, default=str) + "\n")
-                return
-            if line.get("began") is not None and any((x.get("id"), x.get("began")) == (line.get("id"), line["began"]) for x in had):
-                return
-            atomic_write(history_file(), "".join(json.dumps(x, ensure_ascii=False, default=str) + "\n" for x in [*had, line][-KEPT_LINES:]))
     except OSError:
         pass
 
@@ -253,7 +253,6 @@ def no_path(path: str) -> bool:
 def _short_path(path: str) -> str:
     """Windows: the path in short names (8.3); as it is where the disk keeps none."""
     try:
-        import ctypes
         out = ctypes.create_unicode_buffer(32768)
         n = ctypes.windll.kernel32.GetShortPathNameW(path, out, len(out))        # type: ignore[attr-defined]
         return out.value if 0 < n < len(out) else path
