@@ -147,7 +147,7 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     _next_round(pg, "next")
     pg.locator(".lp-genetic-on").check()                                       # genetic is Advanced's
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
-    pg.locator(".lp-run-mode").select_option("converge")
+    pg.locator(".lp-run-mode [value=converge]").check()
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
     _field(pg, ".lp-stop-rounds", "2")
     pg.wait_for_function("window.__svStudy.state().study.next.stop?.max_rounds === 2")

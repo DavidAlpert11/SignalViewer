@@ -1,22 +1,53 @@
-/* SWP-5: the run bar (RunBar.tsx) at the bottom of the Run step: the page scrolls over it and ends above it. */
+/* SWP-5: the run bar (RunBar.tsx, PlanLine.tsx) at the bottom of the Run step: the page scrolls over it and ends above it. */
 .rn > .sw-center:has(.rb-slot) { padding: 0; gap: 0; overflow: hidden; }
 .rn > .sw-center > .sw-run:has(> .rb-slot) { gap: 0; }
 .rn .sw-run > .rb-page { flex: 1 1 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: var(--sp-2); padding: 10px 12px; }
 .rb-page > * { flex: none; }
 
-.rb.rn-go { --rb-beside: 11em; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--sp-4);
-  min-height: 68px; padding: var(--sp-1_5) var(--sp-4); background: var(--panel); border-top: 1px solid var(--line-strong); }
-.rb-words { display: flex; flex-direction: column; align-items: flex-end; min-width: 0; text-align: end; }
-.rb-said { font-weight: 600; color: var(--ink-strong); overflow-wrap: anywhere; }
-.rb-sub { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 var(--sp-2); color: var(--muted); font-variant-numeric: tabular-nums; }
-.rb-sub > * + *:not(.rb-mode)::before { content: "· "; }
-.rb-why { color: var(--warn); text-align: end; white-space: normal; }
-.rb-mode { display: inline-flex; align-items: center; gap: var(--sp-1); }
-.rb-mode select { max-width: 100%; }
 /* three columns, the outer two as wide as each other: the round button is in the middle, and stays there */
-.rb-mid { display: grid; grid-template-columns: var(--rb-beside) minmax(64px, auto) var(--rb-beside); align-items: center; justify-items: center; }
-.rb-mid > * { grid-row: 1; grid-column: 2; }
-.rb-mid > .rb-beside { grid-column: 3; justify-self: start; }
+.rb.rn-go { --rb-beside: 10.5em; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--sp-1) var(--sp-3);
+  min-height: 72px; padding: var(--sp-1_5) var(--sp-3); background: var(--panel); border-top: 1px solid var(--line-strong); }
+.rb-above { grid-column: 1 / -1; min-width: 0; }
+.rb .su-in.num { width: 4.4em; flex: none; }
+.rb .su-in.num.rb-runs-n { width: 5.4em; }
+.rb select { max-width: 100%; }
+.rb select.tk-how { width: 11em; }
+
+/* before the button: what a round is */
+.rb-words { display: flex; flex-direction: column; align-items: flex-end; gap: var(--sp-1); min-width: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
+.rb-words .rb-plan { flex-direction: column; align-items: flex-end; flex-wrap: nowrap; gap: var(--sp-1); max-width: 100%; }
+.rb-line { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px var(--sp-1_5); max-width: 100%; }
+.rb-line:empty { display: none; }
+.rb-said { font-weight: 600; color: var(--ink-strong); }
+.rb-at-once, .rb-way, .rb-apart, .rb-after { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.rb-advice, .rb-only { color: var(--muted); font-size: var(--fs-s); }
+.rb-why { color: var(--warn); text-align: end; white-space: normal; }
+
+/* after it: how many rounds - four choices, all in sight -, what they come to, the rest */
+.rb-side { display: flex; flex-wrap: wrap; align-content: center; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.rb-ends, .rb-tools { display: contents; }
+.lp-run-mode { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.rb-end { display: inline-flex; align-items: center; gap: var(--sp-1); padding: 1px var(--sp-1_5); border: 1px solid var(--line); border-radius: var(--r-s); cursor: pointer; white-space: nowrap; }
+.rb-end.on { border-color: var(--select); background: var(--select-soft); color: var(--ink-strong); }
+.rb-end input[type="radio"] { margin: 0; }
+.rb-end .su-in { padding-block: 0; }
+.rb-total, .rb-time { color: var(--muted); font-size: var(--fs-s); }
+/* *stop*: its fields open above the bar */
+.rb .lp-stop-when { position: relative; }
+.rb .lp-stop-when > summary { list-style: none; cursor: pointer; padding: 1px var(--sp-1_5); border: 1px solid var(--line-strong); border-radius: var(--r-s); }
+.rb .lp-stop-when > summary::-webkit-details-marker { display: none; }
+.rb .lp-stop-body { position: absolute; bottom: calc(100% + 6px); inset-inline-end: 0; z-index: 30; width: max-content; max-width: 340px; padding: var(--sp-2) var(--sp-3); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: var(--shadow, 0 12px 32px rgba(0, 0, 0, .18)); }
+.rb .lp-stop-body .su-in.num { width: 100%; }
+.rb-far { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); color: var(--ink); font-variant-numeric: tabular-nums; }
+.rb-round { font-weight: 600; color: var(--ink-strong); }
+.rb-state { color: var(--warn); }
+
+/* the middle: the round button, and beside it, while a round runs, the two stops */
+.rb-mid { display: grid; grid-template-columns: auto; align-items: center; justify-items: center; min-width: 76px; }
+.rb[data-running="1"] .rb-mid { grid-template-columns: var(--rb-beside) minmax(64px, auto) var(--rb-beside); }
+.rb-mid > * { grid-row: 1; grid-column: 1; }
+.rb[data-running="1"] .rb-mid > .rb-play { grid-column: 2; }
+.rb[data-running="1"] .rb-mid > .rb-beside { grid-column: 3; justify-self: start; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); }
 /* the round button and its word are one press; the disc alone is painted */
 .rb .rb-play.btn { display: inline-flex; flex-direction: column; align-items: center; gap: 1px; height: auto; padding: 0 var(--sp-2); border: 0; border-radius: var(--r-card);
   background: none; color: var(--ink-strong); font-weight: 600; white-space: nowrap; }
@@ -24,10 +55,9 @@
 .rb .rb-play.btn[aria-disabled=true] { opacity: .45; cursor: pointer; }
 .rb-disc { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--select); color: var(--ink-strong); }
 .rb .rb-play.primary .rb-disc { background: var(--select); color: var(--select-ink); }
-.rb .rb-disc svg { width: 26px; height: 26px; }
-.rb-side { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); min-width: 0; }
-.rb-far { color: var(--ink); font-variant-numeric: tabular-nums; flex-basis: 100%; }
+.rb .rb-disc svg { width: 26px; height: 26px; stroke-width: 3; }
 .rb-progress { position: absolute; top: -1px; inset-inline: 0; height: 3px; background: var(--line); }
 .rb-progress i { display: block; height: 100%; background: var(--select); transition: width .3s; }
+.rn-where { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-1_5); }
 /* a narrow window: the words shorten, the button stays */
-@media (max-width: 1100px) { .rb.rn-go { --rb-beside: 8.5em; gap: var(--sp-2); padding-inline: var(--sp-2); } .rb-long { display: none; } }
+@media (max-width: 1100px) { .rb.rn-go { --rb-beside: 8.5em; gap: var(--sp-2); padding-inline: var(--sp-2); font-size: var(--fs-s); } .rb-long { display: none; } }

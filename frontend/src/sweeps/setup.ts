@@ -510,7 +510,7 @@ export function setMerge(s: Study, o: { by?: MergeBy; file?: string; command?: s
 export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | null; command?: string; snap?: boolean;
   stop?: Partial<Record<keyof StopRules, number | null>>; genetic?: Partial<Record<keyof GeneticSettings, number | null>>;
   hand?: { envelope?: Record<string, string>; pick?: RoundPick | null };
-  branch?: { label: string; stopped: boolean }; branchRule?: { pct?: number | null; rounds?: number | null }; batch?: number; run?: "round" | "converge" }): Study {
+  branch?: { label: string; stopped: boolean }; branchRule?: { pct?: number | null; rounds?: number | null }; batch?: number; batchIn?: "combos" | "runs"; run?: "round" | "rounds" | "runs" | "converge"; rounds?: number; runs?: number }): Study {
   const n = { ...(s.next ?? {}) };
   if (o.branch) {                        // SX3: a branch stopped / started again by hand
     const b = { ...(n.branches ?? {}) };
@@ -539,7 +539,10 @@ export function setNext(s: Study, o: { strategy?: Strategy; pick?: RoundPick | n
   if (o.strategy) { if (o.strategy === "near") delete n.strategy; else n.strategy = o.strategy; }
   if (o.pick !== undefined) { if (o.pick) n.pick = o.pick; else delete n.pick; }
   if (o.batch !== undefined) n.batch = o.batch;
-  if (o.run !== undefined) { if (o.run === "converge") n.run = o.run; else delete n.run; }
+  if (o.run !== undefined) { if (o.run === "round") delete n.run; else n.run = o.run; }
+  if (o.rounds !== undefined) n.rounds = o.rounds;                    // SWP-5: how many rounds, or runs in all
+  if (o.runs !== undefined) n.runs = o.runs;
+  if (o.batchIn !== undefined) { if (o.batchIn === "runs") n.batch_in = "runs"; else delete n.batch_in; }
   if (o.command !== undefined || o.snap !== undefined) {
     const e = { ...(n.external ?? {}) };
     if (o.command !== undefined) e.command = splitCommand(o.command);

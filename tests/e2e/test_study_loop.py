@@ -324,7 +324,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='a'] .pl-text\")?.value === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
     _flow(pg, "next")
     pg.locator(".lp-strategy").select_option("pool")
-    pg.locator(".lp-run-mode").select_option("converge")
+    pg.locator(".lp-run-mode [value=converge]").check()
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
     _field(pg, ".lp-stop-rounds", "1")
     pg.wait_for_function("window.__svStudy.state().study.next.stop?.max_rounds === 1")
@@ -342,7 +342,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
     _field(pg, ".lp-gen-seed", "7")
     pg.wait_for_function("window.__svStudy.state().study.next.genetic?.seed === 7")
-    pg.locator(".lp-run-mode").select_option("round")
+    pg.locator(".lp-run-mode [value=round]").check()
     pg.locator(".lp-next").click()
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()

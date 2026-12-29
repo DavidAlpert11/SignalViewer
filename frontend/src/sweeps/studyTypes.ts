@@ -95,8 +95,11 @@ export interface Study extends Extra {
     strategy?: Strategy; strategy_before?: Strategy; pick?: RoundPick | null; external?: { command?: string[]; snap?: boolean }; stop?: StopRules | null;
     /** EV6: the genetic algorithm (absent: population = batch, mutation 0.3, elite 2, seed 0) */
     genetic?: GeneticSettings;
-    /** SWP-1: what the Run screen's button does after round 1 - one round, or round after round until a stop condition (absent: one) */
-    run?: "round" | "converge";
+    /** SWP-1 / SWP-5: what one press of Run makes - one round (absent), `rounds` rounds, `runs` runs in all, or round after
+     *  round until a stop condition */
+    run?: "round" | "rounds" | "runs" | "converge"; rounds?: number; runs?: number;
+    /** SWP-5: `batch` was typed as a number of runs (the field shows runs) */
+    batch_in?: "runs";
     /** SX3: the branches of the design choices stopped (by hand, or by the rule - `why`), by label */
     branches?: Record<string, { stopped?: boolean; why?: string }>;
     /** SX3: a branch stopped when its best is worse than the best branch's by more than pct % for `rounds` rounds */

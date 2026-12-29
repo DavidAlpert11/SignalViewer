@@ -61,7 +61,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     pg.wait_for_selector(".su-ready", state="detached")
     # 3 the results are where a new study puts them; round 1 says how much of everything it is, and takes all of it
     pg.locator(".sw-run .tk-how").select_option("first")
-    _field(pg, ".sw-run .tk .tk-n", "3")
+    _field(pg, ".sw-run .tk-n", "3")
     pg.locator(".rc-math", has_text="The first 3 of 4 combinations").wait_for()
     pg.locator(".rn-run-all[data-runs='8']", has_text="Run all: 8 runs").wait_for()
     pg.locator(".sw-run .tk-how").select_option("all")
@@ -170,7 +170,7 @@ def test_a_csv_out_changed_and_in_again_and_the_changes_of_another_proposal(pg):
     pg.locator(".toast", has_text="Line 1: gust is no input of this study").wait_for()
     assert pg.locator(".rt-said[data-changed='1'][data-off='4']").count() == 1
     # the proposal changed under them: the changes are not used, and it says so; back to it, they are there
-    _field(pg, ".tk .tk-n", "3")
+    _field(pg, ".tk-n", "3")
     pg.wait_for_selector(".rc-run[data-runs='6']")
     assert "your 5 earlier changes" in pg.locator(".rt-stale").inner_text()
     pg.evaluate("document.activeElement?.blur()")

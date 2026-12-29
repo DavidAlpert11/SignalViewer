@@ -7,6 +7,7 @@ import { useApp } from "../store";
 import { Icon } from "../icons";
 import { atTime, howLong } from "../sweeps/roundNow";
 import { showRunsPage } from "../sweeps/runsPage";
+import { roundOf, stateWord, stoppingWords } from "../sweeps/jobWords";
 import { changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning,
   type Job, type Priority, type RunDetail, type RunLine } from "../running";
 import "../styles/runs_page.css";
@@ -74,12 +75,6 @@ function Progress({ j, lang, t }: { j: Job; lang: Lang; t: TFn }) {
   );
 }
 
-/** "2", or "2 of 5" when this press has a number of rounds. */
-function roundSaid(t: TFn, j: Job): string {
-  const k = j.round ?? 0, of = j.limit?.rounds;
-  return of && j.first_round ? t("rnwRoundOf", { k, of: j.first_round - 1 + of }) : k ? String(k) : "";
-}
-
 /** A line's name, state, progress and round - the same for what runs and what ended. */
 function Head({ j, m, state }: { j: Job; m: Mark | undefined; state: React.ReactNode }) {
   const t = useT();
@@ -89,7 +84,7 @@ function Head({ j, m, state }: { j: Job; m: Mark | undefined; state: React.React
       <span className="rq-cell rq-name">{m && <Chip m={m} />}<b title={j.study}><bdi>{nameOf(j)}</bdi></b></span>
       <span className="rq-cell rq-state">{state}</span>
       <Progress j={j} lang={lang} t={t} />
-      <span className="rq-cell rq-round">{roundSaid(t, j)}</span>
+      <span className="rq-cell rq-round">{roundOf(t, j)}</span>
     </>
   );
 }
@@ -151,7 +146,7 @@ function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
       <div className="rq-line">
         <button className="iconbtn rq-twist" aria-expanded={open} title={t("rnwOpenLine")} aria-label={t("rnwOpenLine")} onClick={() => setOpen(!open)}>
           <span aria-hidden="true">{open ? "▾" : "▸"}</span></button>
-        <Head j={j} m={m} state={<span className={`rq-badge ${state}`}>{t(`rnwSt_${state}` as TKey)}</span>} />
+        <Head j={j} m={m} state={<span className={`rq-badge ${state}`}>{stateWord(t, j)}</span>} />
         <span className="rq-cell rq-time">{left !== null && <><span>{t("rnwLeft", { time: howLong(t, left) })}</span><span className="hint">{t("rnwEndsAt", { at: atTime(j.ends_at!, lang) })}</span></>}</span>
         <span className="rq-cell rq-set">
           <span className="rq-set-fields">
@@ -181,7 +176,7 @@ function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
           <Act cls="rnw-results" label={t("rnwResults")} icon={Icon.Star} onClick={() => { void showStudy(j, "results"); }} />
         </span>
       </div>
-      {j.stopping && <p className="rq-note rnw-stopping">{t(state === "paused" ? "rnwStoppingPaused" : "rnwStopping")}</p>}
+      {j.stopping && <p className="rq-note rnw-stopping">{stoppingWords(t, j)}</p>}
       {state === "stuck" && <p className="rq-note rnw-waits">{t("pausedWaits")}{" "}<button className="btn outline sm rnw-anyway" onClick={() => { void goOnAnyway(j); }}>{t("rnwGoAnyway")}</button></p>}
       {open && <Open j={j} />}
     </li>
