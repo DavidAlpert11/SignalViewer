@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { fmtInt, useT } from "../i18n";
 import { useApp } from "../store";
 import { nameOf, openRuns, useRunning, watchRunning } from "../running";
+import { waitsWords } from "../sweeps/jobWords";
 import "../styles/runs_status.css";
 
 export default function RunningInBackground() {
@@ -10,11 +11,12 @@ export default function RunningInBackground() {
   const lang = useApp((s) => s.lang);
   const running = useRunning((s) => s.data?.running);
   useEffect(watchRunning, []);
-  const one = running?.length === 1 ? running[0] : null;
+  const going = running?.filter((j) => !j.begin) ?? [], waits = running?.find((j) => j.begin);
+  const one = going.length === 1 ? going[0] : null;
   return (
     <>
       {!!running?.length && <button className="linklike status-runs" data-n={running.length} onClick={openRuns} title={t("rnwOpen")}>
-        ▶ {one ? t("rnwOne", { name: nameOf(one), k: one.round ?? 0, done: fmtInt(one.done ?? 0, lang), of: fmtInt(one.sent ?? 0, lang) }) : t("rnwMany", { n: running.length })}</button>}
+        ▶ {one ? t("rnwOne", { name: nameOf(one), k: one.round ?? 0, done: fmtInt(one.done ?? 0, lang), of: fmtInt(one.sent ?? 0, lang) }) : going.length ? t("rnwMany", { n: going.length }) : t("rnwOneWaits", { name: `\u2068${nameOf(waits!)}\u2069`, when: waitsWords(t, waits!.begin!, lang) })}</button>}
     </>
   );
 }

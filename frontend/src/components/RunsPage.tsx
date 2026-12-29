@@ -7,9 +7,9 @@ import { useApp } from "../store";
 import { Icon } from "../icons";
 import { atTime, howLong } from "../sweeps/roundNow";
 import { showRunsPage } from "../sweeps/runsPage";
-import { roundOf, stateWord, stoppingWords } from "../sweeps/jobWords";
-import { changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning,
-  type Job, type Priority, type RunDetail, type RunLine } from "../running";
+import { commandSaid, roundOf, stateWord, stoppingWords, waitsWords } from "../sweeps/jobWords";
+import { beginNow, changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, openRan, ranWith, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning, whatRan, whenEnds,
+  type Job, type Priority, type Ran, type RunDetail, type RunLine } from "../running";
 import "../styles/runs_page.css";
 
 const COLOURS = ["var(--info)", "var(--amber)", "var(--role-output)", "var(--role-mc)", "var(--ok)", "var(--warn)"];
@@ -32,6 +32,22 @@ function Count({ value, label, ph, cls, disabled, onDone }: { value: number | nu
   };
   return <input type="number" min={1} step={1} className={`rq-num ${cls}`} aria-label={label} title={label} placeholder={ph} disabled={disabled}
     value={text ?? value ?? ""} onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); }} />;
+}
+
+/** When a study ends: a notice, and the user's own command (typed: taken when the field is left or Enter is pressed). */
+function WhenEnds({ tell, command }: { tell: boolean; command: string }) {
+  const t = useT();
+  const [text, setText] = useState<string | null>(null);
+  const done = () => { if (text !== null && text.trim() !== command) void whenEnds({ command: text.trim() }); setText(null); };
+  return (
+    <div className="rq-ends">
+      <label className="rq-tell" title={t("rnwTellTip")}><input type="checkbox" checked={tell} onChange={(e) => { void whenEnds({ tell: e.target.checked }); }} /> {t("rnwTell")}</label>
+      <label className="rq-command"><span>{t("rnwCommand")}</span>
+        <input type="text" dir="ltr" spellCheck={false} value={text ?? command} placeholder={t("rnwCommandNone")} title={t("rnwCommandTip")} aria-describedby="rq-command-gets"
+          onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); if (e.key === "Escape") setText(null); }} /></label>
+      <span className="hint" id="rq-command-gets">{t("rnwCommandGets")} <bdi dir="ltr">SV_STUDY, SV_STUDY_NAME, SV_ENDED, SV_BEST</bdi></span>
+    </div>
+  );
 }
 
 /** The computer: a square a core (more than 64: a bar) - whose it is, free, or not for runs. */
@@ -57,7 +73,8 @@ function Computer({ jobs, marks }: { jobs: Job[]; marks: Map<string, Mark> }) {
           <Count cls="rq-cores-n" label={t("rnwCoresLabel")} value={c.cores} onDone={(v) => { void computerCores(v); }} />{" "}{t("rnwCoresOf", { of: c.of })}</span>
         <span className="rq-used" data-used={used} data-free={free}>{said}</span>
       </div>
-      {!!jobs.length && <ul className="rq-legend">{jobs.map((j) => <li key={j.id}><Chip m={marks.get(j.id)!} /><bdi>{nameOf(j)}</bdi></li>)}</ul>}
+      {jobs.some((j) => !j.begin) && <ul className="rq-legend">{jobs.filter((j) => !j.begin).map((j) => <li key={j.id}><Chip m={marks.get(j.id)!} /><bdi>{nameOf(j)}</bdi></li>)}</ul>}
+      <WhenEnds tell={c.tell} command={c.command} />
     </section>
   );
 }
@@ -133,6 +150,30 @@ function Open({ j }: { j: Job }) {
   );
 }
 
+/** One that waits to begin: until when or for whom, *Start now* and *Cancel*. */
+function Waits({ j, m }: { j: Job; m: Mark }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  return (
+    <li className="rq-row rnw-row" data-id={j.id} data-state="begins" data-name={nameOf(j)}>
+      <div className="rq-line">
+        <span className="rq-twist" />
+        <span className="rq-cell rq-name"><Chip m={m} /><b title={j.study}><bdi>{nameOf(j)}</bdi></b></span>
+        <span className="rq-cell rq-waits" title={t("rnwWaitsTip")}><span className="rq-badge begins">{waitsWords(t, j.begin!, lang)}</span></span>
+        <span className="rq-cell rq-acts rq-waits-acts">
+          <button className="btn outline sm rnw-begin-now" onClick={() => { void beginNow(j); }}>{t("rnwStartNow")}</button>
+          <button className="btn outline sm rnw-cancel" title={t("rnwCancelTip")} onClick={() => { void stopRun(j, true); }}>{t("rnwCancel")}</button>
+          <Act cls="rnw-show" label={t("rnwShow")} icon={Icon.Eye} onClick={() => { void showStudy(j, "next"); }} />
+        </span>
+      </div>
+    </li>
+  );
+}
+const After = ({ j }: { j: Job }) => {
+  const t = useT();
+  return j.after ? <p className="rq-note rnw-after">{t("rnwAfterSaid", { name: `\u2068${j.after.name}\u2069`, why: t(`rnwEnd_${j.after.how || "done"}` as TKey) })}</p> : null;
+};
+
 function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -176,6 +217,7 @@ function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
           <Act cls="rnw-results" label={t("rnwResults")} icon={Icon.Star} onClick={() => { void showStudy(j, "results"); }} />
         </span>
       </div>
+      <After j={j} />
       {j.stopping && <p className="rq-note rnw-stopping">{stoppingWords(t, j)}</p>}
       {state === "stuck" && <p className="rq-note rnw-waits">{t("pausedWaits")}{" "}<button className="btn outline sm rnw-anyway" onClick={() => { void goOnAnyway(j); }}>{t("rnwGoAnyway")}</button></p>}
       {open && <Open j={j} />}
@@ -198,11 +240,51 @@ function Ended({ j }: { j: Job }) {
         </span>
       </div>
       {j.error && <p className="rq-note" dir="auto">{j.error.split("\n")[0]}</p>}
+      <After j={j} />
+      {j.command_said && <p className="rq-note rnw-command-said">{commandSaid(t, j.command_said)}</p>}
     </li>
   );
 }
 
-const ORDER = { running: 0, waiting: 1, paused: 1, stuck: 1 } as const;
+/** What ran in the last 30 days: asked for when it is opened, and again when something ends. */
+function WhatRan({ ended }: { ended: number }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const [open, setOpen] = useState(false);
+  const [ran, setRan] = useState<Ran[] | null>(null);
+  const [words, setWords] = useState("");
+  const [all, setAll] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let on = true;
+    void whatRan().then((x) => { if (on && x) setRan(x); });
+    return () => { on = false; };
+  }, [open, ended]);
+  const found = ranWith(ran ?? [], words), shown = all ? found : found.slice(0, RAN_SHOWN);
+  return (
+    <details className="rq-ran" onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><b>{t("rnwRan")}</b> <span className="hint">{t("rnwRanDays")}</span></summary>
+      {ran && !ran.length && <p className="hint rq-ran-none">{t("rnwRanNone")}</p>}
+      {!!ran?.length && <>
+        <input type="search" className="rq-ran-find" value={words} placeholder={t("rnwRanFind")} aria-label={t("rnwRanFind")} onChange={(e) => setWords(e.target.value)} />
+        {found.length ? <div className="rq-ran-scroll"><table className="rq-ran-table">
+          <thead><tr><th>{t("rnwColStudy")}</th><th>{t("rnwRanWhen")}</th><th>{t("rnwRanLong")}</th><th>{t("rnwRanRuns")}</th><th>{t("rnwRanHow")}</th><th>{t("rnwRanBest")}</th></tr></thead>
+          <tbody>{shown.map((x) => <tr key={`${x.id}-${x.ended_at}`} data-name={nameOf(x)} data-how={x.how}>
+            <td><button className="linklike rq-ran-open" title={x.study} onClick={() => { void openRan(x); }}><bdi>{nameOf(x)}</bdi></button></td>
+            <td>{atTime(x.ended_at, lang)}</td>
+            <td>{x.began ? howLong(t, Math.max(0, x.ended_at - x.began)) : ""}</td>
+            <td>{fmtInt(x.runs ?? 0, lang)}{x.failed_runs ? ` · ${t("rnwFailed", { n: fmtInt(x.failed_runs, lang) })}` : ""}</td>
+            <td title={x.error || undefined}>{endedWhy(x)}</td>
+            <td className="rq-ran-best"><bdi dir="ltr" title={x.best}>{x.best}</bdi></td></tr>)}</tbody></table></div>
+          : <p className="hint">{t("rnwRanNotFound")}</p>}
+        {found.length > shown.length && <button className="linklike rq-ran-all" onClick={() => setAll(true)}>{t("rnwRanAll", { n: fmtInt(found.length, lang) })}</button>}
+      </>}
+    </details>
+  );
+}
+const RAN_SHOWN = 50;
+
+const ORDER = { running: 0, waiting: 1, paused: 1, stuck: 1, begins: 2 } as const;
 
 /** What runs, then what waits - kept in place while a field or a menu of the list is in use. */
 function useOrdered(jobs: Job[]): [Job[], { onFocus: () => void; onBlur: (e: React.FocusEvent) => void }] {
@@ -242,12 +324,13 @@ export default function RunsPage({ back }: { back: boolean }) {
           <span className="rq-cell rq-progress">{t("rnwColDone")}</span><span className="rq-cell rq-round">{t("rnwColRound")}</span><span className="rq-cell rq-time">{t("rnwColTime")}</span>
           <span className="rq-cell rq-set">{t("rnwColAtOnce")}</span><span className="rq-cell rq-priority">{t("rnwPriority")}</span><span className="rq-cell rq-acts" />
         </div>
-        <ul className="rq-list" {...keep}>{running.map((j) => <Line key={j.id} j={j} m={marks.get(j.id)!} now={now} />)}</ul>
+        <ul className="rq-list" {...keep}>{running.map((j) => (j.begin ? <Waits key={j.id} j={j} m={marks.get(j.id)!} /> : <Line key={j.id} j={j} m={marks.get(j.id)!} now={now} />))}</ul>
         {!!ended.length && <>
           <p className="rq-ended-head"><b>{t("rnwEndedHead")}</b><button className="btn outline sm rq-clear" onClick={() => { void clearEnded(ended); }}>{t("rnwClear")}</button></p>
           <ul className="rq-list">{ended.map((j) => <Ended key={j.id} j={j} />)}</ul>
         </>}
       </div>}
+      {data && <WhatRan ended={Math.max(0, ...ended.map((j) => j.ended_at ?? 0))} />}
     </div>
   );
 }

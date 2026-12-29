@@ -19,8 +19,8 @@ export function overSaid(t: TFn, r: StartedOver | undefined): string {
 type Act = "next" | "run" | "stop" | "stop_now" | "go_on" | "reset";
 
 /** One of the loop's actions, with what it asks first: a place for the study, what Reset means, emptying the folder.
- *  shown (RN-2): the proposal the table shows - what is sent is that one, or nothing. manual: another round than the next (*Run the 4 again*). */
-export async function loopAct(t: TFn, a: Act, shown?: string, manual?: LoopMore["manual"]): Promise<void> {
+ *  shown (RN-2): the proposal the table shows - what is sent is that one, or nothing. manual: another round than the next (*Run the 4 again*). begin: later. */
+export async function loopAct(t: TFn, a: Act, shown?: string, manual?: LoopMore["manual"], begin?: LoopMore["begin"]): Promise<void> {
   const { study, path } = useStudyPanel.getState();
   if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t, "run"))) return; }
   // the owner (2026-12-14): "to run anew I had to delete the whole folder" - Reset asks: round 1 again (the rounds'
@@ -44,7 +44,7 @@ export async function loopAct(t: TFn, a: Act, shown?: string, manual?: LoopMore[
     try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
     if (clean === null) return;
   }
-  try { await loopAction(a, clean ?? undefined, a === "next" && (shown || manual) ? { ...(shown ? { shown } : {}), ...(manual ? { manual } : {}) } : undefined); } catch { /* saved first above */ }
+  try { await loopAction(a, clean ?? undefined, (a === "next" && (shown || manual)) || begin ? { ...(a === "next" && shown ? { shown } : {}), ...(a === "next" && manual ? { manual } : {}), ...(begin ? { begin } : {}) } : undefined); } catch { /* saved first above */ }
 }
 
 /** What the stop rules say, in a few words (the closed line of *Stop when*). */

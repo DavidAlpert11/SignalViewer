@@ -32,6 +32,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from typing import Any, Callable, Dict, List, Optional
 
 from svcore import study_check                      # (nothing but the standard library)
@@ -450,7 +451,6 @@ def _loop(a: argparse.Namespace, ended: List[str]) -> int:
     from svcore.sweeps_common import StudyError
     from svcore import loop, night, study_lock
     from svcore.launch import pace
-    import time
     code = EXIT_OK
     rounds, elsewhere, limit = 0, False, a.max_rounds
     began: Optional[int] = None                    # the study's last round before this loop: "runs in all" counts from it
@@ -747,6 +747,10 @@ def cmd_running(a: argparse.Namespace) -> int:
     try:
         if a.computer_cores is not None:
             jobs.set_computer(None if a.computer_cores == "default" else int(a.computer_cores))
+        if a.at_end_run and not a.yes:
+            return _err("This command will be run on this computer whenever a study ends: add --yes to set it.")
+        if a.notices or a.at_end_run is not None:
+            jobs.set_told(None if a.notices is None else a.notices == "on", a.at_end_run)
         what: Dict[str, object] = {}
         if a.runs is not None:
             what["at_once"] = None if a.runs == "rule" else int(a.runs)
@@ -765,6 +769,8 @@ def cmd_running(a: argparse.Namespace) -> int:
             e = meant[0] if meant else None
             if e is None:
                 return _err("Say which study: its id, as study-running lists it." if now else "Nothing runs in the background.")
+            if a.go_on and e.get("begin"):
+                _loops()[1].go_on_anyway(studies_load(e["study"]))
             if what:
                 jobs.change(e["id"], what)
             if a.stop or a.stop_now:
@@ -774,13 +780,32 @@ def cmd_running(a: argparse.Namespace) -> int:
                     _loops()[1].study_lock.ask_stop(e["study"], a.stop_now)
     except ValueError as e2:
         return _err(str(e2))
+    if a.history:
+        ran = _loops()[1].told.history(a.id or "")
+        if a.json:
+            print(json.dumps({"history": ran}, ensure_ascii=False, default=str))
+            return EXIT_OK
+        for x in ran:
+            at, took = float(x["ended_at"]), max(0, float(x["ended_at"]) - float(x.get("began") or x["ended_at"]))
+            print(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(at))}  {x.get('name')}: {x.get('how')}, {took / 60:.0f} min, {x.get('runs') or 0} runs"
+                  + (f" ({x['failed_runs']} failed)" if x.get("failed_runs") else "") + (f", best {x['best']}" if x.get("best") else "")
+                  + (f" - {x['error']}" if x.get("error") else "") + f"  [{x.get('study')}]")
+        if not ran:
+            print("Nothing ran in the last 30 days" + (f" with {a.id} in its name or folder." if a.id else "."))
+        return EXIT_OK
     out = jobs.view()
     if a.json:
         print(json.dumps(out, ensure_ascii=False, default=str))
         return EXIT_OK
     c = out["computer"]
     print(f"This computer: {c['cores']} of {c['of']} cores for runs; {out['used']} used now.")
+    print(f"When a study ends: a notice {'on' if c['tell'] else 'off'}" + (f", then: {c['command']}" if c["command"] else "") + ".")
     for e in out["running"]:
+        if e.get("begin"):
+            b = e["begin"]
+            print(f"  {e['id']}  {e.get('name')}: waits " + (f"until {time.strftime('%Y-%m-%d %H:%M', time.localtime(b['at']))}" if b.get("at") else f"for {b.get('name')} to end")
+                  + " (--go-on: begin now, --stop-now: take it back)")
+            continue
         print(f"  {e['id']}  {e.get('name')}: {e['state']}, round {e.get('round') or 0}, {e.get('done') or 0} of {e.get('sent') or 0} done, "
               f"runs at once {e.get('at_once') or 'by the rule'} x {e.get('cores_per_run') or 1} core(s), priority {e.get('priority')}")
     for e in out["ended"]:
@@ -906,10 +931,15 @@ def add_commands(sub, prefix: str = "") -> None:
     p.add_argument("--runs", metavar="N|rule", help="runs at once (saved in the study too); rule: the cores are shared")
     p.add_argument("--cores-per-run", type=int, metavar="N", help="cores one run uses (saved in the study too)")
     p.add_argument("--pause", action="store_true", help="start no new run (those that run finish)")
-    p.add_argument("--go-on", action="store_true", help="start runs again")
+    p.add_argument("--go-on", action="store_true", help="start runs again; a study that waits to begin begins now")
     p.add_argument("--stop", action="store_true", help="stop after the round")
     p.add_argument("--stop-now", action="store_true", help="end its runs now")
     p.add_argument("--computer-cores", metavar="N|default", help="the cores of this computer that are for runs (default: every core but one)")
+    p.add_argument("--history", action="store_true", help="what ran in the last 30 days: when, how long, how it ended, the best (ID: words of its name or folder)")
+    p.add_argument("--notices", choices=["on", "off"], help="a notice of the operating system when a study ends and the app is closed")
+    p.add_argument("--at-end-run", metavar="COMMAND", help="a command run when a study ends (not when you stop it); it is told SV_STUDY, SV_STUDY_NAME, "
+                                                           "SV_ENDED, SV_BEST. Needs --yes; \"\": none")
+    p.add_argument("--yes", action="store_true", help="with --at-end-run: it may be run")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     p = add("pool")
     p.add_argument("study", help="the .svstudy.json file")
@@ -944,6 +974,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if argv[:1] == ["_manage"]:       # the app's own manager process (svcore/launch/manager.py): not a command of the user's
         demo, loop = _loops()
         return loop.manage(argv[1], argv[2] if len(argv) > 2 else "", {"demo": demo.measure})
+    if argv[:1] == ["_told"]:         # what is said when a study ends (svcore/launch/told.py)
+        return _loops()[1].told.main()
     a = parser().parse_args(argv)
     return a.fn(a)
 

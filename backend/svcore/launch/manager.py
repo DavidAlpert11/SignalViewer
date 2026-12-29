@@ -11,7 +11,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from svcore import study_lock
 from svcore.atomic import atomic_write, read_text
@@ -43,6 +43,34 @@ def tell(path: str, state: Dict[str, Any]) -> None:
         pass
 
 
+def way_in() -> Tuple[Dict[str, str], Optional[str]]:
+    """(environment, folder) for a process of this program's own command line; it takes them back itself (`as_the_app`)."""
+    env = processes._cli_env()
+    if getattr(sys, "frozen", False):
+        return env, None
+    env[PYTHONPATH_WAS] = os.environ.get("PYTHONPATH", "")
+    return env, env["PYTHONPATH"].split(os.pathsep)[0]          # (`-m` looks in the folder it starts in first)
+
+
+def as_the_app() -> None:
+    """In such a process: what it starts sees the app's environment, not this process's way in."""
+    was = os.environ.pop(PYTHONPATH_WAS, None)
+    if was is not None:
+        os.environ.pop("PYTHONPATH", None)
+        if was:
+            os.environ["PYTHONPATH"] = was
+
+
+def of_its_own() -> Dict[str, Any]:
+    """How a process is started that goes on when the app ends: no window, nothing to read, below normal priority."""
+    own: Dict[str, Any] = {**outside.quiet(), "stdin": subprocess.DEVNULL}
+    if sys.platform == "win32":
+        own["creationflags"] = own.get("creationflags", 0) | subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NEW_PROCESS_GROUP     # type: ignore[attr-defined]
+    else:
+        own["start_new_session"] = True
+    return own
+
+
 def start(path: str, ask: Dict[str, Any]) -> bool:
     """Take the study's lock and start its manager, which takes the lock over. Raises study_lock.StudyBusy (another program
     has the study) and OSError (it could not be started). False: a folder no lock can be made in - nothing was started."""
@@ -54,18 +82,9 @@ def start(path: str, ask: Dict[str, Any]) -> bool:
     try:
         token = study_lock._HELD[file]
         atomic_write(state_file(path), json.dumps({"token": token, "at": time.time(), "ask": ask, "ended": False}))
-        env = processes._cli_env()
-        cwd = None
-        if not getattr(sys, "frozen", False):
-            env[PYTHONPATH_WAS] = os.environ.get("PYTHONPATH", "")
-            cwd = env["PYTHONPATH"].split(os.pathsep)[0]          # (`-m` looks in the folder it starts in first)
-        own: Dict[str, Any] = {**outside.quiet(), "stdin": subprocess.DEVNULL}          # (no window of its own, nothing to read)
-        if sys.platform == "win32":
-            own["creationflags"] = own.get("creationflags", 0) | subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NEW_PROCESS_GROUP     # type: ignore[attr-defined]
-        else:
-            own["start_new_session"] = True          # it goes on when the app ends
+        env, cwd = way_in()
         with open(state_file(path, "rounds.log"), "wb") as log:
-            proc = subprocess.Popen([*basics.study_cli(), "_manage", path, token], cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, **own)
+            proc = subprocess.Popen([*basics.study_cli(), "_manage", path, token], cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, **of_its_own())
     except OSError:
         study_lock.handed(path, gone=True)
         _remove(path)

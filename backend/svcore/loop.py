@@ -31,7 +31,7 @@ import pandas as pd
 
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
-from svcore.launch import jobs, manager, outside, pace
+from svcore.launch import begin as begins, jobs, manager, outside, pace, told
 from svcore import objective as goals
 from svcore import study as studies
 from svcore import around, branches, estimates, how_far, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
@@ -46,6 +46,8 @@ _MANAGING: Dict[str, Dict[str, Any]] = {}  # in the manager process: study -> wh
 _ENTRY: Dict[str, Dict[str, Any]] = {}     # ... -> its line in the list of what runs (jobs.py)
 _ALONE: Set[str] = set()                   # ... its paused round was stopped: nobody was there
 _WAITS: Dict[str, Tuple[Any, float]] = {}  # ... its paused round: (the pause, when somebody was last there), awake time when both were so
+_BEGINS: Dict[str, Optional[str]] = {}      # ... it waits to begin (begin.py): None, or what was asked of it - "go_on" (now), or a stop
+_SAID: Dict[str, Any] = {}                 # ... the pause that was told
 _LIST_LOCK = threading.RLock()             # ... the line is written by two threads
 ENTRY_EVERY_S = 2.0
 MAX_ROUNDS_UNSAID = 30                     # one press never goes on for ever: a study that sets no number of rounds, runs or hours
@@ -195,6 +197,9 @@ def _listed(key: str, rdir: Optional[str]) -> None:
         _WAITS.pop(key, None)
         return
     since = (paused.get("at"), jobs.somebody_at())
+    if _SAID.get(key) != paused.get("at"):
+        _SAID[key] = paused.get("at")
+        told.paused(e)
     if _WAITS.get(key, (None, 0.0))[0] != since:           # counted in time the computer was awake, from the last of the two
         _WAITS[key] = (since, outside.tick())
     if key not in _ALONE and outside.tick() - _WAITS[key][1] > alone:
@@ -239,6 +244,11 @@ def _going_round(s: studies.Study) -> Optional[int]:
 
 def _hear_asked(s: studies.Study, asked_now: set) -> None:
     how = study_lock.stop_asked(s.path)
+    with _LIST_LOCK:
+        if how is not None and _key(s) in _BEGINS:             # nothing runs yet: it begins now, or never
+            _BEGINS[_key(s)] = how
+            study_lock.answered(s.path)
+            return
     if how == "go_on":
         study_lock.answered(s.path)
         try:
@@ -262,7 +272,10 @@ def _hear_asked(s: studies.Study, asked_now: set) -> None:
 
 
 def go_on_anyway(s: studies.Study) -> bool:
-    """U6: a round that paused after its first failures goes on, and does not pause for them again. False: none was paused."""
+    """U6: a round that paused after its first failures goes on, and does not pause for them again; one that waits to begin begins
+    now. False: none was paused."""
+    if s.path and waits(s) and study_lock.ask_stop(s.path, go_on=True) is not None:
+        return True
     rdir = os.path.abspath(L.round_dir(s, s.history[-1])) if s.history else ""
     if s.path and study_lock.manager(s.path) and not night.read(rdir)["paused"]:     # the app's own: it is known here
         return False
@@ -2951,10 +2964,15 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
     return code
 
 
+def waits(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """What a study that waits to begin waits for ({at} | {after, name}); None: it does not."""
+    return (jobs.read(jobs.id_of(s.path)) or {}).get("begin") if study_lock.manager(s.path) else None
+
+
 def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = None, measure_fn: Optional[Measure] = None,
                      clean: Optional[bool] = None, strategy: Optional[str] = None, manual: Optional[Dict[str, Any]] = None,
-                     shown: Optional[str] = None) -> None:
-    """The panel's Next round / Run until converged, in a process of its own (`manage`); the panel polls progress().
+                     shown: Optional[str] = None, begin: Optional[Dict[str, Any]] = None) -> None:
+    """The panel's Next round / Run until converged, in a process of its own (`manage`); the panel polls progress(). begin: later (begin.py).
     In a thread of this process: a test's study on its own clock (SV_ROUNDS_IN_PROCESS), or a measure only this process has."""
     measure = "demo" if getattr(measure_fn, "__module__", "") == "svcore.demo" else None
     ask: Dict[str, Any] = {"action": action, "max_rounds": max_rounds, "clean": clean, "strategy": strategy, "manual": manual, "shown": shown}
@@ -2965,12 +2983,22 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
             raise L.LauncherError("The study has no launcher command yet: say how one run (or one round) is started "
                                   "- your program, or your launcher - in the panel's Runs section.")
         apart = _apart(s, measure_fn)                      # (a recording is this process's: the thread says it)
+        if begin is not None:
+            if not apart:
+                raise L.LauncherError("Only a study that is saved in a file, and whose runs are programs, can begin later: run it now.")
+            try:
+                ask["begin"] = begins.asked(s.path, begin)
+            except ValueError as e:
+                raise L.LauncherError(str(e)) from None
+            ask["shown"] = None                            # (by then the table shows something else: the round is chosen as it begins)
         ERRORS.pop(_key(s), None)
         _STOP_NEXT.discard(_key(s))
         if apart:
             _wait_free(s)                                  # (not while a round handed over by Send runs here)
             if _start_manager(s, {**ask, "measure": measure}):
                 return
+            if begin is not None:
+                raise L.LauncherError("Nothing can be written in the study's folder, so it cannot wait there: save the study in another folder.")
         lock = runner(s)
         lock.__enter__()                             # here, not in the thread: the refusal is this call's answer
 
@@ -3004,11 +3032,7 @@ def _job(s: studies.Study, action: str, max_rounds: Optional[int], measure_fn: O
 def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
     """The manager process (`study _manage STUDY`): what the app asked, run as its own thread would have. measures: those
     the app may ask for by name (the demo's)."""
-    if manager.PYTHONPATH_WAS in os.environ:           # the runs see the app's environment, not this process's way in
-        was = os.environ.pop(manager.PYTHONPATH_WAS)
-        os.environ.pop("PYTHONPATH", None)
-        if was:
-            os.environ["PYTHONPATH"] = was
+    manager.as_the_app()
     key = os.path.abspath(path)
     asked = manager.read_state(key) or {}
     ask = dict(asked.get("ask") or {})
@@ -3027,17 +3051,64 @@ def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
     try:
         s = studies.load(key)
     except (OSError, ValueError) as e:
-        with study_lock.running(key):
-            manager.tell(key, {**said, "ended": True, "error": str(e)})
-        _list_ended(key, ended_at=outside.now(), how="error", error=str(e), unseen=jobs.unseen())
-        return 1
+        return _unread(key, said, e)
+    begin = ask.pop("begin", None)
+    if begin:
+        listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), begin=begin, left=0, demo=s.demo is not None)
+        jobs.write(listed)
+        _BEGINS[key] = None
+        with runner(s):                                # (it is the study's runner while it waits: a stop is heard, and nobody else runs it)
+            if not _wait_to_begin(key, begin):         # taken back: nothing ran
+                manager.tell(key, {**said, "ended": True})
+                with _LIST_LOCK:
+                    listed["ended_at"] = outside.now()
+                    jobs.remove(listed["id"])
+                return 0
+            return _run_asked(key, ask, said, measure_fn)
+    return _run_asked(key, ask, said, measure_fn)
+
+
+def _unread(key: str, said: Dict[str, Any], e: Exception) -> int:
+    """The study cannot be read: nothing was run."""
+    with study_lock.running(key):
+        manager.tell(key, {**said, "ended": True, "error": str(e)})
+    _list_ended(key, ended_at=outside.now(), how="error", error=str(e), unseen=jobs.unseen())
+    told.over(_ENTRY[key], None, None)
+    return 1
+
+
+def _wait_to_begin(key: str, begin: Dict[str, Any]) -> bool:
+    """Waits; True: it is time (or *Start now*). False: it was stopped before."""
+    came = None
+    while _BEGINS[key] is None and came is None:
+        outside.sleep(begins.LOOK_S)
+        came = begins.come(begin)
+    with _LIST_LOCK:
+        said = _BEGINS.pop(key)
+        if said not in (None, "go_on"):
+            return False
+        e = _ENTRY[key]
+        e.update(began=outside.now(), begin=None, **({"after": {"name": begin["name"], "how": came.get("how")}} if came and begin.get("after") else {}))
+        jobs.write(e)
+    SLEPT.pop(key, None)                               # (a sleep before it began took nothing from it)
+    _MANAGING[key].pop("slept", None)
+    return True
+
+
+def _run_asked(key: str, ask: Dict[str, Any], said: Dict[str, Any], measure_fn: Optional[Measure]) -> int:
+    """In the manager: the rounds, to their end, and how they ended said."""
+    listed = _ENTRY[key]
+    try:
+        s = studies.load(key)
+    except (OSError, ValueError) as e:                 # (deleted or renamed while it waited)
+        return _unread(key, said, e)
     sending = "send" in ask
     typed, per = s.launcher.local_workers, s.launcher.extra.get("cores_per_run")
     listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), at_once=int(typed) if typed else None,
                   cores_per_run=per if isinstance(per, int) and not isinstance(per, bool) and per > 1 else 1,
                   limit=None if sending or ask.get("action") == "next" else _limit_said(s, ask.get("max_rounds")), left=L.workers(s) or 0,
                   here=L.workers(s) is not None, workers=L.workers(s), demo=s.demo is not None,
-                  first_round=(s.history[-1].round if s.history else 0) + 1)
+                  first_round=(s.history[-1].round if s.history else 0) + 1, had=sum(p.state == "done" for p in s.history[-1].proposals) if s.history else 0)
     jobs.write(listed)
     with runner(s):
         if sending:
@@ -3055,9 +3126,26 @@ def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
                 listed["ended_at"] = outside.now()
                 jobs.remove(listed["id"])
             return 0
+        by_user = bool(_STOP.get(key)) and not how
         _list_ended(key, ended_at=outside.now(), error=ERRORS.get(key), unseen=jobs.unseen(),
                     how=how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else "sent" if sending and _still_out(key) else (now[-1].get("stop") if now else None) or "done"))
+    _over(listed, by_user=by_user)
     return 0
+
+
+def _over(e: Dict[str, Any], by_user: bool = False) -> None:
+    """The study's rounds ended, as its line says: told, with the best they left."""
+    s: Optional[studies.Study] = None
+    last: Optional[Dict[str, Any]] = None
+    try:
+        s = studies.load(e["study"])
+        last = next((dict(p, values=named_values(p.get("values"), s)) for p in points(s)[-1:]), None)
+    except (OSError, ValueError):
+        pass
+    told.over(e, s, last, by_user)
+
+
+jobs.FOUND_DEAD = _over
 
 
 PAUSED_ALONE = ("The round paused after its first runs failed alike, nobody answered for an hour, and it was stopped. What came "
@@ -3457,7 +3545,8 @@ def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: b
         best, score = top["values"], top["score"]
     if best is not None and "rows" in ranked:
         best, score = (top["values"], top["score"]) if top is not None else (None, None)
-    return {"study": s.name, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting,
+    begin = waits(s) if running_now and s.path else None
+    return {"study": s.name, "begin": begin, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting or begin is not None,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "last": last_said(s), "error": "" if look else _error_now(s), "arriving": bool(late), "looking": look,      # the page looks again by itself, and says so

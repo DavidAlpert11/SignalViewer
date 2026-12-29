@@ -9,6 +9,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
 from test_features import env, pg  # noqa: E402,F401
+from test_sweeps_run_bar import _open  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 for p in (os.path.join(ROOT, "backend"), os.path.join(ROOT, "backend", "tests")):
@@ -47,9 +48,9 @@ def _until(pg, what, seconds=60):
     raise AssertionError("never happened")
 
 
-def _start(pg, path):
-    assert pg.evaluate("p => fetch('/api/sweeps/loop', { method: 'POST', headers: { 'content-type': 'application/json' }, "
-                       "body: JSON.stringify({ study_path: p, action: 'next' }) }).then((r) => r.status)", path) == 200
+def _start(pg, path, **more):
+    assert pg.evaluate("([p, more]) => fetch('/api/sweeps/loop', { method: 'POST', headers: { 'content-type': 'application/json' }, "
+                       "body: JSON.stringify({ study_path: p, action: 'next', ...more }) }).then((r) => r.status)", [path, more]) == 200
 
 
 def test_two_studies_from_the_runs_window(pg, tmp_path):
@@ -125,4 +126,67 @@ def test_two_studies_from_the_runs_window(pg, tmp_path):
         pg.wait_for_selector(".sw-flow[data-flow=next]")
     finally:
         pg.evaluate("() => fetch('/api/sweeps/running/cores', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.status)")
+        pg.evaluate("() => fetch('/api/sweeps/rounds-stop', { method: 'POST' }).then((r) => r.status)")
+
+
+def test_one_waits_for_another_is_taken_back_and_what_ran_is_found(pg, tmp_path):
+    """FIN-1 C1, C2, C4: Run's *Start*, the waiting line, the switch and the command at a study's end, what ran."""
+    aim, drag = _study(tmp_path / "a", "aim"), _study(tmp_path / "b", "drag")
+    try:
+        _start(pg, aim)
+        pg.wait_for_selector(".status-runs:has-text('1 study is running: aim, round 1')", timeout=30000)
+        _open(pg, drag)
+        bar = pg.locator(".rb.rn-go")
+        bar.locator(".rb-when-kind").select_option("at")
+        bar.locator(".rb-main").click(force=True)                             # (dimmed) no time yet: said, and nothing is sent
+        assert "Type the time" in plain(bar.inner_text())
+        bar.locator(".rb-when-time").fill("00:00")
+        assert "It will start" in plain(bar.locator(".rb-when-said").inner_text())
+        bar.locator(".rb-when-kind").select_option("after")
+        bar.locator(".rb-when-which").select_option(label="aim")
+        bar.locator(".rb-main").click()
+        bar.locator(".rb-waits:has-text('waits for')").wait_for(timeout=30000)
+        assert not S.load(drag).history
+
+        pg.locator(".sw-runs-btn").click()
+        win = pg.locator(".runs-page")
+        win.locator(".rnw-row[data-name=drag][data-state=begins]").wait_for(timeout=20000)
+        win.locator(".rnw-row[data-name=drag] .rnw-cancel").click()           # taken back: it leaves the list, nothing ran
+        win.locator(".rnw-row[data-name=drag]").wait_for(state="detached", timeout=20000)
+        assert not S.load(drag).history
+        _until(pg, lambda: pg.evaluate("() => fetch('/api/sweeps/rounds-running').then((r) => r.json()).then((d) => d.rounds.length)") == 1)     # (its process is gone)
+        _start(pg, drag, begin={"after": win.locator(".rnw-row[data-name=aim]").get_attribute("data-id")})
+        win.locator(".rnw-row[data-name=drag][data-state=begins]").wait_for(timeout=20000)
+
+        tell = win.locator(".rq-tell input")
+        assert tell.is_checked()
+        out = tmp_path / "told.txt"
+        win.locator(".rq-command input").fill(f"echo $SV_STUDY_NAME $SV_ENDED >> '{out}'")
+        win.locator(".rq-command input").press("Enter")
+        tell.click()
+        _until(pg, lambda: pg.evaluate("() => fetch('/api/sweeps/running').then((r) => r.json()).then((d) => d.computer.tell === false && d.computer.command.startsWith('echo'))"))
+
+        win.locator(".rnw-row[data-name=aim] .rnw-stop-menu").click()         # aim ends: drag begins by itself, and says so
+        win.locator(".rnw-row[data-name=aim] .rnw-stop-now").click()
+        win.locator(".rnw-row[data-name=drag][data-state=running]").wait_for(timeout=30000)
+        assert "It began when aim ended: stopped." in plain(win.locator(".rnw-row[data-name=drag] .rnw-after").inner_text())
+        _until(pg, lambda: _lines(drag)[1] > 0)
+        win.locator(".rnw-row[data-name=drag] .rnw-stop-menu").click()
+        win.locator(".rnw-row[data-name=drag] .rnw-stop-now").click()
+        win.locator(".rnw-row[data-name=drag][data-state=ended]").wait_for(timeout=30000)
+        win.locator(".rq-clear").click()                                      # dismissed - and still in what ran
+        win.locator(".rq-ran summary").click()
+        rows = win.locator(".rq-ran-table tbody tr")
+        rows.nth(1).wait_for()
+        assert [rows.nth(i).get_attribute("data-name") for i in range(2)] == ["drag", "aim"] and not out.exists()      # (he stopped both: no command)
+        win.locator(".rq-ran-find").fill(f"{tmp_path.name} AIM")                # (its folder and its name)
+        rows.nth(1).wait_for(state="detached")
+        os.rename(aim, aim + ".gone")
+        rows.first.locator(".rq-ran-open").click()
+        pg.locator(".toast:has-text('not there any more')").wait_for()
+        win.locator(".rq-ran-find").fill("DRAG")
+        rows.first.locator(".rq-ran-open").click()
+        win.wait_for(state="detached", timeout=30000)                         # the study opened
+    finally:
+        pg.evaluate("() => fetch('/api/sweeps/running/told', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{\"tell\": true, \"command\": \"\"}' }).then((r) => r.status)")
         pg.evaluate("() => fetch('/api/sweeps/rounds-stop', { method: 'POST' }).then((r) => r.status)")

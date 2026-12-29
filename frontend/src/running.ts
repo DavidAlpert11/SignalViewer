@@ -9,14 +9,17 @@ import { notify } from "./sweeps/notify";
 import { useApp } from "./store";
 
 export type Priority = "first" | "normal" | "free";
+export interface Begins { at?: number; after?: string; name?: string }
 export interface Job {
-  id: string; study: string; name?: string; demo?: boolean; state?: "running" | "waiting" | "paused" | "stuck";
+  id: string; study: string; name?: string; demo?: boolean; state?: "running" | "waiting" | "paused" | "stuck" | "begins";
+  /** it waits: until a time, or for another study to end; `after`: it began when that one ended, and how */ begin?: Begins | null; after?: { name: string; how: string } | null;
   round?: number; sent?: number; done?: number; failed?: number; left?: number; running?: number; ends_at?: number | null;
   at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean;
   may?: number; shared?: boolean; here?: boolean; began?: number; first_round?: number; limit?: { rounds?: number; runs?: number; hours?: number } | null;
   how?: string; error?: string | null; ended_at?: number; unseen?: boolean; stopping?: boolean;
+  /** the user's command at its end went wrong: it took too long, or how it ended */ command_said?: { late?: number; code?: number; text?: string };
 }
-export interface Running { running: Job[]; ended: Job[]; computer: { cores: number; set: boolean; of: number }; used: number }
+export interface Running { running: Job[]; ended: Job[]; computer: { cores: number; set: boolean; of: number; /** a notice of the system when a study ends with no page open */ tell: boolean; /** the user's own command then */ command: string }; used: number }
 
 export interface RunLine { run_id: string; run_index: number; values: Record<string, unknown>; seconds: number | null; log: boolean; reason?: string }
 export interface RunDetail { round: number; going: RunLine[]; failed: RunLine[] }
@@ -38,12 +41,28 @@ async function ask(to = "running", body?: unknown): Promise<Running> {
 let told = false;                               // what there is when the page opens is said once
 export async function refreshRunning(): Promise<void> {
   let data: Running;
-  try { data = await ask(); } catch { return; }          // (no server: the app says that itself)
-  useRunning.setState({ data });
-  if (!told) { told = true; announce(data); }
+  try { data = await ask(`running?lang=${useApp.getState().lang}`); } catch { return; }          // (no server: the app says that itself)
+  if (!told) { told = true; stillRuns(data); }
+  took(data);
 }
 
-function announce({ running, ended }: Running): void {
+/** The list as it is now, and what ended since the last one said. */
+function took(data: Running): void {
+  const was = useRunning.getState().data;
+  useRunning.setState({ data });
+  const news = endedSince(was, data);
+  if (news.length) void sayEnded(news, !was);
+}
+
+/** What ended and was not told yet: while no page was open (the first look), or since the last look. */
+export function endedSince(was: Running | null, now: Running): Job[] {
+  if (!was) return now.ended.filter((x) => x.unseen);
+  const ran = new Set(was.running.map((x) => x.id));
+  return now.ended.filter((x) => ran.has(x.id));
+}
+
+function stillRuns({ running: all }: Running): void {
+  const running = all.filter((x) => !x.begin);              // (one that waits to begin: the status line says it)
   const toast = useApp.getState().toast;
   if (running.length === 1) {
     const j = running[0];
@@ -55,10 +74,15 @@ function announce({ running, ended }: Running): void {
     toast({ kind: "info", key: "running", ms: 30000, text: say("rnwStillMany", { n: running.length }),
       action: { label: say("rnwShow"), run: () => openRuns() } });
   }
-  const news = ended.filter((x) => x.unseen).map((x) => x.id);
-  if (news.length) void ask("running/seen", { ids: news, keep: true }).catch(() => null);          // said once, not at every load of the page
-  // what ended while no page was open
-  for (const j of ended.filter((x) => x.unseen)) {
+}
+
+async function sayEnded(news: Job[], first: boolean): Promise<void> {
+  const toast = useApp.getState().toast;
+  const unseen = news.filter((x) => x.unseen).map((x) => x.id);
+  if (unseen.length) void ask("running/seen", { ids: unseen, keep: true }).catch(() => null);          // said once, not at every load of the page
+  // seen to end: the study in hand says it itself, and who pressed Stop knows
+  const hand = first ? "" : (await import("./sweeps/studyStore")).useStudyPanel.getState().path;
+  for (const j of news.filter((x) => first || (x.how !== "stopped" && !same(x.study, hand)))) {
     toast({ kind: j.how === "error" || j.how === "died" ? "error" : "info", ms: 30000, text: say("rnwEndedNote", { name: nameOf(j), why: endedWhy(j) }),
       action: { label: say("rnwShowResults"), run: () => { void showStudy(j, "results"); } } });
   }
@@ -90,6 +114,23 @@ export async function runDetail(id: string): Promise<RunDetail | null> {
   try { const r = await fetch(`/api/sweeps/running/detail?id=${encodeURIComponent(id)}`); return r.ok ? await r.json() as RunDetail : null; }
   catch { return null; }
 }
+/** What ran in the last 30 days, the newest first; null: it could not be asked. */
+export interface Ran { id: string; study: string; name?: string; began?: number; ended_at: number; how?: string; error?: string; action?: string; runs?: number; failed_runs?: number; rounds?: number; best?: string }
+export async function whatRan(): Promise<Ran[] | null> {
+  try { const r = await fetch("/api/sweeps/running/history"); return r.ok ? ((await r.json()) as { history: Ran[] }).history : null; } catch { return null; }
+}
+/** Those with every word in their name or folder. */
+export function ranWith(ran: Ran[], words: string): Ran[] {
+  const ask = words.toLowerCase().split(/\s+/).filter(Boolean);
+  return ran.filter((x) => { const text = `${x.name ?? ""} ${x.study}`.toLowerCase(); return ask.every((w) => text.includes(w)); });
+}
+/** Opened, when its file is still there; else said. */
+export async function openRan(x: Ran): Promise<void> {
+  let there = true;
+  try { there = ((await (await fetch(`/api/sweeps/running/there?study=${encodeURIComponent(x.study)}`)).json()) as { there: boolean }).there; } catch { /* opening it says it */ }
+  if (there) await showStudy(x, "results");
+  else notify(say("rnwRanGone", { path: `\u2066${x.study}\u2069` }), "error");
+}
 export async function runLog(j: Job, run: string): Promise<string> {
   try {
     const r = await fetch(`/api/sweeps/launcher/log?study_path=${encodeURIComponent(j.study)}&run_id=${encodeURIComponent(run)}`);
@@ -105,15 +146,18 @@ async function act(to: string, body: unknown): Promise<void> {
   before = mine.catch(() => null);
   try {
     const got = await mine;
-    if (to.startsWith("running")) useRunning.setState({ data: got });
+    if (to.startsWith("running")) took(got);
     else await refreshRunning();
   } catch (e) { notify((e as Error).message, "error"); void refreshRunning(); }
 }
 export const changeRun = (j: Job, what: { at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean }) => act("running/set", { id: j.id, what });
 export const computerCores = (cores: number | null) => act("running/cores", { cores });
+export const whenEnds = (what: { tell?: boolean; command?: string }) => act("running/told", what);
 export const dismissRun = (j: Job) => act("running/seen", { ids: [j.id] });
 export const clearEnded = (ended: Job[]) => act("running/seen", { ids: ended.map((j) => j.id) });
 export const stopRun = (j: Job, now: boolean) => act("loop", { study_path: j.study, action: now ? "stop_now" : "stop" });
+/** One that waits to begin: now, or not at all. */
+export const beginNow = (j: Job) => act("loop", { study_path: j.study, action: "go_on" });
 export const goOnAnyway = (j: Job) => act("loop", { study_path: j.study, action: "go_on" });
 
 const same = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();

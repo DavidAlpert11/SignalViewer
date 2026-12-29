@@ -9,8 +9,9 @@ import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { defaultWorkers, mcSamples, pickOf, round1Parts, runWhere, setNext, setPick, setRun } from "../../sweeps/setup";
 import { usePool } from "../../sweeps/pool";
 import { BIG_ROUND, combosFor, differs, endOf, laterSize, smaller, sizeOf, withLater, withSize, type End } from "../../sweeps/plan";
-import { howLong, timeOf } from "../../sweeps/roundNow";
-import { changeRun, type Job } from "../../running";
+import { atTime, howLong, timeOf } from "../../sweeps/roundNow";
+import { beginOf, type When } from "../../sweeps/startWhen";
+import { changeRun, nameOf, type Job } from "../../running";
 import type { Estimate, RoundPick, RoundTable } from "../../sweeps/studyTypes";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
@@ -115,6 +116,27 @@ export function PlanSentence({ first, nx, runs }: PlanProps) {
           return advice.rounds ? setNext(y, { rounds: advice.rounds }) : y;
         })}>{advice.rounds ? t("rbMakeRounds", { k: n(advice.rounds), n: n(advice.size) }) : t("rbMakeSize", { n: n(advice.size) })}</button></span>}
     </div>
+  );
+}
+
+/** When the press begins: now, at a time, or when another study of the Runs page ends. */
+export function StartWhen({ when, onWhen, others }: { when: When; onWhen: (w: When) => void; others: Job[] }) {
+  const t = useT();
+  const lang = useApp((s) => s.lang);
+  const said = beginOf(when, others.map((j) => j.id));
+  return (
+    <span className="rb-when" data-when={when.kind}>
+      <label>{t("rnwStart")}{" "}
+        <select className="rb-when-kind" value={when.kind} onChange={(e) => onWhen({ ...when, kind: e.target.value as When["kind"] })}>
+          <option value="now">{t("rnwStartNowOpt")}</option><option value="at">{t("rnwStartAt")}</option><option value="after">{t("rnwStartAfter")}</option></select></label>
+      {when.kind === "at" && <>
+        <input type="time" className="rb-when-time" value={when.time} aria-label={t("rnwTime")} title={t("rnwTime")} onChange={(e) => onWhen({ ...when, time: e.target.value })} />
+        <input type="date" className="rb-when-date" value={when.date} aria-label={t("rnwDate")} title={t("rnwDate")} onChange={(e) => onWhen({ ...when, date: e.target.value })} />
+        {said && "begin" in said && "at" in said.begin && <span className="rb-when-said" title={t("rnwWaitsTip")}>{t("rnwWillStart", { at: atTime(said.begin.at, lang) })}</span>}</>}
+      {when.kind === "after" && (others.length ? <select className="rb-when-which" value={when.after} aria-label={t("rnwWhich")} onChange={(e) => onWhen({ ...when, after: e.target.value })}>
+        <option value="">{t("rnwWhichPh")}</option>{others.map((j) => <option key={j.id} value={j.id}>{nameOf(j)}</option>)}</select>
+        : <span className="rb-when-said">{t("rnwNoneToWait")}</span>)}
+    </span>
   );
 }
 
