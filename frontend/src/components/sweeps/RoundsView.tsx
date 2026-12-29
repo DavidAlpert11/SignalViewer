@@ -62,6 +62,11 @@ function chosenBy(h: StudyRound | undefined, k: number): TKey {
   const s = typeof h?.strategy === "string" ? h.strategy : "";
   if (s === "manual" && typeof h?.sets === "number") return "nrBy_sets";          // the suggested sets, run as they were
   if (s === "typed") return "rxTyped";
+  if (s === "complete") return "nrBy_complete";
+  if (s === "steady") return "nrBy_steady";                                       // beside the best: is it steady?
+  if (s === "near" && h?.check) return "nrBy_check";                              // ... is another place better?
+  if (s === "near" && (h?.around as { mode?: string } | undefined)?.mode === "one") return "nrBy_around";      // *Look closer around*
+  if (s === "manual" && typeof h?.given === "number") return "nrBy_hand";         // rows changed by hand
   // the start's own pick (*All* ...) is not the next of the values typed (svcore/sweep/strip.py how_chosen)
   if (s === "pool" && h?.pick && h.proposals[0]?.reason === "start") return `nrBy_start_${h.pick.how ?? "first"}` as TKey;
   if (s === "again") return "nrBy_again";
@@ -101,7 +106,7 @@ function Rounds() {
     <div className="nr-rounds">
       <div className="sw-table-wrap">
         <table className="sw-table lp-rounds">
-          <thead><tr><th>{t("nrRound")}</th><th>{t("nrChosen")}</th><th className="num">{t("nrSent")}</th><th className="num">{t("nrBack")}</th>
+          <thead><tr><th>{t("nrRound")}</th><th>{t("nrChosen")}</th><th className="num">{t("nrCame")}</th>
             <th className="num">{t("tpDtFailed")}</th><th className="num">{t(weighted ? "nrScoreThen" : "nrBestThen")}</th><th className="num">{t("lpChange")}</th><th /></tr></thead>
           <tbody>{ks.map((k) => {
             const h = study.history?.find((x) => x.round === k);
@@ -124,8 +129,7 @@ function Rounds() {
                 className={pt?.samples || h?.strategy === "samples" ? "nr-samples" : undefined}>
                 <td>{k}{pt?.counted === false && <span className="hint nr-not-counted"> · {t("tpNotCounted")}</span>}</td>
                 <td>{t(chosenBy(h, k))}</td>
-                <td className="num">{h && onlyWritten(h) ? <span className="hint">{t("nrOnlyWritten", { n: fmtInt(props.length, lang) })}</span> : h ? fmtInt(props.length, lang) : pt ? fmtInt(pt.runs, lang) : "–"}</td>
-                <td className="num">{h ? fmtInt(on?.back ?? back, lang) : "–"}</td>
+                <td className="num">{h && onlyWritten(h) ? <span className="hint">{t("nrOnlyWritten", { n: fmtInt(props.length, lang) })}</span> : h ? t("rvBack", { n: fmtInt(on?.back ?? back, lang), of: fmtInt(props.length, lang) }) : pt ? fmtInt(pt.runs, lang) : "–"}</td>
                 <td className={`num${out.failed ? " sw-error" : ""}`}>{h ? noResultSaid(t, out) : "–"}</td>
                 <td className="num">{best === null ? "–" : fmtNum(say(best), lang, weighted ? 4 : 5)}</td>
                 <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{newGoal ? <span className="hint" title={t("nrNewGoalHint")}>{t("nrNewGoal")}</span> : d === null ? "" : d === 0 ? t("lpSame") : shortNum(weighted ? -d : d)}</td>

@@ -139,6 +139,15 @@ class Estimate:
             p = np.clip(p + np.sign(was) * step, lo, hi)
         return best
 
+    def foretells(self) -> Optional[float]:
+        """How much of the difference between the runs the estimate foretells of one it has not seen (each left out in turn,
+        worked out at once from the whole): 1 all of it, 0 no better than their middle; None: too few."""
+        if len(self.u) < 8:
+            return None
+        inv = np.linalg.solve(self.L.T, np.linalg.solve(self.L, np.eye(len(self.u))))
+        miss = self.a / np.maximum(np.diag(inv), 1e-12)                  # (in the units of z: its own spread is 1)
+        return float(max(0.0, 1.0 - np.mean(miss ** 2)))
+
     def at(self, c: np.ndarray) -> "Expected":
         return Expected(self, c)
 

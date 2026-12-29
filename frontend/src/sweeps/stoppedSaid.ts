@@ -4,6 +4,7 @@
    told again (svcore/sweep/conclusion.py _chosen). */
 import { fmtNum, type TFn, type TKey } from "../i18n";
 import { choose, fileOf, type Conclusion } from "./conclusion";
+import { promiseSaid } from "./knownSaid";
 import type { Chosen } from "./model";
 import { useSweeps, type Study } from "./state";
 import { editStudy } from "./studyStore";
@@ -13,12 +14,13 @@ import type { LoopProgress } from "./studyTypes";
 const ENDS = ["converged", "no_solution", "target", "max_rounds", "max_runs", "exhausted", "time"];
 
 /** "Stopped after round 5: 2 rounds with nothing better." - "" while a round runs, or before the loop has ended. */
-export function stoppedSaid(t: TFn, p: LoopProgress | null | undefined): string {
+export function stoppedSaid(t: TFn, p: LoopProgress | null | undefined, lang: "en" | "he" = "en"): string {
   if (!p || p.running || !ENDS.includes(p.state)) return "";
   const best = p.points.filter((x) => x.counted !== false).map((x) => x.best);
   const same = best.length - 1 - best.findIndex((_, i) => best.slice(i).every((v) => v === best.at(-1)));
   const why = p.state === "converged" ? (same > 1 ? t("lpEnd_converged", { n: same }) : t("lpEnd_convergedPct")) : t(`lpEnd_${p.state}` as TKey);
-  return t("lpEndSaid", { k: p.round, why });
+  const more = p.state === "converged" ? promiseSaid(t, lang, p) : "";      // beside *converged*: what one more round may bring
+  return t("lpEndSaid", { k: p.round, why: more ? `${why}; ${more}` : why });
 }
 
 /** The better one found since the choice, or null. */

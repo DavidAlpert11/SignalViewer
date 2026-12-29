@@ -29,7 +29,7 @@ export interface StudyTable extends Extra {
 }
 export interface SearchParam extends Extra { min?: number | null; max?: number | null; step?: number | null; values?: number[] | null; integer?: boolean; log?: boolean;
   /** EV0c: the envelope as typed (`1:1:15, 18`); `link`: a group's name - linked parameters move together */
-  text?: string; link?: string; /** RES-1: a list of numbers is searched between them too */ between?: boolean }
+  text?: string; link?: string; /** RES-1: a list of numbers is searched between them too */ between?: boolean; /** RES-1: the words typed, when `text` is what they were read as */ typed?: string }
 export interface LauncherBlock extends Extra {
   params_template?: string; params_template_file?: string; params_name?: string;
   submit?: string[]; submit_mode?: "round" | "run"; sim_exe?: string;
@@ -319,6 +319,7 @@ export interface Reach {
  *  result there), the most sensitive first; instead: a combination already run that is expected to bear them */
 export interface SteadySaid {
   round: number; values: Values; best: boolean; score: number | null; of: number; sent: number; holds: number; unknown: number; steady: boolean; change: Record<string, number>;
+  /** RES-1: what the small changes do to the goal; null: no goal */ goal?: { here: number; worst: number } | null;
   breaks: { column: string; by: number; at: number; limit: string | null }[]; instead?: { values: Values; score: number; chance: number } | null;
 }
 export interface LoopProgress {
@@ -362,7 +363,11 @@ export interface LoopProgress {
     /** false: the round is not in the calculation */
     counted?: boolean;
     /** MC: a round of more samples for the leaders only; the leaders not told apart yet; the paired verdict */
-    samples?: boolean; mc_open?: boolean; mc_verdict?: "better" | "cannot_tell" | "too_few" | null }[];
+    samples?: boolean; mc_open?: boolean; mc_verdict?: "better" | "cannot_tell" | "too_few" | null;
+    /** RES-1: the best lies outside what is typed now - the best of those inside (null: none meets); results beside each other jump by this part */
+    within?: { values: Values | null; best: number | null } | null; jumps?: number }[];
+  /** RES-1: what the search's own estimates say (svcore/estimates.py); null: not searched, or too few runs */
+  estimates?: { moves: { limit: string; by: { name: string; part: number }[] }[]; foretold: { of: string; share: number }[]; promise: number | null } | null;
   best: BestSoFar | null;
   /** MS-1: the goal changed since the last round (its best is another goal's number); the round after which it last
    *  changed and that goal in words; a target typed for another goal; what changed in the columns (loop.changes) */

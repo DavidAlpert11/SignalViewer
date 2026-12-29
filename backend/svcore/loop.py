@@ -34,7 +34,7 @@ from svcore.atomic import atomic_write, read_text
 from svcore.launch import jobs, manager, outside, pace
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import around, branches, how_far, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
+from svcore import around, branches, estimates, how_far, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -3471,7 +3471,7 @@ def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: b
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
                         # MS-1: judged by the goal of now; the first round of another goal than the round before
                         "current": current[i], "new_goal": i > 0 and not no_goal(pts[i - 1].get("goal")) and not goal_same(_goal_at(pts[i - 1]), _goal_at(p), s),
-                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted", "check", "steady") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
+                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted", "check", "steady", "within", "jumps") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
             # (SX3: the best has no value of another branch's parameters)
             "best": None if best is None or last is None else {"values": {k: v for k, v in best.items() if v is not None}, "score": score,
                                                                 "results": ranked.get("best_results") if top is not None else None},
@@ -3483,6 +3483,7 @@ def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: b
             "changes": None if running_now else _changes_or_none(s),
             "table_changes": [] if running_now else _table_changes_or_none(s),
             "failed_round": None if running_now or look else _failed_round(s),        # V2, V5: the last round's failed runs, for its one line
+            "estimates": None if running_now else estimates.about(s, start_names(s), ranked),        # RES-1 C: what moves what, how well it is foretold
             "reach": reach.of(ranked), "checked": checked(s, pts), "steady": _steady_said(s, ranked, pts), "offer": None if running_now else _offer(s, ranked), "tried": tried_, "warnings": ranked.get("warnings", []), "computed_on": ranked.get("computed_on"),     # C1: what the best was computed on
             "axes": [p.name for p in s.shared], "strategy": next_settings(s)["strategy"],
             "launcher": {"command": list(s.launcher.submit), "mode": "run" if s.launcher.local_workers else s.launcher.submit_mode,

@@ -472,14 +472,14 @@ def answer_of(s: Any) -> Dict[str, Any]:
         return {"best": None, "why": str(e), "computed_on": None, "warnings": []}
     b = next((x for x in r["rows"] if x["feasible"]), None)
     return {"best": b and {"values": b["values"], "score": b["score"]}, "held": r["counts"]["feasible"], "of": r["counts"]["values"],
-            "computed_on": r.get("computed_on"), "warnings": r.get("warnings") or []}
+            "computed_on": r.get("computed_on"), "warnings": r.get("warnings") or [], **({"by_inside": True} if r.get("by_inside") else {})}
 
 
 def answer_lines(ans: Dict[str, Any]) -> List[str]:
     from svcore import counted
     b = ans["best"]
     return [*(["  " + x for x in counted.said(ans)]),
-            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {ans['held']} of {ans['of']} meet the limits)" if b else
+            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} ({'no goal is set: the one farthest inside the limits' if ans.get('by_inside') else f"score {b['score']:.4g}"}; {ans['held']} of {ans['of']} meet the limits)" if b else
             f"  no best: {ans.get('why') or 'no combination meets the limits'}"]
 
 
@@ -632,7 +632,7 @@ def _boss(a: argparse.Namespace, s: Any) -> str:
     from svcore.sweep.from_study import question_of_table
     from svcore.sweeps_common import StudyError
     if len(s.tables) > 1:
-        return "The page for the boss is of a study of one system."
+        return "The one-page summary is of a study of one system."
     try:
         table, q = question_of_table(s)
         p = prepare(table, q)
@@ -650,7 +650,7 @@ def _boss(a: argparse.Namespace, s: Any) -> str:
     except OSError as e:
         raise Refused(f"Could not write {out}: {e.strerror or e}") from None
     _out(a, {"out": out, "study": os.path.abspath(a.study), "page": "boss", "made": made, "title": page.name, "decided": page.decided, "conclusion": {k: c[k] for k in ("state", "head", "best", "chosen")}, **answer_of(s)},
-         [f"The page for the boss: {out}", *(["  Nothing is chosen yet, and the page says so: study-choose STUDY best --why \"...\""] if not page.decided else []), *(f"  {x}" for x in lines_of(c)[:4])])
+         [f"The one-page summary: {out}", *(["  Nothing is chosen yet, and the page says so: study-choose STUDY best --why \"...\""] if not page.decided else []), *(f"  {x}" for x in lines_of(c)[:4])])
     return ""
 
 
@@ -933,7 +933,7 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--written-to", metavar="FOLDER/NAME", help="where it writes the recording, with {{run_index}} in the name (default: the run's own folder)")
     p.add_argument("--many", action="store_true", help="more than 20 runs are meant")
     p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
-    p = add("report", cmd_report, "the page for the boss, the same as the app's: the decision and why, the value against the limit, what would change it, the picture")
+    p = add("report", cmd_report, "the one-page summary, the same as the app's: the decision and why, the value against the limit, what would change it, the picture")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--out", required=True, help="the file to write: .html, .pdf (this page printed by the computer's browser; none: the report's PDF) or .docx")
     p.add_argument("--lang", choices=["en", "he"], default="en", help="the page's language")

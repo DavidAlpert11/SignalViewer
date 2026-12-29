@@ -16,7 +16,9 @@ Order: A (faults), B (put off), C (ideas), D (another computer), then the end (E
 8. Pause, runs at once and priority for a wrapper: where the wrapper is the app's own (`sweep_wrapper.py`), it can ask for its turns as a round does. A farm: *pause* = nothing new is submitted.
 9. Pictures of the docs and README show the old Sweeps (list: grep docs/images 23, 25, 26, 30, 39, 41, 45, 67, 68, 70).
 10. The table's *Run 1 becomes* is cut at three lines when the command is long: the whole of it by a press, not only by scrolling.
-11. Whatever the whole e2e suite, the nightly run on GitHub and the new user find.
+11. Left of RES-1: *Try one* without a saved study (or its button says *saves the study first*); *The values to run* (a copy of Columns) still in Advanced (RunPanel SpaceSummary); the bar's slot `whyNext` (RunBar) shows nothing yet: nextSaid / hardlySaid / knownSaid (`sweeps/nextSaid.ts`, `knownSaid.ts`) belong there;
+   the hollow points and the legend in the picture of 3 goals and more; *Run the best again*: equal combinations merge within a round, so one press is one repeat - 3 repeats would tell more; pictures of RES-1 B / C in Hebrew, dark and 1920 were not looked at.
+12. Whatever the whole e2e suite, the nightly run on GitHub and the new user find.
 
 ## B. Put off until now
 1. **Compare two studies**: from *All my studies* (tick two or three) and File ▾: what differs in them (parameters, ranges, limits, goal, program), the best of each side by side with every result and limit, and - where the parameters are the same - both on one picture. A line to the report.

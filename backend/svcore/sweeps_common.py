@@ -965,7 +965,8 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     partial_ok = scenarios.settings(s).mode != "all"
     from svcore.whole import plans_runs
     ready = len(tds) == 1 and not plans_runs(s)
-    answers = [answer_table(td, tol, partial_ok, ready, detail) for td in tds]
+    aimless = [j for j, td in enumerate(tds) if not td.spec.objective.expr.strip() and not goals.terms(td.spec.objective)]   # limits only, no goal
+    answers = [answer_table(td, tol, partial_ok, ready, detail or j in aimless) for j, td in enumerate(tds)]
     values = list(dict.fromkeys(k for a in answers for k in a.by_s))
     try:
         values.sort()
@@ -1006,7 +1007,13 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
         # (a ready table: those measured in every scenario first - only among them is the first one the best, C4)
         late = [not partial_ok and ready and r["incomplete"] for r in feas]
         first = _run_first(tds[0]) if len(tds) == 1 else {}          # equals: the one that ran first, as Results has it (svcore/sweep/evaluate.py) - one star
-        order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i]), first.get(tuple(feas[i]["values"].values()), 0)))
+        deep = np.full(len(feas), -np.inf)             # RES-1: no goal - the farthest inside the limits comes first
+        for j in aimless:
+            every = [r["tables"][j]["_limits"]["margin"] for r in rows if r["tables"][j].get("_limits")]
+            if every and len(every[0]):
+                scale = how_far.scales(np.array(every, float))
+                deep = np.maximum(deep, how_far.inside(np.array([r["tables"][j]["_limits"]["margin"] for r in feas], float), scale))
+        order = sorted(range(len(feas)), key=lambda i: (late[i], not front[i], float(key[i]), float(deep[i]), first.get(tuple(feas[i]["values"].values()), 0)))
         for k, i in enumerate(order):
             feas[i]["rank"] = k + 1
             feas[i]["pareto"] = bool(front[i]) if mode == "pareto" else bool(front[i])
@@ -1034,6 +1041,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
         "rows": rows,
         "counts": {"values": len(rows), "feasible": len(feas)}, "best_results": own_results(tds, rows),
         "incomplete": sum(1 for r in rows if r["incomplete"]), "scenarioMode": scenarios.settings(s).mode,
+        **({"by_inside": True} if aimless and len(aimless) == len(tds) else {}),
         "seconds": round(time.perf_counter() - t0, 4),
         **({"monteCarlo": mc_out} if mc_out is not None else {}),
         **({"limits": [{"table": td.spec.id, "limit": x, "scale": k, **({"flag": True} if y else {})}
@@ -1254,7 +1262,7 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
            "th{background:#f2f4f7}.pass{color:#1f7a3d}.fail{color:#b42318}.muted{color:#667085}"
            "</style></head><body>",
            f"<h1>{e(s.name) or L('title')}</h1>"]
-    if str(s.extra.get("my_conclusion") or "").strip():      # K6: what the user wrote beside the page for the boss
+    if str(s.extra.get("my_conclusion") or "").strip():      # K6: what the user wrote beside the one-page summary
         out.append(f"<p style='white-space:pre-line'>{e(str(s.extra['my_conclusion']).strip())}</p>")
     # the set-up: what varies, the constraints on it, the start grid
     out.append(f"<h2>{L('setup')}</h2><table><tr><th>{L('param')}</th><th>min</th><th>max</th><th>{L('step')}</th></tr>")

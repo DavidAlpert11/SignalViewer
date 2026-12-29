@@ -183,6 +183,8 @@ TEXTS = {
     "h_is_best": "also the best",
     "h_no_goal": "No goal yet: there is nothing to rank the combinations by",
     "h_set_goal": "Nothing says which of them is best: set a goal",
+    "h_inside": "Farthest inside {lim}: {set}",
+    "h_set_goal_instead": "To rank them by a result instead, set a goal",
     "h_meet": "{k} of {of} combinations meet {lim}",
     "h_meet_where": "{k} of {of} combinations meet {lim} where they were measured",
     "h_nothing": "Nothing was run yet",
@@ -962,7 +964,7 @@ def conclude(p: Prepared, a: Dict[str, Any], q: Dict[str, Any], space: Optional[
     out = {"said": [], "facts": f, "split": apart, "one_value": one_value(g, holds, unnamed) if apart and apart["code"] == "no_split" else [], "silent": ""}
     objs = q.get("objectives") or []
     many = len(objs) >= 2 and "#score" in d
-    if best is None:
+    if best is None or not (q.get("goal") or {}).get("column") and not many:          # (no goal: the order is only how far inside)
         return {**out, "silent": "none_hold" if limits and not holds.any() else "no_goal"}
     if q.get("rankBy") == "pareto" and len(objs) >= 2:
         return {**out, "silent": "pareto"}

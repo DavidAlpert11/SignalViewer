@@ -17,6 +17,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import type { MoreGroup } from "../../sweeps/more";
 import { pictureOf, viewOf } from "../../sweeps/pictureOf";
 import { setBetween, shutIn } from "../../sweeps/between";
+import { foretoldSaid, hardlySaid, jumpsSaid, movesSaid, widened, withinSaid } from "../../sweeps/knownSaid";
 import { recordHow, recordingsOf, recordRuns } from "../../sweeps/record";
 import { useNextTable } from "../../sweeps/roundTable";
 import { nextSaid } from "../../sweeps/nextSaid";
@@ -31,7 +32,7 @@ import { useSweeps, type Study } from "../../sweeps/state";
 import { chipName } from "../../sweeps/stripText";
 import { canTick, countThese, goOnWithout, uncountedOf, useStrip } from "../../sweeps/strip";
 import type { NeverSent } from "../../sweeps/studyTypes";
-import { chooseUnmatched, isUnsaved, loopAction, runLost, useStudyPanel } from "../../sweeps/studyStore";
+import { chooseUnmatched, editStudy, isUnsaved, loopAction, runLost, useStudyPanel } from "../../sweeps/studyStore";
 import AcrossView from "./AcrossView";
 import AnswerFrame from "./AnswerFrame";
 import AskLines from "./AskLines";
@@ -178,19 +179,30 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const splitOn = split && study.view.splitValue !== null && study.view.splitValue !== undefined && <span role="status">{t("rvSplitNow", { c: q.split!, v: val(study.view.splitValue) })} <button className="linklike" onClick={() => st.setView({ splitValue: null })}>{t("rvSplitAll")}</button></span>;
   // at most two lines under the headline; what is worth knowing and decides nothing is at the side
   const now = pageKey(study, c), old = page && c && (page.key !== now.key ? t("rhPageChanged") : page.recorded < now.recorded ? t("rhPageRecorded") : "");
-  const ended = stoppedSaid(t, loop), mine = betterSaid(t, lang, c), better = betterThanMine(c);
+  const ended = stoppedSaid(t, loop, lang), mine = betterSaid(t, lang, c), better = betterThanMine(c);
   // a list shuts the search in: said once the rounds went on, or ended
   const only = runs && (ended || (file?.history?.length ?? 0) > 1) ? shutIn(file) : [];
-  const banner = (ended || mine || only.length > 0) && <div className="rv-ended" role="status" data-testid="sw-ended">
+  const outside = runs ? withinSaid(t, lang, loop) : "", jumps = runs ? jumpsSaid(t, loop) : "", hardly = step && !ended ? hardlySaid(t, lang, loop) : "";
+  const widen = () => {
+    const next = file && loop?.best ? widened(file, loop.best.values) : null;
+    if (!next) { goFlow("columns"); return; }
+    editStudy(() => next); notify(t("lpWidened"));
+  };
+  const banner = (ended || mine || only.length > 0 || outside || jumps || hardly) && <div className="rv-ended" role="status" data-testid="sw-ended">
     {ended && <span className="rv-ended-why">{ended}</span>}
     {mine && <span className="rv-ended-better">{mine}{", "}{t("lpBetterAt")} <bdi className="rv-ended-set">{setSaid(better!.values)}</bdi>{" "}
       <button className="btn outline sm" data-act="take-better" onClick={() => { void takeBetter(study, c!).catch(notifyError); }}>{t("lpTakeIt")}</button>{" "}
       <button className="btn outline sm" data-act="keep-mine" onClick={() => keepMine(study, c!)}>{t("lpKeepMine")}</button></span>}
+    {hardly && <span data-hardly="1">{t("lpHardly", { said: hardly })}</span>}
+    {outside && <span data-outside="1">{outside}{" "}<button className="btn outline sm" data-act="widen" onClick={widen}>{t("lpWiden")}</button></span>}
+    {jumps && <span data-jumps="1">{jumps}{" "}{best && <button className="btn outline sm" data-act="run-best" onClick={send([best.values as SetValues], "again")}>{t("lpRunBest")}</button>}{" "}
+      <button className="btn outline sm" data-act="use-mc" onClick={() => { goFlow("columns"); openPart("mc"); }}>{t("lpUseMc")}</button></span>}
     {only.map((x) => <span key={x.name} className="rv-ended-only" data-only={x.name}>{x.values.length > 6 ? t("lpOnlyMany", { name: x.name, n: x.values.length })
       : t("lpOnly", { name: x.name, list: x.values.map((v) => val(v)).reduce((a, b, i, all) => (i === 0 ? b : i === all.length - 1 ? t("lpAnd", { a, b }) : `${a}, ${b}`), "") })}{" "}
       <button className="btn outline sm" data-act="search-between" onClick={() => { setBetween(x.name, true); notify(t("lpBetweenOn", { name: x.name })); }}>{t("lpSearchBetween")}</button></span>)}
   </div>;
-  const [one, two] = head.lines, worth = [...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
+  const known = runs ? [...movesSaid(t, lang, loop), foretoldSaid(t, loop, q.goal?.column ?? "")].filter(Boolean) : [];
+  const [one, two] = head.lines, worth = [...known, ...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (
     <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} banner={banner} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
       lead={why ? <>{one} {why}</> : one} acts={acts} more={more} tools={() => further().all.map((x) => x.item)} notes={[decided ? <Decision key="chosen" t={t} study={study} c={c!} beside={mine ? undefined : two} uncounted={uncounted} /> : two, lacks && lost && whyOpen && <WhyRuns table={study.studyTable} key="why" rounds={lost.rounds ?? []} onClose={() => setWhy(false)} />]}>

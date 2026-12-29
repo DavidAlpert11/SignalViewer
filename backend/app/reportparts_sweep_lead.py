@@ -36,7 +36,7 @@ def _in_words(text: str, W: Dict[str, str]) -> str:
 
 
 def picture_of(req: Dict[str, Any], c: Dict[str, Any], lang: str) -> Optional[Dict[str, str]]:
-    """The one picture, as on the page for the boss - drawn by the same maker: {png, caption}; None: there is none."""
+    """The one picture, as on the one-page summary - drawn by the same maker: {png, caption}; None: there is none."""
     import base64
 
     from app import boss_file
@@ -78,7 +78,7 @@ def head_line(h: Dict[str, Any], lang: str) -> str:
 
 
 def lead(p: Part, c: Dict[str, Any], picture: Any = None, short: bool = False, mine: str = "", on: Optional[Dict[str, Any]] = None) -> None:
-    """The head (_head); mine: *My conclusion*, as the user wrote it beside the page for the boss (K6); what it was computed on, in
+    """The head (_head); mine: *My conclusion*, as the user wrote it beside the one-page summary (K6); what it was computed on, in
     the page's own sentence - the rounds and the tables counted, those not (on: counted.computed_on); the picture."""
     from app.report_words import WORDS
     from svcore import counted

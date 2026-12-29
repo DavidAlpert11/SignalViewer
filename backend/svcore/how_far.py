@@ -49,6 +49,14 @@ def far(margins: np.ndarray, scale: np.ndarray) -> np.ndarray:
     return np.where(np.isnan(margins), np.nan, np.maximum(0.0, margins) / scale)
 
 
+def inside(margins: np.ndarray, scale: np.ndarray) -> np.ndarray:
+    """RES-1: how near each combination is to its nearest limit, on the limits' scales (margins signed: + broken); smaller is
+    farther inside. With no goal the best of those that meet them is the one farthest inside - both engines go by this."""
+    d = margins / scale
+    d = np.where(np.isfinite(d), d, -np.inf)                          # (a limit nothing says of it is not the nearest)
+    return d.max(axis=1) if d.shape[1] else np.zeros(len(d))
+
+
 def total(d: np.ndarray) -> np.ndarray:
     """All limits together, per combination; NaN when one of them is unknown."""
     return np.sqrt((d ** 2).sum(axis=1)) if d.shape[1] else np.zeros(len(d))

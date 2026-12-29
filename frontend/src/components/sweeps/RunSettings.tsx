@@ -5,7 +5,7 @@
 import "../../styles/sweeps_columns.css";
 import "../../styles/sweeps_command.css";
 import { Field } from "./Field";
-import { ResultsRow, StudyPlace } from "./Folders";
+import { ResultsRow } from "./Folders";
 import { FieldHelp } from "./FieldHelp";
 import { Opened } from "./Opened";
 import { useT } from "../../i18n";
@@ -159,7 +159,6 @@ export function Advanced({ children, onClose }: { children?: React.ReactNode; on
         <section data-group="reading" aria-label={t("rnReading")}><h4>{t("rnReading")}</h4><ResultsMore /></section>
         {children}
         {where === "pc" && <section data-group="each-run" aria-label={t("rnEachRun")}><h4>{t("rnEachRun")}</h4><Windows /><WorkFolder /><ByNumber /></section>}
-        <section data-group="study" aria-label={t("foStudy")}><h4>{t("foStudy")}</h4><StudyPlace /></section>
       </div>
     </Opened>
   );

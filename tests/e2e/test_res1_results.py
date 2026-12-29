@@ -191,3 +191,35 @@ def test_some_meet_it_those_that_do_not_are_hollow(pg, tmp_path):
     svg = pg.locator("[data-testid=sw-picture] svg")
     assert svg.locator("[data-legend=holds]").count() == 1 and svg.locator("[data-legend=breaks]").count() == 1 and svg.locator("[data-hollow]").count() > 0
     _shot(pg, "a2_some_hold")
+
+
+def test_what_the_engine_knows_and_the_small_things(pg, tmp_path):
+    """C and B: what moves a limit and how well it is foretold; words stay as typed; the runs that came back; the report's title."""
+    folder = tmp_path / "k"
+    _study(folder, name="know")
+    _open(pg, folder, "know")
+    pg.locator(".sw-step-btn[data-flow=columns]").click()
+    field = pg.locator("tr[data-col=kp] .pl-text")
+    field.fill("0.5 to 2 step 0.5")
+    field.press("Enter")
+    pg.wait_for_function("window.__svStudy.state().study.search.params.kp.typed === '0.5 to 2 step 0.5'")
+    assert field.input_value() == "0.5 to 2 step 0.5" and "read as 0.5:0.5:2" in plain(pg.locator("tr[data-col=kp] .pl-read-as").inner_text())
+    _shot(pg, "b_typed")
+    _results(pg)
+    worth = pg.locator("[data-testid=sw-worth]")
+    worth.wait_for()
+    assert "overshoot <= 10 is moved mostly by " in plain(worth.inner_text()) and "The estimates foretell: " in plain(worth.inner_text())
+    assert pg.locator("[data-testid=sw-places] th", has_text="overshoot").count() == 1          # the limit's column beside the goal
+    _shot(pg, "c_results")
+    pg.locator(".sw-step-btn[data-flow=next]").click()
+    pg.locator(".nr-tabbar [data-tab=rounds]").click()
+    assert "8 of 8 came back" in pg.locator(".lp-rounds tr[data-round='1']").inner_text()
+    _results(pg)
+    pg.locator(".fr-acts [data-act=export]").click()
+    pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
+    assert pg.locator(".tp-boss-page h2").inner_text() == "One-page summary"
+    pg.locator(".tp-boss-page .tp-boss-report").click()
+    pg.wait_for_selector(".rd-lib")
+    assert pg.evaluate("window.__sv.state().ws.report.doc.text").startswith("# know\n")
+    assert pg.locator(".rd-lib details.rd-cat").first.get_attribute("class").split()[1] == "rd-cat-sweep"
+    _shot(pg, "b_report")

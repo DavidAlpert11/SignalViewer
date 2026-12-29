@@ -74,6 +74,7 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
   // TR18: the differences' top N and tolerance - Settings' defaults, changed here for this report
   const conditions = (allConditions ?? []).filter((c) => !c.combine);
   const top = choice.top ?? diffTop, small = choice.small ?? diffSmall;
+  const fromSweeps = useApp.getState().reportFrom === "sweeps";
   const cats = partCategories(scan, lang, { ...choice, profile: readyChoice.profile, top, small, sweep: sweepForReport()?.name() || null, conditions,
     session: JSON.parse(session) as Choice["session"] });
   const absent = cats.filter((c) => c.empty);
@@ -112,7 +113,8 @@ export default function ReportParts({ block, ready, selected, own_ }: { block: (
       {own_}
       <h3 className="eyebrow">{t("rpParts")}</h3>
       {/* RP-1: a category with nothing found is not a closed fold saying "0 pairs found" - one line names them all */}
-      {cats.filter((c) => !c.empty).map((c) => (
+      {/* opened from Sweeps: its parts first */}
+      {[...cats].sort((a, b) => (fromSweeps ? Number(b.id === "sweep") - Number(a.id === "sweep") : 0)).filter((c) => !c.empty).map((c) => (
         <details key={c.id} className={`rd-cat rd-cat-${c.id}`} open>
           <summary><b>{c.title}</b>{c.found && <span className="hint"> · {c.found}</span>}</summary>
           {c.id === "summary" && (

@@ -74,7 +74,7 @@ def test_near_the_best_round_after_round(pg):
     _run_tab(pg, "rounds")
     row = pg.locator(".lp-rounds tr[data-round='2'] td")
     row.first.wait_for()
-    assert row.nth(5).inner_text() != "–"
+    assert row.nth(4).inner_text() != "–"
 
 
 def test_the_design_choices_columns_say_no_false_product(pg):

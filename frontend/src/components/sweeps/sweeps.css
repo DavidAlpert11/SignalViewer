@@ -1026,3 +1026,10 @@ p.tp-boss-frame { padding: 18px; }
 /* RES-1 A1: how the values of an input are searched, under them */
 .pl-searched { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
 .pl-searched label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+
+/* RES-1: the distance from the limits, round by round */
+.rn-nearer { display: block; margin-block: 2px; direction: ltr; }
+.rn-nearer text { font-size: 10px; fill: var(--muted); }
+
+.su-added-good { flex-wrap: wrap; gap: 4px 12px; }
+.su-added-good input { width: 6em; }

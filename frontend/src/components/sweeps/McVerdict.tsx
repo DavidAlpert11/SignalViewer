@@ -20,10 +20,13 @@ export default function McVerdict({ study }: { study: Study }) {
   const params = study.answer!.sets.filter((c) => c.group === "param").map((c) => c.name);
   const label = (i: number) => params.map((p) => { const c = cols.get(p); return `${p} = ${c ? labelOf(c, c.values[i]) : "–"}`; }).join(", ");
   const c = mc.compare;
+  // too few samples to say that a share of them meet a limit (svcore/montecarlo.needs)
+  const needed = mc.chance >= 1 ? 1 : Math.ceil(1 / (1 - mc.chance) - 1e-9), few = study.question.conditions.length > 0 && mc.samples.min < needed;
   const canMore = !!c && c.verdict !== "better" && !!cs && mcOf(cs)?.mode === "per_run" && runsFromApp();
   const key = c ? ({ better: "mcBetter", cannot_tell: "mcCannotTell", too_few: "mcTooFew" } as const)[c.verdict] : null;
   return (
     <div className="sw-best-mc" data-verdict={c?.verdict ?? ""}>
+      {few && <p className="sw-warn-txt" data-few="1">{t("mcFew", { n: mc.samples.min, pct: Math.round(mc.chance * 100), need: needed })}</p>}
       {mc.note === "pareto" ? <p className="hint">{t("mcPareto")}</p> : c && key && (
         <p className={`mc-verdict ${c.verdict}`} role="status">
           <b>{t(key, { n: c.n })}</b>
