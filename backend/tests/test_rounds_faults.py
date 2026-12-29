@@ -387,3 +387,22 @@ def test_a_study_paused_by_hand_lets_the_computer_sleep(tmp_path, monkeypatch):
         w.join()
     stay.set()
     th.join()
+
+
+def test_a_round_that_ends_while_the_page_asks_is_not_left_as_it_was(tmp_path, monkeypatch):
+    """*Re-run failed* on a busy computer: the page got the runs of a moment before together with *nothing runs*, and asked no more."""
+    p = make(tmp_path, "1:1:3")
+    ran(p)
+    over(p)
+    now = S.load(p)
+    old = S.load(p)
+    for q in old.history[0].proposals:
+        q.state = "submitted"
+    order = []
+    monkeypatch.setattr(loop, "busy", lambda s: order.append("busy") or False)
+    real = L.status
+    monkeypatch.setattr(L, "status", lambda *a, **k: order.append("status") or real(*a, **k))
+    assert loop.progress(old, saved=True)["runs"] == loop.progress(now)["runs"] and loop.progress(old)["runs"] != loop.progress(now)["runs"]
+    order.clear()
+    loop._sent_table(now, 0, 10, "")
+    assert order[0] == "busy"

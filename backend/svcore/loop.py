@@ -1075,6 +1075,7 @@ def _changes_of(b: Dict[str, Any]) -> int:
 
 
 def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[str, Any]:
+    going = busy(s) or L.running(s)                    # first: a round that ends while this is worked out is asked about once more, not left as it was a moment before
     r = L.running_round(s) or s.history[-1]            # (an earlier round's runs sent again: they are what runs)
     st = L.status(s, r.round, collect=False, save=False)
     c = replace(s, history=list(s.history))
@@ -1086,7 +1087,7 @@ def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[st
     return {"view": "sent", "kind": "sent", "round": r.round, "total": len(pairs), "shown": len(pairs), "offset": offset, "all": len(rs),
             "columns": round_edit.columns(c, r.proposals), "tables": tables if len(tables) > 1 else [],
             "rows": _with_why(c, r, [{**d, "run": y} for d, (_, y) in zip(round_edit.as_json([x for x, _ in pairs[offset:offset + limit]]), pairs[offset:offset + limit])]),
-            "live": busy(s) or L.running(s) or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])) or look,
+            "live": going or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])) or look,
             "status": {k: v for k, v in st.items() if k != "runs"},
             "written": L.only_written(s, r), "again": 0 if look else sum(1 for y in st["runs"] if y["state"] in ("failed", "missing")), "edited": r.extra.get("edited")}
 
@@ -3355,9 +3356,12 @@ def late_of(path: str) -> Dict[int, float]:
     return L.looking(studies.Study(path=path))
 
 
-def progress(s: studies.Study, late: Optional[Dict[int, float]] = None) -> Dict[str, Any]:
-    """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
+def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: bool = False) -> Dict[str, Any]:
+    """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried. saved: `s` is its file as it was read
+    a moment ago - read again when nothing runs any more: the round may have ended in between, and the page asks no further."""
     mine = busy(s)                       # first: what a manager that is over left is taken before the answer is made
+    if saved and not mine:
+        s = studies.load(s.path)
     pts = counted_points(s)
     last = pts[-1] if pts else None
     other = _other(s)
