@@ -37,6 +37,8 @@ export interface StudyPanelState {
   pinned: string | null;              // the ranked row opened, by its values (a new round moves the rows)
   busy: boolean;
   error: string;
+  /** keys of the file just opened that look like a typed mistake, until answered */
+  typos?: import("./studyTypes").Typo[];
   /** C6 *I have results*: what the backend guessed from the table (the values seen, for Set up) */
   guess?: import("./setup").FromTable | null;
   /** UI only: a round's file written after this (seconds) is marked *new* - set when the study opens or is first

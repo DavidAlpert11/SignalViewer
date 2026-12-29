@@ -130,6 +130,7 @@ def _write(name: str, data) -> None:
 
 # ------------------------------------------------------------------ recent
 RECENT_MAX = 12
+RECENT_STUDIES = 50                 # *All my studies...* of Sweeps' start screen (B2)
 
 
 def add_recent(path: str, kind: str) -> None:
@@ -142,7 +143,14 @@ def add_recent(path: str, kind: str) -> None:
     with _lock:
         items = [x for x in _read("recent.json", []) if x.get("path") != path]
         items.insert(0, {"path": path, "kind": kind, "time": time.time()})
-        _write("recent.json", items[:RECENT_MAX * 3])
+        kept: Dict[str, int] = {}
+        out = []
+        for x in items:                      # each kind has its own room: many files never push the studies out
+            k = x.get("kind", "file")
+            kept[k] = kept.get(k, 0) + 1
+            if kept[k] <= (RECENT_STUDIES if k == "study" else RECENT_MAX):
+                out.append(x)
+        _write("recent.json", out)
 
 
 def list_recent() -> List[Dict[str, Any]]:
@@ -152,7 +160,7 @@ def list_recent() -> List[Dict[str, Any]]:
         out.append({**x, "name": os.path.basename(p), "folder": os.path.dirname(p), "exists": os.path.isfile(p)})
     files = [x for x in out if x["kind"] == "file"][:RECENT_MAX]
     sessions = [x for x in out if x["kind"] == "session"][:RECENT_MAX]
-    studies = [x for x in out if x["kind"] == "study"][:RECENT_MAX]
+    studies = [x for x in out if x["kind"] == "study"][:RECENT_STUDIES]
     return files + sessions + studies
 
 

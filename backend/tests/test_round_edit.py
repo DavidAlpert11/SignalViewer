@@ -265,7 +265,7 @@ def test_a_template_of_the_study_has_no_changes_of_one_round(tmp_path):
     from svcore import study_templates
     s = _case(tmp_path, "bin_xml")
     s = _with(s, loop.round_table(s), off=[1])
-    assert "edited_runs" not in study_templates._strip(json.loads(open(s.path).read()))["next"]
+    assert "edited_runs" not in study_templates.strip(json.loads(open(s.path).read()))["next"]
 
 
 def test_the_study_file_with_changes_fits_its_schema(tmp_path):

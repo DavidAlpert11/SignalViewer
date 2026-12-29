@@ -125,7 +125,13 @@ export interface Study extends Extra {
   not_counted?: number[]; by_number?: number[]; left_out?: number[]; gone_on_without?: number[];
   ready_tables?: { id: string; name?: string; path: string; table?: string; as?: "join" | "compare"; rename?: Record<string, string> }[]; tables_not_counted?: string[];
   table_doubles?: { keep?: "both" | string[]; equal_once?: boolean };
+  /** keys the user said to keep though they look like a typed mistake (svcore/study_check.py) */
+  keys_kept?: string[];
 }
+/** A file the study names that is not there (svcore/study_move.py). */
+export interface MissingFile { table: string; path: string; full: string; name: string }
+/** An unknown key close to a known one, found as the file was opened. */
+export interface Typo { at: string; key: string; meant: string }
 /** MC: the study's `monte_carlo` block as the file holds it (every key optional; svcore/montecarlo.from_block reads it) */
 export interface MonteCarloBlock extends Extra {
   enabled?: boolean; count?: number; seeds?: string | number[]; mode?: "per_run" | "inside";

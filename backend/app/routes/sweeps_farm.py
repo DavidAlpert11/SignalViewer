@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from app.common import fail
 from app.routes.sweeps_common import StudyReq, study_of, study_or_demo_work
-from svcore import demo, launcher, loop, sweeps_common
+from svcore import demo, launcher, loop, study_lock, sweeps_common
 from svcore.launch import jobs
 from svcore import study as studies
 from svcore import study_edit
@@ -373,6 +373,11 @@ def loop_step(req: LoopReq):
     in their folder -> rank -> propose ..., in the background; poll /api/sweeps/loop/progress."""
     if req.study is not None:
         fail(400, "The loop runs a saved study: save it, then send study_path.")
+    if req.action in ("stop", "stop_now") and req.study_path and not os.path.isfile(req.study_path):
+        # renamed, moved or deleted while it runs: its manager still hears it, by its lock
+        if study_lock.ask_stop(req.study_path, req.action == "stop_now") is None:
+            fail(404, f"The study file is not there any more ({req.study_path}), and nothing runs for it.")
+        return {"running": True}
     s = study_of(req)
     try:
         if req.action in ("next", "run"):
@@ -490,13 +495,17 @@ def running_detail(id: str):
 
 class SeenReq(BaseModel):
     ids: List[str]                         # ended ones that were told
+    keep: bool = False                     # told once in a message: its line stays until it is dismissed
 
 
 @router.post("/api/sweeps/running/seen")
 def running_seen(req: SeenReq):
     for e in jobs.entries():
         if e.get("ended_at") and e["id"] in req.ids:
-            jobs.remove(e["id"])
+            if req.keep:
+                jobs.write({**e, "unseen": False})
+            else:
+                jobs.remove(e["id"])
     return running_list()
 
 

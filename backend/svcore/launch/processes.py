@@ -120,7 +120,7 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         times = basics._TIMES.setdefault(rdir, {})
         times[key] = [outside.now(), None]
         try:
-            proc = outside.start(args, cwd, env, tree, **({"shown": True} if shown else {}))
+            proc = outside.start(args, cwd, env, tree, shown)
         except OSError as e:
             if kept:
                 night.write(rdir, run=key, t0=times[key][0])

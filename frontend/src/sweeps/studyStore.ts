@@ -10,7 +10,7 @@ import { changes, chosenEntry, withEntry } from "./journal";
 import { studyTables, emptyCommon, recipeFiles, reread, registerCounts, registerInHand, registerSetupHistory, lastIsOpen, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
 import { registerStudyInHand } from "./api";
-import { studyApi } from "./studyApi";
+import { studyApi, type Rounds } from "./studyApi";
 import { changedNames, renamed } from "./renamed";
 import { goalToStudy, studyToGoal } from "./studyRoles";
 import { ownNames, studyTableRoles } from "./tableRoles";
@@ -146,9 +146,9 @@ export async function bringBack(k: KeptStudy, reopening = false): Promise<void> 
   const my = begin(k.path ? { path: k.path, busy: true, ...about } : { study: k.study, saved: "", ...about }, { aside: false, close: !reopening });
   if (k.path) {
     try {
-      const { path, study, stamp } = await studyApi.open(k.path);
+      const { path, study, stamp, typos } = await studyApi.open(k.path);
       if (!isDoc(my)) return;
-      set({ path, study: k.study, saved: k.saved ?? JSON.stringify(k.study), busy: false, seenAt: Date.now() / 1000 });
+      set({ path, study: k.study, saved: k.saved ?? JSON.stringify(k.study), typos, busy: false, seenAt: Date.now() / 1000 });
       takeFile(study, stamp);
       watch();
     } catch (e) {
@@ -231,10 +231,10 @@ export async function openStudyFile(path: string, demo = false, example = false)
   else if (waits && path !== get().path) { await backTo(waits.id); return; }     // it waits here with what was typed in it
   const my = begin({ demo, path, busy: true });
   try {
-    const { path: p, study, stamp } = await studyApi.open(path);
+    const { path: p, study, stamp, typos } = await studyApi.open(path);
     if (!isDoc(my)) return;
     fileStamp = stamp ?? "";
-    set({ path: p, study, saved: JSON.stringify(study), busy: false, seenAt: Date.now() / 1000, ...(example ? { example: { rounds: study.history?.length ?? 0 } } : {}) });
+    set({ path: p, study, saved: JSON.stringify(study), typos, busy: false, seenAt: Date.now() / 1000, ...(example ? { example: { rounds: study.history?.length ?? 0 } } : {}) });
     if (demo) {
       const progress = await studyApi.demoProgress(p);
       if (isDoc(my)) set({ demoProgress: progress });
@@ -794,17 +794,19 @@ export async function lookAtFile(): Promise<void> {
 /** The study written to its file. What another program changed there since is kept; a setting changed on both sides is
  *  asked about (`ask`: its keys; "mine" / "theirs", null: not saved - then "" comes back). */
 let saving = false;
-export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promise<"mine" | "theirs" | null>, itself = true): Promise<string> {
+export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promise<"mine" | "theirs" | null>, itself = true, rounds?: Rounds): Promise<string> {
   const s = get(), my = doc;
   if (!s.study) return "";
   const sent = s.study, base = path === s.path && s.saved ? (JSON.parse(s.saved) as Study) : undefined;
+  // *Save as*: the server takes the progress points (and, as asked, the rounds) along
+  const was = s.path && path !== s.path && !s.demo ? s.path : undefined;
   saving = true;
   try {
-    let r = await studyApi.save(path, sent, { template: s.fromTemplate, base });
+    let r = await studyApi.save(path, sent, { template: s.fromTemplate, base, was, rounds });
     if (r.conflicts?.length && !r.saved) {
       const prefer = ask ? await ask(r.conflicts) : "mine";
       if (!prefer) return "";
-      r = await studyApi.save(path, sent, { template: s.fromTemplate, base, prefer });
+      r = await studyApi.save(path, sent, { template: s.fromTemplate, base, prefer, was, rounds });
     }
     if (r.kept) notify(tr("cpKeptOld", { path: r.kept }));
     if (!isDoc(my)) return r.path;
@@ -815,6 +817,7 @@ export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promis
     set({ path: r.path, study: mergeStudy(sent, now.study ?? sent, file).study, saved: JSON.stringify(file), past: now.past.map(step), future: now.future.map(step),
       seenAt: now.seenAt ?? Date.now() / 1000, fromTemplate: undefined, savedAt: Date.now(), savedItself: itself });
     if (r.study && settingsDiffer(sent, now.study ?? sent)) void evaluate();
+    if (was) { void evaluate(); void refreshLoop(); }
     watch();
     return r.path;
   } finally { saving = false; }

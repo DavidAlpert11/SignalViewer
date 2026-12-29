@@ -27,7 +27,7 @@ def _settled(pg):
 
 def _round(pg, n):
     """The round on the screen sent by the main button; back when Results has it."""
-    pg.locator(".rc-run:enabled").click()
+    pg.locator(".rc-run[aria-disabled=false]").click()
     pg.wait_for_function(f"!{STUDY}.loopProgress?.running && {STUDY}.loopProgress?.points.length === {n}", timeout=120000)
     _settled(pg)
 
@@ -103,7 +103,7 @@ def test_the_demo_has_runs_in_data(pg):
 def test_the_first_few_hold_what_they_are_numbered_for(pg):
     """U5: with runs missing, the list beside the picture was filled up with combinations over a limit."""
     _open_case(pg, "failing")
-    pg.locator(".rc-run:enabled").click()
+    pg.locator(".rc-run[aria-disabled=false]").click()
     pg.wait_for_selector(".sw-flow[data-flow=results] .rv-body[data-state=missing][data-busy='0']", timeout=90000)
     ranked = pg.evaluate("window.__svSweeps.col('#rank').values.filter(Number.isFinite).length")
     rows = pg.locator("[data-testid=sw-places] tbody[data-place]")
@@ -115,8 +115,8 @@ def test_the_details_say_what_changed_in_the_goal(pg):
     _round(pg, 1)
     pg.evaluate("window.__svStudy.edit((s) => { s.tables[0].constraints = [...s.tables[0].constraints, 'settling_time <= 0.9']; return s; })")
     _flow(pg, "next")
-    pg.wait_for_selector(".rc-run:enabled")
-    pg.locator(".rc-run:enabled").click()
+    pg.wait_for_selector(".rc-run[aria-disabled=false]")
+    pg.locator(".rc-run[aria-disabled=false]").click()
     if pg.locator(".dialog").count():
         pg.locator(".dialog-foot .btn.primary").click()
     pg.wait_for_function(f"!{STUDY}.loopProgress?.running && {STUDY}.loopProgress?.points.length === 2", timeout=120000)
@@ -132,8 +132,8 @@ def test_a_round_gone_on_with_is_whole_on_every_screen(pg):
     _round(pg, 1)
     _flow(pg, "next")
     pg.evaluate("window.__svStudy.edit((s) => { s.launcher.local_workers = 1; return s; })")
-    pg.wait_for_selector(".rc-run:enabled")
-    pg.locator(".rc-run:enabled").click()
+    pg.wait_for_selector(".rc-run[aria-disabled=false]")
+    pg.locator(".rc-run[aria-disabled=false]").click()
     if pg.locator(".dialog").count():
         pg.locator(".dialog-foot .btn.primary").click()
     pg.wait_for_function(f"{STUDY}.loopProgress?.running && {STUDY}.loopProgress.now?.round === 2 && {STUDY}.loopProgress.now.done >= 2", timeout=60000)
@@ -141,8 +141,8 @@ def test_a_round_gone_on_with_is_whole_on_every_screen(pg):
     pg.wait_for_function(f"{STUDY}.loopProgress?.interrupted && !{STUDY}.loopProgress.running", timeout=60000)
     sent = pg.evaluate(f"{STUDY}.study.history.reduce((a, r) => a + r.proposals.length, 0)")
     _flow(pg, "next")
-    pg.wait_for_selector(".rc-run:enabled")
-    pg.locator(".rc-run:enabled").click()
+    pg.wait_for_selector(".rc-run[aria-disabled=false]")
+    pg.locator(".rc-run[aria-disabled=false]").click()
     pg.wait_for_function(f"!{STUDY}.loopProgress?.running && !{STUDY}.loopProgress?.interrupted && {STUDY}.loopProgress?.points.at(-1).runs === {sent}", timeout=120000)
     _flow(pg, "results")
     _settled(pg)
@@ -169,8 +169,8 @@ def test_run_the_written_files_runs_that_round_and_no_file_of_another_is_lost(pg
     _more(pg, "Advanced")
     pg.locator(".rc-write").click()
     pg.wait_for_function(f"{STUDY}.study.history.length === 2")
-    pg.wait_for_selector(".rc-run:enabled")
-    pg.locator(".rc-run:enabled").click()
+    pg.wait_for_selector(".rc-run[aria-disabled=false]")
+    pg.locator(".rc-run[aria-disabled=false]").click()
     pg.wait_for_function(f"!{STUDY}.loopProgress?.running && {STUDY}.loopProgress?.points.some((x) => x.round === 3)", timeout=120000)
     _settled(pg)
     three = os.path.join(folder, "next", "round_3", "results")
@@ -245,7 +245,7 @@ def test_a_round_after_one_that_was_only_written(pg):
     _more(pg, "Advanced")
     pg.locator(".rc-write").click()
     pg.wait_for_selector(".rc-written")
-    pg.locator(".rc-run:enabled").click()
+    pg.locator(".rc-run[aria-disabled=false]").click()
     pg.wait_for_selector(".rn-answer:has-text('Starting the runs'), .rn-answer:has-text('Round 3 is running')")
     pg.wait_for_function(f"!{STUDY}.loopProgress?.running && {STUDY}.study.history.length === 3 && {STUDY}.loopProgress?.points.at(-1)?.round === 3", timeout=120000)
     _settled(pg)

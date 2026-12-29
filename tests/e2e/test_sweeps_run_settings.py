@@ -56,11 +56,11 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     cmd = pg.evaluate(CMD)
     _field(pg, ".sw-run .su-command", cmd.replace("{{run_index}}", "7"))
     pg.wait_for_selector(".rn-command .rl[data-code=one_file]")
-    pg.wait_for_selector(".rc-run:disabled")
+    pg.wait_for_selector(".rc-run[aria-disabled=true]")
     assert "-per 7" in pg.locator(".lp-why").inner_text()
     pg.locator(".rn-command .rl-fix[data-fix=put_words]").click()
     pg.wait_for_function(f"{CMD} === {json.dumps(cmd)}")
-    pg.wait_for_selector(".rc-run:enabled")
+    pg.wait_for_selector(".rc-run[aria-disabled=false]")
     _command(pg, "Program.exe -x 1")
     pg.wait_for_function(f"{SUBMIT} === '[\"Program.exe\",\"-x\",\"1\"]'")
     pg.wait_for_selector(".rn-program[data-found='0']")
@@ -130,26 +130,29 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
     pg.wait_for_function("window.__svStudy.state().loopProgress?.points.length === 1 && !window.__svStudy.state().loopProgress.running", timeout=90000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
     pg.locator(".sw-step-btn[data-flow=next]").click()
-    pg.wait_for_selector(".rc-run[data-runs]:enabled")
+    pg.wait_for_selector(".rc-run[data-runs][aria-disabled=false]")
     pg.wait_for_selector(".rt-table td.fresh")                                   # what is new, in the table
-    assert pg.locator(".rn-answer").inner_text().startswith("Round 2: ")
+    assert pg.locator(".rn-answer").inner_text() == "Round 2" and pg.locator(".rb-said").inner_text().startswith("Round 2: ")
     pg.wait_for_selector(".rn-program[data-found='1']")
     pg.mouse.move(700, 880)                                                      # (the program's "?" comes with the pointer)
-    measure = """(how) => {
+    measure = """(part) => {
         const root = document.querySelector('.sw-run'), seen = (e) => e.checkVisibility({ visibilityProperty: true }) && !e.closest('tbody, option')
-          && !!e.closest('.rc-how') === how;
+          && (e.closest('.rb') ? 'bar' : e.closest('.rc-how') ? 'how' : 'page') === part;
         const all = [...root.querySelectorAll('button, input, select, textarea, a[href], summary')].filter(seen);
         const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0, big = ['', 0];
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
           if (e.closest('.su-arg-as, .su-whole-args, .su-whole-filled')) continue;       // (SWP-4: the examples the owner asked to see are values, not text to read)
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
         return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }"""
-    n, words, biggest = pg.evaluate(measure, False)
+    n, words, biggest = pg.evaluate(measure, "page")
     assert len(n) <= 19 and words <= 125 and "rn-answer" in biggest, (n, words, biggest)
     # SWP-3: how to run is all open (the owner, 2026-12-28), and low
-    h, hwords, _big = pg.evaluate(measure, True)
+    h, hwords, _big = pg.evaluate(measure, "how")
     tall = pg.locator(".rc-how").bounding_box()["height"]
     assert len(h) <= 30 and hwords <= 120 and tall <= 270, (len(h), hwords, tall, h)        # (SWP-4: written and becomes, a line each)
+    # SWP-5: the run bar is counted apart too: the choice of the rounds, run, try one, Advanced, More - and little to read
+    b, bwords, _big = pg.evaluate(measure, "bar")
+    assert len(b) <= 5 and bwords <= 30, (b, bwords)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]
@@ -249,7 +252,7 @@ def test_look_closer_around_the_best(pg):
     said = closer.inner_text()
     closer.click()
     pg.wait_for_selector(".rn-around [data-col=azimuth]")
-    pg.wait_for_selector(".rc-run[data-runs]:enabled")
+    pg.wait_for_selector(".rc-run[data-runs][aria-disabled=false]")
     n = pg.locator(".rc-run").get_attribute("data-runs")
     assert f"({n} runs)" in said and "around ★" in pg.locator(".rn-why").inner_text()
     best = pg.evaluate(f"{st}.loopProgress.best.values")
@@ -293,7 +296,8 @@ def test_the_number_on_a_button_is_what_runs(pg):
     def press(sel, k):
         """The number said on it, pressed: the runs of round k that were sent."""
         b = pg.locator(sel)
-        n = int(re.search(r"([0-9,]+) runs", b.inner_text()).group(1).replace(",", ""))
+        words = b.get_attribute("aria-label") if "rc-run" in sel else b.inner_text()          # (the round button's words are its label)
+        n = int(re.search(r"([0-9,]+) runs", words).group(1).replace(",", ""))
         b.click()
         if pg.locator(".dialog.small", has_text="Save").count():
             pg.locator(".dialog.small .btn.primary").click()
@@ -352,7 +356,7 @@ def test_a_round_not_counted_is_not_run_again_in_silence(pg):
     pg.locator(".sw-case-pick[data-case=bin_xml]").click()
     pg.wait_for_selector(".rc-run[data-runs='8']:enabled")
     for k in (1, 2):
-        pg.locator(".rc-run[data-runs]:enabled").click()
+        pg.locator(".rc-run[data-runs][aria-disabled=false]").click()
         if pg.locator(".dialog.small", has_text="Save").count():
             pg.locator(".dialog.small .btn.primary").click()
         pg.wait_for_function(f"k => {st}.loopProgress?.points.length === k && !{st}.loopProgress.running", arg=k, timeout=90000)
@@ -361,7 +365,7 @@ def test_a_round_not_counted_is_not_run_again_in_silence(pg):
     pg.evaluate("window.__svStudy.edit(s => ({ ...s, not_counted: [2] }))")
     # all that are left: the new ones, and those of round 2 said apart from the number on the button
     pg.locator(".lp-strategy").select_option("left")
-    pg.wait_for_selector(".rc-run[data-runs]:enabled")
+    pg.wait_for_selector(".rc-run[data-runs][aria-disabled=false]")
     pg.wait_for_function("+document.querySelector('.rc-run').dataset.runs > 100")
     held = pg.locator(".rn-held")
     held.wait_for()
@@ -378,7 +382,7 @@ def test_a_round_not_counted_is_not_run_again_in_silence(pg):
     assert pg.evaluate(f"{st}.study.not_counted ?? null") is None and pg.locator(".rt-count-it").count() == 0
 
 
-def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
+def test_an_empty_study_shows_no_error_and_the_command_can_come_first(pg):
     _new_study(pg)
     pg.locator(".sw-start-nothing").click()
     _flow(pg, "next")
@@ -387,9 +391,7 @@ def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     assert pg.locator(".su-results-where [data-results=program]").is_disabled()   # no program folder yet
     pg.wait_for_selector(".su-cmds .su-sample")                                  # never an empty place: an example's run 1
     assert "Not saved yet" in pg.locator(".fo-study").inner_text()
-    pg.locator(".rc-next .rc-to-command").click()                                 # Missing: the command -> the program first
-    pg.wait_for_function("document.activeElement === document.querySelector('.sw-run .su-program')")
     _command(pg, "Program.exe {{azimuth}}")
     pg.wait_for_function("!document.querySelector('.sw-run .rc-next').dataset.missing.includes('command')")
-    assert pg.locator(".rc-next .rc-to-command").count() == 0
+    assert "the command" not in " ".join(pg.locator(".rb-why").all_inner_texts())
     assert pg.locator(".su-program").input_value() == "Program.exe" and pg.evaluate(CMD) == "{{azimuth}}"

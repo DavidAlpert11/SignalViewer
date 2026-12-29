@@ -34,6 +34,8 @@ import os
 import sys
 from typing import Any, Callable, Dict, List, Optional
 
+from svcore import study_check                      # (nothing but the standard library)
+
 EXIT_OK, EXIT_ERROR, EXIT_EXHAUSTED, EXIT_FAILED, EXIT_TIMEOUT = 0, 1, 3, 4, 5
 
 
@@ -56,7 +58,10 @@ def _load(path: str):
     from svcore import study as studies
     try:
         loop.settle(path)                      # U1: a round whose runner is gone is stopped, the moment it is asked about
-        return studies.load(path)
+        s = studies.load(path)
+        for line in study_check.typo_notes(path):
+            print(f"note: {line}", file=sys.stderr)
+        return s
     except (OSError, ValueError) as e:
         raise SystemExit(_err(f"The study '{path}' could not be read: {e}"))
 
@@ -742,13 +747,20 @@ def cmd_running(a: argparse.Namespace) -> int:
             what["paused"] = bool(a.pause)
         if what or a.stop or a.stop_now:
             now = jobs.view()["running"]
-            e = next((x for x in now if a.id in (x["id"], x["study"], x.get("name"))), now[0] if a.id is None and len(now) == 1 else None)
+            file = os.path.normcase(os.path.abspath(a.id)) if a.id else ""
+            meant = [x for x in now if a.id in (x["id"], x["study"], x.get("name")) or file == os.path.normcase(x["study"])] if a.id else now[:1] if len(now) == 1 else []
+            if len(meant) > 1:
+                return _err(f"{len(meant)} studies are named {a.id}: say which by its id - " + ", ".join(f"{x['id']} ({x['study']})" for x in meant) + ".")
+            e = meant[0] if meant else None
             if e is None:
                 return _err("Say which study: its id, as study-running lists it." if now else "Nothing runs in the background.")
             if what:
                 jobs.change(e["id"], what)
             if a.stop or a.stop_now:
-                _loops()[1].stop(studies_load(e["study"]), now=a.stop_now)
+                if os.path.isfile(e["study"]):
+                    _loops()[1].stop(studies_load(e["study"]), now=a.stop_now)
+                else:                                # (renamed or deleted since: its manager hears it by its lock)
+                    _loops()[1].study_lock.ask_stop(e["study"], a.stop_now)
     except ValueError as e2:
         return _err(str(e2))
     out = jobs.view()
@@ -767,12 +779,37 @@ def cmd_running(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-COMMANDS.update({"running": cmd_running, "merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap,
+def cmd_pack(a: argparse.Namespace) -> int:
+    from svcore import study_pack
+    _load(a.study)                                  # (said as for every command when it cannot be read)
+    try:
+        got = study_pack.pack(a.study, None, a.out, not a.no_results)
+    except (OSError, ValueError) as e:
+        return _err(f"The study could not be packed: {e}")
+    if a.json:
+        print(json.dumps(got, ensure_ascii=False))
+        return EXIT_OK
+    print(f"{got['path']}: {got['files']} files, {got['bytes'] / 1e6:.3g} MB" + (" (without results)" if a.no_results else ""))
+    for x in got["not_in"]:
+        print(f"  not in it: {PACK_SAID[x['code']].format(**x)}")
+    for p in got["only_here"]:
+        print(f"  only on this computer: {p}")
+    return EXIT_OK
+
+
+PACK_SAID = {"missing": "{path} was not found", "file_outside": "{path} (outside the study's folder)", "program_folder": "the program's folder {path}",
+             "results_folder": "the results folder {path} - in the copy new rounds go beside the study", "results_outside": "the result files in {path}",
+             "round_folder_outside": "round {round}'s folder {path}", "round_folder_gone": "round {round}'s folder {path}, which is not there"}
+
+
+COMMANDS.update({"pack": cmd_pack, "running": cmd_running, "merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap,
                  "example": cmd_example})
 
 
 HELPS = {
     "running": "the studies that run in the background on this computer, and how: runs at once, cores per run, priority, pause, stop",
+    "pack": "one zip of a study to send - its file, programs, templates and results, with paths from its own folder; "
+            "what could not go in is listed (--no-results: without the rounds)",
     "rank": "a study's values ranked over its tables (each value's worst case or the Pareto front)",
     "next": "write the next round near the best (W15) and add it to the study's history",
     "status": "a study's rounds, its proposals' states and the best value so far",
@@ -842,6 +879,11 @@ def add_commands(sub, prefix: str = "") -> None:
             p.add_argument("--clean", action=argparse.BooleanOptionalAction, default=None,
                            help="empty the results folder (the files its pattern finds) before each round; "
                                 "default: as the study's results.clean says (always: yes; ask, never: no)")
+    p = add("pack")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("out", help="the zip to write")
+    p.add_argument("--no-results", action="store_true", help="the study as before its first round: no rounds, no results")
+    p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     p = add("running")
     p.add_argument("id", nargs="?", help="the study to change: its id (the list shows it), name or file; not needed when one runs")
     p.add_argument("--priority", choices=["first", "normal", "free"], help="first: takes what it needs; free: only what nobody else uses")

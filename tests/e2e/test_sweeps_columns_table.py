@@ -155,7 +155,7 @@ def test_a_column_with_no_values_says_so(pg):
         _shot(pg, f"{lang}_{width}_columns")
     set_language(pg, "en")
     _flow(pg, "next")
-    assert pg.locator(".rc-next .rc-setup").inner_text() == "values for distance"
+    assert "Missing: values for distance" in pg.locator(".rb-why").inner_text()
     assert "wind, gust: not sent" in pg.locator(".rc-next .rc-no-values").inner_text()
     pg.locator(".rc-no-values").scroll_into_view_if_needed()
     _shot(pg, "en_1280_next")

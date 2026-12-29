@@ -372,6 +372,7 @@ def test_the_number_at_once_a_pause_and_go_on_are_taken_while_it_runs(tmp_path):
 
 
 def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):
+    jobs._SEEN.clear()                                           # (what an earlier test wrote in its own home)
     p = make(tmp_path, "1:1:3")
     loop.start_background(S.load(p), "next")                     # nobody asks: no page
     until(lambda: not loop.busy(S.load(p)))

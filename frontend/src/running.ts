@@ -14,7 +14,7 @@ export interface Job {
   round?: number; sent?: number; done?: number; failed?: number; left?: number; running?: number; ends_at?: number | null;
   at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean;
   may?: number; shared?: boolean; here?: boolean; began?: number; first_round?: number; limit?: { rounds?: number; runs?: number; hours?: number } | null;
-  how?: string; error?: string | null; ended_at?: number; unseen?: boolean;
+  how?: string; error?: string | null; ended_at?: number; unseen?: boolean; stopping?: boolean;
 }
 export interface Running { running: Job[]; ended: Job[]; computer: { cores: number; set: boolean; of: number }; used: number }
 
@@ -55,6 +55,8 @@ function announce({ running, ended }: Running): void {
     toast({ kind: "info", key: "running", ms: 30000, text: say("rnwStillMany", { n: running.length }),
       action: { label: say("rnwShow"), run: () => openRuns() } });
   }
+  const news = ended.filter((x) => x.unseen).map((x) => x.id);
+  if (news.length) void ask("running/seen", { ids: news, keep: true }).catch(() => null);          // said once, not at every load of the page
   // what ended while no page was open
   for (const j of ended.filter((x) => x.unseen)) {
     toast({ kind: j.how === "error" || j.how === "died" ? "error" : "info", ms: 30000, text: say("rnwEndedNote", { name: nameOf(j), why: endedWhy(j) }),
@@ -96,9 +98,13 @@ export async function runLog(j: Job, run: string): Promise<string> {
   } catch (e) { return (e as Error).message; }
 }
 
+let before: Promise<unknown> = Promise.resolve();
+/** One after the other: a number left by a press on *Pause* is two changes, and the answer of the first must not cover the second's. */
 async function act(to: string, body: unknown): Promise<void> {
+  const mine = before.then(() => ask(to, body));
+  before = mine.catch(() => null);
   try {
-    const got = await ask(to, body);
+    const got = await mine;
     if (to.startsWith("running")) useRunning.setState({ data: got });
     else await refreshRunning();
   } catch (e) { notify((e as Error).message, "error"); void refreshRunning(); }

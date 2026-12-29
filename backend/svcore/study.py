@@ -39,7 +39,7 @@ from typing import Any, Dict, List, Mapping, Optional, Set, Type, TypeVar
 
 import numpy as np
 
-from svcore import study_lock, study_merge
+from svcore import study_check, study_lock, study_merge
 from svcore.atomic import atomic_write, read_text
 
 STUDY_VERSION = 1
@@ -477,12 +477,20 @@ def _quote_names(s: Study) -> None:
             t.objective.expr = ref(name)
 
 
-def loads(text: str, path: str = "") -> Study:
-    d = parse(text, path)
+def _version(d: Dict[str, Any]) -> None:
     v = d.get("version", STUDY_VERSION)
-    if not isinstance(v, int) or v > STUDY_VERSION:
+    if isinstance(v, str) and v.strip() == str(STUDY_VERSION):                  # (A9: typed by hand, not a newer file)
+        raise ValueError(f'The study says "version": "{v}", in quotes: write "version": {STUDY_VERSION}.')
+    if not isinstance(v, int):
+        raise ValueError(f'The study says "version": {json.dumps(v)}: write "version": {STUDY_VERSION}.')
+    if v > STUDY_VERSION:
         raise ValueError(f"This study file is version {v}; this Signal Viewer reads version {STUDY_VERSION}. "
                          "Update Signal Viewer to open it.")
+
+
+def loads(text: str, path: str = "") -> Study:
+    d = parse(text, path)
+    _version(d)
     s = from_dict(Study, d)
     _quote_names(s)
     s.version = STUDY_VERSION
@@ -495,6 +503,9 @@ def loads(text: str, path: str = "") -> Study:
 
 def load(path: str) -> Study:
     text = read_text(path)                                   # read_text: also while a save renames it (Windows)
+    d = parse(text, path)
+    _version(d)
+    study_check.refuse(d, os.path.basename(path))             # A8: a wrong type is said here, not as an error further on
     s = loads(text, os.path.abspath(path))
     s.base = text
     return s
@@ -554,9 +565,57 @@ def save(s: Study, path: Optional[str] = None) -> str:
     return target
 
 
+def near_path(p: Any, home: str) -> Any:
+    """A full path inside the folder `home` (the study's) or beside it, written from there: the study and its files moved
+    together to another disk or system are found. Anything else - farther, another drive, already relative - as it is."""
+    if not isinstance(p, str) or "{{" in p or not os.path.isabs(p):
+        return p
+    try:
+        rel = os.path.relpath(p, home).replace(os.sep, "/")
+    except ValueError:                                       # another drive
+        return p
+    up = os.path.dirname(home)
+    if rel.startswith("..") and (rel == ".." or rel.startswith("../..") or up == os.path.dirname(up)):     # farther than beside, or the disk's root
+        return p
+    return rel
+
+
+def near_paths(d: Dict[str, Any], path: str) -> Dict[str, Any]:
+    """The study as it is written into `path`: the files it names that are inside its folder or beside it, from there
+    (tables, ready tables, parameters templates, the program, the results folder). `d` is not changed."""
+    if not path or not isinstance(d, dict):
+        return d
+    home = os.path.dirname(os.path.abspath(path))
+
+    def block(b: Dict[str, Any]) -> Dict[str, Any]:
+        return {**b, **{k: near_path(b[k], home) for k in ("params_template_file", "sim_exe") if k in b}}
+
+    out = dict(d)
+    if isinstance(d.get("tables"), list):
+        out["tables"] = [({**block(t), "paths": [near_path(x, home) for x in t["paths"]]} if isinstance(t.get("paths"), list) else block(t))
+                         if isinstance(t, dict) else t for t in d["tables"]]
+    if isinstance(d.get("ready_tables"), list):
+        out["ready_tables"] = [{**x, "path": near_path(x["path"], home)} if isinstance(x, dict) and "path" in x else x for x in d["ready_tables"]]
+    lch = d.get("launcher")
+    if isinstance(lch, dict):
+        lch = block(lch)
+        res = lch.get("results")
+        if isinstance(res, dict) and isinstance(res.get("dir"), str):
+            parts = res["dir"].replace("\\", "/").split("/")
+            i = next((i for i, x in enumerate(parts) if "{{" in x), len(parts))        # the whole folders before a placeholder
+            head = "/".join(parts[:i])
+            rel = near_path(head, home)
+            if rel != head:
+                lch["results"] = {**res, "dir": "/".join(["{{study_dir}}", *([] if rel == "." else [rel]), *parts[i:]])}
+        out["launcher"] = lch
+    return out
+
+
 def portable(d: Dict[str, Any], path: str, was: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """The program's folder written from the study's own when it is inside it or beside it (`{{study_dir}}/../bin`): copied
-    together, the copy runs its own program. Only one chosen now - was: the study before, whose folder stays as it says."""
+    """The paths written from the study's own folder (`near_paths`), and the program's folder from it when it is inside
+    it or beside it (`{{study_dir}}/../bin`): copied together, the copy runs its own program. The program's folder only
+    when chosen now - was: the study before, whose folder stays as it says."""
+    d = near_paths(d, path)
     def folder(x: Any) -> Any:
         wd = ((x or {}).get("launcher") or {}).get("workdir")
         return wd.get("folder") if isinstance(wd, dict) else None
@@ -574,61 +633,6 @@ def portable(d: Dict[str, Any], path: str, was: Optional[Dict[str, Any]] = None)
             return d
     new = "{{study_dir}}" if rel == "." else "{{study_dir}}/" + rel
     return {**d, "launcher": {**d["launcher"], "workdir": {**d["launcher"]["workdir"], "folder": new}}}
-
-
-def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], prefer: Optional[str] = None) -> Dict[str, Any]:
-    """The page's save: its copy `mine`, edited from `base` (the file as the page read it), over the file as it is now.
-    The file's rounds stay (only the engine writes rounds) and so does each setting changed outside; changed on both
-    sides and no `prefer` ("mine" / "theirs"): nothing is written and `conflicts` names the keys. No base, or no file:
-    written as it is (a new file, or another one the user chose to replace: one with rounds is kept beside it, `kept`)."""
-    target = os.path.abspath(path)
-    with study_lock.writing(target):
-        mine = portable(mine, target, base)
-        s = loads(json.dumps(mine), target)
-        try:
-            now = read_text(target) if base is not None else None
-            theirs = _plain(now) if now is not None else None
-        except (OSError, ValueError):
-            now = theirs = None
-        if theirs is not None and base is not None:
-            merged, conflicts = study_merge.merge(_plain(json.dumps(base)), to_dict(s), theirs, prefer=prefer or "mine")
-            if conflicts and prefer is None:
-                return {"path": target, "saved": False, "conflicts": conflicts}
-            s = loads(json.dumps(merged), target)
-            s.base = now
-        kept = _keep_old(target, s) if base is None else None
-        if kept:                                             # the folders are the old one's: the new one has its own from now
-            from svcore import launcher
-            s.path = target
-            s = launcher.claimed(s)[0]
-        save(s)
-        return {"path": target, "saved": True, "conflicts": [], "study": to_dict(s), **({"kept": kept} if kept else {})}
-
-
-def _keep_old(target: str, new: Study) -> Optional[str]:
-    """Another study is about to be written over one that has rounds (a new one saved under its name): the old one is kept
-    beside it - its rounds are days of runs, and nothing else knows them. Its new path, or None: nothing to keep."""
-    try:
-        text = read_text(target)
-        rounds = json.loads(text).get("history") or []
-    except (OSError, ValueError, AttributeError):
-        return None
-    mine = {(r.round, r.date) for r in new.history}
-    if all((r.get("round"), r.get("date") or "") in mine for r in rounds):
-        return None
-    stem = target[: -len(STUDY_SUFFIX)] if target.endswith(STUDY_SUFFIX) else target
-    n = 1
-    while os.path.exists(to := f"{stem} (before{'' if n == 1 else f' {n}'}){STUDY_SUFFIX}"):
-        n += 1
-    atomic_write(to, text, newline="\n")
-    try:                                                     # its results stay its own: the new study takes other folders
-        from svcore import launcher, loop
-        old = load(to)
-        launcher.folders_follow(old, target)
-        loop.progress_follows(old, target)
-    except Exception:                                        # noqa: BLE001 - a study too old or damaged to read: its file is kept all the same
-        pass
-    return to
 
 
 def stamp(path: str) -> str:

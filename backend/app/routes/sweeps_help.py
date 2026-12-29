@@ -181,7 +181,7 @@ def setup_take(req: SetupReq):
         if req.missing:
             out = {**setup_file.add_missing(_study(req.study), s["study"], which), "taken": which, "not_taken": []}
         else:
-            out = setup_file.take(_study(req.study), s["study"], which, s["home"])
+            out = setup_file.take(_study(req.study), s["study"], which, s["home"], s["name"])
         return {**out, **_checked(out["study"], "")}
     except setup_file.SetupError as e:
         return {"error": {"code": e.code, "args": e.args_, "text": str(e)}}
@@ -284,7 +284,9 @@ def save_setup(req: SaveSetupReq):
     name = name[: -len(studies.STUDY_SUFFIX)] if name.lower().endswith(studies.STUDY_SUFFIX) else name
     home = os.path.dirname(os.path.abspath(req.study_path)) if req.study_path else None
     try:
-        return {"path": setup_file.save(os.path.dirname(path), name, _study(req.study), req.parts, home or ""), "name": name}
+        study = _study(req.study)
+        saved = setup_file.save(os.path.dirname(path), name, study, req.parts, home or "")
+        return {"path": saved, "name": name, "left": study_templates.left_out(study, saved, home or "")}
     except study_templates.TemplateError as e:
         fail(400, str(e))
     except OSError as e:

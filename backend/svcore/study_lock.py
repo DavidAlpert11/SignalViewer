@@ -106,8 +106,8 @@ def boot() -> Optional[str]:
     has its number now. None: the system does not say (Windows: a process's start time there names it for ever)."""
     if not _BOOT:
         got = None
-        if sys.platform == "darwin":
-            got = _say(["sysctl", "-n", "kern.boottime"])
+        if sys.platform == "darwin":                      # (kern.boottime moves when the clock is set)
+            got = _say(["sysctl", "-n", "kern.bootsessionuuid"])
         elif sys.platform.startswith("linux"):
             try:
                 got = read_text("/proc/sys/kernel/random/boot_id").strip() or None

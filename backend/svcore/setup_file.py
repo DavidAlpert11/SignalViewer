@@ -7,8 +7,9 @@ command (run), any study.
     goal      the limits and requirements, what to optimise, how a set is judged
     run       the command and all of `launcher`, how the next round is chosen, what round 1 takes
 
-Never taken: the rounds, whether the results folder is emptied (deleting is switched on by hand), an absolute results
-folder, a round's own hand-made envelope, the branches stopped, the changes to one round's runs.
+Never taken (study_templates.strip, the one rule): the rounds, the choices made about rounds (a hand-made envelope, the
+branches stopped, the changes to one round's runs, the values typed since), an absolute results folder, and `clean:
+always` (deleting without asking: it arrives as `ask`).
 """
 from __future__ import annotations
 
@@ -22,6 +23,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence
 
 from svcore import study as studies
+from svcore import study_check
 from svcore import study_edit as se
 from svcore import study_templates, values_reader
 
@@ -29,8 +31,8 @@ PARTS = ("columns", "goal", "run")
 Study = Dict[str, Any]
 _TABLE_COLUMNS = ("roles", "rename", "drop", "fill", "only", "assume")
 _TABLE_GOAL = ("constraints", "objective", "aggregate")
-_ROUND_ONLY = ("manual", "branches", "edited_runs")
-_FULL = re.compile(r"^([A-Za-z]:[\\/]|[\\/])")
+_ROUND_ONLY = ("manual", "branches", "edited_runs", "around", "not_typed", "folder")     # of `next`: the study's own, kept
+_FULL = study_templates._FULL
 CSV_MAX = 2_000_000
 
 
@@ -72,6 +74,7 @@ def load(path: str) -> Dict[str, Any]:
     if not isinstance(d, dict) or not isinstance(d.get("tables"), list) or not d["tables"]:
         raise SetupError("not_a_setup", f"{name} is not a set-up: a study, a template, a columns file or a saved command is.", name=name)
     try:
+        study_check.refuse(d, name)
         d = studies.to_dict(studies.loads(json.dumps(d)))
     except ValueError as e:
         raise SetupError("not_a_setup", str(e), name=name) from None
@@ -255,7 +258,8 @@ def _left(setup: Study) -> List[str]:
         out.append("clean")
     if _FULL.match(str(res.get("dir") or "")):
         out.append("results_folder")
-    return out + [code for k, code in (("manual", "round_by_hand"), ("branches", "branches"), ("edited_runs", "edited_runs")) if nx.get(k)]
+    return out + [code for keys, code in ((("manual", "around"), "round_by_hand"), (("branches",), "branches"), (("edited_runs", "not_typed"), "edited_runs"))
+                  if any(nx.get(k) for k in keys)]
 
 
 def add_missing(study: Study, setup: Study, which: Sequence[str]) -> Dict[str, Any]:
@@ -292,14 +296,14 @@ def add_missing(study: Study, setup: Study, which: Sequence[str]) -> Dict[str, A
     return {"study": se._template(d), "added": names}
 
 
-def take(study: Study, setup: Study, which: Sequence[str], home: str = "") -> Dict[str, Any]:
+def take(study: Study, setup: Study, which: Sequence[str], home: str = "", name: str = "") -> Dict[str, Any]:
     """The study with these parts of the set-up in place of its own: {study, taken, not_taken}. The rounds, the results
     and everything not named stay. home: the folder that was the set-up's own ({{study_dir}} in it), written out as a full
-    path; "" when its files are beside this study too."""
+    path; "" when its files are beside this study too. name: the set-up's, for folders named after an unnamed study."""
     unknown = [p for p in which if p not in PARTS]
     if unknown:
         raise SetupError("bad_part", f"'{unknown[0]}' is not a part of a set-up: {', '.join(PARTS)}.", part=unknown[0])
-    d, s = copy.deepcopy(study), copy.deepcopy(setup)
+    d, s = copy.deepcopy(study), study_templates.strip(setup, name)
     if "columns" in which:
         _columns(d, s)
     if "goal" in which:
@@ -309,7 +313,7 @@ def take(study: Study, setup: Study, which: Sequence[str], home: str = "") -> Di
         if isinstance(mc, dict) and isinstance(d.get("monte_carlo"), dict):       # the statistic is the goal's
             _swap(d["monte_carlo"], mc, ("statistic", "chance"))
     if "run" in which:
-        _run(d, s, home)
+        _run(d, s, home, str(((setup.get("launcher") or {}).get("results") or {}).get("dir") or ""))
     d = se._template(d)
     left = [x for x in _left(setup) if x in ("rounds",) or "run" in which]
     return {"study": d, "taken": [p for p in PARTS if p in which], "not_taken": left}
@@ -360,7 +364,7 @@ def _columns(d: Study, s: Study) -> None:
         lch.pop("sources", None)
 
 
-def _run(d: Study, s: Study, home: str) -> None:
+def _run(d: Study, s: Study, home: str, said_dir: str) -> None:
     mine, theirs = d.get("launcher") or {}, s.get("launcher") or {}
     if home:
         theirs = json.loads(json.dumps(theirs).replace("{{study_dir}}", json.dumps(home.replace("\\", "/"))[1:-1]))
@@ -372,10 +376,11 @@ def _run(d: Study, s: Study, home: str) -> None:
         if res0:
             theirs["results"]["dir"] = res0
     was, res = mine.get("results") or {}, dict(theirs.get("results") or {})
+    clean = was.get("clean") or res.pop("clean", None)
     res.pop("clean", None)
-    if was.get("clean"):
-        res["clean"] = was["clean"]
-    if _FULL.match(str(res.get("dir") or "")):
+    if clean:
+        res["clean"] = clean
+    if _FULL.match(said_dir):
         res.pop("dir")
         if was.get("dir"):
             res["dir"] = was["dir"]

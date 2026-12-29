@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore import counted, how_far, ready_tables
+from svcore import counted, how_far, ready_tables, study_files
 from svcore import objective as goals
 from svcore import study as studies
 from svcore.sweep.columns import describe
@@ -251,6 +251,9 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
         files = s.table_files(t) if frames is None or t.id not in frames else []
         df = frames[t.id] if frames is not None and t.id in frames else read_table_files(files, _with_round)
         if df.empty:
+            gone = [x for x in study_files.missing(s) if x["table"] == t.id] if frames is None else []
+            if gone:
+                raise StudyError(study_files.not_found(gone))
             if s.history or s.start is not None:           # (a study that runs a program: where the file would be tells a person nothing)
                 raise StudyError(NO_RESULTS)
             raise StudyError(f"Table '{t.name or t.id}' has no rows (paths: {', '.join(t.paths) or 'none'}).")

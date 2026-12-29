@@ -3,6 +3,7 @@ import json
 
 from fastapi.testclient import TestClient
 
+from app import prefs
 from app.main import app
 from app.routes.fs import EXAMPLES
 
@@ -23,3 +24,13 @@ def test_a_study_saved_or_opened_is_recent_and_an_example_is_not(tmp_path):
     assert _studies()[:3] == ["t.svsweep", "tail.svstudy.json", "wing.svstudy.json"]
     assert client.post("/api/sweeps/study/open", json={"study_path": f"{EXAMPLES}/run_envelope/pid.svstudy.json"}).status_code == 200
     assert "pid.svstudy.json" not in _studies() and "report.html" not in _studies()
+
+
+def test_fifty_studies_are_kept_whatever_else_was_opened(tmp_path):
+    for k in range(55):
+        prefs.add_recent(str(tmp_path / f"s{k}.svstudy.json"), "study")
+    for k in range(40):
+        prefs.add_recent(str(tmp_path / f"f{k}.csv"), "file")
+    got = client.get("/api/recent").json()["items"]
+    assert [x["name"] for x in got if x["kind"] == "study"][:2] == ["s54.svstudy.json", "s53.svstudy.json"]
+    assert sum(x["kind"] == "study" for x in got) == 50 and sum(x["kind"] == "file" for x in got) == 12

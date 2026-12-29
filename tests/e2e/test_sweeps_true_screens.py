@@ -44,7 +44,7 @@ def test_an_example_over_a_table_is_itself_and_opens_with_its_rounds(pg, tmp_pat
     assert "mine.csv" not in pg.locator("footer.status").inner_text()                 # A5: open still, and not this study's
     assert pg.locator(".sw-pills .sw-tbl-pill", has_text="mine.csv").count() == 1
     # C1: 3 of its 24 runs fail - no star in Results or on Rounds, and both say it
-    pg.locator(".rc-run:enabled").click()
+    pg.locator(".rc-run[aria-disabled=false]").click()
     pg.wait_for_selector(".sw-flow[data-flow=results] .rv-body[data-state=missing]", timeout=90000)
     assert "★" not in pg.locator(".fr-say").inner_text()
     said = pg.locator(".fr-answer").inner_text().strip()
