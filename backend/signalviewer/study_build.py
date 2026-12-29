@@ -271,7 +271,7 @@ def cmd_new(a: argparse.Namespace) -> int:
     elif a.setup:
         from svcore import setup_file
         s = _setup(a.setup)
-        got = setup_file.take(se.new_study(name), s["study"], s["has"], s["home"])
+        got = setup_file.take(se.new_study(name), s["study"], s["has"], s["home"], s["name"])
         d, more, home = got["study"], {"taken": got["taken"], "not_taken": got["not_taken"]}, s["path"]
         lines = [f"Taken from {s['name']}: {', '.join(got['taken'])}." + (f" Not taken: {', '.join(map(str, got['not_taken']))}." if got["not_taken"] else "")]
     else:
@@ -361,7 +361,7 @@ def cmd_setup(a: argparse.Namespace) -> int:
 
         def take(d: Dict[str, Any]) -> Dict[str, Any]:
             p = setup_file.parts(s["study"], d, s["has"])
-            got = setup_file.take(d, s["study"], which, s["home"])
+            got = setup_file.take(d, s["study"], which, s["home"], s["name"])
             did.update(taken=got["taken"], not_taken=got["not_taken"], **({"go": p["go"], "come": p["come"]} if "columns" in which else {}))
             return got["study"]
         d = change_file(a.names[0], take)

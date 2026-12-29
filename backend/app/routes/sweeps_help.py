@@ -181,7 +181,7 @@ def setup_take(req: SetupReq):
         if req.missing:
             out = {**setup_file.add_missing(_study(req.study), s["study"], which), "taken": which, "not_taken": []}
         else:
-            out = setup_file.take(_study(req.study), s["study"], which, s["home"])
+            out = setup_file.take(_study(req.study), s["study"], which, s["home"], s["name"])
         return {**out, **_checked(out["study"], "")}
     except setup_file.SetupError as e:
         return {"error": {"code": e.code, "args": e.args_, "text": str(e)}}

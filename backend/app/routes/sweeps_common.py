@@ -181,7 +181,7 @@ class StudyTemplateSaveReq(BaseModel):
 def study_template_save(req: StudyTemplateSaveReq):
     folder = os.path.dirname(os.path.abspath(req.study_path)) if req.study_path else None
     try:
-        path = study_templates.save(_study_templates_dir(), req.name, req.study, folder)
+        path = study_templates.save(_study_templates_dir(), req.name, req.study, folder, req.study_path or "")
     except study_templates.TemplateError as e:
         fail(400, str(e))
     except OSError as e:
