@@ -106,6 +106,13 @@ def test_what_is_missing_is_said_and_the_press_goes_there(pg, tmp_path):
     pg.wait_for_selector(".sw-flow[data-flow=columns]")
 
 
+def test_a_missing_command_leads_to_its_field(pg, tmp_path):
+    _open(pg, _made(tmp_path, change=lambda d: d["launcher"].update(submit=[])))
+    pg.wait_for_function("document.querySelector('.rb-why')?.innerText === 'Missing: the command'")
+    pg.locator(".rb .rc-run").click(force=True)
+    pg.wait_for_function("document.activeElement === document.querySelector('.sw-run .su-program')")
+
+
 def test_finish_this_round_or_stop_now_from_the_keyboard(pg, tmp_path):
     _open(pg, _made(tmp_path, sleep=3))
     pg.wait_for_selector(".rb .rc-run[data-runs='3'][aria-disabled=false]")

@@ -60,7 +60,7 @@ export default function RunBar(p: RunBarProps) {
       {running && <span className="rb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={now?.sent ?? 0} aria-valuenow={now?.done ?? 0}><i style={{ width: `${done}%` }} /></span>}
       {/* the one sentence before the button: what the press will do - said here, and nowhere else on the page */}
       <div className="rb-words">
-        {!running && !blocked && p.said && <span className="rb-said">{p.said}</span>}
+        {!running && p.said && <span className="rb-said">{p.said}</span>}
         <span className="rb-sub">
           {running ? <>{workers && <span>{workers}</span>}{asked && <span className="rb-stop-said">{t("rbAsked")}</span>}</>
             : blocked ? why && <button type="button" className={`linklike rb-why${p.stopped && !p.quiet ? " lp-why" : ""}`} data-stopped={p.stopped && !p.quiet ? "1" : undefined} onClick={p.go}>{why}</button>

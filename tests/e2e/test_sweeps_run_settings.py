@@ -294,7 +294,8 @@ def test_the_number_on_a_button_is_what_runs(pg):
     def press(sel, k):
         """The number said on it, pressed: the runs of round k that were sent."""
         b = pg.locator(sel)
-        n = int(re.search(r"([0-9,]+) runs", b.inner_text()).group(1).replace(",", ""))
+        words = b.get_attribute("aria-label") if "rc-run" in sel else b.inner_text()          # (the round button's words are its label)
+        n = int(re.search(r"([0-9,]+) runs", words).group(1).replace(",", ""))
         b.click()
         if pg.locator(".dialog.small", has_text="Save").count():
             pg.locator(".dialog.small .btn.primary").click()
@@ -379,7 +380,7 @@ def test_a_round_not_counted_is_not_run_again_in_silence(pg):
     assert pg.evaluate(f"{st}.study.not_counted ?? null") is None and pg.locator(".rt-count-it").count() == 0
 
 
-def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
+def test_an_empty_study_shows_no_error_and_the_command_can_come_first(pg):
     _new_study(pg)
     pg.locator(".sw-start-nothing").click()
     _flow(pg, "next")
@@ -388,8 +389,6 @@ def test_an_empty_study_shows_no_error_and_missing_leads_to_the_command(pg):
     assert pg.locator(".su-results-where [data-results=program]").is_disabled()   # no program folder yet
     assert "No command yet" in pg.locator(".su-cmds").inner_text()                # what is missing - never an empty place
     assert "Not saved yet" in pg.locator(".fo-study").inner_text()
-    pg.locator(".rb-why").click()                                 # Missing: the command -> the program first
-    pg.wait_for_function("document.activeElement === document.querySelector('.sw-run .su-program')")
     _command(pg, "Program.exe {{azimuth}}")
     pg.wait_for_function("!document.querySelector('.sw-run .rc-next').dataset.missing.includes('command')")
     assert "the command" not in " ".join(pg.locator(".rb-why").all_inner_texts())

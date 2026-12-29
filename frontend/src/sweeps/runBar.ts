@@ -13,9 +13,10 @@ export function playWord(t: TFn, p: { idle: boolean; until: boolean; left: boole
   return p.runs === 1 ? t("rnRunOne") : t("rnRunN", { n });
 }
 
-/** The one thing missing for the round: values before the command (`values`: the columns that have none). */
+/** The one thing missing for the round, of what `readiness` lists, in the order of the steps: what Columns still lacks
+ *  (`values`: the columns that have none), and then the command. */
 export function missingWord(t: TFn, miss: string[], values: string[]): string {
-  if (!miss.length) return "";
-  const first = miss.find((m) => m !== "command");
-  return t("rbMissing", { what: !first ? t("rcMissCommand") : first === "params" ? t("rcMissParams") : t("rcMissRange", { list: values.join(", ") }) });
+  const first = miss.find((m) => m !== "command") ?? miss[0];
+  if (!first) return "";
+  return t("rbMissing", { what: first === "command" ? t("rcMissCommand") : first === "params" ? t("rcMissParams") : t("rcMissRange", { list: values.join(", ") }) });
 }

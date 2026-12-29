@@ -15,9 +15,10 @@ test("the button says what the press will run", () => {
   expect(playWord(t, { ...at, idle: true }, "en")).toBe("Run");
 });
 
-test("one thing missing is said, the values first", () => {
+test("one thing missing is said: what Columns lacks, then the command", () => {
   expect(missingWord(t, [], [])).toBe("");
   expect(missingWord(t, ["command"], [])).toBe("Missing: the command");
   expect(missingWord(t, ["values", "command"], ["kp", "ki"])).toBe("Missing: values for kp, ki");
+  expect(missingWord(t, ["params", "command"], [])).toBe("Missing: a column to choose, with its values");
   expect(missingWord(t, ["params"], [])).toBe("Missing: a column to choose, with its values");
 });
