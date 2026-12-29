@@ -77,3 +77,24 @@ def test_the_switch_is_one_key_of_the_study_and_the_command_line_sets_it():
     again = se.apply(on, [{"do": "values", "name": "kd", "values": "0.2, 0.5, 1"}])
     assert again["search"]["params"]["kd"]["between"]                                          # typed again, it stays said
     assert "between" not in se.apply(on, [{"do": "between", "names": ["kd"], "on": False}])["search"]["params"]["kd"]
+
+
+def test_limits_and_no_goal_the_farthest_inside_is_first_in_both_engines():
+    """C: nothing to optimise - among those that meet the limits, the one with most room to the nearest of them; said so."""
+    import json
+
+    from svcore import study as studies
+    from svcore import sweeps_common
+    df = pd.DataFrame({"kp": [1, 2, 3, 4], "over": [9.0, 1.0, 6.0, 40.0], "temp": [50.0, 70.0, 40.0, 40.0]})
+    q = {"roles": {"kp": "param", "over": "output", "temp": "output"}, "conditions": [{"column": "over", "op": "<=", "value": 10}, {"column": "temp", "op": "<=", "value": 80}]}
+    p = prepare(df, q)
+    a = answer(p, q)
+    order = [int(p.df["kp"].iloc[p.first_row][i]) for i in __import__("numpy").argsort(a["data"]["#rank"]) if a["data"]["#holds"][i] == 1]
+    s = studies.loads(json.dumps({"version": 1, "name": "s", "shared": [{"name": "kp"}], "search": {"params": {"kp": {"text": "1:1:4"}}},
+                                  "tables": [{"id": "t", "name": "t", "path": "", "roles": {"kp": "param", "over": "output", "temp": "output"}, "constraints": ["over <= 10", "temp <= 80"]}]}), "")
+    r = sweeps_common.rank(s, {"t": df})
+    assert r["by_inside"] and [x["values"]["kp"] for x in r["rows"] if x["feasible"]] == order
+    assert order[0] in (2, 3) and order[-1] == 1                                # 9 of at most 10: the nearest to a limit, last
+    c = conclusion(p, a, q)
+    said = [y for line in c["head"]["lines"] for y in line["parts"]]
+    assert c["state"] == "no_goal" and said[0]["code"] == "h_inside" and f"kp {order[0]}" in said[0]["text"]

@@ -45,7 +45,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import numpy as np
 import pandas as pd
 
-from svcore import counted
+from svcore import counted, how_far
 from svcore.formula import row_names
 from svcore.load_common import check_cancelled
 from svcore.sweep.bounds import bounded, hangs, open_rows, written
@@ -945,6 +945,13 @@ def answer(p: Prepared, q: Dict) -> Dict:
         add("#goal", g, "goal", column=gcol, direction="max" if maximize else "min", judge=judge, **only_as(p, gcol, with_bounds(p, gcol, maximize, judge), judge_op(maximize, judge)))
         idx = np.where(holds & np.isfinite(g))[0]
         order = idx[np.lexsort((-g[idx] if maximize else g[idx], late[idx]))]
+        rank[order] = np.arange(1, len(order) + 1)
+    elif results and len(q.get("objectives") or []) < 2:
+        # RES-1: limits and no goal - among those that meet them, the farthest inside is first (how_far.inside, as the study's ranking)
+        broken = -np.column_stack([np.asarray(r["margin"], float) for r in results])
+        idx = np.where(holds)[0]
+        deep = how_far.inside(broken, how_far.scales(broken))
+        order = idx[np.lexsort((deep[idx], late[idx]))]
         rank[order] = np.arange(1, len(order) + 1)
     # what tells nothing: a column with one value over all sets; an output with the same value
     # in every combination of each set (the scenarios do not move it)

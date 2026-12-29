@@ -139,6 +139,11 @@ def settings(s: Any) -> Optional[Settings]:
     return from_block(getattr(s, "extra", {}).get("monte_carlo"))
 
 
+def needs(chance: float) -> int:
+    """The fewest samples that can say *chance of them meet a limit*: one in so many may fail, so at least so many (1: all of them)."""
+    return 1 if chance >= 1 else math.ceil(1 / (1 - chance) - 1e-9)
+
+
 def warnings(st: Optional[Settings]) -> List[str]:
     """What in the block cannot work as meant - said, never corrected silently (the panel and `study show` say it)."""
     out: List[str] = []
@@ -148,6 +153,8 @@ def warnings(st: Optional[Settings]) -> List[str]:
     if st.adaptive is not None and st.adaptive.up_to < need:
         out.append(f"adaptive.up_to is {st.adaptive.up_to}, but telling the best from the runner-up by the {st.statistic} "
                    f"needs at least {need} samples in common: they can never be told apart - raise up_to to {need} or more.")
+    if st.count < needs(st.chance):
+        out.append(f"{st.count} samples: too few to say that {st.chance * 100:g} % of them meet a limit - at least {needs(st.chance)}.")
     if st.adaptive is not None and not st.per_run:
         out.append("adaptive needs mode per_run (more seeds of a combination); with mode inside raise count instead.")
     return out

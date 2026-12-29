@@ -167,6 +167,8 @@ export const en = {
   cc_h_no_limit: "no limit is set",
   cc_h_is_best: "also the best",
   cc_h_no_goal: "No goal yet: there is nothing to rank the combinations by",
+  cc_h_inside: "Farthest inside {lim}: {set}",
+  cc_h_set_goal_instead: "To rank them by a result instead, set a goal",
   cc_h_set_goal: "Nothing says which of them is best: set a goal",
   cc_h_meet: "{k} of {of} combinations meet {lim}",
   cc_h_meet_where: "{k} of {of} combinations meet {lim} where they were measured",

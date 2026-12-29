@@ -167,6 +167,8 @@ export const he: typeof en = {
   cc_h_no_limit: "לא נקבע גבול",
   cc_h_is_best: "הוא גם הטוב ביותר",
   cc_h_no_goal: "עוד אין מטרה: אין לפי מה לדרג את הצירופים",
+  cc_h_inside: "הרחוק ביותר בתוך {lim}: {set}",
+  cc_h_set_goal_instead: "כדי לדרג לפי תוצאה, צריך להגדיר מטרה",
   cc_h_set_goal: "עוד לא נאמר מי מהם טוב יותר: צריך מטרה",
   cc_h_meet: "{k} מתוך {of} צירופים בתוך {lim}",
   cc_h_meet_where: "{k} מתוך {of} צירופים בתוך {lim} במקום שבו נמדדו",

@@ -183,7 +183,13 @@ class _Head:
         n = self.a["counts"]
         if not self.conds or not self.p.n_sets:
             return {"title": said("h_no_goal"), "lines": []}
-        return {"title": said("h_meet_where" if n["where"] else "h_meet", k=n["holding"], of=n["sets"]), "lines": [_line([said("h_set_goal")])]}
+        first = np.flatnonzero(np.asarray(self.a["data"].get("#rank", np.zeros(0)), float) == 1)
+        lines = [_line([said("h_set_goal")])]
+        if len(first):                                     # no goal: the one farthest inside the limits is named, and why
+            i = int(first[0])
+            inside = said("h_inside", set=_set({c: _py(self.a["data"][c][i]) for c in self.p.params}))
+            lines = [_line([inside], None, i), _line([said("h_set_goal_instead")])]
+        return {"title": said("h_meet_where" if n["where"] else "h_meet", k=n["holding"], of=n["sets"]), "lines": lines}
 
     def not_ranked(self) -> List[Dict[str, Any]]:
         """Of those that meet the limits, the ones whose goal is only known as below, or above, something."""

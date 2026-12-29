@@ -472,14 +472,14 @@ def answer_of(s: Any) -> Dict[str, Any]:
         return {"best": None, "why": str(e), "computed_on": None, "warnings": []}
     b = next((x for x in r["rows"] if x["feasible"]), None)
     return {"best": b and {"values": b["values"], "score": b["score"]}, "held": r["counts"]["feasible"], "of": r["counts"]["values"],
-            "computed_on": r.get("computed_on"), "warnings": r.get("warnings") or []}
+            "computed_on": r.get("computed_on"), "warnings": r.get("warnings") or [], **({"by_inside": True} if r.get("by_inside") else {})}
 
 
 def answer_lines(ans: Dict[str, Any]) -> List[str]:
     from svcore import counted
     b = ans["best"]
     return [*(["  " + x for x in counted.said(ans)]),
-            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} (score {b['score']:.4g}; {ans['held']} of {ans['of']} meet the limits)" if b else
+            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} ({'no goal is set: the one farthest inside the limits' if ans.get('by_inside') else f"score {b['score']:.4g}"}; {ans['held']} of {ans['of']} meet the limits)" if b else
             f"  no best: {ans.get('why') or 'no combination meets the limits'}"]
 
 
