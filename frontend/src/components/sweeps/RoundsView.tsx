@@ -79,7 +79,7 @@ function chosenBy(h: StudyRound | undefined, k: number): TKey {
 function trialSaid(t: TFn, x: NonNullable<StudyRound["trial"]>[number]): string {
   const n = String(x.run);
   if (x.counted) return t("ctWas", { n });
-  if (!Array.isArray(x.why)) return t(x.why === "not_in_round" ? "ctNotInRound" : "ctPlace", { n });
+  if (!Array.isArray(x.why)) return t(x.why === "not_in_round" ? "ctNotInRound" : x.why === "gone" ? "ctGone" : "ctPlace", { n });
   return t("ctAgain", { n, what: x.why.map((w) => t(`ctWhat_${w}` as TKey)).join(", ") });
 }
 

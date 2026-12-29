@@ -19,7 +19,8 @@ import { runWhere, setResults, setSource, setSources } from "../../sweeps/setup"
 import { newOutputs } from "../../sweeps/tried";
 import { termsOf } from "../../sweeps/objective";
 import { editBy, useCheck } from "../../sweeps/useHelp";
-import type { View } from "../../sweeps/roundTable";
+import { useSentRound, type View } from "../../sweeps/roundTable";
+import type { TableState } from "./RunTable";
 import { goFlow } from "../../sweeps/goFlow";
 import { onlyWritten } from "../../sweeps/writtenRound";
 import { Field } from "./Field";
@@ -208,9 +209,29 @@ function AddedGood({ name }: { name: string }) {
   );
 }
 
+/** *Count it in round 1*, and taken back; the table then says what waits. */
+function useCount(table: TableState): (id: string, on: boolean) => void {
+  const path = useStudyPanel((x) => x.path);
+  return (id, on) => { if (path) void studyApi.countTried(path, id, on).then(table.again).catch(notifyError); };
+}
+
+/** FIN-1 B2: the tried runs that count in the round to come, as the server knows them - after a reload too - each with its *Do not count it*; after *Save as*,
+ *  that a run stayed with the study before and is run. but: the one said in the answer over it. */
+export function TriedWaiting({ table, but }: { table: TableState; but?: string }) {
+  const t = useT();
+  const count = useCount(table);
+  const all = (table.next.t?.tried ?? []).filter((x) => x.id !== but);
+  if (!all.length) return null;
+  return (
+    <div className="su-tried su-waiting">{all.map((x) => <p key={x.id} data-run={x.run} data-stayed={x.stayed ? "1" : "0"}>{
+      x.stayed ? t("ctStayed", { n: String(x.run), k: String(x.round) })
+        : <>{t("ctWaits", { n: String(x.run), k: String(x.round) })}{" "}<button className="linklike su-count-off" onClick={() => count(x.id, false)}>{t("ctNot")}</button></>}</p>)}</div>
+  );
+}
+
 /** SM-E4: what the tried run did - how it ended, the outputs it wrote that the study does not have yet (*Add them*), and,
  *  folded, what it printed and the rows the app read. */
-export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: () => void }) {
+export function TryAnswer({ r, at, table, onClose }: { r: TryRun; at: number; table: TableState; onClose: () => void }) {
   const t = useT();
   const lang = useApp((x) => x.lang);
   const study = useStudyPanel((x) => x.study);
@@ -218,9 +239,11 @@ export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: 
   const s = String(r.seconds);
   const wrote = study && r.rows ? newOutputs(r, study) : [];
   const [added, setAdded] = useState("");
-  const path = useStudyPanel((x) => x.path);
-  const [counted, setCounted] = useState(false);
-  const count = (on: boolean) => { if (path && r.count) void studyApi.countTried(path, r.count.id, on).then((x) => setCounted(x.count)).catch(notifyError); };
+  const count = useCount(table);
+  const counted = !!table.next.t?.tried?.some((x) => x.id === r.count?.id);
+  // (its round went: there is nothing to say of it here any more)
+  const last = useSentRound(), k = r.count?.round ?? 0;
+  const open = k > last || !!study?.history?.some((h) => h.round === k && onlyWritten(h));
   const add = async () => { if (await editBy(wrote.map((c) => ({ do: "add", name: c.name, role: "output" })))) setAdded(wrote.map((c) => c.name).join(", ")); };
   return (
     <div className="su-tried" data-exit={r.exit_code} data-rows={r.rows} role="status">
@@ -236,8 +259,8 @@ export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: 
           <button className="btn primary sm rx-read-there" onClick={() => { editStudy((s) => setResults(s, { dir: r.elsewhere!.dir })); onClose(); notify(t("rvReadThereDone")); }}>{t("rvReadThere")}</button></p>
         : <p className="sw-error su-tried-none">{t("suTryNone", { p: marked`\u2068${r.pattern}\u2069`, d: marked`\u2068${r.results_dir}\u2069` })}</p>)}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
-      {r.count && <p className="su-tried-count" data-counted={counted ? "1" : "0"}>{counted ? <>{t("ctCounted", { k: String(r.count.round) })}{" "}<button className="linklike su-count-off" onClick={() => count(false)}>{t("ctNot")}</button></>
-        : <button className="btn outline sm su-count" title={t("ctTip", { k: String(r.count.round) })} onClick={() => count(true)}>{t("ctGo", { k: String(r.count.round) })}</button>}</p>}
+      {r.count && open && <p className="su-tried-count" data-counted={counted ? "1" : "0"}>{counted ? <>{t("ctCounted", { k: String(r.count.round) })}{" "}<button className="linklike su-count-off" onClick={() => count(r.count!.id, false)}>{t("ctNot")}</button></>
+        : <button className="btn outline sm su-count" title={t("ctTip", { k: String(r.count.round) })} onClick={() => count(r.count!.id, true)}>{t("ctGo", { k: String(r.count.round) })}</button>}</p>}
       <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>
         {!!r.rows && <div className="su-tried-rows" dir="ltr"><table><thead><tr>{r.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
           <tbody>{r.sample.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v ?? ""}</td>)}</tr>)}</tbody></table></div>}

@@ -14,14 +14,15 @@ from svcore import loop
 from svcore import study as S
 
 web = TestClient(app)
-# each start is a line of starts.txt, and its number is in the result: a run done twice shows
+# each start leaves a file of its own in starts/ (one file for all: Windows loses a line of two programs that append at once), and its number is in the result: a run done twice shows
 PROGRAM = '''
-import csv, os, sys
+import csv, os, sys, time
 a = sys.argv[1:]; out = a[a.index("-o") + 1]; n = a[a.index("-per") + 1]
 p = a[a.index("-perdata") + 1:]; d = dict(zip(p[::2], p[1::2]))
 here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, "starts.txt"), "a") as h: h.write(n + "\\n")
-at = len(open(os.path.join(here, "starts.txt")).read().split())
+os.makedirs(os.path.join(here, "starts"), exist_ok=True)
+open(os.path.join(here, "starts", "%020d_%d_%s" % (time.time_ns(), os.getpid(), n)), "x").close()
+at = len(os.listdir(os.path.join(here, "starts")))
 print("ran", n)
 with open(os.path.join(out, "stat_%s.csv" % n), "w", newline="") as h:
     w = csv.writer(h); w.writerow(["gain", "miss", "start", "note"]); w.writerow([d["gain"], (float(d["gain"]) - 2) ** 2, at, "x"])
@@ -48,7 +49,8 @@ def change(path, **launcher):
 
 
 def starts(tmp):
-    return (tmp / "starts.txt").read_text().split()
+    """The runs' numbers, in the order they were started."""
+    return [x.rsplit("_", 1)[1] for x in sorted(os.listdir(tmp / "starts"))]
 
 
 def table(path):
@@ -129,7 +131,7 @@ def test_when_something_changed_it_is_run_again_and_said(tmp_path, what):
             json.dump(d, f)
     loop.run_round(S.load(path))
     r = S.load(path).history[0]
-    assert (tmp_path / "starts.txt").read_text().split()[0] == "1" and len(starts(tmp_path)) == 1 + len(r.proposals)
+    assert starts(tmp_path)[0] == "1" and len(starts(tmp_path)) == 1 + len(r.proposals)
     assert r.extra["trial"] == [{"run": 1, "counted": False, "why": "not_in_round" if what in ("values", "seed") else [what]}]
     assert (table(path).state == "done").all()
 
@@ -169,3 +171,158 @@ def test_a_round_that_ran_is_not_offered(tmp_path):
     loop.run_round(S.load(path))
     assert web.post("/api/sweeps/launcher/try", json={"study_path": path, "view": "sent"}).json()["count"] is None
     assert web.post("/api/sweeps/launcher/try/count", json={"study_path": path, "id": "gone"}).status_code == 409
+
+
+# ---- a counted run's files and what made them (the review of 2026-12-29)
+
+RECORDS = PROGRAM.replace('"note"]', '"recording"]').replace('"x"]', "PATH]") + '\nopen(os.path.join(out, "flight_%s.bin" % n), "w").write("data")\n'
+
+
+def offered(path, n=1):
+    t = web.post("/api/sweeps/launcher/try", json={"study_path": path, "view": "next", "run": n}).json()
+    assert t["exit_code"] == 0, t
+    return t["count"]
+
+
+def said(path):
+    return S.load(path).history[0].extra.get("trial")
+
+
+@pytest.mark.parametrize("folder", ["{{round_dir}}/results", "{{study_dir}}/a, b"])                 # (a comma: the cell needs its quotes)
+def test_a_row_that_names_its_recording_names_it_in_the_round(tmp_path, folder):
+    path = study(tmp_path, folder)
+    (tmp_path / "prog.py").write_text(RECORDS.replace("PATH", 'os.path.join(os.path.abspath(out), "flight_%s.bin" % n)'))
+    try_and_count(path, 2)
+    loop.run_round(S.load(path))
+    df = table(path)
+    assert said(path) == [{"run": 2, "counted": True}] and len(df) == 4 and len(starts(tmp_path)) == 4
+    assert all(os.path.isfile(x) for x in df.recording) and len({os.path.dirname(x) for x in df.recording}) == 1
+
+
+@pytest.mark.parametrize("cell", ['"see " + os.path.join(os.path.abspath(out), "flight_%s.bin" % n)',          # a part of a cell
+                                  'os.path.join(os.path.abspath(out), "other.bin")',                          # not there
+                                  'os.path.join("next", "try_run", "results", "flight_%s.bin" % n)',          # from another folder
+                                  'os.path.abspath(out)'])
+def test_a_row_that_names_the_try_s_folder_otherwise_is_not_offered(tmp_path, cell):
+    path = study(tmp_path)
+    (tmp_path / "prog.py").write_text(RECORDS.replace("PATH", cell))
+    assert offered(path) is None
+
+
+def test_both_separators_are_a_path():
+    from svcore.launch import trial
+    got = trial._paths_in('a,b\r\nC:\\s\\next\\try_run\\results\\f.bin,"C:/s/next/try_run/results/x, y.bin"\r\n', "C:/s\\next/try_run/results")
+    assert [m["rel"] or m["rel1"] for m in got] == ["f.bin", "x, y.bin"]
+    assert trial._paths_in("a\nfile C:/s/next/try_run/results/f.bin\n", "C:/s/next/try_run/results") is None
+
+
+@pytest.mark.parametrize("what", ["module", "deep module", "data", "new module", "gone"])
+def test_what_is_beside_the_program_is_the_program_too(tmp_path, what):
+    path = study(tmp_path)
+    (tmp_path / "parts").mkdir()
+    (tmp_path / "parts" / "deep.py").write_text("D = 0\n")
+    (tmp_path / "model.py").write_text("K = 2\n")
+    (tmp_path / "data.txt").write_text("1")
+    (tmp_path / "prog.py").write_text("import model\nfrom parts import deep\n" + PROGRAM.replace("- 2)", "- model.K - deep.D)"))
+    try_and_count(path, 1)
+    if what == "module":
+        (tmp_path / "model.py").write_text("K = 5.5\n")
+    elif what == "deep module":
+        (tmp_path / "parts" / "deep.py").write_text("D = 3.5\n")
+    elif what == "data":
+        (tmp_path / "data.txt").write_text("22")
+    elif what == "new module":
+        (tmp_path / "settings.py").write_text("")
+    else:
+        (tmp_path / "data.txt").unlink()
+    loop.run_round(S.load(path))
+    assert said(path) == [{"run": 1, "counted": False, "why": ["program"]}] and len(starts(tmp_path)) == 5
+    k = 5.5 if "module" in what and "new" not in what else 2
+    assert table(path).sort_values("gain").miss.tolist() == [(g - k) ** 2 for g in (1, 2, 3, 4)]
+
+
+def test_what_the_program_writes_beside_itself_is_no_change_of_it(tmp_path):
+    path = study(tmp_path)
+    (tmp_path / "prog.py").write_text(PROGRAM + 'open(os.path.join(here, "count.txt"), "a").write(n)\nopen(os.path.join(here, "own_%s.json" % n), "w").write("{}")\n')
+    for n in (1, 2):                                    # the second changes the first's list
+        try_and_count(path, n)
+    loop.run_round(S.load(path))
+    assert said(path) == [{"run": 1, "counted": True}, {"run": 2, "counted": True}] and len(starts(tmp_path)) == 4
+
+
+def test_not_offered_when_the_program_changed_while_it_ran_or_has_too_much_beside_it(tmp_path, monkeypatch):
+    from svcore.launch import trial
+    path = study(tmp_path)
+    (tmp_path / "model.py").write_text("K = 2\n")
+    assert offered(path)
+    monkeypatch.setattr(trial, "MOST_BESIDE", 1)
+    assert offered(path) is None
+    monkeypatch.undo()
+    (tmp_path / "prog.py").write_text(PROGRAM + 'open(os.path.join(here, "model.py"), "a").write("# x\\n")\n')
+    assert offered(path) is None
+
+
+@pytest.mark.parametrize("other", ["copy", "another command"])
+def test_another_study_of_the_folder_leaves_it_alone(tmp_path, other):
+    a, b = study(tmp_path), str(tmp_path / "b.svstudy.json")
+    try_and_count(a, 1)
+    d = json.loads(open(a).read())
+    if other != "copy":
+        d["launcher"]["submit"].insert(2, "--fast")
+    with open(b, "w") as f:
+        json.dump(d, f)
+    assert loop.round_table(S.load(b))["tried"] == []
+    loop.run_round(S.load(b))
+    assert said(b) is None and len(starts(tmp_path)) == 5
+    loop.run_round(S.load(a))
+    # (the folders are b's now, so a's results may go to others: its command is another then, and that is said)
+    assert said(a) and said(a)[0]["run"] == 1
+
+
+def test_a_renamed_study_keeps_its_tried_run(tmp_path):
+    a, b = study(tmp_path), str(tmp_path / "b.svstudy.json")
+    try_and_count(a, 1)
+    os.rename(a, b)
+    loop.run_round(S.load(b))
+    assert said(b) == [{"run": 1, "counted": True}] and len(starts(tmp_path)) == 4
+
+
+def test_what_waits_is_in_the_table_s_answer_and_is_taken_back(tmp_path):
+    path = study(tmp_path)
+
+    def waits():
+        return web.post("/api/sweeps/round", json={"study_path": path, "view": "next"}).json()["tried"]
+    t = try_and_count(path, 3)
+    assert waits() == [{"id": t["count"]["id"], "run": 3, "round": 1, "stayed": False}]
+    web.post("/api/sweeps/launcher/try/count", json={"study_path": path, "id": t["count"]["id"], "on": False})
+    assert waits() == []
+    web.post("/api/sweeps/launcher/try/count", json={"study_path": path, "id": t["count"]["id"]})
+    loop.run_round(S.load(path))
+    assert waits() == [] and said(path) == [{"run": 3, "counted": True}]
+
+
+@pytest.mark.parametrize("folder", ["e", ""])
+def test_saved_as_says_that_the_try_stayed(tmp_path, folder):
+    a = study(tmp_path)
+    t = try_and_count(a, 1)
+    (tmp_path / "e").mkdir()
+    c = str(tmp_path / folder / "c.svstudy.json")
+    got = web.post("/api/sweeps/study/save", json={"study": json.loads(open(a).read()), "path": c, "was": a})
+    assert got.status_code == 200, got.text
+    assert [(x["run"], x["round"], x["stayed"]) for x in loop.round_table(S.load(c))["tried"]] == [(1, 1, True)]
+    assert [x["id"] for x in loop.round_table(S.load(a))["tried"]] == [t["count"]["id"]]                       # the old study's is as it was
+    loop.run_round(S.load(c))
+    assert said(c) == [{"run": 1, "counted": False, "why": "gone"}] and (table(c).state == "done").all()
+    assert loop.round_table(S.load(c))["tried"] == []
+    if folder:
+        loop.run_round(S.load(a))
+        assert said(a) == [{"run": 1, "counted": True}]
+
+
+def test_tried_saved_under_another_name_and_counted_there(tmp_path):
+    a = study(tmp_path)
+    t = offered(a)
+    b = str(tmp_path / "b.svstudy.json")
+    web.post("/api/sweeps/study/save", json={"study": json.loads(open(a).read()), "path": b, "was": a})
+    assert web.post("/api/sweeps/launcher/try/count", json={"study_path": b, "id": t["id"]}).status_code == 200
+    assert [x["id"] for x in loop.round_table(S.load(b))["tried"]] == [t["id"]] and loop.round_table(S.load(a))["tried"] == []

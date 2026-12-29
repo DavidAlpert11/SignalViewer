@@ -304,11 +304,12 @@ def sent_mark() -> Dict[str, Any]:
     return {"sent": True} if TO_SEND.get() else {}
 
 
-def forget_choices(s: Study, k: Optional[int] = None) -> None:
-    """The choices about round k (it is sent anew under the same number), or about every round (Start over)."""
+def forget_choices(s: Study, k: Optional[int] = None, said: bool = True) -> None:
+    """The choices about round k (it is sent anew under the same number), or about every round (Start over). said False: the same runs
+    are sent again, so the round's note and stars stay (ROUND_SAID)."""
     if k is None:
         s.extra.pop("tables_not_counted", None)              # (the ready tables themselves stay: they are not rounds)
-    for key in ROUND_SAID:
+    for key in ROUND_SAID if said else ():
         kept = {n: x for n, x in s.extra[key].items() if n != str(k)} if k is not None and isinstance(s.extra.get(key), dict) else {}
         if kept:
             s.extra[key] = kept

@@ -518,6 +518,8 @@ export interface RoundTable {
   /** W4: the round is around ★ */
   /** exhausted, and of the values typed n never ran: typed - the next of them; missing - sent, and cut off */ rest?: { n: number; how: "typed" | "missing" | null; rounds?: number[]; runs?: number } | null;
   around?: Around | null; /** exhausted, but some did not run in every scenario */ short?: Concluded | null; /** exhausted, and its last round was only written */ unsent?: { round: number; runs: number } | null;
+  /** FIN-1 B2: the tried runs that count in a round not sent yet; stayed: its result is with the study this one was saved from, so it is run */
+  tried?: { id: string; run: number; round: number; stayed: boolean }[];
   /** K7: the runs of it that came back in rounds not counted and are not ticked; sets: combinations of which nothing is sent */
   held?: { runs: number; sets: number; rounds: number[] } | null;
   /** T3: *All that are left* (svcore/typed_left.py) - what it sends now, all: that is all of them, else the next spread of `rest`;

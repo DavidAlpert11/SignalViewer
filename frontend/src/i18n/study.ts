@@ -803,10 +803,12 @@ export const en = {
   stcW_way_near: "by the limits and the goal", stcW_way_genetic: "genetic", stcW_way_pool: "the next of the values typed", stcW_way_left: "all that are left", stcW_way_external: "my own optimizer", stcW_way_manual: "by hand",
   stcW_worst: "the worst of them", stcW_mean: "their mean", stcW_median: "their median", stcW_p90: "their 90 %",
   // FIN-1 B2, C6: the tried run counted in its round, a round's note, a run's star
-  ctGo: "Count it in round {k}", ctTip: "This run is not run again when round {k} is sent: its result is taken as it is. If the command, the program or the values change before that, it is run again.",
+  ctGo: "Count it in round {k}", ctTip: "This run is not run again when round {k} is sent: its result is taken as it is. If the command, the values, or a file in the program's folder (or in the folders inside it) changes before that, it is run again. Files elsewhere are not checked.",
+  ctWaits: "Run {n} was tried and counts in round {k}: it will not be run again.", ctStayed: "Run {n} was tried, but its result stayed with the study this one was saved from: it will be run in round {k}.",
+  ctGone: "Run {n} was run again: the tried run was not found here.",
   ctCounted: "It counts in round {k}: this run will not be run again.", ctNot: "Do not count it", ctWas: "Run {n} was tried before and not run again.", ctAgain: "Run {n} was tried before and run again. Changed since: {what}.",
   ctNotInRound: "The run that was tried is not in this round, so it was not counted.", ctPlace: "Run {n} was tried before and run again: its result could not be put in the round for sure.",
-  ctWhat_command: "the command", ctWhat_program: "the program", ctWhat_values: "the values", ctWhat_files: "the program's input files", ctWhat_read: "how results are read",
+  ctWhat_command: "the command", ctWhat_program: "the program or a file beside it", ctWhat_values: "the values", ctWhat_files: "the program's input files", ctWhat_read: "how results are read",
   ctNote: "Note", ctNoteOf: "Note of round {k}", ctNotePh: "Why this round", ctStar: "Star", ctStarRun: "Star run {n}", ctUnstarRun: "Remove the star of run {n}", ctStarredOnly: "Starred only ({n})", ctStarred: "Starred runs", ctRunOf: "Run {n}, round {k}",
   // RMT-1: Run on, Add a computer (components/sweeps/AddComputer.tsx, far.ts)
   farRunOn: "Run on", farHerePc: "This computer", farAddMore: "Add a computer…", farAddIt: "Add it…", farCheckIt: "Check…",
