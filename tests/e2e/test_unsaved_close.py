@@ -157,3 +157,17 @@ def test_the_window_close_while_rounds_run_offers_the_background(pg):
     with pg.expect_request("**/api/sweeps/rounds-release"), pg.expect_request("**/api/window/close"):
         dlg.locator(".rounds-background").click()
     pg.wait_for_selector(".rounds-close", state="detached")
+
+
+def test_an_update_says_that_a_study_that_waits_is_taken_back(pg):
+    """FIN-1 C2: beside a round that runs, one that only waits has words of its own."""
+    run = {"study": "s.svstudy.json", "name": "night", "round": 2, "sent": 12, "done": 5, "left": 7, "ends_at": None, "background": True, "begin": None}
+    wait = {**run, "study": "w.svstudy.json", "name": "aim", "round": 0, "sent": 0, "done": 0, "left": 0, "begin": {"after": "x", "name": "night"}}
+    pg.route("**/api/sweeps/rounds-running", lambda route: route.fulfill(json={"rounds": [run, wait]}))
+    pg.evaluate("window.__svCloseRequest()")
+    dlg = pg.locator(".rounds-close")
+    dlg.wait_for()
+    text = dlg.locator(".rounds-waits").inner_text()
+    assert "waits for" in text and "without the app" in text and "0 of 0" not in dlg.inner_text() and "5 of 12 done" in dlg.inner_text()
+    dlg.locator(".btn", has_text="Cancel").click()
+    dlg.wait_for(state="detached")

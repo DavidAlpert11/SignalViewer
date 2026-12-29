@@ -974,26 +974,29 @@ let landed = "";
 const cameBack = (p: LoopProgress | null | undefined): string => `${p?.points.length ?? 0}/${p?.points.at(-1)?.runs ?? 0}`;
 const doneNow = (p: LoopProgress | null | undefined): number => p?.last?.back ?? 0;
 const doneOf = (x: string): number => Number(x.split("/")[1] ?? 0);
-export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset", clean?: boolean, more?: LoopMore): Promise<void> {
+/** true: the server took it. */
+export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | "go_on" | "reset", clean?: boolean, more?: LoopMore): Promise<boolean> {
   set({ error: "" });
   const my = doc;
   try {
     if ((action === "next" || action === "run") && (isUnsaved() || !get().path)) throw new Error("save");
     if (!landed && (action === "next" || action === "run")) landed = cameBack(get().loopProgress);
     const p = await studyApi.loop(get().path, action, clean, more);
-    if (!isDoc(my)) return;
+    if (!isDoc(my)) return true;
     set({ loopProgress: p });
     if (action !== "reset") pollLoop();
+    return true;
   } catch (e) {
     if ((e as Error).message === "save") throw e;
-    if (!isDoc(my)) return;
+    if (!isDoc(my)) return false;
     landed = "";
     // E2: refused because another program runs it - who and which round, and its rounds followed here
     await refreshLoop();
     const by = get().loopProgress?.runner;
-    if (!isDoc(my)) return;
+    if (!isDoc(my)) return false;
     set({ error: by ? runnerSaid(by) : (e as Error).message });
     if (by) pollLoop();
+    return false;
   }
 }
 /** Who runs the study now, in a sentence. */

@@ -144,6 +144,11 @@ def test_one_waits_for_another_is_taken_back_and_what_ran_is_found(pg, tmp_path)
         assert "It will start" in plain(bar.locator(".rb-when-said").inner_text())
         bar.locator(".rb-when-kind").select_option("after")
         bar.locator(".rb-when-which").select_option(label="aim")
+        pg.route("**/api/sweeps/loop", lambda route: route.fulfill(status=409, json={"detail": "refused by the test"}))
+        bar.locator(".rb-main").click()                                       # refused: the time chosen stays, the next press does not run at once
+        pg.wait_for_function("window.__svStudy.state().error === 'refused by the test'")
+        assert bar.locator(".rb-when").get_attribute("data-when") == "after" and "Run later" in bar.locator(".rb-main").inner_text()
+        pg.unroute("**/api/sweeps/loop")
         bar.locator(".rb-main").click()
         bar.locator(".rb-waits:has-text('waits for')").wait_for(timeout=30000)
         assert not S.load(drag).history
@@ -189,4 +194,23 @@ def test_one_waits_for_another_is_taken_back_and_what_ran_is_found(pg, tmp_path)
         win.wait_for(state="detached", timeout=30000)                         # the study opened
     finally:
         pg.evaluate("() => fetch('/api/sweeps/running/told', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{\"tell\": true, \"command\": \"\"}' }).then((r) => r.status)")
+        pg.evaluate("() => fetch('/api/sweeps/rounds-stop', { method: 'POST' }).then((r) => r.status)")
+
+
+def test_one_that_was_killed_while_it_waited_says_so_and_starts_from_its_line(pg, tmp_path):
+    import time
+
+    from svcore import study_lock
+    drag = _study(tmp_path / "b", "drag")
+    try:
+        _start(pg, drag, begin={"at": time.time() + 3600})
+        pg.wait_for_selector(".status-runs:has-text('waits until')", timeout=30000)
+        os.kill(study_lock._read(study_lock.lock_file(drag))["pid"], 9)
+        pg.locator(".status-runs").click()
+        row = pg.locator(".runs-page .rnw-row[data-name=drag]")
+        pg.wait_for_selector(".runs-page .rnw-row[data-name=drag][data-how=not_begun]", timeout=30000)
+        assert "it did not begin" in plain(row.inner_text()) and "Nothing ran" in plain(row.locator(".rnw-not-begun").inner_text())
+        row.locator(".rnw-start-again").click()
+        pg.wait_for_selector(".runs-page .rnw-row[data-name=drag][data-state=running]", timeout=30000)
+    finally:
         pg.evaluate("() => fetch('/api/sweeps/rounds-stop', { method: 'POST' }).then((r) => r.status)")

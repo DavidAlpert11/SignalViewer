@@ -38,16 +38,18 @@ let allowClose = false;
 
 /** U2: a round of runs in this app, before it closes: it goes on without the window (`keep`), is ended and goes on later
  *  (`stop`), or nothing closes (null). `ending`: the app itself ends (an update) - there is no going on without it. */
-export interface RoundRunning { study: string; name: string; round: number; sent: number; done: number; left: number; ends_at?: number | null }
+export interface RoundRunning { study: string; name: string; round: number; sent: number; done: number; left: number; ends_at?: number | null;
+  /** it only waits to begin: until when, or for whom */ begin?: { at?: number; after?: string; name?: string } | null }
 export const roundsAsk = { rounds: [] as RoundRunning[], ending: false, answer: null as ((a: "keep" | "stop" | null) => void) | null, listeners: new Set<() => void>() };
 async function askRounds(ending: boolean): Promise<boolean> {
   if (roundsAsk.answer) return false;                          // asked already
   let rounds: RoundRunning[] = [];
   try { rounds = ((await (await fetch("/api/sweeps/rounds-running")).json()) as { rounds?: RoundRunning[] }).rounds ?? []; } catch { /* no server: nothing runs */ }
-  if (!rounds.length) return true;
+  // (one that only waits begins without the app: no question - but an update replaces the program it would run)
+  if (!rounds.some((r) => ending || !r.begin)) return true;
   const show = () => { for (const f of roundsAsk.listeners) f(); };
   const a = await new Promise<"keep" | "stop" | null>((done) => { Object.assign(roundsAsk, { rounds, ending, answer: done }); show(); });
-  if (a === "stop") { try { await fetch("/api/sweeps/rounds-stop", { method: "POST" }); } catch { /* it closes all the same */ } }
+  if (a === "stop") { try { await fetch(`/api/sweeps/rounds-stop?waiting=${ending}`, { method: "POST" }); } catch { /* it closes all the same */ } }
   roundsAsk.answer = null;
   show();
   return a !== null;

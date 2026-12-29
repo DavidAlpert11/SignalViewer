@@ -8,7 +8,7 @@ import { Icon } from "../icons";
 import { atTime, howLong } from "../sweeps/roundNow";
 import { showRunsPage } from "../sweeps/runsPage";
 import { commandSaid, roundOf, stateWord, stoppingWords, waitsWords } from "../sweeps/jobWords";
-import { beginNow, changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, openRan, ranWith, runDetail, runLog, showStudy, stopRun, useRunning, watchRunning, whatRan, whenEnds,
+import { beginNow, changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, notBegun, openRan, ranWith, runDetail, runLog, showStudy, startAgain, stopRun, takeBack, useRunning, watchRunning, whatRan, whenEnds,
   type Job, type Priority, type Ran, type RunDetail, type RunLine } from "../running";
 import "../styles/runs_page.css";
 
@@ -162,7 +162,7 @@ function Waits({ j, m }: { j: Job; m: Mark }) {
         <span className="rq-cell rq-waits" title={t("rnwWaitsTip")}><span className="rq-badge begins">{waitsWords(t, j.begin!, lang)}</span></span>
         <span className="rq-cell rq-acts rq-waits-acts">
           <button className="btn outline sm rnw-begin-now" onClick={() => { void beginNow(j); }}>{t("rnwStartNow")}</button>
-          <button className="btn outline sm rnw-cancel" title={t("rnwCancelTip")} onClick={() => { void stopRun(j, true); }}>{t("rnwCancel")}</button>
+          <button className="btn outline sm rnw-cancel" title={t("rnwCancelTip")} onClick={() => { void takeBack(j); }}>{t("rnwCancel")}</button>
           <Act cls="rnw-show" label={t("rnwShow")} icon={Icon.Eye} onClick={() => { void showStudy(j, "next"); }} />
         </span>
       </div>
@@ -231,14 +231,16 @@ function Ended({ j }: { j: Job }) {
     <li className="rq-row rnw-row ended" data-id={j.id} data-state="ended" data-how={j.how} data-name={nameOf(j)}>
       <div className="rq-line">
         <span className="rq-twist" />
-        <Head j={j} m={undefined} state={<span className="rq-badge ended">{t("rnwEnded", { why: endedWhy(j) })}</span>} />
+        <Head j={j} m={undefined} state={<span className="rq-badge ended">{j.how === "not_begun" ? endedWhy(j) : t("rnwEnded", { why: endedWhy(j) })}</span>} />
         <span className="rq-gap" />
         <span className="rq-cell rq-acts">
+          {j.how === "not_begun" && !j.gone && <button className="btn outline sm rnw-start-again" onClick={() => { void startAgain(j); }}>{t("rnwStartNow")}</button>}
           <Act cls="rnw-show" label={t("rnwShow")} icon={Icon.Eye} onClick={() => { void showStudy(j, "next"); }} />
           <Act cls="rnw-results" label={t("rnwResults")} icon={Icon.Star} onClick={() => { void showStudy(j, "results"); }} />
           <Act cls="rnw-dismiss" label={t("rnwDismiss")} icon={Icon.X} onClick={() => { void dismissRun(j); }} />
         </span>
       </div>
+      {j.how === "not_begun" && <p className="rq-note rnw-not-begun">{notBegun(j)}</p>}
       {j.error && <p className="rq-note" dir="auto">{j.error.split("\n")[0]}</p>}
       <After j={j} />
       {j.command_said && <p className="rq-note rnw-command-said">{commandSaid(t, j.command_said)}</p>}
@@ -275,7 +277,7 @@ function WhatRan({ ended }: { ended: number }) {
             <td>{x.began ? howLong(t, Math.max(0, x.ended_at - x.began)) : ""}</td>
             <td>{fmtInt(x.runs ?? 0, lang)}{x.failed_runs ? ` · ${t("rnwFailed", { n: fmtInt(x.failed_runs, lang) })}` : ""}</td>
             <td title={x.error || undefined}>{endedWhy(x)}</td>
-            <td className="rq-ran-best"><bdi dir="ltr" title={x.best}>{x.best}</bdi></td></tr>)}</tbody></table></div>
+            <td className="rq-ran-best">{x.best ? <bdi dir="ltr" title={x.best}>{x.best}</bdi> : x.none_met ? t("rnwNoneMet") : null}</td></tr>)}</tbody></table></div>
           : <p className="hint">{t("rnwRanNotFound")}</p>}
         {found.length > shown.length && <button className="linklike rq-ran-all" onClick={() => setAll(true)}>{t("rnwRanAll", { n: fmtInt(found.length, lang) })}</button>}
       </>}
