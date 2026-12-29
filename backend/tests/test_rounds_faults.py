@@ -293,13 +293,13 @@ def test_the_last_line_counts_what_came_back_since(tmp_path):
 
 
 def test_runs_at_once_typed_in_the_settings_while_it_runs(tmp_path):
-    p = make(tmp_path, "1:1:8", workers=1, all=1.0)
+    p = make(tmp_path, "1:1:8", workers=1, all=4.0)                    # (long enough to be seen three at once on a busy machine)
     ran(p)
     of_manager(p)
     s = loop.studies.load(p)
     s.launcher.local_workers = 3
     loop.studies.save(s)
-    until(lambda: next(x for x in jobs.view()["running"] if x["study"] == os.path.abspath(p)).get("running") == 3, 20)
+    until(lambda: [x.get("running") for x in jobs.view()["running"] if x["study"] == os.path.abspath(p)] == [3], 20)         # (its line is written a moment after it starts)
     client.post("/api/sweeps/running/set", json={"id": jobs.id_of(p), "what": {"at_once": 2}})
     assert loop.studies.load(p).launcher.local_workers == 2 and jobs.read(jobs.id_of(p))["at_once"] == 2
     client.post("/api/sweeps/loop", json={"study_path": p, "action": "stop_now"})
