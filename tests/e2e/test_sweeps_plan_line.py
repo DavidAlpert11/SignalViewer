@@ -74,7 +74,7 @@ def test_the_number_stays_and_until_it_converges_runs_to_its_end(pg):
     # before round 1: the line says what it takes and that it runs this round
     plan = pg.locator(".rn-plan")
     assert plan.locator(".tk-how").input_value() == "first" and plan.locator(".tk-n").input_value() == "4"
-    assert plan.locator(".lp-run-mode").input_value() == "round" and pg.locator(".lp-stop-when").count() == 0
+    assert pg.locator(".lp-run-mode").input_value() == "round" and pg.locator(".lp-stop-when").count() == 0
     assert pg.locator(".rn-reach").count() == 0
     _shot(pg, "before-en")
     _press(pg, ".su-send-btn")
@@ -123,7 +123,7 @@ def test_the_number_stays_and_until_it_converges_runs_to_its_end(pg):
     # until it converges, from the line: the button says it, the stop is said in words and opened from there
     pg.locator(".lp-run-mode").select_option("converge")
     pg.wait_for_function(f"{STUDY}.study.next.run === 'converge'")
-    assert pg.locator(".lp-run").inner_text() == "Run until it converges" and pg.locator(".lp-next").count() == 0
+    assert pg.locator(".lp-run").get_attribute("aria-label").startswith("Run until it converges") and pg.locator(".lp-next").count() == 0
     assert "when the best no longer improves" in pg.locator(".lp-stop-said").inner_text()
     pg.locator(".lp-stop-when summary").click()
     _field(pg, ".lp-stop-rounds", "2")
@@ -148,7 +148,7 @@ def test_the_number_stays_and_until_it_converges_runs_to_its_end(pg):
     # Hebrew, right to left: the line and what was reached; nothing wider than the screen
     set_language(pg, "he")
     pg.wait_for_selector(".rn-reach-head:has-text('אף אחד')")
-    assert pg.locator(".lp-run").inner_text() == "להריץ עד התכנסות" and "לעצור" in pg.locator(".rn-plan").inner_text()
+    assert pg.locator(".lp-run").get_attribute("aria-label").startswith("להריץ עד התכנסות") and "לעצור" in pg.locator(".rn-plan").inner_text()
     for width in (1280, 1920):
         pg.set_viewport_size({"width": width, "height": 800 if width == 1280 else 1080})
         assert pg.evaluate("[...document.querySelectorAll('.rn-plan, .rn-reach')].every((e) => e.scrollWidth <= e.clientWidth + 1)")

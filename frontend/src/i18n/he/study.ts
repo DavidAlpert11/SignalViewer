@@ -607,7 +607,6 @@ export const he: typeof en = {
   rcRound1Mc: "{sets} צירופים × {combos} מצבים × {samples} דגימות = {runs} ריצות",
   rcRoundN: "סבב {k}",
   rcRun: "להריץ את סבב {k}",
-  rcMissingList: "חסר:",
   rcWhich: "באילו מצבים כל צירוף רץ",
   rcOther: "דרכים אחרות להריץ",
   lpStartOverBtn: "להתחיל מחדש…",

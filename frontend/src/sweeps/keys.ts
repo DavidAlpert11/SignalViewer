@@ -14,7 +14,7 @@ const first = (sel: string): HTMLElement | null =>
   Array.from(document.querySelectorAll<HTMLElement>(sel)).find((el) => shown(el) && !(el as HTMLButtonElement).disabled) ?? null;
 
 /** The step's main button: the round's Run button, the one a step names (sw-main-act), else the first primary button of the step. */
-export const mainButton = (): HTMLElement | null => first(".sw-flow .rc-run") ?? first(".sw-flow .sw-main-act") ?? first(".sw-flow .btn.primary");
+export const mainButton = (): HTMLElement | null => first(".sw-flow .rc-run") ?? first(".sw-flow .rb-go") ?? first(".sw-flow .sw-main-act") ?? first(".sw-flow .btn.primary");
 
 /** A key pressed in the Sweeps area (nothing typed into, nothing open over it); true when it was used. */
 export function sweepsKey(e: KeyboardEvent): boolean {

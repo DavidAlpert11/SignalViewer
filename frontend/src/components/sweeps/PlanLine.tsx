@@ -1,10 +1,10 @@
-/* SWP-1: the plan line - one sentence of controls under the answer's title: what a round takes and how it is chosen, whether
-   the button runs one round or one after another, and then when to stop. What a chosen way still needs (a condition is
+/* SWP-1: the plan line - one sentence of controls under the answer's title: what a round takes and how it is chosen, and
+   when rounds go on by themselves (chosen beside the button, RunBar), when to stop. What a chosen way still needs (a condition is
    here; a command, a list by hand) stays above the runs (RunPanel's HowChosen). */
 import { fmtInt, useT } from "../../i18n";
 import { useApp } from "../../store";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
-import { pickOf, readiness, setNext, setPick } from "../../sweeps/setup";
+import { pickOf, readiness, setPick } from "../../sweeps/setup";
 import type { RoundPick, RoundTable } from "../../sweeps/studyTypes";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
@@ -61,9 +61,6 @@ export default function PlanLine({ k, one, nx }: { k: number; one: boolean; nx: 
         {size && <span className="rn-plan-part"><RoundSize said={`${t("plCombos")},`} /></span>}
         <span className="rn-plan-part">{t("plChosen")} <StrategySelect typed={typed} left={nx?.left} around={nx?.around !== undefined} /></span>
       </>}
-      <span className="rn-plan-part"><span aria-hidden="true">·</span> {t("plRun")}
-        <select className="lp-run-mode" value={run} aria-label={t("plRun")} onChange={(e) => editStudy((s) => setNext(s, { run: e.target.value as "round" | "converge" }))}>
-          <option value="round">{t(one ? "plThisRound" : "plOneRound")}</option><option value="converge">{t("plUntil")}</option></select></span>
       {run === "converge" && <span className="rn-plan-part"><span aria-hidden="true">·</span><StopWhen /></span>}
     </div>
   );
