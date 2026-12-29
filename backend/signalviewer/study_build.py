@@ -24,7 +24,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from svcore import study_check                      # (nothing but the standard library)
 
-from . import study_compare_text                    # (as light)
+from . import study_compare_text, study_far         # (as light)
 
 EXIT_OK, EXIT_ERROR = 0, 1
 CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False), "go_on_without": ("gone_on_without", True)}
@@ -440,9 +440,11 @@ def cmd_try(a: argparse.Namespace) -> int:
     from .study import _agreed
     from .study_agents import change_file
     s = _open(a.study)
+    import sys
+    if said := study_far.runs_here(s):
+        print(f"note: {said}", file=sys.stderr)
     if not a.yes:
         first = loop.try_command(s, a.run)
-        import sys
         print(f"study try runs one run, apart from every round:\n  {first.get('command_text', '')}\n  in {first.get('cwd', '')}", file=sys.stderr if a.json else sys.stdout)
         if not _agreed(a):
             return EXIT_ERROR

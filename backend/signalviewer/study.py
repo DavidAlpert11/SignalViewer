@@ -338,6 +338,8 @@ COMMANDS.update({"rank": cmd_rank, "next": cmd_next, "status": cmd_status, "pool
 def cmd_submit(a: argparse.Namespace) -> int:
     from svcore import launcher as L
     s = _load(a.study)
+    if not a.here and (said := study_far.runs_here(s, "--here")):
+        return _err(said)
     try:
         dry = L.submit(s, a.round, dry_run=True)
         say = _say(a)
@@ -425,8 +427,8 @@ def cmd_loop(a: argparse.Namespace) -> int:
     from svcore.launcher import LauncherError
     if a.on:
         return study_far.loop_on(a, _load(a.study), _agreed)
-    if far := _loops()[1].remote.chosen(_load(a.study)):
-        print(f"note: the study is set to run on {far}; this command runs it here (--on {far}: there).", file=sys.stderr)
+    if said := study_far.runs_here(_load(a.study)):
+        print(f"note: {said} --on: there.", file=sys.stderr)
     if not a.yes:                            # E3: as study submit - it runs the programs the study file names
         s = _load(a.study)
         print("study loop runs this command, round after round, until the study's stop"
@@ -908,6 +910,8 @@ def add_commands(sub, prefix: str = "") -> None:
             p.add_argument("--round", type=int, help="the round (default: the last)")
         if name in ("submit", "loop"):
             p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
+        if name == "submit":
+            p.add_argument("--here", action="store_true", help="on this computer, also when the study is set to run on another one")
         if name in ("wait", "loop"):
             p.add_argument("--timeout", type=float, help="seconds per round (default: the study's status.timeout_s)")
         if name in ("loop", "demo"):

@@ -585,7 +585,8 @@ async function sendNow(url: string, body: unknown, method: string, signal?: Abor
   if (!res.ok) {
     let msg = res.statusText;
     try { msg = detailText((await res.json()).detail) ?? msg; } catch { /* keep status text */ }
-    throw new Error(msg);
+    const code = res.headers.get("X-Sweeps-Code"), values = res.headers.get("X-Sweeps-Values");
+    throw Object.assign(new Error(msg), code && values ? { code, values: JSON.parse(values) as Record<string, unknown> } : {});      // (said in the page's language: sweeps/farWords.ts)
   }
   return res;
 }

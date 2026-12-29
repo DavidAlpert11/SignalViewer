@@ -633,8 +633,10 @@ once yourself in a terminal so that your SSH knows the computer. `study-computer
 reached; Signal Viewer is there (`--command`: how its command line is started there, default `signalviewer-cli study`); a file written in
 `--here` is seen there in `--there`; a program started there goes on after the link closes; the clocks. `study-computers check labpc tune.svstudy.json`
 also says which files of the study are not found there: paths inside the study's folder just work, a full path is read there as it is
-written. A study says only the name `labpc`; its address and command are in this computer's own list. A later start, and a
-test run, are on this computer only. If that computer is switched off in the middle: after two minutes without a sign of life
+written. A study says only the name `labpc`; its address and command are in this computer's own list. A later start, a
+test run (`study-try`) and `study-loop` without `--on` are on this computer; `study-submit` of a study that is set to run on another one asks for
+`--here`. What is set for a computer is its own: how many cores are for runs there, the notice when a study ends and the command run then are the ones
+set on `labpc`, not here. If that computer is switched off in the middle: after two minutes without a sign of life
 `study-computers take-back tune.svstudy.json --yes` makes the study this computer's again, and the next round runs what is missing.
 
 Every ranking answer (`study-rank`, `study-show`, `study-loop`, `study-rounds`, `study-status`, `study-report`, `sweep` of a study's

@@ -195,7 +195,7 @@ export const he: typeof en = {
   rnwNoneToWait: "אין מחקר אחר שרץ עכשיו.", rnwWillStart: "יתחיל {at}.", rnwLater: "להריץ אחר כך",
   // RMT-1
   rnwFarTitle: "מחשבים אחרים", rnwFarNothing: "לא רץ שם שום דבר שלכם", rnwFarCores: "{used} בשימוש מתוך {of} ליבות ({cores} לריצות)", rnwFarCoresSet: "{used} בשימוש מתוך {of} ליבות ({cores} לריצות, נקבע שם)",
-  rnwFarUnknown: "לא ידוע", rnwFarAway: "אי אפשר לקרוא עכשיו את תיקיית המחקר מהמחשב הזה, ולכן לא ידוע מה מצבו.",
+  rnwFarStarting: "מתחיל", rnwFarUnknown: "לא ידוע", rnwFarAway: "אי אפשר לקרוא עכשיו את תיקיית המחקר מהמחשב הזה, ולכן לא ידוע מה מצבו.",
   rnwFarSilent: "אין סימן חיים מ-{name} כבר {m} דקות. אם המחשב כבוי, אפשר להחזיר את המחקר לכאן.", rnwFarSoon: "זה יוצע כאן אחרי 2 דקות.",
   rnwFarTake: "להחזיר לכאן", rnwFarTakeTitle: "{name} כבוי?", rnwFarTakeText: "להחזיר את המחקר רק אם {name} כבוי, או אם Signal Viewer נסגר בו. הריצות שלא חזרו ירוצו שוב בסבב הבא. אם {name} יתעורר, הוא יסיים בעצמו את הריצות שלו.",
   rnwFarTaken: "המחקר חזר למחשב הזה. הסבב הבא ישלים את מה שחסר.",

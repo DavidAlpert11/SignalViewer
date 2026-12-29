@@ -6,6 +6,7 @@
    folder. */
 import { marked } from "../i18n/drawn";
 import { pollWait } from "./pollWait";
+import { refusedWords } from "./farWords";
 import { changes, chosenEntry, withEntry } from "./journal";
 import { studyTables, emptyCommon, recipeFiles, reread, registerCounts, registerInHand, registerSetupHistory, lastIsOpen, savedHere, SETUP_KEY, useSweeps, type Part, type StudyPanelState } from "./state";
 import { isOwn, keptOf, onStudy, putKept, studyLabel, type KeptStudy } from "./keptStudies";
@@ -1015,7 +1016,7 @@ export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | 
     await refreshLoop();
     const by = get().loopProgress?.runner;
     if (!isDoc(my)) return false;
-    set({ error: by ? runnerSaid(by) : (e as Error).message });
+    set({ error: by ? runnerSaid(by) : refusedWords(tr, e as Error) });
     if (by) pollLoop();
     return false;
   }

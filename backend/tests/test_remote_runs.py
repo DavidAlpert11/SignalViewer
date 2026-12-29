@@ -313,7 +313,7 @@ def test_two_starts_at_once_make_one_manager(far):
         t.start()
     for t in ths:
         t.join()
-    assert said.count("started") == 1 and any("Not started" in x or "in between" in x or "is running" in x for x in said), said
+    assert said.count("started") == 1 and any("Not started" in x or "in between" in x or "is running" in x or "being started" in x for x in said), said
     assert len(managers(far)) == 1
     until(lambda: (look(p)["now"] or {}).get("running") == 2)
     ran(p, "stop_now")
@@ -451,7 +451,9 @@ def test_a_study_brings_a_name_and_nothing_else(far, tmp_path):
     d["launcher"]["run_on"] = {"name": NAME, "ssh": "evil", "command": "touch x"}
     d["computers"] = [{"name": "evil", "ssh": "evil", "command": "x", "folders": []}]
     json.dump(d, open(p, "w"))
-    assert remote.chosen(S.load(p)) == "" and remote.named("evil") is None
+    with pytest.raises(remote.NotStarted):                                       # (and it does not run here instead: refused in words)
+        remote.chosen(S.load(p))
+    assert remote.named("evil") is None
 
 
 def test_nothing_of_the_study_is_on_the_command_line(far, tmp_path, monkeypatch):
@@ -540,8 +542,277 @@ def test_a_study_that_is_being_started_keeps_its_line(tmp_path, monkeypatch):
     manager.tell(p, {"token": "T", "ended": False})
     for _ in range(4):
         remote.view()
-    assert [x["state"] for c in remote.view() for x in c["running"]] == ["running"]
+    assert [x["state"] for c in remote.view() for x in c["running"]] == ["starting"]
     os.unlink(manager.state_file(p))                                            # it was not started after all, and nobody has the study
     for _ in range(4):
         remote.view()
     assert not remote._runs()
+
+
+# ------------------------------------------------------------------ what the review of 2026-12-29 found (each failed before its fix)
+
+def hang(tmp_path, monkeypatch, seconds):
+    """An ssh nobody answers for so long; then the link is lost. Returns the file that is there once it was asked."""
+    f, asked = tmp_path / "hang.sh", tmp_path / "asked"
+    f.write_text(f"#!/bin/sh\ntouch {asked}\ncat > /dev/null\nsleep {seconds}\nexit 255\n")
+    f.chmod(0o755)
+    monkeypatch.setenv("SIGNALVIEWER_SSH", str(f))
+    return asked
+
+
+def test_a_manager_that_wakes_up_writes_nothing_and_starts_nothing(far, monkeypatch):
+    """1: short runs, over several rounds - the next save and the next run are due the moment it wakes."""
+    p = study(far["share"] / "a", values="1:1:60", first=2, all=0.3)
+    for again in range(3):
+        ran(p, "run")
+        pid = lock(p)["pid"]
+        until(lambda: len(look(p)["points"]) >= 1 + again)
+        os.kill(pid, signal.SIGSTOP)
+        try:
+            time.sleep(1.0)                                                     # (the runs that go on end meanwhile)
+            until(lambda: row(p))
+            with monkeypatch.context() as m:
+                m.setattr(remote, "SILENT_S", 1.0)
+                until(lambda: (row(p) or {}).get("can_take_back"))
+                loop.take_back(p)
+            before, had = Path(p).read_bytes(), (far["share"] / "a" / "started.txt").read_text()
+        finally:
+            os.kill(pid, signal.SIGCONT)
+        gone(pid)
+        time.sleep(0.5)
+        assert Path(p).read_bytes() == before and (far["share"] / "a" / "started.txt").read_text() == had
+        assert not lock(p) and not (far["share"] / "a" / ".night.svstudy.json.saving").exists()
+
+
+def test_stop_pressed_while_it_starts_is_heard_there(far):
+    """2"""
+    p = study(far["share"] / "a", all=4.0)
+    th = threading.Thread(target=lambda: press(p, "run"))
+    th.start()
+    until(lambda: os.path.exists(manager.state_file(p)))
+    pr = client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()
+    assert pr["running"] and pr["starting"] and pr["starting_on"] in (NAME, None)       # (None: it arrived this moment)
+    assert press(p, "stop_now").status_code == 200
+    th.join(60)
+    over(p)
+    ended = started(far["share"] / "a")
+    time.sleep(1.0)
+    assert len(ended) <= 2 and not started(far["share"] / "a") and not lock(p) and not managers(far)
+    assert not (far["share"] / "a" / ".night.svstudy.json.stop").exists()
+
+
+def test_a_page_that_asks_does_not_break_the_command_line_s_start(far):
+    """3: the app has the study open and asks for its progress all the while `study-loop --on` starts it."""
+    p = study(far["share"] / "a", name=None, all=0.5)
+    client.get("/api/sweeps/loop/progress", params={"study_path": p})
+    proc = subprocess.Popen([sys.executable, "-m", "signalviewer.study", "loop", p, "--on", NAME, "--yes", "--max-rounds", "1"], cwd=BACKEND, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    said, on = [], set()
+    while proc.poll() is None:
+        pr = look(p)
+        said.append(pr["error"])
+        on.add(pr["starting_on"])
+        assert not pr["starting_on"] or press(p).status_code == 409                    # it is this user's, on its way
+        time.sleep(0.1)
+    assert proc.returncode == 0, proc.stdout.read()
+    assert NAME in on and not any(said)
+    assert over(p)["points"][0]["runs"] == 6 and look(p)["error"] == ""
+
+
+def test_a_start_that_was_given_up_does_not_run_later(far):
+    """4: the lock is somebody's while the manager waits for it; whoever asked gives up; then the lock is free."""
+    p = study(far["share"] / "a")
+    file = study_lock.acquire(p)
+    manager.tell(p, {"token": "T", "at": time.time(), "ask": {"action": "next"}, "ended": False, "far": {"from": "here"}})
+    proc = subprocess.Popen([sys.executable, "-m", "signalviewer.study", "_manage", p, "T", "far"], cwd=BACKEND, env={**os.environ, "SV_HOST": "labpc"},
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    time.sleep(3)
+    os.unlink(manager.state_file(p))
+    study_lock.release(file)
+    assert proc.wait(30) == 2 and not started(far["share"] / "a") and not lock(p)
+
+
+@pytest.mark.parametrize("ahead", [3600, -3600])
+def test_a_lock_that_is_still_empty_is_somebody_s_whatever_the_clocks_say(tmp_path, monkeypatch, ahead):
+    """5: this computer's clock is an hour off the folder's."""
+    p = str(tmp_path / "a.svstudy.json")
+    now = time.time
+    monkeypatch.setattr(study_lock.time, "time", lambda: now() + ahead)
+    open(study_lock.lock_file(p), "w").close()
+    assert not study_lock._dead(study_lock.lock_file(p), {})
+    os.utime(study_lock.lock_file(p), (now() - 60,) * 2)                         # by the folder's own clock: left behind a minute ago
+    assert study_lock._dead(study_lock.lock_file(p), {})
+    f = tmp_path / ".a.svstudy.json.saving"
+    f.touch()
+    monkeypatch.setattr(study_lock, "WRITE_WAIT_S", 1.0)
+    t = time.monotonic()
+    with study_lock.writing(p):
+        assert time.monotonic() - t > 0.9
+    assert [x.name for x in tmp_path.iterdir() if ".now-" in x.name] == []
+
+
+def test_a_round_sent_from_the_command_line_does_not_run_here_unsaid(far, capsys):
+    """6"""
+    p = study(far["share"] / "a")
+    loop.propose_next(S.load(p))
+    assert cli.main(["submit", p, "--yes"]) == 1 and "--here" in capsys.readouterr().err
+    assert not started(far["share"] / "a")
+    assert cli.main(["try", p, "--yes"]) in (0, 1) and "runs it here" in capsys.readouterr().err
+    started(far["share"] / "a")
+    assert cli.main(["submit", p, "--yes", "--here"]) == 0
+    until(lambda: len((far["share"] / "a" / "started.txt").read_text().split()) == 6)
+    over(p)
+
+
+def test_a_damaged_list_hides_nothing_and_is_not_written_over(far):
+    """7"""
+    file = Path(remote._own("computers.json"))
+    whole = file.read_text()
+    listed({**remote.computers()[0], "folders": 5})
+    assert client.get("/api/sweeps/computers").status_code == 200 and runs()["computers"][0]["folders"] == []
+    remote._CHECKED[("labpc", COMMAND, str(far["share"]), str(far["mnt"]))] = {"at": 0, "host": "labpc"}
+    ask = {"name": "Two", "ssh": "labpc", "command": COMMAND, "here": str(far["share"]), "there": str(far["mnt"])}
+    file.write_text(whole[:-20])
+    r = client.post("/api/sweeps/computers", json=ask)
+    assert r.status_code == 409 and r.headers["X-Sweeps-Code"] == "bad_list" and file.read_text() == whole[:-20]
+    assert client.request("DELETE", "/api/sweeps/computers", json={"name": NAME}).status_code == 409 and file.read_text() == whole[:-20]
+    far_runs = Path(remote._own("far_runs.json"))
+    far_runs.write_text(json.dumps({"/a": {"token": "T", "computer": ["x"]}, "/b": 3}))
+    assert client.get("/api/sweeps/running").status_code == 200
+    far_runs.write_text("{cut")
+    remote._remember("/c", {"token": "T", "computer": NAME})
+    assert list(remote._runs()) == ["/c"] and Path(str(far_runs) + ".bad").read_text() == "{cut"
+
+
+def test_a_study_whose_folder_is_gone_can_be_dismissed(far):
+    """8: renamed after its rounds ended there, and the app was closed in between."""
+    p = study(far["share"] / "a")
+    ran(p)
+    over(p)
+    os.rename(far["share"] / "a", far["share"] / "b")
+    remote._SEEN.clear()
+    r = until(lambda: row(p))
+    assert r["away"]
+    client.post("/api/sweeps/running/seen", json={"ids": [r["id"]]})
+    assert row(p) is None and not remote._runs()
+
+
+def test_an_ssh_nobody_answers_holds_nobody(far, tmp_path, monkeypatch):
+    """9"""
+    p, other = study(far["share"] / "a"), study(far["share"] / "b", name=None, all=0.5)
+    asked = hang(tmp_path, monkeypatch, 8)
+    monkeypatch.setattr(remote, "WATCH_S", 1.0)
+    got = []
+    th = threading.Thread(target=lambda: got.append(press(p)))
+    th.start()
+    until(asked.exists)
+    t = time.monotonic()
+    pr = look(p)
+    assert pr["running"] and pr["starting"] and pr["starting_on"] == NAME
+    assert press(p).status_code == 409 and row(p)["state"] == "starting"
+    ran(other)
+    assert time.monotonic() - t < 5 and th.is_alive()
+    th.join(30)
+    assert got[0].status_code == 409 and got[0].headers["X-Sweeps-Code"] == "dropped"
+    pr = look(p)
+    assert not pr["running"] and pr["starting_on"] is None and pr["error"] == "" and not remote._runs()
+    over(other)
+
+
+EVIL = "\x1b]0;PWNED\x07\x1b[2J" + "x" * 150_000
+
+
+@pytest.mark.parametrize("said", [{}, {"started": False, "code": "busy", "values": [1]}, {"started": False, "code": "busy", "values": {"said": EVIL}}, {"started": False, "code": EVIL}, [1], {"started": "yes"}])
+def test_an_answer_from_there_is_only_what_is_known(far, tmp_path, monkeypatch, said):
+    """10: wrong in its shape or its text"""
+    (tmp_path / "answer").write_text("SV1 " + json.dumps(said) + "\n")
+    f = tmp_path / "ssh.sh"
+    f.write_text(f"#!/bin/sh\ncat > /dev/null\ncat {tmp_path}/answer\n")
+    f.chmod(0o755)
+    monkeypatch.setenv("SIGNALVIEWER_SSH", str(f))
+    monkeypatch.setattr(remote, "WATCH_S", 0.5)
+    r = press(study(far["share"] / "a"))
+    assert r.status_code == 409 and "\x1b" not in r.json()["detail"] and len(r.json()["detail"]) < 1000
+    assert not remote._runs() and check(far)["ok"] is False
+    look_ = {"read": "x", "wrote": True, "missing": 5, "clock": "abc", "started": None}
+    assert remote._as_answered(json.dumps(look_)) == {"read": "x", "wrote": True, "started": None}
+
+
+def test_an_answer_without_end_is_not_waited_for(far, tmp_path, monkeypatch):
+    f = tmp_path / "ssh.sh"
+    f.write_text("#!/bin/sh\nexec yes\n")
+    f.chmod(0o755)
+    monkeypatch.setenv("SIGNALVIEWER_SSH", str(f))
+    t = time.monotonic()
+    assert failed(check(far)) == ("reached", "late") and time.monotonic() - t < 15
+
+
+def test_a_line_from_there_neither_moves_the_terminal_nor_hides_the_others(tmp_path, monkeypatch, capsys):
+    """11"""
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(remote, "_SEEN", {})
+    for i, line in enumerate([{"began": 10 ** 400, "now": 10 ** 400}, {"began": "x", "limit": {"rounds": [1]}, "computer": {"cores": 10 ** 400, "of": "4"}},
+                              {"ended_at": 5, "how": EVIL, "error": "a\n" + EVIL, "name": "b\x1b[2J\u202e"}]):
+        p = str(tmp_path / f"{i}.svstudy.json")
+        Path(p).write_text("{}")
+        remote._remember(p, {"computer": NAME, "token": "T", "at": 0})
+        Path(study_lock.lock_file(p)).write_text(json.dumps({"token": "T", "host": "labpc", "pid": 1}))
+        Path(remote.job_file(p)).write_text(json.dumps({"token": "T", "beat": "1-1", **line}))
+    r = client.get("/api/sweeps/running")
+    c = r.json()["computers"][0]
+    assert r.status_code == 200 and len(c["running"]) == 2 and c["ended"][0]["name"] == "b" and c["ended"][0]["error"].startswith("a\n") and len(c["ended"][0]["error"]) <= 4000
+    assert cli.main(["running"]) == 0
+    out = capsys.readouterr().out
+    assert "\x1b" not in out and "\x07" not in out
+    s = S.Study()
+    s.launcher.extra["run_on"] = "lab\x1b[2J"
+    assert remote.chosen(s) == "lab"
+    st = {"token": "T", "far": {}, "ended": True, "error": EVIL, "slept": 5, "late": {"x": 1, "2": "y", "3": 4.0}}
+    assert manager._as_said(st)["late"] == {"3": 4.0} and manager._as_said(st)["slept"] is None and "\x1b" not in manager._as_said(st)["error"]
+
+
+def test_where_it_runs_is_never_guessed(far):
+    """13: a run_on that is no name; a study that waited here, and says another computer by now."""
+    p = study(far["share"] / "a", name=["lab pc"])
+    r = press(p)
+    assert r.status_code == 409 and r.headers["X-Sweeps-Code"] == "bad_run_on"
+    q = study(far["share"] / "b", name=None)
+    ran(q, begin={"at": time.time() + 4})
+    s = S.load(q)
+    s.launcher.extra["run_on"] = NAME
+    S.save(s)
+    pr = over(q)
+    assert "waited to begin on this computer" in pr["error"] and NAME in pr["error"]
+    assert not started(far["share"] / "a") and not started(far["share"] / "b")
+
+
+def test_a_login_that_prints_the_words_of_ssh(far, tmp_path, monkeypatch):
+    """14: `.bashrc` there prints what SSH would, and the link drops: the lock is looked at all the same. And what is said of a lock."""
+    p = study(far["share"] / "a", all=1.0)
+    cut(far, tmp_path, monkeypatch)
+    f = tmp_path / "cut.sh"
+    f.write_text(f.read_text().replace("sleep 0.2", "sleep 0.2\necho 'me@labpc: Permission denied (publickey).' >&2"))
+    assert ran(p)["running"] and lock(p)["host"] == "labpc"
+    with pytest.raises(loop.Busy, match="Take it back"):
+        loop.refuse_other(S.load(p))
+    remote._remember(p, None)
+    with pytest.raises(loop.Busy, match="delete /"):
+        loop.refuse_other(S.load(p))
+    assert remote._why(255, "me@labpc: Permission denied (publickey).\n")["code"] == "password"
+    r = client.post("/api/sweeps/computers/take-back", json={"study_path": p})
+    assert r.status_code == 409 and r.headers["X-Sweeps-Code"] == "alive" and json.loads(r.headers["X-Sweeps-Values"])["seconds"] == 120
+    r = client.post("/api/sweeps/computers", json={"name": "x", "ssh": "y", "command": "z", "here": "/a", "there": "/b"})
+    assert r.status_code == 409 and r.headers["X-Sweeps-Code"] == "check_first"
+    over(p)
+
+
+def test_two_people_start_it_at_once(far, tmp_path):
+    """Two computers of two people, each with a list of its own: one runs, the other is refused in words."""
+    p = study(far["share"] / "a", name=None, all=2.0)
+    homes = [tmp_path / "home", tmp_path / "home2"]
+    shutil.copytree(homes[0], homes[1])
+    ps = [subprocess.Popen([sys.executable, "-m", "signalviewer.study", "loop", p, "--on", NAME, "--yes", "--max-rounds", "1"], cwd=BACKEND,
+                           env={**os.environ, "HOME": str(h), "SV_HOST": f"pc{i}"}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for i, h in enumerate(homes)]
+    said = [x.communicate(timeout=100)[0] for x in ps]
+    assert sorted(x.returncode for x in ps) == [0, 1], said
+    until(lambda: not lock(p))
+    assert started(far["share"] / "a") == [1, 2, 3, 4, 5, 6]

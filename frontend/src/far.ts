@@ -2,14 +2,16 @@
    studies go there, come with the list of what runs (running.ts `computers`); this file asks what only the *Run on* control needs. */
 import { call } from "./api";
 import type { FarChecked, FarFolder, FarList, FarReq, FarStep, FarTaken } from "./api.gen";
-import type { TFn, TKey } from "./i18n";
+import type { TFn } from "./i18n";
 import { refreshRunning, type Job } from "./running";
-import { notify, notifyError } from "./sweeps/notify";
+import { codeWords, okWords, refusedWords } from "./sweeps/farWords";
+import { notify } from "./sweeps/notify";
 
 export type { FarReq, FarStep };
 
 /** A study that was started from here on another computer. */
-export interface FarJob extends Job {
+export interface FarJob extends Omit<Job, "state"> {
+  state?: Job["state"] | "starting";
   on: string;
   /** for how long nothing was heard of it, by this computer's clock */ silent_s: number;
   /** the study's folder cannot be read from here now */ away: boolean;
@@ -28,7 +30,7 @@ export const checkFar = (d: FarReq) => call<FarChecked>("/api/sweeps/computers/c
 export async function addFar(d: FarReq): Promise<void> { await call<FarList>("/api/sweeps/computers", d); await refreshRunning(); }
 export async function removeFar(name: string): Promise<void> { await call<FarList>("/api/sweeps/computers", { name }, "DELETE"); await refreshRunning(); }
 export async function takeBack(j: FarJob, t: TFn): Promise<void> {
-  try { await call<FarTaken>("/api/sweeps/computers/take-back", { study_path: j.study }); notify(t("rnwFarTaken")); } catch (e) { notifyError(e); }
+  try { await call<FarTaken>("/api/sweeps/computers/take-back", { study_path: j.study }); notify(t("rnwFarTaken")); } catch (e) { notify(refusedWords(t, e as Error), "error"); }
   await refreshRunning();
 }
 
@@ -41,8 +43,5 @@ export function folderFor(folders: FarFolder[], path: string): FarFolder | undef
 
 /** What a check found, in the page's language; a reason the page does not know is said as the server said it. */
 export function stepWords(t: TFn, s: FarStep): string {
-  const v = Object.fromEntries(Object.entries(s.values).map(([k, x]) => [k, k === "ssh" ? String(x) : `\u2068${String(x ?? "")}\u2069`]));            // (an address is to be copied: as it is)
-  if (s.ok) return t(`farOk_${s.key}` as TKey, v);
-  const key = `farNo_${s.code}` as TKey, said = t(key, v);
-  return said === key ? s.text : said;
+  return s.ok ? okWords(t, s.key, s.values) : codeWords(t, s.code, s.values, s.text);
 }

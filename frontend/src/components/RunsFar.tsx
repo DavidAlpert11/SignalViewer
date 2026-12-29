@@ -25,27 +25,27 @@ function FarLine({ j, now, Head, Act }: { j: FarJob; now: number } & LineParts) 
     if (await confirmAsk(t("rnwFarTakeTitle", { name: j.on }), t("rnwFarTakeText", { name: j.on }), t("rnwFarTake"))) await takeBack(j, t);
   };
   return (
-    <li className={`rq-row rnw-row${j.ended_at ? " ended" : ""}`} data-id={j.id} data-state={j.ended_at ? "ended" : j.state} data-how={j.how ?? undefined} data-name={nameOf(j)} data-on={j.on}>
+    <li className={`rq-row rnw-row${j.ended_at ? " ended" : ""}`} data-id={j.id} data-state={j.ended_at ? "ended" : j.state} data-how={j.how ?? undefined} data-name={nameOf(j as Job)} data-on={j.on}>
       <div className="rq-line">
         <span className="rq-twist" />
-        <Head j={j} m={undefined} state={<span className={`rq-badge ${j.ended_at ? "ended" : silent || j.away ? "stuck" : j.state}`}>
-          {j.ended_at ? t("rnwEnded", { why: endedWhy(j) }) : silent || j.away ? t("rnwFarUnknown") : stateWord(t, j)}</span>} />
+        <Head j={j as Job} m={undefined} state={<span className={`rq-badge ${j.ended_at ? "ended" : silent || j.away ? "stuck" : j.state}`}>
+          {j.ended_at ? t("rnwEnded", { why: endedWhy(j as Job) }) : silent || j.away ? t("rnwFarUnknown") : j.state === "starting" ? t("rnwFarStarting") : stateWord(t, j as Job)}</span>} />
         <span className="rq-cell rq-time">{left !== null && t("rnwLeft", { time: howLong(t, left) })}</span>
         <span className="rq-cell rq-acts rq-far-acts">
           {!j.ended_at && <>
-            <button className="btn outline sm rnw-stop" onClick={() => { void stopRun(j, false); }}>{t("rnwStopAfter")}</button>
-            <button className="btn outline sm rnw-stop-now" onClick={() => { void stopRun(j, true); }}>{t("rnwStopNow")}</button></>}
-          <Act cls="rnw-show" label={t("rnwShow")} icon={Icon.Eye} onClick={() => { void showStudy(j, "next"); }} />
-          <Act cls="rnw-results" label={t("rnwResults")} icon={Icon.Star} onClick={() => { void showStudy(j, "results"); }} />
-          {j.ended_at && <Act cls="rnw-dismiss" label={t("rnwDismiss")} icon={Icon.X} onClick={() => { void dismissRun(j); }} />}
+            <button className="btn outline sm rnw-stop" onClick={() => { void stopRun(j as Job, false); }}>{t("rnwStopAfter")}</button>
+            <button className="btn outline sm rnw-stop-now" onClick={() => { void stopRun(j as Job, true); }}>{t("rnwStopNow")}</button></>}
+          <Act cls="rnw-show" label={t("rnwShow")} icon={Icon.Eye} onClick={() => { void showStudy(j as Job, "next"); }} />
+          <Act cls="rnw-results" label={t("rnwResults")} icon={Icon.Star} onClick={() => { void showStudy(j as Job, "results"); }} />
+          {(j.ended_at || j.away) && <Act cls="rnw-dismiss" label={t("rnwDismiss")} icon={Icon.X} onClick={() => { void dismissRun(j as Job); }} />}
         </span>
       </div>
       {j.error && <p className="rq-note" dir="auto">{j.error.split("\n")[0]}</p>}
       {j.away && !j.ended_at && <p className="rq-note rq-far-away">{t("rnwFarAway")}</p>}
       {(silent || (j.can_take_back && !j.ended_at)) && <p className="rq-note rq-far-silent" role="status">{t("rnwFarSilent", { name: j.on, m: min })}{" "}
         {j.can_take_back ? <button className="btn outline sm rq-far-take" onClick={() => { void sure(); }}>{t("rnwFarTake")}</button> : t("rnwFarSoon")}</p>}
-      {!j.ended_at && j.stopping && <p className="rq-note rnw-stopping">{stoppingWords(t, j)}</p>}
-      {!j.ended_at && j.state === "stuck" && <p className="rq-note rnw-waits">{t("pausedWaits")}{" "}<button className="btn outline sm rnw-anyway" onClick={() => { void goOnAnyway(j); }}>{t("rnwGoAnyway")}</button></p>}
+      {!j.ended_at && j.stopping && <p className="rq-note rnw-stopping">{stoppingWords(t, j as Job)}</p>}
+      {!j.ended_at && j.state === "stuck" && <p className="rq-note rnw-waits">{t("pausedWaits")}{" "}<button className="btn outline sm rnw-anyway" onClick={() => { void goOnAnyway(j as Job); }}>{t("rnwGoAnyway")}</button></p>}
     </li>
   );
 }

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { pickPath } from "../../store";
 import { addFar, checkFar, FAR_STEPS, folderFor, removeFar, stepWords, type FarReq, type FarStep, type FarView } from "../../far";
-import { notify, notifyError } from "../../sweeps/notify";
+import { refusedWords } from "../../sweeps/farWords";
+import { notify } from "../../sweeps/notify";
 import { useEscape } from "../Overlays";
 import "../../styles/sweeps_far.css";
 
@@ -22,7 +23,7 @@ export function AddComputer({ of, path, onDone, onClose }: { of?: FarView; path:
   const [busy, setBusy] = useState(false);
   const put = (x: Partial<typeof d>) => { setD({ ...d, ...x }); if (!("name" in x)) { setSteps(null); setOk(false); } };
   const full = !!(d.name.trim() && d.ssh.trim() && d.command.trim() && d.here.trim() && d.there.trim());
-  const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { notifyError(e); } finally { setBusy(false); } };
+  const run = async (f: () => Promise<void>) => { setBusy(true); try { await f(); } catch (e) { notify(refusedWords(t, e as Error), "error"); } finally { setBusy(false); } };
   const check = () => run(async () => {
     setSteps([]);
     setOk(false);

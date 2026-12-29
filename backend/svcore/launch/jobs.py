@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional
 from svcore import study as studies
 from svcore import study_lock
 from svcore.atomic import atomic_write, read_text
-from svcore.launch import basics
+from svcore.launch import basics, outside
 
 PRIORITIES = ("first", "normal", "free")
 LOOK_S = 1.0                      # the list is read at most so often while runs wait for their turn
@@ -434,6 +434,8 @@ class Turns:
             _GOING += 1
             self.next = i + 1
             _COND.notify_all()
+        if not stop.is_set():
+            outside._may()
         try:
             yield
         finally:

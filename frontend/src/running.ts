@@ -71,10 +71,10 @@ export const bySystem = (j: Job, now = Date.now() / 1000): boolean => j.system =
 export function endedSince(was: Running | null, now: Running): Job[] {
   if (!was) return now.ended.filter((x) => x.unseen);
   const ran = new Set([...was.running, ...runsOf(was)].map((x) => x.id));
-  return [...now.ended, ...(now.computers ?? []).flatMap((c) => c.ended)].filter((x) => ran.has(x.id));
+  return [...now.ended, ...(now.computers ?? []).flatMap((c) => c.ended as Job[])].filter((x) => ran.has(x.id));
 }
 /** What runs on the other computers. */
-export const runsOf = (d: Running): Job[] => (d.computers ?? []).flatMap((c) => c.running);
+export const runsOf = (d: Running): Job[] => (d.computers ?? []).flatMap((c) => c.running as Job[]);
 
 function stillRuns({ running: all }: Running): void {
   const running = all.filter((x) => !x.begin);              // (one that waits to begin: the status line says it)

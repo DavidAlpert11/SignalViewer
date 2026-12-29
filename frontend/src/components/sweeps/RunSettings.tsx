@@ -20,7 +20,7 @@ import { notify, notifyError } from "../../sweeps/notify";
 import { BY_NUMBER, commandText, farmKeys, joinCommand, portableFolder, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 import { Example } from "./Example";
 import { AddComputer } from "./AddComputer";
-import { folderFor } from "../../far";
+import { folderFor, type FarView } from "../../far";
 import { useRunning } from "../../running";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
@@ -267,7 +267,9 @@ function RunOn() {
   const path = useStudyPanel((x) => x.path);
   const all = useRunning((s) => s.data?.computers) ?? [];
   const [open, setOpen] = useState<"add" | "look" | null>(null);
-  const name = typeof on === "string" ? on.trim() : "";
+  const bad = on !== undefined && on !== null && typeof on !== "string";
+  const name = typeof on === "string" ? on.trim() : bad ? "?" : "";
+  const begins = c0(all, path);
   const c = all.find((x) => x.name.toLowerCase() === name.toLowerCase());
   const choose = (to: string) => editStudy((x) => { const l = { ...(x.launcher ?? {}) }; if (to) l.run_on = to; else delete l.run_on; return { ...x, launcher: l }; });
   const lost = !!c && !!path && !folderFor(c.folders, path);
@@ -282,16 +284,18 @@ function RunOn() {
             {!!name && !c && <option value={name}>{name}</option>}
             <option value={ADD}>{t("farAddMore")}</option>
           </select>
-          {!!name && <button className="btn outline sm su-run-on-check" onClick={() => setOpen(c ? "look" : "add")}>{t(c ? "farCheckIt" : "farAddIt")}</button>}
+          {!!name && !bad && <button className="btn outline sm su-run-on-check" onClick={() => setOpen(c ? "look" : "add")}>{t(c ? "farCheckIt" : "farAddIt")}</button>}
         </div>
-        {!!name && (!c ? <p className="sw-error su-run-on-said" role="note">{t("farNotListed", { name })}</p>
+        {begins ? <p className="card-meta su-run-on-said" role="status">{t("farStarting", { name: `\u2068${begins}\u2069` })}</p> : bad ? <p className="sw-error su-run-on-said" role="note">{t("farNo_bad_run_on")}</p> : !!name && (!c ? <p className="sw-error su-run-on-said" role="note">{t("farNotListed", { name })}</p>
           : lost ? <p className="sw-error su-run-on-said" role="note">{t("farNoFolder", { name })}</p>
-          : <p className="card-meta su-run-on-said">{t("farNew")} {t("farOnlyHere")}</p>)}
+          : <p className="card-meta su-run-on-said">{t("farNew")} {t("farOnlyHere")} {t("farItsOwn", { name: `\u2068${name}\u2069` })}</p>)}
       </div>
       {open && <AddComputer of={open === "look" ? c : undefined} path={path} onClose={() => setOpen(null)} onDone={(n_) => { setOpen(null); choose(n_); }} />}
     </div>
   );
 }
+/** The computer this study is being started on now. */
+const c0 = (all: FarView[], path: string) => all.find((x) => x.running.some((j) => j.state === "starting" && j.study === path))?.name;
 const ADD = "\n";                   // (no computer's name)
 
 /** How to run (the study's launcher), all of it open: the command (children: CommandRow), where runs start, where the

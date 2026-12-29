@@ -21,7 +21,7 @@ def refuse(e: launcher.LauncherError) -> NoReturn:
     """409 with what happened; `X-Sweeps-Code` names the kind (study_busy: another program runs the study - who and
     which round is `runner` of /api/sweeps/loop/progress)."""
     code = getattr(e, "code", None)
-    raise HTTPException(status_code=409, detail=str(e), headers={"X-Sweeps-Code": code} if code else None)
+    raise HTTPException(status_code=409, detail=str(e), headers=remote.headers(e) if isinstance(e, remote.NotStarted) else {"X-Sweeps-Code": code} if code else None)
 
 
 class SubmitReq(StudyReq):

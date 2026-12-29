@@ -197,7 +197,7 @@ export const en = {
   rnwNoneToWait: "No other study runs now.", rnwWillStart: "It will start {at}.", rnwLater: "Run later",
   // RMT-1: the other computers (components/RunsFar.tsx)
   rnwFarTitle: "Other computers", rnwFarNothing: "nothing of yours runs there", rnwFarCores: "{used} in use of {of} cores ({cores} for runs)", rnwFarCoresSet: "{used} in use of {of} cores ({cores} for runs, set there)",
-  rnwFarUnknown: "not known", rnwFarAway: "The study's folder cannot be read from this computer now, so how it goes is not known.",
+  rnwFarStarting: "starting", rnwFarUnknown: "not known", rnwFarAway: "The study's folder cannot be read from this computer now, so how it goes is not known.",
   rnwFarSilent: "No sign of life from {name} for {m} min. If that computer is off, the study can be taken back.", rnwFarSoon: "It is offered here after 2 minutes.",
   rnwFarTake: "Take it back", rnwFarTakeTitle: "Is {name} off?", rnwFarTakeText: "Take the study back only if {name} is off, or its Signal Viewer was closed. The runs that did not come back are run again by the next round. If {name} wakes up, it ends its own runs.",
   rnwFarTaken: "The study is this computer's again. Its next round runs what is missing.",

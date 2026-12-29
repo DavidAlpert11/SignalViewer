@@ -34,6 +34,7 @@ from svcore import study_files, study_lock
 from svcore.atomic import atomic_write, read_text
 from svcore.launch import basics, calls, jobs, manager, outside, processes
 
+MOST_SAID = 2_000_000            # more than this is no answer: it is not waited for
 SSH_S = 45.0                     # one question: ten seconds to connect, what it waits for there, its answer
 TOKEN_S = 10.0                   # there: until the folder shows what was written here
 LOCK_S = 20.0                    # there: until the manager has the study
@@ -55,6 +56,15 @@ WORDS = {
     # why it was not started
     "no_computer": "{name} is not in this computer's list of computers: add it (Run on > Add a computer...), or choose This computer.",
     "no_folder": "{name} does not see this study's folder ({folder}) as far as is known here: add the folder to it (Run on > Add a computer...), or choose This computer.",
+    "bad_run_on": "The study file says run_on as something that is not a computer's name: choose where it runs again (Run on).",
+    "moved": "The study waited to begin on this computer, and by now it says to run on {name}: it was not begun. Press Run to start it there.",
+    "starting": "It is being started on {name}: wait a moment.",
+    "bad_list": "The list of computers cannot be read, so nothing was changed in it: {file}. Mend it, or delete it and add the computers again.",
+    "check_first": "Check it first.",
+    "not_away": "The study's folder cannot be read from here now, so it cannot be taken back.",
+    "here": "The study runs on this computer: stop it here.",
+    "not_ours": "It was not started from this computer: {said}",
+    "alive": "{name} gave a sign of life in the last {seconds} s: stop the study instead. If it was just switched off, wait until it has given none for so long.",
     "no_later": "A later start is for runs on this computer for now: run it now, or choose This computer.",
     "not_apart": "Only a study that is saved in a file, and is not being recorded now, can run on {name}.",
     "refused": "The study was not started on {name}: {said}",
@@ -99,6 +109,19 @@ def words(code: str, **values: Any) -> str:
     return WORDS[code].format_map(collections.defaultdict(str, values)) if code in WORDS else code       # (what the other computer did not say is left out)
 
 
+class NotDone(ValueError):
+    """A refusal of the list, of *Add* or of *Take it back*: `code`, `info` for the page and an agent."""
+
+    def __init__(self, code: str, **values: Any) -> None:
+        super().__init__(words(code, **values))
+        self.code, self.info = code, values
+
+
+def headers(e: Any) -> Dict[str, str]:
+    """A refusal for the page, which says it in the user's language: its code, and what the words need."""
+    return {"X-Sweeps-Code": e.code, "X-Sweeps-Values": json.dumps({k: v for k, v in e.info.items() if isinstance(v, (str, int, float))} | ({} if "values" not in e.info else e.info["values"]))[:6000]}
+
+
 class NotStarted(basics.LauncherError):
     """`code`, `info`: for the page and an agent."""
 
@@ -122,13 +145,31 @@ def _text(v: Any) -> str:
     return v.strip() if isinstance(v, str) else ""
 
 
+def number(v: Any) -> Optional[float]:
+    """A number another program or computer wrote; None: it is not one (or no clock, no count is that large)."""
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e15 else None
+
+
+def _load(file: str) -> Dict[str, Any]:
+    """A list of this computer's, to be changed: one that is there and cannot be read is never written over."""
+    try:
+        d = json.loads(read_text(file))
+        if isinstance(d, dict):
+            return d
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        pass
+    raise NotDone("bad_list", file=file)
+
+
 def computers() -> List[Dict[str, Any]]:
     """[{name, ssh, command, folders: [{here, there}], checked: {at, version, host, platform, cores}}]"""
     got = jobs._json(_own("computers.json")).get("computers")
     out: List[Dict[str, Any]] = []
     for c in got if isinstance(got, list) else []:
         if isinstance(c, dict) and _text(c.get("name")) and _text(c.get("ssh")) and _text(c.get("command")):
-            pairs = [{"here": _text(f.get("here")), "there": _text(f.get("there"))} for f in c.get("folders") or [] if isinstance(f, dict)]
+            pairs = [{"here": _text(f.get("here")), "there": _text(f.get("there"))} for f in (c["folders"] if isinstance(c.get("folders"), list) else []) if isinstance(f, dict)]
             out.append({"name": _text(c["name"]), "ssh": _text(c["ssh"]), "command": _text(c["command"]),
                         "folders": [f for f in pairs if f["here"] and f["there"]], "checked": c.get("checked") if isinstance(c.get("checked"), dict) else {}})
     return out
@@ -139,8 +180,12 @@ def named(name: str) -> Optional[Dict[str, Any]]:
 
 
 def chosen(s: studies.Study) -> str:
-    """The computer the study says it runs on ("": this one). Asked only where rounds are started: the manager there reads the same study."""
-    return _text(s.launcher.extra.get("run_on"))
+    """The computer the study says it runs on ("": this one). Asked only where rounds are started: the manager there reads the same study.
+    Raises NotStarted: it says something that is no name - never run here instead."""
+    v = s.launcher.extra.get("run_on")
+    if v is not None and not isinstance(v, str):
+        raise NotStarted("bad_run_on")
+    return study_lock.plain(v)
 
 
 def _full(p: str) -> bool:
@@ -178,12 +223,13 @@ def save(name: str, ssh: str, command: str, here: str, there: str) -> None:
     d = asked(name, ssh, command, here, there)
     seen = _CHECKED.get((d["ssh"], d["command"], d["here"], d["there"]))
     if seen is None:
-        raise ValueError("Check it first.")
+        raise NotDone("check_first")
     if same := _namesake(d["name"], seen["host"]):
-        raise ValueError(words("same_host", host=seen["host"], name=same))
+        raise NotDone("same_host", host=seen["host"], name=same)
     file = _own("computers.json")
     os.makedirs(os.path.dirname(file), exist_ok=True)
     with study_lock.writing(file):
+        _load(file)
         all_ = computers()
         old = next((c for c in all_ if c["name"].casefold() == d["name"].casefold()), None)
         folders = [f for f in (old or {}).get("folders", []) if os.path.normcase(f["here"]) != os.path.normcase(d["here"])]
@@ -200,6 +246,7 @@ def remove(name: str) -> bool:
     file = _own("computers.json")
     os.makedirs(os.path.dirname(file), exist_ok=True)
     with study_lock.writing(file):
+        _load(file)
         all_ = computers()
         left = [c for c in all_ if c["name"].casefold() != name.strip().casefold()]
         if len(left) == len(all_):
@@ -263,47 +310,75 @@ def ask_there(ssh: str, command: str, question: Dict[str, Any]) -> Dict[str, Any
                 proc.stdin.close()
             except OSError:                                    # (it ended before it read: its words say why)
                 pass
-            proc.wait(SSH_S)
+            end = time.monotonic() + SSH_S
+            while True:
+                try:
+                    proc.wait(min(0.5, max(0.01, end - time.monotonic())))
+                    break
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() > end or os.fstat(out.fileno()).st_size + os.fstat(err.fileno()).st_size > MOST_SAID:
+                        raise
         except subprocess.TimeoutExpired:
             late = True
             proc.kill()
             proc.wait(10)
-        out.seek(0)
-        err.seek(0)
-        said = err.read()[-8000:].decode("utf-8", errors="replace")
-        lines = out.read()[-200_000:].decode("utf-8", errors="replace").splitlines()
+        said = _end_of(err, 8000)
+        lines = _end_of(out, 200_000).splitlines()
     got = next((x[len(ANSWER):] for x in reversed(lines) if x.startswith(ANSWER)), None)
     if got is not None:
-        try:
-            d = json.loads(got)
-            if isinstance(d, dict):
-                return {"answer": d}
-        except ValueError:
-            pass
+        d = _as_answered(got)
+        if d:
+            return {"answer": d}
     if late:
         return {"code": "late", "seconds": int(SSH_S), "said": _last(said), "sent": True}
     return _why(proc.returncode, said)
 
 
+def _end_of(f: Any, most: int) -> str:
+    f.seek(max(0, f.seek(0, os.SEEK_END) - most))
+    return f.read(most).decode("utf-8", errors="replace")
+
+
+def _as_answered(text: str) -> Dict[str, Any]:
+    """What the other computer answered: only what is known, each of its kind, text as it may be shown. {}: it is no answer."""
+    try:
+        d = json.loads(text)
+    except (ValueError, RecursionError):
+        return {}
+    out: Dict[str, Any] = {}
+    for k, v in d.items() if isinstance(d, dict) else ():
+        if k == "started" and (v is None or isinstance(v, bool)) or k == "wrote" and isinstance(v, bool):
+            out[k] = v
+        elif k in ("code", "version", "host", "platform", "read") and isinstance(v, str):
+            out[k] = study_lock.plain(v)
+        elif k in ("cores", "clock", "pid") and number(v) is not None:
+            out[k] = v
+        elif k == "values" and isinstance(v, dict):
+            out[k] = {study_lock.plain(a, 40): b if number(b) is not None else study_lock.plain(b) for a, b in list(v.items())[:20]}
+        elif k == "missing" and isinstance(v, list):
+            out[k] = [study_lock.plain(x) for x in v[:20]]
+    return out
+
+
 def _last(text: str) -> str:
-    lines = [re.sub(r"[\x00-\x1f\x7f]+", " ", x).strip() for x in text.splitlines()]
-    return next((x for x in reversed(lines) if x), "")[:300]
+    return next((x for x in map(study_lock.plain, reversed(text.splitlines())) if x), "")
 
 
 def _why(code: int, said: str) -> Dict[str, Any]:
     """What SSH said, or the shell there. SSH's own failures all end with 255."""
     low, last = said.lower(), _last(said)
     if code == 255:
-        for what, pattern in (("host_changed", r"remote host identification has changed"), ("host_key", r"host key verification failed"),
-                              ("unknown_host", r"^ssh: could not resolve"), ("no_answer", r"^ssh: connect to host|banner exchange"),
-                              ("password", r"permission denied \(|too many authentication failures|no supported authentication methods")):
-            if re.search(pattern, low, re.M):
-                return {"code": what, "said": last, "sent": False}
+        # (only its own last line, as it writes it: a login there may print any of these words)
+        for what, pattern in (("host_key", r"host key verification failed"), ("unknown_host", r"ssh: could not resolve"), ("no_answer", r"ssh: connect to host|banner exchange: "),
+                              ("password", r"\S+@\S+: permission denied \(")):
+            if re.match(pattern, last.lower()):
+                changed = what == "host_key" and "remote host identification has changed" in low
+                return {"code": "host_changed" if changed else what, "said": last, "sent": False}
         return {"code": "ssh", "said": last or "exit code 255", "sent": True}
     if "invalid choice" in low and "_far" in low:
         return {"code": "old_version", "said": last, "sent": False}
     if code == 127 or re.search(r"not recognized|not found|no such file", low):
-        return {"code": "no_command", "said": last or f"exit code {code}", "sent": False}
+        return {"code": "no_command", "said": last or f"exit code {code}", "sent": code != 127}
     return {"code": "no_program_answer", "said": last or f"exit code {code}", "sent": True}
 
 
@@ -315,7 +390,33 @@ def job_file(path: str) -> str:
 
 def _runs() -> Dict[str, Dict[str, Any]]:
     """{study path here: {computer, token, at}}: what was started from here on other computers."""
-    return {k: v for k, v in jobs._json(_own("far_runs.json")).items() if isinstance(v, dict) and v.get("token") and v.get("computer")}
+    return {k: v for k, v in jobs._json(_own("far_runs.json")).items() if isinstance(v, dict) and isinstance(v.get("token"), str) and isinstance(v.get("computer"), str)}
+
+
+def starting(path: str) -> Optional[str]:
+    """The computer the study is being started on this moment, by this program or another one of this user's (the command line)."""
+    run = _runs().get(os.path.abspath(path)) or {}
+    by = run.get("by")
+    if not isinstance(by, dict) or by.get("host") != study_lock.host() or not isinstance(by.get("pid"), int):
+        return None
+    return run["computer"] if study_lock._pid_alive(by["pid"]) and by.get("born") == study_lock._born(by["pid"]) else None
+
+
+def from_here(info: Dict[str, Any]) -> bool:
+    """Of a lock (its `file`): the rounds that hold it were started from here."""
+    d, name = os.path.split(str(info.get("file") or ""))
+    return os.path.join(d, name[1:-len(".running")]) in _runs()
+
+
+def _may_take(path: str, st: Dict[str, Any]) -> bool:
+    """manager.ended, of rounds on another computer: a state somebody wrote before that computer has the study is not one that was
+    left. While they are started it is nobody's; one with no end is only for whoever started them."""
+    if starting(path) is not None:
+        return False
+    return bool(st.get("ended")) or (_runs().get(os.path.abspath(path)) or {}).get("token") == st.get("token")
+
+
+manager.MAY_TAKE = _may_take
 
 
 def _remember(path: str, run: Optional[Dict[str, Any]], token: Optional[str] = None) -> bool:
@@ -325,6 +426,10 @@ def _remember(path: str, run: Optional[Dict[str, Any]], token: Optional[str] = N
         return False
     os.makedirs(os.path.dirname(file), exist_ok=True)
     with study_lock.writing(file):
+        try:
+            _load(file)
+        except NotDone:                                  # (it cannot be read: kept aside, and begun anew)
+            os.replace(file, file + ".bad")
         all_ = _runs()
         if run is None and token and (all_.get(path) or {}).get("token") != token:
             return False
@@ -365,10 +470,9 @@ def _until(what: Any, seconds: float) -> bool:
     return True
 
 
-def start(path: str, ask: Dict[str, Any], name: str) -> None:
-    """The study's manager started on the computer `name` of the list; returns when it has the study's lock. Raises NotStarted,
-    study_lock.StudyBusy and OSError: nothing runs there then. The caller holds the study's `_hear` lock (loop._start_manager): until this
-    returns nobody takes what is written here for what an old manager left."""
+def claim(path: str, name: str) -> Dict[str, Any]:
+    """The study is about to be started on `name`: whoever asks sees it from now on (`starting`), until `arrived`. Raises NotStarted and
+    study_lock.StudyBusy."""
     path = os.path.abspath(path)
     c = named(name)
     if c is None:
@@ -378,11 +482,50 @@ def start(path: str, ask: Dict[str, Any], name: str) -> None:
         raise NotStarted("no_folder", name=c["name"], folder=os.path.dirname(path))
     if (other := study_lock.runner(path)) is not None:
         raise study_lock.StudyBusy(other)
-    token = f"far-{time.time_ns()}-{secrets.token_hex(4)}"
+    if (on := starting(path)) is not None:
+        raise NotStarted("starting", name=on)
+    run = {"computer": c["name"], "token": f"far-{time.time_ns()}-{secrets.token_hex(4)}", "at": time.time(),
+           "by": {"pid": os.getpid(), "born": study_lock._born(os.getpid()), "host": study_lock.host()}}
+    _remember(path, run)
+    return run
+
+
+def arrived(path: str, token: str) -> None:
+    """It is there, or it is not: no longer being started."""
+    path = os.path.abspath(path)
+    run = _runs().get(path)
+    if run and run["token"] == token and "by" in run:
+        _remember(path, {k: v for k, v in run.items() if k != "by"})
+
+
+def stop_starting(path: str, now: bool = False) -> Optional[Dict[str, Any]]:
+    """*Stop* while the study is being started there: nobody has its lock yet, so the request is left in the folder for the manager that
+    will - by the start's own name, so it stops no other. Who was asked; None: none is being started."""
+    path = os.path.abspath(path)
+    run = _runs().get(path) or {}
+    st = manager.read_state(path) or {}
+    token = run["token"] if starting(path) is not None else None
+    if token is None and st.get("far") and not st.get("ended") and not os.path.exists(study_lock.lock_file(path)):       # (another computer's start)
+        token = st.get("token")
+    if not token:
+        return None
+    atomic_write(study_lock._stop_file(path), json.dumps({"token": token, "now": now}))
+    far = st.get("far")
+    return {"by": study_lock.MANAGER, "pid": None, "host": run.get("computer") or study_lock.plain(far.get("computer") if isinstance(far, dict) else ""), "since": None, "round": None, "file": study_lock.lock_file(path)}
+
+
+def start(path: str, ask: Dict[str, Any], name: str, run: Optional[Dict[str, Any]] = None) -> None:
+    """The study's manager started on the computer `name` of the list; returns when it has the study's lock. Raises NotStarted,
+    study_lock.StudyBusy and OSError: nothing runs there then. run: as `claim` gave it, whose caller says `arrived` himself."""
+    path = os.path.abspath(path)
+    mine = run is None
+    run = run or claim(path, name)
+    token, c = run["token"], named(run["computer"])
+    there = path_there(c["folders"], path) if c else None
     started = False
     try:
-        # (before it is asked: should this program end meanwhile, the Runs page still knows it)
-        _remember(path, {"computer": c["name"], "token": token, "at": time.time()})
+        if c is None or there is None:                   # (taken out of the list since)
+            raise NotStarted("no_computer", name=name)
         _unlink(job_file(path))
         atomic_write(manager.state_file(path), json.dumps({"token": token, "at": time.time(), "ask": ask, "ended": False,
                                                           "far": {"from": study_lock.host(), "computer": c["name"]}}, default=str))
@@ -400,14 +543,18 @@ def start(path: str, ask: Dict[str, Any], name: str) -> None:
             raise NotStarted("dropped", name=c["name"], said=got.get("said") or "")
         code = str(said.get("code") or got.get("code") or "")
         values = {"ssh": c["ssh"], "version": VERSION, "said": "", **got, **(said.get("values") or {})}
-        raise NotStarted("refused", name=c["name"], why=code, values={k: v for k, v in values.items() if k not in ("answer", "sent", "code")},
+        raise NotStarted("refused", why=code, values={k: v for k, v in values.items() if k not in ("answer", "sent", "code", "name")} | {"name": c["name"]}, name=c["name"],
                          said=words(code, **{k: v for k, v in values.items() if k not in ("code", "answer")}))
     finally:
         # nothing of it runs there: what was written here is taken away, when it is still this start's. The lock never is
         if not started:
             if (manager.read_state(path) or {}).get("token") == token:
                 manager._remove(path)
+            if (study_lock._read(study_lock._stop_file(path)) or {}).get("token") == token:
+                _unlink(study_lock._stop_file(path))
             _remember(path, None, token)
+        elif mine:
+            arrived(path, token)
 
 
 # ------------------------------------------------------------------ here: how it goes there
@@ -438,7 +585,7 @@ def look(path: str) -> Dict[str, Any]:
         job = None                                       # (the line of a run before this one)
     key = ((lock or {}).get("token"), (job or {}).get("beat"))
     if key != had["key"]:
-        if job is not None and isinstance(job.get("now"), (int, float)) and not (had["job"] is None and job.get("ended_at")):
+        if job is not None and number(job.get("now")) is not None and not (had["job"] is None and job.get("ended_at")):
             had["off"] = time.time() - job["now"]        # (one read for the first time after its end: how old it is nobody knows)
         had.update(key=key, silent=0.0, gone=0)
     else:
@@ -477,37 +624,40 @@ def view() -> List[Dict[str, Any]]:
             continue
         job = got["job"] if (got["job"] or {}).get("token") == run["token"] else None
         lock = got["lock"] if (got["lock"] or {}).get("token") == run["token"] else None
-        if not got["away"] and lock is None and got["starting"] != run["token"] and not (job or {}).get("ended_at"):
+        begins = got["starting"] == run["token"] or starting(path) is not None
+        if not got["away"] and lock is None and not begins and not (job or {}).get("ended_at"):
             if got["lock"] is not None or got["gone"] > 1:               # its lock went (taken back elsewhere), or somebody else's run came after it
                 if _remember(path, None, run["token"]) and job is not None:
                     _unlink(job_file(path))
                 continue
         c = out.setdefault(run["computer"], {"name": run["computer"], "ssh": "", "command": "", "folders": [], "known": False, "cores": None, "set": False, "of": None, "used": None, "running": [], "ended": []})
         row = _row(path, run, got, job, lock)
+        if begins and lock is None and not row["ended_at"]:
+            row["state"] = "starting"
         c["ended" if row.get("ended_at") else "running"].append(row)
         cores = (job or {}).get("computer")
         if isinstance(cores, dict) and not row.get("ended_at") and got["silent"] < SILENT_S and not got["away"]:
-            c.update(known=True, **{k: cores.get(k) for k in ("cores", "of", "used") if isinstance(cores.get(k), int)}, set=bool(cores.get("set")))
+            c.update(known=True, **{k: int(cores[k]) for k in ("cores", "of", "used") if number(cores.get(k)) is not None}, set=bool(cores.get("set")))
     return list(out.values())
 
 
 def _row(path: str, run: Dict[str, Any], got: Dict[str, Any], job: Optional[Dict[str, Any]], lock: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     j = job or {}
-    e: Dict[str, Any] = {k: j.get(k) if isinstance(j.get(k), (int, float)) and not isinstance(j.get(k), bool) else None for k in _NUMBERS}
+    e: Dict[str, Any] = {k: number(j.get(k)) for k in _NUMBERS}
     for k in ("began", "ends_at", "ended_at"):
         if e[k] is not None:
             e[k] += got["off"]
-    name = j.get("name") if isinstance(j.get("name"), str) else os.path.basename(path).replace(studies.STUDY_SUFFIX, "")
+    name = study_lock.plain(j.get("name"), 200) or os.path.basename(path).replace(studies.STUDY_SUFFIX, "")
     away = got["away"] or time.monotonic() - got["last"] > 3 * BEAT_S
-    e.update(id="far-" + jobs.id_of(path), study=path, on=run["computer"], name=str(name)[:200], how=str(j.get("how") or "") or None, error=str(j.get("error") or "")[:4000] or None,
+    e.update(id="far-" + jobs.id_of(path), study=path, on=run["computer"], name=name, how=study_lock.plain(j.get("how"), 40) or None, error=study_lock.plain(j.get("error"), 4000, True) or None,
              stopping=bool(j.get("stopping")), silent_s=round(got["silent"]), away=away, held=lock is not None,
-             limit=j.get("limit") if isinstance(j.get("limit"), dict) else None,
+             limit={k: v for k, v in j["limit"].items() if k in ("rounds", "runs", "hours") and number(v) is not None} if isinstance(j.get("limit"), dict) else None,
              state="paused" if j.get("held") else "stuck" if j.get("stuck") else "running")
-    e["can_take_back"] = lock is not None and not away and _may_take(got, job)
+    e["can_take_back"] = lock is not None and not away and _silent(got, job)
     return e
 
 
-def _may_take(got: Dict[str, Any], job: Optional[Dict[str, Any]]) -> bool:
+def _silent(got: Dict[str, Any], job: Optional[Dict[str, Any]]) -> bool:
     return got["silent"] >= SILENT_S or (job or {}).get("how") == "died" and bool((job or {}).get("ended_at"))
 
 
@@ -520,7 +670,10 @@ def dismiss(ids: List[str]) -> None:
     """Ended ones that were seen."""
     for i in ids:
         path = of_id(i)
-        if path and ((_SEEN.get(path) or {}).get("job") or {}).get("ended_at"):
+        if path and (_SEEN.get(path) or {}).get("away"):       # (its folder was renamed, deleted or is not there: only our own line of it)
+            _remember(path, None)
+            _SEEN.pop(path, None)
+        elif path and ((_SEEN.get(path) or {}).get("job") or {}).get("ended_at"):
             forget(path)
 
 
@@ -531,17 +684,16 @@ def take_back(path: str) -> None:
     got = look(path)
     lock, job, run = got["lock"], got["job"], _runs().get(path) or {}
     if got["away"]:
-        raise ValueError("The study's folder cannot be read from here now, so it cannot be taken back.")
+        raise NotDone("not_away")
     if lock is None:
         _remember(path, None)
         return
     if lock.get("host") == study_lock.host():
-        raise ValueError("The study runs on this computer: stop it here.")
+        raise NotDone("here")
     if lock.get("token") not in (run.get("token"), (job or {}).get("token")):
-        raise ValueError(study_lock.busy_text({**lock, "file": study_lock.lock_file(path)}))
-    if not _may_take(got, job):
-        raise ValueError(f"{run.get('computer') or lock.get('host')} gave a sign of life in the last {int(SILENT_S)} s: stop the study instead. If that computer was just switched off, "
-                         f"wait until it has given none for {int(SILENT_S)} s.")
+        raise NotDone("not_ours", said=study_lock.busy_text({**lock, "file": study_lock.lock_file(path)}))
+    if not _silent(got, job):
+        raise NotDone("alive", name=run.get("computer") or study_lock.plain(lock.get("host"), 80), seconds=int(SILENT_S))
     study_lock._remove_dead(study_lock.lock_file(path), lock)
     _unlink(study_lock._stop_file(path))
     if (manager.read_state(path) or {}).get("token") == lock.get("token"):
@@ -773,19 +925,26 @@ def beside(path: str, token: str) -> Dict[str, Any]:
 
 def live_on(path: str, token: str, entry: Dict[str, Any]) -> None:
     """Beside the rounds, until they end: a beat for the computer that looks - and, should the lock be another's or gone (it was taken back
-    while this computer slept), the end of everything here, with nothing more written into the study."""
+    while this computer slept), the end of everything here. Asked by the clock, and before anything is started and each save of the study:
+    a computer that wakes up does the next thing before the clock looks."""
+    def still() -> None:
+        file = study_lock.lock_file(path)
+        info = study_lock._read(file)
+        if info is None and os.path.isfile(path):        # (a folder that is not there now says nothing)
+            time.sleep(0.05)
+            info = study_lock._read(file)                # (our own lock is written anew at each round)
+            lost = info is None and os.path.isfile(path)
+        else:
+            lost = bool(info) and (info or {}).get("token") not in (None, token)
+        if lost and study_lock.held(path):               # (else: let go of by the manager itself, as it ended)
+            _lost(path, entry)
+    study_lock.STILL_MINE[os.path.realpath(path)] = still
+    outside.BEFORE.append(still)
+
     def go() -> None:
-        file, beat, gone = study_lock.lock_file(path), time.monotonic(), 0
+        beat = time.monotonic()
         while study_lock.held(path):
-            info = study_lock._read(file)
-            if not study_lock.held(path):                # (let go of by the manager itself, as it ended)
-                return
-            if info is None and os.path.isfile(path):    # (a folder that is not there now says nothing)
-                gone += 1
-            else:
-                gone = 2 if info and info.get("token") not in (None, token) else 0
-            if gone >= 2:
-                _lost(entry)
+            still()
             if time.monotonic() - beat >= BEAT_S:
                 beat = time.monotonic()
                 try:
@@ -796,7 +955,11 @@ def live_on(path: str, token: str, entry: Dict[str, Any]) -> None:
     threading.Thread(target=go, daemon=True, name="far-live").start()
 
 
-def _lost(entry: Dict[str, Any]) -> None:
+def _lost(path: str, entry: Dict[str, Any]) -> None:
+    saving = os.path.join(os.path.dirname(os.path.realpath(path)), f".{os.path.basename(path)}.saving")
+    by = study_lock._read(saving) or {}
+    if by.get("pid") == os.getpid() and by.get("host") == study_lock.host():
+        _unlink(saving)
     jobs.write({**entry, "beside": None, "ended_at": time.time(), "how": "stopped", "error": "The study was taken back by the computer that started it here."})
     print("The study was taken back: its lock is not this manager's any more. Its runs are ended.", flush=True)
     if sys.platform == "win32":

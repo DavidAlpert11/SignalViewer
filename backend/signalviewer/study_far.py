@@ -57,6 +57,20 @@ def loop_on(a: argparse.Namespace, s: Any, agreed: Callable[[argparse.Namespace]
     return 0
 
 
+def runs_here(s: Any, refused: str = "") -> str:
+    """What this command says of a study that is set to run on another computer, before it runs here all the same. refused: the flag without
+    which it does not. "": it is not such a study."""
+    remote = _remote()
+    try:
+        far = remote.chosen(s)
+    except remote.NotStarted as e:
+        return str(e)
+    if not far:
+        return ""
+    return (f"The study is set to run on {far}, and this command runs it on this computer: add {refused}, or start it there (study-loop --on {far})." if refused
+            else f"The study is set to run on {far}; this command runs it here.")
+
+
 def _steps(got: Dict[str, Any]) -> None:
     names = {"reached": "reached", "there": "Signal Viewer is there", "folder": "the folder is seen there", "program": "the study's program is found there",
              "stays": "a program started there goes on after the link closes", "clock": "its clock"}
@@ -115,7 +129,7 @@ def _take_back(a: argparse.Namespace, remote: Any) -> int:
     end, told = time.monotonic() + remote.SILENT_S + 30, False
     while True:
         got = remote.look(a.name)
-        if got["lock"] is None or got["away"] or remote._may_take(got, got["job"]) or time.monotonic() > end:
+        if got["lock"] is None or got["away"] or remote._silent(got, got["job"]) or time.monotonic() > end:
             break
         if not told:
             told = True

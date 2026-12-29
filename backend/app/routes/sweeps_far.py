@@ -1,17 +1,20 @@
 """RMT-1: the other computers that run a study's rounds (svcore/launch/remote.py): this computer's own list of them, the checks of
 *Add a computer...*, and *Take it back*. How a study goes there is in /api/sweeps/running (`computers`)."""
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, NoReturn, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from app.common import fail
 from app.version import __version__
 from svcore import loop
 from svcore.launch import remote
 
 router = APIRouter()
 remote.VERSION = __version__
+
+
+def _refuse(e: Exception) -> NoReturn:
+    raise HTTPException(status_code=409, detail=str(e), headers=remote.headers(e) if isinstance(e, (remote.NotDone, remote.Mistyped)) else None)
 
 
 class FarFolder(BaseModel):
@@ -83,7 +86,7 @@ def far_add(req: FarReq):
     try:
         remote.save(req.name, req.ssh, req.command, req.here, req.there)
     except (OSError, ValueError) as e:
-        fail(409, str(e))
+        _refuse(e)
     return {"computers": remote.computers()}
 
 
@@ -91,8 +94,8 @@ def far_add(req: FarReq):
 def far_remove(req: FarName):
     try:
         remote.remove(req.name)
-    except OSError as e:
-        fail(409, str(e))
+    except (OSError, ValueError) as e:
+        _refuse(e)
     return {"computers": remote.computers()}
 
 
@@ -102,5 +105,5 @@ def far_take_back(req: FarStudy):
     try:
         loop.take_back(req.study_path)
     except (OSError, ValueError) as e:
-        fail(409, str(e))
+        _refuse(e)
     return {"taken": True}

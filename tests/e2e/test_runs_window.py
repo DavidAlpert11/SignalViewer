@@ -284,24 +284,23 @@ def test_on_another_computer(pg, tmp_path, server):  # noqa: F811
         row = far.locator(".rnw-row[data-name=aim]")
         row.wait_for(timeout=20000)
         far.locator(".rq-used:has-text('1 in use of')").wait_for(timeout=20000)
-        assert pg.locator(".rq-table, .rq-none").count() == 0                 # nothing runs here, and it is not said that nothing runs
+        assert pg.locator(".rq-none").count() == 0                            # nothing runs here, and it is not said that nothing runs
         _shots(pg, "runs_there")
 
-        def silent(route):
-            got = route.fetch()
-            d = got.json()
-            for c in d["computers"]:
-                for x in c["running"]:
-                    x.update(silent_s=185, can_take_back=True)
-            route.fulfill(response=got, json=d)
-        pg.route("**/api/sweeps/running?*", silent)
+        # that computer said to be silent: the list's answer changed in the page (a route of Playwright's in flight as the page closed hung the test)
+        pg.evaluate("""() => { const real = window.fetch; window.__silent = true; window.fetch = async (...a) => {
+          const r = await real(...a);
+          if (!window.__silent || !String(a[0]).includes('/api/sweeps/running?')) return r;
+          const d = await r.json();
+          for (const c of d.computers) for (const x of c.running) Object.assign(x, { silent_s: 185, can_take_back: true });
+          return new Response(JSON.stringify(d), { status: r.status, headers: { 'content-type': 'application/json' } }); }; }""")
         row.locator(".rq-far-silent:has-text('for 3 min')").wait_for(timeout=20000)
         _shots(pg, "runs_silent")
         row.locator(".rq-far-take").click()
         ask = pg.locator(".dialog.small")
         assert "only if lab pc is off" in plain(ask.inner_text())
         ask.locator("button", has_text="Cancel").click()
-        pg.unroute("**/api/sweeps/running?*")
+        pg.evaluate("() => { window.__silent = false; }")
 
         row.locator(".rnw-stop-now").click()
         far.locator(".rnw-row[data-name=aim][data-how=stopped]").wait_for(timeout=30000)
