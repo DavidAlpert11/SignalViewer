@@ -298,3 +298,27 @@ def test_a_results_folder_with_somebodys_files_is_still_said(tmp_path):
     s = studies.load(p)
     assert L.results_settings(s)["dir"] == "{{study_dir}}/stat/{{study}}/round_{{round}}"
     assert [m["what"] for m in L.folders_of(s, 1)["moved"]] == ["results"]
+
+
+def test_full_paths_typed_in_the_command_become_relative_and_the_runs_still_start(tmp_path):
+    """FIN-1 A6: the program and a file typed with full paths, inside the study's folder: saved from the folder, and a
+    round runs - also after the folder was moved."""
+    import sys
+
+    from svcore import loop
+    home = str(tmp_path / "proj").replace("\\", "/")
+    _write(home + "/sim.py", "import json, sys\np = json.load(open(sys.argv[1]))\n"
+                             "assert open(sys.argv[2].split('=', 1)[1]).read() == 'k'\n"
+                             "open(p['out'], 'w').write('miss\\n%s\\n' % p['Kp'])\n")
+    _write(home + "/cfg.txt", "k")
+    d = se.add_column(se.add_column(se.new_study("x"), "Kp", "param", "1, 2"), "miss", "output")
+    d = se.set_goal(d, [{"column": "miss", "direction": "min"}])
+    far = "/elsewhere/far.txt"
+    d["launcher"].update(submit=[sys.executable, home + "/sim.py", "{{params_file}}", "--cfg=" + home + "/cfg.txt", far, "note: " + home],
+                         submit_mode="run", local_workers=2)
+    out = study_save.save_edits(home + "/x.svstudy.json", d, None)["study"]["launcher"]["submit"]
+    assert out == [sys.executable, "{{study_dir}}/sim.py", "{{params_file}}", "--cfg={{study_dir}}/cfg.txt", far, "note: " + home]
+    os.rename(home, str(tmp_path / "moved"))
+    s = studies.load(str(tmp_path / "moved" / "x.svstudy.json"))
+    assert loop.run_round(s)["code"] == 0
+    assert [p.state for p in studies.load(s.path).history[-1].proposals] == ["done", "done"]

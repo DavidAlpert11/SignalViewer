@@ -51,7 +51,7 @@ run button waits, and a button beside the line puts it right.
 In *Run ▸ Command* the line is always open: the program, and what follows it. Under it are ready arguments, pressed to put one in at the
 cursor and pressed again to take it out (*results folder*, *each value by name*, *name value pairs*, *a parameters file (JSON)*, *run number* …);
 while there is no argument yet, *Start from:* has whole lines (values as arguments; a parameters file; a wrapper that runs the whole round). Type `{`
-to see what can be put in and what it means; *Insert ▾* holds the rarer ones; *From another study…* takes how another study runs. Each ready argument
+to see what can be put in and what it means; *Insert ▾* holds the rarer ones; *From a template…* takes how a template or another study runs. Each ready argument
 says as you write it and, under that, what it becomes. Under the line stands what the selected run becomes - also before any value is typed, with
 sample values that are said as such - and *What each one became* opens what each `{{…}}` is in it. Once something is typed, *Example of a whole
 command* (with *Use it*) stays at hand. The "?" of a field shows what to write and, apart, what it becomes.
