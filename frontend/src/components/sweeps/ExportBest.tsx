@@ -30,7 +30,7 @@ async function save(t: TFn, study: Study, which: Which, ext: ".csv" | ".xlsx", p
   useSweeps.getState().journal("export", { path: r.path, n: r.rows });
 }
 /** ✓'s command once one is chosen, else ★'s - the menu says whose. */
-async function copyCommand(t: TFn, study: Study, set?: Record<string, unknown>): Promise<void> {
+export async function copyCommand(t: TFn, study: Study, set?: Record<string, unknown>): Promise<void> {
   const r = await stripApi.best({ ...askOf(study, "best"), ...(set ? { set } : {}) }), at = r.columns.findIndex((c) => c.group === "command"), cmd = at < 0 ? "" : String(r.rows[0]?.[at] ?? "");
   if (!cmd) { notify(r.problem || t("tpExNoCommand"), "error"); return; }
   await navigator.clipboard.writeText(cmd);
@@ -62,7 +62,8 @@ export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Con
     ...(no && where ? [] : [{ label: t("tpExRuns"), disabled: none, why, run: run(() => save(t, study, "best", ".csv", true)) }]),
     { label: t("tpExRanking"), run: () => {}, items: rankingItems(t, study, -1, lang) },
     // (a ready table has no program: no command to copy)
-    ...(study.studyTable ? [{ label: "", sep: true, run: () => {} }, { label: t("rvCopyOf", { mark: chosen ? "✓" : "★", set: chosen ? setSaid(chosen.set, chosen.table) : setSaid(starSet(study)) }), disabled: !chosen && no, why: chosen ? undefined : why, run: run(() => copyCommand(t, study, chosen?.set)) }] : []),
+    // (once one is chosen, *Copy the command* stands beside the summary button)
+    ...(study.studyTable && !chosen ? [{ label: "", sep: true, run: () => {} }, { label: t("rvCopyOf", { mark: "★", set: setSaid(starSet(study)) }), disabled: no, why, run: run(() => copyCommand(t, study)) }] : []),
     // SWP-3: File ▾'s Export… where it is used - several files into one folder
     { label: "", sep: true, run: () => {} },
     { label: t("fmExportMore"), title: t("ssSaveExportWhat"), run: () => useSweeps.setState({ exportOpen: true }) },

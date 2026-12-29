@@ -29,6 +29,7 @@ export const en = {
   rvEach: "Each dot is a combination.", rvDense: "Darker: more combinations. A lone one is a dot.",
   rvMeets: "meets every limit", rvMeets1: "meets the limit", rvBreaks: "breaks one", rvBreaks1: "breaks it",
   rvBroken: "breaks {limit} ({v})",
+  rvCopyCommand: "Copy the command",
   rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.",
   rvTitleAssume: "{goal} when {c} turns out otherwise",
   rvChosenFor: "{c} (judged with {v})",

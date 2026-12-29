@@ -234,6 +234,7 @@ export const en = {
   lpEndSaid: "Stopped after round {k}: {why}.", lpEnd_converged: "{n} rounds with nothing better", lpEnd_convergedPct: "the rounds were better by less than the share you set",
   lpEnd_no_solution: "no combination meets the limits and none came nearer", lpEnd_target: "the target was reached", lpEnd_max_rounds: "its rounds are done", lpEnd_max_runs: "its runs are done", lpEnd_time: "its time is up", lpEnd_exhausted: "nothing left to try",
   lpBetter: "A better one than your choice was found: {then} instead of {now}{pct}", lpTakeIt: "Take it", lpKeepMine: "Keep mine",
+  lpNext: "Next: round {k}, {runs}{aim}", lpNextRuns: "{n} runs", lpNextRun1: "1 run", lpNext_towards: " towards the limits", lpNext_towards1: " towards the limit", lpNext_near: " near the best", lpNextTip: "Opens Run, where this round waits to be sent",
   lpStopFirst: "It stops at the first of these that comes true, or when nothing is left to run.",
   lpStopDefault: "Nothing set: it stops when the best is the same for two rounds (30 rounds at most).",
   lpSaidCap: "{n} rounds at most",

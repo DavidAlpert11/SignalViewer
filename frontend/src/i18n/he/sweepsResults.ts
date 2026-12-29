@@ -22,6 +22,7 @@ export const he: typeof en = {
   rvEach: "כל נקודה היא צירוף.", rvDense: "כהה יותר: יותר צירופים. צירוף בודד הוא נקודה.",
   rvMeets: "בתוך כל הגבולות", rvMeets1: "בתוך הגבול", rvBreaks: "מחוץ לאחד הגבולות", rvBreaks1: "מחוץ לגבול",
   rvBroken: "מחוץ ל-{limit} ({v})",
+  rvCopyCommand: "להעתיק את הפקודה",
   rvScoreTip: "1: הטוב ביותר בכל המטרות; הרשימה לפי הסדר הזה", rvTitlePlain: "{goal} לפי {c}", rvTitleTwoNote: "הקו מחבר את אלה שאין טוב מהם.",
   rvTitleAssume: "{goal} אם {c} יהיה אחר",
   rvChosenFor: "{c} (נבחן עם {v})",
