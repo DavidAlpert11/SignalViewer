@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from signalviewer.study import main as cli
-from svcore import loop, study_lock
+from svcore import loop, study_lock, study_save
 from svcore import study as studies
 
 client = TestClient(app)
@@ -168,15 +168,15 @@ def test_another_study_saved_over_one_with_rounds_keeps_the_old_beside_it(tmp_pa
     from svcore import study as S
     p = str(tmp_path / "wing.svstudy.json")
     old = {"version": 1, "name": "wing", "tables": [], "history": [{"round": 1, "date": "2026-12-20T10:00:00", "proposals": []}]}
-    assert "kept" not in S.save_edits(p, old, None)                              # a new file
+    assert "kept" not in study_save.save_edits(p, old, None)                              # a new file
     new = {"version": 1, "name": "new", "tables": []}
-    r = S.save_edits(p, new, None)
+    r = study_save.save_edits(p, new, None)
     assert r["saved"] and os.path.basename(r["kept"]) == "wing (before).svstudy.json"
     assert S.load(r["kept"]).history[0].round == 1 and S.load(p).name == "new"
-    assert "kept" not in S.save_edits(p, {**new, "name": "again"}, None)         # nothing to lose there now
-    S.save_edits(p, old, None)
-    assert "kept" not in S.save_edits(p, {**old, "name": "renamed"}, None)       # the same rounds: the same study
-    assert S.save_edits(p, new, None)["kept"].endswith("wing (before 2).svstudy.json")
+    assert "kept" not in study_save.save_edits(p, {**new, "name": "again"}, None)         # nothing to lose there now
+    study_save.save_edits(p, old, None)
+    assert "kept" not in study_save.save_edits(p, {**old, "name": "renamed"}, None)       # the same rounds: the same study
+    assert study_save.save_edits(p, new, None)["kept"].endswith("wing (before 2).svstudy.json")
 
 
 def test_the_replaced_studys_results_stay_its_own(tmp_path):
@@ -204,7 +204,7 @@ def test_the_replaced_studys_results_stay_its_own(tmp_path):
     new = _json.loads(open(p).read())
     new["history"] = []
     new["name"] = "again"
-    r = S.save_edits(p, new, None)
+    r = study_save.save_edits(p, new, None)
     kept, now = S.load(r["kept"]), S.load(p)
     assert launcher.read_dir(kept, kept.tables[0].id, 1) == where
     assert not loop.points(now) and [x["round"] for x in loop.points(kept)] == [1]

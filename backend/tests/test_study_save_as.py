@@ -9,7 +9,7 @@ from study_clock import no_waiting  # noqa: F401
 
 from app import prefs
 from app.main import app
-from svcore import loop, study_move
+from svcore import loop, study_move, study_save
 from svcore import study as S
 
 EX = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "run_envelope"))
@@ -42,7 +42,7 @@ def _files(folder):
 
 def _save_as(old, new, rounds):
     d = S.to_dict(S.load(old))
-    return S.save_edits(new, d, None, was=old, rounds=rounds)
+    return study_save.save_edits(new, d, None, was=old, rounds=rounds)
 
 
 def test_take_the_rounds_along(old, tmp_path):

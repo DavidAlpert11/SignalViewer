@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 from svcore import study as studies
 from svcore import study_check
 from svcore.atomic import atomic_write
+from svcore.launch import places
 
 DROP = ("history", "recordings", "workspace", "view", "demo", "template", "ready_tables", "tables_not_counted", "table_doubles", "chosen", "my_conclusion",
         *studies.ROUND_CHOICES)     # a choice about a round goes with the rounds
@@ -45,7 +46,6 @@ def full_path(p: Any) -> bool:
 
 def _name_back(path: str, slug: str) -> str:
     """The study's own name in its results folder (`stat/Alpha`, filled in when round 1 was sent) is `{{study}}` again."""
-    from svcore.launch import places
     head, own = places._base_of(path)
     root, sep, last = head.rpartition("/")
     if slug in ("", "study", "stat", "results", "next") or not re.fullmatch(re.escape(slug) + r"(-\d+)?", last):
@@ -58,7 +58,6 @@ def strip(d: Dict[str, Any], study_path: str = "") -> Dict[str, Any]:
     """The one rule for what of a study starts another (*Save as a template*, *From a template*, *Take from a template*):
     not its rounds, its screen, the choices made about rounds, nor the places that are its own. study_path: its file,
     when known (an unnamed study's folders are named by it). `d` is not changed."""
-    from svcore.launch import places
     d = copy.deepcopy({k: v for k, v in d.items() if k not in DROP})
     slug = places.study_slug(studies.Study(name=str(d.get("name") or ""), path=study_path))
     for i, t in enumerate(d.get("tables") or []):

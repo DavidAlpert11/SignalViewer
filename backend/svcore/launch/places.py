@@ -191,7 +191,7 @@ def claimed(s: studies.Study) -> Tuple[studies.Study, List[Dict[str, Any]]]:
 
 
 def folders_follow(s: studies.Study, was: str) -> None:
-    """The study `s` was kept under another name because a new one is written over its file `was` (studies.save_edits): its
+    """The study `s` was kept under another name because a new one is written over its file `was` (study_save.save_edits): its
     folders of rounds go on being its own - their mark names it now - so the new one takes folders of its own (`claimed`)
     and never writes over these results. A folder whose mark names a third study is left."""
     for base in _bases(s).values():

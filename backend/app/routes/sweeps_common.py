@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from app import prefs
 from app.common import fail
 from svcore import study as studies
-from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_check, study_move, study_pack, study_templates, sweep, sweeps_common
+from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_check, study_files, study_move, study_pack, study_save, study_templates, sweep, sweeps_common
 from svcore.atomic import read_text
 
 router = APIRouter()
@@ -139,13 +139,13 @@ class SaveReq(BaseModel):
 def save_study(req: SaveReq):
     """W14: write the panel's study to a .svstudy.json (unknown keys kept); a study started from a template gets the
     template's files beside it (EV7: never over a file already there). With `base`, what another program wrote since is
-    kept (studies.save_edits): the answer holds the study as saved, or `conflicts` - the settings changed on both sides -
+    kept (study_save.save_edits): the answer holds the study as saved, or `conflicts` - the settings changed on both sides -
     and nothing written. Without it the file is written as sent."""
     path = req.path if req.path.endswith(studies.STUDY_SUFFIX) else req.path + studies.STUDY_SUFFIX
     try:
         if req.prefer not in (None, "mine", "theirs"):
             fail(400, "prefer: mine or theirs.")
-        out = studies.save_edits(path, req.study, req.base, req.prefer, was=req.was or "", rounds=req.rounds or "")
+        out = study_save.save_edits(path, req.study, req.base, req.prefer, was=req.was or "", rounds=req.rounds or "")
         written = study_templates.write_companions(req.template, os.path.dirname(out["path"])) if req.template and out["saved"] else []
         if out["saved"]:
             prefs.add_recent_study(out["path"])
@@ -455,13 +455,13 @@ def open_study(req: StudyReq):
     typos: List[Dict[str, str]] = []
     if req.study_path and req.study is None:
         typos = study_check.typos(studies.parse(read_text(req.study_path), req.study_path))     # as typed, before defaults
-    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp, "missing": study_move.missing(s), "typos": typos}
+    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp, "missing": study_files.missing(s), "typos": typos}
 
 
 @router.post("/api/sweeps/study/missing")
 def study_missing(req: StudyReq):
     """The files the study (as it is in hand) names that are not there (svcore/study_move.py)."""
-    return {"missing": study_move.missing(study_of(req))}
+    return {"missing": study_files.missing(study_of(req))}
 
 
 class LocateReq(BaseModel):
@@ -475,7 +475,7 @@ def study_locate(req: LocateReq):
     """*Locate...*: every missing file that is in the folder chosen is named from there - the study (not saved), how many
     were found, and those still missing."""
     d, found = study_move.locate(req.study, req.study_path, req.folder)
-    return {"study": d, "found": found, "missing": study_move.missing(study_of(StudyReq(study_path=req.study_path or None, study=d)))}
+    return {"study": d, "found": found, "missing": study_files.missing(study_of(StudyReq(study_path=req.study_path or None, study=d)))}
 
 
 @router.get("/api/sweeps/study/changed")

@@ -22,6 +22,8 @@ import shutil
 import sys
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from svcore import study_check                      # (nothing but the standard library)
+
 EXIT_OK, EXIT_ERROR = 0, 1
 CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False), "go_on_without": ("gone_on_without", True)}
 REPORT_WORDS = {
@@ -198,7 +200,6 @@ def _open(path: str) -> Any:
     from svcore import study as studies
     loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
     s = studies.load(path)
-    from svcore import study_check
     for line in study_check.typo_notes(path):
         print(f"note: {line}", file=sys.stderr)
     return s
@@ -216,7 +217,7 @@ def _col_lines(d: Dict[str, Any]) -> List[str]:
 def cmd_new(a: argparse.Namespace) -> int:
     from svcore import command_reader
     from svcore import study as studies
-    from svcore import study_edit as se
+    from svcore import study_edit as se, study_save
     from svcore.atomic import atomic_write
     path = os.path.abspath(a.study if a.study.endswith(studies.STUDY_SUFFIX) else a.study + studies.STUDY_SUFFIX)
     if os.path.exists(path):
@@ -283,7 +284,7 @@ def cmd_new(a: argparse.Namespace) -> int:
         d = se.new_study(name)
     d = studies.portable({**d, "name": d.get("name") or name}, path)
     text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
-    made = studies.own_folders(studies.loads(text, path), os.path.abspath(path))
+    made = study_save.own_folders(studies.loads(text, path), os.path.abspath(path))
     d = {**d, **{k: studies.to_dict(made)[k] for k in ("tables", "next", "launcher")}}
     text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
     os.makedirs(here, exist_ok=True)
@@ -347,7 +348,7 @@ def _left_lines(left: Dict[str, Any]) -> List[str]:
 
 
 def cmd_setup(a: argparse.Namespace) -> int:
-    from svcore import setup_file
+    from svcore import setup_file, study_templates
     from .study_agents import change_file
     need = {"list": 0, "show": 1, "save": 2, "use": 2}[a.action]
     if len(a.names) != need:
@@ -366,7 +367,6 @@ def cmd_setup(a: argparse.Namespace) -> int:
         d = _read(a.names[0])
         which = _parts(a, setup_file.has(d))
         path = setup_file.save(os.path.join(prefs.APP_DIR, "study_templates"), a.names[1], d, which, os.path.dirname(os.path.abspath(a.names[0])))
-        from svcore import study_templates
         left = study_templates.left_out(d, path, os.path.dirname(os.path.abspath(a.names[0])))
         _out(a, {"path": path, "name": a.names[1], "has": which, "left": left}, [f"Saved: {a.names[1]} ({', '.join(which)}), {path}", *_left_lines(left)])
     else:

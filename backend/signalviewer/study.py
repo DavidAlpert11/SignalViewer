@@ -34,6 +34,8 @@ import os
 import sys
 from typing import Any, Callable, Dict, List, Optional
 
+from svcore import study_check                      # (nothing but the standard library)
+
 EXIT_OK, EXIT_ERROR, EXIT_EXHAUSTED, EXIT_FAILED, EXIT_TIMEOUT = 0, 1, 3, 4, 5
 
 
@@ -57,7 +59,6 @@ def _load(path: str):
     try:
         loop.settle(path)                      # U1: a round whose runner is gone is stopped, the moment it is asked about
         s = studies.load(path)
-        from svcore import study_check
         for line in study_check.typo_notes(path):
             print(f"note: {line}", file=sys.stderr)
         return s
@@ -779,11 +780,10 @@ def cmd_running(a: argparse.Namespace) -> int:
 
 
 def cmd_pack(a: argparse.Namespace) -> int:
-    from svcore import study as studies
     from svcore import study_pack
-    s = _load(a.study)
+    _load(a.study)                                  # (said as for every command when it cannot be read)
     try:
-        got = study_pack.pack(a.study, studies.to_dict(s), a.out, not a.no_results)
+        got = study_pack.pack(a.study, None, a.out, not a.no_results)
     except (OSError, ValueError) as e:
         return _err(f"The study could not be packed: {e}")
     if a.json:
