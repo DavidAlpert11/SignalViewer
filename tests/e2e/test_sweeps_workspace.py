@@ -194,7 +194,7 @@ def test_start_from_nothing_types_the_set_up(pg):
     assert set(pg.get_attribute(".sw-run .rc-next", "data-missing").split()) == {"params", "command"}
     assert "cannot run yet" in pg.locator(".sw-run .rc-next").inner_text()
     assert pg.locator(".sw-run .rc-next .rc-goal[data-goal='0']").count() == 1           # the loop asks for its goal here
-    pg.locator(".rc-setup").click()                                              # Send runs: back in Columns (EV0b)
+    pg.locator(".rb-why").click()                                              # Send runs: back in Columns (EV0b)
     pg.wait_for_selector("[data-part=setup]")
     for name, text in (("a", "0:0.1:2"), ("b", "1:0.5:3")):                  # EV0c: the envelope typed per column
         _plan_col(pg, name, text)

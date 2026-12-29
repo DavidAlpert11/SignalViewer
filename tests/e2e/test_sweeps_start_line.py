@@ -258,7 +258,7 @@ def test_every_round_ends_in_results_by_itself(pg, seconds):
     pg.wait_for_function(f"{STUDY}.study.tables[0].objective.expr === 'miss'")
     _flow(pg, "next")
     for k in (1, 2):
-        pg.locator(".rc-run:enabled").click()
+        pg.locator(".rc-run[aria-disabled=false]").click()
         if pg.locator(".dialog.small .btn.primary").count():
             pg.locator(".dialog.small .btn.primary").click()
         pg.wait_for_function(f"{STUDY}.loopProgress?.points.length === {k} && !{STUDY}.loopProgress.running", timeout=120000)

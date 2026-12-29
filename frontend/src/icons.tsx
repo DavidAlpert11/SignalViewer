@@ -6,6 +6,9 @@ const mk = (d: React.ReactNode) => (p: P) => <svg {...base} aria-hidden="true" {
 
 export const Icon = {
   Replace: (p: P) => <svg {...base} {...p}><path d="M3 7h13l-3-3M21 17H8l3 3" /></svg>,
+  // SWP-5: the run bar, filled as a player's (never mirrored in RTL)
+  Play: mk(<path d="M8 5.5v13l11-6.5z" fill="currentColor" />),
+  Stop: mk(<rect x="6.5" y="6.5" width="11" height="11" rx="1" fill="currentColor" />),
   Data: mk(<><ellipse cx="12" cy="5" rx="7" ry="2.5" /><path d="M5 5v14c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V5" /><path d="M5 12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5" /></>),
   Analysis: mk(<><path d="M4 19h16" /><path d="M5 15l4-6 4 4 6-8" /></>),
   Split: mk(<><path d="M3 16h7" /><path d="M14 8h7" /><path d="M12 4v16" strokeDasharray="2 3" /></>),       // a level before a moment and the one after it
@@ -58,9 +61,7 @@ export const Icon = {
   Table: mk(<><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M3 15h18M9 4v16" /></>),
   Send: mk(<><path d="M21 3L10 14" /><path d="M21 3l-7 18-4-7-7-4z" /></>),     // R1: a replay page to send
   Download: mk(<><path d="M12 4v11M7 10l5 5 5-5" /><path d="M5 19h14" /></>),
-  Play: mk(<path d="M7 5l12 7-12 7z" />),        // SWP-1: a run goes on
   Pause: mk(<path d="M8 5v14M16 5v14" />),
-  Stop: mk(<rect x="6" y="6" width="12" height="12" rx="1.5" />),
   Merge: mk(<><path d="M6 4v5a5 5 0 0 0 5 5h1v6M18 4v5a5 5 0 0 1-5 5" /><path d="M9 17l3 3 3-3" /></>),
   // a panel on the whole stage / back beside the plots (rail.ts isFull)
   Expand: mk(<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7" />),
