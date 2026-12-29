@@ -233,6 +233,8 @@ def row_formula(df: pd.DataFrame, expr: str) -> np.ndarray:
             raise DerivedError("Only numbers and \"text\" are allowed as values")
         if isinstance(nd, ast.Name):
             if nd.id in _CONST:
+                if nd.id in df.columns:          # (the app writes col("e"); by hand `e < 5` compared 2.718 for every run)
+                    raise DerivedError(f"{nd.id} is a column here and also the constant {_CONST[nd.id]:.4g}: write col(\"{nd.id}\") for the column")
                 return _CONST[nd.id]
             if nd.id in ("True", "False"):
                 return float(nd.id == "True")

@@ -17,6 +17,7 @@ import pandas as pd
 
 from svcore import study as studies
 from svcore.formula import readable, ref
+from svcore.how_far import spread
 
 Term = Dict[str, Any]
 
@@ -60,10 +61,16 @@ def expression(ts: Sequence[Term]) -> str:
     return " + ".join(out)
 
 
+ENOUGH = 8
+
+
 def measure(values: np.ndarray, ok: np.ndarray) -> Tuple[float, float]:
-    """An output's scale: its smallest and largest value over the runs that count (`ok`), else over every run."""
+    """An output's scale: its smallest and largest value over the runs that count (`ok`), else over every run - also while hardly any
+    count and they are almost equal: that gave a scale of nothing, and it is kept for good."""
     v = np.asarray(values, dtype=float)
-    for mask in (ok, np.ones(len(v), bool)):
+    ok = np.asarray(ok, bool) & np.isfinite(v)
+    alike = 0 < ok.sum() < ENOUGH and np.ptp(v[ok]) < 0.25 * spread(v)
+    for mask in (() if alike else (ok,)) + (np.ones(len(v), bool),):
         f = v[mask & np.isfinite(v)]
         if len(f) and f.max() > f.min():
             return float(f.min()), float(f.max())

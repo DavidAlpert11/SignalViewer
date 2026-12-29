@@ -46,7 +46,8 @@ def change_of(s: studies.Study, space: next_sets.Space, j: int, at: float) -> fl
     elif _is_list(s.search.params.get(name) or studies.SearchParam()):
         return 0.0
     else:
-        d = st["pct"] / 100 * (abs(at) or p["hi"] - p["lo"])
+        # (5 % of a value near 0 is no change at all: a part of its range at least)
+        d = max(st["pct"] / 100 * abs(at), st["pct"] / 500 * (p["hi"] - p["lo"])) if at else st["pct"] / 100 * (p["hi"] - p["lo"])
     return max(1.0, round(d)) if p["int"] and d > 0 else d
 
 
@@ -128,7 +129,17 @@ def answer(s: studies.Study, ranked: Dict[str, Any]) -> Optional[Dict[str, Any]]
     breaks.sort(key=lambda b: abs(b["by"]) / size.get(b["column"], 1.0))
     top = next((x for x in ranked["rows"] if x["feasible"]), None)
     return {"round": r.round, "values": said["values"], "best": top is not None and all(_k(top["values"].get(n)) == _k(said["values"][n]) for n in names),
-            "score": me["score"], "of": len(back), "sent": len(got), "holds": holds, "unknown": unknown, "breaks": breaks, "steady": holds == len(back), "change": said["change"]}
+            "score": me["score"], "of": len(back), "sent": len(got), "holds": holds, "unknown": unknown, "breaks": breaks, "steady": holds == len(got),
+            "goal": _goal_there(s, me, [y for _, y in back]), "change": said["change"]}
+
+
+def _goal_there(s: studies.Study, me: Dict[str, Any], back: Sequence[Dict[str, Any]]) -> Optional[Dict[str, float]]:
+    """What the small changes do to the goal: {here, worst} - it may hold every limit and still be no place to stay. None: no goal,
+    or none of them has one."""
+    if me["score"] is None or not s.tables or not s.tables[0].objective.expr:
+        return None
+    v = [float(y["score"]) for y in back if y["score"] is not None]
+    return {"here": float(me["score"]), "worst": (min if s.tables[0].objective.sense == "max" else max)(v)} if v else None
 
 
 def instead(s: studies.Study, kn: next_sets.Known) -> Optional[Dict[str, Any]]:
@@ -156,6 +167,10 @@ def record(got: Dict[str, Any], names: Sequence[str]) -> Dict[str, Any]:
 def lines(a: Dict[str, Any]) -> List[str]:
     """The answer in words, for the command line."""
     out = [f"It holds in {a['holds']} of {a['of']} small changes around it" + (f" ({a['unknown']} gave no result)" if a["unknown"] else "") + "."]
+    if a["of"] < a["sent"]:
+        out.append(f"  {a['sent'] - a['of']} of them have not come back: not known yet.")
+    if a.get("goal"):
+        out.append(f"  The goal there: {a['goal']['here']:.5g} here, {a['goal']['worst']:.5g} at the worst of them.")
     for b in a["breaks"][:3]:
         v = float(a["values"][b["column"]])
         share = f" ({abs(b['by'] / v) * 100:.2g} %)" if v else ""
