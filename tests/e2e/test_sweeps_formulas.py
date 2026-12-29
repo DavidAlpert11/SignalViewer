@@ -1,19 +1,17 @@
 """SX4 (owner, 2026-12-13: "changes of values by a formula: deg -> rad, sin, cos, the mean of colA and colB"): Table
 tools opens with *New column from a formula* - a column and a one-click transform fill the one editor; the mean of
 several columns too; a column's axis menu leads to the same editor. *Correct one cell* is last, folded."""
-import re
 
 import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg  # noqa: E402,F401
+from columns_ui import part  # noqa: E402
 from test_sweeps_flow import _fresh, _idle, _step  # noqa: E402
 
 
 def _tools(pg):
-    if not pg.locator(".ec-part[data-part=tools]").count():
-        pg.locator(".ec-tools").click()
-        pg.locator(".menu.ctx button", has_text=re.compile("Table tools|כלי טבלה")).click()
+    part(pg, "tools")
     return pg.locator(".sw-table-tools")
 
 

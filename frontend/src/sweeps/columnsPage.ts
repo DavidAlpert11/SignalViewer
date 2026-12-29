@@ -1,10 +1,11 @@
-/* Columns' rarer parts (components/sweeps/ColumnsPage.tsx): what one is, opening one, one of a column's values chosen. */
+/* Columns' parts (components/sweeps/ColumnsPage.tsx): what one is, opening one, one of a column's values chosen. */
 import type { ReactNode } from "react";
 import { choose } from "../components/Overlays";
 import { useSweeps, type ColumnsPart } from "./state";
 
-/** A part of the step: its name on its button, what it is for, what it says while in use ("": it is not) and that in a word or a number, its fields. */
-export interface PagePart { id: ColumnsPart; title: string; tip: string; used?: string; state?: string | number; /** few need it: under *All tools…* while not in use */ tool?: boolean; mark?: ReactNode; body: () => ReactNode }
+/** A part of the step: its card's name, what it is for, the words of the button that opens it, what it says while in use
+ *  ("": it is not), its fields. */
+export interface PagePart { id: ColumnsPart; title: string; tip: string; add: string; used?: string; mark?: ReactNode; body: () => ReactNode }
 
 export const openPart = (id: ColumnsPart | null): void => useSweeps.setState({ columnsPart: id });
 

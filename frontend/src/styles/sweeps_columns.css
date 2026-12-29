@@ -34,3 +34,28 @@
 .ec-page .pl-cols .pl-row-tools { width: 62px; white-space: nowrap; }
 .ec-page .pl-cols .pl-new { min-width: 112px; }
 .pl-row-del:hover, .pl-row-del:focus-visible { color: var(--danger); }
+
+/* SWP-4: the parts, cards in a grid - 3 across when wide, 2, or 1 */
+.ec-cards-room { container-type: inline-size; flex: none; }
+.ec-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); align-items: start; }
+@container (min-width: 760px) { .ec-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (min-width: 1400px) { .ec-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ec-part { min-width: 0; border: 1px solid var(--line-strong); border-radius: var(--r-l); background: var(--panel); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.ec-part[data-open="0"] { border-color: var(--line); }
+.ec-part-head { display: flex; align-items: center; gap: var(--sp-2); min-height: 28px; }
+.ec-part-head h2 { margin: 0; font-size: var(--fs-base); font-weight: 600; }
+.ec-part-close { margin-inline-start: auto; }
+.ec-part-for { margin: 0 0 var(--sp-2); }
+.ec-part-body { min-width: 0; overflow-x: auto; }
+.ec-part-body > details { border: 0; padding: 0; margin: 0; background: none; }
+.ec-part-body > details > summary { display: none; }
+.ec-part-body textarea, .ec-part-body .sw-field input { max-width: 100%; }
+/* a short screen: the rows closer, so that the first card under them is seen to be there */
+@media (max-height: 820px) {
+  .ec-page .pl-cols th, .ec-page .pl-cols td { padding-block: var(--sp-1); }
+  .ec-page .pl-cols td.pl-kind { padding: 0; }
+  .pl-kind label { min-height: 36px; }
+  .ec-page.sw-center, .ec-page .sw-plan-center { padding-block-start: var(--sp-4); gap: var(--sp-2); }
+}
+/* SWP-4: *Save these columns…* has no list beside it */
+.su-setup-body[data-one] { grid-template-columns: minmax(0, 1fr); }

@@ -29,6 +29,7 @@ import { notify } from "../../sweeps/notify";
 import type { Study } from "../../sweeps/studyTypes";
 import { isMany } from "../../sweeps/pasteColumns";
 import { useSweeps } from "../../sweeps/state";
+import { openSetup } from "../../sweeps/setups";
 import { keyOf } from "../../keys";
 import { useCommands } from "../../sweeps/commands";
 import { goFlow } from "../../sweeps/goFlow";
@@ -42,7 +43,7 @@ import { scaled, shareOf } from "../../sweeps/objective";
 import { JUDGES, type Judge } from "../../sweeps/model";
 import { GoodCell, KindCells, KindHead, ResultsOnly, RoleSelect } from "./ColumnCells";
 import { useRoom } from "../../sweeps/useRoom";
-import { PageHead, PartCard, PartsRow, RowMenu } from "./ColumnsPage";
+import { PageHead, PartCards, RowMenu } from "./ColumnsPage";
 import BeginWays from "./BeginWays";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
 import { GoalMore, GoalRank, GoalWarnings, McStatSelect } from "./GoalsStep";
@@ -239,12 +240,12 @@ export default function PlanColumns() {
   const idle = r.missing.includes("params") || r.missing.includes("range");   // nothing to run: *Next* is not the thing to do
   const first = cols.find((c) => isInput(c.role) && !c.text) ?? cols.find((c) => isInput(c.role));
   const parts: PagePart[] = [
-    { id: "goal", title: t("pgMore"), tip: t("ecTip_goal"), state: t("ecSet"), used: study.tables[0]?.aggregate && study.tables[0].aggregate !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${study.tables[0].aggregate}`) }) : own?.question.robust && Object.keys(own.question.robust).length ? t("ecUseGoal") : "",
+    { id: "goal", title: t("pgMore"), tip: t("ecTip_goal"), add: t("ecAdd_goal"), used: study.tables[0]?.aggregate && study.tables[0].aggregate !== "worst" ? t("ecUseJudge", { v: t(`swJudge_${study.tables[0].aggregate}`) }) : own?.question.robust && Object.keys(own.question.robust).length ? t("ecUseGoal") : "",
       body: () => <PlanGoalPart own={own} /> },
-    ...(own ? [goalsPart(t, own)] : []),
     ...planParts(t, study),
+    ...(own ? [goalsPart(t, own)] : []),
     ...(own ? tableParts(t, own, true) : []),
-    { id: "name", title: t("suName"), tip: t("ecTip_name"), tool: true, body: () => <NamePart /> },
+    { id: "name", title: t("suName"), tip: t("ecTip_name"), add: t("ecAdd_name"), body: () => <NamePart /> },
   ];
   const seenIn = (n: string) => found.find((f) => f.name === n);
   const preferOf = async (c: { name: string; text: string }) => {
@@ -282,6 +283,8 @@ export default function PlanColumns() {
           <button type="button" className="btn outline sm pl-copy-header" title={t("plCopyTip")} disabled={!names.length}
             onClick={() => { const line = names.join(","); void copyText(line).then((ok) => notify(ok ? t("plCopied", { line: marked`\u2066${line}\u2069` }) : t("plCopyFailed"), ok ? "info" : "error")); }}>{t("plCopyHeader")}</button>
           <button type="button" className="btn outline sm pl-delete-all" disabled={!rows.length} onClick={() => { void removeAll(); }}>{t("plDeleteAll")}</button>
+          <button type="button" className="btn outline sm pl-save-columns" disabled={!names.length} onClick={() => openSetup("save")}>{t("plSaveColumns")}</button>
+          <button type="button" className="btn outline sm pl-load-columns" onClick={() => openSetup("load")}>{t("plLoadColumns")}</button>
         </div>
         <div className="sw-table-wrap" ref={roomRef}>
           <table ref={table} className="sw-table sw-roles sw-goal-table sw-sticky-first pl-cols" onKeyDown={onKeys}>
@@ -344,9 +347,8 @@ export default function PlanColumns() {
             </tbody>
           </table>
         </div>
-        <PartsRow parts={parts} />
+        <PartCards parts={parts} />
         </>}
-        <PartCard parts={parts} />
       </main>
     </div>
   );
@@ -460,12 +462,12 @@ function PlanGoalPart({ own }: { own: Table | null }) {
 function planParts(t: TFn, study: Study): PagePart[] {
   const groups = Object.values(linkGroups(study)), conds = study.search?.constraints ?? [], mc = mcOf(study);
   return [
-    { id: "links", title: t("plLinked"), tip: t("ecTip_links"), state: groups.length, used: groups.length ? t("ecUseLinks", { v: joined(groups.map((g) => marked`\u2066${g.join(" ↔ ")}\u2069`), "; ") }) : "", body: () => <LinksPart /> },
-    { id: "conditions", title: t("plConditions"), tip: t("ecTip_conditions"), state: conds.length, used: conds.length ? t("ecUseConditions", { v: marked`\u2066${conds.join("; ")}\u2069` }) : "", body: () => <InputConditions /> },
-    { id: "options", title: t("swOptions"), tip: t("ecTip_options"), state: study.options ? optionColumns(study.options).length : 0, used: study.options ? t("ecUseOptions", { v: marked`\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
+    { id: "links", title: t("plLinked"), tip: t("ecTip_links"), add: t("ecAdd_links"), used: groups.length ? t("ecUseLinks", { v: joined(groups.map((g) => marked`\u2066${g.join(" ↔ ")}\u2069`), "; ") }) : "", body: () => <LinksPart /> },
+    { id: "conditions", title: t("plConditions"), tip: t("ecTip_conditions"), add: t("ecAdd_conditions"), used: conds.length ? t("ecUseConditions", { v: marked`\u2066${conds.join("; ")}\u2069` }) : "", body: () => <InputConditions /> },
+    { id: "options", title: t("swOptions"), tip: t("ecTip_options"), add: t("ecAdd_options"), used: study.options ? t("ecUseOptions", { v: marked`\u2068${optionColumns(study.options).join(", ")}\u2069` }) : "",
       body: () => <TreeEditor tree={study.options} params={planColumns(study).filter((c) => c.role === "param" || c.role === "option").map((c) => ({ name: c.name, values: parseValues(c.text) }))}
         onChange={(tree) => editStudy((x) => { const n = { ...x }; if (tree) n.options = tree; else delete n.options; return n; })} /> },
-    { id: "mc", title: t("mcTitle"), tip: t("ecTip_mc"), state: mc?.count ?? 0, tool: !mc && !study.launcher?.submit?.length, used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
+    { id: "mc", title: t("mcTitle"), tip: t("ecTip_mc"), add: t("ecAdd_mc"), used: mc ? t("ecUseMc", { n: mc.count }) : "", body: () => <MonteCarloSection /> },
   ];
 }
 

@@ -137,6 +137,7 @@ class SetupReq(BaseModel):
     path: str = ""                          # a set-up's file: a template, a study, a columns CSV, a saved command
     setup: Optional[Dict[str, Any]] = None  # or the set-up itself (a study)
     parts: List[str] = list(setup_file.PARTS)
+    missing: bool = False                   # SWP-4: only the columns the study does not have, at its end
 
 
 def _setup(req: SetupReq) -> Dict[str, Any]:
@@ -176,7 +177,11 @@ def setup_take(req: SetupReq):
     """The study with the ticked parts of a set-up in place of its own (nothing is saved: one Undo of the page)."""
     try:
         s = _setup(req)
-        out = setup_file.take(_study(req.study), s["study"], [p for p in req.parts if p in s["has"] or p not in setup_file.PARTS], s["home"])
+        which = [p for p in req.parts if p in s["has"] or p not in setup_file.PARTS]
+        if req.missing:
+            out = {**setup_file.add_missing(_study(req.study), s["study"], which), "taken": which, "not_taken": []}
+        else:
+            out = setup_file.take(_study(req.study), s["study"], which, s["home"])
         return {**out, **_checked(out["study"], "")}
     except setup_file.SetupError as e:
         return {"error": {"code": e.code, "args": e.args_, "text": str(e)}}
@@ -268,6 +273,7 @@ class SaveSetupReq(BaseModel):
     path: str                               # the file chosen: its name is the template's
     study: Dict[str, Any]
     study_path: str = ""
+    parts: List[str] = list(setup_file.PARTS)   # SWP-4: *Save these columns…* keeps the columns (and their limits) alone
 
 
 @router.post("/api/sweeps/setups/save")
@@ -278,7 +284,7 @@ def save_setup(req: SaveSetupReq):
     name = name[: -len(studies.STUDY_SUFFIX)] if name.lower().endswith(studies.STUDY_SUFFIX) else name
     home = os.path.dirname(os.path.abspath(req.study_path)) if req.study_path else None
     try:
-        return {"path": study_templates.save(os.path.dirname(path), name, _study(req.study), home), "name": name}
+        return {"path": setup_file.save(os.path.dirname(path), name, _study(req.study), req.parts, home or ""), "name": name}
     except study_templates.TemplateError as e:
         fail(400, str(e))
     except OSError as e:

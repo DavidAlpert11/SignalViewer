@@ -258,6 +258,40 @@ def _left(setup: Study) -> List[str]:
     return out + [code for k, code in (("manual", "round_by_hand"), ("branches", "branches"), ("edited_runs", "edited_runs")) if nx.get(k)]
 
 
+def add_missing(study: Study, setup: Study, which: Sequence[str]) -> Dict[str, Any]:
+    """SWP-4 (*Add the missing ones*): the set-up's columns the study does not have, at its end - kind, values, file -
+    and, with the goal ticked, what is asked of them. Nothing of the study's own changes: {study, added: [names]}."""
+    d = copy.deepcopy(study)
+    have = {c["name"] for c in se.columns(d)}
+    new = [c for c in se.columns(setup) if c["name"] not in have]
+    for c in new:
+        role = "param" if c["role"] == "option" else c["role"]        # (a design option's tree is the other study's own)
+        if role == "mc_seed":
+            if "monte_carlo" not in d and setup.get("monte_carlo"):
+                d["monte_carlo"] = copy.deepcopy(setup["monte_carlo"])
+            continue
+        values = "" if role in ("output", "ignore") else c["text"]
+        try:
+            d = se.add_column(d, c["name"], role, values, c["file"])
+        except se.EditError:                                          # a range, or words: said as they are not typed
+            d = se.add_column(d, c["name"], role, "", c["file"])
+            for t, o in _tables(d, setup):
+                span = ((setup.get("start") or {}).get("ranges") or {}).get(o.get("id"), {}).get(c["name"])
+                if span:
+                    d.setdefault("start", {}).setdefault("ranges", {}).setdefault(t.get("id"), {})[c["name"]] = span
+    names = [c["name"] for c in new if c["name"] in {x["name"] for x in se.columns(d)}]
+    if "goal" in which:
+        limits = se.limits_of(setup)[0]
+        more = [f"{n} {op} {values_reader.number_text(v)}" for n in names for op, v in limits.get(n, {}).items()]
+        if more:
+            d["tables"][0]["constraints"] = [*(d["tables"][0].get("constraints") or []), *more]
+        terms = [t for t in se.goal_terms(setup) if t["column"] in names]
+        mine = se.goal_terms(d)
+        if terms and (mine or not (d["tables"][0].get("objective") or {}).get("expr")):       # a formula written by hand stays
+            d = se.set_goal(d, [*mine, *terms])
+    return {"study": se._template(d), "added": names}
+
+
 def take(study: Study, setup: Study, which: Sequence[str], home: str = "") -> Dict[str, Any]:
     """The study with these parts of the set-up in place of its own: {study, taken, not_taken}. The rounds, the results
     and everything not named stay. home: the folder that was the set-up's own ({{study_dir}} in it), written out as a full
