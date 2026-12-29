@@ -43,7 +43,14 @@ def _run_to_the_end(pg, case, runs_per_round):
         if go.count() and pg.evaluate("!!window.__svStudy.state().loopProgress?.running"):
             go.first.click()
         pg.wait_for_timeout(500)
-    pg.wait_for_selector(done, timeout=180000)
+    try:
+        pg.wait_for_selector(done, timeout=180000)
+    except Exception:                                                        # (seen on GitHub only, one case of 14 a night: what the page and the rounds said then)
+        said = pg.evaluate("""() => { const s = window.__svStudy.state(), p = s.loopProgress; return { error: s.error, running: p?.running, starting: p?.starting, state: p?.state, now: p?.now,
+          points: p?.points?.length, unsaved: JSON.stringify(s.study) !== s.saved, step: document.querySelector('.sw-step-btn.on')?.dataset.flow, case: document.querySelector('.sw-case')?.innerText,
+          toasts: [...document.querySelectorAll('.toast')].map((x) => x.innerText), dialog: document.querySelector('[role=dialog]')?.innerText }; }""")
+        runs = pg.evaluate("() => fetch('/api/sweeps/running').then((r) => r.json())")
+        raise AssertionError(f"{case} did not end in 180 s: {said}; runs: {runs}") from None
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=30000)       # (the last round opens Results by itself)
     p = pg.evaluate("window.__svStudy.state().loopProgress")
     assert p["state"] in ("max_rounds", "converged", "target") and len(p["points"]) >= 2 and not p["error"], p
