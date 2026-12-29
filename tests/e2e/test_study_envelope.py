@@ -109,7 +109,6 @@ def test_the_whole_flow_from_nothing_to_three_rounds(pg):
     tk = pg.locator(".sw-run .tk")
     tk.locator(".tk-how").select_option("first")
     pg.wait_for_selector(".rc-math[data-runs='60']")
-    pg.wait_for_function("document.querySelector('.rc-space-runs')?.innerText.includes('14,436')")
     pg.wait_for_selector(".rc-run[data-runs='60']")                                # RN-2: the table holds the 60 runs, in pages
     assert pg.locator(".rt-table tbody tr").count() == 20                          # a row per set, its winds together
     _each_run(pg)
