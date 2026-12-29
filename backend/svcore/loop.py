@@ -2232,7 +2232,7 @@ def measure(s: studies.Study) -> Dict[str, Any]:
            "gap_pct": None, "at": outside.now(), "goal": goal_of(s), "goal_own": _own_names(goal_of(s), s), **reach.point(rk, s)}
     if kn is not None and np.isfinite(kn.runs.goal).any():
         out["spread"] = float(how_far.spread(kn.runs.goal))
-        if rk.get("monteCarlo") is None and (by := steer.jumps(kn.runs, steer.units(kn.space, kn.space.words, kn.runs.x), kn.space.words)) is not None:
+        if rk.get("monteCarlo") is None and (by := steer.jumps(kn.runs, steer.units(kn.space, np.asarray(kn.space.words, bool), kn.runs.x), kn.space.words)) is not None:
             out["jumps"] = round(by, 3)                 # (said with *converged*: the best may be a lucky run)
     if within is not best:                           # the best lies outside the ranges typed now: the best of those inside, by which the search goes on
         out["within"] = None if within is None else {"values": within["values"], "best": None if within["score"] is None else float(within["score"])}

@@ -755,8 +755,7 @@ def cmd_running(a: argparse.Namespace) -> int:
                 if os.path.isfile(e["study"]):
                     _loops()[1].stop(studies_load(e["study"]), now=a.stop_now)
                 else:                                # (renamed or deleted since: its manager hears it by its lock)
-                    from svcore import study_lock
-                    study_lock.ask_stop(e["study"], a.stop_now)
+                    _loops()[1].study_lock.ask_stop(e["study"], a.stop_now)
     except ValueError as e2:
         return _err(str(e2))
     out = jobs.view()
