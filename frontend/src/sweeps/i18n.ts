@@ -381,6 +381,8 @@ export const swEn = {
   swPickedRun: "Run",
   swPickedInTable: "This run is marked in the table below too.",
   swMergeTable: "Add a table (merge)…",
+  // FIN-1 A: faults and rough edges
+  swMergeMade: "There is such a merged table already: {name}.",
   swWhenBoth: "When both tables ran the same run",
   swPreferNew: "keep the added table's",
   swPreferOld: "keep this table's",

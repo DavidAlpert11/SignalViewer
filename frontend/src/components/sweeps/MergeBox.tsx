@@ -8,17 +8,17 @@ import { getPref, setPref } from "../../prefs";
 import { sweepApi, type MergeSpec } from "../../sweeps/api";
 import { notify, notifyError } from "../../sweeps/notify";
 import { useSweeps, type Study } from "../../sweeps/state";
-import { mergeable } from "../../sweeps/mergeable";
+import { madeAlready, mergeable } from "../../sweeps/mergeable";
 
 const FOLDED = "sv3.swMergeFold";
 
 export default function MergeCard({ study }: { study: Study }) {
   const studies = useSweeps((s) => s.studies), active = useSweeps((s) => s.active);
   const all = mergeable(studies, active);
-  return all.length < 2 ? null : <Card key={study.tableId} all={all} />;
+  return all.length < 2 ? null : <Card key={study.tableId} study={study} all={all} />;
 }
 
-function Card({ all }: { all: ReturnType<typeof mergeable> }) {
+function Card({ study, all }: { study: Study; all: ReturnType<typeof mergeable> }) {
   const t = useT();
   const local = all.filter((x) => !x.path).length;
   // ticked: this tab's own; another tab's when this one alone has nothing to merge with - a press changes either
@@ -35,6 +35,7 @@ function Card({ all }: { all: ReturnType<typeof mergeable> }) {
   const [pv, setPv] = useState<{ rows: number; partial: string[]; common: string[]; error: string; repeated?: { name: string; rows: number }[] } | null>(null);
   const spec: MergeSpec = { names: parts.map((x) => x.table.name), how, keys, source: how === "concat" && addSource ? source.trim() : "", dedupe };
   const key = JSON.stringify([parts.map((x) => x.table.id), spec]);
+  const made = madeAlready(study, parts, spec);                      // there is such a table: said, not made twice
   useEffect(() => {
     if (folded || parts.length < 2) { setPv(null); return; }
     let live = true;
@@ -87,9 +88,9 @@ function Card({ all }: { all: ReturnType<typeof mergeable> }) {
             </label>
           )}
           <label className="acheck"><input type="checkbox" checked={dedupe} onChange={(e) => setDedupe(e.target.checked)} /> {t("tpDbOnce")}</label>
-          <button className="btn outline sm sw-merge-go" disabled={busy || parts.length < 2 || !!pv?.error || (how === "join" && !keys.length) || (how === "concat" && addSource && !source.trim())}
+          <button className="btn outline sm sw-merge-go" disabled={busy || parts.length < 2 || !!made || !!pv?.error || (how === "join" && !keys.length) || (how === "concat" && addSource && !source.trim())}
             onClick={create}>{t("swCreateMerged")}</button>
-          {parts.length < 2 ? <span className="hint">{t("swMergeTickTwo")}</span> : pv && (pv.error ? <span className="sw-warn">{pv.error}</span> : (
+          {parts.length < 2 ? <span className="hint">{t("swMergeTickTwo")}</span> : made ? <span className="hint sw-merge-made">{t("swMergeMade", { name: marked`\u2068${made.name}\u2069` })}</span> : pv && (pv.error ? <span className="sw-warn">{pv.error}</span> : (
             <span className="hint sw-merge-preview">{t("swMergePreview", { n: pv.rows.toLocaleString() })}
               {pv.partial.length > 0 && <> {t("swMergePartial", { list: pv.partial.join(", ") })}</>}</span>
           ))}

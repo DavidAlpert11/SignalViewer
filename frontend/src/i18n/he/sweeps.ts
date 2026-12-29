@@ -377,6 +377,8 @@ export const swHe: typeof swEn = {
   swPickedRun: "ריצה",
   swPickedInTable: "הריצה הזו מסומנת גם בטבלה שמתחת.",
   swMergeTable: "הוספת טבלה (איחוד)…",
+  // FIN-1 A: faults and rough edges
+  swMergeMade: "טבלה ממוזגת כזו כבר קיימת: {name}.",
   swWhenBoth: "כששתי הטבלאות הריצו את אותה ריצה",
   swPreferNew: "להשאיר של הטבלה שנוספה",
   swPreferOld: "להשאיר של הטבלה הזו",
