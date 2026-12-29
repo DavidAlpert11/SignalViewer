@@ -27,7 +27,7 @@ Seen by a reviewer who walked the whole flow (pictures: scratchpad pics/NN.png).
 - Advanced loses *The values to run* (a copy of Columns) and *Study file*.
 
 ## C. What the engine knows now and the screen must say (branch agent/eng1, the manager's; merged before this starts)
-A progress point carries: `outside` {values, best} - the best of all lies outside the ranges or conditions typed now (*x 9 is better (1.0) but outside the range typed now* [Widen] ); `jumps` - results beside each other differ by this part of how
+A progress point carries: `within` {values, best} (only then) - the best of all lies outside the ranges or conditions typed now, this one is the best inside (*the best (x 9) lies outside the range typed now; the search goes on from x 4* [Widen] ); `jumps` - results beside each other differ by this part of how
 much the goal changes (*Combinations beside each other give results that jump: the program may give another result for the same inputs, and the best may be a lucky run* [Run the best 3 times more] [Use Monte Carlo]); `spread`. `steady` has `goal` {here, worst} and `sent` / `of`: steady is said only
 when all came back, and with what the goal becomes at the worst of them.
 From steer.py, cheap (0.06 s): `Steer.moves()` - under the distances on Run and in Results: *temp is moved mostly by power (66 %) and cool (27 %)*; a leave-one-out of each estimate - *the estimates foretell temp well, rise poorly*; `promise()` beside *converged*: *one more round is expected to better the goal by
