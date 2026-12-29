@@ -274,3 +274,11 @@ def test_results_written_as_a_name_opens_as_it_always_did(tmp_path):
     path = str(tmp_path / "s.svstudy.json")
     _write(path, json.dumps({**_plain_study(), "launcher": {"submit": ["sim"], "results": "res"}}))
     assert studies.load(path).launcher.results.extra == {}
+
+
+def test_the_plan_of_rounds_next_run_next_rounds_and_next_batch_in_stays_in_a_template(tmp_path):
+    d = _run_study(tmp_path / "old")
+    d["next"].update(run="converge", rounds=4, batch_in="runs")
+    path = study_templates.save(str(tmp_path / "tpl"), "t", d, str(tmp_path / "old"))
+    for s in (study_templates.start(path)["study"], setup_file.take(se.new_study("m"), setup_file.load(path)["study"], ["run"])["study"]):
+        assert (s["next"]["run"], s["next"]["rounds"], s["next"]["batch_in"], s["next"]["batch"]) == ("converge", 4, "runs", 152)

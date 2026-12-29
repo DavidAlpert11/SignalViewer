@@ -163,9 +163,17 @@ export async function openStudy(title: string): Promise<string> {
   } catch (e) { return (e as Error).message; }
 }
 
+/** `rel` from the folder `dir`, with its "." and ".." taken out: a table beside the file is the same path as the one
+ *  chosen in the file dialog. */
+export function joinPath(dir: string, rel: string): string {
+  const at = dir.replace(/[\\/]+$/, "").split(/[\\/]/);
+  for (const x of rel.split(/[\\/]/)) { if (x === "..") at.pop(); else if (x && x !== ".") at.push(x); }
+  return at.join(dir.includes("\\") && !dir.includes("/") ? "\\" : "/");
+}
+
 /** A .svsweep that names its tables relative to itself (shipped with the examples, copied elsewhere): made absolute. */
 function resolveIn(doc: SavedStudy, dir: string): SavedStudy {
-  const abs = (p: string) => (!p || /^([a-zA-Z]:)?[\\/]/.test(p) ? p : `${dir}/${p}`);
+  const abs = (p: string) => (!p || /^([a-zA-Z]:)?[\\/]/.test(p) ? p : joinPath(dir, p));
   const fix = (r: unknown): unknown => (r && typeof r === "object"
     ? Object.fromEntries(Object.entries(r as Record<string, unknown>).map(([k, v]) => [k, k === "path" && typeof v === "string" ? abs(v) : Array.isArray(v) ? v.map(fix) : fix(v)]))
     : r);
