@@ -69,7 +69,9 @@ def test_one_press_runs_the_round_and_the_bar_says_the_next(pg, tmp_path):
     assert play.get_attribute("aria-label").startswith("Run 3 runs. Round 1: 3 runs")
     # said once: the title has no size, *Advanced* no settings, the page no second estimate
     assert pg.locator(".rn-answer").inner_text() == "Round 1" and pg.locator(".rn-adv-btn").inner_text() == "Advanced" and pg.locator(".rn-time, .rc-missing").count() == 0
-    assert pg.locator(".sw-run .rc-run").count() == 1 and pg.locator(".rn-top button").count() == 0               # one place to run from
+    assert pg.locator(".sw-run .rc-run").count() == 1 and pg.locator(".rn-top button:not(.rn-run-all)").count() == 0               # one place to run from
+    # beside how many: all the 60 in one press (it comes with the count of everything typed, a moment later - the check above ran before or after it)
+    pg.locator(".rn-top .rn-run-all[data-runs='60']").wait_for()
     disc = pg.locator(".rb-disc").bounding_box()
     assert disc["width"] >= 44 and disc["height"] >= 44
     middle, bar = play.bounding_box(), pg.locator(".rb").bounding_box()
