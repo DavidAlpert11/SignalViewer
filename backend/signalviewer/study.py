@@ -725,11 +725,54 @@ def cmd_merge(a: argparse.Namespace) -> int:
     return EXIT_OK if not failed and not rep["missing"] else EXIT_FAILED
 
 
-COMMANDS.update({"merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap,
+def cmd_running(a: argparse.Namespace) -> int:
+    """What runs in the background on this computer, and what the app's *Runs* window can change of it."""
+    jobs = _loops()[1].jobs
+    try:
+        if a.computer_cores is not None:
+            jobs.set_computer(None if a.computer_cores == "default" else int(a.computer_cores))
+        what: Dict[str, object] = {}
+        if a.runs is not None:
+            what["at_once"] = None if a.runs == "rule" else int(a.runs)
+        if a.cores_per_run is not None:
+            what["cores_per_run"] = a.cores_per_run
+        if a.priority:
+            what["priority"] = a.priority
+        if a.pause or a.go_on:
+            what["paused"] = bool(a.pause)
+        if what or a.stop or a.stop_now:
+            now = jobs.view()["running"]
+            e = next((x for x in now if a.id in (x["id"], x["study"], x.get("name"))), now[0] if a.id is None and len(now) == 1 else None)
+            if e is None:
+                return _err("Say which study: its id, as study-running lists it." if now else "Nothing runs in the background.")
+            if what:
+                jobs.change(e["id"], what)
+            if a.stop or a.stop_now:
+                _loops()[1].stop(studies_load(e["study"]), now=a.stop_now)
+    except ValueError as e2:
+        return _err(str(e2))
+    out = jobs.view()
+    if a.json:
+        print(json.dumps(out, ensure_ascii=False, default=str))
+        return EXIT_OK
+    c = out["computer"]
+    print(f"This computer: {c['cores']} of {c['of']} cores for runs; {out['used']} used now.")
+    for e in out["running"]:
+        print(f"  {e['id']}  {e.get('name')}: {e['state']}, round {e.get('round') or 0}, {e.get('done') or 0} of {e.get('sent') or 0} done, "
+              f"runs at once {e.get('at_once') or 'by the rule'} x {e.get('cores_per_run') or 1} core(s), priority {e.get('priority')}")
+    for e in out["ended"]:
+        print(f"  {e['id']}  {e.get('name')}: ended ({e.get('how')})" + (f" - {e['error'].splitlines()[0]}" if e.get("error") else ""))
+    if not out["running"]:
+        print("Nothing runs in the background.")
+    return EXIT_OK
+
+
+COMMANDS.update({"running": cmd_running, "merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap,
                  "example": cmd_example})
 
 
 HELPS = {
+    "running": "the studies that run in the background on this computer, and how: runs at once, cores per run, priority, pause, stop",
     "rank": "a study's values ranked over its tables (each value's worst case or the Pareto front)",
     "next": "write the next round near the best (W15) and add it to the study's history",
     "status": "a study's rounds, its proposals' states and the best value so far",
@@ -799,6 +842,17 @@ def add_commands(sub, prefix: str = "") -> None:
             p.add_argument("--clean", action=argparse.BooleanOptionalAction, default=None,
                            help="empty the results folder (the files its pattern finds) before each round; "
                                 "default: as the study's results.clean says (always: yes; ask, never: no)")
+    p = add("running")
+    p.add_argument("id", nargs="?", help="the study to change: its id (the list shows it), name or file; not needed when one runs")
+    p.add_argument("--priority", choices=["first", "normal", "free"], help="first: takes what it needs; free: only what nobody else uses")
+    p.add_argument("--runs", metavar="N|rule", help="runs at once (saved in the study too); rule: the cores are shared")
+    p.add_argument("--cores-per-run", type=int, metavar="N", help="cores one run uses (saved in the study too)")
+    p.add_argument("--pause", action="store_true", help="start no new run (those that run finish)")
+    p.add_argument("--go-on", action="store_true", help="start runs again")
+    p.add_argument("--stop", action="store_true", help="stop after the round")
+    p.add_argument("--stop-now", action="store_true", help="end its runs now")
+    p.add_argument("--computer-cores", metavar="N|default", help="the cores of this computer that are for runs (default: every core but one)")
+    p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     p = add("pool")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
@@ -831,7 +885,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["_manage"]:       # the app's own manager process (svcore/launch/manager.py): not a command of the user's
         demo, loop = _loops()
-        return loop.manage(argv[1], {"demo": demo.measure})
+        return loop.manage(argv[1], argv[2] if len(argv) > 2 else "", {"demo": demo.measure})
     a = parser().parse_args(argv)
     return a.fn(a)
 

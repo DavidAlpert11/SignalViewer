@@ -6,6 +6,9 @@ import { useApp } from "../store";
 import { roundsAsk } from "../unsaved";
 import { useEscape } from "./Overlays";
 
+/** What the server says of a round that can go on without the app. */
+type Apart = { background?: boolean; limit?: { rounds?: number; runs?: number; hours?: number } | null };
+
 export default function RoundsCloseDialog() {
   const t = useT();
   const lang = useApp((s) => s.lang);
@@ -19,8 +22,11 @@ export default function RoundsCloseDialog() {
   const answer = (a: "keep" | "stop" | null) => { if (a === "stop") setStopping(true); roundsAsk.answer?.(a); };
   useEscape(() => { if (!stopping) answer(null); }, open);
   if (!open) return null;
+  // what goes on, and when it ends at the latest (`limit` null: the one round)
+  const will = ({ limit }: Apart) => (!limit ? t("rcWillRound") : t("rcWillConverge", { limit: [limit.rounds ? t("rcRounds", { n: limit.rounds }) : "",
+    limit.runs ? t("rcRuns", { n: limit.runs }) : "", limit.hours ? t("rcHours", { n: limit.hours }) : ""].filter(Boolean).join(" / ") }));
   // not offered when the app has to end for an update: that replaces the files the rounds run from
-  const apart = !roundsAsk.ending && roundsAsk.rounds.every((r) => (r as { background?: boolean }).background);
+  const apart = !roundsAsk.ending && roundsAsk.rounds.every((r) => (r as Apart).background);
   const letGo = async () => {
     try { await fetch("/api/sweeps/rounds-release", { method: "POST" }); } catch { /* no server: nothing to let go */ }
     answer("keep");
@@ -34,7 +40,7 @@ export default function RoundsCloseDialog() {
           {roundsAsk.rounds.map((r) => <p key={r.study} className="confirm-text">{t("rcCloseRound", { name: r.name, k: r.round, done: r.done, sent: r.sent, left: r.left })}
             {r.ends_at ? ` ${t("rcCloseEnds", { at: at(r.ends_at) })}` : ""}</p>)}
           <p className="hint">{t(roundsAsk.ending ? "rcCloseEndHint" : "rcCloseHint")}</p>
-          {apart && <p className="hint">{t("rcCloseBackHint")}</p>}
+          {apart && [...new Set(roundsAsk.rounds.map((r) => will(r as Apart)))].map((line) => <p key={line} className="hint rounds-will">{line}</p>)}
         </div>
         <div className="dialog-foot">
           <button className="btn outline" disabled={stopping} onClick={() => answer(null)}>{t("cancel")}</button>

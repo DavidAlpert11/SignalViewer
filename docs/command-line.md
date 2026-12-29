@@ -606,6 +606,8 @@ signalviewer-cli study-choose tune.svstudy.json azimuth=60,distance=1750 --why "
 signalviewer-cli study-report tune.svstudy.json --out page.pdf --name "..."   # the page for the boss, as the app shows it (.html, .pdf, .docx; --full: the whole report)
 signalviewer-cli sweep results.csv --role Kp=param --goal fuel:min --page page.html   # the same page, of a ready table
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
+signalviewer-cli study-running                                    # what the app runs in the background, and how
+signalviewer-cli study-running ID --priority free --runs 2        # also --pause, --go-on, --cores-per-run, --stop-now
 signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
 ```
 

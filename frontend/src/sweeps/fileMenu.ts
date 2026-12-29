@@ -1,5 +1,6 @@
 /* The Sweeps area's file actions (CC1 / CC2): opening a table, a folder, a saved study; saving the study; and the
    top row's File ▾ built from them. Plain functions - the views that use them are SweepsArea and SweepsTools. */
+import { showRunsPage } from "./runsPage";
 import { marked } from "../i18n/drawn";
 import { onStudy } from "./keptStudies";
 import { runMore, runStepOf } from "./goFlow";
@@ -145,6 +146,7 @@ export function jsonWhere(text: string, e: unknown): string {
 
 /** C10: one *Open a saved study* for either kind - a table's `.svsweep` or a study file (`.svstudy.json`). */
 export async function openStudy(title: string): Promise<string> {
+  showRunsPage(false);
   const p = await pickPath({ mode: "open", title, exts: [STUDY_EXT, STUDY_FILE_EXT, ".json"] });
   if (!p) return "";
   try {
@@ -171,6 +173,7 @@ function resolveIn(doc: SavedStudy, dir: string): SavedStudy {
 
 /** Open a .svsweep (a table and its question) by its path - the welcome screen's sweep card. */
 export async function openStudyPath(p: string): Promise<void> {
+  showRunsPage(false);
   const doc = await readSaved(p);
   if (doc.kind !== "signalviewer-sweep") throw new Error("not a study");
   const r = resolveIn(doc, p.replace(/[\\/][^\\/]*$/, ""));

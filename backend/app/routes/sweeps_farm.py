@@ -48,7 +48,7 @@ def launcher_submit(req: SubmitReq):
             out = launcher.submit(s, req.round, dry_run=True)
             out["needs_confirm"] = not req.dry_run
             return out
-        return loop.send(s, lambda: launcher.submit(s, req.round, wait=False, clean=req.clean))
+        return loop.send(s, lambda: launcher.submit(s, req.round, wait=False, clean=req.clean), {"send": "submit", "round": req.round, "clean": req.clean})
     except launcher.LauncherError as e:
         refuse(e)
 
@@ -225,7 +225,7 @@ def launcher_rerun_failed(req: RoundReq):
         fail(400, "The launcher runs only a saved study: save it, then send study_path.")
     s = study_of(req)
     try:
-        return loop.send(s, lambda: launcher.rerun_failed(s, req.round))
+        return loop.send(s, lambda: launcher.rerun_failed(s, req.round), {"send": "rerun", "round": req.round})
     except launcher.LauncherError as e:
         refuse(e)
 
@@ -419,11 +419,72 @@ def rounds_release():
 
 @router.get("/api/sweeps/running")
 def running_list():
-    """What runs in the background on this computer (svcore/launch/jobs.py), and what ended and was not told yet - each as
-    its manager last wrote it."""
+    """What runs in the background on this computer (svcore/launch/jobs.py `view`), and what ended and was not dismissed."""
     jobs.seen()
-    all_ = jobs.entries()
-    return {"running": [e for e in all_ if not e.get("ended_at")], "ended": [e for e in all_ if e.get("ended_at")]}
+    return jobs.view()
+
+
+class ChangeReq(BaseModel):
+    id: str
+    what: Dict[str, Any]                   # {at_once | cores_per_run | priority | paused}
+
+
+@router.post("/api/sweeps/running/set")
+def running_set(req: ChangeReq):
+    """Changed while it runs: taken from the next run that starts."""
+    try:
+        jobs.change(req.id, req.what)
+    except jobs.Unknown as e:
+        fail(404, str(e))
+    except (OSError, ValueError) as e:
+        fail(409, str(e))
+    return jobs.view()
+
+
+class CoresReq(BaseModel):
+    cores: Optional[int] = None            # None: the default again
+
+
+@router.post("/api/sweeps/running/cores")
+def running_cores(req: CoresReq):
+    try:
+        jobs.set_computer(req.cores)
+    except (OSError, ValueError) as e:
+        fail(409, str(e))
+    return jobs.view()
+
+
+FAILED_SHOWN = 5
+
+
+@router.get("/api/sweeps/running/detail")
+def running_detail(id: str):
+    """What runs now in a study of the list (a line of the Runs page opened): {round, going, failed: the last few} - each run
+    with its number, its inputs, how long, and whether it has a log. Read only."""
+    e = jobs.read(id)
+    if e is None:
+        fail(404, "This study is not in the list any more.")
+    s = study_of(StudyReq(study_path=e["study"]))
+    if not s.history:
+        return {"round": 0, "going": [], "failed": []}
+    try:
+        r = launcher.running_round(s) or s.history[-1]
+        st = launcher.status(s, r.round, collect=False, save=False)
+    except (launcher.LauncherError, OSError, ValueError) as err:
+        fail(409, str(err))
+    values = {p.run_id: p.values for p in r.proposals}
+    rdir = launcher.round_dir(s, r)
+
+    def why(x: Dict[str, Any]) -> str:
+        """What it said last (the round's own word for it comes when the round has ended)."""
+        lines = [ln for ln in launcher._tail(launcher.run_log(rdir, x["run_id"]), 5).splitlines() if ln and not ln.startswith("$ ")] if x["log"] else []
+        return str(x.get("reason") or (lines[-1][:200] if lines else f"exit code {x['code']}"))
+
+    def said(x: Dict[str, Any]) -> Dict[str, Any]:
+        return {"run_id": x["run_id"], "run_index": x["run_index"], "values": values.get(x["run_id"], {}), "seconds": x["seconds"],
+                "log": bool(x["log"])}
+    return {"round": r.round, "going": [said(x) for x in st["runs"] if x["state"] == "submitted" and x["live"] == "running"],
+            "failed": [{**said(x), "reason": why(x)} for x in [x for x in st["runs"] if x["state"] == "failed" or x["live"] == "failed"][-FAILED_SHOWN:]]}
 
 
 class SeenReq(BaseModel):
@@ -446,8 +507,9 @@ def rounds_running():
 
 @router.get("/api/sweeps/loop/progress")
 def loop_progress(study_path: str):
+    late = loop.late_of(study_path)
     s = study_of(StudyReq(study_path=study_path))
-    return loop.progress(s)
+    return loop.progress(s, late)
 
 
 @router.post("/api/sweeps/loop/progress")

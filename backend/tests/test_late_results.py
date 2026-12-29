@@ -151,3 +151,29 @@ def test_the_app_closed_while_it_waited_for_the_last_results(tmp_path):
     web.get("/api/sweeps/loop/progress", params={"study_path": path})                  # opened again: nothing is there yet
     _land(tmp_path)
     assert _said(path) == (6, 6, 6, 0, ""), _said(path)
+
+
+def test_a_page_that_asks_while_the_results_are_being_read_goes_on_asking(tmp_path, monkeypatch):
+    """The round was no longer "still looked at" before the study had what landed: an answer made in that moment said neither the results nor that
+    more was coming, and the page stopped asking - six results on the disk and none on the screen."""
+    path = _late(tmp_path)
+
+    def asked():
+        return web.get("/api/sweeps/loop/progress", params={"study_path": path}).json()
+    with pytest.raises(L.LauncherError):                           # nothing is there yet
+        loop.run_round(S.load(path))
+    assert asked()["arriving"]
+    _land(tmp_path)
+    save, meanwhile = S.save, []
+
+    def slow(*a, **k):
+        if not meanwhile:                                       # the page's other request, made while the study is being written
+            meanwhile.append(None)
+            t = threading.Thread(target=lambda: meanwhile.append(asked()))
+            t.start()
+            t.join(60)
+        return save(*a, **k)
+    monkeypatch.setattr(S, "save", slow)
+    asked()
+    said = meanwhile[-1]
+    assert said["arriving"] or said["last"]["back"] == 6, (said["arriving"], said["last"])

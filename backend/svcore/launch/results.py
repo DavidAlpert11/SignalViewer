@@ -578,20 +578,27 @@ class _Look:
                 "queue_gone" if any(x["run_id"] in self.gone for x in self.runs if x["state"] == "missing") else
                 "runs_ended" if self.procs_ended else "results_in")
 
-    def note_late(self, collect: bool) -> None:
+    def note_late(self, collect: bool) -> bool:
         """Whether results of this round may still land (LATE): it ended, and a run that ended well has no file."""
         path, k = os.path.abspath(self.s.path) if self.s.path else "", self.r.round
         if path and self.ended is None and k in LATE.get(path, {}):      # (sent again: its results are looked for anew when it ends)
             LATE[path].pop(k)
         if not path or self.ended is None:
-            return
+            return False
         if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in self.runs):
             # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
             LATE.setdefault(path, {}).setdefault(k, float(self.ended.get("at") or outside.now()) - (LOOK_S if self.ended.get("reason") == "stopped" else 0))
-        elif collect and path in LATE:               # (a look alone says nothing of what the study has)
-            LATE[path].pop(k, None)
-            if not LATE[path]:
-                LATE.pop(path, None)
+        else:
+            return collect and k in LATE.get(path, {})          # (a look alone says nothing of what the study has)
+        return False
+
+    def all_in(self) -> None:
+        """Every result of the round is in the study as it is saved: it is not looked for any more. Not before: an answer made in between said neither
+        the results nor that more was coming, and the page stopped asking."""
+        path = os.path.abspath(self.s.path)
+        LATE.get(path, {}).pop(self.r.round, None)
+        if not LATE.get(path):
+            LATE.pop(path, None)
 
     def to_write(self, snapshot: bool) -> bool:
         """The round's table is to be written: asked for, the round has ended since, a result came after its end, or the user chose otherwise."""
@@ -667,7 +674,7 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
             return status(s, k, collect, save, snapshot)
         x.ended = x.rec.get("ended")
     _say_why(s, x.runs, r.proposals, x.far, x.rdir, x.stopped)
-    x.note_late(collect)
+    came = x.note_late(collect)
     write = collect and x.to_write(snapshot)
     if write:
         x.write()
@@ -682,6 +689,8 @@ def status(s: studies.Study, k: Optional[int] = None, collect: bool = True, save
                 now_rec["collected_at"] = outside.now()
                 now_rec["choice"] = x.choice
                 basics._write_record(x.rdir, now_rec)
+    if came:
+        x.all_in()
     return out
 
 

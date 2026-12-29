@@ -116,7 +116,8 @@ export function StopWhen() {
         onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} /></div>);
   return (
     <details className="lp-stop-when">
-      <summary title={t("lpStopWhen")}>{t("plStop")} <span className="lp-stop-said">{stopSaid(t, stop)}</span> <span aria-hidden="true">▾</span></summary>
+      <summary title={t("lpStopWhen")}>{t("plStop")} <span className="lp-stop-said">{stopSaid(t, stop)}</span>{stop?.max_rounds == null && stop?.max_runs == null && stop?.hours == null
+        && <span className="lp-stop-cap"> · {t("lpSaidCap", { n: 30 })}</span>} <span aria-hidden="true">▾</span></summary>
       <div className="lp-stop-fields">
         {stopField("max_rounds", "lpStopRounds", "lp-stop-rounds")}
         {stopField("max_runs", "lpStopRuns", "lp-stop-runs")}

@@ -2,6 +2,7 @@
 command. What a run is for is not known here."""
 from __future__ import annotations
 
+import datetime
 import os
 import shutil
 import signal
@@ -294,7 +295,17 @@ def managed(s: studies.Study, rdir: str, info: Optional[Dict[str, Any]] = None) 
     if info is None:
         return False
     rec = basics._read_record(rdir)
-    return bool(rec.get("started") and not rec.get("ended") and (rec.get("here") or {}).get("pid") == info["pid"])
+    if not rec.get("started") or rec.get("ended"):
+        return False
+    here = rec.get("here")
+    if here:
+        return here.get("pid") == info["pid"]
+    # a farm's round has no `here`: it is the manager's when it was sent since the manager took the study
+    try:
+        since = datetime.datetime.fromisoformat(info["since"]).timestamp()
+    except (KeyError, TypeError, ValueError):
+        return True
+    return float(rec["started"]) >= since - 1
 
 
 def running_round(s: studies.Study) -> Optional[studies.Round]:

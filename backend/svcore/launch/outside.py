@@ -15,7 +15,9 @@ import concurrent.futures as cf
 import datetime
 import multiprocessing
 import os
+import signal
 import subprocess
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -35,6 +37,27 @@ def behind(pid: int = 0) -> None:
             k.SetPriorityClass(k.GetCurrentProcess(), 0x00004000)
     except (OSError, AttributeError):                        # (it ended already, or is not ours: it runs as it is)
         pass
+
+
+WINDOWS_WORKERS = 61                    # Windows waits for no more processes than this at once: a pool of more raises
+
+
+def _worker() -> None:
+    """A pool's worker: below normal, and gone when the program that made the pool is - killed, it would leave its workers
+    running their runs, and the next press would start the same runs again."""
+    behind()
+    parent = multiprocessing.parent_process()
+    if parent is not None:
+        threading.Thread(target=_end_with, args=(parent,), daemon=True).start()
+
+
+def _end_with(parent: Any) -> None:
+    parent.join()
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(os.getpid())], capture_output=True, timeout=20, **quiet())     # itself and its run
+    elif os.getpgrp() == parent.pid:
+        os.killpg(0, signal.SIGKILL)                    # the manager led a group of its own: its workers and what they started
+    os._exit(1)
 
 
 def quiet(shown: bool = False) -> Dict[str, Any]:
@@ -86,7 +109,9 @@ class Outside:
         return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, shell=False, timeout=timeout, **quiet())
 
     def pool(self, workers: int) -> cf.Executor:
-        return cf.ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"), initializer=behind)       # the same on every OS; safe from a server thread
+        if sys.platform == "win32":
+            workers = min(workers, WINDOWS_WORKERS)
+        return cf.ProcessPoolExecutor(max_workers=workers, mp_context=multiprocessing.get_context("spawn"), initializer=_worker)       # the same on every OS; safe from a server thread
 
 
 _IT = Outside()
