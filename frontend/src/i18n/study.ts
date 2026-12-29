@@ -614,7 +614,6 @@ export const en = {
   rcRound1Mc: "{sets} combinations × {combos} scenarios × {samples} samples = {runs} runs",
   rcRoundN: "Round {k}",
   rcRun: "Run round {k}",
-  rcMissingList: "Missing:",
   rcWhich: "Which scenarios each combination runs in",
   rcOther: "Other ways to run",
   lpStartOverBtn: "Start over…",
