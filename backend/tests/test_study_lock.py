@@ -112,6 +112,21 @@ def test_writers_do_not_lose_each_other(study):
     assert {f"x{i}" for i in range(5)} <= set(studies.load(study).search.params)
 
 
+def test_a_mark_that_somebody_reads_this_moment_is_still_taken_away(study, monkeypatch):
+    """Windows: a file somebody has open cannot be deleted. The mark of a save that is over stayed, and the next ones wrote with no lock after 5 s."""
+    real, no = os.unlink, []
+
+    def held(f, *a, **k):
+        if str(f).endswith(".saving") and len(no) < 5:
+            no.append(f)
+            raise PermissionError(13, "held by another program", f)
+        return real(f, *a, **k)
+    monkeypatch.setattr(os, "unlink", held)
+    with study_lock.writing(study):
+        pass
+    assert len(no) == 5 and not [f for f in os.listdir(os.path.dirname(study)) if f.endswith(".saving")]
+
+
 def test_what_was_shown_is_what_is_written(study):
     """Write next: the study was changed by another program after the table was shown - said, not written."""
     up = loop.upcoming(studies.load(study))

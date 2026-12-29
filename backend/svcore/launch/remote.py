@@ -695,6 +695,9 @@ def take_back(path: str) -> None:
     if not _silent(got, job):
         raise NotDone("alive", name=run.get("computer") or study_lock.plain(lock.get("host"), 80), seconds=int(SILENT_S))
     study_lock._remove_dead(study_lock.lock_file(path), lock)
+    # it may have fallen asleep in the middle of a save, the lock looked at already: without its new file there is nothing to put in the study's place
+    for f in atomic.unfinished(os.path.dirname(path), lock.get("pid")):
+        _unlink(f)
     _unlink(study_lock._stop_file(path))
     if (manager.read_state(path) or {}).get("token") == lock.get("token"):
         manager._remove(path)

@@ -33,8 +33,11 @@ def test_hover_moves_a_ghost_on_the_map(pg):
     pg.wait_for_function("window.__sv.state().pointer !== null")
     t = pg.evaluate("window.__sv.state().pointer.t")
     assert 100 < t < 200                                        # the time under the pointer, cursors on
-    pg.wait_for_timeout(500)
-    assert mp.screenshot() != before                            # the ghost is drawn on the map
+    for _ in range(40):                                         # the ghost is drawn on the map (a slow machine takes its time)
+        pg.wait_for_timeout(250)
+        if mp.screenshot() != before:
+            break
+    assert mp.screenshot() != before
     c = pg.evaluate("window.__sv.state().cursor")
     assert c["t1"] == 60 and pg.evaluate("window.__sv.state().past.length") == past   # no cursor move, no undo step
     pg.mouse.move(5, 5)                                         # leaving the plot: the ghost goes

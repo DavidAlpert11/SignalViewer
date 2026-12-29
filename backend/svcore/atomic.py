@@ -10,11 +10,12 @@ launcher's records, exported files) - one way to write a file whole. No imports 
 app.userreaders need it too and app.common imports them.
 """
 import os
+import re
 import shutil
 import threading
 import time
 from contextlib import contextmanager
-from typing import IO, Callable, Dict, Iterator, Optional, Union
+from typing import IO, Callable, Dict, Iterator, List, Optional, Union
 
 
 def _tmp_for(path: str) -> str:
@@ -23,6 +24,14 @@ def _tmp_for(path: str) -> str:
     d, name = os.path.split(path)
     root, ext = os.path.splitext(name)
     return os.path.join(d, f".{root}.{os.getpid()}-{threading.get_ident()}.tmp{ext}")
+
+
+def unfinished(folder: str, pid: object) -> List[str]:
+    """The new files (`_tmp_for`) a process has not put in their places yet, in this folder."""
+    try:
+        return [os.path.join(folder, n) for n in os.listdir(folder) if re.fullmatch(rf"\..+\.{int(str(pid))}-\d+\.tmp(\.\w+)?", n)]
+    except (OSError, ValueError):
+        return []
 
 
 def read_text(path: str, encoding: str = "utf-8", errors: str = "strict") -> str:

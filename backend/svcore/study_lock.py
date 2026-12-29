@@ -472,6 +472,19 @@ def answered(study_path: str) -> None:
         pass
 
 
+def _let_go(file: str) -> None:
+    """Our mark taken away. Windows does not delete a file somebody has open - and who waits for it reads it again and again: tried until it is gone,
+    or the next one waited its whole time for nobody and then wrote with no lock at all (lines of *What ran* were lost so)."""
+    for _ in range(100):
+        try:
+            os.unlink(file)
+            return
+        except FileNotFoundError:
+            return
+        except OSError:
+            time.sleep(0.01)
+
+
 @contextmanager
 def writing(study_path: str) -> Iterator[None]:
     """Read, merge and write the study file with no other writer in between (threads and programs). Waits a few
@@ -526,10 +539,7 @@ def writing(study_path: str) -> Iterator[None]:
         finally:
             depth.pop(path, None)
             if made:
-                try:
-                    os.unlink(file)
-                except OSError:
-                    pass
+                _let_go(file)
 
 
 def leftovers(folder: str) -> List[str]:

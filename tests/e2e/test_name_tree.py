@@ -137,7 +137,10 @@ def test_made_signal_renamed_deleted_and_grouped_from_the_list(pg):
     pg.reload(); pg.wait_for_selector(".app")
     pg.wait_for_function("window.__sv.state().runs.some((r) => r.format === 'derived') && !!window.__sv.state().ws.tabs[0].plots[0]")
     settled(pg)                                                    # the session put back first
+    sig(pg, "twice").wait_for()                                     # ... and its list is drawn
+    pg.wait_for_timeout(1000)
     pg.evaluate("() => window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].signals = [{sig: 'derived/twice', color: '#3D8BFD', width: 1.5, scale: 1, offset: 0}]; return ws; })")
+    pg.locator(".plot").first.locator("text=twice").first.wait_for()                         # it is drawn, before it is renamed
     # rename: the plot follows
     sig(pg, "twice").click(button="right")
     menu_item(pg, "Rename")

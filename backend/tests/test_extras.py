@@ -135,24 +135,44 @@ def test_h5_export_names_its_extra(tmp_path, monkeypatch):
     assert not (tmp_path / "o.h5").exists()
 
 
-def test_windows_on_arm_says_so(tmp_path, monkeypatch):
+ON_ARM = """
+import platform, sys
+class NoArrow:                                                  # not there from the start, as on such a computer: hidden once pandas had loaded
+    def find_spec(self, name, path=None, target=None):          # half of it, pandas looked for the rest of it in the middle of a file
+        if name.split(".")[0] == "pyarrow":
+            raise ModuleNotFoundError(f"No module named {name!r}", name=name)
+sys.meta_path.insert(0, NoArrow())
+platform.machine = lambda: "ARM64"
+from app.filecheck import LoadError
+from app.store import Store
+import svcore.extras as ex
+try:
+    Store().open_file(sys.argv[1])
+except LoadError as e:
+    print(e)
+print("other:", ex.missing("Reading MATLAB v7.3 files", "hdf5"))
+print("signals:", *Store().open_file(sys.argv[2]).run.signals)
+"""
+
+
+def test_windows_on_arm_says_so(tmp_path):
     """Windows on ARM (a native ARM64 Python) gets no pyarrow: Parquet says why and which Python has it; CSV
     still reads (the pandas parser)."""
-    import platform
+    import subprocess
+    import sys
     import pyarrow as pa
     import pyarrow.parquet as pq
-    import svcore.extras as ex
     p = tmp_path / "t.parquet"
     pq.write_table(pa.table({"time": [0.0, 1.0], "x": [1.0, 2.0]}), str(p))
-    monkeypatch.setattr(platform, "machine", lambda: "ARM64")
-    hide(monkeypatch, "pyarrow", "pyarrow.parquet", "pyarrow.csv")
-    with pytest.raises(LoadError) as e:
-        Store().open_file(str(p))
-    m = str(e.value)
+    backend = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    r = subprocess.run([sys.executable, "-c", ON_ARM, str(p), os.path.abspath(os.path.join(EX, "run_012.csv"))], cwd=backend,
+                       env={**os.environ, "PYTHONPATH": backend}, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+    assert r.returncode == 0, r.stderr
+    m, rest = r.stdout.split("other:")
+    other, signals = rest.split("signals:")
     assert "not available for Windows on ARM" in m and "pyarrow" in m and "x64 Python" in m
-    assert "Windows on ARM" not in ex.missing("Reading MATLAB v7.3 files", "hdf5")    # h5py has ARM builds
-    lr = Store().open_file(os.path.join(EX, "run_012.csv"))
-    assert any(n.startswith("Speed") for n in lr.run.signals)
+    assert "Windows on ARM" not in other                         # h5py has ARM builds
+    assert "Speed" in signals
 
 
 def test_full_package_opens_its_own_window_on_windows_and_macos():

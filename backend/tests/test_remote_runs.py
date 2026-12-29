@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from test_night import make, say, started, until
+from test_night import make, power_cut, say, started, until
 from test_rounds_manager import look, over, press, ran
 
 from app.main import app
@@ -381,7 +381,7 @@ def test_a_dead_manager_is_said_and_taken_back(far, monkeypatch):
     until(lambda: (look(p)["now"] or {}).get("done") == 2 and row(p))
     r = client.post("/api/sweeps/computers/take-back", json={"study_path": p})
     assert r.status_code == 409 and "sign of life" in r.json()["detail"] and lock(p)["pid"] == pid      # alive: never
-    os.killpg(pid, signal.SIGKILL)
+    power_cut(pid)
     gone(pid)
     assert look(p)["running"] and press(p).status_code == 409                    # by itself nothing is taken over
     quick(monkeypatch)
@@ -582,6 +582,28 @@ def test_a_manager_that_wakes_up_writes_nothing_and_starts_nothing(far, monkeypa
         time.sleep(0.5)
         assert Path(p).read_bytes() == before and (far["share"] / "a" / "started.txt").read_text() == had
         assert not lock(p) and not (far["share"] / "a" / ".night.svstudy.json.saving").exists()
+
+
+def test_one_that_fell_asleep_in_the_middle_of_a_save_has_nothing_to_put_in_its_place(far, monkeypatch):
+    """1: the lock was looked at, the new file is written, and the computer sleeps: as it wakes the file would take the study's place."""
+    from svcore import atomic
+    p = study(far["share"] / "a", sleep={"1": 60})
+    ran(p)
+    pid = lock(p)["pid"]
+    until(lambda: row(p))
+    os.kill(pid, signal.SIGSTOP)
+    try:
+        new = far["share"] / "a" / f".night.svstudy.{pid}-12345.tmp.json"
+        new.write_text("{}")
+        assert atomic.unfinished(str(far["share"] / "a"), pid) == [str(new)] and atomic.unfinished(str(far["share"] / "a"), pid + 1) == []
+        with monkeypatch.context() as m:
+            m.setattr(remote, "SILENT_S", 1.0)
+            until(lambda: (row(p) or {}).get("can_take_back"))
+            loop.take_back(p)
+        assert not new.exists()
+    finally:
+        os.kill(pid, signal.SIGCONT)
+    gone(pid)
 
 
 def test_stop_pressed_while_it_starts_is_heard_there(far):

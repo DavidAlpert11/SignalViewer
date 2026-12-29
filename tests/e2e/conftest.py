@@ -92,14 +92,20 @@ STANDS = """() => { const s = window.__svStudy?.state?.(), p = s?.loopProgress; 
     toasts: [...document.querySelectorAll('.toast')].map((x) => x.innerText), dialog: document.querySelector('[role=dialog]')?.innerText, bar: document.querySelector('.rb')?.innerText }; }"""
 
 
+PAGE = """() => { const s = window.__sv?.state?.(), said = (q) => [...document.querySelectorAll(q)].map((x) => x.innerText.slice(0, 300)); return { url: location.pathname, area: s?.area, busy: s?.busy,
+  runs: s?.runs?.map((r) => `${r.id} ${r.format} ${r.signals?.length}`), plots: s?.ws?.tabs?.flatMap((t) => t.plots.map((p) => p.signals.map((x) => x.sig))),
+  made: s?.runs?.filter((r) => r.format === 'derived').flatMap((r) => r.signals.map((x) => x.id)), jobs: said('.job'), toasts: said('.toast'), dialogs: said('.dialog'), menus: said('.menu.ctx') }; }"""
+
+
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
-    """A test of Sweeps that failed says where the study stood: a wait that ran out on GitHub's machine only said that it did."""
+    """A test that failed says where the page stood, and the study: a wait that ran out on GitHub's machine only said that it did."""
     rep = (yield).get_result()
     pg = getattr(item, "funcargs", {}).get("pg")
     if call.when != "call" or not rep.failed or pg is None:
         return
     try:
+        rep.sections.append(("where the page stood", json.dumps(pg.evaluate(PAGE), ensure_ascii=False)[:4000]))
         stood = pg.evaluate(STANDS)
         if stood:
             rep.sections.append(("where the study stood", json.dumps(stood, ensure_ascii=False)[:6000]))

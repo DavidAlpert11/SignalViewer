@@ -72,6 +72,13 @@ def runner(p, code="loop.run_round(studies.load(sys.argv[1]))"):
                             cwd=BACKEND, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, start_new_session=True)
 
 
+def power_cut(group):
+    """Everything of it at one moment: stopped first, or a run dies a moment before its manager, which still writes down that it failed (macOS)."""
+    os.killpg(group, signal.SIGSTOP)
+    time.sleep(0.1)
+    os.killpg(group, signal.SIGKILL)
+
+
 def until(f, s=40):
     end = time.time() + s
     while time.time() < end:
@@ -86,7 +93,7 @@ def kill(proc):
     if os.name == "nt":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=20)
     else:
-        os.killpg(proc.pid, signal.SIGKILL)                   # a power cut: the runs go with it
+        power_cut(proc.pid)                                   # the runs go with it
     proc.wait(20)
 
 

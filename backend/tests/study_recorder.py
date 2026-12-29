@@ -74,6 +74,9 @@ PER_RUN = {"submit_mode": "run", "local_workers": 1, "submit": [sys.executable, 
            "params_template": PARAMS % "", "results": {"dir": "{{round_dir}}/results", "pattern": "*.csv"}}
 BY_WORDS = {"submit_mode": "run", "local_workers": 1, "submit": [sys.executable, "words.py", "{{results_dir}}", "{{param_count}}", "{{param_pairs}}"],
             "workdir": {"folder": "{{study_dir}}"}, "results": {"dir": "{{study_dir}}/results", "pattern": "A*.csv"}}
+# a round that always waits for its whole time limit. With real programs (SV_REAL_RUNS) a busy computer needs more than a second to start one: more there,
+# and written down as the 1 it was in 1.64
+LIMIT_S = 15 if os.environ.get("SV_REAL_RUNS") else 1
 # way of running -> (the launcher block, the study's other keys, what is done after round 1)
 WAYS = {
     "a run's own command": (PER_RUN, {}, ("round", "rerun")),
@@ -87,7 +90,7 @@ WAYS = {
     "results of a time series": ({**PER_RUN, "params_template": PARAMS % ', "series": 1', "results": {"glob": "results/{{run_id}}.csv", "format": "csv_series", "reduce": {"y": "last(x)"}}}, {}, ()),
     "a run that writes nothing": ({**PER_RUN, "params_template": PARAMS % ', "lost": 1'}, {}, ("round", "rerun")),
     "a wrapper": ({**PER_RUN, "submit_mode": "round", "local_workers": None, "run_as": "wrapper", "submit": [sys.executable, "{{study_dir}}/list.py", "{{params_files}}"]}, {}, ("round",)),
-    "a launcher that gets the round": ({**PER_RUN, "submit_mode": "round", "local_workers": None, "submit": [sys.executable, "{{study_dir}}/list.py", "{{params_files}}"], "status": {"timeout_s": 1, "settle_s": 0}}, {}, ()),
+    "a launcher that gets the round": ({**PER_RUN, "submit_mode": "round", "local_workers": None, "submit": [sys.executable, "{{study_dir}}/list.py", "{{params_files}}"], "status": {"timeout_s": LIMIT_S, "settle_s": 0}}, {}, ()),
     "a farm's command per run": ({**PER_RUN, "local_workers": None, "poll": {"command": [sys.executable, "-c", "print('nothing waits')"], "every_s": 1}, "submit_returns": "queued", "status": {"settle_s": 0}}, {}, ()),
     "his own merge program": ({**PER_RUN, "merge": {"by": "command", "command": [sys.executable, "{{study_dir}}/merge.py", "{{results_dir}}", "{{out}}"]}}, {}, ("round",)),
     "samples, a run each": ({**PER_RUN, "submit": [sys.executable, "{{study_dir}}/samples.py", "{{results_file}}", "{{seed}}", "1", "{{a}}"], "params_template": None}, {"monte_carlo": {"count": 3}}, ("round",)),
@@ -127,6 +130,8 @@ class Plain:
     def __call__(self, v, key=""):
         if key in TIMES:
             return bool(v) or isinstance(v, (int, float)) and not isinstance(v, bool)          # (that it was said; not how much)
+        if key == "timeout_s" and v == LIMIT_S:
+            return 1
         if isinstance(v, dict):
             return {self.text(str(k)): self(x, k) for k, x in v.items()}
         if isinstance(v, (list, tuple)):
