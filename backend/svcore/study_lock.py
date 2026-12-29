@@ -122,6 +122,22 @@ def other_boot(said: Any) -> bool:
     return bool(said and boot() and said != boot())
 
 
+def _booted() -> Optional[float]:
+    """When the computer started, by its clock - Windows, which does not name a start (`boot`). None: elsewhere."""
+    if os.name != "nt":
+        return None
+    import ctypes
+    ticks = ctypes.windll.kernel32.GetTickCount64          # type: ignore[attr-defined]
+    ticks.restype = ctypes.c_ulonglong
+    return time.time() - ticks() / 1000.0
+
+
+def _before_boot(info: Dict[str, Any]) -> bool:
+    """The lock was written before the computer last started (a minute of the clock being set is allowed for)."""
+    booted, at = _booted(), info.get("at")
+    return bool(booted and isinstance(at, (int, float)) and at < booted - 60)
+
+
 def _born(pid: int) -> Optional[str]:
     """When the process started, as the system says it: a process number is given again after a restart. None: not
     known here (then the number alone decides)."""
@@ -174,7 +190,11 @@ def _dead(file: str, info: Dict[str, Any]) -> bool:
     if not _pid_alive(pid):
         return True
     born = _born(pid)
-    return bool(born and info.get("born") and born != info["born"])
+    if born:
+        return bool(info.get("born") and born != info["born"])
+    # the number is a process's that may not be read (after a restart: a service's), where the writer's was: dead only if
+    # the lock is older than this start too - another user's live runner may not be read either, and stays
+    return bool(info.get("born") and _before_boot(info))
 
 
 def _remove_dead(file: str, info: Dict[str, Any]) -> None:
@@ -287,7 +307,7 @@ def acquire(study_path: str, round_: Optional[int] = None) -> str:
     """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes."""
     file = lock_file(study_path)
     token = f"{os.getpid()}-{time.time_ns()}"
-    info = {"by": who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "boot": boot(), "token": token,
+    info = {"by": who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "boot": boot(), "at": time.time(), "token": token,
             "since": datetime.datetime.now().isoformat(timespec="seconds"), "round": round_}
     for _ in range(100):
         try:

@@ -31,6 +31,9 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     _add_table(pg, tmp_path, "hw.csv", 2)
     # side by side on key columns: Data's merge card, in sight with two tables
     pg.locator(".sw-merge").wait_for()
+    # FIN-1 A1: put together already on the way in - said, and not offered a second time (it made "(2)")
+    pg.wait_for_selector(".sw-merge-made:has-text('sim + hw')")
+    assert pg.locator(".sw-merge-go").is_disabled()
     pg.locator(".sw-merge input[value=join]").check()
     boxes = pg.locator(".tp-merge-tables input")
     boxes.nth(0).uncheck()

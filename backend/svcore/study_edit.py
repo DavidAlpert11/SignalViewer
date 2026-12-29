@@ -370,10 +370,9 @@ def _write_values(d: Study, name: str, role: str, text: str) -> None:
         if isinstance(g, dict):
             g.setdefault(name, START_COUNT)
         if role == "option":
-            vals = [_said(values_reader.plain(v)) for v in (run_pool.parse_values(text) if text else [])]
             if not isinstance(d.get("options"), dict):
                 d["options"] = {"column": name, "values": {}}
-            _option_values(d["options"], name, vals)
+            option_values(d["options"], name, text)
         return
     t = _table(d)
     t.setdefault("roles", {})[name] = "scenario"
@@ -389,6 +388,11 @@ def _write_values(d: Study, name: str, role: str, text: str) -> None:
         if "ranges" in st and not any(st["ranges"].values()):
             st.pop("ranges")
         scen[name] = [values_reader.plain(v) for v in run_pool.parse_values(text)] if text else []
+
+
+def option_values(tree: Dict[str, Any], name: str, text: str) -> None:
+    """The tree's branches for an option column follow the values typed."""
+    _option_values(tree, name, [_said(values_reader.plain(v)) for v in (run_pool.parse_values(text) if text else [])])
 
 
 def _option_values(node: Dict[str, Any], name: str, vals: List[str]) -> bool:

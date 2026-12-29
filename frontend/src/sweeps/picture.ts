@@ -15,7 +15,7 @@ export interface Line { star: boolean; /** the chosen one's: whole, in ink */ ch
 export interface Dots { x: ArrayLike<number>; y: ArrayLike<number>; /** 1 holds, 0 does not, -1 not judged */ ok: ArrayLike<number>; colour?: ArrayLike<number>; /** whose number each dot is */ id?: ArrayLike<number> }
 export interface Limit { op: string; value: number }
 export interface PictureXY { kind: "xy"; /** the two kinds of point in words, where a limit judges them: filled meet every one, hollow break one */ legend?: { holds: string; breaks: string }; /** a table with no program: nothing was sent that could come back */ blank?: boolean; x: string; y: string; ticks: { v: number; label: string }[]; dots: Dots; lines: Line[]; marks: Mark[]; limits: Limit[]; xLimits?: Limit[]; lost: number[] }
-export interface PictureRows { kind: "rows"; rows: { name: string; down: boolean; values: ArrayLike<number>; ok: ArrayLike<number>; limits: Limit[]; marks: Mark[] }[] }
+export interface PictureRows { kind: "rows"; legend?: PictureXY["legend"]; rows: { name: string; down: boolean; values: ArrayLike<number>; ok: ArrayLike<number>; limits: Limit[]; marks: Mark[] }[] }
 export type Picture = PictureXY | PictureRows;
 export interface Draw { w: number; h: number; ink: (name: string) => string; words: { limit: string; lost: string }; /** px of the page's text (13 at the default size) */ px?: number }
 
@@ -157,18 +157,7 @@ function drawXY(p: PictureXY, d: Draw): string {
     text(s.left - 8 * k, y + 4 * k, fmtValue(c.value), { anchor: "end", ink: "ink" });
     text(p.ticks.length > 1 ? (s.x(p.ticks[0].v) + s.x(p.ticks[1].v)) / 2 : s.left + 30 * k, y - 7 * k, d.words.limit, { anchor: "middle", ink: "ink", halo: true });
   }
-  // the two kinds in words, under the axis at its start: only those the picture has
-  if (p.legend) {
-    const has = new Set(Array.from(p.dots.ok));
-    let x = 0;
-    for (const [there, hollow, words] of [[has.has(1), false, p.legend.holds], [has.has(0), true, p.legend.breaks]] as const) {
-      if (!there) continue;
-      const y = d.h - 5 * k, he = HE.test(words), w = words.length * 6 * k;
-      out.push(`<circle data-legend="${hollow ? "breaks" : "holds"}" cx="${n1(x + 5 * k)}" cy="${n1(y - 4 * k)}" r="${n1(3.6 * k)}" ${hollow ? `fill="none" stroke="${d.ink("muted")}" stroke-width="${n1(1.4 * k)}"` : `fill="${d.ink("ok")}"`}/>`);
-      text(x + 13 * k + (he ? w : 0), y, words, { anchor: he ? "end" : "start" });
-      x += 13 * k + w + 16 * k;
-    }
-  }
+  if (p.legend) legend(d, out, text, k, p.legend, p.dots.ok);
   // each line is one combination with only this input moved: broken where a run is missing (T3.4)
   const ends: number[] = [];
   for (const l of [...p.lines].sort((a, b) => Number(a.star) * 2 + Number(!!a.check) - Number(b.star) * 2 - Number(!!b.check))) {
@@ -203,9 +192,22 @@ function drawXY(p: PictureXY, d: Draw): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, IBM Plex Sans Hebrew, system-ui, sans-serif" width="${d.w}" height="${d.h}" viewBox="0 0 ${d.w} ${d.h}" data-points="${count}" data-dense="${p.dots.x.length > EACH_DOT ? 1 : 0}">${out.join("")}</svg>`;
 }
 
+/** The two kinds of point in words, under the picture at its start: only those it has. */
+function legend(d: Draw, out: string[], text: ReturnType<typeof pen>["text"], k: number, words: NonNullable<PictureXY["legend"]>, ok: ArrayLike<number>): void {
+  const has = new Set(Array.from(ok));
+  let x = 0;
+  for (const [there, hollow, word] of [[has.has(1), false, words.holds], [has.has(0), true, words.breaks]] as const) {
+    if (!there) continue;
+    const y = d.h - 5 * k, he = HE.test(word), w = word.length * 6 * k;
+    out.push(`<circle data-legend="${hollow ? "breaks" : "holds"}" cx="${n1(x + 5 * k)}" cy="${n1(y - 4 * k)}" r="${n1(3.6 * k)}" ${hollow ? `fill="none" stroke="${d.ink("muted")}" stroke-width="${n1(1.4 * k)}"` : `fill="${d.ink("ok")}"`}/>`);
+    text(x + 13 * k + (he ? w : 0), y, word, { anchor: he ? "end" : "start" });
+    x += 13 * k + w + 16 * k;
+  }
+}
+
 /** Three goals or more: a line for each, every combination a stroke on it, left is better. */
 function drawRows(p: PictureRows, d: Draw): string {
-  const { out, k, text, mark } = pen(d), left = 110 * k, right = d.w - 24 * k, each = (d.h - 20 * k) / Math.max(1, p.rows.length);
+  const { out, k, text, mark } = pen(d), left = 110 * k, right = d.w - 24 * k, each = (d.h - (p.legend ? 40 : 20) * k) / Math.max(1, p.rows.length);
   let count = 0;
   p.rows.forEach((r, j) => {
     const y = 10 * k + each * (j + 0.42);
@@ -220,11 +222,17 @@ function drawRows(p: PictureRows, d: Draw): string {
     const at = new Map<string, number>();
     for (let i = 0; i < r.values.length; i++) if (Number.isFinite(r.values[i])) { const key = `${r.ok[i]}|${Math.round(x(r.values[i]))}`; at.set(key, (at.get(key) ?? 0) + 1); if (!j) count += 1; }
     const most = Math.max(1, ...at.values());
-    for (const [key, n] of at) { const [ok, px] = key.split("|"); out.push(`<rect x="${px}" y="${n1(y - 7 * k)}" width="1.4" height="${n1(14 * k)}" fill="${d.ink(ok === "1" ? "ok" : "muted")}" opacity="${n1(0.45 + 0.5 * (Math.log(n + 1) / Math.log(most + 1)))}"/>`); }
+    // (one that breaks a limit is a hollow point, as in the other pictures; the rest a stroke)
+    for (const [key, n] of at) {
+      const [ok, px] = key.split("|"), dark = n1(0.45 + 0.5 * (Math.log(n + 1) / Math.log(most + 1)));
+      out.push(ok === "0" ? `<circle data-hollow="1" cx="${px}" cy="${n1(y)}" r="${n1(3.4 * k)}" fill="none" stroke="${d.ink("muted")}" stroke-width="${n1(1.4 * k)}" opacity="${dark}"/>`
+        : `<rect x="${px}" y="${n1(y - 7 * k)}" width="1.4" height="${n1(14 * k)}" fill="${d.ink(ok === "1" ? "ok" : "muted")}" opacity="${dark}"/>`);
+    }
     for (const c of r.limits) { out.push(`<line x1="${n1(x(c.value))}" x2="${n1(x(c.value))}" y1="${n1(y - 14 * k)}" y2="${n1(y + 14 * k)}" stroke="${d.ink("ink-strong")}" stroke-width="2"/>`); text(x(c.value) + 4 * k, y - 16 * k, `${d.words.limit} ${fmtValue(c.value)}`, { ink: "ink" }); }
     text(left - 12 * k, y + 4 * k, r.name, { anchor: "end", ink: "ink-strong", bold: true });
     const below: number[] = [];
     r.marks.forEach((m) => { const mx = x(m.x), close = below.some((q) => Math.abs(q - mx) < 44 * k); below.push(mx); mark(mx, y + (close ? 13 * k : 0), m); if (m.text) text(mx, y + (close ? 42 : 28) * k, m.text, { anchor: "middle", ink: "ink-strong", bold: m.kind === "star", halo: true }); });
   });
+  if (p.legend) legend(d, out, text, k, p.legend, p.rows[0]?.ok ?? []);
   return `<svg xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans, IBM Plex Sans Hebrew, system-ui, sans-serif" width="${d.w}" height="${d.h}" viewBox="0 0 ${d.w} ${d.h}" data-points="${count}">${out.join("")}</svg>`;
 }

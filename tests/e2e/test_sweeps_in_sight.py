@@ -198,9 +198,9 @@ def test_run_tabs_advanced_and_their_keys(pg):
     button.focus()
     pg.keyboard.press("Enter")
     groups = pg.locator(".rn-adv h4").all_inner_texts()
-    for name in ("How many at once", "If a run fails", "Where it runs", "Reading the results", "How rounds are chosen"):
+    for name in ("If a run fails", "Where it runs", "Reading the results", "How rounds are chosen"):
         assert name in groups, groups
-    at = [groups.index(n) for n in ("How many at once", "If a run fails", "Where it runs", "Reading the results", "How rounds are chosen")]
+    at = [groups.index(n) for n in ("If a run fails", "Where it runs", "Reading the results", "How rounds are chosen")]
     assert at == sorted(at), groups
     _shots(pg, "advanced-en", (1280, 1920))
     pg.keyboard.press("Escape")

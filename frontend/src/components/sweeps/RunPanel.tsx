@@ -191,6 +191,8 @@ function useStopped(k: number, table: TableState): Stop {
 function TryOne({ table, missing, main, onTried }: { table: TableState; missing: boolean; main: boolean; onTried: (r: TryRun | "running" | null) => void }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
+  const file = useSweeps((s) => s.common.path), dirty = useStudyPanel((s) => isUnsaved(s));
+  const saves = !file || dirty;                       // (FIN-1 A11: the press saves the study first, and says so)
   const go = async () => {
     if (isUnsaved() || !useSweeps.getState().common.path) { if (!(await saveStudyDialog(t, "run"))) return; }
     const path = useSweeps.getState().common.path;
@@ -207,29 +209,7 @@ function TryOne({ table, missing, main, onTried }: { table: TableState; missing:
     if (!missing) void go();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the request is taken once
   }, [asked]);
-  return <button className={`btn ${main ? "primary" : "outline"} su-try`} disabled={busy || missing} title={t("suTryTip")} onClick={() => { void go(); }}>{t(busy ? "suTryBusy" : "rnTry")}</button>;
-}
-
-/** SX2: the space as Columns defines it - read only here (each round takes from it; it is edited in Columns). */
-function SpaceSummary() {
-  const t = useT();
-  const lang = useApp((s) => s.lang);
-  const study = useSweeps((s) => s.common.study)!;
-  const path = useSweeps((s) => s.common.path);
-  const { pool } = usePool(study, path);
-  const cols = planColumns(study).filter((c) => (c.role === "param" || c.role === "hold") && c.text);
-  if (!cols.length) return null;
-  const r = readiness(study);
-  const runs = pool?.runs ?? r.fullRuns;
-  return (
-    <div className="rc-space" aria-label={t("rcSpace")} title={t("rcSpaceHint")}>
-      <span className="su-row"><b>{t("rcSpace")}</b>{runs !== null && runs !== undefined && <span className="card-meta rc-space-runs">{t("rcSpaceRuns", { runs: fmtInt(runs, lang) })}</span>}
-        <button className="linklike rc-space-edit" onClick={() => useSweeps.setState({ part: "setup" })}>{t("rcSpaceEdit")} →</button></span>
-      <ul className="rc-space-list">
-        {cols.map((c) => <li key={c.name} data-col={c.name} className={c.role === "hold" ? "hold" : ""}><bdi dir="ltr"><b>{c.name}</b>: <code>{c.text}</code></bdi></li>)}
-      </ul>
-    </div>
-  );
+  return <button className={`btn ${main ? "primary" : "outline"} su-try`} disabled={busy || missing} title={t("suTryTip")} onClick={() => { void go(); }}>{t(busy ? "suTryBusy" : saves ? "rnTrySaves" : "rnTry")}</button>;
 }
 
 /** SX2: what round 1 runs, one count wherever it is said (the guide, Next runs, the Map): the start grid, or what
@@ -452,7 +432,7 @@ function RoundsMore({ k, table }: { k: number; table: TableState }) {
     <>
       <AfterThis first={first} typed={!!table.next.t?.typed} />
       {options && <section><Branches /></section>}
-      <section className="rc-round-more" data-group="scenarios" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
+      <section className="rc-round-more" data-group="scenarios" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /></section>
       <OtherWays table={table} />
     </>
   );

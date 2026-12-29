@@ -62,8 +62,8 @@ export const he: typeof en = {
   rxAddThem: "להוסיף אותן",
   rxAddThemTip: "כל אחת תהיה עמודת תוצאה במחקר, שאפשר לשפר או להגביל",
   rtNoneTicked: "אף ריצה לא מסומנת: צריך לסמן לפחות אחת.",
-  rxFromSetup: "ממחקר אחר…",
-  rxFromSetupTip: "ההגדרות השמורות ומחקרים אחרים: מסמנים מה לקחת - איך מריצים, העמודות, המטרה",
+  rxFromSetup: "מתבנית…",
+  rxFromSetupTip: "תבנית שנשמרה, או מחקר אחר: מסמנים מה לקחת - איך מריצים, העמודות, המטרה",
   rxPasteLine: "להדביק שורה שעובדת",
   rxClose: "לסגור",
   rxNoOutputs: "עדיין לא ידוע מה התוכנית כותבת: מריצים ריצה אחת כדי לראות, ואז בוחרים מה הכי טוב.",
@@ -164,6 +164,10 @@ export const he: typeof en = {
   rbRunRounds: "להריץ {n} סבבים",
   rbRunInAll: "להריץ {n} ריצות בסך הכול",
   rbRoundOf: "סבב {k}",
+  // FIN-1 A: faults and rough edges
+  rnwRoundMost: "{k} מתוך {of} לכל היותר",
+  rnTrySaves: "לנסות אחת (שומר קודם את המחקר)",
+  rxAll: "כולה", rxLess: "פחות", rxAllParts: "כולה, ולמה הפך כל אחד",
   rbPause: "להשהות",
   rbGoOn: "להמשיך",
   rbNoPause: "השהיה אפשרית כשהריצות מתחילות אחת אחת במחשב הזה.",
@@ -291,5 +295,5 @@ export const he: typeof en = {
   plGenetic: "לבחור את הסבבים באלגוריתם גנטי",
   rvAdvancedPlain: "מתקדם",
   rvMap: "מפה", rvNext: "הריצות הבאות",
-  adHowMany: "כמה ריצות יחד", adOnFail: "אם ריצה נכשלת",
+  adOnFail: "אם ריצה נכשלת",
 };

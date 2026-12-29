@@ -99,13 +99,13 @@ def test_a_new_study_gets_monte_carlo_in_columns_and_the_workers_default(pg):
     _folds(pg)
     pg.locator(".sw-run .su-where [data-where='pc']").click()
     _folds(pg)
-    pg.wait_for_selector(".su-workers")
+    pg.wait_for_selector(".sw-run .rb-workers")                              # FIN-1 A2: in the run bar only
+    assert pg.locator(".su-workers").count() == 0
     assert pg.evaluate(f"'local_workers' in {STUDY}.launcher") is False
-    assert "this PC's cores less one" in pg.locator(".su-workers").get_attribute("placeholder")
-    assert pg.locator(".su-workers-default").count() == 1
-    _field(pg, ".su-workers", "3")
+    assert pg.locator(".rb-workers").get_attribute("placeholder").isdigit()
+    _field(pg, ".rb-workers", "3")
     pg.wait_for_function(f"{STUDY}.launcher.local_workers === 3")
-    _field(pg, ".su-workers", "")
+    _field(pg, ".rb-workers", "")
     pg.wait_for_function(f"!('local_workers' in {STUDY}.launcher)")
     _folds(pg)
     pg.locator(".sw-run .su-where [data-where='farm']").click()

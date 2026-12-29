@@ -211,7 +211,7 @@ def test_each_choice_says_what_it_does_and_no_example_takes_the_place_of_the_stu
     pg.wait_for_selector(".lp-choice[data-strategy=genetic] .lp-choice-hint")
     pg.locator(".lp-strategy").select_option("external")
     pg.wait_for_selector(".lp-choice[data-strategy=external] .lp-choice-hint")
-    assert pg.locator(".su-parallel button[data-par=one]").get_attribute("title")
+    assert pg.locator(".su-then button[data-then=stop]").get_attribute("title")
     assert pg.locator(".sw-run .sw-try").count() == 0
     pg.locator(".sw-run .fh-open[data-help=time_limit]").click()             # (how many at a time is not asked where runs go one by one)
     pg.wait_for_selector(".fh-box .fh-what")

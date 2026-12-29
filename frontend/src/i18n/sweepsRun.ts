@@ -60,8 +60,8 @@ export const en = {
   rxAddThem: "Add them",
   rxAddThemTip: "Each becomes a result column of the study, to optimise or to limit",
   rtNoneTicked: "No run is ticked: tick at least one.",
-  rxFromSetup: "From another study…",
-  rxFromSetupTip: "The saved set-ups and other studies: tick what to take - how it runs, its columns, its goal",
+  rxFromSetup: "From a template…",
+  rxFromSetupTip: "A template saved before, or another study: tick what to take - how it runs, its columns, its goal",
   rxPasteLine: "Paste a line that works",
   rxClose: "Close",
   rxNoOutputs: "What your program writes is not known yet: try one run to see it, then choose what is best.",
@@ -163,6 +163,10 @@ export const en = {
   rbRunRounds: "Run {n} rounds",
   rbRunInAll: "Run {n} runs in all",
   rbRoundOf: "round {k}",
+  // FIN-1 A: faults and rough edges
+  rnwRoundMost: "{k} of at most {of}",
+  rnTrySaves: "Try one (saves the study first)",
+  rxAll: "All of it", rxLess: "Less", rxAllParts: "All of it, and what each became",
   rbPause: "Pause",
   rbGoOn: "Go on",
   rbNoPause: "Pause works where the runs are started one by one on this computer.",
@@ -292,5 +296,5 @@ export const en = {
   plGenetic: "Choose the rounds by a genetic algorithm",
   rvAdvancedPlain: "Advanced",
   rvMap: "Map", rvNext: "Next runs",
-  adHowMany: "How many at once", adOnFail: "If a run fails",
+  adOnFail: "If a run fails",
 };

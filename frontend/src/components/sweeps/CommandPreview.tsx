@@ -45,6 +45,28 @@ function Unsent({ names, k }: { names: string[]; k: number }) {
   </>;
 }
 
+/** The line as it is started, three lines of it in sight (FIN-1 A10): `open` shows the whole; `onCut` says there is more.
+ *  Without `open` the line has its own press for that. */
+function Line({ className, open, onCut, children }: { className: string; open?: boolean; onCut?: (cut: boolean) => void; children: React.ReactNode }) {
+  const t = useT();
+  const box = useRef<HTMLElement>(null);
+  const [own, setOwn] = useState(false), [cut, setCut] = useState(false);
+  const all = open ?? own;
+  useEffect(() => {
+    const el = box.current;
+    if (!el || all) return;
+    const look = () => { const c = el.scrollHeight > el.clientHeight + 2; setCut(c); onCut?.(c); };
+    look();
+    const o = new ResizeObserver(look);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [children, all, onCut]);
+  return <>
+    <code ref={box} className={`${className}${all ? " all" : ""}`} dir="ltr" tabIndex={0}>{children}</code>
+    {open === undefined && (cut || all) && <button type="button" className="linklike su-cmd-all" aria-expanded={all} onClick={() => setOwn(!all)}>{t(all ? "rxLess" : "rxAll")} {all ? "▴" : "▾"}</button>}
+  </>;
+}
+
 /** SWP-4 (owner: "nowhere did I see how run 1 will look"): the line while the table has no run - values not typed yet are
  *  sample ones, and said; never a field, only a line to read and copy. */
 function SampleLine({ k, copy }: { k: number; copy: (text: string) => void }) {
@@ -59,7 +81,7 @@ function SampleLine({ k, copy }: { k: number; copy: (text: string) => void }) {
     : t(given.length === 1 ? "rxForExample1" : "rxForExample", { c: names, v: values.join(", ") });
   return <>
     <span className="rn-becomes su-sample-label">{label}</span>
-    <code className="su-cmd su-sample" dir="ltr"><CommandText text={run.command_text} dim={!splitProgram(study.launcher?.submit ?? []).program.length} /></code>
+    <Line className="su-cmd su-sample"><CommandText text={run.command_text} dim={!splitProgram(study.launcher?.submit ?? []).program.length} /></Line>
     <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => copy(run.command_text)}><Icon.Copy width={13} height={13} /></button>
   </>;
 }
@@ -74,6 +96,7 @@ export function CommandRow({ k, view, n, off, tag, say, none }: { k: number; vie
   const { p, error, hasCmd } = useCommands(!say && !none, k, { view, run: n, tag });
   const caret = useRef<[number, number] | null>(null);
   const [parts, setParts] = useState(false);
+  const [cut, setCut] = useState(false);                              // one press opens both: the whole line and its parts
   const where = runWhere(study);
   const run = p?.runs[0];
   const written = !!study.history?.some((r) => r.round === k && onlyWritten(r));
@@ -97,9 +120,9 @@ export function CommandRow({ k, view, n, off, tag, say, none }: { k: number; vie
         <div className="su-becomes">
           {there ? <>
             <span className="rn-becomes">{label}{(view === "sent" || off) && <span className="card-meta"> {t(view === "sent" ? (written ? "rxWasWritten" : "rxWasSent") : "rxNotTicked")}</span>}</span>
-            <code className={`su-cmd${off ? " off" : ""}`} dir="ltr" tabIndex={0}><CommandText text={run.command_text} /></code>
+            <Line className={`su-cmd${off ? " off" : ""}`} open={parts} onCut={setCut}><CommandText text={run.command_text} /></Line>
             <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => { void copy(run.command_text); }}><Icon.Copy width={13} height={13} /></button>
-            <button className="linklike su-parts-open" aria-expanded={parts} onClick={() => setParts(!parts)}>{t("rxParts")} {parts ? "▴" : "▾"}</button>
+            <button className="linklike su-parts-open" aria-expanded={parts} onClick={() => setParts(!parts)}>{t(cut ? "rxAllParts" : "rxParts")} {parts ? "▴" : "▾"}</button>
           </> : say ? <p className="card-meta su-cmd-none">{say}</p>
             : hasCmd && error ? <><p className="card-meta su-cmd-error" role="note"><bdi>{error}</bdi></p><SampleLine k={k} copy={(x) => { void copy(x); }} /></>
               : !hasCmd || none || bare ? <SampleLine k={k} copy={(x) => { void copy(x); }} />

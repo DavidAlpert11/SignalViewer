@@ -121,7 +121,6 @@ def test_round_1_takes_the_first_20_of_the_envelope(pg):
     tk.locator(".tk-how").select_option("first")
     pg.wait_for_function("window.__svStudy.state().study.start.pick?.how === 'first'")
     pg.wait_for_selector(".rc-math[data-runs='240']")
-    pg.wait_for_function("document.querySelector('.rc-space-runs')?.innerText.includes('111,132')")
     pg.locator(".su-send-btn").click()
     pg.wait_for_function(ONE_IN,
                          timeout=180000)
@@ -147,9 +146,8 @@ def test_how_each_run_is_started(pg):
     from test_sweeps_workspace import _field
     L = "window.__svStudy.state().study.launcher"
     _folds(pg)
-    pg.locator(".su-parallel [data-par=one]").click()
+    _field(pg, ".rb-workers", "1")                                                 # one at a time: typed in the run bar
     pg.wait_for_function(f"{L}.local_workers === 1")
-    assert pg.locator(".su-workers").count() == 0                                  # one at a time: no count
     _field(pg, ".su-timeout", "30")
     pg.wait_for_function(f"{L}.status.run_timeout_s === 30")
     _field(pg, ".su-retries", "2")
@@ -158,8 +156,8 @@ def test_how_each_run_is_started(pg):
     pg.locator(".su-workdir").check()
     pg.locator(".su-keep [data-keep=delete]").click()
     pg.wait_for_function(f"JSON.stringify({L}.workdir) === JSON.stringify({{per_run: true, keep: false}})")
-    pg.locator(".su-parallel [data-par=many]").click()
-    pg.wait_for_function(f"{L}.local_workers > 1")
+    _field(pg, ".rb-workers", "3")
+    pg.wait_for_function(f"{L}.local_workers === 3")
 
 
 def test_the_results_folder_emptied_when_asked(pg):
@@ -322,9 +320,8 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     dlg = pg.locator(".dialog.small", has_text="Add to the values to run")
     dlg.locator(".btn.primary").click()
     pg.wait_for_function("window.__svStudy.state().study.search.params.a.text === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
-    # the space as Next runs shows it, and where it is edited (Columns' envelope, with a table of the study open too)
-    assert "a: 1, 2, 3, 4, 5, 6, 7, 8, 9" in pg.locator(".rc-space li[data-col='a']").inner_text()
-    pg.locator(".rc-space-edit").click()
+    # the space where it is edited (Columns' envelope, with a table of the study open too; Run holds no copy of it)
+    _flow(pg, "columns")
     pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='a'] .pl-text\")?.value === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
     _flow(pg, "next")
     pg.locator(".lp-strategy").select_option("pool")

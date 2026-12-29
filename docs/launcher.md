@@ -51,7 +51,7 @@ run button waits, and a button beside the line puts it right.
 In *Run ▸ Command* the line is always open: the program, and what follows it. Under it are ready arguments, pressed to put one in at the
 cursor and pressed again to take it out (*results folder*, *each value by name*, *name value pairs*, *a parameters file (JSON)*, *run number* …);
 while there is no argument yet, *Start from:* has whole lines (values as arguments; a parameters file; a wrapper that runs the whole round). Type `{`
-to see what can be put in and what it means; *Insert ▾* holds the rarer ones; *From another study…* takes how another study runs. Each ready argument
+to see what can be put in and what it means; *Insert ▾* holds the rarer ones; *From a template…* takes how a template or another study runs. Each ready argument
 says as you write it and, under that, what it becomes. Under the line stands what the selected run becomes - also before any value is typed, with
 sample values that are said as such - and *What each one became* opens what each `{{…}}` is in it. Once something is typed, *Example of a whole
 command* (with *Use it*) stays at hand. The "?" of a field shows what to write and, apart, what it becomes.
@@ -98,7 +98,7 @@ runs that run now and starts no more; *More ▸ Stop after this round* lets the 
 main button is **Go on with the missing 12**: it runs exactly those. When the first five runs fail the same way the round waits for *Go on anyway* or *Stop*, and a
 run that takes far longer than the others is marked.
 
-Above the runs are tabs: *Next runs*, *The runs of round N*, *Rounds so far* (once there are any) and *Map* (the map and the suggested combinations). *Add a run* and *Each run alone* are above the table; *More* has only *Start over* and, while a round runs, the two lines above. **Advanced** opens under the title, in named groups: *How many at once*, *If a run fails* (time limit, tries again, then go on or stop), *Where it runs*, *Reading the results*, *How rounds are chosen* (with *Which scenarios each combination runs in* and *Other ways to run*), *Each run* and *Study file*. Its button says what differs from the usual. Tab, Enter and Space reach everything, the arrows move along the tabs, Esc closes what a press opened.
+Above the runs are tabs: *Next runs*, *The runs of round N*, *Rounds so far* (once there are any) and *Map* (the map and the suggested combinations). *Add a run* and *Each run alone* are above the table; *More* has only *Start over* and, while a round runs, the two lines above. **Advanced** opens under the title, in named groups: *If a run fails* (time limit, tries again, then go on or stop), *Where it runs*, *Reading the results*, *How rounds are chosen* (with *Which scenarios each combination runs in* and *Other ways to run*), *Each run* and *Study file*. Its button says what differs from the usual. Tab, Enter and Space reach everything, the arrows move along the tabs, Esc closes what a press opened.
 
 ### The runs about to be sent
 

@@ -1,6 +1,6 @@
 /* How a run is started (the owner, 2026-12-28: "the line one edits first, and under it how a single run looks"): the
    command, the folder each run starts in and where the results go, all open - each with its help and what is wrong with it
-   beside it; everything else is in *Advanced*. Each field is the study file's own launcher block, edited through
+   beside it; everything else is in *Advanced* (how many runs at once stands in the run bar). Each field is the study file's own launcher block, edited through
    editStudy - one Undo with the tables. */
 import "../../styles/sweeps_columns.css";
 import "../../styles/sweeps_command.css";
@@ -16,37 +16,10 @@ import { studyApi } from "../../sweeps/studyApi";
 import { useCommands } from "../../sweeps/commands";
 import { folderOf, programFile, programFolder, sameFolder, setStartsIn } from "../../sweeps/program";
 import { notify, notifyError } from "../../sweeps/notify";
-import { BY_NUMBER, commandText, defaultWorkers, farmKeys, joinCommand, portableFolder, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
+import { BY_NUMBER, commandText, farmKeys, joinCommand, portableFolder, resultsTold, runWhere, setByNumber, setFarmOptions, setMerge, setResults, setRun, setRunOptions } from "../../sweeps/setup";
 import { Example } from "./Example";
 
 const n = (v: string): number | null => (v.trim() === "" || !Number.isFinite(+v) ? null : +v);
-
-/** EV2: how many runs run on this PC at once - one at a time or N (`local_workers`, 1 = one at a time). */
-function HowMany() {
-  const t = useT();
-  const l = useStudyPanel((x) => x.study?.launcher) ?? {};
-  // D4: not set - the server's default (this PC's cores less one, launcher.default_workers); a number typed overrides it
-  const def = defaultWorkers(useStudyPanel((x) => x.loopProgress?.launcher?.default_workers));
-  const workers = l.local_workers ?? def;
-  // In parallel is at least two (a 2-core PC gave 1: the button set one at a time and nothing changed)
-  const cores = Math.max(2, def);
-  return (
-    <div className="su-run-options">
-      <div className="seg su-parallel" role="group" aria-label={t("suWorkers")}>
-        <button data-par="one" className={workers === 1 ? "on" : ""} aria-pressed={workers === 1}
-          title={t("suOneAtATimeTip")} onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: 1 }))}>{t("suOneAtATime")}</button>
-        <button data-par="many" className={workers > 1 ? "on" : ""} aria-pressed={workers > 1}
-          title={t("suParallelTip")} onClick={() => editStudy((x) => setRun(x, { where: "pc", workers: workers > 1 ? l.local_workers ?? null : cores }))}>{t("suParallel")}</button>
-      </div>
-      {/* not set: the field shows the default as its placeholder (a 2-core PC's default is one at a time) */}
-      {(workers > 1 || !l.local_workers) && <label className="su-row" title={t("suWorkersDefaultHint", { n: def })}>{t("suWorkers")}
-        <Field num value={l.local_workers ? String(l.local_workers) : ""} label={t("suWorkers")} className="su-workers" ph={t("suWorkersDefault", { n: def })}
-          onDone={(v) => editStudy((x) => setRun(x, { where: "pc", workers: n(v) === null ? null : Math.max(1, Math.round(n(v)!)) }))} />
-        <FieldHelp field="workers" onPut={(v) => editStudy((x) => setRun(x, { where: "pc", workers: Number(v) }))} /></label>}
-      {!l.local_workers && <p className="card-meta su-workers-default" data-n={def}>{t("suWorkersDefaultHint", { n: def })}</p>}
-    </div>
-  );
-}
 
 /** EV2: a run that fails or takes too long - the time limit, how many tries again, then go on or stop the round. */
 function OnFailure() {
@@ -141,7 +114,6 @@ export function Advanced({ children, onClose }: { children?: React.ReactNode; on
   return (
     <Opened title={t("rvAdvanced", { said })} className="su-more rn-adv" onClose={onClose}>
       <div className="rn-adv-body">
-        {where === "pc" && <section data-group="how-many" aria-label={t("adHowMany")}><h4>{t("adHowMany")}</h4><HowMany /></section>}
         {where === "pc" && <section data-group="on-fail" aria-label={t("adOnFail")}><h4>{t("adOnFail")}</h4><OnFailure /></section>}
         <section data-group="where" aria-label={t("lpWhere")}>
           <h4>{t("lpWhere")}</h4>

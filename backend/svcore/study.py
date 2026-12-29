@@ -33,6 +33,7 @@ import dataclasses
 import glob
 import json
 import os
+import re
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Set, Type, TypeVar
@@ -580,9 +581,24 @@ def near_path(p: Any, home: str) -> Any:
     return rel
 
 
+def near_word(w: Any, home: str) -> Any:
+    """A word of the command with a full path into the study's folder (also after `--x=`): from `{{study_dir}}`."""
+    if not isinstance(w, str) or os.path.dirname(home) == home:              # (never the disk's root)
+        return w
+    m = re.match(r"^(-{0,2}[\w.-]+=)?(.*)$", w, re.S)
+    said, p = (m.group(1) or "", m.group(2)) if m else ("", w)
+    at = os.path.normcase(home).replace("\\", "/").rstrip("/")
+    mine = os.path.normcase(p).replace("\\", "/")
+    if not os.path.isabs(p) or not (mine == at or mine.startswith(at + "/")):
+        return w
+    rest = p.replace("\\", "/")[len(at):]
+    return said + "{{study_dir}}" + rest
+
+
 def near_paths(d: Dict[str, Any], path: str) -> Dict[str, Any]:
     """The study as it is written into `path`: the files it names that are inside its folder or beside it, from there
-    (tables, ready tables, parameters templates, the program, the results folder). `d` is not changed."""
+    (tables, ready tables, parameters templates, the program, the results folder, paths typed in the command). `d` is not
+    changed."""
     if not path or not isinstance(d, dict):
         return d
     home = os.path.dirname(os.path.abspath(path))
@@ -599,6 +615,8 @@ def near_paths(d: Dict[str, Any], path: str) -> Dict[str, Any]:
     lch = d.get("launcher")
     if isinstance(lch, dict):
         lch = block(lch)
+        if isinstance(lch.get("submit"), list):
+            lch["submit"] = [near_word(w, home) for w in lch["submit"]]
         res = lch.get("results")
         if isinstance(res, dict) and isinstance(res.get("dir"), str):
             parts = res["dir"].replace("\\", "/").split("/")

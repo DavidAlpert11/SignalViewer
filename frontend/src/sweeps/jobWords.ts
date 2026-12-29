@@ -6,7 +6,7 @@ import { atTime } from "./roundNow";
 /** "2", or "2 of 5" when the press has a number of rounds. */
 export function roundOf(t: TFn, j: Job): string {
   const k = j.round ?? 0, of = j.limit?.rounds;
-  return of && j.first_round ? t("rnwRoundOf", { k, of: j.first_round - 1 + of }) : k ? String(k) : "";
+  return of && j.first_round ? t((j.limit as { most?: boolean }).most ? "rnwRoundMost" : "rnwRoundOf", { k, of: j.first_round - 1 + of }) : k ? String(k) : "";
 }
 /** "waits until Sunday 20:00", "waits for aim to end" */
 export const waitsWords = (t: TFn, b: Begins, lang: string): string =>

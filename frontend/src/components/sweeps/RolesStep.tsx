@@ -35,7 +35,7 @@ import { useRoom } from "../../sweeps/useRoom";
 import { AssumeAsk } from "./ColumnValues";
 import { GoalPart, GoalWarnings } from "./GoalsStep";
 import GoalLine from "./GoalLine";
-import { PageHead, PartCards, RowMenu } from "./ColumnsPage";
+import { KeepColumns, PageHead, PartCards, RowMenu } from "./ColumnsPage";
 import { askValue, openPart, type PagePart } from "../../sweeps/columnsPage";
 import { partOf } from "../../sweeps/coverage";
 import { goalSaid } from "../../sweeps/goodWords";
@@ -293,6 +293,7 @@ export function RolesCenter({ study }: { study: Study }) {
       {goal.bulk}
       <div className="pl-header-tools">
         <button type="button" className="btn outline sm sw-reset-roles" disabled={!changed} onClick={st.resetRoles}>{t("swResetGuessed")}</button>
+        <KeepColumns />
       </div>
       <div className="sw-table-wrap" ref={roomRef}>
         <table className="sw-table sw-roles sw-goal-table sw-sticky-first">

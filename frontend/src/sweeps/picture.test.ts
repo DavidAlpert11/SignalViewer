@@ -48,3 +48,11 @@ describe("the one picture", () => {
     expect(many.match(/data-lost=/g)).toHaveLength(70);
   });
 });
+
+it("three goals or more: a run that breaks a limit is hollow there too, and both kinds are said (FIN-1 A11)", () => {
+  const row = (name: string) => ({ name, down: true, values: [1, 2, 3], ok: [1, 0, 1], limits: [], marks: [] });
+  const svg = drawPicture({ kind: "rows", rows: [row("a"), row("b"), row("c")], legend: { holds: "meets", breaks: "breaks" } }, { w: 600, h: 300, ink: (n) => n, words: { limit: "limit", lost: "lost" } });
+  expect(svg.match(/data-hollow="1"/g)).toHaveLength(3);
+  expect(svg).toContain('data-legend="holds"');
+  expect(svg).toContain('data-legend="breaks"');
+});

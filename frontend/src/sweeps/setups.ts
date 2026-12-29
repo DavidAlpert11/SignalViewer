@@ -60,7 +60,10 @@ export async function takeSetup(t: TFn, s: Setup, parts: Part[], missing = false
   if (useStudyPanel.getState().study !== study) return false;                 // edited meanwhile: what was shown is not so any more
   editStudy(() => r.study);
   if (parts.includes("run") && s.kind === "setup") useStudyPanel.setState({ fromTemplate: s.path });
-  notify(t("ssTaken", { name: marked`\u2068${s.name}\u2069`, list: parts.map((p) => t(`ssPart_${p}` as TKey)).join(", ") }), "info", 9000);
+  // FIN-1 A3: what stands between columns and could not come with the missing ones, by name
+  const not = (r.not_come ?? []).map((x) => t(`ssNotCome_${x.kind}`, { x: marked`\u2066${x.text}\u2069` }));
+  notify([t("ssTaken", { name: marked`\u2068${s.name}\u2069`, list: parts.map((p) => t(`ssPart_${p}` as TKey)).join(", ") }),
+    ...(not.length ? [t("ssNotCome", { list: joined(not, ", ") })] : [])].join("\n"), "info", not.length ? 20000 : 9000);
   return true;
 }
 

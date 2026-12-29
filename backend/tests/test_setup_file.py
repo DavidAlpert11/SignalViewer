@@ -112,3 +112,38 @@ def test_a_template_is_saved_where_the_user_chose_and_a_folder_is_opened(tmp_pat
     assert api.post("/api/sweeps/open-folder", json={"path": str(tmp_path / "mine" / "round_1")}).status_code == 200
     assert opened == [str(tmp_path / "mine")] * 2
     assert api.post("/api/sweeps/open-folder", json={"path": str(tmp_path / "no" / "such")}).status_code == 400
+
+
+def _between():
+    """A set-up with what stands between columns: two that move together, a condition on the inputs, design choices."""
+    s = se.add_column(se.new_study("theirs"), "ctrl", "parameter", "PID, LQR")
+    for n, v in (("kp", "1, 2"), ("ki", "3, 4"), ("q", "1, 2")):
+        s = se.add_column(s, n, "param", v)
+    s = se.set_link(s, ["kp", "ki"])
+    s = se.set_conditions(s, ["kp <= q"], on="inputs")
+    s["options"] = {"column": "ctrl", "values": {"PID": {"params": ["kp", "ki"]}, "LQR": {"params": ["q"]}}}
+    return s
+
+
+def test_add_the_missing_ones_brings_links_conditions_and_design_choices():
+    mine = se.add_column(se.new_study("mine"), "mass", "param", "5")
+    got = sf.add_missing(mine, _between(), ["columns"])
+    d = got["study"]
+    assert got["added"] == ["ctrl", "kp", "ki", "q"] and got["not_come"] == []
+    assert {c["name"]: (c["role"], c["link"]) for c in se.columns(d)} == {
+        "mass": ("param", ""), "ctrl": ("option", ""), "kp": ("param", "kp+ki"), "ki": ("param", "kp+ki"), "q": ("param", "")}
+    assert d["search"]["constraints"] == ["kp <= q"] and d["options"] == _between()["options"]
+    studies.loads(json.dumps(d))
+    assert sf.add_missing(d, _between(), ["columns"])["not_come"] == []                   # there already: nothing to say
+
+
+def test_add_the_missing_ones_says_what_could_not_come():
+    # ki is a scenario here, and there are design choices of this study's own
+    mine = se.add_column(se.new_study("mine"), "ki", "scenario", "3")
+    mine = se.add_column(mine, "mode", "option", "1, 2")
+    got = sf.add_missing(mine, _between(), ["columns"])
+    assert got["not_come"] == [{"kind": "link", "text": "kp + ki"}, {"kind": "choices", "text": "ctrl"}]
+    assert got["study"]["options"] == mine["options"] and not [c for c in se.columns(got["study"]) if c["link"]]
+    cond = _between()
+    cond["search"]["constraints"] = ["kp <= gone"]
+    assert sf.add_missing(se.new_study("m"), cond, ["columns"])["not_come"] == [{"kind": "condition", "text": "kp <= gone"}]
