@@ -110,5 +110,6 @@ export const he: typeof en = {
   svNotFound: "{name} לא נמצא ב-{full}", svLocate: "לאתר", svLeaveOut: "להשאיר בחוץ",
   svLocateTitle: "התיקייה עם הקבצים החסרים", svFound: "נמצאו {n} מתוך {of}. שמירה של המחקר תקבע את זה.", svNoneFound: "אף אחד מהקבצים החסרים לא נמצא ב-{folder}.",
   svNotIn: "אין בה: {list}.", svOnlyHere: "רק במחשב הזה: {list}", svRounds1: "הסבב שלה", svRoundsN: "{n} הסבבים שלה",
+  svAll: "כל המחקרים שלי", svAllFind: "חיפוש לפי שם או תיקייה", svAllNone: "אין מחקר מתאים.",
   svTypo: "לא מוכר. התכוונת ל-{meant}?", svTypoThere: "{meant} כבר מוגדר.", svUse: "להשתמש ב-{meant}", svKeep: "להשאיר כמו שהוא",
 };

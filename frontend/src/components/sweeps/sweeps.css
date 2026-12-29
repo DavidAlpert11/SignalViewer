@@ -1015,3 +1015,9 @@ p.tp-boss-frame { padding: 18px; }
 .sv-check li, .sv-check.one { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: space-between; }
 .sv-check li + li { margin-top: 4px; }
 .sv-check .sv-acts { display: flex; gap: var(--sp-2); }
+.sv-all-find { padding: 8px 14px 0; }
+.sv-all-find input { width: 100%; }
+.sv-all .dialog-body { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px; }
+.sv-all-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; background: none; border: 1px solid transparent;
+  border-radius: var(--r-m); padding: 6px 8px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.sv-all-row:hover, .sv-all-row:focus-visible { border-color: var(--line-strong); background: var(--panel); }
