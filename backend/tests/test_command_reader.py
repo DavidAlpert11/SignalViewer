@@ -205,3 +205,28 @@ def test_the_program_is_the_script_never_the_interpreter(tmp_path, python):
     p = r["program"]
     assert (p["name"], p["folder"], p["found"]) == ("sim.py", str(tmp_path / "bin"), True), p
     assert p["words"] == [python, "sim.py"]
+
+
+def test_words_are_values_of_a_parameter_and_one_word_stays():
+    """`material steel` in the line: the parameter's values are words, also one alone; left as written it runs as it is."""
+    r = cr.read("coolsim -o results -per 1 -perdata 2 flow 5 material steel")
+    for said, values, n in (({"role": "param", "values": "steel, copper, aluminium"}, "steel, copper, aluminium", 3), ({"role": "param", "values": "copper"}, "copper", 1), ({}, "steel", 1)):
+        c = se.column(cr.to_study(r, {"material": said}), "material")
+        assert (c["role"], c["text"], c["count"]) == ("param", values, n)
+        again = se.column(cr.to_study(r, {"material": said}, base=cr.to_study(r)), "material")
+        assert (again["text"], again["count"]) == (values, n)
+
+
+def test_an_input_with_its_own_argument_is_not_among_the_pairs():
+    """`-per` corrected to an input: it was sent twice, `-per 1 -perdata 4 per 1 flow 2 ...`, and the program refused the name."""
+    r = cr.read("coolsim -o results -per 1 -perdata 2 flow 5 fan 1000", corrections=[{"i": 2, "meaning": "input"}])
+    said = {"per": {"role": "hold", "values": "1, 2"}, "flow": {"role": "param", "values": "2, 4"}}
+    d = cr.to_study(r, said)
+    s = studies.loads(json.dumps(d))
+    p = studies.Proposal("r1", "T1", {"per": 2, "flow": 4, "fan": 1000})
+    vals, lists = launcher.run_placeholders(s, studies.Round(1), p, "/tmp")
+    assert lists["param_pairs"] == ["flow", "4", "fan", "1000"] and vals["param_count"] == 2
+    assert launcher.unsent_inputs(s) == []
+    # pasted again with `per` among the pairs: it is sent there
+    d = cr.to_study(cr.read("coolsim -o results -run 1 -perdata 2 per 5 flow 5"), base=d)
+    assert "pairs_exclude" not in d["launcher"]

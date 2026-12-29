@@ -4,6 +4,8 @@ import { drawInHebrew, drawn } from "../i18n/drawn";
 import { withoutFolder } from "./journal";
 import { calledInOrder, setInOrder } from "./naming";
 import { fmtValue } from "./scales";
+import { goalWords } from "./goodWords";
+import { translate, type TFn } from "../i18n";
 
 const plain = (x: string) => x.replace(/[\u2060-\u2069]/g, "");
 beforeAll(() => drawInHebrew(true));
@@ -42,4 +44,12 @@ it("said again and again, a list has one form", () => {
 it("a report's journal names a file without its folder", () => {
   expect(withoutFolder({ at: "", kind: "report", args: { path: "/home/someone/out/rep1.html" } }).args.path).toBe("rep1.html");
   expect(withoutFolder({ at: "", kind: "report", args: { path: "C:\\Users\\x\\rep2.html" } }).args.path).toBe("rep2.html");
+});
+it("the goal in words begins with a column's Latin name, and is a Hebrew line all the same", () => {
+  const t: TFn = (k, v) => translate("he", k, v);
+  const say = goalWords(t, { temp: { "<=": 80 } }, [{ column: "time", direction: "min", weight: 1 }, { column: "cost", direction: "min", weight: 1 }], {});
+  expect(plain(say)).toBe("time כמה שיותר קטן (50%); cost כמה שיותר קטן (50%); temp לכל היותר 80");
+  const line = drawn(t("ecGoodSay", { g: say }));
+  expect(line).toMatch(/^טוב: \u2067\u2066time\u2069 כמה/);
+  expect(goalWords((k, v) => translate("en", k, v), { temp: { "<=": 80 } }, [], {})).toBe("temp at most 80");
 });

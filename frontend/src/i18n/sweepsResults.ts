@@ -19,6 +19,7 @@ export const en = {
   rvChoose: "Choose one…", rvChooseWhy: "Why, in one sentence", rvChooseThis: "This is the one", rvChooseOpen: "the one that is open", rvChooseLine: "the one on this line", rvCloserN: "Look closer around {mark} ({n} runs)", rvCloserTip: "The next round, near the best: set on Run, nothing is sent yet",
   rvRunNear: "Run them: {n} runs", rvRunNear1: "Run it: 1 run", rvNbSent: "Sent: {n} neighbours",
   rvRecordAgain: "Run it again with a recording", rvAgainBeside: "Run it and those beside it again", rvAgainSent: "{n} combinations sent again",
+  rvFrontOf: "The whole front: {n} combinations", rvFrontOf1: "The whole front: 1 combination", rvFrontFirst: "The whole front: {n} combinations, the first {k}",
   rvBetween: "Run between them", rvChangeLimit: "Change the limit", rvRunMissing: "Run the {n} that are missing", rvRunMissing1: "Run it again",
   // More
   rvFurther: "Look further", rvShowBest: "Show {b} in Data", rvOpenBest: "Every run of {b}", rvTheSoFar: "the best so far",

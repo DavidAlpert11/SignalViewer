@@ -303,6 +303,21 @@ def test_the_best_ten_say_when_they_are_of_one_scenario(tmp_path):
     assert list(pd.read_csv(tmp_path / "sets.csv").columns) == ["wind", "table", "az", "miss"]
 
 
+def test_the_file_says_which_number_each_result_is(tmp_path):
+    """A limit's column was the worst wind's and the one beside it the average, under two bare names."""
+    pd.DataFrame({"az": [1, 1, 2, 2], "wind": [0, 5, 0, 5], "miss": [1.0, 3.0, 2.0, 9.0], "temp": [50.0, 70, 60, 80], "time": [60.1, 60.2, 1, 2]}).to_csv(tmp_path / "t.csv", index=False)
+    tid = opened(tmp_path / "t.csv")
+    q = {"roles": {"az": "param", "wind": "hold", "miss": "output", "temp": "output", "time": "output"}, "goal": {"column": "miss", "direction": "min", "judge": "worst"},
+         "conditions": [{"column": "temp", "op": "<=", "value": 100, "mode": "all"}]}
+    out = post("/api/sweep/best/export", id=tid, question=q, which="top", n=2, path=str(tmp_path / "b.csv"))
+    df = pd.read_csv(out["path"])
+    assert list(df.columns) == ["rank", "az", "miss (at worst)", "temp (at worst)", "time (average)", "scenarios"]
+    assert df.iloc[0, 1:5].tolist() == [1, 3, 70, 60.15]
+    # a row per run is what each run gave: nothing to say
+    out = post("/api/sweep/best/export", id=tid, question=q, which="best", per_run=True, path=str(tmp_path / "r.csv"))
+    assert {"miss", "temp", "time"} <= set(pd.read_csv(out["path"]).columns)
+
+
 def test_the_best_goes_out_with_its_command(tmp_path):
     prog = tmp_path / "prog.py"
     prog.write_text("")

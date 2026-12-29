@@ -20,7 +20,10 @@ describe("what the engine knows (RES-1 C)", () => {
   it("says what moves what and how well it is foretold", () => {
     const p = loop({ estimates: { moves: [{ limit: "temp <= 80", by: [{ name: "power", part: 0.66 }, { name: "cool", part: 0.27 }] }], foretold: [{ of: "temp <= 80", share: 0.9 }, { of: "#goal", share: 0.2 }], promise: 0.0016 } });
     expect(plain(movesSaid(t, "en", p)[0])).toBe("temp <= 80 is moved mostly by power (66 %) and cool (27 %).");
-    expect(plain(foretoldSaid(t, p, "rise"))).toBe("The estimates foretell: temp <= 80 well, rise poorly.");
+    expect(plain(foretoldSaid(t, p, "rise"))).toBe("Predictions are reliable for: temp <= 80. Not for: rise.");
+    const of = (...x: [string, number][]) => plain(foretoldSaid(t, loop({ estimates: { moves: [], foretold: x.map(([a, share]) => ({ of: a, share })), promise: null } }), "rise"));
+    expect(of(["#goal", 0.6])).toBe("Predictions are reliable for: rise (fairly).");
+    expect(of(["#goal", 0.1])).toBe("Predictions are not reliable yet for: rise.");
     expect(promiseSaid(t, "en", p)).toBe("one more round is expected to better the goal by less than 0.2 % of its range");
     expect(promiseSaid(t, "en", loop({ estimates: { moves: [], foretold: [], promise: 0.4 } }))).toBe("");
   });

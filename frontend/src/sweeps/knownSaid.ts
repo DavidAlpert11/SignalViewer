@@ -1,6 +1,6 @@
 /* RES-1 C: what the engine knows and the screen must say (svcore/loop.measure, svcore/estimates.py) - the words and the
    presses, for Results and for Run. */
-import { marked } from "../i18n/drawn";
+import { joined, marked } from "../i18n/drawn";
 import { fmtNum, type TFn } from "../i18n";
 import { paramNames, planColumns, setEnvelope } from "./setup";
 import { searchedAs } from "./between";
@@ -30,12 +30,14 @@ export function movedBy(t: TFn, lang: "en" | "he", limit: string, of: { name: st
   return t("lpMoves", { limit: marked`\u2066${limit}\u2069`, by: by.length > 1 ? t("lpAnd", { a: by.slice(0, -1).join(", "), b: by[by.length - 1] }) : by[0] });
 }
 
-/** "The estimates foretell temp <= 80 well, rise poorly" - by what they foretold of runs left out. */
+/** "Predictions are reliable for: temp <= 80. Not for: rise." - by what they foretold of runs left out. */
 export function foretoldSaid(t: TFn, p: LoopProgress | null | undefined, goal: string): string {
   const of = p?.estimates?.foretold ?? [];
   if (!of.length) return "";
-  const how = (share: number) => t(share >= 0.8 ? "lpWell" : share >= 0.5 ? "lpFairly" : "lpPoorly");
-  return t("lpForetold", { list: of.map((x) => `${x.of === "#goal" ? goal : marked`\u2066${x.of}\u2069`} ${how(x.share)}`).join(", ") });
+  const name = (x: { of: string }) => (x.of === "#goal" ? goal : marked`\u2066${x.of}\u2069`);
+  const good = of.filter((x) => x.share >= 0.5), poor = of.filter((x) => x.share < 0.5);
+  return joined([good.length ? t("lpForetold", { list: joined(good.map((x) => (x.share >= 0.8 ? name(x) : marked`${name(x)} (${t("lpFairly")})`)), ", ") }) : "",
+    poor.length ? t(good.length ? "lpForetoldNot" : "lpForetoldNone", { list: joined(poor.map(name), ", ") }) : ""].filter(Boolean), " ");
 }
 
 /** "one more round is expected to better the goal by less than 0.2 % of its range" - "" while it may still bring more. */

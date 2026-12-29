@@ -61,3 +61,13 @@ describe("the cells", () => {
     for (const l of text.split("\n").filter((x) => x.startsWith("|"))) expect(l.replace(/\\\|/g, "").split("|")).toHaveLength(5);
   });
 });
+describe("the report's piece in Hebrew", () => {
+  it("holds a range and a limit in one piece each, read from left to right", () => {
+    const d = made({ differs: [{ group: "limits", key: "at_most", name: "temp", cells: [{ text: "<= 120" }, { text: "<= 95" }] }] });
+    const text = reportPiece(he, d);
+    expect(text).toContain("\u2066120 … 125\u2069");
+    expect(text).toContain("| \u2066≤ 120\u2069 | \u2066≤ 95\u2069 |");
+    expect(text).toContain("\u2066temp ≤ 135\u2069");
+    expect(reportPiece(t, d)).not.toMatch(/[\u2066-\u2069]/);
+  });
+});

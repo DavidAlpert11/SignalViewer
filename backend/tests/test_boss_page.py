@@ -385,3 +385,12 @@ def test_how_it_was_done_tells_an_assumption_from_what_must_hold(made):
     """The truth signer: "Must hold at every wind, payload" of a payload that is assumed."""
     text, _, _ = _ranked(made, lambda d: None)
     assert "Must hold at every wind." in text and "Assumed: payload 100." in text
+
+
+def test_a_places_number_is_not_read_as_a_value():
+    """"4 flow 8, fan 1000": the number of the place stood like a value; in the report's text it is no numbered list either."""
+    import dataclasses
+    from svcore.sweep import boss_page
+    made = {f.name: None for f in dataclasses.fields(boss_page.Page) if f.default is dataclasses.MISSING and f.default_factory is dataclasses.MISSING}
+    page = boss_page.Page(**{**made, "title": "T", "by": "", "lead": "Lowest cost: 40\n4. flow 8, fan 1000", "limits": [], "sections": [], "small": None, "how": None, "number": None, "mine": "", "why": "", "each": None})
+    assert "4\\. flow 8, fan 1000" in page.markdown()

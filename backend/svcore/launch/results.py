@@ -585,12 +585,20 @@ class _Look:
             LATE[path].pop(k)
         if not path or self.ended is None:
             return False
-        if any(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in self.runs):
+        n = sum(isinstance(w := x.get("why"), dict) and w.get("code") == "no_file" for x in self.runs)
+        if n:
             # (a stopped round, or one the app was closed in, says so and can go on: read when it lands, and not waited for)
-            LATE.setdefault(path, {}).setdefault(k, float(self.ended.get("at") or outside.now()) - (LOOK_S if self.ended.get("reason") == "stopped" else 0))
+            LATE.setdefault(path, {}).setdefault(k, float(self.ended.get("at") or outside.now()) - (LOOK_S if self.ended.get("reason") == "stopped" or k not in LATE.get(path, {}) and self._one_file(n) else 0))
         else:
             return collect and k in LATE.get(path, {})          # (a look alone says nothing of what the study has)
         return False
+
+    def _one_file(self, n: int) -> bool:
+        """The runs wrote over each other, in one file: nothing of theirs is still on its way."""
+        try:
+            return places.one_file_for_all(self.s, self.r, n, float(self.rec.get("started") or outside.now())) is not None
+        except OSError:
+            return False
 
     def all_in(self) -> None:
         """Every result of the round is in the study as it is saved: it is not looked for any more. Not before: an answer made in between said neither

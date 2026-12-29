@@ -43,7 +43,7 @@ function useFacts(): RailFacts {
   const q = table?.question, goal = q?.goals[q.active];
   const planned = on && !common.demo ? common.study : null;
   return {
-    running: loop?.running ? loop.round : 0, rounds: loop?.round ?? 0,
+    running: loop?.running ? loop.round : 0, rounds: loop?.round ?? 0, waits: !!loop?.running && "begin" in loop && !!loop.begin,
     runs: table ? table.answer?.counts.rows ?? table.rows : null,
     meet: table?.answer && !table.evaluating && q!.conditions.length ? heldOf(table) : null,
     goal: table ? !!goal && goal.optimize.length + goal.conditions.length > 0 : null,

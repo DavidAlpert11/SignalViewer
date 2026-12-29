@@ -159,8 +159,10 @@ export function reportPiece(t: TFn, d: Comparison): string {
   ];
   const errors = d.studies.flatMap((x, i) => notes(t, x).map((n) => `${called(d, i)}: ${n}`));
   return [`## ${t("stcTitle")}`, said, ...errors, `### ${t("stcDiffers")}`, table("", d.differs.map((r) => [rowText(t, r), ...r.cells.map((c) => cellText(t, c))])) || t("stcNothing"), sameText(t, d),
-    `### ${t("stcBests")}`, table("", best)].filter(Boolean).join("\n\n");
+    `### ${t("stcBests")}`, table("", best)].filter(Boolean).map(inOrder).join("\n\n");
 }
+/** In a Hebrew report "99.75 … 118.4" and "≤ 120" are each one piece, read from left to right (on the screen the page holds them itself). */
+const inOrder = (text: string): string => (/[\u0590-\u05ff]/.test(text) ? text.replace(/(?:[-\w.]+ )?[≤≥<>] ?-?\d[\d.,e-]*|-?\d[\d.,e-]* … -?\d[\d.,e-]*/g, "\u2066$&\u2069") : text);
 export function putCompareInReport(d: Comparison): void {
   const st = useApp.getState(), lang = metaOf(st.ws, st.lang).lang;
   addTextToReport(reportPiece((k, v) => translate(lang, k, v), d));

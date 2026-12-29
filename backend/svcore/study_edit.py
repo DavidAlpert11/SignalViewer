@@ -587,8 +587,8 @@ def set_role(d: Study, name: str, role: str) -> Study:
     return _template(d)
 
 
-def set_values(d: Study, name: str, values: str) -> Study:
-    """An input's values to run, in people's words (values_reader); "" takes them away."""
+def set_values(d: Study, name: str, values: str, words: bool = False) -> Study:
+    """An input's values to run, in people's words (values_reader); "" takes them away. words: a word alone is one of its values too."""
     c = column(d, name)
     d = copy.deepcopy(d)
     if c["role"] in ("output", "ignore"):
@@ -596,7 +596,7 @@ def set_values(d: Study, name: str, values: str) -> Study:
     if c["role"] == "mc_seed":
         _seed(d, name, str(values or "").strip())
         return d
-    text = _read_values(name, values, words=c["role"] != "param" or c["asked"], choice=c["role"] == "param") if str(values or "").strip() else ""
+    text = _read_values(name, values, words=words or c["role"] != "param" or c["asked"], choice=c["role"] == "param") if str(values or "").strip() else ""
     _write_values(d, name, c["role"], text)
     return _template(d)
 

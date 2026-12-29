@@ -7,6 +7,7 @@ import { useT, type TFn } from "../../i18n";
 import type { ReadValues } from "../../sweeps/helpApi";
 import { oneInput } from "../../sweeps/example";
 import type { Answer, Kind } from "../../sweeps/startLine";
+import { oneWord, wordsOnly } from "../../sweeps/setup";
 import { useReadValues } from "../../sweeps/useHelp";
 import { ReadLine } from "./FieldHelp";
 import { Example } from "./Example";
@@ -19,7 +20,8 @@ export function InputAnswer({ name, value, answer, onAnswer, now, first }: { nam
   const t = useT();
   const typed = answer?.values ?? "";
   const own = useMemo(() => oneInput(name, value), [name, value]);             // the example is made of the line's own value
-  const reading = useReadValues(typed, answer?.kind === "hold");           // (a scenario's values can be words)
+  // words are values of a scenario, and of any input when they stand one after another, or when the line has a word there
+  const reading = useReadValues(typed, answer?.kind === "hold" || answer?.kind === "assume" || wordsOnly(typed) || (!!value && oneWord(value)));
   useEffect(() => {
     if (reading && reading.typed.trim() === typed.trim() && (answer?.count ?? null) !== countOf(reading)) onAnswer({ ...answer, count: countOf(reading) });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when what was understood changes

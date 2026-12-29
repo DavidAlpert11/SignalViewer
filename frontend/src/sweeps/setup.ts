@@ -51,13 +51,13 @@ export function params(s: Study): ParamRow[] {
     const p: SearchParam = s.search?.params?.[name] ?? {};
     // SX2: a study file may keep only the envelope as typed (`text`, as the examples do) - read from it, so Next runs
     // and Columns agree with the server (svcore/envelope.py reads the same text)
-    if (!p.values?.length && p.min == null && p.max == null && p.text?.trim() && !wordsOnly(p.text.trim())) {
+    if (!p.values?.length && p.min == null && p.max == null && p.text?.trim() && !wordsOnly(p.text.trim()) && !oneWord(p.text)) {
       const r = paramFromText(name, p.text.trim(), countOf(s, name));
       return { ...r, count: r.scale === "values" ? Math.min(countOf(s, name), r.values.length) : countOf(s, name) };
     }
     const values = p.values ?? [];
     const said = p.text?.trim() ?? "";
-    if (!values.length && p.min == null && wordsOnly(said)) {
+    if (!values.length && p.min == null && (wordsOnly(said) || oneWord(said))) {
       const n = parseValues(said).length;
       return { name, min: null, max: null, step: null, scale: "values", values: [], words: n, count: Math.min(countOf(s, name), n) };
     }
@@ -950,6 +950,8 @@ export function wordsOnly(text: string): boolean {
   const parts = text.split(",").map((x) => x.trim()).filter(Boolean);
   return parts.length > 1 && parts.every((x) => /^(\p{L}|_)/u.test(x) && !/^(log|range)\s+[-+.\d]/i.test(x));
 }
+/** One word alone (`steel`): the value an input stays at - a value that runs, not a range whose step is missing. */
+export const oneWord = (text: string): boolean => /^[\p{L}_][\p{L}\p{N}_.-]*$/u.test(text.trim());
 /** What a column is, said by the user: the question about it is answered, also when it stays what it was. */
 export function answerKind(s: Study, name: string, role: PlanRole): Study {
   return setAsked(setPlanRole(s, name, role), name, false);

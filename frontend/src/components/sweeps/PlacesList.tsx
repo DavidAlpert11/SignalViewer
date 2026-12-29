@@ -30,18 +30,20 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   const src = togetherOf(study)?.source;
   const params = a.sets.filter((x) => x.group === "param"), wide = params.length > WIDE;
   // places say something only where a limit judges them; else the first few
-  const places = placesListed(c) ? c!.places : null;
+  // the whole front was asked for: the list is it, with the numbers of the picture
+  const whole = study.question.rankBy === "pareto" && !!c?.places.length && !cols.has("#apart") ? [...(cols.get("#pareto")?.values ?? [])].filter((v) => v === 1).length : 0;
+  const places = placesListed(c) || whole ? c!.places : null;
   const near = c?.state === "none_holds" ? c.closest?.order : undefined;                   // (in the headline's own order: its closest is the first)
   const meet = c?.state === "unranked" ? c.only_known!.filter((x) => x.holds !== false).map((x) => x.set) : null;
   const rows = meet ? meet.slice(0, FEW) : places ? places.map((p) => p.set) : near ? near.slice(0, FEW) : firstFew(study, FEW);
   const part = places || c?.state === "none_holds" ? [] : inPart(study, c?.partly, rows, FIRST);      // measured in some scenarios only: after the ranked, never numbered
   const mine = c && !rows.includes(chosenApart(c)?.set ?? -1) ? chosenApart(c) : null;           // chosen, and none of these: its own row, first
-  const [all, setAll] = useState(false), cut = places && places.length > FIRST && !all ? places.length - FIRST : 0;
+  const [all, setAll] = useState(false), cut = places && !whole && places.length > FIRST && !all ? places.length - FIRST : 0;
   const why = resultsTools(t, study).front.find((x) => x.id === "why");          // (how many do not meet the limits, and by which: asked right beside the best)
   const open = (i: number) => useSweeps.getState().setView({ pinned: i });
   const cells = (i: number) => (wide ? <td><bdi>{inOrder(joined(params.filter((p) => p.name !== src && labelOf(p, p.values[i]) !== "–").map((p) => nameValue(p.name, labelOf(p, p.values[i]))), ", "))}</bdi>{src && <> (<bdi>{tableOf(study, i)}</bdi>)</>}</td> : params.map((p) => <td key={p.name} className="num">{p.name === src ? tableOf(study, i) : labelOf(p, p.values[i])}</td>));
   const span = (wide ? 1 : params.length) + (goal ? 1 : 0) + more.length + (score ? 1 : 0), one = places?.[0];
-  const title = places ? placesSaid(t, places) : meet ? t(study.question.conditions.length ? "rvMeetNoRank" : "rvNoRankList") : t(near ? (rows.length === 1 ? "rvClosest1" : "rvClosest") : rows.length === 1 ? "rvFirst1" : "rvFirst", { n: fmtInt(rows.length, lang) });
+  const title = whole ? t(whole === 1 ? "rvFrontOf1" : places!.length < whole ? "rvFrontFirst" : "rvFrontOf", { n: fmtInt(whole, lang), k: fmtInt(places!.length, lang) }) : places ? placesSaid(t, places) : meet ? t(study.question.conditions.length ? "rvMeetNoRank" : "rvNoRankList") : t(near ? (rows.length === 1 ? "rvClosest1" : "rvClosest") : rows.length === 1 ? "rvFirst1" : "rvFirst", { n: fmtInt(rows.length, lang) });
   return (
     <div className="fr-card pl-card" data-testid="sw-places">
       <h2 title={places?.some((p) => p.separate === "unknown") ? t("rvJoinUnknown") : undefined}>{title}</h2>
@@ -53,7 +55,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
         {(cut ? rows.filter((_, k) => k < FIRST || places![k].n === c?.lead?.solid.n || c?.chosen?.now?.set === rows[k]) : rows).map((i) => { const k = rows.indexOf(i); return (
           <tbody key={i} data-place={k + 1} data-chosen={c?.chosen?.now?.set === i ? 1 : undefined} onClick={() => open(i)}>
             <tr className={k === 0 && c?.state === "ok" && !noStar(study) ? "best" : ""}><td>{markOf(c, i, k === 0 && c?.state === "ok" && !noStar(study) ? 1 : k === 0 ? 0 : k + 1).replace(/^0$/, "1")}</td>{cells(i)}{goal && <td className="num">{cellOf(goal, i)}</td>}{more.map((x) => <td key={x.name} className="num">{cellOf(x.col, i)}</td>)}{score && <td className="num">{val(score.values[i])}</td>}</tr>
-            {places && <tr className="pl-say"><td /><td colSpan={span}>{standsSaid(t, places[k])}{k === 0 && closer && <> · {closer}</>}</td></tr>}
+            {places && <tr className="pl-say"><td /><td colSpan={span}>{places[k].stands ? standsSaid(t, places[k]) : null}{k === 0 && closer && <> · {closer}</>}</td></tr>}
             {!places && c?.partly?.[i] && <tr className="pl-say"><td /><td colSpan={span}>{said(t, c.partly[i])}</td></tr>}
           </tbody>
         ); })}
@@ -64,7 +66,7 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
           </tbody>))}
       </table></div>
       {places?.length === 1 && one?.stands === "solid" && (one.area ?? 0) > 1 && <p className="fr-note">{t("rvArea", { n: fmtInt(one.area! - 1, lang) })}</p>}
-      {(cut > 0 || (all && places && places.length > FIRST)) && <button className="linklike pl-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t("rhPlacesLess") : t("rhPlacesMore", { n: cut })} {all ? "▴" : "▾"}</button>}
+      {(cut > 0 || (all && !whole && places && places.length > FIRST)) && <button className="linklike pl-all" aria-expanded={all} onClick={() => setAll(!all)}>{all ? t("rhPlacesLess") : t("rhPlacesMore", { n: cut })} {all ? "▴" : "▾"}</button>}
       <button className="linklike pl-all" data-act="all" onClick={() => setScreen(study.tableId, { panel: "list" })}>{t("rvAll", { n: fmtInt(a.counts.sets, lang) })}</button>
       {why && <button className="linklike pl-all" data-act="why" onClick={() => why.item.run()}>{why.item.label}</button>}
     </div>

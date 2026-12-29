@@ -15,6 +15,7 @@ export const he: typeof en = {
   rvChoose: "לבחור…", rvChooseWhy: "למה, במשפט אחד", rvChooseThis: "זה הצירוף", rvChooseOpen: "זה שפתוח", rvChooseLine: "זה שבשורה הזאת", rvCloserN: "לבדוק מקרוב סביב {mark} ({n} ריצות)", rvCloserTip: "הסבב הבא, ליד הטוב ביותר: נקבע במסך ההרצה, עוד לא נשלח כלום",
   rvRunNear: "להריץ אותם: {n} ריצות", rvRunNear1: "להריץ אותו: ריצה אחת", rvNbSent: "נשלחו: {n} שכנים",
   rvRecordAgain: "להריץ שוב עם הקלטה", rvAgainBeside: "להריץ שוב אותו ואת השכנים", rvAgainSent: "{n} צירופים נשלחו שוב",
+  rvFrontOf: "כל החזית: {n} צירופים", rvFrontOf1: "כל החזית: צירוף אחד", rvFrontFirst: "כל החזית: {n} צירופים, {k} הראשונים",
   rvBetween: "להריץ ביניהם", rvChangeLimit: "לשנות את הגבול", rvRunMissing: "להריץ את {n} החסרות", rvRunMissing1: "להריץ אותה שוב",
   rvFurther: "להעמיק", rvShowBest: "להראות את {b} בנתונים", rvOpenBest: "כל הריצות של {b}", rvTheSoFar: "הטוב ביותר עד עכשיו",
   rvWhyOthers: "למה {n} לא בתוך הגבולות", rvGoals: "המטרות זו מול זו", rvChoices: "בחירות התכן זו מול זו", rvSplit: "כל {c} בנפרד", rvTradeOff: "הפשרה בין המטרות",
@@ -71,13 +72,13 @@ export const he: typeof en = {
 
   rhBesideTip: "השכנים: צירופים במרחק צעד אחד",
   rhWhere: "{k} מתוך {n} בתוך הגבולות במקום שבו נמדדו", rhWhere1: "{k} מתוך {n} בתוך הגבול במקום שבו נמדדו",
-  rhRepeatsUpto: "הגרועה מהריצות שלו שם (עד {n})", rhRepeatsSome: "עד {n} ריצות לכל אחד שם, {how}", rhRepeatsWorst: "הגרועה מבין {n} הריצות שלו שם", rhRepeats: "{n} ריצות לכל אחד שם, {how}", rhInWorst: "ב-{h} הגרוע", rhTriedOf: "נוסו {n} מתוך {of}", rhTriedAll: "כל ה-{n} נוסו", rhTriedN: "נוסו {n}", rhTablesOut: "לא נספרו: {list}", rhScenarios: "לבחור אילו מצבים נחשבים", rhSeeRun: "לראות את הסבב רץ", rhNeighbours: "שכנים בתוך הגבולות", rhNeighbours1: "שכנים בתוך הגבול", rhOf: "{n} מתוך {of}", rhCountIt: "לספור את {name}", rhPictureGoal: "התמונה מציירת את התוצאה שצריכה להיות הכי קטנה או הכי גדולה, אחרי שקובעים אותה.", rhWhy: "למה:", rhWorth: "כדאי לדעת", rhMoreIn: "עוד {n}", rhPlacesMore: "עוד {n}", rhPlacesLess: "פחות",
+  rhRepeatsUpto: "הגרועה מהריצות שלו שם (עד {n})", rhRepeatsSome: "עד {n} ריצות לכל אחד שם, {how}", rhRepeatsWorst: "הגרועה מבין {n} הריצות שלו שם", rhRepeats: "{n} ריצות לכל אחד שם, {how}", rhInWorst: "ב-{h} הגרוע", rhTriedOf: "נוסו {n} מתוך {of}", rhTriedAll: "כל ה-{n} נוסו", rhTriedN: "נוסו {n}", rhTablesOut: "לא נספרו: {list}", rhScenarios: "לבחור אילו תרחישים נחשבים", rhSeeRun: "לראות את הסבב רץ", rhNeighbours: "שכנים בתוך הגבולות", rhNeighbours1: "שכנים בתוך הגבול", rhOf: "{n} מתוך {of}", rhCountIt: "לספור את {name}", rhPictureGoal: "התמונה מציירת את התוצאה שצריכה להיות הכי קטנה או הכי גדולה, אחרי שקובעים אותה.", rhWhy: "למה:", rhWorth: "כדאי לדעת", rhMoreIn: "עוד {n}", rhPlacesMore: "עוד {n}", rhPlacesLess: "פחות",
   // W: ★ is the best, ✓ the chosen one
   rvAtAll: "הכול", rvRunsCol: "ריצות", rvKeyIn: "בתוך הגבולות", rvKeyOut: "לא", rvExTopEach: "{n} הטובים ביותר לכל {h}", rvCheckedRows: "נבדק: {list}.",
   rvCopyOf: "להעתיק את הפקודה של {mark} {set}", bpNoSteps: "לא ידוע: לא הורץ שום דבר ממש לידו.",
   rvLeftAll: "להריץ את {n} שנשארו ({cost})", rvRunLeftSome: "להריץ עוד {n}, פרוסים על פני {rest} שנשארו ({cost})", rvLeftRuns: "{n} ריצות",
   rvItsBest: "הטוב ביותר שלה ב-{set}.",
-  rvPartWhere: "{n} צירופים לא רצו בכל המצבים: הם נשפטים במקום שבו נמדדו.", rvPartWhere1: "צירוף אחד לא רץ בכל המצבים: הוא נשפט במקום שבו נמדד.",
+  rvPartWhere: "{n} צירופים לא רצו בכל התרחישים: הם נשפטים במקום שבו נמדדו.", rvPartWhere1: "צירוף אחד לא רץ בכל התרחישים: הוא נשפט במקום שבו נמדד.",
   dvMeetTried: "{k} מתוך {of} הצירופים שנוסו בתוך הגבולות", dvMeetTried1: "{k} מתוך {of} הצירופים שנוסו בתוך הגבול", dvMeet: "{k} מתוך {of} צירופים בתוך הגבולות", dvMeet1: "{k} מתוך {of} צירופים בתוך הגבול",
   rvTickTip: "סימון: כדי לבחור אותו, להריץ אותו שוב או לייצא אותו", rhTenAt: "{n} הטובים ביותר (כולם ב-{h} {v})", rhPageOld: "הדף שנשמר ב-{time} הוא מלפני כן: {what}. כדאי לשמור אותו שוב.", rhPageChanged: "התשובה או הבחירה השתנו מאז", rhPageRecorded: "נוספה הקלטה מאז",
   rvTickIt: "לסמן", rvUntickIt: "להסיר את הסימון", rvExportThem: "לייצא אותם…", rvTicked1: "אחד מסומן", rvTriedMore: ", ועוד {n} לידם", rvChosenMark: "נבחר", rvChooseIt: "לבחור בזה", rvChooseTicked: "מסומן", rvAlongWhich: "לאורך", rvAlongTip: "הקלט שלאורכו התמונה",

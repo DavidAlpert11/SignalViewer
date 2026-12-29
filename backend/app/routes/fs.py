@@ -45,9 +45,14 @@ def _windows_drives() -> List[str]:
 
 
 
+_BESIDE_STUDY = re.compile(r"(?:loop_progress.*|try|submit|envelope|round_report|round_\d+_runs)\.json")
+
+
 def _wanted(exts: Optional[List[str]]):
     """Which files a listing shows: the requested extensions, else the supported data files."""
     allowed = tuple(x.lower() for x in exts) if exts else supported_now()
+    if ".svstudy.json" in allowed:                   # looking for a study: what the app keeps beside one is not one
+        return lambda name: name.lower().endswith(allowed) and not _BESIDE_STUDY.fullmatch(name)
     return lambda name: name.lower().endswith(allowed)
 
 

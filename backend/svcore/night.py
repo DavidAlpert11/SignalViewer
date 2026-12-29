@@ -61,7 +61,8 @@ def read(rdir: str) -> Dict[str, Any]:
         elif "run" in x:
             r = out["runs"].setdefault(x["run"], {})
             if "t0" in x:
-                r.update(t0=x["t0"], t1=None, code=None, pid=x.get("pid"), born=x.get("born"))
+                # (a tried run that is counted is written whole, in one line: its end is not still to come)
+                r.update(t0=x["t0"], t1=x.get("t1"), code=x.get("code"), pid=x.get("pid"), born=x.get("born"))
             else:
                 r.update(t1=x["t1"], code=x["code"])
     return out

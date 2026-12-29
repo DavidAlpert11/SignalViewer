@@ -379,3 +379,11 @@ def test_failures_at_several_values_pause_a_study_that_had_worked(tmp_path):
     for i in range(5):
         assert w.paused is None and w.ended(str(i), 3, "licence denied") == 3
     assert w.paused
+
+
+def test_a_run_written_whole_in_one_line_has_its_end(tmp_path):
+    """A tried run that is counted (launch/trial.take): 0.35 s, and the table said 63.6 s and counting - its end was dropped."""
+    night.write(str(tmp_path), sent=100.0)
+    night.write(str(tmp_path), run="a", t0=40.0, t1=40.35, code=0)
+    night.write(str(tmp_path), run="b", t0=101.0, pid=1)
+    assert night.times(str(tmp_path)) == {"a": [40.0, 40.35], "b": [101.0, None]} and night.read(str(tmp_path))["runs"]["a"]["code"] == 0

@@ -208,7 +208,7 @@ def test_what_the_engine_knows_and_the_small_things(pg, tmp_path):
     _results(pg)
     worth = pg.locator("[data-testid=sw-worth]")
     worth.wait_for()
-    assert "The estimates foretell: " in plain(worth.inner_text())
+    assert "Predictions are reliable for: " in plain(worth.inner_text())
     # FIN-1: what moves a limit is the bars' now, and not said a second time in words
     matters = pg.locator("[data-testid=sw-matters]")
     matters.wait_for()

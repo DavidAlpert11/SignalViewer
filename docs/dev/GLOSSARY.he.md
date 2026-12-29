@@ -26,7 +26,7 @@ uses most (`grep -rho "<word>" frontend/src/i18n/he | wc -l`) and add it here.
 | solid (a combination whose neighbours hold too) | יציב | רובסטי | On one value only: "על ערך בודד"; not known: "לא ידוע אם הוא יציב". |
 | one step away (the next value of one input) | במרחק צעד אחד | | |
 | state (a signal of discrete values) | מצב | | |
-| scenario (Sweeps: the values a combination must hold in) | מצב, מצבים | תרחיש (in Sweeps) | By its column where there is one ("3 רוחות"). A flight or a simulation run is still "תרחיש". |
+| scenario (Sweeps: the values a combination must hold in) | תרחיש, תרחישים | מצב (in Sweeps) | "מצב" is a run's State column there (a new user, 2026-12-29). By its column where there is one ("3 רוחות"). |
 | design choice (Sweeps: PID or LQR, each at its own best) | בחירת תכן, בחירות תכן | בחירת תכנון, חלופות תכן, אפשרויות תכן | |
 | from its motion (an attitude nobody recorded) | לפי התנועה | לפי הדרך | "לפי הדרך" was read as "by the way". |
 | overshoot | חריגת יתר | תגובת יתר, overshoot | |

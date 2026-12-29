@@ -5,6 +5,7 @@ from __future__ import annotations
 import concurrent.futures as cf
 import copy
 import os
+import re
 import shutil
 import threading
 from dataclasses import dataclass, field
@@ -93,10 +94,23 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
             "exit_code": code, "timed_out": code == basics.TIMED_OUT, "limit_s": limit, "seconds": round(took, 2),
             "output": "\n".join(basics._tail(basics.run_log(rdir, "try"), 40).splitlines()[1:]), "files": wrote[:20], "matched": len(files),
             "elsewhere": None if files else places.written_elsewhere(whole, t0),
+            "one_name": _one_name(whole, p, files),
             "rows": len(df), "columns": [str(c) for c in df.columns],
             "sample": [[None if pd.isna(v) else str(v) for v in row] for row in df.head(3).itertuples(index=False)],
             "missing_outputs": [c for c in outputs if c not in df.columns or df[c].isna().all()] if len(df) else []}
     return {**out, "count": trial.keep(whole, *asked, out, files, (t0, t0 + took), beside, df)}
+
+
+def _one_name(s: studies.Study, p: studies.Proposal, files: Sequence[str]) -> Optional[Dict[str, Any]]:
+    """A tried run's file whose name says nothing of the run: the runs of a round, in one folder, would write over each other. Told before they do:
+    {file, fix: places.folder_a_run}; None: its name is its own, there is one run, or no command to change."""
+    if len(files) != 1 or not calls._many(s):
+        return None
+    name = os.path.basename(files[0])
+    if re.search(r"\d", name) or p.run_id and p.run_id in name or any(isinstance(v, str) and v and v in name for v in p.values.values()):
+        return None
+    fix = places.folder_a_run(s)
+    return {"file": name, "fix": fix} if fix else None
 
 
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,

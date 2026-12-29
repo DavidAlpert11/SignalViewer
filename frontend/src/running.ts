@@ -53,10 +53,17 @@ export async function refreshRunning(): Promise<void> {
   took(data);
 }
 
+let stillOf: string[] = [];                     // what the notice *Still running* is about
 let looked: Running | null = null;              // the list as somebody saw it last: with what is still to be told in `running`
 /** The list as it is now, and what ended since it was last in sight said - once, and in sight only. */
 function took(data: Running): void {
   useRunning.setState({ data });
+  // *Still running in the background* is said only while it is
+  const st = useApp.getState();
+  if (stillOf.length && stillOf.every((id) => !data.running.some((x) => x.id === id))) {
+    stillOf = [];
+    st.toasts.filter((x) => x.key === "running").forEach((x) => st.dismiss(x.id));
+  }
   if (!inSight()) return;
   const first = !looked, ended = endedSince(looked, data);
   const later = ended.filter((x) => bySystem(x));
@@ -71,14 +78,17 @@ export const bySystem = (j: Job, now = Date.now() / 1000): boolean => j.system =
 export function endedSince(was: Running | null, now: Running): Job[] {
   if (!was) return now.ended.filter((x) => x.unseen);
   const ran = new Set([...was.running, ...runsOf(was)].map((x) => x.id));
-  return [...now.ended, ...(now.computers ?? []).flatMap((c) => c.ended as Job[])].filter((x) => ran.has(x.id));
+  return [...now.ended, ...(now.computers ?? []).flatMap((c) => c.ended as Job[])].filter((x) => ran.has(x.id) || newer(was, x));
 }
+/** A short round begins and ends between two looks: nobody saw it run. */
+const newer = (was: Running, x: Job): boolean => !!x.unseen && !was.ended.some((y) => y.id === x.id && y.ended_at === x.ended_at);
 /** What runs on the other computers. */
 export const runsOf = (d: Running): Job[] => (d.computers ?? []).flatMap((c) => c.running as Job[]);
 
 function stillRuns({ running: all }: Running): void {
   const running = all.filter((x) => !x.begin);              // (one that waits to begin: the status line says it)
   const toast = useApp.getState().toast;
+  stillOf = running.map((x) => x.id);
   if (running.length === 1) {
     const j = running[0];
     toast({ kind: "info", key: "running", ms: 30000, text: say("rnwStillOne", { name: nameOf(j) }),
@@ -95,8 +105,8 @@ async function sayEnded(news: Job[], first: boolean): Promise<void> {
   const toast = useApp.getState().toast;
   const unseen = news.filter((x) => x.unseen).map((x) => x.id);
   if (unseen.length) void ask("running/seen", { ids: unseen, keep: true }).catch(() => null);          // said once, not at every load of the page
-  // seen to end: the study in hand says it itself, and who pressed Stop knows
-  const hand = first ? "" : (await import("./sweeps/studyStore")).useStudyPanel.getState().path;
+  // seen to end: the study in hand says it itself while it is on the screen, and who pressed Stop knows
+  const hand = first || useApp.getState().area !== "sweeps" ? "" : (await import("./sweeps/studyStore")).useStudyPanel.getState().path;
   for (const j of news.filter((x) => first || (x.how !== "stopped" && !same(x.study, hand)))) {
     toast({ kind: j.how === "error" || j.how === "died" || j.how === "not_begun" ? "error" : "info", ms: 30000, text: j.how === "not_begun" ? `\u2068${nameOf(j)}\u2069: ${notBegun(j)}` : say("rnwEndedNote", { name: nameOf(j), why: endedWhy(j) }),
       action: j.how === "not_begun" ? { label: say("rnwOpen"), run: openRuns } : { label: say("rnwShowResults"), run: () => { void showStudy(j, "results"); } } });

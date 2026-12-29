@@ -6,6 +6,7 @@ import type { FlowStep } from "./flow";
 export interface RailFacts {
   /** the round that runs now (0: none), and the rounds sent so far */
   running: number; rounds: number;
+  /** it was pressed and waits to begin (a time, another study): nothing of it runs */ waits?: boolean;
   /** runs in the table on screen (null: no table) */
   runs: number | null;
   /** combinations that meet the limits (null: no limit, or no answer yet) */
@@ -21,7 +22,8 @@ export function railWords(f: RailFacts): Partial<Record<FlowStep, RailWord>> {
   const out: Partial<Record<FlowStep, RailWord>> = {};
   if (f.goal !== null) out.columns = { key: f.goal ? "rlGoal" : "rlNoGoal" };
   else if (f.todo !== null) out.columns = { key: f.todo ? "rlTodo" : "rlReady" };
-  if (f.running) out.next = { key: "rlRunning", n: f.running };
+  if (f.waits) out.next = { key: "rnwSt_begins" };
+  else if (f.running) out.next = { key: "rlRunning", n: f.running };
   else if (f.rounds) out.next = counted(f.rounds, "rlRound1", "rlRounds");
   if (f.runs !== null) out.data = counted(f.runs, "rlRun1", "rlRuns");
   if (f.meet !== null) out.results = counted(f.meet, "rlMeet1", "rlMeet");

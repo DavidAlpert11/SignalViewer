@@ -574,7 +574,7 @@ export const swEn = {
   swSampleHint: "a row per run",
   swSaveStudy: "Save the study",
   swSaved: "Saved: {path}",
-  swScoreCol: "score (1 = best)", swScoreOne: "score (1 = best)",
+  swScoreCol: "score (up to 1)", swScoreOne: "score (up to 1)",
   swReportBtn: "Report", swReportHint: "Put this study into the report document - the answer, the goal, the best combination and how it was run - and open it there.",
   swStatusAnswer: "{n} of {of} combinations meet the limits · {s} s",
   swStatusNone: "No table open",

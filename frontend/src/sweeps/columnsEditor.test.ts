@@ -154,4 +154,12 @@ describe("the kinds as columns", () => {
     expect(kindColumns("plan").map((x) => x.r)).toEqual(["param", "hold", "option", "assume", "output", "ignore"]);
     expect(kindColumns("table").map((x) => x.r)).toEqual(["param", "hold", "option", "assume", "output", "ident", "ignore"]);
   });
+
+  it("one word alone is a value that runs, not a range whose step is missing", () => {
+    // `material steel` in a pasted line, left as written
+    const s = setEnvelope(addInput(newSetupStudy(), "material"), "material", "steel");
+    expect(readiness(s).noValues.params).toEqual([]);
+    expect(readiness(s).counts).toEqual([1]);
+    expect(readiness(setEnvelope(s, "material", "20-80")).noValues.params).toEqual(["material"]);
+  });
 });
