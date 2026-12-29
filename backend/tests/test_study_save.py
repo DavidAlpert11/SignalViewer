@@ -282,3 +282,19 @@ def test_the_plan_of_rounds_next_run_next_rounds_and_next_batch_in_stays_in_a_te
     path = study_templates.save(str(tmp_path / "tpl"), "t", d, str(tmp_path / "old"))
     for s in (study_templates.start(path)["study"], setup_file.take(se.new_study("m"), setup_file.load(path)["study"], ["run"])["study"]):
         assert (s["next"]["run"], s["next"]["rounds"], s["next"]["batch_in"], s["next"]["batch"]) == ("converge", 4, "runs", 152)
+
+
+def test_a_results_folder_with_somebodys_files_is_still_said(tmp_path):
+    """Saving a new study moved it to `stat/pid-2` in silence: Run had nothing left to say."""
+    from svcore import launcher as L
+    d = se.new_study("pid")
+    d["launcher"] = {**(d.get("launcher") or {}), "submit": ["x.exe", "-o", "{{results_dir}}"], "submit_mode": "run", "local_workers": 1,
+                     "results": {"dir": "{{study_dir}}/stat/{{study}}/round_{{round}}", "pattern": "*.csv"}}
+    there = tmp_path / "stat" / "pid" / "round_1"
+    there.mkdir(parents=True)
+    (there / "old.csv").write_bytes(b"a\n1\n")
+    p = str(tmp_path / "pid.svstudy.json")
+    study_save.save_edits(p, d, None)
+    s = studies.load(p)
+    assert L.results_settings(s)["dir"] == "{{study_dir}}/stat/{{study}}/round_{{round}}"
+    assert [m["what"] for m in L.folders_of(s, 1)["moved"]] == ["results"]

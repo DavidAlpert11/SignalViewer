@@ -41,6 +41,7 @@ export const en = {
   hx_changes_by_itself: "follows by itself",
   hx_check_no_inputs: "Nothing varies yet: add a column to choose (its name and the values to run).",
   hx_check_no_values: "{column} has no values to run yet: type them, e.g. 20, 40, 60.",
+  hx_check_big_round: "Several smaller rounds find more than one big one: {rounds} rounds of {size} combinations instead of rounds of {n}.",
   hx_check_not_sent: "{column} has no values yet: it will not be sent.",
   hx_check_values: "{column}: {why}",
   hx_check_which_step: "{column}: from {start} to {end} - in which step?",

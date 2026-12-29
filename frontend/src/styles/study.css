@@ -388,19 +388,12 @@
 .sw-run .rc-next .lp { display: flex; flex-direction: column; gap: var(--sp-1_5); border: 0; padding: 0; margin: 0; background: none; }
 .rc-sofar { min-height: 1.5em; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); }
 /* SWP-1: the plan line, what was reached of the limits, and why each combination was chosen */
-.rn-plan, .rn-plan-part { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-1_5); }
+.rn-plan { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-1_5); }
 .rn-plan { column-gap: var(--sp-2); }
 .rn-plan-head { font-weight: 600; color: var(--ink-strong); }
 .rn-plan .lp-size { width: 5em; }
 .rn-plan select { max-width: 100%; }
-.rn-plan-part > .fh-open { visibility: hidden; }                /* the "?" comes with the pointer, as the program's */
-.rn-plan-part:hover > .fh-open, .rn-plan-part:focus-within > .fh-open { visibility: visible; }
 .lp-stop-name { display: flex; align-items: center; gap: var(--sp-1); }
-.rn-plan .lp-stop-when > summary { list-style: none; padding: 3px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-s); font-weight: 400; color: var(--ink); }
-.rn-plan .lp-stop-when > summary::-webkit-details-marker { display: none; }
-.rn-plan-part:has(.lp-stop-when[open]), .rn-plan .lp-stop-when[open] { flex-basis: 100%; }
-.rn-plan-part:has(.lp-stop-when[open]) > [aria-hidden] { display: none; }
-.rn-plan .lp-stop-when[open] > summary { display: inline-block; }
 .rn-checks p, .rn-checks ul { margin: 0; }
 .rn-checks { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); }
 .rn-checks ul { padding-inline-start: var(--sp-4); }

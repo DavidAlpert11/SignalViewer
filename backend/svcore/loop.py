@@ -764,6 +764,8 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
     rows = [list(x) for x in (sets.to_numpy() if hasattr(sets, "to_numpy") else sets)]
     if seeds_of is None:                                    # a set asked for twice is one (add_round holds for every way)
         rows = list({studies.same_run(studies.Proposal(values=dict(zip(names, x)))): x for x in reversed(rows)}.values())[::-1]
+    if (most := _MOST.get()) is not None:                   # SWP-5: the last round of "so many runs in all" is smaller
+        rows, seeds_of = rows[:most], seeds_of[:most] if seeds_of is not None else None
     st = st if st is not None else scenarios.settings(s)
     seed_col = st.mc.column if st.mc is not None else None        # a seed stays a whole number
     plans = scenarios.plan(s)
@@ -803,6 +805,44 @@ def round_from_sets(s: studies.Study, k: int, names: List[str], sets: Any, reaso
     if save:
         studies.save(s)
     return {"round": k, "candidates": len(rows), "runs": total, "exhausted": False}
+
+
+_MOST: ContextVar[Optional[int]] = ContextVar("most_combinations", default=None)
+
+
+@contextmanager
+def at_most(n: Optional[int]) -> Iterator[None]:
+    """What is proposed inside takes at most n combinations (None: as the study says)."""
+    token = _MOST.set(n)
+    try:
+        yield
+    finally:
+        _MOST.reset(token)
+
+
+def round_plan(s: studies.Study, rounds: Optional[int] = None, runs: Optional[int] = None) -> Optional[Tuple[str, int]]:
+    """SWP-5: ("rounds", N) exactly N rounds, ("runs", N) N runs in all - asked for, else the study's `next.run` with its
+    `next.rounds` / `next.runs`. None: one round, or until it converges."""
+    if rounds:
+        return "rounds", rounds
+    if runs:
+        return "runs", runs
+    kind = s.next.extra.get("run")
+    n = s.next.extra.get(kind) if kind in ("rounds", "runs") else None
+    return (kind, n) if isinstance(n, int) and n > 0 else None
+
+
+def combos_left(s: studies.Study, plan: Optional[Tuple[str, int]], start: int) -> Optional[int]:
+    """Under "N runs in all": how many whole combinations the next round may still take (the runs of the rounds after
+    `start` are counted). None: no such number."""
+    if not plan or plan[0] != "runs":
+        return None
+    from svcore import run_pool
+    try:
+        per = max(1, run_pool.of_study(s).combos)
+    except run_pool.PoolError:
+        per = 1
+    return max(0, plan[1] - sum(len(r.proposals) for r in s.history if r.round > start)) // per
 
 
 PREVIEW_RUNS = 3
@@ -1075,6 +1115,7 @@ def _changes_of(b: Dict[str, Any]) -> int:
 
 
 def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[str, Any]:
+    going = busy(s) or L.running(s)                    # first: a round that ends while this is worked out is asked about once more, not left as it was a moment before
     r = L.running_round(s) or s.history[-1]            # (an earlier round's runs sent again: they are what runs)
     st = L.status(s, r.round, collect=False, save=False)
     c = replace(s, history=list(s.history))
@@ -1086,7 +1127,7 @@ def _sent_table(s: studies.Study, offset: int, limit: int, only: str) -> Dict[st
     return {"view": "sent", "kind": "sent", "round": r.round, "total": len(pairs), "shown": len(pairs), "offset": offset, "all": len(rs),
             "columns": round_edit.columns(c, r.proposals), "tables": tables if len(tables) > 1 else [],
             "rows": _with_why(c, r, [{**d, "run": y} for d, (_, y) in zip(round_edit.as_json([x for x, _ in pairs[offset:offset + limit]]), pairs[offset:offset + limit])]),
-            "live": busy(s) or L.running(s) or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])) or look,
+            "live": going or (not st["finished"] and any(q["state"] == "submitted" for q in st["runs"])) or look,
             "status": {k: v for k, v in st.items() if k != "runs"},
             "written": L.only_written(s, r), "again": 0 if look else sum(1 for y in st["runs"] if y["state"] in ("failed", "missing")), "edited": r.extra.get("edited")}
 
@@ -2777,14 +2818,20 @@ def named_values(values: Optional[Dict[str, Any]], s: Optional[studies.Study]) -
 STOP_STATES = ("converged", "no_solution", "target", "max_rounds", "max_runs", "exhausted", "time", "stopped")
 
 
-def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: float) -> Optional[str]:
+def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: float,
+                plan: Optional[Tuple[str, int]] = None) -> Optional[str]:
     """EV5 `next.stop` - the first that holds: max_rounds (rounds this run of the loop), max_runs (runs done in all),
     converge_rounds / converge_pct (the best better by less than pct % over that many rounds; 0 %: unchanged),
     target (the goal's value reached with every condition held), hours. No `next.stop`: today's rule (the best
     unchanged for two rounds). With no end of the user's (rounds, runs, hours): no combination meets the limits and the
     nearest comes no nearer (`reach.stuck`) - no solution found, never "converged"."""
     rules = next_settings(s)["stop"]
-    if not any((rules or {}).get(x) for x in ("max_rounds", "max_runs", "hours")) and reach.stuck(judged_points(pts, s)):
+    plan = plan or round_plan(s)
+    if plan:                                  # SWP-5: a number of rounds or runs was said - a target and hours stop sooner
+        rules = {k: v for k, v in (rules or {}).items() if k in ("target", "target_goal", "hours")}
+        if plan[0] == "rounds" and rounds >= plan[1]:
+            return "max_rounds"
+    elif not any((rules or {}).get(x) for x in ("max_rounds", "max_runs", "hours")) and reach.stuck(judged_points(pts, s)):
         return "no_solution"
     if rules is None:
         return "converged" if converged(pts, s) else None
@@ -2822,6 +2869,8 @@ def round_limit(s: studies.Study, max_rounds: Optional[int] = None) -> int:
     said = {k for k in ("max_rounds", "max_runs", "hours") if isinstance(rules.get(k), (int, float)) and rules[k] > 0}
     if max_rounds:
         return max_rounds
+    if plan := round_plan(s):
+        return plan[1] if plan[0] == "rounds" else 100_000            # ("runs in all" ends by its runs)
     if "max_rounds" in said:
         return int(rules["max_rounds"])
     if said:
@@ -2841,6 +2890,7 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
     left to propose (3), stopped by hand or the round limit (0); runs that failed (4) or a round that timed out (5) are
     said, and the loop goes on. The last progress point says which condition stopped it (`stop`)."""
     rules = next_settings(s)["stop"]
+    plan = round_plan(s)
     limit = round_limit(s, max_rounds)
     code = 0
     _STOP[_key(s)] = False
@@ -2867,9 +2917,14 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
                                       f"{next(d['path'] for d in pv['dirs'] if d['files'])} holds {pv['files']} files from "
                                       f"before. Press Run round {pv['round']} to say whether to empty it, or empty it always "
                                       "(The results > Empty before a round).")
+        most = combos_left(s, plan, start)
+        if most == 0:                                # not one more whole combination fits in the runs that were said
+            mark(s, stop="max_runs")
+            return code
         token = _UNWATCHED.set(True)
         try:
-            out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
+            with at_most(most):
+                out = run_round(s, measure_fn=measure_fn, clean=clean, strategy=strategy, manual=manual)
         finally:
             _UNWATCHED.reset(token)
         s = studies.load(s.path)
@@ -2887,11 +2942,11 @@ def _run_until(s: studies.Study, max_rounds: Optional[int], on_round: Any, measu
         why = stop_reason(s, counted_points(s), (s.history[-1].round if s.history else 0) - start, t0)
         elsewhere = why == "converged" and s.history[-1].round - start < limit and check_due(s, counted_points(s))
         if why and not elsewhere:
-            if rules is not None or why == "no_solution":
+            if rules is not None or why == "no_solution" or plan:
                 mark(s, stop=why)
             return 0
     capped = limit == MAX_ROUNDS_UNSAID and not max_rounds and (s.history[-1].round if s.history else 0) - start >= limit
-    if (rules is not None or capped) and points(s):
+    if (rules is not None or capped or plan) and points(s):
         mark(s, stop="stopped" if _STOP.get(_key(s)) else "max_rounds")
     return code
 
@@ -3019,8 +3074,9 @@ def _still_out(key: str) -> bool:
 def _limit_said(s: studies.Study, max_rounds: Optional[int]) -> Dict[str, Any]:
     """When *until it converges* ends at the latest: {rounds} (and the study's {runs} / {hours})."""
     rules = next_settings(s)["stop"] or {}
-    n = round_limit(s, max_rounds)
-    return {**({"rounds": n} if n < 1000 else {}), **{w: rules[k] for k, w in (("max_runs", "runs"), ("hours", "hours")) if rules.get(k)}}
+    n, plan = round_limit(s, max_rounds), round_plan(s)
+    said = {w: rules[k] for k, w in (("max_runs", "runs"), ("hours", "hours")) if rules.get(k) and not (plan and w == "runs")}
+    return {**({"rounds": n} if n < 1000 else {}), **({"runs": plan[1]} if plan and plan[0] == "runs" else {}), **said}
 
 
 ERRORS: Dict[str, str] = {}
@@ -3355,9 +3411,12 @@ def late_of(path: str) -> Dict[int, float]:
     return L.looking(studies.Study(path=path))
 
 
-def progress(s: studies.Study, late: Optional[Dict[int, float]] = None) -> Dict[str, Any]:
-    """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried."""
+def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: bool = False) -> Dict[str, Any]:
+    """The /api/sweeps/loop/progress shape: the rounds so far, the runs now, the best, every value tried. saved: `s` is its file as it was read
+    a moment ago - read again when nothing runs any more: the round may have ended in between, and the page asks no further."""
     mine = busy(s)                       # first: what a manager that is over left is taken before the answer is made
+    if saved and not mine:
+        s = studies.load(s.path)
     pts = counted_points(s)
     last = pts[-1] if pts else None
     other = _other(s)

@@ -406,7 +406,7 @@ def loop_step(req: LoopReq):
             fail(400, f"Unknown loop action '{req.action}' (next, run, stop, stop_now, go_on, reset, start_over).")
     except launcher.LauncherError as e:
         refuse(e)
-    return loop.progress(studies.load(s.path))
+    return loop.progress(studies.load(s.path), saved=True)
 
 
 @router.post("/api/sweeps/rounds-stop")
@@ -519,7 +519,7 @@ def rounds_running():
 def loop_progress(study_path: str):
     late = loop.late_of(study_path)
     s = study_of(StudyReq(study_path=study_path))
-    return loop.progress(s, late)
+    return loop.progress(s, late, saved=True)
 
 
 @router.post("/api/sweeps/loop/progress")

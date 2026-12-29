@@ -15,6 +15,10 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 DEMO = os.path.join(ROOT, "examples", "smart_sweep_demo", "demo.svstudy.json")
 
 
+# the first round is in (asked of the state, not of Run's own part: by then the page may have gone to Results by itself)
+ONE_IN = "(() => { const p = window.__svStudy.state().loopProgress; return p?.points.length === 1 && !p.running; })()"
+
+
 def test_the_demo_explains_itself(pg):
     open_example(pg, "smartSweepDemo")                  # EX: Help ▸ Examples ▸ a smart sweep on your PC
     pg.wait_for_selector(".dm-strip")                                            # it opens on Next runs (§7a)
@@ -78,7 +82,7 @@ def test_a_copy_of_the_demo_runs_the_loop(pg):
     assert "sweep_wrapper.py --list" in pg.locator(".su-cmds .su-cmd").first.inner_text()        # the exact command shown under the table: the wrapper
     assert os.path.isfile(os.path.join(folder, "sweep_wrapper.py")) and os.path.isfile(os.path.join(folder, "grid.txt"))
     pg.locator(".lp-next").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
+    pg.wait_for_function(ONE_IN,
                          timeout=180000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)           # the first results shown at once: back to the rounds
     _flow(pg, "next")
@@ -119,7 +123,7 @@ def test_round_1_takes_the_first_20_of_the_envelope(pg):
     pg.wait_for_selector(".rc-math[data-runs='240']")
     pg.wait_for_function("document.querySelector('.rc-space-runs')?.innerText.includes('111,132')")
     pg.locator(".su-send-btn").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
+    pg.wait_for_function(ONE_IN,
                          timeout=180000)
     with open(r["path"], encoding="utf-8") as f:
         saved = json.load(f)
@@ -242,7 +246,7 @@ def test_the_rounds_runs_live_and_re_run_failed(pg):
     pg.evaluate("p => window.__svRequestStudy(p)", path)
     _flow(pg, "next")
     pg.locator(".su-send-btn").click()
-    pg.wait_for_function("document.querySelector('.lp')?.dataset.points === '1' && document.querySelector('.lp').dataset.state !== 'running'",
+    pg.wait_for_function(ONE_IN,
                          timeout=120000)
     pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)   # the first results shown at once, in Results (SR11: a goal)
     _flow(pg, "next")
@@ -324,7 +328,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.wait_for_function("document.querySelector(\".pl-cols tr[data-col='a'] .pl-text\")?.value === '1, 2, 3, 4, 5, 6, 7, 8, 9'")
     _flow(pg, "next")
     pg.locator(".lp-strategy").select_option("pool")
-    pg.locator(".lp-run-mode").select_option("converge")
+    pg.locator(".lp-run-mode [value=converge]").check()
     pg.locator(".lp-stop-when").evaluate("d => { d.open = true }")
     _field(pg, ".lp-stop-rounds", "1")
     pg.wait_for_function("window.__svStudy.state().study.next.stop?.max_rounds === 1")
@@ -342,7 +346,7 @@ def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     pg.wait_for_function("window.__svStudy.state().study.next.strategy === 'genetic'")
     _field(pg, ".lp-gen-seed", "7")
     pg.wait_for_function("window.__svStudy.state().study.next.genetic?.seed === 7")
-    pg.locator(".lp-run-mode").select_option("round")
+    pg.locator(".lp-run-mode [value=round]").check()
     pg.locator(".lp-next").click()
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()

@@ -17,7 +17,9 @@ import { MANY_RUNS, usePool } from "../../sweeps/pool";
 import type { RoundTable as NextTable } from "../../sweeps/studyTypes";
 import type { Check } from "../../sweeps/helpApi";
 import { useStudyPanel, demoAction, editStudy, isUnsaved, roundChoice, setupFromOpenTable, suggestNext } from "../../sweeps/studyStore";
-import { ReadLine } from "./FieldHelp";
+import { FieldHelp, ReadLine } from "./FieldHelp";
+import { Field } from "./Field";
+import { Example } from "./Example";
 import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
 import { writtenRound, noNext } from "../../sweeps/writtenRound";
@@ -50,7 +52,6 @@ import ConvergenceChart from "./ConvergenceChart";
 import LoopSection, { Paused } from "./LoopSection";
 import RunBar from "./RunBar";
 import { missingWord } from "../../sweeps/runBar";
-import PlanLine from "./PlanLine";
 import BestChecks from "./BestChecks";
 import ReachSaid from "./ReachSaid";
 import NextChoice, { Branches, PoolHow, RoundSize, StrategySelect } from "./NextChoice";
@@ -147,7 +148,7 @@ function HowChosen({ table }: { table: TableState }) {
   const nx = table.next.t;
   if (running || setup || table.view === "sent" || nx?.kind === "resend") return null;     // a round sent again is not chosen anew
   // every round before was left out: this is the start again, not "near the best"
-  if (first || nx?.start) return <TakeNotes />;
+  if (first || nx?.start) return <><WhereTake /><TakeNotes /></>;
   if ((again && !outdated) || nx?.typed?.on) return null;
   return <><NextChoice />{nx?.around?.mode === "one" && <AroundInputs a={nx.around} />}</>;
 }
@@ -350,7 +351,6 @@ function NextRound({ slot, table, stop, tried, onTried, advanced, under }: { /**
         </div>
       </div>
       {under}
-      {!running && !look && <PlanLine k={round} one={first || !!nx?.start} nx={nx} />}
       {p && !look && <ReachSaid p={p} />}
       {p && !look && <BestChecks p={p} stopped={miss.length > 0 || elsewhere.length > 0} />}
       <RoundNotices table={table} report={report} unmatched={unmatched} />
@@ -365,7 +365,7 @@ function NextRound({ slot, table, stop, tried, onTried, advanced, under }: { /**
       <LoopSection k={k} unmatched={unmatched} />
       {typed && <TypedSaid typed={typed} />}
       {!running && <TableChanges />}
-      {slot && createPortal(<RunBar k={round} first={first} said={size} stopped={missed || (stopped && !quiet ? t("rxFixFirst", { why: stopped }) : stopped)} go={go} quiet={quiet} idle={idle}
+      {slot && createPortal(<RunBar k={round} first={first || !!nx?.start} said={size} nx={nx} stopped={missed || (stopped && !quiet ? t("rxFixFirst", { why: stopped }) : stopped)} go={go} quiet={quiet} idle={idle}
         runs={runs} left={left} shown={known ? nx.proposal : undefined} outline={tryFirst || goalFirst || toAdd} estimate={nx?.estimate}
         tryOne={<TryOne table={table} missing={miss.length > 0} main={tryFirst} onTried={onTried} />}
         advanced={advanced} more={<MoreMenu table={table} running={running || !!look} any={!!study.history?.length || !!p?.points.length || !!p?.error} />} />, slot)}
@@ -455,6 +455,22 @@ function RoundsMore({ k, table }: { k: number; table: TableState }) {
       <section className="rc-round-more" data-group="scenarios" aria-label={t("rcWhich")}><h4>{t("rcWhich")}</h4><ScenarioChoice first={k === 1} /><SpaceSummary /></section>
       <OtherWays table={table} />
     </>
+  );
+}
+
+/** Round 1 where a condition holds: the condition has its place here, above the runs (the plan's sentence is in the bar). */
+function WhereTake() {
+  const t = useT();
+  const study = useSweeps((s) => s.common.study)!;
+  const pick = pickOf(study);
+  if (pick?.how !== "where") return null;
+  return (
+    <div className="rn-where">
+      <span>{t("tkWhere")}</span>
+      <Field num value={pick.where ?? ""} label={t("tkWhere")} className="tk-where" onDone={(v) => editStudy((x) => setPick(x, { ...pick, where: v.trim() }))} />
+      <Example say="where" field="conditions" />
+      <FieldHelp field="conditions" />
+    </div>
   );
 }
 

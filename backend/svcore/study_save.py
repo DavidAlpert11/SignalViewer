@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+from dataclasses import replace
 from typing import Any, Dict, Optional
 
 from svcore import launcher, loop, study_lock, study_merge, study_move, study_templates
@@ -55,11 +56,13 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
 
 def own_folders(s: studies.Study, target: str) -> studies.Study:
     """A study with no round yet, reading where a new one does, about to be written beside another's rounds: it takes
-    folders of its own, so it never counts them (A1; launcher.claimed, which a round's send asks too)."""
+    folders of its own, so it never counts them (A1; launcher.claimed, which a round's send asks too). Its rounds' folder alone:
+    a results folder with files of somebody else's is said on Run, and another one taken as its first round is sent."""
     if s.history or not all(p == study_templates.NEW_PATHS.format(t.id) for t in s.tables for p in t.paths):
         return s
     s.path = target
-    return launcher.claimed(s)[0]
+    own = launcher.claimed(s)[0]
+    return replace(s, next=own.next, tables=own.tables)
 
 
 def _keep_old(target: str, new: studies.Study) -> Optional[str]:

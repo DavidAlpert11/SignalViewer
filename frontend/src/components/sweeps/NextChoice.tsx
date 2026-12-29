@@ -107,26 +107,29 @@ export default function NextChoice({ all }: { all?: boolean }) {
 
 /** EV5: when rounds after rounds stop - said in words in the plan line, opened to change it (SM-E19: it was six
  *  fields in a column). */
-export function StopWhen() {
+export function StopWhen({ only }: { /** SWP-5: a number of rounds or runs was said - these alone stop it sooner */ only?: (keyof StopRules)[] }) {
   const t = useT();
-  const stop = useStudyPanel((x) => x.study?.next?.stop);
-  const stopField = (k: keyof StopRules, label: TKey, cls: string) => (
+  const all = useStudyPanel((x) => x.study?.next?.stop);
+  const stop = only && all ? Object.fromEntries(only.flatMap((k) => (all[k] != null ? [[k, all[k]]] : []))) as StopRules : all;
+  const stopField = (k: keyof StopRules, label: TKey, cls: string) => (!only || only.includes(k)) && (
     <div className="su-row"><span className="lp-stop-name">{t(label)}{k === "target" && <FieldHelp field="stop_target" />}</span>
       <Field num value={stop?.[k] != null ? String(stop[k]) : ""} label={t(label)} className={cls} ph={t("suNone")}
         onDone={(v) => editStudy((x) => setNext(x, { stop: { [k]: num(v) } }))} /></div>);
   return (
     <details className="lp-stop-when">
-      <summary title={t("lpStopWhen")}>{t("plStop")} <span className="lp-stop-said">{stopSaid(t, stop)}</span>{stop?.max_rounds == null && stop?.max_runs == null && stop?.hours == null
+      <summary title={t("lpStopWhen")}>{t("plStop")} <span className="lp-stop-said">{only && !Object.keys(stop ?? {}).length ? t("suNone") : stopSaid(t, stop)}</span>{!only && stop?.max_rounds == null && stop?.max_runs == null && stop?.hours == null
         && <span className="lp-stop-cap"> · {t("lpSaidCap", { n: 30 })}</span>} <span aria-hidden="true">▾</span></summary>
-      <div className="lp-stop-fields">
-        {stopField("max_rounds", "lpStopRounds", "lp-stop-rounds")}
-        {stopField("max_runs", "lpStopRuns", "lp-stop-runs")}
-        {stopField("converge_pct", "lpStopPct", "lp-stop-pct")}
-        {stopField("converge_rounds", "lpStopPctRounds", "lp-stop-pct-rounds")}
-        {stopField("target", "lpStopTarget", "lp-stop-target")}
-        {stopField("hours", "lpStopHours", "lp-stop-hours")}
+      <div className="lp-stop-body">
+        <div className="lp-stop-fields">
+          {stopField("max_rounds", "lpStopRounds", "lp-stop-rounds")}
+          {stopField("max_runs", "lpStopRuns", "lp-stop-runs")}
+          {stopField("converge_pct", "lpStopPct", "lp-stop-pct")}
+          {stopField("converge_rounds", "lpStopPctRounds", "lp-stop-pct-rounds")}
+          {stopField("target", "lpStopTarget", "lp-stop-target")}
+          {stopField("hours", "lpStopHours", "lp-stop-hours")}
+        </div>
+        <p className="card-meta">{t(only || stop ? "lpStopFirst" : "lpStopDefault")}</p>
       </div>
-      <p className="card-meta">{t(stop ? "lpStopFirst" : "lpStopDefault")}</p>
     </details>
   );
 }

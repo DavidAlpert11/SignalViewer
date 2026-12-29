@@ -131,7 +131,7 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".rc-run[data-runs][aria-disabled=false]")
     pg.wait_for_selector(".rt-table td.fresh")                                   # what is new, in the table
-    assert pg.locator(".rn-answer").inner_text() == "Round 2" and pg.locator(".rb-said").inner_text().startswith("Round 2: ")
+    assert pg.locator(".rn-answer").inner_text() == "Round 2" and pg.locator(".rb-said[data-runs]").is_visible()
     pg.wait_for_selector(".rn-program[data-found='1']")
     pg.mouse.move(700, 880)                                                      # (the program's "?" comes with the pointer)
     measure = """(part) => {
@@ -149,9 +149,9 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
     h, hwords, _big = pg.evaluate(measure, "how")
     tall = pg.locator(".rc-how").bounding_box()["height"]
     assert len(h) <= 30 and hwords <= 120 and tall <= 270, (len(h), hwords, tall, h)        # (SWP-4: written and becomes, a line each)
-    # SWP-5: the run bar is counted apart too: the choice of the rounds, run, try one, Advanced, More - and little to read
+    # SWP-5: the run bar is counted apart too: the plan read as a sentence, the four ends, run, try one, Advanced, More
     b, bwords, _big = pg.evaluate(measure, "bar")
-    assert len(b) <= 5 and bwords <= 30, (b, bwords)
+    assert len(b) <= 16 and bwords <= 60, (b, bwords)
     assert pg.locator(".sw-run .btn.primary").count() == 1
     pg.locator(".rm-more").click()
     assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]

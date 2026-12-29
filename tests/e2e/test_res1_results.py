@@ -111,7 +111,7 @@ def test_one_next_step_a_list_that_says_it_and_a_better_one(pg, tmp_path):
     _shot(pg, "a3_results_round1")
     black.click()
     pg.wait_for_selector(".rc-next .rn-answer")
-    pg.wait_for_function(f"document.querySelector('.rb-said')?.innerText.includes('Round 2: {m[1]}')")
+    pg.wait_for_selector(f".rb-play[data-runs='{m[1]}']")                              # (the run bar's own number)
     # A3: after a decision the black one is the summary, with the command beside it, and no recording button unless one is set up
     _results(pg)
     pg.locator("[data-act=choose]").click()
