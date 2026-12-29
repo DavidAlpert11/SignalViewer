@@ -187,6 +187,9 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    (or `--sets azimuth=60,distance=1800`, `--record-words=-record`): the same runs again with a recording, no round; the answer
    has each one's `files` and `same_as_before` (false: the program does not repeat itself, or it changed - say so). No file
    found: ask the user where the program writes it, `--written-to "../logs/flight_{{run_index}}.bin"`.
+   Two studies (another version of the program, other ranges, another limit): `study-compare STUDY other.svstudy.json --json` -
+   `differs` (only what differs), each one's `best`, and `verdict`. Name a better one only when `verdict.better` says it; `verdict.why`
+   is why not - then say `by_first`: both judged by the first study's limits.
 7. Keep it: `study-setup save STUDY tuning` (columns, goal, run - no rounds); another study: `study-new
    other.svstudy.json --setup tuning`; part of it into one that is there: `study-setup use STUDY tuning --parts goal`.
    For their boss: `study-report STUDY --out page.html` (or `.pdf`, `.docx`; `--lang he`, `--name "..."`, `--how` with
@@ -227,6 +230,7 @@ signalviewer-cli study-loop try_study/one_at_a_time.svstudy.json --yes --local -
 signalviewer-cli study-show try_study/one_at_a_time.svstudy.json
 signalviewer-cli study-rounds try_study/one_at_a_time.svstudy.json --out try_study/all.csv
 signalviewer-cli study-report try_study/one_at_a_time.svstudy.json --out try_study/report.html
+signalviewer-cli study-compare try_study/one_at_a_time.svstudy.json examples/run_envelope/pid.svstudy.json
 signalviewer-cli study-help values --study try_study/one_at_a_time.svstudy.json --column Kp
 ```
 

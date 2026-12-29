@@ -48,6 +48,7 @@ import { reopenLastStudies } from "../../sweeps/reopen";
 import BackToStudy from "./BackToStudy";
 import TemplatesDialog from "./TemplatesDialog";
 import ExportDialog from "./ExportDialog";
+import CompareStudies from "./CompareStudies";
 import DataCenter from "./DataStep";
 import { NowShown } from "./DataParts";
 import GroupsPanel from "./GroupsPanel";
@@ -327,6 +328,7 @@ function SweepsDialogs() {
     {pasteOpen && whole && <PasteCommand onClose={() => useSweeps.setState({ pasteOpen: false })} />}
     {readAsOpen && study && <FileReadDialog study={study} onClose={() => useSweeps.setState({ readAsOpen: false })} />}
     {templatesOpen && study && !whole && <TemplatesDialog study={study} onClose={() => useSweeps.setState({ templatesOpen: false })} />}
+    <CompareStudies />
     {exportOpen && (study || whole) && <ExportDialog study={study} onClose={() => useSweeps.setState({ exportOpen: false })} />}
   </>;
 }

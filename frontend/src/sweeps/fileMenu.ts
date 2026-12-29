@@ -20,6 +20,7 @@ import { saveTemplate } from "./setups";
 import { packStudy } from "./packStudy";
 import { loadTemplateFile, saveTemplateFile } from "./templateFile";
 import { exportAnswer, putInReport } from "./reportPart";
+import { compareWithAnother } from "./compareStudies";
 
 export const STUDY_EXT = ".svsweep";
 const STUDY_FILE_EXT = ".svstudy.json";
@@ -245,6 +246,7 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
   const saveAs: MenuItem = { label: t("swSaveStudyAs"), run: () => { void saveStudyAsNew(t); } };
   // B4: which kind is in hand - a study with a file of its own, or the view of one table
   const kept: MenuItem[] = !study && !common ? [] : [{ label: t(savesStudyFile(st) ? "svKindStudy" : "svKindView"), heading: true, run: () => {} }, { label: t("swSaveStudy"), keys: "Ctrl+S", run: () => saveStudy(t) }, saveAs,
+    ...(on && st.common.study ? [{ label: t("stcWith"), cmd: "sw-compare-studies", run: compareWithAnother }] : []),
     !study || on ? studyReport : { ...studyReport, disabled: !study.answer }];
   // SWP-3: templates and files for others, under a title of their own, each with a line of what is in the file
   const demo = useStudyPanel.getState().demo;

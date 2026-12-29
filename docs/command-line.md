@@ -606,6 +606,7 @@ signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns,
 signalviewer-cli study-choose tune.svstudy.json azimuth=60,distance=1750 --why "solid at every wind"   # the decision and its reason
 signalviewer-cli study-report tune.svstudy.json --out page.pdf --name "..."   # the one-page summary, as the app shows it (.html, .pdf, .docx; --full: the whole report)
 signalviewer-cli sweep results.csv --role Kp=param --goal fuel:min --page page.html   # the same page, of a ready table
+signalviewer-cli study-compare tune.svstudy.json tune_v2.svstudy.json      # what differs, the best of each, which is better (or why that cannot be said)
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
 signalviewer-cli study-running                                    # what the app runs in the background, and how
 signalviewer-cli study-running ID --priority free --runs 2        # also --pause, --go-on, --cores-per-run, --stop-now
