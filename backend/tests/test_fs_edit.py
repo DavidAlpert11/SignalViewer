@@ -87,3 +87,14 @@ def test_a_file_open_in_the_app_is_not_deleted(home):
         assert client.post("/api/fs/delete", json={"path": str(home / "data")}).status_code == 409   # nor its folder
     finally:
         client.delete(f"/api/runs/{rid}")
+
+
+def test_open_a_saved_study_lists_no_file_of_the_app_s_own(tmp_path):
+    """*Open a saved study* listed loop_progress.json, which the app writes beside the study."""
+    from fastapi.testclient import TestClient
+    from app.main import app
+    for n in ("cool.svstudy.json", "loop_progress.json", "loop_progress_limit80.json", "old_study.json", "my_loop_progress_notes.json"):
+        (tmp_path / n).write_text("{}")
+    names = lambda exts: [e["name"] for e in TestClient(app).post("/api/fs/list", json={"path": str(tmp_path), "exts": exts}).json()["entries"]]                 # noqa: E731
+    assert names([".svstudy.json", ".svsweep", ".json"]) == ["cool.svstudy.json", "my_loop_progress_notes.json", "old_study.json"]
+    assert "loop_progress.json" in names([".json"])
