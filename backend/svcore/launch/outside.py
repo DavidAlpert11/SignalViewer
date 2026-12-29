@@ -153,8 +153,8 @@ def of_file(mtime: float) -> float:
     return _IT.of_file(mtime)
 
 
-def start(args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False) -> subprocess.Popen:
-    return _IT.start(args, cwd, env, tree)
+def start(args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False, shown: bool = False) -> subprocess.Popen:
+    return _IT.start(args, cwd, env, tree, shown)
 
 
 def run(args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
