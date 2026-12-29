@@ -76,3 +76,8 @@
 .rq-ran-table th { text-align: start; color: var(--muted); font-size: var(--fs-s); font-weight: 400; }
 .rq-ran-table th, .rq-ran-table td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
 .rq-ran-table td.rq-ran-best { max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+.rq-fars h2 { font-size: var(--fs-l); margin: 0 0 6px; color: var(--ink-strong); }
+.rq-far { margin-bottom: 10px; }
+.rq-far-head { margin: 0 0 4px; }
+.rq-far-acts { flex: 0 0 300px; gap: 6px; }
+.rq-far-silent { color: var(--ink); }

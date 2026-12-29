@@ -195,6 +195,13 @@ export const en = {
   rnwStart: "Start", rnwStartNowOpt: "now", rnwStartAt: "at a time", rnwStartAfter: "when another study ends", rnwTime: "Time", rnwDate: "Date (none: the next such time)", rnwWhich: "Which study", rnwWhichPh: "which study",
   rnwPickTime: "Type the time to start at.", rnwPickStudy: "Choose the study to wait for.", rnwEndedMeanwhile: "That study has ended: choose another one, or start now.", rnwTimePassed: "That time has passed: choose a later one.",
   rnwNoneToWait: "No other study runs now.", rnwWillStart: "It will start {at}.", rnwLater: "Run later",
+  // RMT-1: the other computers (components/RunsFar.tsx)
+  rnwFarTitle: "Other computers", rnwFarNothing: "nothing of yours runs there", rnwFarCores: "{used} in use of {of} cores ({cores} for runs)", rnwFarCoresSet: "{used} in use of {of} cores ({cores} for runs, set there)",
+  rnwFarStarting: "starting", rnwFarUnknown: "not known", rnwFarAway: "The study's folder cannot be read from this computer now, so how it goes is not known.",
+  rnwFarSilent: "No sign of life from {name} for {m} min. If that computer is off, the study can be taken back.", rnwFarSoon: "It is offered here after 2 minutes.",
+  rnwFarTake: "Take it back", rnwFarTakeTitle: "Is {name} off?", rnwFarTakeText: "Take the study back only if {name} is off, or its Signal Viewer was closed. The runs that did not come back are run again by the next round. If {name} wakes up, it ends its own runs.",
+  rnwFarTaken: "The study is this computer's again. Its next round runs what is missing.",
+  rnwFarOnlyThere: "Pause and priority are changed only on that computer for now. Runs at once: in the study's Run settings.",
   rcWillRound: "Go on in the background - goes on without the app: this round. Open the app at any time to see it or stop it.",
   rcWillConverge: "Go on in the background - goes on without the app: until it converges, {limit} at most. Open the app at any time to see it or stop it.",
   rcRounds: "{n} rounds", rcRuns: "{n} runs", rcHours: "{n} hours",

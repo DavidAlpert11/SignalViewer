@@ -2,7 +2,9 @@
 (seen in the round's own lines), a line opened, pause and go on, priority, stop, the ended ones cleared, and the page closed and opened again."""
 import json
 import os
+import shutil
 import sys
+import tempfile
 
 import pytest
 
@@ -16,9 +18,16 @@ for p in (os.path.join(ROOT, "backend"), os.path.join(ROOT, "backend", "tests"))
     if p not in sys.path:
         sys.path.insert(0, p)
 from test_night import make  # noqa: E402
+from test_remote_runs import COMMAND, pytestmark as with_sshd, server  # noqa: E402,F401
 
 from svcore import night  # noqa: E402
 from svcore import study as S  # noqa: E402
+
+
+# RMT-1: the app's ssh reads its settings from a file of the test's own (written when there is a server to say)
+SSH = tempfile.mkdtemp(prefix="sv-e2e-ssh-")
+os.environ["SIGNALVIEWER_SSH"] = f"ssh -F {SSH}/config"
+SHOTS = os.environ.get("SV_SHOTS")
 
 
 def _study(folder, name):
@@ -214,3 +223,89 @@ def test_one_that_was_killed_while_it_waited_says_so_and_starts_from_its_line(pg
         pg.wait_for_selector(".runs-page .rnw-row[data-name=drag][data-state=running]", timeout=30000)
     finally:
         pg.evaluate("() => fetch('/api/sweeps/rounds-stop', { method: 'POST' }).then((r) => r.status)")
+
+
+def _shots(pg, name):
+    """SV_SHOTS=<folder>: the screen in both languages and both themes."""
+    if SHOTS:
+        view = pg.context.new_cdp_session(pg)
+        view.send("Emulation.setDeviceMetricsOverride", {"width": 1440, "height": 900, "deviceScaleFactor": 2, "mobile": False})
+    for lang in ("en", "he") if SHOTS else ():
+        for theme in ("light", "dark"):
+            pg.evaluate("([lang, theme]) => window.__sv.setState({ lang, theme })", [lang, theme])
+            pg.wait_for_timeout(700)
+            pg.screenshot(path=os.path.join(SHOTS, f"{name}_{lang}_{theme}.png"))
+    if SHOTS:
+        pg.evaluate("() => window.__sv.setState({ lang: 'en', theme: 'light' })")
+        view.send("Emulation.clearDeviceMetricsOverride")
+
+
+@with_sshd
+def test_on_another_computer(pg, tmp_path, server):  # noqa: F811
+    """RMT-1: a computer added after its checks, the study run there by *Run*, seen and stopped from here; one that gives no sign of life."""
+    shutil.copy(server["dir"] / "ssh_config", os.path.join(SSH, "config"))
+    share, mnt = tmp_path / "share", tmp_path / "mnt"
+    share.mkdir()
+    os.symlink(share, mnt)
+    aim = _study(share / "a", "aim")
+    try:
+        _open(pg, aim)
+        on = pg.locator(".su-run-on")
+        on.scroll_into_view_if_needed()
+        _shots(pg, "run_on_here")
+        on.select_option(label="Add a computer…")
+        win = pg.locator(".fa-dialog")
+        assert win.locator(".fa-here").input_value() == str(share / "a") and win.locator(".fa-check").is_disabled()
+        for k, v in (("name", "lab pc"), ("ssh", "no-such-computer.invalid"), ("command", COMMAND), ("here", str(share)), ("there", str(mnt))):
+            win.locator(f".fa-{k}").fill(v)
+        win.locator(".fa-check").click()
+        win.locator("[data-step=reached][data-state=no]").wait_for(timeout=60000)
+        assert "No computer of this name" in plain(win.inner_text()) and win.locator(".fa-add").count() == 0
+        _shots(pg, "add_not_reached")
+        win.locator(".fa-ssh").fill("labpc")
+        win.locator(".fa-check").click()
+        win.locator("[data-step=clock][data-state=ok]").wait_for(timeout=60000)
+        assert win.locator(".fa-steps li[data-state=ok]").count() == 6 and f"seen there as {mnt}" in plain(win.inner_text())
+        add, high = win.locator(".fa-add").bounding_box(), pg.viewport_size["height"]
+        box = win.bounding_box()
+        assert add["y"] + add["height"] <= min(high, box["y"] + box["height"])      # in sight, also with the six lines
+        _shots(pg, "add_checked")
+        win.locator(".fa-add").click()
+        win.wait_for(state="detached")
+        assert on.input_value() == "lab pc" and "small round first" in plain(pg.locator(".su-run-on-said").inner_text())
+        _shots(pg, "run_on_there")
+
+        pg.locator(".rb.rn-go .rc-run").click()
+        _until(pg, lambda: _lines(aim)[0] > 0)
+        assert json.load(open(aim, encoding="utf-8"))["launcher"]["run_on"] == "lab pc"
+        assert os.listdir(server["home"] / ".signalviewer" / "running")
+        pg.locator(".sw-runs-btn").click()
+        far = pg.locator(".rq-far[data-computer='lab pc']")
+        row = far.locator(".rnw-row[data-name=aim]")
+        row.wait_for(timeout=20000)
+        far.locator(".rq-used:has-text('1 in use of')").wait_for(timeout=20000)
+        assert pg.locator(".rq-none").count() == 0                            # nothing runs here, and it is not said that nothing runs
+        _shots(pg, "runs_there")
+
+        # that computer said to be silent: the list's answer changed in the page (a route of Playwright's in flight as the page closed hung the test)
+        pg.evaluate("""() => { const real = window.fetch; window.__silent = true; window.fetch = async (...a) => {
+          const r = await real(...a);
+          if (!window.__silent || !String(a[0]).includes('/api/sweeps/running?')) return r;
+          const d = await r.json();
+          for (const c of d.computers) for (const x of c.running) Object.assign(x, { silent_s: 185, can_take_back: true });
+          return new Response(JSON.stringify(d), { status: r.status, headers: { 'content-type': 'application/json' } }); }; }""")
+        row.locator(".rq-far-silent:has-text('for 3 min')").wait_for(timeout=20000)
+        _shots(pg, "runs_silent")
+        row.locator(".rq-far-take").click()
+        ask = pg.locator(".dialog.small")
+        assert "only if lab pc is off" in plain(ask.inner_text())
+        ask.locator("button", has_text="Cancel").click()
+        pg.evaluate("() => { window.__silent = false; }")
+
+        row.locator(".rnw-stop-now").click()
+        far.locator(".rnw-row[data-name=aim][data-how=stopped]").wait_for(timeout=30000)
+        row.locator(".rnw-dismiss").click()
+        row.wait_for(state="detached")
+        assert "nothing of yours runs there" in plain(far.inner_text())
+    finally:
+        pg.evaluate("p => fetch('/api/sweeps/loop', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ study_path: p, action: 'stop_now' }) }).then((r) => r.status)", aim)

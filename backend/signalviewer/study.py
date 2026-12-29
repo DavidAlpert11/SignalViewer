@@ -37,6 +37,8 @@ from typing import Any, Callable, Dict, List, Optional
 
 from svcore import study_check                      # (nothing but the standard library)
 
+from . import study_far
+
 EXIT_OK, EXIT_ERROR, EXIT_EXHAUSTED, EXIT_FAILED, EXIT_TIMEOUT = 0, 1, 3, 4, 5
 
 
@@ -336,6 +338,8 @@ COMMANDS.update({"rank": cmd_rank, "next": cmd_next, "status": cmd_status, "pool
 def cmd_submit(a: argparse.Namespace) -> int:
     from svcore import launcher as L
     s = _load(a.study)
+    if not a.here and (said := study_far.runs_here(s, "--here")):
+        return _err(said)
     try:
         dry = L.submit(s, a.round, dry_run=True)
         say = _say(a)
@@ -421,6 +425,10 @@ def _local(s, on: bool) -> None:
 def cmd_loop(a: argparse.Namespace) -> int:
     from svcore import ran_before
     from svcore.launcher import LauncherError
+    if a.on:
+        return study_far.loop_on(a, _load(a.study), _agreed)
+    if said := study_far.runs_here(_load(a.study)):
+        print(f"note: {said} --on: there.", file=sys.stderr)
     if not a.yes:                            # E3: as study submit - it runs the programs the study file names
         s = _load(a.study)
         print("study loop runs this command, round after round, until the study's stop"
@@ -793,7 +801,7 @@ def cmd_running(a: argparse.Namespace) -> int:
         if not ran:
             print("Nothing ran in the last 30 days" + (f" with {a.id} in its name or folder." if a.id else "."))
         return EXIT_OK
-    out = jobs.view()
+    out = {**jobs.view(), "computers": _loops()[1].remote.view()}
     if a.json:
         print(json.dumps(out, ensure_ascii=False, default=str))
         return EXIT_OK
@@ -812,6 +820,7 @@ def cmd_running(a: argparse.Namespace) -> int:
         print(f"  {e['id']}  {e.get('name')}: ended ({e.get('how')})" + (f" - {e['error'].splitlines()[0]}" if e.get("error") else ""))
     if not out["running"]:
         print("Nothing runs in the background.")
+    study_far.say_running(out["computers"])
     return EXIT_OK
 
 
@@ -901,6 +910,8 @@ def add_commands(sub, prefix: str = "") -> None:
             p.add_argument("--round", type=int, help="the round (default: the last)")
         if name in ("submit", "loop"):
             p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
+        if name == "submit":
+            p.add_argument("--here", action="store_true", help="on this computer, also when the study is set to run on another one")
         if name in ("wait", "loop"):
             p.add_argument("--timeout", type=float, help="seconds per round (default: the study's status.timeout_s)")
         if name in ("loop", "demo"):
@@ -913,6 +924,8 @@ def add_commands(sub, prefix: str = "") -> None:
         if name == "loop":
             p.add_argument("--complete", action="store_true", help="first a round of only the runs that complete combinations which were "
                            "never sent a scenario value added since")
+            p.add_argument("--on", metavar="COMPUTER", help="start it on another computer of your list (study-computers) and return: it goes on there; "
+                           "study-running shows it, study-stop stops it")
             p.add_argument("--local", action="store_true", help="run on this PC (local_workers), not the launcher")
             p.add_argument("--strategy", choices=["pool", "left", "near", "genetic", "external", "manual"],
                            help="how the next rounds are chosen (default: the study's next.strategy; none: near the best)")
@@ -954,6 +967,7 @@ def add_commands(sub, prefix: str = "") -> None:
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     from .study_agents import add_agent_commands       # SX10: set / show
     add_agent_commands(sub, prefix, COMMANDS)
+    study_far.add_commands(sub, prefix)
     p = add("demo-sim")
     p.add_argument("params", help="one run's parameters file (JSON)")
     p = add("wrap")
@@ -973,7 +987,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["_manage"]:       # the app's own manager process (svcore/launch/manager.py): not a command of the user's
         demo, loop = _loops()
-        return loop.manage(argv[1], argv[2] if len(argv) > 2 else "", {"demo": demo.measure})
+        return loop.manage(argv[1], argv[2] if len(argv) > 2 else "", {"demo": demo.measure}, far=argv[3:4] == ["far"])
+    if argv[:1] == ["_far"]:          # another computer asks, by SSH (svcore/launch/remote.py)
+        return study_far.there(argv[1:])
     if argv[:1] == ["_told"]:         # what is said when a study ends (svcore/launch/told.py)
         return _loops()[1].told.main()
     a = parser().parse_args(argv)

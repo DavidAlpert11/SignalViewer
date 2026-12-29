@@ -21,7 +21,7 @@ import sys
 import threading
 import time
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, Optional, Sequence
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
 
 def behind(pid: int = 0) -> None:
@@ -115,6 +115,12 @@ class Outside:
 
 
 _IT = Outside()
+BEFORE: List[Callable[[], None]] = []       # asked before anything is started: a manager another computer asked for still has the study (remote.live_on)
+
+
+def _may() -> None:
+    for ask in BEFORE:
+        ask()
 
 
 @contextmanager
@@ -154,10 +160,12 @@ def of_file(mtime: float) -> float:
 
 
 def start(args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False, shown: bool = False) -> subprocess.Popen:
+    _may()
     return _IT.start(args, cwd, env, tree, shown)
 
 
 def run(args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
+    _may()
     return _IT.run(args, cwd, out, timeout)
 
 

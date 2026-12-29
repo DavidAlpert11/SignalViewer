@@ -335,6 +335,7 @@ export interface LoopProgress {
   offer?: { steady: number; change: Record<string, number>; still: string[]; why_not: string | null; elsewhere: number } | null;
   /** Run was pressed and the round is still being made: what is there is the one before it */ starting?: boolean;
   /** FIN-1 C2: it waits to begin - at a time, or when the study `name` ends */ begin?: { at?: number; after?: string; name?: string } | null;
+  /** RMT-1: ... on this computer of the list, by SSH */ starting_on?: string | null;
   study: string; round: number; running: boolean; converged: boolean; exhausted: boolean;
   state: "" | "running" | "converged" | "exhausted" | "stopped" | "error" | "no_solution" | "target" | "max_rounds" | "max_runs" | "time"; error: string;
   /** SWP-1: how many combinations meet every limit, how far the nearest is from each (backend svcore/reach.py); null: no limit */ reach?: Reach | null;

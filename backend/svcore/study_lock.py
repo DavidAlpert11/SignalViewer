@@ -14,13 +14,14 @@ from __future__ import annotations
 import datetime
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
 import threading
 import time
 from contextlib import contextmanager
-from typing import Any, Dict, Iterator, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from svcore.atomic import atomic_write, read_text
 from svcore.launch import outside
@@ -34,6 +35,7 @@ _TAKE = threading.Lock()                  # one thread at a time takes or lets g
 _HANDING: set = set()                     # lock files this process took for a manager it starts, until the manager has them
 MANAGER = "rounds"                        # `by` of the app's manager process (svcore/launch/manager.py)
 _GUARD = threading.Lock()
+STILL_MINE: Dict[str, Callable[[], None]] = {}       # study path -> asked before each save: a manager another computer asked for (remote.live_on)
 _WRITE: Dict[str, Any] = {}               # study path -> this process's own lock (threads)
 _DEPTH = threading.local()
 
@@ -47,17 +49,29 @@ class StudyBusy(RuntimeError):
         self.info = info
 
 
+def plain(v: Any, most: int = 300, lines: bool = False) -> str:
+    """Text another program or computer wrote, as it may be shown: one line (or lines) of letters, nothing that moves a terminal or
+    turns the writing's direction, and not without end."""
+    text = v[:4 * most] if isinstance(v, str) else "" if v is None or isinstance(v, (dict, list)) else str(v)[:4 * most]
+    text = re.sub(r"\x1b(\][^\x07\x1b]*(\x07|\x1b\\)?|\[[0-?]*[ -/]*[@-~])", " ", text)
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]" if lines else r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]+", "" if lines else " ", text)
+    return text.strip()[:most]
+
+
 def busy_text(info: Dict[str, Any]) -> str:
+    """from_here: its rounds were started on another computer from here (launch/remote.py), so they can be taken back."""
     who = "the command line" if info.get("by") == "cli" else "Signal Viewer (in the background)" if info.get("by") == MANAGER else "another Signal Viewer window"
     far = info.get("host") not in (None, host())
-    what = f"round {info['round']} of this study" if info.get("round") else "this study"
-    text = (f"Not started: {who} is running {what} (process {info.get('pid')} on {info.get('host')}, since "
-            f"{str(info.get('since') or '').replace('T', ' ')}). Wait for it to end, or stop it there.")
-    return text + (f" If that computer no longer runs it, delete {info.get('file')}." if far else "")
+    what = f"round {plain(info['round'], 20)} of this study" if info.get("round") else "this study"
+    text = (f"Not started: {who} is running {what} (process {plain(info.get('pid'), 20)} on {plain(info.get('host'), 80)}, since "
+            f"{plain(info.get('since'), 40).replace('T', ' ')}). Wait for it to end, or stop it there.")
+    return text + ((" If that computer is off: Take it back, in the Runs window (or study-computers take-back)." if info.get("from_here")
+                    else f" If that computer no longer runs it, delete {info.get('file')}.") if far else "")
 
 
 def host() -> str:
-    return socket.gethostname()
+    """This computer's name. SV_HOST: another one (two programs of one computer that stand for two; two computers of one name)."""
+    return os.environ.get("SV_HOST") or socket.gethostname()
 
 
 def who() -> str:
@@ -174,12 +188,26 @@ def _read(file: str) -> Optional[Dict[str, Any]]:
         return {}                                            # being written this moment, or cut off
 
 
+def _age(file: str) -> float:
+    """How long ago a file was written, by the folder's own clock - a file made in it now says what that is: a folder on a network, or
+    the computer that wrote, may be minutes off this one's. 0: it cannot be told."""
+    probe = f"{file}.now-{os.getpid()}-{threading.get_ident()}"
+    try:
+        with open(probe, "w", encoding="ascii") as f:
+            f.write("x")
+        return os.path.getmtime(probe) - os.path.getmtime(file)
+    except OSError:
+        return 0.0
+    finally:
+        try:
+            os.unlink(probe)
+        except OSError:
+            pass
+
+
 def _dead(file: str, info: Dict[str, Any]) -> bool:
     if not info.get("pid"):                                  # no owner written: the writer died in between
-        try:
-            return time.time() - os.path.getmtime(file) > WRITE_STALE_S
-        except OSError:
-            return False
+        return _age(file) > WRITE_STALE_S
     if info.get("host") != host():
         return False
     if other_boot(info.get("boot")):
@@ -313,11 +341,12 @@ def clear_dead(study_path: str) -> None:
         _remove_dead(file, info)
 
 
-def acquire(study_path: str, round_: Optional[int] = None) -> str:
-    """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes."""
+def acquire(study_path: str, round_: Optional[int] = None, token: Optional[str] = None, by: Optional[str] = None) -> str:
+    """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes. token, by: of a
+    manager another computer asked for (launch/remote.py), which is known there by them."""
     file = lock_file(study_path)
-    token = f"{os.getpid()}-{time.time_ns()}"
-    info = {"by": who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "boot": boot(), "at": time.time(), "token": token,
+    token = token or f"{os.getpid()}-{time.time_ns()}"
+    info = {"by": by or who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "boot": boot(), "at": time.time(), "token": token,
             "since": datetime.datetime.now().isoformat(timespec="seconds"), "round": round_}
     for _ in range(100):
         try:
@@ -346,10 +375,12 @@ def acquire(study_path: str, round_: Optional[int] = None) -> str:
 
 def release(file: str) -> None:
     token = _HELD.pop(file, None)
-    try:
-        os.unlink(file[: -len(".running")] + ".stop")        # asked of this run: it has ended
-    except OSError:
-        pass
+    stop = file[: -len(".running")] + ".stop"
+    if (_read(stop) or {}).get("token") in (None, token):    # asked of this run: it has ended (another's is that one's: remote.py)
+        try:
+            os.unlink(stop)
+        except OSError:
+            pass
     if token and (_read(file) or {}).get("token") == token:
         for _ in range(5):
             try:
@@ -445,11 +476,13 @@ def writing(study_path: str) -> Iterator[None]:
     d, name = os.path.split(path)
     file = os.path.join(d, f".{name}.saving")
     with mine:
-        made = False
+        made, looked = False, 0
+        mark = {"pid": os.getpid(), "host": host(), "token": str(time.time_ns())}
+        far: List[Any] = [None, True]                        # another computer's lock: its token, and it was the same one all along
         end = time.time() + WRITE_WAIT_S
         while time.time() < end:
             try:
-                made = _create(file, {"pid": os.getpid(), "host": host(), "token": str(time.time_ns())})
+                made = _create(file, mark)
             except PermissionError:
                 if not os.path.exists(file) and not os.access(d, os.W_OK):
                     break
@@ -458,16 +491,27 @@ def writing(study_path: str) -> Iterator[None]:
             if made:
                 break
             info = _read(file)
-            try:
-                old = info is not None and time.time() - os.path.getmtime(file) > WRITE_STALE_S
-            except OSError:
-                old = False
-            if info is not None and (old or (info.get("pid") != os.getpid() and _dead(file, info))):
+            if info and info.get("host") not in (None, host()):       # (its clock, and the folder's, are not this one's: only waited for)
+                far = [info.get("token"), far[1] and far[0] in (None, info.get("token"))]
+                time.sleep(0.01)
+                continue
+            if info is not None and (info.get("pid") != os.getpid() and _dead(file, info) or looked == 0 and _age(file) > WRITE_STALE_S):
                 _remove_dead(file, info)
             else:
+                looked = (looked + 1) % 50                   # (a file's age is not asked at every look)
                 time.sleep(0.01)
+        if not made and far[0] and far[1]:                   # held by one save for the whole wait: that computer is gone
+            left = _read(file)
+            if left and left.get("token") == far[0]:
+                _remove_dead(file, left)
+                try:
+                    made = _create(file, mark)
+                except OSError:
+                    pass
         depth[path] = 1
         try:
+            if path in STILL_MINE:
+                STILL_MINE[path]()
             yield
         finally:
             depth.pop(path, None)

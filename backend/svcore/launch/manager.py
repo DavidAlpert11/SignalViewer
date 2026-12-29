@@ -11,7 +11,7 @@ import subprocess
 import sys
 import threading
 import time
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
 from svcore import study_lock
 from svcore.atomic import atomic_write, read_text
@@ -142,6 +142,9 @@ def let_go() -> None:
     _LEFT.update(listed())
 
 
+MAY_TAKE: Optional[Callable[[str, Dict[str, Any]], bool]] = None      # of rounds on another computer: is what they left this app's to take? (remote.py)
+
+
 def ended(path: str) -> Optional[Dict[str, Any]]:
     """What a manager that is over left to be said, once: {ended: False} - it ended without saying how (killed, no memory),
     with the end of its output as `log`. None: nothing is left, or somebody runs the study."""
@@ -150,12 +153,28 @@ def ended(path: str) -> Optional[Dict[str, Any]]:
     st = read_state(path)
     if st is None:
         return None
+    if st.get("far"):
+        if MAY_TAKE is None or not MAY_TAKE(path, st):
+            return None
+        st = _as_said(st)
     if not st.get("ended"):
         st["log"] = basics._tail(state_file(path, "rounds.log"))
     if study_lock.held(path) or study_lock.runner(path) is not None:      # one was started while it was read: this is its, not an old one's
         return None
+    if (read_state(path) or {}).get("token") != st.get("token"):       # (... on another computer: it has no lock yet)
+        return None
     _remove(path)
     return st
+
+
+def _as_said(st: Dict[str, Any]) -> Dict[str, Any]:
+    """What another computer wrote of its rounds' end: only what is known, as it may be shown."""
+    def number(v: Any) -> bool:
+        return isinstance(v, (int, float)) and not isinstance(v, bool) and abs(v) < 1e15
+    slept, late = st.get("slept"), st.get("late")
+    return {"token": st.get("token"), "at": st["at"] if number(st.get("at")) else 1e15, "ended": bool(st.get("ended")), "far": True, "error": study_lock.plain(st.get("error"), 8000, True) or None,
+            "slept": slept if isinstance(slept, dict) and number(slept.get("from")) and number(slept.get("to")) else None,
+            "late": {k: v for k, v in late.items() if k.isdigit() and number(v)} if isinstance(late, dict) else None}
 
 
 def _remove(path: str) -> None:

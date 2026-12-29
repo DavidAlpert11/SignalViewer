@@ -31,7 +31,7 @@ import pandas as pd
 
 from svcore import launcher as L
 from svcore.atomic import atomic_write, read_text
-from svcore.launch import begin as begins, jobs, manager, outside, pace, told
+from svcore.launch import begin as begins, jobs, manager, outside, pace, remote, told
 from svcore import objective as goals
 from svcore import study as studies
 from svcore import around, branches, estimates, front, how_far, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
@@ -74,7 +74,7 @@ class Busy(L.LauncherError):
     code = study_lock.CODE
 
     def __init__(self, e: study_lock.StudyBusy, path: str = ""):
-        super().__init__(_waiting_said(path) or str(e))
+        super().__init__(_waiting_said(path) or study_lock.busy_text({**e.info, "from_here": remote.from_here(e.info)}))
         self.info = e.info
 
 
@@ -363,7 +363,7 @@ def settle(path: str) -> None:
     study, and again when a runner died since (its lock is there still)."""
     path = os.path.abspath(path)
     lock = study_lock.lock_file(path)
-    if study_lock.held(path) or study_lock.runner(path) is not None or (
+    if study_lock.held(path) or study_lock.runner(path) is not None or remote.starting(path) is not None or (
             path in _LOOKED and not os.path.exists(lock) and not ((path in _CUT or path in L.LATE) and _came_since(path))):
         return
     try:
@@ -516,7 +516,7 @@ def let_go() -> None:
 
 def stop_elsewhere(s: studies.Study, now: bool = False) -> Optional[Dict[str, Any]]:
     """Stop the loop of another program (the command line's from another, or the app's): who was asked, or None."""
-    return study_lock.ask_stop(s.path, now) if s.path else None
+    return study_lock.ask_stop(s.path, now) or remote.stop_starting(s.path, now) if s.path else None
 
 
 def refuse_other(s: studies.Study) -> None:
@@ -541,6 +541,47 @@ def _apart(s: studies.Study, measure_fn: Optional[Measure] = None) -> bool:
             and (measure_fn is None or getattr(measure_fn, "__module__", "") == "svcore.demo") and not _recording(s))
 
 
+def _apart_or_refused(s: studies.Study, measure_fn: Optional[Measure] = None) -> bool:
+    """`_apart`; a study that is to run on another computer never runs here instead."""
+    apart = _apart(s, measure_fn)
+    if remote.chosen(s) and not apart:
+        raise remote.NotStarted("not_apart", name=remote.chosen(s))
+    return apart
+
+
+def _claim_there(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The study is about to be started on the computer it says; None: it runs here."""
+    try:
+        return remote.claim(s.path, remote.chosen(s)) if remote.chosen(s) else None
+    except study_lock.StudyBusy as e:
+        raise Busy(e) from None
+
+
+def _start_there(s: studies.Study, ask: Dict[str, Any], run: Dict[str, Any], then: Optional[Callable[[], Any]] = None) -> Any:
+    """Started by SSH, which takes seconds or, when nobody answers, more than a minute: no lock of this process is held meanwhile. then: what
+    is still read of it before anybody else may."""
+    path = os.path.abspath(s.path)
+    try:
+        remote.start(path, ask, run["computer"], run)
+        return then() if then else None
+    except study_lock.StudyBusy as e:
+        raise Busy(e) from None
+    except OSError as e:
+        raise L.LauncherError(f"The rounds could not be started: {e.strerror or e}. Nothing was run.") from None
+    finally:
+        remote.arrived(path, run["token"])
+
+
+def take_back(path: str) -> None:
+    """The study another computer had is this one's to run again (remote.take_back): its round is a stopped one."""
+    path = os.path.abspath(path)
+    with _hear(path):
+        remote.take_back(path)
+        ERRORS.pop(path, None)
+        _LOOKED.pop(path, None)
+        settle(path)
+
+
 def _wait_free(s: studies.Study) -> None:
     """The study is this process's to hand to a manager: a look that holds it for a moment (settle) is waited for; a round
     this process itself runs is not."""
@@ -559,7 +600,10 @@ def _start_manager(s: studies.Study, ask: Dict[str, Any]) -> bool:
     """False: a folder no lock can be made in - this process runs it."""
     try:
         with _hear(s.path):                # (nobody takes what is being written for what an old manager left)
-            return manager.start(s.path, ask)
+            started = manager.start(s.path, ask)
+            if started:
+                remote.forget(s.path)      # (what ran on another computer before is not this one's line any more)
+            return started
     except study_lock.StudyBusy as e:
         raise Busy(e, s.path) from None
     except OSError as e:
@@ -570,29 +614,25 @@ def send(s: studies.Study, start: Callable[[], Dict[str, Any]], ask: Optional[Di
     """A round handed over outside the loop (Send, Re-run failed): the study is this program's until the round's runs
     here have ended. ask: the same as words, for the app - a manager process does it then, and `start`'s answer (or its
     refusal) is this call's."""
-    if ask is not None and _apart(s):
+    if ask is not None and _apart_or_refused(s):
         with _LOCK:
             if busy(s):
                 raise _running_already(s)
             _wait_free(s)
             path = os.path.abspath(s.path)
-            _hear(path).acquire()                     # (nobody takes what the manager says before this call has its answer; the other studies' pages go on)
-            try:
-                apart = _start_manager(s, ask)
-            except BaseException:
-                _hear(path).release()
-                raise
+            there = _claim_there(s)
+            if there is None:
+                _hear(path).acquire()                 # (nobody takes what the manager says before this call has its answer; the other studies' pages go on)
+                try:
+                    apart = _start_manager(s, ask)
+                except BaseException:
+                    _hear(path).release()
+                    raise
+        if there is not None:
+            return _start_there(s, ask, there, lambda: _answered(path, 40))      # (a network folder may show neither for a moment)
         try:
-            while apart:
-                going = manager.alive(path)                    # (asked first: one that ends between the two is read again)
-                said = manager.read_state(path) or {}
-                if "answer" in said:
-                    return said["answer"]
-                if "refused" in said:
-                    raise Refused(said["refused"], said.get("code"))
-                if not going:
-                    raise L.LauncherError(ENDED_UNSAID)
-                outside.sleep(0.05)
+            if apart:
+                return _answered(path)
         finally:
             _hear(path).release()
     lock = runner(s)
@@ -617,6 +657,22 @@ def send(s: studies.Study, start: Callable[[], Dict[str, Any]], ask: Optional[Di
     else:
         end()
     return out
+
+
+def _answered(path: str, looks: int = 0) -> Dict[str, Any]:
+    """What a manager answers to `send`; one that is gone without an answer is looked for `looks` times more."""
+    unseen = 0
+    while True:
+        going = manager.alive(path) or study_lock.runner(path) is not None          # (asked first: one that ends between the two is read again)
+        said = manager.read_state(path) or {}
+        if isinstance(said.get("answer"), dict):
+            return said["answer"]
+        if "refused" in said:
+            raise Refused(study_lock.plain(said["refused"], 4000, True), study_lock.plain(said.get("code"), 60) or None)
+        unseen = 0 if going else unseen + 1
+        if unseen > looks:
+            raise L.LauncherError(ENDED_UNSAID)
+        outside.sleep(0.05)
 
 
 def _followed(s: studies.Study, k: Optional[int]) -> None:
@@ -681,7 +737,7 @@ def _point_between(s: studies.Study, k: int) -> None:
 
 def busy(s: studies.Study) -> bool:
     th = _RUN.get(_key(s))
-    return bool(th and th.is_alive()) or bool(s.path) and _hear_manager(os.path.abspath(s.path))
+    return bool(th and th.is_alive()) or bool(s.path) and (remote.starting(s.path) is not None or _hear_manager(os.path.abspath(s.path)))
 
 
 ENDED_UNSAID = ("The rounds stopped unexpectedly: the program that manages them ended (it was closed by the system, or the "
@@ -3028,8 +3084,10 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
         if not s.launcher.submit:
             raise L.LauncherError("The study has no launcher command yet: say how one run (or one round) is started "
                                   "- your program, or your launcher - in the panel's Runs section.")
-        apart = _apart(s, measure_fn)                      # (a recording is this process's: the thread says it)
+        apart = _apart_or_refused(s, measure_fn)           # (a recording is this process's: the thread says it)
         if begin is not None:
+            if remote.chosen(s):
+                raise remote.NotStarted("no_later", name=remote.chosen(s))
             if not apart:
                 raise L.LauncherError("Only a study that is saved in a file, and whose runs are programs, can begin later: run it now.")
             try:
@@ -3039,24 +3097,33 @@ def start_background(s: studies.Study, action: str, max_rounds: Optional[int] = 
             ask["shown"] = None                            # (by then the table shows something else: the round is chosen as it begins)
         ERRORS.pop(_key(s), None)
         _STOP_NEXT.discard(_key(s))
+        there: Optional[Dict[str, Any]] = None
         if apart:
             _wait_free(s)                                  # (not while a round handed over by Send runs here)
-            if _start_manager(s, {**ask, "measure": measure}):
+            there = _claim_there(s)
+            if there is None and _start_manager(s, {**ask, "measure": measure}):
                 return
             if begin is not None:
                 raise L.LauncherError("Nothing can be written in the study's folder, so it cannot wait there: save the study in another folder.")
-        lock = runner(s)
-        lock.__enter__()                             # here, not in the thread: the refusal is this call's answer
+        if there is None:
+            _in_a_thread(s, ask, measure_fn)
+            return
+    _start_there(s, {**ask, "measure": measure}, there)
 
-        def job() -> None:
-            try:
-                _job(s, measure_fn=measure_fn, **ask)
-            finally:
-                lock.__exit__(None, None, None)
 
-        th = threading.Thread(target=job, daemon=True, name="sweep-loop")
-        _RUN[_key(s)] = th
-        th.start()
+def _in_a_thread(s: studies.Study, ask: Dict[str, Any], measure_fn: Optional[Measure]) -> None:
+    lock = runner(s)
+    lock.__enter__()                             # here, not in the thread: the refusal is this call's answer
+
+    def job() -> None:
+        try:
+            _job(s, measure_fn=measure_fn, **ask)
+        finally:
+            lock.__exit__(None, None, None)
+
+    th = threading.Thread(target=job, daemon=True, name="sweep-loop")
+    _RUN[_key(s)] = th
+    th.start()
 
 
 def _job(s: studies.Study, action: str, max_rounds: Optional[int], measure_fn: Optional[Measure], clean: Optional[bool],
@@ -3075,9 +3142,9 @@ def _job(s: studies.Study, action: str, max_rounds: Optional[int], measure_fn: O
         ERRORS[_key(st)] = night.disk_said(e, st.folder)
 
 
-def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
+def manage(path: str, token: str, measures: Dict[str, Measure], far: bool = False) -> int:
     """The manager process (`study _manage STUDY`): what the app asked, run as its own thread would have. measures: those
-    the app may ask for by name (the demo's)."""
+    the app may ask for by name (the demo's). far: the app is on another computer (remote.py) - the lock is taken here, not handed over."""
     manager.as_the_app()
     key = os.path.abspath(path)
     asked = manager.read_state(key) or {}
@@ -3085,12 +3152,21 @@ def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
     if not ask or asked.get("token") != token:          # (another one was started since: the study is that one's)
         return 2
     try:
-        study_lock.take_over(key, token)
+        if far:
+            if not remote.take(key, token):
+                return remote.NO_LOCK
+            if (manager.read_state(key) or {}).get("token") != token:      # (given up there while the lock was waited for: he was told it did not start)
+                study_lock.release(study_lock.lock_file(key))
+                return 2
+        else:
+            study_lock.take_over(key, token)
     except study_lock.StudyBusy:
         return 2
-    said = _MANAGING[key] = {"token": token, "at": asked.get("at"), "pid": os.getpid(), "ended": False}
+    said = _MANAGING[key] = {"token": token, "at": asked.get("at"), "pid": os.getpid(), "ended": False, **({"far": asked.get("far")} if far else {})}
     manager.tell(key, said)
-    listed = _ENTRY[key] = manager.entry(key, who="app", action=ask.get("action") or ask.get("send"))
+    listed = _ENTRY[key] = manager.entry(key, who="app", action=ask.get("action") or ask.get("send"), **(remote.beside(key, token) if far else {}))
+    if far:
+        remote.live_on(key, token, listed)
     jobs.ME = listed["id"]
     measure_fn = measures.get(ask.pop("measure", None) or "")
     _RUN[key] = threading.current_thread()
@@ -3117,8 +3193,21 @@ def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
                     listed["ended_at"] = outside.now()
                     jobs.remove(listed["id"])
                 return 0
+            if (moved := _moved_meanwhile(key)) is not None:
+                return _unread(key, said, moved)
             return _run_asked(key, ask, said, measure_fn)
     return _run_asked(key, ask, said, measure_fn)
+
+
+def _moved_meanwhile(key: str) -> Optional[Exception]:
+    """A study that waited on this computer, and says another one by now: neither starts it behind the user's back."""
+    try:
+        name = remote.chosen(studies.load(key))
+        return remote.NotStarted("moved", name=name) if name else None
+    except remote.NotStarted as e:
+        return e
+    except (OSError, ValueError):                      # (it cannot be read: said where it is)
+        return None
 
 
 def _unread(key: str, said: Dict[str, Any], e: Exception) -> int:
@@ -3588,6 +3677,8 @@ def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: b
     # (or runs of an earlier round are about to be sent again: the last one is not what runs)
     starting = running_now and not L.running(s) and (_key(s) in _SENDING or busy(s) and bool(s.history) and (
         L.only_written(s, s.history[-1]) or any(p.get("round") == s.history[-1].round for p in points(s))))
+    there = remote.starting(s.path) if s.path and running_now else None       # by SSH: seconds, and more when nobody answers
+    starting = starting or there is not None
     if starting:
         round_now = None
     ranked: Dict[str, Any] = {}
@@ -3617,7 +3708,7 @@ def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: b
     if best is not None and "rows" in ranked:
         best, score = (top["values"], top["score"]) if top is not None else (None, None)
     begin = waits(s) if running_now and s.path else None
-    return {"study": s.name, "begin": begin, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting or begin is not None,
+    return {"study": s.name, "begin": begin, "round": round_now["round"] if round_now else s.history[-1].round if s.history else 0, "running": running_now, "runner": other, "starting": starting or begin is not None, "starting_on": there,
             "converged": (reason == "converged" or (said is None and done)) and not changed,
             "exhausted": bool(last and last.get("exhausted")), "state": reason,
             "last": last_said(s), "error": "" if look else _error_now(s), "arriving": bool(late), "looking": look,      # the page looks again by itself, and says so

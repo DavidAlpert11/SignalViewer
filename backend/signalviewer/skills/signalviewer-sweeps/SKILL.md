@@ -206,6 +206,10 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    `--runs`, `--cores-per-run`, `--go-on`, `--stop-now`) changes how it runs. `study-running --history`: what ran in the last 30 days
    and how it ended (`study-running aim --history`: with *aim* in its name or folder). `study-running --notices off`: no notice when a study
    ends; `--at-end-run "COMMAND" --yes`: a command of the user's run when one ends - only when they ask for it, in their words.
+   On another computer that sees the study's folder: `study-computers list`; `study-loop STUDY --on NAME --yes` starts it there and
+   returns, `study-running` shows how it goes, `study-stop` stops it. Adding one (`signalviewer-cli study-computers add NAME --ssh ADDRESS --here FOLDER --there FOLDER`)
+   needs an SSH key the user set up: never ask them for a password or a key, and never change their SSH settings. `study-computers take-back
+   STUDY --yes` only when the user says that computer is off.
 
 9. A night of runs: a round that was cut off (the app or the PC closed) goes on with the missing runs only - the same
    `study-loop` again. Its first five runs failed alike: it is paused (`study-loop` says so on stderr) - show the user the

@@ -8,8 +8,9 @@ import { Icon } from "../icons";
 import { atTime, howLong } from "../sweeps/roundNow";
 import { showRunsPage } from "../sweeps/runsPage";
 import { commandSaid, roundOf, stateWord, stoppingWords, waitsWords } from "../sweeps/jobWords";
-import { beginNow, changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, notBegun, openRan, ranWith, runDetail, runLog, showStudy, startAgain, stopRun, takeBack, useRunning, watchRunning, whatRan, whenEnds,
+import { beginNow, changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, notBegun, openRan, ranWith, runDetail, runLog, runsOf, showStudy, startAgain, stopRun, takeBack, useRunning, watchRunning, whatRan, whenEnds,
   type Job, type Priority, type Ran, type RunDetail, type RunLine } from "../running";
+import { RunsFar } from "./RunsFar";
 import "../styles/runs_page.css";
 
 const COLOURS = ["var(--info)", "var(--amber)", "var(--role-output)", "var(--role-mc)", "var(--ok)", "var(--warn)"];
@@ -315,7 +316,8 @@ export default function RunsPage({ back }: { back: boolean }) {
         <h1>{t("rnwTitle")}</h1>
       </header>
       {data && <Computer jobs={running} marks={marks} />}
-      {data && !running.length && !ended.length && <div className="rq-none">
+      <RunsFar now={now} Head={Head} Act={Act} />
+      {data && !running.length && !ended.length && !runsOf(data).length && <div className="rq-none">
         <p className="rq-none-say">{t("rnwNothing")}</p>
         <p className="hint">{t("rnwWhatIsHere")}</p>
         <button className="btn primary rq-go-run" onClick={() => { showRunsPage(false); void import("../sweeps/goFlow").then((m) => m.goFlow("next")); }}>{t("rnwToRun")}</button>

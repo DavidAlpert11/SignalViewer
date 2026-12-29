@@ -22,7 +22,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional
 from svcore import study as studies
 from svcore import study_lock
 from svcore.atomic import atomic_write, read_text
-from svcore.launch import basics
+from svcore.launch import basics, outside
 
 PRIORITIES = ("first", "normal", "free")
 LOOK_S = 1.0                      # the list is read at most so often while runs wait for their turn
@@ -86,8 +86,25 @@ def write(entry: Dict[str, Any]) -> None:
     try:
         os.makedirs(folder(), exist_ok=True)
         atomic_write(_file(entry["id"]), json.dumps(entry, default=str))
+        if entry.get("beside"):
+            beside(entry)
     except OSError:
         pass                                              # (a list that cannot be written never stops a run)
+
+
+_BEAT = [0]
+
+
+def beside(entry: Dict[str, Any]) -> None:
+    """The line of rounds another computer asked for (remote.py), beside the study as well, where that computer reads it: with a count
+    that grows for as long as this process lives, this computer's clock, and its cores. Not over the line of whoever has the study now."""
+    lock = study_lock._read(study_lock.lock_file(entry["study"])) or {}
+    if lock.get("token") != entry.get("token"):
+        return
+    mine = settings()
+    cores = {"cores": mine["cores"], "set": mine["set"], "of": os.cpu_count() or 1, "used": sum(map(_cores_of, _live()))}
+    _BEAT[0] += 1
+    atomic_write(entry["beside"], json.dumps({**entry, "beat": f"{os.getpid()}-{_BEAT[0]}", "now": time.time(), "computer": cores}, default=str))
 
 
 def remove(job: str) -> None:
@@ -417,6 +434,8 @@ class Turns:
             _GOING += 1
             self.next = i + 1
             _COND.notify_all()
+        if not stop.is_set():
+            outside._may()
         try:
             yield
         finally:

@@ -47,6 +47,7 @@ from app.routes import (
     sweep_tables,
     sweeps_common,
     sweeps_compare,
+    sweeps_far,
     sweeps_farm,
     sweeps_help,
     sweeps_record,
@@ -196,6 +197,7 @@ app.include_router(sweep_strip.router)     # rule L: the strip on top, what is o
 app.include_router(sweep_tables.router)    # UX5.5: the open tables' other endpoints
 app.include_router(sweeps_common.router)    # W14 / W15
 app.include_router(sweeps_compare.router)   # FIN-1 B1: two or three studies side by side
+app.include_router(sweeps_far.router)       # RMT-1
 app.include_router(sweeps_farm.router)      # W17 / W18
 app.include_router(sweeps_help.router)      # SF-2
 app.include_router(sweeps_record.router)    # T1: a chosen few run again with a recording
