@@ -177,11 +177,8 @@ export function placesSaid(t: TFn, places: ConclusionPlace[]): string {
     solid + edge + single ? part(other, "rvPlaceMore1", "rvPlaceMore") : part(other, "rvPlaceOther1", "rvPlaceOther")].filter(Boolean).join(", ");
 }
 
-/** How a place stands, short: beside its values in the list (the whole sentence is under the answer). */
-export function standsSaid(t: TFn, p: ConclusionPlace): string {
-  const b = { hold: p.beside.hold, run: p.beside.run, all: p.beside.all };
-  return p.stands === "solid" ? t("rvStSolid", b) : p.stands === "single" ? t("rvStSingle", b) : p.stands === "edge" && b.run === b.all ? t("rvStEdge", b) : p.stands === "unknown" || p.stands === "edge" ? (p.short ? partsSaid(t, [p.short], true) : t("rvStUnknown", b)) : said(t, p.said);
-}
+/** How sure a place is: the server's one sentence of its neighbours, short (no worst of them) where it has it. */
+export const standsSaid = (t: TFn, p: { short?: Concluded | null; said?: Concluded | null }): string => noStop(said(t, p.short ?? p.said));
 
 /** The combinations one step from the best that were run, by the picture's lines (its own points): to run again with it. */
 export function besideRun(c: Conclusion): SetValues[] {

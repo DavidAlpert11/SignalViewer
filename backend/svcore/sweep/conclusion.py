@@ -33,7 +33,7 @@ import pandas as pd
 from svcore.whole import no_star
 from svcore.sweep import conclude as told
 from svcore.sweep.nearest import nearest, shortfall
-from svcore.sweep.conclude import Space, exact, known, said, show
+from svcore.sweep.conclude import Space, exact, known, said, show, sure
 from svcore.sweep.evaluate import Prepared, _py, answer, blank_sets, filtered_rounds, grid_of, hanging, is_ready, measured_at, prepare, with_bounds, same_value, source_of, tried_sets
 from svcore.sweep.bounds import shown as bound_text
 from svcore.sweep.grid import Grid
@@ -187,7 +187,7 @@ class _Read:
         if not self.limits or self.holds[i] or not self.a["data"]["#judged"][i] == 1:
             return x
         b = x["beside"]
-        return {**x, "stands": "fails", "said": said("fails_beside", hold=b["hold"], run=b["run"]) if b["run"] else said("fails_alone")}
+        return {**x, "stands": "fails", "said": sure(b["hold"], b["run"], b["all"], b.get("blank", 0), fails=True) if b["run"] else said("fails_alone")}
 
     def _stands(self, i: int) -> Dict[str, Any]:
         """{stands, beside {how, hold, run, all, worst}, unrun, ends, text...}: what was found around set i."""
@@ -219,27 +219,18 @@ class _Read:
         out = {"beside": b, "unrun": unrun, "ends": ends}
         if not k["all"]:
             return {**out, "stands": None, "said": said("alone")}
-        if blank and not self.limits:
-            return {**out, "stands": None, "said": said("beside_blank", k=blank, all=k["all"])}
         only = [j for j in run if self.known.get(j, {}).get("column") == self.goal]
         if not self.limits and only:                      # (they were run, and are no number: never "not run")
             return {**out, "stands": None, "said": said("beside_open", k=len(only), run=k["run"], all=k["all"], then=self.known[only[0]]["text"])}
         if not self.limits:
-            return {**out, "stands": None, "said": said("beside_worst" if k["all"] > 1 else "beside_worst_only", **k, worst=b["worst"]) if b["worst"] is not None else said("beside_none", all=k["all"])}
+            return {**out, "stands": None, "said": sure(0, k["run"], k["all"], blank, b["worst"], limits=False)}
         if k["run"] == k["all"]:
             how = "solid" if k["hold"] == k["all"] else "single" if not k["hold"] else "edge"
         else:                                             # (one that was run and fails is enough to say: not solid)
             how = "edge" if k["hold"] < k["run"] else "unknown"
-        if how == "solid" and b["worst"] is None:
-            if any(j in self.known for j in run):         # (they meet the limits; how good the worst of them is hangs on a bound)
-                return {**out, "stands": how, "said": said("solid_plain", **k)}
-            how = "unknown"
-        if how == "unknown" and blank:
-            return {**out, "stands": how, "said": said("unknown_blank", k=blank, all=k["all"])}
-        if how == "edge" and k["run"] < k["all"]:           # (what is not known there cannot make it solid)
-            return {**out, "stands": how, "said": said("edge_bad", k=k["run"] - k["hold"], all=k["all"])}
-        code = {"edge": "edge_of_area"}.get(how, how) if how != "unknown" or k["run"] != 1 else "unknown_yes" if k["hold"] else "unknown_no"
-        return {**out, "stands": how, "said": said("beside_none", all=k["all"]) if how == "unknown" and not k["run"] else said(code, **k, worst=b["worst"])}
+        if how == "solid" and b["worst"] is None and not any(j in self.known for j in run):
+            how = "unknown"                               # (they meet the limits; how good the worst of them is nothing says)
+        return {**out, "stands": how, "said": sure(k["hold"], k["run"], k["all"], blank, b["worst"] if how == "solid" else None)}
 
     def _worst(self, sets: Sequence[int]) -> Optional[float]:
         v = self.y[list(sets)] * self.sign if len(sets) else np.zeros(0)

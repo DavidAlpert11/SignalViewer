@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { fmtInt, useT, type TFn } from "../../i18n";
 import { useApp } from "../../store";
 import { bestIndex, runLeft, runNear, showInData } from "../../sweeps/best";
-import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type SetValues, type WhatIf } from "../../sweeps/conclusion";
+import { fileOf, besideRun, canRun, choose, chosenApart, judgeSaid, said, useConclusion, val, type Conclusion, type ConclusionPlace, type SetValues, type WhatIf } from "../../sweeps/conclusion";
 import { TOLD } from "../../sweeps/coverage";
 import { closerWay, leftWords } from "../../sweeps/around";
 import { lacking, missingWords, runMissing } from "../../sweeps/missing";
@@ -75,7 +75,18 @@ export default function ResultsCenter({ study }: { study: Study }) {
   if (!a) return <AnswerFrame step="results" above={null} title={study.evalError ? t("rvNoAnswer") : t("rvReading")} lead={study.evalError} />;
 
   const runs = canRun(study), ticked = rerunCount(study) > 0 && panel === "list" && !whole;
-  const head = headOf(t, study, c, error);
+  /** A round of these combinations, sent: saved first, the folder emptied if the study asks, and Run opens. */
+  const send = (sets: SetValues[], done: string) => () => { void (async () => {
+    if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveStudyDialog(t))) return;
+    const clean = await askClean(t, true);
+    if (clean === null) return;
+    await loopAction("next", clean ?? undefined, { manual: { sets } });
+    if (!useStudyPanel.getState().error) { notify(t(done === "nb" ? "rvNbSent" : "rvAgainSent", { n: sets.length })); goFlow("next"); }
+  })().catch(notifyError); };
+  // the neighbours of the one the headline is about that nobody ran: the sentence says how many, this runs them
+  const about = c?.chosen && c.head?.mark === "chosen" ? (c.chosen.now as unknown as ConclusionPlace | null) : c?.places[0];
+  const unrun = runs && about && about.unrun_runs > 0 && (c?.head?.state === "ok" || c?.head?.state === "luck") ? about : null;
+  const head = headOf(t, study, c, error, unrun && <> <button className="linklike rv-run-near" data-act="run-near" onClick={send(unrun.unrun as SetValues[], "nb")}>{unrun.unrun_runs === 1 ? t("rvRunNear1") : t("rvRunNear", { n: fmtInt(unrun.unrun_runs, lang) })}</button></>);
   const chosen = c?.chosen ?? null, best = c?.best ?? null;
   const bestRow = best ? best.set : bestIndex(study);
   // one black button, by the state (T2.5); rows ticked: it is their line's
@@ -88,14 +99,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   // (as many as are sent: each combination once, whatever rounds it failed in)
   const sendN = lost?.again ?? lostN;
   const runAgain = go(async () => { if (isUnsaved() && !(await saveStudyDialog(t))) return; await runLost(lost?.rounds ?? [], study.studyTable); goFlow("next"); });
-  const again = go(async () => {
-    if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveStudyDialog(t))) return;
-    const clean = await askClean(t, true);
-    if (clean === null || !best || !c) return;
-    const sets = [best.values as SetValues, ...besideRun(c)];
-    await loopAction("next", clean ?? undefined, { manual: { sets } });
-    if (!useStudyPanel.getState().error) { notify(t("rvAgainSent", { n: sets.length })); goFlow("next"); }
-  });
+  const again = () => { if (best && c) send([best.values as SetValues, ...besideRun(c)], "again")(); };
   const complete = go(async () => {
     if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveStudyDialog(t))) return;
     const clean = await askClean(t, true);

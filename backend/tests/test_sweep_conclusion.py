@@ -134,7 +134,7 @@ def test_what_is_not_known_is_not_said():
     assert c["places"][0]["said"]["code"] == "nearest_worst" and c["places"][0]["stands"] is None and "no limit is set" in c["head"]["text"] and "meet" not in c["head"]["text"]
     # no limit: nothing holds or fails
     c = conclusion(*ask(df, (), **KNOWN))
-    assert len(c["places"]) == 1 and c["places"][0]["stands"] is None and c["places"][0]["said"]["code"] == "beside_worst" and c["assumptions"][0]["said"]["code"] == "assume_plain"
+    assert len(c["places"]) == 1 and c["places"][0]["stands"] is None and c["places"][0]["said"]["code"] == "sure" and c["assumptions"][0]["said"]["code"] == "assume_plain"
     # each combination measured in one wind only: no best over them
     c = conclusion(*ask(df[(df.wind == 0) == (df.azimuth <= 80)], LIMIT, **KNOWN))
     assert c["state"] == "by_scenario" and c["best"] is None and c["places"] == []

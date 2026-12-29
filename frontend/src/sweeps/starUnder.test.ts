@@ -30,8 +30,21 @@ describe("a best that is not final (the server's `n`: \"open\")", () => {
     expect(markOf({ ...c, head: { state: "ok" } } as Conclusion, p.set, p.n)).toBe("★");
   });
   it("a neighbour that came back without a result was run: the list says it as the headline does", () => {
-    const short = { code: "h_unknown_blank_only", args: { all: 1 }, text: "" };
-    const text = standsSaid(t, { stands: "unknown", beside: { run: 0, hold: 0, all: 1, blank: 1 }, short } as never);
-    expect(text).toBe("Not known if solid: the only one beside it lacks a result");
+    const short = { code: "sure_1", args: { items: [{ code: "nb_blank_1", args: {}, text: "" }] }, text: "" };
+    const text = standsSaid(t, { short });
+    expect(text).toBe("1 neighbour: 1 without a result");
+  });
+});
+
+describe("how sure, counted one way (RES-1 A5)", () => {
+  const item = (code: string, k?: number) => ({ code, args: k === undefined ? { lim: "one" } : { k, lim: "one" }, text: "" });
+  it("says what met, what broke and what was not run", () => {
+    const x = { code: "sure", args: { all: 4, items: [item("nb_ran_fail_1"), item("nb_unrun", 3)] }, text: "" };
+    expect(standsSaid(t, { short: x })).toBe("4 neighbours: 1 ran and breaks the limit, 3 not run yet");
+  });
+  it("in Hebrew too", () => {
+    const he: TFn = (k, v) => translate("he", k, v);
+    const x = { code: "sure", args: { all: 4, items: [item("nb_all")] }, text: "" };
+    expect(standsSaid(he, { short: x }).replace(/[\u2066-\u2069]/g, "")).toBe("4 שכנים: כולם בתוך הגבול");
   });
 });
