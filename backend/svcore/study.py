@@ -477,12 +477,20 @@ def _quote_names(s: Study) -> None:
             t.objective.expr = ref(name)
 
 
-def loads(text: str, path: str = "") -> Study:
-    d = parse(text, path)
+def _version(d: Dict[str, Any]) -> None:
     v = d.get("version", STUDY_VERSION)
-    if not isinstance(v, int) or v > STUDY_VERSION:
+    if isinstance(v, str) and v.strip() == str(STUDY_VERSION):                  # (A9: typed by hand, not a newer file)
+        raise ValueError(f'The study says "version": "{v}", in quotes: write "version": {STUDY_VERSION}.')
+    if not isinstance(v, int):
+        raise ValueError(f'The study says "version": {json.dumps(v)}: write "version": {STUDY_VERSION}.')
+    if v > STUDY_VERSION:
         raise ValueError(f"This study file is version {v}; this Signal Viewer reads version {STUDY_VERSION}. "
                          "Update Signal Viewer to open it.")
+
+
+def loads(text: str, path: str = "") -> Study:
+    d = parse(text, path)
+    _version(d)
     s = from_dict(Study, d)
     _quote_names(s)
     s.version = STUDY_VERSION
@@ -495,6 +503,10 @@ def loads(text: str, path: str = "") -> Study:
 
 def load(path: str) -> Study:
     text = read_text(path)                                   # read_text: also while a save renames it (Windows)
+    d = parse(text, path)
+    _version(d)
+    from svcore import study_check
+    study_check.refuse(d, os.path.basename(path))             # A8: a wrong type is said here, not as an error further on
     s = loads(text, os.path.abspath(path))
     s.base = text
     return s

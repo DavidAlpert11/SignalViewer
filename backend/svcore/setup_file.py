@@ -23,6 +23,7 @@ import re
 from typing import Any, Dict, List, Optional, Sequence
 
 from svcore import study as studies
+from svcore import study_check
 from svcore import study_edit as se
 from svcore import study_templates, values_reader
 
@@ -73,6 +74,7 @@ def load(path: str) -> Dict[str, Any]:
     if not isinstance(d, dict) or not isinstance(d.get("tables"), list) or not d["tables"]:
         raise SetupError("not_a_setup", f"{name} is not a set-up: a study, a template, a columns file or a saved command is.", name=name)
     try:
+        study_check.refuse(d, name)
         d = studies.to_dict(studies.loads(json.dumps(d)))
     except ValueError as e:
         raise SetupError("not_a_setup", str(e), name=name) from None

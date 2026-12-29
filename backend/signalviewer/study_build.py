@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import sys
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 EXIT_OK, EXIT_ERROR = 0, 1
@@ -196,7 +197,11 @@ def _open(path: str) -> Any:
     from svcore import loop
     from svcore import study as studies
     loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
-    return studies.load(path)
+    s = studies.load(path)
+    from svcore import study_check
+    for line in study_check.typo_notes(path):
+        print(f"note: {line}", file=sys.stderr)
+    return s
 
 
 def _col_lines(d: Dict[str, Any]) -> List[str]:

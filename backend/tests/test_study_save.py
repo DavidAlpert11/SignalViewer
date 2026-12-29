@@ -176,3 +176,60 @@ def test_the_rounds_files_of_a_moved_folder_are_found_by_their_pattern(tmp_path)
     _write(str(tmp_path / "moved" / "round_1" / "collected_T1.csv"), "a\n1\n")
     got, found = study_move.locate(d, path, str(tmp_path / "moved"))
     assert found == 1 and got["tables"][0]["paths"] == ["../moved/round_*/collected_T1.csv"]
+
+
+def _plain_study():
+    return {"version": 1, "tables": [{"id": "T1", "paths": ["r.csv"], "roles": {"Kp": "shared", "miss": "output"},
+                                      "objective": {"expr": "miss", "sense": "min"}}], "shared": [{"name": "Kp"}]}
+
+
+def test_a_typed_mistake_in_a_study_file_is_said(tmp_path, monkeypatch, capsys):
+    from fastapi.testclient import TestClient
+
+    from app import prefs
+    from app.main import app
+    from signalviewer import study as cli
+    monkeypatch.setattr(prefs, "APP_DIR", str(tmp_path / "home"))
+    c = TestClient(app, base_url="http://127.0.0.1", raise_server_exceptions=False)
+    path = str(tmp_path / "h.svstudy.json")
+    _write(str(tmp_path / "r.csv"), "Kp,miss\n1,2\n")
+
+    def opened(change):
+        d = _plain_study()
+        change(d)
+        _write(path, json.dumps(d))
+        return c.post("/api/sweeps/study/open", json={"study_path": path})
+
+    r = opened(lambda d: d["tables"][0].update(constrains=["miss < 1"]))
+    assert r.status_code == 200
+    assert r.json()["typos"] == [{"at": "tables[0].constrains", "key": "constrains", "meant": "constraints"}]
+    cli._load(path)
+    assert "tables[0].constrains: not known - did you mean constraints?" in capsys.readouterr().err
+    # answered ("keep it") and a key of a newer version: nothing is said, and both are kept
+    r = opened(lambda d: (d["tables"][0].update(constrains=[], shiny_new_thing=1), d.update(keys_kept=["tables[0].constrains"])))
+    assert r.json()["typos"] == [] and r.json()["study"]["tables"][0]["shiny_new_thing"] == 1
+    # a wrong type refuses, saying the place and what to write - never an error of the server
+    for change, said in [
+            (lambda d: d["tables"][0].update(paths="r.csv"), 'tables[0].paths is "r.csv", must be a list'),
+            (lambda d: d["tables"][0].update(roles=["Kp"]), 'tables[0].roles is ["Kp"], must be an object'),
+            (lambda d: d.update(tables=d["tables"][0]), "tables is {"),
+            (lambda d: d.update(shared=["Kp"]), 'shared[0] is "Kp", must be an object'),
+            (lambda d: d.update(next={"batch": "ten"}), 'next.batch is "ten", must be a whole number'),
+            (lambda d: d.update(version="1"), 'The study says "version": "1", in quotes: write "version": 1.')]:
+        r = opened(change)
+        assert r.status_code == 400 and said in r.json()["detail"], r.text
+    assert opened(lambda d: d.update(version=2)).json()["detail"].endswith("Update Signal Viewer to open it.")
+
+
+def test_the_studies_that_come_with_the_app_say_nothing(tmp_path):
+    import glob
+
+    from svcore import study_cases, study_check
+    root = os.path.join(os.path.dirname(__file__), "..", "..", "examples")
+    files = glob.glob(os.path.join(root, "**", "*.svstudy.json"), recursive=True)
+    src = os.path.join(root, "run_envelope")
+    for case in study_cases.CASES:
+        files.append(study_cases.make(case, src, str(tmp_path / case))["path"])
+    for f in [f for f in files if str(f).endswith(".svstudy.json")]:
+        studies.load(f)
+        assert study_check.typo_notes(f) == [], f

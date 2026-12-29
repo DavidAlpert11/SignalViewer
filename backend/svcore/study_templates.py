@@ -20,6 +20,7 @@ import re
 from typing import Any, Dict, List, Optional
 
 from svcore import study as studies
+from svcore import study_check
 from svcore.atomic import atomic_write
 
 DROP = ("history", "recordings", "workspace", "view", "demo", "template", "ready_tables", "tables_not_counted", "table_doubles", "chosen", "my_conclusion",
@@ -213,6 +214,10 @@ def start(path: str) -> Dict[str, Any]:
             d = json.load(f)
     except (OSError, ValueError) as e:
         raise TemplateError(f"The template {path} could not be read ({e}): save it again, or delete it.") from None
+    try:
+        study_check.refuse(d, os.path.basename(path))
+    except ValueError as e:
+        raise TemplateError(str(e)) from None
     tpl = d.get("template") if isinstance(d.get("template"), dict) else None
     own = "" if tpl else path                            # (a saved template's name is not the study's)
     plain = strip(d, own)

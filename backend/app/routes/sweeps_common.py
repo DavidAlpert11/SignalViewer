@@ -13,7 +13,8 @@ from pydantic import BaseModel
 from app import prefs
 from app.common import fail
 from svcore import study as studies
-from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_move, study_templates, sweep, sweeps_common
+from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_check, study_move, study_templates, sweep, sweeps_common
+from svcore.atomic import read_text
 
 router = APIRouter()
 
@@ -433,7 +434,10 @@ def open_study(req: StudyReq):
     s = study_of(req)
     if req.study_path and s.path:
         prefs.add_recent_study(s.path)
-    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp, "missing": study_move.missing(s)}
+    typos: List[Dict[str, str]] = []
+    if req.study_path and req.study is None:
+        typos = study_check.typos(studies.parse(read_text(req.study_path), req.study_path))     # as typed, before defaults
+    return {"path": s.path, "study": studies.to_dict(s), "stamp": stamp, "missing": study_move.missing(s), "typos": typos}
 
 
 @router.post("/api/sweeps/study/missing")
