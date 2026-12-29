@@ -13,6 +13,7 @@ from svcore import study as studies
 from svcore.sweep.conclude import exact, known, said
 from svcore.sweep.evaluate import Prepared, _py
 
+JUDGE_WORDS = {"worst": "at worst", "mean": "average", "median": "median", "p90": "at the 90 % mark", "best": "at best"}
 WHICH = ("best", "top", "holding")
 COMMANDS = 2000                              # the runs whose command is written out
 
@@ -49,6 +50,27 @@ def _judged(p: Prepared, a: Dict, q: Dict) -> Dict[str, np.ndarray]:
     if goal in out and "#goal" in d:
         out[goal] = d["#goal"]
     return out
+
+
+def _judged_by(p: Prepared, q: Dict) -> Dict[str, str]:
+    """How each output of `_judged` is one number for the several runs of a combination: worst | mean | median | p90 | best | min | max ..."""
+    out = {c: str((q.get("outputAgg") or {}).get(c) or "mean") for c in p.outputs}
+    out.update({str(c["column"]): "worst" for c in q.get("conditions") or [] if c.get("column") in out})
+    for o in [*(q.get("objectives") or [])[1:], q.get("goal") or {}]:
+        if o.get("column") in out:
+            out[str(o["column"])] = str(o.get("judge") or "worst")
+    return out
+
+
+def _short(v: Any) -> Any:
+    """An average as it is, without the tail of its sum: 60.9455, not 60.945499999999996."""
+    x = _py(v)
+    return float(f"{x:.14g}") if isinstance(x, float) and np.isfinite(x) else x
+
+
+def file_names(columns: Sequence[Dict[str, str]]) -> List[str]:
+    """The headings of a file that goes alone: one limit's worst scenario stood beside another result's average with not a word of it."""
+    return [n if not c.get("of") else f"{n} ({JUDGE_WORDS.get(c['of'], c['of'])})" for n, c in zip(file_columns([c["name"] for c in columns]), columns)]
 
 
 def _deciding(p: Prepared, q: Dict, rows: np.ndarray) -> int:
@@ -111,7 +133,7 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
             if per_run:
                 v += [_py(p.df[c].iloc[r]) for c in p.holds] + [_py(p.df[c].iloc[r]) if c in p.df.columns else _py(judged[c][s]) for c in judged]
             else:
-                v += [_py(a["data"][f"#at:{h}"][s]) for h in at_] + [_py(judged[c][s]) for c in judged]
+                v += [_py(a["data"][f"#at:{h}"][s]) for h in at_] + [_short(judged[c][s]) for c in judged]
             if score is not None:
                 v.append(_py(score[s]))
             if p.counting is not None:
@@ -123,7 +145,9 @@ def table(p: Prepared, a: Dict, q: Dict, which: str = "best", n: int = 10, per_r
             lines.append(v)
             at.append(r)
     alone = _one_scenario(p, sets) if which == "top" and one is None else None
-    out: Dict[str, Any] = {"columns": [{"name": c, "group": g} for c, g in head], "rows": lines, "sets": len(sets), "runs": len(at),
+    several = not per_run and any(ends[x + 1] - ends[x] > 1 for x in sets)
+    of_ = _judged_by(p, q) if several else {}
+    out: Dict[str, Any] = {"columns": [{"name": c, "group": g, **({"of": of_[c]} if g == "output" and c in of_ else {})} for c, g in head], "rows": lines, "sets": len(sets), "runs": len(at),
                            "one_scenario": alone, "one_said": said("top_one", k=len(sets), at=", ".join(f"{h} = {exact(v)}" for h, v in alone.items())) if alone else None,
                            "commands": "none", "problem": ""}
     if study is not None and at:

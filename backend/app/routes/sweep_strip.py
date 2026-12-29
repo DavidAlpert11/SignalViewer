@@ -220,6 +220,6 @@ def sweep_best_export(req: BestExportReq):
     path = os.path.abspath(os.path.expanduser(req.path))
     table_kind(path)
     got = _best(req)
-    names = best_sets.file_columns([c["name"] for c in got["columns"]])
+    names = best_sets.file_names(got["columns"])
     write_table(path, names, got["rows"], got["about"])
     return {"path": path, "rows": len(got["rows"]), **{k: got[k] for k in ("sets", "commands", "problem")}}
