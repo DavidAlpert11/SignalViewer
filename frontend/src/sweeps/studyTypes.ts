@@ -69,7 +69,9 @@ export interface DemoBlock extends Extra { sleep_ms?: number; noise?: number; se
 export interface StudyProposal extends Extra { run_id: string; table: string; values: Values; reason: Reason; state: RunState }
 /** EV1: what a round takes from the envelope (svcore/run_pool.py) */
 export interface RoundPick { how: "all" | "first" | "spread" | "where"; n?: number | null; where?: string }
-export interface StudyRound extends Extra { round: number; date: string; folder: string; proposals: StudyProposal[]; strategy?: string; typed?: Record<string, string>; pick?: RoundPick }
+export interface StudyRound extends Extra { round: number; date: string; folder: string; proposals: StudyProposal[]; strategy?: string; typed?: Record<string, string>; pick?: RoundPick;
+  /** FIN-1 B2: runs tried before the round, to be counted in it: were they, and what changed since when not */
+  trial?: { run: number; counted: boolean; why?: string | string[] }[] }
 export interface SetAside { values?: string; file?: string; param?: SearchParam; tolerance?: number; grid?: number; assumed?: number | string; prefer?: number | string; options?: OptionNode }
 export interface Study extends Extra {
   version: 1; name?: string;
@@ -529,6 +531,8 @@ export interface TryRun {
   /** program_changed with no round of its own: another build than the last round's */
   warnings?: { code: string; was_round?: number }[];
   elsewhere?: Elsewhere | null;
+  /** FIN-1 B2: its run can be counted in the round about to be sent; null: it cannot (launch/trial.py keep) */
+  count?: { id: string; round: number } | null;
 }
 
 /** FIN-1 C5, B5, B3, B6 (svcore/what_matters.py): numbers only - the words are sweeps/knows.ts */

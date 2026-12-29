@@ -16,7 +16,7 @@ from svcore import montecarlo, night
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore.atomic import atomic_write
-from svcore.launch import outside, basics, jobs, places, calls, processes, reading, aside, collected, results
+from svcore.launch import outside, basics, jobs, places, calls, processes, reading, aside, collected, results, trial
 
 
 def _to_send(s: studies.Study, k: Optional[int]) -> studies.Round:
@@ -26,14 +26,14 @@ def _to_send(s: studies.Study, k: Optional[int]) -> studies.Round:
     if r.proposals and not any(p.state in ("pending", "failed", "submitted") for p in r.proposals):
         raise basics.LauncherError(f"Round {r.round} already ran: every run of it has its result, so nothing was sent and nothing was touched.")
     return r
-TRY_FOLDER = "next/try_run"                 # the app's own: emptied before each try
+TRY_FOLDER = trial.TRY_FOLDER
 TRY_TIMEOUT_S = 120.0
 
 
 def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str, Any]:
     """SM-E4: one run of the study, started now as a round would start it, to see what happens: its exit code, what it
     printed, the files it wrote and the rows read from them. In a folder of its own (TRY_FOLDER, its results folder
-    inside), so no round, result or history changes. `s` is a copy. Waits for the run (its time limit, else 120 s)."""
+    inside), so no round, result or history changes. `count`: it can be counted in its round (trial.keep). Waits for the run (its time limit, else 120 s)."""
     L = s.launcher
     if not s.path:
         raise basics.LauncherError("Save the study first: the run needs its folder.")
@@ -46,17 +46,15 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     before = next((x for x in reversed(s.history) if isinstance(x.extra.get("program"), dict)), None)
     changed = {"code": "program_changed", "round": None, "was_round": before.round} \
         if ran and before and before.extra["program"].get("sha256") != ran["sha256"] else None
-    r = studies.Round(round=r.round, date=r.date, folder=TRY_FOLDER, proposals=[p], extra={})
     # a program that is not told where to write writes where it always does: what it writes there is the try's, and what was there stays (rule T)
-    whole, own = copy.deepcopy(s), []
+    whole, asked, own = s, (r, p), []
     if not places.results_told(s) and basics.results_settings(s)["dir"]:
         own = [places.read_dir(s, p.table, r.round)]
-    s.history = [r]
-    p.state = "pending"
+    s, r, p = trial.at_try(s, r, p)
+    L = s.launcher
     rdir = basics.round_dir(s, r)
     shutil.rmtree(rdir, ignore_errors=True)
     pattern = basics.results_settings(s)["pattern"]
-    L.results.extra["dir"], L.results.extra["pattern"] = "{{round_dir}}/results", pattern
     out_dir = places.read_dir(s, p.table, r.round)
     os.makedirs(out_dir, exist_ok=True)
     sent = {os.path.normpath(f) for pairs in calls.write_params(s, r).values() for _p, f in pairs if f}
@@ -89,14 +87,15 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
     wrote = [os.path.relpath(os.path.join(b, f), rdir).replace(os.sep, "/") for b, _d, fs in os.walk(rdir) for f in fs]
     wrote = sorted(f for f in wrote if f not in ours and not f.startswith(("logs/", "params_files_"))
                    and os.path.normpath(os.path.join(rdir, *f.split("/"))) not in sent | {os.path.normpath(a) for a in run["command"]})
-    return {"command_text": run["command_text"], "cwd": run["cwd"], "folder": rdir, "results_dir": out_dir, "pattern": pattern,
+    out = {"command_text": run["command_text"], "cwd": run["cwd"], "folder": rdir, "results_dir": out_dir, "pattern": pattern,
             "program": ran, "warnings": [changed] if changed else [],       # another build than the last round's
             "exit_code": code, "timed_out": code == basics.TIMED_OUT, "limit_s": limit, "seconds": round(took, 2),
             "output": "\n".join(basics._tail(basics.run_log(rdir, "try"), 40).splitlines()[1:]), "files": wrote[:20], "matched": len(files),
             "elsewhere": None if files else places.written_elsewhere(whole, t0),
             "rows": len(df), "columns": [str(c) for c in df.columns],
             "sample": [[None if pd.isna(v) else str(v) for v in row] for row in df.head(3).itertuples(index=False)],
-            "missing_outputs": [c for c in outputs if c not in df.columns] if len(df) else []}
+            "missing_outputs": [c for c in outputs if c not in df.columns or df[c].isna().all()] if len(df) else []}
+    return {**out, "count": trial.keep(whole, *asked, out, files, (t0, t0 + took))}
 
 
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,
@@ -141,6 +140,7 @@ class _Sent:
     numbers: Dict[str, Dict[str, str]] = field(default_factory=dict)     # SM-E11: the JSON file -> run number -> its arguments
     record: Dict[str, Any] = field(default_factory=dict)
     before: Dict[str, Any] = field(default_factory=dict)                 # runs sent again: the round's record as it was
+    tried: Dict[str, Any] = field(default_factory=dict)                  # run -> its try, counted: not started
 
     @property
     def key(self) -> str:
@@ -190,6 +190,8 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
     if dry_run or not x.jobs:
         return out
     _write_down(x, files, out["warnings"], moved, rerun)
+    if nw and not extra:
+        _count_tried(x)
     if not (x.wrapper or nw):                        # the user's own launcher: its command here and now
         codes: Dict[str, int] = {}
         for a, p, tid in x.jobs:
@@ -204,6 +206,13 @@ def _submit(s: studies.Study, k: Optional[int], wait: bool, extra: Optional[Dict
         th.join()
     out["exit_code"] = 0
     return out
+
+
+def _count_tried(x: _Sent) -> None:
+    """FIN-1 B2: the runs tried before that the user counts in this round have their results already: they are not started."""
+    x.tried = trial.take(x.s, x.r, [p for _a, p, _t in x.jobs if p is not None], x.rdir)
+    if x.r.extra.get("trial") and x.s.path:
+        studies.save(x.s)
 
 
 def _make_folders(s: studies.Study, r: studies.Round) -> None:
@@ -372,10 +381,15 @@ def _run_pool(x: _Sent) -> None:
     # (run_timeout_s) - a pool's worker cannot be ended alone, so the limit had no effect on `{{study_cli}} wrap` runs and a
     # hung run held the round for ever; those are processes of their own
     own = all(processes._is_cli(a) for a, _p, _t in x.jobs) and cfg["timeout"] is None
-    _finish(x, _in_pool(x) if own else _each_a_process(x, cfg))
+    todo = [(j, wd) for j, wd in zip(x.jobs, x.starts) if j[1] is None or j[1].run_id not in x.tried]
+    codes = {} if not todo else _in_pool(x, todo) if own else _each_a_process(x, cfg, todo)
+    _finish(x, {**{k: 0 for k in x.tried}, **codes})
 
 
-def _in_pool(x: _Sent) -> Dict[str, int]:
+_Todo = List[Tuple[Tuple[List[str], Optional[studies.Proposal], str], str]]           # a run's command, and the folder it starts in
+
+
+def _in_pool(x: _Sent, todo: _Todo) -> Dict[str, int]:
     codes: Dict[str, int] = {}
     stop = basics._STOPS[x.key]
     with outside.pool(jobs.pool_size(x.workers or 1)) as ex:
@@ -390,7 +404,7 @@ def _in_pool(x: _Sent) -> Dict[str, int]:
                     raise cf.CancelledError
                 return ex.submit(processes._pool_job, a, wd, x.log).result()
         turns = cf.ThreadPoolExecutor(max_workers=jobs.pool_size(x.workers or 1))
-        futs = {turns.submit(one, i, a, wd): (p.run_id if p else tid) for i, ((a, p, tid), wd) in enumerate(zip(x.jobs, x.starts))}
+        futs = {turns.submit(one, i, a, wd): (p.run_id if p else tid) for i, ((a, p, tid), wd) in enumerate(todo)}
         try:
             for f in cf.as_completed(futs):
                 try:
@@ -406,7 +420,7 @@ def _in_pool(x: _Sent) -> Dict[str, int]:
     return codes
 
 
-def _each_a_process(x: _Sent, cfg: Dict[str, Any]) -> Dict[str, int]:
+def _each_a_process(x: _Sent, cfg: Dict[str, Any], todo: _Todo) -> Dict[str, int]:
     """EV2: an external program - a process of its own per run, from threads (Stop now, a time limit)."""
     codes: Dict[str, int] = {}
     stop = basics._STOPS[x.key]
@@ -419,7 +433,7 @@ def _each_a_process(x: _Sent, cfg: Dict[str, Any]) -> Dict[str, int]:
                 watch.gate()                          # U6: the round is paused - no core is taken meanwhile
             with order.slot(i, stop):
                 return processes._attempts(a, x.key, x.log, key, cfg, stop, wd)
-        futs = {ex.submit(one, i, a, p.run_id if p else tid, wd): (p.run_id if p else tid) for i, ((a, p, tid), wd) in enumerate(zip(x.jobs, x.starts))}
+        futs = {ex.submit(one, i, a, p.run_id if p else tid, wd): (p.run_id if p else tid) for i, ((a, p, tid), wd) in enumerate(todo)}
         for f in cf.as_completed(futs):
             try:
                 codes[futs[f]] = f.result()

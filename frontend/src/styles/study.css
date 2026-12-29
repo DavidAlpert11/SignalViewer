@@ -475,6 +475,7 @@
 .su-cmd.off { color: var(--muted); }
 .su-tried { background: var(--panel); }
 .su-tried p { margin: 0; }
+.nr-trial { display: block; }
 .su-tried-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
 /* D3: a set's row, and its runs one by one under it */
 .rt-table .rt-runs { text-align: start; width: 1%; }

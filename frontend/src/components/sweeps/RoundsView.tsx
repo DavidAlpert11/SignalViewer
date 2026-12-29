@@ -4,7 +4,7 @@
    the suggested sets and the maps they are marked on (a table open), or what round 1 will run. */
 import { noResultSaid } from "../../sweeps/stripText";
 import { useEffect, useState, type ReactNode } from "react";
-import { fmtInt, fmtNum, useT, type TKey } from "../../i18n";
+import { fmtInt, fmtNum, useT, type TFn, type TKey } from "../../i18n";
 import type { Tab } from "./RunMore";
 import { useApp } from "../../store";
 import { useStudy, useSweeps } from "../../sweeps/state";
@@ -74,6 +74,14 @@ function chosenBy(h: StudyRound | undefined, k: number): TKey {
   return k === 1 ? "nrBy_start" : "nrBy_near";
 }
 
+/** FIN-1 B2: a run tried before the round and asked to be counted in it - it was, or it was run again, and why. */
+function trialSaid(t: TFn, x: NonNullable<StudyRound["trial"]>[number]): string {
+  const n = String(x.run);
+  if (x.counted) return t("ctWas", { n });
+  if (!Array.isArray(x.why)) return t(x.why === "not_in_round" ? "ctNotInRound" : "ctPlace", { n });
+  return t("ctAgain", { n, what: x.why.map((w) => t(`ctWhat_${w}` as TKey)).join(", ") });
+}
+
 /** A change, short and with no powers of ten: -0.00024. */
 const shortNum = (v: number): string => (Math.abs(v) >= 1e-6 && Math.abs(v) < 1e6 ? String(+v.toPrecision(3)) : v.toExponential(1));
 
@@ -128,7 +136,7 @@ function Rounds() {
               <tr key={k} data-round={k} data-samples={pt?.samples || h?.strategy === "samples" ? "1" : undefined}
                 className={pt?.samples || h?.strategy === "samples" ? "nr-samples" : undefined}>
                 <td>{k}{pt?.counted === false && <span className="hint nr-not-counted"> · {t("tpNotCounted")}</span>}</td>
-                <td>{t(chosenBy(h, k))}</td>
+                <td>{t(chosenBy(h, k))}{h?.trial?.map((x) => <span key={x.run} className="hint nr-trial" data-counted={x.counted ? "1" : "0"}>{trialSaid(t, x)}</span>)}</td>
                 <td className="num">{h && onlyWritten(h) ? <span className="hint">{t("nrOnlyWritten", { n: fmtInt(props.length, lang) })}</span> : h ? t("rvBack", { n: fmtInt(on?.back ?? back, lang), of: fmtInt(props.length, lang) }) : pt ? fmtInt(pt.runs, lang) : "–"}</td>
                 <td className={`num${out.failed ? " sw-error" : ""}`}>{h ? noResultSaid(t, out) : "–"}</td>
                 <td className="num">{best === null ? "–" : fmtNum(say(best), lang, weighted ? 4 : 5)}</td>

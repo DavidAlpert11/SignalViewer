@@ -8,7 +8,8 @@ import { useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { copyText } from "../../errorReport";
-import { notify } from "../../sweeps/notify";
+import { notify, notifyError } from "../../sweeps/notify";
+import { studyApi } from "../../sweeps/studyApi";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useCommands } from "../../sweeps/commands";
 import { restText, setRest, splitProgram, wholeCommand } from "../../sweeps/program";
@@ -217,6 +218,9 @@ export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: 
   const s = String(r.seconds);
   const wrote = study && r.rows ? newOutputs(r, study) : [];
   const [added, setAdded] = useState("");
+  const path = useStudyPanel((x) => x.path);
+  const [counted, setCounted] = useState(false);
+  const count = (on: boolean) => { if (path && r.count) void studyApi.countTried(path, r.count.id, on).then((x) => setCounted(x.count)).catch(notifyError); };
   const add = async () => { if (await editBy(wrote.map((c) => ({ do: "add", name: c.name, role: "output" })))) setAdded(wrote.map((c) => c.name).join(", ")); };
   return (
     <div className="su-tried" data-exit={r.exit_code} data-rows={r.rows} role="status">
@@ -232,6 +236,8 @@ export function TryAnswer({ r, at, onClose }: { r: TryRun; at: number; onClose: 
           <button className="btn primary sm rx-read-there" onClick={() => { editStudy((s) => setResults(s, { dir: r.elsewhere!.dir })); onClose(); notify(t("rvReadThereDone")); }}>{t("rvReadThere")}</button></p>
         : <p className="sw-error su-tried-none">{t("suTryNone", { p: marked`\u2068${r.pattern}\u2069`, d: marked`\u2068${r.results_dir}\u2069` })}</p>)}
       {!!r.missing_outputs.length && <p className="sw-error su-tried-noout">{t("suTryNoOut", { list: r.missing_outputs.join(", "), cols: r.columns.join(", ") })}</p>}
+      {r.count && <p className="su-tried-count" data-counted={counted ? "1" : "0"}>{counted ? <>{t("ctCounted", { k: String(r.count.round) })}{" "}<button className="linklike su-count-off" onClick={() => count(false)}>{t("ctNot")}</button></>
+        : <button className="btn outline sm su-count" title={t("ctTip", { k: String(r.count.round) })} onClick={() => count(true)}>{t("ctGo", { k: String(r.count.round) })}</button>}</p>}
       <details open={!ok || !r.matched}><summary className="card-meta">{r.matched ? t("suTryRead", { f: String(r.matched), r: String(r.rows) }) : t("suTryOut")}</summary>
         {!!r.rows && <div className="su-tried-rows" dir="ltr"><table><thead><tr>{r.columns.map((c) => <th key={c}>{c}</th>)}</tr></thead>
           <tbody>{r.sample.map((row, i) => <tr key={i}>{row.map((v, j) => <td key={j}>{v ?? ""}</td>)}</tr>)}</tbody></table></div>}

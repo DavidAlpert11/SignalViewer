@@ -74,3 +74,30 @@ def test_a_long_run_line_is_opened_whole_by_a_press(pg):
     assert pg.evaluate(cut) <= 2
     pg.locator(".su-parts-open").click()
     assert pg.evaluate(cut) > 2
+
+
+def test_the_tried_run_is_counted_in_its_round_by_a_press(pg):
+    """FIN-1 B2: *Count it in round 1* - said there, taken back there; the round has the run, and says that it did not run again."""
+    pg.set_viewport_size({"width": 1500, "height": 1000})
+    _open_case(pg, "own_format")
+    _flow(pg, "next")
+    pg.wait_for_selector(".su-cmds[data-run='1']")
+    pg.locator(".su-try").click()
+    if pg.locator(".dialog.small", has_text="Save").count():
+        pg.locator(".dialog.small .btn.primary").click()
+    pg.wait_for_selector(".su-tried[data-exit='0']", timeout=60000)
+    assert pg.locator(".su-tried-count[data-counted='0']").inner_text() == "Count it in round 1"
+    pg.locator(".su-count").click()
+    pg.wait_for_selector(".su-tried-count[data-counted='1']")
+    assert "It counts in round 1: this run will not be run again." in pg.locator(".su-tried-count").inner_text()
+    pg.locator(".su-count-off").click()
+    pg.locator(".su-count").click()
+    pg.wait_for_selector(".su-tried-count[data-counted='1']")
+    set_language(pg, "he")
+    pg.locator(".su-tried-count", has_text="היא נספרת בסבב 1").wait_for()
+    set_language(pg, "en")
+    pg.locator(".rn-run-all").first.click()
+    pg.wait_for_function("window.__svStudy.state().study.history?.length === 1 && window.__svStudy.state().study.history[0].proposals.every((p) => p.state === 'done')", timeout=120000)
+    assert pg.evaluate("window.__svStudy.state().study.history[0].trial") == [{"run": 1, "counted": True}]
+    pg.locator("[role=tab][data-tab=rounds]").click()
+    assert pg.locator(".nr-trial").inner_text() == "Run 1 was tried before and not run again."

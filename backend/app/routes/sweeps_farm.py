@@ -107,6 +107,22 @@ def launcher_try(req: TryReq):
         fail(409, str(e))
 
 
+class CountReq(StudyReq):
+    id: str                                # which try (its answer's `count.id`)
+    on: bool = True
+
+
+@router.post("/api/sweeps/launcher/try/count")
+def launcher_try_count(req: CountReq):
+    """FIN-1 B2 *Count it in round 1*: the tried run is not run again when its round is sent; on false: it is, as any other."""
+    if req.study is not None:
+        fail(400, "The launcher runs only a saved study: save it, then send study_path.")
+    try:
+        return launcher.count_tried(study_of(req), req.id, req.on)
+    except (launcher.LauncherError, OSError) as e:
+        fail(409, str(e))
+
+
 class RoundTableReq(StudyReq):
     view: str = "next"                     # "next": the round about to be sent, with the user's changes | "sent": the last one
     offset: int = 0

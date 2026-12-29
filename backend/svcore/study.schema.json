@@ -1062,6 +1062,11 @@
       },
       "description": "The program file the round ran (for `python x.py` the script), no folder: a round of another one is said. Optional."
      },
+     "trial": {
+      "type": "array",
+      "description": "FIN-1 B2: runs tried before the round (Try one) that were to be counted in it: counted, or run again and why (what changed since; not_in_round; place). Optional.",
+      "items": {"type": "object", "properties": {"run": {"type": "integer"}, "counted": {"type": "boolean"}, "why": {"type": ["string", "array"], "items": {"type": "string"}}}, "additionalProperties": true}
+     },
      "proposals": {
       "type": "array",
       "items": {
