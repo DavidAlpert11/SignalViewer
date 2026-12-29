@@ -52,9 +52,9 @@ time, beside builders only what is needed. The full suites once, at the end of t
 
 ## The guard
 
-`.claude/hooks/guard.py` (`.claude/settings.json`) stops three things for everyone, agents too: a force push, creating a tag (a
-release or a preview makes one), a change of the version. It needs `python3` on the PATH. Its tests:
-`backend/tests/test_agent_guard.py`. The owner asked for a release: he, or a session he told so, takes the hook out for that commit.
+`.claude/hooks/guard.py` (`.claude/settings.json`) stops two things for everyone, agents too: a force push and creating a tag (a
+release or a preview makes one). It needs `python3` on the PATH. Its tests:
+`backend/tests/test_agent_guard.py`. A change of the version is not blocked (owner, 2026-12-29); it is made when he asks for a release.
 
 ## A stronger model
 Owner, 2026-12-28: for a complex task, or where a mistake costs most, the manager may give the reviewer (or the architect) a

@@ -1,5 +1,5 @@
-"""The guard of the agents (`.claude/hooks/guard.py`): it stops a force push, a tag and a change of the version, and
-nothing else. The version is tried in a small repository of its own."""
+"""The guard of the agents (`.claude/hooks/guard.py`): it stops a force push and a tag, and nothing else (a change of
+the version passes since 2026-12-29: the owner). That is tried in a small repository of its own."""
 import json
 import subprocess
 import sys
@@ -55,17 +55,11 @@ def test_what_passes(repo, line):
     assert ask(repo, command=line) == (False, ""), line
 
 
-def test_the_version(repo):
+def test_a_change_of_the_version_passes(repo):
     f = repo / "backend/app/version.py"
-    assert ask(repo, "Edit", file_path=str(f), old_string="1.0.0", new_string="1.1.0")[0]
-    assert ask(repo, "Write", file_path=str(f), content='__version__ = "2.0.0"\n')[0]
-    assert not ask(repo, "Edit", file_path=str(f), old_string='"""v"""', new_string='"""The version."""')[0]
-    assert not ask(repo, "Edit", file_path=str(repo / "a.txt"), old_string="a", new_string='__version__ = "3"')[0]
-    # changed by another way (sed): the commit stops, staged or with -a, and so does a push of such a commit
+    assert not ask(repo, "Edit", file_path=str(f), old_string="1.0.0", new_string="1.1.0")[0]
     f.write_text('"""v"""\n__version__ = "1.1.0"\n', encoding="utf-8")
-    assert not ask(repo, command="git commit -m x")[0]          # nothing of it is staged
-    assert ask(repo, command="git commit -am x")[0]
-    git(repo, "add", ".")
-    assert ask(repo, command="git commit -m x")[0]
-    git(repo, "commit", "-qm", "two")
-    assert ask(repo, command="git push origin HEAD:main")[0]
+    assert not ask(repo, command="git commit -am x")[0]
+    git(repo, "commit", "-qam", "two")
+    assert not ask(repo, command="git push origin HEAD:main")[0]
+    assert ask(repo, command="git push -f origin HEAD:main")[0] and ask(repo, command="git tag v1.1.0")[0]

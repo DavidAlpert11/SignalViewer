@@ -123,7 +123,7 @@ A session that manages works with four agents (`.claude/agents/`; how: skill `sv
 - The manager owns the result: reads every diff, runs the checks itself, and only it merges and pushes. A report is a claim, not proof.
 - Work is split by task, not by layer; at most 3 builders, on tasks that share no file; who owns which files is written first.
 - Every brief: goal and why, *Done when*, files owned and not to touch, where to start reading, checks to run, what is known.
-- `.claude/hooks/guard.py` stops a force push, a tag and a change of the version. Those, pull requests and previews are the owner's.
+- `.claude/hooks/guard.py` stops a force push and a tag. Those, pull requests and previews are the owner's; the version is changed only when he asks for a release (no block since 2026-12-29).
 
 ## Releasing
 The owner tags; an agent prepares - never change the version unless he asks for a release. The steps: skill `sv-release`.
