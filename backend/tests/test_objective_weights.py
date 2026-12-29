@@ -104,7 +104,7 @@ def test_the_report_of_one_table_says_the_score_its_weights_and_how_it_ran(s):
     out, _ = _expand({"study": {"study_path": s.path, "labels": {}}})
     assert out.index("### The answer") < out.index("### setup")
     assert " combinations meet every limit." in out and "The best so far: azimuth " in out
-    assert "| # | azimuth | distance | score (1 = best) |" in out
+    assert "| # | azimuth | distance | score (up to 1) |" in out
     assert "the score, by weight (each output from its best to its worst value): ↓ miss_m 75 % (" in out and "↑ flight_s 25 % (" in out
     assert "| azimuth | param | 0:10:180 |" in out and "| wind | scenario | 0, 5 |" in out
     assert "Each run: `" in out and "-o <the round's results folder> -per <the run's number> -perdata <the number of inputs> <each input and its value>`" in out and "{{" not in out

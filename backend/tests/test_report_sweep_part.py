@@ -63,7 +63,7 @@ def test_the_head_is_the_only_verdict():
     assert best.startswith("| 1 | 0.5 | 0.10 | 1717 |") and "range_m at worst" in out
     assert out.index("**54 of 150") < out.index("| Parameter sets | 150 |")          # then the counts
     he, _ = _expand({"table": _table_payload()}, ["table"], lang="he")
-    assert "**54 מתוך 150 הצירופים בתוך כל הגבולות** היכן שנמדדו, 43 מהם בכל 18 המצבים." in he
+    assert "**54 מתוך 150 הצירופים בתוך כל הגבולות** היכן שנמדדו, 43 מהם בכל 18 התרחישים." in he
     p = _table_payload()
     p["question"]["conditions"] = [{"column": "max_roll_deg", "op": "<=", "value": 5}, {"column": "battery_end_pct", "op": ">=", "value": 30}]
     out, _ = _expand({"table": p}, ["table"])

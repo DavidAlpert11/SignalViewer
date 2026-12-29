@@ -207,7 +207,8 @@ class Page:
 
         def md(g: Grid) -> str:
             return "\n".join("| " + " | ".join(map(cell, r)) + " |" for r in [g.head, ["---"] * len(g.head), *g.rows])
-        out = [f"# {self.title}", self.by.replace(" · ", "\u200f · \u200f") if HE.search(self.title) else self.by, *((self.mine, self.lead.replace("\n", "\n\n")) if self.own else (self.lead.replace("\n", "\n\n"), self.mine))]
+        lead = re.sub(r"(?m)^(\d+)\. ", r"\1\\. ", self.lead).replace("\n", "\n\n")          # (a place's number, not a numbered list)
+        out = [f"# {self.title}", self.by.replace(" · ", "\u200f · \u200f") if HE.search(self.title) else self.by, *((self.mine, lead) if self.own else (lead, self.mine))]
         if self.number:
             out.append(" ".join(x for x in (f"**{self.number[0]}**", self.number[1], self.number[2]) if x))
         out += [" ".join(f"**{x}**" if near else x for x, near in self.limits), self.why, md(self.each) if self.each else ""]
@@ -499,7 +500,7 @@ def page(p: Any, a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], words:
     its = now if d else places[0] if places else None
     k = next((i for i, x in enumerate(places) if own_set and all(x["values"].get(n) == v for n, v in own_set.items())), -1)
     change, breaks = _change(t, c, k, label)
-    heads = [("○ " if x["mark"] == "none" else "★ " if x["mark"] in ("star", "luck") and x["parts"][0]["code"] == "h_set" else f"{x['mark']} " if isinstance(x["mark"], int) and not isinstance(x["mark"], bool) else "") + t.parts(x["parts"])
+    heads = [("○ " if x["mark"] == "none" else "★ " if x["mark"] in ("star", "luck") and x["parts"][0]["code"] == "h_set" else f"{x['mark']}. " if isinstance(x["mark"], int) and not isinstance(x["mark"], bool) else "") + t.parts(x["parts"])
              for x in (head or {}).get("lines") or []]
     if d:
         lead = d.get("why") or ""

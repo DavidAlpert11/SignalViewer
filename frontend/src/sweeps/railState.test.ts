@@ -15,6 +15,7 @@ describe("the word of each step on the rail", () => {
   });
   it("says the round that runs, else the rounds sent", () => {
     expect(railWords({ ...none, rounds: 2, running: 3 }).next).toEqual({ key: "rlRunning", n: 3 });
+    expect(railWords({ ...none, rounds: 2, running: 3, waits: true }).next).toEqual({ key: "rnwSt_begins" });
     expect(railWords({ ...none, rounds: 2 }).next).toEqual({ key: "rlRounds", n: 2 });
     expect(railWords({ ...none, rounds: 1 }).next).toEqual({ key: "rlRound1", n: 1 });
   });

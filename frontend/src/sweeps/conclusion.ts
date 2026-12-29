@@ -131,7 +131,7 @@ export function partsSaid(t: TFn, parts: Concluded[], upper = false): string {
 }
 /** The head as text, each line with its mark: the page for the boss and the study's own card. */
 export const headTitle = (t: TFn, h: ConclusionHead): string => marked`${h.title.code !== "h_set" ? "" : h.mark === "none" ? "○ " : h.mark === "star" || h.mark === "luck" ? "★ " : h.mark === "chosen" ? "✓ " : ""}${partsSaid(t, [h.title], true)}`;
-export const headLines = (t: TFn, h: ConclusionHead): string[] => h.lines.map((x) => marked`${x.mark === "none" ? "○ " : typeof x.mark === "number" ? `${x.mark} ` : x.mark === "star" && x.parts[0]?.code === "h_set" ? "★ " : ""}${partsSaid(t, x.parts, true)}`);
+export const headLines = (t: TFn, h: ConclusionHead): string[] => h.lines.map((x) => marked`${x.mark === "none" ? "○ " : typeof x.mark === "number" ? `${x.mark}. ` : x.mark === "star" && x.parts[0]?.code === "h_set" ? "★ " : ""}${partsSaid(t, x.parts, true)}`);
 /** The picture's title of the input it goes along (W9). */
 export const pictureSaid = (t: TFn, parts: Concluded[]): string => large(joined(parts.map((p) => noStop(said(t, p))), "; "));
 

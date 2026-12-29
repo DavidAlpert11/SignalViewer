@@ -51,10 +51,12 @@ export function goalWords(t: TFn, limits: Record<string, Asked["limits"]>, terms
   const cols = [...new Set([...terms.map((x) => x.column), ...Object.keys(limits), ...Object.keys(also)])];
   const said = cols.map((c) => {
     const i = terms.findIndex((x) => x.column === c);
-    return `${ltr(c)} ${goodWords(t, { limits: limits[c] ?? {}, also: also[c], ...(i >= 0 ? { direction: terms[i].direction, share: shareOf(weights, i) } : {}) })}`;
+    return marked`${ltr(c)} ${goodWords(t, { limits: limits[c] ?? {}, also: also[c], ...(i >= 0 ? { direction: terms[i].direction, share: shareOf(weights, i) } : {}) })}`;
   });
   if (expr) said.unshift(`${ltr(readable(expr))} ${t(sense === "max" ? "ecGoodMax" : "ecGoodMin")}`);
-  return joined([...said, ...rest.map((x) => ltr(readable(x)))], "; ");
+  const all = joined([...said, ...rest.map((x) => ltr(readable(x)))], "; ");
+  // in Hebrew it is a Hebrew line, though it begins with a column's Latin name: read from the right
+  return /[\u0590-\u05ff]/.test(all) ? marked`\u2067${all}\u2069` : all;
 }
 
 /** The goal in words, of the goal that is on: its limits, what is optimised, the conditions of other forms. */

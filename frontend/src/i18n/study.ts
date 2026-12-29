@@ -238,7 +238,7 @@ export const en = {
   lpBetterAt: "at",
   lpOutside: "The best ({best}) lies outside what is typed now; the search goes on from {inside}.", lpOutsideNone: "The best ({best}) lies outside what is typed now; none inside meets the limits.", lpWiden: "Widen", lpWidened: "Widened to hold the best",
   lpJumps: "Combinations beside each other give results that jump: the program may give another result for the same inputs, and the best may be a lucky run.", lpRunBest: "Run the best again", lpUseMc: "Use Monte Carlo",
-  lpMoves: "{limit} is moved mostly by {by}.", lpMovesBy: "{name} ({pct} %)", lpForetold: "The estimates foretell: {list}.", lpWell: "well", lpFairly: "fairly", lpPoorly: "poorly",
+  lpMoves: "{limit} is moved mostly by {by}.", lpMovesBy: "{name} ({pct} %)", lpForetold: "Predictions are reliable for: {list}.", lpForetoldNot: "Not for: {list}.", lpForetoldNone: "Predictions are not reliable yet for: {list}.", lpFairly: "fairly",
   lpPromise: "one more round is expected to better the goal by less than {pct} % of its range", lpHardly: "Hardly anything is expected of another round: {said}.",
   // FIN-1 B4: several goals - one best, or the whole front
   frAsk: "With several goals, look for", frOne: "One best, by the weights", frAll: "The whole front: several good trade-offs",
@@ -563,7 +563,7 @@ export const en = {
   // --- EV0e: Next runs' tabs
   nrTabMap: "Map and suggested combinations",
   nrRound: "Round", nrChosen: "Chosen by", 
-  nrOnlyWritten: "{n} written, not sent", nrBestThen: "best up to then", nrScoreThen: "best score up to then (1 = best)",
+  nrOnlyWritten: "{n} written, not sent", nrBestThen: "best up to then", nrScoreThen: "best score up to then (up to 1)",
   nrNewGoal: "another goal", nrNewGoalHint: "The goal changed before this round: its best measures something else, so it is not compared with the round before.",
   brShort: "The best of the runs that came back",
   flRunsReady: "{n} runs, {t} tables", flSets: "{n} combinations, each in every scenario",
