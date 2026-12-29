@@ -12,6 +12,7 @@ export interface WhatsNewItem { key: TKey; cmd?: string }
 export interface WhatsNew { version: string; items: WhatsNewItem[] }
 
 export const WHATS_NEW: WhatsNew[] = [
+  { version: "1.65.0", items: [{ key: "wn_165_1", cmd: "area-sweeps" }, { key: "wn_165_2", cmd: "runs-window" }, { key: "wn_165_3", cmd: "area-sweeps" }, { key: "wn_165_4", cmd: "area-sweeps" }, { key: "wn_165_5", cmd: "sw-compare-studies" }, { key: "wn_165_6" }, { key: "wn_165_7", cmd: "keys" }, { key: "wn_165_8" }] },
   { version: "1.64.0", items: [{ key: "wn_164_3" }, { key: "wn_164_1" }, { key: "wn_164_2" }] },
   { version: "1.63.0", items: [{ key: "wn_163_1" }, { key: "wn_163_2", cmd: "map-clean" }, { key: "wn_163_3", cmd: "placeModel" }, { key: "wn_163_4", cmd: "area-sweeps" }, { key: "wn_163_5", cmd: "area-sweeps" }, { key: "wn_163_6", cmd: "auto-report" }, { key: "wn_163_7" }, { key: "wn_163_8", cmd: "runs-parted" }, { key: "wn_163_9" }, { key: "wn_163_10", cmd: "keys" }] },
   { version: "1.62.0", items: [{ key: "wn_162_1", cmd: "area-sweeps" }, { key: "wn_162_2", cmd: "area-sweeps" }, { key: "wn_162_3" }, { key: "wn_162_4", cmd: "reset" }, { key: "wn_162_5", cmd: "auto-report" }, { key: "wn_162_6" }, { key: "wn_162_7", cmd: "tplSave" }, { key: "wn_162_8" }, { key: "wn_162_9" }] },

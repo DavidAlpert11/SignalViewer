@@ -2,6 +2,10 @@
 
 ## Next – unreleased
 
+## 1.65.0 – 2026-12-29
+
+**Highlights:** Sweeps searches by the limits and the goal together, and finds a solution where it used to stop; one best by weights or the whole Pareto front; the rounds run in a process of their own - close the app, start later, be told when they end, or run them on another computer; what moves the result and what a limit costs; two studies compared; Compare says *cannot tell* where it cannot; the whole app from the keyboard (Ctrl+J).
+
 - **The whole app from the keyboard: Ctrl+J puts a letter on every button in sight**, and typing it presses the button - in every area, in an open dialog or menu, from inside a field, and on a Hebrew keyboard. A button keeps its letter where it can (*Run*: R), rows of a list have two.
   **F6 / Shift+F6** go from part to part of the window. Ctrl+J can be changed in *Settings ▸ Keyboard*. In Sweeps, Ctrl+K has what one runs most (the round, until it converges, try one, stop, is it steady, check elsewhere), and the steps and the main button say their keys (Alt+1-4, Ctrl+Enter).
 - **Sweeps, before you choose the best:** *Is it steady?* moves each parameter a little to both sides and says what breaks first, at about what change, and which combination should bear it; *Check elsewhere* looks whether another place is better. *Until it converges* ends only when no better goal is expected.
