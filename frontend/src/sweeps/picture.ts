@@ -14,7 +14,7 @@ export interface Mark { kind: "star" | "small" | "num" | "open" | /** the chosen
 export interface Line { star: boolean; /** the chosen one's: whole, in ink */ check?: boolean; pts: { x: number; y: number | null }[]; label?: string; plain?: boolean }
 export interface Dots { x: ArrayLike<number>; y: ArrayLike<number>; /** 1 holds, 0 does not, -1 not judged */ ok: ArrayLike<number>; colour?: ArrayLike<number>; /** whose number each dot is */ id?: ArrayLike<number> }
 export interface Limit { op: string; value: number }
-export interface PictureXY { kind: "xy"; /** a table with no program: nothing was sent that could come back */ blank?: boolean; x: string; y: string; ticks: { v: number; label: string }[]; dots: Dots; lines: Line[]; marks: Mark[]; limits: Limit[]; xLimits?: Limit[]; lost: number[] }
+export interface PictureXY { kind: "xy"; /** the two kinds of point in words, where a limit judges them: filled meet every one, hollow break one */ legend?: { holds: string; breaks: string }; /** a table with no program: nothing was sent that could come back */ blank?: boolean; x: string; y: string; ticks: { v: number; label: string }[]; dots: Dots; lines: Line[]; marks: Mark[]; limits: Limit[]; xLimits?: Limit[]; lost: number[] }
 export interface PictureRows { kind: "rows"; rows: { name: string; down: boolean; values: ArrayLike<number>; ok: ArrayLike<number>; limits: Limit[]; marks: Mark[] }[] }
 export type Picture = PictureXY | PictureRows;
 export interface Draw { w: number; h: number; ink: (name: string) => string; words: { limit: string; lost: string }; /** px of the page's text (13 at the default size) */ px?: number }
@@ -132,17 +132,23 @@ function drawXY(p: PictureXY, d: Draw): string {
     for (let i = 0; i < p.dots.x.length; i++) {
       if (!Number.isFinite(p.dots.x[i]) || !Number.isFinite(p.dots.y[i])) continue;
       count += 1;
-      out.push(`<circle cx="${n1(s.x(p.dots.x[i]))}" cy="${n1(s.y(p.dots.y[i]))}" r="${n1(3.2 * k)}" fill="${ink(p.dots.ok[i], p.dots.colour ? p.dots.colour[i] : -1)}" opacity="0.5"/>`);
+      const c = ink(p.dots.ok[i], p.dots.colour ? p.dots.colour[i] : -1), at = `cx="${n1(s.x(p.dots.x[i]))}" cy="${n1(s.y(p.dots.y[i]))}"`;
+      // (one that breaks a limit is hollow: told apart without a colour)
+      out.push(p.dots.ok[i] === 0 && !p.dots.colour ? `<circle data-hollow="1" ${at} r="${n1(3.4 * k)}" fill="none" stroke="${c}" stroke-width="${n1(1.4 * k)}" opacity="0.8"/>`
+        : `<circle ${at} r="${n1(3.2 * k)}" fill="${c}" opacity="0.5"/>`);
     }
   } else {
     const all = [...cells(p, s).values()], most = all.reduce((m, c) => Math.max(m, c.n), 1), paths = new Map<string, string[]>();
     for (const c of all.sort((a, b) => a.ok - b.ok)) {
       count += c.n;
-      const dark = c.n === 1 ? 0 : Math.min(8, 1 + Math.floor((7 * Math.log(c.n)) / Math.log(Math.max(most, 2)) + 1e-9)), key = `${ink(c.ok, c.colour)}|${dark}`;
+      const dark = c.n === 1 ? 0 : Math.min(8, 1 + Math.floor((7 * Math.log(c.n)) / Math.log(Math.max(most, 2)) + 1e-9)), key = `${ink(c.ok, c.colour)}|${dark}|${!dark && c.ok === 0 && c.colour < 0 ? 1 : 0}`;
       const a = paths.get(key) ?? []; paths.set(key, a);
       a.push(dark ? `M${c.x} ${c.y}h${CELL}v${CELL}h-${CELL}z` : `M${c.x} ${c.y + 1.5}a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z`);
     }
-    for (const [key, a] of paths) { const [c, dark] = key.split("|"); out.push(`<path d="${a.join("")}" fill="${c}" opacity="${dark === "0" ? 0.9 : n1(0.15 + (0.7 * Number(dark)) / 8)}"/>`); }
+    for (const [key, a] of paths) {
+      const [c, dark, hollow] = key.split("|");
+      out.push(`<path d="${a.join("")}" ${hollow === "1" ? `fill="none" stroke="${c}" stroke-width="1.2"` : `fill="${c}"`} opacity="${dark === "0" ? 0.9 : n1(0.15 + (0.7 * Number(dark)) / 8)}"/>`);
+    }
   }
   for (const c of p.xLimits ?? []) line(s.x(c.value), s.top, s.x(c.value), s.bottom, "ink", 1.5);
   for (const c of p.limits) {
@@ -150,6 +156,18 @@ function drawXY(p: PictureXY, d: Draw): string {
     line(s.left, y, s.right, y, "ink", 1.5);
     text(s.left - 8 * k, y + 4 * k, fmtValue(c.value), { anchor: "end", ink: "ink" });
     text(p.ticks.length > 1 ? (s.x(p.ticks[0].v) + s.x(p.ticks[1].v)) / 2 : s.left + 30 * k, y - 7 * k, d.words.limit, { anchor: "middle", ink: "ink", halo: true });
+  }
+  // the two kinds in words, under the axis at its start: only those the picture has
+  if (p.legend) {
+    const has = new Set(Array.from(p.dots.ok));
+    let x = 0;
+    for (const [there, hollow, words] of [[has.has(1), false, p.legend.holds], [has.has(0), true, p.legend.breaks]] as const) {
+      if (!there) continue;
+      const y = d.h - 5 * k, he = HE.test(words), w = words.length * 6 * k;
+      out.push(`<circle data-legend="${hollow ? "breaks" : "holds"}" cx="${n1(x + 5 * k)}" cy="${n1(y - 4 * k)}" r="${n1(3.6 * k)}" ${hollow ? `fill="none" stroke="${d.ink("muted")}" stroke-width="${n1(1.4 * k)}"` : `fill="${d.ink("ok")}"`}/>`);
+      text(x + 13 * k + (he ? w : 0), y, words, { anchor: he ? "end" : "start" });
+      x += 13 * k + w + 16 * k;
+    }
   }
   // each line is one combination with only this input moved: broken where a run is missing (T3.4)
   const ends: number[] = [];

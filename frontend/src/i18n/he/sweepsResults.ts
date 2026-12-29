@@ -20,6 +20,8 @@ export const he: typeof en = {
   rvWhyOthers: "למה {n} לא בתוך הגבולות", rvGoals: "המטרות זו מול זו", rvChoices: "בחירות התכן זו מול זו", rvSplit: "כל {c} בנפרד", rvTradeOff: "הפשרה בין המטרות",
   rvCharts: "גרפים ומפות", rvDecide: "החלטה, המסך המלא", rvTogether: "המערכות יחד", rvJournal: "יומן", rvBackToPicture: "חזרה לתמונה", rvAxisJudged: "{c}, {judge}", rvLimitLine: "הגבול", rvBlank: "אין תוצאה", rvLost: "לא חזרו", rvAlong: "{c} (לאורך כל קו רק {c} משתנה)",
   rvEach: "כל נקודה היא צירוף.", rvDense: "כהה יותר: יותר צירופים. צירוף בודד הוא נקודה.",
+  rvMeets: "בתוך כל הגבולות", rvMeets1: "בתוך הגבול", rvBreaks: "מחוץ לאחד הגבולות", rvBreaks1: "מחוץ לגבול",
+  rvBroken: "מחוץ ל-{limit} ({v})",
   rvScoreTip: "1: הטוב ביותר בכל המטרות; הרשימה לפי הסדר הזה", rvTitlePlain: "{goal} לפי {c}", rvTitleTwoNote: "הקו מחבר את אלה שאין טוב מהם.",
   rvTitleAssume: "{goal} אם {c} יהיה אחר",
   rvChosenFor: "{c} (נבחן עם {v})",

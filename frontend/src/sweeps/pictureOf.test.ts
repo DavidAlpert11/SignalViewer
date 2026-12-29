@@ -52,3 +52,24 @@ describe("a result has its name, of several goals each one's", () => {
     expect(bare(bestNumber({ values: {}, goal: 6 }))).toBe("6");
   });
 });
+
+describe("nothing meets the limit: the picture is of the limit (RES-1 A2)", () => {
+  const s = (holds: number[], column = "overshoot") => ({
+    question: { goal: goal("settle"), objectives: [], conditions: [{ column, op: "<=", value: 10 }] }, columns: [],
+    answer: { sets: [col("kp", [1, 2, 3], "param"), col("#goal", [5, 4, 6]), col("#holds", holds), col("#c0.worst", [12, 15, 11], "condition")] },
+  }) as unknown as Study;
+  const c = (over: object) => ({ ...conclusion("one"), places: [], picture: null, ...over }) as unknown as Conclusion;
+  const none = c({ state: "none_holds", closest: { set: 2, draw: 0 } });
+  it("draws the broken limit's column, its line and the closest marked", () => {
+    const got = pictureOf(t, s([0, 0, 0]), none, { k: "main" })!;
+    const p = got.picture;
+    expect(p.kind === "xy" && [p.y.replace(/[\u2066-\u2069]/g, ""), p.limits, Array.from(p.dots.y), p.marks.map((m) => [m.kind, m.text])])
+      .toEqual(["overshoot", [{ op: "<=", value: 10 }], [12, 15, 11], [["open", "11"]]]);
+    expect(got.title.replace(/[\u2066-\u2069]/g, "")).toBe("Overshoot by kp: none meets the limit");
+    expect(p.kind === "xy" && p.legend).toEqual({ holds: "meets the limit", breaks: "breaks it" });
+  });
+  it("keeps the goal where the limit is the goal's own", () => {
+    const p = pictureOf(t, s([0, 0, 0], "settle"), none, { k: "main" })!.picture;
+    expect(p.kind === "xy" && Array.from(p.dots.y)).toEqual([5, 4, 6]);
+  });
+});

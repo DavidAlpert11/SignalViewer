@@ -408,6 +408,7 @@ TEXTS = {
     "n_out_old_1": "A run is left out by its row number only: if the table changed since, it may be another run (it is now {set})",
     "h_part": "{k} of {of} combinations were not measured at every {col}: they are not compared with the best",
     "h_pic": "{goal} by {input}",
+    "h_pic_limit": "{column} by {input}: none meets {lim}",
     "h_pic_scenario": "{goal} by {input}, a colour for each {col}",
     "h_pic_two": "{a} against {b}",
     "h_pic_many": "A line per goal; left is better",

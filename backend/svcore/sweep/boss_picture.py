@@ -72,6 +72,7 @@ class XY:
     limits: List[Tuple[str, float]] = field(default_factory=list)
     x_limits: List[Tuple[str, float]] = field(default_factory=list)
     lost: List[float] = field(default_factory=list)
+    legend: Optional[Tuple[str, str]] = None      # the two kinds of point in words, where a limit judges them: (meet, break)
     blank: bool = False                          # a table with no program: its value has no result - nothing was sent that could come back
 
 
@@ -151,12 +152,22 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
     tick = "✓ " if now and not mine else ""
     ytext = t("rvAxisJudged", c=label, judge=judge) if judge else label
     goal = q["goal"]["column"]
+    # nothing meets it: the picture is of the limit the closest is furthest from, not of the goal (pictureOf.ts)
+    far = (c.get("closest") or {}).get("draw") if none else None
+    cond = q["conditions"][far] if far is not None else None
+    other = cond["column"] if cond is not None and cond["column"] != goal and f"#c{far}.worst" in d else None
+    if other:
+        y = np.array(d[f"#c{far}.worst"], dtype=float)
+        under = {}
+        ytext = t("rvAxisJudged", c=other, judge=judge) if judge else other
+    one = len(q.get("conditions") or []) == 1
+    legend = (t("rvMeets1" if one else "rvMeets"), t("rvBreaks1" if one else "rvBreaks")) if q.get("conditions") else None
 
     def star(x: float, v: float) -> Mark:
         return Mark("open" if open_ else "star", x, v, ("" if mine else tick) + number(v), grey)
     objs = q.get("objectives") or []
     kind = (c.get("picture") or {}).get("kind") or ("many" if len(objs) > 2 else "two" if len(objs) == 2 else "one")
-    if kind != "one" and places:
+    if kind != "one" and places and not other:
         cols = [y, *(np.asarray(d[f"#obj{i}"], dtype=float) if f"#obj{i}" in d else None for i in range(1, len(objs)))]
         best = places[0]["set"]
         if kind == "two":
@@ -171,7 +182,7 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
             if mine:
                 marks.insert(0, Mark("check", float(x[mine["set"]]), float(y[mine["set"]]), number(float(y[mine["set"]]))))
             p = XY(objs[1]["column"], t("rvAxisJudged", c=objs[0]["column"], judge=judge) if judge else objs[0]["column"], _ticks(x), x, y, ok, lines, marks,
-                   limits_of(q, objs[0]["column"]), limits_of(q, objs[1]["column"]))
+                   limits_of(q, objs[0]["column"]), limits_of(q, objs[1]["column"]), legend=legend)
             return Shown(lambda w, h: draw_xy(p, w, h, t), "xy")
         rows = []
         for o, v in zip(objs, cols):
@@ -208,7 +219,7 @@ def picture(a: Dict[str, Any], q: Dict[str, Any], c: Dict[str, Any], t: Callable
     # a value that was asked and has no result at all: "did not come back", not a gap nobody sees
     has = np.unique(x[np.isfinite(y)])
     lost = [float(v) for v in np.unique(x[np.isfinite(x)]) if v not in has]
-    p = XY(along, ytext, _ticks(x, labels), x, y, ok, lines, marks, limits_of(q, goal), [], lost, blank=(a.get("computed_on") or {}).get("sent") is None or bool((a.get("computed_on") or {}).get("waiting")))      # (nor "yet": more are to come)
+    p = XY(along, ytext, _ticks(x, labels), x, y, ok, lines, marks, limits_of(q, other or goal), [], lost, legend=legend, blank=(a.get("computed_on") or {}).get("sent") is None or bool((a.get("computed_on") or {}).get("waiting")))      # (nor "yet": more are to come)
     follows = any(sum(v is not None for _, v in z.pts) > 1 for z in lines)
     return Shown(lambda w, h: draw_xy(p, w, h, t), "xy", along if follows else "")
 
@@ -321,6 +332,16 @@ def draw_xy(p: XY, w: int, h: int, t: Callable[..., str]) -> str:
         e.line(s.left, y, s.right, y, "ink", 1.5)
         e.text(s.left - 8 * k, y + 4 * k, number(v), "end", "ink")
         e.text((s.x(p.ticks[0][0]) + s.x(p.ticks[1][0])) / 2 if len(p.ticks) > 1 else s.left + 30 * k, y - 7 * k, t("rvLimitLine"), "middle", "ink", halo=True)
+    if p.legend:                               # only the kinds the picture has, under the axis at its start
+        x, has = 0.0, set(np.asarray(p.ok).tolist())
+        for there, hollow, words in ((1 in has, False, p.legend[0]), (0 in has, True, p.legend[1])):
+            if not there:
+                continue
+            y, he, wide = h - 5 * k, bool(HE.search(words)), len(words) * 6 * k
+            e.out.append(f'<circle data-legend="{"breaks" if hollow else "holds"}" cx="{n1(x + 5 * k)}" cy="{n1(y - 4 * k)}" r="{n1(3.6 * k)}" '
+                         + (f'fill="none" stroke="{INK["muted"]}" stroke-width="{n1(1.4 * k)}"/>' if hollow else f'fill="{INK["ok"]}"/>'))
+            e.text(x + 13 * k + (wide if he else 0), y, words, "end" if he else "start")
+            x += 13 * k + wide + 16 * k
     for z in p.lines:                          # broken where a run is missing (T3.4)
         path, on = "", False
         for a, b in z.pts:
@@ -358,14 +379,19 @@ def _dots(p: XY, s: _Scales, e: _Pen) -> Tuple[int, bool]:
     x, y, ok = s.x(p.dx[on]), s.y(p.dy[on]), p.ok[on]
     if len(p.dx) <= EACH_DOT:
         for a, b, h in zip(x, y, ok):
-            e.out.append(f'<circle cx="{n1(a)}" cy="{n1(b)}" r="{n1(3.2 * e.k)}" fill="{INK["ok" if h == 1 else "muted"]}" opacity="0.5"/>')
+            if h == 0:                                        # one that breaks a limit is hollow: told apart without a colour
+                e.out.append(f'<circle data-hollow="1" cx="{n1(a)}" cy="{n1(b)}" r="{n1(3.4 * e.k)}" fill="none" stroke="{INK["muted"]}" stroke-width="{n1(1.4 * e.k)}" opacity="0.8"/>')
+            else:
+                e.out.append(f'<circle cx="{n1(a)}" cy="{n1(b)}" r="{n1(3.2 * e.k)}" fill="{INK["ok" if h == 1 else "muted"]}" opacity="0.5"/>')
         return int(on.sum()), False
-    cells = pd.DataFrame({"h": (ok == 1).astype(int), "x": np.floor(x / CELL).astype(int), "y": np.floor(y / CELL).astype(int)}).value_counts(sort=False).reset_index(name="n")
+    cells = pd.DataFrame({"h": ok.astype(int), "x": np.floor(x / CELL).astype(int), "y": np.floor(y / CELL).astype(int)}).value_counts(sort=False).reset_index(name="n")
     top = math.log(max(int(cells["n"].max()), 2)) if len(cells) else 1.0
     cells["d"] = [0 if n == 1 else min(8, 1 + math.floor(7 * math.log(n) / top + 1e-9)) for n in cells["n"]]
     for (h, d), g in cells.groupby(["h", "d"]):                                                         # (what holds is drawn last)
         path = "".join(f"M{a * CELL} {b * CELL}h{CELL}v{CELL}h-{CELL}z" if d else f"M{a * CELL} {b * CELL + 1.5}a1.7 1.7 0 1 0 3.4 0a1.7 1.7 0 1 0 -3.4 0z" for a, b in zip(g["x"], g["y"]))
-        e.out.append(f'<path d="{path}" fill="{INK["ok" if h else "muted"]}" opacity="{0.9 if not d else n1(0.15 + 0.7 * d / 8)}"/>')
+        ink = INK["ok" if h == 1 else "muted"]
+        paint = f'fill="none" stroke="{ink}" stroke-width="1.2"' if not d and h == 0 else f'fill="{ink}"'
+        e.out.append(f'<path d="{path}" {paint} opacity="{0.9 if not d else n1(0.15 + 0.7 * d / 8)}"/>')
     return int(cells["n"].sum()), True
 
 

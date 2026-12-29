@@ -38,16 +38,26 @@ function holdsOf(s: Study, cols: Map<string, Col>): Float32Array {
  *  - a picture of the one with the columns of the other would name what is not there. */
 const answered = (s: Study): Study => (s.answer?.asked && s.answer.asked !== s.question ? { ...s, question: s.answer.asked } : s);
 
+/** The two kinds of point in words, where a limit judges them. */
+function legendOf(t: TFn, s: Study): PictureXY["legend"] {
+  const one = s.question.conditions.length === 1;
+  return s.question.conditions.length ? { holds: t(one ? "rvMeets1" : "rvMeets"), breaks: t(one ? "rvBreaks1" : "rvBreaks") } : undefined;
+}
+
 /** `alone`: only the best (the page for the boss) */
 export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
   const s = answered(live);
   const cols = setColumns(s), known = cols.get("#goal"), goal = s.question.goal?.column ?? "", under = (c.only_known ?? []).filter((u) => u.column === goal);
   if (!known || !goal) return null;
+  // nothing meets it: the picture is of the limit the closest is furthest from, not of the goal
+  const near = c.state === "none_holds" ? c.closest : null, far = near?.draw ?? null, cond = far === null ? undefined : s.question.conditions[far];
+  const other = cond && cond.column !== goal && cols.has(`#c${far}.worst`) ? cond : null;
   // (known only as "< 0.05": drawn there, and written so)
-  const y = under.length ? { ...known, values: Float32Array.from(known.values) } : known;
+  let y = under.length ? { ...known, values: Float32Array.from(known.values) } : known;
   for (const u of under) y.values[u.set] = u.x;
-  const judge = judgeSaid(t, c), label = goal === "#score" ? t("cc_score") : goal, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
-  const ok = holdsOf(s, cols), limits = limitsOf(s, goal), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = none || starOf(c) === "○";
+  if (other) y = cols.get(`#c${far}.worst`)!;
+  const judge = judgeSaid(t, c), of = other ? other.column : goal, label = of === "#score" ? t("cc_score") : of, yText = judge ? t("rvAxisJudged", { c: label, judge }) : label;
+  const ok = holdsOf(s, cols), limits = limitsOf(s, of), best = c.places[0], grey = c.state === "luck", none = c.state === "none_holds", open = none || starOf(c) === "○";
   // the chosen one, when it is not the star: a mark, a point and a line of its own (W1); of the places it is, it is told once
   const now = c.chosen?.now ?? null, main = best ? best.set : none ? c.closest?.set : undefined, mine = now && now.set !== main ? now : null, tick = now && !mine ? "✓ " : "";
   const places = c.places.filter((p) => numbered(c, p) && (p.n === 1 || p.set !== mine?.set)), told = (n: number) => { const p = c.places.find((x) => x.n === n); return !p || numbered(c, p); };
@@ -75,7 +85,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
   }
 
   const kind = c.picture?.kind ?? (s.question.objectives.length > 2 ? "many" : s.question.objectives.length === 2 ? "two" : "one");
-  if (view.k === "main" && kind !== "one") {
+  if (view.k === "main" && kind !== "one" && !other) {
     const objs = s.question.objectives, at = (k: number) => (k ? cols.get(`#obj${k}`) : y);
     if (kind === "two") {
       const x = at(1);
@@ -85,7 +95,7 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
       const marks: Mark[] = places.map((p) => (p.n === 1 ? star(x.values[p.set], y.values[p.set]) : { kind: "num", n: String(p.n), x: x.values[p.set], y: y.values[p.set] }));
       if (mine) marks.unshift(check(x.values[mine.set], y.values[mine.set]));
       return { title: pictureSaid(t, c.head?.picture_title ?? []), note: front ? t("rvTitleTwoNote") : "",
-        picture: { kind: "xy", x: objs[1].column, y: judge ? t("rvAxisJudged", { c: objs[0].column, judge }) : objs[0].column, ticks: xTicks([...x.values].length > 14 ? spread(x.values) : [...x.values]), dots: dots(x, y), lines: line, marks,
+        picture: { kind: "xy", legend: legendOf(t, s), x: objs[1].column, y: judge ? t("rvAxisJudged", { c: objs[0].column, judge }) : objs[0].column, ticks: xTicks([...x.values].length > 14 ? spread(x.values) : [...x.values]), dots: dots(x, y), lines: line, marks,
           limits: limitsOf(s, objs[0].column), xLimits: limitsOf(s, objs[1].column), lost: [] } };
     }
     const rows = objs.flatMap((o, k) => { const v = at(k); return v ? [{ name: o.column, down: o.direction === "min", values: v.values, ok, limits: limitsOf(s, o.column),
@@ -110,14 +120,14 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
       ...(mine && Number.isFinite(y.values[mine.set]) ? [check(setAt(mine.set), y.values[mine.set])] : [])];
   if (view.k === "prefer" && view.p.set !== mine?.set && view.p.set !== undefined && view.p.goal !== null && view.p.set !== best?.set) marks.push({ kind: "num", n: String(places.find((p) => p.set === (view.k === "prefer" ? view.p.set : -1))?.n ?? "?"), x: setAt(view.p.set), y: view.p.goal, text: val(view.p.goal) });       // (asked about, not the best: one ★ on a picture)
   if (none && c.closest) marks.push(star(setAt(c.closest.set), y.values[c.closest.set]));
-  marks.push(...under.filter((u) => u.set !== mine?.set).map((u): Mark => ({ kind: "bound", x: setAt(u.set), y: u.x, text: under.length <= BOUNDS_SAID ? val(u.text) : "" })));
+  marks.push(...(other ? [] : under).filter((u) => u.set !== mine?.set).map((u): Mark => ({ kind: "bound", x: setAt(u.set), y: u.x, text: under.length <= BOUNDS_SAID ? val(u.text) : "" })));
   // a value that was asked and has no result at all: "did not come back", not a gap nobody sees
   const has = new Set<number>();
   for (let i = 0; i < x.values.length; i++) if (Number.isFinite(y.values[i])) has.add(x.values[i]);
   const lost = [...new Set(x.values)].filter((v) => Number.isFinite(v) && !has.has(v));
-  const picture: PictureXY = { kind: "xy", blank: !s.studyTable, x: lines.length && !alone ? t("rvAlong", { c: x.name }) : name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: x.name === SOURCE ? stem(l) : l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
-  // the title is the server's, of the input it goes along
-  const title = view.k === "prefer" ? t("rvTitlePlain", { goal: label, c: name })          /* (every combination is drawn: the other inputs change too) */ : pictureSaid(t, own?.head ?? c.head?.picture_title ?? []) || t("rvTitlePlain", { goal: label, c: name });
+  const picture: PictureXY = { kind: "xy", legend: legendOf(t, s), blank: !s.studyTable, x: lines.length && !alone ? t("rvAlong", { c: x.name }) : name, y: yText, ticks: x.kind === "cat" ? (x.labels ?? []).map((l, i) => ({ v: i, label: x.name === SOURCE ? stem(l) : l })) : xTicks(few(x.values), (v) => labelOf(x, v)), dots: dots(x, y), lines, marks, limits, lost };
+  // the title is the server's, of the input it goes along (of a limit's picture: its one sentence)
+  const title = other ? pictureSaid(t, [{ code: "h_pic_limit", args: { column: other.column, input: x.name, lim: s.question.conditions.length === 1 ? "one" : "many" }, text: "" }]) : view.k === "prefer" ? t("rvTitlePlain", { goal: label, c: name })          /* (every combination is drawn: the other inputs change too) */ : pictureSaid(t, own?.head ?? c.head?.picture_title ?? []) || t("rvTitlePlain", { goal: label, c: name });
   return { title, note: x.values.length > EACH_DOT ? t("rvDense") : "", picture, along: x.name, ...(lines.some((l) => l.pts.filter((q) => q.y !== null).length > 1) ? { input: x.name } : {}) };
 }
 
@@ -131,7 +141,7 @@ export function runsPicture(t: TFn, live: Study, runs: Map<string, Col>, kept?: 
   const mine = chosen < 0 ? -1 : Array.from(runs.get("#set")?.values ?? []).indexOf(chosen);
   const vals = k.kind === "cat" ? (k.labels ?? []).map((_, i) => i) : [...new Set(k.values)].filter(Number.isFinite).sort((a, b) => a - b), at = new Map(vals.map((v, i) => [v, i]));
   return { title: pictureSaid(t, head), note: "", key: limits ? [] : vals.map((v) => labelOf(k, v)), of: by!,
-    picture: { kind: "xy", x: x.name, y: goal, ticks: xTicks(few(x.values), (v) => labelOf(x, v)), dots: { x: x.values, y: kept ? Float32Array.from(y.values, (v, i) => (only(i) ? v : Number.NaN)) : y.values, ok: limits && ok ? ok : new Float32Array(y.values.length).fill(-1),
+    picture: { kind: "xy", legend: legendOf(t, s), x: x.name, y: goal, ticks: xTicks(few(x.values), (v) => labelOf(x, v)), dots: { x: x.values, y: kept ? Float32Array.from(y.values, (v, i) => (only(i) ? v : Number.NaN)) : y.values, ok: limits && ok ? ok : new Float32Array(y.values.length).fill(-1),
       // (with a limit: green within it, grey over it, as every picture; which scenario - by the choice in its title)
       ...(limits ? {} : { colour: Float32Array.from(k.values, (v) => at.get(v) ?? -1) }),
       id: runs.get("#set")?.values }, lines: [], marks: mine < 0 || !only(mine) ? [] : [{ kind: "check", x: x.values[mine], y: y.values[mine], text: val(y.values[mine]) }], limits: limitsOf(s, goal), lost: [] } };

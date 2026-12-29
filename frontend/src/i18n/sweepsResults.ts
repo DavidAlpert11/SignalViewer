@@ -27,6 +27,8 @@ export const en = {
   // the picture
   rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvBlank: "no result", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)",
   rvEach: "Each dot is a combination.", rvDense: "Darker: more combinations. A lone one is a dot.",
+  rvMeets: "meets every limit", rvMeets1: "meets the limit", rvBreaks: "breaks one", rvBreaks1: "breaks it",
+  rvBroken: "breaks {limit} ({v})",
   rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.",
   rvTitleAssume: "{goal} when {c} turns out otherwise",
   rvChosenFor: "{c} (judged with {v})",

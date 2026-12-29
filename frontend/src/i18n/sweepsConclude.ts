@@ -397,6 +397,7 @@ export const en = {
   cc_h_pic_two: "{a} against {b}",
   cc_h_pic_many: "A line per goal; left is better",
   cc_h_pic_luck: "{input} shows no clear effect on {goal}",
+  cc_h_pic_limit: "{column} by {input}: none meets {lim}",
   cc_h_pic_none_under: "None gets under the limit",
   cc_h_pic_none_over: "None gets over the limit",
   cc_h_pic_lost: "Nothing is known at {column} {among}",

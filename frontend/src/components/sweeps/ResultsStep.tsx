@@ -218,5 +218,7 @@ function Decision({ t, study, c, beside, uncounted }: { uncounted?: { name: stri
 
 function tipOf(s: Study, c: Conclusion, t: TFn, i: number): string {
   const a = s.answer!, goal = a.sets.find((x) => x.name === "#goal"), j = judgeSaid(t, c);
-  return [...a.sets.filter((x) => x.group === "param" && labelOf(x, x.values[i]) !== "–").map((x) => (x.name === SOURCE ? tableOf(s, i) : `${x.name} ${labelOf(x, x.values[i])}`)), ...(goal ? [`${s.question.goal?.column ?? ""} ${cellOf(goal, i)}${j ? ` (${j})` : ""}`] : [])].join("\n");
+  // one that breaks a limit says which, and by what value
+  const broken = a.sets.find((x) => x.name === "#holds")?.values[i] === 0 ? a.sets.filter((x) => x.part === "margin" && x.values[i] < 0).map((x) => { const w = a.sets.find((y) => y.name === `#c${x.condition}.worst`); return t("rvBroken", { limit: x.label ?? "", v: w ? cellOf(w, i) : "" }); }) : [];
+  return [...a.sets.filter((x) => x.group === "param" && labelOf(x, x.values[i]) !== "–").map((x) => (x.name === SOURCE ? tableOf(s, i) : `${x.name} ${labelOf(x, x.values[i])}`)), ...(goal ? [`${s.question.goal?.column ?? ""} ${cellOf(goal, i)}${j ? ` (${j})` : ""}`] : []), ...broken].join("\n");
 }

@@ -947,7 +947,8 @@ def _nearly(r: _Read) -> Optional[Dict[str, Any]]:
               for k in range(len(conds)) if parts[k][i] < 0]
     if not broken:
         return None
-    return {"set": i, "values": r.set(i), "breaks": broken, "order": order[:CLOSEST],
+    drawn = [b for b in broken if conds[b["k"]].get("in") is None and conds[b["k"]].get("op") in ("<", "<=", ">", ">=")]
+    return {"set": i, "values": r.set(i), "breaks": broken, "order": order[:CLOSEST], "draw": max(drawn, key=lambda b: b["by"])["k"] if drawn else None,       # the limit the picture is of
             "said": said("closest", set=r.named(i, _set(r.set(i))), limits=", ".join(f"{b['label']} ({show(b['value'], told.enough([b['value'], conds[b['k']].get('value')]))})" for b in broken))}
 
 

@@ -511,6 +511,10 @@ class _Head:
         if state == "luck" and mark != "chosen":
             return [said("h_pic_luck", goal=self.goal, input=x)]
         if state == "none_holds":
+            near = self.c.get("closest")
+            of = self.q["conditions"][near["draw"]]["column"] if near and near.get("draw") is not None else self.goal
+            if of != self.goal:                            # nothing meets it: the picture is of the limit, not of the goal
+                return [said("h_pic_limit", column=of, input=x)]
             lim = [k for k in self.conds if k.get("column") == self.goal and k.get("in") is None and k.get("op") in ("<", "<=", ">", ">=")]
             up = bool(lim) and str(lim[0]["op"]).startswith("<")
             v = self.y[np.isfinite(self.y)]

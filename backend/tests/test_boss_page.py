@@ -120,7 +120,7 @@ def test_every_combination_is_in_the_picture():
     g = boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t")
     svg = g.svg()
     assert f'data-points="{n}"' in svg and 'data-dense="1"' in svg and len(svg) < 600_000
-    lone = re.search(r'<path d="(M[^"]*a1\.7[^"]*)" fill="#5a6979"', svg)                      # over the limit: the grey one
+    lone = re.search(r'<path d="(M[^"]*a1\.7[^"]*)" fill="none" stroke="#5a6979"', svg)      # over the limit: the hollow grey one
     assert lone and lone[1].count("M") == 1
     assert len(boss_file.raster(svg)) > 5000
 

@@ -397,6 +397,7 @@ export const he: typeof en = {
   cc_h_pic_two: "{a} מול {b}",
   cc_h_pic_many: "קו לכל מטרה; שמאלה זה טוב יותר",
   cc_h_pic_luck: "לא רואים השפעה ברורה של {input} על {goal}",
+  cc_h_pic_limit: "{column} לפי {input}: אף אחד לא בתוך {lim}",
   cc_h_pic_none_under: "אף אחד לא יורד מתחת לגבול",
   cc_h_pic_none_over: "אף אחד לא עובר את הגבול",
   cc_h_pic_lost: "לא ידוע כלום ב-{column} {among}",
