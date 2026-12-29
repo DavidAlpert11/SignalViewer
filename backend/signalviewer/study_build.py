@@ -355,7 +355,7 @@ def cmd_setup(a: argparse.Namespace) -> int:
                        "use": "study-setup use STUDY NAME [--parts columns,goal,run]"}[a.action] + " - write it so.")
     if a.action == "list":
         got = _setups()
-        _out(a, {"setups": got}, [f"  {x['name']} ({', '.join(x['has'])}; {x['whose']}): {x['path']}" for x in got] or ["No set-ups yet: study-setup save STUDY NAME."])
+        _out(a, {"setups": got}, [f"  {x['name']} ({', '.join(x['has'])}; {x['whose']}): {x['path']}" for x in got] or ["No templates yet: study-setup save STUDY NAME."])
     elif a.action == "show":
         s = _setup(a.names[0])
         p = setup_file.parts(s["study"], None, s["has"])
@@ -873,9 +873,9 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--style", choices=("pairs", "flags"), default="pairs", help="with --program: how it takes them - pairs (-perdata 2 A 1 B 2) or flags (--A 1 --B 2)")
     p.add_argument("--from-table", metavar="TABLE", help="a table of results that is there (its columns' roles guessed, with why)")
     p.add_argument("--role", action="append", metavar="COLUMN=ROLE", help="with --from-table: what a column is, when the guess is wrong")
-    p.add_argument("--setup", metavar="NAME", help="a saved set-up, by its name or file (study-setup list)")
+    p.add_argument("--setup", metavar="NAME", help="a template, by its name or file (study-setup list)")
     p.add_argument("--name", help="the study's name (default: the file's)")
-    p = add("setup", cmd_setup, "saved set-ups (a study's columns, goal and run, without its rounds): list, show NAME, save STUDY NAME, use STUDY NAME")
+    p = add("setup", cmd_setup, "templates (a study's columns, goal and run, without its rounds): list, show NAME, save STUDY NAME, use STUDY NAME")
     p.add_argument("action", choices=("list", "show", "save", "use"), help="what to do")
     p.add_argument("names", nargs="*", help="show: NAME; save, use: STUDY NAME (a name of the list, or a file)")
     p.add_argument("--parts", metavar="columns,goal,run", help="save, use: only these parts (default: all it has)")
