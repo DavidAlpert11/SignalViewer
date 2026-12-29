@@ -470,7 +470,7 @@ class Pretend(outside.Outside):
         return self.until(self.now() + seconds, event.is_set)
 
     # ---- the programs
-    def start(self, args, cwd, env=None, tree=False):
+    def start(self, args, cwd, env=None, tree=False, shown=False):
         return Program(self, args, cwd, Pipe())
 
     def run(self, args, cwd, out=None, timeout=None):

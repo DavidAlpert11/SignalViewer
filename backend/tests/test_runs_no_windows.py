@@ -9,6 +9,7 @@ import types
 import pytest
 
 from svcore import launcher as L
+from svcore import loop
 from svcore import study as studies
 from svcore.launch import outside
 
@@ -43,10 +44,16 @@ def test_a_program_that_waits_for_a_key_at_its_end_goes_on(tmp_path):
 def test_the_study_says_it(tmp_path, monkeypatch, said, shown):
     (tmp_path / "p.py").write_text("import sys; open(sys.argv[1], 'w').write('gain,miss\\n1,2\\n')", encoding="utf-8")
     d = {"version": 1, "name": "w", "shared": [{"name": "gain"}],
-         "tables": [{"id": "t", "name": "t", "path": "", "roles": {"gain": "param", "miss": "output"}}],
-         "search": {"params": {"gain": {"text": "1", "values": [1]}}},
-         "launcher": {"submit": [sys.executable, str(tmp_path / "p.py"), "{{results_dir}}/a.csv"], "submit_mode": "run", "local_workers": 1,
+         "tables": [{"id": "t", "name": "t", "paths": ["next/round_*/collected_t.csv"], "roles": {"gain": "param", "miss": "output"}}],
+         "start": {"pick": {"how": "all"}}, "search": {"params": {"gain": {"text": "1", "values": [1]}}},
+         "launcher": {"submit": [sys.executable, str(tmp_path / "p.py"), "{{results_dir}}/a.csv", "{{gain}}"], "submit_mode": "run", "local_workers": 1,
                       "results": {"dir": "out", "pattern": "*.csv"}, **({"windows": said} if said else {})}}
     f = tmp_path / "w.svstudy.json"
     f.write_text(json.dumps(d), encoding="utf-8")
     assert L.run_settings(studies.load(str(f)))["shown"] is shown
+    asked = []
+    real = outside.Outside.start
+    monkeypatch.setattr(outside.Outside, "start", lambda self, a, cwd, env=None, tree=False, shown=False: asked.append(shown) or real(self, a, cwd, env, tree, shown))
+    with outside.use(outside.Outside()):
+        loop.run_round(studies.load(str(f)))                              # (`shown` failed every run: the setting was read and never tried)
+    assert asked == [shown] and [p.state for p in studies.load(str(f)).history[0].proposals] == ["done"]
