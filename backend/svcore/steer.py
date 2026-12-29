@@ -69,13 +69,13 @@ def unbend(v: np.ndarray) -> np.ndarray:
 class Estimate:
     """A Gaussian process with a length per parameter (Matern 5/2 and a linear trend), its lengths by the likelihood."""
 
-    def __init__(self, u: np.ndarray, words: np.ndarray, y: np.ndarray):
+    def __init__(self, u: np.ndarray, words: np.ndarray, y: np.ndarray, learn: int = FIT_MAX):
         self.words = words
         self.mean, self.sd = float(np.mean(y)), float(np.std(y)) or 1.0
         z = (y - self.mean) / self.sd
         d = u.shape[1]
         self.p0 = np.concatenate([np.full(d, math.log(0.5 * math.sqrt(d))), [0.0, math.log(1e-3)]])   # lengths, size, noise
-        fit = np.linspace(0, len(u) - 1, min(len(u), FIT_MAX)).astype(int)
+        fit = np.linspace(0, len(u) - 1, min(len(u), learn)).astype(int)
         self.p = self._learn(u[fit], z[fit])
         self.u = u
         K = self._k(u, u, self.p) + (math.exp(self.p[-1]) + 1e-8) * np.eye(len(u))
@@ -370,14 +370,14 @@ def _apart(a: np.ndarray, b: np.ndarray, words: np.ndarray) -> np.ndarray:
     return np.sqrt(d2)
 
 
-def _for_model(runs: Runs, order: Sequence[int], known: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+def _for_model(runs: Runs, order: Sequence[int], known: np.ndarray, rng: np.random.Generator, most: int = MODEL_MAX) -> np.ndarray:
     """The runs an estimate is made of: all, or the best half and a spread of the others."""
     idx = np.flatnonzero(known)
-    if len(idx) <= MODEL_MAX:
+    if len(idx) <= most:
         return idx
-    first = [i for i in order if known[i]][:MODEL_MAX // 2]
+    first = [i for i in order if known[i]][:most // 2]
     rest = np.setdiff1d(idx, first)
-    return np.sort(np.concatenate([np.array(first, int), rng.choice(rest, MODEL_MAX - len(first), replace=False)]))
+    return np.sort(np.concatenate([np.array(first, int), rng.choice(rest, most - len(first), replace=False)]))
 
 
 def closeness(runs: Runs) -> np.ndarray:
