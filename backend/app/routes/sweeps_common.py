@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from app import prefs
 from app.common import fail
 from svcore import study as studies
-from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_check, study_move, study_templates, sweep, sweeps_common
+from svcore import launcher, loop, next_sets, ready_tables, run_pool, study_check, study_move, study_pack, study_templates, sweep, sweeps_common
 from svcore.atomic import read_text
 
 router = APIRouter()
@@ -170,6 +170,24 @@ def save_as_preview(req: SaveAsReq):
         return study_move.preview(req.was, path, req.study)
     except (OSError, ValueError) as e:
         fail(400, f"The study could not be read: {e}")
+
+
+class PackReq(BaseModel):
+    study_path: str                         # the study's file
+    study: Dict[str, Any]                   # as it is in hand
+    target: str = ""                        # the zip to write; "": only say what each way would hold
+    results: bool = True
+
+
+@router.post("/api/sweeps/study/pack")
+def study_packed(req: PackReq):
+    """*Pack the study to send*: one zip with relative paths (svcore/study_pack.py); what could not go in is listed."""
+    try:
+        if not req.target:
+            return study_pack.preview(req.study_path, req.study)
+        return study_pack.pack(req.study_path, req.study, req.target, req.results)
+    except (OSError, ValueError) as e:
+        fail(400, f"The study could not be packed: {e}")
 
 
 # ------------------------------------------------------------------ EV7: study templates

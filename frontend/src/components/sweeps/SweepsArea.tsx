@@ -78,7 +78,8 @@ import { onPlaceRequest, onStudyRequest, placeAsked, requestPlace, takePlace, ta
 import { onAreaExample, takeAreaExample } from "../../areaExample";
 import { fromFolder } from "../../folderSummary";
 import { fromRecordings } from "../../sweeps/strip";
-import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy, saveStudyAsNew } from "../../sweeps/fileMenu";
+import { STUDY_EXT, openFolder, openStudy, openStudyPath, openTable, saveStudy, saveStudyAsNew, savesStudyFile } from "../../sweeps/fileMenu";
+import { packStudy } from "../../sweeps/packStudy";
 import { saveTemplate } from "../../sweeps/setups";
 import { runCommands } from "../../sweeps/runCommands";
 import "./sweeps.css";
@@ -127,6 +128,7 @@ registerArea("sweeps", {
       { id: "sw-save-study-as", label: t("swSaveStudyAs"), group: g, icon: "save" as const, run: () => { void saveStudyAsNew(t); } },
       { id: "sw-save-template", label: t("swSaveTemplate"), group: g, icon: "save" as const, run: () => { void saveTemplate(t); } },
       { id: "sw-templates", label: t("fmFromTpl"), group: g, run: () => useSweeps.setState({ templatesOpen: true }) },
+      ...(on && savesStudyFile(st) && !useStudyPanel.getState().demo ? [{ id: "sw-pack", label: `${t("svPack")}…`, group: g, run: () => { void packStudy(t); } }] : []),
       ...(on && !useStudyPanel.getState().demo ? [{ id: "sw-paste-line", label: `${t("ssRunPaste")}…`, group: g, run: () => useSweeps.setState({ pasteOpen: true }) }] : []),
       ...(common ? [{ id: "sw-close-study", label: t("cpClose"), group: g, run: closeStudy }] : []),
       ...(on ? [{ id: "sw-report", label: t("swReportMenu"), group: g, icon: "report" as const, run: () => { void putInReport(); } }] : []),

@@ -17,6 +17,7 @@ import { fromFolder } from "../folderSummary";
 import { choose, confirmAsk } from "../components/Overlays";
 import { saveStudyDialog } from "../components/sweeps/StudyPanel";
 import { saveTemplate } from "./setups";
+import { packStudy } from "./packStudy";
 import { loadTemplateFile, saveTemplateFile } from "./templateFile";
 import { exportAnswer, putInReport } from "./reportPart";
 
@@ -243,6 +244,8 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
     { label: t("fmTitle"), heading: true, run: () => {} },
     { label: t("swSaveTemplate"), what: t(on ? "ssSaveTplWhat" : "ssSaveTplTableWhat"), run: () => { void saveTemplate(t); } },
     { label: t("fmFromTpl"), what: t("fmFromTplWhat"), run: () => useSweeps.setState({ templatesOpen: true }) },
+    // B3: one zip to send, of a study that has (or gets) a file of its own
+    ...(on && savesStudyFile(st) && !demo ? [{ label: `${t("svPack")}…`, what: t("svPackMenuWhat"), run: () => { void packStudy(t); } }] : []),
     ...(study && !on ? [{ label: t("fmTplInFile"), run: () => {}, items: [
       { label: t("ssTplFile"), what: t("ssTplFileWhat"), run: () => { void saveTemplateFile(t, study); } },
       { label: t("ssTplLoad"), what: t("ssTplLoadWhat"), run: () => { void loadTemplateFile(t); } },

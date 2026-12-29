@@ -778,12 +778,38 @@ def cmd_running(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-COMMANDS.update({"running": cmd_running, "merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap,
+def cmd_pack(a: argparse.Namespace) -> int:
+    from svcore import study as studies
+    from svcore import study_pack
+    s = _load(a.study)
+    try:
+        got = study_pack.pack(a.study, studies.to_dict(s), a.out, not a.no_results)
+    except (OSError, ValueError) as e:
+        return _err(f"The study could not be packed: {e}")
+    if a.json:
+        print(json.dumps(got, ensure_ascii=False))
+        return EXIT_OK
+    print(f"{got['path']}: {got['files']} files, {got['bytes'] / 1e6:.3g} MB" + (" (without results)" if a.no_results else ""))
+    for x in got["not_in"]:
+        print(f"  not in it: {PACK_SAID[x['code']].format(**x)}")
+    for p in got["only_here"]:
+        print(f"  only on this computer: {p}")
+    return EXIT_OK
+
+
+PACK_SAID = {"missing": "{path} was not found", "file_outside": "{path} (outside the study's folder)", "program_folder": "the program's folder {path}",
+             "results_folder": "the results folder {path} - in the copy new rounds go beside the study", "results_outside": "the result files in {path}",
+             "round_folder_outside": "round {round}'s folder {path}", "round_folder_gone": "round {round}'s folder {path}, which is not there"}
+
+
+COMMANDS.update({"pack": cmd_pack, "running": cmd_running, "merge": cmd_merge, "submit": cmd_submit, "wait": cmd_wait, "loop": cmd_loop, "demo": cmd_demo, "demo-sim": cmd_demo_sim, "wrap": cmd_wrap,
                  "example": cmd_example})
 
 
 HELPS = {
     "running": "the studies that run in the background on this computer, and how: runs at once, cores per run, priority, pause, stop",
+    "pack": "one zip of a study to send - its file, programs, templates and results, with paths from its own folder; "
+            "what could not go in is listed (--no-results: without the rounds)",
     "rank": "a study's values ranked over its tables (each value's worst case or the Pareto front)",
     "next": "write the next round near the best (W15) and add it to the study's history",
     "status": "a study's rounds, its proposals' states and the best value so far",
@@ -853,6 +879,11 @@ def add_commands(sub, prefix: str = "") -> None:
             p.add_argument("--clean", action=argparse.BooleanOptionalAction, default=None,
                            help="empty the results folder (the files its pattern finds) before each round; "
                                 "default: as the study's results.clean says (always: yes; ask, never: no)")
+    p = add("pack")
+    p.add_argument("study", help="the .svstudy.json file")
+    p.add_argument("out", help="the zip to write")
+    p.add_argument("--no-results", action="store_true", help="the study as before its first round: no rounds, no results")
+    p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     p = add("running")
     p.add_argument("id", nargs="?", help="the study to change: its id (the list shows it), name or file; not needed when one runs")
     p.add_argument("--priority", choices=["first", "normal", "free"], help="first: takes what it needs; free: only what nobody else uses")

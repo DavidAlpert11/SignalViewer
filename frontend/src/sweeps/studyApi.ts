@@ -14,6 +14,9 @@ export interface StudyTables {
   history: { round: number; date: string; folder: string; runs: number; done: number; failed: number; pending: number }[];
 }
 
+/** B3: what a packed study holds, and what could not go in */
+export interface PackSaid { files: number; bytes: number; not_in: { code: string; path?: string; round?: number }[]; only_here: string[] }
+
 /** what of a study's rounds *Save as* takes to another folder */
 export type Rounds = "take" | "leave" | "none";
 
@@ -41,6 +44,8 @@ export const studyApi = {
   /** *Save as* into another folder: the rounds there are and what taking them along would copy */
   saveAsPreview: (was: string, path: string, study: Study) =>
     call<{ rounds: number; done: number; files: number; bytes: number; other_folder: boolean }>("/api/sweeps/study/save-as/preview", { was, path, study }),
+  packPreview: (study_path: string, study: Study) => call<{ with: PackSaid; without: PackSaid }>("/api/sweeps/study/pack", { study_path, study }),
+  pack: (study_path: string, study: Study, target: string, results: boolean) => call<PackSaid & { path: string }>("/api/sweeps/study/pack", { study_path, study, target, results }),
   missing: (study_path: string, study: Study) => call<{ missing: MissingFile[] }>("/api/sweeps/study/missing", { study_path: study_path || undefined, study }),
   /** *Locate…*: the missing files that are in the folder chosen are named from there (nothing saved) */
   locate: (study_path: string, study: Study, folder: string) => call<{ study: Study; found: number; missing: MissingFile[] }>("/api/sweeps/study/locate", { study_path, study, folder }),
