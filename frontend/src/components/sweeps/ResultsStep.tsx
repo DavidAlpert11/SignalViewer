@@ -16,6 +16,7 @@ import { normCenter, type LookCloser, type RunLeft } from "../../sweeps/model";
 import { notify, notifyError } from "../../sweeps/notify";
 import type { MoreGroup } from "../../sweeps/more";
 import { pictureOf, viewOf } from "../../sweeps/pictureOf";
+import { setBetween, shutIn } from "../../sweeps/between";
 import { recordHow, recordingsOf, recordRuns } from "../../sweeps/record";
 import { useNextTable } from "../../sweeps/roundTable";
 import { nextSaid } from "../../sweeps/nextSaid";
@@ -177,11 +178,16 @@ export default function ResultsCenter({ study }: { study: Study }) {
   // at most two lines under the headline; what is worth knowing and decides nothing is at the side
   const now = pageKey(study, c), old = page && c && (page.key !== now.key ? t("rhPageChanged") : page.recorded < now.recorded ? t("rhPageRecorded") : "");
   const ended = stoppedSaid(t, loop), mine = betterSaid(t, lang, c), better = betterThanMine(c);
-  const banner = (ended || mine) && <div className="rv-ended" role="status" data-testid="sw-ended">
+  // a list shuts the search in: said once the rounds went on, or ended
+  const only = runs && (ended || (file?.history?.length ?? 0) > 1) ? shutIn(file) : [];
+  const banner = (ended || mine || only.length > 0) && <div className="rv-ended" role="status" data-testid="sw-ended">
     {ended && <span className="rv-ended-why">{ended}</span>}
     {mine && <span className="rv-ended-better">{mine} <bdi className="rv-ended-set">{setSaid(better!.values)}</bdi>{" "}
       <button className="btn outline sm" data-act="take-better" onClick={() => { void takeBetter(study, c!).catch(notifyError); }}>{t("lpTakeIt")}</button>{" "}
       <button className="btn ghost sm" data-act="keep-mine" onClick={() => keepMine(study, c!)}>{t("lpKeepMine")}</button></span>}
+    {only.map((x) => <span key={x.name} className="rv-ended-only" data-only={x.name}>{x.values.length > 6 ? t("lpOnlyMany", { name: x.name, n: x.values.length })
+      : t("lpOnly", { name: x.name, list: x.values.map((v) => val(v)).reduce((a, b, i, all) => (i === 0 ? b : i === all.length - 1 ? t("lpAnd", { a, b }) : `${a}, ${b}`), "") })}{" "}
+      <button className="btn outline sm" data-act="search-between" onClick={() => { setBetween(x.name, true); notify(t("lpBetweenOn", { name: x.name })); }}>{t("lpSearchBetween")}</button></span>)}
   </div>;
   const [one, two] = head.lines, worth = [...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (

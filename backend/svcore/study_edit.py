@@ -198,7 +198,8 @@ def columns(d: Study) -> List[Dict[str, Any]]:
     asked = set(unanswered(d))
     for r in rows:
         n = r["name"]
-        r.update(file=src.get(n, ""), link=(params.get(n) or {}).get("link") or "", asked=n in asked, at_least=limits.get(n, {}).get(">="),
+        r.update(file=src.get(n, ""), link=(params.get(n) or {}).get("link") or "", asked=n in asked,
+                 between=bool((params.get(n) or {}).get("between")), at_least=limits.get(n, {}).get(">="),
                  at_most=limits.get(n, {}).get("<="), optimize=(terms.get(n) or {}).get("direction") or "",
                  weight=terms[n].get("weight", 1) if n in terms and len(terms) > 1 else None)
     order = d.get("column_order")
@@ -626,6 +627,21 @@ def set_link(d: Study, names: Sequence[str], group: Optional[str] = None, on: bo
     return d
 
 
+def set_between(d: Study, names: Sequence[str], on: bool = True) -> Study:
+    """A list of numbers: search between them too (on), or only the listed values."""
+    for n in names:
+        if column(d, n)["role"] not in ("param", "option"):
+            raise EditError("bad_args", do="between", why=f"{n} is not a parameter")
+    d = copy.deepcopy(d)
+    for n in names:
+        p = d["search"]["params"].setdefault(n, {})
+        if on:
+            p["between"] = True
+        else:
+            p.pop("between", None)
+    return d
+
+
 def set_order(d: Study, names: Sequence[str]) -> Study:
     d = copy.deepcopy(d)
     have = [r["name"] for r in columns(d)]
@@ -862,6 +878,7 @@ ACTS: Dict[str, Tuple[Callable[..., Study], Tuple[str, ...]]] = {
     "values": (set_values, ("name", "values")),
     "file": (set_file, ("name", "file")),
     "link": (set_link, ("names", "group", "on")),
+    "between": (set_between, ("names", "on")),
     "order": (set_order, ("names",)),
     "limits": (set_limits, ("name", "at_least", "at_most")),
     "goal": (set_goal, ("terms",)),

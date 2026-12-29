@@ -236,6 +236,8 @@ export const he: typeof en = {
   lpEnd_no_solution: "אף צירוף לא בתוך הגבולות ואף אחד לא התקרב", lpEnd_target: "היעד הושג", lpEnd_max_rounds: "הסבבים נגמרו", lpEnd_max_runs: "הריצות נגמרו", lpEnd_time: "הזמן נגמר", lpEnd_exhausted: "לא נשאר מה לנסות",
   lpBetter: "נמצא טוב יותר מהבחירה שלך: {then} במקום {now}{pct}", lpTakeIt: "לקחת אותו", lpKeepMine: "להשאיר את שלי",
   lpNext: "הבא: סבב {k}, {runs}{aim}", lpNextRuns: "{n} ריצות", lpNextRun1: "ריצה אחת", lpNext_towards: " לכיוון הגבולות", lpNext_towards1: " לכיוון הגבול", lpNext_near: " ליד הטוב ביותר", lpNextTip: "פותח את ההרצה, שם הסבב מחכה לשליחה",
+  plOnly: "רק {n} הערכים האלה", plBetween: "לחפש גם ביניהם", plFirst: "{n} ערכים תחילה, ואז כל ערך מ-{lo} עד {hi}", plFirstWhole: "{n} ערכים תחילה, ואז כל מספר שלם מ-{lo} עד {hi}",
+  plAny: "כל ערך מ-{lo} עד {hi}", plAnyWhole: "כל מספר שלם מ-{lo} עד {hi}", lpOnly: "{name} נוסה רק ב-{list}", lpOnlyMany: "{name} נוסה רק ב-{n} הערכים שברשימה", lpSearchBetween: "לחפש ביניהם", lpAnd: "{a} ו-{b}", lpBetweenOn: "הסבב הבא יחפש בין הערכים של {name}",
   lpStopFirst: "נעצר כשהראשון מאלה מתקיים, או כשלא נשאר מה להריץ.",
   lpStopDefault: "לא הוגדר דבר: נעצר כשהטוב ביותר לא משתנה שני סבבים (30 סבבים לכל היותר).",
   lpSaidCap: "{n} סבבים לכל היותר",

@@ -86,9 +86,12 @@ REFINE = (8, 10, 5, 4, 2)   # near the best goes down to about an eighth of a ty
 def _refined(p: studies.SearchParam) -> studies.SearchParam:
     """D2: a typed RANGE with a step (`10:20:90`) as near the best walks it - between its values too, from its first to
     its last. Whole numbers stay whole, unless the user allows fractions (`fractions` on the parameter). A typed list
-    (`10, 20, 40`), a linked parameter and values the study file lists are taken as they are: never refined."""
+    (`10, 20, 40`) is searched at those values only, unless the user said *search between them too* (`between` on the
+    parameter): then as a range from its least to its largest. A linked parameter and values the study file lists with no
+    text are taken as they are: never refined."""
     text = str(p.extra.get("text") or "").strip()
-    if p.extra.get("link") or "," in text or ";" in text or text.count(":") != 2:
+    between = bool(p.extra.get("between"))
+    if p.extra.get("link") or not between and ("," in text or ";" in text or text.count(":") != 2):
         return p
     given = p.values
     if given is None and p.step and p.min is not None and p.max is not None and not p.log:     # as the screen writes a range: its bounds and step

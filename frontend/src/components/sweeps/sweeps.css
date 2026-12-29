@@ -1001,3 +1001,7 @@ p.tp-boss-frame { padding: 18px; }
 [dir=rtl] .bg-example th, [dir=rtl] .bg-example td { padding: 2px 0 2px var(--sp-4); }
 .nr-tabbar button { white-space: nowrap; }
 .rn-adv-btn { max-width: 30em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
+
+/* RES-1 A1: how the values of an input are searched, under them */
+.pl-searched { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.pl-searched label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }

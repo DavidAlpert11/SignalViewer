@@ -111,6 +111,10 @@ def edits_of(a: argparse.Namespace, d: Dict[str, Any]) -> Tuple[List[Dict[str, A
     for item in a.link or []:
         ns = [x.strip() for x in item.split(",") if x.strip()]
         add(f"{', '.join(ns)} move together", do="link", names=ns)
+    for flag, on, words in (("between", True, "searched between the listed values too"), ("listed", False, "only the listed values")):
+        for item in getattr(a, flag, None) or []:
+            ns = [x.strip() for x in item.split(",") if x.strip()]
+            add(f"{', '.join(ns)}: {words}", do="between", names=ns, on=on)
     if a.goal:
         if [g.strip().lower() for g in a.goal] == ["none"]:
             add("no goal", do="goal", terms=[])
@@ -165,6 +169,8 @@ def add_column_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--rename", action="append", metavar="OLD=NEW", help="another name for a column, everywhere (rounds already run keep their results)")
     p.add_argument("--file", action="append", metavar="NAME=FILE", help="the file a column's value is a field of: sent as FILE:NAME VALUE; empty: of none")
     p.add_argument("--link", action="append", metavar="A,B", help="inputs that move together (value k of each)")
+    p.add_argument("--between", action="append", metavar="NAME", help="an input with a list of numbers (kd=0.2,1): the search may use numbers between them too (whole numbers where the list holds only whole numbers)")
+    p.add_argument("--listed", action="append", metavar="NAME", help="... only the listed values again")
     p.add_argument("--goal", action="append", metavar="COLUMN:min[:WEIGHT]", help="what to optimise (again: several, weighted); none: nothing")
     p.add_argument("--condition", action="append", metavar="\"COL <= N\"", help="a limit on a result (\"time <= 25\"), or any condition over the columns")
     p.add_argument("--no-condition", action="store_true", help="take all the limits away (before --condition adds)")
@@ -202,7 +208,7 @@ def _open(path: str) -> Any:
 def _col_lines(d: Dict[str, Any]) -> List[str]:
     from svcore import study_edit as se
     return [f"  {c['name']}: {'chosen, or must hold in all its values? (say it: --column ' + c['name'] + '=param or =hold)' if c['asked'] else c['role']}"
-            + (f", {c['text']}" if c.get("text") else "") + (f" ({c['count']} values)" if (c.get("count") or 0) > 1 else "")
+            + (f", {c['text']}" if c.get("text") else "") + (f" ({c['count']} values)" if (c.get("count") or 0) > 1 else "") + (" and between them" if c.get("between") else "")
             + (f", a field of {c['file']}" if c.get("file") else "") for c in se.columns(d)]
 
 

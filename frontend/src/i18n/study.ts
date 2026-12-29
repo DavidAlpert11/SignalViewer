@@ -235,6 +235,8 @@ export const en = {
   lpEnd_no_solution: "no combination meets the limits and none came nearer", lpEnd_target: "the target was reached", lpEnd_max_rounds: "its rounds are done", lpEnd_max_runs: "its runs are done", lpEnd_time: "its time is up", lpEnd_exhausted: "nothing left to try",
   lpBetter: "A better one than your choice was found: {then} instead of {now}{pct}", lpTakeIt: "Take it", lpKeepMine: "Keep mine",
   lpNext: "Next: round {k}, {runs}{aim}", lpNextRuns: "{n} runs", lpNextRun1: "1 run", lpNext_towards: " towards the limits", lpNext_towards1: " towards the limit", lpNext_near: " near the best", lpNextTip: "Opens Run, where this round waits to be sent",
+  plOnly: "only these {n} values", plBetween: "search between them too", plFirst: "{n} values first, then anything from {lo} to {hi}", plFirstWhole: "{n} values first, then any whole number from {lo} to {hi}",
+  plAny: "anything from {lo} to {hi}", plAnyWhole: "any whole number from {lo} to {hi}", lpOnly: "{name} was tried only at {list}", lpOnlyMany: "{name} was tried only at its {n} listed values", lpSearchBetween: "Search between", lpAnd: "{a} and {b}", lpBetweenOn: "The next round searches between {name}'s values",
   lpStopFirst: "It stops at the first of these that comes true, or when nothing is left to run.",
   lpStopDefault: "Nothing set: it stops when the best is the same for two rounds (30 rounds at most).",
   lpSaidCap: "{n} rounds at most",

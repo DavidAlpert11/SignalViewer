@@ -48,3 +48,32 @@ def test_how_sure_is_one_sentence_counted_one_way():
     with_limits(x, 1)
     assert worded(x["code"], x["args"], he, "cc_").startswith("4 שכנים: ")
     assert "sure" in TEXTS
+
+
+def test_a_list_is_only_its_values_until_between_is_said():
+    """A1: `0.2, 1` shuts the search in; *search between them too* opens it, whole numbers staying whole."""
+    from svcore import study as studies
+    from svcore.next_sets import Space
+
+    def space(text, between=False, refine=True):
+        p = studies.SearchParam(extra={"text": text, **({"between": True} if between else {})})
+        s = studies.Study(name="s", search=studies.Search(params={"kd": p}))
+        return Space(s, ["kd"], __import__("numpy").zeros((0, 1)), refine=refine).params[0]
+
+    assert list(space("0.2, 1")["values"]) == [0.2, 1.0]
+    open_ = space("0.2, 1", between=True)
+    assert open_["values"] is None and open_["lo"] == 0.2 and open_["hi"] == 1.0 and 0 < open_["step"] < 0.8 and not open_["int"]
+    whole = space("1, 10", between=True)
+    assert whole["values"] is None and whole["int"] and whole["step"] >= 1
+    assert list(space("0.2, 1", between=True, refine=False)["values"]) == [0.2, 1.0]          # round 1 is what was typed
+    assert space("soft, hard", between=True)["words"] == ["soft", "hard"]                      # nothing between words
+
+
+def test_the_switch_is_one_key_of_the_study_and_the_command_line_sets_it():
+    from svcore import study_edit as se
+    d = {"version": 1, "name": "s", "shared": [{"name": "kd"}], "tables": [{"id": "t", "name": "t", "path": "", "roles": {"kd": "param"}}], "search": {"params": {"kd": {"text": "0.2, 1"}}}}
+    on = se.apply(d, [{"do": "between", "names": ["kd"], "on": True}])
+    assert on["search"]["params"]["kd"] == {"text": "0.2, 1", "between": True} and next(c for c in se.columns(on) if c["name"] == "kd")["between"]
+    again = se.apply(on, [{"do": "values", "name": "kd", "values": "0.2, 0.5, 1"}])
+    assert again["search"]["params"]["kd"]["between"]                                          # typed again, it stays said
+    assert "between" not in se.apply(on, [{"do": "between", "names": ["kd"], "on": False}])["search"]["params"]["kd"]

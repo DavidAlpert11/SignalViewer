@@ -18,6 +18,7 @@ import { roleName } from "../../sweeps/columnRoles";
 import { Field } from "./Field";
 import { ReadLine } from "./FieldHelp";
 import { Example } from "./Example";
+import SearchedSaid from "./SearchedSaid";
 
 const READ_MS = 250;
 /** as many characters as the field shows */
@@ -106,6 +107,7 @@ export function ValuesCell({ name, value, words, held, label, seen, choices, non
       {seen ? <Example say="seen" text={seen} /> : choices ? <Example say="option" text="A, B" /> : <Example say={held ? "scenario" : "values"} field="values" column={name} />}
       {/* a choice is pressed with the caret still in the field: leaving it would write the text the choice replaces */}
       {!!text.trim() && reading && !reading.choice && !plain && <span className="pl-read" onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}><ReadLine reading={reading} onPut={put} /></span>}
+      {!held && !said && !draft && <SearchedSaid name={name} text={text} />}
       {/* (while something is typed, what was understood is said - not that there is nothing) */}
       {none && !text.trim() && <span className="sw-warn pl-no-values">{none}</span>}
       {draft !== null && value && <span className="sw-warn pl-not-taken">{t("ecNotTaken", { v: marked`\u2068${value}\u2069` })}</span>}

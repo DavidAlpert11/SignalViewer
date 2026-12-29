@@ -29,7 +29,7 @@ export interface StudyTable extends Extra {
 }
 export interface SearchParam extends Extra { min?: number | null; max?: number | null; step?: number | null; values?: number[] | null; integer?: boolean; log?: boolean;
   /** EV0c: the envelope as typed (`1:1:15, 18`); `link`: a group's name - linked parameters move together */
-  text?: string; link?: string }
+  text?: string; link?: string; /** RES-1: a list of numbers is searched between them too */ between?: boolean }
 export interface LauncherBlock extends Extra {
   params_template?: string; params_template_file?: string; params_name?: string;
   submit?: string[]; submit_mode?: "round" | "run"; sim_exe?: string;
