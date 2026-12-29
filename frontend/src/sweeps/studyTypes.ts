@@ -86,6 +86,9 @@ export interface Study extends Extra {
   /** T3: a working assumption -> the value everything is judged at; an input -> its value preferred for other reasons */
   assumed?: Record<string, number | string>;
   prefer?: Record<string, number | string>;
+  /** FIN-1 C6: the user's note of a round, and the runs starred in it, by the round's number */
+  round_notes?: Record<string, string>;
+  starred?: Record<string, number[]>;
   /** K6: what the user wrote under the decision: the page for the boss, the report and study-report have it */
   my_conclusion?: string;
   combine?: { mode: "auto" | "minworst" | "pareto"; weights?: Record<string, number> };

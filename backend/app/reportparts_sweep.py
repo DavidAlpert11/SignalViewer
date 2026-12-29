@@ -661,6 +661,7 @@ def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) 
             p.say("%s %s\n\n*%s*" % (h, lab("rounds"), lab("noRounds")))
         else:
             off = studies.round_choice(s, "not_counted")
+            notes = studies.round_notes(s)
             rr = [["%d (%s)" % (rd.round, S_["sv_not_counted"]) if rd.round in off else str(rd.round), e(str(rd.date or "").replace("T", " ")[:16]), str(len(rd.proposals)), str(sum(1 for x in rd.proposals if x.state == "done")),
-                   str(sum(1 for x in rd.proposals if x.state == "failed") or "")] for rd in s.history]
-            p.say("%s %s\n\n%s" % (h, lab("rounds"), table([lab("round"), lab("date"), lab("runs"), lab("done"), S_["sv_study_failed"]], rr)))
+                   str(sum(1 for x in rd.proposals if x.state == "failed") or ""), *([e(notes.get(rd.round, ""))] if notes else [])] for rd in s.history]
+            p.say("%s %s\n\n%s" % (h, lab("rounds"), table([lab("round"), lab("date"), lab("runs"), lab("done"), S_["sv_study_failed"], *([S_["sv_note"]] if notes else [])], rr)))

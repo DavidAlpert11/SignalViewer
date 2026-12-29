@@ -1205,6 +1205,16 @@
    "type": "string",
    "description": "K6: what the user wrote under the decision (Page for the boss > My conclusion), in their own words: on that page, in the full report and from study-report. A table opened alone keeps its own in its .svsweep (view.conclusion). Optional."
   },
+  "round_notes": {
+   "type": "object",
+   "additionalProperties": {"type": "string"},
+   "description": "FIN-1 C6: the user's short note of a round (why it was made), by the round's number: in Rounds so far and the report. Kept here, never in `history`; Start over clears it. Optional."
+  },
+  "starred": {
+   "type": "object",
+   "additionalProperties": {"type": "array", "items": {"type": "integer", "minimum": 1}},
+   "description": "FIN-1 C6: the runs the user starred, by the round's number: {\"1\": [3, 5]} (run numbers). Optional."
+  },
   "tables_not_counted": {
    "type": "array",
    "items": {"type": "string"},

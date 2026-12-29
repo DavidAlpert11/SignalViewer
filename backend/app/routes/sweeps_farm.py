@@ -128,6 +128,7 @@ class RoundTableReq(StudyReq):
     offset: int = 0
     limit: int = 100
     only: str = ""                         # sent: "failed" - the runs that failed or gave no result
+    runs: Optional[List[int]] = None       # sent: only the runs of these numbers (the starred ones: the page has them, saved or not)
     ask: bool = False                      # my optimizer run now for the round (its answer is kept, and sent)
 
 
@@ -141,7 +142,7 @@ def round_table(req: RoundTableReq):
     if req.study is not None and not req.study_path:
         s.path = ""
     try:
-        return loop.round_table(s, req.view, req.offset, req.limit, req.only, req.ask)
+        return loop.round_table(s, req.view, req.offset, req.limit, req.only, req.ask, req.runs)
     except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
         fail(409, str(e))
 

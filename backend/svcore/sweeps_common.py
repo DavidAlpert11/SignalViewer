@@ -1243,7 +1243,7 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
     page's words in the user's language, sent by the UI (a missing one falls back to its key)."""
     import html as _h
 
-    more = {"notKnown": "לא ידוע", "notCounted": "לא נספר"} if lang == "he" else {"notKnown": "not known", "notCounted": "not counted"}
+    more = {"notKnown": "לא ידוע", "notCounted": "לא נספר", "note": "הערה"} if lang == "he" else {"notKnown": "not known", "notCounted": "not counted", "note": "Note"}
 
     def L(k: str, **kw: Any) -> str:
         text = labels.get(k, more.get(k, k))
@@ -1315,11 +1315,13 @@ def report_html(s: studies.Study, result: Optional[Dict[str, Any]], labels: Dict
     if not s.history:
         out.append(f"<p class='muted'>{L('noRounds')}</p>")
     else:
-        out.append(f"<table><tr><th>{L('round')}</th><th>{L('date')}</th><th>{L('runs')}</th><th>{L('done')}</th></tr>")
+        notes = studies.round_notes(s)
+        out.append(f"<table><tr><th>{L('round')}</th><th>{L('date')}</th><th>{L('runs')}</th><th>{L('done')}</th>{'<th>' + L('note') + '</th>' if notes else ''}</tr>")
         off = studies.round_choice(s, "not_counted")
         for rd in s.history:
             done = sum(1 for p in rd.proposals if p.state == "done")
-            out.append(f"<tr><td>{rd.round}{' (' + L('notCounted') + ')' if rd.round in off else ''}</td><td>{e(rd.date)}</td><td>{len(rd.proposals)}</td><td>{done}</td></tr>")
+            out.append(f"<tr><td>{rd.round}{' (' + L('notCounted') + ')' if rd.round in off else ''}</td><td>{e(rd.date)}</td><td>{len(rd.proposals)}</td><td>{done}</td>"
+                       f"{'<td>' + e(notes.get(rd.round, '')) + '</td>' if notes else ''}</tr>")
         out.append("</table>")
     out.append("</body></html>")
     return "\n".join(out)

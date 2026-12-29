@@ -84,7 +84,7 @@ export const studyApi = {
    *  run for it - else nothing is written or started */
   round: (req: StudyReq, page: { offset: number; limit: number }, ask = false) => call<RoundTable>("/api/sweeps/round", { ...req, ...page, ...(ask ? { ask } : {}) }),
   /** the last round sent: a page of its runs with their states (failed: only those that failed or gave nothing) */
-  roundSent: (study_path: string, page: { offset: number; limit: number }, only: "" | "failed") => call<SentTable>("/api/sweeps/round", { study_path, view: "sent", ...page, only }),
+  roundSent: (study_path: string, page: { offset: number; limit: number }, only: "" | "failed", runs?: number[]) => call<SentTable>("/api/sweeps/round", { study_path, view: "sent", ...page, only, ...(runs ? { runs } : {}) }),
   roundExport: (req: StudyReq, path: string) => call<{ path: string; rows: number }>("/api/sweeps/round/export", { ...req, path }),
   roundImport: (req: StudyReq, path: string) => call<{ edits: EditedRuns }>("/api/sweeps/round/import", { ...req, path }),
   /** EV1: the envelope's counts, and what a round would take from it */

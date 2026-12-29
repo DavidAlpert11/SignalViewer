@@ -793,4 +793,5 @@ export const he: typeof en = {
   ctCounted: "היא נספרת בסבב {k}: הריצה הזו לא תרוץ שוב.", ctNot: "לא לספור אותה", ctWas: "ריצה {n} נוסתה קודם ולא רצה שוב.", ctAgain: "ריצה {n} נוסתה קודם ורצה שוב. מה השתנה מאז: {what}.",
   ctNotInRound: "הריצה שנוסתה לא נמצאת בסבב הזה, ולכן לא נספרה.", ctPlace: "ריצה {n} נוסתה קודם ורצה שוב: אי אפשר היה לשים את התוצאה שלה בסבב בבטחה.",
   ctWhat_command: "הפקודה", ctWhat_program: "התוכנית", ctWhat_values: "הערכים", ctWhat_files: "קובצי הקלט של התוכנית", ctWhat_read: "איך קוראים את התוצאות",
+  ctNote: "הערה", ctNoteOf: "הערה לסבב {k}", ctNotePh: "למה הסבב הזה", ctStar: "כוכב", ctStarRun: "לסמן את ריצה {n} בכוכב", ctUnstarRun: "להסיר את הכוכב מריצה {n}", ctStarredOnly: "רק עם כוכב ({n})", ctStarred: "ריצות עם כוכב", ctRunOf: "ריצה {n}, סבב {k}",
 };

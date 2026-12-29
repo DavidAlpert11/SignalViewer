@@ -799,4 +799,5 @@ export const en = {
   ctCounted: "It counts in round {k}: this run will not be run again.", ctNot: "Do not count it", ctWas: "Run {n} was tried before and not run again.", ctAgain: "Run {n} was tried before and run again. Changed since: {what}.",
   ctNotInRound: "The run that was tried is not in this round, so it was not counted.", ctPlace: "Run {n} was tried before and run again: its result could not be put in the round for sure.",
   ctWhat_command: "the command", ctWhat_program: "the program", ctWhat_values: "the values", ctWhat_files: "the program's input files", ctWhat_read: "how results are read",
+  ctNote: "Note", ctNoteOf: "Note of round {k}", ctNotePh: "Why this round", ctStar: "Star", ctStarRun: "Star run {n}", ctUnstarRun: "Remove the star of run {n}", ctStarredOnly: "Starred only ({n})", ctStarred: "Starred runs", ctRunOf: "Run {n}, round {k}",
 };

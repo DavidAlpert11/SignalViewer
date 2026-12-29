@@ -274,6 +274,15 @@ def by_column(study: Any, key: str) -> Dict[str, Any]:
     return {str(c): x for c, x in v.items() if x is not None and not isinstance(x, (dict, list))} if isinstance(v, dict) else {}
 
 
+ROUND_SAID = ("round_notes", "starred")       # FIN-1 C6: what the user said of a round and of its runs, by the round's number: a note; the starred runs' numbers
+
+
+def round_notes(s: Study) -> Dict[int, str]:
+    """The user's note of each round (why it was made), read safely."""
+    v = s.extra.get("round_notes")
+    return {int(k): " ".join(x.split()) for k, x in v.items() if str(k).isdigit() and isinstance(x, str) and x.strip()} if isinstance(v, dict) else {}
+
+
 def set_round_choice(s: Study, key: str, k: int, on: bool) -> None:
     """One round into (or out of) a choice; an empty list leaves the file."""
     if key not in ROUND_CHOICES:
@@ -299,6 +308,12 @@ def forget_choices(s: Study, k: Optional[int] = None) -> None:
     """The choices about round k (it is sent anew under the same number), or about every round (Start over)."""
     if k is None:
         s.extra.pop("tables_not_counted", None)              # (the ready tables themselves stay: they are not rounds)
+    for key in ROUND_SAID:
+        kept = {n: x for n, x in s.extra[key].items() if n != str(k)} if k is not None and isinstance(s.extra.get(key), dict) else {}
+        if kept:
+            s.extra[key] = kept
+        else:
+            s.extra.pop(key, None)
     for key in ROUND_CHOICES:
         if k is None:
             s.extra.pop(key, None)

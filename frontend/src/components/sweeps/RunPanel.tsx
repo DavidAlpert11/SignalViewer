@@ -89,7 +89,7 @@ function useTable(k: { running: boolean; again: boolean; outdated: boolean }): T
   const [picked, setPicked] = useState<View | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [page, setPage] = useState(0);
-  const [only, setOnly] = useState<"" | "failed">("");
+  const [only, setOnly] = useState<TableState["only"]>("");
   const [n, setN] = useState(0);
   const [each, setEach] = useState(false);
   const view: View = !sentAny ? "next" : picked ?? (k.running || (k.again && !k.outdated) ? "sent" : "next");

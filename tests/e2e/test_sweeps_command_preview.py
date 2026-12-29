@@ -1,12 +1,16 @@
 """SM-E1 / E3 (owner, 2026-12-22) / RN-2: Next runs shows the full command of the table's selected run as it is typed - before
 anything is sent - says which inputs it does not send, and starts the program in its own folder when asked."""
+import os
+
 import pytest
 
 pytest.importorskip("playwright.sync_api")
 from test_features import env, pg, set_language  # noqa: E402,F401
 from test_sweep_cases import _open_case  # noqa: E402
+from test_sweeps_run_bar import _made, _open  # noqa: E402
 from test_sweeps_workspace import _each_run, _command, _field, _flow  # noqa: E402
 
+PICS = os.environ.get("SV_PICS", "/tmp")
 CODE = ".su-cmds .su-cmd"
 
 
@@ -76,17 +80,17 @@ def test_a_long_run_line_is_opened_whole_by_a_press(pg):
     assert pg.evaluate(cut) > 2
 
 
-def test_the_tried_run_is_counted_in_its_round_by_a_press(pg):
+def test_the_tried_run_is_counted_in_its_round_by_a_press(pg, tmp_path):
     """FIN-1 B2: *Count it in round 1* - said there, taken back there; the round has the run, and says that it did not run again."""
     pg.set_viewport_size({"width": 1500, "height": 1000})
-    _open_case(pg, "own_format")
-    _flow(pg, "next")
+    _open(pg, _made(tmp_path, sleep=.1))
     pg.wait_for_selector(".su-cmds[data-run='1']")
     pg.locator(".su-try").click()
     if pg.locator(".dialog.small", has_text="Save").count():
         pg.locator(".dialog.small .btn.primary").click()
     pg.wait_for_selector(".su-tried[data-exit='0']", timeout=60000)
     assert pg.locator(".su-tried-count[data-counted='0']").inner_text() == "Count it in round 1"
+    pg.locator(".su-tried").screenshot(path=os.path.join(PICS, "count_en.png"))
     pg.locator(".su-count").click()
     pg.wait_for_selector(".su-tried-count[data-counted='1']")
     assert "It counts in round 1: this run will not be run again." in pg.locator(".su-tried-count").inner_text()
@@ -95,9 +99,39 @@ def test_the_tried_run_is_counted_in_its_round_by_a_press(pg):
     pg.wait_for_selector(".su-tried-count[data-counted='1']")
     set_language(pg, "he")
     pg.locator(".su-tried-count", has_text="היא נספרת בסבב 1").wait_for()
+    pg.locator(".su-tried").screenshot(path=os.path.join(PICS, "count_he.png"))
     set_language(pg, "en")
+    pg.wait_for_selector(".rn-run-all:not([disabled])")
     pg.locator(".rn-run-all").first.click()
+    if pg.locator(".dialog.small", has_text="Save").count():
+        pg.locator(".dialog.small .btn.primary").click()
     pg.wait_for_function("window.__svStudy.state().study.history?.length === 1 && window.__svStudy.state().study.history[0].proposals.every((p) => p.state === 'done')", timeout=120000)
     assert pg.evaluate("window.__svStudy.state().study.history[0].trial") == [{"run": 1, "counted": True}]
+    pg.wait_for_selector(".sw-flow[data-flow=results]")                          # the round's end brings its results on screen by itself
+    _flow(pg, "next")
     pg.locator("[role=tab][data-tab=rounds]").click()
     assert pg.locator(".nr-trial").inner_text() == "Run 1 was tried before and not run again."
+    # FIN-1 C6: why the round was made, and a run to come back to; one Undo each
+    saved = "window.__svStudy.state().study"
+    note = pg.locator(".nr-note input")
+    note.fill("a first look")
+    note.press("Enter")
+    pg.wait_for_function(f"{saved}.round_notes?.[1] === 'a first look'")
+    pg.locator("[role=tab][data-tab=sent]").click()
+    pg.locator(".rt-table tr[data-n='2'] .rt-star-btn").click()
+    pg.locator(".rt-table tr[data-n='3'] .rt-star-btn").click()
+    pg.wait_for_function(f"JSON.stringify({saved}.starred) === '{{\"1\":[2,3]}}'")
+    pg.locator(".rt-starred", has_text="Starred only (2)").click()
+    pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr[data-n]').length === 2")
+    pg.screenshot(path=os.path.join(PICS, "starred_en.png"))
+    pg.locator(".rt-table tr[data-n='3'] .rt-star-btn").click()
+    pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr[data-n]').length === 1")
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr[data-n]').length === 2")
+    pg.locator("[role=tab][data-tab=rounds]").click()
+    assert pg.locator(".nr-note input").input_value() == "a first look"
+    assert [x.get_attribute("data-run") for x in pg.locator(".nr-starred li").all()] == ["2", "3"] and "Run 2, round 1: a = 2" in pg.locator(".nr-starred").inner_text()
+    pg.locator(".nr-rounds").screenshot(path=os.path.join(PICS, "rounds_en.png"))
+    set_language(pg, "he")
+    pg.locator(".nr-starred", has_text="ריצות עם כוכב").wait_for()
+    pg.locator(".nr-rounds").screenshot(path=os.path.join(PICS, "rounds_he.png"))

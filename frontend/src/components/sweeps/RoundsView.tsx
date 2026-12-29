@@ -8,7 +8,7 @@ import { fmtInt, fmtNum, useT, type TFn, type TKey } from "../../i18n";
 import type { Tab } from "./RunMore";
 import { useApp } from "../../store";
 import { useStudy, useSweeps } from "../../sweeps/state";
-import { showStudyTable, useStudyPanel } from "../../sweeps/studyStore";
+import { setRoundNote, showStudyTable, starredOf, useStudyPanel } from "../../sweeps/studyStore";
 import { studyApi } from "../../sweeps/studyApi";
 import { notifyError } from "../../sweeps/notify";
 import { termsOf } from "../../sweeps/objective";
@@ -18,8 +18,9 @@ import type { StudyRound } from "../../sweeps/studyTypes";
 import ConvergenceChart from "./ConvergenceChart";
 import { ProposeMain, ProposeSide } from "./NextRunsView";
 import { Round1Count } from "./RunPanel";
+import { Field } from "./Field";
 import BestRun from "./BestRun";
-import RunTable, { type TableState } from "./RunTable";
+import RunTable, { Star, type TableState } from "./RunTable";
 
 /** onLimit: to a run's time limit; how: how the round is chosen, above its runs. */
 export default function NextTabs({ table, tab, setTab, onLimit, how }: { table: TableState; tab: Tab; setTab: (t: Tab) => void; onLimit: () => void; how: ReactNode }) {
@@ -115,7 +116,7 @@ function Rounds() {
       <div className="sw-table-wrap">
         <table className="sw-table lp-rounds">
           <thead><tr><th>{t("nrRound")}</th><th>{t("nrChosen")}</th><th className="num">{t("nrCame")}</th>
-            <th className="num">{t("tpDtFailed")}</th><th className="num">{t(weighted ? "nrScoreThen" : "nrBestThen")}</th><th className="num">{t("lpChange")}</th><th /></tr></thead>
+            <th className="num">{t("tpDtFailed")}</th><th className="num">{t(weighted ? "nrScoreThen" : "nrBestThen")}</th><th className="num">{t("lpChange")}</th><th>{t("ctNote")}</th><th /></tr></thead>
           <tbody>{ks.map((k) => {
             const h = study.history?.find((x) => x.round === k);
             const pt = p?.points.find((x) => x.round === k);
@@ -141,15 +142,32 @@ function Rounds() {
                 <td className={`num${out.failed ? " sw-error" : ""}`}>{h ? noResultSaid(t, out) : "–"}</td>
                 <td className="num">{best === null ? "–" : fmtNum(say(best), lang, weighted ? 4 : 5)}</td>
                 <td className={`num${d !== null && d < 0 ? " lp-better" : ""}`}>{newGoal ? <span className="hint" title={t("nrNewGoalHint")}>{t("nrNewGoal")}</span> : d === null ? "" : d === 0 ? t("lpSame") : shortNum(weighted ? -d : d)}</td>
+                <td className="nr-note"><Field value={typeof study.round_notes?.[k] === "string" ? study.round_notes[k] : ""} label={t("ctNoteOf", { k: String(k) })} ph={t("ctNotePh")} onDone={(v) => setRoundNote(k, v)} /></td>
                 <td><button className="linklike nr-open" disabled={!f} onClick={() => { if (f) void showStudyTable(f.table, k).catch(notifyError); }}>{t("nrOpen")}</button></td>
               </tr>
             );
           })}</tbody>
         </table>
       </div>
+      <Starred open={(k) => { const f = files[k]; return f ? () => { void showStudyTable(f.table, k).catch(notifyError); } : undefined; }} />
       {p && p.points.length > 0 && <ConvergenceChart p={p} />}
     </div>
   );
+}
+
+/** FIN-1 C6: the starred runs of every round, with their values: found again however many rounds came since. */
+function Starred({ open }: { open: (round: number) => (() => void) | undefined }) {
+  const t = useT();
+  const study = useStudyPanel((s) => s.study);
+  const runs = (study?.history ?? []).flatMap((h) => starredOf(study, h.round).map((n) => ({ k: h.round, n, values: h.proposals.find((x) => x.run_index === n)?.values })).filter((x) => x.values));
+  if (!runs.length) return null;
+  return (
+    <div className="nr-starred"><b>{t("ctStarred")}</b>
+      <ul>{runs.map((x) => {
+        const go = open(x.k);
+        return <li key={`${x.k}|${x.n}`} data-run={x.n}><Star round={x.k} run={x.n} on /> {t("ctRunOf", { n: String(x.n), k: String(x.k) })}: <bdi dir="ltr">{Object.entries(x.values!).filter(([, v]) => v !== null).map(([c, v]) => `${c} = ${String(v)}`).join(", ")}</bdi>
+          {go && <> <button className="linklike" onClick={go}>{t("nrOpen")}</button></>}</li>;
+      })}</ul></div>);
 }
 
 /** The maps with the suggested sets (a table of the study open), or what round 1 will run. */

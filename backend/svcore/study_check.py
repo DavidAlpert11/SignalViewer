@@ -23,7 +23,7 @@ SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "study.schema.
 Problem = Tuple[str, str]                   # where (dotted), what
 NEAR = 0.8                                  # how close an unknown key is to a known one to be a typed mistake
 # choices of the top level that are read safely (another value is "not made"): such a file opened before, and still does
-READ_SAFELY = ("column_order", "not_counted", "by_number", "left_out", "gone_on_without", "tables_not_counted", "assumed", "prefer",
+READ_SAFELY = ("column_order", "not_counted", "by_number", "left_out", "gone_on_without", "round_notes", "starred", "tables_not_counted", "assumed", "prefer",
                "chosen", "set_aside", "unanswered")
 
 _WORDS = {"object": "an object {...}", "array": "a list [...]", "string": "a text", "boolean": "true or false", "null": "null",
