@@ -1,12 +1,14 @@
 /* I1 (owner, 2026-12-23: "maybe there should be places of help that say what to write?"): the help beside a field, without
    leaving the screen - what goes here in one sentence, an example made of the study's own columns and program, the common
    mistake, *Put it in* (one Undo: the caller's edit). And ReadLine: what was understood, asked or wrong, with its fix. */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../../i18n";
 import { helpApi, type Check, type FieldHelpAnswer, type ReadValues, type Said } from "../../sweeps/helpApi";
 import { fixButtons, helpText, readText, saidText, stepLabel, type Area } from "../../sweeps/helpText";
 import { useStudyPanel } from "../../sweeps/studyStore";
+import { savePlace } from "../../sweeps/commands";
+import { CommandText } from "./CommandText";
 import { useAway } from "../away";
 
 /** The "?" of a field. field: one of svcore/field_help.py WORDS; column: whose field it is; onPut: writes the example; more: what else is said there. */
@@ -30,7 +32,8 @@ function HelpBox({ field, column, more, at, of, onPut, onClose }: { field: strin
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
-    helpApi.fieldHelp(useStudyPanel.getState().study, field, column).then((x) => { if (live) setA(x); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
+    const { study, path } = useStudyPanel.getState();
+    helpApi.fieldHelp(study, field, column, path ? { study_path: path } : { place: study ? savePlace(study) : "" }).then((x) => { if (live) setA(x); }).catch((e: unknown) => { if (live) setError(e instanceof Error ? e.message : String(e)); });
     return () => { live = false; };
   }, [field, column]);
   useAway(() => [box.current, of.current], onClose);
@@ -41,17 +44,31 @@ function HelpBox({ field, column, more, at, of, onPut, onClose }: { field: strin
     window.addEventListener("keydown", esc, true); window.addEventListener("scroll", gone, true);
     return () => { window.removeEventListener("keydown", esc, true); window.removeEventListener("scroll", gone, true); };
   }, [onClose, at, of]);
-  const w = 340, up = at.bottom > window.innerHeight - 260;
+  // SWP-4 (his picture: the box covered what it explains): on a row of the Run screen it stands clear of the whole row -
+  // the command's above it (wider, so lower), the others under it; with too little room there it is cut to what there is
+  const command = ["command", "program", "program_folder"].includes(field);
+  const w = command ? 520 : 340, up = at.bottom > window.innerHeight - 260;
+  const [put, setPut] = useState<{ top: number; maxHeight?: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current, row = of.current?.closest(".rn-row")?.getBoundingClientRect();
+    if (!el || !row) return;
+    const h = el.scrollHeight + 2, over = row.top - 14, under = window.innerHeight - row.bottom - 14;
+    if (command && h <= over) setPut({ top: row.top - h - 6 });
+    else if (h <= under) setPut({ top: row.bottom + 6 });
+    else if (under >= 140) setPut({ top: row.bottom + 6, maxHeight: under });
+    else if (over >= 140) setPut({ top: row.top - Math.min(h, over) - 6, maxHeight: over });
+  }, [a, command, of]);
   const left = Math.max(8, Math.min(at.left + at.width / 2 - w / 2, window.innerWidth - w - 8));
   const said = a && helpText(t, a);
   // (in the page's body: a card or a table's cell would clip it)
   return createPortal(
-    <div className="popover fh-box" ref={box} role="dialog" aria-label={t("hxOpen")} data-help={field}
-      style={{ left, width: w, ...(up ? { bottom: window.innerHeight - at.top + 6 } : { top: at.bottom + 6 }) }} onClick={(e) => e.stopPropagation()}>
+    <div className="popover fh-box" ref={box} role="dialog" aria-label={t("hxOpen")} data-help={field} data-fit={put?.maxHeight ? "clip" : undefined}
+      style={{ left, width: w, ...(put ?? (up ? { bottom: window.innerHeight - at.top + 6 } : { top: at.bottom + 6 })) }} onClick={(e) => e.stopPropagation()}>
       {error ? <p className="sw-error">{error}</p> : !said ? <p className="hint">…</p> : <>
         <p className="fh-what">{said.what}</p>
-        <p className="fh-example"><span className="hint">{t("hxExample")}</span> <code dir="auto">{said.example}</code>
+        <p className="fh-example"><span className="hint">{t("hxExample")}</span> <code dir={said.example.includes("{{") ? "ltr" : "auto"}>{said.example}</code>
           {onPut && a.put !== null && <button type="button" className="btn outline sm fh-put" onClick={() => { onPut(String(a.put)); onClose(); }}>{t("hxPut")}</button>}</p>
+        {!!a.becomes && <p className="fh-becomes"><span className="hint">{t("rxBecomes", { n: "1" })}</span> <span dir="ltr" className="num"><CommandText text={a.becomes} /></span></p>}
         <p className="hint fh-mistake">{t("hxMistake")}: {said.mistake}</p>
         {more}
       </>}

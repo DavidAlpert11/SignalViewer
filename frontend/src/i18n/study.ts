@@ -706,8 +706,6 @@ export const en = {
   rnRunOne: "Run 1 run",
   rnBlocked: "A run in the table cannot be sent as it is - its row says why.",
   rnCmdTitle: "The command",
-  rnCmdNone: "No command yet: give the program, then what follows it - each run's command is shown here.",
-  rnCmdNoRun: "The command is shown here once there is a run in the table.",
   rnCmdBadRow: "Correct run {n} in the table to see its command.",
   rtTitle: "The runs about to be sent",
   rtTitleResend: "The runs that are left",

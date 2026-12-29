@@ -1,7 +1,7 @@
 /* SM-E19: the helpers of Run settings' command field - ready commands made from the study, a placeholder put in at the
    caret. */
 import { describe, expect, it } from "vitest";
-import { applyPreset, inLine, inputNames, insertAt, insertItems, looksLike, pieces, presets, programWord, readyArgs, takeOut } from "./commandPresets";
+import { addSeed, applyPreset, cutMiddle, exampleArgs, inLine, insertArg, isolated, shellPieces, inputNames, insertAt, insertItems, looksLike, pieces, presets, programWord, readyArgs, roundWrites, shownStudy, takeOut } from "./commandPresets";
 import { newSetupStudy, runWhere, setParam, setRun, setScenario } from "./setup";
 import type { Study } from "./studyTypes";
 
@@ -55,6 +55,8 @@ describe("ready arguments", () => {
     expect(inLine("-o {{results_file}}", of("results_dir"))).toBe(false);
     expect(takeOut("-x --out {{results_dir}} -y", of("results_dir"))).toBe("-x -y");
     expect(takeOut("-v {{param_pairs}}", of("pairs"))).toBe("-v");
+    expect(takeOut("-v -perdata {{param_count}} {{param_pairs}}", of("pairs"))).toBe("-v");
+    expect(inLine("-perdata {{param_count}} {{param_pairs}}", of("pairs"))).toBe(true);
     expect(takeOut("-per {{run_index}} {{params_file}}", of("run_index"))).toBe("{{params_file}}");
     const named = of("by_name"), order = of("in_order");
     expect([inLine(named.piece, named), inLine(named.piece, order)]).toEqual([true, false]);
@@ -65,6 +67,54 @@ describe("ready arguments", () => {
   it("show what they look like for a run, and are cut into words and placeholders", () => {
     expect(looksLike("-o {{results_dir}} {{x}}", { results_dir: "C:/r" })).toBe("-o C:/r {{x}}");
     expect(pieces("-o {{results_dir}} -x")).toEqual([{ text: "-o ", name: false }, { text: "{{results_dir}}", name: true }, { text: " -x", name: false }]);
+  });
+});
+
+describe("a whole command", () => {
+  const mc = () => ({ ...study(), monte_carlo: { count: 5 } }) as Study;
+  it("has the run's number and the pairs, and in Monte Carlo the seed before them", () => {
+    expect(exampleArgs(study())).toBe(PAIRS);
+    expect(exampleArgs(mc())).toBe("-o {{results_dir}} -per {{run_index}} -mc 1 -seed {{seed}} -perdata {{param_count}} {{param_pairs}}");
+    expect(presets(mc())[0].command).toBe(`Program.exe ${exampleArgs(mc())}`);
+  });
+  it("offers the seed as a ready argument only in Monte Carlo, taken out with -mc 1", () => {
+    expect(readyArgs(study()).map((x) => x.id)).not.toContain("seed");
+    const seed = readyArgs(mc()).find((x) => x.id === "seed")!;
+    expect(seed.piece).toBe("-mc 1 -seed {{seed}}");
+    expect(takeOut("-a -mc 1 -seed {{seed}} -b", seed)).toBe("-a -b");
+  });
+  it("gets the seed before -perdata, once", () => {
+    const line = "-o {{results_dir}} -perdata {{param_count}} {{param_pairs}}";
+    expect(addSeed(line)).toBe("-o {{results_dir}} -mc 1 -seed {{seed}} -perdata {{param_count}} {{param_pairs}}");
+    expect(addSeed(addSeed(line))).toBe(addSeed(line));
+    expect(addSeed("-mc 1 -x")).toBe("-mc 1 -x -seed {{seed}}");
+    expect(insertArg(line, "-per {{run_index}}", null).text).toBe("-o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}");
+    expect(insertArg(line, "-x", 0).text).toBe(`-x ${line}`);
+  });
+  it("is what is shown as run 1 while nothing follows the program", () => {
+    expect(shownStudy(study()).launcher?.submit?.join(" ")).toBe(`Program.exe ${PAIRS}`);
+    expect(shownStudy(study("p.exe")).launcher?.submit?.join(" ")).toBe(`p.exe ${PAIRS}`);
+    expect(shownStudy(study("p.exe -x 1")).launcher?.submit).toEqual(["p.exe", "-x", "1"]);
+  });
+  it("is cut into words that join back to it, each isolated", () => {
+    const line = 'p.exe -o "C:\\my runs\\r 1" \'a b\' 2 ]עצכעג 1';
+    expect(shellPieces(line).join("")).toBe(line);
+    expect(shellPieces(line).filter((w) => w.trim())).toEqual(["p.exe", "-o", '"C:\\my runs\\r 1"', "'a b'", "2", "]עצכעג", "1"]);
+    expect(isolated("a 1")).toBe("\u2066a\u2069 \u20661\u2069");
+    expect(cutMiddle("short", 10)).toBe("short");
+    expect(cutMiddle("D:/work/stat/study/round_1", 13)).toBe("D:/w…/round_1");
+  });
+});
+
+describe("what a round writes", () => {
+  const f = (over: object) => ({ round: 1, saved: true, study_dir: "D:/work", program_dir: "D:/work/bin", start: "", results_dir: "D:/work/stat/x/round_1", results_arg: "", pattern: "*.csv", error: "", clean: null, ...over });
+  it("is the whole path with a file's name, also before the study is saved", () => {
+    expect(roundWrites(f({}), "", "{{study_dir}}/stat", "*.csv")).toEqual({ path: "D:/work/stat/x/round_1/*.csv", later: false, beside: "" });
+    expect(roundWrites(f({ saved: false }), "D:/work/x.svstudy.json", "{{study_dir}}/stat", "*.txt")).toEqual({ path: "D:/work/stat/x/round_1/*.txt", later: true, beside: "" });
+    expect(roundWrites(f({ saved: false, program_dir: "" }), "", "{{study_dir}}/stat", "*.csv")).toEqual({ path: "", later: true, beside: "stat/x/round_1/*.csv" });
+    expect(roundWrites(f({ saved: false, results_dir: "D:/work/bin/stat" }), "", "{{program_dir}}/stat", "*.csv").later).toBe(false);
+    expect(roundWrites(f({ run_folder: "run_{{run_index}}" }), "", "a", "r.csv").path).toBe("D:/work/stat/x/round_1/run_1/r.csv");
+    expect(roundWrites(undefined, "", "a", "").path).toBe("");
   });
 });
 

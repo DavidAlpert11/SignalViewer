@@ -234,7 +234,10 @@ export const useSweeps = create<SweepsState>((set, get) => {
       await keptByRun(saved);
       return;
     }
+    const of = get().common.path;
     const r = await sweepApi.open(path);
+    // a study's own table read while the person went to another study: not that one's (it opened in it, and the page moved to it)
+    if (studyTable && !get().restoring && get().common.path !== of) { set({ busy: false }); return false; }
     add(r, saved, studyTable ? { studyTable } : undefined, stay);      // (the study's own from its first moment on screen)
     for (const m of saved?.merged ?? []) await get().merge(m.path, m.prefer);
     await keptByRun(saved);
@@ -283,7 +286,7 @@ export const useSweeps = create<SweepsState>((set, get) => {
         // what was set on this file before its tab was closed, or before the app was: it is the file's
         if (!saved && !studyTable) { await lastRun().catch(() => null); }
         const left = saved || studyTable ? undefined : closedOf(get().closed, path);
-        await openOne(path, saved ?? left, studyTable, stay);
+        if ((await openOne(path, saved ?? left, studyTable, stay)) === false) return;
         if (left) {
           const lang = useApp.getState().lang;
           useApp.getState().toast({ kind: "info", key: FILE_NOTICE, ms: 12000, text: translate(lang, "swBackAsLeft", { name: get().studies[get().active].name }), action: { label: translate(lang, "swStartOver"), run: () => get().resetStudy() } });

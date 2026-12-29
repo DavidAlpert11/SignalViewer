@@ -118,13 +118,16 @@ class HelpReq(BaseModel):
     study: Optional[Dict[str, Any]] = None
     field: str
     column: str = ""
+    study_path: str = ""
+    place: str = ""                         # a study with no file yet: the file it would first be saved as
 
 
 @router.post("/api/sweeps/field-help")
 def help_beside(req: HelpReq):
     """I1: a field's help, its example made of the study's own columns and program."""
     try:
-        return field_help.help_for(_study(req.study), req.field, req.column)
+        at = req.study_path or req.place
+        return field_help.help_for(_study(req.study), req.field, req.column, os.path.abspath(at) if at else "")
     except ValueError as e:
         fail(400, str(e))
 

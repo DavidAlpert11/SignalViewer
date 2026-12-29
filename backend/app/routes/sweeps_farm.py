@@ -1,5 +1,6 @@
 """W17 / W18: hand a study's runs to the user's launcher application, and the smart-sweep demo.
 The shapes are the W0 contract (tests/fixtures/sweeps/)."""
+import os
 from typing import Any, Dict, List, NoReturn, Optional
 
 from fastapi import APIRouter, HTTPException
@@ -10,6 +11,8 @@ from app.routes.sweeps_common import StudyReq, study_of, study_or_demo_work
 from svcore import demo, launcher, loop, sweeps_common
 from svcore.launch import jobs
 from svcore import study as studies
+from svcore import study_edit
+from svcore.launch import sample
 
 router = APIRouter()
 
@@ -54,6 +57,8 @@ class CommandsReq(StudyReq):
     round: Optional[int] = None            # the round whose folders are answered (default: the last round, or round 1)
     view: Optional[str] = None             # RN-2: one run of the table - "next" (the round about to be sent) | "sent" (the last)
     run: Optional[int] = None              # ... by its number (default: the first)
+    place: str = ""                        # SWP-4: a study with no file yet - the file it would first be saved as
+    fill: bool = False                     # SWP-4: values not typed yet are sample ones (launch/sample.py): `sampled` says which
 
 
 @router.post("/api/sweeps/launcher/commands")
@@ -61,11 +66,24 @@ def launcher_commands(req: CommandsReq):
     """SM-E3: the whole command of a few real runs, for Run settings - the panel's study as it is now (unsaved edits
     too) - and (SM-E19) the folders of the round, resolved: answered without a command too (`runs` is then empty).
     Read only: nothing is written, saved or started."""
+    sampled, no_columns = [], False
+    if req.fill and req.study is not None:
+        try:
+            study, sampled, no_columns = sample.filled(req.study)
+        except (study_edit.EditError, ValueError) as e:
+            fail(409, str(e))
+        req = req.model_copy(update={"study": study})
     s = study_of(req)
-    if req.study is not None and not req.study_path:
-        s.path = ""                        # not saved: its folder is not known (study_of gives it a place to count from)
+    unsaved = req.study is not None and not req.study_path
+    if unsaved:
+        s.path = os.path.abspath(req.place) if req.place else ""      # not saved, and no place for it yet: its folder is not known
     try:
-        return loop.command_preview(s, req.round, req.view, req.run)
+        out = loop.command_preview(s, req.round, req.view, req.run)
+        if unsaved and out.get("folders"):
+            out["folders"]["saved"] = False                              # (the folders are where the first save would put them)
+        if unsaved and not req.place:
+            out = sample.unplaced(out)
+        return {**out, "sampled": sampled, "no_columns": no_columns}
     except (launcher.LauncherError, sweeps_common.StudyError, ValueError) as e:
         fail(409, str(e))
 

@@ -29,7 +29,7 @@ export interface Check extends Said {
 }
 export interface Counts { sets: number | null; runs: number | null; left: number | null }
 export interface Checked { checks: Check[]; ready: boolean; counts: Counts }
-export interface FieldHelpAnswer extends Said { field: string; column?: string; what: string; example: string; mistake: string; put: string | null }
+export interface FieldHelpAnswer extends Said { field: string; column?: string; what: string; example: string; becomes: string; mistake: string; put: string | null }
 export interface EditColumn { name: string; role: string; text: string; count: number | null; file: string; link: string; asked: boolean;
   at_least: number | null; at_most: number | null; optimize: string; weight: number | null }
 export interface Edited extends Checked { study: Study; columns: EditColumn[]; refused: Said | null }
@@ -46,7 +46,7 @@ export const helpApi = {
   buildCommand: (r: { program: string; names: { name: string; role?: string; values?: string; assumed?: string }[]; folder?: string; style?: "pairs" | "flags" }) =>
     call<{ study: Study; command: string[]; command_text: string; refused?: Said }>("/api/sweeps/read-command", r),
   check: (study: Study, study_path?: string) => call<Checked>("/api/sweeps/check", { study, study_path }),
-  fieldHelp: (study: Study | null, field: string, column = "") => call<FieldHelpAnswer>("/api/sweeps/field-help", { study, field, column }),
+  fieldHelp: (study: Study | null, field: string, column = "", at: { study_path?: string; place?: string } = {}) => call<FieldHelpAnswer>("/api/sweeps/field-help", { study, field, column, ...at }),
   setups: () => call<{ setups: { name: string; path: string; has: string[]; kind: string; whose: "mine" | "lab" | "example" }[]; folder: string }>("/api/sweeps/setups"),
   /** a study template in the folder chosen: the file's name is the template's */
   saveSetup: (path: string, study: Study, study_path?: string) => call<{ path: string; name: string }>("/api/sweeps/setups/save", { path, study, study_path: study_path ?? "" }),

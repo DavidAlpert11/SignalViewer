@@ -2,8 +2,10 @@
 program, the common mistake, and what *Put it in* writes. The page says the words by `code` and `args`; the English here
 is the command line's (and what the page's own words were written from).
 
-    help_for(study, "values", "azimuth") -> {field, column, code, args, what, example, mistake, put}
+    help_for(study, "values", "azimuth") -> {field, column, code, args, what, example, becomes, mistake, put}
     put     the value for the field itself; None when there is nothing to put in
+    example what one writes, in the written form ({{...}} and all)
+    becomes SWP-4: what it turns into for run 1 of this study (launch/sample.py); "" where nothing turns into anything
 """
 from __future__ import annotations
 
@@ -13,6 +15,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from svcore import command_reader as cr
 from svcore import study_edit as se
 from svcore import values_reader
+from svcore.launch import sample
 
 Study = Dict[str, Any]
 # field: (what goes here, the common mistake)
@@ -83,14 +86,11 @@ def _program(d: Study) -> str:
 
 
 def _command(d: Study, c: Any) -> Tuple[str, Any]:
-    """The line as the user would type it, for the study's own names - and as it is kept."""
-    rows = [r for r in se.columns(d) if r["role"] in ("param", "option", "hold", "assume")]
-    pairs = []
-    for r in rows:
-        first = values_reader.read(r["text"], words=True)["values"][:1] if r["text"] else []
-        pairs.append(f"{r['file'] + ':' if r['file'] else ''}{r['name']} {first[0] if first else 10}")
-    typed = f"{_program(d)} -o stat/round_1 -per 1 -perdata {len(pairs) or 2} {' '.join(pairs) or 'azimuth 40 wind 0'}"
-    return typed, f"{_program(d)} -o {{{{results_dir}}}} -per {{{{run_index}}}} -perdata {{{{param_count}}}} {{{{param_pairs}}}}" if pairs else typed
+    """The line as one writes it for this study: where to write, the run's number, the seed of a Monte Carlo study, the
+    pairs."""
+    seed = " -mc 1 -seed {{seed}}" if d.get("monte_carlo") else ""
+    line = f"{_program(d)} -o {{{{results_dir}}}} -per {{{{run_index}}}}{seed} -perdata {{{{param_count}}}} {{{{param_pairs}}}}"
+    return line, line
 
 
 def _limit(op: str) -> Callable[[Study, Any], Tuple[str, Any]]:
@@ -128,7 +128,7 @@ _EXAMPLES: Dict[str, Callable[[Study, Any], Tuple[str, Any]]] = {
     "program": lambda d, c: (_program(d), None),
     "program_folder": _folder,
     "command": _command,
-    "results_folder": lambda d, c: ("stat, in the program's folder: stat/round_1, stat/round_2 ...", "{{program_dir}}/stat/round_{{round}}"),
+    "results_folder": lambda d, c: ("{{program_dir}}/stat/round_{{round}}", "{{program_dir}}/stat/round_{{round}}"),
     "results_pattern": lambda d, c: ("result_*.csv", "*.csv"),
     "workers": lambda d, c: ("4", 4),
     "time_limit": lambda d, c: ("60", 60),
@@ -138,7 +138,7 @@ _EXAMPLES: Dict[str, Callable[[Study, Any], Tuple[str, Any]]] = {
 }
 
 
-def help_for(study: Study, field: str, column: str = "") -> Dict[str, Any]:
+def help_for(study: Study, field: str, column: str = "", path: str = "") -> Dict[str, Any]:
     """One field's help. ValueError for a field there is no help for. A column not in the study yet is fine: its name
     is being typed."""
     if field not in WORDS:
@@ -150,4 +150,14 @@ def help_for(study: Study, field: str, column: str = "") -> Dict[str, Any]:
             "columns": [r["name"] for r in se.columns(study)], "program": re.split(r"[\\/]", _program(study))[-1]}
     example, put = _EXAMPLES[code](study, c)
     what, mistake = WORDS[code]
-    return {"field": field, "column": column or None, "code": code, "args": args, "what": what.format(**args), "example": example, "mistake": mistake, "put": put}
+    return {"field": field, "column": column or None, "code": code, "args": args, "what": what.format(**args), "example": example,
+            "becomes": _becomes(study, field, put, path), "mistake": mistake, "put": put}
+
+
+def _becomes(d: Study, field: str, put: Any, path: str) -> str:
+    """What the written example turns into for run 1, by the code that makes a run's line and its folders."""
+    if field == "command":
+        return sample.line_of(d, cr.split(str(put))[0], path) or ""
+    if field == "results_folder":
+        return sample.results_of(d, str(put), path) or ""
+    return ""

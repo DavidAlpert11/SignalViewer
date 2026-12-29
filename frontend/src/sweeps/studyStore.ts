@@ -484,10 +484,11 @@ let askedBy = "";                        // the table whose own edit is being wr
  *  now as that study table (its roles and goal, C11). The navigator's rounds and the first results (SF1). */
 /** `stay`: it opens by itself - the step the person is on stays, not for a moment another. */
 async function showStudyFile(file: string, table?: string, stay = false): Promise<void> {
-  const st = useSweeps.getState();
+  const my = doc, st = useSweeps.getState();
   const i = st.studies.findIndex((s) => s.path === file || s.tables.some((tb) => recipeFiles(tb.recipe).includes(file)));
   if (i < 0) {
     await st.open(file, undefined, table, stay);
+    if (table && !isDoc(my)) return;                       // the person is in another study by now
     if (table) applyStudyTable(useSweeps.getState().active, table);
   }
   useSweeps.setState({ active: i < 0 ? useSweeps.getState().active : i, part: "table" });
@@ -498,12 +499,14 @@ async function showStudyFile(file: string, table?: string, stay = false): Promis
  *  files first, so the rounds that came back since are in it. `round`: the plot shows that round's runs (looking only:
  *  what is computed is the strip's). */
 export async function showStudyTable(table: string, round?: number): Promise<void> {
+  const my = doc;
   const { path } = await studyApi.wholeTable(get().path, table, inHandNow());
+  if (!isDoc(my)) return;
   const st = useSweeps.getState();
   const i = st.studies.findIndex((s) => s.path === path);
   if (i >= 0) { useSweeps.setState({ active: i }); await st.reload(); }        // open already: its rows as they are now
   await showStudyFile(path, table);
-  if (round === undefined) return;
+  if (round === undefined || !isDoc(my)) return;
   const now = useSweeps.getState();
   lookAt(now.studies[now.active].tableId, { round });
   now.setView({ mode: "runs" });
@@ -567,7 +570,9 @@ const resultsOf = (s: Study | null | undefined): number => (s?.history ?? []).re
 async function firstResultsIn(): Promise<void> {
   // (nothing came back from any round: nothing to open. The last one alone says nothing of those before it)
   if (useSweeps.getState().studies.length || !get().loopProgress?.points.length || (get().loopProgress?.last?.back === 0 && !resultsOf(get().study))) return;
+  const my = doc;
   const r = await studyApi.tables(get().path);
+  if (!isDoc(my)) return;
   for (const ft of r.tables) for (const rd of ft.rounds) {
     const f = rd.files.find((x) => x.rows);
     if (!f) continue;
@@ -576,6 +581,7 @@ async function firstResultsIn(): Promise<void> {
     const was = flowAsked().n, typed = typing();
     markSeen(rd.files.map((x) => x.mtime));                          // shown: not "new" in the navigator
     await showStudyTable(ft.id);                                     // EV0f: the system's one table, with `round`
+    if (!isDoc(my)) return;
     const now = flowAsked();
     // a step clicked while it was read: where that click went stays (not put back to where the round started)
     const back = now.n !== was ? now.part ?? part : part;
