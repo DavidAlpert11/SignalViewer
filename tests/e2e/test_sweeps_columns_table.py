@@ -181,7 +181,9 @@ def test_values_are_read_as_people_say_them_and_the_kind_is_asked(pg):
     pg.locator(f"{az} .pl-text").fill("40 to 80 step 5")                       # still typing: said already
     pg.locator(f"{az} .rl[data-count='9']").wait_for()
     pg.keyboard.press("Enter")
-    _is(pg, f"document.querySelector('{az} .pl-text').value", "40:5:80")
+    _is(pg, "window.__svStudy.state().study.search.params.azimuth.text", "40:5:80")
+    _is(pg, f"document.querySelector('{az} .pl-text').value", "40 to 80 step 5")          # the words stay (RES-1 B), and what they were read as is said
+    pg.locator(f"{az} .pl-read-as[data-read-as='40:5:80']").wait_for()
     pg.locator(f"{az} [data-ask=kind]").wait_for()
     assert _study(pg, "s.unanswered") == ["azimuth", "wind", "distance"]
     pg.locator(f"{az} [data-kind=param]").click()
