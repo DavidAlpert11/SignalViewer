@@ -47,7 +47,11 @@ import shutil
 import sys
 from typing import Any, Dict, Optional
 
-import numpy as np
+from svcore.one_thread import load_numpy
+
+load_numpy()                      # before anything else brings numpy
+
+import numpy as np  # noqa: E402
 
 from . import load     # sends the readers' progress to stderr: stdout stays for results (--json, MATLAB jsondecode)
 

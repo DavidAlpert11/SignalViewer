@@ -12,7 +12,11 @@ import math
 import os
 import re
 
-import numpy as np
+from svcore.one_thread import load_numpy
+
+load_numpy()                      # before anything else brings numpy
+
+import numpy as np  # noqa: E402
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles

@@ -121,6 +121,8 @@ def _runner(path: str):
 
 
 def _loops():
+    from svcore.one_thread import load_numpy
+    load_numpy()
     from svcore import demo, loop
     return demo, loop
 
