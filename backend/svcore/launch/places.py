@@ -453,6 +453,22 @@ def written_elsewhere(s: studies.Study, since: float) -> Optional[Dict[str, Any]
     return {"folder": rel or folder, "dir": f"{{{{study_dir}}}}/{rel}" if rel and rel != "." else "{{study_dir}}" if rel else folder, "n": len(found[folder]), "file": sorted(found[folder])[0]}
 
 
+def one_file_for_all(s: studies.Study, r: studies.Round, lost: int, since: float) -> Optional[Dict[str, Any]]:
+    """The one file a program that gives every run's result the same name leaves: each run wrote over the one before, and none is known by it.
+    {file, own_folder: every run has a folder of its own by now (the command was changed), fix: [{at, arg}] - the command with one, None: the
+    program is not told where to write}. None: that is not what happened. lost: the runs that ended with no result."""
+    told = any(_TOLD.search(a) for a in s.launcher.submit or [])
+    if lost < 2 or basics.run_settings(s)["per_run"] and not told:
+        return None
+    new = [f for f in _pattern_files(read_dir(s, r.proposals[0].table, r.round), basics.results_settings(s)["pattern"]) if outside.of_file(os.stat(f).st_mtime) >= since - 0.05]
+    if len(new) != 1 or {int(n) for n in re.findall(r"\d+", os.path.basename(new[0])) if len(n) < 10} & {studies.run_index(p) for p in r.proposals}:
+        return None                                  # (none, several, or one that a run's number is in)
+    x, args = added(s), list(s.launcher.submit or [])
+    own = bool(x and x.run)
+    fix = None if own else [{"at": i, "arg": _TOLD.sub("{{results_dir}}/run_{{run_index}}", a, count=1)} for i, a in enumerate(args) if _TOLD.search(a)]
+    return {"file": os.path.basename(new[0]), "own_folder": own, "fix": fix or None}
+
+
 def _result_glob(s: studies.Study, table: str, run_id: str) -> str:
     pat = ph.render(s.launcher.results.glob, {"run_id": run_id, "table": table}, "raw", "results.glob")
     return pat if os.path.isabs(pat) else os.path.join(s.folder, pat)

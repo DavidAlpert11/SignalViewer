@@ -72,3 +72,36 @@ test("a study that looked for a whole front ended when the front stopped growing
   expect(endedWhy(job("a", { how: "converged", front: true }))).toBe("the front stopped growing");
   expect(endedWhy(job("a", { how: "max_rounds", front: true }))).toBe("its rounds were done");
 });
+
+test("a round that began and ended between two looks is told", () => {
+  const was = list([], [job("a", { ended_at: 1 })]);
+  const now = list([], [job("a", { ended_at: 5, unseen: true }), job("b", { ended_at: 6, unseen: true })]);
+  expect(endedSince(was, now).map((x) => x.id)).toEqual(["a", "b"]);
+  expect(endedSince(now, now)).toEqual([]);
+});
+
+test("the study in hand is told when the user is in another area; and nothing says it still runs", async () => {
+  vi.resetModules();                          // (the first look of a page)
+  const { refreshRunning: look } = await import("./running");
+  const { useApp: app } = await import("./store");
+  const { useStudyPanel: panel } = await import("./sweeps/studyStore");
+  let data = list([job("a")], []);
+  vi.stubGlobal("document", { visibilityState: "visible" });
+  vi.stubGlobal("fetch", () => Promise.resolve({ ok: true, json: () => Promise.resolve(data) }));
+  app.setState({ toasts: [], area: "recordings" as never });
+  panel.setState({ path: "/s/a.svstudy.json" });
+  await look();
+  expect(app.getState().toasts.map((x) => x.key)).toEqual(["running"]);
+  data = list([], [job("a", { how: "converged", unseen: true, ended_at: 5 })]);
+  await look();
+  await vi.waitFor(() => expect(app.getState().toasts.some((x) => x.text.includes("a ended"))).toBe(true), 5000);
+  expect(app.getState().toasts.some((x) => x.key === "running")).toBe(false);
+  // on its own screen the study says it itself
+  app.setState({ toasts: [], area: "sweeps" });
+  data = list([job("a")], data.ended);
+  await look();
+  data = list([], [job("a", { how: "converged", unseen: true, ended_at: 9 })]);
+  await look();
+  await new Promise((f) => setTimeout(f, 80));
+  expect(app.getState().toasts).toEqual([]);
+});

@@ -17,6 +17,7 @@ import { iso } from "../../sweeps/runWhy";
 import { unproven } from "../../sweeps/coverage";
 import { loopAct } from "../../sweeps/loopAct";
 import { editBy } from "../../sweeps/useHelp";
+import { fixOnePlace } from "../../sweeps/setup";
 import type { FailedRound, LoopProgress, NeverSent, RoundReport, Study } from "../../sweeps/studyTypes";
 import RunWritten from "./RunWritten";
 import { saveStudyDialog } from "./StudyPanel";
@@ -95,7 +96,7 @@ function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all:
   const t = useT();
   const lang = useApp((s) => s.lang);
   const said = (x: string) => iso(x.replace(/[.\s]+$/, ""));
-  const at = f.at, twice = f.twice, fix = at?.fix, dot = (x: string) => marked`${x}. `;
+  const at = f.at, twice = f.twice, one = f.one_file, fix = at?.fix, dot = (x: string) => marked`${x}. `;
   const again = f.offer > 0 && !all && (
     <button className="btn outline sm rx-again" onClick={() => { void loopAct(t, "next", undefined, { failed: { rounds: [f.round] } }); }}>{f.offer === 1 ? t("rvAgainOne") : t("rvAgain", { n: fmtInt(f.offer, lang) })}</button>);
   return (
@@ -105,10 +106,12 @@ function FailedRuns({ f, table, all }: { f: FailedRound; table: TableState; all:
           : f.said && !f.one && !(f.looked && f.reasons.length < 2) ? t("rvLostOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), why: joined(f.said.map((x) => concludedSaid(t, x)), ", ") }) : f.looked && f.reasons.length < 2 ? t(f.n === f.sent ? "rvNoFileAll" : "rvNoFile", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang) }) : t("rvFailedOf", { n: fmtInt(f.n, lang), sent: fmtInt(f.sent, lang), reason: said(f.reason) }))}
           {twice && dot(twice.one !== false ? t("rvTwice", { reason: said(twice.reason) }) : t("rvTwiceN", { n: fmtInt(twice.n, lang) }))}</>}
       {f.outside && !f.looked && `${t("rvOutside")} `}
-      {f.looked && dot(t("rvLooked", { d: iso(f.looked) }))}
+      {one ? <span className="rx-one-file" data-file={one.file}>{dot(t("rvOneFile", { f: iso(one.file), d: iso(f.looked ?? "") }))}{one.own_folder ? dot(t("rvOneFileDone")) : one.fix ? "" : dot(t("rvOneFileHow"))}</span>
+        : f.looked && dot(t("rvLooked", { d: iso(f.looked) }))}
       {f.elsewhere && dot(t("rvElsewhere", { n: fmtInt(f.elsewhere.n, lang), d: iso(f.elsewhere.folder) }))}
       <span className="rx-acts">
         {f.elsewhere && <button className="btn primary sm rx-read-there" onClick={() => { void readThere(t, f.elsewhere!.dir, f.round); }}>{t("rvReadThere")}</button>}
+        {one?.fix && <button className="btn primary sm rx-own-folder" title={t("rvOwnFolderTip", { put: one.fix[0].arg })} onClick={() => editStudy((s) => fixOnePlace(s, one.fix!))}>{t("rvOwnFolder")}</button>}
         {fix && <button className="btn outline sm rx-leave-value" onClick={() => { void editBy(fix.edits, (s) => without(s, [fix.gone_on_without])); }}>{t("rvLeaveOut", { column: iso(at!.column), value: iso(at!.value) })}</button>}
         {again}
         {!fix && !all && <button className="btn outline sm rx-go-on" onClick={() => editStudy((s) => without(s, [f.round]))}>{t("rxGoOn")}</button>}

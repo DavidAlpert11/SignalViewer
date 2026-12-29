@@ -292,12 +292,17 @@ def failures(s: studies.Study, st: Optional[Dict[str, Any]] = None, round_: Opti
                            "reasons": [{"reason": _reason(g[0]), "n": len(g)} for g in groups[:5]], "at": at, "at_values": tied, "again": None,
                            "outside": tied is None and len(groups) == 1 and len(bad) > 1 and bool(vary) and not _their_own(s, lost, good, reason) and _elsewhere(s, lost, good, reason), "twice": None, "offer": len(bad) - len(again)}
     # no file of theirs was found: where it was looked for, and where the program did write (it is never said to have written none while they are there)
-    out["looked"] = out["elsewhere"] = None
+    out["looked"] = out["elsewhere"] = out["one_file"] = None
     if (groups[0][0].get("why") or {}).get("code") == "no_file":
         at_ = L.read_dir(s, lost[0].table, r.round)
         out["looked"] = L._rel(s, at_)
-        got = L.written_elsewhere(s, float(L._read_record(L.round_dir(s, r)).get("started") or time.time()))
+        since = float(L._read_record(L.round_dir(s, r)).get("started") or time.time())
+        got = L.written_elsewhere(s, since)
         out["elsewhere"] = got if got and os.path.normpath(os.path.join(s.folder, got["folder"])) != os.path.normpath(at_) else None
+        try:
+            out["one_file"] = None if out["elsewhere"] else L.one_file_for_all(s, r, len(groups[0]), since)
+        except OSError:                                       # (the file went meanwhile)
+            pass
     try:
         out["offer"] = len(offered_again(s, r, [of[x["run_id"]] for x in again]))
     except (ValueError, OSError):                             # (nothing came back at all: there is no table yet)

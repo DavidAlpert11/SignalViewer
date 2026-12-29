@@ -197,3 +197,49 @@ def test_the_rest_of_a_written_round_did_not_fail_to_come_back(tmp_path):
     web.post("/api/sweeps/launcher/merge", json={"study_path": path, "round": 1})
     got = sweeps_common.computed_on(sweeps_common.load_tables(S.load(path)))
     assert (got["computed_on"]["sent"], got["computed_on"]["back"]) == (2, 2) and "runs_missing" not in {w["code"] for w in got["warnings"]}
+
+
+SAME_NAME = """
+import os, sys
+a = sys.argv[1:]
+out = a[a.index("-o") + 1]
+os.makedirs(out, exist_ok=True)
+with open(os.path.join(out, "results.csv"), "w") as h:
+    h.write("miss\\n%s\\n" % a[-1])
+"""
+
+
+def test_every_run_wrote_the_same_file(tmp_path):
+    """A program that always writes `results.csv`: *Try one* passes, and the round ended with "no result file" and not a word that the runs wrote over
+    each other. It is said, with the command that gives each run a folder - and with it the runs come back."""
+    path = study(tmp_path, folder="{{study_dir}}/out/round_{{round}}")
+    (tmp_path / "bin" / "same.py").write_text(SAME_NAME)
+    raw = json.loads(open(path).read())
+    raw["launcher"]["submit"] = [raw["launcher"]["submit"][0], "same.py", "-o", "{{results_dir}}", "{{param_pairs}}"]
+    with open(path, "w") as f:
+        json.dump(raw, f)
+    with pytest.raises(L.LauncherError):
+        loop.run_round(S.load(path))
+    f = whole.failures(S.load(path))
+    assert f["one_file"] == {"file": "results.csv", "own_folder": False, "fix": [{"at": 3, "arg": "{{results_dir}}/run_{{run_index}}"}]}, f
+    raw = json.loads(open(path).read())
+    raw["launcher"]["submit"][3] = f["one_file"]["fix"][0]["arg"]
+    with open(path, "w") as h:
+        json.dump(raw, h)
+    assert whole.failures(S.load(path))["one_file"] == {"file": "results.csv", "own_folder": True, "fix": None}
+    L.rerun_failed(S.load(path), 1, wait=True)
+    L.status(S.load(path), 1)                                                                       # (as the page looks: its table is written)
+    t = _table(path)
+    assert len(t) == 6 and (t.state == "done").all() and whole.failures(S.load(path)) is None
+
+
+def test_one_file_with_the_runs_number_is_not_the_same_file(tmp_path):
+    path = study(tmp_path, folder="{{study_dir}}/out/round_{{round}}")
+    (tmp_path / "bin" / "one.py").write_text("import os, sys\nif sys.argv[2] == '1':\n    open(os.path.join(sys.argv[1], 'r_1.csv'), 'w').write('nothing')\n")
+    raw = json.loads(open(path).read())
+    raw["launcher"]["submit"] = [raw["launcher"]["submit"][0], "one.py", "{{results_dir}}", "{{run_index}}", "{{param_pairs}}"]
+    with open(path, "w") as f:
+        json.dump(raw, f)
+    with pytest.raises(L.LauncherError):
+        loop.run_round(S.load(path))
+    assert whole.failures(S.load(path))["one_file"] is None

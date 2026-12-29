@@ -35,7 +35,8 @@ export default function ReachSaid({ p }: { p: LoopProgress }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const r: Reach | null | undefined = p.reach;
-  if (!r || !r.rounds.length) return null;
+  // nothing came back at all: that is what is said (RoundNotices), not that no combination meets the limits
+  if (!r || !r.rounds.length || !(p.runs.done + (p.written?.there ?? 0))) return null;
   const now = r.rounds[r.rounds.length - 1], before = r.rounds[r.rounds.length - 2];
   const top = r.closest, none = !r.meets, solveless = p.state === "no_solution";
   const worst = top && top.blocks !== null ? top.limits[top.blocks] : null;

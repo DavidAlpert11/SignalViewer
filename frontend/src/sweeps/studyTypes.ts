@@ -415,7 +415,9 @@ export interface FailedRound { round: number; n: number; sent: number; reason: s
   at_values?: { column: string; values: (number | string)[]; n: number } | null; again?: Concluded | null;
   outside: boolean; twice: { n: number; reason: string; /** all of them the same words */ one?: boolean; combinations: Values[] } | null; offer: number;
   /** no result file was found: where it was looked for, and where the program wrote files all the same (launcher.written_elsewhere) */
-  looked?: string | null; elsewhere?: Elsewhere | null }
+  looked?: string | null; elsewhere?: Elsewhere | null;
+  /** the one file every run wrote over (launcher.one_file_for_all); fix: the command with a folder of its own for each run; own_folder: it has one by now */
+  one_file?: { file: string; own_folder: boolean; fix: { at: number; arg: string }[] | null } | null }
 export interface Elsewhere { folder: string; /** as the study says a folder */ dir: string; n: number; file: string }
 /** MS-1: what changed in the columns since the earlier rounds (svcore/loop.py changes()). */
 export interface MidStudy {
