@@ -209,7 +209,7 @@ def test_new_study_pressed_while_a_rounds_first_results_open_stays(pg):
     """The round's table came in over *New study…* that was pressed meanwhile, and took the person back (seen once, on a slow machine)."""
     _open_case(pg, "next_near")
     held = []
-    pg.route("**/api/sweeps/study/whole*", lambda r: held.append(r))                # the table's answer waits in our hand
+    pg.route("**/api/sweeps/whole-table", lambda r: held.append(r))                # the table's answer waits in our hand
     pg.locator(".rc-run[aria-disabled=false]").click()
     deadline = 1200
     while not held and deadline:
@@ -218,9 +218,8 @@ def test_new_study_pressed_while_a_rounds_first_results_open_stays(pg):
     pg.locator(".topbar .file-menu-btn").click()
     pg.locator(".menu.ctx button", has_text="New study").click()
     pg.locator(".sw-cases-open").wait_for()
-    pg.unroute("**/api/sweeps/study/whole*")
-    for r in held:
-        r.continue_()
+    assert held
+    pg.unroute("**/api/sweeps/whole-table")                                                       # (what is held goes on by itself)
     pg.wait_for_function("window.__svSweeps.idle() && !!window.__svSweeps.col('#rank')")         # the table came in ...
     pg.locator(".toast[data-key=sv-round-in], .toast", has_text="Round 1").first.wait_for()
     assert pg.locator(".sw-cases-open").count() == 1                                              # ... and the page asked for stays

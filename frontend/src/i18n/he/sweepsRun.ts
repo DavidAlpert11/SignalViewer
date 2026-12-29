@@ -117,6 +117,7 @@ export const he: typeof en = {
   rvLooking: "סבב {k}: עוד לא חזר כלום - ממשיכים לחפש ({s} שנ׳)",
   rvLookingPart: "סבב {k}: חזרו {n} מתוך {of} - ממשיכים לחפש את השאר ({s} שנ׳)",
   rvTitleAway: "התוכנה לא עונה",
+  rvTitleWaits: "הסבב הזה {when}",
   rvTitleStarting: "הריצות מתחילות…",
   rvTitleClosed: "התוכנה נסגרה בסבב {k}",
   rvTitleNotStarted: "אי אפשר היה להתחיל את סבב {k}",

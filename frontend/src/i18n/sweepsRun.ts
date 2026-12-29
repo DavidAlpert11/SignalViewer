@@ -115,6 +115,7 @@ export const en = {
   rvLooking: "Round {k}: nothing came back yet - still looking ({s} s)",
   rvLookingPart: "Round {k}: {n} of {of} came back - still looking for the rest ({s} s)",
   rvTitleAway: "The app is not answering",
+  rvTitleWaits: "This round {when}",
   rvTitleStarting: "Starting the runs…",
   rvTitleClosed: "The app was closed in round {k}",
   rvTitleNotStarted: "Round {k} could not be started",

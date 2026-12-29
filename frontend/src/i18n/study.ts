@@ -748,6 +748,7 @@ export const en = {
   rtAsk: "Your optimizer chooses this round. Ask it, and its runs are shown here before anything is sent.",
   rtAskGo: "Ask my optimizer",
   rtAsking: "Asking…",
+  rtWaits: "It has not begun: its runs are chosen when it does. Start it now or take it back in the bar below, or on the Runs page.",
   rtRunning: "A round is running. The next one is shown when it ends.",
   rtWorking: "Working out the next runs…",
   rwRunFirst: "Round {k} is written, not sent: run it, and the next round follows from its results.",

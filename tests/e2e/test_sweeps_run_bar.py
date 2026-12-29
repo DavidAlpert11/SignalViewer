@@ -238,3 +238,19 @@ def test_the_last_row_of_a_long_table_is_above_the_bar(pg, tmp_path):
     assert pg.locator(".rb-disc").bounding_box()["width"] >= 44 and pg.evaluate("[...document.querySelectorAll('.rb, .rb *')].every((e) => e.getBoundingClientRect().right <= innerWidth + 1)")
     set_language(pg, "en")
     _shot(pg, "narrow-en")
+
+
+def test_a_round_that_waits_says_so_on_its_page_and_can_be_taken_back(pg, tmp_path):
+    """FIN-1 C2: until it begins the page says until when - not that runs are starting; *Cancel*, and it is as before."""
+    _open(pg, _made(tmp_path))
+    pg.wait_for_selector(".rb .rc-run[data-runs='3'][aria-disabled=false]")
+    pg.locator(".rb .rb-when-kind").select_option("at")
+    pg.locator(".rb .rb-when-time").fill("03:33")
+    pg.locator(".rb .rc-run").click()
+    pg.wait_for_selector(".rn-answer:has-text('This round waits until')", timeout=60000)
+    pg.locator(".rt-none", has_text="It has not begun").wait_for()
+    assert "Starting the runs" not in pg.locator(".sw-run").inner_text() and "A round is running" not in pg.locator(".sw-run").inner_text()
+    pg.locator(".rb .rb-cancel").click()
+    pg.wait_for_function(IDLE, timeout=60000)
+    pg.wait_for_selector(".rn-answer:text-is('Round 1')")
+    assert not pg.evaluate("window.__svStudy.state().study.history.length")

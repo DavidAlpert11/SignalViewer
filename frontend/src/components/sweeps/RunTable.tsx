@@ -101,6 +101,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
   const lang = useApp((x) => x.lang);
   const { t: tb, error, ask } = s.next;
   const going = useStudyPanel((x) => x.loopProgress?.running !== false);
+  const waits = useStudyPanel((x) => !!x.loopProgress?.begin);
   const [asking, setAsking] = useState(false);
   const cols = useOrder(tb?.columns ?? []);
   const groups = useMemo(() => (tb ? bySet(tb) : []), [tb]);
@@ -140,7 +141,7 @@ function Next({ s, which }: { s: TableState; which: React.ReactNode }) {
   if (tb.kind === "ask") return (
     <>{bar}<div className="rt-none rt-ask"><p className="card-meta">{t("rtAsk")}</p>
       <button className="btn outline sm rt-ask-go" disabled={asking} onClick={() => { void askNow(); }}>{t(asking ? "rtAsking" : "rtAskGo")}</button></div></>);
-  if (tb.kind === "running") return <>{bar}{going && <p className="empty-note rt-none">{t("rtRunning")}</p>}</>;   // (it has ended meanwhile: the next one is on its way)
+  if (tb.kind === "running") return <>{bar}{going && <p className="empty-note rt-none">{t(waits ? "rtWaits" : "rtRunning")}</p>}</>;   // (it has ended meanwhile: the next one is on its way)
   if (tb.kind === "exhausted") return (
     <>{bar}{completing}<div className="rt-none rt-ask rt-exhausted"><p className="card-meta">{tb.unsent ? t("rtUnsent", { k: tb.unsent.round, n: tb.unsent.runs }) : aroundSaid(t, tb.around) || (tb.rest ? t(tb.rest.how === "typed" ? "rtRestTyped" : "rtRest", { n: fmtInt(tb.rest.n, lang) }) : t("rtExhausted"))}{!tb.unsent && !aroundSaid(t, tb.around) && tb.short && ` ${said_(t, tb.short)}`}</p>
       {!tb.unsent && !aroundSaid(t, tb.around) && tb.short && <button className="btn primary sm rt-missing" onClick={() => { void loopAct(t, "next", undefined, { missing: true }); }}>{t("scRunMissing")}</button>}
