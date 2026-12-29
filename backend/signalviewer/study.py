@@ -742,13 +742,21 @@ def cmd_running(a: argparse.Namespace) -> int:
             what["paused"] = bool(a.pause)
         if what or a.stop or a.stop_now:
             now = jobs.view()["running"]
-            e = next((x for x in now if a.id in (x["id"], x["study"], x.get("name"))), now[0] if a.id is None and len(now) == 1 else None)
+            file = os.path.normcase(os.path.abspath(a.id)) if a.id else ""
+            meant = [x for x in now if a.id in (x["id"], x["study"], x.get("name")) or file == os.path.normcase(x["study"])] if a.id else now[:1] if len(now) == 1 else []
+            if len(meant) > 1:
+                return _err(f"{len(meant)} studies are named {a.id}: say which by its id - " + ", ".join(f"{x['id']} ({x['study']})" for x in meant) + ".")
+            e = meant[0] if meant else None
             if e is None:
                 return _err("Say which study: its id, as study-running lists it." if now else "Nothing runs in the background.")
             if what:
                 jobs.change(e["id"], what)
             if a.stop or a.stop_now:
-                _loops()[1].stop(studies_load(e["study"]), now=a.stop_now)
+                if os.path.isfile(e["study"]):
+                    _loops()[1].stop(studies_load(e["study"]), now=a.stop_now)
+                else:                                # (renamed or deleted since: its manager hears it by its lock)
+                    from svcore import study_lock
+                    study_lock.ask_stop(e["study"], a.stop_now)
     except ValueError as e2:
         return _err(str(e2))
     out = jobs.view()

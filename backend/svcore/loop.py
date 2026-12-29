@@ -41,7 +41,7 @@ _LOCK = threading.Lock()
 _RUN: Dict[str, threading.Thread] = {}
 _STOP: Dict[str, bool] = {}
 _STOP_NEXT: Set[str] = set()              # Stop now pressed while the round was still being written: ended as soon as it is sent
-_HEAR = threading.RLock()                 # what a manager left is taken once
+_HEARS: Dict[str, threading.RLock] = {}   # type: ignore[valid-type]   # per study: what a manager left is taken once
 _MANAGING: Dict[str, Dict[str, Any]] = {}  # in the manager process: study -> what it tells the app (manager.tell)
 _ENTRY: Dict[str, Dict[str, Any]] = {}     # ... -> its line in the list of what runs (jobs.py)
 _ALONE: Set[str] = set()                   # ... its paused round was stopped: nobody was there
@@ -114,7 +114,8 @@ def _hear_stop(s: studies.Study, ended: threading.Event) -> None:
             looked = t
             rdir = next((d for d, th in list(L._RUNNING.items()) if th.is_alive() and d.startswith(os.path.abspath(s.folder) + os.sep)), None)
             watch = night.WATCHES.get(rdir) if rdir else None
-            if rdir and not (watch is not None and watch.paused is not None and not L._PROCS.get(rdir)):
+            held = _ENTRY.get(_key(s)) or {}                   # (paused by the user, nothing going: the computer may sleep)
+            if rdir and not (watch is not None and watch.paused is not None and not L._PROCS.get(rdir)) and not (held.get("held") and not held.get("running")):
                 awake.hold()
             else:
                 awake.let_go()
@@ -141,14 +142,40 @@ def _list(key: str, rdir: Optional[str]) -> None:
 def _list_ended(key: str, **how: Any) -> None:
     """The line's last word."""
     with _LIST_LOCK:
+        if _DIR.get(key):                              # what came back since the last look
+            _list(key, _DIR[key])
         _list(key, None)
         _ENTRY[key].update(how)
         jobs.write(_ENTRY[key])
 
 
+def _as_study_says(key: str) -> None:
+    """Runs at once and cores per run typed in Run's settings while it runs: taken here, from the next run that starts."""
+    e = _ENTRY[key]
+    try:
+        stamp = os.stat(key).st_mtime_ns
+        if stamp == _READ.get(key):
+            return
+        lau = studies.load(key).launcher
+    except (OSError, ValueError):
+        return
+    _READ[key] = stamp
+    per = lau.extra.get("cores_per_run")
+    e.update(at_once=int(lau.local_workers) if lau.local_workers else None, cores_per_run=per if isinstance(per, int) and not isinstance(per, bool) and per > 1 else 1)
+    jobs.study_says(e["id"], e["at_once"], e["cores_per_run"])
+
+
+_DIR: Dict[str, str] = {}                 # in the manager: the folder of the round its line counts
+_READ: Dict[str, int] = {}                # ... and its study file as it was read last
+
+
 def _listed(key: str, rdir: Optional[str]) -> None:
     e = _ENTRY[key]
+    _as_study_says(key)
+    e["held"] = bool((jobs.read(e["id"]) or {}).get("paused"))
+    e["stopping"] = bool(_STOP.get(key) or key in _STOP_NEXT)
     if rdir:
+        _DIR[key] = rdir
         j, rec = night.read(rdir), L._read_record(rdir)
         codes = {k: r["code"] for k, r in j["runs"].items() if r.get("code") is not None}
         sent = len(rec.get("commands") or [])
@@ -488,10 +515,14 @@ def _wait_free(s: studies.Study) -> None:
         raise L.LauncherError("A round is already running.")
 
 
+def _hear(path: str) -> Any:
+    return _HEARS.setdefault(os.path.abspath(path), threading.RLock())
+
+
 def _start_manager(s: studies.Study, ask: Dict[str, Any]) -> bool:
     """False: a folder no lock can be made in - this process runs it."""
     try:
-        with _HEAR:                        # (nobody takes what is being written for what an old manager left)
+        with _hear(s.path):                # (nobody takes what is being written for what an old manager left)
             return manager.start(s.path, ask)
     except study_lock.StudyBusy as e:
         raise Busy(e) from None
@@ -509,18 +540,25 @@ def send(s: studies.Study, start: Callable[[], Dict[str, Any]], ask: Optional[Di
                 raise L.LauncherError("A round is already running.")
             _wait_free(s)
             path = os.path.abspath(s.path)
-            with _HEAR:                               # (nobody takes what the manager says before this call has its answer)
-                if _start_manager(s, ask):
-                    while True:
-                        going = manager.alive(path)            # (asked first: one that ends between the two is read again)
-                        said = manager.read_state(path) or {}
-                        if "answer" in said:
-                            return said["answer"]
-                        if "refused" in said:
-                            raise Refused(said["refused"], said.get("code"))
-                        if not going:
-                            raise L.LauncherError(ENDED_UNSAID)
-                        outside.sleep(0.05)
+            _hear(path).acquire()                     # (nobody takes what the manager says before this call has its answer; the other studies' pages go on)
+            try:
+                apart = _start_manager(s, ask)
+            except BaseException:
+                _hear(path).release()
+                raise
+        try:
+            while apart:
+                going = manager.alive(path)                    # (asked first: one that ends between the two is read again)
+                said = manager.read_state(path) or {}
+                if "answer" in said:
+                    return said["answer"]
+                if "refused" in said:
+                    raise Refused(said["refused"], said.get("code"))
+                if not going:
+                    raise L.LauncherError(ENDED_UNSAID)
+                outside.sleep(0.05)
+        finally:
+            _hear(path).release()
     lock = runner(s)
     lock.__enter__()
     k: Optional[int] = None
@@ -621,7 +659,7 @@ def _hear_manager(path: str) -> bool:
         return True
     if study_lock.who() != "app":                # a command that only looks leaves it for the app to say
         return False
-    with _HEAR:
+    with _hear(path):
         st = manager.ended(path)
         if st is None:
             return False
@@ -2963,12 +3001,19 @@ def manage(path: str, token: str, measures: Dict[str, Measure]) -> int:
                 jobs.remove(listed["id"])
             return 0
         _list_ended(key, ended_at=outside.now(), error=ERRORS.get(key), unseen=jobs.unseen(),
-                    how=how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else (now[-1].get("stop") if now else None) or "done"))
+                    how=how or ("error" if ERRORS.get(key) else "stopped" if _STOP.get(key) else "sent" if sending and _still_out(key) else (now[-1].get("stop") if now else None) or "done"))
     return 0
 
 
 PAUSED_ALONE = ("The round paused after its first runs failed alike, nobody answered for an hour, and it was stopped. What came "
                 "back is kept: mend the program, then press Run again.")
+
+
+def _still_out(key: str) -> bool:
+    """The last round was handed to somebody else's queue (a farm) and is not back."""
+    s = studies.load(key)
+    rec = L._read_record(L.round_dir(s, s.history[-1])) if s.history else {}
+    return bool(rec.get("started") and not rec.get("ended"))
 
 
 def _limit_said(s: studies.Study, max_rounds: Optional[int]) -> Dict[str, Any]:

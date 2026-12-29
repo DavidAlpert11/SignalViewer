@@ -242,9 +242,148 @@ def test_11_nothing_takes_the_state_while_a_manager_is_started(tmp_path, monkeyp
     free = []
 
     def start(path, ask):
-        t = threading.Thread(target=lambda: free.append(loop._HEAR.acquire(blocking=False)))
+        t = threading.Thread(target=lambda: free.extend(loop._hear(q).acquire(blocking=False) for q in (path, "another")))
         t.start()
         t.join()
         return True
     monkeypatch.setattr(manager, "start", start)
-    assert loop._start_manager(S.load(make(tmp_path)), {}) and free == [False]
+    assert loop._start_manager(S.load(make(tmp_path)), {}) and free == [False, True]                # (another study's pages do not wait)
+
+
+# ------------------------------------------------------------------ the second review (2026-12-29)
+
+def _line(p, **more):
+    return {"id": jobs.id_of(p), "study": p, "pid": os.getpid(), "born": study_lock._born(os.getpid()), "host": study_lock.host(), "began": 1, "here": True, **more}
+
+
+def test_two_changes_made_together_both_stay(tmp_path):
+    p = make(tmp_path)
+    j = jobs.id_of(p)
+    for _ in range(12):
+        jobs.forget_asked(j)
+        jobs.write(_line(p))
+        ts = [threading.Thread(target=client.post, args=("/api/sweeps/running/set",), kwargs={"json": {"id": j, "what": w}}) for w in ({"at_once": 3}, {"paused": True})]
+        for t in ts:
+            t.start()
+        for t in ts:
+            t.join()
+        e = jobs.read(j)
+        assert (e["at_once"], e["paused"]) == (3, True)
+
+
+def test_nothing_starts_on_top_of_runs_that_go_on():
+    jobs.set_computer(7)
+    jobs.write({**_line("b"), "id": "b", "running": 7, "left": 100})
+    jobs.write({**_line("a"), "id": "a", "began": 2, "running": 0, "left": 50})
+    assert jobs.may_run("a", 7) == 0                                      # b has all 7 going: a takes them as they end
+    assert [(e["id"], e["state"]) for e in jobs.view()["running"]] == [("b", "running"), ("a", "waiting")]
+    jobs.write({**_line("b"), "id": "b", "running": 5, "left": 98})
+    assert jobs.may_run("a", 7) == 2 and jobs.may_run("b", 7) == 4
+    jobs.write({**_line("/net/f"), "id": "far", "host": "another", "running": 20, "left": 50})
+    v = jobs.view()
+    assert v["used"] == 5 and [e["id"] for e in v["running"]] == ["b", "a"]            # another computer's runs use none of these cores
+
+
+def test_the_last_line_counts_what_came_back_since(tmp_path):
+    p = make(tmp_path, workers=3)
+    ran(p)
+    over(p)
+    e = next(x for x in jobs.entries() if x["study"] == os.path.abspath(p))
+    assert (e["done"], e["sent"], e["left"], e["running"]) == (6, 6, 0, 0) and e["ended_at"]
+
+
+def test_runs_at_once_typed_in_the_settings_while_it_runs(tmp_path):
+    p = make(tmp_path, "1:1:8", workers=1, all=1.0)
+    ran(p)
+    of_manager(p)
+    s = loop.studies.load(p)
+    s.launcher.local_workers = 3
+    loop.studies.save(s)
+    until(lambda: next(x for x in jobs.view()["running"] if x["study"] == os.path.abspath(p)).get("running") == 3, 20)
+    client.post("/api/sweeps/running/set", json={"id": jobs.id_of(p), "what": {"at_once": 2}})
+    assert loop.studies.load(p).launcher.local_workers == 2 and jobs.read(jobs.id_of(p))["at_once"] == 2
+    client.post("/api/sweeps/loop", json={"study_path": p, "action": "stop_now"})
+    over(p)
+
+
+def test_a_study_renamed_while_it_runs_is_still_stopped(tmp_path):
+    p = make(tmp_path, "1:1:6", workers=2, all=60)
+    ran(p)
+    pid = of_manager(p)
+    until(lambda: (tmp_path / "started.txt").exists() and (tmp_path / "started.txt").read_text())
+    os.rename(p, p.replace("night", "other"))
+    assert client.post("/api/sweeps/loop", json={"study_path": p, "action": "stop_now"}).status_code == 200
+    gone(pid)
+
+
+def test_a_clock_that_is_set_is_no_restart(monkeypatch):
+    monkeypatch.setattr(sys, "platform", "darwin")
+    asked = []
+    monkeypatch.setattr(study_lock, "_say", lambda a: asked.append(a) or "6E1-A")
+    monkeypatch.setattr(study_lock, "_BOOT", [])
+    assert study_lock.boot() == "6E1-A" and asked == [["sysctl", "-n", "kern.bootsessionuuid"]]
+
+
+def test_two_studies_of_one_name_are_not_guessed_between(tmp_path, capsys):
+    from signalviewer import study as cli
+    for k in "xy":
+        (tmp_path / k).mkdir()
+        q = make(tmp_path / k)
+        jobs.write({**_line(q), "name": "aim"})
+    assert cli.main(["running", "aim", "--pause"]) != 0
+    assert "2 studies are named aim" in capsys.readouterr().err
+    assert not any((jobs.read(e["id"]) or {}).get("paused") for e in jobs.entries())
+
+
+def test_an_ended_one_is_told_once():
+    jobs.write({"id": "b", "study": "b", "name": "n", "began": 1, "ended_at": 2, "how": "done", "unseen": True, "host": study_lock.host()})
+    client.post("/api/sweeps/running/seen", json={"ids": ["b"], "keep": True})
+    assert [(e["id"], e["unseen"]) for e in client.get("/api/sweeps/running").json()["ended"]] == [("b", False)]
+
+
+def test_a_slow_submit_holds_no_other_study_and_a_farm_is_not_finished(tmp_path):
+    (tmp_path / "x").mkdir()
+    (tmp_path / "y").mkdir()
+    q = make(tmp_path / "y")
+    p = _farm(tmp_path / "x", submit=[sys.executable, "-c", "import time; time.sleep(5)"])
+    loop.write_next(S.load(p))
+    t = threading.Thread(target=client.post, args=("/api/sweeps/launcher/submit",), kwargs={"json": {"study_path": p, "confirmed": True}})
+    t.start()
+    time.sleep(1.5)
+    t0 = time.time()
+    look(q)
+    took = time.time() - t0
+    t.join()
+    assert took < 2
+    until(lambda: any(e["study"] == os.path.abspath(p) and e.get("ended_at") for e in jobs.entries()))
+    assert [e["how"] for e in jobs.entries() if e["study"] == os.path.abspath(p)] == ["sent"]
+
+
+def test_a_study_paused_by_hand_lets_the_computer_sleep(tmp_path, monkeypatch):
+    from svcore import awake
+    calls = []
+    monkeypatch.setattr(awake.Awake, "hold", lambda self: calls.append("hold"))
+    monkeypatch.setattr(awake.Awake, "let_go", lambda self: calls.append("let go"))
+    p = make(tmp_path)
+    key = os.path.abspath(p)
+    s = S.load(p)
+    rdir = os.path.join(s.folder, "next", "round_1")
+    stay = threading.Event()
+    th = threading.Thread(target=stay.wait)
+    th.start()
+    monkeypatch.setitem(L._RUNNING, rdir, th)
+    monkeypatch.setattr(loop, "_hear_asked", lambda *a: None)
+    monkeypatch.setattr(loop, "_list", lambda *a: None)
+    ended = threading.Event()
+    for held, running, last in ((False, 0, "hold"), (True, 2, "hold"), (True, 0, "let go")):
+        monkeypatch.setitem(loop._ENTRY, key, {"held": held, "running": running})
+        calls.clear()
+        w = threading.Thread(target=loop._hear_stop, args=(s, ended))
+        ended.clear()
+        w.start()
+        until(lambda: len(calls) >= 2)
+        assert calls[1] == last
+        ended.set()
+        w.join()
+    stay.set()
+    th.join()

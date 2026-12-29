@@ -174,7 +174,19 @@ def _shares(live: List[Dict[str, Any]], me: Optional[str] = None, own: int = 0) 
         x, e = wanting[0]
         kept = 0 if e.get("by_rule") else x["most"] or (own if x["id"] == me else e.get("workers") or 0)
         cores = max(cores, kept * max(1, int(x["per"] or 1)))
-    return allot(said, cores)
+    got = allot(said, cores)
+    # a study's share is of what is free: runs of the others that go on are never cut, and nothing is started on top of them
+    for x, e in zip(said, live):
+        per = max(1, int(x["per"] or 1))
+        others = sum(_cores_of(o) for o in live if o["id"] != x["id"])
+        room = max(0, cores - others) // per
+        got[x["id"]] = min(got[x["id"]], room if others else max(room, 1))
+    return got
+
+
+def _cores_of(e: Dict[str, Any]) -> int:
+    """The cores of this computer its runs use now (a farm's or a wrapper's are not ours to count)."""
+    return 0 if e.get("here") is False else (e.get("running") or 0) * max(1, int(e.get("cores_per_run") or 1))
 
 
 def may_run(job: str, own: int) -> int:
@@ -186,15 +198,15 @@ def view() -> Dict[str, Any]:
     """The list as a person reads it: {running, ended, computer: {cores, set, of}, used}. Each running one with its `state`
     (running | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now)
     and `shared` (other studies run beside it)."""
-    all_ = entries()
+    all_ = [e for e in entries() if e.get("host") == study_lock.host()]        # (a home folder on the network has other computers' lines too)
     live = [e for e in all_ if not e.get("ended_at")]
-    may = _shares([e for e in live if e.get("host") == study_lock.host()])
+    may = _shares(live)
     running = [{**e, "may": may.get(e["id"]), "shared": len(live) > 1,
                 "state": "paused" if e.get("paused") else "stuck" if e.get("stuck") else
                 "waiting" if e.get("here") and e.get("left") and not e.get("running") and not may.get(e["id"]) else "running"} for e in live]
     computer = settings()
-    return {"running": running, "ended": [e for e in all_ if e.get("ended_at")], "computer": {**computer, "of": os.cpu_count() or 1},
-            "used": sum((e.get("running") or 0) * max(1, int(e.get("cores_per_run") or 1)) for e in running)}
+    return {"running": running, "ended": sorted((e for e in all_ if e.get("ended_at")), key=lambda e: -float(e["ended_at"])), "computer": {**computer, "of": os.cpu_count() or 1},
+            "used": sum(map(_cores_of, running))}
 
 
 class Unknown(ValueError):
@@ -212,12 +224,25 @@ def change(job: str, what: Dict[str, Any]) -> None:
         if not (k == "at_once" and (v is None or whole) or k == "cores_per_run" and whole
                 or k == "priority" and v in PRIORITIES or k == "paused" and isinstance(v, bool)):
             raise ValueError(f"{k} = {v!r}: at_once and cores_per_run are numbers from 1, priority one of {', '.join(PRIORITIES)}.")
-    atomic_write(_asked(job), json.dumps({**_json(_asked(job)), **what}))
-    if {"at_once", "cores_per_run"} & what.keys() and os.path.isfile(e["study"]):
-        _keep_in_study(e["study"], what)
+    with study_lock.writing(_asked(job)):            # (two changes made together - a number typed, then *Pause* - both stay)
+        if {"at_once", "cores_per_run"} & what.keys() and os.path.isfile(e["study"]):
+            kept = _keep_in_study(e["study"], what)
+            what = {**what, "kept": kept}
+        atomic_write(_asked(job), json.dumps({**_json(_asked(job)), **what}))
 
 
-def _keep_in_study(path: str, what: Dict[str, Any]) -> None:
+def study_says(job: str, at_once: Optional[int], cores_per_run: int) -> None:
+    """In the manager, when its study file changed: runs at once and cores per run are one value wherever they are typed (Run's settings,
+    this list). What was asked here before is in the study by now; *by the rule* over a number the study keeps stays asked."""
+    with study_lock.writing(_asked(job)):
+        said = _json(_asked(job))
+        kept = {k: v for k, v in said.items() if k not in ("at_once", "cores_per_run") or k == "at_once" and v is None and at_once == said.get("kept")}
+        if kept != said:
+            atomic_write(_asked(job), json.dumps(kept))
+
+
+def _keep_in_study(path: str, what: Dict[str, Any]) -> Optional[int]:
+    """-> the number of runs at once the study says now."""
     s = studies.load(path)
     lau = s.launcher
     # ("by the rule" in a study that runs per run here only because it says a number keeps the number: without one it would
@@ -230,6 +255,7 @@ def _keep_in_study(path: str, what: Dict[str, Any]) -> None:
         else:
             lau.extra.pop("cores_per_run", None)
     studies.save(s)
+    return lau.local_workers
 
 
 def set_computer(cores: Optional[int]) -> None:

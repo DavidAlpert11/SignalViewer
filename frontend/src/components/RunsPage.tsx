@@ -154,7 +154,7 @@ function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
         <Head j={j} m={m} state={<span className={`rq-badge ${state}`}>{t(`rnwSt_${state}` as TKey)}</span>} />
         <span className="rq-cell rq-time">{left !== null && <><span>{t("rnwLeft", { time: howLong(t, left) })}</span><span className="hint">{t("rnwEndsAt", { at: atTime(j.ends_at!, lang) })}</span></>}</span>
         <span className="rq-cell rq-set">
-          <span className="rq-set-fields" dir="ltr">
+          <span className="rq-set-fields">
             <Count cls="rnw-atonce" label={t("rnwAtOnce")} value={j.at_once} ph={j.may != null ? String(j.may) : ""} disabled={!j.here} onDone={(v) => { void changeRun(j, { at_once: v }); }} />
             <span aria-hidden="true">×</span>
             <Count cls="rnw-per" label={t("rnwPerRun")} value={j.cores_per_run ?? 1} disabled={!j.here} onDone={(v) => { void changeRun(j, { cores_per_run: v ?? 1 }); }} />
@@ -181,6 +181,7 @@ function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
           <Act cls="rnw-results" label={t("rnwResults")} icon={Icon.Star} onClick={() => { void showStudy(j, "results"); }} />
         </span>
       </div>
+      {j.stopping && <p className="rq-note rnw-stopping">{t(state === "paused" ? "rnwStoppingPaused" : "rnwStopping")}</p>}
       {state === "stuck" && <p className="rq-note rnw-waits">{t("pausedWaits")}{" "}<button className="btn outline sm rnw-anyway" onClick={() => { void goOnAnyway(j); }}>{t("rnwGoAnyway")}</button></p>}
       {open && <Open j={j} />}
     </li>
