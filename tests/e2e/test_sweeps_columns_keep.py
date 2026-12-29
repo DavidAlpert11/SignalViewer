@@ -66,6 +66,7 @@ def test_save_the_columns_new_study_load_them_and_undo(pg):
     _names(pg, "extra")
     pg.locator(".pl-load-columns").click()
     pg.locator(".su-setup .sw-tpl-item[data-setup='wing columns']").click()
+    pg.wait_for_selector(".su-setup-take:enabled")                                # (the file is read first)
     assert pg.locator(".su-setup-take").inner_text() == "Replace my columns"
     pg.locator(".su-setup-take:enabled").click()
     _names(pg, "kp,wind,miss")
