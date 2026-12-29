@@ -128,7 +128,10 @@ def _opening(study: Dict[str, Any]) -> Tuple[List[Problem], List[Dict[str, str]]
 
 def refuse(study: Dict[str, Any], name: str) -> None:
     """A value of the wrong type: ValueError saying where it is and what to write."""
-    bad = [f"{_place(tuple(at.split('.')))} {what}" for at, what in _opening(study)[0]]
+    # (`launcher.results` written as a folder's name was always read as "the defaults": such a file opened, and still does)
+    lch = study.get("launcher")
+    old = isinstance(lch, dict) and isinstance(lch.get("results"), str)
+    bad = [f"{_place(tuple(at.split('.')))} {what}" for at, what in _opening(study)[0] if not (old and at == "launcher.results")]
     if bad:
         raise ValueError(f"{name} cannot be opened: {'; '.join(bad[:3])}{f' (and {len(bad) - 3} more)' if len(bad) > 3 else ''}. "
                          "Correct the file and open it again.")

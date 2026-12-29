@@ -268,3 +268,9 @@ def test_saving_a_template_says_what_is_not_in_it_and_what_only_this_computer_ha
     path = study_templates.save(str(tmp_path / "tpl"), "t", d, home)
     got = study_templates.left_out(d, path, home)
     assert got["results"] == ["results_old.csv"] and got["rounds"] == 1 and got["only_here"] == ["C:/tools/sim.exe"]
+
+
+def test_results_written_as_a_name_opens_as_it_always_did(tmp_path):
+    path = str(tmp_path / "s.svstudy.json")
+    _write(path, json.dumps({**_plain_study(), "launcher": {"submit": ["sim"], "results": "res"}}))
+    assert studies.load(path).launcher.results.extra == {}
