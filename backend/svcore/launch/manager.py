@@ -18,7 +18,7 @@ from svcore.atomic import atomic_write, read_text
 from svcore.launch import basics, jobs, outside, processes
 
 PYTHONPATH_WAS = "SV_MANAGER_PYTHONPATH"       # the app's own, put back in the manager: the runs' environment is as before
-_MINE: Dict[str, subprocess.Popen] = {}        # study path -> the manager this app started
+_MINE: Dict[str, Tuple[subprocess.Popen, str]] = {}        # study path -> the manager this app started, and its lock's token
 _FOUND: Set[str] = set()                       # studies whose manager was seen running (of this app, or of one that closed)
 _LEFT: Set[str] = set()                        # ... that the user let go on in the background: the app closes without them
 
@@ -78,32 +78,32 @@ def start(path: str, ask: Dict[str, Any]) -> bool:
     file = study_lock.acquire(path)
     if not file:
         return False
+    token = study_lock._HELD[file]
     study_lock.handing(path)
     try:
-        token = study_lock._HELD[file]
         atomic_write(state_file(path), json.dumps({"token": token, "at": time.time(), "ask": ask, "ended": False}))
         env, cwd = way_in()
         with open(state_file(path, "rounds.log"), "wb") as log:
             proc = subprocess.Popen([*basics.study_cli(), "_manage", path, token], cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT, **of_its_own())
     except OSError:
-        study_lock.handed(path, gone=True)
+        study_lock.handed(path, True, token)
         _remove(path)
         raise
     outside.behind(proc.pid)
-    _MINE[path] = proc
+    _MINE[path] = proc, token
     _FOUND.add(path)
     _LEFT.discard(path)
-    threading.Thread(target=_watch, args=(path, proc), daemon=True, name="sweep-manager").start()
+    threading.Thread(target=_watch, args=(path, proc, token), daemon=True, name="sweep-manager").start()
     return True
 
 
-def _watch(path: str, proc: subprocess.Popen) -> None:
+def _watch(path: str, proc: subprocess.Popen, token: str) -> None:
     while proc.poll() is None:
-        if study_lock.handed(path, gone=False):
+        if study_lock.handed(path, False, token):
             proc.wait()                                  # (reaped: a zombie would pass for a runner)
             break
         time.sleep(0.05)
-    study_lock.handed(path, gone=True)
+    study_lock.handed(path, True, token)
 
 
 def entry(path: str, **more: Any) -> Dict[str, Any]:
@@ -119,12 +119,12 @@ def entry(path: str, **more: Any) -> Dict[str, Any]:
 def alive(path: str) -> bool:
     """The app's manager of this study runs now."""
     path = os.path.abspath(path)
-    proc = _MINE.get(path)
-    if proc is not None:
-        if proc.poll() is None:
+    mine = _MINE.get(path)
+    if mine is not None:
+        if mine[0].poll() is None:
             return True
-        study_lock.handed(path, gone=True)
-        if _MINE.get(path) is proc:
+        study_lock.handed(path, True, mine[1])
+        if _MINE.get(path) is mine:
             del _MINE[path]
     if study_lock.manager(path) is None:
         return False

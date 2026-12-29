@@ -302,12 +302,13 @@ def handing(study_path: str) -> None:
     _HANDING.add(lock_file(study_path))
 
 
-def handed(study_path: str, gone: bool) -> bool:
+def handed(study_path: str, gone: bool, token: str) -> bool:
     """In the app: the manager has the lock (forgotten here) - or it ended before it took it (`gone`: let go). True: nothing
-    more to hand over."""
+    more to hand over. token: the one that manager was started with - the one before it may end after the next was started, and
+    its end is not the next one's (it let go of the lock that was on its way: the next found none and ended without a word)."""
     file = lock_file(study_path)
     with _TAKE:
-        if file not in _HANDING:
+        if file not in _HANDING or _HELD.get(file) != token:
             return True
         info = _read(file) or {}
         if info.get("token") == _HELD.get(file) and info.get("pid") == os.getpid():

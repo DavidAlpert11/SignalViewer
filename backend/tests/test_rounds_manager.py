@@ -401,3 +401,27 @@ def test_a_line_opened_says_what_runs_and_what_failed(tmp_path):
     assert client.get("/api/sweeps/running/detail", params={"id": "nothing"}).status_code == 404
     ran(p, "stop_now")
     over(p)
+
+
+def test_the_end_of_the_manager_before_is_not_the_next_ones(tmp_path, monkeypatch):
+    """Run pressed as soon as a round has ended, the process that managed it still closing: its end let go of the lock that was on its way to
+    the next manager, which then ended without a word - "the rounds stopped unexpectedly", and nothing ran (GitHub, one press in a hundred)."""
+    import subprocess
+    p = make(tmp_path, "1:1:9", first=3)
+    ran(p)
+    over(p)
+    before = subprocess.Popen(["true"] if os.name != "nt" else ["cmd", "/c", "exit"])
+    before.wait()
+    real = subprocess.Popen
+
+    def slow(args, *a, **kw):
+        if "_manage" in args:                                      # the lock is taken, the next one is about to be started
+            manager._MINE[os.path.abspath(p)] = before, "the token of the one before"
+            assert manager.alive(p) is False                       # (the page asks)
+            manager._watch(os.path.abspath(p), before, "the token of the one before")
+        return real(args, *a, **kw)
+    with monkeypatch.context() as m:
+        m.setattr(manager.subprocess, "Popen", slow)
+        ran(p)
+    x = over(p)
+    assert not x["error"] and len(x["points"]) == 2, x
