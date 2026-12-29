@@ -38,6 +38,16 @@ def test_foreign_origin_is_refused_even_with_a_loopback_host():
         assert r.status_code == 403, origin
 
 
+def test_a_page_of_another_site_reads_nothing():
+    """A picture or a script in it sends a GET with no Origin."""
+    far = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "no-cors"}
+    assert client.get("/api/sweeps/running?lang=he", headers=far).status_code == 403
+    assert client.post("/api/ping", headers=far).status_code == 403
+    for own in ("same-origin", "same-site", "none"):                       # the app's page, its window, an address typed
+        assert client.get("/api/runs", headers={"Sec-Fetch-Site": own}).status_code == 200, own
+    assert client.get("/nothing-here", headers=far).status_code != 403      # the page itself may be opened by a link
+
+
 def test_same_origin_and_dev_server_origin_are_served():
     for origin in ("http://127.0.0.1:8765", "http://localhost:5173"):
         r = client.post("/api/fs/list", json={"path": "/"}, headers={"Origin": origin})
