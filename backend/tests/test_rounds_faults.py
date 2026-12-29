@@ -124,6 +124,7 @@ def test_4_the_pools_workers_end_with_a_killed_manager(tmp_path):
 def test_5_a_pool_on_windows_is_never_larger_than_it_can_be(monkeypatch):
     asked = []
     monkeypatch.setattr(outside.cf, "ProcessPoolExecutor", lambda **k: asked.append(k["max_workers"]))
+    monkeypatch.setattr(sys, "platform", "linux")
     outside.Outside().pool(128)
     monkeypatch.setattr(sys, "platform", "win32")
     outside.Outside().pool(128)
@@ -133,11 +134,13 @@ def test_5_a_pool_on_windows_is_never_larger_than_it_can_be(monkeypatch):
 def test_6_a_process_number_of_before_a_restart_is_nobody(tmp_path):
     p = make(tmp_path)
     other = os.getppid()                                             # alive now, and not the one that wrote these
+    # (Windows names no start of the computer: there a process's own start time tells it from the one that had its number)
+    born = "another time" if os.name == "nt" else None
     with open(study_lock.lock_file(p), "w") as f:
-        json.dump({"by": "rounds", "pid": other, "host": study_lock.host(), "born": None, "boot": "another start", "token": "t",
+        json.dump({"by": "rounds", "pid": other, "host": study_lock.host(), "born": born, "boot": "another start", "token": "t",
                    "app": {"pid": 999999, "born": None}}, f)
     assert not manager.alive(p) and study_lock.runner(p) is None
-    jobs.write({"id": "old", "study": p, "pid": other, "born": None, "boot": "another start", "host": study_lock.host(), "began": 1, "left": 40})
+    jobs.write({"id": "old", "study": p, "pid": other, "born": born, "boot": "another start", "host": study_lock.host(), "began": 1, "left": 40})
     assert [(e["id"], e["how"]) for e in jobs.entries()] == [("old", "died")]
     with study_lock.running(p):
         pass
