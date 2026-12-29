@@ -160,6 +160,22 @@ def moved(tmp_path, **kw):
     return p, str(tmp_path / "moved" / "night.svstudy.json"), pid
 
 
+@pytest.mark.skipif(os.name != "nt", reason="only Windows holds a folder that a process writes in")
+def test_windows_does_not_let_the_folder_of_one_that_waits_be_moved(tmp_path):
+    """Nothing is lost by it: the study is where it was, waits, and is taken back as any other."""
+    d = tmp_path / "d"
+    d.mkdir()
+    p = make(d, "1:1:3")
+    ran(p, begin={"at": time.time() + 3600})
+    waiting(p)
+    with pytest.raises(PermissionError):
+        os.rename(d, tmp_path / "moved")
+    assert press(p, "stop_now").status_code == 200
+    over(p)
+    assert line(p) is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows does not let it be moved: the test above")
 @pytest.mark.parametrize("by", ["page", "list", "cli"])
 def test_one_whose_folder_was_moved_can_be_taken_back(tmp_path, by):
     p, q, pid = moved(tmp_path)

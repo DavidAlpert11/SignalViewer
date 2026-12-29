@@ -6,9 +6,10 @@ import { useState } from "react";
 import { useT, type TKey } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { Icon } from "../../icons";
-import { loopAction, useStudyPanel } from "../../sweeps/studyStore";
+import { isUnsaved, loopAction, useStudyPanel } from "../../sweeps/studyStore";
 import { notifyError } from "../../sweeps/notify";
 import { useFlowStep, goFlow } from "./FlowNav";
+import { saveStudyDialog } from "./StudyPanel";
 import { useSweeps } from "../../sweeps/state";
 import { CASES, CASE_GROUPS, isTableCase, openCase, type CaseId } from "../../sweeps/cases";
 import { askClean } from "../../sweeps/askClean";
@@ -54,6 +55,8 @@ export default function CaseChecklist() {
   // the case that shows the emptying asks as a study of yours would (the others: their own folder, emptied)
   const run = (a: "next" | "run") => () => {
     void (async () => {
+      // (what the screen wrote into the study meanwhile is saved first: the press was refused with it, and nothing ran)
+      if (isUnsaved() && !(await saveStudyDialog(t, "run"))) return;
       const clean = c.id === "clean_ask" ? await askClean(t, true) : true;
       if (clean !== null) await loopAction(a, clean ?? undefined);
     })().catch(notifyError);
