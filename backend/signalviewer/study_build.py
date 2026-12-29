@@ -478,9 +478,12 @@ def answer_of(s: Any) -> Dict[str, Any]:
 def answer_lines(ans: Dict[str, Any]) -> List[str]:
     from svcore import counted
     b = ans["best"]
-    return [*(["  " + x for x in counted.said(ans)]),
-            f"  best: {', '.join(f'{k}={v}' for k, v in b['values'].items())} ({'no goal is set: the one farthest inside the limits' if ans.get('by_inside') else f"score {b['score']:.4g}"}; {ans['held']} of {ans['of']} meet the limits)" if b else
-            f"  no best: {ans.get('why') or 'no combination meets the limits'}"]
+    out = ["  " + x for x in counted.said(ans)]
+    if not b:
+        return [*out, f"  no best: {ans.get('why') or 'no combination meets the limits'}"]
+    values = ", ".join(f"{k}={v}" for k, v in b["values"].items())
+    by = "no goal is set: the one farthest inside the limits" if ans.get("by_inside") else f"score {b['score']:.4g}"
+    return [*out, f"  best: {values} ({by}; {ans['held']} of {ans['of']} meet the limits)"]
 
 
 def cmd_rounds(a: argparse.Namespace) -> int:

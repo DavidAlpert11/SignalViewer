@@ -538,6 +538,9 @@ def test_up_to_below_what_the_verdict_needs_is_said():
     assert st.adaptive.up_to == 12                                        # said, not changed
     assert montecarlo.describe(montecarlo.from_block({"count": 4, "adaptive": {"up_to": 10}}))["warnings"] == []
     assert montecarlo.warnings(montecarlo.from_block({"count": 4, "mode": "inside", "adaptive": True}))
+    few = montecarlo.warnings(montecarlo.from_block({"count": 4, "statistic": "p90", "adaptive": {"up_to": 8}}))      # the leaders get 8 at most: still too few
+    assert any(x.startswith("8 samples: too few") for x in few)
+    assert any(x.startswith("4 samples: too few") for x in montecarlo.warnings(montecarlo.from_block({"count": 4, "statistic": "p90"})))
 
 
 def test_the_cli_says_the_warning(tmp_path, capsys):

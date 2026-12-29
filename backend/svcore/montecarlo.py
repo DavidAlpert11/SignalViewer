@@ -153,8 +153,9 @@ def warnings(st: Optional[Settings]) -> List[str]:
     if st.adaptive is not None and st.adaptive.up_to < need:
         out.append(f"adaptive.up_to is {st.adaptive.up_to}, but telling the best from the runner-up by the {st.statistic} "
                    f"needs at least {need} samples in common: they can never be told apart - raise up_to to {need} or more.")
-    if st.count < needs(st.chance):
-        out.append(f"{st.count} samples: too few to say that {st.chance * 100:g} % of them meet a limit - at least {needs(st.chance)}.")
+    most = st.adaptive.up_to if st.adaptive is not None and st.per_run else st.count          # (the leading combinations get so many)
+    if most < needs(st.chance):
+        out.append(f"{most} samples: too few to say that {st.chance * 100:g} % of them meet a limit - at least {needs(st.chance)}.")
     if st.adaptive is not None and not st.per_run:
         out.append("adaptive needs mode per_run (more seeds of a combination); with mode inside raise count instead.")
     return out
