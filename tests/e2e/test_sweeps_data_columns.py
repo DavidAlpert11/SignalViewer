@@ -64,6 +64,8 @@ def test_join_on_keys_continue_with_and_reopen(pg, tmp_path):
     goto_folder(pg, pg.env["out"])
     pg.locator(".dialog .fs-row", has_text="joined.svsweep").click(); pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".sw-steps")
+    # the opening is over: its tables come one after the other, and the last one used is shown at the end
+    pg.wait_for_function("document.querySelector('.sw-tbl-pill.on')?.innerText.includes('sim + hw (2)') && window.__svSweeps.idle()")
     _step(pg, "raw")
     if pg.locator(".tp-details-btn").get_attribute("aria-expanded") == "false":      # (Details are as they were left)
         pg.locator(".tp-details-btn").click()
