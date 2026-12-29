@@ -87,3 +87,50 @@ def test_an_absolute_results_folder_and_clean_ask(tmp_path):
     # ... and taking it leaves the study's own folder alone
     mine = se.add_column(se.new_study("mine"), "Kp", "param", "5")
     assert setup_file.take(mine, d, ["run"])["study"]["launcher"]["results"]["dir"] == mine["launcher"]["results"]["dir"]
+
+
+def test_paths_inside_and_beside_the_folder_are_written_relative(tmp_path):
+    home = str(tmp_path / "proj").replace("\\", "/")
+    d = se.new_study("x")
+    d["tables"][0]["paths"] = [home + "/data/r.csv", home + "/next/round_*/collected_T1.csv", str(tmp_path / "shared" / "s.csv").replace("\\", "/"), "/elsewhere/far/a.csv"]
+    d["tables"][0]["params_template_file"] = home + "/p.tpl"
+    d["ready_tables"] = [{"id": "u1", "path": home + "/seed.csv"}]
+    d["launcher"].update(sim_exe=home + "/bin/sim.exe", results={"dir": home + "/out/results_{{round}}"})
+    out = studies.save_edits(home + "/x.svstudy.json", d, None)
+    with open(home + "/x.svstudy.json", encoding="utf-8") as f:
+        saved = json.load(f)
+    assert saved["tables"][0]["paths"] == ["data/r.csv", "next/round_*/collected_T1.csv", "../shared/s.csv", "/elsewhere/far/a.csv"]
+    assert saved["tables"][0]["params_template_file"] == "p.tpl" and saved["ready_tables"][0]["path"] == "seed.csv"
+    assert saved["launcher"]["sim_exe"] == "bin/sim.exe" and saved["launcher"]["results"]["dir"] == "{{study_dir}}/out/results_{{round}}"
+    assert out["saved"] and d["tables"][0]["paths"][0] == home + "/data/r.csv"
+    # moved with its folder to another place, it is found
+    _write(home + "/data/r.csv", "a\n1\n")
+    os.rename(home, str(tmp_path / "moved"))
+    s = studies.load(str(tmp_path / "moved" / "x.svstudy.json"))
+    assert s.table_files(s.tables[0]) == [str(tmp_path / "moved" / "data" / "r.csv")]
+
+
+def test_a_save_over_an_old_file_with_full_paths_is_no_conflict(tmp_path):
+    p = str(tmp_path / "x.svstudy.json")
+    d = se.new_study("x")
+    d["tables"][0]["paths"] = [str(tmp_path / "r.csv")]
+    _write(p, json.dumps(d))                                       # written by an older version: full paths
+    out = studies.save_edits(p, {**d, "name": "y"}, d)
+    assert out["saved"] and out["study"]["tables"][0]["paths"] == ["r.csv"] and out["study"]["name"] == "y"
+
+
+def test_a_saved_view_names_its_table_from_beside_itself(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import prefs
+    from app.main import app
+    monkeypatch.setattr(prefs, "APP_DIR", str(tmp_path / "home"))
+    table = str(tmp_path / "t.csv")
+    doc = {"kind": "signalviewer-sweep", "version": 1, "path": table,
+           "tables": [{"name": "t", "recipe": {"path": table, "merged": [{"path": "/far/away/u.csv"}]}}]}
+    c = TestClient(app, base_url="http://127.0.0.1")
+    r = c.post("/api/sweep/save-text", json={"path": str(tmp_path / "v.svsweep"), "text": json.dumps(doc)})
+    assert r.status_code == 200
+    saved = json.loads((tmp_path / "v.svsweep").read_text(encoding="utf-8"))
+    assert saved["path"] == "t.csv" and saved["tables"][0]["recipe"]["path"] == "t.csv"
+    assert saved["tables"][0]["recipe"]["merged"][0]["path"] == "/far/away/u.csv"

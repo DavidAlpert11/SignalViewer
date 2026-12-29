@@ -554,9 +554,57 @@ def save(s: Study, path: Optional[str] = None) -> str:
     return target
 
 
+def near_path(p: Any, home: str) -> Any:
+    """A full path inside the folder `home` (the study's) or beside it, written from there: the study and its files moved
+    together to another disk or system are found. Anything else - farther, another drive, already relative - as it is."""
+    if not isinstance(p, str) or "{{" in p or not os.path.isabs(p):
+        return p
+    try:
+        rel = os.path.relpath(p, home).replace(os.sep, "/")
+    except ValueError:                                       # another drive
+        return p
+    up = os.path.dirname(home)
+    if rel.startswith("..") and (rel == ".." or rel.startswith("../..") or up == os.path.dirname(up)):     # farther than beside, or the disk's root
+        return p
+    return rel
+
+
+def near_paths(d: Dict[str, Any], path: str) -> Dict[str, Any]:
+    """The study as it is written into `path`: the files it names that are inside its folder or beside it, from there
+    (tables, ready tables, parameters templates, the program, the results folder). `d` is not changed."""
+    if not path or not isinstance(d, dict):
+        return d
+    home = os.path.dirname(os.path.abspath(path))
+
+    def block(b: Dict[str, Any]) -> Dict[str, Any]:
+        return {**b, **{k: near_path(b[k], home) for k in ("params_template_file", "sim_exe") if k in b}}
+
+    out = dict(d)
+    if isinstance(d.get("tables"), list):
+        out["tables"] = [({**block(t), "paths": [near_path(x, home) for x in t["paths"]]} if isinstance(t.get("paths"), list) else block(t))
+                         if isinstance(t, dict) else t for t in d["tables"]]
+    if isinstance(d.get("ready_tables"), list):
+        out["ready_tables"] = [{**x, "path": near_path(x["path"], home)} if isinstance(x, dict) and "path" in x else x for x in d["ready_tables"]]
+    lch = d.get("launcher")
+    if isinstance(lch, dict):
+        lch = block(lch)
+        res = lch.get("results")
+        if isinstance(res, dict) and isinstance(res.get("dir"), str):
+            parts = res["dir"].replace("\\", "/").split("/")
+            i = next((i for i, x in enumerate(parts) if "{{" in x), len(parts))        # the whole folders before a placeholder
+            head = "/".join(parts[:i])
+            rel = near_path(head, home)
+            if rel != head:
+                lch["results"] = {**res, "dir": "/".join(["{{study_dir}}", *([] if rel == "." else [rel]), *parts[i:]])}
+        out["launcher"] = lch
+    return out
+
+
 def portable(d: Dict[str, Any], path: str, was: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """The program's folder written from the study's own when it is inside it or beside it (`{{study_dir}}/../bin`): copied
-    together, the copy runs its own program. Only one chosen now - was: the study before, whose folder stays as it says."""
+    """The paths written from the study's own folder (`near_paths`), and the program's folder from it when it is inside
+    it or beside it (`{{study_dir}}/../bin`): copied together, the copy runs its own program. The program's folder only
+    when chosen now - was: the study before, whose folder stays as it says."""
+    d = near_paths(d, path)
     def folder(x: Any) -> Any:
         wd = ((x or {}).get("launcher") or {}).get("workdir")
         return wd.get("folder") if isinstance(wd, dict) else None
@@ -584,10 +632,11 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
     target = os.path.abspath(path)
     with study_lock.writing(target):
         mine = portable(mine, target, base)
+        base = near_paths(base, target) if base is not None else None          # (compared as they are written)
         s = loads(json.dumps(mine), target)
         try:
             now = read_text(target) if base is not None else None
-            theirs = _plain(now) if now is not None else None
+            theirs = near_paths(_plain(now), target) if now is not None else None
         except (OSError, ValueError):
             now = theirs = None
         if theirs is not None and base is not None:
