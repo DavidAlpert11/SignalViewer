@@ -111,5 +111,7 @@ export const he: typeof en = {
   svLocateTitle: "התיקייה עם הקבצים החסרים", svFound: "נמצאו {n} מתוך {of}. שמירה של המחקר תקבע את זה.", svNoneFound: "אף אחד מהקבצים החסרים לא נמצא ב-{folder}.",
   svNotIn: "אין בה: {list}.", svOnlyHere: "רק במחשב הזה: {list}", svRounds1: "הסבב שלה", svRoundsN: "{n} הסבבים שלה",
   svAll: "כל המחקרים שלי", svAllFind: "חיפוש לפי שם או תיקייה", svAllNone: "אין מחקר מתאים.",
+  svKindStudy: "קובץ מחקר", svKindView: "תצוגה של טבלה",
+  svBecame: "עם טבלה שנייה זה נהיה מחקר עם קובץ משלו. שמירה כותבת את הקובץ הזה; התצוגה השמורה נשארת כמו שהיא.",
   svTypo: "לא מוכר. התכוונת ל-{meant}?", svTypoThere: "{meant} כבר מוגדר.", svUse: "להשתמש ב-{meant}", svKeep: "להשאיר כמו שהוא",
 };

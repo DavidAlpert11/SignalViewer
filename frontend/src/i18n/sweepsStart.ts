@@ -119,5 +119,7 @@ export const en = {
   svLocateTitle: "The folder with the missing files", svFound: "Found {n} of {of}. Save the study to keep it.", svNoneFound: "None of the missing files is in {folder}.",
   svNotIn: "Not in it: {list}.", svOnlyHere: "Only on this computer: {list}", svRounds1: "its round", svRoundsN: "its {n} rounds",
   svAll: "All my studies", svAllFind: "Search by name or folder", svAllNone: "No study matches.",
+  svKindStudy: "Study file", svKindView: "View of a table",
+  svBecame: "With a second table this is now a study with its own file. Save writes that file; the saved view stays as it is.",
   svTypo: "not known. Did you mean {meant}?", svTypoThere: "{meant} is set already.", svUse: "Use {meant}", svKeep: "Keep it",
 };

@@ -234,7 +234,8 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
   // ([[sweep]]: a study file's answer while one is open, else the table's)
   const studyReport: MenuItem = { label: t("swReportMenu"), run: () => { void putInReport(); } };
   const saveAs: MenuItem = { label: t("swSaveStudyAs"), run: () => { void saveStudyAsNew(t); } };
-  const kept: MenuItem[] = !study && !common ? [] : [{ label: t("swSaveStudy"), keys: "Ctrl+S", run: () => saveStudy(t) }, saveAs,
+  // B4: which kind is in hand - a study with a file of its own, or the view of one table
+  const kept: MenuItem[] = !study && !common ? [] : [{ label: t(savesStudyFile(st) ? "svKindStudy" : "svKindView"), heading: true, run: () => {} }, { label: t("swSaveStudy"), keys: "Ctrl+S", run: () => saveStudy(t) }, saveAs,
     !study || on ? studyReport : { ...studyReport, disabled: !study.answer }];
   // SWP-3: templates and files for others, under a title of their own, each with a line of what is in the file
   const demo = useStudyPanel.getState().demo;
