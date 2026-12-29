@@ -23,10 +23,11 @@ export const jumpsSaid = (t: TFn, p: LoopProgress | null | undefined): string =>
 
 /** "temp <= 80 is moved mostly by power (66 %) and cool (27 %)". */
 export function movesSaid(t: TFn, lang: "en" | "he", p: LoopProgress | null | undefined): string[] {
-  return (p?.estimates?.moves ?? []).map((m) => {
-    const by = m.by.map((x) => t("lpMovesBy", { name: marked`\u2068${x.name}\u2069`, pct: fmtNum(Math.round(x.part * 100), lang) }));
-    return t("lpMoves", { limit: marked`\u2066${m.limit}\u2069`, by: by.length > 1 ? t("lpAnd", { a: by.slice(0, -1).join(", "), b: by[by.length - 1] }) : by[0] });
-  });
+  return (p?.estimates?.moves ?? []).map((m) => movedBy(t, lang, m.limit, m.by));
+}
+export function movedBy(t: TFn, lang: "en" | "he", limit: string, of: { name: string; part: number }[]): string {
+  const by = of.map((x) => t("lpMovesBy", { name: marked`\u2068${x.name}\u2069`, pct: fmtNum(Math.round(x.part * 100), lang) }));
+  return t("lpMoves", { limit: marked`\u2066${limit}\u2069`, by: by.length > 1 ? t("lpAnd", { a: by.slice(0, -1).join(", "), b: by[by.length - 1] }) : by[0] });
 }
 
 /** "The estimates foretell temp <= 80 well, rise poorly" - by what they foretold of runs left out. */

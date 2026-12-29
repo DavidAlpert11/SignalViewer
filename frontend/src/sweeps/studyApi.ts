@@ -3,7 +3,7 @@
 import { call } from "../api";
 import type { FromTable } from "./setup";
 import type { ConclusionHead } from "./model";
-import type { NoResult, CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, StartedOver, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq, MissingFile, Typo } from "./studyTypes";
+import type { Knows, NoResult, CleanPreview, CommandPreview, EditedRuns, RoundTable, SentTable, TryRun, LoopMore, RoundReport, CommonResult, DemoProgress, StartedOver, LoopProgress, LauncherStatusResult, LauncherSubmitResult, NextRunsResult, RoundPick, PoolSummary, Study, StudyReq, MissingFile, Typo } from "./studyTypes";
 
 /** C2: each table's files by round, and the history's rounds (the navigator's Tables). */
 export interface StudyTables {
@@ -69,6 +69,8 @@ export const studyApi = {
   copyWrapper: (study_path: string) => call<{ path: string; existed: boolean }>("/api/sweeps/study/wrapper", { study_path }),
   mapping: (paths: Record<string, string[]>) =>
     call<{ columns: Record<string, string[]>; roles: Record<string, Record<string, string>>; mapping: { table: string; column: string; name: string; score: number }[] }>("/api/sweeps/mapping", { paths }),
+  /** FIN-1: what the search's estimates know of the runs (svcore/what_matters.py); null: the app does not search this study */
+  knows: (req: StudyReq) => call<Knows | null>("/api/sweeps/study/knows", req),
   head: (req: StudyReq) => call<{ head: ConclusionHead | null; best?: Record<string, number | string> | null }>("/api/sweeps/study/head", req),
   common: (req: StudyReq) => call<CommonResult>("/api/sweeps/common", req),
   runs: (req: StudyReq, table: string, rows: number[]) =>

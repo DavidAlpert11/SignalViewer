@@ -1,6 +1,7 @@
 """FIN-1 C5, B5, B3, B6: what Results says the estimates know, on functions whose answer is known. The numbers are measured, not tuned to: a promise that
 breaks here is a fault of svcore/what_matters.py."""
 import dataclasses
+import json
 import time
 
 import numpy as np
@@ -120,11 +121,11 @@ def test_parameters_that_only_add_up_are_never_said_to_work_together(n):
             assert k._together(k._places()) is None
 
 
-def test_two_that_matter_together_are_said():
+def test_two_that_matter_together_are_said_and_the_answer_is_plain_json():
     for seed in range(6):
         x, _ = _draw(seed, 60, 4)
         k = _known(x, 3 * (x[:, 0] - 0.5) * x[:, 1] + 0.5 * x[:, 1])
-        r = k._together(k._places())
+        r = json.loads(json.dumps(k.said()))["together"]
         assert (r["a"], r["b"], r["only"]) == ("p1", "p0", True) and 0.15 < r["part"] < 0.35
 
 

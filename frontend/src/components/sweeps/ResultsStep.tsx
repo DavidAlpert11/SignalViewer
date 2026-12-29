@@ -17,7 +17,8 @@ import { notify, notifyError } from "../../sweeps/notify";
 import type { MoreGroup } from "../../sweeps/more";
 import { pictureOf, viewOf } from "../../sweeps/pictureOf";
 import { setBetween, shutIn } from "../../sweeps/between";
-import { foretoldSaid, hardlySaid, jumpsSaid, movesSaid, widened, withinSaid } from "../../sweeps/knownSaid";
+import { foretoldSaid, hardlySaid, jumpsSaid, widened, withinSaid } from "../../sweeps/knownSaid";
+import { useKnows } from "../../sweeps/knows";
 import { recordHow, recordingsOf, recordRuns } from "../../sweeps/record";
 import { useNextTable } from "../../sweeps/roundTable";
 import { nextSaid } from "../../sweeps/nextSaid";
@@ -56,6 +57,7 @@ import PlacesList from "./PlacesList";
 import { ScenarioPicture } from "./ScenarioPicture";
 import SetsTable from "./SetsTable";
 import { saveStudyDialog } from "./StudyPanel";
+import WhatMatters from "./WhatMatters";
 import WhyRuns from "./WhyRuns";
 import { ChoicesPanel, GoalsPanel, JournalPanel, SplitPanel, WhyPanel } from "./ResultsPanels";
 
@@ -67,7 +69,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const failed = useStudyPanel((x) => (fileOf(study) ? x.loopProgress?.failed_round ?? null : null));
   const loop = useStudyPanel((x) => (fileOf(study) ? x.loopProgress : null));
   const file = useStudyPanel((x) => (fileOf(study) ? x.study : null));
-  const nextTable = useNextTable(0);
+  const nextTable = useNextTable(0), knows = useKnows(canRun(study), a?.sets);
   const { panel, line, along = "", page, choosing } = useScreen(study.tableId);
   // *What if…?*: of this answer only - its combinations are numbers of one answer
   const [what, setWhat] = useState<{ at: unknown; w: WhatIf } | null>(null);
@@ -90,7 +92,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
     const clean = await askClean(t, true);
     if (clean === null) return;
     await loopAction("next", clean ?? undefined, { manual: { sets } });
-    if (!useStudyPanel.getState().error) { notify(t(done === "nb" ? "rvNbSent" : "rvAgainSent", { n: sets.length })); goFlow("next"); }
+    if (!useStudyPanel.getState().error) { notify(t(done === "nb" ? "rvNbSent" : done === "check" ? "kwSent" : "rvAgainSent", { n: sets.length })); goFlow("next"); }
   })().catch(notifyError); };
   // the neighbours of the one the headline is about that nobody ran: the sentence says how many, this runs them
   const about = c?.chosen && c.head?.mark === "chosen" ? (c.chosen.now as unknown as ConclusionPlace | null) : c?.places[0];
@@ -201,7 +203,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
       : t("lpOnly", { name: x.name, list: x.values.map((v) => val(v)).reduce((a, b, i, all) => (i === 0 ? b : i === all.length - 1 ? t("lpAnd", { a, b }) : `${a}, ${b}`), "") })}{" "}
       <button className="btn outline sm" data-act="search-between" onClick={() => { setBetween(x.name, true); notify(t("lpBetweenOn", { name: x.name })); }}>{t("lpSearchBetween")}</button></span>)}
   </div>;
-  const known = runs ? [...movesSaid(t, lang, loop), foretoldSaid(t, loop, q.goal?.column ?? "")].filter(Boolean) : [];
+  const known = runs ? [foretoldSaid(t, loop, q.goal?.column ?? "")].filter(Boolean) : [];
   const [one, two] = head.lines, worth = [...known, ...(old ? [t("rhPageOld", { time: page!.time, what: old })] : []), ...head.more, ...(splitOn ? [splitOn] : [])];
   return (
     <AnswerFrame step="results" testId={state === "none_holds" ? "sw-best-none" : c?.best && !lacks ? "sw-best" : undefined} above={<CheckedLine {...checked} />} banner={banner} below={<CheckedBody {...checked} notes={head.notes} told={TOLD[head.state]} />} mark={head.mark} tone={head.tone} title={head.title}
@@ -224,6 +226,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
                 </section>}
               <aside className="fr-side">
                 {state === "by_scenario" ? <MissedCard study={study} whole={(c?.by_table?.rows.length ?? 0) > 1} /> : !c && !error ? null : <PlacesList study={study} c={c} closer={apart ? closerOf(closerWay(c?.next), "★", "linklike") : null} />}
+                {knows && !loop?.running && c && <WhatMatters study={study} k={knows} onCheck={runs && !nextTable.busy ? (sets) => send(sets, "check")() : undefined} />}
                 {a.monteCarlo && <div className="fr-card"><McVerdict study={study} /></div>}
                 <AskLines study={study} c={c} asked={asked} setAsked={setAsked} />
                 {(worth.length > 0 || !study.studyTable) && <div className="fr-card fr-worth" data-testid="sw-worth"><h2>{t("rhWorth")}</h2>{worth.map((x, i) => <p key={i}>{x}</p>)}<ReadAsLine study={study} /></div>}

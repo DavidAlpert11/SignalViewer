@@ -137,7 +137,7 @@ class Knows:
             return None
         alone = [max(0.0, 1 - float(both[k].sum()) / max(whole[k], 1e-12)) for k in (i, j)]       # of all it does, what it does by itself
         a, b = (i, j) if alone[0] <= alone[1] else (j, i)
-        return {"a": self.names[a], "b": self.names[b], "part": round(part, 3), "only": min(alone) < ALONE}
+        return {"a": self.names[a], "b": self.names[b], "part": round(part, 3), "only": bool(min(alone) < ALONE)}
 
     # ---------------------------------------------- how sure the best is
     def _alike(self) -> Optional[Dict[str, Any]]:
