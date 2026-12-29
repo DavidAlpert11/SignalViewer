@@ -417,6 +417,11 @@ export const COMMANDS: Command[] = [
   { id: "startpage", labelKey: "startPage", group: "hHelp", run: set({ area: "recordings", startOpen: true }) },
   // SC: the Sweeps area's Scenarios control (Next runs ▸ The next round) - from any area
   { id: "sw-scenarios", labelKey: "cmd_sw-scenarios", group: "areaSweeps", everywhere: true, run: () => requestPlace("scenarios") },
+  // FIN-1 B1: File ▾ Compare with another study… (the Sweeps area loads it)
+  { id: "sw-compare-studies", labelKey: "cmd_sw-compare-studies", group: "areaSweeps", everywhere: true, run: () => {
+    useApp.setState({ area: "sweeps", startOpen: false });
+    void import("./sweeps/compareStudies").then((m) => m.compareWithAnother());
+  } },
   { id: "keys", labelKey: "setKeysOpen", group: "hHelp", icon: "Keyboard", everywhere: true, run: set({ settingsOpen: true, settingsSection: "keys" }) },
   { id: "guide", labelKey: "menuGuide", group: "hHelp", icon: "Keyboard", keys: "F1", everywhere: true, run: set({ guideOpen: true }) },
   { id: "help", labelKey: "shortcuts", group: "hHelp", icon: "Keyboard", keys: "?", everywhere: true, run: set({ helpOpen: true }) },

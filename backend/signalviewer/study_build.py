@@ -24,6 +24,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from svcore import study_check                      # (nothing but the standard library)
 
+from . import study_compare_text                    # (as light)
+
 EXIT_OK, EXIT_ERROR = 0, 1
 CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False), "go_on_without": ("gone_on_without", True)}
 REPORT_WORDS = {
@@ -537,6 +539,15 @@ def cmd_rounds(a: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def cmd_compare(a: argparse.Namespace) -> int:
+    from svcore.study_compare import compare
+    out = compare([{"path": p} for p in [a.study, *a.others]])
+    if not a.points:
+        out["picture"].pop("params")
+    _out(a, out, study_compare_text.lines(out))
+    return EXIT_ERROR if sum(not x["error"] for x in out["studies"]) < 2 else EXIT_OK
+
+
 def cmd_choose(a: argparse.Namespace) -> int:
     """T: the decision, kept on the study - a combination that was run, and why in the user's words."""
     from svcore import study as studies
@@ -906,6 +917,11 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
         p.add_argument(flag, action="append", type=int, metavar="ROUND", help=text)
     p.add_argument("--count", action="append", metavar="ROUNDS", help="compute on exactly these rounds: 1-5,9,10 (also: all, last 3, \"not 3\")")
     p.add_argument("--out", help="write every round's runs to this CSV (a `round` column; several tables: a file each)")
+    p = add("compare", cmd_compare, "two or three studies side by side: what differs in them, the best of each with every result and limit, and which is better - "
+            "said only when their goals and limits are the same, else why not; nothing is changed")
+    p.add_argument("study", help="the first .svstudy.json file: the others are held against it")
+    p.add_argument("others", nargs="+", metavar="OTHER", help="one or two more .svstudy.json files")
+    p.add_argument("--points", action="store_true", help="with --json: every combination's goal along each parameter too")
     p = add("choose", cmd_choose, "keep the decision on the study: the combination chosen and why, in the user's own words (never write the reason for them)")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("set", metavar="SET", help="best, 2 or 3 (the places of study-show's conclusion), or every input's value: gain=2,delay=0.1; none: take it back")
