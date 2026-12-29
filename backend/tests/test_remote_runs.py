@@ -130,7 +130,7 @@ def gone(pid):
 
 
 def managers(far):
-    out = subprocess.run(["ps", "-eo", "pid,args"], capture_output=True, text=True).stdout
+    out = subprocess.run(["ps", "-ww", "-eo", "pid,args"], capture_output=True, text=True).stdout
     return [x for x in out.splitlines() if "_manage" in x and str(far["mnt"]) in x]
 
 

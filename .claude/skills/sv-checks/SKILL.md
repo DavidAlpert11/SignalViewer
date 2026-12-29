@@ -32,7 +32,7 @@ Start it in the background and read its log. `--ref HEAD~1`: what counts as the 
 |---|---|---|
 | core | the tests that add most lines per second, chosen by a measured run; a test that run did not know is in core | every change (`pytest --layer core`) |
 | the area | the test files that know what changed (`python tools/arch.py tests` names them, the e2e files too) | every change (quick_check adds them) |
-| all | every test | `quick_check.py --all`; every night on three systems (`nightly.yml`); a release (`build.yml`) |
+| all | every test | `quick_check.py --all`; on three systems by hand before a release (`nightly.yml`); a release (`build.yml`) |
 | system | the tests that start real programs, the updates, the packages (inside all; some are in core) | a change to those (`pytest --layer system`) |
 
 `tools/test_layers.json` (the layers, each file's seconds) and `tools/test_map.json` (which test knows which function) are made by one

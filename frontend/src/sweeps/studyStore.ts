@@ -546,6 +546,8 @@ export async function followWholeTables(): Promise<void> {
 const ROUND_IN_MS = 12000;
 /** A value being typed: the screen does not change under it. */
 const typing = (): boolean => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "") && !document.activeElement?.matches("[type=checkbox], [type=radio]");
+let brought = "";                          // the round whose end brought the person to Results: he is not brought twice (its last files may still land)
+const roundOfNow = (k: number): string => `${doc}|${get().path}|${k}`;
 /** Every round ends in Results by itself (SF, the owner, 2026-12-23; SR11 before it): a round came back and no more are
  *  coming - who waits on Run or Results sees every round's runs in Results at once. Who went to another step meanwhile,
  *  or is typing the next round's values, gets a notice with *Show in Results*; so does everyone while more rounds come. */
@@ -555,8 +557,10 @@ async function laterResultsIn(running: boolean, asked: number, came: boolean, ga
   const one = s.study.tables.length === 1;
   const show = async () => { const go = goFlowAfter("results"); await showStudyTable(s.study!.tables[0].id); go(); };
   const waiting = (stepNow() === "next" || stepNow() === "results") && onStudy(useSweeps.getState()) && !typing();
+  if (!running && brought === roundOfNow(last.round) && stepNow() === "next") return;      // (he has seen it, and went back to Run)
   if (!running && one && waiting && flowAsked().n === asked) {         // a step clicked since the round came back wins
     // (another table is open and none of the study's is: its own is opened first - Results stood empty under "shown in Results")
+    brought = roundOfNow(last.round);
     if (useSweeps.getState().active < 0) { await show(); if (stepNow() === "results") sayRound(true); return; }
     goFlow("results");                                                   // (at once: the table was read with this round already - a jump after a wait took a person who had gone on to Run back)
     sayRound(true);
@@ -595,10 +599,11 @@ async function firstResultsIn(): Promise<void> {
     const now = flowAsked();
     // a step clicked while it was read: where that click went stays (not put back to where the round started)
     const back = now.n !== was ? now.part ?? part : part;
-    // on Run, or a step with nothing in it yet (EV0b), the round's table is shown; elsewhere the user stays where they are
-    if ((back === "setup" || !PLAN_PARTS.includes(back)) && !(first && back === "run" && !typed)) useSweeps.setState({ part: back });
+    // on Run, or a step with nothing in it yet (EV0b), the round's table is shown; elsewhere - and on Run too, when he pressed it meanwhile - the user stays where they are
+    if ((back === "setup" || !PLAN_PARTS.includes(back)) && !(first && back === "run" && !typed && now.n === was)) useSweeps.setState({ part: back });
     const onResults = useSweeps.getState().part === "table";
     if (onResults) useSweeps.getState().setView({ step: "results" });
+    if (onResults) brought = roundOfNow(get().loopProgress?.last?.round ?? 0);
     sayRound(onResults, () => goFlow("results"));
     return;
   }

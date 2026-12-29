@@ -213,3 +213,35 @@ def test_the_replaced_studys_results_stay_its_own(tmp_path):
     assert launcher.read_dir(now, now.tables[0].id, 1) != where and len(now.history) == 1
     assert {f: open(os.path.join(where, f)).read() for f in before} == before
     assert len(sweeps_common.rank(S.load(r["kept"]))["rows"]) == 3
+
+
+def test_a_lock_being_taken_is_not_another_threads_dead_one(tmp_path, monkeypatch):
+    """A lock on its way to a manager (`hand`): the app's look at the study (settle) at that moment took it for one left behind - the file is made a
+    moment before this process remembers it - or shared it and let go of it as it left. The manager found none and ended without a word."""
+    study = str(tmp_path / "x.svstudy.json")
+    real, seen = study_lock._create, []
+
+    def look():
+        study_lock.clear_dead(study)
+        try:
+            with study_lock.running(study):
+                seen.append("in")
+        except study_lock.StudyBusy:
+            seen.append("busy")
+
+    def slow(file, info):
+        made = real(file, info)
+        if made and threading.current_thread() is threading.main_thread():
+            th = threading.Thread(target=look, daemon=True)
+            th.start()
+            th.join(1.0)
+        return made
+    monkeypatch.setattr(study_lock, "_create", slow)
+    file = study_lock.acquire(study, hand=True)
+    token = study_lock._HELD[file]
+    monkeypatch.undo()
+    end = time.monotonic() + 5
+    while not seen and time.monotonic() < end:
+        time.sleep(0.02)
+    assert seen == ["busy"] and (study_lock._read(file) or {}).get("token") == token
+    assert study_lock.handed(study, True, token) and not os.path.exists(file)

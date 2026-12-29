@@ -32,6 +32,7 @@ WRITE_STALE_S = 15.0                      # a save takes milliseconds: a write l
 _HELD: Dict[str, str] = {}                # lock file -> token, held by this process
 _IN: Dict[str, int] = {}                  # lock file -> how many blocks of this process are inside `running`
 _TAKE = threading.Lock()                  # one thread at a time takes or lets go
+_MAKE = threading.RLock()              # a lock file and what this process remembers of it (_HELD) change together
 _HANDING: set = set()                     # lock files this process took for a manager it starts, until the manager has them
 MANAGER = "rounds"                        # `by` of the app's manager process (svcore/launch/manager.py)
 _GUARD = threading.Lock()
@@ -214,7 +215,8 @@ def _dead(file: str, info: Dict[str, Any]) -> bool:
         return True
     pid = int(info["pid"])
     if pid == os.getpid():
-        return _HELD.get(file) != info.get("token")
+        with _MAKE:                                          # (made by another thread this moment, and not remembered yet: it was taken for a dead one's)
+            return _HELD.get(file) != info.get("token")
     if not _pid_alive(pid):
         return True
     born = _born(pid)
@@ -297,11 +299,6 @@ def take_over(study_path: str, token: str) -> None:
     _HELD[file] = token
 
 
-def handing(study_path: str) -> None:
-    """In the app: the lock just taken is for a manager being started."""
-    _HANDING.add(lock_file(study_path))
-
-
 def handed(study_path: str, gone: bool, token: str) -> bool:
     """In the app: the manager has the lock (forgotten here) - or it ended before it took it (`gone`: let go). True: nothing
     more to hand over. token: the one that manager was started with - the one before it may end after the next was started, and
@@ -342,18 +339,22 @@ def clear_dead(study_path: str) -> None:
         _remove_dead(file, info)
 
 
-def acquire(study_path: str, round_: Optional[int] = None, token: Optional[str] = None, by: Optional[str] = None) -> str:
+def acquire(study_path: str, round_: Optional[int] = None, token: Optional[str] = None, by: Optional[str] = None, hand: bool = False) -> str:
     """Take the study for running; raises StudyBusy when another program has it. Returns what `release` takes. token, by: of a
-    manager another computer asked for (launch/remote.py), which is known there by them."""
+    manager another computer asked for (launch/remote.py), which is known there by them. hand: it is for a manager about to be
+    started (`handed`)."""
     file = lock_file(study_path)
     token = token or f"{os.getpid()}-{time.time_ns()}"
     info = {"by": by or who(), "pid": os.getpid(), "host": host(), "born": _born(os.getpid()), "boot": boot(), "at": time.time(), "token": token,
             "since": datetime.datetime.now().isoformat(timespec="seconds"), "round": round_}
     for _ in range(100):
         try:
-            if _create(file, info):
-                _HELD[file] = token
-                return file
+            with _MAKE:
+                if _create(file, info):
+                    _HELD[file] = token
+                    if hand:
+                        _HANDING.add(file)
+                    return file
         except PermissionError:                              # Windows: the file is being deleted this moment
             time.sleep(0.05)
             continue
@@ -375,6 +376,11 @@ def acquire(study_path: str, round_: Optional[int] = None, token: Optional[str] 
 
 
 def release(file: str) -> None:
+    with _MAKE:                                              # (what is unlinked is the file that was read, not one another thread made since)
+        _release(file)
+
+
+def _release(file: str) -> None:
     token = _HELD.pop(file, None)
     stop = file[: -len(".running")] + ".stop"
     if (_read(stop) or {}).get("token") in (None, token):    # asked of this run: it has ended (another's is that one's: remote.py)
@@ -396,12 +402,15 @@ def release(file: str) -> None:
 @contextmanager
 def running(study_path: str, round_: Optional[int] = None) -> Iterator[None]:
     """Hold the study while running it. A block of this process that holds it already (this thread's or another's: a round and
-    a recording asked at one moment) shares it; the last one out lets go."""
+    a recording asked at one moment) shares it; the last one out lets go. A lock on its way to a manager is nobody's to share: a look
+    at the study (loop.settle) that did let go of it as it left, and the manager, finding none, ended without a word."""
     if not study_path:
         yield
         return
     file = lock_file(study_path)
     with _TAKE:
+        if file in _HANDING:
+            raise StudyBusy({**(_read(file) or {}), "file": file})
         mine = file in _HELD or bool(acquire(study_path, round_))
         if mine:
             _IN[file] = _IN.get(file, 0) + 1

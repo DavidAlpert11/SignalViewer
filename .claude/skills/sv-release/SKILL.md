@@ -8,7 +8,7 @@ description: Prepare a Signal Viewer release (the owner tags) - the version in f
 The owner tags; an agent prepares. Never change the version unless the owner asks for a release. Rules: `/CLAUDE.md`
 "Releasing". Steps:
 
-0. **The last night was green** (Actions -> nightly: the whole backend on three systems and on Python 3.9, the checks, the numbers, the whole
+0. **One full run on GitHub is green, of the last commit** (Actions -> nightly, by hand: the whole backend on three systems and on Python 3.9, the checks, the numbers, the whole
    e2e, the site). Commits after it: `gh workflow run nightly` once more (about half an hour). A red one is fixed before the tag: the tag's
    build would stay a preview for the same reason.
 1. **Checks here** - `python tools/quick_check.py --all`, green; the e2e files of the last changes (skill `sv-checks`).

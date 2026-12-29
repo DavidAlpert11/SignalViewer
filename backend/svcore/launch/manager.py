@@ -71,15 +71,26 @@ def of_its_own() -> Dict[str, Any]:
     return own
 
 
+def _acquire(path: str) -> str:
+    """The study's lock. This app's own look at the study (loop.settle) may have it for a moment: waited for, it is no round that runs."""
+    end = time.monotonic() + 10
+    while True:
+        try:
+            return study_lock.acquire(path, hand=True)
+        except study_lock.StudyBusy as e:
+            if e.info.get("pid") != os.getpid() or e.info.get("host") != study_lock.host() or time.monotonic() > end:
+                raise
+            time.sleep(0.05)
+
+
 def start(path: str, ask: Dict[str, Any]) -> bool:
     """Take the study's lock and start its manager, which takes the lock over. Raises study_lock.StudyBusy (another program
     has the study) and OSError (it could not be started). False: a folder no lock can be made in - nothing was started."""
     path = os.path.abspath(path)
-    file = study_lock.acquire(path)
+    file = _acquire(path)
     if not file:
         return False
     token = study_lock._HELD[file]
-    study_lock.handing(path)
     try:
         atomic_write(state_file(path), json.dumps({"token": token, "at": time.time(), "ask": ask, "ended": False}))
         env, cwd = way_in()
