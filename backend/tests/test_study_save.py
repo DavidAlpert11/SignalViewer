@@ -233,3 +233,9 @@ def test_the_studies_that_come_with_the_app_say_nothing(tmp_path):
     for f in [f for f in files if str(f).endswith(".svstudy.json")]:
         studies.load(f)
         assert study_check.typo_notes(f) == [], f
+
+
+def test_a_choice_that_is_read_safely_does_not_stop_a_file_from_opening(tmp_path):
+    path = str(tmp_path / "s.svstudy.json")
+    _write(path, json.dumps({**_plain_study(), "column_order": "wind", "not_counted": 3, "assumed": "x"}))
+    assert studies.load(path).extra["column_order"] == "wind"

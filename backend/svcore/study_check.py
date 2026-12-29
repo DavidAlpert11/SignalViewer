@@ -22,6 +22,9 @@ from typing import Any, Dict, List, Optional, Tuple
 SCHEMA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "study.schema.json")
 Problem = Tuple[str, str]                   # where (dotted), what
 NEAR = 0.8                                  # how close an unknown key is to a known one to be a typed mistake
+# choices of the top level that are read safely (another value is "not made"): such a file opened before, and still does
+READ_SAFELY = ("column_order", "not_counted", "by_number", "left_out", "gone_on_without", "tables_not_counted", "assumed", "prefer",
+               "chosen", "set_aside", "unanswered")
 
 _WORDS = {"object": "an object {...}", "array": "a list [...]", "string": "a text", "boolean": "true or false", "null": "null",
           "integer": "a whole number", "number": "a number"}
@@ -119,7 +122,7 @@ def _opening(study: Dict[str, Any]) -> Tuple[List[Problem], List[Dict[str, str]]
     near: List[Dict[str, str]] = []
     if isinstance(study.get("history"), list):        # the engine writes the rounds: they are not walked run by run
         study = {**study, "history": []}
-    _walk(study, schema(), (), out, near)
+    _walk({k: v for k, v in study.items() if k not in READ_SAFELY}, schema(), (), out, near)
     return out, near
 
 
