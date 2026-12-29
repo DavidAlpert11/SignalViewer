@@ -102,8 +102,9 @@ class Knows:
 
     def _parts(self, e: Optional[steer.Estimate], share: Optional[float], at: Tuple[np.ndarray, List[np.ndarray]]) -> Dict[str, Any]:
         """Each parameter's part of 1 (Steer.moves' measure: how much changes when it alone is another), the largest first."""
-        if e is None or share is None or share < SAYS:
-            return {"by": [], "why": "few" if len(self.kn.rows) < max(2 * FEWEST, 5 * len(self.names)) else "same" if e is None else "weak"}
+        few = len(self.kn.rows) < max(2 * FEWEST, 5 * len(self.names))             # (of nothing but noise one in eight foretells SAYS by chance then)
+        if e is None or share is None or share < (GOOD if few else SAYS):
+            return {"by": [], "why": "few" if few else "same" if e is None else "weak"}
         here = self._value(e, at[0])
         by = np.array([float(np.mean((self._value(e, x) - here) ** 2)) for x in at[1]])
         if not by.sum() > 0:

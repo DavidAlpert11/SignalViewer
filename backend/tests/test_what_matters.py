@@ -53,6 +53,16 @@ def test_it_says_why_it_says_nothing():
     assert _known(x, x[:, 0], np.full((80, 1), -1.0)).said()["matters"][1]["why"] == "same"           # every run says the same of that limit
 
 
+def test_nothing_but_noise_moves_nothing():
+    said = 0
+    for seed in range(40):
+        for n, d in ((8, 4), (12, 6), (40, 4)):
+            x, rng = _draw(seed, n, d)
+            k = _known(x, rng.normal(size=n))
+            said += bool(k._parts(k.goal, k.goal_share, k._places())["by"])
+    assert said <= 0.05 * 120, said
+
+
 def _two(n):
     x, _ = _draw(3, n, 2)
     return x, x[:, 0]
