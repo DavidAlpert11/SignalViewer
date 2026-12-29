@@ -72,6 +72,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
                 was = f.read()
         calls.write_numbers({nums["file"]: {nums["key"]: nums["value"]}}, num["format"])
     old = {f: basics._stat(f) for f in places._result_files(s, out_dir)}      # (a file of an earlier try that could not be deleted)
+    beside = trial.beside(whole, *asked)
     t0 = outside.now()
     code = processes._run_process(run["command"], run["cwd"], os.path.join(rdir, "submit.log"), os.path.abspath(rdir), "try", limit,
                         env=processes._cli_env() if processes._is_cli(run["command"]) else None, tree=True, shown=basics.run_settings(s)["shown"])
@@ -95,7 +96,7 @@ def try_run(s: studies.Study, r: studies.Round, p: studies.Proposal) -> Dict[str
             "rows": len(df), "columns": [str(c) for c in df.columns],
             "sample": [[None if pd.isna(v) else str(v) for v in row] for row in df.head(3).itertuples(index=False)],
             "missing_outputs": [c for c in outputs if c not in df.columns or df[c].isna().all()] if len(df) else []}
-    return {**out, "count": trial.keep(whole, *asked, out, files, (t0, t0 + took))}
+    return {**out, "count": trial.keep(whole, *asked, out, files, (t0, t0 + took), beside, df)}
 
 
 def submit(s: studies.Study, k: Optional[int] = None, wait: bool = False, extra: Optional[Dict[str, Any]] = None,

@@ -24,7 +24,7 @@ import { toRunField } from "../../sweeps/folds";
 import { Advanced, RunHow } from "./RunSettings";
 import { writtenRound, noNext } from "../../sweeps/writtenRound";
 import { AdvancedButton, MoreMenu, type Tab } from "./RunMore";
-import { CommandRow, TryAnswer } from "./CommandPreview";
+import { CommandRow, TriedWaiting, TryAnswer } from "./CommandPreview";
 import { waitsWords } from "../../sweeps/jobWords";
 import { fixCheck } from "../../sweeps/fixCheck";
 import { useLastReport } from "../../sweeps/lastReport";
@@ -131,7 +131,8 @@ function OwnRounds() {
       <div className="rb-page">
       <NextRound slot={slot} table={table} stop={stop} tried={tried && tried !== "running" ? tried.r : null} onTried={(r) => setTried(r && r !== "running" ? { r, at: Date.now() } : r)}
         advanced={<AdvancedButton open={advanced} onToggle={(on) => (on ? setAdvanced(true) : closeAdvanced())} />} under={advanced && <Advanced onClose={closeAdvanced}><RoundsMore k={k} table={table} /></Advanced>} />
-      {tried && <div ref={answer}>{tried === "running" ? <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div> : <TryAnswer r={tried.r} at={tried.at} onClose={() => setTried(null)} />}</div>}
+      {tried && <div ref={answer}>{tried === "running" ? <div className="su-tried" role="status"><p>{t("suTryBusy")}</p></div> : <TryAnswer r={tried.r} at={tried.at} table={table} onClose={() => setTried(null)} />}</div>}
+      <TriedWaiting table={table} but={tried && tried !== "running" ? tried.r.count?.id : undefined} />
       <RunHow k={k}><SelectedRun k={k} s={table} /></RunHow>
       <NextTabs table={table} tab={tab} setTab={setTab} onLimit={() => setAdvanced(true)} how={<HowChosen table={table} />} />
       </div>

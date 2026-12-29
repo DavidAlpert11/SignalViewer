@@ -53,3 +53,19 @@ def test_the_starred_runs_alone_by_the_page_s_own_call(tmp_path):
     loop.run_round(S.load(path))
     r = web.post("/api/sweeps/round", json={"study_path": path, "view": "sent", "offset": 0, "limit": 100, "only": "", "runs": [2, 3]})
     assert r.status_code == 200 and [x["n"] for x in r.json()["rows"]] == [2, 3] and r.json()["all"] == 4
+
+
+def test_a_failed_round_sent_again_keeps_its_note_and_stars(tmp_path):
+    path = study(tmp_path)
+    good = (tmp_path / "prog.py").read_text()
+    (tmp_path / "prog.py").write_text("import sys; sys.exit(3)\n")
+    with pytest.raises(loop.L.LauncherError):
+        loop.run_round(S.load(path))
+    _with(path, round_notes={"1": "first check of the new motor"}, starred={"1": [2]}, not_counted=[1])
+    (tmp_path / "prog.py").write_text(good)
+    loop.run_round(S.load(path))
+    s = S.load(path)
+    assert [r.round for r in s.history] == [1] and all(p.state == "done" for p in s.history[0].proposals)
+    assert S.round_notes(s) == {1: "first check of the new motor"} and s.extra["starred"] == {"1": [2]}
+    loop.forget_last(s)                                                                          # its number goes to other runs
+    assert "round_notes" not in s.extra and "starred" not in s.extra

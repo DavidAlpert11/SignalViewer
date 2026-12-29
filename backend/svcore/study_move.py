@@ -23,7 +23,7 @@ from typing import Any, Callable, Dict, List, Tuple
 from svcore import loop, study_lock, study_templates
 from svcore import study as studies
 from svcore.atomic import atomic_write
-from svcore.launch import basics, collected, places
+from svcore.launch import basics, collected, places, trial
 from svcore.study_files import full_in as _full, is_pattern as _wild, missing
 
 ROUNDS = ("", "take", "leave", "none")
@@ -195,6 +195,8 @@ def carry_out(p: Plan) -> int:
         if not os.path.exists(dst):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(src, dst)
+    if p.rounds != "none":
+        trial.saved_as(studies.load(p.was), p.target)
     if p.points:
         new = os.path.basename(p.target)
         stem = new[: -len(studies.STUDY_SUFFIX)] if new.endswith(studies.STUDY_SUFFIX) else new

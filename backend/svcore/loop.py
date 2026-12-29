@@ -1081,7 +1081,7 @@ def round_table(s: studies.Study, view: str = "next", offset: int = 0, limit: in
     out: Dict[str, Any] = {"view": "next", "kind": "none", "round": (s.history[-1].round if s.history else 0) + 1, "total": 0, "shown": 0, "offset": 0,
                            "rows": [], "columns": [], "tables": [], "error": "", "proposal": "", "editable": False, "stale": 0, "problems": [],
                            "last": 0, "problem_count": 0, "counts": {"runs": 0, "sets": 0, "changed": 0, "added": 0, "off": 0}, "cap": round_edit.EDIT_CAP,
-                           "typed": None, "new_values": {}, "set_runs": [], "complete": None, "start": not s.history or _all_left_out(s), "way": "", "around": None, "left": None, "held": None, "unsent": None}
+                           "typed": None, "new_values": {}, "set_runs": [], "complete": None, "start": not s.history or _all_left_out(s), "way": "", "around": None, "left": None, "held": None, "unsent": None, "tried": L.waiting(s)}
     if busy(s) or L.running(s):
         return {**out, "kind": "running", "round": (L.running_round(s) or s.history[-1]).round if s.history else 1}
     b = round_edit.block(s)
@@ -2458,7 +2458,7 @@ def _run_round(s: studies.Study, on_poll: Any, measure_fn: Optional[Measure], cl
         last = s.history[-1]
         for q in last.proposals:
             q.state = "pending"
-        studies.forget_choices(s, last.round)          # sent anew: what was chosen about it was about the old runs
+        studies.forget_choices(s, last.round, said=False)     # sent anew: what was chosen about it was about the old results (its note and stars: about its runs)
         studies.save(s)
         p = {"round": last.round, "candidates": len({tuple(sorted(q.values.items(), key=str)) for q in last.proposals}),
              "runs": len(last.proposals), "exhausted": False, "again": True}
