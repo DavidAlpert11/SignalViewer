@@ -92,7 +92,7 @@ def test_solid_sensitive_chosen_and_none(wide, tmp_path):
     limit(pg, "miss", "<=", 26)
     _results(pg)
     lead = _see(pg, "ok")
-    assert "Lowest miss: 9, but sensitive. Solid: " in lead and "beside it meet the limit" in lead and "if payload is 120" in lead, lead
+    assert "Lowest miss: 9, but sensitive. Solid: " in lead and "neighbours: " in lead and "if payload is 120" in lead, lead
     circled = pg.locator(".rv-both .fr-num").inner_text()
     assert pg.locator(".op text", has_text=circled).count() >= 1                 # the second row's number is a mark in the picture
     pg.locator("[data-act=choose]").click()

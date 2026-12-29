@@ -237,6 +237,7 @@ export const en = {
   lpNext: "Next: round {k}, {runs}{aim}", lpNextRuns: "{n} runs", lpNextRun1: "1 run", lpNext_towards: " towards the limits", lpNext_towards1: " towards the limit", lpNext_near: " near the best", lpNextTip: "Opens Run, where this round waits to be sent",
   plOnly: "only these {n} values", plBetween: "search between them too", plFirst: "{n} values first, then anything from {lo} to {hi}", plFirstWhole: "{n} values first, then any whole number from {lo} to {hi}",
   plAny: "anything from {lo} to {hi}", plAnyWhole: "any whole number from {lo} to {hi}", lpOnly: "{name} was tried only at {list}", lpOnlyMany: "{name} was tried only at its {n} listed values", lpSearchBetween: "Search between", lpAnd: "{a} and {b}", lpBetweenOn: "The next round searches between {name}'s values",
+  lpBetterAt: "at",
   lpStopFirst: "It stops at the first of these that comes true, or when nothing is left to run.",
   lpStopDefault: "Nothing set: it stops when the best is the same for two rounds (30 rounds at most).",
   lpSaidCap: "{n} rounds at most",

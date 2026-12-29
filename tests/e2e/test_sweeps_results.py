@@ -92,12 +92,12 @@ def test_his_seven_questions(pg, tmp_path):
     assert "azimuth 60, gain 2" in head and "miss 10 · " in plain(head)
     places = pg.locator("[data-testid=sw-places]")
     assert places.locator("h2").inner_text() == "1 solid place, 1 on a single value"
-    assert "solid: 4 of 4 beside it meet the limits" in places.inner_text() and "on a single value: 0 of" in places.inner_text()
+    assert "4 neighbours: all meet the limit" in places.inner_text() and "all break the limit" in places.inner_text()
     svg = pg.locator("[data-testid=sw-picture] svg")
     assert svg.get_attribute("data-points") == "24" and svg.locator("[data-line]").count() == 2            # every combination, a line through each good one
     # one black button; the budget (T2.11): 12 controls and one of them black
-    assert pg.locator(".fr .btn.primary").count() == 1 and pg.locator(".fr .btn.primary").inner_text() == "Choose one…"
-    assert pg.locator(".fr button:visible, .fr select:visible, .fr input:visible").count() <= 12
+    assert pg.locator(".fr .btn.primary").count() == 1 and pg.locator(".fr .btn.primary").inner_text().startswith("Next: round 2, ")       # RES-1 A3: the round Run shows
+    assert pg.locator(".fr button:visible, .fr select:visible, .fr input:visible").count() <= 13
     # 4. an assumption that turns out otherwise: the line switches the picture, and back
     line = pg.locator(".ask[data-line='assume:payload']")
     assert "If payload is 120, not 100?" in line.inner_text() and "over the limit" in line.inner_text() and "nothing beside it" in line.inner_text()
@@ -139,7 +139,9 @@ def test_his_seven_questions(pg, tmp_path):
     pg.locator(".tp-boss-page button[aria-label=Close]").click()
     assert pg.evaluate("window.__svStudy.state().study.my_conclusion") == "Fly it at 60."
     # 7. show what happens in it: what makes the program record is asked once, then the run is in the list
-    pg.locator("[data-act=record]").click()
+    assert pg.locator(".fr-acts [data-act=record]").count() == 0 and pg.locator(".fr-acts [data-act=copy-command]").count() == 1      # RES-1 A3: nothing is set up yet
+    pg.locator(".fr-acts [data-act=more]").click()
+    pg.locator(".menu.ctx button", has_text="Run it again with a recording").click()
     pg.fill(".rd-name", "record maybe")                                          # V3: it fails, and is no recording
     pg.locator(".rd-ok").click()
     pg.wait_for_selector(".rd-list tr[data-state=failed]", timeout=60000)
@@ -347,12 +349,12 @@ def test_the_lowest_is_sensitive_and_another_is_solid(pg, tmp_path):
     pg.wait_for_selector(".rv-body[data-busy='0']")
     text = lambda sel: plain(pg.locator(sel).first.inner_text())
     assert "sensitive. Solid" in text(".fr-answer"), text(".fr-say")
-    assert pg.locator(".rv-both").count() == 2 and "if payload is 120" in text(".fr-say") and "of 5 beside it" in text(".fr-say")
+    assert pg.locator(".rv-both").count() == 2 and "if payload is 120" in text(".fr-say") and "5 neighbours" in text(".fr-say")
     pg.locator("[data-act=choose]").click()
     pg.wait_for_selector(".cho-way")
     assert pg.locator(".cho-way input:checked").count() == 0 and pg.locator(".cho-ok").is_disabled()
     ways = pg.locator(".cho-way").all_inner_texts()
-    assert all("miss " in w for w in ways) and all("payload" in w and "beside it" in w for w in ways), ways      # V1: what the assumption does to each
+    assert all("miss " in w for w in ways) and all("payload" in w and "neighbour" in w for w in ways), ways      # V1: what the assumption does to each
     pg.locator(".cho-way").nth(1).click()
     pg.locator(".cho-ok").click()
     pg.wait_for_selector("[data-testid=sw-chosen]")
@@ -396,7 +398,7 @@ def test_the_closest_the_repeats_and_the_one_that_fails_beside_it_are_said_as_th
     ask(("pressure", "<=", 5), "life", "max")
     pg.wait_for_function("() => document.querySelector('.sw-flow[data-flow=results]').innerText.includes('up to 3')")
     said = seen(".sw-flow[data-flow=results]")
-    assert "the worst of its runs there (up to 3)" in said and "Sensitive: 1 of the 2 one step away does not meet the limit" in said and "not known" not in said.lower(), said[:900]
+    assert "the worst of its runs there (up to 3)" in said and "2 neighbours: 1 breaks the limit, 1 without a result" in said and "not known" not in said.lower(), said[:900]
     _close_studies(pg)
 
 

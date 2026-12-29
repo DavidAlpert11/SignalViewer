@@ -182,9 +182,9 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const only = runs && (ended || (file?.history?.length ?? 0) > 1) ? shutIn(file) : [];
   const banner = (ended || mine || only.length > 0) && <div className="rv-ended" role="status" data-testid="sw-ended">
     {ended && <span className="rv-ended-why">{ended}</span>}
-    {mine && <span className="rv-ended-better">{mine} <bdi className="rv-ended-set">{setSaid(better!.values)}</bdi>{" "}
+    {mine && <span className="rv-ended-better">{mine}{", "}{t("lpBetterAt")} <bdi className="rv-ended-set">{setSaid(better!.values)}</bdi>{" "}
       <button className="btn outline sm" data-act="take-better" onClick={() => { void takeBetter(study, c!).catch(notifyError); }}>{t("lpTakeIt")}</button>{" "}
-      <button className="btn ghost sm" data-act="keep-mine" onClick={() => keepMine(study, c!)}>{t("lpKeepMine")}</button></span>}
+      <button className="btn outline sm" data-act="keep-mine" onClick={() => keepMine(study, c!)}>{t("lpKeepMine")}</button></span>}
     {only.map((x) => <span key={x.name} className="rv-ended-only" data-only={x.name}>{x.values.length > 6 ? t("lpOnlyMany", { name: x.name, n: x.values.length })
       : t("lpOnly", { name: x.name, list: x.values.map((v) => val(v)).reduce((a, b, i, all) => (i === 0 ? b : i === all.length - 1 ? t("lpAnd", { a, b }) : `${a}, ${b}`), "") })}{" "}
       <button className="btn outline sm" data-act="search-between" onClick={() => { setBetween(x.name, true); notify(t("lpBetweenOn", { name: x.name })); }}>{t("lpSearchBetween")}</button></span>)}
