@@ -45,6 +45,26 @@ function Unsent({ names, k }: { names: string[]; k: number }) {
   </>;
 }
 
+/** The line as it is started, three lines of it in sight; more than that: one press opens the whole (FIN-1 A10). */
+function Line({ className, children }: { className: string; children: React.ReactNode }) {
+  const t = useT();
+  const box = useRef<HTMLElement>(null);
+  const [all, setAll] = useState(false), [cut, setCut] = useState(false);
+  useEffect(() => {
+    const el = box.current;
+    if (!el || all) return;
+    const look = () => setCut(el.scrollHeight > el.clientHeight + 2);
+    look();
+    const o = new ResizeObserver(look);
+    o.observe(el);
+    return () => o.disconnect();
+  }, [children, all]);
+  return <>
+    <code ref={box} className={`${className}${all ? " all" : ""}`} dir="ltr" tabIndex={0}>{children}</code>
+    {(cut || all) && <button type="button" className="linklike su-cmd-all" aria-expanded={all} onClick={() => setAll(!all)}>{t(all ? "rxLess" : "rxAll")} {all ? "▴" : "▾"}</button>}
+  </>;
+}
+
 /** SWP-4 (owner: "nowhere did I see how run 1 will look"): the line while the table has no run - values not typed yet are
  *  sample ones, and said; never a field, only a line to read and copy. */
 function SampleLine({ k, copy }: { k: number; copy: (text: string) => void }) {
@@ -59,7 +79,7 @@ function SampleLine({ k, copy }: { k: number; copy: (text: string) => void }) {
     : t(given.length === 1 ? "rxForExample1" : "rxForExample", { c: names, v: values.join(", ") });
   return <>
     <span className="rn-becomes su-sample-label">{label}</span>
-    <code className="su-cmd su-sample" dir="ltr"><CommandText text={run.command_text} dim={!splitProgram(study.launcher?.submit ?? []).program.length} /></code>
+    <Line className="su-cmd su-sample"><CommandText text={run.command_text} dim={!splitProgram(study.launcher?.submit ?? []).program.length} /></Line>
     <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => copy(run.command_text)}><Icon.Copy width={13} height={13} /></button>
   </>;
 }
@@ -97,7 +117,7 @@ export function CommandRow({ k, view, n, off, tag, say, none }: { k: number; vie
         <div className="su-becomes">
           {there ? <>
             <span className="rn-becomes">{label}{(view === "sent" || off) && <span className="card-meta"> {t(view === "sent" ? (written ? "rxWasWritten" : "rxWasSent") : "rxNotTicked")}</span>}</span>
-            <code className={`su-cmd${off ? " off" : ""}`} dir="ltr" tabIndex={0}><CommandText text={run.command_text} /></code>
+            <Line className={`su-cmd${off ? " off" : ""}`}><CommandText text={run.command_text} /></Line>
             <button className="iconbtn sm su-cmd-copy" title={t("suCmdCopy")} aria-label={t("suCmdCopy")} onClick={() => { void copy(run.command_text); }}><Icon.Copy width={13} height={13} /></button>
             <button className="linklike su-parts-open" aria-expanded={parts} onClick={() => setParts(!parts)}>{t("rxParts")} {parts ? "▴" : "▾"}</button>
           </> : say ? <p className="card-meta su-cmd-none">{say}</p>

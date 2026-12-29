@@ -48,6 +48,8 @@
 .su-becomes > p { margin: 0; }
 .rn-becomes { flex: none; font-size: var(--fs-s); color: var(--muted); }
 .su-becomes > .su-cmd { flex: 1 1 24em; min-width: 0; max-height: 3.4em; padding-block: 0; }
+.su-becomes > .su-cmd.all { max-height: none; }
+.su-cmd-all { flex: none; }
 .su-parts-open { flex: none; font-size: var(--fs-s); }
 .su-parts-box { display: flex; flex-direction: column; gap: var(--sp-1_5); padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-m); background: var(--panel-2); max-height: 260px; overflow: auto; }
 

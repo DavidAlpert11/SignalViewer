@@ -55,3 +55,19 @@ def test_run_settings_show_the_full_command_of_real_runs(pg):
     pg.wait_for_function("document.querySelector('.rn-command .rl[data-code=unsent]')?.textContent.includes('{{param_pairs}}')")
     pg.locator(".su-cmds").scroll_into_view_if_needed()
     pg.screenshot(path="/tmp/cmd_he.png")
+
+
+def test_a_long_run_line_is_opened_whole_by_a_press(pg):
+    """FIN-1 A10: *Run 1 becomes* is three lines; a longer one is opened whole by one press, and folded again."""
+    pg.set_viewport_size({"width": 1280, "height": 900})
+    _open_case(pg, "own_format")
+    _flow(pg, "next")
+    pg.wait_for_selector(".su-cmds[data-run='1']")
+    _command(pg, "python -o {{results_dir}} " + " ".join(f"--option_number_{i} {i}" for i in range(60)))
+    pg.locator(".su-cmd-all").wait_for()
+    cut = "(() => { const e = document.querySelector('.su-becomes > .su-cmd'); return e.scrollHeight - e.clientHeight })()"
+    assert pg.evaluate(cut) > 2
+    pg.locator(".su-cmd-all").click()
+    assert pg.evaluate(cut) <= 2
+    pg.locator(".su-cmd-all").click()
+    assert pg.evaluate(cut) > 2

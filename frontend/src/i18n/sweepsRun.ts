@@ -165,6 +165,7 @@ export const en = {
   rbRoundOf: "round {k}",
   // FIN-1 A: faults and rough edges
   rnwRoundMost: "{k} of at most {of}",
+  rxAll: "All of it", rxLess: "Less",
   rbPause: "Pause",
   rbGoOn: "Go on",
   rbNoPause: "Pause works where the runs are started one by one on this computer.",
