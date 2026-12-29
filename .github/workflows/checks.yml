@@ -30,6 +30,9 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt -r requirements-dev.txt
+          # numpy 2.6.0 (2026-12-28): the pinned mypy never ends on its types (20 minutes, cut off). The tests run with the newest numpy;
+          # only this check reads the types of the one before. To try again: with a newer mypy in requirements-dev.txt
+          pip install "numpy<2.6"
           cd frontend && npm ci
       - name: tsc, oxlint, arch, layers, Vitest, mypy
         run: python tools/quick_check.py --skip pytest
