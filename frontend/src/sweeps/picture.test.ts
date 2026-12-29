@@ -26,6 +26,15 @@ describe("the one picture", () => {
     expect(d.match(/M/g)).toHaveLength(2);
     expect(svg).toContain(">★<");
   });
+  it("draws one that breaks a limit hollow and says the two kinds in words - only those there are (RES-1 A2)", () => {
+    const legend = { holds: "meets the limit", breaks: "breaks it" }, some = drawPicture(pic(80, { legend }), draw);
+    expect(some).toContain('data-hollow="1"');
+    expect(some).toContain('data-legend="holds"');
+    expect(some).toContain('data-legend="breaks"');
+    const none = drawPicture(pic(3, { legend, dots: { x: [1, 2, 3], y: [60, 61, 62], ok: [0, 0, 0] } }), draw);
+    expect(none).not.toContain('data-legend="holds"');
+    expect(none.match(/data-hollow="1"/g)).toHaveLength(3);
+  });
   it("shades the side of the limit that holds, and what did not come back", () => {
     const low = drawPicture(pic(10, { limits: [{ op: "<=", value: 50.4 }] }), draw), high = drawPicture(pic(10, { limits: [{ op: ">=", value: 50.4 }], lost: [39] }), draw);
     const y = (svg: string) => Number(/<rect x="[^"]+" y="([^"]+)"/.exec(svg)![1]);

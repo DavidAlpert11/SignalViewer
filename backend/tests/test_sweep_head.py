@@ -49,12 +49,12 @@ def test_the_states_of_a_study(tmp_path):
         d.mkdir()
         return conclusion_of_study(az_study(d, r, winds=winds, limits=("miss <= 30",), **top))
     c = of("ok", rows((1, 40, 0, 20.), (1, 60, 0, 5.), (1, 80, 0, 12.), (1, 100, 0, 40.)), winds=False)
-    assert shown(c) == ("ok", "star", "az 60", ["miss 5", "Solid: all 2 one step away meet the limit, the worst of them gives 20"]) and c["head"]["main"] == "choose"
+    assert shown(c) == ("ok", "star", "az 60", ["miss 5", "2 neighbours: all meet the limit, the worst of them gives 20"]) and c["head"]["main"] == "choose"
     assert lines_of(c)[0] == "★ az 60"
     # G1: not known is not "sensitive" - and one beside it that fails is enough, whatever the one that was not run is (a checker, 2026-12-26)
     c = of("lead", rows((1, 0, 0, 25.), (1, 20, 0, 21.), (1, 40, 0, 22.), (1, 80, 0, 5.), (1, 100, 0, 39.)), winds=False)
     assert shown(c)[:3] == ("ok", "star", "Lowest miss: 5, but sensitive. Solid: 21") and [x["mark"] for x in c["head"]["lines"]] == ["star", 2]
-    assert shown(c)[3] == ["az 80 · 1 of 2 beside it does not meet the limit", "az 20 · 2 of 2 beside it meet the limit"]
+    assert shown(c)[3] == ["az 80 · 2 neighbours: 1 ran and breaks the limit, 1 not run yet", "az 20 · 2 neighbours: all meet the limit"]
     # G2: every run of one wind failed; and the same after going on without them
     r = rows((1, 40, 0, 15.), (1, 60, 0, 2.), (1, 80, 0, 31.), (1, 40, 5, None), (1, 60, 5, None), (1, 80, 5, None))
     for more in ({}, {"gone_on_without": [1]}):
@@ -171,14 +171,14 @@ def test_equal_bests_close_numbers_and_an_empty_value():
     assert "miss <= 30 (30.00001)" in shown(table([(0, 0, 0, 30.00001), (1, 0, 0, 35.)]))[3][0]
     # J8: a neighbour that came back without a value: that it fails is not known
     c = table([(0, 0, 0, 5.), (0, 0, 5, 6.), (1, 0, 0, 7.), (1, 0, 5, np.nan), (2, 0, 0, 9.), (2, 0, 5, 9.)])
-    assert c["places"][0]["stands"] == "unknown" and c["places"][0]["said"]["text"] == "Not known whether it is solid: the only one a step away lacks a result."
+    assert c["places"][0]["stands"] == "unknown" and c["places"][0]["said"]["text"] == "1 neighbour: 1 without a result."
     assert not c["places"][0]["unrun"]
 
 
 def test_the_chosen_one_heads_and_the_best_is_beside_it():
     grid = [(a, b, 0, 10. * a + b) for a in range(3) for b in range(3)]
     c = table(grid, chosen={"set": {"a": 1, "b": 1}, "why": "calm"})
-    assert shown(c)[:3] == ("ok", "chosen", "a 1, b 1") and shown(c)[3] == ["miss 11 · 4 of 4 beside it meet the limit", "★ is lower: 0, at a 0, b 0"] and c["head"]["main"] == "boss"
+    assert shown(c)[:3] == ("ok", "chosen", "a 1, b 1") and shown(c)[3] == ["miss 11 · 4 neighbours: all meet the limit", "★ is lower: 0, at a 0, b 0"] and c["head"]["main"] == "boss"
     assert table(grid, chosen={"set": {"a": 0, "b": 0}})["head"]["lines"][0]["text"] == "miss 0 · also the best"
     assert shown(table(grid, chosen={"set": {"a": 0, "b": 0}}, direction="max", limits=[]))[3][1] == "★ is higher: 22, at a 2, b 2"
     one = [(a, b, (0, 5)[(a + b) % 2], 10. * a + b) for a in range(4) for b in range(3)]
@@ -297,16 +297,23 @@ def check(c, r):
             assert title in r.at or d and not d["now"]
         elif code == "h_val":
             assert near(a["then"], r.worst(title))
-        elif code in ("solid", "edge_of_area", "single", "unknown", "alone", "beside_none", "nearest", "h_beside", "h_unknown", "h_unknown0", "beside_worst", "beside_worst_only"):
+        elif code in ("sure", "sure_fails"):                  # how many are beside it, met, broke, were not run, lack a result
             b = next(p for p in [*c["places"], *([d["now"]] if d and d["now"] else [])] if tuple(_n(v) for v in p["values"].values()) == title)["beside"]
-            assert all(a[k] == b[k] for k in ("run", "all", "hold") if k in a) and (r.limit is not None or code in ("beside_worst", "beside_worst_only", "beside_none", "alone"))
-            assert code != "solid" or b["hold"] == b["run"] == b["all"] > 0
-        elif code.removesuffix("_only") in ("unknown_blank", "beside_blank", "h_unknown_blank"):         # beside it, combinations with a wind missing
-            b = next(p for p in [*c["places"], *([d["now"]] if d and d["now"] else [])] if tuple(_n(v) for v in p["values"].values()) == title)["beside"]
-            assert a.get("k", 1) == b["blank"] <= b["all"] - b["run"] and a.get("all", b["all"]) == b["all"]
-        elif code in ("h_bad", "edge_bad"):                    # some are not known, and one that fails is enough
-            b = next(p for p in [*c["places"], *([d["now"]] if d and d["now"] else [])] if tuple(_n(v) for v in p["values"].values()) == title)["beside"]
-            assert a.get("k", 1) == b["run"] - b["hold"] > 0 and b["run"] < b["all"] == a["all"]
+            assert a.get("all", 1) == b["all"]
+            of = {x["code"].removesuffix("_1"): x["args"].get("k", 1) for x in a["items"]}
+            blank, unrun = b.get("blank", 0), b["all"] - b["run"] - b.get("blank", 0)
+            assert of.get("nb_blank", 0) == blank
+            assert unrun == (b["all"] if {"nb_unrun_all", "nb_unrun_it"} & set(of) else of.get("nb_unrun", 0))
+            if r.limit is not None:
+                met = b["all"] if {"nb_all", "nb_it"} & set(of) else of.get("nb_met", 0)
+                broke = b["all"] if {"nb_fail_all", "nb_fail_it"} & set(of) else of.get("nb_fail", of.get("nb_ran_fail", 0))
+                assert (met, broke) == (b["hold"], b["run"] - b["hold"]), (x, b)
+            else:
+                assert not set(of) - {"nb_worst", "nb_unrun", "nb_unrun_all", "nb_unrun_it", "nb_blank"}
+        elif code in ("alone", "nearest"):
+            pass
+        elif code.startswith("nb_"):
+            pass                                              # (checked with its sentence)
         elif code in ("h_near_goal", "h_on"):
             left = abs(r.worst(title) - r.limit)
             assert a["limit"] == r.limit and near(a.get("left", 0), left) and left <= .05 * abs(r.limit) and title in r.good
@@ -643,7 +650,7 @@ def test_an_assumption_with_crashes_and_empty_results(tmp_path):
                     len(near), sum(k or f for k, _, f in near), sum(k and not f for k, _, f in near), sum(not k and not f for k, _, f in near)), (i, x)
                 if b.get("blank") and x["stands"] == "unknown":
                     seen["lacks"] += 1
-                    assert "lack" in x["short"]["text"] and "run" not in x["short"]["text"]
+                    assert "without a result" in x["short"]["text"] and "run" not in x["short"]["text"]
         for y in c["assumptions"]:                        # each value of the assumption, for each shown one
             for v in y["values"]:
                 for x, got in [*zip(c["places"], v["places"]), *([(c["chosen"]["now"], v["chosen"])] if c["chosen"] and c["chosen"]["now"] and v["chosen"] else [])]:
@@ -1172,7 +1179,8 @@ def test_how_solid_it_is_is_one_answer_on_every_screen():
             around = [is_(k) for ks in step.values() for k in ks]
             want = "solid" if set(around) == {"good"} else "single" if set(around) == {"bad"} else "edge" if "bad" in around else "unknown"
             assert x["stands"] == want, (n, me, around, x["said"]["text"])
-            assert ("not known" in x["said"]["text"].lower()) == (want == "unknown") == ("not known" in x["short"]["text"].lower()), (n, x)
+            assert ("break" not in x["said"]["text"] and ("not run" in x["said"]["text"] or "without a result" in x["said"]["text"])) == (want == "unknown"), (n, x)
+            assert x["short"]["text"] == x["said"]["text"].split(", the worst of them")[0] + ("." if ", the worst of them" in x["said"]["text"] else ""), (n, x)
             seen.add((want, "?" in around))
             names["★" if x["star"] else str(x["n"])] = (line, step, me)
         for t in (c["picture"] or {}).get("title") or []:
@@ -1182,7 +1190,7 @@ def test_how_solid_it_is_is_one_answer_on_every_screen():
             assert {"pic_stays": set(beside) == {"good"}, "pic_only": set(rest) == {"bad"}, "pic_alone": set(beside) == {"bad"}}[t["code"]], (n, t["text"], beside, rest)
         if c["places"] and n % 8 == 0:                         # ... and the page for the boss says it so too
             html = BARE(re.sub(r"<[^>]+>", " ", boss_page.page(p, ans, q, c, words("en"), "en").html()))
-            assert ("not known whether it is solid" in html.lower()) == (c["places"][0]["stands"] == "unknown"), (n, html[:1500])
+            assert c["places"][0]["short"]["text"] in html, (n, html[:1500])
     assert seen >= {("solid", False), ("edge", True), ("edge", False), ("unknown", True)}, seen
 
 

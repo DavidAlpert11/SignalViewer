@@ -6,22 +6,18 @@ import { useT, type TFn } from "../../i18n";
 import { pickPath, useApp, type MenuItem } from "../../store";
 import { bestIndex } from "../../sweeps/best";
 import { heldOf, partOf } from "../../sweeps/coverage";
-import { fileOf, setSaid, type Conclusion } from "../../sweeps/conclusion";
+import { askOf, BEST_TOP, copyCommand } from "../../sweeps/bestAsk";
+import { setSaid, type Conclusion } from "../../sweeps/conclusion";
 import { labelOf } from "../../sweeps/scales";
 import { notify, notifyError } from "../../sweeps/notify";
-import { useSweeps, wireQuestion, type Study } from "../../sweeps/state";
-import { useStudyPanel } from "../../sweeps/studyStore";
+import { useSweeps, type Study } from "../../sweeps/state";
 import { stripApi, type Which } from "../../sweeps/stripApi";
-import { iso, stem } from "../../sweeps/stripText";
+import { stem } from "../../sweeps/stripText";
 import { namedOf } from "../../sweeps/readyTables";
 import { atColumn, tableRows } from "../../sweeps/view";
 import { openUnder, rankingItems } from "./exportMenus";
 
-const TOP = 10, KINDS = [".csv", ".xlsx"] as const;
-const askOf = (study: Study, which: Which, per_run = false, each = false) => {
-  const c = useStudyPanel.getState();
-  return { id: study.tableId, question: wireQuestion(study), which, n: TOP, ...(per_run ? { per_run } : {}), ...(each ? { each } : {}), ...(fileOf(study) && c.study ? { study: c.study, study_path: c.path } : {}) };
-};
+const TOP = BEST_TOP, KINDS = [".csv", ".xlsx"] as const;
 async function save(t: TFn, study: Study, which: Which, ext: ".csv" | ".xlsx", per_run = false, each = false): Promise<void> {
   const p = await pickPath({ mode: "save", title: t("tpExport"), exts: [ext, ...KINDS.filter((x) => x !== ext)], defaultName: `${stem(study.savedAs || namedOf(study))}_${per_run ? "best_runs" : each ? `best_${TOP}_each` : which === "top" ? `best_${TOP}` : which}${ext}` });
   if (!p) return;
@@ -29,14 +25,6 @@ async function save(t: TFn, study: Study, which: Which, ext: ".csv" | ".xlsx", p
   notify(t("tpExDone", { n: r.rows, path: r.path }) + (r.problem ? ` ${r.problem}` : ""));
   useSweeps.getState().journal("export", { path: r.path, n: r.rows });
 }
-/** ✓'s command once one is chosen, else ★'s - the menu says whose. */
-async function copyCommand(t: TFn, study: Study, set?: Record<string, unknown>): Promise<void> {
-  const r = await stripApi.best({ ...askOf(study, "best"), ...(set ? { set } : {}) }), at = r.columns.findIndex((c) => c.group === "command"), cmd = at < 0 ? "" : String(r.rows[0]?.[at] ?? "");
-  if (!cmd) { notify(r.problem || t("tpExNoCommand"), "error"); return; }
-  await navigator.clipboard.writeText(cmd);
-  notify(t("tpExCopied", { cmd: iso(cmd) }), "info", 9000);
-}
-
 const starSet = (s: Study): Record<string, unknown> => { const i = bestIndex(s); return i < 0 ? {} : Object.fromEntries((s.answer?.sets ?? []).filter((c) => c.group === "param").map((c) => [c.name, labelOf(c, c.values[i])])); };
 
 export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Conclusion | null; /** *Page for the boss* */ onBoss: () => void }) {
@@ -62,7 +50,8 @@ export default function ExportBest({ study, c, onBoss }: { study: Study; c?: Con
     ...(no && where ? [] : [{ label: t("tpExRuns"), disabled: none, why, run: run(() => save(t, study, "best", ".csv", true)) }]),
     { label: t("tpExRanking"), run: () => {}, items: rankingItems(t, study, -1, lang) },
     // (a ready table has no program: no command to copy)
-    ...(study.studyTable ? [{ label: "", sep: true, run: () => {} }, { label: t("rvCopyOf", { mark: chosen ? "✓" : "★", set: chosen ? setSaid(chosen.set, chosen.table) : setSaid(starSet(study)) }), disabled: !chosen && no, why: chosen ? undefined : why, run: run(() => copyCommand(t, study, chosen?.set)) }] : []),
+    // (once one is chosen, *Copy the command* stands beside the summary button)
+    ...(study.studyTable && !chosen ? [{ label: "", sep: true, run: () => {} }, { label: t("rvCopyOf", { mark: "★", set: setSaid(starSet(study)) }), disabled: no, why, run: run(() => copyCommand(t, study)) }] : []),
     // SWP-3: File ▾'s Export… where it is used - several files into one folder
     { label: "", sep: true, run: () => {} },
     { label: t("fmExportMore"), title: t("ssSaveExportWhat"), run: () => useSweeps.setState({ exportOpen: true }) },

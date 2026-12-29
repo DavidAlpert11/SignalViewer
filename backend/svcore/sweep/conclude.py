@@ -62,18 +62,21 @@ TEXTS = {
     "repeats_by_upto": "Some were run up to {k} times there, and each is judged {judge}.",
     "repeats_by": "Each was run {k} times there, and is judged {judge}.",
     "judge_worst": "at worst", "judge_mean": "on average", "judge_median": "at the median", "judge_p90": "at the 90 % mark", "judge_best": "at best",
-    "solid": "Solid: all {all} one step away meet {lim}, the worst of them gives {worst}.",
-    "edge_of_area": "Sensitive: {hold} of the {run} beside it meet {lim}.",
-    "solid_plain": "Solid: all {all} one step away meet {lim}.",
-    "single": "On a single value: none of the {all} one step away meets {lim}.",
-    "unknown": "Not known whether it is solid: {run} of the {all} one step away were run, {hold} of them meet {lim}.",
-    "fails_beside": "It does not meet {lim}. One step away from it, {hold} of {run} do.",
+    # ---- how sure a combination is: the combinations one step from it, counted one way, in one sentence (`sure`)
+    "sure": "{all} neighbours: {items}.", "sure_1": "1 neighbour: {items}.",
+    "sure_fails": "It does not meet {lim}. {all} neighbours: {items}.", "sure_fails_1": "It does not meet {lim}. 1 neighbour: {items}.",
     "fails_alone": "It does not meet {lim}.",
+    "nb_all": "all meet {lim}", "nb_it": "it meets {lim}",
+    "nb_met": "{k} meet {lim}", "nb_met_1": "1 meets {lim}",
+    "nb_fail": "{k} break {lim}", "nb_fail_1": "1 breaks {lim}",
+    "nb_ran_fail": "{k} ran and break {lim}", "nb_ran_fail_1": "1 ran and breaks {lim}",
+    "nb_fail_all": "all break {lim}", "nb_fail_it": "it breaks {lim}",
+    "nb_unrun": "{k} not run yet", "nb_unrun_all": "none run yet", "nb_unrun_it": "not run yet",
+    "nb_blank": "{k} without a result", "nb_blank_1": "1 without a result",
+    "nb_worst": "the worst of them gives {worst}", "nb_worst_1": "it gives {worst}",
     "nearest_worst": "The {run} nearest: the worst of them gives {worst}.",
     "nearest": "The {run} nearest: {hold} meet {lim}.",
-    "beside_worst": "{run} of the {all} one step away were run, the worst of them gives {worst}.",
     "beside_open": "{run} of the {all} one step away were run; {k} of them known only by a bound, such as {then}.",
-    "beside_none": "None of the {all} one step away was run.",
     "alone": "Nothing is beside it: no other combination differs from it in one input only.",
     "assume_breaks": "If {column} is {value}, {n} breaks {lim}: {goal} is {then}.",
     "assume_breaks_by": "If {column} is {value}, {n} breaks {lim}: {items}.",
@@ -176,9 +179,6 @@ TEXTS = {
     "h_also": "also at {column} {among}: at worst {then}",
     "h_gives": "at {column} {among}: at worst {then}",
     "h_near": "{column} {then}, limit {limit}: only {left} left",
-    "h_beside": "{hold} of {run} beside it meet {lim}",
-    "h_unknown": "not known if solid: {run} of {all} beside it were run, {hold} of them meet {lim}",
-    "h_unknown0": "not known if solid: none of the {all} beside it was run",
     "h_no_limit": "no limit is set",
     "h_is_best": "also the best",
     "h_no_goal": "No goal yet: there is nothing to rank the combinations by",
@@ -388,10 +388,6 @@ TEXTS = {
     "r_repeats": "{n} runs = {sets} combinations × {rep} repeats",
     "n_line": "How the file was read: {items}",
     "n_as_words": "{column}{where} is kept as words, as chosen",
-    "edge_bad": "Sensitive: {k} of the {all} one step away do not meet {lim}.",
-    "edge_bad_1": "Sensitive: 1 of the {all} one step away does not meet {lim}.",
-    "h_bad": "{k} of {all} beside it do not meet {lim}",
-    "h_bad_1": "1 of {all} beside it does not meet {lim}",
     "n_bound_goal": "{k} cells of {column} are bounds, such as \"{cell}\" in row {row} of the file: how much they are nobody knows, so nothing is ranked by them",
     "n_bound": "{k} cells of {column} are bounds, such as \"{cell}\" in row {row} of the file: whatever they are, it is sure whether they meet the limit, so each is judged by its bound",
     "n_bound_goal_1": "A cell of {column} is a bound, \"{cell}\" in row {row} of the file: how much it is nobody knows, so nothing is ranked by it",
@@ -412,6 +408,7 @@ TEXTS = {
     "n_out_old_1": "A run is left out by its row number only: if the table changed since, it may be another run (it is now {set})",
     "h_part": "{k} of {of} combinations were not measured at every {col}: they are not compared with the best",
     "h_pic": "{goal} by {input}",
+    "h_pic_limit": "{column} by {input}: none meets {lim}",
     "h_pic_scenario": "{goal} by {input}, a colour for each {col}",
     "h_pic_two": "{a} against {b}",
     "h_pic_many": "A line per goal; left is better",
@@ -422,21 +419,9 @@ TEXTS = {
     "the_best": "the best one",
     "h_near_goal": "only {left} left to the limit, {limit}",
     "h_on": "{column} is exactly at its limit, {limit}",
-    "h_unknown_yes": "not known if solid: 1 of {all} beside it was run, and it meets {lim}",
-    "h_unknown_no": "not known if solid: 1 of {all} beside it was run, and it does not meet {lim}",
-    "h_unknown0_1": "not known if solid: the one beside it was not run",
-    "h_beside_yes": "the one beside it meets {lim}",
-    "h_beside_no": "the one beside it does not meet {lim}",
-    "unknown_yes": "Not known whether it is solid: 1 of the {all} one step away was run, and it meets {lim}.",
-    "unknown_no": "Not known whether it is solid: 1 of the {all} one step away was run, and it does not meet {lim}.",
-    "solid_1": "Solid: the only one a step away meets {lim}, and gives {worst}.",
-    "solid_plain_1": "Solid: the only one a step away meets {lim}.",
-    "single_1": "On a single value: the only one a step away does not meet {lim}.",
-    "beside_worst_1": "1 of the {all} one step away was run, and gives {worst}.",
     "beside_open_1": "{run} of the {all} one step away were run; one of them is known only as {then}.",
     "rival_sure_1": "a combination known only as {then} is better than {n}",
     "rival_maybe_1": "a combination known only as {then} may be better than {n}",
-    "beside_none_1": "The only one a step away was not run.",
     "change_unrun_beside_1": "1 of the {all} one step away from ✓ was not run.",
     "prefer_none_1": "The only combination that was run with {column} = {value} does not meet {lim}.",
     "prefer_none_open_1": "The only combination that came back with {column} = {value} does not meet {lim}; {k} more gave no result.",
@@ -463,8 +448,6 @@ TEXTS = {
     "h_no_result_1": "1 of {of} rows has no result",
     "h_meet_1": "1 of {of} combinations meets {lim}",
     "h_meet_where_1": "1 of {of} combinations meets {lim} where it was measured",
-    "h_beside_1": "1 of {run} beside it meets {lim}",
-    "edge_of_area_1": "Sensitive: 1 of the {run} beside it meets {lim}.",
     "h_only_at": "only {at}",
     "h_only_k": "only {k} of {of} scenarios",
     "h_only_none": "no result",
@@ -478,15 +461,8 @@ TEXTS = {
     "check_empty_1": "1 empty cell",
     "tried_short_1": "1 of them did not run at {at}.",
     "tried_1": "1 of {of} combinations tried.",
-    "beside_worst_only": "The only one a step away gives {worst}.",
-    "unknown_blank": "Not known whether it is solid: {k} of the {all} one step away lack a result.",
-    "beside_blank": "{k} of the {all} one step away lack a result.",
     "change_blank_beside": "{k} of the {all} one step away from ✓ lack a result: not known.",
-    "unknown_blank_1": "Not known whether it is solid: one of the {all} one step away lacks a result.",
-    "beside_blank_1": "One of the {all} one step away lacks a result.",
     "change_blank_beside_1": "One of the {all} one step away from ✓ lacks a result: not known.",
-    "h_unknown_blank": "not known if solid: {k} of {all} beside it lack a result",
-    "h_unknown_blank_1": "not known if solid: one of {all} beside it lacks a result",
     "h_same": "{set} gives the same",
     "h_same_k": "{k} others give the same",
     "h_was": "{goal} was {then} when it was chosen",
@@ -509,10 +485,7 @@ TEXTS = {
     "tried_all": "All {of} combinations typed were tried.",
     "tried_all_more": "All {of} combinations typed were tried, and {more} at other values.",
     "the_first": "the first so far",
-    "unknown_blank_only": "Not known whether it is solid: the only one a step away lacks a result.",
-    "beside_blank_only": "The only one a step away lacks a result.",
     "change_blank_beside_only": "The only one a step away from ✓ lacks a result: not known.",
-    "h_unknown_blank_only": "not known if solid: the only one beside it lacks a result",
     "h_lim_most": "{column} {then} of at most {limit}",
     "h_lim_least": "{column} {then} of at least {limit}",
 }
@@ -527,10 +500,10 @@ class Space:
 
 
 # the count that has words of its own when it is one: <code>_1
-ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside solid solid_plain single beside_none h_unknown0"), ("run", "beside_worst"), ("hold", "h_beside edge_of_area"), ("n", "r_stopped r_exit r_exit_said r_no_file r_bad_file r_time_limit r_marker r_not_back r_not_started r_far r_unmatched r_more r_runs r_words r_asks prefer_none_open change_unrun_beside prefer_none combinations tried"),
-                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing n_bound n_bound_goal beside_open rival_sure rival_maybe edge_bad h_bad r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some unknown_blank beside_blank change_blank_beside h_unknown_blank few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
+ONE = {c: k for k, codes in (("all", "change_none change_none_many change_none_beside"), ("n", "r_stopped r_exit r_exit_said r_no_file r_bad_file r_time_limit r_marker r_not_back r_not_started r_far r_unmatched r_more r_runs r_words r_asks prefer_none_open change_unrun_beside prefer_none combinations tried"),
+                            ("k", "n_fixed_lost n_out_lost n_fixed_old n_out_old n_text n_total n_again n_filled n_sum n_mean n_stat n_limit n_heading n_note n_noinputs n_chosen n_missing n_bound n_bound_goal beside_open rival_sure rival_maybe r_left r_left_sum r_left_mean r_left_limit r_left_text n_twice n_twice_in judged_some change_blank_beside few check_double check_empty h_none_of h_not_known h_best_whole h_none_back h_whole_none h_not_yet h_never_some h_without_none h_part h_unmatched_round "
                                   "h_all_at h_no_result h_meet h_meet_where h_only_below h_only_above h_left_out_below h_left_out_above h_only_below_free h_only_above_free h_left_out_below_free h_left_out_above_free")) for c in codes.split()}
-ALONE = ("unknown_blank_1", "beside_blank_1", "change_blank_beside_1", "h_unknown_blank_1")          # ... of one there is: "the only one", not "one of the 1"
+ALONE = ("change_blank_beside_1",)          # ... of one there is: "the only one", not "one of the 1"
 INPUT = ("value", "want", "limit", "lo", "hi", "a1", "b1", "a2", "b2")             # arguments that are an input's value: shown whole
 
 
@@ -588,6 +561,32 @@ def worded(code: str, args: Dict[str, Any], texts: Dict[str, str], key: str = ""
     return text[:1].upper() + text[1:] if args.get("goal") == "#score" or args.get("n") == "it" else text
 
 
+def sure(hold: int, run: int, all_: int, blank: int = 0, worst: Any = None, limits: bool = True, fails: bool = False) -> Dict[str, Any]:
+    """*4 neighbours: 1 ran and breaks the limit, 3 not run yet* - what is one step from a combination: how many of them there
+    are, how many meet the limits, break one, were not run or gave no result. The one way this is counted and said: under the
+    answer, in the lists, the choice, the page to send, the report and the command line. fails: of one that breaks a limit itself."""
+    items: List[Dict[str, Any]] = []
+    broke, unrun = run - hold, all_ - run - blank
+    if limits and run == all_ and hold == all_:
+        items.append(said("nb_all" if all_ > 1 else "nb_it", lim="many"))
+    elif limits:
+        if hold:
+            items.append(said("nb_met_1" if hold == 1 else "nb_met", **({} if hold == 1 else {"k": hold}), lim="many"))
+        if broke and broke == all_:
+            items.append(said("nb_fail_all" if all_ > 1 else "nb_fail_it", lim="many"))
+        elif broke:
+            code = "nb_ran_fail" if unrun and not hold else "nb_fail"
+            items.append(said(code + "_1", lim="many") if broke == 1 else said(code, k=broke, lim="many"))
+    if worst is not None and run:
+        items.append(said("nb_worst_1" if all_ == 1 else "nb_worst", worst=worst))
+    if unrun > 0:
+        items.append(said("nb_unrun_it" if all_ == 1 else "nb_unrun_all") if unrun == all_ else said("nb_unrun", k=unrun))
+    if blank:
+        items.append(said("nb_blank_1") if blank == 1 else said("nb_blank", k=blank))
+    code = "sure_fails" if fails else "sure"
+    return said(code + "_1", items=items) if all_ == 1 else said(code, all=all_, items=items)
+
+
 def with_limits(out: Any, n: int) -> Any:
     """One limit is "the limit", several "the limits": every sentence in an answer that names them, by how many the question has."""
     if isinstance(out, list):
@@ -600,7 +599,7 @@ def with_limits(out: Any, n: int) -> Any:
         if isinstance(out.get("args"), dict) and out.get("code") in TEXTS:
             if "lim" in out["args"]:
                 out["args"]["lim"] = "one" if n == 1 else "many"
-            if "lim" in out["args"] or "reasons" in out["args"]:
+            if "lim" in out["args"] or "reasons" in out["args"] or "items" in out["args"]:
                 out["text"] = worded(out["code"], out["args"], TEXTS)
     return out
 

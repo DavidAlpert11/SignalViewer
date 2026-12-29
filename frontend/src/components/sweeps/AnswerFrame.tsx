@@ -16,7 +16,7 @@ export function MoreButton({ groups, tools, label, className = "" }: { groups: (
   return <button className={`btn outline fr-more ${className}`} data-act="more" aria-haspopup="menu" onClick={(e) => openUnder(e, [...moreItems(groups()), ...allTools(t, tools?.() ?? [])])}>{label ?? t("frMore")} ▾</button>;
 }
 
-export default function AnswerFrame({ step, testId, above, below, mark = null, title, tone, lead, notes = [], acts, more, tools, children }: {
+export default function AnswerFrame({ step, testId, above, below, banner, mark = null, title, tone, lead, notes = [], acts, more, tools, children }: {
   /** the step's own class and test hook */
   step: string;
   testId?: string;
@@ -24,6 +24,8 @@ export default function AnswerFrame({ step, testId, above, below, mark = null, t
   above?: ReactNode;
   /** row B: what is computed on, when there is something to choose or to know */
   below?: ReactNode;
+  /** over the headline: what has happened that a person should see first */
+  banner?: ReactNode;
   mark?: Mark;
   title: ReactNode;
   /** warn: the answer itself is a warning (runs did not come back) */
@@ -45,6 +47,7 @@ export default function AnswerFrame({ step, testId, above, below, mark = null, t
           {(acts || more) && <div className="fr-acts">{acts}{more && <MoreButton groups={more} tools={tools} />}</div>}
         </div>
         {below}
+        {banner}
         <div className="fr-say" data-testid={testId}>
           <h1 className={`fr-answer${tone ? ` ${tone}` : ""}`} data-mark={mark ?? undefined}>
             {mark === "circle" && <span className="fr-star open" aria-hidden="true">○</span>}

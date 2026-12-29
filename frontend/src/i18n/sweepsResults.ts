@@ -12,11 +12,12 @@ export const en = {
   // the answer
   rvReading: "Reading…", rvWait: "Finding the best…", rvNoAnswer: "No answer yet", rvSplitNow: "Only {c} = {v}.", rvSplitAll: "All together",
   rvOver: "Over the limit if {c} is {v}.",
-  rvCompleteN: "Complete {n} more", 
-  rvBestEach: "The smallest {c} at each {h}", rvBestEachMax: "The largest {c} at each {h}", rvHoldOf: "{k} of {n} meet the limits", rvCombos: "{n} combinations", 
+  rvCompleteN: "Complete {n} more",
+  rvBestEach: "The smallest {c} at each {h}", rvBestEachMax: "The largest {c} at each {h}", rvHoldOf: "{k} of {n} meet the limits", rvCombos: "{n} combinations",
   rvChosenNoWhy: "no reason was written", rvEdit: "Edit", rvTakeBack: "Undo the choice",
   // the buttons
   rvChoose: "Choose one…", rvChooseWhy: "Why, in one sentence", rvChooseThis: "This is the one", rvChooseOpen: "the one that is open", rvChooseLine: "the one on this line", rvCloserN: "Look closer around {mark} ({n} runs)", rvCloserTip: "The next round, near the best: set on Run, nothing is sent yet",
+  rvRunNear: "Run them: {n} runs", rvRunNear1: "Run it: 1 run", rvNbSent: "Sent: {n} neighbours",
   rvRecordAgain: "Run it again with a recording", rvAgainBeside: "Run it and those beside it again", rvAgainSent: "{n} combinations sent again",
   rvBetween: "Run between them", rvChangeLimit: "Change the limit", rvRunMissing: "Run the {n} that are missing", rvRunMissing1: "Run it again",
   // More
@@ -24,10 +25,13 @@ export const en = {
   rvWhyOthers: "Why {n} do not meet the limits", rvGoals: "The goals, compared", rvChoices: "The design choices, compared", rvSplit: "Each {c} by itself", rvTradeOff: "The trade-off between the goals",
   rvCharts: "Charts and maps", rvDecide: "Decide, in full", rvTogether: "The systems together", rvJournal: "Journal",
   // the picture
-  rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvBlank: "no result", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)", rvStSolid: "solid: {hold} of {all} beside it meet the limits", rvStSingle: "on a single value: 0 of {all} meet the limits", rvStEdge: "sensitive: {hold} of {run} beside it meet the limits", rvStUnknown: "{run} of {all} beside it were run, {hold} meet the limits",
+  rvBackToPicture: "Back to the picture", rvAxisJudged: "{c}, {judge}", rvLimitLine: "limit", rvBlank: "no result", rvLost: "did not come back", rvAlong: "{c} (along a line only {c} changes)",
   rvEach: "Each dot is a combination.", rvDense: "Darker: more combinations. A lone one is a dot.",
-  rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.", 
-  rvTitleAssume: "{goal} when {c} turns out otherwise", 
+  rvMeets: "meets every limit", rvMeets1: "meets the limit", rvBreaks: "breaks one", rvBreaks1: "breaks it",
+  rvBroken: "breaks {limit} ({v})",
+  rvCopyCommand: "Copy the command",
+  rvScoreTip: "1: the best on every goal; the list is in this order", rvTitlePlain: "{goal} by {c}", rvTitleTwoNote: "The line joins those that nothing beats.",
+  rvTitleAssume: "{goal} when {c} turns out otherwise",
   rvChosenFor: "{c} (judged with {v})",
   // the list of places
   rvPlaceSolid1: "1 solid place", rvPlaceSolid: "{n} solid places", rvPlaceSingle1: "1 on a single value", rvPlaceSingle: "{n} on a single value", rvPlaceEdge1: "1 sensitive", rvPlaceEdge: "{n} sensitive",
@@ -78,10 +82,8 @@ export const en = {
   bpHow: "How it was done", bpCaption: "The line: only {c} changes.", bpCaptionPlain: "Each dot is a combination. Green: within the limits.",
   // the top of Results (docs/dev/reviews/sf/top_of_results.md)
   rhOverBy: "{items} if {c} is {v}", rhOver: "{over} if {c} is {v} ({then})", rhWordOver: "over a limit", rhWordOver1: "over the limit", rhWordOut: "outside a limit", rhWordOut1: "outside the limit", rhAlso: "also at {c} {v}: at worst {then}", rhGives: "at {c} {v}: {then}",
-  rhBeside: "{hold} of {run} beside it meet the limits", rhBeside1: "{hold} of {run} beside it meet the limit", rhNotKnown: "not known if solid: {run} of {all} beside it were run, {hold} of them meet the limits", rhNotKnown1: "not known if solid: {run} of {all} beside it were run, {hold} of them meet the limit",
-  rhNotKnownOne: "not known if solid: 1 of {all} beside it was run, and it meets the limits", rhNotKnownOne1: "not known if solid: 1 of {all} beside it was run, and it meets the limit",
-  rhNotKnownAll: "not known if solid: {run} of {all} beside it were run, all {hold} meet the limits", rhNotKnownAll1: "not known if solid: {run} of {all} beside it were run, all {hold} meet the limit",
-  rhBesideTip: "Beside it: the combinations one step away", 
+
+  rhBesideTip: "Beside it: the combinations one step away",
   rhWhere: "{k} of {n} meet the limits where they were measured", rhWhere1: "{k} of {n} meet the limit where they were measured",
   rhRepeatsUpto: "the worst of its runs there (up to {n})", rhRepeatsSome: "up to {n} runs each there, {how}", rhRepeatsWorst: "the worst of its {n} runs there", rhRepeats: "{n} runs each there, {how}", rhInWorst: "in the worst {h}", rhTriedOf: "{n} of {of} tried", rhTriedAll: "all {n} tried", rhTriedN: "{n} tried", rhTablesOut: "Not counted: {list}", rhScenarios: "Choose the scenarios that count", rhSeeRun: "See the round run", rhNeighbours: "Neighbours within the limits", rhNeighbours1: "Neighbours within the limit", rhOf: "{n} of {of}", rhCountIt: "Count {name}", rhPictureGoal: "The picture draws the result that should be as small or as large as possible, once there is one.", rhWhy: "Why:", rhWorth: "Worth knowing", rhMoreIn: "+{n} more", rhPlacesMore: "{n} more", rhPlacesLess: "Fewer",
   // W: ★ is the best, ✓ the chosen one

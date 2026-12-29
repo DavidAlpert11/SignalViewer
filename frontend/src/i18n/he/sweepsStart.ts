@@ -109,7 +109,7 @@ export const he: typeof en = {
   svMissing1: "קובץ אחד חסר", svMissingN: "{n} קבצים חסרים",
   svNotFound: "{name} לא נמצא ב-{full}", svLocate: "לאתר", svLeaveOut: "להשאיר בחוץ",
   svLocateTitle: "התיקייה עם הקבצים החסרים", svFound: "נמצאו {n} מתוך {of}. שמירה של המחקר תקבע את זה.", svNoneFound: "אף אחד מהקבצים החסרים לא נמצא ב-{folder}.",
-  svNotIn: "אין בה: {list}.", svOnlyHere: "רק במחשב הזה: {list}", svRounds1: "הסבב שלה", svRoundsN: "{n} הסבבים שלה",
+  svNotIn: "אין בה: {list}.", svOnlyHere: "רק במחשב הזה: {list}", svRounds1: "הסבב שרץ", svRoundsN: "{n} סבבים",
   svAll: "כל המחקרים שלי", svAllFind: "חיפוש לפי שם או תיקייה", svAllNone: "אין מחקר מתאים.",
   svPack: "לארוז את המחקר לשליחה", svPackMenuWhat: "קובץ zip אחד: המחקר, התוכניות והתוצאות.", svPackGo: "לבחור היכן…",
   svPackText: "קובץ zip אחד עם נתיבים מתוך התיקייה של המחקר: פותחים אותו בכל מקום ופותחים את קובץ המחקר.",

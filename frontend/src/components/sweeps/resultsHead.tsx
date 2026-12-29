@@ -6,7 +6,7 @@ import { joined, marked } from "../../i18n/drawn";
 import type { ReactNode } from "react";
 import type { TFn } from "../../i18n";
 import { bestIndex } from "../../sweeps/best";
-import { partsSaid, said, setSaid, val, type Conclusion, type ConclusionPlace } from "../../sweeps/conclusion";
+import { partsSaid, said, setSaid, val, type Conclusion } from "../../sweeps/conclusion";
 import { leftOutText } from "../../sweeps/coverage";
 import type { Concluded, ConclusionHead, LimitLeft, MeasuredAt } from "../../sweeps/model";
 import { tableOf } from "../../sweeps/readyTables";
@@ -24,7 +24,7 @@ const one = (s: Study): boolean => s.question.conditions.length === 1;
 /** "over the limit" where the limits are all the most it may be, else "outside" */
 const overWord = (t: TFn, s: Study): string => { const up = s.question.conditions.every((x) => x.op.startsWith("<") && !x.in); return t(up ? (one(s) ? "rhWordOver1" : "rhWordOver") : one(s) ? "rhWordOut1" : "rhWordOut"); };
 
-interface Own { goal: number | null; assume?: Concluded[]; limits?: LimitLeft[]; measured?: MeasuredAt | null; stands?: ConclusionPlace["stands"]; beside?: ConclusionPlace["beside"] }
+interface Own { goal: number | null; assume?: Concluded[]; limits?: LimitLeft[]; measured?: MeasuredAt | null; short?: Concluded | null }
 const among = (x: Concluded): string => { const v = x.args.among; return Array.isArray(v) ? (v as (string | number)[]).map(val).join(", ") : val(v); };
 /** what it is when an assumption turns out otherwise: "over the limit if payload is 120 (36.59)", or that it stays within */
 export const assumeWords = (t: TFn, s: Study, p: Own): string[] => (p.assume ?? []).map((x) => {
@@ -32,14 +32,6 @@ export const assumeWords = (t: TFn, s: Study, p: Own): string[] => (p.assume ?? 
   if (x.code === "own_breaks_by") return t("rhOverBy", { ...v, items: joined((x.args.items as Concluded[]).map((y) => said(t, y)), ", ") });
   return x.code === "own_breaks" ? t("rhOver", { ...v, over: overWord(t, s) }) : x.code === "own_holds" ? t("rhAlso", v) : x.code === "own_gives" ? t("rhGives", v) : "";
 }).filter(Boolean);
-/** "3 of 5 beside it meet the limit" - of what was run there */
-export function besideWords(t: TFn, s: Study, p: Own): string {
-  const b = p.beside;
-  if (!p.stands || !b || !b.all) return "";
-  const v = { hold: b.hold, run: b.run, all: b.all };
-  return p.stands === "unknown" ? t(b.run === 1 && b.hold === 1 ? (one(s) ? "rhNotKnownOne1" : "rhNotKnownOne") : b.run && b.hold === b.run ? (one(s) ? "rhNotKnownAll1" : "rhNotKnownAll") : one(s) ? "rhNotKnown1" : "rhNotKnown", v) : t(one(s) ? "rhBeside1" : "rhBeside", v);
-}
-
 const MARKS: Record<NonNullable<ConclusionHead["mark"]>, Mark> = { star: "ok", none: "circle", luck: "luck", chosen: "check" };
 /** The mark a line begins with: whose it is. A place that is not the best is circled as in the picture. */
 function lineMark(mark: ConclusionHead["lines"][number]["mark"]): ReactNode {
@@ -50,16 +42,18 @@ function lineMark(mark: ConclusionHead["lines"][number]["mark"]): ReactNode {
 /** What the strip says in its own line, with its way out: not told twice. */
 const IN_STRIP = /^h_(program|missing|unmatched_round|part)/;
 
-export function headOf(t: TFn, s: Study, c: Conclusion | null, error: string): Head {
+/** `run`: the button that runs the neighbours nobody ran yet, put at the line that counts them. */
+export function headOf(t: TFn, s: Study, c: Conclusion | null, error: string, run?: ReactNode): Head {
   const a = s.answer!, h = c?.head;
   if (!h) {
     const i = bestIndex(s);
     return { state: "wait", mark: i < 0 ? null : "wait", more: [], notes: [], main: null, title: i < 0 ? t("rvWait") : <bdi>{setSaid(Object.fromEntries(a.sets.filter((x) => x.group === "param").map((x) => [x.name, labelOf(x, x.values[i])])))}</bdi>, lines: [error || "\u00a0", "\u00a0"] };
   }
+  const counted = h.lines.findIndex((x) => x.parts.some((y) => y.code.startsWith("sure")));
   const from = h.title_set === null ? "" : tableOf(s, h.title_set), told = new Set([h.title.text, ...h.lines.flatMap((x) => x.parts.map((y) => y.text)), ...h.notes.map((x) => x.text)]);
   const line = (x: ConclusionHead["lines"][number], k: number): ReactNode => {
     const first = x.parts[0]?.code === "h_set" ? x.parts[0] : null, rest = first ? x.parts.slice(1) : x.parts, near = x.parts.some((y) => /^h_(beside|unknown)/.test(y.code));
-    return <span key={k} className={first ? "rv-both" : undefined} data-place={x.mark ?? undefined} title={near ? t("rhBesideTip") : undefined}>{lineMark(x.parts[0]?.code.startsWith("h_star") ? null : x.mark)}{first && <><b><bdi>{said(t, first)}</bdi></b>{rest.length > 0 && " · "}</>}{partsSaid(t, rest, !first)}</span>;
+    return <span key={k} className={first ? "rv-both" : undefined} data-place={x.mark ?? undefined} title={near ? t("rhBesideTip") : undefined}>{lineMark(x.parts[0]?.code.startsWith("h_star") ? null : x.mark)}{first && <><b><bdi>{said(t, first)}</bdi></b>{rest.length > 0 && " · "}</>}{partsSaid(t, rest, !first)}{k === counted && run}</span>;
   };
   return { state: h.state, mark: h.title.code === "h_set" && h.mark ? MARKS[h.mark] : null, tone: h.tone ?? undefined, main: h.main, title: <>{h.title.code !== "h_set" ? partsSaid(t, [h.title], true) : <bdi>{partsSaid(t, [h.title])}</bdi>}{from && <span className="fr-from"> <bdi>{from}</bdi></span>}</>, lines: h.lines.map(line),
     notes: h.notes.filter((x) => !IN_STRIP.test(x.code)).map((x) => partsSaid(t, [x], true)),

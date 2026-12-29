@@ -311,12 +311,9 @@ def my_conclusion(study: Any) -> str:
 
 
 def _stands(t: Words, x: Optional[Dict[str, Any]], c: Dict[str, Any]) -> str:
-    """How it stands in one short line: "Solid: 6 of 6 beside it meet the limit." The whole sentence is under how it was done."""
-    s = (x or {}).get("said")
-    if not s or s["code"] != "solid":
-        return t.said(s)
-    b = x["beside"] if x else {}
-    return f"{t.said(s).split(':')[0]}: {t.said({'code': 'h_beside', 'args': {'hold': b['hold'], 'run': b['run'], 'lim': s['args'].get('lim', 'many')}})}."
+    """How it stands in one short line, the headline's own: "6 neighbours: all meet the limit." How bad the worst of them is is under how it was done."""
+    s = (x or {}).get("short") or (x or {}).get("said")
+    return t.said(s)
 
 
 def _tried(t: Words, c: Dict[str, Any], more: bool = True) -> str:

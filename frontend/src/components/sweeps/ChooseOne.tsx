@@ -4,7 +4,7 @@ import { joined, marked } from "../../i18n/drawn";
 import { useEffect, useRef, useState } from "react";
 import { ltr, useT } from "../../i18n";
 import { useApp } from "../../store";
-import { choose, goalsSaid, numbered, said, setSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
+import { choose, goalsSaid, numbered, said, setSaid, standsSaid, val, type Conclusion, type ConclusionPlace, type SetValues } from "../../sweeps/conclusion";
 import { partOf } from "../../sweeps/coverage";
 import { inOrder, nameValue, ofTable } from "../../sweeps/naming";
 import { setsExact } from "../../sweeps/exactSets";
@@ -12,7 +12,7 @@ import { notifyError } from "../../sweeps/notify";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import { useSweeps, type Study } from "../../sweeps/state";
 import { useAway, useEscape } from "../away";
-import { assumeWords, besideWords } from "./resultsHead";
+import { assumeWords } from "./resultsHead";
 
 const TICKS = 5;                             // more ticked than this: a list to run, not a choice
 interface Way { key: string; /** it cannot be judged now, so it cannot be taken */ gone?: boolean; mark: string; values: SetValues; note?: string; /** pointed at: ticked, open, asked for */ mine?: boolean }
@@ -62,7 +62,7 @@ function Box({ study, c, line, edit, uncounted, close }: { uncounted?: { name: s
   // every limit with its value, how it stands, and what an assumption does to it: each piece in its own direction
   const iso = (v: string) => marked`\u2068${v}\u2069`;
   const placeSaid = (p: ConclusionPlace) => joined([p.goal !== null ? goalsSaid(t, goal, p.goal, p.goals) : "", ...(p.limits ?? []).filter((x) => x.column !== goal && !(x.column in (p.goals ?? {})) && x.value !== null).map((x) => inOrder(nameValue(x.column, val(x.value)))),
-    ...assumeWords(t, study, p), besideWords(t, study, p) || said(t, p.measured?.said)].filter(Boolean).map(iso), " · ");
+    ...assumeWords(t, study, p), p.short ? standsSaid(t, p) : said(t, p.measured?.said)].filter(Boolean).map(iso), " · ");
   // what was asked for by its own button, ticked, open or shown by the open line comes first: it is what one looks at
   const all: Way[] = [
     ...(want ? [{ key: "want", mark: "", values: want, mine: true }] : []),

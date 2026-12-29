@@ -85,6 +85,9 @@ the user chooses, scenarios they do not), and the outputs (results). CSV, Parque
    - The space (Columns and goal) and the round (Run): `signalviewer-cli study-pool STUDY --pick spread --n 20 --json`
      counts them; `signalviewer-cli study-set STUDY --space "Kd=1:1:15, 18" --space wind=0,5,10 --start-pick spread
      --start-n 20` changes them.
+     A list of numbers (`--space "kd=0.2,1"`) is searched at those values only: after the rounds say "kd was tried only at
+     0.2 and 1" when that is so, and offer `study-set STUDY --between kd` (numbers between them too, whole numbers where
+     the list holds only whole numbers; `--listed kd` takes it back). A range is searched between its values already.
    - The next round's engine: `signalviewer-cli study-set STUDY --strategy pool|left|near|genetic|external|manual`
      (`--pick` / `--n` for pool; `--hand "Kd=5:1:9" --hand-pick spread --n 6` for manual; `--optimizer "CMD
      {{state}} {{out}}"` for external - none: the example optimizer).

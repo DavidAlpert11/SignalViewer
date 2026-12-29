@@ -120,7 +120,7 @@ def test_every_combination_is_in_the_picture():
     g = boss_page.page(p, a, q, conclusion(p, a, q), boss_file.words("en"), title="t")
     svg = g.svg()
     assert f'data-points="{n}"' in svg and 'data-dense="1"' in svg and len(svg) < 600_000
-    lone = re.search(r'<path d="(M[^"]*a1\.7[^"]*)" fill="#5a6979"', svg)                      # over the limit: the grey one
+    lone = re.search(r'<path d="(M[^"]*a1\.7[^"]*)" fill="none" stroke="#5a6979"', svg)      # over the limit: the hollow grey one
     assert lone and lone[1].count("M") == 1
     assert len(boss_file.raster(svg)) > 5000
 
@@ -173,7 +173,7 @@ def test_a_card_is_short_and_why_not_the_best_is_whole(made):
     for x in (page, whole):
         cards = re.findall(r"<section[^>]*>(.*?)</section>", x)
         assert len(cards) >= 3 and all(c.count("<p>") <= boss_page.LINES for c in cards)
-    assert "one step away" in whole[whole.index("How it was done"):]                          # the long sentence is there
+    assert "neighbours: " in whole[whole.index("How it was done"):]                          # the long sentence is there
     # a name and its value never part, nor stand as "azimuth = 120"
     why = re.search(r'<p class="why">(.*?)</p>', page)
     assert why and "(azimuth\u00a0120, distance\u00a01250, gain\u00a01.8; miss\u00a013)" in why[1] and " = " not in why[1]

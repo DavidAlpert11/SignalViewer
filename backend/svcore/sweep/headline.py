@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 import pandas as pd
 
-from svcore.sweep.conclude import exact, known, said
+from svcore.sweep.conclude import exact, known, said, sure
 from svcore.sweep.evaluate import Prepared, _goal_blank, _py, _run_meets, answer, is_ready, lacks_at, prepare, said_of_tables, source_of
 from svcore.sweep.naming import called
 from svcore.sweep.numbers import in_order
@@ -145,17 +145,7 @@ class _Head:
         b = x["beside"]
         if x["stands"] not in ("solid", "edge", "single", "unknown", "fails") or not b["all"]:
             return None
-        if x["stands"] == "unknown" or x["stands"] == "fails" and not b["run"]:
-            if b.get("blank"):
-                return said("h_unknown_blank", k=b["blank"], all=b["all"])
-            if b["run"] == 1:
-                return said("h_unknown_yes" if b["hold"] else "h_unknown_no", all=b["all"])
-            return said("h_unknown" if b["run"] else "h_unknown0", run=b["run"], all=b["all"], hold=b["hold"])
-        if x["stands"] == "edge" and b["run"] < b["all"]:
-            return said("h_bad", k=b["run"] - b["hold"], all=b["all"])
-        if b["run"] == 1:
-            return said("h_beside_yes" if b["hold"] else "h_beside_no")
-        return said("h_beside", run=b["run"], hold=b["hold"])
+        return sure(b["hold"], b["run"], b["all"], b.get("blank", 0))
 
     # ---- the states
     def state(self) -> str:
@@ -414,7 +404,7 @@ class _Head:
                 second = _line([said("h_other_open", set=_set(best["values"])), *base["lines"][-1]["parts"]], "none", best["set"]) if best["set"] != x["set"] else base["lines"][-1]
         elif best["set"] == x["set"]:
             first["parts"].insert(1, self.rival(x["set"], "chosen") or said("h_is_best"))
-            first["parts"] = [y for y in first["parts"] if not y["code"].startswith(("h_beside", "h_unknown"))]
+            first["parts"] = [y for y in first["parts"] if not y["code"].startswith("sure")]
             second = base["lines"][-1]
         elif not x["measured"]["all"]:                     # (never its one wind against another's worst of three)
             star = self.c["places"][0]
@@ -521,6 +511,10 @@ class _Head:
         if state == "luck" and mark != "chosen":
             return [said("h_pic_luck", goal=self.goal, input=x)]
         if state == "none_holds":
+            near = self.c.get("closest")
+            of = self.q["conditions"][near["draw"]]["column"] if near and near.get("draw") is not None else self.goal
+            if of != self.goal:                            # nothing meets it: the picture is of the limit, not of the goal
+                return [said("h_pic_limit", column=of, input=x)]
             lim = [k for k in self.conds if k.get("column") == self.goal and k.get("in") is None and k.get("op") in ("<", "<=", ">", ">=")]
             up = bool(lim) and str(lim[0]["op"]).startswith("<")
             v = self.y[np.isfinite(self.y)]
