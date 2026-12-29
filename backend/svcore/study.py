@@ -624,12 +624,19 @@ def portable(d: Dict[str, Any], path: str, was: Optional[Dict[str, Any]] = None)
     return {**d, "launcher": {**d["launcher"], "workdir": {**d["launcher"]["workdir"], "folder": new}}}
 
 
-def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], prefer: Optional[str] = None) -> Dict[str, Any]:
+def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], prefer: Optional[str] = None,
+               was: str = "", rounds: str = "") -> Dict[str, Any]:
     """The page's save: its copy `mine`, edited from `base` (the file as the page read it), over the file as it is now.
     The file's rounds stay (only the engine writes rounds) and so does each setting changed outside; changed on both
     sides and no `prefer` ("mine" / "theirs"): nothing is written and `conflicts` names the keys. No base, or no file:
-    written as it is (a new file, or another one the user chose to replace: one with rounds is kept beside it, `kept`)."""
+    written as it is (a new file, or another one the user chose to replace: one with rounds is kept beside it, `kept`).
+    *Save as*: `was` the study's file until now, `rounds` what goes to the new place (svcore/study_move.py)."""
     target = os.path.abspath(path)
+    plan = None
+    if was and os.path.isfile(was) and os.path.normcase(os.path.abspath(was)) != os.path.normcase(target):
+        from svcore import study_move
+        mine, plan = study_move.plan(was, target, mine, rounds)
+        study_move.check(plan)
     with study_lock.writing(target):
         mine = portable(mine, target, base)
         base = near_paths(base, target) if base is not None else None          # (compared as they are written)
@@ -650,7 +657,13 @@ def save_edits(path: str, mine: Dict[str, Any], base: Optional[Dict[str, Any]], 
             from svcore import launcher
             s.path = target
             s = launcher.claimed(s)[0]
+        if plan is not None:                                  # first the files: a study never points at what is not there
+            from svcore import study_move
+            study_move.carry_out(plan)
         save(s)
+        if plan is not None and plan.rounds == "take":
+            from svcore import launcher
+            launcher.mark_folders(s)
         return {"path": target, "saved": True, "conflicts": [], "study": to_dict(s), **({"kept": kept} if kept else {})}
 
 
