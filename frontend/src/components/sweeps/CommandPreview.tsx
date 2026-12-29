@@ -15,9 +15,8 @@ import { useCommands } from "../../sweeps/commands";
 import { restText, setRest, splitProgram, wholeCommand } from "../../sweeps/program";
 import { addSeed, shownStudy } from "../../sweeps/commandPresets";
 import { CommandText } from "./CommandText";
-import { runWhere, setResults, setSource, setSources } from "../../sweeps/setup";
+import { fixOnePlace, planGoal, runWhere, setResults, setSource, setSources } from "../../sweeps/setup";
 import { newOutputs } from "../../sweeps/tried";
-import { termsOf } from "../../sweeps/objective";
 import { editBy, useCheck } from "../../sweeps/useHelp";
 import { useSentRound, type View } from "../../sweeps/roundTable";
 import type { TableState } from "./RunTable";
@@ -189,7 +188,7 @@ export function SourceCell({ name, all, found, focus }: { name: string; all: str
 /** RES-1: an output just taken from the tried run - its limit and *better* right there (the same edits as Columns). */
 function AddedGood({ name }: { name: string }) {
   const t = useT();
-  const goal = useStudyPanel((x) => x.study?.tables[0]?.objective);
+  const study = useStudyPanel((x) => x.study);
   const [lim, setLim] = useState({ most: "", least: "" });
   const num = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
   const limit = (key: "most" | "least", v: string) => {
@@ -197,7 +196,8 @@ function AddedGood({ name }: { name: string }) {
     setLim(now);
     void editBy([{ do: "limits", name, at_least: num(now.least), at_most: num(now.most) }]);
   };
-  const terms = termsOf(goal), mine = terms.find((x) => x.column === name)?.direction ?? "";
+  // (one result alone is kept as a goal of its own, not as a term of several: planGoal reads both)
+  const terms = study ? planGoal(study).terms : [], mine = terms.find((x) => x.column === name)?.direction ?? "";
   const better = (d: string) => void editBy([{ do: "goal", terms: [...terms.filter((x) => x.column !== name), ...(d ? [{ column: name, direction: d }] : [])] }]);
   return (
     <p className="su-row su-added-good" data-added={name}><bdi dir="ltr"><b>{name}</b></bdi>
@@ -254,6 +254,8 @@ export function TryAnswer({ r, at, table, onClose }: { r: TryRun; at: number; ta
       {!wrote.length && added && <><p className="su-tried-added">{t("rxAdded", { list: marked`\u2068${added}\u2069` })}</p>
         {added.split(", ").map((name) => <AddedGood key={name} name={name} />)}</>}
       {r.warnings?.filter((w) => w.code === "program_changed" && w.was_round).map((w) => <p key={w.code} className="rl warning su-tried-program" role="note">{t("tpProgramTry", { was_round: w.was_round! })}</p>)}
+      {r.one_name && !study?.launcher?.submit?.some((a) => r.one_name!.fix.some((f) => f.arg === a)) && <p className="rl warning su-one-name">{t("rvOneName", { f: marked`\u2068${r.one_name.file}\u2069` })}{" "}
+        <button className="btn primary sm rx-own-folder" title={t("rvOwnFolderTip", { put: r.one_name.fix[0].arg })} onClick={() => editStudy((x) => fixOnePlace(x, r.one_name!.fix))}>{t("rvOwnFolder")}</button></p>}
       {!r.matched && (r.elsewhere
         ? <p className="rl warning su-tried-elsewhere">{t("rvWroteTo", { d: marked`\u2068${r.elsewhere.folder}\u2069` })}{" "}
           <button className="btn primary sm rx-read-there" onClick={() => { editStudy((s) => setResults(s, { dir: r.elsewhere!.dir })); onClose(); notify(t("rvReadThereDone")); }}>{t("rvReadThere")}</button></p>

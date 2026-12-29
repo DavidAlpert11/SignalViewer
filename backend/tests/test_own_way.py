@@ -218,6 +218,8 @@ def test_every_run_wrote_the_same_file(tmp_path):
     raw["launcher"]["submit"] = [raw["launcher"]["submit"][0], "same.py", "-o", "{{results_dir}}", "{{param_pairs}}"]
     with open(path, "w") as f:
         json.dump(raw, f)
+    tried = loop.try_run(S.load(path))
+    assert tried["matched"] == 1 and tried["one_name"] == {"file": "results.csv", "fix": [{"at": 3, "arg": "{{results_dir}}/run_{{run_index}}"}]}
     with pytest.raises(L.LauncherError):
         loop.run_round(S.load(path))
     f = whole.failures(S.load(path))

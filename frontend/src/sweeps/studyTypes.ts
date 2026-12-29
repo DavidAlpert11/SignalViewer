@@ -541,6 +541,8 @@ export interface TryRun {
   /** program_changed with no round of its own: another build than the last round's */
   warnings?: { code: string; was_round?: number }[];
   elsewhere?: Elsewhere | null;
+  /** its file's name says nothing of the run: several runs would write over each other; fix: the command with a folder for each */
+  one_name?: { file: string; fix: { at: number; arg: string }[] } | null;
   /** FIN-1 B2: its run can be counted in the round about to be sent; null: it cannot (launch/trial.py keep) */
   count?: { id: string; round: number } | null;
 }
