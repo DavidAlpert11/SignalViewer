@@ -8,11 +8,13 @@ import json
 import math
 from typing import Any, Dict, List, Optional, Sequence
 
+from svcore import how_far
 from svcore import study as studies
 
 NEARER = 0.01                   # the nearest has come nearer: by one part in a hundred at least
 STUCK_ROUNDS = 6                # so many rounds with none nearer, and
-STUCK_FROM = 8                  # so many rounds in all: no solution was found
+STUCK_FROM = 8                  # so many rounds in all, and
+STUCK_RUNS = 10                 # so many combinations for each parameter: no solution was found
 
 
 def _num(x: Any) -> Optional[float]:
@@ -92,7 +94,9 @@ def _asked(s: studies.Study) -> str:
 def point(ranked: Dict[str, Any], s: Optional[studies.Study] = None) -> Dict[str, Any]:
     """What a round's progress point keeps of it."""
     r = of(ranked)
-    return {} if r is None else {"meets": r["meets"], "away": None if r["closest"] is None else r["closest"]["total"], **({"asked": _asked(s)} if s is not None else {})}
+    asked = {"asked": _asked(s)} if s is not None else {}
+    return asked if r is None else {"meets": r["meets"], "sets": r["sets"], "free": len((r["closest"] or {}).get("values") or ()),
+                                    "away": None if r["closest"] is None else r["closest"]["total"], **asked}
 
 
 def stuck(pts: Sequence[Dict[str, Any]]) -> bool:
@@ -101,6 +105,11 @@ def stuck(pts: Sequence[Dict[str, Any]]) -> bool:
     since = max((i + 1 for i, p in enumerate(pts[:-1]) if p.get("stop") == "no_solution" or p.get("asked") != pts[-1].get("asked")), default=0)
     pts = pts[since:]
     if len(pts) < STUCK_FROM or any(p.get("meets") != 0 for p in pts):
+        return False
+    if pts[-1].get("sets") is not None and pts[-1]["sets"] < STUCK_RUNS * max(1, pts[-1].get("free") or 1):
+        return False                         # (rounds of one or two: many rounds, hardly a look)
+    pts = [p for p in pts if p.get("sets") is None or p["sets"] >= how_far.ENOUGH]       # the limits' scales are settled from then on
+    if len(pts) <= STUCK_ROUNDS:
         return False
     d = [math.inf if p.get("away") is None else float(p["away"]) for p in pts]
     was = min(d[:-STUCK_ROUNDS])

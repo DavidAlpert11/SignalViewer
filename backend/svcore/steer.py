@@ -29,6 +29,7 @@ FIT_MAX = 240                   # runs an estimate's lengths are learned from
 MODEL_MAX = 480                 # ... and it is made of (the nearest to the goal, and a spread of the others)
 STEPS = 100                     # so many choices one after the other; a bigger round takes several each time
 CANDIDATES = 3000
+KEEP_APART = 0.06               # the runs of a big round are so far from each other at least (a part of the space's diagonal)
 PLACE = 0.12                    # so near the best (a part of the space's diagonal) is the same place
 SEARCHES = 10                   # x 100,000 places looked at for the last combinations of a bigger one
 ENUMERATE = 200_000             # a space of at most so many combinations is looked through to its end
@@ -345,7 +346,7 @@ class Candidates:
 
 # ------------------------------------------------------------------ the choice
 
-def _units(space: Any, words: np.ndarray, x: np.ndarray) -> np.ndarray:
+def units(space: Any, words: np.ndarray, x: np.ndarray) -> np.ndarray:
     u = np.asarray(space.norm(x), float)
     u[:, words] = x[:, words]                                # a word is another or the same, never nearer
     return u
@@ -383,6 +384,21 @@ def order_of(runs: Runs) -> List[int]:
     return [int(i) for i in np.lexsort((g, np.where(runs.holds, 0.0, key), np.where(runs.holds, 0, np.where(np.isfinite(key), 1, 2))))]
 
 
+JUMPS = 0.1                      # beside each other the results differ by so much of how they differ over the space: not the parameters
+
+
+def jumps(runs: Runs, u: np.ndarray, words: Sequence[bool]) -> Optional[float]:
+    """By how much the goal jumps between combinations beside each other, as a part of how much it changes over the space: a program that
+    gives another result for the same inputs - the best of many is then its luckiest run. None: it does not, or too few runs to say.
+    Measured on smooth, wavy, stepped and kinked goals of 2 and 4 parameters: at most 0.06 without noise from 40 runs on, 0.11 and more with a fifth."""
+    ok = np.flatnonzero(np.isfinite(runs.goal))
+    if len(ok) < max(40, 10 * u.shape[1]) or np.ptp(runs.goal[ok]) <= 0:
+        return None
+    ok = ok[np.linspace(0, len(ok) - 1, min(len(ok), 300)).astype(int)]
+    v = float(np.exp(Estimate(u[ok], np.asarray(words, bool), runs.goal[ok]).p[-1] / 2))
+    return v if v >= JUMPS else None
+
+
 class Steer:
     """The estimates of one study at one moment, and what they choose."""
 
@@ -391,7 +407,7 @@ class Steer:
         self.rng = np.random.default_rng([20261228, seed, len(runs.x)])
         self.order = order_of(runs)
         self.any = bool(runs.holds.any())
-        u = _units(space, self.words, runs.x)
+        u = units(space, self.words, runs.x)
         self.u = u
         self.limits: List[Optional[Estimate]] = []           # None: every run says the same of it
         for k in range(runs.margins.shape[1]):
@@ -422,7 +438,7 @@ class Steer:
         return [e for e in self.limits if e is not None]
 
     def expect(self, x: np.ndarray) -> Tuple[np.ndarray, List[Expected], Optional[Expected]]:
-        u = _units(self.space, self.words, x)
+        u = units(self.space, self.words, x)
         return u, [e.at(u) for e in self._known()], self.goal.at(u) if self.goal is not None else None
 
     def chance(self, x: np.ndarray) -> np.ndarray:
@@ -515,7 +531,9 @@ class Steer:
         blind = sum(1 for k, e in enumerate(self.limits) if e is None and not self.any and np.nan_to_num(self.runs.margins[:, k], nan=1.0).min() > 0)
         if blind:
             explore = max(explore, 1.0 if not lim else 0.5)
-        free = np.ones(len(x), bool)
+        free, taken_now = np.ones(len(x), bool), np.zeros(len(x), bool)
+        # a big round is chosen before any of it is known: its runs keep apart, or most of them lie in the one spot that looked best
+        keep, to_picks = KEEP_APART * math.sqrt(u.shape[1]) * min(1.0, want / STEPS), np.full(len(x), np.inf)
         base = self.order[0] if self.order else -1
         place = PLACE * math.sqrt(u.shape[1])
         other = _apart(u, self.u[base:base + 1], wd)[:, 0] > place if elsewhere and base >= 0 else None      # not the best's own place
@@ -549,7 +567,7 @@ class Steer:
                 break
             at = [int(np.argmax(s))] if each == 1 else self._apart_few(s, u, min(each, want - len(out)))
             for i in at:
-                free[i] = False
+                taken_now[i] = True
                 said = iter(lim)
                 here = [float(unbend(next(said).mean[i:i + 1])[0]) if e is not None else math.nan for e in self.limits]
                 out.append(Pick(tuple(float(v) for v in x[i]), kind, base, here,
@@ -558,6 +576,11 @@ class Steer:
             for e in [*lim, *([goal] if goal is not None else [])]:
                 e.known(i)
             r = _apart(u, u[at], wd)
+            to_picks = np.minimum(to_picks, r.min(axis=1))
+            free = ~taken_now & ((to_picks > keep) | (turn % 3 == 1))        # one in three as close as it likes: how the best is finished
+            while not free.any() and not taken_now.all():        # no room left so far apart: nearer
+                keep = keep / 2 if keep > 1e-4 else -1.0
+                free = ~taken_now & (to_picks > keep)
             if other is not None and role == "place":         # one look at a place, then the next place
                 other &= r.min(axis=1) > place / 2
             lone = np.minimum(lone, r.min(axis=1))
@@ -594,7 +617,7 @@ class Steer:
                 a, b = at.copy(), at.copy()
                 swap = c.value(rng.random((n, d)))
                 b[:, k] = swap[:, k]
-                by.append(float(np.mean((e.value(_units(self.space, self.words, a)) - e.value(_units(self.space, self.words, b))) ** 2)))
+                by.append(float(np.mean((e.value(units(self.space, self.words, a)) - e.value(units(self.space, self.words, b))) ** 2)))
             s = sum(by)
             out.append([x / s for x in by] if s > 0 else None)
         return out

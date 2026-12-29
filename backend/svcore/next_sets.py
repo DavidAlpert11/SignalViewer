@@ -33,12 +33,11 @@ import pandas as pd
 from svcore import counted, ran_before, steer
 from svcore import study as studies
 from svcore.around import agreed
-from svcore.how_far import spread
 from svcore.sweep.derived import DerivedError, row_formula
 from svcore.sweep.analysis import best_set
 from svcore.sweep.evaluate import Prepared
 from svcore.sweep.grid import Grid
-from svcore.sweeps_common import StudyError, TableData, input_limits, load_tables, rank
+from svcore.sweeps_common import StudyError, TableData, input_limits, load_tables, rank, together_scale
 
 Point = Tuple[float, ...]
 AROUND_SAID = 5                  # the combinations a round near the best goes around that are named; the rest counted
@@ -632,7 +631,9 @@ def known_of(s: studies.Study, names: Sequence[str], frames: Optional[Dict[str, 
     goals = np.array([a["goals"] for a in away], float).reshape(len(rows), len(ranking["tables"]))
     if ranking["mode"] == "pareto" and len(rows):             # several goals: each on its own spread, weighted as the ranking weighs them
         w = np.array([float(s.combine.weights.get(t["id"], 1.0)) for t in ranking["tables"]])
-        goals = goals / np.array([spread(goals[:, j]) for j in range(goals.shape[1])])
+        held = np.array([r["feasible"] for r in ranking["rows"]], bool)            # (as the ranking weighs them: over all that hold)
+        every = np.array([r["away"]["goals"] for r in ranking["rows"]], float).reshape(len(held), goals.shape[1])
+        goals = goals / together_scale(every[held] if held.sum() > 1 else every)
         goal = (goals * w).sum(axis=1) / max(float(w.sum()), 1e-12)
     else:
         goal = goals.max(axis=1) if len(rows) else np.zeros(0)

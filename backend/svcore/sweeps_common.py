@@ -638,7 +638,8 @@ def answer_table(td: TableData, tol: Dict[str, float], partial_ok: bool = False,
     n_g = int(frame["__g"].max()) + 1
     if full is None and every is not frame:
         every["__g"] = every.groupby(gcols, sort=False, dropna=False).ngroup()
-    away = _away(every, len(chk.parts), n_g, mc.chance if mc is not None else None, spec.aggregate, 0 if partial_ok else n_combo) if detail else None
+    away = _away(every, len(chk.parts), n_g, mc.chance if mc is not None else None, spec.aggregate, 0 if partial_ok else n_combo,
+                 mc.statistic if mc is not None else "mean") if detail else None
     g_s = frame.groupby("__g")["__s"].first().to_numpy()
     n = np.bincount(frame["__g"], minlength=n_g)                                  # scenarios run
     n_ok = np.bincount(frame["__g"], weights=frame["__ok"].astype(float), minlength=n_g)
@@ -760,15 +761,18 @@ class _Away:
     total: np.ndarray                   # all the limits together; nan: not known - a run failed, or a scenario was not run
 
 
-def _away(every: pd.DataFrame, parts: int, n_g: int, chance: Optional[float], aggregate: str, combos: int = 0) -> _Away:
+def _away(every: pd.DataFrame, parts: int, n_g: int, chance: Optional[float], aggregate: str, combos: int = 0,
+          statistic: str = "mean") -> _Away:
     """every: a row per run (its set `__g`, scenario `__cid`, margins `__m0`..., `__goal`). chance: Monte Carlo - the margin
-    that so many of the samples keep. combos: the scenarios each must have run (0: those it ran are enough)."""
+    that so many of the samples keep. combos: the scenarios each must have run (0: those it ran are enough).
+    statistic: how the samples' goal is judged - as the ranking does, else the search looked for another best than the one it is shown."""
     cols = [f"__m{i}" for i in range(parts)]
     g = every["__g"].to_numpy()
     part = every[["__g", "__cid", "__goal", *cols]]
     if chance is not None:
         by = part.groupby(["__g", "__cid"], sort=False)
-        mean = by[["__goal"]].mean()
+        stat = by[["__goal"]]
+        mean = stat.median() if statistic == "median" else stat.quantile(0.9) if statistic == "p90" else stat.max() if statistic == "worst" else stat.mean()
         part = (mean.join(by[cols].quantile(min(1.0, max(0.0, chance)), interpolation="higher")) if cols else mean).reset_index()
     pg, pc = part["__g"].to_numpy(), part["__cid"].to_numpy()
     margin, where = np.full((n_g, parts), np.nan), np.full((n_g, parts), -1)
@@ -939,6 +943,12 @@ def _never_sent(s: studies.Study, tds: List[TableData], rows: List[Dict[str, Any
     return whole.never_sent(whole.lacking_values(levels, never), len(short), sum(all(p["covered"] == p["combos"] for p in r["tables"]) for r in rows), ahead, len(held), best is not None, proves)
 
 
+def together_scale(goals: np.ndarray) -> np.ndarray:
+    """One scale per system's goal, to add them up: how much it changes among the combinations that hold (their middle, not their ends:
+    one that is terrible in one system made another one the best). The search weighs them by the same (next_sets.known_of)."""
+    return np.array([how_far.spread(goals[:, j]) for j in range(goals.shape[1])])
+
+
 def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Sequence[Any] = (), asked: bool = True,
           detail: bool = False) -> Dict[str, Any]:
     t0 = time.perf_counter()
@@ -977,8 +987,7 @@ def _rank(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]], also: Seq
     feas = [r for r in rows if r["feasible"]]
     if feas:
         sc = np.array([[p["_rank"] for p in r["tables"]] for r in feas], dtype=float)      # minimised
-        lo, hi = sc.min(axis=0), sc.max(axis=0)
-        norm = (sc - lo) / np.where(hi > lo, hi - lo, 1.0)
+        norm = (sc - sc.min(axis=0)) / together_scale(sc)
         w = np.array([float(s.combine.weights.get(td.spec.id, 1.0)) for td in tds])
         if mode == "minworst":
             key = sc.max(axis=1)

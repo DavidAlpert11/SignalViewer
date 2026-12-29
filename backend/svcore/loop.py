@@ -34,7 +34,7 @@ from svcore.atomic import atomic_write, read_text
 from svcore.launch import jobs, manager, outside, pace
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import around, branches, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
+from svcore import around, branches, how_far, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -1597,6 +1597,9 @@ def check_due(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> bool:
         kn = next_sets.known_of(s, start_names(s))
     except sweeps_common.StudyError:
         return False
+    g = kn.runs.goal[np.isfinite(kn.runs.goal)]
+    if len(g) > 1 and s.tables and s.tables[0].objective.expr and np.ptp(g) == 0:
+        return True                                       # the goal the same in every run: nothing was learnt of it yet, not "the best"
     return steer.Steer(kn.space, kn.space.words, kn.runs).promise() >= EXPECTED
 
 
@@ -2037,6 +2040,17 @@ def target_of(s: studies.Study) -> Tuple[Optional[float], Optional[str]]:
     return float(tgt), None
 
 
+def _seen_by_search(s: studies.Study, rk: Dict[str, Any]) -> Optional[next_sets.Known]:
+    """The ranking's rows that lie in the ranges and conditions typed now; None: the app does not search this study (a design's branches,
+    no ranges)."""
+    if branches.tree(s) is not None or not s.search.params:
+        return None
+    try:
+        return next_sets.known_of(s, start_names(s), ranking=rk)
+    except (sweeps_common.StudyError, ValueError, KeyError):
+        return None
+
+
 def measure(s: studies.Study) -> Dict[str, Any]:
     """After a round: runs done so far and the best value found (no reference: the loop's own view)."""
     done = sum(1 for r in s.history for p in r.proposals if p.state == "done")
@@ -2044,10 +2058,19 @@ def measure(s: studies.Study) -> Dict[str, Any]:
         rk = sweeps_common.rank(s, detail=True)
     except sweeps_common.StudyError:
         rk = {"rows": []}
-    best = next((x for x in rk["rows"] if x["feasible"]), None)
+    best = within = next((x for x in rk["rows"] if x["feasible"]), None)
+    kn = _seen_by_search(s, rk) if best is not None else None
+    if kn is not None:                               # one run before a range or a condition was changed is a fact, not what the search is after now
+        within = next((x for x in kn.rows if x["feasible"]), None)
     out = {"round": s.history[-1].round if s.history else 0, "runs": done,
            "best": None if best is None else float(best["score"]), "values": None if best is None else best["values"],
            "gap_pct": None, "at": outside.now(), "goal": goal_of(s), "goal_own": _own_names(goal_of(s), s), **reach.point(rk, s)}
+    if kn is not None and np.isfinite(kn.runs.goal).any():
+        out["spread"] = float(how_far.spread(kn.runs.goal))
+        if rk.get("monteCarlo") is None and (by := steer.jumps(kn.runs, steer.units(kn.space, kn.space.words, kn.runs.x), kn.space.words)) is not None:
+            out["jumps"] = round(by, 3)                 # (said with *converged*: the best may be a lucky run)
+    if within is not best:                           # the best lies outside the ranges typed now: the best of those inside, by which the search goes on
+        out["within"] = None if within is None else {"values": within["values"], "best": None if within["score"] is None else float(within["score"])}
     if s.history and s.history[-1].extra.get("check"):
         out["check"] = True
     if s.history and s.history[-1].extra.get("strategy") == steady.KEY:
@@ -2559,7 +2582,13 @@ def judged_points(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) 
     while the leaders are still being told apart by more samples (mc_open)."""
     if pts and pts[-1].get("mc_open"):
         return []
-    return [p for p in same_goal(pts, s) if not p.get("samples") and not p.get("steady") and p.get("counted") is not False]
+    pts = same_goal(pts, s)
+    # other limits, ranges or conditions than the last point's: what stayed the best among those says nothing of these
+    now = pts[-1].get("asked") if pts else None
+    since = max((i + 1 for i, p in enumerate(pts) if now and p.get("asked") and p["asked"] != now), default=0)
+    # (where the best lies outside what is typed now, the search goes on from the best inside)
+    pts = [{**p, **(p["within"] or {"values": None, "best": None})} if "within" in p else p for p in pts]
+    return [p for p in pts[since:] if not p.get("samples") and not p.get("steady") and p.get("counted") is not False]
 
 
 def converged(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) -> bool:
@@ -2612,7 +2641,8 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
         a, b = pts[-1 - n]["best"], pts[-1]["best"]
         pct = num("converge_pct") or 0.0
         if a is not None and b is not None:
-            gain = abs(b - a) / max(abs(a), 1e-300) * 100.0
+            # (of how much the goal changes between the runs: a share of its value says nothing near 0, or at 101,325 Pa)
+            gain = abs(b - a) / max(float(pts[-1].get("spread") or abs(a)), 1e-300) * 100.0
             if (gain <= pct) if pct else (named_values(pts[-1 - n]["values"], s) == named_values(pts[-1]["values"], s)):
                 return "converged"
     if hrs and outside.now() - t0 >= hrs * 3600:

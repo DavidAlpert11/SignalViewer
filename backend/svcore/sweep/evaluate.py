@@ -792,7 +792,7 @@ def _condition(p: Prepared, c: Dict) -> Dict:
     if col in p.set_cols:                                  # one value per set: met or not
         v = p.set_cols[col]
         with np.errstate(invalid="ignore"):
-            ok = _OPS[op](v, limit) & np.isfinite(v)
+            ok = _OPS[op](v, limit) & ~np.isnan(v)
         margin = (v - limit) if lower_worse else (limit - v) if op in ("<=", "<") else np.full(p.n_sets, np.nan)
         return {"ok": ok, "worst": v, "margin": margin, "passed": ok.astype(float), "needed": np.ones(p.n_sets),
                 "reach": np.isfinite(v)}
@@ -802,7 +802,7 @@ def _condition(p: Prepared, c: Dict) -> Dict:
     mode = c.get("mode") or "all"
     scope = hold_mask(p.df, c.get("where")) if mode == "only" else None
     with np.errstate(invalid="ignore"):
-        row_ok = _OPS[op](vals, limit) & np.isfinite(vals)             # an empty output fails
+        row_ok = _OPS[op](vals, limit) & ~np.isnan(vals)               # an empty output fails; an infinite one is a number (a gain margin)
     set_of, combo_of = p.set_id, p.combo_id
     ran = p.back if p.back is not None and not p.back.all() else None
     if p.mc is not None:
