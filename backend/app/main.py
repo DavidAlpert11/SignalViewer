@@ -137,6 +137,11 @@ class LocalOnlyMiddleware:
             bad = "this server only answers requests addressed to localhost"
         elif origin is not None and (origin == "null" or _hostname(origin) not in ok):
             bad = "requests from other web sites are not accepted"
+        elif headers.get("sec-fetch-site") == "cross-site" and scope.get("path", "").startswith("/api"):
+            # a picture or a script in another site's page: such a GET says no Origin, and even looking up a path it names
+            # gives something away. (The app's window, the browser page and `npm run dev` ask from their own address; what is
+            # no browser says nothing here.) The page itself may be opened by a link from anywhere
+            bad = "requests from other web sites are not accepted"
         if bad is None:
             if scope["type"] == "http" and scope.get("path", "") not in ("/api/bye",):
                 seen_page()                     # any request of the page: a tab is open (watchdog)

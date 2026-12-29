@@ -19,32 +19,32 @@ export function overSaid(t: TFn, r: StartedOver | undefined): string {
 type Act = "next" | "run" | "stop" | "stop_now" | "go_on" | "reset";
 
 /** One of the loop's actions, with what it asks first: a place for the study, what Reset means, emptying the folder.
- *  shown (RN-2): the proposal the table shows - what is sent is that one, or nothing. manual: another round than the next (*Run the 4 again*). begin: later. */
-export async function loopAct(t: TFn, a: Act, shown?: string, manual?: LoopMore["manual"], begin?: LoopMore["begin"]): Promise<void> {
+ *  shown (RN-2): the proposal the table shows - what is sent is that one, or nothing. manual: another round than the next (*Run the 4 again*). begin: later.
+ *  false: nothing was started - a question was cancelled, or it was refused. */
+export async function loopAct(t: TFn, a: Act, shown?: string, manual?: LoopMore["manual"], begin?: LoopMore["begin"]): Promise<boolean> {
   const { study, path } = useStudyPanel.getState();
-  if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t, "run"))) return; }
+  if ((a === "next" || a === "run") && (isUnsaved() || !path)) { if (!(await saveStudyDialog(t, "run"))) return false; }
   // the owner (2026-12-14): "to run anew I had to delete the whole folder" - Reset asks: round 1 again (the rounds'
   // folders moved aside, kept), or only the progress chart forgotten (the rounds stay; the next round goes on)
   if (a === "reset") {
     const sent = study?.history?.length ?? 0;
     const v = sent ? await choose(t("lpResetTitle"), t("lpResetText", { n: sent }),
       [{ value: "over", label: t("lpStartOver") }, { value: "progress", label: t("lpForgetProgress") }], "over") : "progress";
-    if (v === null) return;
+    if (v === null) return false;
     if (v === "over") {
       // the study is read again from its file after it: what was typed since is saved first (the columns were lost)
-      if (isUnsaved() && !(await saveStudyDialog(t))) return;
-      try { notify(overSaid(t, await startOver())); }
-      catch (e) { notifyError(e); }
-      return;
+      if (isUnsaved() && !(await saveStudyDialog(t))) return false;
+      try { notify(overSaid(t, await startOver())); return true; }
+      catch (e) { notifyError(e); return false; }
     }
   }
   let clean: boolean | null | undefined;
   // SX2: a round by hand takes the envelope edited above (next.manual) - the server reads it from the saved study
   if (a === "next" || a === "run") {
-    try { clean = await askClean(t, true); } catch (e) { notifyError(e); return; }
-    if (clean === null) return;
+    try { clean = await askClean(t, true); } catch (e) { notifyError(e); return false; }
+    if (clean === null) return false;
   }
-  try { await loopAction(a, clean ?? undefined, (a === "next" && (shown || manual)) || begin ? { ...(a === "next" && shown ? { shown } : {}), ...(a === "next" && manual ? { manual } : {}), ...(begin ? { begin } : {}) } : undefined); } catch { /* saved first above */ }
+  try { return await loopAction(a, clean ?? undefined, (a === "next" && (shown || manual)) || begin ? { ...(a === "next" && shown ? { shown } : {}), ...(a === "next" && manual ? { manual } : {}), ...(begin ? { begin } : {}) } : undefined); } catch { return false; /* saved first above */ }
 }
 
 /** What the stop rules say, in a few words (the closed line of *Stop when*). */

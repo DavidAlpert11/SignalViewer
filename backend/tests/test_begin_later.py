@@ -1,6 +1,10 @@
 """FIN-1 C2: a study that begins at a time, or when another one ends (svcore/launch/begin.py) - by real managers."""
 import json
 import os
+import shutil
+import subprocess
+import sys
+import threading
 import time
 
 import pytest
@@ -100,6 +104,7 @@ def test_what_is_refused_in_words(tmp_path, monkeypatch):
         return json.dumps(r.json()["detail"])
     assert "has passed" in said({"at": time.time() - 5})
     assert "does not run any more" in said({"after": "nothing"})
+    assert "a year ahead" in said({"at": 1e18})
     assert "one of the two" in said({}) and "not a time" in said({"at": "20:00"})
     # a waits for b, b for c: c may not wait for a
     me = {"pid": os.getpid(), "host": study_lock.host(), "began": 1}
@@ -139,3 +144,169 @@ def test_the_study_was_deleted_while_it_waited(tmp_path):
     gone(pid)
     assert line(p)["how"] == "error" and line(p)["error"]
     assert loop.manager.alive(p) is False
+
+
+# ------------------------------------------------------------------ the review of 2026-12-29
+
+def moved(tmp_path, **kw):
+    """A study that waits, and whose folder is moved: (its old place, its new one, its manager)."""
+    d = tmp_path / "d"
+    d.mkdir()
+    p = make(d, "1:1:3")
+    ran(p, begin={"at": time.time() + 3600})
+    waiting(p)
+    pid = of_manager(p)
+    shutil.move(str(d), str(tmp_path / "moved"))
+    return p, str(tmp_path / "moved" / "night.svstudy.json"), pid
+
+
+@pytest.mark.parametrize("by", ["page", "list", "cli"])
+def test_one_whose_folder_was_moved_can_be_taken_back(tmp_path, by):
+    p, q, pid = moved(tmp_path)
+    if by == "page":
+        assert press(p, "stop_now").status_code == 200
+    elif by == "list":
+        assert client.post("/api/sweeps/running/set", json={"id": jobs.id_of(p), "what": {"begin": "never"}}).status_code == 200
+    else:
+        from signalviewer import study as cli
+        assert cli.main(["running", jobs.id_of(p), "--stop-now"]) == 0
+    gone(pid)
+    assert line(p) is None and not os.path.exists(os.path.dirname(p)) and told.history() == []       # (nor is the folder made again)
+    assert "Nothing ran" in look(q)["error"] and press(q).status_code == 200                          # at its new place: said, and free
+    assert over(q)["points"][0]["runs"] == 3
+
+
+def test_start_now_from_the_list(tmp_path):
+    p = make(tmp_path, "1:1:3")
+    ran(p, begin={"at": time.time() + 3600})
+    waiting(p)
+    r = client.post("/api/sweeps/running/set", json={"id": jobs.id_of(p), "what": {"begin": "soon"}})
+    assert r.status_code == 409
+    jobs.change(jobs.id_of(p), {"begin": "now"})
+    assert over(p)["points"][0]["runs"] == 3
+
+
+def _wait_here(tmp_path, monkeypatch, begin_, until_=lambda key: None):
+    """`_wait_to_begin` in this process: its answer. until_: called at each look."""
+    p = make(tmp_path, "1:1:3")
+    key = os.path.abspath(p)
+    monkeypatch.setattr(loop, "_MANAGING", {key: {}})
+    monkeypatch.setattr(loop, "_ENTRY", {key: loop.manager.entry(key, begin=begin_)})
+    monkeypatch.setattr(loop, "_BEGINS", {key: None})
+    monkeypatch.setattr(loop, "_hear_stop", lambda s, ended: None)
+    monkeypatch.setattr(begin, "LOOK_S", 0.02)
+    real = begin.come
+    monkeypatch.setattr(begin, "come", lambda b: (until_(key), real(b))[1])
+    with loop.runner(S.load(p)):
+        return key, loop._wait_to_begin(key, begin_)
+
+
+def test_a_wait_ends_when_its_lock_is_gone_or_another_ones(tmp_path, monkeypatch):
+    monkeypatch.setattr(begin, "GONE_S", 0.2)
+    far = {"at": time.time() + 3600}
+    lock = study_lock.lock_file
+    (tmp_path / "a").mkdir()
+    key, how = _wait_here(tmp_path / "a", monkeypatch, far, lambda key: os.path.exists(lock(key)) and os.unlink(lock(key)))
+    assert how == "gone"
+    (tmp_path / "b").mkdir()
+    key, how = _wait_here(tmp_path / "b", monkeypatch, far, lambda key: open(lock(key), "w").write('{"token": "x", "pid": 1}'))
+    assert how == "gone"
+    said = []
+    monkeypatch.setattr(told, "_say", said.append)
+    loop._never_began(key)
+    assert (line(key)["how"], line(key)["gone"], said[0]["how"]) == ("not_begun", True, "not_begun")
+    assert "was moved" in told.words(said[0], "en")[0]
+
+
+def test_a_drive_that_is_away_for_a_moment_does_not_end_the_wait(tmp_path, monkeypatch):
+    seen = []
+
+    def away(key):
+        file = study_lock.lock_file(key)
+        if not seen:
+            seen.append(open(file).read())
+            os.unlink(file)
+            threading.Timer(0.5, lambda: open(file, "w").write(seen[0])).start()
+    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() + 0.1}, away)[1] == "go"
+
+
+def test_a_cancel_at_the_last_moment_is_a_cancel(tmp_path, monkeypatch):
+    def cancel(key):
+        study_lock.atomic_write(study_lock._stop_file(key), json.dumps({"token": study_lock._HELD[study_lock.lock_file(key)], "now": True}))
+    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() - 1}, cancel)[1] == "back"      # its time has come, and the stop was not heard yet
+
+
+def test_a_sleep_of_before_it_began_is_not_said_of_its_rounds(tmp_path, monkeypatch):
+    p = make(tmp_path, "1:1:3")
+    key, s = os.path.abspath(p), S.load(p)
+
+    def slept_while(began=None, waits=False):
+        """The clock jumps from 100 to 9000 between two looks."""
+        looks, t = iter([False, True]), iter([100.0, 9000.0])
+        with monkeypatch.context() as m:
+            m.setattr(outside, "wait", lambda ended, sec: next(looks))
+            m.setattr(outside, "now", lambda: next(t))
+            m.setattr(loop, "_ENTRY", {} if began is None else {key: {"id": "x", "began": began, "ended_at": 1}})
+            m.setattr(loop, "_BEGINS", {key: None} if waits else {})
+            m.setattr(loop, "_hear_asked", lambda *a: None)
+            loop.SLEPT.pop(key, None)
+            loop._hear_stop(s, threading.Event())
+        return loop.SLEPT.pop(key, None)
+    assert slept_while(began=9000.0) is None and slept_while(began=50.0, waits=True) is None
+    assert slept_while(began=50.0) == slept_while() == {"from": 100.0, "to": 9000.0}
+
+
+def test_one_that_was_killed_while_it_waited_did_not_begin(tmp_path, monkeypatch):
+    said = []
+    monkeypatch.setattr(told, "_say", said.append)
+    p = make(tmp_path, "1:1:3")
+    ran(p, begin={"at": time.time() + 3600})
+    waiting(p)
+    pid = of_manager(p)
+    os.kill(pid, 9)
+    gone(pid)
+    e = until(lambda: (lambda x: x if x["ended_at"] else None)({"ended_at": None, **(line(p) or {})}))
+    assert (e["how"], said[0]["how"], told.history()[0]["how"]) == ("not_begun", "not_begun", "not_begun")
+    assert "did not begin" in told.words(said[0], "en")[0] and "Nothing ran" in look(p)["error"]
+
+
+def test_closing_the_app_leaves_one_that_waits_alone(tmp_path):
+    from app.routes import system
+    aim, drag = two(tmp_path, all=60)
+    ran(drag, begin={"at": time.time() + 3600})
+    waiting(drag)
+    of_manager(drag)
+    r, = client.get("/api/sweeps/rounds-running").json()["rounds"]
+    assert r["begin"]["at"] and r["background"] and not system.rounds_running()          # no question, and an idle server may end
+    ran(aim)
+    of_manager(aim)
+    until(lambda: (line(aim) or {}).get("running"))
+    assert system.rounds_running()
+    client.post("/api/sweeps/rounds-stop?waiting=false")
+    assert not system.rounds_running() and line(drag)["state"] == "begins"
+    client.post("/api/sweeps/rounds-stop")                                               # an update: it cannot wait on
+    assert line(drag) is None and not loop.rounds_running(waiting=True)
+
+
+def test_pressed_again_while_it_waits_says_that_it_waits(tmp_path):
+    p = make(tmp_path, "1:1:3")
+    ran(p, begin={"at": time.time() + 3600})
+    waiting(p)
+    of_manager(p)
+    assert "waits already until" in press(p).text and "running" not in press(p).json()["detail"].replace("study-running", "")
+    backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    r = subprocess.run([sys.executable, "-m", "signalviewer.study", "loop", p, "--yes"], capture_output=True, text=True, cwd=backend)      # (another program)
+    assert r.returncode and "waits already until" in r.stdout + r.stderr
+
+
+def test_how_the_other_one_ended_is_waited_for_while_it_is_written(tmp_path, monkeypatch):
+    e = {"id": "a", "study": "a", "pid": os.getpid(), "host": study_lock.host(), "began": 1}
+    jobs.write(e)
+    b = begin.asked("x", {"after": "a"})
+    jobs.write({**e, "pid": 999999998, "began": 2})                                      # started again, before its history line is there
+    monkeypatch.setattr(jobs, "alive", lambda x: x.get("pid") == os.getpid() and x.get("id") is None)
+    assert begin.come(b) is None
+    told.keep({**e, "pid": 999999998, "began": 3, "ended_at": time.time() + 2, "how": "error"})
+    told.keep({**e, "ended_at": time.time() + 1, "how": "converged"})
+    monkeypatch.setattr(jobs, "alive", lambda x: False)
+    assert begin.come(b) == {"how": "converged"}

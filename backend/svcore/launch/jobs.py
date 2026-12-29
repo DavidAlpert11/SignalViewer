@@ -27,7 +27,8 @@ from svcore.launch import basics
 PRIORITIES = ("first", "normal", "free")
 LOOK_S = 1.0                      # the list is read at most so often while runs wait for their turn
 SEEN_EVERY_S = 5.0
-UNSEEN_S = 25.0                   # no open page for so long (the page asks every 10 s): what ends now is told when one opens
+UNSEEN_S = 25.0                   # no page in sight for so long (the page asks every 10 s): what ends now the system tells, else the next page
+TELL_AGAIN_S = 15.0               # an end that was written and not told for so long: who had to tell it was gone before it could
 
 
 def folder() -> str:
@@ -48,6 +49,24 @@ def _json(path: str) -> Dict[str, Any]:
     except (OSError, ValueError):
         return {}
     return d if isinstance(d, dict) else {}
+
+
+def _to_change(path: str) -> Dict[str, Any]:
+    """A file that is about to be written again with something changed. One that is there and cannot be read (held by another program)
+    is never written from nothing: refused, in words."""
+    for k in range(3):
+        try:
+            d = json.loads(read_text(path))               # (it waits a second by itself)
+            return d if isinstance(d, dict) else {}
+        except FileNotFoundError:
+            return {}
+        except ValueError:                                # (damaged: nothing in it can be kept)
+            return {}
+        except OSError as e:
+            if k == 2:
+                raise ValueError(f"Nothing was changed: {path} could not be read ({e.strerror or e}). Another program holds it - try again in a moment.") from None
+            time.sleep(0.2)
+    raise AssertionError("unreachable")
 
 
 def _asked(job: str) -> str:
@@ -103,11 +122,31 @@ def _died(e: Dict[str, Any]) -> Dict[str, Any]:
         now = read(e["id"]) or e                          # (it may have written its end as it left)
         if now.get("ended_at") or now.get("pid") != e.get("pid"):
             return now
-        now.update(ended_at=time.time(), how="died", unseen=True)      # (when it died nobody knows: the next page says it)
+        # (when it died nobody knows: the next page says it. One that only waited never began)
+        now.update(ended_at=time.time(), how="not_begun" if now.get("begin") else "died", unseen=True, told=False)
+        if FOUND_DEAD is not None:
+            now["telling"] = time.time()
         write(now)
     if FOUND_DEAD is not None:
         FOUND_DEAD(now)
     return now
+
+
+def _untold(e: Dict[str, Any]) -> None:
+    """An end that was written, and whose teller (its manager, or who found it dead) was gone before it told it: told now, by one of
+    those who see it."""
+    def due(x: Dict[str, Any]) -> bool:
+        return bool(x.get("ended_at")) and x.get("told") is False and abs(time.time() - max(float(x["ended_at"]), float(x.get("telling") or 0))) > TELL_AGAIN_S
+
+    if FOUND_DEAD is None or not due(e) or alive(e):
+        return
+    with study_lock.writing(_file(e["id"])):
+        now = _json(_file(e["id"]))
+        if now.get("id") != e["id"] or not due(now):
+            return
+        now["telling"] = time.time()
+        write(now)
+    FOUND_DEAD(now)
 
 
 FOUND_DEAD: Optional[Callable[[Dict[str, Any]], None]] = None       # what else is done of one that died: told, kept (loop.py says it)
@@ -115,7 +154,7 @@ FOUND_DEAD: Optional[Callable[[Dict[str, Any]], None]] = None       # what else 
 
 def alive(e: Dict[str, Any]) -> bool:
     pid = int(e.get("pid") or 0)
-    if not pid or study_lock.other_boot(e.get("boot")) or not study_lock._pid_alive(pid):
+    if pid <= 0 or study_lock.other_boot(e.get("boot")) or not study_lock._pid_alive(pid):
         return False
     born = study_lock._born(pid)
     return not (born and e.get("born") and born != e["born"])
@@ -134,6 +173,8 @@ def entries() -> List[Dict[str, Any]]:
             continue
         if not e.get("ended_at") and e.get("host") == study_lock.host() and not alive(e):
             e = _died(e)
+        elif e.get("told") is False and e.get("host") == study_lock.host():
+            _untold(e)
         out.append(e)
     return sorted(out, key=lambda e: e.get("began") or 0)
 
@@ -158,7 +199,7 @@ def _set(**what: Any) -> None:
     """One of them written; the others stay as they are."""
     os.makedirs(os.path.dirname(settings_file()), exist_ok=True)
     with study_lock.writing(settings_file()):
-        atomic_write(settings_file(), json.dumps({**_json(settings_file()), **what}))
+        atomic_write(settings_file(), json.dumps({**_to_change(settings_file()), **what}))
 
 
 def set_told(tell: Optional[bool] = None, command: Optional[str] = None) -> None:
@@ -173,7 +214,7 @@ def speak(lang: str) -> None:
     if lang in ("en", "he") and lang != settings()["lang"]:
         try:
             _set(lang=lang)
-        except OSError:
+        except (OSError, ValueError):                     # (asked again at the page's next look)
             pass
 
 
@@ -262,28 +303,54 @@ class Unknown(ValueError):
 
 
 def change(job: str, what: Dict[str, Any]) -> None:
-    """What the user says of a study while it runs: {at_once: n | None (by the rule), cores_per_run: n, priority, paused}.
-    Taken from the next run that starts; runs that go on are never cut. The first two are saved in the study too."""
+    """What the user says of a study while it runs: {at_once: n | None (by the rule), cores_per_run: n, priority, paused}, or of one
+    that waits to begin: {begin: now | never}. Taken from the next run that starts; runs that go on are never cut. The first two are
+    saved in the study too."""
     e = read(job)
     if e is None:
         raise Unknown(f"No study '{job}' is running (study-running lists them).")
+    if "begin" in what:
+        return _begin(e, what["begin"])
     for k, v in what.items():
         whole = isinstance(v, int) and not isinstance(v, bool) and v >= 1
         if not (k == "at_once" and (v is None or whole) or k == "cores_per_run" and whole
                 or k == "priority" and v in PRIORITIES or k == "paused" and isinstance(v, bool)):
             raise ValueError(f"{k} = {v!r}: at_once and cores_per_run are numbers from 1, priority one of {', '.join(PRIORITIES)}.")
     with study_lock.writing(_asked(job)):            # (two changes made together - a number typed, then *Pause* - both stay)
+        said = _to_change(_asked(job))
         if {"at_once", "cores_per_run"} & what.keys() and os.path.isfile(e["study"]):
             kept = _keep_in_study(e["study"], what)
             what = {**what, "kept": kept}
-        atomic_write(_asked(job), json.dumps({**_json(_asked(job)), **what}))
+        atomic_write(_asked(job), json.dumps({**said, **what}))
+
+
+def _begin(e: Dict[str, Any], how: Any) -> None:
+    """*Start now* or *Cancel* of one that waits to begin: by this list, which it reads wherever its folder went, and by its lock,
+    which is heard also when it has begun a moment ago."""
+    if how not in ("now", "never"):
+        raise ValueError(f"begin = {how!r}: now or never.")
+    if e.get("ended_at"):
+        return
+    if e.get("begin"):
+        with study_lock.writing(_asked(e["id"])):
+            atomic_write(_asked(e["id"]), json.dumps({**_to_change(_asked(e["id"])), "begin_said": how}))
+    if (study_lock.runner(e["study"]) or {}).get("pid") == e.get("pid"):           # (not another one's, at the place it was moved from)
+        study_lock.ask_stop(e["study"], now=how == "never", go_on=how == "now")
+
+
+def begin_said(job: str) -> Optional[str]:
+    """In the one that waits: now | never, when it was said."""
+    return _json(_asked(job)).get("begin_said")
 
 
 def study_says(job: str, at_once: Optional[int], cores_per_run: int) -> None:
     """In the manager, when its study file changed: runs at once and cores per run are one value wherever they are typed (Run's settings,
     this list). What was asked here before is in the study by now; *by the rule* over a number the study keeps stays asked."""
     with study_lock.writing(_asked(job)):
-        said = _json(_asked(job))
+        try:
+            said = _to_change(_asked(job))
+        except ValueError:                                # (held by another program: as it was)
+            return
         kept = {k: v for k, v in said.items() if k not in ("at_once", "cores_per_run") or k == "at_once" and v is None and at_once == said.get("kept")}
         if kept != said:
             atomic_write(_asked(job), json.dumps(kept))
@@ -363,10 +430,10 @@ class Turns:
 _SEEN: Dict[str, float] = {}
 
 
-def seen(active: bool = False) -> None:
-    """An open page of the app asked for something (`page`); active: somebody pressed a key or moved the pointer in it in the
-    last hour (`somebody`)."""
-    for name in ("page", "somebody") if active else ("page",):
+def seen(active: bool = False, visible: bool = True) -> None:
+    """An open page of the app asked for something. visible: it is in sight - not minimised, not a tab behind another (`page`);
+    active: somebody pressed a key or moved the pointer in it in the last hour (`somebody`)."""
+    for name in [*(["page"] if visible else []), *(["somebody"] if active else [])]:
         if time.time() - _SEEN.get(name, 0.0) < SEEN_EVERY_S:
             continue
         _SEEN[name] = time.time()
@@ -386,7 +453,7 @@ def _when(name: str) -> float:
 
 
 def unseen() -> bool:
-    """No page is open: what ends now is told when one opens."""
+    """No page is in sight: what ends now is told by the system, or when one is."""
     return time.time() - _when("page") > UNSEEN_S
 
 

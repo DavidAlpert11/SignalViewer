@@ -13,3 +13,6 @@ export function watchActivity(): () => void {
   for (const k of kinds) window.addEventListener(k, on, { capture: true, passive: true });
   return () => { for (const k of kinds) window.removeEventListener(k, on, { capture: true }); };
 }
+
+/** The page is in sight: not minimised, not a tab behind another. (Tests have no page: it is.) */
+export const inSight = (): boolean => typeof document === "undefined" || document.visibilityState !== "hidden";

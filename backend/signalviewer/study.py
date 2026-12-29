@@ -769,11 +769,11 @@ def cmd_running(a: argparse.Namespace) -> int:
             e = meant[0] if meant else None
             if e is None:
                 return _err("Say which study: its id, as study-running lists it." if now else "Nothing runs in the background.")
-            if a.go_on and e.get("begin"):
-                _loops()[1].go_on_anyway(studies_load(e["study"]))
+            if e.get("begin") and (a.go_on or a.stop or a.stop_now):
+                jobs.change(e["id"], {"begin": "now" if a.go_on else "never"})
             if what:
                 jobs.change(e["id"], what)
-            if a.stop or a.stop_now:
+            if (a.stop or a.stop_now) and not e.get("begin"):
                 if os.path.isfile(e["study"]):
                     _loops()[1].stop(studies_load(e["study"]), now=a.stop_now)
                 else:                                # (renamed or deleted since: its manager hears it by its lock)
@@ -788,7 +788,7 @@ def cmd_running(a: argparse.Namespace) -> int:
         for x in ran:
             at, took = float(x["ended_at"]), max(0, float(x["ended_at"]) - float(x.get("began") or x["ended_at"]))
             print(f"{time.strftime('%Y-%m-%d %H:%M', time.localtime(at))}  {x.get('name')}: {x.get('how')}, {took / 60:.0f} min, {x.get('runs') or 0} runs"
-                  + (f" ({x['failed_runs']} failed)" if x.get("failed_runs") else "") + (f", best {x['best']}" if x.get("best") else "")
+                  + (f" ({x['failed_runs']} failed)" if x.get("failed_runs") else "") + (f", best {x['best']}" if x.get("best") else ", no combination met the limits" if x.get("none_met") else "")
                   + (f" - {x['error']}" if x.get("error") else "") + f"  [{x.get('study')}]")
         if not ran:
             print("Nothing ran in the last 30 days" + (f" with {a.id} in its name or folder." if a.id else "."))
@@ -936,9 +936,9 @@ def add_commands(sub, prefix: str = "") -> None:
     p.add_argument("--stop-now", action="store_true", help="end its runs now")
     p.add_argument("--computer-cores", metavar="N|default", help="the cores of this computer that are for runs (default: every core but one)")
     p.add_argument("--history", action="store_true", help="what ran in the last 30 days: when, how long, how it ended, the best (ID: words of its name or folder)")
-    p.add_argument("--notices", choices=["on", "off"], help="a notice of the operating system when a study ends and the app is closed")
+    p.add_argument("--notices", choices=["on", "off"], help="a notice of the operating system when a study ends and the app is closed or not in sight")
     p.add_argument("--at-end-run", metavar="COMMAND", help="a command run when a study ends (not when you stop it); it is told SV_STUDY, SV_STUDY_NAME, "
-                                                           "SV_ENDED, SV_BEST. Needs --yes; \"\": none")
+                                                           "SV_ENDED, SV_BEST (on Windows write them in quotes: \"%%SV_STUDY%%\"). Needs --yes; \"\": none")
     p.add_argument("--yes", action="store_true", help="with --at-end-run: it may be run")
     p.add_argument("--json", action="store_true", help="print JSON (the API's shape) instead of text")
     p = add("pool")

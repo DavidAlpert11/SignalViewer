@@ -1,9 +1,9 @@
 // W10: the workspace revision - commit bumps it, undo / redo bring back the revision they restore, a save
 // marks it, UI-only state does not touch it; the close prompt asks only when it differs from the saved one
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { actions, useApp } from "./store";
 import { reset, run } from "./test/fixtures";
-import { isDirty, registerWork, saveAll, unsavedParts } from "./unsaved";
+import { askBeforeEnding, installClosePrompt, isDirty, registerWork, roundsAsk, saveAll, unsavedParts } from "./unsaved";
 
 const st = () => useApp.getState();
 
@@ -86,4 +86,58 @@ describe("another area's unsaved work", () => {
     off();
     expect(isDirty()).toBe(false);
   });
+});
+
+describe("a study that waits to begin, and the app closes", () => {
+  const waits = { study: "a", name: "aim", round: 0, sent: 0, done: 0, left: 0, begin: { at: 1 } }, runs = { ...waits, begin: null };
+  let rounds: unknown[] = [], asked: string[] = [];
+  const page = { addEventListener: () => {} } as unknown as { __svCloseRequest: () => boolean };
+  const settle = () => new Promise((f) => setTimeout(f, 20));
+  beforeEach(() => {
+    asked = [];
+    reset([]); st().markSaved();
+    vi.stubGlobal("window", page);
+    vi.stubGlobal("fetch", (url: string) => { asked.push(url); return Promise.resolve({ ok: true, json: () => Promise.resolve({ rounds }) }); });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  test("beside one that runs, only that one is stopped as the window closes", async () => {
+    installClosePrompt();
+    rounds = [runs, waits];
+    page.__svCloseRequest();
+    await settle();
+    expect(roundsAsk.answer).not.toBeNull();
+    roundsAsk.answer!("stop");
+    await settle();
+    expect(asked).toContain("/api/sweeps/rounds-stop?waiting=false");
+  });
+
+  // (last: once an update may end the app, nothing asks any more)
+  test("an update asks first: it cannot wait on, and is taken back", async () => {
+    rounds = [waits];
+    const a = askBeforeEnding();
+    await settle();
+    expect(roundsAsk.rounds).toEqual([waits]);
+    roundsAsk.answer!(null);
+    expect(await a).toBe(false);
+    const b = askBeforeEnding();
+    await settle();
+    roundsAsk.answer!("stop");
+    await settle();
+    expect(asked).toContain("/api/sweeps/rounds-stop?waiting=true");
+    void b;
+  });
+});
+
+test("a study that only waits: the window closes with no question", async () => {
+  vi.resetModules();                                             // (closed once above)
+  const page = { addEventListener: () => {} } as unknown as { __svCloseRequest: () => boolean }, asked: string[] = [];
+  vi.stubGlobal("window", page);
+  vi.stubGlobal("fetch", (url: string) => { asked.push(url); return Promise.resolve({ ok: true, json: () => Promise.resolve({ rounds: [{ study: "a", name: "aim", begin: { at: 1 } }] }) }); });
+  const U = await import("./unsaved");
+  U.installClosePrompt();
+  expect(page.__svCloseRequest()).toBe(false);
+  await vi.waitFor(() => expect(asked).toContain("/api/window/close"));
+  expect(U.roundsAsk.answer).toBeNull();
+  vi.unstubAllGlobals();
 });

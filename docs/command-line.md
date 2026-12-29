@@ -611,7 +611,7 @@ signalviewer-cli study-stop tune.svstudy.json --now               # a loop of th
 signalviewer-cli study-running                                    # what the app runs in the background, and how
 signalviewer-cli study-running ID --priority free --runs 2        # also --pause, --go-on, --cores-per-run, --stop-now
 signalviewer-cli study-running aim --history                      # what ran in the last 30 days (with these words in its name or folder)
-signalviewer-cli study-running --at-end-run "C:/Tools/mail_me.bat" --yes   # run when a study ends (it gets SV_STUDY, SV_STUDY_NAME, SV_ENDED, SV_BEST; ended after a minute); --notices off: no notice of the system
+signalviewer-cli study-running --at-end-run "C:/Tools/mail_me.bat" --yes   # run when a study ends (it gets SV_STUDY, SV_STUDY_NAME, SV_ENDED, SV_BEST; ended after a minute; on Windows write them in quotes: 'C:/Tools/mail_me.bat "%SV_STUDY%"'); --notices off: no notice of the system
 signalviewer-cli study-help values --study tune.svstudy.json --column azimuth
 ```
 

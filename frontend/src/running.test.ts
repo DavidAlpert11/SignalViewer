@@ -1,6 +1,7 @@
-import { expect, test } from "vitest";
+import { afterEach, expect, test, vi } from "vitest";
 import { translate, type TFn } from "./i18n";
-import { endedSince, ranWith, type Job, type Running } from "./running";
+import { bySystem, endedSince, ranWith, refreshRunning, type Job, type Running } from "./running";
+import { useApp } from "./store";
 import { commandSaid } from "./sweeps/jobWords";
 
 const job = (id: string, x: Partial<Job> = {}): Job => ({ id, study: `/s/${id}.svstudy.json`, ...x });
@@ -26,4 +27,42 @@ test("what ran is found by every word, in its name or its folder", () => {
   expect(ranWith(ran, "").length).toBe(2);
   expect(ranWith(ran, " WING aim").map((x) => x.id)).toEqual(["1"]);
   expect(ranWith(ran, "wing drag")).toEqual([]);
+});
+
+test("a command that was not told where the study is", () => {
+  const t: TFn = (k, v) => translate("en", k, v);
+  expect(commandSaid(t, { no_path: true })).toMatch(/^The command did not get SV_STUDY/);
+  expect(commandSaid(t, { code: 3, text: "no", no_path: true })).toMatch(/exit code 3\)\. \u2068no\u2069 The command did not get SV_STUDY/);
+});
+
+afterEach(() => { vi.unstubAllGlobals(); });
+test("an end is said once: not by a page out of sight, and not again after the system", async () => {
+  const now = Date.now() / 1000, page = { visibilityState: "visible" }, asked: string[] = [];
+  let data = list([job("a"), job("b"), job("c"), job("d")], []);
+  vi.stubGlobal("document", page);
+  vi.stubGlobal("fetch", (url: string) => { asked.push(url); return Promise.resolve({ ok: true, json: () => Promise.resolve(data) }); });
+  useApp.setState({ toasts: [] });
+  const texts = () => useApp.getState().toasts.map((x) => x.text).filter((x) => x.includes("ended") || x.includes("begin"));
+  const said = async () => {
+    await refreshRunning();
+    await new Promise((f) => setTimeout(f, 50));
+    return texts();
+  };
+  expect(await said()).toEqual([]);
+  page.visibilityState = "hidden";
+  data = list([], [job("a", { how: "converged", unseen: true, system: "shown", ended_at: now }), job("b", { how: "converged", unseen: true, system: "asked", ended_at: now }),
+    job("c", { how: "converged", unseen: true, system: "not", ended_at: now }), job("d", { how: "not_begun", ended_at: now })]);
+  expect(await said()).toEqual([]);
+  expect(asked.at(-1)).toContain("visible=false");
+  page.visibilityState = "visible";
+  await said();
+  await vi.waitFor(() => expect(texts().length).toBe(2), 20000);
+  const first = texts();
+  expect(first.some((x) => x.startsWith("c ended"))).toBe(true);
+  expect(first.some((x) => x.includes("Nothing ran"))).toBe(true);
+  data = { ...data, ended: data.ended.map((x) => ({ ...x, system: x.id === "b" ? "not" : x.system, unseen: x.id === "b" })) };          // the system could not
+  expect((await said()).length).toBe(3);
+  data = { ...data };
+  expect((await said()).length).toBe(3);
+  expect(bySystem(job("b", { system: "asked", ended_at: now - 60 }))).toBe(false);
 });

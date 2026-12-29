@@ -3,6 +3,7 @@
    user wants; the rounds are processes of their own. */
 import { create } from "zustand";
 import { translate, type TKey } from "./i18n";
+import { inSight } from "./shell/activity";
 import { requestStudy } from "./sweeps/studyOpen";
 import { showRunsPage, useRunsPage } from "./sweeps/runsPage";
 import { notify } from "./sweeps/notify";
@@ -16,10 +17,12 @@ export interface Job {
   round?: number; sent?: number; done?: number; failed?: number; left?: number; running?: number; ends_at?: number | null;
   at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean;
   may?: number; shared?: boolean; here?: boolean; began?: number; first_round?: number; limit?: { rounds?: number; runs?: number; hours?: number } | null;
-  how?: string; error?: string | null; ended_at?: number; unseen?: boolean; stopping?: boolean;
-  /** the user's command at its end went wrong: it took too long, or how it ended */ command_said?: { late?: number; code?: number; text?: string };
+  how?: string; error?: string | null; ended_at?: number; unseen?: boolean; stopping?: boolean; action?: string;
+  /** the system was asked to say its end, said it, or could not */ system?: "asked" | "shown" | "not";
+  /** it waited, and its folder was moved or deleted */ gone?: boolean;
+  /** the user's command at its end went wrong: it took too long, or how it ended */ command_said?: { late?: number; code?: number; text?: string; /** Windows: the path could not be given */ no_path?: boolean };
 }
-export interface Running { running: Job[]; ended: Job[]; computer: { cores: number; set: boolean; of: number; /** a notice of the system when a study ends with no page open */ tell: boolean; /** the user's own command then */ command: string }; used: number }
+export interface Running { running: Job[]; ended: Job[]; computer: { cores: number; set: boolean; of: number; /** a notice of the system when a study ends with no page in sight */ tell: boolean; /** the user's own command then */ command: string }; used: number }
 
 export interface RunLine { run_id: string; run_index: number; values: Record<string, unknown>; seconds: number | null; log: boolean; reason?: string }
 export interface RunDetail { round: number; going: RunLine[]; failed: RunLine[] }
@@ -29,6 +32,8 @@ export const useRunning = create<{ data: Running | null }>(() => ({ data: null }
 const say = (key: TKey, vars?: Record<string, string | number>) => translate(useApp.getState().lang, key, vars);
 export const nameOf = (j: Job): string => j.name || j.study.replace(/^.*[\\/]/, "").replace(/\.svstudy\.json$/i, "");
 export const endedWhy = (j: Job): string => say(`rnwEnd_${j.how || "done"}` as TKey);
+/** Why one that waited did not begin. */
+export const notBegun = (j: Job): string => say(j.gone ? "rnwNotBegunGone" : "rnwNotBegunDied");
 
 /** The list asked for, or changed (`to`: the address under /api/sweeps/ and what is said): every answer is the list. */
 async function ask(to = "running", body?: unknown): Promise<Running> {
@@ -41,18 +46,24 @@ async function ask(to = "running", body?: unknown): Promise<Running> {
 let told = false;                               // what there is when the page opens is said once
 export async function refreshRunning(): Promise<void> {
   let data: Running;
-  try { data = await ask(`running?lang=${useApp.getState().lang}`); } catch { return; }          // (no server: the app says that itself)
-  if (!told) { told = true; stillRuns(data); }
+  try { data = await ask(`running?lang=${useApp.getState().lang}&visible=${inSight()}`); } catch { return; }          // (no server: the app says that itself)
+  if (!told && inSight()) { told = true; stillRuns(data); }
   took(data);
 }
 
-/** The list as it is now, and what ended since the last one said. */
+let looked: Running | null = null;              // the list as somebody saw it last: with what is still to be told in `running`
+/** The list as it is now, and what ended since it was last in sight said - once, and in sight only. */
 function took(data: Running): void {
-  const was = useRunning.getState().data;
   useRunning.setState({ data });
-  const news = endedSince(was, data);
-  if (news.length) void sayEnded(news, !was);
+  if (!inSight()) return;
+  const first = !looked, ended = endedSince(looked, data);
+  const later = ended.filter((x) => bySystem(x));
+  looked = { ...data, running: [...data.running, ...later] };
+  const news = ended.filter((x) => x.system !== "shown" && !later.includes(x));
+  if (news.length) void sayEnded(news, first);
 }
+/** The system is saying it this moment: looked at again when it has answered (it has 20 s for it). */
+export const bySystem = (j: Job, now = Date.now() / 1000): boolean => j.system === "asked" && now - (j.ended_at ?? 0) < 30;
 
 /** What ended and was not told yet: while no page was open (the first look), or since the last look. */
 export function endedSince(was: Running | null, now: Running): Job[] {
@@ -83,8 +94,8 @@ async function sayEnded(news: Job[], first: boolean): Promise<void> {
   // seen to end: the study in hand says it itself, and who pressed Stop knows
   const hand = first ? "" : (await import("./sweeps/studyStore")).useStudyPanel.getState().path;
   for (const j of news.filter((x) => first || (x.how !== "stopped" && !same(x.study, hand)))) {
-    toast({ kind: j.how === "error" || j.how === "died" ? "error" : "info", ms: 30000, text: say("rnwEndedNote", { name: nameOf(j), why: endedWhy(j) }),
-      action: { label: say("rnwShowResults"), run: () => { void showStudy(j, "results"); } } });
+    toast({ kind: j.how === "error" || j.how === "died" || j.how === "not_begun" ? "error" : "info", ms: 30000, text: j.how === "not_begun" ? `\u2068${nameOf(j)}\u2069: ${notBegun(j)}` : say("rnwEndedNote", { name: nameOf(j), why: endedWhy(j) }),
+      action: j.how === "not_begun" ? { label: say("rnwOpen"), run: openRuns } : { label: say("rnwShowResults"), run: () => { void showStudy(j, "results"); } } });
   }
 }
 
@@ -100,6 +111,7 @@ export function watchRunning(): void {
     void refreshRunning();
   };
   timer = window.setInterval(tick, 1000);
+  document.addEventListener("visibilitychange", () => { if (inSight()) { last = 0; tick(); } });          // back in sight: at once
   tick();
 }
 
@@ -115,7 +127,7 @@ export async function runDetail(id: string): Promise<RunDetail | null> {
   catch { return null; }
 }
 /** What ran in the last 30 days, the newest first; null: it could not be asked. */
-export interface Ran { id: string; study: string; name?: string; began?: number; ended_at: number; how?: string; error?: string; action?: string; runs?: number; failed_runs?: number; rounds?: number; best?: string }
+export interface Ran { id: string; study: string; name?: string; began?: number; ended_at: number; how?: string; error?: string; action?: string; runs?: number; failed_runs?: number; rounds?: number; best?: string; /** no combination met the limits */ none_met?: boolean }
 export async function whatRan(): Promise<Ran[] | null> {
   try { const r = await fetch("/api/sweeps/running/history"); return r.ok ? ((await r.json()) as { history: Ran[] }).history : null; } catch { return null; }
 }
@@ -127,7 +139,7 @@ export function ranWith(ran: Ran[], words: string): Ran[] {
 /** Opened, when its file is still there; else said. */
 export async function openRan(x: Ran): Promise<void> {
   let there = true;
-  try { there = ((await (await fetch(`/api/sweeps/running/there?study=${encodeURIComponent(x.study)}`)).json()) as { there: boolean }).there; } catch { /* opening it says it */ }
+  try { there = ((await (await fetch(`/api/sweeps/running/there?id=${encodeURIComponent(x.id)}`)).json()) as { there: boolean }).there; } catch { /* opening it says it */ }
   if (there) await showStudy(x, "results");
   else notify(say("rnwRanGone", { path: `\u2066${x.study}\u2069` }), "error");
 }
@@ -157,7 +169,10 @@ export const dismissRun = (j: Job) => act("running/seen", { ids: [j.id] });
 export const clearEnded = (ended: Job[]) => act("running/seen", { ids: ended.map((j) => j.id) });
 export const stopRun = (j: Job, now: boolean) => act("loop", { study_path: j.study, action: now ? "stop_now" : "stop" });
 /** One that waits to begin: now, or not at all. */
-export const beginNow = (j: Job) => act("loop", { study_path: j.study, action: "go_on" });
+export const beginNow = (j: Job) => act("running/set", { id: j.id, what: { begin: "now" } });
+export const takeBack = (j: Job) => act("running/set", { id: j.id, what: { begin: "never" } });
+/** One that waited and did not begin: pressed again, now. */
+export const startAgain = (j: Job) => act("loop", { study_path: j.study, action: j.action === "run" ? "run" : "next" });
 export const goOnAnyway = (j: Job) => act("loop", { study_path: j.study, action: "go_on" });
 
 const same = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();

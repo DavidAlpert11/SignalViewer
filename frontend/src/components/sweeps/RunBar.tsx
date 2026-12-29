@@ -87,8 +87,8 @@ export default function RunBar(p: RunBarProps) {
   const press = () => {
     if (cannot) return p.go();
     if (noTime) return bar.current?.querySelector<HTMLElement>(".rb-when-time, .rb-when-which, .rb-when-kind")?.focus();
-    setWhen(NOW);
-    void loopAct(t, until ? "run" : "next", until ? undefined : p.shown, undefined, later && "begin" in later ? later.begin : undefined);
+    // (cancelled or refused: the time chosen stays - the next press must not start at once in its place)
+    void loopAct(t, until ? "run" : "next", until ? undefined : p.shown, undefined, later && "begin" in later ? later.begin : undefined).then((ok) => { if (ok) setWhen(NOW); });
   };
   const disc = (icon: React.ReactNode) => <span className="rb-disc">{icon}</span>;
   const done = now?.sent ? Math.min(100, (100 * now.done) / now.sent) : 0;
