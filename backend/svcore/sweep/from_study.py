@@ -103,6 +103,8 @@ def question_of_table(s: Any, tid: str = "") -> Tuple[pd.DataFrame, Dict[str, An
     name = column_of(expr) if expr and expr not in table.columns else expr
     if ts:
         q["objectives"], q["scoreRuns"] = [dict(x) for x in ts], True
+        if goals.whole_front(spec.objective):
+            q["rankBy"] = "pareto"
         q["goal"] = {"column": ts[0]["column"], "direction": ts[0].get("direction") or "min"}
     elif expr:
         if name not in table.columns:

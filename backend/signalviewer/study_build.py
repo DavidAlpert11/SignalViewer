@@ -129,6 +129,8 @@ def edits_of(a: argparse.Namespace, d: Dict[str, Any]) -> Tuple[List[Dict[str, A
             if formula and len(terms) > 1:
                 raise Refused("--goal: a formula is a goal by itself; for several outputs give each as COLUMN:min[:WEIGHT].")
             add("goal: " + ", ".join(a.goal), do="goal", terms=formula[0] if formula else terms)
+    if getattr(a, "best", None):
+        add("the whole front: several good trade-offs" if a.best == "front" else "one best, by the weights", do="goal", front=a.best == "front")
     limits, others = se.limits_of(d)
     if a.no_condition:
         for n in limits:
@@ -177,6 +179,8 @@ def add_column_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--between", action="append", metavar="NAME", help="an input with a list of numbers (kd=0.2,1): the search may use numbers between them too (whole numbers where the list holds only whole numbers)")
     p.add_argument("--listed", action="append", metavar="NAME", help="... only the listed values again")
     p.add_argument("--goal", action="append", metavar="COLUMN:min[:WEIGHT]", help="what to optimise (again: several, weighted); none: nothing")
+    p.add_argument("--best", choices=["one", "front"], help="of several goals: one best by the weights, or front - several good trade-offs, "
+                   "none better than another in everything")
     p.add_argument("--condition", action="append", metavar="\"COL <= N\"", help="a limit on a result (\"time <= 25\"), or any condition over the columns")
     p.add_argument("--no-condition", action="store_true", help="take all the limits away (before --condition adds)")
     p.add_argument("--only-where", action="append", metavar="EXPR", help="run only the sets where this holds over the inputs (\"distance > azimuth * 10\"); empty: all")

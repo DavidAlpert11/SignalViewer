@@ -1005,7 +1005,7 @@ def answer(p: Prepared, q: Dict) -> Dict:
         # front the closest to the ideal point first (no weights needed to agree on the front)
         idx = np.where(holds & np.isfinite(score))[0]
         if q.get("rankBy") == "pareto" and level is not None:
-            order = idx[np.lexsort((dist[idx], level[idx], late[idx]))]
+            order = idx[np.lexsort((dist[idx] if by_run is None else -score[idx], level[idx], late[idx]))]       # (a study's: its star is the loop's)
         else:
             order = idx[np.lexsort((-score[idx], late[idx]))]
         rank = np.full(p.n_sets, np.nan)

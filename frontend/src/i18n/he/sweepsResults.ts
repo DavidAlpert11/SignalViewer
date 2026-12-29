@@ -23,7 +23,7 @@ export const he: typeof en = {
   rvMeets: "בתוך כל הגבולות", rvMeets1: "בתוך הגבול", rvBreaks: "מחוץ לאחד הגבולות", rvBreaks1: "מחוץ לגבול",
   rvBroken: "מחוץ ל-{limit} ({v})",
   rvCopyCommand: "להעתיק את הפקודה",
-  rvScoreTip: "1: הטוב ביותר בכל המטרות; הרשימה לפי הסדר הזה", rvTitlePlain: "{goal} לפי {c}", rvTitleTwoNote: "הקו מחבר את אלה שאין טוב מהם.",
+  rvScoreTip: "1: הטוב ביותר בכל המטרות; הרשימה לפי הסדר הזה", rvTitlePlain: "{goal} לפי {c}",
   rvTitleAssume: "{goal} אם {c} יהיה אחר",
   rvChosenFor: "{c} (נבחן עם {v})",
   rvPlaceSolid1: "מקום יציב אחד", rvPlaceSolid: "{n} מקומות יציבים", rvPlaceSingle1: "אחד על ערך בודד", rvPlaceSingle: "{n} על ערך בודד", rvPlaceEdge1: "אחד רגיש", rvPlaceEdge: "{n} רגישים",

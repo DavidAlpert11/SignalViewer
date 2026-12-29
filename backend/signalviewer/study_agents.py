@@ -533,6 +533,7 @@ def show(path: str) -> Dict[str, Any]:
     from svcore import study as studies
     from svcore.objective import label as goal_label
     from svcore.objective import terms as goal_terms
+    from svcore.objective import whole_front
     from svcore.sweep.headline import before
     from svcore.sweep.options import path_label
     loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
@@ -566,7 +567,7 @@ def show(path: str) -> Dict[str, Any]:
         "judge": {t.id: t.aggregate for t in s.tables},
         "monte_carlo": _mc_show(s),
         "goal": {t.id: {"expr": t.objective.expr, "sense": t.objective.sense, "constraints": t.constraints,
-                         **({"label": goal_label(t.objective), "terms": goal_terms(t.objective)} if goal_terms(t.objective) else {})} for t in s.tables},
+                         **({"label": goal_label(t.objective), "terms": goal_terms(t.objective), "best": "front" if whole_front(t.objective) else "one"} if goal_terms(t.objective) else {})} for t in s.tables},
         "rounds": [{"round": r.round, "runs": len(r.proposals), "strategy": r.extra.get("strategy"),
                     "states": {st: sum(1 for p in r.proposals if p.state == st) for st in {p.state for p in r.proposals}},
                     **({"written": True} if r.round in only else {})}               # (its files are there, nobody sent it)

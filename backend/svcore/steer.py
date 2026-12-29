@@ -9,6 +9,8 @@ unsure that is (a Gaussian process, numpy only; its length per parameter says wh
 * some do: the most expected gain of the goal times the chance that every limit holds - this goes along the edge, where the best
   often is;
 * always some runs far from everything tried, so that one good area does not hide a better one;
+* several goals that are not one score (svcore/front.py): each run aims at another balance between them, so that the front is
+  found along its whole length;
 * where runs fail (no result), new ones become less likely - by where they failed, never as "far from the limit".
 
 The runs of a round are chosen one after the other: each one makes its surroundings known, the next goes elsewhere. The same runs
@@ -22,13 +24,14 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
-from svcore import how_far
+from svcore import front, how_far
 from svcore.how_far import spread
 
 FIT_MAX = 240                   # runs an estimate's lengths are learned from
 MODEL_MAX = 480                 # ... and it is made of (the nearest to the goal, and a spread of the others)
 STEPS = 100                     # so many choices one after the other; a bigger round takes several each time
 CANDIDATES = 3000
+ENDS = 4                        # of several goals: one run in so many looks where the front ends, for one goal after the other
 KEEP_APART = 0.06               # the runs of a big round are so far from each other at least (a part of the space's diagonal)
 PLACE = 0.12                    # so near the best (a part of the space's diagonal) is the same place
 SEARCHES = 10                   # x 100,000 places looked at for the last combinations of a bigger one
@@ -43,6 +46,7 @@ class Runs:
     goal: np.ndarray                    # smaller is better, also of those that break a limit; NaN unknown
     holds: np.ndarray
     failed: np.ndarray                  # gave no result, in one scenario at least
+    goals: Optional[np.ndarray] = None  # several goals that are not one score: a column each, smaller is better; `goal` is then their weighted sum
 
 
 @dataclass
@@ -223,6 +227,79 @@ def log_gain(best: float, mean: np.ndarray, sd: np.ndarray) -> np.ndarray:
         h = np.where(t > -5, np.log(np.maximum(pdf + t * np.exp(log_chance(t)), 1e-300)),
                      -0.5 * t * t - 0.5 * math.log(2 * math.pi) - 2 * np.log(np.maximum(-t, 1.0)))
     return h + np.log(sd)
+
+
+_PART = (np.arange(16) + 0.5) / 16              # an improvement's sizes, most of them small: gain x _PART ** 3
+_LOG_STEP = np.log(3 * _PART ** 2 / 16)
+
+
+class Aims:
+    """Several goals, each with an estimate of its own. A run aims at one balance between them (front.weights): it is to lower the
+    goal that is farthest from the best there may be, each distance times its weight - so also the parts of a front that no sum of
+    the goals leads to are reached."""
+
+    def __init__(self, engine: "Steer", goals: np.ndarray, seed: int):
+        self.seed = seed
+        g, self.on = front.scaled(goals, engine.runs.holds)
+        self.at = g + front.BEYOND                            # 0: a little better than the best found
+        first = [*np.flatnonzero(self.on).tolist(), *(i for i in engine.order if not self.on[i])]
+        self.goals = []
+        for j in range(g.shape[1]):
+            idx = _for_model(engine.runs, first, np.isfinite(g[:, j]), engine.rng)
+            self.goals.append(Estimate(engine.u[idx], engine.words, bend(self.at[idx, j])))
+
+    @staticmethod
+    def of(engine: "Steer", seed: int) -> Optional["Aims"]:
+        """None: one goal, or no combination that meets the limits yet - then the limits lead."""
+        g = engine.runs.goals
+        if g is None or not engine.any:
+            return None
+        g = g[:, [j for j in range(g.shape[1]) if np.isfinite(g[:, j]).sum() >= 2 and np.ptp(g[np.isfinite(g[:, j]), j]) > 0]]
+        return Aims(engine, g, seed) if g.shape[1] >= 2 and (engine.runs.holds & np.isfinite(g).all(axis=1)).any() else None
+
+    def weights(self, k: int, want: int) -> np.ndarray:
+        return front.weights(self.seed * want + k, len(self.goals))
+
+    def best(self, want: int, many: int = 8) -> List[int]:
+        """The runs along the front that this round's balances are nearest to."""
+        at = np.flatnonzero(self.on)
+        return list(dict.fromkeys(int(at[np.argmin((self.at[at] * self.weights(k, want)).max(axis=1))]) for k in range(many)))
+
+    def looks(self, x: np.ndarray, u: np.ndarray, ok: np.ndarray, want: int, many: int = 6) -> List[int]:
+        """The candidates that promise most, some for each of the round's balances."""
+        now = Aimed(self, u)
+        return list(dict.fromkeys(int(i) for k in range(many) for i in np.argsort(-(ok + now.gain(self.weights(k, want))), kind="stable")[:3]))
+
+
+class Aimed:
+    """The goals' estimates at a list of candidates; `known(i)`: candidate i as if it had been run."""
+
+    def __init__(self, a: Aims, u: np.ndarray):
+        self.goals = [e.at(u) for e in a.goals]
+        self.have = a.at[a.on]
+
+    def gain(self, w: np.ndarray) -> np.ndarray:
+        """log of how much better than the best so far a run is expected to be, by these weights."""
+        best = float((self.have * w).max(axis=1).min())
+        out = np.tile((_LOG_STEP + math.log(best))[:, None], (1, len(self.goals[0].mean)))
+        for e, wj in zip(self.goals, w):                       # better by t: every goal under (best - t) / its weight
+            to = bend(best * (1 - _PART ** 3) / wj)
+            out += log_chance((to[:, None] - e.mean) / e.sd)
+        top = out.max(axis=0)
+        return top + np.log(np.exp(out - top).sum(axis=0))
+
+    def end(self, j: int) -> np.ndarray:
+        """log of how much further a run is expected to take one goal by itself: where the front ends."""
+        e = self.goals[j]
+        return log_gain(float(bend(self.have[:, j].min())), e.mean, e.sd)
+
+    def expected(self, w: np.ndarray) -> np.ndarray:
+        return np.max([wj * unbend(e.mean) for e, wj in zip(self.goals, w)], axis=0)
+
+    def known(self, i: int) -> None:
+        self.have = np.vstack([self.have, [max(0.01, float(unbend(e.mean[i:i + 1])[0])) for e in self.goals]])
+        for e in self.goals:
+            e.known(i)
 
 
 # ------------------------------------------------------------------ the candidates
@@ -434,6 +511,7 @@ class Steer:
             self.goal_at = float(runs.goal[self.order[0]]) if self.any and np.isfinite(runs.goal[self.order[0]]) else float(np.median(runs.goal[at]))
             self.goal_by = spread(runs.goal[at])
             self.goal = Estimate(u[at], self.words, bend((runs.goal[at] - self.goal_at) / self.goal_by))
+        self.aims = Aims.of(self, seed)
 
     # ---------------------------------------------- what is expected
     def _gives(self, u: np.ndarray) -> np.ndarray:
@@ -458,13 +536,27 @@ class Steer:
     def promise(self) -> float:
         """The most that one more run is expected to better the goal, times the chance that every limit holds there - as a part of how
         much the goal changes over the space."""
-        if self.goal is None or not self.any:
+        if self.goal is None and self.aims is None or not self.any:
             return 0.0
         cand = Candidates(self.space, self.words, {tuple(float(v) for v in r) for r in self.space.snap(self.runs.x)}, self.rng)
         have: Set[Tuple[float, ...]] = set()
-        top = self.runs.x[self.order[:5]]
+        top = self.runs.x[self._top(1)]
         x = cand.fresh(np.vstack([cand.beside(top), cand.around(top, 1500, (0.3, 0.1, 0.03, 0.01)), cand.anywhere(1500)]), have)
+        if self.aims is not None and len(x):                  # (of several goals: for the balance that has most to gain)
+            u, lim, _ = self.expect(x)
+            ok, now = self._chance(lim, len(x)) + self._gives(u), Aimed(self.aims, u)
+            return max(float(np.exp((ok + now.gain(front.weights(k, len(now.goals)))).max())) for k in range(8))
         return float(np.exp(self._score(x).max())) if len(x) else 0.0
+
+    def _top(self, want: int) -> List[int]:
+        """The runs to look around: the best ones; of several goals, some along the whole front."""
+        return self.order[:5] if self.aims is None else list(dict.fromkeys([self.order[0], *self.aims.best(want)]))
+
+    def _looks_best(self, x: np.ndarray, want: int) -> List[int]:
+        if self.aims is None:
+            return [int(i) for i in np.argsort(-self._score(x), kind="stable")[:12]]
+        u, lim, _ = self.expect(x)
+        return self.aims.looks(x, u, self._chance(lim, len(x)) + self._gives(u), want)
 
     def choose(self, want: int, taken: Set[Tuple[float, ...]], only: Optional[np.ndarray] = None, explore: float = 0.15,
                strangers: int = 0, elsewhere: bool = False) -> List[Pick]:
@@ -478,7 +570,7 @@ class Steer:
             x = cand.fresh(np.vstack([only, cand.anywhere(strangers)]), have)
         else:
             many = max(CANDIDATES, 2 * want)
-            top = self.runs.x[self.order[:5]]
+            top = self.runs.x[self._top(want)]
             if cand.size() <= many:
                 x = cand.all(have)
             else:
@@ -486,8 +578,7 @@ class Steer:
                 x = cand.fresh(np.vstack(parts), have)
                 for wide in ((0.1, 0.03), (0.03, 0.008)):                 # again around what looks best
                     if len(x):
-                        s = self._score(x)
-                        more = cand.around(x[np.argsort(-s, kind="stable")[:12]], many // 5, wide)
+                        more = cand.around(x[self._looks_best(x, want)], many // 5, wide)
                         x = np.vstack([x, cand.fresh(more, have)])
         got = self._pick(x, want, explore, elsewhere) if len(x) else []
         if len(got) < want:                 # the last ones of a small or narrow space
@@ -550,6 +641,7 @@ class Steer:
         each = max(1, math.ceil(want / STEPS))
         turn = 0
         broken = self._broken(lim, len(x))
+        aimed, aim = None if self.aims is None else Aimed(self.aims, u), 0
         while len(out) < want and free.any():
             t = (turn + 0.5) * explore
             role = "explore" if math.floor(t + explore / 2) > math.floor(t - explore / 2) else "aim"
@@ -564,7 +656,12 @@ class Steer:
                 s = ok if turn % 2 == 0 or not lim else -np.log(broken + 1e-6) + 0.2 * np.maximum(ok, -20) + gives + np.minimum(0.0, np.log(lone / 0.01 + 1e-9))
                 kind = "limits"
             else:
-                if goal is None:                              # limits only: well inside, and apart from each other
+                if self.aims is not None and aimed is not None:          # several goals: another balance between them each time
+                    n, w = self.aims.seed * want + aim, self.aims.weights(aim, want)
+                    aim += 1
+                    s = (ok + aimed.end(n // ENDS % len(aimed.goals)) if n % ENDS == 0 else ok + aimed.gain(w) if aim % 3 else
+                         -np.log(np.maximum(aimed.expected(w), 1e-9)) + np.minimum(0.0, ok + 0.7) * 3 + np.minimum(0.0, np.log(lone / 0.003 + 1e-9)))
+                elif goal is None:                            # limits only: well inside, and apart from each other
                     s = ok + 0.3 * np.log(np.maximum(lone, 1e-9))
                 elif turn % 3 == 2:                           # the best as expected, where the limits most likely hold
                     s = -goal.mean + np.minimum(0.0, ok + 0.7) * 3 + np.minimum(0.0, np.log(lone / 0.003 + 1e-9))
@@ -584,6 +681,8 @@ class Steer:
             i = at[0]
             for e in [*lim, *([goal] if goal is not None else [])]:
                 e.known(i)
+            if aimed is not None:
+                aimed.known(i)
             r = _apart(u, u[at], wd)
             to_picks = np.minimum(to_picks, r.min(axis=1))
             free = ~taken_now & ((to_picks > keep) | (turn % 3 == 1))        # one in three as close as it likes: how the best is finished

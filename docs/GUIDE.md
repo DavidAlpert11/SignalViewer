@@ -992,7 +992,9 @@ What a round that is not counted ran is not sent again by itself: *Run* says how
 
 **Changing things in the middle.** Columns, values, limits and the goal can change at any time; earlier rounds are kept and judged again ([what happens to them](launcher.md#changing-the-goal-or-the-columns-in-the-middle-of-a-study)).
 
-**Two goals or more** get a weight each and become one score; the picture shows one against the other.
+**Two goals or more** get a weight each and become one score; the picture shows one against the other. Beside the goal you choose
+what the next runs look for: *One best, by the weights*, or *The whole front: several good trade-offs* - the runs then spread over the
+combinations of which none is better than another in everything, the search ends when that front stops growing, and you choose from it.
 
 **Design choices** (PID or LQR, each with values of its own): *Columns and goal ▸ Design choices*. *Results ▸ More ▸ The design choices, compared* then shows each choice at its own best, and what the others cost. When not every combination ran in every wind, it compares them wind by wind.
 

@@ -602,6 +602,7 @@ signalviewer-cli study-rounds tune.svstudy.json --go-on-without 2              #
 signalviewer-cli study-add-table tune.svstudy.json old.csv --as join --dry-run # a table from outside: what would join, nothing changed
 signalviewer-cli study-add-table tune.svstudy.json old.csv --as compare        # beside the rounds, never in the best
 signalviewer-cli study-record tune.svstudy.json --top 2 --record-value "../model/config.xml:record=1" --yes  # the best 2 again, with a recording
+signalviewer-cli study-set  tune.svstudy.json --goal miss:min:3 --goal time:min --best front   # several good trade-offs, not one best by the weights
 signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns, goal and run; study-new other.svstudy.json --setup tuning
 signalviewer-cli study-choose tune.svstudy.json azimuth=60,distance=1750 --why "solid at every wind"   # the decision and its reason
 signalviewer-cli study-report tune.svstudy.json --out page.pdf --name "..."   # the one-page summary, as the app shows it (.html, .pdf, .docx; --full: the whole report)

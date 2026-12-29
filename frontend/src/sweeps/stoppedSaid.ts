@@ -18,8 +18,9 @@ export function stoppedSaid(t: TFn, p: LoopProgress | null | undefined, lang: "e
   if (!p || p.running || !ENDS.includes(p.state)) return "";
   const best = p.points.filter((x) => x.counted !== false).map((x) => x.best);
   const same = best.length - 1 - best.findIndex((_, i) => best.slice(i).every((v) => v === best.at(-1)));
-  const why = p.state === "converged" ? (same > 1 ? t("lpEnd_converged", { n: same }) : t("lpEnd_convergedPct")) : t(`lpEnd_${p.state}` as TKey);
-  const more = p.state === "converged" ? promiseSaid(t, lang, p) : "";      // beside *converged*: what one more round may bring
+  const last = p.points.filter((x) => x.counted !== false).at(-1), along = last?.front, since = along ? last.round - along.grew : 0;
+  const why = p.state === "converged" ? along ? (along.by >= 0.0005 ? t("frEnd", { n: since, pct: fmtNum(along.by * 100, lang, 1) }) : t("frEndNone", { n: since })) : (same > 1 ? t("lpEnd_converged", { n: same }) : t("lpEnd_convergedPct")) : t(`lpEnd_${p.state}` as TKey);
+  const more = p.state === "converged" && !along ? promiseSaid(t, lang, p) : "";      // beside *converged*: what one more round may bring
   return t("lpEndSaid", { k: p.round, why: more ? `${why}; ${more}` : why });
 }
 

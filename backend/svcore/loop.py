@@ -34,7 +34,7 @@ from svcore.atomic import atomic_write, read_text
 from svcore.launch import begin as begins, jobs, manager, outside, pace, told
 from svcore import objective as goals
 from svcore import study as studies
-from svcore import around, branches, estimates, how_far, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
+from svcore import around, branches, estimates, front, how_far, next_sets, night, ran_before, reach, round_edit, steady, steer, study_lock, sweeps_common, typed_left, typed_values, whole
 
 PROGRESS = "loop_progress.json"
 _LOCK = threading.Lock()
@@ -1836,8 +1836,9 @@ def check_due(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> bool:
         return False
     pts = judged_points(list(pts), s)
     same = 0
+    along = pts[-1].get("front") if pts else None
     for p in reversed(pts):
-        if p.get("values") != pts[-1].get("values"):
+        if p["round"] <= along["grew"] if along else p.get("values") != pts[-1].get("values"):
             break
         same += bool(p.get("check"))
     if same >= MORE_ROUNDS:
@@ -1849,14 +1850,15 @@ def check_due(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> bool:
     g = kn.runs.goal[np.isfinite(kn.runs.goal)]
     if len(g) > 1 and s.tables and s.tables[0].objective.expr and np.ptp(g) == 0:
         return True                                       # the goal the same in every run: nothing was learnt of it yet, not "the best"
-    return steer.Steer(kn.space, kn.space.words, kn.runs).promise() >= EXPECTED
+    return steer.Steer(kn.space, kn.space.words, kn.runs).promise() >= (front.GROWS if kn.runs.goals is not None else EXPECTED)      # (between two of a front there is always a little to gain)
 
 
 def checked(s: studies.Study, pts: Sequence[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     """The rounds that looked elsewhere since the best was found, none of them better: {rounds, sets, runs}; None: there was none."""
     if not pts or pts[-1].get("values") is None:
         return None
-    since = next((i + 1 for i in range(len(pts) - 1, -1, -1) if pts[i].get("values") != pts[-1]["values"]), 0)
+    along = pts[-1].get("front")
+    since = next((i + 1 for i in range(len(pts) - 1, -1, -1) if (pts[i]["round"] < along["grew"] if along else pts[i].get("values") != pts[-1]["values"])), 0)
     ks = {p["round"] for p in pts[since + 1:] if p.get("check")}
     mine = [r for r in s.history if r.round in ks]
     names = start_names(s)
@@ -2051,7 +2053,7 @@ def _state(s: studies.Study, k: int, names: List[str], want: int) -> Dict[str, A
                   "distance": number(r["away"]["total"]),
                   "limits": [{"by": number(b), "far": number(f), **({"in": w} if w else {})}
                              for b, f, w in zip(r["away"]["margins"], r["away"]["far"], r["away"]["where"])],
-                  "goals": [number(g * k_) for g, k_ in zip(r["away"]["goals"], sign)]} for r in rows],
+                  "goals": [number(g * k_) for g, k_ in zip(r["away"]["scores"], sign)]} for r in rows],
         "tried": [list(x) for x in sorted(pool.taken, key=str)],
     }
 
@@ -2171,6 +2173,8 @@ def goal_of(s: studies.Study) -> str:
     mc = montecarlo.settings(s)
     if mc is not None:
         more.append(f"mc={mc.statistic}@{mc.chance:g}")
+    if len(s.tables) == 1 and goals.whole_front(s.tables[0].objective):
+        more.append("combine=front")
     if len(s.tables) > 1:
         w = {k: v for k, v in sorted(s.combine.weights.items()) if v != 1}
         more.append(f"combine={sweeps_common.combine_mode(s)}" + (f" {json.dumps(w)}" if w else ""))
@@ -2318,6 +2322,8 @@ def measure(s: studies.Study) -> Dict[str, Any]:
         out["spread"] = float(how_far.spread(kn.runs.goal))
         if rk.get("monteCarlo") is None and (by := steer.jumps(kn.runs, steer.units(kn.space, np.asarray(kn.space.words, bool), kn.runs.x), kn.space.words)) is not None:
             out["jumps"] = round(by, 3)                 # (said with *converged*: the best may be a lucky run)
+    if kn is not None and (along := kn.front()) is not None:
+        out["front"] = along                         # several goals: converged is a front that does not grow (still)
     if within is not best:                           # the best lies outside the ranges typed now: the best of those inside, by which the search goes on
         out["within"] = None if within is None else {"values": within["values"], "best": None if within["score"] is None else float(within["score"])}
     if s.history and s.history[-1].extra.get("check"):
@@ -2845,8 +2851,17 @@ def converged(pts: List[Dict[str, Any]], s: Optional[studies.Study] = None) -> b
     pts = judged_points(pts, s)
     if len(pts) < 3:
         return False
-    a, b, c = (named_values(p.get("values"), s) for p in pts[-3:])
-    return a is not None and a == b == c
+    return pts[-3].get("values") is not None and still(pts, 2, s)
+
+
+def still(pts: Sequence[Dict[str, Any]], n: int, s: Optional[studies.Study] = None) -> bool:
+    """The last n rounds brought nothing better: the best is the same - of several goals that are not one score, their front did not grow
+    (svcore/front.py; the one of it that has the star may well change)."""
+    along = pts[-1].get("front")
+    if along:
+        return all(p["round"] > along["grew"] for p in pts[-n:])
+    first, *more = (named_values(p.get("values"), s) for p in pts[-1 - n:])
+    return all(x == first for x in more)
 
 
 def named_values(values: Optional[Dict[str, Any]], s: Optional[studies.Study]) -> Optional[Dict[str, Any]]:
@@ -2898,7 +2913,7 @@ def stop_reason(s: studies.Study, pts: List[Dict[str, Any]], rounds: int, t0: fl
         if a is not None and b is not None:
             # (of how much the goal changes between the runs: a share of its value says nothing near 0, or at 101,325 Pa)
             gain = abs(b - a) / max(float(pts[-1].get("spread") or abs(a)), 1e-300) * 100.0
-            if (gain <= pct) if pct else (named_values(pts[-1 - n]["values"], s) == named_values(pts[-1]["values"], s)):
+            if (gain <= pct) if pct and not pts[-1].get("front") else still(pts, n, s):
                 return "converged"
     if hrs and outside.now() - t0 >= hrs * 3600:
         return "time"
@@ -3615,7 +3630,7 @@ def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: b
             "points": [{"round": p["round"], "runs": p["runs"], "best": p["best"], "gap_pct": p.get("gap_pct"), "goal": p.get("goal"),
                         # MS-1: judged by the goal of now; the first round of another goal than the round before
                         "current": current[i], "new_goal": i > 0 and not no_goal(pts[i - 1].get("goal")) and not goal_same(_goal_at(pts[i - 1]), _goal_at(p), s),
-                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted", "check", "steady", "within", "jumps") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
+                        **({k: p[k] for k in ("samples", "mc_open", "mc_verdict", "counted", "check", "steady", "within", "jumps", "front") if k in p})} for i, p in enumerate(pts)],   # MC: said per round
             # (SX3: the best has no value of another branch's parameters)
             "best": None if best is None or last is None else {"values": {k: v for k, v in best.items() if v is not None}, "score": score,
                                                                 "results": ranked.get("best_results") if top is not None else None},

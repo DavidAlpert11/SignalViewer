@@ -240,6 +240,13 @@ export const en = {
   lpJumps: "Combinations beside each other give results that jump: the program may give another result for the same inputs, and the best may be a lucky run.", lpRunBest: "Run the best again", lpUseMc: "Use Monte Carlo",
   lpMoves: "{limit} is moved mostly by {by}.", lpMovesBy: "{name} ({pct} %)", lpForetold: "The estimates foretell: {list}.", lpWell: "well", lpFairly: "fairly", lpPoorly: "poorly",
   lpPromise: "one more round is expected to better the goal by less than {pct} % of its range", lpHardly: "Hardly anything is expected of another round: {said}.",
+  // FIN-1 B4: several goals - one best, or the whole front
+  frAsk: "With several goals, look for", frOne: "One best, by the weights", frAll: "The whole front: several good trade-offs",
+  frOneTip: "The next runs go to the one combination with the best score: each result by its weight.",
+  frAllTip: "The next runs spread over the combinations of which none is better than another in everything. You choose between them.",
+  frAllSay: "The weights then only choose which of them gets the ★.",
+  frN: "{n} combinations, none better than another in everything.", frN1: "1 combination is better than all the others in everything.", frLine: "The line joins them.",
+  frEnd: "the front stopped growing ({n} rounds added {pct} %)", frEndNone: "the front stopped growing ({n} rounds added nothing)",
   bcGoalThere: "{goal} at the worst of them is {worst} (here {here}).",
   mcFew: "{n} samples each: too few to say that {pct} % of them meet the limits (at least {need}).",
   plNearerChart: "How far the nearest is from the limits, round by round",

@@ -17,6 +17,10 @@ describe("why the rounds stopped (RES-1 A4)", () => {
   });
   it("says each other end by its own words, and nothing while a round runs or before an end", () => {
     expect(plain(stoppedSaid(t, loop("max_rounds", [9, 6])))).toBe("Stopped after round 2: its rounds are done.");
+    // the whole front of several goals: it stopped growing, and by how much
+    const along = (by: number) => { const p = loop("converged", [9, 6, 5, 4]); p.points[3].front = { n: 5, grew: 2, by }; return plain(stoppedSaid(t, p)); };
+    expect(along(0.004)).toBe("Stopped after round 4: the front stopped growing (2 rounds added 0.4 %).");
+    expect(along(0)).toBe("Stopped after round 4: the front stopped growing (2 rounds added nothing).");
     expect(stoppedSaid(t, loop("stopped", [9]))).toBe("");
     expect(stoppedSaid(t, loop("converged", [9], { running: true }))).toBe("");
     expect(stoppedSaid(t, null)).toBe("");

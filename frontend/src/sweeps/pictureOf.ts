@@ -44,6 +44,12 @@ function legendOf(t: TFn, s: Study): PictureXY["legend"] {
   return s.question.conditions.length ? { holds: t(one ? "rvMeets1" : "rvMeets"), breaks: t(one ? "rvBreaks1" : "rvBreaks") } : undefined;
 }
 
+/** "5 combinations, none better than another in everything." - "" where there is no one front (one goal; a front for each choice of scenarios). */
+export function frontSaid(t: TFn, live: Study): string {
+  const cols = setColumns(answered(live)), on = cols.get("#pareto")?.values, n = on && !cols.has("#apart") ? [...on].filter((v) => v === 1).length : 0;
+  return n > 1 ? t("frN", { n }) : n === 1 ? t("frN1") : "";
+}
+
 /** `alone`: only the best (the page for the boss) */
 export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone = false, along = ""): Shown | null {
   const s = answered(live);
@@ -94,13 +100,13 @@ export function pictureOf(t: TFn, live: Study, c: Conclusion, view: View, alone 
       if (front) line.push({ star: true, pts: [...front.keys()].filter((i) => front[i] === 1 && Number.isFinite(x.values[i]) && Number.isFinite(y.values[i])).map((i) => ({ x: x.values[i], y: y.values[i] })).sort((p, q) => p.x - q.x) });
       const marks: Mark[] = places.map((p) => (p.n === 1 ? star(x.values[p.set], y.values[p.set]) : { kind: "num", n: String(p.n), x: x.values[p.set], y: y.values[p.set] }));
       if (mine) marks.unshift(check(x.values[mine.set], y.values[mine.set]));
-      return { title: pictureSaid(t, c.head?.picture_title ?? []), note: front ? t("rvTitleTwoNote") : "",
+      return { title: pictureSaid(t, c.head?.picture_title ?? []), note: [frontSaid(t, s), line[0]?.pts.length > 1 ? t("frLine") : ""].filter(Boolean).join(" "),
         picture: { kind: "xy", legend: legendOf(t, s), x: objs[1].column, y: judge ? t("rvAxisJudged", { c: objs[0].column, judge }) : objs[0].column, ticks: xTicks([...x.values].length > 14 ? spread(x.values) : [...x.values]), dots: dots(x, y), lines: line, marks,
           limits: limitsOf(s, objs[0].column), xLimits: limitsOf(s, objs[1].column), lost: [] } };
     }
     const rows = objs.flatMap((o, k) => { const v = at(k); return v ? [{ name: o.column, down: o.direction === "min", values: v.values, ok, limits: limitsOf(s, o.column),
       marks: [...(mine ? [check(v.values[mine.set], 0)] : []), ...places.map((p): Mark => (p.n === 1 ? star(v.values[p.set], 0) : { kind: "num", n: String(p.n), x: v.values[p.set], y: 0, text: val(v.values[p.set]) }))] }] : []; });
-    return { title: pictureSaid(t, c.head?.picture_title ?? []), note: "", picture: { kind: "rows", rows, legend: legendOf(t, s) } };
+    return { title: pictureSaid(t, c.head?.picture_title ?? []), note: frontSaid(t, s), picture: { kind: "rows", rows, legend: legendOf(t, s) } };
   }
 
   // one goal: along the input that moves the best most - or the one asked about

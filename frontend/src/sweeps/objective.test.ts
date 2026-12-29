@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { objectiveOf, termsOf, type Term } from "./objective";
 import { goalToStudy, studyToGoal } from "./studyRoles";
+import { dropScales, newSetupStudy, renameColumn, setFront, setPlanTerm } from "./setup";
 import { emptyQuestion, materialize } from "./model";
 
 const T: Term[] = [{ column: "a", direction: "min", weight: 3 }, { column: "b", direction: "max", weight: 1 }];
@@ -20,6 +21,19 @@ describe("several outputs to optimise, one number (SM-E17)", () => {
     expect(tableOnly).toEqual([]);
     expect(termsOf(patch.objective)).toEqual([{ ...T[0], lo: 0, hi: 5 }, T[1]]);
     expect(studyToGoal(patch).question.objectives).toEqual([{ ...T[0], lo: 0, hi: 5 }, T[1]]);
+  });
+  it("keeps the choice of the whole front: in the study, on the table, and when a weight, a scale or a name changes", () => {
+    const s = setFront({ ...newSetupStudy("x"), tables: [{ id: "T1", paths: [], roles: { a: "output", b: "output" }, objective: objectiveOf(T) }] }, true), of = (x: typeof s) => x.tables[0].objective;
+    expect(of(s)).toMatchObject({ front: true, terms: T });
+    expect(studyToGoal(s.tables[0]).question.rankBy).toBe("pareto");
+    expect(goalToStudy(studyToGoal(s.tables[0]).question).patch.objective?.front).toBe(true);
+    expect(of(setPlanTerm(structuredClone(s), "a", { weight: 7 }))?.front).toBe(true);
+    expect(of(dropScales(structuredClone(s)))?.front).toBe(true);
+    expect(of(renameColumn(structuredClone(s), "a", "cost"))).toMatchObject({ front: true, terms: [{ column: "cost" }, { column: "b" }] });
+    expect(of(setPlanTerm(structuredClone(s), "a", { direction: "" }))).toEqual({ expr: "b", sense: "max" });      // one goal: no front
+    const back = setFront(structuredClone(s), false);
+    expect("front" in of(back)!).toBe(false);
+    expect(studyToGoal(back.tables[0], studyToGoal(s.tables[0]).question).question.rankBy).toBeUndefined();
   });
   it("carries a formula column as its formula", () => {
     const q = materialize({ ...emptyQuestion(), derived: [{ name: "c", kind: "row", expr: "a * 2" }],
