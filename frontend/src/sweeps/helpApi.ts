@@ -37,6 +37,9 @@ export interface SetupParts { name: string; kind: "setup" | "study" | "columns" 
   columns: { name: string; role: string; text: string; count: number | null; file: string }[]; goal: Record<string, unknown>; run: Record<string, unknown>;
   not_taken: string[]; go: string[]; come: string[]; change: Record<string, string>[]; rounds: number }
 
+/** B1: what a template saved from a study does not hold, and what in it only this computer has */
+export interface TemplateLeft { results: string[]; rounds: number; only_here: string[] }
+
 export const helpApi = {
   readValues: (text: string, words = false) => call<ReadValues>("/api/sweeps/read-values", { text, words }),
   readCommand: (r: { text: string; folder?: string; corrections?: Correction[]; answers?: Record<string, { role?: string; values?: string; assumed?: string }>; study?: Study; name?: string }) =>
@@ -49,7 +52,7 @@ export const helpApi = {
   fieldHelp: (study: Study | null, field: string, column = "", at: { study_path?: string; place?: string } = {}) => call<FieldHelpAnswer>("/api/sweeps/field-help", { study, field, column, ...at }),
   setups: () => call<{ setups: { name: string; path: string; has: string[]; kind: string; whose: "mine" | "lab" | "example" }[]; folder: string }>("/api/sweeps/setups"),
   /** a study template in the folder chosen: the file's name is the template's */
-  saveSetup: (path: string, study: Study, study_path?: string, parts?: string[]) => call<{ path: string; name: string }>("/api/sweeps/setups/save", { path, study, study_path: study_path ?? "", ...(parts ? { parts } : {}) }),
+  saveSetup: (path: string, study: Study, study_path?: string, parts?: string[]) => call<{ path: string; name: string; left: TemplateLeft }>("/api/sweeps/setups/save", { path, study, study_path: study_path ?? "", ...(parts ? { parts } : {}) }),
   openFolder: (path: string) => call<{ folder: string }>("/api/sweeps/open-folder", { path }),
   setupParts: (r: { study?: Study; setup?: Study; path?: string }) => call<SetupParts>("/api/sweeps/setup/parts", r),
   setupTake: (r: { study: Study; path: string; parts: string[]; missing?: boolean }) => call<Checked & { study: Study; taken: string[]; not_taken: string[]; error?: Said }>("/api/sweeps/setup/take", r),

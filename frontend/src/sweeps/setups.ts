@@ -2,12 +2,12 @@
    in hand part by part. What was saved before is in the same list: a columns file, a saved command
    (svcore/setup_file.py; /api/sweeps/setups). */
 import { create } from "zustand";
-import { marked } from "../i18n/drawn";
+import { joined, marked } from "../i18n/drawn";
 import { onStudy } from "./keptStudies";
 import { useApp } from "../store";
 import { translate, type TFn, type TKey } from "../i18n";
 import { confirmAsk, prompt } from "../components/Overlays";
-import { helpApi, type Said, type SetupParts } from "./helpApi";
+import { helpApi, type Said, type SetupParts, type TemplateLeft } from "./helpApi";
 import { newSetupStudy } from "./setup";
 import { notify, notifyError } from "./notify";
 import { useSweeps } from "./state";
@@ -64,6 +64,13 @@ export async function takeSetup(t: TFn, s: Setup, parts: Part[], missing = false
   return true;
 }
 
+/** B1: what is not in the template and what in it only this computer has, a line each (nothing to say: none). */
+export function leftLines(t: TFn, left: TemplateLeft): string[] {
+  const gone = [...left.results.map((x) => marked`\u2068${x}\u2069`), ...(left.rounds ? [t(left.rounds === 1 ? "svRounds1" : "svRoundsN", { n: left.rounds })] : [])];
+  return [...(gone.length ? [t("svNotIn", { list: joined(gone, ", ") })] : []),
+    ...(left.only_here.length ? [t("svOnlyHere", { list: joined(left.only_here.map((x) => marked`\u2066${x}\u2069`), ", ") })] : [])];
+}
+
 /** Save ▾ A template: of the study run from the app - into the folder chosen (the app's templates folder is offered) -
  *  else of the table's roles, goal and plots, kept by name. Where it was saved is said. */
 export async function saveTemplate(t: TFn): Promise<void> {
@@ -76,7 +83,8 @@ export async function saveTemplate(t: TFn): Promise<void> {
       if (!path) return;
       const saved = await helpApi.saveSetup(path, study, common.path || undefined);
       const listed = sameFolder(folderOf(saved.path), home);
-      notify(t(listed ? "ssTplAt" : "ssTplElsewhere", { n: marked`\u2068${saved.name}\u2069`, path: marked`\u2066${saved.path}\u2069` }), "info", 12000);
+      notify([t(listed ? "ssTplAt" : "ssTplElsewhere", { n: marked`\u2068${saved.name}\u2069`, path: marked`\u2066${saved.path}\u2069` }),
+        ...leftLines(t, saved.left)].join("\n"), "info", 20000);
       return;
     }
     if (!table) return;

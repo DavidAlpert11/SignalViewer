@@ -20,9 +20,11 @@ import shutil
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Tuple
 
+from svcore import loop, study_lock, study_templates
 from svcore import study as studies
-from svcore import study_templates
-from svcore.atomic import atomic_write, read_text
+from svcore.atomic import atomic_write
+from svcore.launch import basics, collected, places
+from svcore.study_files import full_in as _full, is_pattern as _wild, missing
 
 ROUNDS = ("", "take", "leave", "none")
 
@@ -48,19 +50,13 @@ def _rel(p: str, folder: str) -> str:
     return "" if r == "." or r == ".." or r.startswith(".." + os.sep) else r.replace(os.sep, "/")
 
 
-def _full(p: str, folder: str) -> str:
-    return os.path.normpath(p if os.path.isabs(p) or study_templates.full_path(p) else os.path.join(folder, p)).replace("\\", "/")
-
-
 def _ours(name: str) -> bool:
     """A file that goes along in a folder of rounds: not the study's marks, locks and study files."""
-    from svcore.launch import places
     return name != places.MARK and not name.endswith((studies.STUDY_SUFFIX, ".lock", ".tmp"))
 
 
 def _rounds_files(old: studies.Study) -> List[str]:
     """Every file of the study's rounds that is inside its folder."""
-    from svcore.launch import basics, collected, places
     home = old.folder
     out: List[str] = []
 
@@ -104,8 +100,6 @@ def plan(was: str, target: str, mine: Dict[str, Any], rounds: str = "") -> Tuple
     """The study `mine` (read at `was`) as it is to be written at `target`, and what is copied for it. Writes nothing."""
     if rounds not in ROUNDS:
         raise ValueError(f"rounds: {' or '.join(x for x in ROUNDS if x)}.")
-    from svcore import loop, study_lock
-    from svcore.launch import places
     was, target = os.path.abspath(was), os.path.abspath(target)
     home, new = os.path.dirname(was), os.path.dirname(target)
     d = copy.deepcopy(mine)
@@ -183,7 +177,6 @@ def _without_rounds(d: Dict[str, Any], old: studies.Study) -> None:
         t["paths"] = out or [study_templates.NEW_PATHS.format(t.get("id") or "T1")]
     res = (d.get("launcher") or {}).get("results")
     if isinstance(res, dict) and isinstance(res.get("dir"), str):
-        from svcore.launch import places
         res["dir"] = study_templates._name_back(res["dir"], places.study_slug(old))
 
 
@@ -221,44 +214,7 @@ def preview(was: str, target: str, mine: Dict[str, Any]) -> Dict[str, Any]:
             "bytes": p.size(), "other_folder": os.path.normcase(os.path.dirname(os.path.abspath(was))) != os.path.normcase(os.path.dirname(os.path.abspath(target)))}
 
 
-# ------------------------------------------------------------------ A7: a file that is not where the study says
-
-def _wild(p: str) -> bool:
-    return any(c in p for c in "*?[")
-
-
-def missing(s: studies.Study) -> List[Dict[str, str]]:
-    """The files the study names that are not there: [{table, path (as the study says it), full, name}]. A pattern counts
-    when runs came back and no file of the table is found."""
-    if s.demo is not None:
-        return []
-    came = any(p.state in ("done", "partly done") for r in s.history for p in r.proposals)
-    out: List[Dict[str, str]] = []
-
-    def say(table: str, p: str) -> None:
-        full = _full(p, s.folder)
-        out.append({"table": table, "path": p, "full": full, "name": os.path.basename(full)})
-
-    for t in s.tables:
-        have = bool(s.table_files(t))
-        for p in t.paths:
-            if _wild(p):
-                if came and not have:
-                    say(t.id, p)
-            elif not os.path.isfile(_full(p, s.folder)):
-                say(t.id, p)
-    for x in s.extra.get("ready_tables") or []:
-        if isinstance(x, dict) and x.get("path") and not os.path.isfile(_full(str(x["path"]), s.folder)):
-            say(str(x.get("table") or (s.tables[0].id if s.tables else "")), str(x["path"]))
-    return out
-
-
-def not_found(gone: List[Dict[str, str]]) -> str:
-    """The missing files in words."""
-    first = gone[0]
-    more = f" (and {len(gone) - 1} more)" if len(gone) > 1 else ""
-    return f"{first['name']} was not found at {first['full']}{more}. Locate it (choose its folder), or leave it out of the study."
-
+# ------------------------------------------------------------------ A7: *Locate…*
 
 def _found_in(full: str, folder: str) -> str:
     """The file (or pattern) `full` as it is under `folder`: by the longest end of its path that is there; "" when none."""

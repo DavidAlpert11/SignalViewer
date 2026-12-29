@@ -3,7 +3,9 @@ typed mistake."""
 import json
 import os
 
-from svcore import setup_file, study_templates
+import pytest
+
+from svcore import setup_file, study_files, study_save, study_templates
 from svcore import study as studies
 from svcore import study_edit as se
 
@@ -96,7 +98,7 @@ def test_paths_inside_and_beside_the_folder_are_written_relative(tmp_path):
     d["tables"][0]["params_template_file"] = home + "/p.tpl"
     d["ready_tables"] = [{"id": "u1", "path": home + "/seed.csv"}]
     d["launcher"].update(sim_exe=home + "/bin/sim.exe", results={"dir": home + "/out/results_{{round}}"})
-    out = studies.save_edits(home + "/x.svstudy.json", d, None)
+    out = study_save.save_edits(home + "/x.svstudy.json", d, None)
     with open(home + "/x.svstudy.json", encoding="utf-8") as f:
         saved = json.load(f)
     assert saved["tables"][0]["paths"] == ["data/r.csv", "next/round_*/collected_T1.csv", "../shared/s.csv", "/elsewhere/far/a.csv"]
@@ -115,7 +117,7 @@ def test_a_save_over_an_old_file_with_full_paths_is_no_conflict(tmp_path):
     d = se.new_study("x")
     d["tables"][0]["paths"] = [str(tmp_path / "r.csv")]
     _write(p, json.dumps(d))                                       # written by an older version: full paths
-    out = studies.save_edits(p, {**d, "name": "y"}, d)
+    out = study_save.save_edits(p, {**d, "name": "y"}, d)
     assert out["saved"] and out["study"]["tables"][0]["paths"] == ["r.csv"] and out["study"]["name"] == "y"
 
 
@@ -170,9 +172,9 @@ def test_the_rounds_files_of_a_moved_folder_are_found_by_their_pattern(tmp_path)
     d["tables"][0]["paths"] = ["next/round_*/collected_T1.csv"]
     path = str(tmp_path / "proj" / "x.svstudy.json")
     s = studies.loads(json.dumps(d), path)
-    assert [m["path"] for m in study_move.missing(s)] == ["next/round_*/collected_T1.csv"]        # runs came back, no file
+    assert [m["path"] for m in study_files.missing(s)] == ["next/round_*/collected_T1.csv"]        # runs came back, no file
     s.history = []
-    assert study_move.missing(s) == []                                                             # ... none yet: nothing to miss
+    assert study_files.missing(s) == []                                                             # ... none yet: nothing to miss
     _write(str(tmp_path / "moved" / "round_1" / "collected_T1.csv"), "a\n1\n")
     got, found = study_move.locate(d, path, str(tmp_path / "moved"))
     assert found == 1 and got["tables"][0]["paths"] == ["../moved/round_*/collected_T1.csv"]
@@ -239,3 +241,44 @@ def test_a_choice_that_is_read_safely_does_not_stop_a_file_from_opening(tmp_path
     path = str(tmp_path / "s.svstudy.json")
     _write(path, json.dumps({**_plain_study(), "column_order": "wind", "not_counted": 3, "assumed": "x"}))
     assert studies.load(path).extra["column_order"] == "wind"
+
+
+def test_a_new_study_saved_beside_one_with_rounds_counts_none_of_them(tmp_path):
+    from svcore import sweeps_common
+    old = _run_study(tmp_path)
+    _write(str(tmp_path / "next" / "round_1" / "collected_T1.csv"), "Kp,wind,miss,run_id,round\n1,0,3,r1,1\n")
+    _write(str(tmp_path / "alpha.svstudy.json"), json.dumps(old))
+    path = study_templates.save(str(tmp_path / "tpl"), "t", old, str(tmp_path))
+    new = study_templates.start(path)["study"]
+    out = study_save.save_edits(str(tmp_path / "beta.svstudy.json"), new, None)
+    s = studies.load(out["path"])
+    assert s.table_files(s.tables[0]) == [] and s.tables[0].paths == ["next/Alpha/round_*/collected_T1.csv"]
+    with pytest.raises(sweeps_common.StudyError, match="has no rows"):
+        sweeps_common.rank(s)
+    # alone in a folder it keeps the plain names
+    alone = study_save.save_edits(str(tmp_path / "other" / "beta.svstudy.json"), new, None)
+    assert alone["study"]["tables"][0]["paths"] == ["next/round_*/collected_T1.csv"]
+
+
+def test_saving_a_template_says_what_is_not_in_it_and_what_only_this_computer_has(tmp_path):
+    d = _run_study(tmp_path / "old")
+    d["launcher"]["sim_exe"] = "C:/tools/sim.exe"
+    d["launcher"]["submit"] = ["{{sim_exe}}"]
+    home = str(tmp_path / "old")
+    path = study_templates.save(str(tmp_path / "tpl"), "t", d, home)
+    got = study_templates.left_out(d, path, home)
+    assert got["results"] == ["results_old.csv"] and got["rounds"] == 1 and got["only_here"] == ["C:/tools/sim.exe"]
+
+
+def test_results_written_as_a_name_opens_as_it_always_did(tmp_path):
+    path = str(tmp_path / "s.svstudy.json")
+    _write(path, json.dumps({**_plain_study(), "launcher": {"submit": ["sim"], "results": "res"}}))
+    assert studies.load(path).launcher.results.extra == {}
+
+
+def test_the_plan_of_rounds_next_run_next_rounds_and_next_batch_in_stays_in_a_template(tmp_path):
+    d = _run_study(tmp_path / "old")
+    d["next"].update(run="converge", rounds=4, batch_in="runs")
+    path = study_templates.save(str(tmp_path / "tpl"), "t", d, str(tmp_path / "old"))
+    for s in (study_templates.start(path)["study"], setup_file.take(se.new_study("m"), setup_file.load(path)["study"], ["run"])["study"]):
+        assert (s["next"]["run"], s["next"]["rounds"], s["next"]["batch_in"], s["next"]["batch"]) == ("converge", 4, "runs", 152)

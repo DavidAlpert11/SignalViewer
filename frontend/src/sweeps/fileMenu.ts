@@ -17,6 +17,7 @@ import { fromFolder } from "../folderSummary";
 import { choose, confirmAsk } from "../components/Overlays";
 import { saveStudyDialog } from "../components/sweeps/StudyPanel";
 import { saveTemplate } from "./setups";
+import { packStudy } from "./packStudy";
 import { loadTemplateFile, saveTemplateFile } from "./templateFile";
 import { exportAnswer, putInReport } from "./reportPart";
 
@@ -162,9 +163,17 @@ export async function openStudy(title: string): Promise<string> {
   } catch (e) { return (e as Error).message; }
 }
 
+/** `rel` from the folder `dir`, with its "." and ".." taken out: a table beside the file is the same path as the one
+ *  chosen in the file dialog. */
+export function joinPath(dir: string, rel: string): string {
+  const at = dir.replace(/[\\/]+$/, "").split(/[\\/]/);
+  for (const x of rel.split(/[\\/]/)) { if (x === "..") at.pop(); else if (x && x !== ".") at.push(x); }
+  return at.join(dir.includes("\\") && !dir.includes("/") ? "\\" : "/");
+}
+
 /** A .svsweep that names its tables relative to itself (shipped with the examples, copied elsewhere): made absolute. */
 function resolveIn(doc: SavedStudy, dir: string): SavedStudy {
-  const abs = (p: string) => (!p || /^([a-zA-Z]:)?[\\/]/.test(p) ? p : `${dir}/${p}`);
+  const abs = (p: string) => (!p || /^([a-zA-Z]:)?[\\/]/.test(p) ? p : joinPath(dir, p));
   const fix = (r: unknown): unknown => (r && typeof r === "object"
     ? Object.fromEntries(Object.entries(r as Record<string, unknown>).map(([k, v]) => [k, k === "path" && typeof v === "string" ? abs(v) : Array.isArray(v) ? v.map(fix) : fix(v)]))
     : r);
@@ -234,7 +243,8 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
   // ([[sweep]]: a study file's answer while one is open, else the table's)
   const studyReport: MenuItem = { label: t("swReportMenu"), run: () => { void putInReport(); } };
   const saveAs: MenuItem = { label: t("swSaveStudyAs"), run: () => { void saveStudyAsNew(t); } };
-  const kept: MenuItem[] = !study && !common ? [] : [{ label: t("swSaveStudy"), keys: "Ctrl+S", run: () => saveStudy(t) }, saveAs,
+  // B4: which kind is in hand - a study with a file of its own, or the view of one table
+  const kept: MenuItem[] = !study && !common ? [] : [{ label: t(savesStudyFile(st) ? "svKindStudy" : "svKindView"), heading: true, run: () => {} }, { label: t("swSaveStudy"), keys: "Ctrl+S", run: () => saveStudy(t) }, saveAs,
     !study || on ? studyReport : { ...studyReport, disabled: !study.answer }];
   // SWP-3: templates and files for others, under a title of their own, each with a line of what is in the file
   const demo = useStudyPanel.getState().demo;
@@ -242,6 +252,8 @@ export function sweepsFileItems(t: TFn): MenuItem[] {
     { label: t("fmTitle"), heading: true, run: () => {} },
     { label: t("swSaveTemplate"), what: t(on ? "ssSaveTplWhat" : "ssSaveTplTableWhat"), run: () => { void saveTemplate(t); } },
     { label: t("fmFromTpl"), what: t("fmFromTplWhat"), run: () => useSweeps.setState({ templatesOpen: true }) },
+    // B3: one zip to send, of a study that has (or gets) a file of its own
+    ...(on && savesStudyFile(st) && !demo ? [{ label: `${t("svPack")}…`, what: t("svPackMenuWhat"), run: () => { void packStudy(t); } }] : []),
     ...(study && !on ? [{ label: t("fmTplInFile"), run: () => {}, items: [
       { label: t("ssTplFile"), what: t("ssTplFileWhat"), run: () => { void saveTemplateFile(t, study); } },
       { label: t("ssTplLoad"), what: t("ssTplLoadWhat"), run: () => { void loadTemplateFile(t); } },

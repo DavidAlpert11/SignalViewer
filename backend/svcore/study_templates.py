@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 from svcore import study as studies
 from svcore import study_check
 from svcore.atomic import atomic_write
+from svcore.launch import places
 
 DROP = ("history", "recordings", "workspace", "view", "demo", "template", "ready_tables", "tables_not_counted", "table_doubles", "chosen", "my_conclusion",
         *studies.ROUND_CHOICES)     # a choice about a round goes with the rounds
@@ -45,7 +46,6 @@ def full_path(p: Any) -> bool:
 
 def _name_back(path: str, slug: str) -> str:
     """The study's own name in its results folder (`stat/Alpha`, filled in when round 1 was sent) is `{{study}}` again."""
-    from svcore.launch import places
     head, own = places._base_of(path)
     root, sep, last = head.rpartition("/")
     if slug in ("", "study", "stat", "results", "next") or not re.fullmatch(re.escape(slug) + r"(-\d+)?", last):
@@ -58,7 +58,6 @@ def strip(d: Dict[str, Any], study_path: str = "") -> Dict[str, Any]:
     """The one rule for what of a study starts another (*Save as a template*, *From a template*, *Take from a template*):
     not its rounds, its screen, the choices made about rounds, nor the places that are its own. study_path: its file,
     when known (an unnamed study's folders are named by it). `d` is not changed."""
-    from svcore.launch import places
     d = copy.deepcopy({k: v for k, v in d.items() if k not in DROP})
     slug = places.study_slug(studies.Study(name=str(d.get("name") or ""), path=study_path))
     for i, t in enumerate(d.get("tables") or []):
@@ -205,6 +204,31 @@ def listing(folder: str, examples: List[str], lab: Optional[str] = None) -> List
         out += sorted(labs, key=lambda e: e["name"].lower())
     mine = [e for e in (_entry(p, "mine") for p in glob.glob(os.path.join(folder, "*" + studies.STUDY_SUFFIX))) if e]
     return out + sorted(mine, key=lambda e: e["name"].lower())
+
+
+def left_out(study: Dict[str, Any], saved: str, study_folder: str = "") -> Dict[str, Any]:
+    """What a template does not hold of the study it was saved from, and what in it is only this computer's (B1):
+    {results: [its results files], rounds: how many, only_here: [full paths]}."""
+    with open(saved, encoding="utf-8") as f:
+        d = json.load(f)
+    files = (d.get("template") or {}).get("files") or {}
+    only: List[str] = []
+
+    def walk(v: Any) -> None:
+        if isinstance(v, str):
+            if full_path(v.strip()) and v.strip() not in only:
+                only.append(v.strip())
+        elif isinstance(v, (list, dict)):
+            for x in (v.values() if isinstance(v, dict) else v):
+                walk(x)
+    walk({k: v for k, v in d.items() if k != "template"})
+    results: List[str] = []
+    for i, t in enumerate(study.get("tables") or []):
+        for p in (t.get("paths") or []) if isinstance(t, dict) else []:
+            if p != NEW_PATHS.format(t.get("id") or f"T{i + 1}") and "round_" not in p:
+                results.append(os.path.basename(p))
+    results += [os.path.basename(str(x["path"])) for x in study.get("ready_tables") or [] if isinstance(x, dict) and x.get("path")]
+    return {"results": list(dict.fromkeys(n for n in results if n not in files)), "rounds": len(study.get("history") or []), "only_here": only}
 
 
 def start(path: str) -> Dict[str, Any]:

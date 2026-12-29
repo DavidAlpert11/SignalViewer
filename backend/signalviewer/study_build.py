@@ -22,6 +22,8 @@ import shutil
 import sys
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from svcore import study_check                      # (nothing but the standard library)
+
 EXIT_OK, EXIT_ERROR = 0, 1
 CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False), "go_on_without": ("gone_on_without", True)}
 REPORT_WORDS = {
@@ -198,7 +200,6 @@ def _open(path: str) -> Any:
     from svcore import study as studies
     loop.settle(path)                          # U1: a round whose runner is gone is stopped, the moment it is asked about
     s = studies.load(path)
-    from svcore import study_check
     for line in study_check.typo_notes(path):
         print(f"note: {line}", file=sys.stderr)
     return s
@@ -216,7 +217,7 @@ def _col_lines(d: Dict[str, Any]) -> List[str]:
 def cmd_new(a: argparse.Namespace) -> int:
     from svcore import command_reader
     from svcore import study as studies
-    from svcore import study_edit as se
+    from svcore import study_edit as se, study_save
     from svcore.atomic import atomic_write
     path = os.path.abspath(a.study if a.study.endswith(studies.STUDY_SUFFIX) else a.study + studies.STUDY_SUFFIX)
     if os.path.exists(path):
@@ -283,7 +284,9 @@ def cmd_new(a: argparse.Namespace) -> int:
         d = se.new_study(name)
     d = studies.portable({**d, "name": d.get("name") or name}, path)
     text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
-    studies.loads(text, path)
+    made = study_save.own_folders(studies.loads(text, path), os.path.abspath(path))
+    d = {**d, **{k: studies.to_dict(made)[k] for k in ("tables", "next", "launcher")}}
+    text = json.dumps(d, indent=2, ensure_ascii=False) + "\n"
     os.makedirs(here, exist_ok=True)
     if home and home.endswith(studies.STUDY_SUFFIX):
         from svcore import study_templates
@@ -338,8 +341,14 @@ def _parts(a: argparse.Namespace, has: List[str]) -> List[str]:
     return want
 
 
+def _left_lines(left: Dict[str, Any]) -> List[str]:
+    """What a saved template does not hold, and what in it only this computer has."""
+    gone = [*left["results"], *([f"its {left['rounds']} rounds"] if left["rounds"] else [])]
+    return ([f"Not in it: {', '.join(gone)}."] if gone else []) + ([f"Only on this computer: {', '.join(left['only_here'])}"] if left["only_here"] else [])
+
+
 def cmd_setup(a: argparse.Namespace) -> int:
-    from svcore import setup_file
+    from svcore import setup_file, study_templates
     from .study_agents import change_file
     need = {"list": 0, "show": 1, "save": 2, "use": 2}[a.action]
     if len(a.names) != need:
@@ -347,7 +356,7 @@ def cmd_setup(a: argparse.Namespace) -> int:
                        "use": "study-setup use STUDY NAME [--parts columns,goal,run]"}[a.action] + " - write it so.")
     if a.action == "list":
         got = _setups()
-        _out(a, {"setups": got}, [f"  {x['name']} ({', '.join(x['has'])}; {x['whose']}): {x['path']}" for x in got] or ["No set-ups yet: study-setup save STUDY NAME."])
+        _out(a, {"setups": got}, [f"  {x['name']} ({', '.join(x['has'])}; {x['whose']}): {x['path']}" for x in got] or ["No templates yet: study-setup save STUDY NAME."])
     elif a.action == "show":
         s = _setup(a.names[0])
         p = setup_file.parts(s["study"], None, s["has"])
@@ -358,7 +367,8 @@ def cmd_setup(a: argparse.Namespace) -> int:
         d = _read(a.names[0])
         which = _parts(a, setup_file.has(d))
         path = setup_file.save(os.path.join(prefs.APP_DIR, "study_templates"), a.names[1], d, which, os.path.dirname(os.path.abspath(a.names[0])))
-        _out(a, {"path": path, "name": a.names[1], "has": which}, [f"Saved: {a.names[1]} ({', '.join(which)}), {path}"])
+        left = study_templates.left_out(d, path, os.path.dirname(os.path.abspath(a.names[0])))
+        _out(a, {"path": path, "name": a.names[1], "has": which, "left": left}, [f"Saved: {a.names[1]} ({', '.join(which)}), {path}", *_left_lines(left)])
     else:
         s = _setup(a.names[1])
         which = _parts(a, s["has"])
@@ -863,9 +873,9 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--style", choices=("pairs", "flags"), default="pairs", help="with --program: how it takes them - pairs (-perdata 2 A 1 B 2) or flags (--A 1 --B 2)")
     p.add_argument("--from-table", metavar="TABLE", help="a table of results that is there (its columns' roles guessed, with why)")
     p.add_argument("--role", action="append", metavar="COLUMN=ROLE", help="with --from-table: what a column is, when the guess is wrong")
-    p.add_argument("--setup", metavar="NAME", help="a saved set-up, by its name or file (study-setup list)")
+    p.add_argument("--setup", metavar="NAME", help="a template, by its name or file (study-setup list)")
     p.add_argument("--name", help="the study's name (default: the file's)")
-    p = add("setup", cmd_setup, "saved set-ups (a study's columns, goal and run, without its rounds): list, show NAME, save STUDY NAME, use STUDY NAME")
+    p = add("setup", cmd_setup, "templates (a study's columns, goal and run, without its rounds): list, show NAME, save STUDY NAME, use STUDY NAME")
     p.add_argument("action", choices=("list", "show", "save", "use"), help="what to do")
     p.add_argument("names", nargs="*", help="show: NAME; save, use: STUDY NAME (a name of the list, or a file)")
     p.add_argument("--parts", metavar="columns,goal,run", help="save, use: only these parts (default: all it has)")
