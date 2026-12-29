@@ -92,8 +92,7 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".su-setup", state="detached")
     assert "{{program_dir}}" not in pg.evaluate(CMD)
-    # the folders: the study file, and the results folder as the server resolves it - next to the study, in the program folder
-    assert pg.locator(".fo-study .fo-path").inner_text().endswith("bin_xml.svstudy.json")
+    # the folders: the results folder as the server resolves it - next to the study, in the program folder
     assert pg.locator(".su-results-where").get_attribute("data-choice") == "other"
     assert os.path.join("stat", "round_1") in pg.locator(".fo-resolved").inner_text()
     assert pg.locator(".su-results-where [data-results=program]").is_disabled()       # no program folder now
@@ -157,7 +156,7 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
     pg.locator(".rm-more").click()
     assert [x.strip() for x in pg.locator(".menu.ctx button").all_inner_texts()] == ["Start over…"]
     pg.keyboard.press("Escape")
-    for line, there, away in [("Advanced:", ".su-where", None), ("Advanced:", ".rc-write", None), ("Advanced:", ".fo-study", ".rn-adv .rm-close"),
+    for line, there, away in [("Advanced:", ".su-where", None), ("Advanced:", ".rc-write", None), ("Advanced:", ".su-where", ".rn-adv .rm-close"),
                               ("Rounds so far", ".lp-rounds", ".nr-tabbar [data-tab=next]"), ("Map and suggested", ".sw-next, .nx-round1", ".nr-tabbar [data-tab=next]"), ("The runs of round 1", ".nr-merge", ".nr-tabbar [data-tab=next]"),
                               ("Show each run", ".rt-table tr[data-n]", None)]:
         _more(pg, line)
@@ -390,7 +389,6 @@ def test_an_empty_study_shows_no_error_and_the_command_can_come_first(pg):
     assert pg.locator(".rc-how .sw-error").count() == 0                           # nothing is red before a word is typed
     assert pg.locator(".su-results-where [data-results=program]").is_disabled()   # no program folder yet
     pg.wait_for_selector(".su-cmds .su-sample")                                  # never an empty place: an example's run 1
-    assert "Not saved yet" in pg.locator(".fo-study").inner_text()
     _command(pg, "Program.exe {{azimuth}}")
     pg.wait_for_function("!document.querySelector('.sw-run .rc-next').dataset.missing.includes('command')")
     assert "the command" not in " ".join(pg.locator(".rb-why").all_inner_texts())

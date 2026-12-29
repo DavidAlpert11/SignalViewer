@@ -7,7 +7,6 @@
 import { marked } from "../../i18n/drawn";
 import { fmtInt, useT } from "../../i18n";
 import { pickPath, useApp } from "../../store";
-import { copyText } from "../../errorReport";
 import { notify, notifyError } from "../../sweeps/notify";
 import { helpApi } from "../../sweeps/helpApi";
 import { useCommands } from "../../sweeps/commands";
@@ -123,19 +122,4 @@ export function ResultsRow({ k }: { k: number }) {
 function WhatIsWhere() {
   const t = useT();
   return <dl className="fo-what"><dt dir="ltr">next</dt><dd>{t("foWhatNext")}</dd><dt dir="ltr">stat</dt><dd>{t("foWhatStat")}</dd><dt dir="ltr">loop_progress.json</dt><dd>{t("foWhatProgress")}</dd></dl>;
-}
-
-/** Where the study file is (File ▸ Save the study moves it) - its rounds are beside it. */
-export function StudyPlace() {
-  const t = useT();
-  const path = useStudyPanel((x) => x.path);
-  const copy = async () => { if (await copyText(path)) notify(t("foCopied")); };
-  return (
-    <div className="fo-study">
-      {path ? <p className="card-meta"><code className="fo-path" dir="ltr"><bdi>{path}</bdi></code>{" "}
-        <button className="btn ghost sm fo-copy" onClick={() => { void copy(); }}>{t("foCopy")}</button></p>
-        : <p className="card-meta fo-path rs-none">{t("foNotSaved")}</p>}
-      <p className="card-meta fo-hint">{t(path ? "foStudyHint" : "foNotSavedHint")}</p>
-    </div>
-  );
 }

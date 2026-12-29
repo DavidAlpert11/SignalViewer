@@ -195,7 +195,7 @@ function studyPart(lang: Lang): Record<string, unknown> | null {
 }
 
 /** ... with no ending of a file */
-const titled = (name: string): string => name.replace(/\.[^.\s]{1,8}$/, "");
+const titled = (name: string): string => name.replace(/\.svstudy(\.json)?$/i, "").replace(/\.[^.\s]{1,8}$/, "");
 const studyOpen = () => { const c = useSweeps.getState().common; return c.open && !!c.study && !c.demo; };
 /** ... and it is what is on screen, not a table beside it (J1) */
 const studyShown = () => studyOpen() && onStudy(useSweeps.getState());

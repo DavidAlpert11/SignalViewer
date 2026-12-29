@@ -644,15 +644,12 @@ export const en = {
   lpSaidOr: " · ",
   lpSaidDefault: "when the best no longer improves",
   suBlockCommand: "The command",
-  foStudy: "Study file",
-  foCopy: "Copy path",
-  foCopied: "The path was copied.",
-  foNotSaved: "Not saved yet",
+  
+  
   foWhatNext: "beside the study: what every round sent, its logs and the table of its results. The study reads it.",
   foWhatStat: "what your program wrote, a folder for each round, and the runs with a recording.",
   foWhatProgress: "beside the study: the best after each round.",
-  foStudyHint: "The rounds' folders are made beside it. File ▸ Save the study puts it in another folder (rounds already run stay where they are).",
-  foNotSavedHint: "The folders below are counted from where you save it (File ▸ Save the study).",
+  
   foBrowse: "Browse…",
   foResultsTip_study: "A folder of this study's own beside the study file, one inside it for each round (stat/<study name>/round_1 …).",
   foTakenBy: "{p} belongs to another study ({by}), so it is left as it is. This study writes to {to}.",

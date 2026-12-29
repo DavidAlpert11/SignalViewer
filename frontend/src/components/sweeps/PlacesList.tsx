@@ -21,12 +21,12 @@ export default function PlacesList({ study, c, closer }: { study: Study; c: Conc
   const t = useT(), lang = useApp((x) => x.lang);
   const cols = setColumns(study), a = study.answer!, goal = cols.get("#goal"), score = study.question.objectives.length > 1 ? cols.get("#score") : undefined;       // (several goals: what they are ranked by, or the first reads as beaten by the second)
   const others = study.question.objectives.slice(1).flatMap((o, k) => { const col = cols.get(`#obj${k + 1}`); return col ? [{ name: o.column, col }] : []; });       // ... and each goal's own number
-  // nothing meets the limits: the values that break them - what this list is ordered by
-  const broken = c?.state !== "none_holds" ? [] : (c.closest?.breaks ?? []).flatMap((b) => {
-    const k = study.question.conditions.findIndex((x) => x.column === b.column), col = cols.get(`#c${k}.worst`);
-    return b.column && col && b.column !== study.question.goal?.column && !others.some((x) => x.name === b.column) ? [{ name: b.column, col }] : [];
-  }).filter((x, k, xs) => xs.findIndex((y) => y.name === x.name) === k).slice(0, 2);
-  const more = [...others, ...broken];
+  // the limits' own columns beside the goal: what a row meets or breaks them by (none met: what breaks them)
+  const limited = study.question.conditions.flatMap((x, k) => {
+    const col = x.in ? undefined : cols.get(`#c${k}.worst`);
+    return x.column && col && x.column !== study.question.goal?.column && !others.some((o) => o.name === x.column) ? [{ name: x.column, col }] : [];
+  }).filter((x, k, xs) => xs.findIndex((y) => y.name === x.name) === k).slice(0, 3);
+  const more = [...others, ...limited];
   const src = togetherOf(study)?.source;
   const params = a.sets.filter((x) => x.group === "param"), wide = params.length > WIDE;
   // places say something only where a limit judges them; else the first few
