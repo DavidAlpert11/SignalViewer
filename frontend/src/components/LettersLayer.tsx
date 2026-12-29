@@ -7,12 +7,14 @@ import "../styles/letters.css";
 
 interface Mark { el: HTMLElement; label: string; x: number; y: number }
 
+const place = (el: HTMLElement) => {
+  const r = el.getBoundingClientRect(), rtl = document.documentElement.dir === "rtl";
+  return { x: Math.max(0, Math.min(innerWidth - 18, rtl ? r.right - 12 : r.left - 4)), y: Math.max(0, Math.min(innerHeight - 16, r.top - 5)) };
+};
+
 function marks(): Mark[] {
-  const all = controls(), labels = assign(all.map(wanted)), rtl = document.documentElement.dir === "rtl";
-  return all.map((el, i) => {
-    const r = el.getBoundingClientRect();
-    return { el, label: labels[i], x: Math.max(0, Math.min(innerWidth - 18, rtl ? r.right - 12 : r.left - 4)), y: Math.max(0, Math.min(innerHeight - 16, r.top - 5)) };
-  });
+  const all = controls(), labels = assign(all.map(wanted));
+  return all.map((el, i) => ({ el, label: labels[i], ...place(el) }));
 }
 
 export default function LettersLayer() {
@@ -23,6 +25,15 @@ export default function LettersLayer() {
 function Letters() {
   const [all] = useState(marks);
   const [typed, setTyped] = useState("");
+  const [at, setAt] = useState(() => all.map(({ x, y }) => ({ x, y })));
+  // what is under them may move while they are shown (an answer arrives, a font): each letter stays on its control
+  useEffect(() => {
+    const h = window.setInterval(() => setAt((was) => {
+      const now = all.map((m, i) => (m.el.isConnected ? place(m.el) : was[i]));
+      return now.some((p, i) => p.x !== was[i].x || p.y !== was[i].y) ? now : was;
+    }), 200);
+    return () => window.clearInterval(h);
+  }, [all]);
   useEffect(() => {
     const close = () => showLetters(false);
     if (!all.length) { close(); return; }
@@ -53,7 +64,7 @@ function Letters() {
   }, [all]);
   return (
     <div className="letters" aria-hidden="true">
-      {all.map((m) => m.label.startsWith(typed) && <kbd key={m.label} data-letter={m.label} dir="ltr" style={{ left: m.x, top: m.y }}>
+      {all.map((m, i) => m.label.startsWith(typed) && <kbd key={m.label} data-letter={m.label} dir="ltr" style={{ left: at[i].x, top: at[i].y }}>
         {typed && <span className="done">{typed.toUpperCase()}</span>}{m.label.slice(typed.length).toUpperCase()}</kbd>)}
     </div>
   );

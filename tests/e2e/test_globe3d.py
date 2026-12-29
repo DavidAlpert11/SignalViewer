@@ -664,7 +664,7 @@ def test_the_map_from_above_and_the_mouse_readout(g3):
       const c = C.Cartographic.fromCartesian(p); return { lat: C.Math.toDegrees(c.latitude), lon: C.Math.toDegrees(c.longitude) }; })""", xy)
     assert abs(r["lat"] - g["lat"]) < 0.001 and abs(r["lon"] - g["lon"]) < 0.001, (r, g)
     assert abs(r["lat"] - 32.5) < 0.05 and abs(r["lon"] - 34.5) < 0.05, r
-    assert "ground" in pg.inner_text(".g3-readout")
+    pg.wait_for_function("document.querySelector('.g3-readout')?.textContent.includes('ground')", timeout=20000)          # (finer ground arrived: asked again)
     assert pg.locator(".map-bar .g3-cam-free.on").count() == 1
     pg.mouse.move(2, 2)
     pg.wait_for_function("!document.querySelector('.g3-readout')", timeout=10000)

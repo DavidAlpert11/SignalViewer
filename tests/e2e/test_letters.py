@@ -7,10 +7,10 @@ from test_features import env, open_files, pg, set_language  # noqa: E402,F401
 
 
 def _letter(pg, sel):
-    """The letters drawn on this control: the nearest mark to its corner."""
-    return pg.evaluate("""(sel) => { const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length), r = el.getBoundingClientRect(), rtl = document.documentElement.dir === 'rtl';
+    """The letters drawn on this control: the mark at its corner (it follows a control that moves, within a moment)."""
+    return pg.wait_for_function("""(sel) => { const el = [...document.querySelectorAll(sel)].find((e) => e.getClientRects().length), r = el.getBoundingClientRect(), rtl = document.documentElement.dir === 'rtl';
       const x = Math.max(0, Math.min(innerWidth - 18, rtl ? r.right - 12 : r.left - 4)), y = Math.max(0, Math.min(innerHeight - 16, r.top - 5));
-      return [...document.querySelectorAll('.letters kbd')].find((k) => Math.abs(parseFloat(k.style.left) - x) < 1 && Math.abs(parseFloat(k.style.top) - y) < 1)?.dataset.letter ?? null; }""", sel)
+      return [...document.querySelectorAll('.letters kbd')].find((k) => Math.abs(parseFloat(k.style.left) - x) < 1 && Math.abs(parseFloat(k.style.top) - y) < 1)?.dataset.letter ?? null; }""", arg=sel, timeout=10000).json_value()
 
 
 def _show(pg):
@@ -64,6 +64,15 @@ def test_on_a_hebrew_keyboard(pg):
         pg.evaluate("c => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ש', code: 'Key' + c.toUpperCase(), bubbles: true, cancelable: true }))", x)
     pg.wait_for_function("window.__sv.state().area === 'sweeps'")
     assert pg.locator(".letters").count() == 0
+
+
+def test_a_letter_stays_on_its_control_when_it_moves(pg):
+    open_files(pg, "run_a.csv")
+    _show(pg)
+    sel = "button[aria-label='Settings'], button[title^='Settings']"
+    was = _letter(pg, sel)
+    pg.evaluate("document.querySelector('.topbar').style.paddingTop = '40px'")
+    assert _letter(pg, sel) == was
 
 
 def test_f6_goes_from_part_to_part_and_back(pg):

@@ -50,9 +50,9 @@ function Unsent({ names, k }: { names: string[]; k: number }) {
 function SampleLine({ k, copy }: { k: number; copy: (text: string) => void }) {
   const t = useT();
   const study = useStudyPanel((x) => x.study)!;
-  const { p } = useCommands(true, k, undefined, shownStudy, true);
+  const { p, error } = useCommands(true, k, undefined, shownStudy, true);
   const run = p?.runs[0];
-  if (!run) return <p className="card-meta su-cmd-none">{t("swReading")}</p>;
+  if (!run) return <p className="card-meta su-cmd-none">{error ? <bdi>{error}</bdi> : t("swReading")}</p>;
   const given = p.sampled ?? [], names = marked`\u2068${given.map((x) => x.name).join(", ")}\u2069`;
   const values = [...new Set(given.map((x) => x.value))];
   const label = p.no_columns ? t("rxForExampleNames") : !given.length ? t("rxForExampleRun")

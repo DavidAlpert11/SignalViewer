@@ -36,7 +36,9 @@ export function shownStudy(s: Study): Study {
   if (splitProgram(submit).rest.length) return s;
   const { by_number: _b, ...launcher } = s.launcher ?? {};
   const args = runWhere(s) === "pc" ? exampleArgs(s) : "-o {{results_dir}} --list {{params_files}}";
-  return { ...s, launcher: { ...launcher, submit: splitCommand(`${programWord(joinCommand(submit))} ${args}`) } };
+  // (the files of the list are made of a template: with none yet, any one does for their names)
+  const template = launcher.params_template || launcher.params_template_file ? {} : { params_template: "{}" };
+  return { ...s, launcher: { ...launcher, ...template, submit: splitCommand(`${programWord(joinCommand(submit))} ${args}`) } };
 }
 
 /** *Start from*: the whole lines of the usual cases, made from the study's program word - values as arguments (with the

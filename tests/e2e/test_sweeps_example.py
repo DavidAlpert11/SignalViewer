@@ -49,7 +49,7 @@ def test_the_example_stays_is_copied_and_put_in(pg):
     words = pg.locator(f"{BOX} .ex-text").first.inner_text()
     assert " to " in words and " step " in words and ":" not in words                       # as a person says it
     assert pg.locator(".pl-cols tr[data-col=wind]").bounding_box()["y"] == top             # no row moved
-    assert not _covers(pg, ".pl-cols tr[data-col=wind] .pl-text") and not _covers(pg, ".pl-cols tr[data-col=azimuth] select")
+    assert not _covers(pg, ".pl-cols tr[data-col=wind] .pl-text") and not _covers(pg, ".pl-cols tr[data-col=azimuth] .pl-kind input")       # (the circles of the kinds, in the place of the list)
     described = cell.get_attribute("aria-describedby")
     assert pg.evaluate("i => document.getElementById(i)?.innerText", described).count(words) == 1
     pg.keyboard.type("2")                                                                    # one character: still there

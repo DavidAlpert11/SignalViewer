@@ -95,6 +95,11 @@ describe("a whole command", () => {
     expect(shownStudy(study()).launcher?.submit?.join(" ")).toBe(`Program.exe ${PAIRS}`);
     expect(shownStudy(study("p.exe")).launcher?.submit?.join(" ")).toBe(`p.exe ${PAIRS}`);
     expect(shownStudy(study("p.exe -x 1")).launcher?.submit).toEqual(["p.exe", "-x", "1"]);
+    // a wrapper's list is of files made of a template: a study with none was refused, and *Reading...* stood for ever
+    const farm = { ...study("p.exe"), launcher: { submit: ["p.exe"], submit_mode: "round" as const } };
+    expect(shownStudy(farm).launcher?.submit?.join(" ")).toContain("--list {{params_files}}");
+    expect(shownStudy(farm).launcher?.params_template).toBe("{}");
+    expect(shownStudy({ ...farm, launcher: { ...farm.launcher, params_template: "<a/>" } }).launcher?.params_template).toBe("<a/>");
   });
   it("is cut into words that join back to it, each isolated", () => {
     const line = 'p.exe -o "C:\\my runs\\r 1" \'a b\' 2 ]עצכעג 1';
