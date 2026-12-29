@@ -64,6 +64,13 @@ def of_manager(p):
     return info["pid"]
 
 
+def set_name(p, name):
+    s = S.load(p)
+    s.name = name
+    S.save(s)
+    return p
+
+
 def gone(pid):
     until(lambda: not study_lock._pid_alive(pid))
 

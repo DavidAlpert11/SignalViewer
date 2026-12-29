@@ -233,9 +233,9 @@ def _end(proc: subprocess.Popen) -> None:
 
 def summary(e: Dict[str, Any], s: Optional[studies.Study], last: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """{runs, failed_runs, rounds, best}: what this press ran, over all its rounds, and the best it left in words ("" - none)."""
-    if s is None:
+    if s is None or not e.get("first_round"):                 # (it cannot be read, or it had not begun)
         return {"runs": 0, "failed_runs": 0, "rounds": 0, "best": ""}
-    began, first = float(e.get("began") or 0), int(e.get("first_round") or 1)
+    began, first = float(e.get("began") or 0), int(e["first_round"])
     done = failed = rounds = 0
     for r in s.history:
         if r.round < first - 1:

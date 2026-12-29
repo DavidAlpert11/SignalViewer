@@ -3,8 +3,8 @@
    this round* (only where more would follow) and *Stop now* beside it. Before it the plan read as a sentence (PlanLine) or,
    when the press cannot run, the one thing missing; after it how many rounds, *Try one*, *Advanced*, *More* and, while it
    runs, how far. A button that cannot run is dimmed, not disabled: its press goes to what is missing. */
-import { useEffect, useState } from "react";
-import { fmtInt, useT } from "../../i18n";
+import { useEffect, useRef, useState } from "react";
+import { fmtInt, useT, type TKey } from "../../i18n";
 import { useApp } from "../../store";
 import { Icon } from "../../icons";
 import { useStudyPanel } from "../../sweeps/studyStore";
@@ -13,9 +13,10 @@ import { loopAct } from "../../sweeps/loopAct";
 import { nowLine } from "../../sweeps/roundNow";
 import { playWord } from "../../sweeps/runBar";
 import { endOf, laterSize } from "../../sweeps/plan";
-import { moreFollow, roundOf, stateWord, stoppingWords } from "../../sweeps/jobWords";
+import { moreFollow, roundOf, stateWord, stoppingWords, waitsWords } from "../../sweeps/jobWords";
+import { beginOf, NOW } from "../../sweeps/startWhen";
 import { changeRun, refreshRunning, useRunning } from "../../running";
-import { AtOnce, PlanSentence, RoundsChoice } from "./PlanLine";
+import { AtOnce, PlanSentence, RoundsChoice, StartWhen } from "./PlanLine";
 import type { Estimate, RoundTable } from "../../sweeps/studyTypes";
 import "./runbar.css";
 
@@ -58,14 +59,37 @@ export default function RunBar(p: RunBarProps) {
   const noLoop = !study.launcher?.submit?.length || !hasGoal(study);
   const needsGoal = (until || (!p.first && !p.left)) && noLoop && !p.idle;
   const needsSaid = needsGoal && study.launcher?.submit?.length ? t("lpNeedsGoal") : "";
-  const why = p.idle ?? (p.stopped || needsSaid);
-  const blocked = !!p.idle || !!p.stopped || needsGoal;
+  // when it begins: chosen for one press
+  const [when, setWhen] = useState(NOW);
+  const listed = useRunning((s) => s.data?.running);
+  const others = (listed ?? []).filter((x) => !samePath(x.study, path));
+  const later = p.idle === undefined ? beginOf(when, others.map((x) => x.id)) : null;
+  const noTime = later && "why" in later ? t(later.why as TKey) : "";
+  const bar = useRef<HTMLDivElement>(null);
+  const why = p.idle ?? (p.stopped || needsSaid || noTime);
+  const cannot = !!p.idle || !!p.stopped || needsGoal, blocked = cannot || !!noTime;
+  const waits = job?.begin;
   const spoken = playWord(t, { idle: p.idle !== undefined, until, left: p.left, runs: p.runs, k: p.k,
     rounds: end === "rounds" ? study.next?.rounds : undefined, inAll: end === "runs" ? study.next?.runs : undefined }, lang);
   // *Finish this round*, asked for and not yet come
   const [asked, setAsked] = useState(false);
   if (asked && !running) setAsked(false);
-  const press = () => { if (blocked) p.go(); else void loopAct(t, until ? "run" : "next", until ? undefined : p.shown); };
+  // one that waits to begin: until when, *Start now*, *Cancel*
+  if (running && job && waits) return (
+    <div className="rb rn-go" role="region" aria-label={t("rbBar")} data-running="1" data-waits="1">
+      <div className="rb-words"><span className="rb-line rb-waits" role="status" title={t("rnwWaitsTip")}>{waitsWords(t, waits, lang)}</span></div>
+      <div className="rb-mid">
+        <button type="button" className="btn outline rb-play rb-main rb-begin-now" onClick={() => { void loopAct(t, "go_on"); }}><span className="rb-disc"><Icon.Play /></span><span className="rb-word">{t("rnwStartNow")}</span></button>
+        <span className="rb-beside"><button type="button" className="btn outline rb-cancel" title={t("rnwCancelTip")} onClick={() => { void loopAct(t, "stop_now"); }}>{t("rnwCancel")}</button></span>
+      </div>
+      <div className="rb-side"><span className="hint">{t("rnwWaitsTip")}</span></div>
+    </div>);
+  const press = () => {
+    if (cannot) return p.go();
+    if (noTime) return bar.current?.querySelector<HTMLElement>(".rb-when-time, .rb-when-which, .rb-when-kind")?.focus();
+    setWhen(NOW);
+    void loopAct(t, until ? "run" : "next", until ? undefined : p.shown, undefined, later && "begin" in later ? later.begin : undefined);
+  };
   const disc = (icon: React.ReactNode) => <span className="rb-disc">{icon}</span>;
   const done = now?.sent ? Math.min(100, (100 * now.done) / now.sent) : 0;
   const more = job ? moreFollow(job) : goesOn;
@@ -79,7 +103,7 @@ export default function RunBar(p: RunBarProps) {
   const size = now ? Math.round(now.sent / Math.max(1, (p.nx?.total && p.nx.counts.sets ? p.nx.total / p.nx.counts.sets : 1))) : laterSize(study);
   return (
     // the classes of the row of buttons this one was (rn-go): the tests and the guide's links know them
-    <div className="rb rn-go" role="region" aria-label={t("rbBar")} data-running={running ? "1" : "0"}>
+    <div className="rb rn-go" ref={bar} role="region" aria-label={t("rbBar")} data-running={running ? "1" : "0"}>
       {running && <span className="rb-progress" role="progressbar" aria-valuemin={0} aria-valuemax={now?.sent ?? 0} aria-valuenow={now?.done ?? 0}><i style={{ width: `${done}%` }} /></span>}
       {p.whyNext && <div className="rb-above">{p.whyNext}</div>}
       <div className="rb-words">
@@ -89,7 +113,7 @@ export default function RunBar(p: RunBarProps) {
         </div> : <>
           {p.idle === undefined && !p.left && <PlanSentence first={p.first} nx={p.nx} runs={p.runs} estimate={p.estimate} />}
           {(p.left || p.idle !== undefined) && <span className="rb-line"><AtOnce running={false} /></span>}
-          {blocked && why && <button type="button" className={`linklike rb-why${p.stopped && !p.quiet ? " lp-why" : ""}`} data-stopped={p.stopped && !p.quiet ? "1" : undefined} onClick={p.go}>{why}</button>}
+          {blocked && why && <button type="button" className={`linklike rb-why${p.stopped && !p.quiet ? " lp-why" : ""}`} data-stopped={p.stopped && !p.quiet ? "1" : undefined} onClick={cannot ? p.go : press}>{why}</button>}
         </>}
       </div>
       {/* the round button in the middle, its word under it, the same place whatever it says; beside it the two stops */}
@@ -105,7 +129,7 @@ export default function RunBar(p: RunBarProps) {
         </> : <button type="button" className={`btn ${loop?.converged || p.outline ? "outline" : "primary"} rb-play rb-main${p.idle === undefined ? ` rc-run ${until ? "lp-run" : "lp-next"}${p.first ? " su-send-btn" : ""}` : " rb-idle"}`}
           aria-disabled={blocked} data-runs={p.runs ?? ""} aria-keyshortcuts="Control+Enter" title={blocked ? why : `${spoken} (Ctrl+Enter)`}
           aria-label={(blocked ? [spoken, why] : [spoken, p.said]).filter(Boolean).join(". ")} onClick={press}>
-          {disc(<Icon.Play />)}<span className="rb-word">{p.left && p.idle === undefined ? spoken : t("rbRun")}</span></button>}
+          {disc(<Icon.Play />)}<span className="rb-word">{p.left && p.idle === undefined ? spoken : t(when.kind === "now" ? "rbRun" : "rnwLater")}</span></button>}
       </div>
       <div className="rb-side">
         {running ? <span className="rb-far" role="status">
@@ -115,6 +139,7 @@ export default function RunBar(p: RunBarProps) {
           {(job && stoppingWords(t, job)) || asked ? <span className="rb-stop-said">{(job && stoppingWords(t, job)) || t("rbAsked")}</span> : null}
         </span> : !p.idle && <RoundsChoice first={p.first} runs={p.runs} estimate={p.estimate} />}
         <span className="rb-tools">
+          {!running && p.idle === undefined && <StartWhen when={when} onWhen={setWhen} others={others} />}
           {!running && p.tryOne}
           {p.advanced}
           {p.more}

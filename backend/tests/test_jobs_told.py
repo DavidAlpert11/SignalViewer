@@ -116,7 +116,7 @@ def test_a_manager_that_was_killed_is_told_by_who_finds_it_once(tmp_path, screen
     p = make(tmp_path, workers=1, all=60)
     alone(p)
     pid = of_manager(p)
-    until(lambda: jobs.entries()[0].get("sent"))
+    until(lambda: any(e.get("sent") for e in jobs.entries()))      # (its line is written a moment after it has the study)
     os.kill(pid, 9)
     until(lambda: not study_lock._pid_alive(pid) or loop.busy(S.load(p)) is False)
     assert [e["how"] for e in jobs.entries()] == ["died"] and jobs.entries()[0]["unseen"] is True

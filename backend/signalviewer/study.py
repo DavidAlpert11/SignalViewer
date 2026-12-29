@@ -769,6 +769,8 @@ def cmd_running(a: argparse.Namespace) -> int:
             e = meant[0] if meant else None
             if e is None:
                 return _err("Say which study: its id, as study-running lists it." if now else "Nothing runs in the background.")
+            if a.go_on and e.get("begin"):
+                _loops()[1].go_on_anyway(studies_load(e["study"]))
             if what:
                 jobs.change(e["id"], what)
             if a.stop or a.stop_now:
@@ -799,6 +801,11 @@ def cmd_running(a: argparse.Namespace) -> int:
     print(f"This computer: {c['cores']} of {c['of']} cores for runs; {out['used']} used now.")
     print(f"When a study ends: a notice {'on' if c['tell'] else 'off'}" + (f", then: {c['command']}" if c["command"] else "") + ".")
     for e in out["running"]:
+        if e.get("begin"):
+            b = e["begin"]
+            print(f"  {e['id']}  {e.get('name')}: waits " + (f"until {time.strftime('%Y-%m-%d %H:%M', time.localtime(b['at']))}" if b.get("at") else f"for {b.get('name')} to end")
+                  + " (--go-on: begin now, --stop-now: take it back)")
+            continue
         print(f"  {e['id']}  {e.get('name')}: {e['state']}, round {e.get('round') or 0}, {e.get('done') or 0} of {e.get('sent') or 0} done, "
               f"runs at once {e.get('at_once') or 'by the rule'} x {e.get('cores_per_run') or 1} core(s), priority {e.get('priority')}")
     for e in out["ended"]:
@@ -924,7 +931,7 @@ def add_commands(sub, prefix: str = "") -> None:
     p.add_argument("--runs", metavar="N|rule", help="runs at once (saved in the study too); rule: the cores are shared")
     p.add_argument("--cores-per-run", type=int, metavar="N", help="cores one run uses (saved in the study too)")
     p.add_argument("--pause", action="store_true", help="start no new run (those that run finish)")
-    p.add_argument("--go-on", action="store_true", help="start runs again")
+    p.add_argument("--go-on", action="store_true", help="start runs again; a study that waits to begin begins now")
     p.add_argument("--stop", action="store_true", help="stop after the round")
     p.add_argument("--stop-now", action="store_true", help="end its runs now")
     p.add_argument("--computer-cores", metavar="N|default", help="the cores of this computer that are for runs (default: every core but one)")

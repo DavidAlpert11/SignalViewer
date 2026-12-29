@@ -9,8 +9,10 @@ import { notify } from "./sweeps/notify";
 import { useApp } from "./store";
 
 export type Priority = "first" | "normal" | "free";
+export interface Begins { at?: number; after?: string; name?: string }
 export interface Job {
-  id: string; study: string; name?: string; demo?: boolean; state?: "running" | "waiting" | "paused" | "stuck";
+  id: string; study: string; name?: string; demo?: boolean; state?: "running" | "waiting" | "paused" | "stuck" | "begins";
+  /** it waits: until a time, or for another study to end; `after`: it began when that one ended, and how */ begin?: Begins | null; after?: { name: string; how: string } | null;
   round?: number; sent?: number; done?: number; failed?: number; left?: number; running?: number; ends_at?: number | null;
   at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean;
   may?: number; shared?: boolean; here?: boolean; began?: number; first_round?: number; limit?: { rounds?: number; runs?: number; hours?: number } | null;
@@ -59,7 +61,8 @@ export function endedSince(was: Running | null, now: Running): Job[] {
   return now.ended.filter((x) => ran.has(x.id));
 }
 
-function stillRuns({ running }: Running): void {
+function stillRuns({ running: all }: Running): void {
+  const running = all.filter((x) => !x.begin);              // (one that waits to begin: the status line says it)
   const toast = useApp.getState().toast;
   if (running.length === 1) {
     const j = running[0];
@@ -153,6 +156,8 @@ export const whenEnds = (what: { tell?: boolean; command?: string }) => act("run
 export const dismissRun = (j: Job) => act("running/seen", { ids: [j.id] });
 export const clearEnded = (ended: Job[]) => act("running/seen", { ids: ended.map((j) => j.id) });
 export const stopRun = (j: Job, now: boolean) => act("loop", { study_path: j.study, action: now ? "stop_now" : "stop" });
+/** One that waits to begin: now, or not at all. */
+export const beginNow = (j: Job) => act("loop", { study_path: j.study, action: "go_on" });
 export const goOnAnyway = (j: Job) => act("loop", { study_path: j.study, action: "go_on" });
 
 const same = (a: string, b: string) => a.replace(/\\/g, "/").toLowerCase() === b.replace(/\\/g, "/").toLowerCase();

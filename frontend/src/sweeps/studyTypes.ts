@@ -233,6 +233,7 @@ export type CleanWhen = "ask" | "always" | "never";
 /** EV5: this round only - chosen another way, or a new envelope by hand */
 /** manual: a new envelope by hand ({envelope, pick}), or exactly these sets ({sets}: Next runs' suggestions run as they are) */
 export interface LoopMore { strategy?: Strategy;
+  /** C2: it begins later - at a time (seconds since 1970), or when a study of the Runs page ends */ begin?: { at: number } | { after: string };
   /** RN-2: the proposal the table showed (another one now is refused, not sent in its place) */
   shown?: string; manual?: { steady: true } | { elsewhere: true } | { envelope: Record<string, string>; pick: RoundPick } | { sets: Record<string, number | string | null>[] }
   /** SC: run the missing scenarios - of every set that misses some (true), or of these sets */

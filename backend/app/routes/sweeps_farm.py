@@ -364,6 +364,7 @@ class LoopReq(StudyReq):
     clean: Optional[bool] = None           # EV3: empty the results folder before each round (None: as the study says)
     strategy: Optional[str] = None         # EV5: how the next round is chosen, this time only (None: the study's next.strategy)
     manual: Optional[dict] = None          # EV5: a new envelope by hand for the next round {envelope: {param: text}, pick}
+    begin: Optional[dict] = None           # C2: later - {at: seconds since 1970} | {after: the id of a study in the list}
     shown: Optional[str] = None            # RN-2: the proposal the table showed (another one now is not sent in its place)
 
 
@@ -383,7 +384,7 @@ def loop_step(req: LoopReq):
         if req.action in ("next", "run"):
             loop.start_background(s, req.action, req.max_rounds, clean=req.clean, strategy=req.strategy,
                                   manual=req.manual if req.action == "next" else None,
-                                  shown=req.shown if req.action == "next" else None)
+                                  shown=req.shown if req.action == "next" else None, begin=req.begin)
         elif req.action == "stop":
             loop.stop(s)
         elif req.action == "stop_now":                 # EV2: the running processes ended, the rest never started

@@ -243,13 +243,14 @@ def may_run(job: str, own: int) -> int:
 
 def view() -> Dict[str, Any]:
     """The list as a person reads it: {running, ended, computer: {cores, set, of}, used}. Each running one with its `state`
-    (running | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now)
+    (running | begins: at a time or after another study | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now)
     and `shared` (other studies run beside it)."""
     all_ = [e for e in entries() if e.get("host") == study_lock.host()]        # (a home folder on the network has other computers' lines too)
     live = [e for e in all_ if not e.get("ended_at")]
     may = _shares(live)
-    running = [{**e, "may": may.get(e["id"]), "shared": len(live) > 1,
-                "state": "paused" if e.get("paused") else "stuck" if e.get("stuck") else
+    many = sum(not e.get("begin") for e in live) > 1
+    running = [{**e, "may": may.get(e["id"]), "shared": many,
+                "state": "begins" if e.get("begin") else "paused" if e.get("paused") else "stuck" if e.get("stuck") else
                 "waiting" if e.get("here") and e.get("left") and not e.get("running") and not may.get(e["id"]) else "running"} for e in live]
     computer = settings()
     return {"running": running, "ended": sorted((e for e in all_ if e.get("ended_at")), key=lambda e: -float(e["ended_at"])), "computer": {**computer, "of": os.cpu_count() or 1},
