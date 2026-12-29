@@ -33,10 +33,10 @@
 .rb-end .su-in { padding-block: 0; }
 .rb-total, .rb-time { color: var(--muted); font-size: var(--fs-s); }
 /* *stop*: its fields open above the bar */
-.rb .lp-stop-when { position: relative; }
+.rb .lp-stop-when { position: static; }                                     /* (over the whole bar, never over its choices) */
 .rb .lp-stop-when > summary { list-style: none; cursor: pointer; padding: 1px var(--sp-1_5); border: 1px solid var(--line-strong); border-radius: var(--r-s); }
 .rb .lp-stop-when > summary::-webkit-details-marker { display: none; }
-.rb .lp-stop-body { position: absolute; bottom: calc(100% + 6px); inset-inline-end: 0; z-index: 30; width: max-content; max-width: 340px; padding: var(--sp-2) var(--sp-3); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: var(--shadow, 0 12px 32px rgba(0, 0, 0, .18)); }
+.rb .lp-stop-body { position: absolute; bottom: calc(100% + 2px); inset-inline-end: var(--sp-3); z-index: 30; width: max-content; max-width: 340px; padding: var(--sp-2) var(--sp-3); background: var(--panel); border: 1px solid var(--line-strong); border-radius: var(--r-card); box-shadow: var(--shadow, 0 12px 32px rgba(0, 0, 0, .18)); }
 .rb .lp-stop-body .su-in.num { width: 100%; }
 .rb-far { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 0 var(--sp-2); color: var(--ink); font-variant-numeric: tabular-nums; }
 .rb-round { font-weight: 600; color: var(--ink-strong); }
