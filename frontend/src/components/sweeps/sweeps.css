@@ -1002,10 +1002,6 @@ p.tp-boss-frame { padding: 18px; }
 .nr-tabbar button { white-space: nowrap; }
 .rn-adv-btn { max-width: 30em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; }
 
-/* RES-1 A1: how the values of an input are searched, under them */
-.pl-searched { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
-.pl-searched label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-
 /* SAVE-1: a question with its answers in sight, the missing files and a typed mistake */
 .sv-ask .dialog-body { padding: 8px 18px; }
 .sv-answers { display: flex; flex-direction: column; gap: var(--sp-2); }
@@ -1026,3 +1022,7 @@ p.tp-boss-frame { padding: 18px; }
   border-radius: var(--r-m); padding: 6px 8px; color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
 .sv-all-row:hover, .sv-all-row:focus-visible { border-color: var(--line-strong); background: var(--panel); }
 .sv-answer .hint { white-space: pre-line; }
+
+/* RES-1 A1: how the values of an input are searched, under them */
+.pl-searched { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.pl-searched label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }

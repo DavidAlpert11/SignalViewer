@@ -67,6 +67,9 @@ def test_save_as_into_another_folder_asks_what_of_the_rounds_goes(pg, made, tmp_
         assert not (new / "next").exists() and not d.get("history")
     assert _on_disk(made / "strip.svstudy.json")["history"]                                   # the old one is as it was
     pg.wait_for_function(f"(n) => ({STUDY}.study.history?.length ?? 0) === n", arg=0 if answer == "none" else 2)
+    # the open table is the new place's (it went on reading the old folder's file until the study was opened again)
+    pg.wait_for_function("""([a, dir]) => { const own = window.__svSweeps.state().studies.filter((t) => t.studyTable);
+        return a === 'none' ? own.length === 0 : a === 'take' ? own.every((t) => t.path.includes(dir)) : true; }""", arg=[answer, new.name])
 
 
 def test_a_template_of_a_study_with_rounds_starts_a_study_with_nothing_old(pg, made):

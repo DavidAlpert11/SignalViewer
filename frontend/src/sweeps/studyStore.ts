@@ -818,9 +818,21 @@ export async function saveStudyAs(path: string, ask?: (keys: string[]) => Promis
       seenAt: now.seenAt ?? Date.now() / 1000, fromTemplate: undefined, savedAt: Date.now(), savedItself: itself });
     if (r.study && settingsDiffer(sent, now.study ?? sent)) void evaluate();
     if (was) { void evaluate(); void refreshLoop(); }
+    if (was && rounds && rounds !== "leave") await tablesOfNewPlace(rounds === "take");
     watch();
     return r.path;
   } finally { saving = false; }
+}
+
+/** After *Save as* into another folder: the open tables of the study are the old folder's files - closed, and when the rounds came along
+ *  the study's table is read from here, on the step the person is on. */
+async function tablesOfNewPlace(took: boolean): Promise<void> {
+  const own = useSweeps.getState().studies.filter((t) => t.studyTable).map((t) => t.tableId);
+  if (!own.length) return;
+  const go = goFlowAfter(stepNow()), first = get().study?.tables[0]?.id;
+  for (const id of own) { const i = useSweeps.getState().studies.findIndex((t) => t.tableId === id); if (i >= 0) useSweeps.getState().close(i); }
+  if (took && first) await showStudyTable(first);
+  go();
 }
 
 /** N, O: the tables from outside and the choice for double rows are read by the engine from the study's file. They are
