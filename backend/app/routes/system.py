@@ -44,11 +44,12 @@ SERVER_START = f"{os.getpid()}-{time.time_ns()}"
 
 class Ping(BaseModel):
     active: bool = False             # a key or a pointer in this page in the last hour
+    visible: bool = True             # it is in sight: not minimised, not a tab behind another
 
 
 @router.post("/api/ping")
 def ping(req: Optional[Ping] = None):
-    jobs.seen(bool(req and req.active))      # SWP-1: a manager of rounds asks whether somebody is there (a paused round)
+    jobs.seen(bool(req and req.active), req is None or req.visible)      # SWP-1: a manager of rounds asks whether somebody is there (a paused round)
     WATCHDOG["last"] = time.time()
     WATCHDOG["bye"] = None
     return {"ok": True, "start": SERVER_START}       # RB-1: a page that outlived a restart sees another id
@@ -72,7 +73,8 @@ def window_dirty(req: DirtyReq):
 
 
 def rounds_running() -> bool:
-    """U2: a round of runs runs in this process (asked without loading the study code when no round was ever started)."""
+    """U2: a round of runs runs in this process (asked without loading the study code when no round was ever started). One that only
+    waits to begin is no reason to stay, nor to ask: it does without the app."""
     import sys
     loop = sys.modules.get("svcore.loop")
     return bool(loop is not None and loop.rounds_running())
@@ -88,7 +90,7 @@ def window_close(req: Optional[CloseReq] = None):
     becomes of it - `stop` ends its runs and writes its end first."""
     if req is not None and req.rounds == "stop" and rounds_running():
         from svcore import loop
-        loop.stop_all()
+        loop.stop_all(waiting=False)
     WINDOW_STATE["close_ok"] = True
     for f in CLOSE_WINDOW:
         threading.Thread(target=f, daemon=True).start()

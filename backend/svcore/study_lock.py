@@ -220,6 +220,16 @@ def held(study_path: str) -> bool:
     return lock_file(study_path) in _HELD
 
 
+def lost(study_path: str) -> Optional[str]:
+    """In the program that holds the study, whether it still does: "gone" - no lock file there (the folder was moved or deleted, or
+    its drive is away for a moment), "other" - somebody else's; None: it is ours."""
+    file = lock_file(study_path)
+    info = _read(file)
+    if info is None:
+        return "gone"
+    return "other" if info.get("token") and info["token"] != _HELD.get(file) else None
+
+
 def entered(study_path: str) -> bool:
     """A block of this process is inside `running` for the study."""
     return lock_file(study_path) in _IN

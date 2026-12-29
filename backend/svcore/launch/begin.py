@@ -8,12 +8,15 @@ from __future__ import annotations
 
 import math
 import os
+import time
 from typing import Any, Dict, List, Optional
 
 from svcore import study_lock
 from svcore.launch import jobs, outside, told
 
 LOOK_S = 0.5
+GONE_S = 30.0                    # its lock not there for so long, awake: the study was moved or deleted (sooner: a network drive on waking)
+AHEAD_S = 366 * 86400.0
 
 
 def _live() -> Dict[str, Dict[str, Any]]:
@@ -30,6 +33,8 @@ def asked(study_path: str, said: Dict[str, Any]) -> Dict[str, Any]:
             raise ValueError(f"{at!r} is not a time.")
         if at <= now:
             raise ValueError("That time has passed: choose a later one, or run now.")
+        if at > now + AHEAD_S:
+            raise ValueError("That is more than a year ahead: choose a sooner time.")
         return {"at": float(at), "asked": now}
     live, me = _live(), jobs.id_of(study_path)
     e = live.get(str(after))
@@ -43,7 +48,7 @@ def asked(study_path: str, said: Dict[str, Any]) -> Dict[str, Any]:
         seen.append(waits)
         waits = ((live.get(waits) or {}).get("begin") or {}).get("after")
     # (named by its process too: the same study started again later is another run, not the one waited for)
-    return {"after": e["id"], "pid": e.get("pid"), "name": e.get("name") or os.path.basename(e["study"]), "study": e["study"], "asked": now}
+    return {"after": e["id"], "pid": e.get("pid"), "born": e.get("born"), "boot": e.get("boot"), "name": e.get("name") or os.path.basename(e["study"]), "study": e["study"], "asked": now}
 
 
 def come(begin: Dict[str, Any]) -> Optional[Dict[str, Any]]:
@@ -53,5 +58,16 @@ def come(begin: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     e = next((x for x in jobs.entries() if x["id"] == begin["after"]), None)
     if e is not None and e.get("pid") == begin.get("pid"):
         return {"how": e.get("how") or "done"} if e.get("ended_at") else None
+    if jobs.alive(begin):                                  # (its study is free already, and how it ended is being written)
+        return None
     # dismissed since, or started again: how it ended is in what ran; one taken back before it began left nothing
-    return {"how": next((x.get("how") or "done" for x in told.history() if x.get("id") == begin["after"] and x["ended_at"] >= begin["asked"]), "stopped")}
+    ran = [x for x in told.history() if x.get("id") == begin["after"]]
+    x = next((x for x in ran if x.get("pid") == begin.get("pid")), None) or next((x for x in ran if x["ended_at"] >= begin["asked"]), {"how": "stopped"})
+    return {"how": x.get("how") or "done"}
+
+
+def words(begin: Dict[str, Any], study_id: str) -> str:
+    """Why a press is refused while the study waits."""
+    until = f"until {time.strftime('%Y-%m-%d %H:%M', time.localtime(begin['at']))}" if begin.get("at") else f"for {begin.get('name')} to end"
+    return (f"Not started: this study waits already {until}, and begins then by itself. Start it now or take it back: its line on the Runs page, or "
+            f"study-running {study_id} --go-on / --stop-now.")

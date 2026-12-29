@@ -375,8 +375,11 @@ def loop_step(req: LoopReq):
     if req.study is not None:
         fail(400, "The loop runs a saved study: save it, then send study_path.")
     if req.action in ("stop", "stop_now") and req.study_path and not os.path.isfile(req.study_path):
-        # renamed, moved or deleted while it runs: its manager still hears it, by its lock
-        if study_lock.ask_stop(req.study_path, req.action == "stop_now") is None:
+        # renamed, moved or deleted while it runs: its manager still hears it, by its lock - and one that only waits, by the list
+        job = jobs.id_of(req.study_path)
+        if (jobs.read(job) or {}).get("begin"):
+            jobs.change(job, {"begin": "never"})
+        elif study_lock.ask_stop(req.study_path, req.action == "stop_now") is None:
             fail(404, f"The study file is not there any more ({req.study_path}), and nothing runs for it.")
         return {"running": True}
     s = study_of(req)
@@ -411,9 +414,10 @@ def loop_step(req: LoopReq):
 
 
 @router.post("/api/sweeps/rounds-stop")
-def rounds_stop():
-    """U2 *Stop, go on later*: every round this app runs is ended now, its end written; the next press runs what is missing."""
-    loop.stop_all()
+def rounds_stop(waiting: bool = True):
+    """U2 *Stop, go on later*: every round this app runs is ended now, its end written; the next press runs what is missing. waiting
+    false: those that wait to begin go on waiting (the app closes, they need it not)."""
+    loop.stop_all(waiting=waiting)
     return {"rounds": loop.running_here()}
 
 
@@ -425,17 +429,17 @@ def rounds_release():
 
 
 @router.get("/api/sweeps/running")
-def running_list(lang: str = ""):
+def running_list(lang: str = "", visible: bool = True):
     """What runs in the background on this computer (svcore/launch/jobs.py `view`), and what ended and was not dismissed. lang:
-    the page's, for what is said when no page is open."""
-    jobs.seen()
+    the page's, for what is said when no page is in sight; visible: this one is."""
+    jobs.seen(visible=visible)
     jobs.speak(lang)
     return jobs.view()
 
 
 class ChangeReq(BaseModel):
     id: str
-    what: Dict[str, Any]                   # {at_once | cores_per_run | priority | paused}
+    what: Dict[str, Any]                   # {at_once | cores_per_run | priority | paused}, or {begin: now | never} of one that waits
 
 
 @router.post("/api/sweeps/running/set")
@@ -470,13 +474,13 @@ def running_history():
 
 
 @router.get("/api/sweeps/running/there")
-def running_there(study: str):
+def running_there(id: str):
     """Whether the file of a study that ran is still where it was."""
-    return {"there": os.path.isfile(study)}
+    return {"there": loop.told.there(id)}
 
 
 class ToldReq(BaseModel):
-    tell: Optional[bool] = None            # a notice of the operating system when a study ends with no page open; None: as it is
+    tell: Optional[bool] = None            # a notice of the operating system when a study ends with no page in sight; None: as it is
     command: Optional[str] = None          # the user's own command, run when a study ends ("": none)
 
 
@@ -535,7 +539,7 @@ def running_seen(req: SeenReq):
                 jobs.note(e["id"], e.get("began"), unseen=False)
             else:
                 jobs.remove(e["id"])
-    return running_list()
+    return jobs.view()
 
 
 @router.get("/api/sweeps/rounds-running")

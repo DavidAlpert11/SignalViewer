@@ -4,6 +4,7 @@ import json
 import os
 import stat
 import sys
+import threading
 import time
 
 import pytest
@@ -50,7 +51,8 @@ def test_a_study_that_ends_with_the_app_closed_is_told_once_by_the_system(tmp_pa
     alone(p)
     got = until(screen)
     assert got == [["\u2068aim <b>; $(touch /tmp/no)\u2069 ended: finished", "Best: \u2068y = 3, a = 3\u2069"]]
-    assert jobs.entries()[0]["unseen"] is True                          # (the page says it too when one opens)
+    e = until(lambda: (lambda x: x if x.get("system") == "shown" else None)(jobs.entries()[0]))
+    assert e["unseen"] is False                                          # told once: no page says it again
     jobs.speak("he")
     alone(p)
     assert "הסתיים" in until(lambda: screen()[1:])[0][0]
@@ -202,8 +204,9 @@ def test_what_ran_stays_after_it_was_dismissed(tmp_path, capsys):
     over(p)
     new = until(lambda: (lambda h: h if len(h) == 2 else None)(client.get("/api/sweeps/running/history").json()["history"]))[0]
     assert new["runs"] == sum(len(r.proposals) for r in S.load(p).history) - x["runs"]
-    assert client.get("/api/sweeps/running/there", params={"study": p}).json()["there"] is True
-    assert client.get("/api/sweeps/running/there", params={"study": p + "x"}).json()["there"] is False
+    assert client.get("/api/sweeps/running/there", params={"id": x["id"]}).json()["there"] is True
+    assert client.get("/api/sweeps/running/there", params={"id": "nothing"}).json()["there"] is False
+    assert client.get("/api/sweeps/running/there", params={"study": p}).status_code == 422        # no path from outside is looked up
     from signalviewer import study as cli
     assert cli.main(["running", "--history", "AIM"]) == 0 and "aim: max_rounds" in capsys.readouterr().out
     assert cli.main(["running", "--history", "nothing"]) == 0 and "Nothing ran" in capsys.readouterr().out
@@ -237,3 +240,162 @@ def test_managers_that_end_together_all_keep_their_line_and_old_ones_go(tmp_path
     monkeypatch.setattr(told, "KEPT_LINES", 10)
     told.keep({"id": "last", "study": "s", "ended_at": time.time()})
     assert len(told.history()) == 10 and told.history()[0]["id"] == "last"
+
+
+# ------------------------------------------------------------------ the review of 2026-12-29
+
+def held(path):
+    raise PermissionError(13, "held by another program", path)
+
+
+@pytest.fixture
+def said(monkeypatch):
+    """What would be told: the small process is not started."""
+    out = []
+    monkeypatch.setattr(told, "_say", out.append)
+    return out
+
+
+def test_a_damaged_letter_in_what_ran_silences_nothing(tmp_path, said):
+    jobs._set()
+    told.keep({"id": "a", "study": "s", "ended_at": time.time()})
+    with open(told.history_file(), "ab") as f:
+        f.write(b'{"id": "b", "study": "caf\xe9", "ended_at": 9e9}\n')
+    told.over({"id": "c", "study": "s", "ended_at": time.time(), "how": "converged"}, None, None)
+    assert [e["id"] for e in said] == ["c"] and {x["id"] for x in told.history()} == {"a", "b", "c"}
+    with open(jobs.settings_file(), "wb") as f:
+        f.write(b'{"command": "\xe9')
+    assert jobs.settings()["tell"] is True
+
+
+def test_a_fault_of_what_is_kept_does_not_stop_the_notice(tmp_path, said, monkeypatch):
+    monkeypatch.setattr(told, "keep", lambda e: 1 / 0)
+    monkeypatch.setattr(told, "summary", lambda *a: 1 / 0)
+    told.over({"id": "c", "study": "s", "ended_at": time.time(), "how": "converged"}, None, None)
+    assert len(said) == 1
+
+
+def test_a_file_that_cannot_be_read_is_not_written_from_nothing(tmp_path, monkeypatch):
+    jobs._set()
+    for i in range(5):
+        told.keep({"id": str(i), "study": "s", "ended_at": time.time()})
+    jobs.set_told(command="mail me")
+    jobs.set_computer(3)
+    with monkeypatch.context() as m:
+        m.setattr(told, "read_text", lambda p, **k: held(p))
+        m.setattr(jobs, "read_text", held)
+        m.setattr(jobs.time, "sleep", lambda s: None)
+        told.keep({"id": "new", "study": "s", "ended_at": time.time()})
+        assert told.history() == []
+        jobs.speak("he")                                                 # (the page's poll: nothing is changed, nothing raised)
+        r = client.post("/api/sweeps/running/told", json={"tell": False})
+        assert r.status_code == 409 and "could not be read" in r.json()["detail"] and "try again" in r.json()["detail"]
+    assert [x["id"] for x in sorted(told.history(), key=lambda x: x["ended_at"])] == ["0", "1", "2", "3", "4", "new"]
+    assert (jobs.settings()["cores"], jobs.settings()["command"], jobs.settings()["tell"]) == (3, "mail me", True)
+
+
+def test_only_a_page_in_sight_counts_as_seen(tmp_path):
+    jobs._SEEN.clear()
+    client.get("/api/sweeps/running?visible=false")
+    client.post("/api/ping", json={"active": True, "visible": False})
+    client.post("/api/sweeps/running/seen", json={"ids": [], "keep": True})
+    assert jobs.unseen() and jobs.somebody_at() > 0
+    client.get("/api/sweeps/running?visible=true")
+    assert not jobs.unseen()
+    os.unlink(os.path.join(jobs.folder(), "page"))
+    jobs._SEEN.clear()
+    client.post("/api/ping", json={"active": False, "visible": True})
+    assert not jobs.unseen()
+
+
+def test_what_the_system_could_not_show_is_left_for_the_page(tmp_path):
+    p = make(tmp_path, "1:1:3")                                          # (SV_NO_NOTICES: no notice can be shown)
+    alone(p)
+    e = until(lambda: next((x for x in jobs.entries() if x.get("system") == "not"), None))
+    assert e["unseen"] is True
+
+
+def _dead(tmp_path, **more):
+    e = {"id": "x" * 12, "study": str(tmp_path / "q.svstudy.json"), "pid": 999999999, "host": study_lock.host(), "began": time.time(), **more}
+    jobs.write(e)
+    return e
+
+
+def test_a_dead_one_is_told_also_when_its_finder_ends_first(tmp_path, said, monkeypatch):
+    import subprocess
+    _dead(tmp_path)
+    backend = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    code = "import os\nfrom svcore import loop\nloop.jobs.FOUND_DEAD = lambda e: os._exit(9)\nloop.jobs.entries()"
+    assert subprocess.run([sys.executable, "-c", code], cwd=backend).returncode == 9
+    assert jobs.entries()[0]["how"] == "died" and not said               # (whoever tells it may still be at it)
+    monkeypatch.setattr(jobs, "TELL_AGAIN_S", 0.0)
+    jobs.entries()
+    jobs.entries()
+    assert [e["how"] for e in said] == ["died"] and [x["how"] for x in told.history()] == ["died"]
+    assert jobs.entries()[0]["told"] is True
+
+
+def test_an_end_its_manager_wrote_and_did_not_tell_is_told(tmp_path, said):
+    _dead(tmp_path, ended_at=time.time() - 60, how="converged", told=False)
+    _dead(tmp_path, id="y" * 12, ended_at=time.time() - 60, how="converged")            # (an older line says nothing of it: it was told)
+    jobs.entries()
+    jobs.entries()
+    assert [(e["id"][0], e["how"]) for e in said] == [("x", "converged")]
+
+
+def _both(first, second, monkeypatch, mine):
+    """`second` begins while `first` is between its read and its write."""
+    inside, real = threading.Event(), getattr(jobs, mine)
+
+    def slow(*a):
+        if not inside.is_set():
+            inside.set()
+            time.sleep(0.7)
+        return real(*a)
+    monkeypatch.setattr(jobs, mine, slow)
+    th = threading.Thread(target=first)
+    th.start()
+    assert inside.wait(10)
+    second()
+    th.join(20)
+
+
+def test_two_settings_changed_at_one_moment_both_stay(tmp_path, monkeypatch):
+    jobs._set()
+    _both(lambda: jobs.set_computer(3), lambda: jobs.set_told(command="mail me"), monkeypatch, "atomic_write")
+    assert (jobs.settings()["cores"], jobs.settings()["command"]) == (3, "mail me")
+
+
+@pytest.mark.parametrize("ended", [{}, {"ended_at": 1.0, "how": "converged", "told": False}])
+def test_a_dead_one_found_by_two_at_one_moment_is_told_once(tmp_path, said, monkeypatch, ended):
+    _dead(tmp_path, **ended)
+    _both(jobs.entries, jobs.entries, monkeypatch, "write")
+    assert len(said) == 1
+
+
+def test_a_path_a_windows_command_would_read_as_more_than_a_path(tmp_path, monkeypatch):
+    (tmp_path / "home").mkdir()
+    e = {"study": "C:\\x&calc\\a.svstudy.json", "name": "a", "how": "done"}
+    monkeypatch.setattr(told, "_short_path", lambda p: "C:\\XCALC~1\\A~1.JSO")
+    assert told.of_command(e, True)["SV_STUDY"] == "C:\\XCALC~1\\A~1.JSO" and told.of_command(e, False)["SV_STUDY"] == e["study"]
+    for bad in "&%^!()":                                                  # a disk that keeps no short names, or keeps the character in them
+        path = f"C:\\x{bad}calc\\a"
+        monkeypatch.setattr(told, "_short_path", lambda p: p)
+        assert told.of_command({"study": path}, True)["SV_STUDY"] == ""
+    real = told.of_command
+    monkeypatch.setattr(told, "of_command", lambda e: real(e, True))
+    assert told.command("exit 0", e) == {"no_path": True}                 # (said in the ended line)
+    assert told.command("exit 3", e) == {"code": 3, "text": "", "no_path": True}
+    assert told.command("exit 0", {**e, "study": "C:\\a"}) is None
+
+
+def test_no_combination_met_the_limits_is_said(tmp_path):
+    p = make(tmp_path, "1:1:3")
+    s = S.load(p)
+    s.tables[0].constraints = ["y < 1"]
+    S.save(s)
+    ran(p)
+    over(p)
+    x, = until(told.history)
+    assert x["none_met"] is True and not x.get("best") and x["runs"] == 3
+    assert told.words({"study": "a", "how": "done", "none_met": True}, "en")[1] == "No combination met the limits."
