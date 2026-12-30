@@ -25,7 +25,7 @@ other, or you add the lines yourself.
 
 ## The loop
 
-understand -> plan (3-6 lines in TASKS.md, who owns which files) -> brief -> build -> **read the diff** -> review -> fixes back to
+understand -> plan (3-6 lines in the brief, who owns which files) -> brief -> build -> **read the diff** -> review -> fixes back to
 the *same* builder (SendMessage: it still knows the task) -> merge (`git merge --no-ff agent/<task>`) -> **run the checks yourself**
 -> push to main -> TASKS.md, CHANGELOG, ROADMAP -> `git worktree remove` and the branch.
 

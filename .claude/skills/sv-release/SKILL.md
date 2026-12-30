@@ -31,7 +31,7 @@ The owner tags; an agent prepares. Never change the version unless the owner ask
    the user page of the feature.
 5. **The validation page** - `python tools/make_validation_doc.py` (a test checks the page names this version).
 6. **Pictures** when the interface changed - skill `sv-media`; the live reports on the site: `python tools/make_live_reports.py` (FD).
-7. **TASKS.md / ROADMAP.md** - the release row, the log line (which e2e ran), tasks ticked.
+7. **TASKS.md / ROADMAP.md** - the released version in Current state, the log line (which e2e ran), finished lines removed.
 8. **Commit** small ("Release X.Y.Z prepared: …"), the last message pushed with the night's run after it (step 0); push to main
    only when the owner says so (CLAUDE.md "Publishing").
 9. **Give the owner the commands** (a cloud session cannot tag a release or delete remote branches for him):

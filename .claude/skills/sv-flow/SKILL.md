@@ -16,7 +16,7 @@ patch (skill `sv-patch`).
 git fetch origin && git status -sb               # on main, clean, up to date (git pull --rebase origin main)
 git config user.name "David Alpert" && git config user.email davidalpert11@gmail.com
 ```
-Read `docs/dev/TASKS.md` (Current state, Open specs) and the task's lines in `ROADMAP.md`. The owner writes in
+Read `docs/dev/TASKS.md` (Current state, Open specs) the task's lines in `ROADMAP.md`, and `OWNER.md` (an old task ID: the recipe at the head of `ROADMAP.md`). The owner writes in
 Hebrew: answer in Hebrew; code, commits and docs in English. A spec marked "waiting for the owner" is not built.
 
 ## 1. Before writing (the 10 minutes that save an hour)
@@ -25,7 +25,7 @@ Hebrew: answer in Hebrew; code, commits and docs in English. A spec marked "wait
 - Find the existing mechanism first: `store.ts` actions, `api.ts`, `files.ts`, `svcore/*`, `app/routes/<area>.py`.
   One way to do a thing (CLAUDE.md "Before changing anything").
 - Where a control goes: skill `sv-ui`. A report part: `sv-report-part`. Messages / links: `sv-messages`.
-- Write the plan in 3-6 lines into the task's Status in TASKS.md (what, where, what else it touches).
+- Write the plan in 3-6 lines in the brief (what, where, what else it touches, who owns which files).
 
 ## 2. Build in small steps, each one checked
 

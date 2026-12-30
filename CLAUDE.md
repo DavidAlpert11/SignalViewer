@@ -10,9 +10,10 @@ The owner writes in Hebrew - answer him in Hebrew; code, commits and docs stay i
 
 This file holds every rule and practice (it is loaded by itself in a Claude Code session; the prompt to start
 one is at the top of `docs/dev/TASKS.md`). The work queue is `docs/dev/TASKS.md` (what is open, the specs waiting for the owner,
-a log - written so another developer or agent can take over). `docs/dev/ROADMAP.md` is the catalogue of every
-task; `docs/dev/study.schema.json` is the study file's contract (code and tests read it). Work one task at a time; when its "Done when" is met, tick it in
-ROADMAP.md and update TASKS.md (current state, the task's status, the log). Update TASKS.md also
+a log - written so another developer or agent can take over). `docs/dev/ROADMAP.md` holds the open
+tasks and what each round brought; `docs/dev/study.schema.json` is the study file's contract (code and tests read it). What the owner has said that
+outlives a task is in `docs/dev/OWNER.md`: read it before a change to a screen. Work one task at a time; when its "Done when" is met, remove its line from
+ROADMAP.md and update TASKS.md (current state, the open lines, the log). Update TASKS.md also
 when you stop in the middle of a task.
 
 New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way to add a thing, and three commands instead of many greps
@@ -72,9 +73,9 @@ New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way
   what is on screen by default, also the views that gain or lose space (T08: a wider 3D view broke a test that clicked
   fixed globe points, found three tasks later). The **whole** suite once at the end of a round, before the version is
   updated; say in the Log which e2e ran. Which files: skill `sv-checks`. CI: manual (`[ci]`), full run before a release.
-- Update `CHANGELOG.md` (user-facing wording) and the task notes in `ROADMAP.md`.
-- Keep `docs/dev/TASKS.md` current after EVERY task (owner's standing request): the progress
-  board, the task's **Status**, the "Current state" lines and a Log line - so anyone can see what
+- Update `CHANGELOG.md` (user-facing wording) and the task's line in `ROADMAP.md`.
+- Keep `docs/dev/TASKS.md` current after EVERY task (owner's standing request): "Current
+  state", the open lines and a Log line - so anyone can see what
   is done without asking.
 - Keep commits small: one task (or one coherent part of it) per commit.
 

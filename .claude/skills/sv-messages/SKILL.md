@@ -5,7 +5,7 @@ description: Work on Signal Viewer's messages - byte streams (TX / RX / both wit
 
 # Messages: from bytes to a recording
 
-User docs: `docs/messages.md`. Decisions: `docs/dev/TASKS.md` (MSG1, MSG2, MSG3, MSG4, LINK1, CH).
+User docs: `docs/messages.md`. Decisions: `git show 1b2888ef:docs/dev/TASKS.md` (MSG1, MSG2, MSG3, MSG4, LINK1, CH).
 
 ## The flow (what the user does, in the Messages panel - 4 steps)
 
