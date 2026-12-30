@@ -2,6 +2,16 @@
 
 ## Next – unreleased
 
+## 1.65.1 – 2026-12-30
+
+**Highlights:** In Sweeps each thing is set in one place: a pasted line shows only the command and how one run will look, and the variables' values and roles are given in *Columns and goal*.
+
+- **Sweeps, *Paste a line that works*:** the app shows the command the line becomes and, under it, how run 1 will look. It no longer asks for the values and the role of every variable: each one is in *Columns and goal* with the value and the file it had in the line, and you change there what should vary. Something read wrong is corrected in the line itself, with `{{name}}` in place of a value that changes. *Build it with me* asks for the names only.
+- **Sweeps, Run:** under the command there is one example, the real line of a run. The row of ready arguments and the second example are gone; what they put in is in *Insert ▾*.
+- **Scenarios added after some rounds:** a new scenario column works as a new value of an existing one did. The next rounds run every combination in all the scenarios of now, and the best is judged by those runs. The app asks which value the earlier runs were made with: say it, and they count and only what is missing is run; leave it empty, and those combinations can be run again. Until now such a study could send an empty value to the program, and stood still when every combination had already run.
+- **`-mc 1` in a pasted line** stays as it is; it was taken for a variable.
+- **Monte Carlo with a fixed seed in the command:** the button beside the warning turns `-seed 123` into each run's own seed. It used to add a second `-seed`, and the program chose which one counted.
+
 ## 1.65.0 – 2026-12-29
 
 **Highlights:** Sweeps searches by the limits and the goal together, and finds a solution where it used to stop; one best by weights or the whole Pareto front; the rounds run in a process of their own - close the app, start later, be told when they end, or run them on another computer; what moves the result and what a limit costs; two studies compared; Compare says *cannot tell* where it cannot; the whole app from the keyboard (Ctrl+J).

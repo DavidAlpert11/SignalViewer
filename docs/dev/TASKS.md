@@ -32,6 +32,9 @@ Everything finished before 2026-12-27 (status rows, specs, the log) was taken ou
 
 | Task | Status | What is left |
 |---|---|---|
+| **ONE-1** (owner, 2026-12-30: "no need for each variable's role in Run, only a line of how one run will look") | DONE 2026-12-30 | later, if he asks: one field name in two files (`a.xml:gain`, `b.xml:gain`: `launcher.sources` holds one file a name); one file given to several ticked variables; a confirmation before a Monte Carlo round whose command has a fixed seed |
+| **MS-2** (owner, 2026-12-30: "I stop, or a stop condition comes, and I add a scenario or values to one - will it work?") | DONE 2026-12-30: a value more worked; a new scenario column sent an empty value and stood still at the end (`counted.in_every_scenario_column`, `sweeps_common.scenario_names`, `run_pool.taken_sets`) | - |
+| **REL 1.65.1** | PREPARED 2026-12-30 at the owner's word: ONE-1, MS-2, the version, CHANGELOG, What's new, docs, the validation page | the owner: the tag, once the full run on GitHub (`nightly`, by hand) is green on that commit |
 | **REL 1.65.0** | PREPARED 2026-12-29 at the owner's word: the version, CHANGELOG, What's new, README and docs, the validation page, pictures of Sweeps | the owner: the tag, once the full run on GitHub (`nightly`, by hand) is green on that commit; `pypi` in the build run; the packages and `latest.json` into the updates folder. The tag was made on GitHub's site and the build refused its empty page: he deleted it and runs the failed jobs again; for the next version `tools/release_page.py` takes such a page |
 | **REL 1.64.0** | RELEASED 2026-12-27: `v1.64.0` on 325599d9; it holds all of 1.63.0, which was never tagged | the owner: approve `pypi` in the build run; copy the packages and `latest.json` into the updates folder |
 | **SWP-1 ... SWP-5, HPC-1, KEY-1, SAVE-1, RES-1** | built and on main (2026-12-29); the managing session handed over: `briefs/HANDOFF_1_65.md` | **FIN-1** (`briefs/FIN1.md`): what was put off, ideas of similar tools, another computer, the end |
@@ -385,6 +388,8 @@ review: see the Log line of 2026-12-13 "Session D".
 
 ## Log
 
+- 2026-12-30, ONE-1 and 1.65.1 from the owner's phone: a pasted line shows the command and run 1 only, values and roles are given in Columns alone (`StartInputs.tsx` gone), Run has one example and one *Insert* menu, `-mc` is no
+  input, a fixed `-seed` is replaced and not doubled. `quick_check --all`; e2e: test_sweeps_start_line, command_line, run_settings, examples, new_user, columns_header, and the other Sweeps files. The whole suite: GitHub's `nightly` before the tag.
 - 2026-12-29 (03:10 - 07:30 UTC), FIN-1 by a new managing session: seven builders, one architect (RMT-1's design, `briefs/RMT1.md`), three strong reviewers, a new user. **The reviews paid again:** 15 findings in told / later / what ran, 14 in the runs on another computer (two of them: a woken
   computer went on writing after *Take it back*; a *Stop now* during the start was lost), 13 in the numbers and the counted try (two: *What moves g* told of the score; a false "B is better" for weighted goals on scales of their own). **Found by GitHub, not here:** `study_build.py` could not be read by Python before 3.12
   (128 tests red, the local Python is 3.13); numpy 2.6.0 (2026-12-28) makes the pinned mypy run for ever - `checks.yml` holds numpy < 2.6 for the types only. **The worst of the night, two:** *Run* pressed right after a round ended could run nothing (three windows in which the lock on its way to the next manager was let go: `study_lock.handed`, `acquire(hand=True)`, `running`; found because a failed Sweeps test

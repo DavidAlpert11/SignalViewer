@@ -249,6 +249,8 @@ export const en = {
   wn_158_32: "Sweeps: every proposed point runs in every scenario (the default), one scenario per point (sampled) or the chosen ones - the cost said before running; a continuous scenario gets the same draws for every point; a point missing scenarios is flagged and Run the missing scenarios completes it.",
   wn_1581_1: "The examples of the welcome screen open again in an installed copy, and so does any recording (the Setup and the Linux and macOS packages had left out two of the app's tables).",
   wn_164_3: "Two objects side by side: choose a second one (Compared with, or Shift+click) and the box on the map is a table of the two with the difference between them.",
+  wn_1651_1: "Sweeps, paste a line that works: you see the command and how run 1 will look. Values and roles are given in one place, Columns and goal.",
+  wn_1651_2: "Monte Carlo: a fixed seed in the command becomes each run's own with one press.",
   wn_165_1: "Sweeps searches by the limits and the goal together, also when no combination meets the limits yet, and says how near you are.",
   wn_165_2: "The Runs page: every study that runs on this computer, its cores and progress. Rounds go on with the app closed, begin at a time or after another study, and you are told when they end.",
   wn_165_3: "Several results to optimise: one best by their weights, or the whole front of good trade-offs.",
