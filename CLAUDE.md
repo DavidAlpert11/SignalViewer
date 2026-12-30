@@ -101,8 +101,8 @@ New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way
 - CI (`.github/workflows/ci.yml`): every pull request, and a push to main only when asked (`[ci]` in the last
   commit message, or Run workflow). `build.yml` (tag / by hand) runs the backend tests on Linux, macOS and Windows:
   compare floats with a tolerance (`pytest.approx`, `np.allclose`), never `==`. Tests that compare byte lengths of a
-  file they wrote: `write_bytes`, not `write_text` (Windows writes `\r\n`). `docs.yml` builds the site on every push
-  that touches `docs/`, `mkdocs.yml`, `overrides/` (`mkdocs build --strict` must pass).
+  file they wrote: `write_bytes`, not `write_text` (Windows writes `\r\n`). `docs.yml` publishes the site
+  when a release is out, or by hand - never by a push to main (owner, 2026-12-31); `mkdocs build --strict` must pass.
 - Cloud sandbox: never `pkill -f <pattern>` in a command line that contains the pattern; a background server
   started inside a tool call may die when the call ends (`setsid nohup ... &`). Setup and the rest: skill `sv-checks`.
 - Pictures and films for the README and the docs come from the app itself (skill `sv-media`).

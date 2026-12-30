@@ -2,6 +2,8 @@
 name: site
 on:
   workflow_call:
+    inputs:
+      ref: { description: "The commit whose pages are built (empty: the caller's)", type: string, default: "" }
 
 permissions:
   contents: read
@@ -12,6 +14,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
+        with: { ref: "${{ inputs.ref }}" }
       - uses: actions/setup-python@v6
         with: { python-version: "3.11" }
       - run: pip install "mkdocs==1.6.1" "mkdocs-material==9.7.7"    # B9: the Material theme (mkdocs.yml)

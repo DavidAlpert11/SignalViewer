@@ -1,25 +1,29 @@
 # T43 / Q73: the documentation site on GitHub Pages, built from docs/ with MkDocs (mkdocs.yml).
 # One-time setup by the owner (without it the deploy job fails with "404 ... Ensure GitHub Pages has been
 # enabled"): https://github.com/DavidAlpert11/SignalViewer/settings/pages -> Build and deployment ->
-# Source: GitHub Actions. Then Actions -> docs -> Run workflow (or push a change under docs/).
+# Source: GitHub Actions. Then Actions -> docs -> Run workflow.
 name: docs
 on:
-  push:
-    branches: [main]
-    # docs/dev is not on the site (mkdocs.yml exclude_docs): the work queue's updates publish nothing
-    paths: ["docs/**", "!docs/dev/**", "mkdocs.yml", "overrides/**", "tools/mkdocs_hooks.py", ".github/workflows/docs.yml", ".github/workflows/site.yml",
-            "examples/**/*report*.html"]
-  workflow_dispatch:
+  # The site describes the version people have (owner, 2026-12-31): it is published when a release is out, never by a push to main.
+  # workflow_run and not the tag itself: it runs on main, which the github-pages environment lets publish; the pages are the release's own.
+  workflow_run:
+    workflows: [build]
+    types: [completed]
+  workflow_dispatch:            # by hand: the pages of the branch or tag chosen there
 permissions:
   contents: read
   pages: write
   id-token: write
 concurrency:
-  group: pages
+  group: ${{ (github.event_name == 'workflow_dispatch' || github.event.workflow_run.event == 'push') && 'pages' || github.run_id }}    # a skipped run cancels nothing
   cancel-in-progress: true
 jobs:
   build:
+    # a build by hand, or a red one, publishes nothing
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     uses: ./.github/workflows/site.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
   deploy:
     needs: build
     runs-on: ubuntu-22.04
