@@ -1,5 +1,7 @@
 # TM - the five reviewers' sign-off of the build (owner, 2026-12-14: "the reviewers must agree")
 
+> Files named here that are no longer in the tree (finished briefs, sketches, reviews): `git show 087c21c:docs/dev/<path>`.
+
 Each reviewer (a subagent briefed with its own round-1 file and `consensus_final.md`) read real reports made by the
 current code: the copter flight log without and with `--profile drone` (en + he, HTML), the homework step, the pump
 bench run 08, the sim_vs_flight pair, the folder of ten flights without and with a profile, run_013 `--against`

@@ -16,7 +16,7 @@ from conftest import until  # noqa: E402
 from test_features import S, env, goto_folder, map_drawn, pg  # noqa: E402,F401
 from test_owner_map import CAM, LABELS, RINGS, run_on_the_map  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "docs", "dev", "reviews", "wow"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
 from drive import COUNT  # noqa: E402
 
 PLOT = "s.ws.tabs[0].plots[0]"

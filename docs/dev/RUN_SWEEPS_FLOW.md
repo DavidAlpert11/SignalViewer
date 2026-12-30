@@ -1,5 +1,7 @@
 # Run file: Sweeps laid out anew (SF) - the owner's evening of 2026-12-23
 
+> Files named here that are no longer in the tree (finished briefs, sketches, reviews): `git show 087c21c:docs/dev/<path>`.
+
 For the session that plans and builds it. The owner (Hebrew; answer him in Hebrew, short and plain) used 1.61 / 1.62 on
 his own exe, got lost, and then talked the whole area through. This file is what he said, what was decided, what was
 only proposed, and what was found. **First plan, with fresh agents, then show him the plan, then build.** No quick

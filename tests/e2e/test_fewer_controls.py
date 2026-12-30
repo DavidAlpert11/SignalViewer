@@ -1,6 +1,6 @@
 """H (2026-12-25; five people who saw only the screen, three advisers): a control stands on the screen when it works on the
 data open now or is needed in the first minute; the rest comes with its data, or is in a fold and Ctrl+K. Nothing is gone.
-A budget per first screen (drive.py count()), so the load does not come back: over it, fold something - do not raise it.
+A budget per first screen (tools/drive.py count()), so the load does not come back: over it, fold something - do not raise it.
 
     python -m pytest tests/e2e/test_fewer_controls.py -q
 """
@@ -15,7 +15,7 @@ pytest.importorskip("playwright.sync_api")
 from test_features import S, env, file_menu, open_files, pg, settled  # noqa: E402,F401
 from test_three_loggers import rig  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "docs", "dev", "reviews", "wow"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
 from drive import COUNT  # noqa: E402
 
 FLIGHT = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end", "mission_run.csv")

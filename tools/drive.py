@@ -1,14 +1,14 @@
 """Drive a real Signal Viewer, one step at a time (each NAME = its own user, server and browser).
 
-  python drive.py up NAME [he] [dark] [WxH]      start (a clean home, nothing open); prints the address
-  python drive.py do NAME <<'PY'                 run Python; `p` = the page (Playwright sync), `shot(name)`, `count()`, `st(expr)`
-  python drive.py down NAME                      stop this user's server and browser (only its own)
+  python tools/drive.py up NAME [he] [dark] [WxH]      start (a clean home, nothing open); prints the address
+  python tools/drive.py do NAME <<'PY'                 run Python; `p` = the page (Playwright sync), `shot(name)`, `count()`, `st(expr)`
+  python tools/drive.py down NAME                      stop this user's server and browser (only its own)
 
 shot("x") -> NAME/x.png (read it with the Read tool). count() -> visible controls / words of the whole page and by area.
 st("runs.length") -> window.__sv.state().runs.length
 """
 import json, os, signal, socket, subprocess, sys, tempfile, time, urllib.request
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 4))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.environ.get("SV_LAB") or os.path.join(tempfile.gettempdir(), "sv_lab")     # homes, pictures: never in the repository
 COUNT = r"""(sel) => { const root = sel ? document.querySelector(sel) : document.body; if (!root) return null;
  const W = innerWidth, H = innerHeight;
