@@ -28,11 +28,19 @@ const FLIGHT = new Set(["bin", "tlog", "ulg"]);
 
 /** Called by openPaths when it opened files into an empty workspace. */
 /** WA-5: how a file opens into an empty workspace - "drawn" (the view that fits it is opened: a run with its chain on the
- *  map, a view of the user's own that fits, else Quick look) or "empty" (the empty plot offers the views). Settings. */
-export type OpenView = "drawn" | "empty";
-export const openView = (): OpenView => (getPref("sv3.openView") === "empty" ? "empty" : "drawn");
+ *  map, a view of the user's own that fits, else Quick look), "fit" (the same without the Quick look: a file no view fits opens on the empty plot; owner, 2026-12-31) or
+ *  "empty" (the empty plot offers the views). Settings. (1.65 reads "fit" as "drawn".) */
+export type OpenView = "drawn" | "fit" | "empty";
+export const openView = (): OpenView => { const v = getPref("sv3.openView"); return v === "empty" || v === "fit" ? v : "drawn"; };
 
-export async function offerStart(runId: string, files = 1, auto = false, chain = false) {
+/** `quick`: a file no view fits opens with the Quick look (an example always does). */
+export async function offerStart(runId: string, files = 1, auto = false, chain = false, quick = !chain || openView() !== "fit") {
+  if (!auto) return offer(runId, files, auto, chain, quick);
+  useApp.setState({ starting: runId });
+  try { await offer(runId, files, auto, chain, quick); } finally { if (useApp.getState().starting === runId) useApp.setState({ starting: null }); }
+}
+
+async function offer(runId: string, files: number, auto: boolean, chain: boolean, quickToo: boolean) {
   const st = useApp.getState();
   const run = st.runs.find((r) => r.id === runId);
   if (!run || st.mavlink?.running) return;            // a live link opens its own recording: no card
@@ -75,7 +83,7 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
     // E4: an example opens ready to look at even when no view fits its data (a test bench, any custom
     // format) - the generic Quick look, as the empty plot would offer
     const quick = r.builtin.find((x) => x.generator === "quicklook");
-    if (!template && auto && quick) template = { id: quick.id, name: quick.name, fit: 1 };
+    if (!template && auto && quick && quickToo) template = { id: quick.id, name: quick.name, fit: 1 };
   } catch { /* no suggestion */ }
   let health: HealthFinding[] | null = null;
   if (FLIGHT.has(run.format) && run.log) {

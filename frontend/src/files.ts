@@ -130,7 +130,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     if (!emptyStart && !opts.noStart) for (const id of opened) void offerNewFile(id);
     // a file beside others brings its own answer: nothing of the one before stands for it (showRecording.ts)
     if (!emptyStart && opened.length === 1 && !opts.noStart && !opts.autoView) void import("./showRecording").then((m) => m.bringAnswer(opened[0]));
-    if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView || openView() === "drawn", !opts.autoView && openView() === "drawn");   // in the background
+    if (emptyStart && firstNew && !opts.noStart) started = offerStart(firstNew, opened.length, !!opts.autoView || openView() !== "empty", !opts.autoView && openView() !== "empty");   // in the background
     refreshRecent();
     for (const err of res.errors) {
       const name = err.path.split(/[\\/]/).pop() || err.path;

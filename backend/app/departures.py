@@ -952,11 +952,11 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     m = _Maker(store, rid, lang)
     if chain is None:
         from app.reportparts import _chain_files
-        from app.reportparts_chain import run_chain
+        from app.reportparts_chain import chain_kept
         from app.sites import has_site
         try:
             # (a site beside it, or a structure placed on the map, is judged with one position and no other stage)
-            chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
+            chain = chain_kept(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
     if chain:
@@ -1049,17 +1049,23 @@ _KEPT: "OrderedDict[Any, Dict[str, Any]]" = OrderedDict()
 _WAIT: Dict[Any, threading.Lock] = {}
 
 
-def kept(store, rid: str, lang: str = "en") -> Dict[str, Any]:
-    """`departures`, worked out once for a recording as it is now: the line over the plots and Checks ask for it at the same moment, and
-    each would check the whole chain again. As it is now: its data and how it is read, the thresholds and names in force, what stands on its map."""
+def as_it_is(store, rid: str) -> Tuple[Any, ...]:
+    """What an answer about a recording depends on: its data and how it is read, the thresholds and names in force, the files beside it, what
+    stands on its map. An answer kept under this key is never read after any of them changed."""
     from app import thresholds
     from app.names import names_of
     from app.beside import found
     from svcore.site import origin_beside
     run = store.get(rid).run
     files = [(p, os.path.getmtime(p), os.path.getsize(p)) for p in found(run).values() if p and os.path.isfile(p)]      # (written from the app itself: app/beside.py)
-    key = (id(store), rid, id(run), float(run.time_offset or 0.0), lang, store.data_key(rid), repr(thresholds.for_run(store, rid)["values"]), repr(names_of(store, rid)),
-           repr(getattr(store, "drawn", None)), repr(getattr(store, "site_models", None)), repr(origin_beside(run.beside or run.file_path)), repr(files))
+    return (id(store), rid, id(run), float(run.time_offset or 0.0), store.data_key(rid), repr(thresholds.for_run(store, rid)["values"]), repr(names_of(store, rid)),
+            repr(getattr(store, "drawn", None)), repr(getattr(store, "site_models", None)), repr(origin_beside(run.beside or run.file_path)), repr(files))
+
+
+def kept(store, rid: str, lang: str = "en") -> Dict[str, Any]:
+    """`departures`, worked out once for a recording as it is now: the line over the plots and Checks ask for it at the same moment, and
+    each would check the whole chain again. As it is now: its data and how it is read, the thresholds and names in force, what stands on its map."""
+    key = (*as_it_is(store, rid), lang)
     with _WAIT.setdefault(key, threading.Lock()):
         got = _KEPT.get(key)
         if got is None:

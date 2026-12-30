@@ -31,6 +31,8 @@ export function chainAsked<T>(runId: string, of: Promise<T>): Promise<T> {
   checking.set(runId, mine);
   return of;
 }
+/** The check that is on its way, if one is. */
+export const chainOnItsWay = (runId: string) => checking.get(runId);
 const soon = (ms: number) => new Promise((r) => { window.setTimeout(r, ms); });
 
 /** What the recording's line and list depend on. */

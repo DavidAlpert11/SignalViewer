@@ -6,6 +6,8 @@ import logging
 import math
 import os
 import re
+import threading
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -631,6 +633,29 @@ def _mixer_kind(r: Dict, kind: str):
             for row in r["table"]:
                 if row["stage"] == "mixer" and row["element"] == "type":
                     row["status"], row["why"] = el["status"], el["why"]
+
+
+_CHAINS: "OrderedDict[Any, Dict]" = OrderedDict()
+_CHAIN_WAIT: Dict[Any, threading.Lock] = {}
+
+
+def chain_kept(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", model_path: Optional[str] = None, profile: Optional[str] = None) -> Dict:
+    """`run_chain`, worked out once for a recording as it is now: a file that opens is asked for it by its map, the line over it, its list of
+    departures and its history, side by side - whoever comes second waits for the first one's answer. Read, never changed, by who gets it."""
+    from app import thresholds
+    from app.departures import as_it_is
+    from svcore import autocheck
+    run = store.get(rid).run
+    lim = thresholds.for_run(store, rid, opts)
+    model = model_path or ch.find_model_file(run.beside or (run.file_path if not run.file_path.startswith("python:") else None))
+    key = (*as_it_is(store, rid), lang, repr(lim["values"]), repr(lim.get("changed")), profile or "", repr(autocheck.user_profiles()) if profile else "", model, os.path.getmtime(model) if model and os.path.isfile(model) else 0)
+    with _CHAIN_WAIT.setdefault(key, threading.Lock()):
+        got = _CHAINS.get(key)
+        if got is None:
+            got = _CHAINS[key] = run_chain(store, rid, opts, lang, model_path, False, profile)
+            while len(_CHAINS) > 16:
+                _CHAIN_WAIT.pop(_CHAINS.popitem(last=False)[0], None)
+    return {**got, "answer": dict(got["answer"])} if got.get("answer") else dict(got)          # (the route adds what stands out to the answer)
 
 
 def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", model_path: Optional[str] = None,

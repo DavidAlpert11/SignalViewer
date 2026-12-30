@@ -1154,7 +1154,7 @@ class ChainRequest(BaseModel):
 async def chain_check(req: ChainRequest):
     """N16: one file's guidance-navigation-control chain end to end - what each stage is recorded as (from the names) and
     whether it is sound (app/reportparts_chain.run_chain; svcore/chain.py: the checks)."""
-    from app.reportparts_chain import run_chain
+    from app.reportparts_chain import chain_kept
     if req.runId not in store.runs:
         fail(404, f"No open file {req.runId!r} - was it closed?")
     if req.model and not os.path.isfile(req.model):
@@ -1163,7 +1163,7 @@ async def chain_check(req: ChainRequest):
         def work():
             from app.departures import front, kept
             from app.stage_cards import agree
-            r = run_chain(store, req.runId, req.opts, req.lang, req.model, False, req.profile)
+            r = chain_kept(store, req.runId, req.opts, req.lang, req.model, req.profile)
             if r.get("answer"):                          # the line over the map and the report's first screen: one answer (app/departures.py)
                 r["answer"]["front"] = front(store, req.runId, req.lang, r)
                 r = agree(r, kept(store, req.runId, req.lang), req.lang)

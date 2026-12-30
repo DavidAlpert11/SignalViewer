@@ -415,7 +415,7 @@ export default function OverviewStrip() {
       {/* FR2: while a demo's line is up it is the row above the track - the run at a glance comes back when it goes */}
       {!demoUp && <div className="ov-head" title={clusters.length > 0 || rows.length > 0 ? t("ovPickHint") : undefined}>
         {files.length > 1 ? (
-          <select className="ov-file" value={rid} onChange={(e) => { const id = e.target.value; setChosen(id); useApp.setState({ stripSel: null }); if (tab.check) void import("../showRecording").then((m) => m.showRecording(id)); }} aria-label={t("ovFile")} title={t("ovFileWhich")}>
+          <select className="ov-file" value={rid} onChange={(e) => { const id = e.target.value; setChosen(id); useApp.setState({ stripSel: null }); if (tab.check) void import("../showRecording").then((m) => m.showRecording(id, true)); }} aria-label={t("ovFile")} title={t("ovFileWhich")}>
             {files.map((f) => <option key={f.id} value={f.id}>{ltr(fileLabel(runs, f.id), lang)}</option>)}
           </select>
         ) : <bdi className="ov-name">{fileLabel(runs, rid!)}</bdi>}

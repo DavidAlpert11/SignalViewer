@@ -196,6 +196,40 @@ function isChain(run: RunInfo): boolean {
   });
 }
 
+/** Which of a run's objects its map opens with, and what its navigation is compared with (null: not known, or nothing was said). */
+function shownFirst(run: RunInfo, cands: Candidate[], ch: ChainResult | null): { objs: Candidate[]; ref: string | null } {
+  const flown = cands.some((c) => c.cls === "truth" || c.cls === "navigation");
+  // ... except the receiver the navigation is compared with where there is no truth: what is said over the map is on it
+  const ref = (ch?.answer?.said ? ch.answer.ref : null) ?? null;
+  // ... and one that the headline accuses: a map that says "gnss is late" shows the gnss
+  const named = new Set((ch?.answer?.front?.list?.items ?? []).slice(0, 1).flatMap((q) => q.signals.map((n) => `${run.id}/${n}`)));
+  return { objs: cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref || [c.picks.lat, c.picks.px].some((p) => p && named.has(p.id))), ref };
+}
+
+/** The map can be drawn before the run is checked: every object has a place of its own in the recording. One that hangs on a start
+ *  written elsewhere waits for the check, which says how high that start is. */
+const placedAlready = (run: RunInfo) => {
+  const cands = detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c));
+  return cands.length > 0 && !cands.some((c) => c.origin);
+};
+
+/** The check's answer on a map that was drawn before it: what the heights are above, the receiver it speaks of, the pair it compares. */
+async function settleRunMap(run: RunInfo, ch: ChainResult, tabId: string): Promise<void> {
+  const plotNow = () => useApp.getState().ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.objects?.length);
+  const plot = plotNow();
+  if (!plot) return;                                       // closed, or emptied, meanwhile
+  const cands = detectObjects(run).candidates.filter(addable), { objs, ref } = shownFirst(run, cands, ch);
+  // only what the answer speaks of and the first picture had not: an object a person took off meanwhile is not put back
+  const before = new Set(shownFirst(run, cands, null).objs), more = objs.filter((c) => !before.has(c) && !isAdded(c, plot, derivedSignals()));
+  if (more.length) await addFoundObjects(more, plot.id);
+  if (!plotNow()) return;
+  pairRefNav(plot.id, cands, ref, ch.answer?.nav[0]?.name);
+  const ref0 = ch.answer?.heights?.ref;
+  if (ref0 === "home" || ref0 === "ground") useApp.getState().commit((ws) => {
+    for (const o of ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.id === plot.id)?.objects ?? []) if (o.lat.startsWith(`${run.id}/`)) { if (ref0 === "home") o.altRef = "home"; else o.alt = null; }
+    return ws; });
+}
+
 /** The map of a run in a tab of its own (null: nothing in it has a place). */
 async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string | null> {
   const L = useApp.getState().lang;
@@ -209,12 +243,7 @@ async function drawRunMap(run: RunInfo, ch: ChainResult | null): Promise<string 
   const nowhere = !cands.length && !!ch?.plan.unplacedLocal?.length;
   if (nowhere) cands.push(...detectObjects(run).candidates.filter((c) => (c.pos === "ned" || c.pos === "enu") && !c.origin && !c.badUnit && !onSomeMap(c)).map((c) => ({ ...c, origin: { at: [0, 0, 0] as [number, number, number], via: "", rule: "site" as const } })));
   else if (high?.ref === "home" && high.corner !== undefined) for (const [i, c] of cands.entries()) if (c.origin?.at) cands[i] = { ...c, origin: { ...c.origin, at: [c.origin.at[0], c.origin.at[1], 0] } };
-  const flown = cands.some((c) => c.cls === "truth" || c.cls === "navigation");
-  // ... except the receiver the navigation is compared with where there is no truth: what is said over the map is on it
-  const ref = ch?.answer?.said ? ch.answer.ref : null;
-  // ... and one that the headline accuses: a map that says "gnss is late" shows the gnss
-  const named = new Set((ch?.answer?.front?.list?.items ?? []).slice(0, 1).flatMap((q) => q.signals.map((n) => `${run.id}/${n}`)));
-  const objs = cands.filter((c) => !(flown && c.cls === "receiver") || c.name === ref || [c.picks.lat, c.picks.px].some((p) => p && named.has(p.id)));
+  const { objs, ref } = shownFirst(run, cands, ch);
   let mapTab: string | null = null;
   if (objs.length) {
     if (!isEmptyStart()) actions.addTab();
@@ -260,10 +289,15 @@ export async function placeRun(runId: string): Promise<void> {
 async function endToEnd(run: RunInfo) {
   const st = useApp.getState();
   const L = st.lang;
-  let ch: ChainResult | null = null;
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
-  try { ch = await chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))); } catch { ch = null; }
-  const mapTab = await drawRunMap(run, ch);
+  const asked = chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))).catch(() => null);
+  // 2.0: the picture does not wait for the check (seconds on a long run): it is drawn at once, and the answer is put on it when it comes
+  const early = placedAlready(run) ? await drawRunMap(run, null) : null;
+  const ch: ChainResult | null = await asked;
+  if (!useApp.getState().runs.some((r) => r.id === run.id)) return;      // closed meanwhile
+  if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch } } }));
+  if (early && ch) await settleRunMap(run, ch, early);
+  const mapTab = early ?? await drawRunMap(run, ch);
   // a person who went to another tab meanwhile - of this recording or another - is not brought back: the tabs are made, and stand.
   // Where they are is asked right before tabs are made, not remembered from earlier: they may have gone on from there
   const here = () => activeTab(useApp.getState().ws).id;
@@ -273,7 +307,6 @@ async function endToEnd(run: RunInfo) {
   await navigationCheck(run, ch, () => { made = true; kept = theirs(); });
   if (kept) actions.switchTab(kept);
   else if (made) mine = here();
-  if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch! } } }));
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
   if (ch && tabs.length) await turnsDrawn(tabs, ch);
   const go = theirs() ?? mapTab;

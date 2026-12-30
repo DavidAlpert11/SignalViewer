@@ -73,6 +73,8 @@ export function EmptyPlotSuggestions() {
   const t = useT();
   const suggested = useApp((s) => s.startCard?.template?.id ?? null);
   const picks = useTemplatePicks(suggested);
+  const starting = useApp((s) => s.runs.find((r) => r.id === s.starting)?.name);
+  if (starting) return <div className="plot-empty plot-empty-start" data-tour="templates"><p role="status">{t("emptyPlotStarting", { file: starting })}</p></div>;
   return (
     <div className="plot-empty plot-empty-start" data-tour="templates">
       <p>{t("emptyPlotStart")}</p>

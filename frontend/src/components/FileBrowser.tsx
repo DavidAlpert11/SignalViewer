@@ -282,6 +282,13 @@ export default function FileBrowser() {
     if (saving) { setName(it.name); return; }
     if (picker) close(it.path); else confirm([it.path]);
   };
+  /** Enter on a path that was pasted: a file opens as a folder does, before its suggestion came too; Windows' *Copy as path* puts quotes around it. */
+  const enter = async (text: string) => {
+    const clean = text.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+    const r = await api.completePath(clean, path || null, suggExts).catch(() => null);
+    const file = r?.items.find((x) => !x.dir && (x.path === clean || x.name === clean));
+    if (file) await choose(file); else await go(clean);
+  };
   const tabComplete = async () => {
     const r = await api.completePath(typed, path || null, suggExts).catch(() => null);
     if (!r) return;
@@ -300,7 +307,7 @@ export default function FileBrowser() {
     else if (e.key === "Enter") {
       if (suggAt >= 0 && sugg[suggAt]) choose(sugg[suggAt]);
       else if (sugg.length === 1 && !sugg[0].dir && sugg[0].path === typed) choose(sugg[0]);
-      else go(typed);
+      else void enter(typed);
     }
   };
   /** type-to-filter: letters typed while the dialog (not a text box) has focus filter the folder. */

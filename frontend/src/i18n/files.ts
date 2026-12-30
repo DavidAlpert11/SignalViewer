@@ -604,6 +604,7 @@ export const en = {
   raClose: "Take this line off", raCloseHint: "Take this line off this tab (the plot's ⋯ menu brings it back; for every file: Settings)",
   raMore: "More", raRows: "{n} more rows", foldMore: "The other plots of this step ({n})", raMoreN: "{n} more - and what was looked for", raLess: "Less", raMenu: "What stands out, over the plots",
   raShow: "Show it", raMark: "Show {what} on the map: its mark there has this number",
+  raChecking: "Checking the run: navigation, guidance, control…",
   raNext: "Next: {step}",
   raStep_look: "the recording", raStep_map: "the map", raStep_navigation: "navigation", raStep_sensors: "sensors", raStep_guidance: "guidance", raStep_control: "control",
   raStep_actuators: "actuators", raStep_mixer: "the mixer", raStep_sixdof: "the model", raStep_report: "the report",

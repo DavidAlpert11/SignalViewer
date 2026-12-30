@@ -5,6 +5,7 @@ brings the empty plot back.
     python -m pytest tests/e2e/test_open_drawn.py -q
 """
 import os
+import shutil
 
 import numpy as np
 import pytest
@@ -184,3 +185,56 @@ def test_objects_in_metres_with_a_known_start_open_on_the_map(drawn):
     open_files(pg, "frames.csv", clear=False)
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => p.mode === '3d' && p.objects?.length === 4)", timeout=60000)
     assert S(pg, "s.ws.tabs.length") == 1 and S(pg, "s.ws.tabs[0].name") == "Position"
+
+
+def _run_file(pg):
+    shutil.copy(EX, os.path.join(pg.env["data"], "mission_run.csv"))
+    open_files(pg, "mission_run.csv", clear=False)
+
+
+def test_the_map_is_there_while_the_run_is_still_being_checked(drawn):
+    """2.0: the picture never waits for the check, and the screen says that it is on its way; the answer is put on the same map."""
+    pg = drawn
+    held = []
+    hold = [True]
+    pg.route("**/api/chain", lambda r: held.append(r) if hold[0] else r.continue_())
+    _run_file(pg)
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'map' && t.plots.some(p => (p.objects || []).length >= 3))", timeout=15000)
+    pg.locator(".ra-wait").wait_for()
+    assert held and S(pg, "Object.keys(s.chainOf).length") == 0
+    before = S(pg, "s.ws.tabs[0].plots[0].objects.map(o => o.id)")
+    hold[0] = False
+    for r in held:
+        r.continue_()
+    pg.locator(".run-answer").wait_for(timeout=60000)
+    pg.wait_for_function("window.__sv.state().ws.tabs.length > 4", timeout=60000)
+    assert pg.locator(".ra-wait").count() == 0
+    assert S(pg, "s.ws.tabs[0].plots[0].objects.map(o => o.id)")[:len(before)] == before      # the same map, nothing drawn twice
+    assert S(pg, "s.ws.tabs.filter(t => t.check === 'map').length") == 1
+
+
+def test_only_a_view_that_fits_leaves_other_files_on_the_empty_plot(drawn):
+    pg = drawn
+    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'fit'}})})")
+    pg.wait_for_timeout(300)
+    pg.reload()
+    pg.wait_for_selector(".app")
+    _run(os.path.join(pg.env["data"], "plain.csv"), 0.0, 0.05, 0.0)
+    open_files(pg, "plain.csv", clear=False)
+    pg.locator("[data-testid=chip-auto-report]").wait_for(timeout=20000)              # the empty plot, with its suggestions
+    assert not S(pg, "s.ws.tabs.flatMap(t => t.plots).some(p => p.signals.length)")
+    _run_file(pg)                                                                       # a run with its chain does have a view
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'map')", timeout=60000)
+
+
+def test_a_pasted_path_opens_its_file_at_once(drawn):
+    """Enter right after the paste (the suggestions had not come yet) said "Folder not found"; so did the quotes of Windows' *Copy as path*."""
+    pg = drawn
+    p = os.path.join(pg.env["data"], "pasted run.csv")
+    _run(p, 0.0, 0.05, 0.0)
+    pg.evaluate("window.__sv.setState({ browserOpen: true })")
+    box = pg.locator(".dialog input").first
+    box.wait_for()
+    box.fill(f'"{p}"')
+    box.press("Enter")
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('pasted run'))", timeout=20000)

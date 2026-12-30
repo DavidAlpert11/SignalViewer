@@ -219,6 +219,7 @@ export const en = {
   // RT1: the report templates' examples - what is on screen, then keeping the template
   // W1: the pictures' alternative text (what the picture shows)
   // W3: the empty plot's suggestions
+  emptyPlotStarting: "Preparing the view of {file}…",
   emptyPlotStart: "Click signals in the list to plot them - or start from a view that fits these files:",
   // W4: the start card's next step (one sentence, a link to the panel)
   nextCompare: "Next: compare the {n} files",
