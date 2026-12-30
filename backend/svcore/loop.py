@@ -3479,7 +3479,7 @@ CHANGE_VALUES = 20                 # the values of a removed input listed (for t
 def changes(s: studies.Study) -> Dict[str, Any]:
     """MS-1: what changed in the columns since the earlier rounds, for Next runs to say (and to ask the one thing
     each needs) - never a silent mix:
-    * added:   an input the study varies that earlier rounds' runs were not given - {column, rounds, fill}: `fill`
+    * added:   an input the study varies, or a scenario, that earlier rounds' runs were not given - {column, rounds, fill}: `fill`
                (tables[].fill) is the value those runs had; without it their sets are kept out of the best;
     * removed: an input earlier rounds varied that the study no longer names as one - {column, rounds, values, only}:
                runs that differ only in it now count as one set; `only` (tables[].only) keeps the runs of one value;
@@ -3508,8 +3508,9 @@ def changes(s: studies.Study) -> Dict[str, Any]:
         common = dict(t.rename)
         fill, only = sweeps_common.table_fill(t), sweeps_common.table_only(t)
         mine = [(r.round, p) for r in s.history for p in r.proposals if p.table == t.id]
-        late = set(sweeps_common.late_inputs(s, t, names))
-        for n in names:
+        inputs = list(dict.fromkeys([*names, *sweeps_common.scenario_names(s, t)]))
+        late = set(sweeps_common.late_inputs(s, t, inputs))
+        for n in inputs:
             lack = sorted({k for k, p in mine if own.get(n, n) not in p.values}) if n in late else []
             if lack and not any(x["column"] == n for x in out["added"]):
                 out["added"].append({"column": n, "rounds": lack, "fill": fill.get(n)})

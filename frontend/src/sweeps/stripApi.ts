@@ -32,7 +32,7 @@ export interface Chip {
   not_checked?: string[];
   beside?: { scenarios: number; of: number; best: ChipBest | null; each?: { at: Values; best: ChipBest | null; study: ChipBest | null }[] } | null;
 }
-export interface Cut { code: "older" | "double" | "again" | "excluded" | "where" | "values" | "only" | "other"; n: number; expr?: string; columns?: Record<string, unknown>; left?: Record<string, unknown> }
+export interface Cut { code: "older" | "double" | "again" | "excluded" | "where" | "values" | "before" | "only" | "other"; n: number; expr?: string; columns?: Record<string, unknown>; left?: Record<string, unknown> }
 export interface SaidTable { id: string; name: string; rows: number; no_result?: number; why?: string; missing?: string[] }
 export interface Doubles { both: number; same: number; other: number; repeats: number; inside?: { name: string; rows: number }[]; keep: string | string[]; choices: string[]; said: Said[] }
 export interface ComputedOn {

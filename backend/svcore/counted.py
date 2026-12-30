@@ -386,6 +386,18 @@ def of_runs(df: pd.DataFrame, c: Counting) -> pd.DataFrame:
     return df if keep.all() else df.loc[keep]
 
 
+def in_every_scenario_column(df: pd.DataFrame, c: Counting) -> pd.DataFrame:
+    """MS-2 (owner, 2026-12-30): a scenario column added after some rounds. Their runs have no value for it (none was said, `fill`):
+    once runs that have one are back, a combination is judged by those alone. Counted together, "gust = nothing" was a scenario of
+    its own: asked of every combination, sent to the program as an empty value, and no combination of an earlier round could ever
+    be whole. Till the first of them is back the rows stay, each "made before gust existed"."""
+    cols = [x for x in (c.asked[0] if c.asked else {}) if x in df.columns]
+    if not cols or c.runs is None:
+        return df
+    empty = df[cols].isna().any(axis=1).to_numpy() & (round_numbers(df) >= 0)
+    return df.loc[~empty] if empty.any() and not empty.all() else df
+
+
 def settle(df: pd.DataFrame, c: Counting) -> Tuple[pd.DataFrame, Dict[str, Any]]:
     """Rule O, among the joined tables that count: a combination two of them have, once when the results are the same, else as
     the study says (sweep/doubles.py - what table_match.joined does, on the rows of the ticked ones). (the rows, the facts)"""
@@ -625,7 +637,7 @@ def missing(raw: pd.DataFrame, c: Counting, rows: Rows, every: bool = False) -> 
     return [(w, x) for w, x in last_states(raw, c, rows, on).values() if w in ("failed", "not_run", "unmatched") and x.round not in apart]
 
 
-CUTS = ("older", "double", "again", "excluded", "where", "values", "only", "other")
+CUTS = ("older", "double", "again", "excluded", "where", "values", "before", "only", "other")
 
 
 def _cuts(parts: Sequence[Part], back: int) -> Tuple[int, List[Dict[str, Any]]]:
@@ -637,6 +649,7 @@ def _cuts(parts: Sequence[Part], back: int) -> Tuple[int, List[Dict[str, Any]]]:
         excluded  left out by hand, one by one
         where     *Keep runs where* {expr}
         values    scenario values left out {columns: {name: values kept}} (a study's own: {left: {name: values left out}})
+        before    made before a scenario column of now existed, and its value then was not said
         only      made with another value of an input no longer varied {columns}
         other     read back but not in the table"""
     inside = rows = 0
@@ -807,6 +820,7 @@ def on_tables(trail: Trail, source: Optional[str], left: Sequence[str], judged: 
 _CUT_WORDS = {"older": "{n} rows of the tables were run in the rounds too: the rounds' results count",
               "double": "{n} are in two tables: counted once or as chosen", "again": "{n} were run again: the newest result counts",
               "excluded": "{n} left out by hand", "where": "{n} by *Keep runs where* {expr}", "values": "{n} by values left out of {names}",
+              "before": "{n} made before a scenario was added",
               "only": "{n} made with other values of {names}", "other": "{n} not in the table"}
 
 

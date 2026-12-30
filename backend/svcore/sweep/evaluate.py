@@ -188,6 +188,9 @@ def prepare(table: pd.DataFrame, q: Dict) -> Prepared:
             raise QuestionError("Every table is left out: count at least one.")
     trail = counted.Trail(raw)
     trail.out("-", df)
+    if cnt is not None:
+        df = counted.in_every_scenario_column(df, cnt)
+        trail.out("before", df)
     if cnt is not None and q.get("show") is None:
         df, double = counted.settle(df, cnt)
         trail.out("double", df)

@@ -372,6 +372,64 @@ def test_an_input_added_in_the_middle(tmp_path):
     assert loop.changes(s)["added"] == [{"column": "Kf", "rounds": [1, 2], "fill": 0}]
 
 
+def with_scenarios(path, fill=None, **values):
+    """The study's scenario columns of now, sent to the program; fill: the value the earlier runs had."""
+    def f(d):
+        d["start"]["scenarios"]["T1"] = values
+        d["tables"][0]["roles"].update({c: "scenario" for c in values})
+        d["launcher"]["params_template"] = template(["Kp", "Ki", "Kd", *values])
+        if fill is not None:
+            d["tables"][0]["fill"] = fill
+    edit(path, f)
+
+
+def to_the_end(path):
+    """Rounds until nothing is left, and the last study."""
+    for _ in range(20):
+        n = len(S.load(path).history)
+        s = rounds(path, 1)
+        if len(s.history) == n:
+            return s
+    raise AssertionError("never ended")
+
+
+def asked_of(s, k):
+    return {tuple(p.values.get(c) for c in ("wind", "Kf")) for r in s.history if r.round >= k for p in r.proposals}
+
+
+@pytest.mark.parametrize("before, now, fill", [
+    ({"wind": [0, 5]}, {"wind": [0, 5, 10]}, None),                         # a value more
+    ({"wind": [0, 5]}, {"wind": [0, 5], "Kf": [0, 3]}, None),               # a scenario more, its value then not said
+    ({"wind": [0, 5]}, {"wind": [0, 5], "Kf": [0, 3]}, {"Kf": 0}),          # ... and said
+    ({}, {"wind": [0, 5]}, None)])                                          # the first scenario of the study
+@pytest.mark.parametrize("ended", [False, True])
+def test_scenarios_added_after_rounds(tmp_path, before, now, fill, ended):
+    """MS-2 (the owner, 2026-12-30: "I start rounds with a few scenarios, stop, or a stop condition came, and add another
+    scenario or values to one - will it work?"). The second one sent "Kf = nothing" to the program, the best was never whole,
+    and once every combination had run nothing could go on."""
+    path = make(tmp_path)
+    with_scenarios(path, **before)
+    s = to_the_end(path) if ended else rounds(path, 2)
+    n = len(s.history)
+    assert loop.progress(s)["best"] is not None
+    with_scenarios(path, fill=fill, **now)
+    s = S.load(path)
+    new = [c for c in now if c not in before]
+    assert [x["column"] for x in loop.changes(s)["added"]] == new            # said, and its value then asked for
+    s = rounds(path, 1)
+    assert len(s.history) == n + 1
+    rk = SC.rank(s)
+    combos = int(np.prod([len(v) for v in now.values()]))
+    assert rk["counts"]["feasible"] > 0 and loop.progress(s)["best"] is not None
+    assert all(r["tables"][0]["covered"] == combos for r in rk["rows"] if r["feasible"])
+    s = to_the_end(path)
+    given = {tuple(v if c in now else None for c, v in zip(("wind", "Kf"), x)) for x in asked_of(s, n + 1)}
+    assert all((x[0] is None) == ("wind" not in now) and (x[1] is None) == ("Kf" not in now) for x in given)      # never an empty value
+    assert SC.rank(s)["counts"]["feasible"] > 4
+    if new and fill is None:
+        assert run_pool.summary(s)["remaining"] == 0 and SC.rank(s)["counts"]["values"] == 18
+
+
 def test_an_input_removed_in_the_middle(tmp_path):
     path = make(tmp_path)
     s = rounds(path, 2)

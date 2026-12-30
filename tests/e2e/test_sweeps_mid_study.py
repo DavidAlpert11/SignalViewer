@@ -244,3 +244,23 @@ def test_empty_columns_are_said_and_hidden_in_one_click(pg):
     assert "empty - no value in any run" in row.inner_text() and "the same in every run" not in row.inner_text()
     for n in ("notes", "column 6", "column 7"):                        # left out of the roles: Not used
         assert pg.locator(f"tr[data-col='{n}']").first.get_attribute("data-role") == "ignore"
+
+
+def test_a_scenario_added_after_rounds_goes_on(pg):
+    """MS-2 (the owner, 2026-12-30): stop, add a scenario column in Columns, go on - its earlier value is asked for, the round runs."""
+    import test_mid_study as M
+    from columns_ui import give, new_column
+    _two_rounds(pg, "ms_scenario")
+    _flow(pg, "columns")
+    new_column(pg, "wind")
+    give(pg, "wind", "0, 5", "hold")
+    pg.wait_for_function(f"JSON.stringify({STUDY}.study.start.scenarios.T1?.wind) === '[0,5]'")
+    pg.evaluate("t => window.__svStudy.edit((s) => ({ ...s, launcher: { ...s.launcher, params_template: t } }))", M.template(["Kp", "Ki", "Kd", "wind"]))
+    _flow(pg, "next")
+    pg.wait_for_selector(".ms-added[data-col=wind] .ms-fill")
+    _shot(pg, "scenario")
+    _run_round(pg, 3)
+    last = pg.evaluate(f"{STUDY}.study.history[2].proposals.map((p) => p.values.wind)")
+    assert set(last) == {0, 5} and pg.evaluate(f"!!{STUDY}.loopProgress.best")
+    _flow(pg, "results")
+    pg.wait_for_function("(window.__svSweeps.doc()?.columns ?? []).some((c) => c.name === 'wind')")

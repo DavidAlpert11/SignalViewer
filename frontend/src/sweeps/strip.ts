@@ -105,5 +105,5 @@ export const fromRecordings = (): void => useApp.setState({ area: "recordings", 
 /** What is left out of the calculation by somebody's hand (an assumption's other values are out by what it is). */
 export const cutsOf = (s: StripAnswer, study: Study): Cut[] => {
   const assumed = new Set(assumptionsOf(study));
-  return s.computed_on.cut.filter((x) => !(x.code === "values" && Object.keys(x.columns ?? {}).every((k) => assumed.has(k))) && !["older", "double", "again", "only", "other"].includes(x.code));
+  return s.computed_on.cut.filter((x) => !(x.code === "values" && Object.keys(x.columns ?? {}).every((k) => assumed.has(k))) && !["older", "double", "again", "before", "only", "other"].includes(x.code));
 };

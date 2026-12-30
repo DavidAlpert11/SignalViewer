@@ -161,6 +161,13 @@ def late_inputs(s: studies.Study, t: studies.TableSpec, names: Sequence[str]) ->
     return [c for c in names if c not in owned and any(own.get(c, c) not in p.values for p in mine)]
 
 
+def scenario_names(s: studies.Study, t: studies.TableSpec) -> List[str]:
+    """The table's scenario columns as the study declares them, with the values to run."""
+    start = s.start_plan()
+    said = (start.scenarios.get(t.id) or {}) if start is not None else {}
+    return [c for c, v in said.items() if v and t.roles.get(c) != "local"]
+
+
 def table_fill(t: studies.TableSpec) -> Dict[str, Any]:
     """MS-1 `tables[].fill`: {column: value} - the value an input had in the runs made before it was a column (added in
     the middle of a study: "the earlier runs were made with Kf = 0")."""
@@ -211,7 +218,7 @@ def mid_study(df: pd.DataFrame, t: studies.TableSpec, s: studies.Study) -> pd.Da
     fill = table_fill(t)
     for c, v in fill.items():
         df[c] = df[c].where(df[c].notna(), v) if c in df.columns else v
-    for c in late_inputs(s, t, [p.name for p in s.shared]):
+    for c in late_inputs(s, t, [*(p.name for p in s.shared), *scenario_names(s, t)]):
         if c not in df.columns:
             df[c] = np.nan
     return df
@@ -285,6 +292,8 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
             df = counted.of_runs(df, cnt)
             trail = counted.Trail(raw)
             trail.out("-", df)                               # (a round or a table not counted, a row of no run)
+            df = counted.in_every_scenario_column(df, cnt)
+            trail.out("before", df)
             df, double = counted.settle(df, cnt)
             trail.out("double", df)
             if df.empty:
@@ -334,7 +343,7 @@ def load_tables(s: studies.Study, frames: Optional[Dict[str, pd.DataFrame]] = No
                 v = pd.to_numeric(td.df[c], errors="coerce")
                 if v.notna().sum() * 2 >= td.df[c].notna().sum() > 0:
                     td.df = td.df.assign(**{c: v})
-        td.late = [c for c in late_inputs(s, td.spec, shared) if c in td.df.columns]
+        td.late = [c for c in late_inputs(s, td.spec, [*shared, *scenario_names(s, td.spec)]) if c in td.df.columns]
         if td.counting is not None:            # a set with an empty input is no set, however it came to be empty
             td.late += [c for c in shared if c not in td.late and c not in _branch_columns(s) and td.df[c].isna().any()]
         td.scenarios = [c for c in td.df.columns if td.roles.get(c) == "scenario"]

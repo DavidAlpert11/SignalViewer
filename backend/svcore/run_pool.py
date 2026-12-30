@@ -339,13 +339,15 @@ def axis_of(name: str, p: studies.SearchParam) -> Axis:
 def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = (), ran: bool = False) -> Set[Tuple]:
     """Every set proposed in any round (the table's own names mapped back to the shared ones); but: not in these; ran: only what a program ended for."""
     from svcore import launcher
-    from svcore.sweeps_common import table_fill, table_only
+    from svcore.sweeps_common import scenario_names, table_fill, table_only
     out: Set[Tuple] = set()
     own = {t.id: {c: o for o, c in t.rename.items()} for t in s.tables}
     # MS-1: a run made before an input was added has the value the study gives it (`fill`); one made with another
     # value of an input no longer varied (`only`) is not a set of the study
     fill = {t.id: table_fill(t) for t in s.tables}
     only = {t.id: table_only(t) for t in s.tables}
+    # MS-2: a set run only before a scenario column was added, whose value then nobody said, was not run as the study is now: it can be chosen again
+    asked = {t.id: [c for c in scenario_names(s, t) if c not in fill[t.id]] for t in s.tables}
     out_of = studies.round_choice(s, "left_out")            # B7: a round left out gave nothing - its sets can be run
     for r in s.history:
         if r.round in out_of or r.round in but:
@@ -356,6 +358,8 @@ def taken_sets(s: studies.Study, names: Sequence[str], but: Sequence[int] = (), 
                 continue
             m = own.get(p.table, {})
             if any(p.values.get(m.get(c, c)) is not None and _k(p.values[m.get(c, c)]) != _k(v) for c, v in only.get(p.table, {}).items()):
+                continue
+            if any(m.get(c, c) not in p.values for c in asked.get(p.table, [])):
                 continue
             f = fill.get(p.table, {})
             try:
