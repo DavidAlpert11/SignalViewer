@@ -5,6 +5,7 @@
 name: measure
 on:
   workflow_dispatch:
+  workflow_call:          # TEMPORARY, to try it from a branch
 
 permissions:
   contents: read
