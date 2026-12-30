@@ -1,6 +1,6 @@
 """SWP-3 C (owner, 2026-12-28: "some ready examples like -o to pick ... the first line should be the one one edits, always,
 and under it how a single run of it looks ... the results folder the same way"): the command's line and the results' folder
-always open, ready arguments pressed in and out, *Start from* while there is none, and what each becomes under them."""
+always open, one *Insert* menu, *Start from* while there is none, and what each becomes under them."""
 import os
 
 import pytest
@@ -13,7 +13,6 @@ from test_sweeps_workspace import _field, _flow, _to_sweeps  # noqa: E402
 
 STUDY = "window.__svStudy.state().study"
 SUBMIT = f"(({STUDY}).launcher?.submit ?? []).join(' ')"
-ARG = ".sw-run .su-args .su-arg[data-arg={}]"
 SHOTS = os.environ.get("SV_SHOTS")
 
 
@@ -33,7 +32,7 @@ def _shot(pg, name):
     pg.set_viewport_size({"width": 1440, "height": 900})
 
 
-def test_no_command_yet_start_from_then_ready_arguments_in_and_out(pg):
+def test_no_command_yet_start_from_then_arguments_put_in(pg):
     _to_sweeps(pg)
     pg.locator(".sw-start-nothing").click()
     new_column(pg, "azimuth")
@@ -47,29 +46,24 @@ def test_no_command_yet_start_from_then_ready_arguments_in_and_out(pg):
     pg.locator(".su-ready-cmd[data-preset=params_file]").click()
     pg.wait_for_function(f"{SUBMIT} === 'Program.exe {{{{params_file}}}}'")
     pg.wait_for_selector(".su-ready", state="detached")
-    # pressed: put in at the caret, marked; pressed again: out
+    def put(name):                                                              # an argument of *Insert*, at the caret
+        pg.locator(".su-args .su-ins").click()
+        pg.locator(".menu.ctx button", has_text=name).first.click()
+    # put in at the caret; what is in the line already is not offered again
     box = pg.locator(".sw-run .su-command")
     box.evaluate("e => { e.focus(); e.setSelectionRange(0, 0) }")
-    pg.locator(ARG.format("results_dir")).click()
+    put("results folder")
     pg.wait_for_function(f"{SUBMIT} === 'Program.exe -o {{{{results_dir}}}} {{{{params_file}}}}'")
-    for a in ("results_dir", "params_file"):
-        pg.wait_for_selector(ARG.format(a) + "[aria-pressed=true]")
     assert pg.locator(".cf-marks mark").all_inner_texts() == ["{{results_dir}}", "{{params_file}}"]
-    pg.locator(ARG.format("results_dir")).click()
-    pg.wait_for_function(f"{SUBMIT} === 'Program.exe {{{{params_file}}}}'")
-    pg.wait_for_selector(ARG.format("results_dir") + "[aria-pressed=false]")
-    pg.locator(ARG.format("by_name")).click()
+    pg.locator(".su-args .su-ins").click()
+    offered = pg.locator(".menu.ctx button").all_inner_texts()
+    assert not any("-o {{results_dir}}" in x or "a parameters file" in x for x in offered) and any("-per {{run_index}}" in x for x in offered), offered
+    pg.keyboard.press("Escape")
+    # one example only: the run under the line (ONE-1)
+    assert pg.locator(".su-whole, .sw-run .su-args .su-arg").count() == 0
+    box.evaluate("e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length) }")
+    put("each value by name")
     pg.wait_for_function(f"{SUBMIT}.endsWith('--azimuth {{{{azimuth}}}} --wind {{{{wind}}}}')")
-    assert pg.locator(ARG.format("in_order")).get_attribute("aria-pressed") == "false"
-    pg.locator(ARG.format("by_name")).click()
-    pg.wait_for_function(f"{SUBMIT} === 'Program.exe {{{{params_file}}}}'")
-    # the keyboard: Tab goes program, arguments, then the ready ones; Enter presses, and the focus stays there
-    pg.locator(".sw-run .su-command").focus()
-    pg.keyboard.press("Tab")
-    pg.wait_for_function("document.activeElement?.dataset?.arg === 'results_dir'")
-    pg.keyboard.press("Enter")
-    pg.wait_for_function(f"{SUBMIT}.includes('-o {{{{results_dir}}}}')")
-    pg.wait_for_function("document.activeElement?.dataset?.arg === 'results_dir'")
 
 
 def test_what_a_run_becomes_the_results_folder_and_how_high_it_all_is(pg):
@@ -77,11 +71,8 @@ def test_what_a_run_becomes_the_results_folder_and_how_high_it_all_is(pg):
     _flow(pg, "next")
     pg.wait_for_selector(".rn-program[data-found='1']")
     pg.wait_for_selector(".su-cmds[data-run='1'] .su-cmd")
-    assert pg.locator(".rn-becomes").inner_text() == "Run 1 becomes:"
+    assert pg.locator(".rn-becomes").inner_text() == "For example, run 1:"
     assert "{{" not in pg.locator(".su-cmds .su-cmd").inner_text()
-    # each ready one says what it looks like for run 1
-    pg.wait_for_function(f"/Run 1: -o .*round_1/.test(document.querySelector({ARG.format('results_dir')!r}).title)")
-    assert "{{results_dir}}" in pg.locator(ARG.format("results_dir")).get_attribute("title")
     # what each one became: behind its own button
     assert pg.locator(".su-parts").count() == 0
     pg.locator(".su-parts-open").click()
@@ -120,8 +111,7 @@ def test_the_command_and_the_results_in_hebrew(pg):
     set_language(pg, "he")
     pg.locator(".sw-step-btn[data-flow=next]").click()
     pg.wait_for_selector(".su-cmds[data-run='1'] .su-cmd")
-    assert pg.locator(".rn-becomes").inner_text().startswith("ריצה 1")
-    assert pg.locator(ARG.format("results_dir")).get_attribute("title").startswith("תיקיית התוצאות\n")
+    assert pg.locator(".rn-becomes").inner_text() == "לדוגמה, ריצה 1:"
     assert pg.locator(".rn-results .rn-label").inner_text().startswith("התוצאות נכתבות אל")
     for sel in (".su-command", ".su-program", ".su-cmds .su-cmd", ".su-results-dir"):      # code reads left to right
         assert pg.locator(sel).evaluate("e => getComputedStyle(e).direction") == "ltr", sel

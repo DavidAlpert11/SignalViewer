@@ -48,13 +48,12 @@ run button waits, and a button beside the line puts it right.
 | `{{params_file}}` | the run's parameters file, for a program that reads one |
 | `{{run_id}}`, `{{round}}`, `{{round_dir}}`, `{{study_dir}}` | the run's short name, the round's number, the round's folder, the study's folder |
 
-In *Run ▸ Command* the line is always open: the program, and what follows it. Under it are ready arguments, pressed to put one in at the
-cursor and pressed again to take it out (*results folder*, *each value by name*, *name value pairs*, *a parameters file (JSON)*, *run number* …);
-while there is no argument yet, *Start from:* has whole lines (values as arguments; a parameters file; a wrapper that runs the whole round). Type `{`
-to see what can be put in and what it means; *Insert ▾* holds the rarer ones; *From a template…* takes how a template or another study runs. Each ready argument
-says as you write it and, under that, what it becomes. Under the line stands what the selected run becomes - also before any value is typed, with
-sample values that are said as such - and *What each one became* opens what each `{{…}}` is in it. Once something is typed, *Example of a whole
-command* (with *Use it*) stays at hand. The "?" of a field shows what to write and, apart, what it becomes.
+In *Run ▸ Command* the line is always open: the program, and what follows it. Type `{`
+to see what can be put in and what it means. *Insert ▾* has the usual arguments that are not in the line yet (*results folder*, *each value by name*, *name value pairs*,
+*a parameters file (JSON)*, *run number* …) and every `{{…}}` alone; while there is no argument yet, *Start from:* has whole lines (values as arguments; a parameters
+file; a wrapper that runs the whole round); *From a template…* takes how a template or another study runs. Under the line stands one example: how the selected run
+will look - also before any value is typed, with sample values that are said as such - and *What each one became* opens what each `{{…}}` is in it. The values,
+roles and files of the variables are in *Columns and goal* only. The "?" of a field shows what to write and, apart, what it becomes.
 
 - Each value is one argument, whatever is in it: spaces and quotes never split it and never reach a shell. Numbers keep their full precision, and
   whole numbers are written `30`, not `30.0`.
@@ -84,7 +83,7 @@ not run.
 
 Under it, all open, each part with a "?" beside it:
 
-1. **Command** - the program (typed or *Browse…*; ✓ *found* says it is there) and what follows it, the ready arguments, and *Run 1 becomes:* - the
+1. **Command** - the program (typed or *Browse…*; ✓ *found* says it is there) and what follows it, and *For example, run 1:* - the
    whole real command of the run selected in the table, with a copy button and *What each one became*.
 2. **Starts in** - the folder each run starts in (the program's, unless you choose another), and under the list the folder it means.
 3. **Results go to** - the folder as the study keeps it, the files' names (`*.csv`), whether it is emptied before a round (*Ask* / *Always* /
@@ -158,6 +157,8 @@ the study file, so rounds can be compared; *Measure the scales again* does it on
   of the columns. *Run until a stop condition* tries them once more by itself and does not wait.
 - **A scenario value added later:** the combinations that ran without it are completed in the next round, the best so far first. The line above the table, *+ 4 runs that complete round 2*, is
   ticked; untick it to leave them for later. Until then the best is marked ○ with how many were checked.
+- **A new scenario column after some rounds** (stopped, or ended by a stop condition): add it in *Columns and goal* with its values, and in the command if it names each value. *Run* asks which value the earlier runs were
+  made with. Say it, and they count: only what is missing is run. Leave it empty, and the best is judged by the new runs, which may take the earlier combinations again.
 - **A little different** (90 came back as 90.3): counted under its number, and the table keeps the value that was sent (the other is in `azimuth_returned`).
 - **Most rows do not match:** none of the round is counted, with an example. *Count by number* when the numbers are right and only the inputs are written otherwise; *Leave out* when
   not.

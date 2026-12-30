@@ -1,7 +1,7 @@
 /* SM-E19: the helpers of Run settings' command field - ready commands made from the study, a placeholder put in at the
    caret. */
 import { describe, expect, it } from "vitest";
-import { addSeed, applyPreset, cutMiddle, exampleArgs, inLine, insertArg, isolated, shellPieces, inputNames, insertAt, insertItems, looksLike, pieces, presets, programWord, readyArgs, roundWrites, shownStudy, takeOut } from "./commandPresets";
+import { addSeed, applyPreset, cutMiddle, exampleArgs, inLine, insertArg, isolated, shellPieces, inputNames, insertAt, insertItems, pieces, presets, programWord, readyArgs, roundWrites, seedGiven, shownStudy } from "./commandPresets";
 import { newSetupStudy, runWhere, setParam, setRun, setScenario } from "./setup";
 import type { Study } from "./studyTypes";
 
@@ -50,22 +50,16 @@ describe("ready arguments", () => {
     expect(readyArgs(newSetupStudy("empty")).map((x) => x.id)).not.toContain("by_name");
     expect(readyArgs(setRun(study(), { where: "wrapper" })).map((x) => x.id)).toEqual(["results_dir", "params_files", "envelope"]);
   });
-  it("are marked when in the line, and pressed again come out with their option", () => {
+  it("are known when in the line, whatever the option before them", () => {
     expect(inLine("--out {{results_dir}} -x", of("results_dir"))).toBe(true);
     expect(inLine("-o {{results_file}}", of("results_dir"))).toBe(false);
-    expect(takeOut("-x --out {{results_dir}} -y", of("results_dir"))).toBe("-x -y");
-    expect(takeOut("-v {{param_pairs}}", of("pairs"))).toBe("-v");
-    expect(takeOut("-v -perdata {{param_count}} {{param_pairs}}", of("pairs"))).toBe("-v");
+    expect(inLine("-v {{param_pairs}}", of("pairs"))).toBe(true);
     expect(inLine("-perdata {{param_count}} {{param_pairs}}", of("pairs"))).toBe(true);
-    expect(takeOut("-per {{run_index}} {{params_file}}", of("run_index"))).toBe("{{params_file}}");
     const named = of("by_name"), order = of("in_order");
     expect([inLine(named.piece, named), inLine(named.piece, order)]).toEqual([true, false]);
     expect([inLine(order.piece, named), inLine(order.piece, order)]).toEqual([false, true]);
-    expect(takeOut(`-v ${named.piece}`, named)).toBe("-v");
-    expect(takeOut("-v", named)).toBe("-v");
   });
-  it("show what they look like for a run, and are cut into words and placeholders", () => {
-    expect(looksLike("-o {{results_dir}} {{x}}", { results_dir: "C:/r" })).toBe("-o C:/r {{x}}");
+  it("are cut into words and placeholders", () => {
     expect(pieces("-o {{results_dir}} -x")).toEqual([{ text: "-o ", name: false }, { text: "{{results_dir}}", name: true }, { text: " -x", name: false }]);
   });
 });
@@ -77,11 +71,10 @@ describe("a whole command", () => {
     expect(exampleArgs(mc())).toBe("-o {{results_dir}} -per {{run_index}} -mc 1 -seed {{seed}} -perdata {{param_count}} {{param_pairs}}");
     expect(presets(mc())[0].command).toBe(`Program.exe ${exampleArgs(mc())}`);
   });
-  it("offers the seed as a ready argument only in Monte Carlo, taken out with -mc 1", () => {
+  it("offers the seed as a ready argument only in Monte Carlo", () => {
     expect(readyArgs(study()).map((x) => x.id)).not.toContain("seed");
     const seed = readyArgs(mc()).find((x) => x.id === "seed")!;
     expect(seed.piece).toBe("-mc 1 -seed {{seed}}");
-    expect(takeOut("-a -mc 1 -seed {{seed}} -b", seed)).toBe("-a -b");
   });
   it("gets the seed before -perdata, once", () => {
     const line = "-o {{results_dir}} -perdata {{param_count}} {{param_pairs}}";
@@ -90,6 +83,15 @@ describe("a whole command", () => {
     expect(addSeed("-mc 1 -x")).toBe("-mc 1 -x -seed {{seed}}");
     expect(insertArg(line, "-per {{run_index}}", null).text).toBe("-o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}");
     expect(insertArg(line, "-x", 0).text).toBe(`-x ${line}`);
+  });
+  it("a seed written as a value becomes the run's: never a second -seed", () => {
+    const pasted = "-o {{results_dir}} -mc 1 -seed 123 -per {{run_index}} -perdata {{param_count}} {{param_pairs}}";
+    expect(addSeed(pasted)).toBe(pasted.replace("123", "{{seed}}"));
+    expect(addSeed("--seed=123 {{param_pairs}}")).toBe("--seed={{seed}} {{param_pairs}}");
+    expect(addSeed('-x 1 --random-seed "7"')).toBe("-x 1 --random-seed {{seed}}");
+    expect(addSeed("-seeds 4 -x")).toBe("-seeds 4 -x -mc 1 -seed {{seed}}");          // another option
+    expect(addSeed(addSeed(pasted))).toBe(addSeed(pasted));
+    expect([pasted, addSeed(pasted), "-seeds 4"].map(seedGiven)).toEqual([true, false, false]);
   });
   it("is what is shown as run 1 while nothing follows the program", () => {
     expect(shownStudy(study()).launcher?.submit?.join(" ")).toBe(`Program.exe ${PAIRS}`);

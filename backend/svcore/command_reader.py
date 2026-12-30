@@ -32,7 +32,7 @@ OUT_FLAGS = {"o", "out", "output", "outdir", "outputdir", "outfolder", "outputfo
              "resultsfolder", "resultsfile", "savedir", "saveto", "logdir"}
 # numbers that say how the program runs, not what is studied
 HOW_FLAGS = {"j", "jobs", "threads", "nthreads", "workers", "cores", "procs", "np", "timeout", "verbose", "v", "verbosity", "loglevel", "log", "port",
-             "gpu", "device", "debug"}
+             "gpu", "device", "debug", "mc", "montecarlo"}
 SEED_FLAGS = {"seed", "randomseed", "rngseed"}
 _NUM = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
 _INT = re.compile(r"\d+")

@@ -230,3 +230,10 @@ def test_an_input_with_its_own_argument_is_not_among_the_pairs():
     # pasted again with `per` among the pairs: it is sent there
     d = cr.to_study(cr.read("coolsim -o results -run 1 -perdata 2 per 5 flow 5"), base=d)
     assert "pairs_exclude" not in d["launcher"]
+
+
+def test_the_monte_carlo_options_are_no_inputs():
+    """2026-12-30, the owner's line: `-mc 1` was taken for an input, and varied nothing."""
+    r = cr.read("Program.exe -o stat -mc 1 -seed 123 -per 1 -perdata 2 azimuth 30 distance 1000")
+    assert [c["name"] for c in r["columns"]] == ["azimuth", "distance"]
+    assert r["command"] == ["Program.exe", "-o", "{{results_dir}}", "-mc", "1", "-seed", "123", "-per", "{{run_index}}", "-perdata", "{{param_count}}", "{{param_pairs}}"]

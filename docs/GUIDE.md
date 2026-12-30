@@ -819,8 +819,8 @@ A few words are enough:
 ./Program -o stat/run1 -per 1 -perdata 5 azimuth 45 ../model/config.xml:distance 1500 ../model/config.xml:gain 1 ../model/config.xml:payload 100 wind 0
 ```
 
-A table shows what each word means and what changes from run to run: a new results folder for each round, another number for each run. Correct a row if it
-is wrong. If the program is not found, *Choose the folder…*: the folder you type the line in. The dialog says *is here* when it is the right one.
+The app shows the command it becomes, with a new results folder for each round and another number for each run, and under it how run 1 will look. Something read
+wrong is corrected in the line itself: write `{{name}}` in place of any value that changes. If the program is not found, *Choose the folder…*: the folder you type the line in. The dialog says *is here* when it is the right one.
 
 No line at hand? *Build it with me*: the program, then the names it takes. The command is written as you go.
 
@@ -831,14 +831,14 @@ Later, in *Columns and goal*: the row's *⋯ ▸ The file it is a field of…*.
 
 ### How do I choose the values, and say what is good?
 
-Type them as you say them: `20 to 140 step 20`, `1250, 1500, 1750`, or `20:20:140`. The app shows what it understood ("7 values: 20, 40, 60 ... 140"). For each input say what it is:
+Type them as you say them: `20 to 140 step 20`, `1250, 1500, 1750`, or `20:20:140`. The app shows what it understood ("7 values: 20, 40, 60 ... 140"). For each input say what it is, in *Columns and goal*:
 
 - **It is chosen** - the best value is looked for.
 - **Must hold in all** - every combination runs in all of them, and is judged by the worst.
 - **Assumed** - say which value you count on. The others show what happens if it turns out otherwise.
-- **Stays** - the same in every run.
+- One value alone is the same in every run.
 
-*Continue: Columns and goal* shows a row for each. A new study with no column asks *How do you want to begin?*: type or paste the names, take them from a CSV or Excel file your program wrote, start from a set-up, or *Start from this example*. The top line counts the runs: "504 runs, 7 azimuth × 4 distance × 3 gain × 3 payload × 2 wind".
+Each input of the line is already a row there, with the value and the file it had. A new study with no column asks *How do you want to begin?*: type or paste the names, take them from a CSV or Excel file your program wrote, start from a set-up, or *Start from this example*. The top line counts the runs: "504 runs, 7 azimuth × 4 distance × 3 gain × 3 payload × 2 wind".
 
 The app does not know yet what your program writes. Press **Try one**: it runs once, and *Add them* adds the results it wrote. Before the first run the app asks where to save the study; its rounds are kept beside it. Then, in a result's row: *at most* 30, *Better*: smaller.
 

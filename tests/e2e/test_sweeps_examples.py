@@ -64,7 +64,7 @@ def _monte_carlo(pg):
 
 
 @pytest.mark.parametrize("mc", [False, True])
-def test_the_whole_example_is_at_hand_and_used_in_one_press(pg, tmp_path, mc):
+def test_the_whole_line_to_start_from_and_one_run_of_it(pg, tmp_path, mc):
     _new(pg, ("azimuth", "40, 50"), ("wind", "3"))
     if mc:
         _monte_carlo(pg)
@@ -74,19 +74,16 @@ def test_the_whole_example_is_at_hand_and_used_in_one_press(pg, tmp_path, mc):
     whole = MC if mc else PAIRS
     # nothing typed yet: the whole lines to start from, this one first, with what it becomes; no second line of it
     assert pg.locator(".su-ready-cmd code").first.inner_text().endswith(whole)
-    assert pg.locator(".su-whole").count() == 0
     pg.wait_for_function("/-per 1 (-mc 1 -seed \\d+ )?-perdata 2 azimuth 40 wind 3/.test(document.querySelector('.su-cmds .su-cmd')?.textContent ?? '')")
-    _type(pg, "-x 1")
-    assert pg.locator(".su-whole-args").inner_text() == whole
-    pg.wait_for_function("/-perdata 2 azimuth 40 wind 3/.test(document.querySelector('.su-whole .su-whole-filled')?.textContent ?? '')")
-    # a ready argument says under its name what it becomes in run 1
-    assert "-per 1" in pg.locator(".su-arg[data-arg=run_index] .su-arg-as").inner_text()
-    assert pg.locator(".su-arg[data-arg=seed]").count() == (1 if mc else 0)
-    pg.locator(".su-whole-use").click()
+    pg.locator(".su-ready-cmd").first.click()
     pg.wait_for_function(f"{SUBMIT}.endsWith({whole!r})")
-    pg.wait_for_selector(".su-whole-use:disabled")
+    # ONE-1: the line and one run of it, no second example
+    assert pg.locator(".su-whole, .su-args .su-arg").count() == 0
+    pg.locator(".su-args .su-ins").click()
+    assert not pg.locator(".menu.ctx button", has_text="-seed {{seed}}").count()                      # in the line already, or no Monte Carlo
+    pg.keyboard.press("Escape")
     pg.keyboard.press("Control+z")
-    pg.wait_for_function(f"{SUBMIT}.endsWith('-x 1')")
+    pg.wait_for_selector(".su-ready-cmd")
 
 
 def test_the_seed_is_added_by_the_warnings_press(pg, tmp_path):
@@ -157,10 +154,8 @@ def test_run_1_is_seen_before_any_value_is_typed(pg):
     _field(pg, ".sw-run .su-program", "C:/Tools/bin/Program.exe")
     pg.wait_for_function("!document.querySelector('.su-sample .su-cmd-dim') && document.querySelector('.su-sample')?.textContent.endsWith('-perdata 1 kp 10')")
     assert "{{" not in line.inner_text()
-    # a line to read, not a field; the same values under each ready argument and where the round writes
+    # a line to read, not a field; the same values where the round writes
     assert line.evaluate("e => getComputedStyle(e).borderTopWidth") == "0px"
-    pg.wait_for_function("document.querySelector('.su-arg[data-arg=run_index] .su-arg-as')?.textContent.includes('-per 1')")
-    assert pg.locator(".su-arg[data-arg=run_index] .su-arg-written").inner_text() == "-per {{run_index}}"
     pg.wait_for_selector(".fo-resolved > code")
     assert "{{" not in pg.locator(".fo-resolved > code").inner_text()
     # the "?" of the command: written form, under it what it becomes, and the box clear of the line it explains
@@ -194,7 +189,7 @@ def test_run_1_is_seen_before_any_value_is_typed(pg):
     _field(pg, ".pl-cols tr[data-col='kp'] .pl-text", "1, 2")
     set_kind(pg, "kp", "param")
     pg.locator(".sw-step-btn[data-flow=next]").click()
-    pg.wait_for_function("document.querySelector('.sw-run .su-cmds .rn-becomes')?.textContent === 'Run 1 becomes:'")
+    pg.wait_for_function("document.querySelector('.sw-run .su-cmds .rn-becomes')?.textContent === 'For example, run 1:'")
     pg.wait_for_function("document.querySelector('.su-cmds .su-cmd')?.textContent.endsWith('-perdata 1 kp 1')")
     assert pg.locator(".su-sample").count() == 0
 

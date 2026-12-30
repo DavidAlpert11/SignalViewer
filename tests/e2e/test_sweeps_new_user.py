@@ -9,6 +9,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
+from columns_ui import give  # noqa: E402
 from test_features import env, pg, save_as, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _flow, _to_sweeps  # noqa: E402
 
@@ -30,19 +31,10 @@ def test_words_one_file_name_and_the_press_that_mends_it(pg):
         f.write(PROG)
     _to_sweeps(pg)
     pg.locator(".ss-line").fill(f"{sys.executable} {folder}/cool.py -o results -per 1 -perdata 2 flow 5 material steel")
-    row = pg.locator(".ss-input[data-input=material]")
-    row.locator(".ss-values").fill("steel, copper, aluminium")
-    row.locator("[data-kind=param]").click()
-    pg.wait_for_selector(".ss-input[data-input=material] .rl[data-count='3']")
-    assert row.locator(".rl.error").count() == 0
-    # ... or it stays as it was written: a value that runs, and no step is missing
-    row.locator("[data-kind=stays]").click()
-    flow = pg.locator(".ss-input[data-input=flow]")
-    flow.locator(".ss-values").fill("2, 4, 6")
-    flow.locator("[data-kind=param]").click()
-    pg.wait_for_selector(".ss-go:enabled")
     pg.locator(".ss-go").click()
     pg.wait_for_selector(".pl-cols tr[data-col=material]")
+    # the word stays as it was written: a value that runs, and no step is missing
+    give(pg, "flow", "2, 4, 6", "param")
     pg.wait_for_function("document.querySelector('.pl-in-envelope')?.textContent === '3'")
     assert pg.locator("[data-part=setup]").get_attribute("data-missing") == ""
     path = os.path.join(pg.env["out"], "cool.svstudy.json")

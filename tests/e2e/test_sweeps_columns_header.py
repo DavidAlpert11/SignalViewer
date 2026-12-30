@@ -97,7 +97,6 @@ def test_the_program_folder_the_results_folder_and_save_as_in_hebrew(pg, tmp_pat
     folder = _program(pg)
     _to_sweeps(pg)
     pg.locator(".ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat -per 7 -perdata 1 azimuth 40")
-    pg.locator(".ss-input[data-input=azimuth] [data-kind=param]").click()
     pg.locator(".ss-go").click()
     pg.wait_for_selector(".pl-cols tr[data-col=azimuth]")
     _flow(pg, "next")

@@ -23,22 +23,13 @@
 .su-arg[aria-pressed="true"] { border-color: var(--select); background: var(--select-soft); }
 .su-arg[aria-pressed="true"] > :is(.su-arg-name, .su-arg-written)::before, .su-arg[aria-pressed="true"]:not(:has(.su-arg-name, .su-arg-written))::before { content: "✓ "; }
 .su-arg:disabled { opacity: .5; cursor: default; }
-.su-arg.more { border-style: dashed; }
 /* SWP-4: under an argument's name, what it becomes in run 1 */
-.su-args { align-items: stretch; }
 .su-args > .card-meta, .su-args > .linklike { align-self: center; }
-.su-args > .su-arg, .su-results-where > .su-arg { border-radius: var(--r-m); text-align: start; padding-block: 0; padding-inline: var(--sp-1_5); line-height: 1.2; }
+.su-results-where > .su-arg { border-radius: var(--r-m); text-align: start; padding-block: 0; padding-inline: var(--sp-1_5); line-height: 1.2; }
 .su-arg-name { display: block; }
 .su-results-where > .su-arg { display: inline-flex; align-items: baseline; gap: var(--sp-1_5); }
 .su-results-where .su-arg-name::before { white-space: pre; }
 .su-arg-as { display: block; color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.25; white-space: nowrap; }
-.su-arg.more { align-self: center; }
-.su-whole { display: flex; align-items: baseline; gap: var(--sp-2); min-width: 0; font-size: var(--fs-xs); white-space: nowrap; }
-.su-whole > .card-meta { flex: none; font-size: var(--fs-xs); }
-.su-whole code { flex: 0 1 auto; min-width: 8em; overflow: hidden; text-overflow: ellipsis; color: var(--ink); font-size: var(--fs-xs); }
-.su-whole-filled { color: var(--muted); font-family: var(--mono); font-size: var(--fs-xs); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-.su-whole .su-whole-filled { flex: 1 1 8em; }
-.su-whole-use { flex: none; font-size: var(--fs-s); order: 0; }
 .su-ready-cmd { display: inline-flex; align-items: baseline; gap: var(--sp-2); max-width: 100%; padding: 2px var(--sp-2); border: 1px solid var(--line-strong); border-radius: var(--r-s);
   background: var(--panel); color: var(--ink); font: inherit; cursor: pointer; text-align: start; }
 .su-ready-cmd:hover { background: var(--panel-2); }
@@ -72,11 +63,9 @@
 .su-becomes > .su-cmd { border: 0; background: transparent; padding-inline: 0; }
 .su-cmd-dim { color: var(--muted); opacity: .7; }
 .su-arg-written { display: block; font-family: var(--mono); font-size: var(--fs-xs); line-height: 1.25; white-space: nowrap; }
-.su-whole { flex-wrap: wrap; row-gap: 0; }
 .su-starts-run { min-width: 0; }
 .fh-becomes { overflow-wrap: anywhere; font-size: var(--fs-s); }
 .fh-box[data-fit="clip"] { overflow: auto; }
-.su-args > .su-arg { display: flex; flex-direction: column; justify-content: space-between; align-self: stretch; }
 .su-arg-written { font-family: inherit; }
 .su-arg-written > bdi { font-family: var(--mono); }
 .su-arg-written > .su-arg-name { display: inline; }

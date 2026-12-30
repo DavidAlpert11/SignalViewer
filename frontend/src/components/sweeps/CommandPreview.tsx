@@ -13,7 +13,7 @@ import { studyApi } from "../../sweeps/studyApi";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 import { useCommands } from "../../sweeps/commands";
 import { restText, setRest, splitProgram, wholeCommand } from "../../sweeps/program";
-import { addSeed, shownStudy } from "../../sweeps/commandPresets";
+import { addSeed, seedGiven, shownStudy } from "../../sweeps/commandPresets";
 import { CommandText } from "./CommandText";
 import { fixOnePlace, planGoal, runWhere, setResults, setSource, setSources } from "../../sweeps/setup";
 import { newOutputs } from "../../sweeps/tried";
@@ -25,7 +25,7 @@ import { onlyWritten } from "../../sweeps/writtenRound";
 import { Field } from "./Field";
 import { FieldHelp, ReadLine } from "./FieldHelp";
 import { CommandLine, FieldChecks } from "./CommandLine";
-import { ReadyArgs } from "./CommandTools";
+import { InsertRow } from "./CommandTools";
 import type { CommandPreview as Preview, TryRun } from "../../sweeps/studyTypes";
 import { Example } from "./Example";
 
@@ -37,12 +37,12 @@ const WORDS = new Set(["param_pairs", "param_count", "results_dir", "results_fil
 function Unsent({ names, k }: { names: string[]; k: number }) {
   const t = useT();
   const said = useCheck(k)?.checks.find((c) => c.code === "unsent")?.args?.columns;
-  const mc = useStudyPanel((x) => x.study?.monte_carlo);
+  const mc = useStudyPanel((x) => x.study?.monte_carlo), fixed = useStudyPanel((x) => !!x.study && seedGiven(restText(x.study)));
   const rest = names.filter((n) => !Array.isArray(said) || !said.includes(n));
   const seed = !!mc && names.includes(mc.column ?? "seed");
   return <>
     {!!rest.length && <ReadLine said={{ code: "unsent", args: { columns: rest } }} area="check" />}
-    {seed && <button type="button" className="btn outline sm su-add-seed" onClick={() => editStudy((x) => setRest(x, addSeed(restText(x))))}>{t("rxAddSeed")}</button>}
+    {seed && <button type="button" className="btn outline sm su-add-seed" onClick={() => editStudy((x) => setRest(x, addSeed(restText(x))))}>{t(fixed ? "rxOwnSeed" : "rxAddSeed")}</button>}
   </>;
 }
 
@@ -87,7 +87,7 @@ function SampleLine({ k, copy }: { k: number; copy: (text: string) => void }) {
   </>;
 }
 
-/** The command: the line that is edited, the ready arguments, and under them what the run selected in the table becomes -
+/** The command: the line that is edited, and under it what the run selected in the table becomes -
  *  the real line as it is started, with what is wrong. *What each one became* opens the {{...}} and their values there.
  *  n: the run's number (undefined: the round's first); off: it is unticked; tag: what the runs were made of (asked again
  *  when it changes); say: why there is no run to show. */
@@ -117,7 +117,7 @@ export function CommandRow({ k, view, n, off, tag, say, none }: { k: number; vie
       <span className="rn-label">{t("rxCommand")} <FieldHelp field="command" onPut={(v) => editStudy((x) => wholeCommand(x, v))} /></span>
       <div className="rn-value">
         <CommandLine k={k} onCaret={(at) => { caret.current = at; }} />
-        <ReadyArgs k={k} caret={() => caret.current} onCaret={(at) => { caret.current = at; }} />
+        <InsertRow caret={() => caret.current} onCaret={(at) => { caret.current = at; }} />
         <div className="su-becomes">
           {there ? <>
             <span className="rn-becomes">{label}{(view === "sent" || off) && <span className="card-meta"> {t(view === "sent" ? (written ? "rxWasWritten" : "rxWasSent") : "rxNotTicked")}</span>}</span>

@@ -70,3 +70,20 @@ def part(pg, name):
         card.locator(".ec-part-btn").click()
         pg.wait_for_selector(f".ec-part[data-part={name}][data-open='1']")
     return card
+
+
+def give(pg, col, values=None, kind=None):
+    """An input's values typed in its row, and what it is - the one place for both (ONE-1). A second value makes the row ask what the input is: answered."""
+    row = f".sw-goal-table tr[data-col='{col}']"
+    pg.wait_for_selector(row)
+    if values is not None:
+        box = pg.locator(f"{row} input.pl-text")
+        box.fill(values)
+        box.press("Enter")
+    if kind:
+        asked = pg.locator(f"{row} [data-ask=kind] [data-k='{kind}'], {row} [data-ask=kind] [data-kind='{kind}']")
+        pg.wait_for_timeout(500)
+        if asked.count():
+            asked.first.click()
+        else:
+            set_kind(pg, col, kind)

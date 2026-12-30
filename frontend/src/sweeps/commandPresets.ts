@@ -77,32 +77,13 @@ const NAME = /\{\{\s*([^{}]*?)\s*\}\}/g;
 const namesIn = (word: string): string[] => [...word.matchAll(NAME)].map((m) => m[1]);
 /** an option before a value (`-o`, `--wind`), not one that carries a placeholder of its own */
 const isFlag = (w: string | undefined): boolean => !!w && /^-/.test(w) && !w.includes("{{");
-/** The words of the line that are this argument: for each of its placeholders, where it stands (with the option before
- *  it). null: one of them is not in the line. A value by its name and a value in its order are told apart by the option.
- *  The pairs are there with their placeholder alone; the count and the option before them go with them. */
-function wordsOf(words: string[], r: Ready): Set<number> | null {
-  const out = new Set<number>();
-  const pairs = r.id === "pairs";
-  for (const name of namesIn(r.piece)) {
-    const i = words.findIndex((w, k) => namesIn(w).includes(name)
-      && (r.id === "by_name" ? isFlag(words[k - 1]) || /^-.*=/.test(w) : r.id === "in_order" ? !isFlag(words[k - 1]) && !/^-/.test(w) : true));
-    if (i < 0) { if (pairs && name === "param_count") continue; return null; }
-    out.add(i);
-    // the option before it goes with it - but the one before all the values in order is not theirs
-    if (!pairs && r.id !== "in_order" && isFlag(words[i - 1])) out.add(i - 1);
-  }
-  const first = Math.min(...out);
-  if (pairs && words[first - 1] === "-perdata") out.add(first - 1);
-  if (r.id === "seed") { const at = words.indexOf("-mc"); if (at >= 0 && words[at + 1] === "1") { out.add(at); out.add(at + 1); } }
-  return out;
+/** Every placeholder of this argument is in the line (the pairs' alone is enough: their count is optional). A value by its
+ *  name and a value in its order are told apart by the option before it. */
+export function inLine(rest: string, r: Ready): boolean {
+  const words = splitCommand(rest);
+  return namesIn(r.piece).every((name) => (r.id === "pairs" && name === "param_count") || words.some((w, k) => namesIn(w).includes(name)
+    && (r.id === "by_name" ? isFlag(words[k - 1]) || /^-.*=/.test(w) : r.id === "in_order" ? !isFlag(words[k - 1]) && !/^-/.test(w) : true)));
 }
-export const inLine = (rest: string, r: Ready): boolean => wordsOf(splitCommand(rest), r) !== null;
-export function takeOut(rest: string, r: Ready): string {
-  const words = splitCommand(rest), at = wordsOf(words, r);
-  return at ? joinCommand(words.filter((_w, i) => !at.has(i))) : rest;
-}
-/** What an argument looks like in a run: each placeholder by its value there; one with no value yet stays. */
-export const looksLike = (piece: string, values: Record<string, string>): string => piece.replace(NAME, (m, n: string) => values[n] ?? m);
 
 /** The line cut into what is a placeholder and what is not (the field's coloured words). */
 export const pieces = (text: string): { text: string; name: boolean }[] =>
@@ -122,9 +103,16 @@ export function insertArg(text: string, piece: string, start: number | null, end
   const tail = start === null && !piece.startsWith("-perdata") ? /(^|\s)-perdata(\s|$)/.exec(text) : null;
   return tail ? insertAt(text, piece, tail.index + tail[1].length) : insertAt(text, piece, start, end);
 }
-/** The line with the seed a Monte Carlo study gives its runs, what is there kept. */
+/** An option that gives a seed, with its value: `-seed 123`, `--seed=123`, `-random_seed "7"` (the names of
+ *  command_reader.py SEED_FLAGS). */
+const SEED_OPTION = /(^|\s)(--?(?:random[-_]?|rng[-_]?)?seed)(=|\s+)("[^"]*"|-?\d\S*|[^\s"-]\S*)(?=\s|$)/i;
+/** The line has a seed of its own: a value, the same in every run. */
+export const seedGiven = (rest: string): boolean => !/\{\{\s*seed\s*\}\}/.test(rest) && SEED_OPTION.test(rest);
+/** The line with the seed a Monte Carlo study gives its runs, what is there kept - but a seed written as a value (a
+ *  pasted `-seed 123`): that one becomes the run's, for a second `-seed` leaves it to the program which one counts. */
 export function addSeed(rest: string): string {
   if (/\{\{\s*seed\s*\}\}/.test(rest)) return rest;
+  if (SEED_OPTION.test(rest)) return rest.replace(SEED_OPTION, "$1$2$3{{seed}}");
   return insertArg(rest, splitCommand(rest).includes("-mc") ? "-seed {{seed}}" : SEED, null).text;
 }
 

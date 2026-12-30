@@ -89,7 +89,7 @@ def test_the_owners_path_from_an_exe_to_a_round_changed_by_hand(pg):
     pg.wait_for_selector(".rt-table tr[data-n='3'][data-changed]")
     pg.wait_for_selector(".rt-said[data-changed='1']")
     pg.wait_for_function("document.querySelector('.su-cmds .su-cmd')?.textContent.includes('-per 3 -perdata 2 azimuth 42 wind 0')")
-    assert "Run 3" in pg.locator(".su-cmds .rn-becomes").inner_text()
+    assert "run 3" in pg.locator(".su-cmds .rn-becomes").inner_text()
     assert pg.evaluate("window.__svStudy.state().study.search.params.azimuth.text") == "10, 20, 30, 40"
     # one unticked, one copied - the copy is the same run until a value changes, and says so
     pg.locator(".rt-table tr[data-n='4'] .rt-tick input").uncheck()

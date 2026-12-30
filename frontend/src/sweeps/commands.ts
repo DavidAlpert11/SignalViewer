@@ -2,10 +2,9 @@
    SM-E19: asked without a command too (the folders the round writes to are known before one is typed), and once for
    the several places that show the same answer (the summary, the command, the folders). */
 import { useEffect, useMemo, useState } from "react";
-import { inFolder, inputNames } from "./commandPresets";
-import { splitProgram, studyPlace } from "./program";
+import { inFolder } from "./commandPresets";
+import { studyPlace } from "./program";
 import { STUDY_EXT } from "./studyFile";
-import { runWhere } from "./setup";
 import { studyApi } from "./studyApi";
 import { useStudyPanel } from "./studyStore";
 import type { CommandPreview as Preview, Study } from "./studyTypes";
@@ -58,19 +57,4 @@ export function useCommands(on = true, round?: number, one?: { view: "next" | "s
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key holds what the answer depends on
   }, [key, path]);
   return { key, hasCmd, ...out };
-}
-
-/** The study with a command that names every placeholder a ready argument uses: what each becomes is asked for at once. */
-function everyName(s: Study): Study {
-  const words = splitProgram(s.launcher?.submit ?? []).program;
-  const names = runWhere(s) === "pc" ? ["results_dir", "results_file", "params_file", "run_index", "param_pairs", ...inputNames(s)] : ["results_dir", "params_files", "envelope"];
-  const { by_number: _b, ...launcher } = s.launcher ?? {};
-  // {{params_file}} is made of a template: any one does for its name (the command line writes the study's own when it is sent)
-  return { ...s, launcher: { ...launcher, params_template: launcher.params_template || "{}", submit: [...(words.length ? words : ["x"]), ...names.map((n) => `{{${n}}}`)] } };
-}
-
-/** What each {{...}} is in run 1 of round `round`, by its name; {} until it is known. */
-export function useSample(round: number): Record<string, string> {
-  const { p } = useCommands(true, round, undefined, everyName, true);
-  return useMemo(() => Object.fromEntries((p?.runs[0]?.parts ?? []).map((x) => [x.name, x.value])), [p]);
 }

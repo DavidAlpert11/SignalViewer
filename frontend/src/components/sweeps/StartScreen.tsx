@@ -47,14 +47,9 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
       setDemoPath(end("smartSweepDemo")); setEnvelopePath(end("runEnvelope")); setGainsPath(xs.find((e) => e.id === "smartSweepDemo")?.paths.find((p) => /drones\.svstudy\.json$/.test(p)) ?? "");
     }).catch(() => {});
   }, []);
-  const typed = (v: string) => {
-    // the rows are another line's now: what was corrected by their number goes; the inputs' answers stay by name
-    setLine((s) => ({ ...s, fixes: {}, later: false }));
-    setText(v);
-  };
   const paste = async () => {
     box.current?.focus();
-    try { const v = undrawn(await navigator.clipboard.readText()).trim(); if (v) typed(v); } catch { /* not allowed here: the box waits for Ctrl+V */ }
+    try { const v = undrawn(await navigator.clipboard.readText()).trim(); if (v) setText(v); } catch { /* not allowed here: the box waits for Ctrl+V */ }
   };
   const menu = (e: React.MouseEvent, items: MenuItem[]) => {
     const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -105,7 +100,7 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
           <h2 className="eyebrow">{t("ssRunTitle")}</h2>
           {!reading && <button className="btn primary sw-start ss-paste" disabled={busy} onClick={() => { void paste(); }}>{t("ssRunPaste")}</button>}
           <textarea ref={box} className="su-in ss-line" dir="ltr" rows={reading ? 1 : 2} value={text} spellCheck={false} aria-label={t("ssRunLabel")} title={t("ssRunLabel")}
-            onChange={(e) => typed(e.target.value)} />
+            onChange={(e) => setText(e.target.value)} />
           <Example say="line" text={t("ssRunPh")} always />
           {reading ? <>
             <button type="button" className="btn ghost sm ss-back" onClick={() => { setText(""); setLine(EMPTY_LINE); }}>{t("ssBack")}</button>

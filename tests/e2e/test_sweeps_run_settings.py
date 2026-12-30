@@ -76,17 +76,20 @@ def test_a_ready_command_a_placeholder_a_set_up_and_the_folders(pg):
     pg.locator(".su-ready-cmd[data-preset=params_file]").click()
     pg.wait_for_function(f"{CMD} === '{{{{params_file}}}}'")
     assert pg.locator(".su-program").input_value() == "Program.exe"
-    # a ready argument in, at the caret, and out again; the study's own columns by name
+    # an argument of Insert, at the caret; the study's own columns by name
     pg.locator(".sw-run .su-command").evaluate("e => { e.focus(); e.setSelectionRange(0, 0) }")
-    pg.locator(".su-arg[data-arg=results_dir]").click()
+    _menu(pg, ".su-ins", "results folder")
     pg.wait_for_function(f"{CMD} === '-o {{{{results_dir}}}} {{{{params_file}}}}'")
-    pg.locator(".su-arg[data-arg=params_file]").click()
+    _field(pg, ".sw-run .su-command", "-o {{results_dir}}")
     pg.wait_for_function(f"{CMD} === '-o {{{{results_dir}}}}'")
-    pg.locator(".su-arg[data-arg=by_name]").click()
+    _menu(pg, ".su-ins", "each value by name")
     pg.wait_for_function(f"{CMD} === '-o {{{{results_dir}}}} --azimuth {{{{azimuth}}}} --distance {{{{distance}}}} --wind {{{{wind}}}}'")
     # Insert: at the caret, with its spaces
+    pg.wait_for_timeout(200)                                                      # (the caret goes after what was put in, a moment later)
     pg.locator(".sw-run .su-command").evaluate("e => { e.focus(); e.setSelectionRange(0, 0) }")
-    _menu(pg, ".su-ins", "The run's number")
+    pg.locator(".su-args .su-ins").click()
+    pg.locator(".menu.ctx button", has_text="A name alone").hover()
+    pg.locator(".menu.ctx button", has_text="The run's number").click()
     pg.wait_for_function(f"{CMD}.startsWith('{{{{run_index}}}} -o {{{{results_dir}}}}')")
     pg.locator(".su-args .su-ins").click()                                   # a column's value, from the submenu
     pg.locator(".menu.ctx button", has_text="One input").hover()
@@ -147,7 +150,7 @@ def test_the_run_screen_has_in_sight_what_fits(pg):
         const all = [...root.querySelectorAll('button, input, select, textarea, a[href], summary')].filter(seen);
         const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let words = 0, big = ['', 0];
         while (walk.nextNode()) { const e = walk.currentNode.parentElement, x = walk.currentNode.textContent.trim(); if (!x || !seen(e)) continue;
-          if (e.closest('.su-arg-as, .su-whole-args, .su-whole-filled')) continue;       // (SWP-4: the examples the owner asked to see are values, not text to read)
+          if (e.closest('.su-arg-as')) continue;       // (SWP-4: the examples the owner asked to see are values, not text to read)
           words += x.split(/\\s+/).length; const s = parseFloat(getComputedStyle(e).fontSize); if (s > big[1]) big = [e.className, s]; }
         return [all.map((e) => e.className || e.ariaLabel || e.tagName), words, big[0]]; }"""
     n, words, biggest = pg.evaluate(measure, "page")

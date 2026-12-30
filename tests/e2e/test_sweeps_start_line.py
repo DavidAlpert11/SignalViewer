@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
-from columns_ui import optimize  # noqa: E402
+from columns_ui import give, optimize  # noqa: E402
 from test_features import env, goto_folder, pg, save_as, set_language  # noqa: E402,F401
 from test_sweeps_workspace import _flow, _to_sweeps  # noqa: E402
 from test_sweeps_flow import _files  # noqa: E402
@@ -36,23 +36,19 @@ def _program(pg):
     return folder
 
 
-def _row(pg, name):
-    return pg.locator(f".ss-input[data-input={name}]")
-
-
 def test_a_pasted_line_up_to_the_first_round(pg):
     folder = _program(pg)
     _to_sweeps(pg)
     assert pg.locator(".sw-starts .sw-start").count() == 3
     pg.locator(".ss-line").fill(sys.executable + LINE)
-    pg.wait_for_selector(".ss-table tr[data-means=run_number]")
-    assert pg.locator(".ss-table tbody tr").evaluate_all("els => els.map((e) => e.dataset.means)") == \
-        ["program", "results_folder", "run_number", "count", "input", "input", "input"]
-    assert "another in every run" in pg.locator(".ss-table tr[data-means=run_number]").inner_text()
-    # what is open is said, and nothing is guessed: the three inputs and where the program is
-    go, still = pg.locator(".ss-go"), pg.locator(".ss-open")
-    assert pg.locator(".ss-kinds").count() == 1 and pg.locator(".ss-input[data-input=azimuth] .ss-kind").count() == 4    # each with its line
-    assert go.is_disabled() and all(x in still.inner_text() for x in ("azimuth", "distance", "wind", "folder"))
+    # ONE-1: the command it became and run 1 of it; no value and no role is asked for here
+    pg.wait_for_selector(".ss-run1")
+    assert pg.locator(".ss-line-out").inner_text().endswith("sim.py -o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}")
+    assert pg.locator(".ss-run1").inner_text().endswith("-per 1 -perdata 3 azimuth 40 distance 1500 wind 0")
+    assert "azimuth, distance, wind" in plain(pg.locator(".ss-vars").inner_text())
+    assert pg.locator(".ss-read input, .ss-read select").count() == 0
+    # where the program is is said, and does not hold the way on
+    assert pg.locator(".ss-where").get_attribute("data-found") == "0" and pg.locator(".ss-go").is_enabled()
     pg.locator(".ss-folder").click()
     goto_folder(pg, pg.env["out"])
     pg.wait_for_selector(".fs-here:has-text('is not in this folder')")
@@ -60,19 +56,14 @@ def test_a_pasted_line_up_to_the_first_round(pg):
     pg.wait_for_selector(".fs-here.yes:has-text('is here')")
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_selector(".ss-where[data-found='1']")
-    # as people say it: a range with no step is asked about, beside the box
-    _row(pg, "azimuth").locator(".ss-values").fill("20-80")
-    pg.wait_for_selector(".ss-input[data-input=azimuth] .rl.warning .rl-fix")
-    _row(pg, "azimuth").locator(".ss-values").fill("20 עד 80 בקפיצות של 20")
-    pg.wait_for_selector(".ss-input[data-input=azimuth] .rl[data-count='4']")
-    _row(pg, "azimuth").locator("[data-kind=param]").click()
-    _row(pg, "distance").locator(".ss-values").fill("1500 ו 2000")
-    pg.wait_for_selector(".ss-input[data-input=distance] .rl[data-count='2']")
-    _row(pg, "distance").locator("[data-kind=param]").click()
-    assert go.is_disabled() and "wind" in still.inner_text() and "azimuth" not in still.inner_text()
-    _row(pg, "wind").locator("[data-kind=stays]").click()
     pg.wait_for_selector(".ss-go:enabled")
-    go.click()
+    pg.locator(".ss-go").click()
+    # each input is in Columns with the value of the line: the values as people say them, and the role, are given there
+    pg.wait_for_selector(".pl-cols tr[data-col=wind]")
+    assert pg.evaluate(f"{STUDY}.study.search.params.azimuth.text") == "40"
+    give(pg, "azimuth", "20 עד 80 בקפיצות של 20", "param")
+    give(pg, "distance", "1500 ו 2000", "param")
+    pg.wait_for_function(f"{STUDY}.study.search.params.distance.values?.length === 2 && !{STUDY}.study.unanswered?.includes('azimuth')")
     # Columns and goal: the inputs with their values, no {{ }} typed by anyone
     pg.wait_for_selector(".sw-flow[data-flow=columns]")
     st = pg.evaluate(f"{STUDY}.study")
@@ -96,19 +87,34 @@ def test_a_pasted_line_up_to_the_first_round(pg):
     assert len([f for f in os.listdir(os.path.join(folder, "stat", "round_1")) if f.startswith("result_")]) == 8                       # each run its own file
 
 
-def test_a_row_is_corrected_and_a_windows_line_is_read(pg):
+def test_a_line_is_corrected_in_the_line_itself(pg):
+    """What the app took for the run's number is an input, and a word that changes: {{name}} written in its place."""
     _to_sweeps(pg)
     pg.locator(".ss-line").fill(r"C:\work\bin>Program.exe --out res --speed 40 --id 3 fast")
-    pg.wait_for_selector(".ss-table tr.unsure")                                # `fast` stands alone: marked, kept as it is
-    row = pg.locator(".ss-table tr", has_text="--id 3")
-    assert row.get_attribute("data-means") == "run_number"
-    row.locator("select").select_option("input")
-    pg.wait_for_selector(".ss-input[data-input=id]")
-    pg.locator(".ss-later").click()                                           # the program is on another machine
-    pg.locator(".ss-keep-rest").click()
-    pg.wait_for_selector(".ss-go:enabled")
+    pg.wait_for_function("document.querySelector('.ss-line-out')?.innerText.endsWith('--speed {{speed}} --id {{run_index}} fast')")
+    pg.locator(".ss-line").fill(r"C:\work\bin>Program.exe --out res --speed 40 --id {{id}} {{mode}}")
+    pg.wait_for_function("document.querySelector('.ss-line-out')?.innerText.endsWith('--speed {{speed}} --id {{id}} {{mode}}')")
+    pg.wait_for_function("document.querySelector('.ss-vars')?.dataset.n === '3'")
+    pg.wait_for_selector(".ss-read .rl")                                      # nothing is the run's number now: said
     pg.locator(".ss-back").click()
     assert pg.locator(".sw-starts .sw-start").count() == 3
+
+
+def test_the_owners_line_monte_carlo_and_values_in_two_files(pg):
+    """2026-12-30: `-mc 1 -seed 123` is no input; with Monte Carlo on, the fixed seed becomes each run's own - not a second one."""
+    folder = _program(pg)
+    _to_sweeps(pg)
+    pg.locator(".ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat -mc 1 -seed 123 -per 1 -perdata 3 azimuth 30 a.xml:distance 1000 b.xml:gain 1")
+    pg.wait_for_function("document.querySelector('.ss-run1')?.innerText.endsWith('-mc 1 -seed 123 -per 1 -perdata 3 azimuth 30 a.xml:distance 1000 b.xml:gain 1')")
+    assert plain(pg.locator(".ss-vars").inner_text()).startswith("Variables: azimuth, distance (a.xml), gain (b.xml).")
+    pg.locator(".ss-go").click()
+    pg.wait_for_selector(".pl-cols tr[data-col=gain]")
+    assert pg.evaluate(f"{STUDY}.study.launcher.sources") == {"distance": "a.xml", "gain": "b.xml"} and pg.locator(".pl-cols tr[data-col=mc]").count() == 0
+    pg.evaluate("window.__svStudy.edit((s) => ({ ...s, monte_carlo: { count: 2 } }))")
+    _flow(pg, "next")
+    pg.locator(".su-add-seed").click()
+    pg.wait_for_function(f"{STUDY}.study.launcher.submit.join(' ').includes('-mc 1 -seed {{{{seed}}}} -per')")
+    assert pg.evaluate(f"{STUDY}.study.launcher.submit.filter((w) => w === '-seed').length") == 1
 
 
 def test_build_it_with_me_writes_the_line(pg):
@@ -119,12 +125,8 @@ def test_build_it_with_me_writes_the_line(pg):
     pg.locator(".ss-build-row .ss-name").first.fill("azimuth")
     pg.locator(".ss-build-row .ss-name").first.press("Enter")
     pg.keyboard.type("wind")
-    _row(pg, "azimuth").locator(".ss-values").fill("20, 40")
-    pg.wait_for_function("document.querySelector('.ss-open')?.innerText.includes('azimuth')")
-    _row(pg, "azimuth").locator("[data-kind=param]").click()
-    _row(pg, "wind").locator(".ss-values").fill("0")
     pg.wait_for_function("document.querySelector('.ss-line-out').innerText.includes('sim.py -o {{results_dir}} -per {{run_index}} -perdata {{param_count}} {{param_pairs}}')")
-    pg.wait_for_function("document.querySelector('.ss-run1')?.innerText.includes('-per 1 -perdata')")
+    pg.wait_for_function("/-per 1 -perdata 2 azimuth \\S+ wind /.test(document.querySelector('.ss-run1')?.innerText)")
     pg.locator(".ss-go").click()
     pg.wait_for_selector(".pl-cols tr[data-col=wind]")
 
@@ -133,7 +135,6 @@ def test_a_template_is_taken_by_its_parts_and_undone(pg):
     folder = _program(pg)
     _to_sweeps(pg)
     pg.locator(".ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat -per 7 -perdata 1 azimuth 40")
-    pg.locator(".ss-input[data-input=azimuth] [data-kind=stays]").click()
     pg.locator(".ss-go").click()
     pg.wait_for_selector(".pl-cols tr[data-col=azimuth]")
     _files(pg, "Save as a template…")
@@ -204,8 +205,8 @@ def test_a_line_pasted_over_the_open_study_keeps_its_goal_and_rounds(pg):
     pg.locator(".ss-paste-dialog .ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat/round_1 -per 7 -perdata 2 azimuth 40 wind 0")
     pg.wait_for_selector(".ss-lost-row[data-lost=gain]")                          # said, and asked
     assert "What rounds ran with it stays" in pg.locator(".ss-lost-row").inner_text()
-    assert "20, 40" in pg.locator("[data-as-study=azimuth]").inner_text()         # not "stays 40": the study's own values
-    _row(pg, "wind").locator("[data-kind=stays]").click()
+    assert "azimuth: as in the study" in plain(pg.locator(".ss-vars").inner_text())          # not 40: the study's own values
+    pg.wait_for_function("document.querySelector('.ss-run1')?.innerText.includes('azimuth 20')")
     assert pg.locator(".ss-go").is_disabled() and "gain" in pg.locator(".ss-open").inner_text()
     pg.locator("[data-lost-do=out]").click()
     pg.locator(".ss-go").click()
@@ -242,12 +243,9 @@ def test_every_round_ends_in_results_by_itself(pg, seconds):
         f.write(SLOW % seconds + PROG)
     _to_sweeps(pg)
     pg.locator(".ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat/round_1 -per 7 -perdata 3 azimuth 40 distance 1500 wind 0")
-    for name, values, kind in (("azimuth", "20 to 100 step 20", "param"), ("distance", "1500, 2000", "param"), ("wind", "0, 5", "hold")):
-        _row(pg, name).locator(".ss-values").fill(values)
-        _row(pg, name).locator(f"[data-kind={kind}]").click()
-    pg.wait_for_selector(".ss-go:enabled")
     pg.locator(".ss-go").click()
-    pg.wait_for_selector(".pl-cols tr[data-col=wind]")
+    for name, values, kind in (("azimuth", "20 to 100 step 20", "param"), ("distance", "1500, 2000", "param"), ("wind", "0, 5", "hold")):
+        give(pg, name, values, kind)
     _flow(pg, "next")
     pg.locator(".su-try").click()                                              # not saved yet: asked where, then tried
     save_as(pg, f"path{seconds}.svstudy.json", pg.env["out"])
@@ -285,19 +283,12 @@ def test_a_folder_of_tables_is_the_tables_and_the_other_way_is_offered(pg, tmp_p
     assert pg.locator(".tp-chip").count() == 0
 
 
-def test_an_assumption_on_the_first_screen_and_where_one_was_after_a_reload(pg):
+def test_an_assumption_and_where_one_was_after_a_reload(pg):
     folder = _program(pg)
     _to_sweeps(pg)
     pg.locator(".ss-line").fill(f"{sys.executable} {folder}/sim.py -o stat/round_1 -per 7 -perdata 3 azimuth 40 distance 1500 wind 0")
-    _row(pg, "wind").locator(".ss-values").fill("0, 5")
-    pg.wait_for_selector(".ss-input[data-input=wind] .rl[data-count='2']")
-    _row(pg, "wind").locator("[data-kind=assume]").click()
-    pg.locator(".ss-keep-rest").click()
-    assert "assumed for" in pg.locator(".ss-open").inner_text() and pg.locator(".ss-go").is_disabled()
-    pg.locator("[data-assumed='5']").click()
     pg.locator(".ss-go").click()
     pg.wait_for_selector(".pl-cols tr[data-col=wind]")
-    assert pg.evaluate(f"{STUDY}.study.assumed") == {"wind": 5}
     pg.locator(".sw-save").click()
     save_as(pg, "wing.svstudy.json", pg.env["out"])
     pg.wait_for_function(f"({STUDY}.path || '').endsWith('wing.svstudy.json')")

@@ -536,23 +536,13 @@
 .sw-welcome .rl { margin: 0; font-size: var(--fs-s); }
 .ss-back { align-self: flex-start; }
 .ss-read { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
-.ss-table { width: 100%; border-collapse: collapse; }
-.ss-table th { text-align: start; color: var(--muted); font-size: var(--fs-s); font-weight: 600; padding: var(--sp-1) var(--sp-2); }
-.ss-table td { border-top: 1px solid var(--line); padding: var(--sp-1_5) var(--sp-2); vertical-align: top; }
-.ss-table td:first-child { width: 26%; overflow-wrap: anywhere; }
-.ss-table td:nth-child(2) { width: 30%; }
-.ss-table code { font-family: var(--mono); font-size: var(--fs-s); }
-.ss-table tr.unsure td { background: color-mix(in srgb, var(--warn) 9%, transparent); }
-.ss-table tr.asks td { background: color-mix(in srgb, var(--focus) 9%, transparent); }
-.ss-means { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
-.ss-means select { font: inherit; max-width: 100%; color: var(--ink); background: var(--raised); border: 1px solid var(--line); border-radius: var(--r-s); padding: 2px var(--sp-1); }
 .su-in.ss-name { width: 10em; font-family: var(--mono); font-size: var(--fs-s); text-align: left; }
-.ss-input { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
-.ss-input-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; }
-.su-in.ss-values { width: 12em; flex: 1 1 9em; font-family: var(--mono); font-size: var(--fs-s); }
 .ss-where { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; overflow-wrap: anywhere; }
 .ss-found { color: var(--ok); }
 .ss-lost { color: var(--warn); }
+.ss-vars { margin: 0; overflow-wrap: anywhere; }
+.ss-read > b { font-size: var(--fs-s); }
+.ss-read > pre { margin: 0; }
 .ss-go-row { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-1); }
 .ss-build { display: flex; flex-direction: column; gap: var(--sp-3); text-align: start; margin-top: var(--sp-3); padding: var(--sp-4); background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-l); }
 .ss-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); }
@@ -605,8 +595,4 @@
 .ex-say { color: var(--muted); }
 .ex-line .ex-text, .ex-box .ex-text { display: inline; margin: 0; font-size: var(--fs-s); font-family: var(--mono); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; padding: 1px var(--sp-1); border-radius: var(--r-s); background: var(--panel-2); color: var(--ink); }
 .ex-btn { margin-inline-start: var(--sp-1); }
-.ss-kinds { display: flex; flex-direction: column; gap: 2px; margin-top: var(--sp-1); }
-.ss-kind { padding: var(--sp-1) var(--sp-2); border: 1px solid var(--line); border-radius: var(--r-s); background: var(--raised); color: var(--ink); font: inherit; font-size: var(--fs-s); text-align: start; cursor: pointer; }
-.ss-kind:hover, .ss-kind:focus-visible { border-color: var(--focus); }
-.ss-assumed { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); font-size: var(--fs-s); }
 .fs-here.yes { color: var(--ok); }
