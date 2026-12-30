@@ -12,18 +12,26 @@
 # A push to main runs it only when asked (owner's request, 2026-11-01: not every push): the last
 # commit's message holds [ci], or Actions -> ci -> Run workflow (`gh workflow run ci`). Pull
 # requests always run it. Otherwise the jobs show as skipped.
+#
+# By hand with `full` (`gh workflow run ci -f full=true`): the whole check on Linux only, at least once a session - one Python, the
+# backend in 4 parts, the whole browser suite in 8 (as nightly.yml), the checks and the numbers. 15 jobs, so no long queue.
 name: ci
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      full:
+        description: "Linux only, everything: the backend and the whole browser suite, in parts"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:                   # a new push to the same branch / pull request stops the old run
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}${{ inputs.full && '-full' || '' }}   # a full run is not stopped by the next push
   cancel-in-progress: true
 
 jobs:
@@ -41,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.9", "3.12"]
+        python: ${{ fromJSON(inputs.full && '["3.12"]' || '["3.9", "3.12"]') }}
     uses: ./.github/workflows/tests.yml
     with:
       systems: '["ubuntu-22.04"]'
@@ -51,11 +59,13 @@ jobs:
     needs: ui
     uses: ./.github/workflows/e2e.yml
     with:
-      parts: '["1/1"]'
+      parts: ${{ inputs.full && '["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8"]' || '["1/1"]' }}
       tests: >-
+        ${{ !inputs.full && '
         tests/e2e/test_fresh_user.py tests/e2e/test_workflows.py tests/e2e/test_file_help_menus.py
         tests/e2e/test_judge_a_run.py tests/e2e/test_story_compare.py
         tests/e2e/test_trust_badges.py tests/e2e/test_data_quality.py tests/e2e/test_event_navigation.py
         tests/e2e/test_less_clutter.py tests/e2e/test_missing_choice.py tests/e2e/test_heuristics.py
         tests/e2e/test_template_tabs.py tests/e2e/test_plot_style.py tests/e2e/test_aligned_plots.py
         tests/e2e/test_tab_band.py tests/e2e/test_settings.py tests/e2e/test_navigation.py
+        ' || '' }}
