@@ -1,5 +1,7 @@
 # Acceptance checks of the agents (each signs the built version only when its own pass)
 
+> Files named here that are no longer in the tree (finished briefs, sketches, reviews): `git show 087c21c:docs/dev/<path>`.
+
 **exe** - 1. Two studies named `study` in two folders, one program, a round in each; reopen the first: same files, best, counts. 2. A new study while another is open: all steps say no runs; after its round 1 only its own. 3. Add `gain` after round 2, answer 0.8, run round 3: Data, Results, report give the same best with `gain` and the same "x of y". 4. A whole-number range and a list, then *near the best*: only whole and only listed values; the button's number = back + failed. 5. Paste the line, ranges, one test run, accept `miss`, reach round 3's Results without typing `{{` or meeting a second columns screen.
 
 **tables** - 1. A, B, C in one dialog; Kp, Ki mine, wind a scenario, limits: tabs 15 / 12 / 16, together 43, never 0. 2. Together: B 7.77 at wind 0, C 8.56 at 5, B 9.62 at 10, no star over all. 3. A alone in a clean app: Kp, Ki, wind are not outputs; three steps; running only in *Run more from the app...*. 4. Work on B, report, save as `three`, reopen: title and *Computed on* say design_B, the study `three`. 5. collected_with_rounds.csv: unticking *in the plot* leaves the best; *in the calculation* changes it when it was in that round; the line says which rounds.

@@ -1,5 +1,7 @@
 # Can a user's AI agent operate all of Sweeps?
 
+> Files named here that are no longer in the tree (finished briefs, sketches, reviews): `git show 087c21c:docs/dev/<path>`.
+
 App 1.62.0, repo at `a69ef74`. *Seen* = I ran it. *Read* = source only. Part 1 used the guide, `--help`, the skill, `docs/agents.md` and the MCP tool list (40 tools) only.
 
 **Short answer: no.** Once a study file exists, an agent can run rounds and read them. It cannot start a study, set the goal or limits, save a set-up, or report on a study. For ready tables, the first answer is an error or misleading.

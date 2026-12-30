@@ -1,6 +1,6 @@
 """GEN 8 (owner, 2026-12-25: "the physics model, the navigation, the control, the guidance: short, to the point, touching the right
 points"): each stage of a run opens with its one answer in the largest text, the small table that proves it and at most two plots;
-the others are a press away. And its budget: how many controls and words a stage's screen may have (docs/dev/reviews/wow/drive.py
+the others are a press away. And its budget: how many controls and words a stage's screen may have (tools/drive.py
 `count`) - a control more on it has to take the place of another."""
 import re
 
