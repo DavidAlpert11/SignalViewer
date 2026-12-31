@@ -18,7 +18,7 @@ One command runs all of it: `python tools/accuracy.py` (to be built in stage 2; 
 | 9 | Difference of two runs on different clocks (max, RMS) | the formula, resampled exactly | 0.5 % of the range |
 | 10 | Stretches of a condition: count, start, length | planted | count exact; edges within one sample |
 | 11 | A one-sample spike in the large file | planted | drawn at every zoom, in every view (100 %) |
-| 12 | The line over a recording: planted faults / quiet recordings | planted at random places and sizes of at least 8 sigma; 300 noise, walk and wave recordings | found 95 %; false at most 1 % of quiet recordings |
+| 12 | The line over a recording: planted faults / quiet recordings | 16 quiet families and 18 of planted faults, 100 recordings each (*Row 12, the wider case*, below) | found 95 % of all, in no family fewer than main (48dade472); false at most 1 % in **every** quiet family |
 | 13 | *Which input did it*: one culprit of 14; two only together | a program with a known answer | no noise: 100 %. Noise 5 % of the gap, 3 seeds: right 95 %, else *cannot tell* - a wrong name at most 1 % |
 | 14 | *Where else*: 50 shapes planted in a wandering signal of 20 M samples, at the default strictness | planted | found 85 %; false at most 5; under 5 s a signal |
 | 15 | Units converted, angles, quaternion to angles | the definition | relative 1e-9; angle 1e-6 degree |
@@ -31,6 +31,23 @@ Time, on 2 cores (a goal, measured with every round):
 | The large file, first open / second open | 15 s / 3 s |
 | Zoom and pan on the large file, 95 % of the answers | 200 ms |
 | An hour of zoom, pan, open and close: memory, and the answers' time at the end against the start | +20 % at most, both |
+
+### Row 12, the wider case
+
+Written 2026-12-31 before any of the code it judges was run on it (an independent reading had found what the first row 12 - noise, walks and waves, 60 s at 50 Hz, one fault - could not see). The recordings: `tools/accuracy_line.py`. 1 - 1000 Hz and 300 - 30 000 samples, both at random; the first row's three families stay as they were.
+
+- **Quiet:** noise, walk, wave, noise that remembers; an ordinary answer to a step (zeta 0.2 - 1, one step and two, one channel and three); a start-up with ringing; a swing that ends or begins (the swing itself may be said, where it is); two or three level changes; a warm-up or drift; press strokes (3, 8, 40); a pump; counters; rounded values.
+- **Faults**, 8 - 40 times the signal's noise, on noise, walks, waves and drifts: one sample, 1 s and long (to a tenth of the recording), each once, 3 and 12 times; each once on a signal with two or three level changes; a supply that dips 0.1 s after, and 0.1 s before, two commands pulse; every column dropping out at once.
+- **Main**, on the same recordings: 31 % of the faults; false in 100 of 100 waves, swings and pumps, 53 counters, 20 press strokes.
+
+Not in it, because it cannot be told from the values alone (said before the run; none of it is judged):
+
+- A fault within the first or last 5 % of the recording: the ends are not looked at (the line says so).
+- What is away for more than a fifth of the recording in all, or 12 times in fewer than 1200 samples: that is how the signal works.
+- A few equal rectangular pulses (a duty cycle of 3 - 12): the very picture of a fault that came 3 or 12 times. They are said, as pulses, with how many.
+- A fault nearer than 3 % of the recording to a level change of the same signal, and a level that comes back to one it had: the first is part of the change, the second is what is looked for.
+- A wave of fewer than 50 samples a cycle under the fault. A fault on a signal of a few whole-number values: read as a state (the line says so).
+- Noise with heavy tails (Student t, 5 degrees): told, not judged.
 
 ## Results
 

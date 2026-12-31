@@ -639,83 +639,32 @@ def _floats(answer, key):
 
 # ------------------------------------------------------------------------------------------------- row 12
 
-KINDS = ("noise", "walk", "wave")
-FS12, N12 = 50.0, 3000
-
-
-def recording(kind, seed):
-    """Three signals of one kind, 60 s at 50 Hz, and the noise (sigma) of each: a walk's is that of its steps."""
-    rng = np.random.default_rng(seed)
-    t = np.arange(N12) / FS12
-    signals, sigma = {}, {}
-    for i in range(3):
-        level, s = rng.uniform(-50, 50), float(np.exp(rng.uniform(np.log(0.05), np.log(5))))
-        if kind == "noise":
-            y = level + s * rng.standard_normal(N12)
-        elif kind == "walk":
-            y = level + np.cumsum(s * rng.standard_normal(N12))
-        else:
-            amp = s * rng.uniform(5, 40)
-            y = level + amp * np.sin(2 * np.pi * rng.uniform(0.05, 1.0) * t + rng.uniform(0, 6.28)) + s * rng.standard_normal(N12)
-        signals[f"s{i + 1}"], sigma[f"s{i + 1}"] = y, s
-    return t, signals, sigma, rng
+# what origin/main (48dade472) finds of each family's 100: never fewer. Run before any of the code it judges was (2026-12-31)
+MAIN12 = {"noise": 44, "walk": 23, "wave": 16, "one sample, once": 52, "one sample, 3 times": 61, "one sample, 12 times": 68, "1 s, once": 21, "1 s, 3 times": 28,
+          "1 s, 12 times": 17, "long, once": 3, "long, 3 times": 7, "long, 12 times": 18, "one sample, beside level changes": 61, "1 s, beside level changes": 24,
+          "long, beside level changes": 4, "0.1 s after two commands pulse": 43, "0.1 s before two commands pulse": 33, "every column drops out": 35}
 
 
 def row12(ctx):
-    count = 12 if ctx.quick else 100                       # of each kind: 300 quiet, 300 with a fault
-    false, where = {k: 0 for k in KINDS}, {}
-    said_false, missed, first, anywhere = [], [], 0, 0
-    found = {k: 0 for k in KINDS}
-    by_len = {"1 sample": [0, 0], "2-10": [0, 0], "11-50": [0, 0], "51-300": [0, 0]}
-    ctx.app                                                # (the product's path first)
-    from app.departures import kept
-    for k, kind in enumerate(KINDS):
-        for j in range(count):
-            t, signals, _, _ = recording(kind, 1000 * k + j)
-            rid = ctx.app.push(f"quiet_{kind}_{j}", t, signals)
-            line = ctx.app.get(f"/api/runs/{rid}/line")
-            if line["n"] or line["short"]:
-                false[kind] += 1
-                said_false.append(f"{kind} seed {1000 * k + j}: \"{line['head']}\"")
-            ctx.app.clear()
-
-            seed = 100_000 + 1000 * k + j
-            t, signals, sigma, rng = recording(kind, seed)
-            sig = f"s{rng.integers(1, 4)}"
-            size = float(np.exp(rng.uniform(np.log(8), np.log(40))))
-            length = int(np.exp(rng.uniform(0, np.log(300.99))))
-            a = int(rng.integers(N12 // 20, N12 - N12 // 20 - length))
-            sign = 1 if rng.random() < 0.5 else -1
-            signals[sig] = signals[sig].copy()
-            signals[sig][a:a + length] += sign * size * sigma[sig]
-            rid = ctx.app.push(f"fault_{kind}_{j}", t, signals)
-            line = ctx.app.get(f"/api/runs/{rid}/line")
-            items = kept(ctx.app.store, rid, "en")["items"]
-
-            def there(q):
-                names = [n for x in [q, *q.get("with", [])] for n in x["signals"]]
-                lo = q.get("t0")
-                # it begins where the fault is (within a second): what is said of the whole recording is no finding of it
-                return sig in names and lo is not None and t[a] - 1.0 <= lo <= t[a + length - 1] + 1.0
-            # what the line says: its first item, and the three it names after it
-            hit = any(there(q) for q in items[:4])
-            first += bool(items) and there(items[0])
-            anywhere += any(there(q) for q in items)
-            bucket = "1 sample" if length == 1 else "2-10" if length <= 10 else "11-50" if length <= 50 else "51-300"
-            by_len[bucket][1] += 1
-            by_len[bucket][0] += hit
-            found[kind] += hit
-            if not hit:
-                missed.append((length, size, f"{kind} seed {seed}: {sig} {sign * size:+.1f} sigma for {length} samples at t={t[a]:.2f} s; line: \"{line['head']}\""))
-            ctx.app.clear()
-    total = 3 * count
-    hits, wrong = sum(found.values()), sum(false.values())
-    missed.sort(key=lambda m: (m[0], -m[1]))              # the shortest and largest first: the smallest example that shows it
-    detail = ", ".join(f"{k} {found[k]}/{count}" for k in KINDS) + "; by length " + ", ".join(f"{b}: {h}/{m}" for b, (h, m) in by_len.items())
-    return [Check("planted faults the line says (its first item or the three after)", f"{100 * hits / total:.1f} % ({detail}; named first {first}, anywhere in its list {anywhere})",
-                  "95 %", hits >= 0.95 * total, missed[0][2] if missed else ""),
-            Check("quiet recordings it speaks of", f"{100 * wrong / total:.1f} % ({', '.join(f'{k} {false[k]}/{count}' for k in KINDS)})", "1 %",
-                  wrong <= 0.01 * total, said_false[0] if said_false else "")]
+    import accuracy_line as al
+    count = 6 if ctx.quick else 100                        # of each family
+    got = al.measure(BACKEND, count)
+    share = lambda n: 100 * n / count                                                                                      # noqa: E731
+    said = {k: sum(bool(q[1]) for q in v) for k, v in got["quiet"].items()}
+    found = {k: sum(q[1] for q in v) for k, v in got["faults"].items()}
+    judged = {k: said[k] for k in al.QUIET}
+    worst_ = max(judged, key=lambda k: judged[k])
+    example = next((f'{worst_} seed {q[0]}: "{q[1]}"' for q in got["quiet"][worst_] if q[1]), "")
+    missed = next((f'{k} seed {q[0]}: "{q[3]}"' for k, v in got["faults"].items() for q in v if not q[1]), "")
+    fewer = [k for k in al.FAULTS if not ctx.quick and found[k] < MAIN12[k]]
+    every = 100 * sum(found.values()) / (count * len(found))
+    first = sum(q[2] for v in got["faults"].values() for q in v)
+    return [Check("planted faults the line says (its first item or the three after)", f"{every:.1f} % ({', '.join(f'{k}: {n}' for k, n in found.items())}, of {count} each; named first {first} of {count * len(found)})",
+                  "95 %", every >= 95, missed),
+            Check("families where main finds more", ", ".join(fewer) or "none", "none", not fewer),
+            Check("quiet recordings it speaks of, the worst family", f"{share(judged[worst_]):.0f} % ({', '.join(f'{k}: {n}' for k, n in judged.items())}, of {count} each)", "1 % of every family",
+                  share(judged[worst_]) <= 1, example),
+            *(Check(f"(said, not judged) quiet, {k}", f"{share(said[k]):.0f} %", "-", True) for k in al.TOLD)]
 
 
 # ------------------------------------------------------------------------------------------------- row 14
