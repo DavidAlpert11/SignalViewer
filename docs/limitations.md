@@ -244,3 +244,4 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
   where the response goes its own way most of the time, or a frozen command it does not close on), said as such; the
   navigation check needs the IMU's accelerometers in the body frame (forward, right, down).
 * *Why are they different?*: a study whose folder is moved or renamed while it searches keeps the mark that says it is running. The command line is refused there until Signal Viewer opens the study in its new place, or is closed.
+* *Why are they different?* with a random program that jumps now and then between far levels (measured: 2 runs in 10, by 70 % of the difference): nearly always *cannot tell*. Of the few answers it does give, up to about 2 in 100 were not right - mostly an input that works the other way was not said.
