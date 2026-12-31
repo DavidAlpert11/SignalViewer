@@ -9,7 +9,7 @@
   What you changed on the map meanwhile stays, and the map stays in front while the check adds its tabs. The check itself is worked out once instead of three or four times. A check that could not be made is said.
 - **On the map, height is seen at once.** A vehicle that left the ground has a curtain from its track down to the ground from the first look, not only from the side, and its highest point says how high above the ground it was.
   From above, where the tracks of two vehicles cross, the height of each is written, the higher first. A car or a boat has none of it. *Tools ▸ Curtain to the ground* takes it off, and what you choose is kept with the map. The report's 3D view shows the same.
-- **A new session's map opens on the drawn map,** calm and much lighter to draw; *Landscape*, the illustrated ground, is one press away in *Map*. A session or a map you chose a ground for keeps it.
+- **A new session's map opens on the drawn map,** calm, much lighter to draw, and now with sharp roads from near too; *Landscape*, the illustrated ground, is one press away in *Map*. A session or a map you chose a ground for keeps it.
 - **The error between two tracks goes from blue to orange,** in place of green to red: everybody can tell the two ends apart. The map, its keys and the report use the same colours.
 - **Fixed: *Alt* on the map is the number on the plot,** and says what it is above: the sea, the start or the ground. A recording whose heights are above its start showed another number on the map (-174.5 m, where the plot had 41 m).
   A flight whose heights begin at 0, beside the Kinneret or the Dead Sea, was drawn 210 m or more above the ground when its file was opened by itself; now it begins on the ground.
