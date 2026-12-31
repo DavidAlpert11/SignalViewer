@@ -51,16 +51,24 @@ changed since, the answer says so. Other files the program reads are not checked
 
 - A and B must first give what was recorded; if not, it stops: something outside the inputs changed.
 - A program with a random **seed** column: A and B also run on two more seeds each (and on others when one fails; under
-  three seeds that gave both, *cannot tell*). With 6 inputs or more the scatter is read from all the mixtures - most
-  inputs do nothing, so theirs repeat A or B - and only the inputs that stand out run again, with A and B, on 4 new seeds,
-  and are judged on those alone. With fewer inputs, the mixtures of an input that seems to matter are measured on the
-  seeds too. No input is named when the difference is small beside the scatter, when single runs land far off, or when
-  too many inputs stand out. Seeds that differ between A and B are one more input, *chance*; the mixtures otherwise hold
-  A's seed. A random program with no seed column does not repeat itself, so the search stops at the first step.
+  three seeds that gave both, *cannot tell*). The inputs that moved something run on more seeds too, each time against A or
+  B on the same seed, until the effect of each is known to within 40 % of the difference or better: up to 11 seeds with 5
+  inputs or fewer, up to 12 new ones with 6 or more. When that is not enough, when the difference is under 3 times the
+  scatter, or when more than 5 of many inputs stand out, the answer is *cannot tell*, with no name. An input that moved
+  nothing beyond the scatter is listed as *within the scatter*.
+- When the seeds of A and B differ, the mixtures hold A's seed. What the other seed did to this pair is shown as *chance*
+  beside the inputs. It is one draw of the scatter, so it is never named as a cause.
+- A random program with no seed column does not repeat itself, so the search stops at the first step.
 - A program with no seed column may still be off now and then: before an input is named, its mixtures run once more. If
   they give something else: *The program does not repeat itself*, and no name.
 - The button says how many runs it takes, and how many more it may add to check a name or when the results scatter.
-- Naming a wrong input is made rare (at most about 1 answer in 100) at the price of saying *cannot tell*.
+- Naming a wrong input is made rare (at most about 1 answer in 100) at the price of saying *cannot tell*. It was measured on
+  programs with a known answer: 2 to 14 inputs, a scatter of 5 to 20 % of the difference, the same at both ends or ten
+  times larger at one of them.
+- While it searches, the study is held: no round and no recording begins in the middle. *Stop* and *Pause* work. If the app
+  is closed in the middle, the search is lost: ask again. The next search clears what it left.
+- The runs of A and B are sent again, so a file your program writes **outside its results folder** and names by its inputs
+  (or always the same) is written over. Such a program is better given `{{run_index}}` for its file's name.
 - A mixture that fails costs one side of one input; if both fail, that input is *not tried*.
 - When the study says how its program records, the two runs that prove the answer are run once more with a recording.
 - Not yet: a farm or a wrapper, two loose files.

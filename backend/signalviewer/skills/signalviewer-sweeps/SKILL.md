@@ -194,8 +194,8 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    `study-why STUDY --runs 12,31 --yes --json` runs mixtures of the two. Say `said.en.head`, `whose` and `lines` as they
    are - never "certain" - with `ran`, and what was not tried; `stale` (the program or values changed since): say it.
    "Matters only together", "either one is enough" and "nearly cancel" are not "did it". `changed`: A or B did not come
-   back, something outside the inputs changed; `cannot_tell`: the gap is inside the scatter between seeds, single runs land
-   far off, or too few seeds gave a result. `no_repeat`: the program gave something else for the same values. One input differs: it is not checked until run (A and B again). The answer stays in the study
+   back, something outside the inputs changed; `cannot_tell`: beside the scatter between
+   seeds no input can be named, or too few seeds gave a result. `no_repeat`: the program gave something else for the same values. One input differs: it is not checked until run (A and B again). The answer stays in the study
    (`study-why STUDY`: the kept ones).
    Two studies (another version of the program, other ranges, another limit): `study-compare STUDY other.svstudy.json --json` -
    `differs` (only what differs), each one's `best`, and `verdict`. Name a better one only when `verdict.better` says it; `verdict.why`

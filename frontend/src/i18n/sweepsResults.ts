@@ -64,7 +64,7 @@ export const en = {
   rec_not_sent: "The command does not send names and values, so {name} would not reach the program. Give the words that make it record.",
   rec_is_input: "{name} is a column of the study already. What makes the program record is not one.", rec_nothing: "No combination was chosen.",
   rec_no_columns: "The combination {values} has no value for {columns}.", rec_many: "{count} runs with a recording: the files can be large.",
-  rec_running: "The study's runs are going. Record when they end.", rec_recording: "Runs of a chosen few (with a recording, or Why are they different) are going. Wait for them, or stop them.",
+  rec_running: "The study's runs are going. Record when they end.", rec_recording: "Runs of a chosen few (with a recording, or of \"Why are they different?\") are going. Wait for them, or stop them.",
   rec_no_recording: "The study has no recording {id}.", rec_no_file: "There is no file {path}.", rec_none_written: "The program wrote no recording in {folder}.",
   // Data
   dvAbove: "{c} {v} or more meets the limits", dvBelow: "{c} {v} or less meets the limits", dvMostAbove: "Most of those from {c} {v} up meet the limits", dvMostBelow: "Most of those up to {c} {v} meet the limits",
