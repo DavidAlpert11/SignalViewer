@@ -20,7 +20,8 @@ Signal = Tuple[np.ndarray, np.ndarray]
 # {any text}  or  a bare name (letters incl. Hebrew, digits, _ . [ ]) - as in the app's formulas.
 # Not right after a digit or a point: the "e3" of 1e3, the "E" of 2.5E-3 and the "_000" of 1_000 are
 # parts of a number (they used to be read as signal names - "missing: e3").
-_TOKEN = re.compile(r'\{([^}]+)\}|(?<![\d.])([A-Za-z_\u0590-\u05FF][\w.\u0590-\u05FF\[\]]*)')
+# (a text in quotes - like(x, "name") - is passed over: none of its words is a signal)
+_TOKEN = re.compile(r'"[^"]*"|\{([^}]+)\}|(?<![\d.])([A-Za-z_\u0590-\u05FF][\w.\u0590-\u05FF\[\]]*)')
 _KEEP = {"t", "pi", "e", "and", "or", "not"}
 # {Mode} == "AUTO": a state's text compared - turned into its code in each file
 _TEXT_CMP = re.compile(r'(\{[^}]+\}|(?<![\d.])[A-Za-z_\u0590-\u05FF][\w.\u0590-\u05FF\[\]]*)\s*(==|!=)\s*"([^"]*)"')
@@ -61,6 +62,8 @@ def resolve(text: str, labels: Callable[[str], Optional[Dict[str, str]]]) -> Tup
 
     def sub(m):
         braced, bare = m.group(1), m.group(2)
+        if braced is None and bare is None:
+            return m.group(0)
         if bare:
             after = body[m.end():].lstrip()
             if bare in _KEEP or (after.startswith("(") and bare in FUNCTION_NAMES):
@@ -114,7 +117,8 @@ def stretches(t: np.ndarray, on: np.ndarray, off: Optional[np.ndarray] = None,
 def evaluate_condition(text: str, read: Callable[[str], Optional[Signal]],
                        labels: Callable[[str], Optional[Dict[str, str]]], align,
                        exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
-                       is_state: Optional[Callable[[str], bool]] = None, end: Optional[float] = None) -> dict:
+                       is_state: Optional[Callable[[str], bool]] = None, end: Optional[float] = None,
+                       shapes: Optional[Dict[str, dict]] = None) -> dict:
     """The condition in one file. `read(name)` -> (time, data) as shown (None: not in this file).
     is_state(name): a state signal (mode, gear, text) - aligned with the value in force (C2): a
     condition on a mode starts when the mode was entered, not halfway to the previous change.
@@ -130,14 +134,14 @@ def evaluate_condition(text: str, read: Callable[[str], Optional[Signal]],
     expr, names = resolve(text, labels)
     sigs: List[Signal] = [x for x in (read(n) for n in names) if x is not None]
     try:
-        t, v = evaluate(expr, sigs, align, holds(names))
+        t, v = evaluate(expr, sigs, align, holds(names), shapes=shapes)
         off = None
         if exit_text.strip():
             x_expr, x_names = resolve(exit_text, labels)
             x_missing = [n for n in x_names if read(n) is None]
             if x_missing:
                 return {"missing": x_missing}
-            xt, xv = evaluate(x_expr, [x for x in (read(n) for n in x_names) if x is not None], align, holds(x_names))
+            xt, xv = evaluate(x_expr, [x for x in (read(n) for n in x_names) if x is not None], align, holds(x_names), shapes=shapes)
             off = align(t, xt, xv) > 0.5 if len(xt) else np.zeros(len(t), bool)
     except FormulaError as e:
         raise ConditionError(str(e)) from None

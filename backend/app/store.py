@@ -17,6 +17,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Set, Tuple
 import numpy as np
 
 from svcore.moving import vehicle_of
+from svcore.naming import SignalNameError, resolve_signal_name
 from svcore import memory
 from svcore.palette import TRACE_COLORS
 from svcore.csv_loader import CSVImportSettings, load_csv
@@ -202,6 +203,8 @@ class Store:
         # user corrected it: "state" (held - the value in force) or "value" (interpolated); absent =
         # detected (is_discrete). Kept in the workspace (ws.readAs) and sent here (/api/read_as).
         self.read_as: Dict[str, str] = {}
+        # flagship 3: the kept shapes like() looks for, by name - the session's, as the page's conditions sent them (a report reads them too)
+        self.shapes: Dict[str, dict] = {}
         # IV perf: the versions of made signals worked out once per moment (`_one_moment`), per thread
         self._overviews: Dict[str, Tuple[str, dict]] = {}        # `overview` of each recording, with what it was made from
         self._vmemo = threading.local()
@@ -549,11 +552,12 @@ class Store:
         return inv.Source(signal=self.signal, signals=signals, discrete=self.is_discrete, derived=list(self.derived),
                           runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span,
                           version=self.version, unit=self.unit_shown,
-                          parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
+                          shapes=self.shapes, parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
                           clock=lambda rid: getattr(self.runs[rid].run, "time_source", None) if rid in self.runs else None)
 
     def evaluate_condition(self, text: str, exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
-                           run_ids: Optional[List[str]] = None) -> Dict[str, dict]:
+                           run_ids: Optional[List[str]] = None, shapes: Optional[Dict[str, dict]] = None) -> Dict[str, dict]:
+        self.shapes.update(shapes or {})
         try:
             return inv.evaluate_condition(self._source(), text, exit_text, min_dur, merge_gap, run_ids)
         except inv.InvestigateError as e:
@@ -600,6 +604,36 @@ class Store:
 
     def suggest_condition(self, sig_ids: List[str], a: float, b: float) -> dict:
         return inv.suggest_condition(self._source(), sig_ids, a, b)
+
+    def places(self, sig: str, a: float, b: float, shape: Optional[dict] = None) -> dict:
+        """flagship 3: {shape, places: [{rid, sig, a, b, r, self}], skipped: [{rid, code}]} - or {code} when there is nothing
+        to look for (state, flat, short, gaps). The marked stretch itself comes first (self), then the most alike."""
+        from svcore import shape as sh
+        rid, name = sig.split("/", 1)
+        try:
+            if rid != DERIVED_ID and self.is_state(sig):
+                return {"code": "state"}
+            made = shape or sh.make(*self.signal(sig), a, b)
+        except sh.ShapeError as e:
+            return {"code": e.code}
+        except KeyError:
+            raise LoadError("This signal is no longer open.") from None
+        found: List[dict] = []
+        skipped: List[dict] = []
+        for other in ([rid] if rid == DERIVED_ID else [r for r in self.order if r != DERIVED_ID]):
+            try:
+                hit = name if other == rid else resolve_signal_name(list(self.runs[other].run.signals), name, other)
+                found += [{"rid": other, "sig": f"{other}/{hit}", "a": p, "b": q, "r": round(r, 4), "self": False}
+                          for p, q, r in sh.find(*self.signal(f"{other}/{hit}"), made, sh.LOOSEST_R)]
+            except (SignalNameError, KeyError):
+                skipped.append({"rid": other, "code": "no_signal"})
+            except sh.ShapeError as e:
+                skipped.append({"rid": other, "code": e.code})
+        mine = [p for p in found if p["rid"] == rid and min(p["b"], b) - max(p["a"], a) > 0.5 * (b - a)]
+        own = mine[0] if mine else {"rid": rid, "sig": sig, "a": a, "b": b, "r": 1.0}
+        own["self"] = True
+        rest = [p for p in found if p is not own and not (p["rid"] == rid and p["a"] < own["b"] and p["b"] > own["a"])]
+        return {"shape": made, "places": [own, *sorted(rest, key=lambda p: -p["r"])], "skipped": skipped}
 
     def lag_between(self, a_id: str, b_id: str, t0: float, t1: float) -> dict:
         return inv.lag_between(self._source(), a_id, b_id, t0, t1)

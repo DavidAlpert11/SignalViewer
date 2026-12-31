@@ -82,7 +82,7 @@ def test_the_investigate_example_is_offered():
     assert "investigate" in ids and [p.rsplit(".", 1)[1] for p in ids["investigate"]] == ["csv"] * 3 + ["json"] * 2
 
 
-def test_find_similar_picks_the_signal_that_is_unusual_inside_the_selection():
+def test_the_suggested_signal_is_the_one_unusual_inside_the_selection():
     """Not the first line of the active plot: of the tab's signals, the one furthest from its
     usual level inside the selection (states left out), with a condition that finds its stretches."""
     import os

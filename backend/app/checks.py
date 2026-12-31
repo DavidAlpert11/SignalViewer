@@ -22,7 +22,10 @@ CC11 - requirements of other kinds (`"kind"`; without one a check is a range, as
       {"kind": "rise", ...  "within": 0.4}, {"kind": "sserror", ... "max": 0.05, "last": 1},
       {"kind": "rate", "signal": "Valve", "max": 40}, {"kind": "track", "signal": "Pos", "ref": "Pos_cmd", "abs": 0.5},
       {"kind": "order", "first": {"signal": "Cmd", "above": 0.5}, "then": {"signal": "Pos", "above": 0.1}}
-(svcore/requirements.py says what each measures.)
+      {"kind": "places", "signal": "Vib", "like": "knock", "at_most": 0}       # or "at_least"; the shape: top "shapes"
+(svcore/requirements.py says what each measures.) The app writes a "places" check without "kind" and with a "during"
+no file has (NEWER): 1.65 and earlier then judge the rest of the file and say this one needs a newer version, instead of
+refusing the whole file for a kind they do not know. Never a silent pass.
 Signal names as in the API (the unit may be left out). The values checked are scale * y + offset,
 as plotted in the app. `"unit"` (OR-N6, optional): the unit the limits are written in - a signal that names another
 unit of the same kind ("Pressure [bar]" against limits in "mbar") is converted; one that names none is compared as it
@@ -51,6 +54,7 @@ class ChecksError(ValueError):
 
 
 CHECKS_NEXT_TO = "checks.json"
+NEWER = "(places like a shape: needs Signal Viewer 2.0)"
 
 
 def checks_file_for(path: str) -> Optional[str]:
@@ -74,6 +78,8 @@ def load_checks(path: str) -> List[dict]:
     items = d.get("checks") if isinstance(d, dict) else d
     if not isinstance(items, list) or not items:
         raise ChecksError(f'{path}: expected {{"checks": [ ... ]}} with at least one check.')
+    shapes = d.get("shapes") if isinstance(d, dict) else None
+    items = [_places_check(c, shapes if isinstance(shapes, dict) else {}) for c in items]
     for i, c in enumerate(items, 1):
         if not isinstance(c, dict) or (not c.get("signal") and c.get("kind") != "order"):
             raise ChecksError(f"{path}: check {i} has no \"signal\".")
@@ -82,10 +88,20 @@ def load_checks(path: str) -> List[dict]:
             raise ChecksError(f"{path}: check {i} ({c.get('name') or c.get('signal') or c.get('kind')}): {bad}.")
         if c.get("names") is not None and not (isinstance(c["names"], dict) and all(isinstance(v, str) for v in c["names"].values())):
             raise ChecksError(f'{path}: check {i}: "names" is the name per language, e.g. {{"he": "..."}}.')
+        if c.get("kind") == "places" and not c.get("_shape"):
+            raise ChecksError(f'{path}: check {i}: there is no shape named "{c.get("like")}" under "shapes" in this file.')
         dur = c.get("during")
         if dur is not None and (not isinstance(dur, dict) or not dur.get("state") or "value" not in dur):
             raise ChecksError(f"{path}: check {i}: \"during\" needs \"state\" and \"value\".")
     return items
+
+
+def _places_check(c: Any, shapes: dict) -> Any:
+    """A check of places like a shape as it is judged: its kind and the shape of its name, without what older versions read."""
+    if not isinstance(c, dict) or not c.get("like") or c.get("kind", "places") != "places":
+        return c
+    out = {k: v for k, v in c.items() if not (k == "hi" or (k == "during" and isinstance(v, dict) and v.get("state") == NEWER))}
+    return {**out, "kind": "places", "_shape": shapes.get(c["like"])}
 
 
 def in_language(checks: List[dict], lang: Optional[str]) -> List[dict]:

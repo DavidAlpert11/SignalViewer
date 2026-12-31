@@ -657,6 +657,7 @@ class ConditionRequest(BaseModel):
     minDur: float = 0.0
     mergeGap: float = 0.0
     runs: Optional[List[str]] = None
+    shapes: Dict[str, dict] = {}             # the session's kept shapes, for like()
 
 
 # REV-S2: My conditions - a library kept in the app's folder (as My places), by signal name: a condition holds on any
@@ -814,7 +815,7 @@ def import_investigations(req: TemplatesFile):
 def condition_eval(req: ConditionRequest):
     """Investigation step 2: where a named condition holds, in each open file (or the ones given)."""
     try:
-        return {"results": store.evaluate_condition(req.text, req.exit, req.minDur, req.mergeGap, req.runs)}
+        return {"results": store.evaluate_condition(req.text, req.exit, req.minDur, req.mergeGap, req.runs, req.shapes)}
     except LoadError as e:
         fail(400, str(e))
 
@@ -894,10 +895,27 @@ class SuggestConditionRequest(BaseModel):
 
 @router.post("/api/condition/suggest")
 def suggest_condition_route(req: SuggestConditionRequest):
-    """"Find similar": the signal most unusual inside the selection, and a condition like it."""
+    """The signal most unusual inside the selection (What changed? takes it as its event), and a condition like it."""
     if req.b <= req.a:
         fail(400, "Put both cursors around the moment (the second after the first).")
     return store.suggest_condition(req.sigs, req.a, req.b)
+
+
+class PlacesRequest(BaseModel):
+    sig: str
+    a: float
+    b: float
+    shape: Optional[dict] = None             # a shape already kept (looked for again): else made from [a, b]
+
+
+@router.post("/api/places")
+def places_route(req: PlacesRequest):
+    """Where else does it look like this? The shape of [a, b] of a signal (svcore/shape.py), looked for in every open
+    file that has a signal of its name - at the loosest the screen offers, which filters by `r` on its own."""
+    try:
+        return store.places(req.sig, req.a, req.b, req.shape)
+    except LoadError as e:
+        fail(400, str(e))
 
 
 class LagRequest(BaseModel):

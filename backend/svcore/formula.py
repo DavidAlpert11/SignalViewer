@@ -15,6 +15,7 @@ Functions:  abs sqrt exp log log10 sin cos tan asin acos atan atan2 sign floor
             deriv(x, v1) / integ(x, v1): of the samples where v1 is 1 (a flag "x updated now").
             ANC: shift unwrap demean detrend bandpass movmin movmax movstd deadband ratelimit hyst zcr envelope
             hypot norm3 dot angle3 cross_x cross_y cross_z quat_norm quat_angle (svcore/sigfuncs.py, svcore/vectors.py).
+            like(x, "name"): 1 on the places that look like a kept shape (svcore/shape.py).
 """
 
 import ast
@@ -37,7 +38,7 @@ _CMP = {ast.Gt: np.greater, ast.Lt: np.less, ast.GtE: np.greater_equal, ast.LtE:
         ast.Eq: np.equal, ast.NotEq: np.not_equal}
 
 
-def _funcs(t: np.ndarray, nan: str = "propagate"):
+def _funcs(t: np.ndarray, nan: str = "propagate", shapes: Optional[Mapping[str, dict]] = None):
     def _updates(x, upd, op):
         """the second argument: a rate in Hz (a number) or a flag signal (1 where x updated)"""
         x = np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape)
@@ -121,6 +122,20 @@ def _funcs(t: np.ndarray, nan: str = "propagate"):
     def wrap360(a):
         return np.asarray(a, dtype=np.float64) % 360.0
 
+    def like(x, name):
+        from svcore import shape as sh
+        kept = (shapes or {}).get(name)
+        if kept is None:
+            raise FormulaError(f'like(): there is no kept shape named "{name}" here.')
+        x = np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape)
+        try:
+            places = sh.find(t, x, kept, float(kept.get("r") or sh.DEFAULT_R))
+        except sh.ShapeError as e:
+            if e.code == "long":                         # a file shorter than the shape has no such place
+                return np.zeros(t.shape)
+            raise FormulaError(f"like(): {e}") from None
+        return sh.on_samples(t, places)
+
     # ANA F7 (Find on a line): moments a condition marks - where it rises / falls (swings larger than a noise band),
     # where its value changes, where it has no value (NaN, or a gap in its samples)
     def rises(x, h=None):
@@ -195,6 +210,7 @@ def _funcs(t: np.ndarray, nan: str = "propagate"):
     }
 
     return {
+        "like": (like, 2),
         "rises": (rises, (1, 2)), "falls": (falls, (1, 2)), "changes": (changes, 1), "missing": (missing, 1),
         "deg": (np.degrees, 1), "rad": (np.radians, 1), "wrap180": (wrap180, 1), "wrap360": (wrap360, 1),
         "q2roll": (q2roll, 4), "q2pitch": (q2pitch, 4), "q2yaw": (q2yaw, 4),
@@ -325,7 +341,12 @@ def check(tree: ast.AST, *, rows: bool, names: Optional[set] = None, funcs: Opti
     any name with __ - whichever formula it is.
     rows=False (a signal formula): the names v0..vN, t, pi, e (`names`) and `funcs` with their arity.
     rows=True (a Sweeps row formula): any other name is a column; text in quotes; x in (a, b); lists for in / bins."""
+    # like(x, "a kept shape's name"): the one text a signal formula takes
+    texts = {id(n.args[1]) for n in ast.walk(tree) if not rows and isinstance(n, ast.Call) and isinstance(n.func, ast.Name)
+             and n.func.id == "like" and len(n.args) == 2 and isinstance(n.args[1], ast.Constant) and isinstance(n.args[1].value, str)}
     for node in ast.walk(tree):
+        if id(node) in texts:
+            continue
         if isinstance(node, ast.Name) and _dunder(node.id):
             raise FormulaError(f"Names with __ are not allowed: {node.id}")
         if isinstance(node, (ast.Expression, ast.Load, ast.operator, ast.unaryop, ast.cmpop)):
@@ -381,12 +402,16 @@ def parse(expr: str, n_vars: int) -> ast.Expression:
     if len(expr) > 2000:
         raise FormulaError("The formula is too long.")
     try:
-        tree = ast.parse(expr.replace("^", "**"), mode="eval")
+        powers = "".join(p if i % 2 else p.replace("^", "**") for i, p in enumerate(_STRINGS.split(expr)))
+        tree = ast.parse(powers, mode="eval")
     except SyntaxError as e:
         raise FormulaError(_syntax_message(expr, e)) from None
     except (RecursionError, MemoryError):
         raise FormulaError(_TOO_DEEP) from None
     check(tree, rows=False, names={f"v{i}" for i in range(n_vars)} | {"t", "pi", "e"}, funcs=_funcs(np.zeros(1)))
+    if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "like"
+           and not (isinstance(n.args[1], ast.Constant) and isinstance(n.args[1].value, str)) for n in ast.walk(tree)):
+        raise FormulaError('like() takes a signal and a kept shape\'s name in quotes: like({Speed}, "name").')
     return tree
 
 
@@ -616,7 +641,8 @@ def bool_op(parts: Sequence[np.ndarray], missing: Optional[Sequence[np.ndarray]]
 
 def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
              holds: Optional[Sequence[bool]] = None, nan: str = "propagate",
-             report: Optional[Dict] = None, turns: Sequence[Optional[float]] = ()) -> Tuple[np.ndarray, np.ndarray]:
+             report: Optional[Dict] = None, turns: Sequence[Optional[float]] = (),
+             shapes: Optional[Mapping[str, dict]] = None) -> Tuple[np.ndarray, np.ndarray]:
     """turns: per signal, the period of an angle that goes through its wrap - deriv() and the filters of it alone take it
     continuous (a heading through north has no jump in its rate).
     signals: [(time, data)] for v0..vN. Returns (time, values) on the samples of the first signal that is not a
@@ -667,7 +693,7 @@ def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
             env[f"v{k}"] = hold_to(t, ts, ys)
         else:
             env[f"v{k}"] = align(t, ts, ys)
-    funcs = _funcs(t, nan)
+    funcs = _funcs(t, nan, shapes)
 
     def ev(node):
         if isinstance(node, ast.Expression):
@@ -700,7 +726,7 @@ def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
                 left = right
             return np.asarray(out, dtype=np.float64)
         if isinstance(node, ast.Call):
-            args = [ev(a) for a in node.args]
+            args = [a.value if isinstance(a, ast.Constant) and isinstance(a.value, str) else ev(a) for a in node.args]
             a0 = node.args[0] if node.args else None
             k = int(a0.id[1:]) if isinstance(a0, ast.Name) and a0.id[:1] == "v" and a0.id[1:].isdigit() else -1
             turn = turns[k] if 0 <= k < len(turns) and node.func.id in ("deriv", "lowpass", "highpass", "smooth", "smooth_s") else None

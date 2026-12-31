@@ -39,6 +39,7 @@ class Source:
     unit: Callable[[str], Optional[str]] = lambda _sid: None
     parts: Callable[[str], List[str]] = lambda _rid: []
     clock: Callable[[str], Optional[str]] = lambda _rid: None
+    shapes: Dict[str, dict] = field(default_factory=dict)          # the kept shapes like() looks for, by name
 
 
 class InvestigateError(ValueError):
@@ -82,7 +83,7 @@ def evaluate_condition(src: Source, text: str, exit_text: str = "", min_dur: flo
             return name in derived and bool(src.discrete(f"{src.derived_run}/{name}"))
         try:
             out[rid] = evaluate(text, read, labels, lambda t, ts, ys: align_to(t, ts, ys, "nearest"), exit_text, min_dur, merge_gap,
-                                is_state, src.end(rid))
+                                is_state, src.end(rid), src.shapes)
         except ConditionError as e:
             out[rid] = {"error": str(e)}
         except KeyError as e:
