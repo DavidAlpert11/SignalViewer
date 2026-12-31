@@ -52,6 +52,7 @@ OWN, SURE_MANY = 0.5, 4        # an input whose own runs scatter more than the r
 ONCE = 3.3                     # an effect may be so many scatters more than one run showed (1 in 2000: of few answers, the lucky ones are more)
 KNOWN = (0.15, 0.22, 0.4)      # an effect not known to this part of the difference: no name. It must be known better at the first looks:
                                # else those answered there are the ones whose scatter looked small by luck
+FIRM = 0.28                    # for the same reason an effect that would be named and is smaller than this waits for the last look
 
 
 def sure(n: int) -> float:
@@ -401,6 +402,9 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
         if d.many:
             off = max(off, SURE_MANY * sigma * (2 / n) ** .5)
         if not gap or off > KNOWN[-len(looks)] * abs(gap):
+            looks.pop(0)
+            continue
+        if len(looks) > 1 and any(max(NAMED_RANDOM * abs(gap), off) <= abs(v) < FIRM * abs(gap) for e in measured if (v := _mean(e)) is not None):
             looks.pop(0)
             continue
         one = max(sigma, spread / 2 ** .5)                  # one run's scatter

@@ -1012,6 +1012,17 @@ def test_a_scatter_that_jumps_is_not_believed_after_few_seeds():
         assert r["seeds_run"] <= most and r["answer"]["known"] <= dict(zip(W.LOOKS, W.KNOWN))[r["seeds_run"]]
 
 
+def test_a_small_effect_is_not_named_at_an_early_look():
+    """Few answers are given early at a wide scatter, and those are the lucky ones: 2 of 115 of them named one that did nothing."""
+    a, b = {"x": 0, "y": 0, "z": 0, "seed": 1}, {"x": 1, "y": 1, "z": 1, "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
+
+    def look(small):
+        r = W.investigate(d, lambda vs: [W.Got((1 - small) * v["x"] + small * v["y"] + random.Random(W.key(v)).gauss(0, .01)) for v in vs], None, None)
+        return r["seeds_run"], r["answer"]["named"]
+    assert look(.2) == (11, ["x", "y"]) and look(.35) == (5, ["x", "y"]) and look(.05) == (5, ["x"])
+
+
 def test_not_explained_is_a_fact_only_beyond_the_scatter():
     """It was said ("Not explained by one input alone: 9%") in a quarter to a half of the answers in which one input did it all."""
     got = _shared((1.0,), 6, 150, lambda r: r.gauss(0, .08))
