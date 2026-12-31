@@ -53,7 +53,7 @@ WITHOUT = {
     "a drift of 10 s that ends in the jump": (J, "drift_before", lambda *_a: None), "a drift 1.1 s before the jump": (J, "drift_before", lambda *_a: None),
     "it came back": (H, "came_back", lambda *_a: None), "up and back in 2 samples": (J, "_back_at_once", lambda y, peak, win, rough: np.zeros(len(peak), int)),
     "P on and off all the time": (H, "BUSY", 2.0), "over north": (J, "turn_of", lambda *_a: None), "P over north": (J, "turn_of", lambda *_a: None),
-    "P is S smoothed": (H, "made_from", lambda *_a: ""), "no jump": (J, "K", 1.5),
+    "P is S smoothed": (H, "made_from", lambda *_a: ""), "no jump": (J, "K", 3.0),
 }
 
 
@@ -128,6 +128,13 @@ def counted(cand, s, candidates=30, found=None):
     f, ss = moved_at(cand), [at(x) for x in np.sort(s)]
     busy = H.busier(found, ss, 1.0) if found else {}
     return H.count(f, 0, ss, 1.0, (0, 600), candidates, H.steady(np.array([x.t for x in ss])), False, next(iter(busy.values()), 1.0))
+
+
+def test_the_chance_of_k_or_more_of_n():
+    from math import comb
+    for k, n, p in ((3, 3, .05), (6, 7, .3), (1, 2, .5), (0, 4, .1)):
+        assert H.tail(k, n, p) == pytest.approx(sum(comb(n, j) * p ** j * (1 - p) ** (n - j) for j in range(k, n + 1)), rel=1e-12)
+    assert H.tail(3, 3, 0) == 0 and H.tail(3, 3, 1) == 1 and H.tail(1600, 3000, .5) == pytest.approx(1.4e-4, rel=.1)      # (more ways than a float holds)
 
 
 def test_the_table_of_what_may_be_said():

@@ -8,7 +8,7 @@ The rules here are pure functions on what svcore/jumps.py finds; `why_here` at t
 import os
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-from math import comb
+from math import exp, lgamma, log
 from typing import Any, Dict, List, Optional, Tuple, TypedDict
 
 import numpy as np
@@ -156,8 +156,13 @@ def made_from(f: Jumps, p: Jump, g: Jumps, s: Jump) -> str:
 # ------------------------------------------------------------------ (d) the other jumps, against chance
 def tail(k: int, n: int, p: float) -> float:
     """k or more of n, each with the chance p"""
-    p = min(max(p, 0.0), 1.0)
-    return float(sum(comb(n, j) * p ** j * (1 - p) ** (n - j) for j in range(k, n + 1))) if k > 0 else 1.0
+    if k <= 0 or p >= 1:
+        return 1.0
+    if p <= 0:
+        return 0.0
+    # (by logarithms: a thousand jumps have more ways than a number holds)
+    way = lambda j: lgamma(n + 1) - lgamma(j + 1) - lgamma(n - j + 1) + j * log(p) + (n - j) * log(1 - p)     # noqa: E731
+    return min(1.0, float(sum(exp(way(j)) for j in range(k, n + 1))))
 
 
 def steady(times: np.ndarray) -> bool:
