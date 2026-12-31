@@ -705,14 +705,13 @@ def _group_target(paths) -> str:
     return os.path.join(os.path.dirname(paths[0]), (stem_of(paths) or "recording") + ".csv")
 
 
-def _kept_shapes(paths, own) -> dict:
+def _kept_shapes(checks, paths, own) -> dict:
     """The shapes a report's like() may name: the recordings' checks files', and the template's own over them."""
-    from app.checks import ChecksError, checks_file_for, load_checks
     shapes: dict = {}
-    for cf in filter(None, (checks_file_for(os.path.abspath(p)) for p in paths)):
+    for cf in filter(None, (checks.checks_file_for(os.path.abspath(p)) for p in paths)):
         try:
-            shapes.update({c["like"]: c["_shape"] for c in load_checks(cf) if c.get("_shape")})
-        except ChecksError as e:
+            shapes.update({c["like"]: c["_shape"] for c in checks.load_checks(cf) if c.get("_shape")})
+        except checks.ChecksError as e:
             print(f"warning: {e}", file=sys.stderr)
     return {**shapes, **(own or {})}
 
@@ -722,7 +721,7 @@ def _report_doc(a) -> int:
     runs are compared in it); --out a folder: one report per file. Exit 1 when a file cannot be read or a report
     fails; what a written report could not fill is listed on stderr (and said in its place in the report)."""
     import contextlib
-    from app import autoreport
+    from app import autoreport, checks
     from app.batch import _target
     from app.store import Store
     from svcore.summary import folder_files
@@ -785,7 +784,7 @@ def _report_doc(a) -> int:
                     if "g%d" % k in store.runs:
                         print(f"joined into one recording \"{g['name']}\": " + ", ".join(store.get(i).name for i in g["ids"]), file=sys.stderr)
                 rids = store.collapse_groups(rids)
-            store.shapes.update(_kept_shapes(paths, getattr(a, "doc_shapes", None)))     # a like() in the text finds them
+            store.shapes.update(_kept_shapes(checks, paths, getattr(a, "doc_shapes", None)))     # a like() in the text finds them
             res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck, sweeps,
                                        getattr(a, "profile", None) or "", getattr(a, "against", None) or ""))
             print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
