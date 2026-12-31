@@ -177,3 +177,28 @@ def test_a_page_that_asks_while_the_results_are_being_read_goes_on_asking(tmp_pa
     asked()
     said = meanwhile[-1]
     assert said["arriving"] or said["last"]["back"] == 6, (said["arriving"], said["last"])
+
+
+def test_a_page_that_asks_before_the_rounds_point_is_there_goes_on_asking(tmp_path, monkeypatch):
+    """The study had what landed, and the round's point (its best) was still being made: an answer made in that moment said that all was back, no round and
+    no more to come. The page asked no more, and Results never opened (seen on GitHub, 2026-12-31)."""
+    path = _late(tmp_path)
+
+    def asked():
+        return web.get("/api/sweeps/loop/progress", params={"study_path": path}).json()
+    with pytest.raises(L.LauncherError):                           # nothing is there yet
+        loop.run_round(S.load(path))
+    _land(tmp_path)
+    add, meanwhile = loop.append_point, []
+
+    def slow(*a, **k):
+        t = threading.Thread(target=lambda: meanwhile.append(asked()))
+        t.start()
+        t.join(60)
+        return add(*a, **k)
+    monkeypatch.setattr(loop, "append_point", slow)
+    asked()
+    after = asked()
+    assert not after["arriving"] and [x["round"] for x in after["points"]] == [1] and after["last"]["back"] == 6
+    now = meanwhile[0]
+    assert now["points"] or now["arriving"], {k: now[k] for k in ("points", "arriving", "last", "looking")}
