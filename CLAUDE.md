@@ -61,7 +61,7 @@ New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way
 - Lazy-loaded heavy parts (Cesium 3D, map data) must stay out of the main bundle.
 
 ## After every change
-- While writing: `python tools/quick_check.py --fast` (the side that changed, about a minute of its tests). Before a push:
+- While writing: `python tools/quick_check.py --fast` (the side that changed, about a minute of its tests). A finished task:
   `python tools/quick_check.py` (all the static checks, the backend's *core* tests and those that know the change), all green. The whole
   backend (`--all`) once at the end of a round; three systems by hand before a release (`nightly.yml`). Fixed old lint warnings?
   `python tools/lint_baseline.py --update`. mypy: narrow the Optional, never silence a module.

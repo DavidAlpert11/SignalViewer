@@ -22,7 +22,7 @@ when the call ends: `setsid nohup ... &`. Never `pkill -f <pattern>` in a comman
 
 ```bash
 python tools/quick_check.py --fast   # while writing: only the side that changed; names the test files it left out
-python tools/quick_check.py          # before a push: every static check, then core + what the change touches
+python tools/quick_check.py          # a finished task: every static check, then core + what the change touches
 python tools/quick_check.py --all    # the whole backend: before a merge of several changes, at the end of a round
 ```
 In the background, read its log. `--ref HEAD~1`: what counts as the change (default: all since origin/main).
