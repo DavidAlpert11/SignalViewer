@@ -106,3 +106,16 @@ What misses, the smallest example:
 - row 8, align in time (signal match): error in samples: first: 1.0 samples late at 1000 Hz: shift -1.008 / match 0.065 samples -> 1.07 samples; worst: 40.0 samples late at 1000 Hz: shift -40.004 / match 3211.127 samples
 - row 12, planted faults the line says (its first item or the three after): wave seed 102085: s2 +36.2 sigma for 1 samples at t=54.64 s; line: "s2 oscillates at 0.683 Hz – 380 peak to peak, 100 % of its movement, at 0 s. At the same time: s1 oscillates at 0.75 Hz – 81.4 peak to peak, 99 % of its movement, s3 oscillates at 0.217 Hz – 2.84 peak to peak, 99 % of its movement."
 - row 12, quiet recordings it speaks of: wave seed 2000: "s2 oscillates at 0.933 Hz – 9.46 peak to peak, 100 % of its movement, at 0 s. At the same time: s3 oscillates at 0.967 Hz – 71.1 peak to peak, 100 % of its movement, s1 oscillates at 0.533 Hz – 12.2 peak to peak, 95 % of its movement."
+
+### 2026-12-31, commit 57f3399, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 7.7 at the start, rows T1,T2
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| T1 | the first picture (9.2 MB): 0.159 s | 2 s | ok |
+| T1 | the line over it: 0.583 s | 5 s | ok |
+| T2 | 20,000,000 x 6 (Parquet): first open: 4.63 s | 15 s | ok |
+| T2 | 20,000,000 x 6 (Parquet): second open: 5.35 s | 3 s | **MISS** |
+| T2 | (said) 20,000,000 x 6 (Parquet): the line over it, first / second; most memory in the first: 165.1 / 187.4 s; 9.2 GB | - | ok |
+| T2 | CSV of 1.02 GB: first open: 8.64 s | 15 s | ok |
+| T2 | CSV of 1.02 GB: second open: 0.871 s | 3 s | ok |
+| T2 | (said) CSV of 1.02 GB: the line over it, first / second; most memory in the first: 48.4 / 44.2 s; 3.8 GB | - | ok |
