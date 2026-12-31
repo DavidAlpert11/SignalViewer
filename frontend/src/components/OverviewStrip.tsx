@@ -70,6 +70,8 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
 }
 
 const keyOf = rowKey;
+/** A held file up to this many samples has its timeline at once (under a second). */
+const LIGHT_SAMPLES = 2_000_000;
 type TrackProps = {
   segs: Seg[]; start: number; end: number; name: string; isState: boolean; color?: string; theme: "light" | "dark"; lang: Lang;
   at: string; picked: string; rowPicked: boolean; manyWord: string;
@@ -168,11 +170,15 @@ export default function OverviewStrip() {
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rid, dataVersion, hidden, glanceKey]);
+  // opened on the empty plot and not asked about yet: nothing is checked, so nothing is counted or said (held.ts)
+  const held = useApp((s) => !!rid && s.held.includes(rid));
+  // ... and a big file's timeline reads the whole of it (13 s for 2 M rows x 6): it comes with the rest
+  const later = held && (run?.signals.reduce((n, s) => n + (s.n ?? 0), 0) ?? 0) > LIGHT_SAMPLES;
   // OR-N1 / OR-D6: counted even with the strip folded away - the Checks button's mark (shell/panels Rail) reads them
-  const checks = useCheckCounts(rid, !!run?.log, false);
+  const checks = useCheckCounts(rid, !!run?.log, held);
   // GEN: one list of what stands out (app/departures.py) is what is counted and marked, here and in every other place; what
   // else was seen has its own name: short events that are not unusual, notes on the data itself
-  const list = useStandouts(rid);
+  const list = useStandouts(rid, held);
   const quality = useApp((s) => (rid ? s.quality[rid] : undefined));
   const nFound = list?.n ?? 0;
   const { quiet, notes } = useMemo(() => {
@@ -190,12 +196,12 @@ export default function OverviewStrip() {
   const stateNames = rows.filter((r): r is { kind: "state"; name: string } => r.kind === "state").map((r) => r.name);
 
   useEffect(() => {
-    if (!rid || hidden) { setOv(null); return; }
+    if (!rid || hidden || later) { setOv(null); return; }
     let gone = false;
     api.overview(rid, ws.overviewRows ? stateNames : []).then((r) => { if (!gone) setOv(r); }).catch(() => { if (!gone) setOv(null); });
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rid, dataVersion, hidden, stateNames.join("|")]);
+  }, [rid, dataVersion, hidden, later, stateNames.join("|")]);
 
   const segsOf = (r: StripRow): Seg[] => {
     if (r.kind === "cond") return (condResults[r.id]?.[rid ?? ""]?.intervals ?? []).map(([a, b]) => ({ a, b, label: "in" }));
@@ -278,7 +284,7 @@ export default function OverviewStrip() {
     return () => useApp.setState({ stripLanes: [] });
   }, [shownLanes]);
 
-  if (!files.length) return null;
+  if (!files.length || later) return null;
   if (hidden) return <button className="ov-show linklike fold" aria-expanded={false} onClick={() => setHidden(false)}>{t("ovShow")}</button>;
 
   const setRows = (next: StripRow[]) => useApp.getState().commit((w) => { w.overviewRows = next; return w; });

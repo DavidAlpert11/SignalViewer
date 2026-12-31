@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from conftest import settings_section  # noqa: E402
 from conftest import plain, said  # noqa: E402
-from test_features import S, env, goto_folder, open_files, pg  # noqa: E402,F401
+from test_features import S, env, goto_folder, open_files, pg, set_language  # noqa: E402,F401
 from test_align_once import _run  # noqa: E402
 
 EX = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end", "mission_run.csv")
@@ -110,7 +110,7 @@ def test_another_file_opens_as_a_quick_look_and_settings_bring_the_empty_plot_ba
     pg.wait_for_function("window.__sv.state().ws.tabs.flatMap(t => t.plots).some(p => p.signals.length)", timeout=30000)
     pg.locator(".topbar button[aria-label='Settings'], .topbar button[title^='Settings']").first.click()
     settings_section(pg, "work")
-    pg.locator(".set-open-view button", has_text="Empty plot").click()
+    pg.locator(".set-open-view button", has_text="Empty, with suggestions").click()
     pg.wait_for_timeout(1200)
     assert pg.evaluate("fetch('/api/settings').then(r => r.json()).then(r => r.settings['sv3.openView'])") == "empty"
 
@@ -470,3 +470,55 @@ def test_a_typed_path_opens_its_file_or_says_why_not(drawn):
     pg.evaluate("window.__sv.setState({ browserOpen: false })")
     enter("~/typed_home.csv")
     pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'typed_home.csv')", timeout=20000)
+
+
+def _no_choice(pg):
+    """A user who never chose how files open (the other tests' home holds "empty")."""
+    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': null}})})")
+    pg.wait_for_timeout(300)
+    pg.reload()
+    pg.wait_for_selector(".app")
+    assert "sv3.openView" not in pg.evaluate("fetch('/api/settings').then(r => r.json()).then(r => r.settings)")
+
+
+HEAVY = ("/api/chain", "/history", "/line", "/health")
+
+
+@pytest.mark.parametrize("lang,row,always", [
+    ("en", ["Map and full check", "Command and response", "Quick look", "Automatic report", "All templates…"], "Always open files with a view"),
+    ("he", ["מפה ובדיקה מלאה", "פקודה ותגובה", "מבט מהיר", "דוח אוטומטי", "כל התבניות…"], "לפתוח קבצים תמיד עם תצוגה")])
+def test_without_a_saved_choice_a_run_opens_on_the_empty_plot_and_nothing_heavy_starts(pg, lang, row, always):
+    _no_choice(pg)
+    if lang == "he":
+        set_language(pg, "he")
+    asked = []
+    pg.on("request", lambda r: asked.append(r.url.split("?")[0]) if r.url.split("?")[0].endswith(HEAVY) else None)
+    _run_file(pg)
+    box = pg.locator(".plot-empty-start")
+    box.locator(".tpl-chips-row .strong").wait_for()
+    pg.wait_for_timeout(2500)          # (what starts by itself has started by now: the line and the history came within a second)
+    assert [plain(x).strip() for x in box.locator(".tpl-chips-row button").all_inner_texts()] == row
+    assert plain(box.locator(".empty-always").inner_text()) == always
+    assert asked == [] and S(pg, "s.ws.tabs.length") == 1 and pg.locator(".ov-checks").count() == 0
+    assert pg.locator(".found-chip.found-gnc, .found-chip.found-pairs").count() == 0          # offered above, once
+    box.locator(".empty-always").click()
+    pg.locator(".set-open-view button[aria-checked=true]").wait_for()
+    pg.keyboard.press("Escape")
+    box.locator(".strong").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'map')", timeout=60000)
+    assert any(u.endswith("/api/chain") for u in asked)
+
+
+def test_checks_opened_brings_what_was_held(pg):
+    _no_choice(pg)
+    asked = []
+    pg.on("request", lambda r: asked.append(r.url.split("?")[0]) if r.url.split("?")[0].endswith(HEAVY) else None)
+    shutil.copy(os.path.join(os.path.dirname(EX), "..", "copter_flight.bin"), pg.env["data"])
+    open_files(pg, "copter_flight.bin", clear=False)
+    pg.locator(".plot-empty-start .tpl-chips-row .strong").wait_for(timeout=20000)
+    pg.wait_for_timeout(2500)
+    assert asked == []
+    pg.evaluate("window.__sv.setState({ panel: 'log' })")
+    pg.wait_for_function("window.__sv.state().held.length === 0")
+    pg.locator(".ov-checks").wait_for(timeout=60000)
+    assert {u.rsplit("/", 1)[1] for u in asked} >= {"history", "line", "health"}, asked

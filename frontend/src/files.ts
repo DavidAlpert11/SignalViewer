@@ -4,6 +4,7 @@ import { forgetAllRunState, forgetRuns } from "./runGone";
 import { DATA_EXTS } from "./values";
 import { hasSetting } from "./settings";
 import { isEmptyStart, offerStart, openView } from "./smartStart";
+import { holdBack, whenAsked } from "./held";
 import { api, type FaultyMessage, type LoadErrorInfo, type RunInfo, type SignalInfo } from "./api";
 import { actions, colorLinesQuietly, newTab, tabHasContent, undoHooks, useApp } from "./store";
 import { tabRun } from "./tabRun";
@@ -112,6 +113,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     const res = await runJob<{ opened: any[]; errors: LoadErrorInfo[] }>(
       "open", { paths, settings }, translate(lang, "openingFiles", { names }));
     if (!res) return [];   // cancelled
+    // on the empty plot (Settings) a new file's heavy work waits to be asked for - said before the list shows the file
+    if (!opts.autoView && !opts.noStart && openView() === "empty") holdBack(res.opened.filter((o) => o?.id).map((o) => o.id as string));
     const runs = await api.listRuns();
     useApp.setState({ runs });
     const firstNew = res.opened.find((o) => o?.id)?.id;
@@ -214,7 +217,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
     // OR-N4: a file with the same signals as one checked before - what changed, in one line, the comparison a click away
     const fresh = res.opened.filter((o) => o?.id && o.path && !o.report?.segment);
     // two files of one pair opened together: one message for the pair (each named the other "the last file")
-    if (fresh.length && fresh.length <= 2) void (async () => { const told = new Set<string>(); for (const o of fresh) await sinceLast(o.id as string, o.name, o.path as string, told); })();
+    if (fresh.length && fresh.length <= 2) { const told = new Set<string>(); for (const o of fresh) whenAsked(o.id as string, () => { void sinceLast(o.id as string, o.name, o.path as string, told); }); }
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
   } finally {

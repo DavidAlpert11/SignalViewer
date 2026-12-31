@@ -220,6 +220,9 @@ export const en = {
   // W1: the pictures' alternative text (what the picture shows)
   // W3: the empty plot's suggestions
   emptyPlotStarting: "Preparing the view of {file}…",
+  emptyMapCheck: "Map and full check",
+  emptyCompare: "Compare",
+  emptyAlwaysView: "Always open files with a view",
   emptyPlotStart: "Click signals in the list to plot them - or start from a view that fits these files:",
   // W4: the start card's next step (one sentence, a link to the panel)
   nextCompare: "Next: compare the {n} files",

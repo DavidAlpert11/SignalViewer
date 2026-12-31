@@ -1079,11 +1079,18 @@ a page and comes back with the plots.
 
 ## The first minute
 
-Open a file and the empty plot offers the views that fit it – *Quick look* (every signal in a plot of its own),
-*Command and response*, *Actuator effort and saturation*, *Frequency content*, *Many runs as an envelope* (three or
-more files) – and the templates that match its signals (the flight logs' under *Flight logs*); click one, or click signals in the list. Once something is plotted the
-suggestions move to the file panel's *Templates*. The start card says what to do next: compare
-the files you opened together, look at a log's findings, or judge the run against a reference one.
+A file opens on the **empty plot**, light: nothing is drawn, and nothing heavy is worked out until you ask. The empty
+plot offers one row: **Map and full check** (a run with its navigation and control), the views that fit the file (at most
+two), **Quick look** (every signal in a plot of its own), **Automatic report** and **All templates…**; several files
+opened together are offered **Compare** first. Click one, or click signals in the list. What stands out in the
+recording, its health check and *since the last one* come with the first of these: a view from that row, **Checks** or a
+report (until then the app says nothing about them, not that all is well). Once something is plotted the suggestions move
+to the file panel's *Templates*.
+
+To open every file with a view instead: **Always open files with a view** under the row, or *Settings → Working → When a
+file opens* – *Empty, with suggestions* (the default), *Only a view that fits*, *A view that fits, or a quick look*.
+Examples, sessions and templates open drawn either way.
+
 *Settings → Click places the cursor* makes the first click on a plot put the cursor there (C turns it on
 and off either way). The status bar says when a plot is drawn reduced (lowest and highest per pixel) – hover
 for the numbers.

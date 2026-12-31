@@ -3,6 +3,7 @@ import { activeTab, useApp, type Plot } from "../store";
 import { tabRun } from "../tabRun";
 import { useT } from "../i18n";
 import { pairOf } from "../relation";
+import { askNow } from "../held";
 import { detectObjects } from "../objectDetect";
 import { addable } from "../objectAdd";
 import { addFoundObjects, allFilesFresh, chooseObjects, manyFiles, FIND_LABEL, findLabel, findIn, foundHidden, hideFound, markFound, onSomeMap, runFind, type Find } from "../found";
@@ -23,6 +24,7 @@ export default function FoundBar() {
   const done = useApp((s) => s.foundDone);
   const offer = useApp((s) => s.compareOffer);
   const [why, setWhy] = useState(false);
+  const above = useApp((s) => s.emptyOffers);      // (offered in the empty plot now: not a second time here)
   const [pick, setPick] = useState<{ id: string; over: string | null } | null>(null);
   // it speaks of the recording on the screen; another one is chosen here, until the screen turns to another
   const front = useApp((s) => tabRun(activeTab(s.ws), s.runs) ?? s.stripRun);      // (a new tab is of none: the strip over it names one)
@@ -37,13 +39,13 @@ export default function FoundBar() {
     const out = [];
     for (const r of [...runs].reverse()) {
       if (r.format === "derived" || hidden.includes(r.id) || gone.has(r.name)) continue;
-      const finds = findIn(r, runs, onSomeMap).filter((f) => !done.includes(`${r.id}:${f.id}`));
+      const finds = findIn(r, runs, onSomeMap).filter((f) => !done.includes(`${r.id}:${f.id}`) && !above.includes(`${r.id}:${f.id}`));
       if (finds.length) out.push({ run: r, finds });
     }
     return out;
     // ws: an object put on a map (or taken off) changes what is offered
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [runs, ws, hidden, done]);
+  }, [runs, ws, hidden, done, above]);
   const found = all.find((x) => pick && pick.over === front && x.run.id === pick.id) ?? all.find((x) => x.run.id === front) ?? all[0] ?? null;
   // N7: right after objects were added - the offer opens Compare objects… for this plot
   const offerPlot = offer ? ws.tabs.flatMap((tb) => tb.plots).find((p) => p.id === offer) : undefined;
@@ -62,7 +64,7 @@ export default function FoundBar() {
   const objects = finds.find((f) => f.id === "objects");
   const chips = finds.filter((f) => f.id !== "objects" && !(f.id === "truthnav" && offerNode));
   const open = unfold ?? chips.length <= FOLD_OVER;
-  const go = (f: Find) => { if (f.id !== "flat") markFound(run.id, f.id); void runFind(f.id, run); };
+  const go = (f: Find) => { askNow(); if (f.id !== "flat") markFound(run.id, f.id); void runFind(f.id, run); };
   const cands = objects ? detectObjects(run).candidates.filter((c) => addable(c) && !onSomeMap(c)) : [];
   const names = cands.map((c) => c.name);
   // MT2: the other open files' objects too, in one click (several files)

@@ -259,7 +259,7 @@ export default function SettingsDialog() {
           <div className="set-row set-add-new"><span>{t("setAddNew")}<small>{t("setAddNewHint")}</small></span>
             {seg(addNewFiles ? "always" : "ask", [["ask", t("setAddNewAsk")], ["always", t("setAddNewAlways")]], (v) => useApp.setState({ addNewFiles: v === "always" }), t("setAddNew"))}</div>
           <div className="set-row set-open-view"><span>{t("setOpenView")}<small>{t("setOpenViewHint")}</small></span>
-            {seg(openAs, [["drawn", t("setOpenDrawn")], ["fit", t("setOpenFit")], ["empty", t("setOpenEmpty")]], (v) => { setPref("sv3.openView", v); setOpenAs(v); }, t("setOpenView"))}</div>
+            {seg(openAs, [["empty", t("setOpenEmpty")], ["fit", t("setOpenFit")], ["drawn", t("setOpenDrawn")]], (v) => { setPref("sv3.openView", v); setOpenAs(v); }, t("setOpenView"))}</div>
           <div className="set-row set-run-line"><span>{t("setRunLine")}<small>{t("setRunLineHint")}</small></span>
             {seg(runLineAs, [["short", t("setRunLineShort")], ["full", t("setRunLineFull")], ["none", t("setRunLineNone")]], (v) => useApp.setState({ runLineAs: v }), t("setRunLine"))}</div>
           <div className="set-row"><span>{t("setTabChoice")}<small>{t("setTabChoiceHint")}</small></span>

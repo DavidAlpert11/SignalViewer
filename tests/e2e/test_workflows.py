@@ -280,7 +280,7 @@ def test_compare_open_files_gives_each_file_its_colour(page, server):
     """F13: a template without stored colours (Compare open files) gave every signal the same
     colour - the runs could not be told apart. Now each file has one colour, the same in every plot."""
     _open(page, server["data"], ["run_a.csv", "run_b.csv", "run_c.csv"])
-    page.locator(".tpl-chips .chipbtn", has_text="Compare open files").click()      # T48: opens at once
+    page.locator(".tpl-chips .chipbtn", has_text="Compare").click()      # T48: opens at once
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length === 3))")
     plots = page.evaluate("""window.__sv.state().ws.tabs.flatMap((t) => t.plots).filter((p) => p.signals.length)
         .map((p) => p.signals.map((s) => [s.sig.split('/')[0], s.color]))""")
@@ -380,7 +380,7 @@ def test_several_files_at_once_suggest_compare(page, server):
     assert "3 files" in card.locator("h3").inner_text()
     # RW-1.3: the card names the next step only; the view itself is the empty plot's chip (one place)
     assert "compare the 3 files" in card.locator(".start-next").inner_text() and card.locator(".start-tpl").count() == 0
-    page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="Compare open files").click()
+    page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="Compare").click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length === 3))")
 
 
