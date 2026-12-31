@@ -15,6 +15,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 **Whole check** (`gh workflow run ci -f full=true`): **wholly green on 3a81a9a** (run 52952111453, 15 jobs, Linux), the first one since the app was changed; what came after it is documents only. The second green run on one commit, which ends stage 2, is still to come.
 
 ## The branches (all pushed; no agent runs)
+0. **`agent/which-input-3`** (an opus builder): with 2 - 5 inputs and uneven scatter a wrong name came in 3 - 4.6 % of the answers (promise: 1 %); 14 inputs alone had been measured. Findings: ten, in that branch's review.
 1. **`agent/which-input`** (557c1af; a builder finishes it on `agent/which-input-2`), flagship 2, *Why are they different?*. Two opus reviews answered (`docs/dev/reviews/2_0/` there). Before the merge: merge main; test_begin_later.py `[list]` :191 and :286 were red on GitHub (run 52946387353), pass locally, cause not checked (it touches loop.py ~1395 and launch/jobs.py Aside); quick_check whole; a third short opus look at the pooled rule. Known limits: a program off 1 run in 20 still gets 4.5 % wrong names; majority of three beside an innocent fourth names nobody.
 2. **`agent/clock-parts`**: done. Two opus readings (15 + 6 findings, all answered but the live one in `docs/limitations.md`). Its numbers: a stretch is found in 0.1 - 3 s on 5 M rows, 10 s for thousands of turns.
 3. **`agent/stands-out`** (a builder finishes it on `agent/stands-out-2`; a8e66dc, base fbfee2a): the line over a recording finds 97.3 % of planted faults (27 % before), 0 % false on quiet ones (33 %); fresh seeds 98.0 / 0.0. Before the merge: main (tools/accuracy.py by hand); one red core test, test_generic_recordings `k_can.log` (a real bump is said before the GNSS loss: the CAN names hide the pair that silences it); every e2e that reads the line; the 1 GB CSV; 20 M rows take 35 s / 2.9 GB (goal 30 / 2).
@@ -36,7 +37,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 - One cause behind the unstable tests: measured, there is none in the server.
 
 ## Unstable tests, not solved
-test_sweeps_reach `[he]` (cause unknown, see above); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing); test_owner_map nothing_covers (unknown); (`refreshLoop` against `pollLoop`: fixed, with a test).
+test_space_and_settings steps_from_the_keyboard (PgUp in Charts and maps, once on GitHub, cause unknown); test_own_model: solved (the library's own pick landed after the saved template). test_sweeps_reach `[he]` (cause unknown, see above); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing); test_owner_map nothing_covers (unknown); (`refreshLoop` against `pollLoop`: fixed, with a test).
 
 ## Measures
 - mission_run.csv: 1.65.1 empty plot 10 s, all tabs 18.6 s; now, once asked, the map's tab 0.9 s, all 10 s. After an empty opening the server works 0.2 s (was 3 - 5), 2 M x 6 CSV about 1 s (was 17).
@@ -47,5 +48,5 @@ test_sweeps_reach `[he]` (cause unknown, see above); test_maps_names_pairs (the 
 When two of his simulation runs differ: how many inputs usually differ, and is "another navigation model" a value the program reads or other code?
 
 ## Next step
-1. clock-parts: merged when its whole check is green. 2. which-input: an opus reading, then merge. 3. stands-out: the same. Each: merge main into it, finish, whole check on the branch, merge. 4. The three unstable tests; the whole check green twice on one commit: the end of stage 2. 5. Stage 3, the personas; then round 2.
+1. clock-parts: merged 2026-12-31; its last whole check had two red e2e, one a test of its own that opened a menu too early (fixed), one the known test_maps_names_pairs. 2. which-input: an opus reading, then merge. 3. stands-out: the same. Each: merge main into it, finish, whole check on the branch, merge. 4. The three unstable tests; the whole check green twice on one commit: the end of stage 2. 5. Stage 3, the personas; then round 2.
 First thing in a new session: `nproc`; with 2 cores one builder that runs tests, with 4 or more two or three.

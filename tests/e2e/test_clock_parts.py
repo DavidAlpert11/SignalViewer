@@ -10,7 +10,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
-from test_features import S, env, menu_item, open_files, pg  # noqa: E402,F401
+from test_features import S, env, frames, menu_item, open_files, pg, settled  # noqa: E402,F401
 
 RUNS = "window.__sv.state().runs"
 
@@ -27,6 +27,8 @@ def _files(data):
 
 
 def _dialog(pg, column=None):                                                  # noqa: F811
+    settled(pg)                                                                 # (a line still being drawn moves the list under the menu)
+    frames(pg)
     pg.locator(".run-head").first.click(button="right")
     menu_item(pg, "ציר זמן" if S(pg, "s.lang") == "he" else "Time axis")
     pg.wait_for_selector(".ta-dialog")
