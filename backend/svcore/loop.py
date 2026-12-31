@@ -1288,9 +1288,10 @@ class NotReady(L.LauncherError):
 
 
 def _recording(s: studies.Study) -> Optional[Exception]:
-    """A recording of the study's runs goes on in this process: the refusal of a round."""
-    from svcore import recorded
-    return recorded.RecordError("recording") if recorded.running(s) else None
+    """A recording of the study's runs, or a search over them (also between two of its batches), goes on in this process: the refusal
+    of a round."""
+    from svcore import recorded, which_input
+    return recorded.RecordError("recording") if recorded.running(s) or which_input.running(s) else None
 
 
 def before_round(s: studies.Study, sets_given: bool = False, runs: bool = True) -> studies.Study:

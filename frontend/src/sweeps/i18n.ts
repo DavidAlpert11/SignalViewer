@@ -1162,6 +1162,7 @@ export const swEn = {
   wd_err_no_output: "The study's runs give no result to compare: say which column is an output.",
   wd_err_too_many: "{count} inputs differ; at most {most} are tried. Link the ones that move together, so they count as one.",
   wd_err_no_run: "The study has no run {run}.", wd_err_unknown_output: "The study has no output '{output}'. It has: {list}.", wd_err_two: "Choose two runs.", wd_err_running: "A search is going on in this study: wait for it, or stop it.",
+  wd_err_moved: "The study's folder was moved, renamed or deleted while the search ran ({path} is not there). Open the study from where it is now, and ask again.",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

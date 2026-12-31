@@ -38,6 +38,7 @@ export default function WhyDifferent({ study }: { study: Study }) {
   const mine = samePair(sets, now), pairKey = JSON.stringify(sets);
   const running = !!now?.running && mine, other = now?.running && !mine ? now : null;
   if (running && fresh !== pairKey) setFresh(pairKey);                      // (back on the panel while it runs: its answer is shown)
+  const failed = now?.error ? now.problem ? refusalText(t, now.problem) : now.error : "";
   const done = fresh === pairKey && mine && !now?.running ? now?.record ?? null : null;
   const shown = answer ?? done;
   const find = async () => {
@@ -52,10 +53,10 @@ export default function WhyDifferent({ study }: { study: Study }) {
       {running ? <div className="wd-running" role="status"><progress max={now.count} value={now.done} aria-label={t("wdRunning", { done: fmtInt(now.done, lang), count: fmtInt(now.count, lang) })} />
           <span>{t("wdRunning", { done: fmtInt(now.done, lang), count: fmtInt(now.count, lang) })}</span><button className="btn outline sm wd-stop" onClick={() => { void whyApi.stop().catch(notifyError); }}>{t("wdStop")}</button></div>
         : shown ? <><Answer study={study} x={shown} again={() => { setFresh(""); setScreen(study.tableId, { differ: { sets: [shown.a.set, shown.b.set] } }); }} />{shown.state === "only" && plan && !plan.error && <Spread study={study} plan={plan} main />}</>
-        : !plan ? <span className="hint">{(mine && now?.error) || t("swReading")}</span>
+        : !plan ? <span className="hint">{(mine && failed) || t("swReading")}</span>
         : plan.error ? <p className="sw-error">{refusalText(t, plan.error)}</p>
         : <>
-          {now?.error && mine && fresh === pairKey && <p className="sw-error">{now.error}</p>}
+          {failed && mine && fresh === pairKey && <p className="sw-error">{failed}</p>}
           <label className="wd-output">{t("wdOutput")}<select data-act="wd-output" value={plan.output} onChange={(e) => setOutput(e.target.value)}>{plan.outputs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           {plan.scenarios.length > 1 && <label className="wd-output">{t("wdScenario")}<select data-act="wd-scenario" value={scenario || JSON.stringify(Object.fromEntries(Object.keys(plan.scenarios[0]).map((k) => [k, plan.a.scenario[k]])))} onChange={(e) => setScenario(e.target.value)}>
             {plan.scenarios.map((x) => <option key={JSON.stringify(x)} value={JSON.stringify(x)}>{Object.entries(x).map(([k, v]) => `${k} ${val(v)}`).join(", ")}</option>)}</select></label>}

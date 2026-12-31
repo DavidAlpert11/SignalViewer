@@ -172,6 +172,20 @@ def _untold(e: Dict[str, Any]) -> None:
     FOUND_DEAD(now)
 
 
+BESIDE = "-beside"                 # the line of runs that are no round (Aside)
+
+
+def _aside_gone(e: Dict[str, Any]) -> bool:
+    """A search that was cut off (the app was closed): its line goes. It is not the end of the study's rounds - nothing is told, and
+    the user's own command for that end does not run."""
+    if not e.get("ended_at") and alive(e):
+        return False
+    with study_lock.writing(_file(e["id"])):
+        if (_json(_file(e["id"])).get("pid"), _json(_file(e["id"])).get("began")) == (e.get("pid"), e.get("began")):       # (not a new one's, begun this moment)
+            remove(e["id"])
+    return True
+
+
 FOUND_DEAD: Optional[Callable[[Dict[str, Any]], None]] = None       # what else is done of one that died: told, kept (loop.py says it)
 
 
@@ -192,7 +206,7 @@ def entries() -> List[Dict[str, Any]]:
     out = []
     for name in names:
         e = read(name[:-5]) if name.endswith(".json") else None
-        if e is None:
+        if e is None or e["id"].endswith(BESIDE) and e.get("host") == study_lock.host() and _aside_gone(e):
             continue
         if not e.get("ended_at") and e.get("host") == study_lock.host() and not alive(e):
             e = _died(e)
@@ -523,11 +537,12 @@ class Aside:
     def __init__(self, path: str, own: int, per: int, name: str, action: str) -> None:
         path = os.path.abspath(path)
         self.own, self.going, self._cond = own, 0, threading.Condition()
-        self.e: Dict[str, Any] = {"id": f"{id_of(path)}-beside", "study": path, "name": name, "action": action, "pid": os.getpid(), "born": study_lock._born(os.getpid()),
+        self.e: Dict[str, Any] = {"id": f"{id_of(path)}{BESIDE}", "study": path, "name": name, "action": action, "pid": os.getpid(), "born": study_lock._born(os.getpid()),
                   "boot": study_lock.boot(), "host": study_lock.host(), "began": time.time(), "at_once": None, "cores_per_run": per, "priority": "normal",
                   "paused": False, "here": True, "workers": own, "sent": 0, "done": 0, "failed": 0, "left": own, "running": 0}
-        remove(self.e["id"])
-        write(self.e)
+        with study_lock.writing(_file(self.e["id"])):
+            remove(self.e["id"])
+            write(self.e)
 
     def counted(self, sent: int, done: int, failed: int) -> None:
         self.e.update(sent=sent, done=done, failed=failed, left=max(0, sent - done - failed))

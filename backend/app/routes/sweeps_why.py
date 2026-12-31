@@ -1,4 +1,5 @@
 """*Why are they different?* (svcore/which_input.py): two runs of a study - what the page asks."""
+import os
 from typing import Any, Dict, List
 
 from fastapi import APIRouter
@@ -7,6 +8,7 @@ from app.common import fail
 from app.routes.sweeps_common import StudyReq, study_of
 from app.routes.sweeps_farm import refuse
 from svcore import launcher, which_input
+from svcore import study as studies
 
 router = APIRouter()
 
@@ -44,6 +46,10 @@ def why_start(req: WhyReq):
 @router.post("/api/sweeps/why/status")
 def why_status(req: StudyReq):
     """The search going (`now`, None: none in this session) and the answers kept on the study, in words."""
+    if req.study is None and req.study_path and not os.path.isfile(req.study_path):        # moved while it was searched: how that ended is still said
+        gone = which_input.status(studies.Study(path=os.path.abspath(req.study_path)))
+        if gone and not gone["running"]:
+            return {"now": {**gone, "record": None}, "answers": []}
     s = study_of(req)
     now = which_input.status(s)
     if now and now["record"]:

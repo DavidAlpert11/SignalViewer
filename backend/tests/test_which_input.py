@@ -1,7 +1,9 @@
 """*Which input did it* (svcore/which_input.py, ACCURACY row 13): the rule on programs with a known answer - many trials with
 a plain function in place of the process - and a few searches with real processes, through the recorded runs."""
 import json
+import os
 import random
+import subprocess
 import sys
 import threading
 import time
@@ -14,6 +16,7 @@ from svcore import study as S
 from svcore import which_input as W
 from signalviewer.cli import main
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 K = 14
 NAMES = [f"p{i}" for i in range(K)]
 
@@ -178,17 +181,17 @@ def test_a_run_far_off_is_looked_at_again_and_not_believed():
     d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
     spike = W.key(d.mixtures[("y", "a")])                        # one run of y's, far off at A's seed only
     r = W.investigate(d, lambda vs: [W.Got(10.0 * v["x"] + (8 if W.key(v) == spike else 0)) for v in vs], 0.0, 10.0)
+    assert r["answer"]["named"] == ["x"] and r["answer"]["verdict"] == "one" and r["ran"] > 6 + 2 + 2 * 2      # (three seeds were not enough)
+    r = W.investigate(d, lambda vs: [W.Got(10.0 * v["x"] + (8 if v["y"] != v["x"] and v["seed"] % 2 else 0)) for v in vs], 0.0, 10.0)
     assert r["state"] == "cannot_tell" and r["answer"] is None and _said(d, r)["head"].startswith("Cannot tell")
     assert [x for x in _said(d, r)["lines"] if x.startswith("On 11 seeds an effect is still known only to ±")]
     assert r["ran"] <= d.count() + d.more()
     r = W.investigate(d, lambda vs: [W.Got(10.0 * v["x"]) for v in vs], 0.0, 10.0)
-    assert r["answer"]["named"] == ["x"] and r["answer"]["verdict"] == "one" and r["ran"] > 6 + 2 + 2 * 2      # (three seeds were not enough)
-    r = W.investigate(d, lambda vs: [W.Got(10.0 * v["x"] + (8 if v["y"] != v["x"] and v["seed"] % 2 else 0)) for v in vs], 0.0, 10.0)
     assert r["answer"]["named"] == ["x"] and r["ran"] == 6 + 2 + 2 * 2                  # x alone, its two mixtures on the two other seeds
+    assert {s["label"]: s["text"] for s in _said(d, r)["shares"]} == {"x": "100%", "y": "within the scatter"}
 
 
 def test_a_gap_inside_the_scatter_gets_no_name():
-    assert {s["label"]: s["text"] for s in _said(d, r)["shares"]} == {"x": "100%", "y": "within the scatter"}
     a, b = {"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 1, "seed": 1}
     d, r = _search(lambda v: float(v["x"]), a, b, sigma=.5, seeds=("seed",), trial=4)
     assert r["state"] == "cannot_tell" and r["answer"] is None and r["ran"] == 6          # A and B on 3 seeds, no mixture
@@ -386,6 +389,190 @@ def test_processes_stop(tmp_path):
     while W.status(s)["running"] and time.time() < end:
         time.sleep(.1)
     assert W.status(s)["record"]["state"] == "stopped" and not W.answers(S.load(path))
+
+
+ASK = [{"run_index": 1}, {"run_index": 2}]
+
+
+def _until_it_ends(s, seconds=60):
+    end = time.time() + seconds
+    while W.status(s)["running"] and time.time() < end:
+        time.sleep(.02)
+    return W.status(s)
+
+
+def test_two_starts_at_one_moment_are_one_search(tmp_path, monkeypatch):
+    """The second comes in the middle of the first's looking round: it waits, and is refused."""
+    path = _study(tmp_path)
+    s, second, real, seen = S.load(path), [], loop.refuse_other, []
+
+    def press():
+        try:
+            second.append(W.start(s, W.plan(s, ASK)))
+        except W.WhyError as e:
+            second.append(e.code)
+
+    def looking(x):
+        if not seen:
+            seen.append(threading.Thread(target=press))
+            seen[0].start()
+            seen[0].join(1.0)
+        return real(x)
+    monkeypatch.setattr(loop, "refuse_other", looking)
+    W.start(s, W.plan(s, ASK))
+    seen[0].join(30)
+    assert second == ["running"]
+    assert W.stop(s) and _until_it_ends(s)["record"]["state"] == "stopped"
+
+
+def test_a_stop_before_the_runs_are_ready_is_heard(tmp_path, monkeypatch):
+    path = _study(tmp_path)
+    s, real = S.load(path), recorded._next_number
+    monkeypatch.setattr(recorded, "_next_number", lambda *a: [W.stop(s), real(*a)][1])          # (after the search looked, before the batch is a job)
+    W.start(s, W.plan(s, ASK))
+    assert _until_it_ends(s)["record"]["state"] == "stopped"
+    assert not list(tmp_path.glob("stat/motor/why_*"))
+    assert not [r for r in recorded._JOBS[recorded._key(s)].runs if r["state"] == "done"]
+
+
+@pytest.mark.parametrize("how", ["round", "recording", "study-stop"])
+def test_between_two_batches_the_study_is_held_and_a_stop_is_heard(tmp_path, monkeypatch, how):
+    path = _study(tmp_path)
+    s, real, said = S.load(path), recorded.run, []
+
+    def then(*a, **kw):
+        out = real(*a, **kw)
+        if not said:                                        # the first batch ended, the second has not begun
+            assert not recorded.running(s)
+            try:
+                if how == "round":
+                    loop.run_round(S.load(path), manual={"sets": [{"kt": 7, "kp": 1, "mass": 2}]})
+                elif how == "recording":
+                    recorded._job(S.load(path), [recorded.Run("T1", {"kt": 1, "kp": 5, "mass": 2}, {}, {}, None, {})], False)
+                else:
+                    loop._STOP[loop._key(s)] = True         # (what loop.runner does when another program asks)
+                said.append("done")
+            except recorded.RecordError as e:
+                said.append(e.code)
+        return out
+    monkeypatch.setattr(recorded, "run", then)
+    if how == "recording":                                  # (what a recording needs is not what is asked here)
+        monkeypatch.setattr(recorded, "refuse", lambda s, record=True: {"name": "", "file": "", "words": [], "pattern": ""})
+    try:
+        W.start(s, W.plan(s, ASK))
+        now = _until_it_ends(s)
+    finally:
+        loop._STOP.pop(loop._key(s), None)
+    assert said == ["done" if how == "study-stop" else "recording"]
+    assert now["record"]["state"] == ("stopped" if how == "study-stop" else "done") and len(S.load(path).history) == 1
+
+
+def test_another_program_is_kept_out_for_the_whole_search_and_its_stop_is_heard(tmp_path, monkeypatch):
+    """The lock stays while no batch runs: another process sees who holds the study, and what it asks is done."""
+    from svcore import study_lock
+    path = _study(tmp_path)
+    s, real, seen = S.load(path), recorded.run, []
+
+    def then(*a, **kw):
+        out = real(*a, **kw)
+        if not seen:
+            seen.append(study_lock.held(path) and study_lock.entered(path))
+            seen.append(subprocess.run([sys.executable, "-c", "import sys; from svcore import study_lock as K; print(bool(K.ask_stop(sys.argv[1], now=True)))", path],
+                                       capture_output=True, text=True, cwd=ROOT).stdout.strip())
+            end = time.time() + 20
+            while not loop._STOP.get(loop._key(s)) and time.time() < end:
+                time.sleep(.05)
+        return out
+    monkeypatch.setattr(recorded, "run", then)
+    W.start(s, W.plan(s, ASK))
+    assert _until_it_ends(s)["record"]["state"] == "stopped" and seen == [True, "True"]
+    assert not study_lock.held(path)
+
+
+def test_a_paused_search_waits_and_hears_stop(tmp_path, monkeypatch):
+    from svcore.launch import jobs
+    monkeypatch.setattr(jobs, "folder", lambda: str(tmp_path / "running"))
+    path = _study(tmp_path)
+    s, real = S.load(path), recorded.run
+    job = jobs.id_of(path) + jobs.BESIDE
+
+    def paused(*a, **kw):
+        jobs.change(job, {"paused": True})                  # (before the first run takes its turn)
+        return real(*a, **kw)
+    monkeypatch.setattr(recorded, "run", paused)
+    W.start(s, W.plan(s, ASK))
+    end = time.time() + 20
+    while not recorded.running(s) and time.time() < end:
+        time.sleep(.02)
+    time.sleep(1.2)
+    assert W.status(s)["running"] and W.status(s)["done"] == 0 and jobs.view()["running"][0]["state"] == "paused"
+    assert W.stop(s) and _until_it_ends(s)["record"]["state"] == "stopped"
+
+
+CUT = """
+import os, sys
+from svcore import recorded, study as S, which_input as W
+from svcore.launch import jobs
+jobs.folder = lambda: sys.argv[2]
+real = recorded.run
+recorded.run = lambda *a, **kw: [real(*a, **kw), os._exit(9)]
+s = S.load(sys.argv[1])
+W.run(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
+"""
+
+
+def test_a_search_that_was_cut_off_is_not_the_studys_end_and_leaves_nothing(tmp_path, monkeypatch):
+    """Killed after its first batch: the user's command for a study's end does not run, its line goes, and the next search takes away
+    what it left - never another study's of the same folder."""
+    from svcore.launch import jobs, told
+    path = _study(tmp_path)
+    monkeypatch.setattr(jobs, "folder", lambda: str(tmp_path / "running"))
+    assert subprocess.run([sys.executable, "-c", CUT, path, jobs.folder()], cwd=ROOT).returncode == 9
+    line = jobs._file(jobs.id_of(path) + jobs.BESIDE)
+    assert os.path.isfile(line) and (tmp_path / "stat/motor/why_1").is_dir()
+    ran = []
+    monkeypatch.setattr(told, "_say", ran.append)
+    monkeypatch.setattr(jobs, "settings", lambda: {"cores": 4, "set": True, "tell": True, "command": "mail me"})
+    monkeypatch.setattr(jobs, "UNSEEN_S", -1)
+    was = json.loads(open(line).read())
+    for left in (was, {**was, "ended_at": 1.0, "how": "died", "told": False}):                  # as it was cut off; as the version before wrote it
+        with open(line, "w") as f:
+            json.dump(left, f)
+        got = jobs.view()
+        assert not got["running"] and not got["ended"] and not ran and not os.path.exists(line)
+    jobs.write({**was, "id": jobs.id_of(path)})                                                 # (a study's own rounds that died: told)
+    assert jobs.view()["ended"] and len(ran) == 1
+    jobs.remove(jobs.id_of(path))
+    other = tmp_path / "stat" / "motor" / "why_7"
+    (other / "run_1").mkdir(parents=True)
+    (other / recorded.SEARCH).write_text(json.dumps({"study": "another.svstudy.json"}))
+    r = W.run(S.load(path), W.plan(S.load(path), ASK))
+    assert r["answer"]["named"] == ["kt"] and not (tmp_path / "stat/motor/why_1").exists() and (other / "run_1").is_dir()
+    assert not [x for x in tmp_path.glob("stat/motor/why_*/" + recorded.SEARCH) if x.parent != other] and len([x for x in _folders(tmp_path) if "why_7" not in x]) == 2
+
+
+def test_a_study_moved_during_the_search_says_so(tmp_path, monkeypatch):
+    from app.main import app
+    (tmp_path / "here").mkdir()
+    path = _study(tmp_path / "here")
+    s, real = S.load(path), recorded.run
+
+    def then(*a, **kw):
+        out = real(*a, **kw)
+        if (tmp_path / "here").exists():
+            (tmp_path / "here").rename(tmp_path / "there")
+        return out
+    monkeypatch.setattr(recorded, "run", then)
+    W.start(s, W.plan(s, ASK))
+    now = _until_it_ends(s)
+    assert now["error"].startswith("The study's folder was moved, renamed or deleted while the search ran") and now["problem"]["code"] == "moved"
+    with TestClient(app, base_url="http://127.0.0.1") as c:                 # (the page still asks by the old path)
+        got = c.post("/api/sweeps/why/status", json={"study_path": path}).json()
+    assert got["now"]["problem"]["args"] == {"path": path} and got["answers"] == []
+    monkeypatch.setattr(recorded, "run", real)
+    new = str(tmp_path / "there" / "motor.svstudy.json")
+    W.run(S.load(new), W.plan(S.load(new), ASK))                            # what the first one left there goes
+    assert len([x for x in (tmp_path / "there/stat/motor").glob("why_*/run_*")]) == 2
 
 
 def test_the_command_line_and_the_page(tmp_path, capsys):

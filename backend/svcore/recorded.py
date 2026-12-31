@@ -34,11 +34,13 @@ from svcore import launcher as L
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore import study_lock, sweeps_common
+from svcore.atomic import atomic_write
 from svcore.launch import jobs
 
 KEY = "recordings"
 MANY = 20                        # more than this is asked: never a whole round by mistake
 FILES = 50                       # files kept of one run
+SEARCH = ".search.json"          # in the folder of a search's runs while it is not cleared: {study}
 USED = "numbers_used"            # the highest run number given to a run that is no round's and is not kept as a recording
 SAME = 1e-6                      # a result is the same within this (of the value)
 Scenarios = Union[str, Sequence[Dict[str, Any]]]
@@ -268,6 +270,7 @@ class Job:
     keep: bool = True                                # False: not listed among the study's recordings
     record: bool = True                              # False: for their results only, and not kept as recordings
     begun: threading.Event = field(default_factory=threading.Event)
+    search: bool = False                             # of a search (svcore/which_input.py): its folder says so until the search clears it
 
 
 _JOBS: Dict[str, Job] = {}
@@ -337,12 +340,13 @@ def start(s: studies.Study, runs: List[Run], many: bool = False) -> Dict[str, An
 
 
 def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional[Callable[[Dict[str, Any]], None]] = None,
-        record: bool = True, fresh: bool = False, turns: Optional[jobs.Aside] = None, keep: bool = True) -> List[Dict[str, Any]]:
+        record: bool = True, fresh: bool = False, turns: Optional[jobs.Aside] = None, keep: bool = True, stop: Optional[threading.Event] = None) -> List[Dict[str, Any]]:
     """The runs, one after another or as many at once as the study runs here; returns what was kept of each.
     record=False: they need not record, and nothing is kept on the study - what each gave is returned, in the order asked;
     keep=False: nothing is kept either, whether they record or not.
-    fresh=True: numbers no run of the study has had - a program may keep what it gave by {{run_index}}."""
-    job = _job(s, runs, many, record, fresh)
+    fresh=True: numbers no run of the study has had - a program may keep what it gave by {{run_index}}.
+    stop: the caller's own, heard also when it was set before the runs were ready."""
+    job = _job(s, runs, many, record, fresh, stop)
     job.turns, job.keep = turns, keep and record
     got: List[Dict[str, Any]] = []
 
@@ -359,8 +363,8 @@ def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional
     return [x for x in look(studies.load(s.path)) if x["id"] in ids]
 
 
-def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True, fresh: bool = False) -> Job:
-    from svcore import loop
+def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True, fresh: bool = False, stop: Optional[threading.Event] = None) -> Job:
+    from svcore import loop, which_input
     if not s.path:
         raise L.LauncherError("Save the study first: the runs need its folder.")
     refuse(s, record)
@@ -368,7 +372,7 @@ def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True, fre
         raise RecordError("nothing")
     if len(runs) > MANY and not many:
         raise RecordError("many", count=len(runs))
-    if running(s):
+    if running(s) or not fresh and which_input.running(s):          # (a search, between two of its batches)
         raise RecordError("recording")
     if loop.busy(s) or L.running(s):
         raise RecordError("running")
@@ -379,7 +383,8 @@ def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True, fre
                 + [int(m[1]) for x in ([] if fresh else kept(s)) if (m := re.match(r"(\d+)/", str(x["id"])))], default=0)
     folder = os.path.abspath(os.path.join(base, f"{named}_{n}"))
     k = _next_number(s, len(runs), fresh)
-    job = Job(s.path, folder, [{"id": f"{n}/{k + i}", "run": k + i, "state": "waiting", **r.said()} for i, r in enumerate(runs)], threading.Event(), record=record)
+    job = Job(s.path, folder, [{"id": f"{n}/{k + i}", "run": k + i, "state": "waiting", **r.said()} for i, r in enumerate(runs)], stop or threading.Event(),
+              record=record, search=fresh)
     _JOBS[_key(s)] = job
     return job
 
@@ -513,6 +518,8 @@ def _all(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable
     how = refuse(s, job.record)
     folder = job.folder
     os.makedirs(folder)
+    if job.search:
+        atomic_write(os.path.join(folder, SEARCH), json.dumps({"study": os.path.basename(s.path)}))
     L._STOPS[folder] = job.stop
     cfg = {**L.run_settings(s), "then": "continue", "keep": True}
     num = L.by_number(s)
@@ -551,7 +558,6 @@ def _all(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable
             if old is None:
                 _gone(name)
             else:
-                from svcore.atomic import atomic_write
                 atomic_write(name, old)
 
 

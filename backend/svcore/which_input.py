@@ -75,6 +75,7 @@ ERRORS = {
     "no_run": "The study has no run {run}.",
     "two": "Choose two runs.",
     "running": "A search is going on in this study: wait for it, or stop it.",
+    "moved": "The study's folder was moved, renamed or deleted while the search ran ({path} is not there). Open the study from where it is now, and ask again.",
 }
 
 
@@ -730,12 +731,14 @@ class Going:
     before: int = 0                              # runs of the batches that ended
     record: Optional[Dict[str, Any]] = None
     error: str = ""
+    problem: Optional[Dict[str, Any]] = None     # ... with its code, for the page: {code, args, text}
     ended: bool = False
     thread: Optional[threading.Thread] = None
     begun: threading.Event = field(default_factory=threading.Event)
 
 
 _GOING: Dict[str, Going] = {}
+_BEGIN = threading.Lock()                       # nothing goes, and this one begins: one act
 
 
 def running(s: studies.Study) -> bool:
@@ -744,13 +747,13 @@ def running(s: studies.Study) -> bool:
 
 
 def status(s: studies.Study) -> Optional[Dict[str, Any]]:
-    """The search going now, or the last one of this session: {running, count, done, record, error}."""
+    """The search going now, or the last one of this session: {running, count, done, record, error, problem}."""
     g = _GOING.get(recorded._key(s)) if s.path else None
     if g is None:
         return None
     now = recorded.status(s) if not g.ended else None
     done = g.before + (now["done"] + now["failed"] if now and now["running"] else 0)
-    return {**g.pair, "running": not g.ended, "count": g.count, "done": min(done, g.count), "record": g.record, "error": g.error}
+    return {**g.pair, "running": not g.ended, "count": g.count, "done": min(done, g.count), "record": g.record, "error": g.error, "problem": g.problem}
 
 
 def stop(s: studies.Study) -> bool:
@@ -786,26 +789,30 @@ def _begin(s: studies.Study, p: Plan) -> Going:
     if not s.path:
         raise L.LauncherError("Save the study first: the runs need its folder.")
     recorded.refuse(s, record=False)
-    if running(s):
-        raise WhyError("running")
-    if recorded.running(s) or loop.busy(s) or L.running(s):
-        raise recorded.RecordError("running")
-    loop.refuse_other(s)
     g = Going(count=shown(s, p)["count"], pair={"a": _side(p, "a"), "b": _side(p, "b")})
-    _GOING[recorded._key(s)] = g
+    with _BEGIN:
+        if running(s):
+            raise WhyError("running")
+        if recorded.running(s) or loop.busy(s) or L.running(s):
+            raise recorded.RecordError("running")
+        loop.refuse_other(s)
+        _GOING[recorded._key(s)] = g
     return g
 
 
 def _go(s: studies.Study, p: Plan, g: Going) -> None:
     try:
-        rec = _searched(s, p, g)
-        if rec is not None:
-            _keep(s, rec)
-            g.record = rec
+        with loop.runner(s):                     # from the first run to the last, also between two batches: no round begins in the middle
+            g.begun.set()
+            rec = _searched(s, p, g)
+            if rec is not None:
+                _keep(s, rec)
+                g.record = rec
     except Stopped:
         g.record = {**_head(p), "state": "stopped"}
     except Exception as e:       # noqa: BLE001 - shown in the panel, not lost in a thread
-        g.error = str(e)
+        said_ = e if os.path.isfile(s.path) else WhyError("moved", path=s.path)
+        g.error, g.problem = str(said_), {"code": getattr(said_, "code", ""), "args": getattr(said_, "info", {}), "text": str(said_)}
     finally:
         g.ended = True
         g.begun.set()
@@ -814,6 +821,7 @@ def _go(s: studies.Study, p: Plan, g: Going) -> None:
 def _searched(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
     """The search, in the computer's list of what runs while it goes."""
     per = s.launcher.extra.get("cores_per_run")
+    _prune(s, _left(s), _proofs(s))
     line = jobs.Aside(s.path, L.workers(s) or 1, per if isinstance(per, int) and per > 1 else 1, s.name or os.path.basename(s.path), "why")
     made: List[str] = []                        # the folder of every run
     proofs: List[Dict[str, Any]] = []
@@ -823,7 +831,30 @@ def _searched(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
         return rec
     finally:
         line.close()
-        _prune(s, made, proofs)
+        _prune(s, [*made, *_left(s)], [*proofs, *_proofs(s)])
+
+
+def _proofs(s: studies.Study) -> List[Dict[str, Any]]:
+    """The runs that prove the answers kept on the study, as its file has them now."""
+    try:
+        return [p for x in answers(studies.load(s.path)) for p in x.get("proofs") or []]
+    except (OSError, ValueError):                # (moved, or held by another program: nothing is known of them, and nothing is deleted)
+        return [{"folder": os.path.join("stat", L.study_slug(s))}]
+
+
+def _left(s: studies.Study) -> List[str]:
+    """What a search of this study that was cut off (the app was closed, the power went) left: its folders, by the mark it takes away
+    as it ends. Asked while the study is held: no other search of it is going."""
+    base = os.path.join(s.folder, "stat", L.study_slug(s))
+    out = []
+    for name in os.listdir(base) if os.path.isdir(base) else []:
+        try:
+            with open(os.path.join(base, name, recorded.SEARCH), encoding="utf-8") as f:
+                if json.load(f).get("study") == os.path.basename(s.path):
+                    out.append(os.path.join(base, name, "run"))
+        except (OSError, ValueError, AttributeError):
+            pass
+    return out
 
 
 def _prune(s: studies.Study, made: Sequence[str], proofs: Sequence[Dict[str, Any]]) -> None:
@@ -874,13 +905,12 @@ def _search(s: studies.Study, p: Plan, g: Going, line: jobs.Aside, made: List[st
         return _of(p.output, {**{names.get(c, c): y for c, y in v.items()}, **(x.get("result") or {})}) if x.get("result") else None
 
     def runs_of(wanted: List[Dict[str, Any]], record: bool) -> List[Dict[str, Any]]:
-        if g.stop.is_set():
+        if g.stop.is_set() or loop._STOP.get(loop._key(s)):          # (asked by another program: loop.runner hears it)
             raise Stopped
         todo = [recorded.Run(p.table, v, {names.get(c, c): x for c, x in v.items()}, {}, None, {c: None for c in columns}) for v in wanted]
-        g.begun.set()
         g.count = max(g.count, g.before + len(todo))          # (a random program's suspects are run again on the other seeds)
         line.counted(g.count, *ended)
-        out = recorded.run(s, todo, many=True, on_done=told, record=record, fresh=True, turns=line, keep=False)
+        out = recorded.run(s, todo, many=True, on_done=told, record=record, fresh=True, turns=line, keep=False, stop=g.stop)
         g.before += len(out)
         if g.stop.is_set() or any(x["state"] == "stopped" for x in out):
             raise Stopped

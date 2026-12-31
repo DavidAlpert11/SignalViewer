@@ -20,7 +20,7 @@ export interface WhyAnswer {
   id: string; when: string; output: string; state: string; a: Side; b: Side; said: Words; proofs: Proof[]; ran?: number;
   answer?: { unexplained: number; verdict: string } | null;
 }
-export interface WhyNow { a: Side; b: Side; running: boolean; count: number; done: number; record: WhyAnswer | null; error: string }
+export interface WhyNow { a: Side; b: Side; running: boolean; count: number; done: number; record: WhyAnswer | null; error: string; problem?: Refusal | null }
 interface Status { now: WhyNow | null; answers: WhyAnswer[] }
 
 const reqOf = () => ({ study_path: useStudyPanel.getState().path });
