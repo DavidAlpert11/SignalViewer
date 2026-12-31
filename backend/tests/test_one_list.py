@@ -59,6 +59,17 @@ def test_one_that_kept_coming_is_marked_each_time():
     assert "Vibe_Z" in got["items"][0]["also"], got                              # what shook each time is said with it, no item of its own
 
 
+def test_what_led_is_said_first_and_each_signal_once():
+    """The gust came first each time, then the motor at its limit - and the motor's level is no second thing beside its limit; what the
+    sentence speaks of is not "one more finding" after it."""
+    from app.run_line import line
+    s = Store()
+    a = line(s, s.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "investigate", "heavy_payload.csv")).id)
+    said = (a["head"] + " " + a["brief"]).replace("\u2068", "").replace("\u2069", "")
+    assert said.startswith("Wind out of its usual level, and 0.16 s after it Motor3 at its limit - 3 of 3 times."), said
+    assert said.count("Motor3") == 1 and "Then Roll away from its command, 3 times" in said and "finding" not in said, said
+
+
 def test_the_navigation_leads_the_line_only_where_it_leads_the_list():
     s = Store()
     rid = s.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end", "mission_run.csv")).id

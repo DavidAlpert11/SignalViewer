@@ -1,6 +1,6 @@
 # The line over every example, main against the one finder (stands_out.py)
 
-## Third round (agent/stands-out-3), against main at 48dade472: 130 recordings, 17 changed, none worse
+## Third round (agent/stands-out-3), against main at 48dade472: 130 recordings, 15 changed, none worse
 
 Made by reading every recording under `examples/` with each tree's own code (`Store().open_file`, `run_line.line` in English and Hebrew) and comparing the two texts. Judged by the builder.
 

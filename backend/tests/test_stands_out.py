@@ -103,6 +103,18 @@ def test_what_comes_again_and_again_is_said_with_how_often(times, length):
         assert {f["times"] for f in got} == {times} and got[0]["a"] == T[at[0]] and len(got) == min(times, 5), (seed, got)
 
 
+def test_a_glitch_in_noise_that_comes_and_goes_is_judged_by_the_noise_around_it():
+    """15 times the noise where it is: the noise of its loud stretches counted twice, once as theirs and once as the signal's tails."""
+    t = np.arange(6000) / 50.0
+    for seed in range(12):
+        r = np.random.default_rng(seed)
+        y = r.standard_normal(len(t)) * (1 + 0.8 * np.sin(4 * np.pi * t / 120))
+        assert _found_at(t, y) == [], seed
+        a = int(r.integers(600, 5400))
+        y[a] += 27
+        assert [f["a"] for f in _found_at(t, y)] == [t[a]], seed
+
+
 def test_more_glitches_than_are_kept_are_counted():
     r = np.random.default_rng(1)
     y = r.standard_normal(400_000)
@@ -130,6 +142,18 @@ def test_a_fault_is_found_in_a_short_recording(n):
             y[a:a + int(share * n)] += 15
             got = [f for f in scan("x", T[:n], y, False) if f["kind"] in ("dip", "spike")]
             assert len(got) == 1 and got[0]["a"] == T[a], (share, seed, got)
+
+
+def test_the_rows_of_a_table_are_no_moments():
+    """A sweep's table opened as a file: its first column (a gain, a wind) is no time, and a run beside another no jump."""
+    r = np.random.default_rng(2)
+    y = 30 + r.standard_normal(600)
+    y[300] = 133.0
+    assert _found_at(np.repeat(np.arange(6.0), 100), y) == [] and len(_found_at(np.arange(600) / 10.0, y)) == 1
+
+
+def _found_at(t, y):
+    return [f for f in scan("x", t, y, False) if f["kind"] in ("dip", "spike")]
 
 
 def test_a_long_signal_is_read_in_blocks_and_says_the_same():

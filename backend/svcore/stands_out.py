@@ -138,6 +138,13 @@ def _tails(v: np.ndarray, mid: float, spread: float) -> float:
     if not spread > 0:
         return 1.0
     far = np.abs(v - mid)
+    k = max(300, len(far) // 40)
+    if len(far) >= 4 * k:                                    # a stretch that is noisier is judged by its own noise (`over`): it is no tail of the whole
+        near = np.array([float(np.quantile(far[a:a + k], 0.25)) for a in range(0, len(far) - k // 2, k)])
+        more = near / max(float(np.median(near)), 1e-300)
+        if more.max() > 1.5 and more.min() > 0:
+            far = far / more[np.minimum(np.arange(len(far)) // k, len(more) - 1)]
+            spread = float(np.median(far)) * 1.4826
     far = far[far < 6.0 * spread]                            # (events themselves are not its noise: what comes three times would hide itself)
     return max(1.0, float(np.quantile(far, 0.9)) / (1.645 * spread)) ** 5
 
