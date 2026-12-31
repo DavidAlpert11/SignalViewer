@@ -680,7 +680,7 @@ export const en = {
   weEach: "in each file",
   weCapped: "The {k} most alike of {n} places like this one",
   weBigger: "{x} times the size",
-  weUpside: "The same shape upside down is found {m} times.",
+  weUpside: "The same shape upside down is found {m} times too: many of these may be chance. Mark more around it, or go stricter.",
   weMissed: "{s} s of missing data were not looked at.",
   weNo_made: "This signal is made by a formula: a shape is looked for in a file's own signals.",
   weSkip_coarse: "sampled too coarsely for this shape",
