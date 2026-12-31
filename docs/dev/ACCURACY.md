@@ -169,3 +169,12 @@ Row 12 on seeds nothing was tuned on (the same commit, every seed of `tools/accu
 | 12 | quiet recordings it speaks of: 0.0 % (noise 0/100, walk 0/100, wave 0/100) | 1 % | ok |
 
 Row 12 on seeds nothing was tuned on (the same commit, every seed plus 91,000,000 and plus 47,000,000): found 98.0 % and 97.0 %, quiet recordings spoken of 0.0 % in both.
+
+### 2026-12-31, commit 367747fe9, 4 cores, 17 GB, Linux x86_64, Python 3.13.18, load 9.3 at the start, rows 12
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 12 | planted faults the line says (its first item or the three after): 98.2 % (noise: 100, walk: 99, wave: 98, one sample, once: 96, one sample, 3 times: 98, one sample, 12 times: 100, 1 s, once: 100, 1 s, 3 times: 99, 1 s, 12 times: 92, long, once: 100, long, 3 times: 97, long, 12 times: 100, one sample, beside level changes: 97, 1 s, beside level changes: 97, long, beside level changes: 95, 0.1 s after two commands pulse: 100, 0.1 s before two commands pulse: 99, every column drops out: 100, of 100 each; named first 1767 of 1800) | 95 % | ok |
+| 12 | families where main finds more: none | none | ok |
+| 12 | quiet recordings it speaks of, the worst family: 0 % (noise: 0, walk: 0, wave: 0, wander: 0, one step: 0, two steps: 0, a step, 3 channels: 0, two steps, 3 channels: 0, start-up with ringing: 0, a swing that ends or begins: 0, level changes: 0, warm-up and drift: 0, press strokes: 0, pump: 0, counters: 0, rounded values: 0, of 100 each) | 1 % of every family | ok |
+| 12 | (said, not judged) quiet, student t, 5 degrees: 21 % | - | ok |
