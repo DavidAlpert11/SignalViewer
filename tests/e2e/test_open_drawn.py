@@ -447,9 +447,11 @@ def test_a_typed_path_opens_its_file_or_says_why_not(drawn):
         box.fill(text)
         box.press("Enter")
 
+    # "Folder not found" is for nothing there: not even for a moment on the way to a file
+    pg.evaluate("new MutationObserver(() => { if (document.body.innerText.includes('Folder not found')) window.__flashed = true; }).observe(document.body, { subtree: true, childList: true, characterData: true })")
     enter(os.path.join(pg.env["data"], "notes.docx"))
     pg.get_by_text(said("notes.docx: the app does not read files of this type.")).wait_for(timeout=20000)
-    assert pg.get_by_text("Folder not found").count() == 0
+    assert not pg.evaluate("window.__flashed")
     box.fill(os.path.join(pg.env["data"], "nothing here.csv"))
     box.press("Enter")
     pg.get_by_text("Folder not found").first.wait_for(timeout=20000)

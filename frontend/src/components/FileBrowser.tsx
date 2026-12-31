@@ -115,7 +115,8 @@ export default function FileBrowser() {
   // the focus is (a breadcrumb that became the current folder lost the focus: Esc then did nothing).
   // The list's and the filter's own Esc stop the event first, so they still clear only themselves.
   useEscape(() => close(), open);
-  const go = async (p?: string | null, initial = false) => {
+  // quiet: a path that does not list is handed back to the caller, who says it (it may be a file)
+  const go = async (p?: string | null, initial = false, quiet = false): Promise<Error | undefined> => {
     if (!initial) navigated.current = true;
     const my = ++seq.current;
     // the folder shown, listed again (a refresh, a rename): its rows stay usable
@@ -152,7 +153,9 @@ export default function FileBrowser() {
         go(up && up !== bare && up !== p ? up : null, true);
         return;
       }
-      setLoading(false); setError((e as Error).message);
+      setLoading(false);
+      if (quiet) return e as Error;
+      setError((e as Error).message);
       if (p) setTyped(p);                                  // the path that failed stays in the box, to be corrected
     }
   };
@@ -282,16 +285,24 @@ export default function FileBrowser() {
     if (saving) { setName(it.name); return; }
     if (picker) close(it.path); else confirm([it.path]);
   };
-  /** Enter on a path that was pasted: a file opens as a folder does, before its suggestion came too; Windows' *Copy as path* puts quotes around it. */
+  /** Enter on a path that was pasted: a file opens as a folder does, before its suggestion came too; Windows' *Copy as path* puts quotes
+   *  around it. The folder is asked for at once; only what does not list is looked for as a file (a slow drive's completion holds nothing). */
   const enter = async (text: string) => {
     const clean = text.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+    const failed = await go(clean, false, true);
+    if (!failed) return;
+    const my = seq.current;
     // every file is looked at, the types this list does not show too: "Folder not found" is for nothing there
     const named = async (exts?: string[]) => fileAt(clean, (await api.completePath(clean, path || null, exts).catch(() => null))?.items ?? []);
     const found = await named([""]);
-    if (!found) await go(clean);
-    else if (folderMode) await go(dirOf(found.path));
-    else if (await named(suggExts)) await choose(found);
-    else { await go(dirOf(found.path)); setNote({ kind: "error", text: t(picker ? "fsNotTaken" : "fsNotRead", { n: found.name }) }); }
+    const read = found && !folderMode ? await named(suggExts) : undefined;
+    if (my !== seq.current) return;                        // gone elsewhere meanwhile
+    if (!found) { setError(failed.message); setTyped(clean); }
+    else if (read) await choose(found);
+    else {
+      await go(dirOf(found.path));
+      if (!folderMode) setNote({ kind: "error", text: t(picker ? "fsNotTaken" : "fsNotRead", { n: found.name }) });
+    }
   };
   const tabComplete = async () => {
     const r = await api.completePath(typed, path || null, suggExts).catch(() => null);
