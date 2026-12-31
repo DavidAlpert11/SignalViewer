@@ -11,7 +11,7 @@ import pytest
 
 pytest.importorskip("playwright.sync_api")
 from PIL import Image  # noqa: E402
-from test_features import S, env, map_drawn, menu_item, open_files, pg  # noqa: E402,F401
+from test_features import S, env, map_drawn, menu_item, open_files, pg, camera_rests, frames, until  # noqa: E402,F401
 
 
 def _mbtiles(path, lat, lon, z=14, n=6):
@@ -46,7 +46,7 @@ def flown(pg):
 
 def _pixels(pg):
     pg.wait_for_function("window.__svGlobe.widget.scene.globe.tilesLoaded", timeout=240000)
-    pg.wait_for_timeout(800)
+    frames(pg, 4)
     return Image.open(io.BytesIO(pg.locator(".globe3d-host").screenshot())).convert("RGB")
 
 
@@ -58,7 +58,8 @@ def _magenta(im):
 def test_a_sky_behind_the_ground_and_nothing_asked_of_the_internet(flown):
     pg = flown
     pg.locator(".g3-cam-side").click()
-    pg.wait_for_timeout(1500)
+    pg.wait_for_function("window.__svGlobe.widget.camera.pitch > -0.21", timeout=30000)
+    camera_rests(pg)
     im = _pixels(pg)
     w, h = im.size
     r, g, b = im.getpixel((w - 200, 60))
@@ -81,7 +82,7 @@ def test_a_photo_already_on_this_computer_is_used_by_itself(flown, tmp_path):
     p = str(tmp_path / "field.mbtiles")
     _mbtiles(p, 32.755, 35.255)
     pg.evaluate("(p) => fetch('/api/mymaps', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'mbtiles', path: p }) })", p)
-    pg.wait_for_timeout(5200)                                                        # (what there is, is read again every few seconds)
+    until(pg, "fetch('/api/photo/here?lat=32.755&lon=35.255').then((r) => r.json()).then((d) => !!d.src)", timeout=30000)   # (the server reads what there is every few seconds)
     pg.locator(".map-layers-btn").click()
     pg.locator(".ml-kinds .ml-card[data-base=auto] .ml-pick").click()                 # Map: the drawing, no photo over it, no caption
     pg.wait_for_function("window.__sv.state().geoBase === 'offline' && !document.querySelector('.ground-note')?.innerText.includes('Illustrated')")
@@ -89,7 +90,8 @@ def test_a_photo_already_on_this_computer_is_used_by_itself(flown, tmp_path):
     pg.keyboard.press("Escape")
     pg.wait_for_function(f"{layers} === 2", timeout=20000)
     pg.locator(".g3-cam-above").click()
-    pg.wait_for_timeout(1500)
+    pg.wait_for_function("window.__svGlobe.widget.camera.pitch < -1.55", timeout=30000)
+    camera_rests(pg)
     assert _magenta(_pixels(pg)) > 0.25
     pg.locator(".map-layers-btn").click()
     pg.locator(".ml-photo input").uncheck()
@@ -151,7 +153,7 @@ def test_over_coarse_heights_no_bare_height_above_the_ground(pg):
     pg.wait_for_function("/ground ≈ .*\\(coarse terrain, 3\\.7 km\\)/.test(document.querySelector('.g3-readout')?.innerText || '')", timeout=30000)
     # over the sea off Tel Aviv, from very far: 0 m, whatever the globe's triangles say
     pg.evaluate("(() => { const { widget: w, Cesium: C } = window.__svGlobe; w.camera.setView({ destination: C.Cartesian3.fromDegrees(33.5, 32.1, 9e6) }); })()")
-    pg.wait_for_timeout(1500)
+    frames(pg, 4)
     own = pg.evaluate("(() => { const { widget: w, Cesium: C } = window.__svGlobe; return w.scene.globe.getHeight(C.Cartographic.fromDegrees(33.5, 32.1)); })()")
     print("the globe's own height there:", own)
     pg.mouse.move(box["x"] + box["width"] * .5, box["y"] + box["height"] * .5)

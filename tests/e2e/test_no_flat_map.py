@@ -113,7 +113,7 @@ def test_from_above_on_the_bar_by_t_and_in_the_palette(gl):
     gl.wait_for_function(DOWN, timeout=60000)
     assert S(gl, "s.ws.tabs[0].plots[0].followObject") is None
     gl.keyboard.press("0")                                                       # Fit keeps the camera where it is: above
-    gl.wait_for_timeout(1500)
+    gl.wait_for_timeout(1500)                                                    # guards "nothing happens": the camera stays above
     assert gl.evaluate(CAMERA)["pitch"] < -89
     gl.keyboard.press("t")
     gl.wait_for_function(SLANT, timeout=60000)

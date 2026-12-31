@@ -13,7 +13,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from conftest import settings_section  # noqa: E402
 from conftest import plain, said  # noqa: E402
-from test_features import S, env, goto_folder, open_files, pg, set_language  # noqa: E402,F401
+from test_features import S, env, goto_folder, open_files, pg, set_language, frames, settled, until  # noqa: E402,F401
 from test_align_once import _run  # noqa: E402
 
 EX = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end", "mission_run.csv")
@@ -26,7 +26,6 @@ def drawn(pg):
 
 def _drawn(pg, line):
     pg.evaluate("(line) => fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'drawn', runLineAs: line}})})", line)          # (the whole line: what it says)
-    pg.wait_for_timeout(300)
     pg.reload()
     pg.wait_for_selector(".app")
     return pg
@@ -111,8 +110,7 @@ def test_another_file_opens_as_a_quick_look_and_settings_bring_the_empty_plot_ba
     pg.locator(".topbar button[aria-label='Settings'], .topbar button[title^='Settings']").first.click()
     settings_section(pg, "work")
     pg.locator(".set-open-view button", has_text="Empty, with suggestions").click()
-    pg.wait_for_timeout(1200)
-    assert pg.evaluate("fetch('/api/settings').then(r => r.json()).then(r => r.settings['sv3.openView'])") == "empty"
+    until(pg, "fetch('/api/settings').then(r => r.json()).then(r => r.settings['sv3.openView'] === 'empty')")          # the choice is kept
 
 
 def test_what_the_navigation_is_compared_with_is_said_and_can_be_changed(drawn):
@@ -216,7 +214,6 @@ def test_the_map_is_there_while_the_run_is_still_being_checked(drawn):
 def test_only_a_view_that_fits_leaves_other_files_on_the_empty_plot(drawn):
     pg = drawn
     pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'fit'}})})")
-    pg.wait_for_timeout(300)
     pg.reload()
     pg.wait_for_selector(".app")
     _run(os.path.join(pg.env["data"], "plain.csv"), 0.0, 0.05, 0.0)
@@ -274,14 +271,15 @@ def _early_map(pg):
 def _checked(pg):
     """The check's tabs are made, and the screen rests."""
     pg.wait_for_function("window.__sv.state().ws.tabs.filter(t => t.check && t.check !== 'map').length >= 3", timeout=90000)
-    pg.wait_for_timeout(1500)
+    settled(pg, 90000)
+    frames(pg)
 
 
 def test_the_line_over_the_map_ends_in_the_language_chosen_during_the_check(drawn):
     pg = drawn
     _held_, release = _early_map(pg)
     pg.evaluate("window.__sv.setState({ lang: 'he' })")
-    pg.wait_for_timeout(500)
+    pg.wait_for_function("document.documentElement.dir === 'rtl'")
     release()
     pg.wait_for_function("(() => { const s = window.__sv.state(); return Object.values(s.chainOf).some(c => c.lang === 'he'); })()", timeout=60000)
     pg.locator(".run-answer .ra-head", has_text="הרצה").or_(pg.locator(".run-answer .ra-head", has_text="מטרה")).first.wait_for(timeout=30000)
@@ -294,7 +292,7 @@ def test_the_line_over_the_map_ends_for_the_file_as_it_was_read_again_during_the
     pg.evaluate("""async () => { const s = window.__sv.state(); await fetch(`/api/runs/${s.runs[0].id}/reload`, { method: 'POST' });
       const runs = await (await fetch('/api/runs')).json(); window.__sv.setState({ runs, dataVersion: s.dataVersion + 1 }); }""")
     pg.wait_for_function(f"window.__sv.state().runs[0].version !== '{old}'")
-    pg.wait_for_timeout(500)
+    frames(pg)
     release()
     pg.wait_for_function("(() => { const s = window.__sv.state(); return s.chainOf[s.runs[0].id]?.version === s.runs[0].version; })()", timeout=60000)
 
@@ -394,7 +392,7 @@ def test_local_metres_wait_for_the_check_and_only_their_tab_says_so(drawn):
     _local_run(pg)
     said = pg.locator(".plot-empty-start [role=status]", has_text="flight_1")
     said.wait_for(timeout=20000)
-    pg.wait_for_timeout(1500)
+    pg.wait_for_timeout(1500)                                              # guards "nothing happens": no map is made while it is held
     assert held and not S(pg, "s.ws.tabs.some(t => t.check === 'map')")
     first = S(pg, "s.ws.activeTab")
     pg.locator(".add-view button").first.click()
@@ -425,7 +423,6 @@ def test_a_check_that_could_not_be_made_is_said(drawn, lang, words):
 def test_only_a_view_that_fits_says_of_a_second_file_and_shows_it_when_asked(drawn):
     pg = drawn
     pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'fit'}})})")
-    pg.wait_for_timeout(300)
     pg.reload()
     pg.wait_for_selector(".app")
     _run_file(pg)
@@ -475,7 +472,6 @@ def test_a_typed_path_opens_its_file_or_says_why_not(drawn):
 def _no_choice(pg):
     """A user who never chose how files open (the other tests' home holds "empty")."""
     pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': null}})})")
-    pg.wait_for_timeout(300)
     pg.reload()
     pg.wait_for_selector(".app")
     assert "sv3.openView" not in pg.evaluate("fetch('/api/settings').then(r => r.json()).then(r => r.settings)")
@@ -516,7 +512,7 @@ def test_checks_opened_brings_what_was_held(pg):
     shutil.copy(os.path.join(os.path.dirname(EX), "..", "copter_flight.bin"), pg.env["data"])
     open_files(pg, "copter_flight.bin", clear=False)
     pg.locator(".plot-empty-start .tpl-chips-row .strong").wait_for(timeout=20000)
-    pg.wait_for_timeout(2500)
+    pg.wait_for_timeout(2500)          # guards "nothing happens": what would be asked by itself has been by now
     assert asked == []
     pg.evaluate("window.__sv.setState({ panel: 'log' })")
     pg.wait_for_function("window.__sv.state().held.length === 0")
@@ -537,7 +533,7 @@ def test_a_checks_file_beside_a_held_recording_is_the_persons_ask(pg, rows):
     open_files(pg, f"rig_{rows}.csv", clear=False)
     mark = pg.locator(".rail [data-testid=checks-mark]")
     mark.wait_for(timeout=60000)
-    pg.wait_for_timeout(2000)
+    pg.wait_for_timeout(2000)          # guards "nothing happens": no check of the app's own, the big file stays "not checked yet"
     if rows > 100_000:
         assert mark.inner_text() == "?" and mark.get_attribute("title").startswith("Not checked yet")
     else:

@@ -23,6 +23,7 @@ import urllib.request
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
+from test_features import frames  # noqa: E402
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 KIND = "windows-x64-installer"
 NEW = "99.0.0"                                   # newer than any real version
@@ -130,7 +131,7 @@ def test_the_question_default_prefilled_and_not_asked_twice(installed):
     pg.reload()
     pg.wait_for_selector(".app")
     pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
-    pg.wait_for_timeout(1500)
+    pg.wait_for_timeout(1500)                                              # guards "nothing happens": not asked again
     assert pg.locator(".dialog.upg-ask").count() == 0
 
 
@@ -141,7 +142,7 @@ def test_each_choice_is_saved(installed):
     dlg.locator(".upg-mode-off input").check()
     dlg.locator(".upg-ask-ok").click()
     pg.wait_for_function("fetch('/api/updates/state').then(r => r.json()).then(s => s.asked && s.settings.mode === 'off')")
-    pg.wait_for_timeout(1500)
+    pg.wait_for_timeout(1500)                                              # guards "nothing happens"
     assert pg.locator(".upg-notice").count() == 0                       # Do not check: nothing looked for
     # Settings ▸ Updates (through the version in the top row): the same choices, saved at once
     pg.locator(".topbar .app-version").click()
@@ -164,7 +165,7 @@ def test_a_folder_problem_is_said_calmly_in_settings_only(tmp_path, browser):
     files = {".signalviewer/ui_settings.json": json.dumps({"updatesMode": "folder", "updatesFolder": gone, "updatesAsked": True})}
     for pg in _start(tmp_path, browser, home_files=files, **_env(gone)):
         pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
-        pg.wait_for_timeout(12000)                                     # the start's check and its one re-read
+        pg.wait_for_timeout(12000)                                     # guards "nothing pops up": over the start's check and its one re-read
         assert pg.locator(".upg-notice").count() == 0 and pg.locator(".toast").count() == 0   # nothing pops up at start
         pg.locator(".topbar .app-version").click()
         pg.locator(".dialog.settings .upg-check-now").click()
@@ -178,7 +179,7 @@ def test_a_folder_problem_is_said_calmly_in_settings_only(tmp_path, browser):
 def test_no_updates_env_asks_nothing(tmp_path, browser):
     for pg in _start(tmp_path, browser, **_env(_folder(tmp_path, SETUP), SV_NO_UPDATES="1")):
         pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
-        pg.wait_for_timeout(2500)
+        pg.wait_for_timeout(2500)                                      # guards "nothing happens": a check would have started by now
         assert pg.locator(".dialog.upg-ask").count() == 0 and pg.locator(".upg-notice").count() == 0
         assert _state(pg)["noUpdates"] is True
         pg.locator(".topbar .app-version").click()
@@ -201,7 +202,7 @@ def test_a_source_checkout_never_asks(tmp_path, browser):
         pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
         s = _state(pg)
         assert s["kind"] == "source" and s["noUpdates"] is True and s["noUpdatesReason"] == "source"
-        pg.wait_for_timeout(2500)
+        pg.wait_for_timeout(2500)                                      # guards "nothing happens": a check would have started by now
         assert pg.locator(".dialog.upg-ask").count() == 0 and pg.locator(".upg-notice").count() == 0
 
 
@@ -249,7 +250,7 @@ def test_the_version_is_on_screen_and_is_the_servers(tmp_path, browser, lang):
         for r in held:
             r.continue_()
         pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
-        pg.wait_for_timeout(300)
+        frames(pg)
         assert abs(pg.evaluate(area_x) - x0) < 0.5
         s = _state(pg)
         assert chip.inner_text().strip() == f"v{s['version']}" == f"v{diag['version']}"
@@ -261,7 +262,7 @@ def test_the_version_is_on_screen_and_is_the_servers(tmp_path, browser, lang):
         # a narrow window: still whole and on top (not the first thing clipped)
         for w in (1024, 820):
             pg.set_viewport_size({"width": w, "height": 700})
-            pg.wait_for_timeout(200)
+            frames(pg)
             whole = chip.evaluate("e => { const r = e.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); "
                                   "return r.left >= 0 && r.right <= innerWidth && e.scrollWidth <= e.clientWidth + 1 && !!hit && e.contains(hit); }")
             assert whole, (lang, w)
@@ -309,7 +310,7 @@ def test_the_notice_later_skip_and_check_now(answered):
     pg.reload()
     pg.wait_for_selector(".app")
     pg.wait_for_function("window.__sv.state().upgState !== null", timeout=15000)
-    pg.wait_for_timeout(4000)
+    pg.wait_for_timeout(4000)                                              # guards "nothing happens": skipped is not offered again
     assert pg.locator(".upg-notice").count() == 0
 
 
