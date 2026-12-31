@@ -320,15 +320,17 @@ async function endToEnd(run: RunInfo) {
   let mine = mapTab ?? here(), moved = false;                               // mine: where the app left them
   const theirs = () => { moved ||= here() !== mine; return moved ? here() : null; };
   let kept: string | null = null, made = false;
-  await navigationCheck(run, ch, () => { made = true; kept = theirs(); });
+  // with a map, its tabs are made behind it: the map is never taken from under the person and built again
+  const stay = !!mapTab;
+  await navigationCheck(run, ch, () => { made = true; kept = theirs(); }, stay);
   const back = (id: string | null) => { if (id && useApp.getState().ws.tabs.some((x) => x.id === id)) actions.switchTab(id); };
   if (kept) back(kept);
   else if (made) mine = here();
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
   if (ch && tabs.length) await turnsDrawn(tabs, ch);
   const go = theirs() ?? mapTab;
-  if (ch && tabs.length) actions.plotTabs(tabs);
-  else endToEndByNames(run);
+  if (ch && tabs.length) actions.plotTabs(tabs, stay);
+  else endToEndByNames(run, stay);
   if (!ch) useApp.getState().toast({ kind: "error", text: translate(L, "gncCheckFailed") });
   back(go);
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
@@ -375,7 +377,7 @@ export async function showReference(runId: string, name: string | null) {
 
 /** N9: the layers' tabs from the names alone - Guidance (its signals, its own command / response pairs), Control (each
  *  pair, the command dashed), Actuators (each in a plot of its own). */
-function endToEndByNames(run: RunInfo) {
+function endToEndByNames(run: RunInfo, stay: boolean) {
   const st = useApp.getState();
   const L = st.lang;
   const nameOf = (id: string) => leaf(id);
@@ -392,7 +394,7 @@ function endToEndByNames(run: RunInfo) {
   if (cPairs.length) tabs.push({ name: translate(L, "gncControl"), plots: cPairs.slice(0, 12).map((p) => ({ title: `${nameOf(p.setpoint)} → ${nameOf(p.measured)}`, ids: [p.setpoint, p.measured] })), lanes: states.slice(0, 1) });
   const eff = effortNames(run).map((n) => `${run.id}/${n}`);
   if (eff.length) tabs.push({ name: translate(L, "gncActuators"), plots: eff.slice(0, 12).map((id) => ({ title: nameOf(id), ids: [id] })), lanes: states.slice(0, 1) });
-  if (tabs.length) actions.plotTabs(tabs);
+  if (tabs.length) actions.plotTabs(tabs, stay);
 }
 
 /** The solution the navigation's answer speaks of, and what it was compared with - the truth, a receiver, or, with neither, the
@@ -456,7 +458,7 @@ async function turnsDrawn(tabs: ReturnType<typeof chainTabs>, ch: ChainResult): 
 /** N7: the navigation's consistency checks as signals - each residual's size over time (op "navcheck") in a plot of its
  *  own with its threshold (Settings ▸ Events found by themselves) as the plot's limit, in a new tab; the stretches over it
  *  are in the events too. */
-async function navigationCheck(run: RunInfo, ch: ChainResult | null = null, before?: () => void): Promise<string[]> {
+async function navigationCheck(run: RunInfo, ch: ChainResult | null = null, before?: () => void, stay = false): Promise<string[]> {
   const nav = navInputs(run, ch && accusedNav(ch)?.name);
   const st = useApp.getState();
   const off = ch ? await positionError(run, ch) : null;      // first how far it was from what it is compared with, then its own soundness
@@ -484,7 +486,7 @@ async function navigationCheck(run: RunInfo, ch: ChainResult | null = null, befo
   before?.();
   actions.plotTabs([{ name: mark + translate(st.lang, model ? "fndModelTab" : "fndNavTab"), check: model ? "sixdof" : "navigation", cols: 1, ...(off && made.length > 1 ? { fold: 1 } : {}), plots: [
     ...(off ? errors(off) : []),
-    ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }]);
+    ...made.map((m) => ({ title: translate(st.lang, `navTitle_${m.check}` as TKey), ids: [m.id] }))] }], stay);
   // each residual's threshold as its limit: drawn, and its stretches among the events
   useApp.getState().commit((ws) => {
     for (const tb of ws.tabs) for (const p of tb.plots) for (const s of p.signals) {
