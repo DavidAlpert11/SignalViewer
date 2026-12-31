@@ -3,6 +3,7 @@
    KB-1: every key is read through keyOf (keys.ts), so a Hebrew (or any non-Latin) layout presses the same keys;
    nothing fires through a dialog, a menu or a popover; Space fits the view (Settings: or the cursor, as before) and
    leaves a button that shows the keyboard's focus to be pressed. */
+import { closeWhereElse, stepPlace } from "./whereElse";
 import { stepEvent } from "./events";
 import { useEffect } from "react";
 import { actions, recordingExtent, useApp } from "./store";
@@ -92,7 +93,9 @@ function act(e: KeyboardEvent): void {
     if (areaKey(st.area, e)) e.preventDefault();
     return;
   }
-  if (typing || over) return;
+  // (the slider of Where else keeps the focus after a drag, and takes only the arrows: ] and [ still step)
+  const onSlider = (k === "]" || k === "[") && (e.target as { type?: string } | null)?.type === "range";
+  if ((typing && !onSlider) || over) return;
   // the key's character must not reach the shortcuts' filter, which takes the focus as Help opens (it filtered to "?")
   if (k === "?") { e.preventDefault(); useApp.setState({ helpOpen: true }); return; }
   if (k === "F1") { e.preventDefault(); useApp.setState({ guideOpen: true }); return; }   // T55
@@ -133,6 +136,7 @@ function act(e: KeyboardEvent): void {
   else if (k === "i") setInspectorByUser(!st.inspectorOpen);
   else if (k === "m") useApp.setState({ soloPlot: !st.soloPlot });   // one plot at a time (1-9 then flips through them)
   else if (k === "n") { e.preventDefault(); void (e.shiftKey ? actions.addNoteOnSpan() : actions.addNoteAtCursor()); }
+  else if ((k === "]" || k === "[") && st.whereElse?.places) { e.preventDefault(); stepPlace(k === "]" ? 1 : -1); }
   else if ((k === "]" || k === "[") && st.condFocus) { e.preventDefault(); stepOccurrence(st.condFocus, k === "]" ? 1 : -1); }
   // 26.U8: the next / previous event of any kind (modes, log events, findings, conditions, limits)
   else if (k === "]" || k === "[") { e.preventDefault(); void stepEvent(k === "]" ? 1 : -1); }
@@ -155,6 +159,7 @@ function act(e: KeyboardEvent): void {
     if (st.selected) useApp.setState({ selected: null });
     else if (st.plotSel.length) useApp.setState({ plotSel: [] });          // LY4: the selected plots
     else if (st.soloPlot) useApp.setState({ soloPlot: false });
+    else if (st.whereElse) closeWhereElse();
     else if (st.toasts.length) st.dismiss(st.toasts[st.toasts.length - 1].id);
     else if (st.startCard) useApp.setState({ startCard: null });
   }

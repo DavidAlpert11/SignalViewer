@@ -1,4 +1,4 @@
-"""Investigation step 2: named conditions - written, found from a selection, edited with a live
+"""Investigation step 2: named conditions - written, edited with a live
 count, stepped through, combined, hidden, deleted with undo.
 
     python -m pytest tests/e2e/test_conditions.py -q
@@ -6,7 +6,7 @@ count, stepped through, combined, hidden, deleted with undo.
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, span_action, env, menu_item, open_files, pg, sig  # noqa: E402,F401
+from test_features import S, env, menu_item, open_files, pg, sig  # noqa: E402,F401
 from conditions_common import _new, _panel  # noqa: E402
 
 
@@ -24,20 +24,6 @@ def test_write_a_condition_and_step_to_it(pg):
     pg.wait_for_function("window.__sv.state().cursor.dual && window.__sv.state().condFocus !== null")
     c = S(pg, "s.cursor")
     assert 3 < c["t1"] < 7 and 17 < c["t2"] < 22
-
-
-def test_find_similar_from_the_selection(pg):
-    open_files(pg, "run_a.csv")
-    sig(pg, "Speed").click()
-    pg.wait_for_function("document.querySelectorAll('.plot .chip').length === 1")
-    pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, on: true, dual: true, t1: 8, t2: 12, active: 1 } })")
-    span_action(pg, "Find similar")
-    pg.wait_for_selector(".cond-editor")
-    text = pg.input_value(".cond-editor [aria-label='When']")
-    assert text.startswith("Speed > ")
-    pg.wait_for_function("/stretch/.test(document.querySelector('.cond-preview').textContent)")
-    pg.click(".cond-save")
-    pg.wait_for_function("(window.__sv.state().ws.conditions || []).length === 1")
 
 
 def test_edit_shows_the_change_and_why_it_never_holds(pg):

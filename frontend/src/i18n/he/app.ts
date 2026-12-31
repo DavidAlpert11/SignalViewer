@@ -53,7 +53,6 @@ export const he: typeof en = {
   rpConclusion: "מסקנה: {text}",
   rpNoConclusion: "מסקנה: עוד לא נכתבה",
   selNote: "הערה על הקטע…",
-  selFindSimilar: "חיפוש דומים",
   selWhatChanged: "מה השתנה?",
   theme: "ערכת נושא",
   light: "בהיר",

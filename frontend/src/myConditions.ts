@@ -2,12 +2,12 @@
    with the names they read; *Save to my conditions*, *Add from my conditions*, and a file to give a colleague. Adding
    one goes through saveCondition (the session: Undo); the library itself is not workspace. */
 import { api, type SavedCondition } from "./api";
-import { saveCondition } from "./conditions";
+import { adoptShapes, saveCondition, shapesOf } from "./conditions";
 import { translate } from "./i18n";
 import { pickPath, useApp, type Condition, type MenuItem } from "./store";
 
 const kept = (c: Condition): SavedCondition => ({ name: c.name, text: c.text, ...(c.exit ? { exit: c.exit } : {}),
-  ...(c.minDur ? { minDur: c.minDur } : {}), ...(c.mergeGap ? { mergeGap: c.mergeGap } : {}) });
+  ...(c.minDur ? { minDur: c.minDur } : {}), ...(c.mergeGap ? { mergeGap: c.mergeGap } : {}), ...shapesOf([c.text], useApp.getState().ws.shapes) });
 
 const tr = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
 const say = (text: string, kind: "info" | "error" = "info") => useApp.getState().toast({ kind, text });
@@ -25,11 +25,16 @@ export async function saveToMine(conds: Condition[]) {
 }
 
 /** conditions into the session (the same name and text already there: left as it is) */
-function addToSession(list: SavedCondition[]) {
-  const now = useApp.getState().ws.conditions ?? [];
-  const fresh = list.filter((c) => !now.some((x) => x.name === c.name && x.text === c.text));
-  for (const c of fresh) saveCondition({ name: c.name, text: c.text, exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap });
-  say(tr(fresh.length === 1 ? "myCondAddedOne" : "myCondAdded", { n: fresh.length }));
+export function addToSession(list: SavedCondition[]) {
+  let added = 0;
+  for (const given of list) {
+    let c = given;
+    if (given.shapes) useApp.getState().commit((ws) => { [c] = adoptShapes(ws, given.shapes, [given]); return ws; });
+    if ((useApp.getState().ws.conditions ?? []).some((x) => x.name === c.name && x.text === c.text)) continue;
+    saveCondition({ name: c.name, text: c.text, exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap }, given.shapes ? { join: true } : undefined);
+    added++;
+  }
+  say(tr(added === 1 ? "myCondAddedOne" : "myCondAdded", { n: added }));
 }
 
 /** the menu of the Conditions panel's *My conditions* button */

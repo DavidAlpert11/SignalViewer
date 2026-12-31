@@ -41,7 +41,7 @@ def test_occurrences_rows_and_what_differs():
     assert differ[0]["name"] == "Speed" and differ[0]["up"]
 
 
-def test_first_change_and_find_similar_leave_states_out():
+def test_first_change_and_the_suggested_signal_leave_states_out():
     ch = inv.first_changes(src(), [], ["A"], 49.0, 52.0)
     first = ch[0]
     assert first["status"] == "changed" and first["id"] in ("A/Speed", "A/Gear") and first["t"] == pytest.approx(50, abs=0.3)

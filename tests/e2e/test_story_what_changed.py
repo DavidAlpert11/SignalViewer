@@ -15,7 +15,7 @@ pytest.importorskip("playwright.sync_api")
 from conditions_common import _new  # noqa: E402
 from conftest import plain  # noqa: E402
 from stories import env, pg, story  # noqa: E402,F401
-from test_features import ROOT, S, ask as ask_checks, open_files, set_layout, span_action, toast_text  # noqa: E402
+from test_features import ROOT, S, open_files, span_action, toast_text  # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "backend", "tests"))
 from test_planted_events import planted  # noqa: E402
@@ -211,26 +211,6 @@ def test_what_changed_between_the_cursors(story):                              #
         pg.locator(".wc-report").click()
         pg.locator(".menu.ctx button", has_text="Computed again each time (live)").click()
         says("| from 38.46, to 39.24]]")
-
-    @story.check("Find similar takes the signal that changed, not the active plot's")
-    def _():
-        close()
-        pg.evaluate("window.__sv.state().commit(w => { w.tabs[0].plots[0].signals = []; return w; }); window.__sv.setState({ panel: 'data', cursor: { on: false, dual: false, t1: null, t2: null } })")
-        ask_checks(pg)                                                          # the strip's flags are the app's own search
-        set_layout(pg, 2, 1)
-        for i, n in ((0, "Alt"), (1, "Roll")):
-            pg.locator(".plot").nth(i).click(position={"x": 200, "y": 10})
-            pg.locator(".sig").filter(has=pg.get_by_text(n, exact=True)).first.click()
-            pg.wait_for_function(f"window.__sv.state().ws.tabs[0].plots[{i}].signals.some(x => x.sig.endsWith('/{n}'))")
-        pg.locator(".plot").nth(0).click(position={"x": 200, "y": 10})            # Alt's plot is the active one
-        pg.wait_for_function("window.__sv.state().ws.tabs[0].active === 0")
-        pg.locator(".ov-flag").first.click()                                   # the first flag: cursors around it, zoomed
-        pg.wait_for_function("window.__sv.state().cursor.dual && window.__sv.state().cursor.t2 !== null")
-        assert S(pg, "s.ws.tabs[0].active") == 0 and S(pg, "s.ws.tabs[0].plots[0].signals.map(x => x.sig.split('/')[1])") == ["Alt"]
-        span_action(pg, "Find similar")
-        pg.wait_for_selector(".cond-editor")
-        pg.wait_for_function("/^Roll > /.test(document.querySelector(\".cond-editor [aria-label='When']\").value || document.querySelector(\".cond-editor [aria-label='When']\").textContent)")
-        pg.wait_for_function("/3 stretches/.test(document.querySelector('.cond-preview').textContent)")
 
     @story.check("a long span reads the usual level inside the data, an early one says there is no room")
     def _():

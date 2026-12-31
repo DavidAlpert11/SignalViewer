@@ -22,7 +22,10 @@ CC11 - requirements of other kinds (`"kind"`; without one a check is a range, as
       {"kind": "rise", ...  "within": 0.4}, {"kind": "sserror", ... "max": 0.05, "last": 1},
       {"kind": "rate", "signal": "Valve", "max": 40}, {"kind": "track", "signal": "Pos", "ref": "Pos_cmd", "abs": 0.5},
       {"kind": "order", "first": {"signal": "Cmd", "above": 0.5}, "then": {"signal": "Pos", "above": 0.1}}
-(svcore/requirements.py says what each measures.)
+      {"kind": "places", "signal": "Vib", "like": "knock", "at_most": 0}       # or "at_least"; the shape: top "shapes"
+(svcore/requirements.py says what each measures.) The app writes a "places" check without "kind" and with a "during"
+no file has (NEWER): 1.65 and earlier then judge the rest of the file and say this one needs a newer version, instead of
+refusing the whole file for a kind they do not know. Never a silent pass.
 Signal names as in the API (the unit may be left out). The values checked are scale * y + offset,
 as plotted in the app. `"unit"` (OR-N6, optional): the unit the limits are written in - a signal that names another
 unit of the same kind ("Pressure [bar]" against limits in "mbar") is converted; one that names none is compared as it
@@ -44,6 +47,7 @@ from app.reportparts_investigate import noise_said
 from svcore.limits import check_limits
 from svcore.naming import SignalNameError, resolve_signal_name
 from svcore import requirements as req
+from svcore import shape as sh
 
 
 class ChecksError(ValueError):
@@ -51,6 +55,7 @@ class ChecksError(ValueError):
 
 
 CHECKS_NEXT_TO = "checks.json"
+NEWER = "(places like a shape: needs Signal Viewer 2.0)"
 
 
 def checks_file_for(path: str) -> Optional[str]:
@@ -74,6 +79,8 @@ def load_checks(path: str) -> List[dict]:
     items = d.get("checks") if isinstance(d, dict) else d
     if not isinstance(items, list) or not items:
         raise ChecksError(f'{path}: expected {{"checks": [ ... ]}} with at least one check.')
+    shapes = d.get("shapes") if isinstance(d, dict) else None
+    items = [_places_check(c, shapes if isinstance(shapes, dict) else {}) for c in items]
     for i, c in enumerate(items, 1):
         if not isinstance(c, dict) or (not c.get("signal") and c.get("kind") != "order"):
             raise ChecksError(f"{path}: check {i} has no \"signal\".")
@@ -82,10 +89,25 @@ def load_checks(path: str) -> List[dict]:
             raise ChecksError(f"{path}: check {i} ({c.get('name') or c.get('signal') or c.get('kind')}): {bad}.")
         if c.get("names") is not None and not (isinstance(c["names"], dict) and all(isinstance(v, str) for v in c["names"].values())):
             raise ChecksError(f'{path}: check {i}: "names" is the name per language, e.g. {{"he": "..."}}.')
+        if c.get("kind") == "places" and not c.get("_shape"):
+            raise ChecksError(f'{path}: check {i}: there is no shape named "{c.get("like")}" under "shapes" in this file.')
+        if c.get("kind") == "places":
+            try:
+                sh.clean(c["_shape"])
+            except sh.ShapeError as e:
+                raise ChecksError(f'{path}: check {i}: the shape "{c["like"]}" under "shapes" is damaged. {e}') from None
         dur = c.get("during")
         if dur is not None and (not isinstance(dur, dict) or not dur.get("state") or "value" not in dur):
             raise ChecksError(f"{path}: check {i}: \"during\" needs \"state\" and \"value\".")
     return items
+
+
+def _places_check(c: Any, shapes: dict) -> Any:
+    """A check of places like a shape as it is judged: its kind and the shape of its name, without what older versions read."""
+    if not isinstance(c, dict) or not c.get("like") or c.get("kind", "places") != "places":
+        return c
+    out = {k: v for k, v in c.items() if not (k == "hi" or (k == "during" and isinstance(v, dict) and v.get("state") == NEWER))}
+    return {**out, "kind": "places", "_shape": shapes.get(c["like"])}
 
 
 def in_language(checks: List[dict], lang: Optional[str]) -> List[dict]:
@@ -282,6 +304,10 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
             res["signal"] = fa
         else:
             full, t, y = samples(c["signal"])
+            unit = None
+            if kind == "places":              # the file's own values and unit: a change made on the screen changes nothing
+                t, y = store.own_signal(f"{run_id}/{full}")
+                unit = store.file_unit(f"{run_id}/{full}")
             y = y * float(c.get("scale", 1) or 1) + float(c.get("offset", 0) or 0)
             res["signal"] = full
             wins, say = _windows(store, run_id, names, c, where)
@@ -300,7 +326,7 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
                         raise req.RequirementError(f"{ref[0]} has no samples {say or 'in the window'}")
                     target = float(ry[-1])
                 verdicts.append(req.judge(c, tw, yw, None if target is None else float(target),
-                                          (ref[1], ref[2]) if ref is not None else None))
+                                          (ref[1], ref[2]) if ref is not None else None, unit))
             v = next((x for x in verdicts if not x["pass"]), verdicts[0])
         res.update(status="pass" if v["pass"] else "fail", value=v["value"], limit=v["limit"], message=f"{res['signal']}: {v['message']}")
         if v["at"] is not None:
