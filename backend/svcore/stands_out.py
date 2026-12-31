@@ -29,6 +29,8 @@ LONGEST = 0.2               # of the recording: more is how it was then, not an 
 MANY = 16                   # the like of it more often than this: how the signal works
 BRIEF = 8                   # samples: a glitch this short is news however often, up to BUSY
 LEVELS = 4                  # lasting changes of level beside it
+HELD = 0.02                 # of the recording: a level held this long, and gone to again for good, is one the machine works at
+SURE = 1.5                  # of the bar: weaker than this, the like of it may be there and not be seen
 TRIES = 8                   # of many alike, so many are asked whether they stand by themselves: one that does is enough
 MOST = 400                  # events kept while they are judged
 BESIDE = 0.35               # of its size: what moves this much beside it is what it is part of
@@ -359,6 +361,18 @@ def _away_all(y: np.ndarray, i: int, j: int, size: float, way: int) -> bool:
     return way * (float(np.median(y[i + n // 3:j + 1 - n // 3])) - float(np.median(np.r_[y[max(0, i - k):i], y[j + 1:j + 1 + k]]))) >= 0.5 * size
 
 
+def _works_at(y: np.ndarray, q: "Found", lone_at: np.ndarray, lone: np.ndarray, noise: float) -> bool:
+    """Does the signal go between the same two levels another time, and stay? Then they are two ways it works, and neither is an event."""
+    near, m = max(0.03 * q[3], noise), 32                    # (the middle of 32 samples: a level near another is not the same one)
+    mine = sorted((float(np.median(y[max(0, q[1] - m):q[1]])), float(np.median(y[q[1]:q[2] + 1]))))
+    for at, v in zip(lone_at, lone):
+        if abs(abs(v) - q[3]) <= near:
+            sides = sorted((float(np.median(y[max(0, at - m):at])), float(np.median(y[at + 1:at + 1 + m])))) if 0 < at < len(y) - 1 else [np.inf, np.inf]
+            if abs(sides[0] - mine[0]) <= near and abs(sides[1] - mine[1]) <= near:
+                return True
+    return False
+
+
 def _elsewhere(y: np.ndarray, i: int, j: int, size: float, way: int) -> bool:
     """Does the signal rise so far, for about as long, at another time too? (What comes gradually is easily found once and missed
     the next time.)"""
@@ -392,7 +406,8 @@ Found = Tuple[float, int, int, float, int, int]             # spreads, first, la
 
 def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, Any]]:
     """[{i, j (first and last sample of the event), z (in spreads of what is usually left), step (its size), way (1 up, -1 down), times (how
-    many like it, itself with them), of (which of the things that came it is)}], the strongest first. `y`: finite samples in time order; `holes`: the places a time without samples comes before."""
+    many like it, itself with them), of (which of the things that came it is), sure (all of
+    them were found), works (it goes between two levels it works at: no event; `times`: how often it changed)}], the strongest first. `y`: finite samples in time order; `holes`: the places a time without samples comes before."""
     y = np.asarray(y, dtype=np.float64)
     n = len(y)
     if n < 64:
@@ -542,19 +557,33 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             return True
         return bool(np.any(more & ((np.abs(first - q[2] - 1) <= 2) | (np.abs(last + 1 - q[1]) <= 2)))) and not (sharp(q) or quick(q))
     each = [q for q in each if not ghost(q)]
-    size_, way_, long_, first, last = (np.array([f(q) for q in each]) for f in (lambda q: q[3], lambda q: q[5], lambda q: q[2] - q[1] + 1, lambda q: q[1], lambda q: q[2]))
+    each.sort(key=lambda q: q[1])
+    size_, way_, first, last = (np.array([f(q) for q in each]) for f in (lambda q: q[3], lambda q: q[5], lambda q: q[1], lambda q: q[2]))
 
     def between(q: Found) -> bool:
-        alike = np.flatnonzero((size_ >= LIKE * q[3]) & (size_ * LIKE <= q[3]))
-        if not np.any(way_[alike] != q[5]):
+        """Is it the time between two events? Those that touch each other, up and down by turns, are one chain: it leaves the level it
+        began at and ends at it - and where it does not, what is away the shorter time is the event."""
+        chain = [q]
+        for right in (True, False):
+            o = q
+            while len(chain) < 2 * MANY:
+                at = np.abs((first - o[2] - 1) if right else (last + 1 - o[1])) <= 2
+                got = np.flatnonzero(at & (way_ != o[5]) & (size_ >= LIKE * o[3]) & (size_ * LIKE <= o[3]))
+                if not len(got):
+                    break
+                o = each[int(got[0])]
+                chain = [*chain, o] if right else [o, *chain]
+        if len(chain) == 1:
             return False
-        a, b = way_[alike[np.argmin(first[alike])]], way_[alike[np.argmax(last[alike])]]
-        if a == b:                                           # it leaves the level it began at, and ends at it
-            return bool(a != q[5])
-        return bool(long_[alike[way_[alike] != q[5]]].sum() < long_[alike[way_[alike] == q[5]]].sum())
+        if chain[0][5] == chain[-1][5]:
+            return bool(chain[0][5] != q[5])
+        mine = sum(o[2] - o[1] + 1 for o in chain if o[5] == q[5])
+        return 2 * mine > sum(o[2] - o[1] + 1 for o in chain)
     out: List[Found] = []
     for q in sorted(found, key=lambda q: (between(q), -q[0], q[2] - q[1])):
-        if all(q[1] > o[2] + max(4, o[4]) or q[2] < o[1] - max(4, o[4]) for o in out) and (sharp(q) or not _corner(y, q[1], q[2])):
+        cut = sharp(q)
+        # (beside another, what is not cut out by itself may be what that one leaves of the prediction)
+        if all(q[1] > o[2] + (1 if cut else max(4, o[4])) or q[2] < o[1] - (1 if cut else max(4, o[4])) for o in out) and (cut or not _corner(y, q[1], q[2])):
             out.append(q)
         if len(out) >= MOST:
             break
@@ -564,7 +593,7 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
 def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick, noise: float, bar: float, jumps_at: np.ndarray, jumps: np.ndarray) -> List[Dict[str, Any]]:
     """Of what left and came back, what is rare in this signal, and no part of a larger move beside it."""
     n = len(y)
-    news: List[Tuple[Found, List[Found], int]] = []
+    news: List[Tuple[Found, List[Found], int, bool]] = []
     settled: Set[Found] = set()                              # said with another, or how the signal works: not asked again
     failed: List[Found] = []
     for q in out:
@@ -619,14 +648,20 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick
             continue
         if len(out) >= MOST:                                 # more than are kept: counted over the whole signal
             times = max(times, _count(y, q[2] - q[1] + 1, q[3], q[5]))
-        news.append((q, alike, times))
+        works = q[2] - q[1] + 1 >= HELD * n and _works_at(y, q, jumps_at[lone], jumps[lone], noise)
+        news.append((q, alike, int(size.sum()) if works else times, works))
         settled |= set(alike)
     # one of them is news: the others are the same thing, whatever each would be by itself
     said: List[Dict[str, Any]] = []
     kept: Set[Tuple[int, int]] = set()
-    for k, (q, alike, times) in enumerate(news):
+    for k, (q, alike, times, works) in enumerate(news):
         for o in [q, *alike]:
             if (o[1], o[2]) not in kept:
                 kept.add((o[1], o[2]))
-                said.append({"z": o[0], "i": o[1], "j": o[2], "step": o[3], "way": o[5], "times": times, "of": k})
-    return sorted(said, key=lambda e: -e["z"])
+                said.append({"z": o[0], "i": o[1], "j": o[2], "step": o[3], "way": o[5], "times": times, "of": k, **({"works": True} if works else {})})
+    # is that all of them? Not where one is weak, or something like them was left out for a reason of its own
+    all_ = [e for e in said if "works" not in e]
+    least_ = min((e["step"] for e in all_), default=0.0)
+    left = any(o[0] >= 0.7 * bar and o[3] >= LIKE * least_ and (o[1], o[2]) not in kept and (sharp(o) or quick(o)) for o in out)
+    sure = len(out) < MOST and not left and all(e["z"] >= SURE * bar and len(all_) >= e["times"] for e in all_)
+    return sorted(({**e, "sure": sure} for e in said), key=lambda e: -e["z"])

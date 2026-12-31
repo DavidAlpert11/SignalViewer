@@ -221,7 +221,8 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
             {notes.map((x, k) => <p key={k} className="card-meta" data-note={x.kind}>{x.kind === "units"
               ? t("noteUnits", { a: x.signal, ua: x.unitA ?? "", b: x.other ?? "", ub: x.unitB ?? "" })
               : <button className="linklike chk-note-go" title={t("chkGoHint")} onClick={() => goToFinding(x.a, null, `${runId}/${x.signal}`)}>
-                  {t("noteLevel", { a: x.signal, l: fmtNum(x.before ?? 0, lang, 4), v: fmtNum(x.after ?? 0, lang, 4), t: fmtTime(x.a ?? 0, lang) })}</button>}</p>)}</li>}
+                  {t(x.kind === "between" ? "noteBetween" : x.until !== undefined ? "noteSlow" : "noteLevel", { a: x.signal, l: fmtNum(x.before ?? 0, lang, 4), v: fmtNum(x.after ?? 0, lang, 4),
+                    t: fmtTime(x.a ?? 0, lang), u: fmtTime(x.until ?? 0, lang), n: x.times ?? 0 })}</button>}</p>)}</li>}
           {quiet.length > 0 && <li><details className="chk-quiet" data-quiet={quiet.length}><summary className="hint" title={t("ovQuietPrefix")}>{t(quiet.length === 1 ? "quietOne" : "quietN", { n: quiet.length })}</summary>
             <ul className="card-list">{quiet.map(flagCard)}</ul></details></li>}
           {/* the whole table of every signal's data quality stays one click away */}

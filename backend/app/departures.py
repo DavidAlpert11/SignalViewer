@@ -39,7 +39,7 @@ W: Dict[str, Dict[str, str]] = {
         "bound": "{s} reached {v}", "bound_lim": "outside {lim}", "bound_what": "{s} out of its bounds",
         "at": "at {t} s", "for": "for {d} s", "over": "over {l}", "span": "{a} – {b} s", "to_end": "to the end", "from_end": "from {t} s to the end", "until": "from {t} s to the end of the recording ({d} s)", "whole": "all along", "with": "At the same time: {list}.", "in": ", in {p}",
         "end_closing": "**The recording ends {d} m from the target**, still closing.", "end_passed": "**The nearest to the target was {d} m**, at {t} s.",
-        "none": "Nothing stands out.", "unchecked": "Its navigation was not checked: nothing to compare it with", "each": "There is no true path: the solutions were compared only with each other", "not": "a slow drift with nothing to compare it with; a wrong scale; a slowly changing signal that froze; a jump in the first or last 5 % of the recording, in a signal of a few whole numbers or in one that often repeats its value; a level away for over a fifth of the recording",
+        "none": "Nothing stands out.", "unchecked": "Its navigation was not checked: nothing to compare it with", "each": "There is no true path: the solutions were compared only with each other", "not": "a slow drift with nothing to compare it with; a wrong scale; a slowly changing signal that froze; a jump in the first or last 5 % of the recording, in a signal of a few whole numbers or in one that often repeats its value; a level away for over a fifth of the recording; a fault in a signal that rises and falls in strokes; what comes at one beat or more than 16 times (a short jump: in more than 1 % of the samples)",
         "stopped": "{s} stopped moving and stood at {v}", "stopped_more": "its command went up to {d} away from there", "stopped_what": "{s} not moving",
         "ran": "{s} ran to {v} against its command at {t} s", "ran_end": "and stayed there to the end", "ran_for": "and stayed there for {d} s", "ran_what": "{s} against its command",
         "against": "{s} went the other way than its command at {t} s", "against_more": "from {a} to {b}, while its command went to {c}", "against_held": "from {a} to {b}, while its command stood at its limit, {c}",
@@ -73,7 +73,7 @@ W: Dict[str, Dict[str, str]] = {
         "bound": "{s} הגיע ל־{v}", "bound_lim": "מחוץ ל־{lim}", "bound_what": "{s} מחוץ לתחום שלו",
         "at": "בשנייה {t}", "for": "במשך {d} שניות", "over": "מעל {l}", "span": "{a} – {b}", "to_end": "עד הסוף", "from_end": "משנייה {t} ועד הסוף", "until": "משנייה {t} ועד סוף ההקלטה ({d} שניות)", "whole": "לאורך כל ההקלטה", "with": "באותו זמן: {list}.", "in": ", בזמן {p}",
         "end_closing": "**ההקלטה נגמרת {d} מ׳ מהמטרה**, עדיין מתקרב.", "end_passed": "**הקרוב ביותר למטרה היה {d} מ׳**, בשנייה {t}.",
-        "none": "שום דבר לא בולט.", "unchecked": "הניווט לא נבדק: אין למה להשוות אותו", "each": "אין מסלול אמת; הושוו רק הפתרונות זה לזה", "not": "סחיפה איטית בלי משהו להשוות אליו; קנה מידה שגוי; סיגנל שמשתנה לאט וקפא; קפיצה ב־5% הראשונים או האחרונים של ההקלטה, בסיגנל של מעט מספרים שלמים או בכזה שחוזר לעתים קרובות על אותו ערך; רמה שעזבה ליותר מחמישית מההקלטה",
+        "none": "שום דבר לא בולט.", "unchecked": "הניווט לא נבדק: אין למה להשוות אותו", "each": "אין מסלול אמת; הושוו רק הפתרונות זה לזה", "not": "סחיפה איטית בלי משהו להשוות אליו; קנה מידה שגוי; סיגנל שמשתנה לאט וקפא; קפיצה ב־5% הראשונים או האחרונים של ההקלטה, בסיגנל של מעט מספרים שלמים או בכזה שחוזר לעתים קרובות על אותו ערך; רמה שעזבה ליותר מחמישית מההקלטה; תקלה בסיגנל שעולה ויורד בפעימות; מה שבא בקצב קבוע או יותר מ־16 פעמים (קפיצה קצרה: ביותר מ־1% מהדגימות)",
         "stopped": "{s} הפסיק לזוז ונשאר על {v}", "stopped_more": "הפקודה שלו הייתה בהפרש של עד {d} משם", "stopped_what": "{s} לא זז",
         "ran": "{s} זז עד {v} נגד הפקודה שלו, בשנייה {t}", "ran_end": "ונשאר שם עד הסוף", "ran_for": "ונשאר שם במשך {d} שניות", "ran_what": "{s} נגד הפקודה שלו",
         "against": "{s} זז הפוך מהפקודה שלו, בשנייה {t}", "against_more": "מ־{a} עד {b}, בזמן שהפקודה שלו הלכה עד {c}", "against_held": "מ־{a} עד {b}, בזמן שהפקודה שלו עמדה בגבול שלה, {c}",
@@ -714,26 +714,26 @@ def _flags(m: _Maker) -> None:
     twins = _twins(m, orders | said, [f for f in m.store.overview(m.rid)["flags"] if f["signal"]])
     win = active_window(m.store, m.rid)
     per: Dict[Tuple[str, str], List[Dict]] = {}
-    left_out: Dict[Tuple[str, str, int], int] = {}       # of what came again and again: the times that are not said
+    left_out: Dict[Tuple[str, str], int] = {}       # of what came again and again: the times that are not said
     # a hole in every signal is one hole: not said again of the signals whose own rate showed it
     whole = [f for f in m.store.overview(m.rid)["flags"] if f["kind"] == "gap" and not f["signal"]]
     m.items[:] = [q for q in m.items if q["kind"] != "missing" or not any(min(f["b"], q["t1"]) - max(f["a"], q["t0"]) > 0.8 * (q["t1"] - q["t0"]) for f in whole)]
     for f in m.store.overview(m.rid)["flags"]:
         if f["signal"] in orders or (f["signal"], f["a"]) in twins or (f["signal"] and f["signal"] in said) or (win and not (f["b"] >= win["t0"] and f["a"] <= win["t1"])):
-            left_out[f["kind"], f["signal"], f.get("times") or 1] = left_out.get((f["kind"], f["signal"], f.get("times") or 1), 0) + 1
+            left_out[f["kind"], f["signal"]] = left_out.get((f["kind"], f["signal"]), 0) + 1
             continue                                     # a command's own pulse is what was asked for; a glitch before it worked is none
         if f["kind"] in ("dip", "spike") and f.get("value") is not None and _turned(m, f):
             continue                                     # 0 and 360: one place, written two ways
         per.setdefault((f["kind"], f["signal"]), []).append(f)
     for (kind, sig), fs in per.items():
         f = max(fs, key=lambda q: q.get("score") or 0.0)
-        n = int(f.get("times") or 1) - left_out.get((kind, sig, f.get("times") or 1), 0) if f.get("times") else 1      # it came again and again: how often, and the first of them
+        n = int(f.get("times") or 1) - left_out.get((kind, sig), 0)            # it came again and again: how often, and the first of them
+        sure = bool(f.get("sure")) and not left_out.get((kind, sig))
         score = float(f.get("score") or 1.0)
         spans: Dict[str, Any] = {}
         if n > 1:
-            again = [q for q in fs if q.get("times") == f["times"]]
-            f = min(again, key=lambda q: q["a"])
-            spans = {"spans": [[q["a"], q["b"]] for q in sorted(again, key=lambda q: q["a"])]}
+            f = min(fs, key=lambda q: q["a"])
+            spans = {"spans": [[q["a"], q["b"]] for q in sorted(fs, key=lambda q: q["a"])]}
         if kind == "saturated" and f["b"] - f["a"] < 0.1 * m.long and not any(it["kind"] == "loop" and min(f["b"], it["t1"]) > max(f["a"], it["t0"]) for it in m.items):
             continue                                     # a moment at its end, and nothing went away for it (as _standing)
         u = unit_in(m.store, m.rid, sig) if sig else ""
@@ -742,7 +742,7 @@ def _flags(m: _Maker) -> None:
         if kind == "stuck" and f.get("end") and not f.get("period"):
             head, more = w["frozen"].format(s=iso(_bare(sig)), v=_with(_num(f["value"]), u)), [m.when(f["a"], f["b"])]
         else:
-            text = lw["repeats" if f.get("period") else kind + "s" if n > 1 else kind].format(n=n, sig=iso(_bare(sig)), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=" " + u if u else "", d=_lasted(d, lw), t=_time(f["a"], lw), edge=w[f.get("edge") or "max"])
+            text = lw["repeats" if f.get("period") else kind + ("s" if sure else "s_least") if n > 1 else kind].format(n=n, m=_num(f.get("most") or 0.0), sig=iso(_bare(sig)), l=_num(f.get("level") or 0.0), v=_num(f.get("value") or 0.0), u=" " + u if u else "", d=_lasted(d, lw), t=_time(f["a"], lw), edge=w[f.get("edge") or "max"])
             head, _sep, tail = text.rpartition(", ")
             more = [tail]
             if not head:
@@ -805,7 +805,11 @@ def _twins(m: _Maker, known: set, flags: List[Dict[str, Any]]) -> set:
                     continue
                 i, j = np.searchsorted(t, f["a"], "left"), np.searchsorted(t, f["b"], "right")
                 at = i + int(np.argmin(np.abs(y[i:j] - f["value"]))) if j > i else min(i, len(t) - 1)      # the sample that is said
-                if abs(y[at] - (k * float(np.interp(t[at], tb, yb)) + c)) < 0.5 * abs(f["value"] - (f.get("level") or 0.0)):
+                # (it may come a moment later, a filter or a bus behind it: no more than it lasts, nor than a hundredth of the recording)
+                late = max(2.5 * side, min(f["b"] - f["a"], 0.01 * m.long))
+                p, q = np.searchsorted(tb, [t[at] - late, t[at] + late])
+                near = np.r_[yb[p:q], np.interp(t[at], tb, yb)]
+                if float(np.min(np.abs(y[at] - (k * near + c)))) < 0.5 * abs(f["value"] - (f.get("level") or 0.0)):
                     out.add((n, f["a"]))
     return out
 
@@ -1217,6 +1221,10 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     from app.run_gaps import run_gaps
     every = run_gaps(store, rid, lang)
     tied = every if first and leads_with(every, first) else {"head": None}
+    none = W.get(lang, W["en"])["none"]
+    if not d["items"]:
+        from app.run_line import changed                 # a level that changed and stayed: said, never "nothing" over it
+        none = changed(store, rid, lang) or none
     if tied["head"]:                                     # WA-10: the first of them keeps following another, or another it, three times or more
         lines, short = ["%s %s" % (tied["head"], tied["lead"] or ""), *lines[:2]], tied["head"].rstrip(".")
         lines = [x.strip() for x in lines]
@@ -1232,5 +1240,5 @@ def front(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) -> Di
     except Exception:                                    # the answers stand without their tables
         log.warning("the stages' tables", exc_info=True)
         tables = {}
-    return {"mark": mark(store, rid, d["items"]), "cards": tables, "end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else W.get(lang, W["en"])["none"].rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else W.get(lang, W["en"])["none"],
+    return {"mark": mark(store, rid, d["items"]), "cards": tables, "end": plain(d["end"]), "lines": lines, "more": max(0, len(d["items"]) - 3), "short": short or ("" if d["end"] else none.rstrip(".")), "against": d["against"], "none": "" if lines or d["end"] else none,
             "list": listed(store, rid, d, lang, every), "note": d["note"], "meanwhile": d["meanwhile"], "absent": d["absent"], "stage": first["stage"] if first else "", "stages": stages}

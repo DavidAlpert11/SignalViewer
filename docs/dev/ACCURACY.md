@@ -41,6 +41,8 @@ Written 2026-12-31 before any of the code it judges was run on it (an independen
 - **Faults**, 8 - 40 times the signal's noise, on noise, walks, waves and drifts: one sample, 1 s and long (to a tenth of the recording), each once, 3 and 12 times; each once on a signal with two or three level changes; a supply that dips 0.1 s after, and 0.1 s before, two commands pulse; every column dropping out at once.
 - **Main**, on the same recordings: 31 % of the faults; false in 100 of 100 waves, swings and pumps, 53 counters, 20 press strokes.
 
+Since the second reading (2026-12-31) a change of level that stayed opens the line as a note, with no finding. In the seven families that hold such a change that note is true and not counted as false; in the nine others it is.
+
 Not in it, because it cannot be told from the values alone (said before the run; none of it is judged):
 
 - A fault within the first or last 5 % of the recording: the ends are not looked at (the line says so).

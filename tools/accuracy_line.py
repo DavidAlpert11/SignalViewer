@@ -263,6 +263,9 @@ class Line:
         return self.line(self.store, rid, "en"), self.kept(self.store, rid, "en")["items"]
 
 
+CHANGES = ("one step", "two steps", "a step, 3 channels", "two steps, 3 channels", "start-up with ringing", "level changes", "warm-up and drift")        # a level did change there
+
+
 def quiet_said(app, kind, seed):
     """What the line says of a quiet recording that is not so; "" when nothing. A swing that ends may be said, where it is."""
     t, signals, swing = quiet(kind, seed)
@@ -271,6 +274,9 @@ def quiet_said(app, kind, seed):
         near = 1 / 12 * (t[-1] - t[0])
         items = [q for q in items if not (q["id"].startswith("check:oscillation") and swing[0] - near <= q["t0"] <= q["t1"] <= swing[1] + near)]
         return plain(items[0]["head"]) if items else ""
+    # a change of level that stayed opens the line as a note, no finding: true where the recording has one, false anywhere else
+    if not got["n"] and kind in CHANGES and any(got["short"] == x["text"] and x["kind"] == "level" for x in got["notes"]):
+        return ""
     return plain(got["head"]) if got["n"] or got["short"] else ""
 
 

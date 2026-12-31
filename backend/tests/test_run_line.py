@@ -1,11 +1,13 @@
 """WA-8: the one line over any recording, made by itself - and it must not cry over noise."""
 import os
+import re
 import sys
 
 import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from app.departures import front  # noqa: E402
 from app.run_line import line  # noqa: E402
 from app.store import Store  # noqa: E402
 from svcore import overview as ov  # noqa: E402
@@ -76,6 +78,29 @@ def test_a_commands_own_pulse_is_what_was_asked_for(tmp_path):
     cmd = np.where((T > 50) & (T < 51.5), 10.0, 0.0) + r.normal(0, 0.01, T.size)
     s, rid = _write(tmp_path, {"time": T, "roll_cmd": cmd, "roll": cmd + r.normal(0, 0.05, T.size), "z": r.normal(0, 1, T.size)})
     assert line(s, rid)["signal"] != "roll_cmd"
+
+
+@pytest.mark.parametrize("took", [0, 60, 1500])
+def test_the_line_opens_with_a_change_of_level_never_with_nothing(tmp_path, took):
+    """A coolant that went from 8 to 3.1 and stayed: "Nothing stands out. It also holds: ..." - and a loss of 25 minutes was in no line."""
+    r, t = np.random.default_rng(4), np.arange(0, 30000, 5.0)
+    s, rid = _write(tmp_path, {"time": t, "coolant": 8 + r.normal(0, 0.05, t.size) - 4.9 * np.clip((t - 18600) / max(took, 1), 0, 1), "x": r.normal(0, 1, t.size)})
+    for lang, open_, stay, none in (("en", "coolant went from 8 to 3.", "stayed there.", "Nothing stands out"), ("he", "coolant עבר מ־8 ל־3.", "ונשאר שם.", "שום דבר לא בולט")):
+        a = {k: v.replace("\u2068", "").replace("\u2069", "") if isinstance(v, str) else v for k, v in line(s, rid, lang).items()}
+        assert a["head"].startswith(open_) and a["head"].endswith(stay) and none not in a["head"] + a["lead"] and a["short"] + "." == a["head"] and a["n"] == 0, a
+        assert 18000 <= a["t0"] <= 18750 and a["signal"] == "coolant"
+        assert front(s, rid, lang)["none"].replace("\u2068", "").startswith("coolant")
+    if took == 1500:
+        a, b = (float(x) for x in re.search(r"between (\d+) s and (\d+) s", line(s, rid)["head"]).groups())
+        assert abs(a - 18600) <= 150 and abs(b - 20100) <= 150         # a two-hundredth of the recording
+
+
+def test_a_machine_that_works_at_two_levels_is_a_note_not_what_stands_out(tmp_path):
+    r = np.random.default_rng(5)
+    y = 5 + r.normal(0, 0.1, T.size) + 4 * (((T > 25) & (T < 45)) | (T > 70))
+    s, rid = _write(tmp_path, {"time": T, "flow": y, "x": r.normal(0, 1, T.size)})
+    a = line(s, rid)
+    assert a["n"] == 0 and "goes between" in a["brief"] and "3 changes" in a["brief"], a["brief"]
 
 
 def test_a_persons_pump_file_is_read_whole(tmp_path):

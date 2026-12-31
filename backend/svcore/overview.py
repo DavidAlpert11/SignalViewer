@@ -139,22 +139,23 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
 
 def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
     """What left the signal's own local movement and came back (svcore/stands_out.py): a `spike` when it is a glitch or a
-    burst (a quarter of a second at most), else a `dip`. `value`: the sample farthest from the level it left. One that came
-    again and again is of one kind and says how often (`times`); the first five of it are flags."""
+    burst (a quarter of a second at most), else a `dip`. `value`: the sample farthest from the level it left. Of what came more
+    than once - whatever the size of each - every flag says how often (`times`), the farthest it went (`most`), when the first was
+    (`first`), and whether that is surely all of them (`sure`). At most five are flags. `between`: it goes between two levels it works at."""
     if len(t) < 2 or np.count_nonzero(t[1:] > t[:-1]) < 0.5 * len(t):
         return []                                            # a table of runs: its rows are no moments, and nothing jumps between them
     step = usual_step(t)
     far = np.flatnonzero(np.diff(t) > max(8 * step, 0.5)) + 1 if step > 0 else np.zeros(0, int)
     found = [{**e, "j": min(e["j"], len(y) - 1)} for e in stands_out.events(y, far)]                        # the strongest first
-    out: List[dict] = []
+    every: Dict[str, List[dict]] = {"spike": [], "dip": []}
+    works: List[dict] = []
     for one in dict.fromkeys(e["of"] for e in found):
         like = [e for e in found if e["of"] == one]
         if not any(inside(float(t[e["i"]]), float(t[e["j"]])) for e in like):
             continue
         mid = sorted(like, key=lambda e: e["j"] - e["i"])[len(like) // 2]
         brief = mid["j"] - mid["i"] < 32 and (mid["j"] == mid["i"] or float(t[mid["j"]] - t[mid["i"]]) <= 0.25)
-        times = max(len(like), like[0]["times"])
-        for e in sorted(like, key=lambda e: e["i"])[:FLAGS_ALIKE]:
+        for e in like:
             i, j = e["i"], e["j"]
             sharp = i > 0 and abs(y[i] - y[i - 1]) >= 0.6 * e["step"]
             w = max(8, (j - i) // 4)                         # (one that ramped in: its level is what it was before the way there)
@@ -164,11 +165,25 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
             if abs(y[j] - y[i]) > e["step"]:                 # it goes on moving inside: where it jumped to is what is said
                 k = i
             end = j if brief or j + 1 >= len(t) else j + 1            # (a dip lasts until the sample that is back)
-            out.append({"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[end]), "value": float(y[k]), "level": level, "score": e["z"],
-                        **({"times": times} if times > 1 else {})})
-    # and of one signal and kind no more than that, the strongest things first: a command that pulses forty ways left no room for the others
-    few = [f for kind in ("spike", "dip") for f in [f for f in out if f["kind"] == kind][:FLAGS_ALIKE]]
-    return sorted(few, key=lambda f: f["a"])
+            f = {"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[end]), "value": float(y[k]), "level": level, "score": e["z"]}
+            if "works" in e:
+                works.append({**f, "kind": "between", "value": float(np.median(y[i:j + 1])), "times": e["times"]})
+                break
+            every[f["kind"]].append({**f, "_times": e["times"], "_of": one, "_step": e["step"], "_sure": e["sure"]})
+    out: List[dict] = []
+    for got in every.values():
+        got.sort(key=lambda f: f["a"])
+        times = max([len(got), *(f["_times"] for f in got)])      # what was found, or what the jumps of one size say where that is more
+        few = got[:FLAGS_ALIKE]
+        top = max(got, key=lambda f: f["_step"], default=None)
+        if top is not None and top["_step"] * stands_out.LIKE > max(f["_step"] for f in few):
+            few = [*few[:-1], top]                           # (the farthest is a flag, wherever it is)
+        if times > 1 and top is not None:
+            most = max(got, key=lambda f: abs(f["value"] - f["level"]))
+            more = {"times": times, "most": most["value"], "first": got[0]["a"], "sure": bool(times == len(got) and all(f["_sure"] for f in got))}
+            few = [{**f, **more} for f in few]
+        out += [{k: v for k, v in f.items() if not k.startswith("_")} for f in few]
+    return sorted(out + works, key=lambda f: f["a"])
 
 
 def still_running(t, y, at: float) -> Optional[bool]:

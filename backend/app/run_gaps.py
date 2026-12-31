@@ -135,6 +135,8 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
         if f["signal"] not in orders and f["signal"] not in judged and not twice:
             flags.setdefault((f["kind"], f["signal"]), []).append(f)
     # (of two that begin together the first asked leads: a limit reached or a value frozen says more than a level left)
+    # (of what came more often than its flags are, "each time" cannot be said: the list says how often)
+    flags = {k: fs for k, fs in flags.items() if max(int(f.get("times") or 0) for f in fs) <= len(fs)}
     for (kind, sig), fs in sorted(flags.items(), key=lambda x: x[0][0] in ("dip", "spike")):
         e = np.zeros(len(g))
         for f in fs:

@@ -333,7 +333,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     saturated signals, gaps in the recording, spikes. `r` is the file's Run; files with more than
     `wide` signals are scanned on their first `wide` only (said in the result)."""
     from svcore import overview as ov, units, worth_knowing as wk
-    from svcore.reportparts import wraps
+    from svcore.reportparts import angle_period, wraps
     names = list(r.signals)
     run_end = float(r.end_time + (r.time_offset or 0))
     # the first candidate that reads as phases: one changing at every message is passed over (MAX_PHASES)
@@ -383,13 +383,18 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
             if not ok.all():
                 tt, yy = tt[ok], yy[ok]
             per = wraps(n, yy)                           # a heading that passes north did not change its level
+            for f in [f for f in got if f["kind"] == "between" and not per]:      # two levels it works at: noted, no event (a heading goes round)
+                notes.append({"kind": "between", "signal": n, "a": f["a"], "b": f["b"], "before": f["level"], "after": f["value"], "times": f["times"], "score": f["score"]})
+            got = [f for f in got if f["kind"] != "between"]
             if per:                                      # 0 and 360: one place, written two ways
                 got = [f for f in got if f["kind"] not in ("dip", "spike") or abs(abs(f["value"] - f["level"]) - per) > 0.1 * per]
             lv = wk.level_change(tt, np.unwrap(yy, period=per) if per else yy)
+            if lv and "until" in lv and angle_period(n, [yy]):
+                lv = None                                # a course that turned over half a minute is its way, no level
             if lv and per and yy.min() >= 0:
                 lv.update(before=lv["before"] % per, after=lv["after"] % per)
             if lv:
-                notes.append({"kind": "level", "signal": n, "a": lv["t"], "b": lv["t"], "before": lv["before"], "after": lv["after"], "score": lv["score"]})
+                notes.append({"kind": "level", "signal": n, "a": lv["t"], "b": lv["t"], "before": lv["before"], "after": lv["after"], "score": lv["score"], **({"until": lv["until"]} if "until" in lv else {})})
             # a log or a protocol writes its own units by definition (rad/s in one message, deg/s in the next): no news there
             if own_units:
                 unit = src.unit(f"{run_id}/{n}") or units.unit_of(n)

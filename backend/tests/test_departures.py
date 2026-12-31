@@ -149,6 +149,43 @@ def test_every_column_dropping_out_is_said(tmp_path):
     assert {n for q in [top, *top["with"]] for n in q["signals"]} >= {"vbat", "temp"} and top["t0"] == pytest.approx(100.0, abs=0.06), plain(text_of(top))
 
 
+def test_glitches_of_unequal_sizes_are_all_counted_and_the_first_is_the_first(tmp_path):
+    """Twelve of 15 to 45 times the noise, up and down: "8 times, first at 96 s", the first at 40 s."""
+    for seed in range(5):
+        r = np.random.default_rng(seed)
+        y = 5 + r.normal(0, 0.1, T.size)
+        at = np.sort(r.choice(np.arange(6, 94), 12, replace=False)) * 40 + r.integers(0, 20, 12)
+        for i, a in enumerate(at):
+            y[a] += r.uniform(1.5, 4.5) * (-1) ** i
+        s, rid = _open(tmp_path, {"flow": y, "x": r.normal(0, 1, T.size)}, "u%d.csv" % seed)
+        q = departures(s, rid)["items"][0]
+        said = plain(text_of(q))
+        assert "flow jumped and came back 12 times" in said and "first at" in said and q["t0"] == pytest.approx(T[at[0]]), said
+
+
+def test_a_count_that_is_not_certain_is_at_least_and_has_no_first(tmp_path):
+    """Some at the edge of what can be seen in the noise: nobody knows that these were all, nor that the first seen was the first."""
+    r = np.random.default_rng(11)
+    y = r.normal(0, 1, T.size)
+    for k, a in enumerate(range(400, 3600, 320)):
+        y[a] += 40 if k % 2 else 7
+    s, rid = _open(tmp_path, {"flow": y, "x": r.normal(0, 1, T.size)})
+    for lang, want, never in (("en", "at least", "first"), ("he", "לפחות", "ראשונה")):
+        said = plain(text_of(departures(s, rid, lang)["items"][0], lang))
+        assert want in said and never not in said, said
+
+
+@pytest.mark.parametrize("late", [0.0, 0.15, 0.4])
+def test_a_late_copy_of_a_commanded_signal_is_not_said(tmp_path, late):
+    """A pot behind its filter: the same quantity, a moment later - it was called a fault of its own."""
+    r = np.random.default_rng(12)
+    cmd, y = _loop(r)
+    jump, k = 4.0 * ((T >= 90) & (T < 91)), int(round(late / 0.05))
+    pot = 2 * (y + jump) + 1 + r.normal(0, 0.05, T.size)
+    s, rid = _open(tmp_path, {"pos_cmd": cmd + jump, "pos": y + jump, "pot": np.r_[np.full(k, pot[0]), pot[: T.size - k]], "x": r.normal(0, 1, T.size)})
+    assert not [q for q in departures(s, rid)["items"] if q["kind"] in ("dip", "spike")]
+
+
 @pytest.mark.parametrize("both", [True, False])
 def test_what_moves_as_a_commanded_signal_is_not_said_twice_but_its_own_fault_is(tmp_path, both):
     r = np.random.default_rng(7)
@@ -164,7 +201,7 @@ def test_what_comes_again_and_again_says_how_often_and_leads_to_the_first(tmp_pa
     for a in (31.0, 88.0, 140.0):
         y[(T >= a - 1e-6) & (T < a + 2 - 1e-6)] -= 3
     s, rid = _open(tmp_path, {"flow": y, "x": r.normal(0, 1, T.size)})
-    for lang, want in (("en", "and came back 3 times, for 2 s the first time, at 31 s"), ("he", "וחזר 3 פעמים, בפעם הראשונה למשך 2 שניות, בשנייה 31")):
+    for lang, want in (("en", "left its level and came back 3 times, the farthest to 1."), ("en", "for 2 s the first time, at 31 s"), ("he", "עזב את הרמה שלו וחזר 3 פעמים"), ("he", "בפעם הראשונה למשך 2 שניות, בשנייה 31")):
         q = departures(s, rid, lang)["items"][0]
         assert want in plain(text_of(q, lang)) and q["t0"] == pytest.approx(31.0) and [round(a) for a, _b in q["spans"]] == [31, 88, 140], plain(text_of(q, lang))
 

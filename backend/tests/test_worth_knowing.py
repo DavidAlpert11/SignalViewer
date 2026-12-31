@@ -28,9 +28,19 @@ def test_no_level_change_in_what_has_none():
         x, w = np.arange(n) / n, r.normal(size=n)
         for name, y in {"noise": w, "walk": np.cumsum(w), "wave": np.sin(x * r.uniform(5, 300)) + 0.05 * w, "drift": 5 * x + 0.2 * w,
                         "dip": np.where(abs(x - 0.5) < 0.05, -20, 0) + w, "two steps": (x > 0.3) * 20.0 + (x > 0.6) * r.uniform(8, 20) + w,
-                        "up and back": ((x > 0.3) & (x < 0.7)) * 20.0 + w, "slow": 20 / (1 + np.exp(-(x - 0.5) * 30)) + w,
+                        "up and back": ((x > 0.3) & (x < 0.7)) * 20.0 + w, "a third of the way": 20 * np.clip((x - 0.3) / 0.35, 0, 1) + 0.2 * w,
                         "a set point": np.where(x > 0.5, 5.0, 0.0), "one step of a coarse reading": np.round(31.2 + 0.1 * x, 1)}.items():
             assert level_change(x * 100, y) is None, name
+
+
+def test_a_level_that_took_its_time_is_said_from_when_until_when():
+    """A tank that drained in 25 minutes of eight hours was not noted (this file had it among those that have none)."""
+    r = np.random.default_rng(4)
+    for k in range(40):
+        n = int(r.choice([1000, 6000, 30000]))
+        x, a, w = np.arange(n) / n, r.uniform(0.1, 0.7), r.uniform(0.03, 0.15)
+        g = level_change(x * 100, 8 - 4.9 * np.clip((x - a) / w, 0, 1) + 0.05 * r.normal(size=n))
+        assert g and abs(g["t"] / 100 - a) < 0.015 and abs(g["until"] / 100 - a - w) < 0.015 and abs(g["after"] - 3.1) < 0.1, (k, a, w, g)
 
 
 def test_one_quantity_in_two_units():

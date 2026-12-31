@@ -2,7 +2,7 @@
 the values alone, each measured (backend/tests/test_worth_knowing.py):
 
   level   a signal that stood steady at one level, moved to another within a hundredth of the recording, and stayed there
-          (a pump's speed changed, a heater switched on). Not a wave, a walk, a drift, a train of steps, a dip that comes
+          (a pump's speed changed, a heater switched on), or was on its way for a fifth of it at most (a tank that drained). Not a wave, a walk, a drift, a train of steps, a dip that comes
           back (svcore/overview.py), nor a signal that is stepping all the time.
   units   two signals that hold the same quantity in two units (a temperature in C and one in F): their units are of one
           kind and differ, and once converted they stand and move together.
@@ -15,11 +15,13 @@ from svcore import units
 
 BLOCKS = 200
 SIDE = 0.05                # of the recording on each side, at least
+SLOW = 0.2                 # of the recording: a change that took longer is a drift
 MOST_PAIRS = 3
 
 
 def level_change(t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any]]:
-    """The one lasting change of level: {t, before, after, score}; None when there is none, or more than one."""
+    """The one lasting change of level: {t, before, after, score}, with `until` where it took its time (to a fifth of the
+    recording); None when there is none, or more than one."""
     n = len(y)
     if n < 100 or len(np.unique(y[::max(1, n // 5000)])) < 8:      # two or three values: a state, a set point, a reading so
         return None                                        # coarse that a slow drift is one step of it
@@ -27,6 +29,36 @@ def level_change(t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any]]:
     m = n // k
     some = max(1, (1 << 20) // k)                          # blocks at a time: the middles are the same, the copy is small
     med = np.concatenate([np.median(y[a * k:min(a + some, m) * k].reshape(-1, k), axis=1) for a in range(0, m, some)])
+    return _at_once(t, y, k, med) or _in_time(t, y, k, med)
+
+
+def _in_time(t: np.ndarray, y: np.ndarray, k: int, med: np.ndarray) -> Optional[Dict[str, Any]]:
+    """A level that went over to another gradually: steady at one, on its way for a fifth of the recording at most, steady at the other."""
+    m, side = len(med), max(4, int(SIDE * len(med)))
+    if m < 4 * side:
+        return None
+    la, lb = float(np.median(med[:side])), float(np.median(med[-side:]))
+    jump = abs(lb - la)
+    if not jump > 1e-6 * float(np.max(np.abs(med))):
+        return None
+    left, there = np.flatnonzero(np.abs(med - la) > 0.15 * jump), np.flatnonzero(np.abs(med - lb) > 0.15 * jump)
+    i, j = int(left[0]), int(there[-1]) + 1                # the first block that left the one, the first that stays at the other
+    if i < side or m - j < side or not 0 < j - i <= SLOW * m:
+        return None
+    # steady against the change, blocks and samples, and on the way it goes one way
+    way = np.diff(med[i - 1:j + 1]) * np.sign(lb - la)
+    if max(np.ptp(med[:i]), np.ptp(med[j:])) > 0.25 * jump or float(way[way < 0].sum()) < -0.1 * jump:
+        return None
+    a, b = y[:i * k], y[j * k:]
+    if max(np.subtract(*np.percentile(a, [95, 5])), np.subtract(*np.percentile(b, [95, 5]))) > 0.5 * jump:
+        return None
+    # it was seen from 15 to 85 of its hundred: what is missing of the way at each end, as it went
+    more = 0.15 / 0.7 * (j - i)
+    return {"t": float(t[int(max(0.0, i - more) * k)]), "until": float(t[min(int((j + more) * k), len(t) - 1)]), "before": float(np.median(med[:i])), "after": float(np.median(med[j:])), "score": 5.0}
+
+
+def _at_once(t: np.ndarray, y: np.ndarray, k: int, med: np.ndarray) -> Optional[Dict[str, Any]]:
+    n, m = len(y), len(med)
     d = np.abs(med[2:] - med[:-2])                         # over two blocks: the change may fall inside one
     i = int(np.argmax(d))
     size = float(d[i])
