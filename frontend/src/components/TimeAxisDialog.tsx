@@ -167,7 +167,7 @@ export default function TimeAxisDialog() {
               <button className="btn outline sm cp-whole" onClick={() => { close(); void wholeFile(runId); }}>{t("cpWhole")}</button>
             </p>
           )}
-          {clock && <ClockParts key={column} runId={runId} column={column || null} found={clock} scale={scale > 0 ? scale : 1} ownScale={own > 0 ? own : 1} close={close} />}
+          {clock && <ClockParts key={column} runId={runId} column={column || null} found={clock} rising={column ? check?.rising : undefined} choose={choose} scale={scale > 0 ? scale : 1} ownScale={own > 0 ? own : 1} close={close} />}
           {clock && column && (
             <button className="btn outline sm ta-xy" onClick={() => { xyInstead(runId, column); close(); }}>{t("taXyInstead")}</button>
           )}

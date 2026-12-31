@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addCut, moveCut, removeCut, spansOf, type Spans } from "./clockParts";
+import { addCut, moveCut, removeCut, spansOf, worthANotice, worthAsking, type Spans } from "./clockParts";
 
 const spans: Spans = [[0, 300], [300, 600], [600, null]];
 
@@ -18,4 +18,12 @@ test("a stretch left out between two parts stays out when the cut after it moves
 test("the last part grows with the file", () => {
   const part = (a: number, b: number) => ({ rows: [a, b] as [number, number], start: 0, length: 1, n: b - a, offered: true });
   expect(spansOf({ rows: 600, parts: [part(0, 300), part(300, 600)] } as never)).toEqual([[0, 300], [300, null]]);
+});
+
+test("one stretch among other values is offered; a few samples out of place get no notice at the opening", () => {
+  const part = { rows: [0, 99], start: 0, length: 1, n: 99, offered: true };
+  const c = { rows: 100, total: 100, inside: 99, back: 1, restarts: 0, wrap: 0, parts: [part] } as never;
+  expect(worthAsking(c)).toBe(true);
+  expect(worthANotice(c)).toBe(false);
+  expect(worthANotice({ ...(c as object), inside: 50 } as never)).toBe(true);
 });

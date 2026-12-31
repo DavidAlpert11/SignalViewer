@@ -223,7 +223,7 @@
 .cp-table tr.picked td { background: color-mix(in srgb, var(--select) 18%, transparent); }
 .cp-answers { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-2) 0; }
 .cp-answer { display: grid; grid-template-columns: 200px 1fr; align-items: center; gap: var(--sp-3); }
-.cp-unwrap { align-self: flex-start; }
+.cp-unwrap, .cp-use { align-self: flex-start; }
 .cp-one-row { display: flex; gap: var(--sp-1_5); }
 .cp-one-row .btn { flex: 1; }
 .cp-cuts summary { cursor: pointer; }

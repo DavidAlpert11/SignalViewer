@@ -3,7 +3,7 @@
    recording of its own, from its own start), only one, or all one after the other - and the cuts a person moves. */
 import { api, type ClockRead, type ClockPart, type PartSettings, type RunInfo } from "./api";
 import { openPaths, runJob } from "./files";
-import { translate, type Lang } from "./i18n";
+import { fmtNum, translate, type Lang } from "./i18n";
 import { actions, useApp } from "./store";
 import { newPlotSignal } from "./store/selectors";
 import { applyTimeAxis } from "./timeAxis";
@@ -32,16 +32,19 @@ export function addCut(spans: Spans, row: number, rows: number): Spans {
   return i < 0 ? spans : [...spans.slice(0, i), [spans[i][0], r], [r, spans[i][1]], ...spans.slice(i + 1)];
 }
 
-/** Is there something to offer: two parts or more, a counter to unwrap, or a falling stretch to leave out. */
+/** Is there something to offer: two stretches or more, a counter to unwrap, or one stretch inside other values. */
 export const worthAsking = (c: ClockRead | undefined | null): c is ClockRead =>
-  !!c && (c.parts.length > 1 || !!c.wrap || (c.falling > 0 && c.parts.length > 0));
+  !!c && (c.parts.length > 1 || !!c.wrap || (c.parts.length === 1 && c.inside < c.total));
+/** At the opening, only a clock that really goes back: a few samples out of place are handled as before. */
+export const worthANotice = (c: ClockRead): boolean => c.back > 0 && worthAsking(c) && (c.restarts > 0 || !!c.wrap || c.inside < 0.98 * c.total);
 
-/** "The clock starts again 2 times: 3 parts". */
+/** "The clock starts again 2 times: 3 parts", or "4,120 of 20,000 samples rise steadily, in 2 stretches". */
 export function clockHeadline(c: ClockRead, lang: Lang): string {
   const p = c.parts.length;
   if (c.wrap) return translate(lang, c.wrap === 86400 || c.wrap === 86400000 ? "cpMidnight" : "cpWrap", { n: c.restarts, w: c.wrap });
-  if (!c.restarts) return translate(lang, p === 1 ? "cpFalls1" : "cpFalls", { p });
-  return translate(lang, c.restarts === 1 ? "cpRestarts1" : c.restarts === 2 ? "cpRestarts2" : "cpRestarts", { n: c.restarts, p });
+  if (p > 1 && c.inside === c.total && c.restarts === p - 1)
+    return translate(lang, c.restarts === 1 ? "cpRestarts1" : c.restarts === 2 ? "cpRestarts2" : "cpRestarts", { n: c.restarts, p });
+  return translate(lang, p === 1 ? "cpSteady1" : "cpSteady", { n: fmtNum(c.inside, lang), total: fmtNum(c.total, lang), p });
 }
 
 /** What the three answers need: the file, the column that is the clock (null: its time as it is), the parts. */
@@ -133,7 +136,7 @@ export async function compareParts(a: Asked) {
 export function offerClock(runId: string, name: string, clock: ClockRead) {
   const st = useApp.getState(), L = st.lang;
   const ax = run(runId)?.timeAxis;
-  if (!ax || !worthAsking(clock)) return;
+  if (!ax || !worthANotice(clock)) return;
   const a: Asked = { runId, column: clock.column ?? null, clock, spans: spansOf(clock), scale: ax.scale, ownScale: ax.ownScale };
   const choose = () => useApp.setState({ timeAxisFor: runId });
   const text = `${name}: ${clockHeadline(clock, L)}${clock.column ? "" : ` - ${translate(L, "cpSorted")}`}`;

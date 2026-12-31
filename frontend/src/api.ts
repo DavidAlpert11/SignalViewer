@@ -231,7 +231,9 @@ export interface TimeAxisInfo {
 /** A clock that starts again (svcore/clock_parts.py). Rows are the FILE's, from 0; `rows: [a, b]` is a up to before b. */
 export interface ClockPart { rows: [number, number]; start: number; length: number; n: number; offered: boolean }
 export interface ClockRead {
-  rows: number; step: number; restarts: number; falling: number; short: number; shortSamples: number;
+  rows: number; step: number; restarts: number;
+  total: number; inside: number;         // samples with a number; of them, those in a stretch
+  back: number;                          // steps backwards in the column
   wrap: number;                          // the counter's size when every new start is a wrap of it, else 0
   parts: ClockPart[]; picture: [number, number][];
   column?: string;                       // a `time` variable that was not taken as the time for starting again (MAT)
@@ -245,7 +247,7 @@ export interface ColumnAsTime {
   repeats?: number; backSteps?: number; step?: number | null; gaps?: number; maxGap?: number | null;
 }
 export interface TimeAxisCheck {
-  info: TimeAxisInfo; column?: ColumnAsTime; brokenDerived?: string[]; clock?: ClockRead;
+  info: TimeAxisInfo; column?: ColumnAsTime; brokenDerived?: string[]; clock?: ClockRead; rising?: string[];
   timedDerived: string[]; timedEdits: string[];
 }
 export interface TimeAxisResult {

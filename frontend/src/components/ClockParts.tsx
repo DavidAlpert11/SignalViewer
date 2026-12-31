@@ -9,8 +9,8 @@ const W = 1000, H = 120;
 
 /** The Time axis dialog's part for a clock that starts again: the column as a small picture cut into its parts, the
  *  parts in a table, and the three answers. `found` is what the server saw; a cut moved by hand is measured again. */
-export default function ClockParts({ runId, column, found, scale, ownScale, close }:
-  { runId: string; column: string | null; found: ClockRead; scale: number; ownScale: number; close: () => void }) {
+export default function ClockParts({ runId, column, found, rising, choose, scale, ownScale, close }:
+  { runId: string; column: string | null; found: ClockRead; rising?: string[]; choose: (column: string) => void; scale: number; ownScale: number; close: () => void }) {
   const t = useT();
   const lang = useApp((s) => s.lang);
   const [clock, setClock] = useState(found);
@@ -73,21 +73,27 @@ export default function ClockParts({ runId, column, found, scale, ownScale, clos
           </table>
         </div>
       )}
-      {clock.falling > 0 && <p className="hint">{t("cpLeftFalling", { n: clock.falling })}</p>}
-      {clock.short > 0 && <p className="hint">{t("cpLeftShort", { k: clock.short, n: clock.shortSamples })}</p>}
       {out.length > 0 && <p className="hint">{t("cpNotOffered", { list: out.join(", ") })}</p>}
       {!parts.length && <p className="hint">{t("cpNone")}</p>}
+      {!parts.length && !!rising?.length && (
+        <p className="hint cp-rising">{t("cpRising")}{" "}
+          {rising.slice(0, 12).map((c) => <button key={c} className="btn outline sm" onClick={() => choose(c)}>{c}</button>)}
+        </p>
+      )}
       {error && <p className="hint err">{error}</p>}
 
       <div className="cp-answers">
         {clock.wrap > 0 && <button className="btn primary cp-unwrap" onClick={() => go(() => unwrapped(asked))}>{t("cpUnwrap")}</button>}
+        {parts.length === 1 && !clock.wrap && (
+          <button className="btn primary cp-use" onClick={() => go(() => onlyPart(asked, 0))}>{t("cpUse")}</button>
+        )}
         {offered > 1 && (
           <div className="cp-answer">
             <button className={`btn cp-compare ${clock.wrap ? "outline" : "primary"}`} onClick={() => go(() => compareParts(asked))}>{t("cpCompare")}</button>
             <span className="hint">{t("cpCompareHint")}</span>
           </div>
         )}
-        {parts.length > 0 && (
+        {parts.length > 1 && (
           <div className="cp-answer">
             <span className="cp-one-row">
               <button className="btn outline cp-one" onClick={() => go(() => onlyPart(asked, one))}>{t("cpOne")}</button>
