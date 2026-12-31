@@ -1378,7 +1378,8 @@ def test_compare_same_segment_across_runs(pg):
     pg.locator(".cmp-panel .seg.wide button", has_text="Segment").click()
     pg.locator(".seg-pick label:has-text('State signal') select").select_option("Gear")
     pg.locator(".seg-pick label:has-text('Value') select").select_option("2")
-    pg.wait_for_function("document.querySelectorAll('.seg-wins li').length === 3")
+    # (the first value's three stretches stand there until this one's come: the answer is waited for, not a number of rows)
+    pg.wait_for_function("(() => { const w = [...document.querySelectorAll('.seg-wins li .when')].map(x => x.innerText); return w.length === 3 && !w.includes('at 0 s, 6 s long'); })()")
     assert pg.locator(".seg-wins li .when").all_inner_texts() == ["at 12 s, 6 s long"] * 3
     pg.locator(".seg-pick label:has-text('Which one') select").select_option("2")      # Gear is 2 only once
     pg.wait_for_function("[...document.querySelectorAll('.seg-wins li')].every(li => li.classList.contains('missing'))")
