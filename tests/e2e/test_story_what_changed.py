@@ -15,7 +15,7 @@ pytest.importorskip("playwright.sync_api")
 from conditions_common import _new  # noqa: E402
 from conftest import plain  # noqa: E402
 from stories import env, pg, story  # noqa: E402,F401
-from test_features import ROOT, S, open_files, set_layout, span_action, toast_text  # noqa: E402
+from test_features import ROOT, S, open_files, span_action, toast_text  # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "backend", "tests"))
 from test_planted_events import planted  # noqa: E402
