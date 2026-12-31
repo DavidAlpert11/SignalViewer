@@ -243,3 +243,4 @@ description: "What Signal Viewer does not do yet, and the known limits of each f
 * Events found by themselves are worked out per file from its names: a loop not in control is a likely reading (a mode
   where the response goes its own way most of the time, or a frozen command it does not close on), said as such; the
   navigation check needs the IMU's accelerometers in the body frame (forward, right, down).
+* *Why are they different?*: a study whose folder is moved or renamed while it searches keeps the mark that says it is running. The command line is refused there until Signal Viewer opens the study in its new place, or is closed.

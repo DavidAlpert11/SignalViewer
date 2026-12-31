@@ -52,10 +52,15 @@ changed since, the answer says so. Other files the program reads are not checked
 - A and B must first give what was recorded; if not, it stops: something outside the inputs changed.
 - A program with a random **seed** column: A and B also run on two more seeds each (and on others when one fails; under
   three seeds that gave both, *cannot tell*). The inputs that moved something run on more seeds too, each time against A or
-  B on the same seed, until the effect of each is known to within 40 % of the difference or better: up to 11 seeds with 5
-  inputs or fewer, up to 12 new ones with 6 or more. When that is not enough, when the difference is under 3 times the
-  scatter, or when more than 5 of many inputs stand out, the answer is *cannot tell*, with no name. An input that moved
-  nothing beyond the scatter is listed as *within the scatter*.
+  B on the same seed. After 5 and 8 seeds an answer is given only when every effect is known well; the last look, after 11
+  seeds (12 new ones with 6 inputs or more), asks for 40 % of the difference or better. When that is not enough, when the
+  difference is under 3 times the scatter, or when more than 5 of many inputs have to be looked at, the answer is *cannot
+  tell*, with no name.
+- With a random program, an input whose runs stayed near A and B ran once, and is listed as *within the scatter*. When it
+  could still have made more than an input that is named (or half of the difference, when none is), it is run on more seeds
+  before anything is said. A line says how large an effect could still be hidden in those that ran once.
+- An input that works against the others is said by itself, with how well it is known: *kp works the other way: -40%
+  (known to ±20%)*.
 - When the seeds of A and B differ, the mixtures hold A's seed. What the other seed did to this pair is shown as *chance*
   beside the inputs. It is one draw of the scatter, so it is never named as a cause.
 - A random program with no seed column does not repeat itself, so the search stops at the first step.
@@ -64,7 +69,7 @@ changed since, the answer says so. Other files the program reads are not checked
 - The button says how many runs it takes, and how many more it may add to check a name or when the results scatter.
 - Naming a wrong input is made rare (at most about 1 answer in 100) at the price of saying *cannot tell*. It was measured on
   programs with a known answer: 2 to 14 inputs, a scatter of 5 to 20 % of the difference, the same at both ends or ten
-  times larger at one of them.
+  times larger at one of them, or jumping between two levels; one input that did it all, and several that share it.
 - While it searches, the study is held: no round and no recording begins in the middle. *Stop* and *Pause* work. If the app
   is closed in the middle, the search is lost: ask again. The next search clears what it left.
 - The runs of A and B are sent again, so a file your program writes **outside its results folder** and names by its inputs
