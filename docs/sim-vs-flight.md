@@ -34,7 +34,7 @@ The doublets are there twice: the simulation counts from 0 s, the log from the a
 
 Right-click the flight file → *Align time with another file…*. The model is the reference (it
 keeps its time); the flight is shifted onto it. The app correlates the commands both sides share
-and proposes **−104.369 s**, correlation 0.998 (the test really began 104.37 s after boot).
+and proposes **−104.370 s**, correlation 1.000 (the test really began 104.37 s after boot).
 
 ![Align time: signal correlation finds the shift](images/21_sim_vs_flight_align.png){ .sv-shot loading=lazy }
 
@@ -77,9 +77,9 @@ signalviewer-cli compare sim_attitude_doublets.mat flight_attitude_doublets.bin 
 
 ```text
 flight_attitude_doublets.bin  vs  sim_attitude_doublets.mat
-        (time alignment)  - flight_attitude_doublets.bin moved by -104.369 s (correlation 0.998 on ATT.DesRoll)
-  FAIL  RATE.R  - 0.089 % of samples outside ±30.0; RMS 5.598 (4.04 % of range), max |Δ| 39.32, r 0.917
-  FAIL  ATT.Roll  - 1.4 % of samples outside ±3.0; RMS 0.7111 (1.76 % of range), max |Δ| 6.065, r 0.993
+        (time alignment)  - flight_attitude_doublets.bin moved by -104.370 s (correlation 1.000 on ATT.DesRoll)
+  FAIL  RATE.R  - 0.1 % of samples outside ±30.0; RMS 5.691 (4.10 % of range), max |Δ| 40.3, r 0.914; 1.6 × its noise
+  FAIL  ATT.Roll  - 1.4 % of samples outside ±3.0; RMS 0.7154 (1.77 % of range), max |Δ| 6.125, r 0.992; 17 × its noise
   ... 5 more (--top 0 shows all)
 FAIL: 5 passed, 2 failed, 0 not evaluated
 ```
@@ -92,8 +92,7 @@ command does:
   `--align-on` picks the signal (default: the best-correlated of the compared ones);
   `--align -104.37` gives the shift yourself. Name the signal in CI: a limit on every single
   sample is sensitive to tens of milliseconds of shift, and the default may pick another signal
-  as the data changes (here `ATT.Pitch`: 26 ms away, and the commands `ATT.DesRoll` and
-  `ATT.DesPitch` fail too).
+  as the data changes - a response, which carries the vehicle's own delay.
 - Names match with or without their unit. Where they differ otherwise, pair them in the
   tolerances: `"signals": {"phi": {"as": "ATT.Roll", "abs": 3}}`.
 - `tolerances.json` sets the limits: `"default": {"abs": 3.0}` for every signal, larger for the
