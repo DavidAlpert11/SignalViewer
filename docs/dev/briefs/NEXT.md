@@ -3,20 +3,22 @@
 The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions of 2026-12-31 at its end). At most 80 lines here.
 
 ## מה לנסות עכשיו
-- הקלטה עם מסלול (`examples/gnc_end_to_end/mission_run.csv`): לשונית המפה עולה מיד, כתוב שהריצה בבדיקה, והתשובה מצטרפת לאותה מפה. המפה נבנית פעם אחת.
-- הגדרות > עבודה > כשקובץ נפתח: "רק תצוגה מתאימה".
+- קובץ נפתח ריק וקל, עם שורת הצעות אחת. אפשר לשנות מהקישור שמתחתיה, או בהגדרות > עבודה > כשקובץ נפתח.
+- בהקלטה עם מסלול: "מפה ובדיקה מלאה". המפה עולה מיד, והתשובה מצטרפת אליה.
 - הדבקת נתיב של קובץ בחלון הפתיחה, גם עם מירכאות.
-- מעטפות ריצה: מספר ההרצות במקביל שמקלידים בזמן סבב הוא מה שרץ באמת, וכשמשהו מגביל אותו כתוב מה.
-- לא גמור: על מחשב איטי מאוד, בדוגמה "ניווט הנחיה ובקרה", לשונית המפה עלולה לא להופיע (בתיקון).
+- מעטפות ריצה: מספר ההרצות במקביל שמקלידים בזמן סבב הוא מה שרץ באמת. אחרי "הרצה חוזרת" התוצאות נשארות על המסך.
+- בבנייה, עוד לא ב-main: "למה הן שונות?" (סריקות), "איפה עוד זה נראה ככה?" (גרפים), ופקודת הדיוק.
 
 ## State
-Session **1 of at most 12**. Stage 1 done (vision locked). **Stage 2 in work** (`ENG_2_0.md`): E0, E4, E1b merged; E1, E3, E2 not begun.
+Session **1 of at most 12**. Stage 1 done. Stage 2: E0, E4, E1b merged; E3 in work; **cut** (the owner: too slow, 2026-12-31): E2 and the split of layers wait. Stage 4's flagships began beside it, on his word to go faster; stage 3 (the personas) still has to come before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**The last commit whose whole check was green:** 087c21c + E0 (run 52860724931): the app as 1.65.1. On 428c1f9 (run 52894285566) all but two e2e tests: test_chain (went to another tab: ours, seen on a slowed machine), test_sweeps_examples_columns (the menu row *ten flights*).
+**The last commit whose whole check was green:** 087c21c + E0 (run 52860724931): the app as 1.65.1. Since then each whole check had one to four red browser tests, a different one each time; those looked into were faults of the product four times of six, and are fixed.
 This cloud session's process restarts now and then and its agents stop: resume them with SendMessage; they commit often.
+Way of working since 07:30: three builders side by side, whole checks on GitHub (`ci -f full=true`), a red test of an area nobody touched is listed below and does not stop the rest.
 
 ## Branches
-- `agent/open-first-4` (local until merged): those two tests; a builder has it. All others of `agent/*` are merged.
+- `agent/which-input` (flagship 2), `agent/where-else` (flagship 3), `agent/accuracy` (E3), `agent/open-empty-2` (what may be left of the empty opening): from 26eb7d1, builders have them. Not pushed until they end.
+- All other `agent/*`: merged.
 
 ## What was tried and failed
 - scipy.signal imported in the background 2 s after the start: with it two whole checks had 3 - 4 red browser tests of areas nobody touched, without it none of them. Not proved to be the cause; it saved a second, so it is out. Basemap in advance: 231 MB for people who never open a map.
@@ -36,7 +38,8 @@ This cloud session's process restarts now and then and its agents stop: resume t
 When two of your simulation runs differ: how many inputs usually differ, and is "another navigation model" a value the program reads or other code? It decides whether flagship 2 leads or is one button.
 
 ## Next step
-1. Merge open-first-4 after its diff and checks; the whole check (`gh workflow run ci -f full=true`) green twice on one commit. A red test: find the cause, no second try as a cure. Seen once under load, cause not known: test_study_loop (rounds live), test_sweeps_flow (one plot), test_sweeps_in_sight (Hebrew start), test_sweeps_command_line (start from), test_pair_side_by_side, test_owner_map (nothing covers), test_night (estimate).
-2. E1: first make `make_test_map.py`'s core budget a share of the run's own seconds (about 7 %), not 225 fixed: on GitHub's slower machine core lost a tenth of its lines, so the measured layers were not taken; then `gh workflow run measure` (65 min), commit the two files, then `--fast`.
-3. E3 (`tools/accuracy.py`), E2. Measure again by the table of ENG_2_0.md. Then stage 3.
-4. Known and open: with a site file the *Mission* tab still takes the screen off the map; the list of other computers' runs (`RunsFar`) does not say what holds the number; the line over the map comes after 8 s: 3 s of it is the check itself, the rest was not looked into.
+1. Read and merge the four branches, each after its checks; an opus reviewer on flagship 2 (runs, numbers) and on `like()` / the requirement kind of flagship 3 (files, 1.65.1).
+2. Stage 3: the personas on the new state, then round 2.
+3. Listed, cause not known (each seen once under load): test_sweeps_command_preview (the star in a tried run's row), test_sweeps_flow (one plot), test_sweeps_in_sight (Hebrew start), test_sweeps_command_line (start from), test_pair_side_by_side, test_owner_map (nothing covers), test_night (estimate). A nightly round for them once, with one builder.
+4. E1 (`quick_check --fast`; the core's budget a share of the run's seconds), when a stage waits anyway.
+5. Known and open: with a site file the *Mission* tab still takes the screen off the map; `RunsFar` does not say what holds the number; the line over the map comes after 8 s: 3 s of it is the check itself, the rest was not looked into.
