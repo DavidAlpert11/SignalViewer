@@ -260,3 +260,26 @@ def test_a_lock_being_taken_is_not_another_threads_dead_one(tmp_path, monkeypatc
         time.sleep(0.02)
     assert seen == ["busy"] and (study_lock._read(file) or {}).get("token") == token
     assert study_lock.handed(study, True, token) and not os.path.exists(file)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="ends its own process tree by another command there")
+def test_one_that_ends_itself_leaves_no_saving_behind(tmp_path):
+    """A manager whose study was taken back ends itself (remote._lost). Its own thread may be about to save at that very moment:
+    the lock of that save, made after it was looked for, stayed behind."""
+    code = """import sys, threading, time
+from svcore import study_lock
+from svcore.launch import jobs, remote
+go, made = threading.Event(), threading.Event()
+jobs.write = lambda entry: (go.set(), made.wait(3))     # between what _lost does first and its end: the other thread saves
+def save():
+    go.wait()
+    with study_lock.writing(sys.argv[1]):
+        made.set()
+        time.sleep(30)
+threading.Thread(target=save, daemon=True).start()
+remote._lost(sys.argv[1], {"id": "x"})
+"""
+    backend = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+    r = subprocess.run([sys.executable, "-c", code, str(tmp_path / "night.svstudy.json")], cwd=backend, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 1 and "taken back" in r.stdout, r.stdout + r.stderr
+    assert not study_lock.leftovers(str(tmp_path))

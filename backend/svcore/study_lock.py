@@ -36,6 +36,7 @@ _MAKE = threading.RLock()              # a lock file and what this process remem
 _HANDING: set = set()                     # lock files this process took for a manager it starts, until the manager has them
 MANAGER = "rounds"                        # `by` of the app's manager process (svcore/launch/manager.py)
 _GUARD = threading.Lock()
+MAKING = threading.Lock()     # held while a `.saving` is made: a process that ends itself takes it, and none is made behind its back (remote._lost)
 STILL_MINE: Dict[str, Callable[[], None]] = {}       # study path -> asked before each save: a manager another computer asked for (remote.live_on)
 _WRITE: Dict[str, Any] = {}               # study path -> this process's own lock (threads)
 _DEPTH = threading.local()
@@ -505,7 +506,8 @@ def writing(study_path: str) -> Iterator[None]:
         end = time.time() + WRITE_WAIT_S
         while time.time() < end:
             try:
-                made = _create(file, mark)
+                with MAKING:
+                    made = _create(file, mark)
             except PermissionError:
                 if not os.path.exists(file) and not os.access(d, os.W_OK):
                     break
@@ -528,7 +530,8 @@ def writing(study_path: str) -> Iterator[None]:
             if left and left.get("token") == far[0]:
                 _remove_dead(file, left)
                 try:
-                    made = _create(file, mark)
+                    with MAKING:
+                        made = _create(file, mark)
                 except OSError:
                     pass
         depth[path] = 1
