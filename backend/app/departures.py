@@ -709,7 +709,11 @@ def _flags(m: _Maker) -> None:
     w, lw = m.w, LW[m.lang]
     names = list(m.store.get(m.rid).run.signals)
     # a signal with a command is judged against it, and the command is what was asked for: neither by its own shape - nor what moves as one of them
-    orders = {p[k][2:] for p in rp.setpoint_pairs([f"r/{n}" for n in names], {}) for k in ("setpoint", "measured")}
+    pairs = rp.setpoint_pairs([f"r/{n}" for n in names], {})
+    orders = {p[k][2:] for p in pairs for k in ("setpoint", "measured")}
+    # commands that jumped together: what jumped right after them answered what was asked
+    commands = {p["setpoint"][2:] for p in pairs}
+    pulses = [(f["a"], f["signal"]) for f in m.store.overview(m.rid)["flags"] if f["signal"] in commands and f["kind"] in ("dip", "spike")]
     said = {s for it in m.items for s in it["signals"]}
     twins = _twins(m, orders | said, {f["signal"] for f in m.store.overview(m.rid)["flags"] if f["signal"]})
     win = active_window(m.store, m.rid)
@@ -720,6 +724,8 @@ def _flags(m: _Maker) -> None:
     for f in m.store.overview(m.rid)["flags"]:
         if f["signal"] in orders or f["signal"] in twins or (f["signal"] and f["signal"] in said) or (win and not (f["b"] >= win["t0"] and f["a"] <= win["t1"])):
             continue                                     # a command's own pulse is what was asked for; a glitch before it worked is none
+        if f["kind"] in ("dip", "spike") and f["b"] - f["a"] <= ANSWER and len({s for a, s in pulses if -0.1 <= f["a"] - a <= 0.5}) >= 2:
+            continue
         if f["kind"] in ("dip", "spike") and f.get("value") is not None and _turned(m, f):
             continue                                     # 0 and 360: one place, written two ways
         per.setdefault((f["kind"], f["signal"]), []).append(f)
@@ -777,6 +783,8 @@ def _twins(m: _Maker, known: set, asked: set) -> set:
     return out
 
 
+ANSWER = 2.0                # s: what answers a command's jump and is back within this long
+
 # said by another item, or not a departure at all
 SKIP = ("nonFinite", "noSamples", "tracking", "stepNoSettle", "stepResponse", "noRelation", "oscillationMore", "notJudged", "logWarnings")
 
@@ -827,6 +835,13 @@ def _lost_and_back(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def _one_stretch(a: Dict[str, Any], b: Dict[str, Any]) -> bool:
+    both = min(a["t1"], b["t1"]) - max(a["t0"], b["t0"])
+    least = min(a["t1"] - a["t0"], b["t1"] - b["t0"])
+    most = max(a["t1"] - a["t0"], b["t1"] - b["t0"])
+    return both >= 0 and (both >= 0.5 * most or (least <= 2.0 and both >= 0.5 * least and most <= 20.0))
+
+
 def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Departures over the same stretch are one moment: the heaviest leads, the others are named with it (a copter's roll,
     pitch and rates in one shake). An aim of the run is always its own."""
@@ -851,10 +866,9 @@ def _moment(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             for q in out:
                 if q["aim"] or q["t0"] is None or q["kind"] == "missing":
                     continue
-                both = min(it["t1"], q["t1"]) - max(it["t0"], q["t0"])
-                least = min(it["t1"] - it["t0"], q["t1"] - q["t0"])
-                most = max(it["t1"] - it["t0"], q["t1"] - q["t0"])
-                if both >= 0 and (both >= 0.5 * most or (least <= 2.0 and both >= 0.5 * least and most <= 20.0)):
+                # what kept coming was off at each of its times: a jump with any one of them is of it
+                times = (q.get("channel") or {}).get("episodes") or [] if it["kind"] in ("dip", "spike") else []
+                if any(_one_stretch(it, e) for e in [q, *times]):
                     mate = q
                     break
         if mate is not None:
@@ -1156,7 +1170,7 @@ def listed(store, rid: str, d: Dict[str, Any], lang: str = "en", tied: Optional[
     lead = next((it for it in items if any(set(it["signals"]) & set(g["signals"]) for g in links)), None)
     if lead:                                             # WA-10: the line says it came again and again: each time is this item's
         first = next(g for g in links if g["id"] == tied["chain"][0])
-        lead["spans"] = sorted([e["t0"], e["t1"]] for e in first["episodes"])
+        lead["spans"][:] = sorted([e["t0"], e["t1"]] for e in first["episodes"])      # (in place: what is with it is marked each time too)
         every.append(({s for g in links for s in g["signals"]}, "loop", lead["spans"]))
 
     def said(f: Dict[str, Any]) -> bool:

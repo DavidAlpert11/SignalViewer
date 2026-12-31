@@ -187,7 +187,7 @@ def _peaks(at: np.ndarray, z: np.ndarray, apart: int, most: int = 4000) -> np.nd
 def _corner(y: np.ndarray, i: int, j: int) -> bool:
     """Do two corners of straight lines explain the stretch around [i, j] as well as something that left and came back? A
     ramp that begins or ends is no event."""
-    side = max(16, j - i + 1)                              # (more reaches far past a short one at a low sample rate)
+    side = max(24, j - i + 1)
     a, b = max(0, i - side), min(len(y), j + 1 + side)
     u = y[a:b]
     n = len(u)
@@ -290,27 +290,11 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         i, j, least_ = q[1], q[2], max(0.6 * q[3], 4 * moves)
         return 0 < i and j + 1 < n and abs(y[i] - y[i - 1]) >= least_ and abs(y[j + 1] - y[j]) >= least_
 
-    def ends(q) -> Tuple[int, int]:
-        """The samples it left at and came back after, where it did either from one sample to the next: a prediction over
-        several samples places its ends only roughly."""
-        i, j = q[1], q[2]
-        k = max(3, (j - i) // 4)
-        way = 1.0 if float(np.mean(y[i:j + 1])) > 0.5 * float(y[max(0, i - k)] + y[min(n - 1, j + k)]) else -1.0
-        a, b = max(1, i - k), min(j, i + k) + 1
-        into = way * np.diff(y[a - 1:b])
-        if len(into) and into.max() >= 0.6 * q[3]:
-            i = a + int(np.argmax(into))
-        a, b = max(i, j - k), min(n - 2, j + k) + 1
-        back = -way * np.diff(y[a:b + 1])
-        if len(back) and back.max() >= 0.6 * q[3]:
-            j = a + int(np.argmax(back))
-        return i, j
-
     out: List[Tuple[float, int, int, float, int]] = []
     for q in sorted(found, key=lambda q: (-q[0], q[2] - q[1])):
         if q[0] < 0.7 * bar:
             break
-        if all(q[1] > o[2] + max(4, o[4]) or q[2] < o[1] - max(4, o[4]) for o in out) and (sharp(q) or not _corner(y, *ends(q))):
+        if all(q[1] > o[2] + max(4, o[4]) or q[2] < o[1] - max(4, o[4]) for o in out) and (sharp(q) or not _corner(y, q[1], q[2])):
             out.append(q)
         if len(out) >= 20:
             break
@@ -332,6 +316,22 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             far[max(0, a - c):max(0, b - c)] = False             # (the event itself)
             count += int(far.sum())
         return count > BUSY * n
+
+    def ends(q) -> Tuple[int, int]:
+        """The samples it left at and came back after, where it did either from one sample to the next: a prediction over
+        several samples places its ends only roughly."""
+        i, j = q[1], q[2]
+        k = max(3, (j - i) // 4)
+        way = 1.0 if float(np.mean(y[i:j + 1])) > 0.5 * float(y[max(0, i - k)] + y[min(n - 1, j + k)]) else -1.0
+        a, b = max(1, i - k), min(j, i + k) + 1
+        into = way * np.diff(y[a - 1:b])
+        if len(into) and into.max() >= 0.6 * q[3]:
+            i = a + int(np.argmax(into))
+        a, b = max(i, j - k), min(n - 2, j + k) + 1
+        back = -way * np.diff(y[a:b + 1])
+        if len(back) and back.max() >= 0.6 * q[3]:
+            j = a + int(np.argmax(back))
+        return i, j
 
     said = [(q, ends(q)) for q in out
             if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= (BRIEF if q[2] - q[1] < BRIEF else MANY) and lone(q) < 2 and not busy(q)]

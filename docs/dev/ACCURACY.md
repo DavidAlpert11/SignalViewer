@@ -143,12 +143,3 @@ What misses, the smallest example:
 **The measure of row 5 was changed after a miss** (2026-12-31, by the manager of the round): the limit speaks of "the window's correction", which the app now applies to the peak it says (`svcore/ops.spectrum_peak`), and the run judged the drawn bin without it (15.2 % off a bin, the first run above). The peak as it is said is judged; the drawn bin stays in the output as *said, not judged*. The limit is the same.
 
 Row 12 on seeds nothing was tuned on (the same commit, every seed of `tools/accuracy.py` plus 91,000,000): found 98.0 %, quiet recordings spoken of 0.0 %. Not inside the limit's families and so not judged: noise with heavy tails (Student t, 5 degrees) is still spoken of in about 13 of 100 one-signal recordings, and noisy random steps in 1 of 100.
-
-### 2026-12-31, commit bbf6620dd, 4 cores, 17 GB, Linux x86_64, Python 3.13.18, load 7.1 at the start, rows 12
-
-| Row | Measured | Limit | |
-|---|---|---|---|
-| 12 | planted faults the line says (its first item or the three after): 98.7 % (noise 100/100, walk 100/100, wave 96/100; by length 1 sample: 36/37, 2-10: 91/92, 11-50: 66/68, 51-300: 103/103; named first 296, anywhere in its list 296) | 95 % | ok |
-| 12 | quiet recordings it speaks of: 0.0 % (noise 0/100, walk 0/100, wave 0/100) | 1 % | ok |
-
-Row 12 after the ramp test looks at an event's own ends (the same commit), on seeds nothing was tuned on: every seed plus 91,000,000 found 98.0 %, plus 47,000,000 found 98.0 %; quiet recordings spoken of 0.0 % in both.

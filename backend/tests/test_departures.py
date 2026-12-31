@@ -121,3 +121,20 @@ def test_what_the_navigation_did_without_a_gnss_stands_beside_the_loss_and_is_no
     gone = next(i for i in items if i["kind"] == "missing")
     assert plain(gone["more"][-1]) == "meanwhile the horizontal error of nav reached 12.5 m and came back"
     assert not any(i["kind"] == "nav" for i in items)
+
+
+@pytest.mark.parametrize("told", [2, 1])
+def test_what_jumps_right_after_commands_jump_together_answers_them_and_is_no_news(tmp_path, told):
+    """A waypoint switch: two commands jump at once and a signal with no command of its own jumps with them - what was asked.
+    After one command alone it is news (a glitch on one line says nothing was asked of the machine)."""
+    r = np.random.default_rng(5)
+    cols = {}
+    for k, name in enumerate(("aa", "bb")):
+        cmd, y = _loop(r)
+        if k < told:
+            cmd = cmd + 30 * ((T >= 100) & (T < 100.1))
+        cols |= {name + "_cmd": cmd, name: y}
+    cols["load"] = 1 + r.normal(0, 0.02, T.size) + 1.0 * ((T >= 100.1) & (T < 101.1))
+    s, rid = _open(tmp_path, cols)
+    said = [q["signals"][-1] for q in departures(s, rid)["items"] if q["kind"] in ("dip", "spike")]
+    assert said == ([] if told == 2 else ["load"]), said
