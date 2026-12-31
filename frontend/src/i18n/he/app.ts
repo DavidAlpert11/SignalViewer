@@ -165,6 +165,7 @@ export const he: typeof en = {
   rnwRound: "סבב {k}", rnwDone: "{done} מתוך {of} הסתיימו", rnwLeft: "נשארו {time}",
   rnwAtOnce: "ריצות במקביל", rnwPerRun: "ליבות לריצה", rnwShared: "{n} בכל פעם (משותף עם מחקר נוסף)",
   rnwByCores: "{n} בכל פעם (ליבות לריצות במחשב הזה: {cores})", rnwByMost: "{n} בכל פעם: המרב בזמן שסבב רץ",
+  rnwByCoresPer: "{n} בכל פעם ({cores} ליבות לריצות במחשב הזה, {per} לכל ריצה)",
   rnwNotHere: "הריצות שלו לא מופעלות אחת אחת במחשב הזה: ההגדרות כאן לא משנות אותן.",
   rnwPriority: "עדיפות", rnwFirst: "ראשון", rnwNormal: "רגילה", rnwFree: "פנוי",
   rnwFirstTip: "לוקח את הליבות שהוא צריך לפני האחרים.", rnwNormalTip: "מתחלק בליבות שווה בשווה עם שאר המחקרים.",

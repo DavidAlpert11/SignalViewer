@@ -167,6 +167,7 @@ export const en = {
   rnwRound: "round {k}", rnwDone: "{done} of {of} done", rnwLeft: "{time} left",
   rnwAtOnce: "Runs at once", rnwPerRun: "cores per run", rnwShared: "{n} at a time (shared with another study)",
   rnwByCores: "{n} at a time (cores for runs on this computer: {cores})", rnwByMost: "{n} at a time: the most while a round runs",
+  rnwByCoresPer: "{n} at a time ({cores} cores for runs on this computer, {per} for each run)",
   rnwNotHere: "Its runs are not started one by one on this computer: these do not change them.",
   rnwPriority: "Priority", rnwFirst: "First", rnwNormal: "Normal", rnwFree: "Free",
   rnwFirstTip: "Takes the cores it needs before the others.", rnwNormalTip: "Shares the cores evenly with the other studies.",

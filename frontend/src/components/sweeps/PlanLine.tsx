@@ -50,12 +50,12 @@ export function AtOnce({ job, running }: { job?: Job; running: boolean }) {
   const cores = useRunning((s) => s.data?.computer.cores ?? 0);
   if (runWhere(study) !== "pc" || (running && job && !job.here)) return null;
   const value = (running ? job?.at_once : null) ?? study.launcher?.local_workers ?? null;
+  const held = running && job ? heldWords(job, cores) : "";
   return (
     <span className="rb-at-once">
       <Field num value={value ? String(value) : ""} ph={String(def)} label={t("rnwAtOnce")} className="rb-workers"
         onDone={(v) => { const n = whole(v); if (running && job) void changeRun(job, { at_once: n }); else editStudy((x) => setRun(x, { where: "pc", workers: n })); }} />
-      <span>{t("rbAlwaysFull")}</span>
-      {running && job && heldWords(job, cores) && <span className="hint rnw-may">{heldWords(job, cores)}</span>}
+      {held ? <span className="hint rnw-may">{held}</span> : <span>{t("rbAlwaysFull")}</span>}
     </span>
   );
 }

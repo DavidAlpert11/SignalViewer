@@ -3,11 +3,13 @@ The real way - processes and the clock of the wall, as test_study_real_runs.py: 
 import json
 import os
 import signal
+import subprocess
+import sys
 import time
 
 import pytest
 from fastapi.testclient import TestClient
-from test_night import kill, make, runner, say, started, until
+from test_night import BACKEND, kill, make, runner, say, started, until
 
 from app.main import app
 from app.routes import system
@@ -273,7 +275,7 @@ def test_on_two_cores_a_second_study_waits_and_starts_when_the_first_ends(tmp_pa
     ran(pa)
     until(lambda: line(pa).get("running") == 2 and len(run_pids(a)) == 2)    # it has both cores
     ran(pb)
-    waits = until(lambda: (lambda e: e if e.get("state") == "waiting" and e.get("sent") == 6 else None)(line(pb)))   # its round is written
+    waits = until(lambda: (lambda e: e if e.get("state") == "waiting" and e.get("sent") == 6 and e.get("may") is not None else None)(line(pb)))   # its round is written
     assert (waits["may"], waits["running"], waits["at_once"], waits["left"], waits["shared"]) == (0, 0, 2, 6, True)
     assert started(b) == [] and listed()["used"] == 2
     say(a)                                                                # the runs of the first still to start are quick
@@ -407,25 +409,95 @@ def test_the_number_at_once_a_pause_and_go_on_are_taken_while_it_runs(tmp_path):
     assert max(sum(1 for a, b in journal(tmp_path) if a <= t < (b or 1e18)) for t in starts) == 3
 
 
-def test_what_is_said_of_the_number_at_once_is_what_a_round_can_run(tmp_path, monkeypatch):
-    """On any computer: a round's pool has room for a number set while it runs, and what holds the number back is said."""
-    monkeypatch.setattr(os, "cpu_count", lambda: 2)
-    monkeypatch.setattr(jobs, "ME", "a")                                   # (as in a manager)
+def line_of(job, **more):
+    """A line of the list, of a study that runs (this process stands for its manager)."""
+    jobs.write({"id": job, "study": job, "pid": os.getpid(), "host": study_lock.host(), "began": ord(job), "left": 1000, "here": True,
+                "priority": "normal", "workers": 1, "at_once": None, "running": 0, "most": jobs.AT_ONCE_MOST, **more})
+
+
+def seen_of(job):
+    e = next(x for x in jobs.view()["running"] if x["id"] == job)
+    return e["may"], e["capped"]
+
+
+@pytest.fixture
+def as_manager(monkeypatch):
+    """This process as the manager of study `a`, whose limit on open files is no bar."""
+    monkeypatch.setattr(jobs, "ME", "a")
+    monkeypatch.setattr(jobs, "_MOST", None)
+    monkeypatch.setattr(jobs, "_files_allow", lambda: jobs.AT_ONCE_MOST)
+
+
+def test_what_is_said_of_the_number_at_once_is_what_the_rounds_pool_can_run(tmp_path, monkeypatch, as_manager):
+    most = jobs.AT_ONCE_MOST
+    room = jobs.pool_size(1)
+    assert room == most                                                    # for a number set later, whatever the cores
 
     def entry(at_once):
-        jobs.write({"id": "a", "study": "a", "pid": os.getpid(), "host": study_lock.host(), "began": 1, "left": 1000, "here": True,
-                    "priority": "normal", "workers": 1, "at_once": at_once})
-        return listed_here()
+        line_of("a", at_once=at_once)
+        return (jobs.may_run("a", 1), *seen_of("a"))
+    assert entry(40) == (40, 40, None)
+    assert entry(most + 100) == (most, most, "most")
+    room = jobs.pool_size(most + 100)
+    assert room == most                                                    # ... also for a round started with more
+    monkeypatch.setattr(jobs, "_files_allow", lambda: 10)
+    room = jobs.pool_size(1)
+    assert room == 10 and entry(40) == (10, 10, "most")
+    monkeypatch.setattr(jobs, "_files_allow", lambda: most)
+    monkeypatch.setattr(jobs.sys, "platform", "win32")
+    threads, workers = jobs.pool_size(1), jobs.pool_size(1, processes=True)
+    assert (threads, workers) == (most, 61)
+    assert entry(100) == (61, 61, "most")                                  # Windows waits for no more processes than that
 
-    def listed_here():
-        e = jobs.view()["running"][0]
-        return jobs.may_run("a", 1), e["may"], e["capped"]
-    assert entry(40) == (40, 40, None) and jobs.pool_size(1) >= 40
-    most = jobs.AT_ONCE_MOST
-    assert entry(most + 100) == (most, most, "most") and jobs.pool_size(1) == most
-    assert jobs.pool_size(most + 100) == most + 100                        # what a round was started with is never cut
-    jobs.set_computer(3)
-    assert entry(40) == (3, 3, "cores")
+
+def test_a_line_that_does_not_say_what_it_can_run_is_not_guessed_at(tmp_path):
+    jobs.write({"id": "a", "study": "a", "pid": os.getpid(), "host": study_lock.host(), "began": 1, "left": 1000, "here": True,
+                "priority": "normal", "workers": 1, "at_once": 40, "running": 2})          # as 1.65.1's manager writes it
+    assert seen_of("a") == (None, None)
+
+
+def test_the_reason_said_is_the_true_one(tmp_path):
+    line_of("a", at_once=5, workers=5)
+    jobs.set_computer(2)
+    assert jobs.may_run("a", 5) == 2 and seen_of("a") == (2, "cores")
+    jobs.set_computer(8)
+    assert jobs.may_run("a", 5) == 5 and seen_of("a") == (5, None)         # beside another, and nothing holds it
+    line_of("b", at_once=8, workers=8)
+    assert seen_of("a") == (4, "shared") and seen_of("b") == (4, "shared")
+    line_of("b", at_once=1)
+    assert seen_of("b") == (1, None)                                       # it has its number: nothing to say
+    jobs.set_computer(1)
+    line_of("a", at_once=5, running=1)
+    line_of("b", at_once=2, workers=2)
+    assert seen_of("b") == (0, "shared")                                   # none at all has its words too
+    line_of("a", paused=True)
+    jobs.set_computer(4)
+    line_of("b", at_once=8, workers=8, cores_per_run=3)
+    assert seen_of("b") == (1, "cores") and seen_of("a")[1] is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no such limit")
+@pytest.mark.parametrize("soft, hard, allows", [(256, None, 256), (128, 200, 45)])
+def test_the_limit_on_open_files_is_raised_and_counted(soft, hard, allows):
+    code = ("import resource, sys\nfrom svcore.launch import jobs\nsoft, hard = int(sys.argv[1]), int(sys.argv[2])\n"
+            "resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard if hard else resource.getrlimit(resource.RLIMIT_NOFILE)[1]))\n"
+            "print(jobs._files_allow())")
+    r = subprocess.run([sys.executable, "-c", code, str(soft), str(hard or 0)], cwd=BACKEND, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and int(r.stdout) == allows, r.stderr + r.stdout
+
+
+def test_a_round_runs_more_at_once_than_the_computer_has_processors(tmp_path):
+    n = (os.cpu_count() or 1) + 3
+    p = make(tmp_path, f"1:1:{n + 2}", workers=1, first=n + 2, all=60)
+    ran(p)
+    e = until(lambda: next((x for x in listed()["running"] if x.get("running") == 1), None))
+    assert client.post("/api/sweeps/running/set", json={"id": e["id"], "what": {"at_once": n}}).status_code == 200
+    until(lambda: len(run_pids(tmp_path)) == n)                          # counted: so many programs
+    assert all(study_lock._pid_alive(pid) for pid in run_pids(tmp_path))
+    e = until(lambda: next((x for x in listed()["running"] if x.get("running") == n), None))
+    assert (e["may"], e["capped"]) == (n, None)
+    ran(p, "stop_now")
+    over(p)
 
 
 def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):

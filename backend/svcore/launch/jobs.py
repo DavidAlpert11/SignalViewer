@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -29,7 +30,8 @@ LOOK_S = 1.0                      # the list is read at most so often while runs
 SEEN_EVERY_S = 5.0
 UNSEEN_S = 25.0                   # no page in sight for so long (the page asks every 10 s): what ends now the system tells, else the next page
 TELL_AGAIN_S = 15.0               # an end that was written and not told for so long: who had to tell it was gone before it could
-AT_ONCE_MOST = 256                # runs at once that can be set while a round runs: each has a thread that waits for its program
+AT_ONCE_MOST = 256                # runs at once of one round, at most: each has a thread that waits for its program
+FILES_PER_RUN, FILES_MARGIN = 3, 64      # open files a run takes of its manager, and what the manager needs besides
 
 
 def folder() -> str:
@@ -84,6 +86,8 @@ def read(job: str) -> Optional[Dict[str, Any]]:
 
 
 def write(entry: Dict[str, Any]) -> None:
+    if entry["id"] == ME and _MOST:
+        entry["most"] = _MOST                             # (what the pool of its round can run)
     try:
         os.makedirs(folder(), exist_ok=True)
         atomic_write(_file(entry["id"]), json.dumps(entry, default=str))
@@ -286,20 +290,20 @@ def _shares(live: List[Dict[str, Any]], me: Optional[str] = None, own: int = 0) 
         per = max(1, int(x["per"] or 1))
         others = sum(_cores_of(o) for o in live if o["id"] != x["id"])
         room = max(0, cores - others) // per
-        got[x["id"]] = min(got[x["id"]], room if others else max(room, 1), _most(max(e.get("workers") or 0, own if x["id"] == me else 0)))
+        most = _MOST if x["id"] == ME and _MOST else e.get("most")
+        got[x["id"]] = min(got[x["id"]], room if others else max(room, 1), most or sys.maxsize)
     return got
 
 
-def _most(own: int) -> int:
-    """The most runs a round can have going at once: the number it was started with, or what can be set while it runs."""
-    return max(own, AT_ONCE_MOST, os.cpu_count() or 1)
-
-
-def _capped(e: Dict[str, Any], may: int) -> Optional[str]:
-    """What holds a study below the number it was given: cores (the computer's cores for runs) | most | None."""
-    if not may or may >= min(e.get("at_once") or 0, e.get("left") or 0):
+def _held_by(e: Dict[str, Any], may: int) -> Optional[str]:
+    """Why a study may have fewer at once than its number: shared (the other studies) | cores (the computer's cores for runs) | most
+    (what its round's pool can run); None: nothing holds it."""
+    asked = e.get("at_once") or (None if e.get("by_rule") else e.get("workers"))
+    n = min(asked or 0, e.get("left") or 0)
+    if e.get("paused") or e.get("stuck") or e.get("begin") or may >= n:
         return None
-    return "most" if may >= _most(e.get("workers") or 0) else "cores"
+    alone = _shares([e])[e["id"]]
+    return "shared" if may < alone else "most" if alone >= (e.get("most") or sys.maxsize) else "cores"
 
 
 def _cores_of(e: Dict[str, Any]) -> int:
@@ -314,13 +318,14 @@ def may_run(job: str, own: int) -> int:
 
 def view() -> Dict[str, Any]:
     """The list as a person reads it: {running, ended, computer: {cores, set, of}, used}. Each running one with its `state`
-    (running | begins: at a time or after another study | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now),
-    `shared` (other studies run beside it) and `capped` (why one alone has fewer than it was given: `_capped`)."""
+    (running | begins: at a time or after another study | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now; None:
+    what its pool can run is not known - an older manager's line, a wrapper's, a farm's), `shared` (other studies run beside it) and
+    `capped` (why it may have fewer than its number: `_held_by`)."""
     all_ = [e for e in entries() if e.get("host") == study_lock.host()]        # (a home folder on the network has other computers' lines too)
     live = [e for e in all_ if not e.get("ended_at")]
     may = _shares(live)
     many = sum(not e.get("begin") for e in live) > 1
-    running = [{**e, "may": may.get(e["id"]), "shared": many, "capped": None if many else _capped(e, may.get(e["id"]) or 0),
+    running = [{**e, "may": may.get(e["id"]) if "most" in e else None, "shared": many, "capped": _held_by(e, may.get(e["id"]) or 0) if "most" in e else None,
                 "state": "begins" if e.get("begin") else "paused" if e.get("paused") else "stuck" if e.get("stuck") else
                 "waiting" if e.get("here") and e.get("left") and not e.get("running") and not may.get(e["id"]) else "running"} for e in live]
     computer = settings()
@@ -410,15 +415,43 @@ def set_computer(cores: Optional[int]) -> None:
     _set(cores=cores)
 
 
-def pool_size(own: int) -> int:
-    """How many threads a round's pool has: in a manager one for every number that can be set while it runs, whatever the computer's
-    cores (a thread only waits for its program, and none is made beyond the round's runs) - each start waits for its turn (`slot`)."""
-    return own if ME is None else _most(own)
+def _files_allow() -> int:
+    """Runs at once that the limit on open files lets one process have. The soft limit is raised towards the hard one first, as
+    far as is needed (macOS starts at 256: a round of 256 at once failed there, "Too many open files")."""
+    try:
+        import resource
+    except ImportError:                                   # (Windows: no such limit)
+        return AT_ONCE_MOST
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft == resource.RLIM_INFINITY:
+        return AT_ONCE_MOST
+    want = AT_ONCE_MOST * FILES_PER_RUN + FILES_MARGIN
+    if hard != resource.RLIM_INFINITY:
+        want = min(want, hard)
+    if soft < want:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+            soft = want
+        except (OSError, ValueError):                     # (the system allows less than it says: the soft one stays)
+            pass
+    return max(1, min(AT_ONCE_MOST, (soft - FILES_MARGIN) // FILES_PER_RUN))
+
+
+def pool_size(own: int, processes: bool = False) -> int:
+    """How many threads a round's pool has. In a manager: all this round can ever run at once (`most`, said in its line), so that
+    the number can grow while it runs, whatever the computer's cores - a thread only waits for its program, none is made beyond the
+    round's runs, and each start waits for its turn (`slot`). processes: a pool of processes (`{{study_cli}}` commands)."""
+    global _MOST
+    if ME is None:
+        return own
+    _MOST = min(AT_ONCE_MOST, _files_allow(), outside.WINDOWS_WORKERS if processes and sys.platform == "win32" else AT_ONCE_MOST)
+    return _MOST
 
 
 # ------------------------------------------------------------------ in the manager process
 
 ME: Optional[str] = None           # the manager's own entry; None: this process is in no list and takes what it was given
+_MOST: Optional[int] = None        # in the manager: what the pool of its round can run
 _GOING = 0
 _COND = threading.Condition()
 _LAST = [0.0, 0]                   # when the list was read, and what it said

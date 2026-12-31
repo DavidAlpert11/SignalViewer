@@ -407,7 +407,7 @@ _Todo = List[Tuple[Tuple[List[str], Optional[studies.Proposal], str], str]]     
 def _in_pool(x: _Sent, todo: _Todo) -> Dict[str, int]:
     codes: Dict[str, int] = {}
     stop = basics._STOPS[x.key]
-    with outside.pool(jobs.pool_size(x.workers or 1)) as ex:
+    with outside.pool(jobs.pool_size(x.workers or 1, processes=True)) as ex:
         basics._POOLS[x.key] = ex                     # Stop now ends its workers (the runs in them)
 
         order = jobs.Turns(x.workers or 1)
@@ -418,7 +418,7 @@ def _in_pool(x: _Sent, todo: _Todo) -> Dict[str, int]:
                 if stop.is_set():
                     raise cf.CancelledError
                 return ex.submit(processes._pool_job, a, wd, x.log).result()
-        turns = cf.ThreadPoolExecutor(max_workers=jobs.pool_size(x.workers or 1))
+        turns = cf.ThreadPoolExecutor(max_workers=jobs.pool_size(x.workers or 1, processes=True))
         futs = {turns.submit(one, i, a, wd): (p.run_id if p else tid) for i, ((a, p, tid), wd) in enumerate(todo)}
         try:
             for f in cf.as_completed(futs):
