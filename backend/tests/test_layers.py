@@ -199,7 +199,7 @@ def test_fast_names_what_it_left_out_and_ends_saying_what_was_not_run(fast, caps
     assert "-- left out, 900 s: cd backend && python -m pytest -q -n auto --dist worksteal tests/test_long.py" in lines
     assert lines[-1].startswith("-- green for what was run (mypy, arch, layers, types, pytest (1 files))")
     assert "Not run: vitest, tsc, lint, " in lines[-1] and "e2e" in lines[-1]
-    assert "still to run before a push: python tools/quick_check.py" in lines[-1]
+    assert "still to run on a finished task: python tools/quick_check.py" in lines[-1]
 
 
 def test_fast_keeps_the_exit_code(fast, capsys):
@@ -248,3 +248,9 @@ def test_a_changed_table_brings_the_tests_that_name_its_module(monkeypatch):
 def test_a_file_of_the_screen_brings_the_backend_tests_that_read_it():
     assert "tests/test_units_one_table.py" in arch.naming(["frontend/src/units.ts"])
     assert arch.nearness(["tests/test_units_one_table.py"], ["frontend/src/units.ts"]) == {"tests/test_units_one_table.py": 0}
+
+
+def test_fast_runs_the_closest_files_first():
+    cost = {"a": 9, "b": 5, "c": 4, "d": 1}
+    assert quick_check.closest(["a", "b", "c", "d"], cost) == ["a", "b"]
+    assert quick_check.closest(["x", "d"], {"x": 50, "d": 1}) == ["x"]          # a long one is still run

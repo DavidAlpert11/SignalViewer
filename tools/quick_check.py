@@ -2,7 +2,7 @@
 to run: `python tools/arch.py tests`, skill sv-checks).
 
     python tools/quick_check.py --fast             # while writing: only the side that changed, about a minute of its tests
-    python tools/quick_check.py                    # before a push: the fast checks side by side, then the tests: core + what the change touches
+    python tools/quick_check.py                    # a finished task: the fast checks side by side, then the tests: core + what the change touches
     python tools/quick_check.py --all              # the whole backend (before a merge of several changes, the end of a round)
     python tools/quick_check.py --skip mypy,vitest
     python tools/quick_check.py --ref HEAD~1       # what counts as the change (default: everything since origin/main)
@@ -41,6 +41,7 @@ FAST = [                                                                 # the l
 NAMES = [s[0] for s in FAST] + ["pytest"]
 PYTEST = [sys.executable, "-m", "pytest", "-q", "-x", "-n", "auto", "--dist", "worksteal"]
 SECONDS = 60                                                             # --fast: of backend test files, by their measured seconds
+NEAR = 15                                                                # ... of them the closest to the change, run first and alone
 UNMEASURED = 30                                                          # a file no run has timed is taken for a slow one, not a free one
 BACK_SIDE = ("backend/", "tools/", "examples/", ".github/", ".claude/hooks/", "docs/dev/study.schema.json", "run.py", "pyproject.toml", "requirements")
 # what every test of the screen is built with, and Vitest does not follow by itself (it does: the setup file and its imports, the vite configs)
@@ -146,13 +147,24 @@ def side_by_side(todo):
     return first
 
 
+def closest(chosen, cost) -> list:
+    """the first files of `chosen`, NEAR seconds of them and never none"""
+    near, total = [], 0.0
+    for f in chosen:
+        total += cost[f]
+        if near and total > NEAR:
+            break
+        near.append(f)
+    return near
+
+
 def fast(ref, skip) -> int:
     t0 = time.monotonic()
     changed = names(ref)
     reads = screen_reads()
     todo = [s for s in steps(changed, reads, ref) if s[0] not in skip]
     if not changed or sides(changed, reads)[3]:
-        print(f"-- {'only documents' if changed else 'nothing'} changed since {ref}: nothing to check here. Before a push: python tools/quick_check.py")
+        print(f"-- {'only documents' if changed else 'nothing'} changed since {ref}: nothing to check here. For a finished task: python tools/quick_check.py")
         return 0
     own_copy(os.path.join(FRONT, TS_INFO))
     code = side_by_side(todo) if todo else 0
@@ -163,7 +175,11 @@ def fast(ref, skip) -> int:
         if chosen:
             print(f"-- pytest: {len(chosen)} of {len(files)} files that know the change, about {sum(cost[f] for f in chosen):.0f} s: "
                   f"{' '.join(f[6:-3] for f in chosen)}", flush=True)
-            code = subprocess.call(PYTEST + chosen, cwd=BACK)
+            # the closest ones by themselves: beside the others -x still waited minutes for what the workers had begun
+            near = closest(chosen, cost)
+            code = subprocess.call(PYTEST + near, cwd=BACK)
+            if not code and len(near) < len(chosen):
+                code = subprocess.call(PYTEST + chosen[len(near):], cwd=BACK)
             print(f"-- pytest: {'ok' if code == 0 else 'FAILED (exit %d)' % code}", flush=True)
             ran.append(f"pytest ({len(chosen)} files)")
         else:
@@ -178,7 +194,7 @@ def fast(ref, skip) -> int:
         return code
     missed = [n for n in NAMES if n not in {r.split()[0] for r in ran}]
     print(f"-- green for what was run ({', '.join(ran) or 'nothing'}), {took}. Not run: {', '.join(missed + ['the other backend tests', 'e2e'])}. "
-          "The whole check is still to run before a push: python tools/quick_check.py", flush=True)
+          "The whole check is still to run on a finished task: python tools/quick_check.py", flush=True)
     return 0
 
 
