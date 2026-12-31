@@ -213,6 +213,37 @@ def test_the_anti_alias_average_keeps_what_the_new_rate_can_hold():
         assert lo <= amp <= hi, (f, amp)
 
 
+def test_a_csv_gives_back_the_same_numbers(tmp_path):
+    """Ten digits were written: a clock that is the date in seconds had the same time on every row, and a counter of microseconds lost its end."""
+    from svcore.subset import CSV_ROWS, Subset, write
+    n = CSV_ROWS + 5                                           # (more than one block)
+    t = 1767139200 + np.arange(n) * 0.005
+    cols = {"us": 1767139200123456.0 + np.arange(n), "x": np.random.default_rng(1).normal(size=n) * 1e-7, "far": 6378137.123456789 + np.arange(n) / 7, "whole": np.arange(n) * 1.0}
+    write(str(tmp_path / "s.csv"), Subset(t, cols), sidecar=False)
+    text = (tmp_path / "s.csv").read_text(encoding="utf-8-sig").splitlines()
+    back = np.loadtxt(text[1:], delimiter=",")
+    assert len(back) == n
+    for i, y in enumerate([t, *cols.values()]):
+        assert np.array_equal(back[:, i], y), i
+    assert text[2].startswith("1767139200.005,1767139200123457,") and text[2].endswith(",1")     # in no more digits than that takes
+
+
+@pytest.mark.parametrize("route, name", [("/api/export/csv", "d.csv"), ("/api/export/recording", "r.csv")])
+def test_a_recording_with_the_date_as_its_clock_keeps_its_times(tmp_path, route, name):
+    t = 1767139200 + np.arange(2000) * 0.005
+    src = tmp_path / "log.csv"
+    src.write_text("time,a\n" + "".join(f"{x:.3f},{i % 7}\n" for i, x in enumerate(t)))
+    run = client.post("/api/files/open", json={"paths": [str(src)]}).json()["opened"][0]
+    try:
+        sig = next(s["id"] for s in run["signals"] if s["name"] == "a")
+        r = client.post(route, json={"path": str(tmp_path / name), "signals": [{"id": sig, "label": "a"}]})
+        assert r.status_code == 200, r.text
+        got = np.loadtxt((tmp_path / name).read_text(encoding="utf-8-sig").splitlines()[1:], delimiter=",")[:, 0]
+        assert len(got) == 2000 and np.allclose(np.diff(got), 0.005, atol=1e-6)
+    finally:
+        store.remove(run["id"])
+
+
 def test_a_missing_value_is_an_empty_cell_in_a_csv(tmp_path):
     from svcore.subset import Subset, write
     sub = Subset(np.arange(3.0), {"a": np.array([1.0, np.nan, 3.0]), "b": np.array([4.0, 5.0, 6.0])})

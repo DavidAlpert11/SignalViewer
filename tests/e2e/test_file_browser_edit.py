@@ -182,3 +182,39 @@ def test_a_name_with_direction_marks_of_its_own_is_that_file_and_not_the_one_wit
     pg.wait_for_function("n => ![...document.querySelectorAll('.fs-dialog .fs-item .fs-row bdi')].some(x => x.textContent.trim() === n)", arg=new)
     assert os.listdir(work) == [bare]
     assert os.path.isfile(os.path.join(pg.env["home"], ".local", "share", "Trash", "files", new))
+
+
+def test_a_save_goes_to_the_folder_in_the_path_box(pg):
+    """Pressed while the folder just entered was still being read, *Save* put the file in the folder before it (seen on GitHub, 2026-12-31)."""
+    home = pg.env["home"]
+    here, there = (os.path.join(home, n) for n in ("before", "chosen"))
+    os.makedirs(here, exist_ok=True)
+    os.makedirs(there, exist_ok=True)
+    ask = """([mode, at]) => { window.__picked = undefined; window.__sv.setState({ picker: { mode, title: 'Save', exts: ['.html'], defaultName: 'report.html',
+             startIn: at, resolve: (p) => { window.__picked = p; } } }); }"""
+    box, save = pg.locator(".fs-dialog .crumbs input"), pg.locator(".fs-dialog .dialog-foot .btn.primary")
+
+    def opened(mode):
+        pg.evaluate(ask, [mode, here])
+        pg.wait_for_function("(p) => document.querySelector('.fs-dialog .crumbs input')?.value === p", arg=here)
+
+    def slow(route):                                                             # a slow drive
+        pg.wait_for_timeout(700)
+        route.continue_()
+    for mode in ("save", "folder"):
+        for entered in (True, False):                                            # Enter pressed after the path, and forgotten
+            opened(mode)
+            pg.route("**/api/fs/list*", slow)
+            box.fill(there)
+            if entered:
+                box.press("Enter")
+            save.click()
+            pg.wait_for_function("window.__picked !== undefined")
+            pg.unroute("**/api/fs/list*")
+            assert pg.evaluate("window.__picked") == (os.path.join(there, "report.html") if mode == "save" else there), (mode, entered)
+    opened("save")                                                               # a folder that is not there: said, and nothing is saved beside it
+    box.fill(os.path.join(home, "nowhere"))
+    save.click()
+    pg.wait_for_selector(".fs-dialog .error, .fs-dialog .fs-error, .fs-dialog :text('not found')")
+    assert pg.evaluate("window.__picked === undefined") and pg.locator(".fs-dialog").count() == 1
+    pg.keyboard.press("Escape")
