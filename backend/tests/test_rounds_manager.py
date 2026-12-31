@@ -5,6 +5,7 @@ import os
 import signal
 import subprocess
 import sys
+import threading
 import time
 
 import pytest
@@ -536,6 +537,45 @@ def test_the_apps_own_commands_are_counted_while_they_run_and_go_on_after_a_cras
     say(a)
     ran(pa)                                                               # its lines name no process: what has no result is run again
     assert over(pa)["error"] == "" and {q.state for q in S.load(pa).history[0].proposals} == {"done"}
+
+
+def test_two_studies_pressed_at_one_moment_stay_within_the_cores(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    pa, pb = make(a, "1:1:12", workers=8, all=60), make(b, "1:1:12", workers=8, all=60)
+    computer_cores(4)
+    ran(pa)
+    ran(pb)
+    until(lambda: len(listed()["running"]) == 2 and all(e.get("sent") == 12 for e in listed()["running"]))
+    time.sleep(3)
+    assert len(run_pids(a)) + len(run_pids(b)) == 4 and listed()["used"] == 4
+    for p in (pa, pb):
+        ran(p, "stop_now")
+        over(p)
+
+
+def test_a_run_is_counted_for_the_others_before_it_starts(tmp_path, monkeypatch, as_manager):
+    monkeypatch.setattr(jobs, "_GOING", 0)
+    monkeypatch.setattr(jobs, "_LAST", [0.0, 0])
+    jobs.set_computer(4)
+    line_of("a", at_once=4, workers=4)
+    line_of("b", at_once=4, workers=4)
+    other = jobs._taken("b")
+    with open(other, "w") as f:
+        json.dump({"taken": 4}, f)                                        # b is about to start four: nothing of them is in its line yet
+    turns, got, stop = jobs.Turns(4), [], threading.Event()
+
+    def one():
+        with turns.slot(0, stop):
+            got.append(jobs.read("a").get("taken"))                       # said before the run starts
+    th = threading.Thread(target=one, daemon=True)
+    th.start()
+    th.join(1.5)
+    assert th.is_alive() and got == []
+    os.unlink(other)
+    th.join(10)
+    assert got == [1] and jobs.read("a")["taken"] == 0
 
 
 def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):

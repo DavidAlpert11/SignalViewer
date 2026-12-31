@@ -82,7 +82,7 @@ def read(job: str) -> Optional[Dict[str, Any]]:
     if d.get("id") != job:
         return None
     said = _json(_asked(job))
-    return {**d, **said, **({"by_rule": True} if "at_once" in said and said["at_once"] is None else {})}
+    return {**d, **_json(_taken(job)), **said, **({"by_rule": True} if "at_once" in said and said["at_once"] is None else {})}
 
 
 def write(entry: Dict[str, Any]) -> None:
@@ -113,7 +113,7 @@ def beside(entry: Dict[str, Any]) -> None:
 
 
 def remove(job: str) -> None:
-    for f in (_file(job), _asked(job)):
+    for f in (_file(job), _asked(job), _taken(job)):
         try:
             os.unlink(f)
         except OSError:
@@ -121,11 +121,12 @@ def remove(job: str) -> None:
 
 
 def forget_asked(job: str) -> None:
-    """A study that starts anew is not paused, and has no priority from before."""
-    try:
-        os.unlink(_asked(job))
-    except OSError:
-        pass
+    """A study that starts anew is not paused, has no priority from before, and no run going."""
+    for f in (_asked(job), _taken(job)):
+        try:
+            os.unlink(f)
+        except OSError:
+            pass
 
 
 def note(job: str, began: Any, **what: Any) -> bool:
@@ -308,7 +309,7 @@ def _held_by(e: Dict[str, Any], may: int) -> Optional[str]:
 
 def _cores_of(e: Dict[str, Any]) -> int:
     """The cores of this computer its runs use now (a farm's or a wrapper's are not ours to count)."""
-    return 0 if e.get("here") is False else (e.get("running") or 0) * max(1, int(e.get("cores_per_run") or 1))
+    return 0 if e.get("here") is False else max(e.get("running") or 0, e.get("taken") or 0) * max(1, int(e.get("cores_per_run") or 1))
 
 
 def may_run(job: str, own: int) -> int:
@@ -457,6 +458,30 @@ _COND = threading.Condition()
 _LAST = [0.0, 0]                   # when the list was read, and what it said
 
 
+def _taken(job: str) -> str:
+    return os.path.join(folder(), f"{job}.taken")
+
+
+def _say_taken(n: int) -> None:
+    """The runs this manager has going or is about to start, where the other studies' managers count them (`_cores_of`)."""
+    if ME is not None:
+        try:
+            atomic_write(_taken(ME), json.dumps({"taken": n}))
+        except OSError:
+            pass
+
+
+def _take(own: int) -> bool:
+    """One more run, if the study may still have it: looked at anew and said before it starts, under one lock of the computer, so
+    that two studies that start at one moment never both take the last core."""
+    with study_lock.writing(os.path.join(folder(), "turns")):
+        _LAST[:] = [time.monotonic(), may_run(ME or "", own)]
+        if _GOING >= _LAST[1]:
+            return False
+        _say_taken(_GOING + 1)
+    return True
+
+
 class Turns:
     """The turns of a round's runs: they start in their order, as many at once as the study may have going now."""
 
@@ -474,7 +499,7 @@ class Turns:
             while not stop.is_set():
                 if time.monotonic() - _LAST[0] >= LOOK_S:
                     _LAST[:] = [time.monotonic(), may_run(ME, self.own)]
-                if self.next == i and _GOING < _LAST[1]:
+                if self.next == i and _GOING < _LAST[1] and _take(self.own):
                     break
                 _COND.wait(0.2)
             _GOING += 1
@@ -487,6 +512,7 @@ class Turns:
         finally:
             with _COND:
                 _GOING -= 1
+                _say_taken(_GOING)
                 _COND.notify_all()
 
 
