@@ -118,12 +118,15 @@ def evaluate_condition(text: str, read: Callable[[str], Optional[Signal]],
                        labels: Callable[[str], Optional[Dict[str, str]]], align,
                        exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
                        is_state: Optional[Callable[[str], bool]] = None, end: Optional[float] = None,
-                       shapes: Optional[Dict[str, dict]] = None) -> dict:
+                       shapes: Optional[Dict[str, dict]] = None, own: Optional[Callable[[str], tuple]] = None) -> dict:
     """The condition in one file. `read(name)` -> (time, data) as shown (None: not in this file).
     is_state(name): a state signal (mode, gear, text) - aligned with the value in force (C2): a
     condition on a mode starts when the mode was entered, not halfway to the previous change.
     end: the end of the file (as shown) - a condition on states only that still holds at their last change
-    lasts to it (AUTO-1: the last mode of a flight is not of zero length)."""
+    lasts to it (AUTO-1: the last mode of a flight is not of zero length).
+    own(name): (time, data, unit) in the file's own values, which like() looks in - whatever was changed on the screen."""
+    def mine(ns: List[str]) -> Optional[Callable[[int], tuple]]:
+        return (lambda k: own(ns[k])) if own is not None else None
     def holds(ns: List[str]) -> Optional[List[bool]]:
         return [bool(is_state(n)) for n in ns] if is_state is not None else None
     # a signal this file does not have is said as missing - also one compared with a state's text (`{Mode} == "AUTO"`),
@@ -134,14 +137,14 @@ def evaluate_condition(text: str, read: Callable[[str], Optional[Signal]],
     expr, names = resolve(text, labels)
     sigs: List[Signal] = [x for x in (read(n) for n in names) if x is not None]
     try:
-        t, v = evaluate(expr, sigs, align, holds(names), shapes=shapes)
+        t, v = evaluate(expr, sigs, align, holds(names), shapes=shapes, own=mine(names))
         off = None
         if exit_text.strip():
             x_expr, x_names = resolve(exit_text, labels)
             x_missing = [n for n in x_names if read(n) is None]
             if x_missing:
                 return {"missing": x_missing}
-            xt, xv = evaluate(x_expr, [x for x in (read(n) for n in x_names) if x is not None], align, holds(x_names), shapes=shapes)
+            xt, xv = evaluate(x_expr, [x for x in (read(n) for n in x_names) if x is not None], align, holds(x_names), shapes=shapes, own=mine(x_names))
             off = align(t, xt, xv) > 0.5 if len(xt) else np.zeros(len(t), bool)
     except FormulaError as e:
         raise ConditionError(str(e)) from None

@@ -894,7 +894,7 @@ def cmd_check(a) -> int:
                     results.append({"file": f, "error": msg, "results": [{"name": "(checks file)", "status": "error", "message": msg}]})
                     continue
                 r = run_checks(f, load_checks(own))
-                if not any(x["status"] in ("pass", "fail") for x in r["results"]):
+                if not any(x["status"] in ("pass", "fail") or x.get("kind") == "places" for x in r["results"]):
                     # C1: as the app's Checks reads it - a file that judges nothing here was made for other recordings
                     msg = (f"{os.path.basename(own)} judges nothing in {os.path.basename(f)} (made for other recordings: "
                            f"none of its checks could be made here) - give --checks, or keep <name>.checks.json beside it")

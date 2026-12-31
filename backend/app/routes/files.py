@@ -725,7 +725,8 @@ class BesideBody(BaseModel):
     places: List[dict] = []              # site: the map's places
     like: Optional[dict] = None          # like (places like a shape): {name, signal, at_most | at_least}, with its shape
     shape: Optional[dict] = None
-    drop: str = ""                       # like: the name of a kept check to take out again (Undo)
+    drop: str = ""                       # like: the name of a kept check to take out again (Undo, a condition deleted)
+    dry: bool = False                    # like, drop: only say which files have it
 
 
 @router.get("/api/runs/{run_id}/beside")
@@ -748,7 +749,7 @@ async def put_beside(run_id: str, body: BesideBody):
 
     def work():
         if body.kind == "like":
-            return beside.drop_like(lr.run, body.drop) if body.drop else beside.save_like(lr.run, body.like or {}, body.shape or {})
+            return beside.drop_like(lr.run, body.drop, body.dry) if body.drop else beside.save_like(lr.run, body.like or {}, body.shape or {})
         if body.path:
             return beside.use(lr.run, body.kind, body.path, body.replace)
         return beside.save_checks(lr.run, body.limits) if body.kind == "checks" else beside.save_site(lr.run, body.places) if body.kind == "site" \

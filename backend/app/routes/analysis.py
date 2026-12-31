@@ -920,6 +920,18 @@ def places_route(req: PlacesRequest):
         fail(400, str(e))
 
 
+@router.post("/api/places/upside")
+def places_upside_route(req: PlacesRequest):
+    """The same shape turned upside down, where no better place lies: what turns up without being meant. A second search,
+    asked for after the first answer is shown."""
+    if req.shape is None:
+        fail(400, "No shape to turn upside down.")
+    try:
+        return store.places_upside(req.sig, req.shape)
+    except (LoadError, ValueError) as e:
+        fail(400, str(e))
+
+
 class LagRequest(BaseModel):
     a: str
     b: str

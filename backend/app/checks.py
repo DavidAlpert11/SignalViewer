@@ -47,6 +47,7 @@ from app.reportparts_investigate import noise_said
 from svcore.limits import check_limits
 from svcore.naming import SignalNameError, resolve_signal_name
 from svcore import requirements as req
+from svcore import shape as sh
 
 
 class ChecksError(ValueError):
@@ -90,6 +91,11 @@ def load_checks(path: str) -> List[dict]:
             raise ChecksError(f'{path}: check {i}: "names" is the name per language, e.g. {{"he": "..."}}.')
         if c.get("kind") == "places" and not c.get("_shape"):
             raise ChecksError(f'{path}: check {i}: there is no shape named "{c.get("like")}" under "shapes" in this file.')
+        if c.get("kind") == "places":
+            try:
+                sh.clean(c["_shape"])
+            except sh.ShapeError as e:
+                raise ChecksError(f'{path}: check {i}: the shape "{c["like"]}" under "shapes" is damaged. {e}') from None
         dur = c.get("during")
         if dur is not None and (not isinstance(dur, dict) or not dur.get("state") or "value" not in dur):
             raise ChecksError(f"{path}: check {i}: \"during\" needs \"state\" and \"value\".")
@@ -298,6 +304,10 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
             res["signal"] = fa
         else:
             full, t, y = samples(c["signal"])
+            unit = None
+            if kind == "places":              # the file's own values and unit: a change made on the screen changes nothing
+                t, y = store.own_signal(f"{run_id}/{full}")
+                unit = store.file_unit(f"{run_id}/{full}")
             y = y * float(c.get("scale", 1) or 1) + float(c.get("offset", 0) or 0)
             res["signal"] = full
             wins, say = _windows(store, run_id, names, c, where)
@@ -316,7 +326,7 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
                         raise req.RequirementError(f"{ref[0]} has no samples {say or 'in the window'}")
                     target = float(ry[-1])
                 verdicts.append(req.judge(c, tw, yw, None if target is None else float(target),
-                                          (ref[1], ref[2]) if ref is not None else None))
+                                          (ref[1], ref[2]) if ref is not None else None, unit))
             v = next((x for x in verdicts if not x["pass"]), verdicts[0])
         res.update(status="pass" if v["pass"] else "fail", value=v["value"], limit=v["limit"], message=f"{res['signal']}: {v['message']}")
         if v["at"] is not None:

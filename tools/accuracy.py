@@ -705,6 +705,39 @@ def row12(ctx):
                   wrong <= 0.01 * total, said_false[0] if said_false else "")]
 
 
+# ------------------------------------------------------------------------------------------------- row 14
+
+def row14(ctx):
+    """50 rings, each of its own size and speed, on a random walk; the first one is marked and asked about in the app."""
+    n, count = (200_000, 8) if ctx.quick else (20_000_000, 50)
+    m, dt, r = 1000, 0.001, np.random.default_rng(14)
+
+    def ring(k):
+        u = np.linspace(0, 1, k)
+        return 8 * np.sin(2 * np.pi * 2.5 * u) * np.exp(-2.5 * u)
+    t = np.arange(n) * dt
+    y = np.cumsum(r.normal(0, 0.05, n))
+    truth = []
+    for i, a in enumerate(((np.arange(count) + r.uniform(0.2, 0.7, count)) * (n // count)).astype(int)):
+        k = m if i == 0 else int(m * r.uniform(0.9, 1.1))
+        y[a:a + k] += (1.0 if i == 0 else r.uniform(0.7, 1.4)) * ring(k) + r.normal(0, 0.02, k)
+        truth.append((a * dt, (a + k - 1) * dt))
+    rid = ctx.app.push("row14", t, {"y": y})
+    started = time.perf_counter()
+    got = ctx.app.post("/api/places", {"sig": f"{rid}/y", "a": truth[0][0], "b": truth[0][1]})
+    took = time.perf_counter() - started
+    hits = [(p["a"], p["b"]) for p in got["places"] if p["self"] or p["r"] >= 0.75]
+
+    def on(h, x):
+        return min(h[1], x[1]) - max(h[0], x[0]) > 0.5 * (x[1] - x[0])
+    found = sum(any(on(h, x) for h in hits) for x in truth)
+    false = sum(not any(on(h, x) for x in truth) for h in hits)
+    ctx.app.clear()
+    return [Check("planted shapes found", f"{found} of {count}", "85 %", found >= 0.85 * count),
+            Check("places that are none of them", str(false), "5", false <= 5),
+            Check(f"time of the search, {n:,} samples", f"{took:.2f} s", "5 s", took < 5)]
+
+
 # ------------------------------------------------------------------------------------------------- row 15
 
 # The definitions: what one of each unit is in its family's base unit, and where its zero is.
@@ -1000,7 +1033,7 @@ def time4(ctx):
 
 # ------------------------------------------------------------------------------------------------- the list
 
-# row -> (its name as ACCURACY.md writes it, the function). None: not built here (13 and 14 are tests of the backend).
+# row -> (its name as ACCURACY.md writes it, the function). None: not built here (13 is a test of the backend).
 ROWS = {
     "1": ("Min, max, mean, RMS, std, count over a whole file and over a span", row1),
     "2": ("The same on the large file, with NaN gaps and an uneven clock", row2),
@@ -1015,7 +1048,7 @@ ROWS = {
     "11": ("A one-sample spike in the large file", row11),
     "12": ("The line over a recording: planted faults / quiet recordings", row12),
     "13": ("*Which input did it*: one culprit of 14; two only together", None),
-    "14": ("*Where else*: 50 shapes planted in a wandering signal of 20 M samples, at the default strictness", None),
+    "14": ("*Where else*: 50 shapes planted in a wandering signal of 20 M samples, at the default strictness", row14),
     "15": ("Units converted, angles, quaternion to angles", row15),
     "T1": ("An ordinary file (up to 10 MB): the first picture / the line over it", time1),
     "T2": ("The large file, first open / second open", time2),

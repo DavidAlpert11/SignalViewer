@@ -165,12 +165,16 @@ def save_like(run, check: Dict[str, Any], shape: Dict[str, Any]) -> Dict[str, An
     return {"file": docs[-1][0], "files": [p for p, _ in docs]}
 
 
-def drop_like(run, name: str) -> Dict[str, Any]:
-    """Undo of save_like: the check and its shape leave the files; a file that held nothing else is removed."""
+def drop_like(run, name: str, dry: bool = False) -> Dict[str, Any]:
+    """Undo of save_like, and a condition deleted: the check and its shape leave the files; a file that held nothing else
+    is removed. dry: only which files have it."""
     done = []
     for path in [f"{_place(run)}.checks.json", _folder_file(run)]:
         doc = _raw(path) if os.path.isfile(path) else None
         if not isinstance(doc, dict) or name not in (doc.get("shapes") or {}):
+            continue
+        done.append(path)
+        if dry:
             continue
         doc["checks"] = [c for c in doc.get("checks") or [] if c.get("like") != name]
         doc["shapes"] = {k: v for k, v in doc["shapes"].items() if k != name}
@@ -180,7 +184,6 @@ def drop_like(run, name: str) -> Dict[str, Any]:
             os.remove(path)
         else:
             _write(path, doc)
-        done.append(path)
     return {"files": done}
 
 

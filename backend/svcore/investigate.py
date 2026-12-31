@@ -40,6 +40,7 @@ class Source:
     parts: Callable[[str], List[str]] = lambda _rid: []
     clock: Callable[[str], Optional[str]] = lambda _rid: None
     shapes: Dict[str, dict] = field(default_factory=dict)          # the kept shapes like() looks for, by name
+    own: Optional[Callable[[str], tuple]] = None   # (t, y, unit) of a signal in its file's own values: what like() reads
 
 
 class InvestigateError(ValueError):
@@ -72,6 +73,10 @@ def evaluate_condition(src: Source, text: str, exit_text: str = "", min_dur: flo
                     return None
             return None
 
+        def own(name: str, rid=rid, names=names):
+            assert src.own is not None
+            return src.own(f"{rid if name in names else src.derived_run}/{name}")
+
         def labels(name: str, names=names):
             if name not in names:
                 return None
@@ -83,7 +88,7 @@ def evaluate_condition(src: Source, text: str, exit_text: str = "", min_dur: flo
             return name in derived and bool(src.discrete(f"{src.derived_run}/{name}"))
         try:
             out[rid] = evaluate(text, read, labels, lambda t, ts, ys: align_to(t, ts, ys, "nearest"), exit_text, min_dur, merge_gap,
-                                is_state, src.end(rid), src.shapes)
+                                is_state, src.end(rid), src.shapes, own if src.own else None)
         except ConditionError as e:
             out[rid] = {"error": str(e)}
         except KeyError as e:

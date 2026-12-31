@@ -41,12 +41,13 @@ def test_like_gives_stretches_through_the_conditions():
 
 
 def test_like_says_what_is_wrong():
-    for bad in ('like(v0)', 'like(v0, v0)', 'abs("x")', 'like(v0, 3)'):
+    for bad in ('like(v0)', 'like(v0, v0)', 'abs("x")', 'like(v0, 3)', 'like(abs(v0), "k")'):
         with pytest.raises(FormulaError):
             parse(bad, 1)
     with pytest.raises(FormulaError, match="no kept shape"):
         evaluate('like(v0, "gone")', [(T, _signal([]))], None)
-    assert not evaluate('like(v0, "k")', [(T[:50], _signal([])[:50])], None, shapes={"k": _shape()})[1].any()      # a short file has none
+    with pytest.raises(FormulaError, match="shorter than the shape"):                        # not looked in is not "none"
+        evaluate('like(v0, "k")', [(T[:50], _signal([])[:50])], None, shapes={"k": _shape()})
 
 
 def test_places_is_a_requirement():
@@ -109,5 +110,132 @@ def test_search_keep_check_and_undo(tmp_path):
     c.post(f"/api/runs/{ra}/beside", json=body)
     c.post(f"/api/runs/{ra}/beside", json={"kind": "like", "drop": "knock"})
     assert json.loads(near.read_text()) == {"checks": [{"signal": "Vib", "hi": 100}]}
+    for r in c.get("/api/runs").json():
+        c.delete(f"/api/runs/{r['id']}")
+
+
+def _file(path, y, name="Vib [g]", t=T):
+    path.write_text(f"Time,{name}\n" + "".join(f"{a:.2f},{'' if np.isnan(b) else f'{b:.5f}'}\n" for a, b in zip(t, y)))
+    return str(path)
+
+
+def _checks(folder, at_most=0, shape=None):
+    f = folder / "c.json"
+    f.write_text(json.dumps({"checks": [{"name": "knock", "signal": "Vib", "kind": "places", "like": "knock", "at_most": at_most}],
+                             "shapes": {"knock": shape or {**_shape(), "unit": "g"}}}))
+    return str(f)
+
+
+def test_what_was_not_judged_never_passes(tmp_path):
+    """A check of at most none: nothing to look in, a hole over the one place, another unit - "not evaluated", exit 2."""
+    from signalviewer.cli import main
+    holed = _signal([2000])
+    holed[2050:2053] = np.nan
+    cases = {"holed": _file(tmp_path / "a.csv", holed), "empty": _file(tmp_path / "b.csv", np.full(len(T), np.nan)),
+             "short": _file(tmp_path / "c.csv", _signal([])[:150], t=T[:150]),
+             "coarse": _file(tmp_path / "d.csv", _signal([2000])[::100], t=T[::100]),
+             "volts": _file(tmp_path / "e.csv", _signal([2000]), "Vib [V]")}
+    checks = _checks(tmp_path)
+    said = {}
+    for k, path in cases.items():
+        r = run_checks(path, load_checks(checks))["results"][0]
+        said[k] = r["message"]
+        assert r["status"] == "error" and main(["check", path, "--checks", checks]) == 2, (k, r)
+    assert "0 places" in said["holed"] and "0.03 s of missing data were not looked at" in said["holed"]
+    assert "shorter than the shape" in said["short"] and "too coarse" in said["coarse"] and "do not convert" in said["volts"]
+    # found anyway: more than allowed is a fail whatever was not seen
+    two = _signal([2000, 4000])
+    two[500:510] = np.nan
+    r = run_checks(_file(tmp_path / "f.csv", two), load_checks(checks))["results"][0]
+    assert r["status"] == "fail" and "not looked at" in r["message"]
+    # the recording's own file, its only check not judged: said as it is, not "made for other recordings"
+    (tmp_path / "c.checks.json").write_text(open(checks).read())
+    assert main(["check", cases["short"]]) == 2
+
+
+def test_a_worse_fault_and_another_unit_are_found(tmp_path):
+    checks = load_checks(_checks(tmp_path))
+    big = np.random.default_rng(0).normal(0, 0.05, len(T))
+    big[2000:2200] += 10 * (_signal([1000]) - _signal([]))[1000:1200]
+    r = run_checks(_file(tmp_path / "a.csv", big), checks)["results"][0]
+    assert r["status"] == "fail" and "larger than the one kept: x10" in r["message"] and "1/2.5" in r["message"]
+    metres = load_checks(_checks(tmp_path, shape={**_shape(), "unit": "m"}))
+    feet = run_checks(_file(tmp_path / "b.csv", _signal([2000]) / 0.3048, "Vib [ft]"), metres)["results"][0]
+    assert feet["status"] == "fail" and "larger" not in feet["message"], feet
+
+
+def test_a_damaged_shape_is_an_error_with_its_name(tmp_path):
+    from signalviewer.cli import main
+    bad = _checks(tmp_path, shape={"v": [1, 2], "dt": 1})
+    with pytest.raises(ChecksError, match='shape "knock"'):
+        load_checks(bad)
+    assert main(["check", _file(tmp_path / "a.csv", _signal([])), "--checks", bad]) == 2
+
+
+def test_the_app_and_the_command_line_give_one_verdict_on_a_converted_signal(tmp_path):
+    """The signal is shown in another unit: the shape is kept in the file's own values, the counts and the verdicts are
+    the file's. A made signal has none to keep it in."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    a = _file(tmp_path / "a.csv", _signal([1000, 3000]))
+    c = TestClient(app)
+    for r in c.get("/api/runs").json():
+        c.delete(f"/api/runs/{r['id']}")
+    c.post("/api/files/open", json={"paths": [a]})
+    ra = next(r["id"] for r in c.get("/api/runs").json() if r["name"] == "a.csv")
+    sig = f"{ra}/Vib [g]"
+    assert c.post("/api/transforms", json={"specs": {sig: {"scale": 9.80665, "offset": 0, "unit": "m/s^2"}}}).status_code == 200
+    got = c.post("/api/places", json={"sig": sig, "a": 10, "b": 11.99}).json()
+    assert got["shape"]["unit"] == "g" and max(got["shape"]["v"]) < 10 and len(got["places"]) >= 2
+    body = {"kind": "like", "like": {"name": "knock", "signal": "Vib [g]", "at_most": 1}, "shape": {**got["shape"], "r": 0.75}}
+    assert c.post(f"/api/runs/{ra}/beside", json=body).status_code == 200
+    app_says = c.get(f"/api/runs/{ra}/checks-file").json()["results"][0]
+    cli_says = run_checks(a, load_checks(str(tmp_path / "checks.json")))["results"][0]
+    assert (app_says["status"], app_says["value"]) == (cli_says["status"], cli_says["value"]) == ("fail", 2)
+    cond = c.post("/api/conditions/eval", json={"text": 'like({Vib [g]}, "knock")', "shapes": {"knock": body["shape"]}}).json()
+    assert cond["results"][ra]["count"] == 2
+    made = c.post("/api/derived", json={"op": "expr", "sources": [sig], "params": {"expr": "v0 * 2"}, "name": "twice"})
+    assert made.status_code == 200, made.text
+    assert c.post("/api/places", json={"sig": "derived/twice", "a": 10, "b": 11.99}).json() == {"code": "made"}
+    said = c.post("/api/conditions/eval", json={"text": 'like({twice}, "knock")', "shapes": {"knock": body["shape"]}}).json()
+    assert "made by a formula" in said["results"][ra]["error"]
+    for r in c.get("/api/runs").json():
+        c.delete(f"/api/runs/{r['id']}")
+
+
+def test_the_count_is_of_all_the_list_is_capped_and_upside_down_is_counted_apart(tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    y = _signal([500, 1500, 3000, 4500])
+    y[3800:4000] -= (_signal([1000]) - _signal([]))[1000:1200]                 # one upside down
+    a = _file(tmp_path / "a.csv", y)
+    c = TestClient(app)
+    for r in c.get("/api/runs").json():
+        c.delete(f"/api/runs/{r['id']}")
+    c.post("/api/files/open", json={"paths": [a]})
+    ra = next(r["id"] for r in c.get("/api/runs").json() if r["name"] == "a.csv")
+    sig = f"{ra}/Vib [g]"
+    whole = c.post("/api/places", json={"sig": sig, "a": 5, "b": 6.99}).json()
+    alike = sum(p["r"] >= 0.75 for p in whole["places"][1:])
+    assert alike >= 3
+    monkeypatch.setattr(sh, "MAX_PLACES", 2)
+    got = c.post("/api/places", json={"sig": sig, "a": 5, "b": 6.99}).json()
+    assert len(got["places"]) == 3 and got["places"][0]["self"]                # the marked one and the 2 most alike
+    assert sum(got["counts"][ra][25:]) == alike                                # r >= 0.75: all of them counted
+    assert got["counts"] == whole["counts"]
+    # the loosest is looked for, so that the slider can go there
+    assert c.post("/api/places", json={"sig": sig, "a": 5, "b": 6.99, "shape": {**got["shape"], "r": 0.95}}).json()["counts"] == got["counts"]
+    up = c.post("/api/places/upside", json={"sig": sig, "a": 5, "b": 6.99, "shape": got["shape"]}).json()
+    assert sum(up["counts"][ra][25:]) >= 1
+    # the recording has a checks file of its own: the kept check goes into it too (it wins over the folder's)
+    own = tmp_path / "a.checks.json"
+    own.write_text(json.dumps({"checks": [{"signal": "Vib", "hi": 100}]}))
+    body = {"kind": "like", "like": {"name": "knock", "signal": "Vib [g]", "at_most": 0}, "shape": got["shape"]}
+    assert c.post(f"/api/runs/{ra}/beside", json=body).json()["files"] == [str(own), str(tmp_path / "checks.json")]
+    assert "knock" in json.loads(own.read_text())["shapes"]
+    assert c.post(f"/api/runs/{ra}/beside", json={"kind": "like", "drop": "knock", "dry": True}).json()["files"] == [str(own), str(tmp_path / "checks.json")]
+    assert "knock" in json.loads(own.read_text())["shapes"]                    # asked, not done
     for r in c.get("/api/runs").json():
         c.delete(f"/api/runs/{r['id']}")

@@ -26,6 +26,7 @@ from svcore.mat_loader import MatNeedsExtra, load_mat
 from svcore.derived_units import infer_unit, rate_time, unit_of
 from svcore.can_loader import CAN_EXTS, CanError, CanExtraMissing, load_can
 from svcore.readers import ReaderError
+from svcore.reportparts import units_of
 from svcore.readers import read as user_read
 from svcore.bin_loader import BinFormatError, load_bin
 from svcore.tlog_loader import TLogError, load_tlog
@@ -90,6 +91,16 @@ def _tags_upto(n: int):
 
 
 AUTO_NAME_MAX = 48     # CC20: a derived signal named by its formula - at most this many characters
+
+
+def _likeness_counts(places: List[dict]) -> Dict[str, List[int]]:
+    """Per file, how many places at each hundredth of likeness from the loosest (the screen's slider counts by it)."""
+    first, n = round(sh.LOOSEST_R * 100), 101 - round(sh.LOOSEST_R * 100)
+    out: Dict[str, List[int]] = {}
+    for p in places:
+        k = min(max(int(p["r"] * 100 + 1e-6) - first, 0), n - 1)
+        out.setdefault(p["rid"], [0] * n)[k] += 1
+    return out
 
 
 @dataclass
@@ -553,7 +564,7 @@ class Store:
         return inv.Source(signal=self.signal, signals=signals, discrete=self.is_discrete, derived=list(self.derived),
                           runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span,
                           version=self.version, unit=self.unit_shown,
-                          shapes=self.shapes, parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
+                          shapes=self.shapes, own=lambda sid: (*self.own_signal(sid), self.file_unit(sid)), parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
                           clock=lambda rid: getattr(self.runs[rid].run, "time_source", None) if rid in self.runs else None)
 
     def evaluate_condition(self, text: str, exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
@@ -606,34 +617,83 @@ class Store:
     def suggest_condition(self, sig_ids: List[str], a: float, b: float) -> dict:
         return inv.suggest_condition(self._source(), sig_ids, a, b)
 
+    def file_unit(self, sig_id: str) -> Optional[str]:
+        """The unit the file's own values are in: its names file's, the one the reader found, or in the name's brackets."""
+        rid, name = sig_id.split("/", 1)
+        sg = self.runs[rid].run.signals.get(name) if rid in self.runs else None
+        return un.unit_of(name, units_of(rid)) or getattr(sg, "unit", None) or None
+
+    def own_signal(self, sig_id: str) -> Tuple[np.ndarray, np.ndarray]:
+        """A file's signal with its own values (no change made on the screen), at the times shown. What a shape is kept in
+        and looked for in - so the command line, which has no screen, says the same. A made signal has none."""
+        rid, name = sig_id.split("/", 1)
+        if rid == DERIVED_ID:
+            raise sh.ShapeError("made", f"{name} is made by a formula - a shape is looked for in a file's own signals.")
+        lr = self.get(rid)
+        if name not in lr.run.signals:
+            raise KeyError(sig_id)
+        t, y = lr.run.get_signal_data(name)
+        dt = (self.transforms.get(sig_id) or {}).get("dt")
+        return (t + dt if dt else t), y
+
     def places(self, sig: str, a: float, b: float, shape: Optional[dict] = None) -> dict:
-        """flagship 3: {shape, places: [{rid, sig, a, b, r, self}], skipped: [{rid, code}]} - or {code} when there is nothing
-        to look for (state, flat, short, gaps). The marked stretch itself comes first (self), then the most alike."""
+        """flagship 3: {shape, places: [{rid, sig, a, b, r, x, self}], counts: {rid: [...]}, missed: [{rid, s}],
+        skipped: [{rid, code}]} - or {code} when there is nothing to look for (made, state, flat, short, gaps). The marked
+        stretch itself comes first (self), then the most alike, at most MAX_PLACES; `counts` is of all of them (but the
+        marked one), per file and per hundredth of likeness from LOOSEST_R up."""
         rid, name = sig.split("/", 1)
         try:
             if rid != DERIVED_ID and self.is_state(sig):
                 return {"code": "state"}
-            made = shape or sh.make(*self.signal(sig), a, b)
+            made = shape
+            if made is None:
+                made = sh.make(*self.own_signal(sig), a, b)
+                if unit := self.file_unit(sig):
+                    made["unit"] = unit
         except sh.ShapeError as e:
             return {"code": e.code}
         except KeyError:
             raise LoadError("This signal is no longer open.") from None
+        found, skipped, missed = self._places_of(rid, name, made)
+        mine = [p for p in found if p["rid"] == rid and min(p["b"], b) - max(p["a"], a) > 0.5 * (b - a)]
+        own = mine[0] if mine else {"rid": rid, "sig": sig, "a": a, "b": b, "r": 1.0, "x": 1.0}
+        own["self"] = True
+        rest = [p for p in found if p is not own and not (p["rid"] == rid and p["a"] < own["b"] and p["b"] > own["a"])]
+        rest.sort(key=lambda p: -p["r"])
+        return {"shape": made, "places": [own, *rest[:sh.MAX_PLACES]], "counts": _likeness_counts(rest),
+                "skipped": skipped, "missed": missed}
+
+    def places_upside(self, sig: str, shape: dict) -> dict:
+        """How often the shape turns up upside down where no better place of the shape lies: {counts} as places()."""
+        rid, name = sig.split("/", 1)
+        real, _, _ = self._places_of(rid, name, shape)
+        turned, _, _ = self._places_of(rid, name, sh.upside(shape))
+        out: List[dict] = []
+        for other in {p["rid"] for p in turned}:
+            mine = sh.unbeaten([(p["a"], p["b"], p["r"]) for p in real if p["rid"] == other],
+                               [(p["a"], p["b"], p["r"]) for p in turned if p["rid"] == other])
+            out += [{"rid": other, "r": p[2]} for p in mine]
+        return {"counts": _likeness_counts(out)}
+
+    def _places_of(self, rid: str, name: str, shape: dict) -> Tuple[List[dict], List[dict], List[dict]]:
+        """The shape in the signal `name` of every open file, at the loosest: (places, files skipped, time not looked at)."""
         found: List[dict] = []
         skipped: List[dict] = []
-        for other in ([rid] if rid == DERIVED_ID else [r for r in self.order if r != DERIVED_ID]):
+        missed: List[dict] = []
+        for other in [r for r in self.order if r != DERIVED_ID]:
             try:
                 hit = name if other == rid else resolve_signal_name(list(self.runs[other].run.signals), name, other)
-                found += [{"rid": other, "sig": f"{other}/{hit}", "a": p, "b": q, "r": round(r, 4), "self": False}
-                          for p, q, r in sh.find(*self.signal(f"{other}/{hit}"), made, sh.LOOSEST_R)]
+                sid = f"{other}/{hit}"
+                got = sh.find(*self.own_signal(sid), shape, sh.LOOSEST_R, unit=self.file_unit(sid))
+                found += [{"rid": other, "sig": sid, "a": p, "b": q, "r": round(r, 4), "x": round(x, 2), "self": False}
+                          for p, q, r, x in got.places]
+                if got.missed:
+                    missed.append({"rid": other, "s": got.missed})
             except (SignalNameError, KeyError):
                 skipped.append({"rid": other, "code": "no_signal"})
             except sh.ShapeError as e:
                 skipped.append({"rid": other, "code": e.code})
-        mine = [p for p in found if p["rid"] == rid and min(p["b"], b) - max(p["a"], a) > 0.5 * (b - a)]
-        own = mine[0] if mine else {"rid": rid, "sig": sig, "a": a, "b": b, "r": 1.0}
-        own["self"] = True
-        rest = [p for p in found if p is not own and not (p["rid"] == rid and p["a"] < own["b"] and p["b"] > own["a"])]
-        return {"shape": made, "places": [own, *sorted(rest, key=lambda p: -p["r"])], "skipped": skipped}
+        return found, skipped, missed
 
     def lag_between(self, a_id: str, b_id: str, t0: float, t1: float) -> dict:
         return inv.lag_between(self._source(), a_id, b_id, t0, t1)

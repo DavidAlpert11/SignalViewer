@@ -39,7 +39,7 @@ _CMP = {ast.Gt: np.greater, ast.Lt: np.less, ast.GtE: np.greater_equal, ast.LtE:
         ast.Eq: np.equal, ast.NotEq: np.not_equal}
 
 
-def _funcs(t: np.ndarray, nan: str = "propagate", shapes: Optional[Mapping[str, dict]] = None):
+def _funcs(t: np.ndarray, nan: str = "propagate"):
     def _updates(x, upd, op):
         """the second argument: a rate in Hz (a number) or a flag signal (1 where x updated)"""
         x = np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape)
@@ -123,18 +123,8 @@ def _funcs(t: np.ndarray, nan: str = "propagate", shapes: Optional[Mapping[str, 
     def wrap360(a):
         return np.asarray(a, dtype=np.float64) % 360.0
 
-    def like(x, name):
-        kept = (shapes or {}).get(name)
-        if kept is None:
-            raise FormulaError(f'like(): there is no kept shape named "{name}" here.')
-        x = np.broadcast_to(np.asarray(x, dtype=np.float64), t.shape)
-        try:
-            places = sh.find(t, x, kept, float(kept.get("r") or sh.DEFAULT_R))
-        except sh.ShapeError as e:
-            if e.code == "long":                         # a file shorter than the shape has no such place
-                return np.zeros(t.shape)
-            raise FormulaError(f"like(): {e}") from None
-        return sh.on_samples(t, places)
+    def like(x, name):                                   # evaluate() itself calls _like: it needs the signal, not values
+        raise FormulaError("like() cannot be used here.")
 
     # ANA F7 (Find on a line): moments a condition marks - where it rises / falls (swings larger than a noise band),
     # where its value changes, where it has no value (NaN, or a gap in its samples)
@@ -410,7 +400,8 @@ def parse(expr: str, n_vars: int) -> ast.Expression:
         raise FormulaError(_TOO_DEEP) from None
     check(tree, rows=False, names={f"v{i}" for i in range(n_vars)} | {"t", "pi", "e"}, funcs=_funcs(np.zeros(1)))
     if any(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "like"
-           and not (isinstance(n.args[1], ast.Constant) and isinstance(n.args[1].value, str)) for n in ast.walk(tree)):
+           and not (isinstance(n.args[0], ast.Name) and re.fullmatch(r"v\d+", n.args[0].id)
+                    and isinstance(n.args[1], ast.Constant) and isinstance(n.args[1].value, str)) for n in ast.walk(tree)):
         raise FormulaError('like() takes a signal and a kept shape\'s name in quotes: like({Speed}, "name").')
     return tree
 
@@ -639,11 +630,28 @@ def bool_op(parts: Sequence[np.ndarray], missing: Optional[Sequence[np.ndarray]]
     return np.where(unknown & ~decided, np.nan, res)
 
 
+def _like(t: np.ndarray, signal: tuple, kept: Optional[dict], name: str) -> np.ndarray:
+    """like(): 1 on the samples of the places, 0 elsewhere, missing where the signal is. A signal that cannot be looked
+    in (too short, too coarse, another unit) is said - never no places."""
+    if kept is None:
+        raise FormulaError(f'like(): there is no kept shape named "{name}" here.')
+    ts, ys, unit = signal
+    ts, ys = np.asarray(ts, dtype=np.float64), np.asarray(ys, dtype=np.float64)
+    try:
+        found = sh.find(ts, ys, kept, float(kept.get("r") or sh.DEFAULT_R), unit=unit)
+    except sh.ShapeError as e:
+        raise FormulaError(f"like(): not looked for. {e}") from None
+    on = np.where(np.isfinite(ys), sh.on_samples(ts, found.places), np.nan)
+    return on[np.clip(np.searchsorted(ts, t, "right") - 1, 0, len(ts) - 1)]
+
+
 def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
              holds: Optional[Sequence[bool]] = None, nan: str = "propagate",
              report: Optional[Dict] = None, turns: Sequence[Optional[float]] = (),
-             shapes: Optional[Mapping[str, dict]] = None) -> Tuple[np.ndarray, np.ndarray]:
-    """turns: per signal, the period of an angle that goes through its wrap - deriv() and the filters of it alone take it
+             shapes: Optional[Mapping[str, dict]] = None,
+             own: Optional[Callable[[int], tuple]] = None) -> Tuple[np.ndarray, np.ndarray]:
+    """own(k): signal k's (time, data, unit) as in its file, for like() (none: `signals` as they are).
+    turns: per signal, the period of an angle that goes through its wrap - deriv() and the filters of it alone take it
     continuous (a heading through north has no jump in its rate).
     signals: [(time, data)] for v0..vN. Returns (time, values) on the samples of the first signal that is not a
     state (all states: the times any of them changes), inside the common overlap - a state lasts to the end.
@@ -693,7 +701,7 @@ def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
             env[f"v{k}"] = hold_to(t, ts, ys)
         else:
             env[f"v{k}"] = align(t, ts, ys)
-    funcs = _funcs(t, nan, shapes)
+    funcs = _funcs(t, nan)
 
     def ev(node):
         if isinstance(node, ast.Expression):
@@ -725,6 +733,13 @@ def evaluate(expr: str, signals: List[Tuple[np.ndarray, np.ndarray]], align,
                                              if strict else np.logical_and(out, r))
                 left = right
             return np.asarray(out, dtype=np.float64)
+        if isinstance(node, ast.Call) and node.func.id == "like":
+            k, name = int(node.args[0].id[1:]), node.args[1].value
+            try:
+                signal = own(k) if own is not None else (*signals[k], None)
+            except sh.ShapeError as e:
+                raise FormulaError(f"like(): {e}") from None
+            return _like(t, signal, (shapes or {}).get(name), name)
         if isinstance(node, ast.Call):
             args = [a.value if isinstance(a, ast.Constant) and isinstance(a.value, str) else ev(a) for a in node.args]
             a0 = node.args[0] if node.args else None
