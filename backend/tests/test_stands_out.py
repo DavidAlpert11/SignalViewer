@@ -82,3 +82,13 @@ def test_a_wave_is_news_when_it_changes_not_when_it_goes_on():
     late = 0.05 * r.standard_normal(len(T)) + np.where(T > 30, np.sin(2 * np.pi * 0.7 * T), 0.0)
     begins = oscillation("x", T, late, {"anyOsc": 30.0})
     assert begins and "steady" not in begins["vals"] and 25 <= begins["t"] <= 35, begins
+
+
+@pytest.mark.parametrize("hz", [50, 25])
+def test_a_command_answered_is_the_same_no_news_at_half_the_sample_rate(hz):
+    """A quick rise, a short hold and a slow way back - what a turn does to a load factor: two ramps at 50 Hz, and at
+    25 Hz too (a CAN log of the same flight keeps every other sample)."""
+    t = np.arange(130 * hz) / hz
+    x = t - 36
+    answer = np.where(x < 0, 0.0, np.where(x < 0.2, x / 0.2, np.where(x < 0.3, 1.0, np.exp(-(x - 0.3) / 0.3))))
+    assert stands_out.events(1 + 0.7 * answer + 0.02 * np.random.default_rng(1).standard_normal(len(t))) == []
