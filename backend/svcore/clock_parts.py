@@ -149,9 +149,9 @@ def _rising(v: np.ndarray) -> np.ndarray:
     tail = jumps[jumps >= max(lo, len(up) - 1 - LOOK)]
     places = places[lo: int(tail.min()) + 1 if len(tail) else len(up)]
     up = v[places]
-    k = np.searchsorted(places, np.arange(len(v)))
-    before = np.where(k > 0, up[np.maximum(k - 1, 0)], up[0] - step)
-    after = np.where(k < len(up), up[np.minimum(k, len(up) - 1)], up[-1] + step)
+    near = np.searchsorted(places, np.arange(len(v)))
+    before = np.where(near > 0, up[np.maximum(near - 1, 0)], up[0] - step)
+    after = np.where(near < len(up), up[np.minimum(near, len(up) - 1)], up[-1] + step)
     ok = (v >= before - FAR * step) & (v <= after + FAR * step)
     ok[places] = True
     rows = np.flatnonzero(ok)
@@ -185,15 +185,6 @@ def picture(t: np.ndarray) -> List[List[float]]:
         v = t[rows]
         for i in sorted({int(v.argmin()), int(v.argmax()), 0, len(v) - 1}):
             out.append([int(rows[i]), float(v[i])])
-    return out
-
-
-def _spans(spans, n: int) -> List[Tuple[int, int]]:
-    out = []
-    for a, b in spans:
-        a, b = max(0, int(a)), n if b is None else min(n, int(b))
-        if b > a:
-            out.append((a, b))
     return out
 
 
