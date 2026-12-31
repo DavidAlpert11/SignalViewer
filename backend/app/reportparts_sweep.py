@@ -120,7 +120,7 @@ def _why(p: Part, data: Dict[str, Any], h: str) -> None:
         s = None
     kept = kept or (req.get("study") or {}).get(which_input.KEY) or (which_input.answers(s) if s else [])
     for x in [x for x in kept or [] if isinstance(x, dict) and x.get("a") and x.get("b")]:
-        w = which_input.said({**x, "stale": bool(s) and which_input.stale(s, x)}, p.lang)
+        w = which_input.said({**x, "stale": s is not None and which_input.stale(s, x)}, p.lang)
         rows = [[r["label"], r["text"] or "–"] for r in w["shares"]]
         p.say("%s %s\n\n**%s**\n\n%s" % (h, which_input.WORDS["he" if p.lang == "he" else "en"]["title"], w["head"], w["whose"]))
         if w["stale"]:

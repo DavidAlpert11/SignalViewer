@@ -523,7 +523,7 @@ class Aside:
     def __init__(self, path: str, own: int, per: int, name: str, action: str) -> None:
         path = os.path.abspath(path)
         self.own, self.going, self._cond = own, 0, threading.Condition()
-        self.e = {"id": f"{id_of(path)}-beside", "study": path, "name": name, "action": action, "pid": os.getpid(), "born": study_lock._born(os.getpid()),
+        self.e: Dict[str, Any] = {"id": f"{id_of(path)}-beside", "study": path, "name": name, "action": action, "pid": os.getpid(), "born": study_lock._born(os.getpid()),
                   "boot": study_lock.boot(), "host": study_lock.host(), "began": time.time(), "at_once": None, "cores_per_run": per, "priority": "normal",
                   "paused": False, "here": True, "workers": own, "sent": 0, "done": 0, "failed": 0, "left": own, "running": 0}
         remove(self.e["id"])
