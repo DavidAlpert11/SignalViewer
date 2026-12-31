@@ -73,6 +73,16 @@ def test_demo_runs():
             assert {f["signal"] for f in here} >= set(names) and all(f["times"] == 3 for f in here), (at, here)
 
 
+def test_no_signal_takes_the_room_of_the_others():
+    """A command that pulses many ways filled the thirty flags; the sensors' own were not among them."""
+    r, t = np.random.default_rng(4), np.arange(0, 600, 0.05)
+    y = 0.01 * r.standard_normal(len(t))
+    for k in range(14):                                 # each of a size of its own: fourteen things, not one that came fourteen times
+        y[600 + 800 * k:600 + 800 * k + 2] += 1.8 ** k
+    fl = scan("cmd", t, y, False)
+    assert len(fl) == 5 and max(abs(f["value"]) for f in fl) > 1.8 ** 12
+
+
 def test_rows_of_state_signals():
     st = Store()
     heavy = st.open_file(os.path.join(DEMO, "heavy_payload.csv")).id

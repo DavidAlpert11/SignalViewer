@@ -377,13 +377,14 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         if any(f.get("end") for f in got) and not went_on(n, next(f["a"] for f in got if f.get("end"))):
             got = [f for f in got if not f.get("end")]
         step = float(np.median(np.diff(t))) if got and len(t) > 1 else 0.0
-        flags += [{**f, "step": step} for f in got]
         if not discrete:
             ok = np.isfinite(y) & np.isfinite(t)
             tt, yy = np.asarray(t, float), np.asarray(y, float)
             if not ok.all():
                 tt, yy = tt[ok], yy[ok]
             per = wraps(n, yy)                           # a heading that passes north did not change its level
+            if per:                                      # 0 and 360: one place, written two ways
+                got = [f for f in got if f["kind"] not in ("dip", "spike") or abs(abs(f["value"] - f["level"]) - per) > 0.1 * per]
             lv = wk.level_change(tt, np.unwrap(yy, period=per) if per else yy)
             if lv and per and yy.min() >= 0:
                 lv.update(before=lv["before"] % per, after=lv["after"] % per)
@@ -395,6 +396,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
                 if unit:
                     held.append((n, unit, tt, yy))
             del tt, yy
+        flags += [{**f, "step": step} for f in got]
     notes = sorted(notes, key=lambda x: -x["score"])[:5]
     for p in wk.two_units(held):
         notes.append({"kind": "units", "signal": p["a"], "other": p["b"], "unitA": p["unitA"], "unitB": p["unitB"], "a": None, "b": None})

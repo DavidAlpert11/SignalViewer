@@ -166,7 +166,9 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
             end = j if brief or j + 1 >= len(t) else j + 1            # (a dip lasts until the sample that is back)
             out.append({"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[end]), "value": float(y[k]), "level": level, "score": e["z"],
                         **({"times": times} if times > 1 else {})})
-    return sorted(out, key=lambda f: f["a"])
+    # and of one signal and kind no more than that, the strongest things first: a command that pulses forty ways left no room for the others
+    few = [f for kind in ("spike", "dip") for f in [f for f in out if f["kind"] == kind][:FLAGS_ALIKE]]
+    return sorted(few, key=lambda f: f["a"])
 
 
 def still_running(t, y, at: float) -> Optional[bool]:
