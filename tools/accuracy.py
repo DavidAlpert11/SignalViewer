@@ -721,9 +721,11 @@ SHAPES = {                      # what the inputs that differ make of the differ
     "140/-40": lambda v: 1.4 * v["p0"] - .4 * v["p1"],
     "70 together, 30 by itself": lambda v: .7 * v["p0"] * v["p1"] + .3 * v["p2"],
     "20 and 20, 40 more together, 20 by itself": lambda v: .2 * v["p0"] + .2 * v["p1"] + .4 * v["p0"] * v["p1"] + .2 * v["p2"],
-    "either": lambda v: float(max(v["p0"], v["p1"])), "one, or two together": lambda v: float(max(v["p0"], v["p1"] * v["p2"]))}
-MIXED = ("70 together, 30 by itself", "20 and 20, 40 more together, 20 by itself", "either", "one, or two together")
-OF = {"one culprit": 1, "55/25/20": 3, "45/45/10": 3, **{x: 3 for x in MIXED if x != "either"}}      # how many inputs a shape needs (else 2)
+    "either": lambda v: float(max(v["p0"], v["p1"])), "one, or two together": lambda v: float(max(v["p0"], v["p1"] * v["p2"])),
+    "75 each, 100 both": lambda v: .75 * v["p0"] + .75 * v["p1"] - .5 * v["p0"] * v["p1"],
+    "60 each, 80 both, 20 by itself": lambda v: .6 * v["p0"] + .6 * v["p1"] - .4 * v["p0"] * v["p1"] + .2 * v["p2"]}
+MIXED = ("75 each, 100 both", "60 each, 80 both, 20 by itself", "70 together, 30 by itself", "20 and 20, 40 more together, 20 by itself", "either", "one, or two together")
+OF = {"one culprit": 1, "55/25/20": 3, "45/45/10": 3, **{x: 3 for x in MIXED if x not in ("either", "75 each, 100 both")}}      # how many inputs a shape needs (else 2)
 # each case is searched to so many answers (none false: under 1 % with 95 % sureness); one with a false answer goes on to MANY_ANSWERS
 ANSWERS, MANY_ANSWERS, SEARCHES, TELLS = 300, 2000, 4000, 100          # TELLS: a look with fewer answers in its case is judged with its line's
 
@@ -737,8 +739,14 @@ def _false(x, true, lines, head=""):
         return "names one that did nothing"
     if verdict == "none" and any(min(t) >= .5 for t in true.values()):
         return "no single input, though one made half or more"
-    if verdict in ("together", "either") and adds or verdict == "either" and any(true[n][0] < .3 for n in named) or verdict == "cancel" and min(share.values()) >= 0:
+    if verdict in ("together", "either") and adds or verdict == "cancel" and min(share.values()) >= 0:
         return f"'{verdict}' of what is not"
+    # "enough": nearly all of the difference by itself (beside a scatter: 80 %)
+    if verdict == "either" and any(true[n][0] < (.8 if x.get("known") else .9) - 1e-9 for n in named):
+        return "enough, though it is not"
+    part = [y["input"] for y in x["shares"] if None in (y["from_a"], y["from_b"]) and y["input"] in true]
+    if len(part) > 1 and any(n in part for n in named):
+        return "names one that was tried from one side, beside another that was not tried from both"
     in_head = [n for n in re.findall(r"p\d+", head) if n in true]
     if "only together" in head and any(abs(true[n][0]) >= .2 for n in in_head):
         return "only together, though it made something by itself"
@@ -754,7 +762,7 @@ def _false(x, true, lines, head=""):
         m = re.search(r"up to about (\d+)% of the difference, either way", t)
         if m and any(y.get("loose") and None not in (y["from_a"], y["from_b"]) and abs(share[y["input"]]) > float(m[1]) / 100 + .1 for y in x["shares"] if y["input"] in share):
             return "more is hidden than it says"
-    if verdict in ("one", "part") and any(abs(true[n][0] - true[n][1]) >= .5 for n in named):
+    if verdict in ("one", "part", "several") and any(abs(true[n][0] - true[n][1]) >= .5 for n in named):
         return "did it alone, though it needs another"
     if verdict in ("one", "part", "oneside", "several") and any(v > min(share[n] for n in named) + .1 for n, v in share.items() if n not in named):
         return "one not named made more"
@@ -879,6 +887,61 @@ def _exact():
     return Check("no scatter: every shape, none, one and two of its mixtures missing: false answers", f"{false} of {answered} ({count - answered} of {count} cannot tell)", "none", not false, first)
 
 
+def worlds(k):
+    """Every one of k inputs tried from both sides, from A's only, from B's only or not at all, in every shape whoever plays which part, with
+    no scatter. What was seen fits several of these worlds: the sentence has to be true in every one that it fits, in the words of both
+    languages. (what was seen, how many of them were answered, [the false ones])"""
+    if BACKEND not in sys.path:
+        sys.path.insert(0, BACKEND)
+    from itertools import permutations, product
+
+    from svcore import which_rule as W
+    from svcore.which_words import said as say
+    names = [f"p{i}" for i in range(k)]
+    a, b = dict.fromkeys(names, 0), dict.fromkeys(names, 1)
+    d = W.design(a, b)
+    made = {}
+    for shape, f in {**SHAPES, "50/50": lambda v: .5 * v["p0"] + .5 * v["p1"], **({"three together": lambda v: v["p0"] * v["p1"] * v["p2"]} if k > 2 else {})}.items():
+        if k < OF.get(shape, 2):
+            continue
+        for who in permutations(names):
+            def g(v, f=f, who=who):
+                return round(float(f({n: v[w] for n, w in zip(names, who)})), 9)
+            made[tuple((round(g({**a, n: 1}), 9), round(1 - g({**b, n: 0}), 9)) for n in names)] = shape
+    seen = {}
+    for true in made:
+        for tried in product("2ab0", repeat=k):
+            seen.setdefault(tuple((x if t in "2a" else None, y if t in "2b" else None) for (x, y), t in zip(true, tried)), []).append(true)
+    answered, bad = 0, []
+    for got, fits in seen.items():
+        mix = {W.key(v): (got[names.index(n)][0] if side == "a" else None if got[names.index(n)][1] is None else 1 - got[names.index(n)][1]) for (n, side), v in d.mixtures.items()}
+        ends = {W.key(a): 0.0, W.key(b): 1.0}
+        try:
+            r = W.investigate(d, lambda vs: [W.Got({**mix, **ends}[W.key(v)]) for v in vs], 0.0, 1.0)
+            said, _he = (say({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": 0.0}, "b": {"value": 1.0}, "random": False, **r}, lang) for lang in ("en", "he"))
+        except Exception as e:       # noqa: BLE001 - (a crash in the words is what is looked for)
+            bad.append((got, f"{type(e).__name__}: {e}", ""))
+            continue
+        if r["state"] != "done":
+            continue
+        answered += 1
+        for true in fits:
+            why = _false(r["answer"], dict(zip(names, true)), said["lines"], said["head"])
+            if why:
+                bad.append((got, f"{why} (if it is {made[true]})", said["head"]))
+                break
+    return len(seen), answered, bad
+
+
+def _worlds_check():
+    out = []
+    for k in (2, 3, 4):
+        seen, answered, bad = worlds(k)
+        out.append(Check(f"no scatter, {k} inputs, each tried from both sides, one or none: a sentence false in a world that fits what was seen, or a crash",
+                         f"{len(bad)} of {answered} ({seen - answered - sum(not x[2] for x in bad)} of {seen} cannot tell)", "none", not bad, str(bad[0]) if bad else ""))
+    return out
+
+
 def _judged(got):
     """[(case, answers, false ones, searches, the first false)], and what is over 1 %: a case; one look of a case that tells; one look of all."""
     cases = [(c, sum(n for n, _w in looks.values()), sum(w for _n, w in looks.values()), t, first) for c, (t, looks, first) in got]
@@ -969,7 +1032,7 @@ def row13(ctx):
         if level == .05 and not outliers:
             sure = right + total - answered
             out.append(Check(f"{what}: right, else cannot tell", f"{100 * sure / total:.1f} % (right {right}, cannot tell {total - answered})", "95 %", sure >= .95 * total))
-    return [*out, _exact(), *_wider(ctx)]
+    return [*out, _exact(), *_worlds_check(), *_wider(ctx)]
 
 
 # ------------------------------------------------------------------------------------------------- row 14
