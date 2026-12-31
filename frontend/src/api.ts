@@ -492,6 +492,7 @@ export interface Template {
   /** U1: the tabs (by name, over the included templates too) opened without asking; absent = all */
   defaultTabs?: string[];
   conditions?: TplCondition[];       // the investigation's conditions: added (by name) when the template opens
+  shapes?: Record<string, import("./store/model").KeptShape>;   // the shapes those conditions look for
   /** US-1: the made signals its plots show, as recipes in the order they are made (optional: older templates have none) */
   made?: TplMade[];
   /** NC2-A: what the made signals (and the converted lines) rest on; absent: a template of 1.62 or before - it cannot say */
@@ -710,7 +711,8 @@ export const api = {
   keepReference: (id: string, reference: string | null) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names/reference`, { reference }, "POST"),
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
   besideFiles: (id: string) => call<BesideFiles>(`/api/runs/${encodeURIComponent(id)}/beside`),
-  putBeside: (id: string, body: { kind: BesideKind; path?: string; replace?: boolean; limits?: object[]; places?: object[] }) => call<BesidePut>(`/api/runs/${encodeURIComponent(id)}/beside`, body),
+  putBeside: (id: string, body: { kind: BesideKind | "like"; path?: string; replace?: boolean; limits?: object[]; places?: object[];
+    like?: object; shape?: object; drop?: string; dry?: boolean }) => call<BesidePut>(`/api/runs/${encodeURIComponent(id)}/beside`, body),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
     call<SpecData>("/api/spectrogram", { signal, x0, x1, nfft, width, height, fmax }),
@@ -1085,8 +1087,12 @@ export const api = {
   setTransformSpecs: (specs: Record<string, SignalTransform | null>) =>
     call<{ previous: Record<string, SignalTransform | null>; runs: RunInfo[] }>("/api/transforms", { specs }),
   startJob: (kind: string, body: unknown, label: string) => call<JobInfo>("/api/jobs", { kind, body, label }),
-  evalCondition: (text: string, opts: { exit?: string; minDur?: number; mergeGap?: number; runs?: string[] }) =>
-    call<{ results: Record<string, import("./store").CondResult> }>("/api/conditions/eval", { text, exit: opts.exit ?? "", minDur: opts.minDur ?? 0, mergeGap: opts.mergeGap ?? 0, runs: opts.runs }),
+  /** Where else does the stretch [a, b] of a signal look like this - in every open file (routes/analysis.py) */
+  whereElse: (sig: string, a: number, b: number) => call<WhereElseAnswer>("/api/places", { sig, a, b }),
+  whereElseUpside: (sig: string, a: number, b: number, shape: import("./store/model").KeptShape) =>
+    call<{ counts: LikenessCounts }>("/api/places/upside", { sig, a, b, shape }),
+  evalCondition: (text: string, opts: { exit?: string; minDur?: number; mergeGap?: number; runs?: string[]; shapes?: Record<string, import("./store/model").KeptShape> }) =>
+    call<{ results: Record<string, import("./store").CondResult> }>("/api/conditions/eval", { text, exit: opts.exit ?? "", minDur: opts.minDur ?? 0, mergeGap: opts.mergeGap ?? 0, runs: opts.runs, shapes: opts.shapes ?? {} }),
   occTable: (runs: Record<string, [number, number][]>, names: string[]) =>
     call<{ rows: { rid: string; a: number; b: number; values: Record<string, { max: number | null; min: number | null; mean: number | null; tMax: number | null }> }[] }>("/api/occurrences/table", { runs, names }),
   occWindows: (items: { sig: string; intervals: [number, number][] }[], align: string, pad: number) =>
@@ -1096,7 +1102,7 @@ export const api = {
   firstChange: (a: number, b: number, sigs: string[], runs: string[], refs: string[] = [], event: string | null = null, mr: FirstChangeCompare = {}) =>
     call<{ items: FirstChange[]; base: [number, number]; noRoom?: boolean; clusters?: ChangeCluster[]; event?: string | null; chain?: ChangeChain;
       weights?: Record<string, number>; skipped?: Record<string, number>; compared?: ComparedRecording | null }>("/api/firstchange", { a, b, sigs, runs, refs, event, ...mr }),
-  /** "Find similar": the signal most unusual inside [a, b] and a condition like it (id null: none). */
+  /** The signal most unusual inside [a, b] and a condition like it (id null: none). */
   suggestCondition: (a: number, b: number, sigs: string[]) =>
     call<{ id: string | null; name?: string; text?: string; up?: boolean }>("/api/condition/suggest", { a, b, sigs }),
   lag: (a: string, b: string, t0: number, t1: number) => call<LagResult>("/api/lag", { a, b, t0, t1 }),
@@ -1212,7 +1218,15 @@ export interface HealthFinding {
 /** CC12: the profiles that looked at the file - the flight log's, "any data", the user's (an unreadable one: its error) */
 export interface HealthProfile { id: "flightlog" | "any" | "user"; name?: string; error?: string }
 /** REV-S2: a condition as kept in My conditions or a conditions file (no id, no colour: by name) */
-export interface SavedCondition { name: string; text: string; exit?: string; minDur?: number; mergeGap?: number }
+export interface SavedCondition { name: string; text: string; exit?: string; minDur?: number; mergeGap?: number; shapes?: Record<string, import("./store/model").KeptShape> }
+/** x: its size against the marked one */
+export interface FoundPlace { rid: string; sig: string; a: number; b: number; r: number; x?: number; self: boolean }
+/** Per file, how many places at each hundredth of likeness from the loosest - of all of them, however long the list. */
+export type LikenessCounts = Record<string, number[]>;
+/** `code`: there is nothing to look for (state, made, flat, short, gaps); else the places, the marked one first (the most
+ *  alike of them); `missed`: time of a file that could not be looked at */
+export interface WhereElseAnswer { code?: string; shape?: import("./store/model").KeptShape; places?: FoundPlace[]; counts?: LikenessCounts;
+  missed?: { rid: string; s: number }[]; skipped?: { rid: string; code: string }[] }
 /** OR-N4 / OR-N5 / OR-N3: a recording against the last one of its kind, the rows of its kind, when each finding began */
 export interface RunHistory {
   kept: boolean; good?: boolean; goodRuns?: number; goodNeeded?: number;
@@ -1242,7 +1256,7 @@ export interface ChecksFileResult { name: string; status: "pass" | "fail" | "err
 /** The files beside a recording that it is judged by (backend/app/beside.py); no `stem`: it has no file of its own */
 export type BesideKind = "checks" | "site" | "model";
 export type BesideFiles = Record<BesideKind, { file: string | null; error?: string }> & { stem?: string };
-export interface BesidePut { file?: string; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
+export interface BesidePut { file?: string; files?: string[]; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
 export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[] }
 /** T25: the error A − B over some time. */
 interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }

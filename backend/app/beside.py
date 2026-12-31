@@ -6,7 +6,7 @@ import json
 import os
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.checks import ChecksError, checks_file_for, load_checks
+from app.checks import CHECKS_NEXT_TO, NEWER, ChecksError, checks_file_for, load_checks
 from svcore import chain, site as st_
 from svcore.atomic import atomic_open
 
@@ -136,6 +136,55 @@ def save_checks(run, limits: List[Dict[str, Any]]) -> Dict[str, Any]:
     to = f"{_place(run)}.checks.json"
     _write(to, {**doc, "checks": kept + new})
     return {"file": to, "saved": len(new), "kept": len(kept)}
+
+
+def _folder_file(run) -> str:
+    return os.path.join(os.path.dirname(_place(run)), CHECKS_NEXT_TO)
+
+
+def save_like(run, check: Dict[str, Any], shape: Dict[str, Any]) -> Dict[str, Any]:
+    """"Keep as a check": places like a shape - {name, signal, at_most | at_least} - written with its shape into the folder's
+    checks.json (the next recording there is judged by it) and, when this recording has a checks file of its own (which wins
+    over the folder's), into that one too."""
+    name = str(check.get("name") or "").strip()
+    wanted = {k: int(check[k]) for k in ("at_most", "at_least") if check.get(k) is not None}
+    if not name or not check.get("signal") or not wanted or not shape:
+        raise BesideError("A check needs a name, a signal, a shape and how many places are allowed.")
+    item = {"name": name, "signal": str(check["signal"]), "like": name, **wanted,
+            "hi": 1e308, "during": {"state": NEWER, "value": 1}}             # for 1.65 and earlier (app/checks.py)
+    own = f"{_place(run)}.checks.json"
+    docs = []
+    for path in [p for p in (own,) if os.path.isfile(p)] + [_folder_file(run)]:      # all are read before one is written
+        doc = _raw(path) if os.path.isfile(path) and _read("checks", path) else {}
+        doc = doc if isinstance(doc, dict) else {"checks": doc}
+        if name in (doc.get("shapes") or {}):
+            raise BesideError(f'{os.path.basename(path)} already has a check of a shape named "{name}" - give another name.')
+        docs.append((path, {**doc, "checks": list(doc.get("checks") or []) + [item], "shapes": {**(doc.get("shapes") or {}), name: shape}}))
+    for path, doc in docs:
+        _write(path, doc)
+    return {"file": docs[-1][0], "files": [p for p, _ in docs]}
+
+
+def drop_like(run, name: str, dry: bool = False) -> Dict[str, Any]:
+    """Undo of save_like, and a condition deleted: the check and its shape leave the files; a file that held nothing else
+    is removed. dry: only which files have it."""
+    done = []
+    for path in [f"{_place(run)}.checks.json", _folder_file(run)]:
+        doc = _raw(path) if os.path.isfile(path) else None
+        if not isinstance(doc, dict) or name not in (doc.get("shapes") or {}):
+            continue
+        done.append(path)
+        if dry:
+            continue
+        doc["checks"] = [c for c in doc.get("checks") or [] if c.get("like") != name]
+        doc["shapes"] = {k: v for k, v in doc["shapes"].items() if k != name}
+        if not doc["shapes"]:
+            del doc["shapes"]
+        if doc == {"checks": []}:
+            os.remove(path)
+        else:
+            _write(path, doc)
+    return {"files": done}
 
 
 def save_site(run, places: List[Dict[str, Any]]) -> Dict[str, Any]:

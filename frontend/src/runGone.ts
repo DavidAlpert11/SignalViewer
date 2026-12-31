@@ -6,6 +6,14 @@ import { useApp } from "./store";
 const without = <T,>(o: Record<string, T>, ids: Set<string>): Record<string, T> =>
   Object.fromEntries(Object.entries(o).filter(([k]) => !ids.has(k)));
 
+function whereElseWithout(w: NonNullable<ReturnType<typeof useApp.getState>["whereElse"]>, ids: Set<string>) {
+  const gone = (x?: string) => !!x && ids.has(x.split("/")[0]);
+  if (gone(w.sig)) return null;
+  return { ...w, at: 0, choose: w.choose?.filter((x) => !gone(x)), places: w.places?.filter((p) => !ids.has(p.rid)),
+    counts: w.counts && without(w.counts, ids), upside: w.upside && without(w.upside, ids),
+    missed: w.missed?.filter((m) => !ids.has(m.rid)), skipped: w.skipped?.filter((m) => !ids.has(m.rid)) };
+}
+
 /** Files just closed: every per-file result and choice about them goes (UI only - the workspace is the caller's). */
 export function forgetRuns(gone: string[]) {
   const ids = new Set(gone);
@@ -31,6 +39,8 @@ export function forgetRuns(gone: string[]) {
     compareJudge: s.compareJudge && (ids.has(s.compareJudge.baseline) || s.compareJudge.runs.some((r) => ids.has(r))) ? null : s.compareJudge,
     decimation: {},
     statsSplit: s.runs.some((r) => r.format !== "derived" && !ids.has(r.id)) ? s.statsSplit : null,      // before / after a moment of what is closed
+    // flagship 3: a closed file's places leave the bar; the bar goes with the file it was asked about
+    whereElse: s.whereElse && whereElseWithout(s.whereElse, ids),
     // IV5: the runs compared in *where they parted* - one of them closed: the mode closes with it
     parted: s.parted && [...s.parted.settings.a, ...s.parted.settings.b].some((x) => ids.has(x)) ? null : s.parted,
   });
@@ -39,7 +49,7 @@ export function forgetRuns(gone: string[]) {
 /** Clear everything: the investigation's and the panels' results go with the files (the workspace is reset there). */
 export function forgetAllRunState() {
   forgetRuns(useApp.getState().runs.map((r) => r.id));
-  useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, condEdit: null, whatChanged: null, parted: null, caseOpen: null, caseFresh: null, caseDiff: {},
+  useApp.setState({ journal: [], stripSel: null, condResults: {}, condFocus: null, whereElse: null, condEdit: null, whatChanged: null, parted: null, caseOpen: null, caseFresh: null, caseDiff: {},
     changeMarks: null, statsSplit: null, compareTable: null, compareJudge: null, eventAt: null, listSel: [], analysisSeed: null, analysisPairSeed: null, startCard: null,
     msgFocus: null, compareOffer: null, quality: {}, logs: {}, findingMarks: {}, chainOf: {}, runModes: {}, decimation: {}, hiddenRecs: [] });
 }

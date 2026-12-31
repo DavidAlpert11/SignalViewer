@@ -95,15 +95,20 @@ function useTable(k: { running: boolean; again: boolean; outdated: boolean }): T
   const [each, setEach] = useState(false);
   const view: View = !sentAny ? "next" : picked ?? (k.running || (k.again && !k.outdated) ? "sent" : "next");
   const setView = (v: View | null) => { setPicked(v); setSel(null); setPage(0); setOnly(""); };
-  // the round whose failed runs were sent again from its table: its runs stay in front when they are in
-  const [resent, setResent] = useState(0);
+  // the round whose runs the person took hold of (its tab, a press in its table): they stay in front when it ends - a star or
+  // a filter must not go from under his hand
+  const [held, setHeld] = useState(0);
   const [was, setWas] = useState(k.running);
-  // a round starts: its runs, live; it ended: the next one - but not away from a re-run asked for in front of them
-  if (was !== k.running) { setWas(k.running); setView(k.running || resent === round ? "sent" : null); if (!k.running || resent !== round) setResent(0); }
+  // a round starts: its runs, live; it ended: the next one - unless its runs are held
+  if (was !== k.running) {
+    setWas(k.running);
+    if (!k.running && held === round) setPicked("sent"); else setView(k.running ? "sent" : null);
+    if (held !== round) setHeld(0);
+  }
   const next = useNextTable(view === "next" ? page : 0, n);
   const sent = useSentTable(view === "sent", view === "sent" ? page : 0, only, n);
-  const pick = (v: View) => { setResent(0); setView(v); };
-  return { view, setView: pick, sel, setSel, page, setPage, next, sent, only, setOnly, again: () => setN(n + 1), stay: () => setResent(round), each, setEach };
+  const pick = (v: View) => { setHeld(v === "sent" ? round : 0); setView(v); };
+  return { view, setView: pick, sel, setSel, page, setPage, next, sent, only, setOnly, again: () => setN(n + 1), stay: () => setHeld(round), each, setEach };
 }
 
 function OwnRounds() {

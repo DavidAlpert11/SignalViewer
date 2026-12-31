@@ -174,7 +174,7 @@ function CondEditor({ cond, before }: { cond?: Condition; before?: number }) {
       .map((s) => ({ label: s.name, sub: "", insert: /^[A-Za-z_][\w.]*$/.test(s.name) ? s.name : `{${s.name}}` }));
   }, [runs]);
   const opts = { text, exit, minDur: Number(minDur) || 0, mergeGap: Number(gap) || 0 };
-  // Find similar opens this editor under a long What-changed card: brought into sight, so the click shows
+  // the editor may open under a long What-changed card: brought into sight, so the click shows
   // something (review 2026-11-13: it opened below the fold and seemed to do nothing)
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => { boxRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, []);

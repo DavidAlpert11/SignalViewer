@@ -29,7 +29,7 @@ export default function NextTabs({ table, tab, setTab, onLimit, how }: { table: 
   const sent = useSentRound();
   const running = useStudyPanel((x) => !!x.loopProgress?.running);
   const any = useStudyPanel((x) => !!x.study?.history?.length || !!x.loopProgress?.points.length);
-  const runs = (view: View) => () => { setTab("runs"); if (table.view !== view) table.setView(view); };
+  const runs = (view: View) => () => { setTab("runs"); if (table.view !== view) table.setView(view); else if (view === "sent") table.stay(); };
   const on = (view: View) => tab === "runs" && table.view === view;
   const tabs = [
     // (while a round runs there is no next one to compose yet)

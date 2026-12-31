@@ -32,7 +32,7 @@ import { saveStudyDialog } from "./StudyPanel";
 export interface TableState {
   view: View; setView: (v: View) => void; sel: number | null; setSel: (n: number | null) => void; page: number; setPage: (p: number) => void;
   next: NextTable; sent: { t: SentTable | null; error: string }; only: "" | "failed" | "starred"; setOnly: (o: "" | "failed" | "starred") => void; again: () => void;
-  /** failed runs are being sent again: the round's runs stay in front when they are in */ stay: () => void;
+  /** the person took hold of the round's runs: they stay in front when the round ends (or when its failed runs sent again are in) */ stay: () => void;
   /** *Each run alone*: a row per run instead of a row per set */
   each: boolean; setEach: (on: boolean) => void;
 }
@@ -319,7 +319,7 @@ function Sent({ s, onLimit }: { s: TableState; onLimit: () => void }) {
     if (what === "rerun" && isUnsaved() && !(await saveStudyDialog(t))) return;     // the server sends the saved command: the one on screen
     setBusy(true);
     try {
-      if (what === "rerun") { s.stay(); notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again })); }
+      if (what === "rerun") { notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again })); }
       else await mergeRound(t);
       s.again();
     } catch (e) { notifyError(e); } finally { setBusy(false); }
@@ -331,7 +331,7 @@ function Sent({ s, onLimit }: { s: TableState; onLimit: () => void }) {
   const whys = tb.rows.some((r) => r.why);
   const wide = 5 + (tb.tables.length ? 1 : 0) + cols.length + (whys ? 1 : 0);
   return (
-    <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"}>
+    <div className="nr-runs" data-round={tb.round} data-live={live ? "1" : "0"} onClickCapture={s.stay}>
       <div className="rt-head">
         {live && !trouble ? null : rep ? <p className="card-meta nr-report" role="status">{t(rep.back + rep.failed.length || !s.sent.t?.written ? "nrReport" : "nrReportWritten", { k: rep.round, sent: rep.sent, back: rep.back, failed: rep.failed.length, timed: rep.timed_out, stopped: rep.stopped ?? 0, missing: rep.missing - (rep.stopped ?? 0), running: rep.running - (rep.running ? waiting : 0) })}
           {!!rep.unmatched && <> · {t("nrUnmatched", { n: rep.unmatched })}</>}

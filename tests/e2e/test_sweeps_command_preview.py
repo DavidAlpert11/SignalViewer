@@ -151,3 +151,42 @@ def test_the_tried_run_is_counted_in_its_round_by_a_press(pg, tmp_path):
     set_language(pg, "he")
     pg.locator(".nr-starred", has_text="ריצות עם כוכב").wait_for()
     pg.locator(".nr-rounds").screenshot(path=os.path.join(PICS, "rounds_he.png"))
+
+
+@pytest.mark.parametrize("when", ["after a star", "after Starred only"])
+def test_the_runs_a_person_took_hold_of_stay_when_the_rounds_end_is_heard(pg, tmp_path, when):
+    """A round's results are on the page a moment before the server says that it has ended. Whoever went to its runs meanwhile
+    was thrown to *Next runs* when that word came: the run he was about to star, and *Starred only*, gone from under his hand.
+    Here the server's *it ended* is held back until he has starred - or chosen *Starred only*, which stays chosen."""
+    pg.set_viewport_size({"width": 1500, "height": 1000})
+    held = [True]
+
+    def late_end(route):
+        answer = route.fetch()
+        body = answer.json()
+        if held[0] and not body.get("running") and body.get("points"):
+            body["running"] = True
+        route.fulfill(response=answer, json=body)
+    _open(pg, _made(tmp_path, sleep=.1))
+    pg.route("**/api/sweeps/loop/progress*", late_end)
+    pg.locator(".rb .rc-run").click()
+    if pg.locator(".dialog.small", has_text="Save").count():
+        pg.locator(".dialog.small .btn.primary").click()
+    pg.wait_for_selector(".sw-flow[data-flow=results]")                          # its results came on screen, the end not yet heard
+    _flow(pg, "next")
+    pg.locator("[role=tab][data-tab=sent]").click()
+    def heard():
+        held[0] = False
+        pg.wait_for_function("window.__svStudy.state().loopProgress?.running === false")
+        pg.locator("[role=tab][data-tab=next]").wait_for()                       # (the page has heard it)
+    pg.locator(".rt-table tr[data-n='2'] .rt-star-btn").click()
+    if when == "after a star":
+        heard()
+    pg.locator(".rt-table tr[data-n='3'] .rt-star-btn").click()
+    pg.locator(".rt-starred", has_text="Starred only (2)").click()
+    if when != "after a star":
+        pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr[data-n]').length === 2")
+        heard()
+    pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr[data-n]').length === 2")
+    assert pg.locator(".rt-starred").get_attribute("aria-pressed") == "true"
+    pg.unroute_all(behavior="wait")          # an answer still being held here would be cut by the page's end, and blamed on the next test

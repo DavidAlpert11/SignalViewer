@@ -7,6 +7,8 @@
   Your own checks file and limits are still judged at once; a file too big for that is marked *Not checked yet*. After opening, the app is busy for about 0.2 s of work in place of 3 - 5 s for the example flights, and about 1 s in place of 17 s for 2 million rows of 6 signals.
 - **A run's map comes at once.** It no longer waits for the check of the navigation, guidance and control: it is drawn in about a second, the screen says that the run is being checked, and the answer is put on the same map when it comes.
   What you changed on the map meanwhile stays, and the map stays in front while the check adds its tabs. The check itself is worked out once instead of three or four times. A check that could not be made is said.
+- **Where else does it look like this?** Mark a stretch between the two cursors, and the app finds every place with that shape in the open files. Step through them (`]` and `[`), make the search looser or stricter, and keep it as a check that also runs on the next file and in `signalviewer-cli check`.
+  What it could not look at is said as *not evaluated*, never as passed. When the shape is so plain that chance finds it too, the app says so. It replaces *Find similar*.
 - **More exact numbers,** found by measuring the app against known answers (`python tools/accuracy.py`):
   *Align time* finds the shift to the sample on fast signals (it could be far off), and says when there is no clear match. A check, a comparison or a report with `align auto` shifts to the sample too: a result that stood right at its limit can change.
   *Spectrum*: the strongest tone's frequency and amplitude are read between the bins (the amplitude could read up to 15 % low). *Step response* with no command signal: times are counted from where the response begins to move.
@@ -15,6 +17,7 @@
 - **Fixed, Sweeps:** studies started together, or beside one that runs Signal Viewer's own commands, no longer take more cores than the computer gives; a farm's or a wrapper's study no longer holds the others back; hundreds of runs at once no longer fail with *Too many open files*;
   a study taken back from a sleeping computer no longer leaves a save lock behind.
 - **Fixed, Sweeps:** after *Re-run failed*, the round's runs and what came back stay on screen; the page no longer jumps to the next round. The examples' menu, pressed right after the start, is whole.
+- **Fixed, on a slow or busy computer:** a notice with a button no longer leaves while your pointer is on it or while the page is held; the runs you are working on stay in front when a round ends; *Insert* keeps your caret.
 - **Fixed:** a file's path pasted into *Open files* opens at Enter, also with the quotes Windows' *Copy as path* puts around it; it used to say *Folder not found*. *Show it*, on a plain file opened beside a run, did nothing.
 
 ## 1.65.1 – 2026-12-30

@@ -5,6 +5,7 @@
 import { api } from "./api";
 import { translate } from "./i18n";
 import { actions, colorLines, nameColour, styledSignal, uid, useApp, type Condition, type CondResult } from "./store";
+import type { KeptShape } from "./store/model";
 import { record } from "./investigation";
 
 /** A small fixed palette: conditions never take the signals' colours. */
@@ -47,9 +48,34 @@ function combined(c: Condition, res: Record<string, Record<string, CondResult>>)
   return out;
 }
 
+/** The kept shapes these conditions look for (`like({x}, "name")`): they go wherever the condition goes. */
+export function shapesOf(texts: string[], shapes: Record<string, KeptShape> | undefined): { shapes?: Record<string, KeptShape> } {
+  const named = texts.flatMap((x) => [...x.matchAll(/\blike\([^"]*"([^"]*)"\)/g)].map((m) => m[1]));
+  const used = Object.entries(shapes ?? {}).filter(([n]) => named.includes(n));
+  return used.length ? { shapes: Object.fromEntries(used) } : {};
+}
+
+const sameShape = (a: KeptShape, b: KeptShape) => a.dt === b.dt && a.r === b.r && a.unit === b.unit && a.v.join() === b.v.join();
+
+/** Shapes that arrive with conditions (a template, My conditions) into the session. One whose name another shape has is
+ *  renamed, with its like() and the condition named after it: an arriving condition never looks for somebody else's. */
+export function adoptShapes<T extends { name: string; text: string; exit?: string }>(
+  ws: { shapes?: Record<string, KeptShape> }, shapes: Record<string, KeptShape> | undefined, conds: T[]): T[] {
+  let out = conds;
+  for (const [name, shape] of Object.entries(shapes ?? {})) {
+    let to = name;
+    for (let k = 2; ws.shapes?.[to] && !sameShape(ws.shapes[to], shape); k++) to = `${name} ${k}`;
+    ws.shapes = { ...ws.shapes, [to]: shape };
+    if (to === name) continue;
+    const again = (text: string) => text.replace(/(\blike\([^"]*")([^"]*)(?="\))/g, (m, head: string, n: string) => (n === name ? head + to : m));
+    out = out.map((c) => ({ ...c, name: c.name === name ? to : c.name, text: again(c.text), ...(c.exit ? { exit: again(c.exit) } : {}) }));
+  }
+  return out;
+}
+
 /** Look for one condition the way it is written now (the editor's preview uses this too). */
 export async function evaluateOne(c: Pick<Condition, "text" | "exit" | "minDur" | "mergeGap">): Promise<Record<string, CondResult>> {
-  return (await api.evalCondition(c.text, { exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap })).results;
+  return (await api.evalCondition(c.text, { exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap, shapes: useApp.getState().ws.shapes })).results;
 }
 
 let pending = 0;
@@ -130,14 +156,37 @@ export function usedBy(id: string): Condition[] {
 export function deleteCondition(id: string) {
   const st = useApp.getState();
   const name = st.ws.conditions?.find((c) => c.id === id)?.name ?? "";
+  let unused: string[] = [];                                  // shapes nobody looks for any more: their names are free
   st.commit((ws) => {
     const gone = new Set((ws.conditions ?? []).filter((c) => c.id === id || c.combine?.ids.includes(id)).map((c) => c.id));
+    const texts = (list: Condition[]) => list.flatMap((c) => [c.text, c.exit ?? ""]);
+    const had = shapesOf(texts((ws.conditions ?? []).filter((c) => gone.has(c.id))), ws.shapes).shapes ?? {};
+    const still = shapesOf(texts((ws.conditions ?? []).filter((c) => !gone.has(c.id))), ws.shapes).shapes ?? {};
+    unused = Object.keys(had).filter((n) => !(n in still));
+    if (unused.length) ws.shapes = Object.fromEntries(Object.entries(ws.shapes ?? {}).filter(([n]) => !unused.includes(n)));
     ws.conditions = (ws.conditions ?? []).filter((c) => !gone.has(c.id));
     if (ws.overviewRows) ws.overviewRows = ws.overviewRows.filter((r) => r.kind !== "cond" || !gone.has(r.id));   // its strip row goes too
     return ws;
   });
   if (st.condFocus === id) useApp.setState({ condFocus: null });
   st.toast({ kind: "info", text: translate(st.lang, "condDeleted", { name }), action: { label: translate(st.lang, "undo"), run: () => { useApp.getState().undo(); void evaluateAll(); } } });
+  for (const shape of unused) void offerTakeOut(shape);
+}
+
+/** A kept check's condition was deleted: the checks file beside the recordings still has it - said, with the way out. */
+async function offerTakeOut(name: string) {
+  const files = useApp.getState().runs.filter((r) => r.format !== "derived");
+  const have: { id: string; file: string }[] = [];
+  for (const r of files) {
+    try {
+      const got = await api.putBeside(r.id, { kind: "like", drop: name, dry: true });
+      for (const file of got.files ?? []) if (!have.some((h) => h.file === file)) have.push({ id: r.id, file });
+    } catch { /* a file with no folder of its own (dragged in) has no checks file */ }
+  }
+  if (!have.length) return;
+  const st = useApp.getState();
+  st.toast({ kind: "info", text: translate(st.lang, "condStillChecked", { name, file: have.map((h) => h.file).join(", ") }),
+    action: { label: translate(st.lang, "condTakeOut"), run: () => { for (const id of new Set(have.map((h) => h.id))) void api.putBeside(id, { kind: "like", drop: name }).catch(() => {}); } } });
 }
 export function combineConditions(a: Condition, b: Condition, op: "and" | "or") {
   saveCondition({ name: `${a.name} ${op === "and" ? "∧" : "∨"} ${b.name}`, text: "", combine: { op, ids: [a.id, b.id] } });

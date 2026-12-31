@@ -44,6 +44,8 @@ export const FUNC_INFO: Record<string, FuncInfo> = {
   rises: { args: ["x", "band"], en: "1 while x rises (swings larger than band; default 5 % of its range), else 0", he: "1 כל עוד x עולה (תנודות גדולות מ־band; ברירת מחדל 5% מהטווח שלו), אחרת 0" },
   falls: { args: ["x", "band"], en: "1 while x falls (swings larger than band; default 5 % of its range), else 0", he: "1 כל עוד x יורד (תנודות גדולות מ־band; ברירת מחדל 5% מהטווח שלו), אחרת 0" },
   changes: { args: ["x"], en: "1 at each sample where x changed value, else 0", he: "1 בכל דגימה שבה הערך של x השתנה, אחרת 0" },
+  like: { args: ["x", "\"name\""], en: "1 on the places shaped like a kept shape (in a condition: Where else does it look like this? ▸ Keep as a check)",
+    he: "1 במקומות שצורתם כמו צורה שמורה (בתנאי: איפה עוד זה נראה ככה? ▸ לשמור כבדיקה)" },
   missing: { args: ["x"], en: "1 where x has no value (NaN) or a gap in its samples follows, else 0", he: "1 היכן שאין ל־x ערך (NaN) או שבא אחריו פער בדגימות, אחרת 0" },
   // ANC C2 (svcore/sigfuncs.py, svcore/vectors.py): windows in seconds, never across a gap
   shift: { args: ["x", "s"], en: "x moved later by s seconds (negative: earlier) - shift(x, 0.2) at t is x at t − 0.2",
