@@ -679,8 +679,9 @@ def row12(ctx):
 
             def there(q):
                 names = [n for x in [q, *q.get("with", [])] for n in x["signals"]]
-                lo, hi = q.get("t0"), q.get("t1")
-                return sig in names and lo is not None and lo <= t[a + length - 1] + 1.0 and (hi if hi is not None else lo) >= t[a] - 1.0
+                lo = q.get("t0")
+                # it begins where the fault is (within a second): what is said of the whole recording is no finding of it
+                return sig in names and lo is not None and t[a] - 1.0 <= lo <= t[a + length - 1] + 1.0
             # what the line says: its first item, and the three it names after it
             hit = any(there(q) for q in items[:4])
             first += bool(items) and there(items[0])
