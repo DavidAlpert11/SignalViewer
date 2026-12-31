@@ -814,7 +814,7 @@ WORDS = {
         "title": "Why are they different?", "whose": "A = run {a}, B = run {b}", "scenario": "scenario {x}", "seed": "seed {x}",
         "stale": "The program, the command or the values changed since this answer: ask again.", "chance": "chance", "and": "and", "one": "{x} did it: {p}% of the difference", "chance_one": "Chance did it: {p}% of the difference comes from the random seed",
         "part": "The largest part is {x}: {p}% of the difference", "several": "{list} did it", "together": "{list} did it together",
-        "none": "No single input explains the difference", "share": "{x}: {p}%", "or": "or", "oneside": "{x}: {p}% of the difference, but only one side could be tried",
+        "none": "No single input explains the difference", "several_at_once": "No input alone made or undid it: it takes several at once.", "share": "{x}: {p}%", "or": "or", "oneside": "{x}: {p}% of the difference, but only one side could be tried",
         "only_with": "{x} matters, but only together with others", "only_withs": "{list} matter, but only together", "either": "{list}: either one is enough",
         "cancel": "{x} ({ex}) and {y} ({ey}) nearly cancel; the difference is what is left", "sides": "{x}: {a}% when only it changes in A, {b}% when only it is put back in B",
         "against": "{x} works the other way: {p}%", "together_cell": "only together", "rest": "Not explained by one input alone: {p}%",
@@ -838,7 +838,7 @@ WORDS = {
         "title": "למה הן שונות?", "whose": "A = ריצה {a}, ‏B = ריצה {b}", "scenario": "תרחיש {x}", "seed": "זרע {x}",
         "stale": "התוכנה, הפקודה או הערכים השתנו מאז התשובה הזו: כדאי לשאול שוב.", "chance": "מקריות", "and": "ו-", "one": "{x} גרם לזה: {p}% מההבדל", "chance_one": "המקריות גרמה לזה: {p}% מההבדל בא מהזרע האקראי",
         "part": "החלק הגדול הוא {x}: {p}% מההבדל", "several": "{list} גרמו לזה", "together": "{list} גרמו לזה יחד",
-        "none": "אף קלט לבדו לא מסביר את ההבדל", "share": "{x}: {p}%", "or": "או", "oneside": "{x}: {p}% מההבדל, אבל רק צד אחד נוסה",
+        "none": "אף קלט לבדו לא מסביר את ההבדל", "several_at_once": "אף קלט לבדו לא יצר ולא ביטל אותו: צריך כמה יחד.", "share": "{x}: {p}%", "or": "או", "oneside": "{x}: {p}% מההבדל, אבל רק צד אחד נוסה",
         "only_with": "{x} משפיע, אבל רק יחד עם אחרים", "only_withs": "{list} משפיעים, אבל רק יחד", "either": "{list}: כל אחד מהם מספיק",
         "cancel": "{x} ({ex}) ו-{y} ({ey}) כמעט מבטלים זה את זה; ההבדל הוא מה שנשאר", "sides": "{x}: {a}% כשרק הוא משתנה ב-A, ‏{b}% כשרק הוא מוחזר ב-B",
         "against": "{x} פועל בכיוון ההפוך: {p}%", "together_cell": "רק יחד", "rest": "לא מוסבר על ידי קלט אחד לבדו: {p}%",
@@ -982,6 +982,8 @@ def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], 
         head = W["chance_one"].format(p=pct(share[i]["share"])) if i in chance and verdict != "oneside" else W[verdict].format(x=name(i), p=pct(share[i]["share"]))
     elif verdict == "none":
         head = W["none"]
+        if r["unexplained"] > HALF:                       # (and no one of them did: only several together can have)
+            lines.append(W["several_at_once"])
     elif verdict == "cancel":
         up = next(share[i] for i in named if share[i]["share"] > 0)
         down = next(share[i] for i in named if share[i]["share"] < 0)

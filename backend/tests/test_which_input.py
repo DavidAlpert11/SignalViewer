@@ -113,7 +113,7 @@ def test_two_of_three_and_parity_act_together_never_a_bare_zero():
     assert r["answer"]["verdict"] == "together"                     # each "did" 100 %: three times the difference
     # of many that did nothing alone, no three are picked
     _d, r, w = _asked(lambda v: float(v["x"] + v["y"] + v["z"] >= 2), "xyzuvw")
-    assert r["answer"]["verdict"] == "together" or w["head"]
+    assert w["head"] == "No single input explains the difference" and "No input alone made or undid it: it takes several at once." in w["lines"]
 
 
 def test_inputs_that_nearly_cancel():
