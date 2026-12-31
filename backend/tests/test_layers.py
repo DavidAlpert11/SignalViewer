@@ -276,3 +276,31 @@ def test_a_measure_is_read_back_from_its_log():
 
 def test_a_large_file_that_runs_away_is_said():
     assert arch.grown({"a.py": 2840, "b.py": 1200}, {"a.py": 3752, "b.py": 1250, "new.py": 1001}) == {"a.py": (2840, 3752)}     # (a new one over 1,000 is counted apart)
+
+
+def test_a_changed_constant_brings_the_tests_of_what_reads_it(tmp_path, monkeypatch):
+    """its readers here and elsewhere (imported, renamed, <module>.NAME), through a constant made of it, and the tests that say its name"""
+    files = {"backend/svcore/a.py": "LIMIT = 3\nTWICE = LIMIT * 2\nALONE = 1\n\ndef low(x):\n    return x < LIMIT\n\ndef other():\n    return 1\n",
+             "backend/svcore/b.py": "from svcore.a import TWICE as TOP\n\ndef clip(x):\n    return min(x, TOP)\n",
+             "backend/app/c.py": "from svcore import a as limits\n\ndef shown():\n    return limits.LIMIT\n",
+             "backend/tests/test_says.py": "def test_it():\n    assert a.LIMIT\n", "backend/tests/test_unrelated.py": "import svcore.a\n"}
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    subprocess.run(["git", "init", "-q", str(tmp_path)], check=True)
+    monkeypatch.setattr(arch, "ROOT", str(tmp_path))
+    tm = {"tests": ["test_low.py", "test_clip.py", "test_shown.py", "test_else.py"],
+          "files": {"svcore/a.py": {"low": [0], "other": [3]}, "svcore/b.py": {"clip": [1]}, "app/c.py": {"shown": [2]}}}
+
+    def of(*names):
+        return arch.readers("backend/svcore/a.py", set(names), tm)
+    assert of("LIMIT") == {"tests/test_low.py", "tests/test_clip.py", "tests/test_shown.py", "tests/test_says.py"}
+    assert of("ALONE") is None                                                    # nothing reads it: nothing narrower is safe
+    assert arch.outside_names(files["backend/svcore/a.py"], {1}) == {"LIMIT"}
+    for source, line in (("class A:\n    x = 1\n", 2), ("REG = {}\nREG['a'] = 1\n", 2), ("add(1)\n", 1), ("@route\ndef f():\n    pass\n", 1)):
+        assert arch.outside_names(source, {line}) is None, source
+    for read_as_it_loads in ("\nSEEN = []\nfor n in range(LIMIT):\n    SEEN.append(n)\n", "\nclass K:\n    top = LIMIT\n", "\nBY_NAME = globals()['LIMIT']\n"):
+        (tmp_path / "backend/svcore/a.py").write_text(files["backend/svcore/a.py"] + read_as_it_loads)
+        assert of("LIMIT") is None, read_as_it_loads
+    (tmp_path / "backend/svcore/a.py").write_text(files["backend/svcore/a.py"] + "\ndef new():\n    return LIMIT\n")
+    assert of("LIMIT") is None                                                    # a reader no measured run knows

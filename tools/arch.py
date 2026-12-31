@@ -267,9 +267,110 @@ def outside_functions(source, lines):
     return any(i <= len(rows) and rows[i - 1].strip() and not rows[i - 1].lstrip().startswith("#") for i in lines - inside)
 
 
+def outside_names(source, lines):
+    """the names that a change outside every function gives a value to (a constant, a table, an import) - None when a changed line is anything
+    else there (a class's body, a decorator, a call that runs as the file loads): nothing narrower than the file's name is then safe"""
+    tree = ast.parse(source)
+    rows, left, names = source.split("\n"), set(), set()
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            lines = lines - set(range(n.lineno, (n.end_lineno or n.lineno) + 1))
+    left = {i for i in lines if i <= len(rows) and rows[i - 1].strip() and not rows[i - 1].lstrip().startswith("#")}
+    for n in tree.body:
+        span = set(range(n.lineno, (n.end_lineno or n.lineno) + 1))
+        if not span & left:
+            continue
+        gives = given(n)
+        if gives is None and isinstance(n, (ast.Import, ast.ImportFrom)) and not any(a.name == "*" for a in n.names):
+            gives = {(a.asname or a.name).split(".")[0] for a in n.names}
+        if gives is None:
+            return None
+        names |= gives
+        left -= span
+    return None if left else names
+
+
+def given(n):
+    """the names a plain assignment gives a value to; None for any other statement"""
+    targets = n.targets if isinstance(n, ast.Assign) else [n.target] if isinstance(n, ast.AnnAssign) else []
+    return {t.id for t in targets} if targets and all(isinstance(t, ast.Name) for t in targets) else None
+
+
+def modules():
+    """{file: (its source, its tree)} of the backend's own Python, without the tests"""
+    out = {}
+    for f in sh("git", "ls-files", "-co", "--exclude-standard", "backend").split("\n"):
+        if f.endswith(".py") and "/tests/" not in f and os.path.exists(os.path.join(ROOT, f)):
+            source = read(f)
+            out[f] = (source, ast.parse(source))
+    return out
+
+
+def readers(f, names, tm):
+    """The tests of the functions that READ one of these names of the file f: its own, those of every file that imports the name (under any name)
+    or says <module>.<name>, and on through the constants made of it; and the tests that say the name. None when that cannot be followed: it is read
+    by something that runs as a file loads, by a function no measured run knows, by nothing at all, through a string or `import *`."""
+    mods, out, said, read_by_any = modules(), set(), set(), False
+    todo, done = [(f, x) for x in names], set()
+    while todo:
+        home, name = todo.pop()
+        if (home, name) in done:
+            continue
+        done.add((home, name))
+        said.add(name)
+        stem = stem_of(home)
+        for g, (source, tree) in mods.items():
+            if g != home and stem not in source:
+                continue
+            local, aliases = {name} if g == home else set(), set()                # what g calls the name, and the module
+            for n in ast.walk(tree):
+                if isinstance(n, ast.ImportFrom):
+                    if (n.module or "").split(".")[-1] == stem:
+                        if any(a.name == "*" for a in n.names):
+                            return None
+                        local |= {a.asname or a.name for a in n.names if a.name == name}
+                    aliases |= {a.asname or a.name for a in n.names if a.name == stem}
+                elif isinstance(n, ast.Import):
+                    aliases |= {a.asname or a.name.split(".")[-1] for a in n.names if a.name.split(".")[-1] == stem}
+            if any(isinstance(n, ast.Constant) and n.value == name for n in ast.walk(tree)) and (g == home or aliases):
+                return None                                                          # getattr(module, "NAME"), globals()["NAME"]
+
+            def reads(node):
+                return any((isinstance(m, ast.Name) and isinstance(m.ctx, ast.Load) and m.id in local)
+                           or (isinstance(m, ast.Attribute) and m.attr == name and ast.unparse(m.value).split(".")[-1] in aliases) for m in ast.walk(node))
+            if not local and not aliases:
+                continue
+            for n in ast.walk(tree):
+                if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and reads(n):
+                    known = tm["files"].get(g[8:], {}).get(n.name)
+                    if not known:
+                        return None
+                    out |= set(known)
+                    read_by_any = True
+            loading = list(tree.body)                                                # what runs as the file loads: the module's and the classes' own lines
+            while loading:
+                n = loading.pop()
+                if isinstance(n, ast.ClassDef):
+                    if any(reads(x) for x in [*n.bases, *n.decorator_list]):
+                        return None
+                    loading += [x for x in n.body if not isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef))]
+                elif not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Import, ast.ImportFrom)) and reads(n):
+                    gives = given(n) if n in tree.body else None
+                    if gives is None:
+                        return None
+                    todo += [(g, x) for x in gives]
+                    read_by_any = True
+            if g != home:
+                todo += [(g, x) for x in local]                                      # (g hands it on under its own name)
+    if not read_by_any:
+        return None
+    word = re.compile("|".join(rf"\b{re.escape(x)}\b" for x in said))
+    return {f"tests/{tm['tests'][t]}" for t in out} | {t[8:] for t in test_files() if word.search(read(t)) or named_after(t, stem_of(f))}
+
+
 def by_name(f):
     """The tests that know a backend file by its name: those named after it or that say its name, and those that know the files that import it.
-    For a file the map does not know (made after the last measured run), and for a change outside every function, which the map cannot follow."""
+    For a file the map does not know (made after the last measured run), and for a change outside every function that `readers` cannot follow."""
     stem = stem_of(f)
     word = re.compile(rf"\b{re.escape(stem)}\b")
     out = {t[8:] for t in test_files() if named_after(t, stem) or word.search(read(t))}
@@ -311,7 +412,9 @@ def touched(ref):
                 continue
             source, hit = read(f), set()
             if outside_functions(source, lines):
-                back |= by_name(f)
+                names = outside_names(source, lines)
+                narrow = readers(f, names, tm) if names is not None else None
+                back |= by_name(f) if narrow is None else narrow
             for n in ast.walk(ast.parse(source)):
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and lines & set(range(n.lineno, (n.end_lineno or n.lineno) + 1)):
                     hit |= set(known.get(n.name, ()))
