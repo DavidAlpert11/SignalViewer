@@ -54,7 +54,7 @@ def opened(pg, *names):
     pg.click(".dialog-foot .btn.primary")
     pg.wait_for_function(f"window.__sv.state().runs.filter(r => r.format !== 'derived').length >= {len(names)}", timeout=60000)
     settled(pg)
-    pg.wait_for_timeout(2500)                                       # (what comes a moment after a file: its finds, its view)
+    pg.wait_for_timeout(2500)           # guards "nothing more comes" (finds, a view): a budget counted too early passes by itself
 
 
 def test_no_file(pg):
@@ -102,7 +102,7 @@ def test_a_flight(pg):
     import shutil
     shutil.copy(FLIGHT, os.path.join(pg.env["data"], "flight_x.csv"))
     opened(pg, "flight_x.csv")
-    pg.wait_for_timeout(9000)
+    pg.wait_for_timeout(9000)                                              # guards "nothing more comes": no check starts by itself
     assert count(pg, 98, 175) <= 12
     pg.click("nav.rail button[aria-label='Checks']")
     pg.locator("[data-tab=file]").click()

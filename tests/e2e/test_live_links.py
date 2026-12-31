@@ -54,7 +54,7 @@ def test_one_form_and_a_link_that_keeps_being_followed(pg):
     pg.keyboard.press("Escape")
     # a pill beside Live for the byte link too; nothing arrives for longer than the idle time: still followed
     pg.wait_for_selector(".topbar .link-pill")
-    pg.wait_for_timeout(6500)
+    pg.wait_for_timeout(6500)                                             # guards "nothing happens": past the idle time, still followed
     assert S(pg, "s.streaming") is True and pg.locator(".live-btn.on").count() == 1
     rid = S(pg, "s.runs.find(r => r.name.endsWith('.svraw')).id")
     assert rid not in S(pg, "Object.keys(s.quality)")                     # no quality alarm on a file seconds old

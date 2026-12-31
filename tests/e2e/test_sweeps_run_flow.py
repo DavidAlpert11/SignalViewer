@@ -6,7 +6,7 @@ import sys
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg  # noqa: E402,F401
+from test_features import env, pg, frames  # noqa: E402,F401
 from test_sweeps_flow import _to_sweeps  # noqa: E402
 from columns_ui import set_kind  # noqa: E402
 
@@ -37,19 +37,19 @@ def _open(pg, path):
 
 def _step(pg, flow):
     pg.locator(f".sw-step-btn[data-flow={flow}]").click()
-    pg.wait_for_timeout(500)
+    pg.wait_for_selector(f".sw-flow[data-flow={flow}]")
 
 
 def _round(pg, n):
     """One more round from Run, back in the table."""
     _step(pg, "next")
     pg.locator(".rn-go .rc-run[aria-disabled=false]").first.click()
-    pg.wait_for_timeout(500)
+    pg.wait_for_function(f"document.querySelector('.dialog-foot .btn.primary') || window.__svStudy.state().loopProgress?.running || window.__svStudy.state().loopProgress?.points.length === {n}")
     if pg.locator(".dialog-foot .btn.primary").count():                 # the rename is saved with it
         pg.locator(".dialog-foot .btn.primary").click()
     pg.wait_for_function(f"window.__svStudy.state().loopProgress?.points.length === {n} && !window.__svStudy.state().loopProgress.running", timeout=60000)
     pg.wait_for_function(f"window.__svSweeps.idle() && Math.max(...(window.__svSweeps.col('round')?.values ?? [{n}])) === {n}")
-    pg.wait_for_timeout(800)
+    frames(pg)
 
 
 VALUE = """(name) => { const g = window.__svSweeps.state(), s = g.studies[g.active], a = s.answer, c = a?.sets.find((x) => x.name === name); return { params: a?.sets.filter((x) => x.group === 'param').map((x) => x.name),
@@ -92,7 +92,7 @@ def test_a_tick_and_a_name_stay_with_their_combination(pg, tmp_path):
         if pg.evaluate("!window.__svStudy.state().study.tables[0].rename"):
             break
         pg.keyboard.press("Control+z")
-        pg.wait_for_timeout(700)
+        frames(pg)                                                         # (undone as the key is heard; drawn before the next one)
     pg.wait_for_function("window.__svSweeps.state().studies[window.__svSweeps.state().active].answer?.sets.some((x) => x.name === 'a' && x.group === 'param')")
     now = pg.evaluate(VALUE, "a")
     assert (now["params"], now["sets"], now["best"]) == (["a"], 6, 2), now
@@ -154,7 +154,7 @@ def test_a_written_round_a_stop_and_a_start_over(pg, tmp_path):
     pg.wait_for_function("window.__svStudy.state().loopProgress?.now?.running > 0", timeout=30000)
     pg.locator(".lp-stop-now").click()
     pg.wait_for_function("!window.__svStudy.state().loopProgress.running", timeout=30000)
-    pg.wait_for_timeout(1500)
+    pg.wait_for_timeout(1500)                                              # guards "nothing happens": no complaint comes after the stop
     for flow in ("columns", "results", "data"):
         _step(pg, flow)
         shown = _plain(pg.locator(".app").inner_text())
@@ -186,9 +186,9 @@ def test_the_screen_stays_where_the_person_went_while_a_round_comes_in(pg, tmp_p
     end = time.time() + 30
     while not calls and time.time() < end:                                     # (the round's rows came: its table is read, and Results is about to open)
         pg.wait_for_timeout(50)
-    pg.wait_for_timeout(500)
+    pg.wait_for_timeout(500)                                               # (the table is being read, slowly: the person moves in the middle)
     _step(pg, "next")
-    pg.wait_for_timeout(5000)
+    pg.wait_for_timeout(5000)                                              # guards "nothing happens": Run does not become Results
     assert pg.locator(".sw-step-btn.on, .sw-step-btn[aria-current]").first.get_attribute("data-flow") == "next"
 
 
@@ -254,7 +254,7 @@ def test_open_all_does_not_take_the_person_back(pg, tmp_path):
         pytest.skip("the table opened by itself")
     pg.locator(".sw-open-whole").click()
     _step(pg, "next")
-    pg.wait_for_timeout(6000)
+    pg.wait_for_timeout(6000)                                              # guards "nothing happens": Run does not become Results
     assert pg.locator(".sw-step-btn.on, .sw-step-btn[aria-current]").first.get_attribute("data-flow") == "next"
 
 

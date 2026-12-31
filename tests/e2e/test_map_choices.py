@@ -14,7 +14,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from conftest import settings_section  # noqa: E402
 from conftest import plain  # noqa: E402
-from test_features import MAP_LABELS, S, env, goto_folder, map_drawn, menu_item, open_files, pg, save_as, save_as_template, sig  # noqa: E402,F401
+from test_features import MAP_LABELS, S, env, goto_folder, map_drawn, menu_item, open_files, pg, save_as, save_as_template, sig, camera_rests  # noqa: E402,F401
 from test_open_drawn import EX, _drawn  # noqa: E402
 
 PLOT = "s.ws.tabs[0].plots[0]"
@@ -84,7 +84,8 @@ def test_the_attitude_and_the_curtain_are_a_persons_choice_and_are_saved(own):
 def test_track_up_from_above_and_back(own):
     pg = own
     pg.locator(".g3-cam-object").click()
-    pg.wait_for_timeout(1500)
+    pg.wait_for_function("window.__sv.state().ws.tabs[0].plots[0].followObject")
+    camera_rests(pg)
     pg.locator(".geo-up").click()
     pg.wait_for_function(f"(() => {{ const c = {CAM}; return c.p < -89 && Math.abs(c.h - 270) < 1; }})()", timeout=20000)      # a quarter of the circle: heading west
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 100 } })")
@@ -95,7 +96,7 @@ def test_track_up_from_above_and_back(own):
     pg.locator(".geo-up").click()
     assert S(pg, f"{PLOT}.mapUp ?? null") is None
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 50 } })")
-    pg.wait_for_timeout(500)
+    pg.wait_for_timeout(500)                                               # guards "nothing happens": the map does not turn any more
     assert abs(pg.evaluate(CAM)["h"] - 180) < 1                                                                               # no longer turns
 
 
@@ -103,7 +104,7 @@ def test_a_drag_moves_off_the_object_and_back_to_following(own):
     pg = own
     pg.locator(".g3-cam-object").click()
     pg.wait_for_function(f"(() => {{ const m = {MID}('A'); return Math.hypot(m[2], m[3]) < 6; }})()", timeout=20000)
-    pg.wait_for_timeout(1200)
+    camera_rests(pg)
     box = pg.locator(".globe3d-host canvas").bounding_box()
     x, y = box["x"] + box["width"] / 2 + 60, box["y"] + box["height"] / 2 + 60
     pg.keyboard.down("Shift")
@@ -116,7 +117,7 @@ def test_a_drag_moves_off_the_object_and_back_to_following(own):
     assert abs(m[2] - 160) < 25 and abs(m[3]) < 25, m                             # the map went with the hand
     assert S(pg, f"{PLOT}.followObject") == "A"                                   # still on it: the time carries both
     pg.evaluate("window.__sv.setState({ cursor: { ...window.__sv.state().cursor, t1: 80 } })")
-    pg.wait_for_timeout(600)
+    pg.wait_for_timeout(600)                                               # guards "nothing happens": the hand's offset stays while the time moves
     m = pg.evaluate(f"{MID}('A')")
     assert abs(m[2] - 160) < 40, m
     pg.locator(".geo-back").click()
@@ -318,7 +319,8 @@ def test_a_small_vehicle_is_looked_at_from_near_before_the_camera_sits_in_it(qua
     """The owner, 2026-12-26: a drone vanished at 4 m, before a detail of it was seen. The wheel comes to its body, and only then into it."""
     pg = quad
     pg.evaluate("window.__sv.setState(s => { const ws = structuredClone(s.ws), p = ws.tabs[0].plots[0]; p.objects = p.objects.filter((o) => o.id === 'A'); p.followObject = 'A'; return { ws }; })")
-    pg.wait_for_timeout(2500)
+    pg.wait_for_function("(() => { const { widget: w, Cesium: C } = window.__svGlobe; return !C.Matrix4.equals(w.camera.transform, C.Matrix4.IDENTITY); })()", timeout=30000)   # held to it
+    camera_rests(pg)
     now = "(() => { const { widget: w, Cesium: C } = window.__svGlobe; for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i); if (p instanceof C.Model) return [p.show, C.Cartesian3.magnitude(w.camera.position)]; } })()"
     box = pg.locator(".globe3d canvas").first.bounding_box()
     pg.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
