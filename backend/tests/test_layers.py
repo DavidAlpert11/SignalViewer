@@ -107,3 +107,16 @@ def test_the_times_are_read_from_a_log_too(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(layers, "save", kept.update)
     layers.times("e2e", str(tmp_path))
     assert kept["e2e"] == {"test_a": {"s": 3.5}}
+
+
+def test_the_browser_tests_reach_the_backend_helpers_from_the_back_of_the_path():
+    """The two test folders share file names (test_report_doc among them): backend/tests put at the FRONT of sys.path made
+    `from test_report_doc import preview_has` take the backend's file, in whichever part had not loaded the other first."""
+    e2e = os.path.join(ROOT, "tests", "e2e")
+    front = []
+    for name in sorted(os.listdir(e2e)):
+        if not name.endswith(".py"):
+            continue
+        with open(os.path.join(e2e, name), encoding="utf-8") as fh:
+            front += [f"{name}: {line.strip()}" for line in fh if "sys.path.insert" in line and '"backend", "tests"' in line]
+    assert not front, f"append, do not insert: {front}"

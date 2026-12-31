@@ -264,7 +264,7 @@ def test_a_best_that_is_not_final_has_no_star(wide, tmp_path, state):
     and in the picture's title, and one button is the first."""
     import os
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
     sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend"))
     import pandas as pd
     from test_counted import study
