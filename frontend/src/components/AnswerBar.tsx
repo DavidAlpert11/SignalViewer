@@ -17,11 +17,11 @@ export default function AnswerBar() {
   const s = plot && shownAnswer(plot, checksOf);
   if (!s || !got?.file) return null;
   return (
-    <section className="run-answer answer-bar" aria-label={t("olLabel")} data-answer={s.page.keys.join("\n")}>
+    <section className="run-answer answer-bar" aria-label={t("olLabel")} data-answer={s.page.keys.join("\n")} data-met={s.page.met ? "1" : "0"}>
       <div className="ra-text">
         <p className="ra-from">{t("olAgainst", { file: fileLabel(runs, s.runId), checks: fileOf(got.file) })}</p>
         <h2 className="ra-head">{s.page.head}</h2>
-        <p className="ra-lead">{s.page.sub}</p>
+        {s.page.sub && <p className="ra-lead">{s.page.sub}</p>}
       </div>
       <span className="ra-end">
         {s.of > 1 && <span className="we-step">

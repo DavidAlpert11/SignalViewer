@@ -270,6 +270,35 @@
       });
       ctx.restore();
     };
+    // LEAP C: the answer drawn on the signal, by the app's own files (answer.js, made from frontend/src/answerPlaces.ts and answerPaint.ts)
+    var A = spec.answer && window.svAnswer ? spec.answer : null, answered = null, SA = window.svAnswer;
+    var dark = function () { return document.documentElement.getAttribute("data-theme") === "dark"; };
+    var answerColors = function () { return { bad: dark() ? "#ef6b73" : "#b9343e", ok: dark() ? "#4cc38a" : "#1a7a43", ink: css("--ink"), bg: css("--plot"), dark: dark() }; };
+    var answerUnder = function (u) {
+      answered = null;
+      if (!A || self.hidden[A.signal]) return;
+      var r = devicePixelRatio || 1, pts = function (si, of) { var xs = u.data[0], ys = u.data[si], out = [];
+        for (var i = 0; i < xs.length; i++) if (ys[i] !== undefined) out.push(ys[i] === null ? null : [u.valToPos(xs[i], "x", true), of(ys[i])]); return out; };
+      var py = function (v) { return u.valToPos(v, "y", true); }, hasRef = A.ref !== null && A.ref !== undefined, signal = pts(A.signal + 1, py), order = hasRef ? [pts(A.ref + 1, py)] : [];
+      spec.signals.forEach(function (s, k) { if (k !== A.signal && k !== A.ref && !self.hidden[k] && !laneOf(s) && s.axis !== "right") order.push(pts(k + 1, py)); });
+      order.push(signal);
+      var g = { box: { left: u.bbox.left, top: u.bbox.top, width: u.bbox.width, height: u.bbox.height }, d: r, step: 4 * r,
+        lines: order.map(function (p) { return SA.columnsOf(p, u.bbox.left, u.bbox.width, 4 * r); }), x: function (t) { return u.valToPos(t, "x", true); }, y: py,
+        measure: function (t, big) { u.ctx.font = SA.answerFont(big, r); return u.ctx.measureText(t).width; } };
+      answered = { g: g, at: SA.place(A, g), lines: { signal: signal, ref: hasRef ? pts(A.ref + 1, function (v) { return v; }) : [] } };
+      SA.paintUnder(u.ctx, answered.at, g, answered.lines, answerColors(), r);
+      u.ctx.canvas.dataset.answer = JSON.stringify(answered.at);
+    };
+    var answerOver = function (u) { if (answered) SA.paintOver(u.ctx, answered.at, answered.g, answerColors(), spec.lang === "he", function (t) { return t; }); };
+    /** the value axis: the lines, the marks and room for their words */
+    var answerRange = function (mn, mx) {
+      var up = true;
+      A.marks.forEach(function (m) { m.parts.forEach(function (p) {
+        (p.type === "level" ? [p.y] : p.type === "peak" ? [p.y, p.from] : p.type === "band" || p.type === "corridor" ? [p.lo, p.hi] : []).forEach(function (v) { mn = Math.min(mn, v); mx = Math.max(mx, v); });
+        if (p.type === "peak" && p.y < p.from) up = false; }); });
+      var air = (mx - mn || Math.abs(mx) || 1) * 0.05, room = (mx - mn) * 0.12;
+      return [mn - air - (up ? 0 : room), mx + air + (up ? room : 0)];
+    };
     var DASH = { dash: [6, 4], dot: [1.5, 3], dashdot: [6, 3, 1.5, 3], longdash: [12, 4] };   // the app's (desired.ts)
     var series = [{}].concat(spec.signals.map(function (s, k) {
       var o = { stroke: s.color, width: s.width || 1.5, points: { show: false }, show: !self.hidden[k] && !laneOf(s), label: s.label };
@@ -310,7 +339,7 @@
       opts = { width: w, height: h + lanes.length * (LANE + 2), padding: [8 + lanes.length * (LANE + 2), 12, 0, 4], legend: { show: false },
         cursor: { y: false, drag: box, bind: { dblclick: function () { return null; } } },
         scales: Object.assign({ x: { time: false, auto: !r0, range: r0 ? function () { return self.xZoom || [r0[0], r0[1]]; } : undefined },
-          y: { auto: true, range: function (u, mn, mx) { return self.yZoom || uPlot.rangeNum(mn, mx, 0.1, true); } } },   // Z1: the values
+          y: { auto: true, range: function (u, mn, mx) { return self.yZoom || (A ? answerRange(mn, mx) : uPlot.rangeNum(mn, mx, 0.1, true)); } } },   // Z1: the values
           hasRight ? { y2: { auto: true } } : {}),
         axes: [Object.assign({}, axis, { size: 34, values: xTicks, space: function (u) { return isClock(u.scales.x.min) ? 76 : 50; } }), Object.assign({}, axis, { size: 56, values: ticks },
             hasRight ? { label: sideNames(false), labelSize: 16, labelFont: "11px sans-serif" }
@@ -318,7 +347,7 @@
           .concat(hasRight ? [Object.assign({}, axis, { scale: "y2", side: 1, size: 56, values: ticks, grid: { show: false },
             label: sideNames(true), labelSize: 16, labelFont: "bold 11px sans-serif", stroke: rightColor })] : []),
         series: series,
-        hooks: { draw: [drawConds, drawLanes, drawNotes, drawStates, drawCursor], setSelect: [function (u) {
+        hooks: { drawAxes: [answerUnder], draw: [drawConds, drawLanes, drawNotes, drawStates, answerOver, drawCursor], setSelect: [function (u) {
           // sideways: the time (every linked plot); up / down: this plot's values; diagonal: both
           var sl = { left: u.select.left, top: u.select.top, width: u.select.width, height: u.select.height };
           u.setSelect({ left: 0, top: 0, width: 0, height: 0 }, false);

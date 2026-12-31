@@ -4,12 +4,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { momentText } from "../moment";
 import { api, type ChecksFile, type FileStructure, type HealthReport, type LimitResult, type ParamDiff, type RunOverview, type RunParam, type Standouts } from "../api";
-import { actions, useApp, type Tab } from "../store";
+import { actions, activeTab as tabInFront, useApp, type Tab } from "../store";
 import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { isolateUnits } from "../bidi";
-import { judgeFile, openAnswer } from "../answer";
+import { judgeFile, openAnswer, shownAnswer } from "../answer";
 import { beforeAfter } from "../beforeAfter";
 import { causeNames, gapsSaid, goToFinding, qualityCauses, type Cause, type FlagEvent } from "../quality";
 import { dataNotes, holeOf, quietEvents, useStandouts } from "../standouts";
@@ -120,6 +120,8 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
 
   const cfile = useChecksFile(runId, `${runKey}|${thrKey}`);
   const cf = checksFileCounts(cfile);
+  // the picture in front: its card says its name alone - the number is on the plot
+  const inFront = useApp((s) => { const p = tabInFront(s.ws)?.plots.find((x) => x.answer); return p ? shownAnswer(p, s.checksOf)?.page.checks.join(",") ?? "" : ""; }).split(",");
   const fileName = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
   const name = (id: string) => id.slice(id.indexOf("/") + 1);
   const range = (it: LimitItem) => `${it.lo ?? "−∞"} … ${it.hi ?? "∞"}`;
@@ -203,9 +205,11 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
   );
   // GEN: what stands out (the one list), then - each under a name of its own - notes on the data itself, what it holds that is no
   // fault, and the short events that are not unusual here, folded
+  // LEAP C: beside a requirement that was not met, "nothing stands out" is a second voice: it waits folded, under a name of its own
+  const quietFound = ready && bad > 0 && !nFound;
   const foundSec = (
-    <section className="checks-sec" aria-label={t("chkFindings")} data-found="both">
-      <h3 className="eyebrow" title={t("chkFindingsHint")}>{t("chkFindings")}</h3>
+    <section className="checks-sec" aria-label={t(bad ? "chkElse" : "chkFindings")} data-found="both">
+      {!quietFound && <h3 className="eyebrow" title={t("chkFindingsHint")}>{t(bad ? "chkElse" : "chkFindings")}</h3>}
       {!ready ? <p className="hint">…</p> : (
         <ul className="card-list">
           {!nFound && <li className="card chk-looked"><p className="hint">{t("chkNothing")} {t(qIssues.length ? "chkCovers" : "chkQualityOk", { n: q!.checked })}</p></li>}
@@ -234,6 +238,8 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
     </section>
   );
 
+  const foundPlace = quietFound ? <details className="chk-else"><summary className="eyebrow" title={t("chkFindingsHint")}>{t("chkElse")}</summary>{foundSec}</details> : foundSec;
+
   return (
     <div className="checks" data-checks-ready={ready ? "1" : "0"} data-bad={bad} data-found-n={nFound} data-quiet={quiet.length} data-judged={judged ? "1" : "0"}>
       {ready && <p className={`health-sum ${tone}`} data-testid="checks-verdict" data-tone={tone}
@@ -248,14 +254,15 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
           {cfile.error ? <p className="empty-state"><span>{t("chkFileBroken", { file: fileName(cfile.file), why: cfile.error })}</span></p> : (
             <ul className="card-list">
               {cfile.results.map((r, k) => { const pic = cfile.answers?.find((p) => p.checks.includes(k)); return (
-                <li key={k} className={`card ${r.status === "pass" ? "ok" : r.status === "fail" ? "bad" : r.status === "waived" ? "muted" : "warn"}`} data-check={r.name} data-status={r.status}>
-                  <p className="card-title">{pic ? <button className="linklike chk-go chk-show" title={t("olShow")} onClick={() => openAnswer(runId, pic)}>{r.name}</button> : isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name })
+                <li key={k} className={`card ${r.status === "pass" ? "ok" : r.status === "fail" ? "bad" : r.status === "waived" ? "muted" : "warn"}`} data-check={r.name} data-status={r.status} data-in-front={inFront.includes(String(k)) ? "1" : undefined}>
+                  <p className="card-title">{pic ? <button className="linklike chk-go chk-show" title={t("olShow")} onClick={() => openAnswer(runId, pic)}>{isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name }) : r.name)}</button> : isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name })
                     : r.status === "fail" && r.kind ? r.name
                     : r.status === "fail" ? limitBad(r.name, r.lo ?? null, r.hi ?? null, r.violations ?? 0, r.first ?? null)
                     : r.status === "waived" ? t("chkFileWaived", { name: r.name, why: (r.message ?? "").replace(/^waived: /, "") })
                     : t("chkFileNotRun", { name: r.name, why: r.message ?? "" }))}</p>
                   {/* CC11: a requirement says what it measured (overshoot 11 % of the step… at 1.9 s) */}
-                  {r.kind && r.message && r.status !== "error" && r.status !== "skipped" && r.status !== "waived" && <p className="card-meta">{r.message.replace(/^[^:]*: /, "")}</p>}
+                  {r.said ? !inFront.includes(String(k)) && <p className="card-meta chk-said">{r.said}</p>
+                    : r.kind && r.message && (r.status === "pass" || r.status === "fail") && <p className="card-meta">{r.message.replace(/^[^:]*: /, "")}</p>}
                   {r.status === "fail" && !pic && (r.worstT ?? r.first) !== undefined && (
                     <div className="card-next"><button className="pchange span" onClick={() => actions.goToTime((r.worstT ?? r.first)!)} title={t("healthSpan")}>
                       {fmtTime((r.worstT ?? r.first)!, lang)}</button></div>
@@ -268,9 +275,10 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
       )}
 
       {/* US-1: with nothing declared, what was found comes first (a first file read "No limits set" before its findings) */}
-      {!judged && foundSec}
+      {!judged && foundPlace}
 
-      <section className="checks-sec" aria-label={t("chkLimits")}>
+      {/* LEAP C: nothing set here beside a checks file that is judged: the empty paragraph said nothing (a line's Limits are in the Inspector as before) */}
+      {!(cfile?.file && !items.length) && <section className="checks-sec" aria-label={t("chkLimits")}>
         <h3 className="eyebrow">{t("chkLimits")}</h3>
         {!items.length ? (
           <p className="empty-state"><span>{t("chkNoLimits")}</span>{" "}
@@ -299,9 +307,9 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
         {/* Phase 3 (a first user looked for where requirements are loaded): with none, one line says where they come
             from - under the limits (US-1: what the user declares is one place, after what was found) */}
         {ready && !cfile?.file && <p className="hint chk-file-none" title={t("chkFileNoneHow")}>{t("chkFileNone")}</p>}
-      </section>
+      </section>}
 
-      {judged && foundSec}
+      {judged && foundPlace}
 
       {/* CC12: the automatic research by profile - a log's health check, "any data" for every file, the user's own;
           a file where nothing was found says nothing here (calm: no empty section) */}

@@ -673,9 +673,11 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   // FR1: a plot with one line says its name once - in the chip; a title that only repeats it (or the bare
   // "Plot n") is left out. A title the user gave stays. Rename from the plot's menu while it is hidden.
   const lone = plot.signals.length === 1 && legendAt === "top" ? plot.signals[0] : null;
-  const titleShown = !lone || (!!plot.title && plot.title !== (lone.label || signalName(runs, lone.sig)) && plot.title !== signalName(runs, lone.sig, false));
+  // LEAP C: under the answer's headline the head is the signals' names alone (the rest is in its ⋯ menu, and back with the marks off)
+  const quietHead = !!plot.answer && mode === "time";
+  const titleShown = quietHead ? !!plot.title : !lone || (!!plot.title && plot.title !== (lone.label || signalName(runs, lone.sig)) && plot.title !== signalName(runs, lone.sig, false));
   const nLines = plot.signals.length;
-  const metaText = nLines >= 2 && mode !== "geo" && mode !== "3d"
+  const metaText = !quietHead && nLines >= 2 && mode !== "geo" && mode !== "3d"
     // UAT: a legend beside the plot (or hidden) says the count on its own button - not twice in one head
     ? [legendAt === "top" ? t("plotMetaLines", { n: nLines }) : "", mode === "time" && plot.signals.some((s) => s.axis === "right" && !s.state) ? t("plotMetaTwoY") : ""].filter(Boolean).join(" · ")
     : "";
@@ -729,10 +731,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         useApp.setState({ soloPlot: !useApp.getState().soloPlot });
       }}>
         {/* L10: also with one plot in the tab - it can go to another tab */}
-        <span className="plot-grip" draggable role="button" tabIndex={-1} aria-label={t("plotMoveGrip")} title={`${t("plotMoveGrip")} · ${t("plotMoveHint")}`}
+        {!(quietHead && tab.plots.length < 2) && <span className="plot-grip" draggable role="button" tabIndex={-1} aria-label={t("plotMoveGrip")} title={`${t("plotMoveGrip")} · ${t("plotMoveHint")}`}
           onDragStart={(e) => { e.dataTransfer.setData(PLOT_MIME, String(index)); e.dataTransfer.setData(PLOT_ID_MIME, plot.id); e.dataTransfer.effectAllowed = "copyMove"; useApp.setState({ plotDrag: plot.id });
             if (plotHasContent(plot)) dragOutStart(e, tab, plot); }}                 // CP5: out of the window too
-          onDragEnd={(e) => { useApp.setState({ plotDrag: null }); if (plotHasContent(plot)) dragOutEnd(e, tab, plot); }}>⠿</span>
+          onDragEnd={(e) => { useApp.setState({ plotDrag: null }); if (plotHasContent(plot)) dragOutEnd(e, tab, plot); }}>⠿</span>}
         {editingTitle ? (
           <input className="plot-title" autoFocus defaultValue={plot.title} placeholder={title}
             onBlur={(e) => { actions.renamePlot(plot.id, e.target.value.trim()); setEditingTitle(false); }}
@@ -742,10 +744,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
         )}
         {/* B1: the card's meta - how many lines and whether a second value axis is used (muted) */}
         {metaText && <span className="plot-meta">{metaText}</span>}
-        <button className={`mode-btn${mode === "time" ? " is-time" : ""}`} aria-haspopup="menu" aria-label={`${t("plotMode")}: ${modes.find(([m]) => m === modeShown)?.[1] ?? mode}`}
+        {!quietHead && <button className={`mode-btn${mode === "time" ? " is-time" : ""}`} aria-haspopup="menu" aria-label={`${t("plotMode")}: ${modes.find(([m]) => m === modeShown)?.[1] ?? mode}`}
           title={t("plotMode")} onClick={openModeMenu}>
           {modes.find(([m]) => m === modeShown)?.[1] ?? mode}<Icon.Chevron width={12} height={12} />
-        </button>
+        </button>}
         {(mode === "xy" || (mode === "geo" && !geoPicksHidden)) && (
           <span className={`xpick${dragOver === "x" ? " over" : ""}`}
             onDragOver={(e) => { if (e.dataTransfer.types.includes(SIGNAL_MIME) || e.dataTransfer.types.includes(CHIP_MIME)) { e.preventDefault(); e.stopPropagation(); setDragOver("x"); } }}

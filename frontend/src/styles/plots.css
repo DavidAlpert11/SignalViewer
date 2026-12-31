@@ -145,3 +145,5 @@
 .hud-motion { font-style: italic; }
 .nm .nm-head { display: inline-block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .anc-vector .check, .analysis .check { display: flex; align-items: flex-start; gap: var(--sp-1_5); margin: var(--sp-1) 0; }
+/* LEAP C: what was looked at besides the requirements, folded while they are what failed */
+.chk-else > summary { cursor: pointer; margin-block: var(--sp-2); }

@@ -223,6 +223,7 @@ export const en = {
   emptyMapCheck: "Map and full check",
   emptyCompare: "Compare",
   emptyAlwaysView: "Always open files with a view",
+  emptyPlotElse: "Or click signals in the list, or start from:",
   emptyPlotStart: "Click signals in the list to plot them - or start from a view that fits these files:",
   // W4: the start card's next step (one sentence, a link to the panel)
   nextCompare: "Next: compare the {n} files",

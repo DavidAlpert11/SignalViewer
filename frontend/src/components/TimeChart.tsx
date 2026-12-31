@@ -1,6 +1,6 @@
 import { drawn } from "../i18n/drawn";
 import { asPlotted, shownAnswer } from "../answer";
-import { drawAnswerOver, drawAnswerUnder, placedOn, type AnswerHere } from "./answerDraw";
+import { answerOn, drawAnswerOver, drawAnswerUnder, type AnswerDrawing, type AnswerHere } from "./answerDraw";
 import { shownPlaces } from "../whereElse";
 import { countRender } from "../perf";
 import { momentFull, stretchText } from "../moment";
@@ -442,18 +442,24 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       ctx.restore();
     };
     /* the answer's places are worked out once for each drawing: under the lines first, then over them */
-    let placed: ReturnType<typeof placedOn> | null = null;
+    let answered: AnswerDrawing | null = null;
     const answerHere = (): AnswerHere | null => {
       const a = answerRef.current, k = a ? sigs.findIndex((s) => s.sig === a.signal.sig) : -1;
-      return k < 0 ? null : { page: a!.page, series: k + 1, axis: sigs[k].axis === "right" ? "y2" : "y", y: asPlotted(a!.page, sigs[k]), dt: sigs[k].tOffset ?? 0 };
+      if (k < 0) return null;
+      const r = sigs.findIndex((s) => s.sig === `${a!.runId}/${a!.page.ref}`);
+      return { page: a!.page, series: k + 1, axis: sigs[k].axis === "right" ? "y2" : "y", y: asPlotted(a!.page, sigs[k]), dt: sigs[k].tOffset ?? 0,
+        ref: r + 1, refV: (v) => (r < 0 ? v : (v - sigs[r].offset) / sigs[r].scale) };
     };
-    const answerUnder = (u: uPlot) => { const a = answerHere(); placed = a && placedOn(u, a); if (a) drawAnswerUnder(u, a, placed!, theme); else delete u.ctx.canvas.dataset.answer; };
-    const answerOver = (u: uPlot) => { if (placed) drawAnswerOver(u, placed, theme, document.documentElement.dir === "rtl"); };
+    const answerUnder = (u: uPlot) => { const a = answerHere(); answered = a && answerOn(u, a, theme); if (answered) drawAnswerUnder(u, answered); else delete u.ctx.canvas.dataset.answer; };
+    const answerOver = (u: uPlot) => { if (answered) drawAnswerOver(u, answered); };
     /** the values its marks are at, and room for its words beyond them */
-    const withAnswer = (r: [number, number]): [number, number] => {
+    const withAnswer = (mn: number, mx: number): [number, number] => {
       const a = answerHere();
-      if (!a || a.axis !== "y") return r;
-      for (const p of a.page.marks.flatMap((m) => m.parts)) for (const v of p.type === "level" || p.type === "peak" ? [p.y] : p.type === "band" ? [p.lo, p.hi] : []) { r[0] = Math.min(r[0], a.y(v)); r[1] = Math.max(r[1], a.y(v)); }
+      if (!a || a.axis !== "y") return uPlot.rangeNum(mn, mx, 0.1, true) as [number, number];
+      const r: [number, number] = [mn, mx];
+      for (const p of a.page.marks.flatMap((m) => m.parts)) for (const v of p.type === "level" ? [p.y] : p.type === "peak" ? [p.y, p.from] : p.type === "band" || p.type === "corridor" ? [p.lo, p.hi] : []) { r[0] = Math.min(r[0], a.y(v)); r[1] = Math.max(r[1], a.y(v)); }
+      const air = (r[1] - r[0] || Math.abs(r[1]) || 1) * 0.05;
+      r[0] -= air; r[1] += air;
       const room = ((r[1] - r[0]) * Math.min(0.3, (30 * uiScale()) / Math.max(60, size.h)));
       return a.page.marks.some((m) => m.parts.some((p) => p.type === "peak" && p.y < p.from)) ? [r[0] - room, r[1]] : [r[0], r[1] + room];
     };
@@ -542,7 +548,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
             }
             if (!Number.isFinite(mn) || !Number.isFinite(mx)) return [0, 1];
             if (axisLabels && axisCodes.length) { mn = Math.min(mn, axisCodes[0]); mx = Math.max(mx, axisCodes[axisCodes.length - 1]); }
-            const r = withAnswer(uPlot.rangeNum(mn, mx, 0.1, true) as [number, number]);
+            const r = withAnswer(mn, mx);
             const f = laneFrac();
             if (f > 0) r[0] -= ((r[1] - r[0]) * f) / (1 - f);      // room for the state lanes at the bottom
             return (left = r);

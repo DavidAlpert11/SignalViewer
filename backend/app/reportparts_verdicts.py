@@ -18,6 +18,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 
 from app.reportparts_base import Part, table
+from app.on_the_line import DRAWN
 from svcore import verdicts as vd
 
 W: Dict[str, Dict[str, Any]] = {
@@ -774,6 +775,13 @@ def _evidence(p: Part, rids: Sequence[str], rows: List[Dict[str, Any]]):
         sig = r["signal"].split(",")[0]
         if not rid or sig not in p.store.get(rid).run.signals:
             continue
+        if r["basis"] == "requirement" and r["kind"] in DRAWN:      # LEAP C: drawn as Checks draws it, the same headline
+            from app.reportparts import _on_the_line, _verdicts
+            of = [(rid, x) for _rid, res in _verdicts(p.store, [rid], p.lang)[1] for x in res]
+            one = next((x for _, x in of if x.get("_picture") and x.get("signal") == sig and str(x["name"]).replace("m/s/s", "m/s²") == r["name"]), None)
+            if one:
+                _on_the_line(p, rid, one["_picture"], [q for q in of if q[1].get("_picture") is one["_picture"]], len(rids) > 1)
+                return
         sid = "%s/%s" % (rid, sig)
         t, _y = _sig(p.store, sid)
         if not len(t):

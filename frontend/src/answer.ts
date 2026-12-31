@@ -6,7 +6,7 @@ import { activeTab, tabHasContent, useApp } from "./store";
 import { newPlotSignal } from "./store/selectors";
 import { newTab, type Plot, type PlotSignal } from "./store/model";
 
-const SAID = new Set(["head", "sub", "text", "tickText"]);
+const SAID = new Set(["head", "sub", "text", "tickText", "said"]);
 /** The command under the answer: grey, so that one line is the subject. */
 const QUIET = "#8B949E";
 
@@ -23,8 +23,8 @@ export function shownAnswer(plot: Pick<Plot, "answer" | "signals">, checksOf: Re
   if (!plot.answer?.length) return null;
   for (const s of plot.signals) {
     const runId = s.sig.slice(0, s.sig.indexOf("/")), pages = checksOf[runId]?.answers ?? [];
-    const at = pages.findIndex((p) => p.keys.includes(plot.answer![0]));
-    if (at >= 0 && `${runId}/${pages[at].signal}` === s.sig) return { runId, page: pages[at], at, of: pages.length, signal: s };
+    const page = pages.find((p) => p.keys.includes(plot.answer![0])), like = pages.filter((p) => p.met === page?.met);
+    if (page && `${runId}/${page.signal}` === s.sig) return { runId, page, at: like.indexOf(page), of: like.length, signal: s };
   }
   return null;
 }
@@ -50,10 +50,10 @@ export function openAnswer(runId: string, page: AnswerPage): void {
     return ws;
   });
 }
-/** The next picture of the recording, or the one before. */
+/** The next picture of what was not met (of what was met, from one of those), or the one before. */
 export function stepAnswer(by: 1 | -1): void {
   const st = useApp.getState(), s = activeTab(st.ws).plots.map((p) => shownAnswer(p, st.checksOf)).find(Boolean);
-  if (s) openAnswer(s.runId, st.checksOf[s.runId].answers![(s.at + by + s.of) % s.of]);
+  if (s) openAnswer(s.runId, st.checksOf[s.runId].answers!.filter((p) => p.met === s.page.met)[(s.at + by + s.of) % s.of]);
 }
 /** The marks off, the plot stays. */
 export function closeAnswer(): void {

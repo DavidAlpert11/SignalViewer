@@ -272,6 +272,14 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                     res.update(closest=near["closest"], closestT=near["closestT"], margin=near["margin"], near=near["near"])
                 if note:
                     res["message"] = note
+            if res["status"] in ("pass", "fail"):         # where on the signal it was read, for its picture
+                from app.on_the_line import seen_range
+                part = worst if failed else near
+                if part is not None and len(t):
+                    res["seen"] = seen_range(part, wins, parts, (float(t[0]), float(t[-1])))
+                    if c.get("unit") and su and note:      # drawn in the unit it was judged in: what that does to the signal's own values
+                        z = un.convert(np.array([0.0, 1.0]) * float(c.get("scale", 1) or 1) + float(c.get("offset", 0) or 0), su, cu)
+                        res["seen"].update(scale=float(z[1] - z[0]), offset=float(z[0]))
         except (KeyError, ValueError) as e:          # a signal / state / value not in this file
             res.update(status="error", message=str(e))
         out["results"].append(res)

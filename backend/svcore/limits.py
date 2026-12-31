@@ -51,6 +51,11 @@ def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional
         if len(spans) < MAX_SPANS:
             spans.append([ta, tb])
     k = int(np.argmax(np.abs(excess)))
+    # for the picture (app/on_the_line.py): the farthest sample, the stretch it is in and all of them - each from the sample inside before it to the one after
+    r = int(np.searchsorted(starts, k, "right")) - 1
+    around = [[float(t[max(0, a - 1)]), float(t[min(len(t) - 1, b)])] for a, b in ((starts[r], ends[r]), (starts[0], ends[-1]))]
+    res.update(peak=[float(t[k]), float(y[k])] if np.isfinite(y[k]) else None, stretch=around[0], outer=around[1],
+               sides=[s for s, off in (("hi", over), ("lo", under)) if off.any()])
     res.update({"pass": False, "violations": len(starts), "timeOutside": outside, "first": float(t[starts[0]]),
                 "last": float(t[ends[-1]]) if ends[-1] < len(t) else float(t[-1]),
                 "worst": float(excess[k]), "worstT": float(t[k]), "spans": spans})

@@ -1,3 +1,4 @@
+import { openAnswer } from "../answer";
 import { countRender } from "../perf";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { api, type Template } from "../api";
@@ -121,7 +122,10 @@ export function EmptyPlotSuggestions() {
   const starting = useApp((s) => (s.starting?.tabId === activeTab(s.ws).id ? s.runs.find((r) => r.id === s.starting?.runId)?.name : undefined));
   useApp((s) => s.settingsOpen);          // (the choice below may have been changed there)
   if (starting) return <div className="plot-empty plot-empty-start" data-tour="templates"><p role="status">{t("emptyPlotStarting", { file: starting })}</p></div>;
-  const strong = compare[0]?.id ?? (chain ? null : views[0]?.id ?? quick[0]?.id);
+  // LEAP C: a recording that comes with its own requirements and did not meet them: what was found, and one press to see it on the signal
+  const judged = useApp((s) => (run ? s.checksOf[run.id] : undefined));
+  const failed = judged?.results.filter((r) => r.status === "fail").length ?? 0, picture = judged?.answers?.find((p) => !p.met);
+  const strong = failed ? undefined : compare[0]?.id ?? (chain ? null : views[0]?.id ?? quick[0]?.id);
   const alwaysView = () => {
     useApp.setState({ settingsOpen: true, settingsSection: "work" });
     // the row itself, once the section is laid out
@@ -133,12 +137,20 @@ export function EmptyPlotSuggestions() {
   };
   return (
     <div className="plot-empty plot-empty-start" data-tour="templates">
-      <p>{t("emptyPlotStart")}</p>
+      {run && judged?.file && failed > 0 && (
+        <div className="empty-answer" data-failed={failed}>
+          <p className="empty-answer-from">{t("olAgainst", { file: run.name, checks: judged.file.slice(Math.max(judged.file.lastIndexOf("/"), judged.file.lastIndexOf("\\")) + 1) })}</p>
+          <p className="empty-answer-said">{picture && picture.checks.length === failed ? picture.head : t("olFailed", { k: failed, n: judged.results.filter((r) => r.status !== "waived").length })}</p>
+          {picture ? <button className="btn primary" onClick={() => openAnswer(run.id, picture)}>{t("olShow")}</button>
+            : <button className="btn primary" onClick={() => useApp.setState({ panel: "log" })}>{t("olWhich")}</button>}
+        </div>
+      )}
+      <p>{t(failed ? "emptyPlotElse" : "emptyPlotStart")}</p>
       {fitOf && run && (
         <div className="tpl-chips-row tpl-chips">
           <TemplateChips picks={compare} strong={strong} />
           {chain && (
-            <button className={`chipbtn empty-map${compare.length ? "" : " strong"}`} title={t("fndGncHint")}
+            <button className={`chipbtn empty-map${compare.length || failed ? "" : " strong"}`} title={t("fndGncHint")}
               onClick={() => { askNow(); markFound(run.id, "gnc"); void runFind("gnc", run); }}>
               {t("emptyMapCheck")}
             </button>

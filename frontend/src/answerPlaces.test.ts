@@ -5,17 +5,17 @@ import { covers, place, type PlotGeom } from "./answerPlaces";
 
 /** A step response from t = 1 (0 to 1, up to 1.2, settled at 2.73), as the homework example's. */
 const y = (t: number) => (t < 1 ? 0 : 1 - Math.exp(-2.05 * (t - 1)) * (Math.cos(4 * (t - 1)) + 0.51 * Math.sin(4 * (t - 1))));
-const PAGE: AnswerPage = { keys: ["a", "b"], checks: [0, 1], signal: "y", ref: "u", scale: 1, offset: 0, view: [0.65, 3.77], head: "", sub: "", marks: [
-  { key: "a", kind: "overshoot", parts: [{ type: "level", y: 1.1, a: 1.11, b: 5, text: "limit 10 %" }, { type: "over", y: 1.1, side: 1, a: 1.54, b: 1.97 },
+const PAGE: AnswerPage = { keys: ["a", "b"], checks: [0, 1], met: false, signal: "y", ref: "u", scale: 1, offset: 0, view: [0.65, 3.77], head: "", sub: "", marks: [
+  { key: "a", kind: "overshoot", ok: false, parts: [{ type: "level", y: 1.1, spans: [[1.11, 5]], text: "limit 10 %" }, { type: "over", y: 1.1, side: 1, spans: [[1.54, 1.97]] },
     { type: "peak", t: 1.785, y: y(1.785), from: 1, text: "Overshoots by 20.2 %" }] },
-  { key: "b", kind: "settle", parts: [{ type: "band", lo: 0.98, hi: 1.02, a: 1, b: 5, text: "settled: within 2 %" },
+  { key: "b", kind: "settle", ok: false, parts: [{ type: "band", lo: 0.98, hi: 1.02, a: 1, b: 5, text: "settled: within 2 %" },
     { type: "span", a: 1, b: 2.73, tick: 2.5, text: "Settles after 1.73 s", tickText: "limit 1.5 s" }] }] };
 
 /** A plot of w x h px with those lines drawn from [t0, t1] x [v0, v1]; `flip`: a step down. */
 function geom(w: number, h: number, o: { view?: [number, number]; flip?: boolean; d?: number } = {}): PlotGeom {
   const box = { left: 50, top: 10, width: w, height: h }, [t0, t1] = o.view ?? PAGE.view, [v0, v1] = [-0.15, 1.45], step = 4;
   const x = (t: number) => box.left + ((t - t0) / (t1 - t0)) * w, Y = (v: number) => box.top + (o.flip ? v - v0 : v1 - v) / (v1 - v0) * h;
-  const lines = [y, (t: number) => (t < 1 ? 0 : 1)].map((f) => Array.from({ length: Math.ceil(w / step) }, (_, k): [number, number] => {
+  const lines = [(t: number) => (t < 1 ? 0 : 1), y].map((f) => Array.from({ length: Math.ceil(w / step) }, (_, k): [number, number] => {
     const at = (px: number) => t0 + (px / w) * (t1 - t0), a = at(k * step), b = at((k + 1) * step), ys = [0, 0.25, 0.5, 0.75, 1].map((q) => Y(f(a + q * (b - a))));
     return [Math.min(...ys), Math.max(...ys)];
   }));

@@ -4,7 +4,7 @@
     {"pass": bool, "value": float | None, "limit": float, "at": float | None, "message": str}
 
 `value` is the measured quantity (seconds, %, units), `limit` what it may be, `at` the time worth looking at. `seen` (settle,
-overshoot): where on the signal the answer was read - times and values, for the picture (app/on_the_line.py).
+overshoot, track): where on the signal the answer was read - times and values, for the picture (app/on_the_line.py).
 
 Kinds (a checks file's entry, beside "signal"; target = a number, or "ref": another signal whose final value in the
 window is the target):
@@ -185,12 +185,19 @@ def track(t, y, tr, yr, abs_tol: float = 0.0, pct: float = 0.0) -> Dict[str, Any
     bad = err > tol
     k = int(np.argmax(err - tol))
     limit = float(abs_tol) if not pct else float(tol[k])
+    far = k if bad.any() else int(np.argmax(err))        # met: the farthest it was; not met: the farthest beyond what is allowed there
+    seen = {"from": float(t[0]), "to": float(t[-1]), "abs": float(abs_tol), "pct": float(pct), "tol": float(tol[far]), "peak": [float(t[far]), float(y[far])],
+            "ref": float(ref[far]), "outer": _outer(t, bad), "stretch": None}
     if not bad.any():
-        return _verdict(True, float(err.max()), limit, None, f"follows its reference within the tolerance (largest error {_f(err.max())})")
+        return _verdict(True, float(err.max()), limit, None, f"follows its reference within the tolerance (largest error {_f(err.max())})", seen)
+    inn = np.flatnonzero(~bad)                           # the stretch the farthest is in, from the sample inside before it to the one after
+    j = int(np.searchsorted(inn, k))
+    seen["stretch"] = [float(t[inn[j - 1]] if j else t[0]), float(t[inn[j]] if j < len(inn) else t[-1])]
     first = float(t[np.flatnonzero(bad)[0]])
     out_s = float(np.sum(np.diff(t, append=t[-1])[bad]))
+    seen["out"] = out_s
     return _verdict(False, float(err[k]), limit, float(t[k]), f"off its reference by up to {_f(err[k])} at {_f(t[k])} s "
-                    f"(tolerance {_f(tol[k])}); outside for {_f(out_s)} s from {_f(first)} s")
+                    f"(tolerance {_f(tol[k])}); outside for {_f(out_s)} s from {_f(first)} s", seen)
 
 
 def moment(t, y, cond: Dict[str, Any]) -> Optional[float]:

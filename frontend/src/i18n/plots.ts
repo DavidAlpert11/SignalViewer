@@ -402,6 +402,7 @@ export const en = {
   toTabArrow: "→ {name}",                          // a tab to move a plot to (WC: points to the name in RTL)
   // LEAP C: the answer drawn on the signal
   olLabel: "What was found", olAgainst: "{file} against {checks}", olPrev: "The one before", olNext: "The next one", olAt: "{k} of {n}",
-  olClose: "Take the marks off (the plot stays)", olShow: "Show it on the signal",
+  olClose: "Take the marks off (the plot stays)", olShow: "Show it on the signal", olWhich: "Show which",
+  olFailed: "{k} of {n} requirements are not met",
   plotInfinite: "{n} infinite values are not drawn",   // RB-1: +/-inf left out of the lines and of the value axis
 };

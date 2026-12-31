@@ -715,7 +715,9 @@ async def run_checks_file(run_id: str, lang: Optional[str] = None):
     res = await asyncio.to_thread(run_checks, path, checks, store, run_id)
     if not any(r["status"] in ("pass", "fail") for r in res["results"]):
         return {"file": None, "results": []}         # a folder's checks file made for other recordings
-    from app.on_the_line import answers
+    from app.on_the_line import answers, card
+    for r, c in zip(res["results"], checks):
+        r["said"] = card(r, c, lang)
     return {**res, "file": cf, "answers": answers(res["results"], checks, lang)}      # times as on the plots: the store's signals carry the offset
 
 
