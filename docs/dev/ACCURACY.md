@@ -128,3 +128,18 @@ What misses, the smallest example:
 | T3 | CSV of 1.02 GB: zoom and pan, 95 % of the answers (median 395 ms, slowest 582 ms): 487 ms | 200 ms | **MISS** |
 | T4 | memory, end against start (120 files opened and closed, 3840 zooms and pans): 1744 -> 1770 MB: +1 % | +20 % | ok |
 | T4 | answer time (95th of a round), end against start: 25 -> 28 ms: +12 % | +20 % | ok |
+
+### 2026-12-31, commit 7cb1a92, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 3.3 at the start, rows 5,12
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 5 | frequency, in bins: 0.5 bin | 0.5 bin | ok |
+| 5 | amplitude on a bin: 0.0477 % | 1 % | ok |
+| 5 | amplitude off a bin (Hann): the peak as it is said: 0.341 % | 2 % | ok |
+| 5 | (said, not judged) amplitude off a bin, the drawn bin: 15.2 % | - | ok |
+| 12 | planted faults the line says (its first item or the three after): 97.3 % (noise 100/100, walk 100/100, wave 92/100; by length 1 sample: 34/37, 2-10: 90/92, 11-50: 65/68, 51-300: 103/103; named first 292, anywhere in its list 292) | 95 % | ok |
+| 12 | quiet recordings it speaks of: 0.0 % (noise 0/100, walk 0/100, wave 0/100) | 1 % | ok |
+
+**The measure of row 5 was changed after a miss** (2026-12-31, by the manager of the round): the limit speaks of "the window's correction", which the app now applies to the peak it says (`svcore/ops.spectrum_peak`), and the run judged the drawn bin without it (15.2 % off a bin, the first run above). The peak as it is said is judged; the drawn bin stays in the output as *said, not judged*. The limit is the same.
+
+Row 12 on seeds nothing was tuned on (the same commit, every seed of `tools/accuracy.py` plus 91,000,000): found 98.0 %, quiet recordings spoken of 0.0 %. Not inside the limit's families and so not judged: noise with heavy tails (Student t, 5 degrees) is still spoken of in about 13 of 100 one-signal recordings, and noisy random steps in 1 of 100.
