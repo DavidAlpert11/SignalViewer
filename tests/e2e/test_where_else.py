@@ -63,6 +63,12 @@ def test_found_in_both_files_stepped_kept_and_undone(pg, lang):
     pg.wait_for_function("window.__sv.state().whereElse.at === 0 && Math.abs(window.__sv.state().cursor.t1 - 10) < 0.1")
     pg.click(".we-next")
     pg.wait_for_function("window.__sv.state().whereElse.at === 1")
+    # a place in the other file, whose line was not on the screen: it is added, once, and Undo takes it back
+    lines = "window.__sv.state().ws.tabs[0].plots[0].signals.map(s => s.sig)"
+    for _ in range(4):
+        pg.keyboard.press("]")
+    pg.wait_for_function(f"{lines}.length === 2")
+    pg.wait_for_function("window.__sv.state().whereElse.at === 1")
     assert pg.locator(".tl-event.place").count() == 4
     # the slider: stricter leaves fewer (the marked one always stays)
     pg.fill(".we-slider input", "0.95")
@@ -71,6 +77,11 @@ def test_found_in_both_files_stepped_kept_and_undone(pg, lang):
     pg.fill(".we-slider input", "0.75")
     pg.wait_for_function("document.querySelectorAll('.tl-event.place').length === 4")
     assert 1 <= strict <= 4
+    # ] and [ still step while the slider has the focus
+    pg.locator(".we-slider input").focus()
+    at = S(pg, "s.whereElse.at")
+    pg.keyboard.press("]")
+    pg.wait_for_function(f"window.__sv.state().whereElse.at !== {at}")
     pg.screenshot(path=f"/tmp/send/where_{lang}.png")
     # keep as a check: a condition of the session and a check beside the files
     assert pg.inner_text(".we-keep") == keep
@@ -99,7 +110,17 @@ def test_found_in_both_files_stepped_kept_and_undone(pg, lang):
             break
         pg.wait_for_timeout(100)
     assert os.path.exists(checks)
-    os.remove(checks)
+    # the condition deleted: the check is offered out of the file
+    pg.evaluate("window.__sv.setState({ panel: 'investigate', whereElse: null })")
+    pg.locator(".cond-more").first.click()
+    menu_item(pg, "Delete" if lang == "en" else "מחיקה")
+    pg.locator(".toast button", has_text="Take it out" if lang == "en" else "להוציא אותה").click()
+    for _ in range(50):
+        if not os.path.exists(checks):
+            break
+        pg.wait_for_timeout(100)
+    assert not os.path.exists(checks)
+    assert not S(pg, "Object.keys(s.ws.shapes || {})")
 
 
 def test_several_lines_and_a_straight_one(pg):
