@@ -303,3 +303,59 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist-pypi
+
+  # TEMPORARY (agent/build-fast): what PyInstaller collects from an environment pip made, and from one uv made. Taken out before main
+  compare-pip-uv:
+    needs: [plan, ui, tex-bundle, updates-windows, updates-linux, updates-macos, all]
+    if: ${{ !cancelled() }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.11" }
+      - uses: actions/download-artifact@v7
+        with: { name: ui, path: frontend/dist }
+      - uses: actions/download-artifact@v7
+        with: { name: tex-bundle, path: backend/app/tex }
+      - run: python tools/get_tectonic.py
+      - name: pip
+        run: |
+          python -m pip install --upgrade pip
+          pip install -q -r requirements.txt -r requirements-dev.txt pyinstaller
+          pip freeze --all > "$RUNNER_TEMP/pip.txt"
+          pyinstaller SignalViewer.spec --noconfirm --distpath build/pip --workpath build/pip-work --log-level ERROR
+          pip freeze > "$RUNNER_TEMP/gone.txt"
+          pip uninstall -q -y -r "$RUNNER_TEMP/gone.txt"
+      - name: uv
+        run: |
+          python -m pip install --upgrade pip uv==0.14.0
+          uv pip install -q --system -r requirements.txt -r requirements-dev.txt pyinstaller
+          pip freeze --all > "$RUNNER_TEMP/uv.txt"
+          pyinstaller SignalViewer.spec --noconfirm --distpath build/uv --workpath build/uv-work --log-level ERROR
+      - name: The two side by side
+        run: |
+          echo "versions that differ:"; diff "$RUNNER_TEMP/pip.txt" "$RUNNER_TEMP/uv.txt" || true
+          python - <<'PY'
+          import hashlib, os
+          def tree(top):
+              out = {}
+              for here, _d, files in os.walk(top):
+                  for f in files:
+                      p = os.path.join(here, f)
+                      with open(p, "rb") as h:
+                          out[os.path.relpath(p, top).replace(os.sep, "/")] = (os.path.getsize(p), hashlib.sha256(h.read()).hexdigest()[:12])
+              return out
+          a, b = tree("build/pip"), tree("build/uv")
+          print(f"COMPARE pip {len(a)} files {sum(s for s, _ in a.values())} bytes; uv {len(b)} files {sum(s for s, _ in b.values())} bytes")
+          for p in sorted(a.keys() | b.keys()):
+              if a.get(p) != b.get(p):
+                  print("DIFFERS", p, a.get(p), b.get(p))
+          PY
