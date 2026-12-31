@@ -406,7 +406,7 @@ def row6(ctx):
             cases.append(("bandpass", {"f1": fc / 20, "f2": fc}))
         for op, params in cases:
             if op == "bandpass":                          # its card is a formula
-                _, y = ctx.app.derive("expr", [f"{rid}/x"], {"expr": f"bandpass(v1, {params['f1']}, {params['f2']})"})
+                _, y = ctx.app.derive("expr", [f"{rid}/x"], {"expr": f"bandpass(v0, {params['f1']}, {params['f2']})"})
             else:
                 _, y = ctx.app.derive(op, [f"{rid}/x"], params)
             g, p = _fit(t, y, fc)
@@ -811,13 +811,16 @@ def row15(ctx):
     a = np.cumsum(rng.uniform(-100, 100, n))
     rid = ctx.app.push("row15_angles", t, {"a [deg]": a, "r [rad]": np.radians(a)})
     turn = lambda v, full=360.0: (v + full / 2) % full - full / 2                              # noqa: E731
-    wrapped = ctx.app.derive("wrap360", [f"{rid}/a [deg]"])[1]
+    # the angle cards are formulas (svcore/operations/angles.py): the same formula on the signal
+    def formula(f, sid):
+        return ctx.app.derive("expr", [sid], {"expr": f"{f}(v0)"})[1]
+    wrapped = formula("wrap360", f"{rid}/a [deg]")
     angle = {"wrap to 0..360": np.abs(turn(wrapped - a)) + np.where((wrapped >= 0) & (wrapped < 360), 0, 1),
-             "wrap to ±180": np.abs(turn(ctx.app.derive("wrap180", [f"{rid}/a [deg]"])[1] - a)),
-             "radians to degrees": np.abs(ctx.app.derive("todeg", [f"{rid}/r [rad]"])[1] - a),
-             "degrees to radians": np.degrees(np.abs(ctx.app.derive("torad", [f"{rid}/a [deg]"])[1] - np.radians(a)))}
+             "wrap to ±180": np.abs(turn(formula("wrap180", f"{rid}/a [deg]") - a)),
+             "radians to degrees": np.abs(formula("deg", f"{rid}/r [rad]") - a),
+             "degrees to radians": np.degrees(np.abs(formula("rad", f"{rid}/a [deg]") - np.radians(a)))}
     rid2 = ctx.app.push("row15_unwrap", t, {"w [deg]": turn(a)})
-    u = ctx.app.derive("unwrap", [f"{rid2}/w [deg]"])[1]
+    u = formula("unwrap", f"{rid2}/w [deg]")
     angle["unwrap"] = np.abs((u - u[0]) - (a - a[0]))
     for what, e in angle.items():
         checks.append(worst(f"angles, {what}", e, 1e-6, " deg", examples=[f"{v!r} deg" for v in a]))
