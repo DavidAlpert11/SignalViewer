@@ -1,9 +1,12 @@
 """What leaves a signal's own movement and comes back (svcore/stands_out.py, read by svcore/overview.py), and when a wave is
 news. Small and seeded; the 300 + 300 recordings of docs/dev/ACCURACY.md row 12 are tools/accuracy.py's."""
+import tracemalloc
+
 import numpy as np
 import pytest
 
 from svcore import stands_out
+from svcore.alongside import beside
 from svcore.autocheck import oscillation
 from svcore.overview import scan
 
@@ -82,3 +85,16 @@ def test_a_wave_is_news_when_it_changes_not_when_it_goes_on():
     late = 0.05 * r.standard_normal(len(T)) + np.where(T > 30, np.sin(2 * np.pi * 0.7 * T), 0.0)
     begins = oscillation("x", T, late, {"anyOsc": 30.0})
     assert begins and "steady" not in begins["vals"] and 25 <= begins["t"] <= 35, begins
+
+
+def test_a_long_signal_is_not_held_several_times_over():
+    """20 million samples x 6 took 2.9 GB to say their line: the scan and the look beside a finding copied whole signals."""
+    n = 1_000_000
+    t, y = np.arange(n) / 1000, 10 + np.random.default_rng(5).standard_normal(n)
+    for read, most in ((lambda: scan("x", t, y, False), 3.0), (lambda: beside(t, y, 100.0, 102.0), 2.0)):
+        tracemalloc.start()
+        try:
+            read()
+            assert tracemalloc.get_traced_memory()[1] < most * y.nbytes
+        finally:
+            tracemalloc.stop()
