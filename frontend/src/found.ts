@@ -213,20 +213,30 @@ const placedAlready = (run: RunInfo) => {
   return cands.length > 0 && !cands.some((c) => c.origin);
 };
 
-/** The check's answer on a map that was drawn before it: what the heights are above, the receiver it speaks of, the pair it compares. */
-async function settleRunMap(run: RunInfo, ch: ChainResult, tabId: string): Promise<void> {
-  const plotNow = () => useApp.getState().ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.objects?.length);
+/** The map in a tab (undefined: the tab was closed, or its map emptied, meanwhile). */
+const mapIn = (tabId: string) => useApp.getState().ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.objects?.length);
+const pairOf = (p: Plot) => JSON.stringify([p.primaryObject, p.relatedObjects]);
+
+/** The check's answer on a map that was drawn before it: what the heights are above, the receiver it speaks of, the pair it compares.
+ *  `drawn`: the map as it was drawn - what a person changed on it since stays as they left it. */
+async function settleRunMap(run: RunInfo, ch: ChainResult, tabId: string, drawn: Plot): Promise<void> {
+  const plotNow = () => mapIn(tabId);
   const plot = plotNow();
-  if (!plot) return;                                       // closed, or emptied, meanwhile
+  if (!plot) return;
   const cands = detectObjects(run).candidates.filter(addable), { objs, ref } = shownFirst(run, cands, ch);
   // only what the answer speaks of and the first picture had not: an object a person took off meanwhile is not put back
   const before = new Set(shownFirst(run, cands, null).objs), more = objs.filter((c) => !before.has(c) && !isAdded(c, plot, derivedSignals()));
   if (more.length) await addFoundObjects(more, plot.id);
-  if (!plotNow()) return;
-  pairRefNav(plot.id, cands, ref, ch.answer?.nav[0]?.name);
+  const now = plotNow();
+  if (!now) return;
+  if (pairOf(now) === pairOf(drawn)) pairRefNav(plot.id, cands, ref, ch.answer?.nav[0]?.name);
   const ref0 = ch.answer?.heights?.ref;
   if (ref0 === "home" || ref0 === "ground") useApp.getState().commit((ws) => {
-    for (const o of ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.id === plot.id)?.objects ?? []) if (o.lat.startsWith(`${run.id}/`)) { if (ref0 === "home") o.altRef = "home"; else o.alt = null; }
+    for (const o of ws.tabs.find((x) => x.id === tabId)?.plots.find((p) => p.id === plot.id)?.objects ?? []) {
+      const was = drawn.objects?.find((x) => x.id === o.id);
+      if (!o.lat.startsWith(`${run.id}/`) || (was && (was.alt !== o.alt || was.altRef !== o.altRef))) continue;
+      if (ref0 === "home") o.altRef = "home"; else o.alt = null;
+    }
     return ws; });
 }
 
@@ -290,14 +300,20 @@ async function endToEnd(run: RunInfo) {
   const st = useApp.getState();
   const L = st.lang;
   // AF2: the kind the map's objects were set to judges the chain, as a report's [[profile X]] does
-  const asked = chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs)))).catch(() => null);
+  // (the answer is put where the line reads it as part of the question itself: whoever waits for the check finds it there)
+  const asked = chainAsked(run.id, api.chain(run.id, L, chainOpts(st.autoEvents), undefined, mapProfile(mapKinds(st.ws.tabs))).then((res) => {
+    if (useApp.getState().runs.some((r) => r.id === run.id)) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res } } }));
+    return res;
+  })).catch(() => null);
   // 2.0: the picture does not wait for the check (seconds on a long run): it is drawn at once, and the answer is put on it when it comes
   const early = placedAlready(run) ? await drawRunMap(run, null) : null;
+  const drawn = early ? mapIn(early) : undefined;
+  if (early) useApp.setState((s) => (s.starting?.runId === run.id ? { starting: null } : {}));      // there is a picture: nothing is "being prepared"
   const ch: ChainResult | null = await asked;
   if (!useApp.getState().runs.some((r) => r.id === run.id)) return;      // closed meanwhile
-  if (ch) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang: L, version: run.version ?? "", res: ch } } }));
-  if (early && ch) await settleRunMap(run, ch, early);
-  const mapTab = early ?? await drawRunMap(run, ch);
+  if (early && ch && drawn) await settleRunMap(run, ch, early, drawn);
+  // a map drawn early and closed, emptied or undone meanwhile is what the person wanted: it is not drawn again
+  const mapTab = early ? (mapIn(early) ? early : null) : await drawRunMap(run, ch);
   // a person who went to another tab meanwhile - of this recording or another - is not brought back: the tabs are made, and stand.
   // Where they are is asked right before tabs are made, not remembered from earlier: they may have gone on from there
   const here = () => activeTab(useApp.getState().ws).id;
@@ -305,23 +321,25 @@ async function endToEnd(run: RunInfo) {
   const theirs = () => { moved ||= here() !== mine; return moved ? here() : null; };
   let kept: string | null = null, made = false;
   await navigationCheck(run, ch, () => { made = true; kept = theirs(); });
-  if (kept) actions.switchTab(kept);
+  const back = (id: string | null) => { if (id && useApp.getState().ws.tabs.some((x) => x.id === id)) actions.switchTab(id); };
+  if (kept) back(kept);
   else if (made) mine = here();
   const tabs = ch ? chainTabs(ch, (k) => { const w = `chkIs_${k}`, s = translate(L, w as TKey); return s === w ? "" : s; }) : [];
   if (ch && tabs.length) await turnsDrawn(tabs, ch);
   const go = theirs() ?? mapTab;
   if (ch && tabs.length) actions.plotTabs(tabs);
   else endToEndByNames(run);
-  if (go) actions.switchTab(go);
+  if (!ch) useApp.getState().toast({ kind: "error", text: translate(L, "gncCheckFailed") });
+  back(go);
   // IN1: the site the mission is judged against - its bodies and points to inspect on every map
   if (ch?.site?.places.length) actions.addPlaces(ch.site.places, "session", true);
   if (ch?.site?.error) useApp.getState().toast({ kind: "error", text: translate(L, "gncSiteError", { e: ch.site.error }) });
   // N16b: a recording that ends in the air: its fall to the ground is a prediction nobody recorded - offered, not drawn (Tools, Ctrl+K: fallOffers)
   // IN6: the mission's coverage and clearance as signals - last, so the maps above stay in the chain's own tabs
   if ((ch?.site?.file || ch?.site?.placed?.length) && ch.stages.mission) await missionSignals(run, ch.site, ch.stages.mission.elements);
-  void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then((evs) => {
+  void import("./autoEvents").then((m) => m.autoEventsOf(run.id)).then(() => {
     const now = useApp.getState();
-    if (!ch) { now.toast({ kind: "info", text: translate(L, "gncDone", { n: evs.length }) }); return; }
+    if (!ch) return;                                  // (said above: the check could not be made)
     // what was found is said over the tabs, from one list; counts of another kind here would say something else
     now.toast({ kind: "info", text: translate(L, "gncChainDone"),
       action: { label: translate(L, "gncChainReport"), run: () => { void import("./reportReady").then((m) => m.openAutoReport("chain")); } } });

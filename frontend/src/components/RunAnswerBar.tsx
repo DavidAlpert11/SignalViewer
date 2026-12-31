@@ -33,11 +33,16 @@ export default function RunAnswerBar() {
     let gone = false;
     setWait(run.id);
     const done = () => { if (!gone) setWait(null); };
-    const other = chainOnItsWay(run.id);                   // the opening asked already, and puts the answer where this line reads it
-    if (other) void other.then(done);
-    else chainAsked(run.id, api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents))).then((res) => {
-      if (!gone) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang, version: run.version ?? "", res } } }));
-    }).catch(() => { /* the tab stands without its line */ }).finally(done);
+    const version = run.version ?? "";
+    // a check on its way (the opening's) is waited for; it may have been asked in another language, or before the file was read again
+    const ask = async () => {
+      await chainOnItsWay(run.id);
+      const at = useApp.getState().chainOf[run.id];
+      if (gone || (at?.lang === lang && at.version === version)) return;
+      const res = await chainAsked(run.id, api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents)));
+      if (!gone) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang, version, res } } }));
+    };
+    void ask().catch(() => { /* the tab stands without its line */ }).finally(done);
     return () => { gone = true; };
     // the run object is made anew at every refresh of the list: its id and version say when to ask again
     // eslint-disable-next-line react-hooks/exhaustive-deps

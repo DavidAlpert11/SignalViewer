@@ -1,7 +1,7 @@
 import { countRender } from "../perf";
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { api, type Template } from "../api";
-import { tabHasContent, useApp } from "../store";
+import { activeTab, tabHasContent, useApp } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { fits as templateFits, tx } from "../templates";
@@ -73,7 +73,8 @@ export function EmptyPlotSuggestions() {
   const t = useT();
   const suggested = useApp((s) => s.startCard?.template?.id ?? null);
   const picks = useTemplatePicks(suggested);
-  const starting = useApp((s) => s.runs.find((r) => r.id === s.starting)?.name);
+  // on the tab the view is being made on, and no other
+  const starting = useApp((s) => (s.starting?.tabId === activeTab(s.ws).id ? s.runs.find((r) => r.id === s.starting?.runId)?.name : undefined));
   if (starting) return <div className="plot-empty plot-empty-start" data-tour="templates"><p role="status">{t("emptyPlotStarting", { file: starting })}</p></div>;
   return (
     <div className="plot-empty plot-empty-start" data-tour="templates">

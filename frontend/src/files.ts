@@ -636,6 +636,12 @@ export async function confirmReplaceWork(): Promise<boolean> {
   return confirmAsk(translate(st.lang, "openOverUnsavedTitle"), translate(st.lang, "openOverUnsaved"), translate(st.lang, "openOverUnsavedOk"), true);
 }
 
+/** The file a typed or pasted path names, among what completes it: the name as written; in a Windows path, whatever its letter case. */
+export function fileAt<T extends { name: string; path: string; dir: boolean }>(text: string, items: T[]): T | undefined {
+  const name = text.split(/[\\/]/).pop() ?? "";
+  const files = items.filter((x) => !x.dir);
+  return files.find((x) => x.name === name) ?? files.find((x) => x.path.includes("\\") && x.name.toLowerCase() === name.toLowerCase());
+}
 /** RB-1: one notice when a file was made by a newer Signal Viewer - it opens, without what this version does not know. */
 export function sayNewerFile(newer?: { version: number; reads: number } | null) {
   if (!newer) return;

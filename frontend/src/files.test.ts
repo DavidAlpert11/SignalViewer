@@ -1,6 +1,7 @@
 // T1: sessions - old files keep opening (names of 1.20 logs, missing files, optional fields)
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, it, test, vi } from "vitest";
 import { initialWorkspace, useApp } from "./store";
+import { fileAt } from "./files";
 import { reset, run } from "./test/fixtures";
 
 const restored = run("r1", ["ATT.Yaw [deg]", "BARO.Alt"], { format: "bin" });
@@ -138,5 +139,19 @@ describe("faultyNotes (P3: one message type written with the wrong length)", () 
   });
   test("a clean report: nothing", () => {
     expect(faultyNotes({}, "en")).toEqual([]);
+  });
+});
+
+describe("the file a typed path names", () => {
+  const items = [{ name: "Run.CSV.d", path: "C:\\x\\Run.CSV.d\\", dir: true }, { name: "Run.csv", path: "C:\\x\\Run.csv", dir: false }];
+  it("is found by its name, and in a Windows path whatever the letter case", () => {
+    expect(fileAt("C:\\x\\Run.csv", items)?.name).toBe("Run.csv");
+    expect(fileAt("c:/x/RUN.CSV", items)?.name).toBe("Run.csv");
+    expect(fileAt("~/x.csv", [{ name: "x.csv", path: "/home/a/x.csv", dir: false }])?.path).toBe("/home/a/x.csv");
+  });
+  it("is nothing where nothing of that name is: another letter case elsewhere, a folder, a path that ends in a separator", () => {
+    expect(fileAt("/home/a/X.CSV", [{ name: "x.csv", path: "/home/a/x.csv", dir: false }])).toBeUndefined();
+    expect(fileAt("C:\\x\\Run.CSV.d", items)).toBeUndefined();
+    expect(fileAt("C:\\x\\", items)).toBeUndefined();
   });
 });

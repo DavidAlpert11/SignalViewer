@@ -802,6 +802,24 @@ def terrain_version() -> int:
     return _terrain_version
 
 
+def heights_stored() -> None:
+    """A Terrain Tile was written to the tile cache (app/tiles.py, whoever asked for it)."""
+    global _terrain_version
+    _terrain_version += 1
+
+
+def ground_version() -> tuple:
+    """What the ground's heights are made of now, without reading any of them - a part of the key of what was worked out over them. A tile
+    stored, or a .hgt file of the person's put, changed or taken away, is another value; reading them is not. (The packs are read once.)"""
+    folder = elevation_folder()
+    try:
+        with os.scandir(folder) as it:
+            files = sorted((e.name, e.stat().st_mtime, e.stat().st_size) for e in it if _hgt_key(e.name))
+    except OSError:
+        files = []
+    return (_terrain_version, folder, tuple(files))
+
+
 def ground_online() -> bool:
     return _ground_online
 
@@ -961,11 +979,8 @@ def _tr_fetch_later(z: int, x: int, y: int) -> None:
         _TR_PENDING.add((z, x, y))
 
     def run():
-        global _terrain_version
         try:
-            got = tiles.tile("terrarium", z, x, y)          # the cache, the policy, the fetch: one place
-            if got:
-                _terrain_version += 1
+            tiles.tile("terrarium", z, x, y)                # the cache, the policy, the fetch: one place (it says when it stored)
         finally:
             with _TR_LOCK:
                 _TR_PENDING.discard((z, x, y))

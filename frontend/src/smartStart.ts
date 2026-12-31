@@ -1,5 +1,5 @@
 import { api, type HealthFinding, type Template } from "./api";
-import { tabHasContent, useApp } from "./store";
+import { activeTab, tabHasContent, useApp } from "./store";
 import { announceOpened, applyTemplate, askableRecordings, defaultTabIdx, expand, fits, rankTemplates } from "./templates";
 import { askRecordings, type RecordingChoice } from "./whichRecordings";
 import type { Golden } from "./judge";
@@ -36,8 +36,9 @@ export const openView = (): OpenView => { const v = getPref("sv3.openView"); ret
 /** `quick`: a file no view fits opens with the Quick look (an example always does). */
 export async function offerStart(runId: string, files = 1, auto = false, chain = false, quick = !chain || openView() !== "fit") {
   if (!auto) return offer(runId, files, auto, chain, quick);
-  useApp.setState({ starting: runId });
-  try { await offer(runId, files, auto, chain, quick); } finally { if (useApp.getState().starting === runId) useApp.setState({ starting: null }); }
+  const mine = { runId, tabId: activeTab(useApp.getState().ws).id };
+  useApp.setState({ starting: mine });
+  try { await offer(runId, files, auto, chain, quick); } finally { if (useApp.getState().starting === mine) useApp.setState({ starting: null }); }
 }
 
 async function offer(runId: string, files: number, auto: boolean, chain: boolean, quickToo: boolean) {
@@ -59,7 +60,7 @@ async function offer(runId: string, files: number, auto: boolean, chain: boolean
   try {
     const r = await api.templates();
     const all = [...r.builtin, ...r.templates];
-    const fitOf = await fits(all, useApp.getState().runs);
+    const fitOf = await fits(all, [run]);      // this file's own: a map "fits" no plain file for the run open beside it
     // RV5: a template made for other formats (an ArduPilot view for a .bin) is not the first thing a CSV
     // with similar names is offered - its own position on the map, if it has one, is
     const forMe = (x: Template) => x.slots.every((sl) => !sl.formats?.length || sl.formats.includes(run.format));
@@ -122,8 +123,8 @@ export async function openSuggested(card: StartCard, asked = true) {
     const t = all.find((x) => x.id === card.template!.id);
     if (!t) return;
     const b = await api.bindTemplate(t, all, card.runId);
-    // MR8: other recordings open too - on which ones (this file's preselected)
-    const cands = askableRecordings(t, all, useApp.getState().runs, b.slots[0]?.counts);
+    // MR8: other recordings open too - on which ones (this file's preselected). A view the app opens by itself is this file's: no question
+    const cands = asked ? askableRecordings(t, all, useApp.getState().runs, b.slots[0]?.counts) : null;
     const on = cands && cands.length > 1 ? await askRecordings({ preselect: card.runId, candidates: cands }) : undefined;
     if (on === null) return;
     const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all), on ? { on } : {});     // U1: no question here

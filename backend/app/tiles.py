@@ -269,6 +269,8 @@ def tile(src: str, z: int, x: int, y: int, deep: bool = False, size: int = 256, 
         with open(tmp, "wb") as f:
             f.write(data)
         os.replace(tmp, path)
+        if src == "terrarium" and data != cached:
+            basemap.heights_stored()
         return data, media
     except Exception:
         with _lock:
