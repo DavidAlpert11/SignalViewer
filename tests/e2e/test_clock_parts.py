@@ -80,6 +80,26 @@ def test_a_file_whose_time_starts_again(pg):                                   #
     pg.click(".cp-compare")
     pg.wait_for_function(f"{RUNS}.length === 3")
     pg.locator(".toast", has_text="each from 0").wait_for()
+    # (a part closed by mistake comes back as itself, not in another part's place)
+    pg.locator(".toast button", has_text="Undo").last.wait_for()
+    pg.evaluate("window.__sv.setState({ panel: 'data' })")
+    pg.locator(".run-head", has_text="part 3").click(button="right")
+    menu_item(pg, "Close")
+    pg.wait_for_function(f"{RUNS}.length === 2")
+    _undo(pg)
+    pg.wait_for_function(f"{RUNS}.length === 3")
+    pg.wait_for_function(f"{RUNS}.map(r => r.name).sort().join() === 'restarts.csv · part 1,restarts.csv · part 2,restarts.csv · part 3'")
+    pg.wait_for_function("window.__sv.state().busy === 0")
+
+
+def test_undo_of_compare_by_the_keys(pg):                                       # noqa: F811
+    _files(pg.env["data"])
+    open_files(pg, "restarts.csv")
+    pg.locator(".side .sig", has_text="speed").click()
+    _dialog(pg)
+    pg.click(".cp-compare")
+    pg.wait_for_function(f"{RUNS}.length === 3")
+    pg.locator(".toast", has_text="each from 0").wait_for()
     pg.keyboard.press("Control+z")
     pg.wait_for_function(f"{RUNS}.length === 1 && {RUNS}[0].samples === 1900")
 

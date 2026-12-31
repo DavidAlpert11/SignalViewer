@@ -375,3 +375,35 @@ def test_a_part_against_a_whole_golden_run_keeps_the_clock_of_both(tmp_path, cap
     gold = _table(tmp_path / "gold.csv", "time,n", 100 + LEG, N[:300])
     twice = _table(tmp_path / "twice.csv", "time,n", 100 + np.r_[LEG, LEG], np.r_[N[:300], N[:300]])
     assert cli.main(["compare", gold, twice, "--time-part", "2"]) == 0, capsys.readouterr().err
+
+
+@pytest.mark.parametrize("ext", ["csv", "mat"])
+def test_a_time_of_its_own_that_ran_on_is_left_as_it_is(tmp_path, ext):
+    from app.store import Store
+    p, own = tmp_path / f"on.{ext}", 100 + N * 0.01
+    if ext == "csv":
+        _table(p, "time,speed,speed_time,n", CLK, N, own, N)
+    else:
+        import scipy.io
+        scipy.io.savemat(p, {"time": CLK, "speed": N, "speed_time": own, "n": N})
+    sp = Store().open_file(str(p), {"time_part": "row"}).run.signals["speed"]
+    assert np.allclose(sp.time, own) and sp.data.tolist() == N.tolist()
+
+
+def test_a_new_rate_or_a_stop_is_no_turn_of_the_counter():
+    a = np.arange(0, 140000, 7.0)
+    for true in (np.r_[a, a[-1] + 70 * np.arange(1, 700)], np.r_[a, np.full(30, a[-1]), a[-1] + 70 * np.arange(1, 700)]):
+        read = clock_parts.arrange(true % 65536, {"time_unwrap": 65536.0})
+        assert read["time"][-1] == true[-1] and np.isin(read["time"], true).all()
+
+
+def test_rows_with_no_time_that_came_live_do_not_move_the_parts(tmp_path):
+    from app.store import Store
+    st = Store()
+    p = _table(tmp_path / "live.csv", "time,n,clk", N[:600], N[:600], CLK[:600])
+    lr = st.open_file(p)
+    with open(p, "ab") as f:
+        f.write("".join(f",{i},{i}\n" for i in range(20)).encode() + "".join(f"{600 + i},{600 + i},{CLK[i]:.10g}\n" for i in range(300)).encode())
+    from svcore.csv_loader import append_new_rows
+    assert append_new_rows(lr.run) == 300
+    assert _part_of(st, lr, "clk", len(st.check_time_axis(lr.id, "clk")["clock"]["parts"]) - 1)[1] == 899

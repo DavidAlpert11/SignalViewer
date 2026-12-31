@@ -1159,7 +1159,7 @@ def load_csv(
                     if tarr is None or v not in arrays:
                         continue
                     if read is not None and tn != "Time":    # its own clock starts again with the file's: moved as that is
-                        tarr = tarr + read["shift"]
+                        tarr = clock_parts.own_time(tarr, read)
                     t, y = clean_pair(tarr, arrays[v])
                     if len(t) and np.isfinite(y).any():
                         own[v] = (t, y)
@@ -1426,6 +1426,8 @@ def append_new_rows(run: Run, max_bytes: int = 256 * 1024 * 1024) -> int:
     else:
         t_new = cols_new.get("Time", np.array([]))
     valid = np.isfinite(t_new)
+    if not valid.all():
+        (run.load_report or {}).pop("everyRow", None)      # a row left out: this recording's rows are not the file's any more
     t_new = t_new[valid]
     scale = time_scale_of(run.import_settings, "time_scale")
     if scale != 1.0:                    # the Time axis dialog put this file's time in another unit

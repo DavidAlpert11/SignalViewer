@@ -311,7 +311,7 @@ def load_mat(path: str, display_name: str, time_variable: Optional[str] = None,
                 if len(a) != n:
                     skipped.append(name)        # (of another length: which of its samples are in the part is not known)
                     continue
-                own_t, a = own_t[order] + read["shift"], np.asarray(a)[order]
+                own_t, a = clock_parts.own_time(own_t[order], read), np.asarray(a)[order]
             t, y = clean_pair(own_t, np.asarray(a, dtype=np.float64))
             if len(t):
                 run.signals[name] = Signal(name=name, data=y, time=t)

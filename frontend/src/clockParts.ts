@@ -103,7 +103,10 @@ export async function compareParts(a: Asked) {
   const panel = st.panel;
   const putBack = async () => {
     useApp.getState().commit(() => structuredClone(wsBefore));       // the lines first: a part closed under its line has a notice of its own
-    for (const id of ids.slice(1)) await api.remove(id);
+    // the parts by what they are: one closed and brought back by Undo has another id
+    const cut = JSON.stringify(a.spans);
+    for (const r of useApp.getState().runs)
+      if (r.id !== a.runId && r.path === was.path && (ids.includes(r.id) || JSON.stringify(r.importSettings?.part_rows) === cut)) await api.remove(r.id);
     if (before) await runJob("timeAxis", { id: a.runId, ...before, times: [] }, translate(L, "timeAxisWorking", { name: was.name }));
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1, ranges: {}, zoomHistory: {}, panel });
   };

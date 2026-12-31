@@ -763,7 +763,7 @@ class Store:
         in_parts = bool(clock_parts.kept(r.import_settings))
         if column is None and spans is None:
             return None if in_parts else report.get("clock")
-        every = report.get("everyRow") if run_format(r) == "csv" else not report.get("droppedRows")
+        every = (r.load_report or {}).get("everyRow") if run_format(r) == "csv" else not report.get("droppedRows")
         if every and not (in_parts or report.get("sorted")):
             values = r.time / time_axis.scale_of(r.import_settings, "time_scale") if column is None else r.signals[column].data
             return clock_parts.find(np.asarray(values), spans)
@@ -784,7 +784,7 @@ class Store:
         if len(v) > 1 and np.all(np.diff(v) >= 0):
             return len(np.unique(v[:: max(1, len(v) // 1000)])) >= 5
         got = clock_parts.find(v)
-        return bool(got and got["parts"])
+        return bool(got and got["inside"] >= 0.01 * got["total"])          # (less: a lucky run in noise)
 
     def check_time_axis(self, run_id: str, column: Optional[str], spans: Optional[list] = None) -> dict:
         """Before a change: what the column would look like as the time, the parts of its clock where it

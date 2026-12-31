@@ -29,6 +29,8 @@ export default function ClockParts({ runId, column, found, rising, choose, scale
   const one = Math.min(pick, Math.max(0, parts.length - 1));
 
   useLayoutEffect(() => { now.current = { clock, spans, one }; });
+  const open = useRef(true);
+  useLayoutEffect(() => { open.current = true; return () => { open.current = false; }; }, []);
   const mark = (next: { spans: Spans; at: number } | null) => { if (next) measured.current = measure(next); return measured.current; };
   /** false: it could not be measured (said here). */
   const measure = async (next: { spans: Spans; at: number }): Promise<boolean> => {
@@ -45,6 +47,7 @@ export default function ClockParts({ runId, column, found, rising, choose, scale
   const go = async (fn: (asked: Asked, one: number) => Promise<unknown> | undefined) => {
     if (!(await measured.current)) { measured.current = Promise.resolve(true); return; }      // said here, and still open
     await new Promise((r) => window.setTimeout(r, 0));             // (drawn: `now` is the measured one)
+    if (!open.current) return;                                     // closed meanwhile: not wanted any more
     const { one: k, ...as } = now.current;
     close();
     void said(() => fn({ runId, column, ...as, scale, ownScale }, k));

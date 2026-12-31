@@ -322,8 +322,10 @@ export async function closeRun(id: string) {
   if (!reopenable) { useApp.getState().toast({ kind: "info", text }); return; }
   const reopen = async () => {
     undoHooks.delete(after);
-    const opened = await openPaths([run.path], run.importSettings as Record<string, unknown> | undefined, { noStart: true });
     const key = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+    // (another recording of the same file is open - a copy, another part of it: this one comes beside it, not in its place)
+    const copy = useApp.getState().runs.some((r) => r.format !== "derived" && r.path && key(r.path) === key(run.path));
+    const opened = await openPaths([run.path], run.importSettings as Record<string, unknown> | undefined, { noStart: true, copy });
     const nid = opened[0] ?? useApp.getState().runs.find((r) => r.format !== "derived" && r.path && key(r.path) === key(run.path))?.id;
     if (!nid) { useApp.getState().toast({ kind: "error", text: translate(L, "ly4ReopenFailed", { name: run.name, path: run.path }) }); return; }
     try {

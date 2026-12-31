@@ -313,7 +313,7 @@ def arrange(values, settings: Optional[dict]) -> Optional[dict]:
         rows = np.flatnonzero(np.isfinite(t))
         v = t[rows]
         # a turn begins where a stretch does (a lone 0 in the middle of one is no turn)
-        starts = [a for a, _b, _s in _stretches(v, np.diff(v))[1:]]
+        starts = [a for a, _b, _s in _stretches(v, np.diff(v))[1:] if v[max(0, a - 3):a].max() - v[a:a + 3].min() > w / 2]
         turn = np.zeros(len(v))
         turn[starts] = 1
         turn = np.cumsum(turn)
@@ -368,6 +368,20 @@ def arrange(values, settings: Optional[dict]) -> Optional[dict]:
         report["segment"] = [k, len(pieces)]
     out.update(settings=keep, report=report, shift=out["time"] - t[out["rows"]])
     return out
+
+
+def own_time(own, read: Dict[str, Any]) -> np.ndarray:
+    """The time of a signal that has its own (its rows already cut as `read` says), on the axis `read` made: moved with
+    the file's clock when it starts again where that does; a clock that ran on through it is right as it is."""
+    t, shift = np.asarray(own, dtype=np.float64), read["shift"]
+    at = np.flatnonzero(np.abs(np.diff(shift)) > 0.5 * _median_step(np.diff(read["time"]))) + 1     # (not its rounding)
+    fin = np.flatnonzero(np.isfinite(t))
+    if not len(at) or not len(fin):
+        return t + shift
+    k = np.searchsorted(fin, at)                            # the first of its samples after each new start
+    k = k[(k > 0) & (k < len(fin))]
+    falls = np.count_nonzero(t[fin[k]] < t[fin[k - 1]])
+    return t + shift if 2 * falls > len(k) else t
 
 
 def free_name(name: str, taken) -> str:
