@@ -214,15 +214,71 @@ def changed(ref):
     return out
 
 
+def stem_of(f):
+    return os.path.basename(os.path.dirname(f)) if f.endswith("__init__.py") else os.path.splitext(os.path.basename(f))[0]
+
+
+def test_files():
+    return [t for t in sh("git", "ls-files", "-co", "--exclude-standard", "backend/tests").split("\n")
+            if re.search(r"/test_\w+\.py$", t) and os.path.exists(os.path.join(ROOT, t))]
+
+
+def named_after(t, stem):
+    return f"_{stem}_" in f"_{os.path.basename(t)[5:-3]}_"
+
+
+def nearness(tests, changed):
+    """{test file: how close it is to the changed files} - 0: named after one of them or imports it, 1: says its name, 2: only passes through it"""
+    stems = {re.escape(stem_of(f)): stem_of(f) for f in changed if f.startswith(("backend/", "tools/")) and not f.startswith("backend/tests/test_")}
+    screen = [re.escape(os.path.basename(f)) for f in changed if f.startswith("frontend/src/")]
+    out = dict.fromkeys(tests, 2)
+    for t in tests:
+        s = read(f"backend/{t}")
+        if any(re.search(rf"\b{name}\b", s) for name in screen):          # it reads that very file
+            out[t] = 0
+        for pat, stem in stems.items():
+            if named_after(t, stem) or re.search(rf"^\s*(?:from\s+[\w.]*\b{pat}\b|(?:from\s+[\w.]+\s+)?import\b.*\b{pat}\b)", s, re.M):
+                out[t] = 0
+            elif out[t] and re.search(rf"\b{pat}\b", s):
+                out[t] = 1
+    return out
+
+
+def outside_functions(source, lines):
+    """did a line of code change that is in no function: a table, a constant, a class body, a decorator"""
+    inside = set()
+    for n in ast.walk(ast.parse(source)):
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            inside |= set(range(n.lineno, (n.end_lineno or n.lineno) + 1))
+    rows = source.split("\n")
+    return any(i <= len(rows) and rows[i - 1].strip() and not rows[i - 1].lstrip().startswith("#") for i in lines - inside)
+
+
 def by_name(f):
-    """The tests of a backend file the map does not know (made after the last measured run): those that name it, and those that know the files that import it."""
-    stem = os.path.basename(os.path.dirname(f) if f.endswith("__init__.py") else f[:-3])
+    """The tests that know a backend file by its name: those named after it or that say its name, and those that know the files that import it.
+    For a file the map does not know (made after the last measured run), and for a change outside every function, which the map cannot follow."""
+    stem = stem_of(f)
     word = re.compile(rf"\b{re.escape(stem)}\b")
-    out = {t[8:] for t in sh("git", "ls-files", "-co", "--exclude-standard", "backend/tests").split("\n") if re.search(r"/test_\w+\.py$", t) and os.path.exists(os.path.join(ROOT, t)) and word.search(read(t))}
+    out = {t[8:] for t in test_files() if named_after(t, stem) or word.search(read(t))}
     tm = json.load(open(TESTMAP, encoding="utf-8")) if os.path.exists(TESTMAP) else {"tests": [], "files": {}}
     near = {g for g in sh("git", "ls-files", "-co", "--exclude-standard", "backend").split("\n") if g.endswith(".py") and "/tests/" not in g and g != f
             and os.path.exists(os.path.join(ROOT, g)) and re.search(rf"^\s*(from|import)\b.*\b{re.escape(stem)}\b", read(g), re.M)}
     return out | {f"tests/{tm['tests'][t]}" for g in near for t in tm["files"].get(g[8:], {}).get("*", ())}
+
+
+def naming(changed):
+    """The backend test files that name a changed file the map does not follow: a tool, a test's helper, a data file, a file of the screen they read."""
+    words = []
+    for f in changed:
+        stem, ext = os.path.splitext(os.path.basename(f))
+        if ext == ".py" and (f.startswith(("tools/", ".claude/hooks/")) or (f.startswith("backend/tests/") and not stem.startswith("test_") and stem != "conftest")):
+            words.append(rf"^\s*(?:from|import)\b.*\b{re.escape(stem)}\b|\b{re.escape(stem)}\.py\b")
+        elif ext not in (".py", ".md") and f.startswith(("backend/", "tools/", "examples/", "docs/dev/study", "frontend/src/")) and ".test." not in f:
+            words.append(rf"\b{re.escape(stem + ext)}\b")
+    if not words:
+        return set()
+    pat = re.compile("|".join(words), re.M)
+    return {t[8:] for t in test_files() if pat.search(read(t))}
 
 
 def touched(ref):
@@ -240,8 +296,10 @@ def touched(ref):
             if known is None:
                 back |= by_name(f)
                 continue
-            hit = set()
-            for n in ast.walk(ast.parse(read(f))):
+            source, hit = read(f), set()
+            if outside_functions(source, lines):
+                back |= by_name(f)
+            for n in ast.walk(ast.parse(source)):
                 if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and lines & set(range(n.lineno, (n.end_lineno or n.lineno) + 1)):
                     hit |= set(known.get(n.name, ()))
             back |= {f"tests/{tm['tests'][t]}" for t in (hit or known.get("*", ()))}

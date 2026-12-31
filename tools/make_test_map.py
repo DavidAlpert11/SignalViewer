@@ -8,8 +8,8 @@
   tools/test_map.json      file -> function -> the test files that run it      read by `python tools/arch.py tests`
   tools/test_layers.json   each test's layer, each file's seconds              read by tools/layers.py (pytest --layer, the parts on GitHub)
 
-Core is chosen by measure: again and again the test that adds most lines not run yet for a second of its time, until SECONDS are spent
-or 99 % of the lines are run (and what ALWAYS names). A function called while a module loads is known by every test: only what a test itself called is counted.
+Core is chosen by measure: again and again the test that adds most lines not run yet for a second of its time, until SHARE of the run's
+own time is spent (a slow machine then chooses as many tests as a fast one) or 99 % of the lines are run (and what ALWAYS names). A function called while a module loads is known by every test: only what a test itself called is counted.
 """
 import argparse
 import ast
@@ -31,10 +31,10 @@ import layers
 ROOT = layers.ROOT
 BACK = os.path.join(ROOT, "backend")
 MOST = 12                                                                # more test files than this: the ones that run fewest other functions
-SECONDS = 225                                                            # of tests chosen by measure, all processes together: a minute on 4 cores
+SHARE = .07                                                              # of the measured run's time, for the tests chosen by measure (about a minute on 4 cores)
 PHASES = ("setup", "call", "teardown")
 START = .03                                                              # what a test costs beside its own time (pytest, the report)
-# in core whatever they add, beside SECONDS: every way of choosing the next round with every way of running it, each pair once
+# in core whatever they add, beside SHARE: every way of choosing the next round with every way of running it, each pair once
 # ... and what must never break, a few seconds each: nothing is sent when offline, no other page calls the app, old sessions open, a save that fails loses
 # nothing, no point is left out of a picture, every operation answers as it did - and the rules of the screen's own files, which no changed line of Python leads to
 ALWAYS = ("backend/tests/test_study_cases.py::test_every_engine_with_every_run_mode[", *(f"backend/tests/test_{f}" for f in (
@@ -135,7 +135,7 @@ def choose(ran, took):
     for t in sorted(cost):
         if t.startswith(ALWAYS):
             take(t, worth(t)[1])
-    most = spent + SECONDS
+    most = spent + SHARE * sum(cost.values())
     heap = [(-worth(t)[0], t) for t in cost if not t.startswith(ALWAYS)]
     heapq.heapify(heap)
     while heap and spent < most and len(have) < .99 * len(ran):

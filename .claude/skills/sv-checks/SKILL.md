@@ -21,10 +21,11 @@ when the call ends: `setsid nohup ... &`. Never `pkill -f <pattern>` in a comman
 ## 2. Always
 
 ```bash
-python tools/quick_check.py          # tsc, oxlint, arch, layers, Vitest, mypy side by side; green: the tests, core + what the change touches
-python tools/quick_check.py --all    # the same with the whole backend: before a merge of several changes, at the end of a round
+python tools/quick_check.py --fast   # while writing: only the side that changed; names the test files it left out
+python tools/quick_check.py          # a finished task: every static check, then core + what the change touches
+python tools/quick_check.py --all    # the whole backend: before a merge of several changes, at the end of a round
 ```
-Start it in the background and read its log. `--ref HEAD~1`: what counts as the change (default: all since origin/main).
+In the background, read its log. `--ref HEAD~1`: what counts as the change (default: all since origin/main).
 
 **The layers of the backend tests** (`tools/layers.py`; every run on all cores, `-n auto --dist worksteal`):
 
@@ -44,8 +45,7 @@ A test must pass beside any other and in any order: no fixed port, no file outsi
 no tests: all, in four parts), `gh workflow run nightly --ref BRANCH` (everything), `gh workflow run build --ref BRANCH` (the packages too;
 publishes nothing). The jobs live once, in `ui / checks / tests / e2e / site .yml`; the others call them.
 **The whole check, Linux only** (at least once a session; 15 jobs): `gh workflow run ci --ref BRANCH -f full=true`.
-**The tests measured anew:** `gh workflow run measure --ref BRANCH`; `gh run download RUN -n test-measure -D tools`, read the diff (the core's lines must not drop: its budget is in seconds, and
-those runners are about 3x slower than the machine the 1.65 measure ran on), commit.
+**The tests measured anew:** `gh workflow run measure --ref BRANCH`; `gh run download RUN -n test-measure -D tools`, read the diff (the core's lines must not drop), commit.
 
 ## 3. The e2e files that touch the change
 

@@ -192,8 +192,10 @@ def check():
         print(f"IN NO LAYER  {f}: it has tests, and pytest reads only test_*.py")
     if twice:
         print("IN NO LAYER  two backend test files have one name: the layers know a file by its name")
-    print(f"layers: {len(have)} files, {sum(map(len, have.values()))} tests; {len(new)} not measured yet (in core until they are); "
-          f"{len(gone)} of core no longer there" + (" - time for `python tools/make_test_map.py`" if len(new) + len(gone) > 150 else ""))
+    unknown = sum(k not in rows for k in have)
+    print(f"layers: {len(have)} files, {sum(map(len, have.values()))} tests. NEVER MEASURED: {len(new)} tests"
+          + (f", {unknown} whole files among them" if unknown else "") + (" (in core until they are, however slow)" if new else "")
+          + f"; {len(gone)} of core no longer there" + (" - time to measure anew (gh workflow run measure, or python tools/make_test_map.py)" if len(new) + len(gone) > 150 else ""))
     return 1 if lost or twice else 0
 
 
