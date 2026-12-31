@@ -218,6 +218,9 @@ export const he: typeof en = {
   demoSmartDoneLine: "14 מתוך 150 ערכי הגבר בתוך הגבולות בכל רחפן; קובץ ▾ ▸ דוח… מכניס זאת לדוח.",
   // RT1: the report templates' examples - what is on screen, then keeping the template
   emptyPlotStarting: "מכין את התצוגה של {file}…",
+  emptyMapCheck: "מפה ובדיקה מלאה",
+  emptyCompare: "השוואה",
+  emptyAlwaysView: "לפתוח קבצים תמיד עם תצוגה",
   emptyPlotStart: "לחצו על סיגנלים ברשימה כדי לשרטט אותם – או התחילו מתצוגה שמתאימה לקבצים האלה:",
   nextCompare: "הבא: להשוות את {n} הקבצים",
   nextCompareLink: "השוואה",

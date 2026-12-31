@@ -371,6 +371,8 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
 .chipbtn.bad { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
 .chipbtn.info { border-color: var(--info); background: var(--info-soft); color: var(--info); }
 .chipbtn.lg, .tpl-chips .chipbtn { height: auto; font-size: var(--fs-m); padding: 4px 12px; }
+/* the first offer of the empty plot */
+.tpl-chips .chipbtn.strong, .tpl-chips .chipbtn.strong:hover:not(:disabled) { background: var(--select); border-color: var(--select); color: var(--select-ink); font-weight: 500; }
 
 /* Pills: a filter or a status with a dot (open files, live, the loop). */
 .pill { display: inline-flex; align-items: center; gap: var(--sp-1_5); border: 1px solid var(--line); background: none; border-radius: var(--r-round); padding: 2px 9px; font-size: var(--fs-sm); cursor: pointer; color: var(--muted); }

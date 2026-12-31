@@ -69,6 +69,10 @@ export interface UiSlice {
   /** U2: the start card's findings (no template left to offer) are docked as "N findings" beside the
    *  timeline; this opens them over the plots (UI only) */
   findingsOpen: boolean;
+  /** Files opened on the empty plot whose heavy work waits to be asked for (held.ts). UI only. */
+  held: string[];
+  /** What the empty plot's row offers now ("<runId>:<find>"), so *Found in* does not offer it a second time. UI only. */
+  emptyOffers: string[];
   /** One plot at a time: the active plot fills the tab's grid (M, the layout button). UI only. */
   soloPlot: boolean;
   /** U2: a flight log's health findings as marks on the timeline, by file (UI only) */
@@ -367,6 +371,8 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   demoGuide: null,
   sweepCase: null,
   findingsOpen: false,
+  held: [],
+  emptyOffers: [],
   soloPlot: false,
   findingMarks: {},
   syncFor: null,

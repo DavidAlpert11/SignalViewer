@@ -175,6 +175,10 @@
 .set-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--sp-4); }
 .set-row > span:first-child { display: flex; flex-direction: column; justify-content: center; min-height: var(--ctl-h); flex: 1 1 auto; min-width: 0; }
 .set-row > :not(:first-child) { flex: 0 1 auto; max-width: 62%; }
+/* three long choices do not fit beside their words: under them */
+.set-row.set-open-view { flex-wrap: wrap; row-gap: var(--sp-1); }
+.set-row.set-open-view > span:first-child { flex-basis: 100%; }
+.set-row.set-open-view > :not(:first-child) { max-width: 100%; }
 .set-row small { color: var(--muted); font-size: var(--fs-s); margin-top: 2px; max-width: 46ch; }
 .set-storage { display: flex; flex-direction: column; gap: var(--sp-2); border-top: 1px solid var(--line); padding-top: 12px; }
 .set-row.sub { padding-inline-start: 12px; }

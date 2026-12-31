@@ -7,6 +7,7 @@ import { getPref } from "./prefs";
 import { translate } from "./i18n";
 import { detectObjects } from "./objectDetect";
 import { addable } from "./objectAdd";
+import { whenAsked } from "./held";
 
 /**
  * Smart start (T29): when the first file goes into an empty workspace, a small card suggests the
@@ -27,11 +28,11 @@ const FIT_MIN = 0.5;                   // a suggestion must have at least half o
 const FLIGHT = new Set(["bin", "tlog", "ulg"]);
 
 /** Called by openPaths when it opened files into an empty workspace. */
-/** WA-5: how a file opens into an empty workspace - "drawn" (the view that fits it is opened: a run with its chain on the
- *  map, a view of the user's own that fits, else Quick look), "fit" (the same without the Quick look: a file no view fits opens on the empty plot; owner, 2026-12-31) or
- *  "empty" (the empty plot offers the views). Settings. (1.65 reads "fit" as "drawn".) */
+/** WA-5: how a file opens into an empty workspace - "empty" (the default: the empty plot offers the views, and nothing heavy
+ *  is worked out until one is asked for; owner, 2026-12-31), "drawn" (the view that fits it is opened: a run with its chain on the
+ *  map, a view of the user's own that fits, else Quick look) or "fit" (the same without the Quick look). Settings. (1.65 reads "fit" as "drawn".) */
 export type OpenView = "drawn" | "fit" | "empty";
-export const openView = (): OpenView => { const v = getPref("sv3.openView"); return v === "empty" || v === "fit" ? v : "drawn"; };
+export const openView = (): OpenView => { const v = getPref("sv3.openView"); return v === "drawn" || v === "fit" ? v : "empty"; };
 
 /** `quick`: a file no view fits opens with the Quick look (an example always does). */
 export async function offerStart(runId: string, files = 1, auto = false, chain = false, quick = !chain || openView() !== "fit") {
@@ -88,14 +89,9 @@ async function offer(runId: string, files: number, auto: boolean, chain: boolean
   } catch { /* no suggestion */ }
   let health: HealthFinding[] | null = null;
   if (FLIGHT.has(run.format) && run.log) {
-    try {
-      const h = await api.runHealth(runId);
-      const rank = (f: HealthFinding) => (f.level === "error" ? 0 : 1);
-      const bad = h ? h.findings.filter((f) => f.level !== "ok") : [];
-      health = h ? [...bad].sort((a, b) => rank(a) - rank(b)).slice(0, 3) : null;
-      // U2: every finding with a moment, as a mark on the timeline (kept after the card is closed)
-      if (bad.length) useApp.setState((s) => ({ findingMarks: { ...s.findingMarks, [runId]: bad.filter((f) => f.t !== null || f.spans.length) } }));
-    } catch { /* no health check for this file */ }
+    // a file held on the empty plot is checked when asked about: only the timeline's marks come then
+    if (st.held.includes(runId)) whenAsked(runId, () => { void healthOf(runId); });
+    else health = await healthOf(runId);
   }
   let golden: StartCard["golden"] = null;
   try { golden = await (await import("./judge")).goldenFor(runId); } catch { /* no golden run */ }
@@ -108,6 +104,18 @@ async function offer(runId: string, files: number, auto: boolean, chain: boolean
     // WA-8: what stands out in the recording is said over the view it opened with
     if (chain) useApp.getState().commit((w) => { const tb = w.tabs.find((x) => x.id === w.activeTab); if (tb && !tb.check) tb.check = "look"; return w; });
   }
+}
+
+/** A flight log's three findings most worth a look ([] = nothing found, null = no health check). */
+async function healthOf(runId: string): Promise<HealthFinding[] | null> {
+  try {
+    const h = await api.runHealth(runId);
+    const rank = (f: HealthFinding) => (f.level === "error" ? 0 : 1);
+    const bad = h ? h.findings.filter((f) => f.level !== "ok") : [];
+    // U2: every finding with a moment, as a mark on the timeline (kept after the card is closed)
+    if (bad.length) useApp.setState((s) => ({ findingMarks: { ...s.findingMarks, [runId]: bad.filter((f) => f.t !== null || f.spans.length) } }));
+    return h ? [...bad].sort((a, b) => rank(a) - rank(b)).slice(0, 3) : null;
+  } catch { return null; }
 }
 
 /** Whether openPaths should offer a start: the workspace has nothing plotted yet. */
