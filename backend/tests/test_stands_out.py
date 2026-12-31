@@ -103,6 +103,14 @@ def test_what_comes_again_and_again_is_said_with_how_often(times, length):
         assert {f["times"] for f in got} == {times} and got[0]["a"] == T[at[0]] and len(got) == min(times, 5), (seed, got)
 
 
+def test_more_glitches_than_are_kept_are_counted():
+    r = np.random.default_rng(1)
+    y = r.standard_normal(400_000)
+    y[np.arange(900) * 400 + 20_000 + r.integers(0, 300, 900)] += 30
+    got = stands_out.events(y)
+    assert got[0]["times"] == 900 and len(got) <= stands_out.MOST
+
+
 @pytest.mark.parametrize("length", [1, 50])
 def test_a_fault_on_a_signal_whose_level_changes_is_found(length):
     for seed in range(4):

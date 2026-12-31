@@ -362,6 +362,14 @@ def _elsewhere(y: np.ndarray, i: int, j: int, size: float, way: int) -> bool:
     return bool(np.any((long >= max(1, n // m // 3)) & (long <= 3 * max(4, n // m))))
 
 
+def _count(y: np.ndarray, length: int, size: float, way: int) -> int:
+    """How many times it goes `size` away from both what was `length` samples before and what is as long after."""
+    hits = [np.flatnonzero(way * (y[a + length:a + length + BLOCK][:max(0, len(y) - a - 2 * length)] - 0.5 * (y[a:a + BLOCK][:max(0, len(y) - a - 2 * length)] + y[a + 2 * length:a + 2 * length + BLOCK]))
+                           >= LIKE * size) + a for a in range(0, len(y) - 2 * length, BLOCK)]
+    at = np.concatenate(hits) if hits else np.zeros(0, int)
+    return int(len(at) > 0) + int(np.count_nonzero(np.diff(at) > length))
+
+
 def _even(starts: List[int]) -> bool:
     """Do they come at one beat?"""
     d = np.diff(np.sort(starts))
@@ -594,6 +602,8 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick
             count += int((off & ~mask[c + 1:c + 1 + len(off)]).sum())
         if count > BUSY * n:
             continue
+        if len(out) >= MOST:                                 # more than are kept: counted over the whole signal
+            times = max(times, _count(y, q[2] - q[1] + 1, q[3], q[5]))
         news.append((q, alike, times))
         settled |= set(alike)
     # one of them is news: the others are the same thing, whatever each would be by itself
