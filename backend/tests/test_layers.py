@@ -1,13 +1,21 @@
 """TST-1: the layers of the tests (tools/layers.py) - which test runs when, the parts of GitHub's jobs, and that no test is in no layer."""
+import base64
+import io
+import json
 import os
 import subprocess
 import sys
+import tarfile
+import textwrap
 
 import pytest
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
+import arch  # noqa: E402
 import layers  # noqa: E402
+import make_test_map  # noqa: E402
+import quick_check  # noqa: E402
 
 ROW = {"s": 3, "tests": {"test_quick": "c", "test_real_run": "cs", "test_long": "", "test_table": {"c": ["a-1", "b[2]::x"], "s": ["a-1"]}}}
 
@@ -71,7 +79,7 @@ def test_a_file_pytest_would_not_read_is_told(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(layers, "load", lambda: {"backend": {}, "e2e": {}})
     assert layers.check() == 1
     out = capsys.readouterr().out
-    assert "gauge_test.py" in out and "helper.py" not in out and "made.py" not in out and "1 not measured" in out
+    assert "gauge_test.py" in out and "helper.py" not in out and "made.py" not in out and "NEVER MEASURED: 1 tests, 1 whole files among them" in out
 
 
 def test_core_runs_the_new_and_the_chosen_and_the_area_whole(tmp_path):
@@ -120,3 +128,147 @@ def test_the_browser_tests_reach_the_backend_helpers_from_the_back_of_the_path()
         with open(os.path.join(e2e, name), encoding="utf-8") as fh:
             front += [f"{name}: {line.strip()}" for line in fh if "sys.path.insert" in line and '"backend", "tests"' in line]
     assert not front, f"append, do not insert: {front}"
+
+
+# ------------------------------------------------------------------ quick_check.py --fast
+def _steps(changed, reads=()):
+    return [(s[0], " ".join(s[1])) for s in quick_check.steps(changed, set(reads), "BASE")]
+
+
+@pytest.mark.parametrize("changed, reads, names", [
+    (["docs/GUIDE.md", "CLAUDE.md", ".claude/skills/sv-checks/SKILL.md"], [], []),
+    (["frontend/src/App.tsx"], [], ["vitest", "tsc", "lint", "arch"]),
+    (["backend/svcore/units.py"], [], ["mypy", "arch", "layers", "types"]),
+    (["tools/layers.py", "docs/GUIDE.md"], [], ["mypy", "arch", "layers", "types"]),
+    (["frontend/src/App.tsx", "backend/app/main.py"], [], ["vitest", "tsc", "mypy", "lint", "arch", "layers", "types"]),
+    (["frontend/src/api.gen.ts"], [], ["vitest", "tsc", "lint", "arch", "types"]),
+    (["docs/naming.md"], ["docs/naming.md"], ["vitest", "tsc", "arch"]),                  # a page the screen's tests read
+    (["tests/e2e/test_map_export.py"], [], ["arch", "layers"]),
+])
+def test_fast_runs_only_the_side_that_changed(changed, reads, names):
+    assert [n for n, _ in _steps(changed, reads)] == names
+
+
+def test_fast_vitest_and_tsc():
+    said = dict(_steps(["frontend/src/App.tsx"]))
+    assert said["vitest"].endswith("vitest run --changed BASE")
+    assert "--incremental --tsBuildInfoFile node_modules/.tmp/fast-app.tsbuildinfo" in said["tsc"]
+    for every in (["frontend/package-lock.json"], ["frontend/tsconfig.app.json"], ["frontend/src/a_deleted_file.ts"]):
+        assert dict(_steps(every))["vitest"].endswith("vitest run"), every
+    assert [c.split()[-1] for n, c in _steps(["frontend/vite.config.ts"]) if n == "tsc"][-1] == "tsconfig.node.json"
+
+
+def test_what_the_screen_imports_from_outside_it():
+    assert {"docs/naming.md", "backend/app/report_assets/viewer.js", "backend/svcore/object_names.json"} <= quick_check.screen_reads()
+
+
+def test_the_tests_that_name_a_tool_or_a_data_file():
+    assert "tests/test_layers.py" in arch.naming(["tools/quick_check.py"])
+    assert arch.naming(["docs/GUIDE.md", "backend/svcore/units.py", "backend/tests/conftest.py"]) == set()
+
+
+def test_fast_takes_the_shortest_first_and_the_changed_ones_always():
+    rows = {f"test_{k}": {"s": s} for k, s in (("a", 40), ("b", 25), ("c", 20), ("d", 5), ("changed", 50))}
+    files = [f"tests/test_{k}.py" for k in ("a", "b", "c", "d", "new")]
+    run, left, cost = quick_check.pick(files, [], rows)
+    assert run == ["tests/test_d.py", "tests/test_c.py", "tests/test_b.py"] and left == ["tests/test_new.py", "tests/test_a.py"]
+    assert cost["tests/test_new.py"] == quick_check.UNMEASURED > 0                     # never measured: slow, not free
+    run, left, _ = quick_check.pick([*files, "tests/test_changed.py"], ["backend/tests/test_changed.py"], rows)
+    assert run == ["tests/test_changed.py", "tests/test_d.py"] and len(left) == 4      # it counts in the budget, and runs whatever it costs
+    assert quick_check.pick(files, ["backend/tests/test_new.py"], rows)[0][0] == "tests/test_new.py"
+
+
+@pytest.fixture
+def fast(monkeypatch):
+    """--fast with nothing started: what it would run is kept"""
+    ran = []
+
+    def go(changed, known=(), code=0):
+        monkeypatch.setattr(quick_check, "names", lambda ref: changed)
+        monkeypatch.setattr(quick_check, "screen_reads", lambda: set())
+        monkeypatch.setattr(quick_check, "own_copy", lambda path: None)
+        monkeypatch.setattr(quick_check, "run", lambda step: ran.append(step[0]) or (step[0], 0, "", .0))
+        monkeypatch.setattr(arch, "touched", lambda ref: (set(known), [], {}))
+        monkeypatch.setattr(arch, "naming", lambda changed: set())
+        monkeypatch.setattr(arch, "nearness", lambda files, changed: {})
+        monkeypatch.setattr(layers, "load", lambda: {"backend": {"test_short": {"s": 2}, "test_long": {"s": 900}}})
+        monkeypatch.setattr(subprocess, "call", lambda cmd, cwd: ran.append(cmd[cmd.index("worksteal") + 1:]) or code)
+        return quick_check.fast("BASE", set()), ran
+    return go
+
+
+def test_fast_names_what_it_left_out_and_ends_saying_what_was_not_run(fast, capsys):
+    code, ran = fast(["backend/app/main.py"], ["tests/test_short.py", "tests/test_long.py"])
+    lines = capsys.readouterr().out.strip().splitlines()
+    assert code == 0 and ran[-1] == ["tests/test_short.py"]
+    assert "-- left out, 900 s: cd backend && python -m pytest -q -n auto --dist worksteal tests/test_long.py" in lines
+    assert lines[-1].startswith("-- green for what was run (mypy, arch, layers, types, pytest (1 files))")
+    assert "Not run: vitest, tsc, lint, " in lines[-1] and "e2e" in lines[-1]
+    assert "still to run on a finished task: python tools/quick_check.py" in lines[-1]
+
+
+def test_fast_keeps_the_exit_code(fast, capsys):
+    assert fast(["backend/app/main.py"], ["tests/test_short.py"], code=1)[0] == 1
+    assert capsys.readouterr().out.strip().splitlines()[-1].startswith("-- not green")
+
+
+def test_fast_with_documents_only(fast, capsys):
+    assert fast(["docs/GUIDE.md"]) == (0, [])
+    assert "only documents" in capsys.readouterr().out
+
+
+# ------------------------------------------------------------------ the budget of the core
+def test_the_budget_of_the_core_is_a_share_of_the_run():
+    """the same run on a runner three times slower chooses the same tests"""
+    ran = {("f.py", i): {f"tests/test_{i % 40}.py::test_{i}|run"} for i in range(400)}
+
+    def chosen(slow):
+        return make_test_map.choose(ran, {f"tests/test_{i % 40}.py::test_{i}": {"call": slow * 10 * (1 + i % 3)} for i in range(400)})[0]
+    assert 0 < len(chosen(1)) < 100 and chosen(1) == chosen(3)
+
+
+def test_the_nearest_come_before_the_shortest():
+    rows = {f"test_{k}": {"s": s} for k, s in (("far", 1), ("named", 50), ("says", 20))}
+    near = {"tests/test_far.py": 2, "tests/test_named.py": 0, "tests/test_says.py": 1}
+    run, left, _ = quick_check.pick(list(near), [], rows, near)
+    assert run == ["tests/test_named.py", "tests/test_far.py"] and left == ["tests/test_says.py"]
+    near = arch.nearness(["tests/test_units_one_table.py", "tests/test_layers.py"], ["backend/svcore/units.py"])
+    assert near == {"tests/test_units_one_table.py": 0, "tests/test_layers.py": 1}
+
+
+def test_a_line_outside_every_function():
+    source = "X = 1\n# said\n\nclass A:\n    y = 2\n\n    def f(self):\n        return X\n\n\n@route('/a')\ndef g():\n    pass\n"
+    assert all(arch.outside_functions(source, {i}) for i in (1, 4, 5, 11))
+    assert not arch.outside_functions(source, {2, 3, 7, 8, 12, 13})
+
+
+def test_a_changed_table_brings_the_tests_that_name_its_module(monkeypatch):
+    """the foot in units.py, a line of a table: the map knows functions only, and --fast said green (2026-12-31)"""
+    with open(os.path.join(ROOT, "backend", "svcore", "units.py"), encoding="utf-8") as h:
+        at = next(i for i, line in enumerate(h, 1) if line.startswith('_add("length", 0.3048'))
+    monkeypatch.setattr(arch, "changed", lambda ref: {"backend/svcore/units.py": {at}})
+    assert "tests/test_units_one_table.py" in arch.touched("BASE")[0]
+
+
+def test_a_file_of_the_screen_brings_the_backend_tests_that_read_it():
+    assert "tests/test_units_one_table.py" in arch.naming(["frontend/src/units.ts"])
+    assert arch.nearness(["tests/test_units_one_table.py"], ["frontend/src/units.ts"]) == {"tests/test_units_one_table.py": 0}
+
+
+def test_fast_runs_the_closest_files_first():
+    cost = {"a": 9, "b": 5, "c": 4, "d": 1}
+    assert quick_check.closest(["a", "b", "c", "d"], cost) == ["a", "b"]
+    assert quick_check.closest(["x", "d"], {"x": 50, "d": 1}) == ["x"]          # a long one is still run
+
+
+def test_a_measure_is_read_back_from_its_log():
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:xz") as t:
+        for name in ("test_layers.json", "test_map.json"):
+            text = json.dumps({"of": name}).encode()
+            about = tarfile.TarInfo(name)
+            about.size = len(text)
+            t.addfile(about, io.BytesIO(text))
+    said = ["##[group]Run echo MEASURE-BEGIN; tar", "MEASURE-BEGIN", *textwrap.wrap(base64.b64encode(packed.getvalue()).decode(), 180), "MEASURE-END", "after"]
+    got = layers.from_log("\n".join(f"2026-12-31T17:49:20.7222852Z {x}" for x in said))
+    assert {k: json.loads(v)["of"] for k, v in got.items()} == {"test_layers.json": "test_layers.json", "test_map.json": "test_map.json"}

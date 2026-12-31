@@ -13,23 +13,38 @@
   python tools/layers.py studies                              the files whose studies run by the tests' own clock (nightly.yml runs them with real programs)
   python tools/layers.py times e2e DIR                        the files' seconds from the junit files of a run (nightly.yml keeps them), or from its jobs' logs (*.txt)
   python tools/layers.py said e2e.xml                         a part's seconds as one line of its log
+  python tools/layers.py from-log LOG                         tools/test_layers.json and test_map.json out of the log of measure.yml's last job (or its artifact)
 
 backend/tests/conftest.py takes its pytest hooks from here.
 """
 import ast
+import base64
 import collections
 import glob
+import io
 import json
 import os
 import re
 import statistics
 import subprocess
 import sys
+import tarfile
 import xml.etree.ElementTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FILE = os.path.join(ROOT, "tools", "test_layers.json")
 SUITES = {"backend": "backend/tests", "e2e": "tests/e2e"}
+
+
+def from_log(log) -> dict:
+    """the two files of a measure, as the last job of measure.yml writes them in its log: {name: bytes}. Only these two, and only JSON"""
+    lines = [re.sub(r"^\S+Z ", "", x).strip() for x in log.splitlines()]
+    packed = base64.b64decode("".join(lines[lines.index("MEASURE-BEGIN") + 1:lines.index("MEASURE-END")]), validate=True)
+    with tarfile.open(fileobj=io.BytesIO(packed)) as t:
+        got = {name: t.extractfile(name).read() for name in ("test_layers.json", "test_map.json")}
+    for text in got.values():
+        json.loads(text)
+    return got
 
 
 def load():
@@ -192,8 +207,10 @@ def check():
         print(f"IN NO LAYER  {f}: it has tests, and pytest reads only test_*.py")
     if twice:
         print("IN NO LAYER  two backend test files have one name: the layers know a file by its name")
-    print(f"layers: {len(have)} files, {sum(map(len, have.values()))} tests; {len(new)} not measured yet (in core until they are); "
-          f"{len(gone)} of core no longer there" + (" - time for `python tools/make_test_map.py`" if len(new) + len(gone) > 150 else ""))
+    unknown = sum(k not in rows for k in have)
+    print(f"layers: {len(have)} files, {sum(map(len, have.values()))} tests. NEVER MEASURED: {len(new)} tests"
+          + (f", {unknown} whole files among them" if unknown else "") + (" (in core until they are, however slow)" if new else "")
+          + f"; {len(gone)} of core no longer there" + (" - time to measure anew (gh workflow run measure, or python tools/make_test_map.py)" if len(new) + len(gone) > 150 else ""))
     return 1 if lost or twice else 0
 
 
@@ -208,6 +225,11 @@ if __name__ == "__main__":
         times(a[1], a[2])
     elif a[:1] == ["said"] and len(a) == 2:
         said(a[1])
+    elif a[:1] == ["from-log"] and len(a) == 2:
+        with open(a[1], encoding="utf-8") as h:
+            for name, text in from_log(h.read()).items():
+                with open(os.path.join(ROOT, "tools", name), "wb") as out:
+                    out.write(text)
     elif a == ["studies"]:
         print(" ".join(f for f in suite_files("backend") if re.search(r"^from study_clock import", open(os.path.join(ROOT, f), encoding="utf-8").read(), re.M)))
     elif a == ["check"]:

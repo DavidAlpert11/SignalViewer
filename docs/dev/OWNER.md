@@ -36,6 +36,7 @@ His second answer, the same day: "1. A 3D map. In the report too, 3D and not 2D;
 - Ask him early how he really works; all the questions at once, with pictures. After each finished part: what changed for the user, what was checked, what was not, what is next. He tries main in parallel: push what is ready, say what to try.
 - "Every fault you see, fix." Ideas of similar tools may be taken. "Never skip or weaken a test to get green." "If a case does not work, tell me plainly; do not tune the test to pass."
 - "Do not loosen any permission."
+- "The tests have to be fast and the build has to be fast and so on, so that the development is fast." (2026-12-31)
 - "Frustrating that every small change drags so many tests": the fewest checks while building, the thorough ones at the end.
 
 ## What is his alone to decide

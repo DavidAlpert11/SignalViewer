@@ -61,10 +61,10 @@ New here? `docs/dev/ARCHITECTURE.md`: the code in five minutes, the shortest way
 - Lazy-loaded heavy parts (Cesium 3D, map data) must stay out of the main bundle.
 
 ## After every change
-- `python tools/quick_check.py` — tsc, oxlint (no NEW warning: `tools/lint_baseline.py`, CC18), Vitest, mypy, the generated types side by side,
-  then the backend's *core* tests and those that know what changed (TST-1; `tools/layers.py`); all green. **While building, no more than that**: the whole
-  backend (`--all`, a quarter of an hour) once at the end of a round; everything on three systems by hand before a release (`nightly.yml`; no schedule: owner, 2026-12-29). Fixed some old warnings? `python tools/lint_baseline.py --update`.
-  mypy: no per-module overrides since T36b - narrow the Optional, do not silence the module.
+- While writing: `python tools/quick_check.py --fast` (the side that changed, about a minute of its tests). A finished task:
+  `python tools/quick_check.py` (all the static checks, the backend's *core* tests and those that know the change), all green. The whole
+  backend (`--all`) once at the end of a round; three systems by hand before a release (`nightly.yml`). Fixed old lint warnings?
+  `python tools/lint_baseline.py --update`. mypy: narrow the Optional, never silence a module.
 - `frontend/dist` and `site/` are not in git (FR10, owner 2026-11-16): `run.py` builds the UI when its sources changed,
   `build.yml` builds it for the packages, the docs workflow builds the site. Never commit a build.
 - Add or update a test for any behaviour you change: backend pytest; Vitest (`src/**/*.test.ts`) for frontend logic
