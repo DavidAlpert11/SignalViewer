@@ -24,8 +24,11 @@ EDGES = ((0, 1), (0, 4), (0, 16), (0, 32), (1, 2), (1, 6), (1, 16), (2, 3), (2, 
 SIDES = ((1, 1), (1, 4), (1, 16), (1, 32), (3, 2), (3, 4), (3, 8), (3, 16))         # (even orders are the odd ones: the sides are alike)
 BOXES = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48)
 LONGEST = 0.2               # of the recording: more is how it was then, not an event
-MANY = 5                    # the like of it more often than this: how the signal works
-BRIEF = 8                   # samples: a glitch this short is news a little more often
+MANY = 16                   # the like of it more often than this: how the signal works
+BRIEF = 8                   # samples: a glitch this short is news however often, up to BUSY
+LEVELS = 4                  # lasting changes of level beside it
+MOST = 400                  # events kept while they are judged
+BESIDE = 0.35               # of its size: what moves this much beside it is what it is part of
 BAR = 2.1                   # spreads over what noise alone reaches
 BUSY = 0.01                 # of the samples: a signal that leaves its neighbours this far this often is moving, not failing
 LIKE = 0.6                  # "the like of it": this much of its size
@@ -69,19 +72,26 @@ def _ahead(p: int, k: int, n: int) -> np.ndarray:
     return x[k:].mean(axis=0) @ np.linalg.pinv(x[:k])
 
 
-def _returns(y: np.ndarray, i: int, j: int, side: int, least: float) -> bool:
-    """Is [i, j] away from each side by itself, the same way? A level that changed and stayed is away from one side only."""
+def _returns(y: np.ndarray, i: int, j: int, side: int, least: float, noise: Optional[float] = None) -> bool:
+    """Is [i, j] away from each side by itself, the same way? A level that changed and stayed is away from one side only.
+    `noise`: asked strictly, of what came or went gradually - the sides are the same level, or go on along one line."""
     n = j - i + 1
-    k = max(8, side, n)
+    k = max(8, side, n if noise is None else 2 * n)
     mean = float(y[i:j + 1].mean())
     ways = []
     for part in (y[max(0, i - k):i], y[j + 1:j + 1 + k][::-1]):
         if not len(part):
             return False
         ways.append([mean - float(_ahead(p, len(part), n) @ part) for p in range(2 if len(part) > 2 else 1)])
+        if noise is not None and len(part) > 2:
+            x = np.arange(len(part))
+            off = part - np.polyval(np.polyfit(x, part, 1), x)
+            if float(np.sqrt(np.mean(off ** 2))) > 2 * noise + 0.03 * abs(ways[-1][1]):
+                ways[-1].pop()                               # (no line: nothing to go on along)
     # held level or going on along a line: whichever it is, it is read the same way on both sides
     # (and by not much less on one side: a glitch on top of a level that changed did not come back)
-    return any(a * b > 0 and min(abs(a), abs(b)) > max(least, 0.55 * max(abs(a), abs(b))) for a, b in zip(*ways))
+    share, slack = (0.55, 0.0) if noise is None else (0.85, 3 * noise)
+    return any(a * b > 0 and min(abs(a), abs(b)) > max(least, share * max(abs(a), abs(b)) - slack) for a, b in zip(*ways))
 
 
 def _apply(y: np.ndarray, w: np.ndarray) -> np.ndarray:
@@ -104,24 +114,42 @@ def _spread(v: np.ndarray) -> float:
     return float(np.median(np.abs(v - np.median(v)))) * 1.4826
 
 
+def _untouched(y: np.ndarray, m: int, moves: float) -> Optional[np.ndarray]:
+    """The places whose `m` samples hold no sudden jump: what an event leaves on its way in and out is not the noise around it.
+    None: there is no such jump anywhere."""
+    jump = np.abs(np.diff(y)) > 6.0 * moves
+    if not moves > 0 or not jump.any():
+        return None
+    c = np.zeros(len(jump) + 1, dtype=np.int32)
+    np.cumsum(jump, out=c[1:])
+    return c[m - 1:] == c[:len(c) - m + 1]
+
+
 def _tails(v: np.ndarray, mid: float, spread: float) -> float:
     """How much farther than noise's this signal's own far values are (at least 1): what it takes to stand out of it."""
     if not spread > 0:
         return 1.0
-    return max(1.0, float(np.quantile(np.abs(v - mid), 0.9)) / (1.645 * spread)) ** 5
+    far = np.abs(v - mid)
+    far = far[far < 6.0 * spread]                            # (events themselves are not its noise: what comes three times would hide itself)
+    return max(1.0, float(np.quantile(far, 0.9)) / (1.645 * spread)) ** 5
 
 
 Chosen = Tuple[np.ndarray, float, float, float]             # weights, the middle of what they leave, its spread, its tails
 
 
-def _choose(parts: List[np.ndarray], kernels: List[np.ndarray]) -> Optional[Chosen]:
-    """The weights that leave least over the sampled stretches."""
+def _choose(parts: List[np.ndarray], kernels: List[np.ndarray], moves: float) -> Optional[Chosen]:
+    """The weights that leave least over the sampled stretches (judged where nothing jumps, while that is a tenth of them)."""
     best: Optional[Chosen] = None
     for w in kernels:
-        got = [_apply(s, w) for s in parts if len(s) >= len(w) + 16]
-        if not got:
+        long = [u for u in parts if len(u) >= len(w) + 16]
+        if not long:
             continue
+        got = [_apply(u, w) for u in long]
         v = np.concatenate(got)
+        clean = [_untouched(u, len(w), moves) for u in long]
+        if any(c is not None for c in clean):
+            own = np.concatenate([g if c is None else g[c] for g, c in zip(got, clean)])
+            v = own if len(own) >= max(50, 0.1 * len(v)) else v
         s = _spread(v)
         if best is None or s < best[2]:
             best = (w, float(np.median(v)), s, _tails(v, float(np.median(v)), s))
@@ -132,8 +160,8 @@ class _Left:
     """What one prediction leaves, over the whole signal, block by block: each value against the usual spread - the whole
     signal's, or that of the stretch around it where that is noisier."""
 
-    def __init__(self, y: np.ndarray, holes: np.ndarray, chosen: Chosen, least: float):
-        self.y, self.holes = y, holes
+    def __init__(self, y: np.ndarray, holes: np.ndarray, chosen: Chosen, least: float, moves: float):
+        self.y, self.holes, self.moves = y, holes, moves
         self.w, self.mid, self.sigma, self.tails = chosen
         self.floor = max(self.sigma, least / 50.0)
 
@@ -147,7 +175,15 @@ class _Left:
                 break
             sig = np.full(len(v), self.floor)
             part = min(len(v), max(300, len(self.y) // 40))
-            near = [float(np.quantile(np.abs(v[b:b + part:part // 2000 + 1]), 0.25)) * 3.14 for b in range(0, max(1, len(v) - part // 2), part)]
+            # (what an event leaves on its way in and out is not the noise around it: where little else is left, it is)
+            clean = _untouched(self.y[a:a + BLOCK + m - 1], m, self.moves)
+            near = []
+            for b in range(0, max(1, len(v) - part // 2), part):
+                u = np.abs(v[b:b + part:part // 2000 + 1])
+                if clean is not None:
+                    own = u[clean[b:b + part:part // 2000 + 1]]
+                    u = own if len(own) >= max(20, 0.1 * len(u)) else u
+                near.append(float(np.quantile(u, 0.25)) * 3.14)
             for k in range(len(near)):                     # (the noisier of it and its neighbours: a change of phase falls between)
                 sig[k * part:(k + 1) * part if k + 1 < len(near) else len(v)] = max(self.floor, *near[max(0, k - 1):k + 2])
             r = np.abs(v) / sig
@@ -184,6 +220,20 @@ def _peaks(at: np.ndarray, z: np.ndarray, apart: int, most: int = 4000) -> np.nd
     return np.array(out, dtype=int)
 
 
+def _both_ways(at: np.ndarray, v: np.ndarray, z: np.ndarray, half: int, most: int) -> np.ndarray:
+    """The jumps up and the jumps down, each the strongest of its place, in time order: a glitch is one of each, side by side. The
+    ripple a prediction leaves beside a jump, the other way and less than half of it, is none."""
+    keep = np.concatenate([i[_peaks(at[i], z[i], half, most)] for i in (np.flatnonzero(v > 0), np.flatnonzero(v < 0))]).astype(int)
+    keep = keep[np.argsort(at[keep], kind="stable")]
+    p, u = at[keep], v[keep]
+    ok = np.ones(len(keep), dtype=bool)
+    for d in (1, 2):                                         # (two at most stand that near on each side)
+        near = (p[d:] - p[:-d] <= half + 1) & (u[d:] * u[:-d] < 0)
+        ok[d:] &= ~(near & (np.abs(u[d:]) < 0.5 * np.abs(u[:-d])))
+        ok[:-d] &= ~(near & (np.abs(u[:-d]) < 0.5 * np.abs(u[d:])))
+    return keep[ok]
+
+
 def _corner(y: np.ndarray, i: int, j: int) -> bool:
     """Do two corners of straight lines explain the stretch around [i, j] as well as something that left and came back? A
     ramp that begins or ends is no event."""
@@ -215,9 +265,49 @@ def _corner(y: np.ndarray, i: int, j: int) -> bool:
     return best <= box * (1 + 12.0 / (n - 5))              # (and by more than noise gives either)
 
 
+def _alone(y: np.ndarray, parts: List[np.ndarray], i: int, j: int, size: float, sharp: bool, out: np.ndarray) -> bool:
+    """Is the signal at rest on both sides of [i, j], against the event itself? An overshoot, the swings that die out after a step and
+    the first sample of a new level stand beside a move as large as their own: they are part of it, and no event. `out`:
+    the like of it, each an event of its own (they are no part of what is beside it)."""
+    n = j - i + 1
+    r = 1 if sharp else max(1, n // 2)                       # over how many samples it came and went
+    m = max(1, r // 2)                                       # (read off means of so many: the noise of a single sample is no move)
+    w = max(8, min(n, len(y) // 50)) if sharp else max(8, 2 * n)
+
+    def moved(u: np.ndarray) -> np.ndarray:
+        c = _running(u)
+        v = (c[m:] - c[:-m]) / m
+        return v[r:] - v[:-r]
+    usual = np.concatenate([moved(u) for u in parts if len(u) >= 2 * (r + m)] or [np.zeros(1)])
+    if not sharp:                                            # (own way in and out left out: at most four times its length)
+        busy = np.count_nonzero(np.abs(usual) >= 0.5 * size) - min(1.0, sum(len(u) for u in parts) / len(y)) * 4 * n
+        if busy > 0.05 * len(usual):
+            return False
+    most = BESIDE * size + 4.5 * _spread(usual)
+    for a, b in ((i - 1 - w - r - m, i - 1), (j + 2, j + 2 + w + r + m)):
+        a, b = max(0, a), min(len(y), b)
+        if b - a <= r + m:
+            continue
+        u = np.abs(moved(y[a:b]))
+        c = _running(out[a:b].astype(float))
+        u = u[(c[r + m:] - c[:-r - m])[:len(u)] == 0]
+        if len(u) and float(u.max()) > most:
+            return False
+    return True
+
+
+def _even(starts: List[int]) -> bool:
+    """Do they come at one beat?"""
+    d = np.diff(np.sort(starts))
+    return len(d) > 1 and float(np.std(d)) < 0.1 * float(np.mean(d))
+
+
+Found = Tuple[float, int, int, float, int, int]             # spreads, first, last, size, how far its prediction looked, which way
+
+
 def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, Any]]:
-    """[{i, j (first and last sample of the event), z (in spreads of what is usually left), step (its size)}], the strongest
-    first. `y`: finite samples in time order; `holes`: the places a time without samples comes before."""
+    """[{i, j (first and last sample of the event), z (in spreads of what is usually left), step (its size), times (how many like it,
+    itself with them)}], the strongest first. `y`: finite samples in time order; `holes`: the places a time without samples comes before."""
     y = np.asarray(y, dtype=np.float64)
     n = len(y)
     if n < 64:
@@ -231,51 +321,60 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
     parts = [y] if n <= k * size else [y[a:a + size] for a in np.linspace(0, n - size, k).astype(int)]
     bar = math.sqrt(2 * math.log(n)) + BAR                    # noise alone, over every place and length, stays under it
     longest = int(LONGEST * n)
-    found: List[Tuple[float, int, int, float, int]] = []     # (spreads, first, last, size, how far its prediction looked)
-    jumps_at, jumps = np.zeros(0, int), np.zeros(0)
+    moves = _spread(np.concatenate([np.diff(u) for u in parts]))
+    far = max(4, n // 40)                                     # a prediction from farther sees the event itself wherever it looks, in a short recording
+    found: List[Found] = []
 
-    chosen = _choose(parts, [_edge(p, s) for p, s in EDGES if 2 * s < n])
-    if chosen is not None and chosen[2] >= 0:
+    def pairs() -> Tuple[List[Found], np.ndarray, np.ndarray]:
+        """Jumps, and two opposite ones of a like size as one event; also every jump by itself (where, how large)."""
+        got: List[Found] = []
+        chosen = _choose(parts, [_edge(p, s) for p, s in EDGES if 2 * s < n and s <= far], moves)
+        if chosen is None:
+            return got, np.zeros(0, int), np.zeros(0)
         half = len(chosen[0]) // 2
-        at, v, z = _Left(y, holes, chosen, least).over(bar - 1.2)
+        at, v, z = _Left(y, holes, chosen, least, moves).over(bar - 1.2)
         big = np.abs(v) >= least
         at, v, z = at[big] + half, v[big], z[big]             # at[]: the first sample after the jump
-        keep = _peaks(at, z, half, len(at))
+        keep = _both_ways(at, v, z, half, len(at))
         jumps_at, jumps = at[keep], v[keep]                   # every jump, whatever this signal's tails
         z = z / chosen[3]
         big = z > bar - 1.2
         at, v, z = at[big], v[big], z[big]
-        if len(at):
-            keep = _peaks(at, z, half)
-            at, v, z = at[keep], v[keep], z[keep]
-            order = np.argsort(at)
-            at, v, z = at[order], v[order], z[order]
-            like = 4.5 * max(chosen[2], least / 50.0)             # two jumps of one event differ by their noise alone
-            for i in range(len(at)):
-                j = i + 1
-                while j < len(at) and at[j] - at[i] <= longest:
-                    # back the same way: an opposite jump of a like size
-                    # (or back to the level it left, though the way in was not the way out: a transient on its way in)
-                    near = like + 0.06 * max(abs(v[i]), abs(v[j]))
-                    if v[j] * v[i] < 0 and (abs(v[i] + v[j]) <= near or
-                                            abs(float(np.median(y[max(0, at[i] - 4):at[i]])) - float(np.median(y[at[j]:at[j] + 4]))) <= near):
-                        found.append((float(z[i] + z[j]) / math.sqrt(2), int(at[i]), int(at[j]) - 1, float((abs(v[i]) + abs(v[j])) / 2), half))
-                    j += 1
-                    if j - i > 64:                             # (as many jumps between: it is how the signal works)
-                        break
-    def boxes(length: int) -> List[Tuple[float, int, int, float, int]]:
-        sides = [(p, s) for p, s in SIDES if 2 * s + length < n]
-        chosen = _choose(parts, [_box(p, s, length) for p, s in sides])
+        if not len(at):
+            return got, jumps_at, jumps
+        keep = _both_ways(at, v, z, half, 4000)
+        at, v, z = at[keep], v[keep], z[keep]
+        total = _running(v)
+        like = 4.5 * max(chosen[2], least / 50.0)             # two jumps of one event differ by their noise alone
+        for i in range(len(at)):
+            j = i + 1
+            while j < len(at) and at[j] - at[i] <= longest:
+                # back the same way: an opposite jump of a like size
+                # (or back to the level it left, though the way in was not the way out: a transient on its way in)
+                # (a level changed between them, and two of three jumps are alike: it did not come back)
+                near = like + 0.06 * max(abs(v[i]), abs(v[j]))
+                if v[j] * v[i] < 0 and (abs(v[i] + v[j]) <= near and abs(total[j + 1] - total[i]) <= 2 * near or
+                                        abs(float(np.median(y[max(0, at[i] - 4):at[i]])) - float(np.median(y[at[j]:at[j] + 4]))) <= near):
+                    got.append((float(z[i] + z[j]) / math.sqrt(2), int(at[i]), int(at[j]) - 1, float((abs(v[i]) + abs(v[j])) / 2), half, 1 if v[i] > 0 else -1))
+                    break
+                j += 1
+                if j - i > 64:                                # (as many jumps between: it is how the signal works)
+                    break
+        return got, jumps_at, jumps
+
+    def boxes(length: int) -> List[Found]:
+        chosen = _choose(parts, [_box(p, s, length) for p, s in SIDES if 2 * s + length < n and s <= far], moves)
         if chosen is None:
             return []
         side = (len(chosen[0]) - length) // 2
-        at, v, z = _Left(y, holes, chosen, least).over(bar)
+        at, v, z = _Left(y, holes, chosen, least, moves).over(bar)
         z = z / chosen[3]
         big = (np.abs(v) >= least) & (z > bar)
         at, v, z = at[big] + side, v[big], z[big]
-        return [(float(z[i]), int(at[i]), int(at[i]) + length - 1, float(abs(v[i])), side) for i in _peaks(at, z, length, 50)
+        return [(float(z[i]), int(at[i]), int(at[i]) + length - 1, float(abs(v[i])), side, 1 if v[i] > 0 else -1) for i in _peaks(at, z, length, MOST)
                 if _returns(y, int(at[i]), int(at[i]) + length - 1, side, 0.4 * abs(float(v[i])))]
 
+    found, jumps_at, jumps = pairs()
     lengths = [x for x in BOXES if x <= longest]
     if n > 8 * BLOCK:                                        # a long recording: two lengths at once (numpy lets go of the lock)
         with ThreadPoolExecutor(2) as pool:
@@ -284,45 +383,24 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         got = [boxes(x) for x in lengths]
     found += [q for some in got for q in some]
 
-    moves = _spread(np.concatenate([np.diff(u) for u in parts]))
+    def jump(at: int) -> float:
+        """How far the sample goes from the one before it, over what the signal does there anyway."""
+        d = np.diff(y[max(0, at - 5):at + 5])
+        k = at - 1 - max(0, at - 5)
+        return float(d[k] - np.median(np.delete(d, k))) if len(d) > 2 else 0.0
 
-    def sharp(q) -> bool:                                    # in and out from one sample to the next: no corner of a ramp
+    def sharp(q: Found) -> bool:                             # in and out from one sample to the next, by as much: no corner of a ramp
         i, j, least_ = q[1], q[2], max(0.6 * q[3], 4 * moves)
-        return 0 < i and j + 1 < n and abs(y[i] - y[i - 1]) >= least_ and abs(y[j + 1] - y[j]) >= least_
+        if i < 1 or j + 2 > n:
+            return False
+        a, b = jump(i), jump(j + 1)
+        return abs(a) >= least_ and abs(b) >= least_ and abs(a + b) <= 0.25 * q[3] + 5 * moves
 
-    out: List[Tuple[float, int, int, float, int]] = []
-    for q in sorted(found, key=lambda q: (-q[0], q[2] - q[1])):
-        if q[0] < 0.7 * bar:
-            break
-        if all(q[1] > o[2] + max(4, o[4]) or q[2] < o[1] - max(4, o[4]) for o in out) and (sharp(q) or not _corner(y, q[1], q[2])):
-            out.append(q)
-        if len(out) >= 20:
-            break
-
-    def lone(q) -> int:                                      # jumps of its size that never came back: levels it goes between
-        away = np.abs(jumps) >= LIKE * q[3]
-        for o in out:
-            if o[0] >= 0.7 * bar:
-                away &= (jumps_at < o[1] - o[4] - 2) | (jumps_at > o[2] + o[4] + 3)
-        return int(np.sum(away))
-
-    # what each sample is off the two beside it: nothing on a smooth line or wave, everywhere on a busy signal
-    def busy(q) -> bool:
-        a, b = max(0, q[1] - q[4] - 2), q[2] + q[4] + 2
-        count = 0
-        for c in range(0, n - 2, BLOCK):
-            u = y[c:c + BLOCK + 2]
-            far = np.abs(u[1:-1] - 0.5 * (u[:-2] + u[2:])) >= 0.5 * q[3]
-            far[max(0, a - c):max(0, b - c)] = False             # (the event itself)
-            count += int(far.sum())
-        return count > BUSY * n
-
-    def ends(q) -> Tuple[int, int]:
+    def ends(q: Found) -> Tuple[int, int]:
         """The samples it left at and came back after, where it did either from one sample to the next: a prediction over
         several samples places its ends only roughly."""
-        i, j = q[1], q[2]
-        k = max(3, (j - i) // 4)
-        way = 1.0 if float(np.mean(y[i:j + 1])) > 0.5 * float(y[max(0, i - k)] + y[min(n - 1, j + k)]) else -1.0
+        i, j, way = q[1], q[2], q[5]
+        k = max(3, (j - i) // 2)
         a, b = max(1, i - k), min(j, i + k) + 1
         into = way * np.diff(y[a - 1:b])
         if len(into) and into.max() >= 0.6 * q[3]:
@@ -333,6 +411,69 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             j = a + int(np.argmax(back))
         return i, j
 
-    said = [(q, ends(q)) for q in out
-            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= (BRIEF if q[2] - q[1] < BRIEF else MANY) and lone(q) < 2 and not busy(q)]
-    return [{"z": q[0], "i": e[0], "j": e[1], "step": q[3]} for q, e in said]
+    # a level gone to and left again and again is away the shorter part of the time: of two that touch and are alike, the way that is
+    # away less in all is the event, and the time between two events is none
+    found = sorted((q for q in found if q[0] >= 0.7 * bar), key=lambda q: (-q[0], q[2] - q[1]))[:4 * MOST]
+    if not found:
+        return []
+    found = [(q[0], *ends(q), *q[3:]) for q in found]
+    each: List[Found] = []
+    for q in found:                                          # (each once: a part of a long one is found too)
+        if all(q[5] != o[5] or q[1] > o[2] or q[2] < o[1] for o in each):
+            each.append(q)
+    size_, way_, long_ = np.array([q[3] for q in each]), np.array([q[5] for q in each]), np.array([q[2] - q[1] + 1 for q in each])
+
+    def between(q: Found) -> bool:
+        alike = (size_ >= LIKE * q[3]) & (size_ * LIKE <= q[3])
+        other = int(long_[alike & (way_ != q[5])].sum())
+        return 0 < other < int(long_[alike & (way_ == q[5])].sum())
+    out: List[Found] = []
+    for q in sorted(found, key=lambda q: (between(q), -q[0], q[2] - q[1])):
+        if all(q[1] > o[2] + max(4, o[4]) or q[2] < o[1] - max(4, o[4]) for o in out) and (sharp(q) or not _corner(y, q[1], q[2])):
+            out.append(q)
+        if len(out) >= MOST:
+            break
+    return _news(y, parts, out, sharp, bar, jumps_at, jumps)
+
+
+def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, bar: float, jumps_at: np.ndarray, jumps: np.ndarray) -> List[Dict[str, Any]]:
+    """Of what left and came back, what is rare in this signal, and no part of a larger move beside it."""
+    n = len(y)
+    noise = _spread(np.concatenate([np.diff(u) for u in parts])) / math.sqrt(2)
+    said: List[Dict[str, Any]] = []
+    for q in out:
+        if q[0] < bar:
+            continue
+        like = [o for o in out if o[3] >= LIKE * q[3] and o[0] >= 0.7 * bar]
+        alike = [o for o in like if o[5] == q[5] and o[3] * LIKE <= q[3]]
+        brief = q[2] - q[1] < BRIEF
+        if sum(o[2] - o[1] + 1 for o in like) > LONGEST * n or len(like) > (n * BUSY if brief else MANY) or len(alike) > MANY // 3 and _even([o[1] for o in alike]) and not brief:
+            continue                                         # it is how the signal works
+        # what comes and goes gradually again and again is a stroke; and once, it is back at the level it left
+        if not sharp(q) and (len(alike) > 1 or not _returns(y, q[1], q[2], 0, 0.4 * q[3], noise)):
+            continue
+        mask = np.zeros(n, dtype=bool)
+        for o in like:
+            mask[max(0, o[1] - 1):o[2] + 2] = True
+        # jumps of its size that never came back: levels it goes between. One of them is a level like the others, unless it is brief
+        lone = np.abs(jumps) >= LIKE * q[3]
+        for o in like:
+            lone &= (jumps_at < o[1] - o[4] - 2) | (jumps_at > o[2] + o[4] + 3)
+        if int(lone.sum()) > (MANY if brief else LEVELS):
+            continue
+        for p in jumps_at[lone]:
+            mask[max(0, p - 2):p + 2] = True
+        # what each sample is off the two beside it: nothing on a smooth line or wave, everywhere on a busy signal
+        count = 0
+        for c in range(0, n - 2, BLOCK):
+            u = y[c:c + BLOCK + 2]
+            off = np.abs(u[1:-1] - 0.5 * (u[:-2] + u[2:])) >= max(0.5 * q[3], 5 * noise)
+            count += int((off & ~mask[c + 1:c + 1 + len(off)]).sum())
+        if count > BUSY * n:
+            continue
+        others = mask.copy()
+        others[max(0, q[1] - 1):q[2] + 2] = False
+        if not _alone(y, parts, q[1], q[2], q[3], sharp(q), others):
+            continue
+        said.append({"z": q[0], "i": q[1], "j": q[2], "step": q[3], "times": len(alike)})
+    return said

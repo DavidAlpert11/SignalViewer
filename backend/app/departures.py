@@ -709,23 +709,17 @@ def _flags(m: _Maker) -> None:
     w, lw = m.w, LW[m.lang]
     names = list(m.store.get(m.rid).run.signals)
     # a signal with a command is judged against it, and the command is what was asked for: neither by its own shape - nor what moves as one of them
-    pairs = rp.setpoint_pairs([f"r/{n}" for n in names], {})
-    orders = {p[k][2:] for p in pairs for k in ("setpoint", "measured")}
-    # commands that jumped together: what jumped right after them answered what was asked
-    commands = {p["setpoint"][2:] for p in pairs}
-    pulses = [(f["a"], f["signal"]) for f in m.store.overview(m.rid)["flags"] if f["signal"] in commands and f["kind"] in ("dip", "spike")]
+    orders = {p[k][2:] for p in rp.setpoint_pairs([f"r/{n}" for n in names], {}) for k in ("setpoint", "measured")}
     said = {s for it in m.items for s in it["signals"]}
-    twins = _twins(m, orders | said, {f["signal"] for f in m.store.overview(m.rid)["flags"] if f["signal"]})
+    twins = _twins(m, orders | said, [f for f in m.store.overview(m.rid)["flags"] if f["signal"]])
     win = active_window(m.store, m.rid)
     per: Dict[Tuple[str, str], List[Dict]] = {}
     # a hole in every signal is one hole: not said again of the signals whose own rate showed it
     whole = [f for f in m.store.overview(m.rid)["flags"] if f["kind"] == "gap" and not f["signal"]]
     m.items[:] = [q for q in m.items if q["kind"] != "missing" or not any(min(f["b"], q["t1"]) - max(f["a"], q["t0"]) > 0.8 * (q["t1"] - q["t0"]) for f in whole)]
     for f in m.store.overview(m.rid)["flags"]:
-        if f["signal"] in orders or f["signal"] in twins or (f["signal"] and f["signal"] in said) or (win and not (f["b"] >= win["t0"] and f["a"] <= win["t1"])):
+        if f["signal"] in orders or (f["signal"], f["a"]) in twins or (f["signal"] and f["signal"] in said) or (win and not (f["b"] >= win["t0"] and f["a"] <= win["t1"])):
             continue                                     # a command's own pulse is what was asked for; a glitch before it worked is none
-        if f["kind"] in ("dip", "spike") and f["b"] - f["a"] <= ANSWER and len({s for a, s in pulses if -0.1 <= f["a"] - a <= 0.5}) >= 2:
-            continue
         if f["kind"] in ("dip", "spike") and f.get("value") is not None and _turned(m, f):
             continue                                     # 0 and 360: one place, written two ways
         per.setdefault((f["kind"], f["signal"]), []).append(f)
@@ -757,13 +751,14 @@ def _turned(m: _Maker, f: Dict[str, Any]) -> bool:
     return bool(per and abs(abs(float(f["value"]) - float(f.get("level") or 0.0)) - per) < 0.1 * per)
 
 
-def _twins(m: _Maker, known: set, asked: set) -> set:
-    """Of the `asked` signals, the ones that move as a known one does (the same quantity written again: a truth's rate beside
-    the loop's, a thrust beside its throttle)."""
+def _twins(m: _Maker, known: set, flags: List[Dict[str, Any]]) -> set:
+    """Of the `flags`, those a known signal has too, by (signal, start): the same quantity written again (a truth's rate beside the
+    loop's, a thrust beside its throttle), and what it did there the known one did as well. They move together outside the
+    flags - a dropout of every column makes any two of them look alike - and a fault of its own is said, whatever it moves with."""
     read = lambda n: [np.asarray(v, dtype=np.float64) for v in m.store.signal(f"{m.rid}/{n}")]                    # noqa: E731
     g = np.linspace(m.t0, m.t1, 1500)
 
-    def on(n: str) -> Optional[np.ndarray]:
+    def on(n: str) -> Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
         t, y = read(n)
         ok = np.isfinite(t) & np.isfinite(y)
         if ok.sum() < 20:
@@ -771,21 +766,39 @@ def _twins(m: _Maker, known: set, asked: set) -> set:
         if not ok.all():                                 # (a long recording is not held twice)
             t, y = t[ok], y[ok]
         v = np.interp(g, t, y)
-        return v if np.std(v) > 0 else None
-    rest = sorted(asked - known)
+        return (v, t, y) if np.std(v) > 0 else None
+    asked = sorted({f["signal"] for f in flags} - known)
     have = m.store.get(m.rid).run.signals
-    if not rest:
+    if not asked:
         return set()
-    base = [v for v in (on(n) for n in sorted(known)[:80] if n in have) if v is not None]
+    base = [(n, v[0]) for n, v in ((n, on(n)) for n in sorted(known)[:80] if n in have) if v is not None]
     out = set()
-    for n in rest[:40]:
-        v = on(n)
-        if v is not None and any(abs(np.corrcoef(v, b)[0, 1]) > 0.9 for b in base):
-            out.add(n)
+    for n in asked[:40]:
+        got = on(n)
+        if got is None:
+            continue
+        v, t, y = got
+        own = [f for f in flags if f["signal"] == n]
+        rest = np.ones(len(g), dtype=bool)
+        for f in own:
+            rest &= (g < f["a"] - 2 * (g[1] - g[0])) | (g > f["b"] + 2 * (g[1] - g[0]))
+        if rest.sum() < 20 or not np.std(v[rest]) > 0:
+            rest[:] = True
+        for name, b in base:
+            if not np.std(b[rest]) > 0 or abs(np.corrcoef(v[rest], b[rest])[0, 1]) <= 0.9:
+                continue
+            k, c = np.polyfit(b[rest], v[rest], 1)
+            _v, tb, yb = on(name) or (b, g, b)
+            for f in own:
+                if f["kind"] not in ("dip", "spike") or f.get("value") is None:
+                    out.add((n, f["a"]))
+                    continue
+                i, j = np.searchsorted(t, f["a"], "left"), np.searchsorted(t, f["b"], "right")
+                at = i + int(np.argmin(np.abs(y[i:j] - f["value"]))) if j > i else min(i, len(t) - 1)      # the sample that is said
+                if abs(y[at] - (k * float(np.interp(t[at], tb, yb)) + c)) < 0.5 * abs(f["value"] - (f.get("level") or 0.0)):
+                    out.add((n, f["a"]))
     return out
 
-
-ANSWER = 2.0                # s: what answers a command's jump and is back within this long
 
 # said by another item, or not a departure at all
 SKIP = ("nonFinite", "noSamples", "tracking", "stepNoSettle", "stepResponse", "noRelation", "oscillationMore", "notJudged", "logWarnings")
