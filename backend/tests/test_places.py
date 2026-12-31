@@ -250,3 +250,25 @@ def test_like_in_a_report_made_by_the_command_line(tmp_path):
     assert main(["report", a, "--doc", str(doc), "--out", str(tmp_path / "r.html")]) == 0
     said = (tmp_path / "r.html").read_text(encoding="utf-8")
     assert "no kept shape" not in said and "2 stretches" in said, said[said.find("knock") - 300:][:600]
+
+
+def test_the_search_is_made_at_the_loosest_and_my_conditions_keep_their_shapes(tmp_path):
+    """The slider can only filter what was looked for; a condition saved to My conditions takes its shape along."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+    from app.routes.analysis import _clean_conditions
+    y = _signal([1000])
+    u = np.linspace(0, 1, 200)
+    y[3000:3200] += 8 * np.sin(2 * np.pi * 2.5 * u) * np.exp(-2.5 * u) + np.random.default_rng(3).normal(0, 3.5, 200)
+    c = TestClient(app)
+    for r in c.get("/api/runs").json():
+        c.delete(f"/api/runs/{r['id']}")
+    c.post("/api/files/open", json={"paths": [_file(tmp_path / "a.csv", y)]})
+    ra = next(r["id"] for r in c.get("/api/runs").json() if r["name"] == "a.csv")
+    got = c.post("/api/places", json={"sig": f"{ra}/Vib [g]", "a": 10, "b": 11.99}).json()
+    assert [p for p in got["places"] if round(p["a"]) == 30 and p["r"] < 0.75], got["places"]
+    for r in c.get("/api/runs").json():
+        c.delete(f"/api/runs/{r['id']}")
+    kept = _clean_conditions([{"name": "k", "text": 'like({x}, "k")', "shapes": {"k": _shape()}}])
+    assert kept[0]["shapes"] == {"k": _shape()}
