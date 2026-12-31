@@ -178,3 +178,6 @@ Row 12 on seeds nothing was tuned on (the same commit, every seed plus 91,000,00
 | 12 | families where main finds more: none | none | ok |
 | 12 | quiet recordings it speaks of, the worst family: 0 % (noise: 0, walk: 0, wave: 0, wander: 0, one step: 0, two steps: 0, a step, 3 channels: 0, two steps, 3 channels: 0, start-up with ringing: 0, a swing that ends or begins: 0, level changes: 0, warm-up and drift: 0, press strokes: 0, pump: 0, counters: 0, rounded values: 0, of 100 each) | 1 % of every family | ok |
 | 12 | (said, not judged) quiet, student t, 5 degrees: 21 % | - | ok |
+
+The same on the last code of the round (52fd46d77). On seeds nothing was tuned on (every seed plus 4,000,000): found 97.5 %, nothing false in any of the 16 quiet families, Student t 19 %. The branch before this round (89c4e0761) on the row's own seeds: found 50.3 %, false in 14 - 29 of 100 answers to a step, 68 swings and 3 level changes.
+The large file, a line over 20,000,000 rows x 6 signals pushed from Python, with another builder's work on the machine (load 9 - 12): 24.9 - 27.5 s (one run of five 32.9 s, where main took 70.9), peak memory 1.65 GB, of it 1.23 GB the signals (main 3.33 GB).
