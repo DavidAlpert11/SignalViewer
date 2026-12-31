@@ -12,6 +12,7 @@ are kept on the study (`why_different`). said() is an answer in words, English a
 from __future__ import annotations
 
 import datetime
+import hashlib
 import json
 import math
 import os
@@ -20,6 +21,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+import pandas as pd
 
 from svcore import launcher as L
 from svcore import loop, recorded, study_lock, sweeps_common
@@ -58,7 +60,8 @@ class WhyError(L.LauncherError):
 ERRORS = {
     "same_run": "The two runs were sent the same values and gave the same {output}: there is no difference to explain.",
     "same_result": "The two runs gave the same {output}: there is no difference to explain. Choose another output.",
-    "no_result": "Run {run} has no {output}: choose two runs that gave a result, or another output.",
+    "no_result": "Run {run} has no {output} (empty, or not a number): choose two runs that gave a result, or another output.",
+    "unknown_output": "The study has no output '{output}'. It has: {list}.",
     "no_output": "The study's runs give no result to compare: say which column is an output.",
     "too_many": "{count} inputs differ; at most {most} are tried. Link the ones that move together (the same `link` name), so they are one.",
     "no_run": "The study has no run {run}.",
@@ -366,11 +369,16 @@ class Plan:
     values: Dict[str, Optional[float]]          # the output as recorded
     design: Design
     recordings: Dict[str, Optional[str]] = field(default_factory=dict)      # each run's own recording, when it has one
+    scenarios: List[Dict[str, Any]] = field(default_factory=list)          # those both combinations ran in: a choice when several
+    seeds: List[str] = field(default_factory=list)                         # the seed columns, by the study's names
+    made_with: str = ""                                                    # of the program, the command and the values
 
 
 def _outputs(t: studies.TableSpec, td: sweeps_common.TableData) -> List[str]:
     out = [*sweeps_common.judged_columns(t, td.df), *(c for c, r in td.roles.items() if r == "output")]
-    return [c for c in dict.fromkeys(out) if c in td.df.columns]
+    goal = t.objective.expr.strip()
+    return [*([goal] if goal and goal not in td.df.columns and sweeps_common.columns_in(goal, td.df) else []),
+            *(c for c in dict.fromkeys(out) if c in td.df.columns)]
 
 
 def _table(s: studies.Study, table: str) -> Tuple[studies.TableSpec, sweeps_common.TableData]:
@@ -387,51 +395,94 @@ def _numbers(s: studies.Study, t: studies.TableSpec) -> Dict[int, str]:
     return {k: p.run_id for r in s.history for p in r.proposals if p.table == t.id and (k := studies.run_index(p)) is not None}
 
 
+def _columns(output: str, df: pd.DataFrame) -> List[str]:
+    """What the output is read from: the column itself, or those of the goal's expression."""
+    return [output] if output in df.columns else sweeps_common.columns_in(output, df)
+
+
+def _of(output: str, means: Dict[str, Any]) -> Optional[float]:
+    """The output of one run from its columns (each the mean of its rows): a column, or the goal's expression of them."""
+    if output in means:
+        v = means[output]
+    else:
+        try:
+            v = sweeps_common._eval(pd.DataFrame([{k: x for k, x in means.items() if x is not None}]), output, "Objective")[0]
+        except (sweeps_common.StudyError, ValueError, TypeError):
+            return None
+    return float(v) if isinstance(v, (int, float, np.floating, np.integer)) and math.isfinite(v) else None
+
+
 def _value(td: sweeps_common.TableData, run_id: str, output: str) -> Optional[float]:
     rows = td.df[td.df["run_id"].astype(str) == run_id] if "run_id" in td.df.columns else td.df.iloc[0:0]
-    return recorded._results(rows, [output]).get(output)
+    return _of(output, recorded._results(rows, _columns(output, td.df))) if len(rows) else None
 
 
-def pair(s: studies.Study, sets: Sequence[Dict[str, Any]], output: str = "", table: str = "") -> List[Dict[str, Any]]:
-    """Two ticked combinations as two runs: in the scenario (and seed) both ran where the output differs the most; none in
-    common: each its worst."""
+def _choose_output(t: studies.TableSpec, outputs: Sequence[str], asked: str) -> str:
+    """The one asked for (an unknown name is refused); else the table's own goal."""
+    if asked:
+        if asked not in outputs:
+            raise WhyError("unknown_output", output=asked, list=", ".join(outputs) or "-")
+        return asked
+    goal = t.objective.expr.strip()
+    if goal in outputs:
+        return goal
+    if not outputs:
+        raise WhyError("no_output")
+    return outputs[0]
+
+
+def pair(s: studies.Study, sets: Sequence[Dict[str, Any]], output: str = "", table: str = "",
+         scenario: Optional[Dict[str, Any]] = None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Two ticked combinations as two runs: in the scenario asked for, else the one (and seed) both ran where the output
+    differs the most; none in common: each its worst. Also the scenarios both ran."""
     if len(sets) != 2:
         raise WhyError("two")
     t, td = _table(s, table)
-    outputs = _outputs(t, td)
-    out_col = output if output in outputs else _default(s, outputs)
+    out_col = _choose_output(t, _outputs(t, td), output)
     inputs = td.shared + td.local
     held = [*td.scenarios, *td.mc]
+    n = len(td.scenarios)
     rows = []
     for given in sets:
-        at = np.flatnonzero(recorded._where(td.df, {c: v for c, v in given.items() if c in inputs})) if "run_id" in td.df.columns else np.zeros(0, dtype=int)
+        want = {c: v for c, v in given.items() if c in inputs}
+        at = np.flatnonzero(recorded._where(td.df, want)) if "run_id" in td.df.columns else np.zeros(0, dtype=int)
         by: Dict[Tuple[Any, ...], str] = {}
         for i in at:
             by.setdefault(tuple(recorded._plain(td.df[c].iloc[i]) for c in held), str(td.df["run_id"].iloc[i]))
         if not by:
-            raise WhyError("no_run", run=", ".join(f"{k} {v}" for k, v in given.items()))
+            _none(s, t, want, given, out_col)
         rows.append(by)
     a, b = rows
-    both = [k for k in a if k in b] or [k for k in a if any(k[:len(td.scenarios)] == x[:len(td.scenarios)] for x in b)]
+    offered = list(dict.fromkeys(k[:n] for k in a if any(k[:n] == x[:n] for x in b))) if n else []
+    if scenario:
+        a, b = ({k: v for k, v in x.items() if all(str(k[i]) == str(scenario.get(c, k[i])) for i, c in enumerate(td.scenarios))} or x for x in (a, b))
+    both = [k for k in a if k in b] or [k for k in a if any(k[:n] == x[:n] for x in b)]
 
     def gap(x: Tuple[Any, ...], y: Tuple[Any, ...]) -> float:
         va, vb = _value(td, a[x], out_col), _value(td, b[y], out_col)
         return -1.0 if va is None or vb is None else abs(vb - va)
 
-    pairs = [(k, k) for k in both if k in b] or [(k, x) for k in both for x in b if k[:len(td.scenarios)] == x[:len(td.scenarios)]] or [(x, y) for x in a for y in b]
+    pairs = [(k, k) for k in both if k in b] or [(k, x) for k in both for x in b if k[:n] == x[:n]] or [(x, y) for x in a for y in b]
     x, y = max(pairs, key=lambda p: gap(*p))
-    return [{"run_id": a[x]}, {"run_id": b[y]}]
+    return [{"run_id": a[x]}, {"run_id": b[y]}], [dict(zip(td.scenarios, k)) for k in offered]
 
 
-def _default(s: studies.Study, outputs: Sequence[str]) -> str:
-    goal = s.tables[0].objective.expr.strip()
-    return goal if goal in outputs else (outputs[0] if outputs else "")
+def _none(s: studies.Study, t: studies.TableSpec, want: Dict[str, Any], given: Dict[str, Any], output: str) -> None:
+    """A combination with no row: its run gave nothing (say which run), or it never ran."""
+    own = {c: o for o, c in t.rename.items()}
+    for r in s.history:
+        for p in r.proposals:
+            if p.table == t.id and want and all(_same(recorded._plain(p.values.get(own.get(c, c))), recorded._plain(v)) for c, v in want.items()):
+                raise WhyError("no_result", run=studies.run_index(p) or p.run_id, output=output)
+    raise WhyError("no_run", run=", ".join(f"{k} {v}" for k, v in given.items()))
 
 
-def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[Dict[str, Any]] = (), output: str = "", table: str = "") -> Plan:
+def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[Dict[str, Any]] = (), output: str = "", table: str = "",
+         scenario: Optional[Dict[str, Any]] = None) -> Plan:
     """The search of two runs - `runs`: {run_index} or {round, run_id} of each; or `sets`: two combinations. Nothing runs."""
+    offered: List[Dict[str, Any]] = []
     if sets:
-        runs = pair(s, sets, output, table)
+        runs, offered = pair(s, sets, output, table, scenario)
     if len(runs) != 2:
         raise WhyError("two")
     found = None
@@ -447,16 +498,14 @@ def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[D
     t, numbers, ids = found
     _t, td = _table(s, t.id)
     outputs = _outputs(t, td)
-    out_col = output if output in outputs else _default(s, outputs)
-    if not out_col:
-        raise WhyError("no_output")
-    a, b = (recorded.plan(s, runs=[{"run_id": i}], table=t.id)[0] for i in ids)
+    out_col = _choose_output(t, outputs, output)
     at = {v: k for k, v in numbers.items()}
     names = {"a": at.get(ids[0]), "b": at.get(ids[1])}
     values = {"a": _value(td, ids[0], out_col), "b": _value(td, ids[1], out_col)}
-    for side, rid in zip("ab", ids):
+    for side, rid in zip("ab", ids):                     # before anything else: a run that gave nothing has no row to read
         if values[side] is None:
             raise WhyError("no_result", run=names[side] or rid, output=out_col)
+    a, b = (recorded.plan(s, runs=[{"run_id": i}], table=t.id)[0] for i in ids)
     own = {c: o for o, c in t.rename.items()}
     mc = [own.get(c, c) for c in td.mc]
     pool = sorted({recorded._plain(v) for c in td.mc for v in td.df[c].dropna()}, key=str)
@@ -471,7 +520,32 @@ def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[D
     for side, rid in zip("ab", ids):
         rows = td.df[td.df["run_id"].astype(str) == rid]
         rec[side] = next((f for f in recorded.per_row(s, t, rows.head(1), full=True)), None) if recorded.kept(s) else None
-    return Plan(t.id, out_col, outputs, a, b, names, values, d, rec)
+    return Plan(t.id, out_col, outputs, a, b, names, values, d, rec, offered, list(td.mc), _made_with(s, a.sent, b.sent, va, vb))
+
+
+def _made_with(s: studies.Study, a: Dict[str, Any], b: Dict[str, Any], va: float, vb: float) -> str:
+    """A mark of what an answer stands on: the program's file, the command, what the two runs were sent and gave."""
+    there = L.program_file(s)
+    program = b""
+    if there and there.get("found"):
+        try:
+            with open(there["path"] if os.path.isabs(there["path"]) else os.path.join(L.program_dir(s) or s.folder, there["path"]), "rb") as f:
+                program = f.read()
+        except OSError:
+            pass
+    return hashlib.sha1(program + key({"command": s.launcher.submit, "a": a, "b": b, "va": va, "vb": vb}).encode()).hexdigest()
+
+
+def stale(s: studies.Study, x: Dict[str, Any]) -> bool:
+    """Has the program, the command or a value changed since this answer was made?"""
+    had = x.get("made_with")
+    if not had:
+        return False
+    try:
+        now = plan(s, runs=[(x[side].get("of") or {}) for side in "ab"], output=x.get("output", ""), table=x.get("table", ""))
+    except (L.LauncherError, sweeps_common.StudyError, OSError, ValueError):
+        return True
+    return now.made_with != had
 
 
 def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
@@ -491,7 +565,7 @@ def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
     if not p.design.searches:                    # one input differs, or none: said without a run
         x = {**_head(p), "state": "only" if p.design.inputs else "alike"}
         words = {lang: said(x, lang) for lang in ("en", "he")}
-    return {"said": words, "table": p.table, "output": p.output, "outputs": p.outputs, "count": count, "seconds": time, "refused": refused, "random": bool(p.design.seeds),
+    return {"said": words, "table": p.table, "output": p.output, "outputs": p.outputs, "scenarios": p.scenarios, "count": count, "seconds": time, "refused": refused, "random": bool(p.design.seeds),
             "a": _side(p, "a"), "b": _side(p, "b"), "inputs": [i.said() for i in p.design.inputs]}
 
 
@@ -593,17 +667,25 @@ def _go(s: studies.Study, p: Plan, g: Going) -> None:
 
 def _head(p: Plan) -> Dict[str, Any]:
     return {"id": datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"), "when": datetime.datetime.now().isoformat(timespec="seconds"), "table": p.table,
-            "output": p.output, "a": _side(p, "a"), "b": _side(p, "b"), "inputs": [i.said() for i in p.design.inputs], "random": bool(p.design.seeds)}
+            "output": p.output, "a": _side(p, "a"), "b": _side(p, "b"), "inputs": [i.said() for i in p.design.inputs], "random": bool(p.design.seeds),
+            "seeds": p.seeds, "made_with": p.made_with}
 
 
 def _search(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
     kept: Dict[str, Dict[str, Any]] = {}        # values -> what recorded.run said of it
 
+    _t, td = _table(s, p.table)
+    columns = _columns(p.output, td.df)
+    names = next(t for t in s.tables if t.id == p.table).rename
+
+    def value(v: Dict[str, Any], x: Dict[str, Any]) -> Optional[float]:
+        """What a run gave: its result columns, and for a goal that reads an input, what it was sent."""
+        return _of(p.output, {**{names.get(c, c): y for c, y in v.items()}, **(x.get("result") or {})}) if x.get("result") else None
+
     def runs_of(wanted: List[Dict[str, Any]], record: bool) -> List[Dict[str, Any]]:
         if g.stop.is_set():
             raise Stopped
-        names = next(t for t in s.tables if t.id == p.table).rename
-        todo = [recorded.Run(p.table, v, {names.get(c, c): x for c, x in v.items()}, {}, None, {p.output: None}) for v in wanted]
+        todo = [recorded.Run(p.table, v, {names.get(c, c): x for c, x in v.items()}, {}, None, {c: None for c in columns}) for v in wanted]
         g.begun.set()
         g.count = max(g.count, g.before + len(todo))          # (a random program's suspects are run again on the other seeds)
         out = recorded.run(s, todo, many=True, record=record, fresh=True)
@@ -616,8 +698,8 @@ def _search(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
         out = runs_of(wanted, False)
         for v, x in zip(wanted, out):
             kept[key(v)] = x
-        return [Got(value, "" if value is not None else (x.get("reason") or {}).get("text") or f"it gave no {p.output}.")
-                for x in out for value in [(x.get("result") or {}).get(p.output) if x["state"] == "done" else None]]
+        return [Got(got, "" if got is not None else (x.get("reason") or {}).get("text") or f"it gave no {p.output}.")
+                for v, x in zip(wanted, out) for got in [value(v, x) if x["state"] == "done" else None]]
 
     d = p.design
     result = investigate(d, execute, p.values["a"], p.values["b"])
@@ -640,7 +722,7 @@ def _search(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
         r = again[i] if i < len(again) else kept.get(key(v))
         if r is None:
             continue
-        rec["proofs"].append({"role": role, "input": x.id, "value": (r.get("result") or {}).get(p.output), "folder": r.get("folder"),
+        rec["proofs"].append({"role": role, "input": x.id, "value": value(v, r), "folder": r.get("folder"),
                               "files": [f for f in r.get("files") or [] if f.get("opens")]})
     return rec
 
@@ -662,7 +744,8 @@ def answers(s: studies.Study) -> List[Dict[str, Any]]:
 
 
 def looked(s: studies.Study, x: Dict[str, Any]) -> Dict[str, Any]:
-    """A kept answer with its words, and its recordings as the disk has them now."""
+    """A kept answer with its words, whether it still stands, and its recordings as the disk has them now."""
+    x = {**x, "stale": stale(s, x)}
     proofs = [{**pr, "files": [{**f, **({} if os.path.isfile(recorded._full(s, f["path"])) else {"gone": True})} for f in pr.get("files") or []]}
               for pr in x.get("proofs") or []]
     return {**x, "proofs": proofs, "said": {lang: said(x, lang) for lang in ("en", "he")}}
@@ -672,7 +755,8 @@ def looked(s: studies.Study, x: Dict[str, Any]) -> Dict[str, Any]:
 
 WORDS = {
     "en": {
-        "title": "Why are they different?", "chance": "chance", "and": "and", "one": "{x} did it: {p}% of the difference", "chance_one": "Chance did it: {p}% of the difference comes from the random seed",
+        "title": "Why are they different?", "whose": "A = run {a}, B = run {b}", "scenario": "scenario {x}", "seed": "seed {x}",
+        "stale": "The program, the command or the values changed since this answer: ask again.", "chance": "chance", "and": "and", "one": "{x} did it: {p}% of the difference", "chance_one": "Chance did it: {p}% of the difference comes from the random seed",
         "part": "The largest part is {x}: {p}% of the difference", "several": "{list} did it", "together": "{list} did it together",
         "none": "No single input explains the difference", "share": "{x}: {p}%", "or": "or", "oneside": "{x}: {p}% of the difference, but only one side could be tried",
         "only_with": "{x} matters, but only together with others", "only_withs": "{list} matter, but only together", "either": "{list}: either one is enough",
@@ -694,7 +778,8 @@ WORDS = {
         "proof_a_with_b": "A with only {x} changed", "proof_b_with_a": "B with {x} put back",
     },
     "he": {
-        "title": "למה הן שונות?", "chance": "מקריות", "and": "ו-", "one": "{x} גרם לזה: {p}% מההבדל", "chance_one": "המקריות גרמה לזה: {p}% מההבדל בא מהזרע האקראי",
+        "title": "למה הן שונות?", "whose": "A = ריצה {a}, ‏B = ריצה {b}", "scenario": "תרחיש {x}", "seed": "זרע {x}",
+        "stale": "התוכנה, הפקודה או הערכים השתנו מאז התשובה הזו: כדאי לשאול שוב.", "chance": "מקריות", "and": "ו-", "one": "{x} גרם לזה: {p}% מההבדל", "chance_one": "המקריות גרמה לזה: {p}% מההבדל בא מהזרע האקראי",
         "part": "החלק הגדול הוא {x}: {p}% מההבדל", "several": "{list} גרמו לזה", "together": "{list} גרמו לזה יחד",
         "none": "אף קלט לבדו לא מסביר את ההבדל", "share": "{x}: {p}%", "or": "או", "oneside": "{x}: {p}% מההבדל, אבל רק צד אחד נוסה",
         "only_with": "{x} משפיע, אבל רק יחד עם אחרים", "only_withs": "{list} משפיעים, אבל רק יחד", "either": "{list}: כל אחד מהם מספיק",
@@ -791,10 +876,25 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
     elif state == "done" and x.get("exact"):
         facts.append(W["exact"])
     top = ((x.get("answer") or {}).get("named") or [None])[0]
-    return {"head": head, "lines": [t for t in lines if t], "facts": facts,
+    return {"head": head, "lines": [t for t in lines if t], "facts": facts, "whose": _whose(x, W, out_col, ltr),
+            "stale": W["stale"] if x.get("stale") else "",
             "proofs": {p["role"]: W[f"proof_{p['role']}"].format(x=name(p["input"])) for p in x.get("proofs") or []},
             "shares": [_cell(s, x["answer"], W, name, ltr) for s in (x.get("answer") or {}).get("shares") or []],
             "chance": bool(top and inputs.get(top, {}).get("chance"))}
+
+
+def _whose(x: Dict[str, Any], W: Dict[str, str], output: str, ltr: Callable[[str], str]) -> str:
+    """Which two runs an answer is about: their numbers, the output, scenario and seed, the date."""
+    a, b = x.get("a") or {}, x.get("b") or {}
+    seeds = x.get("seeds") or []
+
+    def held(cols_of_seed: bool) -> str:
+        each = [", ".join(f"{k} {number(v)}" for k, v in (side.get("scenario") or {}).items() if (k in seeds) == cols_of_seed) for side in (a, b)]
+        return ltr(" / ".join(dict.fromkeys(e for e in each if e)))
+
+    parts = [W["whose"].format(a=a.get("run_index") or "?", b=b.get("run_index") or "?"), output]
+    parts += [W[kind].format(x=held(kind == "seed")) for kind in ("scenario", "seed") if held(kind == "seed").strip("\u2066\u2069")]
+    return " · ".join([*parts, *([str(x["when"])[:10]] if x.get("when") else [])])
 
 
 def _cell(s: Dict[str, Any], r: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], ltr: Callable[[str], str]) -> Dict[str, Any]:

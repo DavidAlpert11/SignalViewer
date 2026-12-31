@@ -21,7 +21,7 @@ def cmd_why(a: argparse.Namespace) -> int:
         shares = [f"  {r['label']}: " + ("not tried" if r["percent"] is None else r["text"]) for r in w["shares"]]
         proofs = [f"  {w['proofs'][r['role']]}: {x['output']} = {r['value']:g}" + "".join(f", {f['path']}" for f in r["files"])
                   for r in x.get("proofs") or [] if r["value"] is not None]
-        return [w["head"], *w["lines"], *shares, *proofs, "; ".join(w["facts"])]
+        return [w["head"], w["whose"], *([w["stale"]] if w["stale"] else []), *w["lines"], *shares, *proofs, "; ".join(w["facts"])]
     if not a.runs:
         kept = [which_input.looked(s, x) for x in which_input.answers(s)]
         _out(a, {"study": s.path, "answers": kept}, [t for x in kept for t in lines(x)] or ["Nothing was asked yet: say two runs with --runs 12,31."])
@@ -33,7 +33,8 @@ def cmd_why(a: argparse.Namespace) -> int:
     plan = which_input.plan(s, runs, output=a.output or "")
     got = which_input.shown(s, plan)
     num = which_input.number
-    said = [f"A: run {got['a']['run_index']}, {plan.output} = {got['a']['value']:g}", f"B: run {got['b']['run_index']}, {plan.output} = {got['b']['value']:g}",
+    said = [f"A: run {got['a']['run_index']}, {plan.output} = {num(got['a']['value'], got['b']['value'])}",
+            f"B: run {got['b']['run_index']}, {plan.output} = {num(got['b']['value'], got['a']['value'])}",
             "Inputs that differ: " + ("; ".join(f"{i['label']} {', '.join(map(num, i['a']))} -> {', '.join(map(num, i['b']))}" for i in got["inputs"]) or "none"),
             f"{got['count']} runs" + (f", about {round(got['seconds'])} s" if got["seconds"] else "") if got["count"] else "No runs are needed."]
     if a.plan:

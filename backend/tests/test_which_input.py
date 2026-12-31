@@ -413,3 +413,82 @@ def test_the_answer_goes_into_the_report(tmp_path):
     assert "למה הן שונות?" in he and "גרם לזה" in he
     table, _ = _expand({"table": {**_table_payload(), "why": W.answers(S.load(path))}})       # a table's part takes what the page sends
     assert "kt did it" in table
+
+
+def _study_of(tmp, body, rows, roles=None, goal="miss", sc=None):
+    """A study whose program is `res = {...}` of its values `v`."""
+    (tmp / "program.py").write_text('''
+import csv, os, sys
+a = sys.argv[1:]; out, per = a[0], a[1]
+v = {a[i]: float(a[i + 1]) for i in range(2, len(a), 2)}
+%s
+os.makedirs(out, exist_ok=True)
+with open(os.path.join(out, "result_%%s.csv" %% per), "w", newline="") as f:
+    w = csv.writer(f); w.writerow([*v, *res]); w.writerow([*v.values(), *res.values()])
+''' % body)
+    inputs = list(rows[0])
+    st = {"version": 1, "name": "m", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": roles or {"miss": "output"},
+                                                 "objective": {"expr": goal, "sense": "min"}}],
+          "shared": [{"name": n} for n in inputs], "search": {"params": {n: {"text": "1:1:9"} for n in inputs}},
+          "launcher": {"submit": [sys.executable, "program.py", "{{results_dir}}", "{{run_index}}", "{{param_pairs}}"], "submit_mode": "run",
+                       "local_workers": 2, "workdir": {"folder": "{{study_dir}}"},
+                       "results": {"dir": "{{study_dir}}/stat/{{study}}/round_{{round}}", "pattern": "*.csv", "clean": "ask"}}}
+    if sc:
+        st["start"] = {"grid": 2, "scenarios": {"T1": sc}, "pick": {"how": "all"}}
+    p = tmp / "m.svstudy.json"
+    p.write_text(json.dumps(st))
+    loop.run_round(S.load(str(p)), manual={"sets": rows})
+    return str(p)
+
+
+TWO = [{"kt": 1, "kp": 5}, {"kt": 3, "kp": 6}]
+
+
+def test_the_goal_is_its_expression_an_unknown_output_is_refused_and_an_empty_one_names_its_run(tmp_path):
+    path = _study_of(tmp_path, 'res = {"miss": v["kt"], "fuel": v["kp"] * 10}', TWO, {"miss": "output", "fuel": "output"}, "miss * 2 + fuel * 3")
+    s = S.load(path)
+    p = W.plan(s, [{"run_index": 1}, {"run_index": 2}])
+    assert p.output == "miss * 2 + fuel * 3" and p.values == {"a": 152, "b": 186} and p.outputs[0] == p.output and "fuel" in p.outputs
+    r = W.run(s, p)
+    assert r["answer"]["named"] == ["kp", "kt"] and r["answer"]["shares"][0]["share"] == pytest.approx(30 / 34)
+    with pytest.raises(W.WhyError) as e:
+        W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}], output="nosuch")
+    assert e.value.code == "unknown_output" and "fuel" in str(e.value)
+
+
+def test_a_run_without_a_value_is_named_before_anything_runs(tmp_path):
+    path = _study_of(tmp_path, 'res = {"miss": v["kt"] if v["kt"] < 2 else float("nan")}', TWO)
+    for ask in ({"runs": [{"run_index": 1}, {"run_index": 2}]}, {"sets": TWO}):
+        with pytest.raises(W.WhyError) as e:
+            W.plan(S.load(path), **ask)
+        assert e.value.code == "no_result" and str(e.value).startswith("Run 2 has no miss")
+
+
+def test_the_answer_says_whose_it_is_the_scenario_is_chosen_and_an_old_one_says_so(tmp_path):
+    rows = [{"kt": 1, "kp": 5}, {"kt": 3, "kp": 6}]
+    path = _study_of(tmp_path, 'res = {"miss": 10 + v["kt"] * (v["wind"] < 10) + (v["kp"] * 8 if v["wind"] == 10 else 0)}', rows,
+                     {"miss": "output", "wind": "scenario"}, sc={"wind": [0, 10]})
+    s = S.load(path)
+    p = W.plan(s, sets=rows)
+    got = W.shown(s, p)
+    assert got["scenarios"] == [{"wind": 0}, {"wind": 10}] and got["a"]["scenario"] == {"wind": 10}          # where they differ most
+    calm = W.plan(s, sets=rows, scenario={"wind": 0})
+    assert calm.a.scenario == {"wind": 0} and calm.values == {"a": 11, "b": 13}
+    r = W.run(s, calm)
+    w = W.looked(S.load(path), r)["said"]
+    assert w["en"]["whose"].startswith(f"A = run {calm.names['a']}, B = run {calm.names['b']} · miss · scenario wind 0 · 20")
+    assert w["en"]["stale"] == "" and w["he"]["whose"].startswith("A = ריצה")
+    f = tmp_path / "program.py"
+    f.write_text(f.read_text().replace('10 + v["kt"]', '11 + v["kt"]'))
+    old = W.looked(S.load(path), W.answers(S.load(path))[0])
+    assert old["said"]["en"]["stale"].startswith("The program") and old["said"]["he"]["stale"]
+
+
+def test_the_answer_is_older_than_a_changed_command_too(tmp_path):
+    path = _study_of(tmp_path, 'res = {"miss": 10 * v["kt"] + v["kp"]}', TWO)
+    r = W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
+    assert not W.stale(S.load(path), r)
+    d = json.loads((tmp_path / "m.svstudy.json").read_text())
+    d["launcher"]["submit"].insert(1, "-B")
+    (tmp_path / "m.svstudy.json").write_text(json.dumps(d))
+    assert W.stale(S.load(path), r)

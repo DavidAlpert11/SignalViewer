@@ -114,16 +114,17 @@ def _why(p: Part, data: Dict[str, Any], h: str) -> None:
     """*Why are they different?* - the answers the study keeps (svcore/which_input.py), the newest last, in its words."""
     kept = (data.get("table") or {}).get("why")
     req = data.get("study") or {}
-    if not kept:
-        try:
-            doc = req.get("study")
-            kept = (doc or {}).get(which_input.KEY) if doc or not req.get("study_path") else which_input.answers(studies.load(req["study_path"]))
-        except (OSError, ValueError):                    # _study says that the study is gone
-            return
+    try:
+        s = studies.load(req["study_path"]) if req.get("study_path") else None
+    except (OSError, ValueError):                        # _study says that the study is gone
+        s = None
+    kept = kept or (req.get("study") or {}).get(which_input.KEY) or (which_input.answers(s) if s else [])
     for x in [x for x in kept or [] if isinstance(x, dict) and x.get("a") and x.get("b")]:
-        w = which_input.said(x, p.lang)
+        w = which_input.said({**x, "stale": bool(s) and which_input.stale(s, x)}, p.lang)
         rows = [[r["label"], r["text"] or "–"] for r in w["shares"]]
-        p.say("%s %s\n\n**%s**" % (h, which_input.WORDS["he" if p.lang == "he" else "en"]["title"], w["head"]))
+        p.say("%s %s\n\n**%s**\n\n%s" % (h, which_input.WORDS["he" if p.lang == "he" else "en"]["title"], w["head"], w["whose"]))
+        if w["stale"]:
+            p.say("**%s**" % w["stale"])
         if w["lines"]:
             p.say("\n".join("- " + t for t in w["lines"]))
         if rows:

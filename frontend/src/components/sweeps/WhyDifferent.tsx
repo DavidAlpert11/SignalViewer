@@ -23,14 +23,16 @@ export default function WhyDifferent({ study }: { study: Study }) {
   // a kept answer asked for by name; else the two ticked - and what was found of them since they were asked
   const answer = asked?.id ? got?.answers.find((x) => x.id === asked.id) ?? null : null;
   const [output, setOutput] = useState("");
+  const [scenario, setScenario] = useState("");                             // (one of the plan's, as JSON; "": where they differ most)
+  const chosen = scenario ? (JSON.parse(scenario) as Record<string, string | number>) : {};
   const [plan, setPlan] = useState<WhyPlan | null>(null);
   const [fresh, setFresh] = useState(""), [busy, setBusy] = useState(false);
   const sets = asked?.sets ?? (answer ? [answer.a.set, answer.b.set] : undefined);
-  const file = useStudyPanel((s) => s.study), key = JSON.stringify([sets, output, file?.launcher, file?.history?.length]);
+  const file = useStudyPanel((s) => s.study), key = JSON.stringify([sets, output, scenario, file?.launcher, file?.history?.length]);
   useEffect(() => {
     if (!sets) return;
     let live = true;
-    whyApi.plan(sets, output, study.studyTable ?? "").then((p) => { if (live) setPlan(p); }).catch(notifyError);
+    whyApi.plan(sets, output, study.studyTable ?? "", chosen).then((p) => { if (live) setPlan(p); }).catch(notifyError);
     return () => { live = false; };
   }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
   const mine = samePair(sets, now), pairKey = JSON.stringify(sets);
@@ -41,7 +43,7 @@ export default function WhyDifferent({ study }: { study: Study }) {
   const find = async () => {
     if (!sets) return;
     setBusy(true);
-    try { if (await findWhich(t, sets, plan?.output ?? output, study.studyTable ?? "", () => saveStudyDialog(t))) { setFresh(pairKey); setScreen(study.tableId, { differ: { sets } }); } } catch (e) { notifyError(e); } finally { setBusy(false); }
+    try { if (await findWhich(t, sets, plan?.output ?? output, study.studyTable ?? "", chosen, () => saveStudyDialog(t))) { setFresh(pairKey); setScreen(study.tableId, { differ: { sets } }); } } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
   const time = plan?.seconds && plan.seconds >= 10 ? howLong(t, plan.seconds) : "";
   return (
@@ -55,6 +57,8 @@ export default function WhyDifferent({ study }: { study: Study }) {
         : <>
           {now?.error && mine && fresh === pairKey && <p className="sw-error">{now.error}</p>}
           <label className="wd-output">{t("wdOutput")}<select data-act="wd-output" value={plan.output} onChange={(e) => setOutput(e.target.value)}>{plan.outputs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
+          {plan.scenarios.length > 1 && <label className="wd-output">{t("wdScenario")}<select data-act="wd-scenario" value={scenario || JSON.stringify(Object.fromEntries(Object.keys(plan.scenarios[0]).map((k) => [k, plan.a.scenario[k]])))} onChange={(e) => setScenario(e.target.value)}>
+            {plan.scenarios.map((x) => <option key={JSON.stringify(x)} value={JSON.stringify(x)}>{Object.entries(x).map(([k, v]) => `${k} ${val(v)}`).join(", ")}</option>)}</select></label>}
           <table className="sw-table wd-inputs"><thead><tr><th>{t("wdInput")}</th><th>{plan.a.run_index === null ? "A" : t("wdRun", { s: "A", n: plan.a.run_index })}</th><th>{plan.b.run_index === null ? "B" : t("wdRun", { s: "B", n: plan.b.run_index })}</th></tr></thead>
             <tbody>{plan.inputs.map((i) => <tr key={i.id}><td><bdi>{i.chance ? t("wdChance") : i.label}</bdi></td>{[0, 1].map((k) => <td key={k} className="mono"><bdi dir="ltr">{i.a.map((x, j) => apart(x, i.b[j])[k]).join(", ")}</bdi></td>)}</tr>)}
               <tr className="wd-result"><td><b><bdi>{plan.output}</bdi></b></td>{apart(plan.a.value, plan.b.value).map((v, k) => <td key={k} className="mono"><b>{v}</b></td>)}</tr></tbody></table>
@@ -90,6 +94,8 @@ function Answer({ study, x, again }: { study: Study; x: WhyAnswer; again: () => 
   return (
     <div className="wd-answer fr-scroll">
       <p className="wd-head" data-testid="wd-head">{w.head}</p>
+      <p className="hint wd-whose">{w.whose}</p>
+      {w.stale && <p className="sw-error wd-stale" role="status">{w.stale}</p>}
       {w.lines.map((line) => <p key={line}>{line}</p>)}
       {w.shares.length > 0 && <table className="wd-shares"><tbody>{w.shares.map((s) => bar(<bdi>{s.label}</bdi>, s.percent, s.text, s.named ? "wd-named" : "", s.input))}
         {unexplained !== null && bar(t("wdNotExplained"), unexplained, `${unexplained}%`, "wd-unexplained", "unexplained")}</tbody></table>}

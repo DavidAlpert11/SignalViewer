@@ -16,6 +16,7 @@ class WhyReq(StudyReq):
     runs: List[Dict[str, Any]] = []                      # or two runs of the rounds: {round, run_id} | {run_index}
     output: str = ""                                     # default: the goal
     table: str = ""
+    scenario: Dict[str, Any] = {}                        # of those both ran (default: where the output differs most)
 
 
 @router.post("/api/sweeps/why/plan")
@@ -23,7 +24,7 @@ def why_plan(req: WhyReq):
     """The two runs, what differs and how many runs the search takes; `error`: why it cannot be asked."""
     s = study_of(req)
     try:
-        return which_input.shown(s, which_input.plan(s, req.runs, req.sets, req.output, req.table))
+        return which_input.shown(s, which_input.plan(s, req.runs, req.sets, req.output, req.table, req.scenario))
     except launcher.LauncherError as e:
         return {"error": {"code": getattr(e, "code", ""), "args": getattr(e, "info", {}), "text": str(e)}}
 
@@ -35,7 +36,7 @@ def why_start(req: WhyReq):
         fail(400, "The study's command runs only from its file: save it, then send study_path.")
     s = study_of(req)
     try:
-        return which_input.start(s, which_input.plan(s, req.runs, req.sets, req.output, req.table))
+        return which_input.start(s, which_input.plan(s, req.runs, req.sets, req.output, req.table, req.scenario))
     except launcher.LauncherError as e:
         refuse(e)
 

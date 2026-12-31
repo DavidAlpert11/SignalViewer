@@ -9,12 +9,12 @@ import { notify } from "./notify";
 import { isUnsaved, lookAtFile, useStudyPanel } from "./studyStore";
 import { whyText } from "./record";
 
-interface Said { head: string; lines: string[]; facts: string[]; proofs: Record<string, string>; chance: boolean; shares: { input: string; label: string; percent: number | null; text: string; named: boolean }[] }
+interface Said { whose: string; stale: string; head: string; lines: string[]; facts: string[]; proofs: Record<string, string>; chance: boolean; shares: { input: string; label: string; percent: number | null; text: string; named: boolean }[] }
 export interface Words { en: Said; he: Said }
 interface Side { run_index: number | null; set: SetValues; scenario: SetValues; value: number | null; recording: string | null }
 export interface WhyInput { id: string; label: string; a: unknown[]; b: unknown[]; chance: boolean }
 interface Refusal { code: string; args?: Record<string, unknown>; text: string; [k: string]: unknown }
-export interface WhyPlan { error?: Refusal; refused?: Refusal | null; said: Words | null; table: string; output: string; outputs: string[]; count: number; seconds: number | null; a: Side; b: Side; inputs: WhyInput[] }
+export interface WhyPlan { error?: Refusal; refused?: Refusal | null; said: Words | null; table: string; output: string; outputs: string[]; scenarios: SetValues[]; count: number; seconds: number | null; a: Side; b: Side; inputs: WhyInput[] }
 export interface Proof { role: string; input: string; value: number | null; folder?: string; files: { path: string; gone?: boolean }[] }
 export interface WhyAnswer {
   id: string; when: string; output: string; state: string; a: Side; b: Side; said: Words; proofs: Proof[]; ran?: number;
@@ -25,8 +25,8 @@ interface Status { now: WhyNow | null; answers: WhyAnswer[] }
 
 const reqOf = () => ({ study_path: useStudyPanel.getState().path });
 export const whyApi = {
-  plan: (sets: SetValues[], output: string, table: string) => call<WhyPlan>("/api/sweeps/why/plan", { ...reqOf(), study: useStudyPanel.getState().study, sets, output, table }),
-  start: (sets: SetValues[], output: string, table: string) => call<WhyNow>("/api/sweeps/why/start", { ...reqOf(), sets, output, table }),
+  plan: (sets: SetValues[], output: string, table: string, scenario: SetValues = {}) => call<WhyPlan>("/api/sweeps/why/plan", { ...reqOf(), study: useStudyPanel.getState().study, sets, output, table, scenario }),
+  start: (sets: SetValues[], output: string, table: string, scenario: SetValues = {}) => call<WhyNow>("/api/sweeps/why/start", { ...reqOf(), sets, output, table, scenario }),
   status: () => call<Status>("/api/sweeps/why/status", reqOf()),
   stop: () => call<{ stopped: boolean }>("/api/sweeps/why/stop", reqOf()),
 };
@@ -74,12 +74,12 @@ export function useWhy(on: boolean): Status | null {
 }
 
 /** *Find which one did it*: the study saved first - its command runs from its file. */
-export async function findWhich(t: TFn, sets: SetValues[], output: string, table: string, saveFirst: () => Promise<boolean>): Promise<boolean> {
+export async function findWhich(t: TFn, sets: SetValues[], output: string, table: string, scenario: SetValues, saveFirst: () => Promise<boolean>): Promise<boolean> {
   if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveFirst())) return false;
-  const p = await whyApi.plan(sets, output, table);
+  const p = await whyApi.plan(sets, output, table, scenario);
   const no = p.error ?? p.refused;
   if (no) { notify(refusalText(t, no), "error"); return false; }
-  await whyApi.start(sets, output, table);
+  await whyApi.start(sets, output, table, scenario);
   useStarted.setState((s) => ({ n: s.n + 1 }));
   return true;
 }
