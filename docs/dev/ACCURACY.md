@@ -34,4 +34,75 @@ Time, on 2 cores (a goal, measured with every round):
 
 ## Results
 
-None yet.
+### 2026-12-31, commit 091dec9, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 8.1 at the start, rows 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 1 | mean, RMS, std: relative error: 8.16e-11 | 1e-09 | ok |
+| 1 | min, max, count exact: 0 of 60 differ | 0 differ | ok |
+| 2 | mean, RMS, std: relative error: 4.36e-14 | 1e-09 | ok |
+| 2 | min, max, count exact: 0 of 54 differ | 0 differ | ok |
+| 2 | (said, not judged) mean against the plain sample mean: differs by up to 0.000211 | - | ok |
+| 3 | values at the cursor, seconds with 6 decimals: 0 of 325 differ | 0 differ | ok |
+| 3 | time between cursors, seconds with 6 decimals: 4.97e-16 s | 5e-07 s | ok |
+| 3 | values at the cursor, epoch seconds with 3 decimals: 0 of 325 differ | 0 differ | ok |
+| 3 | time between cursors, epoch seconds with 3 decimals: 2.1e-07 s | 0.0005 s | ok |
+| 4 | derivative, % of the range: 0.0329 % | 0.1 % | ok |
+| 4 | integral, % of the range: 0.0316 % | 0.1 % | ok |
+| 5 | frequency, in bins: 0.5 bin | 0.5 bin | ok |
+| 5 | amplitude on a bin: 0.0477 % | 1 % | ok |
+| 5 | amplitude off a bin (Hann, as shown): 15.2 % (7 of 10 over) | 2 % | **MISS** |
+| 6 | gain at the cut-off: 3.9e-07 dB | 0.1 dB | ok |
+| 6 | phase at the cut-off: 3.21e-07 deg | 1 deg | ok |
+| 7 | overshootPct, with a command in the file (1 = the limit): 0.0905 | 1 | ok |
+| 7 | peak, with a command in the file (1 = the limit): 0.031 | 1 | ok |
+| 7 | peakTime, with a command in the file (1 = the limit): 0.426 | 1 | ok |
+| 7 | riseTime, with a command in the file (1 = the limit): 0.79 | 1 | ok |
+| 7 | settlingTime, with a command in the file (1 = the limit): 0.623 | 1 | ok |
+| 7 | final, with a command in the file (1 = the limit): 0.000446 | 1 | ok |
+| 7 | overshootPct, the response alone (1 = the limit): 0.0905 | 1 | ok |
+| 7 | peak, the response alone (1 = the limit): 0.031 | 1 | ok |
+| 7 | peakTime, the response alone (1 = the limit): 6.32 (16 of 16 over) | 1 | **MISS** |
+| 7 | riseTime, the response alone (1 = the limit): 0.79 | 1 | ok |
+| 7 | settlingTime, the response alone (1 = the limit): 3.49 (12 of 16 over) | 1 | **MISS** |
+| 7 | final, the response alone (1 = the limit): 0.00044 | 1 | ok |
+| 8 | compare's auto shift: error in samples: 0.0111 samples | 0.5 samples | ok |
+| 8 | align in time (signal match): error in samples: 3.25e+03 samples (5 of 16 over) | 0.5 samples | **MISS** |
+| 9 | Compare: RMS, % of the range: 0.000316 % | 0.5 % | ok |
+| 9 | Compare: max, % of the range: 0.00684 % | 0.5 % | ok |
+| 9 | error plot: RMS, % of the range: 5.53e-05 % | 0.5 % | ok |
+| 9 | error plot: max, % of the range: 0.00684 % | 0.5 % | ok |
+| 10 | count, one signal, even clock: 69 of 69 | exact | ok |
+| 10 | edges and lengths, one signal, even clock: 0 samples | 1 samples | ok |
+| 10 | count, uneven clock: 69 of 69 | exact | ok |
+| 10 | edges and lengths, uneven clock: 0 samples | 1.6 samples | ok |
+| 10 | count, with a mode that changes by itself: 39 of 39 | exact | ok |
+| 10 | edges and lengths, with a mode that changes by itself: 0 samples | 1 samples | ok |
+| 11 | time plot, every zoom and place: 3570 of 3570 drawn | 100 % | ok |
+| 11 | X-Y: the largest and smallest sample: 6 of 6 signals | 100 % | ok |
+| 11 | 3D: the largest and smallest sample: 6 of 6 signals | 100 % | ok |
+| 11 | the file list's small picture: the largest and smallest sample: 6 of 6 signals | 100 % | ok |
+| 11 | (not here) map track, error trace, envelope: backend/tests/test_needle.py; pixels: tests/e2e/test_needle.py (the Sweeps parallel plot); the canvas of a time plot is checked by neither: - | - | ok |
+| 12 | planted faults the line says (its first item or the three after): 27.0 % (noise 45/100, walk 20/100, wave 16/100; by length 1 sample: 20/37, 2-10: 42/92, 11-50: 17/68, 51-300: 2/103; named first 67, anywhere in its list 81) | 95 % | **MISS** |
+| 12 | quiet recordings it speaks of: 33.3 % (noise 0/100, walk 0/100, wave 100/100) | 1 % | **MISS** |
+| 13 | - | - | NOT BUILT |
+| 14 | - | - | NOT BUILT |
+| 15 | units as the page converts them (427): relative: 1.67e-13 | 1e-09 | ok |
+| 15 | units as the server converts them (404): relative: 1.48e-13 | 1e-09 | ok |
+| 15 | angles, wrap to 0..360: 0 deg | 1e-06 deg | ok |
+| 15 | angles, wrap to ±180: 2.27e-13 deg | 1e-06 deg | ok |
+| 15 | angles, radians to degrees: 4.55e-13 deg | 1e-06 deg | ok |
+| 15 | angles, degrees to radians: 0 deg | 1e-06 deg | ok |
+| 15 | angles, unwrap: 4.55e-13 deg | 1e-06 deg | ok |
+| 15 | quaternion to roll: 7.08e-10 deg | 1e-06 deg | ok |
+| 15 | quaternion to pitch: 5.68e-14 deg | 1e-06 deg | ok |
+| 15 | quaternion to yaw: 9.8e-10 deg | 1e-06 deg | ok |
+
+What misses, the smallest example:
+
+- row 5, amplitude off a bin (Hann, as shown): first: tone 1 at 12.2375 Hz (bin 100.25), 1000 Hz x 8192: shown 0.9612 at 12.2070 Hz -> 3.88 %; worst: tone 0.3 at 48.8892 Hz (bin 400.5), 1000 Hz x 8192: shown 0.2545 at 48.8281 Hz
+- row 7, peakTime, the response alone (1 = the limit): first: z=0.1 wn=2 fs=100: 1.48 against 1.5787 (allowed 0.0158; step at 1.100 s) -> 6.25; worst: z=0.1 wn=2 fs=1000: 1.479 against 1.5787 (allowed 0.0158; step at 1.100 s)
+- row 7, settlingTime, the response alone (1 = the limit): first: z=0.3 wn=2 fs=100: 5.52 against 5.615 (allowed 0.0562; step at 1.100 s) -> 1.69; worst: z=0.7 wn=2 fs=1000: 2.8850000000000002 against 2.9894 (allowed 0.0299; step at 1.105 s)
+- row 8, align in time (signal match): error in samples: first: 1.0 samples late at 1000 Hz: shift -1.008 / match 0.065 samples -> 1.07 samples; worst: 40.0 samples late at 1000 Hz: shift -40.004 / match 3211.127 samples
+- row 12, planted faults the line says (its first item or the three after): wave seed 102085: s2 +36.2 sigma for 1 samples at t=54.64 s; line: "s2 oscillates at 0.683 Hz – 380 peak to peak, 100 % of its movement, at 0 s. At the same time: s1 oscillates at 0.75 Hz – 81.4 peak to peak, 99 % of its movement, s3 oscillates at 0.217 Hz – 2.84 peak to peak, 99 % of its movement."
+- row 12, quiet recordings it speaks of: wave seed 2000: "s2 oscillates at 0.933 Hz – 9.46 peak to peak, 100 % of its movement, at 0 s. At the same time: s3 oscillates at 0.967 Hz – 71.1 peak to peak, 100 % of its movement, s1 oscillates at 0.533 Hz – 12.2 peak to peak, 95 % of its movement."
