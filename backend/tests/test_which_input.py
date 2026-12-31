@@ -720,6 +720,23 @@ def _folders(tmp_path):
     return sorted(str(f.relative_to(tmp_path / "stat" / "motor")) for f in (tmp_path / "stat" / "motor").glob("why_*/run_*") if f.is_dir())
 
 
+def test_processes_of_a_random_program_with_other_seeds_in_a_and_b(tmp_path):
+    path = _study_of(tmp_path, """import random
+res = {"miss": 10 * v["kt"] + random.Random(repr(sorted(v.items()))).gauss(0, 1 if v["kt"] == 1 else 3)}""",
+                     [{"kt": 1, "kp": 5, "seed": 1}, {"kt": 3, "kp": 6, "seed": 2}], {"miss": "output", "seed": "mc_seed"})
+    d = json.loads((tmp_path / "m.svstudy.json").read_text())
+    d["shared"] = [x for x in d["shared"] if x["name"] != "seed"]
+    (tmp_path / "m.svstudy.json").write_text(json.dumps(d))
+    s = S.load(path)
+    p = W.plan(s, ASK)
+    got = W.shown(s, p)
+    assert [i["id"] for i in got["inputs"]] == ["kt", "kp", "chance"] and (got["count"], got["more"]) == (10, 62)
+    r = W.run(s, p)
+    assert r["answer"]["named"] == ["kt"] and 10 < r["ran"] <= 72
+    he = W.looked(S.load(path), r)["said"]["he"]
+    assert {"\u2068kp\u2069": "בתוך הפיזור"}.items() <= {x["label"]: x["text"] for x in he["shares"]}.items()
+
+
 def test_only_the_two_proofs_stay_and_the_study_keeps_the_last_answers(tmp_path, monkeypatch):
     path = _study(tmp_path, rows=((1, 5, 2), (3, 6, 2.5), (1, 7, 2)))
     ask = lambda a, b: W.run(S.load(path), W.plan(S.load(path), [{"run_index": a}, {"run_index": b}]))
