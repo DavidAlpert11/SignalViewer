@@ -186,7 +186,9 @@ def track(t, y, tr, yr, abs_tol: float = 0.0, pct: float = 0.0) -> Dict[str, Any
     k = int(np.argmax(err - tol))
     limit = float(abs_tol) if not pct else float(tol[k])
     far = k if bad.any() else int(np.argmax(err))        # met: the farthest it was; not met: the farthest beyond what is allowed there
-    seen = {"from": float(t[0]), "to": float(t[-1]), "abs": float(abs_tol), "pct": float(pct), "tol": float(tol[far]), "peak": [float(t[far]), float(y[far])],
+    if pct and not bad.any():
+        far = int(np.argmin(tol - err))                      # a tolerance that moves with the command: where the least room was
+    seen = {"room": float(np.min(tol - err)), "from": float(t[0]), "to": float(t[-1]), "abs": float(abs_tol), "pct": float(pct), "tol": float(tol[far]), "peak": [float(t[far]), float(y[far])],
             "ref": float(ref[far]), "outer": _outer(t, bad), "stretch": None}
     if not bad.any():
         return _verdict(True, float(err.max()), limit, None, f"follows its reference within the tolerance (largest error {_f(err.max())})", seen)
@@ -195,7 +197,7 @@ def track(t, y, tr, yr, abs_tol: float = 0.0, pct: float = 0.0) -> Dict[str, Any
     seen["stretch"] = [float(t[inn[j - 1]] if j else t[0]), float(t[inn[j]] if j < len(inn) else t[-1])]
     first = float(t[np.flatnonzero(bad)[0]])
     out_s = float(np.sum(np.diff(t, append=t[-1])[bad]))
-    seen["out"] = out_s
+    seen.update(out=out_s, first=first, last=float(t[min(len(t) - 1, int(np.flatnonzero(bad)[-1]) + 1)]), times=int(np.sum(np.diff(bad.astype(np.int8), prepend=0) == 1)))
     return _verdict(False, float(err[k]), limit, float(t[k]), f"off its reference by up to {_f(err[k])} at {_f(t[k])} s "
                     f"(tolerance {_f(tol[k])}); outside for {_f(out_s)} s from {_f(first)} s", seen)
 

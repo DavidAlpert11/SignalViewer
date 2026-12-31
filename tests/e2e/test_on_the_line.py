@@ -119,6 +119,38 @@ def test_a_limit_a_command_and_what_was_met(pg):  # noqa: F811
     assert S(pg, "s.ws.tabs.length") == 1                                     # in place of the one before
 
 
+def test_the_marks_move_with_their_line(failed):
+    """A scale, an offset or a shift in time given to the line in the Inspector: the marks were left where it had been."""
+    p = failed
+    p.locator(".chk-show").first.click()
+
+    def at():
+        got = drawn(p)
+        s, b = next(x for x in got["shapes"] if x["type"] == "peak"), got["box"]
+        (x0, x1), (y0, y1) = got["x"], got["y"]
+        return x0 + (s["x"] - b["left"]) / b["width"] * (x1 - x0), y1 - (s["y1"] - b["top"]) / b["height"] * (y1 - y0)
+    t, v = at()
+    p.evaluate("window.__sv.state().commit((w) => { Object.assign(w.tabs[0].plots[0].signals.at(-1), { scale: 2, offset: 1, tOffset: 0.5 }); return w; })")
+    p.wait_for_function("(y) => { const a = JSON.parse(document.querySelector('canvas[data-answer]')?.dataset.answer ?? 'null'); return a && a.y[1] > y; }", arg=2 * v + 1, timeout=20000)
+    p.wait_for_timeout(300)
+    assert at() == (pytest.approx(t + 0.5, abs=0.02), pytest.approx(2 * v + 1, abs=0.02))
+
+
+def test_a_signal_judged_in_another_unit_is_named_in_it(pg):  # noqa: F811
+    d = os.path.join(pg.env["data"], "of_kpa")
+    os.makedirs(d, exist_ok=True)
+    with open(os.path.join(d, "bar.csv"), "w") as fh:
+        fh.write("Time,P [bar]\n" + "\n".join(f"{k / 10},{1.06 if k == 50 else 1}" for k in range(100)))
+    with open(os.path.join(d, "checks.json"), "w") as fh:
+        json.dump({"checks": [{"signal": "P", "hi": 104, "unit": "kPa"}]}, fh)
+    data, pg.env["data"] = pg.env["data"], d
+    open_files(pg, "bar.csv", clear=False)
+    pg.env["data"] = data
+    pg.click(".empty-answer .btn.primary")
+    assert drawn(pg)["y"][1] > 104
+    assert "P [kPa]" in plain(pg.locator(".plot-head .chip .nm").inner_text())
+
+
 @pytest.mark.parametrize("lang", ["en", "he"])
 def test_the_reports_page_draws_the_same_picture(browser, tmp_path, lang):
     """The page a report is, made by the command line: the app's own drawing in it, with no app and no network."""

@@ -17,6 +17,7 @@ import numpy as np
 from svcore import against_noise as an
 from svcore import reportparts as rp
 from svcore.time_axis import is_clock, say_clocks
+from svcore.naming import without_unit
 from svcore.verdicts import fmt_row
 from app.reportparts_base import (dist, fmt, hold_names, over_text, KNOWN, NumberError, WordsError, _label, _name, options, PALETTE, Part, PartError, run_color, pct, _runs, run_label, run_tag, S,
                                   secs, _sig, sig_line, table, UNITS)
@@ -1514,13 +1515,33 @@ def _verdicts(store, rids: Sequence[str], lang: Optional[str] = None) -> Tuple[O
 def _on_the_line(p: Part, rid: str, page: Dict[str, Any], of: List[Tuple[str, dict]], several: bool) -> None:
     """LEAP C: what was not met, drawn on its signal as the app draws it: the picture and its headline are app/on_the_line.py's."""
     lines = [sig_line("%s/%s" % (rid, page["signal"]), _label(p.store, "%s/%s" % (rid, page["signal"]), [rid]), 0, scale=page["scale"], offset=page["offset"], width=1.8)]
+    if page["unit"]:                                        # judged, and drawn, in another unit than the one in its name
+        lines[0]["label"] = "%s [%s]" % (without_unit(lines[0]["label"]), page["unit"])
+    ylabel = lines[0]["label"] if page["unit"] else ""
     if page["ref"] and page["ref"] != page["signal"]:       # the command it is judged against, quiet beside it
         lines.insert(0, sig_line("%s/%s" % (rid, page["ref"]), _label(p.store, "%s/%s" % (rid, page["ref"]), [rid]), 0, color=_GREY, width=1.2))
     head = page["head"]
-    p.plot("%s · %s" % (_name(p.store, rid), head) if several else head, lines, rng=page["view"], caption="; ".join(str(r["name"]) for _, r in of))
+    p.plot("%s · %s" % (_name(p.store, rid), head) if several else head, lines, rng=page["view"], ylabel=ylabel, caption="; ".join(str(r["name"]) for _, r in of))
     plot = p.items[-1]["plots"][0]
     plot["answer"] = {"marks": page["marks"], "signal": len(lines) - 1, "ref": 0 if len(lines) > 1 else None}
     plot["lang"] = p.lang
+    plot["picture"] = [rid, *page["keys"]]                   # which one it is: a report shows it once (_once)
+
+
+def _once(text: str, items: Sequence[dict], lang: str) -> str:
+    """A picture of a requirement that stands twice in a document (its first page and the requirements' part) is drawn where it comes first;
+    the other place says so."""
+    seen: Dict[tuple, bool] = {}
+    of = {k: q for k, it in enumerate(items) for q in it.get("plots") or [] if q.get("picture")}
+
+    def one(m: "re.Match[str]") -> str:
+        q = of.get(int(m[1]))
+        if q is None:
+            return m[0]
+        key = tuple(q["picture"])
+        first, seen[key] = key not in seen, True
+        return m[0] if first else S["he" if lang == "he" else "en"]["ol_above"].format(head=q["title"])
+    return re.sub("\u27e6(\\d+)\u27e7", one, text) if len(of) > 1 else text
 
 
 REQ_RUN_COLUMNS = 4               # above it the table turns: a row per run (B1)
@@ -1779,6 +1800,7 @@ def expand_all(store, text: str, items: List[dict], lang: str, final: bool = Fal
     n0 = len(items)
     try:
         out, extra = _expand_all(store, text, items, lang, final, extra, foldable)
+        out = _once(out, items, lang)
         if lang == "he":
             files = [os.path.basename(str(store.get(r).run.file_path or "")) or store.get(r).name for r in store.runs] if hasattr(store, "runs") else []
             files += [store.get(r).name for r in store.runs] if hasattr(store, "runs") else []

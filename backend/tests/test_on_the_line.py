@@ -218,7 +218,7 @@ def test_a_level_passed_says_how_far_how_often_and_how_long(tmp_path):
     y[120] = 90.5                                            # and once more
     res, pages = _pages(tmp_path, [{"signal": "T", "hi": 90, "unit": "bar"}], **{"T": y})
     p, = pages
-    assert p["head"] == "It goes up to 97.3 bar, above the limit of 90 bar, 2 times, 4 s in all" and not p["met"] and p["ref"] is None
+    assert p["head"] == "It goes up to 97.3 bar, above the limit of 90 bar, for 4 s in all, from 50 s to 121 s" and not p["met"] and p["ref"] is None
     k = _parts(p, "range")
     assert (k["level"]["y"], k["level"]["spans"], k["level"]["text"]) == (90, [[0, 199]], "limit 90 bar")
     assert (k["over"]["side"], k["over"]["spans"]) == (1, [[49, 121]])                # clipped at the level: what is inside is not filled
@@ -230,7 +230,7 @@ def test_below_the_lowest_on_a_window_and_both_sides(tmp_path):
     y = np.zeros(100); y[30] = -5; y[70] = 3
     checks = [{"signal": "V", "lo": -2, "t0": 20, "t1": 60}, {"signal": "V", "lo": -2, "hi": 2}]
     _, pages = _pages(tmp_path, checks, V=y)
-    assert pages[0]["head"] == "It goes down to -5, below the limit of -2, for 1 s"
+    assert pages[0]["head"] == "It goes down to -5, below the limit of -2, for 1 s from 30 s"
     k = _parts(pages[0], "range")
     assert k["level"]["spans"] == [[20, 60]] and k["over"]["side"] == -1
     both = [p for m in pages[-1]["marks"] for p in m["parts"] if p["type"] == "level"]
@@ -263,7 +263,7 @@ def test_an_infinite_value_passes_a_limit_and_is_said_in_words(tmp_path):
     seen = otl.seen_range(r, [(None, None)], [r], (0.0, 49.0))
     json.dumps(seen, allow_nan=False)
     page, = otl.answers([{"name": "a", "signal": "y", "status": "fail", "violations": 1, "timeOutside": 1.0, "seen": seen}], [{"signal": "y", "hi": 10}])
-    assert page["head"] == "It goes above the limit of 10, for 1 s" and [p["type"] for p in page["marks"][0]["parts"]] == ["level", "over"]
+    assert page["head"] == "It goes above the limit of 10, for 1 s from 20 s" and [p["type"] for p in page["marks"][0]["parts"]] == ["level", "over"]
 
 
 def test_following_a_command_marks_the_corridor_the_part_outside_and_the_farthest(tmp_path):
@@ -273,7 +273,7 @@ def test_following_a_command_marks_the_corridor_the_part_outside_and_the_farthes
     y[100:105] = u[100:105] - [1, 2, 3.4, 2, 1]
     res, pages = _pages(tmp_path, [{"kind": "track", "signal": "y", "ref": "u", "abs": 0.5}], u=u, y=y)
     p, = pages
-    assert p["head"] == "It strays from u by up to 3.4, more than the 0.5 allowed, for 5 s" and p["ref"] == "u"
+    assert p["head"] == "It strays from u by up to 3.4, more than the 0.5 allowed, for 5 s from 100 s" and p["ref"] == "u"
     k = _parts(p, "track")
     assert (k["corridor"]["abs"], k["corridor"]["pct"], k["corridor"]["a"], k["corridor"]["b"]) == (0.5, 0, 0, 199)
     assert (k["peak"]["t"], k["peak"]["y"], k["peak"]["from"]) == (102, pytest.approx(u[102] - 3.4), pytest.approx(u[102]))
@@ -290,7 +290,7 @@ def test_following_that_was_met_and_a_tolerance_in_percent(tmp_path):
     assert met["head"] == "It stays within 0.3 of u: met, with 0.2 to spare" and "apart" not in _parts(met, "track")
     assert _parts(met, "track")["peak"]["t"] == 50 and "first" not in res[0]
     bad = pages[0]                                          # 1 % of 15 is 0.15: 0.3 away at 50 s is the farthest beyond it
-    assert not bad["met"] and bad["head"].startswith("It strays from u by up to 0.3, more than the 0.15 allowed, for ")
+    assert not bad["met"] and bad["head"].startswith("It strays from u by 0.3 where 0.15 is allowed, for ")
     assert (_parts(bad, "track")["corridor"]["pct"], _parts(bad, "track")["peak"]["t"]) == (1, 50)
 
 

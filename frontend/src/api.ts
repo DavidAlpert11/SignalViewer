@@ -1285,7 +1285,7 @@ export type AnswerPart =
   | { type: "band"; lo: number; hi: number; a: number; b: number; text: string }
   | { type: "span"; a: number; b: number; tick: number; text: string; tickText: string };
 /** A checks file's results as they are drawn on their signals, what was not met first: at most two marks each (`checks`: their places in `results`) */
-export interface AnswerPage { keys: string[]; checks: number[]; met: boolean; signal: string; ref: string | null; scale: number; offset: number; view: [number, number];
+export interface AnswerPage { keys: string[]; checks: number[]; met: boolean; signal: string; ref: string | null; scale: number; offset: number; /** the one it was judged in, where it is not the signal's own */ unit?: string | null; view: [number, number];
   head: string; sub: string; marks: { key: string; kind: string; ok: boolean; parts: AnswerPart[] }[] }
 export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[]; answers?: AnswerPage[] }
 /** T25: the error A − B over some time. */

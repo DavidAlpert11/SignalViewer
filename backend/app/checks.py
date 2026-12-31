@@ -279,7 +279,7 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                     res["seen"] = seen_range(part, wins, parts, (float(t[0]), float(t[-1])))
                     if c.get("unit") and su and note:      # drawn in the unit it was judged in: what that does to the signal's own values
                         z = un.convert(np.array([0.0, 1.0]) * float(c.get("scale", 1) or 1) + float(c.get("offset", 0) or 0), su, cu)
-                        res["seen"].update(scale=float(z[1] - z[0]), offset=float(z[0]))
+                        res["seen"].update(unit=cu, scale=float(z[1] - z[0]), offset=float(z[0]))
         except (KeyError, ValueError) as e:          # a signal / state / value not in this file
             res.update(status="error", message=str(e))
         out["results"].append(res)
@@ -287,6 +287,20 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
         if c.get("waived"):                              # TM8 (spec ★ A1): listed, never judged - the CLI, the panel and
             r.update(judged=r.get("status"), status="waived", message="waived: %s" % c["waived"])   # the report agree
     return out
+
+
+def _deciding(verdicts: List[Dict[str, Any]], kind: str) -> Dict[str, Any]:
+    """The window that decides, of all a requirement covers: the farthest beyond what is allowed; none beyond: the one with the least room.
+    (A count - places - has no such measure: the first that failed.)"""
+    bad = [v for v in verdicts if not v["pass"]]
+    if kind == "places" or len(verdicts) < 2:
+        return (bad or verdicts)[0]
+
+    def beyond(v: Dict[str, Any]) -> float:
+        if v["value"] is None:                               # never settled, never rose
+            return float("inf") if not v["pass"] else float("-inf")
+        return -v["seen"]["room"] if v["pass"] and "room" in (v.get("seen") or {}) else v["value"] - v["limit"]
+    return max(bad or verdicts, key=beyond)
 
 
 def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> Dict[str, Any]:
@@ -335,7 +349,7 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
                     target = float(ry[-1])
                 verdicts.append(req.judge(c, tw, yw, None if target is None else float(target),
                                           (ref[1], ref[2]) if ref is not None else None, unit))
-            v = next((x for x in verdicts if not x["pass"]), verdicts[0])
+            v = _deciding(verdicts, kind)
         res.update(status="pass" if v["pass"] else "fail", value=v["value"], limit=v["limit"], message=f"{res['signal']}: {v['message']}")
         if v["at"] is not None:
             res["first"] = v["at"]                     # where the app takes the cursor

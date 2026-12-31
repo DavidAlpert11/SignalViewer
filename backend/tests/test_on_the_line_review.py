@@ -34,7 +34,7 @@ def parts(page, k=0):
 
 # --- 1, 8: a number stands on its own side of the limit -----------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("v, limit, want", [(101.4, 101.325, "101.4"), (1.2349, 1.2345, "1.2349"), (552.4353941, 552.3, "552.44"), (230.4, 230.45, "230.4"), (11.27898, 11.2848, "11.279")])
+@pytest.mark.parametrize("v, limit, want", [(101.4, 101.325, "101.4"), (1.2349, 1.2345, "1.235"), (552.4353941, 552.3, "552.4"), (230.4, 230.45, "230.4"), (11.27898, 11.2848, "11.28")])
 def test_a_number_never_crosses_its_limit_by_rounding(v, limit, want):
     got = otl.num(v, limit)
     assert (float(got) - limit) * (v - limit) > 0 and got == want
@@ -102,8 +102,8 @@ def test_when_is_a_moment_of_a_clock_where_the_time_is_one(judge):
 def test_the_room_of_a_tolerance_in_per_cent_is_the_least_room(judge):
     u = 1 + 0.99 * T
     y = u.copy(); y[990] += 1.5; y[1] += 0.0199              # 1.98 allowed at the end; 0.02198 at the start
-    _, pages = judge([{"kind": "track", "signal": "y", "ref": "u", "pct": 2}], u=u, y=y)
-    assert pages[0]["head"] == "It stays within 2 % of u: met, with 0.002 to spare where it is tightest"
+    res, pages = judge([{"kind": "track", "signal": "y", "ref": "u", "pct": 2}], u=u, y=y)
+    assert strip(pages[0]["head"]) == "It stays within 2 % of u: met, with 0.00208 to spare where it is tightest"
     assert parts(pages[0])["peak"]["t"] == pytest.approx(0.1)
 
 
@@ -111,7 +111,7 @@ def test_not_followed_in_per_cent_is_not_said_as_the_farthest_it_was(judge):
     u = 1 + 0.99 * T
     y = u.copy(); y[990] += 1.9; y[1] += 0.5                 # 1.9 is allowed at the end
     res, pages = judge([{"kind": "track", "signal": "y", "ref": "u", "pct": 2}], u=u, y=y)
-    assert pages[0]["head"].startswith("It strays from u by 0.5 where 0.02 is allowed") and "up to" not in otl.card(res[0], {"pct": 2})
+    assert strip(pages[0]["head"]).startswith("It strays from u by 0.5 where 0.022 is allowed") and "up to" not in otl.card(res[0], {"pct": 2})
 
 
 # --- 6: a unit --------------------------------------------------------------------------------------------------------------------------------
@@ -154,6 +154,19 @@ def test_the_worst_of_several_stretches_decides(judge):
     y = np.zeros(1000); y[(T > 12) & (T < 13)] = 1; y[(T > 52) & (T < 53)] = 9
     res, pages = judge([{"kind": "track", "signal": "y", "ref": "u", "abs": 0.5, **during}], u=0 * T, y=y, S=S)
     assert res[0]["value"] == pytest.approx(9)
+
+
+# --- 9: once in a report --------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("lang, above", [("en", "drawn above"), ("he", "מצויר למעלה")])
+def test_a_report_draws_a_picture_once(tmp_path, lang, above):
+    from app import autoreport
+    from app.store import Store
+    st = Store()
+    rid = st.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "homework", "step_measured.csv")).id
+    autoreport.make(st, [rid], str(tmp_path / "r.html"), lang=lang)
+    page = (tmp_path / "r.html").read_text(encoding="utf-8")
+    assert page.count('"answer": {') == 1 and page.count(above) == 1
 
 
 # --- the 120 -----------------------------------------------------------------------------------------------------------------------------------

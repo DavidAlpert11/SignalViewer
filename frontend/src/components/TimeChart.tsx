@@ -444,7 +444,8 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     /* the answer's places are worked out once for each drawing: under the lines first, then over them */
     let answered: AnswerDrawing | null = null;
     const answerHere = (): AnswerHere | null => {
-      const a = answerRef.current, k = a ? sigs.findIndex((s) => s.sig === a.signal.sig) : -1;
+      // (the lines as they are now: a scale, an offset or a shift in time is new data in the same plot, not a new plot)
+      const a = answerRef.current, sigs = builtWith.current?.sigs ?? [], k = a ? sigs.findIndex((s) => s.sig === a.signal.sig) : -1;
       if (k < 0) return null;
       const r = sigs.findIndex((s) => s.sig === `${a!.runId}/${a!.page.ref}`);
       return { page: a!.page, series: k + 1, axis: sigs[k].axis === "right" ? "y2" : "y", y: asPlotted(a!.page, sigs[k]), dt: sigs[k].tOffset ?? 0,

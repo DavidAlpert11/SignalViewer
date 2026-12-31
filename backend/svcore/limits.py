@@ -9,6 +9,20 @@ import numpy as np
 MAX_SPANS = 500
 
 
+def _side(t: np.ndarray, y: np.ndarray, off: np.ndarray) -> Dict[str, Any]:
+    """One limit by itself, for its picture and words (app/on_the_line.py): the farthest sample (None: an infinite one), how far beyond, the
+    stretch it is in and all of them - from the sample inside before to the one after - how many, the seconds outside, the first and the last."""
+    d = np.diff((off > 0).astype(np.int8), prepend=0, append=0)
+    starts, ends = np.flatnonzero(d == 1), np.flatnonzero(d == -1)          # (an end: the first sample inside again)
+    n, k = len(t) - 1, int(np.argmax(off))
+    r = int(np.searchsorted(starts, k, "right")) - 1
+
+    def around(a: int, b: int) -> List[float]:
+        return [float(t[max(0, a - 1)]), float(t[min(n, b)])]
+    return {"peak": [float(t[k]), float(y[k])] if np.isfinite(y[k]) else None, "by": float(off[k]), "stretch": around(starts[r], ends[r]), "outer": around(starts[0], ends[-1]),
+            "times": len(starts), "out": float(np.sum(t[np.minimum(ends, n)] - t[starts])), "first": float(t[starts[0]]), "last": float(t[min(n, ends[-1])])}
+
+
 def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional[float],
                  t0: Optional[float] = None, t1: Optional[float] = None) -> Dict:
     t = np.asarray(t, dtype=np.float64)
@@ -51,11 +65,7 @@ def check_limits(t: np.ndarray, y: np.ndarray, lo: Optional[float], hi: Optional
         if len(spans) < MAX_SPANS:
             spans.append([ta, tb])
     k = int(np.argmax(np.abs(excess)))
-    # for the picture (app/on_the_line.py): the farthest sample, the stretch it is in and all of them - each from the sample inside before it to the one after
-    r = int(np.searchsorted(starts, k, "right")) - 1
-    around = [[float(t[max(0, a - 1)]), float(t[min(len(t) - 1, b)])] for a, b in ((starts[r], ends[r]), (starts[0], ends[-1]))]
-    res.update(peak=[float(t[k]), float(y[k])] if np.isfinite(y[k]) else None, stretch=around[0], outer=around[1],
-               sides=[s for s, off in (("hi", over), ("lo", under)) if off.any()])
+    res["per"] = {side: _side(t, y, off) for side, off in (("hi", over), ("lo", under)) if off.any()}
     res.update({"pass": False, "violations": len(starts), "timeOutside": outside, "first": float(t[starts[0]]),
                 "last": float(t[ends[-1]]) if ends[-1] < len(t) else float(t[-1]),
                 "worst": float(excess[k]), "worstT": float(t[k]), "spans": spans})
