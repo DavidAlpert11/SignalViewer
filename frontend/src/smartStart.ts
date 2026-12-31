@@ -89,8 +89,11 @@ async function offer(runId: string, files: number, auto: boolean, chain: boolean
   } catch { /* no suggestion */ }
   let health: HealthFinding[] | null = null;
   if (FLIGHT.has(run.format) && run.log) {
-    // a file held on the empty plot is checked when asked about: only the timeline's marks come then
-    if (st.held.includes(runId)) whenAsked(runId, () => { void healthOf(runId); });
+    // a file held on the empty plot is checked when asked about: its findings and their marks come then, beside whatever was opened
+    if (st.held.includes(runId)) whenAsked(runId, () => { void healthOf(runId).then((late) => {
+      if (late?.length && useApp.getState().runs.some((x) => x.id === runId))
+        useApp.setState((s) => ({ startCard: s.startCard?.runId === runId ? { ...s.startCard, health: late } : s.startCard ?? { runId, template: null, health: late } }));
+    }); });
     else health = await healthOf(runId);
   }
   let golden: StartCard["golden"] = null;
@@ -137,7 +140,8 @@ export async function openSuggested(card: StartCard, asked = true) {
     if (on === null) return;
     const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all), on ? { on } : {});     // U1: no question here
     // the view is open: the card keeps only the log's findings (each a click from its moment), if any
-    useApp.setState({ startCard: card.health?.length ? { ...card, template: null } : null, findingsOpen: false });
+    const now = useApp.getState().startCard, health = card.health ?? (now?.runId === card.runId ? now.health : null);      // (they may have come meanwhile)
+    useApp.setState({ startCard: health?.length ? { ...card, health, template: null } : null, findingsOpen: false });
     announceOpened(t, res, false, asked);
   } catch (e) {
     st.toast({ kind: "error", text: String((e as Error).message) });
