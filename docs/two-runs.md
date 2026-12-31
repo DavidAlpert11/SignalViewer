@@ -40,6 +40,8 @@ scenarios, you choose the one to compare.
 
 - *kt did it: 93% of the difference* is said only when both ends agree: A with only kt changed, and B with only kt put
   back, each move at least half the difference, the same way.
+- *kt matters, but only together with others* is said only of an input that made nothing by itself. What an input made by
+  itself has a line of its own (*kp: 30% by itself*, *kd: also by itself, 20% when only it changes in A*).
 - *kt matters, but only together with others*, or *x or z: either one is enough*, when the two ends disagree; the list
   then shows both numbers.
 - *kt (+200) and kp (-199) nearly cancel* when inputs work against each other; bars the other way are drawn the other way.
@@ -74,7 +76,9 @@ changed since, the answer says so. Other files the program reads are not checked
   is closed in the middle, the search is lost: ask again. The next search clears what it left.
 - The runs of A and B are sent again, so a file your program writes **outside its results folder** and names by its inputs
   (or always the same) is written over. Such a program is better given `{{run_index}}` for its file's name.
-- A mixture that fails costs one side of one input; if both fail, that input is *not tried*.
+- A mixture that fails costs one side of one input; if both fail, that input is *not tried*. With a random
+  program it is first tried on other seeds. When an input that was not tried could have made what the sentence says of the
+  others, the answer is *Cannot tell: kt could not be tried*, and what is known of the others stays.
 - When the study says how its program records, the two runs that prove the answer are run once more with a recording.
 - Not yet: a farm or a wrapper, two loose files.
 

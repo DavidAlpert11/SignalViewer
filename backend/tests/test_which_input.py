@@ -93,7 +93,7 @@ def test_one_input_did_it_only_when_both_ends_say_so():
     table = {(0, 0): 0, (1, 0): 0, (0, 1): -1, (1, 1): 1}
     d, r, w = _asked(lambda v: float(table[v["x"], v["z"]]))
     assert r["answer"]["verdict"] == "together" and set(r["answer"]["named"]) == {"x", "z"}
-    assert w["head"] == "x and z matter, but only together" or w["head"] == "z and x matter, but only together"
+    assert w["head"] == "x matters, but only together with others" and "z: also by itself, -100% when only it changes in A" in w["lines"]
     assert "x: 0% when only it changes in A, 200% when only it is put back in B" in w["lines"]
     assert {s["text"] for s in w["shares"]} >= {"0% / 200%"}
     # one side only, beside inputs that do nothing
@@ -1047,3 +1047,83 @@ def test_one_that_works_the_other_way_is_said_with_how_well_it_is_known():
     assert any(t.startswith("נראה ש-\u2068y\u2069 פועל בכיוון ההפוך") for t in W.said({**x, "answer": r}, "he")["lines"])
     one = {**R.answer(["x", "y"], 1, {"x": (1, 1), "y": (.1, .1)}, .3, judged=["x"]), "known": .3, "hidden": .4}
     assert "Within the scatter: y, which was run once. An effect of up to about 40% of the difference, either way, could be hidden in it." in W.said({**x, "answer": one})["lines"]
+
+
+def _plain(f, k, lost=()):
+    """A program with no seed: f, some of its mixtures giving nothing. (its result, its words)"""
+    n = [f"p{i}" for i in range(k)]
+    a, b = dict.fromkeys(n, 0), dict.fromkeys(n, 1)
+    d = W.design(a, b)
+    keys = [W.key(d.mixtures[x]) for x in lost]
+    r = W.investigate(d, lambda vs: [W.Got(None, "diverged") if W.key(v) in keys else W.Got(1.0 * f(v)) for v in vs], 1.0 * f(a), 1.0 * f(b))
+    return r, _said(d, r)
+
+
+def test_only_together_is_said_of_those_that_made_nothing_by_themselves():
+    r, w = _plain(lambda v: 7 * v["p0"] * v["p1"] + 3 * v["p2"], 3)
+    assert w["head"] in ("p0 and p1 matter, but only together", "p1 and p0 matter, but only together") and "p2: 30% by itself" in w["lines"]
+    assert r["answer"]["verdict"] == "together" and set(r["answer"]["named"]) == {"p0", "p1", "p2"}
+    _r, w = _plain(lambda v: 2 * v["p0"] + 2 * v["p1"] + 4 * v["p0"] * v["p1"] + 2 * v["p2"], 3)
+    assert w["head"] == "p0 and p1 matter, together and also each by itself" and "p2: 20% by itself" in w["lines"]
+    _r, w = _plain(lambda v: 2 * v["p0"] + 8 * v["p0"] * v["p1"], 4)                       # one of the two also by itself
+    assert w["head"] == "p1 matters, but only together with others" and "p0: also by itself, 20% when only it changes in A" in w["lines"]
+    _r, w = _plain(lambda v: max(v["p0"], v["p1"] * v["p2"]), 4)
+    assert w["head"] == "p0 is enough by itself, and others are enough without it"
+    _r, w = _plain(lambda v: 9 * v["p0"] + 9 * v["p1"] - 8 * v["p2"], 3)                  # they add up to it: nothing is together
+    assert w["head"] == "p0 and p1 did it" and "p2 works the other way: -80%" in w["lines"]
+    # beside a scatter: "only" when it is known that they made nothing alone, and "by itself" when it is known to add
+    for noise, words in ((.01, "matter, but only together"), (.12, "matter together")):
+        names = ["p0", "p1", "p2"]
+        a, b = {**dict.fromkeys(names, 0), "seed": 1}, {**dict.fromkeys(names, 1), "seed": 1}
+        d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3))
+        r = W.investigate(d, lambda vs: [W.Got(.7 * v["p0"] * v["p1"] + .3 * v["p2"] + random.Random(W.key(v)).gauss(0, noise)) for v in vs], None, None)
+        assert _said(d, r)["head"].endswith(words) and "p2" not in _said(d, r)["head"]
+
+
+def test_an_input_that_could_not_be_tried_stops_a_sentence_it_could_make_false():
+    r, w = _plain(lambda v: v["p1"], 4, [("p1", "a"), ("p1", "b")])
+    assert r["state"] == "cannot_tell" and r["untried"] == ["p1"] and not r["answer"]["named"]
+    assert w["head"] == "Cannot tell: p1 could not be tried" and not any("several at once" in t for t in w["lines"]) and "2 mixtures gave no result" in w["lines"]
+    r, w = _plain(lambda v: .6 * v["p0"] + .4 * v["p1"], 4, [("p0", "a"), ("p0", "b")])
+    assert w["head"] == "Cannot tell: p0 could not be tried" and "What is known: p1: 40%" in w["lines"]
+    # the smaller one untried: the sentence stands
+    r, w = _plain(lambda v: .6 * v["p0"] + .4 * v["p1"], 4, [("p1", "a"), ("p1", "b")])
+    assert r["state"] == "done" and w["head"] == "p0 did it: 60% of the difference" and "Not explained by what could be tried: 40%" in w["lines"]
+    r, w = _plain(lambda v: 1.4 * v["p0"] - .4 * v["p1"], 4, [("p1", "a"), ("p1", "b")])
+    assert "p1 was not tried - both its mixtures gave no result - and may work the other way, by about 40%" in w["lines"]
+    # one side of each of two that are each enough: from the side that is left neither did anything
+    r, w = _plain(lambda v: max(v["p0"], v["p1"]), 3, [("p0", "a"), ("p1", "a")])
+    assert w["head"] == "Cannot tell: p0 and p1 could be tried from one side only"
+    _r, w = _plain(lambda v: v["p0"], 3, [("p2", "a")])
+    assert w["head"] == "p0 did it: 100% of the difference" and "1 mixture gave no result" in w["lines"]
+
+
+def test_a_random_program_tries_it_on_the_other_seeds_first():
+    a, b = {**dict.fromkeys(NAMES[:4], 0), "seed": 1}, {**dict.fromkeys(NAMES[:4], 1), "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3))
+
+    def search(lost):
+        return W.investigate(d, lambda vs: [W.Got(None, "x") if lost(v) and v["p1"] != v["p0"] == v["p2"] == v["p3"] else W.Got(v["p1"] + random.Random(W.key(v)).gauss(0, .02)) for v in vs], None, None)
+    r = search(lambda v: v["seed"] == 1)
+    assert r["answer"]["named"] == ["p1"]
+    r = search(lambda v: True)
+    assert r["state"] == "cannot_tell" and r["untried"] == ["p1"] and r["ran"] <= d.count() + d.more()
+    # two seeds of five that fail are not the end of it
+    r = search(lambda v: v["seed"] in (1, 2, 3))
+    assert r["answer"]["named"] == ["p1"] and r["seeds_run"] == 8
+
+
+def test_how_much_is_hidden_is_said_only_of_what_was_tried_from_both_sides():
+    x = {"output": "y", "inputs": [{"id": i, "label": i} for i in "xyz"], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
+    r = {**R.answer([*"xyz"], 1, {"x": (1, 1), "y": (0, 0), "z": (0, None)}, .2, judged=["x"]), "known": .2, "hidden": .36}
+    w = W.said({**x, "answer": r})
+    assert any(t.startswith("Within the scatter: y, which was run once.") for t in w["lines"])
+    assert {s["label"]: s["text"] for s in w["shares"]} == {"x": "100%", "y": "within the scatter", "z": "one side only"}
+
+
+def test_small_leftovers_are_no_finding_and_cannot_tell_says_what_to_do():
+    x = {"output": "y", "inputs": [{"id": "x", "label": "x"}], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
+    r = {**R.answer(["x"], 1, {"x": (.94, .94)}, .15, noise=.001), "known": .1}
+    assert not any("Not explained" in t for t in W.said({**x, "answer": r})["lines"])          # (rounded results: the scatter looks smaller than it is)
+    lines = W.said({**x, "state": "cannot_tell", "answer": None, "off": .53, "seeds_run": 11, "sigma": .3})["lines"]
+    assert lines == ["On 11 seeds an effect is still known only to ±53% of the difference: too little to name an input.", "Ask about two runs that differ more."]

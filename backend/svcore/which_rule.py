@@ -37,6 +37,7 @@ STANDS = 3                     # the difference must be this many scatters betwe
 SUSPECT, SUSPECT_MANY, SUSPECT_SPREADS = 0.11, 0.15, 2.5      # run on more seeds: an effect of this part of the difference (and so many scatters)
 OWN, SURE_MANY = 0.5, 4        # an input whose own runs scatter more than the rest; how many errors by the scatter of all the mixtures
 ONCE = 3.3                     # an effect may be so many scatters more than one run showed (1 in 2000: of few answers, the lucky ones are more)
+OF_THE_REST = 3                # what the shares leave unexplained may be off by so many of its scatters
 KNOWN = (0.15, 0.22, 0.4)      # an effect not known to this part of the difference: no name. It must be known better at the first looks:
                                # else those answered there are the ones whose scatter looked small by luck
 FIRM = 0.28                    # for the same reason an effect that would be named and is smaller than this waits for the last look
@@ -203,7 +204,8 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
            judged: Optional[Sequence[str]] = None, noise: float = 0.0) -> Dict[str, Any]:
     """effects: {input: (what it did from A's side, from B's)}, None: that mixture gave nothing; judged: those that may be named (the
     others were run once, in a random program: `loose`); noise: how far the sum of the shares may be off. {verdict, shares,
-    unexplained, named, sides, floor}; shares and effects are parts of the gap. verdict: one | part (both ends agree) | oneside (the
+    unexplained, named, sides, alone, floor}; shares and effects are parts of the gap; sides: those that depend on others; alone: what
+    those named made when only they changed in A (nothing: "only together"). verdict: one | part (both ends agree) | oneside (the
     other end gave nothing) | several | together (only with others) | either (each is enough alone) | cancel | none."""
     apart = max(TOGETHER, APART * floor)
     shares: List[Dict[str, Any]] = []
@@ -217,13 +219,13 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
     unexplained = 1 - sum(known) if known else 1.0
     touched = [x for x in shares if not x.get("loose") and any(v is not None and abs(v) >= floor for v in (x["from_a"], x["from_b"]))]
     sides = [x for x in touched if not _agrees(x["from_a"], x["from_b"], apart)]
-    alone = [x for x in sides if x["from_a"] >= HALF and x["from_b"] < HALF]
+    alone = [x for x in sides if x["from_a"] >= HALF and x["from_b"] < (HALF if len(sides) > 1 else floor)]
     named = touched
     if not touched:          # no one of two or three did anything alone, and yet they differ: it takes them together
         whole = len(shares) <= 3 and all(x["from_a"] is not None and x["from_b"] is not None for x in shares) and unexplained - floor > HALF
         verdict, named = ("together", shares) if whole else ("none", [])
     elif sides:
-        verdict, named = ("either", alone) if len(alone) > 1 and len(alone) == len(sides) else ("together", touched)
+        verdict, named = ("either", alone) if alone and len(alone) == len(sides) else ("together", touched)
     else:
         up = [x for x in touched if x["share"] > 0]
         if up and -sum(x["share"] for x in touched if x["share"] < 0) >= 1:
@@ -233,13 +235,13 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
             if not up:
                 verdict = "none"
             elif len(up) > 1:
-                verdict = "together" if sum(x["share"] for x in up) > 1 + floor else "several"
+                verdict = "together" if sum(x["share"] for x in touched) > 1 + floor else "several"
             elif up[0]["from_a"] is None or up[0]["from_b"] is None:
                 verdict = "oneside"
             else:
                 verdict = "one" if min(up[0]["from_a"], up[0]["from_b"]) >= HALF else "part"
     return {"verdict": verdict, "shares": shares, "unexplained": unexplained, "named": [x["input"] for x in named], "floor": floor,
-            "sides": [x["input"] for x in sides], "unexplained_noise": noise}
+            "sides": [x["input"] for x in sides], "alone": {x["input"]: x["from_a"] for x in (touched or named)}, "unexplained_noise": noise}
 
 
 def scatter(a: Sequence[float], b: Sequence[float]) -> Optional[float]:
@@ -319,7 +321,7 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
         return {**out, "state": "only"}
     batch(list(d.mixtures.values()))
     if d.seeds:
-        out.update(_random(d, got, batch, list(seeds), sigma or 0.0))
+        out.update(_random(d, got, batch, list(seeds), sigma or 0.0), failed=_failed(d, got))
         if out["state"] != "done":
             return out
         for x in d.inputs:                  # what the other seed did to this pair: told, and never named - it is one draw of the scatter
@@ -329,10 +331,17 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
                 out["answer"]["shares"].append({"input": x.id, "share": sum(known) / len(known) if known else None, "from_a": a, "from_b": b})
     else:
         out["answer"] = answer([x.id for x in d.inputs], gap, {x.id: _effects(d, got, x, ya, yb) for x in d.inputs})
+        if (untried := _untried(out["answer"], 0.0)):
+            return {**out, "state": "cannot_tell", "untried": untried, "failed": _failed(d, got), "needs": None}
         if not _repeats(d, got, execute, out["answer"]["named"], tol, out):
             return {**out, "state": "no_repeat", "answer": None}
-    out["failed"] = [{"input": i, "side": side, "why": got[key(v)].why} for (i, side), v in d.mixtures.items() if got[key(v)].value is None]
+    out["failed"] = _failed(d, got)
     return out
+
+
+def _failed(d: Design, got: Dict[str, Got]) -> List[Dict[str, Any]]:
+    """The mixtures that gave nothing, on A's seed."""
+    return [{"input": i, "side": side, "why": got[key(v)].why} for (i, side), v in d.mixtures.items() if key(v) in got and got[key(v)].value is None]
 
 
 Batch = Callable[[Sequence[Dict[str, Any]]], None]
@@ -365,6 +374,9 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
     suspects = [x for x in d.real if any(v is not None and abs(v) >= least for v in first[x.id])]
     if len(suspects) > SUSPECTS:
         return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "crowd": len(suspects), "needs": None}
+    # a mixture that gave nothing on A's seed may give something on another: first those with neither, then those with one
+    unknown = sorted((x for x in d.real if x not in suspects and None in first[x.id]), key=lambda x: first[x.id] != (None, None))
+    suspects += unknown[:SUSPECTS - len(suspects)]
     fresh = [SEEDS + SPARE + i for i in range(FRESH)]
     order, off, n = fresh if d.many else [*seeds, *fresh], math.inf, 0
     looks = list(LOOKS_MANY if d.many else LOOKS)
@@ -375,8 +387,11 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
         both = ends(sorted({*seeds, *ks}))
         gap = float(np.mean([b - a for a, b in both]))
         apart = {side: [_against(d, got, x, side, ks) for x in suspects] for side in "ab"}          # each suspect's difference on every seed
-        if any(e and len(e) < SEEDS for side in "ab" for e in apart[side]):
-            return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "lost": True, "needs": None}
+        if any(e and len(e) < SEEDS for side in "ab" for e in apart[side]):          # (too few of its runs gave something)
+            looks.pop(0)
+            if not looks:
+                return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "lost": True, "needs": None}
+            continue
         measured = [e for side in "ab" for e in apart[side] if e]
         if not d.many:
             sigma = scatter([a for a, _b in both], [b for _a, b in both]) or 0.0
@@ -410,19 +425,38 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
             looks.pop(0)
             continue
         r_["known"] = off / abs(gap)
-        hidden = [abs(x["share"]) + once / abs(gap) for x in r_["shares"] if x.get("loose") and x["share"] is not None]
+        if (untried := _untried(r_, max(off / abs(gap), OF_THE_REST * noise))):
+            return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "untried": untried, "seeds_run": n, "answer": r_, "needs": None}
+        hidden = [abs(x["share"]) + once / abs(gap) for x in r_["shares"] if x.get("loose") and x["from_a"] is not None and x["from_b"] is not None]
         if hidden:
             r_["hidden"] = max(hidden)
         return {"state": "done", "sigma": sigma, "gap": gap, "seeds_run": n, "answer": r_}
     return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "gate": STANDS, "off": off / abs(gap) if gap else None, "seeds_run": n, "needs": None}
 
 
+def _untried(r: Dict[str, Any], off: float) -> List[str]:
+    """The inputs of which no mixture gave anything, or one of the two did not, when what the others leave unexplained (known to `off`)
+    could be theirs and would make the sentence false. The sentence is then taken back: what is known of the others stays."""
+    rest, bar = max(0.0, r["unexplained"] + off), _bar(r)
+    out = [x["input"] for x in r["shares"] if x["input"] not in r["named"] and (
+        rest >= bar if x["share"] is None else None in (x["from_a"], x["from_b"]) and x["share"] + rest / 2 >= bar - 1e-9)]
+    if out:
+        r.update(verdict="none", named=[], sides=[], alone={})
+    return out
+
+
+def _bar(r: Dict[str, Any]) -> float:
+    """What an input that is not named has to make for the sentence to be false."""
+    share = {x["input"]: x["share"] for x in r["shares"]}
+    named = [abs(share[i]) for i in r["named"] if share[i] is not None]
+    return named[0] if r["verdict"] in ("one", "part", "oneside") else min([HALF, *named])
+
+
 def _could_undo(r: Dict[str, Any], once: float, seen: float) -> Tuple[List[str], List[str]]:
     """The inputs that are not named and whose effect, within what is not known of it, would make the sentence false: half of the
     difference or more where no input is named; more than one that is named made, elsewhere. (those run once, those measured); once,
     seen: how far an effect of each kind may be off."""
-    share = {x["input"]: x["share"] for x in r["shares"]}
-    most = min([HALF, *(abs(share[i]) for i in r["named"] if share[i] is not None)]) if r["verdict"] in ("none", "several", "together", "either", "cancel") else share[r["named"][0]]
+    most = _bar(r)
     out: Tuple[List[str], List[str]] = ([], [])
     for x in r["shares"]:
         if x["input"] not in r["named"] and x["share"] is not None and x["share"] + (once if x.get("loose") else seen) >= most:
