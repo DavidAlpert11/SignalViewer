@@ -420,7 +420,10 @@ def _in_pool(x: _Sent, todo: _Todo) -> Dict[str, int]:
                 if not stop.is_set():
                     night.write(x.rdir, run=key, t0=outside.now())
                     try:
-                        code = ex.submit(processes._pool_job, a, wd, x.log).result()
+                        job = ex.submit(processes._pool_job, a, wd, x.log)
+                        outside.may()                 # (asked in the slot, and again: a worker does not wait for the answer as outside.begun does,
+                                                      #  so a run may go for as long as the manager's own look takes, LOST_LOOK_S)
+                        code = job.result()
                     except cf.CancelledError:
                         pass
                     except Exception:                 # noqa: BLE001 - a worker that died: that run failed

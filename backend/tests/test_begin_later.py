@@ -234,16 +234,76 @@ def test_a_wait_ends_when_its_lock_is_gone_or_another_ones(tmp_path, monkeypatch
     assert "was moved" in told.words(said[0], "en")[0]
 
 
-def test_a_drive_that_is_away_for_a_moment_does_not_end_the_wait(tmp_path, monkeypatch):
-    seen = []
+def _away(monkeypatch, looks):
+    """The study's lock cannot be read at its next `looks` looks, and then it can: a drive that comes back. {left}: how many are still to come."""
+    left, lost = {"left": looks}, study_lock.lost
 
-    def away(key):
+    def look(path):
+        if left["left"] > 0:
+            left["left"] -= 1
+            return "gone"
+        return lost(path)
+    monkeypatch.setattr(study_lock, "lost", look)
+    return left
+
+
+def test_a_drive_that_is_away_for_a_moment_does_not_end_the_wait(tmp_path, monkeypatch):
+    left = _away(monkeypatch, 25)
+    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() - 1})[1] == "go" and not left["left"]
+
+
+@pytest.mark.parametrize("said", ["its time", "start now"])
+def test_a_drive_that_goes_away_as_the_wait_ends_is_waited_for(tmp_path, monkeypatch, said):
+    """Its time came, or *Start now* was pressed, and the drive was away at the last look: "gone" ended a night's study before it began."""
+    def ends(key):
+        _away(monkeypatch, 25)
+        if said == "start now":
+            loop._BEGINS[key] = "go_on"
+    at = time.time() + (3600 if said == "start now" else -1)
+    assert _wait_here(tmp_path, monkeypatch, {"at": at}, ends)[1] == "go"
+
+
+@pytest.mark.parametrize("instead", ["folder", "empty"])
+def test_a_lock_that_cannot_be_read_is_away_and_not_ours(tmp_path, monkeypatch, instead):
+    """A network drive that is away answers with an error of its own (EIO, ESTALE), not "no such file": that read as "ours", and the study began with
+    nothing there to read."""
+    looks, lost = [], study_lock.lost
+
+    def ends(key):
         file = study_lock.lock_file(key)
-        if not seen:
-            seen.append(open(file).read())
-            os.unlink(file)
-            threading.Timer(0.5, lambda: open(file, "w").write(seen[0])).start()
-    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() + 0.1}, away)[1] == "go"
+        os.rename(file, file + ".aside")
+        os.mkdir(file) if instead == "folder" else open(file, "w").close()
+
+        def look(path):
+            looks.append(lost(path))
+            if len(looks) == 25:
+                os.rmdir(file) if instead == "folder" else os.unlink(file)
+                os.rename(file + ".aside", file)
+            return looks[-1]
+        monkeypatch.setattr(study_lock, "lost", look)
+    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() - 1}, ends)[1] == "go" and looks[:25] == ["gone"] * 25
+
+
+def test_a_drive_away_for_long_as_the_wait_ends_is_gone(tmp_path, monkeypatch):
+    monkeypatch.setattr(begin, "GONE_S", 0.2)
+    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() - 1}, lambda key: _away(monkeypatch, 10 ** 6))[1] == "gone"
+
+
+def test_a_cancel_is_heard_while_the_drive_is_away_as_the_wait_ends(tmp_path, monkeypatch):
+    def ends(key):
+        _away(monkeypatch, 10 ** 6)
+        threading.Timer(0.1, lambda: loop._BEGINS.update({key: "now"})).start()
+    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() - 1}, ends)[1] == "back"
+
+
+def test_a_drive_back_at_the_last_look_does_not_begin_the_study_before_its_time(tmp_path, monkeypatch):
+    """Away for so long that it is given up, and there again at the last look: it waits on."""
+    looks, lost = [], study_lock.lost
+    monkeypatch.setattr(begin, "GONE_S", -1)                              # (given up at the first look that does not find it)
+    monkeypatch.setattr(study_lock, "lost", lambda path: looks.append(1) or ("gone" if len(looks) == 1 else lost(path)))
+    came = []
+    monkeypatch.setattr(begin, "come", lambda b: came.append(1) or ({} if len(came) > 3 else None))
+    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() + 3600})[1] == "go" and len(came) == 4
 
 
 def test_a_cancel_at_the_last_moment_is_a_cancel(tmp_path, monkeypatch):

@@ -39,7 +39,7 @@ export const recordApi = {
 /** Why it cannot, or what went wrong, in the page's language. */
 export function whyText(t: TFn, w: Why | null | undefined): string {
   if (!w) return "";
-  const key = [`rec_${w.code}`, `hx_check_${w.code}`].find((x) => x in dictionaries.en);
+  const key = [`rec_${w.code}`, `hx_check_${w.code}`, w.code.startsWith("start_") ? `rxWhy_${w.code}` : ""].find((x) => x in dictionaries.en);
   if (!key) return String(w.said ?? "") || w.text;
   const a = { ...w, ...(w.args ?? {}) } as Record<string, unknown>;
   if (typeof a.path === "string") a.program ??= a.path.split(/[\\/]/).pop();
