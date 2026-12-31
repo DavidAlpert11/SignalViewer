@@ -213,11 +213,18 @@ class Recording:
         return out
 
 
-def load(path: str, settings: Optional[dict] = None, names: Optional[str] = None) -> Recording:
+def load(path: str, settings: Optional[dict] = None, names: Optional[str] = None,
+         time_column: Optional[str] = None, time_part=None) -> Recording:
     """Read a file. `settings` are the CSV import options of the app's Import dialog
     (e.g. {"delimiter": ";", "time_column": "t"}); usually not needed. As in the app's Time axis
     dialog, {"time_scale": 0.001} puts a time logged in milliseconds into seconds (CSV, MAT,
-    Parquet, HDF5), and {"own_time_scale": ...} does the same for columns with a time of their own."""
+    Parquet, HDF5), and {"own_time_scale": ...} does the same for columns with a time of their own.
+    `time_column` is the column to read as the time; where it starts again (CSV, MAT, Parquet),
+    `time_part=2` reads only its second part and `time_part="row"` all the parts one after the other,
+    numbered by a signal "part"."""
+    if time_column or time_part is not None:
+        settings = {**(settings or {}), **({"time_column": time_column} if time_column else {}),
+                    **({"time_part": time_part} if time_part is not None else {})}
     store = Store()
     # the readers print progress ("[OK] Loaded ...") for the app's console; in a script or a
     # notebook stdout is the user's own output, so it goes to stderr (as on the command line)

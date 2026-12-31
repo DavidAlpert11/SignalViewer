@@ -126,6 +126,10 @@ def _dataflash(path: str) -> bool:
         return True
 
 
+# the command line's --time-column / --time-part: how every recording of this call is read (cli.main sets it)
+CALL: Dict = {}
+
+
 def _vkey(v) -> str:
     """A short text for a version tuple (F34: sent to the UI as a cache key)."""
     import hashlib
@@ -230,6 +234,8 @@ class Store:
         path = os.path.abspath(path)
         if not os.path.isfile(path):
             raise LoadError(f"File not found: {path}", "notFound")
+        if CALL:
+            settings = {**CALL, **(settings or {})}
         check_file(path, settings)
         # the file as it was when the read began: a file still growing while it is read is "newer on
         # the disk" afterwards, so the next refresh reads the rest (taken after the read, it looked
@@ -383,6 +389,8 @@ class Store:
             k, n = report["segment"]
             word = (run.import_settings or {}).get("part_signal")
             name = f"{name} · {word} {k + 1}" if word else f"{name} ({k + 1}/{n})"
+        if CALL.get("from_zero") and report.get("segment"):          # parts compared: each from its own start
+            run.time_offset = -float(run.time[0])
         lr = LoadedRun(id=uuid.uuid4().hex[:8], run=run, name=name, load_report=report)
         lr.stat = before
         lr.read_at = time.time()

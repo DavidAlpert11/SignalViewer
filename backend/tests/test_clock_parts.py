@@ -138,3 +138,28 @@ def test_a_session_of_1_65_opens_as_it_did(tmp_path):
     st = Store()
     assert st.open_file(str(p), {"segment": 1, "time_scale": 1.0}).name.endswith("(2/3)")
     assert len(st.open_file(str(p), {"time_scale": 1.0}).run.time) == 150
+
+
+def test_the_command_line_and_scripts_ask_for_a_part(tmp_path, capsys):
+    import json
+    import signalviewer as sv
+    from signalviewer.cli import main
+    s = np.arange(300) * 0.01
+    p = tmp_path / "run.csv"
+    p.write_bytes(("n,clk\n" + "\n".join(f"{i},{a:.2f}" for i, a in enumerate(np.r_[s, s, s])) + "\n").encode())
+    assert sv.load(str(p), time_column="clk", time_part=2).signal("n")[1][[0, -1]].tolist() == [300, 599]
+    assert "part" in sv.load(str(p), time_column="clk", time_part="row").signals
+    capsys.readouterr()
+    assert main(["info", str(p), "--time-column", "clk", "--time-part", "3", "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert got["signals"][0]["samples"] == 300 and got["signals"][0]["min"] == 600
+    checks = tmp_path / "c.json"
+    checks.write_text(json.dumps({"checks": [{"signal": "n", "hi": 299}]}), encoding="utf-8")
+    assert main(["check", str(p), "--checks", str(checks), "--time-column", "clk", "--time-part", "1"]) == 0
+    assert main(["check", str(p), "--checks", str(checks), "--time-column", "clk", "--time-part", "2"]) == 1
+    capsys.readouterr()
+    assert main(["compare", str(p), str(p), "--time-column", "clk", "--golden-part", "1", "--time-part", "2", "--json"]) == 0
+    assert "300" in capsys.readouterr().out                      # part 2 is 300 above part 1 in every sample
+    assert main(["info", str(p), "--time-column", "clk", "--time-part", "7"]) == 1
+    assert "1 to 3" in capsys.readouterr().err
+    assert main(["info", str(p)]) == 0                           # nothing of a call stays for the next
