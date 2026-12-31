@@ -38,6 +38,8 @@ def test_one_object_until_a_second_is_chosen_then_side_by_side(gl, env):      # 
     # the flight's numbers of both; the recorded angle that the track does not give is marked
     gl.locator(".pair-table .fd-toggle").click()
     gl.wait_for_selector("[data-pair=alpha]", timeout=30000)
+    # each side's numbers are an answer of their own, and the row is there with the first: both are waited for
+    gl.wait_for_function("[...document.querySelectorAll('[data-pair=alpha] td')].every(td => td.innerText.trim() !== '–')", timeout=30000)
     assert "≠" in cells("alpha")[0] and "≈" not in cells("alpha")[0] and cells("alpha")[1].startswith("≈") and "≈" in cells("alpha")[2]
     assert gl.evaluate("document.querySelector('.rel-panel').scrollWidth <= document.querySelector('.rel-panel').clientWidth + 1")
     # the list, and back

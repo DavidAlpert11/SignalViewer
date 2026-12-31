@@ -14,7 +14,7 @@ from conftest import plain  # noqa: E402
 from test_features import S, env, open_files, pg  # noqa: E402,F401
 from test_open_drawn import _drawn  # noqa: E402
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
 LEFT, SECOND = "nav_compare.csv", "ניסוי_3.csv"
 
 

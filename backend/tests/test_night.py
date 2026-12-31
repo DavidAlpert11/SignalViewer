@@ -31,6 +31,9 @@ here = os.path.dirname(os.path.abspath(__file__))
 add(os.path.join(here, "started.txt"), "%g\n" % p["a"])
 cfg = json.load(open(os.path.join(here, "cfg.json")))
 time.sleep(cfg.get("sleep", {}).get("%g" % p["a"], cfg.get("all", 0)))
+end = time.time() + 60                                        # held: it ends only when the test lets it go
+while p["a"] in cfg.get("hold", []) and not os.path.exists(os.path.join(here, "go_%g" % p["a"])) and time.time() < end:
+    time.sleep(.05)
 if cfg.get("fail") == "all" or p["a"] in cfg.get("fail", []):
     print("licence %d denied" % os.getpid()); sys.exit(3)
 if cfg.get("talk"):
@@ -235,7 +238,10 @@ def test_the_disk_is_full_just_as_a_round_is_sent(tmp_path, monkeypatch):
 
 
 def test_the_estimate_and_what_runs_and_waits(tmp_path):
-    p = make(tmp_path, workers=2, all=1.5)                                          # (longer than a result takes to settle: two are in while two run)
+    # the states between - 2 done, then 4 - are held by the runs: they lasted 1.5 s, and a slow look (kept four times what it took,
+    # pace.now_of) passed them by
+    p = make(tmp_path, workers=2, all=1.5, hold=[3, 4, 5, 6])
+    let_go = lambda *a: [(tmp_path / f"go_{x}").write_text("") for x in a]
     assert client.get("/api/sweeps/loop/progress", params={"study_path": p}).json()["estimate"] is None        # no basis: nothing said
     assert client.post("/api/sweeps/launcher/try", json={"study_path": p}).json()["exit_code"] == 0
     t = client.post("/api/sweeps/round", json={"study_path": p}).json()["estimate"]
@@ -247,9 +253,11 @@ def test_the_estimate_and_what_runs_and_waits(tmp_path):
     n = until(lambda: (lambda x: x if x["now"] and x["now"]["done"] == 2 and x["now"]["running"] == 2 else None)(look()))["now"]
     assert (n["sent"], n["known"], n["paused"], n["slow"]) == (6, True, None, [])
     assert n["waiting"] <= 2                                                        # (a run that ended and is not read yet does not wait)
+    let_go(3, 4)
     n = until(lambda: (lambda x: x if x["now"] and x["now"]["done"] >= 4 else None)(look()))
     assert n["now"]["estimate"]["basis"] == "this_round" and 0 <= n["now"]["estimate"]["left_s"] <= 3
     assert n["runs"]["running"] + n["runs"]["waiting"] <= 6 - n["now"]["done"]      # (one that ended and is not read yet is neither)
+    let_go(5, 6)
     until(lambda: not loop.busy(S.load(p)))
     assert look()["estimate"]["basis"] == "rounds" and look()["now"] is None
 
