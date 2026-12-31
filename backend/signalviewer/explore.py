@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore.analysis import burst_spectrum, fft_display
 from svcore.palette import TRACE_COLORS
 
 _COLORS = list(TRACE_COLORS)     # MR1: the app's palette (svcore/palette.py)
@@ -235,7 +236,6 @@ def plot(rec, names: Sequence[str], path: str, mode: str = "time", t0: Optional[
 def peaks(rec, names: Sequence[str]) -> List[Dict[str, Any]]:
     """The largest peak of each signal's spectrum as `plot --mode fft` draws it: frequency and amplitude, read between
     the bins."""
-    from svcore.analysis import burst_spectrum, fft_display
     out = []
     for n in names:
         t, y = rec.signal(n)

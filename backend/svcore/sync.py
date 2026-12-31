@@ -170,7 +170,7 @@ def _fine(ta, ya, tb, yb, d: float, step: float, coarse: float) -> float:
     width = FINE_POINTS * step
     if hi - lo > width:
         starts = np.linspace(lo, hi - width, min(64, int(2 * (hi - lo) / width) + 1))
-        cuts = np.searchsorted(ta, np.c_[starts, starts + width])
+        cuts = np.asarray(np.searchsorted(ta, np.c_[starts, starts + width])).reshape(-1, 2)
         lo = float(starts[int(np.argmax([np.std(ya[a:b]) if b - a > 1 else 0.0 for a, b in cuts]))])
         hi = lo + width
     a0, a1 = np.searchsorted(ta, [lo, hi])
