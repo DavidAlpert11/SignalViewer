@@ -759,7 +759,8 @@ def _which(case):
     k, shape, scatter, skewed, differ, least, most, searches = case
     if BACKEND not in sys.path:
         sys.path.insert(0, BACKEND)
-    from svcore import which_input as W
+    from svcore import which_rule as W
+    from svcore.which_words import said as say
     W.key = lambda v: tuple(v.values())          # (the same mark of the same values; the program's own, for a file, takes half of the time here)
     names, f = [f"p{i}" for i in range(k)], SHAPES[shape]
     at_a, at_b, by = SCATTERS[scatter]
@@ -778,7 +779,7 @@ def _which(case):
         d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
         r = W.investigate(d, lambda vs: [W.Got(value(v, t)) for v in vs], value(a, t), value(b, t))
         if r["state"] == "done":
-            said = W.said({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": value(a, t)}, "b": {"value": value(b, t)}, "random": True, **r})
+            said = say({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": value(a, t)}, "b": {"value": value(b, t)}, "random": True, **r})
             why = _false(r["answer"], true, said["lines"])
             at = looks.setdefault(r.get("seeds_run") or 0, [0, 0])
             at[0], answered = at[0] + 1, answered + 1
@@ -853,7 +854,7 @@ def row13(ctx):
     """*Which input did it* on programs with a known answer: a plain function in place of the process, the whole search over it."""
     if BACKEND not in sys.path:
         sys.path.insert(0, BACKEND)
-    from svcore import which_input as W
+    from svcore import which_rule as W
     trials = 100 if ctx.quick else 1000
     names = [f"p{i}" for i in range(14)]
     cases = {"one culprit of 14": (lambda v: 10.0 * v["p5"], {"p5"}), "two only together": (lambda v: 10.0 * v["p3"] * v["p9"], {"p3", "p9"})}

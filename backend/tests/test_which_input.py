@@ -1,4 +1,4 @@
-"""*Which input did it* (svcore/which_input.py, ACCURACY row 13): the rule on programs with a known answer - many trials with
+"""*Which input did it* (svcore/which_input.py, which_rule.py; ACCURACY row 13): the rule on programs with a known answer - many trials with
 a plain function in place of the process - and a few searches with real processes, through the recorded runs."""
 import json
 import os
@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 from svcore import loop, recorded
 from svcore import study as S
 from svcore import which_input as W
+from svcore import which_rule as R
 from signalviewer.cli import main
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -280,14 +281,14 @@ def test_the_gate_and_the_floor_grow_with_the_scatter():
     assert search(.3)["state"] == "done" and search(.35)["state"] == "cannot_tell"          # STANDS scatters
     assert "under 3×" in _said(d, search(.35))["lines"][0]
     effects = {"x": (.7, .7), "y": (.3, .3)}
-    assert W.answer(["x", "y"], 1, effects)["named"] == ["x", "y"]
-    assert W.answer(["x", "y"], 1, effects, .22)["named"] == ["x", "y"]
-    assert W.answer(["x", "y"], 1, effects, .4)["named"] == ["x"]
-    r = W.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .22, noise=.05 * 3 ** .5)
+    assert R.answer(["x", "y"], 1, effects)["named"] == ["x", "y"]
+    assert R.answer(["x", "y"], 1, effects, .22)["named"] == ["x", "y"]
+    assert R.answer(["x", "y"], 1, effects, .4)["named"] == ["x"]
+    r = R.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .22, noise=.05 * 3 ** .5)
     w = W.said({"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done", "answer": r, "gap": 1})
     assert "Not explained: 30% - within the scatter between seeds (about ±9%), so not a finding" not in w["lines"]       # over twice it
     assert "Not explained by one input alone: 30%" in w["lines"]
-    r = W.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .4, noise=.1 * 3 ** .5)
+    r = R.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .4, noise=.1 * 3 ** .5)
     w = W.said({"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done",
                 "answer": {**r, "floor": .25}, "gap": 1})
     assert "Not explained: 30% - within the scatter between seeds (about ±35%), so not a finding" in w["lines"]
@@ -928,11 +929,11 @@ def test_the_one_that_did_it_is_never_said_not_to_be_there():
 
 def test_several_at_once_is_said_only_beyond_the_scatter():
     x = {"output": "y", "inputs": [{"id": i, "label": i} for i in "xyzu"], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
-    r = W.answer([*"xyzu"], 1, {"x": (.1, .1), "y": (0, 0), "z": (0, 0), "u": (0, 0)}, .22, judged=[], noise=.3)
+    r = R.answer([*"xyzu"], 1, {"x": (.1, .1), "y": (0, 0), "z": (0, 0), "u": (0, 0)}, .22, judged=[], noise=.3)
     assert r["verdict"] == "none" and not any("several at once" in t for t in W.said({**x, "answer": r})["lines"])
     assert any("several at once" in t for t in W.said({**x, "answer": {**r, "unexplained_noise": .1}})["lines"])
     # three that add up to the whole, each under what counts: not "only together"
-    assert W.answer(["x", "y", "z"], 1, {n: (1 / 3, 1 / 3) for n in "xyz"}, .4)["verdict"] == "none"
+    assert R.answer(["x", "y", "z"], 1, {n: (1 / 3, 1 / 3) for n in "xyz"}, .4)["verdict"] == "none"
 
 
 def test_an_input_whose_runs_fail_on_most_seeds_gets_no_name():
@@ -993,7 +994,7 @@ def test_what_ran_once_and_could_undo_the_sentence_is_looked_at_again():
 
 def test_could_undo_names_who_is_not_known_well_enough():
     def of(verdict, named, **shares):
-        return W._could_undo({"verdict": verdict, "named": named, "shares": [{"input": k, "share": abs(v), **({"loose": True} if v < 0 else {})} for k, v in shares.items()]}, .3, .1)
+        return R._could_undo({"verdict": verdict, "named": named, "shares": [{"input": k, "share": abs(v), **({"loose": True} if v < 0 else {})} for k, v in shares.items()]}, .3, .1)
     assert of("none", [], x=.45, y=-.25, z=-.1) == (["y"], ["x"])                 # (.5 is half: both could have made it)
     assert of("part", ["x"], x=.45, y=-.1, z=.3) == ([], [])
     assert of("part", ["x"], x=.35, y=-.1, z=.3) == (["y"], ["z"])
@@ -1009,7 +1010,7 @@ def test_a_scatter_that_jumps_is_not_believed_after_few_seeds():
     d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
     for sigma, most in ((.02, 5), (.05, 8), (.15, 11)):
         r = W.investigate(d, lambda vs: [W.Got(v["x"] + random.Random(W.key(v)).gauss(0, sigma)) for v in vs], None, None)
-        assert r["seeds_run"] <= most and r["answer"]["known"] <= dict(zip(W.LOOKS, W.KNOWN))[r["seeds_run"]]
+        assert r["seeds_run"] <= most and r["answer"]["known"] <= dict(zip(R.LOOKS, R.KNOWN))[r["seeds_run"]]
 
 
 def test_a_small_effect_is_not_named_at_an_early_look():
@@ -1030,7 +1031,7 @@ def test_not_explained_is_a_fact_only_beyond_the_scatter():
     got = _shared((.7,), 2, 20, lambda r: r.gauss(0, .01))                       # (nothing else: 100 % of what there is)
     assert not any("Not explained" in t for _x, lines in got for t in lines)
     x = {"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
-    r = W.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .22, noise=.05)
+    r = R.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .22, noise=.05)
     assert "Not explained by one input alone: 30%" in W.said({**x, "answer": r})["lines"]
 
 
@@ -1041,8 +1042,8 @@ def test_one_that_works_the_other_way_is_said_with_how_well_it_is_known():
     got = _shared((1.4, -.4), 9, 120, lambda r: r.gauss(0, .15))                  # of many, one that ran once: how much could be hidden there
     assert len(got) >= 50 and all(any(t.startswith("p1 ") for t in lines) or any("either way, could be hidden" in t for t in lines) for _x, lines in got)
     x = {"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
-    r = {**W.answer(["x", "y"], 1, {"x": (1.3, 1.3), "y": (-.3, -.3)}, .35), "known": .35}
+    r = {**R.answer(["x", "y"], 1, {"x": (1.3, 1.3), "y": (-.3, -.3)}, .35), "known": .35}
     assert "y seems to work the other way: -30%, but it is known only to ±35%" in W.said({**x, "answer": r})["lines"]
     assert any(t.startswith("נראה ש-\u2068y\u2069 פועל בכיוון ההפוך") for t in W.said({**x, "answer": r}, "he")["lines"])
-    one = {**W.answer(["x", "y"], 1, {"x": (1, 1), "y": (.1, .1)}, .3, judged=["x"]), "known": .3, "hidden": .4}
+    one = {**R.answer(["x", "y"], 1, {"x": (1, 1), "y": (.1, .1)}, .3, judged=["x"]), "known": .3, "hidden": .4}
     assert "Within the scatter: y, which was run once. An effect of up to about 40% of the difference, either way, could be hidden in it." in W.said({**x, "answer": one})["lines"]
