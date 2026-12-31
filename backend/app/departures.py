@@ -11,11 +11,15 @@ import os
 import re
 import threading
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from app import basemap, thresholds
+from app.beside import found
+from app.names import names_of
 from app.tiers import BROKE
+from svcore.site import origin_beside
 from svcore.time_axis import unit_off
 
 log = logging.getLogger(__name__)
@@ -952,11 +956,11 @@ def departures(store, rid: str, lang: str = "en", chain: Optional[Dict] = None) 
     m = _Maker(store, rid, lang)
     if chain is None:
         from app.reportparts import _chain_files
-        from app.reportparts_chain import run_chain
+        from app.reportparts_chain import chain_kept
         from app.sites import has_site
         try:
             # (a site beside it, or a structure placed on the map, is judged with one position and no other stage)
-            chain = run_chain(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
+            chain = chain_kept(store, rid, None, m.lang) if _chain_files(store, [rid]) or has_site(store, rid) else None      # a bench of two signals has none: not read twice
         except Exception:
             log.warning("the chain of the recording could not be read", exc_info=True)
     if chain:
@@ -1049,29 +1053,49 @@ _KEPT: "OrderedDict[Any, Dict[str, Any]]" = OrderedDict()
 _WAIT: Dict[Any, threading.Lock] = {}
 
 
-def kept(store, rid: str, lang: str = "en") -> Dict[str, Any]:
-    """`departures`, worked out once for a recording as it is now: the line over the plots and Checks ask for it at the same moment, and
-    each would check the whole chain again. As it is now: its data and how it is read, the thresholds and names in force, what stands on its map."""
-    from app import thresholds
-    from app.names import names_of
-    from app.beside import found
-    from svcore.site import origin_beside
+def as_it_is(store, rid: str) -> Tuple[Any, ...]:
+    """What an answer about a recording depends on: its data and how it is read, the thresholds and names in force, the files beside it, what
+    stands on its map, the ground's heights. An answer kept under this key is never read after any of them changed."""
     run = store.get(rid).run
     files = [(p, os.path.getmtime(p), os.path.getsize(p)) for p in found(run).values() if p and os.path.isfile(p)]      # (written from the app itself: app/beside.py)
-    key = (id(store), rid, id(run), float(run.time_offset or 0.0), lang, store.data_key(rid), repr(thresholds.for_run(store, rid)["values"]), repr(names_of(store, rid)),
-           repr(getattr(store, "drawn", None)), repr(getattr(store, "site_models", None)), repr(origin_beside(run.beside or run.file_path)), repr(files))
-    with _WAIT.setdefault(key, threading.Lock()):
-        got = _KEPT.get(key)
+    # (the thresholds whole: a file that is broken, or has only a note, changes no value and is said all the same)
+    return (id(store), rid, id(run), float(run.time_offset or 0.0), store.data_key(rid), repr(thresholds.for_run(store, rid)), repr(names_of(store, rid)),
+            repr(getattr(store, "drawn", None)), repr(getattr(store, "site_models", None)), repr(origin_beside(run.beside or run.file_path)), repr(files),
+            basemap.ground_version())
+
+
+def once(made: "OrderedDict[Any, Dict]", wait: Dict[Any, threading.Lock], most: int, key_of: Callable[[], Any], work: Callable[[], Dict]) -> Dict:
+    """`work`'s answer for a recording as it is now (`key_of`): worked out once for all who ask at the same moment, and kept only where
+    nothing the key names changed while it was being worked out (a file written, heights that arrived)."""
+    key = key_of()
+    with wait.setdefault(key, threading.Lock()):
+        got = made.get(key)
         if got is None:
-            got = _KEPT[key] = departures(store, rid, lang)
-            while len(_KEPT) > 32:
-                _WAIT.pop(_KEPT.popitem(last=False)[0], None)
+            try:
+                got = work()
+                try:
+                    same = key_of() == key
+                except (KeyError, OSError):              # closed, or a file beside it taken away, meanwhile
+                    same = False
+                if same:
+                    made[key] = got
+                    while len(made) > most:
+                        wait.pop(made.popitem(last=False)[0], None)
+            finally:
+                if key not in made:                      # a check that failed, or an answer not kept, leaves no lock behind
+                    wait.pop(key, None)
+    return got
+
+
+def kept(store, rid: str, lang: str = "en") -> Dict[str, Any]:
+    """`departures`, worked out once for a recording as it is now: the line over the plots and Checks ask for it at the same moment, and
+    each would check the whole chain again."""
+    got = once(_KEPT, _WAIT, 32, lambda: (*as_it_is(store, rid), lang), lambda: departures(store, rid, lang))
     return {**got, "items": [{**q, "with": [dict(x) for x in q["with"]]} for q in got["items"]]}
 
 
 def _note(m: _Maker, chain: Optional[Dict]) -> str:
     """How the recording ended, where it ended on its way: in the air, before the point it was sent to."""
-    from app import basemap
     out = []
     els = [el for st in ((chain or {}).get("stages") or {}).values() for el in st.get("elements") or []]
     end = next((el for el in els if el.get("kind") == "end"), None)

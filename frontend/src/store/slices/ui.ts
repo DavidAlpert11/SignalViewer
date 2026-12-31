@@ -56,6 +56,8 @@ export interface UiSlice {
   newerOnDisk: Record<string, number>;
   menu: { x: number; y: number; items: MenuItem[] } | null;
   startCard: import("../../smartStart").StartCard | null;   // T29: suggestions after the first file (UI only)
+  /** 2.0: the recording whose first view is being made, and the tab it is made on - its empty plot says so instead of asking for signals (UI only) */
+  starting: { runId: string; tabId: string } | null;
   /** OR-N1: the active file's checks as the overview strip counts them - the Checks button's mark (UI only) */
   checksMark: { bad: number; warn: number } | null;
   /** recordings just opened from a combination in Sweeps: the line that leads back (components/FromStudy.tsx; UI only) */
@@ -359,6 +361,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   newerOnDisk: {},
   menu: null,
   startCard: null,
+  starting: null,
   checksMark: null,
   fromStudy: null,
   demoGuide: null,

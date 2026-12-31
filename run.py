@@ -20,6 +20,7 @@ whenever frontend/ changed since it was built (a pull, a patch, an edit) run.py 
 import argparse
 import hashlib
 import json
+import logging
 import os
 import shutil
 import socket
@@ -393,6 +394,15 @@ def _finish_rounds():
         time.sleep(1.0)
 
 
+def warm_up(after: float = 2.0) -> None:
+    """Read once, in the background, after the window is up. Whatever is missing or fails is met again, and said, where it is used."""
+    time.sleep(after)
+    try:
+        import scipy.signal  # noqa: F401
+    except Exception:
+        logging.getLogger("signalviewer").debug("warm-up", exc_info=True)
+
+
 def _serve(args, paths, leading):
     """The server: started, announced (push.json), the files from outside queued. Returns (server, thread, url)."""
     import uvicorn
@@ -421,6 +431,8 @@ def _serve(args, paths, leading):
         return server, th, url
     from app import storage                 # old dropped-file copies, the CSV cache within its limits
     threading.Thread(target=storage.startup_cleanup, daemon=True, name="cleanup").start()
+    # what the first recording's check waits for (scipy.signal: about a second) is read while the welcome screen is looked at
+    threading.Thread(target=warm_up, daemon=True, name="warm-up").start()
     # T39: where the Python client (signalviewer_push.show) finds this app, with a fresh token
     from app import push
     try:

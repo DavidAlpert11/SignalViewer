@@ -7,7 +7,7 @@ import { keyOf } from "../keys";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
-import { openPaths, recentToOpen, refreshRecent } from "../files";
+import { fileAt, openPaths, recentToOpen, refreshRecent } from "../files";
 import { fmtSize } from "../values";
 import { homePlace } from "../homePlace";
 import { freeName } from "../fileNames";
@@ -282,6 +282,17 @@ export default function FileBrowser() {
     if (saving) { setName(it.name); return; }
     if (picker) close(it.path); else confirm([it.path]);
   };
+  /** Enter on a path that was pasted: a file opens as a folder does, before its suggestion came too; Windows' *Copy as path* puts quotes around it. */
+  const enter = async (text: string) => {
+    const clean = text.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
+    // every file is looked at, the types this list does not show too: "Folder not found" is for nothing there
+    const named = async (exts?: string[]) => fileAt(clean, (await api.completePath(clean, path || null, exts).catch(() => null))?.items ?? []);
+    const found = await named([""]);
+    if (!found) await go(clean);
+    else if (folderMode) await go(dirOf(found.path));
+    else if (await named(suggExts)) await choose(found);
+    else { await go(dirOf(found.path)); setNote({ kind: "error", text: t(picker ? "fsNotTaken" : "fsNotRead", { n: found.name }) }); }
+  };
   const tabComplete = async () => {
     const r = await api.completePath(typed, path || null, suggExts).catch(() => null);
     if (!r) return;
@@ -300,7 +311,7 @@ export default function FileBrowser() {
     else if (e.key === "Enter") {
       if (suggAt >= 0 && sugg[suggAt]) choose(sugg[suggAt]);
       else if (sugg.length === 1 && !sugg[0].dir && sugg[0].path === typed) choose(sugg[0]);
-      else go(typed);
+      else void enter(typed);
     }
   };
   /** type-to-filter: letters typed while the dialog (not a text box) has focus filter the folder. */

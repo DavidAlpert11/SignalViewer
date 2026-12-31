@@ -6,16 +6,20 @@ import logging
 import math
 import os
 import re
+import threading
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore import autocheck
 from svcore import chain as ch
 from svcore import chain_answer
 from svcore import reference
 from svcore import reportparts as rp
 from svcore import site as st_
-from app import run_nav
+from app import run_nav, thresholds
+from app.departures import as_it_is, once
 from app.sites import has_site, site_of
 from app.reportparts_base import over_text, Part, PartError, _name, secs, sig_line, table
 
@@ -633,13 +637,28 @@ def _mixer_kind(r: Dict, kind: str):
                     row["status"], row["why"] = el["status"], el["why"]
 
 
+_CHAINS: "OrderedDict[Any, Dict]" = OrderedDict()
+_CHAIN_WAIT: Dict[Any, threading.Lock] = {}
+
+
+def chain_kept(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", model_path: Optional[str] = None, profile: Optional[str] = None) -> Dict:
+    """`run_chain`, worked out once for a recording as it is now: a file that opens is asked for it by its map, the line over it, its list of
+    departures and its history, side by side - whoever comes second waits for the first one's answer. Read, never changed, by who gets it."""
+    def key_of():
+        run = store.get(rid).run
+        lim = thresholds.for_run(store, rid, opts)
+        model = model_path or ch.find_model_file(run.beside or (run.file_path if not run.file_path.startswith("python:") else None))
+        return (*as_it_is(store, rid), lang, repr(lim), profile or "", repr(autocheck.user_profiles()) if profile else "", model, os.path.getmtime(model) if model and os.path.isfile(model) else 0)
+    got = once(_CHAINS, _CHAIN_WAIT, 16, key_of, lambda: run_chain(store, rid, opts, lang, model_path, False, profile))
+    return {**got, "answer": dict(got["answer"])} if got.get("answer") else dict(got)          # (the route adds what stands out to the answer)
+
+
 def run_chain(store, rid: str, opts: Optional[Dict] = None, lang: str = "en", model_path: Optional[str] = None,
               series: bool = False, profile: Optional[str] = None) -> Dict:
     """One open file's chain: the plan from its names, every stage checked, the reasons in words. The bounds: the
     user's Settings, `opts` over them (the page's own copy), the recording's thresholds file over both (app/thresholds.py).
     GN8b: under them all, the platform's profile (`profile`: the document's [[profile X]], else guessed from the names)
     when neither the Settings nor the file chose a kind of vehicle."""
-    from app import thresholds
     from app.reportparts import state_signals
     from svcore.objects import apply_names, find_objects
     from app.names import names_of

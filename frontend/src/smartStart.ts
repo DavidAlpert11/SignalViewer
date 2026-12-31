@@ -1,5 +1,5 @@
 import { api, type HealthFinding, type Template } from "./api";
-import { tabHasContent, useApp } from "./store";
+import { activeTab, tabHasContent, useApp } from "./store";
 import { announceOpened, applyTemplate, askableRecordings, defaultTabIdx, expand, fits, rankTemplates } from "./templates";
 import { askRecordings, type RecordingChoice } from "./whichRecordings";
 import type { Golden } from "./judge";
@@ -28,11 +28,20 @@ const FLIGHT = new Set(["bin", "tlog", "ulg"]);
 
 /** Called by openPaths when it opened files into an empty workspace. */
 /** WA-5: how a file opens into an empty workspace - "drawn" (the view that fits it is opened: a run with its chain on the
- *  map, a view of the user's own that fits, else Quick look) or "empty" (the empty plot offers the views). Settings. */
-export type OpenView = "drawn" | "empty";
-export const openView = (): OpenView => (getPref("sv3.openView") === "empty" ? "empty" : "drawn");
+ *  map, a view of the user's own that fits, else Quick look), "fit" (the same without the Quick look: a file no view fits opens on the empty plot; owner, 2026-12-31) or
+ *  "empty" (the empty plot offers the views). Settings. (1.65 reads "fit" as "drawn".) */
+export type OpenView = "drawn" | "fit" | "empty";
+export const openView = (): OpenView => { const v = getPref("sv3.openView"); return v === "empty" || v === "fit" ? v : "drawn"; };
 
-export async function offerStart(runId: string, files = 1, auto = false, chain = false) {
+/** `quick`: a file no view fits opens with the Quick look (an example always does). */
+export async function offerStart(runId: string, files = 1, auto = false, chain = false, quick = !chain || openView() !== "fit") {
+  if (!auto) return offer(runId, files, auto, chain, quick);
+  const mine = { runId, tabId: activeTab(useApp.getState().ws).id };
+  useApp.setState({ starting: mine });
+  try { await offer(runId, files, auto, chain, quick); } finally { if (useApp.getState().starting === mine) useApp.setState({ starting: null }); }
+}
+
+async function offer(runId: string, files: number, auto: boolean, chain: boolean, quickToo: boolean) {
   const st = useApp.getState();
   const run = st.runs.find((r) => r.id === runId);
   if (!run || st.mavlink?.running) return;            // a live link opens its own recording: no card
@@ -51,7 +60,7 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
   try {
     const r = await api.templates();
     const all = [...r.builtin, ...r.templates];
-    const fitOf = await fits(all, useApp.getState().runs);
+    const fitOf = await fits(all, [run]);      // this file's own: a map "fits" no plain file for the run open beside it
     // RV5: a template made for other formats (an ArduPilot view for a .bin) is not the first thing a CSV
     // with similar names is offered - its own position on the map, if it has one, is
     const forMe = (x: Template) => x.slots.every((sl) => !sl.formats?.length || sl.formats.includes(run.format));
@@ -75,7 +84,7 @@ export async function offerStart(runId: string, files = 1, auto = false, chain =
     // E4: an example opens ready to look at even when no view fits its data (a test bench, any custom
     // format) - the generic Quick look, as the empty plot would offer
     const quick = r.builtin.find((x) => x.generator === "quicklook");
-    if (!template && auto && quick) template = { id: quick.id, name: quick.name, fit: 1 };
+    if (!template && auto && quick && quickToo) template = { id: quick.id, name: quick.name, fit: 1 };
   } catch { /* no suggestion */ }
   let health: HealthFinding[] | null = null;
   if (FLIGHT.has(run.format) && run.log) {
@@ -114,8 +123,8 @@ export async function openSuggested(card: StartCard, asked = true) {
     const t = all.find((x) => x.id === card.template!.id);
     if (!t) return;
     const b = await api.bindTemplate(t, all, card.runId);
-    // MR8: other recordings open too - on which ones (this file's preselected)
-    const cands = askableRecordings(t, all, useApp.getState().runs, b.slots[0]?.counts);
+    // MR8: other recordings open too - on which ones (this file's preselected). A view the app opens by itself is this file's: no question
+    const cands = asked ? askableRecordings(t, all, useApp.getState().runs, b.slots[0]?.counts) : null;
     const on = cands && cands.length > 1 ? await askRecordings({ preselect: card.runId, candidates: cands }) : undefined;
     if (on === null) return;
     const res = await applyTemplate(t, all, b.bind, defaultsOf(t, all), on ? { on } : {});     // U1: no question here

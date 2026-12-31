@@ -5,14 +5,15 @@ brings the empty plot back.
     python -m pytest tests/e2e/test_open_drawn.py -q
 """
 import os
+import shutil
 
 import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
 from conftest import settings_section  # noqa: E402
-from conftest import plain  # noqa: E402
-from test_features import S, env, open_files, pg  # noqa: E402,F401
+from conftest import plain, said  # noqa: E402
+from test_features import S, env, goto_folder, open_files, pg  # noqa: E402,F401
 from test_align_once import _run  # noqa: E402
 
 EX = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "gnc_end_to_end", "mission_run.csv")
@@ -184,3 +185,275 @@ def test_objects_in_metres_with_a_known_start_open_on_the_map(drawn):
     open_files(pg, "frames.csv", clear=False)
     pg.wait_for_function("window.__sv.state().ws.tabs[0].plots.some(p => p.mode === '3d' && p.objects?.length === 4)", timeout=60000)
     assert S(pg, "s.ws.tabs.length") == 1 and S(pg, "s.ws.tabs[0].name") == "Position"
+
+
+def _run_file(pg):
+    shutil.copy(EX, os.path.join(pg.env["data"], "mission_run.csv"))
+    open_files(pg, "mission_run.csv", clear=False)
+
+
+def test_the_map_is_there_while_the_run_is_still_being_checked(drawn):
+    """2.0: the picture never waits for the check, and the screen says that it is on its way; the answer is put on the same map."""
+    pg = drawn
+    held = []
+    hold = [True]
+    pg.route("**/api/chain", lambda r: held.append(r) if hold[0] else r.continue_())
+    _run_file(pg)
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'map' && t.plots.some(p => (p.objects || []).length >= 3))", timeout=15000)
+    pg.locator(".ra-wait").wait_for()
+    assert held and S(pg, "Object.keys(s.chainOf).length") == 0
+    before = S(pg, "s.ws.tabs[0].plots[0].objects.map(o => o.id)")
+    hold[0] = False
+    for r in held:
+        r.continue_()
+    pg.locator(".run-answer").wait_for(timeout=60000)
+    pg.wait_for_function("window.__sv.state().ws.tabs.length > 4", timeout=60000)
+    assert pg.locator(".ra-wait").count() == 0
+    assert S(pg, "s.ws.tabs[0].plots[0].objects.map(o => o.id)")[:len(before)] == before      # the same map, nothing drawn twice
+    assert S(pg, "s.ws.tabs.filter(t => t.check === 'map').length") == 1
+
+
+def test_only_a_view_that_fits_leaves_other_files_on_the_empty_plot(drawn):
+    pg = drawn
+    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'fit'}})})")
+    pg.wait_for_timeout(300)
+    pg.reload()
+    pg.wait_for_selector(".app")
+    _run(os.path.join(pg.env["data"], "plain.csv"), 0.0, 0.05, 0.0)
+    open_files(pg, "plain.csv", clear=False)
+    pg.locator("[data-testid=chip-auto-report]").wait_for(timeout=20000)              # the empty plot, with its suggestions
+    assert not S(pg, "s.ws.tabs.flatMap(t => t.plots).some(p => p.signals.length)")
+    _run_file(pg)                                                                       # a run with its chain does have a view
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'map')", timeout=60000)
+
+
+def test_a_pasted_path_opens_its_file_at_once(drawn):
+    """Enter right after the paste (the suggestions had not come yet) said "Folder not found"; so did the quotes of Windows' *Copy as path*."""
+    pg = drawn
+    p = os.path.join(pg.env["data"], "pasted run.csv")
+    _run(p, 0.0, 0.05, 0.0)
+    pg.evaluate("window.__sv.setState({ browserOpen: true })")
+    box = pg.locator(".dialog input").first
+    box.wait_for()
+    box.fill(f'"{p}"')
+    box.press("Enter")
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('pasted run'))", timeout=20000)
+
+
+# ------------------------------------------------------------------ what happens while the run is still being checked
+
+def _held(pg):
+    """/api/chain held until released: release(patch) lets the questions through - `patch` changes each answer on its way."""
+    held, hold = [], [True]
+    pg.route("**/api/chain", lambda r: held.append(r) if hold[0] else r.continue_())
+
+    def release(patch=None):
+        hold[0] = False
+        for r in held:
+            if patch:
+                got = r.fetch()
+                body = got.json()
+                patch(body)
+                r.fulfill(response=got, json=body)
+            else:
+                r.continue_()
+    return held, release
+
+
+MAP = "s.ws.tabs[0].plots.find(p => p.objects?.length)"
+
+
+def _early_map(pg):
+    held, release = _held(pg)
+    _run_file(pg)
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'map' && t.plots.some(p => (p.objects || []).length >= 3))", timeout=15000)
+    pg.locator(".ra-wait").wait_for()
+    return held, release
+
+
+def _checked(pg):
+    """The check's tabs are made, and the screen rests."""
+    pg.wait_for_function("window.__sv.state().ws.tabs.filter(t => t.check && t.check !== 'map').length >= 3", timeout=90000)
+    pg.wait_for_timeout(1500)
+
+
+def test_the_line_over_the_map_ends_in_the_language_chosen_during_the_check(drawn):
+    pg = drawn
+    _held_, release = _early_map(pg)
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.wait_for_timeout(500)
+    release()
+    pg.wait_for_function("(() => { const s = window.__sv.state(); return Object.values(s.chainOf).some(c => c.lang === 'he'); })()", timeout=60000)
+    pg.locator(".run-answer .ra-head", has_text="הרצה").or_(pg.locator(".run-answer .ra-head", has_text="מטרה")).first.wait_for(timeout=30000)
+
+
+def test_the_line_over_the_map_ends_for_the_file_as_it_was_read_again_during_the_check(drawn):
+    pg = drawn
+    _held_, release = _early_map(pg)
+    old = S(pg, "s.runs[0].version")
+    pg.evaluate("""async () => { const s = window.__sv.state(); await fetch(`/api/runs/${s.runs[0].id}/reload`, { method: 'POST' });
+      const runs = await (await fetch('/api/runs')).json(); window.__sv.setState({ runs, dataVersion: s.dataVersion + 1 }); }""")
+    pg.wait_for_function(f"window.__sv.state().runs[0].version !== '{old}'")
+    pg.wait_for_timeout(500)
+    release()
+    pg.wait_for_function("(() => { const s = window.__sv.state(); return s.chainOf[s.runs[0].id]?.version === s.runs[0].version; })()", timeout=60000)
+
+
+@pytest.mark.parametrize("how", ["undo", "close"])
+def test_a_map_undone_or_closed_during_the_check_is_not_gone_back_to(drawn, how):
+    pg = drawn
+    _held_, release = _early_map(pg)
+    if how == "undo":
+        for _ in range(8):
+            if not S(pg, "s.ws.tabs.some(t => t.plots.some(p => p.objects?.length))"):
+                break
+            pg.evaluate("window.__sv.state().undo()")
+    else:
+        pg.locator(".tabs [role=tab]").first.click(button="middle")
+    pg.wait_for_function("!window.__sv.state().ws.tabs.some(t => t.plots.some(p => p.objects?.length))")
+    release()
+    _checked(pg)
+    assert S(pg, "s.ws.tabs.some(t => t.id === s.ws.activeTab)"), S(pg, "[s.ws.activeTab, s.ws.tabs.map(t => t.id)]")
+    assert not S(pg, "s.ws.tabs.some(t => t.check === 'map' && t.plots.some(p => p.objects?.length))")        # not drawn again
+
+
+def _speaks_of_the_receiver(body):
+    """The check's answer as one that compares with the receiver and measures heights above the start."""
+    a = body["answer"]
+    a["said"], a["ref"] = True, "gps"
+    a["heights"] = {**(a.get("heights") or {}), "ref": "home"}
+
+
+def _on_map(pg):
+    plot = S(pg, MAP)
+    by = {o["id"]: o["name"] for o in plot["objects"]}
+    return {o["name"]: o for o in plot["objects"]}, [by.get(plot.get("primaryObject")), *[by.get(x) for x in plot.get("relatedObjects") or []]]
+
+
+def test_the_answers_heights_receiver_and_pair_are_put_on_the_map_drawn_before_it(drawn):
+    pg = drawn
+    _held_, release = _early_map(pg)
+    objs, _pair = _on_map(pg)
+    assert "gps" not in objs and all(o.get("altRef") != "home" for o in objs.values()), objs
+    release(_speaks_of_the_receiver)
+    _checked(pg)
+    objs, pair = _on_map(pg)
+    assert "gps" in objs and all(o.get("altRef") == "home" for o in objs.values()), objs
+    assert pair[:2] == ["gps", "ins"], pair
+
+
+def test_what_a_person_changed_on_the_map_during_the_check_stays(drawn):
+    pg = drawn
+    _held_, release = _early_map(pg)
+    pg.evaluate("""(() => { const s = window.__sv.state(), ws = structuredClone(s.ws), p = ws.tabs[0].plots.find((x) => x.objects?.length);
+      const id = (n) => p.objects.find((o) => o.name === n).id;
+      p.primaryObject = id('ekf'); p.relatedObjects = [id('ins')];
+      p.objects = p.objects.filter((o) => o.name !== 'wp').map((o) => o.name === 'target' ? { ...o, altRef: 'agl' } : o);
+      window.__sv.setState({ ws }); })()""")
+    release(_speaks_of_the_receiver)
+    _checked(pg)
+    objs, pair = _on_map(pg)
+    assert pair == ["ekf", "ins"], pair
+    assert objs["target"].get("altRef") == "agl" and "wp" not in objs, objs
+    assert objs["ins"].get("altRef") == "home" and "gps" in objs, objs                      # the rest is filled by the answer
+
+
+def test_preparing_is_said_on_the_tab_that_is_prepared_and_goes_with_the_first_picture(drawn):
+    pg = drawn
+    _held_, release = _early_map(pg)
+    pg.wait_for_function("window.__sv.state().starting === null")          # the map is there: nothing is being prepared
+    release()
+
+
+def _local_run(pg):
+    """A run in local metres that starts where its site file says: nothing can be drawn before the check."""
+    sub = os.path.join(pg.env["data"], "local_run")
+    os.makedirs(sub, exist_ok=True)
+    for n in ("flight_1.csv", "site.json", "bridge.obj"):
+        shutil.copy(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "inspection_local", n), os.path.join(sub, n))
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, sub)
+    pg.locator(".dialog .dialog-body .fs-row", has_text="flight_1.csv").first.click()
+    pg.click(".dialog-foot .btn.primary")
+
+
+def test_local_metres_wait_for_the_check_and_only_their_tab_says_so(drawn):
+    pg = drawn
+    held, release = _held(pg)
+    _local_run(pg)
+    said = pg.locator(".plot-empty-start [role=status]", has_text="flight_1")
+    said.wait_for(timeout=20000)
+    pg.wait_for_timeout(1500)
+    assert held and not S(pg, "s.ws.tabs.some(t => t.check === 'map')")
+    first = S(pg, "s.ws.activeTab")
+    pg.locator(".add-view button").first.click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.length === 2")
+    pg.locator(".plot-empty-start").first.wait_for()
+    assert said.count() == 0                                                  # another tab is not being prepared
+    pg.evaluate("(id) => { const s = window.__sv.state(); window.__sv.setState({ ws: { ...s.ws, activeTab: id } }); }", first)
+    said.wait_for()
+    release()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'map' && t.plots.some(p => p.objects?.length))", timeout=90000)
+    pg.wait_for_function("window.__sv.state().starting === null", timeout=60000)
+
+
+@pytest.mark.parametrize("lang,words", [("en", "The run could not be checked: its tabs were made from the signals' names. Open the file again to try once more."),
+                                        ("he", "לא הצלחתי לבדוק את הריצה: הלשוניות נבנו לפי שמות הסיגנלים. פתחו את הקובץ שוב כדי לנסות שוב.")])
+def test_a_check_that_could_not_be_made_is_said(drawn, lang, words):
+    pg = drawn
+    pg.evaluate("(l) => window.__sv.setState({ lang: l })", lang)
+    pg.route("**/api/chain", lambda r: r.fulfill(status=500, json={"detail": "no"}))
+    shutil.copy(EX, os.path.join(pg.env["data"], "mission_run.csv"))
+    pg.keyboard.press("Control+o")
+    goto_folder(pg, pg.env["data"])
+    pg.locator(".dialog .dialog-body .fs-row", has_text="mission_run.csv").first.click()
+    pg.click(".dialog-foot .btn.primary")
+    pg.get_by_text(said(words)).first.wait_for(timeout=60000)
+
+
+def test_only_a_view_that_fits_says_of_a_second_file_and_shows_it_when_asked(drawn):
+    pg = drawn
+    pg.evaluate("fetch('/api/settings', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({changes: {'sv3.openView': 'fit'}})})")
+    pg.wait_for_timeout(300)
+    pg.reload()
+    pg.wait_for_selector(".app")
+    _run_file(pg)
+    _checked(pg)
+    tabs = S(pg, "s.ws.tabs.length")
+    _run(os.path.join(pg.env["data"], "plain.csv"), 0.0, 0.05, 0.0)
+    open_files(pg, "plain.csv", clear=False)
+    toast = pg.locator(".toast", has_text="plain").filter(has=pg.get_by_role("button", name="Show it")).first
+    toast.wait_for(timeout=30000)
+    assert S(pg, "s.ws.tabs.length") == tabs
+    print("DBG", toast.inner_text())
+    pg.on("request", lambda r: print("REQ", r.method, r.url.split("127.0.0.1")[1][6:]))
+    pg.on("console", lambda m: print("CON", m.text[:300]))
+    print("DBG runs", S(pg, "s.runs.map(r=>[r.id,r.name])"))
+    toast.get_by_role("button", name="Show it").click()
+    pg.wait_for_function(f"window.__sv.state().ws.tabs.length > {tabs}", timeout=30000)
+
+
+def test_a_typed_path_opens_its_file_or_says_why_not(drawn):
+    pg = drawn
+    _run(os.path.join(pg.env["home"], "typed_home.csv"), 0.0, 0.05, 0.0)
+    with open(os.path.join(pg.env["data"], "notes.docx"), "w") as f:
+        f.write("x")
+    box = pg.locator(".dialog input").first
+
+    def enter(text):
+        pg.evaluate("window.__sv.setState({ browserOpen: true })")
+        box.wait_for()
+        pg.wait_for_function("document.querySelector('.crumbs input')?.value")
+        box.fill(text)
+        box.press("Enter")
+
+    enter(os.path.join(pg.env["data"], "notes.docx"))
+    pg.get_by_text(said("notes.docx: the app does not read files of this type.")).wait_for(timeout=20000)
+    assert pg.get_by_text("Folder not found").count() == 0
+    box.fill(os.path.join(pg.env["data"], "nothing here.csv"))
+    box.press("Enter")
+    pg.get_by_text("Folder not found").first.wait_for(timeout=20000)
+    pg.keyboard.press("Escape")
+    pg.evaluate("window.__sv.setState({ browserOpen: false })")
+    enter("~/typed_home.csv")
+    pg.wait_for_function("window.__sv.state().runs.some(r => r.name === 'typed_home.csv')", timeout=20000)

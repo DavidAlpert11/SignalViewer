@@ -5,7 +5,7 @@ import { useT, type TKey } from "../i18n";
 import { mapFly } from "../globeBridge";
 import { goToFinding } from "../quality";
 import { answerOf, runLineOn, stepAfter } from "../runAnswer";
-import { chainAsked, lineOf, useLineKey } from "../standouts";
+import { chainAsked, chainOnItsWay, lineOf, useLineKey } from "../standouts";
 import { actions, activeTab, fileLabel, useApp, type Tab } from "../store";
 import type { CheckStep } from "../store/model";
 import { openRecordings, stepsOf, tabRun } from "../tabRun";
@@ -26,18 +26,29 @@ export default function RunAnswerBar() {
   const rid = step ? tabRun(tab, runs) : null;
   const run = runs.find((r) => r.id === rid);
   const got = useApp((s) => (rid ? s.chainOf[rid] : undefined));
+  const [wait, setWait] = useState<string | null>(null);
   const fresh = !!got && !!run && got.lang === lang && got.version === (run.version ?? "");
   useEffect(() => {
     if (!step || step === "look" || !run || fresh) return;
     let gone = false;
-    chainAsked(run.id, api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents))).then((res) => {
-      if (!gone) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang, version: run.version ?? "", res } } }));
-    }).catch(() => { /* the tab stands without its line */ });
+    setWait(run.id);
+    const done = () => { if (!gone) setWait(null); };
+    const version = run.version ?? "";
+    // a check on its way (the opening's) is waited for; it may have been asked in another language, or before the file was read again
+    const ask = async () => {
+      await chainOnItsWay(run.id);
+      const at = useApp.getState().chainOf[run.id];
+      if (gone || (at?.lang === lang && at.version === version)) return;
+      const res = await chainAsked(run.id, api.chain(run.id, lang, chainOpts(useApp.getState().autoEvents)));
+      if (!gone) useApp.setState((s) => ({ chainOf: { ...s.chainOf, [run.id]: { lang, version, res } } }));
+    };
+    void ask().catch(() => { /* the tab stands without its line */ }).finally(done);
     return () => { gone = true; };
     // the run object is made anew at every refresh of the list: its id and version say when to ask again
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step, run?.id, run?.version, lang, fresh]);
   if (step === "look" && run) return <LookLine key={run.id} tab={tab} runId={run.id} />;
+  if (step && run && !got && wait === run.id) return <p className="hint ra-wait" role="status">{t("raChecking")}</p>;
   if (!step || !run || !got) return null;
   const steps = stepsOf(tabs, runs, run.id), have = [...steps.keys()];
   const a = answerOf(got.res, step, have, lang);
