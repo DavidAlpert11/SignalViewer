@@ -28,7 +28,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 - ACCURACY.md row 5 is judged on the peak that is said, not the drawn bin (on stands-out): changed after a miss, by the manager, because the row speaks of the window's correction. The drawn bin stays in the output with its 15 %.
 - A new ability goes to main only after a whole check on its own branch (since 2026-12-31 11:00; before it main got 24 red tests at once).
 
-- Models (the owner asked, 2026-12-31): a builder of processes, calculations, saving or structure is Opus, the rest Sonnet (sv-agents). Two short skills are still to be written: `sv-personas` at the start of stage 3, `sv-round` before round 2.
+- How we work (the owner left it to the manager, 2026-12-31): three lanes by what a mistake costs, flat, the reading before the whole check, the manager builds nothing big (sv-agents). Undo: revert that commit. Two short skills are still to be written: `sv-personas` at the start of stage 3, `sv-round` before round 2.
 
 ## What was tried and failed
 - `test_sweeps_reach [he]`, *Settings registers Escape too late*: tried with a layout effect and Escape pressed in the very task that draws the dialog: it passes without the change too, also when its code comes late. The cause is another one.

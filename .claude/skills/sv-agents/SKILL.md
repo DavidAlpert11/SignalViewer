@@ -19,14 +19,24 @@ A session that was open before an agent's file existed does not know it (*Agent 
 model and `isolation: worktree`, and begin its brief with *Your role is written in `.claude/agents/builder.md`: read it and follow it*. A worktree
 starts from GitHub's main, not from your commit: the brief names the commit to `git reset --hard` to.
 
-Split by task, never by backend / frontend. At most **3 builders** at once, only on tasks that share no file. The files usual to
+**Three lanes, by what a mistake costs** (2026-12-31, after three Opus readings found 31 things in two changes that had green tests):
+
+| Lane | What | Builds | Reads |
+|---|---|---|---|
+| costly | calculations and rules, saving and reading files, processes and locks, a change of structure | builder, `model: opus` | reviewer, `model: opus`: before the build, the cases that would break it; after it, the change; then the fixes |
+| ordinary | a screen, texts, a defined fix | builder (Sonnet) | reviewer (Sonnet), once |
+| small | up to about 30 lines | the manager | the tests |
+
+Flat: everybody reports to the manager, no agent runs agents. The manager builds nothing big: while he does, reports wait for him.
+
+Split by task, never by backend / frontend. At most **2 builders** at once on 4 cores (3 only when one of them runs no tests), only on tasks that share no file. The files usual to
 collide: `frontend/src/sweeps/i18n.ts`, `i18n/study.ts` and its Hebrew, `study.css`, `loop.py`. Two tasks need one: one after the
 other, or you add the lines yourself.
 
 ## The loop
 
 understand -> plan (3-6 lines in the brief, who owns which files) -> brief -> build -> **read the diff** -> review -> fixes back to
-the *same* builder (SendMessage: it still knows the task) -> merge (`git merge --no-ff agent/<task>`) -> **run the checks yourself**
+the *same* builder (SendMessage: it still knows the task) -> the *same* reviewer verifies them (fixes break things too) -> **one** whole check on the branch, only now -> merge (`git merge --no-ff agent/<task>`) -> **run the checks yourself**
 -> push to main -> TASKS.md, CHANGELOG, ROADMAP -> `git worktree remove` and the branch.
 
 Reading the diff: `git diff --stat BASE..agent/x` first (a file that is not theirs? stop), then the code, then the tests: would each
@@ -55,7 +65,3 @@ time, beside builders only what is needed. The full suites once, at the end of t
 `.claude/hooks/guard.py` (`.claude/settings.json`) stops two things for everyone, agents too: a force push and creating a tag (a
 release or a preview makes one). It needs `python3` on the PATH. Its tests:
 `backend/tests/test_agent_guard.py`. A change of the version is not blocked (owner, 2026-12-29); it is made when he asks for a release.
-
-## A stronger model
-Owner, 2026-12-28: for a complex task, or where a mistake costs most, the manager may give the reviewer (or the architect) a
-stronger model (`model: opus` or `fable` in the call). Used so for the rounds' manager process: processes, locks, stopping. Say in one line why.
