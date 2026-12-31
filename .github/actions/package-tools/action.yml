@@ -1,5 +1,5 @@
-# What a package is made with, the same for the packing (pack.yml) and for the next version of its update test (package-next.yml): Python and the libraries, the UI and the LaTeX
-# bundle made once by the jobs before, PyInstaller, and each system's packer.
+# What a package is made with, the same for the packing (pack.yml) and for the next version of its update test (package-next.yml): Python
+# and the libraries, the UI and the LaTeX bundle made once by the jobs before, PyInstaller, and each system's packer.
 name: The tools of a package
 description: Python and the libraries, the UI and the LaTeX bundle of this run, PyInstaller, the system's packer
 runs:
