@@ -62,5 +62,5 @@ export function countSaid(t: T, x: JumpCandidate): string {
   return `${head}; ${without === 0 ? t("whNever") : without === 1 ? t("whWithoutOne") : t("whWithout", { w: without })}`;
 }
 
-/** The names it cannot be told apart from. */
-export const togetherSaid = (t: T, x: JumpCandidate): string => (x.together.length ? t("whTogether", { names: x.together.map(nameIn).join(", ") }) : "");
+/** The names it cannot be told apart from (where the order is not told at all, or it is the same moment, it goes without saying). */
+export const togetherSaid = (t: T, x: JumpCandidate): string => (x.together.length && (x.group === "before" || x.group === "after") ? t("whTogether", { names: x.together.map(nameIn).join(", ") }) : "");

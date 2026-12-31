@@ -305,7 +305,8 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
             continue
         other_clock = clocks.get(i) != clocks.get(asked.signal)
         c = cover(f.at, w, *(float(f.t[0]), float(f.t[-1])))
-        chances.append(c)
+        if c < BUSY:                                                      # (one that always moves says nothing here either)
+            chances.append(c)
         near = [q for q in in_stretch(f, s.t - w, looked["to"]) if f.fit(q).hi >= s.lo - w]        # type: ignore[union-attr]
         if not near:
             continue

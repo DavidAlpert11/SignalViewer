@@ -522,11 +522,14 @@ def about_lines(inv: Dict[str, Any]) -> List[str]:
     if inv["made"]:
         out += ["", f"What {name} is made of - each put back to what it was, and the rest worked out again:"]
         out += [f"  {x['name']}: " + ("cannot be worked out" if x["share"] is None else f"{100 * x['share']:.0f} % of the jump") for x in inv["made"]["inputs"]]
+    def note(g: str, x: Dict[str, Any]) -> str:
+        # said of whichever of the two times is known the worst
+        whose = "" if x["why"] in ("", "clock", "smoothed") else f"{x['name'] if x['change']['hi'] - x['change']['lo'] >= jump['hi'] - jump['lo'] else name}: "
+        return "; ".join(filter(None, [whose + WHY_NOT.get(x["why"], ""), f"cannot be told from {', '.join(x['together'])}" if x["together"] and g in ("before", "after") else ""]))
     moved = [(g, head) for g, head in GROUP_HEADS if inv[g]]
     for g, head in moved:
         out += ["", f"{head} ({len(inv[g])}):"]
-        rows = [[x["name"], _when_moved(x["change"]), f"{x['rel']:+.3g} s" if x["why"] != "clock" else "-", _num(x["change"]["size"]), _counted(x["count"]),
-                 "; ".join(filter(None, [WHY_NOT.get(x["why"], ""), f"cannot be told from {', '.join(x['together'])}" if x["together"] else ""]))] for x in inv[g]]
+        rows = [[x["name"], _when_moved(x["change"]), f"{x['rel']:+.3g} s" if x["why"] != "clock" else "-", _num(x["change"]["size"]), _counted(x["count"]), note(g, x)] for x in inv[g]]
         out += _table(["signal", "moved at", "from the jump", "by", "before its jumps", "note"], rows)
     out.append("")
     if moved:
