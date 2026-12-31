@@ -1023,6 +1023,8 @@ def worlds(k):
     seen = {}
     for true in made:
         for tried in product("2ab0", repeat=k):
+            if k == 2 and (tried[0] in "2a", tried[0] in "2b") != (tried[1] in "2b", tried[1] in "2a"):
+                continue          # (of two inputs, A with one changed is B with the other put back: one run, and lost for both)
             seen.setdefault(tuple((x if t in "2a" else None, y if t in "2b" else None) for (x, y), t in zip(true, tried)), []).append(true)
     answered, bad = 0, []
     for got, fits in seen.items():

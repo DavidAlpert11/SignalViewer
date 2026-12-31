@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore import launcher as L
-from svcore.which_words import HALF, SEEDS
+from svcore.which_words import ADDS, HALF, SEEDS
 
 MOST = 24                      # inputs that differ
 CHANCE = "chance"
@@ -197,9 +197,9 @@ def design(a: Dict[str, Any], b: Dict[str, Any], order: Sequence[str] = (), link
 
 # ------------------------------------------------------------------ the answer
 
-def _agrees(a: Optional[float], b: Optional[float], apart: float) -> bool:
-    """Both ends say the same (one that gave nothing says nothing against)."""
-    return a is None or b is None or min(a, b) >= HALF or (a * b >= 0 and abs(a - b) <= apart)
+def _agrees(a: Optional[float], b: Optional[float], apart: float, floor: float) -> bool:
+    """Both ends say the same (one that gave nothing says nothing against). A sign counts only of what counts: -0.01 and 0.2 are not apart."""
+    return a is None or b is None or min(a, b) >= HALF or abs(a - b) <= apart and not (a * b < 0 and min(abs(a), abs(b)) >= floor)
 
 
 def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[float], Optional[float]]], floor: float = NAMED_EXACT,
@@ -220,7 +220,9 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
     known = [x["share"] for x in shares if x["share"] is not None]
     unexplained = 1 - sum(known) if known else 1.0
     touched = [x for x in shares if not x.get("loose") and any(v is not None and abs(v) >= floor for v in (x["from_a"], x["from_b"]))]
-    sides = [x for x in touched if not _agrees(x["from_a"], x["from_b"], apart)]
+    sides = [x for x in touched if not _agrees(x["from_a"], x["from_b"], apart, floor)]
+    # (one whose ends agree made what they made together: one end alone over the floor is no name)
+    touched = [x for x in touched if x in sides or x["from_a"] is None or x["from_b"] is None or abs(x["share"]) >= floor - 1e-9]
     alone = [x for x in sides if x["from_a"] >= ENOUGH - 1e-9 and x["from_a"] - off >= ENOUGH_KNOWN and x["from_b"] < (HALF if len(sides) > 1 else floor)]
     named = touched
     if not touched:          # no one of two or three did anything alone, and yet they differ: it takes them together
@@ -237,7 +239,7 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
             if not up:
                 verdict = "none"
             elif len(up) > 1:
-                verdict = "together" if sum(x["share"] for x in touched) > 1 + floor else "several"
+                verdict = "together" if sum(x["share"] for x in touched) > 1 + (max(HALF, floor) if off else floor) else "several"          # (beside a scatter a sum is far less known)
             elif up[0]["from_a"] is None or up[0]["from_b"] is None:
                 verdict = "oneside"
             else:
@@ -434,6 +436,8 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
         r_["known"] = off / abs(gap)
         if (untried := _untried(r_, max(off / abs(gap), OF_THE_REST * noise))):
             return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "untried": untried, "seeds_run": n, "answer": r_, "needs": None}
+        if _partly(r_, off / abs(gap)):
+            r_["partly"] = True
         side_once = ONCE * one * (1 if d.many else 2 ** .5) / abs(gap)          # (from one side: it may have made something only with others)
         hidden = [max(abs(x["from_a"]), abs(x["from_b"])) + side_once for x in r_["shares"] if x.get("loose") and x["from_a"] is not None and x["from_b"] is not None]
         if hidden:
@@ -457,8 +461,20 @@ def _untried(r: Dict[str, Any], off: float) -> List[str]:
     out = [x["input"] for x in part] if len(part) > 1 and any(x["input"] in r["named"] for x in part) else [
         x["input"] for x in part if x["input"] not in r["named"] and (rest >= bar if x["share"] is None else x["share"] + rest / 2 >= bar - 1e-9)]
     if out:
+        sure = [x for x in r["shares"] if x not in part and not x.get("loose") and min(x["from_a"], x["from_b"]) >= HALF and abs(x["from_a"] - x["from_b"]) < HALF]
+        if len(sure) == 1 and sure[0]["share"] >= max(abs(x["share"] or 0.0) for x in r["shares"]):          # half or more, from both ends: that much is so whatever the others did
+            r.update(verdict="one", named=[sure[0]["input"]], sides=[], alone={sure[0]["input"]: sure[0]["from_a"]}, untried=out)
+            return []
         r.update(verdict="none", named=[], sides=[], alone={})
     return out
+
+
+def _partly(r: Dict[str, Any], off: float) -> bool:
+    """Several are named, and their two ends are not known to be alike: that they matter is known, and how much they depend on each other
+    is not - "did it" would say of each that it did its part by itself."""
+    share = {x["input"]: x for x in r["shares"]}
+    both = [share[i] for i in r["named"] if None not in (share[i]["from_a"], share[i]["from_b"])] if r["verdict"] == "several" else []
+    return max((abs(x["from_a"] - x["from_b"]) + off for x in both), default=0.0) > ADDS
 
 
 def _bar(r: Dict[str, Any]) -> float:

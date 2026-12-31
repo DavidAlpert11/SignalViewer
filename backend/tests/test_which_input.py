@@ -1068,7 +1068,7 @@ def test_only_together_is_said_of_those_that_made_nothing_by_themselves():
     _r, w = _plain(lambda v: 2 * v["p0"] + 8 * v["p0"] * v["p1"], 4)                       # one of the two also by itself
     assert w["head"] == "p1 matters, but only together with others" and "p0: also by itself, 20% when only it changes in A" in w["lines"]
     _r, w = _plain(lambda v: max(v["p0"], v["p1"] * v["p2"]), 4)
-    assert w["head"] == "p0 is enough by itself, and others are enough without it"
+    assert w["head"] == "p0 is enough by itself. Others make the difference without it too: which ones is not known"
     _r, w = _plain(lambda v: 9 * v["p0"] + 9 * v["p1"] - 8 * v["p2"], 3)                  # they add up to it: nothing is together
     assert w["head"] == "p0 and p1 did it" and "p2 works the other way: -80%" in w["lines"]
     # beside a scatter: "only" when it is known that they made nothing alone, and "by itself" when it is known to add
@@ -1151,18 +1151,18 @@ def _tool():
     return accuracy
 
 
-@pytest.mark.parametrize("k,least", [(2, 40), (3, 500)])
+@pytest.mark.parametrize("k,least", [(2, 10), (3, 700)])
 def test_every_way_of_being_half_tried_gives_a_sentence_true_of_every_program_it_fits(k, least):
     """Each input tried from both sides, from A's, from B's or not at all, in every shape and whoever plays which part, with no scatter: the
     words of both languages never fail, and no sentence is false of a program that would have given the same runs (ACCURACY row 13)."""
     seen, answered, bad = _tool().worlds(k)
     assert not bad, bad[:3]
-    assert seen >= 100 and answered >= least                                      # (and not by always saying "cannot tell")
+    assert seen >= 30 and answered >= least                                      # (and not by always saying "cannot tell")
 
 
 def test_what_was_tried_from_one_side_is_not_named_beside_another_such():
     r, w = _plain(lambda v: 7 * v["p0"] * v["p1"] + 3 * v["p2"], 3, [("p0", "a"), ("p1", "b")])
-    assert r["state"] == "cannot_tell" and w["head"] == "Cannot tell: p0 and p1 could be tried from one side only" and "What is known: p0: 70% · p2: 30%" in w["lines"]
+    assert r["state"] == "cannot_tell" and w["head"] == "Cannot tell: p0 and p1 could be tried from one side only" and "What is known: p0: 70% when only it is put back in B · p2: 30%" in w["lines"]
     _r, w = _plain(lambda v: v["p0"] * v["p1"], 2, [("p0", "a"), ("p1", "b")])
     assert w["head"] == "Cannot tell: p0 and p1 could be tried from one side only"
     r, w = _plain(lambda v: max(v["p0"], v["p1"]), 3, [("p0", "a"), ("p1", "a"), ("p2", "a"), ("p2", "b")])
@@ -1200,11 +1200,73 @@ def test_one_part_is_not_said_of_two_ends_that_may_be_apart():
     assert r["state"] == "cannot_tell" and r["answer"] is None
 
 
-def test_did_it_is_not_said_of_several_whose_need_of_each_other_is_not_known():
-    x = {"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
-    r = {**R.answer(["x", "y"], 1, {"x": (.45, .55), "y": (.45, .55)}, .3), "known": .3}
-    assert W.said({**x, "answer": r})["head"] == "x and y made the difference; how much each needs the others is not known"
-    assert W.said({**x, "answer": {**r, "known": .1}})["head"] == "x and y did it"
+def test_partly_known_is_said_as_such():
+    """Several matter, and how much they depend on each other is not known: no "did it", and a third that was not named is not denied."""
+    x = {"output": "y", "inputs": [{"id": i, "label": i} for i in "xy"], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
+    r = R.answer(["x", "y"], 1, {"x": (.45, .55), "y": (.45, .55)}, .3, off=.3)
+    assert r["verdict"] == "several" and R._partly(r, .3) and not R._partly(r, .1) and not R._partly({**r, "verdict": "one"}, .3)
+    r = {**r, "known": .3, "partly": True}
+    assert W.said({**x, "answer": r})["head"] == "x and y matter. How much they depend on each other is not known"
+    three = {**x, "inputs": [{"id": i, "label": i} for i in "xyz"], "answer": r}
+    assert W.said(three)["head"] == "x and y matter. How much they depend on each other, and whether others matter too, is not known"
+    assert W.said(three, "he")["head"].endswith(" משפיעים. לא ידוע כמה הם תלויים זה בזה, וגם לא אם אחרים משפיעים")
+    names = ["p0", "p1", "p2"]                                                    # and a search says it
+    a, b = {**dict.fromkeys(names, 0), "seed": 1}, {**dict.fromkeys(names, 1), "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3))
+    r = W.investigate(d, lambda vs: [W.Got(.6 * v["p0"] + .4 * v["p1"] + random.Random(hash((4, *v.values()))).gauss(0, .19)) for v in vs], None, None)
+    assert r["answer"]["partly"] and _said(d, r)["head"].startswith(("p0 and p1 matter. How much", "p1 and p0 matter. How much"))
+
+
+def test_the_ends_agree_when_only_the_sign_of_nothing_differs():
+    """-0.01 from one end and 0.25 from the other, at a scatter where that is nothing: it was "together with others"."""
+    r = R.answer(["x", "y"], 1, {"x": (.78, 1.0), "y": (-.01, .25)}, .23, off=.23)
+    assert r["verdict"] == "one" and r["named"] == ["x"]
+    assert R.answer(["x", "y"], 1, {"x": (.9, .9), "y": (-.15, .15)}, .1)["sides"] == ["y"]
+
+
+def test_half_or_more_from_both_ends_is_named_whatever_the_others_did():
+    r, w = _plain(lambda v: .6 * v["p0"] + .4 * v["p1"], 3, [("p1", "a"), ("p1", "b"), ("p2", "a")])
+    assert r["state"] == "done" and w["head"] in ("p0 did it: 60% of the difference", "p0 made 60% of the difference, but p1 could not be tried, and p2 from one side only")
+    r, w = _plain(lambda v: .5 * v["p0"] + .5 * v["p1"], 3, [("p1", "a")])
+    assert r["state"] == "done" and r["answer"]["named"][0] == "p0"
+    r, w = _plain(lambda v: .5 * v["p0"] + .5 * v["p1"], 3, [("p1", "a"), ("p1", "b")])
+    assert r["answer"]["named"] == ["p0"] and w["head"] == "p0 made 50% of the difference, but p1 could not be tried"
+    assert "Not tried: p1 - both its mixtures gave no result" in w["lines"]
+
+
+def test_the_words_that_are_shown_are_what_is_judged():
+    """The walk (above) reads the sentences: numbers of the wrong end, doubled, a name dropped, one side told as both - each is seen."""
+    A = _tool()
+
+    def read(f, k, lost=(), change=lambda t: t, he=lambda t: t):
+        n = [f"p{i}" for i in range(k)]
+        a, b = dict.fromkeys(n, 0), dict.fromkeys(n, 1)
+        d = W.design(a, b)
+        keys = [W.key(d.mixtures[x]) for x in lost]
+        r = W.investigate(d, lambda vs: [W.Got(None, "x") if W.key(v) in keys else W.Got(1.0 * f(v)) for v in vs], 0.0, 1.0)
+        x = {"output": "y", "inputs": [i.said() for i in d.inputs], "a": {}, "b": {}, **r}
+        true = {i: (f({**a, i: 1}), 1 - f({**b, i: 0})) for i in n}
+        seen = {i: tuple(None if (i, side) in lost else v for side, v in zip("ab", true[i])) for i in n}
+        en, heb = W.said(x), W.said(x, "he")
+        return A.misread({**en, "head": change(en["head"]), "lines": [change(t) for t in en["lines"]]}, {**heb, "head": he(heb["head"]), "lines": [he(t) for t in heb["lines"]]}, true, seen)
+    j7 = lambda v: .7 * v["p0"] * v["p1"] + .3 * v["p2"]                         # noqa: E731
+    both = [("p0", "a"), ("p1", "b")]
+    assert read(j7, 3) == read(j7, 3, both) == ""
+    assert "not true" in read(j7, 3, change=lambda t: t.replace("0% when only it changes in A, 70%", "70% when only it changes in A, 0%"))
+    assert "not true" in read(j7, 3, change=lambda t: t.replace("p2: 30%", "p2: 60%"))
+    assert "not true" in read(j7, 3, both, change=lambda t: t.replace("p0: 70% when only it is put back in B", "p0: 70%"))
+    assert "not known what it says" in read(j7, 3, change=lambda t: t.replace("matter", "count"))
+    three = lambda v: .55 * v["p0"] + .25 * v["p1"] + .2 * v["p2"]                # noqa: E731
+    drop = lambda t: t.replace("p0, p1 and p2 did it", "p0 and p1 did it").replace(" · p2: 20%", "")          # noqa: E731
+    assert read(three, 3) == "" and read(three, 3, change=drop) == "says nothing of p2"
+    assert "Hebrew" in read(three, 3, he=lambda t: t.replace("20", "25"))
+
+
+def test_hebrew_says_which_run_gave_a_result():
+    _r, w = _plain(lambda v: v["p0"], 3, [("p1", "a")])
+    assert "p1: one of its two mixtures gave no result, so it is judged from one side" in w["lines"]
+    assert W.WORDS["he"]["one_side"].startswith("רק אחת משתי ההרצות של {x} נתנה תוצאה")
+    assert W.WORDS["he"]["either_one"] == "{x} מספיק לבדו. ההבדל נוצר גם בלעדיו, ולא ידוע ממי"
 
 
 def test_an_answer_with_nothing_named_is_read_by_the_page_the_command_and_the_report(tmp_path, capsys):

@@ -43,8 +43,8 @@ scenarios, you choose the one to compare.
 - *kt matters, but only together with others* is said only of an input that made nothing by itself. What an input made by
   itself has a line of its own (*kp: 30% by itself*, *kd: also by itself, 20% when only it changes in A*).
 - *kt matters, but only together with others*, or *x or z: either one is enough* (each makes at least 90 % of
-  the difference by itself), when the two ends disagree; the list then shows both numbers. *x and z made the difference;
-  how much each needs the others is not known*: the scatter is too wide to say.
+  the difference by itself), when the two ends disagree; the list then shows both numbers. *x and z matter. How much
+  they depend on each other, and whether others matter too, is not known*: the scatter is too wide to say more.
 - *kt (+200) and kp (-199) nearly cancel* when inputs work against each other; bars the other way are drawn the other way.
 - An input's share is the average of its two effects divided by the difference; what is **not explained** by one input
   alone is shown beside them, and what was not tried. It is never called certain.

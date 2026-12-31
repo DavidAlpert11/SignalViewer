@@ -24,11 +24,13 @@ WORDS = {
         "none": "No single input explains the difference", "several_at_once": "No input alone made or undid it: it takes several at once.", "share": "{x}: {p}%", "or": "or", "oneside": "{x}: {p}% of the difference, but only one side could be tried",
         "only_with": "{x} matters, but only together with others", "only_withs": "{list} matter, but only together",
         "with": "{x} matters, together with others", "withs": "{list} matter together", "both_with": "{x} matters, by itself and together with others", "both_withs": "{list} matter, together and also each by itself",
-        "itself": "{x}: {p}% by itself", "also_itself": "{x}: also by itself, {p}% when only it changes in A", "either_one": "{x} is enough by itself, and others are enough without it",
+        "itself": "{x}: {p}% by itself", "also_itself": "{x}: also by itself, {p}% when only it changes in A", "either_one": "{x} is enough by itself. Others make the difference without it too: which ones is not known",
         "maybe_itself": "{x}: about {p}%, but it is known only to ±{n}%",
         "cannot_": "Cannot tell: {why}", "tried_none": "{list} could not be tried", "tried_half": "{list} could be tried from one side only",
         "tried_both": "{none} could not be tried, and {half} from one side only", "why_few": "too few of the runs gave a result", "why_crowd": "too many inputs stand out from the scatter",
-        "several_unsure": "{list} made the difference; how much each needs the others is not known",
+        "partly": "{list} matter. How much they depend on each other is not known",
+        "partly_others": "{list} matter. How much they depend on each other, and whether others matter too, is not known", "made_but": "{x} made {p}% of the difference, but {why}",
+        "from_a": "{x}: {p}% when only it changes in A", "from_b": "{x}: {p}% when only it is put back in B",
         "not_tried_against": "{x} was not tried - both its mixtures gave no result - and may work the other way, by about {p}%", "known_share": "What is known: {list}", "one_side_cell": "one side only",
         "apart_more": "Ask about two runs that differ more.", "rest_lost1": "1 mixture gave no result", "rest_untried": "Not explained by what could be tried: {p}%", "either": "{list}: either one is enough",
         "cancel": "{x} ({ex}) and {y} ({ey}) nearly cancel; the difference is what is left", "sides": "{x}: {a}% when only it changes in A, {b}% when only it is put back in B",
@@ -64,11 +66,13 @@ WORDS = {
         "none": "אף קלט לבדו לא מסביר את ההבדל", "several_at_once": "אף קלט לבדו לא יצר ולא ביטל אותו: צריך כמה יחד.", "share": "{x}: {p}%", "or": "או", "oneside": "{x}: {p}% מההבדל, אבל רק צד אחד נוסה",
         "only_with": "{x} משפיע, אבל רק יחד עם אחרים", "only_withs": "{list} משפיעים, אבל רק יחד",
         "with": "{x} משפיע, יחד עם אחרים", "withs": "{list} משפיעים יחד", "both_with": "{x} משפיע, גם לבדו וגם יחד עם אחרים", "both_withs": "{list} משפיעים, יחד וגם כל אחד לבדו",
-        "itself": "{x}: {p}% לבדו", "also_itself": "{x}: גם לבדו, {p}% כשרק הוא משתנה ב-A", "either_one": "{x} מספיק לבדו, וגם אחרים מספיקים בלעדיו",
+        "itself": "{x}: {p}% לבדו", "also_itself": "{x}: גם לבדו, {p}% כשרק הוא משתנה ב-A", "either_one": "{x} מספיק לבדו. ההבדל נוצר גם בלעדיו, ולא ידוע ממי",
         "maybe_itself": "{x}: בערך {p}%, אבל זה ידוע רק עד ±{n}%",
         "cannot_": "אי אפשר לדעת: {why}", "tried_none": "לא ניתן היה לנסות את {list}", "tried_half": "ניתן היה לנסות רק מצד אחד את {list}",
         "tried_both": "לא ניתן היה לנסות את {none}, ורק מצד אחד את {half}", "why_few": "מעט מדי ריצות נתנו תוצאה", "why_crowd": "יותר מדי קלטים בולטים מעל הפיזור",
-        "several_unsure": "{list} יצרו את ההבדל; לא ידוע כמה כל אחד צריך את האחרים",
+        "partly": "{list} משפיעים. לא ידוע כמה הם תלויים זה בזה",
+        "partly_others": "{list} משפיעים. לא ידוע כמה הם תלויים זה בזה, וגם לא אם אחרים משפיעים", "made_but": "{x} עשה {p}% מההבדל, אבל {why}",
+        "from_a": "{x}: {p}% כשרק הוא משתנה ב-A", "from_b": "{x}: {p}% כשרק הוא מוחזר ב-B",
         "not_tried_against": "{x} לא נוסה - שתי התערובות שלו לא נתנו תוצאה - ואולי הוא פועל בכיוון ההפוך, בערך {p}%", "known_share": "מה שידוע: {list}", "one_side_cell": "רק צד אחד",
         "apart_more": "כדאי לשאול על שתי ריצות ששונות יותר זו מזו.", "rest_lost1": "תערובת אחת לא נתנה תוצאה", "rest_untried": "לא מוסבר על ידי מה שניתן היה לנסות: {p}%", "either": "{list}: כל אחד מהם מספיק",
         "cancel": "{x} ({ex}) ו-{y} ({ey}) כמעט מבטלים זה את זה; ההבדל הוא מה שנשאר", "sides": "{x}: {a}% כשרק הוא משתנה ב-A, ‏{b}% כשרק הוא מוחזר ב-B",
@@ -93,7 +97,7 @@ WORDS = {
         "files": "קבצים שהתוכנה קוראת לא נבדקו",
         "failed": "ריצה {side} לא רצה שוב", "stopped": "נעצר לפני התשובה",
         "ran": "{n} ריצות", "ran1": "ריצה אחת", "scatter": "פיזור בין זרעים: {s} (ההבדל: {g})", "exact": "אותם ערכים נתנו אותה תוצאה: לא נבדק פיזור בין זרעים.",
-        "gap": "‏התוצאה {output}: ‏ב-A היא {a}, וב-B היא {b}", "one_side": "{x}: אחת משתי התערובות שלו לא נתנה תוצאה, ולכן הוא נשפט מצד אחד", "not_tried": "לא נוסה: {x} - שתי התערובות שלו לא נתנו תוצאה",
+        "gap": "‏התוצאה {output}: ‏ב-A היא {a}, וב-B היא {b}", "one_side": "רק אחת משתי ההרצות של {x} נתנה תוצאה, ולכן הוא נשפט מצד אחד", "not_tried": "לא נוסה: {x} - שתי התערובות שלו לא נתנו תוצאה",
         "rest_lost": "{n} תערובות לא נתנו תוצאה", "record_problem": "לא ניתן היה להקליט את שתי הריצות: {why}",
         "proof_a_with_b": "A כשרק {x} שונה", "proof_b_with_a": "B כש-{x} הוחזר",
     },
@@ -158,9 +162,7 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
         head = W["cannot"]
         if x.get("untried"):
             neither = {s["input"] for s in x["answer"]["shares"] if s["share"] is None}
-            none, half = ([name(i) for i in x["untried"] if (i in neither) == want] for want in (True, False))
-            head = W["cannot_"].format(why=W["tried_none"].format(list=listed(none)) if not half else
-                                       W["tried_half"].format(list=listed(half)) if not none else W["tried_both"].format(none=listed(none), half=listed(half)))
+            head = W["cannot_"].format(why=_tried(x["untried"], neither, W, name, listed))
             lines += _known(x, W, name, pct, ltr)
         elif x.get("few"):
             head = W["cannot_"].format(why=W["why_few"])
@@ -230,7 +232,7 @@ def _cell(s: Dict[str, Any], r: Dict[str, Any], W: Dict[str, str], name: Callabl
     elif percent == 0 and i in r["named"]:
         text = W["together_cell"]
     else:
-        text = "" if percent is None else ltr(f"{percent}%")
+        text = "" if percent is None else ltr(f"{percent}%") + ("" if None not in (s["from_a"], s["from_b"]) else f" ({W['one_side_cell']})")
     return {"input": i, "label": name(i), "percent": percent, "text": text, "named": i in r["named"]}
 
 
@@ -241,6 +243,10 @@ def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], 
     share = {s["input"]: s for s in r["shares"]}
     named, verdict = r["named"], r["verdict"]
     chance = {i["id"] for i in x.get("inputs") or [] if i.get("chance")}
+    if r.get("untried"):                                 # (half or more from both ends; what the others did is not known)
+        head = W["made_but"].format(x=name(named[0]), p=pct(share[named[0]]["share"]), why=_tried(r["untried"], {s["input"] for s in r["shares"] if s["share"] is None}, W, name, listed))
+        lines += [t for t in _known(x, W, name, pct, ltr, but=named[0])]
+        return head, lines
     if verdict in ("one", "part", "oneside"):
         i = named[0]
         head = W["chance_one"].format(p=pct(share[i]["share"])) if i in chance and verdict != "oneside" else W[verdict].format(x=name(i), p=pct(share[i]["share"]))
@@ -263,9 +269,8 @@ def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], 
         head, more = _together(r, W, name, listed, pct, ltr)
         lines += more
     else:
-        # (two ends not known to be alike: "did it" would say of each that it did its part by itself)
-        apart = [abs(share[i]["from_a"] - share[i]["from_b"]) + (r.get("known") or 0.0) for i in named if None not in (share[i]["from_a"], share[i]["from_b"])]
-        head = W["several" if not r.get("known") or max(apart, default=0.0) <= ADDS else "several_unsure"].format(list=listed([name(i) for i in named]))
+        others = len([i for i in x.get("inputs") or [] if not i.get("chance")]) > len(named)
+        head = W["several" if not r.get("partly") else "partly_others" if others else "partly"].format(list=listed([name(i) for i in named]))
         lines.append(" · ".join(W["share"].format(x=name(i), p=pct(share[i]["share"])) for i in named))
     lines += [W["sides"].format(x=name(i), a=pct(share[i]["from_a"]), b=pct(share[i]["from_b"])) for i in r.get("sides") or []]
     if verdict in ("one", "part", "oneside", "several", "none"):           # (only there do the shares add up to something)
@@ -287,6 +292,13 @@ def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], 
     return head, lines + _lost(x, W, name)
 
 
+def _tried(untried: Sequence[str], neither: Any, W: Dict[str, str], name: Callable[[str], str], listed: Callable[..., str]) -> str:
+    """Which inputs gave nothing at all, and which from one side only."""
+    none, half = ([name(i) for i in untried if (i in neither) == want] for want in (True, False))
+    return W["tried_none"].format(list=listed(none)) if not half else W["tried_half"].format(list=listed(half)) if not none else \
+        W["tried_both"].format(none=listed(none), half=listed(half))
+
+
 def _lost(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str]) -> List[str]:
     """What gave no result."""
     lines = []
@@ -301,14 +313,20 @@ def _lost(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str]) -> L
     return [*lines, *([W["rest_lost1"] if n == 1 else W["rest_lost"].format(n=n)] if n else [])]
 
 
-def _known(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], pct: Callable[[float], str], ltr: Callable[[str], str]) -> List[str]:
-    """What an answer that was taken back still knows: what each of the others made."""
-    r = x["answer"]
-    known = [s for s in r["shares"] if s["share"] is not None and not s.get("loose") and max(abs(s["from_a"] or 0), abs(s["from_b"] or 0)) >= r["floor"]]
-    one = [W["share"].format(x=name(s["input"]), p=ltr(pct(s["share"]))) for s in known if s["from_a"] is None or s["from_b"] is None or abs(s["from_a"] - s["from_b"]) <= r["floor"]]
-    return [*([W["known_share"].format(list=" · ".join(one))] if one else []),
-            *(W["sides"].format(x=name(s["input"]), a=pct(s["from_a"]), b=pct(s["from_b"])) for s in known
-              if s["from_a"] is not None and s["from_b"] is not None and abs(s["from_a"] - s["from_b"]) > r["floor"]), *_lost(x, W, name)]
+def _known(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], pct: Callable[[float], str], ltr: Callable[[str], str], but: str = "") -> List[str]:
+    """What is still known when some could not be tried: what each made, and from which side. but: the one the head tells of."""
+    r, one = x["answer"], []
+    for s in r["shares"]:
+        a, b = s["from_a"], s["from_b"]
+        if s["share"] is None or s.get("loose") or s["input"] == but or max(abs(a or 0), abs(b or 0)) < r["floor"]:
+            continue
+        if a is None or b is None:
+            one.append(W["from_b" if a is None else "from_a"].format(x=name(s["input"]), p=ltr(pct(s["share"]))))
+        elif abs(a - b) > min(r["floor"], 0.01 if not r.get("known") else r["floor"]):
+            one.append(W["sides"].format(x=name(s["input"]), a=pct(a), b=pct(b)))
+        else:
+            one.append(W["share"].format(x=name(s["input"]), p=ltr(pct(s["share"]))))
+    return [*([W["known_share"].format(list=" · ".join(one))] if one else []), *_lost(x, W, name)]
 
 
 def _by_themselves(r: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], pct: Callable[[float], str], ltr: Callable[[str], str],
