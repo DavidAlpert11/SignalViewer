@@ -7,6 +7,10 @@
   Your own checks file and limits are still judged at once; a file too big for that is marked *Not checked yet*. After opening, the app is busy for about 0.2 s of work in place of 3 - 5 s for the example flights, and about 1 s in place of 17 s for 2 million rows of 6 signals.
 - **A run's map comes at once.** It no longer waits for the check of the navigation, guidance and control: it is drawn in about a second, the screen says that the run is being checked, and the answer is put on the same map when it comes.
   What you changed on the map meanwhile stays, and the map stays in front while the check adds its tabs. The check itself is worked out once instead of three or four times. A check that could not be made is said.
+- **More exact numbers,** found by measuring the app against known answers (`python tools/accuracy.py`):
+  *Align time* finds the shift to the sample on fast signals (it could be far off), and says when there is no clear match. A check, a comparison or a report with `align auto` shifts to the sample too: a result that stood right at its limit can change.
+  *Spectrum*: the strongest tone's frequency and amplitude are read between the bins (the amplitude could read up to 15 % low). *Step response* with no command signal: times are counted from where the response begins to move.
+- **Zooming in a large CSV is much faster:** 1 GB, 0.49 s before and 0.01 s now for most zooms.
 - **Sweeps, runs at once:** the number you type while a round runs is what really runs (it never passed the computer's cores before). When other studies, the cores for runs or the most a round can run hold it back, the screen says which.
 - **Fixed, Sweeps:** studies started together, or beside one that runs Signal Viewer's own commands, no longer take more cores than the computer gives; a farm's or a wrapper's study no longer holds the others back; hundreds of runs at once no longer fail with *Too many open files*;
   a study taken back from a sleeping computer no longer leaves a save lock behind.
