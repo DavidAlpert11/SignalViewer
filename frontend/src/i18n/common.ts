@@ -128,8 +128,6 @@ export const en = {
   dateJoinedGuess: "the date from its {col} column joined to the time - read day first (no day above 12 to tell; Time axis… to check)",
   leadSkipped: "{n} lines above the header were skipped (“{text}”…)", leadSkipped1: "the line above the header was skipped (“{text}”)",
   dateReadGuess: "the dates were read day first, month second (no day above 12 to tell)",
-  timeRestarts: "{name}: the time starts again - {n} recordings in one file? Its rows were put in time order together",
-  splitParts: "Open as {n} files",
   timeUnitRead: "time read as {unit} (the column's name says so) and put in seconds - Time axis… changes it",
   loadedNote: "{name}: {details}",
   seconds: "s",

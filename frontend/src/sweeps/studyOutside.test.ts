@@ -260,6 +260,22 @@ describe("an answer missed while a round runs", () => {
   });
 });
 
+describe("two questions about the round on their way", () => {
+  it("an older answer that comes last does not put the screen back", async () => {
+    server.file = study({ history: [run(1)] });
+    await S.openStudyFile("/x/two.svstudy.json");
+    const late: ((v: unknown) => void)[] = [];
+    server.answers["/api/sweeps/loop/progress"] = () => new Promise((r) => { late.push(r); });
+    const first = S.refreshLoop(), second = S.refreshLoop();
+    late[1]({ points: [{ round: 1 }, { round: 2 }], running: false });
+    await second;
+    late[0]({ points: [{ round: 1 }], running: true });
+    await first;
+    expect(now().loopProgress?.points.length).toBe(2);
+    expect(now().loopProgress?.running).toBe(false);
+  });
+});
+
 describe("another study shows nothing of the one before (A5)", () => {
   it("its tables, progress and late answers are gone; a table opened alone stays", async () => {
     useSweeps.setState({ studies: [table("A"), table("B")] });

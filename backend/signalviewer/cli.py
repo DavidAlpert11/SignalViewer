@@ -54,6 +54,7 @@ load_numpy()                      # before anything else brings numpy
 import numpy as np  # noqa: E402
 
 from . import load     # sends the readers' progress to stderr: stdout stays for results (--json, MATLAB jsondecode)
+from app import store as store_mod
 
 
 def cmd_info(a) -> int:
@@ -1096,7 +1097,10 @@ def cmd_compare(a) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     names = [s.strip() for s in a.signals.split(",") if s.strip()] if a.signals else None
-    results = [run_compare(a.golden, f, tol, names, a.align, a.align_on) for f in files]
+    if a.golden_part is not None and a.time_part is not None:
+        store_mod.CALL["from_zero"] = True          # parts are compared from their own starts
+    golden = {"time_part": a.golden_part}           # (the golden file is whole unless a part of it is asked)
+    results = [run_compare(a.golden, f, tol, names, a.align, a.align_on, golden_settings=golden) for f in files]
     count = _print_results(results, a)
     return 2 if count["error"] else 1 if count["fail"] else 0
 
@@ -1981,6 +1985,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--match", help='only the names a glob ("ATT.*", "*temp*") or words ("roll des") pick, case ignored')
     p.add_argument("--limit", type=int, default=0, help="at most so many signals (0 = all; the count of all is said)")
     p.add_argument("--json", action="store_true", help="machine-readable output")
+    _time_args(p)
     p.set_defaults(fn=cmd_info)
     p = sub.add_parser("stats", help="statistics on every sample: min / max and when, mean, rms, std - in a time range, where a condition holds",
                        description="Statistics of signals on all their samples (time-weighted on uneven sampling).")
@@ -1989,6 +1994,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--t0", type=float, help="from this time (s)"); p.add_argument("--t1", type=float, help="up to this time (s)")
     p.add_argument("--where", help='only where this condition holds, e.g. "Speed > 20" or \'{Mode} == "CRUISE"\'')
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
     p.set_defaults(fn=cmd_stats)
     p = sub.add_parser("when", help="when a condition holds: each stretch, how many, how long (exit 3: never)",
                        description="When a condition holds - Investigate's language: comparisons, and / or / not, "
@@ -1998,9 +2004,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--merge-gap", type=float, default=0.0, help="join stretches closer than this (s)")
     p.add_argument("--limit", type=int, default=200, help="stretches listed (the count is of all)")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
     p.set_defaults(fn=cmd_when)
     p = sub.add_parser("overview", help="a first look: the phases and what stands out (gaps, stuck or saturated signals, spikes)")
     p.add_argument("file", help="the recording"); p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
     p.set_defaults(fn=cmd_overview)
     p = sub.add_parser("plot", help="a picture of signals (.png / .svg): over time, spectrum or x-y - every spike drawn",
                        description="A picture of signals, drawn as the app draws (min / max per pixel).")
@@ -2015,6 +2023,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--check", action="store_true", help="look at the result as its reader will: an .html page drawn by a "
                    "headless Chrome / Edge (its picture as <out>.check.png, script errors), exit 1 when blank or broken")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
     p.set_defaults(fn=cmd_plot)
     p = sub.add_parser("export", help="a part of a recording as .csv / .parquet / .mat / .h5 on one time base",
                        description="A part of a recording (signals, a time range, a condition) as .csv / .parquet / .mat / .h5 on one time base.")
@@ -2076,6 +2085,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="machine-readable summary on stdout")
     p.add_argument("--check", action="store_true", help="look at each .html report as its reader will (a headless Chrome / "
                    "Edge: <report>.check.png, script errors); exit 1 when one is blank or broken")
+    _time_args(p)
     p.set_defaults(fn=cmd_report)
     p = sub.add_parser("check", help="pass / fail against limits (exit code and JUnit XML for CI)",
                        description="Exit code: 0 all passed, 1 a check failed, 2 a check could not be made.")
@@ -2093,6 +2103,7 @@ def build_parser() -> argparse.ArgumentParser:
                    "measured value and verdict, how many it meets and a score in %% (UTF-8 CSV for Excel / Moodle)")
     p.add_argument("--pattern", help="with --grades: fields of the file's name as columns, e.g. s{id}_{student} "
                    "(a value with a leading zero stays text)")
+    _time_args(p)
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("history", help="the recordings of a file's kind checked before (the rig's trend) and when each finding began")
     p.add_argument("file", help="a recording")
@@ -2119,6 +2130,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--align-on", help="with --align auto: the golden signal to align on (default: the best-correlated)")
     p.add_argument("--top", type=int, default=10, help="lines per file when everything passes (0 = all); failures are always shown")
     p.add_argument("--junit", help="also write the results as JUnit XML"); p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
+    p.add_argument("--golden-part", metavar="N", type=int, help="the golden run is this part of its file; with "
+                   "--time-part N too, each starts from 0 (compare two parts of one file: compare run.csv run.csv "
+                   "--golden-part 1 --time-part 2)")
     p.set_defaults(fn=cmd_compare)
     p = sub.add_parser("parted", help="where two runs parted: which signals came apart first, in what order (exit 3: none did - also when what did not part cannot be judged: signals that share no common variation)",
                        description="Two runs of one system (one parameter changed, a new version of a model): every "
@@ -2363,6 +2378,22 @@ class _ErrTee:
         return getattr(self.st, k)
 
 
+def _time_args(p) -> None:
+    """--time-column / --time-part: a column as the time, and the part of a clock that starts again."""
+    p.add_argument("--time-column", metavar="NAME", help="read this column as the time (CSV, MAT, Parquet)")
+    p.add_argument("--time-part", metavar="N|row", help="where the time starts again: only part N (1 = the first), "
+                   "or row - all the parts one after the other, numbered by a signal \"part\"")
+
+
+def _time_settings(a) -> dict:
+    out: dict = {}
+    if getattr(a, "time_column", None):
+        out["time_column"] = a.time_column
+    if getattr(a, "time_part", None) is not None:
+        out["time_part"] = a.time_part
+    return out
+
+
 def main(argv=None) -> int:
     _utf8_streams()
     a = build_parser().parse_args(argv)
@@ -2372,6 +2403,8 @@ def main(argv=None) -> int:
         sys.stderr = tee                         # type: ignore[assignment]
     rc, err = 0, ""
     try:
+        store_mod.CALL.clear()
+        store_mod.CALL.update(_time_settings(a))
         rc = a.fn(a)
     except BrokenPipeError:                      # output piped into `head` & co. and closed early
         return 0
@@ -2384,6 +2417,7 @@ def main(argv=None) -> int:
         err, rc = str(e), 1
         print(f"error: {err}", file=sys.stderr)
     finally:
+        store_mod.CALL.clear()
         if tee is not None:
             sys.stderr = tee.st
     # AG2: with --json an error is JSON on stdout too (stderr keeps the words) - an agent parses one stream

@@ -122,7 +122,8 @@ A session that manages works with four agents (`.claude/agents/`; how: skill `sv
 (one task end to end in its own worktree, commits on its own branch), **reviewer** (fresh eyes on a diff, does not edit), **architect**
 (one hard decision, rarely).
 - The manager owns the result: reads every diff, runs the checks itself, and only it merges and pushes. A report is a claim, not proof.
-- Work is split by task, not by layer; at most 3 builders, on tasks that share no file; who owns which files is written first.
+- Work is split by task, not by layer; at most 2 builders on 4 cores, on tasks that share no file; who owns which files is written first.
+- Calculations, files, processes and structure: an Opus builder and an Opus reviewer; the rest Sonnet (the lanes: skill `sv-agents`).
 - Every brief: goal and why, *Done when*, files owned and not to touch, where to start reading, checks to run, what is known.
 - `.claude/hooks/guard.py` stops a force push and a tag. Those, pull requests and previews are the owner's; the version is changed only when he asks for a release (no block since 2026-12-29).
 

@@ -489,7 +489,7 @@ UNCOVERED = 5.0          # % of the golden run's time a run may lack (it was sto
 
 def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Optional[List[str]] = None,
                 align: Optional[str] = None, align_on: Optional[str] = None, store: Any = None,
-                ids: Optional[Tuple[str, str]] = None) -> Dict[str, Any]:
+                ids: Optional[Tuple[str, str]] = None, golden_settings: Optional[dict] = None) -> Dict[str, Any]:
     """Every signal of `path` that the golden run also has, compared with svcore/compare (the
     Compare panel's numbers: RMS / max |difference|, correlation; angles wrap). With a tolerance
     a signal passes when every sample is within it (or all but "outside_pct" % of them, T65);
@@ -512,7 +512,7 @@ def run_compare(golden: str, path: str, tolerances: Dict[str, Any], signals: Opt
         store = Store()
         try:
             with contextlib.redirect_stdout(sys.stderr):
-                g = store.open_file(os.path.abspath(golden))
+                g = store.open_file(os.path.abspath(golden), golden_settings)
                 n = store.open_file(os.path.abspath(path))
         except Exception as e:
             msg = str(e) or e.__class__.__name__

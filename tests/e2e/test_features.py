@@ -550,14 +550,14 @@ def test_D11e_clock_time_beside_a_file_from_zero(pg):
 
 
 def test_D11f_a_file_whose_time_starts_again_opens_in_parts(pg):
-    """OR-S7c: three recordings appended into one file - the notice says so and *Open as 3 files* opens each part as its
-    own recording (named 1/3 … 3/3) in place of the whole."""
+    """OR-S7c: three recordings appended into one file - the notice says so and *Compare the parts* (it was *Open as 3 files*
+    up to 1.65) opens each part as its own recording, in place of the whole."""
     open_files(pg, "appended.csv")
     toast = pg.locator(".toast", has_text="starts again")
     toast.wait_for(timeout=15000)
-    toast.locator("button", has_text="Open as 3 files").click()
+    toast.locator("button", has_text="Compare the parts").click()
     pg.wait_for_function("(() => { const n = window.__sv.state().runs.filter(r => r.format !== 'derived').map(r => r.name);"
-                         " return n.length === 3 && ['(1/3)', '(2/3)', '(3/3)'].every(x => n.some(m => m.endsWith(x))); })()", timeout=30000)
+                         " return n.length === 3 && ['part 1', 'part 2', 'part 3'].every(x => n.some(m => m.endsWith(x))); })()", timeout=30000)
     assert S(pg, "s.runs.filter(r => r.format !== 'derived').map(r => Math.round((r.end - r.start) * 10))") == [49, 49, 49]
 
 
