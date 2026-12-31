@@ -110,8 +110,15 @@ def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
 
 def _why(p: Part, data: Dict[str, Any], h: str) -> None:
     """*Why are they different?* - the answers the study keeps (svcore/which_input.py), the newest last, in its words."""
+    from app.routes.sweeps_common import StudyReq, study_of
     from svcore import which_input
-    kept = (data.get("table") or {}).get("why") or ((data.get("study") or {}).get("study") or {}).get(which_input.KEY)
+    kept = (data.get("table") or {}).get("why")
+    req = data.get("study")
+    if not kept and req:
+        try:
+            kept = which_input.answers(study_of(StudyReq(study=req.get("study"), study_path=req.get("study_path") or None)))
+        except Exception:                                # noqa: BLE001 - _study says that the study is gone
+            return
     for x in [x for x in kept or [] if isinstance(x, dict) and x.get("a") and x.get("b")]:
         w = which_input.said(x, p.lang)
         rows = [[r["label"], "–" if r["percent"] is None else f"{r['percent']}%"] for r in w["shares"]]

@@ -49,7 +49,7 @@ TEXTS = {
     "no_columns": "The combination {values} says no value for {columns}.",
     "many": "{count} runs with a recording: that is a lot of large files. Say it is meant.",
     "running": "The study's runs are going: record when they end.",
-    "recording": "Runs with a recording are going: wait for them, or stop them.",
+    "recording": "Runs of a chosen few (with a recording, or *Why are they different?*) are going: wait for them, or stop them.",
     "no_recording": "The study has no recording '{id}'.",
     "no_file": "There is no file {path}.",
     "none_written": "The program wrote no recording here ({folder}).",

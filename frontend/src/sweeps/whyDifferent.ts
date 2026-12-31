@@ -25,8 +25,8 @@ interface Status { now: WhyNow | null; answers: WhyAnswer[] }
 
 const reqOf = () => ({ study_path: useStudyPanel.getState().path });
 export const whyApi = {
-  plan: (sets: SetValues[], output: string) => call<WhyPlan>("/api/sweeps/why/plan", { ...reqOf(), study: useStudyPanel.getState().study, sets, output }),
-  start: (sets: SetValues[], output: string) => call<WhyNow>("/api/sweeps/why/start", { ...reqOf(), sets, output }),
+  plan: (sets: SetValues[], output: string, table: string) => call<WhyPlan>("/api/sweeps/why/plan", { ...reqOf(), study: useStudyPanel.getState().study, sets, output, table }),
+  start: (sets: SetValues[], output: string, table: string) => call<WhyNow>("/api/sweeps/why/start", { ...reqOf(), sets, output, table }),
   status: () => call<Status>("/api/sweeps/why/status", reqOf()),
   stop: () => call<{ stopped: boolean }>("/api/sweeps/why/stop", reqOf()),
 };
@@ -61,12 +61,12 @@ export function useWhy(on: boolean): Status | null {
 }
 
 /** *Find which one did it*: the study saved first - its command runs from its file. */
-export async function findWhich(t: TFn, sets: SetValues[], output: string, saveFirst: () => Promise<boolean>): Promise<boolean> {
+export async function findWhich(t: TFn, sets: SetValues[], output: string, table: string, saveFirst: () => Promise<boolean>): Promise<boolean> {
   if ((isUnsaved() || !useStudyPanel.getState().path) && !(await saveFirst())) return false;
-  const p = await whyApi.plan(sets, output);
+  const p = await whyApi.plan(sets, output, table);
   const no = p.error ?? p.refused;
   if (no) { notify(refusalText(t, no), "error"); return false; }
-  await whyApi.start(sets, output);
+  await whyApi.start(sets, output, table);
   useStarted.setState((s) => ({ n: s.n + 1 }));
   return true;
 }

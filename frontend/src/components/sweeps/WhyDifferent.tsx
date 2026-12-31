@@ -30,16 +30,17 @@ export default function WhyDifferent({ study }: { study: Study }) {
   useEffect(() => {
     if (!sets) return;
     let live = true;
-    whyApi.plan(sets, output).then((p) => { if (live) setPlan(p); }).catch(notifyError);
+    whyApi.plan(sets, output, study.studyTable ?? "").then((p) => { if (live) setPlan(p); }).catch(notifyError);
     return () => { live = false; };
   }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
   const running = !!now?.running;
+  useEffect(() => { if (running) setFresh(true); }, [running]);             // (back on the panel while it runs: its answer is shown)
   const done = fresh && !running ? now?.record ?? null : null;
   const shown = answer ?? done;
   const find = async () => {
     if (!sets) return;
     setBusy(true);
-    try { if (await findWhich(t, sets, plan?.output ?? output, () => saveStudyDialog(t))) { setFresh(true); setScreen(study.tableId, { differ: { sets } }); } } catch (e) { notifyError(e); } finally { setBusy(false); }
+    try { if (await findWhich(t, sets, plan?.output ?? output, study.studyTable ?? "", () => saveStudyDialog(t))) { setFresh(true); setScreen(study.tableId, { differ: { sets } }); } } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
   const time = plan?.seconds && plan.seconds >= 10 ? howLong(t, plan.seconds) : "";
   return (

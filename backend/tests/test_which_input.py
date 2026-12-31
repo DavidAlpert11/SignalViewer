@@ -242,3 +242,15 @@ def test_the_command_line_and_the_page(tmp_path, capsys):
             time.sleep(.2)
         assert now["now"]["done"] == now["now"]["count"] == 8
         assert now["answers"][0]["said"]["he"]["head"] == "\u2068kt\u2069 גרם לזה: 98% מההבדל"
+
+
+def test_the_answer_goes_into_the_report(tmp_path):
+    from test_report_sweep_part import _expand, _table_payload
+    path = _study(tmp_path)
+    W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
+    out, _ = _expand({"study": {"study_path": path, "labels": {}}})
+    assert "Why are they different?" in out and "kt did it: 98% of the difference" in out
+    he, _ = _expand({"study": {"study_path": path, "labels": {}}}, lang="he")
+    assert "למה הן שונות?" in he and "גרם לזה" in he
+    table, _ = _expand({"table": {**_table_payload(), "why": W.answers(S.load(path))}})       # a table's part takes what the page sends
+    assert "kt did it" in table
