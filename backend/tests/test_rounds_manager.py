@@ -57,6 +57,12 @@ def over(p):
     return until(lambda: (lambda x: None if x["running"] else x)(look(p)), 60)
 
 
+def computer_cores(n):
+    """The computer's cores for runs, as a person sets them in the Runs window."""
+    r = client.post("/api/sweeps/running/cores", json={"cores": n})
+    assert r.status_code == 200 and r.json()["computer"]["cores"] == n, r.text
+
+
 def of_manager(p):
     """The manager's process, once it has the study."""
     info = until(lambda: study_lock.manager(p))
@@ -236,6 +242,7 @@ def test_two_studies_each_with_its_own_manager(tmp_path):
     a.mkdir()
     b.mkdir()
     pa, pb = make(a, workers=2, sleep={"3": 60, "4": 60}), make(b, workers=2, sleep={"5": 60, "6": 60})
+    computer_cores(4)                                                     # both at once, on any computer
     ran(pa)
     ran(pb)
     both = until(lambda: (lambda x: x if len(x) == 2 and all(e.get("done") for e in x) else None)(listed()["running"]))
@@ -252,6 +259,28 @@ def test_two_studies_each_with_its_own_manager(tmp_path):
     over(pb)
     assert sorted((x["study"], x["how"]) for x in listed()["ended"]) == sorted([(pa, "stopped"), (pb, "died")])
     assert "stopped unexpectedly" in look(pb)["error"] and look(pa)["error"] == ""
+
+
+def test_on_two_cores_a_second_study_waits_and_starts_when_the_first_ends(tmp_path):
+    a, b = [(tmp_path / n) for n in ("a", "b")]
+    a.mkdir()
+    b.mkdir()
+    pa, pb = make(a, workers=2, all=60), make(b, workers=2)
+    computer_cores(2)
+
+    def line(p):
+        return next((e for e in listed()["running"] if e["study"] == p), {})
+    ran(pa)
+    until(lambda: line(pa).get("running") == 2 and len(run_pids(a)) == 2)    # it has both cores
+    ran(pb)
+    waits = until(lambda: (lambda e: e if e.get("state") == "waiting" and e.get("sent") == 6 else None)(line(pb)))   # its round is written
+    assert (waits["may"], waits["running"], waits["at_once"], waits["left"], waits["shared"]) == (0, 0, 2, 6, True)
+    assert started(b) == [] and listed()["used"] == 2
+    say(a)                                                                # the runs of the first still to start are quick
+    for pid in run_pids(a):
+        os.kill(pid, signal.SIGTERM)                                      # ... and the two that sleep are over now
+    over(pa)
+    assert over(pb)["points"][0]["runs"] == 6 and started(b) == [1, 2, 3, 4, 5, 6]
 
 
 def test_until_it_converges_never_goes_on_for_ever(tmp_path):
