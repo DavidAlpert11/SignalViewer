@@ -120,10 +120,10 @@ export function EmptyPlotSuggestions() {
   }, [offered]);
   // on the tab the view is being made on, and no other
   const starting = useApp((s) => (s.starting?.tabId === activeTab(s.ws).id ? s.runs.find((r) => r.id === s.starting?.runId)?.name : undefined));
-  useApp((s) => s.settingsOpen);          // (the choice below may have been changed there)
-  if (starting) return <div className="plot-empty plot-empty-start" data-tour="templates"><p role="status">{t("emptyPlotStarting", { file: starting })}</p></div>;
   // LEAP C: a recording that comes with its own requirements and did not meet them: what was found, and one press to see it on the signal
   const judged = useApp((s) => (run ? s.checksOf[run.id] : undefined));
+  useApp((s) => s.settingsOpen);          // (the choice below may have been changed there)
+  if (starting) return <div className="plot-empty plot-empty-start" data-tour="templates"><p role="status">{t("emptyPlotStarting", { file: starting })}</p></div>;
   const failed = judged?.results.filter((r) => r.status === "fail").length ?? 0, picture = judged?.answers?.find((p) => !p.met);
   const strong = failed ? undefined : compare[0]?.id ?? (chain ? null : views[0]?.id ?? quick[0]?.id);
   const alwaysView = () => {

@@ -17,6 +17,7 @@ from typing import Dict, List, Optional
 
 import numpy as np
 
+from app import answer_plot
 from svcore.limits import check_limits
 from svcore.envelope import envelope
 from svcore.analysis import fft_display, fft_for, transitions, xy_pair
@@ -1420,8 +1421,7 @@ def draw_axes(ax, pdata: Dict, theme: str = "light"):
         ax.set_xlim(*pdata["range"])
         _fit_y_to_window(ax, ax2, pdata)
     if mode == "time" and pdata.get("answer"):
-        from app.answer_plot import draw as draw_answer
-        draw_answer(ax, pdata, "dark" if int(th["bg"][1:3], 16) < 128 else "light", lambda s: _bidi(s, pdata.get("lang") == "he"), th["bg"])
+        answer_plot.draw(ax, pdata, "dark" if int(th["bg"][1:3], 16) < 128 else "light", lambda s: _bidi(s, pdata.get("lang") == "he"), th["bg"])
     if names:
         _state_names(ax, names)
     if mode == "time" and any(x.get("state") for x in pdata["signals"]):

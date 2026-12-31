@@ -43,6 +43,7 @@ from xml.sax.saxutils import escape, quoteattr
 
 import numpy as np
 
+from app.on_the_line import seen_range
 from app.reportparts_investigate import noise_said
 from svcore.limits import check_limits
 from svcore.naming import SignalNameError, resolve_signal_name
@@ -273,7 +274,6 @@ def run_checks(path: str, checks: List[dict], store: Any = None, run_id: Optiona
                 if note:
                     res["message"] = note
             if res["status"] in ("pass", "fail"):         # where on the signal it was read, for its picture
-                from app.on_the_line import seen_range
                 part = worst if failed else near
                 if part is not None and len(t):
                     res["seen"] = seen_range(part, wins, parts, (float(t[0]), float(t[-1])))

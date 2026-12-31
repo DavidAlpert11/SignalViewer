@@ -177,7 +177,7 @@ def _settle(r: Dict[str, Any], c: Dict[str, Any], say: _Say) -> Drawn:
 
 def _around(stretch: Optional[Sequence[float]], at: Optional[float], whole: Sequence[float]) -> Tuple[float, float]:
     """What a picture is about when the check is of a long time: the stretch - not so narrow that what is around it is not seen."""
-    a, b = stretch or (at, at) if at is not None or stretch else whole
+    a, b = (stretch[0], stretch[1]) if stretch else (at, at) if at is not None else (whole[0], whole[1])
     short = (whole[1] - whole[0]) / 25 - (b - a)
     return (a - short / 2, b + short / 2) if short > 0 else (a, b)
 

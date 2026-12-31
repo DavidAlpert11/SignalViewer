@@ -120,6 +120,8 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
 
   const cfile = useChecksFile(runId, `${runKey}|${thrKey}`);
   const cf = checksFileCounts(cfile);
+  // (a name with no Hebrew in it is held whole by translate(): cut at its values it reads backwards in a Hebrew line)
+  const held = (line: string, name: string) => (/[\u0590-\u05ff]/.test(name) ? isolateUnits(line) : line);
   // the picture in front: its card says its name alone - the number is on the plot
   const inFront = useApp((s) => { const p = tabInFront(s.ws)?.plots.find((x) => x.answer); return p ? shownAnswer(p, s.checksOf)?.page.checks.join(",") ?? "" : ""; }).split(",");
   const fileName = (p: string) => p.slice(Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\")) + 1);
@@ -255,7 +257,7 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
             <ul className="card-list">
               {cfile.results.map((r, k) => { const pic = cfile.answers?.find((p) => p.checks.includes(k)); return (
                 <li key={k} className={`card ${r.status === "pass" ? "ok" : r.status === "fail" ? "bad" : r.status === "waived" ? "muted" : "warn"}`} data-check={r.name} data-status={r.status} data-in-front={inFront.includes(String(k)) ? "1" : undefined}>
-                  <p className="card-title">{pic ? <button className="linklike chk-go chk-show" title={t("olShow")} onClick={() => openAnswer(runId, pic)}>{isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name }) : r.name)}</button> : isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name })
+                  <p className="card-title">{pic ? <button className="linklike chk-go chk-show" title={t("olShow")} onClick={() => openAnswer(runId, pic)}>{held(r.status === "pass" ? t("chkFilePass", { name: r.name }) : r.name, r.name)}</button> : isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name })
                     : r.status === "fail" && r.kind ? r.name
                     : r.status === "fail" ? limitBad(r.name, r.lo ?? null, r.hi ?? null, r.violations ?? 0, r.first ?? null)
                     : r.status === "waived" ? t("chkFileWaived", { name: r.name, why: (r.message ?? "").replace(/^waived: /, "") })
