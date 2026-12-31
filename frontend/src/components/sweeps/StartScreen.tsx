@@ -32,6 +32,7 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
   const box = useRef<HTMLTextAreaElement>(null);
   const [demoPath, setDemoPath] = useState(""), [gainsPath, setGainsPath] = useState(""), [envelopePath, setEnvelopePath] = useState("");
   const [folderEx, setFolderEx] = useState<Parameters<typeof openExample>[0] | null>(null);
+  const [listed, setListed] = useState(false);        // the examples' list is in: a menu is made once, at the press, and would stay short
   const [cases, setCases] = useState(false);          // SX8: the guided examples' panel under the three ways
   const [last, setLast] = useState<string[]>([]);
   const [recent, setRecent] = useState<RecentItem[]>([]);     // V9: the studies opened or saved lately (the first five in sight)
@@ -45,7 +46,7 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
       const end = (id: string) => { const x = xs.find((e) => e.id === id); return x ? x.paths[x.paths.length - 1] : ""; };
       // the three drones' study is among the smart-sweep example's files (its guide's last step)
       setDemoPath(end("smartSweepDemo")); setEnvelopePath(end("runEnvelope")); setGainsPath(xs.find((e) => e.id === "smartSweepDemo")?.paths.find((p) => /drones\.svstudy\.json$/.test(p)) ?? "");
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setListed(true));
   }, []);
   const paste = async () => {
     box.current?.focus();
@@ -141,7 +142,7 @@ export default function StartScreen({ leave, fromMenu }: { leave: () => void; fr
         </>}
       </div>
       {!reading && <p className="hint ss-examples">{t("ssExamples")}{" "}
-        <button className="linklike sw-examples" disabled={busy} aria-haspopup="menu" onClick={(e) => menu(e, resultEx)}>{t("ssExReady")} ▾</button>{" · "}
+        <button className="linklike sw-examples" disabled={busy || !listed} aria-haspopup="menu" onClick={(e) => menu(e, resultEx)}>{t("ssExReady")} ▾</button>{" · "}
         <button className="linklike sw-cases-open" aria-expanded={cases} aria-controls="sw-cases" onClick={() => setCases(!cases)}>{t("ssExRun")} {cases ? "▴" : "▾"}</button></p>}
       {cases && !reading && <CasePanel before={leave} close={() => setCases(false)} more={runEx} />}
       {all && <AllStudies items={recent} open={(p) => { setAll(false); openRecent(p); }} onClose={() => setAll(false)} />}
