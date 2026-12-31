@@ -6,6 +6,7 @@ import { hasSetting } from "./settings";
 import { isEmptyStart, offerStart, openView } from "./smartStart";
 import { holdBack, whenAsked } from "./held";
 import { api, type FaultyMessage, type LoadErrorInfo, type RunInfo, type SignalInfo } from "./api";
+import { worthANotice } from "./clockWorth";
 import { actions, colorLinesQuietly, newTab, tabHasContent, undoHooks, useApp } from "./store";
 import { tabRun } from "./tabRun";
 import { clock, forgetNewer } from "./fileTimes";
@@ -173,7 +174,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       if (rep.badRows) parts.push(translate(lang, "badRows", { n: rep.badRows }));
       if ((rep.droppedRows ?? 0) - (rep.badRows ?? 0) > 0) parts.push(translate(lang, "droppedRows", { n: (rep.droppedRows ?? 0) - (rep.badRows ?? 0) }));
       if (rep.lead?.length) parts.push(translate(lang, rep.lead.length === 1 ? "leadSkipped1" : "leadSkipped", { n: rep.lead.length, text: rep.lead[0].slice(0, 80) }));
-      if (rep.sorted) parts.push(translate(lang, "sortedRows"));
+      if (rep.sorted && !(rep.clock && worthANotice(rep.clock))) parts.push(translate(lang, "sortedRows"));     // (the clock's own notice says it)
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));
       if (rep.dateJoined) parts.push(translate(lang, rep.dateJoined.order === "dmy?" ? "dateJoinedGuess" : "dateJoined", { col: rep.dateJoined.column }));
@@ -186,17 +187,8 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
         kind: "info", text: translate(lang, "msgpRaw", { name: o.name }), ms: 12000,
         action: { label: translate(lang, "msgPanel"), run: () => useApp.setState({ panel: "messages", msgFocus: { ids: [`${o.id}/byte`] } }) },
       });
-      // OR-S7c: the time starts again - several recordings in one file; each part opens as its own file
-      if (o.id && o.path && rep.restarts && !rep.segment) {
-        const n = rep.restarts + 1, id = o.id, path = o.path, base = o.importSettings ?? {};
-        useApp.getState().toast({
-          kind: "info", text: translate(lang, "timeRestarts", { name: o.name, n }), ms: 30000,
-          action: { label: translate(lang, "splitParts", { n }), run: async () => {
-            for (let k = 0; k < n; k++) await openPaths([path], { ...base, segment: k }, { copy: true, noStart: true });
-            await removeRun(id);
-          } },
-        });
-      }
+      // a clock that starts again (in the background: it needs the file as listed)
+      if (o.id && rep.clock) void import("./clockParts").then((m) => m.offerClock(o.id as string, o.name, rep.clock));
       if (rep.rememberedSettings) useApp.getState().toast({
         kind: "info", text: translate(lang, "usedRemembered", { name: o.name }),
         action: { label: translate(lang, "forget"), run: () => { api.forgetImport(o.path).catch(() => {}); } },
@@ -330,8 +322,10 @@ export async function closeRun(id: string) {
   if (!reopenable) { useApp.getState().toast({ kind: "info", text }); return; }
   const reopen = async () => {
     undoHooks.delete(after);
-    const opened = await openPaths([run.path], run.importSettings as Record<string, unknown> | undefined, { noStart: true });
     const key = (p: string) => p.replace(/\\/g, "/").toLowerCase();
+    // (another recording of the same file is open - a copy, another part of it: this one comes beside it, not in its place)
+    const copy = useApp.getState().runs.some((r) => r.format !== "derived" && r.path && key(r.path) === key(run.path));
+    const opened = await openPaths([run.path], run.importSettings as Record<string, unknown> | undefined, { noStart: true, copy });
     const nid = opened[0] ?? useApp.getState().runs.find((r) => r.format !== "derived" && r.path && key(r.path) === key(run.path))?.id;
     if (!nid) { useApp.getState().toast({ kind: "error", text: translate(L, "ly4ReopenFailed", { name: run.name, path: run.path }) }); return; }
     try {

@@ -62,6 +62,8 @@ logged faster than it changes, `update=NAME` those where another signal is 1.
 signalviewer-cli info flight.bin --match "ATT.*"           # each signal: unit, rate, kind, min / max (--limit N)
 signalviewer-cli overview flight.bin                       # the phases; gaps, stuck or saturated signals, spikes
 signalviewer-cli stats run.csv --signals "RPM, Speed" --t0 10 --t1 60 --where "Gear >= 3"
+signalviewer-cli stats run.csv --time-part 2               # the time starts again: only its second part ("row": all, one after the other)
+signalviewer-cli stats run.csv --time-column burst         # another column as the time (add --time-part where it rises only in places)
 signalviewer-cli when flight.bin '{MODE.Mode} == "AUTO"' --min-duration 2    # exit code 3 when it never holds
 signalviewer-cli plot run.csv --signals "RPM, Gear" --panels --out rpm.png   # --mode fft, --mode xy --x Speed
 signalviewer-cli open run.csv                              # in the running app, or the app started with it
@@ -378,6 +380,11 @@ curve there, and the golden samples against the run - so a 5 ms excursion in two
 a violation between two samples of a 10 Hz golden run recorded at 1 kHz, fails. The share outside is
 counted over those samples (the union of both runs' sample times). The Compare panel judges the same
 way, so the app and the command line give the same verdict.
+
+### Two parts of one file
+
+Where the time of a file starts again (a logger that was reset): `signalviewer-cli compare run.csv run.csv --golden-part 1 --time-part 2`
+compares its second part with its first, each from 0.
 
 ### A simulation against a flight
 
@@ -761,6 +768,7 @@ t, roll = rec.signal("ATT.Roll")
 df = rec.to_dataframe(["ATT.Roll", "ATT.Pitch"], t0=10, t1=60)     # one time base
 rec.info(match="ATT.*"); rec.stats(["ATT.Roll"], t0=10, t1=60); rec.when("ATT.Roll > 30"); rec.overview()
 rec.plot(["ATT.Roll", "ATT.Pitch"], "att.png", panels=True)        # the same as info / stats / when / overview / plot
+sv.load("run.csv", time_part=2)                                    # a time that starts again: its second part ("row": all in a row)
 sv.show(t, {"roll x2": 2 * roll}, name="from my notebook")         # into the open app
 
 rec.objects()                                    # the map objects: name, class, frame, origin, why

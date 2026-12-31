@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
+from svcore import clock_parts
 from svcore.mat_loader import TIME_NAMES
 from svcore.models import Run, Signal
 from svcore.extras import missing
@@ -74,7 +75,8 @@ def _own(y: np.ndarray) -> np.ndarray:
     return y if (y.flags.owndata and y.flags.writeable) else np.array(y, dtype=np.float64)
 
 
-def load_parquet(path: str, display_name: str, time_column: Optional[str] = None) -> Tuple[Optional[Run], Dict[str, Any]]:
+def load_parquet(path: str, display_name: str, time_column: Optional[str] = None,
+                 settings: Optional[dict] = None) -> Tuple[Optional[Run], Dict[str, Any]]:
     try:
         import pyarrow as pa
         import pyarrow.parquet as pq
@@ -122,9 +124,17 @@ def load_parquet(path: str, display_name: str, time_column: Optional[str] = None
     if t is None:
         t = np.arange(rows, dtype=np.float64)
         report["noTime"] = True
+    read_as = clock_parts.arrange(t, settings) if tname else None      # a clock that starts again, read as asked
+    if tname and read_as is None:
+        clock = clock_parts.find(t, (settings or {}).get("clock_spans"))
+        if clock:
+            report["clock"] = clock
     keep = np.isfinite(t)
     every = bool(keep.all())                # the usual file: no row is left out, so no column is copied for it
-    if every:
+    if read_as is not None:
+        report.update(read_as["report"])
+        every, keep, order = True, keep, read_as["rows"]
+    elif every:
         order = np.argsort(t, kind="stable") if np.any(np.diff(t) < 0) else None
     else:
         order = np.argsort(t[keep], kind="stable") if np.any(np.diff(t[keep]) < 0) else None
@@ -134,7 +144,11 @@ def load_parquet(path: str, display_name: str, time_column: Optional[str] = None
             y = y[keep]
         return y[order] if order is not None else y
 
-    tt = _own(finish(t)) if tname else t
+    if read_as is None and tname and order is not None:
+        report["sorted"] = True
+    if read_as is None and not every:
+        report["droppedRows"] = int((~keep).sum())
+    tt = read_as["time"] if read_as is not None else _own(finish(t)) if tname else t
     sigs: Dict[str, Signal] = {}
     left_out: List[str] = []
     wanted = [n for n in names if n != tname and not n.startswith("__index_level_")]
@@ -178,9 +192,13 @@ def load_parquet(path: str, display_name: str, time_column: Optional[str] = None
         report["skipped"] = left_out
     if not sigs:
         return None, report
+    if read_as is not None and read_as["part"] is not None:
+        part = clock_parts.free_name(read_as["settings"]["part_signal"], sigs)
+        sigs[part] = Signal(name=part, data=read_as["part"])
     run = Run(file_path=path, csv_display_name=display_name, time=tt)
     run.signals = sigs
     run.compute_metadata()
-    run.import_settings = {"format": "parquet", **({"time_column": tname} if tname else {})}
+    run.import_settings = {"format": "parquet", **({"time_column": tname} if tname else {}),
+                           **(read_as["settings"] if read_as is not None else {})}
     run.time_source = tname
     return run, report
