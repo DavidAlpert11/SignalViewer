@@ -185,6 +185,7 @@ def fast(monkeypatch):
         monkeypatch.setattr(quick_check, "run", lambda step: ran.append(step[0]) or (step[0], 0, "", .0))
         monkeypatch.setattr(arch, "touched", lambda ref: (set(known), [], {}))
         monkeypatch.setattr(arch, "naming", lambda changed: set())
+        monkeypatch.setattr(arch, "nearness", lambda files, changed: {})
         monkeypatch.setattr(layers, "load", lambda: {"backend": {"test_short": {"s": 2}, "test_long": {"s": 900}}})
         monkeypatch.setattr(subprocess, "call", lambda cmd, cwd: ran.append(cmd[cmd.index("worksteal") + 1:]) or code)
         return quick_check.fast("BASE", set()), ran
@@ -219,3 +220,26 @@ def test_the_budget_of_the_core_is_a_share_of_the_run():
     def chosen(slow):
         return make_test_map.choose(ran, {f"tests/test_{i % 40}.py::test_{i}": {"call": slow * 10 * (1 + i % 3)} for i in range(400)})[0]
     assert 0 < len(chosen(1)) < 100 and chosen(1) == chosen(3)
+
+
+def test_the_nearest_come_before_the_shortest():
+    rows = {f"test_{k}": {"s": s} for k, s in (("far", 1), ("named", 50), ("says", 20))}
+    near = {"tests/test_far.py": 2, "tests/test_named.py": 0, "tests/test_says.py": 1}
+    run, left, _ = quick_check.pick(list(near), [], rows, near)
+    assert run == ["tests/test_named.py", "tests/test_far.py"] and left == ["tests/test_says.py"]
+    near = arch.nearness(["tests/test_units_one_table.py", "tests/test_layers.py"], ["backend/svcore/units.py"])
+    assert near == {"tests/test_units_one_table.py": 0, "tests/test_layers.py": 1}
+
+
+def test_a_line_outside_every_function():
+    source = "X = 1\n# said\n\nclass A:\n    y = 2\n\n    def f(self):\n        return X\n\n\n@route('/a')\ndef g():\n    pass\n"
+    assert all(arch.outside_functions(source, {i}) for i in (1, 4, 5, 11))
+    assert not arch.outside_functions(source, {2, 3, 7, 8, 12, 13})
+
+
+def test_a_changed_table_brings_the_tests_that_name_its_module(monkeypatch):
+    """the foot in units.py, a line of a table: the map knows functions only, and --fast said green (2026-12-31)"""
+    with open(os.path.join(ROOT, "backend", "svcore", "units.py"), encoding="utf-8") as h:
+        at = next(i for i, line in enumerate(h, 1) if line.startswith('_add("length", 0.3048'))
+    monkeypatch.setattr(arch, "changed", lambda ref: {"backend/svcore/units.py": {at}})
+    assert "tests/test_units_one_table.py" in arch.touched("BASE")[0]

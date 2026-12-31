@@ -12,7 +12,7 @@ types (tools/make_api_types.py --check), Vitest, mypy. All of them are told; the
 
 --fast is the same kind of steps, fewer: nothing of the screen changed, no tsc, oxlint or Vitest; nothing of backend/ or tools/, no mypy or pytest;
 docs only, nothing at all. tsc goes on from what it checked last, Vitest runs the files that import a changed one, and of the backend the test files
-that know the change, shortest first, about a minute of measured time (all processes together); the rest are named with the command that runs them."""
+that know the change, those that name what changed first, then the shortest, about a minute of measured time (all processes together); the rest are named with the command that runs them."""
 import argparse
 import concurrent.futures
 import os
@@ -106,13 +106,14 @@ def steps(changed, reads, ref):
     return out
 
 
-def pick(files, changed, rows, budget=SECONDS):
-    """(the test files to run, those left out, the seconds of each): the changed ones always, then the shortest until the budget is spent"""
+def pick(files, changed, rows, near=None, budget=SECONDS):
+    """(the test files to run, those left out, the seconds of each): the changed ones always, then, until the budget is spent, those nearest to
+    the change (arch.nearness), the shortest first"""
     cost = {f: rows.get(os.path.basename(f)[:-3], {}).get("s", UNMEASURED) for f in files}
     run = sorted(f for f in files if f"backend/{f}" in changed)
     spent = sum(cost[f] for f in run)
     left = []
-    for f in sorted(set(files) - set(run), key=lambda f: (cost[f], f)):
+    for f in sorted(set(files) - set(run), key=lambda f: ((near or {}).get(f, 0), cost[f], f)):
         if spent + cost[f] <= budget:
             run.append(f)
             spent += cost[f]
@@ -157,7 +158,7 @@ def fast(ref, skip) -> int:
     ran, left = list(dict.fromkeys(s[0] for s in todo)), []
     if not code and "pytest" not in skip and sides(changed, reads)[2]:
         files = arch.touched(ref)[0] | arch.naming(changed)
-        chosen, left, cost = pick(files, changed, layers.load()["backend"])
+        chosen, left, cost = pick(files, changed, layers.load()["backend"], arch.nearness(files, changed))
         if chosen:
             print(f"-- pytest: {len(chosen)} of {len(files)} files that know the change, about {sum(cost[f] for f in chosen):.0f} s: "
                   f"{' '.join(f[6:-3] for f in chosen)}", flush=True)
