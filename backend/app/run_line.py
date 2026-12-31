@@ -10,21 +10,23 @@ log = logging.getLogger(__name__)
 
 W: Dict[str, Dict[str, str]] = {
     "en": {"dip": "{sig} went from {l} to {v}{u} for {d} and came back, at {t}", "gap": "No samples for {d}, from {t}", "stuck": "{sig} held {v}{u} for {d}, from {t}",
-           "spike": "{sig} jumped to {v}{u} and back, at {t}", "saturated": "{sig} stood flat at {v}{u}, its {edge} recorded value, for {d}, from {t}",
+           "spike": "{sig} jumped to {v}{u} and back, at {t}", "dips": "{sig} went from {l} to {v}{u} and came back {n} times, for {d} the first time, at {t}",
+           "spikes": "{sig} jumped to {v}{u} and back {n} times, first at {t}", "saturated": "{sig} stood flat at {v}{u}, its {edge} recorded value, for {d}, from {t}",
            "repeats": "{sig} repeats the same few values again and again for {d}, from {t}", "also": "Also: {list}.", "and_more": "; {n} more",
            "holds": "It also holds: {list}.", "level": "{sig} went from {l} to {v}{u} at {t} and stayed there", "units": "{sig} ({ua}) and {b} ({ub}) are one quantity in two units",
            "with1": ", and {b} with it", "with2": ", and {b} and {c} with it", "withN": ", and {b} and {n} more signals with it",
            "in": ", in {p}", "none": "Nothing stands out", "else": "Nothing else stands out", "more": "{n} more findings.", "more1": "One more finding.",
            "looked": "Looked at {k} of {n} signals for gaps, spikes, a level that left and came back, frozen values, a level that changed and stayed, a swing that begins, ends or changes, one quantity in two units and commands not followed.",
-           "not": " Not looked for: a slow drift of a signal with nothing to compare it with, a wrong scale, a slowly changing signal that froze.", "at": "at {t}", "s": "{t} s", "clock": "{t}", "d": "{d} s", "d1": "1 s"},
+           "not": " Not looked for: a slow drift of a signal with nothing to compare it with, a wrong scale, a slowly changing signal that froze, a jump in the first or last 5 % of the recording, in a signal of a few whole numbers or in one that often repeats its value, a level away for over a fifth of the recording.", "at": "at {t}", "s": "{t} s", "clock": "{t}", "d": "{d} s", "d1": "1 s"},
     "he": {"dip": "{sig} עבר מ־{l} ל־{v}{u} למשך {d} וחזר, ב{t}", "gap": "אין דגימות במשך {d}, מ{t}", "stuck": "{sig} נשאר על {v}{u} במשך {d}, מ{t}",
-           "spike": "{sig} קפץ ל־{v}{u} וחזר, ב{t}", "saturated": "{sig} עמד שטוח על {v}{u}, הערך {edge} שהוקלט לו, במשך {d}, מ{t}",
+           "spike": "{sig} קפץ ל־{v}{u} וחזר, ב{t}", "dips": "{sig} עבר מ־{l} ל־{v}{u} וחזר {n} פעמים, בפעם הראשונה למשך {d}, ב{t}",
+           "spikes": "{sig} קפץ ל־{v}{u} וחזר {n} פעמים, לראשונה ב{t}", "saturated": "{sig} עמד שטוח על {v}{u}, הערך {edge} שהוקלט לו, במשך {d}, מ{t}",
            "repeats": "{sig} חוזר שוב ושוב על אותם ערכים במשך {d}, מ{t}", "also": "ועוד: {list}.", "and_more": "; ועוד {n}",
            "holds": "יש בו גם: {list}.", "level": "{sig} עבר מ־{l} ל־{v}{u} ב{t} ונשאר שם", "units": "{sig} ({ua}) ו־{b} ({ub}) הם אותו גודל בשתי יחידות",
            "with1": ", ויחד איתו {b}", "with2": ", ויחד איתו {b} ו־{c}", "withN": ", ויחד איתו {b} ועוד {n} סיגנלים",
            "in": ", בזמן {p}", "none": "שום דבר לא בולט", "else": "שום דבר אחר לא בולט", "more": "עוד {n} ממצאים.", "more1": "עוד ממצא אחד.",
            "looked": "נבדקו {k} מתוך {n} סיגנלים: פערים, קפיצות, רמה שעזבה וחזרה, ערכים קפואים, רמה שהשתנתה ונשארה, תנודה שמתחילה, נגמרת או משתנה, גודל אחד בשתי יחידות ופקודות שלא בוצעו.",
-           "not": " לא נבדקו: סחיפה איטית של סיגנל שאין למה להשוות אותו, קנה מידה שגוי, סיגנל שמשתנה לאט וקפא.", "at": "ב{t}", "s": "שנייה {t}", "clock": "־{t}", "d": "{d} שניות", "d1": "שנייה אחת"}}
+           "not": " לא נבדקו: סחיפה איטית של סיגנל שאין למה להשוות אותו, קנה מידה שגוי, סיגנל שמשתנה לאט וקפא, קפיצה ב־5% הראשונים או האחרונים של ההקלטה, בסיגנל של מעט מספרים שלמים או בכזה שחוזר לעתים קרובות על אותו ערך, רמה שעזבה ליותר מחמישית מההקלטה.", "at": "ב{t}", "s": "שנייה {t}", "clock": "־{t}", "d": "{d} שניות", "d1": "שנייה אחת"}}
 
 
 def _num(v: float) -> str:

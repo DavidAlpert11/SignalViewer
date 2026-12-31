@@ -19,6 +19,7 @@ from svcore.holes import holes, usual_step
 
 PHASE_NAMES = re.compile(r"(^|[._ ])(mode|flight_?mode|phase|state|stage|fm)$", re.I)
 MAX_FLAGS = 30
+FLAGS_ALIKE = 5             # of one thing that came again and again: marks enough, the count is said
 # A run's phases are a handful of stretches (takeoff, cruise, land). A text signal that changes value thousands of
 # times - a decoded message stream's "message" (a type per message), a status bit - is not a phase: as the strip's
 # automatic row it put one button per stretch on screen (50 000+), re-drawn on every zoom and cursor move (1.40).
@@ -138,28 +139,34 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
 
 def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
     """What left the signal's own local movement and came back (svcore/stands_out.py): a `spike` when it is a glitch or a
-    burst (a quarter of a second at most), else a `dip`. `value`: the sample farthest from the level it left."""
+    burst (a quarter of a second at most), else a `dip`. `value`: the sample farthest from the level it left. One that came
+    again and again is of one kind and says how often (`times`); at most five of it are flags, the first among them."""
     step = usual_step(t) if len(t) > 1 else 0.0
     far = np.flatnonzero(np.diff(t) > max(8 * step, 0.5)) + 1 if step > 0 else np.zeros(0, int)
+    found = [{**e, "j": min(e["j"], len(y) - 1)} for e in stands_out.events(y, far)]                        # the strongest first
+    found = [e for e in found if inside(float(t[e["i"]]), float(t[e["j"]]))]
     out: List[dict] = []
-    found = stands_out.events(y, far)                        # the strongest first
-    for e in sorted(found, key=lambda e: e["i"]):
-        i, j = e["i"], min(e["j"], len(y) - 1)
-        if not inside(float(t[i]), float(t[j])):
-            continue
-        sharp = i > 0 and abs(y[i] - y[i - 1]) >= 0.6 * e["step"]
-        w = max(8, (j - i) // 4)                             # (one that ramped in: its level is what it was before the way there)
-        before = y[max(0, i - 9):max(1, i - 1)] if sharp else y[max(0, i - 3 * w):max(1, i - w)]
-        level = float(np.median(before)) if len(before) else float(y[0])
-        k = i + int(np.argmax(np.abs(y[i:j + 1] - level)))
-        if abs(y[j] - y[i]) > e["step"]:                     # it goes on moving inside: where it jumped to is what is said
-            k = i
-        brief = j - i < 32 and (j == i or float(t[j] - t[i]) <= 0.25)
-        if brief and sum(f["kind"] == "spike" for f in out) >= 5:        # (the first five say it)
-            continue
-        end = j if brief or j + 1 >= len(t) else j + 1            # (a dip lasts until the sample that is back)
-        out.append({"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[end]), "value": float(y[k]), "level": level, "score": e["z"]})
-    return out
+    while found:
+        top = found[0]
+        like = [e for e in found if e["way"] == top["way"] and min(e["step"], top["step"]) >= stands_out.LIKE * max(e["step"], top["step"])
+                and min(e["j"] - e["i"], top["j"] - top["i"]) + 2 >= 0.4 * max(e["j"] - e["i"], top["j"] - top["i"])]
+        found = [e for e in found if not any(e is o for o in like)]
+        mid = sorted(like, key=lambda e: e["j"] - e["i"])[len(like) // 2]
+        brief = mid["j"] - mid["i"] < 32 and (mid["j"] == mid["i"] or float(t[mid["j"]] - t[mid["i"]]) <= 0.25)
+        first = min(like, key=lambda e: e["i"])
+        for e in [first, *(o for o in like if o is not first)][:FLAGS_ALIKE]:
+            i, j = e["i"], e["j"]
+            sharp = i > 0 and abs(y[i] - y[i - 1]) >= 0.6 * e["step"]
+            w = max(8, (j - i) // 4)                         # (one that ramped in: its level is what it was before the way there)
+            before = y[max(0, i - 9):max(1, i - 1)] if sharp else y[max(0, i - 3 * w):max(1, i - w)]
+            level = float(np.median(before)) if len(before) else float(y[0])
+            k = i + int(np.argmax(np.abs(y[i:j + 1] - level)))
+            if abs(y[j] - y[i]) > e["step"]:                 # it goes on moving inside: where it jumped to is what is said
+                k = i
+            end = j if brief or j + 1 >= len(t) else j + 1            # (a dip lasts until the sample that is back)
+            out.append({"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[end]), "value": float(y[k]), "level": level, "score": e["z"],
+                        **({"times": len(like)} if len(like) > 1 else {})})
+    return sorted(out, key=lambda f: f["a"])
 
 
 def still_running(t, y, at: float) -> Optional[bool]:

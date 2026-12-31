@@ -77,6 +77,11 @@ def _returns(y: np.ndarray, i: int, j: int, side: int, least: float, noise: Opti
     `noise`: asked strictly, of what came or went gradually - the sides are the same level, or go on along one line."""
     n = j - i + 1
     k = max(8, side, n if noise is None else 2 * n)
+    if noise is not None:                                    # the end of a slope that breaks off is as far from one side as it is long
+        q = max(2, n // 4)
+        a, b = y[max(0, i - q):i], y[j + 1:j + 1 + q]
+        if not len(a) or not len(b) or abs(float(a.mean() - b.mean())) > 0.25 * least / 0.4 + 3 * noise * math.sqrt(2 / q):
+            return False
     mean = float(y[i:j + 1].mean())
     ways = []
     for part in (y[max(0, i - k):i], y[j + 1:j + 1 + k][::-1]):
@@ -279,10 +284,9 @@ def _alone(y: np.ndarray, parts: List[np.ndarray], i: int, j: int, size: float, 
         v = (c[m:] - c[:-m]) / m
         return v[r:] - v[:-r]
     usual = np.concatenate([moved(u) for u in parts if len(u) >= 2 * (r + m)] or [np.zeros(1)])
-    if not sharp:                                            # (own way in and out left out: at most four times its length)
-        busy = np.count_nonzero(np.abs(usual) >= 0.5 * size) - min(1.0, sum(len(u) for u in parts) / len(y)) * 4 * n
-        if busy > 0.05 * len(usual):
-            return False
+    # it moves as much in a like time all along (its own way in and out left out: at most four times its length)
+    if np.count_nonzero(np.abs(usual) >= 0.5 * size) - min(1.0, sum(len(u) for u in parts) / len(y)) * 4 * n > 0.05 * len(usual):
+        return False
     most = BESIDE * size + 4.5 * _spread(usual)
     for a, b in ((i - 1 - w - r - m, i - 1), (j + 2, j + 2 + w + r + m)):
         a, b = max(0, a), min(len(y), b)
@@ -296,6 +300,50 @@ def _alone(y: np.ndarray, parts: List[np.ndarray], i: int, j: int, size: float, 
     return True
 
 
+def _back(y: np.ndarray, parts: List[np.ndarray], i: int, j: int, size: float) -> bool:
+    """Is the level after it the level before it - as near as this signal's own levels are, so far apart?"""
+    n = j - i + 1
+    m = max(2, min(n, 8))
+
+    def apart(u: np.ndarray) -> np.ndarray:
+        c = _running(u)
+        v = (c[m:] - c[:-m]) / m
+        return v[n + m:] - v[:-n - m]
+    a, b = y[max(0, i - m):i], y[j + 1:j + 1 + m]
+    if not len(a) or not len(b):
+        return False
+    usual = np.concatenate([apart(u) for u in parts if len(u) >= 2 * (n + m)] or [np.zeros(1)])
+    return abs(float(b.mean() - a.mean()) - float(np.median(usual))) <= 0.15 * size + 4.5 * _spread(usual)
+
+
+def _feet(y: np.ndarray, i: int, j: int, near: float) -> Tuple[int, int]:
+    """[i, j] with its gradual way in and out: from where it left the level before it to where it is at the level after it - at most its
+    own length away on each side, else where it was."""
+    n = j - i + 1
+    a, b = y[max(0, i - 3 * n):max(0, i - n // 2)], y[j + 1 + n // 2:j + 1 + 3 * n]
+    if len(a):
+        at = np.flatnonzero(np.abs(y[max(0, i - n):i] - np.median(a)) <= near)
+        i = max(0, i - n) + int(at[-1]) + 1 if len(at) else i
+    if len(b):
+        at = np.flatnonzero(np.abs(y[j + 1:j + 1 + n] - np.median(b)) <= near)
+        j = j + int(at[0]) if len(at) else j
+    return i, j
+
+
+def _elsewhere(y: np.ndarray, i: int, j: int, size: float, way: int) -> bool:
+    """Does the signal rise so far, for about as long, at another time too? (What comes gradually is easily found once and missed
+    the next time.)"""
+    n = j - i + 1
+    m = max(1, n // 4)
+    v = np.add.reduceat(y, np.arange(0, len(y), m))[:len(y) // m] / m
+    base = float(np.median(np.r_[y[max(0, i - 2 * n):i], y[j + 1:j + 1 + 2 * n]]))
+    up = way * (v - base) >= LIKE * size
+    up[max(0, (i - n) // m):(j + n) // m + 1] = False
+    edge = np.flatnonzero(np.diff(np.r_[0, up.astype(np.int8), 0]))
+    long = edge[1::2] - edge[::2]
+    return bool(np.any((long >= max(1, n // m // 3)) & (long <= 3 * max(4, n // m))))
+
+
 def _even(starts: List[int]) -> bool:
     """Do they come at one beat?"""
     d = np.diff(np.sort(starts))
@@ -306,8 +354,7 @@ Found = Tuple[float, int, int, float, int, int]             # spreads, first, la
 
 
 def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, Any]]:
-    """[{i, j (first and last sample of the event), z (in spreads of what is usually left), step (its size), times (how many like it,
-    itself with them)}], the strongest first. `y`: finite samples in time order; `holes`: the places a time without samples comes before."""
+    """[{i, j (first and last sample of the event), z (in spreads of what is usually left), step (its size), way (1 up, -1 down)}], the strongest first. `y`: finite samples in time order; `holes`: the places a time without samples comes before."""
     y = np.asarray(y, dtype=np.float64)
     n = len(y)
     if n < 64:
@@ -322,6 +369,8 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
     bar = math.sqrt(2 * math.log(n)) + BAR                    # noise alone, over every place and length, stays under it
     longest = int(LONGEST * n)
     moves = _spread(np.concatenate([np.diff(u) for u in parts]))
+    noise = _spread(np.concatenate([u[1:-1] - 0.5 * (u[:-2] + u[2:]) for u in parts])) / math.sqrt(1.5)       # (of one sample; no slope is in it)
+    step = min(moves, 2.2 * noise)                            # from one sample to the next, whatever slope it is on (a walk's is its own step)
     far = max(4, n // 40)                                     # a prediction from farther sees the event itself wherever it looks, in a short recording
     found: List[Found] = []
 
@@ -390,11 +439,35 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         return float(d[k] - np.median(np.delete(d, k))) if len(d) > 2 else 0.0
 
     def sharp(q: Found) -> bool:                             # in and out from one sample to the next, by as much: no corner of a ramp
-        i, j, least_ = q[1], q[2], max(0.6 * q[3], 4 * moves)
+        i, j, least_ = q[1], q[2], max(0.6 * q[3], 4 * step)
         if i < 1 or j + 2 > n:
             return False
         a, b = jump(i), jump(j + 1)
-        return abs(a) >= least_ and abs(b) >= least_ and abs(a + b) <= 0.25 * q[3] + 5 * moves
+        if abs(a) < least_ or abs(b) < least_ or abs(a + b) > 0.25 * q[3] + 5 * step:
+            return False
+        off = 0.2 * q[3] + 3.5 * noise                       # (and the sample beside it is where the signal was, not on the way)
+        for at, side in ((i - 1, y[max(0, i - 6):i - 1]), (j + 2, y[j + 2:j + 7])):
+            if len(side) and abs(float(y[i - 1 if at < i else j + 1] - np.median(side))) > off and abs(jump(at)) > 0.5 * off:
+                return False
+        return True
+
+    def quick(q: Found) -> bool:
+        """It came and went in a small part of the time it lasted, or stood at one level most of it: not a stroke, that is on its way
+        up or down all along."""
+        i, j, way, m = q[1], q[2], q[5], q[2] - q[1] + 1
+        if m < 4:
+            return False
+        base = float(np.median(np.r_[y[max(0, i - 2 * m):max(0, i - m // 2)], y[j + 1 + m // 2:j + 1 + 2 * m]]))
+        far = max(q[3], way * (float(np.median(y[i + m // 3:j + 1 - m // 3])) - base))       # (a prediction from the slopes beside a stroke says less)
+
+        def by(r: int) -> float:
+            """The farthest it goes in `r` samples on its way in, and on its way out: the lesser."""
+            a, b = np.arange(max(0, i - r - 1), i + 1), np.arange(max(0, j - r), min(n, j + 2))
+            return min(float(np.max(way * (y[np.minimum(a + r, n - 1)] - y[a]))), float(np.max(-way * (y[np.minimum(b + r, n - 1)] - y[b]))))
+        if by(m // 4) >= 0.68 * far:
+            return True
+        k = m // 8
+        return k > 0 and by(m // 3) >= 0.68 * far and min(way * (float(np.mean(y[c - k:c + k + 1])) - base) for c in (i + m // 4, j - m // 4)) >= 0.88 * far
 
     def ends(q: Found) -> Tuple[int, int]:
         """The samples it left at and came back after, where it did either from one sample to the next: a prediction over
@@ -421,6 +494,10 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
     for q in found:                                          # (each once: a part of a long one is found too)
         if all(q[5] != o[5] or q[1] > o[2] or q[2] < o[1] for o in each):
             each.append(q)
+    # (what a prediction leaves beside an event, the other way: it begins where that one ends, is weaker and breaks off gradually)
+    first, last = np.array([q[1] for q in each]), np.array([q[2] for q in each])
+    way_, z_ = np.array([q[5] for q in each]), np.array([q[0] for q in each])
+    each = [q for q in each if not np.any((way_ != q[5]) & (0.9 * z_ > q[0]) & ((np.abs(first - q[2] - 1) <= 1) | (np.abs(last + 1 - q[1]) <= 1))) or sharp(q) or quick(q)]
     size_, way_, long_ = np.array([q[3] for q in each]), np.array([q[5] for q in each]), np.array([q[2] - q[1] + 1 for q in each])
 
     def between(q: Found) -> bool:
@@ -433,13 +510,12 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             out.append(q)
         if len(out) >= MOST:
             break
-    return _news(y, parts, out, sharp, bar, jumps_at, jumps)
+    return _news(y, parts, out, sharp, quick, noise, bar, jumps_at, jumps)
 
 
-def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, bar: float, jumps_at: np.ndarray, jumps: np.ndarray) -> List[Dict[str, Any]]:
+def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick, noise: float, bar: float, jumps_at: np.ndarray, jumps: np.ndarray) -> List[Dict[str, Any]]:
     """Of what left and came back, what is rare in this signal, and no part of a larger move beside it."""
     n = len(y)
-    noise = _spread(np.concatenate([np.diff(u) for u in parts])) / math.sqrt(2)
     said: List[Dict[str, Any]] = []
     for q in out:
         if q[0] < bar:
@@ -450,7 +526,10 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, bar: 
         if sum(o[2] - o[1] + 1 for o in like) > LONGEST * n or len(like) > (n * BUSY if brief else MANY) or len(alike) > MANY // 3 and _even([o[1] for o in alike]) and not brief:
             continue                                         # it is how the signal works
         # what comes and goes gradually again and again is a stroke; and once, it is back at the level it left
-        if not sharp(q) and (len(alike) > 1 or not _returns(y, q[1], q[2], 0, 0.4 * q[3], noise)):
+        cut = sharp(q)
+        i, j = (q[1], q[2]) if cut else _feet(y, q[1], q[2], 0.15 * q[3] + 3 * noise)
+        if not _back(y, parts, i, j, q[3]) or not cut and (not quick(q) and (len(alike) > 1 or _elsewhere(y, i, j, q[3], q[5]))
+                                                           or not _returns(y, i, j, 0, 0.4 * q[3], noise)):
             continue
         mask = np.zeros(n, dtype=bool)
         for o in like:
@@ -472,8 +551,8 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, bar: 
         if count > BUSY * n:
             continue
         others = mask.copy()
-        others[max(0, q[1] - 1):q[2] + 2] = False
-        if not _alone(y, parts, q[1], q[2], q[3], sharp(q), others):
+        others[max(0, i - 1):j + 2] = False
+        if not _alone(y, parts, i, j, q[3], cut, others):
             continue
-        said.append({"z": q[0], "i": q[1], "j": q[2], "step": q[3], "times": len(alike)})
+        said.append({"z": q[0], "i": q[1], "j": q[2], "step": q[3], "way": q[5]})
     return said
