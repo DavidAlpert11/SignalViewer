@@ -136,7 +136,8 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
     step = float(np.median(steps)) if len(steps) else 0.0
     far = np.flatnonzero(steps > max(8 * step, 0.5)) + 1 if step > 0 else np.zeros(0, int)
     out: List[dict] = []
-    for e in stands_out.events(y, far):
+    found = stands_out.events(y, far)                        # the strongest first
+    for e in sorted(found, key=lambda e: e["i"]):
         i, j = e["i"], min(e["j"], len(y) - 1)
         if not inside(float(t[i]), float(t[j])):
             continue
@@ -148,6 +149,8 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
         if abs(y[j] - y[i]) > e["step"]:                     # it goes on moving inside: where it jumped to is what is said
             k = i
         brief = j - i < 32 and (j == i or float(t[j] - t[i]) <= 0.25)
+        if brief and sum(f["kind"] == "spike" for f in out) >= 5:        # (the first five say it)
+            continue
         out.append({"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[j]), "value": float(y[k]), "level": level, "score": e["z"]})
     return out
 

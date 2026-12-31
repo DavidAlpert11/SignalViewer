@@ -9,7 +9,7 @@ sample beside; a smooth line or a wave: a parabola). Two readings of the same ki
          of any length - it left and came back.
   box    a short stretch (up to 48 samples) against the sides around it: what one edge alone cannot see.
 
-It is news only when it is rare: a signal that does the like four times over is working so (a square wave, a chirp, a
+It is news only when it is rare: a signal that does the like six times over is working so (a square wave, a chirp, a
 vibration). A level that changed and stayed is not this finder's (svcore/worth_knowing.py)."""
 import math
 from concurrent.futures import ThreadPoolExecutor
@@ -24,7 +24,8 @@ EDGES = ((0, 1), (0, 4), (0, 16), (0, 32), (1, 2), (1, 6), (1, 16), (2, 3), (2, 
 SIDES = ((1, 1), (1, 4), (1, 16), (1, 32), (3, 2), (3, 4), (3, 8), (3, 16))         # (even orders are the odd ones: the sides are alike)
 BOXES = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48)
 LONGEST = 0.2               # of the recording: more is how it was then, not an event
-MANY = 3                    # the like of it more often than this: how the signal works
+MANY = 5                    # the like of it more often than this: how the signal works
+BRIEF = 8                   # samples: a glitch this short is news a little more often
 BAR = 2.1                   # spreads over what noise alone reaches
 BUSY = 0.01                 # of the samples: a signal that leaves its neighbours this far this often is moving, not failing
 LIKE = 0.6                  # "the like of it": this much of its size
@@ -79,7 +80,8 @@ def _returns(y: np.ndarray, i: int, j: int, side: int, least: float) -> bool:
             return False
         ways.append([mean - float(_ahead(p, len(part), n) @ part) for p in range(2 if len(part) > 2 else 1)])
     # held level or going on along a line: whichever it is, it is read the same way on both sides
-    return any(a * b > 0 and min(abs(a), abs(b)) > least for a, b in zip(*ways))
+    # (and by not much less on one side: a glitch on top of a level that changed did not come back)
+    return any(a * b > 0 and min(abs(a), abs(b)) > max(least, 0.35 * max(abs(a), abs(b))) for a, b in zip(*ways))
 
 
 def _apply(y: np.ndarray, w: np.ndarray, run: Optional[np.ndarray] = None) -> np.ndarray:
@@ -254,7 +256,10 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
                 j = i + 1
                 while j < len(at) and at[j] - at[i] <= longest:
                     # back the same way: an opposite jump of a like size
-                    if v[j] * v[i] < 0 and abs(v[i] + v[j]) <= like + 0.06 * max(abs(v[i]), abs(v[j])):
+                    # (or back to the level it left, though the way in was not the way out: a transient on its way in)
+                    near = like + 0.06 * max(abs(v[i]), abs(v[j]))
+                    if v[j] * v[i] < 0 and (abs(v[i] + v[j]) <= near or
+                                            abs(float(np.median(y[max(0, at[i] - 4):at[i]])) - float(np.median(y[at[j]:at[j] + 4]))) <= near):
                         found.append((float(z[i] + z[j]) / math.sqrt(2), int(at[i]), int(at[j]) - 1, float((abs(v[i]) + abs(v[j])) / 2), half))
                     j += 1
                     if j - i > 64:                             # (as many jumps between: it is how the signal works)
@@ -314,4 +319,4 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         return count > BUSY * n
 
     return [{"z": q[0], "i": q[1], "j": q[2], "step": q[3]} for q in out
-            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= MANY and lone(q) < 2 and not busy(q)]
+            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= (BRIEF if q[2] - q[1] < BRIEF else MANY) and lone(q) < 2 and not busy(q)]
