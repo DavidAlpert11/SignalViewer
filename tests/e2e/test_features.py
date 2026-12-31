@@ -159,7 +159,8 @@ def set_language(pg, lang):
     in that language."""
     pg.click(".topbar [aria-label='Settings'], .topbar [aria-label='הגדרות']")
     pg.locator(".dialog.settings [role='radio']", has_text="עברית" if lang == "he" else "English").click()
-    pg.wait_for_function(f"window.__sv.state().lang === '{lang}'")
+    # chosen is not yet drawn: the Hebrew words are a chunk of their own (UR23), and until it arrives the screen is still in English
+    pg.wait_for_function(f"window.__sv.state().lang === '{lang}'" + (" && window.__sv.state().heLoaded" if lang == "he" else ""))
     pg.keyboard.press("Escape")
     pg.wait_for_selector(".dialog.settings", state="detached")
 
