@@ -86,6 +86,26 @@ def test_a_track_is_never_drawn_under_the_ground():
     assert heights_read(t, 0 * t, 0 * t, t)["ref"] == "msl"
 
 
+def test_heights_that_begin_at_zero_where_the_ground_is_far_under_the_sea():
+    """Beside the Kinneret, 210 m under the sea: a flight whose heights begin at 0 did not begin 210 m over the lake (M1: the GNC example opened as a
+    plain file was drawn there, "363 m above the ground" beside a plot that says 150). Read as above the start; every other beginning stays."""
+    from app import basemap
+    from app.heightprofile import heights_read
+    if not basemap.available():
+        pytest.skip("no ground heights here")
+    t = np.arange(0, 100, 0.5)
+    lat, lon = 32.80 + t * 1e-5, 35.60 + 0 * t
+    g = float(np.asarray(basemap.ground_at(lat[:1], lon[:1], fetch=False))[0])
+    assert g < -200
+    up = np.minimum(1.5 * t, 100)
+    for first in (0.3, -2.0, 4.9):
+        h = heights_read(t, lat, lon, first + up)
+        assert h["ref"] == "home" and h["under"] == 0 and h["base"] == pytest.approx(g, abs=1), first
+    for first in (8.0, 120.0, g, g + 3):                       # begins higher, or at the lake's own height: above the sea, as written
+        assert heights_read(t, lat, lon, first + up)["ref"] == "msl", first
+    assert heights_read(t, 31.9 + 0 * t, 34.3 + 0 * t, 0.3 + up)["ref"] == "msl"      # over the open sea the two are one, and nothing is changed
+
+
 def test_control_and_actuators_alone(tmp_path, way):
     """07 and 08: no place in the recording - each stage it has is judged by itself, what it has not is said."""
     s, t0 = way["stuck"]
