@@ -3241,24 +3241,32 @@ def _wait_to_begin(key: str, begin: Dict[str, Any]) -> str:
     """Waits. "go": it is time (or *Start now*); "back": taken back, by its lock or by the list; "gone": the study is not there any more -
     its lock is somebody else's, or away for longer than a drive that comes back as the computer wakes."""
     came, away, job = None, None, _ENTRY[key]["id"]
-    while _BEGINS[key] is None and came is None and jobs.begin_said(job) is None:
-        outside.sleep(begins.LOOK_S)
+    while True:
+        begins_now = came is not None or _BEGINS[key] is not None or jobs.begin_said(job) is not None
+        if not begins_now or away is not None:
+            outside.sleep(begins.LOOK_S)
         lost = study_lock.lost(key)
         away = None if lost is None else outside.tick() if away is None else away
-        if lost == "other" or away is not None and outside.tick() - away > begins.GONE_S:
-            break
-        came = begins.come(begin) if lost is None else None
-    with _LIST_LOCK:
-        said = _BEGINS.pop(key)
-        # (asked a last time: a *Cancel* of this moment is a cancel, not a round that is stopped)
-        if said not in (None, "go_on") or jobs.begin_said(job) == "never" or study_lock.stop_asked(key) in ("after", "now"):
-            return "back"
-        if study_lock.lost(key):
-            return "gone"
-        e = _ENTRY[key]
-        e.update(began=outside.now(), begin=None, **({"after": {"name": begin["name"], "how": came.get("how")}} if came and begin.get("after") else {}))
-        jobs.write(e)
-    return "go"
+        given_up = lost == "other" or away is not None and outside.tick() - away > begins.GONE_S
+        if not begins_now and not given_up:
+            came = begins.come(begin) if lost is None else None
+            continue
+        with _LIST_LOCK:
+            # (asked a last time: a *Cancel* of this moment is a cancel, not a round that is stopped)
+            if _BEGINS[key] not in (None, "go_on") or jobs.begin_said(job) == "never" or study_lock.stop_asked(key) in ("after", "now"):
+                _BEGINS.pop(key)
+                return "back"
+            lost = study_lock.lost(key)
+            if lost is not None and given_up:
+                _BEGINS.pop(key)
+                return "gone"
+            if lost is None and begins_now:
+                _BEGINS.pop(key)
+                e = _ENTRY[key]
+                e.update(began=outside.now(), begin=None, **({"after": {"name": begin["name"], "how": came.get("how")}} if came and begin.get("after") else {}))
+                jobs.write(e)
+                return "go"
+        # (its drive went away as its time came, or came back as it was given up: it waits on)
 
 
 def _run_asked(key: str, ask: Dict[str, Any], said: Dict[str, Any], measure_fn: Optional[Measure]) -> int:
