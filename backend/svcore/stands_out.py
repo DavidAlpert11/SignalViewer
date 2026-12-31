@@ -14,7 +14,7 @@ vibration). A level that changed and stayed is not this finder's (svcore/worth_k
 import math
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import numpy as np
 from scipy.signal import oaconvolve
@@ -330,6 +330,13 @@ def _feet(y: np.ndarray, i: int, j: int, near: float) -> Tuple[int, int]:
     return i, j
 
 
+def _away_all(y: np.ndarray, i: int, j: int, size: float, way: int) -> bool:
+    """Is its middle away - not only its ends, the slopes of two others that it lies between?"""
+    n = j - i + 1
+    k = max(4, n // 4)
+    return way * (float(np.median(y[i + n // 3:j + 1 - n // 3])) - float(np.median(np.r_[y[max(0, i - k):i], y[j + 1:j + 1 + k]]))) >= 0.5 * size
+
+
 def _elsewhere(y: np.ndarray, i: int, j: int, size: float, way: int) -> bool:
     """Does the signal rise so far, for about as long, at another time too? (What comes gradually is easily found once and missed
     the next time.)"""
@@ -354,7 +361,8 @@ Found = Tuple[float, int, int, float, int, int]             # spreads, first, la
 
 
 def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, Any]]:
-    """[{i, j (first and last sample of the event), z (in spreads of what is usually left), step (its size), way (1 up, -1 down)}], the strongest first. `y`: finite samples in time order; `holes`: the places a time without samples comes before."""
+    """[{i, j (first and last sample of the event), z (in spreads of what is usually left), step (its size), way (1 up, -1 down), times (how
+    many like it, itself with them), of (which of the things that came it is)}], the strongest first. `y`: finite samples in time order; `holes`: the places a time without samples comes before."""
     y = np.asarray(y, dtype=np.float64)
     n = len(y)
     if n < 64:
@@ -494,10 +502,16 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
     for q in found:                                          # (each once: a part of a long one is found too)
         if all(q[5] != o[5] or q[1] > o[2] or q[2] < o[1] for o in each):
             each.append(q)
-    # (what a prediction leaves beside an event, the other way: it begins where that one ends, is weaker and breaks off gradually)
     first, last = np.array([q[1] for q in each]), np.array([q[2] for q in each])
     way_, z_ = np.array([q[5] for q in each]), np.array([q[0] for q in each])
-    each = [q for q in each if not np.any((way_ != q[5]) & (0.9 * z_ > q[0]) & ((np.abs(first - q[2] - 1) <= 1) | (np.abs(last + 1 - q[1]) <= 1))) or sharp(q) or quick(q)]
+
+    def ghost(q: Found) -> bool:
+        """What a prediction leaves inside a stronger event, or beside it, the other way: beside, it breaks off gradually."""
+        more = (way_ != q[5]) & (0.9 * z_ > q[0])
+        if np.any(more & (first <= q[1]) & (last >= q[2])):
+            return True
+        return bool(np.any(more & ((np.abs(first - q[2] - 1) <= 2) | (np.abs(last + 1 - q[1]) <= 2)))) and not (sharp(q) or quick(q))
+    each = [q for q in each if not ghost(q)]
     size_, way_, long_ = np.array([q[3] for q in each]), np.array([q[5] for q in each]), np.array([q[2] - q[1] + 1 for q in each])
 
     def between(q: Found) -> bool:
@@ -516,20 +530,28 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
 def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick, noise: float, bar: float, jumps_at: np.ndarray, jumps: np.ndarray) -> List[Dict[str, Any]]:
     """Of what left and came back, what is rare in this signal, and no part of a larger move beside it."""
     n = len(y)
-    said: List[Dict[str, Any]] = []
+    news: List[Tuple[Found, List[Found], int]] = []
     for q in out:
         if q[0] < bar:
             continue
         like = [o for o in out if o[3] >= LIKE * q[3] and o[0] >= 0.7 * bar]
-        alike = [o for o in like if o[5] == q[5] and o[3] * LIKE <= q[3]]
+        alike = [o for o in like if o[5] == q[5] and o[3] * LIKE <= q[3] and min(o[2] - o[1], q[2] - q[1]) + 2 >= 0.4 * max(o[2] - o[1], q[2] - q[1])]
         brief = q[2] - q[1] < BRIEF
-        if sum(o[2] - o[1] + 1 for o in like) > LONGEST * n or len(like) > (n * BUSY if brief else MANY) or len(alike) > MANY // 3 and _even([o[1] for o in alike]) and not brief:
+        # (each time it came, by its jumps alone: one that is missed among the like of it would be a wrong count)
+        size = np.abs(jumps) >= LIKE * q[3]
+        size &= np.abs(jumps) * LIKE <= q[3]
+        p, up = jumps_at[size], jumps[size] * q[5] > 0
+        long = np.diff(p)[up[:-1] & ~up[1:]] if len(p) > 1 else np.zeros(0, int)
+        long = long[(3 * long + 4 >= q[2] - q[1] + 1) & (long <= 3 * (q[2] - q[1] + 1) + 4)]
+        alike += [o for o in like if o not in alike and o[5] == q[5] and np.any(np.abs(p[:-1][up[:-1] & ~up[1:]] - o[1]) <= 1)]      # (its own size read low)
+        times = max(len(alike), len(long))
+        if max(int(long.sum()), sum(o[2] - o[1] + 1 for o in like)) > LONGEST * n or max(times, len(like)) > (n * BUSY if brief else MANY) or len(alike) > MANY // 3 and _even([o[1] for o in alike]) and not brief:
             continue                                         # it is how the signal works
         # what comes and goes gradually again and again is a stroke; and once, it is back at the level it left
         cut = sharp(q)
         i, j = (q[1], q[2]) if cut else _feet(y, q[1], q[2], 0.15 * q[3] + 3 * noise)
         if not _back(y, parts, i, j, q[3]) or not cut and (not quick(q) and (len(alike) > 1 or _elsewhere(y, i, j, q[3], q[5]))
-                                                           or not _returns(y, i, j, 0, 0.4 * q[3], noise)):
+                                                           or not _away_all(y, i, j, q[3], q[5]) or not _returns(y, i, j, 0, 0.4 * q[3], noise)):
             continue
         mask = np.zeros(n, dtype=bool)
         for o in like:
@@ -550,9 +572,19 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick
             count += int((off & ~mask[c + 1:c + 1 + len(off)]).sum())
         if count > BUSY * n:
             continue
-        others = mask.copy()
+        others = np.zeros(n, dtype=bool)                     # (a larger one beside it is no other: it is what this one is left of)
+        for o in alike:
+            others[max(0, o[1] - 1):o[2] + 2] = True
         others[max(0, i - 1):j + 2] = False
         if not _alone(y, parts, i, j, q[3], cut, others):
             continue
-        said.append({"z": q[0], "i": q[1], "j": q[2], "step": q[3], "way": q[5]})
-    return said
+        news.append((q, alike, times))
+    # one of them is news: the others are the same thing, whatever each would be by itself
+    said: List[Dict[str, Any]] = []
+    kept: Set[Tuple[int, int]] = set()
+    for k, (q, alike, times) in enumerate(news):
+        for o in [q, *alike]:
+            if (o[1], o[2]) not in kept:
+                kept.add((o[1], o[2]))
+                said.append({"z": o[0], "i": o[1], "j": o[2], "step": o[3], "way": o[5], "times": times, "of": k})
+    return sorted(said, key=lambda e: -e["z"])

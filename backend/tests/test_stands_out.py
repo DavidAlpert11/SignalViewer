@@ -36,6 +36,15 @@ def test_a_planted_fault_is_found_at_every_length(kind, length):
     assert any(T[a] - 1 <= f["a"] <= T[a + length - 1] + 1 for f in got), got
 
 
+def _log(r, a, b):
+    return float(np.exp(r.uniform(np.log(a), np.log(b))))
+
+
+def _answer(u, zeta, period):
+    u, w, k = np.maximum(u, 0), 2 * np.pi / period, np.sqrt(1 - zeta * zeta)
+    return 1 - np.exp(-zeta * w * u) * (np.cos(w * k * u) + zeta / k * np.sin(w * k * u))
+
+
 def _quiet(kind, r):
     e = r.standard_normal(len(T))
     if kind in ("noise", "walk", "wave"):
@@ -56,16 +65,63 @@ def _quiet(kind, r):
         return 6.0 * (np.cumsum(r.random(len(T)) < 0.02) % 2) + 0.1 * e
     if kind == "drift":
         return 30 * (T / 60) ** 2 + 0.5 * e
+    if kind == "answer":                                       # 10 -> 110 and it stays, by a second-order system
+        return _answer(T - r.uniform(8, 50), r.uniform(0.2, 0.7), _log(r, 0.1, 5)) * 100 + 10 + 0.5 * e
+    if kind == "two answers":
+        a, z, p = r.uniform(8, 40), r.uniform(0.2, 0.7), _log(r, 0.1, 5)
+        return 100 * (_answer(T - a, z, p) + r.choice([-0.6, 0.8]) * _answer(T - a - r.uniform(0.3, 12), z, p)) + 0.5 * e
+    if kind == "start-up":
+        u = np.maximum(T - 4, 0)
+        return 100 * (1 - np.exp(-u) * np.cos(2 * np.pi * u / _log(r, 0.4, 2))) * (u > 0) + 0.5 * e
+    if kind == "swing that ends":
+        return np.where(T < r.uniform(15, 45), np.sin(2 * np.pi * _log(r, 0.7, 4) * T), 0) + 0.05 * e
+    if kind == "strokes":
+        return sum(20 * np.exp(-0.5 * ((T - c) / 0.24) ** 2) for c in (np.arange(3) + r.uniform(0.3, 0.7, 3)) * 18 + 3) + 0.2 * e
     if kind == "transients":
         return 20 * np.exp(-T / 0.5) + 20 * np.maximum(T - 58.5, 0) + 0.2 * e
     return e * np.where(T < 27, 0.3, 2.0)                      # the noise of another phase
 
 
 @pytest.mark.parametrize("kind", ["noise", "walk", "wave", "steps", "square", "ramps", "chirp", "pwm", "quantised", "telegraph",
-                                  "drift", "transients", "phases"])
+                                  "drift", "transients", "phases", "answer", "two answers", "start-up", "swing that ends", "strokes"])
 def test_a_quiet_signal_has_no_event(kind):
-    for seed in range(4):
+    """An ordinary answer to a step was "jumped to 91.2 and back" in every recording of one kind (100 Hz, zeta 0.6)."""
+    for seed in range(12 if kind in ("answer", "two answers", "start-up", "swing that ends", "strokes") else 4):
         assert _found(_quiet(kind, np.random.default_rng(seed))) == [], seed
+
+
+@pytest.mark.parametrize("times,length", [(3, 50), (4, 50), (3, 1), (12, 1), (12, 40)])
+def test_what_comes_again_and_again_is_said_with_how_often(times, length):
+    """Three faults of a second, and nine glitches of a sample, were nothing: they hid each other."""
+    for seed in range(4):
+        r = np.random.default_rng(seed)
+        y = 5 + r.standard_normal(len(T))
+        at = np.linspace(260, 2600, times).astype(int) + r.integers(0, 100, times)
+        for a in at:
+            y[a:a + length] += 30
+        got = _found(y)
+        assert {f["times"] for f in got} == {times} and got[0]["a"] == T[at[0]] and len(got) == min(times, 5), (seed, got)
+
+
+@pytest.mark.parametrize("length", [1, 50])
+def test_a_fault_on_a_signal_whose_level_changes_is_found(length):
+    for seed in range(4):
+        r = np.random.default_rng(seed)
+        y = 0.3 * r.standard_normal(len(T)) + np.select([T < 14, T < 30, T < 47], [0.0, 12.0, 3.0], -5.0)
+        y[1100:1100 + length] += 4.5
+        assert [f["a"] for f in _found(y)] == [T[1100]], seed
+
+
+@pytest.mark.parametrize("n", [300, 600, 1200])
+def test_a_fault_is_found_in_a_short_recording(n):
+    """Of 5 % of its length and more, 15 times the noise: none was, under 1800 samples."""
+    for share in (0.05, 0.1, 0.15):
+        for seed in range(4):
+            r = np.random.default_rng(seed)
+            y, a = 5 + r.standard_normal(n), int(r.integers(0.1 * n, 0.7 * n))
+            y[a:a + int(share * n)] += 15
+            got = [f for f in scan("x", T[:n], y, False) if f["kind"] in ("dip", "spike")]
+            assert len(got) == 1 and got[0]["a"] == T[a], (share, seed, got)
 
 
 def test_a_long_signal_is_read_in_blocks_and_says_the_same():
@@ -85,6 +141,15 @@ def test_a_wave_is_news_when_it_changes_not_when_it_goes_on():
     late = 0.05 * r.standard_normal(len(T)) + np.where(T > 30, np.sin(2 * np.pi * 0.7 * T), 0.0)
     begins = oscillation("x", T, late, {"anyOsc": 30.0})
     assert begins and "steady" not in begins["vals"] and 25 <= begins["t"] <= 35, begins
+
+
+@pytest.mark.parametrize("a,b", [(0, 30), (0, 22), (20, 45), (25, 35), (30, 60)])
+def test_a_swing_is_said_where_it_swings(a, b):
+    """One that ended at 30 s was said "at 30 s", over the thirty seconds after it."""
+    y = 0.05 * np.random.default_rng(1).standard_normal(len(T)) + np.where((T >= a) & (T < b), np.sin(2 * np.pi * 0.7 * T), 0.0)
+    got = oscillation("x", T, y, {"anyOsc": 30.0})
+    assert got["spans"][0] == pytest.approx([a, b], abs=0.7) and got["t"] == got["spans"][0][0], got
+    assert got["vals"]["pp"] == pytest.approx(2.0, rel=0.1)                # its size there, not spread over the whole recording
 
 
 def test_a_long_signal_is_not_held_several_times_over():

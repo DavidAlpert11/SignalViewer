@@ -22,6 +22,19 @@ def _span(y: np.ndarray) -> float:
     return float(hi - lo)
 
 
+def _span_of_all(Y: Sequence[np.ndarray]) -> float:
+    """`_span` of all the signals' samples as one, exactly - and one signal's copy at a time."""
+    total = sum(len(y) for y in Y)
+    at = 0.005 * (total - 1)
+    k = int(at)
+    ends = []
+    for way in (1, -1):
+        low = np.concatenate([way * np.partition(way * np.asarray(y, dtype=float), min(len(y) - 1, k + 1))[:k + 2] for y in Y]) * way
+        low = np.partition(low, k + 1)
+        ends.append(way * float(low[k] + (low[k + 1] - low[k]) * (at - k)))
+    return ends[1] - ends[0]
+
+
 def stopped(t: np.ndarray, c: np.ndarray, y: np.ndarray, usual: float = 0.0) -> Optional[Dict[str, Any]]:
     """The longest stretch in which `y` stood still although its command had gone elsewhere: {t0, t1, v (where it stands), err
     (how far its command went from it), end (to the end of the recording)}. Still: within its own noise and a hundredth of its
@@ -195,7 +208,7 @@ def odd_one(t: np.ndarray, Y: Sequence[np.ndarray]) -> Optional[Dict[str, Any]]:
         c = np.zeros(n + 1)
         np.cumsum(y, out=c[1:])
         S[q] = (c[hi] - c[lo]) / (hi - lo)
-    span = max(_span(np.asarray(y)) for y in Y)
+    span = _span_of_all(Y)                                # (of all of them together: how far apart they stand is the scale of one that left)
     t, n = t[i], len(i)
     each = []
     for q in range(m):

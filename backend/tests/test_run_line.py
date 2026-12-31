@@ -57,6 +57,9 @@ def test_the_line_says_what_when_and_in_which_mode_and_what_was_looked_at(tmp_pa
     assert a["short"] == a["head"].split(", in ")[0] + ", in \u2068STEADY\u2069"          # one short line: the finding alone, no full stop
     assert (a["signal"], a["n"]) == ("p_out", 1) and a["t0"] == pytest.approx(70, abs=0.05)
     assert a["lead"].startswith("Looked at 2 of 2 signals") and "Not looked for" in a["lead"]
+    # what is skipped is said (finding 6 of the reading of 2026-12-31): the ends, a state, one that holds, one away too long
+    for lang, words in (("en", ("first or last 5 %", "a few whole numbers", "often repeats its value", "over a fifth")), ("he", ("5% הראשונים או האחרונים", "מספרים שלמים", "על אותו ערך", "מחמישית"))):
+        assert all(x in line(s, rid, lang)["looked"] for x in words)
     assert a["brief"] == "" and a["looked"] == a["lead"]              # the screen's line: what was looked at only when nothing else is said
     assert "עבר מ" in line(s, rid, "he")["head"]
 

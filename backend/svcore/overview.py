@@ -144,16 +144,15 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
     step = usual_step(t) if len(t) > 1 else 0.0
     far = np.flatnonzero(np.diff(t) > max(8 * step, 0.5)) + 1 if step > 0 else np.zeros(0, int)
     found = [{**e, "j": min(e["j"], len(y) - 1)} for e in stands_out.events(y, far)]                        # the strongest first
-    found = [e for e in found if inside(float(t[e["i"]]), float(t[e["j"]]))]
     out: List[dict] = []
-    while found:
-        top = found[0]
-        like = [e for e in found if e["way"] == top["way"] and min(e["step"], top["step"]) >= stands_out.LIKE * max(e["step"], top["step"])
-                and min(e["j"] - e["i"], top["j"] - top["i"]) + 2 >= 0.4 * max(e["j"] - e["i"], top["j"] - top["i"])]
-        found = [e for e in found if not any(e is o for o in like)]
+    for one in dict.fromkeys(e["of"] for e in found):
+        like = [e for e in found if e["of"] == one]
+        if not any(inside(float(t[e["i"]]), float(t[e["j"]])) for e in like):
+            continue
         mid = sorted(like, key=lambda e: e["j"] - e["i"])[len(like) // 2]
         brief = mid["j"] - mid["i"] < 32 and (mid["j"] == mid["i"] or float(t[mid["j"]] - t[mid["i"]]) <= 0.25)
         first = min(like, key=lambda e: e["i"])
+        times = max(len(like), like[0]["times"])
         for e in [first, *(o for o in like if o is not first)][:FLAGS_ALIKE]:
             i, j = e["i"], e["j"]
             sharp = i > 0 and abs(y[i] - y[i - 1]) >= 0.6 * e["step"]
@@ -165,7 +164,7 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
                 k = i
             end = j if brief or j + 1 >= len(t) else j + 1            # (a dip lasts until the sample that is back)
             out.append({"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[end]), "value": float(y[k]), "level": level, "score": e["z"],
-                        **({"times": len(like)} if len(like) > 1 else {})})
+                        **({"times": times} if times > 1 else {})})
     return sorted(out, key=lambda f: f["a"])
 
 

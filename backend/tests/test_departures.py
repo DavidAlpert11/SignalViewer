@@ -123,18 +123,55 @@ def test_what_the_navigation_did_without_a_gnss_stands_beside_the_loss_and_is_no
     assert not any(i["kind"] == "nav" for i in items)
 
 
-@pytest.mark.parametrize("told", [2, 1])
-def test_what_jumps_right_after_commands_jump_together_answers_them_and_is_no_news(tmp_path, told):
-    """A waypoint switch: two commands jump at once and a signal with no command of its own jumps with them - what was asked.
-    After one command alone it is news (a glitch on one line says nothing was asked of the machine)."""
+@pytest.mark.parametrize("after", [0.1, -0.08, 0.3])
+def test_a_fault_beside_two_commands_that_pulse_is_said(tmp_path, after):
+    """What jumped within half a second of two commands was taken for their answer, and a supply that dipped just then was in no list."""
     r = np.random.default_rng(5)
     cols = {}
-    for k, name in enumerate(("aa", "bb")):
+    for name in ("aa", "bb"):
         cmd, y = _loop(r)
-        if k < told:
-            cmd = cmd + 30 * ((T >= 100) & (T < 100.1))
-        cols |= {name + "_cmd": cmd, name: y}
-    cols["load"] = 1 + r.normal(0, 0.02, T.size) + 1.0 * ((T >= 100.1) & (T < 101.1))
+        cols |= {name + "_cmd": cmd + 30 * ((T >= 100) & (T < 100.2)), name: y}
+    cols["load"] = 12 + r.normal(0, 0.02, T.size) - 4.0 * ((T >= 100 + after) & (T < 101 + after))
     s, rid = _open(tmp_path, cols)
-    said = [q["signals"][-1] for q in departures(s, rid)["items"] if q["kind"] in ("dip", "spike")]
-    assert said == ([] if told == 2 else ["load"]), said
+    first = next(q for q in departures(s, rid)["items"] if q["kind"] in ("dip", "spike"))
+    assert first["signals"] == ["load"] and first["t0"] == pytest.approx(100 + after, abs=0.06)
+
+
+def test_every_column_dropping_out_is_said(tmp_path):
+    """The commands dropped too: the others looked like them (one great jump each) and were called their twins."""
+    r = np.random.default_rng(6)
+    cmd, y = _loop(r)
+    cols = {"pos_cmd": cmd, "pos": y, "vbat": 12 + r.normal(0, 0.05, T.size), "temp": 40 + r.normal(0, 0.1, T.size)}
+    for v in cols.values():
+        v[2000:2010] = 0.0
+    s, rid = _open(tmp_path, cols)
+    top = departures(s, rid)["items"][0]
+    assert {n for q in [top, *top["with"]] for n in q["signals"]} >= {"vbat", "temp"} and top["t0"] == pytest.approx(100.0, abs=0.06), plain(text_of(top))
+
+
+@pytest.mark.parametrize("both", [True, False])
+def test_what_moves_as_a_commanded_signal_is_not_said_twice_but_its_own_fault_is(tmp_path, both):
+    r = np.random.default_rng(7)
+    cmd, y = _loop(r)
+    jump = 3.0 * ((T >= 120) & (T < 120.5))
+    s, rid = _open(tmp_path, {"pos_cmd": cmd + (jump if both else 0), "pos": y + (jump if both else 0), "copy": 2 * y + r.normal(0, 0.02, T.size) + 2 * jump, "x": r.normal(0, 1, T.size)})
+    assert [q["signals"] for q in departures(s, rid)["items"] if q["kind"] in ("dip", "spike")] == ([] if both else [["copy"]])
+
+
+def test_what_comes_again_and_again_says_how_often_and_leads_to_the_first(tmp_path):
+    r = np.random.default_rng(8)
+    y = 5 + r.normal(0, 0.1, T.size)
+    for a in (31.0, 88.0, 140.0):
+        y[(T >= a - 1e-6) & (T < a + 2 - 1e-6)] -= 3
+    s, rid = _open(tmp_path, {"flow": y, "x": r.normal(0, 1, T.size)})
+    for lang, want in (("en", "and came back 3 times, for 2 s the first time, at 31 s"), ("he", "וחזר 3 פעמים, בפעם הראשונה למשך 2 שניות, בשנייה 31")):
+        q = departures(s, rid, lang)["items"][0]
+        assert want in plain(text_of(q, lang)) and q["t0"] == pytest.approx(31.0) and [round(a) for a, _b in q["spans"]] == [31, 88, 140], plain(text_of(q, lang))
+
+
+def test_a_swing_that_ended_is_said_while_it_swung(tmp_path):
+    y = np.random.default_rng(9).normal(0, 0.05, T.size) + np.where(T < 90, np.sin(2 * np.pi * 0.7 * T), 0)
+    s, rid = _open(tmp_path, {"x": y})
+    for lang, want in (("en", "for 90 s (0 – "), ("he", "במשך 90 שניות (0 – ")):
+        q = departures(s, rid, lang)["items"][0]
+        assert want in plain(text_of(q, lang)) and q["t0"] == 0.0 and q["t1"] == pytest.approx(90, abs=1), plain(text_of(q, lang))
