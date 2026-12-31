@@ -280,11 +280,17 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         got = [boxes(x) for x in lengths]
     found += [q for some in got for q in some]
 
+    moves = _spread(np.concatenate([np.diff(u) for u in parts]))
+
+    def sharp(q) -> bool:                                    # in and out from one sample to the next: no corner of a ramp
+        i, j, least_ = q[1], q[2], max(0.6 * q[3], 4 * moves)
+        return 0 < i and j + 1 < n and abs(y[i] - y[i - 1]) >= least_ and abs(y[j + 1] - y[j]) >= least_
+
     out: List[Tuple[float, int, int, float, int]] = []
     for q in sorted(found, key=lambda q: (-q[0], q[2] - q[1])):
         if q[0] < 0.7 * bar:
             break
-        if all(q[1] > o[2] + max(4, o[4]) or q[2] < o[1] - max(4, o[4]) for o in out) and not _corner(y, q[1], q[2]):
+        if all(q[1] > o[2] + max(4, o[4]) or q[2] < o[1] - max(4, o[4]) for o in out) and (sharp(q) or not _corner(y, q[1], q[2])):
             out.append(q)
         if len(out) >= 20:
             break
