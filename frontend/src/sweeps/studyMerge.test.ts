@@ -24,7 +24,7 @@ describe("a study changed here and by another program (E2)", () => {
   it("the engine's marks are not a change of the settings", () => {
     const s = { version: 1, tables: [{ id: "T1", paths: [] }], next: { batch: 4, stop: { target: 1 } } } as Study;
     expect(settingsDiffer(s, { ...s, history: [], next: { batch: 4, stop: { target: 1, target_goal: "min err" } } })).toBe(false);
-    expect(settingsDiffer(s, { ...s, why_different: [{ id: "1" }] })).toBe(false);          // (an answer kept is no setting)
+    expect(settingsDiffer(s, { ...s, why_different: [{ id: "1" }], numbers_used: 8 })).toBe(false);          // (an answer kept is no setting)
     expect(settingsDiffer(s, { ...s, next: { batch: 5, stop: { target: 1 } } })).toBe(true);
   });
 

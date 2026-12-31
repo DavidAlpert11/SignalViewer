@@ -91,6 +91,7 @@ export interface Study extends Extra {
   starred?: Record<string, number[]>;
   /** *Why are they different?*: the answers kept (svcore/which_input.py; the server writes them) */
   why_different?: Record<string, unknown>[];
+  numbers_used?: number;
   /** K6: what the user wrote under the decision: the page for the boss, the report and study-report have it */
   my_conclusion?: string;
   combine?: { mode: "auto" | "minworst" | "pareto"; weights?: Record<string, number> };

@@ -148,6 +148,10 @@ kt, kp, m = pairs["kt"], pairs["kp"], pairs["mass"]
 if [kt, kp, m] in how.get("fails", []): sys.exit("diverged")
 miss = 10 * kt + 0.001 * kp + m + how.get("plus", 0)
 if "seed" in pairs: miss += random.Random("%g %g %g %g" % (kt, kp, m, pairs["seed"])).gauss(0, how.get("noise", 0))
+if how.get("cache"):                     # a program that keeps what it gave by its run number, and gives it again
+    kept = os.path.join(here, "cache_%s.json" % per)
+    if os.path.exists(kept): miss = json.load(open(kept))
+    else: json.dump(miss, open(kept, "w"))
 os.makedirs(out, exist_ok=True)
 with open(os.path.join(out, "result_%s.csv" % per), "w", newline="") as f:
     w = csv.writer(f); w.writerow(["kt", "kp", "mass", "miss"] + (["seed"] if "seed" in pairs else []))
@@ -188,6 +192,18 @@ def test_processes_name_the_input_and_the_study_keeps_it(tmp_path):
     again = W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
     assert len(W.answers(S.load(path))) == 1 and W.answers(S.load(path))[0]["id"] == again["id"]
     assert W.looked(S.load(path), again)["said"]["he"]["head"].endswith("מההבדל")
+
+
+def test_a_program_that_keeps_by_its_run_number_gets_new_numbers_every_time(tmp_path):
+    """Numbers above the rounds', the recordings' and the earlier searches', going on over the batches."""
+    path = _study(tmp_path, cache=True)
+    r = W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
+    assert r["state"] == "done" and r["answer"]["named"] == ["kt"]
+    assert S.load(path).extra[recorded.USED] == 2 + 8
+    r = W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
+    assert r["answer"]["named"] == ["kt"] and S.load(path).extra[recorded.USED] == 2 + 16
+    ran = sorted(int(f.stem.split("_")[1]) for f in tmp_path.glob("cache_*.json"))
+    assert ran == list(range(1, 19))                                   # no number twice
 
 
 def test_processes_a_mixture_fails_and_the_program_changed(tmp_path):

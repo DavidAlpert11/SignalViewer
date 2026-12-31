@@ -1287,6 +1287,7 @@
    "description": "Rule O: a combination that is in two joined tables with other results. With the same results it is counted once, always. Optional."
   },
   "why_different": {"type": "array", "items": {"type": "object"}, "description": "*Why are they different?* (svcore/which_input.py): the answers kept, the newest last - {id, when, table, output, a, b, inputs, state, answer: {verdict, shares, unexplained, named}, sigma, ran, failed, proofs}"},
+  "numbers_used": {"type": "integer", "description": "The highest run number given to a run that is no round's (*Why are they different?*): the next such runs and recordings are numbered above it."},
   "recordings": {
    "type": "array",
    "items": {

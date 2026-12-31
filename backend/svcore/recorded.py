@@ -37,6 +37,7 @@ from svcore import study_lock, sweeps_common
 KEY = "recordings"
 MANY = 20                        # more than this is asked: never a whole round by mistake
 FILES = 50                       # files kept of one run
+USED = "numbers_used"            # the highest run number given to a run that is no round's and is not kept as a recording
 SAME = 1e-6                      # a result is the same within this (of the value)
 Scenarios = Union[str, Sequence[Dict[str, Any]]]
 
@@ -332,10 +333,11 @@ def start(s: studies.Study, runs: List[Run], many: bool = False) -> Dict[str, An
 
 
 def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional[Callable[[Dict[str, Any]], None]] = None,
-        record: bool = True) -> List[Dict[str, Any]]:
+        record: bool = True, fresh: bool = False) -> List[Dict[str, Any]]:
     """The runs, one after another or as many at once as the study runs here; returns what was kept of each.
-    record=False: nothing is kept on the study - what each gave is returned, in the order asked."""
-    job = _job(s, runs, many, record)
+    record=False: nothing is kept on the study - what each gave is returned, in the order asked.
+    fresh=True: numbers no run of the study has had - a program may keep what it gave by {{run_index}}."""
+    job = _job(s, runs, many, record, fresh)
     got: List[Dict[str, Any]] = []
 
     def done(x: Dict[str, Any]) -> None:
@@ -351,7 +353,7 @@ def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional
     return [x for x in look(studies.load(s.path)) if x["id"] in ids]
 
 
-def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True) -> Job:
+def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True, fresh: bool = False) -> Job:
     from svcore import loop
     if not s.path:
         raise L.LauncherError("Save the study first: the runs need its folder.")
@@ -369,11 +371,25 @@ def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True) -> 
     n = 1 + max([int(m[1]) for x in (os.listdir(base) if os.path.isdir(base) else []) if (m := re.fullmatch(r"recorded_(\d+)", x))]
                 + [int(m[1]) for x in kept(s) if (m := re.match(r"(\d+)/", str(x["id"])))], default=0)
     folder = os.path.abspath(os.path.join(base, f"recorded_{n}"))
-    k = 1 + max([int(x.get("run") or 0) for x in kept(s)], default=0)            # their own numbers, on over the presses:
-    # a program that writes `flight_<number>` in one folder never writes over an earlier recording
+    k = _next_number(s, len(runs), fresh)
     job = Job(s.path, folder, [{"id": f"{n}/{k + i}", "run": k + i, "state": "waiting", **r.said()} for i, r in enumerate(runs)], threading.Event(), record=record)
     _JOBS[_key(s)] = job
     return job
+
+
+def _next_number(s: studies.Study, count: int, fresh: bool) -> int:
+    """Their own numbers, on over the presses: a program that writes `flight_<number>` in one folder never writes over an
+    earlier recording. fresh: above the rounds' too, and said on the study, so the next ones go on from there."""
+    with study_lock.writing(s.path):
+        now = studies.load(s.path)
+        had = [int(x.get("run") or 0) for x in kept(now)] + [int(now.extra.get(USED) or 0)]
+        if fresh:
+            had += [studies.run_index(p) or 0 for r in now.history for p in r.proposals]
+        k = 1 + max(had, default=0)
+        if fresh:
+            now.extra[USED] = k + count - 1
+            studies.save(now)
+    return k
 
 
 def _go(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable[[Dict[str, Any]], None]] = None) -> None:

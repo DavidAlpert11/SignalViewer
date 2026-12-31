@@ -523,7 +523,7 @@ def _search(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
         names = next(t for t in s.tables if t.id == p.table).rename
         todo = [recorded.Run(p.table, v, {names.get(c, c): x for c, x in v.items()}, {}, None, {p.output: None}) for v in wanted]
         g.begun.set()
-        out = recorded.run(s, todo, many=True, record=record)
+        out = recorded.run(s, todo, many=True, record=record, fresh=True)
         g.before += len(out)
         if g.stop.is_set() or any(x["state"] == "stopped" for x in out):
             raise Stopped
