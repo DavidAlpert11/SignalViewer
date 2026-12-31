@@ -189,3 +189,4 @@ def test_the_runs_a_person_took_hold_of_stay_when_the_rounds_end_is_heard(pg, tm
         heard()
     pg.wait_for_function("document.querySelectorAll('.rt-table tbody tr[data-n]').length === 2")
     assert pg.locator(".rt-starred").get_attribute("aria-pressed") == "true"
+    pg.unroute_all(behavior="wait")          # an answer still being held here would be cut by the page's end, and blamed on the next test
