@@ -51,7 +51,7 @@ export default function WhyDifferent({ study }: { study: Study }) {
       <div className="fr-bar"><h2>{t("wdTitle")}</h2><span className="fr-gap" /><BackToPicture study={study} /></div>
       {running ? <div className="wd-running" role="status"><progress max={now.count} value={now.done} aria-label={t("wdRunning", { done: fmtInt(now.done, lang), count: fmtInt(now.count, lang) })} />
           <span>{t("wdRunning", { done: fmtInt(now.done, lang), count: fmtInt(now.count, lang) })}</span><button className="btn outline sm wd-stop" onClick={() => { void whyApi.stop().catch(notifyError); }}>{t("wdStop")}</button></div>
-        : shown ? <Answer study={study} x={shown} again={() => { setFresh(""); setScreen(study.tableId, { differ: { sets: [shown.a.set, shown.b.set] } }); }} />
+        : shown ? <><Answer study={study} x={shown} again={() => { setFresh(""); setScreen(study.tableId, { differ: { sets: [shown.a.set, shown.b.set] } }); }} />{shown.state === "only" && plan && !plan.error && <Spread study={study} plan={plan} main />}</>
         : !plan ? <span className="hint">{(mine && now?.error) || t("swReading")}</span>
         : plan.error ? <p className="sw-error">{refusalText(t, plan.error)}</p>
         : <>
@@ -65,7 +65,9 @@ export default function WhyDifferent({ study }: { study: Study }) {
           {plan.said ? <>
             <p className="wd-head">{plan.said[lang === "he" ? "he" : "en"].head}</p>
             {plan.said[lang === "he" ? "he" : "en"].lines.map((x) => <p key={x}>{x}</p>)}
-            <Spread study={study} plan={plan} />
+            {plan.refused && <p className="sw-error">{refusalText(t, plan.refused)}</p>}
+            {plan.count > 0 && !plan.refused && !other && <div className="fr-bar"><button className="btn primary sw-main-act wd-find" disabled={busy} onClick={() => { void find(); }}>{t("wdCheck", { n: fmtInt(plan.count, lang) })}</button>{time && <span className="hint">{time}</span>}</div>}
+            <Spread study={study} plan={plan} main={!plan.count || !!plan.refused || !!other} />
           </> : other ? <div className="fr-bar wd-other" role="status"><span>{t("wdOther", { a: other.a.run_index ?? "–", b: other.b.run_index ?? "–" })}</span>
             <button className="btn outline sm wd-stop" onClick={() => { void whyApi.stop().catch(notifyError); }}>{t("wdStop")}</button></div>
           : plan.refused ? <p className="sw-error">{refusalText(t, plan.refused)}</p>
@@ -76,12 +78,13 @@ export default function WhyDifferent({ study }: { study: Study }) {
 }
 
 /** One input differs: it is the cause; how the change spread is *Where they parted*, of the two recordings. */
-function Spread({ study, plan }: { study: Study; plan: WhyPlan }) {
+function Spread({ study, plan, main }: { study: Study; plan: WhyPlan; main: boolean }) {
   const t = useT();
   const both = plan.a.recording && plan.b.recording ? [plan.a.recording, plan.b.recording] : null;
   const open = () => { void openRecordings(both!, ["A", "B"]).then(() => import("../../compareRuns")).then((m) => m.openWhereTheyParted()).catch(notifyError); };
-  return <div className="fr-bar">{both ? <button className="btn primary sw-main-act wd-parted" onClick={open}>{t("wdParted")}</button>
-    : <button className="btn primary sw-main-act wd-record" onClick={() => { void recordRuns(t, study, [plan.a.set, plan.b.set], "worst", () => saveStudyDialog(t)).catch(notifyError); }}>{t("wdRecord")}</button>}</div>;
+  const cls = main ? "btn primary sw-main-act" : "btn outline";                 // (one black button on the screen)
+  return <div className="fr-bar">{both ? <button className={`${cls} wd-parted`} onClick={open}>{t("wdParted")}</button>
+    : <button className={`${cls} wd-record`} onClick={() => { void recordRuns(t, study, [plan.a.set, plan.b.set], "worst", () => saveStudyDialog(t)).catch(notifyError); }}>{t("wdRecord")}</button>}</div>;
 }
 
 function Answer({ study, x, again }: { study: Study; x: WhyAnswer; again: () => void }) {

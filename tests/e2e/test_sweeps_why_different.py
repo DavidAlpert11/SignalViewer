@@ -118,12 +118,17 @@ def test_why_two_runs_differ(pg, tmp_path):
     _tick(pg, 0, 1)
     pg.locator(".sw-why-two").click()
     pg.wait_for_selector("[data-testid=sw-differ] .wd-record")
-    assert plain(panel.locator(".wd-head").inner_text()) == "Only mass differs: 2 in A, 3 in B"
-    assert not panel.locator(".wd-find").count()
+    assert plain(panel.locator(".wd-head").inner_text()) in ("Only mass differs: 2 in A, 3 in B", "Only mass differs: 3 in A, 2 in B")     # (A: the first ticked)
+    assert "Not checked by running." in panel.inner_text()
+    assert panel.locator(".wd-find").inner_text() == "Check it by running: 2 runs"
+    assert pg.locator(".sw-flow .btn.primary:visible").count() == 1
+    panel.locator(".wd-find").click()
+    pg.wait_for_selector("[data-testid=sw-differ][data-state=only]", timeout=60000)
+    assert "Checked by running" in panel.inner_text()
 
     # in Hebrew: the kept answer again
     pg.locator("[data-testid=sw-differ] .fr-back").click()
-    pg.locator("[data-testid=sw-why-kept] button").first.click()
+    pg.locator("[data-testid=sw-why-kept] button", has_text="angle").first.click()
     pg.wait_for_selector("[data-testid=sw-differ][data-state=done]")
     pg.evaluate("() => window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("document.documentElement.dir === 'rtl'")

@@ -106,7 +106,7 @@ class Design:
         return len(self.inputs) > 1
 
     def count(self) -> int:
-        return len({key(v) for v in [*(c[2] for c in self.checks), *self.mixtures.values()]}) if self.searches else 0
+        return len({key(v) for v in [*(c[2] for c in self.checks), *self.mixtures.values()]})
 
 
 def key(sent: Dict[str, Any]) -> str:
@@ -147,7 +147,7 @@ def design(a: Dict[str, Any], b: Dict[str, Any], order: Sequence[str] = (), link
     if len(inputs) > MOST:
         raise WhyError("too_many", count=len(inputs), most=MOST)
     d = Design(dict(a), dict(b), inputs, list(seeds))
-    if not d.searches:
+    if not inputs or len(inputs) == 1 and inputs[0].chance:          # nothing differs, or only the seed: there is nothing to run
         return d
     d.checks = [("a", 0, dict(a)), ("b", 0, dict(b))]
     if seeds:
@@ -155,6 +155,8 @@ def design(a: Dict[str, Any], b: Dict[str, Any], order: Sequence[str] = (), link
         top = max((v for v in [*pool, a.get(seeds[0]), b.get(seeds[0])] if isinstance(v, (int, float))), default=0)
         more += [int(top) + 1 + i for i in range(SEEDS - 1 - len(more))]
         d.checks += [(side, i + 1, {**x, seeds[0]: v}) for side, x in (("a", a), ("b", b)) for i, v in enumerate(more)]
+    if not d.searches:                  # one input differs: A and B again check it, no mixture
+        return d
     chance = next((i for i in inputs if i.chance), None)
     if chance:
         d.mixtures[(CHANCE, "a")] = _swap(a, b, chance.names)
@@ -251,7 +253,7 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
     out: Dict[str, Any] = {"state": "done", "answer": None, "gap": None, "sigma": None, "ran": 0, "failed": []}
     if recorded_a is not None and recorded_b is not None:
         out["gap"] = recorded_b - recorded_a
-    if len(d.inputs) < 2:
+    if not d.checks:
         return {**out, "state": "only" if d.inputs else "alike"}
     got: Dict[str, Got] = {}
 
@@ -295,6 +297,8 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
             gap = float(np.median([y - x for x, y in seeds.values()]))
         if abs(gap) < GATE * UPPER * sigma:
             return {**out, "state": "cannot_tell", "needs": _needs(d, abs(gap), sigma)}
+    if not d.searches:
+        return {**out, "state": "only"}
     batch(list(d.mixtures.values()))
     effects = {x.id: _effects(d, got, x, 0, ya, yb) for x in d.inputs}
     if d.seeds:                              # a run can be far off: what looks like an effect is measured on the other seeds too
@@ -556,7 +560,7 @@ def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
     except L.LauncherError as e:
         refused = {"code": getattr(e, "code", ""), "args": getattr(e, "info", {}), "text": str(e)}
     n = p.design.count()
-    count = n + (2 if n and recorded.settings(s) else 0)      # (the two that prove it, again with a recording)
+    count = n + (2 if p.design.searches and recorded.settings(s) else 0)      # (the two that prove it, again with a recording)
     try:
         time = (pace.estimate(s, count) or {}).get("left_s") if count else None
     except (OSError, ValueError):
@@ -763,7 +767,8 @@ WORDS = {
         "cancel": "{x} ({ex}) and {y} ({ey}) nearly cancel; the difference is what is left", "sides": "{x}: {a}% when only it changes in A, {b}% when only it is put back in B",
         "against": "{x} works the other way: {p}%", "together_cell": "only together", "rest": "Not explained by one input alone: {p}%",
         "rest_noise": "Not explained: {p}% - within the scatter between seeds (about ±{n}%), so not a finding",
-        "only": "Only {x} differs: {va} in A, {vb} in B", "only_line": "Nothing else the study sends was different, so no runs were needed.",
+        "only": "Only {x} differs: {va} in A, {vb} in B", "only_line": "Nothing else the study sends was different.",
+        "only_checked": "Checked by running: A and B gave again what was recorded.", "only_unchecked": "Not checked by running.",
         "only_chance": "Only the random seed differs: it is chance",
         "alike": "No input differs between the two runs", "alike_line": "Something outside the inputs made the difference: the program, a file, the machine.",
         "same": "Run again, A and B gave the same {output}", "same_line": "The difference did not come back: something outside the inputs made it.",
@@ -786,7 +791,8 @@ WORDS = {
         "cancel": "{x} ({ex}) ו-{y} ({ey}) כמעט מבטלים זה את זה; ההבדל הוא מה שנשאר", "sides": "{x}: {a}% כשרק הוא משתנה ב-A, ‏{b}% כשרק הוא מוחזר ב-B",
         "against": "{x} פועל בכיוון ההפוך: {p}%", "together_cell": "רק יחד", "rest": "לא מוסבר על ידי קלט אחד לבדו: {p}%",
         "rest_noise": "לא מוסבר: {p}% - בתוך הפיזור בין הזרעים (בערך ±{n}%), ולכן זה לא ממצא",
-        "only": "רק {x} שונה: {va} ב-A ו-{vb} ב-B", "only_line": "שום דבר אחר שהמחקר שולח לא היה שונה, ולכן לא היה צורך בריצות.",
+        "only": "רק {x} שונה: {va} ב-A ו-{vb} ב-B", "only_line": "שום דבר אחר שהמחקר שולח לא היה שונה.",
+        "only_checked": "נבדק בהרצה: A ו-B נתנו שוב את מה שנרשם.", "only_unchecked": "לא נבדק בהרצה.",
         "only_chance": "רק הזרע האקראי שונה: זו מקריות",
         "alike": "אף קלט לא שונה בין שתי הריצות", "alike_line": "משהו מחוץ לקלטים יצר את ההבדל: התוכנה, קובץ, המחשב.",
         "same": "בהרצה חוזרת A ו-B נתנו את אותו {output}", "same_line": "ההבדל לא חזר: משהו מחוץ לקלטים יצר אותו.",
@@ -842,6 +848,8 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
         i = next(iter(inputs.values()))
         head = W["only_chance"] if i.get("chance") else W["only"].format(x=name(i["id"]), va=wrap(", ".join(map(number, i["a"]))), vb=wrap(", ".join(map(number, i["b"]))))
         lines.append(W["only_line"])
+        if not i.get("chance"):
+            lines.append(W["only_checked" if x.get("ran") else "only_unchecked"])
     elif state in ("alike", "same"):
         head = W[state].format(output=out_col)
         lines.append(W[f"{state}_line"])

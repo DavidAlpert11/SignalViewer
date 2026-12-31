@@ -1145,7 +1145,7 @@ export const swHe: typeof swEn = {
   // למה הן שונות? (שני צירופים מסומנים)
   wdTitle: "למה הן שונות?", wdOutput: "התוצאה שונה ב", wdInput: "קלט ששונה", wdRun: "{s}: ריצה {n}", wdChance: "מקריות (הזרע האקראי)",
   wdFind: "למצוא מה גרם לזה - {n} ריצות", wdRunning: "{done} מתוך {count} ריצות", wdStop: "עצירה", wdScenario: "תרחיש", wdOther: "רץ עכשיו חיפוש של ריצות {a} ו-{b}", wdNotExplained: "לא מוסבר", wdNotTried: "לא נוסה", wdOpen: "פתיחה",
-  wdParted: "לפתוח את שתיהן ולראות איפה נפרדו", wdRecord: "להריץ את שתיהן עם הקלטה", wdAgain: "לשאול שוב על שתי אלה", wdClose: "סגירה", wdKept: "למה הן היו שונות",
+  wdParted: "לפתוח את שתיהן ולראות איפה נפרדו", wdRecord: "להריץ את שתיהן עם הקלטה", wdCheck: "לבדוק בהרצה: {n} ריצות", wdAgain: "לשאול שוב על שתי אלה", wdClose: "סגירה", wdKept: "למה הן היו שונות",
   wd_err_same_run: "שתי הריצות קיבלו אותם ערכים ונתנו אותו {output}: אין הבדל להסביר.",
   wd_err_same_result: "שתי הריצות נתנו אותו {output}: אין הבדל להסביר. אפשר לבחור תוצאה אחרת.",
   wd_err_no_result: "לריצה {run} אין {output} (ריק, או לא מספר): לבחור שתי ריצות שנתנו תוצאה, או תוצאה אחרת.",

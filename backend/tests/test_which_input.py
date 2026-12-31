@@ -206,8 +206,12 @@ def test_seeds_that_differ_are_one_more_input_called_chance():
 
 def test_one_input_differs_no_search_and_linked_ones_move_as_one():
     d, r = _search(ONE, {"p5": 0, "p1": 3}, {"p5": 1, "p1": 3})
-    assert r["state"] == "only" and r["ran"] == 0 and d.count() == 0
-    assert _said(d, r)["head"] == "Only p5 differs: 0 in A, 1 in B"
+    assert r["state"] == "only" and r["ran"] == d.count() == 2                    # A and B again: it is checked
+    assert _said(d, r)["head"] == "Only p5 differs: 0 in A, 1 in B" and "Checked by running: A and B gave again what was recorded." in _said(d, r)["lines"]
+    r = W.investigate(d, lambda vs: [W.Got(ONE(v) + 100) for v in vs], 0.0, 10.0)
+    assert r["state"] == "changed"
+    unrun = W.said({"inputs": [i.said() for i in d.inputs], "a": {}, "b": {}, "state": "only"}, "he")
+    assert "לא נבדק בהרצה." in unrun["lines"]
     d, r = _search(TOGETHER, *_pair(), links={"p3": "g", "p9": "g"})
     assert len(d.inputs) == K - 1 and r["answer"]["named"] == ["p3+p9"] and r["answer"]["verdict"] == "one"
     with pytest.raises(W.WhyError) as e:
