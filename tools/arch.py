@@ -19,6 +19,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = os.path.join(ROOT, "tools", "arch_baseline.json")
 TESTMAP = os.path.join(ROOT, "tools", "test_map.json")                  # made by tools/make_test_map.py
+MOST = 12                                                                # as make_test_map.py: at most so many test files a function
 LONG = 100                                                              # lines of a Python function
 TS_IMPORT = re.compile(r'''^\s*(import|export)\s+(type\s+)?([^;"']*?\bfrom\s+)?["'](\.[^"']+)["']''', re.M)
 TS_LAZY = re.compile(r'''import\(\s*["'](\.[^"']+)["']\s*\)''')
@@ -310,7 +311,7 @@ def readers(f, names, tm):
     """The tests of the functions that READ one of these names of the file f: its own, those of every file that imports the name (under any name)
     or says <module>.<name>, and on through the constants made of it; and the tests that say the name. None when that cannot be followed: it is read
     by something that runs as a file loads, by a function no measured run knows, by nothing at all, through a string or `import *`."""
-    mods, out, said, read_by_any = modules(), set(), set(), False
+    mods, out, said, read_by_any, cut = modules(), set(), set(), False, set()
     todo, done = [(f, x) for x in names], set()
     while todo:
         home, name = todo.pop()
@@ -347,6 +348,8 @@ def readers(f, names, tm):
                         return None
                     out |= set(known)
                     read_by_any = True
+                    if len(known) >= MOST:                                           # the map kept the closest only: others run it too
+                        cut.add(stem_of(g))
             loading = list(tree.body)                                                # what runs as the file loads: the module's and the classes' own lines
             while loading:
                 n = loading.pop()
@@ -364,8 +367,9 @@ def readers(f, names, tm):
                 todo += [(g, x) for x in local]                                      # (g hands it on under its own name)
     if not read_by_any:
         return None
-    word = re.compile("|".join(rf"\b{re.escape(x)}\b" for x in said))
-    return {f"tests/{tm['tests'][t]}" for t in out} | {t[8:] for t in test_files() if word.search(read(t)) or named_after(t, stem_of(f))}
+    stems = cut | {stem_of(f)}
+    word = re.compile("|".join(rf"\b{re.escape(x)}\b" for x in said | cut))
+    return {f"tests/{tm['tests'][t]}" for t in out} | {t[8:] for t in test_files() if word.search(read(t)) or any(named_after(t, x) for x in stems)}
 
 
 def by_name(f):
