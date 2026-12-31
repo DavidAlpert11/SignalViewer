@@ -595,22 +595,20 @@ def row11(ctx):
                         break
     checks = [Check("time plot, every zoom and place", f"{seen - len(lost)} of {seen} drawn", "100 %", not lost, lost[0] if lost else "")]
     others = {"X-Y": [], "3D": [], "the file list's small picture": []}
-    for name in f.NAMES:
-        y = f.y[name]
-        sid, other = f"{f.rid}/{name}", f"{f.rid}/{f.NAMES[(f.NAMES.index(name) + 1) % 6]}"
-        third = f"{f.rid}/{f.NAMES[(f.NAMES.index(name) + 2) % 6]}"
-        xy = ctx.app.post("/api/xy", {"x": other, "ys": [sid]})["series"][0]
-        xyz = ctx.app.post("/api/xyz", {"x": sid, "y": other, "z": third})
+    for k, name in enumerate(f.NAMES):
+        sid, other, third = (f"{f.rid}/{f.NAMES[(k + i) % 6]}" for i in range(3))
+        finite = f.y[name][np.isfinite(f.y[name])]
+        top, bottom = float(finite.max()), float(finite.min())
+        xy = ctx.app.post("/api/xy", {"x": other, "ys": [sid], "relative": True})["series"][0]
+        xyz = ctx.app.post("/api/xyz", {"tracks": [{"x": sid, "y": other, "z": third}]})["tracks"][0]
         spark = ctx.app.post("/api/sparks", {"signals": [sid]})["sparks"][sid]
-        finite = y[np.isfinite(y)]
-        for view, answer, key in (("X-Y", xy, "y"), ("3D", xyz, "x"), ("the file list's small picture", spark, None)):
-            got = _values(answer, key)
-            top, bottom = float(finite.max()), float(finite.min())
-            if view == "the file list's small picture" and got is not None:
-                got, top, bottom = got
-            eps = 1e-6 * (top - bottom) + abs(np.spacing(np.float32(top - bottom)))
-            if got is None or not (abs(np.nanmax(got) - top) <= eps and abs(np.nanmin(got) - bottom) <= eps):
-                others[view].append(f"{name}: the extremes {bottom:g} / {top:g}, drawn {None if got is None else (np.nanmin(got), np.nanmax(got))}")
+        # what each answer can carry: float32 (around a reference for X-Y), six digits for the small picture
+        big = max(abs(top), abs(bottom))
+        for view, drawn, eps in (("X-Y", _floats(xy, "y"), float(np.spacing(np.float32(top - bottom)))),
+                                 ("3D", _floats(xyz, "x"), float(np.spacing(np.float32(big)))),
+                                 ("the file list's small picture", np.array([v for v in spark["lo"] + spark["hi"] if v is not None]), 5e-6 * big)):
+            if not (abs(np.nanmax(drawn) - top) <= eps and abs(np.nanmin(drawn) - bottom) <= eps):
+                others[view].append(f"{name}: the extremes are {bottom:g} and {top:g}, drawn {np.nanmin(drawn):g} to {np.nanmax(drawn):g}")
     for view, bad in others.items():
         checks.append(Check(f"{view}: the largest and smallest sample", f"{6 - len(bad)} of 6 signals", "100 %", not bad, bad[0] if bad else ""))
     checks.append(Check("(not here) map track, error trace, envelope: backend/tests/test_needle.py; pixels: tests/e2e/test_needle.py "
@@ -618,28 +616,10 @@ def row11(ctx):
     return checks
 
 
-def _values(answer, key):
-    """The drawn values of an answer: X-Y and 3D as float32 / float64 base64; the small picture (svg heights) with its range."""
+def _floats(answer, key):
+    """A drawn column of an X-Y or 3D answer: base64 float32, relative to "yRef" where one is given."""
     import base64
-    if answer is None:
-        return None
-    if key is None:                                        # spark_of: {"y": [...], "min", "max"} or a list of pairs
-        flat = np.array([v for v in _flat(answer) if v is not None], dtype=np.float64)
-        return (flat, float(np.max(flat)), float(np.min(flat))) if not len(flat) else None
-    raw = base64.b64decode(answer[key])
-    n = int(answer["n"])
-    dtype = np.float32 if len(raw) == 4 * n else np.float64
-    return np.frombuffer(raw, dtype=dtype).astype(np.float64) + float(answer.get(key + "Ref") or 0.0)
-
-
-def _flat(v):
-    if isinstance(v, dict):
-        v = list(v.values())
-    if isinstance(v, (list, tuple)):
-        for x in v:
-            yield from _flat(x)
-    else:
-        yield v
+    return np.frombuffer(base64.b64decode(answer[key]), dtype=np.float32).astype(np.float64) + float(answer.get(key + "Ref") or 0.0)
 
 
 # ------------------------------------------------------------------------------------------------- row 12
@@ -672,6 +652,7 @@ def row12(ctx):
     said_false, missed, first, anywhere = [], [], 0, 0
     found = {k: 0 for k in KINDS}
     by_len = {"1 sample": [0, 0], "2-10": [0, 0], "11-50": [0, 0], "51-300": [0, 0]}
+    ctx.app                                                # (the product's path first)
     from app.departures import kept
     for k, kind in enumerate(KINDS):
         for j in range(count):
