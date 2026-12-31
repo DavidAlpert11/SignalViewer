@@ -53,7 +53,7 @@ def test_two_that_matter_only_together_and_two_that_add():
     a = r["answer"]
     assert a["verdict"] == "together" and sorted(a["named"]) == ["p3", "p9"]
     assert [s["share"] for s in a["shares"][:2]] == pytest.approx([.5, .5]) and [s["from_a"] for s in a["shares"][:2]] == [0, 0]
-    assert _said(d, r)["head"] == "p3 and p9 did it together"
+    assert _said(d, r)["head"] == "p3 and p9 matter, but only together"
     d, r = _search(ADD, *_pair())
     assert r["answer"]["verdict"] == "several" and [s["share"] for s in r["answer"]["shares"][:2]] == pytest.approx([.7, .3])
     assert "p1: 70% · p2: 30%" in _said(d, r)["lines"]
@@ -64,7 +64,7 @@ def test_noise_of_5_percent_on_3_seeds(f, culprits):
     """right 95 %, else cannot tell; a wrong name at most 1 %."""
     a, b = _pair()
     gap = f(b) - f(a)
-    right = wrong = silent = 0
+    right = wrong = silent = part = 0
     trials = 1000
     for t in range(trials):
         _d, r = _search(f, {**a, "seed": 1}, {**b, "seed": 1}, sigma=.05 * gap, seeds=("seed",), trial=t)
@@ -74,8 +74,114 @@ def test_noise_of_5_percent_on_3_seeds(f, culprits):
         named = set(r["answer"]["named"])
         right += named == culprits
         wrong += bool(named - culprits)
-    assert wrong <= .01 * trials, (right, wrong, silent)
-    assert right + silent >= .95 * trials, (right, wrong, silent)
+        part += bool(named) and named < culprits and f is ADD                      # (the 0.3 of the two can be under the floor)
+    assert wrong <= .01 * (trials - silent), (right, wrong, silent)                # of the answers given
+    assert right + silent + part >= .95 * trials, (right, wrong, silent, part)
+
+
+def _asked(f, names="xz"):
+    d, r = _search(f, {n: 0 for n in names}, {n: 1 for n in names})
+    return d, r, _said(d, r)
+
+
+def test_one_input_did_it_only_when_both_ends_say_so():
+    """x only with z, though z alone works the other way: not "x did it"."""
+    table = {(0, 0): 0, (1, 0): 0, (0, 1): -1, (1, 1): 1}
+    d, r, w = _asked(lambda v: float(table[v["x"], v["z"]]))
+    assert r["answer"]["verdict"] == "together" and set(r["answer"]["named"]) == {"x", "z"}
+    assert w["head"] == "x and z matter, but only together" or w["head"] == "z and x matter, but only together"
+    assert "x: 0% when only it changes in A, 200% when only it is put back in B" in w["lines"]
+    assert {s["text"] for s in w["shares"]} >= {"0% / 200%"}
+    # one side only, beside inputs that do nothing
+    _d, r, w = _asked(lambda v: float(v["x"] and (v["y"] or v["z"])), "xyzw")
+    assert w["head"] == "x matters, but only together with others" and r["answer"]["named"] == ["x"]
+
+
+def test_either_one_is_enough():
+    _d, r, w = _asked(lambda v: float(v["x"] or v["z"]))
+    assert r["answer"]["verdict"] == "either" and w["head"] == "x or z: either one is enough"
+    assert W.said({"inputs": [i.said() for i in _d.inputs], **r}, "he")["head"].endswith(": כל אחד מהם מספיק")
+    _d, r, w = _asked(lambda v: min(1.0, .9 * v["x"] + .9 * v["z"]))
+    assert r["answer"]["verdict"] == "either"
+
+
+def test_two_of_three_and_parity_act_together_never_a_bare_zero():
+    _d, r, w = _asked(lambda v: float(v["x"] + v["y"] + v["z"] >= 2), "xyz")
+    assert r["answer"]["verdict"] == "together" and w["head"] == "x, y and z matter, but only together"
+    assert [s["text"] for s in w["shares"]] == ["only together"] * 3 and not any("Not explained" in x for x in w["lines"])
+    _d, r, w = _asked(lambda v: float((v["x"] + v["y"] + v["z"]) % 2), "xyz")
+    assert r["answer"]["verdict"] == "together"                     # each "did" 100 %: three times the difference
+    # of many that did nothing alone, no three are picked
+    _d, r, w = _asked(lambda v: float(v["x"] + v["y"] + v["z"] >= 2), "xyzuvw")
+    assert r["answer"]["verdict"] == "together" or w["head"]
+
+
+def test_inputs_that_nearly_cancel():
+    a, b = {"kt": 0, "kp": 0}, {"kt": 1, "kp": 1}
+    d, r = _search(lambda v: 200.0 * v["kt"] - 199 * v["kp"], a, b)
+    w = _said(d, r)
+    assert r["answer"]["verdict"] == "cancel"
+    assert w["head"] == "kt (+200) and kp (-199) nearly cancel; the difference is what is left"
+    assert [s["percent"] for s in w["shares"]] == [20000, -19900] and not any("add up" in x for x in w["lines"])
+    d, r = _search(lambda v: 13.0 * v["kt"] - 3 * v["kp"], a, b)          # the other way is small: no cancelling
+    assert r["answer"]["verdict"] == "one" and "kp works the other way: -30%" in _said(d, r)["lines"]
+
+
+def test_values_that_differ_are_different_and_printed_apart():
+    d = W.design({"C": 1e-12, "R": 1.0}, {"C": 1.5e-12, "R": 2.0})
+    assert [i.id for i in d.inputs] == ["C", "R"]
+    assert [i.id for i in W.design({"z": .3, "q": 0}, {"z": .1 + .2, "q": 0}).inputs] == []          # the same number
+    d, r = _search(lambda v: 6378137.0 + 3 * v["x"], {"x": 0, "y": 0}, {"x": 1, "y": 1})
+    w = W.said({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": 6378137.0}, "b": {"value": 6378140.0}, **r}, "en")
+    assert w["facts"][0] == "y: 6378137 in A, 6378140 in B"
+    assert r["answer"]["named"] == ["x"] and "The same values gave the same result: no scatter between seeds was looked for." in w["facts"]
+
+
+def test_a_large_base_that_does_not_repeat_is_not_judged():
+    """The tolerance is of the difference and the last digits, not a millionth of the value."""
+    a, b = {"x": 0, "y": 0}, {"x": 1, "y": 1}
+    d = W.design(a, b)
+    base = 6378137.0
+    r = W.investigate(d, lambda vs: [W.Got(base + 3 * v["x"] + .5) for v in vs], base, base + 3)
+    assert r["state"] == "changed" and r["tolerance"] == pytest.approx(.03)
+    r = W.investigate(d, lambda vs: [W.Got(base + 3 * v["x"] + .001) for v in vs], base, base + 3)
+    assert r["state"] == "done" and not r["exact"] and not any("same result" in x for x in _said(d, r)["facts"])
+
+
+def _noisy(sigma, trials, k=14, outliers=False, f=ONE):
+    names = [f"p{i}" for i in range(k)]
+    a, b = {**{n: 0 for n in names}, "seed": 1}, {**{n: 1 for n in names}, "seed": 1}
+    answered = wrong = 0
+    for t in range(trials):
+        def value(v):
+            rng = random.Random(f"{t}{W.key(v)}")
+            noise = rng.gauss(0, 1) * (10 if outliers and rng.random() < .05 else 1)
+            return f(v) + sigma * noise
+        d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
+        r = W.investigate(d, lambda vs: [W.Got(value(v)) for v in vs], value(a), value(b))
+        if r["state"] == "done":
+            answered += 1
+            wrong += bool(set(r["answer"]["named"]) - {"p5", "p3", "p9"})
+    return answered, wrong
+
+
+@pytest.mark.parametrize("sigma,outliers,k", [(.05, False, 14), (.1, False, 24), (.15, False, 14), (.05, True, 14), (.1, True, 14)])
+def test_a_wrong_name_in_one_answer_of_a_hundred_at_most(sigma, outliers, k):
+    answered, wrong = _noisy(sigma, 500, k, outliers)
+    assert wrong <= .01 * answered, (answered, wrong)
+    if sigma == .05 and not outliers:
+        assert answered >= 350, answered
+
+
+def test_a_run_far_off_is_looked_at_again_and_not_believed():
+    a, b = {"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 1, "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
+    spike = W.key(d.mixtures[("y", "a")])                        # one run of y's, far off at A's seed only
+    r = W.investigate(d, lambda vs: [W.Got(10.0 * v["x"] + (8 if W.key(v) == spike else 0)) for v in vs], 0.0, 10.0)
+    assert r["state"] == "cannot_tell" and r["answer"] is None and _said(d, r)["head"].startswith("Cannot tell")
+    assert any("far off" in x for x in _said(d, r)["lines"])
+    r = W.investigate(d, lambda vs: [W.Got(10.0 * v["x"]) for v in vs], 0.0, 10.0)
+    assert r["answer"]["named"] == ["x"] and r["ran"] == 6 + 2 + 2 * 2                  # x alone, its two mixtures on the two other seeds
 
 
 def test_a_gap_inside_the_scatter_gets_no_name():
@@ -133,6 +239,43 @@ def test_what_does_not_come_back_as_recorded_stops_the_search():
     assert "something outside the inputs changed" in _said(d, r)["head"]
     r = W.investigate(d, lambda vs: [W.Got(None, "it crashed") for _v in vs], ONE(a), ONE(b))
     assert r["state"] == "failed" and r["why"] == "it crashed"
+
+
+def test_b_must_come_back_too_and_two_that_come_back_equal_say_so():
+    a, b = _pair()
+    d = W.design(a, b)
+    r = W.investigate(d, lambda vs: [W.Got(ONE(v) + (3 if W.key(v) == W.key(b) else 0)) for v in vs], ONE(a), ONE(b))
+    assert (r["state"], r["run"], r["was"], r["now"]) == ("changed", "b", 10, 13)
+    d = W.design({"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 1, "seed": 1}, seeds=("seed",), pool=(1, 2, 3))
+
+    def value(v):                                       # a wide scatter between seeds; at their own seed both give 0.5
+        return 0.5 if v["seed"] == 1 else (v["seed"] - 2.5) * 4
+    r = W.investigate(d, lambda vs: [W.Got(value(v)) for v in vs], 0.0, 1.0)
+    assert r["state"] == "same"                         # (within three scatters of what was recorded: not "changed")
+    assert _said(d, r)["head"] == "Run again, A and B gave the same y"
+
+
+def test_the_gate_and_the_floor_grow_with_the_scatter():
+    a, b = {"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 1, "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3))
+
+    def search(spread):                                 # sigma = spread exactly, the gap 1
+        r = W.investigate(d, lambda vs: [W.Got(v["x"] + spread * (v["seed"] - 2)) for v in vs], -spread, 1 - spread)
+        return r["state"]
+    assert search(.1) == "done" and search(.12) == "cannot_tell"                  # GATE * UPPER = 9.5 scatters
+    effects = {"x": (.7, .7), "y": (.3, .3)}
+    assert W.answer(["x", "y"], 1, effects)["named"] == ["x", "y"]
+    assert W.answer(["x", "y"], 1, effects, .02, True)["named"] == ["x", "y"]
+    assert W.answer(["x", "y"], 1, effects, .1, True)["named"] == ["x"]           # the floor is 0.47 there
+    r = W.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .05, True)
+    assert r["unexplained_noise"] == pytest.approx(.05 * 3 ** .5)
+    w = W.said({"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done", "answer": r, "gap": 1})
+    assert "Not explained: 30% - within the scatter between seeds (about ±9%), so not a finding" not in w["lines"]       # over twice it
+    assert "Not explained by one input alone: 30%" in w["lines"]
+    r = W.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .1, True)
+    w = W.said({"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done",
+                "answer": {**r, "floor": .25}, "gap": 1})
+    assert "Not explained: 30% - within the scatter between seeds (about ±17%), so not a finding" in w["lines"]
 
 
 # ------------------------------------------------------------------ real processes

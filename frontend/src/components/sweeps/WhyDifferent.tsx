@@ -11,7 +11,7 @@ import { howLong } from "../../sweeps/roundNow";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import type { Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
-import { findWhich, refusalText, useWhy, samePair, whyApi, type WhyAnswer, type WhyPlan } from "../../sweeps/whyDifferent";
+import { findWhich, refusalText, useWhy, apart, samePair, whyApi, type WhyAnswer, type WhyPlan } from "../../sweeps/whyDifferent";
 import { BackToPicture } from "./Recorded";
 import { saveStudyDialog } from "./StudyPanel";
 
@@ -56,8 +56,8 @@ export default function WhyDifferent({ study }: { study: Study }) {
           {now?.error && mine && fresh === pairKey && <p className="sw-error">{now.error}</p>}
           <label className="wd-output">{t("wdOutput")}<select data-act="wd-output" value={plan.output} onChange={(e) => setOutput(e.target.value)}>{plan.outputs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <table className="sw-table wd-inputs"><thead><tr><th>{t("wdInput")}</th><th>{plan.a.run_index === null ? "A" : t("wdRun", { s: "A", n: plan.a.run_index })}</th><th>{plan.b.run_index === null ? "B" : t("wdRun", { s: "B", n: plan.b.run_index })}</th></tr></thead>
-            <tbody>{plan.inputs.map((i) => <tr key={i.id}><td><bdi>{i.chance ? t("wdChance") : i.label}</bdi></td>{[i.a, i.b].map((v, k) => <td key={k} className="mono"><bdi dir="ltr">{v.map((x) => val(x as number)).join(", ")}</bdi></td>)}</tr>)}
-              <tr className="wd-result"><td><b><bdi>{plan.output}</bdi></b></td><td className="mono"><b>{val(plan.a.value)}</b></td><td className="mono"><b>{val(plan.b.value)}</b></td></tr></tbody></table>
+            <tbody>{plan.inputs.map((i) => <tr key={i.id}><td><bdi>{i.chance ? t("wdChance") : i.label}</bdi></td>{[0, 1].map((k) => <td key={k} className="mono"><bdi dir="ltr">{i.a.map((x, j) => apart(x, i.b[j])[k]).join(", ")}</bdi></td>)}</tr>)}
+              <tr className="wd-result"><td><b><bdi>{plan.output}</bdi></b></td>{apart(plan.a.value, plan.b.value).map((v, k) => <td key={k} className="mono"><b>{v}</b></td>)}</tr></tbody></table>
           {plan.said ? <>
             <p className="wd-head">{plan.said[lang === "he" ? "he" : "en"].head}</p>
             {plan.said[lang === "he" ? "he" : "en"].lines.map((x) => <p key={x}>{x}</p>)}
@@ -82,16 +82,17 @@ function Spread({ study, plan }: { study: Study; plan: WhyPlan }) {
 
 function Answer({ study, x, again }: { study: Study; x: WhyAnswer; again: () => void }) {
   const t = useT(), lang = useApp((s) => s.lang), w = x.said[lang === "he" ? "he" : "en"];
-  const unexplained = x.state === "done" && x.answer ? Math.round(100 * x.answer.unexplained) : null;
-  const bar = (label: React.ReactNode, percent: number | null, cls: string, k: string) => (
-    <tr key={k} className={cls} data-share={k}><td>{label}</td><td className="wd-bar"><span style={{ inlineSize: `${Math.min(100, Math.abs(percent ?? 0))}%` }} /></td>
-      <td className="num">{percent === null ? t("wdNotTried") : <bdi dir="ltr">{percent}%</bdi>}</td></tr>);
+  // (what is left over means something only where the shares add up)
+  const unexplained = x.state === "done" && x.answer && ["one", "part", "oneside", "several", "none"].includes(x.answer.verdict) ? Math.round(100 * x.answer.unexplained) : null;
+  const bar = (label: React.ReactNode, percent: number | null, text: string, cls: string, k: string) => (
+    <tr key={k} className={`${cls}${(percent ?? 0) < 0 ? " wd-neg" : ""}`} data-share={k}><td>{label}</td><td className="wd-bar"><span style={{ inlineSize: `${Math.min(100, Math.abs(percent ?? 0))}%` }} /></td>
+      <td className="num">{percent === null ? t("wdNotTried") : <bdi>{text}</bdi>}</td></tr>);
   return (
     <div className="wd-answer fr-scroll">
       <p className="wd-head" data-testid="wd-head">{w.head}</p>
       {w.lines.map((line) => <p key={line}>{line}</p>)}
-      {w.shares.length > 0 && <table className="wd-shares"><tbody>{w.shares.map((s) => bar(<bdi>{s.label}</bdi>, s.percent, s.named ? "wd-named" : "", s.input))}
-        {unexplained !== null && bar(t("wdNotExplained"), unexplained, "wd-unexplained", "unexplained")}</tbody></table>}
+      {w.shares.length > 0 && <table className="wd-shares"><tbody>{w.shares.map((s) => bar(<bdi>{s.label}</bdi>, s.percent, s.text, s.named ? "wd-named" : "", s.input))}
+        {unexplained !== null && bar(t("wdNotExplained"), unexplained, `${unexplained}%`, "wd-unexplained", "unexplained")}</tbody></table>}
       {x.proofs.length > 0 && <ul className="wd-proofs">{x.proofs.map((p) => { const f = p.files.find((y) => !y.gone); return (
         <li key={p.role} data-proof={p.role}><span>{w.proofs[p.role]}</span> <bdi dir="ltr" className="mono">{x.output} = {p.value === null ? "–" : val(p.value)}</bdi>
           {f && <button className="btn outline sm wd-open" onClick={() => { void openRecordings([fullPath(f.path)], [w.proofs[p.role]]).catch(notifyError); }}>{t("wdOpen")}</button>}</li>); })}</ul>}

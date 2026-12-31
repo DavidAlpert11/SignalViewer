@@ -18,7 +18,7 @@ def cmd_why(a: argparse.Namespace) -> int:
 
     def lines(x: Dict[str, Any]) -> List[str]:
         w = which_input.said(x)
-        shares = [f"  {r['label']}: " + ("not tried" if r["percent"] is None else f"{r['percent']}%") for r in w["shares"]]
+        shares = [f"  {r['label']}: " + ("not tried" if r["percent"] is None else r["text"]) for r in w["shares"]]
         proofs = [f"  {w['proofs'][r['role']]}: {x['output']} = {r['value']:g}" + "".join(f", {f['path']}" for f in r["files"])
                   for r in x.get("proofs") or [] if r["value"] is not None]
         return [w["head"], *w["lines"], *shares, *proofs, "; ".join(w["facts"])]

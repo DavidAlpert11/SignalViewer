@@ -4,12 +4,12 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { call } from "./stillOpen";
 import { dictionaries, type TFn, type TKey } from "../i18n";
-import type { SetValues } from "./conclusion";
+import { val, type SetValues } from "./conclusion";
 import { notify } from "./notify";
 import { isUnsaved, lookAtFile, useStudyPanel } from "./studyStore";
 import { whyText } from "./record";
 
-interface Said { head: string; lines: string[]; facts: string[]; proofs: Record<string, string>; chance: boolean; shares: { input: string; label: string; percent: number | null; named: boolean }[] }
+interface Said { head: string; lines: string[]; facts: string[]; proofs: Record<string, string>; chance: boolean; shares: { input: string; label: string; percent: number | null; text: string; named: boolean }[] }
 export interface Words { en: Said; he: Said }
 interface Side { run_index: number | null; set: SetValues; scenario: SetValues; value: number | null; recording: string | null }
 export interface WhyInput { id: string; label: string; a: unknown[]; b: unknown[]; chance: boolean }
@@ -41,6 +41,12 @@ export function samePair(sets: SetValues[] | undefined, x: { a: { set: SetValues
   if (!sets || sets.length !== 2 || !x) return false;
   const is = (asked: SetValues, had: SetValues) => Object.entries(had).every(([k, v]) => k in asked && String(asked[k]) === String(v));
   return (is(sets[0], x.a.set) && is(sets[1], x.b.set)) || (is(sets[0], x.b.set) && is(sets[1], x.a.set));
+}
+
+/** Two values as they are shown side by side: told apart when they differ (the short form may round them together). */
+export function apart(a: unknown, b: unknown): [string, string] {
+  const short: [string, string] = [val(a), val(b)];
+  return short[0] === short[1] && a !== b ? [String(a), String(b)] : short;
 }
 
 const useStarted = create(() => ({ n: 0 }));

@@ -122,7 +122,7 @@ def _why(p: Part, data: Dict[str, Any], h: str) -> None:
             return
     for x in [x for x in kept or [] if isinstance(x, dict) and x.get("a") and x.get("b")]:
         w = which_input.said(x, p.lang)
-        rows = [[r["label"], "–" if r["percent"] is None else f"{r['percent']}%"] for r in w["shares"]]
+        rows = [[r["label"], r["text"] or "–"] for r in w["shares"]]
         p.say("%s %s\n\n**%s**" % (h, which_input.WORDS["he" if p.lang == "he" else "en"]["title"], w["head"]))
         if w["lines"]:
             p.say("\n".join("- " + t for t in w["lines"]))

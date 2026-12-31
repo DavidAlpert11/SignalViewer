@@ -269,6 +269,7 @@
 .wd-bar span { display: block; block-size: 10px; min-inline-size: 1px; background: var(--muted); border-radius: 2px; }
 .wd-named .wd-bar span { background: var(--amber); }
 .wd-unexplained .wd-bar span { background: transparent; border: 1px dashed var(--muted); }
+.wd-neg .wd-bar span { margin-inline-start: auto; }                              /* (it worked the other way) */
 .wd-proofs { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
 .wd-proofs li { display: list-item; }
 .wd-proofs li .btn { margin-inline-start: 8px; }

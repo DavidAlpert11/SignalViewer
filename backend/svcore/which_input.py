@@ -30,14 +30,21 @@ KEY = "why_different"
 KEPT = 10                      # answers kept on a study
 MOST = 24                      # inputs that differ
 CHANCE = "chance"
-SCATTERS = 10                  # a gap under this many scatters between seeds gets no name
 MOST_SEEDS = 25                # "it would take N runs" is said up to this many repeats of each
 TOLERANCE = 0.01               # A again: this part of the gap (or the scatter, or the last digits) from what was recorded
-NAMED_EXACT, NAMED_RANDOM = 0.1, 0.22  # the least share that is named: a program that repeats itself / a random one
-# (measured, 4000 searches each of one culprit of 14, two together, 0.7 + 0.3: at any scatter a name is given for, a wrong
-# name in 1 % at most; scatter 5 % of the gap: right 96 %)
+DIGITS, DIGITS_MOST = 1e-12, 0.02   # the last digits of a value may differ by this part of it - never more than this part of the gap
+# Measured (GATE, SPREADS, STEADY), 2000 searches of each of 14 and 24 inputs at 5, 10, 15 and 20 % noise, also with 5 % of
+# the runs ten times as far off - one culprit, two together, either of two, 0.7 + 0.3: no input named that did not do it. It
+# costs answers: 82 % of them are given at 5 % noise, one in four at 10 %, hardly one at 20 %.
+NAMED_EXACT, NAMED_RANDOM = 0.1, 0.22  # the least effect that counts: a program that repeats itself / a random one
+HALF = 0.5                     # "X did it": both its effects at least this part of the gap
 TOGETHER = 0.3                 # its two effects further apart than this: it depends on the others
+UPPER = 2.37                   # 3 seeds of A and of B are 4 degrees of freedom: the scatter may be this much more (chi-square, 95 %)
+SPREADS = 2                    # an effect under this many (upper) scatters is noise
+GATE = 4                       # the gap must be this many (upper) scatters between seeds
+SUSPECT = 0.6                  # an effect this part of the floor is looked at again, on the other seeds
 SEEDS = 3
+STEADY = 0.8                   # a suspect's effect on any seed this far (in floors) from its middle: cannot tell
 
 
 class WhyError(L.LauncherError):
@@ -107,7 +114,7 @@ def _same(x: Any, y: Any) -> bool:
     if x is None or y is None:
         return x is None and y is None
     if isinstance(x, (int, float)) and isinstance(y, (int, float)):
-        return math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-12)
+        return math.isclose(x, y, rel_tol=1e-9, abs_tol=0.0)
     return str(x) == str(y)
 
 
@@ -159,12 +166,24 @@ def design(a: Dict[str, Any], b: Dict[str, Any], order: Sequence[str] = (), link
 
 # ------------------------------------------------------------------ the answer
 
+def _agrees(a: Optional[float], b: Optional[float], apart: float) -> bool:
+    """Both ends say the same (one that gave nothing says nothing against)."""
+    return a is None or b is None or min(a, b) >= HALF or (a * b >= 0 and abs(a - b) <= apart)
+
+
+def floor_of(noise: float, random: bool) -> float:
+    """The least effect that counts, as a part of the gap; noise: the scatter between seeds, as a part of the gap."""
+    return max(NAMED_RANDOM, SPREADS * UPPER * noise) if random else NAMED_EXACT
+
+
 def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[float], Optional[float]]], sigma: float = 0.0,
            random: bool = False) -> Dict[str, Any]:
     """effects: {input: (what it did from A's side, from B's)}, None: that mixture gave nothing. {verdict, shares, unexplained,
-    named, together, floor}; verdict: one | part | several | together | none."""
+    named, sides, floor}; shares and effects are parts of the gap. verdict: one | part (both ends agree) | oneside (the other
+    end gave nothing) | several | together (only with others) | either (each is enough alone) | cancel | none."""
     noise = sigma / abs(gap) if random else 0.0
-    floor = max(NAMED_RANDOM, 3 * noise) if random else NAMED_EXACT
+    floor = floor_of(noise, random)
+    apart = max(TOGETHER, 2 * SPREADS * noise)
     shares: List[Dict[str, Any]] = []
     for i in ids:
         a, b = (None if x is None else x / gap for x in effects[i])
@@ -173,16 +192,32 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
     shares.sort(key=lambda x: -2.0 if x["share"] is None else abs(x["share"]), reverse=True)
     known = [x["share"] for x in shares if x["share"] is not None]
     unexplained = 1 - sum(known) if known else 1.0
-    named = [x for x in shares if x["share"] is not None and x["share"] >= floor]
-    apart = max(TOGETHER, 6 * noise)
-    depends = [x["from_a"] is not None and x["from_b"] is not None and abs(x["from_a"] - x["from_b"]) > apart for x in named]
-    together = bool(depends) and all(depends)
-    verdict = "none" if not named else "together" if together and len(named) > 1 else "several" if len(named) > 1 \
-        else "one" if named[0]["share"] >= 0.5 else "part"
+    touched = [x for x in shares if any(v is not None and abs(v) >= floor for v in (x["from_a"], x["from_b"]))]
+    sides = [x for x in touched if not _agrees(x["from_a"], x["from_b"], apart)]
+    alone = [x for x in sides if x["from_a"] >= HALF and x["from_b"] < HALF]
+    named = touched
+    if not touched:          # no one of two or three did anything alone, and yet they differ: it takes them together
+        whole = len(shares) <= 3 and all(x["from_a"] is not None and x["from_b"] is not None for x in shares)
+        verdict, named = ("together", shares) if whole else ("none", [])
+    elif sides:
+        verdict, named = ("either", alone) if len(alone) > 1 and len(alone) == len(sides) else ("together", touched)
+    else:
+        up = [x for x in touched if x["share"] > 0]
+        if up and -sum(x["share"] for x in touched if x["share"] < 0) >= 1:
+            verdict = "cancel"
+        else:
+            named = up
+            if not up:
+                verdict = "none"
+            elif len(up) > 1:
+                verdict = "together" if sum(x["share"] for x in up) > 1 + floor else "several"
+            elif up[0]["from_a"] is None or up[0]["from_b"] is None:
+                verdict = "oneside"
+            else:
+                verdict = "one" if min(up[0]["from_a"], up[0]["from_b"]) >= HALF else "part"
     # the sum of k noisy shares is far noisier than one of them: the answer says how far
     return {"verdict": verdict, "shares": shares, "unexplained": unexplained, "named": [x["input"] for x in named], "floor": floor,
-            "depends": [x["input"] for x, d in zip(named, depends) if d],
-            "unexplained_noise": noise * math.sqrt(len(ids) * (len(ids) + 1) / 2)}
+            "sides": [x["input"] for x in sides], "unexplained_noise": noise * math.sqrt(len(ids) * (len(ids) + 1) / 2)}
 
 
 def scatter(a: Sequence[float], b: Sequence[float]) -> Optional[float]:
@@ -239,37 +274,83 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
     was = {"a": recorded_a, "b": recorded_b}
     gap = (recorded_b if recorded_b is not None else yb) - (recorded_a if recorded_a is not None else ya)
     sigma = scatter(seen["a"], seen["b"]) if d.seeds else 0.0
-    tol = max(TOLERANCE * abs(gap), 1e-6 * max(abs(ya), abs(yb)), 3 * (sigma or 0.0))
+    tol = max(TOLERANCE * abs(gap), min(DIGITS * max(abs(ya), abs(yb)), DIGITS_MOST * abs(gap)), 3 * (sigma or 0.0))
     out.update(gap=yb - ya, sigma=sigma, tolerance=tol, again={"a": ya, "b": yb})
     for side in "ab":
         w = was[side]
         if w is not None and abs(again[side] - w) > tol:
             return {**out, "state": "changed", "run": side, "was": w, "now": again[side]}
     gap = yb - ya
-    if abs(gap) <= 1e-9 * max(abs(ya), abs(yb), 1e-12):
+    if _same(ya, yb):
         return {**out, "state": "same"}
+    out["exact"] = all(was[x] is None or was[x] == again[x] for x in "ab")
+    seeds = _seeds(d, got)
     if d.seeds:
         if sigma is None:
             return {**out, "state": "cannot_tell", "needs": None}
-        if abs(gap) < SCATTERS * sigma:
-            n = math.ceil((SCATTERS * sigma / abs(gap)) ** 2)
-            return {**out, "state": "cannot_tell", "needs": n * d.count() if n <= MOST_SEEDS else None}
+        if not any(x.chance for x in d.inputs):          # (over the seeds: steadier than one pair; with chance, A and B as they were)
+            gap = float(np.median([y - x for x, y in seeds.values()]))
+        if abs(gap) < GATE * UPPER * sigma:
+            return {**out, "state": "cannot_tell", "needs": _needs(d, abs(gap), sigma)}
     batch(list(d.mixtures.values()))
-
-    def of(i: str, side: str) -> Optional[float]:
-        v = d.mixtures.get((i, side))
-        return None if v is None else got[key(v)].value
-
-    base = got[key(d.base_b)].value
-    effects: Dict[str, Tuple[Optional[float], Optional[float]]] = {}
-    for x in d.inputs:
-        a_, b_ = of(x.id, "a"), of(x.id, "b")
-        from_b = yb if x.chance else base
-        effects[x.id] = (None if a_ is None else a_ - ya, None if b_ is None or from_b is None else from_b - b_)
+    effects = {x.id: _effects(d, got, x, 0, ya, yb) for x in d.inputs}
+    if d.seeds:                              # a run can be far off: what looks like an effect is measured on the other seeds too
+        least = SUSPECT * floor_of(sigma / abs(gap), True)
+        suspects = [x for x in d.inputs if not x.chance and any(v is not None and abs(v / gap) >= least for v in effects[x.id])]
+        batch([_at(d, v, k) for x in suspects for k in seeds if k for side in "ab" if (v := d.mixtures.get((x.id, side))) is not None])
+        most, wild = STEADY * floor_of(sigma / abs(gap), True) * abs(gap), 0.0
+        for x in suspects:
+            each = [_effects(d, got, x, k, *seeds[k]) for k in seeds]
+            effects[x.id] = (_middle([e[0] for e in each]), _middle([e[1] for e in each]))
+            wild = max([wild, *(abs(e[i] - effects[x.id][i]) for e in each for i in (0, 1) if e[i] is not None)])
+        if wild > most:                      # two seeds far off can agree by accident: then nothing is said
+            out["failed"] = []
+            return {**out, "state": "cannot_tell", "wild": wild, "needs": _needs(d, abs(gap), max(sigma, wild / SPREADS))}
     out["answer"] = answer([x.id for x in d.inputs], gap, effects, sigma or 0.0, bool(d.seeds))
     out["failed"] = [{"input": i, "side": side, "why": got[key(v)].why} for (i, side), v in d.mixtures.items() if got[key(v)].value is None]
-    out["values"] = {f"{i}|{side}": got[key(v)].value for (i, side), v in d.mixtures.items()}
     return out
+
+
+def _needs(d: Design, gap: float, sigma: float) -> Optional[int]:
+    """How many runs it would take to tell (every run that many times); None: more than is worth saying."""
+    n = math.ceil((GATE * UPPER * sigma / gap) ** 2) if gap else 0
+    return n * d.count() if 0 < n <= MOST_SEEDS else None
+
+
+def _at(d: Design, values: Dict[str, Any], k: int) -> Dict[str, Any]:
+    """These values at the k-th seed (0: A's own)."""
+    if not k:
+        return values
+    seed = next(v[d.seeds[0]] for side, i, v in d.checks if side == "a" and i == k)
+    return {**values, d.seeds[0]: seed}
+
+
+def _seeds(d: Design, got: Dict[str, Got]) -> Dict[int, Tuple[float, float]]:
+    """{k: what A and B gave on the k-th seed}, those where both did."""
+    at: Dict[int, Dict[str, float]] = {}
+    for side, k, v in d.checks:
+        value = got[key(v)].value
+        if value is not None:
+            at.setdefault(k, {})[side] = value
+    return {k: (x["a"], x["b"]) for k, x in at.items() if len(x) == 2}
+
+
+def _effects(d: Design, got: Dict[str, Got], x: Input, k: int, ya: float, yb: float) -> Tuple[Optional[float], Optional[float]]:
+    """What the input did at the k-th seed: from A's side, from B's."""
+    def of(side: str) -> Optional[float]:
+        v = d.mixtures.get((x.id, side))
+        g = None if v is None else got.get(key(_at(d, v, k)))
+        return None if g is None else g.value
+
+    a_, b_ = of("a"), of("b")
+    base = got.get(key(_at(d, d.base_b, k)))
+    from_b = yb if x.chance else None if base is None else base.value
+    return None if a_ is None else a_ - ya, None if b_ is None or from_b is None else from_b - b_
+
+
+def _middle(values: Sequence[Optional[float]]) -> Optional[float]:
+    known = [v for v in values if v is not None]
+    return float(np.median(known)) if known else None
 
 
 # ------------------------------------------------------------------ the study's two runs
@@ -384,7 +465,7 @@ def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[D
     d = design(a.sent, b.sent, [own.get(c, c) for c in [*td.shared, *td.local, *td.scenarios]], links, mc, pool, labels)
     va, vb = values["a"], values["b"]
     assert va is not None and vb is not None
-    if abs(vb - va) <= 1e-9 * max(abs(va), abs(vb), 1e-12):
+    if _same(va, vb):
         raise WhyError("same_result" if d.inputs else "same_run", output=out_col)
     rec: Dict[str, Optional[str]] = {}
     for side, rid in zip("ab", ids):
@@ -524,6 +605,7 @@ def _search(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
         names = next(t for t in s.tables if t.id == p.table).rename
         todo = [recorded.Run(p.table, v, {names.get(c, c): x for c, x in v.items()}, {}, None, {p.output: None}) for v in wanted]
         g.begun.set()
+        g.count = max(g.count, g.before + len(todo))          # (a random program's suspects are run again on the other seeds)
         out = recorded.run(s, todo, many=True, record=record, fresh=True)
         g.before += len(out)
         if g.stop.is_set() or any(x["state"] == "stopped" for x in out):
@@ -592,11 +674,11 @@ WORDS = {
     "en": {
         "title": "Why are they different?", "chance": "chance", "and": "and", "one": "{x} did it: {p}% of the difference", "chance_one": "Chance did it: {p}% of the difference comes from the random seed",
         "part": "The largest part is {x}: {p}% of the difference", "several": "{list} did it", "together": "{list} did it together",
-        "none": "No single input explains the difference", "share": "{x}: {p}%", "rest": "Not explained by one input alone: {p}%",
+        "none": "No single input explains the difference", "share": "{x}: {p}%", "or": "or", "oneside": "{x}: {p}% of the difference, but only one side could be tried",
+        "only_with": "{x} matters, but only together with others", "only_withs": "{list} matter, but only together", "either": "{list}: either one is enough",
+        "cancel": "{x} ({ex}) and {y} ({ey}) nearly cancel; the difference is what is left", "sides": "{x}: {a}% when only it changes in A, {b}% when only it is put back in B",
+        "against": "{x} works the other way: {p}%", "together_cell": "only together", "rest": "Not explained by one input alone: {p}%",
         "rest_noise": "Not explained: {p}% - within the scatter between seeds (about ±{n}%), so not a finding",
-        "over": "The shares add up to {p}%: these inputs act together",
-        "depends": "{x} works only with the others: {a}% from A's side, {b}% from B's",
-        "enough": "{x} is enough on its own: {a}% from A's side, {b}% from B's",
         "only": "Only {x} differs: {va} in A, {vb} in B", "only_line": "Nothing else the study sends was different, so no runs were needed.",
         "only_chance": "Only the random seed differs: it is chance",
         "alike": "No input differs between the two runs", "alike_line": "Something outside the inputs made the difference: the program, a file, the machine.",
@@ -604,7 +686,7 @@ WORDS = {
         "changed": "Run {side} did not give the same result again: something outside the inputs changed",
         "changed_line": "{output} was {was}, now {now} (more than {tol} apart). No search was made.",
         "cannot": "Cannot tell: the difference is too small beside the scatter between seeds",
-        "cannot_line": "The gap is {r}× the scatter between seeds; under {m}× no name is given.", "cannot_runs": "About {n} runs would be needed to tell.",
+        "cannot_line": "The gap is {r}× the scatter between seeds; under {m}× no name is given.", "wild": "Single runs land too far off from seed to seed to name an input.", "cannot_runs": "About {n} runs would be needed to tell.",
         "failed": "Run {side} did not run again", "stopped": "Stopped before the answer",
         "ran": "{n} runs", "ran1": "1 run", "scatter": "Scatter between seeds: {s} (the difference: {g})", "exact": "The same values gave the same result: no scatter between seeds was looked for.",
         "gap": "{output}: {a} in A, {b} in B", "one_side": "{x}: one of its two mixtures gave no result, so it is judged from one side", "not_tried": "Not tried: {x} - both its mixtures gave no result",
@@ -614,11 +696,11 @@ WORDS = {
     "he": {
         "title": "למה הן שונות?", "chance": "מקריות", "and": "ו-", "one": "{x} גרם לזה: {p}% מההבדל", "chance_one": "המקריות גרמה לזה: {p}% מההבדל בא מהזרע האקראי",
         "part": "החלק הגדול הוא {x}: {p}% מההבדל", "several": "{list} גרמו לזה", "together": "{list} גרמו לזה יחד",
-        "none": "אף קלט לבדו לא מסביר את ההבדל", "share": "{x}: {p}%", "rest": "לא מוסבר על ידי קלט אחד לבדו: {p}%",
+        "none": "אף קלט לבדו לא מסביר את ההבדל", "share": "{x}: {p}%", "or": "או", "oneside": "{x}: {p}% מההבדל, אבל רק צד אחד נוסה",
+        "only_with": "{x} משפיע, אבל רק יחד עם אחרים", "only_withs": "{list} משפיעים, אבל רק יחד", "either": "{list}: כל אחד מהם מספיק",
+        "cancel": "{x} ({ex}) ו-{y} ({ey}) כמעט מבטלים זה את זה; ההבדל הוא מה שנשאר", "sides": "{x}: {a}% כשרק הוא משתנה ב-A, ‏{b}% כשרק הוא מוחזר ב-B",
+        "against": "{x} פועל בכיוון ההפוך: {p}%", "together_cell": "רק יחד", "rest": "לא מוסבר על ידי קלט אחד לבדו: {p}%",
         "rest_noise": "לא מוסבר: {p}% - בתוך הפיזור בין הזרעים (בערך ±{n}%), ולכן זה לא ממצא",
-        "over": "החלקים מסתכמים ל-{p}%: הקלטים האלה פועלים יחד",
-        "depends": "{x} פועל רק יחד עם האחרים: {a}% מהצד של A, ‏{b}% מהצד של B",
-        "enough": "{x} מספיק לבדו: {a}% מהצד של A, ‏{b}% מהצד של B",
         "only": "רק {x} שונה: {va} ב-A ו-{vb} ב-B", "only_line": "שום דבר אחר שהמחקר שולח לא היה שונה, ולכן לא היה צורך בריצות.",
         "only_chance": "רק הזרע האקראי שונה: זו מקריות",
         "alike": "אף קלט לא שונה בין שתי הריצות", "alike_line": "משהו מחוץ לקלטים יצר את ההבדל: התוכנה, קובץ, המחשב.",
@@ -626,7 +708,7 @@ WORDS = {
         "changed": "ריצה {side} לא חזרה על עצמה: משהו מחוץ לקלטים השתנה",
         "changed_line": "{output} היה {was}, ועכשיו {now} (הפרש של יותר מ-{tol}). לא נעשה חיפוש.",
         "cannot": "אי אפשר לדעת: ההבדל קטן מדי לעומת הפיזור בין הזרעים",
-        "cannot_line": "ההפרש הוא פי {r} מהפיזור בין הזרעים; מתחת לפי {m} לא ניתן שם.", "cannot_runs": "כדי לדעת צריך בערך {n} ריצות.",
+        "cannot_line": "ההפרש הוא פי {r} מהפיזור בין הזרעים; מתחת לפי {m} לא ניתן שם.", "wild": "ריצות בודדות סוטות יותר מדי בין זרעים כדי לתת שם לקלט.", "cannot_runs": "כדי לדעת צריך בערך {n} ריצות.",
         "failed": "ריצה {side} לא רצה שוב", "stopped": "נעצר לפני התשובה",
         "ran": "{n} ריצות", "ran1": "ריצה אחת", "scatter": "פיזור בין זרעים: {s} (ההבדל: {g})", "exact": "אותם ערכים נתנו אותה תוצאה: לא נבדק פיזור בין זרעים.",
         "gap": "‏התוצאה {output}: ‏ב-A היא {a}, וב-B היא {b}", "one_side": "{x}: אחת משתי התערובות שלו לא נתנה תוצאה, ולכן הוא נשפט מצד אחד", "not_tried": "לא נוסה: {x} - שתי התערובות שלו לא נתנו תוצאה",
@@ -636,9 +718,14 @@ WORDS = {
 }
 
 
-def number(v: Any) -> str:
-    """A value as the answer says it."""
-    return "-" if v is None else f"{v:.6g}" if isinstance(v, float) else str(v)
+def number(v: Any, other: Any = None) -> str:
+    """A value as the answer says it; other: the value it has to be told apart from."""
+    if not isinstance(v, float):
+        return "-" if v is None else str(v)
+    digits = 6 if not math.isfinite(v) or abs(v) < 1 else min(17, max(6, int(math.log10(abs(v))) + 1))
+    while digits < 17 and isinstance(other, float) and other != v and f"{v:.{digits}g}" == f"{other:.{digits}g}":
+        digits += 1
+    return f"{v:.{digits}g}"
 
 
 def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
@@ -650,14 +737,17 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
     def name(i: str) -> str:
         return W["chance"] if inputs.get(i, {}).get("chance") else wrap(inputs.get(i, {}).get("label", i))
 
-    def listed(names: Sequence[str]) -> str:
+    def listed(names: Sequence[str], word: str = "and") -> str:
         if len(names) < 2:
             return "".join(names)
-        glue = f" {W['and']}" if lang == "he" else f" {W['and']} "
+        glue = f" {W[word]}" if lang == "he" and word == "and" else f" {W[word]} "
         return ", ".join(names[:-1]) + glue + names[-1]
 
     def pct(v: float) -> str:
         return f"{round(100 * v)}"
+
+    def ltr(t: str) -> str:                       # a number with its sign, in its own direction inside a Hebrew line
+        return f"\u2066{t}\u2069" if lang == "he" else t
 
     out_col = wrap(x.get("output", ""))
     state, lines = x.get("state"), []
@@ -672,11 +762,14 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
         lines.append(W[f"{state}_line"])
     elif state == "changed":
         head = W["changed"].format(side=side)
-        lines.append(W["changed_line"].format(output=out_col, was=number(x.get("was")), now=number(x.get("now")), tol=number(x.get("tolerance"))))
+        was, got = x.get("was"), x.get("now")
+        lines.append(W["changed_line"].format(output=out_col, was=number(was, got), now=number(got, was), tol=number(x.get("tolerance"))))
     elif state == "cannot_tell":
         head = W["cannot"]
-        if x.get("sigma"):
-            lines.append(W["cannot_line"].format(r=f"{abs(x['gap']) / x['sigma']:.2g}", m=SCATTERS))
+        if x.get("wild"):
+            lines.append(W["wild"])
+        elif x.get("sigma"):
+            lines.append(W["cannot_line"].format(r=f"{abs(x['gap']) / x['sigma']:.2g}", m=f"{GATE * UPPER:.2g}"))
         if x.get("needs"):
             lines.append(W["cannot_runs"].format(n=x["needs"]))
     elif state == "failed":
@@ -685,49 +778,78 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
     elif state == "stopped" or not x.get("answer"):
         head = W["stopped"]
     else:
-        r = x["answer"]
-        share = {s["input"]: s for s in r["shares"]}
-        named = r["named"]
-        if r["verdict"] in ("one", "part"):
-            i = named[0]
-            if inputs.get(i, {}).get("chance"):
-                head = W["chance_one"].format(p=pct(share[i]["share"]))
-            else:
-                head = W[r["verdict"]].format(x=name(i), p=pct(share[i]["share"]))
-        elif r["verdict"] == "none":
-            head = W["none"]
-        else:
-            head = W[r["verdict"]].format(list=listed([name(i) for i in named]))
-            lines.append(" · ".join(W["share"].format(x=name(i), p=pct(share[i]["share"])) for i in named))
-        u, spread = r["unexplained"], r.get("unexplained_noise") or 0.0
-        if abs(u) > r["floor"] and abs(u) <= 2 * spread:
-            lines.append(W["rest_noise"].format(p=pct(u), n=pct(spread)))
-        elif u > 0.05:
-            lines.append(W["rest"].format(p=pct(u)))
-        elif u < -r["floor"]:
-            lines.append(W["over"].format(p=pct(1 - u)))
-        for i in r.get("depends") or []:
-            s = share[i]
-            lines.append(W["depends" if abs(s["from_a"]) < abs(s["from_b"]) else "enough"].format(x=name(i), a=pct(s["from_a"]), b=pct(s["from_b"])))
-        for s in r["shares"]:
-            if s["share"] is None:
-                lines.append(W["not_tried"].format(x=name(s["input"])))
-            elif s["from_a"] is None or s["from_b"] is None:
-                lines.append(W["one_side"].format(x=name(s["input"])))
-        if x.get("failed"):
-            lines.append(W["rest_lost"].format(n=len(x["failed"])))
+        head, more = _answered(x, W, name, listed, pct, ltr)
+        lines += more
     if x.get("record_problem"):
         lines.append(W["record_problem"].format(why=x["record_problem"]))
-    facts = [W["gap"].format(output=out_col, a=number(a.get("value")), b=number(b.get("value")))]
+    va, vb = a.get("value"), b.get("value")
+    facts = [W["gap"].format(output=out_col, a=number(va, vb), b=number(vb, va))]
     if x.get("ran"):
         facts.append(W["ran1"] if x["ran"] == 1 else W["ran"].format(n=x["ran"]))
     if x.get("random") and x.get("sigma") is not None and state == "done":
         facts.append(W["scatter"].format(s=number(x["sigma"]), g=number(x.get("gap"))))
-    elif state == "done":
+    elif state == "done" and x.get("exact"):
         facts.append(W["exact"])
     top = ((x.get("answer") or {}).get("named") or [None])[0]
     return {"head": head, "lines": [t for t in lines if t], "facts": facts,
             "proofs": {p["role"]: W[f"proof_{p['role']}"].format(x=name(p["input"])) for p in x.get("proofs") or []},
-            "shares": [{"input": s["input"], "label": name(s["input"]), "percent": None if s["share"] is None else round(100 * s["share"]),
-                        "named": s["input"] in (x["answer"]["named"])} for s in (x.get("answer") or {}).get("shares") or []],
+            "shares": [_cell(s, x["answer"], W, name, ltr) for s in (x.get("answer") or {}).get("shares") or []],
             "chance": bool(top and inputs.get(top, {}).get("chance"))}
+
+
+def _cell(s: Dict[str, Any], r: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], ltr: Callable[[str], str]) -> Dict[str, Any]:
+    """An input's line of the list: {label, percent (the bar), text (what stands beside it), named}."""
+    i, share = s["input"], s["share"]
+    percent = None if share is None else round(100 * share)
+    if i in r.get("sides", []):
+        text = ltr(f"{round(100 * s['from_a'])}% / {round(100 * s['from_b'])}%")
+    elif percent == 0 and i in r["named"]:
+        text = W["together_cell"]
+    else:
+        text = "" if percent is None else ltr(f"{percent}%")
+    return {"input": i, "label": name(i), "percent": percent, "text": text, "named": i in r["named"]}
+
+
+def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], listed: Callable[..., str], pct: Callable[[float], str],
+              ltr: Callable[[str], str]) -> Tuple[str, List[str]]:
+    """The sentence and its lines, of a search that reached its end."""
+    r, lines = x["answer"], []
+    share = {s["input"]: s for s in r["shares"]}
+    named, verdict = r["named"], r["verdict"]
+    chance = {i["id"] for i in x.get("inputs") or [] if i.get("chance")}
+    if verdict in ("one", "part", "oneside"):
+        i = named[0]
+        head = W["chance_one"].format(p=pct(share[i]["share"])) if i in chance and verdict != "oneside" else W[verdict].format(x=name(i), p=pct(share[i]["share"]))
+    elif verdict == "none":
+        head = W["none"]
+    elif verdict == "cancel":
+        up = next(share[i] for i in named if share[i]["share"] > 0)
+        down = next(share[i] for i in named if share[i]["share"] < 0)
+
+        def moved(s: Dict[str, Any]) -> str:
+            v = s["share"] * x["gap"]
+            return ltr(f"{'+' if v > 0 else ''}{v:.6g}")
+        head = W["cancel"].format(x=name(up["input"]), ex=moved(up), y=name(down["input"]), ey=moved(down))
+    elif verdict == "either":
+        head = W["either"].format(list=listed([name(i) for i in named], "or"))
+    elif verdict == "together":
+        head = W["only_with"].format(x=name(named[0])) if len(named) == 1 else W["only_withs"].format(list=listed([name(i) for i in named]))
+    else:
+        head = W["several"].format(list=listed([name(i) for i in named]))
+        lines.append(" · ".join(W["share"].format(x=name(i), p=pct(share[i]["share"])) for i in named))
+    lines += [W["sides"].format(x=name(i), a=pct(share[i]["from_a"]), b=pct(share[i]["from_b"])) for i in r.get("sides") or []]
+    if verdict in ("one", "part", "oneside", "several", "none"):           # (only there do the shares add up to something)
+        u, spread = r["unexplained"], r.get("unexplained_noise") or 0.0
+        lines += [W["against"].format(x=name(s["input"]), p=pct(s["share"])) for s in r["shares"] if (s["share"] or 0) <= -r["floor"]]
+        if abs(u) > r["floor"] and abs(u) <= 2 * spread:
+            lines.append(W["rest_noise"].format(p=pct(u), n=pct(spread)))
+        elif u > 0.05:
+            lines.append(W["rest"].format(p=pct(u)))
+    for s in r["shares"]:
+        if s["share"] is None:
+            lines.append(W["not_tried"].format(x=name(s["input"])))
+        elif s["from_a"] is None or s["from_b"] is None:
+            lines.append(W["one_side"].format(x=name(s["input"])))
+    if x.get("failed"):
+        lines.append(W["rest_lost"].format(n=len(x["failed"])))
+    return head, lines
