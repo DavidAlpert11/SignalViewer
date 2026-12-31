@@ -42,8 +42,9 @@ scenarios, you choose the one to compare.
   back, each move at least half the difference, the same way.
 - *kt matters, but only together with others* is said only of an input that made nothing by itself. What an input made by
   itself has a line of its own (*kp: 30% by itself*, *kd: also by itself, 20% when only it changes in A*).
-- *kt matters, but only together with others*, or *x or z: either one is enough*, when the two ends disagree; the list
-  then shows both numbers.
+- *kt matters, but only together with others*, or *x or z: either one is enough* (each makes at least 90 % of
+  the difference by itself), when the two ends disagree; the list then shows both numbers. *x and z made the difference;
+  how much each needs the others is not known*: the scatter is too wide to say.
 - *kt (+200) and kp (-199) nearly cancel* when inputs work against each other; bars the other way are drawn the other way.
 - An input's share is the average of its two effects divided by the difference; what is **not explained** by one input
   alone is shown beside them, and what was not tried. It is never called certain.
@@ -78,7 +79,8 @@ changed since, the answer says so. Other files the program reads are not checked
   (or always the same) is written over. Such a program is better given `{{run_index}}` for its file's name.
 - A mixture that fails costs one side of one input; if both fail, that input is *not tried*. With a random
   program it is first tried on other seeds. When an input that was not tried could have made what the sentence says of the
-  others, the answer is *Cannot tell: kt could not be tried*, and what is known of the others stays.
+  others, the answer is *Cannot tell: kt could not be tried*, and what is known of the others stays. The same
+  when an input tried from one side only would be named beside another that was not tried from both.
 - When the study says how its program records, the two runs that prove the answer are run once more with a recording.
 - Not yet: a farm or a wrapper, two loose files.
 

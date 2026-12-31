@@ -37,6 +37,7 @@ STANDS = 3                     # the difference must be this many scatters betwe
 SUSPECT, SUSPECT_MANY, SUSPECT_SPREADS = 0.11, 0.15, 2.5      # run on more seeds: an effect of this part of the difference (and so many scatters)
 OWN, SURE_MANY = 0.5, 4        # an input whose own runs scatter more than the rest; how many errors by the scatter of all the mixtures
 ONCE = 3.3                     # an effect may be so many scatters more than one run showed (1 in 2000: of few answers, the lucky ones are more)
+ENOUGH, ENOUGH_KNOWN = 0.9, 0.8          # "either one is enough": each made so much by itself; and surely so much, beside a scatter
 TORN = 0.35                    # two ends of a named input that are further apart, and not known to be
 OF_THE_REST = 3                # what the shares leave unexplained may be off by so many of its scatters
 KNOWN = (0.15, 0.22, 0.4)      # an effect not known to this part of the difference: no name. It must be known better at the first looks:
@@ -202,9 +203,9 @@ def _agrees(a: Optional[float], b: Optional[float], apart: float) -> bool:
 
 
 def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[float], Optional[float]]], floor: float = NAMED_EXACT,
-           judged: Optional[Sequence[str]] = None, noise: float = 0.0) -> Dict[str, Any]:
+           judged: Optional[Sequence[str]] = None, noise: float = 0.0, off: float = 0.0) -> Dict[str, Any]:
     """effects: {input: (what it did from A's side, from B's)}, None: that mixture gave nothing; judged: those that may be named (the
-    others were run once, in a random program: `loose`); noise: how far the sum of the shares may be off. {verdict, shares,
+    others were run once, in a random program: `loose`); noise: how far the sum of the shares may be off, off: how far one effect. {verdict, shares,
     unexplained, named, sides, alone, floor}; shares and effects are parts of the gap; sides: those that depend on others; alone: what
     those named made when only they changed in A (nothing: "only together"). verdict: one | part (both ends agree) | oneside (the
     other end gave nothing) | several | together (only with others) | either (each is enough alone) | cancel | none."""
@@ -220,7 +221,7 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
     unexplained = 1 - sum(known) if known else 1.0
     touched = [x for x in shares if not x.get("loose") and any(v is not None and abs(v) >= floor for v in (x["from_a"], x["from_b"]))]
     sides = [x for x in touched if not _agrees(x["from_a"], x["from_b"], apart)]
-    alone = [x for x in sides if x["from_a"] >= HALF and x["from_b"] < (HALF if len(sides) > 1 else floor)]
+    alone = [x for x in sides if x["from_a"] >= ENOUGH - 1e-9 and x["from_a"] - off >= ENOUGH_KNOWN and x["from_b"] < (HALF if len(sides) > 1 else floor)]
     named = touched
     if not touched:          # no one of two or three did anything alone, and yet they differ: it takes them together
         whole = len(shares) <= 3 and all(x["from_a"] is not None and x["from_b"] is not None for x in shares) and unexplained - floor > HALF
@@ -415,7 +416,7 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
         mean = {x.id: (_mean(apart["a"][i]), _mean(apart["b"][i])) for i, x in enumerate(suspects)}
         m, r = len(suspects), len(d.real) - len(suspects)
         noise = one / abs(gap) * math.sqrt(m * (m + 1) / 2 / n + r * (r + 1) / 2)          # (every share of one end is against the same runs)
-        r_ = answer([x.id for x in d.real], gap, {**first, **mean}, max(NAMED_RANDOM, off / abs(gap)), [x.id for x in suspects], noise)
+        r_ = answer([x.id for x in d.real], gap, {**first, **mean}, max(NAMED_RANDOM, off / abs(gap)), [x.id for x in suspects], noise, off / abs(gap))
         loose, seen = _could_undo(r_, once / abs(gap), off / abs(gap) / 2 ** .5)
         if loose:                                           # what was run once could make the sentence false: looked at again, before it is said
             suspects += [x for x in d.real if x.id in loose]
@@ -449,10 +450,12 @@ def _torn(r: Dict[str, Any], off: float) -> bool:
 
 def _untried(r: Dict[str, Any], off: float) -> List[str]:
     """The inputs of which no mixture gave anything, or one of the two did not, when what the others leave unexplained (known to `off`)
-    could be theirs and would make the sentence false. The sentence is then taken back: what is known of the others stays."""
+    could be theirs and would make the sentence false - or when one that is named was itself tried from one side: the side that is missing
+    may say that it needs the other. The sentence is then taken back: what is known of the others stays."""
     rest, bar = max(0.0, r["unexplained"] + off), _bar(r)
-    out = [x["input"] for x in r["shares"] if x["input"] not in r["named"] and (
-        rest >= bar if x["share"] is None else None in (x["from_a"], x["from_b"]) and x["share"] + rest / 2 >= bar - 1e-9)]
+    part = [x for x in r["shares"] if None in (x["from_a"], x["from_b"])]
+    out = [x["input"] for x in part] if len(part) > 1 and any(x["input"] in r["named"] for x in part) else [
+        x["input"] for x in part if x["input"] not in r["named"] and (rest >= bar if x["share"] is None else x["share"] + rest / 2 >= bar - 1e-9)]
     if out:
         r.update(verdict="none", named=[], sides=[], alone={})
     return out

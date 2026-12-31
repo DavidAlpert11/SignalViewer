@@ -1143,3 +1143,80 @@ def test_two_ends_far_apart_that_may_be_one_are_not_said_to_be_one_part():
     def of(a, b, verdict="part"):
         return R._torn({"verdict": verdict, "named": ["x"], "shares": [{"input": "x", "share": (a + b) / 2, "from_a": a, "from_b": b}]}, .38)
     assert of(.65, .2) and not of(.45, .3) and not of(1.0, .55, "one") and not of(.65, .2, "several")
+
+
+def _tool():
+    sys.path.insert(0, os.path.join(os.path.dirname(ROOT), "tools"))
+    import accuracy
+    return accuracy
+
+
+@pytest.mark.parametrize("k,least", [(2, 40), (3, 500)])
+def test_every_way_of_being_half_tried_gives_a_sentence_true_of_every_program_it_fits(k, least):
+    """Each input tried from both sides, from A's, from B's or not at all, in every shape and whoever plays which part, with no scatter: the
+    words of both languages never fail, and no sentence is false of a program that would have given the same runs (ACCURACY row 13)."""
+    seen, answered, bad = _tool().worlds(k)
+    assert not bad, bad[:3]
+    assert seen >= 100 and answered >= least                                      # (and not by always saying "cannot tell")
+
+
+def test_what_was_tried_from_one_side_is_not_named_beside_another_such():
+    r, w = _plain(lambda v: 7 * v["p0"] * v["p1"] + 3 * v["p2"], 3, [("p0", "a"), ("p1", "b")])
+    assert r["state"] == "cannot_tell" and w["head"] == "Cannot tell: p0 and p1 could be tried from one side only" and "What is known: p0: 70% · p2: 30%" in w["lines"]
+    _r, w = _plain(lambda v: v["p0"] * v["p1"], 2, [("p0", "a"), ("p1", "b")])
+    assert w["head"] == "Cannot tell: p0 and p1 could be tried from one side only"
+    r, w = _plain(lambda v: max(v["p0"], v["p1"]), 3, [("p0", "a"), ("p1", "a"), ("p2", "a"), ("p2", "b")])
+    assert w["head"].startswith("Cannot tell: ") and "p0" in w["head"]
+    _r, w = _plain(lambda v: v["p0"], 3, [("p1", "a")])                             # one alone, that did nothing: the sentence stands
+    assert w["head"] == "p0 did it: 100% of the difference"
+
+
+def test_enough_is_nearly_all_of_the_difference_by_itself():
+    r, w = _plain(lambda v: 6 * v["p0"] + 6 * v["p1"] - 4 * v["p0"] * v["p1"] + 2 * v["p2"], 3)
+    assert r["answer"]["verdict"] == "together" and w["head"] == "p0 and p1 matter, together and also each by itself"
+    assert "p0: 60% when only it changes in A, 20% when only it is put back in B" in w["lines"] and "p2: 20% by itself" in w["lines"]
+    assert _plain(lambda v: .75 * v["p0"] + .75 * v["p1"] - .5 * v["p0"] * v["p1"], 2)[1]["head"] == "p0 and p1 matter, together and also each by itself"
+    assert _plain(lambda v: max(v["p0"], v["p1"]), 3)[1]["head"] == "p0 or p1: either one is enough"
+    # beside a scatter it has to be known
+    ends = {"x": (.95, .05), "y": (.95, .05)}
+    assert R.answer(["x", "y"], 1, ends, .15, off=.1)["verdict"] == "either" and R.answer(["x", "y"], 1, ends, .3, off=.3)["verdict"] == "together"
+
+
+def test_each_reason_of_cannot_tell_has_its_own_head():
+    x = {"output": "y", "inputs": [], "a": {}, "b": {}, "state": "cannot_tell", "answer": None, "sigma": .1, "gap": 1}
+    few, lost, crowd, small = ({**x, "few": True}, {**x, "lost": True}, {**x, "crowd": 7}, {**x, "gate": 3})
+    assert [W.said(y)["head"] for y in (few, lost, crowd, small)] == [
+        "Cannot tell: too few of the runs gave a result", "Cannot tell: too few of the runs gave a result", "Cannot tell: too many inputs stand out from the scatter",
+        "Cannot tell: the difference is too small beside the scatter between seeds"]
+    assert [W.said(y, "he")["head"] for y in (few, lost, crowd)] == ["אי אפשר לדעת: מעט מדי ריצות נתנו תוצאה"] * 2 + ["אי אפשר לדעת: יותר מדי קלטים בולטים מעל הפיזור"]
+
+
+def test_one_part_is_not_said_of_two_ends_that_may_be_apart():
+    """p0 is enough by itself; at 20 % scatter its ends came out 0.89 and 0.17, and "The largest part is p0: 53%" was said."""
+    names = ["p0", "p1", "p2"]
+    a, b = {**dict.fromkeys(names, 0), "seed": 1}, {**dict.fromkeys(names, 1), "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
+    r = W.investigate(d, lambda vs: [W.Got(float(max(v["p0"], v["p1"] * v["p2"])) + random.Random(hash((568, *v.values()))).gauss(0, .2)) for v in vs], None, None)
+    assert r["state"] == "cannot_tell" and r["answer"] is None
+
+
+def test_did_it_is_not_said_of_several_whose_need_of_each_other_is_not_known():
+    x = {"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
+    r = {**R.answer(["x", "y"], 1, {"x": (.45, .55), "y": (.45, .55)}, .3), "known": .3}
+    assert W.said({**x, "answer": r})["head"] == "x and y made the difference; how much each needs the others is not known"
+    assert W.said({**x, "answer": {**r, "known": .1}})["head"] == "x and y did it"
+
+
+def test_an_answer_with_nothing_named_is_read_by_the_page_the_command_and_the_report(tmp_path, capsys):
+    """Either of two is enough, one of them lost a side and the third both: kept on the study, and then every reader of it failed."""
+    from app.main import app
+    from test_report_sweep_part import _expand
+    path = _study_of(tmp_path, """res = {"miss": 10.0 * max(v["kt"] == 3, v["kp"] == 6)}
+if [v["kt"], v["kp"], v["m"]] in ([1, 5, 9], [3, 6, 2], [1, 6, 9]): sys.exit("diverged")""", [{"kt": 1, "kp": 5, "m": 2}, {"kt": 3, "kp": 6, "m": 9}])
+    r = W.run(S.load(path), W.plan(S.load(path), ASK))
+    assert r["state"] == "cannot_tell" and r["untried"]
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        got = c.post("/api/sweeps/why/status", json={"study_path": path})
+        assert got.status_code == 200 and got.json()["answers"][0]["said"]["he"]["head"].startswith("אי אפשר לדעת: ")
+    assert main(["study-why", path]) == 0 and "Cannot tell: " in capsys.readouterr().out
+    assert "Cannot tell: " in _expand({"study": {"study_path": path, "labels": {}}})[0]

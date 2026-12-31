@@ -762,7 +762,7 @@ def _false(x, true, lines, head=""):
         m = re.search(r"up to about (\d+)% of the difference, either way", t)
         if m and any(y.get("loose") and None not in (y["from_a"], y["from_b"]) and abs(share[y["input"]]) > float(m[1]) / 100 + .1 for y in x["shares"] if y["input"] in share):
             return "more is hidden than it says"
-    if verdict in ("one", "part", "several") and any(abs(true[n][0] - true[n][1]) >= .5 for n in named):
+    if (verdict in ("one", "part") or verdict == "several" and "is not known" not in head) and any(abs(true[n][0] - true[n][1]) >= .5 for n in named):
         return "did it alone, though it needs another"
     if verdict in ("one", "part", "oneside", "several") and any(v > min(share[n] for n in named) + .1 for n, v in share.items() if n not in named):
         return "one not named made more"
