@@ -22,6 +22,34 @@ Two examples come with the app, both in *Help ▸ Examples*:
 For one recording and one event (the cursors around the moment something went wrong) see the
 [tutorial](investigate-tutorial.md); this page is about two runs.
 
+## Two runs of a study: why are they different?
+
+When both runs came from one study in **Sweeps**, the app knows the command and every value each run was sent, so it
+can try instead of guess. In **Results**, tick the two combinations and press **Why are they different?**. The panel
+shows the output that differs (the goal; you can choose another) and the inputs that differ, with both values.
+
+- **One input differs**: it is the cause, and nothing is run. To see how the change spread, run both with a recording and
+  use *Where they parted*.
+- **Several differ**: **Find which one did it** runs A and B again, then A with one input taken from B, and B with that
+  input taken from A, for each input: 2 runs per input and 2 more (30 for 14), on this computer, as many at once as the
+  study runs. Linked inputs move as one. At most 24 inputs.
+
+The answer is one sentence - *kt did it: 93% of the difference* - with a bar for each input, the two runs that prove it,
+the part **not explained** by one input alone (inputs that act together), and what was not tried. An input's share is the
+average of its two effects divided by the gap; when the two are far apart, it is said that it works only with others. It
+is never called certain. The answer is kept in the study and goes into the report with the Sweeps part.
+
+- A and B must first give what was recorded; if not, it stops: something outside the inputs changed.
+- A program with a random **seed** column: A and B also run on two more seeds each. A difference under 10 times the
+  scatter between seeds gets no name (the number of runs it would take is said when it is reasonable). Seeds that differ
+  between A and B are one more input, *chance*; the mixtures otherwise hold A's seed. A random program with no seed
+  column does not repeat itself, so the search stops at the first step.
+- A mixture that fails costs one side of one input; if both fail, that input is *not tried*.
+- When the study says how its program records, the two runs that prove the answer are run once more with a recording.
+- Not yet: a farm or a wrapper, two loose files.
+
+On the command line: `signalviewer-cli study-why STUDY --runs 12,31 --plan`, then `--yes`.
+
 ## Open the two runs
 
 Open the two files as usual (File ▸ Open, or drop them on the window). They need **no join**: two runs of one system
