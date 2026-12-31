@@ -9,7 +9,7 @@ import sys
 import pytest
 
 from conftest import plain
-from test_features import ROOT, S, env, open_files, pg, set_language  # noqa: F401
+from test_features import ROOT, S, env, open_files, pg, set_language, settled  # noqa: F401
 
 
 def opened(pg, folder, name, checks="checks.json"):  # noqa: F811
@@ -132,7 +132,7 @@ def test_the_marks_move_with_their_line(failed):
     t, v = at()
     p.evaluate("window.__sv.state().commit((w) => { Object.assign(w.tabs[0].plots[0].signals.at(-1), { scale: 2, offset: 1, tOffset: 0.5 }); return w; })")
     p.wait_for_function("(y) => { const a = JSON.parse(document.querySelector('canvas[data-answer]')?.dataset.answer ?? 'null'); return a && a.y[1] > y; }", arg=2 * v + 1, timeout=20000)
-    p.wait_for_timeout(300)
+    settled(p)
     assert at() == (pytest.approx(t + 0.5, abs=0.02), pytest.approx(2 * v + 1, abs=0.02))
 
 
