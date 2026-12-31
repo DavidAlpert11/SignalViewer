@@ -290,7 +290,7 @@ range, as before.
 | `rise` | 10 % → 90 % of the step | `within` (s) |
 | `sserror` | the mean of the last seconds against the target | `max`, `last` (s, default 1) |
 | `rate` | the fastest change, per second | `max` |
-| `track` | every sample against a reference signal | `ref`, `abs` and / or `pct` |
+| `track` | every sample against a reference signal (an angle: the short way round) | `ref`, `abs` and / or `pct` |
 | `order` | one moment before another | `first`, `then`: `{"signal", "above" / "below" / "equals"}` |
 
 ```json

@@ -11,7 +11,7 @@ together, the others are pictures of their own; what was met is one picture each
     band     {lo, hi, a, b, text}                where it had to stay
     span     {a, b, tick, text, tickText}        the time it took, the time it had marked on it
     corridor {abs, pct, tol, lo, hi, a, b, text} how far from the command it may be (the larger of the two; tol, from lo to hi: at the farthest)
-    apart    {spans}                             the part of the line outside the corridor"""
+    apart    {spans, period}                     the part of the line outside the corridor (period: an angle's, the short way round)"""
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -265,7 +265,7 @@ def _track(r: Dict[str, Any], c: Dict[str, Any], say: _Say) -> Drawn:
     v = say.beside(away, s["tol"])
     parts: List[dict] = [{"type": "corridor", "abs": s["abs"], "pct": s["pct"], "tol": s["tol"], "lo": s["ref"] - s["tol"], "hi": s["ref"] + s["tol"], "a": s["from"], "b": s["to"], "text": say("m_corridor", v=_allowed(s, say))}]
     if s["outer"]:
-        parts.append({"type": "apart", "spans": [s["outer"]]})
+        parts.append({"type": "apart", "spans": [s["outer"]], **({"period": s["period"]} if s["period"] else {})})
     parts.append({"type": "peak", "t": s["peak"][0], "y": s["peak"][1], "from": s["ref"], "text": say("m_track", v=v)})
     if ok and s["pct"]:
         head = _met(say, say("k_track", v=_allowed(s, say)), s["room"], s["tol"], "k_tight")

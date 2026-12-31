@@ -166,7 +166,7 @@ def test_a_report_draws_a_picture_once(tmp_path, lang, above):
     rid = st.open_file(os.path.join(os.path.dirname(__file__), "..", "..", "examples", "homework", "step_measured.csv")).id
     autoreport.make(st, [rid], str(tmp_path / "r.html"), lang=lang)
     page = (tmp_path / "r.html").read_text(encoding="utf-8")
-    assert page.count('"answer": {') == 1 and page.count(above) == 1
+    assert page.count('"answer":{"marks"') == 1 and page.count(above) == 1
 
 
 # --- the 120 -----------------------------------------------------------------------------------------------------------------------------------
@@ -230,3 +230,51 @@ def test_a_hundred_and_twenty_step_responses(judge):
                     err = abs(Y - np.interp(X, t, u))
                     assert err.max() == pytest.approx(abs(P["peak"]["y"] - P["peak"]["from"])) and (said > ab) == fail, at
     assert marks > 440
+
+
+# --- 12: an angle -------------------------------------------------------------------------------------------------------------------------------
+
+def _north(judge, lag=5, **kw):
+    """A turn through north, the whole circle and past it; the response `lag` samples late."""
+    turn = lambda k: np.mod(300 + 1.2 * k, 360.0)                                                      # noqa: E731
+    k = np.arange(1000)
+    return judge([{"kind": "track", "signal": "yaw", "ref": "yaw_cmd", **kw}], **{"yaw_cmd [deg]": turn(k), "yaw [deg]": turn(k - lag)})
+
+
+def test_a_heading_over_north_is_as_far_as_the_short_way_round(judge):
+    res, pages = _north(judge, abs=10)                        # 5 samples of 1.2 deg late: 6 deg away, also where one says 359 and the other 1
+    assert res[0]["status"] == "pass" and res[0]["value"] == pytest.approx(6)
+    res, pages = _north(judge, abs=5)
+    assert res[0]["value"] == pytest.approx(6) and "up to 6 deg" in pages[0]["head"]
+    P = parts(pages[0])
+    assert abs(P["peak"]["y"] - P["peak"]["from"]) == pytest.approx(6) and P["apart"]["period"] == 360
+
+
+def test_what_is_no_angle_is_not_turned(judge):
+    u = np.linspace(0, 350, 1000)
+    res, _ = judge([{"kind": "track", "signal": "alt", "ref": "alt_cmd", "abs": 5}], alt_cmd=u, alt=np.where(T > 50, 0, u))
+    assert res[0]["value"] == pytest.approx(350)
+
+
+def test_the_report_fills_only_the_short_way_round(judge):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from app import answer_plot
+    k = np.arange(1000)
+    turn = lambda q: np.mod(300 + 1.2 * q, 360.0)                                                      # noqa: E731
+    _, pages = _north(judge, abs=5)
+    fig, ax = plt.subplots()
+    try:
+        ax.plot(T, turn(k - 5))
+        answer_plot.draw(ax, {"answer": {"marks": pages[0]["marks"], "signal": 1, "ref": 0},
+                              "signals": [{"x": T, "y": turn(k)}, {"x": T, "y": turn(k - 5)}]}, "light", lambda s: s, "#fff")
+        tall = [float(np.ptp(q.vertices[:, 1])) if len(q.vertices) else 0.0 for c in ax.collections for q in c.get_paths() if c.get_zorder() == 1.5]
+        assert tall and sum(tall) > 0
+        for c in ax.collections:                              # no filled piece spans the circle between two samples
+            for q in c.get_paths() if c.get_zorder() == 1.5 else []:
+                x = q.vertices[:, 0]
+                for x0 in np.unique(x):
+                    assert np.ptp(q.vertices[x == x0, 1]) < 10
+    finally:
+        plt.close(fig)

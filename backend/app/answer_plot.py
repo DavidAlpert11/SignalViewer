@@ -158,7 +158,7 @@ class _Placing:
                     add({"type": k, "ok": ok, "x0": x0, "x1": x1, "abs": p["abs"], "pct": p["pct"]})
             elif k == "apart":
                 for x0, x1 in self.shown(p["spans"]):
-                    add({"type": k, "ok": ok, "x0": x0, "x1": x1})
+                    add({"type": k, "ok": ok, "x0": x0, "x1": x1, **({"period": p["period"]} if p.get("period") else {})})
 
     def peak(self, p: dict) -> None:
         x, y0, y1, G = self.g.x(p["t"]), self.cy(self.g.y(p["from"])), self.cy(self.g.y(p["y"])), self.G
@@ -377,6 +377,12 @@ def draw(ax: Any, pdata: Dict[str, Any], theme: str, bidi: Callable[[str], str],
             elif p["type"] == "apart" and ref is not None and corridor:
                 sx, sy = inside(*sig, p["spans"])
                 r = np.interp(sx, *ref)
+                if p.get("period"):                          # an angle: the command where it is nearest to the signal
+                    turn = p["period"]
+                    r = np.interp(sx, ref[0], np.unwrap(np.nan_to_num(ref[1]), period=turn))
+                    r = sy - (np.mod(sy - r + turn / 2, turn) - turn / 2)
+                    jump = np.flatnonzero(np.abs(np.diff(sy)) > turn / 2)       # where the line itself goes round, nothing is filled across
+                    sx, sy, r = (np.insert(q, jump + 1, np.nan) for q in (sx, sy, r))
                 tol = np.maximum(corridor["abs"], np.abs(r) * corridor["pct"] / 100)
                 fill(sx, sy, r + tol, 1, c)
                 fill(sx, sy, r - tol, -1, c)
