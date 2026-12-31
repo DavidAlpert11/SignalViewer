@@ -8,7 +8,7 @@ import os
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
+from test_features import ask, env, open_files, pg, S, sig  # noqa: E402,F401
 
 
 def _write(folder):
@@ -79,6 +79,7 @@ def test_one_finding_per_cause_one_door_and_a_card_goes_to_the_place(pg):
     pg.wait_for_function("(window.__sv.state().toasts || []).some(t => t.text.includes('the data itself has'))", timeout=20000)
     # the pill, the rail's mark and the panel say one number in one word: the hole (once) and the spike
     pill = pg.locator(".ov-head .ov-checks")
+    ask(pg)
     pill.wait_for(timeout=20000)
     pg.wait_for_function("document.querySelector('.ov-head .ov-checks')?.innerText === '2 findings'", timeout=20000)
     assert pg.locator(".rail [data-testid=checks-mark]").inner_text() == "2"

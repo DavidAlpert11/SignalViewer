@@ -1084,7 +1084,9 @@ plot offers one row: **Map and full check** (a run with its navigation and contr
 two), **Quick look** (every signal in a plot of its own), **Automatic report** and **All templates…**; several files
 opened together are offered **Compare** first. Click one, or click signals in the list. What stands out in the
 recording, its health check and *since the last one* come with the first of these: a view from that row, **Checks** or a
-report (until then the app says nothing about them, not that all is well). Once something is plotted the suggestions move
+report (until then the app says nothing about them, not that all is well). The rule: what **you** put there (a checks
+file beside the recording, limits on its signals) is judged at once; what the app searches for by itself comes when you
+ask (a suggestion, Checks, Compare, Investigate, the report) - plotting a signal is not asking. Once something is plotted the suggestions move
 to the file panel's *Templates*.
 
 To open every file with a view instead: **Always open files with a view** under the row, or *Settings → Working → When a

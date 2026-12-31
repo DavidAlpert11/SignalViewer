@@ -243,6 +243,19 @@ def open_files(pg, *names, options=False, clear=True):
             clear_plots(pg)
 
 
+def ask(pg):
+    """A file opened on the empty plot holds its checks until it is asked about (held.ts): Checks opened asks."""
+    pg.evaluate("window.__sv.setState({ panel: 'log' })")
+    pg.wait_for_function("window.__sv.state().held.length === 0")
+    pg.evaluate("window.__sv.setState({ panel: 'data' })")
+
+
+def plot_one(pg):
+    """Something on the screen: the empty plot's row goes, and *Found in this file* offers everything itself."""
+    pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.format !== 'derived'), sig = r.signals.find((x) => !x.labels).id;
+        s.commit((ws) => { ws.tabs.find((x) => x.id === ws.activeTab).plots[0].signals = [{ sig, color: '#888', width: 1.5, scale: 1, offset: 0 }]; return ws; }); })()""")
+
+
 def settled(pg, timeout=20000):
     """T2: nothing is loading - no job, nothing the app counts as busy (instead of a fixed sleep)."""
     pg.wait_for_function("window.__sv.state().busy === 0 && !document.querySelector('.job')", timeout=timeout)
@@ -1401,6 +1414,7 @@ def test_smart_start_card(pg):
     subprocess.run([sys.executable, os.path.join(ROOT, "tools", "make_test_bin.py"), os.path.join(d, "start.bin"), "--seconds", "40"],
                    check=True, capture_output=True)
     open_files(pg, "start.bin")
+    ask(pg)                                                             # the health check is the app's own: asked for
     card = pg.locator(".start-card")
     card.wait_for(timeout=20000)
     assert card.locator(".start-tpl").count() == 0                      # RW-1.3: the view is the empty plot's chip, once

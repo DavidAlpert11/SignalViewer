@@ -15,7 +15,7 @@ import pytest
 pytest.importorskip("playwright.sync_api")
 from conftest import plain  # noqa: E402
 from stories import env, pg, story  # noqa: E402,F401
-from test_features import ROOT, S, clear_everything, open_example, open_files, sig  # noqa: E402
+from test_features import ROOT, S, ask, clear_everything, open_example, open_files, sig  # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "backend", "tests"))
 from test_planted_events import runs  # noqa: E402
@@ -283,6 +283,7 @@ def test_where_two_runs_parted(story):                                         #
         pg.wait_for_function("fetch('/api/runs/' + window.__sv.state().runs[0].id + '/history').then(r => r.ok)")
         clear_everything(pg)
         open_files(pg, *PUMPS, clear=False)
+        ask(pg)                                                                 # "since the last one" is asked for
         pg.locator(".toast", has_text=same).first.wait_for(timeout=20000)
         pg.wait_for_timeout(1500)                                               # the second file's answer would be in by now
         assert S(pg, f"s.toasts.filter(t => (t.text || '').includes('{same}')).length") == 1
@@ -294,7 +295,8 @@ def test_where_two_runs_parted(story):                                         #
         pg.wait_for_function("fetch('/api/runs/' + window.__sv.state().runs[0].id + '/history').then(r => r.ok)")
         pg.evaluate("window.__sv.setState({ toasts: [] })")
         open_files(pg, PUMPS[1], clear=False)
-        toast = pg.locator(".toast", has_text="the last file with the same signals")
+        ask(pg)
+        toast = pg.locator(".toast", has_text=f"{PUMPS[1]} against").filter(has_text="the last file with the same signals")     # (asking brings the first file's too)
         toast.wait_for(timeout=20000)
         assert toast.locator("button", has_text="Where they parted").count() == 0        # US-1: one button
         toast.locator("button", has_text="Compare").click()

@@ -59,7 +59,7 @@ export interface UiSlice {
   /** 2.0: the recording whose first view is being made, and the tab it is made on - its empty plot says so instead of asking for signals (UI only) */
   starting: { runId: string; tabId: string } | null;
   /** OR-N1: the active file's checks as the overview strip counts them - the Checks button's mark (UI only) */
-  checksMark: { bad: number; warn: number } | null;
+  checksMark: { bad: number; warn: number; /** requirements that wait to be asked for (held.ts) */ pending?: boolean } | null;
   /** recordings just opened from a combination in Sweeps: the line that leads back (components/FromStudy.tsx; UI only) */
   fromStudy: { runs: string[]; name: string; study: string } | null;
   /** RV5: a demo's one line of what to do next, above the plots (UI only) */

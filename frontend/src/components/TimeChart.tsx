@@ -137,7 +137,6 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const conditions = useApp((s) => s.ws.conditions);
   const condResults = useApp((s) => s.condResults);
   const autoMarks = useApp((s) => s.autoMarks);
-  const held = useApp((s) => s.held);
   const autoShade = useApp((s) => s.autoEvents.shade);
   const condFocus = useApp((s) => s.condFocus);
   const whereElse = useApp((s) => s.whereElse);
@@ -895,7 +894,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       if (off.length) condRef.current = [...condRef.current, { color: PLOT_THEME[theme].axis, focus: false, iv: off }];
       if (err.length && !condRef.current.some((c) => c.focus)) condRef.current = [...condRef.current, { color: PLOT_THEME[theme].amber, focus: true, iv: err }];
       else if (err.length) condRef.current = [...condRef.current, { color: PLOT_THEME[theme].amber, focus: false, iv: err }];
-      if (!pairs.length && setpointPairs(sigIds).length) for (const rid of rids) if (!autoMarks[rid] && !useApp.getState().held.includes(rid)) void import("../autoEvents").then((m) => m.autoEventsOf(rid));
+      if (!pairs.length && setpointPairs(sigIds).length) for (const rid of rids) if (!autoMarks[rid]) void import("../autoEvents").then((m) => m.autoEventsOf(rid));
     }
     // Where else: every place shaded, the one stepped to more
     if (whereElse?.places) {
@@ -906,7 +905,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     }
     uRef.current?.redraw(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme, runs, held, whereElse]);
+  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme, runs, whereElse]);
   useEffect(() => {
     changeRef.current = changeMarks ? plot.signals.filter((s) => changeMarks[s.sig] !== undefined).map((s) => ({ t: changeMarks[s.sig], color: s.color })) : [];
     uRef.current?.redraw(false);
