@@ -617,7 +617,7 @@ def _one(s: studies.Study, how: Dict[str, Any], shared: bool, cfg: Dict[str, Any
         whole = L._last_said(L.run_log(at, key), short=False)
         said = whole[:200]
         out.update(state="failed", reason={"code": "exit", "exit": code, "said": said, "text": said or f"the program ended with exit code {code}.",
-                                             **({**start, "text": whole} if (start := outside.never_started(whole)) else {})})
+                                             **({**never, "text": whole} if (never := outside.never_started(whole)) else {})})
     elif not out["files"]:                           # it ran; where it writes is not known yet: *Choose the file*
         where = os.path.dirname(place[0]) if place else at
         out["reason"] = {"code": "none_written", "folder": L._rel(s, where), "text": TEXTS["none_written"].format(folder=L._rel(s, where))}
