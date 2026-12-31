@@ -111,3 +111,22 @@ def test_two_cursors_in_a_narrow_plot_keep_the_names_and_the_selection_bar_fits(
         s = document.querySelector('.stage-sel').getBoundingClientRect(), st = document.querySelector('.stage').getBoundingClientRect();
         return [x.right <= s.right, s.right <= st.right]; }""")
     assert edge == [True, True], edge
+
+
+def test_a_menu_is_drawn_where_it_stays(pg):
+    """It was drawn in the corner (or where the last menu was) and then jumped to its place: what was pressed at once was not there any more
+    (GitHub, a slow computer). Its place, and its submenu's, is read in the very task that draws it."""
+    open_files(pg, "run_a.csv")
+    pg.evaluate("""() => { window.__at = []; new MutationObserver((ms) => { for (const m of ms) for (const x of m.addedNodes)
+      if (x.classList?.contains('menu')) { const r = x.getBoundingClientRect(); window.__at.push([Math.round(r.left), Math.round(r.top)]); } })
+      .observe(document.body, { childList: true, subtree: true }); }""")
+    for place in ({"x": 12, "y": 8}, {"x": 90, "y": 8}):
+        pg.evaluate("window.__at.length = 0")
+        pg.locator(".run-head").first.click(button="right", position=place)
+        pg.locator(".menu.ctx [aria-haspopup=menu]").first.hover()
+        pg.locator(".menu.ctx.sub").wait_for()
+        pg.wait_for_timeout(200)
+        stays = [[round(b["x"]), round(b["y"])] for b in (pg.locator(".menu.ctx:not(.sub)").bounding_box(), pg.locator(".menu.ctx.sub").bounding_box())]
+        assert pg.evaluate("window.__at") == stays
+        pg.keyboard.press("Escape")
+        pg.wait_for_function("!document.querySelector('.menu.ctx')")

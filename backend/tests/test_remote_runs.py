@@ -560,6 +560,13 @@ def hang(tmp_path, monkeypatch, seconds):
     return asked
 
 
+def alive_below(pid):
+    """The processes this one began that still run. One begun a moment before it was put to sleep tells that it started only when a busy
+    computer lets it: seen after the wake, it would pass for a run the woken manager began."""
+    rows = [x.split() for x in subprocess.run(["ps", "-axo", "pid=,ppid=,stat="], capture_output=True, text=True, check=True).stdout.splitlines()]
+    return [int(x[0]) for x in rows if int(x[1]) == pid and not x[2].startswith("Z")]
+
+
 def test_a_manager_that_wakes_up_writes_nothing_and_starts_nothing(far, monkeypatch):
     """1: short runs, over several rounds - the next save and the next run are due the moment it wakes."""
     p = study(far["share"] / "a", values="1:1:60", first=2, all=0.3)
@@ -569,7 +576,7 @@ def test_a_manager_that_wakes_up_writes_nothing_and_starts_nothing(far, monkeypa
         until(lambda: len(look(p)["points"]) >= 1 + again)
         os.kill(pid, signal.SIGSTOP)
         try:
-            time.sleep(1.0)                                                     # (the runs that go on end meanwhile)
+            until(lambda: not alive_below(pid))                                 # (the runs it had begun before it slept end meanwhile)
             until(lambda: row(p))
             with monkeypatch.context() as m:
                 m.setattr(remote, "SILENT_S", 1.0)

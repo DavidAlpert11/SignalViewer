@@ -146,11 +146,11 @@ def test_end_to_end_recording_its_layers_and_its_events(pg):
     pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('my_recording_'))", timeout=20000)
     pg.locator(".plot-empty-start .empty-map").click()                   # Map and full check
     # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
-    pg.wait_for_function("['Physics model', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
+    pg.wait_for_function("['Physics model', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=90000)     # (the 3D map, drawn without a graphics card, holds the page for up to 18 s here, 3x on GitHub)
     # the navigation's checks: three residuals, each with its limit
     lims = pg.evaluate("window.__sv.state().ws.tabs.find(t => t.name.endsWith('Navigation check')).plots.filter(p => !/^(How far|Height of)/.test(p.title)).map(p => p.signals[0].limits.hi)")
     assert lims == [2, 2, 5], lims
-    pg.locator(".toast", has_text="The recording was checked").wait_for(timeout=30000)
+    pg.locator(".toast", has_text="The recording was checked").wait_for(timeout=90000)
     pg.evaluate("window.__sv.setState({ panel: 'log' })")
     pg.locator(".log-tabs [data-tab='events']").click()
     pg.locator(".log-list .log-row").first.wait_for(timeout=20000)
