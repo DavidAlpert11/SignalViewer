@@ -1,0 +1,11 @@
+# 7-Zip, for the packing and for the update tests (Windows has it: every runner's 7z).
+name: 7-Zip
+description: 7zz (macOS) or 7z (Linux)
+runs:
+  using: composite
+  steps:
+    - name: 7-Zip (Linux, macOS)
+      if: runner.os != 'Windows'
+      shell: bash
+      run: |
+        if [ "$RUNNER_OS" = "macOS" ]; then brew install sevenzip; else sudo apt-get update -q && sudo apt-get install -y -q p7zip-full; fi

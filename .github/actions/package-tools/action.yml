@@ -1,4 +1,4 @@
-# What a package is made with, the same for the packing and for its update test (build.yml): Python and the libraries, the UI and the LaTeX
+# What a package is made with, the same for the packing (pack.yml) and for the next version of its update test (package-next.yml): Python and the libraries, the UI and the LaTeX
 # bundle made once by the jobs before, PyInstaller, and each system's packer.
 name: The tools of a package
 description: Python and the libraries, the UI and the LaTeX bundle of this run, PyInstaller, the system's packer
@@ -23,8 +23,9 @@ runs:
     - name: Install Python dependencies
       shell: bash
       run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt -r requirements-dev.txt pyinstaller
+        # pip stays, and new: tools/make_windows_portable.py gets the libraries of the portable package with it
+        python -m pip install --upgrade pip uv==0.14.0
+        uv pip install --system -r requirements.txt -r requirements-dev.txt pyinstaller
     - name: Inno Setup (Windows)
       if: runner.os == 'Windows'
       shell: bash
@@ -32,8 +33,4 @@ runs:
         ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
         [ -f "$ISCC" ] || { choco install innosetup -y --no-progress >/dev/null; }
         [ -f "$ISCC" ] || { echo "Inno Setup was not found"; exit 1; }
-    - name: 7-Zip (Linux, macOS)
-      if: runner.os != 'Windows'
-      shell: bash
-      run: |
-        if [ "$RUNNER_OS" = "macOS" ]; then brew install sevenzip; else sudo apt-get update -q && sudo apt-get install -y -q p7zip-full; fi
+    - uses: ./.github/actions/seven-zip

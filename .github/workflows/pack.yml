@@ -1,0 +1,125 @@
+# The packing of one package, called by build.yml for each: made, started as a user would, and uploaded. What is uploaded here is what a release
+# holds: nobody makes it again. (The next version, for the update tests, is package-next.yml's.)
+name: pack
+on:
+  workflow_call:
+    inputs:
+      os: { type: string, required: true }
+      name: { type: string, required: true }             # Windows-x64, Linux-x64, macOS-arm64: the system in the file names
+      version: { type: string, required: true }
+      what:
+        description: "portable, or installer (Windows). Two jobs beside each other: one after the other they took 11 minutes"
+        type: string
+        default: portable
+
+permissions:
+  contents: read
+
+jobs:
+  pack:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      # Windows (Git Bash): no argument is rewritten for native programs. Its rewriting is not predictable - "/X"
+      # becomes C:/Program Files/Git/X, "//X" becomes "/X" unless X holds another "/" (then it is left as "//X": taken
+      # for a //server/share path - ISCC refused "//OD:/a/_temp/upd/installer"). So: Windows switches are written
+      # plain (/VERYSILENT, /Q, /F) and paths given to Windows programs are Windows paths (C:/..., $RUNNER_TEMP).
+      # MSYS_NO_PATHCONV: Git for Windows' switch; MSYS2_ARG_CONV_EXCL: MSYS2's. Nothing on Linux / macOS.
+      MSYS_NO_PATHCONV: "1"
+      MSYS2_ARG_CONV_EXCL: "*"
+      VER: ${{ inputs.version }}
+      PKG: SignalViewer-${{ inputs.version }}-${{ inputs.name }}-portable
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/package-tools
+
+      # ---------------------------------------------------------------- Windows
+      - name: Windows portable (embeddable Python)
+        if: runner.os == 'Windows' && inputs.what == 'portable'
+        run: |
+          python tools/make_windows_portable.py --out dist --keep-folder
+          mv dist/SignalViewer-Windows-portable.7z "dist/$PKG.7z"
+          python tools/check_7z.py "dist/$PKG.7z"        # BF: py7zr reads it (no BCJ2 / ARM64 filter)
+          echo "APP_CMD=build/winportable/SignalViewer/runtime/python.exe build/winportable/SignalViewer/app/run.py" >> "$GITHUB_ENV"
+
+      - name: Windows portable as .zip (Windows 10 opens .7z only with 7-Zip)
+        if: runner.os == 'Windows' && inputs.what == 'portable'
+        run: (cd build/winportable && 7z a -tzip -mx=7 -bso0 -bsp0 "../../dist/$PKG.zip" SignalViewer)
+
+      - name: Windows installer (PyInstaller folder + Inno Setup)
+        if: inputs.what == 'installer'
+        run: |
+          pyinstaller SignalViewer.spec --noconfirm
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          "$ISCC" /Q "/DAppVersion=$VER" installer/SignalViewer.iss
+          ls -la "dist/SignalViewer-Setup-$VER.exe"
+
+      - name: Installer smoke test (silent install for this user, starts, answers, stops)
+        if: inputs.what == 'installer'
+        run: |
+          "dist/SignalViewer-Setup-$VER.exe" /VERYSILENT /SUPPRESSMSGBOXES /CURRENTUSER /NORESTART "/DIR=$RUNNER_TEMP\\svinst"
+          "$RUNNER_TEMP/svinst/SignalViewer.exe" --port 8898 --no-open &
+          ok=0
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8898/api/runs >/dev/null && { ok=1; break; }; sleep 1; done
+          taskkill /F /IM SignalViewer.exe >/dev/null 2>&1 || true
+          [ $ok = 1 ] || { echo "The installed app did not start"; exit 1; }
+          echo "The installed app started and answered."
+
+      # EX (1.58.1): 1.58.0's installed app started and answered - and opened no recording (two svcore tables were not
+      # in the bundle). The installed app opens every example of the welcome screen and Help, as a user would, from
+      # its own home and another working folder (tools/package_smoke.py)
+      - name: "Installer smoke test: the installed app opens every example and the files it carries"
+        if: inputs.what == 'installer'
+        run: python tools/package_smoke.py --start "$RUNNER_TEMP/svinst/SignalViewer.exe" --port 8892
+
+      # ---------------------------------------------------------- Linux / macOS
+      - name: Linux / macOS build (PyInstaller folder)
+        if: runner.os != 'Windows'
+        run: |
+          pyinstaller SignalViewer.spec --noconfirm
+          echo "APP_CMD=dist/SignalViewer/SignalViewer" >> "$GITHUB_ENV"
+
+      - name: Smoke test (starts without network, answers, stops)
+        if: inputs.what == 'portable'
+        run: |
+          $APP_CMD --port 8899 --no-open &
+          PID=$!
+          ok=0
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:8899/api/runs >/dev/null && { ok=1; break; }; sleep 1; done
+          kill $PID 2>/dev/null || true
+          [ $ok = 1 ] || { echo "The app did not start"; exit 1; }
+          echo "The app started and answered."
+
+      - name: "Package smoke test: the package opens every example and the files it carries (EX)"
+        if: inputs.what == 'portable'
+        run: |
+          # the portable package (Windows: its Python and run.py) or the PyInstaller folder; --cli: its command line too
+          set --
+          for w in $APP_CMD; do set -- "$@" --start "$w"; done
+          python tools/package_smoke.py "$@" --port 8893 --cli
+
+      - name: Linux / macOS archive (.7z)
+        if: runner.os != 'Windows'
+        run: |
+          Z=$(command -v 7zz || command -v 7z)
+          # -snl keeps the links inside the folder as links; Unix permissions (the executable bit) are kept.
+          # -mf=off (BF): no filter for executables - 7-Zip's default is BCJ2 (x86, at -mx=9) or ARM64, which py7zr (the
+          # app's own reader, its updates) cannot unpack: 1.57's packages listed fine and failed only at the update
+          (cd dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$PKG.7z" SignalViewer)
+          python tools/check_7z.py "dist/$PKG.7z"        # every file unpacks with py7zr: else it is not released
+
+      - name: Size
+        run: ls -la dist/$PKG.* dist/SignalViewer-Setup-*.exe 2>/dev/null || ls -la dist/SignalViewer-*
+
+      - uses: actions/upload-artifact@v6        # v6: the first on Node 24 (v4 / v5: Node 20, deprecated)
+        with:
+          name: SignalViewer-${{ inputs.version }}-${{ inputs.name }}-${{ inputs.what }}
+          path: |
+            dist/${{ env.PKG }}.7z
+            dist/${{ env.PKG }}.zip
+            dist/SignalViewer-Setup-*.exe
+          compression-level: 0          # already compressed
+          if-no-files-found: error

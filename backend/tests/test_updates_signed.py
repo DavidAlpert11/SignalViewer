@@ -19,6 +19,7 @@ from app import update_helper as uh  # noqa: E402
 from app.main import app  # noqa: E402
 from svcore import ed25519, update_key  # noqa: E402
 from test_updates import ZIP, clean, online, zip_bytes  # noqa: E402,F401  (the fixtures)
+import build_workflow  # noqa: E402
 from test_updates_routes import _fresh_updates_dir, _pending, _put, wait_job  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -312,7 +313,7 @@ def test_sign_latest(tmp_path, monkeypatch, capsys):
 
 
 def test_the_build_signs_releases_and_proves_the_signed_update():
-    yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
+    yml = build_workflow.all_text()
     assert "tools/sign_latest.py out/latest.json --release" in yml
     assert "secrets.SV_UPDATE_SIGNING_KEY" in yml
     assert yml.count("--expect-signed") == 3                                   # portable on 3 OS, installer x2 below
@@ -387,7 +388,7 @@ def test_the_owner_marks_a_release_required_in_the_changelog(tmp_path):
     (tmp_path / "out" / (ZIP % "1.59.0")).write_bytes(b"x")
     assert make_latest_json.main([str(tmp_path / "out"), "--version", "1.59.0", "--partial", "--changelog", str(ch)]) == 0
     assert json.loads((tmp_path / "out" / "latest.json").read_text())["required"] is True
-    yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
+    yml = build_workflow.all_text()
     assert "--changelog CHANGELOG.md" in yml
 
 
