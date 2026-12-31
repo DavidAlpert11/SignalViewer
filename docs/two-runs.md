@@ -22,6 +22,70 @@ Two examples come with the app, both in *Help ▸ Examples*:
 For one recording and one event (the cursors around the moment something went wrong) see the
 [tutorial](investigate-tutorial.md); this page is about two runs.
 
+## Two runs of a study: why are they different?
+
+When both runs came from one study in **Sweeps**, the app knows the command and every value each run was sent, so it
+can try instead of guess. In **Results**, tick the two combinations and press **Why are they different?**. The panel
+shows the output that differs (the goal; you can choose another) and the inputs that differ, with both values.
+
+- **One input differs**: *Only kt differs*, and it is **not checked by running** until you press **Check it by running:
+  2 runs** (A and B again). To see how the change spread, run both with a recording and use *Where they parted*.
+- **Several differ**: **Find which one did it** runs A and B again, then A with one input taken from B, and B with that
+  input taken from A, for each input: 2 runs per input and 2 more (30 for 14), on this computer, each taking its turn in
+  the computer's cores for runs. Linked inputs move as one. At most 24 inputs.
+
+The answer is one sentence with a bar for each input, the two runs that prove it, and one line that says whose answer it
+is (the run numbers of A and B, the output, scenario and seed, the date). When both combinations ran in several
+scenarios, you choose the one to compare.
+
+- *kt did it: 93% of the difference* is said only when both ends agree: A with only kt changed, and B with only kt put
+  back, each move at least half the difference, the same way.
+- *kt matters, but only together with others* is said only of an input that made nothing by itself. What an input made by
+  itself has a line of its own (*kp: 30% by itself*, *kd: also by itself, 20% when only it changes in A*).
+- *kt matters, but only together with others*, or *x or z: either one is enough* (each makes at least 90 % of
+  the difference by itself), when the two ends disagree; the list then shows both numbers. *x and z matter. How much
+  they depend on each other, and whether others matter too, is not known*: the scatter is too wide to say more.
+- *kt (+200) and kp (-199) nearly cancel* when inputs work against each other; bars the other way are drawn the other way.
+- An input's share is the average of its two effects divided by the difference; what is **not explained** by one input
+  alone is shown beside them, and what was not tried. It is never called certain.
+
+The answer is kept in the study and goes into the report with the Sweeps part. When the program, the command or a value
+changed since, the answer says so. Other files the program reads are not checked.
+
+- A and B must first give what was recorded; if not, it stops: something outside the inputs changed.
+- A program with a random **seed** column: A and B also run on two more seeds each (and on others when one fails; under
+  three seeds that gave both, *cannot tell*). The inputs that moved something run on more seeds too, each time against A or
+  B on the same seed. After 5 and 8 seeds an answer is given only when every effect is known well; the last look, after 11
+  seeds (12 new ones with 6 inputs or more), asks for 40 % of the difference or better. When that is not enough, when the
+  difference is under 3 times the scatter, or when more than 5 of many inputs have to be looked at, the answer is *cannot
+  tell*, with no name.
+- With a random program, an input whose runs stayed near A and B ran once, and is listed as *within the scatter*. When it
+  could still have made more than an input that is named (or half of the difference, when none is), it is run on more seeds
+  before anything is said. A line says how large an effect could still be hidden in those that ran once.
+- An input that works against the others is said by itself, with how well it is known: *kp works the other way: -40%
+  (known to ±20%)*.
+- When the seeds of A and B differ, the mixtures hold A's seed. What the other seed did to this pair is shown as *chance*
+  beside the inputs. It is one draw of the scatter, so it is never named as a cause.
+- A random program with no seed column does not repeat itself, so the search stops at the first step.
+- A program with no seed column may still be off now and then: before an input is named, its mixtures run once more. If
+  they give something else: *The program does not repeat itself*, and no name.
+- The button says how many runs it takes, and how many more it may add to check a name or when the results scatter.
+- Naming a wrong input is made rare (at most about 1 answer in 100) at the price of saying *cannot tell*. It was measured on
+  programs with a known answer: 2 to 14 inputs, a scatter of 5 to 20 % of the difference, the same at both ends or ten
+  times larger at one of them, or jumping between two levels; one input that did it all, and several that share it.
+- While it searches, the study is held: no round and no recording begins in the middle. *Stop* and *Pause* work. If the app
+  is closed in the middle, the search is lost: ask again. The next search clears what it left.
+- The runs of A and B are sent again, so a file your program writes **outside its results folder** and names by its inputs
+  (or always the same) is written over. Such a program is better given `{{run_index}}` for its file's name.
+- A mixture that fails costs one side of one input; if both fail, that input is *not tried*. With a random
+  program it is first tried on other seeds. When an input that was not tried could have made what the sentence says of the
+  others, the answer is *Cannot tell: kt could not be tried*, and what is known of the others stays. The same
+  when an input tried from one side only would be named beside another that was not tried from both.
+- When the study says how its program records, the two runs that prove the answer are run once more with a recording.
+- Not yet: a farm or a wrapper, two loose files.
+
+On the command line: `signalviewer-cli study-why STUDY --runs 12,31 --plan`, then `--yes`.
+
 ## Open the two runs
 
 Open the two files as usual (File ▸ Open, or drop them on the window). They need **no join**: two runs of one system

@@ -1,13 +1,15 @@
 """The needle (owner, 2026-11-17: "in analysis it is critical to see every point - a skip can hide the problem";
 CLAUDE.md: no point is ever left out of a picture). One run far out among 200,000 must be drawn - in the pixels -
-in the Sweeps parallel plot above the cap (Data: a table with no parameter yet, and a line per run; density: the default). The recordings'
-views (time plot, X-Y, 3D, map track, error traces, envelope) are checked in backend/tests/test_needle.py."""
+in the Sweeps parallel plot above the cap (Data: a table with no parameter yet, and a line per run; density: the default), and one sample
+far out among 300,000 in the pixels of a time plot (ACCURACY row 11). What the other views are sent (X-Y, 3D, map track, error traces,
+envelope) is checked in backend/tests/test_needle.py."""
 import os
 
+import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, pg  # noqa: E402,F401
+from test_features import env, open_files, pg, settled  # noqa: E402,F401
 from test_sweeps_big_table import _big_table, _cap  # noqa: E402
 from test_sweeps_flow import _idle, _open_table, _step, _tab  # noqa: E402
 from columns_ui import set_kind  # noqa: E402
@@ -79,3 +81,29 @@ def test_a_sample_is_a_choice_and_is_said(pg, tmp_path):
     _tab(pg, "runs")
     pg.wait_for_selector(".sw-sampled:has-text('Drawing 50,000 of 200,000 runs')")
     assert pg.locator(".pp canvas").get_attribute("data-density") == "0"
+
+
+# the coloured pixels (the line's; the grid and the axes are grey) of the upper half of the time plot's drawing area: the recording's noise
+# lies in its lowest twentieth, so only the spike reaches up there. Where they are, as parts of the area's width
+HIGH = """() => {
+  const cv = document.querySelector('.plot canvas'), over = document.querySelector('.plot .u-over').getBoundingClientRect(), r = cv.getBoundingClientRect();
+  const k = cv.width / r.width, x0 = Math.round((over.left - r.left) * k), y0 = Math.round((over.top - r.top) * k);
+  const w = Math.round(over.width * k), h = Math.round(over.height * k / 2), d = cv.getContext('2d').getImageData(x0, y0, w, h).data, at = [];
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 100 && Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]) > 60) at.push((i / 4 % w) / w);
+  return at;
+}"""
+
+
+def test_one_sample_far_out_is_drawn_on_a_time_plot(pg):
+    n, at = 300_000, 173_456
+    y = np.random.default_rng(1).uniform(-1, 1, n)
+    y[at] = 40.0
+    np.savetxt(os.path.join(pg.env["data"], "needle_time.csv"), np.column_stack([np.arange(n) * .001, y]), delimiter=",", header="Time,v", comments="", fmt="%.6g")
+    open_files(pg, "needle_time.csv")
+    pg.evaluate("""(() => { const s = window.__sv.state(), sig = s.runs.find((r) => r.name.startsWith('needle_time')).signals[0].id;
+      s.commit((ws) => { ws.tabs.find((t) => t.id === ws.activeTab).plots[0].signals = [{ sig, color: '#e03030', width: 1.5, scale: 1, offset: 0 }]; return ws; }); })()""")
+    pg.wait_for_selector(".plot .u-over")
+    settled(pg)
+    pg.wait_for_function(f"({HIGH})().length > 20", timeout=30000)
+    seen = pg.evaluate(HIGH)
+    assert all(abs(x - at / n) < .01 for x in seen), (min(seen), max(seen), at / n)    # the spike, at its moment

@@ -12,6 +12,8 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part, fmt_column, table
+from svcore import study as studies
+from svcore import which_input
 from svcore.formula import readable
 from svcore.objective import describe as goal_parts
 from svcore.sweep import SOURCE
@@ -68,6 +70,8 @@ def _sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> N
             if not o.get("table"):
                 p.say("%s %s" % (under, (WORDS.get(p.lang) or WORDS["en"])["bpHow"]))
                 study = under = under + "#"
+    if not o.get("table"):
+        _why(p, data, under[:6])
     if data.get("study"):
         _study(p, data["study"], o, study[:6], bool(c))
     if data.get("table"):
@@ -104,6 +108,28 @@ def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
             o = {**o, "headed": True}
     src = os.path.basename(str(data["file"])) if data.get("file") else str(tbl.get("subtitle") or tbl.get("title") or "")
     auto(p, df, roles_of(df, q), not q.get("roles"), o, src)
+
+
+def _why(p: Part, data: Dict[str, Any], h: str) -> None:
+    """*Why are they different?* - the answers the study keeps (svcore/which_input.py), the newest last, in its words."""
+    kept = (data.get("table") or {}).get("why")
+    req = data.get("study") or {}
+    try:
+        s = studies.load(req["study_path"]) if req.get("study_path") else None
+    except (OSError, ValueError):                        # _study says that the study is gone
+        s = None
+    kept = kept or (req.get("study") or {}).get(which_input.KEY) or (which_input.answers(s) if s else [])
+    for x in [x for x in kept or [] if isinstance(x, dict) and x.get("a") and x.get("b")]:
+        w = which_input.said({**x, "stale": s is not None and which_input.stale(s, x)}, p.lang)
+        rows = [[r["label"], r["text"] or "–"] for r in w["shares"]]
+        p.say("%s %s\n\n**%s**\n\n%s" % (h, which_input.WORDS["he" if p.lang == "he" else "en"]["title"], w["head"], w["whose"]))
+        if w["stale"]:
+            p.say("**%s**" % w["stale"])
+        if w["lines"]:
+            p.say("\n".join("- " + t for t in w["lines"]))
+        if rows:
+            p.say(table(["", "%"], rows))
+        p.say("*%s*" % "; ".join(w["facts"]))
 
 
 def _summary(p: Part, L: Dict[str, str], head: Dict[str, Any]) -> None:
@@ -523,7 +549,6 @@ def _table_df(tid: str):
 def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) -> None:
     """The study file's answer, as its report told it (sweeps_common.report_html's sections, in Markdown)."""
     from app.routes.sweeps_common import StudyReq, study_of
-    from svcore import study as studies
     from svcore import sweeps_common
     S_ = p.S
     L: Dict[str, str] = req.get("labels") or {}

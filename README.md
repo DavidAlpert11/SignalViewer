@@ -145,7 +145,7 @@ English and Hebrew (right to left) in light and dark themes.
 
 | | |
 |---|---|
-| **Windows** | `SignalViewer-Setup-X.Y.Z.exe` or the portable `.zip` from the [latest release](https://github.com/DavidAlpert11/SignalViewer/releases/latest) – no administrator rights |
+| **Windows** | `SignalViewer-Setup-X.Y.Z.exe` or the portable `.7z` (Windows 10 needs [7-Zip](https://www.7-zip.org) to open it) from the [latest release](https://github.com/DavidAlpert11/SignalViewer/releases/latest) – no administrator rights |
 | **Linux / macOS** | the portable `.7z` from the [latest release](https://github.com/DavidAlpert11/SignalViewer/releases/latest) (macOS: Apple silicon), or Python below |
 | **Python 3.9+** (64-bit) | `pip install signalviewer`, then `signalviewer` (the app) or `signalviewer-cli` (the command line) – [which Python](docs/install.md) |
 | **From source** | `git clone`, `pip install -r requirements.txt`, `python run.py` – the first start builds the UI (Node.js LTS, about half a minute) |

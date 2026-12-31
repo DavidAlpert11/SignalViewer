@@ -31,7 +31,7 @@ version, e.g. `1.58.0`.
 |---|---|---|---|
 | Windows, installed for one user (the usual) | `SignalViewer-Setup-X.Y.Z.exe` | `%LOCALAPPDATA%\Programs\Signal Viewer` - no administrator rights | `%USERPROFILE%\.signalviewer` |
 | Windows, installed for all users | the same `SignalViewer-Setup-X.Y.Z.exe`, choosing *Install for all users* (needs an administrator) | `C:\Program Files\Signal Viewer` | each user's own `%USERPROFILE%\.signalviewer` |
-| Windows, portable (no installation) | `SignalViewer-X.Y.Z-Windows-x64-portable.zip` | any **local** folder the user can write to, e.g. `C:\Tools\SignalViewer`; started with *Signal Viewer.bat* | `%USERPROFILE%\.signalviewer` |
+| Windows, portable (no installation) | `SignalViewer-X.Y.Z-Windows-x64-portable.7z` | any **local** folder the user can write to, e.g. `C:\Tools\SignalViewer`; started with *Signal Viewer.bat* | `%USERPROFILE%\.signalviewer` |
 | Linux | `SignalViewer-X.Y.Z-Linux-x64-portable.7z` | any local folder the user can write to; started with `SignalViewer/SignalViewer` | `~/.signalviewer` |
 | macOS (Apple silicon, M1 and later) | `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` | any local folder the user can write to | `~/.signalviewer` |
 | Windows, one file (`build.bat onefile`, built by you) | updated by hand: the app copies the new Setup and says where it is | where you put the `.exe` | `%USERPROFILE%\.signalviewer` |
@@ -106,7 +106,8 @@ Wait until the release's build on GitHub is green. Then:
    same files as the release by itself. A test failed: it stays a preview, and the fix gets a new number.
 2. **Copy the new file(s) into the updates folder**, exactly as they are on the release page:
     - `SignalViewer-Setup-X.Y.Z.exe` for installed Windows computers;
-    - `SignalViewer-X.Y.Z-Windows-x64-portable.zip` for portable Windows computers;
+    - `SignalViewer-X.Y.Z-Windows-x64-portable.7z` for portable Windows computers (the release has no `.zip` any more;
+      the portable copies you have take the `.7z` by themselves, 7-Zip or not);
     - `SignalViewer-X.Y.Z-Linux-x64-portable.7z` / `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` for Linux / macOS.
 3. **Copy `latest.json` and `latest.json.sig`** from the release page into the folder too (they replace the old
    ones). The computers check each file against `latest.json`; a copy that carries the release key installs nothing
@@ -249,7 +250,7 @@ wrong with the folder.
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| Nothing is offered | The choice is *Do not check*, or `SV_NO_UPDATES` is set; no folder; the file is for another kind of computer (e.g. only the portable `.zip` for installed computers); the version is not newer; the user skipped it; the check already ran today | Fix the choice / folder; copy the right file; click *Check now* (it also shows a skipped version) |
+| Nothing is offered | The choice is *Do not check*, or `SV_NO_UPDATES` is set; no folder; the file is for another kind of computer (e.g. only the portable `.7z` for installed computers); the version is not newer; the user skipped it; the check already ran today | Fix the choice / folder; copy the right file; click *Check now* (it also shows a skipped version) |
 | *The folder was not reachable* | The share is offline, the VPN is off, or the user has no read permission | Open the folder in the file manager as that user; fix access; *Check now* |
 | *No Signal Viewer package in this folder* | A file was renamed, or only another kind's file is there | Copy the file exactly as on the release page |
 | *The newer file in this folder is not the published release* | The file does not match `latest.json` beside it: a damaged copy, a swapped file, or the `latest.json` of another release | Copy the file and `latest.json` again from the same release page |

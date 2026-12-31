@@ -162,6 +162,10 @@ function defaultsOf(t: Template, all: Template[]): number[] | undefined {
  *  recording's menu). Returns whether it opened (or the question was answered with Cancel). */
 export async function openTemplateNow(id: string, preselect?: string): Promise<boolean> {
   const st = useApp.getState();
+  // the press is heard at once (the status bar's Loading…): what is asked of the server before anything opens takes seconds on a slow computer
+  let working = true;
+  const heard = () => { if (working) { working = false; useApp.setState((s) => ({ busy: Math.max(0, s.busy - 1) })); } };
+  useApp.setState((s) => ({ busy: s.busy + 1 }));
   try {
     const r = await api.templates();
     const all = [...r.builtin, ...r.templates];
@@ -171,6 +175,7 @@ export async function openTemplateNow(id: string, preselect?: string): Promise<b
     const cands = askableRecordings(t, all, st.runs, b.slots[0]?.counts);
     let on: RecordingChoice | undefined;
     if (cands && cands.length > 1) {
+      heard();                                          // a question stands now: nothing is being worked on
       const ch = await askRecordings({ ...(preselect ? { preselect } : {}), candidates: cands });
       if (!ch) return true;                              // cancelled: nothing opens (not the library either)
       on = ch;
@@ -197,5 +202,7 @@ export async function openTemplateNow(id: string, preselect?: string): Promise<b
     return true;
   } catch {
     return false;
+  } finally {
+    heard();
   }
 }

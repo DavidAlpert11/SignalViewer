@@ -958,6 +958,8 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--written-to", metavar="FOLDER/NAME", help="where it writes the recording, with {{run_index}} in the name (default: the run's own folder)")
     p.add_argument("--many", action="store_true", help="more than 20 runs are meant")
     p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
+    from .study_why import add_why                  # (its search is heavy: only when a command is made)
+    add_why(add)
     p = add("report", cmd_report, "the one-page summary, the same as the app's: the decision and why, the value against the limit, what would change it, the picture")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--out", required=True, help="the file to write: .html, .pdf (this page printed by the computer's browser; none: the report's PDF) or .docx")
