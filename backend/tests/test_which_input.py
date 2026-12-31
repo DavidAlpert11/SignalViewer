@@ -215,3 +215,30 @@ def test_processes_stop(tmp_path):
     while W.status(s)["running"] and time.time() < end:
         time.sleep(.1)
     assert W.status(s)["record"]["state"] == "stopped" and not W.answers(S.load(path))
+
+
+def test_the_command_line_and_the_page(tmp_path, capsys):
+    path = _study(tmp_path)
+    assert main(["study-why", path, "--runs", "1,2", "--plan", "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)["plan"]
+    assert got["count"] == 8 and not got["refused"]
+    assert main(["study-why", path, "--runs", "1,9", "--plan"]) == 1 and "no run 9" in capsys.readouterr().err
+    assert main(["study-why", path, "--runs", "1,2", "--yes"]) == 0
+    out = capsys.readouterr().out
+    assert "kt did it: 98% of the difference" in out and "A with only kt changed" in out and "8 runs" in out
+    assert main(["study-why", path, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["answers"][0]["answer"]["named"] == ["kt"]
+
+    from app.main import app
+    with TestClient(app, base_url="http://127.0.0.1") as c:
+        sets = [{"kt": 1, "kp": 5, "mass": 2}, {"kt": 3, "kp": 6, "mass": 2.5}]
+        got = c.post("/api/sweeps/why/plan", json={"study_path": path, "sets": sets}).json()
+        assert got["count"] == 8 and got["outputs"] == ["miss"]
+        same = c.post("/api/sweeps/why/plan", json={"study_path": path, "sets": [sets[0], sets[0]]}).json()
+        assert same["error"]["code"] == "same_run"
+        assert c.post("/api/sweeps/why/start", json={"study_path": path, "sets": sets}).status_code == 200
+        end = time.time() + 60
+        while (now := c.post("/api/sweeps/why/status", json={"study_path": path}).json())["now"]["running"] and time.time() < end:
+            time.sleep(.2)
+        assert now["now"]["done"] == now["now"]["count"] == 8
+        assert now["answers"][0]["said"]["he"]["head"] == "\u2068kt\u2069 גרם לזה: 98% מההבדל"

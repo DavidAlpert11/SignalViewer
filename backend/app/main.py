@@ -55,6 +55,7 @@ from app.routes import (
     sweeps_farm,
     sweeps_help,
     sweeps_record,
+    sweeps_why,
     sweeps_report,
     sweeps_templates,
     system,
@@ -205,6 +206,7 @@ app.include_router(sweeps_far.router)       # RMT-1
 app.include_router(sweeps_farm.router)      # W17 / W18
 app.include_router(sweeps_help.router)      # SF-2
 app.include_router(sweeps_record.router)    # T1: a chosen few run again with a recording
+app.include_router(sweeps_why.router)       # why two runs differ: mixtures of the two
 app.include_router(sweeps_templates.router)
 app.include_router(sweeps_report.router)
 app.include_router(live.router)

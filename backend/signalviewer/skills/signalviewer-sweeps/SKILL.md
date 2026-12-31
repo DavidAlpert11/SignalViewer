@@ -189,6 +189,12 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    (or `--sets azimuth=60,distance=1800`, `--record-words=-record`): the same runs again with a recording, no round; the answer
    has each one's `files` and `same_as_before` (false: the program does not repeat itself, or it changed - say so). No file
    found: ask the user where the program writes it, `--written-to "../logs/flight_{{run_index}}.bin"`.
+   **"Why are these two runs different?"** `study-why STUDY --runs 12,31 --plan` says what differs between them and how
+   many runs it takes (2 per input that differs and 2 more; `--output NAME`: another result than the goal), then
+   `study-why STUDY --runs 12,31 --yes --json` runs mixtures of the two. Say `said.en.head` and its `lines` as they are -
+   never "certain" - with `ran`, and what was not tried. `changed`: A or B did not come back, something outside the
+   inputs changed; `cannot_tell`: the gap is inside the scatter between seeds. One input differs: nothing is run. The
+   answer stays in the study (`study-why STUDY`: the kept ones).
    Two studies (another version of the program, other ranges, another limit): `study-compare STUDY other.svstudy.json --json` -
    `differs` (only what differs), each one's `best`, and `verdict`. Name a better one only when `verdict.better` says it; `verdict.why`
    is why not - then say `by_first`: both judged by the first study's limits.

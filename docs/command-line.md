@@ -607,6 +607,7 @@ signalviewer-cli study-setup save tune.svstudy.json tuning        # its columns,
 signalviewer-cli study-choose tune.svstudy.json azimuth=60,distance=1750 --why "solid at every wind"   # the decision and its reason
 signalviewer-cli study-report tune.svstudy.json --out page.pdf --name "..."   # the one-page summary, as the app shows it (.html, .pdf, .docx; --full: the whole report)
 signalviewer-cli sweep results.csv --role Kp=param --goal fuel:min --page page.html   # the same page, of a ready table
+signalviewer-cli study-why tune.svstudy.json --runs 12,31 --yes           # why the two differ: which input carries the difference
 signalviewer-cli study-compare tune.svstudy.json tune_v2.svstudy.json      # what differs, the best of each, which is better (or why that cannot be said)
 signalviewer-cli study-stop tune.svstudy.json --now               # a loop of the app or of another terminal
 signalviewer-cli study-running                                    # what the app runs in the background, and how
@@ -649,6 +650,8 @@ nothing is changed, exit 2. `--double-rows both|new|old` says what to do with a 
 round whose rows did not match its runs: `study-rounds --by-number K` or `--leave-out K`.
 
 `study-record` runs a chosen few combinations again with a recording along the simulation: `--top N`, `--sets A=1,B=2`, `--runs NUMBER`; `--scenarios worst|all|A=1;A=2`.
+
+`study-why STUDY --runs A,B` finds which input made two runs differ ([Two runs](two-runs.md#two-runs-of-a-study-why-are-they-different)): `--plan` says what differs and how many runs it takes, `--output NAME` compares another result than the goal, `--yes` runs it without asking; without `--runs`, the answers kept in the study.
 It is no round and enters no table. What makes the program record is said once and kept in the study (`--record-value [FILE:]NAME=VALUE` or `--record-words=-record`), and
 `--written-to FOLDER/NAME` when it is not written in the run's own folder. With nothing chosen it lists the recordings there are. More than 20 runs need `--many`
 ([more](launcher.md#run-the-interesting-ones-again-with-a-recording)).
