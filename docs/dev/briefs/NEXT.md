@@ -25,7 +25,7 @@ This cloud session's process restarts now and then and its agents stop: resume t
 ## Decisions (what, why, how to undo)
 - The docs site is published by a finished release or by hand (`docs.yml`, `workflow_run` on *build*). Undo: revert 31724da. Not tried on GitHub: the first release will show it.
 - The vision: three flagships, each with its limits (the architect's eight changes are in). Undo: only with new evidence.
-- Default of *When a file opens*: stays *a view that fits, or a quick look*: an empty plot is what the first minute suffers from. The third choice is there for who wants it.
+- Default of *When a file opens*: **empty, with suggestions, nothing heavy before it is asked for** (the owner, 2026-12-31, over the manager's earlier choice). In work: `agent/open-empty`. Undo: revert its merge.
 - Working mode (owner, 2026-12-31): the manager decides, splits, reads diffs, merges; builders build.
 
 ## Measures (2 cores, this cloud machine)

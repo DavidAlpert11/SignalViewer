@@ -17,6 +17,7 @@ His second answer, the same day: "1. A 3D map. In the report too, 3D and not 2D;
 4. The user's own words are optional: the report is whole without them.
 
 ## How he wants the screens
+- **How a file opens (2026-12-31, wins over what stands above):** "I think the default of opening files should be empty, without plots and so on. With suggestions to the user (and the default can be changed). Many times one opens only for a small study of a recording. Opening lots of plots on every recording may load very much." Once asked for, his order above holds: the map first.
 - "I want it thorough and wow, also in the report itself. The wow for me is mainly focusing on the main thing and not on the trivial." (2026-12-24) His measure of every screen: **"wow, how beautiful, how simple"**.
 - "Clean all the unnecessary and inactive things, add something that is needed."
 - Nothing useful behind *More* when there is room; no menu with one thing in it; what fits is in sight, tidy, not crowded; a menu holds only what is rare. ("the screen is almost empty, so why are all the options hidden in *More*?", 2026-12-28)

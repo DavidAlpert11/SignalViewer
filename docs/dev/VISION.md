@@ -1,6 +1,6 @@
 # Signal Viewer 2.0 - the vision
 
-Status: LOCKED 2026-12-31 after the architect's review (his eight changes are in). It changes only for new evidence.
+Status: LOCKED 2026-12-31 after the architect's review (his eight changes are in). It changes only for new evidence (changed once: the owner's word on how a file opens, 2026-12-31).
 Evidence: `research/01_literature.md` (L), `02_users.md` (U), `03_tools.md` (T), `04_inspiration.md` (I); the owner's own words (O); measured here (M).
 
 ## In one sentence
@@ -25,15 +25,15 @@ The evidence is thin: the users' part is mostly titles of threads, reports and c
 
 ## Principles
 1. **The answer first, the evidence one press away.** Every sentence leads to the moment and says what it rests on.
-2. **Never silent, never blank.** A picture at once; what is still being worked out says so. *Not checked* is not *all right*.
+2. **Never silent.** What is asked for is a picture at once; what is still being worked out says so; an empty plot says what can be done. *Not checked* is not *all right*.
 3. **Try it, do not guess it.** Where the app can run the experiment, it does, and says how many times and how sure.
 4. **One way to do a thing.** A new ability replaces or joins an old one; a screen gets no new button without losing one.
 5. **Yours.** Offline, files that open in the old version, nothing applied that cannot be undone.
 
 ## The flagships: find - explain - guard
-1. **Never wait, never blank.** A file opens on its picture at once, with one line that fills in while the analysis runs behind it. Goals on 2 cores: a picture within 2 s for an ordinary file; a number written in ACCURACY.md for a 20 M-row file and for an hour's session.
+1. **Never wait.** A file opens on an empty plot, light, with what it can be shown as one press away (the owner, 2026-12-31: *many times one opens a file only for a small look; many plots on every recording can be a heavy load*); nothing heavy is worked out before it is asked for. What is pressed is a picture at once, with one line that fills in while the analysis runs behind it. Goals on 2 cores: a picture within 2 s for an ordinary file; a number written in ACCURACY.md for a 20 M-row file and for an hour's session.
    The line is what the app already finds, in his order: map, navigation, guidance and control, the model last. A finder speaks there only if its false alarms are measured.
-   The start is chosen once in Settings: the fitting view / the fitting view or a quick look / empty.
+   The start is chosen once, in Settings or from the empty plot itself: empty (the default) / the fitting view / the fitting view or a quick look. Examples open ready.
 2. **Why are they different - found by trying.** Two runs of one study (Sweeps knows the command and every value). One input differs: it is named as the cause, with how the change spread. Several differ: *Find which one did it* swaps each input alone, from both ends (2 runs per input and 2 more: 30 for 14), on this PC.
    The answer: the input, its share of the gap, the two runs that prove it, the part not explained (inputs acting together), the scatter between seeds, and what was not tried. Both runs are repeated first; if they do not come back the same, it stops and says so. Two loose files, a farm, more than 24 inputs: 2.x.
 3. **Where else, and never again.** Mark a stretch: every place like it, in this file and the open ones. Step through them, and keep it as a check that runs on the next file, in the app and in the command line. It replaces today's *Find similar*; the check is a condition and a requirement kind, not a new mechanism. Hits are ranked with a count, never called certain.
