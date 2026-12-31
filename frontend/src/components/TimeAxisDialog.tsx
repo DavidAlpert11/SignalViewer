@@ -61,7 +61,7 @@ export default function TimeAxisDialog() {
   // the clock that starts again: the chosen column's, else the file's own time's
   const found = column ? check?.clock : base?.clock;
   const clock = found && ((column && !found.parts.length) || worthAsking(found)) ? found : null;
-  const mixed = !clock && !!col && (col.order === "mixed" || col.order === "decreasing");
+  const mixed = !!col && (col.order === "mixed" || col.order === "decreasing");
   const peers = useMemo(() => (changesSomething && !badNumber ? linkedPeers(runId, change) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [runId, column, scale, own, runs, changesSomething, badNumber]);
@@ -142,9 +142,6 @@ export default function TimeAxisDialog() {
             </p>
           )}
           {clock && <ClockParts key={column} runId={runId} column={column || null} found={clock} rising={column ? check?.rising : undefined} choose={choose} scale={scale > 0 ? scale : 1} ownScale={own > 0 ? own : 1} close={close} />}
-          {clock && column && (
-            <button className="btn outline sm ta-xy" onClick={() => { xyInstead(runId, column); close(); }}>{t("taXyInstead")}</button>
-          )}
           {info.canScale ? (
             <fieldset className="sw-mode ta-scale">
               <legend>{t("taUnit")}</legend>
@@ -199,9 +196,9 @@ export default function TimeAxisDialog() {
         <div className="dialog-foot">
           <span className="spacer" />
           <button className="btn outline" onClick={close}>{t("cancel")}</button>
-          {/* (a column whose clock goes back: the answers above are the way) */}
-          {!(column && clock && (clock.back > 0 || !clock.parts.length)) && <button className="btn primary ta-apply" disabled={busy || badNumber || !changesSomething || (mixed && !sortOk) || col?.order === "empty" || (!!column && !check)}
-            onClick={apply}>{t("taApply")}</button>}
+          {/* (where parts were found they are the answer; sorting every row together stays possible, once it is understood) */}
+          <button className={`btn ${clock ? "outline" : "primary"} ta-apply`} disabled={busy || badNumber || !changesSomething || (mixed && !sortOk) || col?.order === "empty" || (!!column && !check)}
+            onClick={apply}>{t("taApply")}</button>
         </div>
       </div>
     </div>
