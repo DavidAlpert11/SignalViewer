@@ -412,23 +412,33 @@ def _in_pool(x: _Sent, todo: _Todo) -> Dict[str, int]:
 
         order = jobs.Turns(x.workers or 1)
 
-        def one(i: int, a: List[str], wd: str) -> int:
-            """A run handed to the pool when the study may start one more (jobs.Turns)."""
+        def one(i: int, key: str, a: List[str], wd: str) -> int:
+            """A run handed to the pool when the study may start one more (jobs.Turns); in the round's lines while it goes (U1) -
+            with no process of its own to name: it runs in a worker of the pool."""
             with order.slot(i, stop):
-                if stop.is_set():
-                    raise cf.CancelledError
-                return ex.submit(processes._pool_job, a, wd, x.log).result()
+                code = basics.STOPPED
+                if not stop.is_set():
+                    night.write(x.rdir, run=key, t0=outside.now())
+                    try:
+                        code = ex.submit(processes._pool_job, a, wd, x.log).result()
+                    except cf.CancelledError:
+                        pass
+                    except Exception:                 # noqa: BLE001 - a worker that died: that run failed
+                        code = basics.STOPPED if stop.is_set() else 1          # (or Stop now ended it)
+                night.write(x.rdir, run=key, t1=outside.now(), code=code)
+            return code
         turns = cf.ThreadPoolExecutor(max_workers=jobs.pool_size(x.workers or 1, processes=True))
-        futs = {turns.submit(one, i, a, wd): (p.run_id if p else tid) for i, ((a, p, tid), wd) in enumerate(todo)}
+        futs = {}
+        for i, ((a, p, tid), wd) in enumerate(todo):
+            key = p.run_id if p else tid
+            futs[turns.submit(one, i, key, a, wd)] = key
         try:
             for f in cf.as_completed(futs):
                 try:
                     codes[futs[f]] = f.result()
-                except cf.CancelledError:
-                    codes[futs[f]] = basics.STOPPED
-                except Exception:                     # noqa: BLE001 - a worker that died: that run failed
-                    codes[futs[f]] = basics.STOPPED if stop.is_set() else 1    # (or Stop now ended it)
-                night.write(x.rdir, run=futs[f], t1=outside.now(), code=codes[futs[f]])
+                except Exception:                     # noqa: BLE001 - it could not be started: that run failed
+                    codes[futs[f]] = basics.STOPPED if stop.is_set() else 1
+                    night.write(x.rdir, run=futs[f], t1=outside.now(), code=codes[futs[f]])
         finally:
             turns.shutdown()
             basics._POOLS.pop(x.key, None)

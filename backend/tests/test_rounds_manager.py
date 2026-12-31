@@ -500,6 +500,44 @@ def test_a_round_runs_more_at_once_than_the_computer_has_processors(tmp_path):
     over(p)
 
 
+def cli_study(tmp, **cfg):
+    """A study whose runs are the app's own command line (`{{study_cli}} wrap`): they go in a pool of processes."""
+    tmp.mkdir(exist_ok=True)
+    p = make(tmp, "1:1:6", workers=2, **cfg)
+    (tmp / "run.py").write_text("import os, runpy, sys\ndef main(argv):\n    sys.argv = ['sim.py', argv[0]]\n"
+                                "    runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sim.py'), run_name='__main__')\n")
+    d = json.load(open(p))
+    d["launcher"]["submit"] = ["{{study_cli}}", "wrap", "{{study_dir}}/run.py", "{{params_file}}"]
+    json.dump(d, open(p, "w"))
+    return p
+
+
+def test_the_apps_own_commands_are_counted_while_they_run_and_go_on_after_a_crash(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    pa = cli_study(a, all=60)
+    b.mkdir()
+    pb = make(b, workers=2)
+    computer_cores(2)
+    ran(pa)
+
+    def line(p):
+        return next((e for e in listed()["running"] if e["study"] == p), {})
+    until(lambda: line(pa).get("running") == 2 and listed()["used"] == 2)
+    ran(pb)
+    until(lambda: line(pb).get("sent") == 6 and line(pb).get("state") == "waiting")
+    time.sleep(1.5)                                                       # (longer than the list is kept between two looks)
+    assert started(b) == []                                               # nothing on top of the other's runs
+    ran(pb, "stop_now")
+    over(pb)
+    started(a)
+    os.kill(of_manager(pa), signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
+    pr = over(pa)
+    assert "stopped unexpectedly" in pr["error"] and pr["interrupted"]["left"] == 6
+    say(a)
+    ran(pa)                                                               # its lines name no process: what has no result is run again
+    assert over(pa)["error"] == "" and {q.state for q in S.load(pa).history[0].proposals} == {"done"}
+
+
 def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):
     jobs._SEEN.clear()                                           # (what an earlier test wrote in its own home)
     p = make(tmp_path, "1:1:3")
