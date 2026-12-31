@@ -14,7 +14,7 @@ Made by reading every recording under `examples/` with each tree's own code (`St
 | folder_of_flights/X8-A_2026-10-07.bin | RATE.P up to 52.5 deg/s from its command, RATE.R, vibration | the same three; other signals named beside them | same |
 | investigate/heavy_payload.csv | Motor3 at its limit, then Roll away from its command, 3 of 3 times | Wind out of its usual level, then Motor3 at its limit, 3 of 3 times; then Roll, 3 times; then Motor1, 3 times | better: the gust the demo plants comes first |
 | investigate/heavy_payload_new_props.csv | Nothing stands out | Wind went from 2.57 to 11.3 and came back 3 times, at 38.1 s; Vibe_Z, Motor3, Motor1 and Battery_V with it | better: the three gusts |
-| investigate/light_payload.csv | Nothing stands out | Vibe_Z went from 0.806 to 3.38 and came back 3 times, at 38.2 s; Motor3, Motor1 and Battery_V with it | better: the same three |
+| investigate/light_payload.csv | Nothing stands out | Vibe_Z went from 0.806 to 3.38 and came back 3 times, at 38.2 s; Motor3 and Motor1 with it | better: the same three |
 | multirate/recorder.h5, recorder_empty_cells.csv, recorder_own_time.csv | IMU.ax oscillates at 0.4 Hz | Nothing stands out | better: a wave that is the same all along (Checks still lists it) |
 | serial_link/link_columns.csv | byte_8 oscillates at 3.9 Hz | Nothing stands out | better: a byte of a counter |
 | sim_vs_flight/flight_attitude_doublets.bin | three accelerations oscillate at 82 Hz | Nothing stands out | same: a steady vibration all along (Checks still lists it) |
