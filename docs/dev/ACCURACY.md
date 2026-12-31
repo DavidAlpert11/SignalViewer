@@ -128,3 +128,16 @@ What misses, the smallest example:
 | T3 | CSV of 1.02 GB: zoom and pan, 95 % of the answers (median 395 ms, slowest 582 ms): 487 ms | 200 ms | **MISS** |
 | T4 | memory, end against start (120 files opened and closed, 3840 zooms and pans): 1744 -> 1770 MB: +1 % | +20 % | ok |
 | T4 | answer time (95th of a round), end against start: 25 -> 28 ms: +12 % | +20 % | ok |
+
+### 2026-12-31, commit 8407997, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 3.7 at the start, rows 13
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 13 | no noise: the culprits named, nobody else: 2 of 2 | all | ok |
+| 13 | noise 5% of the difference: a wrong name, of the answers given: 0.00 % (0 of 1682; 318 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 5% of the difference: right, else cannot tell: 100.0 % (right 1682, cannot tell 318) | 95 % | ok |
+| 13 | noise 10% of the difference: a wrong name, of the answers given: 0.00 % (0 of 547; 1453 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 15% of the difference: a wrong name, of the answers given: 0.00 % (0 of 82; 1918 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 20% of the difference: a wrong name, of the answers given: 0.00 % (0 of 9; 1991 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 5% of the difference, 1 run in 20 ten times as far off: a wrong name, of the answers given: 0.00 % (0 of 446; 1554 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 10% of the difference, 1 run in 20 ten times as far off: a wrong name, of the answers given: 0.00 % (0 of 97; 1903 of 2000 cannot tell) | 1 % | ok |
