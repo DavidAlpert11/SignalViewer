@@ -13,7 +13,7 @@ import struct
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, found_chip, open_files, pg, S  # noqa: E402,F401
+from test_features import env, found_chip, open_files, pg, plot_one, S  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -88,6 +88,7 @@ def test_local_position_without_origin_gets_one_suggested(pg):
     with open(os.path.join(pg.env["data"], "no_origin.csv"), "w") as fh:
         fh.write("\n".join([head] + src[1:200]) + "\n")
     open_files(pg, "no_origin.csv")
+    plot_one(pg)
     pg.locator(".obj-suggest").wait_for()
     pg.locator(".obj-suggest-choose").click()
     pg.wait_for_selector(".obj-found")

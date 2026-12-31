@@ -43,7 +43,7 @@ const VideoView = lazy(() => import("./VideoView"));
 const MapStill = lazyPreload(() => import("./MapStill"));
 const XYZChart = lazyPreload(() => import("./XYZChart"));
 const AttitudeChart = lazyPreload(() => import("./AttitudeChart"));
-import FFTChart from "./FFTChart";
+import FFTChart, { type SpectrumPeak } from "./FFTChart";
 const FrfChart = lazyPreload(() => import("./FrfChart"));       // FINB: not in the start-up bundle
 import HistChart from "./HistChart";
 import ContourChart from "./ContourChart";
@@ -100,7 +100,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
   const [dragOver, setDragOver] = useState<null | "y" | "x" | "right" | "bottom">(null);
   const [editingTitle, setEditingTitle] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [peaks, setPeaks] = useState<Record<string, number>>({});
+  const [peaks, setPeaks] = useState<Record<string, SpectrumPeak>>({});
   const [histStats, setHistStats] = useState<Record<string, string>>({});   // TB3: mean ± std · n per signal
   const theme = useApp((s) => s.theme);
   const sectionRef = useRef<HTMLElement>(null);
@@ -558,7 +558,10 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
             const unit = plotSignalUnit(runs, s);          // FI 12: a scaled signal in its new unit
             let hv = false;
             let vu: string | null = null;              // B2: the value's unit, after it in its own muted span
-            if (mode === "fft") val = Number.isFinite(peaks[s.sig]) ? `${fmtNum(peaks[s.sig], lang, 4)} Hz` : null;
+            if (mode === "fft") {
+              const pk = peaks[s.sig];
+              val = Number.isFinite(pk?.f) ? `${fmtNum(pk.f, lang, 4)} Hz${pk.a === null ? "" : ` · ${fmtNum(pk.a * Math.abs(s.scale), lang, 4)}`}` : null;
+            }
             if (mode === "hist") val = histStats[s.sig] || null;
             const labels = labelsOf(runs, s.sig);
             const plain = s.scale === 1 && s.offset === 0;
@@ -633,7 +636,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
                 {run?.format === "derived" && <TrustBadge compact q={run.signals.find((x) => x.id === s.sig)?.quality} />}
                 {s.state && mode === "time" && <span className="tag">{t("stateTag")}</span>}
                 {s.axis === "right" && !s.state && mode === "time" && <span className="tag" title={t("toLeftAxis")}>{t("rightAxisTag")}</span>}
-                {val && <span className={`val${hv ? " hov" : ""}`} style={slot ? { minWidth: `${slot}ch` } : undefined} title={mode === "fft" ? t("peak") : mode === "hist" ? t("histStatsHint") : hv ? t("hoverValue") : undefined}>{val}</span>}
+                {val && <span className={`val${hv ? " hov" : ""}`} style={slot ? { minWidth: `${slot}ch` } : undefined} title={mode === "fft" ? t(peaks[s.sig]?.a === null ? "peak" : "fftPeakHint") : mode === "hist" ? t("histStatsHint") : hv ? t("hoverValue") : undefined}>{val}</span>}
                 {val && showing && <span className="u">{vu ?? ""}</span>}
                 {winOn && winStats[s.sig] && !s.state && (() => {
                   const w = winStats[s.sig], f = (v: number) => fmtNum(v * s.scale + s.offset, lang, 4);

@@ -280,7 +280,7 @@ def test_my_own_columns_in_metres_and_my_own_model_placed_from_their_origin(pg):
     pg.keyboard.press("Control+o")
     goto_folder(pg, d)
     pg.locator(".dialog .dialog-body .fs-row", has_text="mine.csv").first.dblclick()
-    found_chip(pg, "gnc").click()                               # End to end: a truth, a navigation, a site to be judged against
+    pg.locator(".plot-empty-start .empty-map").click()                               # Map and full check: a truth, a navigation, a site to be judged against
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.plots.some(p => (p.objects || []).length === 2))", timeout=60000)
     run = S(pg, "s.runs.find(r => r.name === 'mine.csv')")
     assert (run["siteOrigin"]["at"], run["vehicle"], run["vehicleReach"]) == ([32.6, 35.3, 55], "drone", 0.4)

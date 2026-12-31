@@ -71,16 +71,26 @@ def _find(t: np.ndarray, y: Optional[np.ndarray], said: bool = True) -> np.ndarr
     return np.c_[x[i], x[i + 1]]
 
 
+def _samples(a: np.ndarray) -> Tuple[tuple, np.ndarray]:
+    """(which samples these are, the array that holds them). Not id(a): a memory-mapped column comes as a new view object
+    every time it is asked for. The answer lives as long as the holder - a file closed or read again drops it."""
+    root = a
+    while isinstance(root.base, np.ndarray):
+        root = root.base
+    return (a.__array_interface__["data"][0], a.strides, a.dtype.str, len(a)), root
+
+
 def holes(t: np.ndarray, y: Optional[np.ndarray] = None) -> np.ndarray:
     """(k, 2): from the last sample there was to the next one, for each hole. Kept while the arrays live."""
     t = np.asarray(t)
     if len(t) < LEAST:
         return np.zeros((0, 2))
     y = None if y is None else np.asarray(y)
-    key = ("holes", id(t), len(t), None if y is None else id(y))
+    of = [_samples(a) for a in (t, y) if a is not None]
+    key = ("holes", *(k for k, _ in of))
     hit = MEMCACHE.get(key)
     if hit is None:
-        hit = MEMCACHE.put(key, _find(t, y), "holes", owners=(t,) if y is None else (t, y))
+        hit = MEMCACHE.put(key, _find(t, y), "holes", owners=tuple(root for _, root in of))
     return hit
 
 

@@ -246,8 +246,9 @@ def plot_data(store, spec: Dict, for_html: bool, points: int = 3000, full: bool 
             welch = spec.get("fftMethod") == "welch"
             f, m = fft_for(sid, store.version(sid), t, y, spec.get("fftWindow") or "hanning", None, None,
                            "welch" if welch else "fft")
-            fx, fy, peak = fft_display(f, m * (scale * scale if welch else abs(scale)), 4000 if for_html else points)
-            sig["peak"] = _f(peak)
+            fx, fy, peak, amp = fft_display(f, m * (scale * scale if welch else abs(scale)), 4000 if for_html else points,
+                                            None if welch else spec.get("fftWindow") or "hanning")
+            sig["peak"], sig["peakAmp"] = _f(peak), _f(amp)
             sig["x"], sig["y"] = np.asarray(fx, dtype=np.float64), np.asarray(fy, dtype=np.float64)
         else:
             a, b = xy_pair(tx, x, t, ys, spec.get("xyAlign") or "linear", points=(max(16000, len(t)) if full else 16000) if for_html else 6000)

@@ -8,7 +8,10 @@ import { actions, signalName, useApp, type Plot } from "../store";
 import { attachBoxZoom, axisStyle, boxZoomSelect, ink, tickValues, useSize, zoomRange, type BoxZoom } from "./chartUtil";
 import { lineFactor, shownScale } from "../presenter";
 
-interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; onPeaks: (p: Record<string, number>) => void }
+interface Props { plot: Plot; index: number; onLoading: (b: boolean) => void; onPeaks: (p: Record<string, SpectrumPeak>) => void }
+
+/** The largest peak: its frequency, and its amplitude read between the bins (none for a power density). */
+export interface SpectrumPeak { f: number; a: number | null }
 
 /** Magnitude spectrum. Uses the region between the two cursors when they are on, else the whole signal. */
 export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
@@ -25,7 +28,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
   const readRef = useRef<HTMLDivElement>(null);
   const zoom = useRef<BoxZoom>({ x: null, y: null }).current;      // Z1: frequency and level
   const size = useSize(wrapRef);
-  const [data, setData] = useState<{ id: string; x: Float64Array; y: Float32Array; peak: number; grid?: SpectrumGrid }[]>([]);
+  const [data, setData] = useState<{ id: string; x: Float64Array; y: Float32Array; peak: number; peakAmp: number | null; grid?: SpectrumGrid }[]>([]);
   const [orderHz, setOrderHz] = useState<number | null>(null);    // T16b: the mean rotation rate, rev/s
   // 1.21: ArduPilot's gyro filters (Filter Review): the notches' lines and what the filters let through
   const [filt, setFilt] = useState<{ setup: FilterSetup; f: Float64Array | null; gain: Float32Array | null } | null>(null);
@@ -42,7 +45,7 @@ export default function FFTChart({ plot, index, onLoading, onPeaks }: Props) {
       onLoading(true);
       try {
         const r = (await latest(`fft:${plot.id}`, () => api.fft(ids, plot.fftWindow ?? "hanning", region?.[0] ?? null, region?.[1] ?? null, 4000, plot.fftMethod ?? "fft"))).filter((s) => !s.missing && s.n > 0);
-        if (!cancelled) { setData(r); onPeaks(Object.fromEntries(r.map((s) => [s.id, s.peak]))); }
+        if (!cancelled) { setData(r); onPeaks(Object.fromEntries(r.map((s) => [s.id, { f: s.peak, a: s.peakAmp }]))); }
       } catch (e) {
         if (!cancelled) useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
       } finally { if (!cancelled) onLoading(false); }

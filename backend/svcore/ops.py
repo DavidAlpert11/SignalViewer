@@ -180,6 +180,32 @@ def compute_fft(
     return freqs[1:], magnitudes[1:]
 
 
+# compute_fft's windows as sums of cosines: a0 - a1 cos + a2 cos 2
+_COSINES = {"hanning": (0.5, 0.5), "hamming": (0.54, 0.46), "blackman": (0.42, 0.5, 0.08), "none": (1.0,)}
+
+
+def _lobe(window: str, d: float) -> float:
+    """A window's response to a tone `d` bins away (for a long record)."""
+    a = _COSINES.get(window, (1.0,))
+    return float(a[0] * np.sinc(d) + sum(0.5 * ak * (np.sinc(d - k) + np.sinc(d + k)) for k, ak in enumerate(a) if k))
+
+
+def spectrum_peak(freqs: np.ndarray, mags: np.ndarray, i: int, window: str) -> Tuple[float, float]:
+    """(frequency, amplitude) of the tone behind the peak at bin `i` of a compute_fft spectrum. A tone between two bins
+    shows low in both (Hann: up to 15 %): the larger neighbour's share of the peak says where between them it is, and the
+    window's own response there what it lost. The spectrum itself is not touched."""
+    side = [j for j in (i - 1, i + 1) if 0 <= j < len(mags) and np.isfinite(mags[j])]
+    if not side or not mags[i] > 0:
+        return float(freqs[i]), float(mags[i])
+    j = max(side, key=lambda k: mags[k])
+    ratio = float(mags[j] / mags[i])
+    lo, hi = 0.0, 0.5                       # how far from bin i, towards bin j: the share of the two only grows with it
+    for _ in range(40):
+        d = 0.5 * (lo + hi)
+        lo, hi = (d, hi) if _lobe(window, 1 - d) / _lobe(window, d) < ratio else (lo, d)
+    return float(freqs[i] + lo * (freqs[j] - freqs[i])), float(mags[i] * _lobe(window, 0.0) / _lobe(window, lo))
+
+
 # =============================================================================
 # SIGNAL FILTERING
 # =============================================================================

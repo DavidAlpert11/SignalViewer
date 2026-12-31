@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_example, open_files, pg, set_language  # noqa: E402,F401
+from test_features import ask, env, open_example, open_files, pg, S, set_language  # noqa: E402,F401
 
 
 def _write(d, name, gain, gap=False):
@@ -75,6 +75,7 @@ def test_the_checks_file_beside_a_recording_gives_the_verdict(pg):
         json.dump({"checks": [{"name": "Temp below 85", "signal": "MotorTemp", "hi": 85}, {"signal": "Vibration", "hi": 0.5}]}, fh)
     _write(d, "plain_run.csv", 0.5, gap=True)
     open_files(pg, "plain_run.csv")
+    ask(pg)
     pg.wait_for_selector(".ov-head .ov-checks")
     # US-1: with nothing declared the pill says what was found - not "0 failed", not "no limits set"
     assert pg.locator(".ov-head .ov-checks").inner_text() == "1 finding"
@@ -250,9 +251,11 @@ def test_a_file_like_one_checked_before_says_what_changed_and_keeps_a_history(pg
     d = pg.env["data"]
     _write(d, "bench_a.csv", 0.5)
     open_files(pg, "bench_a.csv")
+    ask(pg)
     pg.wait_for_function("fetch('/api/runs/' + window.__sv.state().runs[0].id + '/history').then(r => r.ok)")
     _write(d, "bench_b.csv", 2.0, gap=True)
     open_files(pg, "bench_b.csv", clear=False)
+    ask(pg)
     toast = pg.locator(".toast", has_text="against bench_a.csv")
     toast.wait_for(timeout=20000)
     assert "Gain 1.5 higher" in toast.inner_text()
