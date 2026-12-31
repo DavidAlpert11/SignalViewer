@@ -36,7 +36,7 @@ def cmd_why(a: argparse.Namespace) -> int:
     said = [f"A: run {got['a']['run_index']}, {plan.output} = {num(got['a']['value'], got['b']['value'])}",
             f"B: run {got['b']['run_index']}, {plan.output} = {num(got['b']['value'], got['a']['value'])}",
             "Inputs that differ: " + ("; ".join(f"{i['label']} {', '.join(map(num, i['a']))} -> {', '.join(map(num, i['b']))}" for i in got["inputs"]) or "none"),
-            f"{got['count']} runs" + (f", about {round(got['seconds'])} s" if got["seconds"] else "") if got["count"] else "No runs are needed."]
+            _runs(got)]
     if a.plan:
         _out(a, {"study": s.path, "plan": got}, said + ([got["refused"]["text"]] if got["refused"] else []))
         return EXIT_OK
@@ -52,10 +52,18 @@ def cmd_why(a: argparse.Namespace) -> int:
     return EXIT_FAILED if x["state"] in ("changed", "failed", "stopped") else EXIT_OK
 
 
+def _runs(got: Dict[str, Any]) -> str:
+    """How long it takes, and what may come on top."""
+    if not got["count"]:
+        return "No runs are needed."
+    text = f"{got['count']} runs" + (f", about {round(got['seconds'])} s" if got["seconds"] else "")
+    return text + (f", and up to about {got['more']} more {'if the results scatter' if got['random'] else 'to check the answer'}" if got["more"] else "")
+
+
 def add_why(add: Callable[..., argparse.ArgumentParser]) -> None:
     """The command, as study_build registers its others."""
     p = add("why", cmd_why, "why two runs differ: runs mixtures of the two, each input swapped alone from both ends, and says which input carries the difference "
-            "(2 runs for each input that differs and 2 more; it runs the user's program: --yes to run without asking); without --runs: the answers kept")
+            "(2 runs for each input that differs and 2 more, and more to check a name or when the results scatter; it runs the user's program: --yes to run without asking); without --runs: the answers kept")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--runs", metavar="A,B", help="two runs of the rounds by their numbers: 12,31")
     p.add_argument("--output", help="the output that differs (default: the goal)")

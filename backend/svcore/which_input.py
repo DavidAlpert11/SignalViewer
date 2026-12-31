@@ -29,7 +29,7 @@ from svcore import launcher as L
 from svcore import loop, recorded, study_lock, sweeps_common
 from svcore import study as studies
 from svcore.launch import jobs, pace
-from svcore.which_words import GATE, HALF, UPPER, WORDS, number, said
+from svcore.which_words import GATE, HALF, SEEDS, UPPER, WORDS, number, said
 
 KEY = "why_different"
 KEPT = 10                      # answers kept on a study
@@ -45,7 +45,10 @@ NAMED_EXACT, NAMED_RANDOM = 0.1, 0.22  # the least effect that counts: a program
 TOGETHER = 0.3                 # its two effects further apart than this: it depends on the others
 SPREADS = 2                    # an effect under this many (upper) scatters is noise
 SUSPECT = 0.6                  # an effect this part of the floor is looked at again, on the other seeds
-SEEDS = 3
+SPARE, FRESH = 3, 4            # seeds tried when one fails; fresh ones for the suspects of a search of many inputs
+POOLED, SUSPECTS = 6, 5        # from so many inputs the scatter is read from all mixtures; more suspects than this: cannot tell
+POOLED_GATE, POOLED_SUSPECT, POOLED_SPREADS = 3, 0.15, 2.5     # the gap in scatters; a suspect: this part of the gap and so many scatters
+POOLED_FLOOR, POOLED_ERRORS, POOLED_OWN, POOLED_APART = 0.22, 5, 3, 4          # named: this part and so many standard errors (of its own too)
 STEADY = 0.8                   # a suspect's effect on any seed this far (in floors) from its middle: cannot tell
 
 
@@ -95,6 +98,7 @@ class Design:
     seeds: List[str] = field(default_factory=list)          # the seed columns (program names); none: the program is not random
     checks: List[Tuple[str, int, Dict[str, Any]]] = field(default_factory=list)      # (side, which seed, values); 0: as recorded
     mixtures: Dict[Tuple[str, str], Dict[str, Any]] = field(default_factory=dict)
+    others: List[Any] = field(default_factory=list)        # seed values beside A's: the k-th is others[k - 1]
 
     @property
     def base_b(self) -> Dict[str, Any]:
@@ -104,6 +108,20 @@ class Design:
     @property
     def searches(self) -> bool:
         return len(self.inputs) > 1
+
+    @property
+    def pooled(self) -> bool:
+        """With many inputs the scatter is taken from all the mixtures, and the suspects are judged on fresh seeds."""
+        return bool(self.seeds) and len(self.inputs) >= POOLED and not any(x.chance for x in self.inputs)
+
+    def more(self) -> int:
+        """The most runs a search may take beyond `count`: said before it starts."""
+        if not self.searches:
+            return 0
+        k = len([x for x in self.inputs if not x.chance])
+        if not self.seeds:                  # the named inputs' mixtures once more
+            return 2 * k
+        return 2 * SPARE + (FRESH * (2 + 2 * min(k, SUSPECTS)) if self.pooled else (SEEDS - 1) * 2 * k)
 
     def count(self) -> int:
         return len({key(v) for v in [*(c[2] for c in self.checks), *self.mixtures.values()]})
@@ -151,10 +169,11 @@ def design(a: Dict[str, Any], b: Dict[str, Any], order: Sequence[str] = (), link
         return d
     d.checks = [("a", 0, dict(a)), ("b", 0, dict(b))]
     if seeds:
-        more = [v for v in pool if not any(_same(v, x.get(seeds[0])) for x in (a, b))][:SEEDS - 1]
+        wanted = SEEDS - 1 + SPARE + FRESH
+        more = [v for v in pool if not any(_same(v, x.get(seeds[0])) for x in (a, b))][:wanted]
         top = max((v for v in [*pool, a.get(seeds[0]), b.get(seeds[0])] if isinstance(v, (int, float))), default=0)
-        more += [int(top) + 1 + i for i in range(SEEDS - 1 - len(more))]
-        d.checks += [(side, i + 1, {**x, seeds[0]: v}) for side, x in (("a", a), ("b", b)) for i, v in enumerate(more)]
+        d.others = more + [int(top) + 1 + i for i in range(wanted - len(more))]
+        d.checks += [(side, i + 1, {**x, seeds[0]: v}) for side, x in (("a", a), ("b", b)) for i, v in enumerate(d.others[:SEEDS - 1])]
     if not d.searches:                  # one input differs: A and B again check it, no mixture
         return d
     chance = next((i for i in inputs if i.chance), None)
@@ -182,13 +201,15 @@ def floor_of(noise: float, random: bool) -> float:
 
 
 def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[float], Optional[float]]], sigma: float = 0.0,
-           random: bool = False) -> Dict[str, Any]:
+           random: bool = False, floor: Optional[float] = None) -> Dict[str, Any]:
     """effects: {input: (what it did from A's side, from B's)}, None: that mixture gave nothing. {verdict, shares, unexplained,
     named, sides, floor}; shares and effects are parts of the gap. verdict: one | part (both ends agree) | oneside (the other
     end gave nothing) | several | together (only with others) | either (each is enough alone) | cancel | none."""
     noise = sigma / abs(gap) if random else 0.0
-    floor = floor_of(noise, random)
-    apart = max(TOGETHER, 2 * SPREADS * noise)
+    if floor is None:
+        floor, apart = floor_of(noise, random), max(TOGETHER, 2 * SPREADS * noise)
+    else:
+        apart = max(TOGETHER, POOLED_APART * noise)
     shares: List[Dict[str, Any]] = []
     for i in ids:
         a, b = (None if x is None else x / gap for x in effects[i])
@@ -265,20 +286,23 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
         out["ran"] = len(got)
 
     batch([c[2] for c in d.checks])
-    seen: Dict[str, List[float]] = {"a": [], "b": []}
     again: Dict[str, float] = {}
     for side, k, v in d.checks:
         g = got[key(v)]
-        if g.value is not None:
-            seen[side].append(g.value)
         if k == 0:
             if g.value is None:
                 return {**out, "state": "failed", "run": side, "why": g.why}
             again[side] = g.value
+    seeds = _seeds(d, got)
+    k = SEEDS
+    while d.seeds and len(seeds) < SEEDS and k < SEEDS + SPARE:          # a seed that fails: another, until three gave both
+        batch([_at(d, d.a, k), _at(d, d.b, k)])
+        seeds = _seeds(d, got, range(1, k + 1))
+        k += 1
     ya, yb = again["a"], again["b"]
     was = {"a": recorded_a, "b": recorded_b}
     gap = (recorded_b if recorded_b is not None else yb) - (recorded_a if recorded_a is not None else ya)
-    sigma = scatter(seen["a"], seen["b"]) if d.seeds else 0.0
+    sigma = (scatter([x for x, _y in seeds.values()], [y for _x, y in seeds.values()]) if len(seeds) >= SEEDS else None) if d.seeds else 0.0
     tol = max(TOLERANCE * abs(gap), min(DIGITS * max(abs(ya), abs(yb)), DIGITS_MOST * abs(gap)), 3 * (sigma or 0.0))
     out.update(gap=yb - ya, sigma=sigma, tolerance=tol, again={"a": ya, "b": yb})
     for side in "ab":
@@ -289,55 +313,145 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
     if _same(ya, yb):
         return {**out, "state": "same"}
     out["exact"] = all(was[x] is None or was[x] == again[x] for x in "ab")
-    seeds = _seeds(d, got)
     if d.seeds:
         if sigma is None:
-            return {**out, "state": "cannot_tell", "needs": None}
+            return {**out, "state": "cannot_tell", "few": True, "needs": None}
         if not any(x.chance for x in d.inputs):          # (over the seeds: steadier than one pair; with chance, A and B as they were)
             gap = float(np.median([y - x for x, y in seeds.values()]))
-        if abs(gap) < GATE * UPPER * sigma:
+        if not d.pooled and abs(gap) < GATE * UPPER * sigma:
             return {**out, "state": "cannot_tell", "needs": _needs(d, abs(gap), sigma)}
     if not d.searches:
         return {**out, "state": "only"}
     sigma = sigma or 0.0
     batch(list(d.mixtures.values()))
-    effects = {x.id: _effects(d, got, x, 0, ya, yb) for x in d.inputs}
-    if d.seeds:                              # a run can be far off: what looks like an effect is measured on the other seeds too
-        least = SUSPECT * floor_of(sigma / abs(gap), True)
-        suspects = [x for x in d.inputs if not x.chance and any(v is not None and abs(v / gap) >= least for v in effects[x.id])]
-        batch([_at(d, sent, k) for x in suspects for k in seeds if k for side in "ab" if (sent := d.mixtures.get((x.id, side))) is not None])
-        most, wild = STEADY * floor_of(sigma / abs(gap), True) * abs(gap), 0.0
-        for x in suspects:
-            each = [_effects(d, got, x, k, *seeds[k]) for k in seeds]
-            effects[x.id] = (_middle([e[0] for e in each]), _middle([e[1] for e in each]))
-            wild = max([wild, *(abs(v - m) for e in each for v, m in zip(e, effects[x.id]) if v is not None and m is not None)])
-        if wild > most:                      # two seeds far off can agree by accident: then nothing is said
-            out["failed"] = []
-            return {**out, "state": "cannot_tell", "wild": wild, "needs": _needs(d, abs(gap), max(sigma, wild / SPREADS))}
-    out["answer"] = answer([x.id for x in d.inputs], gap, effects, sigma, bool(d.seeds))
+    ids = [x.id for x in d.inputs]
+    if d.pooled:
+        judged = _pooled(d, got, batch, seeds)
+        if judged.cannot:
+            return {**out, "state": "cannot_tell", **judged.cannot}
+        out.update(sigma=judged.sigma)
+        out["answer"] = answer(ids, judged.gap, judged.effects, judged.sigma, True, judged.floor)
+    else:
+        effects = {x.id: _effects(d, got, x, 0, ya, yb) for x in d.inputs}
+        if d.seeds:
+            wild = _again(d, got, batch, seeds, effects, sigma, abs(gap))
+            if wild is not None:
+                return {**out, "state": "cannot_tell", "wild": wild, "needs": _needs(d, abs(gap), max(sigma, wild / SPREADS))}
+        out["answer"] = answer(ids, gap, effects, sigma, bool(d.seeds))
+        if not d.seeds and not _repeats(d, got, execute, out["answer"]["named"], tol, out):
+            return {**out, "state": "no_repeat", "answer": None}
     out["failed"] = [{"input": i, "side": side, "why": got[key(v)].why} for (i, side), v in d.mixtures.items() if got[key(v)].value is None]
     return out
 
 
-def _needs(d: Design, gap: float, sigma: float) -> Optional[int]:
+Batch = Callable[[Sequence[Dict[str, Any]]], None]
+
+
+def _again(d: Design, got: Dict[str, Got], batch: Batch, seeds: Dict[int, Tuple[float, float]],
+           effects: Dict[str, Tuple[Optional[float], Optional[float]]], sigma: float, gap: float) -> Optional[float]:
+    """Few inputs: a run can be far off, so what looks like an effect is measured on the other seeds too (`effects` is
+    changed to the middle of them). -> how far one seed lands from that middle, when too far to say anything; else None."""
+    floor = floor_of(sigma / gap, True) * gap
+    suspects = [x for x in d.inputs if not x.chance and any(v is not None and abs(v) >= SUSPECT * floor for v in effects[x.id])]
+    batch([_at(d, sent, k) for x in suspects for k in seeds if k for side in "ab" if (sent := d.mixtures.get((x.id, side))) is not None])
+    wild = 0.0
+    for x in suspects:
+        each = [_effects(d, got, x, k, *seeds[k]) for k in seeds]
+        effects[x.id] = (_middle([e[0] for e in each]), _middle([e[1] for e in each]))
+        wild = max([wild, *(abs(v - m) for e in each for v, m in zip(e, effects[x.id]) if v is not None and m is not None)])
+    return wild if wild > STEADY * floor else None
+
+
+@dataclass
+class _Judged:
+    gap: float = 0.0
+    sigma: float = 0.0
+    floor: float = 0.0                          # a part of the gap
+    effects: Dict[str, Tuple[Optional[float], Optional[float]]] = field(default_factory=dict)
+    cannot: Dict[str, Any] = field(default_factory=dict)          # why nothing is said
+
+
+def _mad(values: Sequence[float]) -> float:
+    """The scatter by the middle distance from the middle: what a few far off do not move."""
+    return float(1.4826 * np.median(np.abs(np.asarray(values) - np.median(values))))
+
+
+def _pooled(d: Design, got: Dict[str, Got], batch: Batch, seeds: Dict[int, Tuple[float, float]]) -> _Judged:
+    """Many inputs, most of which do nothing: their mixtures repeat A or B, so the scatter and both ends are read from all
+    of them. Who stands out is run on FRESH more seeds and judged on those alone - what was chosen for being far off is not
+    counted again."""
+    at = {side: {x.id: got[key(d.mixtures[(x.id, side)])].value for x in d.inputs} for side in "ab"}
+    ends = {side: [v[0 if side == "a" else 1] for v in seeds.values()] for side in "ab"}
+    each = {side: ends[side] + [v for v in at[side].values() if v is not None] for side in "ab"}
+    sigma = max(_mad(each["a"]), _mad(each["b"]))
+    pa, pb = (float(np.median(each[side])) for side in "ab")
+    gap = pb - pa
+
+    def moved(i: str, a: Optional[float], b: Optional[float]) -> Tuple[Optional[float], Optional[float]]:
+        return None if a is None else a - pa, None if b is None else pb - b
+    effects = {x.id: moved(x.id, at["a"][x.id], at["b"][x.id]) for x in d.inputs}
+    if not gap or abs(gap) < POOLED_GATE * sigma:
+        return _Judged(cannot={"sigma": sigma, "gap": gap, "gate": POOLED_GATE, "needs": _needs(d, abs(gap), sigma, POOLED_GATE)})
+    least = max(POOLED_SUSPECT * abs(gap), POOLED_SPREADS * sigma)
+    suspects = [x for x in d.inputs if any(v is not None and abs(v) >= least for v in effects[x.id])]
+    if len(suspects) > SUSPECTS:
+        return _Judged(cannot={"sigma": sigma, "crowd": len(suspects), "needs": None})
+    fresh = range(SEEDS + SPARE, SEEDS + SPARE + FRESH)
+    batch([_at(d, v, k) for k in fresh for v in [d.a, d.b, *(d.mixtures[(x.id, side)] for x in suspects for side in "ab")]])
+
+    def new(v: Dict[str, Any]) -> List[float]:
+        return [y for k in fresh if (y := got[key(_at(d, v, k))].value) is not None]
+    ends = {side: ends[side] + new(v) for side, v in (("a", d.a), ("b", d.b))}
+    pa, pb = (float(np.median(ends[side] + [v for v in at[side].values() if v is not None])) for side in "ab")
+    gap = pb - pa
+    if not gap:
+        return _Judged(cannot={"sigma": sigma, "gap": gap, "gate": POOLED_GATE, "needs": None})
+    floor = max(POOLED_FLOOR * abs(gap), POOLED_ERRORS * 1.25 * sigma / FRESH ** .5)
+    effects = {x.id: moved(x.id, at["a"][x.id], at["b"][x.id]) for x in d.inputs}
+    for x in suspects:
+        a, b = (new(d.mixtures[(x.id, side)]) for side in "ab")
+        if min(len(a), len(b)) < FRESH - 1:
+            return _Judged(cannot={"sigma": sigma, "few": True, "needs": None})
+        effects[x.id] = moved(x.id, float(np.median(a)), float(np.median(b)))
+        # an input whose own runs scatter more than the rest is not judged by the rest's scatter
+        own = 1.25 * max(float(np.std(a, ddof=1)), float(np.std(b, ddof=1))) / FRESH ** .5
+        if any(e is not None and floor <= abs(e) < POOLED_OWN * own for e in effects[x.id]):
+            return _Judged(cannot={"sigma": sigma, "wild": own, "needs": None})
+    return _Judged(gap, sigma, floor / abs(gap), effects)
+
+
+def _repeats(d: Design, got: Dict[str, Got], execute: Execute, named: Sequence[str], tol: float, out: Dict[str, Any]) -> bool:
+    """A program with no seed may still be off now and then: before an input is named its mixtures run once more."""
+    again = [v for i in named for side in "ab" if (v := d.mixtures.get((i, side))) is not None]
+    again = list({key(v): v for v in again}.values())
+    if not again:
+        return True
+    now = execute(again)
+    out["ran"] += len(now)
+    for v, g in zip(again, now):
+        was = got[key(v)].value
+        if (g.value is None) != (was is None) or g.value is not None and was is not None and abs(g.value - was) > tol:
+            return False
+    return True
+
+
+def _needs(d: Design, gap: float, sigma: float, scatters: float = 0.0) -> Optional[int]:
     """How many runs it would take to tell (every run that many times); None: more than is worth saying."""
-    n = math.ceil((GATE * UPPER * sigma / gap) ** 2) if gap else 0
+    n = math.ceil(((scatters or GATE * UPPER) * sigma / gap) ** 2) if gap else 0
     return n * d.count() if 0 < n <= MOST_SEEDS else None
 
 
 def _at(d: Design, values: Dict[str, Any], k: int) -> Dict[str, Any]:
     """These values at the k-th seed (0: A's own)."""
-    if not k:
-        return values
-    seed = next(v[d.seeds[0]] for side, i, v in d.checks if side == "a" and i == k)
-    return {**values, d.seeds[0]: seed}
+    return {**values, d.seeds[0]: d.others[k - 1]} if k else values
 
 
-def _seeds(d: Design, got: Dict[str, Got]) -> Dict[int, Tuple[float, float]]:
-    """{k: what A and B gave on the k-th seed}, those where both did."""
+def _seeds(d: Design, got: Dict[str, Got], extra: Sequence[int] = ()) -> Dict[int, Tuple[float, float]]:
+    """{k: what A and B gave on the k-th seed}, those where both did (of the checks, and of `extra` seeds)."""
     at: Dict[int, Dict[str, float]] = {}
-    for side, k, v in d.checks:
-        value = got[key(v)].value
+    more = [(side, k, _at(d, x, k)) for k in extra if k >= SEEDS for side, x in (("a", d.a), ("b", d.b))]
+    for side, k, v in [*d.checks, *more]:
+        value = got[key(v)].value if key(v) in got else None
         if value is not None:
             at.setdefault(k, {})[side] = value
     return {k: (x["a"], x["b"]) for k, x in at.items() if len(x) == 2}
@@ -530,27 +644,55 @@ def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[D
 
 def _made_with(s: studies.Study, a: Dict[str, Any], b: Dict[str, Any], va: float, vb: float) -> str:
     """A mark of what an answer stands on: the program's file, the command, what the two runs were sent and gave."""
-    there = L.program_file(s)
+    there = _program(s)
     program = b""
-    if there and there.get("found"):
+    if there:
         try:
-            with open(there["path"] if os.path.isabs(there["path"]) else os.path.join(L.program_dir(s) or s.folder, there["path"]), "rb") as f:
+            with open(there, "rb") as f:
                 program = f.read()
         except OSError:
             pass
     return hashlib.sha1(program + key({"command": s.launcher.submit, "a": a, "b": b, "va": va, "vb": vb}).encode()).hexdigest()
 
 
+def _program(s: studies.Study) -> str:
+    """The file the study's command starts ("": none found)."""
+    there = L.program_file(s)
+    if not there or not there.get("found"):
+        return ""
+    return there["path"] if os.path.isabs(there["path"]) else os.path.join(L.program_dir(s) or s.folder, there["path"])
+
+
+_STALE: Dict[Tuple[str, str], Tuple[Tuple[Any, ...], bool]] = {}     # (study, answer) -> (the files as they were, the verdict)
+
+
+def _files_mark(s: studies.Study) -> Tuple[Any, ...]:
+    """The study's file, its program and its tables as the disk has them: a change of any asks again."""
+    def of(path: str) -> Tuple[str, int, int]:
+        try:
+            st = os.stat(path)
+        except OSError:
+            return path, 0, 0
+        return path, st.st_mtime_ns, st.st_size
+    return tuple(of(f) for f in [s.path or "", _program(s), *(f for t in s.tables for f in s.table_files(t))])
+
+
 def stale(s: studies.Study, x: Dict[str, Any]) -> bool:
-    """Has the program, the command or a value changed since this answer was made?"""
+    """Has the program, the command or a value changed since this answer was made? (The page asks every few moments, and
+    the answer takes reading the tables: once for each change of the files.)"""
     had = x.get("made_with")
     if not had:
         return False
+    at, mark = (s.path or "", str(x.get("id"))), _files_mark(s)
+    if at in _STALE and _STALE[at][0] == mark:
+        return _STALE[at][1]
     try:
         now = plan(s, runs=[(x[side].get("of") or {}) for side in "ab"], output=x.get("output", ""), table=x.get("table", ""))
+        old = now.made_with != had
     except (L.LauncherError, sweeps_common.StudyError, OSError, ValueError):
-        return True
-    return now.made_with != had
+        old = True
+    _STALE[at] = mark, old
+    return old
 
 
 def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
@@ -570,7 +712,8 @@ def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
     if not p.design.searches:                    # one input differs, or none: said without a run
         x = {**_head(p), "state": "only" if p.design.inputs else "alike"}
         words = {lang: said(x, lang) for lang in ("en", "he")}
-    return {"said": words, "table": p.table, "output": p.output, "outputs": p.outputs, "scenarios": p.scenarios, "count": count, "seconds": time, "refused": refused, "random": bool(p.design.seeds),
+    return {"said": words, "table": p.table, "output": p.output, "outputs": p.outputs, "scenarios": p.scenarios, "count": count, "more": p.design.more() if count else 0,
+            "seconds": time, "refused": refused, "random": bool(p.design.seeds),
             "a": _side(p, "a"), "b": _side(p, "b"), "inputs": [i.said() for i in p.design.inputs]}
 
 

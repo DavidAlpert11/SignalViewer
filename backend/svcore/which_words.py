@@ -8,6 +8,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 HALF = 0.5                     # "X did it": both its effects at least this part of the gap
 UPPER = 2.37                   # 3 seeds of A and of B are 4 degrees of freedom: the scatter may be this much more (chi-square, 95 %)
 GATE = 4                       # the gap must be this many (upper) scatters between seeds
+SEEDS = 3                      # A's own and two more, for a program that is random
 
 # ------------------------------------------------------------------ in words
 
@@ -30,6 +31,9 @@ WORDS = {
         "changed_line": "{output} was {was}, now {now} (more than {tol} apart). No search was made.",
         "cannot": "Cannot tell: the difference is too small beside the scatter between seeds",
         "cannot_line": "The gap is {r}× the scatter between seeds; under {m}× no name is given.", "wild": "Single runs land too far off from seed to seed to name an input.", "cannot_runs": "About {n} runs would be needed to tell.",
+        "few": "Fewer than {n} seeds gave a result for both A and B.", "crowd": "{n} inputs stand out from the scatter: more than can be checked.",
+        "no_repeat": "The program does not repeat itself", "no_repeat_line": "The inputs that would be named were run again and gave something else: no name is given.",
+        "files": "files the program reads are not checked",
         "failed": "Run {side} did not run again", "stopped": "Stopped before the answer",
         "ran": "{n} runs", "ran1": "1 run", "scatter": "Scatter between seeds: {s} (the difference: {g})", "exact": "The same values gave the same result: no scatter between seeds was looked for.",
         "gap": "{output}: {a} in A, {b} in B", "one_side": "{x}: one of its two mixtures gave no result, so it is judged from one side", "not_tried": "Not tried: {x} - both its mixtures gave no result",
@@ -54,6 +58,9 @@ WORDS = {
         "changed_line": "{output} היה {was}, ועכשיו {now} (הפרש של יותר מ-{tol}). לא נעשה חיפוש.",
         "cannot": "אי אפשר לדעת: ההבדל קטן מדי לעומת הפיזור בין הזרעים",
         "cannot_line": "ההפרש הוא פי {r} מהפיזור בין הזרעים; מתחת לפי {m} לא ניתן שם.", "wild": "ריצות בודדות סוטות יותר מדי בין זרעים כדי לתת שם לקלט.", "cannot_runs": "כדי לדעת צריך בערך {n} ריצות.",
+        "few": "פחות מ-{n} זרעים נתנו תוצאה גם ל-A וגם ל-B.", "crowd": "{n} קלטים בולטים מעל הפיזור: יותר ממה שאפשר לבדוק.",
+        "no_repeat": "התוכנה לא חוזרת על עצמה", "no_repeat_line": "הקלטים שהיו מקבלים שם הורצו שוב ונתנו תוצאה אחרת: לא ניתן שם.",
+        "files": "קבצים שהתוכנה קוראת לא נבדקו",
         "failed": "ריצה {side} לא רצה שוב", "stopped": "נעצר לפני התשובה",
         "ran": "{n} ריצות", "ran1": "ריצה אחת", "scatter": "פיזור בין זרעים: {s} (ההבדל: {g})", "exact": "אותם ערכים נתנו אותה תוצאה: לא נבדק פיזור בין זרעים.",
         "gap": "‏התוצאה {output}: ‏ב-A היא {a}, וב-B היא {b}", "one_side": "{x}: אחת משתי התערובות שלו לא נתנה תוצאה, ולכן הוא נשפט מצד אחד", "not_tried": "לא נוסה: {x} - שתי התערובות שלו לא נתנו תוצאה",
@@ -111,12 +118,19 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
         head = W["changed"].format(side=side)
         was, got = x.get("was"), x.get("now")
         lines.append(W["changed_line"].format(output=out_col, was=number(was, got), now=number(got, was), tol=number(x.get("tolerance"))))
+    elif state == "no_repeat":
+        head = W["no_repeat"]
+        lines.append(W["no_repeat_line"])
     elif state == "cannot_tell":
         head = W["cannot"]
-        if x.get("wild"):
+        if x.get("few"):
+            lines.append(W["few"].format(n=SEEDS))
+        elif x.get("crowd"):
+            lines.append(W["crowd"].format(n=x["crowd"]))
+        elif x.get("wild"):
             lines.append(W["wild"])
         elif x.get("sigma"):
-            lines.append(W["cannot_line"].format(r=f"{abs(x['gap']) / x['sigma']:.2g}", m=f"{GATE * UPPER:.2g}"))
+            lines.append(W["cannot_line"].format(r=f"{abs(x['gap']) / x['sigma']:.2g}", m=f"{x.get('gate') or GATE * UPPER:.2g}"))
         if x.get("needs"):
             lines.append(W["cannot_runs"].format(n=x["needs"]))
     elif state == "failed":
@@ -156,7 +170,7 @@ def _whose(x: Dict[str, Any], W: Dict[str, str], output: str, ltr: Callable[[str
 
     parts = [W["whose"].format(a=a.get("run_index") or "?", b=b.get("run_index") or "?"), output]
     parts += [W[kind].format(x=held(kind == "seed")) for kind in ("scenario", "seed") if held(kind == "seed").strip("\u2066\u2069")]
-    return " · ".join([*parts, *([str(x["when"])[:10]] if x.get("when") else [])])
+    return " · ".join([*parts, *([f"{str(x['when'])[:10]} ({W['files']})"] if x.get("when") else [])])
 
 
 def _cell(s: Dict[str, Any], r: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], ltr: Callable[[str], str]) -> Dict[str, Any]:

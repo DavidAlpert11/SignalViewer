@@ -71,7 +71,8 @@ export default function WhyDifferent({ study }: { study: Study }) {
           </> : other ? <div className="fr-bar wd-other" role="status"><span>{t("wdOther", { a: other.a.run_index ?? "–", b: other.b.run_index ?? "–" })}</span>
             <button className="btn outline sm wd-stop" onClick={() => { void whyApi.stop().catch(notifyError); }}>{t("wdStop")}</button></div>
           : plan.refused ? <p className="sw-error">{refusalText(t, plan.refused)}</p>
-            : <div className="fr-bar"><button className="btn primary sw-main-act wd-find" disabled={busy} onClick={() => { void find(); }}>{t("wdFind", { n: fmtInt(plan.count, lang) })}</button>{time && <span className="hint">{time}</span>}</div>}
+            : <div className="fr-bar"><button className="btn primary sw-main-act wd-find" disabled={busy} onClick={() => { void find(); }}>{t("wdFind", { n: fmtInt(plan.count, lang) })}</button>{time && <span className="hint">{time}</span>}
+              {plan.more > 0 && <span className="hint wd-more">{t(plan.random ? "wdMoreScatter" : "wdMoreCheck", { m: fmtInt(plan.more, lang) })}</span>}</div>}
         </>}
     </section>
   );

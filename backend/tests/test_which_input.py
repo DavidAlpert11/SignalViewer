@@ -43,7 +43,7 @@ ADD = lambda v: 7.0 * v["p1"] + 3.0 * v["p2"]                                # n
 
 def test_one_culprit_of_14_takes_30_runs():
     d, r = _search(ONE, *_pair())
-    assert d.count() == 2 * K + 2 == 30 and r["ran"] == 30
+    assert d.count() == 2 * K + 2 == 30 and r["ran"] == 30 + 2 and d.more() == 2 * K          # (the named one, once more)
     assert r["answer"]["verdict"] == "one" and r["answer"]["named"] == ["p5"] and r["answer"]["unexplained"] == pytest.approx(0)
     assert _said(d, r)["head"] == "p5 did it: 100% of the difference"
 
@@ -329,7 +329,7 @@ def test_processes_name_the_input_and_the_study_keeps_it(tmp_path):
     got = W.shown(s, p)
     assert got["count"] == 8 and got["output"] == "miss" and [i["label"] for i in got["inputs"]] == ["kt", "kp", "mass"]
     r = W.run(s, p)
-    assert r["state"] == "done" and r["ran"] == 8 and r["answer"]["named"] == ["kt"]
+    assert r["state"] == "done" and r["ran"] == 10 and r["answer"]["named"] == ["kt"]
     assert r["answer"]["shares"][0]["share"] == pytest.approx(20 / 20.501)
     assert [x["role"] for x in r["proofs"]] == ["a_with_b", "b_with_a"]
     assert r["proofs"][0]["value"] == pytest.approx(10 * 3 + .005 + 2)
@@ -346,11 +346,11 @@ def test_a_program_that_keeps_by_its_run_number_gets_new_numbers_every_time(tmp_
     path = _study(tmp_path, cache=True)
     r = W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
     assert r["state"] == "done" and r["answer"]["named"] == ["kt"]
-    assert S.load(path).extra[recorded.USED] == 2 + 8
+    assert S.load(path).extra[recorded.USED] == 2 + 10
     r = W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
-    assert r["answer"]["named"] == ["kt"] and S.load(path).extra[recorded.USED] == 2 + 16
+    assert r["answer"]["named"] == ["kt"] and S.load(path).extra[recorded.USED] == 2 + 20
     ran = sorted(int(f.stem.split("_")[1]) for f in tmp_path.glob("cache_*.json"))
-    assert ran == list(range(1, 19))                                   # no number twice
+    assert ran == list(range(1, 23))                                   # no number twice
 
 
 def test_processes_a_mixture_fails_and_the_program_changed(tmp_path):
@@ -388,7 +388,7 @@ def test_the_command_line_and_the_page(tmp_path, capsys):
     assert main(["study-why", path, "--runs", "1,9", "--plan"]) == 1 and "no run 9" in capsys.readouterr().err
     assert main(["study-why", path, "--runs", "1,2", "--yes"]) == 0
     out = capsys.readouterr().out
-    assert "kt did it: 98% of the difference" in out and "A with only kt changed" in out and "8 runs" in out
+    assert "kt did it: 98% of the difference" in out and "A with only kt changed" in out and "10 runs" in out
     assert main(["study-why", path, "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["answers"][0]["answer"]["named"] == ["kt"]
 
@@ -403,7 +403,7 @@ def test_the_command_line_and_the_page(tmp_path, capsys):
         end = time.time() + 60
         while (now := c.post("/api/sweeps/why/status", json={"study_path": path}).json())["now"]["running"] and time.time() < end:
             time.sleep(.2)
-        assert now["now"]["done"] == now["now"]["count"] == 8
+        assert now["now"]["done"] == now["now"]["count"] == 10
         assert now["answers"][0]["said"]["he"]["head"] == "\u2068kt\u2069 גרם לזה: 98% מההבדל"
 
 
@@ -563,7 +563,7 @@ if pairs.get("record"):
     s = S.load(path)
     assert W.shown(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))["count"] == 10
     r = W.run(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
-    assert r["ran"] == 10 and all(p["files"] and (tmp_path / p["files"][0]["path"]).is_file() for p in r["proofs"])
+    assert r["ran"] == 12 and all(p["files"] and (tmp_path / p["files"][0]["path"]).is_file() for p in r["proofs"])
     assert not S.load(path).extra.get("recordings") and len(_folders(tmp_path)) == 2
 
 
@@ -573,7 +573,7 @@ def test_the_next_round_is_numbered_above_the_searchs_runs(tmp_path):
     W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
     loop.run_round(S.load(path), manual={"sets": [{"kt": 7, "kp": 1, "mass": 2}, {"kt": 8, "kp": 1, "mass": 2}]})
     got = S.load(path).history[-1].proposals
-    assert [S.run_index(p) for p in got] == [11, 12]
+    assert [S.run_index(p) for p in got] == [13, 14]
     said = [json.loads((tmp_path / f"cache_{S.run_index(p)}.json").read_text()) for p in got]
     assert said == [pytest.approx(72.001), pytest.approx(82.001)]
     s = S.load(path)
@@ -581,3 +581,93 @@ def test_the_next_round_is_numbered_above_the_searchs_runs(tmp_path):
     s.history[-1].proposals[0].extra.pop("run_index")
     S.assign_run_indices(s)
     assert S.run_index(s.history[-1].proposals[0]) == 31
+
+
+def _seeded(sigma, trial, lost=(), noise=lambda v: 1.0):
+    """One search of a random program over 14 inputs, a gap of 1; lost: the (side, seed) checks that give nothing."""
+    a, b = ({**x, "seed": 1} for x in _pair())
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3))
+    gone = {W.key(v) for side, k, v in d.checks if (side, k) in lost}
+
+    def got(v):
+        return W.Got(None, "x") if W.key(v) in gone else W.Got(v["p5"] + sigma * noise(v) * random.Random(f"{trial}{W.key(v)}").gauss(0, 1))
+    return d, W.investigate(d, lambda vs: [got(v) for v in vs], got(a).value, got(b).value)
+
+
+def _names(sigma, trials, **how):
+    """(answers that name an input, those that name one that did nothing)"""
+    named = [set(r["answer"]["named"]) for _d, r in (_seeded(sigma, t, **how) for t in range(trials)) if r["state"] == "done"]
+    return sum(bool(n) for n in named), sum(bool(n - {"p5"}) for n in named)
+
+
+@pytest.mark.parametrize("sigma", [.1, .15])
+def test_a_seed_that_fails_on_each_side_is_replaced_and_the_wrong_names_stay_rare(sigma):
+    answered, wrong = _names(sigma, 300, lost=(("a", 2), ("b", 1)))
+    assert answered >= 270 and wrong <= .01 * answered
+
+
+def test_under_three_seeds_that_gave_both_sides_nothing_is_said():
+    d, r = _seeded(.1, 0, lost=(("a", 1), ("a", 2)))
+    assert r["state"] == "done"                                                   # (more seeds were run instead)
+    a, b = ({**x, "seed": 1} for x in _pair())
+    r = W.investigate(W.design(a, b, seeds=("seed",), pool=(1, 2, 3)),
+                      lambda vs: [W.Got(v["p5"] * 1.0) if v["seed"] == 1 else W.Got(None, "x") for v in vs], 0.0, 1.0)
+    assert r["state"] == "cannot_tell" and r["few"]
+    assert _said(d, r)["lines"] == ["Fewer than 3 seeds gave a result for both A and B."]
+
+
+def test_a_program_that_does_not_repeat_itself_gets_no_name():
+    """B3: a mixture that was off once would give its input the name."""
+    a, b = _pair()
+    d = W.design(a, b)
+    off = W.key(d.mixtures[("p7", "a")])
+    seen = []
+
+    def value(v):
+        seen.append(W.key(v))
+        return 10.0 * v["p5"] + (10.0 if W.key(v) == off and seen.count(off) == 1 else 0.0)
+    r = W.investigate(d, lambda vs: [W.Got(value(v)) for v in vs], 0.0, 10.0)
+    assert r["state"] == "no_repeat" and r["answer"] is None
+    assert _said(d, r)["head"] == "The program does not repeat itself"
+    wrong = answered = 0
+    for t in range(600):                                                          # 1 run in 50 off by the gap
+        dice = random.Random(t)
+        r = W.investigate(d, lambda vs: [W.Got(10.0 * v["p5"] + (10.0 * dice.choice((-1, 1)) if dice.random() < .02 else 0.0)) for v in vs], 0.0, 10.0)
+        if r["state"] == "done" and r["answer"]["named"]:
+            answered += 1
+            wrong += bool(set(r["answer"]["named"]) - {"p5"})
+    assert answered > 100 and wrong <= .01 * answered
+
+
+def test_many_inputs_are_judged_by_the_scatter_of_all_mixtures_on_fresh_seeds():
+    """At 10 % noise the three seeds' own rule answered one time in four."""
+    answered, wrong = _names(.1, 300)
+    assert answered >= 270 and wrong <= .01 * answered
+    d, r = _seeded(.1, 0)
+    assert d.pooled and d.count() < r["ran"] <= d.count() + d.more()
+
+
+@pytest.mark.parametrize("sigma,noise", [(.05, lambda v: 1 + 3 * v["p7"]), (.3, lambda v: float(v["p7"] != v["p5"]))], ids=["larger", "only there"])
+def test_a_scatter_that_depends_on_an_input_names_no_other(sigma, noise):
+    answered, wrong = _names(sigma, 500, noise=noise)
+    assert answered >= 100 and wrong <= .01 * answered
+
+
+def test_what_may_come_on_top_is_said_before_and_an_old_verdict_is_worked_out_once(tmp_path, monkeypatch, capsys):
+    path = _study(tmp_path)
+    s = S.load(path)
+    assert W.shown(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))["more"] == 6
+    assert main(["study-why", path, "--runs", "1,2", "--plan"]) == 0
+    assert "8 runs, and up to about 6 more to check the answer" in capsys.readouterr().out
+    W.run(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
+    s = S.load(path)
+    asked, real = [], W.plan
+    monkeypatch.setattr(W, "plan", lambda *x, **kw: asked.append(1) or real(*x, **kw))
+    W._STALE.clear()
+    first = [W.looked(s, x) for x in W.answers(s) * 3]
+    assert len(asked) == 1 and not any(x["stale"] for x in first)
+    assert "files the program reads are not checked" in first[0]["said"]["en"]["whose"]
+    assert "קבצים שהתוכנה קוראת לא נבדקו" in first[0]["said"]["he"]["whose"]
+    with open(tmp_path / "program.py", "a") as f:
+        f.write("\n# changed\n")
+    assert W.looked(S.load(path), W.answers(s)[0])["stale"] and len(asked) == 2

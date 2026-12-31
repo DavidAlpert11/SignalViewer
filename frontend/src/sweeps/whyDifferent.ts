@@ -14,7 +14,7 @@ export interface Words { en: Said; he: Said }
 interface Side { run_index: number | null; set: SetValues; scenario: SetValues; value: number | null; recording: string | null }
 export interface WhyInput { id: string; label: string; a: unknown[]; b: unknown[]; chance: boolean }
 interface Refusal { code: string; args?: Record<string, unknown>; text: string; [k: string]: unknown }
-export interface WhyPlan { error?: Refusal; refused?: Refusal | null; said: Words | null; table: string; output: string; outputs: string[]; scenarios: SetValues[]; count: number; seconds: number | null; a: Side; b: Side; inputs: WhyInput[] }
+export interface WhyPlan { error?: Refusal; refused?: Refusal | null; said: Words | null; table: string; output: string; outputs: string[]; scenarios: SetValues[]; count: number; more: number; random: boolean; seconds: number | null; a: Side; b: Side; inputs: WhyInput[] }
 export interface Proof { role: string; input: string; value: number | null; folder?: string; files: { path: string; gone?: boolean }[] }
 export interface WhyAnswer {
   id: string; when: string; output: string; state: string; a: Side; b: Side; said: Words; proofs: Proof[]; ran?: number;
