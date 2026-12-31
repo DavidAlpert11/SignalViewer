@@ -459,6 +459,7 @@ def test_a_line_that_does_not_say_what_it_can_run_is_not_guessed_at(tmp_path):
 
 def test_the_reason_said_is_the_true_one(tmp_path):
     line_of("a", at_once=5, workers=5)
+    line_of("b", here=False, workers=None, left=30)                        # a farm, a wrapper: no core of this computer's runs
     jobs.set_computer(2)
     assert jobs.may_run("a", 5) == 2 and seen_of("a") == (2, "cores")
     jobs.set_computer(8)
@@ -576,6 +577,26 @@ def test_a_run_is_counted_for_the_others_before_it_starts(tmp_path, monkeypatch,
     os.unlink(other)
     th.join(10)
     assert got == [1] and jobs.read("a")["taken"] == 0
+
+
+def test_a_wrappers_study_takes_no_share_of_the_cores(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    pa, pb = make(a), make(b, workers=2, all=60)
+    d = json.load(open(pa))
+    d["launcher"].update(run_as="wrapper", local_workers=None, submit=[sys.executable, "-c", "import time; time.sleep(60)"])
+    json.dump(d, open(pa, "w"))
+    computer_cores(2)
+    ran(pa)
+    until(lambda: any(e["study"] == pa and e.get("sent") for e in listed()["running"]))
+    ran(pb)
+    until(lambda: len(run_pids(b)) == 2)                                  # both cores are b's
+    e = {x["study"]: x for x in listed()["running"]}
+    assert (e[pa]["here"], e[pa]["may"], e[pa]["capped"]) == (False, None, None) and e[pb]["capped"] is None
+    for p in (pb, pa):
+        ran(p, "stop_now")
+        over(p)
 
 
 def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):

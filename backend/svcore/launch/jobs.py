@@ -274,7 +274,7 @@ def _shares(live: List[Dict[str, Any]], me: Optional[str] = None, own: int = 0) 
     """`allot` for the studies that run, with the computer's cores. me, own: the study that asks, and the runs at once its
     round was started with. One study alone, and nothing said of the computer's cores: its own number is kept as it is."""
     computer = settings()
-    said = [{"id": e["id"], "most": e.get("at_once"), "per": e.get("cores_per_run"), "priority": e.get("priority"), "left": e.get("left") or 0,
+    said = [{"id": e["id"], "most": e.get("at_once"), "per": e.get("cores_per_run"), "priority": e.get("priority"), "left": 0 if e.get("here") is False and e["id"] != me else e.get("left") or 0,      # (a wrapper's, a farm's: no share of these cores)
              "paused": e.get("paused") or e["id"] != me and e.get("stuck")} for e in live]      # (a round waiting for an answer needs no core)
     for x, e in zip(said, live):
         if x["id"] == me:                                      # (the number may have been raised since the round began)
