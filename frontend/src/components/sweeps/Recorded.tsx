@@ -74,7 +74,7 @@ export function RecordingsList({ study }: { study: Study }) {
   const t = useT(), lang = useApp((s) => s.lang);
   const [again, setAgain] = useState(0), [off, setOff] = useState<Record<string, boolean>>({});
   const kept = useStudyPanel((s) => triedOf(s.study)), got = useRecordings(true, again);
-  const now = got?.now?.running ? got.now : null;
+  const now = got?.now?.running && got.now.record !== false ? got.now : null;
   const list = listed([...(got?.recordings ?? kept), ...(now?.runs ?? []).filter((r) => r.state === "waiting" || r.state === "running")]), made = list.filter(isRecording).length;
   const can = list.filter((r) => fileOf(r)), ticked = can.filter((r) => !off[r.id]);
   const holds = [...new Set(list.flatMap((r) => Object.keys(r.scenario ?? {})))], goal = study.question.goal?.column ?? "";

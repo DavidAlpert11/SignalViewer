@@ -1,0 +1,84 @@
+# Version B of the update tests, called by build.yml: the same app with its version raised by one, packed as a release is and named as a release
+# names it, in a folder with a signed latest.json. Beside the packing of A, not after it (it was 4 - 6 minutes of the release's way).
+# B never leaves the run: its artifact is `update-test-*`, and the jobs that write a page take only `[Ss]ignal[Vv]iewer-*`
+# (backend/tests/test_release_files.py keeps the two apart, in every workflow this build calls).
+name: package-next
+on:
+  workflow_call:
+    inputs:
+      os: { type: string, required: true }
+      name: { type: string, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  next:
+    runs-on: ${{ inputs.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      MSYS_NO_PATHCONV: "1"          # Windows switches and paths reach the programs as written: pack.yml says why
+      MSYS2_ARG_CONV_EXCL: "*"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/package-tools
+
+      - name: "Version B: this checkout, one version higher"
+        run: |
+          VA=$(cd backend && python -c "from app.version import __version__ as v; print(v)")
+          VB=$(python -c "import sys; a, b, c = sys.argv[1].split('.'); print(f'{a}.{b}.{int(c) + 1}')" "$VA")
+          UPD="$RUNNER_TEMP/upd"
+          mkdir -p "$UPD/portable" "$UPD/installer"
+          { echo "VER_A=$VA"; echo "VER_B=$VB"; } | tee "$UPD/versions.env" >> "$GITHUB_ENV"
+          echo "UPD=$UPD" >> "$GITHUB_ENV"
+          sed -i.bak "s/^__version__ = .*/__version__ = \"$VB\"/" backend/app/version.py && rm -f backend/app/version.py.bak
+          grep -q "\"$VB\"" backend/app/version.py
+
+      - name: "B for Windows: the installer, and the portable .7z"
+        if: runner.os == 'Windows'
+        run: |
+          pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
+          ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
+          "$ISCC" /Q "/DAppVersion=$VER_B" "/DSourceDir=..\\build\\upd-dist\\SignalViewer" "/O$UPD\\installer" installer/SignalViewer.iss
+          # made as the release's is (pack.yml)
+          python tools/make_windows_portable.py --out "$UPD/portable"
+          mv "$UPD/portable/SignalViewer-Windows-portable.7z" "$UPD/portable/SignalViewer-$VER_B-Windows-x64-portable.7z"
+          python tools/check_7z.py "$UPD/portable/SignalViewer-$VER_B-Windows-x64-portable.7z"
+
+      - name: "B for Linux / macOS: the .7z, and the folder it was made of"
+        if: runner.os != 'Windows'
+        run: |
+          pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
+          Z=$(command -v 7zz || command -v 7z)
+          # the same archive options as the release's .7z (pack.yml): it is what the app unpacks in the test
+          (cd build/upd-dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$UPD/portable/SignalViewer-$VER_B-${{ inputs.name }}-portable.7z" SignalViewer)
+          python tools/check_7z.py "$UPD/portable/SignalViewer-$VER_B-${{ inputs.name }}-portable.7z"
+          # the update test compares the updated app with the folder as it was built, not with an archive of the kind under test. An artifact
+          # loses executable bits and symlinks: tar keeps both
+          tar -cf - -C build/upd-dist SignalViewer | zstd -1 -T0 -q -o "$UPD/tree.tar.zst"
+
+      - name: "The signed latest.json beside each package"
+        run: |
+          # SEC2: the SIGNED path - a throw-away key pair made here (never the repository's key, whose private half
+          # only the release job sees), and each folder's latest.json signed with it. The copies of version A under
+          # test get its public key (package-updates.yml: svcore/update_keys.json in the copy, not in the packages pack.yml uploaded).
+          # The private half stays outside $UPD: it is not uploaded
+          python tools/make_signing_key.py --keys-file "$UPD/test_update_keys.json" --private-out "$RUNNER_TEMP/test-signing.key"
+          for F in portable installer; do
+            if ls "$UPD/$F"/SignalViewer-* >/dev/null 2>&1; then
+              python tools/make_latest_json.py "$UPD/$F" --version "$VER_B" --partial
+              python tools/sign_latest.py "$UPD/$F/latest.json" --key-file "$RUNNER_TEMP/test-signing.key" --keys-file "$UPD/test_update_keys.json"
+            fi
+          done
+          ls -la "$UPD" "$UPD/portable" "$UPD/installer"
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: update-test-${{ inputs.name }}          # never SignalViewer-*: that is what a page takes
+          path: ${{ runner.temp }}/upd
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error

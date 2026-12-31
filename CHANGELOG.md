@@ -12,6 +12,9 @@
 - **A time that starts again, or a column that rises only in places, is no longer an error.** The app finds the stretches that rise steadily and shows them on a small picture: compare them on one plot, each from its own start, use only one, or put them all one after the other.
   You can also mark a stretch yourself, by dragging on the picture or by its first and last sample, also in a column where nothing was found. A counter that wraps, or a clock that passes midnight, is read as one rising clock. It is in *Time axis…* (right-click a file), and a notice offers it when such a file opens; it replaces *Open as N files*.
   In the command line and in Python: `--time-column NAME`, `--time-part N` or `row`; `compare --golden-part N` compares two parts of one file.
+- **Sweeps, why are two runs different?** Tick two combinations in *Results*, and Signal Viewer runs mixtures of the two and says which input made the difference, how much of it, and which two runs show it. Before it starts it says how many runs that takes. In the command line: `study-why`.
+  With a random program every effect is measured on as many seeds as it takes. When that is not enough it says *cannot tell* and names nothing. "Only together" and "either one is enough" are said only when that is known; with a wide scatter it says that inputs matter and that how much they depend on each other is not known. An input that could not be tried, or from one side only, is named as such. What the seed itself did is shown beside the inputs. It says which input works the other way and how well that is known, and how large an effect could still be hidden in inputs that ran once. No round begins while it searches, and *Stop* is always heard.
+- **Fixed, Sweeps:** a study set to begin later, stopped or moved the moment it starts waiting, says that nothing ran.
 - **More exact numbers,** found by measuring the app against known answers (`python tools/accuracy.py`):
   *Align time* finds the shift to the sample on fast signals (it could be far off), and says when there is no clear match. A check, a comparison or a report with `align auto` shifts to the sample too: a result that stood right at its limit can change.
   *Spectrum*: the strongest tone's frequency and amplitude are read between the bins (the amplitude could read up to 15 % low). *Step response* with no command signal: times are counted from where the response begins to move.
@@ -22,8 +25,13 @@
 - **Fixed, Sweeps:** after *Re-run failed*, the round's runs and what came back stay on screen; the page no longer jumps to the next round. The examples' menu, pressed right after the start, is whole.
 - **Fixed, on a slow or busy computer:** a notice with a button no longer leaves while your pointer is on it or while the page is held; the runs you are working on stay in front when a round ends; *Insert* keeps your caret.
 - **Fixed, Sweeps:** when a round's results land after its program has ended, *Results* opens by itself every time. Now and then it stayed closed although all of them were back.
+- **Fixed:** a template chip that was pressed shows at once that it is working.
+- **Fixed, saving a file:** it goes to the folder that stands in the path box. When *Save* was pressed before the folder just typed had been read (a slow network drive), or without Enter after it, the file landed in the folder before it.
+- **Fixed, export to CSV:** every number is written in full. Only ten digits were written: a recording whose clock is the date in seconds (1767139200.005) came out with the same time on many rows, and large counters lost their last digits. Export such recordings again; Parquet, HDF5 and `.mat` were always right.
 - **Fixed:** a menu opens where it stays. It was drawn in a corner for a moment and then jumped to its place, so a quick click could miss.
 - **Fixed:** a file's path pasted into *Open files* opens at Enter, also with the quotes Windows' *Copy as path* puts around it; it used to say *Folder not found*. *Show it*, on a plain file opened beside a run, did nothing.
+- **Windows downloads: the Setup and one portable `.7z`.** The portable `.zip` is not made any more (it was the same package, bigger). Windows 11 opens a `.7z` by itself; Windows 10 needs 7-Zip, or take the Setup.
+  A portable copy you already have (1.58.0 and later) updates itself from the `.7z`, with or without 7-Zip; a `.zip` in an updates folder is still read.
 
 ## 1.65.1 – 2026-12-30
 

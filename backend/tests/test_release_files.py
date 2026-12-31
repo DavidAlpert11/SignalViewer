@@ -10,6 +10,8 @@ import pytest
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import make_latest_json  # noqa: E402
+sys.path.insert(0, os.path.dirname(__file__))
+import build_workflow  # noqa: E402
 
 
 def _release(folder, v):
@@ -23,7 +25,7 @@ def _release(folder, v):
 
 def test_latest_json_from_the_release_files(tmp_path):
     names = _release(tmp_path, "1.58.0")
-    (tmp_path / "SignalViewer-1.58.0-Windows-x64-portable.7z").write_bytes(b"x")   # also uploaded, not offered
+    (tmp_path / "signalviewer-1.58.0-py3-none-any.whl").write_bytes(b"x")          # also uploaded, not offered
     assert make_latest_json.main([str(tmp_path), "--version", "1.58.0", "--notes", "https://example.invalid/v1.58.0"]) == 0
     doc = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
     assert doc["version"] == "1.58.0" and doc["required"] is False and doc["notes"] == "https://example.invalid/v1.58.0"
@@ -32,6 +34,7 @@ def test_latest_json_from_the_release_files(tmp_path):
         data = (tmp_path / names[kind]).read_bytes()
         assert p == {"file": names[kind], "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
     assert doc["packages"]["windows-x64-installer"]["file"] == "SignalViewer-Setup-1.58.0.exe"
+    assert doc["packages"]["windows-x64-portable"]["file"] == "SignalViewer-1.58.0-Windows-x64-portable.7z"
     assert doc["packages"]["linux-x64-portable"]["file"] == "SignalViewer-1.58.0-Linux-x64-portable.7z"
 
 
@@ -45,49 +48,122 @@ def test_latest_json_refuses_a_release_without_every_package(tmp_path):
 
 def test_the_package_names_are_build_yml_s():
     """latest.json and the app's folder scan read the names build.yml writes (the spec: never rename an asset)."""
-    yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
-    assert yml.count("PKG: SignalViewer-${{ needs.plan.outputs.version }}-${{ matrix.name }}-portable") == 2      # the packing and its update test
+    yml = build_workflow.text()
+    for part in ("pack.yml", "package-updates.yml"):                 # the packing and its update test
+        assert build_workflow.text(part).count("PKG: SignalViewer-${{ inputs.version }}-${{ inputs.name }}-portable") == 1
     for name in ("Windows-x64", "Linux-x64", "macOS-arm64"):
-        assert f"name: {name} }}" in yml
+        assert f"name: {name}, version:" in yml
     assert 'OutputBaseFilename=SignalViewer-Setup-{#AppVersion}' in open(os.path.join(ROOT, "installer", "SignalViewer.iss"), encoding="utf-8-sig").read()
     assert "make_latest_json.py out --version" in yml
+    assert set(make_latest_json.PACKAGES.values()) == {"SignalViewer-Setup-{v}.exe", *(f"SignalViewer-{{v}}-{n}-portable.7z" for n in ("Windows-x64", "Linux-x64", "macOS-arm64"))}
+    assert ".zip" not in build_workflow.text("pack.yml") + build_workflow.text("package-updates.yml")      # (owner, 2026-12-31: the .7z and the Setup are enough)
+
+
+SYSTEMS = {"windows": ("Windows-x64", {"pack-windows-installer", "pack-windows-portable"}), "linux": ("Linux-x64", {"pack-linux"}), "macos": ("macOS-arm64", {"pack-macos"})}
+PACKS = set().union(*(p for _, p in SYSTEMS.values()))
 
 
 def test_build_yml_parses_and_runs_the_update_tests():
     yaml = pytest.importorskip("yaml")
-    doc = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8"))
-    updates = doc["jobs"]["updates"]                                 # after the packing, with the packages it uploaded; the release waits for it
-    assert "build" in updates["needs"] and "updates" in doc["jobs"]["release"]["needs"]
-    assert updates["strategy"]["matrix"] == doc["jobs"]["build"]["strategy"]["matrix"]
-    steps = updates["steps"]
+    jobs = build_workflow.load(yaml)["jobs"]
+    for system, (name, packs) in SYSTEMS.items():                    # after its own packing, with the packages that uploaded; the release waits for it
+        updates, nxt = jobs[f"updates-{system}"], jobs[f"next-{system}"]
+        assert set(updates["needs"]) == {"plan", f"next-{system}", *packs} and f"updates-{system}" in jobs["release"]["needs"]
+        assert all(f"needs.{n}.result == 'success'" in updates["if"] for n in (*packs, f"next-{system}"))
+        same = {(j["with"]["os"], j["with"]["name"]) for j in (updates, nxt, *(jobs[p] for p in packs))}
+        assert len(same) == 1 and same.pop()[1] == name
+        assert updates["uses"].endswith("/package-updates.yml") and nxt["uses"].endswith("/package-next.yml") and all(jobs[p]["uses"].endswith("/pack.yml") for p in packs)
+    steps = build_workflow.load(yaml, "package-updates.yml")["jobs"]["updates"]["steps"]
     names = [s.get("name", "") for s in steps]
-    for want in ("Update test: B", "Update test: the portable package", "Update test: the installer", "Update test: an install for all users"):
+    for want in ("Update test: the portable package", "Update test: the installer", "Update test: an install for all users"):
         assert any(n.startswith(want) for n in names), want
     runs = "\n".join(s.get("run", "") for s in steps)
     assert "tools/update_smoke.py" in runs and "--kind windows-x64-installer" in runs
-    release = doc["jobs"]["release"]["steps"]
+    assert not any(w in runs for w in ("pyinstaller", "make_windows_portable", " a -t"))       # what is tested was made elsewhere, and is not made again
+    release = jobs["release"]["steps"]
     assert release[0]["uses"].startswith("actions/checkout")        # the release job reads tools/
+
+
+def test_every_package_is_opened_before_it_is_uploaded():
+    """Each job of the packing runs its smoke tests, and nothing is uploaded before them."""
+    yaml = pytest.importorskip("yaml")
+    steps = build_workflow.load(yaml, "pack.yml")["jobs"]["pack"]["steps"]
+    upload = [i for i, s in enumerate(steps) if "upload-artifact" in s.get("uses", "")]
+    assert upload == [len(steps) - 1]
+    for what in ("installer", "portable"):
+        tests = [s["name"] for s in steps if "smoke test" in s.get("name", "").lower() and s["if"] == f"inputs.what == '{what}'"]
+        assert len(tests) == 2, (what, tests)
+    assert {(j["with"]["name"], j["with"].get("what", "portable")) for k, j in build_workflow.load(yaml)["jobs"].items() if k in PACKS} == {
+        ("Windows-x64", "installer"), ("Windows-x64", "portable"), ("Linux-x64", "portable"), ("macOS-arm64", "portable")}
+
+
+def test_the_next_version_of_the_update_tests_reaches_no_page():
+    """B is named as a release names its files: it may never be among what a page takes. Every artifact this build uploads, by the name it gets
+    on GitHub: the pattern of `preview` and `release` takes the packages and the wheel, and nothing else."""
+    from fnmatch import fnmatchcase
+    yaml = pytest.importorskip("yaml")
+    uploads = {}
+    for key, runs in build_workflow.jobs(yaml).items():
+        for given, job in runs:
+            for step in job["steps"]:
+                if "upload-artifact" in step.get("uses", ""):
+                    name = build_workflow.filled(step["with"]["name"], given)
+                    assert "${{" not in name, name
+                    assert name not in uploads and "overwrite" not in step["with"], name      # nobody writes over another's
+                    uploads[name] = key
+    pages = build_workflow.load(yaml)["jobs"]
+    for job in ("preview", "release"):
+        took = [s["with"] for s in pages[job]["steps"] if "download-artifact" in s.get("uses", "")]
+        assert [t["pattern"] for t in took] == ["[Ss]ignal[Vv]iewer-*"]
+        assert {n: k for n, k in uploads.items() if fnmatchcase(n, took[0]["pattern"])} == {
+            "SignalViewer-1.65.0-Windows-x64-installer": "pack-windows-installer", "SignalViewer-1.65.0-Windows-x64-portable": "pack-windows-portable",
+            "SignalViewer-1.65.0-Linux-x64-portable": "pack-linux", "SignalViewer-1.65.0-macOS-arm64-portable": "pack-macos",
+            "signalviewer-python-package": "pypi-build"}
+    assert {n for n, k in uploads.items() if k.startswith("next-")} == {"update-test-Windows-x64", "update-test-Linux-x64", "update-test-macOS-arm64"}
+    # the version is raised where B is made, and only there; the packing calls nothing of it
+    raises = [f for f in ["build.yml", *build_workflow.called()] if "backend/app/version.py &&" in build_workflow.text(f)]
+    assert raises == ["package-next.yml"]
+    # the throw-away signing key is no part of what B uploads
+    b = build_workflow.text("package-next.yml")
+    assert '--private-out "$RUNNER_TEMP/test-signing.key"' in b and "path: ${{ runner.temp }}/upd\n" in b
 
 
 def test_a_preview_waits_for_the_core_and_a_release_for_everything():
     """TST-1: the same files, two marks. A run by hand publishes nothing unless it is asked to; latest.json is made for a release alone."""
     yaml = pytest.importorskip("yaml")
-    doc = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8"))
+    doc = build_workflow.load(yaml)
     jobs = doc["jobs"]
-    assert set(jobs["preview"]["needs"]) == {"plan", "checks", "core", "build", "pypi-build"}
-    assert set(jobs["release"]["needs"]) == {"plan", "preview", "all", "updates"}
+    assert set(jobs["preview"]["needs"]) == {"plan", "checks", "core", "tex-bundle", "pypi-build", *PACKS}
+    assert set(jobs["release"]["needs"]) == {"plan", "preview", "all", *(f"updates-{s}" for s in SYSTEMS)}
     assert set(jobs["pypi-publish"]["needs"]) == {"plan", "release"}
     assert jobs["preview"]["if"] == "needs.plan.outputs.publish != 'no'" and jobs["release"]["if"] == "needs.plan.outputs.publish == 'release'"
     assert jobs["pypi-publish"]["if"].startswith("needs.plan.outputs.publish == 'release' && ")
-    assert "all" not in jobs["build"]["needs"] and "core" not in jobs["build"]["needs"]      # packing and tests start together
-    says = {k: "\n".join(s.get("run", "") for s in j.get("steps", ())) for k, j in jobs.items()}
+    for p in PACKS:                                                  # packing and tests start together; a preview asks for the LaTeX bundle through it
+        assert set(jobs[p]["needs"]) - {"checks"} == {"plan", "ui", "tex-bundle"}
+    runs = build_workflow.jobs(yaml)
+    says = {k: "\n".join(s.get("run", "") for _, j in got for s in j["steps"]) for k, got in runs.items()}
     assert [k for k, r in says.items() if "make_latest_json.py out" in r] == ["release"]
     assert not any("pyinstaller" in says[k] or "make_windows_portable" in says[k] for k in ("preview", "release"))
     on = doc[True]                                                   # yaml 1.1 reads the key `on` as true
     assert on["workflow_dispatch"]["inputs"]["preview"]["default"] is False
-    # only what writes a page may write
+    # only what writes a page may write, also in the workflows that are called; the secrets are the release's alone
     assert doc["permissions"] == {"contents": "read"}
+    assert {k for k, got in runs.items() for _, j in got if j.get("permissions", {"contents": "read"}) != {"contents": "read"}} == {"preview", "release", "pypi-publish"}
     assert {k for k, j in jobs.items() if j.get("permissions", {}).get("contents") == "write"} == {"preview", "release"}
+    assert not any("secrets" in j for j in jobs.values()) and build_workflow.all_text().count("${{ secrets.") == 1
+    assert "secrets.SV_UPDATE_SIGNING_KEY" in str(jobs["release"])
+
+
+def test_the_release_waits_for_every_backend_test_on_every_system():
+    """The parts are of any number; each system runs all of its own."""
+    yaml = pytest.importorskip("yaml")
+    job = build_workflow.load(yaml)["jobs"]["all"]
+    rows = job["strategy"]["matrix"]["include"]
+    assert {r["system"] for r in rows} == set(json.loads(build_workflow.load(yaml, "tests.yml")[True]["workflow_call"]["inputs"]["systems"]["default"])) and len(rows) == 3
+    for r in rows:
+        parts = json.loads(r["parts"])
+        assert parts == [f"{i + 1}/{len(parts)}" for i in range(len(parts))]
+    assert set(job["with"]) == {"systems", "parts"}                  # the layer is the default one: all
 
 
 def _plan(tmp_path, event, typed="", ticked="false", ref="v1.65.0", code=None):
@@ -95,7 +171,7 @@ def _plan(tmp_path, event, typed="", ticked="false", ref="v1.65.0", code=None):
     import shutil
     import subprocess
     yaml = pytest.importorskip("yaml")
-    doc = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8"))
+    doc = build_workflow.load(yaml)
     step = next(s for s in doc["jobs"]["plan"]["steps"] if s.get("id") == "plan")
     (tmp_path / "backend" / "app").mkdir(parents=True)
     for f in ("build.bat", "backend/app/version.py"):
@@ -246,11 +322,13 @@ def test_build_yml_proves_what_only_windows_and_macos_can(tmp_path):
     """UPl: the macOS / Linux update test checks the swapped folder against the package as built (executable bits,
     symlinks) and, on macOS, that nothing is quarantined; the installer's test checks the backup and /CURRENTUSER;
     an install for all users is upgraded elevated with /ALLUSERS (silent on a hosted runner)."""
-    yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
+    yml = build_workflow.all_text()
     assert "--expect-tree build/upd-dist/SignalViewer" in yml and '--no-quarantine' in yml and 'RUNNER_OS" = "macOS" ] && set -- "$@" --no-quarantine' in yml
     assert '--expect-gone "$RUNNER_TEMP/svinst.old"' in yml and '--expect-log "/CURRENTUSER"' in yml
     assert "/ALLUSERS /NORESTART" in yml and "--env SV_UPDATES_NEEDS_ADMIN=1" in yml and '--expect-log "/ALLUSERS"' in yml
-    assert "timeout-minutes:" in yml
+    assert "timeout-minutes: 20" in build_workflow.text("package-updates.yml")
+    # the folder it is compared with is the one PyInstaller made, and it keeps links and executable bits on its way (an artifact does not)
+    assert "tar -cf - -C build/upd-dist SignalViewer" in build_workflow.text("package-next.yml") and "tar -xpf - -C build/upd-dist" in yml
 
 
 def test_update_smoke_compares_the_installed_folder(tmp_path):
@@ -282,13 +360,15 @@ def test_every_7z_is_made_for_py7zr_and_checked(tmp_path):
     - cannot unpack: every .7z build.yml or the portable builder makes has -mf=off, and build.yml checks each one with
     tools/check_7z.py right after making it."""
     import re
-    yml = open(os.path.join(ROOT, ".github", "workflows", "build.yml"), encoding="utf-8").read()
+    yml = build_workflow.all_text()
     lines = yml.splitlines()
     made = [i for i, ln in enumerate(lines) if re.search(r'"\$Z" a -t7z|7z a -t7z', ln)]
     assert len(made) == 2
     for i in made:
         assert "-mf=off" in lines[i], lines[i]
         assert "tools/check_7z.py" in lines[i + 1], lines[i + 1]
+    assert '-t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl' in build_workflow.text("pack.yml")      # what is released is packed as hard as it goes
+    assert 'python tools/check_7z.py "$UPD/portable/' in yml.split('make_windows_portable.py --out "$UPD/portable"')[1].split("\n\n")[0]
     assert 'python tools/check_7z.py "dist/$PKG.7z"' in yml.split("make_windows_portable.py --out dist")[1].split("\n\n")[0]
     portable = open(os.path.join(ROOT, "tools", "make_windows_portable.py"), encoding="utf-8").read()
     assert '"-t7z", "-mx=7", "-m0=lzma2", "-mf=off"' in portable

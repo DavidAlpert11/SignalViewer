@@ -43,12 +43,12 @@ git push origin --delete <each old branch>          # first check: git rev-list 
 ```
 
    He may also make the tag on GitHub's site (*Draft a new release* > *Publish*, his usual way): the empty page becomes the preview by itself
-   (since 1.65.1; the build of 1.65.0 refused it). Until then, a quarter of an hour, that page is *Latest* with no files.
+   (since 1.65.1; the build of 1.65.0 refused it). Until then, ten minutes, that page is *Latest* with no files.
 
 10. **What the tag's build does by itself (TST-1, owner 2026-12-27) - tell him:**
-    - **After about 15 minutes: a preview.** The packages open and the core tests passed: the page *Signal Viewer X.Y.Z (preview)* stands on
+    - **After about 10 minutes: a preview.** The packages open and the core tests passed: the page *Signal Viewer X.Y.Z (preview)* stands on
       GitHub, marked *Pre-release*, with every file. He may share its link. No installed copy is offered it (no `latest.json`).
-    - **After about 45 minutes, all green: the release.** The same files - nothing is built again -, `latest.json` (and `.sig`) made then, the
+    - **After about 16 minutes (start no `ci` beside it: GitHub runs 20 jobs at once), all green: the release.** The same files - nothing is built again -, `latest.json` (and `.sig`) made then, the
       word preview gone, *Latest*, PyPI. **There is no draft to publish any more.** From that minute the online check offers the version.
     - **Red: it stays a preview**, and GitHub mails him. A job that failed by chance (the network, a runner): *Re-run failed jobs* on the run's
       page - the same files go on from there. A real fault: fix on main and a **new number** (X.Y.Z+1); never move the tag: the page
@@ -60,8 +60,8 @@ git push origin --delete <each old branch>          # first check: git rev-list 
        build: it waited). It is on only while the
        repository variable `PYPI_PUBLISH` is `true`.
     2. **Copy the new file(s) for his machines into the lab's updates folder** (the network share), as they are on the
-       release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), the Windows portable's `-Windows-x64-portable.zip`
-       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones; a release made before the key existed has no `.sig`): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig`. **Never from a preview**: it has no `latest.json`, and a folder offers what lies in it. No script. These are the steps of docs/updates.md *At every release* (the one place they are written; docs/install.md links there) - keep them in step.
+       release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), the Windows portable's `-Windows-x64-portable.7z`
+       (no .zip since 2026-12-31), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones; a release made before the key existed has no `.sig`): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig`. **Never from a preview**: it has no `latest.json`, and a folder offers what lies in it. No script. These are the steps of docs/updates.md *At every release* (the one place they are written; docs/install.md links there) - keep them in step.
 
     **A required update (FINB):** only if the owner asks for one - a line starting with `**Required update**` in the
     version's CHANGELOG section before the tag; the release job (`make_latest_json.py --changelog CHANGELOG.md`) then

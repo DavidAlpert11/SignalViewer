@@ -1295,9 +1295,10 @@ class NotReady(L.LauncherError):
 
 
 def _recording(s: studies.Study) -> Optional[Exception]:
-    """A recording of the study's runs goes on in this process: the refusal of a round."""
-    from svcore import recorded
-    return recorded.RecordError("recording") if recorded.running(s) else None
+    """A recording of the study's runs, or a search over them (also between two of its batches), goes on in this process: the refusal
+    of a round."""
+    from svcore import recorded, which_input
+    return recorded.RecordError("recording") if recorded.running(s) or which_input.running(s) else None
 
 
 def before_round(s: studies.Study, sets_given: bool = False, runs: bool = True) -> studies.Study:
@@ -1399,7 +1400,7 @@ def _template_runs(s: studies.Study) -> List[studies.Proposal]:
     except L.LauncherError:
         if not c.history:
             raise
-        top = max(studies.run_index(p) or 0 for r in c.history for p in r.proposals)
+        top = max(studies.outside_number(c), *(studies.run_index(p) or 0 for r in c.history for p in r.proposals))
         return [replace(p, extra={"run_index": top + 1 + i}) for i, p in enumerate(c.history[-1].proposals)]
 
 

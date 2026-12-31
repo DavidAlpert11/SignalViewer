@@ -1152,6 +1152,17 @@ export const swEn = {
   rtNotKnownKey: "not known",
   swNotNumbersMore: "And {n} more columns.",
   swSetsMoved: "New results came in while this was open. Wait a moment for the new answer, then press again.",
+  // *Why are they different?* (two combinations ticked)
+  wdTitle: "Why are they different?", wdOutput: "Output that differs", wdScenario: "Scenario", wdInput: "Input that differs", wdRun: "{s}: run {n}", wdChance: "chance (the random seed)",
+  wdFind: "Find which one did it - {n} runs", wdRunning: "{done} of {count} runs", wdStop: "Stop", wdOther: "A search of runs {a} and {b} is going", wdNotExplained: "Not explained", wdNotTried: "not tried", wdWithin: "within the scatter", wdOpen: "Open",
+  wdParted: "Open both and see where they parted", wdRecord: "Run both with a recording", wdCheck: "Check it by running: {n} runs", wdMoreScatter: "and up to about {m} more if the results scatter", wdMoreCheck: "and up to about {m} more to check the answer", wdAgain: "Ask about these two again", wdClose: "Close", wdKept: "Why they differed",
+  wd_err_same_run: "The two runs were sent the same values and gave the same {output}: there is no difference to explain.",
+  wd_err_same_result: "The two runs gave the same {output}: there is no difference to explain. Choose another output.",
+  wd_err_no_result: "Run {run} has no {output} (empty, or not a number): choose two runs that gave a result, or another output.",
+  wd_err_no_output: "The study's runs give no result to compare: say which column is an output.",
+  wd_err_too_many: "{count} inputs differ; at most {most} are tried. Link the ones that move together, so they count as one.",
+  wd_err_no_run: "The study has no run {run}.", wd_err_unknown_output: "The study has no output '{output}'. It has: {list}.", wd_err_two: "Choose two runs.", wd_err_running: "A search is going on in this study: wait for it, or stop it.",
+  wd_err_moved: "The study's folder was moved, renamed or deleted while the search ran ({path} is not there). Open the study from where it is now, and ask again.",
 };
 
 /** FR5: a table of recordings (a folder summed up, the Runs matrix) - its words where a sweep's speak of parameter sets

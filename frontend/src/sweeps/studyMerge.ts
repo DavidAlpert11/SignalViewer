@@ -128,8 +128,8 @@ export function baseFor(theirs: Study, base: Study, conflicts: Path[]): Study {
 
 /** What the user set in a study: without its rounds, the engine's own marks and the page's view of it. */
 function userPart(s: Study): unknown {
-  const { history: _h, workspace: _w, recordings: _r, ...rest } = s;          // (its recordings are its runs' too)
-  void _h; void _w; void _r;
+  const { history: _h, workspace: _w, recordings: _r, why_different: _y, numbers_used: _n, ...rest } = s;          // (its recordings and answers are its runs' too)
+  void _h; void _w; void _r; void _y; void _n;
   return { ...rest, tables: s.tables.map((t) => ({ ...t, objective: goal(t.objective) })), next: { ...(s.next ?? {}), stop: stop(s.next?.stop), edited_runs: null } };
 }
 export const settingsDiffer = (a: Study, b: Study): boolean => !same(userPart(a), userPart(b));

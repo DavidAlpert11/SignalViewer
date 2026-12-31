@@ -22,7 +22,7 @@ export interface RecordedFile { path: string; size: number; kind: string; opens:
 interface Why { code: string; text: string; args?: Record<string, unknown>; [k: string]: unknown }
 export interface Recorded { id: string; run: number; folder?: string; values: SetValues; scenario: SetValues; before: Record<string, number | null>; result?: Record<string, number | null>;
   same_as_before?: boolean | null; state: "waiting" | "running" | "done" | "failed" | "stopped"; reason?: Why | null; files?: RecordedFile[]; when?: string }
-export interface RecordNow { running: boolean; count: number; done: number; failed: number; waiting: number; stopped: number; going: number; runs: Recorded[]; error: string; folder: string }
+export interface RecordNow { /** false: the runs of *Why are they different?*, no recordings */ record?: boolean; running: boolean; count: number; done: number; failed: number; waiting: number; stopped: number; going: number; runs: Recorded[]; error: string; folder: string }
 interface Status { now: RecordNow | null; record: RecordHow | null; recordings: Recorded[] }
 interface Plan { count: number; many: boolean; refused: Why | null; record: RecordHow | null }
 type Which = "worst" | "all";

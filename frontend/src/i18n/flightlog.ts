@@ -347,7 +347,7 @@ export const en = {
   chkQualityOk: "Samples and time stamps: no problem in {n} signals. Also looked for: spikes, a level that left and came back, frozen values, a swing, commands not followed. Not looked for: a slow drift of a signal with nothing to compare it with, a wrong scale, a slowly changing signal that froze, a jump in the first or last 5 % of the recording, in a signal of a few whole numbers or in one that often repeats its value, a level away for over a fifth of the recording.",
   chkCovers: "Looked for in {n} signals: missing samples, bad time stamps, spikes, a level that left and came back, frozen values, a level that changed and stayed, a swing, commands not followed. Not looked for: a slow drift of a signal with nothing to compare it with, a wrong scale, a slowly changing signal that froze, a jump in the first or last 5 % of the recording, in a signal of a few whole numbers or in one that often repeats its value, a level away for over a fifth of the recording.",
   chkWith: "At the same moment: {list}",
-  chkNotes: "Also in it - no fault",
+  chkNotes: "Also in it - not judged as faults",
   chkOfFound: "A detail of a finding above",
   noteLevel: "{a} went from {l} to {v} at {t} s and stayed there",
   noteUnits: "{a} ({ua}) and {b} ({ub}) are one quantity in two units",

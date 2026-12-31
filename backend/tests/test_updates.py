@@ -1,7 +1,9 @@
 """UP1: the updates module - install kind, versions from file names, the folder scan ("complete" files only),
 latest.json, both sources with their order, timeouts and gating (docs/dev/contracts_up_mr.md §1)."""
 import io
+import json
 import os
+import shutil
 import sys
 import threading
 import time
@@ -300,6 +302,41 @@ def test_fetch_of_an_unusable_7z_says_so_and_keeps_nothing(tmp_path, monkeypatch
     with pytest.raises(updates.UpdatesError, match="cannot unpack .*BCJ2.*cannot install it"):
         updates.fetch("1.59.0", lambda f, ph="": None)
     assert not os.listdir(os.path.join(updates.updates_dir(), "1.59.0"))
+
+
+@pytest.mark.parametrize("where", ["online", "folder", "folder without latest.json"])
+def test_a_windows_portable_updates_from_the_7z_the_release_lists(tmp_path, monkeypatch, online, where):
+    """The release has no Windows .zip (owner, 2026-12-31): latest.json as the release job writes it names the .7z, and a portable copy takes it,
+    checks it and unpacks it. The same steps passed on the code of 1.58.0, 1.58.1, 1.59.0, 1.60.0, 1.62.0 and 1.65.1 before the .zip went."""
+    py7zr = pytest.importorskip("py7zr")
+    monkeypatch.syspath_prepend(os.path.join(os.path.dirname(__file__), "..", "..", "tools"))
+    import make_latest_json
+    name = "SignalViewer-1.60.0-Windows-x64-portable.7z"
+    d, src = tmp_path / "share", tmp_path / "src" / "SignalViewer"
+    d.mkdir()
+    (src / "runtime").mkdir(parents=True)
+    (src / "runtime" / "python.exe").write_bytes(b"MZ" + os.urandom(50000))
+    (src / "Signal Viewer.bat").write_bytes(b"x")
+    with py7zr.SevenZipFile(d / name, "w", filters=[{"id": py7zr.FILTER_LZMA2, "preset": 7}]) as z:
+        z.writeall(str(src), "SignalViewer")
+    listed = make_latest_json.latest(str(d), "1.60.0", partial=True)
+    assert listed["packages"]["windows-x64-portable"]["file"] == name
+    if where == "online":
+        online.publish("1.60.0", "windows-x64-portable", name, (d / name).read_bytes())
+        prefs.update_ui_settings({"updatesMode": "folder+online", "updatesFolder": str(tmp_path / "none")})
+    else:
+        prefs.update_ui_settings({"updatesFolder": str(d)})
+        if where == "folder":
+            (d / "latest.json").write_text(json.dumps(listed), encoding="utf-8")
+    offer = updates.check(manual=True)["offer"]
+    assert (offer["version"], offer["file"], offer["source"]) == ("1.60.0", name, where.split()[0])
+    new = tmp_path / "app" / "SignalViewer.new"
+    new.parent.mkdir()
+    monkeypatch.setattr(updates, "_extract_to", lambda kind: str(new))
+    shutil.rmtree(os.path.join(updates.updates_dir(), "1.60.0"), ignore_errors=True)      # (a copy that another test fetched)
+    updates.fetch("1.60.0", lambda f, ph="": None)
+    assert (new / "runtime" / "python.exe").read_bytes() == (src / "runtime" / "python.exe").read_bytes() and (new / "Signal Viewer.bat").is_file()
+    shutil.rmtree(os.path.join(updates.updates_dir(), "1.60.0"), ignore_errors=True)
 
 
 def test_folder_pip_takes_any_name(tmp_path):

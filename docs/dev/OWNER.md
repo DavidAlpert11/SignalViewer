@@ -37,6 +37,11 @@ His second answer, the same day: "1. A 3D map. In the report too, 3D and not 2D;
 - "Every fault you see, fix." Ideas of similar tools may be taken. "Never skip or weaken a test to get green." "If a case does not work, tell me plainly; do not tune the test to pass."
 - "Do not loosen any permission."
 - "The tests have to be fast and the build has to be fast and so on, so that the development is fast." (2026-12-31)
+- "The aim of quick tests is to make later development easier": so the code too is to be simple and modular where it slows a change. (2026-12-31)
+- "A version comes out only after we finish going over everything by the plan, or if I have a specific need." (2026-12-31)
+- **Why did this jump here (2026-12-31):** one wants to mark a signal, or a set of signals, with the stretch of the change, not the stretch alone (`briefs/WHY_HERE.md`). In the same words: he has not seen yet the round of vision and boldness that makes the app a flagship product.
+- **What the screens lose or change does not have to come to him for approval** (2026-12-31): "I trust you to use your judgment [...] It is important that the decision comes from what people need and see, not from how an AI knows everything." So: a change to a screen names the person, what they saw and where they stopped; the people here are simulated, and that is said. (Tags, releases, permissions and data stay his.)
+- Windows is released as `.7z` and the Setup `.exe`; no `.zip`. (2026-12-31)
 - "Frustrating that every small change drags so many tests": the fewest checks while building, the thorough ones at the end.
 
 ## What is his alone to decide

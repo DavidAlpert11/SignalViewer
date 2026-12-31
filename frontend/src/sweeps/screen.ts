@@ -2,7 +2,7 @@
 import { create } from "zustand";
 
 /** The one place under Results' answer: the picture, or what was opened instead of it. */
-export type Panel = "picture" | "list" | "recordings" | "why" | "goals" | "choices" | "split" | "journal" | "record";
+export type Panel = "picture" | "list" | "recordings" | "why" | "goals" | "choices" | "split" | "journal" | "record" | "differ";
 interface Screen {
   panel: Panel;
   /** the line whose evidence the picture draws: "assume:payload", "prefer:gain", "asked" (*What if…?*) */
@@ -23,6 +23,8 @@ interface Screen {
   at?: string | null;
   /** the page for the boss as it was saved last: when, and what it told */
   page?: { time: string; key: string; recorded: number };
+  /** *Why are they different?*: the two combinations asked about, or a kept answer by its id */
+  differ?: { sets?: Record<string, string | number>[]; id?: string } | null;
   /** the input the picture goes along, when it is not the server's first */
   along?: string;
 }

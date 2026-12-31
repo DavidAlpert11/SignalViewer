@@ -11,7 +11,7 @@ compare. Everything runs on your computer; nothing is sent anywhere.
 ## 1. Start
 
 - **Windows:** install `SignalViewer-Setup-X.Y.Z.exe` (for you only, no administrator rights), or
-  extract the portable `.zip` and double-click *Signal Viewer.bat*.
+  extract the portable `.7z` (Windows 10 needs [7-Zip](https://www.7-zip.org) for it) and double-click *Signal Viewer.bat*.
 - **Linux / macOS:** extract the `-portable.7z` and run `SignalViewer/SignalViewer`.
 - The first screen offers **examples** (a pump on a test bench, a flight log, a model against its flight, a fault to
   find, a report, a tuning and its working assumptions in Sweeps…); *Help → Examples* has every example, by area ([the examples](examples/index.md)).

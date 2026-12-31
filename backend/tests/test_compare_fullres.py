@@ -8,6 +8,7 @@ import os
 import sys
 
 import numpy as np
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from svcore.compare import compare  # noqa: E402
@@ -86,3 +87,13 @@ def test_trace_marks_the_short_excursion():
     assert len(tr["t"]) <= 1100                         # still decimated for drawing
     assert max(v for v in tr["d"] if v is not None) > 4.9
     assert len(tr["out"]) == 1 and abs(tr["out"][0][0] - 1234.567) < 0.002
+
+
+def test_the_moment_of_the_largest_difference_and_the_mean_of_them():
+    """maxAt is what the findings and the report send the reader to; meanDiff is the mean, not the middle value (no test held either)."""
+    t = np.linspace(0, 100, 1001)
+    other = np.where(t >= 90, 5.0, 0.0)
+    other[np.searchsorted(t, 37.0)] = 12.0                                  # one sample: the largest difference, at 37 s
+    r = compare([("a/x", t, np.zeros(len(t))), ("b/x", t, other)], "a/x")["rows"][0]
+    assert r["maxAbsDiff"] == 12 and r["maxAt"] == pytest.approx(37.0)
+    assert r["meanDiff"] == pytest.approx(other.mean()) and np.median(other) == 0 < r["meanDiff"]
