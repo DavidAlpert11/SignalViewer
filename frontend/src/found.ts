@@ -3,6 +3,7 @@
    file's right-click menu, the palette). Each find names the signals it matched (its *Why?*); the rules live in
    their own modules (desired.ts, objectDetect.ts, templates.ts) - this file only gathers them, plus the two rules of
    its own: truth and navigation of the same platform (AU2) and sensors recorded in several copies (AU3). */
+import { layoutOnItsWay } from "./templateExample";
 import type { RunInfo, SignalInfo } from "./api";
 import { actions, activeTab, fileLabel, useApp, type MapObject, type Plot } from "./store";
 import { translate, type TKey } from "./i18n";
@@ -702,6 +703,8 @@ async function template(id: string, runId?: string) { if (!(await openTemplateNo
 
 /** Do what the find offers, on this file. */
 export async function runFind(id: FindId, run: RunInfo) {
+  // pressed while an example is still laying out its tabs (a slow computer): drawn after them, not into the view they replace
+  await layoutOnItsWay();
   const st = useApp.getState();
   const L = st.lang;
   try {
