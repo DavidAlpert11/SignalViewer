@@ -12,7 +12,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 ## State
 Session **2 of at most 12** in work. Stage 1 done (VISION.md, locked). Stage 2: E0, E1b, E3, E4 done; E1 (`quick_check --fast`) and E2 put off. Stage 4 round 1 (the flagships) in work beside it, on the owner's word to go faster. **Stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**Whole check** (`gh workflow run ci -f full=true`): **wholly green on 3a81a9a** (run 52952111453, 15 jobs, Linux), the first one since the app was changed; what came after it is documents only. The second green run on one commit, which ends stage 2, is still to come.
+**Whole check** (`gh workflow run ci -f full=true`): **wholly green on 2acdf8bb1** (run 52969157543, 15 jobs, Linux), main with clock-parts; before it 3a81a9a. A second run on 2acdf8bb1 was started: green, it ends stage 2.
 
 ## The branches (all pushed; no agent runs)
 0. **`agent/which-input-3`** (an opus builder): with 2 - 5 inputs and uneven scatter a wrong name came in 3 - 4.6 % of the answers (promise: 1 %); 14 inputs alone had been measured. Findings: ten, in that branch's review.
