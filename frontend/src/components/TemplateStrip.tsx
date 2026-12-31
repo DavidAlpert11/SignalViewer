@@ -95,7 +95,8 @@ export function EmptyPlotSuggestions() {
     const forMe = (x: Template) => x.slots.every((sl) => !sl.formats?.length || !run || sl.formats.includes(run.format));
     // the start's own suggestion first (smartStart's ranking), then the best fits, then the position and the pairs
     const fitting = all.filter((x) => !x.generator && !x.broken && f(x) > 0.15).sort((a, b) => Number(b.id === suggested) - Number(a.id === suggested) || Number(forMe(b)) - Number(forMe(a)) || f(b) - f(a));
-    const own = all.filter((x) => (x.generator === "objects" || x.generator === "pairs") && f(x) > 0);
+    // (a run with its chain has its map in the first button: no second one)
+    const own = all.filter((x) => ((x.generator === "objects" && !chain) || x.generator === "pairs") && f(x) > 0);
     // the start's suggestion is this file's own fit (smartStart): offered also where the other open files dilute it
     const lead = all.filter((x) => x.id === suggested && !x.generator && !x.broken && !fitting.includes(x));
     return {
@@ -103,7 +104,7 @@ export function EmptyPlotSuggestions() {
       views: [...lead, ...fitting, ...own].slice(0, 2),
       quick: all.filter((x) => x.generator === "quicklook").slice(0, 1),
     };
-  }, [all, fitOf, suggested, run, data.length]);
+  }, [all, fitOf, suggested, run, data.length, chain]);
   const onItsWay = useApp((s) => !!s.starting);
   const offered = run && !onItsWay ? [...(chain ? ["gnc"] : []), ...views.flatMap((x) => SAME_AS[x.generator ?? ""] ?? [])].map((id) => `${run.id}:${id}`).join("|") : "";
   useEffect(() => {
