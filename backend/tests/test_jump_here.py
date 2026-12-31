@@ -1,0 +1,247 @@
+"""Why did this signal jump here (svcore/jumps.py, svcore/jump_here.py): every case of docs/dev/reviews/2_0/why_here_adi.md part 2 with the answer
+written there, each shown to go wrong without its rule; the statistic with its repairs; what a made signal is made of; the route and the command.
+The worlds are those of ACCURACY.md row 16 (tools/accuracy_why.py), a few of each."""
+import json
+import os
+import sys
+
+import numpy as np
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import accuracy_why as W  # noqa: E402
+
+from svcore import jump_here as H  # noqa: E402
+from svcore import jumps as J  # noqa: E402
+from svcore.investigate import Source  # noqa: E402
+
+SEEDS = range(6)
+
+
+def ask(w, **over):
+    files = {n: w.files.get(n, "A") for n in w.sig}
+    src = Source(signal=lambda i: w.sig[i.split("/", 1)[1]], signals=lambda r: {n: None for n in w.sig if files[n] == r}, discrete=lambda i: i.split("/", 1)[1] in w.states, **over)
+    return H.why_here(src, H.Asked("A/S", w.a, w.b, runs=sorted(set(files.values())))), "A/S"
+
+
+def judged(name, seeds=SEEDS, **over):
+    """(what is false, how many of the answers are the senior's) of a case"""
+    false, right = [], 0
+    for i in seeds:
+        w = W.cases()[name](np.random.default_rng([sum(map(ord, name)), i]))
+        bad, _got, want, _how = W.judge(w, *ask(w, **over))
+        false += bad
+        right += want is not False
+    return false, right
+
+
+@pytest.mark.parametrize("name", list(W.PART2))
+def test_each_case_of_the_senior_has_its_answer(name):
+    false, right = judged(name)
+    assert not false and right == len(SEEDS)
+
+
+def _by_the_best_guess(p, s, dt_p, dt_s):
+    return ("before" if p.t < s.t else "after" if p.t > s.t else "with"), ""
+
+
+# the rule of each case, taken away: the case goes wrong (else it would prove nothing)
+WITHOUT = {
+    "P at 5 Hz, 0.05 s before": (H, "order", _by_the_best_guess), "S at 5 Hz, P 0.05 s after it": (H, "order", _by_the_best_guess),
+    "a gap in all": (H, "order", _by_the_best_guess),
+    "a drift of 10 s that ends in the jump": (J, "drift_before", lambda *_a: None), "a drift 1.1 s before the jump": (J, "drift_before", lambda *_a: None),
+    "it came back": (H, "came_back", lambda *_a: None), "up and back in 2 samples": (J, "_back_at_once", lambda y, peak, win, rough: np.zeros(len(peak), int)),
+    "P on and off all the time": (H, "BUSY", 2.0), "over north": (J, "turn_of", lambda *_a: None), "P over north": (J, "turn_of", lambda *_a: None),
+    "P is S smoothed": (H, "made_from", lambda *_a: ""), "no jump": (J, "K", 1.5),
+}
+
+
+@pytest.mark.parametrize("name", list(WITHOUT))
+def test_without_its_rule_the_case_goes_wrong(name, monkeypatch):
+    monkeypatch.setattr(*WITHOUT[name])
+    false, right = judged(name, range(20))
+    assert false or right < 20
+
+
+def test_a_noisy_slow_rise_is_never_placed_by_the_best_guess(monkeypatch):
+    """Rises of 1 s, the noisy one truly 0.03 s after: told by the likeliest start it is before in every few."""
+    def told():
+        out = []
+        for k in range(30):
+            sig = {"S": (T, 10 * np.clip(T - 30, 0, 1) + noise(k, .05)), "P": (T, 10 * np.clip(T - 30.03, 0, 1) + noise(100 + k, 1.5))}
+            out += list(W.groups(H.why_here(src_of(sig), H.Asked("r/S", 29.8, 31.5, runs=["r"]))).values())
+        return out
+    assert "before" not in told()
+    monkeypatch.setattr(H, "order", _by_the_best_guess)
+    assert told().count("before") >= 3
+
+
+def test_two_files_have_two_clocks():
+    false, right = judged("two files, clocks 0.5 s apart", clock_of=lambda _sid: "one")
+    assert false or not right
+
+
+T = np.arange(0, 60, 0.01)
+
+
+def noise(k, sd=0.1):
+    return np.random.default_rng(k).normal(0, sd, len(T))
+
+
+def src_of(sig, **over):
+    return Source(signal=lambda i: sig[i.split("/", 1)[1]], signals=lambda r: {n: None for n in sig}, **over)
+
+
+def test_it_is_about_the_signal_asked_whatever_is_louder_beside_it():
+    sig = {"small": (T, 1.0 * (T >= 30) + noise(1, .05)), "P": (T, 1.0 * (T >= 29.7) + noise(2, .05)), "loud": (T, 1000.0 * (T >= 29.9) + noise(3))}
+    r = H.why_here(src_of(sig), H.Asked("r/small", 29.8, 30.8, runs=["r"]))
+    assert r["about"]["name"] == "small" and r["jump"]["t"] == pytest.approx(30, abs=0.011) and [x["name"] for x in r["before"]] == ["P", "loud"]
+    # one jump: no word of strength, and how often some one of them would do so by chance is said
+    assert all(x["count"]["said"] == "one" for x in r["before"]) and 0 < r["others"]["byChance"] < .1
+
+
+def test_a_state_needs_one_sample():
+    mode = 1.0 * (np.arange(len(T)) == 2970)
+    sig = {"S": (T, 5.0 * (T >= 30) + noise(7)), "mode": (T, mode)}
+    r = H.why_here(src_of(sig, discrete=lambda i: i.endswith("mode")), H.Asked("r/S", 29.8, 30.8, runs=["r"]))
+    assert [x["name"] for x in r["before"]] == ["mode"] and r["before"][0]["change"]["samples"] == 1
+    # written only when it changes: its time is the moment written, not anywhere since the last one
+    f = J.find([0., 10., 29.7, 45.], [0., 1., 2., 3.], state=True)
+    assert f.on_change and (f.fit(1).lo, f.fit(1).hi) == (29.7, 29.7)
+
+
+# ------------------------------------------------------------------ against chance
+def moved_at(times, up=None):
+    times = np.sort(np.asarray(times, float))
+    f = J.Jumps(np.array([0.0, 600.0]), np.zeros(2), .01)
+    n = len(times)
+    f.at, f.up, f.first, f.last, f.win, f.up_for, f.rough = times, np.ones(n, int) if up is None else up, np.zeros(n, int), np.zeros(n, int), np.ones(n, int), np.zeros(n, int), np.ones(n)
+    return f
+
+
+def at(t):
+    return J.Jump(t, t, t, "step", 1, 0, 1, 0, "sample")
+
+
+def counted(cand, s, candidates=30, found=None):
+    f, ss = moved_at(cand), [at(x) for x in np.sort(s)]
+    busy = H.busier(found, ss, 1.0) if found else {}
+    return H.count(f, 0, ss, 1.0, (0, 600), candidates, H.steady(np.array([x.t for x in ss])), False, next(iter(busy.values()), 1.0))
+
+
+def test_the_table_of_what_may_be_said():
+    s = [100.0, 210.0, 350.0, 400.0, 480.0, 530.0, 590.0]
+    one, two, three = (counted([x - .3 for x in s[:n]], s[:n]) for n in (1, 2, 3))
+    assert one["said"] == "one" and not one["more"]
+    assert two["said"] == "both" and not two["more"] and not two["every"]            # two can hardly ever be told from chance
+    assert three["said"] == "every" and three["more"] and three["without"] == 0
+    six = counted([x - .3 for x in s[:6]] + [20.0], s)
+    assert (six["k"], six["n"], six["said"], six["every"], six["without"]) == (6, 7, "more", False, 1)
+    # a busy one before all three says nothing
+    busy = counted([x - .3 for x in s[:3]] + list(np.random.default_rng(0).uniform(0, 600, 150)), s[:3])
+    assert busy["k"] == 3 and not busy["more"] and busy["said"] == "count"
+
+
+def test_steady_cycles_are_not_counted(monkeypatch):
+    p = np.arange(5, 600, 12.0)
+    r = counted(p - .4, p)
+    assert r["k"] == r["n"] and r["steady"] and r["said"] == "steady" and not r["more"]
+    monkeypatch.setattr(H, "steady", lambda _t: False)
+    assert counted(p - .4, p)["more"]
+
+
+def test_what_only_moves_in_the_same_manoeuvres_is_not_more_than_chance(monkeypatch):
+    def false_ones():
+        out = 0
+        for k in range(150):
+            rng = np.random.default_rng(k)
+            m = np.sort(rng.uniform(20, 580, rng.integers(4, 9)))
+            s = m + rng.uniform(0, 10, len(m))
+            c = {i: moved_at((m[:, None] + rng.uniform(0, 10, (len(m), 8))).ravel()) for i in range(10)}
+            ss = [at(x) for x in np.sort(s)]
+            busy = H.busier(c, ss, 1.0)
+            out += any(H.count(f, 0, ss, 1.0, (0, 600), 10, False, False, busy[i])["more"] for i, f in c.items())
+        return out
+    assert false_ones() <= 1
+    monkeypatch.setattr(H, "busier", lambda c, *_a: {i: 1.0 for i in c})
+    monkeypatch.setattr(H, "cover_near", lambda *_a: 0.0)
+    assert false_ones() > 60
+
+
+# ------------------------------------------------------------------ through the app: what it is made of, the route, the command
+@pytest.fixture
+def app():
+    from fastapi.testclient import TestClient
+
+    from app.main import app as a
+    from app.store import store
+    yield TestClient(a), store
+    for n in list(store.derived):
+        store.remove_derived(n)
+    for r in list(store.order):
+        store.remove(r)
+
+
+def push(store, name, sig):
+    from svcore.models import Run, Signal
+    run = Run(file_path=name, csv_display_name=name, time=T)
+    for n, y in sig.items():
+        run.signals[n] = Signal(name=n, data=y, time=T)
+    run.compute_metadata()
+    return store.add_pushed(name, run)[0].id
+
+
+def test_a_made_signal_says_how_much_of_the_jump_each_input_makes(app):
+    client, store = app
+    rid = push(store, "made", {"A": 3.0 * (T >= 30) + noise(11, .02), "B": 1.0 * (T >= 30) + noise(12, .02), "C": 50.0 * (T >= 29.9) + noise(13, .02), "Q": 2.0 * (T >= 29.6) + noise(14, .02)})
+    d = store.add_derived("expr", [f"{rid}/A", f"{rid}/B", f"{rid}/C"], {"text": "{A} * 2 - {B} + {C} * 0", "expr": "v0*2 - v1 + v2*0"}, name="mix")
+    r = client.post("/api/jumphere", json={"signal": f"derived/{d.name}", "a": 29.8, "b": 30.8, "sigs": [], "runs": [rid]}).json()
+    assert r["jump"]["size"] == pytest.approx(5, abs=.05)
+    share = {x["name"]: x["share"] for x in r["made"]["inputs"]}
+    # C jumped first and by the most, and adds nothing: it is what is worked out that says it
+    assert share["A"] == pytest.approx(1.2, abs=.02) and share["B"] == pytest.approx(-.2, abs=.02) and share["C"] == pytest.approx(0, abs=1e-6)
+    assert r["made"]["rest"] == pytest.approx(0, abs=.02) and "Q" in [x["name"] for x in r["before"]]
+
+
+def test_two_multiplied_leave_a_rest_and_what_is_made_of_it_is_no_candidate(app):
+    client, store = app
+    rid = push(store, "made", {"A": 1.0 + (T >= 30), "B": 1.0 + (T >= 30), "S": 4.0 * (T >= 30) + noise(15)})
+    d = store.add_derived("expr", [f"{rid}/A", f"{rid}/B"], {"text": "{A} * {B}", "expr": "v0*v1"}, name="product")
+    r = client.post("/api/jumphere", json={"signal": f"derived/{d.name}", "a": 29.8, "b": 30.8, "runs": [rid]}).json()
+    assert [x["share"] for x in r["made"]["inputs"]] == pytest.approx([2 / 3, 2 / 3], abs=1e-6) and r["made"]["rest"] == pytest.approx(-1 / 3, abs=1e-6)
+    m = store.add_derived("expr", [f"{rid}/S"], {"text": "{S} * 2", "expr": "v0*2"}, name="twice")
+    r = client.post("/api/jumphere", json={"signal": f"{rid}/S", "a": 29.8, "b": 30.8, "sigs": [f"derived/{m.name}"], "runs": [rid]}).json()
+    assert [(x["name"], x["how"]) for x in r["madeFrom"]] == [("twice", "recipe")] and "twice" not in W.groups(r)
+
+
+def test_the_route_refuses_in_words(app):
+    client, store = app
+    rid = push(store, "made", {"A": noise(1)})
+    assert client.post("/api/jumphere", json={"signal": f"{rid}/A", "a": 3, "b": 2, "runs": [rid]}).status_code == 400
+    assert client.post("/api/jumphere", json={"signal": f"{rid}/gone", "a": 1, "b": 2, "runs": [rid]}).status_code == 404
+    r = client.post("/api/jumphere", json={"signal": f"{rid}/A", "a": 1, "b": 2, "runs": [rid]}).json()
+    assert r["jump"] is None and r["none"] == "none" and not W.groups(r)
+
+
+HEAVY = os.path.join(ROOT, "examples", "investigate", "heavy_payload.csv")
+
+
+def test_the_command_tells_the_story_of_the_example(capsys):
+    from signalviewer.cli import main
+    assert main(["changed", HEAVY, "--from", "38", "--to", "39.3", "--about", "roll", "--json"]) == 0
+    doc = json.loads(capsys.readouterr().out)
+    inv = doc["investigation"]
+    assert inv["kind"] == "jumped" and [x["name"] for x in inv["before"]][:3] == ["Wind", "Vibe_Z", "Motor3"]
+    assert all(x["count"]["said"] == "every" for x in inv["before"]) and inv["others"]["n"] == 3
+    import jsonschema
+    with open(os.path.join(ROOT, "docs", "results.schema.json"), encoding="utf-8") as fh:
+        jsonschema.validate(doc, json.load(fh))
+    assert main(["changed", HEAVY, "--from", "38", "--to", "39.3", "--about", "Roll"]) == 0
+    said = capsys.readouterr().out
+    assert "3 of 3, more often than chance; never without one" in said and "Before is not because" in said
+    assert not any(w in said.lower() for w in (" led ", "caused", "leads"))
+    # no jump of it: exit 3, and nothing under it
+    assert main(["changed", HEAVY, "--from", "20", "--to", "21", "--about", "Roll"]) == 3
+    assert "There is no jump in Roll here." in capsys.readouterr().out
+    assert main(["changed", HEAVY, "--from", "38", "--to", "39", "--about", "Roll", "--compare", HEAVY]) == 1

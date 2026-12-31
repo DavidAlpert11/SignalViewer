@@ -430,6 +430,10 @@ def judge(w, ans, asked):
         return bad, got, False if w.want else None, None
     if w.noise > .125:
         got["a jump of 5 noises"] = True
+    # where S itself truly jumps twice in the stretch (shared manoeuvres), the answer is judged by the one it is about
+    inside = [u for u in w.true["S"] if w.a <= u <= w.b]
+    if len(inside) > 1:
+        w.at = min(inside, key=lambda u: abs(u - jump["t"]))
     t, _y = w.sig["S"]
     if w.step and w.noise <= .1:
         first = float(t[min(len(t) - 1, int(np.searchsorted(t, w.at)))])
