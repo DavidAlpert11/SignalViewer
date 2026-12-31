@@ -265,6 +265,7 @@ class Job:
     error: str = ""
     ended: bool = False
     turns: Optional[jobs.Aside] = None               # a slot of the computer for each run
+    keep: bool = True                                # False: not listed among the study's recordings
     record: bool = True                              # False: for their results only, and not kept as recordings
     begun: threading.Event = field(default_factory=threading.Event)
 
@@ -336,12 +337,13 @@ def start(s: studies.Study, runs: List[Run], many: bool = False) -> Dict[str, An
 
 
 def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional[Callable[[Dict[str, Any]], None]] = None,
-        record: bool = True, fresh: bool = False, turns: Optional[jobs.Aside] = None) -> List[Dict[str, Any]]:
+        record: bool = True, fresh: bool = False, turns: Optional[jobs.Aside] = None, keep: bool = True) -> List[Dict[str, Any]]:
     """The runs, one after another or as many at once as the study runs here; returns what was kept of each.
-    record=False: nothing is kept on the study - what each gave is returned, in the order asked.
+    record=False: they need not record, and nothing is kept on the study - what each gave is returned, in the order asked;
+    keep=False: nothing is kept either, whether they record or not.
     fresh=True: numbers no run of the study has had - a program may keep what it gave by {{run_index}}."""
     job = _job(s, runs, many, record, fresh)
-    job.turns = turns
+    job.turns, job.keep = turns, keep and record
     got: List[Dict[str, Any]] = []
 
     def done(x: Dict[str, Any]) -> None:
@@ -351,7 +353,7 @@ def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional
     _go(s, runs, job, done)
     if job.error:
         raise L.LauncherError(job.error)
-    if not record:
+    if not job.keep:
         return sorted(got, key=lambda x: int(x["run"]))
     ids = {r["id"] for r in job.runs}
     return [x for x in look(studies.load(s.path)) if x["id"] in ids]
@@ -372,9 +374,10 @@ def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True, fre
         raise RecordError("running")
     loop.refuse_other(s)
     base = os.path.join(s.folder, "stat", L.study_slug(s))
-    n = 1 + max([int(m[1]) for x in (os.listdir(base) if os.path.isdir(base) else []) if (m := re.fullmatch(r"recorded_(\d+)", x))]
-                + [int(m[1]) for x in kept(s) if (m := re.match(r"(\d+)/", str(x["id"])))], default=0)
-    folder = os.path.abspath(os.path.join(base, f"recorded_{n}"))
+    named = "why" if fresh else "recorded"           # (a search's folders are its own: it deletes them)
+    n = 1 + max([int(m[1]) for x in (os.listdir(base) if os.path.isdir(base) else []) if (m := re.fullmatch(named + r"_(\d+)", x))]
+                + [int(m[1]) for x in ([] if fresh else kept(s)) if (m := re.match(r"(\d+)/", str(x["id"])))], default=0)
+    folder = os.path.abspath(os.path.join(base, f"{named}_{n}"))
     k = _next_number(s, len(runs), fresh)
     job = Job(s.path, folder, [{"id": f"{n}/{k + i}", "run": k + i, "state": "waiting", **r.said()} for i, r in enumerate(runs)], threading.Event(), record=record)
     _JOBS[_key(s)] = job
@@ -538,7 +541,7 @@ def _all(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable
             futs = [ex.submit(_one, s, how, shared, cfg, job, earlier, *x) for x in todo]
             for f in cf.as_completed(futs):
                 got = f.result()
-                if job.record:
+                if job.keep:
                     _keep(s, got)
                 if on_done is not None:
                     on_done(got)

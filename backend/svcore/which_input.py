@@ -16,6 +16,8 @@ import hashlib
 import json
 import math
 import os
+import re
+import shutil
 import threading
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
@@ -673,10 +675,39 @@ def _searched(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
     """The search, in the computer's list of what runs while it goes."""
     per = s.launcher.extra.get("cores_per_run")
     line = jobs.Aside(s.path, L.workers(s) or 1, per if isinstance(per, int) and per > 1 else 1, s.name or os.path.basename(s.path), "why")
+    made: List[str] = []                        # the folder of every run
+    proofs: List[Dict[str, Any]] = []
     try:
-        return _search(s, p, g, line)
+        rec = _search(s, p, g, line, made)
+        proofs = (rec or {}).get("proofs") or []
+        return rec
     finally:
         line.close()
+        _prune(s, made, proofs)
+
+
+def _prune(s: studies.Study, made: Sequence[str], proofs: Sequence[Dict[str, Any]]) -> None:
+    """Of what a search's runs wrote, the two that prove its answer stay; the rest goes."""
+    keep = [os.path.abspath(recorded._full(s, x)) for p in proofs for x in [p.get("folder"), *(f["path"] for f in p.get("files") or [])] if x]
+
+    def under(a: str, b: str) -> bool:
+        return a == b or a.startswith(b + os.sep)
+
+    def drop(path: str) -> None:
+        if any(under(path, k) for k in keep):
+            return
+        if os.path.isdir(path) and not os.path.islink(path):
+            if any(under(k, path) for k in keep):
+                for name in os.listdir(path):
+                    drop(os.path.join(path, name))
+                return
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            recorded._gone(path)
+
+    for folder in {os.path.dirname(os.path.abspath(recorded._full(s, x))) for x in made}:
+        if re.fullmatch(r"why_\d+", os.path.basename(folder)) and os.path.isdir(folder):      # (a search's own, never another's)
+            drop(folder)
 
 
 def _head(p: Plan) -> Dict[str, Any]:
@@ -685,11 +716,12 @@ def _head(p: Plan) -> Dict[str, Any]:
             "seeds": p.seeds, "made_with": p.made_with}
 
 
-def _search(s: studies.Study, p: Plan, g: Going, line: jobs.Aside) -> Optional[Dict[str, Any]]:
+def _search(s: studies.Study, p: Plan, g: Going, line: jobs.Aside, made: List[str]) -> Optional[Dict[str, Any]]:
     kept: Dict[str, Dict[str, Any]] = {}        # values -> what recorded.run said of it
     ended = [0, 0]                              # runs that gave a result, and that did not
 
     def told(x: Dict[str, Any]) -> None:
+        made.append(x["folder"])
         ended[x["state"] != "done"] += 1
         line.counted(g.count, *ended)
 
@@ -708,7 +740,7 @@ def _search(s: studies.Study, p: Plan, g: Going, line: jobs.Aside) -> Optional[D
         g.begun.set()
         g.count = max(g.count, g.before + len(todo))          # (a random program's suspects are run again on the other seeds)
         line.counted(g.count, *ended)
-        out = recorded.run(s, todo, many=True, on_done=told, record=record, fresh=True, turns=line)
+        out = recorded.run(s, todo, many=True, on_done=told, record=record, fresh=True, turns=line, keep=False)
         g.before += len(out)
         if g.stop.is_set() or any(x["state"] == "stopped" for x in out):
             raise Stopped
@@ -754,8 +786,12 @@ def _keep(s: studies.Study, rec: Dict[str, Any]) -> None:
             key((x.get("b") or {}).get("of") or {})
     with study_lock.writing(s.path):
         now = studies.load(s.path)
-        now.extra[KEY] = [*(x for x in answers(now) if what(x) != what(rec)), rec][-KEPT:]
+        had = answers(now)
+        now.extra[KEY] = [*(x for x in had if what(x) != what(rec)), rec][-KEPT:]
         studies.save(now)
+    stay = {p.get("folder") for x in now.extra[KEY] for p in x.get("proofs") or []}
+    gone = [p["folder"] for x in had for p in x.get("proofs") or [] if p.get("folder") and p["folder"] not in stay]
+    _prune(s, gone, [p for x in now.extra[KEY] for p in x.get("proofs") or []])
 
 
 def answers(s: studies.Study) -> List[Dict[str, Any]]:

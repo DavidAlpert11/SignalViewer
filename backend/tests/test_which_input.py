@@ -519,3 +519,49 @@ def test_the_runs_take_their_turn_in_the_computers_shares(tmp_path, monkeypatch)
     assert top == 1 and seen.count("why") > 2
     assert not jobs.view()["running"] and not jobs.view()["ended"]
     assert [W.status(s)["record"]["state"] for s in studies_] == ["done", "done"]
+
+
+def _folders(tmp_path):
+    return sorted(str(f.relative_to(tmp_path / "stat" / "motor")) for f in (tmp_path / "stat" / "motor").glob("why_*/run_*") if f.is_dir())
+
+
+def test_only_the_two_proofs_stay_and_the_study_keeps_the_last_answers(tmp_path, monkeypatch):
+    path = _study(tmp_path, rows=((1, 5, 2), (3, 6, 2.5), (1, 7, 2)))
+    ask = lambda a, b: W.run(S.load(path), W.plan(S.load(path), [{"run_index": a}, {"run_index": b}]))
+    r = ask(1, 2)
+    assert len(_folders(tmp_path)) == 2 and all((tmp_path / x["folder"]).is_dir() for x in r["proofs"])
+    old = [x["folder"] for x in r["proofs"]]
+    r = ask(1, 2)                                            # asked again: the old proofs go with the old answer
+    assert len(_folders(tmp_path)) == 2 and not any((tmp_path / x).exists() for x in old)
+    monkeypatch.setattr(W, "KEPT", 1)
+    ask(3, 2)
+    assert len(W.answers(S.load(path))) == 1 and len(_folders(tmp_path)) == 2
+    assert not (tmp_path / r["proofs"][0]["folder"]).exists()
+
+
+def test_a_stopped_search_leaves_nothing(tmp_path):
+    path = _study(tmp_path, sleep=.4)
+    s = S.load(path)
+    W.start(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
+    time.sleep(.6)
+    W.stop(s)
+    while W.status(s)["running"]:
+        time.sleep(.05)
+    assert W.status(s)["record"]["state"] == "stopped" and not _folders(tmp_path)
+
+
+def test_the_two_proofs_are_recorded_when_the_study_says_how(tmp_path):
+    path = _study(tmp_path)
+    d = json.loads((tmp_path / "motor.svstudy.json").read_text())
+    d["launcher"]["record"] = {"name": "record", "value": 1}
+    (tmp_path / "motor.svstudy.json").write_text(json.dumps(d))
+    f = tmp_path / "program.py"
+    f.write_text(f.read_text() + """
+if pairs.get("record"):
+    with open(os.path.join(out, "flight_%s.csv" % per), "w") as g: g.write("t,x\\n0,1\\n")
+""")
+    s = S.load(path)
+    assert W.shown(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))["count"] == 10
+    r = W.run(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
+    assert r["ran"] == 10 and all(p["files"] and (tmp_path / p["files"][0]["path"]).is_file() for p in r["proofs"])
+    assert not S.load(path).extra.get("recordings") and len(_folders(tmp_path)) == 2
