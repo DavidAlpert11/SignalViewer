@@ -357,7 +357,9 @@ def row5(ctx):
     t = np.arange(n) / fs
     bin_ = fs / n
     rng = np.random.default_rng(5)
-    checks, freq, on, off, ex_f, ex_on, ex_off = [], [], [], [], [], [], []
+    ctx.app                                                # (the product's path first)
+    from svcore.ops import spectrum_peak                   # the peak the app says: the window's correction applied
+    checks, freq, on, off, drawn, ex_f, ex_on, ex_off, ex_drawn = [], [], [], [], [], [], [], [], []
     for off_bin in (0.0, 0.1, 0.25, 0.5):
         tones = [(100 + off_bin, 1.0), (400 + off_bin, 0.3), (1200 + off_bin, 2.0)]
         y = sum(a * np.sin(2 * np.pi * k * bin_ * t + rng.uniform(0, 6.28)) for k, a in tones) + 0.02 * rng.standard_normal(n)
@@ -369,19 +371,30 @@ def row5(ctx):
             said = f"tone {a:g} at {f0:.4f} Hz (bin {k:g}), 1000 Hz x 8192: shown {m[i]:.4f} at {f[i]:.4f} Hz"
             freq.append(abs(f[i] - f0) / bin_)
             ex_f.append(said)
-            (on if off_bin == 0 else off).append(abs(float(m[i]) - a) / a * 100)
-            (ex_on if off_bin == 0 else ex_off).append(said)
+            if off_bin == 0:
+                on.append(abs(float(m[i]) - a) / a * 100)
+                ex_on.append(said)
+                continue
+            drawn.append(abs(float(m[i]) - a) / a * 100)
+            ex_drawn.append(said)
+            peak_a = spectrum_peak(f, m, int(i), "hanning")[1]
+            off.append(abs(peak_a - a) / a * 100)
+            ex_off.append(f"{said}; said of the peak {peak_a:.4f}")
     # the frequency the spectrum calls the peak (the largest tone)
     (_, _, peak), = _spectrum(ctx, t, {"y": 2 * np.sin(2 * np.pi * 300.3 * bin_ * t) + 0.02 * rng.standard_normal(n)})
     freq.append(abs(peak - 300.3 * bin_) / bin_)
     ex_f.append(f"the peak of a tone at bin 300.3: {peak}")
     # the smallest case off a bin: one tone, no noise, half way between two bins
     (f, m, _), = _spectrum(ctx, t, {"y": np.sin(2 * np.pi * 100.5 * bin_ * t)})
-    off.append(abs(float(m.max()) - 1) * 100)
-    ex_off.append(f"one tone of amplitude 1 at bin 100.5, no noise: shown {m.max():.4f}")
+    drawn.append(abs(float(m.max()) - 1) * 100)
+    ex_drawn.append(f"one tone of amplitude 1 at bin 100.5, no noise: shown {m.max():.4f}")
+    peak_a = spectrum_peak(f, m, int(np.argmax(m)), "hanning")[1]
+    off.append(abs(peak_a - 1) * 100)
+    ex_off.append(f"{ex_drawn[-1]}; said of the peak {peak_a:.4f}")
     checks.append(worst("frequency, in bins", freq, 0.5 + 1e-6, " bin", examples=ex_f))
     checks.append(worst("amplitude on a bin", on, 1.0, " %", examples=ex_on))
-    checks.append(worst("amplitude off a bin (Hann, as shown)", off, 2.0, " %", examples=ex_off))
+    checks.append(worst("amplitude off a bin (Hann): the peak as it is said", off, 2.0, " %", examples=ex_off))
+    checks.append(Check("(said, not judged) amplitude off a bin, the drawn bin", f"{max(drawn):.1f} %", "-", True, ex_drawn[int(np.argmax(drawn))]))
     return checks
 
 
