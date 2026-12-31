@@ -3,20 +3,24 @@
 The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions of 2026-12-31 at its end). At most 80 lines here.
 
 ## מה לנסות עכשיו
-- הקלטה עם מסלול (`examples/gnc_end_to_end/mission_run.csv`): לשונית המפה עולה מיד, כתוב שהריצה בבדיקה, והתשובה מצטרפת לאותה מפה.
+- הקלטה עם מסלול (`examples/gnc_end_to_end/mission_run.csv`): לשונית המפה עולה מיד, כתוב שהריצה בבדיקה, והתשובה מצטרפת לאותה מפה. המפה נבנית פעם אחת.
 - הגדרות > עבודה > כשקובץ נפתח: "רק תצוגה מתאימה".
-- הדבקת נתיב של קובץ בחלון הפתיחה, גם עם מירכאות. ידוע ובתיקון: Enter על תיקייה בכונן רשת איטי מחכה.
-- לא גמור: בדיקה מלאה ירוקה על main (ארבע בדיקות מסך אדומות, בתיקון).
+- הדבקת נתיב של קובץ בחלון הפתיחה, גם עם מירכאות.
+- מעטפות ריצה: מספר ההרצות במקביל שמקלידים בזמן סבב הוא מה שרץ באמת, וכשמשהו מגביל אותו כתוב מה.
+- לא גמור: על מחשב איטי מאוד, בדוגמה "ניווט הנחיה ובקרה", לשונית המפה עלולה לא להופיע (בתיקון).
 
 ## State
-Session **1 of at most 12**. Stage 1 done (vision locked). **Stage 2 in work** (`ENG_2_0.md`): E0 and E4 merged; E1b built, with an opus reviewer; E1, E3, E2 not begun.
+Session **1 of at most 12**. Stage 1 done (vision locked). **Stage 2 in work** (`ENG_2_0.md`): E0, E4, E1b merged; E1, E3, E2 not begun.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**The last commit whose whole check was green:** 087c21c + E0 (run 52860724931): the app as 1.65.1. On 45f8e12 (run 52873379782): 4 e2e tests red - test_rl_loading (ours: Enter in Open waits for the completion), test_local_place, test_nav_hebrew (the ground under the mouse), test_study_loop.
+**The last commit whose whole check was green:** 087c21c + E0 (run 52860724931): the app as 1.65.1. On 428c1f9 (run 52894285566) all but two e2e tests: test_chain (went to another tab: ours, seen on a slowed machine), test_sweeps_examples_columns (the menu row *ten flights*).
 This cloud session's process restarts now and then and its agents stop: resume them with SendMessage; they commit often.
 
-## Branches (local worktrees; push before a hand-over)
-- `agent/e1b-pool` (b24e095): runs at once are what was typed; waits for the opus review. `agent/open-first-3`: the four red tests, a builder has it.
-- `agent/open-first`, `-2`, `agent/e0-ci`, `agent/e4-docs`: merged.
+## Branches
+- `agent/open-first-4` (local until merged): those two tests; a builder has it. All others of `agent/*` are merged.
+
+## What was tried and failed
+- scipy.signal imported in the background 2 s after the start: with it two whole checks had 3 - 4 red browser tests of areas nobody touched, without it none of them. Not proved to be the cause; it saved a second, so it is out. Basemap in advance: 231 MB for people who never open a map.
+- The layers measured on GitHub: see Next step 2.
 
 ## Decisions (what, why, how to undo)
 - The docs site is published by a finished release or by hand (`docs.yml`, `workflow_run` on *build*). Undo: revert 31724da. Not tried on GitHub: the first release will show it.
@@ -32,7 +36,7 @@ This cloud session's process restarts now and then and its agents stop: resume t
 When two of your simulation runs differ: how many inputs usually differ, and is "another navigation model" a value the program reads or other code? It decides whether flagship 2 leads or is one button.
 
 ## Next step
-1. Merge open-first-3, then e1b-pool (CHANGELOG line in its report: *Runs: the number of runs at once you type while a round runs is now what really runs (before, never more than the computer's cores); when the cores for runs, or the maximum, hold it back, the screen says so.*). Whole check: `gh workflow run ci -f full=true`, until green twice on one commit.
+1. Merge open-first-4 after its diff and checks; the whole check (`gh workflow run ci -f full=true`) green twice on one commit. A red test: find the cause, no second try as a cure. Seen once under load, cause not known: test_study_loop (rounds live), test_sweeps_flow (one plot), test_sweeps_in_sight (Hebrew start), test_sweeps_command_line (start from), test_pair_side_by_side, test_owner_map (nothing covers), test_night (estimate).
 2. E1: first make `make_test_map.py`'s core budget a share of the run's own seconds (about 7 %), not 225 fixed: on GitHub's slower machine core lost a tenth of its lines, so the measured layers were not taken; then `gh workflow run measure` (65 min), commit the two files, then `--fast`.
-3. E3, E2. Flaky under load, seen in the measure run: test_owner_map (nothing covers the aircraft), test_features (compare same segment across runs), test_night (estimate).
-4. Measure again, hand over to the next session: stage 3.
+3. E3 (`tools/accuracy.py`), E2. Measure again by the table of ENG_2_0.md. Then stage 3.
+4. Known and open: with a site file the *Mission* tab still takes the screen off the map; the list of other computers' runs (`RunsFar`) does not say what holds the number; the line over the map comes after 8 s: 3 s of it is the check itself, the rest was not looked into.
