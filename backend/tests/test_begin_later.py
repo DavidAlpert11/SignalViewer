@@ -13,7 +13,7 @@ from test_rounds_manager import client, gone, listed, look, nothing_left, of_man
 
 from svcore import loop, study_lock
 from svcore import study as S
-from svcore.launch import begin, jobs, outside, told
+from svcore.launch import basics, begin, jobs, outside, told
 
 
 def two(tmp_path, **kw):
@@ -284,6 +284,45 @@ def test_one_that_was_killed_while_it_waited_did_not_begin(tmp_path, monkeypatch
     e = until(lambda: (lambda x: x if x["ended_at"] else None)({"ended_at": None, **(line(p) or {})}))
     assert (e["how"], said[0]["how"], told.history()[0]["how"]) == ("not_begun", "not_begun", "not_begun")
     assert "did not begin" in told.words(said[0], "en")[0] and "Nothing ran" in look(p)["error"]
+
+
+_HELD_WHEN_LISTED = """import os, sys, time
+from signalviewer import study
+from svcore.launch import jobs
+real = jobs.write
+def write(e):
+    real(e)
+    end = time.monotonic() + 60
+    while e.get("begin") and not os.path.exists({go!r}) and time.monotonic() < end:
+        time.sleep(0.02)
+jobs.write = write
+sys.exit(study.main(sys.argv[1:]))
+"""
+
+
+@pytest.mark.parametrize("then", ["killed", pytest.param("moved", marks=pytest.mark.skipif(os.name == "nt", reason="Windows does not let it be moved"))])
+def test_what_it_leaves_says_that_it_waits_before_the_list_shows_it_waiting(tmp_path, monkeypatch, then):
+    """Who sees it waiting may end it that moment: the manager is held right after its line says so."""
+    script, go, d = tmp_path / "held.py", str(tmp_path / "go"), tmp_path / "d"
+    script.write_text(_HELD_WHEN_LISTED.format(go=go), encoding="utf-8")
+    d.mkdir()
+    p = make(d, "1:1:3")
+    monkeypatch.setattr(basics, "study_cli", lambda: [sys.executable, str(script)])
+    monkeypatch.setattr(told, "_say", lambda said: None)
+    ran(p, begin={"at": time.time() + 3600})
+    waiting(p)
+    pid = of_manager(p)
+    if then == "killed":
+        os.kill(pid, 9)
+        gone(pid)
+        assert line(p)["how"] == "not_begun"                             # (the list found it first: the study says the same)
+    else:
+        shutil.move(str(d), str(tmp_path / "moved"))
+        assert client.post("/api/sweeps/running/set", json={"id": jobs.id_of(p), "what": {"begin": "never"}}).status_code == 200
+        p = str(tmp_path / "moved" / "night.svstudy.json")
+        open(go, "w").close()
+    gone(pid)
+    assert "Nothing ran" in look(p)["error"]
 
 
 def test_closing_the_app_leaves_one_that_waits_alone(tmp_path):

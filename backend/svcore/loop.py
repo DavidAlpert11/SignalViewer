@@ -3177,9 +3177,9 @@ def manage(path: str, token: str, measures: Dict[str, Measure], far: bool = Fals
     begin = ask.pop("begin", None)
     if begin:
         listed.update(name=s.name or os.path.basename(key).replace(studies.STUDY_SUFFIX, ""), begin=begin, left=0, demo=s.demo is not None)
-        jobs.write(listed)
         said["begin"] = True                           # (killed now, or moved: what it left says that nothing ran)
-        manager.tell(key, said)
+        manager.tell(key, said)                        # before the list shows it waiting: who sees that may end it at once
+        jobs.write(listed)
         _BEGINS[key] = None
         with runner(s):                                # (it is the study's runner while it waits: a stop is heard, and nobody else runs it)
             came = _wait_to_begin(key, begin)

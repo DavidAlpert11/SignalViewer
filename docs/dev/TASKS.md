@@ -101,6 +101,7 @@ locks or numbers; builders run only their own tests, the manager the wide suites
 ## Log
 
 - 2026-12-31, E4 (docs): TASKS and ROADMAP cut, finished briefs / prompts / reviews removed, `OWNER.md` and `tools/drive.py`. Docs only.
+- 2026-12-31, 2.0 session 2: a clock that starts again, and stretches marked by hand (`agent/clock-parts`): an opus review found 15 things, all answered, each with a test. e2e: test_clock_parts, and the whole check on GitHub.
 - 2026-12-31, 2.0 session 1: vision locked, research, `ACCURACY.md`; stage 2 measured and planned (`briefs/NEXT.md`).
 - 2026-12-30, ONE-1 and 1.65.1: a pasted command line shows only the command and run 1; values and roles are given in *Columns* alone. MS-2: a value added to a stopped study worked; a new scenario column stood still at the end (fixed).
   The whole suite was left to GitHub's `nightly`.

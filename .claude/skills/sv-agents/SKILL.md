@@ -11,7 +11,7 @@ The manager (the session itself) owns the result: understands, decides, splits, 
 | Agent | For | Not for |
 |---|---|---|
 | explorer (Haiku) | a question whose answer lies in many files | a lookup of a few calls: do it yourself |
-| builder (Sonnet, own worktree) | one task end to end, 1 hour of work or more | a fix of ten lines: do it yourself |
+| builder (Sonnet, own worktree; `model: opus` for processes and locks, calculations, saving files, a change of structure) | one task end to end, 1 hour of work or more | a fix of ten lines: do it yourself |
 | reviewer (Sonnet, fresh) | every significant change, before the merge | a text, a test alone |
 | architect (Fable) | one hard decision, a bug that survived two serious attempts | anything else; tell the owner in one line why |
 

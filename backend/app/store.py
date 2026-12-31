@@ -36,6 +36,7 @@ from svcore.hdf5_loader import Hdf5Error, load_hdf5
 from svcore.parquet_loader import ParquetError, load_parquet
 from svcore.models import Run
 from svcore import time_axis
+from svcore import clock_parts
 from svcore import units as un
 from svcore.units import suffix_stem, suffix_unit
 from svcore import investigate as inv
@@ -123,6 +124,19 @@ def _dataflash(path: str) -> bool:
             return f.read(2) == b"\xa3\x95"
     except OSError:
         return True
+
+
+# the command line's --time-column / --time-part: how every recording of this call is read (cli.main sets it)
+CALL: Dict = {}
+
+
+def _part_ending(run: Run, report: Optional[dict]) -> str:
+    """What the name of one part of a file ends with (OR-S7c: "(2/3)", as sessions up to 1.65.1 have it)."""
+    if not (report or {}).get("segment"):
+        return ""
+    k, n = (report or {})["segment"]
+    word = (run.import_settings or {}).get("part_signal")
+    return f" · {word} {k + 1}" if word else f" ({k + 1}/{n})"
 
 
 def _vkey(v) -> str:
@@ -229,6 +243,8 @@ class Store:
         path = os.path.abspath(path)
         if not os.path.isfile(path):
             raise LoadError(f"File not found: {path}", "notFound")
+        if CALL:
+            settings = {**CALL, **(settings or {})}
         check_file(path, settings)
         # the file as it was when the read began: a file still growing while it is read is "newer on
         # the disk" afterwards, so the next refresh reads the rest (taken after the read, it looked
@@ -241,6 +257,8 @@ class Store:
                             "is free. Close other programs to free memory, or split the file into parts.", "noMemory", need=memory.gb(short[0]), free=memory.gb(short[1]))
         with self._lock:                          # P4: the other files of the batch count for the names too
             all_paths = [r.run.file_path for r in self.runs.values()] + sorted(self._pending - {path}) + [path]
+        if clock_parts.asked(settings):          # parts of one file: told apart by the part, not by their folder
+            all_paths = list(dict.fromkeys(all_paths))
         name = _display_names(all_paths)[path]
         report: Dict = {}
         run = None
@@ -295,9 +313,11 @@ class Store:
             report["link"] = rep
         elif ext == ".mat":
             try:
-                run, skipped = load_mat(path, name, (settings or {}).get("time_column"))
+                run, skipped = load_mat(path, name, (settings or {}).get("time_column"), settings)
             except LoadError:
                 raise
+            except clock_parts.ClockError as e:
+                raise LoadError(str(e), "clockPart") from None
             except MatNeedsExtra as e:              # its own code: "badMat" would show "damaged" instead
                 raise LoadError(str(e), "needsExtra") from None
             except Exception as e:
@@ -312,7 +332,9 @@ class Store:
             report["skipped"] = skipped
         elif ext in (".parquet", ".pq"):                # T40
             try:
-                run, rep = load_parquet(path, name, (settings or {}).get("time_column"))
+                run, rep = load_parquet(path, name, (settings or {}).get("time_column"), settings)
+            except clock_parts.ClockError as e:
+                raise LoadError(str(e), "clockPart") from None
             except ParquetError as e:
                 raise LoadError(str(e), "badParquet") from None
             if run is None:
@@ -342,7 +364,10 @@ class Store:
             report.update(rep)
         else:
             s = CSVImportSettings.from_dict(settings or {})
-            run = load_csv(path, all_paths, s)
+            try:
+                run = load_csv(path, all_paths, s)
+            except clock_parts.ClockError as e:
+                raise LoadError(str(e), "clockPart") from None
             if run is None:
                 raise _csv_failure(path, s)
         if not run.signals:
@@ -371,8 +396,13 @@ class Store:
         clock = time_axis.clock_start(run.time, zone=not report.get("noZone"))
         if clock:                                    # OR-S2: a time that is a date (1.7e9 s) is said as one
             report["clockStart"] = clock
+        if clock_parts.asked(settings) and not clock_parts.asked(run.import_settings):
+            raise LoadError("Only one part of this file was asked for, and its time is not cut into parts: that is for the time "
+                            "column of a CSV, MAT or Parquet file. Read it without a part.", "clockPart")
         if report.get("segment"):                    # OR-S7c: one part of a file whose time starts again
-            name = f"{name} ({report['segment'][0] + 1}/{report['segment'][1]})"
+            name += _part_ending(run, report)
+        if CALL.get("from_zero") and report.get("segment"):          # parts compared: each from its own start
+            run.time_offset = -float(run.time[0])
         lr = LoadedRun(id=uuid.uuid4().hex[:8], run=run, name=name, load_report=report)
         lr.stat = before
         lr.read_at = time.time()
@@ -722,11 +752,44 @@ class Store:
             **({"candidates": [n for n, sg in r.signals.items() if sg.time is None and not sg.labels] if can_column else []}
                if candidates else {}),
             "sorted": bool((lr.load_report or {}).get("sorted")),
+            "parts": clock_parts.kept(st),             # how its clock's parts are read now ({} = the whole file)
         }
 
-    def check_time_axis(self, run_id: str, column: Optional[str]) -> dict:
-        """Before a change: what the column would look like as the time, and which of the file's
-        new signals and edits compute against time (their meaning changes with the axis)."""
+    def _clock_of(self, lr: "LoadedRun", column: Optional[str], spans: Optional[list]) -> Optional[dict]:
+        """The parts of `column` (None: the file's time) as the clock, its rows in the FILE's order: the open
+        recording's own values where they are still in that order, else the file read again with that column."""
+        r = lr.run
+        report = lr.load_report or {}
+        in_parts = bool(clock_parts.kept(r.import_settings))
+        if column is None and spans is None:
+            return None if in_parts else report.get("clock")
+        every = (r.load_report or {}).get("everyRow") if run_format(r) == "csv" else not report.get("droppedRows")
+        if every and not (in_parts or report.get("sorted")):
+            values = r.time / time_axis.scale_of(r.import_settings, "time_scale") if column is None else r.signals[column].data
+            return clock_parts.find(np.asarray(values), spans)
+        name = r.original_names.get(column, column) if column else r.time_source
+        if not name:
+            return None
+        settings = {k: v for k, v in (r.import_settings or {}).items()
+                    if k not in ("format", "segment", "time_scale", *clock_parts.KEYS)}
+        fresh = self.open_file(r.file_path, {**settings, "time_column": name, "time_scale": 1.0, "clock_spans": spans})
+        self.remove(fresh.id)
+        return (fresh.load_report or {}).get("clock")
+
+    @staticmethod
+    def _rises(sg) -> bool:
+        """Has this column a stretch that rises like a clock (all of it counts)."""
+        v = np.asarray(sg.data, dtype=np.float64)
+        v = v[np.isfinite(v)]
+        if len(v) > 1 and np.all(np.diff(v) >= 0):
+            return len(np.unique(v[:: max(1, len(v) // 1000)])) >= 5
+        got = clock_parts.find(v)
+        return bool(got and got["inside"] >= 0.01 * got["total"])          # (less: a lucky run in noise)
+
+    def check_time_axis(self, run_id: str, column: Optional[str], spans: Optional[list] = None) -> dict:
+        """Before a change: what the column would look like as the time, the parts of its clock where it
+        starts again (`spans`: the person's own cuts), and which of the file's new signals and edits compute
+        against time (their meaning changes with the axis)."""
         lr = self.get(run_id)
         info = self.time_axis_info(lr, candidates=True)
         out: dict = {"info": info}
@@ -736,6 +799,11 @@ class Store:
                 raise LoadError(f"{column} can not be the time of this file (it is not a numeric column on the file's time).")
             out["column"] = time_axis.analyze(np.asarray(sg.data), lr.run.original_names.get(column, column))
             out["brokenDerived"] = [n for n, d in list(self.derived.items()) if f"{run_id}/{column}" in d.sources]
+        clock = self._clock_of(lr, column or None, spans) if info["canColumn"] else None
+        if clock:
+            out["clock"] = clock
+            if not clock["parts"]:                       # nothing rises here: the columns of this file that do
+                out["rising"] = [n for n in info["candidates"][:200] if n != column and self._rises(lr.run.signals[n])]
         out.update(self._time_dependent(run_id))
         return out
 
@@ -769,14 +837,17 @@ class Store:
         return {"timedDerived": derived, "timedEdits": edits}
 
     def set_time_axis(self, run_id: str, column: Optional[str], scale: float, own_scale: float,
-                      offset: float, times: Optional[List[float]] = None) -> dict:
+                      offset: float, times: Optional[List[float]] = None, parts: Optional[dict] = None) -> dict:
         """Change the file's time: another column (CSV / MAT / Parquet), a scale (the unit) and the
-        offset. The file is read again in its place; signals made from it follow by themselves.
+        offset, and `parts` (svcore/clock_parts.py: one part, all in a row, unwrapped; {} = the whole file;
+        None = as it is, the whole file for another column). The file is read again in its place; signals made
+        from it follow by themselves.
         Returns the file, the settings before (for Undo) and `times` (positions on the old axis:
         cursor, zoom, notes) on the new one - None where the rows moved."""
         lr = self.get(run_id)
         info = self.time_axis_info(lr)
-        before = {"column": info["column"], "scale": info["scale"], "ownScale": info["ownScale"], "offset": info["offset"]}
+        before = {"column": info["column"], "scale": info["scale"], "ownScale": info["ownScale"], "offset": info["offset"],
+                  "parts": info["parts"]}
         settings = dict(lr.run.import_settings or {})
         settings.pop("format", None)
         # the column by its name in the app, or (Undo: the old time is a signal now, perhaps
@@ -798,6 +869,13 @@ class Store:
             if sg is None or sg.time is not None or sg.labels:
                 raise LoadError(f"{col} can not be the time of this file (it is not a numeric column on the file's time).")
             settings["time_column"] = target
+        if parts is not None or changes_column:
+            if parts and not info["canColumn"]:
+                raise LoadError("The time of this file comes from the file itself: it is not cut into parts.")
+            for k in clock_parts.KEYS:
+                settings.pop(k, None)
+            settings.update({k: v for k, v in (parts or {}).items() if k in clock_parts.KEYS})
+        reread = clock_parts.kept(settings) != info["parts"]      # the rows move; its name says which part
         for key, val in (("time_scale", scale), ("own_time_scale", own_scale)):
             v = float(val)
             if not np.isfinite(v) or v <= 0:
@@ -810,9 +888,9 @@ class Store:
                 settings[key] = v
         old_time, old_offset = np.asarray(lr.run.time), float(lr.run.time_offset or 0.0)
         old_sorted = bool((lr.load_report or {}).get("sorted"))
-        fresh = self._read_again(lr, settings, offset=float(offset))
+        fresh = self._read_again(lr, settings, offset=float(offset), rename=reread)
         new_sorted = bool((fresh.load_report or {}).get("sorted"))
-        same_rows = not changes_column or (not old_sorted and not new_sorted)
+        same_rows = not reread and (not changes_column or (not old_sorted and not new_sorted))
         mapped = time_axis.map_times(old_time, old_offset, np.asarray(fresh.run.time), float(fresh.run.time_offset or 0.0),
                                      same_rows, list(times or []))
         return {"run": self.describe(fresh), "before": before, "times": mapped}
@@ -830,7 +908,8 @@ class Store:
         settings.pop("format", None)
         return self._read_again(lr, settings)
 
-    def _read_again(self, lr: "LoadedRun", settings: dict, offset: Optional[float] = None) -> "LoadedRun":
+    def _read_again(self, lr: "LoadedRun", settings: dict, offset: Optional[float] = None,
+                    rename: bool = False) -> "LoadedRun":
         """Read an open file again with these import settings, in its place: the same id (and
         therefore every signal reference), name, description and - unless given - time offset."""
         fresh = self.open_file(lr.run.file_path, settings)
@@ -839,7 +918,11 @@ class Store:
             self.order.remove(fresh.id)
             fresh.run.time_offset = lr.run.time_offset if offset is None else float(offset)
             fresh.run.description = lr.run.description
-            fresh.id, fresh.name = lr.id, lr.name
+            # (rename: another part of its file than before - the ending the app gave goes, the new part's comes; a user's stays)
+            own = lr.name
+            if rename:
+                own = own.removesuffix(_part_ending(lr.run, lr.load_report)) + _part_ending(fresh.run, fresh.load_report)
+            fresh.id, fresh.name = lr.id, own
             fresh.last_change = lr.last_change
             self.runs[lr.id] = fresh
         if run_format(fresh.run) == "csv":

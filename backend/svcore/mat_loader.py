@@ -17,6 +17,7 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 
+from svcore import clock_parts
 from svcore.models import Run, Signal
 from svcore.time_pairs import clean_pair, find_time_pairs
 from svcore.extras import missing
@@ -264,16 +265,34 @@ def choose_time(vectors: Dict[str, np.ndarray], wanted: Optional[str] = None) ->
     return None, best_len
 
 
-def load_mat(path: str, display_name: str, time_variable: Optional[str] = None) -> Tuple[Optional[Run], List[str]]:
+def _restarting_time(vectors: Dict[str, np.ndarray], n: int) -> Optional[Tuple[str, dict]]:
+    """A variable named as the time that was not taken for it because it starts again, with its parts."""
+    for name, a in vectors.items():
+        if name.split(".")[-1].lower() in TIME_NAMES and len(a) == n:
+            got = clock_parts.find(np.asarray(a, dtype=np.float64))
+            if got and len(got["parts"]) > 1 and got["back"]:
+                return name, got
+    return None
+
+
+def load_mat(path: str, display_name: str, time_variable: Optional[str] = None,
+             settings: Optional[dict] = None) -> Tuple[Optional[Run], List[str]]:
     """Returns (Run or None, list of skipped variable names)."""
     consts: Dict[str, object] = {}
     vectors, cut = _read_mat(path, consts)
     if not vectors:
         return None, []
     tname, n = choose_time(vectors, time_variable)
+    again = None if tname else _restarting_time(vectors, n)
+    if again and clock_parts.asked(settings):
+        tname = again[0]
     time = np.asarray(vectors[tname], dtype=np.float64) if tname else np.arange(n, dtype=np.float64)
     order = None
-    if len(time) > 1 and np.any(np.diff(time) < 0):
+    read = clock_parts.arrange(time, settings) if tname else None
+    clock = clock_parts.find(time, (settings or {}).get("clock_spans")) if tname and read is None else None
+    if read is not None:                    # a clock that starts again, read as asked
+        order, time = read["rows"], read["time"]
+    elif len(time) > 1 and np.any(np.diff(time) < 0):
         order = np.argsort(time, kind="stable")
         time = time[order]
     run = Run(file_path=path, csv_display_name=display_name, time=time)
@@ -287,7 +306,13 @@ def load_mat(path: str, display_name: str, time_variable: Optional[str] = None) 
         if name == tname or name in used_times:
             continue
         if name in pairs:
-            t, y = clean_pair(vectors[pairs[name]], np.asarray(a, dtype=np.float64))
+            own_t = np.asarray(vectors[pairs[name]], dtype=np.float64)
+            if read is not None:                # its own clock starts again with the file's: cut and moved as that is
+                if len(a) != n:
+                    skipped.append(name)        # (of another length: which of its samples are in the part is not known)
+                    continue
+                own_t, a = clock_parts.own_time(own_t[order], read), np.asarray(a)[order]
+            t, y = clean_pair(own_t, np.asarray(a, dtype=np.float64))
             if len(t):
                 run.signals[name] = Signal(name=name, data=y, time=t)
                 continue
@@ -298,6 +323,9 @@ def load_mat(path: str, display_name: str, time_variable: Optional[str] = None) 
         if order is not None:
             a = a[order]
         run.signals[name] = Signal(name=name, data=a)
+    if read is not None and read["part"] is not None:
+        part = clock_parts.free_name(read["settings"]["part_signal"], run.signals)
+        run.signals[part] = Signal(name=part, data=read["part"])
     opaque = consts.pop(OPAQUE, None)
     consts.pop(EXPORTED, None)
     _simulink_names(run, consts)
@@ -309,6 +337,15 @@ def load_mat(path: str, display_name: str, time_variable: Optional[str] = None) 
         run.load_report = {"timePairs": sum(1 for v in pairs if v in run.signals)}
     run.byte_offset = os.path.getsize(path)
     run.compute_metadata()
+    if again and read is None:              # a `time` that starts again was not taken as the time: said
+        clock = {**again[1], "column": again[0]}
+    said = dict(read["report"]) if read is not None else {"clock": clock} if clock else {}
+    if read is None and order is not None:
+        said["sorted"] = True
+    if read is not None:
+        run.import_settings.update(read["settings"])
+    if said:
+        run.load_report = {**(getattr(run, "load_report", None) or {}), **said}
     if cut:
         run.load_report = {**(getattr(run, "load_report", None) or {}), "cutOff": True}
     if isinstance(opaque, list) and opaque:

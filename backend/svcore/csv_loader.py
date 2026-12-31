@@ -46,6 +46,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 import numpy as np
 import pandas as pd
 
+from svcore import clock_parts
 from svcore.units import suffix_unit
 from svcore.models import Run, Signal
 from svcore.naming import get_csv_display_name
@@ -100,6 +101,13 @@ class CSVImportSettings:
     time_pairs: bool = True    # columns with a time column of their own (Speed + Speed_time ...) use it
     sparse_columns: bool = True  # a slower signal written in empty cells keeps only the rows that hold its values
     segment: Optional[int] = None  # OR-S7c: only this part of a file whose time starts again (0 = the first)
+    # a clock that starts again (svcore/clock_parts.py): the parts' rows, all of them in a row, a wrapped counter
+    part_rows: Optional[list] = None
+    part_join: bool = False
+    part_signal: Optional[str] = None
+    time_unwrap: Optional[float] = None
+    time_part: Optional[object] = None
+    clock_spans: Optional[list] = None      # measure the clock's parts as cut here (the Time axis dialog asking)
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -1087,7 +1095,8 @@ def load_csv(
                 time_array, parse_stats["midnights"] = _through_midnight(time_array, filepath, settings.encoding, skip_lines, delimiter, time_idx)
             starts = _restarts(time_array)
             parse_stats["restarts"] = len(starts)
-            if settings.segment is not None and starts:  # one part of the file, as its own recording
+            # one part, as sessions up to 1.65.1 name it (`segment` alone: its own finding of the starts)
+            if settings.segment is not None and starts and not clock_parts.asked(asdict(settings)):
                 k = max(0, min(int(settings.segment), len(starts)))
                 bounds = [0, *starts, len(time_array)]
                 part = slice(bounds[k], bounds[k + 1])
@@ -1125,6 +1134,20 @@ def load_csv(
                     raise
                 except Exception as e:
                     log.info(f"Text columns not read ({e})")
+            # a clock that starts again: read as asked, else found and said (after the texts: they are read row by row)
+            read = clock_parts.arrange(time_array, asdict(settings))
+            if read is not None:
+                parse_stats.update(read["report"])
+                parse_stats["kept"] = read["settings"]
+                time_array = read["time"]
+                arrays = {n: a[read["rows"]] for n, a in arrays.items()}
+                if read["part"] is not None:
+                    added = clock_parts.free_name(read["settings"]["part_signal"], source_columns)
+                    arrays[added] = read["part"]
+                    source_columns = [*source_columns, added]
+                key = None if read["part"] is not None else key      # (the cache keeps the file's own columns)
+            elif settings.segment is None and not time_is_index:
+                parse_stats["clock"] = clock_parts.find(time_array, settings.clock_spans)
             # columns with a time column of their own (by name) are taken out BEFORE the rows
             # without a main time are dropped: in such files the pairs have different lengths
             if settings.time_pairs:
@@ -1135,6 +1158,8 @@ def load_csv(
                     tarr = time_array if tn == "Time" else arrays.get(tn)
                     if tarr is None or v not in arrays:
                         continue
+                    if read is not None and tn != "Time":    # its own clock starts again with the file's: moved as that is
+                        tarr = clock_parts.own_time(tarr, read)
                     t, y = clean_pair(tarr, arrays[v])
                     if len(t) and np.isfinite(y).any():
                         own[v] = (t, y)
@@ -1158,6 +1183,8 @@ def load_csv(
             need_filter = not valid.all()
             load_report: dict = {"droppedRows": int((~valid).sum()), "sorted": False, "skippedColumns": [],
                            "textColumns": sorted(text_labels)}
+            if not need_filter and not parse_stats.get("badRows"):
+                load_report["everyRow"] = True      # (until sorted) the recording's rows are the file's: a column's clock is read from them
             if len(own) > len(sparse):
                 load_report["droppedRows"] = 0  # rows past a shorter time column are not lost: they belong to other pairs
                 load_report["timePairs"] = len(own) - len(sparse)
@@ -1175,6 +1202,9 @@ def load_csv(
                 load_report["restarts"] = parse_stats["restarts"]
             if parse_stats.get("segment"):
                 load_report["segment"] = parse_stats["segment"]
+            load_report.update({k: parse_stats[k] for k in ("clock", "joinedParts", "unwrapped", "notRising", "largestFall", "kept") if parse_stats.get(k)})
+            if parse_stats.get("timeFalls"):
+                load_report["timeFalls"], load_report["sorted"] = parse_stats["timeFalls"], True
             if parse_stats.get("damagedText"):
                 load_report["damagedText"] = True
             if parse_stats.get("badRows"):      # RB-1: rows of the wrong length, left out by the parser - not silently
@@ -1214,6 +1244,7 @@ def load_csv(
                                       "restarts": load_report.get("restarts", 0), "segment": load_report.get("segment"),
                                       "timeFalls": load_report.get("timeFalls", 0), "largestFall": load_report.get("largestFall", 0.0),
                                       "dateRead": load_report.get("dateRead"),
+                                      **{k: load_report.get(k) for k in ("clock", "joinedParts", "unwrapped", "notRising", "largestFall", "kept", "everyRow")},
                                       "labels": {n: {str(k): v for k, v in l.items()}
                                                                           for n, l in text_labels.items()}},
                                 time_array, signal_arrays):
@@ -1255,10 +1286,14 @@ def load_csv(
         run.original_names = {n: o for n, o in zip(source_columns, columns) if n != o and n != "Time"}
         # a column of no values is left out of the signals; the report keeps its name (a cache from before has none)
         run.load_report = load_report if cached is None else {"fromCache": True, "skippedColumns": list(cached.get("skipped") or []),
-                                                              **{k: cached[k] for k in ("restarts", "segment", "timeFalls", "largestFall", "dateRead")
+                                                              **{k: cached[k] for k in ("restarts", "segment", "timeFalls", "largestFall", "dateRead",
+                                                                                      "clock", "joinedParts", "unwrapped", "notRising", "largestFall", "kept", "everyRow")
                                                                  if cached.get(k)},
                                                               **({"sorted": True} if cached.get("timeFalls") else {})}
         run.load_report["timeByName"] = bool(time_by_name)
+        kept = run.load_report.pop("kept", None)
+        if kept:                                    # a part asked by number: kept as its rows
+            run.import_settings.update(kept, time_part=None)
         if lead:
             run.load_report["lead"] = lead[:20]          # what stood above the header: skipped, and said
         if not time_is_index and len(time_array) and float(time_array[0]) > 9e8 and _clock_no_zone(
@@ -1284,10 +1319,10 @@ def load_csv(
         if lrep.get("sorted") and lrep.get("timeFalls"):
             print(f"[!] {run.csv_display_name}: the time goes back {lrep['timeFalls']:,} time(s), by up to "
                   f"{lrep['largestFall']:.6g} s - the rows were sorted by time. A clock reset or two recordings in one "
-                  "file are then mixed together: check the file (or split it) before comparing it.")
+                  "file are then mixed together: read one part of it (--time-part 1, or Time axis... in the app).")
         return run
 
-    except LoadCancelled:
+    except (LoadCancelled, clock_parts.ClockError):
         raise
     except Exception as e:
         log.warning(f"Failed to load {filepath}: {e}")
@@ -1333,6 +1368,9 @@ def append_new_rows(run: Run, max_bytes: int = 256 * 1024 * 1024) -> int:
         return -1
     if any(s.time is not None for s in run.signals.values()):
         return -1                                     # columns with their own time: read the file again
+    st_ = run.import_settings or {}
+    if st_.get("segment") is not None or clock_parts.asked(st_):
+        return -1                                     # one part of the file (or its parts in a row): read it again
     prev_size, prev_mtime = getattr(run, "seen_size", None), getattr(run, "seen_mtime", None)
     if size == prev_size and mtime == prev_mtime and size == run.byte_offset:
         return 0                                      # untouched
@@ -1388,6 +1426,8 @@ def append_new_rows(run: Run, max_bytes: int = 256 * 1024 * 1024) -> int:
     else:
         t_new = cols_new.get("Time", np.array([]))
     valid = np.isfinite(t_new)
+    if not valid.all():
+        (run.load_report or {}).pop("everyRow", None)      # a row left out: this recording's rows are not the file's any more
     t_new = t_new[valid]
     scale = time_scale_of(run.import_settings, "time_scale")
     if scale != 1.0:                    # the Time axis dialog put this file's time in another unit
