@@ -42,8 +42,9 @@ that grid.
 ## Notes on the conventions
 
 - **FFT** shows the single-sided amplitude: a sine of amplitude *A* reads *A* when its frequency is on
-  a frequency bin. Between bins the Hann window reads up to 1.4 dB (15 %) low (scalloping) – use
-  Welch or a longer window when the exact amplitude of an off-bin tone matters. Signals with gaps
+  a frequency bin. Between bins the drawn Hann spectrum reads up to 1.4 dB (15 %) low (scalloping). The
+  largest peak's frequency and amplitude as said (the legend, the report, the command line) are read
+  between the bins from the window's own shape; other peaks read off the line are not. Signals with gaps
   are put on an even time grid first (V03); amplitudes then read low by about the share of time the
   gaps cover ([Known limitations](limitations.md)).
 - **Welch** is a one-sided power spectral density in unit²/Hz: integrating it over frequency gives

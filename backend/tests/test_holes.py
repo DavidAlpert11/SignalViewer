@@ -204,3 +204,25 @@ def test_the_height_profile_stops_there_too():
         i = next(k for k, x in enumerate(p["t"]) if 40 < x < 59.9)
         assert p["alt"][i] is None and p["ground"][i] is None and None not in p["alt"][:i] + p["alt"][i + 1:]
         assert p["t"][i - 1] == pytest.approx(39.8) and p["t"][i + 1] == pytest.approx(60.0) and p["d"] == sorted(p["d"])
+
+
+def test_a_memory_mapped_column_is_searched_once_and_forgotten_with_its_file(tmp_path, monkeypatch):
+    """ACCURACY time T3: np.asarray makes a new view of a memory map each call, so the answer was worked out at every zoom."""
+    import gc
+
+    from svcore import holes as module
+    t = np.r_[np.arange(0, 10, 0.01), np.arange(20, 30, 0.01)]
+    np.save(tmp_path / "m.npy", np.c_[t, np.sin(t)])
+    calls = []
+    real = module._find
+    monkeypatch.setattr(module, "_find", lambda *a, **k: calls.append(1) or real(*a, **k))
+    mat = np.load(tmp_path / "m.npy", mmap_mode="r")
+    for _ in range(3):
+        got = module.holes(mat[:, 0], mat[:, 1])
+    assert len(calls) == 1 and got.tolist() == [[t[999], t[1000]]]
+    assert len(module.holes(mat[:500, 0], mat[:500, 1])) == 0 and len(calls) == 2      # other samples, its own answer
+    del mat
+    gc.collect()
+    np.save(tmp_path / "m.npy", np.c_[np.arange(0, 20, 0.01), np.zeros(2000)])       # read again: nothing of the old
+    again = np.load(tmp_path / "m.npy", mmap_mode="r")
+    assert len(module.holes(again[:, 0], again[:, 1])) == 0 and len(calls) == 3

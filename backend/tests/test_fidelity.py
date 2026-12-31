@@ -30,7 +30,7 @@ def test_the_model_against_its_flight(tmp_path):
     sec = md.split("## The reference against the test")[1].split("\n## ")[0]
     assert "aligned by -104.4 s on ATT.DesRoll" in sec
     assert "| ✖ | ATT.Roll |" in sec and "| ✔ | ATT.Pitch |" in sec                          # roll is less damped, pitch as the model
-    assert "| 0.026 |" in sec                                                                # the vehicle answers ~25 ms later
+    assert "| 0.025 |" in sec                  # planted: the vehicle 45 ms behind its command, the model 20 ms (an alignment 1 ms off said 26)
     assert "> [!MORE] Theil U" in sec and sec.count("![") == 2
 
 

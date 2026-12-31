@@ -95,13 +95,59 @@ def detect_onset(t, y, t0: Optional[float] = None, t1: Optional[float] = None) -
     return float(t[out[0] - 1])
 
 
+def _two_pole(tau: np.ndarray, wn: float, z: float) -> np.ndarray:
+    """The unit step response of wn^2 / (s^2 + 2 z wn s + wn^2), tau seconds after the step (0 before it). A large z is a
+    first-order lag."""
+    tau = np.maximum(tau, 0.0)
+    if abs(z - 1.0) < 1e-4:
+        z = 1.0001
+    r = np.sqrt(complex(z * z - 1.0))
+    s1, s2 = wn * (-z + r), wn * (-z - r)
+    return 1.0 - np.real((s2 * np.exp(s1 * tau) - s1 * np.exp(s2 * tau)) / (s2 - s1))
+
+
+def onset(t, y, t0: Optional[float] = None, t1: Optional[float] = None) -> float:
+    """Where the response begins to move. `detect_onset` sees it only once it is 2 % of the step away, too late for peak and
+    settling times of a slow start: here a second-order (or lag) start is fitted to the first rise and carried back to the
+    level before. detect_onset's moment stays where no such curve goes through the samples (a jump, a ramp)."""
+    from scipy.optimize import least_squares
+    seen = detect_onset(t, y, t0, t1)
+    t, y = _window(t, y, t0, t1)
+    k = int(np.searchsorted(t, seen))
+    y0 = float(np.median(y[: max(1, k + 1)]))
+    step = _tail_mean(t, y) - y0
+    if step == 0 or k + 1 >= len(t):
+        return seen
+    far = np.flatnonzero((y[k:] - y0) / step >= 0.9)
+    if not len(far) or far[0] < 6:                          # it never gets there, or in a few samples: a jump
+        return seen
+    rise = float(t[k + far[0]] - seen)
+    a, b = np.searchsorted(t, [seen - 2 * rise, seen + 2 * rise])
+    at = np.unique(np.linspace(a, min(b, len(t) - 1), 2000).astype(np.int64))
+    tt, yy = t[at] - seen, (y[at] - y0) / step              # in steps, from the moment seen
+    head = y[: max(3, k + 1)]
+    noise = float(np.std(np.diff(head))) / np.sqrt(2.0) / abs(step) if len(head) > 2 else 0.0
+
+    def miss(p):
+        return p[3] * _two_pole(tt - p[0], np.exp(p[1]), np.exp(p[2])) - yy
+    low = [-3 * rise, np.log(0.05 / rise), np.log(0.02), 0.5]
+    high = [rise, np.log(500.0 / rise), np.log(50.0), 1.5]
+    fits = [least_squares(miss, [-0.1 * rise, np.log(2.0 / rise), np.log(z), 1.0], bounds=(low, high), x_scale=[rise, 1, 1, 0.1])
+            for z in (0.5, 3.0)]
+    best = min(fits, key=lambda f: f.cost)
+    lead = float(best.x[0])
+    if np.sqrt(np.mean(best.fun ** 2)) > max(1.3 * noise, 0.004) or not -2 * rise <= lead <= 0:
+        return seen
+    return max(float(t[0]), seen + lead)
+
+
 def step_info(t, y, t0: Optional[float] = None, t1: Optional[float] = None, step_at: Optional[float] = None,
               target: Optional[float] = None, band_pct: float = 2.0,
               step_source: str = "given") -> Dict[str, Any]:
     """The step-response numbers of (t, y) in [t0, t1]. Raises RequirementError with a message for the user."""
     t, y = _window(t, y, t0, t1)
     if step_at is None:
-        step_at, step_source = detect_onset(t, y), "detected"
+        step_at, step_source = onset(t, y), "detected"
     if not t[0] <= step_at < t[-1]:
         raise RequirementError("the step's moment is outside the window - move the cursors to hold it")
     before = y[t < step_at]

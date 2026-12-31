@@ -20,7 +20,7 @@ from svcore.holes import holes, inside, rows_marked
 from svcore.memcache import CACHE as MEMCACHE
 from svcore.operations import Card, Given, OpError, card, ids, with_rule
 from svcore.operations.card import overlap as _overlap
-from svcore.ops import compute_fft, compute_welch, missing_stretches, nearest_indices, uniform_samples
+from svcore.ops import compute_fft, compute_welch, missing_stretches, nearest_indices, spectrum_peak, uniform_samples
 from svcore.ops import time_moving_average  # noqa: F401  (read from here by formula.py and ins.py)
 from svcore.ops import unwrapped as _unwrap
 
@@ -828,12 +828,18 @@ def burst_spectrum(t: np.ndarray, y: np.ndarray, window: str, method: str, how: 
     return fn(t, y, window, how)
 
 
-def fft_display(freqs: np.ndarray, mags: np.ndarray, points: int) -> Tuple[np.ndarray, np.ndarray, Optional[float]]:
-    """Decimated spectrum and its peak frequency (None when nothing is finite)."""
+def fft_display(freqs: np.ndarray, mags: np.ndarray, points: int,
+                window: Optional[str] = None) -> Tuple[np.ndarray, np.ndarray, Optional[float], Optional[float]]:
+    """Decimated spectrum, then its peak's frequency and amplitude (None when nothing is finite). window: of an
+    amplitude spectrum - the peak is read between the bins (spectrum_peak). None (Welch, a power density): the highest
+    bin's frequency, and no amplitude."""
     ok = np.isfinite(mags) if len(mags) else np.zeros(0, bool)
-    peak = float(freqs[int(np.nanargmax(np.where(ok, mags, -np.inf)))]) if ok.any() else None
+    peak = amp = None
+    if ok.any():
+        i = int(np.nanargmax(np.where(ok, mags, -np.inf)))
+        peak, amp = spectrum_peak(freqs, mags, i, window) if window else (float(freqs[i]), None)
     fx, fy = minmax_decimate(freqs, mags, points) if len(freqs) > points else (freqs, mags)
-    return fx, fy, peak
+    return fx, fy, peak, amp
 
 
 # ------------------------------------------------------------------------------ X-Y

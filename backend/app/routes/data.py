@@ -17,7 +17,7 @@ from svcore.limits import check_limits
 from svcore.ops import compute_signal_stats
 from svcore import reportparts as rp
 from svcore.requirements import RequirementError
-from svcore.stepinfo import command_jump, detect_onset, has_step, step_info
+from svcore.stepinfo import command_jump, detect_onset, has_step, onset, step_info
 
 router = APIRouter()
 
@@ -593,9 +593,8 @@ def stepinfo_route(req: StepInfoRequest):
     step_at = req.stepAt
     try:
         if step_at is None:
-            onset = detect_onset(t, y, req.t0, req.t1)
             command = req.command if req.command else (None if req.command == "" else
-                                                         _step_command(req.signal, req.t0, req.t1, onset))
+                                                         _step_command(req.signal, req.t0, req.t1, detect_onset(t, y, req.t0, req.t1)))
             if command:
                 try:
                     ct, cy = store.signal(command)
@@ -606,7 +605,7 @@ def stepinfo_route(req: StepInfoRequest):
                 if step_at is None:
                     command = None
             if step_at is None:
-                step_at, source = onset, "detected"
+                step_at, source = onset(t, y, req.t0, req.t1), "detected"
         r = step_info(t, y, req.t0, req.t1, step_at, req.target, max(0.1, min(float(req.bandPct), 50.0)), source)
     except RequirementError as e:
         fail(422, f"Step response: {e}.")

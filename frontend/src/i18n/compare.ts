@@ -43,6 +43,8 @@ export const en = {
   syncReboot: "The autopilot rebooted during the recording – the longest part is used.",
   syncEventsDetail: "{n} events in both, within {ms} ms: {ex}",
   syncSignalDetail: "{a} ↔ {b}, correlation {r}",
+  syncNoMatch: "No clear match between {a} and {b} (correlation {r}): no offset to apply.",
+  syncRepeats: "No clear match between {a} and {b}: a repeating signal, another shift fits as well. Search only within ± seconds (below), or pick other signals.",
   syncApply: "Apply",
   syncApplyCheck: "Apply & check",
   syncCheckHint: "Apply, and open a tab with the same quantity and the modes from both files",

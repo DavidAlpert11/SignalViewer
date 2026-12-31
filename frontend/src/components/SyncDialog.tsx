@@ -58,6 +58,7 @@ export default function SyncDialog() {
       return t("syncFeatureDetail", { k: t(`syncK_${c.kind}` as "syncK_rise"), a: c.pair?.[0] ?? "", b: c.pair?.[1] ?? "",
         ta: momentText(c.at?.[0] ?? 0, lang), tb: momentText(c.at?.[1] ?? 0, lang) });
     }
+    if (c.error) return t(c.error === "repeats" ? "syncRepeats" : "syncNoMatch", { a: c.pair?.[0] ?? "", b: c.pair?.[1] ?? "", r: fmtNum(c.corr ?? 0, lang, 3) });
     return (c.sameNames ? t("syncSameNames") + " " : c.oneThing ? t("syncOneThing") + " " : "") + t("syncSignalDetail", { a: c.pair?.[0] ?? "", b: c.pair?.[1] ?? "", r: fmtNum(c.corr ?? 0, lang, 3) });
   };
   /** Why a boot / events candidate is (or is not) taken as the same flight - shown under its detail. */
