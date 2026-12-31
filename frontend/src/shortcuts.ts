@@ -3,6 +3,7 @@
    KB-1: every key is read through keyOf (keys.ts), so a Hebrew (or any non-Latin) layout presses the same keys;
    nothing fires through a dialog, a menu or a popover; Space fits the view (Settings: or the cursor, as before) and
    leaves a button that shows the keyboard's focus to be pressed. */
+import { closeWhereElse, stepPlace } from "./whereElse";
 import { stepEvent } from "./events";
 import { useEffect } from "react";
 import { actions, recordingExtent, useApp } from "./store";
@@ -133,6 +134,7 @@ function act(e: KeyboardEvent): void {
   else if (k === "i") setInspectorByUser(!st.inspectorOpen);
   else if (k === "m") useApp.setState({ soloPlot: !st.soloPlot });   // one plot at a time (1-9 then flips through them)
   else if (k === "n") { e.preventDefault(); void (e.shiftKey ? actions.addNoteOnSpan() : actions.addNoteAtCursor()); }
+  else if ((k === "]" || k === "[") && st.whereElse?.places) { e.preventDefault(); stepPlace(k === "]" ? 1 : -1); }
   else if ((k === "]" || k === "[") && st.condFocus) { e.preventDefault(); stepOccurrence(st.condFocus, k === "]" ? 1 : -1); }
   // 26.U8: the next / previous event of any kind (modes, log events, findings, conditions, limits)
   else if (k === "]" || k === "[") { e.preventDefault(); void stepEvent(k === "]" ? 1 : -1); }
@@ -155,6 +157,7 @@ function act(e: KeyboardEvent): void {
     if (st.selected) useApp.setState({ selected: null });
     else if (st.plotSel.length) useApp.setState({ plotSel: [] });          // LY4: the selected plots
     else if (st.soloPlot) useApp.setState({ soloPlot: false });
+    else if (st.whereElse) closeWhereElse();
     else if (st.toasts.length) st.dismiss(st.toasts[st.toasts.length - 1].id);
     else if (st.startCard) useApp.setState({ startCard: null });
   }

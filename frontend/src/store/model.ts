@@ -328,6 +328,8 @@ export interface Workspace { tabs: Tab[]; activeTab: string; report?: ReportMeta
   stateNames?: Record<string, boolean>;
   /** Investigation step 2: named conditions (where an expression holds), in the session. */
   conditions?: Condition[];
+  /** Where else: the shapes kept by name, that a condition `like({signal}, "name")` looks for. Optional. */
+  shapes?: Record<string, KeptShape>;
   /** ANC C3a: how a group of signals is an attitude when the names do not say (a quaternion's order and scalar, a
    *  matrix's row / column order, the direction), by the group's names (vectorSets.ts defKey) - asked once. Optional. */
   attDefs?: Record<string, AttDef>;
@@ -376,6 +378,8 @@ export interface AttDef { kind: "quat" | "dcm"; order: string[]; qlast?: boolean
 export interface SigGroupDef { name: string; sigs: string[] }
 /** A row of the overview strip: a state signal by NAME (every file), or a named condition. */
 export type StripRow = { kind: "state"; name: string } | { kind: "cond"; id: string };
+/** The samples of a marked stretch (backend svcore/shape.py), their step (s) and how alike a place must be. */
+export interface KeptShape { v: number[]; dt: number; r?: number }
 /** A named condition: the stretches of each open file where `text` holds (svcore/conditions.py), or
  *  two or more conditions combined. Kept in the session; results are not (computed again). */
 export interface Condition {

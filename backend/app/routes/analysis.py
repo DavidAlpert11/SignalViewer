@@ -674,6 +674,8 @@ def _clean_conditions(items) -> List[dict]:
         x: Dict[str, object] = {"name": str(c["name"]).strip(), "text": str(c["text"]).strip()}
         if str(c.get("exit") or "").strip():
             x["exit"] = str(c["exit"]).strip()
+        if isinstance(c.get("shapes"), dict) and c["shapes"]:
+            x["shapes"] = c["shapes"]                     # what its like() looks for
         for k in ("minDur", "mergeGap"):
             try:
                 if c.get(k) and float(c[k]) > 0:

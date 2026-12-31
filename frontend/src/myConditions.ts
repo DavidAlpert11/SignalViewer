@@ -2,12 +2,12 @@
    with the names they read; *Save to my conditions*, *Add from my conditions*, and a file to give a colleague. Adding
    one goes through saveCondition (the session: Undo); the library itself is not workspace. */
 import { api, type SavedCondition } from "./api";
-import { saveCondition } from "./conditions";
+import { saveCondition, shapesOf } from "./conditions";
 import { translate } from "./i18n";
 import { pickPath, useApp, type Condition, type MenuItem } from "./store";
 
 const kept = (c: Condition): SavedCondition => ({ name: c.name, text: c.text, ...(c.exit ? { exit: c.exit } : {}),
-  ...(c.minDur ? { minDur: c.minDur } : {}), ...(c.mergeGap ? { mergeGap: c.mergeGap } : {}) });
+  ...(c.minDur ? { minDur: c.minDur } : {}), ...(c.mergeGap ? { mergeGap: c.mergeGap } : {}), ...shapesOf([c.text], useApp.getState().ws.shapes) });
 
 const tr = (k: Parameters<typeof translate>[1], v?: Record<string, string | number>) => translate(useApp.getState().lang, k, v);
 const say = (text: string, kind: "info" | "error" = "info") => useApp.getState().toast({ kind, text });
@@ -28,7 +28,10 @@ export async function saveToMine(conds: Condition[]) {
 function addToSession(list: SavedCondition[]) {
   const now = useApp.getState().ws.conditions ?? [];
   const fresh = list.filter((c) => !now.some((x) => x.name === c.name && x.text === c.text));
-  for (const c of fresh) saveCondition({ name: c.name, text: c.text, exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap });
+  for (const c of fresh) {
+    if (c.shapes) useApp.getState().commit((ws) => { ws.shapes = { ...c.shapes, ...ws.shapes }; return ws; });
+    saveCondition({ name: c.name, text: c.text, exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap }, c.shapes ? { join: true } : undefined);
+  }
   say(tr(fresh.length === 1 ? "myCondAddedOne" : "myCondAdded", { n: fresh.length }));
 }
 

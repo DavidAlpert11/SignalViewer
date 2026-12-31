@@ -1,4 +1,6 @@
 import { setpointPairs } from "./desired";
+import { shapesOf } from "./conditions";
+import type { KeptShape } from "./store/model";
 import { acrossFiles, bringInputs, captureInputs, plainChange, sameChange, slotTime } from "./templateInputs";
 import { preloadMap } from "./mapPreload";
 import { api, type RunInfo, type Template, type SignalTransform, type TplMade, type TplObject, type TplObjectRole, type TplPlot, type TplRefs, type TplSlot, type TplTab } from "./api";
@@ -218,7 +220,7 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
   const drawn = tabs.flatMap((t) => [...(t.sharedStates ?? []), ...t.plots.flatMap((p) => [...p.signals.map((s) => s.sig), ...(p.xSignal ? [p.xSignal] : [])])]).filter((x) => runOf(x) !== "derived");
   const inputs = captureInputs(read, drawn, slotOf, st.runs);
   // D14: the run-at-a-glance numbers and the pinned searches - a template is a profile
-  return { template: { version: 2, id: "", name, slots, tabs: tplTabs, ...(conds.length ? { conditions: conds } : {}), ...(places.length ? { places } : {}),
+  return { template: { version: 2, id: "", name, slots, tabs: tplTabs, ...(conds.length ? { conditions: conds, ...shapesOf(conds.map((c) => c.text), st.ws.shapes) } : {}), ...(places.length ? { places } : {}),
     ...(groups.length ? { groups } : {}), ...(made.length ? { made } : {}), ...(made.length || inputs.length ? { inputs } : {}),
     ...(decodings.length ? { decodings } : {}), ...profileOf(st.ws), ...(st.ws.report?.doc?.text.trim() ? { report: { v: 1 as const, text: st.ws.report.doc.text,
       ...(Object.keys(usedAssets(st.ws.report.doc.text, st.ws.report.assets)).length ? { assets: usedAssets(st.ws.report.doc.text, st.ws.report.assets) } : {}),
@@ -227,7 +229,8 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
 
 /** The templates' conditions not in the workspace yet (by name) - new ids, combinations re-pointed;
  *  the conditions are then evaluated on every open file (App: evaluateAll). Returns how many came. */
-function mergeConditions(ws: { conditions?: Condition[] }, tpls: Template[]): number {
+function mergeConditions(ws: { conditions?: Condition[]; shapes?: Record<string, KeptShape> }, tpls: Template[]): number {
+  for (const tp of tpls) if (tp.shapes) ws.shapes = { ...tp.shapes, ...ws.shapes };
   const have = new Set((ws.conditions ?? []).map((c) => c.name));
   const ids = new Map<string, string>();
   const add: Condition[] = [];

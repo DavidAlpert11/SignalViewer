@@ -5,6 +5,7 @@
 import { api } from "./api";
 import { translate } from "./i18n";
 import { actions, colorLines, nameColour, styledSignal, uid, useApp, type Condition, type CondResult } from "./store";
+import type { KeptShape } from "./store/model";
 import { record } from "./investigation";
 
 /** A small fixed palette: conditions never take the signals' colours. */
@@ -47,9 +48,16 @@ function combined(c: Condition, res: Record<string, Record<string, CondResult>>)
   return out;
 }
 
+/** The kept shapes these conditions look for (`like({x}, "name")`): they go wherever the condition goes. */
+export function shapesOf(texts: string[], shapes: Record<string, KeptShape> | undefined): { shapes?: Record<string, KeptShape> } {
+  const named = texts.flatMap((x) => [...x.matchAll(/\blike\([^"]*"([^"]*)"\)/g)].map((m) => m[1]));
+  const used = Object.entries(shapes ?? {}).filter(([n]) => named.includes(n));
+  return used.length ? { shapes: Object.fromEntries(used) } : {};
+}
+
 /** Look for one condition the way it is written now (the editor's preview uses this too). */
 export async function evaluateOne(c: Pick<Condition, "text" | "exit" | "minDur" | "mergeGap">): Promise<Record<string, CondResult>> {
-  return (await api.evalCondition(c.text, { exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap })).results;
+  return (await api.evalCondition(c.text, { exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap, shapes: useApp.getState().ws.shapes })).results;
 }
 
 let pending = 0;

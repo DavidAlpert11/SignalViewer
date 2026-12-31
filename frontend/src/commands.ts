@@ -29,7 +29,8 @@ import { inWords, labelOver, offeredIn, withOperations } from "./operations";
 import { quickLabels } from "./quickLabels";
 import { listRecordings, recordingOf, recordingsOf } from "./recordings";
 import { errorsOf, twoLines } from "./errors";
-import { findSimilar, stepNumbers } from "./spanActions";
+import { stepNumbers } from "./spanActions";
+import { askWhereElse } from "./whereElse";
 import { openWhatChanged } from "./investigation";
 import { openWhereTheyParted } from "./compareRuns";
 import { checkAllCases, showCases } from "./cases";
@@ -359,7 +360,7 @@ export const COMMANDS: Command[] = [
   /* ---------------------------------------------------------------- the span between the two cursors */
   { id: "span-note", labelKey: "cmd_span-note", group: "cursor", needs: "span", keys: "Shift+N", run: () => { void actions.addNoteOnSpan(); } },
   { id: "span-similar", labelKey: "cmd_span-similar", group: "cursor", needs: "span",
-    run: (c) => { if (c.plot) void findSimilar(c.plot.id); } },
+    run: (c) => { if (c.plot) askWhereElse(c.plot.id); } },
   { id: "span-changed", labelKey: "cmd_span-changed", group: "cursor", needs: "span", run: (c) => openWhatChanged(c.span!) },
   { id: "cursor-rates", labelKey: "anaRates", group: "cursor", icon: "Dual", run: () => {
     const c = st().cursor;
