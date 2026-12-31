@@ -28,22 +28,35 @@ When both runs came from one study in **Sweeps**, the app knows the command and 
 can try instead of guess. In **Results**, tick the two combinations and press **Why are they different?**. The panel
 shows the output that differs (the goal; you can choose another) and the inputs that differ, with both values.
 
-- **One input differs**: it is the cause, and nothing is run. To see how the change spread, run both with a recording and
-  use *Where they parted*.
+- **One input differs**: *Only kt differs*, and it is **not checked by running** until you press **Check it by running:
+  2 runs** (A and B again). To see how the change spread, run both with a recording and use *Where they parted*.
 - **Several differ**: **Find which one did it** runs A and B again, then A with one input taken from B, and B with that
-  input taken from A, for each input: 2 runs per input and 2 more (30 for 14), on this computer, as many at once as the
-  study runs. Linked inputs move as one. At most 24 inputs.
+  input taken from A, for each input: 2 runs per input and 2 more (30 for 14), on this computer, each taking its turn in
+  the computer's cores for runs. Linked inputs move as one. At most 24 inputs.
 
-The answer is one sentence - *kt did it: 93% of the difference* - with a bar for each input, the two runs that prove it,
-the part **not explained** by one input alone (inputs that act together), and what was not tried. An input's share is the
-average of its two effects divided by the gap; when the two are far apart, it is said that it works only with others. It
-is never called certain. The answer is kept in the study and goes into the report with the Sweeps part.
+The answer is one sentence with a bar for each input, the two runs that prove it, and one line that says whose answer it
+is (the run numbers of A and B, the output, scenario and seed, the date). When both combinations ran in several
+scenarios, you choose the one to compare.
+
+- *kt did it: 93% of the difference* is said only when both ends agree: A with only kt changed, and B with only kt put
+  back, each move at least half the difference, the same way.
+- *kt matters, but only together with others*, or *x or z: either one is enough*, when the two ends disagree; the list
+  then shows both numbers.
+- *kt (+200) and kp (-199) nearly cancel* when inputs work against each other; bars the other way are drawn the other way.
+- An input's share is the average of its two effects divided by the difference; what is **not explained** by one input
+  alone is shown beside them, and what was not tried. It is never called certain.
+
+The answer is kept in the study and goes into the report with the Sweeps part. When the program, the command or a value
+changed since, the answer says so.
 
 - A and B must first give what was recorded; if not, it stops: something outside the inputs changed.
-- A program with a random **seed** column: A and B also run on two more seeds each. A difference under 10 times the
-  scatter between seeds gets no name (the number of runs it would take is said when it is reasonable). Seeds that differ
-  between A and B are one more input, *chance*; the mixtures otherwise hold A's seed. A random program with no seed
-  column does not repeat itself, so the search stops at the first step.
+- A program with a random **seed** column: A and B also run on two more seeds each, and the mixtures of an input that
+  seems to matter are measured on those seeds too. No input is named when the difference is small beside the scatter
+  between seeds (under about 10 times it), or when single runs land far off; the number of runs it would take is said
+  when it is reasonable. Naming a wrong input is made rare at the price of saying *cannot tell* often: with a scatter of
+  5 % of the difference most searches answer, at 20 % hardly any. Seeds that differ between A and B are one more input,
+  *chance*; the mixtures otherwise hold A's seed. A random program with no seed column does not repeat itself, so the
+  search stops at the first step.
 - A mixture that fails costs one side of one input; if both fail, that input is *not tried*.
 - When the study says how its program records, the two runs that prove the answer are run once more with a recording.
 - Not yet: a farm or a wrapper, two loose files.

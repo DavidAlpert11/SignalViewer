@@ -650,11 +650,11 @@ nothing is changed, exit 2. `--double-rows both|new|old` says what to do with a 
 round whose rows did not match its runs: `study-rounds --by-number K` or `--leave-out K`.
 
 `study-record` runs a chosen few combinations again with a recording along the simulation: `--top N`, `--sets A=1,B=2`, `--runs NUMBER`; `--scenarios worst|all|A=1;A=2`.
-
-`study-why STUDY --runs A,B` finds which input made two runs differ ([Two runs](two-runs.md#two-runs-of-a-study-why-are-they-different)): `--plan` says what differs and how many runs it takes, `--output NAME` compares another result than the goal, `--yes` runs it without asking; without `--runs`, the answers kept in the study.
 It is no round and enters no table. What makes the program record is said once and kept in the study (`--record-value [FILE:]NAME=VALUE` or `--record-words=-record`), and
 `--written-to FOLDER/NAME` when it is not written in the run's own folder. With nothing chosen it lists the recordings there are. More than 20 runs need `--many`
 ([more](launcher.md#run-the-interesting-ones-again-with-a-recording)).
+
+`study-why STUDY --runs A,B` finds which input made two runs differ ([Two runs](two-runs.md#two-runs-of-a-study-why-are-they-different)): `--plan` says what differs and how many runs it takes, `--output NAME` compares another result than the goal (an unknown name is refused with the list), `--yes` runs it without asking; without `--runs`, the answers kept in the study.
 
 `study-report` writes the app's own page, from the study's choice: without one it says that nothing was chosen (`study-choose` first). `--name` is who sends it, `--mine "..."`
 a conclusion of your own (default: *My conclusion* written in the app), `--how` adds how it was done.
