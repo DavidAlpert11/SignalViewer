@@ -615,7 +615,7 @@ export const en = {
   gncGuidance: "Guidance",
   gncControl: "Control",
   gncActuators: "Actuators",
-  gncCheckFailed: "The run could not be checked: its tabs were made from the signals' names. Open the file again to try once more.",
+  gncCheckFailed: "The run could not be checked: its tabs were made from the signals' names. Close the file and open it to try once more.",
   nmName_guidance: "Guidance (end to end)",
   nmGuidanceRule: "A group with a guidance word (gdn, guid, guidance, wp, waypoint, mission, traj, path, route) for what guidance asks of control - its commands pair with their response as above; with control, actuators and navigation, *End to end* opens them layer by layer",
   nmEndToEnd: "An end-to-end recording",

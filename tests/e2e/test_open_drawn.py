@@ -397,8 +397,8 @@ def test_local_metres_wait_for_the_check_and_only_their_tab_says_so(drawn):
     pg.wait_for_function("window.__sv.state().starting === null", timeout=60000)
 
 
-@pytest.mark.parametrize("lang,words", [("en", "The run could not be checked: its tabs were made from the signals' names. Open the file again to try once more."),
-                                        ("he", "לא הצלחתי לבדוק את הריצה: הלשוניות נבנו לפי שמות הסיגנלים. פתחו את הקובץ שוב כדי לנסות שוב.")])
+@pytest.mark.parametrize("lang,words", [("en", "The run could not be checked: its tabs were made from the signals' names. Close the file and open it to try once more."),
+                                        ("he", "לא הצלחתי לבדוק את הריצה: הלשוניות נבנו לפי שמות הסיגנלים. סגרו את הקובץ ופתחו אותו כדי לנסות שוב.")])
 def test_a_check_that_could_not_be_made_is_said(drawn, lang, words):
     pg = drawn
     pg.evaluate("(l) => window.__sv.setState({ lang: l })", lang)

@@ -2,6 +2,11 @@
 
 ## Next – unreleased
 
+- **A run opens on its map at once.** The map no longer waits for the check of its navigation, guidance and control: it is drawn in about a second, the screen says that the run is being checked, and the answer is put on the same map when it comes.
+  What you changed on the map meanwhile stays. The check itself is worked out once instead of three or four times, so everything is ready sooner too. A check that could not be made is said.
+- **Settings ▸ Work ▸ When a file opens** has a third choice, *Only a view that fits*: a file that no view fits opens on the empty plot, with no quick look.
+- **Fixed:** a file's path pasted into *Open files* opens at Enter, also with the quotes Windows' *Copy as path* puts around it; it used to say *Folder not found*. *Show it*, on a plain file opened beside a run, did nothing.
+
 ## 1.65.1 – 2026-12-30
 
 **Highlights:** In Sweeps each thing is set in one place: a pasted line shows only the command and how one run will look, and the variables' values and roles are given in *Columns and goal*.

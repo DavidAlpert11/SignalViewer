@@ -1,7 +1,7 @@
 {
  "files in circles, backend": 0,
  "files in circles, frontend": 21,
- "imports hidden in functions, backend": 1667,
+ "imports hidden in functions, backend": 1661,
  "functions over 100 lines, backend": 85,
  "files over 1000 lines": 42,
  "svcore needs app": 0
