@@ -1,0 +1,77 @@
+# The tests measured anew, by hand: `gh workflow run measure --ref BRANCH`, at the end of a round or when `python tools/layers.py check` says so.
+# tools/make_test_map.py (the whole backend with coverage: the layers, the map and the backend's seconds) beside the whole browser suite,
+# whose seconds are then put in (tools/layers.py times e2e). The artifact "test-measure" holds tools/test_layers.json and test_map.json:
+# download it over tools/, read the diff, commit. Nothing is committed here.
+name: measure
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ui:
+    uses: ./.github/workflows/ui.yml
+
+  e2e:
+    needs: ui
+    uses: ./.github/workflows/e2e.yml
+
+  backend:
+    needs: ui
+    runs-on: ubuntu-22.04
+    timeout-minutes: 350        # GitHub stops a job at 6 hours
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - uses: actions/download-artifact@v7
+        with: { name: ui, path: frontend/dist }
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt -r requirements-dev.txt
+      - name: One recorded run of the whole backend
+        run: python tools/make_test_map.py -n "$(nproc)" --keep "$RUNNER_TEMP/map"      # a red test does not stop it: it is in the log
+      - uses: actions/upload-artifact@v6
+        with:
+          name: test-measure-backend
+          path: |
+            tools/test_layers.json
+            tools/test_map.json
+          retention-days: 7
+          if-no-files-found: error
+
+  result:
+    needs: [backend, e2e]
+    if: ${{ !cancelled() && needs.backend.result == 'success' }}       # a red browser test still has its time
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v7
+        with: { name: test-measure-backend, path: tools }
+      - uses: actions/download-artifact@v7
+        with: { pattern: "e2e-times-*", path: e2e-times }
+      - name: The browser tests' seconds, and the check
+        run: |
+          python tools/layers.py times e2e e2e-times
+          python tools/layers.py check
+      - uses: actions/upload-artifact@v6
+        with:
+          name: test-measure
+          path: |
+            tools/test_layers.json
+            tools/test_map.json
+          retention-days: 30
+          if-no-files-found: error

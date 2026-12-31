@@ -43,6 +43,9 @@ A test must pass beside any other and in any order: no fixed port, no file outsi
 **On GitHub, by hand:** `gh workflow run os-check -f os=windows-latest -f tests="backend/tests/test_x.py"` (some tests on one system, minutes;
 no tests: all, in four parts), `gh workflow run nightly --ref BRANCH` (everything), `gh workflow run build --ref BRANCH` (the packages too;
 publishes nothing). The jobs live once, in `ui / checks / tests / e2e / site .yml`; the others call them.
+**The whole check, Linux only** (at least once a session; 15 jobs): `gh workflow run ci --ref BRANCH -f full=true`.
+**The tests measured anew:** `gh workflow run measure --ref BRANCH`; `gh run download RUN -n test-measure -D tools`, read the diff (the core's lines must not drop: its budget is in seconds, and
+those runners are about 3x slower than the machine the 1.65 measure ran on), commit.
 
 ## 3. The e2e files that touch the change
 
