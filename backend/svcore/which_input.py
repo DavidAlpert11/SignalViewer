@@ -425,6 +425,7 @@ def _side(p: Plan, side: str) -> Dict[str, Any]:
 class Going:
     stop: threading.Event = field(default_factory=threading.Event)
     count: int = 0
+    pair: Dict[str, Any] = field(default_factory=dict)      # {a, b}: the two runs asked about
     before: int = 0                              # runs of the batches that ended
     record: Optional[Dict[str, Any]] = None
     error: str = ""
@@ -448,7 +449,7 @@ def status(s: studies.Study) -> Optional[Dict[str, Any]]:
         return None
     now = recorded.status(s) if not g.ended else None
     done = g.before + (now["done"] + now["failed"] if now and now["running"] else 0)
-    return {"running": not g.ended, "count": g.count, "done": min(done, g.count), "record": g.record, "error": g.error}
+    return {**g.pair, "running": not g.ended, "count": g.count, "done": min(done, g.count), "record": g.record, "error": g.error}
 
 
 def stop(s: studies.Study) -> bool:
@@ -489,7 +490,7 @@ def _begin(s: studies.Study, p: Plan) -> Going:
     if recorded.running(s) or loop.busy(s) or L.running(s):
         raise recorded.RecordError("running")
     loop.refuse_other(s)
-    g = Going(count=shown(s, p)["count"])
+    g = Going(count=shown(s, p)["count"], pair={"a": _side(p, "a"), "b": _side(p, "b")})
     _GOING[recorded._key(s)] = g
     return g
 

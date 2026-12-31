@@ -20,7 +20,7 @@ export interface WhyAnswer {
   id: string; when: string; output: string; state: string; a: Side; b: Side; said: Words; proofs: Proof[]; ran?: number;
   answer?: { unexplained: number; verdict: string } | null;
 }
-export interface WhyNow { running: boolean; count: number; done: number; record: WhyAnswer | null; error: string }
+export interface WhyNow { a: Side; b: Side; running: boolean; count: number; done: number; record: WhyAnswer | null; error: string }
 interface Status { now: WhyNow | null; answers: WhyAnswer[] }
 
 const reqOf = () => ({ study_path: useStudyPanel.getState().path });
@@ -35,6 +35,13 @@ export const whyApi = {
 export const refusalText = (t: TFn, r: Refusal): string => (`wd_err_${r.code}` in dictionaries.en
   ? t(`wd_err_${r.code}` as TKey, Object.fromEntries(Object.entries(r.args ?? {}).map(([k, v]) => [k, String(v)])))
   : whyText(t, r));
+
+/** Are these the two asked about (in either order)? Only their answer and their search are shown as theirs. */
+export function samePair(sets: SetValues[] | undefined, x: { a: { set: SetValues }; b: { set: SetValues } } | null | undefined): boolean {
+  if (!sets || sets.length !== 2 || !x) return false;
+  const is = (asked: SetValues, had: SetValues) => Object.entries(had).every(([k, v]) => k in asked && String(asked[k]) === String(v));
+  return (is(sets[0], x.a.set) && is(sets[1], x.b.set)) || (is(sets[0], x.b.set) && is(sets[1], x.a.set));
+}
 
 const useStarted = create(() => ({ n: 0 }));
 

@@ -18,7 +18,7 @@ PROGRAM = r'''
 import csv, os, sys, time
 a = sys.argv[1:]
 out, per, p = a[0], a[1], {a[i]: float(a[i + 1]) for i in range(2, len(a), 2)}
-time.sleep(float(os.environ.get("SV_WHY_SLEEP", "0.3")))
+time.sleep(float(os.environ.get("SV_WHY_SLEEP", "1")))
 miss = 2.5 * abs(p["angle"] - 45) + 2 * (p["mass"] - 2) + 1 + 0 * p["drag"]
 os.makedirs(out, exist_ok=True)
 with open(os.path.join(out, "result_%s.csv" % per), "w", newline="") as f:
@@ -78,6 +78,21 @@ def test_why_two_runs_differ(pg, tmp_path):
     assert pg.locator(".sw-flow .btn.primary:visible").count() == 1              # one black button
     panel.locator(".wd-find").click()
     pg.wait_for_selector("[data-testid=sw-differ][data-state=running] .wd-stop")
+
+    # another pair asked while it runs: it is told whose search is going, and never gets that answer as its own
+    panel.locator(".fr-back").click()
+    _tick(pg, 1, 2)
+    pg.locator(".sw-why-two").click()
+    pg.wait_for_selector("[data-testid=sw-differ][data-state=plan] .wd-other")
+    assert plain(panel.locator(".wd-other span").inner_text()) == "A search of runs 1 and 2 is going"
+    pg.wait_for_selector("[data-testid=sw-differ][data-state=plan] .wd-find", timeout=60000)
+    assert not panel.locator("[data-testid=wd-head]").count() and not panel.locator(".wd-other").count()
+    panel.locator(".fr-back").click()
+    _tick(pg, 0, 2)
+    pg.locator(".sw-why-two").click()
+    pg.wait_for_selector("[data-testid=sw-differ][data-state=plan] .wd-find")   # (asked anew: the kept one is beside)
+    pg.locator("[data-testid=sw-differ] .fr-back").click()
+    pg.locator("[data-testid=sw-why-kept] button").first.click()
     pg.wait_for_selector("[data-testid=sw-differ][data-state=done]", timeout=60000)
     head = plain(panel.locator("[data-testid=wd-head]").inner_text())
     assert head == "angle did it: 93% of the difference"

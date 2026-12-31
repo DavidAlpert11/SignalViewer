@@ -11,7 +11,7 @@ import { howLong } from "../../sweeps/roundNow";
 import { setScreen, useScreen } from "../../sweeps/screen";
 import type { Study } from "../../sweeps/state";
 import { useStudyPanel } from "../../sweeps/studyStore";
-import { findWhich, refusalText, useWhy, whyApi, type WhyAnswer, type WhyPlan } from "../../sweeps/whyDifferent";
+import { findWhich, refusalText, useWhy, samePair, whyApi, type WhyAnswer, type WhyPlan } from "../../sweeps/whyDifferent";
 import { BackToPicture } from "./Recorded";
 import { saveStudyDialog } from "./StudyPanel";
 
@@ -24,7 +24,7 @@ export default function WhyDifferent({ study }: { study: Study }) {
   const answer = asked?.id ? got?.answers.find((x) => x.id === asked.id) ?? null : null;
   const [output, setOutput] = useState("");
   const [plan, setPlan] = useState<WhyPlan | null>(null);
-  const [fresh, setFresh] = useState(false), [busy, setBusy] = useState(false);
+  const [fresh, setFresh] = useState(""), [busy, setBusy] = useState(false);
   const sets = asked?.sets ?? (answer ? [answer.a.set, answer.b.set] : undefined);
   const file = useStudyPanel((s) => s.study), key = JSON.stringify([sets, output, file?.launcher, file?.history?.length]);
   useEffect(() => {
@@ -33,14 +33,15 @@ export default function WhyDifferent({ study }: { study: Study }) {
     whyApi.plan(sets, output, study.studyTable ?? "").then((p) => { if (live) setPlan(p); }).catch(notifyError);
     return () => { live = false; };
   }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
-  const running = !!now?.running;
-  if (running && !fresh) setFresh(true);                                    // (back on the panel while it runs: its answer is shown)
-  const done = fresh && !running ? now?.record ?? null : null;
+  const mine = samePair(sets, now), pairKey = JSON.stringify(sets);
+  const running = !!now?.running && mine, other = now?.running && !mine ? now : null;
+  if (running && fresh !== pairKey) setFresh(pairKey);                      // (back on the panel while it runs: its answer is shown)
+  const done = fresh === pairKey && mine && !now?.running ? now?.record ?? null : null;
   const shown = answer ?? done;
   const find = async () => {
     if (!sets) return;
     setBusy(true);
-    try { if (await findWhich(t, sets, plan?.output ?? output, study.studyTable ?? "", () => saveStudyDialog(t))) { setFresh(true); setScreen(study.tableId, { differ: { sets } }); } } catch (e) { notifyError(e); } finally { setBusy(false); }
+    try { if (await findWhich(t, sets, plan?.output ?? output, study.studyTable ?? "", () => saveStudyDialog(t))) { setFresh(pairKey); setScreen(study.tableId, { differ: { sets } }); } } catch (e) { notifyError(e); } finally { setBusy(false); }
   };
   const time = plan?.seconds && plan.seconds >= 10 ? howLong(t, plan.seconds) : "";
   return (
@@ -48,11 +49,11 @@ export default function WhyDifferent({ study }: { study: Study }) {
       <div className="fr-bar"><h2>{t("wdTitle")}</h2><span className="fr-gap" /><BackToPicture study={study} /></div>
       {running ? <div className="wd-running" role="status"><progress max={now.count} value={now.done} aria-label={t("wdRunning", { done: fmtInt(now.done, lang), count: fmtInt(now.count, lang) })} />
           <span>{t("wdRunning", { done: fmtInt(now.done, lang), count: fmtInt(now.count, lang) })}</span><button className="btn outline sm wd-stop" onClick={() => { void whyApi.stop().catch(notifyError); }}>{t("wdStop")}</button></div>
-        : shown ? <Answer study={study} x={shown} again={() => { setFresh(false); setScreen(study.tableId, { differ: { sets: [shown.a.set, shown.b.set] } }); }} />
-        : !plan ? <span className="hint">{now?.error || t("swReading")}</span>
+        : shown ? <Answer study={study} x={shown} again={() => { setFresh(""); setScreen(study.tableId, { differ: { sets: [shown.a.set, shown.b.set] } }); }} />
+        : !plan ? <span className="hint">{(mine && now?.error) || t("swReading")}</span>
         : plan.error ? <p className="sw-error">{refusalText(t, plan.error)}</p>
         : <>
-          {now?.error && fresh && <p className="sw-error">{now.error}</p>}
+          {now?.error && mine && fresh === pairKey && <p className="sw-error">{now.error}</p>}
           <label className="wd-output">{t("wdOutput")}<select data-act="wd-output" value={plan.output} onChange={(e) => setOutput(e.target.value)}>{plan.outputs.map((x) => <option key={x} value={x}>{x}</option>)}</select></label>
           <table className="sw-table wd-inputs"><thead><tr><th>{t("wdInput")}</th><th>{plan.a.run_index === null ? "A" : t("wdRun", { s: "A", n: plan.a.run_index })}</th><th>{plan.b.run_index === null ? "B" : t("wdRun", { s: "B", n: plan.b.run_index })}</th></tr></thead>
             <tbody>{plan.inputs.map((i) => <tr key={i.id}><td><bdi>{i.chance ? t("wdChance") : i.label}</bdi></td>{[i.a, i.b].map((v, k) => <td key={k} className="mono"><bdi dir="ltr">{v.map((x) => val(x as number)).join(", ")}</bdi></td>)}</tr>)}
@@ -61,7 +62,9 @@ export default function WhyDifferent({ study }: { study: Study }) {
             <p className="wd-head">{plan.said[lang === "he" ? "he" : "en"].head}</p>
             {plan.said[lang === "he" ? "he" : "en"].lines.map((x) => <p key={x}>{x}</p>)}
             <Spread study={study} plan={plan} />
-          </> : plan.refused ? <p className="sw-error">{refusalText(t, plan.refused)}</p>
+          </> : other ? <div className="fr-bar wd-other" role="status"><span>{t("wdOther", { a: other.a.run_index ?? "–", b: other.b.run_index ?? "–" })}</span>
+            <button className="btn outline sm wd-stop" onClick={() => { void whyApi.stop().catch(notifyError); }}>{t("wdStop")}</button></div>
+          : plan.refused ? <p className="sw-error">{refusalText(t, plan.refused)}</p>
             : <div className="fr-bar"><button className="btn primary sw-main-act wd-find" disabled={busy} onClick={() => { void find(); }}>{t("wdFind", { n: fmtInt(plan.count, lang) })}</button>{time && <span className="hint">{time}</span>}</div>}
         </>}
     </section>
