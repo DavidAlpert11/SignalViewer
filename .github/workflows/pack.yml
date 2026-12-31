@@ -108,6 +108,8 @@ jobs:
           # -snl keeps the links inside the folder as links; Unix permissions (the executable bit) are kept.
           # -mf=off (BF): no filter for executables - 7-Zip's default is BCJ2 (x86, at -mx=9) or ARM64, which py7zr (the
           # app's own reader, its updates) cannot unpack: 1.57's packages listed fine and failed only at the update
+          # The longest step of macOS (100 - 260 s, the same command on the same machine 104 and 172) and it stays: measured there on 1.65.1, 154.4 MB,
+          # -md=64m is twice as fast and 1.7 % bigger, -mmt=4 1 % bigger and no faster
           (cd dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$PKG.7z" SignalViewer)
           python tools/check_7z.py "dist/$PKG.7z"        # every file unpacks with py7zr: else it is not released
 

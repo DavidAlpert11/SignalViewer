@@ -305,20 +305,3 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@release/v1
         with:
           packages-dir: dist-pypi
-
-  # TEMPORARY (agent/build-fast): the ways of 7-Zip on one macOS machine. Taken out before main
-  ways-of-7zip:
-    needs: [plan, updates-macos, all]
-    if: ${{ !cancelled() }}
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/download-artifact@v7
-        with: { pattern: "SignalViewer-*-macOS-arm64-portable", path: a, merge-multiple: true }
-      - run: |
-          brew install sevenzip >/dev/null 2>&1; sysctl hw.ncpu hw.memsize; 7zz | head -3
-          mkdir -p t && 7zz x -bso0 -bsp0 a/*.7z -ot && ls -la a && 7zz l -slt a/*.7z | grep -m1 ^Method && cd t
-          for O in "-mmt=on" "-mmt=2" "-mmt=1" "-mmt=4" "-md=64m -mmt=on" "-mmt=on"; do
-            rm -f x.7z; S=$SECONDS; /usr/bin/time -l 7zz a -t7z -mx=9 -m0=lzma2 -mf=off $O -snl -bso0 -bsp0 x.7z SignalViewer 2> t.txt
-            echo "7Z $O: $((SECONDS-S)) s, $(stat -f %z x.7z) bytes, $(7zz l -slt x.7z | grep -m1 ^Method) $(grep 'maximum resident' t.txt)"
-          done
