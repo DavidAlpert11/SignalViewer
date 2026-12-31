@@ -140,7 +140,7 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
 def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
     """What left the signal's own local movement and came back (svcore/stands_out.py): a `spike` when it is a glitch or a
     burst (a quarter of a second at most), else a `dip`. `value`: the sample farthest from the level it left. One that came
-    again and again is of one kind and says how often (`times`); at most five of it are flags, the first among them."""
+    again and again is of one kind and says how often (`times`); the first five of it are flags."""
     if len(t) < 2 or np.count_nonzero(t[1:] > t[:-1]) < 0.5 * len(t):
         return []                                            # a table of runs: its rows are no moments, and nothing jumps between them
     step = usual_step(t)
@@ -153,9 +153,8 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
             continue
         mid = sorted(like, key=lambda e: e["j"] - e["i"])[len(like) // 2]
         brief = mid["j"] - mid["i"] < 32 and (mid["j"] == mid["i"] or float(t[mid["j"]] - t[mid["i"]]) <= 0.25)
-        first = min(like, key=lambda e: e["i"])
         times = max(len(like), like[0]["times"])
-        for e in [first, *(o for o in like if o is not first)][:FLAGS_ALIKE]:
+        for e in sorted(like, key=lambda e: e["i"])[:FLAGS_ALIKE]:
             i, j = e["i"], e["j"]
             sharp = i > 0 and abs(y[i] - y[i - 1]) >= 0.6 * e["step"]
             w = max(8, (j - i) // 4)                         # (one that ramped in: its level is what it was before the way there)
