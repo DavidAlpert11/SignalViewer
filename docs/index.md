@@ -194,7 +194,7 @@ conclusion – then the plots, map and 3D on one time bar. Any browser, no insta
 
     `SignalViewer-Setup-X.Y.Z.exe` from the [latest release](https://github.com/DavidAlpert11/SignalViewer/releases/latest) –
     for your user only, no administrator rights – or the portable `.7z`
-    (Windows 11 opens it by itself; Windows 10 needs [7-Zip](https://www.7-zip.org)).
+    (Windows 11, updated since the end of 2023, opens it by itself; an older Windows needs [7-Zip](https://www.7-zip.org)).
 
 === "Linux / macOS"
 

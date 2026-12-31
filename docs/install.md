@@ -15,7 +15,7 @@ folder you choose (looking online too is your choice, off by default) - see [Upd
     - **`SignalViewer-Setup-X.Y.Z.exe`** – installs for you only, no administrator rights; Start menu,
       *Open with* for data files, an uninstaller.
     - **`…-Windows-x64-portable.7z`** – to run without installing: extract, double-click *Signal Viewer.bat*.
-      Windows 11 opens a `.7z` by itself; Windows 10 needs [7-Zip](https://www.7-zip.org) - or take the Setup.
+      Windows 11, updated since the end of 2023, opens a `.7z` by itself; an older Windows needs [7-Zip](https://www.7-zip.org) - or take the Setup.
 
 === "Linux / macOS"
 

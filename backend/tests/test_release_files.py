@@ -133,7 +133,7 @@ def test_a_preview_waits_for_the_core_and_a_release_for_everything():
     yaml = pytest.importorskip("yaml")
     doc = build_workflow.load(yaml)
     jobs = doc["jobs"]
-    assert set(jobs["preview"]["needs"]) == {"plan", "checks", "core", "pypi-build", *PACKS}
+    assert set(jobs["preview"]["needs"]) == {"plan", "checks", "core", "tex-bundle", "pypi-build", *PACKS}
     assert set(jobs["release"]["needs"]) == {"plan", "preview", "all", *(f"updates-{s}" for s in SYSTEMS)}
     assert set(jobs["pypi-publish"]["needs"]) == {"plan", "release"}
     assert jobs["preview"]["if"] == "needs.plan.outputs.publish != 'no'" and jobs["release"]["if"] == "needs.plan.outputs.publish == 'release'"

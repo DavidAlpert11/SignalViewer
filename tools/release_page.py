@@ -31,7 +31,7 @@ PREVIEW = f"""{START}
 """
 WHICH = """**Which file?**
 - **Windows:** `SignalViewer-Setup-{v}.exe` - installs for you only, no administrator rights, nothing else needed.
-- Windows without installing: `SignalViewer-{v}-Windows-x64-portable.7z` - extract, double-click *Signal Viewer.bat*. Windows 11 opens a .7z by itself; Windows 10 needs [7-Zip](https://www.7-zip.org) - or take the Setup.
+- Windows without installing: `SignalViewer-{v}-Windows-x64-portable.7z` - extract, double-click *Signal Viewer.bat*. Windows 11, updated since the end of 2023, opens a .7z by itself; an older Windows needs [7-Zip](https://www.7-zip.org) - or take the Setup.
 - **Python:** `pip install signalviewer` (or the `.whl` here), then `signalviewer` starts the app; `signalviewer-cli` and `import signalviewer` read files from scripts.
 - **Linux / macOS:** the `-portable.7z` for your system - extract and run `SignalViewer/SignalViewer` (macOS: see *Known limitations* in the docs, docs/limitations.md, the first time).
 

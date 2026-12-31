@@ -43,12 +43,12 @@ git push origin --delete <each old branch>          # first check: git rev-list 
 ```
 
    He may also make the tag on GitHub's site (*Draft a new release* > *Publish*, his usual way): the empty page becomes the preview by itself
-   (since 1.65.1; the build of 1.65.0 refused it). Until then, a quarter of an hour, that page is *Latest* with no files.
+   (since 1.65.1; the build of 1.65.0 refused it). Until then, ten minutes, that page is *Latest* with no files.
 
 10. **What the tag's build does by itself (TST-1, owner 2026-12-27) - tell him:**
-    - **After about 15 minutes: a preview.** The packages open and the core tests passed: the page *Signal Viewer X.Y.Z (preview)* stands on
+    - **After about 10 minutes: a preview.** The packages open and the core tests passed: the page *Signal Viewer X.Y.Z (preview)* stands on
       GitHub, marked *Pre-release*, with every file. He may share its link. No installed copy is offered it (no `latest.json`).
-    - **After about 45 minutes, all green: the release.** The same files - nothing is built again -, `latest.json` (and `.sig`) made then, the
+    - **After about 16 minutes (start no `ci` beside it: GitHub runs 20 jobs at once), all green: the release.** The same files - nothing is built again -, `latest.json` (and `.sig`) made then, the
       word preview gone, *Latest*, PyPI. **There is no draft to publish any more.** From that minute the online check offers the version.
     - **Red: it stays a preview**, and GitHub mails him. A job that failed by chance (the network, a runner): *Re-run failed jobs* on the run's
       page - the same files go on from there. A real fault: fix on main and a **new number** (X.Y.Z+1); never move the tag: the page
