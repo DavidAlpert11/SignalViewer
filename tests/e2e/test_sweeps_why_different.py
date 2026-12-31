@@ -86,7 +86,6 @@ def test_why_two_runs_differ(pg, tmp_path):
     assert shares == {"angle": "93%", "mass": "7%", "drag": "0%", "unexplained": "0%"}
     proofs = plain(panel.locator(".wd-proofs").inner_text())
     assert "A with only angle changed" in proofs and "B with angle put back" in proofs
-    pg.screenshot(path="/tmp/send/why_en.png")
     assert json.loads(path.read_text())["why_different"][0]["answer"]["named"] == ["angle"]
 
     # opened again: the study keeps it, one press away
@@ -106,7 +105,6 @@ def test_why_two_runs_differ(pg, tmp_path):
     pg.wait_for_selector("[data-testid=sw-differ] .wd-record")
     assert plain(panel.locator(".wd-head").inner_text()) == "Only mass differs: 2 in A, 3 in B"
     assert not panel.locator(".wd-find").count()
-    pg.screenshot(path="/tmp/why_one.png")
 
     # in Hebrew: the kept answer again
     pg.locator("[data-testid=sw-differ] .fr-back").click()
@@ -115,4 +113,3 @@ def test_why_two_runs_differ(pg, tmp_path):
     pg.evaluate("() => window.__sv.setState({ lang: 'he' })")
     pg.wait_for_function("document.documentElement.dir === 'rtl'")
     assert plain(panel.locator("[data-testid=wd-head]").inner_text()) == "angle גרם לזה: 93% מההבדל"
-    pg.screenshot(path="/tmp/send/why_he.png")
