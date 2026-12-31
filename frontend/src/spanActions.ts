@@ -6,14 +6,7 @@ import { translate } from "./i18n";
 import { momentText } from "./moment";
 import { openWhatChanged } from "./investigation";
 import { listRecordings } from "./recordings";
-import { askWhereElse } from "./whereElse";
-
-/** The span between the two cursors, ordered; null with fewer than two cursors or none between them. */
-export function cursorSpan(): { a: number; b: number } | null {
-  const c = useApp.getState().cursor;
-  if (!c.on || !c.dual || c.t1 === null || c.t2 === null || c.t1 === c.t2) return null;
-  return { a: Math.min(c.t1, c.t2), b: Math.max(c.t1, c.t2) };
-}
+import { askWhereElse, cursorSpan } from "./whereElse";
 
 /** ANB F8: the plot's lines (not states), and the two of them picked (Ctrl+clicked chips; else the plot's own two). */
 function plotLines(plotId: string): { lines: string[]; two: string[] | null; one: string | null } {

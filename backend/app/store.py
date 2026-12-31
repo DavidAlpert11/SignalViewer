@@ -17,6 +17,7 @@ from typing import Dict, Iterator, List, Optional, Sequence, Set, Tuple
 import numpy as np
 
 from svcore.moving import vehicle_of
+from svcore import shape as sh
 from svcore.naming import SignalNameError, resolve_signal_name
 from svcore import memory
 from svcore.palette import TRACE_COLORS
@@ -608,7 +609,6 @@ class Store:
     def places(self, sig: str, a: float, b: float, shape: Optional[dict] = None) -> dict:
         """flagship 3: {shape, places: [{rid, sig, a, b, r, self}], skipped: [{rid, code}]} - or {code} when there is nothing
         to look for (state, flat, short, gaps). The marked stretch itself comes first (self), then the most alike."""
-        from svcore import shape as sh
         rid, name = sig.split("/", 1)
         try:
             if rid != DERIVED_ID and self.is_state(sig):

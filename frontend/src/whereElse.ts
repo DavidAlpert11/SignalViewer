@@ -5,7 +5,6 @@
 import { api, type FoundPlace } from "./api";
 import { evaluateAll, saveCondition } from "./conditions";
 import { translate, type TKey } from "./i18n";
-import { cursorSpan } from "./spanActions";
 import { actions, activeTab, useApp } from "./store";
 import type { KeptShape } from "./store/model";
 
@@ -23,6 +22,13 @@ export interface WhereElse {
   skipped?: { rid: string; code: string }[];
   r: number;                                 // looser - stricter
   at: number;                                // the place stepped to, among the shown ones (0: the marked one)
+}
+
+/** The span between the two cursors, ordered; null with fewer than two cursors or none between them. */
+export function cursorSpan(): { a: number; b: number } | null {
+  const c = useApp.getState().cursor;
+  if (!c.on || !c.dual || c.t1 === null || c.t2 === null || c.t1 === c.t2) return null;
+  return { a: Math.min(c.t1, c.t2), b: Math.max(c.t1, c.t2) };
 }
 
 /** The places at this strictness - the marked one first and always. */

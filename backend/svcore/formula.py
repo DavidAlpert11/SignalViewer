@@ -25,6 +25,7 @@ from typing import Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
+from svcore import shape as sh
 from svcore.ops import FilterError, apply_filter, cumulative_trapezoid, moving_average, on_updates
 
 
@@ -123,7 +124,6 @@ def _funcs(t: np.ndarray, nan: str = "propagate", shapes: Optional[Mapping[str, 
         return np.asarray(a, dtype=np.float64) % 360.0
 
     def like(x, name):
-        from svcore import shape as sh
         kept = (shapes or {}).get(name)
         if kept is None:
             raise FormulaError(f'like(): there is no kept shape named "{name}" here.')
