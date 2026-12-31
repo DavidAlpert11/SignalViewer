@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { actions, activeTab, useApp, type MenuItem } from "../store";
 import { useT } from "../i18n";
 import { Icon } from "../icons";
@@ -79,10 +79,17 @@ export function ContextMenu() {
   const [pos, setPos] = useState({ x: 0, y: 0 });
   const [sub, setSub] = useState<number | null>(null);       // the open submenu (T21b)
   const [subFlip, setSubFlip] = useState({ side: false, up: 0 });
-  useEffect(() => { setSub(null); }, [menu]);
+  // where it stands is settled before it is seen (layout effects): it was drawn in the corner, or where the last one was, and then jumped -
+  // under a quick hand, or on a slow computer, the row that was pressed was not there any more
+  useLayoutEffect(() => {
+    setSub(null);
+    if (!menu) return;
+    const el = ref.current, w = el?.offsetWidth ?? 220, h = el?.offsetHeight ?? 200;      // kept inside the window
+    setPos({ x: Math.min(menu.x, window.innerWidth - w - 8), y: Math.min(menu.y, window.innerHeight - h - 8) });
+  }, [menu]);
   useAway(() => [ref.current], closeMenu, !!menu, true);
   // a submenu that would leave the window opens on the other side / higher
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = subRef.current;
     if (sub === null || !el) { setSubFlip({ side: false, up: 0 }); return; }
     // where it would be on its usual side, from its item (WC: measured where it was drawn, a submenu opened after a
@@ -97,12 +104,8 @@ export function ContextMenu() {
     const at = document.activeElement as HTMLElement | null;
     const opener = at && at !== document.body ? { el: at, kb: keyboardFocused(at) } : null;
     window.addEventListener("blur", closeMenu);
-    // keep inside the window
-    const el = ref.current;
-    const w = el?.offsetWidth ?? 220, h = el?.offsetHeight ?? 200;
-    setPos({ x: Math.min(menu.x, window.innerWidth - w - 8), y: Math.min(menu.y, window.innerHeight - h - 8) });
     // FI 14: the keyboard in the menu at once - its first item focused, the arrows move from there
-    el?.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true });
+    ref.current?.querySelector<HTMLElement>(ITEM)?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener("blur", closeMenu);
       window.setTimeout(() => giveFocusBack(opener), 0);          // (after the Enter that chose an item: it must not press the opener)
