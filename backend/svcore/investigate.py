@@ -353,7 +353,8 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
     notes: List[dict] = []                               # NC-3: what it holds that is no fault (svcore/worth_knowing.py)
     held: list = []
     own_units = getattr(r, "_flightlog", None) is None and not str(r.file_path or "").lower().endswith((".nmea", ".bin", ".tlog", ".ulg", ".mcap"))
-    flags += ov.gaps(np.asarray(r.time) + float(r.time_offset or 0))
+    off = float(r.time_offset or 0)
+    flags += ov.gaps(np.asarray(r.time) + off if off else r.time)
     scanned = 0
 
     def went_on(name: str, at: float) -> bool:
@@ -379,7 +380,9 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
         flags += [{**f, "step": step} for f in got]
         if not discrete:
             ok = np.isfinite(y) & np.isfinite(t)
-            tt, yy = np.asarray(t, float)[ok], np.asarray(y, float)[ok]
+            tt, yy = np.asarray(t, float), np.asarray(y, float)
+            if not ok.all():
+                tt, yy = tt[ok], yy[ok]
             per = wraps(n, yy)                           # a heading that passes north did not change its level
             lv = wk.level_change(tt, np.unwrap(yy, period=per) if per else yy)
             if lv and per and yy.min() >= 0:
@@ -391,6 +394,7 @@ def overview(src: Source, r, run_id: str, rows: Optional[List[str]] = None, wide
                 unit = src.unit(f"{run_id}/{n}") or units.unit_of(n)
                 if unit:
                     held.append((n, unit, tt, yy))
+            del tt, yy
     notes = sorted(notes, key=lambda x: -x["score"])[:5]
     for p in wk.two_units(held):
         notes.append({"kind": "units", "signal": p["a"], "other": p["b"], "unitA": p["unitA"], "unitB": p["unitB"], "a": None, "b": None})

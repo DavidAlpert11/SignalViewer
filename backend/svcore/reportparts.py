@@ -176,7 +176,9 @@ def _f(a) -> np.ndarray:
 def span(y: np.ndarray) -> float:
     """How much a signal moves: the 1st-to-99th percentile span (one spike does not set it); a flat signal: its
     size, else 1."""
-    y = y[np.isfinite(y)]
+    ok = np.isfinite(y)
+    if not ok.all():
+        y = y[ok]
     if not len(y):
         return 1.0
     lo, hi = np.percentile(y, [1, 99])                   # one partition for both (the same two numbers)

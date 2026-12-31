@@ -84,12 +84,12 @@ def _returns(y: np.ndarray, i: int, j: int, side: int, least: float) -> bool:
     return any(a * b > 0 and min(abs(a), abs(b)) > max(least, 0.55 * max(abs(a), abs(b))) for a, b in zip(*ways))
 
 
-def _apply(y: np.ndarray, w: np.ndarray, run: Optional[np.ndarray] = None) -> np.ndarray:
+def _apply(y: np.ndarray, w: np.ndarray) -> np.ndarray:
     """The weighted sum at every place the weights fit: len(y) - len(w) + 1 values. Weights that are level in a few
     stretches (flat sides, the usual choice on noise) are taken from a running sum: a long recording is mostly this."""
     turns = np.flatnonzero(np.abs(np.diff(w)) > 1e-9 * np.abs(w).max()) + 1 if len(y) > 200_000 // 4 else None
     if turns is not None and len(turns) <= 6:
-        c = _running(y) if run is None else run
+        c = _running(y)
         n, edges = len(y) - len(w) + 1, np.r_[0, turns, len(w)]
         out = np.zeros(n)
         for a, b in zip(edges[:-1], edges[1:]):
@@ -132,8 +132,8 @@ class _Left:
     """What one prediction leaves, over the whole signal, block by block: each value against the usual spread - the whole
     signal's, or that of the stretch around it where that is noisier."""
 
-    def __init__(self, y: np.ndarray, holes: np.ndarray, chosen: Chosen, least: float, run: np.ndarray):
-        self.y, self.holes, self.run = y, holes, run
+    def __init__(self, y: np.ndarray, holes: np.ndarray, chosen: Chosen, least: float):
+        self.y, self.holes = y, holes
         self.w, self.mid, self.sigma, self.tails = chosen
         self.floor = max(self.sigma, least / 50.0)
 
@@ -142,7 +142,7 @@ class _Left:
         n, m = len(self.y), len(self.w)
         at, size, z = [], [], []
         for a in range(0, n - m + 1, BLOCK):
-            v = _apply(self.y[a:a + BLOCK + m - 1], self.w, self.run[a:a + BLOCK + m]) - self.mid
+            v = _apply(self.y[a:a + BLOCK + m - 1], self.w) - self.mid
             if not len(v):
                 break
             sig = np.full(len(v), self.floor)
@@ -231,14 +231,13 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
     parts = [y] if n <= k * size else [y[a:a + size] for a in np.linspace(0, n - size, k).astype(int)]
     bar = math.sqrt(2 * math.log(n)) + BAR                    # noise alone, over every place and length, stays under it
     longest = int(LONGEST * n)
-    run = _running(y)                                        # (once for the signal: every flat prediction reads it)
     found: List[Tuple[float, int, int, float, int]] = []     # (spreads, first, last, size, how far its prediction looked)
     jumps_at, jumps = np.zeros(0, int), np.zeros(0)
 
     chosen = _choose(parts, [_edge(p, s) for p, s in EDGES if 2 * s < n])
     if chosen is not None and chosen[2] >= 0:
         half = len(chosen[0]) // 2
-        at, v, z = _Left(y, holes, chosen, least, run).over(bar - 1.2)
+        at, v, z = _Left(y, holes, chosen, least).over(bar - 1.2)
         big = np.abs(v) >= least
         at, v, z = at[big] + half, v[big], z[big]             # at[]: the first sample after the jump
         keep = _peaks(at, z, half, len(at))
@@ -270,7 +269,7 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         if chosen is None:
             return []
         side = (len(chosen[0]) - length) // 2
-        at, v, z = _Left(y, holes, chosen, least, run).over(bar)
+        at, v, z = _Left(y, holes, chosen, least).over(bar)
         z = z / chosen[3]
         big = (np.abs(v) >= least) & (z > bar)
         at, v, z = at[big] + side, v[big], z[big]

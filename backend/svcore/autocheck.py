@@ -119,11 +119,12 @@ def nonfinite(name: str, t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any
 
 def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = DEFAULTS) -> Optional[Dict[str, Any]]:
     ok = np.isfinite(y) & np.isfinite(t)
-    t, y = t[ok], y[ok]
+    if not ok.all():                                           # (a long recording is not held twice)
+        t, y = t[ok], y[ok]
     if len(t) < 64:
         return None
     dur = float(t[-1] - t[0])
-    if dur <= 0 or np.mean(np.diff(y) != 0) < 0.5:             # held values (a setpoint, a counter): not a sensor
+    if dur <= 0 or np.mean(y[1:] != y[:-1]) < 0.5:            # held values (a setpoint, a counter): not a sensor
         return None
     if len(np.unique(y[:4096])) <= 2 and len(np.unique(y)) <= 2:   # two values (a flag, a heartbeat bit, a relay):
         return None                                            # a state that toggles, not a signal that oscillates

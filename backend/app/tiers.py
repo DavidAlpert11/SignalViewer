@@ -48,12 +48,19 @@ def _of_signal(m, q: Dict[str, Any]) -> Optional[float]:
     raw = m.store.signal("%s/%s" % (m.rid, q["signals"][-1]))
     t, y = np.asarray(raw[0], dtype=np.float64), np.asarray(raw[1], dtype=np.float64)
     ok = np.isfinite(y)
-    t, y = t[ok], y[ok]
+    if not ok.all():                                     # (a long recording is not held twice)
+        t, y = t[ok], y[ok]
     on = (t >= q["t0"] - 1e-9) & (t <= q["t1"] + 1e-9)
     if not on.any() or on.all():
         return None
-    d = np.abs(y - np.median(y[~on]))
-    return float(d[on].max()) / _usual(d, on, 0.05 * float(np.ptp(y[~on])))
+    rest = y[~on]                                         # (one copy, worked in place: the order of its values does not matter)
+    level = 0.05 * float(np.ptp(rest))
+    mid = np.median(rest, overwrite_input=True)
+    rest -= mid
+    np.abs(rest, out=rest)
+    usual = max(float(np.median(rest, overwrite_input=True)), level / 20.0, 1e-12)        # as _usual
+    del rest
+    return float(np.max(np.abs(y[on] - mid))) / usual
 
 
 def _error(c: Dict[str, Any]) -> np.ndarray:

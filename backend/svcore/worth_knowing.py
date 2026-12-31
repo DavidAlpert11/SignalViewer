@@ -25,7 +25,8 @@ def level_change(t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any]]:
         return None                                        # coarse that a slow drift is one step of it
     k = max(3, n // BLOCKS)
     m = n // k
-    med = np.median(y[:m * k].reshape(m, k), axis=1)
+    some = max(1, (1 << 20) // k)                          # blocks at a time: the middles are the same, the copy is small
+    med = np.concatenate([np.median(y[a * k:min(a + some, m) * k].reshape(-1, k), axis=1) for a in range(0, m, some)])
     d = np.abs(med[2:] - med[:-2])                         # over two blocks: the change may fall inside one
     i = int(np.argmax(d))
     size = float(d[i])
@@ -49,7 +50,8 @@ def level_change(t: np.ndarray, y: np.ndarray) -> Optional[Dict[str, Any]]:
     stay = np.flatnonzero(~past)
     at = lo + (int(stay[-1]) + 1 if len(stay) else 0)
     # the moment it left its first level, not the middle of the way
-    noise = max(3 * float(np.median(np.abs(ya - np.median(ya)))) * 1.4826, 0.05 * jump)
+    off = ya - np.median(ya)
+    noise = max(3 * float(np.median(np.abs(off, out=off), overwrite_input=True)) * 1.4826, 0.05 * jump)
     while at > lo and abs(y[at - 1] - la) > noise:
         at -= 1
     at = min(at, n - 1)

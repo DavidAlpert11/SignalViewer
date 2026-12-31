@@ -15,7 +15,7 @@ import numpy as np
 
 from svcore import stands_out
 from svcore.frozen import frozen
-from svcore.holes import holes
+from svcore.holes import holes, usual_step
 
 PHASE_NAMES = re.compile(r"(^|[._ ])(mode|flight_?mode|phase|state|stage|fm)$", re.I)
 MAX_FLAGS = 30
@@ -81,30 +81,37 @@ def _runs(mask: np.ndarray) -> List[Tuple[int, int]]:
 def scan(name: str, t, y, discrete: bool) -> List[dict]:
     t, y = np.asarray(t, float), np.asarray(y, float)
     ok = np.isfinite(y)
+    every = bool(ok.all())                               # (a long recording is not held twice)
     if ok.sum() < 20:
         return []
     dur = float(t[-1] - t[0]) if len(t) > 1 else 0.0
-    every = bool(ok.all())
-    yy = y if every else y[ok]                            # (a long recording is not held twice)
+    yy = y if every else y[ok]
     lo, hi = float(yy.min()), float(yy.max())
     if hi == lo or discrete:
         return []
     # US-1: a stretch with no samples is a gap (gaps()), not a held value - the same value on both sides of it does
     # not join into one stretch, and the time without samples is not counted
-    hole = np.isin(t, [g["b"] for g in gaps(t)])
+    hole = np.zeros(len(t), dtype=bool)
+    ends = [g["b"] for g in gaps(t)]
+    for a, b in zip(np.searchsorted(t, ends, "left"), np.searchsorted(t, ends, "right")):
+        hole[a:b] = True
+    tk, hk = (t, hole) if every else (t[ok], hole[ok])
     # NC-2: a sensor that froze (also a coarse one, that repeats its last reading often - and to the recording's very end)
     froze: List[dict] = [{"kind": "stuck", "signal": name, "a": g["a"], "b": g["b"], "value": g["value"], "score": g["b"] - g["a"],
-                          "end": g["end"], **({"period": g["period"]} if g["period"] else {})} for g in frozen(t[ok], yy, hole[ok])]
+                          "end": g["end"], **({"period": g["period"]} if g["period"] else {})} for g in frozen(tk, yy, hk)]
     # only signals that normally move from sample to sample (a sensor, an actuator output): a held set
     # point, a stick at centre or a counter holding a value is normal, not a frozen sensor
-    moving = np.diff(yy) != 0
+    moving = yy[1:] != yy[:-1]
     if moving.mean() < 0.8:
         return froze
     flags: List[dict] = list(froze)
     t0, t1 = float(t[0]), float(t[-1])
     inside = lambda a, b: a > t0 + 0.05 * dur and b < t1 - 0.05 * dur        # noqa: E731 - not the run's ends (ground, idle)
     # stuck: exactly the same value for max(2 s, 5% of the run), not at its limits (that is "saturated")
-    same = np.r_[False, np.diff(y) == 0] & ok & ~hole
+    same = np.zeros(len(y), dtype=bool)
+    same[1:] = y[1:] == y[:-1]
+    same &= ok
+    same[hole] = False
     for a, b in _runs(same):
         a0 = max(0, a - 1)
         # it holds until the sample that differs - or until its last sample before a hole
@@ -125,15 +132,15 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             ta, tb = float(t[a]), float(t[min(b, len(t) - 1)])
             if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb) and not turning(y, a, b, float(edge)):
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
-    return flags + _away(name, t if every else t[ok], yy, inside)
+    del ok, hole, hk, moving, same                        # (the finder works on the signal: what was read above is not kept beside it)
+    return flags + _away(name, tk, yy, inside)
 
 
 def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
     """What left the signal's own local movement and came back (svcore/stands_out.py): a `spike` when it is a glitch or a
     burst (a quarter of a second at most), else a `dip`. `value`: the sample farthest from the level it left."""
-    steps = np.diff(t)
-    step = float(np.median(steps)) if len(steps) else 0.0
-    far = np.flatnonzero(steps > max(8 * step, 0.5)) + 1 if step > 0 else np.zeros(0, int)
+    step = usual_step(t) if len(t) > 1 else 0.0
+    far = np.flatnonzero(np.diff(t) > max(8 * step, 0.5)) + 1 if step > 0 else np.zeros(0, int)
     out: List[dict] = []
     found = stands_out.events(y, far)                        # the strongest first
     for e in sorted(found, key=lambda e: e["i"]):
@@ -182,8 +189,9 @@ def turning(y: np.ndarray, a: int, b: int, edge: float, near: float = 0.0) -> bo
 def gaps(t, name: str = "") -> List[dict]:
     """The pictures' own holes (svcore/holes.py), those of half a second and more."""
     t = np.asarray(t, float)
-    step = float(np.median(np.diff(t))) if len(t) > 2 else 0.0
-    return [{"kind": "gap", "signal": name, "a": float(a), "b": float(b), "score": float((b - a) / step)} for a, b in holes(t) if b - a > 0.5]
+    found = [(a, b) for a, b in holes(t) if b - a > 0.5]
+    step = usual_step(t) if found and len(t) > 2 else 0.0
+    return [{"kind": "gap", "signal": name, "a": float(a), "b": float(b), "score": float((b - a) / step)} for a, b in found]
 
 
 def together(flags: List[dict]) -> List[dict]:
