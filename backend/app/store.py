@@ -595,7 +595,32 @@ class Store:
                           runs=list(self.order), derived_run=DERIVED_ID, end=end, span=span,
                           version=self.version, unit=self.unit_shown,
                           shapes=self.shapes, own=lambda sid: (*self.own_signal(sid), self.file_unit(sid)), parts=lambda rid: list(self.groups[rid]["members"]) if rid in self.groups else [],
-                          clock=lambda rid: getattr(self.runs[rid].run, "time_source", None) if rid in self.runs else None)
+                          clock=lambda rid: getattr(self.runs[rid].run, "time_source", None) if rid in self.runs else None,
+                          made=lambda sid: list(d.sources) if (d := self._recipe(sid)) else None, remade=self.remade, clock_of=self._whose_clock)
+
+    def _recipe(self, sig_id: str) -> Optional[DerivedDef]:
+        return self.derived.get(sig_id.partition("/")[2]) if sig_id.startswith(DERIVED_ID + "/") else None
+
+    def remade(self, sig_id: str, instead: Dict[str, Tuple[np.ndarray, np.ndarray]]) -> Tuple[np.ndarray, np.ndarray]:
+        """A made signal worked out again with other values for some of its sources; nothing is kept. KeyError: it is not made."""
+        d = self._recipe(sig_id)
+        if d is None:
+            raise KeyError(sig_id)
+        with self._one_moment():
+            made = compute(d.op, [instead[s] if s in instead else self.signal(s) for s in d.sources], d.params, [self.is_state(s) for s in d.sources], {})
+            spec = self.transforms.get(sig_id)
+            return apply_transform(made[0], made[1], spec, self._ref_reader(sig_id)) if spec and set(spec) - {"unit"} else made
+
+    def _whose_clock(self, sig_id: str) -> str:
+        """Whose clock a signal's times are on: its file's, its joined recording's (its files were lined up when they were joined), a made one's sources'."""
+        seen: Set[str] = set()
+        d = self._recipe(sig_id)
+        while d and d.sources and sig_id not in seen:
+            seen.add(sig_id)
+            sig_id = d.sources[0]
+            d = self._recipe(sig_id)
+        rid = sig_id.partition("/")[0]
+        return next(iter(self.groups_of([rid])), rid)
 
     def evaluate_condition(self, text: str, exit_text: str = "", min_dur: float = 0.0, merge_gap: float = 0.0,
                            run_ids: Optional[List[str]] = None, shapes: Optional[Dict[str, dict]] = None) -> Dict[str, dict]:

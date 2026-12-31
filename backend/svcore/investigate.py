@@ -41,6 +41,11 @@ class Source:
     clock: Callable[[str], Optional[str]] = lambda _rid: None
     shapes: Dict[str, dict] = field(default_factory=dict)          # the kept shapes like() looks for, by name
     own: Optional[Callable[[str], tuple]] = None   # (t, y, unit) of a signal in its file's own values: what like() reads
+    # svcore/jump_here.py: the signals a made signal is made of (None: it is not made); its (t, y) worked out again with some of them replaced;
+    # and whose clock a signal's times are on (two files' may differ)
+    made: Optional[Callable[[str], Optional[List[str]]]] = None
+    remade: Optional[Callable[[str, Dict[str, Tuple[np.ndarray, np.ndarray]]], Tuple[np.ndarray, np.ndarray]]] = None
+    clock_of: Callable[[str], str] = lambda sid: sid.partition("/")[0]
 
 
 class InvestigateError(ValueError):

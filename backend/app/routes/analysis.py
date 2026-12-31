@@ -889,6 +889,27 @@ def first_change_route(req: FirstChangeRequest):
         fail(e.status, str(e))
 
 
+class JumpHereRequest(BaseModel):
+    signal: str                   # the one asked about
+    a: float
+    b: float
+    at: Optional[float] = None    # the moment pointed at, of several jumps in the stretch
+    sigs: List[str] = []
+    runs: List[str] = []
+
+
+@router.post("/api/jumphere")
+def jump_here_route(req: JumpHereRequest):
+    """Why did this signal jump here: its jump, and the other signals in the order they moved, as far as the times are known (svcore/jump_here.py)."""
+    from svcore.jump_here import Asked, why_here
+    if req.b <= req.a:
+        fail(400, "Put both cursors around the jump (the second after the first).")
+    try:
+        return why_here(store._source(), Asked(**req.model_dump()))
+    except KeyError:
+        fail(404, "The signal asked about is no longer open.")
+
+
 class SuggestConditionRequest(BaseModel):
     a: float
     b: float
