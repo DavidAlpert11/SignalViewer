@@ -54,6 +54,7 @@ jobs:
     with:
       systems: '["ubuntu-22.04"]'
       python: ${{ matrix.python }}
+      parts: ${{ inputs.full && '["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]' || '["1/4", "2/4", "3/4", "4/4"]' }}      # 6 + 12 browser parts: GitHub runs 20 at once
 
   e2e:
     needs: ui
