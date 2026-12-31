@@ -724,10 +724,6 @@ def _flags(m: _Maker) -> None:
             continue                                     # 0 and 360: one place, written two ways
         per.setdefault((f["kind"], f["signal"]), []).append(f)
     for (kind, sig), fs in per.items():
-        if kind == "spike":                              # one that stays inside what the signal does all the time around it is its own noise
-            fs = [f for f in fs if _stands_out(m.store.signal(f"{m.rid}/{sig}"), f, 0.05 * m.long)]
-            if not fs:
-                continue
         f = max(fs, key=lambda q: q.get("score") or 0.0)
         if kind == "saturated" and f["b"] - f["a"] < 0.1 * m.long and not any(it["kind"] == "loop" and min(f["b"], it["t1"]) > max(f["a"], it["t0"]) for it in m.items):
             continue                                     # a moment at its end, and nothing went away for it (as _standing)
@@ -779,16 +775,6 @@ def _twins(m: _Maker, known: set, asked: set) -> set:
         if v is not None and any(abs(np.corrcoef(v, b)[0, 1]) > 0.9 for b in base):
             out.add(n)
     return out
-
-
-def _stands_out(series: Sequence[Any], f: Dict[str, Any], near: float) -> bool:
-    """Is a spike's value beyond what the signal takes around it, itself left out? (On a vibration every sample is a jump.)"""
-    t, y = np.asarray(series[0], dtype=np.float64), np.asarray(series[1], dtype=np.float64)
-    beside = np.isfinite(y) & (np.abs(t - f["a"]) <= near) & ~((t >= f["a"] - 1e-9) & (t <= f["b"] + 1e-9))
-    if beside.sum() < 20 or f.get("value") is None:
-        return True
-    lo, hi = np.percentile(y[beside], [0.5, 99.5])
-    return bool(f["value"] > hi + 0.25 * (hi - lo) or f["value"] < lo - 0.25 * (hi - lo))
 
 
 # said by another item, or not a departure at all
