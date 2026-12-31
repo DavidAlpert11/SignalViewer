@@ -768,7 +768,9 @@ def _twins(m: _Maker, known: set, asked: set) -> set:
         ok = np.isfinite(t) & np.isfinite(y)
         if ok.sum() < 20:
             return None
-        v = np.interp(g, t[ok], y[ok])
+        if not ok.all():                                 # (a long recording is not held twice)
+            t, y = t[ok], y[ok]
+        v = np.interp(g, t, y)
         return v if np.std(v) > 0 else None
     rest = sorted(asked - known)
     have = m.store.get(m.rid).run.signals
