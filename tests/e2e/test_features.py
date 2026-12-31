@@ -135,8 +135,18 @@ def pg(env, browser):
     page.errors = errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.env = env
+    saving = []                              # settings on their way to the app
+    page.on("request", lambda r: saving.append(r) if r.method != "GET" and r.url.endswith("/api/settings") else None)
+    for over in ("requestfinished", "requestfailed"):
+        page.on(over, lambda r: saving.remove(r) if r in saving else None)
     new_user(page)
     yield page
+    # what this test chose (Hebrew, dark) is written before the next one's settings are cleared: a slow answer wrote it after that, and the
+    # next test began in Hebrew
+    for _ in range(200):
+        if not saving or page.is_closed():
+            break
+        page.wait_for_timeout(50)
     ctx.close()
     assert not errors, errors
 
