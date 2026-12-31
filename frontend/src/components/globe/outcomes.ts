@@ -85,7 +85,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
   useEffect(() => {
     const w = widgetRef.current;
     if (!cz || !w) return;
-    const labels = w.scene.primitives.add(new cz.LabelCollection()) as import("cesium").LabelCollection;
+    const S = scene3.current, labels = w.scene.primitives.add(new cz.LabelCollection()) as import("cesium").LabelCollection;
     const marks = w.scene.primitives.add(new cz.BillboardCollection()) as import("cesium").BillboardCollection;
     const font = `600 12px ${getComputedStyle(document.body).fontFamily}`, L = useApp.getState().lang;
     const tag = (position: Cart, text: string, dy: number) => labels.add({ position, text, font, fillColor: cz.Color.WHITE, showBackground: true, backgroundColor: cz.Color.fromCssColorString("#0b1118").withAlpha(0.88),
@@ -125,7 +125,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
       ends.current.push({ t: e.t, label: said, mark: marks.add({ id: `end-${id}`, position: at, image: `data:image/svg+xml;utf8,${encodeURIComponent(endSvg(e.kind))}`, width: e.kind === "impact" ? 34 : 24, height: e.kind === "impact" ? 34 : 24, eyeOffset: new cz.Cartesian3(0, 0, -5),
         disableDepthTestDistance: Number.POSITIVE_INFINITY }) });
     }
-    scene3.current.tags = [...tags.current.map((g) => g.label), ...ends.current.map((e) => e.label)];
+    S.tags = [...tags.current.map((g) => g.label), ...ends.current.map((e) => e.label)];
     (window as unknown as { __svOutcomes?: unknown }).__svOutcomes = { tags: tags.current, ends: ends.current };   // for tests
     place(last.current);
     // the tags keep off each other as the camera and the time move; a missed one takes its place first
@@ -142,7 +142,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
     });
     updateRef.current();
     w.scene.requestRender();
-    return () => { scene3.current.tags = []; tags.current = []; ends.current = [];      // (another part may set the moment before these are made again: a change of language took the map down)
+    return () => { S.tags = []; tags.current = []; ends.current = [];      // (another part may set the moment before these are made again: a change of language took the map down)
       if (!w.isDestroyed()) { offSpread(); w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, got, tracks, objKey, objLook, plot.showEvents, lang, units, place]);

@@ -1,4 +1,4 @@
-/* Made by tools/make_api_types.py from the server's declared types (backend/app/routes: objects.py, maps.py, sweeps_far.py). Do not edit by hand. */
+/* Made by tools/make_api_types.py from the server's declared types (backend/app/routes: objects.py, maps.py, heights.py, sweeps_far.py). Do not edit by hand. */
 
 /** A name that almost gave a role, and why it did not. */
 export interface AlmostRole {
@@ -53,6 +53,14 @@ export interface CompareRequest {
   points?: number;
   /** Also write the errors (full resolution, one time base) to this .csv file. */
   csv?: string | null;
+}
+
+export interface CrossingAt {
+  lat: number;
+  lon: number;
+  /** the two, the upper one first */
+  of: HeightAt[];
+  step: number | null;
 }
 
 export interface DetectAnswer {
@@ -324,6 +332,14 @@ export interface GroundOnline {
   on?: boolean;
 }
 
+export interface HeightAt {
+  id: string;
+  /** m above the sea */
+  h: number;
+  /** m over the ground there; null: not known */
+  over: number | null;
+}
+
 export interface HeightProfile {
   t: number[];
   /** the distance along the track, m */
@@ -338,6 +354,27 @@ export interface HeightProfile {
   why: string;
 }
 
+export interface HeightsAnswer {
+  /** by object: was it off the ground */
+  aloft: Record<string, boolean>;
+  /** of the reference; null: it kept to the ground, or its height is not known */
+  peak: HighestPoint | null;
+  /** where two tracks cross seen from above */
+  crossings: CrossingAt[];
+  /** how many more crossings there are than these */
+  left: number;
+}
+
+export interface HeightsRequest {
+  objects: SeenObject[];
+  /** the id of the object whose highest point is asked for */
+  reference?: string | null;
+  /** no place is known: the ground is the level 0 */
+  plain?: boolean;
+  /** a plain ground a person made: a few metres apart is two objects */
+  paper?: boolean;
+}
+
 export interface HeldAnswer {
   objects: (HeldCount | null)[];
 }
@@ -350,6 +387,19 @@ export interface HeldCount {
 export interface HeldRequest {
   /** Each: the latitude and longitude signal ids of a position. */
   objects: string[][];
+}
+
+export interface HighestPoint {
+  id: string;
+  t: number;
+  lat: number;
+  lon: number;
+  /** m above the sea */
+  h: number;
+  /** m over the ground there */
+  over: number;
+  /** how far apart (m) the ground heights there are */
+  step: number | null;
 }
 
 export interface KeepBody {
@@ -674,6 +724,18 @@ export interface RoleSignal {
   unit?: NamedUnit;
 }
 
+/** An object of a map, as far as its height goes. */
+export interface SeenObject {
+  id: string;
+  lat: string;
+  lon: string;
+  alt?: string | null;
+  altRef?: string | null;
+  kind?: string | null;
+  cls?: string | null;
+  aim?: string | null;
+}
+
 export interface SignalFamily {
   key: string;
   /** what is compared, with * for the segment that differs */
@@ -758,6 +820,7 @@ export interface Answers {
   "POST /api/tiles/keep": KeepStarted;
   "POST /api/tiles/keep/estimate": KeepEstimate;
   "POST /api/tiles/keep/stop": KeepProgress;
+  "POST /api/track_heights": HeightsAnswer;
   "POST /api/vectors": TrackVectors;
   "PUT /api/places": PlacesKept;
   "PUT /api/terrain/online": GroundOnline;

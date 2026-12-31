@@ -31,12 +31,12 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 from app.outcomes import of_track
+from app.scene_geometry import R_EARTH, apart, cut as _cut, enu, heights_said, one_vehicle, relief_of, turned, with_holes
 from app import basemap, heights_seen, mapimage
 from svcore import aloft
 from svcore.decimate import path_thin
 from svcore.scenesize import TINT_PX, drawn_px, is_larger, pole_of, reach_of, scene_size, stands_still, whole_tint
 
-R_EARTH = 6378137.0
 GRID = 129                     # terrain heights: GRID x GRID over the padded box (and over the far ground)
 FAR_MIN, FAR_MAX = 40_000.0, 200_000.0   # P5: the far ground's side (m): 8 x the near side, within these
 TEX_PX = 1024                  # the ground picture's longest side
@@ -99,12 +99,6 @@ def _story(objs: List[Dict], sc: Dict, geo: Dict) -> List[Dict]:
                        units="imperial" if geo.get("units") == "imperial" else "metric")
     except Exception:                                    # the story is a bonus: never the reason a page fails
         return []
-
-
-def _enu(lat, lon, lat0: float, lon0: float):
-    e = np.radians(np.asarray(lon, dtype=np.float64) - lon0) * R_EARTH * math.cos(math.radians(lat0))
-    n = np.radians(np.asarray(lat, dtype=np.float64) - lat0) * R_EARTH
-    return e, n
 
 
 def _course(e: np.ndarray, n: np.ndarray) -> np.ndarray:
@@ -272,7 +266,7 @@ def scene_data(store, spec: Dict) -> Dict:
     glat = np.linspace(n_, s_, GRID)
     glon = np.linspace(w_, e_, GRID)
     LA, LO = np.meshgrid(glat, glon, indexing="ij")
-    near_side = max(float(_enu(s_, e_, lat0, lon0)[0] - _enu(s_, w_, lat0, lon0)[0]), float(_enu(n_, w_, lat0, lon0)[1] - _enu(s_, w_, lat0, lon0)[1]))
+    near_side = max(float(enu(s_, e_, lat0, lon0)[0] - enu(s_, w_, lat0, lon0)[0]), float(enu(n_, w_, lat0, lon0)[1] - enu(s_, w_, lat0, lon0)[1]))
     H = np.asarray(basemap.ground_at(LA.ravel(), LO.ravel(), step_m=near_side / (GRID - 1)), dtype=np.float64).reshape(GRID, GRID)
     if grid or not np.isfinite(H).any():
         H = np.zeros_like(H)
@@ -288,7 +282,7 @@ def scene_data(store, spec: Dict) -> Dict:
     HF = np.where(np.isfinite(HF), HF, float(np.nanmin(H))) if not grid else np.zeros_like(HF)
     cur = geo.get("cursor", sc.get("cursor"))
     for o in objs:
-        e, n = _enu(o["lat"], o["lon"], lat0, lon0)
+        e, n = enu(o["lat"], o["lon"], lat0, lon0)
         got, steps = basemap.ground_and_step(o["lat"], o["lon"])
         if grid:
             got, steps = np.zeros(len(o["lat"])), np.full(len(o["lat"]), np.nan)
@@ -306,8 +300,8 @@ def scene_data(store, spec: Dict) -> Dict:
         o["at"] = len(o["t"]) - 1 if cur is None else int(np.clip(np.searchsorted(o["t"], float(cur)), 0, len(o["t"]) - 1))
         if cur is not None and o["at"] - 1 in o["cuts"] and float(cur) < o["t"][o["at"]]:
             o["at"] -= 1                                  # (inside a hole: at the last place there was)
-    E0, N0 = _enu(s_, w_, lat0, lon0)
-    E1, N1 = _enu(n_, e_, lat0, lon0)
+    E0, N0 = enu(s_, w_, lat0, lon0)
+    E1, N1 = enu(n_, e_, lat0, lon0)
     # P7: the places inside the far ground - local metres; a point at its height (else the ground), a line /
     # an area 2 m over the ground under each vertex
     places = []
@@ -316,7 +310,7 @@ def scene_data(store, spec: Dict) -> Dict:
         la, lo = np.asarray([q[0] for q in pts], dtype=np.float64), np.asarray([q[1] for q in pts], dtype=np.float64)
         if not ((np.abs(la - lat0) <= dlat) & (np.abs(lo - lon0) <= dlon)).any():
             continue
-        e, n = _enu(la, lo, lat0, lon0)
+        e, n = enu(la, lo, lat0, lon0)
         g = np.asarray(basemap.ground_at(la, lo), dtype=np.float64)
         g = np.where(np.isfinite(g), g, float(np.median(H)))
         u = np.full(len(g), float(p["alt"])) if (p["kind"] == "point" and p.get("alt") is not None) else g + (0.0 if p["kind"] == "point" else 2.0)
@@ -334,9 +328,9 @@ def scene_data(store, spec: Dict) -> Dict:
     # `relief`: a run the app opened itself - the picture framed from the track's side
     # M1: ... and in the free view of a vehicle that was off the ground (`auto`); never by itself of one that drives (globe/heights.ts curtainByItself)
     curtain, along = sc.get("curtain"), bool(sc.get("attitudeTrack"))
-    said = heights_seen.seen([_with_holes(o, by_name.get(o["name"]) or {}) for o in objs if not o["hidden"]], seen["name"], grid)
+    said = heights_seen.seen([with_holes(o, by_name.get(o["name"]) or {}) for o in objs if not o["hidden"]], seen["name"], grid)
     auto = curtain is None and bool(said["aloft"].get(seen["name"])) and seen["kind"] not in aloft.DRIVES
-    relief = _relief(seen) if curtain or auto or along or sc.get("relief") else None
+    relief = relief_of(seen) if curtain or auto or along or sc.get("relief") else None
     if relief:
         falls = curtain is True or auto or curtain is None and bool(sc.get("relief")) and seen["kind"] not in aloft.DRIVES
         relief = {"drops": relief["drops"] if falls else [], "ground": relief["ground"] if falls else [], "top": relief["top"] if falls else [], "auto": auto, "craft": relief["craft"] if along else [],
@@ -352,68 +346,13 @@ def scene_data(store, spec: Dict) -> Dict:
     return {"title": spec.get("title") or "", "lang": spec.get("lang") or "en", "objects": objs, "profile": bool(sc.get("profile")), "origin": (lat0, lon0), "bounds": box,
             "extent": (float(E0), float(E1), float(N0), float(N1)), "heights": H, "cursor": cur, "base": base, "paper": paper,
             "far": {"bounds": far_box, "extent": (-far_side / 2, far_side / 2, -far_side / 2, far_side / 2), "heights": HF},
-            "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, "said": [] if sc.get("clean") else _heights_said(said, objs, lat0, lon0, grid, str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), **mapimage.page_look(geo), **mapimage.page_trail(geo),
+            "step": None if grid else max([o["step"] for o in shown if o["step"]], default=basemap.step_at(lat0, lon0)), "squares": squares, "places": places, "size": scene_size(shown, places), "relief": relief, "said": [] if sc.get("clean") else heights_said(said, objs, lat0, lon0, grid, str(geo.get("units") or "metric"), str(spec.get("lang") or "en")), **mapimage.page_look(geo), **mapimage.page_trail(geo),
             "story": _story(objs, sc, geo),
             "sun": scene_sun(float(cur) if cur is not None else float(min(float(o["t"][0]) for o in objs)), lat0, lon0),
             "follow": sc.get("follow"), "eventNames": bool(sc.get("eventNames")), "brief": sc.get("brief") if isinstance(sc.get("brief"), dict) else None, "primary": sc.get("primary"), "secondary": sc.get("secondary"),
             "aspect": min(3.0, max(0.5, float(sc["aspect"]))) if isinstance(sc.get("aspect"), (int, float)) else None,
             "above": bool(sc.get("above", paper or spec.get("mode") == "geo")),      # a map saved flat by an older version: seen from above
             "camera": sc.get("camera") if sc.get("camera") in ("free", "centre") else None}
-
-
-def _with_holes(o: Dict, w: Dict) -> Dict:
-    """An object as heights_seen reads it: an empty row in each hole, no height where none was recorded."""
-    t, lat, lon, alt = _cut(o, slice(None), o["t"], o["lat"], o["lon"], o["alt"])
-    return {**o, "id": o["name"], "t": t, "lat": lat, "lon": lon, "alt": alt if w.get("alt") else None, "ref": w.get("altRef")}
-
-
-def _over_words(lang: str) -> Dict[str, str]:
-    return dict(STRINGS["he" if lang == "he" else "en"]["over"])          # type: ignore[arg-type]
-
-
-def _heights_said(said: Dict, objs: List[Dict], lat0: float, lon0: float, plain: bool, units: str, lang: str) -> List[Dict]:
-    """The highest point and the crossings in words, as the app's map writes them (globe/heights.ts), in the scene's metres."""
-    from svcore.story import _said, fmt_dist
-    W, color = STRINGS["he" if lang == "he" else "en"], {o["name"]: o["color"] for o in objs}
-
-    def far(m: float, step: Optional[float]) -> str:             # (whole metres or feet, as the app's map: a tenth is not known)
-        ft = units == "imperial"
-        near = _said(f"{m / 0.3048:.0f} ft" if ft else f"{m:.0f} m", lang) if abs(m) < (1852 if ft else 1000) else fmt_dist(m, units, lang)
-        return ("≈ " if (step or 0) > basemap.COARSE_M else "") + near
-    out: List[Dict] = []
-
-    def put(kind: str, lat: float, lon: float, h: float, text: List[str], who: str) -> None:
-        e, n = _enu(np.array([lat]), np.array([lon]), lat0, lon0)
-        out.append({"kind": kind, "e": round(float(e[0]), 1), "n": round(float(n[0]), 1), "u": round(h, 1), "text": text, "color": color[who]})
-    p = said["peak"]
-    if p:
-        put("peak", p["lat"], p["lon"], p["h"], [str(W["peakPlain" if plain else "peakOver"]).format(h=far(p["over"], p["step"]))], p["id"])
-    for k, c in enumerate(said["crossings"]):
-        over = all(q["over"] is not None and q["over"] >= 0 for q in c["of"])      # (one under the ground known here: above the sea, both)
-        text = [f"{q['id']} · {far(q['over'] if over else q['h'], c['step'])}" for q in c["of"]]
-        text[1] += " " + str(W["overPlain"] if plain else _over_words(lang)["agl" if over else "msl"])
-        if said["left"] and k == len(said["crossings"]) - 1:
-            text.append(str(W["crossMore"]).format(n=said["left"]))
-        put("cross", c["lat"], c["lon"], c["of"][0]["h"], text, c["of"][0]["id"])
-    return out
-
-
-def _apart(o: Dict, q: Dict) -> float:
-    """How far two tracks are from each other most of the time (the median, m); infinite when they share no time."""
-    if len(q["t"]) < 2:
-        return math.inf
-    lat, lon, alt = (np.interp(o["t"], q["t"], q[k], left=np.nan, right=np.nan) for k in ("lat", "lon", "alt"))
-    e, n = _enu(o["lat"], o["lon"], float(o["lat"][0]), float(o["lon"][0]))
-    e2, n2 = _enu(lat, lon, float(o["lat"][0]), float(o["lon"][0]))
-    d = np.sqrt((e - e2) ** 2 + (n - n2) ** 2 + np.nan_to_num(np.asarray(o["alt"]) - alt) ** 2)
-    return float(np.nanmedian(d)) if np.isfinite(d).sum() > 2 else math.inf
-
-
-def _one_vehicle(o: Dict, q: Dict) -> bool:
-    """One vehicle by two sources, as the app's map has it (components/globe/tracks.ts useKinds, mayBeOne)."""
-    if o.get("paper") and not (o.get("one_of") and q.get("one_of")):
-        return False
-    return _apart(o, q) < (100 if o.get("one_of") and q.get("one_of") else 20)
 
 
 def _setpoints(objs: List[Dict]) -> None:
@@ -423,7 +362,7 @@ def _setpoints(objs: List[Dict]) -> None:
         for q in objs if o["kind"] == "target" else []:
             if q["kind"] == "target":
                 continue
-            if _apart(o, q) < 20:
+            if apart(o, q) < 20:
                 o["kind"], o["reach"] = q["kind"], q["reach"]
                 break
 
@@ -533,7 +472,7 @@ def _layers(store, objs: List[Dict], want: List[Dict], sc: Dict, lat0: float, lo
                     ts, ys = store.signal(sid)
                     return align_to(t, np.asarray(ts, dtype=np.float64), np.asarray(ys, dtype=np.float64), "linear")
                 vv = vectors_along(t, np.asarray(la, dtype=np.float64), np.asarray(lo, dtype=np.float64), on(vn), on(ve), None, 40)
-                e, n = _enu(vv["lat"], vv["lon"], lat0, lon0)
+                e, n = enu(vv["lat"], vv["lon"], lat0, lon0)
                 u = np.interp(np.asarray(vv["t"], dtype=np.float64), o["t"], o["u"])
                 o["vec"] = {"e": e, "n": n, "u": u, "vn": np.asarray(vv["vn"], dtype=np.float64), "ve": np.asarray(vv["ve"], dtype=np.float64),
                             "max": float(vv["max"] or 0)}
@@ -582,7 +521,7 @@ def _coming_down(store, objs: List[Dict], want: List[Dict], lat0: float, lon0: f
     done: List[Dict] = []
     for o in objs:
         w = by_name.get(o["name"]) or {}
-        if o.get("hidden") or o.get("aim") or o["kind"] in ("vehicle", "ship") or not w.get("alt") or any(_one_vehicle(q, o) for q in done):
+        if o.get("hidden") or o.get("aim") or o["kind"] in ("vehicle", "ship") or not w.get("alt") or any(one_vehicle(q, o) for q in done):
             continue
         vel = w.get("vel") or []
         try:
@@ -596,7 +535,7 @@ def _coming_down(store, objs: List[Dict], want: List[Dict], lat0: float, lon0: f
 
         def place(p: Dict) -> List[Optional[List[float]]]:
             la, lo = (np.array([math.nan if v is None else v for v in p[k]], dtype=np.float64) for k in ("lat", "lon"))
-            e, n = _enu(la, lo, lat0, lon0)
+            e, n = enu(la, lo, lat0, lon0)
             g = np.zeros(len(la)) if flat else np.asarray(basemap.ground_at(np.nan_to_num(la, nan=lat0), np.nan_to_num(lo, nan=lon0)), dtype=np.float64)
             return [[round(float(a), 1), round(float(b), 1), round(float(c), 1)] if math.isfinite(a + b + c) else None for a, b, c in zip(e, n, g)]
         how = [{"falls": h, "sinks": "sinks", "holds": h}.get(s, s) for s, h in zip(r["state"], r["how"])]
@@ -632,58 +571,6 @@ def _outcomes(store, objs: List[Dict], want: List[Dict], primary: str) -> None:
         if e and e["kind"] != "landed":
             o["end"] = {"kind": e["kind"], "t": e["t"], "by": e["by"], "up": e.get("up"), "text": str(e.get("text") or "")[:60],
                         "v": round(math.hypot(e.get("speed") or 0.0, e.get("sink") or 0.0))}
-
-
-def _turned(yaw: float, pitch: float, roll: float, f, right, up):
-    """A vehicle's own axes (its nose, right, up; radians) as east, north, up: roll + = the right wing down, pitch + = the nose up."""
-    r1, u1 = right * math.cos(roll) + up * math.sin(roll), -right * math.sin(roll) + up * math.cos(roll)
-    f2, u2 = f * math.cos(pitch) - u1 * math.sin(pitch), f * math.sin(pitch) + u1 * math.cos(pitch)
-    return f2 * math.sin(yaw) + r1 * math.cos(yaw), f2 * math.cos(yaw) - r1 * math.sin(yaw), u2
-
-
-OUTLINE: List[List[Tuple[float, float, float]]] = [[(1, 0, 0), (-.8, .8, 0), (-.4, 0, 0), (-.8, -.8, 0), (1, 0, 0)], [(-.4, 0, 0), (-.9, 0, .45), (-.8, 0, 0)]]   # as the app's relief.ts
-
-
-def _relief(o: Dict) -> Optional[Dict]:
-    """WA-9: a track read in space, as the app's map draws it (frontend/src/relief.ts): a curtain down to the ground, the
-    line on the ground under it and the craft's outline along the way with its yaw, pitch and roll - evenly along the
-    DISTANCE, not the time. Metres, {drops, ground, craft: lines}; `side`: the direction (east, north) it is best seen from."""
-    e, n, u = o["e"], o["n"], o["u"]
-    way = np.r_[0.0, np.cumsum(np.hypot(np.diff(e), np.diff(n)))]
-    if not way[-1] > 0:
-        return None
-    low = np.minimum(o["g"] + 1.0, u)
-    def every(k: int) -> np.ndarray:
-        return np.unique(np.clip(np.searchsorted(way, (np.arange(k) + 0.5) / k * way[-1]), 0, len(e) - 1))
-    drops = [[[e[i], n[i], u[i]], [e[i], n[i], low[i]]] for i in every(48) if u[i] - low[i] > 1]
-    way_at = every(400)
-    stretch = np.searchsorted(o["cuts"], way_at, side="left")                     # (no line on the ground where it has no place)
-    ground = [[[e[i], n[i], low[i]] for i in way_at[stretch == k]] for k in np.unique(stretch)]
-    craft: List[List[List[float]]] = []
-    size = max(1.0, float(np.hypot(np.ptp(e), np.ptp(n))) * 0.011)
-    if o.get("own"):
-        for i in every(8):
-            if not np.isfinite(o["yaw"][i]):
-                continue
-            y, p, r = (math.radians(float(v[i])) if np.isfinite(v[i]) else 0.0 for v in (o["yaw"], o["pitch"], o["roll"]))
-            for part in OUTLINE:
-                pts = []
-                for f, right, up in part:
-                    de, dn, du = _turned(y, p, r, f, right, up)
-                    pts.append([e[i] + size * de, n[i] + size * dn, u[i] + size * du])
-                craft.append(pts)
-    # across its longest direction, from the south: the map keeps its north up there
-    _val, vec = np.linalg.eigh(np.cov(np.vstack([e, n])))
-    side = vec[:, 0] if vec[1, 0] <= 0 else -vec[:, 0]
-    top = [[float(u[i]) for i in way_at[stretch == k]] for k in np.unique(stretch)]
-    return {"drops": drops, "ground": ground, "top": top, "craft": craft, "side": [float(side[0]), float(side[1])]}
-
-
-def _cut(o: Dict, part: slice, *cols: np.ndarray) -> List[np.ndarray]:
-    """The points of a track to draw as a line, broken where the object has no place (its `cuts`)."""
-    k = np.arange(len(o["t"]))[part]
-    at = np.flatnonzero(np.isin(k[:-1], o["cuts"])) + 1
-    return [np.insert(np.asarray(c, dtype=np.float64)[part], at, np.nan) for c in cols]
 
 
 def _alone(o: Dict) -> np.ndarray:
@@ -766,7 +653,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     """The 3D scene as a picture: the ground (map draped on the terrain), tracks with their shadow, the objects
     at the cursor with their names, a north arrow, the height scale and the attribution. `above` (absent: as the scene
     asks): seen from straight above, north up, with a scale bar."""
-    from app.report import _pyplot
+    from app.report import _bidi, _pyplot
     plt = _pyplot()
     from matplotlib import patheffects
     if sd.get("aspect"):                               # as wide as the place it is shown in
@@ -870,7 +757,7 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     for q in sd.get("said") or []:                      # M1: the highest point; where two cross, which is the higher - from above, where heights are not seen
         if q["kind"] == "peak" or above:
             ax.scatter([q["e"]], [q["n"]], [q["u"] * ex], s=22 * scale * scale, c="white", edgecolors=q["color"], linewidths=1.6 * scale, zorder=5.2, depthshade=False)
-            marks.append((q["e"], q["n"], q["u"] * ex, "\n".join(_page_words(x, sd.get("lang") == "he") for x in q["text"])))
+            marks.append((q["e"], q["n"], q["u"] * ex, "\n".join(_bidi(x, sd.get("lang") == "he") for x in q["text"])))
     pole = 0.0 if site or above else pole_of(sd["size"])
     for p in sd.get("places") or []:                    # P7
         if not site and not (E0 <= float(np.mean(p["e"])) <= E1 and N0 <= float(np.mean(p["n"])) <= N1):
@@ -930,12 +817,10 @@ def render(sd: Dict, fmt: str = "png", theme: str = "light", scale: float = 1.0,
     fig.text(0.995, 0.006, att, ha="right", va="bottom", fontsize=6 * scale, color=ink, bbox=behind)
     fig.text(0.008, 0.01, f"heights x{ex:g}" if ex > 1 else "", ha="left", va="bottom", fontsize=7 * scale, color=ink, bbox=behind)
     if sd.get("squares"):
-        from app.report import _bidi
         fig.text(0.995, 0.006, _bidi(_nowhere_words(sd, sd.get("lang") or "en")), ha="right", va="bottom", fontsize=7.5 * scale, color=ink, bbox=behind)
     W = STRINGS.get(sd.get("lang") or "en", STRINGS["en"])
     said = " · ".join(str(W[k]) for k, on in (("drawnGround", sd["base"].startswith("land")), ("notToScale", larger)) if on)
     if said:                                             # on the picture itself: it is copied without what is written round it
-        from app.report import _bidi
         fig.text(0.5, 0.055, _bidi(said), ha="center", va="bottom", fontsize=8.5 * scale, color=ink, bbox=behind, zorder=20)
     _north(fig, ax, (E0, E1, N0, N1, float(zs.min())), ink, paper, scale)
     if above:
@@ -997,7 +882,7 @@ def _vehicles(ax, sd: Dict, ex: float, span: float, paper: str, scale: float) ->
         if o.get("aim"):
             continue
         per_m = max(math.dist(on[i], np.array(_on_page(ax, *(spots[i] + d))) * k) for d in np.eye(3) * span / 100) / (span / 100)
-        mine = [j == i or not q.get("aim") and _one_vehicle(o, q) for j, q in enumerate(shown)]        # (all its sources at one size: sceneSize.ts gapOf)
+        mine = [j == i or not q.get("aim") and one_vehicle(o, q) for j, q in enumerate(shown)]        # (all its sources at one size: sceneSize.ts gapOf)
         gap = min([math.dist(on[k_], on[j]) for j in range(len(shown)) if not mine[j] for k_ in range(len(shown)) if mine[k_]], default=math.inf)
         if o.get("own_model"):                         # the person's own model, at its size or as large as is seen
             true = 2 * float(np.linalg.norm(o["own_model"]["still"][0].reshape(-1, 3), axis=1).max()) * per_m
@@ -1017,7 +902,7 @@ def _draw_own(ax, o: Dict, a: int, z: float, least: float) -> None:
     tris, cols = o["own_model"]["still"]
     yaw, pitch, roll = (math.radians(float(o[k][a])) if np.isfinite(o[k][a]) else 0.0 for k in ("yaw", "pitch", "roll"))
     k = max(1.0, least / max(float(np.linalg.norm(tris.reshape(-1, 3), axis=1).max()), 1e-9))
-    t = np.stack(_turned(yaw, pitch, roll, tris[..., 0] * k, tris[..., 2] * k, tris[..., 1] * k), axis=-1) + np.array([o["e"][a], o["n"][a], z])
+    t = np.stack(turned(yaw, pitch, roll, tris[..., 0] * k, tris[..., 2] * k, tris[..., 1] * k), axis=-1) + np.array([o["e"][a], o["n"][a], z])
     # from far the whole body in the object's colour, as on the map (its size here: across its sphere, in screen pixels)
     c0 = np.array([o["e"][a], o["n"][a], z])
     r = float(np.linalg.norm(t.reshape(-1, 3) - c0, axis=1).max())
@@ -1062,11 +947,6 @@ def _scale_bar(fig, across: float, ink: str, paper: str, scale: float) -> None:
     fig.add_artist(Line2D([0.02, 0.02 + L / across], [0.025, 0.025], color=ink, lw=2.5 * scale, zorder=21))
     fig.text(0.02, 0.034, f"{L / 1000:g} km" if L >= 1000 else f"{L:g} m", color=ink, fontsize=8 * scale, va="bottom",
              bbox={"facecolor": paper, "alpha": 0.7, "edgecolor": "none", "pad": 1})
-
-
-def _page_words(text: str, rtl: bool) -> str:
-    from app.report import _bidi
-    return str(_bidi(text, rtl))
 
 
 def _names(fig, ax, names, marks, ink: str, paper: str, scale: float) -> None:
