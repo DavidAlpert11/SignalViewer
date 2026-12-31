@@ -234,3 +234,144 @@ def test_every_command_that_looks_at_one_file_takes_a_part(tmp_path, capsys):
     assert cli.main(["when", str(p), "v < 3", "--time-part", "1"]) == 0
     assert cli.main(["overview", str(p), *part]) == 0
     assert cli.main(["plot", str(p), "--signals", "v", "--out", str(tmp_path / "p.svg"), *part]) == 0 and (tmp_path / "p.svg").exists()
+
+
+# ---- what an independent reading of the change found (2026-12-31): rows that moved, or went without a word
+
+LEG = np.arange(300) * 0.01
+CLK, N = np.r_[LEG, LEG, LEG], np.arange(900.0)
+
+
+def _table(path, head, *cols, extra=""):
+    rows = [",".join("" if np.isnan(x) else f"{x:.10g}" for x in r) for r in zip(*cols)]
+    path.write_bytes((head + "\n" + extra + "\n".join(rows) + "\n").encode())
+    return str(path)
+
+
+def _part_of(st, lr, column, k):
+    """The rows (the signal n) that part k of this column reads, as the dialog asks for it."""
+    rows = [p["rows"] for p in st.check_time_axis(lr.id, column)["clock"]["parts"]]
+    st.set_time_axis(lr.id, column, 1, 1, 0, parts={"part_rows": rows, "segment": k, "part_signal": "part"})
+    return st.get(lr.id).run.signals["n"].data[[0, -1]].tolist()
+
+
+def test_a_row_of_units_does_not_move_the_parts(tmp_path):
+    from app.store import Store
+    p = _table(tmp_path / "units.csv", "time,n,clk", N, N, CLK, extra="s,count,s\n")
+    for k in range(3):
+        st = Store()
+        assert _part_of(st, st.open_file(p), "clk", k) == [300 * k, 300 * k + 299]
+
+
+def test_rows_with_no_time_do_not_move_the_parts_of_a_file_read_from_the_cache(tmp_path, monkeypatch):
+    from app.store import Store
+    from svcore import csv_loader
+    monkeypatch.setattr(csv_loader, "CACHE_MIN_BYTES", 1)
+    t = N * 0.1
+    t[5:45] = np.nan
+    p = _table(tmp_path / "gone.csv", "time,n,clk", t, N, CLK)
+    Store().open_file(p)
+    st = Store()
+    lr = st.open_file(p)
+    assert lr.load_report.get("fromCache") and _part_of(st, lr, "clk", 1) == [300, 599]
+
+
+def test_undo_gives_back_the_part_of_an_old_session(tmp_path):
+    from app.store import Store
+    st = Store()
+    lr = st.open_file(_table(tmp_path / "leg.csv", "time,n", CLK, N), {"segment": 1})
+    b = st.set_time_axis(lr.id, None, 1, 1, 5.0)["before"]
+    st.set_time_axis(lr.id, b["column"], b["scale"], b["ownScale"], b["offset"], parts=b["parts"])
+    now = st.get(lr.id)
+    assert now.name == "leg.csv (2/3)" and now.run.signals["n"].data[[0, -1]].tolist() == [300, 599]
+
+
+UNEVEN = np.r_[np.arange(500) * 0.01, 5 + np.arange(300) * 0.1]
+SOLVER = np.cumsum(np.random.default_rng(0).lognormal(0, 1.5, 2000))
+
+
+def test_a_time_that_only_rises_is_a_time_whatever_its_steps():
+    assert parts(UNEVEN) is None and parts(SOLVER) is None and parts(np.logspace(-3, 2, 500)) is None
+    assert parts(np.r_[UNEVEN, UNEVEN]) == [(0, 800), (800, 1600)]
+    assert parts(np.r_[SOLVER, SOLVER]) == [(0, 2000), (2000, 4000)]
+
+
+def test_a_glitch_is_no_turn_of_the_counter():
+    v = (np.arange(0, 200000, 7) % 65536).astype(float)
+    true = np.arange(0, 200000, 7)
+    v[8000] = 0
+    at = int(np.flatnonzero(np.diff(v) < -60000)[0])
+    v[[at, at + 1]] = v[[at + 1, at]]                                 # and two samples change places just where it wraps
+    assert clock_parts.find(v)["wrap"] == 65536
+    read = clock_parts.arrange(v, {"time_unwrap": 65536.0})
+    assert read["time"].tolist() == np.delete(true, 8000).tolist() and read["report"] == {"unwrapped": 3, "notRising": 1}
+
+
+@pytest.mark.parametrize("ext", ["csv", "mat", "parquet"])
+def test_a_signal_with_a_time_of_its_own_is_cut_with_the_file(tmp_path, ext):
+    from app.store import Store
+    p = tmp_path / f"pairs.{ext}"
+    if ext == "csv":
+        _table(p, "time,speed,speed_time,n", CLK, N, CLK + 0.002, N)
+    elif ext == "mat":
+        import scipy.io
+        scipy.io.savemat(p, {"time": CLK, "speed": N, "speed_time": CLK + 0.002, "n": N})
+    else:
+        pa = pytest.importorskip("pyarrow")
+        import pyarrow.parquet as pq
+        pq.write_table(pa.table({"time": CLK, "speed": N, "speed_time": CLK + 0.002, "n": N}), p)
+    st = Store()
+    two = st.open_file(str(p), {"time_part": 2}).run
+    assert two.signals["speed"].data.tolist() == N[300:600].tolist()
+    row = st.open_file(str(p), {"time_part": "row"}).run
+    sp = row.signals["speed"]
+    assert sp.data.tolist() == N.tolist()
+    if sp.time is not None:
+        assert np.allclose(sp.time, row.time + 0.002)
+
+
+def test_a_part_that_is_gone_is_not_another_one(tmp_path):
+    from app.filecheck import LoadError
+    from app.store import Store
+    st = Store()
+    p = tmp_path / "shorter.csv"
+    lr = st.open_file(_table(p, "time,n", CLK, N), {"time_part": 3})
+    _table(p, "time,n", CLK[:600], N[:600])
+    with pytest.raises(LoadError, match="Part 3"):
+        st.reload(lr.id)
+    assert st.get(lr.id).run.signals["n"].data[0] == 600                 # what is open stays
+    with pytest.raises(LoadError, match="nothing rises"):
+        st.open_file(_table(tmp_path / "falls.csv", "time,n", LEG[::-1], LEG), {"part_rows": [[0, 200]], "segment": 0})
+
+
+def test_a_part_of_a_file_that_has_none_is_an_error(tmp_path, capsys):
+    from signalviewer import cli
+    h5py = pytest.importorskip("h5py")
+    p = str(tmp_path / "x.h5")
+    with h5py.File(p, "w") as f:
+        f["time"], f["v"] = CLK, N
+    assert cli.main(["stats", p]) == 0
+    assert cli.main(["stats", p, "--time-part", "2"]) != 0 and "CSV, MAT or Parquet" in capsys.readouterr().err
+
+
+def test_thousands_of_turns_are_counted_and_the_longest_told():
+    got = clock_parts.find(np.tile(np.arange(0, 360, 10.0), 3000))
+    assert len(got["parts"]) == clock_parts.LISTED and got["more"] == 3000 - clock_parts.LISTED
+
+
+def test_only_the_ending_the_app_gave_is_taken_off_a_name(tmp_path):
+    from app.store import Store
+    st = Store()
+    lr = st.open_file(_table(tmp_path / "r.csv", "time,n", CLK, N))
+    st.rename(lr.id, "Bench · day 4")
+    st.set_time_axis(lr.id, None, 1, 1, 0, parts={"part_rows": [[0, 300]], "segment": 0, "part_signal": "part"})
+    assert st.get(lr.id).name == "Bench · day 4 · part 1"
+    st.set_time_axis(lr.id, None, 1, 1, 0, parts={})
+    assert st.get(lr.id).name == "Bench · day 4"
+
+
+def test_a_part_against_a_whole_golden_run_keeps_the_clock_of_both(tmp_path, capsys):
+    from signalviewer import cli
+    gold = _table(tmp_path / "gold.csv", "time,n", 100 + LEG, N[:300])
+    twice = _table(tmp_path / "twice.csv", "time,n", 100 + np.r_[LEG, LEG], np.r_[N[:300], N[:300]])
+    assert cli.main(["compare", gold, twice, "--time-part", "2"]) == 0, capsys.readouterr().err

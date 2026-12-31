@@ -5,7 +5,8 @@ import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
 import ClockParts from "./ClockParts";
-import { said, wholeFile, worthAsking } from "../clockParts";
+import { said, wholeFile } from "../clockParts";
+import { worthAsking } from "../clockWorth";
 import { applyTimeAxis, clockSaid, CONVERSIONS, conversionOf, conversionScale, linkedPeers, plotUses, UNIT_SECONDS, xyInstead,
   type AxisChange } from "../timeAxis";
 
@@ -132,10 +133,10 @@ export default function TimeAxisDialog() {
               )}
             </fieldset>
           )}
-          {!column && ax.parts && (ax.parts.part_rows || ax.parts.time_unwrap) && (
+          {!column && ax.parts && (ax.parts.part_rows || ax.parts.time_unwrap || ax.parts.segment !== undefined) && (
             <p className="hint cp-is">
               {ax.parts.time_unwrap ? t("cpIsUnwrapped") : ax.parts.part_join ? t("cpIsRow", { n: ax.parts.part_rows!.length })
-                : t("cpIsPart", { k: (ax.parts.segment ?? 0) + 1, n: ax.parts.part_rows!.length })}{" "}
+                : t("cpIsPart", { k: (ax.parts.segment ?? 0) + 1, n: ax.parts.part_rows?.length ?? run.report?.segment?.[1] ?? 0 })}{" "}
               {clockSaid(run, lang).join(" ")}{" "}
               <button className="btn outline sm cp-whole" onClick={() => { close(); void said(() => wholeFile(runId)); }}>{t("cpWhole")}</button>
             </p>
@@ -198,8 +199,8 @@ export default function TimeAxisDialog() {
         <div className="dialog-foot">
           <span className="spacer" />
           <button className="btn outline" onClick={close}>{t("cancel")}</button>
-          {/* (a column whose clock starts again: the three answers above are the way) */}
-          {!(column && clock) && <button className="btn primary ta-apply" disabled={busy || badNumber || !changesSomething || (mixed && !sortOk) || col?.order === "empty" || (!!column && !check)}
+          {/* (a column whose clock goes back: the answers above are the way) */}
+          {!(column && clock && (clock.back > 0 || !clock.parts.length)) && <button className="btn primary ta-apply" disabled={busy || badNumber || !changesSomething || (mixed && !sortOk) || col?.order === "empty" || (!!column && !check)}
             onClick={apply}>{t("taApply")}</button>}
         </div>
       </div>

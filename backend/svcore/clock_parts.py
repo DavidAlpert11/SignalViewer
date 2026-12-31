@@ -22,6 +22,8 @@ import numpy as np
 KEYS = ("part_rows", "segment", "part_join", "part_signal", "time_unwrap", "time_part")
 MIN_PART = 10       # samples: a shorter stretch is no part
 MOST = 30           # parts offered: the longest
+LISTED = 1000       # parts told: the longest (an angle that goes round has thousands)
+WHOLE = 0.98        # of the samples: what rises between falls and holds so much is the clock, whatever its step
 JUMP = 5            # times the usual step: a step this big ends a stretch (two stretches of one step are joined again)
 FAR = 3             # times the usual step: out of place by no more is sorted in, by more is left out
 LOOK = 10           # samples: what may be taken in at a stretch's edge (twice it between two halves of one)
@@ -44,6 +46,12 @@ def settings_of(settings: Optional[dict]) -> Dict[str, Any]:
     """The part settings of an import, those that say something (segment alone is OR-S7c's: the CSV loader's)."""
     s = settings or {}
     return {k: s[k] for k in KEYS if s.get(k) not in (None, False, "")} if asked(s) else {}
+
+
+def kept(settings: Optional[dict]) -> Dict[str, Any]:
+    """How the open file's clock is read: `settings_of`, or the lone `segment` of a session up to 1.65.1."""
+    k = (settings or {}).get("segment")
+    return settings_of(settings) or ({"segment": k} if k is not None else {})
 
 
 def _median_step(d: np.ndarray) -> float:
@@ -91,6 +99,27 @@ def _joined(v: np.ndarray, pieces) -> List[Tuple[int, int, float]]:
                 continue
         out.append((a, b, s))
     return out
+
+
+def _stretches(v: np.ndarray, d: np.ndarray) -> List[Tuple[int, int, float]]:
+    """(first, after the last, usual step) of what rises like a clock. A clock may change its rate or miss a while: steady
+    pieces with no fall between them are one stretch. A clock with no usual step at all (a variable-step solver's) has no
+    steady pieces: when what rises between the falls holds nearly every sample, those are the stretches."""
+    steady: List[Tuple[int, int, float]] = []
+    for a, b, s in _grown(v, _joined(v, _pieces(v, d))):
+        if not _steady(v[a:b], s):
+            continue
+        if steady and steady[-1][1] == a and v[a] >= v[a - 1]:
+            p, _q, r = steady[-1]
+            steady[-1] = (p, b, r if a - p >= b - a else s)
+        else:
+            steady.append((a, b, s))
+    if sum(b - a for a, b, _s in steady) >= WHOLE * len(v):
+        return steady
+    runs = [(a, b, _median_step(d[a:b - 1])) for a, b in _runs((d < 0) | _flats(d), 0, len(v))]
+    if sum(b - a for a, b, _s in runs) >= WHOLE * len(v) and all(s > 0 for _a, _b, s in runs):
+        return _joined(v, runs)
+    return steady
 
 
 def _grown(v: np.ndarray, parts) -> List[Tuple[int, int, float]]:
@@ -160,12 +189,12 @@ def _rising(v: np.ndarray) -> np.ndarray:
 
 def _wrap_of(v: np.ndarray, parts, step: float) -> float:
     """The counter's size when every new start is a wrap of it: from just under it to just over 0, nothing else."""
-    if len(parts) < 2 or parts[0][0] != 0 or parts[-1][1] != len(v) or any(p[1] != q[0] for p, q in zip(parts, parts[1:])):
+    if len(parts) < 2 or parts[0][0] != 0 or parts[-1][1] != len(v) or any(q[0] - p[1] > 2 for p, q in zip(parts, parts[1:])):
         return 0.0
     top, bottom = float(v.max()), float(v.min())
     for w in WRAPS:
         near = max(20 * step, 60.0 * (w / 86400.0) if w in (86400.0, 86400000.0) else 0.0)
-        if bottom >= 0 and top <= w and all(v[a - 1] >= w - near and v[a] <= near for a, _b, _s in parts[1:]):
+        if bottom >= 0 and top <= w and all(v[a - 3:a].max() >= w - near and v[a:a + 3].min() <= near for a, _b, _s in parts[1:]):
             return w
     return 0.0
 
@@ -207,10 +236,12 @@ def _stats(t: np.ndarray, spans: Sequence[Sequence[Optional[int]]]) -> List[dict
         up = v[_rising(v)]
         out.append({"rows": [a, b], "start": float(up[0]), "length": float(up[-1] - up[0]), "n": int(len(up)),
                     "left": int(len(v) - len(up)), "offered": True})
+    for p in out:
+        p["offered"] = p["n"] > 1                  # (nothing rises in it: no time)
     if len(out) > MOST:
         keep = set(sorted(range(len(out)), key=lambda i: -out[i]["n"])[:MOST])
         for i, p in enumerate(out):
-            p["offered"] = i in keep
+            p["offered"] = p["offered"] and i in keep
     return out
 
 
@@ -224,12 +255,18 @@ def find(values, spans: Optional[Sequence[Sequence[Optional[int]]]] = None) -> O
     v = t[fin]
     d = np.diff(v)
     back = int(np.sum(d < 0))
-    found = [(a, b, s) for a, b, s in _grown(v, _joined(v, _pieces(v, d))) if _steady(v[a:b], s)]
+    if spans is None and not back and v[0] != v[-1] and not _flats(d).any():
+        return None                             # it only rises: a clock, however uneven its step
+    found = _stretches(v, d)
     step, wrap = _median_step(d), 0.0
     if found:
         step = _median_step(np.concatenate([d[a:b - 1] for a, b, _s in found]))
+    more = 0
     if spans is None:
         wrap = _wrap_of(v, found, step)
+        if len(found) > LISTED:
+            more = len(found) - LISTED
+            found = sorted(sorted(found, key=lambda p: p[0] - p[1])[:LISTED])
         if not found and not back and v[0] != v[-1]:
             return None
         parts = _stats(t, [[int(fin[a]), None if b == len(v) else int(fin[b - 1]) + 1] for a, b, _s in found])
@@ -237,14 +274,14 @@ def find(values, spans: Optional[Sequence[Sequence[Optional[int]]]] = None) -> O
             return None
     else:
         parts = _stats(t, spans)
-    return {"rows": int(len(t)), "total": int(len(fin)), "step": step, "back": back, "wrap": wrap,
+    return {"rows": int(len(t)), "total": int(len(fin)), "step": step, "back": back, "wrap": wrap, "more": more,
             "restarts": sum(1 for p, q in zip(parts, parts[1:]) if q["start"] < p["start"] + p["length"]),
             "inside": int(sum(p["n"] for p in parts)), "parts": parts, "picture": picture(t)}
 
 
 def arrange(values, settings: Optional[dict]) -> Optional[dict]:
     """Read the clock as the settings say. None: they say nothing of parts. Else {"rows": the file's rows to keep, in
-    their new order, "time": their times, "part": the number of each (part_join) or None, "settings": what to keep in
+    their new order, "time": their times, "shift": what was added to each one's own time, "part": the number of each (part_join) or None, "settings": what to keep in
     the import settings, "report": what to say}."""
     s = dict(settings or {})
     if not asked(s):
@@ -275,10 +312,19 @@ def arrange(values, settings: Optional[dict]) -> Optional[dict]:
         w = float(s["time_unwrap"])
         rows = np.flatnonzero(np.isfinite(t))
         v = t[rows]
-        v = v + w * np.r_[0, np.cumsum(np.diff(v) < -w / 2)]
-        order = np.argsort(v, kind="stable")
-        out.update(rows=rows[order], time=v[order], settings={"time_unwrap": w})
-        out["report"] = {"unwrapped": int(round(float((v - t[rows]).max()) / w))}
+        # a turn begins where a stretch does (a lone 0 in the middle of one is no turn)
+        starts = [a for a, _b, _s in _stretches(v, np.diff(v))[1:]]
+        turn = np.zeros(len(v))
+        turn[starts] = 1
+        turn = np.cumsum(turn)
+        for a in starts:                                      # out of order just where it wraps: the other side's
+            i = np.arange(max(0, a - LOOK), min(len(v), a + LOOK))
+            turn[i[(i < a) & (v[i] < w * 0.25)]] += 1
+            turn[i[(i >= a) & (v[i] > w * 0.75)]] -= 1
+        v = v + w * turn
+        use = _rising(v) if len(v) else np.arange(0)
+        out.update(rows=rows[use], time=v[use], shift=w * turn[use], settings={"time_unwrap": w})
+        out["report"] = {"unwrapped": len(starts), **({"notRising": len(v) - len(use)} if len(use) < len(v) else {})}
         return out
     spans = _spans(s.get("part_rows") or [], len(t))
     if not spans:
@@ -313,11 +359,14 @@ def arrange(values, settings: Optional[dict]) -> Optional[dict]:
         keep["part_join"] = True
         report["joinedParts"] = [len(pieces), step]
     else:
-        k = max(0, min(int(s.get("segment") or 0), len(pieces) - 1))
+        k = max(0, int(s.get("segment") or 0))
+        if k >= len(pieces) or len(pieces[k][0]) < 2:          # (another part in its place would pass for it)
+            raise ClockError(f"Part {k + 1} of this file cannot be read: the file has fewer rows than it had, or nothing "
+                             "rises in that part. Read the whole file again (Time axis...), or choose another part.")
         out.update(rows=pieces[k][0], time=pieces[k][1])
         keep["segment"] = k
         report["segment"] = [k, len(pieces)]
-    out.update(settings=keep, report=report)
+    out.update(settings=keep, report=report, shift=out["time"] - t[out["rows"]])
     return out
 
 

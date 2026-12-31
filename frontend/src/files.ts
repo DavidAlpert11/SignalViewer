@@ -6,6 +6,7 @@ import { hasSetting } from "./settings";
 import { isEmptyStart, offerStart, openView } from "./smartStart";
 import { holdBack, whenAsked } from "./held";
 import { api, type FaultyMessage, type LoadErrorInfo, type RunInfo, type SignalInfo } from "./api";
+import { worthANotice } from "./clockWorth";
 import { actions, colorLinesQuietly, newTab, tabHasContent, undoHooks, useApp } from "./store";
 import { tabRun } from "./tabRun";
 import { clock, forgetNewer } from "./fileTimes";
@@ -173,7 +174,7 @@ export async function openPaths(paths: string[], settings?: Record<string, unkno
       if (rep.badRows) parts.push(translate(lang, "badRows", { n: rep.badRows }));
       if ((rep.droppedRows ?? 0) - (rep.badRows ?? 0) > 0) parts.push(translate(lang, "droppedRows", { n: (rep.droppedRows ?? 0) - (rep.badRows ?? 0) }));
       if (rep.lead?.length) parts.push(translate(lang, rep.lead.length === 1 ? "leadSkipped1" : "leadSkipped", { n: rep.lead.length, text: rep.lead[0].slice(0, 80) }));
-      if (rep.sorted && !rep.clock) parts.push(translate(lang, "sortedRows"));     // (the clock's own notice says it)
+      if (rep.sorted && !(rep.clock && worthANotice(rep.clock))) parts.push(translate(lang, "sortedRows"));     // (the clock's own notice says it)
       if (rep.timeUnit) parts.push(translate(lang, "timeUnitRead", { unit: rep.timeUnit }));
       if (rep.clockStart) parts.push(translate(lang, "clockTimeRead", { t: rep.clockStart }));
       if (rep.dateJoined) parts.push(translate(lang, rep.dateJoined.order === "dmy?" ? "dateJoinedGuess" : "dateJoined", { col: rep.dateJoined.column }));

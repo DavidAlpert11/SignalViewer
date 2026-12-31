@@ -75,6 +75,13 @@ def test_a_file_whose_time_starts_again(pg):                                   #
     assert pg.locator(".clock-toast").count() == 0                              # answered: it asks no more
     _undo(pg)
     pg.wait_for_function(f"{RUNS}.length === 1 && {RUNS}[0].samples === 1900")
+    # and Ctrl+Z is the same Undo: not the lines alone
+    _dialog(pg)
+    pg.click(".cp-compare")
+    pg.wait_for_function(f"{RUNS}.length === 3")
+    pg.locator(".toast", has_text="each from 0").wait_for()
+    pg.keyboard.press("Control+z")
+    pg.wait_for_function(f"{RUNS}.length === 1 && {RUNS}[0].samples === 1900")
 
 
 def test_a_column_that_rises_only_in_one_place_and_a_stretch_marked_by_hand(pg):   # noqa: F811
@@ -91,10 +98,7 @@ def test_a_column_that_rises_only_in_one_place_and_a_stretch_marked_by_hand(pg):
     assert abs(first - 1200) < 15 and abs(last - 1800) < 15
     # the keys: its first sample written
     pg.locator(".cp-table tr.picked .cp-first").fill("1300")
-    pg.keyboard.press("Enter")
-    pg.wait_for_function("document.querySelector('.cp-table tr.picked .cp-first').value === '1300'")
-    assert int(pg.locator(".cp-table tr.picked .cp-last").input_value()) == last
-    pg.click(".cp-one")
+    pg.click(".cp-one")                                                         # pressed at once: the answer waits for what was typed
     pg.wait_for_function(f"{RUNS}[0].samples === {last - 1300 + 1}")
     assert abs(S(pg, "s.runs[0].start") - (3 + 400 * .02)) < 1e-6
     _undo(pg)
@@ -117,3 +121,21 @@ def test_where_nothing_was_found_a_stretch_is_still_marked(pg):                #
     pg.keyboard.press("Enter")
     pg.wait_for_function(f"{RUNS}[0].samples < 3000")
     assert "ונשאר בחוץ" in plain(pg.locator(".toast").last.inner_text())
+
+
+def test_a_time_that_only_rises_is_applied_whole_and_rows_put_in_order_are_said(pg):   # noqa: F811
+    data = pg.env["data"]
+    uneven = np.r_[np.arange(500) * .01, 5 + np.arange(400) * .1]               # its step changes: still a clock
+    np.savetxt(os.path.join(data, "uneven.csv"), np.c_[np.arange(900), uneven], delimiter=",", header="time,clk", comments="", fmt="%.6g")
+    np.savetxt(os.path.join(data, "falls.csv"), np.c_[uneven[::-1], np.arange(900)], delimiter=",", header="time,v", comments="", fmt="%.6g")
+    open_files(pg, "uneven.csv")
+    pg.locator(".run-head").first.click(button="right")
+    menu_item(pg, "Time axis")
+    pg.wait_for_function("document.querySelectorAll('.ta-col option').length > 1")
+    pg.select_option(".ta-col", "clk")
+    pg.wait_for_selector(".ta-stats")
+    assert pg.locator(".cp").count() == 0
+    pg.click(".ta-apply")
+    pg.wait_for_function(f"{RUNS}[0].samples === 900 && Math.abs({RUNS}[0].end - 44.9) < 1e-6")
+    open_files(pg, "falls.csv", clear=False)
+    pg.locator(".toast", has_text="sorted").wait_for(timeout=15000)             # a falling time has no parts: said as it always was

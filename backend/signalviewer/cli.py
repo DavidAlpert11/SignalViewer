@@ -1097,7 +1097,7 @@ def cmd_compare(a) -> int:
         print(f"error: {e}", file=sys.stderr)
         return 2
     names = [s.strip() for s in a.signals.split(",") if s.strip()] if a.signals else None
-    if a.golden_part is not None or a.time_part is not None:
+    if a.golden_part is not None and a.time_part is not None:
         store_mod.CALL["from_zero"] = True          # parts are compared from their own starts
     golden = {"time_part": a.golden_part}           # (the golden file is whole unless a part of it is asked)
     results = [run_compare(a.golden, f, tol, names, a.align, a.align_on, golden_settings=golden) for f in files]

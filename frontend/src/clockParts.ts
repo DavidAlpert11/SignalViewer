@@ -4,9 +4,10 @@
 import { api, type ClockRead, type ClockPart, type PartSettings, type RunInfo } from "./api";
 import { openPaths, runJob } from "./files";
 import { fmtNum, translate, type Lang } from "./i18n";
-import { actions, useApp } from "./store";
+import { actions, undoHooks, useApp } from "./store";
 import { colorLinesQuietly, newPlotSignal } from "./store/selectors";
 import { applyTimeAxis, clockAnswered } from "./timeAxis";
+import { worthANotice } from "./clockWorth";
 
 export type Spans = [number, number | null][];
 
@@ -50,12 +51,6 @@ export function addSpan(spans: Spans, rows: number) {
   const [a, b] = spans.map(([p, q]) => [p, q ?? rows]).reduce((m, x) => (x[1] - x[0] > m[1] - m[0] ? x : m), [0, 0]);
   return b - a >= 2 * LEAST ? markSpan(spans, Math.round((a + b) / 2), b, rows) : null;
 }
-
-/** Is there something to offer: two stretches or more, a counter to unwrap, or one stretch inside other values. */
-export const worthAsking = (c: ClockRead | undefined | null): c is ClockRead =>
-  !!c && (c.parts.length > 1 || !!c.wrap || (c.parts.length === 1 && c.inside < c.total));
-/** At the opening, only a clock that really goes back: a few samples out of place are handled as before. */
-export const worthANotice = (c: ClockRead): boolean => c.back > 0 && worthAsking(c) && (c.restarts > 0 || !!c.wrap || c.inside < 0.98 * c.total);
 
 /** "The clock starts again 2 times: 3 parts", or "4,120 of 20,000 samples rise steadily, in 2 stretches". */
 export function clockHeadline(c: ClockRead, lang: Lang): string {
@@ -105,11 +100,12 @@ export async function compareParts(a: Asked) {
   const parts = (k: number): PartSettings => ({ part_rows: a.spans, segment: k, part_signal: word() });
   const ids: string[] = [];
   let before: { column: string | null; scale: number; ownScale: number; offset: number; parts?: PartSettings } | null = null;
+  const panel = st.panel;
   const putBack = async () => {
-    for (const id of ids.slice(1)) { await api.remove(id); actions.removeRunSignals(id); }
+    useApp.getState().commit(() => structuredClone(wsBefore));       // the lines first: a part closed under its line has a notice of its own
+    for (const id of ids.slice(1)) await api.remove(id);
     if (before) await runJob("timeAxis", { id: a.runId, ...before, times: [] }, translate(L, "timeAxisWorking", { name: was.name }));
-    useApp.getState().commit(() => structuredClone(wsBefore));
-    useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1, ranges: {}, zoomHistory: {} });
+    useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1, ranges: {}, zoomHistory: {}, panel });
   };
   st.set({ busy: st.busy + 1 });
   try {
@@ -130,7 +126,7 @@ export async function compareParts(a: Asked) {
       ids.push(id);
       await api.patchRun(id, { timeOffset: -p.start * a.scale });
     }
-    if (ids.length < 2) { await putBack(); return; }           // stopped before there were two to compare
+    if (ids.length < picked.length) { await putBack(); return; }     // stopped on the way: the file as it was, not half of it
     clockAnswered(a.runId);
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1, ranges: {}, zoomHistory: {},
       cursor: { ...useApp.getState().cursor, on: false, t1: null, t2: null }, panel: "compare" });
@@ -148,10 +144,14 @@ export async function compareParts(a: Asked) {
       }
       return ws;
     });
+    // Ctrl+Z does what the notice's Undo does (a plain Undo took the lines away and left the recordings)
+    const after = useApp.getState().ws;
+    const undo = () => { undoHooks.delete(after); void said(putBack); };
+    undoHooks.set(after, undo);
     useApp.getState().toast({
       kind: "info", key: "time-axis", ms: 2 ** 31 - 1, undoesWs: true,
       text: translate(L, "cpCompared", { n: ids.length }),
-      action: { label: translate(L, "undo"), run: () => { void said(putBack); } },
+      action: { label: translate(L, "undo"), run: undo },
     });
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });

@@ -236,6 +236,7 @@ export interface ClockRead {
   total: number; inside: number;         // samples with a number; of them, those in a stretch
   back: number;                          // steps backwards in the column
   wrap: number;                          // the counter's size when every new start is a wrap of it, else 0
+  more?: number;                         // stretches found beside those told (the longest 1,000 are)
   parts: ClockPart[]; picture: [number, number][];
   column?: string;                       // a `time` variable that was not taken as the time for starting again (MAT)
 }

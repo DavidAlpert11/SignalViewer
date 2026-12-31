@@ -2,6 +2,7 @@
    backwards time stamps, rate changes (svcore/quality.py). Checked in the background after opening;
    a file with something to say gets one note (with "Show"), a badge on its name in the file list, and
    its signals a mark; the dialog lists every signal. */
+import { worthANotice } from "./clockWorth";
 import { api, type RunOverview, type RunQuality, type SignalQuality } from "./api";
 import { momentText } from "./moment";
 import { actions, activeTab, fileLabel, useApp } from "./store";
@@ -23,7 +24,7 @@ export async function checkQuality(runIds: string[]) {
       useApp.setState((s) => ({ quality: { ...s.quality, [id]: q } }));
       // (a frozen sensor is in the line over the plots and in Checks: no note of its own over the first look)
       // (a clock that starts again has its own notice, with the way on: its repeated times are not said beside it)
-      if (clock && (clock.restarts || clock.wrap)) continue;
+      if (clock && worthANotice(clock)) continue;
       if (q.withIssues && (!q.count?.frozen || q.signals.some((s) => s.issues.some((k) => k !== "frozen")))) found.push(id);
     } catch { /* not checkable (closed, a derived run) */ }
   }

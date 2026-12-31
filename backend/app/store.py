@@ -130,6 +130,15 @@ def _dataflash(path: str) -> bool:
 CALL: Dict = {}
 
 
+def _part_ending(run: Run, report: Optional[dict]) -> str:
+    """What the name of one part of a file ends with (OR-S7c: "(2/3)", as sessions up to 1.65.1 have it)."""
+    if not (report or {}).get("segment"):
+        return ""
+    k, n = (report or {})["segment"]
+    word = (run.import_settings or {}).get("part_signal")
+    return f" · {word} {k + 1}" if word else f" ({k + 1}/{n})"
+
+
 def _vkey(v) -> str:
     """A short text for a version tuple (F34: sent to the UI as a cache key)."""
     import hashlib
@@ -387,10 +396,11 @@ class Store:
         clock = time_axis.clock_start(run.time, zone=not report.get("noZone"))
         if clock:                                    # OR-S2: a time that is a date (1.7e9 s) is said as one
             report["clockStart"] = clock
+        if clock_parts.asked(settings) and not clock_parts.asked(run.import_settings):
+            raise LoadError("Only one part of this file was asked for, and its time is not cut into parts: that is for the time "
+                            "column of a CSV, MAT or Parquet file. Read it without a part.", "clockPart")
         if report.get("segment"):                    # OR-S7c: one part of a file whose time starts again
-            k, n = report["segment"]
-            word = (run.import_settings or {}).get("part_signal")
-            name = f"{name} · {word} {k + 1}" if word else f"{name} ({k + 1}/{n})"
+            name += _part_ending(run, report)
         if CALL.get("from_zero") and report.get("segment"):          # parts compared: each from its own start
             run.time_offset = -float(run.time[0])
         lr = LoadedRun(id=uuid.uuid4().hex[:8], run=run, name=name, load_report=report)
@@ -742,7 +752,7 @@ class Store:
             **({"candidates": [n for n, sg in r.signals.items() if sg.time is None and not sg.labels] if can_column else []}
                if candidates else {}),
             "sorted": bool((lr.load_report or {}).get("sorted")),
-            "parts": clock_parts.settings_of(st),             # how its clock's parts are read now ({} = the whole file)
+            "parts": clock_parts.kept(st),             # how its clock's parts are read now ({} = the whole file)
         }
 
     def _clock_of(self, lr: "LoadedRun", column: Optional[str], spans: Optional[list]) -> Optional[dict]:
@@ -750,10 +760,11 @@ class Store:
         recording's own values where they are still in that order, else the file read again with that column."""
         r = lr.run
         report = lr.load_report or {}
-        in_parts = clock_parts.settings_of(r.import_settings) or (r.import_settings or {}).get("segment") is not None
+        in_parts = bool(clock_parts.kept(r.import_settings))
         if column is None and spans is None:
             return None if in_parts else report.get("clock")
-        if not (in_parts or report.get("sorted") or report.get("droppedRows")):
+        every = report.get("everyRow") if run_format(r) == "csv" else not report.get("droppedRows")
+        if every and not (in_parts or report.get("sorted")):
             values = r.time / time_axis.scale_of(r.import_settings, "time_scale") if column is None else r.signals[column].data
             return clock_parts.find(np.asarray(values), spans)
         name = r.original_names.get(column, column) if column else r.time_source
@@ -864,7 +875,7 @@ class Store:
             for k in clock_parts.KEYS:
                 settings.pop(k, None)
             settings.update({k: v for k, v in (parts or {}).items() if k in clock_parts.KEYS})
-        reread = clock_parts.settings_of(settings) != info["parts"]      # the rows move; its name says which part
+        reread = clock_parts.kept(settings) != info["parts"]      # the rows move; its name says which part
         for key, val in (("time_scale", scale), ("own_time_scale", own_scale)):
             v = float(val)
             if not np.isfinite(v) or v <= 0:
@@ -907,13 +918,10 @@ class Store:
             self.order.remove(fresh.id)
             fresh.run.time_offset = lr.run.time_offset if offset is None else float(offset)
             fresh.run.description = lr.run.description
-            # (rename: another part of its file than before - the part's own name, unless the user named it)
-            part = re.compile(r"( · .+ \d+| \(\d+/\d+\))$")
+            # (rename: another part of its file than before - the ending the app gave goes, the new part's comes; a user's stays)
             own = lr.name
             if rename:
-                own = part.sub("", lr.name)
-                got = part.search(fresh.name)
-                own += got.group(0) if got else ""
+                own = own.removesuffix(_part_ending(lr.run, lr.load_report)) + _part_ending(fresh.run, fresh.load_report)
             fresh.id, fresh.name = lr.id, own
             fresh.last_change = lr.last_change
             self.runs[lr.id] = fresh

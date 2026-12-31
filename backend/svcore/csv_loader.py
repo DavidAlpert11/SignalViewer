@@ -1158,6 +1158,8 @@ def load_csv(
                     tarr = time_array if tn == "Time" else arrays.get(tn)
                     if tarr is None or v not in arrays:
                         continue
+                    if read is not None and tn != "Time":    # its own clock starts again with the file's: moved as that is
+                        tarr = tarr + read["shift"]
                     t, y = clean_pair(tarr, arrays[v])
                     if len(t) and np.isfinite(y).any():
                         own[v] = (t, y)
@@ -1181,6 +1183,8 @@ def load_csv(
             need_filter = not valid.all()
             load_report: dict = {"droppedRows": int((~valid).sum()), "sorted": False, "skippedColumns": [],
                            "textColumns": sorted(text_labels)}
+            if not need_filter and not parse_stats.get("badRows"):
+                load_report["everyRow"] = True      # (until sorted) the recording's rows are the file's: a column's clock is read from them
             if len(own) > len(sparse):
                 load_report["droppedRows"] = 0  # rows past a shorter time column are not lost: they belong to other pairs
                 load_report["timePairs"] = len(own) - len(sparse)
@@ -1240,7 +1244,7 @@ def load_csv(
                                       "restarts": load_report.get("restarts", 0), "segment": load_report.get("segment"),
                                       "timeFalls": load_report.get("timeFalls", 0), "largestFall": load_report.get("largestFall", 0.0),
                                       "dateRead": load_report.get("dateRead"),
-                                      **{k: load_report.get(k) for k in ("clock", "joinedParts", "unwrapped", "notRising", "largestFall", "kept")},
+                                      **{k: load_report.get(k) for k in ("clock", "joinedParts", "unwrapped", "notRising", "largestFall", "kept", "everyRow")},
                                       "labels": {n: {str(k): v for k, v in l.items()}
                                                                           for n, l in text_labels.items()}},
                                 time_array, signal_arrays):
@@ -1283,7 +1287,7 @@ def load_csv(
         # a column of no values is left out of the signals; the report keeps its name (a cache from before has none)
         run.load_report = load_report if cached is None else {"fromCache": True, "skippedColumns": list(cached.get("skipped") or []),
                                                               **{k: cached[k] for k in ("restarts", "segment", "timeFalls", "largestFall", "dateRead",
-                                                                                      "clock", "joinedParts", "unwrapped", "notRising", "largestFall", "kept")
+                                                                                      "clock", "joinedParts", "unwrapped", "notRising", "largestFall", "kept", "everyRow")
                                                                  if cached.get(k)},
                                                               **({"sorted": True} if cached.get("timeFalls") else {})}
         run.load_report["timeByName"] = bool(time_by_name)

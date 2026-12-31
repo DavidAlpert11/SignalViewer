@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { api, type ClockRead } from "../api";
 import { useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
@@ -22,22 +22,33 @@ export default function ClockParts({ runId, column, found, rising, choose, scale
   const [drag, setDrag] = useState<[number, number] | null>(null);
   const [waits, setWaits] = useState(false);
   const turn = useRef(0);
-  const asked: Asked = { runId, column, clock, spans, scale, ownScale };
+  // what the answers use: a sample just typed is still being measured when its answer is pressed - they wait for it
+  const now = useRef({ clock, spans, one: 0 });
+  const measured = useRef<Promise<boolean>>(Promise.resolve(true));
   const parts = clock.parts;
   const one = Math.min(pick, Math.max(0, parts.length - 1));
 
-  const mark = async (next: { spans: Spans; at: number } | null) => {
-    if (!next) return;
+  useLayoutEffect(() => { now.current = { clock, spans, one }; });
+  const mark = (next: { spans: Spans; at: number } | null) => { if (next) measured.current = measure(next); return measured.current; };
+  /** false: it could not be measured (said here). */
+  const measure = async (next: { spans: Spans; at: number }): Promise<boolean> => {
     const mine = ++turn.current;
     setError(""); setWaits(true);
     try {
       const got = (await api.checkTimeAxis(runId, column, next.spans)).clock;
-      if (mine !== turn.current || !got) return;               // (a later mark was asked meanwhile: its answer counts)
+      if (mine !== turn.current || !got) return true;               // (a later mark was asked meanwhile: its answer counts)
       setClock(got); setSpans(spansOf(got)); setPick(next.at); setByHand(true);
-    } catch (e) { if (mine === turn.current) setError(String((e as Error).message)); }
+      return true;
+    } catch (e) { if (mine === turn.current) setError(String((e as Error).message)); return false; }
     finally { if (mine === turn.current) setWaits(false); }
   };
-  const go = (fn: () => Promise<unknown> | undefined) => { close(); void said(fn); };
+  const go = async (fn: (asked: Asked, one: number) => Promise<unknown> | undefined) => {
+    if (!(await measured.current)) { measured.current = Promise.resolve(true); return; }      // said here, and still open
+    await new Promise((r) => window.setTimeout(r, 0));             // (drawn: `now` is the measured one)
+    const { one: k, ...as } = now.current;
+    close();
+    void said(() => fn({ runId, column, ...as, scale, ownScale }, k));
+  };
   const rowAt = (e: React.PointerEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     return Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * clock.rows;
@@ -56,9 +67,10 @@ export default function ClockParts({ runId, column, found, rising, choose, scale
   const x = (row: number) => (row / Math.max(1, clock.rows)) * W;
   const y = (v: number) => H - 6 - ((v - lo) / (hi - lo || 1)) * (H - 24);
   const offered = parts.filter((p) => p.offered).length;
-  const out = parts.map((p, i) => (p.offered ? 0 : i + 1)).filter(Boolean);
+  const out = parts.map((p, i) => (p.offered || p.n < 2 ? 0 : i + 1)).filter(Boolean);
+  const still = parts.map((p, i) => (p.n < 2 ? i + 1 : 0)).filter(Boolean);
   const line = (points: [number, number][]) => points.map(([row, v]) => `${x(row)},${y(v)}`).join(" ");
-  const left = parts.map((p, i) => ({ i, n: p.left ?? 0 })).filter((p) => p.n > 0);
+  const left = parts.map((p, i) => ({ i, n: parts[i].n < 2 ? 0 : p.left ?? 0 })).filter((p) => p.n > 0);
   const step = momentFull(clock.step * scale, lang);
 
   return (
@@ -108,7 +120,9 @@ export default function ClockParts({ runId, column, found, rising, choose, scale
           </table>
         </div>
       )}
-      {out.length > 0 && <p className="hint">{t("cpNotOffered", { list: out.join(", ") })}</p>}
+      {!!clock.more && <p className="hint">{t("cpMore", { n: fmtNum(parts.length, lang), more: fmtNum(clock.more, lang) })}</p>}
+      {still.length > 0 && <p className="hint err cp-still">{t("cpStill", { list: still.join(", ") })}</p>}
+      {out.length > 0 && <p className="hint">{t("cpNotOffered", { list: out.length > 40 ? `${out.slice(0, 40).join(", ")}…` : out.join(", ") })}</p>}
       <div className="cp-by-hand">
         <button className="btn outline sm cp-add" onClick={() => void mark(addSpan(spans, clock.rows))}>{t("cpAdd")}</button>
         {byHand && <button className="btn outline sm cp-found" onClick={() => {
@@ -124,20 +138,20 @@ export default function ClockParts({ runId, column, found, rising, choose, scale
       {error && <p className="hint err">{error}</p>}
 
       <div className="cp-answers">
-        {clock.wrap > 0 && <button className="btn primary cp-unwrap" onClick={() => go(() => unwrapped(asked))}>{t("cpUnwrap")}</button>}
+        {clock.wrap > 0 && <button className="btn primary cp-unwrap" onClick={() => go((a) => unwrapped(a))}>{t("cpUnwrap")}</button>}
         {parts.length === 1 && !clock.wrap && (
-          <button className="btn primary cp-use" onClick={() => go(() => onlyPart(asked, 0))}>{t("cpUse")}</button>
+          <button className="btn primary cp-use" disabled={still.length > 0} onClick={() => go((a) => onlyPart(a, 0))}>{t("cpUse")}</button>
         )}
         {offered > 1 && (
           <div className="cp-answer">
-            <button className={`btn cp-compare ${clock.wrap ? "outline" : "primary"}`} onClick={() => go(() => compareParts(asked))}>{t("cpCompare")}</button>
+            <button className={`btn cp-compare ${clock.wrap ? "outline" : "primary"}`} onClick={() => go((a) => compareParts(a))}>{t("cpCompare")}</button>
             <span className="hint">{t("cpCompareHint")}</span>
           </div>
         )}
         {parts.length > 1 && (
           <div className="cp-answer">
             <span className="cp-one-row">
-              <button className="btn outline cp-one" onClick={() => go(() => onlyPart(asked, one))}>{t("cpOne")}</button>
+              <button className="btn outline cp-one" disabled={still.includes(one + 1)} onClick={() => go((a, k) => onlyPart(a, k))}>{t("cpOne")}</button>
               <select className="cp-pick" aria-label={t("cpPart")} value={one} onChange={(e) => setPick(Number(e.target.value))}>
                 {parts.map((_, i) => <option key={i} value={i}>{i + 1}</option>)}
               </select>
@@ -147,7 +161,7 @@ export default function ClockParts({ runId, column, found, rising, choose, scale
         )}
         {parts.length > 1 && (
           <div className="cp-answer">
-            <button className="btn outline cp-row" onClick={() => go(() => inRow(asked))}>{t("cpRow")}</button>
+            <button className="btn outline cp-row" disabled={still.length > 0} onClick={() => go((a) => inRow(a))}>{t("cpRow")}</button>
             <span className="hint">{t("cpRowHint", { name: t("cpSignal"), step })}</span>
           </div>
         )}

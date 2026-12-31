@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { addSpan, markSpan, moveEnd, removeSpan, spansOf, worthANotice, worthAsking, type Spans } from "./clockParts";
+import { addSpan, markSpan, moveEnd, removeSpan, spansOf, type Spans } from "./clockParts";
+import { worthANotice, worthAsking } from "./clockWorth";
 
 const spans: Spans = [[0, 300], [300, 600], [600, null]];
 

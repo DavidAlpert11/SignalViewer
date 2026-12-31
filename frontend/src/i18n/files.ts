@@ -293,6 +293,8 @@ export const en = {
   cpFirst: "First sample", cpLast: "Last sample",
   cpFirstOf: "First sample of part {k}", cpLastOf: "Last sample of part {k}",
   cpRemove: "Remove part {k}", cpRemoveCol: "Remove",
+  cpMore: "Only the longest {n} are listed; {more} shorter ones are left out.",
+  cpStill: "Nothing rises here, so it cannot be a time: part {list}. Mark another stretch, or remove it.",
   cpAdd: "Add a stretch",
   cpFound: "Back to what was found",
   cpLeft: "Not rising, left out of part {k}: {n} samples.",

@@ -306,7 +306,13 @@ def load_mat(path: str, display_name: str, time_variable: Optional[str] = None,
         if name == tname or name in used_times:
             continue
         if name in pairs:
-            t, y = clean_pair(vectors[pairs[name]], np.asarray(a, dtype=np.float64))
+            own_t = np.asarray(vectors[pairs[name]], dtype=np.float64)
+            if read is not None:                # its own clock starts again with the file's: cut and moved as that is
+                if len(a) != n:
+                    skipped.append(name)        # (of another length: which of its samples are in the part is not known)
+                    continue
+                own_t, a = own_t[order] + read["shift"], np.asarray(a)[order]
+            t, y = clean_pair(own_t, np.asarray(a, dtype=np.float64))
             if len(t):
                 run.signals[name] = Signal(name=name, data=y, time=t)
                 continue
