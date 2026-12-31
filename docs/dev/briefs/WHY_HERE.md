@@ -4,18 +4,14 @@ His words, in short: sometimes one asks about a given stretch why there was a ju
 
 **Decision: yes.** It is the vision's own sentence, *from a file to the cause*, for one recording. Today *What changed?* takes a stretch, ranks every signal that left its usual range, and guesses which one the question is about (`change_clusters(event=None)`: the most unusual). A person who asks about the roll gets an answer about the battery.
 
-## What is built (joins *What changed?*, replaces no answer, adds no button)
-1. **The question.** On a line, at the jump: *Why did this jump here?*. With two cursors: about the signals chosen, or the line under the mouse. The stretch is found by itself around the jump, is shown, and can be dragged. No signal chosen: as today. In the command line: `changed --signal NAME...`.
-2. **The answer, about that signal alone,** in this order, each with its evidence one press away:
-   - what jumped: how much, against its usual scatter, and exactly when (or *there is no jump here*, said first);
-   - **what it is made of:** a derived signal, or a link of the chain the app knows: which of its inputs jumped first (this is arithmetic, not a guess);
-   - **what changed before it,** the likeliest first, and what changed with it or after it, apart;
-   - **does it happen every time?** The other jumps of this signal in the recording and the open ones: before how many of them did the same candidate change, and how often did the candidate change with no jump after it. *7 of 7, and never without* and *1 of 1* are different answers, and are said so;
-   - *cannot tell* when nothing changed before it, when the candidates come together, or when the sample time is too coarse for an order.
-3. A set of signals: the first of them to move is named, and the question is asked of it; the others are said as what followed, or as jumps of their own.
-4. *Keep as a check* and *Where else* are the ones there are (flagship 3).
+## What is built first (after the senior's cases: [`../reviews/2_0/why_here_adi.md`](../reviews/2_0/why_here_adi.md))
+Measured: with a louder jump beside it, today's question was about the wrong signal in 720 of 720. **Naming the signal is not enough:** then its true predecessor is first in only 16 - 52 %, for strength is what is scored. So the order is by time, and the heart of it is how well each time is known.
 
-Never "the cause": *came before it, every time*. The rule does not know names of signals (the owner's RULE).
+1. **The question.** On a line, at the jump: *Why did this jump here?*; two cursors: about the signal chosen or under the mouse. The stretch is found around the jump, shown, and can be dragged. No signal chosen: as today. Command line: `--about NAME`.
+2. **The jump:** how much, against its scatter, when, and **within what**. *There is no jump here*: said, with no candidates under it. An angle over north is no jump; a state of one sample and a spike of two are.
+3. **Before / with / after / cannot tell**, by time and by how well each time is known (a coarse sample time, noise and a slow rise make it a band). What is made FROM the signal is never a candidate.
+4. **What it is made of,** for a derived signal: each input put back, one at a time, and the rest worked out: how much of the jump each makes. A link of the chain is said as the model it is.
+5. **The other jumps in this recording:** *3 of 3, never without*, judged against chance (the statistic and its two repairs are in the cases). One jump: *it changed 0.3 s before; its only jump here, so it may be chance*.
+Later: a set of signals; the other open recordings; two clocks.
 
-## Before a line is written
-The cases that would break it, the known answers and the limits go into `ACCURACY.md` as a row of its own. State: with the senior reviewer for the cases.
+Never "the cause". No names of signals in the rule (the owner's RULE). The limits: ACCURACY.md row 16, committed before the build.

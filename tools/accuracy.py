@@ -1501,6 +1501,7 @@ ROWS = {
     "13": ("*Which input did it*: one culprit of 14; two only together", row13),
     "14": ("*Where else*: 50 shapes planted in a wandering signal of 20 M samples, at the default strictness", row14),
     "15": ("Units converted, angles, quaternion to angles", row15),
+    "16": ("*Why did this jump here?*: about the signal asked, and no other", None),       # limits first, the build after them
     "T1": ("An ordinary file (up to 10 MB): the first picture / the line over it", time1),
     "T2": ("The large file, first open / second open", time2),
     "T3": ("Zoom and pan on the large file, 95 % of the answers", time3),
