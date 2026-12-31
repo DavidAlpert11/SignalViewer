@@ -150,7 +150,7 @@ export const he: typeof en = {
   rcCloseEndHint: "התוכנה חייבת להיסגר בשביל העדכון. הריצות שרצות עכשיו נפסקות, ובפעם הבאה ירוצו רק החסרות.",
   rcCloseKeep: "להמשיך להריץ",
   rcCloseStop: "לעצור ולהמשיך אחר כך",
-  rnwOne: "מחקר אחד רץ: {name}, סבב {k}, {done} מתוך {of}", rnwMany: "{n} מחקרים רצים",
+  rnwOne: "מחקר אחד רץ: {name}, סבב {k}, {done} מתוך {of}", rnwMany: "{n} מחקרים רצים", rnwOneWhy: "{name}: למה הן שונות? {done} מתוך {of}",
   rnwTitle: "ריצות", rnwOpen: "ריצות ברקע", rnwNothing: "אין ריצות כרגע.",
   rnwComputer: "המחשב הזה:", rnwCoresLabel: "ליבות לריצות", rnwCoresOf: "מתוך {of} ליבות לריצות", rnwUsed: "{n} בשימוש",
   rnwSt_running: "רץ", rnwSt_waiting: "ממתין לליבה", rnwSt_paused: "מושהה", rnwSt_stuck: "ממתין לתשובה",

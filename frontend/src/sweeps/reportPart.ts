@@ -164,6 +164,7 @@ function tablePart(study: Study, lang: Lang): Record<string, unknown> | null {
   return {
     id: study.tableId, question: wireQuestion(study), decision: decisionOf(study), mine: ownWords(study), /* (its one picture is the server's: boss_picture.py) */ title: namedOf(study), subtitle: [countedOf(study).join(" + "), leftOutTables(study) && t("rhTablesOut", { list: leftOutTables(study) })].filter(Boolean).join(" · "), sections, labels: { ...reportLabels(t, study), ...(filtered ? { "#plot": `${t("swCenterLines")} (${t("tpAsFiltered")})` } : {}) },
     ready: !study.studyTable,
+    why: study.studyTable ? useSweeps.getState().common.study?.why_different : undefined,
     summary: [[t("swRuns"), a.counts.rows], [t("swSets"), a.counts.sets], ...(noScenario(study) ? [] : [[t("swCombos"), a.counts.combos]]),
       ...(study.question.conditions.length ? [[t("swRepHolding"), `${heldOf(study)} / ${a.counts.sets}`]] : []), ...(noScenario(study) ? [] : [[t("swMissing"), a.counts.sets - a.counts.complete]]), [t("swRepShownNow"), rows.length]],
     // the table as on screen (S04): its columns, its sets in its order (only those that hold, sorted)
