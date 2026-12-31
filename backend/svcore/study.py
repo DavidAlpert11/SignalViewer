@@ -375,11 +375,20 @@ def add_round(s: Study, r: Round) -> int:
     return n
 
 
+def outside_number(s: Study) -> int:
+    """The highest run number a run that is no round's has had: a recording's (`recordings`), or one of a search's whose
+    runs are not kept (`numbers_used`, svcore/which_input.py); 0: none."""
+    kept = s.extra.get("recordings")
+    had = [s.extra.get("numbers_used"), *(x.get("run") for x in kept if isinstance(x, dict))] if isinstance(kept, list) else [s.extra.get("numbers_used")]
+    return max([v for v in had if isinstance(v, int)], default=0)
+
+
 def assign_run_indices(s: Study) -> int:
     """A2: every run of the study gets `run_index` - an integer from 1, unique in the study, kept with the run (in its
     `extra`, never in its values: they make its run_id and its table row). A run keeps its number for good (a rerun,
     later rounds); runs without one (a new round, a study written before A2) get the next numbers in history order -
-    an old study gets the same numbers every time. A number used twice (a file edited by hand) is given again to the
+    an old study gets the same numbers every time. Above the numbers of runs that are no round's too (`outside_number`):
+    a program may keep what it gave by its number. A number used twice (a file edited by hand) is given again to the
     later run. Returns how many runs got a number."""
     seen: set = set()
     todo: List[Proposal] = []
@@ -390,7 +399,7 @@ def assign_run_indices(s: Study) -> int:
                 todo.append(p)
             else:
                 seen.add(i)
-    nxt = max(seen, default=0) + 1
+    nxt = max(max(seen, default=0), outside_number(s)) + 1
     for p in todo:
         p.extra["run_index"] = nxt
         nxt += 1

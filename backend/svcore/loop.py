@@ -1392,7 +1392,7 @@ def _template_runs(s: studies.Study) -> List[studies.Proposal]:
     except L.LauncherError:
         if not c.history:
             raise
-        top = max(studies.run_index(p) or 0 for r in c.history for p in r.proposals)
+        top = max(studies.outside_number(c), *(studies.run_index(p) or 0 for r in c.history for p in r.proposals))
         return [replace(p, extra={"run_index": top + 1 + i}) for i, p in enumerate(c.history[-1].proposals)]
 
 

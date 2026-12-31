@@ -565,3 +565,19 @@ if pairs.get("record"):
     r = W.run(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
     assert r["ran"] == 10 and all(p["files"] and (tmp_path / p["files"][0]["path"]).is_file() for p in r["proofs"])
     assert not S.load(path).extra.get("recordings") and len(_folders(tmp_path)) == 2
+
+
+def test_the_next_round_is_numbered_above_the_searchs_runs(tmp_path):
+    """B1: a program that keeps by its run number gave the next round the search's results."""
+    path = _study(tmp_path, cache=True)
+    W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
+    loop.run_round(S.load(path), manual={"sets": [{"kt": 7, "kp": 1, "mass": 2}, {"kt": 8, "kp": 1, "mass": 2}]})
+    got = S.load(path).history[-1].proposals
+    assert [S.run_index(p) for p in got] == [11, 12]
+    said = [json.loads((tmp_path / f"cache_{S.run_index(p)}.json").read_text()) for p in got]
+    assert said == [pytest.approx(72.001), pytest.approx(82.001)]
+    s = S.load(path)
+    s.extra["recordings"] = [{"id": "1/30", "run": 30}]
+    s.history[-1].proposals[0].extra.pop("run_index")
+    S.assign_run_indices(s)
+    assert S.run_index(s.history[-1].proposals[0]) == 31
