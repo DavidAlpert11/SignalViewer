@@ -2,9 +2,10 @@
 
 The rule (the architect's measurement): for k inputs that differ, run A and B again, then for each input A with that input
 from B, and B with that input from A - 2k+2 runs, in one parallel batch. Share of an input: the mean of its two effects over
-the gap. Not explained: 1 - the sum of the shares. Every mixture holds A's seed; seeds that differ are one more input,
-*chance*. Linked inputs move together. A and B must first come back as recorded. With a random program A and B run on three
-seeds, and a gap under ten scatters between seeds gets no name.
+the gap. Not explained: 1 - the sum of the shares. Every mixture holds A's seed; what seeds that differ did is told beside
+the inputs (*chance*), never named with them. Linked inputs move together. A and B must first come back as recorded. With a
+random program an effect is the mean over seeds, each seed's mixture against the end it was made from on the same seed; runs
+are added until every effect is known well enough to be named or left out, and when they are not enough no name is given.
 
 design() is the runs of two sets of values; investigate() runs them through any `execute` (a process here, a plain function
 in the tests); plan() / run() / start() / status() / stop() are the study's: the running is svcore/recorded.py's, the answers
@@ -29,7 +30,7 @@ from svcore import launcher as L
 from svcore import loop, recorded, study_lock, sweeps_common
 from svcore import study as studies
 from svcore.launch import jobs, pace
-from svcore.which_words import GATE, HALF, SEEDS, UPPER, WORDS, number, said
+from svcore.which_words import HALF, SEEDS, WORDS, number, said
 
 KEY = "why_different"
 KEPT = 10                      # answers kept on a study
@@ -38,18 +39,22 @@ CHANCE = "chance"
 MOST_SEEDS = 25                # "it would take N runs" is said up to this many repeats of each
 TOLERANCE = 0.01               # A again: this part of the gap (or the scatter, or the last digits) from what was recorded
 DIGITS, DIGITS_MOST = 1e-12, 0.02   # the last digits of a value may differ by this part of it - never more than this part of the gap
-# Measured (GATE, SPREADS, STEADY), 2000 searches of each of 14 and 24 inputs at 5, 10, 15 and 20 % noise, also with 5 % of
-# the runs ten times as far off - one culprit, two together, either of two, 0.7 + 0.3: no input named that did not do it. It
-# costs answers: 82 % of them are given at 5 % noise, one in four at 10 %, hardly one at 20 %.
 NAMED_EXACT, NAMED_RANDOM = 0.1, 0.22  # the least effect that counts: a program that repeats itself / a random one
-TOGETHER = 0.3                 # its two effects further apart than this: it depends on the others
-SPREADS = 2                    # an effect under this many (upper) scatters is noise
-SUSPECT = 0.6                  # an effect this part of the floor is looked at again, on the other seeds
-SPARE, FRESH = 3, 4            # seeds tried when one fails; fresh ones for the suspects of a search of many inputs
-POOLED, SUSPECTS = 6, 5        # from so many inputs the scatter is read from all mixtures; more suspects than this: cannot tell
-POOLED_GATE, POOLED_SUSPECT, POOLED_SPREADS = 3, 0.15, 2.5     # the gap in scatters; a suspect: this part of the gap and so many scatters
-POOLED_FLOOR, POOLED_ERRORS, POOLED_OWN, POOLED_APART = 0.22, 5, 3, 4          # named: this part and so many standard errors (of its own too)
-STEADY = 0.8                   # a suspect's effect on any seed this far (in floors) from its middle: cannot tell
+TOGETHER, APART = 0.3, 1.5     # its two effects further apart than this (and than so many floors): it depends on the others
+# A random program (measured: ACCURACY row 13, 2 to 14 inputs, even and uneven scatter - a false answer at most in 1 of 300):
+SPARE, FRESH = 3, 12           # seeds tried when one of the first three fails; the most beyond those
+LOOKS, LOOKS_MANY = (3, 7, 11), (4, 8, 12)      # it is judged after so many seeds; from MANY inputs on, on fresh ones only
+MANY, SUSPECTS = 6, 5          # from so many the scatter is read from all the mixtures; more suspects than this: cannot tell
+STANDS = 3                     # the difference must be this many scatters between seeds
+SUSPECT, SUSPECT_MANY, SUSPECT_SPREADS = 0.11, 0.15, 2.5      # run on more seeds: an effect of this part of the difference (and so many scatters)
+OWN, SURE_MANY = 0.5, 4        # an input whose own runs scatter more than the rest; how many errors by the scatter of all the mixtures
+KNOWN = 0.4                    # an effect not known to this part of the difference: no name
+
+
+def sure(n: int) -> float:
+    """How many standard errors an effect may be off, measured on n seeds: a scatter read from few seeds may be far too small
+    (every effect of one end is measured against that end's runs, so more inputs do not make it surer)."""
+    return 2.75 + 12.5 / (n - 1)
 
 
 class WhyError(L.LauncherError):
@@ -110,18 +115,25 @@ class Design:
         return len(self.inputs) > 1
 
     @property
-    def pooled(self) -> bool:
-        """With many inputs the scatter is taken from all the mixtures, and the suspects are judged on fresh seeds."""
-        return bool(self.seeds) and len(self.inputs) >= POOLED and not any(x.chance for x in self.inputs)
+    def real(self) -> List[Input]:
+        """The inputs, without the seed."""
+        return [x for x in self.inputs if not x.chance]
+
+    @property
+    def many(self) -> bool:
+        """Most of many inputs do nothing: the scatter is read from all the mixtures, and only who stands out is run again."""
+        return len(self.real) >= MANY
 
     def more(self) -> int:
         """The most runs a search may take beyond `count`: said before it starts."""
         if not self.searches:
             return 0
-        k = len([x for x in self.inputs if not x.chance])
+        k = len(self.real)
         if not self.seeds:                  # the named inputs' mixtures once more
             return 2 * k
-        return 2 * SPARE + (FRESH * (2 + 2 * min(k, SUSPECTS)) if self.pooled else (SEEDS - 1) * 2 * k)
+        if self.many:
+            return 2 * SPARE + LOOKS_MANY[-1] * (2 + 2 * min(k, SUSPECTS))
+        return 2 * SPARE + (LOOKS[-1] - SEEDS) * 2 + (LOOKS[-1] - 1) * 2 * k
 
     def count(self) -> int:
         return len({key(v) for v in [*(c[2] for c in self.checks), *self.mixtures.values()]})
@@ -195,35 +207,28 @@ def _agrees(a: Optional[float], b: Optional[float], apart: float) -> bool:
     return a is None or b is None or min(a, b) >= HALF or (a * b >= 0 and abs(a - b) <= apart)
 
 
-def floor_of(noise: float, random: bool) -> float:
-    """The least effect that counts, as a part of the gap; noise: the scatter between seeds, as a part of the gap."""
-    return max(NAMED_RANDOM, SPREADS * UPPER * noise) if random else NAMED_EXACT
-
-
-def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[float], Optional[float]]], sigma: float = 0.0,
-           random: bool = False, floor: Optional[float] = None) -> Dict[str, Any]:
-    """effects: {input: (what it did from A's side, from B's)}, None: that mixture gave nothing. {verdict, shares, unexplained,
-    named, sides, floor}; shares and effects are parts of the gap. verdict: one | part (both ends agree) | oneside (the other
-    end gave nothing) | several | together (only with others) | either (each is enough alone) | cancel | none."""
-    noise = sigma / abs(gap) if random else 0.0
-    if floor is None:
-        floor, apart = floor_of(noise, random), max(TOGETHER, 2 * SPREADS * noise)
-    else:
-        apart = max(TOGETHER, POOLED_APART * noise)
+def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[float], Optional[float]]], floor: float = NAMED_EXACT,
+           judged: Optional[Sequence[str]] = None, noise: float = 0.0) -> Dict[str, Any]:
+    """effects: {input: (what it did from A's side, from B's)}, None: that mixture gave nothing; judged: those that may be named (the
+    others were run once, in a random program: `loose`); noise: how far the sum of the shares may be off. {verdict, shares,
+    unexplained, named, sides, floor}; shares and effects are parts of the gap. verdict: one | part (both ends agree) | oneside (the
+    other end gave nothing) | several | together (only with others) | either (each is enough alone) | cancel | none."""
+    apart = max(TOGETHER, APART * floor)
     shares: List[Dict[str, Any]] = []
     for i in ids:
         a, b = (None if x is None else x / gap for x in effects[i])
         e = [x for x in (a, b) if x is not None]
-        shares.append({"input": i, "share": sum(e) / len(e) if e else None, "from_a": a, "from_b": b})
+        shares.append({"input": i, "share": sum(e) / len(e) if e else None, "from_a": a, "from_b": b,
+                       **({"loose": True} if judged is not None and i not in judged else {})})
     shares.sort(key=lambda x: -2.0 if x["share"] is None else abs(x["share"]), reverse=True)
     known = [x["share"] for x in shares if x["share"] is not None]
     unexplained = 1 - sum(known) if known else 1.0
-    touched = [x for x in shares if any(v is not None and abs(v) >= floor for v in (x["from_a"], x["from_b"]))]
+    touched = [x for x in shares if not x.get("loose") and any(v is not None and abs(v) >= floor for v in (x["from_a"], x["from_b"]))]
     sides = [x for x in touched if not _agrees(x["from_a"], x["from_b"], apart)]
     alone = [x for x in sides if x["from_a"] >= HALF and x["from_b"] < HALF]
     named = touched
     if not touched:          # no one of two or three did anything alone, and yet they differ: it takes them together
-        whole = len(shares) <= 3 and all(x["from_a"] is not None and x["from_b"] is not None for x in shares)
+        whole = len(shares) <= 3 and all(x["from_a"] is not None and x["from_b"] is not None for x in shares) and unexplained - floor > HALF
         verdict, named = ("together", shares) if whole else ("none", [])
     elif sides:
         verdict, named = ("either", alone) if len(alone) > 1 and len(alone) == len(sides) else ("together", touched)
@@ -241,9 +246,8 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
                 verdict = "oneside"
             else:
                 verdict = "one" if min(up[0]["from_a"], up[0]["from_b"]) >= HALF else "part"
-    # the sum of k noisy shares is far noisier than one of them: the answer says how far
     return {"verdict": verdict, "shares": shares, "unexplained": unexplained, "named": [x["input"] for x in named], "floor": floor,
-            "sides": [x["input"] for x in sides], "unexplained_noise": noise * math.sqrt(len(ids) * (len(ids) + 1) / 2)}
+            "sides": [x["input"] for x in sides], "unexplained_noise": noise}
 
 
 def scatter(a: Sequence[float], b: Sequence[float]) -> Optional[float]:
@@ -316,29 +320,24 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
     if d.seeds:
         if sigma is None:
             return {**out, "state": "cannot_tell", "few": True, "needs": None}
-        if not any(x.chance for x in d.inputs):          # (over the seeds: steadier than one pair; with chance, A and B as they were)
-            gap = float(np.median([y - x for x, y in seeds.values()]))
-        if not d.pooled and abs(gap) < GATE * UPPER * sigma:
-            return {**out, "state": "cannot_tell", "needs": _needs(d, abs(gap), sigma)}
+        mean = float(np.mean([y - x for x, y in seeds.values()]))          # (over the seeds: steadier than one pair)
+        if not (d.searches and d.many) and abs(mean) < STANDS * sigma:
+            return {**out, "state": "cannot_tell", "gap": mean, "gate": STANDS, "needs": _needs(d, abs(mean), sigma)}
     if not d.searches:
         return {**out, "state": "only"}
-    sigma = sigma or 0.0
     batch(list(d.mixtures.values()))
-    ids = [x.id for x in d.inputs]
-    if d.pooled:
-        judged = _pooled(d, got, batch, seeds)
-        if judged.cannot:
-            return {**out, "state": "cannot_tell", **judged.cannot}
-        out.update(sigma=judged.sigma)
-        out["answer"] = answer(ids, judged.gap, judged.effects, judged.sigma, True, judged.floor)
+    if d.seeds:
+        out.update(_random(d, got, batch, list(seeds), sigma or 0.0))
+        if out["state"] != "done":
+            return out
+        for x in d.inputs:                  # what the other seed did to this pair: told, and never named - it is one draw of the scatter
+            if x.chance:
+                a, b = (None if v is None else v / out["gap"] for v in _effects(d, got, x, ya, yb))
+                known = [v for v in (a, b) if v is not None]
+                out["answer"]["shares"].append({"input": x.id, "share": sum(known) / len(known) if known else None, "from_a": a, "from_b": b})
     else:
-        effects = {x.id: _effects(d, got, x, 0, ya, yb) for x in d.inputs}
-        if d.seeds:
-            wild = _again(d, got, batch, seeds, effects, sigma, abs(gap))
-            if wild is not None:
-                return {**out, "state": "cannot_tell", "wild": wild, "needs": _needs(d, abs(gap), max(sigma, wild / SPREADS))}
-        out["answer"] = answer(ids, gap, effects, sigma, bool(d.seeds))
-        if not d.seeds and not _repeats(d, got, execute, out["answer"]["named"], tol, out):
+        out["answer"] = answer([x.id for x in d.inputs], gap, {x.id: _effects(d, got, x, ya, yb) for x in d.inputs})
+        if not _repeats(d, got, execute, out["answer"]["named"], tol, out):
             return {**out, "state": "no_repeat", "answer": None}
     out["failed"] = [{"input": i, "side": side, "why": got[key(v)].why} for (i, side), v in d.mixtures.items() if got[key(v)].value is None]
     return out
@@ -347,77 +346,87 @@ def investigate(d: Design, execute: Execute, recorded_a: Optional[float], record
 Batch = Callable[[Sequence[Dict[str, Any]]], None]
 
 
-def _again(d: Design, got: Dict[str, Got], batch: Batch, seeds: Dict[int, Tuple[float, float]],
-           effects: Dict[str, Tuple[Optional[float], Optional[float]]], sigma: float, gap: float) -> Optional[float]:
-    """Few inputs: a run can be far off, so what looks like an effect is measured on the other seeds too (`effects` is
-    changed to the middle of them). -> how far one seed lands from that middle, when too far to say anything; else None."""
-    floor = floor_of(sigma / gap, True) * gap
-    suspects = [x for x in d.inputs if not x.chance and any(v is not None and abs(v) >= SUSPECT * floor for v in effects[x.id])]
-    batch([_at(d, sent, k) for x in suspects for k in seeds if k for side in "ab" if (sent := d.mixtures.get((x.id, side))) is not None])
-    wild = 0.0
-    for x in suspects:
-        each = [_effects(d, got, x, k, *seeds[k]) for k in seeds]
-        effects[x.id] = (_middle([e[0] for e in each]), _middle([e[1] for e in each]))
-        wild = max([wild, *(abs(v - m) for e in each for v, m in zip(e, effects[x.id]) if v is not None and m is not None)])
-    return wild if wild > STEADY * floor else None
-
-
-@dataclass
-class _Judged:
-    gap: float = 0.0
-    sigma: float = 0.0
-    floor: float = 0.0                          # a part of the gap
-    effects: Dict[str, Tuple[Optional[float], Optional[float]]] = field(default_factory=dict)
-    cannot: Dict[str, Any] = field(default_factory=dict)          # why nothing is said
-
-
 def _mad(values: Sequence[float]) -> float:
     """The scatter by the middle distance from the middle: what a few far off do not move."""
     return float(1.4826 * np.median(np.abs(np.asarray(values) - np.median(values))))
 
 
-def _pooled(d: Design, got: Dict[str, Got], batch: Batch, seeds: Dict[int, Tuple[float, float]]) -> _Judged:
-    """Many inputs, most of which do nothing: their mixtures repeat A or B, so the scatter and both ends are read from all
-    of them. Who stands out is run on FRESH more seeds and judged on those alone - what was chosen for being far off is not
-    counted again."""
-    at = {side: {x.id: got[key(d.mixtures[(x.id, side)])].value for x in d.inputs} for side in "ab"}
-    ends = {side: [v[0 if side == "a" else 1] for v in seeds.values()] for side in "ab"}
-    each = {side: ends[side] + [v for v in at[side].values() if v is not None] for side in "ab"}
-    sigma = max(_mad(each["a"]), _mad(each["b"]))
-    pa, pb = (float(np.median(each[side])) for side in "ab")
-    gap = pb - pa
-
-    def moved(i: str, a: Optional[float], b: Optional[float]) -> Tuple[Optional[float], Optional[float]]:
-        return None if a is None else a - pa, None if b is None else pb - b
-    effects = {x.id: moved(x.id, at["a"][x.id], at["b"][x.id]) for x in d.inputs}
-    if not gap or abs(gap) < POOLED_GATE * sigma:
-        return _Judged(cannot={"sigma": sigma, "gap": gap, "gate": POOLED_GATE, "needs": _needs(d, abs(gap), sigma, POOLED_GATE)})
-    least = max(POOLED_SUSPECT * abs(gap), POOLED_SPREADS * sigma)
-    suspects = [x for x in d.inputs if any(v is not None and abs(v) >= least for v in effects[x.id])]
+def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigma: float) -> Dict[str, Any]:
+    """The answer of a program with a scatter: {state, answer, gap, sigma, ..}; the mixtures ran once, on A's seed. Those that moved
+    something run on more seeds. An effect is the mean of (mixture - the end it was made from), seed by seed; how far it may be off
+    comes from those differences themselves, by the end that scatters more. Known to KNOWN of the difference: judged; else more
+    seeds, up to the last of LOOKS. seeds: where A and B both gave something."""
+    def ends(ks: Sequence[int]) -> List[Tuple[float, float]]:
+        return [(a, b) for k in ks if (a := _of_a(d, got, k)) is not None and (b := _of_b(d, got, k)) is not None]
+    first = {x.id: _effects(d, got, x, got[key(d.a)].value or 0.0, None) for x in d.real}
+    gap, least = float(np.mean([b - a for a, b in ends(seeds)] or [0.0])), 0.0
+    if d.many:                              # most of the mixtures repeat A or B
+        each = {side: [v[i] for v in ends(seeds)] + [v for x in d.real if (v := got[key(d.mixtures[(x.id, side)])].value) is not None] for i, side in enumerate("ab")}
+        sigma = max(_mad(each["a"]), _mad(each["b"]))
+        pa, pb = (float(np.median(each[side])) for side in "ab")
+        gap, least = pb - pa, SUSPECT_SPREADS * sigma
+        if not gap or abs(gap) < STANDS * sigma:
+            return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "gate": STANDS, "needs": _needs(d, abs(gap), sigma)}
+        first = {x.id: (None if a is None else a - pa, None if b is None else pb - b)
+                 for x in d.real for a, b in [[got[key(d.mixtures[(x.id, side)])].value for side in "ab"]]}
+    least = min(max((SUSPECT_MANY if d.many else SUSPECT) * abs(gap), least), HALF * abs(gap))      # (what may have made half of it is always looked at)
+    suspects = [x for x in d.real if any(v is not None and abs(v) >= least for v in first[x.id])]
     if len(suspects) > SUSPECTS:
-        return _Judged(cannot={"sigma": sigma, "crowd": len(suspects), "needs": None})
-    fresh = range(SEEDS + SPARE, SEEDS + SPARE + FRESH)
-    batch([_at(d, v, k) for k in fresh for v in [d.a, d.b, *(d.mixtures[(x.id, side)] for x in suspects for side in "ab")]])
+        return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "crowd": len(suspects), "needs": None}
+    fresh = [SEEDS + SPARE + i for i in range(FRESH)]
+    order, off = fresh if d.many else [*seeds, *fresh], math.inf
+    for n in (LOOKS_MANY if d.many else LOOKS):
+        ks = order[:n]
+        batch([_at(d, v, k) for k in ks for v in [d.a, d.base_b, *(d.mixtures[(x.id, side)] for x in suspects for side in "ab")]])
+        both = ends(sorted({*seeds, *ks}))
+        gap = float(np.mean([b - a for a, b in both]))
+        apart = {side: [_against(d, got, x, side, ks) for x in suspects] for side in "ab"}          # each suspect's difference on every seed
+        if any(e and len(e) < SEEDS for side in "ab" for e in apart[side]):
+            return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "lost": True, "needs": None}
+        measured = [e for side in "ab" for e in apart[side] if e]
+        if not d.many:
+            sigma = scatter([a for a, _b in both], [b for _a, b in both]) or 0.0
+        spread = 0.0 if measured else 2 ** .5 * sigma
+        for side in "ab":
+            known = [e for e in apart[side] if e]
+            if known:
+                spread = max(spread, math.sqrt(sum(float(np.var(e, ddof=1)) * (len(e) - 1) for e in known) / sum(len(e) - 1 for e in known)))
+        off = max([sure(len(e)) * max(spread, OWN * float(np.std(e, ddof=1))) / len(e) ** .5 for e in measured] or [sure(n) * spread / n ** .5])
+        if d.many:
+            off = max(off, SURE_MANY * sigma * (2 / n) ** .5)
+        if gap and off <= KNOWN * abs(gap):
+            mean = {x.id: (_mean(apart["a"][i]), _mean(apart["b"][i])) for i, x in enumerate(suspects)}
+            m, r = len(suspects), len(d.real) - len(suspects)
+            noise = sigma / abs(gap) * math.sqrt(m * (m + 1) / 2 / n + r * (r + 1) / 2)          # (every share of one end is against the same runs)
+            return {"state": "done", "sigma": sigma, "gap": gap, "answer":
+                    answer([x.id for x in d.real], gap, {**first, **mean}, max(NAMED_RANDOM, off / abs(gap)), [x.id for x in suspects], noise)}
+    return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "gate": STANDS, "off": off / abs(gap) if gap else None, "seeds_run": n, "needs": None}
 
-    def new(v: Dict[str, Any]) -> List[float]:
-        return [y for k in fresh if (y := got[key(_at(d, v, k))].value) is not None]
-    ends = {side: ends[side] + new(v) for side, v in (("a", d.a), ("b", d.b))}
-    pa, pb = (float(np.median(ends[side] + [v for v in at[side].values() if v is not None])) for side in "ab")
-    gap = pb - pa
-    if not gap:
-        return _Judged(cannot={"sigma": sigma, "gap": gap, "gate": POOLED_GATE, "needs": None})
-    floor = max(POOLED_FLOOR * abs(gap), POOLED_ERRORS * 1.25 * sigma / FRESH ** .5)
-    effects = {x.id: moved(x.id, at["a"][x.id], at["b"][x.id]) for x in d.inputs}
-    for x in suspects:
-        a, b = (new(d.mixtures[(x.id, side)]) for side in "ab")
-        if min(len(a), len(b)) < FRESH - 1:
-            return _Judged(cannot={"sigma": sigma, "few": True, "needs": None})
-        effects[x.id] = moved(x.id, float(np.median(a)), float(np.median(b)))
-        # an input whose own runs scatter more than the rest is not judged by the rest's scatter
-        own = 1.25 * max(float(np.std(a, ddof=1)), float(np.std(b, ddof=1))) / FRESH ** .5
-        if any(e is not None and floor <= abs(e) < POOLED_OWN * own for e in effects[x.id]):
-            return _Judged(cannot={"sigma": sigma, "wild": own, "needs": None})
-    return _Judged(gap, sigma, floor / abs(gap), effects)
+
+def _mean(values: Sequence[float]) -> Optional[float]:
+    return float(np.mean(values)) if len(values) else None
+
+
+def _of_a(d: Design, got: Dict[str, Got], k: int) -> Optional[float]:
+    """A on the k-th seed."""
+    g = got.get(key(_at(d, d.a, k)))
+    return None if g is None else g.value
+
+
+def _of_b(d: Design, got: Dict[str, Got], k: int) -> Optional[float]:
+    """B on the k-th seed, 0: A's own."""
+    g = got.get(key(_at(d, d.base_b, k)))
+    return None if g is None else g.value
+
+
+def _against(d: Design, got: Dict[str, Got], x: Input, side: str, ks: Sequence[int]) -> List[float]:
+    """What the input did from one side, on each of these seeds that gave it."""
+    out = []
+    for k in ks:
+        g, end = got.get(key(_at(d, d.mixtures[(x.id, side)], k))), (_of_a if side == "a" else _of_b)(d, got, k)
+        if g is not None and g.value is not None and end is not None:
+            out.append(g.value - end if side == "a" else end - g.value)
+    return out
 
 
 def _repeats(d: Design, got: Dict[str, Got], execute: Execute, named: Sequence[str], tol: float, out: Dict[str, Any]) -> bool:
@@ -435,9 +444,9 @@ def _repeats(d: Design, got: Dict[str, Got], execute: Execute, named: Sequence[s
     return True
 
 
-def _needs(d: Design, gap: float, sigma: float, scatters: float = 0.0) -> Optional[int]:
+def _needs(d: Design, gap: float, sigma: float) -> Optional[int]:
     """How many runs it would take to tell (every run that many times); None: more than is worth saying."""
-    n = math.ceil(((scatters or GATE * UPPER) * sigma / gap) ** 2) if gap else 0
+    n = math.ceil((sure(MOST_SEEDS) * 2 ** .5 * sigma / gap / KNOWN) ** 2) if gap else 0
     return n * d.count() if 0 < n <= MOST_SEEDS else None
 
 
@@ -457,22 +466,11 @@ def _seeds(d: Design, got: Dict[str, Got], extra: Sequence[int] = ()) -> Dict[in
     return {k: (x["a"], x["b"]) for k, x in at.items() if len(x) == 2}
 
 
-def _effects(d: Design, got: Dict[str, Got], x: Input, k: int, ya: float, yb: float) -> Tuple[Optional[float], Optional[float]]:
-    """What the input did at the k-th seed: from A's side, from B's."""
-    def of(side: str) -> Optional[float]:
-        v = d.mixtures.get((x.id, side))
-        g = None if v is None else got.get(key(_at(d, v, k)))
-        return None if g is None else g.value
-
-    a_, b_ = of("a"), of("b")
-    base = got.get(key(_at(d, d.base_b, k)))
-    from_b = yb if x.chance else None if base is None else base.value
-    return None if a_ is None else a_ - ya, None if b_ is None or from_b is None else from_b - b_
-
-
-def _middle(values: Sequence[Optional[float]]) -> Optional[float]:
-    known = [v for v in values if v is not None]
-    return float(np.median(known)) if known else None
+def _effects(d: Design, got: Dict[str, Got], x: Input, ya: float, yb: Optional[float]) -> Tuple[Optional[float], Optional[float]]:
+    """What the input did on A's seed: from A's side, from B's. ya, yb: what A gave, and B on its own seed (what *chance* is measured from)."""
+    a, b = (None if v is None else got[key(v)].value for v in (d.mixtures.get((x.id, side)) for side in "ab"))
+    end = yb if x.chance else _of_b(d, got, 0)
+    return None if a is None else a - ya, None if b is None or end is None else end - b
 
 
 # ------------------------------------------------------------------ the study's two runs

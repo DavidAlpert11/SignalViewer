@@ -2,12 +2,12 @@
 from __future__ import annotations
 
 import math
+import re
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 # the numbers of the rule that the words say too
 HALF = 0.5                     # "X did it": both its effects at least this part of the gap
-UPPER = 2.37                   # 3 seeds of A and of B are 4 degrees of freedom: the scatter may be this much more (chi-square, 95 %)
-GATE = 4                       # the gap must be this many (upper) scatters between seeds
+OLD_GATE = 9.5                 # an answer kept by an older version says no gate: the gap had to be this many scatters between seeds
 SEEDS = 3                      # A's own and two more, for a program that is random
 
 # ------------------------------------------------------------------ in words
@@ -30,7 +30,9 @@ WORDS = {
         "changed": "Run {side} did not give the same result again: something outside the inputs changed",
         "changed_line": "{output} was {was}, now {now} (more than {tol} apart). No search was made.",
         "cannot": "Cannot tell: the difference is too small beside the scatter between seeds",
-        "cannot_line": "The gap is {r}× the scatter between seeds; under {m}× no name is given.", "wild": "Single runs land too far off from seed to seed to name an input.", "cannot_runs": "About {n} runs would be needed to tell.",
+        "cannot_line": "The gap is {r}× the scatter between seeds; under {m}× no name is given.", "off": "On {n} seeds an effect is still known only to ±{p}% of the difference: too little to name an input.", "lost": "The runs that check an input gave a result on fewer than {n} seeds.", "loose": "within the scatter",
+        "chance_too": "The two runs also had different seeds: in this pair that moved {output} by {p}% of the difference.",
+        "wild": "Single runs land too far off from seed to seed to name an input.", "cannot_runs": "About {n} runs would be needed to tell.",
         "few": "Fewer than {n} seeds gave a result for both A and B.", "crowd": "{n} inputs stand out from the scatter: more than can be checked.",
         "no_repeat": "The program does not repeat itself", "no_repeat_line": "The inputs that would be named were run again and gave something else: no name is given.",
         "files": "files the program reads are not checked",
@@ -57,7 +59,9 @@ WORDS = {
         "changed": "ריצה {side} לא חזרה על עצמה: משהו מחוץ לקלטים השתנה",
         "changed_line": "{output} היה {was}, ועכשיו {now} (הפרש של יותר מ-{tol}). לא נעשה חיפוש.",
         "cannot": "אי אפשר לדעת: ההבדל קטן מדי לעומת הפיזור בין הזרעים",
-        "cannot_line": "ההפרש הוא פי {r} מהפיזור בין הזרעים; מתחת לפי {m} לא ניתן שם.", "wild": "ריצות בודדות סוטות יותר מדי בין זרעים כדי לתת שם לקלט.", "cannot_runs": "כדי לדעת צריך בערך {n} ריצות.",
+        "cannot_line": "ההפרש הוא פי {r} מהפיזור בין הזרעים; מתחת לפי {m} לא ניתן שם.", "off": "אחרי {n} זרעים השפעה של קלט ידועה רק עד ±{p}% מההבדל: לא מספיק כדי לתת שם לקלט.", "lost": "ההרצות שבודקות קלט נתנו תוצאה בפחות מ-{n} זרעים.", "loose": "בתוך הפיזור",
+        "chance_too": "לשתי הריצות היו גם זרעים שונים: בזוג הזה זה הזיז את {output} ב-{p}% מההבדל.",
+        "wild": "ריצות בודדות סוטות יותר מדי בין זרעים כדי לתת שם לקלט.", "cannot_runs": "כדי לדעת צריך בערך {n} ריצות.",
         "few": "פחות מ-{n} זרעים נתנו תוצאה גם ל-A וגם ל-B.", "crowd": "{n} קלטים בולטים מעל הפיזור: יותר ממה שאפשר לבדוק.",
         "no_repeat": "התוכנה לא חוזרת על עצמה", "no_repeat_line": "הקלטים שהיו מקבלים שם הורצו שוב ונתנו תוצאה אחרת: לא ניתן שם.",
         "files": "קבצים שהתוכנה קוראת לא נבדקו",
@@ -101,6 +105,9 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
     def ltr(t: str) -> str:                       # a number with its sign, in its own direction inside a Hebrew line
         return f"\u2066{t}\u2069" if lang == "he" else t
 
+    def own(t: str) -> str:                       # no hyphen between a Hebrew letter that joins and a Hebrew word: "ומקריות", but "ו-kt"
+        return re.sub(r"(?<![\u0590-\u05ff])(ו|ב|ל|מ|ה|כש)-(?=\u2068?[\u05d0-\u05ea])", r"\1", t) if lang == "he" else t
+
     out_col = wrap(x.get("output", ""))
     state, lines = x.get("state"), []
     side = {"a": "A", "b": "B"}.get(x.get("run") or "", "")
@@ -127,10 +134,14 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
             lines.append(W["few"].format(n=SEEDS))
         elif x.get("crowd"):
             lines.append(W["crowd"].format(n=x["crowd"]))
-        elif x.get("wild"):
+        elif x.get("wild"):                              # (kept by an older version)
             lines.append(W["wild"])
+        elif x.get("lost"):
+            lines.append(W["lost"].format(n=SEEDS))
+        elif x.get("off") is not None:
+            lines.append(W["off"].format(n=x["seeds_run"], p=pct(x["off"])))
         elif x.get("sigma"):
-            lines.append(W["cannot_line"].format(r=f"{abs(x['gap']) / x['sigma']:.2g}", m=f"{x.get('gate') or GATE * UPPER:.2g}"))
+            lines.append(W["cannot_line"].format(r=f"{abs(x['gap']) / x['sigma']:.2g}", m=f"{x.get('gate') or OLD_GATE:.2g}"))
         if x.get("needs"):
             lines.append(W["cannot_runs"].format(n=x["needs"]))
     elif state == "failed":
@@ -139,7 +150,7 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
     elif state == "stopped" or not x.get("answer"):
         head = W["stopped"]
     else:
-        head, more = _answered(x, W, name, listed, pct, ltr)
+        head, more = _answered(x, W, name, listed, pct, ltr, out_col)
         lines += more
     if x.get("record_problem"):
         lines.append(W["record_problem"].format(why=x["record_problem"]))
@@ -152,9 +163,9 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
     elif state == "done" and x.get("exact"):
         facts.append(W["exact"])
     top = ((x.get("answer") or {}).get("named") or [None])[0]
-    return {"head": head, "lines": [t for t in lines if t], "facts": facts, "whose": _whose(x, W, out_col, ltr),
+    return {"head": own(head), "lines": [own(t) for t in lines if t], "facts": facts, "whose": _whose(x, W, out_col, ltr),
             "stale": W["stale"] if x.get("stale") else "",
-            "proofs": {p["role"]: W[f"proof_{p['role']}"].format(x=name(p["input"])) for p in x.get("proofs") or []},
+            "proofs": {p["role"]: own(W[f"proof_{p['role']}"].format(x=name(p["input"]))) for p in x.get("proofs") or []},
             "shares": [_cell(s, x["answer"], W, name, ltr) for s in (x.get("answer") or {}).get("shares") or []],
             "chance": bool(top and inputs.get(top, {}).get("chance"))}
 
@@ -177,7 +188,9 @@ def _cell(s: Dict[str, Any], r: Dict[str, Any], W: Dict[str, str], name: Callabl
     """An input's line of the list: {label, percent (the bar), text (what stands beside it), named}."""
     i, share = s["input"], s["share"]
     percent = None if share is None else round(100 * share)
-    if i in r.get("sides", []):
+    if s.get("loose") and share is not None:                                   # (run once, and moved nothing that stands out)
+        percent, text = 0, W["loose"]
+    elif i in r.get("sides", []):
         text = ltr(f"{round(100 * s['from_a'])}% / {round(100 * s['from_b'])}%")
     elif percent == 0 and i in r["named"]:
         text = W["together_cell"]
@@ -187,7 +200,7 @@ def _cell(s: Dict[str, Any], r: Dict[str, Any], W: Dict[str, str], name: Callabl
 
 
 def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], listed: Callable[..., str], pct: Callable[[float], str],
-              ltr: Callable[[str], str]) -> Tuple[str, List[str]]:
+              ltr: Callable[[str], str], output: str) -> Tuple[str, List[str]]:
     """The sentence and its lines, of a search that reached its end."""
     r, lines = x["answer"], []
     share = {s["input"]: s for s in r["shares"]}
@@ -198,7 +211,7 @@ def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], 
         head = W["chance_one"].format(p=pct(share[i]["share"])) if i in chance and verdict != "oneside" else W[verdict].format(x=name(i), p=pct(share[i]["share"]))
     elif verdict == "none":
         head = W["none"]
-        if r["unexplained"] > HALF:                       # (and no one of them did: only several together can have)
+        if r["unexplained"] - 2 * (r.get("unexplained_noise") or 0.0) > HALF:          # (and no one of them did: only several together can have)
             lines.append(W["several_at_once"])
     elif verdict == "cancel":
         up = next(share[i] for i in named if share[i]["share"] > 0)
@@ -218,11 +231,12 @@ def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], 
     lines += [W["sides"].format(x=name(i), a=pct(share[i]["from_a"]), b=pct(share[i]["from_b"])) for i in r.get("sides") or []]
     if verdict in ("one", "part", "oneside", "several", "none"):           # (only there do the shares add up to something)
         u, spread = r["unexplained"], r.get("unexplained_noise") or 0.0
-        lines += [W["against"].format(x=name(s["input"]), p=pct(s["share"])) for s in r["shares"] if (s["share"] or 0) <= -r["floor"]]
+        lines += [W["against"].format(x=name(s["input"]), p=pct(s["share"])) for s in r["shares"] if (s["share"] or 0) <= -r["floor"] and not s.get("loose") and s["input"] not in chance]
         if abs(u) > r["floor"] and abs(u) <= 2 * spread:
             lines.append(W["rest_noise"].format(p=pct(u), n=pct(spread)))
         elif u > 0.05:
             lines.append(W["rest"].format(p=pct(u)))
+    lines += [W["chance_too"].format(output=output, p=ltr(pct(s["share"]))) for s in r["shares"] if s["input"] in chance and s["input"] not in named and abs(s["share"] or 0) >= r["floor"]]
     for s in r["shares"]:
         if s["share"] is None:
             lines.append(W["not_tried"].format(x=name(s["input"])))
