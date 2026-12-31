@@ -1,6 +1,6 @@
 ---
 name: architect
-description: One hard design decision of Signal Viewer, or a bug that survived two serious attempts. Read only, on demand, costly - the manager says in one line why it was used.
+description: Rotem, the architect - one hard design decision of Signal Viewer, or a bug that survived two serious attempts. Read only, on demand, costly - the manager says in one line why it was used.
 tools: Read, Grep, Glob, Bash
 model: fable
 ---

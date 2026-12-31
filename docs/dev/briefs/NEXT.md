@@ -12,7 +12,7 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 ## State
 Session **2 of at most 12** in work. Stage 1 done (VISION.md, locked). Stage 2: E0, E1b, E3, E4 done; E1 (`quick_check --fast`) and E2 put off. Stage 4 round 1 (the flagships) in work beside it, on the owner's word to go faster. **Stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
-**Whole check** (`gh workflow run ci -f full=true`): **wholly green on 2acdf8bb1** (run 52969157543, 15 jobs, Linux), main with clock-parts; before it 3a81a9a. A second run on 2acdf8bb1 was started: green, it ends stage 2.
+**Whole check** (`gh workflow run ci -f full=true`): **wholly green on 2acdf8bb1** (run 52969157543, 15 jobs, Linux), main with clock-parts; before it 3a81a9a. A second run on it had one red e2e: a real fault, a menu drawn in the corner and then jumping (fixed, agent/menu-place). Two green runs on one commit, which end stage 2, are still to come.
 
 ## The branches (all pushed; no agent runs)
 0. **`agent/which-input-3`** (an opus builder): with 2 - 5 inputs and uneven scatter a wrong name came in 3 - 4.6 % of the answers (promise: 1 %); 14 inputs alone had been measured. Findings: ten, in that branch's review.
@@ -37,7 +37,7 @@ Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 - One cause behind the unstable tests: measured, there is none in the server.
 
 ## Unstable tests, not solved
-test_space_and_settings steps_from_the_keyboard (PgUp in Charts and maps, once on GitHub, cause unknown); test_own_model: solved (the library's own pick landed after the saved template). test_sweeps_reach `[he]` (cause unknown, see above); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing); test_owner_map nothing_covers (unknown); (`refreshLoop` against `pollLoop`: fixed, with a test).
+test_space_and_settings steps_from_the_keyboard (PgUp in Charts and maps, once on GitHub, cause unknown); test_own_model: solved (the library's own pick landed after the saved template). test_sweeps_reach `[he]` (cause unknown, see above); test_maps_names_pairs (the 3D map holds the page up to 18 s with software drawing, 3x on GitHub: its two waits are 90 s since 2026-12-31; red again = look for another cause); test_owner_map nothing_covers (unknown); (`refreshLoop` against `pollLoop`: fixed, with a test).
 
 ## Measures
 - mission_run.csv: 1.65.1 empty plot 10 s, all tabs 18.6 s; now, once asked, the map's tab 0.9 s, all 10 s. After an empty opening the server works 0.2 s (was 3 - 5), 2 M x 6 CSV about 1 s (was 17).

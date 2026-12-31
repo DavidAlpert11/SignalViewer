@@ -11,8 +11,8 @@ The manager (the session itself) owns the result: understands, decides, splits, 
 | Agent | For | Not for |
 |---|---|---|
 | explorer (Haiku) | a question whose answer lies in many files | a lookup of a few calls: do it yourself |
-| builder (Sonnet, own worktree; `model: opus` for processes and locks, calculations, saving files, a change of structure) | one task end to end, 1 hour of work or more | a fix of ten lines: do it yourself |
-| reviewer (Sonnet, fresh) | every significant change, before the merge | a text, a test alone |
+| builder (Sonnet) / builder-senior (Opus), own worktree | one task end to end, 1 hour of work or more | a fix of ten lines: do it yourself |
+| reviewer (Sonnet) / reviewer-senior (Opus), fresh | every significant change, before the merge | a text, a test alone |
 | architect (Fable) | one hard decision, a bug that survived two serious attempts | anything else; tell the owner in one line why |
 
 A session that was open before an agent's file existed does not know it (*Agent type not found*): use a general agent with the same
@@ -23,7 +23,7 @@ starts from GitHub's main, not from your commit: the brief names the commit to `
 
 | Lane | What | Builds | Reads |
 |---|---|---|---|
-| costly | calculations and rules, saving and reading files, processes and locks, a change of structure | builder, `model: opus` | reviewer, `model: opus`: before the build, the cases that would break it; after it, the change; then the fixes |
+| costly | calculations and rules, saving and reading files, processes and locks, a change of structure | builder-senior | reviewer-senior: before the build, the cases that would break it; after it, the change; then the fixes |
 | ordinary | a screen, texts, a defined fix | builder (Sonnet) | reviewer (Sonnet), once |
 | small | up to about 30 lines | the manager | the tests |
 
