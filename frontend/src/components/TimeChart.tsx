@@ -1,4 +1,6 @@
 import { drawn } from "../i18n/drawn";
+import { asPlotted, shownAnswer } from "../answer";
+import { drawAnswerOver, drawAnswerUnder, placedOn, type AnswerHere } from "./answerDraw";
 import { shownPlaces } from "../whereElse";
 import { countRender } from "../perf";
 import { momentFull, stretchText } from "../moment";
@@ -142,6 +144,11 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const whereElse = useApp((s) => s.whereElse);
   const stripSel = useApp((s) => s.stripSel);
   const changeMarks = useApp((s) => s.changeMarks);
+  // LEAP C: the answer drawn on this plot's signal (drawn by the hooks below; the value axis makes room for it)
+  const checksOf = useApp((s) => (plot.answer ? s.checksOf : null));
+  const answer = useMemo(() => (checksOf ? shownAnswer(plot, checksOf) : null), [checksOf, plot]);
+  const answerRef = useRef(answer);
+  answerRef.current = answer;
   const changeRef = useRef<{ t: number; color: string }[]>([]);
 
   const sigIds = plot.signals.map((s) => s.sig);
@@ -434,6 +441,22 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       }));
       ctx.restore();
     };
+    /* the answer's places are worked out once for each drawing: under the lines first, then over them */
+    let placed: ReturnType<typeof placedOn> | null = null;
+    const answerHere = (): AnswerHere | null => {
+      const a = answerRef.current, k = a ? sigs.findIndex((s) => s.sig === a.signal.sig) : -1;
+      return k < 0 ? null : { page: a!.page, series: k + 1, axis: sigs[k].axis === "right" ? "y2" : "y", y: asPlotted(a!.page, sigs[k]), dt: sigs[k].tOffset ?? 0 };
+    };
+    const answerUnder = (u: uPlot) => { const a = answerHere(); placed = a && placedOn(u, a); if (a) drawAnswerUnder(u, a, placed!, theme); else delete u.ctx.canvas.dataset.answer; };
+    const answerOver = (u: uPlot) => { if (placed) drawAnswerOver(u, placed, theme, document.documentElement.dir === "rtl"); };
+    /** the values its marks are at, and room for its words beyond them */
+    const withAnswer = (r: [number, number]): [number, number] => {
+      const a = answerHere();
+      if (!a || a.axis !== "y") return r;
+      for (const p of a.page.marks.flatMap((m) => m.parts)) for (const v of p.type === "level" || p.type === "peak" ? [p.y] : p.type === "band" ? [p.lo, p.hi] : []) { r[0] = Math.min(r[0], a.y(v)); r[1] = Math.max(r[1], a.y(v)); }
+      const room = ((r[1] - r[0]) * Math.min(0.3, (30 * uiScale()) / Math.max(60, size.h)));
+      return a.page.marks.some((m) => m.parts.some((p) => p.type === "peak" && p.y < p.from)) ? [r[0] - room, r[1]] : [r[0], r[1] + room];
+    };
     const drawOverlay = (u: uPlot) => {
       syncOverlay(u);
       octx.clearRect(0, 0, overlay.width, overlay.height);
@@ -519,7 +542,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
             }
             if (!Number.isFinite(mn) || !Number.isFinite(mx)) return [0, 1];
             if (axisLabels && axisCodes.length) { mn = Math.min(mn, axisCodes[0]); mx = Math.max(mx, axisCodes[axisCodes.length - 1]); }
-            const r = uPlot.rangeNum(mn, mx, 0.1, true) as [number, number];
+            const r = withAnswer(uPlot.rangeNum(mn, mx, 0.1, true) as [number, number]);
             const f = laneFrac();
             if (f > 0) r[0] -= ((r[1] - r[0]) * f) / (1 - f);      // room for the state lanes at the bottom
             return (left = r);
@@ -603,8 +626,8 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
             });
           },
         ],
-        drawAxes: [clipStart],
-        draw: [clipEnd, drawConds, drawStates, drawLimits, drawLogMarks, (u) => drawOverlay(u), (u) => publishXView(plot.id, u)],
+        drawAxes: [answerUnder, clipStart],
+        draw: [clipEnd, drawConds, drawStates, drawLimits, drawLogMarks, answerOver, (u) => drawOverlay(u), (u) => publishXView(plot.id, u)],
         setSize: [(u) => syncOverlay(u)],
         setSelect: [
           (u) => {
@@ -887,7 +910,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     if (stripSel && rids.has(stripSel.rid)) condRef.current = [...condRef.current.map((c) => ({ ...c, focus: false })), { color: "#E5534B", focus: true, iv: stripSel.iv }];
     // N6: a command and its response both here - where it does not follow (amber, over the whole height) and where its
     // loop is not in control (a grey strip along the top); worked out once per file (autoEvents.ts)
-    if (autoShade) {
+    if (autoShade && !plot.answer) {                    // (a drawn answer is the plot's subject: at most its two marks)
       const here = new Set(sigIds);
       const pairs = [...rids].flatMap((rid) => autoMarks[rid] ?? []).filter((m) => here.has(m.sp) && here.has(m.ms));
       const err = pairs.flatMap((m) => m.error), off = pairs.flatMap((m) => m.inactive);
@@ -905,7 +928,7 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     }
     uRef.current?.redraw(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme, runs, whereElse]);
+  }, [plot.answer, conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme, runs, whereElse]);
   useEffect(() => {
     changeRef.current = changeMarks ? plot.signals.filter((s) => changeMarks[s.sig] !== undefined).map((s) => ({ t: changeMarks[s.sig], color: s.color })) : [];
     uRef.current?.redraw(false);
@@ -930,6 +953,10 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     uRef.current?.redraw(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [logs, logMarkers, sigIds.join("|"), notes]);
+  useEffect(() => {
+    const u = uRef.current;
+    if (u) u.setScale("x", { min: u.scales.x.min!, max: u.scales.x.max! });     // the value range makes room for it, or takes it back
+  }, [answer]);
   /* value zoom changed (wheel, drag, Backspace, R): move the value axis without rebuilding the plot */
   useEffect(() => {
     const u = uRef.current;

@@ -698,7 +698,8 @@ def run_names_remove(run_id: str):
 async def run_checks_file(run_id: str, lang: Optional[str] = None):
     """The checks file kept with a recording (`<name>.checks.json`, or `checks.json` in its folder - what
     `signalviewer-cli check --checks` reads), run on the open file: the window shows the verdict CI gives.
-    {file: null} when there is none. `lang`: the requirements' names in the app's language where the file has them."""
+    {file: null} when there is none. `lang`: the requirements' names in the app's language where the file has them.
+    `answers`: what was not met, as it is drawn on its signal (app/on_the_line.py)."""
     from app.checks import ChecksError, checks_file_for, in_language, load_checks, run_checks
     lr = store.runs.get(run_id)
     if lr is None:
@@ -714,7 +715,8 @@ async def run_checks_file(run_id: str, lang: Optional[str] = None):
     res = await asyncio.to_thread(run_checks, path, checks, store, run_id)
     if not any(r["status"] in ("pass", "fail") for r in res["results"]):
         return {"file": None, "results": []}         # a folder's checks file made for other recordings
-    return {**res, "file": cf}                       # times as on the plots: the store's signals carry the offset
+    from app.on_the_line import answers
+    return {**res, "file": cf, "answers": answers(res["results"], checks, lang)}      # times as on the plots: the store's signals carry the offset
 
 
 

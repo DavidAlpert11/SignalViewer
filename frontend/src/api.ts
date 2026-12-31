@@ -1273,7 +1273,17 @@ export interface ChecksFileResult { name: string; status: "pass" | "fail" | "err
 export type BesideKind = "checks" | "site" | "model";
 export type BesideFiles = Record<BesideKind, { file: string | null; error?: string }> & { stem?: string };
 export interface BesidePut { file?: string; files?: string[]; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
-export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[] }
+/** A mark's parts, in the check's own values (backend app/on_the_line.py says what each is) */
+export type AnswerPart =
+  | { type: "level"; y: number; a: number; b: number; text: string }
+  | { type: "over"; y: number; side: 1 | -1; a: number; b: number }
+  | { type: "peak"; t: number; y: number; from: number; text: string }
+  | { type: "band"; lo: number; hi: number; a: number; b: number; text: string }
+  | { type: "span"; a: number; b: number; tick: number; text: string; tickText: string };
+/** What was not met, as it is drawn on its signal: at most two marks (`checks`: their places in `results`) */
+export interface AnswerPage { keys: string[]; checks: number[]; signal: string; ref: string | null; scale: number; offset: number; view: [number, number];
+  head: string; sub: string; marks: { key: string; kind: string; parts: AnswerPart[] }[] }
+export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[]; answers?: AnswerPage[] }
 /** T25: the error A − B over some time. */
 interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }
 /** A1: how a spectrum's samples were put on an even time grid (gaps and NaN are bridged in time). */

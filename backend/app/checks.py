@@ -331,6 +331,10 @@ def _requirement(store, run_id: str, names: List[str], c: dict, where: str) -> D
         res.update(status="pass" if v["pass"] else "fail", value=v["value"], limit=v["limit"], message=f"{res['signal']}: {v['message']}")
         if v["at"] is not None:
             res["first"] = v["at"]                     # where the app takes the cursor
+        if v.get("seen"):                              # where on the signal it was read, for its picture (app/on_the_line.py)
+            res["seen"] = {**v["seen"], "file": [float(t[0]), float(t[-1])]}
+            if ref is not None:
+                res["ref"] = ref[0]
     except req.RequirementError as e:
         res.update(status="skipped", message=f"{c.get('signal') or kind}: {e}")
     except (KeyError, ValueError) as e:                # a signal / state / value not in this file

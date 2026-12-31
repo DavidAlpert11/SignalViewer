@@ -9,6 +9,7 @@ import { fmtNum, useT, type Lang, type TFn } from "../i18n";
 import { Icon } from "../icons";
 import { runLabels } from "../names";
 import { isolateUnits } from "../bidi";
+import { judgeFile, openAnswer } from "../answer";
 import { beforeAfter } from "../beforeAfter";
 import { causeNames, gapsSaid, goToFinding, qualityCauses, type Cause, type FlagEvent } from "../quality";
 import { dataNotes, holeOf, quietEvents, useStandouts } from "../standouts";
@@ -53,7 +54,7 @@ export function useChecksFile(runId: string | undefined, key: unknown): ChecksFi
     if (!runId) { setRes({ file: null, results: [] }); return; }
     let gone = false;
     setRes(null);
-    api.runChecksFile(runId, lang).then((r) => { if (!gone) setRes(r); }).catch(() => { if (!gone) setRes({ file: null, results: [] }); });
+    judgeFile(runId, lang).then((r) => { if (!gone) setRes(r); }).catch(() => { if (!gone) setRes({ file: null, results: [] }); });
     return () => { gone = true; };
   }, [runId, key, lang]);
   return res;
@@ -246,21 +247,21 @@ export function Checks({ runId, isLog, runKey }: { runId: string; isLog: boolean
           <p className="card-meta" title={`${cfile.file}\n${t("chkFileFrom", { file: fileName(cfile.file) })}`}>{fileName(cfile.file)}</p>
           {cfile.error ? <p className="empty-state"><span>{t("chkFileBroken", { file: fileName(cfile.file), why: cfile.error })}</span></p> : (
             <ul className="card-list">
-              {cfile.results.map((r, k) => (
+              {cfile.results.map((r, k) => { const pic = cfile.answers?.find((p) => p.checks.includes(k)); return (
                 <li key={k} className={`card ${r.status === "pass" ? "ok" : r.status === "fail" ? "bad" : r.status === "waived" ? "muted" : "warn"}`} data-check={r.name} data-status={r.status}>
-                  <p className="card-title">{isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name })
+                  <p className="card-title">{pic ? <button className="linklike chk-go chk-show" title={t("olShow")} onClick={() => openAnswer(runId, pic)}>{r.name}</button> : isolateUnits(r.status === "pass" ? t("chkFilePass", { name: r.name })
                     : r.status === "fail" && r.kind ? r.name
                     : r.status === "fail" ? limitBad(r.name, r.lo ?? null, r.hi ?? null, r.violations ?? 0, r.first ?? null)
                     : r.status === "waived" ? t("chkFileWaived", { name: r.name, why: (r.message ?? "").replace(/^waived: /, "") })
                     : t("chkFileNotRun", { name: r.name, why: r.message ?? "" }))}</p>
                   {/* CC11: a requirement says what it measured (overshoot 11 % of the step… at 1.9 s) */}
                   {r.kind && r.message && r.status !== "error" && r.status !== "skipped" && r.status !== "waived" && <p className="card-meta">{r.message.replace(/^[^:]*: /, "")}</p>}
-                  {r.status === "fail" && (r.worstT ?? r.first) !== undefined && (
+                  {r.status === "fail" && !pic && (r.worstT ?? r.first) !== undefined && (
                     <div className="card-next"><button className="pchange span" onClick={() => actions.goToTime((r.worstT ?? r.first)!)} title={t("healthSpan")}>
                       {fmtTime((r.worstT ?? r.first)!, lang)}</button></div>
                   )}
                 </li>
-              ))}
+              ); })}
             </ul>
           )}
         </section>

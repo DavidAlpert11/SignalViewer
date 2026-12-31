@@ -160,7 +160,8 @@ def test_two_signals_are_named_and_one_is_it(tmp_path):
     f = _csv(tmp_path / "a.csv", u=np.where(t < 10, 0.0, 1.0), y=y, z=y * 0.9 + 0.1 * (t >= 10))
     _, pages = _judge(f, [OVER, {**OVER, "signal": "z", "max_pct": 5}])
     assert [p["signal"] for p in pages] == ["y", "z"]
-    assert pages[0]["head"].startswith("y overshoots by 30 %") and pages[1]["head"].startswith("z overshoots by ")
+    heads = [p["head"].replace("\u2068", "").replace("\u2069", "") for p in pages]
+    assert heads[0] == "y overshoots by 30 %" and heads[1] == "z overshoots by 27 %"
 
 
 def test_never_settled_is_said_and_measured_to_the_end(tmp_path):
@@ -175,7 +176,7 @@ def test_never_settled_is_said_and_measured_to_the_end(tmp_path):
 
 def test_just_over_the_limit_never_reads_as_the_limit(tmp_path):
     t, y = _hand()
-    y[13] = 1.1004
+    y[13:15] = 1.1004, 1.05
     f = _csv(tmp_path / "a.csv", u=np.where(t < 10, 0.0, 1.0), y=y)
     _, pages = _judge(f, [OVER])
     assert pages[0]["head"] == "It overshoots by 10.04 %"
