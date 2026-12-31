@@ -66,6 +66,31 @@ def test_no_command_yet_start_from_then_arguments_put_in(pg):
     pg.wait_for_function(f"{SUBMIT}.endsWith('--azimuth {{{{azimuth}}}} --wind {{{{wind}}}}')")
 
 
+def test_the_caret_stays_where_the_person_put_it_on_a_slow_computer(pg):
+    """An insert gave the line its caret by a timer: on a slow computer it came after the person had put the caret elsewhere, and
+    took it back (the next insert went into the middle). Here every timer of the page comes late."""
+    _to_sweeps(pg)
+    pg.locator(".sw-start-nothing").click()
+    new_column(pg, "azimuth")
+    _flow(pg, "next")
+    pg.wait_for_selector(".sw-run .su-command")
+    pg.evaluate("() => { const soon = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => soon(f, ms > 0 && ms < 100 ? ms + 1500 : ms, ...a); }")
+    pg.locator(".su-ready-cmd[data-preset=params_file]").click()
+    pg.wait_for_function(f"{SUBMIT} === 'Program.exe {{{{params_file}}}}'")
+    box = pg.locator(".sw-run .su-command")
+    def put(name):
+        box.evaluate("e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length) }")
+        pg.locator(".su-args .su-ins").click()
+        pg.locator(".menu.ctx button", has_text=name).first.click()
+    put("results folder")
+    pg.wait_for_function(f"{SUBMIT}.endsWith('-o {{{{results_dir}}}}')")
+    box.evaluate("e => { e.focus(); e.setSelectionRange(0, 0) }")
+    pg.wait_for_timeout(2500)                                    # (longer than the planted lateness: whatever was to come has come)
+    assert box.evaluate("e => [e.selectionStart, e.selectionEnd]") == [0, 0]
+    put("each value by name")
+    pg.wait_for_function(f"{SUBMIT}.endsWith('--azimuth {{{{azimuth}}}}')")
+
+
 def test_what_a_run_becomes_the_results_folder_and_how_high_it_all_is(pg):
     _open_case(pg, "bin_xml")
     _flow(pg, "next")
