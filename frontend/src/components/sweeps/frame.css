@@ -258,7 +258,8 @@
 .wd-output { display: flex; gap: 8px; align-items: center; }
 .wd-inputs { inline-size: auto; align-self: flex-start; }
 .wd-inputs .wd-result td { border-block-start: 1px solid var(--line); }
-.wd-head { font-size: 1.25em; font-weight: 600; margin: 0; }
+.wd-head { font-size: 1.25em; font-weight: 600; }
+.wd > :not(.fr-bar) { margin-inline: 16px; }
 .wd p { margin: 0; }
 .wd-answer { display: flex; flex-direction: column; gap: 8px; }
 .wd-shares { border-collapse: collapse; align-self: stretch; max-inline-size: 640px; }
