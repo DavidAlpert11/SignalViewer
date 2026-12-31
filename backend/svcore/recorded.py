@@ -91,8 +91,13 @@ def settings(s: studies.Study) -> Optional[Dict[str, Any]]:
             "folder": str(r.get("folder") or "").strip(), "pattern": str(r.get("pattern") or "").strip()}
 
 
-def refuse(s: studies.Study) -> Dict[str, Any]:
-    r = settings(s)
+NOT_RECORDING = {"name": "", "value": 1, "file": "", "words": [], "folder": "", "pattern": ""}
+
+
+def refuse(s: studies.Study, record: bool = True) -> Dict[str, Any]:
+    """record=False: the runs are made again for their results only (svcore/which_input.py) - nothing has to say how the
+    program records; where they can run is the same."""
+    r = settings(s) if record else dict(NOT_RECORDING)
     if r is None:
         raise RecordError("no_record")
     if not L.workers(s) or s.launcher.run_as == "wrapper":
@@ -256,6 +261,7 @@ class Job:
     thread: Optional[threading.Thread] = None
     error: str = ""
     ended: bool = False
+    record: bool = True                              # False: for their results only, and not kept as recordings
     begun: threading.Event = field(default_factory=threading.Event)
 
 
@@ -277,7 +283,7 @@ def status(s: studies.Study) -> Optional[Dict[str, Any]]:
     if j is None:
         return None
     n = {k: sum(r["state"] == k for r in j.runs) for k in ("done", "failed", "running", "waiting", "stopped")}
-    return {"running": not j.ended, "folder": L._rel(s, j.folder), "count": len(j.runs), **{k: v for k, v in n.items() if k != "running"},
+    return {"running": not j.ended, "record": j.record, "folder": L._rel(s, j.folder), "count": len(j.runs), **{k: v for k, v in n.items() if k != "running"},
             "going": n["running"], "runs": [dict(r) for r in j.runs], "error": j.error}
 
 
@@ -325,21 +331,31 @@ def start(s: studies.Study, runs: List[Run], many: bool = False) -> Dict[str, An
     return status(s) or {}
 
 
-def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional[Callable[[Dict[str, Any]], None]] = None) -> List[Dict[str, Any]]:
-    """The runs, one after another or as many at once as the study runs here; returns what was kept of each."""
-    job = _job(s, runs, many)
-    _go(s, runs, job, on_done)
+def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional[Callable[[Dict[str, Any]], None]] = None,
+        record: bool = True) -> List[Dict[str, Any]]:
+    """The runs, one after another or as many at once as the study runs here; returns what was kept of each.
+    record=False: nothing is kept on the study - what each gave is returned, in the order asked."""
+    job = _job(s, runs, many, record)
+    got: List[Dict[str, Any]] = []
+
+    def done(x: Dict[str, Any]) -> None:
+        got.append(x)
+        if on_done is not None:
+            on_done(x)
+    _go(s, runs, job, done)
     if job.error:
         raise L.LauncherError(job.error)
+    if not record:
+        return sorted(got, key=lambda x: int(x["run"]))
     ids = {r["id"] for r in job.runs}
     return [x for x in look(studies.load(s.path)) if x["id"] in ids]
 
 
-def _job(s: studies.Study, runs: List[Run], many: bool) -> Job:
+def _job(s: studies.Study, runs: List[Run], many: bool, record: bool = True) -> Job:
     from svcore import loop
     if not s.path:
         raise L.LauncherError("Save the study first: the runs need its folder.")
-    refuse(s)
+    refuse(s, record)
     if not runs:
         raise RecordError("nothing")
     if len(runs) > MANY and not many:
@@ -355,7 +371,7 @@ def _job(s: studies.Study, runs: List[Run], many: bool) -> Job:
     folder = os.path.abspath(os.path.join(base, f"recorded_{n}"))
     k = 1 + max([int(x.get("run") or 0) for x in kept(s)], default=0)            # their own numbers, on over the presses:
     # a program that writes `flight_<number>` in one folder never writes over an earlier recording
-    job = Job(s.path, folder, [{"id": f"{n}/{k + i}", "run": k + i, "state": "waiting", **r.said()} for i, r in enumerate(runs)], threading.Event())
+    job = Job(s.path, folder, [{"id": f"{n}/{k + i}", "run": k + i, "state": "waiting", **r.said()} for i, r in enumerate(runs)], threading.Event(), record=record)
     _JOBS[_key(s)] = job
     return job
 
@@ -471,7 +487,7 @@ class _Earlier:
 
 
 def _all(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable[[Dict[str, Any]], None]]) -> None:
-    how = refuse(s)
+    how = refuse(s, job.record)
     folder = job.folder
     os.makedirs(folder)
     L._STOPS[folder] = job.stop
@@ -502,7 +518,8 @@ def _all(s: studies.Study, runs: List[Run], job: Job, on_done: Optional[Callable
             futs = [ex.submit(_one, s, how, shared, cfg, job, earlier, *x) for x in todo]
             for f in cf.as_completed(futs):
                 got = f.result()
-                _keep(s, got)
+                if job.record:
+                    _keep(s, got)
                 if on_done is not None:
                     on_done(got)
     finally:

@@ -1,0 +1,721 @@
+"""*Which input did it?* - two runs of one study gave different results: run mixtures of the two and see which input carries the gap.
+
+The rule (the architect's measurement): for k inputs that differ, run A and B again, then for each input A with that input
+from B, and B with that input from A - 2k+2 runs, in one parallel batch. Share of an input: the mean of its two effects over
+the gap. Not explained: 1 - the sum of the shares. Every mixture holds A's seed; seeds that differ are one more input,
+*chance*. Linked inputs move together. A and B must first come back as recorded. With a random program A and B run on three
+seeds, and a gap under ten scatters between seeds gets no name.
+
+design() is the runs of two sets of values; investigate() runs them through any `execute` (a process here, a plain function
+in the tests); plan() / run() / start() / status() / stop() are the study's: the running is svcore/recorded.py's, the answers
+are kept on the study (`why_different`). said() is an answer in words, English and Hebrew."""
+from __future__ import annotations
+
+import datetime
+import json
+import math
+import os
+import threading
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from svcore import launcher as L
+from svcore import recorded, study_lock, sweeps_common
+from svcore import study as studies
+
+KEY = "why_different"
+KEPT = 10                      # answers kept on a study
+MOST = 24                      # inputs that differ
+CHANCE = "chance"
+SCATTERS = 10                  # a gap under this many scatters between seeds gets no name
+MOST_SEEDS = 25                # "it would take N runs" is said up to this many repeats of each
+TOLERANCE = 0.01               # A again: this part of the gap (or the scatter, or the last digits) from what was recorded
+NAMED_EXACT, NAMED_RANDOM = 0.1, 0.2   # the least share that is named: a program that repeats itself / a random one
+TOGETHER = 0.3                 # its two effects further apart than this: it depends on the others
+SEEDS = 3
+
+
+class WhyError(L.LauncherError):
+    """What cannot be asked. `code`, `info`: for the page and an agent."""
+
+    def __init__(self, code: str, **args: Any) -> None:
+        super().__init__(ERRORS[code].format(**args))
+        self.code, self.info = code, args
+
+
+ERRORS = {
+    "same_run": "The two runs were sent the same values and gave the same {output}: there is no difference to explain.",
+    "same_result": "The two runs gave the same {output}: there is no difference to explain. Choose another output.",
+    "no_result": "Run {run} has no {output}: choose two runs that gave a result, or another output.",
+    "no_output": "The study's runs give no result to compare: say which column is an output.",
+    "too_many": "{count} inputs differ; at most {most} are tried. Link the ones that move together (the same `link` name), so they are one.",
+    "no_run": "The study has no run {run}.",
+    "two": "Choose two runs.",
+    "running": "A search is going on in this study: wait for it, or stop it.",
+}
+
+
+# ------------------------------------------------------------------ the runs of two sets of values
+
+@dataclass
+class Input:
+    id: str                                  # the program's names, joined
+    names: List[str]                         # by the program's names
+    label: str                               # by the study's
+    a: Dict[str, Any]
+    b: Dict[str, Any]
+    chance: bool = False
+
+    def said(self) -> Dict[str, Any]:
+        return {"id": self.id, "label": self.label, "a": [self.a.get(n) for n in self.names], "b": [self.b.get(n) for n in self.names], "chance": self.chance}
+
+
+@dataclass
+class Design:
+    """The values of every run, before any of them. `checks`: A and B again (and on more seeds); `mixtures`: {(input, side): values},
+    side a = A with that input from B, b = B with that input from A."""
+    a: Dict[str, Any]
+    b: Dict[str, Any]
+    inputs: List[Input]
+    seeds: List[str] = field(default_factory=list)          # the seed columns (program names); none: the program is not random
+    checks: List[Tuple[str, int, Dict[str, Any]]] = field(default_factory=list)      # (side, which seed, values); 0: as recorded
+    mixtures: Dict[Tuple[str, str], Dict[str, Any]] = field(default_factory=dict)
+
+    @property
+    def base_b(self) -> Dict[str, Any]:
+        """B as the mixtures hold it: at A's seed."""
+        return self.mixtures.get((CHANCE, "b"), self.b)
+
+    @property
+    def searches(self) -> bool:
+        return len(self.inputs) > 1
+
+    def count(self) -> int:
+        return len({key(v) for v in [*(c[2] for c in self.checks), *self.mixtures.values()]}) if self.searches else 0
+
+
+def key(sent: Dict[str, Any]) -> str:
+    return json.dumps(sent, sort_keys=True, default=str)
+
+
+def _same(x: Any, y: Any) -> bool:
+    if x is None or y is None:
+        return x is None and y is None
+    if isinstance(x, (int, float)) and isinstance(y, (int, float)):
+        return math.isclose(x, y, rel_tol=1e-9, abs_tol=1e-12)
+    return str(x) == str(y)
+
+
+def _swap(base: Dict[str, Any], other: Dict[str, Any], names: Sequence[str]) -> Dict[str, Any]:
+    out = dict(base)
+    for n in names:
+        if other.get(n) is None:
+            out.pop(n, None)
+        else:
+            out[n] = other[n]
+    return out
+
+
+def design(a: Dict[str, Any], b: Dict[str, Any], order: Sequence[str] = (), links: Optional[Dict[str, str]] = None,
+           seeds: Sequence[str] = (), pool: Sequence[Any] = (), labels: Optional[Dict[str, str]] = None) -> Design:
+    """a, b: what each run was sent; links: {name: group} - the names of a group move together; seeds: the columns that are
+    the program's seed; pool: seed values to take the two more from."""
+    links, labels = links or {}, labels or {}
+    names = list(dict.fromkeys([*(n for n in order if n in a or n in b), *a, *b]))
+    differ = [n for n in names if not _same(a.get(n), b.get(n))]
+    groups: Dict[str, List[str]] = {}
+    for n in differ:
+        g = CHANCE if n in seeds else f"link:{links[n]}" if links.get(n) else n
+        groups.setdefault(g, []).append(n)
+    inputs = [Input(CHANCE if g == CHANCE else "+".join(ns), ns, CHANCE if g == CHANCE else " + ".join(labels.get(n, n) for n in ns),
+                    {n: a.get(n) for n in ns}, {n: b.get(n) for n in ns}, g == CHANCE) for g, ns in groups.items()]
+    if len(inputs) > MOST:
+        raise WhyError("too_many", count=len(inputs), most=MOST)
+    d = Design(dict(a), dict(b), inputs, list(seeds))
+    if not d.searches:
+        return d
+    d.checks = [("a", 0, dict(a)), ("b", 0, dict(b))]
+    if seeds:
+        more = [v for v in pool if not any(_same(v, x.get(seeds[0])) for x in (a, b))][:SEEDS - 1]
+        top = max((v for v in [*pool, a.get(seeds[0]), b.get(seeds[0])] if isinstance(v, (int, float))), default=0)
+        more += [int(top) + 1 + i for i in range(SEEDS - 1 - len(more))]
+        d.checks += [(side, i + 1, {**x, seeds[0]: v}) for side, x in (("a", a), ("b", b)) for i, v in enumerate(more)]
+    chance = next((i for i in inputs if i.chance), None)
+    if chance:
+        d.mixtures[(CHANCE, "a")] = _swap(a, b, chance.names)
+        d.mixtures[(CHANCE, "b")] = _swap(b, a, chance.names)
+    base = d.base_b
+    for i in inputs:
+        if not i.chance:
+            d.mixtures[(i.id, "a")] = _swap(a, b, i.names)
+            d.mixtures[(i.id, "b")] = _swap(base, a, i.names)
+    return d
+
+
+# ------------------------------------------------------------------ the answer
+
+def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[float], Optional[float]]], sigma: float = 0.0,
+           random: bool = False) -> Dict[str, Any]:
+    """effects: {input: (what it did from A's side, from B's)}, None: that mixture gave nothing. {verdict, shares, unexplained,
+    named, together, floor}; verdict: one | part | several | together | none."""
+    noise = sigma / abs(gap) if random else 0.0
+    floor = max(NAMED_RANDOM, 4 * noise) if random else NAMED_EXACT
+    shares = []
+    for i in ids:
+        e = [x / gap for x in effects[i] if x is not None]
+        shares.append({"input": i, "share": sum(e) / len(e) if e else None, "from_a": None if effects[i][0] is None else effects[i][0] / gap,
+                       "from_b": None if effects[i][1] is None else effects[i][1] / gap})
+    shares.sort(key=lambda x: -2.0 if x["share"] is None else abs(x["share"]), reverse=True)
+    known = [x["share"] for x in shares if x["share"] is not None]
+    unexplained = 1 - sum(known) if known else 1.0
+    named = [x for x in shares if x["share"] is not None and x["share"] >= floor]
+    apart = max(TOGETHER, 6 * noise)
+    depends = [x["from_a"] is not None and x["from_b"] is not None and abs(x["from_a"] - x["from_b"]) > apart for x in named]
+    together = bool(depends) and all(depends)
+    verdict = "none" if not named else "together" if together and len(named) > 1 else "several" if len(named) > 1 \
+        else "one" if named[0]["share"] >= 0.5 else "part"
+    # the sum of k noisy shares is far noisier than one of them: the answer says how far
+    return {"verdict": verdict, "shares": shares, "unexplained": unexplained, "named": [x["input"] for x in named], "floor": floor,
+            "depends": [x["input"] for x, d in zip(named, depends) if d],
+            "unexplained_noise": noise * math.sqrt(len(ids) * (len(ids) + 1) / 2)}
+
+
+def scatter(a: Sequence[float], b: Sequence[float]) -> Optional[float]:
+    """The pooled standard deviation between seeds."""
+    n = len(a) + len(b) - 2
+    if len(a) < 2 or len(b) < 2:
+        return None
+    return math.sqrt(sum(float(np.sum((np.asarray(x) - np.mean(x)) ** 2)) for x in (a, b)) / n)
+
+
+@dataclass
+class Got:
+    """What one run gave."""
+    value: Optional[float] = None
+    why: str = ""                               # why it gave none
+
+
+Execute = Callable[[List[Dict[str, Any]]], List[Got]]
+
+
+class Stopped(Exception):
+    pass
+
+
+def investigate(d: Design, execute: Execute, recorded_a: Optional[float], recorded_b: Optional[float]) -> Dict[str, Any]:
+    """{state: done | changed | cannot_tell | failed | same | only | alike, answer, gap, sigma, tolerance, ran, failed, needs}.
+    recorded_*: what each gave when it was first run."""
+    out: Dict[str, Any] = {"state": "done", "answer": None, "gap": None, "sigma": None, "ran": 0, "failed": []}
+    if recorded_a is not None and recorded_b is not None:
+        out["gap"] = recorded_b - recorded_a
+    if len(d.inputs) < 2:
+        return {**out, "state": "only" if d.inputs else "alike"}
+    got: Dict[str, Got] = {}
+
+    def batch(wanted: Sequence[Dict[str, Any]]) -> None:
+        new = list({key(v): v for v in wanted if key(v) not in got}.values())
+        if new:
+            for v, g in zip(new, execute(new)):
+                got[key(v)] = g
+        out["ran"] = len(got)
+
+    batch([c[2] for c in d.checks])
+    seen: Dict[str, List[float]] = {"a": [], "b": []}
+    again: Dict[str, float] = {}
+    for side, k, v in d.checks:
+        g = got[key(v)]
+        if g.value is not None:
+            seen[side].append(g.value)
+        if k == 0:
+            if g.value is None:
+                return {**out, "state": "failed", "run": side, "why": g.why}
+            again[side] = g.value
+    ya, yb = again["a"], again["b"]
+    was = {"a": recorded_a, "b": recorded_b}
+    gap = (recorded_b if recorded_b is not None else yb) - (recorded_a if recorded_a is not None else ya)
+    sigma = scatter(seen["a"], seen["b"]) if d.seeds else 0.0
+    tol = max(TOLERANCE * abs(gap), 1e-6 * max(abs(ya), abs(yb)), 3 * (sigma or 0.0))
+    out.update(gap=yb - ya, sigma=sigma, tolerance=tol, again={"a": ya, "b": yb})
+    for side in "ab":
+        w = was[side]
+        if w is not None and abs(again[side] - w) > tol:
+            return {**out, "state": "changed", "run": side, "was": w, "now": again[side]}
+    gap = yb - ya
+    if abs(gap) <= 1e-9 * max(abs(ya), abs(yb), 1e-12):
+        return {**out, "state": "same"}
+    if d.seeds:
+        if sigma is None:
+            return {**out, "state": "cannot_tell", "needs": None}
+        if abs(gap) < SCATTERS * sigma:
+            n = math.ceil((SCATTERS * sigma / abs(gap)) ** 2)
+            return {**out, "state": "cannot_tell", "needs": n * d.count() if n <= MOST_SEEDS else None}
+    batch(list(d.mixtures.values()))
+
+    def of(i: str, side: str) -> Optional[float]:
+        v = d.mixtures.get((i, side))
+        return None if v is None else got[key(v)].value
+
+    base = got[key(d.base_b)].value
+    effects: Dict[str, Tuple[Optional[float], Optional[float]]] = {}
+    for x in d.inputs:
+        a_, b_ = of(x.id, "a"), of(x.id, "b")
+        from_b = yb if x.chance else base
+        effects[x.id] = (None if a_ is None else a_ - ya, None if b_ is None or from_b is None else from_b - b_)
+    out["answer"] = answer([x.id for x in d.inputs], gap, effects, sigma or 0.0, bool(d.seeds))
+    out["failed"] = [{"input": i, "side": side, "why": got[key(v)].why} for (i, side), v in d.mixtures.items() if got[key(v)].value is None]
+    out["values"] = {f"{i}|{side}": got[key(v)].value for (i, side), v in d.mixtures.items()}
+    return out
+
+
+# ------------------------------------------------------------------ the study's two runs
+
+@dataclass
+class Plan:
+    table: str
+    output: str
+    outputs: List[str]
+    a: recorded.Run
+    b: recorded.Run
+    names: Dict[str, Optional[int]]             # run numbers, to say them
+    values: Dict[str, Optional[float]]          # the output as recorded
+    design: Design
+
+
+def _outputs(t: studies.TableSpec, td: sweeps_common.TableData) -> List[str]:
+    out = [*sweeps_common.judged_columns(t, td.df), *(c for c, r in td.roles.items() if r == "output")]
+    return [c for c in dict.fromkeys(out) if c in td.df.columns]
+
+
+def _table(s: studies.Study, table: str) -> Tuple[studies.TableSpec, sweeps_common.TableData]:
+    if not s.tables:
+        raise recorded.RecordError("nothing")
+    t = next((x for x in s.tables if x.id == table), s.tables[0])
+    try:
+        return t, next(x for x in sweeps_common.load_tables(s) if x.spec.id == t.id)
+    except (sweeps_common.StudyError, OSError, ValueError) as e:
+        raise L.LauncherError(str(e)) from None
+
+
+def _numbers(s: studies.Study, t: studies.TableSpec) -> Dict[int, str]:
+    return {k: p.run_id for r in s.history for p in r.proposals if p.table == t.id and (k := studies.run_index(p)) is not None}
+
+
+def _value(td: sweeps_common.TableData, run_id: str, output: str) -> Optional[float]:
+    rows = td.df[td.df["run_id"].astype(str) == run_id] if "run_id" in td.df.columns else td.df.iloc[0:0]
+    return recorded._results(rows, [output]).get(output)
+
+
+def pair(s: studies.Study, sets: Sequence[Dict[str, Any]], output: str = "", table: str = "") -> List[Dict[str, Any]]:
+    """Two ticked combinations as two runs: in the scenario (and seed) both ran where the output differs the most; none in
+    common: each its worst."""
+    if len(sets) != 2:
+        raise WhyError("two")
+    t, td = _table(s, table)
+    outputs = _outputs(t, td)
+    out_col = output if output in outputs else _default(s, outputs)
+    inputs = td.shared + td.local
+    held = [*td.scenarios, *td.mc]
+    rows = []
+    for given in sets:
+        at = np.flatnonzero(recorded._where(td.df, {c: v for c, v in given.items() if c in inputs})) if "run_id" in td.df.columns else np.zeros(0, dtype=int)
+        by: Dict[Tuple[Any, ...], str] = {}
+        for i in at:
+            by.setdefault(tuple(recorded._plain(td.df[c].iloc[i]) for c in held), str(td.df["run_id"].iloc[i]))
+        if not by:
+            raise WhyError("no_run", run=", ".join(f"{k} {v}" for k, v in given.items()))
+        rows.append(by)
+    a, b = rows
+    both = [k for k in a if k in b] or [k for k in a if any(k[:len(td.scenarios)] == x[:len(td.scenarios)] for x in b)]
+
+    def gap(x: Tuple[Any, ...], y: Tuple[Any, ...]) -> float:
+        va, vb = _value(td, a[x], out_col), _value(td, b[y], out_col)
+        return -1.0 if va is None or vb is None else abs(vb - va)
+
+    pairs = [(k, k) for k in both if k in b] or [(k, x) for k in both for x in b if k[:len(td.scenarios)] == x[:len(td.scenarios)]] or [(x, y) for x in a for y in b]
+    x, y = max(pairs, key=lambda p: gap(*p))
+    return [{"run_id": a[x]}, {"run_id": b[y]}]
+
+
+def _default(s: studies.Study, outputs: Sequence[str]) -> str:
+    goal = s.tables[0].objective.expr.strip()
+    return goal if goal in outputs else (outputs[0] if outputs else "")
+
+
+def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[Dict[str, Any]] = (), output: str = "", table: str = "") -> Plan:
+    """The search of two runs - `runs`: {run_index} or {round, run_id} of each; or `sets`: two combinations. Nothing runs."""
+    if sets:
+        runs = pair(s, sets, output, table)
+    if len(runs) != 2:
+        raise WhyError("two")
+    found = None
+    for tb in ([x for x in s.tables if x.id == table] or s.tables):
+        numbers = _numbers(s, tb)
+        ids = [x.get("run_id") or numbers.get(int(x.get("run_index") or -1)) for x in runs]
+        if all(ids):
+            found = tb, numbers, [str(i) for i in ids]
+            break
+    if found is None:
+        missing = next((x for x in runs if not x.get("run_id") and int(x.get("run_index") or -1) not in _numbers(s, s.tables[0])), runs[0])
+        raise WhyError("no_run", run=missing.get("run_index") or missing.get("run_id"))
+    t, numbers, ids = found
+    _t, td = _table(s, t.id)
+    outputs = _outputs(t, td)
+    out_col = output if output in outputs else _default(s, outputs)
+    if not out_col:
+        raise WhyError("no_output")
+    a, b = (recorded.plan(s, runs=[{"run_id": i}], table=t.id)[0] for i in ids)
+    at = {v: k for k, v in numbers.items()}
+    names = {"a": at.get(ids[0]), "b": at.get(ids[1])}
+    values = {"a": _value(td, ids[0], out_col), "b": _value(td, ids[1], out_col)}
+    for side, rid in zip("ab", ids):
+        if values[side] is None:
+            raise WhyError("no_result", run=names[side] or rid, output=out_col)
+    own = {c: o for o, c in t.rename.items()}
+    mc = [own.get(c, c) for c in td.mc]
+    pool = sorted({recorded._plain(v) for c in td.mc for v in td.df[c].dropna()}, key=str)
+    labels = {own.get(c, c): c for c in [*td.shared, *td.local, *td.scenarios, *td.mc]}
+    links = {own.get(c, c): str(p.extra.get("link") or "") for c, p in s.search.params.items()}
+    d = design(a.sent, b.sent, [own.get(c, c) for c in [*td.shared, *td.local, *td.scenarios]], links, mc, pool, labels)
+    va, vb = values["a"], values["b"]
+    assert va is not None and vb is not None
+    if abs(vb - va) <= 1e-9 * max(abs(va), abs(vb), 1e-12):
+        raise WhyError("same_result" if d.inputs else "same_run", output=out_col)
+    return Plan(t.id, out_col, outputs, a, b, names, values, d)
+
+
+def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
+    """The plan as the page and an agent read it: the two runs, the inputs that differ, how many runs and how long."""
+    from svcore.launch import pace
+    refused = None
+    try:
+        recorded.refuse(s, record=False)
+    except L.LauncherError as e:
+        refused = {"code": getattr(e, "code", ""), "args": getattr(e, "info", {}), "text": str(e)}
+    n = p.design.count()
+    count = n + (2 if n and recorded.settings(s) else 0)      # (the two that prove it, again with a recording)
+    try:
+        time = (pace.estimate(s, count) or {}).get("left_s") if count else None
+    except (OSError, ValueError):
+        time = None
+    return {"table": p.table, "output": p.output, "outputs": p.outputs, "count": count, "seconds": time, "refused": refused, "random": bool(p.design.seeds),
+            "a": _side(p, "a"), "b": _side(p, "b"), "inputs": [i.said() for i in p.design.inputs]}
+
+
+def _side(p: Plan, side: str) -> Dict[str, Any]:
+    r = p.a if side == "a" else p.b
+    return {"run_index": p.names[side], "of": r.of, "set": r.values, "scenario": r.scenario, "value": p.values[side]}
+
+
+# ------------------------------------------------------------------ running
+
+@dataclass
+class Going:
+    stop: threading.Event = field(default_factory=threading.Event)
+    count: int = 0
+    before: int = 0                              # runs of the batches that ended
+    record: Optional[Dict[str, Any]] = None
+    error: str = ""
+    ended: bool = False
+    thread: Optional[threading.Thread] = None
+    begun: threading.Event = field(default_factory=threading.Event)
+
+
+_GOING: Dict[str, Going] = {}
+
+
+def running(s: studies.Study) -> bool:
+    g = _GOING.get(recorded._key(s)) if s.path else None
+    return g is not None and not g.ended
+
+
+def status(s: studies.Study) -> Optional[Dict[str, Any]]:
+    """The search going now, or the last one of this session: {running, count, done, record, error}."""
+    g = _GOING.get(recorded._key(s)) if s.path else None
+    if g is None:
+        return None
+    now = recorded.status(s) if not g.ended else None
+    done = g.before + (now["done"] + now["failed"] if now and now["running"] else 0)
+    return {"running": not g.ended, "count": g.count, "done": min(done, g.count), "record": g.record, "error": g.error}
+
+
+def stop(s: studies.Study) -> bool:
+    g = _GOING.get(recorded._key(s)) if s.path else None
+    if g is None or g.ended:
+        return False
+    g.stop.set()
+    recorded.stop(s)
+    return True
+
+
+def start(s: studies.Study, p: Plan) -> Dict[str, Any]:
+    """run() in the background. What refuses it is said here, not in the thread."""
+    g = _begin(s, p)
+    g.thread = threading.Thread(target=_go, args=(s, p, g), daemon=True, name="sweep-why")
+    g.thread.start()
+    g.begun.wait(20)
+    if g.ended and g.error and g.record is None:
+        raise L.LauncherError(g.error)
+    return status(s) or {}
+
+
+def run(s: studies.Study, p: Plan) -> Dict[str, Any]:
+    """The search, and its record as kept on the study."""
+    g = _begin(s, p)
+    _go(s, p, g)
+    if g.record is None:
+        raise L.LauncherError(g.error)
+    return g.record
+
+
+def _begin(s: studies.Study, p: Plan) -> Going:
+    from svcore import loop
+    if not s.path:
+        raise L.LauncherError("Save the study first: the runs need its folder.")
+    recorded.refuse(s, record=False)
+    if running(s):
+        raise WhyError("running")
+    if recorded.running(s) or loop.busy(s) or L.running(s):
+        raise recorded.RecordError("running")
+    loop.refuse_other(s)
+    g = Going(count=shown(s, p)["count"])
+    _GOING[recorded._key(s)] = g
+    return g
+
+
+def _go(s: studies.Study, p: Plan, g: Going) -> None:
+    try:
+        rec = _search(s, p, g)
+        if rec is not None:
+            _keep(s, rec)
+            g.record = rec
+    except Stopped:
+        g.record = {**_head(p), "state": "stopped"}
+    except Exception as e:       # noqa: BLE001 - shown in the panel, not lost in a thread
+        g.error = str(e)
+    finally:
+        g.ended = True
+        g.begun.set()
+
+
+def _head(p: Plan) -> Dict[str, Any]:
+    return {"id": datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"), "when": datetime.datetime.now().isoformat(timespec="seconds"), "table": p.table,
+            "output": p.output, "a": _side(p, "a"), "b": _side(p, "b"), "inputs": [i.said() for i in p.design.inputs], "random": bool(p.design.seeds)}
+
+
+def _search(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
+    kept: Dict[str, Dict[str, Any]] = {}        # values -> what recorded.run said of it
+
+    def runs_of(wanted: List[Dict[str, Any]], record: bool) -> List[Dict[str, Any]]:
+        if g.stop.is_set():
+            raise Stopped
+        names = next(t for t in s.tables if t.id == p.table).rename
+        todo = [recorded.Run(p.table, v, {names.get(c, c): x for c, x in v.items()}, {}, None, {p.output: None}) for v in wanted]
+        g.begun.set()
+        out = recorded.run(s, todo, many=True, record=record)
+        g.before += len(out)
+        if g.stop.is_set() or any(x["state"] == "stopped" for x in out):
+            raise Stopped
+        return out
+
+    def execute(wanted: List[Dict[str, Any]]) -> List[Got]:
+        out = runs_of(wanted, False)
+        for v, x in zip(wanted, out):
+            kept[key(v)] = x
+        return [Got(value, "" if value is not None else (x.get("reason") or {}).get("text") or f"it gave no {p.output}.")
+                for x in out for value in [(x.get("result") or {}).get(p.output) if x["state"] == "done" else None]]
+
+    d = p.design
+    result = investigate(d, execute, p.values["a"], p.values["b"])
+    rec = {**_head(p), **result, "proofs": []}
+    rec.pop("values", None)
+    top = (result.get("answer") or {}).get("named") or []
+    if not top:
+        return rec
+    x = next(i for i in d.inputs if i.id == top[0])
+    proofs = [(role, d.mixtures[(x.id, side)]) for role, side in (("a_with_b", "a"), ("b_with_a", "b")) if (x.id, side) in d.mixtures]
+    record = bool(recorded.settings(s))
+    again: List[Dict[str, Any]] = []
+    if record and proofs:                        # the two that prove it, once more with a recording: not thirty of them
+        try:
+            again = runs_of([v for _r, v in proofs], True)
+            rec["ran"] += len(again)
+        except L.LauncherError as e:
+            rec["record_problem"] = str(e)
+    for i, (role, v) in enumerate(proofs):
+        r = again[i] if i < len(again) else kept.get(key(v))
+        if r is None:
+            continue
+        rec["proofs"].append({"role": role, "input": x.id, "value": (r.get("result") or {}).get(p.output), "folder": r.get("folder"),
+                              "files": [f for f in r.get("files") or [] if f.get("opens")]})
+    return rec
+
+
+def _keep(s: studies.Study, rec: Dict[str, Any]) -> None:
+    """Into the study file as it is now, the newest last; the same two runs and output asked again: the new answer only."""
+    def what(x: Dict[str, Any]) -> Tuple[Any, ...]:
+        return x.get("table"), x.get("output"), key((x.get("a") or {}).get("set") or {}), key((x.get("b") or {}).get("set") or {}), key((x.get("a") or {}).get("of") or {}), \
+            key((x.get("b") or {}).get("of") or {})
+    with study_lock.writing(s.path):
+        now = studies.load(s.path)
+        now.extra[KEY] = [*(x for x in answers(now) if what(x) != what(rec)), rec][-KEPT:]
+        studies.save(now)
+
+
+def answers(s: studies.Study) -> List[Dict[str, Any]]:
+    v = s.extra.get(KEY)
+    return [x for x in v if isinstance(x, dict) and x.get("id") and x.get("a") and x.get("b")] if isinstance(v, list) else []
+
+
+def looked(s: studies.Study, x: Dict[str, Any]) -> Dict[str, Any]:
+    """A kept answer with its words, and its recordings as the disk has them now."""
+    proofs = [{**pr, "files": [{**f, **({} if os.path.isfile(recorded._full(s, f["path"])) else {"gone": True})} for f in pr.get("files") or []]}
+              for pr in x.get("proofs") or []]
+    return {**x, "proofs": proofs, "said": {lang: said(x, lang) for lang in ("en", "he")}}
+
+
+# ------------------------------------------------------------------ in words
+
+WORDS = {
+    "en": {
+        "chance": "chance", "and": "and", "one": "{x} did it: {p}% of the difference", "chance_one": "Chance did it: {p}% of the difference comes from the random seed",
+        "part": "The largest part is {x}: {p}% of the difference", "several": "{list} did it", "together": "{list} did it together",
+        "none": "No single input explains the difference", "share": "{x}: {p}%", "rest": "Not explained by one input alone: {p}%",
+        "rest_noise": "Not explained: {p}% - within the scatter between seeds (about ±{n}%), so not a finding",
+        "over": "The shares add up to {p}%: these inputs act together",
+        "depends": "{x} works only with the others: {a}% from A's side, {b}% from B's",
+        "enough": "{x} is enough on its own: {a}% from A's side, {b}% from B's",
+        "only": "Only {x} differs: {va} in A, {vb} in B", "only_line": "Nothing else the study sends was different, so no runs were needed.",
+        "only_chance": "Only the random seed differs: it is chance",
+        "alike": "No input differs between the two runs", "alike_line": "Something outside the inputs made the difference: the program, a file, the machine.",
+        "same": "Run again, A and B gave the same {output}", "same_line": "The difference did not come back: something outside the inputs made it.",
+        "changed": "Run {side} did not give the same result again: something outside the inputs changed",
+        "changed_line": "{output} was {was}, now {now} (more than {tol} apart). No search was made.",
+        "cannot": "Cannot tell: the difference is too small beside the scatter between seeds",
+        "cannot_line": "The gap is {r}× the scatter between seeds; under {m}× no name is given.", "cannot_runs": "About {n} runs would be needed to tell.",
+        "failed": "Run {side} did not run again", "stopped": "Stopped before the answer",
+        "ran": "{n} runs", "ran1": "1 run", "scatter": "Scatter between seeds: {s} (the difference: {g})", "exact": "The same values gave the same result: no scatter between seeds was looked for.",
+        "gap": "{output}: {a} in A, {b} in B", "one_side": "{x}: one of its two mixtures gave no result, so it is judged from one side", "not_tried": "Not tried: {x} - both its mixtures gave no result",
+        "rest_lost": "{n} mixtures gave no result", "record_problem": "The two runs could not be recorded: {why}",
+        "proof_a_with_b": "A with only {x} changed", "proof_b_with_a": "B with {x} put back",
+    },
+    "he": {
+        "chance": "מקריות", "and": "ו-", "one": "{x} גרם לזה: {p}% מההבדל", "chance_one": "המקריות גרמה לזה: {p}% מההבדל בא מהזרע האקראי",
+        "part": "החלק הגדול הוא {x}: {p}% מההבדל", "several": "{list} גרמו לזה", "together": "{list} גרמו לזה יחד",
+        "none": "אף קלט לבדו לא מסביר את ההבדל", "share": "{x}: {p}%", "rest": "לא מוסבר על ידי קלט אחד לבדו: {p}%",
+        "rest_noise": "לא מוסבר: {p}% - בתוך הפיזור בין הזרעים (בערך ±{n}%), ולכן זה לא ממצא",
+        "over": "החלקים מסתכמים ל-{p}%: הקלטים האלה פועלים יחד",
+        "depends": "{x} פועל רק יחד עם האחרים: {a}% מהצד של A, ‏{b}% מהצד של B",
+        "enough": "{x} מספיק לבדו: {a}% מהצד של A, ‏{b}% מהצד של B",
+        "only": "רק {x} שונה: {va} ב-A ו-{vb} ב-B", "only_line": "שום דבר אחר שהמחקר שולח לא היה שונה, ולכן לא היה צורך בהרצות.",
+        "only_chance": "רק הזרע האקראי שונה: זו מקריות",
+        "alike": "אף קלט לא שונה בין שתי הריצות", "alike_line": "משהו מחוץ לקלטים יצר את ההבדל: התוכנה, קובץ, המחשב.",
+        "same": "בהרצה חוזרת A ו-B נתנו את אותו {output}", "same_line": "ההבדל לא חזר: משהו מחוץ לקלטים יצר אותו.",
+        "changed": "ריצה {side} לא חזרה על עצמה: משהו מחוץ לקלטים השתנה",
+        "changed_line": "{output} היה {was}, ועכשיו {now} (הפרש של יותר מ-{tol}). לא נעשה חיפוש.",
+        "cannot": "אי אפשר לדעת: ההבדל קטן מדי לעומת הפיזור בין הזרעים",
+        "cannot_line": "ההפרש הוא פי {r} מהפיזור בין הזרעים; מתחת לפי {m} לא ניתן שם.", "cannot_runs": "כדי לדעת צריך בערך {n} הרצות.",
+        "failed": "ריצה {side} לא רצה שוב", "stopped": "נעצר לפני התשובה",
+        "ran": "{n} הרצות", "ran1": "הרצה אחת", "scatter": "פיזור בין זרעים: {s} (ההבדל: {g})", "exact": "אותם ערכים נתנו אותה תוצאה: לא נבדק פיזור בין זרעים.",
+        "gap": "{output}: ‏{a} ב-A, ‏{b} ב-B", "one_side": "{x}: אחת משתי התערובות שלו לא נתנה תוצאה, ולכן הוא נשפט מצד אחד", "not_tried": "לא נוסה: {x} - שתי התערובות שלו לא נתנו תוצאה",
+        "rest_lost": "{n} תערובות לא נתנו תוצאה", "record_problem": "לא ניתן היה להקליט את שתי הריצות: {why}",
+        "proof_a_with_b": "A כשרק {x} שונה", "proof_b_with_a": "B כש-{x} הוחזר",
+    },
+}
+
+
+def _num(v: Any) -> str:
+    return "-" if v is None else f"{v:.6g}" if isinstance(v, float) else str(v)
+
+
+def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
+    """{head, lines, proofs: {role: its name}, shares: [{label, percent, chance}]}: an answer in `en` or `he`. Never "certain"."""
+    W = WORDS["he" if lang == "he" else "en"]
+    inputs = {i["id"]: i for i in x.get("inputs") or []}
+    wrap = (lambda t: f"\u2068{t}\u2069") if lang == "he" else (lambda t: t)
+
+    def name(i: str) -> str:
+        return W["chance"] if inputs.get(i, {}).get("chance") else wrap(inputs.get(i, {}).get("label", i))
+
+    def listed(names: Sequence[str]) -> str:
+        if len(names) < 2:
+            return "".join(names)
+        glue = f" {W['and']}" if lang == "he" else f" {W['and']} "
+        return ", ".join(names[:-1]) + glue + names[-1]
+
+    def pct(v: float) -> str:
+        return f"{round(100 * v)}"
+
+    out_col = wrap(x.get("output", ""))
+    state, lines = x.get("state"), []
+    side = {"a": "A", "b": "B"}.get(x.get("run") or "", "")
+    a, b = x.get("a") or {}, x.get("b") or {}
+    if state == "only":
+        i = next(iter(inputs.values()))
+        head = W["only_chance"] if i.get("chance") else W["only"].format(x=name(i["id"]), va=wrap(", ".join(map(_num, i["a"]))), vb=wrap(", ".join(map(_num, i["b"]))))
+        lines.append(W["only_line"])
+    elif state in ("alike", "same"):
+        head = W[state].format(output=out_col)
+        lines.append(W[f"{state}_line"])
+    elif state == "changed":
+        head = W["changed"].format(side=side)
+        lines.append(W["changed_line"].format(output=out_col, was=_num(x.get("was")), now=_num(x.get("now")), tol=_num(x.get("tolerance"))))
+    elif state == "cannot_tell":
+        head = W["cannot"]
+        if x.get("sigma"):
+            lines.append(W["cannot_line"].format(r=f"{abs(x['gap']) / x['sigma']:.2g}", m=SCATTERS))
+        if x.get("needs"):
+            lines.append(W["cannot_runs"].format(n=x["needs"]))
+    elif state == "failed":
+        head = W["failed"].format(side=side)
+        lines.append(str(x.get("why") or ""))
+    elif state == "stopped" or not x.get("answer"):
+        head = W["stopped"]
+    else:
+        r = x["answer"]
+        share = {s["input"]: s for s in r["shares"]}
+        named = r["named"]
+        if r["verdict"] in ("one", "part"):
+            i = named[0]
+            if inputs.get(i, {}).get("chance"):
+                head = W["chance_one"].format(p=pct(share[i]["share"]))
+            else:
+                head = W[r["verdict"]].format(x=name(i), p=pct(share[i]["share"]))
+        elif r["verdict"] == "none":
+            head = W["none"]
+        else:
+            head = W[r["verdict"]].format(list=listed([name(i) for i in named]))
+            lines.append(" · ".join(W["share"].format(x=name(i), p=pct(share[i]["share"])) for i in named))
+        u, spread = r["unexplained"], r.get("unexplained_noise") or 0.0
+        if abs(u) > r["floor"] and abs(u) <= 2 * spread:
+            lines.append(W["rest_noise"].format(p=pct(u), n=pct(spread)))
+        elif u > 0.05:
+            lines.append(W["rest"].format(p=pct(u)))
+        elif u < -r["floor"]:
+            lines.append(W["over"].format(p=pct(1 - u)))
+        for i in r.get("depends") or []:
+            s = share[i]
+            lines.append(W["depends" if abs(s["from_a"]) < abs(s["from_b"]) else "enough"].format(x=name(i), a=pct(s["from_a"]), b=pct(s["from_b"])))
+        for s in r["shares"]:
+            if s["share"] is None:
+                lines.append(W["not_tried"].format(x=name(s["input"])))
+            elif s["from_a"] is None or s["from_b"] is None:
+                lines.append(W["one_side"].format(x=name(s["input"])))
+        if x.get("failed"):
+            lines.append(W["rest_lost"].format(n=len(x["failed"])))
+    if x.get("record_problem"):
+        lines.append(W["record_problem"].format(why=x["record_problem"]))
+    facts = [W["gap"].format(output=out_col, a=_num(a.get("value")), b=_num(b.get("value")))]
+    if x.get("ran"):
+        facts.append(W["ran1"] if x["ran"] == 1 else W["ran"].format(n=x["ran"]))
+    if x.get("random") and x.get("sigma") is not None and state == "done":
+        facts.append(W["scatter"].format(s=_num(x["sigma"]), g=_num(x.get("gap"))))
+    elif state == "done":
+        facts.append(W["exact"])
+    top = ((x.get("answer") or {}).get("named") or [None])[0]
+    return {"head": head, "lines": [t for t in lines if t], "facts": facts,
+            "proofs": {p["role"]: W[f"proof_{p['role']}"].format(x=name(p["input"])) for p in x.get("proofs") or []},
+            "shares": [{"input": s["input"], "label": name(s["input"]), "percent": None if s["share"] is None else round(100 * s["share"]),
+                        "named": s["input"] in (x["answer"]["named"])} for s in (x.get("answer") or {}).get("shares") or []],
+            "chance": bool(top and inputs.get(top, {}).get("chance"))}
