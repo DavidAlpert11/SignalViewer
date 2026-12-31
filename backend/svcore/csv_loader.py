@@ -1198,7 +1198,7 @@ def load_csv(
                 load_report["restarts"] = parse_stats["restarts"]
             if parse_stats.get("segment"):
                 load_report["segment"] = parse_stats["segment"]
-            load_report.update({k: parse_stats[k] for k in ("clock", "joinedParts", "unwrapped", "kept") if parse_stats.get(k)})
+            load_report.update({k: parse_stats[k] for k in ("clock", "joinedParts", "unwrapped", "notRising", "kept") if parse_stats.get(k)})
             if parse_stats.get("timeFalls"):
                 load_report["timeFalls"], load_report["sorted"] = parse_stats["timeFalls"], True
             if parse_stats.get("damagedText"):
@@ -1240,7 +1240,7 @@ def load_csv(
                                       "restarts": load_report.get("restarts", 0), "segment": load_report.get("segment"),
                                       "timeFalls": load_report.get("timeFalls", 0), "largestFall": load_report.get("largestFall", 0.0),
                                       "dateRead": load_report.get("dateRead"),
-                                      **{k: load_report.get(k) for k in ("clock", "joinedParts", "unwrapped", "kept")},
+                                      **{k: load_report.get(k) for k in ("clock", "joinedParts", "unwrapped", "notRising", "kept")},
                                       "labels": {n: {str(k): v for k, v in l.items()}
                                                                           for n, l in text_labels.items()}},
                                 time_array, signal_arrays):
@@ -1283,7 +1283,7 @@ def load_csv(
         # a column of no values is left out of the signals; the report keeps its name (a cache from before has none)
         run.load_report = load_report if cached is None else {"fromCache": True, "skippedColumns": list(cached.get("skipped") or []),
                                                               **{k: cached[k] for k in ("restarts", "segment", "timeFalls", "largestFall", "dateRead",
-                                                                                      "clock", "joinedParts", "unwrapped", "kept")
+                                                                                      "clock", "joinedParts", "unwrapped", "notRising", "kept")
                                                                  if cached.get(k)},
                                                               **({"sorted": True} if cached.get("timeFalls") else {})}
         run.load_report["timeByName"] = bool(time_by_name)

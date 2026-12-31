@@ -763,6 +763,16 @@ class Store:
         self.remove(fresh.id)
         return (fresh.load_report or {}).get("clock")
 
+    @staticmethod
+    def _rises(sg) -> bool:
+        """Has this column a stretch that rises like a clock (all of it counts)."""
+        v = np.asarray(sg.data, dtype=np.float64)
+        v = v[np.isfinite(v)]
+        if len(v) > 1 and np.all(np.diff(v) >= 0):
+            return len(np.unique(v[:: max(1, len(v) // 1000)])) >= 5
+        got = clock_parts.find(v)
+        return bool(got and got["parts"])
+
     def check_time_axis(self, run_id: str, column: Optional[str], spans: Optional[list] = None) -> dict:
         """Before a change: what the column would look like as the time, the parts of its clock where it
         starts again (`spans`: the person's own cuts), and which of the file's new signals and edits compute
@@ -779,6 +789,8 @@ class Store:
         clock = self._clock_of(lr, column or None, spans) if info["canColumn"] else None
         if clock:
             out["clock"] = clock
+            if not clock["parts"]:                       # nothing rises here: the columns of this file that do
+                out["rising"] = [n for n in info["candidates"][:200] if n != column and self._rises(lr.run.signals[n])]
         out.update(self._time_dependent(run_id))
         return out
 

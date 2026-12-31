@@ -1,28 +1,31 @@
-"""A clock that starts again (owner, 2026-12-31): a column that rose, was reset and rose again - several stretches in
-one file. `find` says where (rows in the FILE's order, before any sort), `arrange` reads the file that way: one part,
-the parts one after the other, or a counter that wrapped unwrapped into one rising clock.
+"""Where a column rises like a clock (owner, 2026-12-31): a clock that was reset and rose again, or "just a column
+whose values jump, and then there is a stretch where time rises continuously". The parts are the STRETCHES THAT RISE
+WITH A STEADY STEP (rows in the FILE's order, before any sort); what lies between them belongs to no part. `find`
+says where, `arrange` reads the file that way: one stretch, all of them one after the other, or a counter that wrapped
+unwrapped into one rising clock.
 
-What is a new part: the clock falls by much more than its usual step and then rises on from there. A sample or a few
-out of order (the clock comes back) is a disorder of the clock, sorted and said as before. A stretch that falls sample
-by sample (a triangle) is no part: left out and counted.
+A stretch: the clock rises (repeats, missing samples, a pause and a few samples out of place allowed), at least ten
+samples, and its step is the same along it - a sine or a speed chosen by mistake is no clock.
 
 The import settings that say how a file was read (saved with a session):
-  part_rows   [[first row, row after the last or None = to the end], ...] - the parts
+  part_rows   [[first row, row after the last or None = to the end], ...] - the stretches
   segment     which of them this recording is (0 = the first)
   part_join   all of them, one after the other, with a state signal numbering them
   part_signal the name of that signal and of the word in a part's name ("part" / "קטע")
   time_unwrap the counter's size (65536, 2^32, a day) when the clock is one that wraps
   time_part   asked for by number (1 = the first) or "row" (a script, the command line): resolved into the above"""
+import bisect
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
 KEYS = ("part_rows", "segment", "part_join", "part_signal", "time_unwrap", "time_part")
-MIN_PART = 10       # samples: a shorter piece is said, not offered
+MIN_PART = 10       # samples: a shorter stretch is no part
 MOST = 30           # parts offered: the longest
-FAR = 10            # times the usual step: a fall this big is no jitter
-FALL_RUN = 5        # backward steps in a row: a stretch that really falls
-LOOK = 10           # samples after a fall: back to where it was within these is a disorder, not a new part
+JUMP = 5            # times the usual step: a step this big ends a stretch (two stretches of one step are joined again)
+FAR = 3             # times the usual step: out of place by no more is sorted in, by more is left out
+LOOK = 10           # samples: what may be taken in at a stretch's edge (twice it between two halves of one)
+STEADY = 1.5        # the mean step of every quarter of a stretch is within this factor of the whole's
 WRAPS = (65536.0, 4294967296.0, 86400.0, 86400000.0)        # a 16 / 32 bit counter; a time of day (s, ms)
 PICTURE = 300       # buckets of the small picture (the lowest and highest of each: no point left out)
 
@@ -43,49 +46,126 @@ def settings_of(settings: Optional[dict]) -> Dict[str, Any]:
     return {k: s[k] for k in KEYS if s.get(k) not in (None, False, "")} if asked(s) else {}
 
 
-def _falling(d: np.ndarray, far: float) -> List[Tuple[int, int]]:
-    """Stretches that fall sample by sample, as (first difference, after the last) over `d`."""
-    down = d <= 0
-    edge = np.flatnonzero(np.diff(np.r_[False, down, False].astype(np.int8)))
-    out = []
-    back = np.r_[0, np.cumsum(d < 0)]
-    for a, b in zip(edge[::2], edge[1::2]):
-        if back[b] - back[a] < FALL_RUN:
-            continue
-        inner = np.flatnonzero(d[a:b] < 0)                    # (flats at either end belong to the rising sides)
-        i, j = int(a + inner[0]), int(a + inner[-1] + 1)
-        if -float(d[i:j].sum()) > far:
-            out.append((i, j))
+def _median_step(d: np.ndarray) -> float:
+    pos = d[d > 0]
+    return float(np.median(pos)) if len(pos) else 0.0
+
+
+def _flats(d: np.ndarray) -> np.ndarray:
+    """The differences inside a flat too long to be a clock's repeats (a column that stood still)."""
+    edge = np.flatnonzero(np.diff(np.r_[False, d == 0, False].astype(np.int8)))
+    runs = edge[1::2] - edge[::2]
+    limit = max(LOOK, 4 * float(np.median(runs))) if len(runs) >= 5 else LOOK
+    out = np.zeros(len(d), bool)
+    for a, b in zip(edge[::2][runs > limit], edge[1::2][runs > limit]):
+        out[a:b] = True
     return out
 
 
-def _cuts(v: np.ndarray, d: np.ndarray, step: float, far: float, falls: Sequence[Tuple[int, int]]) -> List[int]:
-    """The samples a new start begins at (indexes into `v`)."""
-    out: List[int] = []
-    inside = np.zeros(len(d), bool)
-    for a, b in falls:
-        inside[a:b] = True
-    for i in map(int, np.flatnonzero((d < -1.5 * step) & ~inside)):
-        low, high = float(v[i + 1]), float(v[i])
-        if out and i + 1 - out[-1] < LOOK and low <= float(v[out[-1]]) + step:
-            out.append(i + 1)                                 # reset again at once: the short piece stands alone
-            continue
-        if high - low <= far:
-            continue
-        if np.any(v[i + 1:i + 1 + LOOK] >= high):
-            continue                                          # it comes back: samples out of order
-        if i >= 1 and high - float(v[i - 1]) > far and low >= float(v[i - 1]):
-            continue                                          # one sample jumped up: the clock goes on from before it
-        out.append(i + 1)
+def _runs(breaks: np.ndarray, lo: int, hi: int):
+    """(first, after the last) of the stretches of samples lo..hi of MIN_PART or more, cut where `breaks` says."""
+    at = np.r_[lo, lo + np.flatnonzero(breaks) + 1, hi]
+    keep = np.flatnonzero(np.diff(at) >= MIN_PART)
+    return zip(at[keep].tolist(), at[keep + 1].tolist())
+
+
+def _pieces(v: np.ndarray, d: np.ndarray) -> List[Tuple[int, int, float]]:
+    """(first, after the last, usual step) of every run that only rises, with no jump."""
+    out: List[Tuple[int, int, float]] = []
+    for a, b in _runs((d < 0) | _flats(d), 0, len(v)):
+        inner = d[a:b - 1]
+        step = _median_step(inner)
+        if step > 0:
+            out.extend((c, e, _median_step(d[c:e - 1]) or step) for c, e in _runs(inner > JUMP * step, a, b))
     return out
 
 
-def _wrap_of(v: np.ndarray, cuts: List[int], step: float) -> float:
-    """The counter's size when every new start is a wrap of it: from just under it to just over 0."""
+def _joined(v: np.ndarray, pieces) -> List[Tuple[int, int, float]]:
+    """Pieces of one stretch put together again: a few samples out of place, or a pause, between them."""
+    out: List[Tuple[int, int, float]] = []
+    for a, b, s in pieces:
+        if out:
+            p, q, r = out[-1]
+            if a - q <= 2 * LOOK and v[a] >= v[q - 1] - FAR * r and max(r, s) <= 2 * min(r, s):
+                out[-1] = (p, b, r if q - p >= b - a else s)
+                continue
+        out.append((a, b, s))
+    return out
+
+
+def _grown(v: np.ndarray, parts) -> List[Tuple[int, int, float]]:
+    """Each stretch takes the samples beside it that are nearly where it would have them."""
+    out: List[Tuple[int, int, float]] = []
+    for k, (a, b, s) in enumerate(parts):
+        low = out[-1][1] if out else 0
+        high = parts[k + 1][0] if k + 1 < len(parts) else len(v)
+        first, last = a, b
+        while a > max(low, first - LOOK) and abs(v[a - 1] - (v[first] - (first - a + 1) * s)) <= JUMP * s:
+            a -= 1
+        while b < min(high, last + LOOK) and abs(v[b] - (v[last - 1] + (b - last + 1) * s)) <= JUMP * s:
+            b += 1
+        out.append((a, b, s))
+    return out
+
+
+def _steady(v: np.ndarray, s: float) -> bool:
+    """Is the step the same along the stretch? Quarter by quarter (halves of a short one)."""
+    if len(np.unique(v[:: max(1, len(v) // 1000)])) < 5:
+        return False
+    d = np.clip(np.diff(v), 0, JUMP * s)
+    whole = float(d.mean())
+    return all(whole / STEADY <= float(q.mean()) <= whole * STEADY
+               for q in np.array_split(d, 4 if len(d) >= 12 else 2))
+
+
+def _rising(v: np.ndarray) -> np.ndarray:
+    """What rises inside one stretch, as places in `v` in their new order: the longest rising run of samples; the
+    others are sorted in where they are nearly in their place and left out where they are not."""
+    if not np.any(np.diff(v) < 0):
+        return np.arange(len(v))
+    tails: List[float] = []
+    at: List[int] = []
+    back = [-1] * len(v)
+    for i, x in enumerate(v.tolist()):
+        k = bisect.bisect_right(tails, x)
+        back[i] = at[k - 1] if k else -1
+        if k == len(tails):
+            tails.append(x)
+            at.append(i)
+        else:
+            tails[k], at[k] = x, i
+    chain = []
+    i = at[-1]
+    while i >= 0:
+        chain.append(i)
+        i = back[i]
+    places = np.array(chain[::-1])
+    up = v[places]
+    step = _median_step(np.diff(up))
+    # an end of the run that only jumps into it is no part of it
+    jumps = np.flatnonzero(np.diff(up) > 2 * JUMP * step)
+    head = jumps[jumps < LOOK]
+    lo = int(head.max()) + 1 if len(head) else 0
+    tail = jumps[jumps >= max(lo, len(up) - 1 - LOOK)]
+    places = places[lo: int(tail.min()) + 1 if len(tail) else len(up)]
+    up = v[places]
+    k = np.searchsorted(places, np.arange(len(v)))
+    before = np.where(k > 0, up[np.maximum(k - 1, 0)], up[0] - step)
+    after = np.where(k < len(up), up[np.minimum(k, len(up) - 1)], up[-1] + step)
+    ok = (v >= before - FAR * step) & (v <= after + FAR * step)
+    ok[places] = True
+    rows = np.flatnonzero(ok)
+    return rows[np.argsort(v[rows], kind="stable")]
+
+
+def _wrap_of(v: np.ndarray, parts, step: float) -> float:
+    """The counter's size when every new start is a wrap of it: from just under it to just over 0, nothing else."""
+    if len(parts) < 2 or parts[0][0] != 0 or parts[-1][1] != len(v) or any(p[1] != q[0] for p, q in zip(parts, parts[1:])):
+        return 0.0
     top, bottom = float(v.max()), float(v.min())
     for w in WRAPS:
         near = max(20 * step, 60.0 * (w / 86400.0) if w in (86400.0, 86400000.0) else 0.0)
-        if bottom >= 0 and top <= w and all(v[c - 1] >= w - near and v[c] <= near for c in cuts):
+        if bottom >= 0 and top <= w and all(v[a - 1] >= w - near and v[a] <= near for a, _b, _s in parts[1:]):
             return w
     return 0.0
 
@@ -117,6 +197,15 @@ def _spans(spans, n: int) -> List[Tuple[int, int]]:
     return out
 
 
+def _spans(spans, n: int) -> List[Tuple[int, int]]:
+    out = []
+    for a, b in spans:
+        a, b = max(0, int(a)), n if b is None else min(n, int(b))
+        if b > a:
+            out.append((a, b))
+    return out
+
+
 def _stats(t: np.ndarray, spans: Sequence[Sequence[Optional[int]]]) -> List[dict]:
     out: List[Dict[str, Any]] = []
     for a, b in _spans(spans, len(t)):
@@ -124,8 +213,9 @@ def _stats(t: np.ndarray, spans: Sequence[Sequence[Optional[int]]]) -> List[dict
         v = v[np.isfinite(v)]
         if not len(v):
             continue
-        out.append({"rows": [a, b], "start": float(v.min()),
-                    "length": float(v.max() - v.min()), "n": int(len(v)), "offered": True})
+        v = v[_rising(v)]
+        out.append({"rows": [a, b], "start": float(v[0]), "length": float(v[-1] - v[0]), "n": int(len(v)),
+                    "offered": True})
     if len(out) > MOST:
         keep = set(sorted(range(len(out)), key=lambda i: -out[i]["n"])[:MOST])
         for i, p in enumerate(out):
@@ -134,48 +224,31 @@ def _stats(t: np.ndarray, spans: Sequence[Sequence[Optional[int]]]) -> List[dict
 
 
 def find(values, spans: Optional[Sequence[Sequence[Optional[int]]]] = None) -> Optional[dict]:
-    """The parts of this clock (rows in the file's order): None when it never starts again and no stretch of it
-    falls. With `spans` (the person's own cuts) those are the parts, measured."""
+    """The stretches of this column that rise like a clock. None when there is nothing to say: it rises as one
+    stretch, all of it. With `spans` (the person's own marks) those are the stretches, measured."""
     t = np.asarray(values, dtype=np.float64)
     fin = np.flatnonzero(np.isfinite(t))
     if len(fin) < 3:
         return None
     v = t[fin]
     d = np.diff(v)
-    if spans is None and not np.any(d < 0):
-        return None
-    pos = d[d > 0]
-    if not len(pos):
-        return None
-    step = float(np.median(pos))
-    far = FAR * step
-    neg = -d[d < 0]
-    if len(neg) > 0.1 * len(d):                               # a jittering clock: further than its own jitter
-        far = max(far, 4 * float(np.median(neg)))
-    falls = _falling(d, far)
-    cuts = _cuts(v, d, step, far, falls)
-    wrap = _wrap_of(v, cuts, step) if cuts and not falls else 0.0
+    back = int(np.sum(d < 0))
+    found = [(a, b, s) for a, b, s in _grown(v, _joined(v, _pieces(v, d))) if _steady(v[a:b], s)]
+    step, wrap = _median_step(d), 0.0
+    if found:
+        step = _median_step(np.concatenate([d[a:b - 1] for a, b, _s in found]))
     if spans is None:
-        if not cuts and not falls:
+        wrap = _wrap_of(v, found, step)
+        if not found and not back and v[0] != v[-1]:
             return None
-        inside = sum(int(np.sum(d[a:b] < 0)) for a, b in falls)
-        if len(neg) - inside - len(cuts) > 0.1 * len(d):      # it goes back all the time: not a clock at all
+        parts = _stats(t, [[int(fin[a]), None if b == len(v) else int(fin[b - 1]) + 1] for a, b, _s in found])
+        if len(parts) == 1 and parts[0]["n"] == len(fin):
             return None
-    # the pieces that rise: between the new starts, the falling stretches taken out (their peak and bottom stay)
-    stops = sorted([(c, c) for c in cuts] + [(a + 1, b) for a, b in falls])
-    pieces, at = [], 0
-    for a, b in stops:
-        if a > at:
-            pieces.append((at, a))
-        at = max(at, b)
-    pieces.append((at, len(v)))
-    long = [(a, b) for a, b in pieces if b - a >= MIN_PART]
-    short = [(a, b) for a, b in pieces if 0 < b - a < MIN_PART]
-    if spans is None:
-        spans = [[int(fin[a]), None if b == len(v) else int(fin[b - 1]) + 1] for a, b in long]
-    return {"rows": int(len(t)), "step": step, "restarts": len(cuts), "falling": int(sum(b - a - 1 for a, b in falls)),
-            "short": len(short), "shortSamples": int(sum(b - a for a, b in short)), "wrap": wrap,
-            "parts": _stats(t, spans), "picture": picture(t)}
+    else:
+        parts = _stats(t, spans)
+    return {"rows": int(len(t)), "total": int(len(fin)), "step": step, "back": back, "wrap": wrap,
+            "restarts": sum(1 for p, q in zip(parts, parts[1:]) if q["start"] < p["start"] + p["length"]),
+            "inside": int(sum(p["n"] for p in parts)), "parts": parts, "picture": picture(t)}
 
 
 def arrange(values, settings: Optional[dict]) -> Optional[dict]:
@@ -221,17 +294,17 @@ def arrange(values, settings: Optional[dict]) -> Optional[dict]:
         raise ClockError("The parts of this file are not there any more (it has fewer rows): read the whole file again.")
     keep["part_rows"] = [list(x) for x in s["part_rows"]]
     pieces = []
-    falls = 0
+    falls = left = 0
     for a, b in spans:
         rows = a + np.flatnonzero(np.isfinite(t[a:b]))
-        v = t[rows]
-        back = int(np.sum(np.diff(v) < 0))
-        if back:                                              # a few out of order inside a part: sorted, and said
-            order = np.argsort(v, kind="stable")
-            rows, v, falls = rows[order], v[order], falls + back
-        pieces.append((rows, v))
+        use = _rising(t[rows]) if len(rows) else rows
+        left += len(rows) - len(use)
+        falls += int(np.sum(np.diff(use) < 0))                # a few out of order inside: sorted, and said
+        pieces.append((rows[use], t[rows[use]]))
     if falls:
         report.update(sorted=True, timeFalls=falls)
+    if left:
+        report["notRising"] = int(left)
     if s.get("part_join"):
         d = np.concatenate([np.diff(v) for _r, v in pieces])
         step = float(np.median(d[d > 0])) if np.any(d > 0) else 1.0

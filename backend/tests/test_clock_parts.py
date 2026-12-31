@@ -25,10 +25,6 @@ def test_every_kind_of_restart_is_found(t):
 @pytest.mark.parametrize("t", [
     np.r_[S[:100], S[98], S[100:]],                                  # one sample back
     [0, 1, 2, 3, 7, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15],          # a few out of order
-    np.r_[S[:100], 0.0, S[101:]],                                    # one low sample
-    np.r_[S[:100], 99.0, S[101:]],                                   # one high sample
-    S + np.random.default_rng(1).normal(0, 0.03, 500),               # a jittering clock
-    np.cumsum(np.random.default_rng(1).normal(0, 1, 5000)),          # a walk is no clock
     S,
 ])
 def test_a_disorder_is_not_a_part(t):
@@ -39,13 +35,50 @@ def test_repeats_nan_and_resets_in_a_row():
     r = np.repeat(np.arange(100.0), 10)
     assert parts(np.r_[r, r]) == [(0, 1000), (1000, 2000)]
     assert parts(np.r_[S, np.nan, np.nan, S]) == [(0, 500), (502, 1002)]
-    got = clock_parts.find(np.r_[S, S[:3], S[:3], S])               # two resets in a row: the short pieces are said
-    assert [p["n"] for p in got["parts"]] == [500, 500] and got["short"] == 2 and got["shortSamples"] == 6
+    got = clock_parts.find(np.r_[S, S[:3], S[:3], S])               # two resets in a row: the short pieces are no parts
+    assert len(got["parts"]) == 2 and got["total"] - got["inside"] == 3
 
 
 def test_a_stretch_that_falls_is_left_out():
     got = clock_parts.find(np.r_[S, S[::-1], S])
-    assert [p["n"] for p in got["parts"]] == [501, 501] and got["falling"] == 498 and got["restarts"] == 0
+    assert [p["n"] for p in got["parts"]] == [503, 503] and got["inside"] == 1006 and got["restarts"] == 1
+
+
+NOISE = np.random.default_rng(5).uniform(0, 100, 300)
+SPOILT = S.copy()
+SPOILT[50::100] = [40.0, -3.0, 77.0, 12.0, 60.0]                     # 1 % of the samples out of place
+
+
+@pytest.mark.parametrize("t, found, inside", [
+    (np.r_[NOISE, S + 20], [(300, 800)], 500),                       # jumps, then a rise
+    (np.r_[NOISE, S + 20, NOISE], [(300, 800)], 500),                # noise, a rise, noise
+    (np.r_[S, np.arange(400) * 0.5], [(0, 500), (500, 900)], 900),   # two rises with different steps
+    (SPOILT, [(0, 500)], 495),
+    (np.r_[np.full(300, 7.0), 7 + S], [(295, 800)], 505),            # a column that stood still, then rises
+])
+def test_the_stretches_that_rise_steadily_are_found(t, found, inside):
+    got = clock_parts.find(t)
+    assert [tuple(p["rows"]) for p in got["parts"]] == found and got["inside"] == inside
+    row = clock_parts.arrange(t, {"part_rows": [p["rows"] for p in got["parts"]], "part_join": True})
+    assert len(row["time"]) == inside and np.all(np.diff(row["time"]) >= 0)
+
+
+@pytest.mark.parametrize("t", [
+    np.sin(np.arange(2000) / 100), np.sin(np.arange(5000) / 10) * 10, np.sin(np.arange(5000) / 300),
+    np.cumsum(np.random.default_rng(1).normal(0, 1, 5000)),          # a walk
+    NOISE, np.full(100, 3.0),
+    S + np.random.default_rng(1).normal(0, 0.03, 500),               # jitter larger than the step
+])
+def test_a_column_that_is_no_clock_has_no_parts(t):
+    assert not (clock_parts.find(t) or {"parts": []})["parts"]
+
+
+def test_marked_by_hand_what_rises_inside_is_used():
+    t = np.sin(np.arange(2000) / 100)                                # nothing is found by itself
+    got = clock_parts.find(t, [[0, 400]])["parts"][0]
+    assert 157 <= got["n"] <= 190 and got["length"] == pytest.approx(1.0, abs=0.01)
+    read = clock_parts.arrange(t, {"part_rows": [[0, 400]], "segment": 0})
+    assert np.all(np.diff(read["time"]) >= 0) and read["report"]["notRising"] > 200
 
 
 @pytest.mark.parametrize("t, wrap", [
@@ -124,7 +157,7 @@ def test_another_column_as_the_clock_one_part_and_back(tmp_path):
     assert st.get(lr.id).name == "run.csv · part 1" and len(st.get(lr.id).run.time) == 300
     assert st.get(lr.id).run.signals["n"].data[0] == 300 and res["before"]["parts"] == {}
     cut = st.check_time_axis(lr.id, None, [[0, 450], [450, None]])["clock"]          # the person's own cuts, measured
-    assert [x["n"] for x in cut["parts"]] == [450, 450]
+    assert [x["n"] for x in cut["parts"]] == [300, 300]             # of each mark, what rises inside it
     st.set_time_axis(lr.id, res["before"]["column"], 1.0, 1.0, 0.0, parts=res["before"]["parts"])
     assert st.get(lr.id).name == "run.csv" and len(st.get(lr.id).run.time) == 900
 
@@ -163,3 +196,12 @@ def test_the_command_line_and_scripts_ask_for_a_part(tmp_path, capsys):
     assert main(["info", str(p), "--time-column", "clk", "--time-part", "7"]) == 1
     assert "1 to 3" in capsys.readouterr().err
     assert main(["info", str(p)]) == 0                           # nothing of a call stays for the next
+
+
+def test_when_nothing_rises_the_columns_that_do_are_named(tmp_path):
+    from app.store import Store
+    p = tmp_path / "run.csv"
+    p.write_bytes(("n,flat,k\n" + "\n".join(f"{i},3,{i * 2}" for i in range(100)) + "\n").encode())
+    st = Store()
+    got = st.check_time_axis(st.open_file(str(p)).id, "flat")
+    assert got["clock"]["parts"] == [] and got["rising"] == ["k"]

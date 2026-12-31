@@ -270,7 +270,7 @@ def _restarting_time(vectors: Dict[str, np.ndarray], n: int) -> Optional[Tuple[s
     for name, a in vectors.items():
         if name.split(".")[-1].lower() in TIME_NAMES and len(a) == n:
             got = clock_parts.find(np.asarray(a, dtype=np.float64))
-            if got and len(got["parts"]) > 1 and got["restarts"]:
+            if got and len(got["parts"]) > 1 and got["back"]:
                 return name, got
     return None
 
