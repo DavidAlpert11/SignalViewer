@@ -1,7 +1,12 @@
 """TST-1: the layers of the tests (tools/layers.py) - which test runs when, the parts of GitHub's jobs, and that no test is in no layer."""
+import base64
+import io
+import json
 import os
 import subprocess
 import sys
+import tarfile
+import textwrap
 
 import pytest
 
@@ -254,3 +259,16 @@ def test_fast_runs_the_closest_files_first():
     cost = {"a": 9, "b": 5, "c": 4, "d": 1}
     assert quick_check.closest(["a", "b", "c", "d"], cost) == ["a", "b"]
     assert quick_check.closest(["x", "d"], {"x": 50, "d": 1}) == ["x"]          # a long one is still run
+
+
+def test_a_measure_is_read_back_from_its_log():
+    packed = io.BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:xz") as t:
+        for name in ("test_layers.json", "test_map.json"):
+            text = json.dumps({"of": name}).encode()
+            about = tarfile.TarInfo(name)
+            about.size = len(text)
+            t.addfile(about, io.BytesIO(text))
+    said = ["##[group]Run echo MEASURE-BEGIN; tar", "MEASURE-BEGIN", *textwrap.wrap(base64.b64encode(packed.getvalue()).decode(), 180), "MEASURE-END", "after"]
+    got = layers.from_log("\n".join(f"2026-12-31T17:49:20.7222852Z {x}" for x in said))
+    assert {k: json.loads(v)["of"] for k, v in got.items()} == {"test_layers.json": "test_layers.json", "test_map.json": "test_map.json"}
