@@ -40,13 +40,13 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean,
   const besideKey = useApp((s) => s.siteModelsKey);                 // a checks file put beside the recording
   const cfile = useChecksFile(off || later ? undefined : runId, `${dataVersion}|${besideKey}`);
   // a big held file: its own requirements wait too - whether it has any is asked, so that they are not passed over in silence
-  const [waits, setWaits] = useState(false);
+  const [waitsFor, setWaitsFor] = useState("");
+  const asks = `${runId}|${besideKey}`;
   useEffect(() => {
     let gone = false;
-    setWaits(false);
-    if (runId && later) api.besideFiles(runId).then((r) => { if (!gone) setWaits(!!r.checks.file); }).catch(() => {});
+    if (runId && later) api.besideFiles(runId).then((r) => { if (!gone) setWaitsFor(r.checks.file ? asks : ""); }).catch(() => {});
     return () => { gone = true; };
-  }, [runId, later, besideKey]);
+  }, [runId, later, asks]);
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
   useEffect(() => {
     if (!runId || off || q || !useApp.getState().runs.some((r) => r.id === runId)) return;
@@ -67,7 +67,7 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean,
     return () => { gone = true; };
   }, [runId, off, held, isLog, dataVersion]);
   if (!runId || off) return null;
-  if (later) return items.length || waits ? { bad: 0, checked: false, pending: true } : null;
+  if (later) return items.length || waitsFor === asks ? { bad: 0, checked: false, pending: true } : null;
   if (lim === null || (!q && !held) || health === null || cfile === null) return null;
   const h = health === "none" ? null : health;
   const cf = checksFileCounts(cfile);
