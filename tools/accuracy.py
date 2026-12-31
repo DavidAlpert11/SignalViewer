@@ -1125,7 +1125,10 @@ def main(argv=None):
         write_results(markdown(results, header))
         print("written to", os.path.relpath(DOC, ROOT))
     failed = [k for k, (v, _, _s) in results.items() if v in ("MISS", "NOT BUILT")]
-    print("FAILED: rows " + ", ".join(failed) if failed else "every limit held")
+    slow = [k for k, (v, _, _s) in results.items() if v == "goal MISSED"]
+    if slow:
+        print("time goals missed: " + ", ".join(slow))
+    print("FAILED: rows " + ", ".join(failed) if failed else "no limit missed")
     return 1 if failed else 0
 
 
