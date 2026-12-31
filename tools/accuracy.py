@@ -858,6 +858,14 @@ def windows(rng, t0, t1, count):
     return out[:count]
 
 
+def _peak_mb():
+    try:
+        import resource
+    except ImportError:                                    # (Windows has no such count)
+        return float("nan")
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1024 * 1024 if sys.platform == "darwin" else 1024)
+
+
 def child_open(work, path):
     """A fresh process: how long to the first picture (open and the first request for its points), and to the line over it."""
     app = Product(work)
@@ -867,7 +875,7 @@ def child_open(work, path):
     app.post("/api/data", {"signals": ids, "points": 1600})
     first = time.perf_counter() - t0
     app.get(f"/api/runs/{rid}/line")
-    return {"picture": first, "line": time.perf_counter() - t0}
+    return {"picture": first, "line": time.perf_counter() - t0, "peakMb": _peak_mb()}
 
 
 def child_zoom(work, path, count):
@@ -916,7 +924,8 @@ def child_hour(work, big, small, rounds):
 def run_child(name, *args):
     got = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", name, "--args", json.dumps(args)], capture_output=True, text=True, timeout=3600)
     if got.returncode:
-        raise RuntimeError(f"the {name} process failed: {got.stderr.strip()[-600:]}")
+        how = "the system killed it, as it does when memory runs out" if got.returncode == -9 else got.stderr.strip()[-600:]
+        raise RuntimeError(f"the {name} process ended with {got.returncode}: {how}")
     return json.loads(got.stdout.strip().splitlines()[-1])
 
 
@@ -957,10 +966,14 @@ def time1(ctx):
 def time2(ctx):
     checks = []
     for i, (name, path) in enumerate(big_files(ctx)):
-        first = run_child("open", ctx.path(f"t2_{i}"), path)
-        second = run_child("open", ctx.path(f"t2_{i}"), path)
+        try:                                               # one file that cannot be opened leaves the other measured
+            first = run_child("open", ctx.path(f"t2_{i}"), path)
+            second = run_child("open", ctx.path(f"t2_{i}"), path)
+        except RuntimeError as e:
+            checks.append(Check(f"{name}: open", str(e), "15 s / 3 s", False))
+            continue
         checks += [goal(f"{name}: first open", first["picture"], 15), goal(f"{name}: second open", second["picture"], 3),
-                   Check(f"(said) {name}: the line over it, first / second", f"{first['line']:.1f} / {second['line']:.1f} s", "-", True)]
+                   Check(f"(said) {name}: the line over it, first / second; most memory in the first", f"{first['line']:.1f} / {second['line']:.1f} s; {first['peakMb'] / 1000:.1f} GB", "-", True)]
     return checks
 
 
