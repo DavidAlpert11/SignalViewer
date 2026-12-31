@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Builds one Signal Viewer task end to end (backend, frontend, tests, both languages) in a git worktree of its own and commits on its own branch. Never pushes or merges. Give it a full brief (skill sv-agents).
+description: Shaked, the builder - builds one Signal Viewer task end to end (backend, frontend, tests, both languages) in a git worktree of its own and commits on its own branch. Never pushes or merges. Give it a full brief (skill sv-agents).
 model: sonnet
 isolation: worktree
 ---

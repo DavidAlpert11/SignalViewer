@@ -118,7 +118,7 @@ when it changes what a user's agent should do, update the skill that covers it (
 every command and flag a skill names, and runs its *Try it* lines).
 
 ## The agents (owner, 2026-12-28)
-A session that manages works with four agents (`.claude/agents/`; how: skill `sv-agents`): **explorer** (finds, read only), **builder**
+Who works here, by name, and how to go on in another session: skill `sv-company`. A session that manages works with agents (`.claude/agents/`; how: skill `sv-agents`), the main ones: **explorer** (finds, read only), **builder**
 (one task end to end in its own worktree, commits on its own branch), **reviewer** (fresh eyes on a diff, does not edit), **architect**
 (one hard decision, rarely).
 - The manager owns the result: reads every diff, runs the checks itself, and only it merges and pushes. A report is a claim, not proof.

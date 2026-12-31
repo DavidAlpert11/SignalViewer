@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Reviews one change of Signal Viewer with fresh eyes against the requirement - bugs, broken rules of CLAUDE.md, missing tests, what a user would not understand. Does not edit. Give it the requirement and the diff's range, never the builder's opinion.
+description: Gal, the reviewer - reviews one change of Signal Viewer with fresh eyes against the requirement - bugs, broken rules of CLAUDE.md, missing tests, what a user would not understand. Does not edit. Give it the requirement and the diff's range, never the builder's opinion.
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
