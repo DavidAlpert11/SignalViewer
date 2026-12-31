@@ -657,8 +657,10 @@ def test_what_may_come_on_top_is_said_before_and_an_old_verdict_is_worked_out_on
     path = _study(tmp_path)
     s = S.load(path)
     assert W.shown(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))["more"] == 6
-    assert main(["study-why", path, "--runs", "1,2", "--plan"]) == 0
-    assert "8 runs, and up to about 6 more to check the answer" in capsys.readouterr().out
+    with monkeypatch.context() as m:                       # how long is said too, from how long the runs took: a busy computer's
+        m.setattr(W.pace, "estimate", lambda *a: {"left_s": 7})          # runs are not the same from one time to the next
+        assert main(["study-why", path, "--runs", "1,2", "--plan"]) == 0
+    assert "8 runs, about 7 s, and up to about 6 more to check the answer" in capsys.readouterr().out
     W.run(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
     s = S.load(path)
     asked, real = [], W.plan
