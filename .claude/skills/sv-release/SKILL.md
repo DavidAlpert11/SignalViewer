@@ -60,8 +60,8 @@ git push origin --delete <each old branch>          # first check: git rev-list 
        build: it waited). It is on only while the
        repository variable `PYPI_PUBLISH` is `true`.
     2. **Copy the new file(s) for his machines into the lab's updates folder** (the network share), as they are on the
-       release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), the Windows portable's `-Windows-x64-portable.zip`
-       (the zip, not its .7z twin), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones; a release made before the key existed has no `.sig`): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig`. **Never from a preview**: it has no `latest.json`, and a folder offers what lies in it. No script. These are the steps of docs/updates.md *At every release* (the one place they are written; docs/install.md links there) - keep them in step.
+       release page - e.g. `SignalViewer-Setup-X.Y.Z.exe` (Windows installs), the Windows portable's `-Windows-x64-portable.7z`
+       (no .zip since 2026-12-31), or the Linux / macOS `-portable.7z`. Old files may stay: the app takes the highest version from the file names. Copy the release's `latest.json` **and `latest.json.sig`** beside them too (they replace the old ones; a release made before the key existed has no `.sig`): a folder file `latest.json` describes must match its checksum, and a copy with the release key installs nothing without a valid `.sig`. **Never from a preview**: it has no `latest.json`, and a folder offers what lies in it. No script. These are the steps of docs/updates.md *At every release* (the one place they are written; docs/install.md links there) - keep them in step.
 
     **A required update (FINB):** only if the owner asks for one - a line starting with `**Required update**` in the
     version's CHANGELOG section before the tag; the release job (`make_latest_json.py --changelog CHANGELOG.md`) then

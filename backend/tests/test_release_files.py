@@ -25,7 +25,7 @@ def _release(folder, v):
 
 def test_latest_json_from_the_release_files(tmp_path):
     names = _release(tmp_path, "1.58.0")
-    (tmp_path / "SignalViewer-1.58.0-Windows-x64-portable.7z").write_bytes(b"x")   # also uploaded, not offered
+    (tmp_path / "signalviewer-1.58.0-py3-none-any.whl").write_bytes(b"x")          # also uploaded, not offered
     assert make_latest_json.main([str(tmp_path), "--version", "1.58.0", "--notes", "https://example.invalid/v1.58.0"]) == 0
     doc = json.loads((tmp_path / "latest.json").read_text(encoding="utf-8"))
     assert doc["version"] == "1.58.0" and doc["required"] is False and doc["notes"] == "https://example.invalid/v1.58.0"
@@ -34,6 +34,7 @@ def test_latest_json_from_the_release_files(tmp_path):
         data = (tmp_path / names[kind]).read_bytes()
         assert p == {"file": names[kind], "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
     assert doc["packages"]["windows-x64-installer"]["file"] == "SignalViewer-Setup-1.58.0.exe"
+    assert doc["packages"]["windows-x64-portable"]["file"] == "SignalViewer-1.58.0-Windows-x64-portable.7z"
     assert doc["packages"]["linux-x64-portable"]["file"] == "SignalViewer-1.58.0-Linux-x64-portable.7z"
 
 
@@ -54,6 +55,8 @@ def test_the_package_names_are_build_yml_s():
         assert f"name: {name}, version:" in yml
     assert 'OutputBaseFilename=SignalViewer-Setup-{#AppVersion}' in open(os.path.join(ROOT, "installer", "SignalViewer.iss"), encoding="utf-8-sig").read()
     assert "make_latest_json.py out --version" in yml
+    assert set(make_latest_json.PACKAGES.values()) == {"SignalViewer-Setup-{v}.exe", *(f"SignalViewer-{{v}}-{n}-portable.7z" for n in ("Windows-x64", "Linux-x64", "macOS-arm64"))}
+    assert ".zip" not in build_workflow.text("pack.yml") + build_workflow.text("package-updates.yml")      # (owner, 2026-12-31: the .7z and the Setup are enough)
 
 
 SYSTEMS = {"windows": ("Windows-x64", {"pack-windows-installer", "pack-windows-portable"}), "linux": ("Linux-x64", {"pack-linux"}), "macos": ("macOS-arm64", {"pack-macos"})}
@@ -365,6 +368,7 @@ def test_every_7z_is_made_for_py7zr_and_checked(tmp_path):
         assert "-mf=off" in lines[i], lines[i]
         assert "tools/check_7z.py" in lines[i + 1], lines[i + 1]
     assert '-t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl' in build_workflow.text("pack.yml")      # what is released is packed as hard as it goes
+    assert 'python tools/check_7z.py "$UPD/portable/' in yml.split('make_windows_portable.py --out "$UPD/portable"')[1].split("\n\n")[0]
     assert 'python tools/check_7z.py "dist/$PKG.7z"' in yml.split("make_windows_portable.py --out dist")[1].split("\n\n")[0]
     portable = open(os.path.join(ROOT, "tools", "make_windows_portable.py"), encoding="utf-8").read()
     assert '"-t7z", "-mx=7", "-m0=lzma2", "-mf=off"' in portable

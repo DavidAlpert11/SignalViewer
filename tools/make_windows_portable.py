@@ -22,7 +22,6 @@ Options:
     --build-ui        rebuild the web UI first (needs Node.js; the project already contains a built UI)
     --format 7z|zip   archive type (default 7z: about a third smaller). Uses 7-Zip when installed,
                       else the py7zr library (downloaded into the build cache on first use)
-             none     no archive: the assembled folder only (the update tests' next version zips it itself)
 """
 import argparse
 import os
@@ -211,7 +210,7 @@ def main():
     ap.add_argument("--keep-folder", action="store_true")
     ap.add_argument("--clean", action="store_true")
     ap.add_argument("--build-ui", action="store_true")
-    ap.add_argument("--format", choices=("7z", "zip", "none"), default="7z")
+    ap.add_argument("--format", choices=("7z", "zip"), default="7z")
     args = ap.parse_args()
     if sys.version_info < (3, 8):
         die("Python 3.8 or newer is needed to run the build.")
@@ -328,10 +327,6 @@ def main():
     bad = [os.path.join(*m) for m in must if not os.path.exists(lp(os.path.join(pkg, *m)))]
     if bad:
         die("The package is incomplete, missing: " + ", ".join(bad))
-
-    if args.format == "none":
-        say(f"\nDone in {time.time() - t0:.0f} s: {pkg}")
-        return
 
     # --- 5. zip
     say(f"[5/5] Archive ({args.format})")

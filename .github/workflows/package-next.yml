@@ -37,15 +37,16 @@ jobs:
           sed -i.bak "s/^__version__ = .*/__version__ = \"$VB\"/" backend/app/version.py && rm -f backend/app/version.py.bak
           grep -q "\"$VB\"" backend/app/version.py
 
-      - name: "B for Windows: the installer, and the portable .zip"
+      - name: "B for Windows: the installer, and the portable .7z"
         if: runner.os == 'Windows'
         run: |
           pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
           ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           "$ISCC" /Q "/DAppVersion=$VER_B" "/DSourceDir=..\\build\\upd-dist\\SignalViewer" "/O$UPD\\installer" installer/SignalViewer.iss
-          # the same folder and the same archive options as the release's .zip (pack.yml)
-          python tools/make_windows_portable.py --format none
-          (cd build/winportable && 7z a -tzip -mx=7 -bso0 -bsp0 "$UPD/portable/SignalViewer-$VER_B-Windows-x64-portable.zip" SignalViewer)
+          # made as the release's is (pack.yml)
+          python tools/make_windows_portable.py --out "$UPD/portable"
+          mv "$UPD/portable/SignalViewer-Windows-portable.7z" "$UPD/portable/SignalViewer-$VER_B-Windows-x64-portable.7z"
+          python tools/check_7z.py "$UPD/portable/SignalViewer-$VER_B-Windows-x64-portable.7z"
 
       - name: "B for Linux / macOS: the .7z, and the folder it was made of"
         if: runner.os != 'Windows'

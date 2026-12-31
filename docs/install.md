@@ -14,7 +14,8 @@ folder you choose (looking online too is your choice, off by default) - see [Upd
 
     - **`SignalViewer-Setup-X.Y.Z.exe`** – installs for you only, no administrator rights; Start menu,
       *Open with* for data files, an uninstaller.
-    - **`…-Windows-x64-portable.zip`** – to run without installing: extract, double-click *Signal Viewer.bat*.
+    - **`…-Windows-x64-portable.7z`** – to run without installing: extract, double-click *Signal Viewer.bat*.
+      Windows 11 opens a `.7z` by itself; Windows 10 needs [7-Zip](https://www.7-zip.org) - or take the Setup.
 
 === "Linux / macOS"
 
@@ -152,7 +153,7 @@ file's name and takes the highest. Old files may stay. Each kind of installation
 | This installation | Looks for |
 |---|---|
 | Windows, installed (Setup) | `SignalViewer-Setup-X.Y.Z.exe` |
-| Windows, portable folder (also a folder made by `build.bat portable`) | `SignalViewer-X.Y.Z-Windows-x64-portable.zip` or `.7z` (the `.zip` first when both are there) |
+| Windows, portable folder (also a folder made by `build.bat portable`) | `SignalViewer-X.Y.Z-Windows-x64-portable.7z`, or a `.zip` of that name as releases up to 1.65.1 had it (the `.zip` first when both are there) |
 | Linux, portable folder | `SignalViewer-X.Y.Z-Linux-x64-portable.7z` |
 | macOS, portable folder | `SignalViewer-X.Y.Z-macOS-arm64-portable.7z` |
 | Windows, one file (`build.bat onefile`) | `SignalViewer-Setup-X.Y.Z.exe` (or the Windows portable package) - installed by hand, see below |
@@ -345,7 +346,7 @@ Build commands (Windows unless said):
 The installer needs Inno Setup 6 on the BUILD PC only (free).
 
 **Ready-made packages** (no Python and no installation needed, except the Windows installer itself) are built by the GitHub
-Actions workflow in `.github/workflows/build.yml` for Windows (x64: the installer, a portable `.zip` and `.7z`), Linux (x64) and macOS (Apple silicon):
+Actions workflow in `.github/workflows/build.yml` for Windows (x64: the installer, a portable `.7z`), Linux (x64) and macOS (Apple silicon):
 run it manually (*Actions → build → Run workflow*) and download them from the run's artifacts, or push a
 tag such as `v1.0.0` to also get a Release - a preview first, the same files published when every test passed - with every file and a "which file?" note. Windows: the embeddable-Python
 package described above; Linux / macOS: the PyInstaller folder (`SignalViewer.spec`) - extract it and run

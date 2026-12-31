@@ -9,7 +9,7 @@
 #                  on a pre-release of their own (tag preview-<version>-<commit>), which never becomes the release.
 #
 #   plan ─┬─ ui ──┬─ core (Linux) ─────────────────────────────┐
-#         │       ├─ pack (5 packages, 4 jobs) ────────────────┼─ preview ─┐
+#         │       ├─ pack (4 packages, 4 jobs) ────────────────┼─ preview ─┐
 #         ├─ tex ─┤    └─ updates (each system by itself) ─────┼───────────┤
 #         │       └─ next (version B, for updates only) ─┘     │           ├─ release ─ pypi-publish
 #         ├─ checks ───────────────────────────────────────────┘           │
@@ -18,7 +18,7 @@
 #
 #   Windows: the INSTALLER (SignalViewer-Setup-X.Y.Z.exe: PyInstaller folder + Inno Setup - what
 #            most users want, T53), and the portable package (official embeddable Python + the
-#            libraries + the app, tools/make_windows_portable.py) as .zip (opens anywhere) and .7z
+#            libraries + the app, tools/make_windows_portable.py) as .7z (no .zip any more: owner, 2026-12-31)
 #   Linux / macOS: a PyInstaller folder (SignalViewer.spec) - nothing to install, no Python needed
 #   Smoke (EX, 1.58.1): every package, the installed Setup (fresh, and over the version before for all users) and the
 #           wheel are started and open every example of the welcome screen and Help, the Sweeps cases and the other

@@ -24,6 +24,8 @@
 - **Fixed, Sweeps:** when a round's results land after its program has ended, *Results* opens by itself every time. Now and then it stayed closed although all of them were back.
 - **Fixed:** a menu opens where it stays. It was drawn in a corner for a moment and then jumped to its place, so a quick click could miss.
 - **Fixed:** a file's path pasted into *Open files* opens at Enter, also with the quotes Windows' *Copy as path* puts around it; it used to say *Folder not found*. *Show it*, on a plain file opened beside a run, did nothing.
+- **Windows downloads: the Setup and one portable `.7z`.** The portable `.zip` is not made any more (it was the same package, bigger). Windows 11 opens a `.7z` by itself; Windows 10 needs 7-Zip, or take the Setup.
+  A portable copy you already have (1.58.0 and later) updates itself from the `.7z`, with or without 7-Zip; a `.zip` in an updates folder is still read.
 
 ## 1.65.1 – 2026-12-30
 

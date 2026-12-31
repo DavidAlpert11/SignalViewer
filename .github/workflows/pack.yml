@@ -45,10 +45,6 @@ jobs:
           python tools/check_7z.py "dist/$PKG.7z"        # BF: py7zr reads it (no BCJ2 / ARM64 filter)
           echo "APP_CMD=build/winportable/SignalViewer/runtime/python.exe build/winportable/SignalViewer/app/run.py" >> "$GITHUB_ENV"
 
-      - name: Windows portable as .zip (Windows 10 opens .7z only with 7-Zip)
-        if: runner.os == 'Windows' && inputs.what == 'portable'
-        run: (cd build/winportable && 7z a -tzip -mx=7 -bso0 -bsp0 "../../dist/$PKG.zip" SignalViewer)
-
       - name: Windows installer (PyInstaller folder + Inno Setup)
         if: inputs.what == 'installer'
         run: |
@@ -121,7 +117,6 @@ jobs:
           name: SignalViewer-${{ inputs.version }}-${{ inputs.name }}-${{ inputs.what }}
           path: |
             dist/${{ env.PKG }}.7z
-            dist/${{ env.PKG }}.zip
             dist/SignalViewer-Setup-*.exe
           compression-level: 0          # already compressed
           if-no-files-found: error

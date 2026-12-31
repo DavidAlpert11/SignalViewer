@@ -59,7 +59,7 @@ jobs:
         run: |
           rm -rf "$UPD/a" && mkdir -p "$UPD/a"
           if [ "$RUNNER_OS" = "Windows" ]; then
-            7z x -bso0 -bsp0 "dist/$PKG.zip" "-o$UPD/a"
+            7z x -bso0 -bsp0 "dist/$PKG.7z" "-o$UPD/a"
             KEYS="$UPD/a/SignalViewer/app/backend/svcore/update_keys.json"
             set -- --start "$UPD/a/SignalViewer/runtime/python.exe" --start "$UPD/a/SignalViewer/app/run.py" --kind windows-x64-portable
           else

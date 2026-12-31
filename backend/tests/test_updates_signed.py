@@ -103,6 +103,13 @@ def signed(monkeypatch):
     _fresh_updates_dir()        # the kept latest.json + .sig must not reach the other update tests
 
 
+@pytest.fixture(autouse=True)
+def a_release_with_the_zip(monkeypatch):
+    """The folders here are of a release up to 1.65.1, whose latest.json lists the Windows portable .zip: they are still read. Of today's, with
+    the .7z: test_updates.py, test_a_windows_portable_updates_from_the_7z_the_release_lists."""
+    monkeypatch.setitem(make_latest_json.PACKAGES, "windows-x64-portable", ZIP.replace("%s", "{v}"))
+
+
 def sig_of(data: bytes, seed=SEED) -> str:
     return base64.b64encode(ed25519.sign(seed, data)).decode()
 
