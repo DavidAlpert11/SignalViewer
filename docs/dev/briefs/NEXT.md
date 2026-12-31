@@ -10,12 +10,12 @@ The orders: [`NEXT_PROMPT.md`](NEXT_PROMPT.md) (the owner's, with his additions 
 - עוד לא ב-main: "למה הן שונות?", והמשפט החדש שאומר מה בולט.
 
 ## State
-Session **2 of at most 12** in work. Stage 1 done (VISION.md, locked). Stage 2: E0, E1b, E3, E4 done; E1 (`quick_check --fast`) and E2 put off. Stage 4 round 1 (the flagships) in work beside it, on the owner's word to go faster. **Stage 3 (the personas) has not begun** and comes before round 2.
+Session **2 of at most 12** in work. Stage 1 done (VISION.md, locked). Stage 2: E0, E1b, E3, E4 done; E1 (`quick_check --fast`) done, E2 in work. Stage 4 round 1 (the flagships) in work beside it, on the owner's word to go faster. **Stage 3 (the personas) has not begun** and comes before round 2.
 Back to the start: branch `backup/v1.65.1-before-2.0` = tag v1.65.1 = 4afc42e8.
 **Whole check** (`gh workflow run ci -f full=true`): **f106b6878 wholly green twice in a row** (runs 52981500654 and 52984529320): the exit of stage 2. But its goal, a development that is measurably faster, is not met yet: the owner puts it first (next step 1).
 
 ## The branches
-1. **`agent/which-input-3`**, flagship 2, *Why are they different?* (Tal works on it). Verified by Adi: processes, locks, Stop, a search cut off, seeds that differ. Still wrong at ab5a2674d: with 6 inputs or more an input that made 55 % is passed over (6.5 - 14.8 % false), and the first look at 3 seeds is too early when the noise jumps (up to 5.3 %). Row 13 is being widened first, then the rule. Then: Adi verifies, main merged in, one whole check, merge. Limits that stay: a program off 1 run in 20; a majority of three beside an innocent fourth.
+1. **`agent/which-input-3`**, flagship 2, *Why are they different?* (agent a390e53c...). Adi's third reading, at 0509c7f2d: of 100,000 answers and more nearly none false; left: one crash (which_words.py:158) and two false answers without scatter (*either is enough* at 60 % each; two inputs that each lost one side). Then: Adi verifies those only, main merged in, one whole check, merge. Limits that stay: a program off 1 run in 20; 2 runs in 10 that jump by 70 %; a majority of three beside an innocent fourth.
 2. **`agent/stands-out-3`**, the line over a recording (Tal works on it; the state before: `agent/stands-out-2`). Finds 97 % (main 27 %), but Adi found it worse than main in three ways: `docs/dev/reviews/2_0/standsout_adi.md`. The same way to main.
 3. All other `agent/*`: merged (clock-parts, steady-2, menu-place) or replaced (which-input, which-input-2, stands-out, stands-out-2).
 
@@ -46,7 +46,7 @@ test_remote_runs a_manager_that_wakes_up (once on GitHub, 2026-12-31: a sixth ru
 When two of his simulation runs differ: how many inputs usually differ, and is "another navigation model" a value the program reads or other code?
 
 ## Next step
-1. **Speed** (the owner, 2026-12-31: tests and build have to be fast). a) `quick_check --fast`, at most 2 minutes: Shaked, `agent/e1-fast`; Noam measures it on a free machine. b) The whole check on GitHub: 17 - 20 minutes -> **12.7** (run 52987265896, 19 jobs green: 12 equal browser parts, uv, Chromium cached). What holds it now: part 1/12 is one file, test_sweep_cases (648 s), and backend part 1/4 (605 s; its times are old: `gh workflow run measure`). c) Then the long tests (E2: 20 of 240 browser files take half the time; test_sweep_cases 725 s), by the design [`TESTS_2_0.md`](TESTS_2_0.md), step by step and `gh workflow run measure`. d) The packages' build, 23 minutes. A change that does not move its number is reverted.
+1. **Speed** (the owner, 2026-12-31: tests and build have to be fast). a) `quick_check --fast`: **on main** (7f82f233e): 16 - 50 s, was 791 s; 3 of 3 faults planted by Noam caught, 12 of 12 by Shaked; on a busy machine the closest tests answer in under a minute, a whole pass up to 4. Next there: tsc and Vitest under load (168 s). b) The whole check on GitHub: 17 - 20 minutes -> **12.7** (run 52987265896, 19 jobs green: 12 equal browser parts, uv, Chromium cached). What holds it now: part 1/12 is one file, test_sweep_cases (648 s), and backend part 1/4 (605 s; its times are old: `gh workflow run measure`, started 2026-12-31 17:05). c) Then the long tests (E2: 20 of 240 browser files take half the time; test_sweep_cases 725 s), by the design [`TESTS_2_0.md`](TESTS_2_0.md), step by step (step 1: Shaked, `agent/tests-1`). d) The packages' build, 23 minutes. A change that does not move its number is reverted.
 2. The two branches above, each by `sv-agents`.
 3. Stage 3, the personas (write `sv-personas` from the first real run); then round 2 (`sv-round`), and Or's opinion at the end of round 1.
 First thing in a new session: skill `sv-company`; `nproc`.
