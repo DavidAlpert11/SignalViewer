@@ -902,8 +902,9 @@ def cmd_why(a: argparse.Namespace) -> int:
         raise Refused(f"--runs takes two run numbers, such as 12,31 - not '{a.runs}'.") from None
     plan = which_input.plan(s, runs, output=a.output or "")
     got = which_input.shown(s, plan)
+    num = which_input.number
     said = [f"A: run {got['a']['run_index']}, {plan.output} = {got['a']['value']:g}", f"B: run {got['b']['run_index']}, {plan.output} = {got['b']['value']:g}",
-            "Inputs that differ: " + ("; ".join(f"{i['label']} {', '.join(map(str, i['a']))} -> {', '.join(map(str, i['b']))}" for i in got["inputs"]) or "none"),
+            "Inputs that differ: " + ("; ".join(f"{i['label']} {', '.join(map(num, i['a']))} -> {', '.join(map(num, i['b']))}" for i in got["inputs"]) or "none"),
             f"{got['count']} runs" + (f", about {round(got['seconds'])} s" if got["seconds"] else "") if got["count"] else "No runs are needed."]
     if a.plan:
         _out(a, {"study": s.path, "plan": got}, said + ([got["refused"]["text"]] if got["refused"] else []))

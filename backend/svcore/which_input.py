@@ -636,7 +636,8 @@ WORDS = {
 }
 
 
-def _num(v: Any) -> str:
+def number(v: Any) -> str:
+    """A value as the answer says it."""
     return "-" if v is None else f"{v:.6g}" if isinstance(v, float) else str(v)
 
 
@@ -664,14 +665,14 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
     a, b = x.get("a") or {}, x.get("b") or {}
     if state == "only":
         i = next(iter(inputs.values()))
-        head = W["only_chance"] if i.get("chance") else W["only"].format(x=name(i["id"]), va=wrap(", ".join(map(_num, i["a"]))), vb=wrap(", ".join(map(_num, i["b"]))))
+        head = W["only_chance"] if i.get("chance") else W["only"].format(x=name(i["id"]), va=wrap(", ".join(map(number, i["a"]))), vb=wrap(", ".join(map(number, i["b"]))))
         lines.append(W["only_line"])
     elif state in ("alike", "same"):
         head = W[state].format(output=out_col)
         lines.append(W[f"{state}_line"])
     elif state == "changed":
         head = W["changed"].format(side=side)
-        lines.append(W["changed_line"].format(output=out_col, was=_num(x.get("was")), now=_num(x.get("now")), tol=_num(x.get("tolerance"))))
+        lines.append(W["changed_line"].format(output=out_col, was=number(x.get("was")), now=number(x.get("now")), tol=number(x.get("tolerance"))))
     elif state == "cannot_tell":
         head = W["cannot"]
         if x.get("sigma"):
@@ -717,11 +718,11 @@ def said(x: Dict[str, Any], lang: str = "en") -> Dict[str, Any]:
             lines.append(W["rest_lost"].format(n=len(x["failed"])))
     if x.get("record_problem"):
         lines.append(W["record_problem"].format(why=x["record_problem"]))
-    facts = [W["gap"].format(output=out_col, a=_num(a.get("value")), b=_num(b.get("value")))]
+    facts = [W["gap"].format(output=out_col, a=number(a.get("value")), b=number(b.get("value")))]
     if x.get("ran"):
         facts.append(W["ran1"] if x["ran"] == 1 else W["ran"].format(n=x["ran"]))
     if x.get("random") and x.get("sigma") is not None and state == "done":
-        facts.append(W["scatter"].format(s=_num(x["sigma"]), g=_num(x.get("gap"))))
+        facts.append(W["scatter"].format(s=number(x["sigma"]), g=number(x.get("gap"))))
     elif state == "done":
         facts.append(W["exact"])
     top = ((x.get("answer") or {}).get("named") or [None])[0]
