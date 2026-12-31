@@ -516,6 +516,53 @@ class Turns:
                 _COND.notify_all()
 
 
+class Aside:
+    """The runs a study makes beside its rounds, in this process (svcore/which_input.py): a line in the list while they go, and
+    each run takes its turn in the computer's shares - `slot` waits for it."""
+
+    def __init__(self, path: str, own: int, per: int, name: str, action: str) -> None:
+        path = os.path.abspath(path)
+        self.own, self.going, self._cond = own, 0, threading.Condition()
+        self.e = {"id": f"{id_of(path)}-beside", "study": path, "name": name, "action": action, "pid": os.getpid(), "born": study_lock._born(os.getpid()),
+                  "boot": study_lock.boot(), "host": study_lock.host(), "began": time.time(), "at_once": None, "cores_per_run": per, "priority": "normal",
+                  "paused": False, "here": True, "workers": own, "sent": 0, "done": 0, "failed": 0, "left": own, "running": 0}
+        remove(self.e["id"])
+        write(self.e)
+
+    def counted(self, sent: int, done: int, failed: int) -> None:
+        self.e.update(sent=sent, done=done, failed=failed, left=max(0, sent - done - failed))
+        write(self.e)
+
+    def _take(self) -> bool:
+        with study_lock.writing(os.path.join(folder(), "turns")):
+            if self.going >= may_run(self.e["id"], self.own):
+                return False
+            self.going += 1
+            atomic_write(_taken(self.e["id"]), json.dumps({"taken": self.going}))
+        return True
+
+    @contextmanager
+    def slot(self, stop: threading.Event) -> Iterator[None]:
+        """One run's turn: waited for (or Stop)."""
+        took = False
+        with self._cond:
+            while not stop.is_set() and not took:
+                took = self._take()
+                if not took:
+                    self._cond.wait(0.5)
+        try:
+            yield
+        finally:
+            with self._cond:
+                if took:
+                    self.going -= 1
+                    atomic_write(_taken(self.e["id"]), json.dumps({"taken": self.going}))
+                    self._cond.notify_all()
+
+    def close(self) -> None:
+        remove(self.e["id"])
+
+
 # ------------------------------------------------------------------ is somebody looking?
 
 _SEEN: Dict[str, float] = {}

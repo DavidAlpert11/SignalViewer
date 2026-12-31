@@ -496,3 +496,26 @@ def test_the_answer_is_older_than_a_changed_command_too(tmp_path):
     d["launcher"]["submit"].insert(1, "-B")
     (tmp_path / "m.svstudy.json").write_text(json.dumps(d))
     assert W.stale(S.load(path), r)
+
+
+def test_the_runs_take_their_turn_in_the_computers_shares(tmp_path, monkeypatch):
+    """Two searches on a computer set to one core: one run at a time between them, each search a line in the running list."""
+    from svcore.launch import jobs
+    monkeypatch.setattr(jobs, "folder", lambda: str(tmp_path / "running"))
+    monkeypatch.setattr(jobs, "settings", lambda: {"cores": 1, "set": True, "tell": False, "command": ""})
+    seen = []
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+    paths = [_study(tmp_path / name, sleep=.3) for name in ("a", "b")]
+    studies_ = [S.load(p) for p in paths]
+    for s in studies_:
+        W.start(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
+    top = 0
+    while any(W.status(s)["running"] for s in studies_):
+        lines = jobs.view()["running"]
+        top = max(top, sum(e.get("taken") or 0 for e in lines))
+        seen += [e["action"] for e in lines]
+        time.sleep(.05)
+    assert top == 1 and seen.count("why") > 2
+    assert not jobs.view()["running"] and not jobs.view()["ended"]
+    assert [W.status(s)["record"]["state"] for s in studies_] == ["done", "done"]

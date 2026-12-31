@@ -22,6 +22,7 @@ import re
 import shutil
 import threading
 import time
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
 
@@ -33,6 +34,7 @@ from svcore import launcher as L
 from svcore import placeholders as ph
 from svcore import study as studies
 from svcore import study_lock, sweeps_common
+from svcore.launch import jobs
 
 KEY = "recordings"
 MANY = 20                        # more than this is asked: never a whole round by mistake
@@ -262,6 +264,7 @@ class Job:
     thread: Optional[threading.Thread] = None
     error: str = ""
     ended: bool = False
+    turns: Optional[jobs.Aside] = None               # a slot of the computer for each run
     record: bool = True                              # False: for their results only, and not kept as recordings
     begun: threading.Event = field(default_factory=threading.Event)
 
@@ -333,11 +336,12 @@ def start(s: studies.Study, runs: List[Run], many: bool = False) -> Dict[str, An
 
 
 def run(s: studies.Study, runs: List[Run], many: bool = False, on_done: Optional[Callable[[Dict[str, Any]], None]] = None,
-        record: bool = True, fresh: bool = False) -> List[Dict[str, Any]]:
+        record: bool = True, fresh: bool = False, turns: Optional[jobs.Aside] = None) -> List[Dict[str, Any]]:
     """The runs, one after another or as many at once as the study runs here; returns what was kept of each.
     record=False: nothing is kept on the study - what each gave is returned, in the order asked.
     fresh=True: numbers no run of the study has had - a program may keep what it gave by {{run_index}}."""
     job = _job(s, runs, many, record, fresh)
+    job.turns = turns
     got: List[Dict[str, Any]] = []
 
     def done(x: Dict[str, Any]) -> None:
@@ -575,8 +579,9 @@ def _one(s: studies.Study, how: Dict[str, Any], shared: bool, cfg: Dict[str, Any
     place = _place(s, how, r, k, at, one["cwd"])
     before = {f: L._stat(f) for d in home for f in _under(d)}
     old = {f: L._stat(f) for f in _named(place, k)} if place else {}
-    x.update(state="running", started=time.time())
-    code = L._attempts(one["command"], job.folder, os.path.join(at, "submit.log"), key, cfg, job.stop, one["cwd"])
+    with job.turns.slot(job.stop) if job.turns else nullcontext():
+        x.update(state="running", started=time.time())
+        code = L._attempts(one["command"], job.folder, os.path.join(at, "submit.log"), key, cfg, job.stop, one["cwd"])
     # its result may land after it has exited (a child of it writes it): waited for as a round's is - what comes later than that would be taken for the round's
     end = time.time() + L.ARRIVE_S
     while code == 0 and time.time() < end and not job.stop.is_set() and not (

@@ -153,7 +153,7 @@ export const en = {
   rcCloseKeep: "Keep running",
   rcCloseStop: "Stop, go on later",
   // SWP-1: what runs in the background (the status bar's line, the Runs window)
-  rnwOne: "1 study is running: {name}, round {k}, {done} of {of}", rnwMany: "{n} studies are running",
+  rnwOne: "1 study is running: {name}, round {k}, {done} of {of}", rnwMany: "{n} studies are running", rnwOneWhy: "{name}: why are they different? {done} of {of}",
   rnwTitle: "Runs", rnwOpen: "Runs in the background", rnwNothing: "Nothing runs now.",
   rnwComputer: "This computer:", rnwCoresLabel: "Cores for runs", rnwCoresOf: "of {of} cores for runs", rnwUsed: "{n} in use",
   rnwSt_running: "running", rnwSt_waiting: "waiting for a core", rnwSt_paused: "paused", rnwSt_stuck: "waiting for an answer",

@@ -26,7 +26,7 @@ import pandas as pd
 from svcore import launcher as L
 from svcore import loop, recorded, study_lock, sweeps_common
 from svcore import study as studies
-from svcore.launch import pace
+from svcore.launch import jobs, pace
 
 KEY = "why_different"
 KEPT = 10                      # answers kept on a study
@@ -656,7 +656,7 @@ def _begin(s: studies.Study, p: Plan) -> Going:
 
 def _go(s: studies.Study, p: Plan, g: Going) -> None:
     try:
-        rec = _search(s, p, g)
+        rec = _searched(s, p, g)
         if rec is not None:
             _keep(s, rec)
             g.record = rec
@@ -669,14 +669,29 @@ def _go(s: studies.Study, p: Plan, g: Going) -> None:
         g.begun.set()
 
 
+def _searched(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
+    """The search, in the computer's list of what runs while it goes."""
+    per = s.launcher.extra.get("cores_per_run")
+    line = jobs.Aside(s.path, L.workers(s) or 1, per if isinstance(per, int) and per > 1 else 1, s.name or os.path.basename(s.path), "why")
+    try:
+        return _search(s, p, g, line)
+    finally:
+        line.close()
+
+
 def _head(p: Plan) -> Dict[str, Any]:
     return {"id": datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f"), "when": datetime.datetime.now().isoformat(timespec="seconds"), "table": p.table,
             "output": p.output, "a": _side(p, "a"), "b": _side(p, "b"), "inputs": [i.said() for i in p.design.inputs], "random": bool(p.design.seeds),
             "seeds": p.seeds, "made_with": p.made_with}
 
 
-def _search(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
+def _search(s: studies.Study, p: Plan, g: Going, line: jobs.Aside) -> Optional[Dict[str, Any]]:
     kept: Dict[str, Dict[str, Any]] = {}        # values -> what recorded.run said of it
+    ended = [0, 0]                              # runs that gave a result, and that did not
+
+    def told(x: Dict[str, Any]) -> None:
+        ended[x["state"] != "done"] += 1
+        line.counted(g.count, *ended)
 
     _t, td = _table(s, p.table)
     columns = _columns(p.output, td.df)
@@ -692,7 +707,8 @@ def _search(s: studies.Study, p: Plan, g: Going) -> Optional[Dict[str, Any]]:
         todo = [recorded.Run(p.table, v, {names.get(c, c): x for c, x in v.items()}, {}, None, {c: None for c in columns}) for v in wanted]
         g.begun.set()
         g.count = max(g.count, g.before + len(todo))          # (a random program's suspects are run again on the other seeds)
-        out = recorded.run(s, todo, many=True, record=record, fresh=True)
+        line.counted(g.count, *ended)
+        out = recorded.run(s, todo, many=True, on_done=told, record=record, fresh=True, turns=line)
         g.before += len(out)
         if g.stop.is_set() or any(x["state"] == "stopped" for x in out):
             raise Stopped
