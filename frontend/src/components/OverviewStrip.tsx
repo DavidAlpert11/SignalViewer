@@ -24,7 +24,7 @@ const SEL_COLOR = "#E5534B";
 /** D7 / D14: how many declared criteria failed (limits, the checks file, the user's profile rules), as ChecksView's `Checks`
  *  counts them; what the app found by itself is one list (standouts.ts).
  *  null until every part has answered. */
-function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean): { bad: number; checked: boolean } | null {
+function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean, held = false, later = false): { bad: number; checked: boolean; pending?: boolean } | null {
   const tabs = useApp((s) => s.ws.tabs);
   const q = useApp((s) => (runId ? s.quality[runId] : undefined));
   const dataVersion = useApp((s) => s.dataVersion);
@@ -38,7 +38,15 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
   }, [tabs, runId]);
   const [lim, setLim] = useState<Record<string, LimitResult> | null>(null);
   const besideKey = useApp((s) => s.siteModelsKey);                 // a checks file put beside the recording
-  const cfile = useChecksFile(off ? undefined : runId, `${dataVersion}|${besideKey}`);
+  const cfile = useChecksFile(off || later ? undefined : runId, `${dataVersion}|${besideKey}`);
+  // a big held file: its own requirements wait too - whether it has any is asked, so that they are not passed over in silence
+  const [waits, setWaits] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    setWaits(false);
+    if (runId && later) api.besideFiles(runId).then((r) => { if (!gone) setWaits(!!r.checks.file); }).catch(() => {});
+    return () => { gone = true; };
+  }, [runId, later, besideKey]);
   const [health, setHealth] = useState<HealthReport | null | "none">(null);
   useEffect(() => {
     if (!runId || off || q || !useApp.getState().runs.some((r) => r.id === runId)) return;
@@ -46,19 +54,21 @@ function useCheckCounts(runId: string | undefined, isLog: boolean, off: boolean)
   }, [runId, off, q]);
   useEffect(() => {
     let gone = false;
-    if (!runId || off || !items.length) { setLim({}); return; }
+    if (!runId || off || later || !items.length) { setLim({}); return; }
     api.limits(items, null, null).then((r) => { if (!gone) setLim(r.results); }).catch(() => { if (!gone) setLim({}); });
     return () => { gone = true; };
-  }, [items, runId, off, dataVersion]);
+  }, [items, runId, off, later, dataVersion]);
   useEffect(() => {
     let gone = false;
-    if (!runId || off || !isLog) { setHealth("none"); return; }
+    if (!runId || off || held || !isLog) { setHealth("none"); return; }
     setHealth(null);
     // (a health check that did not run: Checks says so)
     api.runHealth(runId).then((r) => { if (!gone) setHealth(r ?? "none"); }).catch(() => { if (!gone) setHealth("none"); });
     return () => { gone = true; };
-  }, [runId, off, isLog, dataVersion]);
-  if (!runId || off || lim === null || !q || health === null || cfile === null) return null;
+  }, [runId, off, held, isLog, dataVersion]);
+  if (!runId || off) return null;
+  if (later) return items.length || waits ? { bad: 0, checked: false, pending: true } : null;
+  if (lim === null || (!q && !held) || health === null || cfile === null) return null;
   const h = health === "none" ? null : health;
   const cf = checksFileCounts(cfile);
   // RV2: "0 failed" only when something was checked - with no limits it says so (it read as a pass)
@@ -175,7 +185,7 @@ export default function OverviewStrip() {
   // ... and a big file's timeline reads the whole of it (13 s for 2 M rows x 6): it comes with the rest
   const later = held && (run?.signals.reduce((n, s) => n + (s.n ?? 0), 0) ?? 0) > LIGHT_SAMPLES;
   // OR-N1 / OR-D6: counted even with the strip folded away - the Checks button's mark (shell/panels Rail) reads them
-  const checks = useCheckCounts(rid, !!run?.log, held);
+  const checks = useCheckCounts(rid, !!run?.log, false, held, later);
   // GEN: one list of what stands out (app/departures.py) is what is counted and marked, here and in every other place; what
   // else was seen has its own name: short events that are not unusual, notes on the data itself
   const list = useStandouts(rid, held);
@@ -188,9 +198,9 @@ export default function OverviewStrip() {
   const others = [quiet.length ? t(quiet.length === 1 ? "quietOne" : "quietN", { n: quiet.length }) : "", notes.length ? t(notes.length === 1 ? "dataNoteOne" : "dataNoteN", { n: notes.length }) : ""].filter(Boolean);
   useEffect(() => {
     // the rail's mark, the pill and the panel's verdict say one number - and what failed or was found is still being read: none yet
-    const mark = checks && (checks.bad || nFound) ? { bad: checks.bad, warn: nFound } : null;
+    const mark = checks && (checks.bad || nFound || checks.pending) ? { bad: checks.bad, warn: nFound, ...(checks.pending ? { pending: true } : {}) } : null;
     const was = useApp.getState().checksMark;
-    if ((was?.bad ?? 0) !== (mark?.bad ?? 0) || (was?.warn ?? 0) !== (mark?.warn ?? 0)) useApp.setState({ checksMark: mark });
+    if ((was?.bad ?? 0) !== (mark?.bad ?? 0) || (was?.warn ?? 0) !== (mark?.warn ?? 0) || !was?.pending !== !mark?.pending) useApp.setState({ checksMark: mark });
   }, [checks, nFound]);
   useEffect(() => () => useApp.setState({ checksMark: null }), []);
   const stateNames = rows.filter((r): r is { kind: "state"; name: string } => r.kind === "state").map((r) => r.name);
@@ -454,11 +464,11 @@ export default function OverviewStrip() {
         {/* review R2 (round 2): the same parts as the Checks panel's verdict - the automatic flags counted too */}
         {/* US-1: with nothing declared the pill is what was found ("2 findings"); "Checks:" only once something of the
             user's was judged - "no limits set" on a first file read as a fault */}
-        {checks && list !== undefined && (checks.bad > 0 || nFound > 0 || others.length > 0) && (() => {
+        {checks && (list !== undefined ? checks.bad > 0 || nFound > 0 || others.length > 0 : held && (checks.bad > 0 || checks.checked)) && (() => {
           const found = [...(nFound ? [nFound === 1 ? t("findingsOne") : t("findingsN", { n: nFound })] : []), ...others.slice(0, 1)];      // what the small grey ticks are, too
           return (
           <button className={`chipbtn ov-checks ${checks.bad ? "bad" : nFound ? "warn" : "quiet"}`} data-bad={checks.bad} data-found={nFound} data-quiet={quiet.length} data-notes={notes.length}
-            title={`${t("ovChecksHint")}${others.length ? `\n${t("alsoSeen", { list: others.join(" · ") })}` : ""}\n${t("chkCovers", { n: ov?.scanned ?? 0 })}`} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
+            title={`${held ? `${t("chkNotSearched")}\n` : ""}${t("ovChecksHint")}${others.length ? `\n${t("alsoSeen", { list: others.join(" · ") })}` : ""}\n${t("chkCovers", { n: ov?.scanned ?? 0 })}`} onClick={() => useApp.setState({ panel: "log", checksRun: rid ?? null })}>
             {checks.bad || checks.checked
               ? t("ovChecksLine", { list: [checks.bad ? t("chkBad", { n: checks.bad }) : t("ovNoneFailed"), ...found].join(" · ") })
               : found.join(" · ")}</button>);

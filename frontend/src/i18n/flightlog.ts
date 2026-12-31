@@ -270,6 +270,7 @@ export const en = {
   chkVNotEval: "– {n} not evaluated",
   chkVObs: "{list} (never a Fail)",
   chkBad: "{n} failed",
+  chkNotYet: "Not checked yet - open Checks", chkNotSearched: "The data itself has not been searched yet",
   chkVerdictNone: "Nothing stands out. No limits are set, so nothing was judged.",
   chkFindings: "Findings",
   chkFindingsHint: "What stands out in this recording, the heaviest first - judged by what is usual in the recording itself. The same list as the line over the plots, the marks above them and the report. Worth a look, never a failure. A click on one goes to it.",

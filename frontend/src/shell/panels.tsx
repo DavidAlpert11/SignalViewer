@@ -77,6 +77,7 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
   const nMark = found ? found.bad + found.warn : logErrors ?? 0;
   // TM8: red only for a declared criterion failed; a log's own errors are observations (amber)
   const markLevel = found?.bad ? "error" : "warning";
+  const waits = !!found?.pending && !nMark;                 // (nothing checked yet: said, never a number and never a pass)
   return (
     <nav className="rail" aria-label={t("railPanels")}>
       {RAIL.filter((r) => !r.hidden && (r.id === "data" || panel === r.id || (r.id === "messages" ? messages : hasFiles))).map((r) => {
@@ -86,8 +87,9 @@ export function Rail({ hasFiles, logErrors }: { hasFiles: boolean; logErrors: nu
             data-tour={r.id === "compare" ? "compare" : undefined}
             aria-label={t(r.key)} aria-pressed={panel === r.id}
             onClick={() => useApp.setState({ panel: panel === r.id ? null : r.id, panelChosen: true })}><I /><span className="rail-label" aria-hidden="true">{t(r.short)}</span>
-            {r.id === "log" && nMark > 0 && <span className={`rail-badge ${markLevel}`} data-testid="checks-mark"
-              aria-label={logErrors && !found ? t("logErrorsN", { n: logErrors }) : nMark === 1 ? t("findingsOne") : t("findingsN", { n: nMark })}>{nMark > 99 ? "99+" : nMark}</span>}
+            {r.id === "log" && (nMark > 0 || waits) && <span className={`rail-badge ${markLevel}`} data-testid="checks-mark"
+              title={waits ? t("chkNotYet") : undefined}
+              aria-label={waits ? t("chkNotYet") : logErrors && !found ? t("logErrorsN", { n: logErrors }) : nMark === 1 ? t("findingsOne") : t("findingsN", { n: nMark })}>{waits ? "?" : nMark > 99 ? "99+" : nMark}</span>}
           </button>
         );
       })}
