@@ -506,7 +506,7 @@ class Turns:
             self.next = i + 1
             _COND.notify_all()
         if not stop.is_set():
-            outside._may()
+            outside.may()
         try:
             yield
         finally:

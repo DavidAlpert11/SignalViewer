@@ -971,9 +971,11 @@ def _lost(path: str, entry: Dict[str, Any]) -> None:
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(os.getpid())], capture_output=True, timeout=20, **outside.quiet())
     else:
-        for proc in [p for of in list(basics._PROCS.values()) for p in list(of.values())]:
+        outside.STARTING.acquire(timeout=5)              # one that is being started is in the list, and no other will be
+        for proc in list(outside.STARTED):
             try:
-                os.killpg(proc.pid, signal.SIGKILL) if proc.pid in processes._TREES else proc.kill()
+                if proc.poll() is None:
+                    os.killpg(proc.pid, signal.SIGKILL) if os.getpgid(proc.pid) == proc.pid else proc.kill()
             except OSError:
                 pass
         if os.getpgrp() == os.getpid():

@@ -120,12 +120,9 @@ def row(p, kind="running"):
 
 
 def gone(pid):
-    def dead():
-        try:
-            with open(f"/proc/{pid}/stat") as f:
-                return f.read().rpartition(")")[2].split()[0] == "Z"
-        except OSError:
-            return True
+    def dead():                                         # (ps: macOS has no /proc, and there every process was "gone" at once)
+        said = subprocess.run(["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
+        return not said or said.startswith("Z")
     until(dead)
 
 
@@ -415,7 +412,8 @@ def test_a_computer_that_wakes_up_ends_its_own_runs(far, monkeypatch):
     gone(pid)
     until(lambda: not [x for x in subprocess.run(["ps", "-eo", "args"], capture_output=True, text=True).stdout.splitlines() if "sim.py" in x and str(far["mnt"]) in x])
     assert Path(p).read_bytes() == before and not lock(p)
-    e = json.loads(next((far["home"] / ".signalviewer" / "running").glob("*.json")).read_text())
+    # (not a new file of the manager's, `.x.tmp.json`, that it was writing as it was ended: the list does not read one either)
+    e = json.loads(next((far["home"] / ".signalviewer" / "running").glob("[!.]*.json")).read_text())
     assert e["how"] == "stopped" and "taken back" in e["error"]
 
 
@@ -561,10 +559,57 @@ def hang(tmp_path, monkeypatch, seconds):
 
 
 def alive_below(pid):
-    """The processes this one began that still run. One begun a moment before it was put to sleep tells that it started only when a busy
-    computer lets it: seen after the wake, it would pass for a run the woken manager began."""
-    rows = [x.split() for x in subprocess.run(["ps", "-axo", "pid=,ppid=,stat="], capture_output=True, text=True, check=True).stdout.splitlines()]
-    return [int(x[0]) for x in rows if int(x[1]) == pid and not x[2].startswith("Z")]
+    """The runs this one began that still go. One begun a moment before it was put to sleep tells that it started only when a busy
+    computer lets it: seen after the wake, it would pass for a run the woken manager began. Not the program that keeps the computer awake
+    (svcore/awake.py): it ends when the manager does, so of a manager that is put to sleep never (macOS: caffeinate -w)."""
+    rows = [x.split(None, 3) for x in subprocess.run(["ps", "-axo", "pid=,ppid=,stat=,command="], capture_output=True, text=True, check=True).stdout.splitlines()]
+    return [int(x[0]) for x in rows if int(x[1]) == pid and not x[2].startswith("Z") and "sim.py" in x[3]]
+
+
+GAP = """
+import os, subprocess, sys, threading, time
+from svcore import study_lock
+from svcore.launch import outside, remote
+path, lost, tree, how = sys.argv[1], sys.argv[2], sys.argv[3] == "tree", sys.argv[4]
+file = study_lock.acquire(path, token="T", by=study_lock.MANAGER)
+remote.LOST_LOOK_S = 3600                              # nobody but the start itself looks (but for `seen`)
+remote.live_on(path, "T", {"id": "x", "study": path, "pid": os.getpid()})
+time.sleep(.3)
+ran = [sys.executable, "-c", "import time; time.sleep(.5); open('ran.txt', 'w').write('x')"]
+popen = subprocess.Popen
+
+def asleep(*a, **k):                                   # the question was answered; the computer sleeps; the study is taken back, and it wakes
+    if a[0] != ran:
+        return popen(*a, **k)
+    if how != "seen":
+        study_lock.atomic_write(file, '{"token": "other", "pid": 1, "host": "h"}') if lost == "other" else os.unlink(file)
+        return popen(*a, **k)
+    proc = popen(*a, **k)                              # `seen`: the clock's look finds it while the run is being made
+    os.unlink(file)
+    threading.Thread(target=outside.BEFORE[0]).start()
+    time.sleep(.5)
+    return proc
+subprocess.Popen = asleep
+here = os.path.dirname(path)
+if how == "run":
+    outside.run(ran, here)
+else:
+    outside.start(ran, here, tree=tree).wait()
+time.sleep(5)
+"""
+
+
+@pytest.mark.parametrize("lost, tree, how", [("taken back", "", "start"), ("other", "", "start"), ("taken back", "tree", "start"), ("other", "", "run"), ("taken back", "tree", "seen")])
+def test_a_computer_that_slept_between_the_question_and_the_start_starts_nothing(tmp_path, lost, tree, how):
+    """Two computers would run the same study: is it still mine - yes; asleep; taken back; awake, and the run starts. And one of a session of its own
+    (a wrapper) that was being made as the loss was seen went on to its end by itself: nobody had it in a list yet."""
+    p = tmp_path / "a.svstudy.json"
+    p.write_text("{}")
+    got = subprocess.run([sys.executable, "-c", GAP, str(p), lost, tree, how], cwd=BACKEND, env={**os.environ, "HOME": str(tmp_path)}, start_new_session=True,
+                         capture_output=True, text=True, timeout=60)
+    assert "The study was taken back" in got.stdout and got.returncode != 0, got.stderr[-2000:]
+    time.sleep(1.5)                                    # (it would have written by now)
+    assert not (tmp_path / "ran.txt").exists()
 
 
 def test_a_manager_that_wakes_up_writes_nothing_and_starts_nothing(far, monkeypatch):

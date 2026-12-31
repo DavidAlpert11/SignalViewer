@@ -20,6 +20,7 @@ import subprocess
 import sys
 import threading
 import time
+import weakref
 from contextlib import contextmanager
 from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
 
@@ -98,15 +99,21 @@ class Outside:
         # tree: its own session (start_new_session) - the wrapper and its runs are ended together
         how = quiet(shown)
         flags = how.pop("creationflags", subprocess.CREATE_NEW_CONSOLE if shown and os.name == "nt" else 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)    # type: ignore[attr-defined]
-        proc = subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
-                                start_new_session=tree and os.name != "nt", creationflags=flags, **how)
+        proc = begun(lambda: subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
+                                              start_new_session=tree and os.name != "nt", creationflags=flags, **how))
         behind(proc.pid)
         return proc
 
     def run(self, args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
-        if out is not None:
-            return subprocess.run(list(args), cwd=cwd, stdout=out, stderr=subprocess.STDOUT, shell=False, timeout=timeout, **quiet())
-        return subprocess.run(list(args), cwd=cwd, capture_output=True, text=True, shell=False, timeout=timeout, **quiet())
+        """As subprocess.run, with what has just started asked about (`begun`)."""
+        how: Dict[str, Any] = {"stdout": out, "stderr": subprocess.STDOUT} if out is not None else {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "text": True}
+        with begun(lambda: subprocess.Popen(list(args), cwd=cwd, shell=False, **how, **quiet())) as proc:
+            try:
+                said, bad = proc.communicate(timeout=timeout)
+            except BaseException:                           # (its time is over, or this program ends)
+                proc.kill()
+                raise
+        return subprocess.CompletedProcess(list(args), proc.returncode, said, bad)
 
     def pool(self, workers: int) -> cf.Executor:
         if sys.platform == "win32":
@@ -115,12 +122,31 @@ class Outside:
 
 
 _IT = Outside()
-BEFORE: List[Callable[[], None]] = []       # asked before anything is started: a manager another computer asked for still has the study (remote.live_on)
+BEFORE: List[Callable[[], None]] = []       # asked before anything is started, and as it starts: a manager another computer asked for still has the study (remote.live_on)
+STARTING = threading.Lock()                 # held while a process is made; a manager that lost its study takes it for good
+STARTED: "weakref.WeakSet[subprocess.Popen]" = weakref.WeakSet()     # what such a manager started, to be ended with it
 
 
-def _may() -> None:
+def may() -> None:
     for ask in BEFORE:
         ask()
+
+
+def begun(start: Callable[[], subprocess.Popen]) -> subprocess.Popen:
+    """A process, started only if it still may be. The computer may fall asleep between the question and the start, and the study be taken back
+    meanwhile: so it is asked again as the process starts, which stands still until the answer (Windows: it runs those milliseconds)."""
+    if not BEFORE:
+        return start()
+    may()
+    with STARTING:
+        proc = start()
+        STARTED.add(proc)
+        if os.name != "nt":
+            proc.send_signal(signal.SIGSTOP)
+    may()                                                   # (lost: this program ends here, and what it started with it)
+    if os.name != "nt":
+        proc.send_signal(signal.SIGCONT)
+    return proc
 
 
 @contextmanager
@@ -160,12 +186,10 @@ def of_file(mtime: float) -> float:
 
 
 def start(args: Sequence[str], cwd: str, env: Optional[Dict[str, str]] = None, tree: bool = False, shown: bool = False) -> subprocess.Popen:
-    _may()
     return _IT.start(args, cwd, env, tree, shown)
 
 
 def run(args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
-    _may()
     return _IT.run(args, cwd, out, timeout)
 
 
