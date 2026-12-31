@@ -43,9 +43,7 @@ def test_html_map_works_offline(pg, tmp_path):
     page.wait_for_function("window.__scene && window.__scene.state.objects.length === 4", timeout=60000)
     end = page.evaluate("window.__scene.state.objects.map((o) => [o.x, o.north, o.up].join(','))")
     page.evaluate("() => { const s = document.getElementById('slider'); s.value = s.min; s.dispatchEvent(new Event('input')); }")
-    page.wait_for_timeout(500)
-    start = page.evaluate("window.__scene.state.objects.map((o) => [o.x, o.north, o.up].join(','))")
-    assert start != end                                                         # the objects moved with the slider
+    page.wait_for_function("(end) => window.__scene.state.objects.map((o) => [o.x, o.north, o.up].join(',')).join() !== end.join()", arg=end)   # the objects moved with the slider
     assert page.locator("#legend").inner_text().count("\n") >= 3
     page.locator("#theme").click()
     assert "dark" in page.evaluate("document.documentElement.className")

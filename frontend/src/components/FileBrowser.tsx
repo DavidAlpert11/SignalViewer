@@ -109,6 +109,8 @@ export default function FileBrowser() {
   const dialogRef = useRef<HTMLDivElement>(null);
   const anchor = useRef<string | null>(null);     // F21: where a Shift+click range starts
   const listed = useRef<string | null>(null);     // the folder listed now
+  const going = useRef<Promise<unknown> | null>(null);   // the folder being listed: a save waits for it
+  const lost = useRef(false);                     // the folder asked for last did not list
   const edited = useRef(false);                   // the path box was typed in since the last listing
   // Esc through the app's stack of dialogs: only this one closes when it was opened over another
   // (Esc in Export CSV's picker closed the table of all signals behind it too), and it closes wherever
@@ -116,7 +118,8 @@ export default function FileBrowser() {
   // The list's and the filter's own Esc stop the event first, so they still clear only themselves.
   useEscape(() => close(), open);
   // quiet: a path that does not list is handed back to the caller, who says it (it may be a file)
-  const go = async (p?: string | null, initial = false, quiet = false): Promise<Error | undefined> => {
+  const go = (p?: string | null, initial = false, quiet = false): Promise<Error | undefined> => (going.current = list(p, initial, quiet));
+  const list = async (p?: string | null, initial = false, quiet = false): Promise<Error | undefined> => {
     if (!initial) navigated.current = true;
     const my = ++seq.current;
     // the folder shown, listed again (a refresh, a rename): its rows stay usable
@@ -129,6 +132,7 @@ export default function FileBrowser() {
       // refresh): keep what was picked - a click made meanwhile was lost and Open stayed disabled
       const same = !!listed.current && listed.current === r.path;
       listed.current = r.path;
+      lost.current = false;
       edited.current = false;
       setLoading(false);
       setPath(r.path); if (!(initial && userTyped.current)) setTyped(r.path); setParent(r.parent); setEntries(r.entries); setError(""); setHidden(r.hidden ?? 0); setHere(r.here ?? null);
@@ -154,6 +158,7 @@ export default function FileBrowser() {
         return;
       }
       setLoading(false);
+      lost.current = true;
       if (quiet) return e as Error;
       setError((e as Error).message);
       if (p) setTyped(p);                                  // the path that failed stays in the box, to be corrected
@@ -198,20 +203,29 @@ export default function FileBrowser() {
     if (picker) { if (result) usedAt.add(`${homePlace() ?? ""}|${lastDirKey(picker)}`); picker.resolve(result); useApp.setState({ picker: null }); }
     else useApp.setState({ browserOpen: false });
   };
+  /** The folder in the path box is where a save goes, and the one that is chosen: one typed and not entered yet is entered, one still being listed is
+   *  waited for (pressed meanwhile, the file landed in the folder before it). false: it does not list (said above the list), or the window was closed. */
+  const arrived = async (): Promise<boolean> => {
+    const there = edited.current && typed.trim() ? await enter(typed) : (await going.current, !lost.current);
+    return there && useApp.getState().picker === picker;
+  };
   // nameNow: what is in the name box at Enter (the state may not have caught up with the last keys)
   const confirm = async (paths = picked, nameNow = name) => {
-    if (folderMode) { if (path) close(path); return; }
+    if (folderMode) { if (await arrived()) close(listed.current || path || null); return; }
     if (picker) {
       if (saving) {
         const n = nameNow.trim();
         if (!n) return;
-        let full = /^([a-zA-Z]:)?[\\/]/.test(n) ? n : `${path.replace(/[\\/]$/, "")}${sep}${n}`;
+        const whole = /^([a-zA-Z]:)?[\\/]/.test(n);
+        if (!whole && !(await arrived())) return;
+        const folder = whole ? path : listed.current || path;
+        let full = whole ? n : `${folder.replace(/[\\/]$/, "")}${sep}${n}`;
         const ext = picker.types?.[typeAt]?.ext ?? picker.exts?.[0];
         // a name typed with another of the allowed extensions (x.parquet while CSV is chosen) is kept as typed
         if (ext && ![ext, ...(picker.exts ?? [])].some((e) => full.toLowerCase().endsWith(e.toLowerCase()))) full += ext;
         // a file of this name is there: it is replaced only when that is said (every save of the app comes through here)
         if (replacing !== full) {
-          const dir = dirOfPath(full), here = samePath(dir, path) ? entries : await api.listDir(dir, picker.exts).then((x) => x.entries, () => []);
+          const dir = dirOfPath(full), here = folder === path && samePath(dir, path) ? entries : await api.listDir(dir, picker.exts).then((x) => x.entries, () => []);
           if (here.some((en) => !en.dir && samePath(en.path, full))) { setReplacing(full); return; }
         }
         close(full);
@@ -286,23 +300,24 @@ export default function FileBrowser() {
     if (picker) close(it.path); else confirm([it.path]);
   };
   /** Enter on a path that was pasted: a file opens as a folder does, before its suggestion came too; Windows' *Copy as path* puts quotes
-   *  around it. The folder is asked for at once; only what does not list is looked for as a file (a slow drive's completion holds nothing). */
-  const enter = async (text: string) => {
+   *  around it. true: the folder is listed. The folder is asked for at once; only what does not list is looked for as a file (a slow drive's completion holds nothing). */
+  const enter = async (text: string): Promise<boolean> => {
     const clean = text.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1");
     const failed = await go(clean, false, true);
-    if (!failed) return;
+    if (!failed) return true;
     const my = seq.current;
     // every file is looked at, the types this list does not show too: "Folder not found" is for nothing there
     const named = async (exts?: string[]) => fileAt(clean, (await api.completePath(clean, path || null, exts).catch(() => null))?.items ?? []);
     const found = await named([""]);
     const read = found && !folderMode ? await named(suggExts) : undefined;
-    if (my !== seq.current) return;                        // gone elsewhere meanwhile
+    if (my !== seq.current) return false;                        // gone elsewhere meanwhile
     if (!found) { setError(failed.message); setTyped(clean); }
     else if (read) await choose(found);
     else {
       await go(dirOf(found.path));
       if (!folderMode) setNote({ kind: "error", text: t(picker ? "fsNotTaken" : "fsNotRead", { n: found.name }) });
     }
+    return false;
   };
   const tabComplete = async () => {
     const r = await api.completePath(typed, path || null, suggExts).catch(() => null);
