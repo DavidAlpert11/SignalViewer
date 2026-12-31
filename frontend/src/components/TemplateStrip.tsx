@@ -66,7 +66,7 @@ function TemplateChips({ picks, suggested, strong }: { picks: Template[]; sugges
   return (
     <>
       {picks.map((x) => (
-        <button key={x.id} className={`chipbtn${x.id === suggested && strong === undefined ? " tpl-suggested" : ""}${x.id === strong ? " strong" : ""}`} onClick={() => { askNow(); void open(x); }}
+        <button key={x.id} className={`chipbtn${x.id === suggested ? " tpl-suggested" : ""}${x.id === strong ? " strong" : ""}`} onClick={() => { askNow(); void open(x); }}
           onContextMenu={(e) => { e.preventDefault(); openTemplates(x.id); }}
           title={`${tx(x.description, lang) || tx(x.name, lang)}\n\n${t("tplChipHint")}`}>
           {x.generator === "compare" && strong !== undefined ? t("emptyCompare") : tx(x.name, lang)}
@@ -119,7 +119,7 @@ export function EmptyPlotSuggestions() {
     window.setTimeout(() => {
       const row = document.querySelector(".set-open-view");
       row?.scrollIntoView({ block: "center" });
-      row?.querySelector<HTMLElement>("button[aria-pressed='true']")?.focus();
+      row?.querySelector<HTMLElement>("button[aria-checked='true']")?.focus();
     }, 150);
   };
   return (
