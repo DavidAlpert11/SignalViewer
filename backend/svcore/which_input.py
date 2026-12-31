@@ -22,8 +22,9 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from svcore import launcher as L
-from svcore import recorded, study_lock, sweeps_common
+from svcore import loop, recorded, study_lock, sweeps_common
 from svcore import study as studies
+from svcore.launch import pace
 
 KEY = "why_different"
 KEPT = 10                      # answers kept on a study
@@ -164,11 +165,11 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
     named, together, floor}; verdict: one | part | several | together | none."""
     noise = sigma / abs(gap) if random else 0.0
     floor = max(NAMED_RANDOM, 3 * noise) if random else NAMED_EXACT
-    shares = []
+    shares: List[Dict[str, Any]] = []
     for i in ids:
-        e = [x / gap for x in effects[i] if x is not None]
-        shares.append({"input": i, "share": sum(e) / len(e) if e else None, "from_a": None if effects[i][0] is None else effects[i][0] / gap,
-                       "from_b": None if effects[i][1] is None else effects[i][1] / gap})
+        a, b = (None if x is None else x / gap for x in effects[i])
+        e = [x for x in (a, b) if x is not None]
+        shares.append({"input": i, "share": sum(e) / len(e) if e else None, "from_a": a, "from_b": b})
     shares.sort(key=lambda x: -2.0 if x["share"] is None else abs(x["share"]), reverse=True)
     known = [x["share"] for x in shares if x["share"] is not None]
     unexplained = 1 - sum(known) if known else 1.0
@@ -355,7 +356,7 @@ def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[D
     found = None
     for tb in ([x for x in s.tables if x.id == table] or s.tables):
         numbers = _numbers(s, tb)
-        ids = [x.get("run_id") or numbers.get(int(x.get("run_index") or -1)) for x in runs]
+        ids: List[Any] = [x.get("run_id") or numbers.get(int(x.get("run_index") or -1)) for x in runs]
         if all(ids):
             found = tb, numbers, [str(i) for i in ids]
             break
@@ -394,7 +395,6 @@ def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[D
 
 def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
     """The plan as the page and an agent read it: the two runs, the inputs that differ, how many runs and how long."""
-    from svcore.launch import pace
     refused = None
     try:
         recorded.refuse(s, record=False)
@@ -481,7 +481,6 @@ def run(s: studies.Study, p: Plan) -> Dict[str, Any]:
 
 
 def _begin(s: studies.Study, p: Plan) -> Going:
-    from svcore import loop
     if not s.path:
         raise L.LauncherError("Save the study first: the runs need its folder.")
     recorded.refuse(s, record=False)

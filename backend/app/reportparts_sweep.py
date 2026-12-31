@@ -12,6 +12,8 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.reportparts_base import Part, fmt_column, table
+from svcore import study as studies
+from svcore import which_input
 from svcore.formula import readable
 from svcore.objective import describe as goal_parts
 from svcore.sweep import SOURCE
@@ -110,14 +112,13 @@ def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
 
 def _why(p: Part, data: Dict[str, Any], h: str) -> None:
     """*Why are they different?* - the answers the study keeps (svcore/which_input.py), the newest last, in its words."""
-    from app.routes.sweeps_common import StudyReq, study_of
-    from svcore import which_input
     kept = (data.get("table") or {}).get("why")
-    req = data.get("study")
-    if not kept and req:
+    req = data.get("study") or {}
+    if not kept:
         try:
-            kept = which_input.answers(study_of(StudyReq(study=req.get("study"), study_path=req.get("study_path") or None)))
-        except Exception:                                # noqa: BLE001 - _study says that the study is gone
+            doc = req.get("study")
+            kept = (doc or {}).get(which_input.KEY) if doc or not req.get("study_path") else which_input.answers(studies.load(req["study_path"]))
+        except (OSError, ValueError):                    # _study says that the study is gone
             return
     for x in [x for x in kept or [] if isinstance(x, dict) and x.get("a") and x.get("b")]:
         w = which_input.said(x, p.lang)
@@ -547,7 +548,6 @@ def _table_df(tid: str):
 def _study(p: Part, req: Dict[str, Any], o: Dict, h: str, headed: bool = False) -> None:
     """The study file's answer, as its report told it (sweeps_common.report_html's sections, in Markdown)."""
     from app.routes.sweeps_common import StudyReq, study_of
-    from svcore import study as studies
     from svcore import sweeps_common
     S_ = p.S
     L: Dict[str, str] = req.get("labels") or {}

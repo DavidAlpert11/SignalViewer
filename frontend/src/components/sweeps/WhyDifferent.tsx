@@ -34,7 +34,7 @@ export default function WhyDifferent({ study }: { study: Study }) {
     return () => { live = false; };
   }, [key]);   // eslint-disable-line react-hooks/exhaustive-deps
   const running = !!now?.running;
-  useEffect(() => { if (running) setFresh(true); }, [running]);             // (back on the panel while it runs: its answer is shown)
+  if (running && !fresh) setFresh(true);                                    // (back on the panel while it runs: its answer is shown)
   const done = fresh && !running ? now?.record ?? null : null;
   const shown = answer ?? done;
   const find = async () => {

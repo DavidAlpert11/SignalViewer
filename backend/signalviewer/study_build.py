@@ -26,7 +26,7 @@ from svcore import study_check                      # (nothing but the standard 
 
 from . import study_compare_text, study_far         # (as light)
 
-EXIT_OK, EXIT_ERROR, EXIT_FAILED = 0, 1, 4
+EXIT_OK, EXIT_ERROR = 0, 1
 CHOICES = {"not_counted": ("not_counted", True), "count": ("not_counted", False), "go_on_without": ("gone_on_without", True)}
 REPORT_WORDS = {
     "title": "Study", "setup": "Set-up", "param": "Input", "step": "step", "constraints": "Conditions on the inputs", "tables": "Tables and goals", "table": "Table",
@@ -879,48 +879,6 @@ def _recorded_lines(got: List[Dict[str, Any]]) -> List[str]:
     return out
 
 
-def cmd_why(a: argparse.Namespace) -> int:
-    """Why two runs differ: mixtures of the two (svcore/which_input.py). Without --runs: the answers kept."""
-    from svcore import study as studies
-    from svcore import which_input
-    from .study import _agreed
-    s = studies.load(a.study)
-
-    def lines(x: Dict[str, Any]) -> List[str]:
-        w = which_input.said(x)
-        shares = [f"  {r['label']}: " + ("not tried" if r["percent"] is None else f"{r['percent']}%") for r in w["shares"]]
-        proofs = [f"  {w['proofs'][r['role']]}: {x['output']} = {r['value']:g}" + "".join(f", {f['path']}" for f in r["files"])
-                  for r in x.get("proofs") or [] if r["value"] is not None]
-        return [w["head"], *w["lines"], *shares, *proofs, "; ".join(w["facts"])]
-    if not a.runs:
-        got = [which_input.looked(s, x) for x in which_input.answers(s)]
-        _out(a, {"study": s.path, "answers": got}, [t for x in got for t in lines(x)] or ["Nothing was asked yet: say two runs with --runs 12,31."])
-        return EXIT_OK
-    try:
-        runs = [{"run_index": int(k)} for k in a.runs.split(",")]
-    except ValueError:
-        raise Refused(f"--runs takes two run numbers, such as 12,31 - not '{a.runs}'.") from None
-    plan = which_input.plan(s, runs, output=a.output or "")
-    got = which_input.shown(s, plan)
-    num = which_input.number
-    said = [f"A: run {got['a']['run_index']}, {plan.output} = {got['a']['value']:g}", f"B: run {got['b']['run_index']}, {plan.output} = {got['b']['value']:g}",
-            "Inputs that differ: " + ("; ".join(f"{i['label']} {', '.join(map(num, i['a']))} -> {', '.join(map(num, i['b']))}" for i in got["inputs"]) or "none"),
-            f"{got['count']} runs" + (f", about {round(got['seconds'])} s" if got["seconds"] else "") if got["count"] else "No runs are needed."]
-    if a.plan:
-        _out(a, {"study": s.path, "plan": got}, said + ([got["refused"]["text"]] if got["refused"] else []))
-        return EXIT_OK
-    if got["count"]:
-        if got["refused"]:
-            raise Refused(got["refused"]["text"])
-        print("\n".join(said), file=sys.stderr if a.json else sys.stdout)
-        if not _agreed(a):
-            return EXIT_ERROR
-    x = which_input.run(s, plan)
-    x = which_input.looked(s, x)
-    _out(a, {"study": s.path, "answer": x}, lines(x))
-    return EXIT_FAILED if x["state"] in ("changed", "failed", "stopped") else EXIT_OK
-
-
 def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.Namespace], int]]) -> None:
     def add(name: str, f: Callable[[argparse.Namespace], int], text: str) -> argparse.ArgumentParser:
         commands[name] = _guard(f)
@@ -1000,13 +958,8 @@ def add_build_commands(sub, prefix: str, commands: Dict[str, Callable[[argparse.
     p.add_argument("--written-to", metavar="FOLDER/NAME", help="where it writes the recording, with {{run_index}} in the name (default: the run's own folder)")
     p.add_argument("--many", action="store_true", help="more than 20 runs are meant")
     p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
-    p = add("why", cmd_why, "why two runs differ: runs mixtures of the two, each input swapped alone from both ends, and says which input carries the difference "
-            "(2 runs for each input that differs and 2 more; it runs the user's program: --yes to run without asking); without --runs: the answers kept")
-    p.add_argument("study", help="the .svstudy.json file")
-    p.add_argument("--runs", metavar="A,B", help="two runs of the rounds by their numbers: 12,31")
-    p.add_argument("--output", help="the output that differs (default: the goal)")
-    p.add_argument("--plan", action="store_true", help="only say what differs between the two and how many runs it takes; nothing runs")
-    p.add_argument("--yes", action="store_true", help="run the study's command without asking (it runs the user's programs)")
+    from .study_why import add_why                  # (its search is heavy: only when a command is made)
+    add_why(add)
     p = add("report", cmd_report, "the one-page summary, the same as the app's: the decision and why, the value against the limit, what would change it, the picture")
     p.add_argument("study", help="the .svstudy.json file")
     p.add_argument("--out", required=True, help="the file to write: .html, .pdf (this page printed by the computer's browser; none: the report's PDF) or .docx")
