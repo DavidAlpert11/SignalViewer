@@ -144,8 +144,7 @@ def test_end_to_end_recording_its_layers_and_its_events(pg):
     assert "gdn.course_cmd" in dlg.locator(".naming-header").inner_text() and "imu.gyro_z" in dlg.locator(".naming-header").inner_text()
     dlg.locator(".naming-make").click()
     pg.wait_for_function("window.__sv.state().runs.some(r => r.name.startsWith('my_recording_'))", timeout=20000)
-    chip = found_chip(pg, "gnc")
-    chip.click()
+    pg.locator(".plot-empty-start .empty-map").click()                   # Map and full check
     # N16: a tab per stage of the chain, each named with its status mark ("✖ Guidance")
     pg.wait_for_function("['Physics model', 'Sensors', 'Guidance', 'Control', 'Actuators (servos)', 'Mixer', 'Navigation check'].every(n => window.__sv.state().ws.tabs.some(t => t.name === n || t.name.endsWith(' ' + n)))", timeout=30000)
     # the navigation's checks: three residuals, each with its limit

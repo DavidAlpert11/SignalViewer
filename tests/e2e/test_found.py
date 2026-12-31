@@ -10,7 +10,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg  # noqa: E402,F401
+from test_features import env, open_files, pg, plot_one, S  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 def run(pg):
     shutil.copy(os.path.join(ROOT, "examples", "automations", "platform_run.csv"), pg.env["data"])
     open_files(pg, "platform_run.csv")
+    plot_one(pg)
     pg.locator(".found-bar").wait_for()
     # RW-1.12: more than two chips are ONE line ("… 7 ▸") until it is opened - they took the signal list's room; the
     # objects' offer (a sentence with its own actions) stays in view

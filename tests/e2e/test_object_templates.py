@@ -69,6 +69,8 @@ def test_template_keeps_objects_by_name_and_recreates_them_from_another_file(pg)
 
 
 def test_position_template_only_for_a_file_with_a_position(pg):
+    # (the template an earlier test saved would take one of the empty plot's two places for views)
+    pg.evaluate("fetch('/api/templates/Heron-on-the-map', { method: 'DELETE' })")
     open_files(pg, "run_a.csv")
     pg.wait_for_selector(".tpl-chips .chipbtn")
     assert pg.locator(".tpl-chips .chipbtn", has_text="Position on the map").count() == 0
