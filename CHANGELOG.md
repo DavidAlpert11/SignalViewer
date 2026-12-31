@@ -8,6 +8,7 @@
 - **Sweeps, runs at once:** the number you type while a round runs is what really runs (it never passed the computer's cores before). When other studies, the cores for runs or the most a round can run hold it back, the screen says which.
 - **Fixed, Sweeps:** studies started together, or beside one that runs Signal Viewer's own commands, no longer take more cores than the computer gives; a farm's or a wrapper's study no longer holds the others back; hundreds of runs at once no longer fail with *Too many open files*;
   a study taken back from a sleeping computer no longer leaves a save lock behind.
+- **Fixed, Sweeps:** after *Re-run failed*, the round's runs and what came back stay on screen; the page no longer jumps to the next round. The examples' menu, pressed right after the start, is whole.
 - **Fixed:** a file's path pasted into *Open files* opens at Enter, also with the quotes Windows' *Copy as path* puts around it; it used to say *Folder not found*. *Show it*, on a plain file opened beside a run, did nothing.
 
 ## 1.65.1 – 2026-12-30
