@@ -263,6 +263,27 @@ def test_a_drive_that_goes_away_as_the_wait_ends_is_waited_for(tmp_path, monkeyp
     assert _wait_here(tmp_path, monkeypatch, {"at": at}, ends)[1] == "go"
 
 
+@pytest.mark.parametrize("instead", ["folder", "empty"])
+def test_a_lock_that_cannot_be_read_is_away_and_not_ours(tmp_path, monkeypatch, instead):
+    """A network drive that is away answers with an error of its own (EIO, ESTALE), not "no such file": that read as "ours", and the study began with
+    nothing there to read."""
+    looks, lost = [], study_lock.lost
+
+    def ends(key):
+        file = study_lock.lock_file(key)
+        os.rename(file, file + ".aside")
+        os.mkdir(file) if instead == "folder" else open(file, "w").close()
+
+        def look(path):
+            looks.append(lost(path))
+            if len(looks) == 25:
+                os.rmdir(file) if instead == "folder" else os.unlink(file)
+                os.rename(file + ".aside", file)
+            return looks[-1]
+        monkeypatch.setattr(study_lock, "lost", look)
+    assert _wait_here(tmp_path, monkeypatch, {"at": time.time() - 1}, ends)[1] == "go" and looks[:25] == ["gone"] * 25
+
+
 def test_a_drive_away_for_long_as_the_wait_ends_is_gone(tmp_path, monkeypatch):
     monkeypatch.setattr(begin, "GONE_S", 0.2)
     assert _wait_here(tmp_path, monkeypatch, {"at": time.time() - 1}, lambda key: _away(monkeypatch, 10 ** 6))[1] == "gone"

@@ -132,6 +132,8 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
         basics._PROCS.setdefault(rdir, {})[key] = proc
         if tree:
             _TREES.add(proc.pid)
+        if stop is not None and stop.is_set():       # (pressed as it was being started: whoever pressed did not find it in the list)
+            _end(proc)
         if kept:
             night.write(rdir, run=key, t0=times[key][0], pid=proc.pid, born=study_lock._born(proc.pid))
         out = open(plog, "r+b")

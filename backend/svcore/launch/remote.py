@@ -961,17 +961,20 @@ def live_on(path: str, token: str, entry: Dict[str, Any]) -> None:
 
 def _lost(path: str, entry: Dict[str, Any]) -> None:
     jobs.write({**entry, "beside": None, "ended_at": time.time(), "how": "stopped", "error": "The study was taken back by the computer that started it here."})
-    print("The study was taken back: its lock is not this manager's any more. Its runs are ended.", flush=True)
+    try:
+        print("The study was taken back: its lock is not this manager's any more. Its runs are ended.", flush=True)
+    except (OSError, ValueError):                        # (its log's disk is full: it ends all the same)
+        pass
     # last, and no `.saving` is made from here on: another thread of this process may be about to save
     study_lock.MAKING.acquire(timeout=5)
     saving = os.path.join(os.path.dirname(os.path.realpath(path)), f".{os.path.basename(path)}.saving")
     by = study_lock._read(saving) or {}
     if by.get("pid") == os.getpid() and by.get("host") == study_lock.host():
         _unlink(saving)
+    outside.STARTING.acquire(timeout=5)                  # one that is being started is this process's child and in the list, and no other will be
     if sys.platform == "win32":
         subprocess.run(["taskkill", "/T", "/F", "/PID", str(os.getpid())], capture_output=True, timeout=20, **outside.quiet())
     else:
-        outside.STARTING.acquire(timeout=5)              # one that is being started is in the list, and no other will be
         for proc in list(outside.STARTED):
             try:
                 if proc.poll() is None:

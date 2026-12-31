@@ -15,6 +15,7 @@ import concurrent.futures as cf
 import datetime
 import multiprocessing
 import os
+import shlex
 import signal
 import subprocess
 import sys
@@ -99,15 +100,15 @@ class Outside:
         # tree: its own session (start_new_session) - the wrapper and its runs are ended together
         how = quiet(shown)
         flags = how.pop("creationflags", subprocess.CREATE_NEW_CONSOLE if shown and os.name == "nt" else 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)    # type: ignore[attr-defined]
-        proc = begun(lambda: subprocess.Popen(list(args), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
-                                              start_new_session=tree and os.name != "nt", creationflags=flags, **how))
+        proc = begun(args, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, shell=False, env=env,
+                     start_new_session=tree and os.name != "nt", creationflags=flags, **how)
         behind(proc.pid)
         return proc
 
     def run(self, args: Sequence[str], cwd: str, out: Any = None, timeout: Optional[float] = None) -> subprocess.CompletedProcess:
         """As subprocess.run, with what has just started asked about (`begun`)."""
         how: Dict[str, Any] = {"stdout": out, "stderr": subprocess.STDOUT} if out is not None else {"stdout": subprocess.PIPE, "stderr": subprocess.PIPE, "text": True}
-        with begun(lambda: subprocess.Popen(list(args), cwd=cwd, shell=False, **how, **quiet())) as proc:
+        with begun(args, cwd=cwd, shell=False, **how, **quiet()) as proc:
             try:
                 said, bad = proc.communicate(timeout=timeout)
             except BaseException:                           # (its time is over, or this program ends)
@@ -132,20 +133,31 @@ def may() -> None:
         ask()
 
 
-def begun(start: Callable[[], subprocess.Popen]) -> subprocess.Popen:
+def begun(args: Sequence[str], **how: Any) -> subprocess.Popen:
     """A process, started only if it still may be. The computer may fall asleep between the question and the start, and the study be taken back
-    meanwhile: so it is asked again as the process starts, which stands still until the answer (Windows: it runs those milliseconds)."""
+    meanwhile: so it is made, asked again, and only then becomes the program: until then it is a shell that waits for a line from here. With no
+    line - the answer was no, the question failed, this program was killed - it ends, and nothing of the program has run. (A program that is not
+    there is said by the shell: exit 127.) Windows has no such shell: there the program runs for the milliseconds of the question, and is ended."""
     if not BEFORE:
-        return start()
+        return subprocess.Popen(list(args), **how)
     may()
+    waits = os.name != "nt"
+    if waits:                                               # (macOS takes DYLD_... away from what its own shell starts: put back)
+        kept = "".join(f"export {k}={shlex.quote(v)}; " for k, v in (how.get("env") or os.environ).items() if k.startswith("DYLD_"))
+        args = ["/bin/sh", "-c", kept + 'read -r x && exec "$@" </dev/null', "sh", *args]
+        how["stdin"] = subprocess.PIPE
     with STARTING:
-        proc = start()
+        proc = subprocess.Popen(list(args), **how)
         STARTED.add(proc)
-        if os.name != "nt":
-            proc.send_signal(signal.SIGSTOP)
-    may()                                                   # (lost: this program ends here, and what it started with it)
-    if os.name != "nt":
-        proc.send_signal(signal.SIGCONT)
+    try:
+        may()                                               # (lost: this program ends here, and what it started with it)
+        if waits and proc.stdin is not None:
+            line, proc.stdin = proc.stdin, None
+            with line:
+                line.write("\n" if how.get("text") else b"\n")
+    except BaseException:
+        proc.kill()
+        raise
     return proc
 
 

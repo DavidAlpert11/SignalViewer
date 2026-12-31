@@ -272,13 +272,12 @@ def held(study_path: str) -> bool:
 
 
 def lost(study_path: str) -> Optional[str]:
-    """In the program that holds the study, whether it still does: "gone" - no lock file there (the folder was moved or deleted, or
-    its drive is away for a moment), "other" - somebody else's; None: it is ours."""
+    """In the program that holds the study, whether it still does: "gone" - no lock to be read there (the folder was moved or deleted, or
+    its drive is away for a moment: a network drive says that with errors of its own, not only "no such file"), "other" - somebody
+    else's; None: it is ours."""
     file = lock_file(study_path)
-    info = _read(file)
-    if info is None:
-        return "gone"
-    return "other" if info.get("token") and info["token"] != _HELD.get(file) else None
+    token = (_read(file) or {}).get("token")
+    return "gone" if not token else "other" if token != _HELD.get(file) else None
 
 
 def entered(study_path: str) -> bool:

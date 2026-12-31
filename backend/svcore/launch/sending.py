@@ -421,7 +421,8 @@ def _in_pool(x: _Sent, todo: _Todo) -> Dict[str, int]:
                     night.write(x.rdir, run=key, t0=outside.now())
                     try:
                         job = ex.submit(processes._pool_job, a, wd, x.log)
-                        outside.may()                 # (asked in the slot, and again as it starts: outside.begun)
+                        outside.may()                 # (asked in the slot, and again: a worker does not wait for the answer as outside.begun does,
+                                                      #  so a run may go for as long as the manager's own look takes, LOST_LOOK_S)
                         code = job.result()
                     except cf.CancelledError:
                         pass
