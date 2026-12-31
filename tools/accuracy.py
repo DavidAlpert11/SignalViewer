@@ -708,6 +708,87 @@ def row12(ctx):
 
 # ------------------------------------------------------------------------------------------------- row 13
 
+SCATTERS = {                    # the scatter between seeds, a part of the difference: (at A's end, at B's end, what turns one into the other)
+    "5 %": (.05, .05, ""), "10 %": (.1, .1, ""), "20 %": (.2, .2, ""),
+    "2 % at A, 20 % at B, by a culprit": (.02, .2, "culprit"), "20 % at A, 2 % at B, by a culprit": (.2, .02, "culprit"),
+    "2 % at A, 20 % at B, by an input that did nothing": (.02, .2, "innocent"), "2 % at A, 20 % at B, a little by every input": (.02, .2, "all")}
+DIFFER = (2, 3, 4, 9, 14)
+ANSWERS, SEARCHES = 1000, 3000          # each case: searched until so many answers, at most so many searches
+
+
+def _true(verdict, named, who):
+    """Is the sentence true? One culprit: it, alone. Two only together: both, or one of them "only together with others", or that no
+    single input explains it."""
+    named = set(named)
+    if len(who) == 1:
+        return named == who and verdict in ("one", "part")
+    return verdict == "none" or named == who and verdict in ("together", "several") or len(named) == 1 and named < who and verdict == "together"
+
+
+def _which(case):
+    """One case of row 13's wider table: (searches, answers, false ones, the first of them)."""
+    k, two, scatter, skewed, differ, answers_, searches = case
+    if BACKEND not in sys.path:
+        sys.path.insert(0, BACKEND)
+    from svcore import which_input as W
+    names = [f"p{i}" for i in range(k)]
+    who = {"p0", "p1"} if two else {"p1"}
+    at_a, at_b, by = SCATTERS[scatter]
+    a, b = {**{n: 0 for n in names}, "seed": 1}, {**{n: 1 for n in names}, "seed": 2 if differ else 1}
+
+    def value(v, t):
+        far = v["p1"] if by == "culprit" else v[names[-1] if two else "p0"] if by == "innocent" else sum(v[n] for n in names) / k
+        rng = random.Random(f"{t}{W.key(v)}")
+        noise = (rng.lognormvariate(0, 1) - 1.6487) / 2.1612 if skewed else rng.gauss(0, 1)          # mean 0, deviation 1
+        return 10.0 * (v["p0"] * v["p1"] if two else v["p1"]) + 10 * (at_a + (at_b - at_a) * far) * noise
+    answered = wrong = t = 0
+    first = ""
+    while answered < answers_ and t < searches:
+        d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
+        r = W.investigate(d, lambda vs: [W.Got(value(v, t)) for v in vs], value(a, t), value(b, t))
+        if r["state"] == "done":
+            answered += 1
+            x = r["answer"]
+            if not _true(x["verdict"], x["named"], who):
+                wrong += 1
+                first = first or f"trial {t}: {x['verdict']} {', '.join(x['named'])}"
+        t += 1
+    return t, answered, wrong, first
+
+
+def _upper(wrong, answered):
+    """The rate behind `wrong` of `answered` is under this, 95 % sure (exact, one side)."""
+    from scipy.stats import beta
+    return 1.0 if wrong >= answered else float(beta.ppf(.95, wrong + 1, answered - wrong))
+
+
+def _wider(ctx):
+    """2 to 14 inputs, equal and uneven scatter, the seeds of A and B the same and not, gaussian and skewed noise, one culprit and two
+    only together: every case is judged by itself; a line shows the worst of ten."""
+    from concurrent.futures import ProcessPoolExecutor
+    much = (20, 20) if ctx.quick else (ANSWERS, SEARCHES)
+    lines = [(s, skewed, differ) for differ in (False, True) for skewed in (False, True) for s in SCATTERS]
+    cases = {x: [(k, two, x[0], x[1], x[2], *much) for two in (False, True) for k in DIFFER if not (two and k == 2 and SCATTERS[x[0]][2] == "innocent")] for x in lines}
+    with ProcessPoolExecutor(max(1, min(4, (os.cpu_count() or 2) // 2))) as pool:
+        got = {x: list(pool.map(_which, cases[x])) for x in lines}
+    out = []
+    for x in lines:
+        def rate(i):
+            _t, n, w, _first = got[x][i]
+            return w / max(1, n), _upper(w, n) if n else 0.0
+        i = max(range(len(got[x])), key=rate)
+        (k, two, *_), (_t, n, w, first) = cases[x][i], got[x][i]
+        case = f"{k} inputs, {'two only together' if two else 'one culprit'}"
+        share = ", ".join(f"{c[0]}{' together' if c[1] else ''}: {100 * g[1] / g[0]:.0f} %" for c, g in zip(cases[x], got[x]))
+        over = [(c, g) for c, g in zip(cases[x], got[x]) if g[2] > .01 * g[1]]
+        s, skewed, differ = x
+        what = f"scatter {s}{', lognormal' if skewed else ''}{', the seeds of A and B differ' if differ else ''}"
+        out.append(Check(f"{what}: a false answer, the worst of {len(got[x])} cases",
+                         f"{100 * rate(i)[0]:.2f} % ({w} of {n}, under {100 * rate(i)[1]:.2f} % with 95 % sureness: {case}); {len(over)} over; answered by inputs: {share}",
+                         "1 % in each case", not over, f"{case}: {first}" if w else ""))
+    return out
+
+
 def row13(ctx):
     """*Which input did it* on programs with a known answer: a plain function in place of the process, the whole search over it."""
     if BACKEND not in sys.path:
@@ -758,7 +839,7 @@ def row13(ctx):
         if level == .05 and not outliers:
             sure = right + total - answered
             out.append(Check(f"{what}: right, else cannot tell", f"{100 * sure / total:.1f} % (right {right}, cannot tell {total - answered})", "95 %", sure >= .95 * total))
-    return out
+    return out + _wider(ctx)
 
 
 # ------------------------------------------------------------------------------------------------- row 14
