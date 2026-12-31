@@ -762,7 +762,7 @@ def _false(x, true, lines, head=""):
         m = re.search(r"up to about (\d+)% of the difference, either way", t)
         if m and any(y.get("loose") and None not in (y["from_a"], y["from_b"]) and abs(share[y["input"]]) > float(m[1]) / 100 + .1 for y in x["shares"] if y["input"] in share):
             return "more is hidden than it says"
-    if (verdict in ("one", "part") or verdict == "several" and "is not known" not in head) and any(abs(true[n][0] - true[n][1]) >= .5 for n in named):
+    if verdict in ("one", "part", "several") and any(abs(true[n][0] - true[n][1]) >= .5 for n in named):
         return "did it alone, though it needs another"
     if verdict in ("one", "part", "oneside", "several") and any(v > min(share[n] for n in named) + .1 for n, v in share.items() if n not in named):
         return "one not named made more"
@@ -781,8 +781,118 @@ def _false(x, true, lines, head=""):
     return ""
 
 
+def _partly_false(x, true):
+    """*Partly known* ("p0 and p1 matter. How much they depend on each other, and whether others matter too, is not known") is no answer, and is
+    judged by itself: whoever it names made something, and nobody it does not name made more than one it names."""
+    share = {n: (a + b) / 2 for n, (a, b) in true.items()}
+    if any(not any(true.get(n, (0, 0))) for n in x["named"]):
+        return "partly known, names one that did nothing"
+    least = min(abs(share[n]) for n in x["named"])
+    return "partly known, leaves out one that made more" if any(abs(v) > least + 1e-9 for n, v in share.items() if n not in x["named"]) else ""
+
+
+READ = [          # what the English words say, and when it is true: (the sentence, f(its parts, t: the world, g: what was seen) -> true)
+    (r"(p\d+) did it: (-?\d+)% of the difference", lambda m, t, g: _is(m[2], t.mean(m[1])) and min(t.of(m[1])) >= .5 and t.top(m[1])),
+    (r"(p\d+) made (-?\d+)% of the difference, but (.*)", lambda m, t, g: _is(m[2], t.mean(m[1])) and min(t.of(m[1])) >= .5 and t.top(m[1]) and _tried(m[3], g)),
+    (r"The largest part is (p\d+): (-?\d+)% of the difference", lambda m, t, g: _is(m[2], t.mean(m[1])) and t.top(m[1])),
+    (r"(p\d+): (-?\d+)% of the difference, but only one side could be tried", lambda m, t, g: _is(m[2], *(v for v in g[m[1]] if v is not None)) and None in g[m[1]]),
+    (r"(p[^:]*) did it", lambda m, t, g: all(abs(t.mean(n)) >= .1 and abs(t.of(n)[0] - t.of(n)[1]) < .5 for n in _names(m[1]))),
+    (r"(p\d+) matters, but only together with others|(p[^:]*) matter, but only together", lambda m, t, g: all(abs(t.of(n)[0]) < .2 <= max(map(abs, t.of(n))) or t.apart for n in _names(m[0]))),
+    (r"(p[^:]*) matter(s, by itself and together with others|, together and also each by itself)", lambda m, t, g: all(abs(t.of(n)[0]) >= .1 for n in _names(m[1]))),
+    (r"(p[^:]*) matter(s, together with others| together)", lambda m, t, g: all(max(map(abs, t.of(n))) >= .1 for n in _names(m[1]))),
+    (r"(p[^:]*): either one is enough", lambda m, t, g: all(t.of(n)[0] >= .9 - 1e-9 for n in _names(m[1]))),
+    (r"(p\d+) is enough by itself. Others make the difference without it too: which ones is not known", lambda m, t, g: t.of(m[1])[0] >= .9 - 1e-9 and t.of(m[1])[1] < .1),
+    (r"(p\d+) \(([+-]?[\d.]+)\) and (p\d+) \(([+-]?[\d.]+)\) nearly cancel; the difference is what is left",
+     lambda m, t, g: abs(float(m[2]) - t.mean(m[1])) < .01 and abs(float(m[4]) - t.mean(m[3])) < .01 and float(m[2]) > 0 > float(m[4])),
+    (r"No single input explains the difference", lambda m, t, g: not any(min(v) >= .5 for v in t.true.values())),
+    (r"No input alone made or undid it: it takes several at once\.", lambda m, t, g: not any(max(v) >= .9 for v in t.true.values())),
+    (r"Cannot tell: (.*)", lambda m, t, g: _tried(m[1], g)),
+    (r"What is known: (.*)", lambda m, t, g: all(_reads(part, t, g) for part in m[1].split(" · "))),
+    (r"(p\d+): (-?\d+)% when only it changes in A, (-?\d+)% when only it is put back in B", lambda m, t, g: _is(m[2], t.of(m[1])[0]) and _is(m[3], t.of(m[1])[1])),
+    (r"(p\d+): (?:also by itself, )?(-?\d+)% when only it changes in A", lambda m, t, g: _is(m[2], t.of(m[1])[0])),
+    (r"(p\d+): (-?\d+)% when only it is put back in B", lambda m, t, g: _is(m[2], t.of(m[1])[1])),
+    (r"(p\d+): (-?\d+)% by itself", lambda m, t, g: _is(m[2], *t.of(m[1]))),
+    (r"(p\d+): (-?\d+)%", lambda m, t, g: _is(m[2], *t.of(m[1]))),          # (with no more said: from both sides)
+    (r"(p\d+: -?\d+%(?: · p\d+: -?\d+%)+)", lambda m, t, g: all(_is(p, t.mean(n)) for n, p in re.findall(r"(p\d+): (-?\d+)%", m[1]))),
+    (r"(p\d+) works the other way: (-\d+)%", lambda m, t, g: _is(m[2], t.mean(m[1]))),
+    (r"(p\d+) was not tried - both its mixtures gave no result - and may work the other way, by about (\d+)%", lambda m, t, g: g[m[1]] == (None, None)),
+    (r"Not tried: (p\d+) - both its mixtures gave no result", lambda m, t, g: g[m[1]] == (None, None)),
+    (r"(p\d+): one of its two mixtures gave no result, so it is judged from one side", lambda m, t, g: g[m[1]].count(None) == 1),
+    (r"(\d+) mixtures? gave no result", lambda m, t, g: int(m[1]) <= sum(v.count(None) for v in g.values())),          # (one run may be two mixtures)
+    (r"Not explained by one input alone: (\d+)%", lambda m, t, g: _is(m[1], 1 - sum(t.mean(n) for n in t.true))),
+    (r"Not explained by what could be tried: (\d+)%", lambda m, t, g: _is(m[1], 1 - sum(sum(k) / len(k) for v in g.values() for k in [[x for x in v if x is not None]] if k))),
+]
+
+
+class _World:
+    """What each input really makes: {input: (when only it changes in A, when only it is put back in B)}."""
+
+    def __init__(self, true):
+        self.true, self.apart = true, all(abs(a - b) < .1 for a, b in true.values())
+
+    def of(self, n):
+        return self.true[n]
+
+    def mean(self, n):
+        return sum(self.true[n]) / 2
+
+    def top(self, n):
+        return all(self.mean(x) <= self.mean(n) + 1e-9 for x in self.true)
+
+
+def _is(percent, *values):
+    return bool(values) and all(abs(int(percent) - 100 * v) <= .6 for v in values)
+
+
+def _names(text):
+    return re.findall(r"p\d+", text)
+
+
+def _tried(text, g):
+    """"p0 could not be tried, and p1 and p2 from one side only", against what was seen."""
+    m = re.fullmatch(r"(?:(p.*?) could not be tried)?(?:, and )?(?:(p.*?) (?:could be tried )?from one side only)?", text)
+    return bool(m) and bool(m[1] or m[2]) and all(g[n] == (None, None) for n in _names(m[1] or "")) and all(g[n].count(None) == 1 for n in _names(m[2] or ""))
+
+
+def _reads(sentence, world, seen):
+    """Is it true? None: nobody taught this what the sentence says."""
+    for pattern, true in READ:
+        m = re.fullmatch(pattern, sentence)
+        if m:
+            return bool(true(m, world, seen))
+    return None
+
+
+def misread(en, he, true, seen):
+    """The first thing in the words shown that is not true of the world `true`, "": none. Every sentence of the head and the lines, with its
+    names and its percents; the numbers of the list; whoever was seen to make a tenth of it is spoken of; and the Hebrew says the same names
+    and numbers in the same places."""
+    world = _World(true)
+    for sentence in [en["head"], *en["lines"]]:
+        ok = _reads(sentence, world, seen)
+        if not ok:
+            return f"{'not known what it says' if ok is None else 'not true'}: {sentence}"
+    for s in en["shares"]:
+        (a, b), text = seen[s["input"]], s["text"]
+        numbers = re.findall(r"-?\d+(?=%)", text)
+        right = (_is(numbers[0], a) and _is(numbers[1], b)) if len(numbers) == 2 and None not in (a, b) else (
+            _is(numbers[0], sum(v for v in (a, b) if v is not None) / (2 - (a, b).count(None))) and ("one side" in text) == (None in (a, b)) if len(numbers) == 1 and (a, b) != (None, None) else not numbers)
+        if not right:
+            return f"not true: {s['input']} {text}"
+    spoken = _names(" ".join([en["head"], *en["lines"]]))
+    for n, v in seen.items():
+        if n not in spoken and any(x is not None and abs(x) >= .1 for x in v):
+            return f"says nothing of {n}"
+    mark = r"p\d+|-?\d+(?=%)"
+    plain = [[re.sub("[\u2066-\u2069\u200e\u200f]", "", t) for t in [w["head"], *w["lines"], *(s["text"] for s in w["shares"])]] for w in (en, he)]
+    if [re.findall(mark, t) for t in plain[0]] != [re.findall(mark, t) for t in plain[1]]:
+        return "the Hebrew names others or other numbers"
+    return ""
+
+
 def _which(case):
-    """One case of row 13's wider table: (searches, {seeds it took: [answers, false ones]}, the first false one)."""
+    """One case of row 13's wider table: (searches, {seeds it took: [answers, false ones]}, the first false one, {seeds: [partly known, false
+    ones]})."""
     k, shape, scatter, skewed, differ, least, most, searches, *missing = case          # missing: this part of the runs gives nothing
     if BACKEND not in sys.path:
         sys.path.insert(0, BACKEND)
@@ -805,20 +915,22 @@ def _which(case):
 
     def lost(v, t):
         return bool(missing) and tuple(v.values()) not in ends and random.Random(hash((t, 5, *v.values()))).random() < missing[0]
-    looks, answered, wrong, t, first = {}, 0, 0, 0, ""
-    while t < searches and answered < (most if wrong else least):
+    looks, partly, answered, wrong, t, first = {}, {}, 0, 0, 0, ""
+    # (one that is mostly partly known is not searched without end for answers)
+    while t < searches and answered < (most if wrong else least) and sum(n for n, _w in partly.values()) < (2 * most if wrong else 3 * least):
         d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
         r = W.investigate(d, lambda vs: [W.Got(None if lost(v, t) else value(v, t)) for v in vs], value(a, t), value(b, t))
         if r["state"] == "done":
             said = say({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": value(a, t)}, "b": {"value": value(b, t)}, "random": True, **r})
-            why = _false(r["answer"], true, said["lines"], said["head"])
-            at = looks.setdefault(r.get("seeds_run") or 0, [0, 0])
-            at[0], answered = at[0] + 1, answered + 1
+            half = bool(r["answer"].get("partly"))
+            why = _partly_false(r["answer"], true) if half else _false(r["answer"], true, said["lines"], said["head"])
+            at = (partly if half else looks).setdefault(r.get("seeds_run") or 0, [0, 0])
+            at[0], answered = at[0] + 1, answered + (not half)
             if why:
                 at[1], wrong = at[1] + 1, wrong + 1
                 first = first or f"trial {t}: {why}: {said['head']}"
         t += 1
-    return t, looks, first
+    return t, looks, first, partly
 
 
 def _upper(wrong, answered):
@@ -889,8 +1001,8 @@ def _exact():
 
 def worlds(k):
     """Every one of k inputs tried from both sides, from A's only, from B's only or not at all, in every shape whoever plays which part, with
-    no scatter. What was seen fits several of these worlds: the sentence has to be true in every one that it fits, in the words of both
-    languages. (what was seen, how many of them were answered, [the false ones])"""
+    no scatter. What was seen fits several of these worlds: the words that are shown - also of a "cannot tell" - are read, sentence by sentence
+    (READ), and have to be true in every one that it fits, in both languages. (what was seen, how many of them were answered, [the false ones])"""
     if BACKEND not in sys.path:
         sys.path.insert(0, BACKEND)
     from itertools import permutations, product
@@ -918,15 +1030,14 @@ def worlds(k):
         ends = {W.key(a): 0.0, W.key(b): 1.0}
         try:
             r = W.investigate(d, lambda vs: [W.Got({**mix, **ends}[W.key(v)]) for v in vs], 0.0, 1.0)
-            said, _he = (say({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": 0.0}, "b": {"value": 1.0}, "random": False, **r}, lang) for lang in ("en", "he"))
+            said, he = (say({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": 0.0}, "b": {"value": 1.0}, "random": False, **r}, lang) for lang in ("en", "he"))
         except Exception as e:       # noqa: BLE001 - (a crash in the words is what is looked for)
             bad.append((got, f"{type(e).__name__}: {e}", ""))
             continue
-        if r["state"] != "done":
-            continue
-        answered += 1
+        answered += r["state"] == "done"
         for true in fits:
-            why = _false(r["answer"], dict(zip(names, true)), said["lines"], said["head"])
+            why = (_false(r["answer"], dict(zip(names, true)), said["lines"], said["head"]) if r["state"] == "done" else "") or misread(
+                said, he, dict(zip(names, true)), dict(zip(names, got)))
             if why:
                 bad.append((got, f"{why} (if it is {made[true]})", said["head"]))
                 break
@@ -938,12 +1049,13 @@ def _worlds_check():
     for k in (2, 3, 4):
         seen, answered, bad = worlds(k)
         out.append(Check(f"no scatter, {k} inputs, each tried from both sides, one or none: a sentence false in a world that fits what was seen, or a crash",
-                         f"{len(bad)} of {answered} ({seen - answered - sum(not x[2] for x in bad)} of {seen} cannot tell)", "none", not bad, str(bad[0]) if bad else ""))
+                         f"{len(bad)} of {seen} ({answered} answered)", "none", not bad, str(bad[0]) if bad else ""))
     return out
 
 
 def _judged(got):
-    """[(case, answers, false ones, searches, the first false)], and what is over 1 %: a case; one look of a case that tells; one look of all."""
+    """[(case, answers, false ones, searches, the first false)], and what is over 1 %: a case; one look of a case that tells; one look of all.
+    got: [(case, (searches, {look: [answers, false ones]}, the first false one))]"""
     cases = [(c, sum(n for n, _w in looks.values()), sum(w for _n, w in looks.values()), t, first) for c, (t, looks, first) in got]
     over = [f"{c[0]} inputs, {c[1]}: {w} of {n}" for c, n, w, _t, _f in cases if w > .01 * n]
     line = {}
@@ -967,18 +1079,25 @@ def _wider(ctx, cases=None):
         got = {x: list(zip(cases[x], pool.map(_which, cases[x]))) for x in cases}
     out = []
     for (s, skewed, differ), each in got.items():
-        all_, line, over = _judged(each)
+        all_, line, over = _judged([(c, (t, looks, first)) for c, (t, looks, first, _p) in each])
+        halves, _line, over_half = _judged([(c, (t, partly, "")) for c, (t, _l, _f, partly) in each])
+        over += [f"partly known: {x}" for x in over_half]
         c, n, w, _t, first = max(all_, key=lambda x: (x[2] / max(1, x[1]), _upper(x[2], x[1]) if x[1] else 0))
         shapes = {}
         for x, n_, _w, t, _f in all_:
             shapes.setdefault(x[1], []).append(f"{100 * n_ / t:.0f}")
         said = "; ".join(f"{shape} {'/'.join(v)}" for shape, v in shapes.items())
+        half = {}
+        for x, n_, _w, t, _f in halves:
+            half.setdefault(x[1], []).append(f"{100 * n_ / t:.0f}")
+        said_half = "; ".join(f"{shape} {'/'.join(v)}" for shape, v in half.items() if any(x != "0" for x in v)) or "none"
+        n_half, w_half = (sum(x[i] for x in halves) for i in (1, 2))
         looks = ", ".join(f"{look}: {w_} of {n_}" for look, (n_, w_) in sorted(line.items()))
         what = f"scatter {s}{', lognormal' if skewed else ''}" + (
             ", the seeds of A and B differ" if differ is True else "" if differ is False else f", {differ:.0%} of the runs give nothing" if differ else ", partly together and partly by itself")
         out.append(Check(f"{what}: a false answer, the worst of {len(all_)} cases",
                          f"{100 * w / max(1, n):.2f} % ({w} of {n}, under {100 * _upper(w, n) if n else 100:.2f} % with 95 % sureness: {c[0]} inputs, {c[1]}); by seeds taken: {looks}; "
-                         f"answered, % by inputs: {said}{'; OVER: ' + ', '.join(over) if over else ''}", "1 %, each case and each look", not over, f"{c[0]} inputs, {c[1]}: {first}" if w else ""))
+                         f"answered, % by inputs: {said}; partly known, % by inputs: {said_half} (false: {w_half} of {n_half}){'; OVER: ' + ', '.join(over) if over else ''}", "1 %, each case and each look", not over, f"{c[0]} inputs, {c[1]}: {first}" if w else ""))
     return out
 
 
