@@ -47,7 +47,7 @@ MAP = """() => { const s = window.__sv.state(), t = s.ws.tabs.find(x => x.check 
 def _open(pg, files, name):
     shutil.copy(files / name, os.path.join(pg.env["data"], name))
     _drawn(pg, "short")
-    open_files(pg, name)
+    open_files(pg, name, clear=False)          # the view is the app's: its map is there before the check ends, and clearing the plots would empty it
     pg.wait_for_function(OPEN, arg=name, timeout=150000)
     pg.wait_for_function("document.querySelectorAll('.job').length === 0 && window.__sv.state().busy === 0", timeout=90000)
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'control')", timeout=90000)
