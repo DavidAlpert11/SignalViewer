@@ -1,4 +1,26 @@
-# The line over every example, before and after the one finder (stands_out.py)
+# The line over every example, main against the one finder (stands_out.py)
+
+## Third round (agent/stands-out-3), against main at 48dade472: 130 recordings, 17 changed, none worse
+
+Made by reading every recording under `examples/` with each tree's own code (`Store().open_file`, `run_line.line` in English and Hebrew) and comparing the two texts. Judged by the builder.
+
+| Recording | Main | Now | Judged |
+|---|---|---|---|
+| automations/platform_run.csv | the scale factor of imu[1] | the same, and: imu[0].ay jumped to 14.9 and back, at 200 s | better: the one sample is in the file (0.0, 14.9, 0.1), main said nothing of it |
+| ballistics/firing_table.csv | elevation_deg oscillates at 0.04 Hz | Nothing stands out | better: a table of shots, not a time signal |
+| bench/pump_run_08.parquet | no samples for 2 s | the same, and: Pressure jumped to 21 bar and back, at 412 s | better: the water hammer the example plants (0.1 s), missed by main |
+| copter_flight.bin | RATE.R up to 73.5 deg/s from its command | the same; other signals named beside it | same |
+| engine_dyno/dyno_sweep.csv | Nothing stands out | Vibration_g went from 0.293 to 1.14 for 99.2 s and came back, at 299.9 s | better: the resonance of the sweep |
+| folder_of_flights/X8-A_2026-10-07.bin | RATE.P up to 52.5 deg/s from its command, RATE.R, vibration | the same three; other signals named beside them | same |
+| investigate/heavy_payload.csv | Motor3 at its limit, then Roll away from its command, 3 of 3 times | Wind out of its usual level, then Motor3 at its limit, 3 of 3 times; then Roll, 3 times; then Motor1, 3 times | better: the gust the demo plants comes first |
+| investigate/heavy_payload_new_props.csv | Nothing stands out | Wind went from 2.57 to 11.3 and came back 3 times, at 38.1 s; Vibe_Z, Motor3, Motor1 and Battery_V with it | better: the three gusts |
+| investigate/light_payload.csv | Nothing stands out | Vibe_Z went from 0.806 to 3.38 and came back 3 times, at 38.2 s; Motor3, Motor1 and Battery_V with it | better: the same three |
+| multirate/recorder.h5, recorder_empty_cells.csv, recorder_own_time.csv | IMU.ax oscillates at 0.4 Hz | Nothing stands out | better: a wave that is the same all along (Checks still lists it) |
+| serial_link/link_columns.csv | byte_8 oscillates at 3.9 Hz | Nothing stands out | better: a byte of a counter |
+| sim_vs_flight/flight_attitude_doublets.bin | three accelerations oscillate at 82 Hz | Nothing stands out | same: a steady vibration all along (Checks still lists it) |
+| sweeps/drone_tuning.csv | energy_wh jumped to 133 and back, at 5 s | Nothing stands out | better: a table of runs; "5 s" was its wind |
+
+## First and second round
 
 Before: origin/main at fbfee2a. After: agent/stands-out. 129 recordings, 17 changed. Long lines are cut with "...".
 

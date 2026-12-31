@@ -128,8 +128,11 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
     out += _missing(store, rid, g)
     judged = {c["signals"][1] for c in out if c["kind"] == "loop"}      # a signal with a command is said against it, once
     flags: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
-    for f in store.overview(rid)["flags"]:
-        if f["signal"] not in orders and f["signal"] not in judged:
+    every = store.overview(rid)["flags"]
+    for f in every:
+        # (a limit reached or a value held says more than that the level was left: not both of one signal at one time)
+        twice = f["kind"] in ("dip", "spike") and any(g["signal"] == f["signal"] and g["kind"] in ("saturated", "stuck") and g["a"] <= f["b"] and g["b"] >= f["a"] for g in every)
+        if f["signal"] not in orders and f["signal"] not in judged and not twice:
             flags.setdefault((f["kind"], f["signal"]), []).append(f)
     # (of two that begin together the first asked leads: a limit reached or a value frozen says more than a level left)
     for (kind, sig), fs in sorted(flags.items(), key=lambda x: x[0][0] in ("dip", "spike")):

@@ -141,7 +141,9 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
     """What left the signal's own local movement and came back (svcore/stands_out.py): a `spike` when it is a glitch or a
     burst (a quarter of a second at most), else a `dip`. `value`: the sample farthest from the level it left. One that came
     again and again is of one kind and says how often (`times`); at most five of it are flags, the first among them."""
-    step = usual_step(t) if len(t) > 1 else 0.0
+    if len(t) < 2 or np.count_nonzero(t[1:] > t[:-1]) < 0.5 * len(t):
+        return []                                            # a table of runs: its rows are no moments, and nothing jumps between them
+    step = usual_step(t)
     far = np.flatnonzero(np.diff(t) > max(8 * step, 0.5)) + 1 if step > 0 else np.zeros(0, int)
     found = [{**e, "j": min(e["j"], len(y) - 1)} for e in stands_out.events(y, far)]                        # the strongest first
     out: List[dict] = []

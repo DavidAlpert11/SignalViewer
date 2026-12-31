@@ -9,8 +9,10 @@ sample beside; a smooth line or a wave: a parabola). Two readings of the same ki
          of any length - it left and came back.
   box    a short stretch (up to 48 samples) against the sides around it: what one edge alone cannot see.
 
-It is news only when it is rare: a signal that does the like six times over is working so (a square wave, a chirp, a
-vibration). A level that changed and stayed is not this finder's (svcore/worth_knowing.py)."""
+It is news only when it is rare, however often it came: a signal that is away a fifth of the time, at one beat, or gradually
+and again is working so (a square wave, a chirp, a press). And only when it stands by itself: the overshoot of an answer to a
+step, and what dies out after it, are part of that step. A level that changed and stayed is not this finder's
+(svcore/worth_knowing.py). Measured: row 12 of docs/dev/ACCURACY.md."""
 import math
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
@@ -27,6 +29,7 @@ LONGEST = 0.2               # of the recording: more is how it was then, not an 
 MANY = 16                   # the like of it more often than this: how the signal works
 BRIEF = 8                   # samples: a glitch this short is news however often, up to BUSY
 LEVELS = 4                  # lasting changes of level beside it
+TRIES = 8                   # of many alike, so many are asked whether they stand by themselves: one that does is enough
 MOST = 400                  # events kept while they are judged
 BESIDE = 0.35               # of its size: what moves this much beside it is what it is part of
 BAR = 2.1                   # spreads over what noise alone reaches
@@ -270,14 +273,19 @@ def _corner(y: np.ndarray, i: int, j: int) -> bool:
     return best <= box * (1 + 12.0 / (n - 5))              # (and by more than noise gives either)
 
 
-def _alone(y: np.ndarray, parts: List[np.ndarray], i: int, j: int, size: float, sharp: bool, out: np.ndarray) -> bool:
+def _beside(n: int, all_: int) -> int:
+    """How many samples are beside an event of `n`: what moves there is part of the same thing."""
+    return max(8, min(max(16, 4 * n), all_ // 50))
+
+
+def _alone(y: np.ndarray, parts: List[np.ndarray], i: int, j: int, size: float, sharp: bool, others: List["Found"]) -> bool:
     """Is the signal at rest on both sides of [i, j], against the event itself? An overshoot, the swings that die out after a step and
-    the first sample of a new level stand beside a move as large as their own: they are part of it, and no event. `out`:
-    the like of it, each an event of its own (they are no part of what is beside it)."""
+    the first sample of a new level stand beside a move as large as their own: they are part of it, and no event. `others`:
+    the like of it, each an event of its own (no part of what is beside it; a larger one is what this one is left of)."""
     n = j - i + 1
     r = 1 if sharp else max(1, n // 2)                       # over how many samples it came and went
     m = max(1, r // 2)                                       # (read off means of so many: the noise of a single sample is no move)
-    w = max(8, min(n, len(y) // 50)) if sharp else max(8, 2 * n)
+    w = _beside(n, len(y)) if sharp else max(8, 2 * n)
 
     def moved(u: np.ndarray) -> np.ndarray:
         c = _running(u)
@@ -287,13 +295,16 @@ def _alone(y: np.ndarray, parts: List[np.ndarray], i: int, j: int, size: float, 
     # it moves as much in a like time all along (its own way in and out left out: at most four times its length)
     if np.count_nonzero(np.abs(usual) >= 0.5 * size) - min(1.0, sum(len(u) for u in parts) / len(y)) * 4 * n > 0.05 * len(usual):
         return False
-    most = BESIDE * size + 4.5 * _spread(usual)
+    most = BESIDE * size + (math.sqrt(2 * math.log(w)) + 1.0) * _spread(usual)       # (what noise reaches in so many samples)
     for a, b in ((i - 1 - w - r - m, i - 1), (j + 2, j + 2 + w + r + m)):
         a, b = max(0, a), min(len(y), b)
         if b - a <= r + m:
             continue
         u = np.abs(moved(y[a:b]))
-        c = _running(out[a:b].astype(float))
+        out = np.zeros(b - a)
+        for o in others:
+            out[max(0, o[1] - 1 - a):max(0, o[2] + 2 - a)] = 1.0
+        c = _running(out)
         u = u[(c[r + m:] - c[:-r - m])[:len(u)] == 0]
         if len(u) and float(u.max()) > most:
             return False
@@ -531,8 +542,10 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick
     """Of what left and came back, what is rare in this signal, and no part of a larger move beside it."""
     n = len(y)
     news: List[Tuple[Found, List[Found], int]] = []
+    settled: Set[Found] = set()                              # said with another, or how the signal works: not asked again
+    failed: List[Found] = []
     for q in out:
-        if q[0] < bar:
+        if q[0] < bar or q in settled:
             continue
         like = [o for o in out if o[3] >= LIKE * q[3] and o[0] >= 0.7 * bar]
         alike = [o for o in like if o[5] == q[5] and o[3] * LIKE <= q[3] and min(o[2] - o[1], q[2] - q[1]) + 2 >= 0.4 * max(o[2] - o[1], q[2] - q[1])]
@@ -543,15 +556,21 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick
         p, up = jumps_at[size], jumps[size] * q[5] > 0
         long = np.diff(p)[up[:-1] & ~up[1:]] if len(p) > 1 else np.zeros(0, int)
         long = long[(3 * long + 4 >= q[2] - q[1] + 1) & (long <= 3 * (q[2] - q[1] + 1) + 4)]
-        alike += [o for o in like if o not in alike and o[5] == q[5] and np.any(np.abs(p[:-1][up[:-1] & ~up[1:]] - o[1]) <= 1)]      # (its own size read low)
+        alike += [o for o in out if o not in alike and o[5] == q[5] and o[0] >= 0.7 * bar and np.any(np.abs(p[:-1][up[:-1] & ~up[1:]] - o[1]) <= max(2, o[4] // 2))]      # (its own size read low)
         times = max(len(alike), len(long))
         if max(int(long.sum()), sum(o[2] - o[1] + 1 for o in like)) > LONGEST * n or max(times, len(like)) > (n * BUSY if brief else MANY) or len(alike) > MANY // 3 and _even([o[1] for o in alike]) and not brief:
+            settled |= set(alike)
             continue                                         # it is how the signal works
+        if sum(o in failed for o in alike) >= TRIES:
+            continue
+        failed.append(q)                                     # (until it is news)
         # what comes and goes gradually again and again is a stroke; and once, it is back at the level it left
         cut = sharp(q)
         i, j = (q[1], q[2]) if cut else _feet(y, q[1], q[2], 0.15 * q[3] + 3 * noise)
         if not _back(y, parts, i, j, q[3]) or not cut and (not quick(q) and (len(alike) > 1 or _elsewhere(y, i, j, q[3], q[5]))
                                                            or not _away_all(y, i, j, q[3], q[5]) or not _returns(y, i, j, 0, 0.4 * q[3], noise)):
+            continue
+        if not _alone(y, parts, i, j, q[3], cut, [o for o in alike if o is not q]):
             continue
         mask = np.zeros(n, dtype=bool)
         for o in like:
@@ -562,6 +581,9 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick
             lone &= (jumps_at < o[1] - o[4] - 2) | (jumps_at > o[2] + o[4] + 3)
         if int(lone.sum()) > (MANY if brief else LEVELS):
             continue
+        w = _beside(q[2] - q[1] + 1, n)
+        if cut and np.any(((jumps_at[lone] >= q[1] - w) & (jumps_at[lone] < q[1])) | ((jumps_at[lone] > q[2] + 1) & (jumps_at[lone] <= q[2] + 1 + w))):
+            continue                                         # a level that changed for good right beside it: one thing with it
         for p in jumps_at[lone]:
             mask[max(0, p - 2):p + 2] = True
         # what each sample is off the two beside it: nothing on a smooth line or wave, everywhere on a busy signal
@@ -572,13 +594,8 @@ def _news(y: np.ndarray, parts: List[np.ndarray], out: List[Found], sharp, quick
             count += int((off & ~mask[c + 1:c + 1 + len(off)]).sum())
         if count > BUSY * n:
             continue
-        others = np.zeros(n, dtype=bool)                     # (a larger one beside it is no other: it is what this one is left of)
-        for o in alike:
-            others[max(0, o[1] - 1):o[2] + 2] = True
-        others[max(0, i - 1):j + 2] = False
-        if not _alone(y, parts, i, j, q[3], cut, others):
-            continue
         news.append((q, alike, times))
+        settled |= set(alike)
     # one of them is news: the others are the same thing, whatever each would be by itself
     said: List[Dict[str, Any]] = []
     kept: Set[Tuple[int, int]] = set()

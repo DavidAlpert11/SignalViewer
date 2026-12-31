@@ -131,7 +131,8 @@ def _found(store, rid: str, lang: str = "en") -> Dict[str, Any]:
         first = tied["links"][0] if not tied["chain"] else next(q for q in tied["links"] if q["a"] == tied["chain"][0] and q["b"] == tied["chain"][1])
         src = next(c for c in tied["gaps"] if c["id"] == first["a"])
         e = next((x for x in reversed(src["episodes"]) if x["t0"] <= first["t"][0] + 1e-6), src["episodes"][0])
-        others = sum(1 for q in kept if q["id"] not in (first["a"], first["b"]))         # (the two it speaks of are said already)
+        said_ = {first["a"], first["b"], *tied["chain"]}
+        others = sum(1 for q in kept if q["id"] not in said_)         # (those it speaks of are said already)
         more = (w["more1"] if others == 1 else w["more"].format(n=others)) + " " if others else ""
         return {**out, "head": tied["head"], "lead": tied["lead"] + " " + more + looked, "brief": tied["lead"] + (" " + more).rstrip(), "t0": e["t0"], "t1": max(e["t1"], first["t"][0]),
                 "signal": (src["signals"] or [None])[-1], "tied": True, "short": tied["head"].rstrip(".")}
