@@ -24,6 +24,8 @@ SIDES = ((1, 1), (1, 4), (1, 16), (1, 32), (3, 2), (3, 4), (3, 8), (3, 16))     
 BOXES = (1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48)
 LONGEST = 0.2               # of the recording: more is how it was then, not an event
 MANY = 3                    # the like of it more often than this: how the signal works
+BAR = 2.1                   # spreads over what noise alone reaches
+BUSY = 0.01                 # of the samples: a signal that leaves its neighbours this far this often is moving, not failing
 LIKE = 0.6                  # "the like of it": this much of its size
 BLOCK = 1 << 17             # samples worked at once: the memory does not grow with the recording
 SAMPLE = (20, 10_000)       # the stretches the choice of a prediction is made on, in a long recording
@@ -208,7 +210,7 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
         return []
     k, size = SAMPLE
     parts = [y] if n <= k * size else [y[a:a + size] for a in np.linspace(0, n - size, k).astype(int)]
-    bar = math.sqrt(2 * math.log(n)) + 1.6                    # noise alone, over every place and length, stays under it
+    bar = math.sqrt(2 * math.log(n)) + BAR                    # noise alone, over every place and length, stays under it
     longest = int(LONGEST * n)
     found: List[Tuple[float, int, int, float, int]] = []     # (spreads, first, last, size, how far its prediction looked)
     jumps_at, jumps = np.zeros(0, int), np.zeros(0)
@@ -273,5 +275,13 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
                 away &= (jumps_at < o[1] - o[4] - 2) | (jumps_at > o[2] + o[4] + 3)
         return int(np.sum(away))
 
+    # what each sample is off the two beside it: nothing on a smooth line or wave, everywhere on a busy signal
+    beside = np.abs(y[1:-1] - 0.5 * (y[:-2] + y[2:]))
+
+    def busy(q) -> bool:
+        a, b = max(0, q[1] - q[4] - 2), q[2] + q[4] + 2
+        far = beside >= 0.5 * q[3]
+        return float(far.sum() - far[a:b].sum()) > BUSY * n
+
     return [{"z": q[0], "i": q[1], "j": q[2], "step": q[3]} for q in out
-            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= MANY and lone(q) < 2]
+            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= MANY and lone(q) < 2 and not busy(q)]

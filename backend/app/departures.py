@@ -790,7 +790,9 @@ def _checks(m: _Maker) -> None:
         if f["level"] not in ("error", "warning") or f["code"] in SKIP:
             continue
         sigs = [s for s in f.get("signals") or [] if s]
-        if f["code"] == "oscillation" and set(sigs) <= loops:      # a swing that was commanded, and its answer: judged against each other
+        # a swing that was commanded, and its answer, are judged against each other; one that is the same all along is what
+        # the signal is, not what stands out in it (Checks still lists it)
+        if f["code"] == "oscillation" and (set(sigs) <= loops or (f.get("vals") or {}).get("steady")):
             continue
         if sigs and set(sigs) & said and f["level"] != "error":
             continue
@@ -803,7 +805,6 @@ def _checks(m: _Maker) -> None:
         a, b = (sp[0][0], sp[0][1]) if sp else (t, t)
         text = sentence(f, m.lang)
         m.add("check:%s:%s" % (f["code"], ",".join(sigs)), "check", text, [m.when(None, None, t) if t is not None else ""], text, times, a, b, t, "" if size is None else num(size), sigs, stage="recording",
-              # a swing that goes on all along is how the signal is, not a departure from it: said last
               share=0.0, level="info" if f["code"] == "oscillation" else f["level"])
 
 

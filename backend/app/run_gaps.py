@@ -131,7 +131,8 @@ def channels(store, rid: str) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
     for f in store.overview(rid)["flags"]:
         if f["signal"] not in orders and f["signal"] not in judged:
             flags.setdefault((f["kind"], f["signal"]), []).append(f)
-    for (kind, sig), fs in flags.items():
+    # (of two that begin together the first asked leads: a limit reached or a value frozen says more than a level left)
+    for (kind, sig), fs in sorted(flags.items(), key=lambda x: x[0][0] in ("dip", "spike")):
         e = np.zeros(len(g))
         for f in fs:
             e[(g >= f["a"] - (g[1] - g[0])) & (g <= f["b"] + (g[1] - g[0]))] = 1.0
@@ -396,7 +397,8 @@ def run_gaps(store, rid: str, lang: str = "en") -> Dict[str, Any]:
     told = [s for s in gaps.story(ch, found) if any(by[q["b"]]["kind"] in ("loop", "nav") for q in s["then"])]
     if told:
         best = max(told, key=lambda s: (len(s["then"]), s["then"][0]["n"]))
-        chain = best["then"]
+        # of what followed the first, what left its command leads the sentence: a level that went with it is said after
+        chain = sorted(best["then"], key=lambda x: (x["a"] != best["first"], by[x["b"]]["kind"] not in ("loop", "nav")))
         q = chain[0]
         m = q["n"] + q["alone"]
         lag = q["lag"]

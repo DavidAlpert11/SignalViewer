@@ -150,8 +150,33 @@ def oscillation(name: str, t: np.ndarray, y: np.ndarray, o: Dict[str, float] = D
     amp = float(np.std(v)) * size * 2 * np.sqrt(2) * np.sqrt(share)  # peak-to-peak of the sine that carries that share
     if share < o["anyOsc"] / 100 or amp < 0.05 * span(y):
         return None
-    return _result("oscillation", "warning", {"sig": name, "hz": _r(float(f[k])), "pp": _r(amp), "pct": round(100 * share), "u": _unit_words(name)},
-                   float(t[0]), [[float(t[0]), float(t[-1])]], [name])
+    since = changed(g - g[0], v, float(f[k]))
+    return _result("oscillation", "warning", {"sig": name, "hz": _r(float(f[k])), "pp": _r(amp), "pct": round(100 * share), "u": _unit_words(name),
+                                              **({"steady": 1} if since is None else {})},
+                   float(t[0]) + (since or 0.0), [[float(t[0]) + (since or 0.0), float(t[-1])]], [name])
+
+
+def changed(t: np.ndarray, v: np.ndarray, hz: float) -> Optional[float]:
+    """Is the swing at `hz` the same all along? None: it is - that is what the signal is, no news. Else the start of the first
+    part where it is another size than at first: where it begins, ends, grows or falls. `t` from 0, evenly spaced."""
+    parts = int(min(12, t[-1] * hz / 2))                    # two cycles at least say a swing's size
+    if parts < 4:
+        return None
+    size = []
+    for u, w in zip(np.array_split(t, parts), np.array_split(v, parts)):
+        x = np.c_[np.sin(2 * np.pi * hz * u), np.cos(2 * np.pi * hz * u), np.ones(len(u)), u - u[0]]
+        c = np.linalg.lstsq(x, w, rcond=None)[0]
+        size.append(float(np.hypot(c[0], c[1])))
+    usual = float(np.median(size))
+    # two parts in a row: one alone is a knock in it, which is another finder's
+    off = [s > 2.0 * usual or s < 0.5 * usual for s in size]
+    both = [a and b for a, b in zip(off, off[1:])]
+    if not any(both):
+        return None
+    k = both.index(True)
+    if k == 0:                                              # it was so from the start: news where it stopped being so
+        k = next((i for i, o in enumerate(off) if not o), 0)
+    return float(t[-1]) * k / parts
 
 
 def commanded(t: np.ndarray, y: np.ndarray, hz: float) -> bool:
