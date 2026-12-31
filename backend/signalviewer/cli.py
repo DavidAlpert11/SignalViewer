@@ -661,6 +661,7 @@ def cmd_report(a) -> int:
         # files together when the template has several slots (its text names them), else one per file
         a.doc_text, a.doc_slots = text, len(t.get("slots") or [])
         a.doc_name = str(t.get("name", "report")).lstrip("@")
+        a.doc_shapes = t.get("shapes")
         return _report_doc(a)
     files = [f for pat in a.files for f in (sorted(glob.glob(pat)) or [pat])]    # Windows shells do not expand *
     res = batch_reports(a.template, files, a.out, a.format or "html", a.lang, a.theme, a.title,
@@ -709,12 +710,23 @@ def _group_target(paths) -> str:
     return os.path.join(os.path.dirname(paths[0]), (stem_of(paths) or "recording") + ".csv")
 
 
+def _kept_shapes(checks, paths, own) -> dict:
+    """The shapes a report's like() may name: the recordings' checks files', and the template's own over them."""
+    shapes: dict = {}
+    for cf in filter(None, (checks.checks_file_for(os.path.abspath(p)) for p in paths)):
+        try:
+            shapes.update({c["like"]: c["_shape"] for c in checks.load_checks(cf) if c.get("_shape")})
+        except checks.ChecksError as e:
+            print(f"warning: {e}", file=sys.stderr)
+    return {**shapes, **(own or {})}
+
+
 def _report_doc(a) -> int:
     """1.50: `report --auto` / `--doc FILE.md`. --out with .html / .pdf / .docx: ONE report of all the files (several
     runs are compared in it); --out a folder: one report per file. Exit 1 when a file cannot be read or a report
     fails; what a written report could not fill is listed on stderr (and said in its place in the report)."""
     import contextlib
-    from app import autoreport
+    from app import autoreport, checks
     from app.batch import _target
     from app.store import Store
     from svcore.summary import folder_files
@@ -777,6 +789,7 @@ def _report_doc(a) -> int:
                     if "g%d" % k in store.runs:
                         print(f"joined into one recording \"{g['name']}\": " + ", ".join(store.get(i).name for i in g["ids"]), file=sys.stderr)
                 rids = store.collapse_groups(rids)
+            store.shapes.update(_kept_shapes(checks, paths, getattr(a, "doc_shapes", None)))     # a like() in the text finds them
             res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck, sweeps,
                                        getattr(a, "profile", None) or "", getattr(a, "against", None) or ""))
             print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)
@@ -899,7 +912,7 @@ def cmd_check(a) -> int:
                     results.append({"file": f, "error": msg, "results": [{"name": "(checks file)", "status": "error", "message": msg}]})
                     continue
                 r = run_checks(f, load_checks(own))
-                if not any(x["status"] in ("pass", "fail") for x in r["results"]):
+                if not any(x["status"] in ("pass", "fail") or x.get("kind") == "places" for x in r["results"]):
                     # C1: as the app's Checks reads it - a file that judges nothing here was made for other recordings
                     msg = (f"{os.path.basename(own)} judges nothing in {os.path.basename(f)} (made for other recordings: "
                            f"none of its checks could be made here) - give --checks, or keep <name>.checks.json beside it")

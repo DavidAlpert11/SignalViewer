@@ -161,6 +161,8 @@ export interface UiSlice {
    *  full height, ] / [ step through it), and the editor (a condition's id, or "new" with a draft). */
   condResults: Record<string, Record<string, CondResult>>;
   condFocus: string | null;
+  /** "Where else does it look like this?": what was marked and what was found (whereElse.ts); not saved */
+  whereElse: import("../../whereElse").WhereElse | null;
   condEdit: { id: string; draft?: { name?: string; text?: string } } | null;
   /** Investigation step 4: "What changed?" around this span (the panel shows it), and the first-change
    *  moments drawn as dashed lines on the plots (signal id -> time). */
@@ -430,6 +432,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
   timeAxisFor: null,
   condResults: {},
   condFocus: null,
+  whereElse: null,
   condEdit: null,
   whatChanged: null,
   parted: null,

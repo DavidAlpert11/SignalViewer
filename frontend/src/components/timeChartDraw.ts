@@ -20,7 +20,7 @@ export function laneCss(plotH: number, n: number): number {
 }
 
 /** A named condition shown on the plot: its stretches, its colour, whether it is the one in focus. */
-interface CondMark { color: string; focus: boolean; iv: [number, number][] }
+interface CondMark { color: string; focus: boolean; iv: [number, number][]; /** a light shade over the whole height, no strip */ wash?: boolean }
 /** "What changed?": where a signal of the plot first left its usual range. */
 interface ChangeMark { t: number; color: string }
 /** An event of a log or a note (t2: a note over a time range). */
@@ -47,13 +47,13 @@ export function drawCondsOn(u: uPlot, list: CondMark[], changes: ChangeMark[]): 
   ctx.beginPath(); ctx.rect(left, top, width, height); ctx.clip();
   let k = 0;
   for (const c of list) {
-    const row = c.focus ? -1 : k++;
+    const row = c.focus || c.wash ? -1 : k++;
     for (const [a, b] of c.iv) {
       if (b < x0 || a > x1) continue;
       const xa = Math.max(left, u.valToPos(a, "x", true)), xb = Math.min(left + width, Math.max(u.valToPos(b, "x", true), u.valToPos(a, "x", true) + 2 * d));
       ctx.fillStyle = c.color;
       if (row < 0) {
-        ctx.globalAlpha = 0.13; ctx.fillRect(xa, top, xb - xa, height);
+        ctx.globalAlpha = c.wash ? 0.1 : 0.2; ctx.fillRect(xa, top, xb - xa, height);
         ctx.globalAlpha = 0.9; ctx.fillRect(xa, top, xb - xa, 3 * d);
       } else {
         ctx.globalAlpha = 0.85; ctx.fillRect(xa, top + row * 5 * d, xb - xa, 4 * d);

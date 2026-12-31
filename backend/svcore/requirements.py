@@ -16,6 +16,8 @@ window is the target):
     rate      {"max": 50}                            |dy/dt| at most `max` (units per second)
     track     {"ref": "Cmd", "abs": 0.5, "pct": 2}    |y - ref| within max(abs, pct % of |ref|) at every sample
     order     {"first": {"signal": "A", "above": 1}, "then": {"signal": "B", "below": 0}}   A's moment before B's
+    places    {"like": "name", "at_most": 0} (or "at_least": 3)   places that look like a kept shape (svcore/shape.py);
+                                                     value = how many
 
 Numbers are computed on every sample (CLAUDE.md: nothing left out). Messages are for an engineer in the field:
 what was measured, against what, when."""
@@ -23,9 +25,10 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
+from svcore import shape as sh
 from svcore.docfields import format_value
 
-KINDS = ("range", "settle", "overshoot", "rise", "sserror", "rate", "track", "order")
+KINDS = ("range", "settle", "overshoot", "rise", "sserror", "rate", "track", "order", "places")
 
 
 class RequirementError(ValueError):
@@ -200,6 +203,34 @@ def order(ta: Optional[float], tb: Optional[float], a: str, b: str) -> Dict[str,
                     + ("" if ok else f" - {b} came first"))
 
 
+def places(t, y, shape: Dict[str, Any], name: str, at_most: Optional[int] = None, at_least: Optional[int] = None,
+           unit: Optional[str] = None) -> Dict[str, Any]:
+    """How many places look like a kept shape - a count, never a certainty. All the data or no pass: where the answer
+    could change with what was not looked at (ShapeError: not evaluated), it is not given."""
+    found = sh.find(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64), shape,
+                    float(shape.get("r") or sh.DEFAULT_R), unit=unit)
+    n = len(found.places)
+    over = at_most is not None and n > at_most
+    under = at_least is not None and n < at_least
+    wanted = [f"at most {at_most}"] if at_most is not None else []
+    wanted += [f"at least {at_least}"] if at_least is not None else []
+    said = f'{n} {"place" if n == 1 else "places"} like "{name}" ({", ".join(wanted)})'
+    first = min((p[0] for p in found.places), default=None)
+    if first is not None:
+        said += f", the first at {_f(first)} s"
+    big = max((p[3] for p in found.places), default=0.0)
+    if big >= 1.5:
+        said += f"; larger than the one kept: x{float(f'{big:.2g}'):g}"
+    said += f"; smaller than 1/{sh.AMPLITUDE:g} of it is not counted"
+    # missing data can only hide places: more than allowed is a fail anyway, "at least" already met stays met
+    if found.missed and not over and (under or at_most is not None):
+        raise sh.ShapeError("gaps", f"{said}; {_f(found.missed)} s of missing data were not looked at")
+    if found.missed:
+        said += f"; {_f(found.missed)} s of missing data were not looked at"
+    limit = at_most if at_most is not None and (over or at_least is None) else at_least
+    return _verdict(not (over or under), n, float(limit or 0), first, said)
+
+
 def validate(c: Dict[str, Any]) -> Optional[str]:
     """What is missing in a requirement, said for the checks file - or None."""
     kind = c.get("kind", "range")
@@ -221,14 +252,20 @@ def validate(c: Dict[str, Any]) -> Optional[str]:
             m = c.get(k)
             if not isinstance(m, dict) or not m.get("signal") or not any(x in m for x in ("above", "below", "equals")):
                 return f'"order": "{k}" needs "signal" and one of "above", "below", "equals"'
+    if kind == "places":
+        if not c.get("like"):
+            return '"places" needs "like" (the name of a kept shape)'
+        wanted = [c.get(k) for k in ("at_most", "at_least") if c.get(k) is not None]
+        if not wanted or not all(isinstance(v, int) and v >= 0 for v in wanted):
+            return '"places" needs "at_most" or "at_least" (a whole number)'
     if kind == "range" and c.get("lo") is None and c.get("hi") is None:
         return 'neither "lo" nor "hi"'
     return None
 
 
-def judge(c: Dict[str, Any], t, y, target: Optional[float] = None, ref=None) -> Dict[str, Any]:
+def judge(c: Dict[str, Any], t, y, target: Optional[float] = None, ref=None, unit: Optional[str] = None) -> Dict[str, Any]:
     """One requirement on one window's samples. target: already resolved (a number, or the ref's final value);
-    ref: (t, y) of the reference signal for "track"."""
+    ref: (t, y) of the reference signal for "track"; unit: the signal's, for "places"."""
     kind = c.get("kind", "range")
     if kind == "settle":
         assert target is not None
@@ -247,6 +284,10 @@ def judge(c: Dict[str, Any], t, y, target: Optional[float] = None, ref=None) -> 
     if kind == "sserror":
         assert target is not None
         return sserror(t, y, target, float(c["max"]), float(c.get("last", 1.0)))
+    if kind == "places":
+        if not c.get("_shape"):
+            raise RequirementError(f'there is no kept shape named "{c.get("like")}"')
+        return places(t, y, c["_shape"], c["like"], c.get("at_most"), c.get("at_least"), unit)
     if kind == "rate":
         return rate(t, y, float(c["max"]))
     if kind == "track":

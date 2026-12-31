@@ -10,6 +10,7 @@ import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { FindingsDock } from "./StartCard";
 import { findingText, plotFinding } from "./HealthRow";
+import { shownPlaces } from "../whereElse";
 import { openMenu } from "./Overlays";
 import TrailRow from "./TrailRow";
 
@@ -50,6 +51,7 @@ export default function Timeline() {
   const open = useApp((s) => s.timelineOpen);
   const logs = useApp((s) => s.logs);
   const notes = useApp((s) => s.ws.notes);
+  const whereElse = useApp((s) => s.whereElse);
   const trackRef = useRef<HTMLDivElement>(null);
   const raf = useRef(0);
   const ext = useMemo(() => recordingExtent(runs), [runs]);
@@ -82,8 +84,9 @@ export default function Timeline() {
       }
     }
     for (const n of notes ?? []) out.push({ t: n.t, text: n.text, level: "note" });
+    for (const p of whereElse ? shownPlaces(whereElse) : []) out.push({ t: p.a, text: t("weMark"), level: "place" });
     return out;
-  }, [data, logs, notes]);
+  }, [data, logs, notes, whereElse, t]);
 
   // R3: the active plot's first line, faint behind the track (its shape over the whole recording), and
   // what the plots show as a window on the track - dragged to move along, its edges pulled to zoom

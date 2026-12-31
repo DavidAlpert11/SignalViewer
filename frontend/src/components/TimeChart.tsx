@@ -1,4 +1,5 @@
 import { drawn } from "../i18n/drawn";
+import { shownPlaces } from "../whereElse";
 import { countRender } from "../perf";
 import { momentFull, stretchText } from "../moment";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +12,6 @@ import { fmtNum, translate } from "../i18n";
 import { plotSignalUnit, signalUnit, turnIn } from "../units";
 import { timeUnitOf } from "../timeAxis";
 import { DASH, fade, lineLook, setpointPairs, setpointsIn } from "../desired";
-import { spanFallback } from "../spanActions";
 import { drawCondsOn, drawLogMarksOn, drawStatesOn, laneCss, laneRows, type StateMarks } from "./timeChartDraw";
 import { axisStyle, tickValues, timeTicks, xAxisSize, dpr, DRAG_UNI_MIN, dragUni, flag, ink, PLOT_THEME, PREVIEW_DASH, publishXView, reportGutter, uiScale, useGutter, useSize, WHEEL_GESTURE_MS, wheelPixels, wheelZoom, turnSeen, valueAt, zeroWith } from "./chartUtil";
 import { PRESENTER_LINE, shownScale } from "../presenter";
@@ -133,12 +133,13 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
   const statesRef = useRef(states);
   statesRef.current = states;
   // named conditions shown on this plot: their stretches in the files this plot draws from
-  const condRef = useRef<{ color: string; focus: boolean; iv: [number, number][] }[]>([]);
+  const condRef = useRef<{ color: string; focus: boolean; iv: [number, number][]; wash?: boolean }[]>([]);
   const conditions = useApp((s) => s.ws.conditions);
   const condResults = useApp((s) => s.condResults);
   const autoMarks = useApp((s) => s.autoMarks);
   const autoShade = useApp((s) => s.autoEvents.shade);
   const condFocus = useApp((s) => s.condFocus);
+  const whereElse = useApp((s) => s.whereElse);
   const stripSel = useApp((s) => s.stripSel);
   const changeMarks = useApp((s) => s.changeMarks);
   const changeRef = useRef<{ t: number; color: string }[]>([]);
@@ -673,6 +674,15 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       (e as MouseEvent & { svTime?: number }).svTime = u.posToVal(e.clientX - rect.left, "x");
       const lane = laneAt(e);                          // a lane's own menu: where it is shown (PlotView)
       if (lane) (e as MouseEvent & { svLane?: string }).svLane = laneFrom.get(lane.sig) ?? lane.sig;
+      // the line under the pointer (within 10 px at this moment): "Where else…" asks about it
+      const i = u.posToIdx(e.clientX - rect.left), y = e.clientY - rect.top;
+      let near = 10;
+      alignedRef.current?.sigs.forEach((s, k) => {
+        const v = u.data[k + 1]?.[i];
+        if (s.state || v === null || v === undefined) return;
+        const d = Math.abs(u.valToPos(v as number, u.series[k + 1].scale!) - y);
+        if (d < near) { near = d; (e as MouseEvent & { svSig?: string }).svSig = s.sig; }
+      });
     };
     u.over.addEventListener("contextmenu", onCtx);
     host.addEventListener("wheel", onWheel, { passive: false });
@@ -886,9 +896,16 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
       else if (err.length) condRef.current = [...condRef.current, { color: PLOT_THEME[theme].amber, focus: false, iv: err }];
       if (!pairs.length && setpointPairs(sigIds).length) for (const rid of rids) if (!autoMarks[rid]) void import("../autoEvents").then((m) => m.autoEventsOf(rid));
     }
+    // Where else: every place shaded, the one stepped to more
+    if (whereElse?.places) {
+      const places = shownPlaces(whereElse).filter((p) => rids.has(p.rid));
+      const now = shownPlaces(whereElse)[whereElse.at];
+      condRef.current = [...condRef.current, { color: PLOT_THEME[theme].amber, focus: false, wash: true, iv: places.filter((p) => p !== now).map((p) => [p.a, p.b] as [number, number]) },
+        ...(now && rids.has(now.rid) ? [{ color: PLOT_THEME[theme].amber, focus: true, iv: [[now.a, now.b] as [number, number]] }] : [])];
+    }
     uRef.current?.redraw(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme, runs]);
+  }, [conditions, condResults, condFocus, stripSel, sigIds.join("|"), autoMarks, autoShade, theme, runs, whereElse]);
   useEffect(() => {
     changeRef.current = changeMarks ? plot.signals.filter((s) => changeMarks[s.sig] !== undefined).map((s) => ({ t: changeMarks[s.sig], color: s.color })) : [];
     uRef.current?.redraw(false);
@@ -923,41 +940,6 @@ export default function TimeChart({ tab, plot, index, onLoading, previewOnly }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [yZoom?.[0], yZoom?.[1]]);
 
-  // "Find similar" (spanActions.ts) without the server's answer: this plot's first line, above (or below) half way
-  // from its level before the span to its peak inside it
-  const findSimilarHere = (a: number, b: number) => {
-    const u = uRef.current;
-    if (!u) return;
-    const w = b - a;
-    const xs = u.data[0] as number[];
-    const drawn = alignedRef.current?.sigs ?? [];          // the drawn order (setpoints last), as u.data
-    const k = drawn.findIndex((x) => !x.state);
-    const ps = drawn[k];
-    const draft: { name?: string; text?: string } = {};
-    if (ps) {
-      const ys = u.data[k + 1] as (number | null)[];
-      const inside: number[] = [], before: number[] = [];
-      xs.forEach((x, i) => { const v = ys?.[i]; if (v === null || v === undefined || !Number.isFinite(v)) return;
-        if (x >= a && x <= b) inside.push(v); else if (x >= a - w && x < a) before.push(v); });
-      const name = ps.sig.slice(ps.sig.indexOf("/") + 1);
-      const ref = /^[A-Za-z_][\w.]*$/.test(name) ? name : `{${name}}`;
-      if (inside.length) {
-        const base = before.length ? before.reduce((p, q) => p + q, 0) / before.length : Math.min(...inside);
-        const hi = Math.max(...inside), lo = Math.min(...inside);
-        const up = hi - base >= base - lo;
-        const th = up ? base + (hi - base) / 2 : base - (base - lo) / 2;
-        draft.text = `${ref} ${up ? ">" : "<"} ${Number(th.toPrecision(4))}`;
-      } else draft.text = `${ref} > `;
-      draft.name = `${name} ${draft.text.includes(">") ? "↑" : "↓"}`;
-    }
-    useApp.setState({ panel: "investigate", condEdit: { id: "new", draft } });
-  };
-
-  useEffect(() => {
-    if (previewOnly || index < 0) return;
-    spanFallback.set(plot.id, findSimilarHere);
-    return () => { spanFallback.delete(plot.id); };
-  });
   return (
     <div className="plot-canvas" ref={wrapRef}>
       {aligned && aligned.infinite > 0 && (

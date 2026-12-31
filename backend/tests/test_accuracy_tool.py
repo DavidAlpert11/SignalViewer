@@ -43,10 +43,10 @@ def test_quick_runs_two_cheap_rows():
         assert any(line.startswith(row) and " - pass" in line for line in got.stdout.splitlines()), got.stdout
 
 
-def test_a_row_that_is_not_built_does_not_pass():
-    got = _run("--rows", "14")
-    assert got.returncode == 1
-    assert "NOT BUILT" in got.stdout
+def test_a_row_that_is_not_built_does_not_pass(monkeypatch, capsys):
+    monkeypatch.setitem(accuracy.ROWS, "14", (accuracy.ROWS["14"][0], None))        # (every row is built: one made not)
+    assert accuracy.main(["--rows", "14"]) == 1
+    assert "NOT BUILT" in capsys.readouterr().out
 
 
 def test_results_are_added_under_the_heading_and_earlier_ones_stay(tmp_path):

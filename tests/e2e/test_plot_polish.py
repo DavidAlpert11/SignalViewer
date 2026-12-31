@@ -10,18 +10,18 @@ from test_features import S, _csv, env, menu_item, open_files, pg, sig  # noqa: 
 
 def test_the_span_actions_are_in_the_plots_menus(pg):
     """CC4: no bar of its own - with two cursors, the plot's ⋯ menu and its right-click menu start with the span's
-    Note / Find similar / What changed?; with one cursor they are not there."""
+    Note / What changed? / Where else; with one cursor they are not there."""
     open_files(pg, "run_a.csv")
     sig(pg, "Speed").click()
     pg.locator(".plot.active .plot-more").click()
-    assert pg.locator(".menu.ctx button", has_text="Find similar").count() == 0      # no span yet
+    assert pg.locator(".menu.ctx button", has_text="Where else").count() == 0      # no span yet
     pg.keyboard.press("Escape")
     pg.keyboard.press("d")                                         # two cursors
     pg.wait_for_function("window.__sv.state().cursor.dual && window.__sv.state().cursor.t2 !== null")
     assert pg.locator(".sel-bar").count() == 0
     pg.locator(".plot.active .plot-more").click()
-    first = pg.locator(".menu.ctx:not(.sub) [role^=menuitem]").all_inner_texts()[:3]   # (DS2: under the span's heading)
-    assert ["Note" in first[0], "What changed?" in first[1], "Analyse the span" in first[2]] == [True, True, True]   # H: Find similar is in the last
+    first = pg.locator(".menu.ctx:not(.sub) [role^=menuitem]").all_inner_texts()[:4]   # (DS2: under the span's heading)
+    assert ["Note" in first[0], "What changed?" in first[1], "Where else" in first[2], "Analyse the span" in first[3]] == [True] * 4
     pg.keyboard.press("Escape")
     pg.locator(".plot.active .plot-body").click(button="right", position={"x": 150, "y": 60})
     assert "What changed?" in pg.locator(".menu.ctx:not(.sub) [role^=menuitem]").all_inner_texts()[1]

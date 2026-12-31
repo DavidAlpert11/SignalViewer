@@ -1,5 +1,5 @@
 ---
-description: "Find what went wrong: three runs of one quadcopter mission, the roll leaves its command in one of them - What changed?, Find similar, the runs ranked against each other, the Runs matrix and the written report, with a known answer."
+description: "Find what went wrong: three runs of one quadcopter mission, the roll leaves its command in one of them - What changed?, Where else, the runs ranked against each other, the Runs matrix and the written report, with a known answer."
 ---
 
 # A fault in one of three flights
@@ -49,7 +49,7 @@ The layout brings the two conditions: the **Runs matrix** (Investigate panel) co
    left their usual level, in time order - Wind, Vibe_Z, Motor3, Roll - in the heavy run alone; *Compare with ▾* puts
    another run's answer beside each.
 2. **Runs matrix** - a row per run, a column per condition: the heavy run 3 and 3, the others 0. Click a 3: the run at its
-   first stretch. (*Find similar*, in a plot's menu, writes such a condition from the cursors by itself.)
+   first stretch. (*Where else does it look like this?*, between two cursors, finds the other bumps from one and can keep it as such a condition.)
 3. **Open the report** - the written report: the three runs in numbers, commanded against actual (`[[tracking roll]]`),
    the runs compared with the good one and their differences ranked (`[[differences]]`), what sets the bad run apart
    (`[[runs max Motor3 > 1990]]`), the order of events plotted around the first gust, the investigation (your
@@ -58,7 +58,7 @@ The layout brings the two conditions: the **Runs matrix** (Investigate panel) co
 ## Try it on your own data
 
 Open two runs or more of one test - a good one beside the one that went wrong. Two cursors around the moment →
-**What changed?**; a condition (*Find similar*) → the **Runs matrix** counts it in every run; the report's
+**What changed?**; a condition (or *Where else* ▸ *Keep as a check*) → the **Runs matrix** counts it in every run; the report's
 `[[differences]]` ranks every shared signal against a baseline and `[[runs max X > limit]]` asks what the different
 runs have in common. Save a template: it keeps the conditions, so the next run is counted the moment it opens.
 

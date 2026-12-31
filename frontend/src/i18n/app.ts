@@ -52,7 +52,6 @@ export const en = {
   rpConclusion: "Conclusion: {text}",
   rpNoConclusion: "Conclusion: not written yet",
   selNote: "Note on this span…",
-  selFindSimilar: "Find similar",
   selWhatChanged: "What changed?",
   theme: "Theme",
   light: "Light",

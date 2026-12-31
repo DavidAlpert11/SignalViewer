@@ -2,6 +2,7 @@
    command's line - *Start from* while there is no argument (whole lines for the usual cases), then one *Insert* menu: the
    usual arguments not in the line yet, and each {{...}} alone; another study's set-up and a pasted line at its end. Each is
    one edit of the study (one Undo). What they become is seen in run 1, under the line. The logic is sweeps/commandPresets.ts. */
+import { flushSync } from "react-dom";
 import { useT, type TKey } from "../../i18n";
 import { useApp, type MenuItem } from "../../store";
 import { applyPreset, inLine, insertArg, insertAt, insertItems, presets, readyArgs, type InsertItem, type Preset } from "../../sweeps/commandPresets";
@@ -12,17 +13,22 @@ import { useSweeps } from "../../sweeps/state";
 import { editStudy, useStudyPanel } from "../../sweeps/studyStore";
 
 const field = (): HTMLTextAreaElement | null => document.querySelector<HTMLTextAreaElement>(".sw-run .su-command");
-/** The command field focused with this selection - after the edit has redrawn it. */
-const select = (a: number, b: number): void => { window.setTimeout(() => { const el = field(); el?.focus(); el?.setSelectionRange(a, b); }, 40); };
-/** The program's field focused, its text selected: typing replaces it. */
-const selectProgram = (): void => { window.setTimeout(() => { const el = document.querySelector<HTMLInputElement>(".sw-run .su-program"); el?.focus(); el?.select(); }, 40); };
+/** An edit, then at once - the screen redrawn - the caret where it left it. Never later by a timer: on a slow computer the timer fired
+ *  after the caret was already put elsewhere (or another field typed in), and took it back. */
+const editThen = (edit: () => void, sel: string, place: (el: HTMLInputElement | HTMLTextAreaElement) => void): void => {
+  flushSync(edit);
+  const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(sel);
+  el?.focus();
+  if (el) place(el);
+};
 const now = () => useStudyPanel.getState().study!;
 
 /** A ready line taken, around the program there is; none yet: its name is what is left to give. */
 const takePreset = (p: Preset): void => {
   const had = !!splitProgram(now().launcher?.submit ?? []).program.length;
-  editStudy((x) => applyPreset(x, p));
-  if (!had) selectProgram();
+  const edit = () => editStudy((x) => applyPreset(x, p));
+  if (had) edit();
+  else editThen(edit, ".sw-run .su-program", (el) => el.select());       // typing replaces the preset's own name
 };
 
 /** caret: where the caret was when the command field was left (null: never in it) - where an argument goes;
@@ -35,9 +41,8 @@ export function InsertRow({ caret, onCaret }: { caret: () => [number, number] | 
   const rest = restText(study);
   const put = (piece: string, how: typeof insertAt) => {
     const x = how(field()?.value ?? restText(now()), piece, caret()?.[0] ?? null, caret()?.[1] ?? null);
-    editStudy((y) => setRest(y, x.text));
+    editThen(() => editStudy((y) => setRest(y, x.text)), ".sw-run .su-command", (el) => el.setSelectionRange(x.caret, x.caret));
     onCaret([x.caret, x.caret]);
-    select(x.caret, x.caret);
   };
   const row = (x: InsertItem): MenuItem => ({ label: x.column ? t("suInsValue", { n: x.name }) : t(`suIns_${x.name}` as TKey), keys: `{{${x.name}}}`, run: () => put(`{{${x.name}}}`, insertAt) });
   // a menu under its button (the click's own place would cover the button)

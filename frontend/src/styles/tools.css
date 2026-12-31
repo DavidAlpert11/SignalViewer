@@ -308,6 +308,7 @@ input.fx-input { width: 100%; }
   clip-path: polygon(50% 0, 100% 100%, 0 100%); background: var(--amber); }
 .tl-event.error { background: var(--danger); }
 .tl-event.note { background: var(--info); }
+.tl-event.place { background: var(--select); }
 .tl-event:hover, .tl-event:focus-visible { transform: scale(1.4); outline: none; }
 .tl-clock { flex: none; font-variant-numeric: tabular-nums; font-size: var(--fs-m); direction: ltr; unicode-bidi: isolate; min-width: 92px; text-align: center; }
 .tl-window { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; }
@@ -320,3 +321,12 @@ th .th-unit { text-transform: none; letter-spacing: 0; }
 /* NC2-A: what the template saves and what it leaves, beside its Save */
 .tpl-says { margin: var(--sp-2) 0; color: var(--ink); }
 .tpl-says.part { border-inline-start: 3px solid var(--amber); padding-inline-start: 8px; }
+
+/* Where else does it look like this? (WhereElseBar): one line over the plots */
+.we-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.we-step, .we-slider, .we-form, .we-form label { display: inline-flex; align-items: center; gap: 6px; }
+.we-form { flex-wrap: wrap; gap: 10px; }
+.we-at { min-width: 4.5em; text-align: center; }
+.we-name { width: 14em; }
+.we-n { width: 5em; }
+.we-close { margin-inline-start: auto; }

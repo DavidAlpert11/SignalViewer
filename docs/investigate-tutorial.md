@@ -31,27 +31,30 @@ the same *What changed?* answers where they parted: [Two runs: why do they diffe
 ## 2. Name it
 
 3. Press `d` (two cursors) and put them around the first bump (about 38.4 – 39.3 s).
-4. Right-click the plot (or open its ⋯) ▸ *Analyse the span* ▸ **Find similar**. The Investigate panel opens with a condition
-   already written from your selection, on the signal most unusual inside it (whichever plot is
-   active): `Roll > 9.86` or so. Write it plainly instead: `abs(Roll - DesRoll) > 5`, name it *Roll error*. The count shows while you type:
-   **3 stretches** (all in the heavy run - hover the count: 0 in the light one).
-5. **Save**. The stretches are shaded on the plots. Click the name, or press `]` / `[`, to go from one
-   to the next.
+4. Click the **Roll** line, then right-click between the cursors ▸ **Where else does it look like this?** A bar over
+   the plots answers: **2 places like this one** (the other two bumps; none in the light run). `]` / `[` step through
+   them; the slider *looser - stricter* changes how alike a place has to be.
+5. **Keep as a check** (name it *Roll bump*, *none allowed*): a condition of this session, and a check in `checks.json`
+   beside the recordings, so `signalviewer-cli check` and the next recording in that folder are judged by it.
+   `Ctrl+Z` takes both back.
+6. Now say what is wrong with them in numbers: *Investigate* ▸ **New** condition, `abs(Roll - DesRoll) > 5`, name it
+   *Roll error*. The count shows while you type: **3 stretches** (all in the heavy run - hover the count: 0 in the
+   light one). **Save**; click its name, or press `]` / `[`, to go from one stretch to the next.
 
 ## 3. Look at all of them
 
-6. Under the list: **Stretches of Roll error** - a table, one row per stretch. Pick *Roll*, *max*:
+7. Under the list: **Stretches of Roll error** - a table, one row per stretch. Pick *Roll*, *max*:
    about the same each time.
-7. **Together in a new tab**: the three stretches of the signal on top of each other, lined up at
+8. **Together in a new tab**: the three stretches of the signal on top of each other, lined up at
    their start. Switch to *Motor3* in the table first, then press it again: motor 3 sits at 2000
    (its limit) in every one.
-8. **What differs inside**: Roll, Vibe_Z, Motor3 and Wind are far from their usual level inside the
+9. **What differs inside**: Roll, Vibe_Z, Motor3 and Wind are far from their usual level inside the
    stretches. Different, not yet cause.
 
 ## 4. What came first
 
-9. Click the first stretch's row (both cursors on it), then right-click the plot -> **What changed?**.
-10. It looks at *Every signal of this recording* in heavy_payload.csv - *Which recording* has it marked *(the event
+10. Click the first stretch's row (both cursors on it), then right-click the plot -> **What changed?**.
+11. It looks at *Every signal of this recording* in heavy_payload.csv - *Which recording* has it marked *(the event
     is here)* - every signal of it, not only what is on
     the plots. The order: **Wind** (about −0.44 s), **Vibe_Z** (−0.3 s), Battery_V (−0.22 s),
     **Motor3** (−0.2 s), Motor1 (−0.18 s), **Roll** (−0.02 s). The dashed lines on the plots are those moments.
@@ -60,14 +63,14 @@ the same *What changed?* answers where they parted: [Two runs: why do they diffe
     there too; **Roll: no change**. So the gust and the motor's answer are not enough on their own -
     step 12 shows what is different. On a log with many signals: type in the filter, or take a row
     or a whole group out with its × (the dashed lines go with it).
-11. Tick **Motor3** and **Roll** → **Lag between the two picked**: *Roll follows Motor3 by about
+12. Tick **Motor3** and **Roll** → **Lag between the two picked**: *Roll follows Motor3 by about
     120 ms*. **Show aligned** shifts Roll on the active plot so the two shapes meet.
 
 ## 5. Check it against the other run
 
-12. Open the light run's Motor3 next to the heavy one's: the same gusts, but motor 3 stays below
+13. Open the light run's Motor3 next to the heavy one's: the same gusts, but motor 3 stays below
     2000 - it has headroom. `Motor3 > 1990` as a condition: 3 stretches heavy, 0 light.
-13. **Runs matrix** (under the conditions): a row per run - *Payload_kg* (2.4 / 1.2, found
+14. **Runs matrix** (under the conditions): a row per run - *Payload_kg* (2.4 / 1.2, found
     by itself: it holds one value the whole run) - and a column per condition: Roll error 3 / 0,
     Motor3 saturated 3 / 0. Click the 3: the heavy run at its first stretch.
 
@@ -81,10 +84,10 @@ the same *What changed?* answers where they parted: [Two runs: why do they diffe
 
 ## 6. Write it up
 
-14. In the Inspector, give your notes a status: the saturation *Fault*, a guess that did not hold
+15. In the Inspector, give your notes a status: the saturation *Fault*, a guess that did not hold
     (say "the battery sags first") *Rejected hypothesis*. Each keeps the view it was found in (⌖).
-15. Investigate panel → **Steps so far**: what you did, in order. Untick what the report does not need.
-16. **Report** (left) - `[[investigation]]` is in it by default, the preview beside the text: findings with their plots, the rejected
+16. Investigate panel → **Steps so far**: what you did, in order. Untick what the report does not need.
+17. **Report** (left) - `[[investigation]]` is in it by default, the preview beside the text: findings with their plots, the rejected
     hypothesis, the steps, the conditions per run, and how to reproduce it - then your plots.
 
 **The answer:** the gust needs more thrust from motor 3; with the heavy payload it is already near
