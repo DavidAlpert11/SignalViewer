@@ -252,9 +252,13 @@ def test_open_an_ardupilot_log(page, server):
     layout with a guide line - test_welcome_cards.py; here the log is opened as a file.)"""
     _open(page, os.path.join(ROOT, "examples"), ["copter_flight.bin"])
     # RW-1.3: the view is offered in ONE place - the empty plot's chips (the card keeps the findings and the next step)
-    page.locator(".start-card .hrow").first.wait_for(timeout=30000)
+    view = page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="ArduPilot · Full review")
+    view.wait_for(timeout=30000)
     assert page.locator(".start-card .start-tpl").count() == 0
-    page.locator(".plot-empty-start .tpl-chips .chipbtn", has_text="ArduPilot · Full review").click(timeout=30000)
+    # 2.0 (owner, 2026-12-31): the health check waits until the log is asked about - a view pressed is asking
+    page.wait_for_function("window.__sv.state().busy === 0")
+    assert page.locator(".start-card .hrow").count() == 0 and page.locator(".tl-finding").count() == 0
+    view.click()
     page.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.length))", timeout=20000)
     # U2: the findings do not cover the plots - docked beside the timeline, marks on it
     dock = page.locator(".findings-dock")

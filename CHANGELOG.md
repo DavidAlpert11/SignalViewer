@@ -2,9 +2,10 @@
 
 ## Next – unreleased
 
-- **A run opens on its map at once.** The map no longer waits for the check of its navigation, guidance and control: it is drawn in about a second, the screen says that the run is being checked, and the answer is put on the same map when it comes.
-  What you changed on the map meanwhile stays, and the map stays in front while the check adds its tabs. The check itself is worked out once instead of three or four times, so everything is ready sooner too. A check that could not be made is said.
-- **Settings ▸ Work ▸ When a file opens** has a third choice, *Only a view that fits*: a file that no view fits opens on the empty plot, with no quick look.
+- **A file opens empty and light, with suggestions.** No plots are drawn by themselves any more: the signals are in the list, and the empty plot offers one row - for a run its *Map and full check*, the views that fit, a quick look, the automatic report. Several files opened together are offered *Compare* first.
+  Nothing heavy is worked out before you ask for it: the check of the navigation and control, what stands out, the timeline of a big file. To open files with a view as before: *Always open files with a view* under the row, or *Settings ▸ Work ▸ When a file opens*, which has a third choice, *Only a view that fits*. A choice you saved stays.
+- **A run's map comes at once.** It no longer waits for the check of the navigation, guidance and control: it is drawn in about a second, the screen says that the run is being checked, and the answer is put on the same map when it comes.
+  What you changed on the map meanwhile stays, and the map stays in front while the check adds its tabs. The check itself is worked out once instead of three or four times. A check that could not be made is said.
 - **Sweeps, runs at once:** the number you type while a round runs is what really runs (it never passed the computer's cores before). When other studies, the cores for runs or the most a round can run hold it back, the screen says which.
 - **Fixed, Sweeps:** studies started together, or beside one that runs Signal Viewer's own commands, no longer take more cores than the computer gives; a farm's or a wrapper's study no longer holds the others back; hundreds of runs at once no longer fail with *Too many open files*;
   a study taken back from a sleeping computer no longer leaves a save lock behind.
