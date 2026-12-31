@@ -139,7 +139,10 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
         i, j = e["i"], min(e["j"], len(y) - 1)
         if not inside(float(t[i]), float(t[j])):
             continue
-        level = float(np.median(y[max(0, i - 4):i])) if i else float(y[0])
+        sharp = i > 0 and abs(y[i] - y[i - 1]) >= 0.6 * e["step"]
+        w = max(8, (j - i) // 4)                             # (one that ramped in: its level is what it was before the way there)
+        before = y[max(0, i - 4):i] if sharp else y[max(0, i - 3 * w):max(1, i - w)]
+        level = float(np.median(before)) if len(before) else float(y[0])
         k = i + int(np.argmax(np.abs(y[i:j + 1] - level)))
         if abs(y[j] - y[i]) > e["step"]:                     # it goes on moving inside: where it jumped to is what is said
             k = i
