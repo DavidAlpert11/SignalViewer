@@ -41,7 +41,7 @@ TOLERANCE = 0.01               # A again: this part of the gap (or the scatter, 
 DIGITS, DIGITS_MOST = 1e-12, 0.02   # the last digits of a value may differ by this part of it - never more than this part of the gap
 NAMED_EXACT, NAMED_RANDOM = 0.1, 0.22  # the least effect that counts: a program that repeats itself / a random one
 TOGETHER, APART = 0.3, 1.5     # its two effects further apart than this (and than so many floors): it depends on the others
-# A random program (measured: ACCURACY row 13, 2 to 14 inputs, even and uneven scatter - a false answer at most in 1 of 300):
+# A random program (measured: ACCURACY row 13, 2 to 14 inputs, even and uneven scatter - a false answer in about 1 of 300 at most):
 SPARE, FRESH = 3, 12           # seeds tried when one of the first three fails; the most beyond those
 LOOKS, LOOKS_MANY = (3, 7, 11), (4, 8, 12)      # it is judged after so many seeds; from MANY inputs on, on fresh ones only
 MANY, SUSPECTS = 6, 5          # from so many the scatter is read from all the mixtures; more suspects than this: cannot tell
