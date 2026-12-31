@@ -103,7 +103,7 @@ function Answer({ study, x, again }: { study: Study; x: WhyAnswer; again: () => 
       {w.stale && <p className="sw-error wd-stale" role="status">{w.stale}</p>}
       {w.lines.map((line) => <p key={line}>{line}</p>)}
       {w.shares.length > 0 && <table className="wd-shares"><tbody>{w.shares.map((s) => bar(<bdi>{s.label}</bdi>, s.percent, s.text, s.named ? "wd-named" : "", s.input))}
-        {unexplained !== null && bar(t("wdNotExplained"), unexplained, `${unexplained}%`, "wd-unexplained", "unexplained")}</tbody></table>}
+        {unexplained !== null && bar(t("wdNotExplained"), unexplained, x.answer!.unexplained_noise && Math.abs(x.answer!.unexplained) <= 3 * x.answer!.unexplained_noise ? t("wdWithin") : `${unexplained}%`, "wd-unexplained", "unexplained")}</tbody></table>}
       {x.proofs.length > 0 && <ul className="wd-proofs">{x.proofs.map((p) => { const f = p.files.find((y) => !y.gone); return (
         <li key={p.role} data-proof={p.role}><span>{w.proofs[p.role]}</span> <bdi dir="ltr" className="mono">{x.output} = {p.value === null ? "–" : val(p.value)}</bdi>
           {f && <button className="btn outline sm wd-open" onClick={() => { void openRecordings([fullPath(f.path)], [w.proofs[p.role]]).catch(notifyError); }}>{t("wdOpen")}</button>}</li>); })}</ul>}

@@ -39,16 +39,19 @@ CHANCE = "chance"
 MOST_SEEDS = 25                # "it would take N runs" is said up to this many repeats of each
 TOLERANCE = 0.01               # A again: this part of the gap (or the scatter, or the last digits) from what was recorded
 DIGITS, DIGITS_MOST = 1e-12, 0.02   # the last digits of a value may differ by this part of it - never more than this part of the gap
-NAMED_EXACT, NAMED_RANDOM = 0.1, 0.22  # the least effect that counts: a program that repeats itself / a random one
-TOGETHER, APART = 0.3, 1.5     # its two effects further apart than this (and than so many floors): it depends on the others
-# A random program (measured: ACCURACY row 13, 2 to 14 inputs, even and uneven scatter - a false answer in about 1 of 300 at most):
+NAMED_EXACT, NAMED_RANDOM = 0.1, 0.15  # the least effect that counts: a program that repeats itself / a random one
+TOGETHER, APART = 0.3, 1.8     # its two effects further apart than this (and than so many floors): it depends on the others
+# A random program (measured: ACCURACY row 13):
 SPARE, FRESH = 3, 12           # seeds tried when one of the first three fails; the most beyond those
-LOOKS, LOOKS_MANY = (3, 7, 11), (4, 8, 12)      # it is judged after so many seeds; from MANY inputs on, on fresh ones only
+LOOKS, LOOKS_MANY = (5, 8, 11), (5, 8, 12)      # it is judged after so many seeds; from MANY inputs on, on fresh ones only (after 3
+                               # a scatter that jumps between levels was not seen yet: ACCURACY row 13)
 MANY, SUSPECTS = 6, 5          # from so many the scatter is read from all the mixtures; more suspects than this: cannot tell
 STANDS = 3                     # the difference must be this many scatters between seeds
 SUSPECT, SUSPECT_MANY, SUSPECT_SPREADS = 0.11, 0.15, 2.5      # run on more seeds: an effect of this part of the difference (and so many scatters)
 OWN, SURE_MANY = 0.5, 4        # an input whose own runs scatter more than the rest; how many errors by the scatter of all the mixtures
-KNOWN = 0.4                    # an effect not known to this part of the difference: no name
+ONCE = 3.3                     # an effect may be so many scatters more than one run showed (1 in 2000: of few answers, the lucky ones are more)
+KNOWN = (0.15, 0.22, 0.4)      # an effect not known to this part of the difference: no name. It must be known better at the first looks:
+                               # else those answered there are the ones whose scatter looked small by luck
 
 
 def sure(n: int) -> float:
@@ -355,8 +358,8 @@ def _mad(values: Sequence[float]) -> float:
 def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigma: float) -> Dict[str, Any]:
     """The answer of a program with a scatter: {state, answer, gap, sigma, ..}; the mixtures ran once, on A's seed. Those that moved
     something run on more seeds. An effect is the mean of (mixture - the end it was made from), seed by seed; how far it may be off
-    comes from those differences themselves, by the end that scatters more. Known to KNOWN of the difference: judged; else more
-    seeds, up to the last of LOOKS. seeds: where A and B both gave something."""
+    comes from those differences themselves, by the end that scatters more. Known well enough (KNOWN): judged; else more seeds,
+    up to the last of LOOKS. seeds: where A and B both gave something."""
     def ends(ks: Sequence[int]) -> List[Tuple[float, float]]:
         return [(a, b) for k in ks if (a := _of_a(d, got, k)) is not None and (b := _of_b(d, got, k)) is not None]
     first = {x.id: _effects(d, got, x, got[key(d.a)].value or 0.0, None) for x in d.real}
@@ -375,8 +378,10 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
     if len(suspects) > SUSPECTS:
         return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "crowd": len(suspects), "needs": None}
     fresh = [SEEDS + SPARE + i for i in range(FRESH)]
-    order, off = fresh if d.many else [*seeds, *fresh], math.inf
-    for n in (LOOKS_MANY if d.many else LOOKS):
+    order, off, n = fresh if d.many else [*seeds, *fresh], math.inf, 0
+    looks = list(LOOKS_MANY if d.many else LOOKS)
+    while looks:
+        n = looks[0]
         ks = order[:n]
         batch([_at(d, v, k) for k in ks for v in [d.a, d.base_b, *(d.mixtures[(x.id, side)] for x in suspects for side in "ab")]])
         both = ends(sorted({*seeds, *ks}))
@@ -395,13 +400,43 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
         off = max([sure(len(e)) * max(spread, OWN * float(np.std(e, ddof=1))) / len(e) ** .5 for e in measured] or [sure(n) * spread / n ** .5])
         if d.many:
             off = max(off, SURE_MANY * sigma * (2 / n) ** .5)
-        if gap and off <= KNOWN * abs(gap):
-            mean = {x.id: (_mean(apart["a"][i]), _mean(apart["b"][i])) for i, x in enumerate(suspects)}
-            m, r = len(suspects), len(d.real) - len(suspects)
-            noise = sigma / abs(gap) * math.sqrt(m * (m + 1) / 2 / n + r * (r + 1) / 2)          # (every share of one end is against the same runs)
-            return {"state": "done", "sigma": sigma, "gap": gap, "answer":
-                    answer([x.id for x in d.real], gap, {**first, **mean}, max(NAMED_RANDOM, off / abs(gap)), [x.id for x in suspects], noise)}
+        if not gap or off > KNOWN[-len(looks)] * abs(gap):
+            looks.pop(0)
+            continue
+        one = max(sigma, spread / 2 ** .5)                  # one run's scatter
+        once = ONCE * one / (2 ** .5 if d.many else 1)          # (of both sides of an input that ran once; with few inputs each against one run)
+        mean = {x.id: (_mean(apart["a"][i]), _mean(apart["b"][i])) for i, x in enumerate(suspects)}
+        m, r = len(suspects), len(d.real) - len(suspects)
+        noise = one / abs(gap) * math.sqrt(m * (m + 1) / 2 / n + r * (r + 1) / 2)          # (every share of one end is against the same runs)
+        r_ = answer([x.id for x in d.real], gap, {**first, **mean}, max(NAMED_RANDOM, off / abs(gap)), [x.id for x in suspects], noise)
+        loose, seen = _could_undo(r_, once / abs(gap), off / abs(gap) / 2 ** .5)
+        if loose:                                           # what was run once could make the sentence false: looked at again, before it is said
+            suspects += [x for x in d.real if x.id in loose]
+            if len(suspects) > SUSPECTS:
+                return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "crowd": len(suspects), "needs": None}
+            continue
+        if seen:
+            looks.pop(0)
+            continue
+        r_["known"] = off / abs(gap)
+        hidden = [abs(x["share"]) + once / abs(gap) for x in r_["shares"] if x.get("loose") and x["share"] is not None]
+        if hidden:
+            r_["hidden"] = max(hidden)
+        return {"state": "done", "sigma": sigma, "gap": gap, "seeds_run": n, "answer": r_}
     return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "gate": STANDS, "off": off / abs(gap) if gap else None, "seeds_run": n, "needs": None}
+
+
+def _could_undo(r: Dict[str, Any], once: float, seen: float) -> Tuple[List[str], List[str]]:
+    """The inputs that are not named and whose effect, within what is not known of it, would make the sentence false: half of the
+    difference or more where no input is named; more than one that is named made, elsewhere. (those run once, those measured); once,
+    seen: how far an effect of each kind may be off."""
+    share = {x["input"]: x["share"] for x in r["shares"]}
+    most = min([HALF, *(abs(share[i]) for i in r["named"] if share[i] is not None)]) if r["verdict"] in ("none", "several", "together", "either", "cancel") else share[r["named"][0]]
+    out: Tuple[List[str], List[str]] = ([], [])
+    for x in r["shares"]:
+        if x["input"] not in r["named"] and x["share"] is not None and x["share"] + (once if x.get("loose") else seen) >= most:
+            out[0 if x.get("loose") else 1].append(x["input"])
+    return out
 
 
 def _mean(values: Sequence[float]) -> Optional[float]:
@@ -447,7 +482,7 @@ def _repeats(d: Design, got: Dict[str, Got], execute: Execute, named: Sequence[s
 
 def _needs(d: Design, gap: float, sigma: float) -> Optional[int]:
     """How many runs it would take to tell (every run that many times); None: more than is worth saying."""
-    n = math.ceil((sure(MOST_SEEDS) * 2 ** .5 * sigma / gap / KNOWN) ** 2) if gap else 0
+    n = math.ceil((sure(MOST_SEEDS) * 2 ** .5 * sigma / gap / KNOWN[-1]) ** 2) if gap else 0
     return n * d.count() if 0 < n <= MOST_SEEDS else None
 
 

@@ -187,7 +187,7 @@ def test_a_run_far_off_is_looked_at_again_and_not_believed():
     assert [x for x in _said(d, r)["lines"] if x.startswith("On 11 seeds an effect is still known only to ±")]
     assert r["ran"] <= d.count() + d.more()
     r = W.investigate(d, lambda vs: [W.Got(10.0 * v["x"]) for v in vs], 0.0, 10.0)
-    assert r["answer"]["named"] == ["x"] and r["ran"] == 6 + 2 + 2 * 2                  # x alone, its two mixtures on the two other seeds
+    assert r["answer"]["named"] == ["x"] and r["ran"] == 5 * 4                      # x alone, on 5 seeds with A and B (of two, the other's mixtures are x's)
     assert {s["label"]: s["text"] for s in _said(d, r)["shares"]} == {"x": "100%", "y": "within the scatter"}
 
 
@@ -200,7 +200,7 @@ def test_a_gap_inside_the_scatter_gets_no_name():
 
 def test_seeds_that_differ_are_one_more_input_called_chance():
     def f(v):
-        return 10.0 * v["x"] + {1: 0.0, 2: 0.5, 3: 0.3, 4: 0.1}[v["seed"]]
+        return 10.0 * v["x"] + {1: 0.0, 2: 0.5, 3: 0.3, 4: 0.1}.get(v["seed"], 0.2)
     d, r = _search(f, {"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 5, "seed": 2}, seeds=("seed",))
     assert [i.label for i in d.inputs] == ["x", "y", "chance"]
     assert all(v["seed"] == 1 for (i, _side), v in d.mixtures.items() if i != "chance")           # A's seed is held
@@ -290,7 +290,7 @@ def test_the_gate_and_the_floor_grow_with_the_scatter():
     r = W.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .4, noise=.1 * 3 ** .5)
     w = W.said({"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done",
                 "answer": {**r, "floor": .25}, "gap": 1})
-    assert "Not explained: 30% - within the scatter between seeds (about ±17%), so not a finding" in w["lines"]
+    assert "Not explained: 30% - within the scatter between seeds (about ±35%), so not a finding" in w["lines"]
 
 
 # ------------------------------------------------------------------ real processes
@@ -938,7 +938,7 @@ def test_several_at_once_is_said_only_beyond_the_scatter():
 def test_an_input_whose_runs_fail_on_most_seeds_gets_no_name():
     a, b = {"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 1, "seed": 1}
     d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
-    r = W.investigate(d, lambda vs: [W.Got(None, "x") if v["x"] != v["y"] and v["seed"] == 2 else W.Got(1.0 * v["x"]) for v in vs], 0.0, 1.0)
+    r = W.investigate(d, lambda vs: [W.Got(None, "x") if v["x"] != v["y"] and v["seed"] > 1 else W.Got(1.0 * v["x"]) for v in vs], 0.0, 1.0)
     assert r["state"] == "cannot_tell" and _said(d, r)["lines"] == ["The runs that check an input gave a result on fewer than 3 seeds."]
 
 
@@ -957,3 +957,81 @@ def test_an_answer_of_an_older_version_still_reads_and_hebrew_joins_its_words():
     assert W.said(old, "he")["head"] == "\u2068מסה\u2069 ו-\u2068p1\u2069 משפיעים, אבל רק יחד"
     assert W.said({**x, "state": "cannot_tell", "wild": .3})["lines"] == ["Single runs land too far off from seed to seed to name an input."]
     assert "under 9.5×" in W.said({**x, "state": "cannot_tell"})["lines"][0]
+
+
+def _shared(shares, k, trials, noise, start=0):
+    """[(the answer, its lines)] of searches of k inputs, the first of which made these parts of the difference, each run off by noise(rng)."""
+    names = [f"p{i}" for i in range(k)]
+    a, b = {**{n: 0 for n in names}, "seed": 1}, {**{n: 1 for n in names}, "seed": 1}
+    out = []
+    for t in range(start, start + trials):
+        def value(v):
+            return sum(part * v[n] for n, part in zip(names, shares)) + noise(random.Random(f"{t}{W.key(v)}"))
+        d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
+        r = W.investigate(d, lambda vs: [W.Got(value(v)) for v in vs], value(a), value(b))
+        assert r["ran"] <= d.count() + d.more()
+        if r["state"] == "done":
+            out.append((r["answer"], _said(d, r)["lines"]))
+    return out
+
+
+def test_what_ran_once_and_could_undo_the_sentence_is_looked_at_again():
+    """55/25/20 of 6 inputs at 15 %: "No single input explains the difference" was said in 12 % of the answers."""
+    got = _shared((.55, .25, .2), 6, 300, lambda r: r.gauss(0, .15))
+    assert len(got) >= 80 and sum(x["verdict"] == "none" for x, _l in got) <= 1
+    # by order, not by luck: p1's two first runs hide it, and p0's 40 % would have been "the largest part"
+    names = [f"p{i}" for i in range(6)]
+    a, b = {**{n: 0 for n in names}, "seed": 1}, {**{n: 1 for n in names}, "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
+    hide = {W.key(d.mixtures[("p1", "a")]): -.4, W.key(d.mixtures[("p1", "b")]): .4}
+
+    def value(v):
+        return .4 * v["p0"] + .6 * v["p1"] + hide.get(W.key(v), 0) + random.Random(W.key(v)).gauss(0, .13)
+    r = W.investigate(d, lambda vs: [W.Got(value(v)) for v in vs], value(a), value(b))
+    assert r["state"] == "done" and set(r["answer"]["named"]) == {"p0", "p1"}
+
+
+def test_could_undo_names_who_is_not_known_well_enough():
+    def of(verdict, named, **shares):
+        return W._could_undo({"verdict": verdict, "named": named, "shares": [{"input": k, "share": abs(v), **({"loose": True} if v < 0 else {})} for k, v in shares.items()]}, .3, .1)
+    assert of("none", [], x=.45, y=-.25, z=-.1) == (["y"], ["x"])                 # (.5 is half: both could have made it)
+    assert of("part", ["x"], x=.45, y=-.1, z=.3) == ([], [])
+    assert of("part", ["x"], x=.35, y=-.1, z=.3) == (["y"], ["z"])
+    assert of("several", ["x", "y"], x=.6, y=.25, z=-.05, u=.1) == (["z"], [])
+
+
+def test_a_scatter_that_jumps_is_not_believed_after_few_seeds():
+    """3 runs in 10 higher by 50-60 %: after 3 seeds of 2 inputs, 5 % and more of the answers named the one that did nothing."""
+    got = _shared((1.0,), 2, 900, lambda r: (.6 if r.random() < .3 else 0) + r.gauss(0, .005))
+    assert 20 <= len(got) and sum(x["named"] != ["p0"] for x, _l in got) <= 1
+    # what is answered at an early look is known well
+    a, b = {"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 1, "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
+    for sigma, most in ((.02, 5), (.05, 8), (.15, 11)):
+        r = W.investigate(d, lambda vs: [W.Got(v["x"] + random.Random(W.key(v)).gauss(0, sigma)) for v in vs], None, None)
+        assert r["seeds_run"] <= most and r["answer"]["known"] <= dict(zip(W.LOOKS, W.KNOWN))[r["seeds_run"]]
+
+
+def test_not_explained_is_a_fact_only_beyond_the_scatter():
+    """It was said ("Not explained by one input alone: 9%") in a quarter to a half of the answers in which one input did it all."""
+    got = _shared((1.0,), 6, 150, lambda r: r.gauss(0, .08))
+    assert len(got) >= 100 and sum(any(t.startswith("Not explained by one") for t in lines) for _x, lines in got) <= 2
+    got = _shared((.7,), 2, 20, lambda r: r.gauss(0, .01))                       # (nothing else: 100 % of what there is)
+    assert not any("Not explained" in t for _x, lines in got for t in lines)
+    x = {"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
+    r = W.answer(["x", "y"], 1, {"x": (.7, .7), "y": (0, 0)}, .22, noise=.05)
+    assert "Not explained by one input alone: 30%" in W.said({**x, "answer": r})["lines"]
+
+
+def test_one_that_works_the_other_way_is_said_with_how_well_it_is_known():
+    """140/-40: "p0 did it: 133 % of the difference" and nothing more, in one answer of ten."""
+    got = _shared((1.4, -.4), 3, 80, lambda r: r.gauss(0, .15))
+    assert len(got) >= 70 and sum(any(t.startswith("p1 ") and "the other way: -" in t and "known" in t and "±" in t for t in lines) for _x, lines in got) >= 76
+    got = _shared((1.4, -.4), 9, 120, lambda r: r.gauss(0, .15))                  # of many, one that ran once: how much could be hidden there
+    assert len(got) >= 50 and all(any(t.startswith("p1 ") for t in lines) or any("either way, could be hidden" in t for t in lines) for _x, lines in got)
+    x = {"output": "y", "inputs": [{"id": "x", "label": "x"}, {"id": "y", "label": "y"}], "a": {}, "b": {}, "state": "done", "gap": 1, "random": True}
+    r = {**W.answer(["x", "y"], 1, {"x": (1.3, 1.3), "y": (-.3, -.3)}, .35), "known": .35}
+    assert "y seems to work the other way: -30%, but it is known only to ±35%" in W.said({**x, "answer": r})["lines"]
+    assert any(t.startswith("נראה ש-\u2068y\u2069 פועל בכיוון ההפוך") for t in W.said({**x, "answer": r}, "he")["lines"])
+    one = {**W.answer(["x", "y"], 1, {"x": (1, 1), "y": (.1, .1)}, .3, judged=["x"]), "known": .3, "hidden": .4}
+    assert "Within the scatter: y, which was run once. An effect of up to about 40% of the difference, either way, could be hidden in it." in W.said({**x, "answer": one})["lines"]

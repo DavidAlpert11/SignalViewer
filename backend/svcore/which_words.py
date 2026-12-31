@@ -8,6 +8,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 # the numbers of the rule that the words say too
 HALF = 0.5                     # "X did it": both its effects at least this part of the gap
 OLD_GATE = 9.5                 # an answer kept by an older version says no gate: the gap had to be this many scatters between seeds
+AGAINST = 0.1                  # an input that works the other way by so much is said, with how far it is known
+SPREADS = 3                    # what is left over is a finding only beyond so many of its scatters
 SEEDS = 3                      # A's own and two more, for a program that is random
 
 # ------------------------------------------------------------------ in words
@@ -20,7 +22,10 @@ WORDS = {
         "none": "No single input explains the difference", "several_at_once": "No input alone made or undid it: it takes several at once.", "share": "{x}: {p}%", "or": "or", "oneside": "{x}: {p}% of the difference, but only one side could be tried",
         "only_with": "{x} matters, but only together with others", "only_withs": "{list} matter, but only together", "either": "{list}: either one is enough",
         "cancel": "{x} ({ex}) and {y} ({ey}) nearly cancel; the difference is what is left", "sides": "{x}: {a}% when only it changes in A, {b}% when only it is put back in B",
-        "against": "{x} works the other way: {p}%", "together_cell": "only together", "rest": "Not explained by one input alone: {p}%",
+        "against": "{x} works the other way: {p}%", "against_known": "{x} works the other way: {p}% (known to ±{n}%)",
+        "against_maybe": "{x} seems to work the other way: {p}%, but it is known only to ±{n}%",
+        "hidden": "Within the scatter: {n} inputs that were run once. An effect of up to about {p}% of the difference, either way, could be hidden in any of them.",
+        "hidden1": "Within the scatter: {x}, which was run once. An effect of up to about {p}% of the difference, either way, could be hidden in it.", "together_cell": "only together", "rest": "Not explained by one input alone: {p}%",
         "rest_noise": "Not explained: {p}% - within the scatter between seeds (about ±{n}%), so not a finding",
         "only": "Only {x} differs: {va} in A, {vb} in B", "only_line": "Nothing else the study sends was different.",
         "only_checked": "Checked by running: A and B gave again what was recorded.", "only_unchecked": "Not checked by running.",
@@ -49,7 +54,10 @@ WORDS = {
         "none": "אף קלט לבדו לא מסביר את ההבדל", "several_at_once": "אף קלט לבדו לא יצר ולא ביטל אותו: צריך כמה יחד.", "share": "{x}: {p}%", "or": "או", "oneside": "{x}: {p}% מההבדל, אבל רק צד אחד נוסה",
         "only_with": "{x} משפיע, אבל רק יחד עם אחרים", "only_withs": "{list} משפיעים, אבל רק יחד", "either": "{list}: כל אחד מהם מספיק",
         "cancel": "{x} ({ex}) ו-{y} ({ey}) כמעט מבטלים זה את זה; ההבדל הוא מה שנשאר", "sides": "{x}: {a}% כשרק הוא משתנה ב-A, ‏{b}% כשרק הוא מוחזר ב-B",
-        "against": "{x} פועל בכיוון ההפוך: {p}%", "together_cell": "רק יחד", "rest": "לא מוסבר על ידי קלט אחד לבדו: {p}%",
+        "against": "{x} פועל בכיוון ההפוך: {p}%", "against_known": "{x} פועל בכיוון ההפוך: {p}% (ידוע עד ±{n}%)",
+        "against_maybe": "נראה ש-{x} פועל בכיוון ההפוך: {p}%, אבל זה ידוע רק עד ±{n}%",
+        "hidden": "בתוך הפיזור: {n} קלטים שרצו פעם אחת. בכל אחד מהם יכולה להסתתר השפעה של עד בערך {p}% מההבדל, לכל כיוון.",
+        "hidden1": "בתוך הפיזור: {x}, שרץ פעם אחת. יכולה להסתתר בו השפעה של עד בערך {p}% מההבדל, לכל כיוון.", "together_cell": "רק יחד", "rest": "לא מוסבר על ידי קלט אחד לבדו: {p}%",
         "rest_noise": "לא מוסבר: {p}% - בתוך הפיזור בין הזרעים (בערך ±{n}%), ולכן זה לא ממצא",
         "only": "רק {x} שונה: {va} ב-A ו-{vb} ב-B", "only_line": "שום דבר אחר שהמחקר שולח לא היה שונה.",
         "only_checked": "נבדק בהרצה: A ו-B נתנו שוב את מה שנרשם.", "only_unchecked": "לא נבדק בהרצה.",
@@ -211,7 +219,7 @@ def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], 
         head = W["chance_one"].format(p=pct(share[i]["share"])) if i in chance and verdict != "oneside" else W[verdict].format(x=name(i), p=pct(share[i]["share"]))
     elif verdict == "none":
         head = W["none"]
-        if r["unexplained"] - 2 * (r.get("unexplained_noise") or 0.0) > HALF:          # (and no one of them did: only several together can have)
+        if r["unexplained"] - SPREADS * (r.get("unexplained_noise") or 0.0) > HALF:          # (and no one of them did: only several together can have)
             lines.append(W["several_at_once"])
     elif verdict == "cancel":
         up = next(share[i] for i in named if share[i]["share"] > 0)
@@ -231,11 +239,19 @@ def _answered(x: Dict[str, Any], W: Dict[str, str], name: Callable[[str], str], 
     lines += [W["sides"].format(x=name(i), a=pct(share[i]["from_a"]), b=pct(share[i]["from_b"])) for i in r.get("sides") or []]
     if verdict in ("one", "part", "oneside", "several", "none"):           # (only there do the shares add up to something)
         u, spread = r["unexplained"], r.get("unexplained_noise") or 0.0
-        lines += [W["against"].format(x=name(s["input"]), p=pct(s["share"])) for s in r["shares"] if (s["share"] or 0) <= -r["floor"] and not s.get("loose") and s["input"] not in chance]
-        if abs(u) > r["floor"] and abs(u) <= 2 * spread:
-            lines.append(W["rest_noise"].format(p=pct(u), n=pct(spread)))
+        known = r.get("known")                           # (a random program: how far an effect may be off)
+        for s in r["shares"]:
+            if (s["share"] or 0) <= -(min(AGAINST, r["floor"]) if known else r["floor"]) and not s.get("loose") and s["input"] not in chance:
+                how = "against" if not known else "against_known" if s["share"] <= -max(r["floor"], known) else "against_maybe"
+                lines.append(W[how].format(x=name(s["input"]), p=ltr(pct(s["share"])), n=pct(known or 0)))
+        if spread and abs(u) <= SPREADS * spread:
+            if abs(u) > r["floor"]:
+                lines.append(W["rest_noise"].format(p=pct(u), n=pct(2 * spread)))
         elif u > 0.05:
             lines.append(W["rest"].format(p=pct(u)))
+    loose = [s["input"] for s in r["shares"] if s.get("loose") and s["share"] is not None]
+    if loose and (r.get("hidden") or 0) >= r["floor"]:
+        lines.append(W["hidden1" if len(loose) == 1 else "hidden"].format(x=name(loose[0]), n=len(loose), p=pct(r["hidden"])))
     lines += [W["chance_too"].format(output=output, p=ltr(pct(s["share"]))) for s in r["shares"] if s["input"] in chance and s["input"] not in named and abs(s["share"] or 0) >= r["floor"]]
     for s in r["shares"]:
         if s["share"] is None:

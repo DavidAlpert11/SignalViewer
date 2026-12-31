@@ -18,7 +18,7 @@ export interface WhyPlan { error?: Refusal; refused?: Refusal | null; said: Word
 export interface Proof { role: string; input: string; value: number | null; folder?: string; files: { path: string; gone?: boolean }[] }
 export interface WhyAnswer {
   id: string; when: string; output: string; state: string; a: Side; b: Side; said: Words; proofs: Proof[]; ran?: number;
-  answer?: { unexplained: number; verdict: string } | null;
+  answer?: { unexplained: number; unexplained_noise?: number; verdict: string } | null;
 }
 export interface WhyNow { a: Side; b: Side; running: boolean; count: number; done: number; record: WhyAnswer | null; error: string; problem?: Refusal | null }
 interface Status { now: WhyNow | null; answers: WhyAnswer[] }

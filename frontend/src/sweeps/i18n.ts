@@ -1154,7 +1154,7 @@ export const swEn = {
   swSetsMoved: "New results came in while this was open. Wait a moment for the new answer, then press again.",
   // *Why are they different?* (two combinations ticked)
   wdTitle: "Why are they different?", wdOutput: "Output that differs", wdScenario: "Scenario", wdInput: "Input that differs", wdRun: "{s}: run {n}", wdChance: "chance (the random seed)",
-  wdFind: "Find which one did it - {n} runs", wdRunning: "{done} of {count} runs", wdStop: "Stop", wdOther: "A search of runs {a} and {b} is going", wdNotExplained: "Not explained", wdNotTried: "not tried", wdOpen: "Open",
+  wdFind: "Find which one did it - {n} runs", wdRunning: "{done} of {count} runs", wdStop: "Stop", wdOther: "A search of runs {a} and {b} is going", wdNotExplained: "Not explained", wdNotTried: "not tried", wdWithin: "within the scatter", wdOpen: "Open",
   wdParted: "Open both and see where they parted", wdRecord: "Run both with a recording", wdCheck: "Check it by running: {n} runs", wdMoreScatter: "and up to about {m} more if the results scatter", wdMoreCheck: "and up to about {m} more to check the answer", wdAgain: "Ask about these two again", wdClose: "Close", wdKept: "Why they differed",
   wd_err_same_run: "The two runs were sent the same values and gave the same {output}: there is no difference to explain.",
   wd_err_same_result: "The two runs gave the same {output}: there is no difference to explain. Choose another output.",
