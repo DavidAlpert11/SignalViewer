@@ -522,3 +522,24 @@ def test_checks_opened_brings_what_was_held(pg):
     pg.wait_for_function("window.__sv.state().held.length === 0")
     pg.locator(".ov-checks").wait_for(timeout=60000)
     assert {u.rsplit("/", 1)[1] for u in asked} >= {"history", "line", "health"}, asked
+
+
+@pytest.mark.parametrize("rows", [2000, 700_000])
+def test_a_checks_file_beside_a_held_recording_is_the_persons_ask(pg, rows):
+    """What the person put there is judged by itself - nothing of the app's own search; a file too big to judge at once says so."""
+    _no_choice(pg)
+    asked = []
+    pg.on("request", lambda r: asked.append(r.url.split("?")[0]) if r.url.split("?")[0].endswith(HEAVY) else None)
+    t = np.arange(rows) * 0.01
+    np.savetxt(os.path.join(pg.env["data"], f"rig_{rows}.csv"), np.c_[t, np.sin(t), np.cos(t), np.sin(t / 3)], delimiter=",", header="time,a,b,c", comments="", fmt="%.4f")
+    with open(os.path.join(pg.env["data"], f"rig_{rows}.checks.json"), "w") as f:
+        f.write('{"checks": [{"signal": "a", "hi": 0.5}]}')
+    open_files(pg, f"rig_{rows}.csv", clear=False)
+    mark = pg.locator(".rail [data-testid=checks-mark]")
+    mark.wait_for(timeout=60000)
+    pg.wait_for_timeout(2000)
+    if rows > 100_000:
+        assert mark.inner_text() == "?" and mark.get_attribute("title").startswith("Not checked yet")
+    else:
+        assert mark.inner_text() == "1" and "1 failed" in pg.locator(".ov-head .ov-checks").inner_text()
+    assert asked == []

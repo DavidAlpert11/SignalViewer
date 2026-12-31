@@ -9,16 +9,26 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import env, map_drawn, open_files, pg  # noqa: E402,F401
+from test_features import env, map_drawn, open_files, pg, plot_one  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def add_all(pg):
+    """*Add all* of *Found in this file*, alone on the screen: on an empty tab the view is offered in the empty plot, so one
+    signal stands there first, and its plot is taken away again."""
+    plot_one(pg)
+    pg.locator(".obj-suggest-add").click()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.objects?.length))")
+    pg.evaluate("""window.__sv.state().commit((w) => { const t = w.tabs.find((x) => x.plots.some((p) => p.objects?.length));
+      t.plots = t.plots.filter((p) => p.objects?.length); t.rows = 1; t.cols = 1; t.active = 0; w.activeTab = t.id; return w; })""")
 
 
 @pytest.fixture()
 def three(pg):
     shutil.copy(os.path.join(ROOT, "examples", "three_objects.csv"), pg.env["data"])
     open_files(pg, "three_objects.csv")
-    pg.locator(".obj-suggest-add").click()
+    add_all(pg)
     map_drawn(pg, "phys", "nav", "gps")
     return pg
 
@@ -51,7 +61,7 @@ def test_a_vehicle_moves_on_a_smooth_curve_and_its_numbers_stay_as_recorded(pg):
     lat, lon = 32 + (150 * np.cos(t * 2 / 15) + rng.normal(0, 0.3, len(t))) / 111320, 35 + (150 * np.sin(t * 2 / 15) + rng.normal(0, 0.3, len(t))) / 111320 / np.cos(np.radians(32))
     np.savetxt(os.path.join(pg.env["data"], "noisy.csv"), np.c_[t, lat, lon, 500 + 0 * t], delimiter=",", fmt="%.9f", header="time,uav.lat,uav.lon,uav.alt", comments="")
     open_files(pg, "noisy.csv")
-    pg.locator(".obj-suggest-add").click()
+    add_all(pg)
     map_drawn(pg, "uav")
     at = np.array(pg.evaluate("""() => { const { widget: w, Cesium: C } = window.__svGlobe, out = []; const find = () => { for (let i = 0; i < w.scene.primitives.length; i++) { const p = w.scene.primitives.get(i);
         if (p instanceof C.LabelCollection) for (let k = 0; k < p.length; k++) if (p.get(k).text === 'uav') return p.get(k); } };

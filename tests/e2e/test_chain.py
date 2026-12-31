@@ -105,7 +105,7 @@ def test_a_chip_pressed_before_the_examples_views_are_there_draws_after_them(pg)
     held = []
     pg.route("**/api/templates/bind", lambda r: held.append(r))
     open_example(pg, "gncEndToEnd")
-    found_chip(pg, "gnc").click()
+    pg.locator(".empty-map, .found-chip.found-gnc").first.click()      # (the example still lays out: offered in the empty plot)
     pg.wait_for_timeout(1500)
     assert held and not S(pg, "s.ws.tabs.some(t => t.plots.some(p => p.objects?.length))")
     for r in held:

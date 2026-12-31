@@ -8,7 +8,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg, sig  # noqa: E402,F401
+from test_features import ask, env, open_files, pg, S, sig  # noqa: E402,F401
 
 DEMO = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "investigate")
 
@@ -27,6 +27,7 @@ def test_phases_flags_and_going_there(pg):
     pg.wait_for_selector(".ov-strip .ov-phase")
     assert pg.locator(".ov-row .ov-phase").all_inner_texts() == ["TAKEOFF", "AUTO", "LOITER", "LAND"]
     # US-1: one word - the pill says what the app found ("findings"), the strip's row is named the same
+    ask(pg)
     pg.wait_for_selector(".ov-head .ov-checks")
     assert "finding" in pg.inner_text(".ov-head .ov-checks") and "flags" not in pg.inner_text(".ov-head")
     flags = pg.locator(".ov-flag")

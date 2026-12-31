@@ -10,7 +10,7 @@ import shutil
 import pytest
 
 pytest.importorskip("playwright.sync_api")
-from test_features import S, env, open_files, pg  # noqa: E402,F401
+from test_features import env, open_files, pg, plot_one, S  # noqa: E402,F401
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -19,6 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 def run(pg):
     shutil.copy(os.path.join(ROOT, "examples", "automations", "platform_run.csv"), pg.env["data"])
     open_files(pg, "platform_run.csv")
+    plot_one(pg)
     pg.locator(".found-bar").wait_for()
     # RW-1.12: more than two chips are ONE line ("… 7 ▸") until it is opened - they took the signal list's room; the
     # objects' offer (a sentence with its own actions) stays in view
@@ -72,6 +73,8 @@ def test_truth_vs_navigation_opens_compare_on_them(run):
 
 def test_modes_and_copies(run):
     pg = run
+    # (modes join the plots on the screen as bands: here they are asked for on the empty plot, which does not offer them itself)
+    pg.evaluate("window.__sv.state().commit((w) => { w.tabs.find((t) => t.id === w.activeTab).plots[0].signals = []; return w; })")
     pg.locator(".found-bar .found-states").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some((t) => t.plots.some((p) => p.signals.some((s) => s.sig.endsWith('/mode'))))")
     pg.locator(".found-bar .found-copies").click()
