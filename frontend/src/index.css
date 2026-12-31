@@ -365,6 +365,7 @@ button, .tab, .rail, .menu, [role="toolbar"] { -webkit-user-select: none; user-s
    .info) only on verdicts. .lg for a row of suggestions. */
 .chipbtn { display: inline-flex; align-items: center; gap: var(--sp-1); height: var(--ctl-h-sm); padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-xl); background: none; color: var(--muted); font-size: var(--fs-s); cursor: pointer; }
 .chipbtn:hover:not(:disabled) { color: var(--ink); border-color: var(--line-strong); }
+.chipbtn[aria-busy="true"] { cursor: progress; border-color: var(--line-strong); }
 .chipbtn.on { border-color: var(--select); background: var(--select-soft); color: var(--ink-strong); }
 .chipbtn.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
 .chipbtn.warn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }

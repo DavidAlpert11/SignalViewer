@@ -114,9 +114,17 @@ def test_auto_open_takes_the_default_tabs_and_offers_the_rest(pg):
 def test_chip_asks_which_tabs_unless_settings_say_defaults(pg):
     open_ardupilot_example(pg)
     pg.locator(".tpl-strip-fold").click()                          # U7: folded once something is plotted
-    pg.locator(".tpl-chips .chipbtn", has_text="Rates (PID)").click()
+    asked = []
+    pg.route("**/api/templates/bind", asked.append)                # the server is slow: the press is answered all the same
+    chip = pg.locator(".tpl-chips .chipbtn", has_text="Rates (PID)")
+    with pg.expect_request("**/api/templates/bind"):
+        chip.click()
+    pg.locator(".tpl-chips .chipbtn[aria-busy=true]", has_text="Rates (PID)").wait_for(timeout=10000)
+    assert chip.is_disabled() and pg.evaluate("window.__sv.state().busy") > 0 and pg.locator(".tab-choice").count() == 0
+    asked[0].continue_()
+    pg.unroute("**/api/templates/bind")
     dlg = pg.locator(".tab-choice")
-    dlg.wait_for(timeout=10000)
+    dlg.wait_for(timeout=30000)
     boxes = dlg.locator("input[type=checkbox]")
     assert boxes.count() == 2 and all(boxes.nth(i).is_checked() for i in range(2))   # no defaultTabs: all, as before
     dlg.locator(".linkbtn", has_text="None").click()
