@@ -1,0 +1,217 @@
+"""*Which input did it* (svcore/which_input.py, ACCURACY row 13): the rule on programs with a known answer - many trials with
+a plain function in place of the process - and a few searches with real processes, through the recorded runs."""
+import json
+import random
+import sys
+import threading
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from svcore import loop, recorded
+from svcore import study as S
+from svcore import which_input as W
+from signalviewer.cli import main
+
+K = 14
+NAMES = [f"p{i}" for i in range(K)]
+
+
+def _pair(**b):
+    a = {n: 0 for n in NAMES}
+    return a, {**a, **{n: 1 for n in NAMES}, **b}
+
+
+def _search(f, a, b, sigma=0.0, seeds=(), trial=0, **kw):
+    """One search: f(values) plus noise that the same values give again (a program with a seed)."""
+    d = W.design(a, b, seeds=seeds, pool=(1, 2, 3, 4), **kw)
+
+    def value(v):
+        return f(v) + (random.Random(f"{trial}{W.key(v)}").gauss(0, sigma) if sigma else 0.0)
+    return d, W.investigate(d, lambda vs: [W.Got(value(v)) for v in vs], value(a), value(b))
+
+
+def _said(d, r):
+    return W.said({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": 0.0}, "b": {"value": 1.0}, **r}, "en")
+
+
+ONE = lambda v: 10.0 * v["p5"]                                               # noqa: E731
+TOGETHER = lambda v: 10.0 * v["p3"] * v["p9"]                                # noqa: E731
+ADD = lambda v: 7.0 * v["p1"] + 3.0 * v["p2"]                                # noqa: E731
+
+
+def test_one_culprit_of_14_takes_30_runs():
+    d, r = _search(ONE, *_pair())
+    assert d.count() == 2 * K + 2 == 30 and r["ran"] == 30
+    assert r["answer"]["verdict"] == "one" and r["answer"]["named"] == ["p5"] and r["answer"]["unexplained"] == pytest.approx(0)
+    assert _said(d, r)["head"] == "p5 did it: 100% of the difference"
+
+
+def test_two_that_matter_only_together_and_two_that_add():
+    d, r = _search(TOGETHER, *_pair())
+    a = r["answer"]
+    assert a["verdict"] == "together" and sorted(a["named"]) == ["p3", "p9"]
+    assert [s["share"] for s in a["shares"][:2]] == pytest.approx([.5, .5]) and [s["from_a"] for s in a["shares"][:2]] == [0, 0]
+    assert _said(d, r)["head"] == "p3 and p9 did it together"
+    d, r = _search(ADD, *_pair())
+    assert r["answer"]["verdict"] == "several" and [s["share"] for s in r["answer"]["shares"][:2]] == pytest.approx([.7, .3])
+    assert "p1: 70% · p2: 30%" in _said(d, r)["lines"]
+
+
+@pytest.mark.parametrize("f,culprits", [(ONE, {"p5"}), (TOGETHER, {"p3", "p9"}), (ADD, {"p1", "p2"})], ids=["one", "together", "adding"])
+def test_noise_of_5_percent_on_3_seeds(f, culprits):
+    """right 95 %, else cannot tell; a wrong name at most 1 %."""
+    a, b = _pair()
+    gap = f(b) - f(a)
+    right = wrong = silent = 0
+    trials = 1000
+    for t in range(trials):
+        _d, r = _search(f, {**a, "seed": 1}, {**b, "seed": 1}, sigma=.05 * gap, seeds=("seed",), trial=t)
+        if r["state"] == "cannot_tell":
+            silent += 1
+            continue
+        named = set(r["answer"]["named"])
+        right += named == culprits
+        wrong += bool(named - culprits)
+    assert wrong <= .01 * trials, (right, wrong, silent)
+    assert right + silent >= .95 * trials, (right, wrong, silent)
+
+
+def test_a_gap_inside_the_scatter_gets_no_name():
+    a, b = {"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 1, "seed": 1}
+    d, r = _search(lambda v: float(v["x"]), a, b, sigma=.5, seeds=("seed",), trial=4)
+    assert r["state"] == "cannot_tell" and r["answer"] is None and r["ran"] == 6          # A and B on 3 seeds, no mixture
+    assert _said(d, r)["head"].startswith("Cannot tell")
+
+
+def test_seeds_that_differ_are_one_more_input_called_chance():
+    def f(v):
+        return 10.0 * v["x"] + {1: 0.0, 2: 0.5, 3: 0.3, 4: 0.1}[v["seed"]]
+    d, r = _search(f, {"x": 0, "y": 0, "seed": 1}, {"x": 1, "y": 5, "seed": 2}, seeds=("seed",))
+    assert [i.label for i in d.inputs] == ["x", "y", "chance"]
+    assert all(v["seed"] == 1 for (i, _side), v in d.mixtures.items() if i != "chance")           # A's seed is held
+    shares = {s["input"]: s["share"] for s in r["answer"]["shares"]}
+    assert shares == pytest.approx({"x": 10 / 10.5, "chance": 0.5 / 10.5, "y": 0})
+    # only the seed differs: no search, it is chance
+    d, r = _search(f, {"x": 0, "seed": 1}, {"x": 0, "seed": 2}, seeds=("seed",))
+    assert r["state"] == "only" and r["ran"] == 0 and _said(d, r)["head"] == "Only the random seed differs: it is chance"
+
+
+def test_one_input_differs_no_search_and_linked_ones_move_as_one():
+    d, r = _search(ONE, {"p5": 0, "p1": 3}, {"p5": 1, "p1": 3})
+    assert r["state"] == "only" and r["ran"] == 0 and d.count() == 0
+    assert _said(d, r)["head"] == "Only p5 differs: 0 in A, 1 in B"
+    d, r = _search(TOGETHER, *_pair(), links={"p3": "g", "p9": "g"})
+    assert len(d.inputs) == K - 1 and r["answer"]["named"] == ["p3+p9"] and r["answer"]["verdict"] == "one"
+    with pytest.raises(W.WhyError) as e:
+        W.design({f"q{i}": 0 for i in range(25)}, {f"q{i}": 1 for i in range(25)})
+    assert e.value.code == "too_many"
+
+
+def test_a_mixture_that_fails_costs_one_side_and_both_say_not_tried():
+    a, b = _pair()
+    d = W.design(a, b)
+
+    def run(lost):
+        keys = {W.key(d.mixtures[x]) for x in lost}
+        return W.investigate(d, lambda vs: [W.Got(None, "no") if W.key(v) in keys else W.Got(ONE(v)) for v in vs], ONE(a), ONE(b))
+    r = run([("p5", "a")])
+    s = r["answer"]["shares"][0]
+    assert r["answer"]["named"] == ["p5"] and s["from_a"] is None and s["share"] == 1
+    assert any("from one side" in x for x in _said(d, r)["lines"])
+    r = run([("p5", "a"), ("p5", "b")])
+    assert r["answer"]["verdict"] == "none" and r["answer"]["shares"][-1] == {"input": "p5", "share": None, "from_a": None, "from_b": None}
+    assert any(x.startswith("Not tried: p5") for x in _said(d, r)["lines"])
+
+
+def test_what_does_not_come_back_as_recorded_stops_the_search():
+    a, b = _pair()
+    d = W.design(a, b)
+    r = W.investigate(d, lambda vs: [W.Got(ONE(v) + 3) for v in vs], ONE(a), ONE(b))
+    assert r["state"] == "changed" and r["ran"] == 2 and (r["run"], r["was"], r["now"]) == ("a", 0, 3)
+    assert "something outside the inputs changed" in _said(d, r)["head"]
+    r = W.investigate(d, lambda vs: [W.Got(None, "it crashed") for _v in vs], ONE(a), ONE(b))
+    assert r["state"] == "failed" and r["why"] == "it crashed"
+
+
+# ------------------------------------------------------------------ real processes
+
+PROGRAM = r'''
+import csv, json, os, random, sys, time
+here = os.path.dirname(os.path.abspath(__file__))
+how = json.load(open(os.path.join(here, "how.json")))
+a = sys.argv[1:]
+out, per, pairs = a[0], a[1], {a[i]: float(a[i + 1]) for i in range(2, len(a), 2)}
+time.sleep(how.get("sleep", 0))
+kt, kp, m = pairs["kt"], pairs["kp"], pairs["mass"]
+if [kt, kp, m] in how.get("fails", []): sys.exit("diverged")
+miss = 10 * kt + 0.001 * kp + m + how.get("plus", 0)
+if "seed" in pairs: miss += random.Random("%g %g %g %g" % (kt, kp, m, pairs["seed"])).gauss(0, how.get("noise", 0))
+os.makedirs(out, exist_ok=True)
+with open(os.path.join(out, "result_%s.csv" % per), "w", newline="") as f:
+    w = csv.writer(f); w.writerow(["kt", "kp", "mass", "miss"] + (["seed"] if "seed" in pairs else []))
+    w.writerow([kt, kp, m, miss] + ([pairs["seed"]] if "seed" in pairs else []))
+'''
+
+
+def _study(tmp, inputs=("kt", "kp", "mass"), rows=((1, 5, 2), (3, 6, 2.5)), **how):
+    (tmp / "program.py").write_text(PROGRAM)
+    (tmp / "how.json").write_text(json.dumps(how))
+    st = {"version": 1, "name": "motor", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"miss": "output"},
+                                                    "objective": {"expr": "miss", "sense": "min"}}],
+          "shared": [{"name": n} for n in inputs], "search": {"params": {n: {"text": "1:1:9"} for n in inputs}},
+          "launcher": {"submit": [sys.executable, "program.py", "{{results_dir}}", "{{run_index}}", "{{param_pairs}}"], "submit_mode": "run",
+                       "local_workers": 4, "workdir": {"folder": "{{study_dir}}"},
+                       "results": {"dir": "{{study_dir}}/stat/{{study}}/round_{{round}}", "pattern": "*.csv", "clean": "ask"}}}
+    p = tmp / "motor.svstudy.json"
+    p.write_text(json.dumps(st))
+    loop.run_round(S.load(str(p)), manual={"sets": [dict(zip(inputs, r)) for r in rows]})
+    return str(p)
+
+
+def test_processes_name_the_input_and_the_study_keeps_it(tmp_path):
+    path = _study(tmp_path)
+    s = S.load(path)
+    before = json.loads((tmp_path / "motor.svstudy.json").read_text())
+    p = W.plan(s, [{"run_index": 1}, {"run_index": 2}])
+    got = W.shown(s, p)
+    assert got["count"] == 8 and got["output"] == "miss" and [i["label"] for i in got["inputs"]] == ["kt", "kp", "mass"]
+    r = W.run(s, p)
+    assert r["state"] == "done" and r["ran"] == 8 and r["answer"]["named"] == ["kt"]
+    assert r["answer"]["shares"][0]["share"] == pytest.approx(20 / 20.501)
+    assert [x["role"] for x in r["proofs"]] == ["a_with_b", "b_with_a"]
+    assert r["proofs"][0]["value"] == pytest.approx(10 * 3 + .005 + 2)
+    after = json.loads((tmp_path / "motor.svstudy.json").read_text())
+    assert after[W.KEY][0]["answer"]["named"] == ["kt"] and not after.get("recordings")            # not listed as recordings
+    assert after["history"] == before["history"]                                                  # and never a round
+    again = W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
+    assert len(W.answers(S.load(path))) == 1 and W.answers(S.load(path))[0]["id"] == again["id"]
+    assert W.looked(S.load(path), again)["said"]["he"]["head"].endswith("מההבדל")
+
+
+def test_processes_a_mixture_fails_and_the_program_changed(tmp_path):
+    path = _study(tmp_path, fails=[[3, 5, 2]])                                                    # A with kt from B
+    s = S.load(path)
+    r = W.run(s, W.plan(s, sets=[{"kt": 1, "kp": 5, "mass": 2}, {"kt": 3, "kp": 6, "mass": 2.5}]))
+    assert r["answer"]["named"] == ["kt"] and r["failed"] == [{"input": "kt", "side": "a", "why": "diverged"}]
+    assert [x["role"] for x in r["proofs"]] == ["a_with_b", "b_with_a"] and r["proofs"][0]["value"] is None
+    (tmp_path / "how.json").write_text(json.dumps({"plus": 4}))
+    r = W.run(S.load(path), W.plan(S.load(path), [{"run_index": 1}, {"run_index": 2}]))
+    assert r["state"] == "changed" and r["ran"] == 2
+
+
+def test_processes_stop(tmp_path):
+    path = _study(tmp_path)
+    (tmp_path / "how.json").write_text(json.dumps({"sleep": 30}))
+    s = S.load(path)
+    W.start(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
+    end = time.time() + 30
+    while not recorded.running(s) and time.time() < end:
+        time.sleep(.1)
+    with pytest.raises(W.WhyError):
+        W.start(s, W.plan(s, [{"run_index": 1}, {"run_index": 2}]))
+    assert W.stop(s)
+    while W.status(s)["running"] and time.time() < end:
+        time.sleep(.1)
+    assert W.status(s)["record"]["state"] == "stopped" and not W.answers(S.load(path))

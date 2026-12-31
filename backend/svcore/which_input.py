@@ -32,7 +32,9 @@ CHANCE = "chance"
 SCATTERS = 10                  # a gap under this many scatters between seeds gets no name
 MOST_SEEDS = 25                # "it would take N runs" is said up to this many repeats of each
 TOLERANCE = 0.01               # A again: this part of the gap (or the scatter, or the last digits) from what was recorded
-NAMED_EXACT, NAMED_RANDOM = 0.1, 0.2   # the least share that is named: a program that repeats itself / a random one
+NAMED_EXACT, NAMED_RANDOM = 0.1, 0.22  # the least share that is named: a program that repeats itself / a random one
+# (measured, 4000 searches each of one culprit of 14, two together, 0.7 + 0.3: at any scatter a name is given for, a wrong
+# name in 1 % at most; scatter 5 % of the gap: right 96 %)
 TOGETHER = 0.3                 # its two effects further apart than this: it depends on the others
 SEEDS = 3
 
@@ -161,7 +163,7 @@ def answer(ids: Sequence[str], gap: float, effects: Dict[str, Tuple[Optional[flo
     """effects: {input: (what it did from A's side, from B's)}, None: that mixture gave nothing. {verdict, shares, unexplained,
     named, together, floor}; verdict: one | part | several | together | none."""
     noise = sigma / abs(gap) if random else 0.0
-    floor = max(NAMED_RANDOM, 4 * noise) if random else NAMED_EXACT
+    floor = max(NAMED_RANDOM, 3 * noise) if random else NAMED_EXACT
     shares = []
     for i in ids:
         e = [x / gap for x in effects[i] if x is not None]
