@@ -296,6 +296,7 @@ export const he: typeof en = {
   siSrc_given: "ניתן ידנית",
   siInitialFinal: "מ ← אל",
   siOvershoot: "חריגה",
+  fftPeakHint: "הטון החזק ביותר: התדר והמשרעת שלו, שניהם נקראים בין תאי הספקטרום (טון שבין שני תאים מצויר נמוך בעד 15%).",
   siPeak: "שיא",
   siPeakAt: "{v} ב-{t} שנ'",
   siRise: "זמן עלייה (10 ← 90 %)",

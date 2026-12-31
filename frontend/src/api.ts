@@ -829,9 +829,9 @@ export const api = {
   },
   fft: async (signals: string[], window: string, t0: number | null, t1: number | null, points: number, method: "fft" | "welch" = "fft") => {
     const r = await call<{ series: any[] }>("/api/fft", { signals, window, method, t0, t1, points });
-    return r.series.map((s) => (s.missing ? { id: s.id, missing: true, n: 0, peak: NaN, x: new Float64Array(), y: new Float32Array() }
+    return r.series.map((s) => (s.missing ? { id: s.id, missing: true, n: 0, peak: NaN, peakAmp: null, x: new Float64Array(), y: new Float32Array() }
       : { ...s, x: decode(s.x, Float64Array), y: decode(s.y, Float32Array) })) as
-      { id: string; missing?: boolean; n: number; peak: number; x: Float64Array; y: Float32Array; grid?: SpectrumGrid }[];
+      { id: string; missing?: boolean; n: number; peak: number; peakAmp: number | null; x: Float64Array; y: Float32Array; grid?: SpectrumGrid }[];
   },
   /** TB3: each signal's samples in the stretch counted on shared bins */
   hist: async (signals: string[], t0: number | null, t1: number | null, bins: number | null) => {

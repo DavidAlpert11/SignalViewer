@@ -593,10 +593,15 @@ def cmd_plot(a) -> int:
     names = explore.resolve(rec, explore.split_names(a.signals))
     out = explore.plot(rec, names, a.out, a.mode, a.t0, a.t1, a.x, a.panels, a.title or "", a.theme)
     chk = check_page(out) if a.check else None
+    top = explore.peaks(rec, names) if a.mode == "fft" else None
     if a.json:
-        print(json.dumps({"out": os.path.abspath(out), "signals": names, "mode": a.mode, **({"check": chk} if chk else {})}, ensure_ascii=False))
+        print(json.dumps({"out": os.path.abspath(out), "signals": names, "mode": a.mode, **({"peaks": top} if top else {}),
+                          **({"check": chk} if chk else {})}, ensure_ascii=False))
     else:
         print(f"{out}: {len(names)} signal{'s' if len(names) != 1 else ''}")
+        for p in top or []:
+            if p["hz"] is not None:
+                print(f"{p['signal']}: largest peak {p['amplitude']:.4g} at {p['hz']:.4g} Hz")
         if chk:
             print(_say_check(chk))
     return 1 if chk and not chk["ok"] else 0

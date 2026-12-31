@@ -541,6 +541,7 @@ One kind of recording among the others - with its own ready views, its health ch
 ### Spectra
 
 - FFT or Welch, window, log scale
+- The legend says each signal's strongest tone: frequency and amplitude, both read between the FFT's bins with the window's own shape (a tone between two bins is drawn up to 15 % low on a Hann window; the line itself is what the FFT gives). Welch: the frequency only
 - Signals with gaps or lost samples are put on an even time grid first (the frequencies stay right; the plot shows how many gaps were bridged)
 - Motor orders: pick an RPM / ESC signal and the spectrum is marked at 1×, 2×, 3× its mean rotation rate over the same window, plus the blade-pass frequency for 2–5 blades
 

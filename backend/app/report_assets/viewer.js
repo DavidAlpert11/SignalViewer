@@ -443,7 +443,7 @@
           s.states.forEach(function (p) { if (p[0] <= self.cursor) st = p; });
           if (st) val = String(st[1]).replace(/</g, "&lt;");
         }
-      } else if (spec.mode === "fft" && isFinite(s.peak)) val = fmt(s.peak, 4) + " Hz";
+      } else if (spec.mode === "fft" && isFinite(s.peak)) val = fmt(s.peak, 4) + " Hz" + (s.peakAmp != null ? " · " + fmt(s.peakAmp, 4) : "");
       html += '<button class="chip' + (self.hidden[k] ? " off" : "") + '" data-k="' + k + '" title="' + T.toggle + '">' +
         '<span class="sw" style="background:' + s.color + '"></span><span class="nm">' + s.label.replace(/</g, "&lt;") + "</span>" +
         (val ? '<span class="val">' + val + "</span>" : "") + "</button>";

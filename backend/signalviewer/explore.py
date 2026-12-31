@@ -232,6 +232,19 @@ def plot(rec, names: Sequence[str], path: str, mode: str = "time", t0: Optional[
     return path
 
 
+def peaks(rec, names: Sequence[str]) -> List[Dict[str, Any]]:
+    """The largest peak of each signal's spectrum as `plot --mode fft` draws it: frequency and amplitude, read between
+    the bins."""
+    from svcore.analysis import burst_spectrum, fft_display
+    out = []
+    for n in names:
+        t, y = rec.signal(n)
+        f, m = burst_spectrum(np.asarray(t, dtype=np.float64), np.asarray(y, dtype=np.float64), "hanning", "fft", {})
+        _, _, hz, amp = fft_display(f, m, 4000, "hanning")
+        out.append({"signal": n, "hz": hz, "amplitude": amp})
+    return out
+
+
 def resolve(rec, names: Sequence[str]) -> List[str]:
     """Names as written (with or without unit, any case) -> the file's names; a comma list or patterns."""
     from svcore.naming import resolve_signal_name

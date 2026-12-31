@@ -340,9 +340,9 @@ def _fft(req: FFTRequest):
             continue
         how: dict = {}
         f, m = fft_for(sid, store.version(sid), t, y, req.window, req.t0, req.t1, req.method, how)
-        fx, fy, peak = fft_display(f, m, int(max(200, min(req.points, 20000))))
+        fx, fy, peak, amp = fft_display(f, m, int(max(200, min(req.points, 20000))), None if req.method == "welch" else req.window)
         # grid: how the samples were put on an even time grid (A1) - resampled, fs, gaps, gapTime, error
-        out.append({"id": sid, "n": int(len(fx)), "peak": peak, "x": b64(fx, np.float64), "y": b64(fy, np.float32),
+        out.append({"id": sid, "n": int(len(fx)), "peak": peak, "peakAmp": amp, "x": b64(fx, np.float64), "y": b64(fy, np.float32),
                     "grid": how})
     return {"series": out}
 

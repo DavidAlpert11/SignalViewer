@@ -296,6 +296,7 @@ export const en = {
   siSrc_given: "given",
   siInitialFinal: "From → to",
   siOvershoot: "Overshoot",
+  fftPeakHint: "The strongest tone: its frequency and amplitude, both read between the spectrum's bins (a tone between two bins is drawn up to 15 % low).",
   siPeak: "Peak",
   siPeakAt: "{v} at {t} s",
   siRise: "Rise time (10 → 90 %)",
