@@ -938,7 +938,8 @@ def big_files(ctx):
         per_row = os.path.getsize(sample) / 10_000
         write_csv(text, int((3e6 if ctx.quick else 1e9) / per_row))
     rows = "20,000,000 x 6" if not ctx.quick else "300,000 x 6"
-    return [(f"{rows} (Parquet)", big), (f"CSV of {os.path.getsize(text) / 1e9:.2f} GB", text)]
+    mb = os.path.getsize(text) / 1e6
+    return [(f"{rows} (Parquet)", big), (f"CSV of {mb / 1000:.2f} GB" if mb >= 100 else f"CSV of {mb:.0f} MB", text)]
 
 
 def goal(what, value, limit, unit="s"):
