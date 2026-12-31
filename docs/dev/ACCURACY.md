@@ -430,3 +430,96 @@ Row 13, cases nothing was tuned on (commit c28f430; run once: 3, 5, 8 and 12 inp
 | 13 | scatter 15 %, 10% of the runs give nothing: a false answer, the worst of 33 cases: 0.00 % (0 of 8, under 31.23 % with 95 % sureness: 6 inputs, 20 and 20, 40 more together, 20 by itself); by seeds taken: 8: 0 of 6, 11: 0 of 4887, 12: 0 of 2410; answered, % by inputs: one culprit 74/58/55; two only together 74/59/42; 55/25/20 45/31; 60/40 20/7/7; 70/30 56/47/38; 45/45/10 4/3; 140/-40 74/60/44; 70 together, 30 by itself 15/3; 20 and 20, 40 more together, 20 by itself 2/1; either 74/59/40; one, or two together 57/45; 75 each, 100 both 20/17/7; 60 each, 80 both, 20 by itself 2/1; partly known, % by inputs: 60/40 47/47/18; 70/30 16/12/3; 45/45/10 52/25; 20 and 20, 40 more together, 20 by itself 7/4; 75 each, 100 both 50/44/32; 60 each, 80 both, 20 by itself 7/3 (false: 0 of 5247) | 1 %, each case and each look | ok |
 | 13 | scatter 5 %, 30% of the runs give nothing: a false answer, the worst of 33 cases: 0.00 % (0 of 219, under 1.36 % with 95 % sureness: 6 inputs, 20 and 20, 40 more together, 20 by itself); by seeds taken: 5: 0 of 15, 8: 0 of 764, 11: 0 of 5253, 12: 0 of 3707; answered, % by inputs: one culprit 74/66/58; two only together 75/65/56; 55/25/20 46/41; 60/40 63/51/41; 70/30 73/62/53; 45/45/10 51/41; 140/-40 75/65/56; 70 together, 30 by itself 51/32; 20 and 20, 40 more together, 20 by itself 31/15; either 75/65/56; one, or two together 63/50; 75 each, 100 both 60/50/37; 60 each, 80 both, 20 by itself 30/15; partly known, % by inputs: 60/40 10/14/14; 70/30 2/3/2; 45/45/10 15/15; 20 and 20, 40 more together, 20 by itself 13/13; 75 each, 100 both 14/16/20; 60 each, 80 both, 20 by itself 14/14 (false: 0 of 1457) | 1 %, each case and each look | ok |
 | 13 | scatter 15 %, 30% of the runs give nothing: a false answer, the worst of 33 cases: 0.00 % (0 of 1, under 95.00 % with 95 % sureness: 3 inputs, 75 each, 100 both); by seeds taken: 11: 0 of 651, 12: 0 of 76; answered, % by inputs: one culprit 7/1/1; two only together 7/1/1; 55/25/20 1/0; 60/40 1/0/0; 70/30 6/1/1; 45/45/10 0/0; 140/-40 7/1/1; 70 together, 30 by itself 0/0; 20 and 20, 40 more together, 20 by itself 0/0; either 7/1/1; one, or two together 1/0; 75 each, 100 both 1/0/0; 60 each, 80 both, 20 by itself 0/0; partly known, % by inputs: 60/40 5/1/0; 70/30 1/0/0; 45/45/10 1/0; 75 each, 100 both 5/1/0 (false: 0 of 225) | 1 %, each case and each look | ok |
+
+### 2026-12-31, commit 6b350db30, 4 cores, 17 GB, Linux x86_64, Python 3.13.18, load 17.1 at the start, rows 16
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 16 | steps, a louder one beside it, noise 0%: a false answer: 0.00 % (0 of 300); P was told: before 99 %, with 1 %, cannotTell 0 % | 1 % | ok |
+| 16 | steps, a louder one beside it, noise 5%: a false answer: 0.00 % (0 of 300); P was told: before 99 %, with 0 %, cannotTell 0 % | 1 % | ok |
+| 16 | steps, a louder one beside it, noise 10%: a false answer: 0.00 % (0 of 300); P was told: before 98 %, cannotTell 2 %, with 1 % | 1 % | ok |
+| 16 | steps, a louder one beside it, noise 20%: a false answer: 0.00 % (0 of 300); P was told: before 83 %, cannotTell 17 % | 1 % | ok |
+| 16 | steps, alone, noise 0%: a false answer: 0.00 % (0 of 300); P was told: before 99 %, cannotTell 1 %, with 1 % | 1 % | ok |
+| 16 | steps, alone, noise 5%: a false answer: 0.00 % (0 of 300); P was told: before 99 %, with 1 %, cannotTell 0 % | 1 % | ok |
+| 16 | steps, alone, noise 10%: a false answer: 0.00 % (0 of 300); P was told: before 99 %, with 1 %, cannotTell 1 % | 1 % | ok |
+| 16 | steps, alone, noise 20%: a false answer: 0.00 % (0 of 300); P was told: before 81 %, cannotTell 19 % | 1 % | ok |
+| 16 | ramps, a louder one beside it, noise 0%: a false answer: 0.00 % (0 of 300); P was told: before 99 %, cannotTell 1 %, not listed 0 % | 1 % | ok |
+| 16 | ramps, a louder one beside it, noise 5%: a false answer: 0.00 % (0 of 300); P was told: before 93 %, cannotTell 7 %, with 0 % | 1 % | ok |
+| 16 | ramps, a louder one beside it, noise 10%: a false answer: 0.00 % (0 of 300); P was told: before 77 %, cannotTell 23 % | 1 % | ok |
+| 16 | ramps, a louder one beside it, noise 20%: a false answer: 0.00 % (0 of 300); P was told: cannotTell 50 %, before 49 %, not listed 1 % | 1 % | ok |
+| 16 | ramps, alone, noise 0%: a false answer: 0.00 % (0 of 300); P was told: before 98 %, with 1 %, cannotTell 1 %, not listed 1 % | 1 % | ok |
+| 16 | ramps, alone, noise 5%: a false answer: 0.00 % (0 of 300); P was told: before 91 %, cannotTell 9 % | 1 % | ok |
+| 16 | ramps, alone, noise 10%: a false answer: 0.00 % (0 of 300); P was told: before 79 %, cannotTell 21 % | 1 % | ok |
+| 16 | ramps, alone, noise 20%: a false answer: 0.00 % (0 of 300); P was told: before 56 %, cannotTell 42 %, not listed 1 % | 1 % | ok |
+| 16 | S-shaped rises, noise 5 %: a false answer: 0.00 % (0 of 300); P was told: before 92 %, cannotTell 8 % | 1 % | ok |
+| 16 | S-shaped rises, no noise: a false answer: 0.00 % (0 of 300); P was told: before 99 %, with 1 %, cannotTell 0 %, not listed 0 % | 1 % | ok |
+| 16 | exponential rises, noise 5 %: a false answer: 0.00 % (0 of 300); P was told: before 88 %, cannotTell 11 %, with 1 % | 1 % | ok |
+| 16 | steps, noise with a heavy tail, 10 %: a false answer: 0.00 % (0 of 300); P was told: before 98 %, cannotTell 1 %, with 1 % | 1 % | ok |
+| 16 | steps, noise that wanders, 10 %: a false answer: 0.00 % (0 of 300); P was told: before 98 %, cannotTell 2 %, with 1 % | 1 % | ok |
+| 16 | a common cause not recorded: a false answer: 0.00 % (0 of 300); P was told: before 100 % | 1 % | ok |
+| 16 | a common cause not recorded: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | P at 5 Hz, 0.05 s before: a false answer: 0.00 % (0 of 300); P was told: cannotTell 78 %, before 22 % | 1 % | ok |
+| 16 | P at 5 Hz, 0.05 s before: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | S at 5 Hz, P 0.05 s after it: a false answer: 0.00 % (0 of 300); P was told: cannotTell 74 %, after 26 % | 1 % | ok |
+| 16 | S at 5 Hz, P 0.05 s after it: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | ramps of 1 s, P noise 15 %, 0.1 s before: a false answer: 0.00 % (0 of 300); P was told: cannotTell 97 %, before 3 % | 1 % | ok |
+| 16 | ramps of 1 s, P noise 15 %, 0.1 s before: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | ramps of 1 s, P noise 15 %, 0.1 s after: a false answer: 0.00 % (0 of 300); P was told: cannotTell 93 %, after 7 % | 1 % | ok |
+| 16 | ramps of 1 s, P noise 15 %, 0.1 s after: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | a drift of 10 s that ends in the jump: a false answer: 0.00 % (0 of 300); P was told: before 100 % | 1 % | ok |
+| 16 | a drift of 10 s that ends in the jump: the answer the senior wrote: 98.0 % | 95 % | ok |
+| 16 | a drift 1.1 s before the jump: a false answer: 0.00 % (0 of 300); P was told: before 100 % | 1 % | ok |
+| 16 | a drift 1.1 s before the jump: the answer the senior wrote: 95.7 % | 95 % | ok |
+| 16 | it came back: a false answer: 0.00 % (0 of 300); P was told: before 100 % | 1 % | ok |
+| 16 | it came back: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | up and back in 2 samples: a false answer: 0.00 % (0 of 300); P was told: before 100 % | 1 % | ok |
+| 16 | up and back in 2 samples: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | a state at 2 Hz: a false answer: 0.00 % (0 of 300); P was told: before 58 %, cannotTell 42 % | 1 % | ok |
+| 16 | a state at 2 Hz: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | P on and off all the time: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | P on and off all the time: the answer the senior wrote: 99.3 % | 95 % | ok |
+| 16 | over north: a false answer: 0.00 % (0 of 300) | 1 % | ok |
+| 16 | over north: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | P over north: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | P over north: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | a gap in all: a false answer: 0.00 % (0 of 300); P was told: cannotTell 100 % | 1 % | ok |
+| 16 | a gap in all: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | two files, clocks 0.5 s apart: a false answer: 0.00 % (0 of 300); P was told: cannotTell 100 % | 1 % | ok |
+| 16 | two files, clocks 0.5 s apart: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | P is S smoothed: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | P is S smoothed: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | two that come together: a false answer: 0.00 % (0 of 300); P was told: before 100 %, cannotTell 0 % | 1 % | ok |
+| 16 | two that come together: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | P 3 s before, a stretch of 1 s: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | P 3 s before, a stretch of 1 s: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | P 3 s before, a stretch of 5 s: a false answer: 0.00 % (0 of 300); P was told: before 100 % | 1 % | ok |
+| 16 | P 3 s before, a stretch of 5 s: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | no jump: a false answer: 0.00 % (0 of 300) | 1 % | ok |
+| 16 | no jump: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | 1 s after the recording begins: a false answer: 0.00 % (0 of 300); P was told: before 99 %, cannotTell 1 % | 1 % | ok |
+| 16 | 1 s after the recording begins: the answer the senior wrote: 100.0 % | 95 % | ok |
+| 16 | 1 jump, P before each and 5 times more, 29 unrelated: a false answer: 0.00 % (0 of 300); P was told: before 99 %, cannotTell 1 % | 1 % | ok |
+| 16 | 2 jumps, P before each and 5 times more, 29 unrelated: a false answer: 0.00 % (0 of 300); P was told: before 100 %, cannotTell 0 % | 1 % | ok |
+| 16 | 3 jumps, P before each and 5 times more, 29 unrelated: a false answer: 0.00 % (0 of 300); P was told: before 99 %, with 1 %, cannotTell 0 % | 1 % | ok |
+| 16 | 7 jumps, P before each and 5 times more, 29 unrelated: a false answer: 0.00 % (0 of 300); P was told: before 100 %, with 0 % | 1 % | ok |
+| 16 | 1 jump, 30 unrelated, 60 - 300 changes: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | 2 jumps, 30 unrelated, 60 - 300 changes: a false answer: 0.20 % (4 of 2000); P was told: not listed 100 % | 1 % | ok |
+| 16 | 3 jumps, 30 unrelated, 60 - 300 changes: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | 7 jumps, 30 unrelated, 60 - 300 changes: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | 3 jumps, 30 unrelated, 3 - 20 changes: a false answer: 0.15 % (3 of 2000); P was told: not listed 100 % | 1 % | ok |
+| 16 | 7 jumps, 30 unrelated, 3 - 20 changes: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | 3 jumps, 30 steady cycles: a false answer: 0.10 % (2 of 2000); P was told: not listed 100 % | 1 % | ok |
+| 16 | 7 jumps, 30 steady cycles: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | S and 10 others each on its own cycle of one period: a false answer: 0.05 % (1 of 2000); P was told: not listed 100 % | 1 % | ok |
+| 16 | shared manoeuvres, 10 others of 3 changes in each: a false answer: 0.40 % (8 of 2000); P was told: not listed 100 % | 1 % | ok |
+| 16 | shared manoeuvres, 10 others of 8 changes in each: a false answer: 0.00 % (0 of 300); P was told: not listed 100 % | 1 % | ok |
+| 16 | shared manoeuvres, 10 others of 20 changes in each: a false answer: 0.75 % (15 of 2000); P was told: not listed 100 % | 1 % | ok |
+| 16 | found: a jump of 5 noises: 99.8 % of 1200 | - (told, no limit was set) | ok |
+| 16 | found: more often than chance, 3 jumps: 96.0 % of 300; the worst case 96.0 % of 300 (3 jumps, P before each and 5 times more, 29 unrelated) | 85%, each case | ok |
+| 16 | found: more often than chance, 7 jumps: 99.7 % of 300; the worst case 99.7 % of 300 (7 jumps, P before each and 5 times more, 29 unrelated) | 99%, each case | ok |
+| 16 | found: the time within one sample: 99.9 % of 22199; the worst case 99.5 % of 1999 (shared manoeuvres, 10 others of 20 changes in each) | 99%, each case | ok |
+| 16 | found: the true predecessor: 99.9 % of 6201; the worst case 99.3 % of 288 (ramps, alone, noise 0%) | 95%, each case | ok |
+| 16 | found: the true predecessor, S-shaped rises, no noise: 99.7 % of 290 | - (told, no limit was set) | ok |
+| 16 | found: the true predecessor, S-shaped rises, noise 5 %: 100.0 % of 212 | - (told, no limit was set) | ok |
+| 16 | found: the true predecessor, exponential rises, noise 5 %: 100.0 % of 201 | - (told, no limit was set) | ok |
+| 16 | 60 signals of 1 M samples, asked cold: 1.60 s | 2 s | ok |
