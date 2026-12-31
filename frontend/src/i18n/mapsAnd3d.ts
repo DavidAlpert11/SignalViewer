@@ -60,7 +60,7 @@ export const en = {
   objNumberStands: "{v} is a number, not a signal: put this at a fixed point ({what} {v}) →", objNumberUse: "Use the number {v}",
   g3Data: "Data",
   endCrash: "The log says: {x}",
-  endAir: "The recording ends here, {h} up", endImpact: "Hit the ground at {v} m/s",
+  endAir: "The recording ends here, {h} up", endAirOver: "The recording ends here, {h} above the ground", endImpact: "Hit the ground at {v} m/s",
   fdMore: "Flight numbers", fdMoreHint: "Angle of attack, Mach, load factor and more: the recording's own where it has them, else worked out (≈) from the position and the angles",
   fd_fpa: "Path angle", fd_turn: "Turn", fd_radius: "Radius", fd_alpha: "AoA", fd_beta: "Sideslip", fd_mach: "Mach", fd_qbar: "Dyn. pressure", fd_nz: "Load", fd_energy: "Energy height",
   fdFrom: "Recorded: {name}", fdWorked: "Worked out from the track{how}, over {s} s. As in still air: no wind is known", fdWorkedHow: " and the attitude",

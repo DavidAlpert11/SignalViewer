@@ -171,8 +171,8 @@ def test_the_background_picker_is_one_place_and_downloads_nothing(pg):
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)
     _map(pg)
     pg.locator(".map-layers-btn").first.click()
-    pg.wait_for_selector(".map-layers-pop .ml-card[data-base=land].on")
-    for b in ("auto", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
+    pg.wait_for_selector(".map-layers-pop .ml-card[data-base=auto].on")
+    for b in ("auto", "land", "osm", "esri", "light", "dark", "satellite", "satroads", "topo"):
         assert pg.locator(f".ml-card[data-base={b}]").count() == 1, b
     _wait_for_tiles(pg, asked, "cached=1")
     online = [u for u in asked if any(f"/api/tiles/{b}/" in u for b in ("osm", "esri", "light", "dark", "satellite", "satroads", "topo"))]

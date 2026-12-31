@@ -74,6 +74,17 @@ function placeNotes(cz: C, w: Widget, G: GlobeParts, placed: ScreenBox[]): boole
 }
 
 const apart = (a: ScreenBox, b: ScreenBox) => a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h;
+/** How large a label with a ground of its own is, of one line or more. */
+const sizeOf = (text: string) => { const lines = text.split("\n"); return { wide: Math.max(...lines.map((x) => x.length)) * 6.8 + 12, high: lines.length * 15 + 5 }; };
+/** The boxes of labels as they stand now, those that are shown. */
+export function writtenBoxes(cz: C, w: Widget, labels: import("cesium").Label[]): ScreenBox[] {
+  return labels.flatMap((l) => {
+    const p = l.show ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined;
+    if (!p) return [];
+    const { wide, high } = sizeOf(l.text);
+    return [{ x: p.x + l.pixelOffset.x - (l.horizontalOrigin === cz.HorizontalOrigin.RIGHT ? wide : wide / 2), y: p.y + l.pixelOffset.y - high / 2, w: wide, h: high }];
+  });
+}
 const HEIGHTS: [number, number][] = [-1, 1].flatMap((up) => [0, 1, 2].flatMap((k) => [0, -1, 1].map((side) => [side, up * (k + 1)] as [number, number])));
 
 /** the heights written on the tracks (heights.ts): over their point, else beside or under it - clear of the names, of what became of the points
@@ -85,15 +96,12 @@ function placeHeights(cz: C, w: Widget, G: GlobeParts, placed: ScreenBox[]): boo
     const r = el.getBoundingClientRect();
     if (r.width) taken.push({ x: r.left - me.left, y: r.top - me.top, w: r.width, h: r.height });
   }
-  for (const l of G.tags) {
-    const p = l.show ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined, wide = l.text.length * 7 + 8;
-    if (p) taken.push({ x: p.x + l.pixelOffset.x - (l.horizontalOrigin === cz.HorizontalOrigin.RIGHT ? wide : wide / 2), y: p.y + l.pixelOffset.y - 9, w: wide, h: 18 });
-  }
+  taken.push(...writtenBoxes(cz, w, G.tags));
   let moved = false;
   for (const l of G.heights) {
     const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
     if (!p) continue;
-    const lines = l.text.split("\n"), wide = Math.max(...lines.map((x) => x.length)) * 6.6 + 14, high = lines.length * 15 + 10;
+    const { wide, high } = sizeOf(l.text);
     const at = ([side, up]: [number, number]) => ({ dx: side * (wide / 2 + 14), dy: up * (high / 2 + 12) + (Math.abs(up) - 1) * Math.sign(up) * 8 });
     const box = (d: { dx: number; dy: number }) => ({ x: p.x + d.dx - wide / 2, y: p.y + d.dy - high / 2, w: wide, h: high });
     const free = HEIGHTS.map(at).find((d) => { const b = box(d); return b.x >= 0 && b.y >= 0 && b.x + b.w <= me.width && b.y + b.h <= me.height && taken.every((k) => apart(b, k)); }) ?? at(HEIGHTS[0]);

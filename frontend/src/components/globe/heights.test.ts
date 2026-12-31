@@ -28,9 +28,10 @@ describe("M1: heights at a glance", () => {
     expect(plain(crossText({ ...c, of: [{ id: "a", h: 300, over: 23 }, { id: "b", h: 200, over: -77 }] }, name, false, 0, "en"))).toBe("truth · 300 m\nother · 200 m above the sea");      // never "-77 m above the ground"
   });
   it("the end in the air says how high over the ground it was, where the ground is known", () => {
-    expect(endUp(500, -213, 139, -120, "en")).toBe("713 m"); expect(endUp(-174.5, -215.9, 139, 41, "en")).toBe("41 m");
-    expect(endUp(500, 100, 3700, 5, "en")).toBe("≈ 400 m");
-    expect(endUp(500, undefined, null, 41, "en")).toBe("41 m"); expect(endUp(50, NaN, null, 41, "en")).toBe("41 m"); expect(endUp(50, 90, 139, 41, "en")).toBe("41 m");
+    const said = (...a: Parameters<typeof endUp>) => plain(endUp(...a)).replace("The recording ends here, ", "");
+    expect(said(500, -213, 139, -120, "en")).toBe("713 m above the ground"); expect(said(-174.5, -215.9, 139, 41, "en")).toBe("41 m above the ground");
+    expect(said(500, 100, 3700, 5, "en")).toBe("≈ 400 m above the ground");
+    for (const g of [undefined, NaN, 90]) expect(said(50, g, null, 41, "en")).toBe("41 m up");
   });
   it("in Hebrew the name stands on the right and the number beside its unit", () => {
     const c = { lat: 0, lon: 0, of: [{ id: "a", h: 300, over: 500 }, { id: "b", h: 200, over: 400 }], step: 139 };

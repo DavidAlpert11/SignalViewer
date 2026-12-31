@@ -3,7 +3,7 @@
    only its number. An impact has its mark only where there is evidence of one; a recording cut in the air says just that. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type Outcomes } from "../../api";
-import { fmtNum, translate } from "../../i18n";
+import { fmtNum, translate, type Lang } from "../../i18n";
 import { fmtDistance, visualOrder } from "../../mapObjects";
 import { useApp, type MapObject } from "../../store";
 import { heightAt, isCoarse } from "../globe3dParts";
@@ -28,10 +28,10 @@ export function tagText(k: number, many: boolean, p: Outcomes["points"][number] 
   return { text: p.state === "reached" ? `${p.last ? "⚑ " : ""}${n} ✓` : [n, far || "✕"].join(" · "), missed: p.state === "missed" };
 }
 
-/** How high it was where the recording ends in the air: over the ground the map knows there, the number of the data box - else over where it
+/** What is said where the recording ends in the air: how high it was over the ground the map knows there, the number of the data box - else over where it
  *  began ("-120 m up" was said of one 700 m over the ground, 120 m lower than it began). */
-export const endUp = (h: number, ground: number | undefined, step: number | null | undefined, overStart: number, lang: string): string =>
-  (ground !== undefined && h >= ground ? `${isCoarse(step) ? "≈ " : ""}${fmtDistance(h - ground, lang)}` : fmtDistance(overStart, lang));
+export const endUp = (h: number, ground: number | undefined, step: number | null | undefined, overStart: number, lang: Lang): string =>
+  (ground !== undefined && h >= ground ? translate(lang, "endAirOver", { h: `${isCoarse(step) ? "≈ " : ""}${fmtDistance(h - ground, lang)}` }) : translate(lang, "endAir", { h: fmtDistance(overStart, lang) }));
 
 /** Where each tag stands: the first of its places (below its point, above, lower, higher, to the sides) that no earlier tag has. `at`: the
  *  points on the screen (null: behind the camera); -1: none is free, it keeps the first. */
@@ -116,7 +116,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
       const h = heightAt(o, tr, i);
       if (!Number.isFinite(h) || !Number.isFinite(tr.lat[i])) continue;
       const at = cz.Cartesian3.fromDegrees(tr.lon[i], tr.lat[i], h);
-      const text = e.kind === "air" ? translate(L, "endAir", { h: endUp(h, tr.ground?.[i], tr.groundStep, e.up ?? 0, L) })
+      const text = e.kind === "air" ? endUp(h, tr.ground?.[i], tr.groundStep, e.up ?? 0, L)
         : e.by === "message" ? translate(L, "endCrash", { x: (e.text ?? "").slice(0, 60) })
         : translate(L, "endImpact", { v: fmtNum(Math.round(Math.hypot(e.speed ?? 0, e.sink ?? 0)), L) });
       const said = tag(at, visualOrder(text), -30);
@@ -142,7 +142,8 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
     });
     updateRef.current();
     w.scene.requestRender();
-    return () => { scene3.current.tags = []; if (!w.isDestroyed()) { offSpread(); w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
+    return () => { scene3.current.tags = []; tags.current = []; ends.current = [];      // (another part may set the moment before these are made again: a change of language took the map down)
+      if (!w.isDestroyed()) { offSpread(); w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, got, tracks, objKey, objLook, plot.showEvents, lang, units, place]);
   return place;

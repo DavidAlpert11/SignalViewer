@@ -65,6 +65,7 @@ def _events(page, how):
 
 def test_the_attitude_and_the_curtain_are_a_persons_choice_and_are_saved(own):
     pg = own
+    pg.wait_for_function(f"{LINES} > 60", timeout=60000)
     with_curtain = pg.evaluate(LINES)
     _tools(pg, ".map-curtain")                                                    # (they fly: it is there by itself, and a press takes it off)
     pg.wait_for_function(f"{LINES} < {with_curtain} - 40")
@@ -303,7 +304,7 @@ def test_the_line_over_plots_and_a_saved_template_of_ones_own(quad):
     pg.locator(".tpl-actions .btn.primary").click()                                # opened again, beside the first
     pg.wait_for_function("window.__sv.state().ws.tabs.length === 2")
     p = S(pg, "s.ws.tabs[1].plots[0]")
-    assert p["curtain"] is True and p["showEvents"] is True and p["showReadout"] is False and [o["name"] for o in p["objects"]] == ["A", "B", "T"], p
+    assert p["curtain"] is False and p["showEvents"] is True and p["showReadout"] is False and [o["name"] for o in p["objects"]] == ["A", "B", "T"], p
     # the line, over plots of his own
     pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'quad.csv').id, ws = structuredClone(s.ws);
       ws.tabs = [{ ...ws.tabs[0], name: 'Mine', runLine: undefined, plots: [{ id: 'mine', title: '', signals: [{ sig: r + '/A.alt', color: '#1F6FC5', width: 1.5, scale: 1, offset: 0 }] }] }]; ws.activeTab = ws.tabs[0].id;

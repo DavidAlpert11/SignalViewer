@@ -25,15 +25,15 @@ SAID = f"{MAP_LABELS}.filter((x) => /above the|more crossings/.test(x)).map((x) 
 def three(pg):
     """Over the lake, 210 m under the sea: A rises 120 m (its heights above where it began) and comes down; B crosses it 300 m over the sea; C sails under them."""
     with open(os.path.join(pg.env["data"], "three.csv"), "w") as f:
-        f.write("Time," + ",".join(f"{n}.{c}" for n in "ABC" for c in ("lat", "lon", "alt")) + "\n")
+        f.write("Time," + ",".join(f"{n}.{c}" for n in "ABCW" for c in ("lat", "lon", "alt")) + "\n")
         for i in range(300):
             k = i / 299
-            f.write(f"{i * 0.5},{32.785 + 0.02 * k:.7f},35.6000000,{120 * math.sin(math.pi * k):.2f},{32.795:.7f},{35.59 + 0.02 * k:.7f},300,{32.79 + 0.01 * k:.7f},{35.595 + 0.01 * k:.7f},{-209 + 2 * math.sin(9 * k):.2f}\n")
+            f.write(f"{i * 0.5},{32.785 + 0.02 * k:.7f},35.6000000,{120 * math.sin(math.pi * k):.2f},{32.795:.7f},{35.59 + 0.02 * k:.7f},300,{32.79 + 0.01 * k:.7f},{35.595 + 0.01 * k:.7f},{-209 + 2 * math.sin(9 * k):.2f},{32.79 if k < 0.5 else 32.80},35.6000000,60\n")
     open_files(pg, "three.csv")
     assert S(pg, "s.geoBase") == "auto"                                          # nobody chose a ground: the drawing
     pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'three.csv').id, ws = structuredClone(s.ws), p = ws.tabs[0].plots[0];
       const o = (n, c, k) => ({ id: n, name: n, kind: 'uav', kindSet: true, color: c, lat: r + '/' + n + '.lat', lon: r + '/' + n + '.lon', alt: r + '/' + n + '.alt', ...k });
-      Object.assign(p, { mode: '3d', signals: [], relHidden: true, objects: [o('A', '#1F6FC5', { altRef: 'home' }), o('B', '#D55E00', {}), o('C', '#2E7D32', { kind: 'ship' })], primaryObject: 'A' });
+      Object.assign(p, { mode: '3d', signals: [], relHidden: true, objects: [o('A', '#1F6FC5', { altRef: 'home' }), o('B', '#D55E00', {}), o('C', '#2E7D32', { kind: 'ship' }), o('W', '#8A5A00', { aim: 'waypoint', altRef: 'home' })], primaryObject: 'A' });
       window.__sv.setState({ ws, cursor: { ...s.cursor, on: true, t1: 74.75 } }); })()""")
     map_drawn(pg, "A", "B", "C")
     return pg
@@ -87,6 +87,14 @@ def test_the_first_look_says_how_high_and_a_persons_choice_is_kept(three):
     pg.wait_for_function(f"{MAP_LABELS}.some((x) => x.includes('C'))", timeout=20000)
     pg.wait_for_timeout(600)                                                      # (nothing is to come: a moment for it to come)
     assert pg.evaluate(RELIEF) == [] and pg.evaluate(SAID) == []
+
+    # in another language the map is there with its words (its points' tags belonged to a picture taken away, and the whole map went)
+    pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].primaryObject = 'A'; return ws; })")
+    pg.wait_for_function(f"{MAP_LABELS}.some((x) => x.includes('✓') || x.includes('✕') || / · /.test(x))", timeout=20000)
+    pg.evaluate("window.__sv.setState({ lang: 'he' })")
+    pg.wait_for_function(f"{MAP_LABELS}.some((x) => x.includes('{'הכי גבוה'[::-1]}'))", timeout=20000)
+    pg.evaluate("window.__sv.setState({ lang: 'en' })")
+    pg.wait_for_function(f"{SAID}.length === 1", timeout=20000)
 
     # the landscape is one press away where it was, says that it is made up, and is kept with the work
     pg.locator(".map-layers-btn").click()

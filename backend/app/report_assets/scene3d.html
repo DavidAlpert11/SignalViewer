@@ -743,13 +743,13 @@ if (!webgl()) {
     add("span", W.note, "hint");
   }
   // how high it was where it ends: over the ground known there, else over where it began (the app's globe/outcomes.ts)
-  const upAt = (o, end) => { const k = idxAt(o, end.t), over = D.nowhere ? -1 : o.u[k] - o.g[k]; return over >= 0 ? (o.coarse ? "≈ " : "") + svDist(over, S.units) : svDist(end.up || 0, S.units); };
+  const upAt = (o, end) => { const k = idxAt(o, end.t), over = D.nowhere ? -1 : o.u[k] - o.g[k]; return over >= 0 ? S.endAirOver.replace("{h}", (o.coarse ? "≈ " : "") + svDist(over, S.units)) : S.endAir.replace("{h}", svDist(end.up || 0, S.units)); };
   function layers(put, scr) {
     const t = Number(slider.value);
     nEv = 0;
     comingDown(put, t);
     // M1: the highest point; from above, where two cross, which is the higher (the app's globe/heights.ts)
-    for (const q of D.said) { const who = objs.findIndex((x) => x.o.color === q.color); if (q.kind !== "peak" && !above || who >= 0 && lg.hidden(who)) continue;
+    if (!follows()) for (const q of D.said) { const who = objs.findIndex((x) => x.o.color === q.color); if (q.kind !== "peak" && !above || who >= 0 && lg.hidden(who)) continue;
       const s = toScreen(q.e, q.u * ex, -q.n); if (s[2] >= 1) continue;
       put("highm", s[0], s[1]).style.borderColor = q.color; 
       // over its point, else under it or beside: clear of the names and of each other
@@ -771,7 +771,7 @@ if (!webgl()) {
       if (shown && evOn && o.end && t >= o.end.t - 0.05) {
         const s2 = toScreen(...posAt(o, o.end.t));
         if (s2[2] < 1) { put("endm " + o.end.kind, s2[0], s2[1]);
-          put("aimn done miss", s2[0], s2[1] - 28, o.end.kind === "air" ? S.endAir.replace("{h}", upAt(o, o.end)) : o.end.by === "message" ? S.endCrash.replace("{x}", o.end.text) : S.endImpact.replace("{v}", o.end.v)); }
+          put("aimn done miss", s2[0], s2[1] - 28, o.end.kind === "air" ? upAt(o, o.end) : o.end.by === "message" ? S.endCrash.replace("{x}", o.end.text) : S.endImpact.replace("{v}", o.end.v)); }
       }
       if (!o.aim) return;
       if (ob.aimMesh) ob.aimMesh.visible = false;

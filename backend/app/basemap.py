@@ -22,9 +22,8 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "basemap_data")
-MAX_ZOOM = 14
-DEEP_ZOOM = 18          # A4: a map exported in a report is drawn this deep - the data is no finer than at 14, but a
-                        # 200 m flight's runway and roads come out as sharp lines, not a zoom-14 tile stretched 16 times
+DEEP_ZOOM = 18          # the drawing goes this deep, in a report (A4) and in the app (M2: a new session opens on it) - the data is no finer than
+                        # at 14, but a 200 m flight's runway and roads come out as sharp lines, not a zoom-14 tile stretched 16 times
 LAND_ZOOM = 20
 STYLES = ("offline_topo", "offline_topo_dark", "offline_land", "offline_land_dark")      # land: app/natural.py
 REGION = (27.5, 31.5, 35.5, 39.0)                 # the built-in pack (Israel and around): s, w, n, e
@@ -39,8 +38,8 @@ _pack_boxes: List[Tuple[float, float, float, float]] = []      # where detailed 
 
 
 def top_zoom(style: str) -> int:
-    """The closest zoom the app asks a style for: the landscape's fields and trees are drawn, so they go on past the data."""
-    return LAND_ZOOM if style.startswith("offline_land") else MAX_ZOOM
+    """The closest zoom a style is drawn at: past the data's own detail its lines stay sharp, and the landscape's fields go on."""
+    return LAND_ZOOM if style.startswith("offline_land") else DEEP_ZOOM
 
 
 def available() -> bool:

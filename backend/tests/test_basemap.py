@@ -62,7 +62,7 @@ def test_tiles_are_served_and_kept(tmp_path, monkeypatch):
     kept = [os.path.join(d, f) for d, _s, fs in os.walk(tmp_path) for f in fs]
     assert len(kept) == 1 and kept[0].endswith(os.path.join("9", "305", "209.jpg"))
     assert client.get("/api/tiles/offline_topo_dark/9/305/209").status_code == 200
-    assert client.get("/api/tiles/offline_topo/15/0/0").status_code == 404       # beyond the data's detail
+    assert client.get("/api/tiles/offline_topo/19/0/0").status_code == 404       # beyond what is drawn
 
 
 def test_places_have_hebrew_names():

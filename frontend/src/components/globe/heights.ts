@@ -53,12 +53,13 @@ export function crossText(c: TrackHeights["crossings"][number], nameOf: (id: str
   return lines.join("\n");
 }
 
-/** Draws the words. Kept off the names and what became of the points (names.ts). */
+/** Draws the words. Kept off the names and what became of the points (names.ts). They are for the track seen whole: none with the camera on an object,
+ *  where one may stand on the vehicle itself. */
 export function useHeightWords({ cz, widgetRef, scene3, plot, objects, clean }: GlobeView, heights: TrackHeights, above: boolean) {
-  const lang = useApp((s) => s.lang), units = useApp((s) => s.mapPrefs.units), names = objects.map((o) => `${o.id}:${o.name}:${o.color}`).join("|"), plain = plot.ground === "grid";
+  const lang = useApp((s) => s.lang), units = useApp((s) => s.mapPrefs.units), names = objects.map((o) => `${o.id}:${o.name}:${o.color}`).join("|"), plain = plot.ground === "grid", on = !clean && !plot.followObject;
   useEffect(() => {
     const w = widgetRef.current, S = scene3.current;
-    if (!cz || !w || clean || !(heights.peak || heights.crossings.length)) return;
+    if (!cz || !w || !on || !(heights.peak || heights.crossings.length)) return;
     const labels = w.scene.primitives.add(new cz.LabelCollection()) as import("cesium").LabelCollection, dots = w.scene.primitives.add(new cz.PointPrimitiveCollection()) as import("cesium").PointPrimitiveCollection;
     const font = `600 12px ${getComputedStyle(document.body).fontFamily}`, by = (id: string): MapObject | undefined => objects.find((o) => o.id === id);
     const write = (lat: number, lon: number, h: number, text: string, color: string) => {
@@ -76,7 +77,7 @@ export function useHeightWords({ cz, widgetRef, scene3, plot, objects, clean }: 
     w.scene.requestRender();
     return () => { S.heights = []; if (!w.isDestroyed()) { w.scene.primitives.remove(labels); w.scene.primitives.remove(dots); w.scene.requestRender(); } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cz, heights, names, clean, above, plain, lang, units]);
+  }, [cz, heights, names, on, above, plain, lang, units]);
 }
 
 /** Its height as it was recorded, and above what: the plot's number, not the sea's in its place. Two are side by side above one thing: the
