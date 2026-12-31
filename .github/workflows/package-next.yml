@@ -52,8 +52,9 @@ jobs:
         run: |
           pyinstaller SignalViewer.spec --noconfirm --distpath build/upd-dist --workpath build/upd-work
           Z=$(command -v 7zz || command -v 7z)
-          # the same archive options as the release's .7z (pack.yml)
-          (cd build/upd-dist && "$Z" a -t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$UPD/portable/SignalViewer-$VER_B-${{ inputs.name }}-portable.7z" SignalViewer)
+          # the kind of archive of the release's .7z (pack.yml: LZMA2, no filter, links kept), packed less hard: B is thrown away, and -mx=9 took
+          # from 2 to 9 minutes of a macOS machine. The release's own archive is unpacked whole by the app's reader where it is made
+          (cd build/upd-dist && "$Z" a -t7z -mx=5 -m0=lzma2 -mf=off -mmt=on -snl -bso0 -bsp0 "$UPD/portable/SignalViewer-$VER_B-${{ inputs.name }}-portable.7z" SignalViewer)
           python tools/check_7z.py "$UPD/portable/SignalViewer-$VER_B-${{ inputs.name }}-portable.7z"
           # the update test compares the updated app with the folder as it was built, not with an archive of the kind under test. An artifact
           # loses executable bits and symlinks: tar keeps both

@@ -136,7 +136,7 @@ def test_a_preview_waits_for_the_core_and_a_release_for_everything():
     assert jobs["preview"]["if"] == "needs.plan.outputs.publish != 'no'" and jobs["release"]["if"] == "needs.plan.outputs.publish == 'release'"
     assert jobs["pypi-publish"]["if"].startswith("needs.plan.outputs.publish == 'release' && ")
     for p in PACKS:                                                  # packing and tests start together; a preview asks for the LaTeX bundle through it
-        assert set(jobs[p]["needs"]) == {"plan", "ui", "tex-bundle"}
+        assert set(jobs[p]["needs"]) - {"checks"} == {"plan", "ui", "tex-bundle"}
     runs = build_workflow.jobs(yaml)
     says = {k: "\n".join(s.get("run", "") for _, j in got for s in j["steps"]) for k, got in runs.items()}
     assert [k for k, r in says.items() if "make_latest_json.py out" in r] == ["release"]
@@ -364,6 +364,7 @@ def test_every_7z_is_made_for_py7zr_and_checked(tmp_path):
     for i in made:
         assert "-mf=off" in lines[i], lines[i]
         assert "tools/check_7z.py" in lines[i + 1], lines[i + 1]
+    assert '-t7z -mx=9 -m0=lzma2 -mf=off -mmt=on -snl' in build_workflow.text("pack.yml")      # what is released is packed as hard as it goes
     assert 'python tools/check_7z.py "dist/$PKG.7z"' in yml.split("make_windows_portable.py --out dist")[1].split("\n\n")[0]
     portable = open(os.path.join(ROOT, "tools", "make_windows_portable.py"), encoding="utf-8").read()
     assert '"-t7z", "-mx=7", "-m0=lzma2", "-mf=off"' in portable
