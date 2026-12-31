@@ -189,10 +189,17 @@ def _all_named(y: np.ndarray, lab: Dict[int, str]) -> bool:
     return bool(lab) and all(float(c).is_integer() and int(c) in lab for c in codes)
 
 
-def _numbers(y: np.ndarray) -> np.ndarray:
-    out = np.char.mod("%.10g", np.asarray(y, dtype=np.float64))
-    out[np.isnan(y)] = ""
-    return out
+CSV_ROWS = 100_000
+
+
+def _numbers(y: np.ndarray) -> List[str]:
+    """Each value in the fewest digits that read back as the same number, a missing one empty. (A fixed number of digits is a fixed share of the value: ten of
+    them wrote the same time on every row of a recording whose clock is the date in seconds, 1767139200.005.)"""
+    y = np.asarray(y, dtype=np.float64)
+    known = y[np.isfinite(y)]
+    if len(known) == len(y) and (np.abs(y) < 2.0 ** 53).all() and (y == np.rint(y)).all():
+        return [str(v) for v in y.astype(np.int64).tolist()]             # whole numbers: 3, not 3.0
+    return ["" if v != v else repr(v).removesuffix(".0") for v in y.tolist()]
 
 
 def _texts(y: np.ndarray, lab: Dict[int, str]) -> List[str]:
@@ -239,14 +246,10 @@ def write(path: str, sub: Subset, meta: Optional[dict] = None, sidecar: bool = T
                 sub.info["statesAsCodes"] = sorted(set(sub.labels) - set(texts))
             with open(tmp, "w", encoding="utf-8-sig", newline="") as f:
                 f.write(",".join(header) + "\n")
-                gaps = any(np.isnan(v).any() for v in sub.cols.values())
-                if texts or gaps:                     # a missing value is an empty cell, never the text "nan"
-                    cols = [_numbers(v) if n not in texts else _texts(v, texts[n])
+                for a in range(0, len(sub.t), CSV_ROWS):          # (in blocks: the texts of a big recording at once are many times its numbers)
+                    cols = [_numbers(v[a:a + CSV_ROWS]) if n not in texts else _texts(v[a:a + CSV_ROWS], texts[n])
                             for n, v in [("Time", sub.t), *sub.cols.items(), *extra.items()]]
                     f.writelines(",".join(row) + "\n" for row in zip(*cols))
-                else:
-                    np.savetxt(f, np.column_stack([sub.t, *sub.cols.values(), *extra.values()]) if len(sub.t)
-                               else np.zeros((0, len(header))), delimiter=",", fmt="%.10g")
         elif ext == ".parquet":
             try:
                 import pyarrow as pa
