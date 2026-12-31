@@ -134,21 +134,34 @@ def measure():
             "svcore needs app": sum(any(w.startswith("backend/app/") for w in pnow[f]) for f in py if f.startswith("backend/svcore/"))}
 
 
+GROW = 50           # lines a file over 1,000 may gain before it is said: loop.py went from 2,840 to 3,752 in five days, and only the number of such files was counted
+
+
+def grown(old, now) -> dict:
+    """{file: (lines when it was locked, lines now)} of the files over 1,000 lines that grew by more than GROW since"""
+    return {f: (old[f], n) for f, n in now.items() if f in old and n > old[f] + GROW}
+
+
 def check(update):
     now = measure()
+    large = {f: n for f, n in ((f, read(f).count("\n")) for side in files() for f in side) if n > 1000 and "/tests/" not in f}
     old = json.load(open(BASE, encoding="utf-8")) if os.path.exists(BASE) else {}
     worse = {k: (old[k], v) for k, v in now.items() if k in old and v > old[k]}
+    long = grown(old.get("large", {}), large)
     if update or not old:
         with open(BASE, "w", encoding="utf-8", newline="\n") as h:
-            json.dump(now, h, indent=1)
+            json.dump({**now, "large": large}, h, indent=1)
             h.write("\n")
         print("locked:", now)
         return 0
     for k, (a, b) in worse.items():
         print(f"WORSE  {k}: {a} -> {b}")
+    for f, (a, b) in long.items():
+        print(f"WORSE  {f}: {a} -> {b} lines. Put the new part in a file of its own beside it (as svcore/launch/ is behind launcher.py); --update only with the reason in the commit")
     if worse:
         print("  Put what both files need in a third one, or give the function what it needs as an argument (docs/dev/ARCHITECTURE.md).\n"
               "  `python tools/arch.py cuts` says which import closes a circle.")
+    if worse or long:
         return 1
     gain = {k: f"{old[k]} -> {v}" for k, v in now.items() if v < old.get(k, v)}
     print("arch: no worse" + (f"; better: {gain} (--update locks it in)" if gain else ""))
