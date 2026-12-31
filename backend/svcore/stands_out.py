@@ -318,5 +318,21 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             count += int(far.sum())
         return count > BUSY * n
 
-    return [{"z": q[0], "i": q[1], "j": q[2], "step": q[3]} for q in out
-            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= (BRIEF if q[2] - q[1] < BRIEF else MANY) and lone(q) < 2 and not busy(q)]
+    def ends(q) -> Tuple[int, int]:
+        """The samples it left at and came back after, where it did either from one sample to the next: a prediction over
+        several samples places its ends only roughly."""
+        i, j = q[1], q[2]
+        k = max(3, (j - i) // 4)
+        way = 1.0 if float(np.mean(y[i:j + 1])) > 0.5 * float(y[max(0, i - k)] + y[min(n - 1, j + k)]) else -1.0
+        a, b = max(1, i - k), min(j, i + k) + 1
+        into = way * np.diff(y[a - 1:b])
+        if len(into) and into.max() >= 0.6 * q[3]:
+            i = a + int(np.argmax(into))
+        a, b = max(i, j - k), min(n - 2, j + k) + 1
+        back = -way * np.diff(y[a:b + 1])
+        if len(back) and back.max() >= 0.6 * q[3]:
+            j = a + int(np.argmax(back))
+        return i, j
+
+    return [{"z": q[0], "i": e[0], "j": e[1], "step": q[3]} for q, e in ((q, ends(q)) for q in out
+            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= (BRIEF if q[2] - q[1] < BRIEF else MANY) and lone(q) < 2 and not busy(q))]

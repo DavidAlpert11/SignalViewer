@@ -125,8 +125,7 @@ def scan(name: str, t, y, discrete: bool) -> List[dict]:
             ta, tb = float(t[a]), float(t[min(b, len(t) - 1)])
             if b - a >= 10 and tb - ta >= 0.3 and inside(ta, tb) and not turning(y, a, b, float(edge)):
                 flags.append({"kind": "saturated", "signal": name, "a": ta, "b": tb, "value": float(edge), "edge": kind, "score": tb - ta})
-    # what is said as a limit or a frozen value already is not said again as a level left
-    return flags + [f for f in _away(name, t if every else t[ok], yy, inside) if not any(q["a"] <= f["b"] and q["b"] >= f["a"] for q in flags)]
+    return flags + _away(name, t if every else t[ok], yy, inside)
 
 
 def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
@@ -143,7 +142,7 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
             continue
         sharp = i > 0 and abs(y[i] - y[i - 1]) >= 0.6 * e["step"]
         w = max(8, (j - i) // 4)                             # (one that ramped in: its level is what it was before the way there)
-        before = y[max(0, i - 4):i] if sharp else y[max(0, i - 3 * w):max(1, i - w)]
+        before = y[max(0, i - 9):max(1, i - 1)] if sharp else y[max(0, i - 3 * w):max(1, i - w)]
         level = float(np.median(before)) if len(before) else float(y[0])
         k = i + int(np.argmax(np.abs(y[i:j + 1] - level)))
         if abs(y[j] - y[i]) > e["step"]:                     # it goes on moving inside: where it jumped to is what is said
@@ -151,7 +150,8 @@ def _away(name: str, t: np.ndarray, y: np.ndarray, inside) -> List[dict]:
         brief = j - i < 32 and (j == i or float(t[j] - t[i]) <= 0.25)
         if brief and sum(f["kind"] == "spike" for f in out) >= 5:        # (the first five say it)
             continue
-        out.append({"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[j]), "value": float(y[k]), "level": level, "score": e["z"]})
+        end = j if brief or j + 1 >= len(t) else j + 1            # (a dip lasts until the sample that is back)
+        out.append({"kind": "spike" if brief else "dip", "signal": name, "a": float(t[i]), "b": float(t[end]), "value": float(y[k]), "level": level, "score": e["z"]})
     return out
 
 

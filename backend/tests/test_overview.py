@@ -61,8 +61,11 @@ def test_demo_runs():
     light = st.open_file(os.path.join(DEMO, "light_payload.csv")).id
     h, li = st.overview(heavy), st.overview(light)
     assert [p["label"] for p in h["phases"]] == ["TAKEOFF", "AUTO", "LOITER", "LAND"]
-    assert [(f["kind"], f["signal"]) for f in h["flags"]] == [("saturated", "Motor3")] * 3
-    assert li["flags"] == []
+    assert [(f["signal"]) for f in h["flags"] if f["kind"] == "saturated"] == ["Motor3"] * 3
+    # the three disturbances the demo has, in the motors, the roll, the vibration and the battery too - and nothing else
+    for f in h["flags"] + li["flags"]:
+        assert f["kind"] in ("saturated", "dip") and any(a - 0.5 <= f["a"] and f["b"] <= a + 1.5 for a in (38.3, 63.3, 91.3)), f
+    assert not any(f["kind"] == "saturated" for f in li["flags"])
 
 
 def test_rows_of_state_signals():

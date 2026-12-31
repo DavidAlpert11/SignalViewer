@@ -93,7 +93,7 @@ def test_a_persons_pump_file_is_read_whole(tmp_path):
         cols[name] = [unit] + ["%.3f" % v for v in y]
     s, rid = _write(tmp_path, cols)
     a = {k: (v.replace("\u2068", "").replace("\u2069", "") if isinstance(v, str) else v) for k, v in line(s, rid).items()}
-    assert a["short"].startswith("Pressure went from 6.") and a["short"].endswith("for 6 s and came back, at 09:31:29, and Flow with it") and a["n"] == 2, a["short"]
+    assert a["short"].startswith("Pressure went from 6.") and a["short"].endswith("for 6 s and came back, at 09:31:29.5, and Flow with it") and a["n"] == 2, a["short"]
     assert "Also: Vibration held 0.821 g and never moved again, from 09:36:40 to the end of the recording (500 s)" in a["brief"], a["brief"]
     assert "Speed went from 1450 to 1750 rpm at 09:30:00 and stayed there" in a["brief"]
     assert "Temp in (C) and Temp out (F) are one quantity in two units" in a["brief"]
