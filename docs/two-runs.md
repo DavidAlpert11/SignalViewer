@@ -47,16 +47,20 @@ scenarios, you choose the one to compare.
   alone is shown beside them, and what was not tried. It is never called certain.
 
 The answer is kept in the study and goes into the report with the Sweeps part. When the program, the command or a value
-changed since, the answer says so.
+changed since, the answer says so. Other files the program reads are not checked.
 
 - A and B must first give what was recorded; if not, it stops: something outside the inputs changed.
-- A program with a random **seed** column: A and B also run on two more seeds each, and the mixtures of an input that
-  seems to matter are measured on those seeds too. No input is named when the difference is small beside the scatter
-  between seeds (under about 10 times it), or when single runs land far off; the number of runs it would take is said
-  when it is reasonable. Naming a wrong input is made rare at the price of saying *cannot tell* often: with a scatter of
-  5 % of the difference most searches answer, at 20 % hardly any. Seeds that differ between A and B are one more input,
-  *chance*; the mixtures otherwise hold A's seed. A random program with no seed column does not repeat itself, so the
-  search stops at the first step.
+- A program with a random **seed** column: A and B also run on two more seeds each (and on others when one fails; under
+  three seeds that gave both, *cannot tell*). With 6 inputs or more the scatter is read from all the mixtures - most
+  inputs do nothing, so theirs repeat A or B - and only the inputs that stand out run again, with A and B, on 4 new seeds,
+  and are judged on those alone. With fewer inputs, the mixtures of an input that seems to matter are measured on the
+  seeds too. No input is named when the difference is small beside the scatter, when single runs land far off, or when
+  too many inputs stand out. Seeds that differ between A and B are one more input, *chance*; the mixtures otherwise hold
+  A's seed. A random program with no seed column does not repeat itself, so the search stops at the first step.
+- A program with no seed column may still be off now and then: before an input is named, its mixtures run once more. If
+  they give something else: *The program does not repeat itself*, and no name.
+- The button says how many runs it takes, and how many more it may add to check a name or when the results scatter.
+- Naming a wrong input is made rare (at most about 1 answer in 100) at the price of saying *cannot tell*.
 - A mixture that fails costs one side of one input; if both fail, that input is *not tried*.
 - When the study says how its program records, the two runs that prove the answer are run once more with a recording.
 - Not yet: a farm or a wrapper, two loose files.

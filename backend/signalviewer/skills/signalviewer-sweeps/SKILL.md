@@ -190,12 +190,12 @@ signalviewer-cli study-new C:/work/tune.svstudy.json --in C:/Tools/bin --from-co
    has each one's `files` and `same_as_before` (false: the program does not repeat itself, or it changed - say so). No file
    found: ask the user where the program writes it, `--written-to "../logs/flight_{{run_index}}.bin"`.
    **"Why are these two runs different?"** `study-why STUDY --runs 12,31 --plan` says what differs between them and how
-   many runs it takes (2 per input that differs and 2 more; `--output NAME`: another result than the goal), then
+   many runs it takes (2 per input that differs and 2 more, and up to `more` on top to check a name or when results scatter - say both; `--output NAME`: another result than the goal), then
    `study-why STUDY --runs 12,31 --yes --json` runs mixtures of the two. Say `said.en.head`, `whose` and `lines` as they
    are - never "certain" - with `ran`, and what was not tried; `stale` (the program or values changed since): say it.
    "Matters only together", "either one is enough" and "nearly cancel" are not "did it". `changed`: A or B did not come
-   back, something outside the inputs changed; `cannot_tell`: the gap is inside the scatter between seeds, or single runs
-   land far off. One input differs: it is not checked until run (A and B again). The answer stays in the study
+   back, something outside the inputs changed; `cannot_tell`: the gap is inside the scatter between seeds, single runs land
+   far off, or too few seeds gave a result. `no_repeat`: the program gave something else for the same values. One input differs: it is not checked until run (A and B again). The answer stays in the study
    (`study-why STUDY`: the kept ones).
    Two studies (another version of the program, other ranges, another limit): `study-compare STUDY other.svstudy.json --json` -
    `differs` (only what differs), each one's `best`, and `verdict`. Name a better one only when `verdict.better` says it; `verdict.why`

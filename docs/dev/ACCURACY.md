@@ -141,3 +141,16 @@ What misses, the smallest example:
 | 13 | noise 20% of the difference: a wrong name, of the answers given: 0.00 % (0 of 9; 1991 of 2000 cannot tell) | 1 % | ok |
 | 13 | noise 5% of the difference, 1 run in 20 ten times as far off: a wrong name, of the answers given: 0.00 % (0 of 446; 1554 of 2000 cannot tell) | 1 % | ok |
 | 13 | noise 10% of the difference, 1 run in 20 ten times as far off: a wrong name, of the answers given: 0.00 % (0 of 97; 1903 of 2000 cannot tell) | 1 % | ok |
+
+### 2026-12-31, commit 387089c with changes not committed, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 5.2 at the start, rows 13
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| 13 | no noise: the culprits named, nobody else: 2 of 2 | all | ok |
+| 13 | noise 5% of the difference: a wrong name, of the answers given: 0.00 % (0 of 2000; 0 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 5% of the difference: right, else cannot tell: 100.0 % (right 2000, cannot tell 0) | 95 % | ok |
+| 13 | noise 10% of the difference: a wrong name, of the answers given: 0.00 % (0 of 1999; 1 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 15% of the difference: a wrong name, of the answers given: 0.00 % (0 of 1990; 10 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 20% of the difference: a wrong name, of the answers given: 0.00 % (0 of 1782; 218 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 5% of the difference, 1 run in 20 ten times as far off: a wrong name, of the answers given: 0.00 % (0 of 1940; 60 of 2000 cannot tell) | 1 % | ok |
+| 13 | noise 10% of the difference, 1 run in 20 ten times as far off: a wrong name, of the answers given: 0.00 % (0 of 1631; 369 of 2000 cannot tell) | 1 % | ok |
