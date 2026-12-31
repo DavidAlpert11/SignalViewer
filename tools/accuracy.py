@@ -167,7 +167,9 @@ class LargeFile:
         apart = n // 16                                   # further apart than a bin of the whole view
         for k, name in enumerate(self.NAMES):
             y = offs[k] + amps[k] * (np.sin(self.t * (0.3 + 0.2 * k)) + 0.2 * rng.standard_normal(n))
-            where = [1, 1023, 3 * 1024, n // 3 + k * 7, n // 2 + apart, n - 2, n - 1, int(rng.integers(2 * apart, n // 3 - apart))]
+            # no two in one pixel column (a column shows one largest and one smallest): each signal takes one of the
+            # places at the start (block edges) and one at the end
+            where = [(1, 1023, 1024, 3 * 1024, 0, 1025)[k], n // 3 + k * 7, n // 2 + apart, n - 1 - k % 2, int(rng.integers(2 * apart, n // 3 - apart))]
             gap_a = [int(n * f) + k * 1000 for f in (0.12, 0.45, 0.8)]
             where.append(gap_a[1] - 1)                    # right before a gap
             where.append(gap_a[2] + max(200, n // 4000))  # and right after one
