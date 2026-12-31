@@ -10,7 +10,7 @@ import shutil
 import pytest
 
 pw = pytest.importorskip("playwright.sync_api")
-from test_features import S, env, live_settings, menu_item, open_files, pg, save_as, sig, save_as_template, template_strip  # noqa: E402,F401
+from test_features import S, env, live_settings, menu_item, open_files, pg, save_as, sig, save_as_template, template_strip, settled  # noqa: E402,F401
 from test_report_doc import preview_has  # noqa: E402
 
 DEMO = os.path.join(os.path.dirname(__file__), "..", "..", "examples", "serial_link")
@@ -71,7 +71,7 @@ def test_decode_as_messages_both_ways_with_a_direction_column(pg):
     pg.locator(".msgp-stream.open .msg-reply").fill("0.8")
     pg.locator(".msgp-stream.open .msg-go").click()
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name.startsWith('Messages: byte'))", timeout=30000)
-    pg.wait_for_timeout(1500)
+    settled(pg)
     shot(pg, "msg_tab.png")
     n = S(pg, "s.ws.tabs.find(t => t.name.startsWith('Messages: byte')).plots.length")
     assert n == 7                                                    # bytes, type, length, interval, ok, latency, anomalies (CH3)
@@ -156,7 +156,7 @@ def test_messages_to_signals_example_makes_two_recordings(pg):
     sigs = S(pg, "s.runs.find(r => r.name === 'rx_byte - messages').signals.map(x => x.name)")
     assert "ATTITUDE.roll [deg]" in sigs and "ATTITUDE.alt [m]" in sigs and "STATUS.mode" in sigs
     pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.name === 'rx_byte - messages')", timeout=30000)
-    pg.wait_for_timeout(1500)
+    settled(pg)
     shot(pg, "msg2_link_recording.png")
     ms = S(pg, "s.ws.messageStreams")
     assert len(ms) == 1 and sorted(m["label"] for m in ms[0]["made"]) == ["RX", "TX"]
@@ -219,7 +219,7 @@ def test_two_files_open_the_first_stream_and_keep_the_users_choice(pg):
     assert heads.count() >= 2
     heads.nth(1).click()
     pg.wait_for_function("(k) => document.querySelector('.msgp-current')?.getAttribute('data-key') !== k", arg=first)
-    pg.wait_for_timeout(500)
+    pg.wait_for_timeout(500)                                               # guards "nothing happens": it does not jump back
     assert pg.locator(".msgp-current").get_attribute("data-key") != first
 
 
@@ -418,7 +418,8 @@ def test_messages_in_order_counted_picked_and_one_plotted(pg):
     assert not any(n.startswith("MSG_81.") for n in names.values())        # left out: no values
     seq = next(x for x in run["signals"] if x["name"] == "message")
     assert set(seq["labels"].values()) == {"MSG_81", "MSG_82", "MSG_90", "MSG_A0", "MSG_A1"}   # but in the order
-    pg.wait_for_timeout(1200)
+    if SHOT:
+        pg.wait_for_timeout(1200)
     shot(pg, "msg7_one_message.png")
     ed.locator(".msg-list").scroll_into_view_if_needed()
     shot(pg, "msg7_list.png")
