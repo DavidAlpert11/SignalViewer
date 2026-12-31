@@ -75,6 +75,7 @@ def test_why_two_runs_differ(pg, tmp_path):
     pg.wait_for_selector("[data-testid=sw-differ][data-state=plan] .wd-find")
     assert panel.locator(".wd-inputs tbody tr").count() == 4                     # three inputs and the output
     assert panel.locator(".wd-find").inner_text() == "Find which one did it - 8 runs"
+    assert panel.locator(".wd-more").inner_text() == "and up to about 6 more to check the answer"
     assert pg.locator(".sw-flow .btn.primary:visible").count() == 1              # one black button
     panel.locator(".wd-find").click()
     pg.wait_for_selector("[data-testid=sw-differ][data-state=running] .wd-stop")
