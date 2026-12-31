@@ -68,6 +68,8 @@ def _sweep(p: Part, data: Optional[Dict[str, Any]], o: Dict, arg: str = "") -> N
             if not o.get("table"):
                 p.say("%s %s" % (under, (WORDS.get(p.lang) or WORDS["en"])["bpHow"]))
                 study = under = under + "#"
+    if not o.get("table"):
+        _why(p, data, under[:6])
     if data.get("study"):
         _study(p, data["study"], o, study[:6], bool(c))
     if data.get("table"):
@@ -104,6 +106,21 @@ def _auto(p: Part, data: Dict[str, Any], o: Dict) -> None:
             o = {**o, "headed": True}
     src = os.path.basename(str(data["file"])) if data.get("file") else str(tbl.get("subtitle") or tbl.get("title") or "")
     auto(p, df, roles_of(df, q), not q.get("roles"), o, src)
+
+
+def _why(p: Part, data: Dict[str, Any], h: str) -> None:
+    """*Why are they different?* - the answers the study keeps (svcore/which_input.py), the newest last, in its words."""
+    from svcore import which_input
+    kept = (data.get("table") or {}).get("why") or ((data.get("study") or {}).get("study") or {}).get(which_input.KEY)
+    for x in [x for x in kept or [] if isinstance(x, dict) and x.get("a") and x.get("b")]:
+        w = which_input.said(x, p.lang)
+        rows = [[r["label"], "–" if r["percent"] is None else f"{r['percent']}%"] for r in w["shares"]]
+        p.say("%s %s\n\n**%s**" % (h, which_input.WORDS["he" if p.lang == "he" else "en"]["title"], w["head"]))
+        if w["lines"]:
+            p.say("\n".join("- " + t for t in w["lines"]))
+        if rows:
+            p.say(table(["", "%"], rows))
+        p.say("*%s*" % "; ".join(w["facts"]))
 
 
 def _summary(p: Part, L: Dict[str, str], head: Dict[str, Any]) -> None:

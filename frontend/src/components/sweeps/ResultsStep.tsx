@@ -58,6 +58,7 @@ import { ScenarioPicture } from "./ScenarioPicture";
 import SetsTable from "./SetsTable";
 import { saveStudyDialog } from "./StudyPanel";
 import WhatMatters from "./WhatMatters";
+import WhyDifferent, { WhyKept } from "./WhyDifferent";
 import WhyRuns from "./WhyRuns";
 import { ChoicesPanel, GoalsPanel, JournalPanel, SplitPanel, WhyPanel } from "./ResultsPanels";
 
@@ -101,7 +102,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
   const chosen = c?.chosen ?? null, best = c?.best ?? null;
   const bestRow = best ? best.set : bestIndex(study);
   // one black button, by the state (T2.5); rows ticked: it is their line's
-  const black = !ticked && !(panel === "recordings" || panel === "record");
+  const black = !ticked && !(panel === "recordings" || panel === "record" || panel === "differ");
   const cls = (on: boolean) => `btn ${on && black ? "primary sw-main-act" : "outline"}`;
   const go = (f: () => Promise<unknown>) => () => { void f().catch(notifyError); };
   const record = (set: SetValues) => go(() => recordRuns(t, study, [set], "worst", () => saveStudyDialog(t)));
@@ -216,6 +217,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
             <div className="fr-two">
               {panel === "list" ? <section className="fr-card fr-list"><SetsTable study={study} c={c} ranking title={<h2>{t("rvAllTitle", { n: fmtInt(a.counts.sets, lang) })}</h2>} end={<BackToPicture study={study} />} /></section>
                 : panel === "recordings" ? <RecordingsList study={study} /> : panel === "record" ? <RecordSetup study={study} />
+                : panel === "differ" ? <WhyDifferent study={study} />
                 : panel === "why" ? <WhyPanel study={study} /> : panel === "goals" ? <GoalsPanel study={study} /> : panel === "choices" ? <ChoicesPanel study={study} />
                 : panel === "split" ? <SplitPanel study={study} /> : panel === "journal" ? <JournalPanel study={study} />
                 : state === "by_scenario" ? <ScenarioPicture study={study} onPick={open} chosen={chosen?.now?.set} title={c?.head ? c.head.picture_title : undefined} table={c && tablesTable(t, c)} />
@@ -228,6 +230,7 @@ export default function ResultsCenter({ study }: { study: Study }) {
                 {state === "by_scenario" ? <MissedCard study={study} whole={(c?.by_table?.rows.length ?? 0) > 1} /> : !c && !error ? null : <PlacesList study={study} c={c} closer={apart ? closerOf(closerWay(c?.next), "★", "linklike") : null} />}
                 {knows && !loop?.running && c && <WhatMatters study={study} k={knows} onCheck={runs && !nextTable.busy ? (sets) => send(sets, "check")() : undefined} />}
                 {a.monteCarlo && <div className="fr-card"><McVerdict study={study} /></div>}
+                {!study.studyTable ? null : <WhyKept study={study} />}
                 <AskLines study={study} c={c} asked={asked} setAsked={setAsked} />
                 {(worth.length > 0 || !study.studyTable) && <div className="fr-card fr-worth" data-testid="sw-worth"><h2>{t("rhWorth")}</h2>{worth.map((x, i) => <p key={i}>{x}</p>)}<ReadAsLine study={study} /></div>}
               </aside>

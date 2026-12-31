@@ -283,6 +283,7 @@ class Plan:
     names: Dict[str, Optional[int]]             # run numbers, to say them
     values: Dict[str, Optional[float]]          # the output as recorded
     design: Design
+    recordings: Dict[str, Optional[str]] = field(default_factory=dict)      # each run's own recording, when it has one
 
 
 def _outputs(t: studies.TableSpec, td: sweeps_common.TableData) -> List[str]:
@@ -384,7 +385,11 @@ def plan(s: studies.Study, runs: Sequence[Dict[str, Any]] = (), sets: Sequence[D
     assert va is not None and vb is not None
     if abs(vb - va) <= 1e-9 * max(abs(va), abs(vb), 1e-12):
         raise WhyError("same_result" if d.inputs else "same_run", output=out_col)
-    return Plan(t.id, out_col, outputs, a, b, names, values, d)
+    rec: Dict[str, Optional[str]] = {}
+    for side, rid in zip("ab", ids):
+        rows = td.df[td.df["run_id"].astype(str) == rid]
+        rec[side] = next((f for f in recorded.per_row(s, t, rows.head(1), full=True)), None) if recorded.kept(s) else None
+    return Plan(t.id, out_col, outputs, a, b, names, values, d, rec)
 
 
 def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
@@ -401,13 +406,17 @@ def shown(s: studies.Study, p: Plan) -> Dict[str, Any]:
         time = (pace.estimate(s, count) or {}).get("left_s") if count else None
     except (OSError, ValueError):
         time = None
-    return {"table": p.table, "output": p.output, "outputs": p.outputs, "count": count, "seconds": time, "refused": refused, "random": bool(p.design.seeds),
+    words = None
+    if not p.design.searches:                    # one input differs, or none: said without a run
+        x = {**_head(p), "state": "only" if p.design.inputs else "alike"}
+        words = {lang: said(x, lang) for lang in ("en", "he")}
+    return {"said": words, "table": p.table, "output": p.output, "outputs": p.outputs, "count": count, "seconds": time, "refused": refused, "random": bool(p.design.seeds),
             "a": _side(p, "a"), "b": _side(p, "b"), "inputs": [i.said() for i in p.design.inputs]}
 
 
 def _side(p: Plan, side: str) -> Dict[str, Any]:
     r = p.a if side == "a" else p.b
-    return {"run_index": p.names[side], "of": r.of, "set": r.values, "scenario": r.scenario, "value": p.values[side]}
+    return {"run_index": p.names[side], "of": r.of, "set": r.values, "scenario": r.scenario, "value": p.values[side], "recording": p.recordings.get(side)}
 
 
 # ------------------------------------------------------------------ running
@@ -581,7 +590,7 @@ def looked(s: studies.Study, x: Dict[str, Any]) -> Dict[str, Any]:
 
 WORDS = {
     "en": {
-        "chance": "chance", "and": "and", "one": "{x} did it: {p}% of the difference", "chance_one": "Chance did it: {p}% of the difference comes from the random seed",
+        "title": "Why are they different?", "chance": "chance", "and": "and", "one": "{x} did it: {p}% of the difference", "chance_one": "Chance did it: {p}% of the difference comes from the random seed",
         "part": "The largest part is {x}: {p}% of the difference", "several": "{list} did it", "together": "{list} did it together",
         "none": "No single input explains the difference", "share": "{x}: {p}%", "rest": "Not explained by one input alone: {p}%",
         "rest_noise": "Not explained: {p}% - within the scatter between seeds (about ±{n}%), so not a finding",
@@ -603,7 +612,7 @@ WORDS = {
         "proof_a_with_b": "A with only {x} changed", "proof_b_with_a": "B with {x} put back",
     },
     "he": {
-        "chance": "מקריות", "and": "ו-", "one": "{x} גרם לזה: {p}% מההבדל", "chance_one": "המקריות גרמה לזה: {p}% מההבדל בא מהזרע האקראי",
+        "title": "למה הן שונות?", "chance": "מקריות", "and": "ו-", "one": "{x} גרם לזה: {p}% מההבדל", "chance_one": "המקריות גרמה לזה: {p}% מההבדל בא מהזרע האקראי",
         "part": "החלק הגדול הוא {x}: {p}% מההבדל", "several": "{list} גרמו לזה", "together": "{list} גרמו לזה יחד",
         "none": "אף קלט לבדו לא מסביר את ההבדל", "share": "{x}: {p}%", "rest": "לא מוסבר על ידי קלט אחד לבדו: {p}%",
         "rest_noise": "לא מוסבר: {p}% - בתוך הפיזור בין הזרעים (בערך ±{n}%), ולכן זה לא ממצא",

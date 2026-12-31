@@ -252,3 +252,23 @@
 .rv-ended { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin-block: 6px 8px; padding: 8px 12px; border: 1px solid var(--warn); border-radius: 8px; background: var(--warn-soft); color: var(--ink); }
 .rv-ended-why { font-weight: 600; color: var(--ink-strong); }
 .rv-ended-better .btn { margin-inline-start: 4px; }
+
+/* why are they different: the inputs, one button, the answer as a sentence and a small bar per input */
+.wd { display: flex; flex-direction: column; gap: 8px; overflow: auto; }
+.wd-output { display: flex; gap: 8px; align-items: center; }
+.wd-inputs { inline-size: auto; align-self: flex-start; }
+.wd-inputs .wd-result td { border-block-start: 1px solid var(--line); }
+.wd-head { font-size: 1.25em; font-weight: 600; margin: 0; }
+.wd p { margin: 0; }
+.wd-answer { display: flex; flex-direction: column; gap: 8px; }
+.wd-shares { border-collapse: collapse; align-self: stretch; max-inline-size: 640px; }
+.wd-shares td { padding: 2px 6px; white-space: nowrap; color: var(--muted); }
+.wd-shares tr.wd-named td { color: var(--ink-strong); font-weight: 600; }
+.wd-shares td.wd-bar { inline-size: 100%; }
+.wd-bar span { display: block; block-size: 10px; min-inline-size: 1px; background: var(--muted); border-radius: 2px; }
+.wd-named .wd-bar span { background: var(--amber); }
+.wd-unexplained .wd-bar span { background: transparent; border: 1px dashed var(--muted); }
+.wd-proofs { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
+.wd-proofs li { display: list-item; }
+.wd-proofs li .btn { margin-inline-start: 8px; }
+.wd-running { display: flex; gap: 10px; align-items: center; }
