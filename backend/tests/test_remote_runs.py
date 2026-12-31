@@ -561,9 +561,10 @@ def hang(tmp_path, monkeypatch, seconds):
 def alive_below(pid):
     """The runs this one began that still go. One begun a moment before it was put to sleep tells that it started only when a busy
     computer lets it: seen after the wake, it would pass for a run the woken manager began. Not the program that keeps the computer awake
-    (svcore/awake.py): it ends when the manager does, so of a manager that is put to sleep never (macOS: caffeinate -w)."""
+    (svcore/awake.py): it ends when the manager does, so of a manager that is put to sleep never (macOS: caffeinate -w). Nor a run that has not begun:
+    its shell waits for the answer (outside.begun), and a manager that sleeps gives none."""
     rows = [x.split(None, 3) for x in subprocess.run(["ps", "-axo", "pid=,ppid=,stat=,command="], capture_output=True, text=True, check=True).stdout.splitlines()]
-    return [int(x[0]) for x in rows if int(x[1]) == pid and not x[2].startswith("Z") and "sim.py" in x[3]]
+    return [x for x in rows if int(x[1]) == pid and not x[2].startswith("Z") and "sim.py" in x[3] and not x[3].startswith("/bin/sh -c")]
 
 
 GAP = """
@@ -662,7 +663,10 @@ def test_a_manager_that_wakes_up_writes_nothing_and_starts_nothing(far, monkeypa
         until(lambda: len(look(p)["points"]) >= 1 + again)
         os.kill(pid, signal.SIGSTOP)
         try:
-            until(lambda: not alive_below(pid))                                 # (the runs it had begun before it slept end meanwhile)
+            end = time.time() + 40
+            while going := alive_below(pid):                                    # (the runs it had begun before it slept end meanwhile)
+                assert time.time() < end, going
+                time.sleep(0.05)
             until(lambda: row(p))
             with monkeypatch.context() as m:
                 m.setattr(remote, "SILENT_S", 1.0)

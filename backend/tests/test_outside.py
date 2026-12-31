@@ -54,17 +54,17 @@ def test_a_program_that_is_not_there_is_an_exit_code_and_a_line(tmp_path, asked)
 
 
 @posix
-def test_when_the_question_fails_nothing_has_run_and_nothing_is_left(tmp_path, asked):
+def test_when_the_question_fails_nothing_has_run_and_nothing_is_left(tmp_path, asked, monkeypatch):
     def fails():
         raise OSError("the disk is full")
-    before = set(outside.STARTED)
+    made, popen = [], subprocess.Popen
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **k: made.append(popen(*a, **k)) or made[-1])
     for k in range(20):
         asked[0].clear()
         asked[1][2] = fails
         with pytest.raises(OSError, match="full"):
             outside.start(["touch", str(tmp_path / f"{k}.txt")], str(tmp_path), tree=bool(k % 2))
-    made = [p for p in outside.STARTED if p not in before]
-    assert made and all(p.wait(30) for p in made) and not list(tmp_path.glob("*.txt"))
+    assert len(made) == 20 and all(p.wait(30) for p in made) and not list(tmp_path.glob("*.txt"))
 
 
 def test_stop_pressed_while_it_is_being_started_ends_it(tmp_path, asked, monkeypatch):
