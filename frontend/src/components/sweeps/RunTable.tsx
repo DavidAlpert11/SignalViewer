@@ -32,6 +32,7 @@ import { saveStudyDialog } from "./StudyPanel";
 export interface TableState {
   view: View; setView: (v: View) => void; sel: number | null; setSel: (n: number | null) => void; page: number; setPage: (p: number) => void;
   next: NextTable; sent: { t: SentTable | null; error: string }; only: "" | "failed" | "starred"; setOnly: (o: "" | "failed" | "starred") => void; again: () => void;
+  /** failed runs are being sent again: the round's runs stay in front when they are in */ stay: () => void;
   /** *Each run alone*: a row per run instead of a row per set */
   each: boolean; setEach: (on: boolean) => void;
 }
@@ -318,7 +319,7 @@ function Sent({ s, onLimit }: { s: TableState; onLimit: () => void }) {
     if (what === "rerun" && isUnsaved() && !(await saveStudyDialog(t))) return;     // the server sends the saved command: the one on screen
     setBusy(true);
     try {
-      if (what === "rerun") notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again }));
+      if (what === "rerun") { s.stay(); notify(t("nrRerunSent", { n: (await studyApi.rerunFailed(path)).again })); }
       else await mergeRound(t);
       s.again();
     } catch (e) { notifyError(e); } finally { setBusy(false); }

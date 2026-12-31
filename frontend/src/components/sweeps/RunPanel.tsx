@@ -86,7 +86,7 @@ export default function RunPanel() {
 /** Which round the table shows, its row and its page - shared by the bar (how many runs, *Try one run*) and the table.
  *  The round being sent, and one nothing came back from (its reasons and logs), are shown by themselves. */
 function useTable(k: { running: boolean; again: boolean; outdated: boolean }): TableState {
-  const sentAny = useSentRound() > 0;
+  const round = useSentRound(), sentAny = round > 0;
   const [picked, setPicked] = useState<View | null>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [page, setPage] = useState(0);
@@ -95,11 +95,15 @@ function useTable(k: { running: boolean; again: boolean; outdated: boolean }): T
   const [each, setEach] = useState(false);
   const view: View = !sentAny ? "next" : picked ?? (k.running || (k.again && !k.outdated) ? "sent" : "next");
   const setView = (v: View | null) => { setPicked(v); setSel(null); setPage(0); setOnly(""); };
+  // the round whose failed runs were sent again from its table: its runs stay in front when they are in
+  const [resent, setResent] = useState(0);
   const [was, setWas] = useState(k.running);
-  if (was !== k.running) { setWas(k.running); setView(k.running ? "sent" : null); }        // a round starts: its runs, live; it ended: the next one
+  // a round starts: its runs, live; it ended: the next one - but not away from a re-run asked for in front of them
+  if (was !== k.running) { setWas(k.running); setView(k.running || resent === round ? "sent" : null); if (!k.running || resent !== round) setResent(0); }
   const next = useNextTable(view === "next" ? page : 0, n);
   const sent = useSentTable(view === "sent", view === "sent" ? page : 0, only, n);
-  return { view, setView, sel, setSel, page, setPage, next, sent, only, setOnly, again: () => setN(n + 1), each, setEach };
+  const pick = (v: View) => { setResent(0); setView(v); };
+  return { view, setView: pick, sel, setSel, page, setPage, next, sent, only, setOnly, again: () => setN(n + 1), stay: () => setResent(round), each, setEach };
 }
 
 function OwnRounds() {

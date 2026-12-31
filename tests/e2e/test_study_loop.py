@@ -266,6 +266,47 @@ def test_the_rounds_runs_live_and_re_run_failed(pg):
     assert rep["back"] == 4 and rep["failed"] == []
 
 
+def test_failed_runs_sent_again_stay_in_front_when_they_are_in(pg):
+    """The page may or may not see a short re-run while it goes; when it did, its end took the round's table off the screen
+    (the next round's came in its place) and the report of what came back with it. Here the re-run is long enough to be seen."""
+    import json
+    import sys
+    folder = os.path.join(pg.env["out"], "ev4_stays")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "prog.py"), "w") as f:
+        # the run that failed waits, when it is sent again, until the test has seen the page say it runs
+        f.write(PROG_EV4.replace("os.makedirs", """import time
+while p["a"] == 3 and not os.path.exists(os.path.join(p["study_dir"], "go")): time.sleep(0.1)
+os.makedirs""", 1))
+    study = {"version": 1, "name": "stays", "tables": [{"id": "T1", "paths": ["next/round_*/collected_T1.csv"], "roles": {"y": "output"},
+                                                        "objective": {"expr": "y", "sense": "min"}}],
+             "shared": [{"name": "a"}], "search": {"params": {"a": {"text": "1, 2, 3, 4", "values": [1, 2, 3, 4]}}},
+             "start": {"grid": 4, "scenarios": {"T1": {}}, "pick": {"how": "all"}},
+             "launcher": {"submit": [sys.executable, "{{study_dir}}/prog.py", "{{params_file}}"], "submit_mode": "run", "local_workers": 2,
+                          "params_name": "{{table}}/{{run_id}}.json",
+                          "params_template": '{"run_id": "{{run_id}}", "a": {{a}}, "study_dir": "{{study_dir}}", "out": "{{results_file}}"}',
+                          "results": {"dir": "{{round_dir}}/results", "pattern": "*.csv", "clean": "never"}}}
+    path = os.path.join(folder, "stays.svstudy.json")
+    with open(path, "w") as f:
+        json.dump(study, f)
+    pg.evaluate("p => window.__svRequestStudy(p)", path)
+    _flow(pg, "next")
+    pg.locator(".su-send-btn").click()
+    pg.wait_for_function(ONE_IN, timeout=120000)
+    pg.wait_for_selector(".sw-flow[data-flow=results]", timeout=60000)
+    _flow(pg, "next")
+    _next_round(pg, "sent")
+    runs = pg.locator(".nr-runs")
+    pg.wait_for_function("document.querySelectorAll('.nr-runs tr[data-live=done]').length === 3")
+    open(os.path.join(folder, "fixed"), "w").close()
+    runs.locator(".nr-rerun").click()
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.running === true", timeout=60000)     # the page has seen it go
+    open(os.path.join(folder, "go"), "w").close()
+    pg.wait_for_function("window.__svStudy.state().loopProgress?.running === false", timeout=60000)
+    pg.wait_for_function("document.querySelector('.nr-runs .nr-report')?.innerText.includes('back 4')", timeout=30000)
+    assert pg.locator(".nr-runs tr[data-live=done]").count() == 4
+
+
 def test_a_round_by_hand_then_a_stop_by_rounds(pg):
     """EV5 / SX2: *Chosen by* - a new envelope by hand (edited in Next runs, kept in the round's record; a value beyond the space
     widens it in Columns when asked), then the
