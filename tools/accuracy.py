@@ -718,14 +718,18 @@ SHAPES = {                      # what the inputs that differ make of the differ
     "one culprit": lambda v: v["p0"], "two only together": lambda v: v["p0"] * v["p1"],
     "55/25/20": lambda v: .55 * v["p0"] + .25 * v["p1"] + .2 * v["p2"], "60/40": lambda v: .6 * v["p0"] + .4 * v["p1"],
     "70/30": lambda v: .7 * v["p0"] + .3 * v["p1"], "45/45/10": lambda v: .45 * v["p0"] + .45 * v["p1"] + .1 * v["p2"],
-    "140/-40": lambda v: 1.4 * v["p0"] - .4 * v["p1"]}
-OF = {"one culprit": 1, "55/25/20": 3, "45/45/10": 3}      # how many inputs a shape needs (else 2)
+    "140/-40": lambda v: 1.4 * v["p0"] - .4 * v["p1"],
+    "70 together, 30 by itself": lambda v: .7 * v["p0"] * v["p1"] + .3 * v["p2"],
+    "20 and 20, 40 more together, 20 by itself": lambda v: .2 * v["p0"] + .2 * v["p1"] + .4 * v["p0"] * v["p1"] + .2 * v["p2"],
+    "either": lambda v: float(max(v["p0"], v["p1"])), "one, or two together": lambda v: float(max(v["p0"], v["p1"] * v["p2"]))}
+MIXED = ("70 together, 30 by itself", "20 and 20, 40 more together, 20 by itself", "either", "one, or two together")
+OF = {"one culprit": 1, "55/25/20": 3, "45/45/10": 3, **{x: 3 for x in MIXED if x != "either"}}      # how many inputs a shape needs (else 2)
 # each case is searched to so many answers (none false: under 1 % with 95 % sureness); one with a false answer goes on to MANY_ANSWERS
 ANSWERS, MANY_ANSWERS, SEARCHES, TELLS = 300, 2000, 4000, 100          # TELLS: a look with fewer answers in its case is judged with its line's
 
 
-def _false(x, true, lines):
-    """Why the answer is false of effects known to be `true` {input: (from A, from B)}, "": it is not. x: the answer; lines: what it says."""
+def _false(x, true, lines, head=""):
+    """Why the answer is false of effects known to be `true` {input: (from A, from B)}, "": it is not. x: the answer; lines, head: what it says."""
     share = {n: (a + b) / 2 for n, (a, b) in true.items()}
     verdict, named = x["verdict"], x["named"]
     adds = all(abs(a - b) < .1 for a, b in true.values())
@@ -735,7 +739,22 @@ def _false(x, true, lines):
         return "no single input, though one made half or more"
     if verdict in ("together", "either") and adds or verdict == "either" and any(true[n][0] < .3 for n in named) or verdict == "cancel" and min(share.values()) >= 0:
         return f"'{verdict}' of what is not"
-    if verdict in ("one", "part", "oneside") and any(abs(true[n][0] - true[n][1]) >= .5 for n in named):
+    in_head = [n for n in re.findall(r"p\d+", head) if n in true]
+    if "only together" in head and any(abs(true[n][0]) >= .2 for n in in_head):
+        return "only together, though it made something by itself"
+    if verdict == "together" and any(abs(true[n][0] - true[n][1]) < .1 <= abs(true[n][0]) for n in in_head):
+        return "together with others, though it adds by itself"
+    if any(m and (abs(true[m[1]][0] - true[m[1]][1]) >= .2 or abs(true[m[1]][0]) < .05) for t in lines for m in [re.match(r"(p\d+): -?\d+% by itself", t)]):
+        return "by itself, which it is not"
+    # (half of `oneside` is what it says: "only one side could be tried")
+    if verdict in ("together", "either") and any(abs(v) >= .25 and abs(true[n][0] - true[n][1]) < .1 and n not in in_head and not any(t.startswith(n) or f": {n} " in t for t in lines)
+                                                 and not any(y["input"] == n and y.get("loose") for y in x["shares"]) for n, v in share.items()):
+        return "leaves out one that made a quarter by itself"
+    for t in lines:
+        m = re.search(r"up to about (\d+)% of the difference, either way", t)
+        if m and any(y.get("loose") and None not in (y["from_a"], y["from_b"]) and abs(share[y["input"]]) > float(m[1]) / 100 + .1 for y in x["shares"] if y["input"] in share):
+            return "more is hidden than it says"
+    if verdict in ("one", "part") and any(abs(true[n][0] - true[n][1]) >= .5 for n in named):
         return "did it alone, though it needs another"
     if verdict in ("one", "part", "oneside", "several") and any(v > min(share[n] for n in named) + .1 for n, v in share.items() if n not in named):
         return "one not named made more"
@@ -756,7 +775,7 @@ def _false(x, true, lines):
 
 def _which(case):
     """One case of row 13's wider table: (searches, {seeds it took: [answers, false ones]}, the first false one)."""
-    k, shape, scatter, skewed, differ, least, most, searches = case
+    k, shape, scatter, skewed, differ, least, most, searches, *missing = case          # missing: this part of the runs gives nothing
     if BACKEND not in sys.path:
         sys.path.insert(0, BACKEND)
     from svcore import which_rule as W
@@ -774,13 +793,17 @@ def _which(case):
         far = v["p0"] if by == "culprit" else v[names[-1]] if by == "innocent" else sum(v[n] for n in names) / k
         noise = (rng.lognormvariate(0, 1) - 1.6487) / 2.1612 if skewed else rng.gauss(0, 1)          # mean 0, deviation 1
         return f(v) + (at_a + (at_b - at_a) * far) * noise
+    ends = [tuple(x.values()) for x in (a, b)]
+
+    def lost(v, t):
+        return bool(missing) and tuple(v.values()) not in ends and random.Random(hash((t, 5, *v.values()))).random() < missing[0]
     looks, answered, wrong, t, first = {}, 0, 0, 0, ""
     while t < searches and answered < (most if wrong else least):
         d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3, 4))
-        r = W.investigate(d, lambda vs: [W.Got(value(v, t)) for v in vs], value(a, t), value(b, t))
+        r = W.investigate(d, lambda vs: [W.Got(None if lost(v, t) else value(v, t)) for v in vs], value(a, t), value(b, t))
         if r["state"] == "done":
             said = say({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": value(a, t)}, "b": {"value": value(b, t)}, "random": True, **r})
-            why = _false(r["answer"], true, said["lines"])
+            why = _false(r["answer"], true, said["lines"], said["head"])
             at = looks.setdefault(r.get("seeds_run") or 0, [0, 0])
             at[0], answered = at[0] + 1, answered + 1
             if why:
@@ -806,10 +829,54 @@ def _cases(much):
                 if skewed and by == "jump":
                     continue
                 more = not differ and not (skewed and by in ("innocent", "all"))
-                out[(s, skewed, differ)] = [(k, shape, s, skewed, differ, *much) for shape in SHAPES if shape in ("one culprit", "two only together") or more
+                out[(s, skewed, differ)] = [(k, shape, s, skewed, differ, *much) for shape in SHAPES if shape in ("one culprit", "two only together") or more and shape not in MIXED
                                             for k in ((2, 3, 4, 6, 9, 14) if shape in ("one culprit", "two only together") else (2, 4, 6, 9, 14))
                                             if k >= OF.get(shape, 2) + (by == "innocent")]
     return out
+
+
+def _missing(much):
+    """{(scatter, "", part of the runs that give nothing): its cases}, and the shapes that are partly by themselves, with no run missing."""
+    out = {}
+    for lost in (0, .1, .3):
+        for s in (("5 %", "10 %", "15 %", "20 %") if not lost else ("5 %", "15 %")):
+            out[(s, "", lost)] = [(k, shape, s, False, False, *much, *([lost] if lost else [])) for shape in (MIXED if not lost else SHAPES) for k in (2, 3, 4, 6, 9)
+                                     if k >= OF.get(shape, 2)]
+    return out
+
+
+def _exact():
+    """A program with no scatter: every shape, with every one and every two of its mixtures missing. No answer may be false."""
+    if BACKEND not in sys.path:
+        sys.path.insert(0, BACKEND)
+    from itertools import combinations
+
+    from svcore import which_rule as W
+    from svcore.which_words import said as say
+    count = answered = false = 0
+    first = ""
+    for shape, f in SHAPES.items():
+        for k in (2, 3, 4, 6, 9):
+            if k < OF.get(shape, 2):
+                continue
+            names = [f"p{i}" for i in range(k)]
+            a, b = dict.fromkeys(names, 0), dict.fromkeys(names, 1)
+            d = W.design(a, b)
+            true = {n: (f({**a, n: 1}), 1 - f({**b, n: 0})) for n in names}
+            for some in (0, 1, 2):
+                for gone in combinations(d.mixtures, some):
+                    keys = [W.key(d.mixtures[x]) for x in gone]
+                    r = W.investigate(d, lambda vs: [W.Got(None, "x") if W.key(v) in keys else W.Got(f(v)) for v in vs], f(a), f(b))
+                    count += 1
+                    if r["state"] != "done":
+                        continue
+                    answered += 1
+                    said = say({"output": "y", "inputs": [i.said() for i in d.inputs], "a": {"value": f(a)}, "b": {"value": f(b)}, "random": False, **r})
+                    why = _false(r["answer"], true, said["lines"], said["head"])
+                    if why:
+                        false += 1
+                        first = first or f"{k} inputs, {shape}, missing {gone}: {why}: {said['head']}"
+    return Check("no scatter: every shape, none, one and two of its mixtures missing: false answers", f"{false} of {answered} ({count - answered} of {count} cannot tell)", "none", not false, first)
 
 
 def _judged(got):
@@ -831,7 +898,8 @@ def _judged(got):
 def _wider(ctx, cases=None):
     """Every case is judged by itself, and at every look (after how many seeds the answer was given); a line shows the worst of its cases."""
     from concurrent.futures import ProcessPoolExecutor
-    cases = cases or _cases((10, 10, 10) if ctx.quick else (ANSWERS, MANY_ANSWERS, SEARCHES))
+    much = (10, 10, 10) if ctx.quick else (ANSWERS, MANY_ANSWERS, SEARCHES)
+    cases = cases or {**_cases(much), **_missing(much if ctx.quick else (ANSWERS, MANY_ANSWERS, 1500))}
     with ProcessPoolExecutor(max(1, min(4, (os.cpu_count() or 2) // 2))) as pool:
         got = {x: list(zip(cases[x], pool.map(_which, cases[x]))) for x in cases}
     out = []
@@ -843,7 +911,8 @@ def _wider(ctx, cases=None):
             shapes.setdefault(x[1], []).append(f"{100 * n_ / t:.0f}")
         said = "; ".join(f"{shape} {'/'.join(v)}" for shape, v in shapes.items())
         looks = ", ".join(f"{look}: {w_} of {n_}" for look, (n_, w_) in sorted(line.items()))
-        what = f"scatter {s}{', lognormal' if skewed else ''}{', the seeds of A and B differ' if differ else ''}"
+        what = f"scatter {s}{', lognormal' if skewed else ''}" + (
+            ", the seeds of A and B differ" if differ is True else "" if differ is False else f", {differ:.0%} of the runs give nothing" if differ else ", partly together and partly by itself")
         out.append(Check(f"{what}: a false answer, the worst of {len(all_)} cases",
                          f"{100 * w / max(1, n):.2f} % ({w} of {n}, under {100 * _upper(w, n) if n else 100:.2f} % with 95 % sureness: {c[0]} inputs, {c[1]}); by seeds taken: {looks}; "
                          f"answered, % by inputs: {said}{'; OVER: ' + ', '.join(over) if over else ''}", "1 %, each case and each look", not over, f"{c[0]} inputs, {c[1]}: {first}" if w else ""))
@@ -900,7 +969,7 @@ def row13(ctx):
         if level == .05 and not outliers:
             sure = right + total - answered
             out.append(Check(f"{what}: right, else cannot tell", f"{100 * sure / total:.1f} % (right {right}, cannot tell {total - answered})", "95 %", sure >= .95 * total))
-    return out + _wider(ctx)
+    return [*out, _exact(), *_wider(ctx)]
 
 
 # ------------------------------------------------------------------------------------------------- row 14
