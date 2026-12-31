@@ -53,7 +53,7 @@ export default function StepInfo({ ps, region, startOpen = false }: { ps: PlotSi
   const v = (x: number) => fmtNum(x * ps.scale + ps.offset, lang, 4) + (unit ? ` ${unit}` : "");
   const sec = (x: number | null) => (x === null ? t("siNever") : `${fmtNum(x, lang, 3)} s`);
   const src = res ? (res.stepSource === "command" && res.command
-    ? t("siSrc_command", { name: signalName(runs, res.command, false) }) : t(`siSrc_${res.stepSource}` as "siSrc_given")) : "";
+    ? t("siSrc_command", { name: signalName(runs, res.command, false) }) : t(res.stepSource === "detected" && res.step < 0 ? "siSrc_detectedFall" : `siSrc_${res.stepSource}` as "siSrc_given")) : "";
   const rows: [string, string, string][] = res ? [
     ["stepAt", t("siStepAt"), `${momentFull(res.stepAt + off, lang, 4)} · ${src}`],
     ["range", t("siInitialFinal"), `${v(res.initial)} → ${v(res.final)}`],

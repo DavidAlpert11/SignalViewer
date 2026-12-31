@@ -3,7 +3,7 @@ import numpy as np
 import pytest
 
 from svcore.requirements import RequirementError
-from svcore.stepinfo import command_jump, step_info
+from svcore.stepinfo import command_jump, detect_onset, onset, step_info
 
 WN, Z = 4.0, 0.3
 
@@ -58,3 +58,37 @@ def test_route_finds_the_command_beside_the_response(tmp_path):
     assert r["settlingTime"] == pytest.approx(2.81, abs=0.02)
     bad = c.post("/api/stepinfo", json={"signal": f"{rid}/u", "t0": 5, "t1": 6})
     assert bad.status_code == 422 and "Step response" in bad.json()["detail"]
+
+
+def _so(z, wn, tau):
+    wd, tau = wn * np.sqrt(1 - z * z), np.maximum(tau, 0.0)
+    return 1 - np.exp(-z * wn * tau) * (np.cos(wd * tau) + z / np.sqrt(1 - z * z) * np.sin(wd * tau))
+
+
+@pytest.mark.parametrize("z", [0.1, 0.3, 0.5, 0.7])
+@pytest.mark.parametrize("wn", [2.0, 10.0])
+@pytest.mark.parametrize("fs", [100.0, 1000.0])
+def test_without_a_command_times_are_from_the_onset(z, wn, fs):
+    """ACCURACY row 7: the onset was taken 2 % of the step up - peak and settling times came out short."""
+    end = 12.0 / (z * wn)
+    t = np.arange(int((1.0 + end) * fs) + 1) / fs
+    r = step_info(t, 2.0 + 5.0 * _so(z, wn, t - 1.0))
+    tau = np.arange(0, end, 1e-5)
+    settle = tau[np.flatnonzero(np.abs(_so(z, wn, tau) - 1) > 0.02)[-1]]
+    for got, ref in ((r["peakTime"], np.pi / (wn * np.sqrt(1 - z * z))), (r["settlingTime"], settle)):
+        assert got == pytest.approx(ref, abs=max(0.01 * ref, 1 / fs))
+
+
+@pytest.mark.parametrize("noise", [0.01, 0.03])
+def test_with_noise_the_onset_is_no_worse_than_the_first_move_seen(noise):
+    for seed, (z, wn, fs) in enumerate([(0.1, 2, 100), (0.3, 10, 1000), (0.5, 2, 1000), (0.7, 10, 100)]):
+        t = np.arange(int((1.0 + 12.0 / (z * wn)) * fs) + 1) / fs
+        y = 2.0 + 5.0 * _so(z, wn, t - 1.0) + 5.0 * noise * np.random.default_rng(seed).standard_normal(len(t))
+        err = abs(onset(t, y) - 1.0)
+        assert err <= abs(detect_onset(t, y) - 1.0) and err * wn < 0.25
+
+
+def test_a_jump_or_a_ramp_keeps_the_moment_it_is_seen_to_move():
+    t = np.arange(0, 10, 0.01)
+    for y in ((t >= 2).astype(float), np.clip((t - 2) / 2, 0, 1)):
+        assert onset(t, y) == detect_onset(t, y)
