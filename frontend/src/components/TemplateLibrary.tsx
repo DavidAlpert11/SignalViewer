@@ -99,7 +99,8 @@ export default function TemplateLibrary() {
   useEffect(() => {
     if (sel || draft || !all.length || (data.length && !fits.size)) return;     // wait for the fits
     const pick = rankTemplates(all, fits, runs.find((r) => r.id === prefer)?.format)[0];
-    if (pick) setSel(pick.id);
+    // (never over a choice made meanwhile: this effect may run after a template was just saved, with what it saw before)
+    if (pick) setSel((now) => now ?? pick.id);
   }, [all, fits, sel, draft, prefer, runs]);
 
   // "save as template" from a tab's menu: start a new template with that tab
