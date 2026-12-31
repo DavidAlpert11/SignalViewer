@@ -20,7 +20,7 @@ No layer of components without a server: jsdom draws neither uPlot, WebGL nor RT
 |---|---|---|---|---|
 | 0 | 12 equal parts, uv, Chromium cached | 17 - 20 -> 12.7 min | the same tests | done |
 | 1 | `test_sweep_cases.py` 14 cases to 4; `backend/tests/test_sweep_cases_route.py` runs the route with the real manager | 420 s, and the longest part | about 10 faults planted in the sweeps' routes and `svcore/sweep/`, each red in the new test | done 2026-12-31 (887deb41f): 624 -> 328 s in the browser, about 420 s of processor time added to the backend's parts; 10 of 10 faults red |
-| 2 | `test_owner_map`, `test_map_calm` -> `test_story_map.py` (first: is `__svGlobe.widget` the same object after the story's BACK? else no gain) | 280 s | `tools/mutation_check.py` | |
+| 2 | `test_owner_map`, `test_map_calm` -> `test_story_map.py` (first: is `__svGlobe.widget` the same object after the story's BACK? else no gain) | 280 s | `tools/mutation_check.py` | built, proven and **not merged** (branch `agent/tests-2`, 502c30cd8): 335 s against 361, not the 280 planned. BACK gives back the same globe but not its camera nor its ground, and each check has to wait for the ground or two faults pass. Joining map files saves nothing; and one file of 900 s would hold a whole part |
 | 3 | long repeats: `test_whose_answer` one order (the rule in Vitest); `test_study_demo` one run to the end, Hebrew checks the words | 200 s | planted faults | |
 | 4 | one server and one page, reloaded for each test, in `test_features.py`; a guard after each test: no run, no file of a kind not known in the home, no live link | 500 s | two whole runs in shuffled orders, green | |
 | 5 | `test_welcome_cards`, `test_open_drawn` as stories; an example's numbers in the backend | 370 s | `mutation_check` | |
@@ -38,7 +38,7 @@ and the net has holes: of 20 values made wrong in `svcore`, 5 turned no backend 
 | Vitest | about 70 | the same | the same |
 
 The order from here: **1b** the holes first, for every step's proof is "nothing is caught less": a comparison's `maxAt`; a `meanDiff` that is not the median; the onset of a step response; that `run.py` binds 127.0.0.1 only;
-the needle on a time plot's canvas (ACCURACY row 11). Then **4**; then **4b** the 319 fixed sleeps in `tests/e2e` (356 s and more; the 14 worst files first) become waits for the end state; then 2 (in work), 5, 3; then **B5** `--durations=40` on the 20 longest backend files.
+the needle on a time plot's canvas (ACCURACY row 11). Then **4**; then **4b** the 319 fixed sleeps in `tests/e2e` (356 s and more; the 14 worst files first) become waits for the end state; then 5, 3 (2 did not pay); then **B5** `--durations=40` on the 20 longest backend files.
 So that it does not grow back, `tools/layers.py check` is to hold: a new browser file is a story; the count of fixed sleeps only falls; a backend file over 60 s or a browser file over 120 s needs its line. A new test is shown red once by a planted fault.
 To keep although it looks odd: the matrix of recordings, *one voice* and *reports agree*, the random walks, the tests that count copies.
 
