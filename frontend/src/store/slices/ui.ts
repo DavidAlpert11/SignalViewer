@@ -340,6 +340,22 @@ export interface UiSlice {
 export const isOffer = (t: Pick<Toast, "kind" | "action" | "undoesWs" | "plots">): boolean =>
   t.kind === "info" && !!t.plots && !!t.action && !t.undoesWs;
 
+/** A notice goes by itself after `ms` in which it could be used: time the page was held by its own work (a 3D map being drawn)
+ *  is not counted - a notice could leave before it was ever seen, or from under a press on its way - nor time with the
+ *  pointer or the keyboard on one of the notices' buttons. */
+const STEP = 200;
+function lives(ms: number, here: () => boolean, gone: () => void): void {
+  let left = ms, at = Date.now();
+  const h = window.setInterval(() => {
+    const now = Date.now(), passed = Math.max(0, Math.min(now - at, 2 * STEP));
+    at = now;
+    if (!globalThis.document?.querySelector?.(".toasts button:hover, .toasts button:focus-visible")) left -= passed;
+    if (left > 0 && here()) return;
+    window.clearInterval(h);
+    gone();
+  }, STEP);
+}
+
 export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppState>["getState"]): UiSlice => ({
   theme: window.matchMedia?.("(prefers-color-scheme: light)").matches ? "light" : "dark",
   lang: (navigator.language || "").startsWith("he") ? "he" : "en",
@@ -525,7 +541,7 @@ export const uiSlice = (set: StoreApi<AppState>["setState"], get: StoreApi<AppSt
     // earlier one (a line added to one plot, then to another: two "to the right axis?" stood over the plots at once)
     const offer = isOffer(t);
     set({ toasts: [...get().toasts.filter((x) => x.text !== t.text && !(t.key && x.key === t.key) && !(offer && isOffer(x))), { ...t, id }] });
-    window.setTimeout(() => get().dismiss(id), t.ms ?? (t.kind === "error" ? 9000 : 4000));
+    lives(t.ms ?? (t.kind === "error" ? 9000 : 4000), () => get().toasts.some((x) => x.id === id), () => get().dismiss(id));
   },
   dismiss: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 });
