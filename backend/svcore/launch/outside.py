@@ -13,9 +13,11 @@ from __future__ import annotations
 
 import concurrent.futures as cf
 import datetime
+import errno
 import multiprocessing
 import os
-import shlex
+import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -23,7 +25,7 @@ import threading
 import time
 import weakref
 from contextlib import contextmanager
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence
 
 
 def behind(pid: int = 0) -> None:
@@ -133,18 +135,86 @@ def may() -> None:
         ask()
 
 
+def _interpreter(file: str, env: Mapping[str, str]) -> str:
+    """What a script's first line asks for and is not there; "": nothing is missing, or it is no script."""
+    try:
+        with open(file, "rb") as f:
+            line = f.readline(300)
+    except OSError:
+        return ""
+    asks = os.fsdecode(line[2:]).split() if line.startswith(b"#!") else []
+    if asks and not os.path.exists(asks[0]):
+        return asks[0]
+    if len(asks) == 2 and os.path.basename(asks[0]) == "env" and shutil.which(asks[1], path=env.get("PATH", os.defpath)) is None:
+        return asks[1]
+    return ""
+
+
+def _found(program: str, cwd: str, env: Mapping[str, str]) -> Optional[str]:
+    """The file a program's name is, as the system looks for it in that folder."""
+    if os.sep in program:
+        return os.path.join(cwd, program) if os.path.exists(os.path.join(cwd, program)) else None
+    path = os.pathsep.join(os.path.join(cwd, d or ".") for d in env.get("PATH", os.defpath).split(os.pathsep))
+    return shutil.which(program, path=path) or shutil.which(program, mode=os.F_OK, path=path)
+
+
+def _cannot(program: str, cwd: str, env: Mapping[str, str]) -> Optional[OSError]:
+    """What Popen would raise for it (not Windows)."""
+    file = _found(program, cwd, env)
+    if file is None or os.path.isfile(file) and os.access(file, os.X_OK) and _interpreter(file, env).startswith("/"):
+        return FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), program)
+    return None if os.path.isfile(file) and os.access(file, os.X_OK) else PermissionError(errno.EACCES, os.strerror(errno.EACCES), program)
+
+
+NO_START = {"missing": "there is no such program", "denied": "it may not be run (no permission)", "interpreter": "its first line asks for {name}, which is not there", "other": "{name}"}
+_CHECK = ". Check that it is there and may be run."
+
+
+def asks_for(args: Sequence[str], cwd: str, env: Optional[Mapping[str, str]]) -> str:
+    """The interpreter a script asks for that is not there; "": none."""
+    file = _found(args[0], cwd, env or os.environ) if os.name != "nt" else None
+    return _interpreter(file, env or os.environ) if file else ""
+
+
+def no_start(args: Sequence[str], cwd: str, env: Optional[Mapping[str, str]], e: OSError) -> str:
+    """The one line that says a program never started, and why; read back by `never_started`."""
+    how, name = "missing" if isinstance(e, FileNotFoundError) else "denied" if isinstance(e, PermissionError) else "other", e.strerror or str(e)
+    if how == "missing" and (asks := asks_for(args, cwd, env)):
+        how, name = "interpreter", asks
+    return f"could not start: {args[0]}: {NO_START[how].format(name=name)}{_CHECK}"
+
+
+def no_interpreter(args: Sequence[str], name: str) -> str:
+    return f"could not start: {args[0]}: {NO_START['interpreter'].format(name=name)}{_CHECK}"
+
+
+def never_started(said: str) -> Optional[Dict[str, Any]]:
+    """`no_start`'s line as {code, program, name, said}; None: another line."""
+    if not said.startswith("could not start: ") or not said.endswith(_CHECK):
+        return None
+    for how, words in NO_START.items():
+        m = re.fullmatch(r"could not start: (?P<program>.*): " + re.escape(words).replace(r"\{name\}", "(?P<name>.*)") + re.escape(_CHECK), said, re.S)
+        if m:
+            return {"code": f"start_{how}", "program": m["program"], "name": m.groupdict().get("name") or "", "said": said[:-len(_CHECK)]}
+    return None
+
+
 def begun(args: Sequence[str], **how: Any) -> subprocess.Popen:
     """A process, started only if it still may be. The computer may fall asleep between the question and the start, and the study be taken back
     meanwhile: so it is made, asked again, and only then becomes the program: until then it is a shell that waits for a line from here. With no
-    line - the answer was no, the question failed, this program was killed - it ends, and nothing of the program has run. (A program that is not
-    there is said by the shell: exit 127.) Windows has no such shell: there the program runs for the milliseconds of the question, and is ended."""
+    line - the answer was no, the question failed, this program was killed - it ends, and nothing of the program has run. A program that cannot be
+    started raises OSError, as Popen does. Windows has no such shell: there the program runs for the milliseconds of the question, and is ended."""
     if not BEFORE:
         return subprocess.Popen(list(args), **how)
     may()
     waits = os.name != "nt"
-    if waits:                                               # (macOS takes DYLD_... away from what its own shell starts: put back)
-        kept = "".join(f"export {k}={shlex.quote(v)}; " for k, v in (how.get("env") or os.environ).items() if k.startswith("DYLD_"))
-        args = ["/bin/sh", "-c", kept + 'read -r x && exec "$@" </dev/null', "sh", *args]
+    if waits:
+        if (cannot := _cannot(args[0], how.get("cwd") or ".", how.get("env") or os.environ)) is not None:
+            raise cannot
+        # what a shell takes away is put back: names that are none of its own (a cluster's `module`: BASH_FUNC_module%%), its own two, and on macOS
+        # DYLD_... (a name with = in it would be taken for one more of them: such a program goes without)
+        lost = [f"{k}={v}" for k, v in (how.get("env") or os.environ).items() if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) or k in ("IFS", "OPTIND") or k.startswith("DYLD_")]
+        args = ["/bin/sh", "-c", 'read -r x && exec "$@" </dev/null', "sh", *(["/usr/bin/env", *lost] if lost and "=" not in args[0] else []), *args]
         how["stdin"] = subprocess.PIPE
     with STARTING:
         proc = subprocess.Popen(list(args), **how)

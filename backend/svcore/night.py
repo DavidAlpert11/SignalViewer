@@ -251,7 +251,8 @@ class Watch:
                 self.failed = [*self.failed, key] if len(self.alike) > 1 else [key]
                 if len(self.alike) >= SAME_FAILURES and self.paused is None and not self._one_value():
                     self.paused = {"why": "same_failure", "runs": len(self.alike), "said": said, "exit": code, "at": outside.now(),
-                                   "differ": len(self.words) > 1}         # (told: alike but for the numbers in the message)
+                                   "differ": len(self.words) > 1,         # (told: alike but for the numbers in the message)
+                                   **({"start": start} if (start := outside.never_started(said)) else {})}
                     write(self.rdir, paused=self.paused)
         return code
 

@@ -1,6 +1,7 @@
 """Programs started from the study engine (svcore/launch/outside.py), as processes, on every system. What a manager that lost its study starts:
 test_remote_runs.py."""
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -39,18 +40,49 @@ def test_what_starts_is_asked_about_and_goes_on(tmp_path, asked):
 
 
 def test_the_program_gets_what_it_was_given(tmp_path, asked):
-    """Its arguments as they are, its folder, its environment, nothing to read, and the process whose number is known."""
+    """Its arguments as they are, its folder, its environment - names no shell knows too (a cluster's exported `module`) -, nothing to read, and the
+    process whose number is known."""
     odd = ["a b", "$HOME", "it's", '"q"', "*", "", "-x"]
-    tell = "import os, sys; print([sys.argv[1:], os.getcwd(), os.environ.get('DYLD_SV'), os.environ.get('SV_X'), sys.stdin.read(), os.getpid()])"
-    env = {**os.environ, "SV_X": "1", "DYLD_SV": "x'y z"}
-    proc = outside.start([sys.executable, "-c", tell, *odd], str(tmp_path), env=env)
-    assert eval(proc.communicate(timeout=30)[0]) == [odd, os.path.realpath(tmp_path), "x'y z", "1", "", proc.pid]
+    names = {"SV_X": "1", "DYLD_SV": "x'y z", **({} if os.name == "nt" else {"BASH_FUNC_module%%": "() { echo hi;\n}", "a.b": "dot", "1X": "n", "IFS": ":", "OPTIND": "9"})}
+    tell = f"import os, sys; print([sys.argv[1:], os.getcwd(), {{k: os.environ.get(k) for k in {list(names)!r}}}, sys.stdin.read(), os.getpid()])"
+    proc = outside.start([sys.executable, "-c", tell, *odd], str(tmp_path), env={**os.environ, **names})
+    assert eval(proc.communicate(timeout=30)[0]) == [odd, os.path.realpath(tmp_path), names, "", proc.pid]
 
 
+@pytest.mark.skipif(not shutil.which("bash"), reason="no bash")
 @posix
-def test_a_program_that_is_not_there_is_an_exit_code_and_a_line(tmp_path, asked):
-    proc = outside.start(["no-such-program"], str(tmp_path))
-    assert b"no-such-program" in proc.communicate(timeout=30)[0] and proc.returncode == 127
+def test_an_exported_function_of_the_shell_that_started_the_app_is_there(tmp_path, asked):
+    (tmp_path / "run.sh").write_text("#!/usr/bin/env bash\nmodule load matlab\n")
+    (tmp_path / "run.sh").chmod(0o755)
+    proc = outside.start(["./run.sh"], str(tmp_path), env={**os.environ, "BASH_FUNC_module%%": "() {  echo loaded $2\n}"})
+    assert (proc.communicate(timeout=30)[0], proc.returncode) == (b"loaded matlab\n", 0)
+
+
+@pytest.mark.parametrize("ways", ["asked", "plain"])
+@pytest.mark.parametrize("what, code", [("missing", "start_missing"), ("missing in a folder", "start_missing"), ("denied", "start_denied"), ("interpreter", "start_interpreter"), ("env", "start_interpreter"),
+                                        ("ends 127", None)])
+def test_a_program_that_never_started_is_said_so(tmp_path, asked, monkeypatch, ways, what, code):
+    """Not "ended with exit code 127": what could not be started, why, and what to look at - the same from the app and in another computer's manager."""
+    if os.name == "nt" and not what.startswith("missing"):
+        pytest.skip("Windows knows no such file")
+    if ways == "plain":
+        monkeypatch.setattr(outside, "BEFORE", [])
+    prog = tmp_path / "solver"
+    if what in ("denied", "interpreter", "env", "ends 127"):
+        prog.write_text({"interpreter": "#!/no/such/python9\n", "env": "#!/usr/bin/env no-such-python\n", "ends 127": "#!/bin/sh\necho no licence\nexit 127\n"}.get(what, "#!/bin/sh\n"))
+        prog.chmod(0o644 if what == "denied" else 0o755)
+    name = "no-such-solver" if what == "missing" else str(prog)
+    rdir = str(tmp_path)
+    got = processes._run_process([name, "-x"], rdir, str(tmp_path / "submit.log"), rdir, "r1", None)
+    said = processes._last_said(basics.run_log(rdir, "r1"), short=False)
+    start = outside.never_started(said)
+    if code is None:
+        assert (got, said, start) == (127, "no licence", None)
+        return
+    assert got == 127 and start and (start["code"], start["program"]) == (code, name), said
+    assert start["name"] == {"interpreter": "/no/such/python9", "env": "no-such-python"}.get(what, "")
+    assert said.startswith(f"could not start: {name}: ") and said.endswith("Check that it is there and may be run.")
+    assert (tmp_path / "submit.log").read_text().count("could not start: ") >= 1
 
 
 @posix

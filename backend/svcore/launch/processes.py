@@ -47,7 +47,7 @@ def _run_command(args: Sequence[str], cwd: str, log: str) -> int:
         try:
             return outside.run(args, cwd, lf).returncode
         except OSError as e:
-            lf.write(f"could not start: {e}\n")
+            lf.write(outside.no_start(args, cwd, None, e) + "\n")
             return 127
 
 
@@ -125,8 +125,9 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
             if kept:
                 night.write(rdir, run=key, t0=times[key][0])
                 night.write(rdir, run=key, t1=outside.now(), code=127)
-            _note(log, f"could not start: {e}\n")
-            pf.write(f"could not start: {e}\n")
+            said = outside.no_start(args, cwd, env, e)
+            _note(log, said + "\n")
+            pf.write(said + "\n")
             times[key][1] = outside.now()
             return 127
         basics._PROCS.setdefault(rdir, {})[key] = proc
@@ -157,6 +158,9 @@ def _run_process(args: Sequence[str], cwd: str, log: str, rdir: str, key: str, t
             pumped.join(2)                           # (a process it left behind may hold its output open: not waited for)
             if not pumped.is_alive():
                 out.close()
+            if code in (126, 127) and (asks := outside.asks_for(args, cwd, env)):       # (#!/usr/bin/env python9: `env` started, and that was all)
+                pf.write(outside.no_interpreter(args, asks) + "\n")
+                pf.flush()
             if kept and code is not None:
                 night.write(rdir, run=key, t1=times[key][1], code=code)
             basics._PROCS.get(rdir, {}).pop(key, None)
@@ -362,7 +366,7 @@ def _poll_gone(s: studies.Study, r: studies.Round, rdir: str, rec: Dict[str, Any
     return {rid for rid, t in mem["gone"].items() if now - t >= GONE_GRACE_S}
 
 
-def _last_said(path: str) -> str:
+def _last_said(path: str, short: bool = True) -> str:
     """The last line a run printed (its log's end), short."""
     try:
         with open(path, "rb") as f:
@@ -371,4 +375,4 @@ def _last_said(path: str) -> str:
     except OSError:
         return ""
     said = [x for x in lines if x and not x.startswith("$ ")]
-    return said[-1][:200] if said else ""
+    return said[-1][:200 if short else None] if said else ""

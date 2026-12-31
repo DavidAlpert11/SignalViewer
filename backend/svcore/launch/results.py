@@ -726,7 +726,7 @@ def _where_kept(s: studies.Study, r: studies.Round) -> str:
 
 
 # why a run has no result: every code the page has words for (frontend i18n rxWhy_*)
-RUN_WHY = ("bad_file", "exit", "far", "marker", "no_file", "not_back", "not_started", "stopped", "time_limit", "unmatched")
+RUN_WHY = ("bad_file", "exit", "far", "marker", "no_file", "not_back", "not_started", "start_denied", "start_interpreter", "start_missing", "start_other", "stopped", "time_limit", "unmatched")
 
 
 def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studies.Proposal], far: pd.DataFrame, rdir: str, halted: bool = False) -> None:
@@ -758,10 +758,13 @@ def _say_why(s: studies.Study, runs: List[Dict[str, Any]], props: Sequence[studi
         elif code == basics.STOPPED or code is None and halted and began is not None and p.run_id in began:
             x["why"], x["reason"], x["live"] = {"code": "stopped"}, "stopped before it ended.", "stopped"
         elif code not in (None, 0):
-            said = processes._last_said(basics.run_log(rdir, p.run_id)) if logs < NO_RESULT_SHOWN else ""
+            whole = processes._last_said(basics.run_log(rdir, p.run_id), short=False) if logs < NO_RESULT_SHOWN else ""
+            said = whole[:200]
             logs += 1
             unread = logs > NO_RESULT_SHOWN          # (its log is not read: what it said is not known, which is not "nothing")
             x["why"] = {"code": "exit", "exit": code, "said": said}
+            if (start := outside.never_started(whole)) is not None:
+                x["why"], said = {**start, "exit": code}, whole
             x["reason"] = said or f"the program ended with exit code {code}{'' if unread else ' and printed nothing'}."
         elif x["state"] == "failed":
             x["why"], x["reason"] = {"code": "marker"}, "the run's failure file is there."
