@@ -239,3 +239,14 @@ def test_the_count_is_of_all_the_list_is_capped_and_upside_down_is_counted_apart
     assert "knock" in json.loads(own.read_text())["shapes"]                    # asked, not done
     for r in c.get("/api/runs").json():
         c.delete(f"/api/runs/{r['id']}")
+
+
+def test_like_in_a_report_made_by_the_command_line(tmp_path):
+    from signalviewer.cli import main
+    a = _file(tmp_path / "a.csv", _signal([1000, 3000]))
+    (tmp_path / "checks.json").write_text(open(_checks(tmp_path, at_most=5)).read())
+    doc = tmp_path / "r.md"
+    doc.write_text('# R\n\n[[stretches like({Vib [g]}, "knock"); Vib]]\n')
+    assert main(["report", a, "--doc", str(doc), "--out", str(tmp_path / "r.html")]) == 0
+    said = (tmp_path / "r.html").read_text(encoding="utf-8")
+    assert "no kept shape" not in said and "2 stretches" in said, said[said.find("knock") - 300:][:600]

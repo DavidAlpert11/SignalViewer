@@ -1,5 +1,5 @@
 import { setpointPairs } from "./desired";
-import { shapesOf } from "./conditions";
+import { adoptShapes, shapesOf } from "./conditions";
 import type { KeptShape } from "./store/model";
 import { acrossFiles, bringInputs, captureInputs, plainChange, sameChange, slotTime } from "./templateInputs";
 import { preloadMap } from "./mapPreload";
@@ -229,12 +229,11 @@ export function templateFromTabs(tabs: Tab[], name: string): { template: Templat
 
 /** The templates' conditions not in the workspace yet (by name) - new ids, combinations re-pointed;
  *  the conditions are then evaluated on every open file (App: evaluateAll). Returns how many came. */
-function mergeConditions(ws: { conditions?: Condition[]; shapes?: Record<string, KeptShape> }, tpls: Template[]): number {
-  for (const tp of tpls) if (tp.shapes) ws.shapes = { ...tp.shapes, ...ws.shapes };
+export function mergeConditions(ws: { conditions?: Condition[]; shapes?: Record<string, KeptShape> }, tpls: Template[]): number {
   const have = new Set((ws.conditions ?? []).map((c) => c.name));
   const ids = new Map<string, string>();
   const add: Condition[] = [];
-  for (const tp of tpls) for (const c of tp.conditions ?? []) {
+  for (const tp of tpls) for (const c of adoptShapes(ws, tp.shapes, tp.conditions ?? [])) {
     if (have.has(c.name)) { const same = ws.conditions!.find((x) => x.name === c.name); if (same) ids.set(c.id, same.id); continue; }
     have.add(c.name);
     const id = uid("c");

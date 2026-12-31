@@ -656,6 +656,7 @@ def cmd_report(a) -> int:
         # files together when the template has several slots (its text names them), else one per file
         a.doc_text, a.doc_slots = text, len(t.get("slots") or [])
         a.doc_name = str(t.get("name", "report")).lstrip("@")
+        a.doc_shapes = t.get("shapes")
         return _report_doc(a)
     files = [f for pat in a.files for f in (sorted(glob.glob(pat)) or [pat])]    # Windows shells do not expand *
     res = batch_reports(a.template, files, a.out, a.format or "html", a.lang, a.theme, a.title,
@@ -702,6 +703,18 @@ def _group_target(paths) -> str:
     """The name a joined recording's report takes: what its files' names share (mission_6dof, mission_nav -> mission)."""
     from svcore.recgroup import stem_of
     return os.path.join(os.path.dirname(paths[0]), (stem_of(paths) or "recording") + ".csv")
+
+
+def _kept_shapes(paths, own) -> dict:
+    """The shapes a report's like() may name: the recordings' checks files', and the template's own over them."""
+    from app.checks import ChecksError, checks_file_for, load_checks
+    shapes: dict = {}
+    for cf in filter(None, (checks_file_for(os.path.abspath(p)) for p in paths)):
+        try:
+            shapes.update({c["like"]: c["_shape"] for c in load_checks(cf) if c.get("_shape")})
+        except ChecksError as e:
+            print(f"warning: {e}", file=sys.stderr)
+    return {**shapes, **(own or {})}
 
 
 def _report_doc(a) -> int:
@@ -772,6 +785,7 @@ def _report_doc(a) -> int:
                     if "g%d" % k in store.runs:
                         print(f"joined into one recording \"{g['name']}\": " + ", ".join(store.get(i).name for i in g["ids"]), file=sys.stderr)
                 rids = store.collapse_groups(rids)
+            store.shapes.update(_kept_shapes(paths, getattr(a, "doc_shapes", None)))     # a like() in the text finds them
             res.update(autoreport.make(store, rids, target, fmt, a.lang, a.theme, a.title, doc, "runs" if a.runs else "auto", a.deck, sweeps,
                                        getattr(a, "profile", None) or "", getattr(a, "against", None) or ""))
             print(f"{target}: {len(rids)} file{'s' if len(rids) != 1 else ''}, {res['parts']} parts", file=sys.stderr)

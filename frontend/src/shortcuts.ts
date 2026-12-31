@@ -93,7 +93,9 @@ function act(e: KeyboardEvent): void {
     if (areaKey(st.area, e)) e.preventDefault();
     return;
   }
-  if (typing || over) return;
+  // (the slider of Where else keeps the focus after a drag, and takes only the arrows: ] and [ still step)
+  const onSlider = (k === "]" || k === "[") && (e.target as { type?: string } | null)?.type === "range";
+  if ((typing && !onSlider) || over) return;
   // the key's character must not reach the shortcuts' filter, which takes the focus as Help opens (it filtered to "?")
   if (k === "?") { e.preventDefault(); useApp.setState({ helpOpen: true }); return; }
   if (k === "F1") { e.preventDefault(); useApp.setState({ guideOpen: true }); return; }   // T55

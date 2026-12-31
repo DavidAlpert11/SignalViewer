@@ -2,7 +2,7 @@
    (backend svcore/shape.py), at the loosest once - the slider filters here; stepped through with ] / [; kept as a check:
    a condition like({signal}, "name") of the session (undo), and a check of places in the recording's folder's checks.json,
    which the command line and the next recording are judged by (backend app/beside.py). */
-import { api, type FoundPlace } from "./api";
+import { api, type FoundPlace, type LikenessCounts } from "./api";
 import { evaluateAll, saveCondition } from "./conditions";
 import { translate, type TKey } from "./i18n";
 import { actions, activeTab, useApp } from "./store";
@@ -12,6 +12,8 @@ export const DEFAULT_R = 0.75, LOOSEST_R = 0.5, STRICTEST_R = 0.95;
 
 export interface WhereElse {
   a: number; b: number;
+  /** the plot it was asked on: where another file's signal is added when stepping there */
+  plotId?: string;
   sig?: string;
   /** several lines and none of them picked: one press chooses */
   choose?: string[];
@@ -19,6 +21,10 @@ export interface WhereElse {
   code?: string;
   shape?: KeptShape;
   places?: FoundPlace[];
+  counts?: LikenessCounts;
+  /** the shape upside down, where no better place lies (asked after the answer is shown) */
+  upside?: LikenessCounts;
+  missed?: { rid: string; s: number }[];
   skipped?: { rid: string; code: string }[];
   r: number;                                 // looser - stricter
   at: number;                                // the place stepped to, among the shown ones (0: the marked one)
@@ -33,6 +39,20 @@ export function cursorSpan(): { a: number; b: number } | null {
 
 /** The places at this strictness - the marked one first and always. */
 export const shownPlaces = (w: WhereElse): FoundPlace[] => (w.places ?? []).filter((p) => p.self || p.r >= w.r);
+
+const atLeast = (hist: number[] | undefined, r: number) => (hist ?? []).slice(Math.round((r - LOOSEST_R) * 100)).reduce((s, n) => s + n, 0);
+const total = (c: LikenessCounts | undefined, r: number) => Object.values(c ?? {}).reduce((s, h) => s + atLeast(h, r), 0);
+
+/** What the bar says, of all the places however long the list: the others at this strictness, the files they are in, the
+ *  most in one file (the marked one counted - what a check of each file would count), and how often the shape turns up
+ *  upside down when that is a third of the others or more. */
+export function tally(w: WhereElse): { others: number; files: number; perFile: number; upside: number } {
+  const mine = w.sig?.slice(0, w.sig.indexOf("/")) ?? "";
+  const each = new Map(Object.entries(w.counts ?? {}).map(([rid, h]) => [rid, atLeast(h, w.r)]));
+  each.set(mine, (each.get(mine) ?? 0) + 1);
+  const others = total(w.counts, w.r), up = total(w.upside, w.r);
+  return { others, files: [...each.values()].filter((n) => n > 0).length, perFile: Math.max(...each.values()), upside: up > 0 && 3 * up >= others ? up : 0 };
+}
 
 /** The signal asked about: the line under the pointer, else the plot's selected one, else its only one; none: the lines. */
 export function pickLine(lines: string[], under?: string, selected?: string): { sig: string } | { choose: string[] } {
@@ -49,19 +69,34 @@ export function askWhereElse(plotId: string, under?: string): void {
   const lines = values.length ? values : plot.signals.map((s) => s.sig);
   if (!lines.length) return;
   const picked = pickLine(lines, under, st.selected?.plotId === plotId ? st.selected.sig : undefined);
-  useApp.setState({ whereElse: { ...span, ...picked, r: DEFAULT_R, at: 0 } });
+  useApp.setState({ whereElse: { ...span, ...picked, plotId, r: DEFAULT_R, at: 0 } });
   if ("sig" in picked) void lookFor(picked.sig);
 }
 
 export async function lookFor(sig: string): Promise<void> {
   const asked = useApp.getState().whereElse;
   if (!asked) return;
-  const w: WhereElse = { a: asked.a, b: asked.b, sig, r: asked.r, at: 0 };
+  const w: WhereElse = { a: asked.a, b: asked.b, plotId: asked.plotId, sig, r: asked.r, at: 0 };
   useApp.setState({ whereElse: w });
   let got: Partial<WhereElse>;
   try { got = await api.whereElse(sig, w.a, w.b); } catch (e) { got = { code: String((e as Error).message) }; }
   // closed, or asked anew, meanwhile
-  if (useApp.getState().whereElse === w) useApp.setState({ whereElse: { ...w, ...got } });
+  if (useApp.getState().whereElse !== w) return;
+  useApp.setState({ whereElse: { ...w, ...got } });
+  if (!got.shape || !got.places) return;
+  // the second search, after the first answer is on the screen
+  const up = await api.whereElseUpside(sig, w.a, w.b, got.shape).catch(() => null);
+  const now = useApp.getState().whereElse;
+  if (up && now?.shape === got.shape) useApp.setState({ whereElse: { ...now, upside: up.counts } });
+}
+
+/** The place's signal on the screen: in a plot of this tab it is left as it is; else added to the plot asked on (one Undo
+ *  step, and only the first time). */
+function showLine(sig: string, plotId?: string) {
+  const tab = activeTab(useApp.getState().ws);
+  if (tab.plots.some((p) => p.signals.some((s) => s.sig === sig))) return;
+  const plot = tab.plots.find((p) => p.id === plotId) ?? tab.plots[tab.active];
+  if (plot) actions.addSignal(sig, plot.id);
 }
 
 export function stepPlace(dir: 1 | -1): void {
@@ -71,6 +106,7 @@ export function stepPlace(dir: 1 | -1): void {
   const at = (w.at + dir + list.length) % list.length;
   const p = list[at];
   const pad = Math.max(p.b - p.a, 0.5);
+  showLine(p.sig, w.plotId);
   actions.showSpan(p.a - pad, p.b + pad);
   useApp.setState({ whereElse: { ...w, at }, cursor: { ...useApp.getState().cursor, on: true, dual: true, t1: p.a, t2: p.b, active: 1 } });
 }

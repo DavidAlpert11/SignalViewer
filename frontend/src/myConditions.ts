@@ -2,7 +2,7 @@
    with the names they read; *Save to my conditions*, *Add from my conditions*, and a file to give a colleague. Adding
    one goes through saveCondition (the session: Undo); the library itself is not workspace. */
 import { api, type SavedCondition } from "./api";
-import { saveCondition, shapesOf } from "./conditions";
+import { adoptShapes, saveCondition, shapesOf } from "./conditions";
 import { translate } from "./i18n";
 import { pickPath, useApp, type Condition, type MenuItem } from "./store";
 
@@ -25,14 +25,16 @@ export async function saveToMine(conds: Condition[]) {
 }
 
 /** conditions into the session (the same name and text already there: left as it is) */
-function addToSession(list: SavedCondition[]) {
-  const now = useApp.getState().ws.conditions ?? [];
-  const fresh = list.filter((c) => !now.some((x) => x.name === c.name && x.text === c.text));
-  for (const c of fresh) {
-    if (c.shapes) useApp.getState().commit((ws) => { ws.shapes = { ...c.shapes, ...ws.shapes }; return ws; });
-    saveCondition({ name: c.name, text: c.text, exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap }, c.shapes ? { join: true } : undefined);
+export function addToSession(list: SavedCondition[]) {
+  let added = 0;
+  for (const given of list) {
+    let c = given;
+    if (given.shapes) useApp.getState().commit((ws) => { [c] = adoptShapes(ws, given.shapes, [given]); return ws; });
+    if ((useApp.getState().ws.conditions ?? []).some((x) => x.name === c.name && x.text === c.text)) continue;
+    saveCondition({ name: c.name, text: c.text, exit: c.exit, minDur: c.minDur, mergeGap: c.mergeGap }, given.shapes ? { join: true } : undefined);
+    added++;
   }
-  say(tr(fresh.length === 1 ? "myCondAddedOne" : "myCondAdded", { n: fresh.length }));
+  say(tr(added === 1 ? "myCondAddedOne" : "myCondAdded", { n: added }));
 }
 
 /** the menu of the Conditions panel's *My conditions* button */

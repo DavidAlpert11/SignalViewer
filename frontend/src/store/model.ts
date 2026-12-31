@@ -378,8 +378,9 @@ export interface AttDef { kind: "quat" | "dcm"; order: string[]; qlast?: boolean
 export interface SigGroupDef { name: string; sigs: string[] }
 /** A row of the overview strip: a state signal by NAME (every file), or a named condition. */
 export type StripRow = { kind: "state"; name: string } | { kind: "cond"; id: string };
-/** The samples of a marked stretch (backend svcore/shape.py), their step (s) and how alike a place must be. */
-export interface KeptShape { v: number[]; dt: number; r?: number }
+/** The samples of a marked stretch (backend svcore/shape.py) in the file's own values and unit (none: it names none),
+ *  their step (s) and how alike a place must be. */
+export interface KeptShape { v: number[]; dt: number; r?: number; unit?: string }
 /** A named condition: the stretches of each open file where `text` holds (svcore/conditions.py), or
  *  two or more conditions combined. Kept in the session; results are not (computed again). */
 export interface Condition {

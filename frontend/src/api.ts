@@ -712,7 +712,7 @@ export const api = {
   removeNames: (id: string) => call<NamesInfo>(`/api/runs/${encodeURIComponent(id)}/names`, undefined, "DELETE"),
   besideFiles: (id: string) => call<BesideFiles>(`/api/runs/${encodeURIComponent(id)}/beside`),
   putBeside: (id: string, body: { kind: BesideKind | "like"; path?: string; replace?: boolean; limits?: object[]; places?: object[];
-    like?: object; shape?: object; drop?: string }) => call<BesidePut>(`/api/runs/${encodeURIComponent(id)}/beside`, body),
+    like?: object; shape?: object; drop?: string; dry?: boolean }) => call<BesidePut>(`/api/runs/${encodeURIComponent(id)}/beside`, body),
   runChecksFile: (id: string, lang?: string) => call<ChecksFile>(`/api/runs/${encodeURIComponent(id)}/checks-file${lang ? `?lang=${lang}` : ""}`),   // FI 13: names per language
   spectrogram: (signal: string, x0: number | null, x1: number | null, nfft: number, width: number, height: number, fmax: number | null) =>
     call<SpecData>("/api/spectrogram", { signal, x0, x1, nfft, width, height, fmax }),
@@ -1089,6 +1089,8 @@ export const api = {
   startJob: (kind: string, body: unknown, label: string) => call<JobInfo>("/api/jobs", { kind, body, label }),
   /** Where else does the stretch [a, b] of a signal look like this - in every open file (routes/analysis.py) */
   whereElse: (sig: string, a: number, b: number) => call<WhereElseAnswer>("/api/places", { sig, a, b }),
+  whereElseUpside: (sig: string, a: number, b: number, shape: import("./store/model").KeptShape) =>
+    call<{ counts: LikenessCounts }>("/api/places/upside", { sig, a, b, shape }),
   evalCondition: (text: string, opts: { exit?: string; minDur?: number; mergeGap?: number; runs?: string[]; shapes?: Record<string, import("./store/model").KeptShape> }) =>
     call<{ results: Record<string, import("./store").CondResult> }>("/api/conditions/eval", { text, exit: opts.exit ?? "", minDur: opts.minDur ?? 0, mergeGap: opts.mergeGap ?? 0, runs: opts.runs, shapes: opts.shapes ?? {} }),
   occTable: (runs: Record<string, [number, number][]>, names: string[]) =>
@@ -1217,9 +1219,14 @@ export interface HealthFinding {
 export interface HealthProfile { id: "flightlog" | "any" | "user"; name?: string; error?: string }
 /** REV-S2: a condition as kept in My conditions or a conditions file (no id, no colour: by name) */
 export interface SavedCondition { name: string; text: string; exit?: string; minDur?: number; mergeGap?: number; shapes?: Record<string, import("./store/model").KeptShape> }
-export interface FoundPlace { rid: string; sig: string; a: number; b: number; r: number; self: boolean }
-/** `code`: there is nothing to look for (state, flat, short, gaps); else the places, the marked one first */
-export interface WhereElseAnswer { code?: string; shape?: import("./store/model").KeptShape; places?: FoundPlace[]; skipped?: { rid: string; code: string }[] }
+/** x: its size against the marked one */
+export interface FoundPlace { rid: string; sig: string; a: number; b: number; r: number; x?: number; self: boolean }
+/** Per file, how many places at each hundredth of likeness from the loosest - of all of them, however long the list. */
+export type LikenessCounts = Record<string, number[]>;
+/** `code`: there is nothing to look for (state, made, flat, short, gaps); else the places, the marked one first (the most
+ *  alike of them); `missed`: time of a file that could not be looked at */
+export interface WhereElseAnswer { code?: string; shape?: import("./store/model").KeptShape; places?: FoundPlace[]; counts?: LikenessCounts;
+  missed?: { rid: string; s: number }[]; skipped?: { rid: string; code: string }[] }
 /** OR-N4 / OR-N5 / OR-N3: a recording against the last one of its kind, the rows of its kind, when each finding began */
 export interface RunHistory {
   kept: boolean; good?: boolean; goodRuns?: number; goodNeeded?: number;
@@ -1249,7 +1256,7 @@ export interface ChecksFileResult { name: string; status: "pass" | "fail" | "err
 /** The files beside a recording that it is judged by (backend/app/beside.py); no `stem`: it has no file of its own */
 export type BesideKind = "checks" | "site" | "model";
 export type BesideFiles = Record<BesideKind, { file: string | null; error?: string }> & { stem?: string };
-export interface BesidePut { file?: string; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
+export interface BesidePut { file?: string; files?: string[]; exists?: string; saved?: number; kept?: number; left?: number; filled?: number; used?: string[]; places?: import("./store").Place[]; run?: RunInfo }
 export interface ChecksFile { file: string | null; error?: string; results: ChecksFileResult[] }
 /** T25: the error A − B over some time. */
 interface ErrStat { n: number; rms?: number; mean?: number; maxAbs?: number; tMaxAbs?: number }
