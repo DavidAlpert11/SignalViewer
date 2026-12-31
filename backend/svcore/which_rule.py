@@ -37,6 +37,7 @@ STANDS = 3                     # the difference must be this many scatters betwe
 SUSPECT, SUSPECT_MANY, SUSPECT_SPREADS = 0.11, 0.15, 2.5      # run on more seeds: an effect of this part of the difference (and so many scatters)
 OWN, SURE_MANY = 0.5, 4        # an input whose own runs scatter more than the rest; how many errors by the scatter of all the mixtures
 ONCE = 3.3                     # an effect may be so many scatters more than one run showed (1 in 2000: of few answers, the lucky ones are more)
+TORN = 0.35                    # two ends of a named input that are further apart, and not known to be
 OF_THE_REST = 3                # what the shares leave unexplained may be off by so many of its scatters
 KNOWN = (0.15, 0.22, 0.4)      # an effect not known to this part of the difference: no name. It must be known better at the first looks:
                                # else those answered there are the ones whose scatter looked small by luck
@@ -421,17 +422,29 @@ def _random(d: Design, got: Dict[str, Got], batch: Batch, seeds: List[int], sigm
             if len(suspects) > SUSPECTS:
                 return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "crowd": len(suspects), "needs": None}
             continue
-        if seen:
+        if seen or _torn(r_, off / abs(gap)):
             looks.pop(0)
             continue
+        if len(r_["sides"]) == 1 and len(suspects) < SUSPECTS:          # it needs another, or another is enough too: looked for among those run once
+            rest = [x for x in d.real if x not in suspects]
+            if rest:
+                suspects += sorted(rest, key=lambda x: -max(abs(v or 0.0) for v in first[x.id]))[:SUSPECTS - len(suspects)]
+                continue
         r_["known"] = off / abs(gap)
         if (untried := _untried(r_, max(off / abs(gap), OF_THE_REST * noise))):
             return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "untried": untried, "seeds_run": n, "answer": r_, "needs": None}
-        hidden = [abs(x["share"]) + once / abs(gap) for x in r_["shares"] if x.get("loose") and x["from_a"] is not None and x["from_b"] is not None]
+        side_once = ONCE * one * (1 if d.many else 2 ** .5) / abs(gap)          # (from one side: it may have made something only with others)
+        hidden = [max(abs(x["from_a"]), abs(x["from_b"])) + side_once for x in r_["shares"] if x.get("loose") and x["from_a"] is not None and x["from_b"] is not None]
         if hidden:
             r_["hidden"] = max(hidden)
         return {"state": "done", "sigma": sigma, "gap": gap, "seeds_run": n, "answer": r_}
     return {"state": "cannot_tell", "sigma": sigma, "gap": gap, "gate": STANDS, "off": off / abs(gap) if gap else None, "seeds_run": n, "needs": None}
+
+
+def _torn(r: Dict[str, Any], off: float) -> bool:
+    """One input is named, its two ends are far apart, and not surely so: it may have made it by itself or only with others."""
+    x = next((x for x in r["shares"] if x["input"] in r["named"]), None) if r["verdict"] in ("one", "part") else None
+    return x is not None and min(x["from_a"], x["from_b"]) < HALF and abs(x["from_a"] - x["from_b"]) > max(TORN, off)
 
 
 def _untried(r: Dict[str, Any], off: float) -> List[str]:

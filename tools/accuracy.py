@@ -840,7 +840,7 @@ def _missing(much):
     out = {}
     for lost in (0, .1, .3):
         for s in (("5 %", "10 %", "15 %", "20 %") if not lost else ("5 %", "15 %")):
-            out[(s, "", lost)] = [(k, shape, s, False, False, *much, *([lost] if lost else [])) for shape in (MIXED if not lost else SHAPES) for k in (2, 3, 4, 6, 9)
+            out[(s, "", lost)] = [(k, shape, s, False, False, *much, *([lost] if lost else [])) for shape in (MIXED if not lost else SHAPES) for k in ((2, 3, 6) if lost else (2, 3, 4, 6, 9))
                                      if k >= OF.get(shape, 2)]
     return out
 

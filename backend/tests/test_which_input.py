@@ -1127,3 +1127,19 @@ def test_small_leftovers_are_no_finding_and_cannot_tell_says_what_to_do():
     assert not any("Not explained" in t for t in W.said({**x, "answer": r})["lines"])          # (rounded results: the scatter looks smaller than it is)
     lines = W.said({**x, "state": "cannot_tell", "answer": None, "off": .53, "seeds_run": 11, "sigma": .3})["lines"]
     assert lines == ["On 11 seeds an effect is still known only to ±53% of the difference: too little to name an input.", "Ask about two runs that differ more."]
+
+
+def test_who_needs_another_is_not_left_without_looking_for_it():
+    """p0 only with p1, whose first runs hid it: "within the scatter ... up to about 30% could be hidden", though it made all of it with p0."""
+    names = [f"p{i}" for i in range(6)]
+    a, b = {**dict.fromkeys(names, 0), "seed": 1}, {**dict.fromkeys(names, 1), "seed": 1}
+    d = W.design(a, b, seeds=("seed",), pool=(1, 2, 3))
+    hide = W.key(d.mixtures[("p1", "b")])
+    r = W.investigate(d, lambda vs: [W.Got(v["p0"] * v["p1"] + .9 * (W.key(v) == hide) + random.Random(W.key(v)).gauss(0, .03)) for v in vs], None, None)
+    assert set(r["answer"]["named"]) == {"p0", "p1"} and r["ran"] <= d.count() + d.more()
+
+
+def test_two_ends_far_apart_that_may_be_one_are_not_said_to_be_one_part():
+    def of(a, b, verdict="part"):
+        return R._torn({"verdict": verdict, "named": ["x"], "shares": [{"input": "x", "share": (a + b) / 2, "from_a": a, "from_b": b}]}, .38)
+    assert of(.65, .2) and not of(.45, .3) and not of(1.0, .55, "one") and not of(.65, .2, "several")
