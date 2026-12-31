@@ -5,7 +5,8 @@
    honest, linked files can take the same change, and one Undo puts everything back. */
 import { api, type PartSettings, type RunInfo, type TimeAxisResult } from "./api";
 import { runJob } from "./files";
-import { translate } from "./i18n";
+import { fmtNum, translate, type Lang } from "./i18n";
+import { momentFull } from "./moment";
 import { actions, useApp } from "./store";
 import { uid, type Plot, type Tab } from "./store/model";
 import type { Range } from "./store/types";
@@ -15,6 +16,19 @@ import { inLinkSet } from "./linkSet";
 export interface AxisChange { column: string | null; scale: number; ownScale: number; offset: number;
   /** a clock that starts again: how its parts are read ({} = the whole file; absent: as they are) */
   parts?: PartSettings }
+
+/** The opening's notice of a clock that starts again asks no more: its file's time was just decided. */
+export const clockAnswered = (runId: string) =>
+  useApp.setState((s) => ({ toasts: s.toasts.filter((x) => x.key !== `clock|${runId}`) }));
+
+/** What reading a clock by its parts left out or put together (svcore/clock_parts.py), in words. */
+export function clockSaid(run: RunInfo, L: Lang): string[] {
+  const { joinedParts: j, notRising } = run.report ?? {};
+  return [
+    ...(j ? [translate(L, "cpJoined", { n: j[0], step: momentFull(j[1] * (run.timeAxis?.scale ?? 1), L) })] : []),
+    ...(notRising ? [translate(L, "cpLeftOut", { n: fmtNum(notRising, L) })] : []),
+  ];
+}
 
 /** Length of a time unit in seconds: the scale that puts a column in that unit into seconds. */
 export const UNIT_SECONDS: Record<string, number> = { ns: 1e-9, us: 1e-6, ms: 1e-3, s: 1, min: 60, h: 3600 };
@@ -149,7 +163,9 @@ export async function applyTimeAxis(runId: string, change: AxisChange, peers: st
   }
   useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1 });
   if (!pos) actions.dropStaleRanges();
+  clockAnswered(runId);
   const parts = [translate(L, "timeAxisDone", { name: run.name })];
+  parts.push(...clockSaid(res.run, L));
   if (done.length > 1) parts.push(translate(L, "timeAxisDonePeers", { n: done.length - 1 }));
   if (lost) parts.push(translate(L, "timeAxisLostPositions", { n: lost }));
   if (failed.length) parts.push(translate(L, "timeAxisPeerFailed", { names: failed.join(", ") }));

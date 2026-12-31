@@ -5,8 +5,8 @@ import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
 import ClockParts from "./ClockParts";
-import { wholeFile, worthAsking } from "../clockParts";
-import { applyTimeAxis, CONVERSIONS, conversionOf, conversionScale, linkedPeers, plotUses, UNIT_SECONDS, xyInstead,
+import { said, wholeFile, worthAsking } from "../clockParts";
+import { applyTimeAxis, clockSaid, CONVERSIONS, conversionOf, conversionScale, linkedPeers, plotUses, UNIT_SECONDS, xyInstead,
   type AxisChange } from "../timeAxis";
 
 /** The time axis of one file: which column is its time (CSV / MAT / Parquet), its unit (a ready
@@ -108,7 +108,7 @@ export default function TimeAxisDialog() {
 
   return (
     <div className="scrim" onMouseDown={close}>
-      <div className="dialog rt-dialog ta-dialog" role="dialog" aria-label={t("timeAxisTitle")} onMouseDown={(e) => e.stopPropagation()}>
+      <div className={`dialog rt-dialog ta-dialog${clock ? " wide" : ""}`} role="dialog" aria-label={t("timeAxisTitle")} onMouseDown={(e) => e.stopPropagation()}>
         <div className="dialog-head">
           <h2>{t("timeAxisTitle")} <span className="muted">· {run.name}</span></h2>
           <button className="iconbtn" onClick={close} aria-label={t("close")}><Icon.X /></button>
@@ -131,6 +131,18 @@ export default function TimeAxisDialog() {
                 </p>
               )}
             </fieldset>
+          )}
+          {!column && ax.parts && (ax.parts.part_rows || ax.parts.time_unwrap) && (
+            <p className="hint cp-is">
+              {ax.parts.time_unwrap ? t("cpIsUnwrapped") : ax.parts.part_join ? t("cpIsRow", { n: ax.parts.part_rows!.length })
+                : t("cpIsPart", { k: (ax.parts.segment ?? 0) + 1, n: ax.parts.part_rows!.length })}{" "}
+              {clockSaid(run, lang).join(" ")}{" "}
+              <button className="btn outline sm cp-whole" onClick={() => { close(); void said(() => wholeFile(runId)); }}>{t("cpWhole")}</button>
+            </p>
+          )}
+          {clock && <ClockParts key={column} runId={runId} column={column || null} found={clock} rising={column ? check?.rising : undefined} choose={choose} scale={scale > 0 ? scale : 1} ownScale={own > 0 ? own : 1} close={close} />}
+          {clock && column && (
+            <button className="btn outline sm ta-xy" onClick={() => { xyInstead(runId, column); close(); }}>{t("taXyInstead")}</button>
           )}
           {info.canScale ? (
             <fieldset className="sw-mode ta-scale">
@@ -160,17 +172,6 @@ export default function TimeAxisDialog() {
             </label>
             <p className="hint">{t("taFormula")}</p>
           </fieldset>
-          {!column && ax.parts && (ax.parts.part_rows || ax.parts.time_unwrap) && (
-            <p className="hint cp-is">
-              {ax.parts.time_unwrap ? t("cpIsUnwrapped") : ax.parts.part_join ? t("cpIsRow", { n: ax.parts.part_rows!.length })
-                : t("cpIsPart", { k: (ax.parts.segment ?? 0) + 1, n: ax.parts.part_rows!.length })}{" "}
-              <button className="btn outline sm cp-whole" onClick={() => { close(); void wholeFile(runId); }}>{t("cpWhole")}</button>
-            </p>
-          )}
-          {clock && <ClockParts key={column} runId={runId} column={column || null} found={clock} rising={column ? check?.rising : undefined} choose={choose} scale={scale > 0 ? scale : 1} ownScale={own > 0 ? own : 1} close={close} />}
-          {clock && column && (
-            <button className="btn outline sm ta-xy" onClick={() => { xyInstead(runId, column); close(); }}>{t("taXyInstead")}</button>
-          )}
           {notes.length > 0 && (
             <ul className="ta-notes">
               {notes.map((n, i) => <li key={i} className={n.kind}>{n.text}</li>)}

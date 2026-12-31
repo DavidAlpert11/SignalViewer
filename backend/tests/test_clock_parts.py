@@ -205,3 +205,15 @@ def test_when_nothing_rises_the_columns_that_do_are_named(tmp_path):
     st = Store()
     got = st.check_time_axis(st.open_file(str(p)).id, "flat")
     assert got["clock"]["parts"] == [] and got["rising"] == ["k"]
+
+
+@pytest.mark.parametrize("ext", ["csv", "mat", "parquet"])
+def test_a_stretch_marked_where_nothing_rises_is_still_read(tmp_path, ext):
+    """What rises inside it is used and the rest is said: never an error with no way on."""
+    from app.store import Store
+    p = tmp_path / f"noise.{ext}"
+    _write(p, np.random.default_rng(1).normal(size=600), np.arange(600.0))
+    lr = Store().open_file(str(p), {"time_column": "Time" if ext == "csv" else "time", "part_rows": [[100, 500]], "segment": 0})
+    rep = lr.load_report
+    assert 5 < len(lr.run.time) < 150 and np.all(np.diff(lr.run.time) >= 0)
+    assert rep["notRising"] == 400 - len(lr.run.time) and rep["timeFalls"] > 0 and rep["largestFall"] > 0

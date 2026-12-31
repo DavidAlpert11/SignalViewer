@@ -177,7 +177,7 @@ export interface RunInfo {
   /** What the Time axis dialog may change, and how it is set now (not for derived signals). */
   timeAxis?: TimeAxisInfo;
   signals: SignalInfo[];
-  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; badRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; dateRead?: string; unitsRow?: boolean; lead?: string[]; restarts?: number; segment?: [number, number]; clock?: ClockRead; joinedParts?: [number, number]; unwrapped?: number; fromCache?: boolean; rememberedSettings?: boolean;
+  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; badRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; dateRead?: string; unitsRow?: boolean; lead?: string[]; restarts?: number; segment?: [number, number]; clock?: ClockRead; joinedParts?: [number, number]; unwrapped?: number; notRising?: number; fromCache?: boolean; rememberedSettings?: boolean;
     textColumns?: string[]; tooManyTexts?: string[]; timePairs?: number; sparseColumns?: number; vehicle?: string | null; corruptBytes?: number; damaged?: boolean; droppedMessages?: number; phantomInstances?: string[]; faultyMessages?: FaultyMessage[]; readableShare?: number; badTimestamps?: number; damagedParams?: number; damagedTexts?: number; cutOff?: boolean; matObjects?: string[]; damagedText?: boolean; damagedObjects?: number; noTime?: boolean; params?: number;
     paramValues?: Record<string, number>; logMessages?: { t: number; text: string }[] };
   description?: string;
@@ -229,7 +229,8 @@ export interface TimeAxisInfo {
   parts?: PartSettings;                  // how its clock's parts are read now ({} = the whole file)
 }
 /** A clock that starts again (svcore/clock_parts.py). Rows are the FILE's, from 0; `rows: [a, b]` is a up to before b. */
-export interface ClockPart { rows: [number, number]; start: number; length: number; n: number; offered: boolean }
+export interface ClockPart { rows: [number, number]; start: number; length: number; n: number; offered: boolean;
+  left?: number }                        // samples in it that do not rise: left out
 export interface ClockRead {
   rows: number; step: number; restarts: number;
   total: number; inside: number;         // samples with a number; of them, those in a stretch

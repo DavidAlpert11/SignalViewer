@@ -204,9 +204,9 @@ def _stats(t: np.ndarray, spans: Sequence[Sequence[Optional[int]]]) -> List[dict
         v = v[np.isfinite(v)]
         if not len(v):
             continue
-        v = v[_rising(v)]
-        out.append({"rows": [a, b], "start": float(v[0]), "length": float(v[-1] - v[0]), "n": int(len(v)),
-                    "offered": True})
+        up = v[_rising(v)]
+        out.append({"rows": [a, b], "start": float(up[0]), "length": float(up[-1] - up[0]), "n": int(len(up)),
+                    "left": int(len(v) - len(up)), "offered": True})
     if len(out) > MOST:
         keep = set(sorted(range(len(out)), key=lambda i: -out[i]["n"])[:MOST])
         for i, p in enumerate(out):
@@ -286,14 +286,17 @@ def arrange(values, settings: Optional[dict]) -> Optional[dict]:
     keep["part_rows"] = [list(x) for x in s["part_rows"]]
     pieces = []
     falls = left = 0
+    most = 0.0
     for a, b in spans:
         rows = a + np.flatnonzero(np.isfinite(t[a:b]))
         use = _rising(t[rows]) if len(rows) else rows
         left += len(rows) - len(use)
         falls += int(np.sum(np.diff(use) < 0))                # a few out of order inside: sorted, and said
+        if len(use) > 1:
+            most = max(most, float(-np.diff(t[rows[np.sort(use)]]).min()))
         pieces.append((rows[use], t[rows[use]]))
     if falls:
-        report.update(sorted=True, timeFalls=falls)
+        report.update(sorted=True, timeFalls=falls, largestFall=most)
     if left:
         report["notRising"] = int(left)
     if s.get("part_join"):

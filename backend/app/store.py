@@ -248,6 +248,8 @@ class Store:
                             "is free. Close other programs to free memory, or split the file into parts.", "noMemory", need=memory.gb(short[0]), free=memory.gb(short[1]))
         with self._lock:                          # P4: the other files of the batch count for the names too
             all_paths = [r.run.file_path for r in self.runs.values()] + sorted(self._pending - {path}) + [path]
+        if clock_parts.asked(settings):          # parts of one file: told apart by the part, not by their folder
+            all_paths = list(dict.fromkeys(all_paths))
         name = _display_names(all_paths)[path]
         report: Dict = {}
         run = None

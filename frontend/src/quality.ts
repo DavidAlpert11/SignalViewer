@@ -18,9 +18,12 @@ export async function checkQuality(runIds: string[]) {
     if (beingRecorded(id)) continue;
     try {
       const q = await api.runQuality(id);
+      const clock = useApp.getState().runs.find((r) => r.id === id)?.report?.clock;
       if (!useApp.getState().runs.some((r) => r.id === id)) continue;         // closed meanwhile
       useApp.setState((s) => ({ quality: { ...s.quality, [id]: q } }));
       // (a frozen sensor is in the line over the plots and in Checks: no note of its own over the first look)
+      // (a clock that starts again has its own notice, with the way on: its repeated times are not said beside it)
+      if (clock && (clock.restarts || clock.wrap)) continue;
       if (q.withIssues && (!q.count?.frozen || q.signals.some((s) => s.issues.some((k) => k !== "frozen")))) found.push(id);
     } catch { /* not checkable (closed, a derived run) */ }
   }

@@ -1,35 +1,54 @@
 /* A clock that starts again (owner, 2026-12-31): a column that rose, was reset and rose again is several stretches
    in one file. The server finds them (svcore/clock_parts.py); here: the three answers - compare the parts (each a
-   recording of its own, from its own start), only one, or all one after the other - and the cuts a person moves. */
+   recording of its own, from its own start), only one, or all one after the other - and the stretches a person marks. */
 import { api, type ClockRead, type ClockPart, type PartSettings, type RunInfo } from "./api";
 import { openPaths, runJob } from "./files";
 import { fmtNum, translate, type Lang } from "./i18n";
 import { actions, useApp } from "./store";
-import { newPlotSignal } from "./store/selectors";
-import { applyTimeAxis } from "./timeAxis";
+import { colorLinesQuietly, newPlotSignal } from "./store/selectors";
+import { applyTimeAxis, clockAnswered } from "./timeAxis";
 
 export type Spans = [number, number | null][];
 
 /** The parts' rows as an import setting: the last one that reaches the file's end grows with it. */
 export const spansOf = (clock: ClockRead): Spans => clock.parts.map((p) => [p.rows[0], p.rows[1] >= clock.rows ? null : p.rows[1]]);
 
-/** The cuts (the row each part after the first begins at) as the person changes them. */
-export function moveCut(spans: Spans, i: number, row: number, rows: number): Spans {
-  const out = spans.map((s) => [...s] as [number, number | null]);
-  const a = out[i], b = out[i + 1];
-  if (!a || !b || !Number.isFinite(row)) return spans;
-  const to = Math.min((b[1] ?? rows) - 1, Math.max(a[0] + 1, Math.round(row)));
-  if (a[1] === b[0]) a[1] = to;                    // (parts that touch stay touching; a stretch left out stays out)
-  else if (a[1] !== null && to < a[1]) a[1] = to;
-  b[0] = to;
-  return out;
+const LEAST = 10;       // samples: a shorter stretch is none (clock_parts.MIN_PART)
+
+/** A stretch marked from row a up to before row b, among the others: where they meet it wins, and what is left of
+ *  another one beside it stays a stretch while it is long enough. Its place in the list comes with it. */
+export function markSpan(spans: Spans, a: number, b: number, rows: number): { spans: Spans; at: number } | null {
+  let from = Math.round(Math.min(a, b)), to = Math.round(Math.max(a, b));
+  from = Math.max(0, from); to = Math.min(rows, to);
+  if (!(to - from >= LEAST)) return null;
+  const mine: Spans[number] = [from, to >= rows ? null : to];
+  const rest: Spans = [];
+  for (const [p, q] of spans) {
+    const end = q ?? rows;
+    if (end <= from || p >= to) { rest.push([p, q]); continue; }
+    if (from - p >= LEAST) rest.push([p, from]);
+    if (end - to >= LEAST) rest.push([to, q]);
+  }
+  const out = [...rest, mine].sort((x, y) => x[0] - y[0]);
+  return { spans: out, at: out.indexOf(mine) };
 }
-export const removeCut = (spans: Spans, i: number): Spans =>
-  spans[i + 1] ? [...spans.slice(0, i), [spans[i][0], spans[i + 1][1]], ...spans.slice(i + 2)] : spans;
-export function addCut(spans: Spans, row: number, rows: number): Spans {
-  const r = Math.round(row);
-  const i = spans.findIndex(([a, b]) => r > a && r < (b ?? rows));
-  return i < 0 ? spans : [...spans.slice(0, i), [spans[i][0], r], [r, spans[i][1]], ...spans.slice(i + 1)];
+/** One end of a stretch written as a number: its first sample, or its last (as the table counts them, from 0). */
+export function moveEnd(spans: Spans, i: number, end: "first" | "last", sample: number, rows: number) {
+  const s = spans[i];
+  if (!s || !Number.isFinite(sample)) return null;
+  const others = spans.filter((_, k) => k !== i);
+  return end === "first" ? markSpan(others, Math.min(sample, (s[1] ?? rows) - LEAST), s[1] ?? rows, rows)
+    : markSpan(others, s[0], Math.max(sample + 1, s[0] + LEAST), rows);
+}
+export const removeSpan = (spans: Spans, i: number): Spans => spans.filter((_, k) => k !== i);
+/** A stretch added without the mouse: the longest place no stretch takes, else the second half of the longest one. */
+export function addSpan(spans: Spans, rows: number) {
+  const edges = [0, ...spans.flatMap(([a, b]) => [a, b ?? rows]), rows];
+  let best = [0, 0];
+  for (let k = 0; k < edges.length; k += 2) if (edges[k + 1] - edges[k] > best[1] - best[0]) best = [edges[k], edges[k + 1]];
+  if (best[1] - best[0] >= LEAST) return markSpan(spans, best[0], best[1], rows);
+  const [a, b] = spans.map(([p, q]) => [p, q ?? rows]).reduce((m, x) => (x[1] - x[0] > m[1] - m[0] ? x : m), [0, 0]);
+  return b - a >= 2 * LEAST ? markSpan(spans, Math.round((a + b) / 2), b, rows) : null;
 }
 
 /** Is there something to offer: two stretches or more, a counter to unwrap, or one stretch inside other values. */
@@ -54,6 +73,11 @@ const run = (id: string): RunInfo | undefined => useApp.getState().runs.find((r)
 const word = () => translate(useApp.getState().lang, "cpSignal");
 const offsetFor = (a: Asked) => (a.column ? 0 : run(a.runId)?.timeAxis?.offset ?? 0);
 const change = (a: Asked, parts: PartSettings, offset: number) => ({ column: a.column, scale: a.scale, ownScale: a.ownScale, offset, parts });
+
+/** The answers run after the dialog is closed: what went wrong is said in a notice. */
+export async function said(work: () => Promise<unknown> | undefined) {
+  try { await work(); } catch (e) { useApp.getState().toast({ kind: "error", text: String((e as Error).message) }); }
+}
 
 /** One part alone, in the recording's place; the rest stays in the file. */
 export const onlyPart = (a: Asked, k: number) =>
@@ -81,6 +105,12 @@ export async function compareParts(a: Asked) {
   const parts = (k: number): PartSettings => ({ part_rows: a.spans, segment: k, part_signal: word() });
   const ids: string[] = [];
   let before: { column: string | null; scale: number; ownScale: number; offset: number; parts?: PartSettings } | null = null;
+  const putBack = async () => {
+    for (const id of ids.slice(1)) { await api.remove(id); actions.removeRunSignals(id); }
+    if (before) await runJob("timeAxis", { id: a.runId, ...before, times: [] }, translate(L, "timeAxisWorking", { name: was.name }));
+    useApp.getState().commit(() => structuredClone(wsBefore));
+    useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1, ranges: {}, zoomHistory: {} });
+  };
   st.set({ busy: st.busy + 1 });
   try {
     const first = picked[0];
@@ -100,11 +130,13 @@ export async function compareParts(a: Asked) {
       ids.push(id);
       await api.patchRun(id, { timeOffset: -p.start * a.scale });
     }
+    if (ids.length < 2) { await putBack(); return; }           // stopped before there were two to compare
+    clockAnswered(a.runId);
     useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1, ranges: {}, zoomHistory: {},
       cursor: { ...useApp.getState().cursor, on: false, t1: null, t2: null }, panel: "compare" });
     // the lines of the file on screen: the same signal of every part beside them
     const names = new Set((run(a.runId)?.signals ?? []).map((s) => s.name));
-    if (ids.length > 1) useApp.getState().commit((ws) => {
+    useApp.getState().commit((ws) => {
       for (const p of ws.tabs.flatMap((t) => t.plots)) {
         if (p.mode && p.mode !== "time") continue;
         for (const line of [...p.signals]) {
@@ -112,21 +144,18 @@ export async function compareParts(a: Asked) {
           if (rid !== a.runId || !names.has(name)) continue;
           for (const id of ids.slice(1)) if (!p.signals.some((s) => s.sig === `${id}/${name}`)) p.signals.push(newPlotSignal(`${id}/${name}`, ws));
         }
+        colorLinesQuietly(p, useApp.getState().runs, ws);
       }
       return ws;
     });
     useApp.getState().toast({
       kind: "info", key: "time-axis", ms: 2 ** 31 - 1, undoesWs: true,
       text: translate(L, "cpCompared", { n: ids.length }),
-      action: { label: translate(L, "undo"), run: async () => {
-        for (const id of ids.slice(1)) { await api.remove(id); actions.removeRunSignals(id); }
-        await runJob("timeAxis", { id: a.runId, ...before!, times: [] }, translate(L, "timeAxisWorking", { name: was.name }));
-        useApp.getState().commit(() => structuredClone(wsBefore));
-        useApp.setState({ runs: await api.listRuns(), dataVersion: useApp.getState().dataVersion + 1, ranges: {}, zoomHistory: {} });
-      } },
+      action: { label: translate(L, "undo"), run: () => { void said(putBack); } },
     });
   } catch (e) {
     useApp.getState().toast({ kind: "error", text: String((e as Error).message) });
+    await said(putBack);                                       // never half of it: the file as it was
   } finally {
     useApp.setState({ busy: Math.max(0, useApp.getState().busy - 1) });
   }
@@ -142,10 +171,11 @@ export function offerClock(runId: string, name: string, clock: ClockRead) {
   const text = `${name}: ${clockHeadline(clock, L)}${clock.column ? "" : ` - ${translate(L, "cpSorted")}`}`;
   st.toast({
     kind: "info", key: `clock|${runId}`, ms: 120000, text, cls: "clock-toast",
-    ...(clock.wrap ? { action: { label: translate(L, "cpUnwrap"), run: () => { void unwrapped(a); } }, action2: { label: translate(L, "cpOtherWays"), run: choose } }
+    ...(clock.wrap ? { action: { label: translate(L, "cpUnwrap"), run: () => { void said(() => unwrapped(a)); } }, action2: { label: translate(L, "cpOtherWays"), run: choose } }
       : clock.parts.length < 2 ? { action: { label: translate(L, "cpChoose"), run: choose } }
-        : { action: { label: translate(L, "cpCompare"), run: () => { void compareParts(a); } },
-          action2: { label: translate(L, "cpOneToast"), run: choose },
-          action3: { label: translate(L, "cpRow"), run: () => { void inRow(a); } } }),
+        // (the first button of a notice is action3)
+        : { action3: { label: translate(L, "cpCompare"), run: () => { void compareParts(a); } },
+          action2: { label: translate(L, "cpRow"), run: () => { void said(() => inRow(a)); } },
+          action: { label: translate(L, "cpOneToast"), run: choose } }),
   });
 }
