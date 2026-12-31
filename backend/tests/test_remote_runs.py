@@ -591,7 +591,13 @@ def test_one_that_fell_asleep_in_the_middle_of_a_save_has_nothing_to_put_in_its_
     ran(p)
     pid = lock(p)["pid"]
     until(lambda: row(p))
-    os.kill(pid, signal.SIGSTOP)
+    def asleep_between_saves() -> bool:        # the manager saves its own files all the while: put to sleep in one, that file is there too
+        os.kill(pid, signal.SIGSTOP)
+        if not atomic.unfinished(str(far["share"] / "a"), pid):
+            return True
+        os.kill(pid, signal.SIGCONT)
+        return False
+    until(asleep_between_saves)
     try:
         new = far["share"] / "a" / f".night.svstudy.{pid}-12345.tmp.json"
         new.write_text("{}")

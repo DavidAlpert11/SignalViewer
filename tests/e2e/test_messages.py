@@ -87,7 +87,7 @@ def test_any_column_says_the_direction_the_user_picks_tx_and_rx(pg, tmp_path):
     """MSG5 (owner, 2026-11-22): a numeric column with several values (a node address: 5, 9, 12) as the direction -
     the user picks TX and RX from its values (each with its count); the third node's bytes are in neither."""
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
     from test_bytestream import _node_csv
     import pathlib
     _node_csv(pathlib.Path(pg.env["data"]) / "nodes.csv")
@@ -117,7 +117,7 @@ def test_the_time_tells_the_header_from_the_footer_on_screen(pg):
     """MSG6 (owner, 2026-11-22): a recording that starts inside a message, with pauses between messages - step 2 shows
     A5 5A as the header (it comes right after the pauses) and 0D 0A as what ends a message, and says why."""
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
     from test_msginspect import _burst_stream
     t, b = _burst_stream(0.01, 5)
     with open(os.path.join(pg.env["data"], "bursts.csv"), "w", encoding="utf-8") as f:
@@ -799,7 +799,7 @@ def test_a_capture_stream_decoded_in_the_panel(pg):
     """MS7 (owner, 2026-12-09): a .pcapng opens with one byte signal per UDP / TCP stream; the panel finds the messages
     in the UDP stream as in any byte signal."""
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
     from test_capture import _packets, _pcapng
     with open(os.path.join(pg.env["data"], "link.pcapng"), "wb") as f:
         f.write(_pcapng(_packets()))

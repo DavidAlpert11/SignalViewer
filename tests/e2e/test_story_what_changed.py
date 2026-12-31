@@ -17,7 +17,7 @@ from conftest import plain  # noqa: E402
 from stories import env, pg, story  # noqa: E402,F401
 from test_features import ROOT, S, open_files, span_action, toast_text  # noqa: E402
 
-sys.path.insert(0, os.path.join(ROOT, "backend", "tests"))
+sys.path.append(os.path.join(ROOT, "backend", "tests"))
 from test_planted_events import planted  # noqa: E402
 
 DEMO = os.path.join(ROOT, "examples", "investigate")

@@ -281,6 +281,7 @@ def test_data_has_one_plot_with_its_table(pg, tmp_path):
     assert "810 runs" in pg.locator("footer.status").inner_text()
     assert "3 columns that you choose, 3 that must hold in all their values, 5 results" in pg.locator("[data-testid=sw-read-as]").inner_text()
     assert pg.locator(".sw-main-act").inner_text() == "Set the goal"
+    pg.wait_for_selector(".pp canvas")                                              # drawn once the lines per run are in (a second answer)
     assert pg.locator(".pp canvas").count() == 1
     pg.wait_for_selector(".sw-sets-table tbody tr")
     _tab(pg, "runs")
