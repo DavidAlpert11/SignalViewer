@@ -119,3 +119,12 @@ What misses, the smallest example:
 | T2 | CSV of 1.02 GB: first open: 8.64 s | 15 s | ok |
 | T2 | CSV of 1.02 GB: second open: 0.871 s | 3 s | ok |
 | T2 | (said) CSV of 1.02 GB: the line over it, first / second; most memory in the first: 48.4 / 44.2 s; 3.8 GB | - | ok |
+
+### 2026-12-31, commit 481ecba, 2 cores, 17 GB, Linux x86_64, Python 3.13.18, load 4.2 at the start, rows T3,T4
+
+| Row | Measured | Limit | |
+|---|---|---|---|
+| T3 | 20,000,000 x 6 (Parquet): zoom and pan, 95 % of the answers (median 19 ms, slowest 1344 ms): 32.5 ms | 200 ms | ok |
+| T3 | CSV of 1.02 GB: zoom and pan, 95 % of the answers (median 395 ms, slowest 582 ms): 487 ms | 200 ms | **MISS** |
+| T4 | memory, end against start (120 files opened and closed, 3840 zooms and pans): 1744 -> 1770 MB: +1 % | +20 % | ok |
+| T4 | answer time (95th of a round), end against start: 25 -> 28 ms: +12 % | +20 % | ok |
