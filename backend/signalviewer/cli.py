@@ -1994,6 +1994,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--t0", type=float, help="from this time (s)"); p.add_argument("--t1", type=float, help="up to this time (s)")
     p.add_argument("--where", help='only where this condition holds, e.g. "Speed > 20" or \'{Mode} == "CRUISE"\'')
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
     p.set_defaults(fn=cmd_stats)
     p = sub.add_parser("when", help="when a condition holds: each stretch, how many, how long (exit 3: never)",
                        description="When a condition holds - Investigate's language: comparisons, and / or / not, "
@@ -2003,9 +2004,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--merge-gap", type=float, default=0.0, help="join stretches closer than this (s)")
     p.add_argument("--limit", type=int, default=200, help="stretches listed (the count is of all)")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
     p.set_defaults(fn=cmd_when)
     p = sub.add_parser("overview", help="a first look: the phases and what stands out (gaps, stuck or saturated signals, spikes)")
     p.add_argument("file", help="the recording"); p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
     p.set_defaults(fn=cmd_overview)
     p = sub.add_parser("plot", help="a picture of signals (.png / .svg): over time, spectrum or x-y - every spike drawn",
                        description="A picture of signals, drawn as the app draws (min / max per pixel).")
@@ -2020,6 +2023,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--check", action="store_true", help="look at the result as its reader will: an .html page drawn by a "
                    "headless Chrome / Edge (its picture as <out>.check.png, script errors), exit 1 when blank or broken")
     p.add_argument("--json", action="store_true", help="machine-readable output on stdout")
+    _time_args(p)
     p.set_defaults(fn=cmd_plot)
     p = sub.add_parser("export", help="a part of a recording as .csv / .parquet / .mat / .h5 on one time base",
                        description="A part of a recording (signals, a time range, a condition) as .csv / .parquet / .mat / .h5 on one time base.")

@@ -1315,7 +1315,7 @@ def load_csv(
         if lrep.get("sorted") and lrep.get("timeFalls"):
             print(f"[!] {run.csv_display_name}: the time goes back {lrep['timeFalls']:,} time(s), by up to "
                   f"{lrep['largestFall']:.6g} s - the rows were sorted by time. A clock reset or two recordings in one "
-                  "file are then mixed together: check the file (or split it) before comparing it.")
+                  "file are then mixed together: read one part of it (--time-part 1, or Time axis... in the app).")
         return run
 
     except (LoadCancelled, clock_parts.ClockError):

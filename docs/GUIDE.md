@@ -39,6 +39,10 @@ compare. Everything runs on your computer; nothing is sent anywhere.
   (CSV, MAT, Parquet), its unit (*ms → s*, *s → min*… or any scale), and its offset. The dialog says
   first what changes: a column that goes up and down, repeated or missing values, new signals computed
   against time (derivative, integral, filters), plots that show the column. One Undo puts it all back.
+- **A time that starts again, or rises only in places** (a logger that was reset, a column that jumps): the app finds the
+  stretches that rise steadily. A notice at the opening, or *Time axis…*, asks what to do with them: *Compare the parts*
+  (each from its own start, on one plot), *Only one part*, or *All, one after the other*. To mark a stretch yourself,
+  drag across the small picture or write its first and last sample. The file itself is never changed.
 
 **Found in this file.** Below the file list, the app says what it can do by itself with the newest file, found from
 its signal names - one or two finds as chips; more than two as one line (*Found in <file>: 5 ▸*) that a click

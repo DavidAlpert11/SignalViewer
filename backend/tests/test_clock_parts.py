@@ -1,4 +1,6 @@
 """A clock that starts again (owner, 2026-12-31): where it does, and reading the file by its parts."""
+import json
+
 import numpy as np
 import pytest
 
@@ -217,3 +219,18 @@ def test_a_stretch_marked_where_nothing_rises_is_still_read(tmp_path, ext):
     rep = lr.load_report
     assert 5 < len(lr.run.time) < 150 and np.all(np.diff(lr.run.time) >= 0)
     assert rep["notRising"] == 400 - len(lr.run.time) and rep["timeFalls"] > 0 and rep["largestFall"] > 0
+
+
+def test_every_command_that_looks_at_one_file_takes_a_part(tmp_path, capsys):
+    from signalviewer import cli
+    s = np.arange(300) * 0.01
+    p = tmp_path / "run.csv"
+    _write(p, np.r_[s, s], np.repeat([1.0, 5], 300))
+    part = ["--time-part", "2"]
+    assert cli.main(["stats", str(p), "--signals", "v", "--json", *part]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert '"min": 5' in json.dumps(got) and '"min": 1' not in json.dumps(got)
+    assert cli.main(["when", str(p), "v < 3", *part]) == 3                       # (never: that is the first part)
+    assert cli.main(["when", str(p), "v < 3", "--time-part", "1"]) == 0
+    assert cli.main(["overview", str(p), *part]) == 0
+    assert cli.main(["plot", str(p), "--signals", "v", "--out", str(tmp_path / "p.svg"), *part]) == 0 and (tmp_path / "p.svg").exists()
