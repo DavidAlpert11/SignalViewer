@@ -272,3 +272,7 @@ def test_a_measure_is_read_back_from_its_log():
     said = ["##[group]Run echo MEASURE-BEGIN; tar", "MEASURE-BEGIN", *textwrap.wrap(base64.b64encode(packed.getvalue()).decode(), 180), "MEASURE-END", "after"]
     got = layers.from_log("\n".join(f"2026-12-31T17:49:20.7222852Z {x}" for x in said))
     assert {k: json.loads(v)["of"] for k, v in got.items()} == {"test_layers.json": "test_layers.json", "test_map.json": "test_map.json"}
+
+
+def test_a_large_file_that_runs_away_is_said():
+    assert arch.grown({"a.py": 2840, "b.py": 1200}, {"a.py": 3752, "b.py": 1250, "new.py": 1001}) == {"a.py": (2840, 3752)}     # (a new one over 1,000 is counted apart)
