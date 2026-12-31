@@ -73,16 +73,22 @@ def test_the_ground_under_the_mouse_is_the_elevation_datas(drawn):
     pg.wait_for_function("(() => { const r = document.querySelector('.globe3d')?.getBoundingClientRect(); return !!r && r.width > 100 && r.height > 100; })()", timeout=60000)
     b = pg.evaluate("(() => { const r = document.querySelector('.globe3d').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()")
     seen = []
+
+    def ground():                                        # one read: the box may go between a count and a read of it
+        m = re.search(r"קרקע (?:≈ )?(-?[\d.,]+) (מ׳|ק״מ)", plain(pg.evaluate("document.querySelector('.g3-readout')?.innerText || ''")))
+        if m:
+            seen.append(float(m.group(1).replace(",", "")) * (1000 if m.group(2) == "ק״מ" else 1))
+
     for k in range(40):                                  # from the first frame on: the whole world's one tile stands in for the ground
         pg.mouse.move(b["x"] + b["width"] * (0.3 + 0.01 * (k % 20)), b["y"] + b["height"] * 0.65)
         pg.wait_for_timeout(150)
         if k % 4 == 3:                                   # it answers where the mouse rests
             pg.wait_for_timeout(500)
-            m = re.search(r"קרקע (?:≈ )?(-?[\d.,]+) (מ׳|ק״מ)", plain(pg.locator(".g3-readout").inner_text()) if pg.locator(".g3-readout").count() else "")
-            if m:
-                seen.append(float(m.group(1).replace(",", "")) * (1000 if m.group(2) == "ק״מ" else 1))
+            ground()
+    # the ground is the server's answer, later than any fixed rest on a busy machine: the mouse rests until it is said
+    pg.wait_for_function("(document.querySelector('.g3-readout')?.innerText || '').includes('קרקע')", timeout=30000)
+    ground()
     assert seen and min(seen) > -430 and max(seen) < 1500, seen
-    pg.wait_for_selector(".g3-readout", timeout=30000)
     text = plain(pg.locator(".g3-readout").inner_text())
     assert re.search(r"קרקע (≈ )?-?[\d.,]+ (מ׳|ק״מ)", text) and not re.search(r"\d (m|km)\b", text), text
 

@@ -846,7 +846,9 @@ export const plotActions = {
     /** WA-6: the step of a run's check the tab shows */
     check?: Tab["check"];
     /** the first plots alone are drawn until the others are asked for */
-    fold?: number }[]): number {
+    fold?: number }[],
+    /** the person is not taken off the tab they are on (a run's check makes its tabs behind its map) */
+    stay = false): number {
     const PLOT_SIGNALS = 10;
     const left: string[] = [];
     let made = 0;
@@ -879,8 +881,8 @@ export const plotActions = {
         }
       }
       if (first) {
-        ws.activeTab = first;
         if (emptyStart) ws.tabs = ws.tabs.slice(1);
+        if (!stay || !ws.tabs.some((x) => x.id === ws.activeTab)) ws.activeTab = first;
       }
       return ws;
     });

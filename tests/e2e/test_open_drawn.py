@@ -317,6 +317,17 @@ def test_a_map_undone_or_closed_during_the_check_is_not_gone_back_to(drawn, how)
     assert not S(pg, "s.ws.tabs.some(t => t.check === 'map' && t.plots.some(p => p.objects?.length))")        # not drawn again
 
 
+def test_the_checks_tabs_are_made_behind_the_map_which_is_never_built_again(drawn):
+    """The check's first tab took the screen and gave it back: the map under the mouse, its readout and camera, were built anew."""
+    pg = drawn
+    _held_, release = _early_map(pg)
+    pg.wait_for_selector(".globe3d")
+    pg.evaluate("document.querySelector('.globe3d').__mine = true")
+    release()
+    _checked(pg)
+    assert pg.evaluate("document.querySelector('.globe3d')?.__mine === true")
+
+
 def _speaks_of_the_receiver(body):
     """The check's answer as one that compares with the receiver and measures heights above the start."""
     a = body["answer"]
