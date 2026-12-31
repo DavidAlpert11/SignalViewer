@@ -107,6 +107,11 @@ def test_two_studies_from_the_runs_window(pg, tmp_path):
         win.locator(".rq-cores-n").press("Enter")
         win.locator(".rnw-row[data-name=drag][data-state=waiting]").wait_for(timeout=20000)
         _until(pg, lambda: _lines(drag)[0] == 0 and _lines(aim)[0] == 1)
+        may = a.locator(".rnw-may")                                           # aim was given 3 and has 1: why is said, in both languages
+        _until(pg, lambda: may.count() == 1 and "1 at a time (cores for runs on this computer: 1)" in plain(may.inner_text()))
+        pg.evaluate("() => window.__sv.setState({ lang: 'he' })")
+        _until(pg, lambda: "1 בכל פעם (ליבות לריצות במחשב הזה: 1)" in plain(may.inner_text()))
+        pg.evaluate("() => window.__sv.setState({ lang: 'en' })")
         b.locator("[data-priority=first]").click()                            # ... and first: before aim
         _until(pg, lambda: _lines(drag)[0] == 1 and _lines(aim)[0] == 0)
 

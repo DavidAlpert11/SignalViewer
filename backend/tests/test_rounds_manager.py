@@ -3,11 +3,14 @@ The real way - processes and the clock of the wall, as test_study_real_runs.py: 
 import json
 import os
 import signal
+import subprocess
+import sys
+import threading
 import time
 
 import pytest
 from fastapi.testclient import TestClient
-from test_night import kill, make, runner, say, started, until
+from test_night import BACKEND, kill, make, runner, say, started, until
 
 from app.main import app
 from app.routes import system
@@ -55,6 +58,12 @@ def ran(p, action="next", **kw):
 
 def over(p):
     return until(lambda: (lambda x: None if x["running"] else x)(look(p)), 60)
+
+
+def computer_cores(n):
+    """The computer's cores for runs, as a person sets them in the Runs window."""
+    r = client.post("/api/sweeps/running/cores", json={"cores": n})
+    assert r.status_code == 200 and r.json()["computer"]["cores"] == n, r.text
 
 
 def of_manager(p):
@@ -236,6 +245,7 @@ def test_two_studies_each_with_its_own_manager(tmp_path):
     a.mkdir()
     b.mkdir()
     pa, pb = make(a, workers=2, sleep={"3": 60, "4": 60}), make(b, workers=2, sleep={"5": 60, "6": 60})
+    computer_cores(4)                                                     # both at once, on any computer
     ran(pa)
     ran(pb)
     both = until(lambda: (lambda x: x if len(x) == 2 and all(e.get("done") for e in x) else None)(listed()["running"]))
@@ -252,6 +262,28 @@ def test_two_studies_each_with_its_own_manager(tmp_path):
     over(pb)
     assert sorted((x["study"], x["how"]) for x in listed()["ended"]) == sorted([(pa, "stopped"), (pb, "died")])
     assert "stopped unexpectedly" in look(pb)["error"] and look(pa)["error"] == ""
+
+
+def test_on_two_cores_a_second_study_waits_and_starts_when_the_first_ends(tmp_path):
+    a, b = [(tmp_path / n) for n in ("a", "b")]
+    a.mkdir()
+    b.mkdir()
+    pa, pb = make(a, workers=2, all=60), make(b, workers=2)
+    computer_cores(2)
+
+    def line(p):
+        return next((e for e in listed()["running"] if e["study"] == p), {})
+    ran(pa)
+    until(lambda: line(pa).get("running") == 2 and len(run_pids(a)) == 2)    # it has both cores
+    ran(pb)
+    waits = until(lambda: (lambda e: e if e.get("state") == "waiting" and e.get("sent") == 6 and e.get("may") is not None else None)(line(pb)))   # its round is written
+    assert (waits["may"], waits["running"], waits["at_once"], waits["left"], waits["shared"]) == (0, 0, 2, 6, True)
+    assert started(b) == [] and listed()["used"] == 2
+    say(a)                                                                # the runs of the first still to start are quick
+    for pid in run_pids(a):
+        os.kill(pid, signal.SIGTERM)                                      # ... and the two that sleep are over now
+    over(pa)
+    assert over(pb)["points"][0]["runs"] == 6 and started(b) == [1, 2, 3, 4, 5, 6]
 
 
 def test_until_it_converges_never_goes_on_for_ever(tmp_path):
@@ -376,6 +408,195 @@ def test_the_number_at_once_a_pause_and_go_on_are_taken_while_it_runs(tmp_path):
     over(p)
     starts = [a for a, _ in journal(tmp_path)]
     assert max(sum(1 for a, b in journal(tmp_path) if a <= t < (b or 1e18)) for t in starts) == 3
+
+
+def line_of(job, **more):
+    """A line of the list, of a study that runs (this process stands for its manager)."""
+    jobs.write({"id": job, "study": job, "pid": os.getpid(), "host": study_lock.host(), "began": ord(job), "left": 1000, "here": True,
+                "priority": "normal", "workers": 1, "at_once": None, "running": 0, "most": jobs.AT_ONCE_MOST, **more})
+
+
+def seen_of(job):
+    e = next(x for x in jobs.view()["running"] if x["id"] == job)
+    return e["may"], e["capped"]
+
+
+@pytest.fixture
+def as_manager(monkeypatch):
+    """This process as the manager of study `a`, whose limit on open files is no bar."""
+    monkeypatch.setattr(jobs, "ME", "a")
+    monkeypatch.setattr(jobs, "_MOST", None)
+    monkeypatch.setattr(jobs, "_files_allow", lambda: jobs.AT_ONCE_MOST)
+
+
+def test_what_is_said_of_the_number_at_once_is_what_the_rounds_pool_can_run(tmp_path, monkeypatch, as_manager):
+    most = jobs.AT_ONCE_MOST
+    room = jobs.pool_size(1)
+    assert room == most                                                    # for a number set later, whatever the cores
+
+    def entry(at_once):
+        line_of("a", at_once=at_once)
+        return (jobs.may_run("a", 1), *seen_of("a"))
+    assert entry(40) == (40, 40, None)
+    assert entry(most + 100) == (most, most, "most")
+    room = jobs.pool_size(most + 100)
+    assert room == most                                                    # ... also for a round started with more
+    monkeypatch.setattr(jobs, "_files_allow", lambda: 10)
+    room = jobs.pool_size(1)
+    assert room == 10 and entry(40) == (10, 10, "most")
+    monkeypatch.setattr(jobs, "_files_allow", lambda: most)
+    monkeypatch.setattr(jobs.sys, "platform", "win32")
+    threads, workers = jobs.pool_size(1), jobs.pool_size(1, processes=True)
+    assert (threads, workers) == (most, 61)
+    assert entry(100) == (61, 61, "most")                                  # Windows waits for no more processes than that
+
+
+def test_a_line_that_does_not_say_what_it_can_run_is_not_guessed_at(tmp_path):
+    jobs.write({"id": "a", "study": "a", "pid": os.getpid(), "host": study_lock.host(), "began": 1, "left": 1000, "here": True,
+                "priority": "normal", "workers": 1, "at_once": 40, "running": 2})          # as 1.65.1's manager writes it
+    assert seen_of("a") == (None, None)
+
+
+def test_the_reason_said_is_the_true_one(tmp_path):
+    line_of("a", at_once=5, workers=5)
+    line_of("b", here=False, workers=None, left=30)                        # a farm, a wrapper: no core of this computer's runs
+    jobs.set_computer(2)
+    assert jobs.may_run("a", 5) == 2 and seen_of("a") == (2, "cores")
+    jobs.set_computer(8)
+    assert jobs.may_run("a", 5) == 5 and seen_of("a") == (5, None)         # beside another, and nothing holds it
+    line_of("b", at_once=8, workers=8)
+    assert seen_of("a") == (4, "shared") and seen_of("b") == (4, "shared")
+    line_of("b", at_once=1)
+    assert seen_of("b") == (1, None)                                       # it has its number: nothing to say
+    jobs.set_computer(1)
+    line_of("a", at_once=5, running=1)
+    line_of("b", at_once=2, workers=2)
+    assert seen_of("b") == (0, "shared")                                   # none at all has its words too
+    line_of("a", paused=True)
+    jobs.set_computer(4)
+    line_of("b", at_once=8, workers=8, cores_per_run=3)
+    assert seen_of("b") == (1, "cores") and seen_of("a")[1] is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows has no such limit")
+@pytest.mark.parametrize("soft, hard, allows", [(256, None, 256), (128, 200, 45)])
+def test_the_limit_on_open_files_is_raised_and_counted(soft, hard, allows):
+    code = ("import resource, sys\nfrom svcore.launch import jobs\nsoft, hard = int(sys.argv[1]), int(sys.argv[2])\n"
+            "resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard if hard else resource.getrlimit(resource.RLIMIT_NOFILE)[1]))\n"
+            "print(jobs._files_allow())")
+    r = subprocess.run([sys.executable, "-c", code, str(soft), str(hard or 0)], cwd=BACKEND, capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0 and int(r.stdout) == allows, r.stderr + r.stdout
+
+
+def test_a_round_runs_more_at_once_than_the_computer_has_processors(tmp_path):
+    n = (os.cpu_count() or 1) + 3
+    p = make(tmp_path, f"1:1:{n + 2}", workers=1, first=n + 2, all=60)
+    ran(p)
+    e = until(lambda: next((x for x in listed()["running"] if x.get("running") == 1), None))
+    assert client.post("/api/sweeps/running/set", json={"id": e["id"], "what": {"at_once": n}}).status_code == 200
+    until(lambda: len(run_pids(tmp_path)) == n)                          # counted: so many programs
+    assert all(study_lock._pid_alive(pid) for pid in run_pids(tmp_path))
+    e = until(lambda: next((x for x in listed()["running"] if x.get("running") == n), None))
+    assert (e["may"], e["capped"]) == (n, None)
+    ran(p, "stop_now")
+    over(p)
+
+
+def cli_study(tmp, **cfg):
+    """A study whose runs are the app's own command line (`{{study_cli}} wrap`): they go in a pool of processes."""
+    tmp.mkdir(exist_ok=True)
+    p = make(tmp, "1:1:6", workers=2, **cfg)
+    (tmp / "run.py").write_text("import os, runpy, sys\ndef main(argv):\n    sys.argv = ['sim.py', argv[0]]\n"
+                                "    runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sim.py'), run_name='__main__')\n")
+    d = json.load(open(p))
+    d["launcher"]["submit"] = ["{{study_cli}}", "wrap", "{{study_dir}}/run.py", "{{params_file}}"]
+    json.dump(d, open(p, "w"))
+    return p
+
+
+def test_the_apps_own_commands_are_counted_while_they_run_and_go_on_after_a_crash(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    pa = cli_study(a, all=60)
+    b.mkdir()
+    pb = make(b, workers=2)
+    computer_cores(2)
+    ran(pa)
+
+    def line(p):
+        return next((e for e in listed()["running"] if e["study"] == p), {})
+    until(lambda: line(pa).get("running") == 2 and listed()["used"] == 2)
+    ran(pb)
+    until(lambda: line(pb).get("sent") == 6 and line(pb).get("state") == "waiting")
+    time.sleep(1.5)                                                       # (longer than the list is kept between two looks)
+    assert started(b) == []                                               # nothing on top of the other's runs
+    ran(pb, "stop_now")
+    over(pb)
+    started(a)
+    os.kill(of_manager(pa), signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
+    pr = over(pa)
+    assert "stopped unexpectedly" in pr["error"] and pr["interrupted"]["left"] == 6
+    say(a)
+    ran(pa)                                                               # its lines name no process: what has no result is run again
+    assert over(pa)["error"] == "" and {q.state for q in S.load(pa).history[0].proposals} == {"done"}
+
+
+def test_two_studies_pressed_at_one_moment_stay_within_the_cores(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    pa, pb = make(a, "1:1:12", workers=8, all=60), make(b, "1:1:12", workers=8, all=60)
+    computer_cores(4)
+    ran(pa)
+    ran(pb)
+    until(lambda: len(listed()["running"]) == 2 and all(e.get("sent") == 12 for e in listed()["running"]))
+    time.sleep(3)
+    assert len(run_pids(a)) + len(run_pids(b)) == 4 and listed()["used"] == 4
+    for p in (pa, pb):
+        ran(p, "stop_now")
+        over(p)
+
+
+def test_a_run_is_counted_for_the_others_before_it_starts(tmp_path, monkeypatch, as_manager):
+    monkeypatch.setattr(jobs, "_GOING", 0)
+    monkeypatch.setattr(jobs, "_LAST", [0.0, 0])
+    jobs.set_computer(4)
+    line_of("a", at_once=4, workers=4)
+    line_of("b", at_once=4, workers=4)
+    other = jobs._taken("b")
+    with open(other, "w") as f:
+        json.dump({"taken": 4}, f)                                        # b is about to start four: nothing of them is in its line yet
+    turns, got, stop = jobs.Turns(4), [], threading.Event()
+
+    def one():
+        with turns.slot(0, stop):
+            got.append(jobs.read("a").get("taken"))                       # said before the run starts
+    th = threading.Thread(target=one, daemon=True)
+    th.start()
+    th.join(1.5)
+    assert th.is_alive() and got == []
+    os.unlink(other)
+    th.join(10)
+    assert got == [1] and jobs.read("a")["taken"] == 0
+
+
+def test_a_wrappers_study_takes_no_share_of_the_cores(tmp_path):
+    a, b = tmp_path / "a", tmp_path / "b"
+    a.mkdir()
+    b.mkdir()
+    pa, pb = make(a), make(b, workers=2, all=60)
+    d = json.load(open(pa))
+    d["launcher"].update(run_as="wrapper", local_workers=None, submit=[sys.executable, "-c", "import time; time.sleep(60)"])
+    json.dump(d, open(pa, "w"))
+    computer_cores(2)
+    ran(pa)
+    until(lambda: any(e["study"] == pa and e.get("sent") for e in listed()["running"]))
+    ran(pb)
+    until(lambda: len(run_pids(b)) == 2)                                  # both cores are b's
+    e = {x["study"]: x for x in listed()["running"]}
+    assert (e[pa]["here"], e[pa]["may"], e[pa]["capped"]) == (False, None, None) and e[pb]["capped"] is None
+    for p in (pb, pa):
+        ran(p, "stop_now")
+        over(p)
 
 
 def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):

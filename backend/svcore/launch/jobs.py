@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 import threading
 import time
 from contextlib import contextmanager
@@ -29,6 +30,8 @@ LOOK_S = 1.0                      # the list is read at most so often while runs
 SEEN_EVERY_S = 5.0
 UNSEEN_S = 25.0                   # no page in sight for so long (the page asks every 10 s): what ends now the system tells, else the next page
 TELL_AGAIN_S = 15.0               # an end that was written and not told for so long: who had to tell it was gone before it could
+AT_ONCE_MOST = 256                # runs at once of one round, at most: each has a thread that waits for its program
+FILES_PER_RUN, FILES_MARGIN = 3, 64      # open files a run takes of its manager, and what the manager needs besides
 
 
 def folder() -> str:
@@ -79,10 +82,12 @@ def read(job: str) -> Optional[Dict[str, Any]]:
     if d.get("id") != job:
         return None
     said = _json(_asked(job))
-    return {**d, **said, **({"by_rule": True} if "at_once" in said and said["at_once"] is None else {})}
+    return {**d, **_json(_taken(job)), **said, **({"by_rule": True} if "at_once" in said and said["at_once"] is None else {})}
 
 
 def write(entry: Dict[str, Any]) -> None:
+    if entry["id"] == ME and _MOST:
+        entry["most"] = _MOST                             # (what the pool of its round can run)
     try:
         os.makedirs(folder(), exist_ok=True)
         atomic_write(_file(entry["id"]), json.dumps(entry, default=str))
@@ -108,7 +113,7 @@ def beside(entry: Dict[str, Any]) -> None:
 
 
 def remove(job: str) -> None:
-    for f in (_file(job), _asked(job)):
+    for f in (_file(job), _asked(job), _taken(job)):
         try:
             os.unlink(f)
         except OSError:
@@ -116,11 +121,12 @@ def remove(job: str) -> None:
 
 
 def forget_asked(job: str) -> None:
-    """A study that starts anew is not paused, and has no priority from before."""
-    try:
-        os.unlink(_asked(job))
-    except OSError:
-        pass
+    """A study that starts anew is not paused, has no priority from before, and no run going."""
+    for f in (_asked(job), _taken(job)):
+        try:
+            os.unlink(f)
+        except OSError:
+            pass
 
 
 def note(job: str, began: Any, **what: Any) -> bool:
@@ -268,7 +274,7 @@ def _shares(live: List[Dict[str, Any]], me: Optional[str] = None, own: int = 0) 
     """`allot` for the studies that run, with the computer's cores. me, own: the study that asks, and the runs at once its
     round was started with. One study alone, and nothing said of the computer's cores: its own number is kept as it is."""
     computer = settings()
-    said = [{"id": e["id"], "most": e.get("at_once"), "per": e.get("cores_per_run"), "priority": e.get("priority"), "left": e.get("left") or 0,
+    said = [{"id": e["id"], "most": e.get("at_once"), "per": e.get("cores_per_run"), "priority": e.get("priority"), "left": 0 if e.get("here") is False and e["id"] != me else e.get("left") or 0,      # (a wrapper's, a farm's: no share of these cores)
              "paused": e.get("paused") or e["id"] != me and e.get("stuck")} for e in live]      # (a round waiting for an answer needs no core)
     for x, e in zip(said, live):
         if x["id"] == me:                                      # (the number may have been raised since the round began)
@@ -285,13 +291,25 @@ def _shares(live: List[Dict[str, Any]], me: Optional[str] = None, own: int = 0) 
         per = max(1, int(x["per"] or 1))
         others = sum(_cores_of(o) for o in live if o["id"] != x["id"])
         room = max(0, cores - others) // per
-        got[x["id"]] = min(got[x["id"]], room if others else max(room, 1))
+        most = _MOST if x["id"] == ME and _MOST else e.get("most")
+        got[x["id"]] = min(got[x["id"]], room if others else max(room, 1), most or sys.maxsize)
     return got
+
+
+def _held_by(e: Dict[str, Any], may: int) -> Optional[str]:
+    """Why a study may have fewer at once than its number: shared (the other studies) | cores (the computer's cores for runs) | most
+    (what its round's pool can run); None: nothing holds it."""
+    asked = e.get("at_once") or (None if e.get("by_rule") else e.get("workers"))
+    n = min(asked or 0, e.get("left") or 0)
+    if e.get("paused") or e.get("stuck") or e.get("begin") or may >= n:
+        return None
+    alone = _shares([e])[e["id"]]
+    return "shared" if may < alone else "most" if alone >= (e.get("most") or sys.maxsize) else "cores"
 
 
 def _cores_of(e: Dict[str, Any]) -> int:
     """The cores of this computer its runs use now (a farm's or a wrapper's are not ours to count)."""
-    return 0 if e.get("here") is False else (e.get("running") or 0) * max(1, int(e.get("cores_per_run") or 1))
+    return 0 if e.get("here") is False else max(e.get("running") or 0, e.get("taken") or 0) * max(1, int(e.get("cores_per_run") or 1))
 
 
 def may_run(job: str, own: int) -> int:
@@ -301,13 +319,14 @@ def may_run(job: str, own: int) -> int:
 
 def view() -> Dict[str, Any]:
     """The list as a person reads it: {running, ended, computer: {cores, set, of}, used}. Each running one with its `state`
-    (running | begins: at a time or after another study | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now)
-    and `shared` (other studies run beside it)."""
+    (running | begins: at a time or after another study | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now; None:
+    what its pool can run is not known - an older manager's line, a wrapper's, a farm's), `shared` (other studies run beside it) and
+    `capped` (why it may have fewer than its number: `_held_by`)."""
     all_ = [e for e in entries() if e.get("host") == study_lock.host()]        # (a home folder on the network has other computers' lines too)
     live = [e for e in all_ if not e.get("ended_at")]
     may = _shares(live)
     many = sum(not e.get("begin") for e in live) > 1
-    running = [{**e, "may": may.get(e["id"]), "shared": many,
+    running = [{**e, "may": may.get(e["id"]) if "most" in e else None, "shared": many, "capped": _held_by(e, may.get(e["id"]) or 0) if "most" in e else None,
                 "state": "begins" if e.get("begin") else "paused" if e.get("paused") else "stuck" if e.get("stuck") else
                 "waiting" if e.get("here") and e.get("left") and not e.get("running") and not may.get(e["id"]) else "running"} for e in live]
     computer = settings()
@@ -397,18 +416,70 @@ def set_computer(cores: Optional[int]) -> None:
     _set(cores=cores)
 
 
-def pool_size(own: int) -> int:
-    """How many threads a round's pool has: in a manager as many as the computer could ever allow, so that the number can grow
-    while it runs - each start waits for its turn (`slot`)."""
-    return own if ME is None else max(own, os.cpu_count() or 1, settings()["cores"])
+def _files_allow() -> int:
+    """Runs at once that the limit on open files lets one process have. The soft limit is raised towards the hard one first, as
+    far as is needed (macOS starts at 256: a round of 256 at once failed there, "Too many open files")."""
+    try:
+        import resource
+    except ImportError:                                   # (Windows: no such limit)
+        return AT_ONCE_MOST
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if soft == resource.RLIM_INFINITY:
+        return AT_ONCE_MOST
+    want = AT_ONCE_MOST * FILES_PER_RUN + FILES_MARGIN
+    if hard != resource.RLIM_INFINITY:
+        want = min(want, hard)
+    if soft < want:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (want, hard))
+            soft = want
+        except (OSError, ValueError):                     # (the system allows less than it says: the soft one stays)
+            pass
+    return max(1, min(AT_ONCE_MOST, (soft - FILES_MARGIN) // FILES_PER_RUN))
+
+
+def pool_size(own: int, processes: bool = False) -> int:
+    """How many threads a round's pool has. In a manager: all this round can ever run at once (`most`, said in its line), so that
+    the number can grow while it runs, whatever the computer's cores - a thread only waits for its program, none is made beyond the
+    round's runs, and each start waits for its turn (`slot`). processes: a pool of processes (`{{study_cli}}` commands)."""
+    global _MOST
+    if ME is None:
+        return own
+    _MOST = min(AT_ONCE_MOST, _files_allow(), outside.WINDOWS_WORKERS if processes and sys.platform == "win32" else AT_ONCE_MOST)
+    return _MOST
 
 
 # ------------------------------------------------------------------ in the manager process
 
 ME: Optional[str] = None           # the manager's own entry; None: this process is in no list and takes what it was given
+_MOST: Optional[int] = None        # in the manager: what the pool of its round can run
 _GOING = 0
 _COND = threading.Condition()
 _LAST = [0.0, 0]                   # when the list was read, and what it said
+
+
+def _taken(job: str) -> str:
+    return os.path.join(folder(), f"{job}.taken")
+
+
+def _say_taken(n: int) -> None:
+    """The runs this manager has going or is about to start, where the other studies' managers count them (`_cores_of`)."""
+    if ME is not None:
+        try:
+            atomic_write(_taken(ME), json.dumps({"taken": n}))
+        except OSError:
+            pass
+
+
+def _take(own: int) -> bool:
+    """One more run, if the study may still have it: looked at anew and said before it starts, under one lock of the computer, so
+    that two studies that start at one moment never both take the last core."""
+    with study_lock.writing(os.path.join(folder(), "turns")):
+        _LAST[:] = [time.monotonic(), may_run(ME or "", own)]
+        if _GOING >= _LAST[1]:
+            return False
+        _say_taken(_GOING + 1)
+    return True
 
 
 class Turns:
@@ -428,7 +499,7 @@ class Turns:
             while not stop.is_set():
                 if time.monotonic() - _LAST[0] >= LOOK_S:
                     _LAST[:] = [time.monotonic(), may_run(ME, self.own)]
-                if self.next == i and _GOING < _LAST[1]:
+                if self.next == i and _GOING < _LAST[1] and _take(self.own):
                     break
                 _COND.wait(0.2)
             _GOING += 1
@@ -441,6 +512,7 @@ class Turns:
         finally:
             with _COND:
                 _GOING -= 1
+                _say_taken(_GOING)
                 _COND.notify_all()
 
 

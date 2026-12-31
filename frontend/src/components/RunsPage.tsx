@@ -8,7 +8,7 @@ import { Icon } from "../icons";
 import { atTime, howLong } from "../sweeps/roundNow";
 import { showRunsPage } from "../sweeps/runsPage";
 import { commandSaid, roundOf, stateWord, stoppingWords, waitsWords } from "../sweeps/jobWords";
-import { beginNow, changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, nameOf, notBegun, openRan, ranWith, runDetail, runLog, runsOf, showStudy, startAgain, stopRun, takeBack, useRunning, watchRunning, whatRan, whenEnds,
+import { beginNow, changeRun, clearEnded, computerCores, dismissRun, endedWhy, goOnAnyway, heldWords, nameOf, notBegun, openRan, ranWith, runDetail, runLog, runsOf, showStudy, startAgain, stopRun, takeBack, useRunning, watchRunning, whatRan, whenEnds,
   type Job, type Priority, type Ran, type RunDetail, type RunLine } from "../running";
 import { RunsFar } from "./RunsFar";
 import "../styles/runs_page.css";
@@ -181,6 +181,7 @@ function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
   const [open, setOpen] = useState(false);
   const stop = useRef<HTMLDetailsElement>(null);
   const state = j.state ?? "running";
+  const held = heldWords(j, useRunning((s) => s.data?.computer.cores ?? 0));
   const left = j.ends_at && state === "running" ? Math.max(0, j.ends_at - now / 1000) : null;
   const stopNow = (at_once: boolean) => { stop.current?.removeAttribute("open"); void stopRun(j, at_once); };
   return (
@@ -196,7 +197,7 @@ function Line({ j, m, now }: { j: Job; m: Mark; now: number }) {
             <span aria-hidden="true">×</span>
             <Count cls="rnw-per" label={t("rnwPerRun")} value={j.cores_per_run ?? 1} disabled={!j.here} onDone={(v) => { void changeRun(j, { cores_per_run: v ?? 1 }); }} />
           </span>
-          {j.shared && j.here && !!j.may && <span className="hint rnw-may" data-may={j.may}>{t("rnwShared", { n: j.may })}</span>}
+          {held && <span className="hint rnw-may" data-may={j.may}>{held}</span>}
           {!j.here && <span className="hint">{t("rnwNotHere")}</span>}
         </span>
         <span className="rq-cell rq-priority">

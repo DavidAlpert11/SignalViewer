@@ -223,6 +223,8 @@ Only `name` is required. Roles: `parameter`, `option`, `scenario`, `assumption`,
 | *A work folder per run* - for a program that writes beside itself | `workdir: {"per_run": true, "keep": false}` |
 | *Results folder in the command*: full path / relative | `results.relative` |
 
+A `{{study_cli}}` command runs in workers that stay until the round ends: lowering the number at once while it runs frees their cores, not their memory (about 60 MB for each run at once of this kind).
+
 ## Where the runs write, and which row is which run
 
 The results folder is the one the command names: `{{results_dir}}` and what follows it. Any file names; one row or many per file, or one file for the whole round. A row goes to its run by its file, by
