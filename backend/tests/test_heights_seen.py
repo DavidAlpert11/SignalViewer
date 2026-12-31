@@ -55,7 +55,8 @@ def test_two_tracks_cross_once_the_upper_first_and_one_vehicle_is_there_once(two
     assert c["of"][0]["over"] - c["of"][1]["over"] == pytest.approx(100, abs=0.1) and c["step"] < 200
 
 
-def test_neither_is_higher_when_both_drive(two):
+def test_over_a_car_or_a_boat_no_height_is_said(two):
+    assert _ask([_obj(two, "A"), _obj(two, "B", kind="ship")])["crossings"] == []
     a = _ask([_obj(two, "A", kind="vehicle"), _obj(two, "B", kind="ship")])
     assert a == {"aloft": {"A": False, "B": False}, "peak": None, "crossings": [], "left": 0}
 

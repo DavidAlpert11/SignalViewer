@@ -1,5 +1,5 @@
 """How high it flew, from the first look at the map (M1, 2026-12-31: a flight of 40 m looked painted on the ground), and the calm drawing it opens on (M2).
-One scene: two flights that cross and a car, beside the Kinneret - asked of the scene's own data, not of its pixels.
+One scene: two flights that cross and a boat, over the Kinneret - asked of the scene's own data, not of its pixels.
 
     python -m pytest tests/e2e/test_height_at_a_glance.py -q
 """
@@ -23,17 +23,17 @@ SAID = f"{MAP_LABELS}.filter((x) => /above the|more crossings/.test(x)).map((x) 
 
 @pytest.fixture()
 def three(pg):
-    """A leaves the lake's shore (its heights above where it began) to 120 m and lands; B crosses it 300 m over the sea; a car drives under them."""
+    """Over the lake, 210 m under the sea: A rises 120 m (its heights above where it began) and comes down; B crosses it 300 m over the sea; C sails under them."""
     with open(os.path.join(pg.env["data"], "three.csv"), "w") as f:
         f.write("Time," + ",".join(f"{n}.{c}" for n in "ABC" for c in ("lat", "lon", "alt")) + "\n")
         for i in range(300):
             k = i / 299
-            f.write(f"{i * 0.5},{32.785 + 0.02 * k:.7f},35.6500000,{120 * math.sin(math.pi * k):.2f},{32.795:.7f},{35.64 + 0.02 * k:.7f},300,{32.79 + 0.01 * k:.7f},{35.645 + 0.004 * k:.7f},{-190 + 3 * math.sin(9 * k):.2f}\n")
+            f.write(f"{i * 0.5},{32.785 + 0.02 * k:.7f},35.6000000,{120 * math.sin(math.pi * k):.2f},{32.795:.7f},{35.59 + 0.02 * k:.7f},300,{32.79 + 0.01 * k:.7f},{35.595 + 0.01 * k:.7f},{-209 + 2 * math.sin(9 * k):.2f}\n")
     open_files(pg, "three.csv")
     assert S(pg, "s.geoBase") == "auto"                                          # nobody chose a ground: the drawing
     pg.evaluate("""(() => { const s = window.__sv.state(), r = s.runs.find((x) => x.name === 'three.csv').id, ws = structuredClone(s.ws), p = ws.tabs[0].plots[0];
       const o = (n, c, k) => ({ id: n, name: n, kind: 'uav', kindSet: true, color: c, lat: r + '/' + n + '.lat', lon: r + '/' + n + '.lon', alt: r + '/' + n + '.alt', ...k });
-      Object.assign(p, { mode: '3d', signals: [], relHidden: true, objects: [o('A', '#1F6FC5', { altRef: 'home' }), o('B', '#D55E00', {}), o('C', '#2E7D32', { kind: 'vehicle' })], primaryObject: 'A' });
+      Object.assign(p, { mode: '3d', signals: [], relHidden: true, objects: [o('A', '#1F6FC5', { altRef: 'home' }), o('B', '#D55E00', {}), o('C', '#2E7D32', { kind: 'ship' })], primaryObject: 'A' });
       window.__sv.setState({ ws, cursor: { ...s.cursor, on: true, t1: 74.75 } }); })()""")
     map_drawn(pg, "A", "B", "C")
     return pg
@@ -47,13 +47,13 @@ def test_the_first_look_says_how_high_and_a_persons_choice_is_kept(three):
     assert not note.count() or "Illustrated" not in note.inner_text()
     (said,) = pg.evaluate(SAID)
     h = int(re.fullmatch(r"Highest: (\d+) m above the ground", said).group(1))
-    assert 60 < h <= 330 and S(pg, f"{PLOT}.curtain ?? null") is None
+    assert 110 < h < 130 and S(pg, f"{PLOT}.curtain ?? null") is None
     assert pg.locator(".map-bar > .map-curtain").count() == 0                     # there by itself: no button more on the bar
     # Alt is the plot's number, and above what
     card = pg.locator(".globe3d-readout").inner_text().replace("\n", " ")
     assert "Alt 120.0 m above the start" in card and "AGL" in card, card
 
-    # from above: no curtain (it is seen end on), and who is the higher where the two cross - not the car
+    # from above: no curtain (it is seen end on), and who is the higher where the two cross - not the boat
     pg.locator(".g3-cam-above").click()
     until(pg, 60000, no_curtain=f"{RELIEF}.length === 0 && {CLOTH} === 0", crossing=f"{SAID}.length === 2")
     cross = next(x for x in pg.evaluate(SAID) if not x.startswith("Highest")).split("\n")
@@ -79,7 +79,7 @@ def test_the_first_look_says_how_high_and_a_persons_choice_is_kept(three):
     until(pg, 60000, on=f"{RELIEF}.length > 30")
     assert S(pg, f"{PLOT}.curtain") is True
 
-    # a clean picture has no words and no curtain; the car as the reference has neither
+    # a clean picture has no words and no curtain; the boat as the reference has neither
     pg.evaluate("window.__sv.state().commit((ws) => { ws.tabs[0].plots[0].clean = true; return ws; })")
     until(pg, 20000, clean=f"{RELIEF}.length === 0 && {SAID}.length === 0")
     pg.evaluate("window.__sv.state().commit((ws) => { const p = ws.tabs[0].plots[0]; delete p.clean; delete p.curtain; p.primaryObject = 'C'; return ws; })")

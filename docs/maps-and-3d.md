@@ -255,7 +255,7 @@ report's page and picture read the same).
   metres off both ways, and where it is known every few kilometres it has to rise past what the ground may be wrong by. Level all the way: 50 m, or 150 m unnamed. For 3 s, or a tenth of the recording: one wild sample is not a flight.
   So not seen: a hover at 3 m, and an unnamed one that keeps under 30 m. *Tools ▸ Curtain to the ground* shows it all the same.
 - *The highest point* of the reference has its height over the ground there (*≈* where the ground is known every kilometre or more).
-- *Where two cross* seen from above, each with its height, the upper first; at most four, those that pass nearest in height, and the last says how many more there are. One vehicle by several sources is there once.
+- *Where two that left the ground cross*, seen from above, each with its height, the upper first; at most four, those that pass nearest in height, and the last says how many more there are. One vehicle by several sources is there once.
   Where one of the two is under the ground known there, both are said above the sea.
 - *Alt* is the recording's own number, with what it is above (`altRef`: the sea, the start, the ground). Two side by side that are not above the same start are both said above the sea.
 - Heights that begin at zero where the ground is far below the sea (the Kinneret, the Dead Sea) are read as above the start.

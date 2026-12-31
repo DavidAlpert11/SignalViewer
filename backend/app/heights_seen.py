@@ -52,7 +52,7 @@ def _step(v: float) -> Optional[float]:
 
 
 def _crossings(flown: List[Dict[str, Any]], air: Dict[str, bool], plain: bool, one_vehicle: Any) -> Any:
-    """One vehicle by several sources is there once (its first: the reference). Two that both stay on the ground are not said: neither is higher."""
+    """One vehicle by several sources is there once (its first: the reference). Only of two that were off the ground: over one that drives or sails, who is the higher is no question."""
     alone: List[Dict[str, Any]] = []
     for o in flown:
         q = _there(o)
@@ -75,7 +75,7 @@ def _crossings(flown: List[Dict[str, Any]], air: Dict[str, bool], plain: bool, o
     for i, a in enumerate(flown):
         for j in range(i + 1, len(flown)):
             b = flown[j]
-            if not (air[a["id"]] or air[b["id"]]):
+            if not (air[a["id"]] and air[b["id"]]):
                 continue
             x = aloft.crossings(lines[i], lines[j])
             found += x
