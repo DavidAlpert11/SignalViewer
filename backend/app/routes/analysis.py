@@ -6,10 +6,11 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 from fastapi import APIRouter, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.common import b64, fail, heavy, y_reference
 from app.flightdata import of_object
+from app.heights_seen import of_map
 from app.objecttrack import ObjectTrackRequest, no_position_as_gap, track_of
 from app.outcomes import of_track
 from app.store import LoadError
@@ -540,6 +541,61 @@ def angle_units_ep(req: AngleUnitsRequest):
 @router.post("/api/object_track")
 def object_track(req: ObjectTrackRequest):
     return track_of(store, req)
+
+
+class SeenObject(BaseModel):
+    """An object of a map, as far as its height goes."""
+    id: str
+    lat: str
+    lon: str
+    alt: Optional[str] = None
+    altRef: Optional[str] = None
+    kind: Optional[str] = None
+    cls: Optional[str] = None
+    aim: Optional[str] = None
+
+
+class HeightsRequest(BaseModel):
+    objects: List[SeenObject]
+    reference: Optional[str] = Field(None, description="the id of the object whose highest point is asked for")
+    plain: bool = Field(False, description="no place is known: the ground is the level 0")
+    paper: bool = Field(False, description="a plain ground a person made: a few metres apart is two objects")
+
+
+class HighestPoint(BaseModel):
+    id: str
+    t: float
+    lat: float
+    lon: float
+    h: float = Field(description="m above the sea")
+    over: float = Field(description="m over the ground there")
+    step: Optional[float] = Field(description="how far apart (m) the ground heights there are")
+
+
+class HeightAt(BaseModel):
+    id: str
+    h: float = Field(description="m above the sea")
+    over: Optional[float] = Field(description="m over the ground there; null: not known")
+
+
+class CrossingAt(BaseModel):
+    lat: float
+    lon: float
+    of: List[HeightAt] = Field(description="the two, the upper one first")
+    step: Optional[float]
+
+
+class HeightsAnswer(BaseModel):
+    aloft: Dict[str, bool] = Field(description="by object: was it off the ground")
+    peak: Optional[HighestPoint] = Field(description="of the reference; null: it kept to the ground, or its height is not known")
+    crossings: List[CrossingAt] = Field(description="where two tracks cross seen from above")
+    left: int = Field(description="how many more crossings there are than these")
+
+
+@router.post("/api/track_heights", response_model=HeightsAnswer)
+async def track_heights(req: HeightsRequest):
+    """What a map says of its tracks' heights (app/heights_seen.py): is each off the ground, the highest point, where two cross."""
+    return await heavy(of_map, store, [o.model_dump() for o in req.objects], req.reference, req.plain, req.paper)
 
 
 class FlightDataRequest(ObjectTrackRequest):

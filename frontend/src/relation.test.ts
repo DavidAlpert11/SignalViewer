@@ -119,7 +119,7 @@ describe("errorAlong (P9)", () => {
     const later = { t: t.map((x) => x + 100), lat: truth.lat, lon: truth.lon };
     expect(errorAlong(truth, () => 0, later, () => 0)).toBeNull();
   });
-  it("colours: green, amber at half, red at p95", () => {
-    expect([errorColor(0), errorColor(0.5), errorColor(1), errorColor(3)]).toEqual(["rgb(45, 164, 78)", "rgb(242, 169, 59)", "rgb(229, 83, 75)", "rgb(229, 83, 75)"]);
+  it("colours: blue at none, orange at p95 and past it", () => {
+    expect([errorColor(0), errorColor(0.5), errorColor(1), errorColor(3)]).toEqual(["rgb(31, 116, 196)", "rgb(143, 127, 134)", "rgb(232, 115, 12)", "rgb(232, 115, 12)"]);
   });
 });

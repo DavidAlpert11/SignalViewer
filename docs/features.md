@@ -809,6 +809,7 @@ The servo and the process model are one example now, *a simulation against its r
 
 ### Map backgrounds, height profile, arrows (1.27)
 
+- **Heights at a glance**: a curtain from the track to the ground by itself for what left the ground, the height above the ground at the highest point, and from above the height of each where two tracks cross
 - **The *Map* background picker** in the corner of every map: each background as a picture of the place on screen - Offline (the default), the online maps marked ☁ (greyed out with the reason when *Never use the network* is on), *Borders*, *Satellite + roads* (Esri satellite photos with the roads and their names) and your own maps; opening it downloads nothing
 - **My maps** (*Add a map…*): a raster MBTiles file (fully offline) or an XYZ / TMS tile server of your own, on the map, in exported pictures and offline map pages; *Never use the network* blocks a server on the internet, not one on this PC or a private address
 - **Keep this area offline…**: an area's tiles at chosen zooms, the size estimated first, progress, Stop, the kept areas with their size and Delete - only where the map's terms allow it (ground heights, your own servers); OpenStreetMap, Esri and OpenTopoMap forbid bulk downloads and the dialog says so

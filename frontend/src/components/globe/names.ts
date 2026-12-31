@@ -73,6 +73,36 @@ function placeNotes(cz: C, w: Widget, G: GlobeParts, placed: ScreenBox[]): boole
   return moved;
 }
 
+const apart = (a: ScreenBox, b: ScreenBox) => a.x >= b.x + b.w || b.x >= a.x + a.w || a.y >= b.y + b.h || b.y >= a.y + a.h;
+const HEIGHTS: [number, number][] = [-1, 1].flatMap((up) => [0, 1, 2].flatMap((k) => [0, -1, 1].map((side) => [side, up * (k + 1)] as [number, number])));
+
+/** the heights written on the tracks (heights.ts): over their point, else beside or under it - clear of the names, of what became of the points
+ *  aimed at, and of the panels over the map; true: one moved */
+function placeHeights(cz: C, w: Widget, G: GlobeParts, placed: ScreenBox[]): boolean {
+  if (!G.heights.length) return false;
+  const me = w.canvas.getBoundingClientRect(), taken = [...placed];
+  for (const el of w.canvas.closest(".globe3d")?.querySelectorAll(".map-bar, .map-dock > *, .g3-mini, .g3-cam-hint, .ground-note") ?? []) {
+    const r = el.getBoundingClientRect();
+    if (r.width) taken.push({ x: r.left - me.left, y: r.top - me.top, w: r.width, h: r.height });
+  }
+  for (const l of G.tags) {
+    const p = l.show ? cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position) : undefined, wide = l.text.length * 7 + 8;
+    if (p) taken.push({ x: p.x + l.pixelOffset.x - (l.horizontalOrigin === cz.HorizontalOrigin.RIGHT ? wide : wide / 2), y: p.y + l.pixelOffset.y - 9, w: wide, h: 18 });
+  }
+  let moved = false;
+  for (const l of G.heights) {
+    const p = cz.SceneTransforms.worldToWindowCoordinates(w.scene, l.position);
+    if (!p) continue;
+    const lines = l.text.split("\n"), wide = Math.max(...lines.map((x) => x.length)) * 6.6 + 14, high = lines.length * 15 + 10;
+    const at = ([side, up]: [number, number]) => ({ dx: side * (wide / 2 + 14), dy: up * (high / 2 + 12) + (Math.abs(up) - 1) * Math.sign(up) * 8 });
+    const box = (d: { dx: number; dy: number }) => ({ x: p.x + d.dx - wide / 2, y: p.y + d.dy - high / 2, w: wide, h: high });
+    const free = HEIGHTS.map(at).find((d) => { const b = box(d); return b.x >= 0 && b.y >= 0 && b.x + b.w <= me.width && b.y + b.h <= me.height && taken.every((k) => apart(b, k)); }) ?? at(HEIGHTS[0]);
+    taken.push(box(free)); placed.push(box(free));
+    if (l.pixelOffset.x !== free.dx || l.pixelOffset.y !== free.dy) { l.pixelOffset = new cz.Cartesian2(free.dx, free.dy); moved = true; }
+  }
+  return moved;
+}
+
 /** OR-D1: a mode's or an event's name takes the first free place around its point - right or left of it, below or above - clear of the
  *  objects' markers and names; with no place free it is hidden (its dot stays, hover names it). True: one changed */
 function placeEvents(cz: C, w: Widget, events: import("cesium").LabelCollection, placed: ScreenBox[], points: Point[]): boolean {
@@ -112,8 +142,8 @@ export function keepApart(view: GlobeView, w: Widget): () => void {
     if (now - last < 150) { if (!again) again = window.setTimeout(() => { again = 0; if (!w.isDestroyed()) w.scene.requestRender(); }, 160); return; }
     last = now;
     const { moved, placed, points } = placeNames(cz, w, G, () => sizeRings(view, w));
-    const far = placeDistances(view, cz, w, G, placed, points), notes = placeNotes(cz, w, G, placed);
-    if (moved || far || notes) w.scene.requestRender();
+    const far = placeDistances(view, cz, w, G, placed, points), notes = placeNotes(cz, w, G, placed), heights = placeHeights(cz, w, G, placed);
+    if (moved || far || notes || heights) w.scene.requestRender();
     if (G.eventLabels?.length && placeEvents(cz, w, G.eventLabels, placed, points)) w.scene.requestRender();
   });
 }

@@ -32,7 +32,7 @@ OpenStreetMap from Geofabrik extracts (© OpenStreetMap contributors, ODbL). The
 from them (`backend/app/basemap.py`, cached in `~/.signalviewer/tiles`); the map shows the
 attribution. To refresh the data, run the tool again.
 
-**The landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Landscape*). What is real in it: the heights,
+**The landscape: a realistic ground from little data** (`backend/app/natural.py`, *Map* ▸ *Landscape*; a new session opens on the drawing, a saved one on the ground it has). What is real in it: the heights,
 the shore, lakes, rivers and main roads, where the towns and the glaciers are, and what covers the land. What is made up, by rules:
 everything finer - fields, the grain of a town, rock bands, dunes, small ridges between two known heights, waves. Single things nobody
 surveyed (a field with its edge, a block of roofs) fade out as one comes near - full where a pixel is 5 m of ground, gone at 0.7 m, a
@@ -239,7 +239,7 @@ what it is to the others (the reference, the compared one); with two cursors a m
 
 **In Tools, on any map** (saved with it): *Attitude along the track* (`attitudeTrack`; off until asked for) - eight small outlines of
 the vehicle along the reference's track, in its colour, as it stood there; only where a heading was recorded, never from the course -
-and *Curtain to the ground* (`curtain`; absent: on by itself in *From the side*, off in the other views). A line of the curtain stands
+and *Curtain to the ground* (`curtain`: true, or false once it was taken off; absent: by itself, as below). A line of the curtain stands
 on the ground drawn there or is not drawn (while the map arrives the ground is a coarse one). What is on beyond its view's own is
 said on the bar, with × to turn it off. *Clean picture* leaves the tracks, the vehicle, what it aims at and your places.
 
@@ -247,6 +247,18 @@ said on the bar, with × to turn it off. *Clean picture* leaves the tracks, the 
 (`wholeTint`; the report has the same rule). A ring is what you chose or the camera is on; the pair has flags (full: the reference,
 empty: the compared one); a target is ✚, a waypoint ◆, a command ■, an impact ✕. *Events*: off, dots (the name on a hover), or with
 names (`showEvents`: false, `"dots"`, true; absent: a log's events, and dots for a run's modes).
+
+**Heights at a glance** (`components/globe/heights.ts`; the answers: `POST /api/track_heights`, `backend/app/heights_seen.py`, rules and limits in `backend/svcore/aloft.py`; the
+report's page and picture read the same).
+- *The curtain by itself*: of the reference alone, in *Free* when it was off the ground and *From the side*; not from above, not with the camera on an object, never of a car or a boat.
+- *Off the ground*: a drone, a UAV or a missile that rose 5 m over the lowest it was over the ground; one that nothing names, 30 m - the ground under a road is known every 139 m, a dozen
+  metres off both ways, and where it is known every few kilometres it has to rise past what the ground may be wrong by. Level all the way: 50 m, or 150 m unnamed. For 3 s, or a tenth of the recording: one wild sample is not a flight.
+  So not seen: a hover at 3 m, and an unnamed one that keeps under 30 m. *Tools ▸ Curtain to the ground* shows it all the same.
+- *The highest point* of the reference has its height over the ground there (*≈* where the ground is known every kilometre or more).
+- *Where two cross* seen from above, each with its height, the upper first; at most four, those that pass nearest in height, and the last says how many more there are. One vehicle by several sources is there once.
+  Where one of the two is under the ground known there, both are said above the sea.
+- *Alt* is the recording's own number, with what it is above (`altRef`: the sea, the start, the ground). Two side by side that are not above the same start are both said above the sea.
+- Heights that begin at zero where the ground is far below the sea (the Kinneret, the Dead Sea) are read as above the start.
 
 A track with no altitude lies on the ground, and seen from above nothing is behind the terrain: in both cases the ground does not
 hide the tracks.
@@ -347,7 +359,7 @@ the setting at once, in the app and in the pages and pictures made after.
 - **Flight display** (*Display* in the bar, On the object) and a **mini-map** while the
   camera is near an object (a click flies there).
 - **The error, drawn**: when the relation box's pair is one vehicle (median distance under 20 m) a
-  see-through surface between the tracks, green → amber → red at the distance's 95th percentile, with its
+  see-through surface between the tracks, blue → orange at the distance's 95th percentile (one scale for the map and the report: `backend/svcore/error_scale.json`), with its
   scale and a toggle in the relation box. The app draws it while the camera is within 3 km (from further it
   is under a pixel).
 - **Light mode** (software WebGL; said only where the map's background is chosen): the sky is a gradient under the canvas that

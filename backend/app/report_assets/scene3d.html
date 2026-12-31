@@ -14,7 +14,7 @@
   .hint { font-size: 12px; color: var(--muted, #5a6979); margin-inline-start: 4px; }
   #wrap #mini { position: absolute; inset: auto; top: 40px; inset-inline-end: 8px; width: 150px; height: 150px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); cursor: crosshair; }
   #errscale { position: absolute; top: 8px; inset-inline-end: 8px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 8px; font-size: 11px; }
-  #errscale i { display: inline-block; width: 90px; height: 8px; margin: 0 6px; vertical-align: middle; background: linear-gradient(90deg, #2da44e, #f2a93b, #e5534b); border-radius: 2px; }
+  #errscale i { display: inline-block; width: 90px; height: 8px; margin: 0 6px; vertical-align: middle; border-radius: 2px; }
   /* RP 6: the track colours' key, the height profile, the events and the points aimed at - as the app's map draws them */
   #ckey { position: absolute; bottom: 30px; inset-inline-start: 8px; max-width: 46%; max-height: 40%; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 11px; }
   #ckey b { display: block; font-weight: 600; margin-top: 2px; }
@@ -24,6 +24,8 @@
   #prof { position: static; inset: auto; cursor: default; display: block; width: 100%; height: 96px; flex: none; border-top: 1px solid var(--line); background: var(--panel); }
   #labels .evm { position: absolute; transform: translate(-50%, -50%); width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; pointer-events: auto; }
   #labels .evt { position: absolute; transform: translate(8px, 2px); font-size: 10.5px; white-space: nowrap; color: #fff; text-shadow: 0 0 3px #0b1118, 0 0 3px #0b1118; pointer-events: none; }
+  #labels .high { position: absolute; transform: translate(-50%, -50%); font: 600 11px system-ui; line-height: 1.35; text-align: center; white-space: pre; padding: 2px 6px; border-radius: 3px; color: #fff; background: #0b1118b8; }
+  #labels .highm { position: absolute; transform: translate(-50%, -50%); width: 5px; height: 5px; border-radius: 50%; border: 2.5px solid; background: #fff; }
   #labels .aimn { position: absolute; transform: translate(-50%, -50%); font: 600 10px system-ui; min-width: 14px; height: 14px; line-height: 14px; text-align: center; border-radius: 2px; color: #fff; opacity: .45; }
   #labels .aimn.done { opacity: 1; padding: 0 4px; white-space: nowrap; } #labels .aimn.miss { background: #0b1118e0; color: #ffb84d; }
   #labels .endm { position: absolute; transform: translate(-50%, -50%); width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; background: #0b1118c0; }
@@ -94,6 +96,7 @@ const oneVehicle = (a, b) => {
   }
   return pairs.get(key);
 };
+const recOf = (o, k) => o.ref === "agl" ? o.u[k] - o.g[k] : o.u[k] - o.base;      // its height as it was recorded: the plot's number (S.over[o.ref]: above what)
 const overGround = (o) => D.nowhere ? S.overPlain : (o.coarse ? S.aglCoarse.replace("{grid}", o.coarse) : S.agl), groundOf = (o) => (o.coarse ? S.groundCoarse.replace("{grid}", o.coarse) : S.ground);
 $("exT").textContent = S.ex;
 $("nothere").textContent = S.notHere;                        // RP 6: what only the app shows, said once
@@ -256,7 +259,7 @@ if (!webgl()) {
   const mats = [];
   // P9: the error ribbon's state (made in buildErr, below - setTracks calls it)
   let errMesh = null, errKey = "", errInfo = null, errOn = !D.brief;
-  const errCol = (q) => { const g = new T.Color(0x2da44e), a = new T.Color(0xf2a93b), r = new T.Color(0xe5534b); return q < 0.5 ? g.lerp(a, q * 2) : a.lerp(r, Math.min(1, (q - 0.5) * 2)); };
+  const errCol = (q) => { const x = Math.max(0, Math.min(1, q)) * (D.err.length - 1), k = Math.min(D.err.length - 2, Math.floor(x)); return new T.Color(D.err[k]).lerp(new T.Color(D.err[k + 1]), x - k); };
   // ---- the objects: the track (a line, a navigation solution dashed, a receiver as points), the model
   const labels = $("labels");
   const models = {};
@@ -412,6 +415,10 @@ if (!webgl()) {
       if (!pts.length) return;
       const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(pts.length * 3), 3));
       const m = new T.LineSegments(g, new T.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); m.frustumCulled = false; scene.add(m); rlG.push({ g, pts, m, falls }); };
+    // the cloth between the track and the ground (the app's globe/relief.ts): a height is read by it from far
+    if (RL.ground.length) { const pts = [], idx = []; RL.ground.forEach((l, k) => l.forEach((p, i) => { const at = pts.length; pts.push(p, [p[0], p[1], RL.top[k][i]]); if (i) idx.push(at - 2, at - 1, at, at - 1, at + 1, at); }));
+      const g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(pts.length * 3), 3)); g.setIndex(idx);
+      const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: main.color, transparent: true, opacity: 0.13, side: T.DoubleSide, depthWrite: false })); m.frustumCulled = false; m.renderOrder = 1; scene.add(m); rlG.push({ g, pts, m, falls: true }); }
     seg(RL.drops, main.color, 0.5, true); seg(RL.ground, main.color, 0.8, true); seg(RL.craft, main.color, 0.8);
   }
   const setRelief = () => { for (const q of rlG) { q.pts.forEach((p, i) => q.g.attributes.position.setXYZ(i, p[0], p[2] * ex, -p[1])); q.g.attributes.position.needsUpdate = true; } };
@@ -470,8 +477,8 @@ if (!webgl()) {
     need();
   };
   /* P9: the error, drawn - when the pair is the same vehicle (median distance under 20 m: truth and a
-     navigation solution), a see-through ribbon between the two tracks coloured by the distance (green, amber,
-     red at its largest: the scale covers the data) shows where along the flight the solution left the truth */
+     navigation solution), a see-through ribbon between the two tracks coloured by the distance (blue, orange
+     at its largest: the scale covers the data) shows where along the flight the solution left the truth */
   function buildErr() {
     const key = rel.el ? `${rel.pair.p}-${rel.pair.s}-${ex}` : "";
     if (key === errKey) return;
@@ -598,7 +605,7 @@ if (!webgl()) {
     if (!best) { tip.style.display = "none"; return; }
     const { o, i } = best, [la0, lo0] = D.origin;
     const lat = la0 + o.n[i] / 6378137 / R, lon = lo0 + o.e[i] / (6378137 * Math.cos(la0 * R)) / R;
-    tip.textContent = `${o.name} · t ${sayT(o.t[i])} · ${lat.toFixed(6)}, ${lon.toFixed(6)} · ${svDist(o.u[i], S.units)} · ${svDist(o.u[i] - o.g[i], S.units)} ${overGround(o)}`;
+    tip.textContent = `${o.name} · t ${sayT(o.t[i])} · ${lat.toFixed(6)}, ${lon.toFixed(6)} · ${svDist(recOf(o, i), S.units)}${D.nowhere ? "" : " " + S.over[o.ref]}${o.ref === "agl" ? "" : ` · ${svDist(o.u[i] - o.g[i], S.units)} ${overGround(o)}`}`;
     tip.style.display = "block"; tip.style.left = (mx + 12) + "px"; tip.style.top = (my + 12) + "px";
   }
   canvas.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
@@ -648,7 +655,7 @@ if (!webgl()) {
     said(larger);
     for (const q of spots) { const text = q.names.slice(0, 4).join(" · ") + (q.names.length > 4 ? ` +${q.names.length - 4}` : ""), dy = free(q.x + 6, q.y - 26, text);
       if (dy !== null) put("lab", q.x, q.y + dy, text).dir = "auto"; }
-    for (const q of rlG) if (q.falls) q.m.visible = RL.curtain || level;      // the curtain: the side view's, unless it was asked for (as the app's map)
+    for (const q of rlG) if (q.falls) q.m.visible = RL.curtain || level || RL.auto && !above && !follows();      // the curtain by itself: from the side, and in the free view of what left the ground (as the app's map)
     setColours();
     layers(put, scr);
     const pairOk = rel.el && !lg.hidden(rel.pair.p) && !lg.hidden(rel.pair.s), showRel = pairOk && rel.shown(), pairOn = pairOk && (showRel || !!D.brief);
@@ -668,7 +675,7 @@ if (!webgl()) {
     if (errMesh) errMesh.visible = errOn && !!pairOn;
     $("errs").hidden = !errInfo; $("errs").setAttribute("aria-pressed", String(errOn));
     $("errscale").hidden = !(errInfo && errOn && pairOn);
-    if (errInfo) $("errscale").innerHTML = `${S.errs} <span dir="ltr">0<i></i>${svDist(errInfo.most, S.units)}</span>`;
+    if (errInfo) $("errscale").innerHTML = `${S.errs} <span dir="ltr">0<i style="background:linear-gradient(90deg,${D.err.join(",")})"></i>${svDist(errInfo.most, S.units)}</span>`;
     renderer.render(scene, camera);
     if (!dispSet) { dispOn = !!sitOn; showDisplay(); }      // by default shown while sitting on the object
     if (dispOn) adi(objs[cam.st.obj]);
@@ -735,10 +742,21 @@ if (!webgl()) {
     if (lines) add("span", W.lines, "hint");
     add("span", W.note, "hint");
   }
+  // how high it was where it ends: over the ground known there, else over where it began (the app's globe/outcomes.ts)
+  const upAt = (o, end) => { const k = idxAt(o, end.t), over = D.nowhere ? -1 : o.u[k] - o.g[k]; return over >= 0 ? (o.coarse ? "≈ " : "") + svDist(over, S.units) : svDist(end.up || 0, S.units); };
   function layers(put, scr) {
     const t = Number(slider.value);
     nEv = 0;
     comingDown(put, t);
+    // M1: the highest point; from above, where two cross, which is the higher (the app's globe/heights.ts)
+    for (const q of D.said) { const who = objs.findIndex((x) => x.o.color === q.color); if (q.kind !== "peak" && !above || who >= 0 && lg.hidden(who)) continue;
+      const s = toScreen(q.e, q.u * ex, -q.n); if (s[2] >= 1) continue;
+      put("highm", s[0], s[1]).style.borderColor = q.color; 
+      // over its point, else under it or beside: clear of the names and of each other
+      const w = Math.max(...q.text.map((x) => x.length)) * 6.4 + 14, h = q.text.length * 15 + 6, spots = [-1, 1].flatMap((v) => [0, 1, 2].flatMap((k) => [0, -1, 1].map((side) => [side * (w / 2 + 14), v * (h / 2 + 9 + k * (h + 4))])));
+      const box = ([dx, dy]) => [s[0] + dx - w / 2, s[1] + dy - h / 2, s[0] + dx + w / 2, s[1] + dy + h / 2], hit = (b) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+      const at = spots.find((p) => !hit(box(p))) || spots[0]; taken.push(box(at));
+      put("high", s[0] + at[0], s[1] + at[1], q.text.join("\n")).dir = document.documentElement.dir; }
     objs.forEach((ob, i) => {
       const o = ob.o, shown = !lg.hidden(i);
       for (const a of ob.arrows) if (a) a.mesh.visible = shown && arrOn;
@@ -753,7 +771,7 @@ if (!webgl()) {
       if (shown && evOn && o.end && t >= o.end.t - 0.05) {
         const s2 = toScreen(...posAt(o, o.end.t));
         if (s2[2] < 1) { put("endm " + o.end.kind, s2[0], s2[1]);
-          put("aimn done miss", s2[0], s2[1] - 28, o.end.kind === "air" ? S.endAir.replace("{h}", svDist(o.end.up || 0, S.units)) : o.end.by === "message" ? S.endCrash.replace("{x}", o.end.text) : S.endImpact.replace("{v}", o.end.v)); }
+          put("aimn done miss", s2[0], s2[1] - 28, o.end.kind === "air" ? S.endAir.replace("{h}", upAt(o, o.end)) : o.end.by === "message" ? S.endCrash.replace("{x}", o.end.text) : S.endImpact.replace("{v}", o.end.v)); }
       }
       if (!o.aim) return;
       if (ob.aimMesh) ob.aimMesh.visible = false;
@@ -808,7 +826,7 @@ if (!webgl()) {
     pc.textAlign = rtl ? "right" : "left"; pc.fillText(`${S.profile} · ${o.name}`, rtl ? W - 8 : 46, 12);
     pc.direction = "ltr"; pc.textAlign = "left";
     pc.fillText(svDist(hi, S.units), 2, Y(hi) + 4); pc.fillText(svDist(lo, S.units), 2, Y(lo) + 4);
-    if (!gone(o, t)) pc.fillText(`${svDist(o.u[k], S.units)} · ${groundOf(o)} ${svDist(o.g[k], S.units)}`, Math.min(x + 6, W - (o.coarse ? 290 : 150)), 24);
+    if (!gone(o, t)) pc.fillText(`${svDist(o.u[k], S.units)}${D.nowhere ? "" : " " + S.over.msl} · ${groundOf(o)} ${svDist(o.g[k], S.units)}`, Math.min(x + 6, W - (o.coarse ? 370 : 230)), 24);
     pc.textAlign = "end"; pc.fillText(svDist(D1, S.units), W - 8, H - 2);
   }
   // the attitude of the object the camera is on: a small artificial horizon with its heading
@@ -848,7 +866,7 @@ if (!webgl()) {
     const gs = dt > 0 ? Math.hypot(o.e[kb] - o.e[ka], o.n[kb] - o.n[ka]) / dt : 0;
     const imp = S.units === "imperial";
     tape(4, 52, imp ? gs * 1.943844 : gs, imp ? 10 : 5, imp ? "kt" : "m/s", S.gs, "");
-    tape(180, 52, imp ? o.u[k] / 0.3048 : o.u[k], imp ? 100 : 20, imp ? "ft" : "m", S.alt, o.coarse ? "" : `${S.agl}: ${svDist(o.u[k] - o.g[k], S.units)}`);
+    tape(180, 52, imp ? recOf(o, k) / 0.3048 : recOf(o, k), imp ? 100 : 20, imp ? "ft" : "m", S.alt, o.coarse ? "" : `${S.agl}: ${svDist(o.u[k] - o.g[k], S.units)}`);
     ac.save(); ac.beginPath(); ac.arc(cx, cy, R0, 0, 2 * Math.PI); ac.clip();
     ac.translate(cx, cy); ac.rotate(-roll * R); ac.translate(0, pitch * 1.6);
     ac.fillStyle = "#3a7bc8"; ac.fillRect(-120, -240, 240, 240);

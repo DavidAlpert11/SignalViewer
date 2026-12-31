@@ -193,7 +193,7 @@ export const MENU_COMMANDS: Command[] = [
   ...(["attconv", "eulerrates", "bodyrates", "attrates", "course", "nogravity"] as const).map((fn): Command => ({ id: `make-${fn}`, labelKey: `ancFn_${fn}` as TKey, group: "analysis", icon: "Analysis", needs: "file",
     run: () => useApp.setState({ panel: "analysis", analysisVector: fn }) })),
   { id: "map-clean", labelKey: "mapClean", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { clean: p.clean ? undefined : true }); } },
-  { id: "map-curtain", labelKey: "mapCurtain", group: "objects", needs: "map", run: (c) => { const p = mapPlot(c)!; actions.updatePlot(p.id, { curtain: p.curtain ? undefined : true }); } },
+  { id: "map-curtain", labelKey: "mapCurtain", group: "objects", needs: "map", run: (c) => mapTool.get(mapPlot(c)!.id)?.curtain() },
   ...(([["names", "mapNames", (p) => ({ showNames: p.showNames === false ? undefined : false })], ["rings", "mapRings", (p) => ({ showRings: p.showRings === false ? undefined : false })],
     ["relation", "relPanel", (p) => ({ relHidden: p.relHidden ? undefined : true })], ["data", "cmd_map-data", (p) => ({ showReadout: p.showReadout === false })],
     ["profile", "cmd_map-profile", (p) => ({ showProfile: !p.showProfile })]]) as [string, TKey, (p: Plot) => Partial<Plot>][]).map(([k, labelKey, next]): Command => (

@@ -109,7 +109,7 @@ export interface Plot {
   /** "grid": the place is not known - drawn on a plain ground in metres, on no map (components/mapGrid.ts) */
   ground?: "grid";
   relief?: boolean;
-  /** the map's Tools: a curtain from the reference's track to the ground (absent: on only seen from the side), and its recorded
+  /** the map's Tools: a curtain from the reference's track to the ground (absent: from the side, and in the free view of a vehicle that left the ground), and its recorded
    *  attitude along the way as outlines (absent: off) */
   curtain?: boolean; attitudeTrack?: boolean;
   /** IMP-2: where each object would come down from the moment shown, by its motion so far (absent: not drawn) */

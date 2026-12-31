@@ -65,7 +65,11 @@ def _events(page, how):
 
 def test_the_attitude_and_the_curtain_are_a_persons_choice_and_are_saved(own):
     pg = own
+    with_curtain = pg.evaluate(LINES)
+    _tools(pg, ".map-curtain")                                                    # (they fly: it is there by itself, and a press takes it off)
+    pg.wait_for_function(f"{LINES} < {with_curtain} - 40")
     plain = pg.evaluate(LINES)
+    assert S(pg, f"{PLOT}.curtain") is False
     _tools(pg, ".map-along")
     pg.wait_for_function(f"{LINES} === {plain + 16}")                            # eight outlines, each of two strokes
     assert S(pg, f"{PLOT}.attitudeTrack") is True

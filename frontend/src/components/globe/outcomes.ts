@@ -6,7 +6,7 @@ import { api, type Outcomes } from "../../api";
 import { fmtNum, translate } from "../../i18n";
 import { fmtDistance, visualOrder } from "../../mapObjects";
 import { useApp, type MapObject } from "../../store";
-import { heightAt } from "../globe3dParts";
+import { heightAt, isCoarse } from "../globe3dParts";
 import type { GlobeView } from "./view";
 
 type Cart = import("cesium").Cartesian3;
@@ -27,6 +27,11 @@ export function tagText(k: number, many: boolean, p: Outcomes["points"][number] 
   if (p.target) return { text: [n, far].filter(Boolean).join(" · "), missed: p.state === "missed" };
   return { text: p.state === "reached" ? `${p.last ? "⚑ " : ""}${n} ✓` : [n, far || "✕"].join(" · "), missed: p.state === "missed" };
 }
+
+/** How high it was where the recording ends in the air: over the ground the map knows there, the number of the data box - else over where it
+ *  began ("-120 m up" was said of one 700 m over the ground, 120 m lower than it began). */
+export const endUp = (h: number, ground: number | undefined, step: number | null | undefined, overStart: number, lang: string): string =>
+  (ground !== undefined && h >= ground ? `${isCoarse(step) ? "≈ " : ""}${fmtDistance(h - ground, lang)}` : fmtDistance(overStart, lang));
 
 /** Where each tag stands: the first of its places (below its point, above, lower, higher, to the sides) that no earlier tag has. `at`: the
  *  points on the screen (null: behind the camera); -1: none is free, it keeps the first. */
@@ -111,7 +116,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
       const h = heightAt(o, tr, i);
       if (!Number.isFinite(h) || !Number.isFinite(tr.lat[i])) continue;
       const at = cz.Cartesian3.fromDegrees(tr.lon[i], tr.lat[i], h);
-      const text = e.kind === "air" ? translate(L, "endAir", { h: fmtDistance(e.up ?? 0, L) })
+      const text = e.kind === "air" ? translate(L, "endAir", { h: endUp(h, tr.ground?.[i], tr.groundStep, e.up ?? 0, L) })
         : e.by === "message" ? translate(L, "endCrash", { x: (e.text ?? "").slice(0, 60) })
         : translate(L, "endImpact", { v: fmtNum(Math.round(Math.hypot(e.speed ?? 0, e.sink ?? 0)), L) });
       const said = tag(at, visualOrder(text), -30);
@@ -120,6 +125,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
       ends.current.push({ t: e.t, label: said, mark: marks.add({ id: `end-${id}`, position: at, image: `data:image/svg+xml;utf8,${encodeURIComponent(endSvg(e.kind))}`, width: e.kind === "impact" ? 34 : 24, height: e.kind === "impact" ? 34 : 24, eyeOffset: new cz.Cartesian3(0, 0, -5),
         disableDepthTestDistance: Number.POSITIVE_INFINITY }) });
     }
+    scene3.current.tags = [...tags.current.map((g) => g.label), ...ends.current.map((e) => e.label)];
     (window as unknown as { __svOutcomes?: unknown }).__svOutcomes = { tags: tags.current, ends: ends.current };   // for tests
     place(last.current);
     // the tags keep off each other as the camera and the time move; a missed one takes its place first
@@ -136,7 +142,7 @@ export function useOutcomes({ cz, widgetRef, scene3, updateRef, plot, objects, o
     });
     updateRef.current();
     w.scene.requestRender();
-    return () => { if (!w.isDestroyed()) { offSpread(); w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
+    return () => { scene3.current.tags = []; if (!w.isDestroyed()) { offSpread(); w.scene.primitives.remove(labels); w.scene.primitives.remove(marks); } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cz, got, tracks, objKey, objLook, plot.showEvents, lang, units, place]);
   return place;

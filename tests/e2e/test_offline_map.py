@@ -78,16 +78,16 @@ def _wait_for_tiles(pg, asked, prefix, tries=40):
 
 
 def test_automatic_map_is_offline_and_online_layers_are_marked(pg):
-    """O1: a new user's map (Landscape, drawn from the app's own data) asks only for the offline map's tiles and shows no online sign;
+    """O1: a new user's map (the drawing, from the app's own data) asks only for the offline map's tiles and shows no online sign;
     choosing an online layer shows the sign beside the layer menu."""
     asked, ground = [], []
     pg.on("request", lambda r: asked.append(r.url) if "/api/tiles/" in r.url else None)
     # LM-1: the page tells the server whether the background is online - only then are ground heights fetched
     pg.on("request", lambda r: ground.append(r.post_data_json["on"]) if r.url.endswith("/api/terrain/online") else None)
-    assert pg.evaluate("window.__sv.state().geoBase") == "land"
+    assert pg.evaluate("window.__sv.state().geoBase") == "auto"
     _map(pg)
     assert True not in ground
-    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_land")
+    assert _wait_for_tiles(pg, asked, "/api/tiles/offline_topo")
     online = ("/api/tiles/osm/", "/api/tiles/esri/", "/api/tiles/light", "/api/tiles/dark", "/api/tiles/satellite/", "/api/tiles/topo/")
     assert not any(o in u for u in asked for o in online)
     assert pg.locator(".map-layers-btn .ml-cloud").count() == 0

@@ -1,0 +1,133 @@
+"""What the map says of its tracks' heights (app/heights_seen.py) - on recordings, through the app's own answer; and the same in the report's 3D view."""
+import math
+import os
+
+import numpy as np
+import pytest
+
+from app.main import app
+from fastapi.testclient import TestClient
+
+client = TestClient(app)
+EX = os.path.join(os.path.dirname(__file__), "..", "..", "examples")
+
+
+def _open(path):
+    return client.post("/api/files/open", json={"paths": [str(path)]}).json()["opened"][0]["id"]
+
+
+def _csv(path, names, cols):
+    with open(path, "w") as f:
+        f.write(",".join(names) + "\n")
+        for row in zip(*cols):
+            f.write(",".join("" if isinstance(v, float) and math.isnan(v) else f"{v:.8f}" for v in row) + "\n")
+    return path
+
+
+def _ask(objects, reference=None, **kw):
+    r = client.post("/api/track_heights", json={"objects": objects, "reference": reference or objects[0]["id"], **kw})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _obj(rid, name, **kw):
+    return {"id": name, "lat": f"{rid}/{name}.lat", "lon": f"{rid}/{name}.lon", "alt": f"{rid}/{name}.alt", **kw}
+
+
+@pytest.fixture()
+def two(tmp_path):
+    """Beside the Kinneret: A to the east at 300 m above the sea, B across it at 200, N the solution of A two metres beside it."""
+    t = np.arange(0, 100, 0.5)
+    k = t / 100
+    rid = _open(_csv(tmp_path / "two.csv", ["Time"] + [f"{n}.{c}" for n in "ABN" for c in ("lat", "lon", "alt")],
+                     [t, np.full(200, 32.8), 35.66 + 0.02 * k, np.full(200, 300.0), 32.79 + 0.02 * k, np.full(200, 35.67), np.full(200, 200.0),
+                      np.full(200, 32.80002), 35.66 + 0.02 * k, np.full(200, 301.0)]))
+    yield rid
+    client.delete(f"/api/runs/{rid}")
+
+
+def test_two_tracks_cross_once_the_upper_first_and_one_vehicle_is_there_once(two):
+    a = _ask([_obj(two, "A", cls="truth"), _obj(two, "N", cls="navigation"), _obj(two, "B")])
+    assert a["aloft"] == {"A": True, "N": True, "B": True} and a["left"] == 0
+    (c,) = a["crossings"]                                                       # (N crosses B too, two metres on: the same vehicle)
+    assert (c["lat"], c["lon"]) == pytest.approx((32.8, 35.67), abs=1e-4)
+    assert [(q["id"], round(q["h"])) for q in c["of"]] == [("A", 300), ("B", 200)]
+    assert c["of"][0]["over"] - c["of"][1]["over"] == pytest.approx(100, abs=0.1) and c["step"] < 200
+
+
+def test_neither_is_higher_when_both_drive(two):
+    a = _ask([_obj(two, "A", kind="vehicle"), _obj(two, "B", kind="ship")])
+    assert a == {"aloft": {"A": False, "B": False}, "peak": None, "crossings": [], "left": 0}
+
+
+def test_no_height_recorded_none_said(two):
+    a = _ask([_obj(two, "A", alt=None), _obj(two, "B")], "A")
+    assert a["aloft"]["A"] is False and a["peak"] is None and a["crossings"] == []
+
+
+def test_an_object_whose_file_was_closed_is_not_in_the_answer(two):
+    a = _ask([_obj(two, "A"), {"id": "gone", "lat": "nope/x", "lon": "nope/y", "alt": None}])
+    assert set(a["aloft"]) == {"A"} and a["peak"]["id"] == "A"
+
+
+def test_on_a_plain_ground_heights_are_over_its_level(two):
+    a = _ask([_obj(two, "A")], plain=True)
+    assert a["peak"]["over"] == pytest.approx(300) and a["peak"]["step"] is None
+
+
+def test_the_examples_flights_have_a_height_and_the_drives_none():
+    """The copter 41 m over the ground it left from; a car in a city, on a CAN bus: nothing."""
+    rid = _open(os.path.join(EX, "copter_flight.bin"))
+    a = _ask([{"id": "c", "lat": f"{rid}/GPS[0].Lat [deg]", "lon": f"{rid}/GPS[0].Lng [deg]", "alt": f"{rid}/GPS[0].Alt [m]", "kind": "drone"}])
+    assert a["aloft"]["c"] and 38 < a["peak"]["over"] < 45
+    client.delete(f"/api/runs/{rid}")
+    rid = _open(os.path.join(EX, "gps_nmea", "city_drive.nmea"))
+    names = {s["name"].split(" ")[0]: s["id"] for r in client.get("/api/runs").json() if r["id"] == rid for s in r["signals"]}
+    g = {k: next(v for n, v in names.items() if n.startswith("GGA") and k in n.lower()) for k in ("lat", "lon", "alt")}
+    for kind in ("vehicle", "aircraft"):                                         # (also when nothing says that it is a car)
+        assert _ask([{"id": "car", **g, "kind": kind}])["aloft"] == {"car": False}
+    client.delete(f"/api/runs/{rid}")
+
+
+def test_above_the_start_and_above_the_sea_are_one_height():
+    """GNC end to end: 6dof.alt is 150 m at its highest, above where it began on the lake's shore, 213 m under the sea. Read so, it is 150 over the ground
+    and -65 above the sea; read as above the sea, it would be 363 over the ground (the example says which: its template has altRef "home")."""
+    rid = _open(os.path.join(EX, "gnc_end_to_end", "mission_run.csv"))
+    a = _ask([_obj(rid, "6dof", kind="uav", altRef="home")])
+    assert a["aloft"]["6dof"] and a["peak"]["over"] == pytest.approx(150, abs=6) and a["peak"]["h"] == pytest.approx(150 - 213, abs=6)
+    assert _ask([_obj(rid, "6dof", kind="uav")])["peak"]["over"] == pytest.approx(363, abs=6)
+    client.delete(f"/api/runs/{rid}")
+
+
+# ---- the report's 3D view says the same
+def _scene(objects, **sc):
+    from app import scene3d
+    from app.store import store
+    return scene3d.scene_data(store, {"title": "", "lang": sc.pop("lang", "en"), "mode": "3d", "geo": {}, "scene": {"objects": [{"name": o["id"], "color": "#1f6fc5", "kindSet": True, "kind": "uav", **o} for o in objects], "primary": objects[0]["id"], **sc}})
+
+
+def test_the_reports_view_writes_the_same_heights(two):
+    objs = [_obj(two, "A", cls="truth"), _obj(two, "B")]
+    said = _ask([{**o, "kind": "uav"} for o in objs])
+    sd = _scene(objs)
+    peak, cross = sd["said"]
+    assert peak["kind"] == "peak" and peak["text"] == [f"Highest: {said['peak']['over']:.0f} m above the ground"] and peak["u"] == pytest.approx(said["peak"]["h"], abs=0.1)
+    assert said["crossings"][0]["of"][1]["over"] < 0                             # (B is under the ground known there: both above the sea)
+    assert cross["text"] == ["A · 300 m", "B · 200 m above the sea"]
+    assert "הכי גבוה" in _scene(objs, lang="he")["said"][0]["text"][0]
+    assert _scene(objs, clean=True, curtain=False)["said"] == []                 # a picture for others: no words
+    assert _scene([{**o, "kind": "vehicle"} for o in objs])["said"] == []
+
+
+def test_the_page_has_the_one_scale_and_the_recordings_own_heights():
+    import json
+    from app import scene3d
+    rid = _open(os.path.join(EX, "gnc_end_to_end", "mission_run.csv"))
+    sd = _scene([_obj(rid, "6dof", altRef="home"), _obj(rid, "ins")])
+    six, ins = sd["objects"]
+    alt = six["u"] - six["base"]
+    assert (six["ref"], ins["ref"], ins["base"]) == ("home", "msl", 0.0) and alt.max() == pytest.approx(150, abs=0.1) and alt[-1] == pytest.approx(41.45, abs=0.1)
+    page = scene3d.build_html(sd, fallback_png=b"x")
+    colors = json.load(open(os.path.join(os.path.dirname(__file__), "..", "svcore", "error_scale.json"), encoding="utf-8"))["colors"]
+    assert json.dumps(colors, separators=(",", ":")) in page and "#2da44e, #f2a93b" not in page
+    client.delete(f"/api/runs/{rid}")

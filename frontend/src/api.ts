@@ -303,6 +303,9 @@ export interface FlightData {
   rows: { key: string; unit: string; group: "path" | "air" | "load"; from: string | null; /** how a recorded one's unit was known */ unitBy?: "written" | "compared" | "size" | "guess" | null;
     /** FD-2: how far a recorded one lies from what the track gives (the middle of the gap), where that is more than noise */ apart?: number | null; v: Float32Array }[];
 }
+/** What a map says of its tracks' heights: metres above the sea (h) and over the ground there (over); step: how far apart the ground's heights are. */
+export interface TrackHeights { aloft: Record<string, boolean>; peak: { id: string; t: number; lat: number; lon: number; h: number; over: number; step: number | null } | null;
+  crossings: { lat: number; lon: number; /** the upper one first */ of: { id: string; h: number; over: number | null }[]; step: number | null }[]; /** crossings there are besides these */ left: number }
 export interface Outcomes {
   points: { id: string; k: number; lat: number; lon: number; state: "reached" | "missed" | "open"; pass: number | null; t: number | null; target?: boolean; last?: boolean }[];
   end: { kind: "impact" | "air" | "landed"; t: number; lat: number; lon: number; by: "message" | "sink" | "end"; up?: number; sink?: number; speed?: number; text?: string } | null;
@@ -1025,6 +1028,9 @@ export const api = {
   },
   /** PT-1: what became of the points an object was sent to, and how its recording ended (svcore/outcomes.py) */
   outcomes: (body: { lat: string; lon: string; alt: string | null; aims: { id: string; role: string; lat: string; lon: string; alt: string | null }[] }) => call<Outcomes>("/api/outcomes", body),
+  /** M1: is each track off the ground, the reference's highest point, where two cross seen from above (app/heights_seen.py) */
+  trackHeights: (body: { objects: { id: string; lat: string; lon: string; alt: string; altRef: string | null; kind: string; cls: string | null; aim: string | null }[]; reference: string | null; plain: boolean; paper: boolean }) =>
+    call<TrackHeights>("/api/track_heights", body),
   groundAt: (lat: number, lon: number) => call<Answers["GET /api/ground"]>(`/api/ground?lat=${lat}&lon=${lon}`),
   /** P10: Story mode - the moments of a Map (its objects, the pair, places, the timeline's marks) */
   story: (body: { objects: object[]; places: object[]; primary: string | null; secondary: string | null; events: object[]; units: string; lang: string }) =>

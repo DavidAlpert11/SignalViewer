@@ -21,6 +21,7 @@ import { useErrorSurface } from "./globe/errorSurface";
 import { useEventMarks } from "./globe/eventMarks";
 import { useChangeOfCamera, useFollow } from "./globe/follow";
 import { useGround, useGroundLook } from "./globe/ground";
+import { curtainByItself, useHeights, useHeightWords } from "./globe/heights";
 import { useTrackLines } from "./globe/lines";
 import { MeasureBox, RingTipBox } from "./globe/MapBoxes";
 import MapDocks from "./globe/MapDocks";
@@ -192,10 +193,14 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   useVectorArrows(view);
   useModels(view, { kindOf, setpoints });
   useTrackLines(view, { colors: objColors, refId });
-  /* WA-7: the reference's track in space: the curtain to the ground - on by itself only from the side, where the height is the
-     question - and its attitude along the way, when asked; each a choice in Tools. A clean picture has neither */
-  const curtain = !clean && (plot.curtain ?? level), along = !clean && !!plot.attitudeTrack;
+  /* WA-7 / M1: the reference's track in space: the curtain to the ground - by itself where a height is to be read (heights.ts) - and its
+     attitude along the way, when asked; each a choice in Tools. A clean picture has neither */
+  const heights = useHeights(view, refId), curtainAuto = !!refObj && curtainByItself(kindOf(refObj), !!heights.aloft[refObj.id], level ? "side" : above ? "above" : "angle", !!plot.followObject);
+  const curtain = !clean && (plot.curtain ?? curtainAuto), along = !clean && !!plot.attitudeTrack;
   useRelief(view, { curtain, along, canAlong, refObj });
+  useHeightWords(view, heights, above);
+  // what a person chose stays: off is off in every view, on is on
+  const toggleCurtain = () => actions.updatePlot(plot.id, { curtain: !curtain });
   const { logs, checkModes, events } = useModes(view, refId);
   const placeOutcomes = useOutcomes(view, { refId }), eventsAt = useEventMarks(view, { logs, modes: checkModes, refId });
   const { place: placeDown, shown: down } = useComesDown(view);
@@ -229,7 +234,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   const { ownExt, toggleOwn } = useOwnPlaying(plot, tracks, own), { detached } = own;
   const measure = (on: boolean) => { setMeasuring(on); setMeasurePts([]); };
   // what lives in this view alone, for Ctrl+K
-  useEffect(() => { mapTool.set(plot.id, { ownTime: toggleOwn, measure: () => measure(!measuring) }); return () => { mapTool.delete(plot.id); }; });
+  useEffect(() => { mapTool.set(plot.id, { ownTime: toggleOwn, measure: () => measure(!measuring), curtain: toggleCurtain }); return () => { mapTool.delete(plot.id); }; });
   // LM-1: Cesium writes its credit link in English ("Data attribution") - in the UI's language, on one line
   useEffect(() => { const a = creditRef.current?.querySelector(".cesium-credit-expand-link"); if (a && a.textContent !== t("mapCreditLink")) a.textContent = t("mapCreditLink"); });
   const { fitFree, zoom3d, onKey } = useCameraKeys(view, { above, level, setChosen, refit: () => { scene3.current.fitted = false; setTracks((x) => ({ ...x })); } });
@@ -237,7 +242,7 @@ function Globe3DView({ plot, onLoading, emptyText, onFailed, onRenderFailed }: P
   // P4: 3D cannot draw here (no WebGL, the context lost): the plot shows the still picture (MapStill)
   useEffect(() => { if (failed) onFailed?.(failed); }, [failed]);   // eslint-disable-line react-hooks/exhaustive-deps
   if (failed) return null;
-  const tools: ToolsState = { trackUp, above, level, along, canAlong, curtain, namesOn, showBox: plot.showReadout !== false, dispOn, measuring, measure, dragged, backToFollow, detached, toggleOwn, events, falls };
+  const tools: ToolsState = { trackUp, above, level, along, canAlong, curtain, curtainAuto, toggleCurtain, namesOn, showBox: plot.showReadout !== false, dispOn, measuring, measure, dragged, backToFollow, detached, toggleOwn, events, falls };
   return (
     <div ref={rootRef} className={`globe3d${plain && !plot.relief ? " plain" : ""}${detached ? " own-time" : ""}${lightMode ? " light-mode" : ""}`} onDoubleClick={() => { const id = live.dblObj; live.dblObj = null;
         if (id && objects.some((o) => o.id === id)) actions.setMapCamera(plot.id, id); else fitFree(); }} tabIndex={-1} onKeyDown={onKey}

@@ -149,7 +149,8 @@ export function markHeight(alt: number | null, t: number | null, objects: MapObj
 
 /** An object's values at the time (for the data box and the relations). */
 export interface ObjState { id: string; name: string; color: string; /** as recorded: every number is of this place */ pos: import("cesium").Cartesian3;
-  /** where it is in the picture, on a smooth curve between the samples (smoothPath.ts): what is drawn of it, and the camera */ drawn: import("cesium").Cartesian3; lat: number; lon: number; alt: number;
+  /** where it is in the picture, on a smooth curve between the samples (smoothPath.ts): what is drawn of it, and the camera */ drawn: import("cesium").Cartesian3; lat: number; lon: number; /** above the sea */ alt: number;
+  /** as it was recorded (null: no height was), and above what */ rec: number | null; ref: NonNullable<MapObject["altRef"]>;
   agl: number | null; /** how far apart the ground heights behind `agl` are, where that is coarse */ coarse: number | null; hdg: number | null; pitch: number | null; roll: number | null; gs: number | null; vs: number | null }
 export interface Readout { primary: ObjState; /** the compared object, and the moment shown (null: the end) */ second: ObjState | null; at: number | null; rel: { name: string; color: string; horiz: number; dz: number; slant: number; brg: number;
   closure: number | null; aspect: number | null; side: "L" | "R" | null }[] }

@@ -81,13 +81,14 @@ def profile(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: Optional[np.nd
             "step_m": step, "why": why}
 
 
+AT_ZERO = 5.0                                            # m: heights that begin within this begin at zero
 UNDER = 15.0                                             # m: the offline ground is coarse; nearer than this says nothing
 
 
 def heights_read(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarray, kind: str = "") -> Dict:
     """What a recording's heights are heights above, where nothing says (GEN 7: a track is never drawn under the ground): above
     the sea - unless that puts most of its way under the ground; then above the place it began ("home"), and a vehicle that
-    drives is on the ground ("ground"). {ref, under (m: how deep the sea level's reading would put it), base (the ground where it
+    drives is on the ground ("ground"). So too where they begin at zero and the ground there is far under the sea. {ref, under (m: how deep the sea level's reading would put it), base (the ground where it
     began, m), step (m: how far apart the heights it was read from are)}. The heights kept on this computer only: nothing is fetched for a guess."""
     out: Dict = {"ref": "msl", "under": 0.0, "base": 0.0}
     t, lat, lon, alt = (np.asarray(v, dtype=np.float64) for v in (t, lat, lon, alt))
@@ -103,6 +104,9 @@ def heights_read(t: np.ndarray, lat: np.ndarray, lon: np.ndarray, alt: np.ndarra
         return out
     out["step"] = float(np.nanmax(steps))
     over = (a - g)[see]
+    # (one that begins at zero where the ground is far under the sea - the Kinneret, the Dead Sea - did not begin that high over it)
+    if float(g[see][0]) < -UNDER and abs(float(a[see][0])) <= AT_ZERO:
+        return {"ref": "ground" if kind == "vehicle" else "home", "under": 0.0, "base": float(g[see][0]), "step": out["step"]}
     if float(np.median(over)) > -UNDER or float(np.mean(over < 0)) < 0.5:
         return out
     return {"ref": "ground" if kind == "vehicle" else "home", "under": float(-np.median(over)), "base": float(g[see][0]), "step": out["step"]}
