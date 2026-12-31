@@ -73,7 +73,17 @@ export async function addSweepSection(): Promise<void> {
 /** An example that opens with a layout of its own: its recordings, then its template in the app's language - the same
  *  as a template opened from the library on those files: the tabs, the map's objects, the written report (set when
  *  the session has none) - one Undo step; then the demo's line. */
-export async function openLayoutExample(id: ExampleId, paths: string[], templates: Template[]): Promise<void> {
+let laying: Promise<unknown> | null = null;
+/** An example's own views on their way: its files are in (and offer what was found in them) before its tabs are. Whoever draws waits. */
+export const layoutOnItsWay = () => laying;
+export function openLayoutExample(id: ExampleId, paths: string[], templates: Template[]): Promise<void> {
+  const of = layOut(id, paths, templates);
+  const mine: Promise<unknown> = of.catch(() => null).then(() => { if (laying === mine) laying = null; });
+  laying = mine;
+  return of;
+}
+
+async function layOut(id: ExampleId, paths: string[], templates: Template[]): Promise<void> {
   const recs = paths.filter((p) => !p.endsWith(".json"));
   const opened = await openPaths(recs, undefined, { noStart: true });
   const ids = opened.length === recs.length ? opened

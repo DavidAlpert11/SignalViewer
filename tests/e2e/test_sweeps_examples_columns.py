@@ -70,6 +70,22 @@ def test_a_folder_of_sweep_tables_opens_as_runs(pg, folder):
     _a_sweep(pg)
 
 
+def test_the_examples_menu_is_whole_when_it_opens_before_the_list_is_in(pg):
+    """The menu is made at the press: pressed before the examples' list had come, it offered two of its rows and stayed so."""
+    held, hold = [], [True]
+    pg.route("**/api/examples", lambda r: held.append(r) if hold[0] else r.continue_())
+    _to_sweeps(pg)
+    pg.wait_for_selector(".sw-welcome")
+    button = pg.locator(".sw-examples")
+    pg.wait_for_timeout(500)
+    assert held and button.is_disabled()
+    hold[0] = False
+    for r in held:
+        r.continue_()
+    button.click()
+    pg.locator(".menu.ctx button", has_text="ten flights").wait_for()
+
+
 def test_the_folder_of_flights_stays_a_table_of_recordings(pg):
     """The contrast: ten flights summed up, a row each - Measures, and no Next runs (FR5)."""
     _welcome_example(pg, "have", "ten flights")

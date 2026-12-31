@@ -99,6 +99,22 @@ def test_a_person_who_went_to_another_tab_meanwhile_is_not_brought_back(pg):
     assert S(pg, "s.ws.activeTab") == own
 
 
+def test_a_chip_pressed_before_the_examples_views_are_there_draws_after_them(pg):
+    """On a slow computer the chip is there before the example's own tabs: the map drawn early went into the view they replaced - every
+    object twice on the example's map, and no *Map*."""
+    held = []
+    pg.route("**/api/templates/bind", lambda r: held.append(r))
+    open_example(pg, "gncEndToEnd")
+    found_chip(pg, "gnc").click()
+    pg.wait_for_timeout(1500)
+    assert held and not S(pg, "s.ws.tabs.some(t => t.plots.some(p => p.objects?.length))")
+    for r in held:
+        r.continue_()
+    pg.wait_for_function("window.__sv.state().ws.tabs.some(t => t.check === 'map' && t.plots.some(p => p.objects?.length))", timeout=150000)
+    twice = "s.ws.tabs.flatMap(t => t.plots).filter(p => p.objects?.length && new Set(p.objects.map(o => o.lat)).size < p.objects.length).length"
+    assert S(pg, twice) == 0
+
+
 def test_the_fall_to_the_ground_the_shadow_impact_and_marked_findings(pg):
     """N16b / N16c: the example ends in the air - End to end does not draw its fall by itself, Tools does when asked; the map's ⋯ ▸
     *Where it would come down* draws its points, which move with the time; an event marked ☆ is a
