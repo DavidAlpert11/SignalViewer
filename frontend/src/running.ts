@@ -17,7 +17,7 @@ export interface Job {
   /** it waits: until a time, or for another study to end; `after`: it began when that one ended, and how */ begin?: Begins | null; after?: { name: string; how: string } | null;
   round?: number; sent?: number; done?: number; failed?: number; left?: number; running?: number; ends_at?: number | null;
   at_once?: number | null; cores_per_run?: number; priority?: Priority; paused?: boolean;
-  may?: number; shared?: boolean; here?: boolean; began?: number; first_round?: number; limit?: { rounds?: number; runs?: number; hours?: number } | null;
+  may?: number; shared?: boolean; /** what holds one study alone below its number */ capped?: "cores" | "most" | null; here?: boolean; began?: number; first_round?: number; limit?: { rounds?: number; runs?: number; hours?: number } | null;
   how?: string; /** it looked for a whole front */ front?: boolean; error?: string | null; ended_at?: number; unseen?: boolean; stopping?: boolean; action?: string;
   /** the system was asked to say its end, said it, or could not */ system?: "asked" | "shown" | "not";
   /** it waited, and its folder was moved or deleted */ gone?: boolean;
@@ -34,6 +34,10 @@ export const useRunning = create<{ data: Running | null }>(() => ({ data: null }
 const say = (key: TKey, vars?: Record<string, string | number>) => translate(useApp.getState().lang, key, vars);
 export const nameOf = (j: Job): string => j.name || j.study.replace(/^.*[\\/]/, "").replace(/\.svstudy\.json$/i, "");
 export const endedWhy = (j: Job): string => say(`rnwEnd_${j.how === "converged" && j.front ? "converged_front" : j.how || "done"}` as TKey);
+/** Why fewer may go at once than the number typed, said beside it. "": nothing holds it. */
+export const heldWords = (j: Job, cores: number): string =>
+  !j.here || !j.may ? "" : j.shared ? say("rnwShared", { n: j.may }) : j.capped === "cores" ? say("rnwByCores", { n: j.may, cores })
+    : j.capped === "most" ? say("rnwByMost", { n: j.may }) : "";
 /** Why one that waited did not begin. */
 export const notBegun = (j: Job): string => say(j.gone ? "rnwNotBegunGone" : "rnwNotBegunDied");
 

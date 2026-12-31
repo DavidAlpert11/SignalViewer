@@ -29,6 +29,7 @@ LOOK_S = 1.0                      # the list is read at most so often while runs
 SEEN_EVERY_S = 5.0
 UNSEEN_S = 25.0                   # no page in sight for so long (the page asks every 10 s): what ends now the system tells, else the next page
 TELL_AGAIN_S = 15.0               # an end that was written and not told for so long: who had to tell it was gone before it could
+AT_ONCE_MOST = 256                # runs at once that can be set while a round runs: each has a thread that waits for its program
 
 
 def folder() -> str:
@@ -285,8 +286,20 @@ def _shares(live: List[Dict[str, Any]], me: Optional[str] = None, own: int = 0) 
         per = max(1, int(x["per"] or 1))
         others = sum(_cores_of(o) for o in live if o["id"] != x["id"])
         room = max(0, cores - others) // per
-        got[x["id"]] = min(got[x["id"]], room if others else max(room, 1))
+        got[x["id"]] = min(got[x["id"]], room if others else max(room, 1), _most(max(e.get("workers") or 0, own if x["id"] == me else 0)))
     return got
+
+
+def _most(own: int) -> int:
+    """The most runs a round can have going at once: the number it was started with, or what can be set while it runs."""
+    return max(own, AT_ONCE_MOST, os.cpu_count() or 1)
+
+
+def _capped(e: Dict[str, Any], may: int) -> Optional[str]:
+    """What holds a study below the number it was given: cores (the computer's cores for runs) | most | None."""
+    if not may or may >= min(e.get("at_once") or 0, e.get("left") or 0):
+        return None
+    return "most" if may >= _most(e.get("workers") or 0) else "cores"
 
 
 def _cores_of(e: Dict[str, Any]) -> int:
@@ -301,13 +314,13 @@ def may_run(job: str, own: int) -> int:
 
 def view() -> Dict[str, Any]:
     """The list as a person reads it: {running, ended, computer: {cores, set, of}, used}. Each running one with its `state`
-    (running | begins: at a time or after another study | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now)
-    and `shared` (other studies run beside it)."""
+    (running | begins: at a time or after another study | waiting: no core for it | paused | stuck: its round waits for an answer), `may` (runs at once by the rule now),
+    `shared` (other studies run beside it) and `capped` (why one alone has fewer than it was given: `_capped`)."""
     all_ = [e for e in entries() if e.get("host") == study_lock.host()]        # (a home folder on the network has other computers' lines too)
     live = [e for e in all_ if not e.get("ended_at")]
     may = _shares(live)
     many = sum(not e.get("begin") for e in live) > 1
-    running = [{**e, "may": may.get(e["id"]), "shared": many,
+    running = [{**e, "may": may.get(e["id"]), "shared": many, "capped": None if many else _capped(e, may.get(e["id"]) or 0),
                 "state": "begins" if e.get("begin") else "paused" if e.get("paused") else "stuck" if e.get("stuck") else
                 "waiting" if e.get("here") and e.get("left") and not e.get("running") and not may.get(e["id"]) else "running"} for e in live]
     computer = settings()
@@ -398,9 +411,9 @@ def set_computer(cores: Optional[int]) -> None:
 
 
 def pool_size(own: int) -> int:
-    """How many threads a round's pool has: in a manager as many as the computer could ever allow, so that the number can grow
-    while it runs - each start waits for its turn (`slot`)."""
-    return own if ME is None else max(own, os.cpu_count() or 1, settings()["cores"])
+    """How many threads a round's pool has: in a manager one for every number that can be set while it runs, whatever the computer's
+    cores (a thread only waits for its program, and none is made beyond the round's runs) - each start waits for its turn (`slot`)."""
+    return own if ME is None else _most(own)
 
 
 # ------------------------------------------------------------------ in the manager process

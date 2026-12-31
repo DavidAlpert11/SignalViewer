@@ -11,7 +11,7 @@ import { usePool } from "../../sweeps/pool";
 import { BIG_ROUND, combosFor, differs, endOf, laterSize, smaller, sizeOf, withLater, withSize, type End } from "../../sweeps/plan";
 import { atTime, howLong, timeOf } from "../../sweeps/roundNow";
 import { beginOf, type When } from "../../sweeps/startWhen";
-import { changeRun, nameOf, type Job } from "../../running";
+import { changeRun, heldWords, nameOf, useRunning, type Job } from "../../running";
 import type { Estimate, RoundPick, RoundTable } from "../../sweeps/studyTypes";
 import { Field } from "./Field";
 import { FieldHelp } from "./FieldHelp";
@@ -47,6 +47,7 @@ export function AtOnce({ job, running }: { job?: Job; running: boolean }) {
   const study = useStudyPanel((s) => s.study)!;
   const loop = useStudyPanel((s) => s.loopProgress);
   const def = defaultWorkers(loop?.launcher?.default_workers);
+  const cores = useRunning((s) => s.data?.computer.cores ?? 0);
   if (runWhere(study) !== "pc" || (running && job && !job.here)) return null;
   const value = (running ? job?.at_once : null) ?? study.launcher?.local_workers ?? null;
   return (
@@ -54,6 +55,7 @@ export function AtOnce({ job, running }: { job?: Job; running: boolean }) {
       <Field num value={value ? String(value) : ""} ph={String(def)} label={t("rnwAtOnce")} className="rb-workers"
         onDone={(v) => { const n = whole(v); if (running && job) void changeRun(job, { at_once: n }); else editStudy((x) => setRun(x, { where: "pc", workers: n })); }} />
       <span>{t("rbAlwaysFull")}</span>
+      {running && job && heldWords(job, cores) && <span className="hint rnw-may">{heldWords(job, cores)}</span>}
     </span>
   );
 }

@@ -378,6 +378,27 @@ def test_the_number_at_once_a_pause_and_go_on_are_taken_while_it_runs(tmp_path):
     assert max(sum(1 for a, b in journal(tmp_path) if a <= t < (b or 1e18)) for t in starts) == 3
 
 
+def test_what_is_said_of_the_number_at_once_is_what_a_round_can_run(tmp_path, monkeypatch):
+    """On any computer: a round's pool has room for a number set while it runs, and what holds the number back is said."""
+    monkeypatch.setattr(os, "cpu_count", lambda: 2)
+    monkeypatch.setattr(jobs, "ME", "a")                                   # (as in a manager)
+
+    def entry(at_once):
+        jobs.write({"id": "a", "study": "a", "pid": os.getpid(), "host": study_lock.host(), "began": 1, "left": 1000, "here": True,
+                    "priority": "normal", "workers": 1, "at_once": at_once})
+        return listed_here()
+
+    def listed_here():
+        e = jobs.view()["running"][0]
+        return jobs.may_run("a", 1), e["may"], e["capped"]
+    assert entry(40) == (40, 40, None) and jobs.pool_size(1) >= 40
+    most = jobs.AT_ONCE_MOST
+    assert entry(most + 100) == (most, most, "most") and jobs.pool_size(1) == most
+    assert jobs.pool_size(most + 100) == most + 100                        # what a round was started with is never cut
+    jobs.set_computer(3)
+    assert entry(40) == (3, 3, "cores")
+
+
 def test_what_ends_with_no_page_open_is_marked_to_be_told(tmp_path):
     jobs._SEEN.clear()                                           # (what an earlier test wrote in its own home)
     p = make(tmp_path, "1:1:3")
