@@ -209,6 +209,26 @@
 .ta-notes { margin: 10px 0; padding-inline-start: 18px; font-size: var(--fs-m); }
 .ta-notes li { margin: 4px 0; }
 .ta-notes li.warn { color: var(--danger); }
+/* a clock that starts again: its picture (always left to right), the parts, the three answers */
+.cp-head { font-weight: 600; }
+.cp-picture { direction: ltr; display: block; width: 100%; height: 110px; border: 1px solid var(--line); background: var(--panel); }
+.cp-band { fill: var(--muted); opacity: 0.08; cursor: pointer; }
+.cp-band.odd { opacity: 0.18; }
+.cp-band.picked { fill: var(--select); opacity: 0.28; }
+.cp-line { fill: none; stroke: var(--ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; pointer-events: none; }
+.cp-cut { stroke: var(--select); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; pointer-events: none; }
+.cp-table-wrap { max-height: 130px; overflow: auto; margin: var(--sp-2) 0; }
+.cp-table { width: 100%; }
+.cp-table tbody tr { cursor: pointer; }
+.cp-table tr.picked td { background: color-mix(in srgb, var(--select) 18%, transparent); }
+.cp-answers { display: flex; flex-direction: column; gap: var(--sp-2); margin: var(--sp-2) 0; }
+.cp-answer { display: grid; grid-template-columns: 200px 1fr; align-items: center; gap: var(--sp-3); }
+.cp-unwrap { align-self: flex-start; }
+.cp-one-row { display: flex; gap: var(--sp-1_5); }
+.cp-one-row .btn { flex: 1; }
+.cp-cuts summary { cursor: pointer; }
+.cp-cut-row { display: inline-flex; align-items: center; gap: var(--sp-1_5); margin-inline-end: var(--sp-3); }
+.cp-cut-row input { width: 90px; }
 .ta-mixed { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin: 6px 0 10px; }
 
 /* Investigation step 2: the conditions list and the selection bar */

@@ -177,7 +177,7 @@ export interface RunInfo {
   /** What the Time axis dialog may change, and how it is set now (not for derived signals). */
   timeAxis?: TimeAxisInfo;
   signals: SignalInfo[];
-  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; badRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; dateRead?: string; unitsRow?: boolean; lead?: string[]; restarts?: number; segment?: [number, number]; fromCache?: boolean; rememberedSettings?: boolean;
+  report?: { skipped?: string[]; skippedColumns?: string[]; droppedRows?: number; badRows?: number; sorted?: boolean; timeUnit?: string; clockStart?: string; dateJoined?: { column: string; order: string }; dateRead?: string; unitsRow?: boolean; lead?: string[]; restarts?: number; segment?: [number, number]; clock?: ClockRead; joinedParts?: [number, number]; unwrapped?: number; fromCache?: boolean; rememberedSettings?: boolean;
     textColumns?: string[]; tooManyTexts?: string[]; timePairs?: number; sparseColumns?: number; vehicle?: string | null; corruptBytes?: number; damaged?: boolean; droppedMessages?: number; phantomInstances?: string[]; faultyMessages?: FaultyMessage[]; readableShare?: number; badTimestamps?: number; damagedParams?: number; damagedTexts?: number; cutOff?: boolean; matObjects?: string[]; damagedText?: boolean; damagedObjects?: number; noTime?: boolean; params?: number;
     paramValues?: Record<string, number>; logMessages?: { t: number; text: string }[] };
   description?: string;
@@ -226,6 +226,18 @@ export interface TimeAxisInfo {
   ownTimes: number;                      // signals with a time column of their own
   candidates?: string[];                 // (check only) signals that can become the time
   sorted: boolean;                       // the rows were sorted by the time when read
+  parts?: PartSettings;                  // how its clock's parts are read now ({} = the whole file)
+}
+/** A clock that starts again (svcore/clock_parts.py). Rows are the FILE's, from 0; `rows: [a, b]` is a up to before b. */
+export interface ClockPart { rows: [number, number]; start: number; length: number; n: number; offered: boolean }
+export interface ClockRead {
+  rows: number; step: number; restarts: number; falling: number; short: number; shortSamples: number;
+  wrap: number;                          // the counter's size when every new start is a wrap of it, else 0
+  parts: ClockPart[]; picture: [number, number][];
+  column?: string;                       // a `time` variable that was not taken as the time for starting again (MAT)
+}
+export interface PartSettings {
+  part_rows?: [number, number | null][]; segment?: number; part_join?: boolean; part_signal?: string; time_unwrap?: number;
 }
 export interface ColumnAsTime {
   n: number; missing: number; unit: string | null; min: number | null; max: number | null;
@@ -233,12 +245,12 @@ export interface ColumnAsTime {
   repeats?: number; backSteps?: number; step?: number | null; gaps?: number; maxGap?: number | null;
 }
 export interface TimeAxisCheck {
-  info: TimeAxisInfo; column?: ColumnAsTime; brokenDerived?: string[];
+  info: TimeAxisInfo; column?: ColumnAsTime; brokenDerived?: string[]; clock?: ClockRead;
   timedDerived: string[]; timedEdits: string[];
 }
 export interface TimeAxisResult {
   run: RunInfo;
-  before: { column: string | null; scale: number; ownScale: number; offset: number };
+  before: { column: string | null; scale: number; ownScale: number; offset: number; parts?: PartSettings };
   times: (number | null)[];
 }
 export interface Series {
@@ -1119,7 +1131,7 @@ export const api = {
   runParams: (runs?: string[]) => call<{ params: Record<string, Record<string, number>> }>("/api/runs/params", { runs }),
   overview: (id: string, rows: string[] = []) =>
     call<RunOverview>(`/api/runs/${encodeURIComponent(id)}/overview${rows.length ? "?" + rows.map((r) => `rows=${encodeURIComponent(r)}`).join("&") : ""}`),
-  checkTimeAxis: (id: string, column: string | null) => call<TimeAxisCheck>(`/api/runs/${id}/time-axis/check`, { column }),
+  checkTimeAxis: (id: string, column: string | null, spans?: [number, number | null][]) => call<TimeAxisCheck>(`/api/runs/${id}/time-axis/check`, { column, spans }),
   job: (id: string) => call<JobInfo>(`/api/jobs/${id}`),
   cancelJob: (id: string) => call<{ cancelled: boolean }>(`/api/jobs/${id}/cancel`, {}),
   saveImage: (path: string, dataUrl: string) => call<{ path: string }>("/api/save/image", { path, data: dataUrl }),

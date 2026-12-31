@@ -488,6 +488,8 @@ def remember_import(path: str, settings: Optional[dict], text: bool = False) -> 
     with them, so the next file of the same columns is read the same way (import_same)."""
     if settings is None or _is_default(settings) or path.lower().endswith(".mat"):
         return
+    if settings.get("part_rows") or settings.get("segment") is not None:    # a part of one file: no habit of the folder
+        return
     folder = os.path.dirname(os.path.abspath(path))
     columns = _columns(path, settings) if text else None
     with _lock:

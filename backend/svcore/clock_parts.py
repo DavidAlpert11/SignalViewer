@@ -65,8 +65,7 @@ def _cuts(v: np.ndarray, d: np.ndarray, step: float, far: float, falls: Sequence
     inside = np.zeros(len(d), bool)
     for a, b in falls:
         inside[a:b] = True
-    for i in np.flatnonzero((d < -1.5 * step) & ~inside):
-        i = int(i)
+    for i in map(int, np.flatnonzero((d < -1.5 * step) & ~inside)):
         low, high = float(v[i + 1]), float(v[i])
         if out and i + 1 - out[-1] < LOOK and low <= float(v[out[-1]]) + step:
             out.append(i + 1)                                 # reset again at once: the short piece stands alone
@@ -109,14 +108,23 @@ def picture(t: np.ndarray) -> List[List[float]]:
     return out
 
 
-def _stats(t: np.ndarray, spans: Sequence[Sequence[Optional[int]]]) -> List[dict]:
+def _spans(spans, n: int) -> List[Tuple[int, int]]:
     out = []
     for a, b in spans:
+        a, b = max(0, int(a)), n if b is None else min(n, int(b))
+        if b > a:
+            out.append((a, b))
+    return out
+
+
+def _stats(t: np.ndarray, spans: Sequence[Sequence[Optional[int]]]) -> List[dict]:
+    out: List[Dict[str, Any]] = []
+    for a, b in _spans(spans, len(t)):
         v = t[a:b]
         v = v[np.isfinite(v)]
         if not len(v):
             continue
-        out.append({"rows": [int(a), int(len(t) if b is None else b)], "start": float(v.min()),
+        out.append({"rows": [a, b], "start": float(v.min()),
                     "length": float(v.max() - v.min()), "n": int(len(v)), "offered": True})
     if len(out) > MOST:
         keep = set(sorted(range(len(out)), key=lambda i: -out[i]["n"])[:MOST])
@@ -170,15 +178,6 @@ def find(values, spans: Optional[Sequence[Sequence[Optional[int]]]] = None) -> O
             "parts": _stats(t, spans), "picture": picture(t)}
 
 
-def _spans(spans, n: int) -> List[Tuple[int, int]]:
-    out = []
-    for a, b in spans:
-        a, b = max(0, int(a)), n if b is None else min(n, int(b))
-        if b > a:
-            out.append((a, b))
-    return out
-
-
 def arrange(values, settings: Optional[dict]) -> Optional[dict]:
     """Read the clock as the settings say. None: they say nothing of parts. Else {"rows": the file's rows to keep, in
     their new order, "time": their times, "part": the number of each (part_join) or None, "settings": what to keep in
@@ -194,7 +193,7 @@ def arrange(values, settings: Optional[dict]) -> Optional[dict]:
     if s.get("time_part") is not None and not s.get("part_rows") and not s.get("time_unwrap"):
         got = find(t)
         parts = [p["rows"] for p in got["parts"]] if got else []
-        if not parts:
+        if not got or not parts:
             raise ClockError("The time of this file does not start again: it has no parts. Open it without a part.")
         if str(s["time_part"]) == "row":
             s["part_join"] = True

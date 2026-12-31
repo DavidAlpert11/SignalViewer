@@ -1139,13 +1139,12 @@ def load_csv(
             if read is not None:
                 parse_stats.update(read["report"])
                 parse_stats["kept"] = read["settings"]
-                rows = read["rows"]
                 time_array = read["time"]
-                arrays = {n: a[rows] for n, a in arrays.items()}
+                arrays = {n: a[read["rows"]] for n, a in arrays.items()}
                 if read["part"] is not None:
-                    part = clock_parts.free_name(read["settings"]["part_signal"], source_columns)
-                    arrays[part] = read["part"]
-                    source_columns = [*source_columns, part]
+                    added = clock_parts.free_name(read["settings"]["part_signal"], source_columns)
+                    arrays[added] = read["part"]
+                    source_columns = [*source_columns, added]
                 key = None if read["part"] is not None else key      # (the cache keeps the file's own columns)
             elif settings.segment is None and not time_is_index:
                 parse_stats["clock"] = clock_parts.find(time_array, settings.clock_spans)
@@ -1199,9 +1198,7 @@ def load_csv(
                 load_report["restarts"] = parse_stats["restarts"]
             if parse_stats.get("segment"):
                 load_report["segment"] = parse_stats["segment"]
-            for k in ("clock", "joinedParts", "unwrapped", "kept"):
-                if parse_stats.get(k):
-                    load_report[k] = parse_stats[k]
+            load_report.update({k: parse_stats[k] for k in ("clock", "joinedParts", "unwrapped", "kept") if parse_stats.get(k)})
             if parse_stats.get("timeFalls"):
                 load_report["timeFalls"], load_report["sorted"] = parse_stats["timeFalls"], True
             if parse_stats.get("damagedText"):

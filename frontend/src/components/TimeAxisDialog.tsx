@@ -4,6 +4,8 @@ import { useApp } from "../store";
 import { fmtNum, useT } from "../i18n";
 import { Icon } from "../icons";
 import { useEscape } from "./Overlays";
+import ClockParts from "./ClockParts";
+import { wholeFile, worthAsking } from "../clockParts";
 import { applyTimeAxis, CONVERSIONS, conversionOf, conversionScale, linkedPeers, plotUses, UNIT_SECONDS, xyInstead,
   type AxisChange } from "../timeAxis";
 
@@ -31,7 +33,11 @@ export default function TimeAxisDialog() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    api.checkTimeAxis(runId, null).then(setBase).catch((e) => setError(String((e as Error).message)));
+    api.checkTimeAxis(runId, null).then((r) => {
+      setBase(r);
+      if (r.clock?.column) void choose(r.clock.column);      // the file's `time` was not taken for starting again
+    }).catch((e) => setError(String((e as Error).message)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [runId]);
   const choose = async (c: string) => {
     setColumn(c); setCheck(null); setSortOk(false); setError("");
@@ -51,7 +57,10 @@ export default function TimeAxisDialog() {
   const change: AxisChange = { column: column || null, scale, ownScale: own, offset };
   const changesSomething = !!ax && (!!column || scale !== ax.scale || own !== ax.ownScale || offset !== ax.offset);
   const col = check?.column;
-  const mixed = !!col && (col.order === "mixed" || col.order === "decreasing");
+  // the clock that starts again: the chosen column's, else the file's own time's
+  const found = column ? check?.clock : base?.clock;
+  const clock = found && ((column && !found.parts.length) || worthAsking(found)) ? found : null;
+  const mixed = !clock && !!col && (col.order === "mixed" || col.order === "decreasing");
   const peers = useMemo(() => (changesSomething && !badNumber ? linkedPeers(runId, change) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [runId, column, scale, own, runs, changesSomething, badNumber]);
@@ -69,7 +78,7 @@ export default function TimeAxisDialog() {
   if (col) {
     if (col.order === "empty") notes.push({ kind: "warn", text: t("taEmpty") });
     if (mixed) notes.push({ kind: "warn", text: t("taMixed", { n: col.backSteps ?? 0 }) });
-    if ((col.repeats ?? 0) > 0) notes.push({ kind: "warn", text: t("taRepeats", { n: col.repeats ?? 0 }) });
+    if ((col.repeats ?? 0) > 0 && !clock) notes.push({ kind: "warn", text: t("taRepeats", { n: col.repeats ?? 0 }) });
     if (col.missing > 0) notes.push({ kind: "warn", text: t("taMissing", { n: col.missing }) });
     if ((col.gaps ?? 0) > 0) notes.push({ kind: "info", text: t("taGaps", { n: col.gaps ?? 0, gap: fmt(col.maxGap, 4), step: fmt(col.step, 4) }) });
     if (col.unit && col.unit !== "s") notes.push({ kind: "info", text: t("taUnitFromName", { unit: t(`unit_${col.unit}` as "unit_ms") }) });
@@ -151,6 +160,17 @@ export default function TimeAxisDialog() {
             </label>
             <p className="hint">{t("taFormula")}</p>
           </fieldset>
+          {!column && ax.parts && (ax.parts.part_rows || ax.parts.time_unwrap) && (
+            <p className="hint cp-is">
+              {ax.parts.time_unwrap ? t("cpIsUnwrapped") : ax.parts.part_join ? t("cpIsRow", { n: ax.parts.part_rows!.length })
+                : t("cpIsPart", { k: (ax.parts.segment ?? 0) + 1, n: ax.parts.part_rows!.length })}{" "}
+              <button className="btn outline sm cp-whole" onClick={() => { close(); void wholeFile(runId); }}>{t("cpWhole")}</button>
+            </p>
+          )}
+          {clock && <ClockParts key={column} runId={runId} column={column || null} found={clock} scale={scale > 0 ? scale : 1} ownScale={own > 0 ? own : 1} close={close} />}
+          {clock && column && (
+            <button className="btn outline sm ta-xy" onClick={() => { xyInstead(runId, column); close(); }}>{t("taXyInstead")}</button>
+          )}
           {notes.length > 0 && (
             <ul className="ta-notes">
               {notes.map((n, i) => <li key={i} className={n.kind}>{n.text}</li>)}
@@ -177,8 +197,9 @@ export default function TimeAxisDialog() {
         <div className="dialog-foot">
           <span className="spacer" />
           <button className="btn outline" onClick={close}>{t("cancel")}</button>
-          <button className="btn primary ta-apply" disabled={busy || badNumber || !changesSomething || (mixed && !sortOk) || col?.order === "empty" || (!!column && !check)}
-            onClick={apply}>{t("taApply")}</button>
+          {/* (a column whose clock starts again: the three answers above are the way) */}
+          {!(column && clock) && <button className="btn primary ta-apply" disabled={busy || badNumber || !changesSomething || (mixed && !sortOk) || col?.order === "empty" || (!!column && !check)}
+            onClick={apply}>{t("taApply")}</button>}
         </div>
       </div>
     </div>

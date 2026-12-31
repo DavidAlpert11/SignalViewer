@@ -3,7 +3,7 @@
    (svcore/time_axis.py, store.set_time_axis); here: what the work on screen does with it - the
    column leaves the plots, positions (cursor, zoom, notes) follow the same rows where that is
    honest, linked files can take the same change, and one Undo puts everything back. */
-import { api, type RunInfo, type TimeAxisResult } from "./api";
+import { api, type PartSettings, type RunInfo, type TimeAxisResult } from "./api";
 import { runJob } from "./files";
 import { translate } from "./i18n";
 import { actions, useApp } from "./store";
@@ -12,7 +12,9 @@ import type { Range } from "./store/types";
 import { DERIVED } from "./peers";
 import { inLinkSet } from "./linkSet";
 
-export interface AxisChange { column: string | null; scale: number; ownScale: number; offset: number }
+export interface AxisChange { column: string | null; scale: number; ownScale: number; offset: number;
+  /** a clock that starts again: how its parts are read ({} = the whole file; absent: as they are) */
+  parts?: PartSettings }
 
 /** Length of a time unit in seconds: the scale that puts a column in that unit into seconds. */
 export const UNIT_SECONDS: Record<string, number> = { ns: 1e-9, us: 1e-6, ms: 1e-3, s: 1, min: 60, h: 3600 };
@@ -157,7 +159,8 @@ export async function applyTimeAxis(runId: string, change: AxisChange, peers: st
       try {
         for (const d of done.slice().reverse()) {
           const peer = useApp.getState().runs.find((r) => r.id === d.id);
-          await changeOne(d.id, { column: d.before.column, scale: d.before.scale, ownScale: d.before.ownScale, offset: d.before.offset }, [],
+          await changeOne(d.id, { column: d.before.column, scale: d.before.scale, ownScale: d.before.ownScale, offset: d.before.offset,
+            parts: d.before.parts }, [],
             translate(L, "timeAxisWorking", { name: peer?.name ?? "" }));
         }
         useApp.getState().commit(() => structuredClone(wsBefore));
