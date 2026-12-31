@@ -33,6 +33,7 @@ class World:
     before: str = None                            # the true predecessor, to be found
     more: str = None                              # to be found "more often than chance"
     jumps: int = 1
+    start: float = None                           # the recording begins here
     want: object = None                           # the senior's right answer: f(answer) -> bool
 
 
@@ -112,6 +113,8 @@ def small(noise=(0.0, .05, .1), a=-.2, b=.8, **o):
         for j in range(4):
             t = clock(rng, 60)
             w.sig[f"q{j}"] = (t, rng.normal(0, 1, len(t)))
+        if w.start:
+            w.sig = {n: (t[t > w.start], y[t > w.start]) for n, (t, y) in w.sig.items()}
         for n in w.true:
             w.known.setdefault(n, period(w.sig[n][0]))
         return w
@@ -286,7 +289,7 @@ def nothing(rng, w, sd):
 
 def at_the_start(rng, w, sd):
     _plain(rng, w, sd)
-    w.sig = {n: (t[t > 29], y[t > 29]) for n, (t, y) in w.sig.items()}
+    w.start = 29.0
     w.want = lambda r: bool(r["looked"]["cut"])
 
 
