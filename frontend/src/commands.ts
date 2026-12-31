@@ -31,7 +31,7 @@ import { listRecordings, recordingOf, recordingsOf } from "./recordings";
 import { errorsOf, twoLines } from "./errors";
 import { stepNumbers } from "./spanActions";
 import { askWhereElse } from "./whereElse";
-import { openWhatChanged } from "./investigation";
+import { openWhatChanged, openWhyHere } from "./investigation";
 import { openWhereTheyParted } from "./compareRuns";
 import { checkAllCases, showCases } from "./cases";
 import { createSignalItem } from "./createSignalMenu";
@@ -362,6 +362,8 @@ export const COMMANDS: Command[] = [
   { id: "span-similar", labelKey: "cmd_span-similar", group: "cursor", needs: "span",
     run: (c) => { if (c.plot) askWhereElse(c.plot.id); } },
   { id: "span-changed", labelKey: "cmd_span-changed", group: "cursor", needs: "span", run: (c) => openWhatChanged(c.span!) },
+  { id: "span-why", labelKey: "cmd_span-why", group: "cursor", needs: "span",
+    run: (c) => { const sig = st().selected?.sig ?? c.plot?.signals[0]?.sig; if (sig) openWhyHere(sig, { span: c.span! }); } },
   { id: "cursor-rates", labelKey: "anaRates", group: "cursor", icon: "Dual", run: () => {
     const c = st().cursor;
     if (!c.on || !c.dual) actions.toggleDual();

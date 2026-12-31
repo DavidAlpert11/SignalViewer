@@ -203,6 +203,22 @@ export interface FirstChange extends ChangeHow { id: string; name: string; statu
   /** Q131: how likely a cause, 0..1, and its parts (WEIGHTS on the server) */
   score?: number; parts?: Record<string, number>; inRef?: string[]; isEvent?: boolean; leadsEvent?: number }
 /** Q130: changes close in time, the likeliest first. */
+/** Why did this signal jump here (backend svcore/jump_here.py): one jump, as it is drawn - its time is only known to be in lo .. hi. */
+export interface JumpChange { t: number; lo: number; hi: number; kind: "step" | "ramp" | "spike" | "state"; size: number; before: number; after: number;
+  rise: number; why: "sample" | "gap" | "noise"; samples: number }
+export type JumpGroup = "before" | "with" | "after" | "cannotTell";
+/** One other signal: its change beside the jump, before how many of the signal's n jumps it moved, how often with none after. */
+export interface JumpCandidate { id: string; name: string; group: JumpGroup; why: "" | "sample" | "gap" | "noise" | "clock" | "smoothed"; change: JumpChange;
+  rel: number; relLo: number; relHi: number; times: number; together: string[];
+  count: { k: number; n: number; without: number; cover: number; chance: number; every: boolean; more: boolean; steady: boolean; said: "one" | "both" | "count" | "more" | "every" | "steady" } }
+export interface JumpHere extends Record<JumpGroup, JumpCandidate[]> { about: { id: string; name: string }; stretch: [number, number];
+  looked: { from: number; to: number; seconds: number; cut: boolean } | null;
+  jump: (JumpChange & { noise: number; times: number | null; drift: { from: number; by: number } | null; cameBack: { t: number; lo: number; hi: number; level: number } | null }) | null;
+  /** why there is no jump to ask about; at: when it moved; nearest: its nearest jump elsewhere */
+  none: "none" | "wrap" | "few" | "nodata" | null; at?: number; nearest?: number | null;
+  busy: { id: string; name: string; n: number; seconds: number }[]; madeFrom: { id: string; name: string; how: "recipe" | "smoothed" }[]; still: number; noData: string[]; looked_at: number;
+  made: { size: number; rest: number | null; inputs: { id: string; name: string; share: number | null; left: number | null; change: JumpChange | null; error: string | null }[] } | null;
+  others: { n: number; against: number; steady: boolean; byChance: number; jumps: (JumpChange & { asked: boolean })[] } | null }
 export interface ChangeCluster { t0: number; t1: number; ids: string[]; first: string; best: number }
 /** Q134: who leads whom - nodes in time order, an edge when B clearly follows A. */
 export interface ChangeChain { nodes: { id: string; t: number; cluster: string | null }[]; edges: { a: string; b: string; lag: number; r: number }[] }
@@ -1118,6 +1134,8 @@ export const api = {
   firstChange: (a: number, b: number, sigs: string[], runs: string[], refs: string[] = [], event: string | null = null, mr: FirstChangeCompare = {}) =>
     call<{ items: FirstChange[]; base: [number, number]; noRoom?: boolean; clusters?: ChangeCluster[]; event?: string | null; chain?: ChangeChain;
       weights?: Record<string, number>; skipped?: Record<string, number>; compared?: ComparedRecording | null }>("/api/firstchange", { a, b, sigs, runs, refs, event, ...mr }),
+  /** Why did this signal jump here: about `signal` and no other (`at`: the moment pointed at). */
+  jumpHere: (q: { signal: string; a: number; b: number; at?: number | null; sigs: string[]; runs: string[] }) => call<JumpHere>("/api/jumphere", q),
   /** The signal most unusual inside [a, b] and a condition like it (id null: none). */
   suggestCondition: (a: number, b: number, sigs: string[]) =>
     call<{ id: string | null; name?: string; text?: string; up?: boolean }>("/api/condition/suggest", { a, b, sigs }),

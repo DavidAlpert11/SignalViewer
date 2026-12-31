@@ -17,6 +17,7 @@ from app.reportparts_base import S
 from app.reportparts_investigate import answer_sentence, between, change_said, look_first, none_said, nums, short_head, short_said, shift_number, shift_row, story_at, story_sentence, strength, tsec
 from app.store import Store
 from svcore import verdicts as vd
+from svcore.jump_here import GROUPS, Asked, why_here
 from svcore.investigate_runs import ChangedRequest, PartedRequest, RequestError, what_changed, where_parted
 
 from . import Recording, explore
@@ -448,7 +449,6 @@ GROUP_HEADS = (("before", "Moved before it"), ("with", "Moved with it"), ("canno
 
 def _about(a, st: Store, rec: Recording, sigs: List[str]) -> Tuple[int, Dict[str, Any], List[str]]:
     """Why did this signal jump here (svcore/jump_here.py, as the app's /api/jumphere). Exit 3: there is no jump of it between --from and --to."""
-    from svcore.jump_here import GROUPS, Asked, why_here
     if a.compare or a.state:
         raise RequestError("--about asks about one signal of one recording: leave --compare and --state out.")
     if a.t1 <= a.t0:

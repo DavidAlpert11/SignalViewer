@@ -458,7 +458,7 @@ def _fit(f: Jumps, k: int) -> Optional[Jump]:
         end = float(t2[b]) if ramp else float(x[js[a]])
         start = float(t1[b]) if ramp else float(x[js[a] - 1])
         best = (start, end, lo, hi, ramp)
-        i_lo, i_hi = (int(np.searchsorted(x, v_, side)) + s0 for v_, side in ((lo, "left"), (hi, "right")))
+        i_lo, i_hi = int(np.searchsorted(x, lo, "left")) + s0, int(np.searchsorted(x, hi, "right")) + s0
         i_end = int(np.searchsorted(x, max(end, hi), "left")) + s0
         rise_n = max(1, i_end - i_lo)
         w = max(6, rise_n)

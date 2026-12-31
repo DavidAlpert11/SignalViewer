@@ -245,3 +245,10 @@ def test_the_command_tells_the_story_of_the_example(capsys):
     assert main(["changed", HEAVY, "--from", "20", "--to", "21", "--about", "Roll"]) == 3
     assert "There is no jump in Roll here." in capsys.readouterr().out
     assert main(["changed", HEAVY, "--from", "38", "--to", "39", "--about", "Roll", "--compare", HEAVY]) == 1
+
+
+def test_a_signal_that_jumps_thousands_of_times_is_not_said_to_jump_once():
+    t = np.arange(0, 3000, 0.01)
+    y = 10.0 * ((t // 1.0) % 2) + np.random.default_rng(2).normal(0, .1, len(t))
+    r = H.why_here(Source(signal=lambda _i: (t, y), signals=lambda _r: {"S": None}), H.Asked("r/S", 100.5, 101.5, runs=["r"]))
+    assert r["others"]["n"] == 1500 and r["others"]["steady"]

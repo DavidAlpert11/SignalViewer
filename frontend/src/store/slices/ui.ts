@@ -166,7 +166,7 @@ export interface UiSlice {
   condEdit: { id: string; draft?: { name?: string; text?: string } } | null;
   /** Investigation step 4: "What changed?" around this span (the panel shows it), and the first-change
    *  moments drawn as dashed lines on the plots (signal id -> time). */
-  whatChanged: { a: number; b: number; /** IV6: a case opened again - its settings (WhatChanged.tsx starts from them) */ init?: WcSettings } | null;
+  whatChanged: { a: number; b: number; /** IV6: a case opened again - its settings (WhatChanged.tsx starts from them) */ init?: WcSettings; /** the signal asked about (WhyHere.tsx), and the moment pointed at */ about?: string; at?: number } | null;
   /** IV5: What changed's mode *where two runs parted* is shown (its settings and last answer's summary - one plain
    *  object, parted.ts); null: not. Shown in place of the span's answer: the two never at once. */
   parted: PartedCase | null;

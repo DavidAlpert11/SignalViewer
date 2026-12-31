@@ -18,6 +18,7 @@ from svcore import operations
 from svcore.analysis import OPS, OpError, fft_display, fft_for, transitions, xy_pair
 from svcore.decimate import decimate_for_view, path_thin
 from svcore.holes import holes, inside, rows_marked
+from svcore.jump_here import Asked, why_here
 
 router = APIRouter()
 
@@ -901,7 +902,6 @@ class JumpHereRequest(BaseModel):
 @router.post("/api/jumphere")
 def jump_here_route(req: JumpHereRequest):
     """Why did this signal jump here: its jump, and the other signals in the order they moved, as far as the times are known (svcore/jump_here.py)."""
-    from svcore.jump_here import Asked, why_here
     if req.b <= req.a:
         fail(400, "Put both cursors around the jump (the second after the first).")
     try:

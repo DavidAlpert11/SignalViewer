@@ -15,6 +15,7 @@ import numpy as np
 
 from svcore import jumps as J
 from svcore.jumps import Jump, Jumps
+from svcore.units import turn
 
 GROUPS = ("before", "with", "after", "cannotTell")
 SURE = .01              # chance, over all the candidates together
@@ -239,7 +240,7 @@ def like_jumps(f: Jumps, k: int) -> Tuple[List[int], int]:
     same = [int(q) for q in np.flatnonzero(big & (f.up == f.up[k]))]
     if len(same) > 20 * CLOSE:
         return same, int((big & (f.up != f.up[k])).sum())
-    fit = {q: f.fit(q) for q in np.flatnonzero(big)}
+    fit = {int(q): f.fit(int(q)) for q in np.flatnonzero(big)}
     ok = [int(q) for q, e in fit.items() if e and abs(e.size) >= .5 * abs(x.size)]
     return sorted({k, *(q for q in ok if f.up[q] == f.up[k])}), sum(1 for q in ok if f.up[q] != f.up[k])
 
@@ -276,7 +277,9 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     k = the_jump(g, a, b, asked.at)
     if k is None:
         turned = g.turned[(g.turned >= a) & (g.turned <= b)]
-        return none_here(asked, name, "wrap" if len(turned) else "none", **({"at": float(turned[0])} if len(turned) else {}), nearest=_nearest(g, a, b))
+        if len(turned):
+            return none_here(asked, name, "wrap", at=float(turned[0]), nearest=_nearest(g, a, b))
+        return none_here(asked, name, "none", nearest=_nearest(g, a, b))
     s = g.fit(k)
     assert s is not None
     if s.i < J.FEW:
@@ -287,7 +290,10 @@ def answer(asked: Asked, name: str, g: Jumps, others: Dict[str, Jumps], names: D
     looked = {"from": max(begin, s.t - w), "to": max(b, s.hi), "seconds": min(w, s.t - begin), "cut": s.t - 1.25 * w < begin}
     same, against = like_jumps(g, k)
     exact = len(same) <= CLOSE
-    jumps = [x for x in (g.fit(q) for q in same) if x] if len(same) <= 20 * CLOSE else [s]
+    if len(same) <= 20 * CLOSE:
+        jumps = [x for x in (g.fit(q) for q in same) if x]
+    else:                                                                 # thousands: told by the moment each was seen at, none left out
+        jumps = [s if q == k else Jump(float(g.at[q]), float(g.at[q]), float(g.at[q]), s.kind, float(g.rough[q] * g.up[q]), 0.0, 0.0, 0.0, "noise") for q in same]
     s_steady = steady(np.array([x.t for x in jumps])) or steady(g.at)
     asked_of = {i: f for i, f in others.items() if not f.flat and len(f.t) >= 2 and i not in made_of_it}
     out: Dict[str, Any] = {x: [] for x in GROUPS}
@@ -403,7 +409,6 @@ def shares(src, sid: str, g: Jumps, s: Jump, found: Dict[str, Jumps], w: float) 
 # ------------------------------------------------------------------ through the open files
 def why_here(src, asked: Asked) -> Dict[str, Any]:
     """The answer of /api/jumphere and `signalviewer-cli changed --about`. src: svcore/investigate.py's Source. KeyError: the signal is not open."""
-    from svcore.units import turn
     name = asked.signal.partition("/")[2]
     ids = [i for i in dict.fromkeys([*asked.sigs, *(f"{r}/{n}" for r in asked.runs for n in (src.signals(r) or {}))]) if i != asked.signal]
     widest = max(1.0, (asked.b - asked.a) / 2)
