@@ -15,7 +15,7 @@ pytest.importorskip("playwright.sync_api")
 from conditions_common import _new  # noqa: E402
 from conftest import plain  # noqa: E402
 from stories import env, pg, story  # noqa: E402,F401
-from test_features import ROOT, S, ask, open_files, set_layout, span_action, toast_text  # noqa: E402
+from test_features import ROOT, S, ask as ask_checks, open_files, set_layout, span_action, toast_text  # noqa: E402
 
 sys.path.insert(0, os.path.join(ROOT, "backend", "tests"))
 from test_planted_events import planted  # noqa: E402
@@ -216,7 +216,7 @@ def test_what_changed_between_the_cursors(story):                              #
     def _():
         close()
         pg.evaluate("window.__sv.state().commit(w => { w.tabs[0].plots[0].signals = []; return w; }); window.__sv.setState({ panel: 'data', cursor: { on: false, dual: false, t1: null, t2: null } })")
-        ask(pg)                                                                 # the strip's flags are the app's own search
+        ask_checks(pg)                                                          # the strip's flags are the app's own search
         set_layout(pg, 2, 1)
         for i, n in ((0, "Alt"), (1, "Roll")):
             pg.locator(".plot").nth(i).click(position={"x": 200, "y": 10})
