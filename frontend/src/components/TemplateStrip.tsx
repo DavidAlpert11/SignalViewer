@@ -60,6 +60,7 @@ function TemplateChips({ picks, suggested, strong }: { picks: Template[]; sugges
   const [opening, setOpening] = useState<string | null>(null);   // the chip pressed says so itself until something opens
   // the start's suggestion opens as the card's "Open it" did: its default tabs, no question (U1)
   const open = async (x: Template) => {
+    if (opening) return;                                          // (not disabled: that would take the keyboard's focus away)
     setOpening(x.id);
     try {
       const card = useApp.getState().startCard;
@@ -70,8 +71,8 @@ function TemplateChips({ picks, suggested, strong }: { picks: Template[]; sugges
   return (
     <>
       {picks.map((x) => (
-        <button key={x.id} className={`chipbtn${x.id === suggested ? " tpl-suggested" : ""}${x.id === strong ? " strong" : ""}`} onClick={() => { askNow(); void open(x); }}
-          disabled={opening === x.id} aria-busy={opening === x.id}
+        <button key={x.id} className={`chipbtn${x.id === suggested ? " tpl-suggested" : ""}${x.id === strong ? " strong" : ""}`} onClick={() => { if (!opening) askNow(); void open(x); }}
+          aria-disabled={opening === x.id || undefined} aria-busy={opening === x.id}
           onContextMenu={(e) => { e.preventDefault(); openTemplates(x.id); }}
           title={`${tx(x.description, lang) || tx(x.name, lang)}\n\n${t("tplChipHint")}`}>
           {x.generator === "compare" && strong !== undefined ? t("emptyCompare") : tx(x.name, lang)}

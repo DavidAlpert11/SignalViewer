@@ -616,7 +616,7 @@ def row11(ctx):
     for view, bad in others.items():
         checks.append(Check(f"{view}: the largest and smallest sample", f"{6 - len(bad)} of 6 signals", "100 %", not bad, bad[0] if bad else ""))
     checks.append(Check("(not here) map track, error trace, envelope: backend/tests/test_needle.py; pixels: tests/e2e/test_needle.py "
-                        "(the Sweeps parallel plot); the canvas of a time plot is checked by neither", "-", "-", True))
+                        "(the Sweeps parallel plot, and one sample of 300,000 on the canvas of a time plot)", "-", "-", True))
     return checks
 
 

@@ -24,5 +24,6 @@ Or would build A first; it needs W all the same, and C is felt on the first day,
 - The map on made-up ground by default, against the owner's word: to be looked at with the map's rules.
 - Two pumps: *Flow first, at 30 s*, for the ramp; the report says 330 s.
 
-## For the owner: what nobody would miss (nothing is taken away before he says so)
+## What nobody would miss
+The owner left it to the manager (2026-12-31), if it comes from what people need and see. So each goes with the task that touches its screen, and only after: who used it, is the same thing said or done elsewhere in one step, and does each of the five people still finish. What fails one of these stays.
 1. Tips as notices. 2. *Coloured by recording*. 3. *N tabs, N plots opened*. 4. *Found in ... Why?* under the list of signals. 5. The empty *Limits* and *Requirements* paragraphs in Checks. 6. *Thresholds* and *What the names told* in Checks (to Settings). 7. Name, notes and conclusion open on every new case. 8. The arrow diagram in *What changed?*. 9. The version beside the logo. 10. Playback speed and *All + cursor* with no map or video.

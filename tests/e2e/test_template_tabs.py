@@ -120,7 +120,7 @@ def test_chip_asks_which_tabs_unless_settings_say_defaults(pg):
     with pg.expect_request("**/api/templates/bind"):
         chip.click()
     pg.locator(".tpl-chips .chipbtn[aria-busy=true]", has_text="Rates (PID)").wait_for(timeout=10000)
-    assert chip.is_disabled() and pg.evaluate("window.__sv.state().busy") > 0 and pg.locator(".tab-choice").count() == 0
+    assert chip.get_attribute("aria-disabled") == "true" and pg.evaluate("window.__sv.state().busy") > 0 and pg.locator(".tab-choice").count() == 0
     asked[0].continue_()
     pg.unroute("**/api/templates/bind")
     dlg = pg.locator(".tab-choice")

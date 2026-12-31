@@ -25,6 +25,7 @@
 - **Fixed, Sweeps:** after *Re-run failed*, the round's runs and what came back stay on screen; the page no longer jumps to the next round. The examples' menu, pressed right after the start, is whole.
 - **Fixed, on a slow or busy computer:** a notice with a button no longer leaves while your pointer is on it or while the page is held; the runs you are working on stay in front when a round ends; *Insert* keeps your caret.
 - **Fixed, Sweeps:** when a round's results land after its program has ended, *Results* opens by itself every time. Now and then it stayed closed although all of them were back.
+- **Fixed:** a template chip that was pressed shows at once that it is working.
 - **Fixed, saving a file:** it goes to the folder that stands in the path box. When *Save* was pressed before the folder just typed had been read (a slow network drive), or without Enter after it, the file landed in the folder before it.
 - **Fixed, export to CSV:** every number is written in full. Only ten digits were written: a recording whose clock is the date in seconds (1767139200.005) came out with the same time on many rows, and large counters lost their last digits. Export such recordings again; Parquet, HDF5 and `.mat` were always right.
 - **Fixed:** a menu opens where it stays. It was drawn in a corner for a moment and then jumped to its place, so a quick click could miss.
