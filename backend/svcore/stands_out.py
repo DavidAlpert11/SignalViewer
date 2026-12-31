@@ -81,7 +81,7 @@ def _returns(y: np.ndarray, i: int, j: int, side: int, least: float) -> bool:
         ways.append([mean - float(_ahead(p, len(part), n) @ part) for p in range(2 if len(part) > 2 else 1)])
     # held level or going on along a line: whichever it is, it is read the same way on both sides
     # (and by not much less on one side: a glitch on top of a level that changed did not come back)
-    return any(a * b > 0 and min(abs(a), abs(b)) > max(least, 0.35 * max(abs(a), abs(b))) for a, b in zip(*ways))
+    return any(a * b > 0 and min(abs(a), abs(b)) > max(least, 0.55 * max(abs(a), abs(b))) for a, b in zip(*ways))
 
 
 def _apply(y: np.ndarray, w: np.ndarray, run: Optional[np.ndarray] = None) -> np.ndarray:
@@ -334,5 +334,6 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             j = a + int(np.argmax(back))
         return i, j
 
-    return [{"z": q[0], "i": e[0], "j": e[1], "step": q[3]} for q, e in ((q, ends(q)) for q in out
-            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= (BRIEF if q[2] - q[1] < BRIEF else MANY) and lone(q) < 2 and not busy(q))]
+    said = [(q, ends(q)) for q in out
+            if q[0] >= bar and sum(o[0] >= max(LIKE * q[0], 0.7 * bar) for o in out) <= (BRIEF if q[2] - q[1] < BRIEF else MANY) and lone(q) < 2 and not busy(q)]
+    return [{"z": q[0], "i": e[0], "j": e[1], "step": q[3]} for q, e in said]
