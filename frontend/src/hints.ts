@@ -9,7 +9,7 @@ import { wantsInstruments, wantsMatrix } from "./fewer";
 import { quickOpItems } from "./quickOps";
 
 const SEEN = "hintsSeen", OFF = "hintsOff";
-export type HintId = "chips2" | "span" | "made" | "twofiles" | "mvTop" | "mvSpan" | "mvRuns" | "mvLine" | "mvInst" | "photo";
+export type HintId = "chips2" | "span" | "made" | "twofiles" | "mvTop" | "mvRuns" | "mvLine" | "mvInst" | "photo";
 
 // (also a page made headless by `signalviewer-cli render`)
 const automated = () => (typeof navigator !== "undefined" && !!(navigator as { webdriver?: boolean }).webdriver)
@@ -59,7 +59,6 @@ function watchMoved(): () => void {
   if (!getPrefValue("tourDone") && !seen().length) return () => {};
   const moved = (s: AppState, p: AppState) => {
     if (filesOf(s) > 0 && filesOf(p) === 0) hintOnce("mvTop", "mvTop");
-    else if (s.menu && s.menu !== p.menu && s.menu.items.some((x) => x.cmd === "span-more")) hintOnce("mvSpan", "mvSpan");
     else if (s.panel === "investigate" && p.panel !== "investigate" && s.runs.length && !wantsMatrix(s)) hintOnce("mvRuns", "mvRuns");
     else if (s.panel === "log" && p.panel !== "log" && s.runs.length && !s.runs.some((r) => r.format !== "derived" && wantsInstruments(r, s))) hintOnce("mvInst", "mvInst");
     else if (s.inspectorOpen && s.selected && s.selected !== p.selected) hintOnce("mvLine", "mvLine");

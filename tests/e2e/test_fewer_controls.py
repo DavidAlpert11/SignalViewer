@@ -144,9 +144,9 @@ def test_what_was_folded_is_found_by_name_and_stays_once_asked_for(pg):
     assert "0.005" in insp.locator(".ana-freq").inner_text() and "Δ/ΔT" in insp.inner_text()
     pg.locator(".plot.active .plot-more").first.click()
     first = pg.locator(".menu.ctx:not(.sub) > .menu-group button, .menu.ctx:not(.sub) > button").all_inner_texts()[:4]
-    assert not any("Find similar" in x for x in first), first
+    assert any("Where else" in x for x in first), first
     pg.locator(".menu.ctx button", has_text="Analyse the span").hover()
-    pg.locator(".menu.ctx.sub button", has_text="Find similar").wait_for()
+    pg.locator(".menu.ctx.sub button", has_text="Spectrum").wait_for()
     pg.keyboard.press("Escape"); pg.keyboard.press("Escape")
     _run(pg, "step response", "Step response")
     insp.locator(".si-toggle").wait_for()

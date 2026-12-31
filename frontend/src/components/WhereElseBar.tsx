@@ -30,10 +30,10 @@ export default function WhereElseBar() {
   return bar(<>
     <b className="we-count" role="status">{head}</b>
     {others > 0 && <span className="we-step">
-      <button className="iconbtn sm we-prev" onClick={() => stepPlace(-1)} title={`${t("wePrev")} [`} aria-label={t("wePrev")}>{lang === "he" ? "›" : "‹"}</button>
+      <button className="iconbtn sm we-prev" onClick={() => stepPlace(-1)} title={`${t("wePrev")} [`} aria-label={t("wePrev")}>‹</button>
       <span className="we-at">{here?.self ? t("weThis") : t("weAt", { k: w.at + 1, n: shown.length })}
         {here && runs.length > 1 && <> · <bdi dir="ltr">{fileLabel(runs, here.rid)}</bdi></>}</span>
-      <button className="iconbtn sm we-next" onClick={() => stepPlace(1)} title={`${t("weNext")} ]`} aria-label={t("weNext")}>{lang === "he" ? "‹" : "›"}</button>
+      <button className="iconbtn sm we-next" onClick={() => stepPlace(1)} title={`${t("weNext")} ]`} aria-label={t("weNext")}>›</button>
     </span>}
     <label className="we-slider">{t("weLooser")}
       <input type="range" min={LOOSEST_R} max={STRICTEST_R} step={0.01} value={w.r} aria-label={t("weHow")} onChange={(e) => setStrictness(Number(e.target.value))} />

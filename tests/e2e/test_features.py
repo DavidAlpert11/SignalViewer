@@ -388,7 +388,7 @@ def menu_item(pg, label):
 
 
 def span_action(pg, label):
-    """CC4: what to do with the two cursors' span ("What changed?", "Find similar", "Note") is first in the active
+    """CC4: what to do with the two cursors' span ("What changed?", "Where else...", "Note") is first in the active
     plot's ⋯ menu (and its right-click menu)."""
     pg.locator(".plot.active .plot-more").first.click()
     menu_item(pg, label)

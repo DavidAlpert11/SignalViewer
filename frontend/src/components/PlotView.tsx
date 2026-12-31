@@ -335,7 +335,7 @@ export default function PlotView({ tab, plot, index, active, cell }: Props) {
     SEP, heading(t("mnExport")), ...saveExportItems(),
   ];
   const plotItems = (withSpan = true): MenuItem[] => [
-    // CC4: the span between the two cursors - a note, Find similar, What changed?, its analyses - first (a time plot)
+    // CC4: the span between the two cursors - a note, What changed?, Where else, its analyses - first (a time plot)
     ...(withSpan && onTimeAxis(plot) ? spanMenuItems(plot.id) : []),
     ...(geoPicksHidden ? [{ cmd: "geo-track", label: t("geoTrackShow"), run: () => setGeoPicks(true) }, SEP] : []),
     // P7: the Places panel, docked in this Map; N11: the objects' attitudes beside it; N16b: where each track would land

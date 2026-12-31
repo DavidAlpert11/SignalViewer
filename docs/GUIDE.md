@@ -166,8 +166,8 @@ flight. Nothing is copied; each file keeps its own rate.
   the data, save or copy the image, axis limits.
 - **Conditions** (rail → *Investigate*): the moments where something holds - `Speed > 30`,
   `abs(Vz) > 5 and Mode == "AUTO"` - in every open file that has those signals. Put both cursors
-  around something odd and right-click the plot (or its ⋯) -> *Analyse the span* -> **Find similar**: the condition is written
-  for you, with the count as you change it. Click a condition's name (or press `]` / `[`) to step
+  around something odd and right-click between them -> **Where else does it look like this?**: every place shaped like
+  it, in every open file, which *Keep as a check* turns into a condition and a check in `checks.json`. Click a condition's name (or press `]` / `[`) to step
   through its stretches; the one in focus is shaded, the others are thin strips along the top.
 - **The stretches of a condition** (click its name): a table of them under the list (sort, click to go
   there), **Together in a new tab** - all of them on top of each other from their start, end or peak -
@@ -1141,7 +1141,7 @@ values), *This line* (*Properties…*, *Display ▸* - state lane, right axis, X
 between the cursors, then *View ▸* (previous zoom, Show all, axis limits, legend, highlight), *Its lines ▸* (error, a
 recording's lines, *B instead of A*, *Remove all lines (keep the plot)*), *This plot ▸* (rename, caption, move, copy,
 add an empty plot, *Size in the grid*), *Save / export / share ▸* (*Copy image*, the report, Confluence, every export)
-and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *What changed?*, *Analyse the span* ▸ (*Find similar* first),
+and *Remove this plot*. The **span** (two cursors, right-click between them): *Note*, *What changed?*, *Where else does it look like this?*,
 *Analyse the span ▸* (spectrum, histogram, X-Y, step-response numbers, zoom, *Compare the recordings between the
 cursors*). A **file**: *Recording* (rename, tag, description), *Time and order ▸* (time axis, align, who is A), what was
 found in it, *Quality and work*, *Close this file*. A **signal row**: *Plot*, *Compare*, *Change*, *Add to a group ▸*, *Read between samples as ▸*; rows
