@@ -197,7 +197,11 @@ class _Left:
                 u = np.abs(v[b:b + part:part // 2000 + 1])
                 if clean is not None:
                     own = u[clean[b:b + part:part // 2000 + 1]]
-                    u = own if len(own) >= max(20, 0.1 * len(u)) else u
+                    if len(own) >= max(20, 0.1 * len(u)):
+                        u = own
+                    elif np.mean(np.abs(np.diff(self.y[a + b:a + b + part + m])) > 6.0 * self.moves) < 0.05:
+                        near.append(0.0)                   # a few jumps, and hardly a place far enough from them: nothing says it is noisier here
+                        continue
                 near.append(float(np.quantile(u, 0.25)) * 3.14)
             for k in range(len(near)):                     # (the noisier of it and its neighbours: a change of phase falls between)
                 sig[k * part:(k + 1) * part if k + 1 < len(near) else len(v)] = max(self.floor, *near[max(0, k - 1):k + 2])
@@ -518,8 +522,8 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             j = a + int(np.argmax(back))
         return i, j
 
-    # a level gone to and left again and again is away the shorter part of the time: of two that touch and are alike, the way that is
-    # away less in all is the event, and the time between two events is none
+    # a level gone to and left again and again: of two that touch and are alike, the way it left the level it began at is the event, and
+    # the time between two events is none
     found = sorted((q for q in found if q[0] >= 0.7 * bar), key=lambda q: (-q[0], q[2] - q[1]))[:4 * MOST]
     if not found:
         return []
@@ -538,12 +542,16 @@ def events(y: np.ndarray, holes: Optional[np.ndarray] = None) -> List[Dict[str, 
             return True
         return bool(np.any(more & ((np.abs(first - q[2] - 1) <= 2) | (np.abs(last + 1 - q[1]) <= 2)))) and not (sharp(q) or quick(q))
     each = [q for q in each if not ghost(q)]
-    size_, way_, long_ = np.array([q[3] for q in each]), np.array([q[5] for q in each]), np.array([q[2] - q[1] + 1 for q in each])
+    size_, way_, long_, first, last = (np.array([f(q) for q in each]) for f in (lambda q: q[3], lambda q: q[5], lambda q: q[2] - q[1] + 1, lambda q: q[1], lambda q: q[2]))
 
     def between(q: Found) -> bool:
-        alike = (size_ >= LIKE * q[3]) & (size_ * LIKE <= q[3])
-        other = int(long_[alike & (way_ != q[5])].sum())
-        return 0 < other < int(long_[alike & (way_ == q[5])].sum())
+        alike = np.flatnonzero((size_ >= LIKE * q[3]) & (size_ * LIKE <= q[3]))
+        if not np.any(way_[alike] != q[5]):
+            return False
+        a, b = way_[alike[np.argmin(first[alike])]], way_[alike[np.argmax(last[alike])]]
+        if a == b:                                           # it leaves the level it began at, and ends at it
+            return bool(a != q[5])
+        return bool(long_[alike[way_[alike] != q[5]]].sum() < long_[alike[way_[alike] == q[5]]].sum())
     out: List[Found] = []
     for q in sorted(found, key=lambda q: (between(q), -q[0], q[2] - q[1])):
         if all(q[1] > o[2] + max(4, o[4]) or q[2] < o[1] - max(4, o[4]) for o in out) and (sharp(q) or not _corner(y, q[1], q[2])):

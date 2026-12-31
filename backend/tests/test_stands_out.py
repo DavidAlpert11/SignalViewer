@@ -103,6 +103,17 @@ def test_what_comes_again_and_again_is_said_with_how_often(times, length):
         assert {f["times"] for f in got} == {times} and got[0]["a"] == T[at[0]] and len(got) == min(times, 5), (seed, got)
 
 
+def test_the_time_between_two_faults_is_no_fault():
+    """Three of a second and a half, forty samples between the last two: the time between was the event, it is the shorter."""
+    for seed in range(4):
+        y = 5 + np.random.default_rng(seed).standard_normal(len(T))
+        at = (700, 1500, 1615)
+        for a in at:
+            y[a:a + 75] -= 20
+        got = _found(y)
+        assert [f["a"] for f in got] == [T[a] for a in at] and all(f["times"] == 3 and f["value"] < 0 for f in got), (seed, got)
+
+
 def test_a_glitch_in_noise_that_comes_and_goes_is_judged_by_the_noise_around_it():
     """15 times the noise where it is: the noise of its loud stretches counted twice, once as theirs and once as the signal's tails."""
     t = np.arange(6000) / 50.0
