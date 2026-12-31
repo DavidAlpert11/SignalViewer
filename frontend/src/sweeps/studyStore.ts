@@ -1017,6 +1017,7 @@ export async function loopAction(action: "next" | "run" | "stop" | "stop_now" | 
     if (!landed && (action === "next" || action === "run")) landed = cameBack(get().loopProgress);
     const p = await studyApi.loop(get().path, action, clean, more);
     if (!isDoc(my)) return true;
+    answered = ++asks;                    // (what was asked before the press knows nothing of it)
     set({ loopProgress: p });
     if (action !== "reset") pollLoop();
     return true;
@@ -1045,6 +1046,7 @@ export async function startOver(): Promise<StartedOver | undefined> {
   const { study, stamp } = await studyApi.open(get().path);
   if (!isDoc(my)) return r.started_over;
   takeFile(study, stamp);
+  answered = ++asks;                      // (what was asked before the press knows nothing of it)
   set({ loopProgress: r, next: null, submit: null, status: null, error: "", result: null });
   // the forgotten rounds' table is no longer the study's: Results, Data and Columns must not go on with its star
   const st = useSweeps.getState();
@@ -1058,7 +1060,7 @@ export async function refreshLoop(): Promise<void> {
   if (!watching && get().study && fileStamp) watch();         // a study put back (Clear all's Undo): its file is followed again
   try {
     const p = await askProgress(get().path);
-    if (!isDoc(my)) return;
+    if (!isDoc(my) || !p) return;
     // the file's own; what is not saved in it yet (a study back from waiting: gone on without a value) is said as it is here, as Results do
     if (!p.running && isUnsaved() && get().study?.history?.length) {
       const now = await studyApi.loopProgressNow(get().path, get().study!).catch(() => p);
@@ -1086,10 +1088,13 @@ const MISSES_SAID = 3;
 const LATE_MS = 3000;
 let roundError = "";                      // what was said of the last round: gone when it is no longer so
 let answerTook = 0;                       // ms the last progress answer took (pollWait)
-/** The loop's progress, timed. */
-async function askProgress(path: string): Promise<LoopProgress> {
-  const t0 = performance.now();
+let asks = 0, answered = 0;               // the questions sent, and the newest one whose answer is on the screen
+/** The loop's progress, timed. null: a later question (the poll's, a press's) was answered before this one - what it says is over. */
+async function askProgress(path: string): Promise<LoopProgress | null> {
+  const t0 = performance.now(), mine = ++asks;
   const p = await studyApi.loopProgress(path);
+  if (mine < answered) return null;
+  answered = mine;
   answerTook = performance.now() - t0;
   return p;
 }
@@ -1102,6 +1107,7 @@ function pollLoop(pause = 0): void {
       const soFar = get().loopProgress?.so_far?.at, doneWas = doneNow(get().loopProgress);
       const p = await askProgress(get().path);
       if (!isDoc(my)) return;
+      if (!p) { pollLoop(); return; }
       const before = landed;
       landed = p.running ? cameBack(p) : "";
       const more = cameBack(p) !== before, late = pause > 0, ended = !p.running && !late;
