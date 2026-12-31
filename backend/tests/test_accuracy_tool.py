@@ -44,7 +44,7 @@ def test_quick_runs_two_cheap_rows():
 
 
 def test_a_row_that_is_not_built_does_not_pass():
-    got = _run("--rows", "13")
+    got = _run("--rows", "14")
     assert got.returncode == 1
     assert "NOT BUILT" in got.stdout
 
@@ -53,6 +53,6 @@ def test_results_are_added_under_the_heading_and_earlier_ones_stay(tmp_path):
     doc = tmp_path / "a.md"
     doc.write_bytes(b"# x\n\n## Results\n\nNone yet.\n")
     for n in (1, 2):
-        accuracy.write_results(accuracy.markdown({"13": ("NOT BUILT", [], 0.0)}, f"run {n}"), str(doc))
+        accuracy.write_results(accuracy.markdown({"14": ("NOT BUILT", [], 0.0)}, f"run {n}"), str(doc))
     text = doc.read_text(encoding="utf-8")
     assert "None yet" not in text and text.index("### run 1") < text.index("### run 2") and text.startswith("# x\n\n## Results\n")

@@ -15,6 +15,7 @@ import datetime
 import json
 import os
 import platform
+import random
 import shutil
 import subprocess
 import sys
@@ -705,6 +706,61 @@ def row12(ctx):
                   wrong <= 0.01 * total, said_false[0] if said_false else "")]
 
 
+# ------------------------------------------------------------------------------------------------- row 13
+
+def row13(ctx):
+    """*Which input did it* on programs with a known answer: a plain function in place of the process, the whole search over it."""
+    if BACKEND not in sys.path:
+        sys.path.insert(0, BACKEND)
+    from svcore import which_input as W
+    trials = 100 if ctx.quick else 1000
+    names = [f"p{i}" for i in range(14)]
+    cases = {"one culprit of 14": (lambda v: 10.0 * v["p5"], {"p5"}), "two only together": (lambda v: 10.0 * v["p3"] * v["p9"], {"p3", "p9"})}
+
+    def search(f, sigma, outliers, t):
+        """The answer's names, or None: cannot tell."""
+        random_ = sigma > 0
+        a = {n: 0 for n in names}
+        b = {n: 1 for n in names}
+        if random_:
+            a["seed"] = b["seed"] = 1
+
+        def value(v):
+            if not random_:
+                return f(v)
+            rng = random.Random(f"{t}{W.key(v)}")
+            far = 10 if outliers and rng.random() < .05 else 1
+            return f(v) + sigma * far * rng.gauss(0, 1)
+        d = W.design(a, b, seeds=("seed",) if random_ else (), pool=(1, 2, 3, 4) if random_ else ())
+        r = W.investigate(d, lambda vs: [W.Got(value(v)) for v in vs], value(a), value(b))
+        return set(r["answer"]["named"]) if r["state"] == "done" else None
+
+    out = []
+    exact = {name: search(f, 0.0, False, 0) == who for name, (f, who) in cases.items()}
+    out.append(Check("no noise: the culprits named, nobody else", f"{sum(exact.values())} of {len(exact)}", "all", all(exact.values())))
+    for level, outliers in ((.05, False), (.1, False), (.15, False), (.2, False), (.05, True), (.1, True)):
+        answered = right = wrong = 0
+        first = ""
+        for name, (f, who) in cases.items():
+            for t in range(trials):
+                got = search(f, level * (f({**{n: 1 for n in names}}) - f({n: 0 for n in names})), outliers, t)
+                if got is None:
+                    continue
+                answered += 1
+                right += got == who
+                if got - who:
+                    wrong += 1
+                    first = first or f"{name}, trial {t}: named {', '.join(sorted(got))}"
+        total = trials * len(cases)
+        what = f"noise {level:.0%} of the difference" + (", 1 run in 20 ten times as far off" if outliers else "")
+        out.append(Check(f"{what}: a wrong name, of the answers given", f"{100 * wrong / max(1, answered):.2f} % ({wrong} of {answered}; {total - answered} of {total} cannot tell)",
+                         "1 %", wrong <= .01 * answered, first))
+        if level == .05 and not outliers:
+            sure = right + total - answered
+            out.append(Check(f"{what}: right, else cannot tell", f"{100 * sure / total:.1f} % (right {right}, cannot tell {total - answered})", "95 %", sure >= .95 * total))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------- row 15
 
 # The definitions: what one of each unit is in its family's base unit, and where its zero is.
@@ -1000,7 +1056,7 @@ def time4(ctx):
 
 # ------------------------------------------------------------------------------------------------- the list
 
-# row -> (its name as ACCURACY.md writes it, the function). None: not built here (13 and 14 are tests of the backend).
+# row -> (its name as ACCURACY.md writes it, the function). None: not built here (14 is a test of the backend).
 ROWS = {
     "1": ("Min, max, mean, RMS, std, count over a whole file and over a span", row1),
     "2": ("The same on the large file, with NaN gaps and an uneven clock", row2),
@@ -1014,7 +1070,7 @@ ROWS = {
     "10": ("Stretches of a condition: count, start, length", row10),
     "11": ("A one-sample spike in the large file", row11),
     "12": ("The line over a recording: planted faults / quiet recordings", row12),
-    "13": ("*Which input did it*: one culprit of 14; two only together", None),
+    "13": ("*Which input did it*: one culprit of 14; two only together", row13),
     "14": ("*Where else*: 50 shapes planted in a wandering signal of 20 M samples, at the default strictness", None),
     "15": ("Units converted, angles, quaternion to angles", row15),
     "T1": ("An ordinary file (up to 10 MB): the first picture / the line over it", time1),
