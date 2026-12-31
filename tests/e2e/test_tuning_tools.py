@@ -14,7 +14,7 @@ pytest.importorskip("playwright.sync_api")
 from test_features import S, _csv, open_files, pg, env  # noqa: E402,F401
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
-sys.path.insert(0, os.path.join(ROOT, "backend", "tests"))
+sys.path.append(os.path.join(ROOT, "backend", "tests"))
 from test_filter_review import _batch_log  # noqa: E402
 
 NOTCH = {"INS_HNTCH_ENABLE": 1, "INS_HNTCH_FREQ": 43.5, "INS_HNTCH_BW": 20, "INS_HNTCH_ATT": 40,

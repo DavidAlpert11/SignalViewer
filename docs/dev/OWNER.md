@@ -17,6 +17,7 @@ His second answer, the same day: "1. A 3D map. In the report too, 3D and not 2D;
 4. The user's own words are optional: the report is whole without them.
 
 ## How he wants the screens
+- **A clock that starts again (2026-12-31):** "I tried to choose a variable as the time axis whose values rise and then fall. The app gave an error and no way to do it [...] it rose once, was reset, and rose again. I wanted to make a specific comparison on a stretch of time that rises." Never an error with no way on.
 - **How a file opens (2026-12-31, wins over what stands above):** "I think the default of opening files should be empty, without plots and so on. With suggestions to the user (and the default can be changed). Many times one opens only for a small study of a recording. Opening lots of plots on every recording may load very much." Once asked for, his order above holds: the map first.
 - "I want it thorough and wow, also in the report itself. The wow for me is mainly focusing on the main thing and not on the trivial." (2026-12-24) His measure of every screen: **"wow, how beautiful, how simple"**.
 - "Clean all the unnecessary and inactive things, add something that is needed."

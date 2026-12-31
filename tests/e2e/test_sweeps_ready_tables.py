@@ -106,8 +106,10 @@ def test_three_tables_together_then_wind_left_out(pg, tmp_path):
     _to_sweeps(pg)
     # J2: so does the page for the boss, under the name the study was saved by
     _bar_menu(pg, "Study", "Save the study")
+    import time
+    pg.route("**/api/sweep/save-text", lambda r: (time.sleep(3), r.continue_()))
     save_as(pg, "three_b.svsweep")
-    pg.wait_for_selector(".toast:has-text('Saved')")
+    pg.wait_for_selector(".toast:has-text('three_b.svsweep')")          # this save's own word: the report's "Saved: ...html" is still up
     pg.locator("[data-act=export]").click()
     pg.locator(".menu.ctx [data-cmd=sw-boss]").click()
     pg.wait_for_selector(".tp-boss-page[data-busy='0']")

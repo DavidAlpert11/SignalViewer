@@ -747,7 +747,7 @@ def test_borders_and_names_on_the_3d_map(g3):
 def test_a_gltf_model_with_its_colours_at_a_place(g3, env):
     """IN6: a .glb (y up, two materials) at a place - drawn on the 3D map, one geometry instance per colour."""
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
     from test_mesh import _glb                                   # the cube with two materials, its node tree
     pg, _ = g3
     path = _glb(__import__("pathlib").Path(env["data"]) / "block.glb")

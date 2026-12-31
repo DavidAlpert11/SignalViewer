@@ -147,7 +147,7 @@ def test_send_to_confluence_from_the_app(pg):
     plot's menu -> Send to Confluence…, the page's link, OK - the page has the attachment and the macro, nothing saved,
     dragged or pasted. Against a stand-in for Confluence's REST API."""
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
     from fake_confluence import TOKEN, Fake
     conf = Fake()
     conf.page["body"] = "<p>The bench run.</p><h2>Results</h2><p>r</p><h2>Notes</h2><p>n</p>"
@@ -256,7 +256,7 @@ def test_drag_a_plot_or_a_tab_out_of_the_window(pg):
 
 def _fake_confluence(pg):
     import sys
-    sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
+    sys.path.append(os.path.join(os.path.dirname(__file__), "..", "..", "backend", "tests"))
     from fake_confluence import TOKEN, Fake
     conf = Fake()
     conf.page["body"] = "<p>The bench run.</p><h2>Results</h2><p>r</p>"
