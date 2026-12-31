@@ -315,6 +315,9 @@ def _late(path: str) -> List[int]:
     return [k for k, since in (L.LATE.get(path) or {}).items() if outside.now() - since < LATE_FOR_S]
 
 
+_READING: Dict[str, Dict[int, float]] = {}      # study -> the round whose late results are being read now, since when: in the study, and its point not yet
+
+
 def _landed(s: studies.Study, k: int) -> bool:
     """More of a round's results are there than the study has."""
     r = next((x for x in s.history if x.round == k), None)
@@ -374,7 +377,11 @@ def settle(path: str) -> None:
         with study_lock.running(path):                           # nobody starts it meanwhile; a dead lock is taken over, and released
             for k in _late(path):
                 if _landed(s, k):
-                    read_round(s, k)
+                    _READING[path] = {k: 0.0}
+                    try:
+                        read_round(s, k)
+                    finally:
+                        _READING.pop(path, None)
                     s = studies.load(path)
             s = _settle_rounds(s)
         # (by what the study has: a result that lands between that look and this one is one to come back for too)
@@ -3655,10 +3662,11 @@ def _steady_said(s: studies.Study, ranked: Dict[str, Any], pts: Sequence[Dict[st
 
 def late_of(path: str) -> Dict[int, float]:
     """The rounds whose results are still looked for - asked BEFORE the study is read, for `progress`: what stops being looked for is in the
-    study by then (another request may read the last results while this answer is made)."""
+    study by then (another request may read the last results while this answer is made). A round being read is one of them until its point is
+    there: a page told "all of it is back, no more to come" beside no round asks no further, and its Results never opened."""
     path = os.path.abspath(path)
     _hear_manager(path)
-    return L.looking(studies.Study(path=path))
+    return {**_READING.get(path, {}), **L.looking(studies.Study(path=path))}
 
 
 def progress(s: studies.Study, late: Optional[Dict[int, float]] = None, saved: bool = False) -> Dict[str, Any]:

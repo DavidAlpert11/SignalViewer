@@ -19,7 +19,7 @@ No layer of components without a server: jsdom draws neither uPlot, WebGL nor RT
 | | Step | Saves | Proof | State |
 |---|---|---|---|---|
 | 0 | 12 equal parts, uv, Chromium cached | 17 - 20 -> 12.7 min | the same tests | done |
-| 1 | `test_sweep_cases.py` 14 cases to 4; `backend/tests/test_sweep_cases_route.py` runs the route with the real manager | 420 s, and the longest part | about 10 faults planted in the sweeps' routes and `svcore/sweep/`, each red in the new test | next |
+| 1 | `test_sweep_cases.py` 14 cases to 4; `backend/tests/test_sweep_cases_route.py` runs the route with the real manager | 420 s, and the longest part | about 10 faults planted in the sweeps' routes and `svcore/sweep/`, each red in the new test | done 2026-12-31 (887deb41f): 624 -> 328 s in the browser, about 420 s of processor time added to the backend's parts; 10 of 10 faults red |
 | 2 | `test_owner_map`, `test_map_calm` -> `test_story_map.py` (first: is `__svGlobe.widget` the same object after the story's BACK? else no gain) | 280 s | `tools/mutation_check.py` | |
 | 3 | long repeats: `test_whose_answer` one order (the rule in Vitest); `test_study_demo` one run to the end, Hebrew checks the words | 200 s | planted faults | |
 | 4 | one server and one page, reloaded for each test, in `test_features.py`; a guard after each test: no run, no file of a kind not known in the home, no live link | 500 s | two whole runs in shuffled orders, green | |

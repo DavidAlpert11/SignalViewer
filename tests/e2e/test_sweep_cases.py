@@ -1,6 +1,7 @@
 """SX8 (owner, 2026-12-13): Run from the app - a guided example for every case, working with its defaults. Each case
 is opened from *Try it with an example*, run with the buttons of its checklist only, to its end state: the rounds
-done (the study's stop), the best set shown in Results."""
+done (the study's stop), the best set shown in Results. Here the cases whose screen differs from the others'; the other
+study cases run to the same end through the page's routes (backend/tests/test_sweep_cases_route.py)."""
 import json
 import os
 
@@ -45,7 +46,7 @@ def _run_to_the_end(pg, case, runs_per_round):
         pg.wait_for_timeout(500)
     try:
         pg.wait_for_selector(done, timeout=180000)
-    except Exception:                                                        # (seen on GitHub only, one case of 14 a night: what the page and the rounds said then)
+    except Exception:                                                        # (seen on GitHub only, one case a night: what the page and the rounds said then)
         said = pg.evaluate("""() => { const s = window.__svStudy.state(), p = s.loopProgress; return { error: s.error, running: p?.running, starting: p?.starting, state: p?.state, now: p?.now,
           points: p?.points?.length, unsaved: JSON.stringify(s.study) !== s.saved, step: document.querySelector('.sw-step-btn.on')?.dataset.flow, case: document.querySelector('.sw-case')?.innerText,
           toasts: [...document.querySelectorAll('.toast')].map((x) => x.innerText), dialog: document.querySelector('[role=dialog]')?.innerText }; }""")
@@ -153,19 +154,17 @@ def test_a_case_opens_fresh_each_time(pg):
     assert pg.locator(".sw-case[data-case=one_at_a_time] li.done").count() == 0
 
 
-STUDY_CASES = ["wrapper", "envelope_json", "own_format", "bin_xml", "by_number", "merge_program", "clean_ask", "failing", "next_pool", "next_near",
-               "next_genetic", "next_optimizer", "next_manual", "options"]
+# the question with the folder, the runs that fail, the checklist folded and the Decide note, the tree of design choices
+STUDY_CASES = ["bin_xml", "clean_ask", "failing", "options"]
 
 
 @pytest.mark.parametrize("case", STUDY_CASES)
-def test_every_case_runs_to_its_end(pg, case):
-    """Each case of the chooser, with the checklist's buttons only, to its stop and a best set."""
+def test_a_case_with_its_own_screen_runs_to_its_end(pg, case):
+    """A case whose screen is its own, with the checklist's buttons only, to its stop and a best set."""
     _open_case(pg, case)
     p = _run_to_the_end(pg, case, 0)
     if case == "failing":                                                    # failures are counted, the loop went on
         assert p["runs"]["failed"] > 0 and p["state"] == "max_rounds"
-    if case == "next_genetic":
-        assert p["state"] in ("target", "max_rounds")
     if case == "bin_xml":
         # SM-E20: every step ticked - the checklist folded by itself to its ticks and the line about the user's own
         # program; it opens again when asked

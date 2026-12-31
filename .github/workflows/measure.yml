@@ -67,6 +67,10 @@ jobs:
         run: |
           python tools/layers.py times e2e e2e-times
           python tools/layers.py check
+      # a cloud session reads the logs and not the artifacts: `python tools/layers.py from-log LOG` puts these back over tools/
+      - name: The two files in the log
+        run: |
+          echo MEASURE-BEGIN; tar -cJ -C tools test_layers.json test_map.json | base64 -w 180; echo MEASURE-END
       - uses: actions/upload-artifact@v6
         with:
           name: test-measure
